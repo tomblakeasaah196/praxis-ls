@@ -22410,7 +22410,7 @@ export const fr: Dict = {
     dataRoom: "Data room",
     noActiveAccess: "Aucun accès actif",
     noActiveAccessHint:
-      "Votre accès a expiré ou a été retiré. Veuillez contacter votre chargé de compte.",
+      "Votre accès a expiré ou a été retiré. Veuillez contacter votre chargé de clientèle.",
     noShipments: "Aucune expédition",
     noShipmentsHint: "Les nouveaux dossiers apparaîtront ici dès leur ouverture.",
     nothingOutstanding: "Rien à payer",
@@ -32790,7 +32790,7 @@ export const fr: Dict = {
     "Cash-flow statement": "Tableau des flux de trésorerie",
     "Chart of accounts": "Plan comptable",
     "Corporate entities": "Entités juridiques",
-    "Cost reconciliation": "Prévu et réel par dossier",
+    "Cost reconciliation": "Rapprochement des coûts",
     "Cost tracking": "Suivi des coûts",
     "Cost without proof": "Coût sans justificatif",
     "Currency & FX": "Devises et change",

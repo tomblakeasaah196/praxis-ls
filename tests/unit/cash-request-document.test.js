@@ -524,7 +524,7 @@ describe("the payment receipt", () => {
 describe("a French document prints no English", () => {
   test("the voucher", () => {
     const html = voucher({}, "fr");
-    expect(html).toContain("Demande de fonds");
+    expect(html).toContain("Demande de décaissement");
     expect(html).toContain("Reste après");
     expect(html).not.toContain("Remaining after");
     expect(html).not.toContain("TOTAL PAYABLE");

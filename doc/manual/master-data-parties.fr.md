@@ -90,8 +90,8 @@ Vous pouvez aussi utiliser Ctrl+K depuis n'importe où et taper le nom du client
    | **Corporate Entity** (« Entité ») | Celle de vos sociétés qui le facture. Seules les sociétés actives sont proposées | Non |
    | **Contact Name** (« Nom du contact »), **Contact Email** (« E-mail du contact »), **Contact Phone** (« Téléphone du contact ») | La personne avec qui vous traitez. Elle devient son contact principal | Non |
    | **Address Line** (« Ligne d'adresse »), **City** (« Ville ») | Son adresse. Elle devient son adresse principale | Non |
-   | **Account Manager** (« Gestionnaire de compte ») | Le collègue qui s'en occupe. Il est prévenu en premier quand le client écrit, envoie un document ou demande un devis | Non |
-   | **Also Notify** (« Autres personnes à prévenir ») | Des collègues prévenus eux aussi, avec le gestionnaire de compte et le CEO. **Add a Person** (« Ajouter une personne ») en ajoute un | Non |
+   | **Account Manager** (« Chargé de clientèle ») | Le collègue qui s'en occupe. Il est prévenu en premier quand le client écrit, envoie un document ou demande un devis | Non |
+   | **Also Notify** (« Autres personnes à prévenir ») | Des collègues prévenus eux aussi, avec le chargé de clientèle et le CEO. **Add a Person** (« Ajouter une personne ») en ajoute un | Non |
    | **Payment Terms (Days)** (« Délai de paiement (jours) ») | Le nombre de jours dont il dispose pour payer, par exemple `30` | Non |
    | Credit Limit | Le montant maximal qu'il peut vous devoir, dans la devise de votre entreprise | Non |
    | **Currency** (« Devise ») | La devise dans laquelle il est facturé quand un document ne la précise pas | Non |
@@ -162,7 +162,7 @@ argent, ses documents et ses interlocuteurs, et ses affaires en cours avec vous.
 | L'enveloppe | Rédige un e-mail à son intention, quand il a une adresse e-mail |
 | **Edit** (« Modifier ») | Ouvre le formulaire de ses informations |
 | Le ⋮ (**Client Actions** (« Actions sur le client ») ou **Supplier Actions** (« Actions sur le fournisseur »)) | Tout ce que vous pouvez faire d'autre sur cette fiche ([Les actions sur un client ou un fournisseur](#mdp-lifecycle)) |
-| Les chiffres | Pour un client : **Outstanding** (« Reste dû »), **Overdue** (« En retard »), **Credit Available** (« Crédit disponible »), **YTD Revenue** (« Chiffre d'affaires de l'année ») et **Files in Progress** (« Dossiers en cours »). Pour un fournisseur : **Payables** (« Dettes fournisseurs »), **Overdue**, **YTD Spend** (« Dépenses de l'année ») et **Open POs** (« Bons de commande ouverts ») |
+| Les chiffres | Pour un client : **Outstanding** (« Reste dû »), **Overdue** (« En retard »), **Credit Available** (« Crédit restant »), **YTD Revenue** (« Chiffre d'affaires de l'année ») et **Files in Progress** (« Dossiers en cours »). Pour un fournisseur : **Payables** (« Dettes fournisseurs »), **Overdue**, **YTD Spend** (« Dépenses de l'année ») et **Open POs** (« Bons de commande ouverts ») |
 
 Sous les chiffres se trouvent ses onglets. Un nombre à côté d'un onglet indique combien d'éléments il
 contient.
@@ -174,12 +174,12 @@ contient.
 | **Contacts** | Les personnes avec qui vous traitez chez lui, avec **Message**, **Email** (« E-mail »), **Call** (« Appel ») et **WhatsApp** sur chacune |
 | **Addresses** (« Adresses ») | Ses adresses, la principale en premier |
 | **Banks** (« Banques ») | Ses comptes bancaires et de mobile money. Un numéro de compte reste masqué jusqu'à ce qu'une personne de la finance l'affiche |
-| **Registrations** (« Immatriculations ») | Ses numéros fiscaux et de registre du commerce, une ligne par type et par pays : NIU, RCCM et autres |
-| **Owners** (« Bénéficiaires ») | Ses bénéficiaires effectifs |
-| **Operations** (« Opérations ») | Ses dossiers d'opérations, avec leur statut, leur jalon et leur valeur (clients seulement) |
+| **Registrations** (« Identifiants légaux ») | Ses numéros fiscaux et de registre du commerce, une ligne par type et par pays : NIU, RCCM et autres |
+| **Owners** (« Bénéficiaires effectifs ») | Ses bénéficiaires effectifs |
+| **Operations** (« Dossiers ») | Ses dossiers d'opérations, avec leur statut, leur jalon et leur valeur (clients seulement) |
 | **Quote Requests** (« Demandes de devis ») | Toutes les demandes de devis qu'il a faites (clients seulement) |
-| **Financial** (« Financier ») | Ses factures ou, pour un fournisseur, ses factures fournisseur, avec leur statut, leur échéance et leur total |
-| **Portal** (« Portail ») | Qui, chez le client, peut se connecter à votre portail client, ce que vous lui avez demandé et les paiements qu'il a signalés (clients seulement, quand votre entreprise dispose du portail) |
+| **Financial** (« Finances ») | Ses factures ou, pour un fournisseur, ses factures fournisseur, avec leur statut, leur échéance et leur total |
+| **Portal** (« Accès portail ») | Qui, chez le client, peut se connecter à votre portail client, ce que vous lui avez demandé et les paiements qu'il a signalés (clients seulement, quand votre entreprise dispose du portail) |
 | **Messages** | Ce que le client a écrit depuis le portail (clients seulement) |
 
 Un onglet ou un chiffre d'un domaine que votre rôle ne peut pas ouvrir n'est pas affiché. Un commercial, par
@@ -196,21 +196,21 @@ c'est pertinent, et **Remove** (« Retirer »), qui demande d'abord confirmation
 
 | Carte | Ce qu'elle montre |
 |---|---|
-| **Account Manager** (« Gestionnaire de compte ») | Le collègue qui s'occupe du client, avec **Assign** (« Attribuer »), ou **Change** (« Modifier ») et **Remove** (« Retirer ») une fois quelqu'un désigné. Tant que personne ne l'est, les messages du client vont à l'équipe de votre boîte de réception clients |
+| **Account Manager** (« Chargé de clientèle ») | Le collègue qui s'occupe du client, avec **Assign** (« Attribuer »), ou **Change** (« Modifier ») et **Remove** (« Retirer ») une fois quelqu'un désigné. Tant que personne ne l'est, les messages du client vont à l'équipe de votre boîte de réception clients |
 | **Also Notify** (« Autres personnes à prévenir ») | Des collègues prévenus eux aussi. **Add a Person** (« Ajouter une personne ») en ajoute un |
 | Told about this client | Qui est prévenu quand le client écrit, envoie un document ou demande un devis : dans l'application, par notification sur le téléphone et par e-mail |
 | **Compliance** (« Conformité ») | **Required to Activate** (« Requis pour l'activation ») : ce qui lui manque encore avant de pouvoir être activé. En dessous, les problèmes de conformité d'une fiche active, par exemple un document qui expire bientôt. **No open flags.** (« Aucune alerte ouverte. ») quand il n'y a rien |
 | **Aging** (« Balance âgée ») | Ce qu'il vous doit par ancienneté : **Current** (« Non échu »), **1-30**, **31-60**, **61-90** et **90+** jours. Un fournisseur affiche **Aging (Payables)** (« Balance âgée (dettes fournisseurs) »), ce que vous lui devez |
 | **Possible Duplicates** (« Doublons possibles ») | D'autres fiches qui semblent correspondre à la même société, avec **Merge** (« Fusionner ») ([Fusionner un doublon](#mdp-merge)) |
 | **AVL Scorecard** (« Fiche d'évaluation du fournisseur ») | La note d'un fournisseur sur 100, globale et pour la conformité, l'exécution, les réclamations, les litiges, la réactivité et la sécurité (fournisseurs seulement) |
-| **Supplier Terms** (« Conditions fournisseur ») | Les **Payment Methods** (« Moyens de paiement »), **Rating** (« Évaluation »), **Withholding Rate** (« Taux de retenue ») et **Non-Resident** (« Non-résident ») d'un fournisseur (fournisseurs seulement) |
+| **Supplier Terms** (« Conditions fournisseur ») | Les **Payment Methods** (« Moyens de paiement »), **Rating** (« Évaluation »), **Withholding Rate** (« Taux de retenue à la source ») et **Non-Resident** (« Non-résident ») d'un fournisseur (fournisseurs seulement) |
 
 [Vidéo : l'onglet Overview](video:mdp1-clients-and-suppliers@03:40)
 
-### Attribuer un gestionnaire de compte {#mdp-account-manager needs="MOD-03 edit or MOD-64C edit"}
+### Attribuer un chargé de clientèle {#mdp-account-manager needs="MOD-03 edit or MOD-64C edit"}
 
 1. Ouvrez le client et restez sur **Overview** (« Vue d'ensemble »).
-2. Appuyez sur **Assign** (« Attribuer ») dans **Account Manager** (« Gestionnaire de compte »), ou sur **Change**
+2. Appuyez sur **Assign** (« Attribuer ») dans **Account Manager** (« Chargé de clientèle »), ou sur **Change**
    (« Modifier ») si quelqu'un est déjà désigné.
 3. Choisissez le collègue et enregistrez. Il est désormais prévenu au sujet du client.
 4. Pour prévenir d'autres personnes, appuyez sur **Add a Person** (« Ajouter une personne ») sous **Also
@@ -466,8 +466,8 @@ actions. Ce qui diffère, c'est ce dont un fournisseur a besoin pour que vous pu
 ![La liste Suppliers et la page d'un fournisseur](shot:mdp-suppliers)
 
 La page d'un fournisseur comporte **Overview** (« Vue d'ensemble »), **Documents**, **Contacts**,
-**Addresses** (« Adresses »), **Banks** (« Banques »), **Registrations** (« Immatriculations »), **Owners** (« Bénéficiaires ») et
-**Financial** (« Financier »). Ses chiffres sont **Payables** (« Dettes fournisseurs »), **Overdue** (« En retard »), **YTD
+**Addresses** (« Adresses »), **Banks** (« Banques »), **Registrations** (« Identifiants légaux »), **Owners** (« Bénéficiaires effectifs ») et
+**Financial** (« Finances »). Ses chiffres sont **Payables** (« Dettes fournisseurs »), **Overdue** (« En retard »), **YTD
 Spend** (« Dépenses de l'année ») et **Open POs** (« Bons de commande ouverts »), et son **Overview** ajoute
 **AVL Scorecard** (« Fiche d'évaluation du fournisseur ») et **Supplier Terms** (« Conditions fournisseur »).
 
@@ -729,13 +729,13 @@ chaque document qu'elles émettent.
 | **Overview** (« Vue d'ensemble ») | Son profil, sa constitution, les valeurs par défaut que reprennent les autres modules (devise, pays de paie, langue, exercice, préfixes, TVA) et ce qu'imprime son papier à en-tête |
 | **Identity & Registrations** (« Identité et immatriculations ») | Ses numéros fiscaux et de registre du commerce, une ligne par pays, avec **Add Registration** (« Ajouter une immatriculation ») |
 | **Documents** | Ses statuts, attestations fiscales, licences et assurances, avec **Add Document** (« Ajouter un document »). Cochez des documents pour les partager par e-mail ou les télécharger ensemble |
-| **Tax & Jurisdiction** (« Fiscalité et juridiction ») | Ses immatriculations fiscales et son **Filing Calendar** (« Calendrier des déclarations ») ([Son calendrier des déclarations](#mdp-filing)) |
-| **People & Shareholding** (« Personnes et actionnariat ») | Ses actionnaires, avec **Add Shareholder** (« Ajouter un actionnaire »), et ses administrateurs, dirigeants et signataires, avec **Add Person** (« Ajouter une personne ») et **Add Role** (« Ajouter un rôle ») |
+| **Tax & Jurisdiction** (« Fiscalité et déclarations ») | Ses immatriculations fiscales et son **Filing Calendar** (« Calendrier des déclarations ») ([Son calendrier des déclarations](#mdp-filing)) |
+| **People & Shareholding** (« Dirigeants et actionnaires ») | Ses actionnaires, avec **Add Shareholder** (« Ajouter un actionnaire »), et ses administrateurs, dirigeants et signataires, avec **Add Person** (« Ajouter une personne ») et **Add Role** (« Ajouter un rôle ») |
 | **Contacts & Addresses** (« Contacts et adresses ») | Ses adresses, le **Registered Office** (« Siège social ») en premier, et ses contacts par département, avec **Add Address** (« Ajouter une adresse ») et **Add Contact** (« Ajouter un contact ») |
 | **Structure** | Sa place dans votre groupe : société mère, participation, consolidation, ses filiales et ses établissements, avec **Edit Structure** (« Modifier la structure ») et **Add Establishment** (« Ajouter un établissement ») |
-| **Banking & Treasury** (« Banque et trésorerie ») | Ses comptes, en lecture seule. Le compte principal est imprimé sur ses documents. **Open Treasury** (« Ouvrir la trésorerie ») permet de les gérer |
+| **Banking & Treasury** (« Banque et trésorerie ») | Ses comptes, en lecture seule. Le compte principal est imprimé sur ses documents. **Open Treasury** (« Ouvrir « Comptes de trésorerie » ») permet de les gérer |
 | **Letterhead** (« En-tête ») | Ce que ses documents impriment en haut et en bas, en français et en anglais, avec **Save Wording and Brand** (« Enregistrer l'en-tête ») |
-| **Renewals** (« Renouvellements ») | Ce qui a expiré ou expire bientôt : **Expired** (« Expiré »), **Due Now** (« À renouveler maintenant ») et **Approaching** (« Bientôt à renouveler ») |
+| **Renewals** (« Documents à renouveler ») | Ce qui a expiré ou expire bientôt : **Expired** (« Expiré »), **Due Now** (« À renouveler maintenant ») et **Approaching** (« Bientôt à renouveler ») |
 | **Working Calendar** (« Calendrier de travail ») | Ses horaires d'ouverture et ses jours fériés, avec **Add a Holiday** (« Ajouter un jour férié ») et **Give This Entity Its Own Calendar** (« Donner à cette entité son propre calendrier ») |
 | **Public Story** (« Présentation publique ») | Si votre site web public la présente, et ce qu'il en dit |
 
@@ -770,7 +770,7 @@ chaque document qu'elles émettent.
 
 ### Son calendrier des déclarations {#mdp-filing}
 
-Le **Filing Calendar** (« Calendrier des déclarations »), dans **Tax & Jurisdiction** (« Fiscalité et juridiction »), liste les déclarations obligatoires que doit la société,
+Le **Filing Calendar** (« Calendrier des déclarations »), dans **Tax & Jurisdiction** (« Fiscalité et déclarations »), liste les déclarations obligatoires que doit la société,
 établies à partir de ses immatriculations fiscales : une *VAT Return* chaque mois, par exemple, due le jour
 indiqué par son immatriculation.
 
@@ -790,7 +790,7 @@ indiqué par son immatriculation.
 ### Tenir le calendrier des déclarations {#mdp-filing-keep needs="MOD-01 edit"}
 
 1. Ajoutez d'abord l'immatriculation fiscale de la société : **Add Tax Registration** (« Ajouter une
-   immatriculation ») dans **Tax & Jurisdiction** (« Fiscalité et juridiction »), avec son impôt, son numéro, son régime et sa
+   immatriculation ») dans **Tax & Jurisdiction** (« Fiscalité et déclarations »), avec son impôt, son numéro, son régime et sa
    périodicité de déclaration.
 2. Appuyez sur **Generate Now** (« Générer maintenant ») pour mettre le calendrier à jour immédiatement. Il se
    met aussi à jour chaque nuit.
@@ -827,7 +827,7 @@ indiqué par son immatriculation.
 ```legend mdp-client-page
 1: Activer, désactiver, bloquer et le reste
 2: Ses documents et leurs scans
-3: Son gestionnaire de compte
+3: Son chargé de clientèle
 ```
 
 ```legend mdp-client-documents

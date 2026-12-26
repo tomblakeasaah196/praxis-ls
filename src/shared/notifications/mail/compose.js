@@ -125,7 +125,7 @@ function heroFact(hero, k) {
   return { label, value };
 }
 
-/** "Open the Cash Request", "Ouvrir la demande de fonds". */
+/** "Open the Cash Request", "Ouvrir la demande de décaissement". */
 function openLabel(noun) {
   if (!noun) return OPEN;
   if (noun.go) return noun.go;

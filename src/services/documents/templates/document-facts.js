@@ -35,7 +35,7 @@ const TYPE_WORDS = {
   PURCHASE_REQUEST: { en: "Purchase request", fr: "Demande d'achat" },
   DELIVERY_NOTE: { en: "Delivery note", fr: "Bon de livraison" },
   TRANSIT_ORDER: { en: "Transit order", fr: "Ordre de transit" },
-  CASH_REQUEST: { en: "Cash request", fr: "Demande de fonds" },
+  CASH_REQUEST: { en: "Cash request", fr: "Demande de décaissement" },
   CASH_PAYMENT_RECEIPT: { en: "Payment receipt", fr: "Reçu de décaissement" },
   COSTING: { en: "Costing", fr: "Chiffrage" },
   REGIE_ADVANCE: { en: "Cash advance", fr: "Avance à justifier" },

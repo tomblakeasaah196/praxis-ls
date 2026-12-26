@@ -81,7 +81,7 @@ const WORDS = {
   },
   "costing.nudged": {
     head: [["A costing is waiting for your approval", "Un chiffrage attend votre accord"]],
-    lead: [["{actor} is asking for your decision. No cash request on this file can be paid until it is approved.", "{actor} vous relance. Aucune demande de fonds de ce dossier ne peut être payée avant votre accord."], ["No cash request on this file can be paid until it is approved.", "Aucune demande de fonds de ce dossier ne peut être payée avant votre accord."]],
+    lead: [["{actor} is asking for your decision. No cash request on this file can be paid until it is approved.", "{actor} vous relance. Aucune demande de décaissement de ce dossier ne peut être payée avant votre accord."], ["No cash request on this file can be paid until it is approved.", "Aucune demande de décaissement de ce dossier ne peut être payée avant votre accord."]],
     go: ["Review the Costing", "Examiner le chiffrage"],
     variants: {
       VALIDATION: { head: [["A costing is waiting for your validation", "Un chiffrage attend votre validation"]] },
@@ -409,27 +409,27 @@ const WORDS = {
     lead: [["{actor} approved it. Cash can now be asked for on this file.", "Décision {de actor}. Des fonds peuvent maintenant être demandés sur ce dossier."], ["Cash can now be asked for on this file.", "Des fonds peuvent maintenant être demandés sur ce dossier."]],
   },
   "cash_request.approved": {
-    head: [["A cash request of {amount} is approved", "Une demande de fonds de {amount} est approuvée"], ["A cash request is approved", "Une demande de fonds est approuvée"]],
+    head: [["A cash request of {amount} is approved", "Une demande de décaissement de {amount} est approuvée"], ["A cash request is approved", "Une demande de décaissement est approuvée"]],
     lead: [["{actor} approved it. It can now be paid.", "Décision {de actor}. Elle peut maintenant être payée."], ["It can now be paid.", "Elle peut maintenant être payée."]],
   },
   "cash_request.partially_disbursed": {
-    head: [["A cash request was paid in part", "Une demande de fonds est payée en partie"]],
+    head: [["A cash request was paid in part", "Une demande de décaissement est payée en partie"]],
     lead: [["{actor} paid a part of it. The rest is still owed.", "Paiement partiel par {actor}. Le reste est encore dû."], ["The rest is still owed.", "Le reste est encore dû."]],
   },
   "cash_request.disbursed": {
-    head: [["{amount} was paid out", "{amount} ont été décaissés"], ["A cash request was paid", "Une demande de fonds est payée"]],
+    head: [["{amount} was paid out", "{amount} ont été décaissés"], ["A cash request was paid", "Une demande de décaissement est payée"]],
     lead: [["Paid by {actor}. The receipts are now expected.", "Payé par {actor}. Les justificatifs sont maintenant attendus."], ["The receipts are now expected.", "Les justificatifs sont maintenant attendus."]],
   },
   "cash_request.closed_short": {
-    head: [["A cash request was settled for less", "Une demande de fonds est soldée à moindre montant"]],
+    head: [["A cash request was settled for less", "Une demande de décaissement est soldée à moindre montant"]],
     lead: [["{actor} closed it below the amount asked for.", "Soldée par {actor} en dessous du montant demandé."], ["It was closed below the amount asked for.", "Elle est soldée en dessous du montant demandé."]],
   },
   "cash_request.justified": {
-    head: [["The receipts of a cash request are in", "Une demande de fonds est justifiée"]],
+    head: [["The receipts of a cash request are in", "Une demande de décaissement est justifiée"]],
     lead: [["{actor} sent them.", "Justificatifs envoyés par {actor}."], ["The money is accounted for.", "Les fonds sont justifiés."]],
   },
   "cash_request.rejected": {
-    head: [["A cash request of {amount} was refused", "Une demande de fonds de {amount} est refusée"], ["A cash request was refused", "Une demande de fonds est refusée"]],
+    head: [["A cash request of {amount} was refused", "Une demande de décaissement de {amount} est refusée"], ["A cash request was refused", "Une demande de décaissement est refusée"]],
     lead: [["{actor} gave this reason.", "{actor} en donne la raison.", "reason"], ["Refused by {actor}.", "Refusée par {actor}."], ["Open it to read why.", "Ouvrez la demande pour en lire la raison."]],
   },
   "reconciliation.submitted": {

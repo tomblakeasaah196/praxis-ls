@@ -87,7 +87,7 @@ n'avez pas besoin d'expliquer où vous étiez.
 
 [Support & Feedback](/support) liste tous les tickets envoyés par votre entreprise, les plus récents
 d'abord, avec la personne qui les a ouverts. Ouvrez-le depuis **Monitor** (« Pilotage »), puis **Support &
-Feedback** (« Support & retours »).
+Feedback** (« Assistance et suggestions »).
 
 ![La page Support & Feedback](shot:sf-list)
 

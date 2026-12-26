@@ -106,7 +106,7 @@ describe("in French", () => {
 
   it("keeps a word small in a list where the server wrote it small", () => {
     expect(said("This supplier already has purchase orders (1), supplier invoices (2). Deactivate instead."))
-      .toBe("Ce fournisseur a déjà : commandes fournisseurs (1), factures fournisseurs (2). Désactivez-le plutôt.");
+      .toBe("Ce fournisseur a déjà : bons de commande (1), factures fournisseurs (2). Désactivez-le plutôt.");
   });
 
   it("never translates the name of a supplier, a category by its own words, and a permission by its name in the menu", () => {

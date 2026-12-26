@@ -149,7 +149,7 @@ const CHANGED_FIELD = new Map(Object.entries({
   costing_revision:    { fr: "Révision (chiffrage)", en: "Costing revision", show: true },
   amount:              { fr: "Montant",             en: "Amount",           show: true },
   balance:             { fr: "Solde",               en: "Balance",          show: true },
-  request_number:      { fr: "Demande de fonds",    en: "Cash request",     show: true },
+  request_number:      { fr: "Demande de décaissement",    en: "Cash request",     show: true },
   // Named only. A beneficiary, a cost centre and a treasury account are all
   // disclosures a stranger holding the paper is not entitled to; that the
   // field MOVED is what they need to know.
@@ -372,7 +372,7 @@ const RESOLVERS = new Map(Object.entries({
    * and recognising your own document does not need it.
    */
   CASH_REQUEST: (p) => ({
-    title: { fr: "Demande de fonds", en: "Cash request" },
+    title: { fr: "Demande de décaissement", en: "Cash request" },
     fields: [
       f("number", "Référence", "Reference", dash(p.number)),
       f("dossier_ref", "Dossier", "File", dash(p.dossier_ref)),
@@ -402,7 +402,7 @@ const RESOLVERS = new Map(Object.entries({
     title: { fr: "Reçu de décaissement", en: "Payment receipt" },
     fields: [
       f("number", "Référence", "Reference", dash(p.number)),
-      f("request_number", "Demande de fonds", "Cash request", dash(p.request_number)),
+      f("request_number", "Demande de décaissement", "Cash request", dash(p.request_number)),
       f("dossier_ref", "Dossier", "File", dash(p.dossier_ref)),
       f("amount", "Montant décaissé", "Amount disbursed", money(p.amount, p.currency)),
       f("balance", "Reste à décaisser", "Balance to disburse", money(p.balance, p.currency)),

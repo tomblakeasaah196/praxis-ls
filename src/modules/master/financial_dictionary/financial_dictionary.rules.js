@@ -337,7 +337,7 @@ const IMPORT_COLUMNS = [
   },
   {
     key: "direction", header: "Direction *", width: 14, required: true, enum: DIRECTIONS,
-    fr: { header: "Nature *", width: 20, words: { REVENUE: "Chiffre d'affaires", EXPENSE: "Dépense", DISBURSEMENT: "Débours", ASSET: "Actif" }, were: { ASSET: ["Immobilisation"] } },
+    fr: { header: "Nature *", width: 20, words: { REVENUE: "Prestation", EXPENSE: "Dépense", DISBURSEMENT: "Débours", ASSET: "Actif" }, were: { REVENUE: ["Chiffre d'affaires"], ASSET: ["Immobilisation"] } },
   },
   { key: "subcategory", header: "Sub-category", fr: { header: "Sous-catégorie" }, width: 20, ref: "SUBCATEGORY" },
   {

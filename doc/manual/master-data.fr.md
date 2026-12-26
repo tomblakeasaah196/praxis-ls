@@ -48,11 +48,11 @@ Master Data compte neuf sections. Chacune s'ouvre depuis la ligne sous le ruban,
 | [Clients](/master/clients) | Les sociétés que vous facturez : leur raison sociale, leurs immatriculations, leurs documents, leurs contacts, leurs conditions et qui s'en occupe | [Clients](#mdp-clients) |
 | [Suppliers](/master/suppliers) | Les sociétés auprès desquelles vous achetez : la même chose, plus la façon de les payer, la retenue à la source et leur fiche d'évaluation | [Fournisseurs](#mdp-suppliers) |
 | [Corporate Entities](/master/corporate-entities) (« Entités juridiques ») | Vos propres sociétés : les entités juridiques qui facturent, achètent, emploient et rendent compte, avec leurs immatriculations, leurs actionnaires, leur fiscalité, leur papier à en-tête et leur calendrier | [Entités juridiques](#mdp-entities) |
-| [Treasury](/master/treasury-accounts) (« Trésorerie ») | Vos comptes bancaires, de caisse et de mobile money, leurs signataires et leur rapprochement | [Trésorerie](#mdm-treasury) |
+| [Treasury](/master/treasury-accounts) (« Comptes de trésorerie ») | Vos comptes bancaires, de caisse et de mobile money, leurs signataires et leur rapprochement | [Comptes de trésorerie](#mdm-treasury) |
 | [Currencies](/master/currencies) (« Devises ») | Les devises dans lesquelles vous travaillez et leurs taux de change | [Devises](#mdm-currencies) |
-| [Expense Rates](/master/expense-rates) (« Taux de frais ») | Les tarifs de vos prestataires, par exemple les tarifs du port, des compagnies maritimes et du transport | [Taux de frais](#mds-rates) |
+| [Expense Rates](/master/expense-rates) (« Tarifs ») | Les tarifs de vos prestataires, par exemple les tarifs du port, des compagnies maritimes et du transport | [Tarifs](#mds-rates) |
 | [Financial Dictionary](/master/financial-dictionary) (« Catalogue des frais ») | Les lignes de coût et de revenu avec lesquelles sont rédigés les devis, les chiffrages et les factures | [Catalogue des frais](#mds-dictionary) |
-| [Tax](/master/tax-jurisdictions) (« Fiscalité ») | Les taux d'impôt par pays : TVA, retenues, impôt sur les sociétés et impôts sur les salaires, chacun daté du jour où il s'applique | [Fiscalité](#mdm-tax), [Mettre à jour les taux après une nouvelle loi de finances](#rates-where) |
+| [Tax](/master/tax-jurisdictions) (« Taxes et taux ») | Les taux d'impôt par pays : TVA, retenues, impôt sur les sociétés et impôts sur les salaires, chacun daté du jour où il s'applique | [Taxes et taux](#mdm-tax), [Mettre à jour les taux après une nouvelle loi de finances](#rates-where) |
 | [Service Types](/master/service-types) (« Types de service ») | Les services que vous vendez, leurs jalons, leurs documents et leurs conditions commerciales | [Types de service](#mds-service-types) |
 
 [Vidéo : les sections de Master Data](video:mdp1-clients-and-suppliers@00:48)

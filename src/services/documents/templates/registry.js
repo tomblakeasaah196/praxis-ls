@@ -467,14 +467,14 @@ const TEMPLATES = {
    *   grammar the costing uses for (PT) débours, and it costs no column.
    */
   CASH_REQUEST: {
-    docType: "CASH_REQUEST", title: { fr: "Demande de fonds", en: "Cash request" }, module: "costing/cash_request",
+    docType: "CASH_REQUEST", title: { fr: "Demande de décaissement", en: "Cash request" }, module: "costing/cash_request",
     fields: ["budget columns", "requisitioner grid", "payments", "seals", "justification marks", "VAT totals"],
     build: (data, cfg, entity, verify) => {
       const lang = cfg.language;
       const ccy = data.currency || cfg.base_currency || "XAF";
       const t = data.totals || {};
       const seals = Array.isArray(data.seals) ? data.seals : [];
-      const title = { fr: "Demande de fonds", en: "Cash request" };
+      const title = { fr: "Demande de décaissement", en: "Cash request" };
       const METHOD_LABEL = {
         CASH: { fr: "Espèces", en: "Cash" }, BANK: { fr: "Virement bancaire", en: "Bank transfer" },
         CHEQUE: { fr: "Chèque", en: "Cheque" }, MOMO: { fr: "Mobile money", en: "Mobile money" },
@@ -731,7 +731,7 @@ const TEMPLATES = {
 
       const meta = [
         [{ fr: "Date", en: "Date" }, k.dateFmt(data.date)],
-        [{ fr: "Demande de fonds", en: "Cash request" }, data.request_number],
+        [{ fr: "Demande de décaissement", en: "Cash request" }, data.request_number],
         // The authority this payment was made under. A receipt that cannot cite
         // it is a receipt for cash nobody approved.
         [{ fr: "Approuvée le", en: "Approved on" }, data.request_approved_at ? k.dateFmt(data.request_approved_at) : null],
@@ -892,7 +892,7 @@ const TEMPLATES = {
    */
   RECONCILIATION_STATEMENT: {
     docType: "RECONCILIATION_STATEMENT",
-    title: { fr: "Rapprochement budgétaire", en: "Budget reconciliation statement" },
+    title: { fr: "Rapprochement du dossier", en: "Budget reconciliation statement" },
     module: "costing/dossier_reconciliation",
     fields: ["variance reasons", "proof list per line", "prepared/settled signatures"],
     build: (data, cfg, entity, verify) => {
@@ -1360,7 +1360,7 @@ const REPORT_SPECS = [
   ["income_statement", { fr: "Compte de résultat", en: "Income statement" }, "vault/report", { period: { period_code: "2026-07" }, produits: [{ compte: "70 Ventes", montant: 18500000 }, { compte: "75 Autres produits", montant: 900000 }], charges: [{ compte: "60 Achats", montant: 6200000 }, { compte: "64 Charges de personnel", montant: 4100000 }], result: 9100000 }],
   ["balance_sheet", { fr: "Bilan", en: "Balance sheet" }, "vault/report", { period: { as_of: "2026-07-31" }, actif: [{ poste: "Immobilisations", montant: 12000000 }, { poste: "Créances clients", montant: 4600000 }, { poste: "Trésorerie", montant: 5200000 }], passif: [{ poste: "Capital", montant: 10000000 }, { poste: "Résultat", montant: 9100000 }, { poste: "Dettes fournisseurs", montant: 2700000 }] }],
   ["trial_balance", { fr: "Balance générale", en: "Trial balance" }, "vault/report", { period: { period_code: "2026-07" }, rows: [{ account: "411 Clients", debit: 4600000, credit: 0 }, { account: "401 Fournisseurs", debit: 0, credit: 2700000 }, { account: "70 Ventes", debit: 0, credit: 18500000 }], totals: { debit: 23100000, credit: 23100000 } }],
-  ["cash_flow", { fr: "Flux de trésorerie (TAFIRE)", en: "Cash flow (TAFIRE)" }, "vault/report", { period: { period_code: "2026-07" }, exploitation: 7200000, investissement: -3000000, financement: 1000000, variation_tresorerie: 5200000 }],
+  ["cash_flow", { fr: "Tableau des flux de trésorerie", en: "Cash flow (TAFIRE)" }, "vault/report", { period: { period_code: "2026-07" }, exploitation: 7200000, investissement: -3000000, financement: 1000000, variation_tresorerie: 5200000 }],
   ["receivables_ageing", { fr: "Balance âgée clients", en: "Receivables ageing" }, "vault/report", { period: { as_of: "2026-07-31" }, buckets: [{ tranche: "Courant", montant: 2100000 }, { tranche: "1-30 j", montant: 900000 }, { tranche: "31-60 j", montant: 600000 }, { tranche: "60+ j", montant: 1000000 }], total: 4600000 }],
   ["receivables_reminders", { fr: "Relances clients", en: "Dunning list" }, "vault/report", { period: { as_of: "2026-07-31" }, rows: [{ client: "CIMENCAM", facture: "FCT-2026-0001", jours_retard: 42, montant: 1607900 }] }],
   ["dossier_360", { fr: "Dossier 360°", en: "Operations file 360" }, "vault/report", { reference: "SBX-2026-0001", client: "CIMENCAM", statut: "En cours", marge: 620000, jalons: [{ jalon: "Arrivée navire", statut: "Fait" }, { jalon: "Dédouanement", statut: "En cours" }] }],

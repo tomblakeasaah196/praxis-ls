@@ -214,7 +214,7 @@ describe("the templates in French", () => {
     const ws = wb.getWorksheet("Lignes");
     const at = (key) => DICT_COLUMNS.findIndex((c) => c.key === key) + 1;
     expect(ws.getRow(1).getCell(at("direction")).value).toBe("Nature *");
-    expect(ws.getCell(3, at("direction")).dataValidation.formulae[0]).toBe('"Chiffre d\'affaires,Dépense,Débours,Actif"');
+    expect(ws.getCell(3, at("direction")).dataValidation.formulae[0]).toBe('"Prestation,Dépense,Débours,Actif"');
     expect(ws.getCell(3, at("is_billable")).dataValidation.formulae[0]).toBe('"O,N"');
     expect(ws.getCell(2, at("receipt_requirement")).value).toBe("Toujours exigé");
 
@@ -239,6 +239,9 @@ describe("the templates in French", () => {
     for (const key of ["category", "direction"]) ws.getCell(2, at(key)).value = "Immobilisation";
     const { rows } = await dict.parseUpload(Buffer.from(await wb.xlsx.writeBuffer()));
     expect(rows[0]).toMatchObject({ category: "asset", direction: "ASSET" });
+    ws.getCell(2, at("direction")).value = "Chiffre d'affaires";
+    const revenue = await dict.parseUpload(Buffer.from(await wb.xlsx.writeBuffer()));
+    expect(revenue.rows[0]).toMatchObject({ direction: "REVENUE" });
   });
 
   it("the rejected rows come back in French words, a wrong one as it was typed, and read back as codes", async () => {

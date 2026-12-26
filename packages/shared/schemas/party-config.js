@@ -164,7 +164,7 @@ const FIELD_LABELS_FR = {
   "Payment Terms": "Délai de paiement",
   "Withholding Agent": "Agent de retenue",
   Currency: "Devise",
-  "Account Manager": "Chargé de compte",
+  "Account Manager": "Chargé de clientèle",
   "Non-Resident": "Non-résident",
   "Payment Method": "Mode de paiement",
   "Withholding Rate": "Taux de retenue",

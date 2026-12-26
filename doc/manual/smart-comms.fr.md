@@ -674,7 +674,7 @@ Un client reste dans **Waiting** jusqu'à ce que quelqu'un lui réponde : ouvrir
 4. Votre réponse apparaît dans son portail, et le client sort de **Waiting** (« En attente »).
 
 **Conversation Info** (« Infos de la conversation ») montre qui est l'**Account
-manager** du client (« Gestionnaire de compte ») et les personnes prévenues de ses messages.
+manager** du client (« Chargé de clientèle ») et les personnes prévenues de ses messages.
 
 ### Imprimer et authentifier la conversation d'un client {#sc-client-certify}
 
@@ -701,7 +701,7 @@ certificats ») garde ceux que vous avez imprimés.
 |---|---|---|
 | Nothing waiting: every client has an answer (« Rien en attente : chaque client a reçu une réponse ») | Aucun client n'attend de réponse. | Rien, ou appuyez sur **All** (« Tous »). |
 | No conversations (« Aucune conversation ») | Aucun client n'a encore écrit. | Rien. |
-| No account manager (« Aucun chargé de compte ») | Personne ne s'occupe de ce client. | Demandez à votre administrateur d'en désigner un dans la fiche du client. |
+| No account manager (« Aucun chargé de clientèle ») | Personne ne s'occupe de ce client. | Demandez à votre administrateur d'en désigner un dans la fiche du client. |
 | Showing the most recent conversations. Older ones are on each client's Messages tab. (« Les conversations les plus récentes. Les plus anciennes sont dans l'onglet Messages de chaque client. ») | La liste ne montre que les conversations récentes. | Ouvrez la fiche du client pour voir les plus anciennes. |
 
 
@@ -931,7 +931,7 @@ fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arriv
 ```
 
 ```legend sc-client-conversation
-1: Son chargé de compte
+1: Son chargé de clientèle
 2: General, ou un dossier
 3: Un fichier dans votre réponse
 4: Votre réponse

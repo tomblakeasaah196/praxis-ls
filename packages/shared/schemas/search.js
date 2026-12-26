@@ -60,7 +60,7 @@ const SYNONYMS = Object.freeze([
   { key: "lead", words: ["lead", "leads", "prospect", "prospects", "piste", "pistes"] },
   { key: "transit_order", words: ["transit order", "transit orders", "ordre de transit", "ordres de transit", "ot"] },
   { key: "delivery_note", words: ["delivery note", "delivery notes", "bon de livraison", "bons de livraison", "proof of delivery"] },
-  { key: "cash_request", words: ["cash request", "cash requests", "demande de fonds", "demandes de fonds", "df", "decaissement"] },
+  { key: "cash_request", words: ["cash request", "cash requests", "demande de fonds", "demandes de fonds", "demande de decaissement", "demandes de decaissement", "df", "decaissement"] },
   { key: "supplier_invoice", words: ["supplier invoice", "supplier invoices", "facture fournisseur", "factures fournisseurs", "achat", "achats"] },
   { key: "corporate_entity", words: ["corporate entity", "corporate entities", "entity", "entities", "entite", "entites", "societe", "filiale", "company"] },
   { key: "vehicle", words: ["vehicle", "vehicles", "vehicule", "vehicules", "truck", "trucks", "camion", "camions", "fleet", "flotte"] },

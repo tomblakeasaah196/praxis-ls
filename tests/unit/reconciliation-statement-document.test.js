@@ -138,7 +138,7 @@ describe("prepared / settled (Q6)", () => {
 describe("one language per document", () => {
   test("a French statement does not carry English labels", () => {
     const fr = render({}, "fr");
-    expect(fr).toContain("Rapprochement budgétaire");
+    expect(fr).toContain("Rapprochement du dossier");
     expect(fr).toContain("Décaissé");
     expect(fr).not.toContain(">Disbursed<");
     // The grade sentences are COMPUTED in the document's language... by the

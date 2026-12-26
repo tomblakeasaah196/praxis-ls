@@ -25,7 +25,7 @@ const APPROVALS: Line[] = [
   // What is being decided, then the record: said once when they are the same thing.
   ["Approval needed", "Restore request: Soft delete 12 is awaiting your approval.", "Approbation requise", "À approuver : demande de restauration (élément supprimé 12)."],
   ["Approval needed", "Costing approval: Costing SLS-CST-0001, Acme is awaiting your approval.", "Approbation requise", "À approuver : chiffrage SLS-CST-0001, Acme."],
-  ["Approval still waiting", "Purchase order 1a2b3c4d is still awaiting your approval: 250,000 XAF.", "Approbation toujours en attente", "Toujours à approuver : commande fournisseur 1a2b3c4d. Montant : 250 000 XAF."],
+  ["Approval still waiting", "Purchase order 1a2b3c4d is still awaiting your approval: 250,000 XAF.", "Approbation toujours en attente", "Toujours à approuver : bon de commande 1a2b3c4d. Montant : 250 000 XAF."],
   ["Approval step done", "Your costing SLS-CST-0001 passed a step and is now with the CEO / Executive.", "Étape d'approbation validée", "Une étape de votre demande est validée : chiffrage SLS-CST-0001. Prochain approbateur : DG / Direction générale."],
   ["Approval step done", "Your costing SLS-CST-0001 passed a step and is now with Paul Ndongo.", "Étape d'approbation validée", "Une étape de votre demande est validée : chiffrage SLS-CST-0001. Prochain approbateur : Paul Ndongo."],
   // A leave request goes by its person, the kind of leave and its state.
@@ -39,7 +39,7 @@ const APPROVALS: Line[] = [
   ["Approved", "Your quotation SLS-QT-0001 was approved.", "Approuvé", "Votre demande est approuvée : devis SLS-QT-0001."],
   ["Approved", "Your request was approved.", "Approuvé", "Votre demande est approuvée."],
   // The reason is somebody's own words, whatever language they are in and however many sentences they make.
-  ["Not approved", "Your cash request SLS-CR-0001 was rejected. Reason: the amount is wrong. Ask Paul.", "Non approuvé", "Votre demande est rejetée : demande de fonds SLS-CR-0001. Motif : the amount is wrong. Ask Paul."],
+  ["Not approved", "Your cash request SLS-CR-0001 was rejected. Reason: the amount is wrong. Ask Paul.", "Non approuvé", "Votre demande est rejetée : demande de décaissement SLS-CR-0001. Motif : the amount is wrong. Ask Paul."],
   ["Approval overdue", "Quotation SLS-QT-0001, Acme has waited over two days for the Management.", "Approbation en retard", "En attente depuis plus de deux jours : devis SLS-QT-0001, Acme. Approbateur : Direction."],
   ["Approvals overdue", "3 approvals have waited over two days.", "Approbations en retard", "3 approbations attendent depuis plus de deux jours."],
 ];
@@ -170,11 +170,11 @@ const WORK: Line[] = [
   ["Paul Ndongo registered a blockage on a task", "Blockage on \"Clear the container\": the scanner is broken (expected to clear by 28/12/2026)", "Paul Ndongo signale un blocage sur une tâche", "Blocage sur « Clear the container » : the scanner is broken (levée prévue le 28/12/2026)"],
   ["A blockage on a task was resolved", "Paul Ndongo cleared \"the scanner is broken\" after 2d 3h. The due date moved to 28/12/2026.", "Le blocage d'une tâche est levé", "Paul Ndongo a levé « the scanner is broken » après 2 j 3 h. L'échéance passe au 28/12/2026."],
   ["A task you follow moved", "Clear the container: To Do → In Progress", "Une tâche que vous suivez a changé de statut", "Clear the container : À faire → En cours"],
-  ["Costing SLS-CST-0001 is waiting for your approval", "1 250 000 XAF. A cash request for this file cannot be funded until it is approved.", "Le chiffrage SLS-CST-0001 attend votre approbation", "1 250 000 XAF. Une demande de fonds pour ce dossier ne peut pas être financée tant que le chiffrage n'est pas approuvé."],
+  ["Costing SLS-CST-0001 is waiting for your approval", "1 250 000 XAF. A cash request for this file cannot be funded until it is approved.", "Le chiffrage SLS-CST-0001 attend votre approbation", "1 250 000 XAF. Une demande de décaissement pour ce dossier ne peut pas être financée tant que le chiffrage n'est pas approuvé."],
   ["File SM-1 will miss the promised date", "It was promised for 28 December and is now expected on 4 January 2027. In charge: Ama Koffi.", "Le dossier SM-1 ne tiendra pas la date promise", "Il était promis pour le 28 décembre et est maintenant attendu le 4 janvier 2027. Responsable du dossier : Ama Koffi."],
   ["Customs clearance is late on file SM-1", "It was due on 1 December. Nobody is in charge of the file.", "Jalon en retard : Customs clearance, dossier SM-1", "Il était prévu le 1er décembre. Personne n'est responsable du dossier."],
   ["File SM-1 was cancelled", "Tasks closed with it: 2. Events closed with it: 1.", "Le dossier SM-1 est annulé", "Tâches closes avec lui : 2. Événements clos avec lui : 1."],
-  ["Supporting document needed: #D001", "#D001 Port handling always requires a receipt, but the cash request SLS-CR-0001 (125000) has no supporting document attached. Expected source: PAD.", "Justificatif à fournir : #D001", "#D001 Port handling exige toujours un reçu, mais aucun justificatif n'est joint : demande de fonds SLS-CR-0001 (125000). Source attendue : PAD."],
+  ["Supporting document needed: #D001", "#D001 Port handling always requires a receipt, but the cash request SLS-CR-0001 (125000) has no supporting document attached. Expected source: PAD.", "Justificatif à fournir : #D001", "#D001 Port handling exige toujours un reçu, mais aucun justificatif n'est joint : demande de décaissement SLS-CR-0001 (125000). Source attendue : PAD."],
 ];
 
 const MAIL: Line[] = [
@@ -246,7 +246,7 @@ const REVIEWED: [...Line, event?: string][] = [
   ["Leave request: Nadège Tchouameni", "Annual leave, approved.", "Demande de congé : Nadège Tchouameni", "Congé annuel, approuvé."],
   ["Approval needed", "Leave request Nadège Tchouameni, Mission, requested is awaiting your approval.", "Approbation requise", "À approuver : demande de mission de Nadège Tchouameni."],
   ["You're invited", "“Interview: Awa Ndiaye for Accountant” takes place on Tue 8 Dec, 09:00, Douala.", "Vous avez une invitation", "« Entretien : Awa Ndiaye pour Accountant » aura lieu le mar. 8 déc., 09:00, Douala."],
-  ["Supporting document needed: #D263", "#D263 Port charges always requires a receipt, but the cash request CR-1 (85,000) has no supporting document attached. Expected source: PORT_TERMINAL.", "Justificatif à fournir : #D263", "#D263 Port charges exige toujours un reçu, mais aucun justificatif n'est joint : demande de fonds CR-1 (85 000). Source attendue : PORT_TERMINAL."],
+  ["Supporting document needed: #D263", "#D263 Port charges always requires a receipt, but the cash request CR-1 (85,000) has no supporting document attached. Expected source: PORT_TERMINAL.", "Justificatif à fournir : #D263", "#D263 Port charges exige toujours un reçu, mais aucun justificatif n'est joint : demande de décaissement CR-1 (85 000). Source attendue : PORT_TERMINAL."],
   ["File to complete: SLS-1", "Opened from a won request. Pin on the map: Pickup Address (Douala), Port of Entry and 3 more. Still to fill in: Commodity.", "Dossier à compléter : SLS-1", "Ouvert à partir d'une demande gagnée. À placer sur la carte : Pickup Address (Douala), Port d'entrée et 3 de plus. Reste à renseigner : Marchandise."],
 ];
 
