@@ -56,6 +56,7 @@ const notificationRepo = require("../../notification/notification.repo");
 const { languageForSignIn } = require("../../preference/preference.service");
 const repo = require("./app_user.repo");
 const events = require("./app_user.events");
+const fromEmployee = require("./app_user.from_employee");
 const sessionPolicy = require("./session-policy");
 // The device the SERVER remembers — read here only for the MFA trust window
 // it carries (14401). known-device.js documents what that window may and may
@@ -1414,7 +1415,7 @@ async function getUser(client, id) {
   const u = await repo.getUserSafe(client, id);
   if (!u) throw new AppError("NOT_FOUND", "User not found", 404);
   u.role_ids = await repo.roleIds(client, id);
-  return u;
+  return { ...u, ...(await repo.employeeSide(client, id)) };
 }
 /** Employees linkable to a user — always the live/identity schema (see repo). */
 const listLinkableEmployees = (client) => repo.listEmployeesLite(client);
@@ -1525,6 +1526,8 @@ async function createUser(client, { data, actor = {}, tenantId = null, origin = 
       // creating them SUSPENDED would send an invitation that cannot be redeemed.
       password_hash, status: invite ? "ACTIVE" : (data.status || "ACTIVE"), employee_id: data.employee_id || null,
     });
+    // Linked to an employee record, the login is called what the record says (D15).
+    if (user.employee_id) await fromEmployee.takeNames(client, { userId: user.user_id, actor });
     if (Array.isArray(data.role_ids)) await repo.setRoles(client, user.user_id, data.role_ids);
     await emitEvent(client, { eventTypeKey: events.CREATED, moduleKey: events.MODULE, entityRef: "app_user:" + user.user_id, actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: "app_user:" + user.user_id, after: user });
@@ -1698,11 +1701,18 @@ async function assertMaySetPassword(client, { id, actor }) {
 /**
  * D1 (owner, 15/12/2026): when anyone's sign-in email changes, the OLD address
  * is told, so a change the person did not make is seen by the one person who
- * can object. After the commit and best effort: the change is made and logged
- * either way, and a mail server having a bad day must not undo it.
+ * can object. And the NEW one (D15 of the year-end review): that is where the
+ * person reads which address they sign in with from now on. After the commit
+ * and best effort: the change is made and logged either way, and a mail server
+ * having a bad day must not undo it.
  */
-async function tellOldAddress(client, { user, newEmail, actor = {} }) {
+async function tellBothAddresses(client, { user, newEmail, actor = {} }) {
+  await tellAddress(client, { user, newEmail, actor, to: "old" });
+  await tellAddress(client, { user, newEmail, actor, to: "new" });
+}
+async function tellAddress(client, { user, newEmail, actor, to }) {
   try {
+    const old = to === "old";
     const brand = await mailBrand(client);
     const lang = await personLanguage(client, user.user_id);
     const fr = lang === "fr";
@@ -1713,21 +1723,25 @@ async function tellOldAddress(client, { user, newEmail, actor = {} }) {
       preheader: fr ? "Si vous ne vous y attendiez pas, prévenez votre administrateur." : "If you did not expect this, tell your administrator.",
       lead: fr
         ? [
-          `Bonjour${name ? ` ${name}` : ""}, l'adresse avec laquelle vous vous connectez à ${brand.name} a été modifiée. Les liens de connexion et de réinitialisation du mot de passe iront désormais à la nouvelle adresse.`,
+          old
+            ? `Bonjour${name ? ` ${name}` : ""}, l'adresse avec laquelle vous vous connectez à ${brand.name} a été modifiée. Les liens de connexion et de réinitialisation du mot de passe iront désormais à la nouvelle adresse.`
+            : `Bonjour${name ? ` ${name}` : ""}, vous vous connectez désormais à ${brand.name} avec cette adresse. Votre mot de passe ne change pas. Les liens de connexion et de réinitialisation du mot de passe arriveront ici.`,
           "Si vous ne vous y attendiez pas, prévenez votre administrateur sans attendre.",
         ]
         : [
-          `Hi ${name || "there"}, the email you sign in to ${brand.name} with was changed. From now on, sign-in links and password resets go to the new address.`,
+          old
+            ? `Hi ${name || "there"}, the email you sign in to ${brand.name} with was changed. From now on, sign-in links and password resets go to the new address.`
+            : `Hi ${name || "there"}, from now on you sign in to ${brand.name} with this address. Your password stays the same. Sign-in links and password resets come here.`,
           "If you did not expect this, tell your administrator straight away.",
         ],
       facts: [
-        { label: fr ? "Nouvelle adresse" : "New email", value: newEmail },
+        old ? { label: fr ? "Nouvelle adresse" : "New email", value: newEmail } : { label: fr ? "Ancienne adresse" : "Old email", value: user.email },
         { label: fr ? "Modifiée par" : "Changed by", value: actor.display_name || actor.full_name || actor.email || (fr ? "Un administrateur" : "An administrator") },
         { label: fr ? "Le" : "On", value: kit(lang, await timezoneOf(client).catch(() => undefined)).moment(new Date(), { year: "always" }) },
       ],
     };
     await emailService.send(client, {
-      to: user.email,
+      to: old ? user.email : newEmail,
       subject: heading,
       ...dressed(mail, brand),
       language: lang,
@@ -1738,8 +1752,74 @@ async function tellOldAddress(client, { user, newEmail, actor = {} }) {
   } catch (err) {
     // The change stands and is in the Audit Log; the notice is the extra.
     // (taxonomy: degraded-optional)
-    logger.warn({ err, user_id: user.user_id }, "[auth] could not tell the old address about an email change");
+    logger.warn({ err, user_id: user.user_id, to }, "[auth] could not tell an address about an email change");
   }
+}
+
+/**
+ * What a linked employee record decides on this save (D15 of the year-end
+ * review). Its name is the login's name, whatever the form sent. Its work
+ * email is the only other address the login may move to: a different one typed
+ * here would be a third, that HR never wrote down. A record with neither, and
+ * a login with no record, decide nothing and stay as typed.
+ */
+async function applyEmployeeRecord(client, { before, fields }) {
+  const relinked = fields.employee_id !== undefined;
+  const employeeId = relinked ? fields.employee_id : before.employee_id;
+  const record = employeeId ? await repo.employeeIdentity(client, employeeId) : null;
+  if (!record) return;
+  if (record.full_name) {
+    const typed = fields.full_name === undefined ? null : String(fields.full_name).trim();
+    if (!relinked && typed !== null && typed !== before.full_name && typed !== record.full_name) {
+      throw new AppError("NAME_FROM_EMPLOYEE", "This person's name comes from their employee record. Change it there, in People & HR, and it changes here.", 422, {
+        full_name: ["Comes from the employee record"],
+      });
+    }
+    if (record.full_name !== before.full_name) fields.full_name = record.full_name;
+    else delete fields.full_name;
+  }
+  const email = fields.email;
+  if (!relinked && record.work_email && email !== undefined && email !== String(before.email).toLowerCase() && email !== record.work_email) {
+    throw new AppError("EMAIL_FROM_EMPLOYEE", "This person's email comes from their employee record. Change the work email there, in People & HR, then confirm it here.", 422, {
+      email: ["Comes from the employee record"],
+    });
+  }
+}
+
+/**
+ * An administrator's answer to "Work Email Changed" on Users (PPL-02): sign in
+ * with the new one, or keep the one in use. This is the only way a work email
+ * written by HR reaches the sign-in email, and it takes `edit` on Users.
+ *
+ * `email` is the address the administrator was looking at. HR may have changed
+ * it again since, and nobody confirms an address they have not read.
+ */
+async function decideWorkEmail(client, { id, email, use, actor = {} }) {
+  const before = await repo.getUserSafe(client, id);
+  if (!before) throw new AppError("NOT_FOUND", "User not found", 404);
+  const { work_email: workEmail } = await repo.employeeSide(client, id);
+  if (!workEmail) throw new AppError("NO_WORK_EMAIL", "This person's employee record has no work email.", 409);
+  if (String(email).trim().toLowerCase() !== workEmail) {
+    throw new AppError("WORK_EMAIL_MOVED", `The work email was changed again, to ${workEmail}. Check it and confirm it again.`, 409);
+  }
+  const current = String(before.email || "").toLowerCase();
+  if (use && workEmail === current) return getUser(client, id);
+  await assertMayTouchCeo(client, { id, actor, what: "change the email, username or employee of" });
+  if (use && (await repo.emailTaken(client, workEmail, id))) {
+    throw new AppError("EMAIL_TAKEN", `Another login already uses ${workEmail}. Change that one first.`, 409);
+  }
+  const fields = use ? { email: workEmail, work_email_kept: null } : { work_email_kept: workEmail };
+  await client.query("BEGIN");
+  try {
+    await repo.updateUserFields(client, id, fields);
+    await audit(client, { actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: "app_user:" + id, before, after: fields });
+    await client.query("COMMIT");
+  } catch (err) { await client.query("ROLLBACK"); throw err; }
+  if (use) {
+    await identityCache.invalidateUser(id);
+    if (before.email) await tellBothAddresses(client, { user: before, newEmail: workEmail, actor });
+  }
+  return getUser(client, id);
 }
 
 async function updateUser(client, { id, patch = {}, actor = {} }) {
@@ -1760,6 +1840,7 @@ async function updateUser(client, { id, patch = {}, actor = {} }) {
       }
       fields.employee_id = patch.employee_id || null;
     }
+    await applyEmployeeRecord(client, { before, fields });
     const identityChanged = ["email", "username", "employee_id"].some(
       (k) => fields[k] !== undefined && String(fields[k] ?? "") !== String(before[k] ?? ""),
     );
@@ -1788,7 +1869,7 @@ async function updateUser(client, { id, patch = {}, actor = {} }) {
     // would otherwise 23503) and keeps an existing sandbox row's name in step.
     await mirrorUserBestEffort(client, id);
     if (fields.email !== undefined && before.email && fields.email !== String(before.email).toLowerCase()) {
-      await tellOldAddress(client, { user: before, newEmail: fields.email, actor });
+      await tellBothAddresses(client, { user: before, newEmail: fields.email, actor });
     }
     return getUser(client, id);
   } catch (err) { await client.query("ROLLBACK"); throw err; }
@@ -2120,7 +2201,8 @@ module.exports = {
   removeUser,
   restoreUser,
   assertMayTouchCeo,
-  tellOldAddress,
+  tellBothAddresses,
+  decideWorkEmail,
   listUsers, getUser, listLinkableEmployees, createUser, updateUser, setPassword, setStatus,
   // Exported for tests: who may change whose roles (SEC H4, USR-01).
   assertMayChangeRoles,

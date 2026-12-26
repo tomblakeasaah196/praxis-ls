@@ -286,6 +286,7 @@ Users liste toutes les personnes qui se connectent à Praxis dans votre entrepri
 |---|---|
 | **Users** (« Utilisateurs »), **Active** (« Actif »), **Suspended / Locked**, **2FA Enrolled** | Combien de personnes, combien peuvent se connecter, combien ne le peuvent pas, et combien utilisent une application d'authentification |
 | **All** (« Tous »), **Active**, **Suspended** (« Suspendu »), **Locked** (« Verrouillé »), **Archived** (« Archivé ») | Des filtres. **Archived** montre les personnes retirées après avoir travaillé ici |
+| **Work Email Changed** (« E-mail professionnel modifié ») | Sa fiche d'employé a un nouvel e-mail professionnel, et la connexion se fait encore avec l'ancien ([Confirmer un nouvel e-mail](#ctl-user-email)) |
 | **Status** (« Statut ») | **Active** se connecte. **Suspended** et **Locked** ne le peuvent pas |
 | **2FA** | **On** quand la personne utilise une application d'authentification |
 | **Last Sign-in** | Sa dernière connexion |
@@ -305,8 +306,8 @@ Les connexions sont toujours dans LIVE. TEST et LIVE partagent les mêmes person
 
    | Champ | Ce qu'il faut saisir | Obligatoire |
    |---|---|---|
-   | **Employee** (« Employé ») | Sa fiche du personnel, s'il en a une. Elle remplit son nom et son e-mail professionnel | Non |
-   | **Full Name** (« Nom complet ») | Tel que ses collègues le connaissent, par exemple *Amina Ndoumbe* | Oui |
+   | **Employee** (« Employé ») | Sa fiche du personnel, s'il en a une. Elle donne son nom, et remplit son e-mail professionnel | Non |
+   | **Full Name** (« Nom complet ») | Tel que ses collègues le connaissent, par exemple *Amina Ndoumbe*. Avec une fiche d'employé, il vient de là | Oui |
    | **Email** (« E-mail ») | Son adresse e-mail professionnelle. Il se connecte avec | Oui |
    | **Username** (« Nom d'utilisateur ») | Un nom court qu'il peut utiliser à la place pour se connecter | Non |
    | **Status** | **Active** | Oui |
@@ -319,6 +320,22 @@ Les connexions sont toujours dans LIVE. TEST et LIVE partagent les mêmes person
 Un rôle ajoute un accès. Une personne sans rôle se connecte à My Workspace et à rien d'autre.
 
 [Vidéo : ajouter une collègue](video:ctl1-people-and-access@01:27)
+
+### Changer le nom ou l'e-mail d'une personne {#ctl-user-email needs="MOD-67 edit"}
+
+Pour quelqu'un qui a une fiche d'employé, les deux partent de là : changez-les dans
+[People & HR](#people-edit) (« Personnel & RH »). Pour un compte sans fiche d'employé, appuyez sur **Edit** (« Modifier »)
+sur sa ligne et saisissez-les ici.
+
+- Son nom change dans Users et dans la messagerie dès que la fiche d'employé est enregistrée.
+- Son e-mail ne change pas tout seul. C'est l'adresse de connexion, un administrateur la confirme donc :
+
+1. Ouvrez [Control · Users](/control/users). Sa ligne indique **Work Email Changed** (« E-mail
+   professionnel modifié »).
+2. Appuyez sur **Confirm New Email** (« Confirmer le nouvel e-mail ») et lisez les deux adresses.
+3. Appuyez sur **Use the New Email** (« Utiliser le nouvel e-mail ») : la connexion se fait désormais avec
+   lui. Le mot de passe ne change pas, et Praxis écrit aux deux adresses. Ou appuyez sur **Keep the Current
+   Email** (« Garder l'e-mail actuel »), et rien ne change pour la personne.
 
 ### Donner un accès à quelqu'un {#ctl-user-access}
 
@@ -395,7 +412,8 @@ Seul un CEO modifie l'e-mail, le nom d'utilisateur, la fiche d'employé, le stat
 passe d'un CEO, réinitialise son authentificateur ou lui envoie une invitation. Les autres voient la ligne du
 CEO avec **Access** (« Accès ») seulement.
 
-Quand l'e-mail d'une personne change, Praxis écrit aussi à l'ancienne adresse, pour qu'elle le sache.
+Quand l'e-mail de connexion d'une personne change, Praxis écrit à l'ancienne adresse et à la nouvelle, pour
+qu'elle le sache.
 
 [Vidéo : le compte du directeur général](video:ctl1-people-and-access@07:19)
 
@@ -404,6 +422,9 @@ Quand l'e-mail d'une personne change, Praxis écrit aussi à l'ancienne adresse,
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
 | Only a CEO changes a CEO's email, username, employee link, status or roles. | Vous n'êtes pas CEO | Demandez au CEO |
+| This person's name comes from their employee record. Change it there, in People & HR, and it changes here. | Son nom se change aux RH | Changez-le sur sa fiche d'employé |
+| The work email was changed again, to <email>. Check it and confirm it again. | Les RH l'ont changé pendant votre lecture | Lisez le nouveau, puis confirmez-le |
+| Another login already uses <email>. Change that one first. | Deux personnes ne se connectent pas avec la même adresse | Changez ou retirez l'autre compte |
 | Only a CEO can give the CEO role. | Vous avez donné le rôle CEO | Laissez-le au CEO |
 | You cannot give more than you hold yourself on <module>. | Le rôle ou l'accès donne plus que ce que vous avez | Demandez au CEO |
 | You cannot change your own access. Ask another administrator. | C'est votre propre ligne | Demandez à un autre administrateur |

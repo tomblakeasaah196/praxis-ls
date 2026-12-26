@@ -3035,6 +3035,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/users/:id/password` | — |
 | POST | `/api/tenant/users/:id/restore` | — |
 | POST | `/api/tenant/users/:id/status` | — |
+| POST | `/api/tenant/users/:id/work-email` | — |
 | GET | `/api/tenant/users/employees` | — |
 
 ### `tenant/v`

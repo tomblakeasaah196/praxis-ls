@@ -2247,6 +2247,8 @@ export type EmployeeAccount = {
     full_name?: string | null;
     status?: string | null;
     last_login_at?: string | null;
+    /** A work email an administrator has not confirmed for signing in yet. */
+    new_work_email?: string | null;
   }[];
   suggested: { full_name: string; email: string; employee_id: string } | null;
 };

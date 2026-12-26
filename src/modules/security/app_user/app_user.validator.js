@@ -81,6 +81,8 @@ const schemas = {
     whatsapp_number: z.string().min(6).max(20).optional().nullable(),
     role_ids: z.array(z.string().guid()).optional(),
   }),
+  // The administrator's answer to a changed work email (PPL-02), with the address they read.
+  workEmail: z.object({ email: z.string().trim().email(), use: z.boolean() }),
   // Same reasoning as `create.password`: the policy owns the length.
   password: z.object({ new_password: z.string().min(1) }),
   status: z.object({ status: z.enum(["ACTIVE", "SUSPENDED", "LOCKED"]) }),
@@ -185,6 +187,7 @@ module.exports = {
   avatar, forgotPassword, resetPassword, changePassword,
   create: zValidate(schemas.create),
   update: zValidate(schemas.update),
+  workEmail: zValidate(schemas.workEmail),
   password: zValidate(schemas.password),
   status: zValidate(schemas.status),
   schemas,

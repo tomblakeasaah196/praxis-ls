@@ -2,7 +2,7 @@
 title: Control
 area: control
 summary: Who works in Praxis and what each person may do, who approves what and in what order, the compliance flags, the people outside your company who sign in, the record of everything done, and what Praxis AI costs.
-covers: client/src/features/control, client/src/features/governance/approvals.tsx, client/src/features/governance/approval-chains.tsx, client/src/features/governance/use-decide-approval.tsx, client/src/features/governance/audit.tsx, client/src/features/security/users.tsx, client/src/features/security/person-access.tsx, client/src/features/security/roles.tsx, client/src/features/security/access-editor.tsx, client/src/features/security/role-chips.tsx, client/src/features/portal/portal-access.tsx, client/src/features/vault/compliance-flags.tsx, client/src/features/vault/compliance-card.tsx, client/src/features/ai-control/pages.tsx, src/modules/security/app_user, src/modules/security/permission, src/modules/security/audit_ledger, src/modules/workflow/workflow.service.js, src/modules/vault/compliance_flag, src/modules/portal_auth
+covers: client/src/features/control, client/src/features/governance/approvals.tsx, client/src/features/governance/approval-chains.tsx, client/src/features/governance/use-decide-approval.tsx, client/src/features/governance/audit.tsx, client/src/features/security/users.tsx, client/src/features/security/person-access.tsx, client/src/features/security/work-email.tsx, client/src/features/security/roles.tsx, client/src/features/security/access-editor.tsx, client/src/features/security/role-chips.tsx, client/src/features/portal/portal-access.tsx, client/src/features/vault/compliance-flags.tsx, client/src/features/vault/compliance-card.tsx, client/src/features/ai-control/pages.tsx, src/modules/security/app_user, src/modules/security/permission, src/modules/security/audit_ledger, src/modules/workflow/workflow.service.js, src/modules/vault/compliance_flag, src/modules/portal_auth
 ---
 
 Control is where your company decides who does what in Praxis. Nine tabs, from the daily to the
@@ -282,6 +282,7 @@ Users lists everyone who signs in to Praxis at your company.
 |---|---|
 | **Users**, **Active**, **Suspended / Locked**, **2FA Enrolled** | How many people, how many can sign in, how many cannot, and how many use an authenticator app |
 | **All**, **Active**, **Suspended**, **Locked**, **Archived** | Filters. **Archived** is the people removed after they had worked here |
+| **Work Email Changed** | Their employee record has a new work email, and they still sign in with the old one ([Confirm a New Work Email](#ctl-user-email)) |
 | **Status** | **Active** signs in. **Suspended** and **Locked** cannot |
 | **2FA** | **On** when they use an authenticator app |
 | **Last Sign-in** | When they last signed in |
@@ -301,8 +302,8 @@ Logins are always LIVE. TEST and LIVE share the same people.
 
    | Field | What to enter | Needed |
    |---|---|---|
-   | **Employee** | Their staff record, if they have one. It fills in their name and work email | No |
-   | **Full Name** | As colleagues know them, such as *Amina Ndoumbe* | Yes |
+   | **Employee** | Their staff record, if they have one. It gives their name, and fills in their work email | No |
+   | **Full Name** | As colleagues know them, such as *Amina Ndoumbe*. With an employee record, it comes from there | Yes |
    | **Email** | Their work address. They sign in with it | Yes |
    | **Username** | A short name they may sign in with instead | No |
    | **Status** | **Active** | Yes |
@@ -315,6 +316,20 @@ Logins are always LIVE. TEST and LIVE share the same people.
 A role adds access. Someone with no role signs in to My Workspace and nothing else.
 
 [Watch: adding a colleague](video:ctl1-people-and-access@01:27)
+
+### Change Someone's Name or Email {#ctl-user-email needs="MOD-67 edit"}
+
+For somebody with an employee record, both start there: change them in
+[People & HR](#people-edit). For a login with no employee record, press **Edit** on their row and type
+them here.
+
+- Their name changes in Users and in chat as soon as the employee record is saved.
+- Their email does not. It is what they sign in with, so an administrator confirms it:
+
+1. Open [Control · Users](/control/users). Their row says **Work Email Changed**.
+2. Press **Confirm New Email** and read the two addresses.
+3. Press **Use the New Email**, and they sign in with it from now on. Their password stays the same, and
+   Praxis writes to both addresses. Or press **Keep the Current Email**, and nothing changes for them.
 
 ### Give Someone Access {#ctl-user-access}
 
@@ -384,7 +399,8 @@ You cannot remove yourself, or the last CEO.
 Only a CEO changes a CEO's email, username, employee record, status, roles or password, resets their
 authenticator, or sends them an invitation. Anyone else sees the CEO's row with **Access** alone.
 
-When anyone's email changes, Praxis also writes to the old address, so the person knows.
+When anyone's sign-in email changes, Praxis writes to the old address and to the new one, so the person
+knows.
 
 [Watch: the managing director's account](video:ctl1-people-and-access@07:19)
 
@@ -393,6 +409,9 @@ When anyone's email changes, Praxis also writes to the old address, so the perso
 | Message | What it means | What to do |
 |---|---|---|
 | Only a CEO changes a CEO's email, username, employee link, status or roles. | You are not a CEO | Ask the CEO |
+| This person's name comes from their employee record. Change it there, in People & HR, and it changes here. | Their name is HR's to change | Change it on their employee record |
+| The work email was changed again, to <email>. Check it and confirm it again. | HR changed it while you were reading | Read the new one, then confirm it |
+| Another login already uses <email>. Change that one first. | Two people cannot sign in with one address | Change or remove the other login |
 | Only a CEO can give the CEO role. | You gave the CEO role | Leave it to the CEO |
 | You cannot give more than you hold yourself on <module>. | The role or access gives more than you have | Ask the CEO |
 | You cannot change your own access. Ask another administrator. | It is your own row | Ask another administrator |
