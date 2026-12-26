@@ -466,8 +466,9 @@ function text(label, content, { grow = false, reserve = 0, pt = M.text.pt, again
       const body = parts.map((p) => {
         const key = p.label ? `<span class="k">${word(p.label, lang)}</span>` : "";
         if (p.head) return `<div class="ln art"><h3>${has(p.head.no) ? `<span class="no accent">${k.esc(p.head.no)}</span>` : ""}<span>${p.head.html || ""}</span></h3>${p.html}</div>`;
-        if (has(p.typed)) return `<div class="ln">${key}${listHtml(p.typed, { cls: "q-p" })}</div>`;
-        return `<div class="ln${p.apart ? " apart" : ""}">${key}${has(p.html) ? p.html : k.esc(p.text).replace(/\n/g, "<br>")}</div>`;
+        const ln = `<div class="ln${p.apart ? " apart" : ""}">`;
+        if (has(p.typed)) return `${ln}${key}${listHtml(p.typed, { cls: "q-p" })}</div>`;
+        return `${ln}${key}${has(p.html) ? p.html : k.esc(p.text).replace(/\n/g, "<br>")}</div>`;
       }).join("");
       return k.ruledBlock(label, `<div class="s-tx"${style ? ` style="${style}"` : ""}>${body}</div>`, { language: lang });
     },

@@ -209,6 +209,15 @@ describe("a form's cells", () => {
   });
 });
 
+describe("a typed text set apart from the one before it", () => {
+  test("stands off as far as its height was counted", () => {
+    const apart = s.text(null, [{ typed: "One", apart: true }, { typed: "Two", apart: true }]);
+    const close = s.text(null, [{ typed: "One" }, { typed: "Two" }]);
+    expect(apart.html(at())).toContain('<div class="ln apart"><p class="q-p">Two</p></div>');
+    expect(apart.mm(1, 178, "en") - close.mm(1, 178, "en")).toBeCloseTo(s.M.article.top, 5);
+  });
+});
+
 describe("a table's rows", () => {
   test("a family may stand beside its own figures, which are said once however many pages it takes", () => {
     const columns = [{ key: "label", label: "Item" }, { key: "detail", label: "Detail", num: true }, { key: "amount", label: "Amount", num: true }];

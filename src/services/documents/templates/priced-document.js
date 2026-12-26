@@ -221,7 +221,7 @@ function signers(list, cfg, { seals = [], signable = false } = {}) {
  * number is a draft, and says so. A moment prints as the day it was where the
  * company is, whoever asked for the paper.
  */
-function paper(title, body, { stamp = null, number: numberOf = null, provenance = null } = {}) {
+function paper(title, body, { stamp = null, number: numberOf = null, provenance = null, style = "", floor = s.READABLE } = {}) {
   const build = (data, cfg, entity, verify) => {
     const d = data || {};
     const mark = typeof stamp === "function" ? stamp(d) : stamp;
@@ -230,8 +230,8 @@ function paper(title, body, { stamp = null, number: numberOf = null, provenance 
     const number = numberOf ? numberOf(d, sheet) : has(d.number) ? d.number : pick(DRAFT, sheet);
     const signed = Array.isArray(d.seals) && d.seals.filter(Boolean).length > 0;
     return s.print({
-      title: name, number, docTitle: `${pick(name, sheet)} ${numberOf ? number : has(d.number) ? d.number : ""}`.trim(),
-      blocks: body(d, sheet, entity).flat(), foot: { verify, signed, provenance: provenance ? provenance(d, sheet) : null },
+      title: name, number, docTitle: `${pick(name, sheet)} ${(numberOf ? number : d.number) || ""}`.trim(),
+      blocks: body(d, sheet, entity).flat(), foot: { verify, signed, provenance: provenance ? provenance(d, sheet) : null }, style, floor,
     }, sheet, entity);
   };
   return (data, cfg, ...rest) => (cfg && cfg.time_zone ? k.withTimeZone(cfg.time_zone, () => build(data, cfg, ...rest)) : build(data, cfg, ...rest));
