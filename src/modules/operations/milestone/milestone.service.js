@@ -1121,7 +1121,7 @@ function commitmentBlock(rows, lock, fileStatus) {
 
 const BLOCK_MESSAGE = {
   FILE_CLOSED: "This file is closed, so its delivery date can no longer be changed.",
-  NO_CHAIN: "This file has no milestones yet, so there is no committed date to change.",
+  NO_CHAIN: "This file has no milestones yet, so there is no delivery date to change.",
   NO_SLA_STAGE: "This file's milestones have no delivery commitment to change.",
   SEVERAL_SLA_STAGES: "This file has more than one commitment stage, so its date cannot be changed from here.",
   DELIVERED: "The delivery stage is already complete, so its date can no longer be changed.",
@@ -1278,7 +1278,7 @@ async function changeCommittedDate(client, { dossierId, date, reason, source = "
   if (block) throw new AppError(block, BLOCK_MESSAGE[block], 422);
 
   if (!first && isoDate(lock.planned_due) === date) {
-    throw new AppError("SAME_DATE", "That is already the committed delivery date.", 422, { date: ["unchanged"] });
+    throw new AppError("SAME_DATE", "That is already the promised delivery date.", 422, { date: ["unchanged"] });
   }
   if (date < isoDate(ctx.created_at)) {
     throw new AppError("DATE_BEFORE_OPENING", "The delivery date cannot be before the file was opened.", 422, { date: ["too early"] });

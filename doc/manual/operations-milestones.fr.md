@@ -156,7 +156,7 @@ voit la question et sa réponse.
 | This share leaves nothing for the other stages. (« Cette part ne laisse rien aux autres étapes. ») | La part est trop grande | Saisissez-en une plus petite |
 | This stage carries the date promised to the client, so it stays on the file. (« Cette étape porte la date promise au client, elle reste donc sur le dossier. ») | L'étape de livraison ne peut pas être retirée | Retirez-en une autre |
 | This stage is done, so it no longer changes. Reopen it first if it was completed by mistake. (« Cette étape est terminée, elle ne change donc plus. Rouvrez-la d'abord si elle a été terminée par erreur. ») | Vous avez voulu modifier une étape finie | Rouvrez-la si c'était une erreur |
-| That is already the committed delivery date. (« C'est déjà la date de livraison promise. ») | La nouvelle date est la même que celle promise | Choisissez une autre date |
+| That is already the promised delivery date. (« C'est déjà la date de livraison promise. ») | La nouvelle date est la même que celle promise | Choisissez une autre date |
 | The delivery date cannot be before the file was opened. (« La date de livraison ne peut pas précéder l'ouverture du dossier. ») | La date est trop tôt | Choisissez-en une plus tard |
 | This file is closed, so its delivery date can no longer be changed. (« Ce dossier est clos : sa date de livraison ne peut plus être modifiée. ») | Le dossier est terminé ou annulé | Rien : un dossier clos garde ses dates |
 
