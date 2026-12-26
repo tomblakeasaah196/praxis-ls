@@ -5,6 +5,7 @@
  *
  * Test clients, suppliers and leads (PRG-07) are ticked several at a time,
  * across the three types, into ONE request, with one choice for their emails.
+ * Any other record has the same choice, and starts on keeping them.
  */
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -46,6 +47,8 @@ export function NewPurge() {
   const [exclude, setExclude] = useState<string[]>([]);
   const [include, setInclude] = useState<string[]>([]);
   const [handover, setHandover] = useState<Handover>({});
+  // One record's emails: kept unless the admin says otherwise, each time.
+  const [paperMail, setPaperMail] = useState<MailChoice>("unlink");
   const [reason, setReason] = useState("");
   const [sending, setSending] = useState(false);
 
@@ -95,13 +98,16 @@ export function NewPurge() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug, itemsKey, mail]);
 
+  /** One record as the server reads it; a person has no emails to choose for. */
+  const one = (id: string) => ({ type, id, exclude, include, handover, ...(type === "person" ? {} : { mail: paperMail }) });
+
   // Every change to the selection asks the server again: it decides, not the screen.
   useEffect(() => {
     if (!picked || !slug || isParty(type)) return;
     let alive = true;
     setPlanning(true);
     purge
-      .preview(slug, { type, id: picked.id, exclude, include, handover })
+      .preview(slug, one(picked.id))
       .then((p) => alive && setPlan(p))
       .catch((e) => {
         if (!alive) return;
@@ -113,7 +119,7 @@ export function NewPurge() {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [picked, slug, type, exclude, include, handover]);
+  }, [picked, slug, type, exclude, include, handover, paperMail]);
 
   async function find() {
     if (!slug) return;
@@ -131,6 +137,7 @@ export function NewPurge() {
     setExclude([]);
     setInclude([]);
     setHandover({});
+    setPaperMail("unlink");
     setPlan(null);
     setPicked(h);
   }
@@ -180,7 +187,7 @@ export function NewPurge() {
     try {
       const r = party
         ? await purge.request(slug, { items, mail }, reason.trim())
-        : await purge.request(slug, { type, id: picked!.id, exclude, include, handover }, reason.trim());
+        : await purge.request(slug, one(picked!.id), reason.trim());
       navigate(`/purge/requests/${r.purge_id}`);
     } catch (e) {
       fail(e);
@@ -315,6 +322,7 @@ export function NewPurge() {
             <PlanView
               plan={plan}
               onToggle={toggle}
+              onMail={setPaperMail}
               handover={handover}
               colleagues={plan.colleagues}
               onHandover={(k, v) => setHandover((h) => ({ ...h, [k]: v }))}

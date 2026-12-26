@@ -5,8 +5,8 @@ an organisation's LIVE records, or a person, on the organisation CEO's written
 approval. It replaces the tenant app's God Mode (CFG-04, Q3). TEST never needs
 it: TEST is wiped whole from the organisation's page.
 
-Tracker rows PRG-01 to PRG-04. Decisions: `doc/CONFIGURE_REVIEW_ENGINEERING_GUIDE.md`
-§3.5 and the owner's answers of 10/12/2026.
+Tracker rows PRG-01 to PRG-08. Decisions: `doc/CONFIGURE_REVIEW_ENGINEERING_GUIDE.md`
+§3.5 and the owner's answers of 10/12/2026 and 26/12/2026.
 
 ## Who
 
@@ -23,8 +23,11 @@ Tracker rows PRG-01 to PRG-04. Decisions: `doc/CONFIGURE_REVIEW_ENGINEERING_GUID
 2. **See what happens.** The server builds the plan and runs it once inside a
    transaction it rolls back (the dry run), so "this would succeed" is the
    database's answer, not the screen's.
-   - A **record** shows its children and related records with ticks. A costing's
-     quotations are ticked; invoices on the same operation file are offered, and
+   - A **record** shows its children and related records with ticks. An operation
+     file's costings, quotations, invoices, transit orders, delivery notes,
+     purchase orders (with their goods received notes and supplier invoices) and
+     payment requests are ticked; untick one and it stays, its link cleared. A
+     costing's quotations are ticked; invoices on the same operation file are offered, and
      pre-ticked only when the file holds nothing but this costing. The file
      itself stays unless it is the record chosen. Rows the records own go with
      them; a row elsewhere that only points at them keeps its place and loses
@@ -41,12 +44,23 @@ Tracker rows PRG-01 to PRG-04. Decisions: `doc/CONFIGURE_REVIEW_ENGINEERING_GUID
 5. **Run.** Password and code. The plan is built again inside the purge's own
    transaction and must hash to what the CEO approved; if anything changed
    (a new quotation, a payment), it refuses with `PURGE_PLAN_CHANGED`: cancel and
-   ask again. When documents already reached the client (portal, bundle, email,
-   ledger), the admin must also tick that they still want them deleted.
+   ask again. Housekeeping rows the app writes by itself (a bell, a reminder, an
+   AI card; `PASSING` in `links.js`) are removed but are not part of the hash,
+   so they never send a request back. When somebody outside already has one of
+   the documents, the admin must also tick that they still want them deleted.
 
 ## What always stops a purge
 
-- A payment, a payment allocation, or an applied customer advance.
+- Money received: a payment, a payment allocation, a payment proof, or an
+  applied customer advance.
+- Money that left on a payment request, a supplier invoice or a purchase order
+  (a payment row, an amount paid, a paid status), or an entry of theirs that
+  touches a cash or bank account. The preview names the paper.
+- A transit order lodged with customs.
+- A goods received note whose goods moved in the warehouse: stock movements are
+  kept for good. Before that, its warehouse entry goes with it.
+- A delivery note while the issued invoice of its operation file stays, and a
+  purchase order while a goods received note or supplier invoice made on it stays.
 - A journal entry in a period that is not OPEN. Reopen the period, or post a
   reversal instead.
 - Removing the only active CEO.
@@ -58,9 +72,75 @@ Tracker rows PRG-01 to PRG-04. Decisions: `doc/CONFIGURE_REVIEW_ENGINEERING_GUID
   is open. The journal's delete guard opens only for the tenant database's
   owner with `praxis.purge = on` set in the transaction (migration
   `tenant/15110`); the application's own role cannot open it.
-- A document's number is **freed** only when it is the last one issued in its
-  series; the counter steps back and the next document reuses it. Any other
-  number is a **gap**, recorded in the log with the reason.
+- A supplier invoice's and a goods received note's entries go with them the same
+  way (`accounts.js`).
+- A record's number is **freed** only when it is the last one issued in its
+  series; the counter steps back and the next one reuses it. Any other number
+  is a **gap**, recorded in the log with the reason.
+
+### Every number, and its own counter (PRG-08)
+
+`numbers.js` holds one map, `NUMBERED`: where each kind of record keeps its
+number and which series gave it. It covers the papers that go with another
+record as well as the one asked for, so a client's code, and the transit orders
+and delivery notes of a purged file, hand their numbers back too.
+
+The counter is **found, never guessed**. Every counter of the series (each
+company's, each year's, and `party_document_sequence` for a client's or
+supplier's document) is printed as its last number would read today, through
+`numbering.schemeFor` and `formatNumber`, and the one that reads like the
+paper's number is its counter. So the paper's own year, a company's own prefix,
+and a client with no company all work without a rule of their own. Two cases are
+kept as a gap: two counters that could both have given the number, and a number
+another record also carries. Papers that share a counter (payment request and
+cash advance; bank reconciliation and cash count) need nothing special: the
+counter's last number is the highest of either.
+
+A request of several records counts them together: the last two, ticked
+separately, are both freed. A client account application has no counter (the next
+one is the highest plus one), so its number is free as soon as it is the highest.
+
+## What a paper leaves behind (PRG-08)
+
+Many rows name a record without a foreign key, by a text such as
+`transit_order:<id>` or a bare uuid. They are found from the schema
+(`catalogue.js`, `undeclared`), so a new table is covered without a list to
+keep, and follow the walk's own rule (`links.js`): a column that cannot be empty
+takes its row with the record; one that can is cleared; a list loses the id.
+`GOES` names the few that may be empty and still go (a bell, a reminder, a task,
+an unsent email, a secure link, a request to pay that very paper).
+
+For every kind of purge that takes: approvals and their one-time links,
+signatures by us and by the client, signature requests, signing codes, signing
+sessions, copies printed for signing and scanned back, certificates, bells,
+reminders, tasks, calendar events, unsent emails and their place in the queue,
+secure links, and what Praxis AI remembers.
+
+- **A signature on another paper keeps its proof.** One signing session can sign
+  several papers. Its code and session stay while any signature that stays rests
+  on them; they only stop naming the purged paper (`traces.js`).
+- **Files** (`files.js`). A file goes when it is filed under a purged record. One
+  a purged record only points at goes too, unless it is filed under a record
+  that stays or something that stays points at it.
+- **Every earlier version of a PDF.** Printing a paper again replaces the path
+  on its Library row; the old path is then only in the audit trail. The purge
+  reads it there, and the old file goes to the 30 day quarantine like the rest.
+- **The emails, one choice each time.** For a paper or an operation file,
+  **Keep the Emails, Unlink Them** is preselected (owner's answer of
+  26/12/2026). The conversations stay with the files people sent; our own PDF
+  goes with its paper, and the email keeps the attachment's name. **Delete Their
+  Emails Too** takes the conversations bound to anything that goes, and never
+  one that merely carries the paper as an attachment. The CEO's email, the
+  approval page and the receipt say which.
+- **Already sent, received or signed.** Allowed, with a second warning: who
+  signed or received it and when, and, when its number is freed, that the old
+  copy and the next paper will carry the same one (`signals.js`).
+- **The sealed record** keeps every removed row, never a password, a code, a
+  token or a key (`scrub` in `execute.js`).
+
+After a purge, the record's id is found only in the tables that refuse deletion
+(audit trail, event log, purge log, chat history, stock movements) and nowhere
+else; `tests/integration/purge-papers.test.js` searches every table for it.
 
 ## Removing a person (PRG-03)
 
@@ -130,9 +210,9 @@ before an organisation went live. Owner's decisions of 10/12/2026:
   (`document_vault.client_id` / `supplier_id` / `entity_ref`) with their stored
   files; the client's operation files, quotations, invoices and leads with what
   hangs off each (costings, quotations of a lead, lead activity, meetings, quote
-  requests, contact enquiries); notifications, reminders, flags, waivers, tasks
-  and calendar events filed against any of them (`PARTY_OWNED`, `LOOSE` and
-  `BY_REF` in `plan.js`). Rows that only name the party (an inventory item it
+  requests, contact enquiries, account opening applications); notifications,
+  reminders, flags, waivers, tasks and calendar events filed against any of them
+  (`PARTY_OWNED` and `LOOSE` in `plan.js`, `links.js`). Rows that only name the party (an inventory item it
   owns, an expense rate) are kept and their link is cleared, and the preview
   says so under **Kept, Link Cleared**.
 - **Both a client and a supplier.** Search shows **Also a Supplier** / **Also a
@@ -161,7 +241,7 @@ before an organisation went live. Owner's decisions of 10/12/2026:
   party, go with their messages, attachments and files, and so does Praxis's own
   record of what it sent about them. **Keep the Emails, Unlink Them**: they stay
   in the mailbox, and their link to what goes is cleared, as is the Library
-  filing of their attachments. The preview counts the conversations, emails
+  filing of the files people sent. The preview counts the conversations, emails
   and attachments; the CEO's approval email states the choice.
 - **Sealed messages.** Every message is sealed in `email_archive` on ingest and
   on send. Its row is never deleted: a purge DETACHES it (`email_message_id`
@@ -204,10 +284,16 @@ CEO with a copy to every active Root Admin.
 | --- | --- |
 | Plan for a record | `src/services/platform/purge/plan.js`, `types.js`, `catalogue.js` |
 | Plan and run for a person | `src/services/platform/purge/person.js` |
+| Links no foreign key declares, and the rows behind them | `src/services/platform/purge/links.js`, `traces.js` |
+| Numbers and their counters | `src/services/platform/purge/numbers.js` |
+| Accounting entries | `src/services/platform/purge/accounts.js` |
+| Files and their earlier versions | `src/services/platform/purge/files.js` |
+| Emails | `src/services/platform/purge/mail-plan.js` |
+| What refuses, what warns | `src/services/platform/purge/rules.js`, `signals.js` |
 | Run for a record | `src/services/platform/purge/execute.js` |
 | Several records in one request (PRG-07) | `src/services/platform/purge/batch.js` |
 | What each table is called | `src/services/platform/purge/labels.js` |
 | Flow, approval, code, quarantine, sweep | `src/services/platform/purge/purge.service.js` |
 | API | `src/modules/platform/purge/` (`/api/platform/purge/*`, public `/api/platform/purge-approval/:token`) |
 | Screens | `platform-console/src/features/purge/` |
-| Tests | `tests/integration/purge-engine.test.js`, `tests/integration/purge-console.test.js`, `tests/integration/purge-parties.test.js`, `tests/unit/purge-console.test.js` |
+| Tests | `tests/integration/purge-engine.test.js`, `tests/integration/purge-console.test.js`, `tests/integration/purge-parties.test.js`, `tests/integration/purge-papers.test.js`, `tests/unit/purge-console.test.js` |
