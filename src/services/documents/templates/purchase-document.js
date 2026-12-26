@@ -29,6 +29,11 @@ const MEANS = {
   MOBILE_MONEY: L("par mobile money", "by mobile money"), CHEQUE: L("par chèque", "by cheque"),
 };
 
+/** Who signed: us or the supplier, and whether it was the approval. */
+const ours = (sig) => !has(sig.party) || sig.party === "INTERNAL";
+const approves = (sig) => ["APPROVED_DISPATCH", "APPROVED_PAYMENT", "REVIEWED_ACCEPTED"].includes(sig.reasonCode);
+const signedBySupplier = (d) => (Array.isArray(d.seals) ? d.seals : []).some((sig) => sig && !ours(sig));
+
 const nameOf = (d) => (d.party && has(d.party.name) && d.party.name !== "—" ? d.party.name : null);
 /** A company or a person, with what the record says of them under the name. */
 const party = (label, d) => [label, nameOf(d), { span: 2, sub: ((d.party || {}).lines || []).filter(has).join("\n") }];
@@ -73,9 +78,10 @@ const purchaseOrder = p.paper(ORDER, (d, cfg, entity) => {
       cfg.show && cfg.show.terms === false ? null : s.text(L("Conditions", "Terms"), [{ typed: cfg.terms }]),
     ]),
     p.signers([
-      [L("Émis par", "Issued By"), d.issuer_name, d.issuer_title],
-      [L("Approuvé par", "Approved By"), d.approver_name, d.approver_title],
-    ], cfg, { seals: d.seals }),
+      [L("Émis par", "Issued By"), d.issuer_name, d.issuer_title, (sig) => ours(sig) && !approves(sig)],
+      [L("Approuvé par", "Approved By"), d.approver_name, d.approver_title, (sig) => ours(sig) && approves(sig)],
+      signedBySupplier(d) ? [L("Pour le fournisseur", "For the Supplier"), null, null, (sig) => !ours(sig)] : null,
+    ], cfg, { seals: d.seals, signable: true }),
   ];
 });
 

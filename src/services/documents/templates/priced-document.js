@@ -191,12 +191,27 @@ function signatures(data, cfg, entity, { them = null, alone = false } = {}) {
   ]);
 }
 
-/** The people of the paper, each over the place where they sign: `[[title, name, function]]`. */
-function signers(list, cfg, { seals = [] } = {}) {
-  if (!seals.length && !(cfg.show && cfg.show.signature)) return null;
-  return s.sign(list.filter(Boolean).map(([title, name, job], i) => ({
-    title, seals: i === 0 ? seals : [], hint: seals.length && i === 0 ? null : HINT, name: seals.length && i === 0 ? null : [name, job].filter(has).join(", "), reserve: 26,
-  })));
+/**
+ * The people of the paper, each over the place where they sign: `[[title, name,
+ * function, theirs]]`. `theirs(seal)` says which seal is that person's; one that
+ * belongs to nobody stands under the others, with its own words. `signable`: the
+ * boxes keep the height of a seal, so signing never moves the page. A paper that
+ * is only signed by hand needs less.
+ */
+function signers(list, cfg, { seals = [], signable = false } = {}) {
+  const given = (Array.isArray(seals) ? seals : []).filter(Boolean);
+  if (!given.length && !(cfg.show && cfg.show.signature)) return null;
+  const left = new Set(given);
+  const boxes = list.filter(Boolean).map(([title, name, job, theirs]) => {
+    const own = theirs ? [...left].filter(theirs) : [];
+    own.forEach((sig) => left.delete(sig));
+    return {
+      title, seals: own, hint: own.length ? null : HINT, name: own.length ? null : [name, job].filter(has).join(", "),
+      ...(signable ? {} : { reserve: 26 }),
+    };
+  });
+  const others = [...left].map((sig) => ({ title: L(sig.reason || "Signature", sig.reason || "Signature"), seals: [sig] }));
+  return [s.sign(boxes), s.sign(others)];
 }
 
 /**
@@ -215,7 +230,7 @@ function paper(title, body, { stamp = null } = {}) {
     const signed = Array.isArray(d.seals) && d.seals.filter(Boolean).length > 0;
     return s.print({
       title: name, number, docTitle: `${pick(name, sheet)} ${has(d.number) ? d.number : ""}`.trim(),
-      blocks: body(d, sheet, entity), foot: { verify: signed ? null : verify },
+      blocks: body(d, sheet, entity).flat(), foot: { verify: signed ? null : verify },
     }, sheet, entity);
   };
 }
