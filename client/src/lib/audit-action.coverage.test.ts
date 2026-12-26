@@ -84,7 +84,7 @@ const TEMPLATES: Array<[string, string]> = [
   ...each(["transit_order", "delivery_note"], ["submitted", "approval_withdrawn", "approved", "approval_rejected", "sent", "mail_failed"]),
   // a status, spelled as the action's last word
   ...each(["quotation"], ["sent", "accepted", "rejected", "expired", "converted"]),
-  ...each(["cash_request"], ["submitted", "validated", "approved", "rejected", "partially_disbursed", "disbursed", "closed"]),
+  ...each(["cash_request"], ["draft", "submitted", "validated", "approved", "rejected", "partially_disbursed", "disbursed", "justified", "closed", "closed_short"]),
   ...each(["costing"], ["submitted_for_approval", "approved_locked", "rejected", "unlock_requested", "unlocked", "unlock_denied"]),
   ...each(["purchase_order"], ["issued_locked", "approved_locked", "received", "partial", "paid", "cancelled", "closed", "unlock_requested", "unlocked", "unlock_denied"]),
   ...each(["purchase_request"], ["submitted", "approved", "rejected", "ordered"]),
@@ -131,6 +131,38 @@ const PATTERNS = new Set([
   "shared/crud/resource.js",
 ]);
 
+/**
+ * Where a record's new state is written as the action, and where that record
+ * lists its states: the text between `from` and the next "}" or "]". TEMPLATES
+ * is typed by hand, and "cash_request.draft" was missing from it (26/12/2026).
+ */
+const STATE_ACTIONS: { prefix: string; rules: string; from: string }[] = [
+  { prefix: "quotation", rules: "modules/commercial/quotation/quotation.rules.js", from: "const NEXT = {" },
+  { prefix: "cash_request", rules: "modules/costing/cash_request/cash_request.rules.js", from: "const NEXT = {" },
+  { prefix: "costing", rules: "modules/costing/costing/costing.service.js", from: "const flow = {" },
+  { prefix: "dossier.status", rules: "modules/operations/operations_file/operations_file.rules.js", from: "const ALLOWED = {" },
+  { prefix: "purchase_order", rules: "modules/procurement/purchase_order/purchase_order.rules.js", from: "const NEXT = {" },
+  { prefix: "purchase_request", rules: "modules/procurement/purchase_request/purchase_request.rules.js", from: "const NEXT = {" },
+  { prefix: "contact_enquiry", rules: "modules/sales/inbound_intake/inbound_intake.rules.js", from: "const STATUSES = [" },
+  { prefix: "client_request", rules: "modules/portal/portal_client.service.js", from: "const next = { ACCEPT:" },
+  { prefix: "entity.status", rules: "../packages/shared/schemas/entity-common.js", from: "const LIFECYCLE_STATES = [" },
+  { prefix: "app_user.status", rules: "modules/security/app_user/app_user.service.js", from: "async function setStatus(client, { id, status, actor = {} }) {\n  if (![" },
+];
+
+/** A record is created in these, and never moved to them. */
+const FIRST_STATES = new Set(["quotation.draft", "purchase_order.draft", "purchase_request.draft", "contact_enquiry.new", "dossier.status.draft"]);
+
+function stateActions(): string[] {
+  return STATE_ACTIONS.flatMap(({ prefix, rules, from }) => {
+    const text = fs.readFileSync(path.join(SRC, rules), "utf8").replace(/\r\n/g, "\n");
+    const at = text.indexOf(from);
+    if (at < 0) throw new Error(`${rules} no longer lists its states after "${from}"`);
+    const block = text.slice(at, from.endsWith("[") ? text.indexOf("]", at) : text.indexOf("}", at)).replace(/\/\/.*$/gm, "");
+    const states = [...block.matchAll(/"([A-Z][A-Z_]+)"|^ {2}([A-Z][A-Z_]+):/gm)].map((m) => m[1] ?? m[2]);
+    return [...new Set(states)].map((s) => `${prefix}.${s.toLowerCase()}`).filter((a) => !FIRST_STATES.has(a));
+  });
+}
+
 const fallsBackEn = (s: string) => /^Did\b/.test(s);
 
 describe("every Audit Log action reads as a sentence", () => {
@@ -160,6 +192,25 @@ describe("every Audit Log action reads as a sentence", () => {
       .map((l) => `${l.action} (${l.file})`);
     expect(unknown, `Spell these out in TEMPLATES:\n${unknown.join("\n")}`).toEqual([]);
     expect(spelledOut.size).toBeGreaterThan(100);
+  });
+
+  it("spells out every state a record can be moved to", () => {
+    const states = stateActions();
+    expect(states).toEqual(expect.arrayContaining(["cash_request.draft", "purchase_order.issued_locked", "app_user.status.suspended"]));
+    const missing = states.filter((a) => !spelledOut.has(a));
+    expect(missing, `Add these to TEMPLATES:\n${missing.join("\n")}`).toEqual([]);
+  });
+
+  // "Locked an issued on a purchase order", "Completed a status".
+  it("never reads a state as the thing that was changed", () => {
+    const states = stateActions();
+    const words = new Set([...states.flatMap((a) => a.split(".").pop()!.split("_")), "status"]);
+    words.delete("unlock"); // a thing somebody asks for: "Requested the unlock of a purchase order"
+    const bad = states
+      .map((action) => [action, auditActionEn({ action, entity_ref: `${spelledOut.get(action)}:1` })] as const)
+      .filter(([, en]) => [...en.matchAll(/\b(?:an?|the) ([a-z]+)/g)].some((m) => words.has(m[1])))
+      .map((row) => row.join(" -> "));
+    expect(bad, bad.join("\n")).toEqual([]);
   });
 
   it("in English", () => {
@@ -217,8 +268,79 @@ describe("every Audit Log action reads as a sentence", () => {
   });
 
   it("keeps the object of an \"<object>_<verb>\" action in French", () => {
-    expect(auditActionFr({ action: "task.watcher_added" })).toBe("Ajout d'un observateur sur une tâche");
-    expect(auditActionEn({ action: "task.watcher_added" })).toBe("Added a watcher on a task");
+    expect(auditActionFr({ action: "task.watcher_added" })).toBe("Ajout d'un observateur à une tâche");
+    expect(auditActionEn({ action: "task.watcher_added" })).toBe("Added a watcher to a task");
+  });
+
+  // Every title of this shape said "on": "Removed a member on a channel".
+  it("adds to, removes from, and says \"on\" only where it is right", () => {
+    const bad = all
+      .map((r) => [r.action, auditActionEn(r)] as const)
+      .filter(([, en]) =>
+        /^(?:Added|Attached|Linked|Uploaded|Appended|Imported|Inserted|Removed|Deleted|Received|Trashed) (?:an?|the) .* on (?:an?|the) |^\S+ an? (?:media (?!file)|feedback )|^\S+ (?:the )?\S+s on an? /.test(en),
+      )
+      .map((row) => row.join(" -> "));
+    expect(bad, bad.join("\n")).toEqual([]);
+
+    const en = (action: string, entity_ref: string | null = null) => auditActionEn({ action, entity_ref });
+    expect(en("comms.member_removed", "comms_group:1")).toBe("Removed a member from a channel");
+    expect(en("candidate.note_added")).toBe("Added a note to a candidate");
+    expect(en("quotation.sections_drafted")).toBe("Drafted the sections of a quotation");
+    expect(en("site.page_updated")).toBe("Updated a page on the website");
+    expect(en("site.page_deleted")).toBe("Deleted a page from the website");
+    expect(en("task.blockage_raised")).toBe("Raised a blockage on a task");
+  });
+
+  it("ajoute à, retire de, and says « sur » only where it is right", () => {
+    const bad = all
+      .map((r) => [r.action, auditActionFr(r)] as const)
+      .filter(([, fr]) => !fr.endsWith("une note sur un candidat")) // about them, not given to them
+      .filter(([, fr]) => /^(?:Ajout|Retrait|Suppression) d.* sur une? |(?:^| )(?:à les?|de les?|de une?) |^Suppression d'un (?:membre (?!de la direction)|participant|observateur|signataire) /.test(fr))
+      .map((row) => row.join(" -> "));
+    expect(bad, bad.join("\n")).toEqual([]);
+
+    const fr = (action: string, entity_ref: string | null = null) => auditActionFr({ action, entity_ref });
+    expect(fr("training.attendee_added")).toBe("Ajout d'un participant à une formation");
+    expect(fr("training.attendee_removed")).toBe("Retrait d'un participant d'une formation");
+    expect(fr("quote_request.attachment_removed")).toBe("Suppression d'une pièce jointe d'une demande de devis");
+    expect(fr("dossier.draft_saved")).toBe("Enregistrement du brouillon d'un dossier");
+    expect(fr("task.blockage_raised")).toBe("Signalement d'un blocage sur une tâche");
+  });
+
+  // "Created a channel on a channel": the part, then the record it was read from.
+  it("does not name the same record twice", () => {
+    const bad = all
+      .flatMap((r) => [auditActionEn(r), auditActionFr(r)].map((said) => `${r.action} on ${r.entity_ref} -> ${said}`))
+      .filter((said) => /\b(?:an?|the) ([a-z ]+) (?:on|of|to|from|for|in) (?:an?|the) \1$|\bd'une? (.+) (?:sur |à |dans |pour |d')une? \2$/.test(said));
+    expect(bad, bad.join("\n")).toEqual([]);
+  });
+
+  // White-label: a tenant's own log names people, never the product as somebody who acted.
+  it("never names Praxis as the one who acted", () => {
+    const bad = all.flatMap((r) => [auditActionEn(r), auditActionFr(r)]).filter((said) => /^Praxis (?!AI)|\bpar Praxis\b/.test(said));
+    expect(bad).toEqual([]);
+  });
+
+  it("uses the word of the button that was pressed", () => {
+    const en = (action: string) => auditActionEn({ action });
+    expect(en("client.application_rejected")).toBe("Declined an account opening application");
+    expect(en("client.application_returned")).toBe("Sent back an account opening application for correction");
+    expect(en("delivery_note.approval_rejected")).toBe("Rejected a delivery note");
+    expect(en("costing.unlock_denied")).toBe("Refused to unlock a costing");
+    expect(en("purchase_order.unlock_denied")).toBe("Denied the unlock of a purchase order");
+    expect(en("payroll.advance_request_cancelled")).toBe("Withdrew a salary advance request");
+    expect(en("candidate.access_revoked")).toBe("Ended access to a candidate's file");
+  });
+
+  it("says what happened to the paper, not to the record it is filed under", () => {
+    const said = (action: string, entity_ref: string) => [auditActionEn({ action, entity_ref }), auditActionFr({ action, entity_ref })];
+    expect(said("invoice_bundle.withdrawn", "final_invoice:1")).toEqual([
+      "Stopped sharing an invoice's supporting documents",
+      "Retrait des pièces justificatives d'une facture du portail",
+    ]);
+    expect(said("document_signature.amended", "quotation:1")).toEqual(["A document changed while it was being signed", "Document modifié pendant sa signature"]);
+    expect(said("comms.call_closed", "comms_call:1")).toEqual(["A call did not go through", "Appel non abouti"]);
+    expect(said("cash_request.draft", "cash_request:1")).toEqual(["Sent a cash request back to draft", "Remise en brouillon d'une demande de décaissement"]);
   });
 
   it("reads a state the system records without \"You\"", () => {
