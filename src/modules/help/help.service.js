@@ -240,6 +240,11 @@ function chapterTitleOf(id, lang = "en") {
   return hit && (langOf(lang) !== "fr" || hit.chapter.lang === "fr") ? hit.chapter.title : null;
 }
 
+/** A video moment's title, chapter and line in both languages, `{ en, fr }` (⌘K draws the reader's own). */
+function momentWords(slug, at) {
+  return engine.momentWords(load().library, slug, at);
+}
+
 /** The file of a picture the reader may see, or null (missing and refused look alike). */
 function picture(chapterSlug, file, reader) {
   if (!engine.pictureAllowed(load().guide, chapterSlug, file, reader)) return null;
@@ -287,6 +292,7 @@ module.exports = {
   forScreen,
   search,
   searchWords,
+  momentWords,
   titleOf,
   chapterTitleOf,
   picture,

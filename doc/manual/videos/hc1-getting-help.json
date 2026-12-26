@@ -217,7 +217,7 @@
       "start": 67.32,
       "end": 71.71,
       "chapter": 3,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=leave",
       "fr": "Brice est sur «Leave», la page de ses congés. Comment faire une demande ?",
       "en": "Brice is on “Leave”, the page of his days off. How does he make a request?"
     },
@@ -225,7 +225,7 @@
       "start": 72.42,
       "end": 76.62,
       "chapter": 3,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=leave",
       "fr": "Il appuie sur «Help», “Aide” en français, en bas de la barre de gauche.",
       "en": "He presses “Help”, at the bottom of the bar on the left."
     },
@@ -233,7 +233,7 @@
       "start": 77.33,
       "end": 83.91,
       "chapter": 3,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=leave",
       "fr": "Au clavier, la touche point d'interrogation fait la même chose, sur n'importe quel écran, quand vous n'êtes pas en train d'écrire.",
       "en": "On the keyboard, the question mark key does the same, on any screen, when you are not typing."
     },
@@ -241,7 +241,7 @@
       "start": 84.61,
       "end": 89.9,
       "chapter": 3,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=leave",
       "fr": "«For This Screen», “Pour cet écran” : l'aide sait où il est, et montre déjà le guide de cette page.",
       "en": "“For This Screen”: Help knows where he is, and already shows the guide to this page."
     },
@@ -249,7 +249,7 @@
       "start": 90.62,
       "end": 97.2,
       "chapter": 3,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=leave",
       "fr": "Les étapes sont numérotées. Il lit : ouvrir la page, appuyer sur «Request Leave», remplir le formulaire.",
       "en": "The steps are numbered. He reads: open the page, press “Request Leave”, fill in the form."
     },
@@ -257,7 +257,7 @@
       "start": 97.9,
       "end": 103.35,
       "chapter": 3,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=leave&view=requests",
       "fr": "L'écran reste à lui : il lit à droite, et il clique à gauche. Ici, la liste de ses demandes.",
       "en": "The screen stays his: he reads on the right, and clicks on the left. Here, the list of his requests."
     },
@@ -265,7 +265,7 @@
       "start": 104.06,
       "end": 108.59,
       "chapter": 3,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=leave&view=requests",
       "fr": "Quand l'aide cache un bouton, la croix la referme. Il appuie sur «Request Leave».",
       "en": "When Help covers a button, the cross closes it. He presses “Request Leave”."
     },
@@ -273,7 +273,7 @@
       "start": 109.32,
       "end": 113.04,
       "chapter": 3,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=leave&view=requests",
       "fr": "Voilà le formulaire. Brice l'a trouvé seul, en moins d'une minute.",
       "en": "There is the form. Brice found it by himself, in less than a minute."
     },
@@ -281,7 +281,7 @@
       "start": 115.11,
       "end": 122.58,
       "chapter": 3,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=leave&view=requests",
       "fr": "Il rouvre l'aide. Plus bas, «Video Moments», “Moments des vidéos” : les passages filmés sur cet écran. Nous y revenons dans un instant.",
       "en": "He opens Help again. Further down, “Video Moments”: the passages of the videos filmed on this screen. We come back to them in a moment."
     },
@@ -577,7 +577,7 @@
       "start": 339.09,
       "end": 344.74,
       "chapter": 9,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=pay",
       "fr": "Parfois, ce n'est pas une question : quelque chose ne marche pas. Le bulletin de Brice ne se télécharge pas.",
       "en": "Sometimes it is not a question: something does not work. Brice's payslip does not download."
     },
@@ -585,7 +585,7 @@
       "start": 345.44,
       "end": 351.27,
       "chapter": 9,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=pay",
       "fr": "Il appuie sur «Report a Problem», “Signaler un problème”, dans la barre de gauche ou en bas de l'aide.",
       "en": "He presses “Report a Problem”, in the bar on the left or at the bottom of Help."
     },
@@ -593,7 +593,7 @@
       "start": 351.97,
       "end": 357.71,
       "chapter": 9,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=pay",
       "fr": "Il choisit «Bug», puis écrit une ligne dans «Summary», et ce qui s'est passé dans «Details».",
       "en": "He picks “Bug”, then writes one line in “Summary”, and what happened in “Details”."
     },
@@ -601,7 +601,7 @@
       "start": 361.01,
       "end": 365.61,
       "chapter": 9,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=pay",
       "fr": "Il ajoute une image de son écran. C'est souvent ce qui fait gagner le plus de temps.",
       "en": "He adds a picture of his screen. It is often what saves the most time."
     },
@@ -609,7 +609,7 @@
       "start": 366.31,
       "end": 371.14,
       "chapter": 9,
-      "route": "/workspace/my-hr",
+      "route": "/workspace/my-hr?tab=pay",
       "fr": "«Send to Praxis», “Envoyer à Praxis” : le message part, avec l'écran où il était.",
       "en": "“Send to Praxis”: the message goes, with the screen he was on."
     },

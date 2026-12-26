@@ -370,7 +370,8 @@ function readerView(m, canOpen) {
     voice: m.voice,
     duration: m.duration,
     chapters: m.chapters,
-    cues: m.cues.map((c) => ({ ...c, route: c.route && canOpen(c.route) ? c.route : null })),
+    // `offer` places a line on a page; it is no part of what is read, and names a screen the reader may not have.
+    cues: m.cues.map(({ offer: _offer, ...c }) => ({ ...c, route: c.route && canOpen(c.route) ? c.route : null })),
   };
 }
 
