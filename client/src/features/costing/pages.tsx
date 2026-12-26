@@ -56,7 +56,7 @@ import * as api from "@/lib/costing-api";
 import { useDebounced } from "@/lib/use-debounced";
 // The worksheet owns the route and the status vocabulary; the register links
 // into it rather than keeping a second copy of either.
-import { COSTING_BASE, statusLabel } from "./costing-model";
+import { COSTING_BASE, stateLabel, stateTone, statusLabel } from "./costing-model";
 import { CostingSheet360Modal } from "./costing-sheet-360";
 import { CashRequest360Modal } from "./cash-request-360";
 import { CashRequestForm } from "./cash-request-form";
@@ -364,7 +364,7 @@ export function CostingPage() {
     {
       key: "status",
       label: tr("Status"),
-      render: (r) => <Pill tone={tone(r.status)}>{statusLabel(r.status)}</Pill>,
+      render: (r) => <Pill tone={stateTone(r, tone)}>{stateLabel(r)}</Pill>,
     },
   ];
 
@@ -427,12 +427,13 @@ export function CostingPage() {
           options={[
             { value: "", label: tr("All") },
             { value: "DRAFT", label: tr("Draft") },
+            // A draft again, with what to correct: a rejection returns it.
+            { value: "SENT_BACK", label: tr("Sent Back") },
             // No validation step since E2E-02: a costing the old flow left
             // waiting for a validator is still found under All.
             { value: "SUBMITTED_FOR_APPROVAL", label: tr("Waiting for Approval") },
             { value: "APPROVED_LOCKED", label: tr("Approved") },
             { value: "UNLOCK_REQUESTED", label: tr("Unlock Requested") },
-            { value: "REJECTED", label: tr("Rejected") },
           ]}
           onChange={setStatus}
         />

@@ -1,0 +1,32 @@
+/**
+ * WHEN AN APPROVER SENT A COSTING BACK and nobody has submitted it since: one
+ * definition, read by the costing list, the queue of requests and the request
+ * Sales follow. Null for a costing that never came back, and null again once it
+ * is submitted.
+ *
+ * A rejection returns the costing to Draft, so its status alone does not say it
+ * came back: the last decision taken on it does. REJECTED is a costing refused
+ * before a rejection returned it to Draft; it can be corrected like the others,
+ * unless its file or its request has another costing since.
+ */
+"use strict";
+
+const { UNLOCK_DECISION } = require("./costing.events");
+
+/** `c` is the caller's alias for the costing row. */
+const sentBackAtSql = (c) => `(CASE
+  WHEN ${c}.status = 'DRAFT' OR (${c}.status = 'REJECTED' AND NOT EXISTS (
+    SELECT 1 FROM costing sb_other
+     WHERE sb_other.costing_id <> ${c}.costing_id AND sb_other.status <> 'REJECTED'
+       AND (sb_other.dossier_id = ${c}.dossier_id OR sb_other.quote_request_id = ${c}.quote_request_id)))
+  THEN COALESCE((
+    SELECT CASE WHEN sb_task.status = 'REJECTED' THEN sb_task.acted_at END
+      FROM approval_task sb_task
+     WHERE sb_task.entity_ref = 'costing:' || ${c}.costing_id
+       AND sb_task.status IN ('APPROVED', 'VALIDATED', 'REJECTED')
+       AND sb_task.decision_label IS DISTINCT FROM '${UNLOCK_DECISION}'
+     ORDER BY sb_task.acted_at DESC NULLS LAST, sb_task.created_at DESC
+     LIMIT 1), CASE WHEN ${c}.status = 'REJECTED' THEN ${c}.updated_at END)
+  END)`;
+
+module.exports = { sentBackAtSql };

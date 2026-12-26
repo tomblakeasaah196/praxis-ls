@@ -7,7 +7,7 @@
  *   const [confirmSign, signUi] = useSigningProof();
  *   const proof = await confirmSign({ entityRef: `costing:${id}`, docType: "COSTING" });
  *   if (!proof) return;                       // they backed out
- *   await api.setCostingStatus(id, "APPROVE", proof);
+ *   await api.setCostingStatus(id, "APPROVE", { proof });
  *   …
  *   {signUi}
  *

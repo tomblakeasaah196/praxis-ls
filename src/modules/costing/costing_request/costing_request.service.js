@@ -386,7 +386,15 @@ async function create(client, { data, actor = {} }) {
   }
   const live = await repo.liveForRequest(client, request.quote_request_id);
   if (live) {
-    throw new AppError("COSTING_REQUEST_EXISTS", "A costing is already asked for on this request.", 409, { costing_request_id: live.costing_request_id });
+    const { costing_sent_back_at: sentBackAt } = (await repo.get(client, live.costing_request_id)) || {};
+    throw new AppError(
+      "COSTING_REQUEST_EXISTS",
+      sentBackAt
+        ? "A costing is already asked for on this request. An approver sent it back, and Operations are correcting it."
+        : "A costing is already asked for on this request.",
+      409,
+      { costing_request_id: live.costing_request_id },
+    );
   }
   if (data.assigned_to) await assertOfficer(client, data.assigned_to);
   else await assertTeamCanTakeIt(client);
