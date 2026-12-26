@@ -299,8 +299,7 @@ async function estimateFile(client, dossierId, tries = {}) {
   const asked = over(plan, tries);
   // A gate-out that has gone by says nothing about what is still there.
   const passed = Boolean(asked.leave_on) && asked.leave_on < day;
-  // The rates themselves are not part of a file: they ask for the simulator's own access.
-  const { rates_used: _rates, ...result } = await work(client, {
+  const worked = await work(client, {
     line,
     port: { geo_place_id: file.pod_place_id, name: file.port_name, country: file.port_country },
     boxes,
@@ -310,6 +309,9 @@ async function estimateFile(client, dossierId, tries = {}) {
     tries: { leave_on: passed ? null : asked.leave_on, return_days: asked.return_days, discount_percent: tries.discount_percent },
     doubts,
   });
+  // The rates themselves are not part of a file: they ask for the simulator's own access.
+  const result = { ...worked };
+  delete result.rates_used;
   return { ...known, missing: [], gate_out_passed: passed && result.boxes_in_port > 0, result };
 }
 

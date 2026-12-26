@@ -359,8 +359,8 @@ d("extra charges on a sea import (15870)", () => {
       it("counts out the containers that have no number yet", async () => {
         const id = await openFile();
         await addBoxes(id, 5);
-        const { id: lineId } = await one("SELECT dossier_container_line_id AS id FROM dossier_container_line WHERE dossier_id = $1", [id]);
-        const n = await note(id, [{ dossier_container_line_id: lineId, qty: 2 }]);
+        const { id: ofLine } = await one("SELECT dossier_container_line_id AS id FROM dossier_container_line WHERE dossier_id = $1", [id]);
+        const n = await note(id, [{ dossier_container_line_id: ofLine, qty: 2 }]);
         expect(await notes.leftPort(c, { noteId: n, on: day(-10) })).toBe(2);
         const { result } = await service.estimateFile(c, id);
         expect(result).toMatchObject({ box_count: 5, boxes_in_port: 3 });

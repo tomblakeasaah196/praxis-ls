@@ -109,7 +109,10 @@ export function FileExtraCharges({
     setSaving(true);
     setProblem(null);
     try {
-      client.setQueryData(keyOf(bodyOf(null)), await saveFileExtraCharges(fileId, wanted));
+      const { plan: kept } = await saveFileExtraCharges(fileId, wanted);
+      // The figures on screen are already those of what was saved. Both questions get
+      // the new answer, or the boxes would show the old values until the next one.
+      for (const body of [settled, bodyOf(null)]) client.setQueryData<FileEstimate>(keyOf(body), { ...(data as FileEstimate), plan: kept });
       setDraft(null);
       toast.success(tr("Saved on the file."));
       onChanged();
