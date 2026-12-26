@@ -88,6 +88,10 @@ Who may decide a row:
 Nobody decides their own request. The CEO may, and Praxis records it as a CEO decision on their own
 item.
 
+Approving a transit order signs it. When your company signs its documents in Praxis, the last
+person to approve a transit order is asked for their password, or their fingerprint. The order then
+gets its number, and their name and job title are printed on it. It is ready to go to the client.
+
 Every decision is in the [Audit Log](#ctl-audit): who decided, which step, and the reason for a
 rejection.
 
@@ -102,6 +106,7 @@ rejection.
 | Nothing awaiting you | No request waits at your company | Nothing |
 | You raised this change, so someone else must approve it. | It is your own request | Leave it to your approver |
 | Say why this is rejected. | **Reason for Rejection** is empty | Write the reason: the requester reads it |
+| Approved, but your signature could not be put on it. Open it to sign it. | The transit order is approved and has its number, without your signature | Open the order and press **Sign** |
 
 #### Related
 

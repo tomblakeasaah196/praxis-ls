@@ -85,6 +85,11 @@ Qui peut décider une ligne :
 Personne ne décide sa propre demande. Le CEO le peut, et Praxis l'enregistre comme une décision du CEO sur sa
 propre demande.
 
+Approuver un ordre de transit, c'est le signer. Quand votre entreprise signe ses documents dans Praxis, la
+dernière personne à approuver un ordre de transit confirme avec son mot de passe ou son empreinte. L'ordre
+reçoit alors son numéro, et le nom et la fonction de cette personne y sont imprimés. Il est prêt à partir chez
+le client.
+
 Chaque décision figure dans l'[Audit Log](#ctl-audit) : qui a décidé, à quelle étape, et le motif d'un rejet.
 
 [Vidéo : décider d'une demande](video:ctl2-decisions-and-the-record@00:39)
@@ -98,6 +103,7 @@ Chaque décision figure dans l'[Audit Log](#ctl-audit) : qui a décidé, à quel
 | Nothing awaiting you | Aucune demande n'attend dans votre entreprise | Rien |
 | You raised this change, so someone else must approve it. | C'est votre propre demande | Laissez-la à votre approbateur |
 | Say why this is rejected. | **Reason for Rejection** (« Motif du rejet ») est vide | Écrivez le motif : le demandeur le lira |
+| Approved, but your signature could not be put on it. Open it to sign it. | L'ordre de transit est approuvé et a son numéro, mais pas votre signature | Ouvrez l'ordre et appuyez sur **Sign** (« Signer ») |
 
 #### Related
 
