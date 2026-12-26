@@ -110,6 +110,9 @@ const arrangement = z.object({
 }).strict();
 const mail = z.object({
   arrange: z.object(Object.fromEntries(MAIL_FOLDERS.map((f) => [f, arrangement.optional()]))).strict().nullable().optional(),
+  // Which mailboxes this person folded (true) or opened (false) in the left
+  // column (MLB-03), by mailbox. Bounded: nobody has two hundred of them.
+  folded: z.record(z.string().guid(), z.boolean()).refine((v) => Object.keys(v).length <= 200).nullable().optional(),
 });
 
 const validateAppearance = validate(appearance);

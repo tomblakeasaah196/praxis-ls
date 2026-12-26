@@ -1,7 +1,7 @@
 {
   "ctl-ai": {
     "spec": "8e6d42d74ae5e6a7",
-    "source": "2ac2d3df3e2b9734",
+    "source": "0a51b4194c67c9e3",
     "devices": [
       "desktop"
     ]
@@ -50,7 +50,7 @@
   },
   "ctl-flags": {
     "spec": "1037dbf73eff1f09",
-    "source": "76acb6d5e2f3aba2",
+    "source": "3569a6b4f43f4420",
     "devices": [
       "desktop",
       "phone"

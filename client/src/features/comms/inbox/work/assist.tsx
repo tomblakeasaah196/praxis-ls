@@ -473,7 +473,7 @@ export function ThreadSummary({
   const load = React.useCallback(async (force: boolean) => {
     setBusy(true);
     try {
-      setData(await api.assistSummary({ thread_id: threadId, force, language: readerLanguage() }));
+      setData(await api.assistSummary({ thread_id: threadId, force, asked: !autoRef.current, language: readerLanguage() }));
     } catch (err) {
       // Quiet only when it opened by itself: the Summarise button is still there
       // and pressing it says what went wrong.
@@ -491,6 +491,14 @@ export function ThreadSummary({
     setData(null);
     void load(false);
   }, [load]);
+
+  // It had opened by itself and had nothing to show; now somebody pressed Summarise.
+  const nothingYet = data === null || data.not_needed;
+  const wasAuto = React.useRef(auto);
+  React.useEffect(() => {
+    if (wasAuto.current && !auto && nothingYet && !busy) void load(false);
+    wasAuto.current = auto;
+  }, [auto, nothingYet, busy, load]);
 
   const shown = data !== null && !(auto && data.not_needed);
   React.useEffect(() => {

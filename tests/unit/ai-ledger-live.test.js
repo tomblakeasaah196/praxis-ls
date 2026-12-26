@@ -76,3 +76,52 @@ test("an unresolvable tenant meters where it stands rather than not at all", asy
   await governance.onLedger(sandbox, async (c) => c.query("SELECT 2"));
   expect(sandbox.query).toHaveBeenCalledWith("SELECT 2");
 });
+
+/* The automatic email summary (year-end review, MLB-06). Mail is LIVE only, so its switch is too. */
+describe("the switch of the automatic email summary", () => {
+  const KEY = "ai.mail_auto_summary";
+  const withFlags = (env, on) => {
+    const c = client(env);
+    c.flags = { [KEY]: on, assistant: on };
+    c.query = jest.fn(async (text, params = []) => {
+      const sql = String(text);
+      const row = (key) => ({ feature_key: key, is_enabled: c.flags[key] });
+      if (/UPDATE ai_feature_flag/.test(sql)) {
+        const key = params.find((p) => p in c.flags);
+        c.flags[key] = params.find((p) => typeof p === "boolean");
+        return { rows: [row(key)] };
+      }
+      if (/FROM ai_feature_flag WHERE/.test(sql)) return { rows: [row(params[0])].filter((r) => r.is_enabled !== undefined) };
+      if (/FROM ai_feature_flag/.test(sql)) return { rows: Object.keys(c.flags).map(row) };
+      return { rows: [] };
+    });
+    return c;
+  };
+  let sandbox;
+  let live;
+  beforeEach(() => {
+    sandbox = withFlags("sandbox", true);
+    live = withFlags("live", true);
+    registry.withTenantConnection.mockImplementation(async (meta, env, fn) => fn(live));
+  });
+
+  test("switched off in TEST, it is off in Mail", async () => {
+    await governance.setFeature(sandbox, { featureKey: KEY, patch: { is_enabled: false }, actor: {} });
+    expect(live.flags[KEY]).toBe(false);
+    expect(sandbox.flags[KEY]).toBe(true);
+    expect(await governance.mailAutoSummary(live)).toBe(false);
+  });
+
+  test("the settings screen shows that one value in TEST, and leaves every other switch to its own mode", async () => {
+    live.flags = { [KEY]: false, assistant: false };
+    const seen = Object.fromEntries((await governance.listFeatures(sandbox)).map((f) => [f.feature_key, f.is_enabled]));
+    expect(seen).toEqual({ [KEY]: false, assistant: true });
+    await governance.setFeature(sandbox, { featureKey: "assistant", patch: { is_enabled: false }, actor: {} });
+    expect(sandbox.flags.assistant).toBe(false);
+  });
+
+  test("a company that has no row for it yet has it on, as today", async () => {
+    live.flags = {};
+    expect(await governance.mailAutoSummary(live)).toBe(true);
+  });
+});

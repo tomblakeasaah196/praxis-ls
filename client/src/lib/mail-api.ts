@@ -563,6 +563,8 @@ export type MailCapabilities = {
   is_ceo: boolean;
   /** The tenant's `mail.ai` switch. Off: Summarise, Write With AI and Dictate are not drawn. */
   mail_ai?: boolean;
+  /** Does a long conversation open with its summary? The company's switch, in AI Settings (MLB-06). */
+  mail_auto_summary?: boolean;
 };
 
 export type Mailbox = {
@@ -1192,6 +1194,15 @@ export type FolderRailData = {
 };
 export const listFolders = (connectionId?: string) =>
   tenant<FolderRailData>(`/mail/folders${qs({ connection_id: connectionId })}`);
+
+/** What is unread in one mailbox's Inbox: mail from people, and automatic notices. */
+export type MailboxUnread = { HUMAN: number; SYSTEM: number };
+/**
+ * What is unread in every mailbox the caller may open, in one request (MLB-03).
+ * `all` is the mail from people across them: the rows of All Unread (MLB-04).
+ */
+export type UnreadMail = { all: number; mailboxes: Record<string, MailboxUnread> };
+export const unreadMail = () => tenant<UnreadMail>("/mail/unread");
 
 /* ── PR-1B: composing ──────────────────────────────────────────────────────
  *

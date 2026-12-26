@@ -37,7 +37,7 @@ import { InboxPage } from "./index";
 import { ThreadView } from "./thread-view";
 import { ThreadList } from "./thread-list";
 import { AssistToolbar } from "./work/assist";
-import { resetMailAiForTests } from "./use-mail-ai";
+import { forgetMailAi } from "./use-mail-ai";
 
 const mailbox = { email_connection_id: "c1", email_address: "ops@company.cm", provider: "imap_smtp", kind: "PERSONAL", status: "CONNECTED", health: { level: "OK", reason: "" } } as Mailbox;
 const inbox: Folder = { email_folder_id: "f1", email_connection_id: "c1", canonical: "INBOX", provider_path: "INBOX", display_name: "Inbox", is_syncable: true, total: 2, unread_count: 0 };
@@ -57,7 +57,7 @@ const detail = (messages: Message[], over: Partial<ThreadDetail> = {}): ThreadDe
 beforeEach(() => {
   asked.length = 0;
   sent.length = 0;
-  resetMailAiForTests();
+  forgetMailAi();
 });
 
 /** The last conversation-list request, as its query. */
@@ -191,7 +191,7 @@ describe("a long conversation opens with its summary (MAI-11)", () => {
     open(long, { email_thread_id: "t1", summary: "They ask for a quotation.", next_action: "Send the quotation by 24/12.", language: "en", cached: true, message_count: 5 });
     expect(await screen.findByText("They ask for a quotation.")).toBeInTheDocument();
     expect(screen.getByText("Send the quotation by 24/12.")).toBeInTheDocument();
-    expect(sent.find((r) => r.path === "/mail/assist/summary")?.body).toMatchObject({ thread_id: "t1", language: "en" });
+    expect(sent.find((r) => r.path === "/mail/assist/summary")?.body).toMatchObject({ thread_id: "t1", language: "en", asked: false });
   });
 
   it("a short one asks for nothing, and a notice never does", async () => {
@@ -218,6 +218,26 @@ describe("a long conversation opens with its summary (MAI-11)", () => {
     expect(button).toBeDisabled();
     await userEvent.click(screen.getByRole("button", { name: "Hide" }));
     expect(button).toBeEnabled();
+  });
+
+  describe("where the company has switched that off (MLB-06)", () => {
+    const summary = { email_thread_id: "t1", summary: "They ask for a quotation.", next_action: null, language: "en", cached: false, message_count: 5 };
+
+    it("nothing is asked until somebody presses Summarise", async () => {
+      renderScreen(
+        <ThreadView thread={long} loading={false} busy={false} onMove={vi.fn()} onStream={vi.fn()} onToggleRead={vi.fn()} onClose={vi.fn()} />,
+        { routes: { "/mail/me": { can_view: true, mail_ai: true, mail_auto_summary: false }, "/mail/assist/summary": summary } },
+      );
+      const button = await screen.findByRole("button", { name: "Summarise" });
+      expect(button).toBeEnabled();
+      expect(screen.queryByText("They ask for a quotation.")).toBeNull();
+      expect(sent.some((r) => r.path === "/mail/assist/summary")).toBe(false);
+
+      await userEvent.click(button);
+      expect(await screen.findByText("They ask for a quotation.")).toBeInTheDocument();
+      // The server is told somebody pressed: it makes none for a screen that opens by itself.
+      expect(sent.filter((r) => r.path === "/mail/assist/summary").map((r) => r.body.asked)).toEqual([true]);
+    });
   });
 });
 

@@ -628,10 +628,19 @@ here.
 3. Press **Save Budget**.
 
 A budget lower than what is already spent stops Praxis AI at once: **Stop Praxis AI for this month?**
-asks first, and **Set Budget and Stop** confirms. **AI Features**, in the same window, switches
-Praxis AI's suggestions on or off.
+asks first, and **Set Budget and Stop** confirms.
 
 [Watch: setting the monthly budget](video:ctl2-decisions-and-the-record@06:48)
+
+### Choose What Praxis AI Does by Itself {#ctl-ai-features needs="MOD-70 approve"}
+
+1. Open [Control · AI Control](/control/ai) and press **Settings**.
+2. Under **AI Features**, switch each line on or off. It applies to the whole company at once.
+
+| Line | On | Off |
+|---|---|---|
+| **Suggest the accounts for a new Financial Dictionary entry** | A new entry arrives with its accounts proposed | The accounts are chosen by hand |
+| **Open a long email with its summary, without pressing Summarise** | A long email, or a conversation of 5 emails or more, opens on its summary | A summary is written only when somebody presses **Summarise**, and costs nothing until then |
 
 #### Messages You May See
 

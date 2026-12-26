@@ -4156,6 +4156,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/mail/unread": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/mail/verified-domains": {
       "auth": true,
       "rbac": true,
@@ -10866,6 +10872,12 @@
       "tier": "gated"
     },
     "POST /api/tenant/mail/threads/:id/certified-copies": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/mail/threads/:id/certified-copies/:copyId/retry": {
       "auth": true,
       "rbac": true,
       "validated": false,

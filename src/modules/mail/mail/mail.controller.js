@@ -6,6 +6,7 @@ const access = require("./access");
 const sendPoints = require("./sendpoint.service");
 const threads = require("./thread.service");
 const outbox = require("./outbox.service");
+const governance = require("../../ai/governance/governance.service");
 const attachments = require("./attachment.service");
 const commands = require("./commands.service");
 const body = require("./body.service");
@@ -46,6 +47,15 @@ const mailAiOn = async (req) => {
   } catch {
     return false; // an unreadable switch hides the AI buttons
   }
+};
+/**
+ * Does a long conversation open with its summary (MLB-06)? The company's own
+ * switch, in AI Settings. Read in LIVE, where Mail runs. On when it cannot be
+ * read: the server decides again before it writes one.
+ */
+const autoSummaryOn = async (req) => {
+  if (typeof req.identityDb !== "function") return true;
+  return req.identityDb((c) => governance.mailAutoSummary(c)).catch(() => true);
 };
 /**
  * May this caller ADMINISTER company mail? The CEO, or a role holding MOD-72 at
@@ -339,8 +349,9 @@ module.exports = {
     // while the tenant's `mail.ai` switch is on. Off, the buttons are not drawn
     // at all (owner, 09/12/2026), so the client needs the switch, not a refusal.
     const mail_ai = await mailAiOn(req);
+    const mail_auto_summary = mail_ai && (await autoSummaryOn(req));
     if (u.is_ceo === true) {
-      return res.json({ data: { can_view: true, can_create: true, can_edit: true, can_administer: true, is_ceo: true, mail_ai } });
+      return res.json({ data: { can_view: true, can_create: true, can_edit: true, can_administer: true, is_ceo: true, mail_ai, mail_auto_summary } });
     }
     const grants = await mailGrants(req);
     const has = (col) => grants.some((g) => g[col] === true);
@@ -351,7 +362,7 @@ module.exports = {
         // Approve and nothing less: the Company Mail tab is drawn from this flag
         // and every endpoint behind it is gated on the same column.
         can_edit: has("can_update"), can_administer: has("can_approve"), is_ceo: false,
-        mail_ai,
+        mail_ai, mail_auto_summary,
       },
     });
   }),
@@ -417,6 +428,7 @@ module.exports = {
     res.send(buffer);
   }),
   mailFolders: asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => threads.folders(c, actor(req), req.query.connection_id)) })),
+  mailUnread: asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => threads.unread(c, actor(req))) })),
 
   // ── PR-0: mailbox administration ──
   // Every handler runs on req.identityDb for the same reason the engine does:

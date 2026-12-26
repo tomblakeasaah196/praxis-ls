@@ -38,6 +38,7 @@ import { dateDmy, dateTimeFmt, num, percentFmt } from "@/lib/format";
 import * as api from "@/lib/ai-governance-api";
 import { reportActionError } from "@/lib/action-error";
 import { useCan } from "@/lib/route-access";
+import { forgetMailAi } from "@/features/comms/inbox/use-mail-ai";
 import { cfa } from "./money";
 
 const shell = pageShell.wide;
@@ -332,6 +333,8 @@ export function AiControlPage() {
  */
 const SWITCHES: Record<string, string> = {
   "ai.dictionary_posting": "Suggest the accounts for a new Financial Dictionary entry",
+  // Mail's (MLB-06). Off, a summary is written only for somebody who presses Summarise.
+  "ai.mail_auto_summary": "Open a long email with its summary, without pressing Summarise",
 };
 
 function AiSettingsDialog({
@@ -412,6 +415,7 @@ function AiSettingsBody({ onSaved }: { onSaved: () => void }) {
     try {
       await api.setFeature(f.feature_key, { is_enabled: !f.is_enabled });
       flags.reload();
+      forgetMailAi();
     } catch (err) {
       reportActionError(err);
     } finally {

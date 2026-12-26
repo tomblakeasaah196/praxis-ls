@@ -659,10 +659,20 @@ pas un réglage d'ici.
 3. Appuyez sur **Save Budget**.
 
 Un budget inférieur à ce qui est déjà dépensé arrête l'IA Praxis aussitôt : **Stop Praxis AI for this month?**
-le demande d'abord, et **Set Budget and Stop** (« Fixer le budget et arrêter ») confirme. **AI Features**,
-dans la même fenêtre, active ou désactive les suggestions de l'IA Praxis.
+le demande d'abord, et **Set Budget and Stop** (« Fixer le budget et arrêter ») confirme.
 
 [Vidéo : fixer le budget mensuel](video:ctl2-decisions-and-the-record@06:48)
+
+### Choisir ce que l'IA Praxis fait d'elle-même {#ctl-ai-features needs="MOD-70 approve"}
+
+1. Ouvrez [Control · AI Control](/control/ai) et appuyez sur **Settings** (« Paramètres »).
+2. Sous **AI Features** (« Fonctions IA »), activez ou désactivez chaque ligne. Le choix vaut aussitôt pour toute
+   l'entreprise.
+
+| Ligne | Activée | Désactivée |
+|---|---|---|
+| **Suggest the accounts for a new Financial Dictionary entry** (« Suggérer les comptes d'une nouvelle entrée du catalogue des frais ») | Une nouvelle entrée arrive avec ses comptes proposés | Les comptes sont choisis à la main |
+| **Open a long email with its summary, without pressing Summarise** (« Afficher le résumé d'un long e-mail à l'ouverture, sans appuyer sur Résumer ») | Un long e-mail, ou une conversation d'au moins 5 e-mails, s'ouvre sur son résumé | Un résumé n'est écrit que si quelqu'un appuie sur **Summarise** (« Résumer »), et ne coûte rien avant |
 
 #### Messages You May See
 
