@@ -58,6 +58,10 @@ const QUOTED_TO = "COALESCE(NULLIF(c.name, ''), NULLIF(q.requester_company, ''),
 /** Who a costing is for: the client of its file, else whoever its request came from, read as above. */
 const COSTED_FOR = `COALESCE(NULLIF(dc.name, ''), ${QUOTED_TO})`;
 
+/** A role and, where it is one person's own access (`personal_user_id`), that person. */
+const ROLE = "role t LEFT JOIN app_user u ON u.user_id = t.personal_user_id";
+const ROLE_NAME = "COALESCE(NULLIF(u.full_name, ''), t.name)";
+
 /**
  * type -> how to read one record's label.
  *   from   the table (alias `t`) and any joins, aliased so the column checker can read them
@@ -291,6 +295,21 @@ const REGISTRY = {
     label: "e.full_name",
     party: "lower(t.type)",
     who: "e.full_name",
+  },
+
+  // Control. A change to what a role may do is written `role:<id>`, or
+  // `permission:<id>` when one line of it changed; either way the watchers know
+  // the role by its name (PPL-14), and one person's own access by the person.
+  // `user_capability:<id>` holds the person's id.
+  role: { noun: "Role", from: ROLE, pk: "t.role_id", label: ROLE_NAME },
+  iam_role: { noun: "Role", from: ROLE, pk: "t.role_id", label: ROLE_NAME },
+  permission: { noun: "Role", from: `${ROLE} JOIN permission pm ON pm.role_id = t.role_id`, pk: "pm.permission_id", label: ROLE_NAME },
+  user_capability: {
+    noun: "User",
+    from: "app_user t",
+    pk: "t.user_id",
+    label: "COALESCE(NULLIF(t.full_name, ''), t.email::text)",
+    who: "NULLIF(t.full_name, '')",
   },
 
   // Fleet. Written `incident:<id>`; the row is a fleet_incident.

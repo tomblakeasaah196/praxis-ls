@@ -420,6 +420,7 @@ export function ImageField({
   minimumWidth,
   minimumHeight,
   hint,
+  warning,
   shape = "logo",
   upload,
   profile = "brand",
@@ -441,10 +442,13 @@ export function ImageField({
    *  person, like the sign-in background (audit LS-06). */
   showUrl?: boolean;
   maxBytes?: number;
-  /** Minimum source dimensions required by the receiving endpoint. */
+  /** The size the picture needs, in pixels: said under the control before
+   *  anything is picked, and kept by the compressor (PPL-15). */
   minimumWidth?: number;
   minimumHeight?: number;
   hint?: string;
+  /** What is wrong with the picture that is there. It is kept all the same. */
+  warning?: string | null;
   shape?: "logo" | "square" | "wide";
   /**
    * Custom uploader returning the stored URL; defaults to the branding logo
@@ -607,6 +611,16 @@ export function ImageField({
         </div>
       )}
       {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
+      {minimumWidth && minimumHeight ? (
+        <p className="text-[11px] text-muted-foreground">
+          {tv("At least {{width}} by {{height}} pixels.", { width: minimumWidth, height: minimumHeight })}
+        </p>
+      ) : null}
+      {warning && !uploading && !err ? (
+        <p role="status" className="text-xs font-medium text-[rgb(var(--warn))]">
+          {warning}
+        </p>
+      ) : null}
       {err && <p className="text-xs text-destructive">{err}</p>}
     </Field>
   );

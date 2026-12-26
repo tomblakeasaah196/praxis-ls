@@ -140,6 +140,13 @@ describe("in French", () => {
     expect(said("A RECONCILED print job cannot be reprinted.")).toBe("Cet exemplaire ne peut pas être réimprimé. Statut : Rapproché");
   });
 
+  it("names the paper a document list already has, and says what to do with it", () => {
+    expect(said('"Tax Compliance Certificate (ACF)" is the same paper and is on this list already. A second line would ask for it twice.'))
+      .toBe("« Attestation de conformité fiscale (ACF) » est le même document et figure déjà dans cette liste. Une deuxième ligne le demanderait deux fois.");
+    expect(said('"Permis Spécial" is the same paper and is on this list already, deactivated. Activate it instead.'))
+      .toBe("« Permis Spécial » est le même document et figure déjà dans cette liste, désactivé. Activez-le plutôt.");
+  });
+
   it("does not look for gaps in a text no sentence is as long as", () => {
     const long = `XAF ↔ ${"EUR is a fixed parity (BEAC): 1 = ".repeat(60)}`;
     const started = performance.now();

@@ -1820,6 +1820,8 @@
       "actions": [
         "list_extra_charge_simulations",
         "get_extra_charge_simulation",
+        "get_file_extra_charges",
+        "list_extra_charge_rates",
         "create_extra_charge_simulation"
       ],
       "title_fr": "Simulation de charges additionnelles",
@@ -4479,6 +4481,23 @@
       "title": "Payroll: Deductions",
       "title_fr": "Paie : retenues",
       "record_types": []
+    },
+    {
+      "id": "extra_charges_simulations",
+      "source": "client/src/features/commercial/extra-charge-simulations.tsx",
+      "value": "simulations",
+      "title": "Extra-charge Simulation: Simulations",
+      "title_fr": "Simulation de charges additionnelles : simulations",
+      "record_types": []
+    },
+    {
+      "id": "extra_charges_rates",
+      "source": "client/src/features/commercial/extra-charge-simulations.tsx",
+      "value": "rates",
+      "title": "Extra-charge Simulation: Rates",
+      "title_fr": "Simulation de charges additionnelles : tarifs",
+      "record_types": [],
+      "synonyms": ["free days", "franchise", "demurrage rates", "tarif surestaries", "port rates"]
     },
     {
       "id": "vacancies_list",

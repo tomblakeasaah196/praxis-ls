@@ -22,7 +22,10 @@ const APPLICATION = {
   supplier_name: "Atlas Freight", signatory_email: "ada@example.cm", returned_reason: null,
   created_at: "2026-12-18T09:00:00Z", signed_at: null, submitted_at: null, returned_at: null, decided_at: null,
   can_edit: true, can_download: false,
-  documents: [{ id: "d2", kind: "REPRESENTATIVE_ID", name: "id.pdf", size: 1000 }],
+  documents: [
+    { id: "d2", kind: "REPRESENTATIVE_ID", name: "id.pdf", size: 1000 },
+    { id: "d3", kind: "TAX_COMPLIANCE", name: "acf.pdf", size: 1000 },
+  ],
   answers: {
     language: "en",
     company: {
@@ -126,6 +129,21 @@ it("clears a paper's mark as soon as the paper is picked", async () => {
   });
   await waitFor(() => expect(screen.queryByText(en.fixErrors)).not.toBeInTheDocument());
   expect(screen.getAllByText(en.required).length).toBeLessThanOrEqual(labels);
+});
+
+it("asks a Cameroonian company for its tax compliance certificate before it can sign", async () => {
+  const without = structuredClone(APPLICATION);
+  without.documents = without.documents.filter((d) => d.kind !== "TAX_COMPLIANCE");
+  replies[`GET ${TOKEN}`] = () => ({ status: 200, body: { data: without } });
+  await openForm();
+  await screen.findByLabelText(new RegExp(en.company.legalName));
+  await press(en.steps.documents);
+  expect(screen.getByText(en.docs.TAX_COMPLIANCE)).toBeInTheDocument();
+  expect(screen.getByText(en.docs.TAX_COMPLIANCE_hint)).toBeInTheDocument();
+  const labels = screen.getAllByText(en.required).length;
+  await press(en.next);
+  // The register extract and the certificate.
+  expect(screen.getAllByText(en.required)).toHaveLength(labels + 2);
 });
 
 it("offers Back from the second step, not on the first", async () => {

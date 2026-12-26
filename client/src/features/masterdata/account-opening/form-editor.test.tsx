@@ -31,9 +31,10 @@ const ACF = {
   document_type_id: "5f1c2b9e-7f43-4a53-9a51-0d9a3f1c2b9e", code: "FISCAL_COMPLIANCE", name: "Tax Compliance Certificate (ACF)",
   is_required: true, required_for_activation: true, applies_to_countries: null, exempt_outside_country: "CM",
 };
+const CARD = { ...ACF, document_type_id: "0d9a3f1c-7f43-4a53-9a51-5f1c2b9e2b9e", code: "TAXPAYER_CARD", name: "Taxpayer Card (NIU)" };
 const EDITOR = {
   entity_id: "e1", company: { legal_name: "Example Logistics SARL", trading_name: null, country_code: "CM" }, layout: {}, version: 1, sepa: false,
-  updated_at: null, updated_by: null, document_types: [ACF],
+  updated_at: null, updated_by: null, document_types: [ACF, CARD],
 };
 const routes = {
   "/client-applications/forms": [row("e1", "Example Logistics SARL", "CM"), row("e2", "Example UG", "DE")],
@@ -74,16 +75,29 @@ describe("editing a company's Account Opening Form", () => {
     expect(screen.getAllByText("Always asked").length).toBeGreaterThanOrEqual(3);
   });
 
-  it("adds the ACF from the document list in one press, for Cameroonian clients", async () => {
+  it("asks Cameroonian companies for the ACF without being told to, and once", async () => {
     const { user } = await open();
     const papers = screen.getByRole("region", { name: "Papers" });
-    await user.click(within(papers).getByRole("button", { name: /ACF/ }));
+    expect(within(papers).getAllByRole("button", { name: /ACF/ })).toHaveLength(1);
     expect(within(papers).getByText("Cameroon")).toBeInTheDocument();
+    expect(within(papers).getByRole("checkbox", { name: /ACF/ })).toBeChecked();
+    // A company that would rather not require it says so here.
+    await user.click(within(papers).getByRole("checkbox", { name: /ACF/ }));
+    await user.click(screen.getByRole("button", { name: "Publish Form" }));
+    await waitFor(() => expect(publishForm).toHaveBeenCalled());
+    expect(publishForm.mock.calls[0][1].documents).toContainEqual({ key: "TAX_COMPLIANCE", required: false });
+  });
+
+  it("adds a paper from the document list in one press, for the clients of its country", async () => {
+    const { user } = await open();
+    const papers = screen.getByRole("region", { name: "Papers" });
+    await user.click(within(papers).getByRole("button", { name: /Taxpayer Card/ }));
+    expect(within(papers).getAllByText("Cameroon")).toHaveLength(2);
     expect(within(papers).queryByText("Also on your document list for new clients")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Publish Form" }));
     await waitFor(() => expect(publishForm).toHaveBeenCalled());
     const sent = publishForm.mock.calls[0][1];
-    expect(sent.documents.find((d: { type_id?: string }) => d.type_id === ACF.document_type_id)).toMatchObject({ countries: ["CM"] });
+    expect(sent.documents.find((d: { type_id?: string }) => d.type_id === CARD.document_type_id)).toMatchObject({ countries: ["CM"] });
   });
 
   it("does not suggest Cameroon's paper to a German company, which can still add it", async () => {
@@ -93,9 +107,10 @@ describe("editing a company's Account Opening Form", () => {
     });
     await user.click(await screen.findByRole("button", { name: "Form" }));
     const papers = await screen.findByRole("region", { name: "Papers" });
-    expect(within(papers).queryByRole("button", { name: /ACF/ })).toBeNull();
+    expect(within(papers).queryByRole("button", { name: /Taxpayer Card/ })).toBeNull();
     await user.click(within(papers).getByRole("button", { name: "Add a Paper" }));
-    expect(await screen.findByRole("menuitem", { name: /ACF/ })).toBeInTheDocument();
+    expect(await screen.findByRole("menuitem", { name: /Taxpayer Card/ })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: /ACF/ })).toBeNull();
   });
 
   it("shows on the question itself what is missing, and sends nothing", async () => {

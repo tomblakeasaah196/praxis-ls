@@ -34,7 +34,7 @@ export const paperTone = (s: string | null | undefined): Tone => STATUS_TONE[Str
 /** What a state means for the reader, in one line. */
 const STATUS_HINT: Record<PaperKind, Record<string, string>> = {
   TRANSIT_ORDER: {
-    DRAFT: "It gets its number when it is issued, once approved.",
+    DRAFT: "It gets its number when it is approved.",
     ISSUED: "Waiting for the client's signature.",
     SIGNED: "Signed by the client: the declaration can be lodged.",
     LODGED: "The declaration is lodged. This order is final.",
@@ -49,9 +49,10 @@ const STATUS_HINT: Record<PaperKind, Record<string, string>> = {
 };
 export const paperHint = (
   kind: PaperKind,
-  paper: { status: string; ref?: string | null; sent_at?: string | null; file_closed?: boolean },
+  paper: { status: string; ref?: string | null; sent_at?: string | null; file_closed?: boolean; awaits_our_signature?: boolean },
 ): string => {
   if (paper.status === "DRAFT" && paper.file_closed) return tr("Its file is closed, so this draft can no longer be changed or sent.");
+  if (paper.awaits_our_signature) return tr("Approved. It waits for our signature before it can go to the client.");
   if (paper.status === "ISSUED" && !paper.sent_at) return tr("Issued, but not sent to the client yet.");
   // A draft has no number to keep.
   if (paper.status === "CANCELLED" && !paper.ref) return tr("Withdrawn before it was issued.");
@@ -67,7 +68,8 @@ const WORD: Record<PaperKind, Record<string, string>> = {
     actions: "Transit order actions",
     submitTitle: "Send this transit order for approval?",
     withdrawBody: "The approval request is cancelled and you can change the order again. Send it for approval when it is ready.",
-    issueTitle: "Issue this order without sending it?",
+    issueTitle: "Issue this order?",
+    issueLabel: "Issue Order",
     sendTitle: "Send Transit Order",
     sentTitle: "Transit Order Sent",
     cancelTitle: "Cancel This Transit Order",
@@ -81,6 +83,7 @@ const WORD: Record<PaperKind, Record<string, string>> = {
     submitTitle: "Send this delivery note for approval?",
     withdrawBody: "The approval request is cancelled and you can change the note again. Send it for approval when it is ready.",
     issueTitle: "Issue this note without sending it?",
+    issueLabel: "Issue Without Sending",
     sendTitle: "Send Delivery Note",
     sentTitle: "Delivery Note Sent",
     cancelTitle: "Cancel This Delivery Note",

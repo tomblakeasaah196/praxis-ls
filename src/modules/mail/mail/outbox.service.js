@@ -344,6 +344,16 @@ async function validateSend(client, actor, input) {
 async function send(client, actor, input = {}) {
   const { conn, to } = await validateSend(client, actor, input);
 
+  // One email, one send (MAI-30). A draft stays open until it has left, so the
+  // same email could be sent while an earlier send of it waits: a Retry just
+  // pressed, a schedule for Tuesday, a mail server being tried again.
+  const waiting = input.email_draft_id
+    ? await repo.waitingForDraft(client, input.email_draft_id, input.idempotency_key || null)
+    : null;
+  if (waiting) {
+    throw new AppError("BAD_STATE", "That message is already on its way: it is in the Outbox.", 409, { status: waiting.status });
+  }
+
   // The body. A caller may pass a TipTap document or pre-rendered parts; the
   // document wins, because the serializer is the authority on what gets sent
   // and a caller-supplied HTML string has not been through it.
@@ -591,6 +601,10 @@ function listQueued(client, actor, q = {}) {
 async function retry(client, actor, id) {
   const existing = await repo.getQueued(client, actor.user_id || null, id);
   if (!existing) throw new AppError("NOT_FOUND", "That message is no longer in the Outbox.", 404);
+  // Its draft was repaired and sent since (MAI-30): this copy would be a second one.
+  if (existing.error_code === repo.SUPERSEDED) {
+    throw new AppError("BAD_STATE", "You sent this message again from its draft, so this older copy is closed.", 409, { status: existing.status });
+  }
   if (existing.status !== "FAILED") {
     throw new AppError(
       "BAD_STATE",

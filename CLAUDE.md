@@ -42,6 +42,7 @@ Praxis LS is a white-label, multi-tenant logistics and OHADA-accounting ERP: eve
 - public-web's upload engine is a copy of the client's: change both · review
 
 **Help Center** (`doc/manual/`) [HELP_CENTER §16, manual README §8]
+- **Paused until 4 January 2027** (owner, 26/12/2026): no picture is retaken and no chapter corrected for a changed screen; all of it is done on 3 January from `npm run check:guide -- --owed`. The next two lines are back on 4 January by themselves
 - A screen a chapter covers changes with its chapter, or its pictures are retaken (`npm run guide:shots`) · `check:guide`
 - Nothing changed for a reader? `Help-unchanged: <reason>` in a commit message (the push hook reads commits) · `check:guide`
 - English first, `<chapter>.fr.md` beside it; never a tenant's name · `check:guide`

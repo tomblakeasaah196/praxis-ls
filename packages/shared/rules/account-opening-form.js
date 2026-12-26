@@ -28,6 +28,7 @@
  */
 
 const countries = require("../data/countries");
+const { paperOf } = require("./same-paper");
 
 const LANGS = ["en", "fr", "de"];
 const L = (en, fr, de) => ({ en, fr, de });
@@ -155,6 +156,13 @@ const DOCUMENTS = [
     hint: L("Passport or national ID card, both sides.", "Passeport ou carte d’identité, recto et verso.", "Reisepass oder Personalausweis, Vorder- und Rückseite."),
   },
   {
+    // Required of a company registered in Cameroon, and of nobody else (owner,
+    // 26/12/2026). A company changes that on its own form like any other line.
+    key: "TAX_COMPLIANCE", type: "FISCAL_COMPLIANCE", required: true, countries: ["CM"],
+    label: L("Tax Compliance Certificate (ACF)", "Attestation de Conformité Fiscale (ACF)", "Steuerliche Unbedenklichkeitsbescheinigung (ACF)"),
+    hint: L("Issued by your tax office and still valid.", "Délivrée par votre centre des impôts et en cours de validité.", "Von Ihrem Finanzamt ausgestellt und noch gültig."),
+  },
+  {
     key: "POWER_OF_ATTORNEY", type: "POWER_OF_ATTORNEY", required: true, when: "OTHER_SIGNATORY",
     label: L("Power of Attorney", "Délégation de Pouvoir", "Vollmacht"),
     hint: L(
@@ -171,17 +179,37 @@ const DOCUMENTS = [
 ];
 const DOCUMENT_BY_KEY = new Map(DOCUMENTS.map((d) => [d.key, d]));
 
+/** The entry of the shipped document list a paper of the form is: a standard one's own, or the one a company's is another name of. */
+function paperType(d) {
+  const std = DOCUMENT_BY_KEY.get(d.key);
+  return std ? std.type : LANGS.map((l) => paperOf(d.label && d.label[l])).find(Boolean) || null;
+}
+
+/**
+ * Every paper the form asks for: those the company listed, in its order, and the
+ * standard ones it says nothing about, each after the one it follows on the
+ * standard form (and after the company's own that stand there). A standard paper
+ * the company already asks for under a name of its own is not asked twice.
+ */
+function withStandard(listed) {
+  const out = [...(Array.isArray(listed) ? listed : [])];
+  DOCUMENTS.forEach((std, i) => {
+    if (out.some((d) => paperType(d) === std.type)) return;
+    const before = DOCUMENTS.slice(0, i).reverse().map((d) => out.findIndex((x) => x.key === d.key)).find((at) => at >= 0);
+    let at = before === undefined ? out.length : before + 1;
+    while (at < out.length && !DOCUMENT_BY_KEY.has(out[at].key)) at += 1;
+    out.splice(at, 0, { key: std.key });
+  });
+  return out;
+}
+
 /**
  * Names, in the form's three languages, for the entries of the document list
  * Praxis ships (its own names are one language and written for staff). A
  * company's own entries start from the name it gave them.
  */
 const KNOWN_DOCUMENTS = {
-  FISCAL_COMPLIANCE: {
-    label: L("Tax Compliance Certificate (ACF)", "Attestation de Conformité Fiscale (ACF)", "Steuerliche Unbedenklichkeitsbescheinigung (ACF)"),
-    hint: L("Issued by your tax office and still valid.", "Délivrée par votre centre des impôts et en cours de validité.", "Von Ihrem Finanzamt ausgestellt und noch gültig."),
-    countries: ["CM"],
-  },
+  FISCAL_COMPLIANCE: (({ label, hint, countries: only }) => ({ label, hint, countries: only }))(DOCUMENT_BY_KEY.get("TAX_COMPLIANCE")),
   TAXPAYER_CARD: {
     label: L("Taxpayer Card", "Carte de Contribuable", "Steuerkarte"),
     hint: L("The card or certificate that shows your tax number.", "La carte ou l’attestation qui porte votre numéro fiscal.", "Die Karte oder Bescheinigung mit Ihrer Steuernummer."),
@@ -267,12 +295,13 @@ function resolve(layout, country, { rules = null, sepa = false } = {}) {
   // A register's place says nothing without the number it goes with.
   if (!fields["company.register.number"].on) fields["company.register.authority"].on = false;
 
-  const listed = Array.isArray(own.documents) ? own.documents : [];
-  const seen = new Set(listed.map((d) => d.key));
   const documents = [];
-  for (const o of [...listed, ...DOCUMENTS.filter((d) => !seen.has(d.key)).map((d) => ({ key: d.key }))]) {
+  for (const d of withStandard(own.documents)) {
+    const std = DOCUMENT_BY_KEY.get(d.key);
+    // A standard paper may be of some countries only, until the company says
+    // otherwise (an empty list is everybody).
+    const o = std && std.countries && !Array.isArray(d.countries) ? { ...d, countries: std.countries } : d;
     if (!asked(o)) continue;
-    const std = DOCUMENT_BY_KEY.get(o.key);
     if (!std && !text(o.label)) continue;
     // The standard paper's own country name, under anything the company wrote.
     const stdHere = std && std.names && code ? std.names.find((n) => inCountries(n.countries, code)) : null;
@@ -401,6 +430,9 @@ exports.KNOWN_DOCUMENTS = KNOWN_DOCUMENTS;
 exports.DOCUMENT_KEY_RE = DOCUMENT_KEY_RE;
 exports.QUESTION_ID_RE = QUESTION_ID_RE;
 exports.isDocumentKey = isDocumentKey;
+exports.withStandard = withStandard;
+exports.paperType = paperType;
+exports.paperOf = paperOf;
 exports.inCountries = inCountries;
 exports.text = text;
 exports.say = say;

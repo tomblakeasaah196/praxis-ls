@@ -124,7 +124,33 @@ describe("the company and the country decide together", () => {
   test("Cameroon is asked for the ACF; France, Germany and a UG's client are not", () => {
     expect(keys(shared.resolveForm(CAMEROON, "CM"))).toEqual(["REGISTER_EXTRACT", "D_ACF001", "POWER_OF_ATTORNEY", "OTHER"]);
     expect(keys(shared.resolveForm(CAMEROON, "FR"))).not.toContain("D_ACF001");
-    expect(keys(shared.resolveForm({}, "CM"))).not.toContain("D_ACF001");
+  });
+
+  test("the tax compliance certificate is required of a Cameroonian company on every form, and of nobody else", () => {
+    const cm = shared.resolveForm({}, "CM");
+    expect(keys(cm)).toEqual(["REGISTER_EXTRACT", "REPRESENTATIVE_ID", "TAX_COMPLIANCE", "POWER_OF_ATTORNEY", "OTHER"]);
+    expect(form.requiredDocuments(cm, answers("CM"))).toEqual(["REGISTER_EXTRACT", "REPRESENTATIVE_ID", "TAX_COMPLIANCE"]);
+    for (const country of ["FR", "DE", "TD"]) expect(keys(shared.resolveForm({}, country))).not.toContain("TAX_COMPLIANCE");
+    // On a form changed before it existed too, before the papers of "anything else".
+    expect(keys(shared.resolveForm({ documents: [{ key: "REGISTER_EXTRACT" }, { key: "D_LICENCE", label: { en: "Licence" } }, { key: "OTHER" }] }, "CM")))
+      .toEqual(["REGISTER_EXTRACT", "D_LICENCE", "REPRESENTATIVE_ID", "TAX_COMPLIANCE", "POWER_OF_ATTORNEY", "OTHER"]);
+  });
+
+  test("a company makes it optional, takes it off, or asks it of others", () => {
+    const acf = (it, country) => shared.resolveForm({ documents: [{ key: "TAX_COMPLIANCE", ...it }] }, country).documents.find((d) => d.key === "TAX_COMPLIANCE");
+    expect(acf({ required: false }, "CM").required).toBe(false);
+    expect(acf({ off: true }, "CM")).toBeUndefined();
+    expect(acf({ countries: ["CEMAC"] }, "TD")).toBeTruthy();
+    expect(acf({ countries: [] }, "FR")).toBeTruthy();
+    expect(acf({}, "FR")).toBeUndefined();
+  });
+
+  test.each([
+    { en: "Tax Compliance Certificate (ACF)", fr: "Attestation de Conformité Fiscale (ACF)" },
+    { fr: "Attestation de conformité fiscale" }, { en: "ACF" }, { fr: "ACF 2026" }, { en: "Attestation of Fiscal Compliance" },
+  ])("a company that already asks for it as %j is not made to ask twice", (label) => {
+    const f = shared.resolveForm({ documents: [{ key: "REGISTER_EXTRACT" }, { key: "D_OWN123", label }] }, "CM");
+    expect(keys(f)).toEqual(["REGISTER_EXTRACT", "D_OWN123", "REPRESENTATIVE_ID", "POWER_OF_ATTORNEY", "OTHER"]);
   });
 
   test("the register extract is called what the country calls it, unless the company renamed it", () => {
@@ -270,7 +296,12 @@ describe("the invitation staff send", () => {
     expect(send({})).toContain("Munissez-vous de l'extrait du registre du commerce");
     const own = send(CAMEROON);
     expect(own).toContain("• Attestation de Conformité Fiscale (ACF) (Cameroun)");
+    expect(own.match(/ACF/g)).toHaveLength(1);
     expect(own).not.toContain("Munissez-vous");
+    // A company in Cameroon names them on the standard form too: its clients owe the ACF.
+    const home = mail.shareEmail({ supplier: "Smart LS", url: "https://x.example/open-account/a", language: "en", form: shared.resolveForm({}, null), home: "CM" }).text;
+    expect(home).toContain("• Tax Compliance Certificate (ACF) (Cameroon)");
+    expect(mail.shareEmail({ supplier: "Smart LS", url: "https://x.example/open-account/a", language: "en", form: shared.resolveForm({}, null), home: "DE" }).text).not.toContain("ACF");
     expect(own).not.toMatch(/\u2014|\u2013|--/);
   });
 });

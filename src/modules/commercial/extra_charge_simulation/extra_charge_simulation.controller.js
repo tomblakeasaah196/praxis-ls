@@ -11,13 +11,14 @@ module.exports = {
     res.json({ data: row });
   }),
   rates: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.rates(c)) })),
-  saveRates: asyncHandler(async (req, res) =>
-    res.json({ data: await req.tenantDb((c) => service.saveRates(c, { rates: req.body.rates, actor: actor(req) })) })),
-  prefill: asyncHandler(async (req, res) =>
-    res.json({ data: await req.tenantDb((c) => service.prefill(c, req.params.dossierId)) })),
-  preview: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.preview(c, req.body)) })),
+  saveLineRates: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.saveLineRates(c, req.body, actor(req))) })),
+  savePortRates: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.savePortRates(c, req.body, actor(req))) })),
+  estimateFile: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.estimateFile(c, req.params.dossierId, req.body)) })),
+  preview: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.estimate(c, req.body)) })),
   create: asyncHandler(async (req, res) => res.status(201).json({ data: await req.tenantDb((c) => service.create(c, req.body, actor(req))) })),
-  // §2.4a — edit a saved simulation instead of saving a near-duplicate beside it.
   update: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.update(c, req.params.id, req.body, actor(req))) })),
 };

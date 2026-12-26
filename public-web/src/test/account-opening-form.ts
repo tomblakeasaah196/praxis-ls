@@ -28,6 +28,7 @@ export function standardForm(change: (form: AoForm) => void = () => {}): AoForm 
     documents: [
       paper("REGISTER_EXTRACT", { label: { en: "RCCM Extract", fr: "Extrait RCCM", de: "RCCM-Auszug" } }),
       paper("REPRESENTATIVE_ID"),
+      paper("TAX_COMPLIANCE"),
       paper("POWER_OF_ATTORNEY", { when: "OTHER_SIGNATORY" }),
       paper("OTHER", { required: false, multiple: true }),
     ],

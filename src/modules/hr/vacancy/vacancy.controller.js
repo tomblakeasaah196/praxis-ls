@@ -39,7 +39,7 @@ async function queueScoreRun(req, run) {
     actorUserId: actor(req).user_id || null,
   };
   try {
-    await enqueue("vacancy-score-all", "score", data, { jobId: `vacancy-score-all:${run.vacancy_score_run_id}`, attempts: 3 });
+    await enqueue("vacancy-score-all", "score", data, { jobId: `vacancy-score-all-${run.vacancy_score_run_id}`, attempts: 3 });
   } catch (err) {
     logger.warn({ err }, "[vacancy] could not queue the re-scoring; running it in-process");
     const handler = require("../../../jobs/handlers/vacancy-score-all");

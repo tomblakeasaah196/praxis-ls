@@ -1,326 +1,385 @@
 /**
- * Extra-charge / demurrage-detention simulator (MOD-28) — pure, NO GL.
- * Shipping lines bill per chargeable day beyond the free period, usually with a
- * rising tiered tariff (e.g. days 1-5 cheaper than 6-10, etc). This computes the
- * per-day breakdown from a tariff the tenant configures in settings.
+ * What a sea import costs when its containers stay too long, box by box (MOD-28).
+ * Pure: no database, no clock, no price. The rate cards (`extra_charge_tariff`,
+ * shape in packages/shared schemas/extra-charge.js) and today's date come in.
+ *
+ * ── HOW EACH CHARGE COUNTS ─────────────────────────────────────────────────
+ *
+ *   DEMURRAGE  the line, while the box is in the port. The day it is unloaded is
+ *              day 1, and the day it leaves counts. After the free days come
+ *              `first_days` at the first price, then the second price.
+ *   STORAGE    the port. Counted from the day AFTER the box is unloaded, without
+ *              Sundays and public holidays where the port says so. The steps are
+ *              days of that same count. One line, split between who shares it.
+ *   YARD       the port, once, when the box is there more than `after_days` days.
+ *   PLUGGING   the port, each day a reefer is there.
+ *   DETENTION  the line, from the day AFTER the box leaves until the empty is
+ *              back. The day it leaves is already a day in the port.
+ *
+ * The storage count is the one a real terminal bill of October 2023 used: a box
+ * charged from 23/09 to 30/10 was billed 32 days, which is that period without
+ * its Sundays, at the free 11 days and the steps of the port's card.
+ *
+ * ── WHICH DATES ────────────────────────────────────────────────────────────
+ *
+ * A box that has left keeps its own dates. A box still in the port is counted to
+ * the day being tried. A box out of the port and not back is counted to today.
+ * A date still to come is a plan: `asOf` leaves it out of what is due today.
  */
 "use strict";
 
-const { currencies, rounding: { round } } = require("@praxis/shared");
-const { AppError } = require("../../../utils/errors");
+const { extraCharge, currencies } = require("@praxis/shared");
 
-/** A price for one day keeps two decimals in every currency; so does a sum of rounded amounts, whose dust this drops. */
-const round2 = (n) => Math.round(n * 100) / 100;
-const MS_DAY = 24 * 60 * 60 * 1000;
+const { CHARGES, LINE_CHARGES } = extraCharge;
+const MS_DAY = 86400000;
+/** A box nobody closed must not make the count run for ever. */
+const MAX_DAYS = 3650;
 
-/** Whole days between two ISO dates (to - from), min 0. */
-function daysBetween(fromIso, toIso) {
-  const a = Date.parse(fromIso);
-  const b = Date.parse(toIso);
-  if (Number.isNaN(a) || Number.isNaN(b)) throw new AppError("INVALID_DATE", "out_of_port_on / as_of must be YYYY-MM-DD", 422);
-  return Math.max(0, Math.floor((b - a) / MS_DAY));
-}
+/* ── Days ─────────────────────────────────────────────────────────────────── */
+
+const toMs = (iso) => Date.parse(`${iso}T00:00:00Z`);
+const toIso = (ms) => new Date(ms).toISOString().slice(0, 10);
+const addDays = (iso, n) => toIso(toMs(iso) + n * MS_DAY);
+/** Whole days from one date to another; negative when the second is earlier. */
+const daysBetween = (from, to) => Math.round((toMs(to) - toMs(from)) / MS_DAY);
+const later = (a, b) => (a >= b ? a : b);
 
 /**
- * computeDemurrage({ freeDays, occupiedDays, tiers }) where tiers is an ordered
- * list of { from_day, to_day|null, rate } (day numbers are 1-based, counted
- * AFTER the free period). Returns { chargeable_days, breakdown[], total_amount },
- * the total in whole francs.
+ * The public holidays of a company as a test on a date. `rows` are those of
+ * `public_holiday`: a recurring one is the same day every year.
  */
-function computeDemurrage({ freeDays = 0, occupiedDays, tiers = [] }) {
-  const free = Math.max(0, Math.floor(Number(freeDays) || 0));
-  const occ = Math.floor(Number(occupiedDays));
-  if (!Number.isFinite(occ) || occ < 0) throw new AppError("INVALID_DAYS", "occupiedDays must be >= 0", 422);
-  if (!Array.isArray(tiers) || tiers.length === 0) throw new AppError("NO_TARIFF", "a demurrage tariff (tiers) is required", 422);
-
-  const chargeable = Math.max(0, occ - free);
-  const breakdown = [];
-  let total = 0;
-  for (let d = 1; d <= chargeable; d += 1) {
-    const tier = tiers.find((t) => d >= Number(t.from_day) && (t.to_day === null || t.to_day === undefined || d <= Number(t.to_day)));
-    if (!tier) throw new AppError("TARIFF_GAP", "no tariff tier covers chargeable day " + d, 422);
-    const rate = round2(Number(tier.rate));
-    total += rate;
-    breakdown.push({ day: d, rate, tier_from: Number(tier.from_day), tier_to: tier.to_day === null || tier.to_day === undefined ? null : Number(tier.to_day) });
+function holidayTest(rows) {
+  const yearly = new Set();
+  const once = new Set();
+  for (const h of rows || []) {
+    const iso = String(h.holiday_on).slice(0, 10);
+    if (h.is_recurring) yearly.add(iso.slice(5));
+    else once.add(iso);
   }
-  return { free_days: free, occupied_days: occ, chargeable_days: chargeable, breakdown, total_amount: round(total, currencies.decimalsFor("XAF")) };
+  return (iso) => once.has(iso) || yearly.has(iso.slice(5));
 }
 
-// ── G16: the full five-family simulator, ported from the legacy ─────────────
-// `administration/view/admin/extra-charges-simulator.php` computed FIVE charge
-// families per container; the rebuild shipped only demurrage. The port below
-// mirrors the legacy rules exactly (the founder asked for it "copied as-is").
-
-/**
- * The legacy's frozen VAT rate (§2.3). Kept ONLY as the documented legacy
- * value and as the fallback for a caller that supplies nothing — it is NOT read
- * by `simulateCharges` any more.
- *
- * A tenant rate lives in settings finance.vat and is the same source the
- * quotation totals, the margin simulator and `rates()` already use. Hardcoding
- * it here meant a tenant could change its VAT rate everywhere and this one
- * screen would keep quoting 19.25% — the exact "frozen number" defect this
- * module was rebuilt to remove, still present two lines from a comment saying
- * so.
- */
-const LEGACY_VAT_RATE = 0.1925;
-
-/**
- * The legacy defaults — `let STATE = {…}` at
- * `administration/view/admin/extra-charges-simulator.php:823-836`, transcribed
- * value for value. All five role copies of that page are byte-identical here.
- *
- * CORRECTED 10716. The previous table claimed to mirror the legacy and did not:
- * the STORAGE bands had been copied into the DEMURRAGE slot, so demurrage billed
- * 300/1200 (20') and 600/2400 (40') instead of 7092/12962.4 and 13465.2/25444.8
- * — roughly 23x under. `20RF` and `20FR` were [0, 0], so reefers and flat-racks
- * billed no demurrage at all, and `40RF`, `20HC` and `40FR` were missing
- * entirely and fell back to the (already wrong) plain-size rate. The unit suite
- * pinned the wrong numbers, so it stayed green throughout.
- *
- * These are defaults, not policy: a tenant's real tariff lives in settings
- * `commercial.extra_charge_rates` (seed 9093) and is merged over this table.
- * They matter anyway, because they are what an unconfigured tenant quotes.
- */
-const DEFAULT_RATES = {
-  yardTrigger: 14,
-  // No live FX is hardcoded here. The legacy froze {USD:615, EUR:655.957} in a
-  // JS literal and its "save" button only mutated an in-memory object
-  // (`alert("Saved locally!")`), so those numbers were wrong the day after they
-  // were typed. Real conversion rates come from the currency module
-  // (master/currency — GET /currencies/rate, rateFor); the service resolves
-  // them per request. Only the base anchor XAF→1 is a constant, not a rate.
-  // scripts/check-currency-literals guards against re-introducing a literal.
-  fx: { XAF: 1 },
-  demurrage: {
-    20: [7092, 12962.4],
-    40: [13465.2, 25444.8],
-    "20RF": [7092, 12962.4],
-    "40RF": [13465.2, 25444.8],
-    "20HC": [7092, 12962.4],
-    "40HC": [13465.2, 25444.8],
-    "20FR": [7092, 12962.4],
-    "40FR": [13465.2, 25444.8],
-  },
-  storage: { 20: [300, 1200, 3600, 6000], 40: [600, 2400, 7200, 12000] },
-  yard: { 20: 100000, 40: 200000 },
-  detention: { dry: { 20: 7400, 40: 15000 }, rf: { 20: 37500, 40: 75000 } },
-  plug: { 20: 13000, 40: 13000 },
-};
-
-/**
- * Normalise a free-text type fragment to a billing type code, the way the
- * legacy did it (`updateCalc`, ~:952): substring tests, not equality, so
- * "REEFER", "40RF", "HICUBE" and "FLATRACK" all land somewhere sensible, and
- * anything unrecognised bills as a dry box. RE is checked with RF because the
- * legacy accepted both spellings of reefer.
- */
-function typeCode(raw) {
-  const t = String(raw || "").toUpperCase();
-  if (t.includes("RF") || t.includes("RE")) return "RF";
-  if (t.includes("HC")) return "HC";
-  if (t.includes("FR")) return "FR";
-  return "DC";
+/** Does the port count this day? Sundays and public holidays only when it does not. */
+function portCounts(iso, storage, isHoliday) {
+  if (!storage.working_days) return true;
+  return new Date(toMs(iso)).getUTCDay() !== 0 && !isHoliday(iso);
 }
 
-/**
- * Parse a container list like the legacy did: `2x40HC, 1x20RF` →
- * [{ q, s, t }]. Sizes 20/40/45 are kept as written (sizeKey() collapses 45 to
- * the 40' band at billing time); the type is normalised to DC/RF/HC/FR.
- *
- * Legacy shape (`parseContainers`, :876): split on comma or semicolon, then one
- * match per part with quantity optional (`40HC` is one 40' high-cube) and the
- * separator being any of `*`, `x`, `X` or a space. A part that matches nothing
- * is skipped rather than raising — a half-typed list should show a partial
- * total, not an error dialog.
- *
- * BOUNDED QUANTIFIERS (CodeQL js/polynomial-redos). The legacy's `\d+\s*` on
- * user input can backtrack quadratically on a long digit run. Each repetition
- * here has a hard ceiling and the input is capped, so the worst case is linear.
- */
-function parseContainers(text) {
-  const out = [];
-  const s = String(text || "").slice(0, 2000); // a container list is short
-  const re = /^(?:(\d{1,6})\s{0,4}[*xX×\s]\s{0,4})?(20|40|45)(?:['"’]|ft|FT)?\s{0,4}([A-Za-z0-9]{0,12})/;
-  for (const part of s.split(/[,;\n]/, 200)) {
-    const p = part.trim();
-    if (!p) continue;
-    const m = re.exec(p);
-    if (!m) continue;
-    out.push({
-      q: Math.max(1, parseInt(m[1], 10) || 1),
-      s: parseInt(m[2], 10),
-      t: typeCode(m[3]),
-    });
+/** Days the port counts from the day after `arrived` to `until`, both included. */
+function storageDays(arrived, until, storage, isHoliday) {
+  const span = Math.min(daysBetween(arrived, until), MAX_DAYS);
+  if (span <= 0) return 0;
+  if (!storage.working_days) return span;
+  let n = 0;
+  for (let i = 1; i <= span; i += 1) if (portCounts(addDays(arrived, i), storage, isHoliday)) n += 1;
+  return n;
+}
+
+/** The date on which the port's count reaches `n`. */
+function storageDate(arrived, n, storage, isHoliday) {
+  let left = n;
+  let d = arrived;
+  for (let i = 0; left > 0 && i < MAX_DAYS; i += 1) {
+    d = addDays(d, 1);
+    if (portCounts(d, storage, isHoliday)) left -= 1;
   }
-  return out;
-}
-
-/** 45' boxes bill on the 40' tariff — there is no 45 column in any rate table. */
-const sizeKey = (s) => (Number(s) >= 40 ? 40 : 20);
-
-/** The legacy demurrage rate key: size, or size+type for HC/RF/FR. */
-function demurrageKey(c, rates) {
-  const sk = sizeKey(c.s);
-  const tc = typeCode(c.t);
-  if (tc === "HC" || tc === "RF" || tc === "FR") {
-    const k = `${sk}${tc}`;
-    if (rates.demurrage && rates.demurrage[k]) return k;
-  }
-  return sk;
+  return d;
 }
 
 /**
- * The complete simulator. Inputs:
- *   containers  parsed [{q,s,t}] or a free-text string
- *   ata, gateOut, emptyReturn  ISO dates (emptyReturn/gateOut drive detention)
- *   freeDays    the free period (legacy default 11 → billing starts day 12)
- *   yardTrigger days of port stay that triggers the one-off yard charge
- *   rates       rate table (defaults to DEFAULT_RATES)
- *   fx          { XAF: 1, USD: x, EUR: y } — the legacy converted via 1/fx
- *   vatRate     VAT as a FRACTION (0.1925), from settings finance.vat (§2.3).
- *               Defaults to the legacy value only so a direct unit-test call
- *               stays meaningful; every service path passes the tenant's.
- * Returns { rows, families, total_ht, vat, total_ttc, currency, per_container }.
+ * The boxes as they stand on a day: one that has not arrived is not there yet, and
+ * a day to leave or to be back that has not come has not happened.
  */
-function simulateCharges({ containers = [], ata = null, gateOut = null, emptyReturn = null, freeDays = 0, yardTrigger = null, rates = null, fx = null, currency = "XAF", vatRate = LEGACY_VAT_RATE }) {
-  const VAT = Number.isFinite(Number(vatRate)) && Number(vatRate) >= 0 ? Number(vatRate) : LEGACY_VAT_RATE;
-  const R = { ...DEFAULT_RATES, ...(rates || {}) };
-  R.demurrage = { ...DEFAULT_RATES.demurrage, ...(rates && rates.demurrage) };
-  R.storage = { ...DEFAULT_RATES.storage, ...(rates && rates.storage) };
-  R.yard = { ...DEFAULT_RATES.yard, ...(rates && rates.yard) };
-  R.detention = { ...DEFAULT_RATES.detention, ...(rates && rates.detention) };
-  R.plug = { ...DEFAULT_RATES.plug, ...(rates && rates.plug) };
-  const FX = { ...DEFAULT_RATES.fx, ...(rates && rates.fx), ...(fx || {}) };
-  R.fx = FX;
-  const trigger = yardTrigger ?? R.yardTrigger ?? 14;
-  const free = Math.max(0, Math.floor(Number(freeDays) || 0));
+function asOf(boxes, day) {
+  const happened = (d) => (d && d <= day ? d : null);
+  return boxes.filter((b) => b.arrived_on <= day)
+    .map((b) => ({ ...b, left_on: happened(b.left_on), returned_on: happened(b.returned_on) }));
+}
 
-  const dATA = ata ? Date.parse(ata) : NaN;
-  const dGate = gateOut ? Date.parse(gateOut) : NaN;
-  // The legacy defaulted an unset empty-return to the gate-out date, which makes
-  // transit zero and detention zero — not "no detention section at all".
-  const dRet = emptyReturn ? Date.parse(emptyReturn) : dGate;
+/* ── Money ────────────────────────────────────────────────────────────────── */
 
-  const ccy = FX[currency] || 1;
-  const decimals = currencies.decimalsFor(currency);
-  const conv = (xaf) => round(xaf / ccy, decimals);
-  const price = (xaf) => round2(xaf / ccy);
+function rounder(currency) {
+  const f = 10 ** currencies.decimalsFor(currency);
+  return (n) => Math.round((n + Number.EPSILON) * f) / f;
+}
 
-  const rows = [];
-  const families = {};
+const portSize = (size) => (size === "20" ? "20" : "40");
 
-  const list = (Array.isArray(containers) ? containers : parseContainers(containers)).map((c) => ({
-    q: Math.max(1, Math.floor(Number(c.q) || 1)),
-    s: Number(c.s) || 20,
-    t: typeCode(c.t),
-  }));
+/** A step of a bill, when it has days: so many days at this price. */
+const step = (days, price, qty, round) => ({ days, price, amount: round(days * price * qty) });
+const sum = (list, pick) => list.reduce((a, x) => a + pick(x), 0);
 
-  // Port stay is a property of the file, not of a container: same ATA, same
-  // gate-out for every box on the bill of lading. Computed once.
-  const portStay = Number.isFinite(dATA) && Number.isFinite(dGate)
-    ? Math.max(0, Math.round((dGate - dATA) / MS_DAY))
-    : 0;
+/* ── The free time ────────────────────────────────────────────────────────── */
 
-  for (const c of list) {
-    const sk = sizeKey(c.s);
+/** The row of a line's card for a destination; the first row when it has none. */
+function freeRow(lineBody, zone) {
+  return lineBody.free.find((f) => f.zone === zone) || lineBody.free[0];
+}
 
-    // 1. Demurrage — two tiers, per size AND type key (20/40/20RF/40HC/20FR).
-    const dk = demurrageKey(c, R);
-    const tier1 = R.demurrage[dk] || R.demurrage[sk] || [0, 0];
-    const startBill = Math.max(12, free + 1);
-    const d1 = Math.max(0, Math.min(portStay, 21) - startBill + 1);
-    if (d1 > 0) {
-      const rate = tier1[0] || 0;
-      const amt = conv(d1 * rate * c.q);
-      rows.push({ cat: "Demurrage", desc: `${c.s}' ${c.t} Tier 1 (${d1}d)`, qty: d1, unit: price(rate), total: amt });
-      families.Demurrage = (families.Demurrage || 0) + amt;
-    }
-    const startBill2 = Math.max(22, free + 1);
-    const d2 = Math.max(0, portStay - startBill2 + 1);
-    if (d2 > 0) {
-      const rate = tier1[1] || 0;
-      const amt = conv(d2 * rate * c.q);
-      rows.push({ cat: "Demurrage", desc: `${c.s}' ${c.t} Tier 2 (${d2}d)`, qty: d2, unit: price(rate), total: amt });
-      families.Demurrage = (families.Demurrage || 0) + amt;
-    }
+/** What the card gives for this destination and kind of box, before any agreement. */
+function standardFreeDays(lineBody, zone, kind) {
+  const row = freeRow(lineBody, zone);
+  return { port: row.port[kind], empty: row.empty[kind] };
+}
 
-    // 2. Storage — four absolute day bands: 12-20, 21-40, 41-70, 71+.
-    const sRules = [[12, 20, 0], [21, 40, 1], [41, 70, 2], [71, 9999, 3]];
-    for (const [lo, hi, idx] of sRules) {
-      const sDays = Math.max(0, Math.min(portStay, hi) - lo + 1);
-      if (sDays > 0) {
-        const rate = (R.storage[sk] || [0, 0, 0, 0])[idx] || 0;
-        const amt = conv(sDays * rate * c.q);
-        rows.push({ cat: "Storage", desc: `${lo}-${hi}d`, qty: sDays, unit: price(rate), total: amt });
-        families.Storage = (families.Storage || 0) + amt;
-      }
-    }
+/* ── One box ──────────────────────────────────────────────────────────────── */
 
-    // 3. Yard occupancy — one-off per container once port stay ≥ trigger.
-    if (portStay >= trigger) {
-      const rate = R.yard[sk] || 0;
-      const amt = conv(rate * c.q);
-      rows.push({ cat: "Yard Occupancy", desc: `${c.s}' One-off`, qty: 1, unit: price(rate), total: amt });
-      families["Yard Occupancy"] = (families["Yard Occupancy"] || 0) + amt;
-    }
+/**
+ * Every charge of one box (or of `qty` identical ones) up to a day.
+ *
+ * `today` only matters to a box that has left and is not back yet.
+ */
+function chargeBox(box, { line, port, zone, leaveOn, returnDays, freePort, freeEmpty, today, isHoliday, round }) {
+  const { kind, size, qty, arrived_on: arrived } = box;
+  const std = standardFreeDays(line, zone, kind);
+  const free = { port: freePort ?? std.port, empty: freeEmpty ?? std.empty };
+  const until = box.left_on || later(leaveOn, arrived);
+  const price = line.prices[kind][size];
+  const ps = portSize(size);
 
-    // 4. Plugging — reefers only, ATA+1 → gate-out inclusive.
-    if (typeCode(c.t) === "RF" && Number.isFinite(dATA) && Number.isFinite(dGate)) {
-      const startPlug = dATA + MS_DAY;
-      let pDays = 0;
-      if (dGate >= startPlug) pDays = Math.round((dGate - startPlug) / MS_DAY) + 1;
-      if (pDays > 0) {
-        const pRate = R.plug[sk] || 13000;
-        const amt = conv(pDays * pRate * c.q);
-        rows.push({ cat: "Plugging", desc: `${c.s}' RF (${pDays}d)`, qty: pDays, unit: price(pRate), total: amt });
-        families.Plugging = (families.Plugging || 0) + amt;
-      }
-    }
+  // Demurrage: the unloading day is day 1 and the last day counts.
+  const firstDays = freeRow(line, zone).first_days ?? line.first_days;
+  const inPort = daysBetween(arrived, until) + 1;
+  const late = Math.max(0, inPort - free.port);
+  const atFirst = Math.min(late, firstDays);
+  const demurrage = {
+    starts_on: addDays(arrived, free.port),
+    days: late,
+    steps: [step(atFirst, price.first, qty, round), step(late - atFirst, price.then, qty, round)],
+    next: inPort + 1 > free.port ? (late + 1 <= firstDays ? price.first : price.then) : 0,
+  };
 
-    // 5. Detention — (empty-return − gate-out) − 2 free days, dry vs reefer.
-    if (Number.isFinite(dGate) && Number.isFinite(dRet)) {
-      const trans = Math.max(0, Math.round((dRet - dGate) / MS_DAY));
-      const detD = Math.max(0, trans - 2);
-      if (detD > 0) {
-        const detKey = typeCode(c.t) === "RF" ? "rf" : "dry";
-        const rate = (R.detention[detKey] || {})[sk] || 0;
-        const amt = conv(detD * rate * c.q);
-        rows.push({ cat: "Detention", desc: `${c.s}' Return`, qty: detD, unit: price(rate), total: amt });
-        families.Detention = (families.Detention || 0) + amt;
-      }
-    }
+  // Storage: the port's own count, and its steps are days of that count.
+  const { storage } = port;
+  const stayed = storageDays(arrived, until, storage, isHoliday);
+  const side = storage.transit_zones.includes(zone) ? "transit" : "local";
+  const bandFor = (n) => (n <= storage.free_days ? null : storage.bands.find((b) => b.to === null || n <= b.to) || null);
+  let from = storage.free_days;
+  const stepsOfStorage = storage.bands.map((b) => {
+    const top = b.to === null ? stayed : Math.min(stayed, b.to);
+    const n = Math.max(0, top - from);
+    from = Math.max(from, top);
+    return step(n, b[side][ps], qty, round);
+  });
+  const nextBand = bandFor(stayed + 1);
+  const storageCharge = {
+    starts_on: storageDate(arrived, storage.free_days + 1, storage, isHoliday),
+    days: Math.max(0, stayed - storage.free_days),
+    steps: stepsOfStorage,
+    next: nextBand ? nextBand[side][ps] : 0,
+  };
+
+  // Yard occupancy: once, as soon as the box is there longer than allowed.
+  const since = daysBetween(arrived, until);
+  const yard = {
+    starts_on: addDays(arrived, port.yard.after_days + 1),
+    days: null,
+    steps: since > port.yard.after_days ? [{ days: null, price: port.yard.amount[ps], amount: round(port.yard.amount[ps] * qty) }] : [],
+    next: 0,
+  };
+
+  // Plugging: a reefer, every day it is there.
+  const plugged = kind === "REEFER" ? Math.max(0, since) : 0;
+  const plugging = {
+    starts_on: kind === "REEFER" ? addDays(arrived, 1) : null,
+    days: plugged,
+    steps: [step(plugged, port.plugging.per_day[ps], qty, round)],
+    next: kind === "REEFER" ? port.plugging.per_day[ps] : 0,
+  };
+
+  // Detention: from the day after it leaves. A box that is out and not back is
+  // counted to today, or to the day it is expected if that is later.
+  const expected = returnDays === null || returnDays === undefined ? null : addDays(until, returnDays);
+  let back = box.returned_on || expected || until;
+  if (!box.returned_on && box.left_on) back = later(back, today);
+  const out = Math.max(0, daysBetween(until, back));
+  const kept = Math.max(0, out - free.empty);
+  const detention = {
+    starts_on: box.left_on || expected ? addDays(until, free.empty + 1) : null,
+    days: kept,
+    steps: [step(kept, price.empty, qty, round)],
+    next: 0,
+  };
+
+  const parts = { DEMURRAGE: demurrage, STORAGE: storageCharge, YARD: yard, PLUGGING: plugging, DETENTION: detention };
+  const charges = {};
+  for (const code of CHARGES) {
+    const p = parts[code];
+    const steps = p.steps.filter((s) => s.amount > 0 || s.days > 0);
+    charges[code] = { amount: round(sum(steps, (s) => s.amount)), days: p.days, starts_on: p.starts_on, steps };
   }
 
-  const total_ht = round2(rows.reduce((a, r) => a + r.total, 0));
-  const vat = round(total_ht * VAT, decimals);
+  // Free until the day before the first of them starts. Plugging is not in it: a
+  // reefer pays it from the first day, whatever the free time.
+  const freeUntil = addDays([demurrage, storageCharge, yard].map((c) => c.starts_on).sort()[0], -1);
 
-  // The legacy KPI strip: free days, port stay, and whether the free period was
-  // blown. Due date is ATA + (free - 1) days, and the status compares gate-out
-  // against it (`updateCalc`, :913-918) — EXCEEDED is strictly after.
-  const due = Number.isFinite(dATA) ? dATA + (free - 1) * MS_DAY : NaN;
-  const iso = (ms) => (Number.isFinite(ms) ? new Date(ms).toISOString().slice(0, 10) : null);
+  // What one more day adds. Nothing for a box that has gone, except its detention.
+  const inside = !box.left_on;
+  const outside = Boolean(box.left_on) && !box.returned_on;
+  const perDay = inside
+    ? (demurrage.next + storageCharge.next + plugging.next) * qty
+    : outside && out + 1 > free.empty
+      ? price.empty * qty
+      : 0;
 
   return {
-    currency,
-    rows,
-    families: Object.fromEntries(Object.entries(families).map(([k, v]) => [k, round2(v)])),
-    total_ht,
-    vat,
-    total_ttc: round2(total_ht + vat),
-    vat_rate: VAT,
-    containers: list,
-    // Metrics — what the screen puts above the table, computed server-side so
-    // the client never re-derives a number the invoice will be argued over.
+    key: box.key,
+    label: box.label || null,
+    type_label: box.type_label || null,
+    kind,
+    size,
+    qty,
+    arrived_on: arrived,
+    left_on: box.left_on || null,
+    returned_on: box.returned_on || null,
+    until,
+    free_until: freeUntil,
     free_days: free,
-    port_stay_days: portStay,
-    yard_trigger: trigger,
-    due_date: iso(due),
-    status: !Number.isFinite(dATA) || !Number.isFinite(dGate) ? "WAITING" : dGate > due ? "EXCEEDED" : "OK",
-    container_count: list.reduce((a, c) => a + c.q, 0),
-    teu: round2(list.reduce((a, c) => a + c.q * (sizeKey(c.s) === 40 ? 2 : 1), 0)),
-    rates_used: R,
+    standard_free_days: std,
+    charges,
+    per_day: round(perDay),
+    total: round(sum(CHARGES, (c) => charges[c].amount)),
   };
 }
 
-module.exports = { daysBetween, computeDemurrage, parseContainers, simulateCharges, DEFAULT_RATES, LEGACY_VAT_RATE };
+/* ── The whole file ───────────────────────────────────────────────────────── */
+
+/**
+ * @param {object}   q
+ * @param {object[]} q.boxes      [{ key, label, type_label, kind, size, qty, arrived_on, left_on, returned_on }]
+ * @param {object}   q.line       a line's card, `lineBody`
+ * @param {object}   q.port       a port's card, `portBody`
+ * @param {string}   q.zone       where the boxes are going
+ * @param {string}   q.leaveOn    the day being tried for the boxes still in the port
+ * @param {number?}  q.returnDays days to bring the empty back; null when unknown
+ * @param {number?}  q.freePort   free days agreed for this file, instead of the card's
+ * @param {number?}  q.freeEmpty  the same, to bring back the empty
+ * @param {string}   q.today
+ * @param {number}   q.vatRate    a fraction (0.1925)
+ * @param {number?}  q.discountPercent  tried on what the shipping line bills
+ * @param {Function} q.isHoliday  from `holidayTest`
+ */
+function computeExtraCharges(q) {
+  const currency = q.port.currency;
+  const round = rounder(currency);
+  const ctx = { ...q, round, isHoliday: q.isHoliday || (() => false) };
+  const boxes = q.boxes.map((b) => chargeBox(b, ctx));
+
+  const charges = CHARGES.map((code) => {
+    const mine = boxes.map((b) => b.charges[code]);
+    const amount = round(sum(mine, (c) => c.amount));
+    const starts = mine.map((c) => c.starts_on).filter(Boolean).sort();
+    const days = mine.map((c) => c.days).filter((d) => d !== null);
+    const row = { code, amount, days: days.length ? Math.max(...days) : null, starts_on: starts[0] || null };
+    if (code === "STORAGE") row.shares = splitShares(amount, q.port.storage.shares, round);
+    return row;
+  });
+
+  const total = round(sum(charges, (c) => c.amount));
+  const vat = round(total * q.vatRate);
+  const byLine = round(sum(charges.filter((c) => LINE_CHARGES.includes(c.code)), (c) => c.amount));
+  const percent = Number(q.discountPercent) || 0;
+  const off = round((byLine * percent) / 100);
+
+  const waiting = boxes.filter((b) => !b.left_on || b.left_on > q.today);
+  return {
+    currency,
+    zone: q.zone,
+    leave_on: q.leaveOn,
+    charges,
+    boxes,
+    total,
+    vat_rate: q.vatRate,
+    vat,
+    total_with_vat: round(total + vat),
+    // The first box still in the port to run out of free days, or of all of them
+    // when every box has gone.
+    free_until: (waiting.length ? waiting : boxes).map((b) => b.free_until).sort()[0] || null,
+    per_day: round(sum(boxes, (b) => b.per_day)),
+    boxes_in_port: sum(waiting, (b) => b.qty),
+    box_count: sum(boxes, (b) => b.qty),
+    discount: percent ? { percent, on: byLine, amount: off, total: round(total - off) } : null,
+  };
+}
+
+/** The parts of the storage. The last one takes the rounding, so they add up. */
+function splitShares(amount, shares, round) {
+  let left = amount;
+  return shares.map((s, i) => {
+    const part = i === shares.length - 1 ? round(left) : round((amount * s.percent) / 100);
+    left -= part;
+    return { name: s.name, amount: part };
+  });
+}
+
+/* ── Finding the kind, the size and the destination ───────────────────────── */
+
+const SPECIAL = new Set(["FLATRACK", "OPENTOP", "ISOTANK"]);
+
+/**
+ * A container type of the company's own list, as a price sees it.
+ *
+ * `sure` is false when the type does not say its size (a plain "Reefer"): it is
+ * priced as a 40', the dearer one, and the figure is an estimate.
+ */
+function boxKind(type) {
+  const extra = (type && type.extra) || {};
+  const family = String(extra.family || (type && type.code) || "").toUpperCase();
+  const kind = family === "REEFER" ? "REEFER" : SPECIAL.has(family) ? "SPECIAL" : "DRY";
+  const size = (/^(20|40|45)/.exec(String(extra.size || "")) || [])[1] || null;
+  return { kind, size: size || "40", sure: Boolean(size) };
+}
+
+/** Sea imports, and the road transit that starts at a port. Not exports, not rail. */
+const appliesTo = (service) =>
+  Boolean(service && service.captures_containers) &&
+  ((service.transport_mode === "SEA" && service.territory !== "INTERNATIONAL_EXPORT") ||
+    (service.transport_mode === "ROAD" && service.territory === "TRANSIT_HINTERLAND"));
+
+/** Letters and figures alone, without accents: "N’Djaména" and "n'djamena" are one name. */
+const fold = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+/** The zones a text names. A name inside a longer one is not another name:
+ *  "Garoua Boulai" is not in Garoua. */
+function namedIn(zones, words) {
+  const text = ` ${words.map(fold).join(" ")} `;
+  const found = zones.flatMap((zone) => (zone.match_words || []).map((w) => ({ zone, word: fold(w) }))).filter((m) => m.word && text.includes(` ${m.word} `));
+  const names = found.filter((m) => !found.some((o) => o.word !== m.word && ` ${o.word} `.includes(` ${m.word} `)));
+  return [...new Set(names.map((m) => m.zone))];
+}
+
+/**
+ * The zone a destination belongs to. The country settles it for a transit; then
+ * the region the library gives the place; then a place name inside the words. Two
+ * places in one text ("Bangui via Douala") is the one abroad, and not sure.
+ *
+ * @returns {{ zone: string|null, sure: boolean }} not sure when the words name
+ *          more than one zone, or none and the default was taken.
+ */
+function zoneFor(zones, { country = null, region = null, words = [] } = {}) {
+  if (!zones.length) return { zone: null, sure: true };
+  const cc = String(country || "").toUpperCase();
+  const byCountry = cc && zones.find((z) => (z.match_countries || []).includes(cc));
+  if (byCountry) return { zone: byCountry.zone_code, sure: true };
+  const byRegion = region && zones.find((z) => (z.match_regions || []).some((r) => fold(r) === fold(region)));
+  if (byRegion) return { zone: byRegion.zone_code, sure: true };
+  const named = namedIn(zones, words);
+  if (named.length) {
+    const abroad = named.find((z) => (z.match_countries || []).length);
+    return { zone: (abroad || named[0]).zone_code, sure: named.length === 1 };
+  }
+  return { zone: (zones.find((z) => z.is_default) || zones[0]).zone_code, sure: false };
+}
+
+module.exports = {
+  addDays,
+  daysBetween,
+  holidayTest,
+  storageDays,
+  asOf,
+  appliesTo,
+  standardFreeDays,
+  computeExtraCharges,
+  boxKind,
+  zoneFor,
+};

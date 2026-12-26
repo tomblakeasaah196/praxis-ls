@@ -32,6 +32,7 @@ const APPLICATION = {
   documents: [
     { id: "d1", kind: "REGISTER_EXTRACT", name: "register.pdf", size: 1000 },
     { id: "d2", kind: "REPRESENTATIVE_ID", name: "id.pdf", size: 1000 },
+    { id: "d3", kind: "TAX_COMPLIANCE", name: "acf.pdf", size: 1000 },
   ],
   answers: {
     language: "en",

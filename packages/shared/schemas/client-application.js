@@ -48,7 +48,7 @@ const EDITABLE = ["AWAITING_SIGNATURE", "RETURNED"];
 
 /** Section 4 of the paper form, plus a slot for anything else they want us to have.
  *  A company adds its own beside them (`D_…`, rules/account-opening-form.js). */
-const DOCUMENT_KINDS = ["REGISTER_EXTRACT", "REPRESENTATIVE_ID", "POWER_OF_ATTORNEY", "SEPA_MANDATE", "OTHER"];
+const DOCUMENT_KINDS = ["REGISTER_EXTRACT", "REPRESENTATIVE_ID", "TAX_COMPLIANCE", "POWER_OF_ATTORNEY", "SEPA_MANDATE", "OTHER"];
 
 /** Section 3. SEPA direct debit is offered only by a company with a creditor ID. */
 const PAYMENT_METHODS = ["TRANSFER", "SEPA_DEBIT", "PREPAYMENT", "OTHER"];

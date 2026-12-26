@@ -103,10 +103,27 @@ describe("what a transit order offers", () => {
     expect(offered()).toEqual(["View", "Withdraw"]);
   });
 
-  it("goes to the client once approved", async () => {
+  it("goes to the client once approved: the approval gave the number and our signature", () => {
+    order({ approval_state: "APPROVED", our_signature: { name: "Ada Test", title: "General Manager", signed_at: "2026-12-26" } });
+    expect(offered()).toContain("Send to Client");
+    expect(offered()).not.toContain("Sign");
+  });
+
+  it("asks for our signature before anything else when approving could not give it", async () => {
+    order({ awaits_our_signature: true }, MANAGER);
+    expect(offered()).toEqual(["View", "Edit", "Sign", "Transit order actions"]);
+    expect(await menu("Transit order actions")).toEqual(["Record Client Signature", "Cancel Order"]);
+    expect(paperHint("TRANSIT_ORDER", { status: "ISSUED", awaits_our_signature: true })).toBe("Approved. It waits for our signature before it can go to the client.");
+  });
+
+  it("does not offer to send an order we have not signed", () => {
+    order({ awaits_our_signature: true });
+    expect(offered()).not.toContain("Send to Client");
+  });
+
+  it("numbers an order approved before the approval did it", () => {
     order({ status: "DRAFT", approval_state: "APPROVED", allowed_transitions: ["ISSUED", "CANCELLED"] });
-    expect(offered()).toEqual(["View", "Edit", "Send to Client", "Transit order actions"]);
-    expect(await menu("Transit order actions")).toEqual(["Issue Without Sending"]);
+    expect(offered()).toEqual(["View", "Edit", "Issue Order"]);
   });
 
   it("offers a reader the document and nothing else", () => {
@@ -116,7 +133,7 @@ describe("what a transit order offers", () => {
 
   it("keeps cancelling for whoever may approve", async () => {
     order({}, MANAGER);
-    expect(await menu("Transit order actions")).toEqual(["Sign Electronically", "Ask Several People to Sign", "Cancel Order"]);
+    expect(await menu("Transit order actions")).toEqual(["Send for Signature", "Cancel Order"]);
   });
 });
 

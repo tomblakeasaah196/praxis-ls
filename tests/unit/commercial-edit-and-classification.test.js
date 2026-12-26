@@ -5,16 +5,12 @@
  *
  * 1  cost nature is the catalogue's classification, not a copied boolean
  * 2  an invoice line collapsed qty to 1 and billed extended cost as unit price
- * 3  the extra-charge engine held its own VAT literal
  *
  * The reason a price at or below cost needs is in quotation-margin.test.js.
  */
 
 const { classifyLine } = require("../../src/modules/commercial/quotation/quotation.pricing");
 const quotationService = require("../../src/modules/commercial/quotation/quotation.service");
-const {
-  simulateCharges,
-} = require("../../src/modules/commercial/extra_charge_simulation/extra_charge_simulation.rules");
 
 jest.mock("../../src/shared/events/emit", () => ({
   audit: jest.fn(async () => {}),
@@ -119,35 +115,6 @@ describe("Create Quotation: classification travels with the costing's lines (§2
   it("a costing that does not exist is a 404", async () => {
     const none = { query: async () => ({ rows: [] }) };
     await expect(quotationService.fromCostingPreview(none, { costingId: UUID(9) })).rejects.toMatchObject({ status: 404 });
-  });
-});
-
-// ── §2.3 the tenant VAT rate ────────────────────────────────────────────────
-
-describe("simulateCharges — VAT comes from the tenant, not a literal (§2.3)", () => {
-  const base = { containers: "2x40HC", ata: "2026-08-01", gateOut: "2026-08-20", freeDays: 11, currency: "XAF" };
-
-  it("uses the rate it is given", () => {
-    const out = simulateCharges({ ...base, vatRate: 0.05 });
-    expect(out.vat_rate).toBe(0.05);
-    // In whole francs, like every amount in XAF (E2E-83).
-    expect(out.vat).toBe(Math.round(out.total_ht * 0.05));
-    expect(out.total_ttc).toBe(out.total_ht + out.vat);
-  });
-
-  it("a zero-rated tenant gets zero VAT, not 19.25%", () => {
-    expect(simulateCharges({ ...base, vatRate: 0 }).vat).toBe(0);
-  });
-
-  it("falls back to the legacy rate only when nothing is supplied", () => {
-    expect(simulateCharges(base).vat_rate).toBe(0.1925);
-  });
-
-  it("the rate actually moves the total", () => {
-    const hi = simulateCharges({ ...base, vatRate: 0.1925 });
-    const lo = simulateCharges({ ...base, vatRate: 0.05 });
-    expect(hi.total_ht).toBe(lo.total_ht);
-    expect(hi.vat).toBeGreaterThan(lo.vat);
   });
 });
 

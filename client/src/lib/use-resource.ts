@@ -224,6 +224,37 @@ export function useRefresh(): () => void {
   }, [qc]);
 }
 
+/** How long a saved message waits for the screen to be read again. */
+const READ_AGAIN_MS = 3000;
+
+/**
+ * `useRefresh`, and wait until what is on screen has been read again: then say
+ * it is saved. A message that comes first stands over the old name for a
+ * moment, and a person reads that as "it did not take" (PPL-08).
+ *
+ * A read that fails or drags never holds the message back: the write is done,
+ * so after three seconds it is said anyway.
+ *
+ * @example
+ * const readAgain = useReadAgain();
+ * const saved = await api.updateClient(id, patch);
+ * await readAgain();
+ * toast.success(tr("Client saved"));
+ */
+export function useReadAgain(): () => Promise<void> {
+  const qc = useQueryClient();
+  return React.useCallback(async () => {
+    let timer: number | undefined;
+    await Promise.race([
+      qc.invalidateQueries({ queryKey: [TENANT_KEY] }),
+      new Promise<void>((resolve) => {
+        timer = window.setTimeout(resolve, READ_AGAIN_MS);
+      }),
+    ]);
+    window.clearTimeout(timer);
+  }, [qc]);
+}
+
 /**
  * Invalidate every paged read of ONE list endpoint, whatever its filters.
  *

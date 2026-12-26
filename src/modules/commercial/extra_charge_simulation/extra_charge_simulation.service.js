@@ -1,385 +1,454 @@
 /**
- * Extra-charge / demurrage-detention simulator (MOD-28) — rapid quotes, NO GL.
+ * Extra charges on a sea import (MOD-28): what a container costs when it stays
+ * too long at the port or comes back too late. An estimate, with no accounting.
  *
- * TWO ENGINES, ONE ENDPOINT. `simulateCharges` is the ported legacy model: a
- * container list, three dates, five charge families, absolute day bands.
- * `computeDemurrage` is the generic tiered model the rebuild shipped first —
- * demurrage only, one box, day 1 rebased to the first chargeable day. They
- * disagree about what "day 12" means, so a request is routed to exactly one of
- * them and never blends the two: a body carrying `containers` is the legacy
- * model, anything else is the generic one.
+ * ── ONE CALCULATION, TWO WAYS IN ───────────────────────────────────────────
  *
- * The tariff comes from tenant settings (`commercial.extra_charge_rates` for
- * the five-family model, `commercial.demurrage_tariff` for the generic tiers),
- * with an optional per-request override for what-ifs.
+ *   estimate      typed figures, for a request that has no file yet
+ *   estimateFile  an operations file: its line, its port, its containers with
+ *                 their own dates, where they are going and the Free Time agreed
+ *
+ * Both end in `work`, so a file and a simulation of the same facts cannot
+ * disagree. The counting itself is extra_charge_simulation.rules.js.
+ *
+ * ── WHICH CARD ─────────────────────────────────────────────────────────────
+ *
+ * The shipping line's own card for the country of the port, and the port's own
+ * card, as they stood the day the containers arrived. One that is missing is
+ * replaced by the country's fallback card. Whatever is not certain is named in
+ * `estimate`, by code: the screen says Estimate, and why only when asked.
  */
 "use strict";
 
+const { extraCharge } = require("@praxis/shared");
 const repo = require("./extra_charge_simulation.repo");
 const events = require("./extra_charge_simulation.events");
-const { computeDemurrage, daysBetween, simulateCharges, parseContainers } = require("./extra_charge_simulation.rules");
-const { getSetting, getRule, putSetting } = require("../../../shared/config/settings");
+const rules = require("./extra_charge_simulation.rules");
+const { getRule } = require("../../../shared/config/settings");
 const { audit, resolveActorId } = require("../../../shared/events/emit");
+const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
 const currencySvc = require("../../master/currency/currency.service");
+const { todayOf } = require("../../dashboard/workspace/workspace.time");
 
 const ref = (id) => "extra_charge_simulation:" + id;
+const iso = (d) => (d ? String(d).slice(0, 10) : null);
+const pick = (o, keys) => Object.fromEntries(keys.map((k) => [k, o[k]]));
 
-/** The legacy free period: billing starts on day 12, i.e. 11 free days. */
-const LEGACY_FREE_DAYS = 11;
+/** Why a figure is an estimate. The charges each reason touches. */
+const DOUBTS = {
+  LINE_RATES: ["DEMURRAGE", "DETENTION"],
+  PORT_RATES: ["STORAGE", "YARD", "PLUGGING"],
+  ARRIVAL_DATE: ["DEMURRAGE", "STORAGE", "YARD", "PLUGGING"],
+  EXIT_DATE: ["DEMURRAGE", "STORAGE", "YARD", "PLUGGING", "DETENTION"],
+  DESTINATION: ["DEMURRAGE", "STORAGE", "DETENTION"],
+  CONTAINER_SIZE: [...extraCharge.CHARGES],
+};
 
-async function tiersFor(client, { containerVariant, override }) {
-  if (Array.isArray(override) && override.length) return override;
-  const tariff = (await getSetting(client, "commercial", "demurrage_tariff", null)) || {};
-  const byVariant = containerVariant && tariff[containerVariant];
-  const tiers = byVariant || tariff.default || tariff.tiers;
-  if (!Array.isArray(tiers) || !tiers.length) {
-    throw new Error("No demurrage tariff configured (settings commercial.demurrage_tariff) — pass tiers or configure one");
-  }
-  return tiers;
-}
-
-function occupiedDaysFrom({ occupiedDays, outOfPortOn, asOf }) {
-  if (typeof occupiedDays === "number") return occupiedDays;
-  if (outOfPortOn) return daysBetween(outOfPortOn, asOf || new Date().toISOString().slice(0, 10));
-  return 0;
-}
-
-/** True when the body asks for the five-family (legacy) model. */
-const isFiveFamily = (body) =>
-  Boolean(body.containers) && (Array.isArray(body.containers) ? body.containers.length > 0 : String(body.containers).trim() !== "");
-
-/**
- * Resolve the FX map for a simulation.
- *
- * The legacy froze {XAF:1, USD:615, EUR:655.957} in a JS literal and never
- * persisted an edit (SS4). Conversion now uses the live currency module
- * (rateMap → fx_rate_daily). A caller may still pass an explicit `fx` for a
- * what-if, but it is layered over the live map rather than replacing it, so an
- * unlisted currency still converts at today's rate.
- */
-async function resolveFx(client, body, currency) {
-  const live = await currencySvc.rateMap(client, { extra: currency ? [currency] : [] });
-  return { ...live, ...(body.fx || {}) };
-}
-
-/** Validate the requested currency exists in the catalogue (SS4) — the
- *  extra_charge_simulation.currency column is char(3) REFERENCES currency(code),
- *  so an unknown code would otherwise surface as a raw 23503. XAF is the base
- *  anchor and always accepted. */
-async function assertCurrency(client, code) {
-  const want = String(code || "XAF").toUpperCase().trim();
-  if (want === "XAF") return want;
-  const { rows } = await client.query("SELECT 1 FROM currency WHERE code = $1", [want]);
-  if (!rows.length) {
-    throw new AppError("UNKNOWN_CURRENCY", `Currency "${want}" is not in the currency catalogue. Add it in Master Data → Currencies first`, 422);
-  }
-  return want;
-}
-
-/**
- * The tenant VAT rate as a FRACTION (§2.3). settings finance.vat stores a
- * percent, the engine multiplies by a fraction, and `rates()` already did this
- * conversion — the engine was the one place still holding its own literal.
- */
+/** The company's VAT rate, as a fraction. Settings hold a percentage. */
 const vatFraction = async (client) =>
   Number(await getRule(client, "finance", "vat", "rate_percent", 19.25)) / 100;
 
-async function fiveFamily(client, body) {
-  // `tariff`, not `rates` — the module also exports a `rates(client)` function
-  // (the tariff a screen renders in its editor) and the two shadowed each
-  // other. Same word, two meanings, one scope; "tariff" is what the rest of
-  // this module and 10716 already call the table.
-  const tariff = body.rates || (await getSetting(client, "commercial", "extra_charge_rates", null)) || null;
-  const currency = await assertCurrency(client, body.currency || "XAF");
-  const fx = await resolveFx(client, body, currency);
-  return simulateCharges({
-    containers: body.containers,
-    ata: body.ata || null,
-    gateOut: body.gate_out || null,
-    emptyReturn: body.empty_return || null,
-    freeDays: body.free_days ?? LEGACY_FREE_DAYS,
-    yardTrigger: body.yard_trigger ?? null,
-    rates: tariff,
-    fx,
-    currency,
-    vatRate: await vatFraction(client),
+/* ── Cards ────────────────────────────────────────────────────────────────── */
+
+/** What a screen says about a card: whose, since when, from where, and is it certain. */
+const cardFacts = (card, own) => ({
+  own,
+  is_estimate: !own || card.is_estimate,
+  effective_from: iso(card.effective_from),
+  source_name: card.source_name || null,
+  source_url: card.source_url || null,
+});
+
+/**
+ * The line's card for the port's country. Without a line, or with one that has no
+ * card, the country's fallback.
+ */
+async function lineCard(client, { line, country, on }) {
+  const own = line ? await repo.lineCardOn(client, { id: line.rate_provider_id, country, on }) : null;
+  const card = own || (await repo.fallbackOn(client, { scope: "LINE", country, on }));
+  if (!card) {
+    throw new AppError("NO_LINE_RATES", "There are no shipping line rates for this country yet. Ask Praxis support to add the first ones.", 422);
+  }
+  return { body: card.body, facts: { rate_provider_id: line ? line.rate_provider_id : null, name: line ? line.name : null, ...cardFacts(card, Boolean(own)) } };
+}
+
+async function portCard(client, { port, on }) {
+  const own = await repo.portCardOn(client, { id: port.geo_place_id, on });
+  const card = own || (await repo.fallbackOn(client, { scope: "PORT", country: port.country, on }));
+  if (!card) {
+    throw new AppError("NO_PORT_RATES", "There are no port rates for this country yet. Ask Praxis support to add the first ones.", 422);
+  }
+  return { body: card.body, facts: { port_place_id: port.geo_place_id, name: port.name, country: port.country, ...cardFacts(card, Boolean(own)) } };
+}
+
+/** A line's prices in the port's currency, so that one total can be given. */
+async function inCurrency(client, body, currency) {
+  if (body.currency === currency) return body;
+  const fx = await currencySvc.rateMap(client, { extra: [body.currency, currency] });
+  if (!fx[body.currency] || !fx[currency]) {
+    throw new AppError("NO_RATE", `There is no exchange rate between ${body.currency} and ${currency}. Add it in Master Data, Currencies.`, 422);
+  }
+  // The map says how many units of each currency one unit of the base is worth.
+  const by = fx[currency] / fx[body.currency];
+  const prices = {};
+  for (const [kind, sizes] of Object.entries(body.prices)) {
+    prices[kind] = {};
+    for (const [size, p] of Object.entries(sizes)) prices[kind][size] = { first: p.first * by, then: p.then * by, empty: p.empty * by };
+  }
+  return { ...body, currency, prices };
+}
+
+/* ── The estimate ─────────────────────────────────────────────────────────── */
+
+/**
+ * @param {object}   q
+ * @param {object?}  q.line      rate_provider row, or null
+ * @param {object}   q.port      geo_place row
+ * @param {object[]} q.boxes     what rules.computeExtraCharges takes
+ * @param {object}   q.going     { zone } chosen, or { country, region, words } to guess from
+ * @param {string[]} q.doubts    reasons already known by the caller
+ */
+async function work(client, { line, port, boxes, going, freePort = null, freeEmpty = null, tries = {}, doubts = [] }) {
+  const on = boxes.map((b) => b.arrived_on).sort()[0];
+  const zoneRows = await repo.zones(client, port.country);
+  const holidayRows = await repo.holidays(client);
+  const vatRate = await vatFraction(client);
+  const lineC = await lineCard(client, { line, country: port.country, on });
+  const portC = await portCard(client, { port, on });
+  const chosen = going.zone && zoneRows.some((z) => z.zone_code === going.zone);
+  const guess = chosen ? { zone: going.zone, sure: true } : rules.zoneFor(zoneRows, going);
+  const zone = guess.zone || lineC.body.free[0].zone;
+
+  const why = new Set(doubts);
+  if (lineC.facts.is_estimate) why.add("LINE_RATES");
+  if (portC.facts.is_estimate) why.add("PORT_RATES");
+  if (!guess.sure) why.add("DESTINATION");
+
+  const day = await todayOf(client);
+  const base = {
+    line: await inCurrency(client, lineC.body, portC.body.currency),
+    port: portC.body,
+    zone,
+    returnDays: tries.return_days ?? null,
+    freePort,
+    freeEmpty,
+    today: day,
+    vatRate,
+    discountPercent: tries.discount_percent ?? null,
+    isHoliday: rules.holidayTest(holidayRows),
+  };
+  const now = rules.computeExtraCharges({ ...base, boxes: rules.asOf(boxes, day), leaveOn: day, returnDays: null, discountPercent: null });
+  const tried = rules.computeExtraCharges({ ...base, boxes, leaveOn: tries.leave_on || day });
+
+  const estimated = new Set([...why].flatMap((r) => DOUBTS[r]));
+  const kinds = [...new Set(boxes.map((b) => b.kind))];
+  return {
+    ...tried,
+    charges: tried.charges.map((c) => ({ ...c, is_estimate: estimated.has(c.code) })),
+    is_estimate: why.size > 0,
+    estimate: [...why],
+    today: { on: day, ...pick(now, ["total", "vat", "total_with_vat", "per_day"]) },
+    line: lineC.facts,
+    port: portC.facts,
+    zones: zoneRows.map((z) => pick(z, ["zone_code", "name", "name_fr"])),
+    free_time: {
+      agreed_port: freePort,
+      agreed_empty: freeEmpty,
+      standard: kinds.map((kind) => ({ kind, ...rules.standardFreeDays(lineC.body, zone, kind) })),
+    },
+    rates_used: { line: lineC.body, port: portC.body },
+  };
+}
+
+/** Typed figures: the simulator in Sales & CRM. */
+async function estimate(client, body) {
+  const port = await repo.port(client, body.port_place_id);
+  if (!port) throw new AppError("UNKNOWN_PORT", "This port is no longer in the list. Choose another one.", 422);
+  const line = body.rate_provider_id ? await repo.shippingLine(client, body.rate_provider_id) : null;
+  if (body.rate_provider_id && !line) {
+    throw new AppError("UNKNOWN_SHIPPING_LINE", "This shipping line is no longer in the list. Choose another one.", 422);
+  }
+  const types = new Map((await repo.containerTypes(client, body.containers.map((c) => c.container_type_ref_id))).map((t) => [t.ref_id, t]));
+  const doubts = new Set();
+  const boxes = body.containers.map((c, i) => {
+    const type = types.get(c.container_type_ref_id);
+    if (!type) throw new AppError("UNKNOWN_CONTAINER_TYPE", "One of these container types is no longer offered. Choose another one.", 422);
+    const k = rules.boxKind(type);
+    if (!k.sure) doubts.add("CONTAINER_SIZE");
+    return {
+      key: String(i), label: null, type_label: { en: type.name_en, fr: type.name_fr },
+      kind: k.kind, size: k.size, qty: c.qty, arrived_on: body.arrived_on, left_on: null, returned_on: null,
+    };
+  });
+  return work(client, {
+    line, port, boxes, going: { zone: body.zone || null },
+    freePort: body.free_port_days ?? null, freeEmpty: body.free_empty_days ?? null, tries: body, doubts: [...doubts],
   });
 }
 
-async function preview(client, body) {
-  if (isFiveFamily(body)) return fiveFamily(client, body);
-  const tiers = await tiersFor(client, { containerVariant: body.container_variant, override: body.tiers });
-  const occupiedDays = occupiedDaysFrom({ occupiedDays: body.occupied_days, outOfPortOn: body.out_of_port_on, asOf: body.as_of });
-  return computeDemurrage({ freeDays: body.free_days, occupiedDays, tiers });
+/** The Free Time agreed for a file, as its form keeps it. Empty means the line's own. */
+const FREE_TIME_FIELDS = { port: "free_time_port_days", empty: "free_time_empty_days" };
+function agreedDays(details, key) {
+  const v = details && details[key];
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  return Number.isInteger(n) && n >= 0 ? n : null;
 }
 
 /**
- * Persist a simulation.
- *
- * THIS WAS BROKEN. It read `computed.free_days`, `computed.breakdown` and
- * `computed.total_amount` off whatever `preview` returned — but the five-family
- * result has none of those keys, so a container-list simulation wrote NULL into
- * `total_amount NOT NULL` and failed at the constraint. Only `preview` had a
- * test, so nothing caught it. The two shapes are now mapped explicitly.
- *
- * What is stored for the five-family model (columns added in 10716): the parsed
- * container list, the three dates, the rows as `computed_charges`, HT / VAT /
- * TTC, and the resolved tariff as `rates_snapshot` — so the row can still
- * explain its own total after the tenant edits the tariff.
+ * The boxes of a file as the calculation takes them. A box with its number and
+ * dates is one row; what a line has beside those is one row with a quantity.
  */
-/**
- * The persisted row for a computed simulation. Extracted so `create` and
- * `update` (§2.4a) write exactly the same shape — a saved edit that stored a
- * different set of keys from a saved creation is the same class of bug as the
- * one 10716's comment describes.
- */
-function rowFor({ body, computed, five, ccy, common }) {
-  return five
-    ? {
-        ...common,
-        containers: JSON.stringify(computed.containers),
-        ata: body.ata || null,
-        gate_out: body.gate_out || null,
-        empty_return: body.empty_return || null,
-        free_days: computed.free_days,
-        yard_trigger: computed.yard_trigger,
-        out_of_port_on: body.gate_out || null,
-        computed_charges: JSON.stringify({ rows: computed.rows, families: computed.families, metrics: {
-          port_stay_days: computed.port_stay_days, due_date: computed.due_date, status: computed.status,
-          container_count: computed.container_count, teu: computed.teu, vat_rate: computed.vat_rate,
-        } }),
-        rates_snapshot: JSON.stringify(computed.rates_used),
-        total_ht: computed.total_ht,
-        vat_total: computed.vat,
-        total_amount: computed.total_ttc,
+function fileBoxes(lines, arrival) {
+  const boxes = [];
+  let undated = 0;
+  const doubts = new Set();
+  for (const l of lines) {
+    const k = rules.boxKind(l);
+    if (!k.sure) doubts.add("CONTAINER_SIZE");
+    const common = { kind: k.kind, size: k.size, type_label: { en: l.name_en, fr: l.name_fr } };
+    const units = l.units || [];
+    const add = (u, qty) => {
+      const arrived = iso(u.discharged_on) || arrival;
+      if (!arrived) {
+        undated += qty;
+        return;
       }
-    : {
-        ...common,
-        free_days: computed.free_days,
-        out_of_port_on: body.out_of_port_on || null,
-        computed_charges: JSON.stringify(computed.breakdown),
-        total_ht: computed.total_amount,
-        vat_total: 0,
-        total_amount: computed.total_amount,
-        currency: computed.currency || ccy || "XAF",
-      };
+      if (!u.discharged_on) doubts.add("ARRIVAL_DATE");
+      // Back at the depot, so out of the port, even where nobody wrote the day.
+      const back = iso(u.returned_on);
+      if (back && !u.out_of_port_on) doubts.add("EXIT_DATE");
+      boxes.push({
+        ...common, key: u.id || l.dossier_container_line_id, label: u.container_no || null, qty,
+        arrived_on: arrived, left_on: iso(u.out_of_port_on) || back, returned_on: back,
+      });
+    };
+    units.forEach((u) => add(u, 1));
+    const rest = Number(l.qty) - units.length;
+    if (rest > 0) add({}, rest);
+  }
+  return { boxes, undated, doubts: [...doubts] };
+}
+
+/** What a file still has to say before anything can be worked out, by code. */
+function missingFrom(file, lines, undated) {
+  const missing = [];
+  if (!lines.length) missing.push("CONTAINERS");
+  if (!file.pod_place_id || !file.port_country) missing.push("PORT");
+  // One box without a date would be left out of the total, so none is counted.
+  if (undated) missing.push("ARRIVAL_DATE");
+  return missing;
+}
+
+/**
+ * The extra charges of an operations file. `tries` changes nothing on the file.
+ *
+ * A file that cannot be worked out yet is an answer, not an error: `missing`
+ * names what it still needs, and the screen says where to enter it.
+ */
+async function estimateFile(client, dossierId, tries = {}) {
+  const file = await repo.fileFacts(client, dossierId);
+  if (!file) throw new AppError("NOT_FOUND", "Operations file not found", 404);
+  if (!rules.appliesTo(file)) {
+    throw new AppError("NOT_A_SEA_IMPORT", "Extra charges are counted for sea imports and road transit only.", 422);
+  }
+  const lines = await repo.fileContainers(client, dossierId);
+  const { boxes, undated, doubts } = fileBoxes(lines, iso(file.ata) || iso(file.eta));
+  const freePort = agreedDays(file.details_json, FREE_TIME_FIELDS.port);
+  const freeEmpty = agreedDays(file.details_json, FREE_TIME_FIELDS.empty);
+  const line = file.provider_kind === "SHIPPING_LINE" ? { rate_provider_id: file.rate_provider_id, name: file.shipping_line } : null;
+  const facts = {
+    dossier_id: file.dossier_id, ref: file.ref, rate_provider_id: line && line.rate_provider_id, shipping_line: line && line.name,
+    port_place_id: file.pod_place_id, port_name: file.port_name, port_country: file.port_country, place_delivery: file.place_delivery,
+    arrived_on: iso(file.ata) || iso(file.eta), free_port_days: freePort, free_empty_days: freeEmpty,
+    containers: lines.map((l) => ({ container_type_ref_id: l.container_type_ref_id, qty: Number(l.qty) })),
+  };
+  const missing = missingFrom(file, lines, undated);
+  if (missing.length) return { file: facts, missing, result: null };
+  // The rates themselves are not part of a file: they ask for the simulator's own access.
+  const { rates_used: _rates, ...result } = await work(client, {
+    line,
+    port: { geo_place_id: file.pod_place_id, name: file.port_name, country: file.port_country },
+    boxes,
+    going: { country: file.delivery_country, region: file.delivery_region, words: [file.place_delivery].filter(Boolean) },
+    freePort,
+    freeEmpty,
+    tries,
+    doubts,
+  });
+  return { file: facts, missing: [], result };
+}
+
+/* ── Saved simulations ────────────────────────────────────────────────────── */
+
+/**
+ * What is stored: the question and the answer, whole, with the cards it was
+ * worked out from. A rate changed tomorrow does not change what was said today.
+ */
+function rowFor(body, result) {
+  return {
+    dossier_id: body.dossier_id || null,
+    shipping_line: result.line.name,
+    containers: body.containers,
+    ata: body.arrived_on,
+    gate_out: result.leave_on,
+    out_of_port_on: result.leave_on,
+    free_days: body.free_port_days ?? result.free_time.standard[0].port,
+    computed_charges: { version: 2, asked: body, result: { ...result, rates_used: undefined } },
+    rates_snapshot: result.rates_used,
+    total_ht: result.total,
+    vat_total: result.vat,
+    total_amount: result.total_with_vat,
+    currency: result.currency,
+  };
+}
+
+/** Saved by this calculation, and not by the one before it (15870). */
+const isWhole = (row) => Boolean(row.computed_charges && row.computed_charges.version === 2);
+
+/** A saved row as every caller gets it. One saved before version 2 gives its totals. */
+function read(row) {
+  if (!row) return null;
+  const { computed_charges: stored, rates_snapshot: used, ...rest } = row;
+  const whole = isWhole(row);
+  return { ...rest, asked: whole ? stored.asked : null, result: whole ? { ...stored.result, rates_used: used } : null };
 }
 
 async function create(client, body, actor = {}) {
-  const five = isFiveFamily(body);
-  // fiveFamily already validates the currency; the generic tier stores a
-  // currency but has no conversion to touch it, so validate it here (SS4).
-  const ccy = five ? null : await assertCurrency(client, body.currency || "XAF");
-  const computed = five ? await fiveFamily(client, body) : await preview(client, body);
-
-  const common = {
-    dossier_id: body.dossier_id || null,
-    shipping_line: body.shipping_line || null,
-    container_variant: body.container_variant || null,
-    currency: computed.currency || ccy || "XAF",
-    created_by: await resolveActorId(client, actor.user_id),
-  };
-
-  const data = rowFor({ body, computed, five, ccy, common });
-
-  await client.query("BEGIN");
-  try {
-    const sim = await repo.insertSim(client, data);
+  const result = await estimate(client, body);
+  const createdBy = await resolveActorId(client, actor.user_id);
+  return atomically(client, async () => {
+    const sim = await repo.insertSim(client, { ...rowFor(body, result), created_by: createdBy });
     await audit(client, {
       actorUserId: actor.user_id || null,
       action: events.CREATED,
       moduleKey: events.MODULE,
       entityRef: ref(sim.extra_charge_simulation_id),
-      after: {
-        total_ttc: data.total_amount,
-        currency: data.currency,
-        model: five ? "five_family" : "tiered",
-        containers: five ? computed.container_count : null,
-        days: five ? computed.port_stay_days : computed.chargeable_days,
-      },
+      after: { total: result.total, currency: result.currency, containers: result.box_count, leave_on: result.leave_on },
     });
-    await client.query("COMMIT");
-    // rehydrate, not `{...sim, computed}` — so the shape a caller gets from
-    // create is byte-for-byte the shape it gets from get (§2.6).
-    return rehydrate(sim);
-  } catch (err) {
-    await client.query("ROLLBACK");
-    throw err;
-  }
+    return read(await repo.getSim(client, sim.extra_charge_simulation_id));
+  });
 }
 
-/** The tariff a screen should render in its rate editor. */
-async function rates(client) {
-  const { DEFAULT_RATES } = require("./extra_charge_simulation.rules");
-  const stored = await getSetting(client, "commercial", "extra_charge_rates", null);
-  // The VAT rate is the tenant's (settings finance.vat), same source as the
-  // quotation totals — it was a 0.1925 literal here, which is exactly the
-  // "frozen number" defect this module exists to avoid.
-  const vatPercent = await getRule(client, "finance", "vat", "rate_percent", 19.25);
-  return { rates: stored || DEFAULT_RATES, source: stored ? "settings" : "default", vat_rate: Number(vatPercent) / 100 };
-}
-
-/**
- * §3.2 — persist the Rate Configuration (the modal ON the simulator screen).
- *
- * The legacy placement was right (view/admin/extra-charges-simulator.php:481
- * opens #adminModal from the toolbar and saveAdminSettings() recalculates
- * live) — but its save was a lie: it mutated a JS object and alerted "Saved
- * locally!", so a reload restored 615 forever. This one writes the tariff to
- * settings commercial.extra_charge_rates, the same key `rates()` and the
- * engine read, so the next compute — anyone's compute — uses it. FX is NOT
- * accepted here: conversion rates belong to the currency module.
- */
-async function saveRates(client, { rates: tariff, actor = {} }) {
-  if (!tariff || typeof tariff !== "object") {
-    throw new AppError("VALIDATION_ERROR", "A rates object is required", 422);
-  }
-  if (tariff.fx) {
-    throw new AppError("FX_NOT_HERE", "FX rates are managed in Master Data → Currencies, not in the demurrage tariff", 422);
-  }
-  await putSetting(client, { section: "commercial", key: "extra_charge_rates", value: tariff, actor });
-  await audit(client, { actorUserId: actor.user_id || null, action: "extra_charge_rates.updated", moduleKey: events.MODULE, entityRef: "setting:commercial/extra_charge_rates", after: { families: Object.keys(tariff) } });
-  return rates(client);
-}
-
-/**
- * §3.2 — prefill from the file. The panel is titled "The file"; this is the
- * file. Containers, ATA and the shipping line come from the dossier so a
- * human never retypes what the system already knows; gate-out and empty
- * return stay theirs to enter (the system does not know them yet).
- */
-async function prefill(client, dossierId) {
-  const d = await repo.dossierPrefill(client, dossierId);
-  if (!d) throw new AppError("NOT_FOUND", "Operations file not found", 404);
-  const boxes = await repo.dossierContainers(client, dossierId);
-  // "2x40HC, 1x20GP" — the same shape parseContainers reads, and still a
-  // plain string the pricer can edit.
-  const containerText = boxes.map((b) => `${b.qty}x${b.code}`).join(", ");
-  return {
-    dossier_id: d.dossier_id,
-    ref: d.ref,
-    shipping_line: d.shipping_line || null,
-    ata: d.ata || null,
-    eta: d.eta || null,
-    vessel_flight: d.vessel_flight || null,
-    bl_mawb: d.bl_mawb || null,
-    containers: containerText || null,
-    container_lines: boxes,
-  };
-}
-
-/**
- * REHYDRATE A SAVED SIMULATION (§2.6).
- *
- * `get` returned the raw row and nothing else. `create` returns
- * `{ ...row, computed }` — so the screen that SAVED a simulation could render
- * its breakdown, HT, VAT and KPI strip, and the screen that RE-OPENED the same
- * simulation got none of it. That is the "Saved simulation" dialog showing
- * TOTAL TTC 450,000.00 XAF (a column on the row) beside TOTAL HT "—" (a key
- * only `create` ever produced), over an empty charge breakdown.
- *
- * The fix is to rebuild `computed` from what 10716 already stores, so a saved
- * row answers exactly as it did when it was computed. It is NOT re-derived from
- * the engine: `rates_snapshot` was frozen precisely so a row keeps what it said
- * after the tenant edits the tariff (10716, and the same rule 0661 applies to
- * locked documents). We read the snapshot; we do not re-run the maths.
- *
- * Pre-10716 rows have no snapshot and no computed_charges worth the name; they
- * render from their stored totals, which is what that migration prescribes.
- */
-function rehydrate(row) {
-  if (!row) return null;
-  const jsonb = (v) => {
-    // Spelled out rather than `== null`: eqeqeq is an error in this repo, and
-    // both cases are real here — a nullable jsonb column and a key the row
-    // never had.
-    if (v === null || v === undefined) return null;
-    if (typeof v === "string") { try { return JSON.parse(v); } catch { return null; } }
-    return v;
-  };
-  const stored = jsonb(row.computed_charges);
-  const five = stored && !Array.isArray(stored) && (stored.rows || stored.families);
-  const metrics = (five && stored.metrics) || {};
-  return {
-    ...row,
-    computed: {
-      currency: row.currency,
-      // The five-family shape, as `create` returned it.
-      rows: five ? stored.rows || [] : [],
-      families: five ? stored.families || {} : {},
-      // The tiered model stores a bare breakdown array under the same column.
-      breakdown: five ? [] : Array.isArray(stored) ? stored : [],
-      containers: jsonb(row.containers) || [],
-      rates_used: jsonb(row.rates_snapshot),
-      total_ht: Number(row.total_ht),
-      vat: Number(row.vat_total),
-      total_ttc: Number(row.total_amount),
-      free_days: row.free_days,
-      yard_trigger: row.yard_trigger,
-      port_stay_days: metrics.port_stay_days ?? null,
-      due_date: metrics.due_date ?? null,
-      status: metrics.status ?? null,
-      container_count: metrics.container_count ?? null,
-      teu: metrics.teu ?? null,
-      // The rate this row was taxed at — not today's, which may differ.
-      vat_rate: metrics.vat_rate ?? null,
-      model: five ? "five_family" : "tiered",
-      // No frozen tariff ⇒ written before 10716; the totals stand, the
-      // breakdown cannot be reconstructed. The screen should say so rather
-      // than render an empty table as though there were no charges.
-      rendered_from_snapshot: Boolean(row.rates_snapshot),
-    },
-  };
-}
-
-async function get(client, id) {
-  return rehydrate(await repo.getSim(client, id));
-}
-
-const list = (client, q) => repo.listSims(client, q);
-
-/**
- * EDIT A SAVED SIMULATION (§2.4a).
- *
- * There was no update path, and the screen showed it: the only forward action
- * on a saved simulation was "Re-apply to workbench", which re-seeds the form
- * and saves a SECOND row. Every correction left a duplicate behind, and the
- * register filled with near-identical simulations of the same file.
- *
- * A simulation carries no status and no GL (KB §7) — it is a what-if — so
- * there is no lifecycle to guard here, unlike the margin simulator. What must
- * hold is that the row and its totals never disagree: the inputs are
- * recomputed in full and the stored result replaced wholesale, including a
- * fresh tariff snapshot. A partial patch that left `computed_charges` stale
- * would produce exactly the class of defect §2.6 is about.
- */
+/** The question asked again: the row and its answer are replaced together. */
 async function update(client, id, body, actor = {}) {
   const existing = await repo.getSim(client, id);
   if (!existing) throw new AppError("NOT_FOUND", "Simulation not found", 404);
-  const five = isFiveFamily(body);
-  const ccy = five ? null : await assertCurrency(client, body.currency || "XAF");
-  const computed = five ? await fiveFamily(client, body) : await preview(client, body);
-  const data = rowFor({ body, computed, five, ccy, common: {
-    dossier_id: body.dossier_id || null,
-    shipping_line: body.shipping_line || null,
-    container_variant: body.container_variant || null,
-    currency: computed.currency || ccy || "XAF",
-  } });
-  await client.query("BEGIN");
-  try {
-    const sim = await repo.updateSim(client, id, data);
+  // Its containers, its dates and its rates are of another shape: writing over them
+  // would lose what it said.
+  if (!isWhole(existing)) throw new AppError("OLD_SIMULATION", "This one was saved before the present calculation. Save your changes as a new simulation.", 409);
+  const result = await estimate(client, body);
+  return atomically(client, async () => {
+    const sim = await repo.updateSim(client, id, rowFor(body, result));
     await audit(client, {
-      actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(id),
-      before: { total_ttc: Number(existing.total_amount), currency: existing.currency },
-      after: { total_ttc: data.total_amount, currency: data.currency, model: five ? "five_family" : "tiered" },
+      actorUserId: actor.user_id || null,
+      action: events.UPDATED,
+      moduleKey: events.MODULE,
+      entityRef: ref(id),
+      before: { total: Number(existing.total_ht), currency: existing.currency },
+      after: { total: result.total, currency: result.currency, leave_on: result.leave_on },
     });
-    await client.query("COMMIT");
-    return rehydrate(sim);
-  } catch (err) {
-    await client.query("ROLLBACK");
-    throw err;
-  }
+    return read(sim);
+  });
 }
 
-module.exports = { preview, create, update, get, list, rates, saveRates, prefill, parseContainers };
+const get = async (client, id) => read(await repo.getSim(client, id));
+const list = async (client, q) => (await repo.listSims(client, q)).map(read);
+
+/* ── The rates window ─────────────────────────────────────────────────────── */
+
+/**
+ * Every shipping line and port, each with the card it is priced from today.
+ *
+ * `status` is what the window colours: OWN (its own figures, confirmed) or
+ * ESTIMATE (borrowed, or its own but not confirmed).
+ */
+async function rates(client) {
+  const day = await todayOf(client);
+  const cards = await repo.cardsOn(client, day);
+  const coming = await repo.cardsAfter(client, day);
+  const zoneRows = await repo.zones(client);
+  const lines = await repo.shippingLines(client);
+  const ports = await repo.portsInUse(client);
+  const countries = [...new Set([...ports.map((p) => p.country), ...cards.map((c) => c.country)].filter(Boolean))].sort();
+  const row = (isIts, fallback, base) => {
+    const own = cards.find(isIts);
+    const next = coming.find(isIts);
+    const card = own || fallback;
+    return {
+      ...base,
+      next: next ? { ...pick(cardFacts(next, true), ["effective_from", "source_name", "source_url"]), body: next.body } : null,
+      status: own && !own.is_estimate ? "OWN" : "ESTIMATE",
+      ...(card ? cardFacts(card, Boolean(own)) : { own: false, is_estimate: true }),
+      borrowed_from: own || !card ? null : nameOf(card),
+      saved_at: own ? own.created_at : null,
+      saved_by: own ? own.saved_by || null : null,
+      body: card ? card.body : null,
+    };
+  };
+  const names = new Map([...lines.map((l) => [l.rate_provider_id, l.name]), ...ports.map((p) => [p.geo_place_id, p.name])]);
+  const nameOf = (c) => names.get(c.rate_provider_id || c.port_place_id) || null;
+  const fallback = (scope, country) => cards.find((c) => c.scope === scope && c.country === country && c.is_fallback) || null;
+
+  return {
+    zones: zoneRows.map((z) => pick(z, ["port_country", "zone_code", "name", "name_fr"])),
+    lines: countries.flatMap((country) => lines.map((l) => row(
+      (c) => c.scope === "LINE" && c.country === country && c.rate_provider_id === l.rate_provider_id,
+      fallback("LINE", country),
+      { rate_provider_id: l.rate_provider_id, name: l.name, country },
+    ))),
+    ports: ports.map((p) => row(
+      (c) => c.scope === "PORT" && c.port_place_id === p.geo_place_id,
+      fallback("PORT", p.country),
+      { port_place_id: p.geo_place_id, name: p.name, country: p.country },
+    )),
+  };
+}
+
+/** A new version of a card. The one before stays, for the files of its time. */
+async function saveCard(client, { row, before, entityRef, actor }) {
+  await atomically(client, async () => {
+    await repo.insertCard(client, { ...row, is_fallback: Boolean(before && before.is_fallback), created_by: await resolveActorId(client, actor.user_id) });
+    await audit(client, {
+      actorUserId: actor.user_id || null,
+      action: events.RATES_SAVED,
+      moduleKey: events.MODULE,
+      entityRef,
+      before: before ? { effective_from: iso(before.effective_from), is_estimate: before.is_estimate, rates: before.body } : null,
+      after: { effective_from: row.effective_from, is_estimate: row.is_estimate, rates: row.body },
+    });
+  });
+  return rates(client);
+}
+
+const originOf = (d) => ({
+  effective_from: d.effective_from,
+  is_estimate: d.is_estimate === true,
+  source_name: d.source_name || null,
+  source_url: d.source_url || null,
+});
+
+async function saveLineRates(client, data, actor = {}) {
+  const line = await repo.shippingLine(client, data.rate_provider_id);
+  if (!line || line.kind !== "SHIPPING_LINE") throw new AppError("UNKNOWN_SHIPPING_LINE", "This shipping line is no longer in the list. Choose another one.", 422);
+  const before = await repo.lineCardOn(client, { id: line.rate_provider_id, country: data.country, on: await todayOf(client) });
+  return saveCard(client, {
+    row: { scope: "LINE", country: data.country, rate_provider_id: line.rate_provider_id, body: data.body, ...originOf(data) },
+    before, entityRef: "rate_provider:" + line.rate_provider_id, actor,
+  });
+}
+
+async function savePortRates(client, data, actor = {}) {
+  const port = await repo.port(client, data.port_place_id);
+  if (!port || port.kind !== "SEAPORT" || !port.country) throw new AppError("UNKNOWN_PORT", "Choose a sea port from the list.", 422);
+  const before = await repo.portCardOn(client, { id: port.geo_place_id, on: await todayOf(client) });
+  return saveCard(client, {
+    row: { scope: "PORT", country: port.country, port_place_id: port.geo_place_id, body: data.body, ...originOf(data) },
+    before, entityRef: "geo_place:" + port.geo_place_id, actor,
+  });
+}
+
+module.exports = {
+  estimate, estimateFile, create, update, get, list, rates, saveLineRates, savePortRates, fileBoxes, FREE_TIME_FIELDS,
+};
