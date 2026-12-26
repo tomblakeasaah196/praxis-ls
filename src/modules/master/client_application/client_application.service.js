@@ -952,7 +952,7 @@ function queueMail(client, applicationId, { invite = false } = {}) {
       if (!tenantMeta) return;
       const { enqueue } = require("../../../jobs/queue-producer");
       await enqueue("client-application-mail", "deliver", { tenantMeta, env, applicationId, invite }, {
-        delay: 3000, jobId: `client-application-mail:${tenantMeta.slug}:${applicationId}:${Date.now()}`,
+        delay: 3000, jobId: `client-application-mail-${tenantMeta.slug}-${applicationId}-${Date.now()}`,
       });
     } catch (err) {
       logger.warn({ err: err && err.message, applicationId }, "[account-opening] could not queue the emails; they go with the next change");
