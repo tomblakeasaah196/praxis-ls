@@ -1,16 +1,16 @@
 /** Purchase-order repository (MOD-60). All PO / PO-item SQL lives here. */
 "use strict";
-const { insertOne, getById, page, updateOne } = require("../../../shared/db/query-helpers");
+const { insertOne, appendLine, getById, page, updateOne } = require("../../../shared/db/query-helpers");
 const { purchaseRuleJoin } = require("../../../shared/finance/purchase-rule.sql");
 const { eachInFrancs } = require("../../../shared/finance/orders-in-francs");
 
 const insertPO = (client, data) => insertOne(client, "purchase_order", data);
 const getPO = (client, id) => getById(client, "purchase_order", "po_id", id);
-const insertItem = (client, data) => insertOne(client, "purchase_order_item", data);
+const insertItem = (client, data) => appendLine(client, "purchase_order_item", "po_id", data);
 
 async function deleteItems(client, poId) { await client.query("DELETE FROM purchase_order_item WHERE po_id = $1", [poId]); }
 async function listItems(client, poId) {
-  const { rows } = await client.query("SELECT * FROM purchase_order_item WHERE po_id = $1 ORDER BY po_item_id", [poId]);
+  const { rows } = await client.query("SELECT * FROM purchase_order_item WHERE po_id = $1 ORDER BY line_no NULLS FIRST, po_item_id", [poId]);
   return rows;
 }
 async function update(client, id, fields) {

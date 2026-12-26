@@ -1037,7 +1037,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
       `SELECT poi.*, tc.rate_percent AS vat_rate
          FROM purchase_order_item poi
          LEFT JOIN tax_code tc ON tc.tax_code_id = poi.tax_code_id
-        WHERE poi.po_id = $1 ORDER BY poi.po_item_id`,
+        WHERE poi.po_id = $1 ORDER BY poi.line_no NULLS FIRST, poi.po_item_id`,
       [recordId],
     );
     const decimals = await decimalsSettling(client, po.currency, po.total_ttc);
@@ -1081,7 +1081,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
     );
     const pr = rows[0];
     if (!pr) return null;
-    const lr = await client.query("SELECT label, qty, unit_price FROM purchase_request_line WHERE pr_id = $1 ORDER BY purchase_request_line_id", [recordId]);
+    const lr = await client.query("SELECT label, qty, unit_price FROM purchase_request_line WHERE pr_id = $1 ORDER BY line_no NULLS FIRST, purchase_request_line_id", [recordId]);
     const decimals = await decimalsOf(client, null);
     const lines = lr.rows.map((l) => ({ label: l.label, qty: Number(l.qty), unit: Number(l.unit_price), amount: round(Number(l.qty) * Number(l.unit_price), decimals) }));
     const total = lines.reduce((s2, l) => s2 + l.amount, 0);
@@ -1719,7 +1719,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
     );
     const wo = rows[0];
     if (!wo) return null;
-    const lr = await client.query("SELECT * FROM work_order_part WHERE work_order_id = $1 ORDER BY work_order_part_id", [recordId]);
+    const lr = await client.query("SELECT * FROM work_order_part WHERE work_order_id = $1 ORDER BY line_no NULLS FIRST, work_order_part_id", [recordId]);
     const parts = lr.rows.map((p) => ({ label: p.label, qty: Number(p.qty), unit_cost: Number(p.unit_cost) }));
     const cost = wo.cost !== null && wo.cost !== undefined ? Number(wo.cost) : parts.reduce((s2, p) => s2 + p.qty * p.unit_cost, 0);
     return {
@@ -1798,7 +1798,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
     );
     const g = rows[0];
     if (!g) return null;
-    const lr = await client.query("SELECT item, ordered, received, condition FROM grn_line WHERE grn_inbound_id = $1 ORDER BY grn_line_id", [recordId]);
+    const lr = await client.query("SELECT item, ordered, received, condition FROM grn_line WHERE grn_inbound_id = $1 ORDER BY line_no NULLS FIRST, grn_line_id", [recordId]);
     return {
       entity_id: g.doc_entity_id || null,
       data: {
@@ -1825,7 +1825,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
     );
     const g = rows[0];
     if (!g) return null;
-    const lr = await client.query("SELECT * FROM goods_received_line WHERE grn_id = $1 ORDER BY grn_line_id", [recordId]);
+    const lr = await client.query("SELECT * FROM goods_received_line WHERE grn_id = $1 ORDER BY line_no NULLS FIRST, grn_line_id", [recordId]);
     return {
       entity_id: g.entity_id || null,
       data: {
