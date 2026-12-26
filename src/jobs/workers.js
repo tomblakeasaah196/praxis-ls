@@ -225,6 +225,10 @@ const PROCESSORS = [
   { name: "contract-lapse-scheduler", concurrency: 1, handler: require("./handlers/contract-lapse-scheduler") },
   { name: "document-expiry", concurrency: 1, handler: require("./handlers/document-expiry") },
   { name: "document-expiry-scheduler", concurrency: 1, handler: require("./handlers/document-expiry-scheduler") },
+  // Sea imports about to cost extra at the port, and those that started to
+  // (MOD-28, 15873). One pass a day per tenant: two at once would tell twice.
+  { name: "extra-charge-warnings", concurrency: 1, handler: require("./handlers/extra-charge-warnings") },
+  { name: "extra-charge-warnings-scheduler", concurrency: 1, handler: require("./handlers/extra-charge-warnings-scheduler") },
   { name: "compliance-checks", concurrency: 1, handler: require("./handlers/compliance-checks") },
   { name: "compliance-checks-scheduler", concurrency: 1, handler: require("./handlers/compliance-checks-scheduler") },
   { name: "employee-lifecycle", concurrency: 1, handler: require("./handlers/employee-lifecycle") },
@@ -935,6 +939,20 @@ async function scheduleRecurring() {
       removeOnFail: 50,
     });
     logger.info({ pattern: docExpiryCron, tz: config.FX_SYNC_TZ || "UTC" }, "document expiry scheduler registered");
+  }
+
+  // Extra-charge warnings (MOD-28, 15873), beside the document reminders: what is
+  // about to cost at the port is on the desk when the working day starts.
+  const extraChargesCron = config.EXTRA_CHARGE_WARNINGS_CRON;
+  if (!extraChargesCron) {
+    logger.info("extra-charge warnings disabled (EXTRA_CHARGE_WARNINGS_CRON empty)");
+  } else {
+    await enqueue("extra-charge-warnings-scheduler", "tick", {}, {
+      repeat: { pattern: extraChargesCron, tz: config.FX_SYNC_TZ || "UTC" },
+      removeOnComplete: true,
+      removeOnFail: 50,
+    });
+    logger.info({ pattern: extraChargesCron, tz: config.FX_SYNC_TZ || "UTC" }, "extra-charge warnings registered");
   }
 
   // First days and last days (15640): whoever starts today becomes Active, and a
