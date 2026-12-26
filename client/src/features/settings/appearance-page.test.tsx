@@ -76,6 +76,33 @@ describe("AppearancePage", () => {
     expect(screen.queryByText("primary-fg")).not.toBeInTheDocument();
   });
 
+  it("says the size a favicon needs, and that the one there is too small", async () => {
+    // jsdom loads no picture: this one is loaded at once, 500 pixels a side.
+    class FiveHundred {
+      naturalWidth = 500;
+      naturalHeight = 500;
+      onload: (() => void) | null = null;
+      set src(_address: string) {
+        queueMicrotask(() => this.onload?.());
+      }
+    }
+    vi.stubGlobal("Image", FiveHundred);
+    try {
+      state.branding = { ...state.branding, faviconUrl: "/files/icon.png" };
+      const { unmount } = renderPage();
+      expect(await screen.findByText("Too small: this picture is 500 by 500 pixels. Load a larger one.")).toBeInTheDocument();
+      expect(screen.getByText("At least 512 by 512 pixels.")).toBeInTheDocument();
+      unmount();
+      // A drawing has no pixels to run out of.
+      state.branding = { ...state.branding, faviconUrl: "/files/icon.svg" };
+      renderPage();
+      await new Promise((r) => setTimeout(r));
+      expect(screen.queryByText(/Too small/)).not.toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("shows an inline error for a bad colour and will not save it", async () => {
     const user = userEvent.setup();
     renderPage();

@@ -18,7 +18,7 @@
  */
 import { Callout } from "@/components/ui/callout";
 import { pageShell } from "@/lib/layout";
-import { tr, trc } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { num } from "@/lib/format";
 import * as React from "react";
 import { AccessLink } from "@/components/ui/access-link";
@@ -41,6 +41,8 @@ import { fontByValue } from "@/lib/fonts";
 import { useFieldHighlight } from "@/lib/use-url-tab";
 import { useCan } from "@/lib/route-access";
 import { useLeaveGuard } from "@/lib/use-leave-guard";
+import { useTooSmall } from "@/lib/use-image-size";
+import { MIN_SOURCE_PX } from "./pwa/validation";
 import { InfoHint } from "@/components/ui/info-hint";
 import { PrintedLogoList } from "@/components/printed-logo";
 import { branding as brandingRules } from "@shared";
@@ -156,6 +158,11 @@ export function AppearancePage() {
   const radiusError = brandingRules.lengthError(form.radius);
   const invalid =
     !!radiusError || Object.values(colorErrors).some((e) => e !== null);
+
+  // The icon of the browser tab, of the website in a search, and of the
+  // installed app where no other is set. Chrome asks for 512 pixels, and a
+  // 500 pixel one was stored without a word (PPL-15).
+  const smallIcon = useTooSmall(form.faviconUrl, MIN_SOURCE_PX);
 
   const leaveEl = useLeaveGuard(dirty && canEdit);
 
@@ -394,6 +401,13 @@ export function AppearancePage() {
                 onChange={(v) => set("faviconUrl", v)}
                 shape="square"
                 field="favicon"
+                minimumWidth={MIN_SOURCE_PX}
+                minimumHeight={MIN_SOURCE_PX}
+                warning={
+                  smallIcon
+                    ? tv("Too small: this picture is {{width}} by {{height}} pixels. Load a larger one.", smallIcon)
+                    : null
+                }
                 disabled={readOnly}
               />
             </div>

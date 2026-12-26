@@ -35,8 +35,12 @@ const actorOf = (req) => req.user || { user_id: null };
  *   to `code`, which is right for a registry a person reads alphabetically. A
  *   registry with a curated running order (milestone_owner, whose dropdown puts
  *   "Internal ops" first and "Other party" last) passes its own.
+ * @param {(c: object, line: { before: object|null, after: object }) => Promise<void>} [cfg.guard]
+ *   Read before a line is added or changed, with the line as it would be; it
+ *   throws the refusal. For a rule about the list as a whole, which no single
+ *   column can hold.
  */
-function build({ table, pk, moduleKey, label, writable, orderBy = "code" }) {
+function build({ table, pk, moduleKey, label, writable, orderBy = "code", guard = null }) {
   const noun = NOUN[label] || label;
   const repo = {
     writable,
@@ -62,6 +66,7 @@ function build({ table, pk, moduleKey, label, writable, orderBy = "code" }) {
     list: (c, q) => repo.list(c, q),
     async create(c, { data, actor = {} }) {
       if (!data || !data.code || !data.name) throw new AppError("VALIDATION_ERROR", "code and name are required", 422, { code: ["required"], name: ["required"] });
+      if (guard) await guard(c, { before: null, after: data });
       await c.query("BEGIN");
       try {
         const row = await repo.insert(c, data);
@@ -77,6 +82,7 @@ function build({ table, pk, moduleKey, label, writable, orderBy = "code" }) {
     async update(c, { id, patch, actor = {} }) {
       const before = await repo.get(c, id);
       if (!before) throw new AppError("NOT_FOUND", `${noun} not found`, 404);
+      if (guard) await guard(c, { before, after: { ...before, ...patch } });
       const row = await repo.update(c, id, patch);
       await audit(c, { actorUserId: actor.user_id || null, action: `${label}.updated`, moduleKey, entityRef: `${label}:${id}`, before, after: row });
       return row;

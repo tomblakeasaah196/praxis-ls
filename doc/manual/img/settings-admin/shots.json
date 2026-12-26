@@ -1,7 +1,7 @@
 {
   "set-appearance": {
     "spec": "7caff68a82b38bd9",
-    "source": "d5f134797d919578",
+    "source": "b87954c788eaeb23",
     "devices": [
       "desktop",
       "phone"
@@ -37,7 +37,7 @@
   },
   "set-pwa": {
     "spec": "acc12ebc03c44c77",
-    "source": "99e202b349de37c7",
+    "source": "fe6a68428be337d3",
     "devices": [
       "desktop"
     ]

@@ -11,8 +11,8 @@
  * from then on, and those already signed keep the form they were signed on.
  *
  * The papers the company's document list wants before a client is active, and
- * the form does not ask for, are offered at the top of the papers: that is how
- * a Cameroonian company's ACF gets on the form in one press.
+ * the form does not ask for, are offered at the top of the papers: one press
+ * puts one on the form.
  */
 import * as React from "react";
 import { tr, tv, currentLocale, trc } from "@/lib/i18n";
@@ -52,6 +52,7 @@ import {
   sameLayout,
   standard,
   standardDocument,
+  withoutPaper,
   type Draft,
 } from "./form-layout";
 import { serverWords } from "@/lib/server-words";
@@ -306,8 +307,8 @@ function Editor({
   }
 
   const extra = notOnForm(draft, data.document_types);
-  // Offered up front only where it is the company's own country's paper: the ACF
-  // is Cameroon's, and a German company finds it under Add a Paper if it wants it.
+  // Offered up front only where it is the company's own country's paper; another
+  // one is under Add a Paper.
   const home = data.company?.country_code || null;
   const wanted = extra.filter((t) => (t.required_for_activation || t.is_required) && (!home || standard.inCountries(countriesOf(t), home)));
   const full = draft.documents.filter((d) => !standardDocument(d.key)).length >= standard.MAX_DOCUMENTS;
@@ -337,7 +338,7 @@ function Editor({
           at > 0,
           at < draft.documents.length - 1,
           (by) => change((x) => ({ ...x, documents: moved(x.documents, at, at + by) })),
-          own ? () => change((x) => ({ ...x, documents: x.documents.filter((y) => y.key !== d.key) })) : undefined,
+          own ? () => change((x) => withoutPaper(x, d.key)) : undefined,
         )}
       >
         {own ? (
