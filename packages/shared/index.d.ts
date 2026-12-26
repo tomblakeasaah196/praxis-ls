@@ -282,6 +282,18 @@ export declare namespace journalEntry {
   }>;
 }
 
+/** How a chain's stages share the time: each part of the work totals 100. See rules/stage-shares.js. */
+export declare namespace stageShares {
+  interface Sharing {
+    weight?: number | string | null;
+    chain_segment?: string | null;
+  }
+  /** Every part at 100; `kept` has the share it was just given and the others share the rest. */
+  function balance<T extends Sharing>(stages: T[], kept?: T | null): (T & { weight: number })[];
+  /** The most this stage can take: every other one with a share keeps one point. */
+  function mostFor<T extends Sharing>(stages: T[], stage: T): number;
+}
+
 /**
  * The ledger's posting invariants — DOMAIN rules, not shape.
  *
@@ -2382,6 +2394,8 @@ export type FilePaperSendInput = {
   language?: "EN" | "FR";
   /** Ask the client to sign from the email. Transit order only. */
   sign_online?: boolean;
+  /** Send it as a reply in this conversation, under its subject and from its mailbox. */
+  conversation_id?: string | null;
 };
 export declare namespace filePaper {
   /** Where a draft stands with its chain; null = not asked yet. */

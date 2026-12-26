@@ -432,9 +432,12 @@ async function clientQuoteRequests(client, clientId) {
  * SCOPED TWICE, deliberately. The dossier must belong to THIS client, and only
  * `is_client_visible` stages and assumptions are returned — our invoicing and
  * internal handling stages are not a client's business, and the flag is set per
- * stage in the template editor. The three-date model collapses to ONE date
- * here: a client is shown the commitment, never our internal forecast, unless
- * the tenant has turned that on.
+ * stage in the template editor.
+ *
+ * A DATE ONLY WHEN SOMEBODY ENTERED ONE (owner, 26/12/2026: "No fake promises").
+ * The delivery stage carries the date promised on the file, or none, and no other
+ * stage has a date to come: what the app works out for itself stays with us,
+ * unless the company chose to show its estimates.
  *
  * Of a stage's two notes only `public_progress_note` leaves here, whatever the
  * stage's status: it holds the note once somebody ticked "Show to the client"
@@ -442,17 +445,17 @@ async function clientQuoteRequests(client, clientId) {
  */
 async function clientDossierChain(client, { clientId, dossierId, showForecast = false }) {
   const owns = await client.query(
-    "SELECT d.dossier_id, d.ref, d.status, d.service_type_id, st.name_fr AS service_fr, st.name_en AS service_en " +
+    "SELECT d.dossier_id, d.ref, d.status, d.service_type_id, d.promised_delivery_date, st.name_fr AS service_fr, st.name_en AS service_en " +
       "  FROM dossier_visible d LEFT JOIN service_type st ON st.service_type_id = d.service_type_id " +
       " WHERE d.dossier_id = $1 AND d.client_id = $2",
     [dossierId, clientId],
   );
-  const dossier = owns.rows[0];
-  if (!dossier) return null;
+  if (!owns.rows[0]) return null;
+  const { promised_delivery_date: promised, ...dossier } = owns.rows[0];
 
   const stages = await client.query(
-    "SELECT code, label, label_en, planned_due" +
-      (showForecast ? ", forecast_due" : "") +
+    "SELECT code, label, label_en, is_target_lock AS is_delivery" +
+      (showForecast ? ", CASE WHEN status <> 'DONE' THEN forecast_due END AS estimated_on" : "") +
       ", status, completed_at, stage_seq, public_progress_note AS progress_note " +
       "  FROM milestone_instance " +
       " WHERE dossier_id = $1 AND is_client_visible ORDER BY stage_seq",
@@ -467,7 +470,8 @@ async function clientDossierChain(client, { clientId, dossierId, showForecast = 
       )).rows
     : [];
 
-  return { dossier, milestones: stages.rows, assumptions };
+  const milestones = stages.rows.map((s) => ({ ...s, promised_on: (s.is_delivery && promised) || null }));
+  return { dossier, milestones, assumptions };
 }
 
 /**

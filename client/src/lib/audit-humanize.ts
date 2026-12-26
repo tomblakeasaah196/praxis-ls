@@ -104,6 +104,9 @@ const SPECIALS: Record<string, SpecialText> = {
   "milestone.stage_edited": { text: "You changed a stage of an operations file", kind: "update" },
   "milestone.stage_moved": { text: "You moved a stage of an operations file", kind: "update" },
   "milestone.stage_taken_off": { text: "You took a stage off an operations file", kind: "delete" },
+  "milestone.free_days_saved": { text: "You changed the days agreed for an empty container", kind: "update" },
+  "milestone.empty_due": { text: "An empty container is due back", kind: "generic" },
+  "milestone.service_stages_saved": { text: "You changed the milestones of a service", kind: "update" },
   "milestone.stage_put_back": { text: "You put a stage back on an operations file", kind: "create" },
   // ── auth ──────────────────────────────────────────────────────────────
   // `auth.token_refreshed` is deliberately absent — the emit was removed on
@@ -376,6 +379,7 @@ const SPECIALS: Record<string, SpecialText> = {
   "cycle_count.discrepancy_found": { text: "A stock count found a discrepancy", kind: "update" },
   "debt.drawdown": { text: "You drew down on a debt", kind: "money" },
   "document_signature.disowned.lockout": { text: "Signing was locked after a signature was disowned", kind: "security", sensitive: true },
+  "document_signature.next_link": { text: "The next signing link was ready to send", kind: "update" },
   "document_signature.otp_sent": { text: "A signing code was sent", kind: "send" },
   "document_signature.reconcile_review": { text: "A paper signature was sent for review", kind: "update" },
   "document_signature.scan_anomaly": { text: "A signature check found something unusual", kind: "security", sensitive: true },
@@ -586,6 +590,8 @@ const SPECIALS: Record<string, SpecialText> = {
   "pwa.updated": { text: "You changed the App & PWA settings", kind: "update" },
   "extra_charge_rates.updated": { text: "You changed the extra-charge rates", kind: "update" },
   "dossier.extra_charges_saved": { text: "You changed the extra charges of an operations file", kind: "update" },
+  "extra_charges.free_time_ending": { text: "The free time of an operations file was about to end", kind: "money" },
+  "extra_charges.started": { text: "The extra charges of an operations file started", kind: "money" },
   "dossier.containers_left_port": { text: "A delivery note recorded its containers as out of the port", kind: "update" },
   "portal.invite_defaults_changed": { text: "You changed the portal invitation settings", kind: "update" },
   // The word of the button that was pressed ("Decline", "Send Back", "End
@@ -652,7 +658,7 @@ const SPECIALS: Record<string, SpecialText> = {
   "entity_address.created": { text: "You added an address to a corporate entity", kind: "create" },
   "inbound.qa_changed": { text: "You changed the quality check of an inbound shipment", kind: "update" },
   "meeting.discovery_prompt_changed": { text: "You changed a client discovery question", kind: "update" },
-  "milestone.committed_date_changed": { text: "You changed an operations file's committed delivery date", kind: "update" },
+  "milestone.committed_date_changed": { text: "You changed an operations file's promised delivery date", kind: "update" },
   "milestone.stage_renamed": { text: "You renamed a stage of a milestone template", kind: "update" },
   "numbering.scheme.updated": { text: "You updated a document numbering scheme", kind: "update" },
   "numbering.start.set": { text: "You set the first number of a document numbering scheme", kind: "update" },

@@ -9,6 +9,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { optionsOf } from "@/test/choose";
 
 import {
   apiClientMock,
@@ -57,7 +58,7 @@ describe("MilestonePolicyForm", () => {
     expect(screen.getByRole("button", { name: "Save Policy" })).toBeInTheDocument();
     // The meaning of a choice is in the ⓘ's hidden description, never a
     // visible paragraph of its own.
-    const meaning = screen.queryAllByText(/No further automatic movement until a human decides\.$/);
+    const meaning = screen.queryAllByText(/The promised date stands, and the person in charge/);
     for (const el of meaning) expect(el.tagName).not.toBe("P");
     expect(screen.queryByText(/^Scanned twice a day/i)).not.toBeInTheDocument();
   });
@@ -66,7 +67,49 @@ describe("MilestonePolicyForm", () => {
     renderScreen(<MilestonePolicyForm onClose={() => {}} />, { routes: ROUTES });
     // Two working days, unless the company says otherwise.
     expect(await screen.findByRole("textbox", { name: /^Due Soon Within/ })).toHaveValue("19");
-    expect(screen.getAllByRole("textbox")).toHaveLength(1);
+    expect(screen.getByRole("textbox", { name: /^Empty Container Back After/ })).toHaveValue("1");
+    expect(screen.getAllByRole("textbox")).toHaveLength(2);
+  });
+
+  /** MST-07: it looked ticked when nobody had set it, and the portal showed nothing. */
+  describe("what the client sees of the forecast", () => {
+    const TICK = "Show the client our estimated dates too";
+    it("is unticked until somebody ticks it, as the portal reads it", async () => {
+      renderScreen(<MilestonePolicyForm onClose={() => {}} />, { routes: ROUTES });
+      const tick = await screen.findByRole("checkbox", { name: TICK });
+      expect(tick).not.toBeChecked();
+      await userEvent.click(tick);
+      await userEvent.click(screen.getByRole("button", { name: "Save Policy" }));
+      await waitFor(() => expect(saved[0]?.value.showForecastToClient).toBe(true));
+    });
+
+    it("is the company's alone: a service neither offers it nor keeps one", async () => {
+      renderScreen(<MilestonePolicyForm serviceTypeId="st-1" serviceTypeName="Sea freight" onClose={() => {}} />, { routes: policy({ showForecastToClient: true }) });
+      await userEvent.click(await screen.findByRole("checkbox", { name: "Give this service a policy of its own" }));
+      expect(screen.queryByRole("checkbox", { name: TICK })).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: "Save Policy" }));
+      await waitFor(() => expect(saved).toHaveLength(1));
+      expect((saved[0].value.by_service as Record<string, object>)["st-1"]).not.toHaveProperty("showForecastToClient");
+    });
+  });
+
+  it("offers only what changes something, and reads an older choice as the one it followed", async () => {
+    renderScreen(<MilestonePolicyForm onClose={() => {}} />, { routes: policy({ earlyCompletion: "PULL_ON_CONFIRMATION", onFloorReached: "REQUIRE_REPLAN" }) });
+    expect(optionsOf(await screen.findByLabelText(/^When a Stage Finishes Early/))).toEqual(["Hold the promise", "Always pull the promise forward"]);
+    expect(optionsOf(screen.getByLabelText(/^When a Promised Date/))).toEqual(["Hold the date and raise the breach", "Release the lock and move the date"]);
+  });
+
+  it("reminds of an empty container 2 days before, the day before and the same day, unless the company says otherwise", async () => {
+    renderScreen(<MilestonePolicyForm onClose={() => {}} />, { routes: ROUTES });
+    const ticked = (name: string) => screen.getByRole("checkbox", { name });
+    expect(await screen.findByRole("checkbox", { name: "2 Days Before" })).toBeChecked();
+    expect(ticked("The Day Before")).toBeChecked();
+    expect(ticked("The Same Day")).toBeChecked();
+    expect(ticked("3 Days Before")).not.toBeChecked();
+    await userEvent.click(ticked("3 Days Before"));
+    await userEvent.click(ticked("The Same Day"));
+    await userEvent.click(screen.getByRole("button", { name: "Save Policy" }));
+    await waitFor(() => expect(saved[0]?.value.emptyReminders).toEqual([3, 2, 1]));
   });
 
   // A company that never saved one answered 404, and the window showed "No setting

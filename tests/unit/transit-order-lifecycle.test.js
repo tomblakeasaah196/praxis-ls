@@ -103,7 +103,7 @@ describe("G23 — a free-text cargo line survives the round trip", () => {
   it("stores a line that has a description and no catalogue item", async () => {
     const c = fakeClient();
     jest.spyOn(repo, "dossierBrief").mockResolvedValue({ dossier_id: "d-1", ref: "SL67", entity_id: "e-1" });
-    jest.spyOn(repo, "liveForDossier").mockResolvedValue([]);
+    jest.spyOn(repo, "liveForDossier").mockResolvedValue(null);
     jest.spyOn(repo, "insertTO").mockResolvedValue({ ...ORDER });
     jest.spyOn(repo, "deleteLines").mockResolvedValue({});
     const insertLine = jest.spyOn(repo, "insertLine").mockImplementation(async (_c, d) => d);
@@ -126,7 +126,7 @@ describe("G23 — a free-text cargo line survives the round trip", () => {
   it("rejects a line with no description instead of silently dropping it", async () => {
     const c = fakeClient();
     jest.spyOn(repo, "dossierBrief").mockResolvedValue({ dossier_id: "d-1", ref: "SL67", entity_id: "e-1" });
-    jest.spyOn(repo, "liveForDossier").mockResolvedValue([]);
+    jest.spyOn(repo, "liveForDossier").mockResolvedValue(null);
     jest.spyOn(repo, "insertTO").mockResolvedValue({ ...ORDER });
     jest.spyOn(repo, "deleteLines").mockResolvedValue({});
     jest.spyOn(repo, "insertLine").mockResolvedValue({});
@@ -151,7 +151,7 @@ describe("10692 — a number is burned at issue, never at draft", () => {
   it("creating a draft allocates nothing", async () => {
     const c = fakeClient();
     jest.spyOn(repo, "dossierBrief").mockResolvedValue({ dossier_id: "d-1", ref: "SL67", entity_id: "e-1" });
-    jest.spyOn(repo, "liveForDossier").mockResolvedValue([]);
+    jest.spyOn(repo, "liveForDossier").mockResolvedValue(null);
     jest.spyOn(repo, "insertTO").mockResolvedValue({ ...ORDER });
     jest.spyOn(repo, "deleteLines").mockResolvedValue({});
 
@@ -326,25 +326,60 @@ describe("lifecycle", () => {
   });
 });
 
-/* ── duplicate guard ─────────────────────────────────────────────────────── */
+/* ── one order per file ──────────────────────────────────────────────────── */
 
-describe("duplicate orders on one file", () => {
-  it("is reported, not silently allowed", async () => {
+describe("a file has one transit order", () => {
+  const FILE = { dossier_id: "d-1", ref: "F-1", entity_id: "e-1" };
+  const HAS = { transit_order_id: "to-9", ot_number: "TRO-2026-0018", status: "ISSUED" };
+
+  it("a second one is refused, and the one it has is named", async () => {
     const c = fakeClient();
-    jest.spyOn(repo, "dossierBrief").mockResolvedValue({ dossier_id: "d-1", ref: "SL67", entity_id: "e-1" });
-    jest.spyOn(repo, "liveForDossier").mockResolvedValue([{ ot_number: "SLAS-TRO-2026-0018", status: "ISSUED" }]);
+    jest.spyOn(repo, "dossierBrief").mockResolvedValue(FILE);
+    jest.spyOn(repo, "liveForDossier").mockResolvedValue(HAS);
+    const insert = jest.spyOn(repo, "insertTO").mockResolvedValue({ ...ORDER });
 
-    await expect(service.create(c, { dossierId: "d-1" })).rejects.toMatchObject({ code: "DUPLICATE_ORDER" });
+    await expect(service.create(c, { dossierId: "d-1" })).rejects.toMatchObject({
+      code: "DUPLICATE_ORDER", status: 409, message: expect.stringContaining("TRO-2026-0018"), details: { existing: HAS },
+    });
+    expect(insert).not.toHaveBeenCalled();
   });
 
-  it("is allowed when the caller says so — a consolidation needs several", async () => {
+  it("nothing a caller sends gets round it", async () => {
     const c = fakeClient();
-    jest.spyOn(repo, "dossierBrief").mockResolvedValue({ dossier_id: "d-1", ref: "SL67", entity_id: "e-1" });
-    jest.spyOn(repo, "liveForDossier").mockResolvedValue([{ ot_number: "X", status: "ISSUED" }]);
-    jest.spyOn(repo, "insertTO").mockResolvedValue({ ...ORDER });
-    jest.spyOn(repo, "deleteLines").mockResolvedValue({});
+    jest.spyOn(repo, "dossierBrief").mockResolvedValue(FILE);
+    jest.spyOn(repo, "liveForDossier").mockResolvedValue(HAS);
+    await expect(service.create(c, { dossierId: "d-1", allowDuplicate: true })).rejects.toMatchObject({ code: "DUPLICATE_ORDER" });
+    const { schemas } = require("../../src/modules/operations/transit_order/transit_order.validator");
+    expect(Object.keys(schemas.create.shape)).not.toContain("allow_duplicate");
+  });
 
-    await expect(service.create(c, { dossierId: "d-1", allowDuplicate: true })).resolves.toBeTruthy();
+  it("the file is held before it is looked at, so two people cannot each give it one", async () => {
+    const c = fakeClient();
+    const asked = [];
+    jest.spyOn(repo, "dossierBrief").mockResolvedValue(FILE);
+    jest.spyOn(repo, "holdDossier").mockImplementation(async () => { asked.push("held"); });
+    jest.spyOn(repo, "liveForDossier").mockImplementation(async () => { asked.push("looked"); return HAS; });
+    await expect(service.create(c, { dossierId: "d-1" })).rejects.toMatchObject({ code: "DUPLICATE_ORDER" });
+    expect(asked).toEqual(["held", "looked"]);
+  });
+
+  it("an order is not moved to a file that has one", async () => {
+    const c = fakeClient();
+    jest.spyOn(repo, "lockTO").mockResolvedValue({ ...ORDER });
+    jest.spyOn(repo, "dossierBrief").mockResolvedValue({ ...FILE, dossier_id: "d-2", ref: "F-2", status: "OPEN" });
+    const look = jest.spyOn(repo, "liveForDossier").mockResolvedValue(HAS);
+    const update = jest.spyOn(repo, "update").mockResolvedValue({ ...ORDER });
+
+    await expect(service.update(c, { id: "to-1", patch: { dossier_id: "d-2" } })).rejects.toMatchObject({ code: "DUPLICATE_ORDER" });
+    expect(look).toHaveBeenCalledWith(expect.anything(), "d-2", { except: "to-1" });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("the form is told when the file is chosen, before anything is typed", async () => {
+    const c = fakeClient();
+    jest.spyOn(repo, "dossierForPrefill").mockResolvedValue({ dossier_id: "d-1" });
+    jest.spyOn(repo, "liveForDossier").mockResolvedValue(HAS);
+    await expect(service.prefill(c, { dossier_id: "d-1" })).resolves.toMatchObject({ existing: HAS });
   });
 });
 
@@ -612,7 +647,7 @@ describe("the write surface refuses what it cannot honour", () => {
       "submitted_docs",
     ]);
     // Control keys: not columns, but they do change what create() does.
-    const CONTROL = new Set(["lines", "allow_duplicate"]);
+    const CONTROL = new Set(["lines"]);
     // Refused on purpose — see the tests above.
     const REFUSED = new Set(["declared_fx_to_xaf", "date"]);
 
@@ -671,5 +706,22 @@ describe('an edit back to "From the file" re-reads the file\'s entity', () => {
     jest.spyOn(repo, "lockTO").mockResolvedValue({ ...ORDER, status: "ISSUED" });
     await expect(service.update(c, { id: "to-1", patch: { entity_id: null } }))
       .rejects.toMatchObject({ code: "LOCKED" });
+  });
+});
+
+/** "Choosing Other must let you write which document it is" (TRO-06). */
+describe("the other document on the checklist", () => {
+  const complete = { entity_id: "e", dossier_id: "d", customs_regime: "IM4", service_direction: "IMPORT", declared_value: 1 };
+
+  test("an order is not complete until it is named", () => {
+    const blockers = (submitted_docs) => rules.issueBlockers({ ...complete, submitted_docs });
+    expect(blockers([{ code: "INVOICE" }, { code: "OTHER" }])).toEqual(["name of the other document"]);
+    expect(blockers([{ code: "OTHER", note: "  " }])).toEqual(["name of the other document"]);
+    expect(blockers([{ code: "OTHER", note: "Fumigation certificate" }])).toEqual([]);
+    expect(blockers(null)).toEqual([]);
+  });
+
+  test("a name that is only spaces is no name", () => {
+    expect(rules.normaliseDocs([{ code: "OTHER", note: "   " }, { code: "invoice", note: " original " }])).toEqual([{ code: "OTHER" }, { code: "INVOICE", note: "original" }]);
   });
 });

@@ -54,6 +54,14 @@ describe("listApprovals parameters", () => {
     }
   }
 
+  test("one record's own page asks the same list for that record alone (TRO-01)", async () => {
+    const client = capture();
+    await repo.listApprovals(client, { status: "PENDING", entity_ref: "transit_order:1", limit: 1 }, VIEWERS["a named viewer with grants"]);
+    const { sql, params } = client.calls[client.calls.length - 1];
+    expect(params[Number(/at\.entity_ref = \$(\d+)/.exec(sql)[1]) - 1]).toBe("transit_order:1");
+    expect(params[0]).toBe(1);
+  });
+
   test("the grants clause reads the grants, not the chain-decided modules", async () => {
     const client = capture();
     await repo.listApprovals(client, {}, VIEWERS["a named viewer with grants"]);

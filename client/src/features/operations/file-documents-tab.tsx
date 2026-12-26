@@ -43,6 +43,8 @@ export function FileDocumentsTab({ d, onChanged }: { d: api.DossierOverview; onC
   const fileId = d.dossier.dossier_id;
   // A file that is over has no goods left to declare or to deliver.
   const live = d.dossier.status === "OPEN" || d.dossier.status === "IN_PROGRESS";
+  // A file has one transit order; a cancelled one no longer counts.
+  const ordered = (docs?.transit || []).some((r) => r.status !== "CANCELLED");
 
   const see = (doc: { doc_id: string; original_name?: string | null }, title: string) => (
     <Button
@@ -61,7 +63,7 @@ export function FileDocumentsTab({ d, onChanged }: { d: api.DossierOverview; onC
         title={tr("Transit Orders")}
         count={d.documents.transit_orders}
         action={
-          live && canOrder("create") ? (
+          live && !ordered && canOrder("create") ? (
             <Button size="sm" variant="outline" onClick={() => setStarting("order")}>
               {tr("New Order")}
             </Button>

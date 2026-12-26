@@ -9,7 +9,7 @@
  *
  *   Client queries. "Log a Query" is `POST /q-tickets`, MOD-31 `create`.
  *
- * And the chains themselves (Milestones · Templates): MOD-31, on LIVE only.
+ * And the stages of a service (Milestones · Every Service): MOD-31, on LIVE only.
  *
  * The rest of the operations sweep (containers, itinerary, signatures, the new
  * file wizard, documents, templates) uses the same `useCan` predicate.
@@ -79,9 +79,19 @@ const TICKETS = [
   },
 ];
 
-const TEMPLATES = [
-  { milestone_template_id: "t-2", service_type_id: "s-1", service_type_name: "Sea freight", version: 2, is_active: true, stage_count: 3 },
-  { milestone_template_id: "t-1", service_type_id: "s-1", service_type_name: "Sea freight", version: 1, is_active: false, stage_count: 3 },
+const SERVICE = {
+  service_type_id: "s-1", key: "SEA", name_en: "Sea freight", name_fr: "Fret maritime",
+  default_duration_days: 20, duration_basis: "WORKING_DAYS", is_active: true, has_active_template: true,
+};
+const SERVICE_STAGES = [
+  {
+    milestone_template_id: "t-1",
+    service_type_id: "s-1",
+    stages: [
+      { stage_id: "g-1", code: "ARRIVED", label_en: "Vessel arrived", label_fr: "Navire arrivé", weight: 40, owner_tier: "INTERNAL", chain_segment: "MAIN" },
+      { stage_id: "g-2", code: "DELIVERY", label_en: "Delivery", label_fr: "Livraison", weight: 60, owner_tier: "INTERNAL", chain_segment: "MAIN", is_target_lock: true },
+    ],
+  },
 ];
 
 function shell(access: Partial<NavAccess>, ui: ReactElement) {
@@ -113,7 +123,9 @@ function shell(access: Partial<NavAccess>, ui: ReactElement) {
         "/milestones/dossier/d-1/taken-off": [],
         "/milestones/dossier/d-1/commitment": COMMITMENT,
         "/q-tickets": TICKETS,
-        "/milestones/templates": TEMPLATES,
+        "/milestones/templates": SERVICE_STAGES,
+        "/milestones/system-default/s-1": [],
+        "/service-types": [SERVICE],
       },
     },
   );
@@ -151,8 +163,8 @@ describe("Milestone chain: every change follows the edit grant", () => {
   });
 });
 
-describe("Committed delivery date: Change Date follows the edit grant", () => {
-  const strip = () => screen.findByRole("region", { name: "Committed delivery date" });
+describe("Delivery date: Change Date follows the edit grant", () => {
+  const strip = () => screen.findByRole("region", { name: "Delivery date" });
 
   it("shows the date to a role that can only read, with no way to change it", async () => {
     shell({ actions: {} }, <MilestoneChain dossierId="d-1" />);
@@ -182,7 +194,7 @@ describe("Committed delivery date: Change Date follows the edit grant", () => {
   it("is not on the compact chain used inside other screens", async () => {
     shell({ actions: { "MOD-31": ["edit"] } }, <MilestoneChain dossierId="d-1" compact />);
     await screen.findAllByText("Vessel arrival");
-    expect(screen.queryByRole("region", { name: "Committed delivery date" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Delivery date" })).toBeNull();
   });
 });
 
@@ -209,32 +221,39 @@ describe("Client queries: Log a Query follows the create grant", () => {
 });
 
 /** OPS-01: TEST takes its chains from LIVE, and the server refuses a change made there. */
-describe("Milestone templates: changed on LIVE only", () => {
+describe("The stages of a service: changed on LIVE only", () => {
   const FULL = { actions: { "MOD-31": ["view", "create", "edit", "approve"] } } as Partial<NavAccess>;
-  const templates = async () => {
-    shell(FULL, <MilestonesPage />);
-    await userEvent.click(await screen.findByRole("tab", { name: /Templates/i }));
-    await screen.findAllByText("Sea freight");
+  const services = async (access = FULL) => {
+    shell(access, <MilestonesPage />);
+    await userEvent.click(await screen.findByRole("tab", { name: "Every Service" }));
+    await screen.findByText("Vessel arrived");
   };
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it("draws New Template and Use This Version in LIVE, for a role that may", async () => {
+  it("offers Edit and More on each stage in LIVE, for a role that may", async () => {
     vi.spyOn(tokenStore, "getEnv").mockReturnValue("live");
-    await templates();
-    expect(btn("New Template")).toBeInTheDocument();
-    expect(btn("Use This Version")).toBeInTheDocument();
+    await services();
+    expect(btn("Edit Vessel arrived")).toBeInTheDocument();
+    expect(btn("More for Vessel arrived")).toBeInTheDocument();
     expect(screen.queryByText(/are changed in Live/i)).not.toBeInTheDocument();
   });
 
-  it("draws neither in TEST, and says where they are changed", async () => {
+  it("offers neither to a role that may only edit a file's stages", async () => {
+    vi.spyOn(tokenStore, "getEnv").mockReturnValue("live");
+    await services({ actions: { "MOD-31": ["view", "edit"] } });
+    expect(btn("Edit Vessel arrived")).not.toBeInTheDocument();
+    expect(btn("More for Vessel arrived")).not.toBeInTheDocument();
+  });
+
+  it("offers neither in TEST, and says where they are changed", async () => {
     vi.spyOn(tokenStore, "getEnv").mockReturnValue("sandbox");
-    await templates();
-    expect(btn("New Template")).not.toBeInTheDocument();
-    expect(btn("Use This Version")).not.toBeInTheDocument();
+    await services();
+    expect(btn("Edit Vessel arrived")).not.toBeInTheDocument();
+    expect(btn("More for Vessel arrived")).not.toBeInTheDocument();
     expect(screen.getByText(/are changed in Live\. Switch to Live/i)).toBeInTheDocument();
-    // Reading a chain stays.
-    expect(btn("Read Stages")).toBeInTheDocument();
+    // Reading the stages stays.
+    expect(screen.getByText("Delivery")).toBeInTheDocument();
   });
 });

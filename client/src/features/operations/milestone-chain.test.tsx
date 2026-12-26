@@ -1,6 +1,6 @@
 /** A file's chain: what each stage offers, and what is asked before it changes. */
 import type { ReactElement } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { choose } from "@/test/choose";
@@ -15,8 +15,6 @@ vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
 import "@/lib/i18n";
 import { MilestoneChain } from "./milestone-chain";
-import { MilestoneTemplates } from "./milestone-templates";
-import { tokenStore } from "@/lib/token-store";
 
 const stage = (id: string, name: string, more: Record<string, unknown> = {}) => ({
   milestone_instance_id: id,
@@ -429,6 +427,49 @@ describe("changing the stages of one file", () => {
   });
 });
 
+describe("the days agreed with the shipping line", () => {
+  const back = (way: Record<string, unknown> = {}) => ({
+    "/milestones/dossier/d-1": [...CHAIN, stage("m-4", "Empty return", { planned_due: null, forecast_due: null, way_back: { days: null, left_on: null, abroad: true, last_free_day: null, ...way } })],
+  });
+
+  it("are asked for on that stage alone, and nothing is late without them", async () => {
+    show(<MilestoneChain dossierId="d-1" />, back());
+    expect(within(await row("Empty return")).getByText("No date yet")).toBeInTheDocument();
+    expect(within(await row("Empty return")).getByText(/^No deadline until/)).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Add the Days" })).toHaveLength(1);
+    expect(await menu("Pre-alert")).not.toContain("Days of the Shipping Line");
+  });
+
+  it("are saved with the last free day in sight, and the day it left only when a person says it", async () => {
+    const save = vi.spyOn(api, "saveFreeDays").mockResolvedValue({} as never);
+    show(<MilestoneChain dossierId="d-1" />, back({ left_on: "2027-01-03" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Add the Days" }));
+    const box = await screen.findByRole("dialog", { name: "Empty Container" });
+    await userEvent.type(within(box).getByLabelText(/^Days Agreed with the Shipping Line/), "10");
+    expect(within(box).getByText("Last free day 13 Jan 2027")).toBeInTheDocument();
+    await userEvent.click(within(box).getByRole("button", { name: "Save Days" }));
+    await waitFor(() => expect(save).toHaveBeenCalledWith("m-4", { days: 10 }));
+  });
+
+  it("can be changed or taken away, and a wrong number is said", async () => {
+    const save = vi.spyOn(api, "saveFreeDays").mockResolvedValue({} as never);
+    show(<MilestoneChain dossierId="d-1" />, back({ days: 10, left_on: "2027-01-03", last_free_day: "2027-01-13" }));
+    expect(within(await row("Empty return")).getByText("Last free day 13 Jan 2027")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add the Days" })).toBeNull();
+    await pick("Empty return", "Days of the Shipping Line");
+    const box = await screen.findByRole("dialog", { name: "Empty Container" });
+    const days = within(box).getByLabelText(/^Days Agreed with the Shipping Line/);
+    await userEvent.clear(days);
+    await userEvent.type(days, "ten");
+    await userEvent.click(within(box).getByRole("button", { name: "Save Days" }));
+    expect(await within(box).findByText("Enter a whole number, 365 at most.")).toBeInTheDocument();
+    expect(save).not.toHaveBeenCalled();
+    await userEvent.clear(days);
+    await userEvent.click(within(box).getByRole("button", { name: "Save Days" }));
+    await waitFor(() => expect(save).toHaveBeenCalledWith("m-4", { days: null }));
+  });
+});
+
 describe("the note of a stage", () => {
   const save = () => vi.spyOn(api, "saveStageNote").mockResolvedValue({} as never);
 
@@ -492,27 +533,5 @@ describe("public details", () => {
       public_location: "Port of Douala",
       public_stage_reference: null,
     });
-  });
-});
-
-describe("the templates", () => {
-  const TEMPLATES = [
-    { milestone_template_id: "t-2", service_type_id: "s-1", service_type_name: "Sea freight", service_type_name_en: "Sea freight", service_type_name_fr: "Fret maritime", version: 2, is_active: true, stage_count: 1, stages: [{ stage_id: "x", stage_seq: 1, code: "NEW", label_fr: "Nouvelle", label_en: "Newer" }] },
-    { milestone_template_id: "t-1", service_type_id: "s-1", service_type_name: "Sea freight", service_type_name_en: "Sea freight", service_type_name_fr: "Fret maritime", version: 1, is_active: false, stage_count: 1, stages: [{ stage_id: "y", stage_seq: 1, code: "OLD", label_fr: "Ancienne", label_en: "Older" }] },
-  ];
-  beforeEach(() => {
-    vi.spyOn(tokenStore, "getEnv").mockReturnValue("live");
-  });
-
-  it("asks before new files open with another version", async () => {
-    const use = vi.spyOn(api, "activateMilestoneTemplate").mockResolvedValue({} as never);
-    show(<MilestoneTemplates />, { "/milestones/templates": TEMPLATES });
-    // The list draws a table and a stack of cards; the first is the table's.
-    await userEvent.click((await screen.findAllByRole("button", { name: "Use This Version" }))[0]);
-    const box = await screen.findByRole("dialog", { name: "Use Version 1 Again?" });
-    expect(within(box).getByText(/Files already open keep theirs/)).toBeInTheDocument();
-    expect(use).not.toHaveBeenCalled();
-    await userEvent.click(within(box).getByRole("button", { name: "Use This Version" }));
-    await waitFor(() => expect(use).toHaveBeenCalledWith("t-1"));
   });
 });

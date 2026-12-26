@@ -268,8 +268,39 @@ async function fileContainers(client, dossierId) {
   return rows;
 }
 
+/* ── The morning warnings (15873) ─────────────────────────────────────────── */
+
+/** Every open file with containers: its service, who is in charge, and what people were last told. */
+async function openFiles(client) {
+  const { rows } = await client.query(
+    `SELECT d.dossier_id, d.ref, COALESCE(c.name, c.legal_name) AS client_name,
+            st.captures_containers, st.transport_mode, st.territory,
+            d.owner_ops_id, u.status = 'ACTIVE' AS in_charge_active,
+            COALESCE(NULLIF(e.full_name, ''), NULLIF(u.full_name, ''), u.email::text) AS in_charge_name,
+            x.told_step
+       FROM dossier_visible d
+       JOIN service_type st ON st.service_type_id = d.service_type_id AND st.captures_containers
+       LEFT JOIN client_master c ON c.client_id = d.client_id
+       LEFT JOIN app_user u ON u.user_id = d.owner_ops_id
+       LEFT JOIN employee e ON e.employee_id = u.employee_id
+       LEFT JOIN dossier_extra_charge x ON x.dossier_id = d.dossier_id
+      WHERE d.status NOT IN ('COMPLETED', 'CANCELLED')
+        AND EXISTS (SELECT 1 FROM dossier_container_line l WHERE l.dossier_id = d.dossier_id)
+      ORDER BY d.ref`,
+  );
+  return rows;
+}
+
+/** What people now know about a file: SOON, PAID, or null when it is neither. */
+const markTold = (client, dossierId, step) =>
+  client.query(
+    `INSERT INTO dossier_extra_charge (dossier_id, told_step, told_at) VALUES ($1, $2, now())
+     ON CONFLICT (dossier_id) DO UPDATE SET told_step = EXCLUDED.told_step, told_at = EXCLUDED.told_at`,
+    [dossierId, step],
+  );
+
 module.exports = {
   insertSim, getSim, listSims, updateSim,
   lineCardOn, portCardOn, fallbackOn, cardsOn, cardsAfter, insertCard, zones, shippingLines, shippingLine, port, portsInUse,
-  containerTypes, holidays, fileFacts, fileContainers, lockFile, filePlan, saveFilePlan, fieldsOnForm,
+  containerTypes, holidays, fileFacts, fileContainers, lockFile, filePlan, saveFilePlan, fieldsOnForm, openFiles, markTold,
 };

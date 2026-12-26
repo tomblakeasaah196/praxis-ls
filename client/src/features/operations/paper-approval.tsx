@@ -10,6 +10,7 @@ import { approvalLabel, approvalTone } from "@/lib/approval-state";
 import { dateFmt, dateTimeFmt } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import type { PaperKind, PaperTrail } from "@/lib/operations-api";
+import { testSendsNoEmail } from "@/lib/test-mail";
 import { Fact } from "./components";
 import { paperStatus, paperTone } from "./paper-words";
 
@@ -103,16 +104,21 @@ export function PaperCallouts({
   );
 }
 
-/** Who it was emailed to, and when. Nothing at all until it has been sent. */
+/**
+ * Who it was emailed to, and when. Nothing at all until it has been sent. In
+ * TEST the paper moves on so the next steps can be tried, but no email left, and
+ * the panel says that instead.
+ */
 export function SentPanel({ paper }: { paper: PaperTrail }) {
   if (!paper.sent_at) return null;
+  const test = testSendsNoEmail();
   return (
-    <Panel title={tr("Sent to the Client")}>
+    <Panel title={test ? tr("No Email Was Sent (Test Mode)") : tr("Sent to the Client")}>
       <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
         <Fact label={tr("To")} value={paper.sent_to} />
         {paper.sent_cc?.length ? <Fact label={tr("Cc")} value={paper.sent_cc.join(", ")} /> : null}
         <Fact label={tr("Date")} value={dateTimeFmt(paper.sent_at)} />
-        <Fact label={tr("Sent By")} value={paper.sent_by_name} />
+        <Fact label={test ? tr("By") : tr("Sent By")} value={paper.sent_by_name} />
       </dl>
     </Panel>
   );

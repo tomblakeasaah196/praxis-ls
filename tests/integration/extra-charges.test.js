@@ -25,6 +25,8 @@ const service = require("../../src/modules/commercial/extra_charge_simulation/ex
 const notes = require("../../src/modules/operations/delivery_note/delivery_note.repo");
 const deliveries = require("../../src/modules/operations/delivery_note/delivery_note.service");
 const documents = require("../../src/services/documents/document.service");
+const warnings = require("../../src/modules/commercial/extra_charge_simulation/extra_charge_simulation.warnings");
+const notifications = require("../../src/modules/notification/notification.service");
 const { nested } = require("./helpers/nested-transaction");
 
 const entity = process.env.TEST_ENTITY_ID;
@@ -315,6 +317,119 @@ d("extra charges on a sea import (15870)", () => {
       });
     });
 
+    describe("the morning warnings (15873)", () => {
+      let sent;
+      const person = {};
+      beforeEach(async () => {
+        sent = jest.spyOn(notifications, "notify").mockResolvedValue({});
+        for (const [who, role] of [["ops", "OPERATIONS"], ["boss", "CEO"]]) {
+          person[who] = (await one(
+            "INSERT INTO app_user (email, full_name, password_hash, status) VALUES ($1, $2, 'x', 'ACTIVE') RETURNING user_id", [`${who}.${crypto.randomUUID()}@example.test`, who])).user_id;
+          await c.query("INSERT INTO user_role (user_id, role_id) SELECT $1, role_id FROM role WHERE code = $2", [person[who], role]);
+        }
+      });
+      afterEach(() => sent.mockRestore());
+
+      /** Move the ship's arrival so that the free time ends on that day. */
+      const freeUntil = async (id, target) => {
+        const { free_until: now } = (await service.estimateFile(c, id)).result;
+        await c.query("UPDATE dossier SET ata = ata + ($2::date - $3::date) WHERE dossier_id = $1", [id, target, now]);
+        expect((await service.estimateFile(c, id)).result.free_until).toBe(target);
+      };
+      /** One morning: what each of our people was told of this file. The tenant's own files are theirs. */
+      const morning = async (ref) => {
+        sent.mockClear();
+        await warnings.tell(c);
+        const names = Object.fromEntries(Object.entries(person).map(([who, id]) => [id, who]));
+        const about = sent.mock.calls.map(([, n]) => n).filter((n) => names[n.userId] && JSON.stringify(n).includes(ref));
+        return Object.fromEntries(about.map((n) => [names[n.userId], n]));
+      };
+      const told = (id) => one("SELECT told_step FROM dossier_extra_charge WHERE dossier_id = $1", [id]);
+
+      it("tells the person in charge three days before, everybody on the first day that costs, and each once", async () => {
+        const id = await openFile({ owner_ops_id: person.ops });
+        const { ref } = await one("SELECT ref FROM dossier WHERE dossier_id = $1", [id]);
+        await addBoxes(id, 2);
+
+        await freeUntil(id, day(5));
+        expect(await morning(ref)).toEqual({});
+        expect(await told(id)).toBeUndefined();
+
+        await freeUntil(id, day(2));
+        const before = await morning(ref);
+        expect(Object.keys(before)).toEqual(["ops"]);
+        expect(before.ops).toMatchObject({ eventTypeKey: "extra_charges.free_time_ending", entityRef: "dossier:" + id });
+        // The price it announces is what the first day after the free time adds.
+        const nextDay = async (on) => (await service.estimateFile(c, id, { leave_on: on })).result.total;
+        expect(before.ops.about.amount).toBe((await nextDay(day(3))) - (await nextDay(day(2))));
+        expect(await told(id)).toEqual({ told_step: "SOON" });
+        expect(await morning(ref)).toEqual({});
+
+        await freeUntil(id, day(-1));
+        const after = await morning(ref);
+        expect(Object.keys(after).sort()).toEqual(["boss", "ops"]);
+        expect(after.boss).toMatchObject({ eventTypeKey: "extra_charges.started" });
+        expect(after.boss.about.amount).toBeGreaterThan(0);
+        expect(await told(id)).toEqual({ told_step: "PAID" });
+        expect(await morning(ref)).toEqual({});
+      });
+
+      it("forgets once the containers are out, and leaves what somebody saved on the file alone", async () => {
+        const id = await openFile({ owner_ops_id: person.ops });
+        const { ref } = await one("SELECT ref FROM dossier WHERE dossier_id = $1", [id]);
+        await addBoxes(id, 1, [{ no: "MSKU1234565", discharged: day(-30) }]);
+        await service.saveOnFile(c, id, { leave_on: day(6), return_days: 4 });
+        expect(Object.keys(await morning(ref)).sort()).toEqual(["boss", "ops"]);
+        await c.query("UPDATE dossier_container_unit SET out_of_port_on = $2 WHERE dossier_id = $1", [id, day(0)]);
+        expect(await morning(ref)).toEqual({});
+        expect(await told(id)).toEqual({ told_step: null });
+        expect((await service.estimateFile(c, id)).plan).toMatchObject({ leave_on: day(6), return_days: 4 });
+      });
+
+      it("on the first morning, puts every file already late in one message, and one that fails stops nobody", async () => {
+        const { geo_place_id: abroad } = await one("SELECT geo_place_id FROM geo_place WHERE kind = 'SEAPORT' AND country NOT IN ('CM') LIMIT 1", []);
+        const late = [];
+        for (let i = 0; i < 4; i += 1) {
+          const id = await openFile({ owner_ops_id: person.ops, ref: "XC-LATE-" + i + "-" + crypto.randomUUID() });
+          await addBoxes(id, 1);
+          late.push(id);
+        }
+        // A port with no rates at all is refused, and a query fails on the next one.
+        // Both refs come first, so whatever they break would reach the four others.
+        const noRates = await openFile({ owner_ops_id: person.ops, pod_place_id: abroad, ref: "XC-A-" + crypto.randomUUID() });
+        const broken = await openFile({ owner_ops_id: person.ops, ref: "XC-B-" + crypto.randomUUID() });
+        for (const id of [noRates, broken]) await addBoxes(id, 1);
+        await expect(service.estimateFile(c, noRates)).rejects.toMatchObject({ code: "NO_LINE_RATES" });
+        const estimateFile = service.estimateFile;
+        const priced = jest.spyOn(service, "estimateFile").mockImplementation((client, id, ...rest) =>
+          (id === broken ? client.query("SELECT 1/0") : estimateFile(client, id, ...rest)));
+
+        const out = await warnings.tell(c);
+        expect(out.failed).toBeGreaterThanOrEqual(2);
+        for (const who of ["ops", "boss"]) {
+          const mine = sent.mock.calls.map(([, n]) => n).filter((n) => n.userId === person[who]);
+          expect(mine).toHaveLength(1);
+          expect(mine[0]).toMatchObject({ eventTypeKey: "extra_charges.started" });
+          for (let i = 0; i < 4; i += 1) expect(JSON.stringify(mine[0].about.items)).toContain("XC-LATE-" + i);
+        }
+        for (const id of late) expect(await told(id)).toEqual({ told_step: "PAID" });
+        // Those that failed are not marked: they are looked at again tomorrow.
+        expect([await told(noRates), await told(broken)]).toEqual([undefined, undefined]);
+
+        sent.mockClear();
+        await warnings.tell(c);
+        expect(sent.mock.calls.filter(([, n]) => Object.values(person).includes(n.userId))).toEqual([]);
+        priced.mockRestore();
+      });
+
+      it("says nothing of a file that is closed", async () => {
+        const id = await openFile({ owner_ops_id: person.ops, status: "COMPLETED" });
+        const { ref } = await one("SELECT ref FROM dossier WHERE dossier_id = $1", [id]);
+        await addBoxes(id, 1);
+        expect(await morning(ref)).toEqual({});
+      });
+    });
+
     describe("a delivery note", () => {
       const note = async (dossierId, containers) => {
         const n = await one(
@@ -322,7 +437,7 @@ d("extra charges on a sea import (15870)", () => {
         for (const x of containers) await notes.insertContainer(c, { delivery_note_id: n.delivery_note_id, qty: 1, ...x });
         return n.delivery_note_id;
       };
-      const unit = (no) => one("SELECT dossier_container_unit_id AS id, dossier_container_line_id AS line, out_of_port_on FROM dossier_container_unit WHERE container_no = $1", [no]);
+      const unit = (no) => one("SELECT dossier_container_unit_id AS id, dossier_container_line_id AS line, out_of_port_on FROM dossier_container_unit WHERE container_no = $1 ORDER BY created_at DESC LIMIT 1", [no]);
 
       it("gives its containers the day they left, and never touches a day somebody wrote", async () => {
         const id = await openFile();

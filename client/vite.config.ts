@@ -163,6 +163,9 @@ export default defineConfig({
           /^\/public(\/|$)/,
           /^\/public-assets\//,
           /^\/portal(\/|$)/,
+          // The signing page (SIG-04). A browser that had held the staff app
+          // answered a client's link from here, under the staff sign-in screen.
+          /^\/sign(\/|$)/,
           // The legacy paths the mount also claims, kept in step with it.
           /^\/(track|tracking|portfolio|proposal|proposals|careers|client-portal)(\/|$)/,
         ],

@@ -10,6 +10,7 @@
 import * as React from "react";
 import { currentLocale, localName, tr, tv } from "@/lib/i18n";
 import { AmountInput } from "@/components/amount-input";
+import { AccessLink } from "@/components/ui/access-link";
 import { OperationsFilePicker } from "@/components/operations/file-picker";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
@@ -29,6 +30,7 @@ import type { Entity } from "@/lib/masterdata-api";
 import * as api from "@/lib/operations-api";
 import { useList, useResource, errMsg } from "@/lib/use-resource";
 import { DossierDocuments } from "./components";
+import { PaperPills } from "./paper-approval";
 import { directionLabel, partyLabel, regimeLabel } from "./paper-words";
 import { ShipmentDetailsPanel } from "./shipment-details";
 import { SuggestedMark } from "./suggested-mark";
@@ -133,6 +135,33 @@ function CargoRow({
   );
 }
 
+/** The one box of the checklist that says nothing until it is named (TRO-06). */
+const OTHER_DOC = "OTHER";
+
+/** A file has one transit order. This one has it: here it is, instead of a form nobody could save. */
+function FileHasItsOrder({ order, onOpen }: { order: api.OrderOfFile; onOpen: () => void }) {
+  return (
+    <Callout
+      title={tr("This file already has its transit order.")}
+      action={
+        <AccessLink
+          to={`/operations/transit-orders/${order.transit_order_id}`}
+          onClick={onOpen}
+          className="btn-surface inline-flex h-9 items-center rounded-lg px-3 text-[13px] no-underline"
+        >
+          {tr("Open It")}
+        </AccessLink>
+      }
+    >
+      <span className="flex flex-wrap items-center gap-2">
+        {order.ot_number ? <span className="num font-medium">{order.ot_number}</span> : null}
+        <PaperPills kind="TRANSIT_ORDER" paper={order} />
+      </span>
+      <span className="mt-1 block">{tr("A file has one transit order, so a second one cannot be written.")}</span>
+    </Callout>
+  );
+}
+
 export function TransitForm({
   row,
   dossierId,
@@ -172,6 +201,7 @@ export function TransitForm({
   };
 
   const [docs, setDocs] = React.useState<Set<string>>(() => new Set((row?.submitted_docs || []).map((d) => d.code)));
+  const [otherDoc, setOtherDoc] = React.useState(() => row?.submitted_docs?.find((d) => d.code === OTHER_DOC)?.note ?? "");
   const tickDoc = (code: string, on: boolean) =>
     setDocs((s) => new Set(on ? [...s, code] : [...s].filter((x) => x !== code)));
 
@@ -181,8 +211,8 @@ export function TransitForm({
 
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  /** The orders this file already has, when it was refused for that. */
-  const [existing, setExisting] = React.useState<string[] | null>(null);
+  /** The order the chosen file already has: a file has one, so there is nothing to fill in. */
+  const [taken, setTaken] = React.useState<api.OrderOfFile | null>(null);
 
   const linesTotal = lines.reduce((sum, l) => sum + (Number(l.value_amount) || 0), 0);
   const declared = f.declared_value === "" ? null : Number(f.declared_value);
@@ -201,6 +231,9 @@ export function TransitForm({
       .join(" · ");
   };
 
+  /** The file chosen last: a late answer about the one before is not for this form. */
+  const asked = React.useRef("");
+
   /**
    * Picking the file fills what the file knows. A second pick replaces it, so
    * the first file's regime and cargo never stay behind on an order that now
@@ -208,7 +241,8 @@ export function TransitForm({
    * the departure, the instructions) is left alone.
    */
   async function pickFile(id: string) {
-    setExisting(null);
+    asked.current = id;
+    setTaken(null);
     setError(null);
     setSuggested(new Set());
     setLines([blankCargo()]);
@@ -223,7 +257,10 @@ export function TransitForm({
     setF((s) => ({ ...s, ...fromFile }));
     if (!id) return;
     try {
-      const { body, inferred } = await api.transitOrderPrefill(id);
+      const { body, inferred, existing } = await api.transitOrderPrefill(id);
+      // Another file was chosen while this one was being read.
+      if (asked.current !== id) return;
+      if (existing && existing.transit_order_id !== row?.transit_order_id) setTaken(existing);
       setF((s) => ({
         ...s,
         entity_id: body.entity_id || "",
@@ -235,7 +272,7 @@ export function TransitForm({
       setSuggested(new Set(inferred));
       setLines(cargoFrom(body.lines));
     } catch (e) {
-      setError(errMsg(e));
+      if (asked.current === id) setError(errMsg(e));
     }
   }
 
@@ -245,10 +282,9 @@ export function TransitForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function save(allowDuplicate: boolean) {
+  async function save() {
     setBusy(true);
     setError(null);
-    setExisting(null);
     const body: api.TransitOrderInput = {
       entity_id: f.entity_id || undefined,
       dossier_id: f.dossier_id || undefined,
@@ -260,7 +296,7 @@ export function TransitForm({
       surveyor_party: f.surveyor_party,
       departure_date: f.departure_date || null,
       instructions: f.instructions.trim() || null,
-      submitted_docs: [...docs],
+      submitted_docs: [...docs].map((code) => (code === OTHER_DOC && otherDoc.trim() ? { code, note: otherDoc.trim() } : { code })),
       lines: lines
         .filter((l) => l.label.trim())
         .map((l) => ({
@@ -272,7 +308,6 @@ export function TransitForm({
           weight: l.weight.trim() || null,
           value_amount: l.value_amount === "" ? null : Number(l.value_amount),
         })),
-      ...(allowDuplicate ? { allow_duplicate: true } : {}),
     };
     try {
       if (isNew) await api.createTransitOrder(body);
@@ -280,11 +315,12 @@ export function TransitForm({
       onSaved();
       onClose();
     } catch (err) {
-      // Not a failure but a question: does this file need a second order?
-      if (err instanceof ApiError && err.code === "DUPLICATE_ORDER") {
-        const found = (err.details as { existing?: { ot_number?: string | null }[] } | undefined)?.existing || [];
-        setExisting(found.map((o) => o.ot_number || tr("Draft")));
-      } else setError(errMsg(err));
+      // Somebody gave the file its order while this one was being written.
+      const found = err instanceof ApiError && err.code === "DUPLICATE_ORDER"
+        ? (err.details as { existing?: api.OrderOfFile } | undefined)?.existing
+        : null;
+      if (found) setTaken(found);
+      else setError(errMsg(err));
     } finally {
       setBusy(false);
     }
@@ -301,7 +337,7 @@ export function TransitForm({
         className="space-y-5"
         onSubmit={(e) => {
           e.preventDefault();
-          void save(false);
+          void save();
         }}
       >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -313,171 +349,170 @@ export function TransitForm({
             onSelect={(picked) => void pickFile(picked.dossier_id)}
             onClear={() => void pickFile("")}
           />
-          <Field label={tr("Issuing Entity")} about={tr("The company whose letterhead the order is printed on.")}>
-            <Select value={f.entity_id} onChange={(e) => set("entity_id", e.target.value)}>
-              <option value="">{tr("The entity of the file")}</option>
-              {(entities || []).map((en) => (
-                <option key={en.entity_id} value={en.entity_id}>
-                  {en.legal_name || en.code}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        </div>
-
-        {f.dossier_id && (
-          <ShipmentDetailsPanel
-            dossierId={f.dossier_id}
-            variant="summary"
-            title={tr("Shipment")}
-            about={tr("From the operations file. Change it there and every document follows.")}
-          />
-        )}
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label={<SuggestedMark on={suggested.has("service_direction")}>{tr("Direction")}</SuggestedMark>} required>
-            <Select value={f.service_direction} onChange={(e) => set("service_direction", e.target.value)}>
-              <option value="IMPORT">{directionLabel("IMPORT")}</option>
-              <option value="EXPORT">{directionLabel("EXPORT")}</option>
-            </Select>
-          </Field>
-          <Field label={tr("Customs Regime")} required>
-            <Select value={f.customs_regime} onChange={(e) => set("customs_regime", e.target.value)}>
-              <option value="">{tr("Choose…")}</option>
-              {api.CUSTOMS_REGIMES.map((c) => (
-                <option key={c} value={c}>
-                  {regimeLabel(c)}
-                </option>
-              ))}
-              <option value={OTHER_REGIME}>{tr("Another regime")}</option>
-            </Select>
-          </Field>
-          {f.customs_regime === OTHER_REGIME && (
-            <Field label={tr("Other Regime")} about={tr("Printed on the order as you write it.")} required>
-              <Input
-                value={f.customs_regime_other}
-                maxLength={60}
-                onChange={(e) => set("customs_regime_other", e.target.value)}
-              />
+          {taken ? null : (
+            <Field label={tr("Issuing Entity")} about={tr("The company whose letterhead the order is printed on.")}>
+              <Select value={f.entity_id} onChange={(e) => set("entity_id", e.target.value)}>
+                <option value="">{tr("The entity of the file")}</option>
+                {(entities || []).map((en) => (
+                  <option key={en.entity_id} value={en.entity_id}>
+                    {en.legal_name || en.code}
+                  </option>
+                ))}
+              </Select>
             </Field>
           )}
-          <Field
-            label={tr("Declared Value")}
-            required
-            hint={rateLine()}
-            about={tr("The customs value of the cargo, on which the duties are worked out. Usually the value on the supplier's invoice.")}
-          >
-            <AmountInput
-              className="num text-right"
-              value={f.declared_value}
-              onChange={(v) => set("declared_value", v)}
-            />
-          </Field>
-          <Field label={tr("Currency")}>
-            <Select value={f.declared_currency} onChange={(e) => set("declared_currency", e.target.value)}>
-              {(currencies || [{ code: f.declared_currency, name: null }]).map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.name ? `${c.code} · ${c.name}` : c.code}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label={tr("Insurance Carried By")} about={tr("Printed as a clause the client signs under.")}>
-            <Select value={f.insurance_type} onChange={(e) => set("insurance_type", e.target.value)}>
-              <option value="CLIENT">{partyLabel("CLIENT")}</option>
-              <option value="COMPANY">{partyLabel("COMPANY")}</option>
-            </Select>
-          </Field>
-          <Field label={tr("Surveyor Called By")} about={tr("Who calls the expert if the cargo arrives damaged.")}>
-            <Select value={f.surveyor_party} onChange={(e) => set("surveyor_party", e.target.value)}>
-              <option value="CLIENT">{partyLabel("CLIENT")}</option>
-              <option value="COMPANY">{partyLabel("COMPANY")}</option>
-            </Select>
-          </Field>
         </div>
 
-        <Panel
-          title={tr("Cargo")}
-          titleAs="h3"
-          action={
-            <Button type="button" size="sm" variant="outline" onClick={() => setLines((s) => [...s, blankCargo()])}>
-              {tr("Add Line")}
-            </Button>
-          }
-        >
-          <ul className="space-y-3">
-            {lines.map((l, i) => (
-              <CargoRow
-                key={i}
-                line={l}
-                index={i}
-                onChange={(patch) => setLine(i, patch)}
-                onRemove={lines.length > 1 ? () => setLines((s) => s.filter((_, at) => at !== i)) : undefined}
+        {taken ? (
+          <FileHasItsOrder order={taken} onOpen={onClose} />
+        ) : (
+          <>
+            {f.dossier_id && (
+              <ShipmentDetailsPanel
+                dossierId={f.dossier_id}
+                variant="summary"
+                title={tr("Shipment")}
+                about={tr("From the operations file. Change it there and every document follows.")}
               />
-            ))}
-          </ul>
-          {mismatch && (
-            <Callout tone="warn" className="mt-3" title={tr("The cargo does not match the declared value.")}>
-              {tv("The lines add up to {{total}}. The declared value is {{declared}}.", {
-                total: money(linesTotal, f.declared_currency),
-                declared: money(declared, f.declared_currency),
-              })}
-            </Callout>
-          )}
-        </Panel>
+            )}
 
-        <Field label={tr("Departure Date")} className="sm:max-w-xs">
-          <DateField value={f.departure_date} onChange={(iso) => set("departure_date", iso)} />
-        </Field>
-
-        <Panel title={tr("Documents Attached")} titleAs="h3" about={tr("What goes with the order. The documents already on the file are listed below, so you can check them.")}>
-          <div className="space-y-4">
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {(docTypes || []).map((d) => (
-                <Checkbox
-                  key={d.code}
-                  checked={docs.has(d.code)}
-                  onCheckedChange={(on) => tickDoc(d.code, on)}
-                  label={localName(d.label_en, d.label_fr)}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label={<SuggestedMark on={suggested.has("service_direction")}>{tr("Direction")}</SuggestedMark>} required>
+                <Select value={f.service_direction} onChange={(e) => set("service_direction", e.target.value)}>
+                  <option value="IMPORT">{directionLabel("IMPORT")}</option>
+                  <option value="EXPORT">{directionLabel("EXPORT")}</option>
+                </Select>
+              </Field>
+              <Field label={tr("Customs Regime")} required>
+                <Select value={f.customs_regime} onChange={(e) => set("customs_regime", e.target.value)}>
+                  <option value="">{tr("Choose…")}</option>
+                  {api.CUSTOMS_REGIMES.map((c) => (
+                    <option key={c} value={c}>
+                      {regimeLabel(c)}
+                    </option>
+                  ))}
+                  <option value={OTHER_REGIME}>{tr("Another regime")}</option>
+                </Select>
+              </Field>
+              {f.customs_regime === OTHER_REGIME && (
+                <Field label={tr("Other Regime")} about={tr("Printed on the order as you write it.")} required>
+                  <Input
+                    value={f.customs_regime_other}
+                    maxLength={60}
+                    onChange={(e) => set("customs_regime_other", e.target.value)}
+                  />
+                </Field>
+              )}
+              <Field
+                label={tr("Declared Value")}
+                required
+                hint={rateLine()}
+                about={tr("The customs value of the cargo, on which the duties are worked out. Usually the value on the supplier's invoice.")}
+              >
+                <AmountInput
+                  className="num text-right"
+                  value={f.declared_value}
+                  onChange={(v) => set("declared_value", v)}
                 />
-              ))}
+              </Field>
+              <Field label={tr("Currency")}>
+                <Select value={f.declared_currency} onChange={(e) => set("declared_currency", e.target.value)}>
+                  {(currencies || [{ code: f.declared_currency, name: null }]).map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.name ? `${c.code} · ${c.name}` : c.code}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label={tr("Insurance Carried By")} about={tr("Printed as a clause the client signs under.")}>
+                <Select value={f.insurance_type} onChange={(e) => set("insurance_type", e.target.value)}>
+                  <option value="CLIENT">{partyLabel("CLIENT")}</option>
+                  <option value="COMPANY">{partyLabel("COMPANY")}</option>
+                </Select>
+              </Field>
+              <Field label={tr("Surveyor Called By")} about={tr("Who calls the expert if the cargo arrives damaged.")}>
+                <Select value={f.surveyor_party} onChange={(e) => set("surveyor_party", e.target.value)}>
+                  <option value="CLIENT">{partyLabel("CLIENT")}</option>
+                  <option value="COMPANY">{partyLabel("COMPANY")}</option>
+                </Select>
+              </Field>
             </div>
-            {f.dossier_id && <DossierDocuments dossierId={f.dossier_id} />}
-          </div>
-        </Panel>
 
-        <Field label={tr("Special Instructions")}>
-          <Textarea
-            rows={3}
-            value={f.instructions}
-            maxLength={4000}
-            onChange={(e) => set("instructions", e.target.value)}
-            placeholder={tr("Anything the declarant or the driver must know.")}
-          />
-        </Field>
+            <Panel
+              title={tr("Cargo")}
+              titleAs="h3"
+              action={
+                <Button type="button" size="sm" variant="outline" onClick={() => setLines((s) => [...s, blankCargo()])}>
+                  {tr("Add Line")}
+                </Button>
+              }
+            >
+              <ul className="space-y-3">
+                {lines.map((l, i) => (
+                  <CargoRow
+                    key={i}
+                    line={l}
+                    index={i}
+                    onChange={(patch) => setLine(i, patch)}
+                    onRemove={lines.length > 1 ? () => setLines((s) => s.filter((_, at) => at !== i)) : undefined}
+                  />
+                ))}
+              </ul>
+              {mismatch && (
+                <Callout tone="warn" className="mt-3" title={tr("The cargo does not match the declared value.")}>
+                  {tv("The lines add up to {{total}}. The declared value is {{declared}}.", {
+                    total: money(linesTotal, f.declared_currency),
+                    declared: money(declared, f.declared_currency),
+                  })}
+                </Callout>
+              )}
+            </Panel>
 
-        {error && <ErrorState message={error} />}
-        {existing && (
-          <Callout
-            tone="warn"
-            title={tr("This file already has a transit order.")}
-            action={
-              <Button type="button" size="sm" variant="outline" loading={busy} onClick={() => void save(true)}>
-                {tr("Create Another")}
-              </Button>
-            }
-          >
-            {existing.length ? `${existing.join(", ")}. ` : ""}
-            {tr("Send that one again, unless this shipment needs several.")}
-          </Callout>
+            <Field label={tr("Departure Date")} className="sm:max-w-xs">
+              <DateField value={f.departure_date} onChange={(iso) => set("departure_date", iso)} />
+            </Field>
+
+            <Panel title={tr("Documents Attached")} titleAs="h3" about={tr("What goes with the order. The documents already on the file are listed below, so you can check them.")}>
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {(docTypes || []).map((d) => (
+                    <Checkbox
+                      key={d.code}
+                      checked={docs.has(d.code)}
+                      onCheckedChange={(on) => tickDoc(d.code, on)}
+                      label={localName(d.label_en, d.label_fr)}
+                    />
+                  ))}
+                </div>
+                {docs.has(OTHER_DOC) ? (
+                  <Field label={tr("Name of the Other Document")} required className="sm:max-w-sm">
+                    <Input value={otherDoc} maxLength={200} onChange={(e) => setOtherDoc(e.target.value)} placeholder={tr("e.g. Fumigation certificate")} />
+                  </Field>
+                ) : null}
+                {f.dossier_id && <DossierDocuments dossierId={f.dossier_id} />}
+              </div>
+            </Panel>
+
+            <Field label={tr("Special Instructions")}>
+              <Textarea
+                rows={3}
+                value={f.instructions}
+                maxLength={4000}
+                onChange={(e) => set("instructions", e.target.value)}
+                placeholder={tr("Anything the declarant or the driver must know.")}
+              />
+            </Field>
+
+            {error && <ErrorState message={error} />}
+
+            <FormButtons
+              busy={busy}
+              disabled={!f.dossier_id || busy}
+              onCancel={onClose}
+              saveLabel={isNew ? tr("Save Draft") : tr("Save Changes")}
+            />
+          </>
         )}
-
-        <FormButtons
-          busy={busy}
-          disabled={!f.dossier_id || busy}
-          onCancel={onClose}
-          saveLabel={isNew ? tr("Save Draft") : tr("Save Changes")}
-        />
       </form>
     </Dialog>
   );

@@ -1532,17 +1532,19 @@
       "actions": [
         "list_milestone_templates",
         "dossier_milestones",
+        "delivery_results",
         "dossier_documents_for_milestones",
         "add_milestone_document",
         "dossier_stages_taken_off",
         "note_milestone",
+        "set_empty_container_days",
         "add_milestone_stage",
         "edit_milestone_stage",
         "move_milestone_stage",
         "take_milestone_off_file",
         "put_milestone_back_on_file",
         "service_type_assumptions",
-        "publish_milestone_template",
+        "save_service_stages",
         "instantiate_milestones",
         "advance_milestone",
         "dossier_committed_date",
@@ -1561,7 +1563,7 @@
       "route": "/operations/transit-orders",
       "area": "operations",
       "module_key": "MOD-30",
-      "purpose": "The client's written authorisation to declare cargo: draft, send for approval, send to the client by email (the order takes its number), record the client's signature, lodge the customs declaration.",
+      "purpose": "The client's written authorisation to declare cargo: draft, approval (which gives the number and the approver's signature), send to the client by email, record the client's signature, lodge the customs declaration.",
       "actions": [
         "list_transit_orders",
         "get_transit_order",
@@ -2649,7 +2651,7 @@
       "route": "/operations/transit-orders/:orderId",
       "area": "operations",
       "module_key": "MOD-30",
-      "purpose": "One transit order: details, cargo, signatures, documents.",
+      "purpose": "One transit order: where it stands, its next step, both signatures, details, cargo and documents.",
       "actions": []
     },
     {
@@ -4261,16 +4263,6 @@
       "value": "cargo",
       "title": "Cargo",
       "title_fr": "Marchandise",
-      "record_types": [
-        "transit_order"
-      ]
-    },
-    {
-      "id": "transit_order_360_signatures",
-      "source": "client/src/features/operations/transit-order-360.tsx",
-      "value": "signatures",
-      "title": "Signatures",
-      "title_fr": "Signatures",
       "record_types": [
         "transit_order"
       ]

@@ -353,6 +353,11 @@ module.exports = {
       params.push(q.status);
       wh.push(`at.status = $${params.length}`);
     }
+    // One record's, for its own page (pending-approval.js).
+    if (q.entity_ref) {
+      params.push(q.entity_ref);
+      wh.push(`at.entity_ref = $${params.length}`);
+    }
     let me = null;
     if (viewer && viewer.isCeo !== true && viewer.userId) {
       // A step for one named person (a line manager) is theirs alone (WF-01).

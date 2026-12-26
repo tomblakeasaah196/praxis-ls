@@ -1,0 +1,63 @@
+/**
+ * The signing link's API (`signature_public`), read by `/sign/<token>` and
+ * nothing else. The token is the signer's credential; every call carries it in
+ * the path, and `e=sandbox` from the link when the paper is a test.
+ */
+import { publicApi, publicGet } from "@/lib/api";
+import type { DocumentPictures } from "@/components/document-pages";
+
+export type SignLang = "fr" | "en";
+
+export type SignWay = {
+  preset_code: string;
+  label: string;
+  blurb: string | null;
+  assurance_level: string;
+  visual_mark: string;
+};
+
+export type SignPayload = {
+  language: SignLang;
+  company: string | null;
+  test_environment: boolean;
+  /** Where the link stands. Only OPEN shows a form. */
+  state: "OPEN" | "SIGNED" | "DECLINED" | "AMENDED" | "CLOSED";
+  signed: { name: string; role: string | null; signed_at: string; verify_code: string } | null;
+  request: {
+    doc_type_label: string;
+    doc_number: string | null;
+    message: string | null;
+    expires_at: string | null;
+  };
+  signer: { full_name: string; party_role: string | null; email_masked: string };
+  menu: { cards: SignWay[]; default: string | null };
+  /** They chose to sign on paper, and the signed copy is not back yet. */
+  paper?: boolean;
+  decline_reasons: { reason_code: string; label: string }[];
+  otp: { expires_at: string; resends_remaining: number; verified_at: string | null } | null;
+};
+
+export type SignDone = { signed?: boolean; paper?: boolean; verify_code?: string };
+
+export type SignLink = { token: string; test: boolean; lang: SignLang | null };
+
+const base = (l: SignLink) => `/public/sign/${encodeURIComponent(l.token)}`;
+const from = (l: SignLink) => ({ query: { lang: l.lang, e: l.test ? "sandbox" : undefined } });
+const link = (l: SignLink, file: "document" | "print") => `/api/tenant${base(l)}/${file}${l.test ? "?e=sandbox" : ""}`;
+
+export const getSigning = (l: SignLink) => publicGet<SignPayload>(base(l), from(l));
+export const getSigningPages = (l: SignLink) => publicGet<DocumentPictures>(`${base(l)}/pages`, from(l));
+/** Links, not fetches: the server streams the PDF, and an `<a>` lets the reader keep it. */
+export const signingPdfUrl = (l: SignLink) => link(l, "document");
+export const printCopyUrl = (l: SignLink) => link(l, "print");
+
+const post = <T>(l: SignLink, path: string, body: unknown) => publicApi<T>(`${base(l)}/${path}`, { method: "POST", body, ...from(l) });
+
+export const sendCode = (l: SignLink) => post<unknown>(l, "otp", {});
+export const checkCode = (l: SignLink, code: string) => post<unknown>(l, "verify", { code });
+/** No email in this body, ever: a signer cannot say where their own code goes. */
+export const completeSigning = (
+  l: SignLink,
+  body: { preset_code: string; full_name: string; party_role: string; mark_image_b64?: string; mark_source?: "UPLOADED"; lang: SignLang },
+) => post<SignDone>(l, "complete", body);
+export const declineSigning = (l: SignLink, body: { reason_code: string; note?: string; lang: SignLang }) => post<unknown>(l, "decline", body);

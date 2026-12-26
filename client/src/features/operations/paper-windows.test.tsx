@@ -3,7 +3,7 @@
  * what each window sends, and what it says when the server refuses.
  */
 import * as React from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { choose } from "@/test/choose";
@@ -13,6 +13,7 @@ import { ShellContext } from "@/app/layout/shell-context";
 import type { NavAccess } from "@/lib/nav-access";
 import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
 import type * as api from "@/lib/operations-api";
+import { tokenStore } from "@/lib/token-store";
 
 const h = vi.hoisted(() => ({ calls: [] as { path: string; method: string; body: Record<string, unknown> }[] }));
 vi.mock("@/lib/api-client", async () => {
@@ -29,7 +30,8 @@ vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
 import { NoteActions } from "./delivery-note-actions";
 import { DeliveryForm } from "./delivery-note-form";
-import { PaperCallouts } from "./paper-approval";
+import { PaperCallouts, SentPanel } from "./paper-approval";
+import { PaperSignatures } from "./paper-signatures";
 import { paperHint } from "./paper-words";
 import { OrderActions } from "./transit-order-actions";
 import { TransitForm } from "./transit-order-form";
@@ -91,17 +93,36 @@ beforeEach(() => {
 describe("what a transit order offers", () => {
   it("sends a draft for approval, and nothing further", () => {
     order({ status: "DRAFT", approval_state: null, allowed_transitions: ["ISSUED", "CANCELLED"] });
-    expect(offered()).toEqual(["View", "Edit", "Send for Approval"]);
+    expect(offered()).toEqual(["Send for Approval", "View", "Edit", "Transit order actions"]);
   });
 
-  it("does not offer approval while something is missing on it", () => {
-    order({ status: "DRAFT", approval_state: null, issue_blockers: ["customs regime"] as never });
-    expect(screen.getByRole("button", { name: "Send for Approval" })).toBeDisabled();
+  it("asks for what is missing on it before its approval: never a dead button", async () => {
+    const edit = vi.fn();
+    order({ status: "DRAFT", approval_state: null, issue_blockers: ["customs regime"] as never }, OPERATIONS, {}, edit);
+    expect(offered()).not.toContain("Send for Approval");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Complete the Order" }));
+    expect(edit).toHaveBeenCalledTimes(1);
   });
 
   it("is locked while it waits, and can be withdrawn", () => {
     order({ status: "DRAFT", approval_state: "PENDING", allowed_transitions: ["ISSUED", "CANCELLED"] });
-    expect(offered()).toEqual(["View", "Withdraw"]);
+    expect(offered()).toEqual(["Withdraw", "View", "Transit order actions"]);
+  });
+
+  it("asks the approver on the order itself, and nobody else", async () => {
+    const waiting = { status: "DRAFT", approval_state: "PENDING", allowed_transitions: ["ISSUED", "CANCELLED"], approval: { approval_task_id: "t-1", waits_for: "CEO", may_decide: true, can_override: false } } as never;
+    const changed = order(waiting, MANAGER, { "/approvals/t-1/act": { completed: true, approved: true, entityRef: "transit_order:to-1" } });
+    expect(offered()).toEqual(["Approve", "Reject", "View", "Transit order actions"]);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Approve" }));
+    await waitFor(() => expect(changed).toHaveBeenCalled());
+    expect(h.calls).toEqual([{ path: "/approvals/t-1/act", method: "POST", body: { action: "approve" } }]);
+  });
+
+  it("says whose turn it is, in one sentence", () => {
+    const hint = (approval: object) => paperHint("TRANSIT_ORDER", { status: "DRAFT", approval_state: "PENDING", approval } as never);
+    expect(hint({ waits_for: "CEO", may_decide: false })).toBe("Waiting for approval: CEO. It is locked while they decide.");
+    expect(hint({ waits_for: null, may_decide: false })).toBe("Waiting for approval. It is locked while the approver decides.");
+    expect(hint({ waits_for: "CEO", may_decide: true })).toBe("It waits for your approval. Read it, then approve or reject it.");
   });
 
   it("goes to the client once approved: the approval gave the number and our signature", () => {
@@ -112,8 +133,8 @@ describe("what a transit order offers", () => {
 
   it("asks for our signature before anything else when approving could not give it", async () => {
     order({ awaits_our_signature: true }, MANAGER);
-    expect(offered()).toEqual(["View", "Request Unlock", "Sign", "Transit order actions"]);
-    expect(await menu("Transit order actions")).toEqual(["Record Client Signature", "Cancel Order"]);
+    expect(offered()).toEqual(["Sign", "View", "Request Unlock", "Transit order actions"]);
+    expect(await menu("Transit order actions")).toEqual(["Client Signed on Paper", "Print", "History", "Cancel Order"]);
     expect(paperHint("TRANSIT_ORDER", { status: "ISSUED", awaits_our_signature: true })).toBe("Approved. It waits for our signature before it can go to the client.");
   });
 
@@ -124,17 +145,26 @@ describe("what a transit order offers", () => {
 
   it("numbers an order approved before the approval did it", () => {
     order({ status: "DRAFT", approval_state: "APPROVED", allowed_transitions: ["ISSUED", "CANCELLED"] });
-    expect(offered()).toEqual(["View", "Request Unlock", "Issue Order"]);
+    expect(offered()).toEqual(["Issue Order", "View", "Request Unlock", "Transit order actions"]);
   });
 
-  it("offers a reader the document and nothing else", () => {
+  it("offers a reader the document and its history, and nothing to do", async () => {
     order({}, READER);
-    expect(offered()).toEqual(["View"]);
+    expect(offered()).toEqual(["View", "Transit order actions"]);
+    expect(await menu("Transit order actions")).toEqual(["Print", "History"]);
+  });
+
+  it("has no strong button while it is the client's turn, however they were asked", () => {
+    for (const asked of [{ sent_at: "2026-12-26T09:00:00Z" }, { out_for_signature: { names: "Awa Ndiaye", at: "2026-12-26T09:00:00Z" } }]) {
+      const { unmount } = show(<OrderActions order={{ ...ORDER, ...asked } as never} onEdit={() => {}} onChanged={() => {}} />, OPERATIONS);
+      expect(offered()).toEqual(["Client Signed on Paper", "View", "Request Unlock", "Transit order actions"]);
+      unmount();
+    }
   });
 
   it("keeps cancelling for whoever may approve", async () => {
     order({}, MANAGER);
-    expect(await menu("Transit order actions")).toEqual(["Send for Signature", "Cancel Order"]);
+    expect(await menu("Transit order actions")).toEqual(["Client Signed on Paper", "Send for Signature", "Print", "History", "Cancel Order"]);
   });
 });
 
@@ -190,7 +220,7 @@ describe("a client who refuses to sign", () => {
     const user = userEvent.setup();
     const edit = vi.fn();
     order(REFUSED, OPERATIONS, {}, edit);
-    expect(offered()).toEqual(["View", "Correct the Order", "Transit order actions"]);
+    expect(offered()).toEqual(["Correct the Order", "View", "Transit order actions"]);
     await user.click(screen.getByRole("button", { name: "Correct the Order" }));
     await waitFor(() => expect(edit).toHaveBeenCalledTimes(1));
     expect(h.calls).toEqual([{ path: "/transit-orders/to-1/unlock", method: "POST", body: { reason: "The declared value is wrong" } }]);
@@ -198,7 +228,7 @@ describe("a client who refuses to sign", () => {
 
   it("keeps sending it again and the signature on paper in the menu", async () => {
     order(REFUSED, OPERATIONS);
-    expect(await menu("Transit order actions")).toEqual(["Record Client Signature", "Send Again"]);
+    expect(await menu("Transit order actions")).toEqual(["Send Again", "Client Signed on Paper", "Print", "History"]);
   });
 
   it("shows the reason in the client's words", () => {
@@ -218,7 +248,7 @@ describe("on a file that is closed", () => {
   it("leaves nothing to do with a draft but to read and cancel it", async () => {
     order({ status: "DRAFT", approval_state: "APPROVED", file_closed: true, allowed_transitions: ["CANCELLED"] }, MANAGER);
     expect(offered()).toEqual(["View", "Transit order actions"]);
-    expect(await menu("Transit order actions")).toEqual(["Cancel Order"]);
+    expect(await menu("Transit order actions")).toEqual(["Print", "History", "Cancel Order"]);
   });
 
   it("does not ask for the approval of a note it will never send", () => {
@@ -226,9 +256,10 @@ describe("on a file that is closed", () => {
     expect(offered()).toEqual(["View"]);
   });
 
-  it("still takes the signature of what had gone out, and changes nothing else on it", () => {
+  it("still takes the signature of what had gone out, and changes nothing else on it", async () => {
     order({ file_closed: true });
-    expect(offered()).toEqual(["View", "Record Client Signature", "Send to Client"]);
+    expect(offered()).toEqual(["Send to Client", "View", "Transit order actions"]);
+    expect(await menu("Transit order actions")).toEqual(["Client Signed on Paper", "Print", "History"]);
   });
 
   it("says so in one line", () => {
@@ -242,6 +273,24 @@ describe("what a cancelled paper says", () => {
     const cancelled = { status: "CANCELLED", sent_at: null };
     expect(paperHint("DELIVERY_NOTE", { ...cancelled, ref: "DN-1" })).toBe("Withdrawn. Its number is kept and never used again.");
     expect(paperHint("DELIVERY_NOTE", { ...cancelled, ref: null })).toBe("Withdrawn before it was issued.");
+  });
+});
+
+describe("the history of an order", () => {
+  it("tells who did what, and why, in words", async () => {
+    const user = userEvent.setup();
+    order({}, READER, {
+      "/transit-orders/to-1/history": [
+        { what: "UNLOCKED", by: "Brice Test", at: "2026-12-26T10:00:00Z", note: "The value is wrong" },
+        { what: "APPROVED", by: "Ada Test", at: "2026-12-26T09:00:00Z", note: null },
+      ],
+    });
+    await menu("Transit order actions");
+    await user.click(screen.getByRole("menuitem", { name: "History" }));
+    const box = await screen.findByRole("dialog", { name: "Transit Order History" });
+    const lines = (await within(box).findAllByRole("listitem")).map((l) => l.textContent);
+    expect(lines[0]).toMatch(/^Unlocked to be correctedThe value is wrongBrice Test, 26 Dec 2026/);
+    expect(lines[1]).toMatch(/^ApprovedAda Test, 26 Dec 2026/);
   });
 });
 
@@ -320,6 +369,52 @@ describe("Send to Client", () => {
   };
   const routes = { "/transit-orders/to-1/send-defaults": DEFAULTS, "/transit-orders/to-1/send": { ref: "TRO-1", mail: { delivered: true, suppressed: false, reason: null, to: "office@client.example", cc: [], signing: true, sign_before: "2027-01-06" } } };
 
+  /** TRO-07: "so that the order does not start a new one". */
+  it("joins the conversation proposed or found, writes to the contact who is in it, or starts a new one", async () => {
+    const user = userEvent.setup();
+    const talk = (n: number, subject: string, participants: string[]) => ({
+      conversation_id: `00000000-0000-4000-8000-00000000000${n}`, subject, participants,
+      mailbox: "info@company.example", with: "Hervé Kamga", preview: "The pumps are on the vessel", last_message_at: "2026-12-24T10:00:00Z",
+    });
+    const about = talk(1, "Arrival of the pumps", ["h.kamga@client.example"]);
+    const other = talk(2, "Invoice question", ["office@client.example"]);
+    order({}, OPERATIONS, {
+      ...routes,
+      "/transit-orders/to-1/send-defaults": { ...DEFAULTS, to: "office@client.example", conversation: { suggested: about } },
+      "/transit-orders/to-1/conversations": [about, other],
+    });
+    await user.click(screen.getByRole("button", { name: "Send to Client" }));
+    const box = await screen.findByRole("dialog", { name: "Send Transit Order" });
+    expect(await within(box).findByRole("button", { name: "Conversation" })).toHaveTextContent("Arrival of the pumps");
+    expect(box).toHaveTextContent("A reply from info@company.example, under the same subject.");
+    expect(within(box).queryByRole("textbox", { name: /Subject/ })).toBeNull();
+    expect(within(box).getByRole("textbox", { name: /^To/ })).toHaveValue("h.kamga@client.example");
+
+    // Found by what was written in it: its subject has none of these words.
+    await user.click(within(box).getByRole("button", { name: "Conversation" }));
+    await user.type(await screen.findByRole("combobox", { name: "Conversation" }), "vessel");
+    await user.click(await screen.findByRole("option", { name: /Invoice question/ }));
+    expect(within(box).getByRole("textbox", { name: /^To/ })).toHaveValue("office@client.example");
+    await user.click(within(box).getByRole("button", { name: "Send to Client" }));
+    await waitFor(() => expect(h.calls).toHaveLength(1));
+    expect(h.calls[0].body).toMatchObject({ to: "office@client.example", conversation_id: other.conversation_id, sign_online: true });
+  });
+
+  it("starts a new one when the one proposed is taken off, and offers none to a sender with no mailbox", async () => {
+    const user = userEvent.setup();
+    const suggested = { conversation_id: "00000000-0000-4000-8000-000000000001", subject: "Arrival", participants: [], mailbox: "info@company.example", with: null, preview: null, last_message_at: "2026-12-24T10:00:00Z" };
+    const first = order({}, OPERATIONS, { ...routes, "/transit-orders/to-1/send-defaults": { ...DEFAULTS, conversation: { suggested } } });
+    expect(first).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Send to Client" }));
+    const box = await screen.findByRole("dialog", { name: "Send Transit Order" });
+    await user.click(await within(box).findByRole("button", { name: /Clear.*Conversation|Conversation.*Clear/ }));
+    expect(within(box).getByRole("button", { name: "Conversation" })).toHaveTextContent("New Conversation");
+    expect(within(box).getByRole("textbox", { name: /Subject/ })).toHaveValue("Ordre de transit, dossier F-1");
+    await user.click(within(box).getByRole("button", { name: "Send to Client" }));
+    await waitFor(() => expect(h.calls).toHaveLength(1));
+    expect(h.calls[0].body).not.toHaveProperty("conversation_id");
+  });
+
   it("opens in the client's language, and follows the contact who is picked", async () => {
     const user = userEvent.setup();
     order({}, OPERATIONS, routes);
@@ -329,6 +424,8 @@ describe("Send to Client", () => {
     await user.click(within(box).getByRole("button", { name: "Acme" }));
     expect(within(box).getByRole("textbox", { name: /^To/ })).toHaveValue("office@client.example");
     expect(within(box).getByRole("textbox", { name: /Subject/ })).toHaveValue("Transit order, file F-1");
+    // Nobody here has a mailbox to answer from, so no conversation is offered.
+    expect(within(box).queryByRole("button", { name: "Conversation" })).toBeNull();
     // The link to sign is on every one of them, and is not a choice (TRO-04).
     expect(within(box).queryByRole("checkbox")).toBeNull();
     expect(box).toHaveTextContent("a button to view it and sign online");
@@ -360,6 +457,62 @@ describe("Send to Client", () => {
     await user.click(await within(box).findByRole("button", { name: "Send to Client" }));
     expect(await within(box).findByText("The mail server did not answer.")).toBeInTheDocument();
     expect(changed).toHaveBeenCalled();
+  });
+});
+
+/** TEST withholds every email (PSL-01): the order moves on, and never says that somebody has it. */
+describe("sending in TEST", () => {
+  const SENT = { sent_at: "2026-12-26T09:00:00Z", sent_to: "awa@client.example", sent_by_name: "Brice Test" };
+  const papers = async () => {
+    const user = userEvent.setup();
+    const { unmount } = show(
+      <>
+        <OrderActions order={{ ...ORDER, ...SENT } as never} onEdit={() => {}} onChanged={() => {}} />
+        <SentPanel paper={SENT as never} />
+        <PaperSignatures order={{ ...ORDER, ...SENT } as never} />
+      </>,
+      OPERATIONS,
+      { "/transit-orders/to-1/history": [{ what: "SENT", by: "Brice Test", at: SENT.sent_at, note: null }] },
+    );
+    const page = document.body.textContent || "";
+    await menu("Transit order actions");
+    await user.click(screen.getByRole("menuitem", { name: "History" }));
+    const [line] = await within(await screen.findByRole("dialog", { name: "Transit Order History" })).findAllByRole("listitem");
+    const history = line.textContent || "";
+    unmount();
+    return { page, history };
+  };
+  afterEach(() => vi.restoreAllMocks());
+
+  it("says on the order and in its history that no email was sent, and in LIVE that it was", async () => {
+    const mode = vi.spyOn(tokenStore, "getEnv").mockReturnValue("sandbox");
+    const test = await papers();
+    expect(test.page).toContain("No Email Was Sent (Test Mode)");
+    expect(test.page).toContain("Test mode: no email was sent to awa@client.example, 26 Dec 2026");
+    expect(test.page).not.toMatch(/Sent to|Sent By/);
+    expect(test.history).toMatch(/^Test mode: no email was sentBrice Test/);
+
+    mode.mockReturnValue("live");
+    const live = await papers();
+    expect(live.page).toContain("Sent to the Client");
+    expect(live.page).toContain("Sent to awa@client.example, 26 Dec 2026");
+    expect(live.page).not.toMatch(/no email/i);
+    expect(live.history).toMatch(/^Sent to the clientBrice Test/);
+  });
+
+  it("says it in the window, before and after", async () => {
+    vi.spyOn(tokenStore, "getEnv").mockReturnValue("sandbox");
+    const user = userEvent.setup();
+    order({}, OPERATIONS, {
+      "/transit-orders/to-1/send-defaults": { to: "awa@client.example", cc: [], contacts: [], client_name: "Acme", language: "EN", languages: ["EN"], subject: { EN: "Transit order" }, sign_online: null },
+      "/transit-orders/to-1/send": { ref: "TRO-1", mail: { delivered: false, suppressed: true, reason: "TEST does not send emails or client links.", to: "awa@client.example", cc: [], signing: false, sign_before: null } },
+    });
+    await user.click(screen.getByRole("button", { name: "Send to Client" }));
+    const box = await screen.findByRole("dialog", { name: "Send Transit Order" });
+    expect(await within(box).findByText("Test mode sends no email")).toBeInTheDocument();
+    await user.click(within(box).getByRole("button", { name: "Send to Client" }));
+    const done = await screen.findByRole("dialog", { name: "No Email Was Sent · TRO-1" });
+    expect(done).toHaveTextContent("TEST does not send emails or client links.");
   });
 });
 
@@ -409,6 +562,42 @@ describe("the transit order form", () => {
     expect(screen.queryByRole("textbox", { name: /Other Regime/ })).toBeNull();
     choose(regime, "Another regime");
     expect(screen.getByRole("textbox", { name: /Other Regime/ })).toBeInTheDocument();
+  });
+
+  /** "Choosing Other must let you write which document it is" (TRO-06). */
+  it("asks for the name of the other document, and saves it", async () => {
+    const user = userEvent.setup();
+    open("d-1", { "/transit-orders/document-types": [{ code: "INVOICE", label_en: "Invoice", label_fr: "Facture" }, { code: "OTHER", label_en: "Other", label_fr: "Autres" }] });
+    expect(await screen.findByDisplayValue("Cocoa beans")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: /Name of the Other Document/ })).toBeNull();
+    await user.click(screen.getByRole("checkbox", { name: "Invoice" }));
+    await user.click(screen.getByRole("checkbox", { name: "Other" }));
+    await user.type(screen.getByRole("textbox", { name: /Name of the Other Document/ }), "Fumigation certificate");
+    await user.click(screen.getByRole("button", { name: "Save Draft" }));
+    await waitFor(() => expect(h.calls).toHaveLength(1));
+    expect(h.calls[0].body.submitted_docs).toEqual([{ code: "INVOICE" }, { code: "OTHER", note: "Fumigation certificate" }]);
+  });
+
+  /** Owner, 26/12/2026: a file has one transit order. */
+  const HAS = { transit_order_id: "to-9", ot_number: "TRO-2026-0018", status: "SIGNED", approval_state: "APPROVED" };
+
+  it("shows the order a file already has, in place of a form nobody could save", async () => {
+    open("d-1", { "/transit-orders/prefill": { ...PREFILL, existing: HAS } });
+    expect(await screen.findByText("This file already has its transit order.")).toBeInTheDocument();
+    expect(screen.getByText("TRO-2026-0018")).toBeInTheDocument();
+    expect(screen.getByText("Signed")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open It" })).toHaveAttribute("href", "/operations/transit-orders/to-9");
+    expect(screen.queryByRole("button", { name: "Save Draft" })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: /Declared Value/ })).toBeNull();
+  });
+
+  it("shows it too when somebody else wrote it in the meantime", async () => {
+    const user = userEvent.setup();
+    open("d-1", { "/transit-orders": apiError(409, "This file has one.", "DUPLICATE_ORDER", { existing: HAS } as never) });
+    await screen.findByDisplayValue("Cocoa beans");
+    await user.click(screen.getByRole("button", { name: "Save Draft" }));
+    expect(await screen.findByRole("link", { name: "Open It" })).toHaveAttribute("href", "/operations/transit-orders/to-9");
+    expect(screen.queryByRole("button", { name: "Create Another" })).toBeNull();
   });
 
   it("is filled from the file, and saves what is on it", async () => {

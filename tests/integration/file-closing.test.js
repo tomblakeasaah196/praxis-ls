@@ -80,7 +80,7 @@ d("closing a file follows its milestones (15758)", () => {
       "INSERT INTO service_type (key, name_fr, name_en, captures_containers) VALUES ($1, 'Essai', 'Trial', false) RETURNING service_type_id", [`CLOSE_${tag}`],
     )).service_type_id;
     const step = (code, extra = {}) => ({ code, label_fr: code, label_en: code, weight: 25, ...extra });
-    await milestones.publishTemplate(c, {
+    await milestones.saveStages(c, {
       serviceTypeId: serviceId,
       stages: [
         step("PRE_ALERT"),
@@ -320,7 +320,7 @@ d("closing a file follows its milestones (15758)", () => {
       await expect(milestones.advance(c, { instanceId: lodged.milestone_instance_id, to: "IN_PROGRESS", actor: person.ops })).rejects.toMatchObject(locked);
       await expect(milestones.addStage(c, { dossierId: id, afterSeq: 1, code: "LATE", label: "Late", actor: person.ops })).rejects.toMatchObject(locked);
       await expect(itinerary.replace(c, id, [])).rejects.toMatchObject(locked);
-      await expect(orders.create(c, { dossierId: id, allowDuplicate: true, actor: person.ops })).rejects.toMatchObject(locked);
+      await expect(orders.create(c, { dossierId: id, actor: person.ops })).rejects.toMatchObject(locked);
       await expect(notes.create(c, { dossierId: id, actor: person.ops })).rejects.toMatchObject(locked);
       await expect(files.closingCheck(c, { id, to: "COMPLETED", ...CEO })).rejects.toMatchObject(locked);
       const doc = await document(id, "CUSTOMS_DECLARATION");
@@ -349,13 +349,14 @@ d("closing a file follows its milestones (15758)", () => {
     beforeAll(async () => {
       id = (await openFile("papers")).dossier_id;
       await complete(id, "PRE_ALERT");
-      const order = async () => (await orders.create(c, {
-        dossierId: id, allowDuplicate: true, customsRegime: "IM4", serviceDirection: "IMPORT", declaredValue: 1000, actor: person.ops,
+      const order = async (on) => (await orders.create(c, {
+        dossierId: on, customsRegime: "IM4", serviceDirection: "IMPORT", declaredValue: 1000, actor: person.ops,
       })).transit_order_id;
-      paper.waiting = await order();
+      paper.waiting = await order(id);
       await orders.submitForApproval(c, { id: paper.waiting, actor: person.ops });
-      paper.approved = await order();
-      await c.query("UPDATE transit_order SET approval_state = 'APPROVED' WHERE transit_order_id = $1", [paper.approved]);
+      // A file has one order. One from before that rule may have two, and closing it still takes both.
+      paper.approved = await order((await openFile("second paper")).dossier_id);
+      await c.query("UPDATE transit_order SET approval_state = 'APPROVED', dossier_id = $2 WHERE transit_order_id = $1", [paper.approved, id]);
       paper.note = (await notes.create(c, { dossierId: id, address: "Gate 4", lines: [{ label: "Crates", qty: 2 }], actor: person.ops })).delivery_note_id;
       await c.query("UPDATE delivery_note SET status = 'ISSUED', doc_number = $2 WHERE delivery_note_id = $1", [paper.note, `DN-${tag}`]);
     });

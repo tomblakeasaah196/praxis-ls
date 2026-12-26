@@ -288,6 +288,15 @@ async function listThreads(client, userId, q = {}) {
     where.push(`t.entity_ref IN (SELECT 'client:' || cm.client_id::text FROM client_master cm WHERE cm.name ILIKE ${name}
                                   UNION SELECT 'lead:' || l.lead_id::text FROM lead l WHERE l.company_name ILIKE ${name})`);
   }
+  // The conversations of one record: linked to it, or with its people on them.
+  if (q.concerning) {
+    const refs = add(q.concerning.refs || []);
+    where.push(`(t.entity_ref = ANY(${refs}::text[]) OR t.participants && ${add(q.concerning.addresses || [])}::text[]::citext[])`);
+  }
+  // Only what a reply can be written in: not a draft of its own, nor thrown away.
+  if (q.toAnswer) {
+    where.push(`EXISTS (SELECT 1 FROM email_message m WHERE m.email_thread_id = t.email_thread_id AND ${READABLE})`);
+  }
   if (q.tsquery) {
     // THE QUERY IS FOLDED TOO, with the same function that folded the document.
     //
@@ -1599,6 +1608,21 @@ const headIfVisible = (client, userId, threadId) =>
     [userId, threadId],
   ).then((r) => r.rows[0] || null);
 
+/**
+ * The message a new reply in this conversation answers: the newest one. One
+ * written in TEST never left, so nobody's mail program knows it: it is answered
+ * only when there is nothing else. Callers check the thread first (`headIfVisible`).
+ */
+const newestToAnswer = (client, threadId) =>
+  client.query(
+    `SELECT m.email_message_id
+       FROM email_message m
+      WHERE m.email_thread_id = $1 AND ${READABLE}
+      ORDER BY COALESCE(m.external_message_id LIKE 'sandbox-sink:%', false), m.received_at DESC
+      LIMIT 1`,
+    [threadId],
+  ).then((r) => r.rows[0] || null);
+
 /** Message → its thread → the same predicate. */
 const messageIfVisible = (client, userId, messageId) =>
   client.query(
@@ -1733,6 +1757,6 @@ module.exports = {
   conversationCandidates, replyParent, resortSnapshot, applyResort, countConversations,
   streamRules, knownParty, timelineByEntity, linkedThreads, linkedThread, linkedAttachment, firstWrittenTo,
   unknownSenderBatch, setRecoveredSender, partyNameOf,
-  headIfVisible, messageIfVisible, attachmentIfVisible, filterVisibleThreadIds,
+  headIfVisible, newestToAnswer, messageIfVisible, attachmentIfVisible, filterVisibleThreadIds,
   archivedMessageIds, deleteThreadMessages, messagesInFolder,
 };

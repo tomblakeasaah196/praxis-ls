@@ -953,6 +953,7 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/delivery-notes/:id` | — |
 | PATCH | `/api/tenant/delivery-notes/:id` | — |
 | POST | `/api/tenant/delivery-notes/:id/cancel` | — |
+| GET | `/api/tenant/delivery-notes/:id/conversations` | — |
 | POST | `/api/tenant/delivery-notes/:id/deliver` | — |
 | POST | `/api/tenant/delivery-notes/:id/issue` | — |
 | POST | `/api/tenant/delivery-notes/:id/send` | — |
@@ -1730,6 +1731,7 @@ Every mounted route, grouped by path prefix.
 |---|---|---|
 | POST | `/api/tenant/milestones/:id/advance` | — |
 | PUT | `/api/tenant/milestones/:id/document` | — |
+| PUT | `/api/tenant/milestones/:id/free-days` | — |
 | PUT | `/api/tenant/milestones/:id/note` | — |
 | PUT | `/api/tenant/milestones/:id/place` | — |
 | PATCH | `/api/tenant/milestones/:id/public-details` | — |
@@ -1750,11 +1752,10 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/milestones/dossier/:dossierId/stages` | — |
 | GET | `/api/tenant/milestones/dossier/:dossierId/taken-off` | — |
 | POST | `/api/tenant/milestones/instantiate` | — |
+| GET | `/api/tenant/milestones/results` | — |
+| PUT | `/api/tenant/milestones/services/:serviceTypeId/stages` | — |
 | GET | `/api/tenant/milestones/system-default/:serviceTypeId` | — |
 | GET | `/api/tenant/milestones/templates` | — |
-| POST | `/api/tenant/milestones/templates` | — |
-| POST | `/api/tenant/milestones/templates/:templateId/activate` | — |
-| PATCH | `/api/tenant/milestones/templates/stages/:stageId` | — |
 
 ### `tenant/my-notes`
 
@@ -2205,6 +2206,8 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/public/sign/:token/decline` | — |
 | GET | `/api/tenant/public/sign/:token/document` | — |
 | POST | `/api/tenant/public/sign/:token/otp` | — |
+| GET | `/api/tenant/public/sign/:token/pages` | — |
+| GET | `/api/tenant/public/sign/:token/print` | — |
 | POST | `/api/tenant/public/sign/:token/verify` | — |
 | GET | `/api/tenant/public/site/about` | — |
 | GET | `/api/tenant/public/site/announcements` | — |
@@ -2959,7 +2962,9 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/transit-orders/:id` | — |
 | PATCH | `/api/tenant/transit-orders/:id` | — |
 | POST | `/api/tenant/transit-orders/:id/cancel` | — |
+| GET | `/api/tenant/transit-orders/:id/conversations` | — |
 | PATCH | `/api/tenant/transit-orders/:id/documents` | — |
+| GET | `/api/tenant/transit-orders/:id/history` | — |
 | POST | `/api/tenant/transit-orders/:id/issue` | — |
 | POST | `/api/tenant/transit-orders/:id/lodge` | — |
 | POST | `/api/tenant/transit-orders/:id/send` | — |

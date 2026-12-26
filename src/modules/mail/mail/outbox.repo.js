@@ -368,6 +368,27 @@ const claimDue = (client, { limit = 20 } = {}) =>
     [Math.min(Math.max(Number(limit) || 20, 1), 100)],
   ).then((r) => r.rows);
 
+/**
+ * Claim one row that was queued a moment ago, for a sender who waits for the
+ * answer (`sendNow`). HELD is the guard, as for `cancel`: a row the flusher
+ * already has is not sent twice.
+ */
+const claimOne = (client, id) =>
+  client.query(
+    `UPDATE email_send_queue SET status = 'SENDING', attempts = attempts + 1, updated_at = now()
+      WHERE email_send_queue_id = $1 AND status = 'HELD'
+      RETURNING ${QUEUE_COLS}`,
+    [id],
+  ).then((r) => r.rows[0] || null);
+
+/** The one attempt of `sendNow` failed. The reason is kept; nothing tries again, and no Outbox offers to. */
+const abandon = (client, id, { message, code = null } = {}) =>
+  client.query(
+    `UPDATE email_send_queue SET status = 'CANCELLED', last_error = $2, error_code = $3, updated_at = now()
+      WHERE email_send_queue_id = $1 AND status IN ('HELD','SENDING')`,
+    [id, String(message || "").slice(0, 2000), code],
+  );
+
 const markSent = (client, id, messageId) =>
   client.query(
     `UPDATE email_send_queue
@@ -420,6 +441,6 @@ const requeueStalled = (client, { stalledMinutes = 10, maxAttempts = 3 } = {}) =
 module.exports = {
   getDraft, listDrafts, upsertDraft, deleteDraft,
   addAttachment, listDraftAttachments, attachmentsById, draftAttachmentBytes, removeDraftAttachment, attachToMessage,
-  SUPERSEDED, enqueue, waitingForDraft, getQueued, listQueued, cancelForMailbox, cancel, retry, claimDue, markSent, markAttemptFailed, requeueStalled,
+  SUPERSEDED, enqueue, waitingForDraft, getQueued, listQueued, cancelForMailbox, cancel, retry, claimDue, claimOne, abandon, markSent, markAttemptFailed, requeueStalled,
   byId: (client, id) => getById(client, "email_send_queue", "email_send_queue_id", id),
 };

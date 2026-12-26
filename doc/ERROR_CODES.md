@@ -264,6 +264,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CONTRACT_START_TOO_FAR` | 422 | — |
 | `CONTRACT_STATUS_BY_STEP` | — | — |
 | `CONTRACT_TEXT_FROZEN` | 422 | — |
+| `CONVERSATION_GONE` | — | — |
 | `COPY_EMAILS_GONE` | 409 | — |
 | `COPY_EMAIL_NOT_IN_CONVERSATION` | 422 | — |
 | `COPY_NOT_READY` | 409 | — |
@@ -321,7 +322,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `DUPLICATE_CODE` | 409 | — |
 | `DUPLICATE_DOSSIER` | 422 | — |
 | `DUPLICATE_KEY` | 422 | — |
-| `DUPLICATE_ORDER` | — | — |
+| `DUPLICATE_ORDER` | 409 | — |
 | `DUPLICATE_STATEMENT` | 409 | — |
 | `DUP_TILE` | 422 | — |
 | `EFFECTIVE_FROM_TOO_EARLY` | 422 | — |
@@ -467,7 +468,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `INVOICE_POSTED` | 422 | — |
 | `IN_CHARGE_INACTIVE` | 422 | — |
 | `IN_USE` | 409 | — |
-| `ISSUER_NOT_SIGNED` | 409 | — |
+| `ISSUER_NOT_SIGNED` | — | — |
 | `ITINERARY_INVALID` | 422 | — |
 | `ITINERARY_LEG_LOCKED` | 422 | — |
 | `ITINERARY_LEG_NOT_FOUND` | 404 | — |
@@ -577,6 +578,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_ARCHIVED` | 409 | — |
 | `NOT_AUTHOR` | 403 | — |
 | `NOT_A_CASH_BOX` | 422 | — |
+| `NOT_A_CONTAINER_RETURN` | 422 | — |
 | `NOT_A_DIRECT_CHANNEL` | 422 | — |
 | `NOT_A_DOCUMENT` | 422 | — |
 | `NOT_A_DRAFT` | 422 | — |
@@ -711,6 +713,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_SIGNATURE_ON_FILE` | — | — |
 | `NO_SIGNED_COPY` | 422 | — |
 | `NO_SLUG` | 422 | — |
+| `NO_STAGES` | 422 | — |
 | `NO_STANDING_OVERRIDE` | 409 | — |
 | `NO_SUMMARY` | 404 | — |
 | `NO_TEMPLATE` | 422 | — |
@@ -992,7 +995,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SELF_SCOPE` | 409 | — |
 | `SENDER_NOT_ACTIVE` | — | — |
 | `SENDER_NOT_AUTHORIZED` | 422 | — |
-| `SEND_RATE_LIMIT` | — | — |
+| `SEND_RATE_LIMIT` | 429 | — |
 | `SERIES_STARTED` | — | — |
 | `SERVER_MISCONFIGURED` | 503 | — |
 | `SERVICE_PAUSED` | 424 | — |
@@ -1030,6 +1033,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SPAM_REJECTED` | 422 | — |
 | `SPENT_ON_REQUIRED` | 422 | — |
 | `SPLIT_MISMATCH` | — | — |
+| `STAGES_CHANGED` | — | — |
 | `STAGE_DONE` | — | — |
 | `STAGE_HOLDS_PROMISE` | — | — |
 | `STAGE_NOT_SHOWN` | — | — |
@@ -1073,7 +1077,6 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `TENANT_SUSPENDED` | 403 | — |
 | `TIDY_UP_FAILED` | 422 | — |
 | `TOKEN_EXPIRED` | 401 | — |
-| `TOO_FEW_STAGES` | 422 | — |
 | `TOO_MANY` | 422 | — |
 | `TOO_MANY_FILES` | 422 | — |
 | `TOO_MANY_OVERRIDES` | 422 | — |

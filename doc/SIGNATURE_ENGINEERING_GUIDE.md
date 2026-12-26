@@ -1851,8 +1851,20 @@ request `COMPLETED` and enqueue the certificate (§6.7). A decline settles the p
 the request `DECLINED`, and notifies the creator with the reason. **A decline does not silently
 cancel** the earlier signatures; they remain valid records of what those parties attested to.
 
-**Frontend:** `client/src/features/public/sign-page.tsx`. Mobile-first — the counterparty is on a
-phone. The drawn-mark pad is a `<canvas>` with pointer events, exporting PNG; cap the stored
+**Where the link opens (SIG-04, 26/12/2026).** `services/signatures/sign-link.js` is the one builder of
+the address. It is `/sign/<token>` on the company's public website, as the check page is; a company with
+no website uses the platform's address for it, where the website app answers `/sign/` too
+(`shared/http/public-web-paths.js`). A link sent earlier with the staff address is sent on to the
+website. A link made in TEST carries `?e=sandbox`: a token exists only where it was minted, so the
+flag opens nothing a LIVE link would not. The staff app's sign-in screen covers no public page
+(`client/src/app/staff-lock.tsx`).
+
+**Ways to sign (SIG-06).** The page is given only the ways that work. One that is switched off, or that
+the sender did not allow, is left out; it is not shown greyed out.
+
+**Frontend:** `public-web/src/features/sign/sign-page.tsx`. The staff app's own
+`client/src/features/public/sign-page.tsx` answers only where the website is not being served.
+Mobile-first — the counterparty is on a phone. The drawn-mark pad is a `<canvas>` with pointer events, exporting PNG; cap the stored
 data-URL at 200 KB and downscale before upload. Reuse the preset-card component built in PR-1 §4.6.
 
 ### 6.7 The Certificate of Completion — the evidence model (Q3 = A)
@@ -1916,7 +1928,7 @@ email teaches people to filter you. Reminders stop on any settlement and on requ
 1. `10746`–`10749`.
 2. `signature_request` + `signature_party` modules (repo/service/controller/routes/validator/events).
 3. `src/services/signatures/otp.js` — issue, verify, resend, cooldown, constant-time compare.
-4. `vault/signature_public/` — the six public endpoints, limiter, `tenantDbIn("live")`.
+4. `vault/signature_public/` — the public endpoints, limiter, `tenantDbIn` with the environment of the link.
 5. Chain advance + decline + amendment guard.
 6. `src/services/signatures/certificate.js` + its template + the `signature-certificate` job.
 7. Reminder scheduler + handler.

@@ -69,6 +69,21 @@ An estimated gate-out that has gone by is kept but not used: the charges are cou
 note's own date, or today for a delivery still to come. A person corrects it on the file. Cancelling the note
 takes back only what it wrote. Containers without a number have no row to hold a date, so the note's line does.
 
+## The morning warnings
+
+Every morning at 07:10 (`EXTRA_CHARGE_WARNINGS_CRON`, LIVE only) `extra_charge_simulation.warnings.js` looks at
+every open file the charges apply to, with the same estimate its tab shows.
+
+| When | Who is told |
+|---|---|
+| Three days before the free time at the port ends (SOON) | The person in charge of the file |
+| The first day that costs (PAID), with the price of each extra day | The person in charge, the roles in Also Tell (Milestones, Scheduling Policy) and the CEO |
+
+One message to a person per morning, by the bell and by email. `dossier_extra_charge.told_step` keeps what was
+told, so nothing is said twice; it is emptied when it is no longer true, so a ship that comes later is news
+again. A file nobody hears of goes to whoever may change the files. Only the days in the port: the empty to
+bring back is told by the file's milestones.
+
 ## Where the rates are
 
 `extra_charge_tariff` (migration 15870): one row per card and per date, `scope` LINE or PORT, the prices in

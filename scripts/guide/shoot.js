@@ -558,6 +558,8 @@ async function main() {
     await ground.ensureSettingsData(console.warn);
     // Praxis AI's conversations: real reads of the TEST data, the model's side scripted (scripts/video/ai-ground.js).
     if (work.some((w) => w.item.slug === "praxis-ai")) await require("../video/ai-ground").ensureAiConversations(console.warn);
+    // A transit order at each place where somebody has something to do (scripts/video/transit-ground.js).
+    if (work.some((w) => w.item.slug === "operations-transit-orders")) await require("../video/transit-ground").ensureTransitOrders(console.warn);
     // Control's Portal Access (an auditor) and an open access review (Control audit G-01).
     await ground.ensureControlData(console.warn);
     // People & HR: departments with their heads, and four invented people of TEST only (scripts/video/people-ground.js).
