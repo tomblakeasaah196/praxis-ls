@@ -261,6 +261,19 @@ describe("where a value comes from", () => {
     expect(printed("fr")).toBe(`CNI n°${NBSP}101417328`);
   });
 
+  it("names a paper recorded as Other in words, never by its code", () => {
+    const row = rowOf("EMPLOYMENT", "en");
+    const ctx = ctxOf(row, { employee: { ...ctxOf(row).employee, id_document_type: "OTHER" } });
+    expect(fields.resolve(ctx, "en").id_number.text).toBe(`Identity document No.${NBSP}101417328`);
+    expect(fields.resolve(ctx, "fr").id_number.text).toBe(`Pièce d'identité n°${NBSP}101417328`);
+  });
+
+  it("has every field's name in the screen's dictionary, so what is missing is said in French too", () => {
+    const { readDictionary, frenchOf } = require("../../scripts/french/dictionary");
+    const french = frenchOf(readDictionary());
+    expect(fields.FIELDS.map((f) => f.label.en).filter((name) => !french.has(name))).toEqual([]);
+  });
+
   it("masks a bank account down to its last digits", () => {
     const row = rowOf("EMPLOYMENT", "en");
     const ctx = ctxOf(row, { employee: { ...ctxOf(row).employee, bank_block: { account_number: "10005000123456789" } } });

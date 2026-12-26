@@ -62,6 +62,9 @@ describe("who is billed, for what, and where to pay", () => {
       { ...company([ACCOUNT]), cfg: { show: { ...kit.defaults().show, bank: false } } },
       company([{ ...ACCOUNT, is_primary: false }, { ...ACCOUNT, treasury_account_id: "b", is_primary: false }]),
     ]) expect(box(page("FINAL_INVOICE", "en", {}, where), "Account Number")).toBeUndefined();
+    // A bank's name alone tells a client nothing: no block until the account has a number.
+    expect(box(page("FINAL_INVOICE", "en", {}, company([{ ...ACCOUNT, account_number: null }])), "Bank")).toBeUndefined();
+    expect(box(page("FINAL_INVOICE", "en", {}, company([{ ...ACCOUNT, account_number: null, iban: "CM21 0000 0000 0000" }])), "Bank")).toBe("Example Bank");
     // A credit note is money we owe: nobody pays into our account for it.
     expect(box(page("CREDIT_NOTE", "en", {}, company([ACCOUNT])), "Account Number")).toBeUndefined();
   });

@@ -193,6 +193,7 @@ const ID_TYPES = {
   NATIONAL_ID: { en: "National ID card", fr: "CNI" },
   PASSPORT: { en: "Passport", fr: "Passeport" },
   RESIDENCE_PERMIT: { en: "Residence permit", fr: "Carte de séjour" },
+  OTHER: { en: "Identity document", fr: "Pièce d'identité" },
 };
 
 function idDocument(e, lang) {
