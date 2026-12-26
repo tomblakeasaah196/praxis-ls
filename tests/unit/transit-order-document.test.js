@@ -343,6 +343,9 @@ describe("the order says what is authorised, in the file's own words", () => {
   test("a draft says so, and a cancelled order can never be taken for one", () => {
     const draft = print({ number: null, status: "DRAFT" });
     expect(draft).toContain('<div class="ref">Draft</div>');
+    // Opened again to be corrected: the number stays, and nobody takes it for the approved order.
+    expect(print({ number: "TRO-2026-0019", status: "DRAFT" })).toContain('<div class="ref">TRO-2026-0019 · Draft</div>');
+    expect(print({ number: "TRO-2026-0019", status: "ISSUED" })).toContain('<div class="ref">TRO-2026-0019</div>');
     const cancelled = print({ status: "CANCELLED", cancel_reason: "Raised on the wrong file" });
     expect(cancelled).toContain("CANCELLED");
     expect(cancelled).toContain("Raised on the wrong file");

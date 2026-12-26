@@ -177,7 +177,11 @@ function build(data, cfg, entity, verify) {
   const d = data || {};
   const ccy = String(d.currency || cfg.base_currency || "XAF").toUpperCase();
   const co = entity.legal_name || pick(L("nous", "us"), cfg);
-  const cancelled = String(d.status || "").toUpperCase() === "CANCELLED";
+  const status = String(d.status || "").toUpperCase();
+  const cancelled = status === "CANCELLED";
+  // Opened again to be corrected, an order keeps the number the client was told
+  // and is approved no longer: unsaid, it would read as the one they hold.
+  const number = [has(d.number) ? d.number : null, status === "DRAFT" || !has(d.number) ? pick(DRAFT, cfg) : null].filter(has).join(" · ");
   // A seal carries the QR (one per page, §3.12a), so the foot then prints none.
   const signed = Array.isArray(d.seals) && d.seals.length > 0;
   // A cancelled order must never be taken for one: across the page, and in
@@ -185,7 +189,7 @@ function build(data, cfg, entity, verify) {
   const sheet = cancelled && !cfg.watermark ? { ...cfg, watermark: pick(CANCELLED, cfg) } : cfg;
   return s.print({
     title: TITLE,
-    number: has(d.number) ? d.number : pick(DRAFT, cfg),
+    number,
     docTitle: `${pick(TITLE, cfg)} ${has(d.number) ? d.number : ""}`.trim(),
     blocks: [
       cancelled ? s.facts([[L("Statut", "Status"), pick(L("Annulé", "Cancelled"), cfg), { sub: d.cancel_reason }]]) : null,
