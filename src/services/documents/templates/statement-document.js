@@ -6,8 +6,8 @@
  * Each reads what its producer returns (financial_statement, smart_receivables,
  * report, tax_declaration, operations_file) and what report.paper.js puts beside
  * it (the period, the accounts' names, a group's companies), and its sample has
- * that same shape: what the Studio shows is what prints. A figure the producer
- * kept back, a margin hidden from a role, leaves no row.
+ * that same shape: what the Studio shows is what prints. A figure kept back, a
+ * margin hidden from a role, leaves no row, and in a table an empty cell.
  *
  * They are worked out, not recorded: no number stands under the title, the
  * period does. The books are in francs whatever a company trades in, and so is
@@ -32,7 +32,8 @@ const MONTHS = {
 
 const francs = (v, cfg) => (has(v) ? k.figure(v, BOOKS, cfg) : "");
 const inFrancs = (label, cfg) => s.inCurrency(label, p.unitOf(BOOKS, cfg));
-const sum = (rows, key) => rounding.sumOf((rows || []).map((r) => r[key]), 2);
+/** A column's total. Blank when no line has the figure: a margin hidden from a role is not a margin of 0. */
+const sum = (rows, key) => ((rows || []).some((r) => has(r[key])) ? rounding.sumOf(rows.map((r) => r[key]), 2) : null);
 
 /** "2026-07" in words, a fiscal year as it is, and days as a person writes them. */
 function periodOf(d, cfg) {

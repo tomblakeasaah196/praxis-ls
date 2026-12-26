@@ -169,6 +169,19 @@ const getPeriod = async (client, periodId) => {
   return rows[0] || null;
 };
 
+/**
+ * The days a month of the books covers, narrowed to those asked for as well:
+ * GREATEST and LEAST pass over what nobody gave.
+ */
+async function periodDays(client, { periodId, from = null, to = null }) {
+  const { rows } = await client.query(
+    "SELECT entity_id, code, GREATEST(starts_on, $2::date)::text AS first_day, LEAST(ends_on, $3::date)::text AS last_day " +
+      "FROM accounting_period WHERE period_id = $1",
+    [periodId, from || null, to || null],
+  );
+  return rows[0] || null;
+}
+
 /** Trial balance restricted to one period's validated entries (close gate). */
 async function trialBalanceForPeriod(client, periodId) {
   const { rows } = await client.query(
@@ -191,5 +204,5 @@ async function setPeriodStatus(client, periodId, status) {
 
 module.exports = {
   trialBalance, accountMovements, cashFlow, cashFlowSections, cashFlowOutflows,
-  listPeriods, getPeriod, trialBalanceForPeriod, setPeriodStatus,
+  listPeriods, getPeriod, periodDays, trialBalanceForPeriod, setPeriodStatus,
 };

@@ -33,7 +33,21 @@ async function grandLivre(client, { accountCode, entityId, from, to }) {
   return { account_code: accountCode, movements: runningBalance(rows, 0), count: rows.length };
 }
 
-async function cashFlow(client, filters) {
+/**
+ * What was asked for, by days. A cash flow opens with everything before its
+ * first day, so a month of the books has to become the days it covers: read by
+ * dates alone, a chosen month answered with every day there is. A month is one
+ * company's, and `period_code` names it.
+ */
+async function byDays(client, { periodId = null, ...asked } = {}) {
+  if (!periodId) return asked;
+  const month = await repo.periodDays(client, { periodId, from: asked.from, to: asked.to });
+  if (!month) throw new AppError("NO_PERIOD", "Accounting period not found", 404);
+  return { ...asked, entityId: asked.entityId || month.entity_id, from: month.first_day, to: month.last_day, period_code: month.code };
+}
+
+async function cashFlow(client, asked) {
+  const filters = await byDays(client, asked);
   const cash = await repo.cashFlow(client, filters);
   const sections = await repo.cashFlowSections(client, filters);
   // The outflow line of each section: what the Outflows report (Payments ›
@@ -83,4 +97,4 @@ async function closePeriodCore(client, { periodId, to = "CLOSED", actor = {} }) 
   return { period: updated, totals: gate.totals };
 }
 
-module.exports = { trialBalance, compteDeResultat, bilan, grandLivre, cashFlow, notes, listPeriods, closePeriod };
+module.exports = { trialBalance, compteDeResultat, bilan, grandLivre, byDays, cashFlow, notes, listPeriods, closePeriod };

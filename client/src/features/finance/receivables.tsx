@@ -184,10 +184,7 @@ function ReceiptForm({
           <Field label={trc("Method", "payment")} required>
             <Select
               value={f.method}
-              onChange={(e) => {
-                set("method", e.target.value);
-                set("treasury_account_id", "");
-              }}
+              onChange={(e) => setF((s) => ({ ...s, method: e.target.value, treasury_account_id: "", settles: "" }))}
             >
               {METHODS.map((m) => (
                 <option key={m} value={m}>
@@ -205,7 +202,8 @@ function ReceiptForm({
             >
               <Select
                 value={accountId}
-                onChange={(e) => set("treasury_account_id", e.target.value)}
+                // What was agreed for money on one account is not agreed for another's currency.
+                onChange={(e) => setF((s) => ({ ...s, treasury_account_id: e.target.value, settles: "" }))}
               >
                 <option value="">{tr("Select account…")}</option>
                 {accounts.map((t) => (

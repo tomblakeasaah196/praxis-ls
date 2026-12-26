@@ -459,6 +459,58 @@ describe("freezing at issue", () => {
     expect(out.title).toBe("Permanent Employment Contract");
   });
 
+  /*
+   * English contracts grouped their amounts with commas until 26/12/2026, and
+   * the wording is merged again at every print and every check of a signature.
+   * Read with a space, each one already signed looked altered since.
+   */
+  describe("a contract issued before its figures were spaced", () => {
+    const canonical = require("../../src/services/signatures/canonical");
+    const { statusOf } = require("../../src/modules/vault/document_signature/document_signature.service");
+    const sha256 = (words) => require("crypto").createHash("sha256").update(words, "utf8").digest("hex");
+    const commas = (words) => words.replace(new RegExp(`(\\d)${NBSP}(?=\\d{3})`, "g"), "$1,");
+
+    /** What the record holds, what the page is given, and the page. `then`: as it was issued with commas. */
+    async function issued(lang, { then }) {
+      const row = rowOf("EMPLOYMENT", lang, { employee_id: "emp-1", gross_salary: 1250000 });
+      stubContext(row);
+      const frozen = await engine.freeze(db, row);
+      const contract = { ...row, ...frozen, status: "ISSUED" };
+      if (then) {
+        delete contract.fields[fields.SPACED];
+        if (lang === "en") contract.body_md = commas(contract.body_md);
+      }
+      jest.spyOn(repo, "findById").mockResolvedValue(contract);
+      const { data, composed } = await engine.documentData(db, contract.hr_contract_id);
+      const signedWords = sha256(`${contract.body_md}\n\n${composed.doc.acceptance.replace(/<[^>]+>/g, "")}`);
+      const signature = { doc_type: "EMPLOYMENT_CONTRACT", payload_version: 2, content_hash: canonical.hash("EMPLOYMENT_CONTRACT", { ...data, text_sha256: signedWords }, 2) };
+      const page = paper.text(template.build(data, { ...kit.defaults(), language: lang }, { legal_name: "EXEMPLE LOGISTIQUE SARL" }, null));
+      return { contract, data, signature, page };
+    }
+
+    it("keeps its comma on paper, and the signature given on it still verifies", async () => {
+      const { contract, data, signature, page } = await issued("en", { then: true });
+      expect(contract.body_md).toMatch(/1,250,000/);
+      expect(page).toMatch(/1,250,000\s+XAF/);
+      expect(page).not.toMatch(/1\s250\s000/);
+      expect(statusOf(signature, data)).toBe("VALID");
+      // The same check still sees a change: the pay, or one word of the text.
+      expect(statusOf(signature, { ...data, text_sha256: sha256("another wording") })).toBe("AMENDED");
+    });
+
+    it.each([["en", false], ["fr", false], ["fr", true]])("one in %s reads with a space and verifies (issued before: %s)", async (lang, then) => {
+      const { data, signature, page } = await issued(lang, { then });
+      expect(page).toMatch(/1\s250\s000/);
+      expect(page).not.toMatch(/1,250/);
+      expect(statusOf(signature, data)).toBe("VALID");
+    });
+
+    it("a draft takes the space, whatever it holds", () => {
+      const draft = rowOf("EMPLOYMENT", "en", { gross_salary: 1250000 });
+      expect(textOf(engine.compose(ctxOf(draft), draft, { mode: "final" }))).toMatch(/1\s250\s000/);
+    });
+  });
+
   it("refuses while the review has an error", async () => {
     const row = rowOf("EMPLOYMENT", "en", { employee_id: "emp-1", gross_salary: null });
     stubContext(row);

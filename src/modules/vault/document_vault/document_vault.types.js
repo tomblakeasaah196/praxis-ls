@@ -265,18 +265,19 @@ const DOC_TYPES = {
    * A report printed as a PDF (`POST /reports/run/:key/pdf`), filed under its
    * own key and read with the reports. None was registered, so that route
    * refused every report with UNKNOWN_DOC_TYPE. A print of the day, not a
-   * record: the library's filter leaves them out (OTHER_TYPES).
+   * record: the library's filter leaves them out (OTHER_TYPES). `margin` marks
+   * those that say what was earned: a print holds what its author may see.
    */
-  income_statement:         { label: "Income statement",         module: "vault/report", moduleKey: "MOD-63" },
-  balance_sheet:            { label: "Balance sheet",            module: "vault/report", moduleKey: "MOD-63" },
+  income_statement:         { label: "Income statement",         module: "vault/report", moduleKey: "MOD-63", margin: true },
+  balance_sheet:            { label: "Balance sheet",            module: "vault/report", moduleKey: "MOD-63", margin: true },
   trial_balance:            { label: "Trial balance",            module: "vault/report", moduleKey: "MOD-63" },
   cash_flow:                { label: "Cash flow statement",      module: "vault/report", moduleKey: "MOD-63" },
   receivables_ageing:       { label: "Receivables ageing",       module: "vault/report", moduleKey: "MOD-63" },
   receivables_reminders:    { label: "Client reminders",         module: "vault/report", moduleKey: "MOD-63" },
-  dossier_360:              { label: "Operations file summary",  module: "vault/report", moduleKey: "MOD-63" },
+  dossier_360:              { label: "Operations file summary",  module: "vault/report", moduleKey: "MOD-63", margin: true },
   cash_position:            { label: "Cash position",            module: "vault/report", moduleKey: "MOD-63" },
   procurement_spend:        { label: "Procurement spend",        module: "vault/report", moduleKey: "MOD-63" },
-  dossier_margin_portfolio: { label: "Margin by file",           module: "vault/report", moduleKey: "MOD-63" },
+  dossier_margin_portfolio: { label: "Margin by file",           module: "vault/report", moduleKey: "MOD-63", margin: true },
   // The generated signatory letter to a bank — same register, same reader.
   BANK_AUTHORISATION:    { label: "Signatory authorisation letter", module: "master/treasury_account", moduleKey: "MOD-09" },
   /*

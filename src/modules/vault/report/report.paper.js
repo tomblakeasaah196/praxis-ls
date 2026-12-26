@@ -9,21 +9,22 @@
 "use strict";
 
 const { companyToday } = require("../../../services/documents/numbering.service");
+const { byDays } = require("../../finance/financial_statement/financial_statement.service");
 
 /** Two of them say how things stand now, whatever days are asked for. */
 const STANDING = new Set(["cash_position", "dossier_margin_portfolio"]);
 const GROUP = /^consolidated_/;
 
-/** The days asked for; without any, everything in the books up to today. */
-async function periodOf(client, key, params) {
+/**
+ * The days asked for; without any, everything in the books up to today. A month
+ * of the books goes by its name, unless only some of its days were asked for.
+ */
+async function periodOf(client, key, params, asked) {
   if (!STANDING.has(key)) {
-    if (params.periodId) {
-      const { rows } = await client.query("SELECT code FROM accounting_period WHERE period_id = $1", [params.periodId]);
-      if (rows[0]) return { period_code: rows[0].code };
-    }
-    if (params.from || params.to) return { from: params.from || null, to: params.to || null };
+    if (asked.period_code && !params.from && !params.to) return { period_code: asked.period_code };
+    if (asked.from || asked.to) return { from: asked.from || null, to: asked.to || null };
   }
-  return { to: await companyToday(client, params.entityId || null) };
+  return { to: await companyToday(client, asked.entityId || null) };
 }
 
 /** code → its name in both languages; a name kept in one language serves for both. */
@@ -39,8 +40,10 @@ async function accountNames(client, codes) {
  */
 async function toPaper(client, { report_key: key, params = {}, data }) {
   const figures = Array.isArray(data) ? { rows: data } : { ...data };
+  // Read as the figures were: the days, and whose books they are.
+  const asked = STANDING.has(key) ? params : await byDays(client, params);
   // A report that states its own day keeps it, and one file's summary is known by its number.
-  if (!figures.as_of && !figures.dossier) figures.period = await periodOf(client, key, params);
+  if (!figures.as_of && !figures.dossier) figures.period = await periodOf(client, key, params, asked);
 
   const names = await accountNames(client, [...(figures.rows || []), ...(figures.accounts || [])].map((r) => r.account_code).filter(Boolean));
   for (const list of ["rows", "accounts"]) {
@@ -51,7 +54,7 @@ async function toPaper(client, { report_key: key, params = {}, data }) {
     const { rows } = await client.query("SELECT entity_id, legal_name FROM corporate_entity WHERE entity_id = ANY($1::uuid[])", [figures.members]);
     figures.companies = figures.members.map((id) => (rows.find((r) => r.entity_id === id) || {}).legal_name).filter(Boolean);
   }
-  return { docType: key.replace(GROUP, ""), data: figures, entityId: params.entityId || null };
+  return { docType: key.replace(GROUP, ""), data: figures, entityId: asked.entityId || null };
 }
 
 module.exports = { toPaper };

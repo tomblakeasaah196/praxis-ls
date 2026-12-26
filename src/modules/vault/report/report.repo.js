@@ -27,18 +27,20 @@ async function cashPosition(client, { entityId = null } = {}) {
 }
 
 /**
- * Procurement spend: PO + posted supplier-invoice totals, optionally by period,
- * in francs: a bill at the rate it was booked at, an order at its day's. Orders
- * whose currency has no rate are counted apart (`no_rate`).
+ * Procurement spend: PO + posted supplier-invoice totals, optionally of one
+ * company and by period, both days included, in francs: a bill at the rate it was booked at, an order at
+ * its day's. Orders whose currency has no rate are counted apart (`no_rate`).
  */
-async function procurementSpend(client, { from = null, to = null } = {}) {
+async function procurementSpend(client, { entityId = null, from = null, to = null } = {}) {
   const p1 = []; const w1 = ["status NOT IN ('DRAFT','CANCELLED')"];
+  if (entityId) { p1.push(entityId); w1.push("entity_id = $" + p1.length); }
   if (from) { p1.push(from); w1.push("created_at >= $" + p1.length); }
-  if (to) { p1.push(to); w1.push("created_at <= $" + p1.length); }
+  if (to) { p1.push(to); w1.push("created_at < $" + p1.length + "::date + 1"); }
   const po = await ordersInFrancs(client, w1.join(" AND "), p1);
   const p2 = []; const w2 = ["status = 'POSTED_LOCKED'"];
+  if (entityId) { p2.push(entityId); w2.push("entity_id = $" + p2.length); }
   if (from) { p2.push(from); w2.push("created_at >= $" + p2.length); }
-  if (to) { p2.push(to); w2.push("created_at <= $" + p2.length); }
+  if (to) { p2.push(to); w2.push("created_at < $" + p2.length + "::date + 1"); }
   const si = (await client.query("SELECT COUNT(*)::int AS n, " +
     `COALESCE(SUM(${billFrancsSql("si.amount_ttc")}),0) AS total, COALESCE(SUM(${billFrancsSql("si.wht_total")}),0) AS wht FROM supplier_invoice si WHERE ` + w2.join(" AND "), p2)).rows[0];
   return {

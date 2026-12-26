@@ -513,7 +513,8 @@ function ReturnCashForm({
           <Field label={tr("Cash Box")} required>
             <Select
               value={f.treasury_account_id}
-              onChange={(e) => set("treasury_account_id", e.target.value)}
+              // What was typed for one box is not money of another's currency.
+              onChange={(e) => setF((s) => ({ ...s, treasury_account_id: e.target.value, account_amount: "" }))}
             >
               <option value="">{tr("Choose a cash box")}</option>
               {choices.map((b) => (

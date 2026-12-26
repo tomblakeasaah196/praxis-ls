@@ -65,11 +65,25 @@ function isoOf(v) {
   return m ? m[1] : null;
 }
 
+/**
+ * The mark a contract carries among its frozen values once its figures are
+ * grouped with spaces.
+ *
+ * What is frozen is raw, and the wording is merged again every time the
+ * contract is printed or a signature on it is checked: what was signed has to
+ * read the same for ever, down to a comma. English contracts grouped thousands
+ * with one until every paper took the space (26/12/2026). So one issued without
+ * this mark keeps its comma, and no release date is ever compared.
+ */
+const SPACED = "_spaced_figures";
+const separatorOf = (contract, lang) =>
+  (lang === "en" && contract && contract.fields_frozen_at && !(contract.fields || {})[SPACED] ? "," : NBSP);
+
 /** `250000` → `250 000` in both languages, as every paper prints it (non-breaking, so a figure never wraps). */
-function grouped(value, lang) {
+function grouped(value, lang, separator = NBSP) {
   const n = Number(value);
   if (!Number.isFinite(n)) return null;
-  const whole = Math.trunc(Math.abs(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, NBSP);
+  const whole = Math.trunc(Math.abs(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, separator);
   const frac = Math.abs(n) % 1 ? (lang === "fr" ? "," : ".") + String(Math.round((Math.abs(n) % 1) * 100)).padStart(2, "0") : "";
   return `${n < 0 ? "-" : ""}${whole}${frac}`;
 }
@@ -406,7 +420,7 @@ function format(field, raw, lang, ctx) {
   switch (field.type) {
     case "date": return longDate(raw, l);
     case "money": {
-      const g = grouped(raw, l);
+      const g = grouped(raw, l, separatorOf(ctx && ctx.contract, l));
       return g === null ? null : `${g}${NBSP}${(ctx && ctx.currency) || "XAF"}`;
     }
     case "decimal": return decimal(raw, l);
@@ -510,9 +524,9 @@ function resolve(ctx, lang) {
   return out;
 }
 
-/** The snapshot frozen into `hr_contract.fields` at ISSUE: every raw value. */
+/** The snapshot frozen into `hr_contract.fields` at ISSUE: every raw value, and how its figures read. */
 function snapshot(resolved) {
-  const out = {};
+  const out = { [SPACED]: true };
   for (const [k, v] of Object.entries(resolved)) if (v.raw !== null && v.raw !== undefined) out[k] = v.raw;
   return out;
 }
@@ -535,6 +549,7 @@ module.exports = {
   BY_KEY,
   resolve,
   snapshot,
+  SPACED,
   catalog,
   format,
   longDate,

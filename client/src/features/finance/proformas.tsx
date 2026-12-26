@@ -67,6 +67,11 @@ function AdvancePaymentForm({
   /** In francs, when the account is kept in another currency and the day's rate is not the one agreed. */
   const [counted, setCounted] = React.useState("");
   const [treasuryId, setTreasuryId] = React.useState("");
+  /** Another company has other accounts, and what was agreed for one is not agreed for another's currency. */
+  const chooseEntity = (id: string) => {
+    if (id !== entityId) setCounted("");
+    setEntityId(id);
+  };
   const [entryDate, setEntryDate] = React.useState(fin.today());
   const [sourceRef, setSourceRef] = React.useState("");
   const [busy, setBusy] = React.useState(false);
@@ -135,7 +140,7 @@ function AdvancePaymentForm({
             <Select
               value={entityId}
               onChange={(e) => {
-                setEntityId(e.target.value);
+                chooseEntity(e.target.value);
                 if (file.entityId && file.entityId !== e.target.value) setFile(NO_FILE);
               }}
             >
@@ -172,7 +177,7 @@ function AdvancePaymentForm({
             onSelect={(picked, row) => {
               const its = { id: picked.dossier_id, clientId: String(row.client_id || ""), entityId: String(row.entity_id || "") };
               setFile(its);
-              if (its.entityId) setEntityId(its.entityId);
+              if (its.entityId) chooseEntity(its.entityId);
               if (its.clientId) {
                 setFileClient({ id: its.clientId, label: String(picked.client_name || "") });
                 setClientId(its.clientId);
@@ -212,7 +217,10 @@ function AdvancePaymentForm({
           >
             <Select
               value={treasuryAccount?.treasury_account_id ?? ""}
-              onChange={(e) => setTreasuryId(e.target.value)}
+              onChange={(e) => {
+                setTreasuryId(e.target.value);
+                setCounted("");
+              }}
             >
               <option value="">{tr("Select account…")}</option>
               {accounts.map((a) => (

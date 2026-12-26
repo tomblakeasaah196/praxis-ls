@@ -210,6 +210,8 @@ const OTHER_TYPES = [
   // Printed for the day and never filed.
   "ORG_CHART", ...Object.keys(DOC_TYPES).filter((code) => DOC_TYPES[code].module === "vault/report"),
 ];
+/** Reports that say what was earned (`margin` in document_vault.types.js). */
+const MARGIN_TYPES = Object.keys(DOC_TYPES).filter((code) => DOC_TYPES[code].margin);
 const OTHER_PREFIXES = ["mail_inline", "client_chat", "contact_enquiry", "site_leader", "site_partner", "site_credential", "site_image", "insight_article", "success_story"];
 
 /**
@@ -537,13 +539,16 @@ function readable(reach, params, cols = columns()) {
                          JOIN party_document_type pt ON pt.document_type_id = ed.document_type_id
                         WHERE ed.vault_id = dv.doc_id AND pt.code = 'EMP_SIGNED_CONTRACT'))`
     : "TRUE";
+  // A printed report holds what its author may see, margins included: a reader
+  // whose role hides them prints their own.
+  const marginInSight = reach.marginHidden ? `COALESCE(dv.doc_type, '') <> ALL(${arr(MARGIN_TYPES)})` : "TRUE";
   return `(dv.uploaded_by = ${user}
     OR CASE
          WHEN ${PRIVATE_SQL} THEN FALSE
          WHEN ${cols.category} = 'mail' THEN (${allMail} OR ${mail})
          WHEN ${cols.personal} THEN (${cols.owners}) && ${modules} AND ${payInSight}
                                    OR (${employee} IS NOT NULL AND ${cols.subject_employee} = ${employee})
-         ELSE (${cols.owners}) && ${modules} OR ${admin}
+         ELSE ((${cols.owners}) && ${modules} OR ${admin}) AND ${marginInSight}
        END)`;
 }
 
@@ -579,6 +584,7 @@ async function reachFor(identityClient, user, action = "view") {
   return {
     ceo: false, userId: user.user_id || null, employeeId: user.employee_id || null, modules, admin, allMail,
     payHidden: masked.includes("employee.salary"),
+    marginHidden: masked.includes("dossier.margin"),
   };
 }
 
