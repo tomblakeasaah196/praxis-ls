@@ -558,6 +558,8 @@ const SPECIALS_FR: Record<string, string> = {
   "pwa.updated": "Modification de l'application et de la PWA",
   "extra_charge_rates.updated": "Modification des tarifs des charges additionnelles",
   "dossier.extra_charges_saved": "Modification des charges additionnelles d'un dossier",
+  "extra_charges.free_time_ending": "Fin de franchise proche sur un dossier",
+  "extra_charges.started": "Début des charges additionnelles d'un dossier",
   "dossier.containers_left_port": "Sortie du port des conteneurs d'un bon de livraison",
   "event_type.approval_needed_set": "Choix de soumettre ou non un événement à approbation",
   "role.kpi_changed": "Modification des indicateurs d'un rôle",
