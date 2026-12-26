@@ -665,7 +665,7 @@ async function writeExtras(client, clientId, app) {
 // The register extract is the client-side "Business Licence / RCCM" (a K-bis,
 // a Handelsregisterauszug, an RCCM): the type the register's activation rule
 // asks for. TRADE_REGISTER is the same paper for one of OUR companies.
-const PAPER_TYPE = { REGISTER_EXTRACT: "BUSINESS_LICENSE", REPRESENTATIVE_ID: "IDENTIFICATION", POWER_OF_ATTORNEY: "POWER_OF_ATTORNEY", SEPA_MANDATE: "OTHER", OTHER: "OTHER" };
+const PAPER_TYPE = { REGISTER_EXTRACT: "BUSINESS_LICENSE", REPRESENTATIVE_ID: "IDENTIFICATION", TAX_COMPLIANCE: "FISCAL_COMPLIANCE", POWER_OF_ATTORNEY: "POWER_OF_ATTORNEY", SEPA_MANDATE: "OTHER", OTHER: "OTHER" };
 async function filePapers(client, clientId, docs, app) {
   const asked = new Map(rules.formOf(app).documents.map((d) => [d.key, d]));
   for (const d of docs) {

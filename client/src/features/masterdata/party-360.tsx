@@ -28,7 +28,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
-import { useResource, errMsg } from "@/lib/use-resource";
+import { useReadAgain, useResource, errMsg } from "@/lib/use-resource";
 import { money, moneyCompact, num, percentFmt, dateFmt, enumLabel, labelOf } from "@/lib/format";
 import { invoiceStatus } from "@/features/finance/shared";
 import { MERGED_RECORD } from "./merged-records";
@@ -1813,14 +1813,11 @@ export function PartyDossier({
   partyId,
   onEdit,
   onChanged,
-  version = 0,
 }: {
   kind: api.PartyKind;
   partyId: string;
   onEdit: () => void;
   onChanged?: () => void;
-  /** Bumped by the page when the Edit form saves, so the header re-reads (P-01). */
-  version?: number;
 }) {
   const toast = useToast();
   const navigate = useNavigate();
@@ -1829,7 +1826,7 @@ export function PartyDossier({
       kind === "client"
         ? api.clientDossier(partyId)
         : api.supplierDossier(partyId),
-    [kind, partyId, version],
+    [kind, partyId],
   );
   const docTypes = useResource(
     () => api.listDocumentTypes(kind === "client" ? "CLIENT" : "SUPPLIER"),
@@ -1931,6 +1928,12 @@ export function PartyDossier({
     dossier.reload();
     onChanged?.();
   };
+  // The change is on the page first, then the message says so (PPL-08).
+  const readAgain = useReadAgain();
+  const changed = async (message: string) => {
+    await readAgain();
+    toast.success(message);
+  };
   // A client's upload, payment claim or message arriving live re-reads this
   // 360 at once — the documents and the "Required to activate" list included.
   useRefreshEvent((d) => {
@@ -1955,8 +1958,7 @@ export function PartyDossier({
     setError(null);
     try {
       const result = await fn();
-      toast.success(typeof ok === "function" ? ok(result) : ok);
-      reload();
+      await changed(typeof ok === "function" ? ok(result) : ok);
     } catch (e) {
       setError(errMsg(e));
     } finally {
@@ -2205,8 +2207,7 @@ export function PartyDossier({
     if (Object.keys(patch).length === 0) return;
     const id = childId(e);
     const result = await CHILD_API[e.kind].update(kind, partyId, id, patch);
-    toast.success(savedOr(childCopy(e.kind).updated)(result));
-    reload();
+    await changed(savedOr(childCopy(e.kind).updated)(result));
   }
 
   return (
@@ -3354,8 +3355,7 @@ export function PartyDossier({
           fields={CONTACT_FIELDS}
           onSubmit={async (v) => {
             await api.contacts.create(kind, partyId, v as Partial<api.Contact>);
-            toast.success(tr("Contact added"));
-            reload();
+            await changed(tr("Contact added"));
           }}
         />
       )}
@@ -3370,8 +3370,7 @@ export function PartyDossier({
               partyId,
               v as Partial<api.Address>,
             );
-            toast.success(tr("Address added"));
-            reload();
+            await changed(tr("Address added"));
           }}
         />
       )}
@@ -3386,8 +3385,7 @@ export function PartyDossier({
               partyId,
               v as Partial<api.BankAccount>,
             );
-            toast.success(savedOr(tr("Bank account added"))(result));
-            reload();
+            await changed(savedOr(tr("Bank account added"))(result));
           }}
         />
       )}
@@ -3429,12 +3427,7 @@ export function PartyDossier({
               partyId,
               v as Partial<api.Registration>,
             );
-            toast.success(
-              isPending(result)
-                ? tr("Sent for approval")
-                : tr("Registration added"),
-            );
-            reload();
+            await changed(isPending(result) ? tr("Sent for approval") : tr("Registration added"));
           }}
         />
       )}
@@ -3449,8 +3442,7 @@ export function PartyDossier({
               partyId,
               v as Partial<api.BeneficialOwner>,
             );
-            toast.success(tr("Owner added"));
-            reload();
+            await changed(tr("Owner added"));
           }}
         />
       )}

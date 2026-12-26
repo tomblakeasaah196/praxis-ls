@@ -720,6 +720,26 @@ const REGISTRY = {
     }),
   },
 
+  /* ── access ─────────────────────────────────────────────────────────────── */
+  role: {
+    a: ["a role", "un rôle", "le rôle"],
+    from: "role t", pk: "t.role_id",
+    cols: { name: "t.name" },
+    card: (r) => ({ title: r.name, facts: [[["Role", "Rôle"], r.name]] }),
+  },
+  permission: {
+    a: ["an access right", "un droit d'accès", "le droit d'accès"],
+    from: "permission t JOIN role r ON r.role_id = t.role_id", pk: "t.permission_id",
+    cols: { name: "r.name" },
+    card: (r) => ({ title: r.name, facts: [[["Role", "Rôle"], r.name]] }),
+  },
+  user_capability: {
+    a: ["an authority", "une autorité", "l'autorité"], f: true,
+    from: "app_user t", pk: "t.user_id",
+    cols: { name: "COALESCE(NULLIF(t.full_name, ''), t.email::text)" },
+    card: (r) => ({ who: r.name, title: r.name, facts: [[["User", "Utilisateur"], r.name]] }),
+  },
+
   /* ── fleet, documents, mail, support ────────────────────────────────────── */
   vehicle: {
     a: ["a vehicle", "un véhicule", "le véhicule"],
@@ -766,7 +786,7 @@ function buildSql(entry) {
 }
 
 /** The registry type a reference reads. The same row under another name. */
-const SAME = { credit_note: "invoice", final_invoice: "invoice", proforma: "invoice", leave_request: "leave_allowance", employment_contract: "hr_contract" };
+const SAME = { iam_role: "role", credit_note: "invoice", final_invoice: "invoice", proforma: "invoice", leave_request: "leave_allowance", employment_contract: "hr_contract" };
 const typeOf = (type) => SAME[type] || type;
 
 /**

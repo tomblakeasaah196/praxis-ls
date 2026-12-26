@@ -959,6 +959,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SAME_CURRENCY` | — | — |
 | `SAME_DATE` | 422 | — |
 | `SAME_LANGUAGE` | 422 | — |
+| `SAME_PAPER` | 409 | — |
 | `SAME_PASSWORD` | 422 | — |
 | `SAME_PERSON` | 422 | — |
 | `SAME_ROLE` | 422 | — |

@@ -128,8 +128,10 @@ d("the Account Opening Form a company edited", () => {
     const cm = await service.countryRules(c, { token, country: "CM" });
     expect(cm.form_version).toBe(2);
     expect(cm.form.fields["payment.iban"].on).toBe(false);
-    expect(cm.form.documents.map((x) => x.key)).toEqual(["REGISTER_EXTRACT", "D_LICENCE", "POWER_OF_ATTORNEY", "OTHER"]);
-    expect((await service.countryRules(c, { token, country: "DE" })).form.documents.map((x) => x.key)).not.toContain("D_LICENCE");
+    expect(cm.form.documents.map((x) => x.key)).toEqual(["REGISTER_EXTRACT", "D_LICENCE", "TAX_COMPLIANCE", "POWER_OF_ATTORNEY", "OTHER"]);
+    const de = (await service.countryRules(c, { token, country: "DE" })).form.documents.map((x) => x.key);
+    expect(de).not.toContain("D_LICENCE");
+    expect(de).not.toContain("TAX_COMPLIANCE");
   });
 
   let app;
@@ -138,7 +140,7 @@ d("the Account Opening Form a company edited", () => {
     expect(missing.code).toBe("VALIDATION_ERROR");
     app = await apply(1, token);
     expect(app.row.form_snapshot).toMatchObject({ version: 2, extras: [{ id: "q_volume", value: 40 }] });
-    expect(service.missingPapers(app.row, [])).toEqual(["REGISTER_EXTRACT", "D_LICENCE"]);
+    expect(service.missingPapers(app.row, [])).toEqual(["REGISTER_EXTRACT", "D_LICENCE", "TAX_COMPLIANCE"]);
   });
 
   test("left unsigned for a day, it is followed up once", async () => {
@@ -164,6 +166,34 @@ d("the Account Opening Form a company edited", () => {
     const client = await one("SELECT notes, email FROM client_master WHERE client_id = $1", [app.clientId]);
     expect(client.notes).toContain("Containers a month: 40");
     expect(await told(app.id, "client.application_submitted")).toEqual(["ops", "sales"]);
+  });
+
+  test("the tax compliance certificate it asks for is the one the client is checked for, counted once", async () => {
+    // Left off by the company, the client's file still says it is to collect.
+    const without = await service.get(c, { id: app.id });
+    expect(without.still_to_collect.filter((x) => x.document_type_id === acf)).toHaveLength(1);
+
+    const six = await apply(6, token);
+    for (const kind of ["REGISTER_EXTRACT", "D_LICENCE", "TAX_COMPLIANCE"]) await attach(six.id, kind);
+    expect(service.missingPapers(await repo.get(c, six.id), await repo.documents(c, six.id))).toEqual([]);
+    const signed = await service.afterSigned(c, { applicationId: six.id });
+    const { rows: filed } = await c.query("SELECT document_type_id FROM client_document WHERE client_id = $1", [signed.client_id]);
+    expect(filed.filter((r) => r.document_type_id === acf)).toHaveLength(1);
+    expect((await service.get(c, { id: six.id })).still_to_collect.map((x) => x.document_type_id)).not.toContain(acf);
+  });
+
+  test("a company that keeps it under a name of its own has it filed there, and nobody can add it twice", async () => {
+    const types = require("../../src/modules/master/party_document_type/party_document_type.repo");
+    const add = (name, applies_to = "CLIENT") => refused(() => types.service.create(c, { data: { code: `ACF_${stamp}`, name, applies_to } }));
+    expect(await add("Attestation de Conformité Fiscale")).toMatchObject({ code: "SAME_PAPER", status: 409 });
+
+    await c.query("SAVEPOINT own_paper");
+    await c.query("UPDATE party_document_type SET is_active = false WHERE document_type_id = $1", [acf]);
+    const own = await one("INSERT INTO party_document_type (code, name, applies_to) VALUES ($1, 'Attestation de conformité fiscale (ACF)', 'CLIENT') RETURNING document_type_id", [`ACF_${stamp}`]);
+    expect(await repo.documentTypeId(c, "FISCAL_COMPLIANCE")).toBe(own.document_type_id);
+    const back = await refused(() => types.service.update(c, { id: acf, patch: { is_active: true } }));
+    expect(back).toMatchObject({ code: "SAME_PAPER" });
+    await c.query("ROLLBACK TO SAVEPOINT own_paper");
   });
 
   test("undecided for two days, the colleagues hear once more", async () => {

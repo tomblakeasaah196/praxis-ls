@@ -1,5 +1,6 @@
 /** The Account Opening Form B2B (15620). All its SQL lives here. */
 "use strict";
+const { paperOf } = require("@praxis/shared/rules/same-paper");
 const { insertOne, updateOne, jsonbFields } = require("../../../shared/db/query-helpers");
 
 const FORM_JSON = ["declaration_eu", "declaration_other", "payment_note", "layout"];
@@ -174,10 +175,16 @@ async function removeDocument(client, { applicationId, documentId }) {
   return rowCount > 0;
 }
 
-/** The party document type a paper is filed under on the client (0511 seeds). */
+/**
+ * The party document type a paper is filed under on the client (0511 seeds). A
+ * company that switched the shipped entry off and keeps the same paper under a
+ * name of its own has it filed there, where its clients are checked for it.
+ */
 async function documentTypeId(client, code) {
   const { rows } = await client.query("SELECT document_type_id FROM party_document_type WHERE code = $1 AND is_active LIMIT 1", [code]);
-  return rows[0] ? rows[0].document_type_id : null;
+  if (rows[0]) return rows[0].document_type_id;
+  const own = (await documentTypes(client)).find((t) => paperOf(t.name) === code);
+  return own ? own.document_type_id : null;
 }
 
 /** An entry of the company's document list, when it is still in use. */

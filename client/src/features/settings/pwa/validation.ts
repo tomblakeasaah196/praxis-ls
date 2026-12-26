@@ -31,7 +31,7 @@ export type PwaWarning = {
 export type SourceMeta = { width: number; height: number } | null;
 
 /** Chrome/Edge require a 512px icon for the install prompt and the splash. */
-const MIN_SOURCE_PX = 512;
+export const MIN_SOURCE_PX = 512;
 /** Beyond this the source is meaningfully non-square and `contain` will letterbox. */
 const SQUARE_TOLERANCE = 1.02;
 /** Below this the accent stops reading against the splash plate. */

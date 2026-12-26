@@ -24,15 +24,19 @@ const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
  * @param {string} key          the event
- * @param {{ ref?: string|null, by?: string|null }} [facts]  the record's short id, and who did it
+ * @param {{ ref?: string|null, name?: string|null, by?: string|null }} [facts]  the record's short id, its name where it has one, and who did it
  * @returns {{ title_fr: string|null, body_fr: string|null }}
  */
-function criticalFrench(key, { ref = null, by = null } = {}) {
+function criticalFrench(key, { ref = null, name = null, by = null } = {}) {
   const words = CRITICAL_FR[key];
   if (!words) return { title_fr: null, body_fr: null };
   return {
     title_fr: `Changement de sécurité important\u00a0: ${words}`,
-    body_fr: `${capital(words)}${by ? ` par ${by}` : ""}${ref ? ` (réf. ${ref})` : ""}`,
+    // "Droits d'accès modifiés : Operations Officer, par Awa Ndiaye": the name is
+    // the tenant's own word, so no French sentence is built around it.
+    body_fr: name
+      ? `${capital(words)}\u00a0: ${name}${by ? `, par ${by}` : ""}`
+      : `${capital(words)}${by ? ` par ${by}` : ""}${ref ? ` (réf. ${ref})` : ""}`,
   };
 }
 

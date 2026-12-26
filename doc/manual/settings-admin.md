@@ -62,7 +62,8 @@ the sign-in page, the installed app, the documents Praxis prints and the emails 
 3. Under **Colours**, type a colour as a hex code with its `#`, such as `#F5821F`, or press the swatch
    beside it to pick one.
 4. Under **Logos & Favicon**, press **Replace** to load a new picture, or **Clear** to remove it. An empty
-   slot reads **Drop an image or click to upload**.
+   slot reads **Drop an image or click to upload**. The smallest size it needs is written under it: a
+   favicon needs at least 512 by 512 pixels.
 5. Under **Typography & Shape**, pick a font from each list, or tick **Use a custom font stack** to type
    your own.
 6. Check the **Preview**, then press **Save Changes**.
@@ -75,6 +76,7 @@ new logo and colour; a document already issued keeps the look it was printed wit
 | Message | What it means | What to do |
 |---|---|---|
 | Use a hex colour with its #, like #F5821F. | A colour is not a hex code | Type it as `#` and six characters |
+| Too small: this picture is 500 by 500 pixels. Load a larger one. (for example) | The favicon would be blurred, and a browser may refuse it as the app's icon | Load a square picture of at least 512 by 512 pixels |
 | The saved look did not load. | The screen could not read your company's look | Reload the page |
 | Leave without saving? | You are leaving with changes not saved | Press **Keep Editing**, then **Save Changes** |
 

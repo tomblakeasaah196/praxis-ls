@@ -24,6 +24,8 @@ const DOCUMENT_TYPES = {
   "Power of Attorney": "Procuration",
   "Tax Residency Certificate": "Attestation de résidence fiscale",
   "Taxpayer Card (NIU)": "Carte de contribuable (NIU)",
+  "Tax Compliance Certificate (ACF)": "Attestation de conformité fiscale (ACF)",
+  // Its name until 15982, on a list that already had the new one.
   "Attestation of Fiscal Compliance (Attestation de conformité fiscale)": "Attestation de conformité fiscale",
   "Bank RIB / account proof": "RIB ou justificatif de compte",
   "Birth certificate": "Acte de naissance",

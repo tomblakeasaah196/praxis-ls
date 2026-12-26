@@ -377,7 +377,7 @@ module.exports = {
               await s.click(btn(s, "+ Add"));
               await s.wait(0.6);
               const d = dialog(s, "Add Document");
-              await choose(s, d.getByRole("combobox", { name: "Type", exact: true }), "Attestation of Fiscal Compliance (Attestation de conformité fiscale)");
+              await choose(s, d.getByRole("combobox", { name: "Type", exact: true }), "Tax Compliance Certificate (ACF)");
               await s.type(textbox(d, "Issued"), "02/10/2026", { delay: 50 });
               await s.type(textbox(d, "Expires"), "31/03/2027", { delay: 50 });
               await pickFile(s, d.getByText("browse", { exact: true }), scanOf("acf"));
@@ -402,7 +402,7 @@ module.exports = {
           { fr: "Il ouvre chaque scan avec «View» et le compare à l'original, puis appuie sur «Verify». La ligne passe à «Verified».",
             en: "He opens each scan with View and checks it against the original, then presses Verify. The row becomes Verified.",
             do: async (s) => {
-              for (const t of [/^Business Licence/, /^Attestation of Fiscal Compliance/]) {
+              for (const t of [/^Business Licence/, /^Tax Compliance Certificate/]) {
                 const r = s.page.getByRole("row", { name: t }).first();
                 await soft(s, r.getByRole("button", { name: "View", exact: true }));
                 await s.click(r.getByRole("button", { name: "Verify", exact: true }));
