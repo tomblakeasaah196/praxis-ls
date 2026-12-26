@@ -1572,7 +1572,7 @@ function standardFoot(entity = {}, cfg = {}, verify, opts = {}) {
       + `<div class="hint">${opts.verifyAt ? esc(opts.verifyAt) : t({ fr: "Vérifiez sur", en: "Verify at" }, cfg.language)}${opts.hostLine ? "<br>" : " "}${esc(host)}</div></div>`
     : "";
 
-  return `<div class="sfoot"><div class="lft">${left}${custom}</div>`
+  return `<div class="sfoot"><div class="lft">${left}${custom}</div>${opts.beside || ""}`
     + `<div class="rgt">${right}</div>${vfy}</div>`;
 }
 

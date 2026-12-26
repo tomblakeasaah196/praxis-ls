@@ -1,16 +1,18 @@
 /**
- * The Organisation chart as a PDF (People & HR › Organisation, Download PDF).
+ * The Organisation chart as a PDF (People & HR › Organisation, Download PDF), on
+ * the approved design (sheet.js).
  *
  * `data` is `employees.orgchart.assemble()`'s output plus `generated_on`: the
  * same departments and people the screen draws, so the sheet cannot show a
  * person the chart does not. Two views of one company, as on the screen:
  *
- *   Departments       the scope tree, each box with its head, its people and
- *                     the departments beneath it
+ *   Departments       the scope tree: each department with its head, its people
+ *                     and the departments beneath it
  *   Reporting Lines   who reports to whom, everyone, as an indented tree
  *
  * An outline rather than a drawn box chart on purpose: a company of three
- * hundred people is legible as an outline on A4 and is a smear as boxes.
+ * hundred people is legible as an outline on A4 and is a smear as boxes. It
+ * runs on under the same headings when it has to, the department repeated.
  *
  * Branded through the renderer (letterhead, logo, accent from `cfg`); nothing
  * here names a colour. Dates print dd/mm/yyyy through `k.dateFmt`.
@@ -18,36 +20,16 @@
 "use strict";
 
 const k = require("./kit");
+const s = require("./sheet");
+const p = require("./priced-document");
 
-const STYLE = (cfg) => `<style>
-  .oc-tree, .oc-tree ul { list-style: none; margin: 0; padding: 0; }
-  .oc-tree ul { margin-left: 9px; padding-left: 14px; border-left: 1px solid ${cfg.line || "#E4ECF6"}; }
-  .oc-tree li { margin: 6px 0 0; }
-  .oc-dept { border: 1px solid ${cfg.line || "#E4ECF6"}; border-radius: 6px; padding: 6px 9px; break-inside: avoid; }
-  .oc-dept .nm { font-weight: 700; }
-  .oc-dept .oc-meta { font-size: 10.5px; margin-top: 1px; }
-  .oc-people { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1px 14px; margin-top: 5px; font-size: 10.5px; }
-  .oc-person .pn { font-weight: 600; }
-  .oc-line { font-size: 11px; }
-  .oc-line .pn { font-weight: 600; }
-  .oc-empty { font-size: 10.5px; }
-</style>`;
+const { L, has } = s;
 
-const L = {
-  title: { fr: "Organigramme", en: "Organisation Chart" },
-  date: { fr: "Date", en: "Date" },
-  people: { fr: "Effectif", en: "People" },
-  departments: { fr: "Départements", en: "Departments" },
-  reporting: { fr: "Liens hiérarchiques", en: "Reporting Lines" },
-  noDepartment: { fr: "Sans département", en: "No Department" },
-  head: { fr: "Responsable", en: "Head" },
-  noHead: { fr: "Aucun responsable", en: "No head" },
-  person: { fr: "personne", en: "person" },
-  persons: { fr: "personnes", en: "people" },
-  nobody: { fr: "Personne dans ce département", en: "Nobody in this department" },
-  noDepartments: { fr: "Aucun département enregistré", en: "No departments recorded" },
-  noPeople: { fr: "Aucun employé enregistré", en: "No employees recorded" },
-};
+const TITLE = L("Organigramme", "Organisation Chart");
+const HEAD = L("Responsable :", "Head:");
+const NO_HEAD = L("Aucun responsable", "No head");
+const PERSON = L("personne", "person");
+const PEOPLE = L("personnes", "people");
 
 const by = (key) => (a, b) => String(a[key] || "").localeCompare(String(b[key] || ""));
 
@@ -57,8 +39,8 @@ function forest(rows, idKey, parentKey, sortKey) {
   const ids = new Set(rows.map((r) => r[idKey]));
   const roots = [];
   for (const r of rows) {
-    const p = r[parentKey];
-    if (p && ids.has(p) && p !== r[idKey]) kids.set(p, [...(kids.get(p) || []), r]);
+    const parent = r[parentKey];
+    if (parent && ids.has(parent) && parent !== r[idKey]) kids.set(parent, [...(kids.get(parent) || []), r]);
     else roots.push(r);
   }
   const sorter = by(sortKey);
@@ -67,83 +49,66 @@ function forest(rows, idKey, parentKey, sortKey) {
   return { roots, kids };
 }
 
-function personLine(p) {
-  return `<span class="pn">${k.esc(p.full_name)}</span>${p.job_title ? `<span class="muted">, ${k.esc(p.job_title)}</span>` : ""}`;
+/** The tree top down, each row with how far down it stands: `visit(row, depth)` gives its lines. */
+function walk({ roots, kids }, idKey, visit) {
+  const seen = new Set();
+  const down = (row, depth) => {
+    if (seen.has(row[idKey])) return [];
+    seen.add(row[idKey]);
+    return [...visit(row, depth), ...(kids.get(row[idKey]) || []).flatMap((kid) => down(kid, depth + 1))];
+  };
+  return roots.flatMap((row) => down(row, 0));
 }
 
-function build(data, cfg, entity) {
-  const d = data || {};
-  const lang = cfg.language;
+/** The departments, each over its own people: the head first, then everybody else by name. */
+function departmentRows(departments, people, cfg) {
+  const byPerson = new Map(people.map((x) => [x.employee_id, x]));
+  const count = (n) => `${n} ${p.pick(n === 1 ? PERSON : PEOPLE, cfg)}`;
+  const person = (x, depth) => ({ name: x.full_name, job: x.job_title, indent: depth });
+  const rows = walk(forest(departments, "scope_id", "parent_scope_id", "name"), "scope_id", (dept, depth) => {
+    const head = dept.head_employee_id ? byPerson.get(dept.head_employee_id) : null;
+    const first = (x) => (head && x.employee_id === head.employee_id ? 0 : 1);
+    const members = people.filter((x) => x.scope_id === dept.scope_id).sort((a, b) => first(a) - first(b) || by("full_name")(a, b));
+    const lead = head ? `${p.pick(HEAD, cfg)} ${head.full_name}` : p.pick(NO_HEAD, cfg);
+    return [
+      { kind: "group", name: dept.name, tag: [dept.code, lead, count(members.length)].filter(has).join(" · "), indent: depth },
+      ...(members.length ? members.map((x) => person(x, depth + 1))
+        : [{ name: p.pick(L("Personne dans ce département", "Nobody in this department"), cfg), muted: true, indent: depth + 1 }]),
+    ];
+  });
+  const homeless = people.filter((x) => !x.scope_id).sort(by("full_name"));
+  return homeless.length
+    ? [...rows, { kind: "group", name: p.pick(L("Sans département", "No Department"), cfg), tag: count(homeless.length) }, ...homeless.map((x) => person(x, 1))]
+    : rows;
+}
+
+/** Everybody under the person they report to, with where they work. */
+function reportingRows(departments, people) {
+  const named = new Map(departments.map((x) => [x.scope_id, x.name]));
+  return walk(forest(people, "employee_id", "reports_to", "full_name"), "employee_id",
+    (x, depth) => [{ name: x.full_name, job: x.job_title, dept: named.get(x.scope_id), indent: depth }]);
+}
+
+const build = p.paper(TITLE, (d, cfg) => {
   const departments = d.departments || [];
   const people = d.people || [];
-  const byPerson = new Map(people.map((p) => [p.employee_id, p]));
-  const deptName = new Map(departments.map((x) => [x.scope_id, x.name]));
-
-  const membersOf = new Map();
-  for (const p of people) if (p.scope_id) membersOf.set(p.scope_id, [...(membersOf.get(p.scope_id) || []), p]);
-
-  /* ── Departments ── */
-  const dTree = forest(departments, "scope_id", "parent_scope_id", "name");
-  const seenDept = new Set();
-  const deptNode = (x) => {
-    if (seenDept.has(x.scope_id)) return "";
-    seenDept.add(x.scope_id);
-    const head = x.head_employee_id ? byPerson.get(x.head_employee_id) : null;
-    const members = [...(membersOf.get(x.scope_id) || [])].sort(by("full_name"));
-    // The head first, then everyone else by name.
-    if (head) members.sort((a, b) => (a.employee_id === head.employee_id ? -1 : b.employee_id === head.employee_id ? 1 : 0));
-    const n = members.length;
-    const meta = [
-      head ? `${k.t(L.head, lang)}${lang === "fr" ? " : " : ": "}${k.esc(head.full_name)}` : k.t(L.noHead, lang),
-      `${n} ${k.t(n === 1 ? L.person : L.persons, lang)}`,
-    ].join(" · ");
-    const list = n
-      ? `<div class="oc-people">${members.map((p) => `<div class="oc-person">${personLine(p)}</div>`).join("")}</div>`
-      : `<div class="oc-empty muted">${k.t(L.nobody, lang)}</div>`;
-    const below = (dTree.kids.get(x.scope_id) || []).map(deptNode).join("");
-    return `<li><div class="oc-dept"><div><span class="nm">${k.esc(x.name)}</span> <span class="muted">${k.esc(x.code || "")}</span></div>`
-      + `<div class="oc-meta muted">${meta}</div>${list}</div>${below ? `<ul>${below}</ul>` : ""}</li>`;
-  };
-  const deptHtml = departments.length
-    ? `<ul class="oc-tree">${dTree.roots.map(deptNode).join("")}</ul>`
-    : `<div class="oc-empty muted">${k.t(L.noDepartments, lang)}</div>`;
-
-  const homeless = people.filter((p) => !p.scope_id).sort(by("full_name"));
-  const homelessHtml = homeless.length
-    ? k.section(L.noDepartment, `<div class="oc-people">${homeless.map((p) => `<div class="oc-person">${personLine(p)}</div>`).join("")}</div>`, cfg)
-    : "";
-
-  /* ── Reporting lines ── */
-  const pTree = forest(people, "employee_id", "reports_to", "full_name");
-  const seenPerson = new Set();
-  const personNode = (p) => {
-    if (seenPerson.has(p.employee_id)) return "";
-    seenPerson.add(p.employee_id);
-    const dept = p.scope_id ? deptName.get(p.scope_id) : null;
-    const below = (pTree.kids.get(p.employee_id) || []).map(personNode).join("");
-    return `<li><div class="oc-line">${personLine(p)}${dept ? ` <span class="muted">· ${k.esc(dept)}</span>` : ""}</div>${below ? `<ul>${below}</ul>` : ""}</li>`;
-  };
-  const lineHtml = people.length
-    ? `<ul class="oc-tree">${pTree.roots.map(personNode).join("")}</ul>`
-    : `<div class="oc-empty muted">${k.t(L.noPeople, lang)}</div>`;
-
-  const body = [
-    STYLE(cfg),
-    k.standardHead(entity, cfg, {
-      title: L.title,
-      meta: [
-        [L.date, k.dateFmt(d.generated_on || new Date())],
-        [L.people, String(people.length)],
-        [L.departments, String(departments.length)],
-      ],
+  const name = { key: "name", label: L("Nom", "Name"), weight: 1.6 };
+  const job = { key: "job", label: L("Fonction", "Job Title"), weight: 1.2 };
+  const dept = { key: "dept", label: L("Département", "Department"), weight: 1 };
+  return [
+    s.facts([
+      [L("Date", "Date"), k.dateFmt(d.generated_on || new Date())],
+      [L("Effectif", "People"), people.length, { keep: true }],
+      [L("Départements", "Departments"), departments.length, { keep: true }],
+    ], { cols: 3 }),
+    s.table([name, job], departmentRows(departments, people, cfg), {
+      label: L("Départements", "Departments"), grow: false, empty: L("Aucun département enregistré", "No departments recorded"),
     }),
-    k.section(L.departments, deptHtml, cfg),
-    homelessHtml,
-    k.section(L.reporting, lineHtml, cfg),
-    k.standardFoot(entity, cfg, null),
-  ].join("");
-  return k.shell(k.t(L.title, lang), body, cfg);
-}
+    s.table([name, job, dept], reportingRows(departments, people), {
+      label: L("Liens hiérarchiques", "Reporting Lines"), grow: false, empty: L("Aucun employé enregistré", "No employees recorded"),
+    }),
+  ];
+}, { number: () => null });
 
 /** What the Document Studio previews: a small company, with one person who has no department. */
 const sampleData = {

@@ -11,6 +11,7 @@
 const k = require("./kit");
 const s = require("./sheet");
 const p = require("./priced-document");
+const { htmlParts } = require("./list-text");
 
 const { L, has } = s;
 
@@ -22,21 +23,8 @@ function appliesTo(d, cfg) {
   return d.scope;
 }
 
-const BLOCK = /<p>([\s\S]*?)<\/p>|<(ul|ol)>([\s\S]*?)<\/\2>/g;
-/**
- * A section as parts a page may stop between: a paragraph each, and each item
- * of a list with its own bullet or number. `html` was made from the typed text
- * by the loader, already escaped (hr_contract/library/markdown.js).
- */
-function partsOf(section) {
-  if (!has(section.html)) return [{ typed: section.body }];
-  return [...String(section.html).matchAll(BLOCK)].flatMap(([, paragraph, list, items]) => {
-    if (!list) return [{ html: paragraph }];
-    return [...items.matchAll(/<li>([\s\S]*?)<\/li>/g)].map(([, item], i) => ({
-      html: `<${list} class="q-p"${list === "ol" && i ? ` start="${i + 1}"` : ""}><li>${item}</li></${list}>`,
-    }));
-  });
-}
+/** A section's words. `html` was made from the typed text by the loader, already escaped. */
+const partsOf = (section) => (has(section.html) ? htmlParts(section.html).map((html) => ({ html })) : [{ typed: section.body }]);
 
 const procedure = p.paper((d) => L(d.title || "Procédure", d.title || "Procedure"), (d, cfg) => [
   s.facts([
