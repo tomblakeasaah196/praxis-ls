@@ -1963,7 +1963,7 @@ export declare namespace workspaceTask {
  */
 export type ClientApplicationLanguage = "en" | "fr" | "de";
 export type ClientApplicationStatus = "AWAITING_SIGNATURE" | "SUBMITTED" | "RETURNED" | "APPROVED" | "REJECTED";
-export type ClientApplicationDocumentKind = "REGISTER_EXTRACT" | "REPRESENTATIVE_ID" | "POWER_OF_ATTORNEY" | "SEPA_MANDATE" | "OTHER";
+export type ClientApplicationDocumentKind = "REGISTER_EXTRACT" | "REPRESENTATIVE_ID" | "TAX_COMPLIANCE" | "POWER_OF_ATTORNEY" | "SEPA_MANDATE" | "OTHER";
 export type ClientApplicationPaymentMethod = "TRANSFER" | "SEPA_DEBIT" | "PREPAYMENT" | "OTHER";
 export type ClientApplicationLangText = { en?: string; fr?: string; de?: string };
 export type ClientApplicationRule = {
@@ -1995,7 +1995,7 @@ export type AccountOpeningItem = {
   required?: boolean;
   label?: ClientApplicationLangText;
   hint?: ClientApplicationLangText;
-  /** ISO codes, or OHADA, CEMAC, EU. Empty: everybody. */
+  /** ISO codes, or OHADA, CEMAC, EU. Empty: everybody. Left out: the standard form's own (the ACF is Cameroon's). */
   countries?: string[];
   names?: { countries: string[]; label: ClientApplicationLangText }[];
 };
@@ -2061,8 +2061,14 @@ export declare namespace clientApplication {
     const MAX_OPTIONS: number;
     const COUNTRY_GROUPS: Readonly<Record<"OHADA" | "CEMAC" | "EU", ReadonlyArray<string>>>;
     const FIELDS: ReadonlyArray<{ key: string; step: AccountOpeningStep; locked?: boolean; always?: boolean; required?: boolean | "COUNTRY"; label: Required<ClientApplicationLangText> }>;
-    const DOCUMENTS: ReadonlyArray<{ key: string; type: string; required: boolean; multiple?: boolean; when?: "OTHER_SIGNATORY"; label: Required<ClientApplicationLangText>; hint: Required<ClientApplicationLangText>; names?: { countries: string[]; label: Required<ClientApplicationLangText> }[] }>;
+    const DOCUMENTS: ReadonlyArray<{ key: string; type: string; required: boolean; multiple?: boolean; when?: "OTHER_SIGNATORY"; countries?: string[]; label: Required<ClientApplicationLangText>; hint: Required<ClientApplicationLangText>; names?: { countries: string[]; label: Required<ClientApplicationLangText> }[] }>;
     const KNOWN_DOCUMENTS: Readonly<Record<string, { label: Required<ClientApplicationLangText>; hint?: Required<ClientApplicationLangText>; countries?: string[] }>>;
+    /** The papers a company listed, with the standard ones it says nothing about in their place. */
+    function withStandard(listed: ReadonlyArray<AccountOpeningDocumentLayout> | null | undefined): AccountOpeningDocumentLayout[];
+    /** The entry of the shipped document list a paper of the form is, by its key or by its name. */
+    function paperType(d: AccountOpeningDocumentLayout): string | null;
+    /** The entry of the shipped document list a name is another name of: "Attestation de conformité fiscale" is FISCAL_COMPLIANCE. */
+    function paperOf(name: string | null | undefined): string | null;
     function inCountries(list: ReadonlyArray<string> | null | undefined, code: string): boolean;
     function text(v: unknown): ClientApplicationLangText | null;
     function say(v: ClientApplicationLangText | null | undefined, lang: ClientApplicationLanguage): string;

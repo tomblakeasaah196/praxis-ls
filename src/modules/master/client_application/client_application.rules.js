@@ -101,9 +101,11 @@ const snapshotOf = (resolved, answers, version) => ({
   version: version || 1, form: resolved, extras: form.frozenAnswers(resolved, answers.extra),
 });
 
-/** The form an application was filled on. One from before 15750 was filled on the standard form. */
+/** The standard form as it was before 15750: the ACF joined it later (PPL-07), so nobody is told they left it out. */
+const FIRST_FORM = { documents: [{ key: "TAX_COMPLIANCE", off: true }] };
+/** The form an application was filled on. One from before 15750 was filled on the standard form of that day. */
 const formOf = (app) => (app && app.form_snapshot && app.form_snapshot.form)
-  || shared.resolveForm({}, (app && app.country_code) || (app && app.answers && app.answers.company && app.answers.company.country_code), { sepa: true });
+  || shared.resolveForm(FIRST_FORM, (app && app.country_code) || (app && app.answers && app.answers.company && app.answers.company.country_code), { sepa: true });
 const extrasOf = (app) => (app && app.form_snapshot && Array.isArray(app.form_snapshot.extras) ? app.form_snapshot.extras : []);
 
 /** Which papers the application's form calls for. */
