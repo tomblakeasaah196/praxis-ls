@@ -144,7 +144,11 @@ async function stepNeed(card: string = en.site.quote.modeSEA, flow: string | nul
 async function stepRoute(term: string | null = "FOB") {
   type(en.site.quote.originPort, "Shanghai");
   type(en.site.quote.destinationPort, "Douala");
-  if (term) choose(term);
+  if (term) {
+    // The Incoterms load with the step: on a slow machine they come a moment later.
+    await screen.findByRole("radio", { name: new RegExp("^" + term) });
+    choose(term);
+  }
   press(en.site.quote.next);
   await settle();
 }

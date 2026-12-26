@@ -52,6 +52,23 @@ test("allowlisted finance event notifies module permission-holders (view), exclu
   expect(service.notifyMany.mock.calls[0][2].body).toMatch(/250,000\sXAF/);
 });
 
+test("one decision is one bell: whoever the approval answered is left out of the news of it", async () => {
+  repo.recipientsWithPermission.mockResolvedValue(["asked", "ops", "boss"]);
+  repo.answeredBy.mockResolvedValue(["asked"]);
+  const news = (eventTypeKey) => ne.onEvent(client, { eventTypeKey, moduleKey: "MOD-46", entityRef: "costing:c-1", actorUserId: "boss" });
+  await news("costing.approved");
+  expect(service.notifyMany.mock.calls[0][1]).toEqual(["ops"]);
+  expect(repo.answeredBy).toHaveBeenCalledWith(client, {
+    userIds: ["asked", "ops", "boss"], entityRef: "costing:c-1", answer: "approval.approved",
+  });
+
+  // News that is not of a decision asks nothing and reaches everybody.
+  repo.answeredBy.mockClear();
+  await news("reconciliation.submitted");
+  expect(repo.answeredBy).not.toHaveBeenCalled();
+  expect(service.notifyMany.mock.calls[1][1]).toEqual(["asked", "ops"]);
+});
+
 test("non-allowlisted event is a no-op (no query, no notify)", async () => {
   const sent = await ne.onEvent(client, {
     eventTypeKey: "attendance.clocked_in",

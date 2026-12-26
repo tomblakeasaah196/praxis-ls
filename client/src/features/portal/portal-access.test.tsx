@@ -9,7 +9,8 @@
  *        the first 50 is not read as "Client".
  */
 import { describe, it, expect, vi } from "vitest";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
 import { ShellContext } from "@/app/layout/shell-context";
 import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
@@ -29,6 +30,7 @@ const GRANTS = [
     client_name: "Fifty-First Freight",
     is_active: true,
   },
+  { portal_access_id: "pa-2", portal: "AUDITOR", subject_email: "paul@firm.test", client_id: null, expires_at: "2099-01-31T23:59:59.999Z", is_active: true },
 ];
 
 function open(actions: Record<string, string[]>, clientPortal = true) {
@@ -52,6 +54,15 @@ function open(actions: Record<string, string[]>, clientPortal = true) {
         "/portals/access/portals": { client: clientPortal, auditor: true },
         "/portals/access": GRANTS,
         "/portal/users": [],
+        "/portal/users/invite": { emailed: true },
+        "/portals/access/pa-2/auditor": {},
+        "/portal/clients/c-51/people": {
+          members: [{
+            portal_access_id: "pa-1", email: "ines@client.test", client_id: "c-51", access_scope: "ALL", is_client_admin: true, invited_by_email: null,
+            created_at: "2026-12-01T09:00:00Z", expires_at: null, full_name: null, last_login_at: null, sign_in: "NOT_INVITED", invited_at: null, invite_expires_at: null,
+          }],
+          defaults: { access_scope: "ALL", first_is_admin: true },
+        },
       },
     },
   );
@@ -85,6 +96,27 @@ describe("Portal Access", () => {
     open({ "MOD-67": ["view"] });
     await screen.findAllByText("Fifty-First Freight");
     expect(screen.getAllByRole("link", { name: /Control/ }).length).toBeGreaterThan(0);
+  });
+
+  // POR-04: Resend said "add their name" and nothing here could add it.
+  it("asks for a missing name in the window that sends the invitation, for a client and for an auditor", async () => {
+    const user = userEvent.setup();
+    open({ "MOD-67": ["view", "edit"] });
+    await screen.findAllByText("Fifty-First Freight");
+    expect(has("Edit")).toBe(true);
+    await user.click(screen.getAllByRole("button", { name: "Resend Invitation" })[1]);
+    const client = within(await screen.findByRole("dialog"));
+    expect(client.getByText("Enter their name.")).toBeInTheDocument();
+    expect(client.getByRole("textbox", { name: /Email/ })).toHaveValue("ines@client.test");
+    expect(client.getByRole("button", { name: "Save and Send Invitation" })).toBeDisabled();
+    await user.click(client.getByRole("button", { name: "Cancel" }));
+
+    await user.click(screen.getAllByRole("button", { name: "Resend Invitation" })[0]);
+    const auditor = within(await screen.findByRole("dialog"));
+    expect(auditor.getByRole("textbox", { name: /Email/ })).toHaveValue("paul@firm.test");
+    await user.type(auditor.getByRole("textbox", { name: /Name/ }), "Paul Audit");
+    await user.click(auditor.getByRole("button", { name: "Save and Send Invitation" }));
+    expect(await screen.findByText("Invitation sent to paul@firm.test.")).toBeInTheDocument();
   });
 
   // P-04: the client portal is off on a new company, and the client routes refuse.

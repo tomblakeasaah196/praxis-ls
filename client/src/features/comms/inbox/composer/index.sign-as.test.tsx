@@ -38,6 +38,7 @@ vi.mock("./use-editor", () => ({
   useComposerEditor: () => ({
     getText: () => "Hello",
     getHTML: () => "<p>Hello</p>",
+    getJSON: () => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Hello" }] }] }),
     isEmpty: false,
     commands: {
       setContent: vi.fn(),

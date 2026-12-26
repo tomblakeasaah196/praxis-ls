@@ -28,7 +28,8 @@ const line = z.object({
   dictionary_item_id: z.string().guid().optional(),
   label: z.string().optional(),
   qty: numeric(z.number().positive().optional()),
-  unit_cost: numeric(z.number().nonnegative().optional()),
+  // Null or left out: nobody has priced this charge yet (15842). 0 is a price.
+  unit_cost: numeric(z.number().nonnegative().nullish()),
   is_disbursement: z.boolean().optional(),
   tax_code_id: z.string().guid().optional(),
   container_type_ref_id: z.string().guid().nullish(),

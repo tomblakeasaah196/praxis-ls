@@ -622,7 +622,7 @@ const CASES = {
   // it is written in German's own capitalisation, which Title Case would break.
   "site.accountOpening": {
     LABEL: [
-      "title", "promiseTime", "promiseSign", "promiseSaved", "printBlank", "langSwitch",
+      "title", "promiseSign", "promiseSaved", "printBlank", "langSwitch",
       "chooseTitle", "next", "back", "tryAgain", "yes", "no", "more", "steps.company", "steps.contacts", "steps.payment",
       "steps.documents", "steps.review", "company.title", "company.country",
       "company.legalName", "company.tradeName", "company.legalForm", "company.office",
@@ -667,7 +667,7 @@ const CASES = {
       "status.with", "status.awaitingBody", "status.submittedBody", "status.returnedBody",
       "status.approvedBody", "status.rejectedBody", "status.gone", "status.goneHint",
       "status.keepPrivate", "ctaHint", "de.title", "de.withCompany", "de.lead",
-      "de.promiseTime", "de.promiseSign", "de.promiseSaved", "de.printBlank", "de.printHint",
+      "de.promiseSign", "de.promiseSaved", "de.printBlank", "de.printHint",
       "de.langSwitch", "de.unavailable", "de.unavailableHint", "de.chooseTitle",
       "de.chooseLead", "de.noForms", "de.next", "de.back", "de.optional", "de.required",
       "de.fixErrors", "de.failed", "de.badFormat", "de.badEmail", "de.badPhone", "de.draftKept",

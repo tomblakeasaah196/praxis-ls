@@ -640,6 +640,7 @@ sur la demande, et reste signalée sur le client jusqu'à son classement.
 |---|---|---|
 | Nothing on this application is waiting for a decision. (« Rien n'attend de décision sur cette demande. ») | Elle a été décidée, renvoyée ou n'est pas encore signée | Fermez-la et actualisez **To Review** (« À vérifier ») |
 | You raised this item. Confirm that you are deciding it as CEO. (« Vous avez soumis cet élément. Confirmez que vous en décidez en tant que DG. ») | Vous avez vous-même lancé la demande | Confirmez en tant que CEO, ou laissez-la à un autre approbateur |
+| Emails not sent (« E-mails non envoyés ») | Un e-mail de cette demande n'a pas pu partir | Appuyez sur **Send Again** (« Renvoyer ») (il faut le droit de modifier les clients) |
 | This workspace has no public website address yet, so the form has no link to send (« Cet espace de travail n'a pas encore d'adresse de site web : le formulaire n'a pas de lien à envoyer ») | Le site web n'est pas configuré | Imprimez la fiche vierge, ou configurez le site |
 
 ## Importer des clients ou des fournisseurs {#mdp-import screen=/master/clients/import needs="MOD-03 create, MOD-03 edit"}
@@ -739,7 +740,7 @@ chaque document qu'elles émettent.
 
 | Onglet | Ce qu'il contient |
 |---|---|
-| **Overview** (« Vue d'ensemble ») | Son profil, sa constitution, les valeurs par défaut que reprennent les autres modules (devise, pays de paie, langue, exercice, préfixes, TVA) et ce qu'imprime son papier à en-tête |
+| **Overview** (« Vue d'ensemble ») | Son profil, sa constitution, les valeurs par défaut que reprennent les autres modules (devise, pays de paie, langue, exercice, préfixes, TVA) et ce qu'imprime son papier à en-tête, avec **Use the Main Logo** (« Utiliser le logo principal ») quand elle a son propre logo ([Le logo imprimé](#set-appearance-printed)) |
 | **Identity & Registrations** (« Identité et immatriculations ») | Ses numéros fiscaux et de registre du commerce, une ligne par pays, avec **Add Registration** (« Ajouter une immatriculation ») |
 | **Documents** | Ses statuts, attestations fiscales, licences et assurances, avec **Add Document** (« Ajouter un document »). Cochez des documents pour les partager par e-mail ou les télécharger ensemble |
 | **Tax & Jurisdiction** (« Fiscalité et déclarations ») | Ses immatriculations fiscales et son **Filing Calendar** (« Calendrier des déclarations ») ([Son calendrier des déclarations](#mdp-filing)) |
