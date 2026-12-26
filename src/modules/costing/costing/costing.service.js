@@ -209,6 +209,9 @@ function debours(l, decimals) {
   };
 }
 
+/** Nobody has said what this charge costs. A 0 somebody typed is a price. */
+const unpriced = (l) => l.unit_cost === null || l.unit_cost === undefined;
+
 /** The columns one payload line writes, whether it is new or being amended. */
 function lineFields(l, lineNo, decimals) {
   return {
@@ -218,7 +221,9 @@ function lineFields(l, lineNo, decimals) {
     // the order the person arranged the lines in on screen.
     line_no: lineNo,
     qty: l.qty || 1,
-    unit_cost: l.unit_cost || 0,
+    unit_cost: l.unit_cost ?? 0,
+    // 15842: the 0 above is then no price, and the sheet does not go for approval.
+    price_missing: unpriced(l),
     is_disbursement: l.is_disbursement === true,
     // A disbursement carries its VAT as an amount (12766) and now a rate
     // (12768), never a tax code — a tax code on a débours would post output
@@ -416,6 +421,26 @@ async function assertCorrectable(client, costing) {
       : "Another costing replaced this one. Open that one to go on.",
     409,
     { costing_id: other.costing_id, status: other.status, doc_number: other.doc_number ?? null },
+  );
+}
+
+/**
+ * Nothing goes for approval with a charge nobody has priced: its approver would
+ * read a charge that costs nothing. The refusal names them, each with the box it
+ * is for, and the lines come beside it so a screen can say it in its language.
+ */
+async function assertPriced(client, costing) {
+  const open = (await repo.listLines(client, costing.costing_id))
+    .filter((l) => l.price_missing === true)
+    .map(({ line_no, label, item_label_en, item_label_fr, container_type_en, container_type_fr, container_type_code }) =>
+      ({ line_no, label, item_label_en, item_label_fr, container_type_en, container_type_fr, container_type_code }));
+  if (!open.length) return;
+  const charges = [...new Set(open.map((l) => (l.container_type_en ? `${l.label} (${l.container_type_en})` : l.label)))].join(", ");
+  throw new AppError(
+    "LINE_NEEDS_PRICE",
+    `No price yet for ${charges}. Type it, or 0 if it costs nothing, then submit again.`,
+    422,
+    { lines: open },
   );
 }
 
@@ -746,6 +771,7 @@ async function setStatus(client, { id, to, actor = {}, viaChain = false, proof =
     );
   }
   if (SUBMIT.has(to) && before.status === "REJECTED") await assertCorrectable(client, before);
+  if (SUBMIT.has(to)) await assertPriced(client, before);
   if (to === "APPROVE" || to === "REJECT") {
     // Decided only while it waits: one sent back is a draft again, and a draft
     // is submitted before anybody approves it.
