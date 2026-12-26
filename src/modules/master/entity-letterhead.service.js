@@ -92,7 +92,7 @@ function addressLines(entity, addresses = [], { countryName = null, language = "
     : null;
   return [
     join([a.line1, a.line2], ", "),
-    join([a.po_box, join([a.postal_code, a.city], " "), a.region, country], ", "),
+    join([poBoxLine(a.po_box, language), join([a.postal_code, a.city], " "), a.region, country], ", "),
   ].filter(Boolean);
 }
 

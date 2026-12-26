@@ -153,7 +153,7 @@ describe("composition — the content is derived, never typed", () => {
       ],
     }, "en");
     expect(textOf(byId(c.header, "address")))
-      .toBe("1030, Avenue Douala Manga Bell, Bali | BP 5120, Douala, CM");
+      .toBe("1030, Avenue Douala Manga Bell, Bali | Douala, CM");
     expect(textOf(byId(c.header, "address"))).not.toContain("Old free-text");
   });
 

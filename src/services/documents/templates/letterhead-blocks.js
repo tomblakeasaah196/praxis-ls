@@ -119,8 +119,9 @@ const CATALOGUE = [
     toggle: ["show_registered_address"],
     // The BLOCK shape (street, then PO box + postcode + city + country), not the
     // comma-joined line — `entity-letterhead.service` owns both and this is the
-    // one somebody would write on an envelope.
-    derive: (b) => lines(b.entity.address_lines),
+    // one somebody would write on an envelope. The box is left to its own line
+    // below while that one prints (`office_lines`).
+    derive: (b) => lines(b.office_lines),
     /*
      * The legacy free-text `corporate_entity.address` column, split on the
      * tenant's own line breaks.
@@ -683,13 +684,24 @@ function compose(input = {}, lang) {
   // payment block and the address line are each a non-trivial precedence walk
   // and neither should run per block.
   const poBoxRaw = lh.poBox ? lh.poBox(entity, addresses, config) : (entity.po_box || null);
+  const poBoxLine = lh.poBoxLine(poBoxRaw, language);
+  /*
+   * The box has a line of its own (meeting 5). While that line prints, the
+   * address leaves the box out, or the letterhead says it twice: "BP 5120,
+   * Douala, Cameroun" and, under it, "BP 5120". With the line switched off, the
+   * address says it, so a box on file is never lost.
+   */
+  const boxShown = Boolean(poBoxLine) && !BY_ID.get("po_box").toggle.every((t) => config[t] === false)
+    && ZONES.some((zone) => mergeLayout(zone, input.layout).some((p) => p.id === "po_box" && p.visible));
+  const withoutBox = (l) => (l === poBoxLine ? "" : l.startsWith(`${poBoxLine}, `) ? l.slice(poBoxLine.length + 2) : l);
   const bundle = {
     entity,
     config,
     language,
     logo_url: input.logo_url || entity.logo_light_ref || null,
     address_line: lh.registeredAddress(entity, addresses, config),
-    po_box_line: lh.poBoxLine(poBoxRaw, language),
+    office_lines: boxShown ? entity.address_lines.map(withoutBox).filter(Boolean) : entity.address_lines,
+    po_box_line: poBoxLine,
     establishment_line: lh.establishmentLine(lh.issuingEstablishment(input.establishments || [])),
     payment: lh.paymentBlock(entity, input.treasuryAccounts || []),
     doc: input.doc || {},
