@@ -21,6 +21,8 @@ const vault = require("../../vault/document_vault/document_vault.service");
 const papers = require("./employees.papers.service");
 // The first day and the last one: Pending until the start date, End Employment.
 const lifecycle = require("./employees.lifecycle");
+// The name on the staff file is the name on the person's login (D15).
+const { takeNames } = require("../../security/app_user/app_user.from_employee");
 const { atomically } = require("../../../shared/db/tx");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
@@ -184,6 +186,9 @@ async function update(client, { id, patch, mergeBank = false, actor = {} }) {
   let row = Object.keys(rest).length ? await repo.update(client, id, rest) : before;
   const moved = asked !== before.status ? asked
     : rest.hired_on ? lifecycle.statusOnStartDate(before, rest.hired_on, await lifecycle.localToday(client)) : null;
+  // The name is the login's name too, in Users and in chat (D15). The email is
+  // not: a new work email waits for an administrator on Users (PPL-02).
+  if (rest.full_name !== undefined) await takeNames(client, { employeeId: id, actor });
   if (moved) row = await setStatus(client, { id, status: moved, terminated_on, termination_reason, actor });
   await emitEvent(client, { eventTypeKey: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });
   await audit(client, { actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(id), before, after: row });

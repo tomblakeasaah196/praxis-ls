@@ -39,6 +39,7 @@ import {
 } from "./shared";
 import { useCan } from "@/lib/route-access";
 import { PersonPage } from "./person-access";
+import { WorkEmailDialog } from "./work-email";
 import { RoleChips, sameRoles } from "./role-chips";
 import { useAuth } from "@/app/auth/auth-context";
 
@@ -135,6 +136,16 @@ function UserForm({
   // on screen, which reads as a bug unless somebody says so: see `envNote`.
   const employees = useList<EmployeeOption>("/users/employees");
   const inSandbox = tokenStore.getEnv() !== "live";
+  // D15: linked to an employee record, a login carries the record's name, and
+  // moves only to the record's work email (confirmed from its row, not typed
+  // here). The server holds both; the form shows them as read, with where to go.
+  const sameRecord = editing && employeeId === (user?.employee_id || "");
+  const picked = (employees.rows || []).find((e) => e.employee_id === employeeId);
+  const recordName = employeeId
+    ? picked?.full_name?.trim() || (sameRecord ? user?.employee_name : seed?.full_name) || null
+    : null;
+  const shownName = recordName || fullName;
+  const emailFromRecord = Boolean(sameRecord && employeeId && user?.work_email);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   // The account exists but its invitation did not go (filmed 16/12/2026): the
@@ -156,7 +167,7 @@ function UserForm({
         await tenant(`/users/${user.user_id}`, {
           method: "PATCH",
           body: {
-            full_name: fullName,
+            full_name: shownName,
             email,
             username: username || null,
             employee_id: employeeId || null,
@@ -181,7 +192,7 @@ function UserForm({
             method: "POST",
             body: {
               email,
-              full_name: fullName,
+              full_name: shownName,
               // Exactly one of the two reaches the API. Sending both would let
               // a typed password ride along with an invitation and quietly
               // become a second, unknown way in.
@@ -240,19 +251,28 @@ function UserForm({
     >
       <form className="space-y-4" onSubmit={submit}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tr("Full Name")} required>
+          <Field
+            label={tr("Full Name")}
+            required
+            about={recordName ? tr("It comes from their employee record. Change it there, in People & HR, and it changes here.") : undefined}
+          >
             <Input
-              value={fullName}
+              value={shownName}
+              disabled={Boolean(recordName)}
               onChange={(e) => setFullName(e.target.value)}
               // @french:keep a sample name
               placeholder="Amina Ndoumbe"
             />
           </Field>
-          <Field label={tr("Email")} required>
+          <Field
+            label={tr("Email")}
+            required
+            about={emailFromRecord ? tr("They sign in with it. A new one is written as the work email on their employee record, then confirmed on their row in Users.") : undefined}
+          >
             <Input
               type="email"
               value={email}
-              disabled={ceoLocked}
+              disabled={ceoLocked || emailFromRecord}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="amina@tenant.cm"
             />
@@ -305,9 +325,10 @@ function UserForm({
               onChange={(emp) => {
                 setEmployeeId(emp ? emp.employee_id : "");
                 if (!emp) return;
-                // Only fills what is empty. Overwriting a name or an address
-                // somebody typed, because they then linked a record, is how a
-                // deliberate correction gets silently undone.
+                // The name shown is the record's from here on (D15). The one
+                // typed is kept, for when the link is taken off again. The
+                // address only fills an empty box: overwriting one somebody
+                // typed is how a deliberate correction gets silently undone.
                 if (!fullName.trim()) setFullName(emp.full_name || "");
                 if (!email.trim())
                   setEmail(emp.email || emp.personal_email || "");
@@ -412,7 +433,7 @@ function UserForm({
             disabled={
               busy ||
               !email ||
-              !fullName ||
+              !shownName ||
               // Only when a password is actually being TYPED. This used to read
               // `!editing && password.length < 8`, which is true for every
               // invitation as well — the field is hidden on that path and the
@@ -536,6 +557,7 @@ export function UsersPage() {
     seed?: ProvisionSeed | null;
   } | null>(null);
   const [pwTarget, setPwTarget] = React.useState<User | null>(null);
+  const [mailTarget, setMailTarget] = React.useState<User | null>(null);
   const [inviting, setInviting] = React.useState<string | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
 
@@ -682,8 +704,9 @@ export function UsersPage() {
       return p;
     });
   const list = (archivedView ? archivedQ.rows || [] : all).filter((u) => {
-    if (!archivedView && filter !== "ALL" && String(u.status || "").toUpperCase() !== filter)
-      return false;
+    if (filter === "NEW_EMAIL") {
+      if (!u.new_work_email) return false;
+    } else if (!archivedView && filter !== "ALL" && String(u.status || "").toUpperCase() !== filter) return false;
     const hay = `${u.full_name} ${u.email} ${u.username || ""}`.toLowerCase();
     return !q.trim() || hay.includes(q.trim().toLowerCase());
   });
@@ -700,7 +723,11 @@ export function UsersPage() {
       key: "email",
       label: tr("Email"),
       render: (r) => (
-        <span className="num text-muted-foreground">{r.email}</span>
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="num text-muted-foreground">{r.email}</span>
+          {/* What HR wrote since, beside the address it has not replaced (PPL-02). */}
+          {!r.archived_at && r.new_work_email && <Pill tone="warn">{tr("Work Email Changed")}</Pill>}
+        </span>
       ),
     },
     {
@@ -748,6 +775,11 @@ export function UsersPage() {
             )
           ) : (
             <>
+              {r.new_work_email && can("edit") && !(r.is_ceo && !shellAccess.isCeo) && (
+                <Button size="sm" onClick={() => setMailTarget(r)}>
+                  {tr("Confirm New Email")}
+                </Button>
+              )}
               {can("edit") && !(r.is_ceo && !shellAccess.isCeo) && (
                 <Button size="sm" variant="outline" onClick={() => setForm({ user: r })}>
                   {tr("Edit")}
@@ -787,6 +819,8 @@ export function UsersPage() {
     (u) => String(u.status || "").toUpperCase() === "ACTIVE",
   ).length;
   const twofa = all.filter((u) => u.is_2fa_enabled).length;
+  // Offered while somebody is waiting for an answer, and until it is left.
+  const newEmails = all.filter((u) => u.new_work_email).length;
 
   if (openUserId) {
     return (
@@ -796,6 +830,7 @@ export function UsersPage() {
         roles={rolesQ.rows || []}
         people={all}
         onBack={() => openUser(null)}
+        onChanged={reload}
       />
     );
   }
@@ -852,6 +887,18 @@ export function UsersPage() {
               {trc(k === "ALL" ? "All" : k.charAt(0) + k.slice(1).toLowerCase(), "count")}
             </button>
           ))}
+          {(newEmails > 0 || filter === "NEW_EMAIL") && (
+            <button
+              onClick={() => setFilter("NEW_EMAIL")}
+              className={
+                filter === "NEW_EMAIL"
+                  ? "rounded-full border border-transparent bg-primary px-3.5 py-1.5 text-sm font-semibold text-primary-foreground shadow-sm"
+                  : "rounded-full border border-border px-3.5 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+              }
+            >
+              {tr("Work Email Changed")} <span className="num">{num(newEmails)}</span>
+            </button>
+          )}
         </div>
         <Input
           value={q}
@@ -879,6 +926,14 @@ export function UsersPage() {
           seed={form.seed}
           roles={rolesQ.rows || []}
           onClose={() => setForm(null)}
+          onSaved={reload}
+        />
+      )}
+      {mailTarget && (
+        <WorkEmailDialog
+          // As the list has it now: HR may have written another one meanwhile.
+          user={all.find((u) => u.user_id === mailTarget.user_id && u.new_work_email) || mailTarget}
+          onClose={() => setMailTarget(null)}
           onSaved={reload}
         />
       )}

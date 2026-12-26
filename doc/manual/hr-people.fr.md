@@ -145,6 +145,11 @@ vous n'en donnez pas une.
 De nouvelles **Working Hours** (« Heures ouvrées ») comptent dès aujourd'hui : les jours déjà arrêtés ne
 changent pas. Une personne sans heures enregistrées est attendue à l'ouverture de votre société.
 
+Le nom change aussi dans Users (« Utilisateurs ») et dans la messagerie. Un nouvel **Work Email** (« E-mail
+professionnel ») ne change pas la connexion tant qu'un administrateur ne l'a pas confirmé
+([Changer le nom ou l'e-mail d'une personne](#ctl-user-email)) : d'ici là, la fiche indique l'adresse avec
+laquelle la connexion se fait encore.
+
 Si votre rôle ne voit pas les salaires, le formulaire le dit et laisse la rémunération telle quelle. Le
 statut se change avec les boutons de la fiche, pas ici.
 

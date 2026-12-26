@@ -24,6 +24,7 @@ const create = asyncHandler(async (req, res) => res.status(201).json({ data: awa
 /** Re-send an activation link — the invitation expired, or the first one bounced. */
 const resendInvite = asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => service.issueInvite(c, { userId: req.params.id, origin: linkOrigin(req), actor: actor(req) })) }));
 const update = asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => service.updateUser(c, { id: req.params.id, patch: req.body, actor: actor(req) })) }));
+const decideWorkEmail = asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => service.decideWorkEmail(c, { id: req.params.id, email: req.body.email, use: req.body.use, actor: actor(req) })) }));
 const getAccess = asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => accessService.getAccess(c, req.params.id)) }));
 const setExtras = asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => accessService.setExtras(c, { userId: req.params.id, data: req.body, actor: actor(req) })) }));
 const copyAccess = asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => accessService.copyAccess(c, { userId: req.params.id, data: req.body, actor: actor(req) })) }));
@@ -265,7 +266,7 @@ const resetMfa = asyncHandler(async (req, res) => {
 
 module.exports = {
   resendInvite,
-  list, get, linkableEmployees, create, update, setPassword, setStatus, remove, restore, getSignature, setSignature,
+  list, get, linkableEmployees, create, update, decideWorkEmail, setPassword, setStatus, remove, restore, getSignature, setSignature,
   getAccess, setExtras, copyAccess,
   pinStatus, pinSet, pinRemove, pinLogin, device,
   pinRegisterLegacy, pinDevicesLegacy, pinRevokeLegacy,

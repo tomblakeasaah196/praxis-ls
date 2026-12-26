@@ -13499,6 +13499,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/users/:id/work-email": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/v/:code/check": {
       "auth": false,
       "rbac": false,
