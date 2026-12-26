@@ -150,7 +150,8 @@ each block knows its height from the sizes in `M` and the width of the words in 
 block prints, compare with a real print:
 
 ```
-node scripts/dev/measure-instrument.js            # DOC=, LANG_DOC=, CASES=, SWEEP=
+DOC=ALL node scripts/dev/measure-instrument.js    # every paper, from its own example
+node scripts/dev/measure-instrument.js            # one of them growing: DOC=, LANG_DOC=, CASES=, SWEEP=
 node scripts/dev/measure-costing.js
 ```
 
