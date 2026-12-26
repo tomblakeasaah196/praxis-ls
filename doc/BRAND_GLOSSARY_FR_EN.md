@@ -21,6 +21,16 @@ French, and the gate that checks it. This file is only the words.
 > _Test_ and _Live_. The lines below were corrected to match, and
 > `npm run check:french` refuses the old ones it can tell apart (the list is
 > `SETTLED` in `scripts/check-french.js`).
+>
+> **Amended 2026-12-26, owner decision.** That holds for the words it names,
+> and for no other. For everything else, THE RULE:
+>
+> **A French word is not right because it is already in the app, in this
+> glossary, in a guide or in somebody's notes. It is right when it says what is
+> really under it.** So open the screen, read the lines under the name, and ask
+> whether an accountant or a transit agent in Cameroon would expect them there.
+> Where the same English word stands for two things, each gets its own French
+> (`trc()`, TRANSLATION_GUIDE). Where one thing has two names, one of them goes.
 
 ---
 
@@ -109,7 +119,9 @@ _dossier_ and should use it **more** than it currently does.
 | Credit note                        | Avoir                                  | not _note de crédit_                              |
 | VAT                                | **TVA**                                |                                                   |
 | Withholding tax                    | Retenue à la source                    |                                                   |
-| Fixed assets                       | Immobilisations                        |                                                   |
+| Fixed assets                       | Immobilisations                        | the register of trucks, machines and software     |
+| Asset (the kind of a line)         | **Actif**                              | money that comes back: a caution, a deposit. Never _immobilisation_ there |
+| Financial Dictionary               | **Catalogue des frais**                | one item is a _ligne du catalogue_, never a _rubrique_: a _rubrique client_ is the heading the client reads |
 | Depreciation                       | Amortissement                          |                                                   |
 | Disbursement (forwarder's advance) | **Débours**                            | precise and industry-standard                     |
 | Imprest / petty-cash float         | **Régie d'avance**                     | already used in the PRD                           |
@@ -122,7 +134,7 @@ _dossier_ and should use it **more** than it currently does.
 | Audit trail                        | **Journal d'audit**                    | never _piste d'audit_                             |
 | Segregation of duties              | Séparation des tâches                  |                                                   |
 | Approval chain / workflow          | **Circuit d'approbation**              | its parts are _étapes_                            |
-| Rate                               | **Tarif** · **taux**                   | _tarif_ for a price in francs, _taux_ for a percentage or an exchange rate; the screen Expense Rates keeps its name, _Taux de frais_ |
+| Rate                               | **Tarif** · **taux**                   | _tarif_ for a price in francs, _taux_ for a percentage or an exchange rate |
 | Charge                             | Frais · ligne de frais                 | _frais_ has no singular: never _un frais_         |
 | Signing or validation authority    | Habilitation                           | what a person may sign or approve; not a screen permission |
 | Cash request                       | Demande de fonds                       |                                                   |
@@ -142,6 +154,8 @@ _dossier_ and should use it **more** than it currently does.
 | Corporate entity            | Entité juridique · entité         | the full name on a menu or a title, _entité_ after                      |
 | User                        | Utilisateur                       |                                                                         |
 | Role                        | Rôle                              |                                                                         |
+| Management (the role)       | **Comité de direction**           | beside _DG / Direction générale_, which is one person                   |
+| Department                  | **Département**                   | never _service_, which is what the company sells                        |
 | Permissions                 | **Permissions**                   | in a sentence: _vous n'avez pas l'autorisation de…_                     |
 | Record                      | Fiche                             | _enregistrement_ for a row nobody opens                                 |
 | Delete · Remove · Withdraw  | Supprimer · Retirer · Retirer     | _retirer_ keeps the thing, _supprimer_ does not                         |
