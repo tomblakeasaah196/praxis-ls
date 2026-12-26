@@ -153,6 +153,32 @@ describe("canonical payload — the hashed contract", () => {
     });
   });
 
+  describe("money received in advance, version 2 (26/12/2026)", () => {
+    /* It prints as the receipt it is, with the number it took. Pinned like every
+     * other digest: a change here is a new version, never a new expected value. */
+    const V2 = {
+      number: "AVN-2026-0007", date: "2026-07-27", file_ref: "SBX-2026-0001", currency: null,
+      party: { name: "Client Exemple SARL", lines: ["NIU: P0123456789A", "RCCM: RC/DLA/2020/B/1234"] }, amount: 500000.004,
+    };
+    const V2_DIGEST = "1f6d45d9524e85d5754200e3d30b13a3bf3da0ffc34c7ae90e1c8365e329e388";
+
+    test("hashes to its pinned digest, and a NEW signature is made under it", () => {
+      expect(canonical.hash("PROFORMA_ADVANCE", V2, 2)).toBe(V2_DIGEST);
+      expect(canonical.build("PROFORMA_ADVANCE", V2)).toMatchObject({ version: 2, hash: V2_DIGEST });
+    });
+
+    test("another amount is an amendment; what was applied to invoices since is not", () => {
+      expect(canonical.hash("PROFORMA_ADVANCE", { ...V2, amount: 500001 }, 2)).not.toBe(V2_DIGEST);
+      expect(canonical.hash("PROFORMA_ADVANCE", { ...V2, applied: 200000 }, 2)).toBe(V2_DIGEST);
+    });
+
+    test("one signed before it reads what it covered then, beside what the paper says now", () => {
+      const { number, party, lines, ...rest } = fixtures.PROFORMA_ADVANCE;
+      const now = { ...rest, ...V2, date: rest.date, currency: rest.currency, signed_before: { number, party, lines } };
+      expect(canonical.hash("PROFORMA_ADVANCE", now, 1)).toBe(GOLDEN.PROFORMA_ADVANCE);
+    });
+  });
+
   test("an advance agreement's schedule is part of the attestation, its status is not", () => {
     // Restating the instalment afterwards must invalidate the employee's
     // signature; HR approving the request must not.
