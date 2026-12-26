@@ -2047,7 +2047,7 @@
         "filter analytics",
         "drill down to tasks"
       ],
-      "title_fr": "Suivi des tâches",
+      "title_fr": "Statistiques des tâches",
       "synonyms": ["analyses"]
     },
     {
@@ -3488,7 +3488,7 @@
       "source": "client/src/features/masterdata/party-360.tsx",
       "value": "Financial",
       "title": "Financial",
-      "title_fr": "Finances",
+      "title_fr": "Factures",
       "record_types": [
         "client",
         "supplier"

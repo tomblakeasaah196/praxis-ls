@@ -187,7 +187,7 @@ _dossier_ and should use it **more** than it currently does.
 | Leave (the screen)         | **Congés et missions**            |                                                                  |
 | General enquiries          | **Demandes de contact**           | what came through the website                                    |
 | Success stories            | **Réalisations**                  | in the app; the website keeps its own words                      |
-| Analytics (My Workspace)   | **Suivi des tâches**              |                                                                  |
+| Analytics (My Workspace)   | **Statistiques des tâches**       |                                                                  |
 | Support & Feedback         | **Assistance et suggestions**     | one item is a _ticket_                                           |
 | Line manager               | Responsable hiérarchique          |                                                                  |
 | Staff                      | Personnel                         | one person is _un employé_                                       |

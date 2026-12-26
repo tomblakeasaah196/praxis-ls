@@ -282,7 +282,7 @@ lignes qu'un devis ou un chiffrage de ce service propose en premier.
 | **Code** | Le code de la ligne. Appuyez dessus pour ouvrir la ligne dans le catalogue des frais |
 | **Label** (« Libellé ») | Le nom de la ligne |
 | **Core** (« Habituel ») | Coché pour une ligne que porte chaque devis de ce service ; décoché pour un supplément |
-| **Category** (« Catégorie »), **Shipping Line** (« Compagnie maritime »), **Default Price** (« Prix par défaut »), **Currency** (« Devise ») | La catégorie de la ligne, son transporteur, son tarif standard et sa devise |
+| **Category** (« Catégorie »), **Shipping Line** (« Compagnie maritime »), **Default Price** (« Tarif standard »), **Currency** (« Devise ») | La catégorie de la ligne, son transporteur, son tarif standard et sa devise |
 | **State** (« État ») | Si la ligne est active |
 
 {needs="MOD-79 edit"} Pour ajouter une ligne, cherchez-la sous **Add a Line to This Service** (« Ajouter une

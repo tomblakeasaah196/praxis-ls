@@ -242,6 +242,9 @@ describe("the templates in French", () => {
     ws.getCell(2, at("direction")).value = "Chiffre d'affaires";
     const revenue = await dict.parseUpload(Buffer.from(await wb.xlsx.writeBuffer()));
     expect(revenue.rows[0]).toMatchObject({ direction: "REVENUE" });
+    ws.getCell(1, at("default_price")).value = "Prix par défaut";
+    ws.getCell(2, at("default_price")).value = 250000;
+    expect(Number((await dict.parseUpload(Buffer.from(await wb.xlsx.writeBuffer()))).rows[0].default_price)).toBe(250000);
   });
 
   it("the rejected rows come back in French words, a wrong one as it was typed, and read back as codes", async () => {

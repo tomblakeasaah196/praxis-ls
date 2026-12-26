@@ -70,7 +70,7 @@ STRINGS = {
   "Français": "Français", "Default currency": "Devise par défaut",
   "Payroll country": "Pays de paie", "PEP": "PPE", "Nothing yet": "Rien pour l'instant",
   "Current rate": "Taux actuel", "Effective from": "Effectif à partir du",
-  "Carrier": "Transporteur", "Direction": "Direction", "Default price": "Prix par défaut",
+  "Carrier": "Transporteur", "Direction": "Direction", "Default price": "Tarif standard",
   "Tier": "Palier", "Purchase orders": "Bons de commande", "Identity": "Identité",
   "No detail form yet": "Pas encore de formulaire de détail", "Origin": "Origine",
   "Cadence": "Fréquence", "Delivery notes": "Bordereaux de livraison",

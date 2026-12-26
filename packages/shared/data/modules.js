@@ -44,7 +44,7 @@ const MODULE_NAMES = {
     ["Control Tower & My Workspace", "Tour de contrôle et Mon espace de travail"],
     [
       "The home page with its figures, and My Workspace: Today, Tasks, Calendar and Analytics.",
-      "La page d'accueil et ses chiffres, et Mon espace de travail : Aujourd'hui, Tâches, Calendrier et Suivi des tâches.",
+      "La page d'accueil et ses chiffres, et Mon espace de travail : Aujourd'hui, Tâches, Calendrier et Statistiques des tâches.",
     ],
   ),
   "MOD-74": M(

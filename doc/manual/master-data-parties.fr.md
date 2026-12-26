@@ -162,7 +162,7 @@ argent, ses documents et ses interlocuteurs, et ses affaires en cours avec vous.
 | L'enveloppe | Rédige un e-mail à son intention, quand il a une adresse e-mail |
 | **Edit** (« Modifier ») | Ouvre le formulaire de ses informations |
 | Le ⋮ (**Client Actions** (« Actions sur le client ») ou **Supplier Actions** (« Actions sur le fournisseur »)) | Tout ce que vous pouvez faire d'autre sur cette fiche ([Les actions sur un client ou un fournisseur](#mdp-lifecycle)) |
-| Les chiffres | Pour un client : **Outstanding** (« Reste dû »), **Overdue** (« En retard »), **Credit Available** (« Crédit restant »), **YTD Revenue** (« Chiffre d'affaires de l'année ») et **Files in Progress** (« Dossiers en cours »). Pour un fournisseur : **Payables** (« Dettes fournisseurs »), **Overdue**, **YTD Spend** (« Dépenses de l'année ») et **Open POs** (« Bons de commande ouverts ») |
+| Les chiffres | Pour un client : **Outstanding** (« Reste dû »), **Overdue** (« En retard »), **Credit Available** (« Crédit disponible »), **YTD Revenue** (« Chiffre d'affaires de l'année ») et **Files in Progress** (« Dossiers en cours »). Pour un fournisseur : **Payables** (« Dettes fournisseurs »), **Overdue**, **YTD Spend** (« Dépenses de l'année ») et **Open POs** (« Bons de commande ouverts ») |
 
 Sous les chiffres se trouvent ses onglets. Un nombre à côté d'un onglet indique combien d'éléments il
 contient.
@@ -178,7 +178,7 @@ contient.
 | **Owners** (« Bénéficiaires effectifs ») | Ses bénéficiaires effectifs |
 | **Operations** (« Dossiers ») | Ses dossiers d'opérations, avec leur statut, leur jalon et leur valeur (clients seulement) |
 | **Quote Requests** (« Demandes de devis ») | Toutes les demandes de devis qu'il a faites (clients seulement) |
-| **Financial** (« Finances ») | Ses factures ou, pour un fournisseur, ses factures fournisseur, avec leur statut, leur échéance et leur total |
+| **Financial** (« Factures ») | Ses factures ou, pour un fournisseur, ses factures fournisseur, avec leur statut, leur échéance et leur total |
 | **Portal** (« Accès portail ») | Qui, chez le client, peut se connecter à votre portail client, ce que vous lui avez demandé et les paiements qu'il a signalés (clients seulement, quand votre entreprise dispose du portail) |
 | **Messages** | Ce que le client a écrit depuis le portail (clients seulement) |
 
@@ -467,7 +467,7 @@ actions. Ce qui diffère, c'est ce dont un fournisseur a besoin pour que vous pu
 
 La page d'un fournisseur comporte **Overview** (« Vue d'ensemble »), **Documents**, **Contacts**,
 **Addresses** (« Adresses »), **Banks** (« Banques »), **Registrations** (« Identifiants légaux »), **Owners** (« Bénéficiaires effectifs ») et
-**Financial** (« Finances »). Ses chiffres sont **Payables** (« Dettes fournisseurs »), **Overdue** (« En retard »), **YTD
+**Financial** (« Factures »). Ses chiffres sont **Payables** (« Dettes fournisseurs »), **Overdue** (« En retard »), **YTD
 Spend** (« Dépenses de l'année ») et **Open POs** (« Bons de commande ouverts »), et son **Overview** ajoute
 **AVL Scorecard** (« Fiche d'évaluation du fournisseur ») et **Supplier Terms** (« Conditions fournisseur »).
 

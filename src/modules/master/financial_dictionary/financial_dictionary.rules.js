@@ -347,7 +347,7 @@ const IMPORT_COLUMNS = [
   { key: "service_type_keys", header: "Service keys (comma)", fr: { header: "Clés de service (séparées par une virgule)", width: 42 }, width: 26 },
   { key: "tier", header: "Tier", fr: { header: "Palier", words: { BASIC: "Basique", ADVANCED: "Avancé", FULL: "Complet" } }, width: 12, enum: TIERS },
   { key: "unit_of_measure", header: "Unit", fr: { header: "Unité" }, width: 16, ref: "UNIT" },
-  { key: "default_price", header: "Default price", fr: { header: "Prix par défaut", width: 16 }, width: 14, number: true },
+  { key: "default_price", header: "Default price", fr: { header: "Tarif standard", width: 16 }, aliases: ["Prix par défaut"], width: 14, number: true },
   { key: "currency", header: "Currency", fr: { header: "Devise" }, width: 10 },
   { key: "is_billable", header: "Billable (Y/N)", fr: { header: "Facturable (O/N)", width: 18 }, width: 14, bool: true },
   { key: "provider_kind", header: "Provider kind", fr: { header: "Type de prestataire", width: 22 }, width: 20, ref: "PROVIDER_KIND" },

@@ -35,7 +35,7 @@ appuyez sur **Monitor** dans la barre du bas, puis sur le domaine voulu
 2. Appuyez sur **My Workspace** (« Mon espace de travail ») dans la ligne en dessous. Il s'ouvre sur
    [Aujourd'hui](#ws-today).
 3. Appuyez sur un onglet pour changer de section : **Today** (« Aujourd'hui »), **Tasks**
-   (« Tâches »), **Calendar** (« Calendrier »), **My Notes** (« Mes notes »), **Analytics** (« Suivi des tâches »),
+   (« Tâches »), **Calendar** (« Calendrier »), **My Notes** (« Mes notes »), **Analytics** (« Statistiques des tâches »),
    **My Requests** (« Mes demandes »), **My HR** (« Mon dossier RH »), **My Signature** (« Ma signature »), **Notifications**, **My Appearance**
    (« Mon apparence ») ou **My Security** (« Ma sécurité »). Sur un téléphone, les onglets sont en haut de
    la page : faites-les glisser sur le côté pour les voir tous.
@@ -1279,7 +1279,7 @@ Personne ne les lit entre-temps.
 - [My Workspace · Tasks](/workspace/tasks), pour un travail avec une échéance ou que quelqu'un d'autre doit voir
 - [My Workspace · Calendar](/workspace/calendar), pour les réunions dont parlent vos notes
 
-## Suivi des tâches {#ws-analytics screen=/workspace/analytics}
+## Statistiques des tâches {#ws-analytics screen=/workspace/analytics}
 
 Analytics compte le travail sur vos tâches : ce qui est ouvert, ce qui est en retard, combien de temps prennent
 les choses et ce qui attend autre chose. Chaque chiffre compte les mêmes tâches que celles listées dans
