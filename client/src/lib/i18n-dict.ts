@@ -39217,7 +39217,7 @@ export const fr: Dict = {
     "We Owe": "Nous devons",
     "active loans": "emprunts en cours",
     "Owed to Us": "On nous doit",
-    "repayment requests": "demandes de remboursement",
+    "repayment requests": "demandes",
     "Next Instalment": "Prochaine échéance",
     "Nothing due": "Rien à payer",
     "Loans in these currencies have no rate today and are left out of We Owe": "Les emprunts dans ces devises n'ont pas de taux aujourd'hui et sont exclus de Nous devons",
