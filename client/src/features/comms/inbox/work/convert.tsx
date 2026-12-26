@@ -35,7 +35,8 @@ import { Callout } from "@/components/ui/callout";
 import { Select } from "@/components/ui/modal";
 import { LoadingRow, ErrorState } from "@/components/ui/states";
 import { reportActionError } from "@/lib/action-error";
-import { fieldLabel, percentFmt, smartCell } from "@/lib/format";
+import { columnLabel } from "@/lib/field-names";
+import { percentFmt, smartCell } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import { serverWords } from "@/lib/server-words";
 import { useCan } from "@/lib/route-access";
@@ -209,7 +210,7 @@ export function ConvertDialog({
                   .filter(([, v]) => v !== null && v !== undefined && v !== "")
                   .map(([k, v]) => (
                     <React.Fragment key={k}>
-                      <dt className="text-muted-foreground">{fieldLabel(k)}</dt>
+                      <dt className="text-muted-foreground">{columnLabel(k)}</dt>
                       <dd className="num text-right">{k === "source" ? tr("Email") : smartCell(v)}</dd>
                     </React.Fragment>
                   ))}

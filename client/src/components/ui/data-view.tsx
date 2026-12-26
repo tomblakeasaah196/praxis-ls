@@ -17,7 +17,7 @@
  *
  * The same finding notes that even the WORKING path was rough: report columns
  * were inferred with `Object.keys()` and printed raw, so headers read
- * `total_ttc` and `client_id`. Headers go through `fieldLabel` here.
+ * `total_ttc` and `client_id`. Headers go through `columnLabel` here.
  *
  * WHAT IT RENDERS
  *   array of objects  → a table, columns unioned across rows, headers humanised
@@ -40,7 +40,8 @@
  */
 import * as React from "react";
 import { cn } from "@/lib/cn";
-import { fieldLabel, smartCell } from "@/lib/format";
+import { columnLabel } from "@/lib/field-names";
+import { smartCell } from "@/lib/format";
 import { EmptyState } from "@/components/ui/states";
 import { tr } from "@/lib/i18n";
 
@@ -87,7 +88,7 @@ function bodyOf(data: unknown): React.JSX.Element | null {
                     scope="col"
                     className="px-3 py-2 text-left text-label font-medium text-muted-foreground"
                   >
-                    {fieldLabel(c)}
+                    {columnLabel(c)}
                   </th>
                 ))}
               </tr>
@@ -124,7 +125,7 @@ function bodyOf(data: unknown): React.JSX.Element | null {
             className="flex items-baseline justify-between gap-4 px-3 py-2"
           >
             <dt className="shrink-0 text-label text-muted-foreground">
-              {fieldLabel(k)}
+              {columnLabel(k)}
             </dt>
             <dd className="min-w-0 break-words text-right text-sm">
               {Array.isArray(v) && v.every(isRecord) && v.length ? (
