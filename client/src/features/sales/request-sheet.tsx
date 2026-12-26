@@ -17,6 +17,8 @@
  * ITS COSTING. "Costing ready" opens this sheet, so the sheet makes the
  * quotation from that costing (requestStep, the rule behind the lead's own
  * button). A blank one would leave the prices Operations worked out behind.
+ * While Operations price it, Sales can take the ask back, and an approver who
+ * sent the price back is said here: there is nothing to ask again.
  *
  * WON, AND NO FILE (E2E-42). A win opens the operations file whatever the client
  * typed. Two things can still stop it (the client is blocked, or nobody can say
@@ -42,7 +44,7 @@ import { AccessLink } from "@/components/ui/access-link";
 import { EntityPicker } from "@/components/entity-picker";
 import { ApiError } from "@/lib/api-client";
 import { channelLabel, serviceNameOf } from "@/lib/quote-request-api";
-import { isLive, statusLabel as costingAskLabel, statusTone as costingAskTone, type CostingRequest } from "@/lib/costing-request-api";
+import { askLabel, askTone, isLive, isSentBack, withdrawCostingRequest, type CostingRequest } from "@/lib/costing-request-api";
 import { quotationHref } from "@/lib/quotation-api";
 import { statusLabel as quotationStatusLabel } from "@/features/commercial/quotation-words";
 import { listDictRefs, type DictRef } from "@/lib/masterdata-api";
@@ -457,6 +459,26 @@ export function RequestSheet({
     }
   }
 
+  async function withdraw(asked: CostingRequest) {
+    const ok = await confirm({
+      title: tr("Withdraw the costing request?"),
+      body: tr("Operations are told to stop pricing it. What they already priced is kept, and you can ask again."),
+      confirmLabel: tr("Withdraw Request"),
+    });
+    if (!ok) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await withdrawCostingRequest(asked.costing_request_id);
+      toast.success(tr("Costing request withdrawn"));
+      changed();
+    } catch (e) {
+      setError(errMsg(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function openFile(entityId?: string) {
     if (!r) return;
     setBusy(true);
@@ -546,6 +568,11 @@ export function RequestSheet({
                 {tr("Open Costing")}
               </AccessLink>
             ) : null}
+            {ask && isLive(ask) && can("edit") ? (
+              <Button variant="outline" size="sm" onClick={() => void withdraw(ask)} disabled={busy}>
+                {tr("Withdraw Costing Request")}
+              </Button>
+            ) : null}
             {r.dossier_id ? (
               <AccessLink to={`/operations/files/${String(r.dossier_id)}`} className="btn-surface inline-flex h-9 items-center rounded-lg px-3 text-[13px] no-underline">
                 {tr("Open File")}
@@ -564,6 +591,11 @@ export function RequestSheet({
 
           {stage === "WON" && !r.dossier_id ? (
             <Callout tone="warn">{tr("This request is won, and its operations file is not open yet.")}</Callout>
+          ) : null}
+          {ask && isSentBack(ask) ? (
+            <Callout tone="info" title={tv("An approver sent the costing back on {{date}}", { date: dateFmt(ask.costing_sent_back_at) })}>
+              {tr("Operations are correcting it. The price comes to you once it is approved.")}
+            </Callout>
           ) : null}
           {error ? <ErrorState message={error} /> : null}
           <PortsToConfirm request={r} canEdit={can("edit")} onChanged={changed} />
@@ -589,7 +621,7 @@ export function RequestSheet({
             {ask ? (
               <Fact label={trc("Costing", "sheet")}>
                 <span className="flex flex-wrap items-center gap-2">
-                  <Pill tone={costingAskTone(ask.status)}>{costingAskLabel(ask.status)}</Pill>
+                  <Pill tone={askTone(ask)}>{askLabel(ask)}</Pill>
                   {isLive(ask) ? <DueDate at={ask.due_at} className="text-xs" /> : null}
                 </span>
               </Fact>
