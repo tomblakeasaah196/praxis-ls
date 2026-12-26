@@ -169,7 +169,7 @@ Sur un téléphone, les six flux de travail sont en bas de l'écran et **Search*
 La recherche trouve les pages, les onglets, les fiches (clients, dossiers, factures) et les actions, par
 exemple **New invoice** (« Nouvelle facture »). Elle ne montre que ce que vous pouvez ouvrir.
 
-![Rechercher des factures](shot:gs-search)
+![Rechercher les congés](shot:gs-search)
 
 1. Appuyez sur **Search** (« Rechercher ») en haut, ou utilisez `Ctrl+K` (`⌘K` sur Mac).
 2. Tapez quelques mots : le nom d'une page, le nom d'un client, un numéro de dossier. Les résultats sont
