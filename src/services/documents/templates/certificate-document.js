@@ -2,7 +2,8 @@
  * SIGNATURE_CERTIFICATE, on the approved design (priced-document.js;
  * doc/SIGNATURE_ENGINEERING_GUIDE.md §6.7): the evidence about a document that
  * was signed. Seven sections, in an order that is fixed, because a dispute asks
- * for each of them.
+ * for each of them. The evidence of a paper two people signed holds on one page:
+ * what says more about a fact stands under it, not in a box of its own.
  *
  *   whole hashes       a reader is meant to work them out again, so they print
  *                      whole; everywhere else a hash is cut short and says so
@@ -18,6 +19,7 @@ const s = require("./sheet");
 const p = require("./priced-document");
 const samples = require("./sample-records");
 const { TYPE_WORDS } = require("./document-facts");
+const { dayFirst } = require("../../../shared/date/day-first");
 const { METHOD_WORDS } = require("../../signatures/method-words");
 
 const { L, has } = s;
@@ -42,17 +44,29 @@ const EVENT = {
   "window.opened": L("Séance de signature ouverte", "Signing session opened"), "window.signed": L("Signé pendant la séance", "Signed in the session"),
   "window.closed": L("Séance de signature fermée", "Signing session closed"),
 };
-/** A code we have no words for reads as a sentence, never in capitals. */
+/** A code we have no words for reads as a sentence, never in capitals; words are left as they are. */
 const spoken = (code) => { const t = String(code || "").replace(/[._]+/g, " ").toLowerCase().trim(); return t.charAt(0).toUpperCase() + t.slice(1); };
 
-/** A moment, in the company's own time with the same moment in UTC under it. */
-const at = (label, stamp, opt = {}) => [label, stamp && stamp.utc ? stamp.local || stamp.utc : null, { ...opt, sub: stamp && stamp.local ? stamp.utc : null }];
-const hash = (label, value) => [label, value, { mono: true, span: 4 }];
+/** A moment, in the company's own time: `[the day and hour, its zone and the same moment in UTC]`. */
+function moment(stamp) {
+  const { local = "", utc = "" } = stamp || {};
+  const [, day, hour, zone] = /^(\S+) (\S+) (.+)$/.exec(local) || [];
+  const [, utcDay, utcHour] = /^(\S+) (\S+) UTC$/.exec(utc) || [];
+  if (!day || !utcDay) return [local || utc || null, null];
+  return [`${day} ${hour}`, `${zone} · ${dayFirst(utcDay) === day ? "" : `${dayFirst(utcDay)} `}${utcHour} UTC`];
+}
+const at = (label, stamp) => { const [when, zone] = moment(stamp); return [label, when, { sub: zone }]; };
+const under = (...lines) => lines.filter(has).join("\n") || null;
+const hash = (label, value, span = 4) => [label, value, { mono: true, span }];
 
 const build = p.paper(L("Certificat d'exécution", "Certificate of Completion"), (d, cfg) => {
   const say = (words, code) => (words[code] ? p.pick(words[code], cfg) : has(code) ? spoken(code) : null);
   const { document: doc = {}, chain = {}, verification: check, issuer } = d;
   const several = (label, list, cells) => (list || []).map((one, i) => s.facts(cells(one), { label: i ? null : label }));
+  const once = p.pick(L(
+    "Ce certificat est produit une seule fois, puis archivé : un nouvel exemplaire serait un fichier différent.",
+    "This certificate is produced once, then archived: another copy would be a different file.",
+  ), cfg);
   return [
     s.facts([
       [L("Type", "Type"), say(TYPE_WORDS, doc.doc_type)],
@@ -68,39 +82,34 @@ const build = p.paper(L("Certificat d'exécution", "Certificate of Completion"),
       { label: L("1b. Le document tel que signé", "1b. The Document as Signed") }) : null,
 
     ...several(L("2. Les parties", "2. The Parties"), d.parties, (one) => [
-      [say(KIND, one.party_kind) || L("Partie", "Party"), one.full_name, { span: 2, sub: one.party_role }],
-      [L("Adresse", "Address"), one.email, { span: 2, sub: one.source_words }],
-      [L("Saisie par", "Entered By"), one.override_by],
-      [L("Motif de la saisie", "Reason for Entering It"), one.override_reason, { span: 3 }],
-      [L("Statut", "Status"), say(STATUS, one.status)],
+      [say(KIND, one.party_kind) || L("Partie", "Party"), one.full_name, { sub: under(one.party_role, one.email, one.source_words) }],
       at(L("Envoyé", "Sent"), one.sent_at),
       at(L("Consulté", "Viewed"), one.viewed_at),
-      at(L("Réponse", "Answered"), one.settled_at),
+      [L("Statut", "Status"), say(STATUS, one.status), { sub: under(...moment(one.settled_at)) }],
+      [L("Adresse saisie par", "Address Entered By"), one.override_by],
+      [L("Motif de la saisie", "Reason for Entering It"), one.override_reason, { span: 3 }],
       [L("Motif du refus", "Reason for Declining"), one.decline_reason, { span: 4 }],
     ]),
 
     ...several(L("3. Les actes de signature", "3. The Signing Acts"), d.acts, (one) => [
-      [L("Signataire", "Signer"), one.signer_name, { span: 2, sub: one.signer_role }],
+      [L("Signataire", "Signer"), one.signer_name, { sub: one.signer_role }],
       [L("Pour", "On Behalf Of"), say(SIDE, one.party)],
       at(L("Signé", "Signed"), one.signed_at),
-      [L("Identité", "Identity"), one.identity_words, { span: 2 }],
-      [L("Preuve recueillie", "Evidence Collected"), say(METHOD_WORDS, one.assurance_level), { span: 2 }],
+      [L("Preuve recueillie", "Evidence Collected"), say(METHOD_WORDS, one.assurance_level), { sub: one.identity_words }],
       [L("Méthode choisie", "Method Chosen"), say(MARK, one.preset_code)],
-      [L("Motif", "Reason"), one.sign_reason],
+      [L("Motif", "Reason"), /^[A-Z][A-Z_]+$/.test(one.sign_reason || "") ? spoken(one.sign_reason) : one.sign_reason],
       [one.ip_masked ? L("Réseau (masqué)", "Network (Masked)") : L("Adresse IP", "IP Address"), one.ip, { mono: true }],
       [L("Appareil", "Device"), one.device],
-      hash(L("Empreinte signée", "Hash Signed"), one.content_hash),
+      hash(L("Empreinte signée", "Hash Signed"), one.content_hash, 3),
       [L("Code de vérification", "Verification Code"), one.verify_code, { mono: true }],
     ]),
 
     ...((d.challenges || []).length
       ? several(L("4. Preuve d'identité (codes envoyés par e-mail)", "4. Identity Proof (Emailed Codes)"), d.challenges, (one) => [
-        [L("Partie", "Party"), one.party_name, { span: 2 }],
-        [L("Envoyé à", "Sent To"), one.sent_to, { span: 2 }],
+        [L("Envoyé à", "Sent To"), one.sent_to, { sub: one.party_name }],
         at(L("Envoyé", "Sent"), one.sent_at),
         at(L("Vérifié", "Verified"), one.verified_at),
-        [L("Tentatives", "Attempts"), one.attempts],
-        [L("Renvois", "Sent Again"), one.resends],
+        [L("Tentatives", "Attempts"), one.attempts, { sub: has(one.resends) ? p.pick(L(`Renvois\u00a0: ${one.resends}`, `Sent again: ${one.resends}`), cfg) : null }],
         hash(L("Lié à l'empreinte", "Bound to Hash"), one.bound_to_content_hash),
       ])
       : [s.text(L("4. Preuve d'identité (codes envoyés par e-mail)", "4. Identity Proof (Emailed Codes)"), [
@@ -108,32 +117,25 @@ const build = p.paper(L("Certificat d'exécution", "Certificate of Completion"),
       ])]),
 
     s.table([
-      { key: "at", label: L("Horodatage", "Timestamp"), weight: 3 },
+      { key: "at", label: L("Horodatage", "Timestamp"), weight: 4 },
       { key: "event", label: L("Événement", "Event"), weight: 3 },
       { key: "by", label: L("Par", "By"), weight: 2 },
-      { key: "ref", label: L("Corrélation", "Correlation"), weight: 3, muted: true },
+      { key: "ref", label: L("Corrélation", "Correlation"), weight: 2.5, muted: true },
     ], (d.timeline || []).map((e) => ({
-      at: e.at && e.at.utc ? [e.at.local, e.at.utc].filter(has).join("\n") : "",
+      at: moment(e.at).filter(has).join(" "),
       event: say(EVENT, String(e.action || "").replace(/^document_signature\./, "")), by: e.actor, ref: e.request_id,
     })), { label: L("5. Journal des événements", "5. Event Timeline"), empty: L("Aucun événement", "No events") }),
 
     check ? s.facts([
       [L("Page de vérification", "Verification Page"), check.url, { mono: true, span: 3 }],
       [L("Code", "Code"), check.code, { mono: true }],
-      [L("Comment faire", "How"), check.instructions, { plain: true, span: 4 }],
-    ], { label: L("6. Vérification indépendante", "6. Independent Verification") }) : null,
+    ], { label: L("6. Vérification indépendante", "6. Independent Verification"), note: check.instructions }) : null,
 
     issuer ? s.facts([
-      [L("Raison sociale", "Legal Name"), issuer.legal_name, { span: 2 }],
+      [L("Raison sociale", "Legal Name"), issuer.legal_name, { span: 2, sub: issuer.address }],
       ["RCCM", issuer.rccm, { mono: true }],
       ["NIU", issuer.niu, { mono: true }],
-      [L("Adresse", "Address"), issuer.address, { span: 4 }],
-    ], { label: L("7. Émetteur", "7. Issuer") }) : null,
-
-    s.text(null, [{ text: p.pick(L(
-      "Ce certificat est produit une seule fois, puis archivé : un nouvel exemplaire serait un fichier différent.",
-      "This certificate is produced once, then archived: another copy would be a different file.",
-    ), cfg) }]),
+    ], { label: L("7. Émetteur", "7. Issuer"), note: once }) : s.text(null, [{ text: once }]),
   ];
 }, {
   number: (d) => String(d.request_id || "").slice(0, 8).toUpperCase(),

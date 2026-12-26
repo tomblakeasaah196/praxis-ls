@@ -28,7 +28,6 @@ function accentInk(accent) {
   return walkToContrast(accent, "#ffffff", 4.5, "darker");
 }
 
-// The empty-value marker in a table with no rows, not copy.
 const esc = (s) => String(s === null || s === undefined ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 /**

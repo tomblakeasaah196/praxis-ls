@@ -218,6 +218,30 @@ describe("§6.9 criterion 9 — the rendered document carries it all", () => {
     expect(body).toContain("A4B7-K92M-XQ1P");
   });
 
+  test("the evidence of a paper two people signed stands on one page, each moment in both zones", async () => {
+    for (const language of ["en", "fr"]) {
+      const d = await certificate.build(settings(), { ...INPUT, language });
+      expect(d.parties).toHaveLength(2);
+      const html = registry.get("SIGNATURE_CERTIFICATE").build(d, { language, show: { qr: true } }, INPUT.entity);
+      expect(html.split('class="sheet"')).toHaveLength(2);
+      expect(html).toMatch(/11\/03\/2026 10:14:02<\/div><div class="sub">(GMT|UTC)\+1 · 09:14:02 UTC/);
+    }
+  });
+
+  test("a moment whose day is not the same in UTC says that day too", () => {
+    const print = (local, utc) => registry.get("SIGNATURE_CERTIFICATE").build({ completed_at: { local, utc }, document: { doc_type: "QUOTATION" } }, { language: "en", show: {} }, {});
+    expect(print("12/03/2026 00:14:02 WAT", "2026-03-11 23:14:02 UTC")).toContain("WAT · 11/03/2026 23:14:02 UTC");
+    expect(print("", "2026-03-11 23:14:02 UTC")).toContain("2026-03-11 23:14:02 UTC");
+  });
+
+  test("the reason for signing is said in the company's words, never as its code", async () => {
+    const vocabulary = { query: async (sql) => ({ rows: /signature_reason/.test(sql) ? [{ reason_code: "GOODS_RECEIVED", label_en: "Goods received", label_fr: "Marchandise reçue", kind: "SIGN" }] : [] }) };
+    const signed = (sign_reason) => ({ ...INPUT, language: "fr", signatures: INPUT.signatures.map((s) => ({ ...s, sign_reason })) });
+    expect((await certificate.build(vocabulary, signed("GOODS_RECEIVED"))).acts[0].sign_reason).toBe("Marchandise reçue");
+    const unknown = await certificate.build(vocabulary, signed("CUSTOMS_CLEARED"));
+    expect(registry.get("SIGNATURE_CERTIFICATE").build(unknown, { language: "fr", show: {} }, INPUT.entity)).toContain("Customs cleared");
+  });
+
   test("it carries NO verification block of its own", async () => {
     // The certificate is not a signed document — it is the evidence ABOUT one
     // — and a QR resolving to the certificate itself would be a circle. It
