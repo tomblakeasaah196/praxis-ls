@@ -73,6 +73,7 @@ module.exports = async function signatureReminder(job) {
           tenantName: from.company,
           brand: from.brand,
           docNumber: from.number,
+          theirs: from.theirs,
           language,
           nudge: Number(row.reminder_count || 0) + 1,
         });
