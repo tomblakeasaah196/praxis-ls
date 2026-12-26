@@ -42,5 +42,6 @@ router.get("/:id/documents/:documentId", requirePermission(M, "view"), controlle
 router.post("/:id/approve", requirePermission(M, "view"), controller.approve);
 router.post("/:id/reject", requirePermission(M, "view"), controller.reject);
 router.post("/:id/return", requirePermission(M, "edit"), v.returnForCorrections, controller.returnForCorrections);
+router.post("/:id/emails", requirePermission(M, "edit"), controller.sendEmails);
 
 module.exports = { basePath: "/client-applications", feature: null, router };

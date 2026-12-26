@@ -44,7 +44,7 @@ const requestContext = require("../../config/request-context");
 const { logger } = require("../../config/logger");
 const storage = require("../../services/storage.service");
 const { audit, resolveActorId } = require("../../shared/events/emit");
-const { formalGreeting, opensWithGreeting } = require("../../shared/text/greeting");
+const { greetingTo, opensWithGreeting } = require("../../shared/text/greeting");
 const { kit } = require("../../shared/notifications/mail/format");
 const { systemMailHtml, systemMailText } = require("../../services/mail-layout");
 const { AppError } = require("../../utils/errors");
@@ -735,7 +735,7 @@ async function context(c, tenant) {
 
 /**
  * THE client email: the frame every email wears (services/mail-layout.js) in
- * the tenant's logo and colour, opened formally, with what happened, the one
+ * the tenant's logo and colour, opened by their first name, with what happened, the one
  * thing it is about, and a button back to the portal. Every email a client gets
  * from the portal is built here: the automatic notices and, since 14261, a team
  * message sent by hand ("Send by email"), which adds `body`, the message itself
@@ -744,10 +744,10 @@ async function context(c, tenant) {
  * `mail` is what `messageFor` (or the hand-sent message) has to say, as plain
  * text: the frame escapes every word of it.
  */
-function compose({ ctx, lang, mail, link, body = null }) {
+function compose({ ctx, lang, mail, link, body = null, name = null }) {
   const w = COPY[lang];
-  // Formal, unless the colleague's own message already greets (EML-01).
-  const greeting = opensWithGreeting(body) ? null : formalGreeting(lang);
+  // By name when we have it, unless the colleague's own message already greets.
+  const greeting = opensWithGreeting(body) ? null : greetingTo(lang, name);
   const said = body ? String(body).split(/\n{2,}/).map((p) => p.trim()) : [];
   const words = {
     lang,
@@ -899,7 +899,7 @@ async function deliver(c, { tenant, clientId, topic, thread = null, stage }) {
           await emailService.send(c, {
             to: person.email,
             subject: msg.subject || [msg.heading, msg.reference].filter(Boolean).join(" · "),
-            ...compose({ ctx, lang, mail: msg, link }),
+            ...compose({ ctx, lang, mail: msg, link, name: person.full_name }),
             purpose: "NOTIFICATIONS",
             moduleKey: MODULE,
             sendPoint: "portal.notify",
@@ -1077,7 +1077,7 @@ async function emailTeamMessage(c, { messageId, recipients = [], requestKey, act
       const sent = await emailService.send(c, {
         to: email,
         subject: w.subject(profile && profile.name ? profile.name : ctx.name, m.dossier_ref, ctx.name),
-        ...compose({ ctx, lang, mail, link, body: m.body || "" }),
+        ...compose({ ctx, lang, mail, link, body: m.body || "", name: person && person.full_name }),
         replyTo: m.author_email || undefined,
         attachments: attachments.length ? attachments : null,
         purpose: "NOTIFICATIONS",
