@@ -1,0 +1,142 @@
+"use strict";
+
+/**
+ * Whose turn it is on a signing request, on a real database (after SIG-09):
+ *
+ *   - a request that leaves nobody to ask is refused, and nothing is written;
+ *   - no link is ever sent to one of ours, wherever they stand in the order;
+ *   - once they have signed, whoever asked is told that the next link is due;
+ *   - a client who chose paper and opens the link again reads that they did,
+ *     and can still sign online: the copy is then no longer waited for.
+ *
+ * Runs only with DATABASE_URL pointing at a provisioned tenant; self-skips
+ * otherwise. Everything is rolled back.
+ */
+
+const crypto = require("crypto");
+
+const hasDb = !!process.env.DATABASE_URL;
+const d = hasDb ? describe : describe.skip;
+
+d("whose turn it is on a signing request", () => {
+  let pool;
+  let c;
+  let service;
+  let publicService;
+  let repo;
+  let canonical;
+  let hash;
+  let payload;
+  let version;
+  const codes = [];
+  const sender = crypto.randomUUID();
+  const colleague = crypto.randomUUID();
+  const order = crypto.randomUUID();
+  const REF = `transit_order:${order}`;
+
+  const ours = { party_kind: "ISSUER", source: "ON_FILE", source_ref: `app_user:${colleague}`, full_name: "Test Colleague", email: "colleague@example.test", language: "en" };
+  const client = { party_kind: "COUNTERPARTY", source: "ON_FILE", source_ref: "client", full_name: "Peter Example", email: "peter@example.test", language: "en" };
+  const ask = (parties) => service.create(c, { entityRef: REF, docType: "TRANSIT_ORDER", parties, actor: { user_id: sender }, language: "en" });
+  const codeOf = (p) => p.then(() => "OK", (e) => e.code);
+  const waiting = async (id) => (await service.list(c, { entityRef: REF })).find((r) => r.request_id === id).waiting_for;
+
+  /** The colleague signs on the document, as signInternal records it. */
+  async function colleagueSigns() {
+    const { rows: [otp] } = await c.query(
+      `INSERT INTO signature_otp (user_id, code_hash, sent_to, entity_ref, content_hash, expires_at, verified_at)
+       VALUES ($1, 'x', 'colleague@example.test', $2, $3, now() + interval '5 minutes', now()) RETURNING otp_id`,
+      [colleague, REF, hash],
+    );
+    const sigRepo = require("../../src/modules/vault/document_signature/document_signature.repo");
+    await sigRepo.insert(c, {
+      entity_ref: REF, doc_type: "TRANSIT_ORDER", payload_version: version, content_hash: hash, content_payload: JSON.stringify(payload),
+      assurance_level: "SES", visual_mark: "STAMP", preset_code: "STAMP", party: "INTERNAL", identity_source: "SESSION",
+      signer_user_id: colleague, signer_name: "Test Colleague", signer_email: "colleague@example.test",
+      verify_code: require("../../src/services/signatures/tokens").mintVerifyCode(), otp_challenge_id: otp.otp_id,
+    });
+    await service.settleOurs(c, { entityRef: REF, userId: colleague, contentHash: hash, actor: { user_id: colleague } });
+  }
+
+  beforeAll(async () => {
+    process.env.SIGNATURE_TOKEN_PEPPER = process.env.SIGNATURE_TOKEN_PEPPER || "p".repeat(40);
+    const { Pool } = require("pg");
+    pool = new Pool({ connectionString: process.env.DATABASE_URL });
+    c = await pool.connect();
+    await c.query("SET search_path TO live, public");
+    canonical = require("../../src/services/signatures/canonical");
+    service = require("../../src/modules/vault/signature_request/signature_request.service");
+    publicService = require("../../src/modules/vault/signature_public/signature_public.service");
+    repo = require("../../src/modules/vault/signature_request/signature_request.repo");
+    const mail = require("../../src/modules/vault/signature_request/signature_request.mail");
+    jest.spyOn(mail, "send").mockImplementation(async (_c, m) => { codes.push((String(m.text).match(/\b\d{6}\b/) || [])[0]); });
+    jest.spyOn(service, "generateCertificate").mockResolvedValue({ doc_id: null });
+  });
+
+  beforeEach(async () => {
+    await c.query("BEGIN");
+    await c.query(
+      `INSERT INTO app_user (user_id, email, full_name, password_hash, status)
+       VALUES ($1, $3, 'Sender Test', 'x', 'ACTIVE'), ($2, $4, 'Test Colleague', 'x', 'ACTIVE')`,
+      [sender, colleague, `sender-${sender}@example.test`, `colleague-${colleague}@example.test`],
+    );
+    await c.query("INSERT INTO transit_order (transit_order_id, status, ot_number) VALUES ($1, 'ISSUED', 'OT-TEST-2')", [order]);
+    const sigService = require("../../src/modules/vault/document_signature/document_signature.service");
+    ({ hash, payload, version } = canonical.build("TRANSIT_ORDER", await sigService.loadDoc(c, { docType: "TRANSIT_ORDER", entityRef: REF })));
+  });
+  afterEach(() => c.query("ROLLBACK"));
+  afterAll(async () => {
+    c.release();
+    await pool.end();
+    jest.restoreAllMocks();
+  });
+
+  test("a request to somebody who has already signed is refused, in words, and leaves nothing behind", async () => {
+    await colleagueSigns();
+    await expect(ask([ours])).rejects.toMatchObject({ code: "ALREADY_SIGNED", status: 409, message: "Test Colleague has already signed this version." });
+    expect(await service.list(c, { entityRef: REF })).toEqual([]);
+    // With somebody left to ask it is made, and goes straight to them.
+    const made = await ask([ours, client]);
+    expect(made.parties.map((p) => p.status)).toEqual(["SIGNED", "PENDING"]);
+    expect((await service.dispatch(c, { id: made.request_id })).party.full_name).toBe("Peter Example");
+  });
+
+  test("one of ours is never sent a link, first or last, and is named as the one awaited", async () => {
+    const first = await ask([ours, client]);
+    expect(await waiting(first.request_id)).toEqual({ full_name: "Test Colleague", party_kind: "ISSUER", status: "PENDING" });
+    await expect(service.dispatch(c, { id: first.request_id })).rejects.toMatchObject({
+      code: "ISSUER_NOT_SIGNED", message: "Test Colleague signs next, on the document itself. Send the next link once they have signed.",
+    });
+
+    const last = await ask([client, ours]);
+    await service.dispatch(c, { id: last.request_id });
+    expect(await waiting(last.request_id)).toEqual({ full_name: "Peter Example", party_kind: "COUNTERPARTY", status: "SENT" });
+    expect(await codeOf(service.dispatch(c, { id: last.request_id }))).toBe("ISSUER_NOT_SIGNED");
+    const parties = await repo.listParties(c, last.request_id);
+    expect(parties.find((p) => p.party_kind === "ISSUER")).toMatchObject({ status: "PENDING", sent_at: null });
+  });
+
+  test("once they have signed, whoever asked is told that the next link is due", async () => {
+    const { request_id: id } = await ask([ours, client]);
+    await colleagueSigns();
+    expect(await waiting(id)).toEqual({ full_name: "Peter Example", party_kind: "COUNTERPARTY", status: "PENDING" });
+    const { rows } = await c.query("SELECT user_id, title, body FROM notification WHERE event_type_key = 'document_signature.next_link' AND entity_ref = $1", [REF]);
+    expect(rows).toEqual([{ user_id: sender, title: expect.stringContaining("Test Colleague signed"), body: expect.stringContaining("Peter Example signs next") }]);
+  });
+
+  test("paper chosen, then the link again: the page says so, and signing online ends the wait for the copy", async () => {
+    const { request_id: id } = await ask([client]);
+    const { token } = await service.dispatch(c, { id });
+    expect((await publicService.resolve(c, { token })).paper).toBe(false);
+    const party = (await repo.listParties(c, id))[0];
+    const wet = require("../../src/modules/vault/signature_wet/signature_wet.service");
+    await wet.issue(c, { requestId: id, partyId: party.party_id, entityRef: REF, docType: "TRANSIT_ORDER" });
+    expect((await publicService.resolve(c, { token })).paper).toBe(true);
+
+    await publicService.sendOtp(c, { token });
+    await publicService.verifyOtp(c, { token, code: codes.at(-1) });
+    await publicService.complete(c, { token, presetCode: "STAMP", fullName: "Peter Example" });
+    const { rows } = await c.query("SELECT status FROM signature_print_job WHERE party_id = $1", [party.party_id]);
+    expect(rows).toEqual([{ status: "VOIDED" }]);
+    expect((await publicService.resolve(c, { token })).paper).toBe(false);
+  });
+});

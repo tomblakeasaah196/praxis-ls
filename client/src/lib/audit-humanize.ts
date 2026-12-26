@@ -376,6 +376,7 @@ const SPECIALS: Record<string, SpecialText> = {
   "cycle_count.discrepancy_found": { text: "A stock count found a discrepancy", kind: "update" },
   "debt.drawdown": { text: "You drew down on a debt", kind: "money" },
   "document_signature.disowned.lockout": { text: "Signing was locked after a signature was disowned", kind: "security", sensitive: true },
+  "document_signature.next_link": { text: "The next signing link was ready to send", kind: "update" },
   "document_signature.otp_sent": { text: "A signing code was sent", kind: "send" },
   "document_signature.reconcile_review": { text: "A paper signature was sent for review", kind: "update" },
   "document_signature.scan_anomaly": { text: "A signature check found something unusual", kind: "security", sensitive: true },

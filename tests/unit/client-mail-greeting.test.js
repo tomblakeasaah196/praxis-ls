@@ -31,7 +31,9 @@ const registry = require("../../src/services/documents/templates/registry");
 const PERSON = "Test Contact";
 const party = { full_name: PERSON, party_kind: "COUNTERPARTY", email: "contact@client.test" };
 const request = { doc_type: "QUOTATION", expires_at: "2027-01-21" };
-const signingWith = (language) => ({ party, request, url: "https://acme.test/sign/t", code: "123456", tenantName: "Acme", language, nudge: 1 });
+// The client's own record was asked to sign: a company's name, and nobody's.
+const company = { ...party, full_name: "Client Trading", source_ref: "client_master:1" };
+const signingWith = (language) => ({ party: company, request, url: "https://acme.test/sign/t", code: "123456", tenantName: "Acme", language, nudge: 1 });
 const DOCUMENTS = ["DELIVERY_NOTE", "TRANSIT_ORDER", "FINAL_INVOICE", "PROFORMA_ADVANCE", "QUOTATION", "CREDIT_NOTE", "PAYMENT_RECEIPT", "PURCHASE_ORDER", "DUNNING_LETTER"];
 
 /** Every email a client, a prospect or a supplier reads: what it says, in a language. */
@@ -69,6 +71,35 @@ test("the website's acknowledgement does not call the visitor by the name typed 
     expect(text.split(`\n${formalGreeting(language)}\n`)).toHaveLength(2);
     expect(text + html).not.toContain(PERSON);
   }
+});
+
+describe("whoever signs for the client", () => {
+  const greeted = (language, { theirs = null, ...signer }) => [signing.signingLinkEmail, signing.reminderEmail, signing.otpEmail]
+    .map((build) => build({ ...signingWith(language), theirs, party: { ...party, ...signer } }).text);
+
+  test("is greeted by their first name, in the three emails", () => {
+    for (const text of greeted("en", { full_name: "NDI Peter", source_ref: "client_contact:1" })) expect(text).toContain("Dear Peter,");
+    for (const text of greeted("fr", { full_name: "Peter Ndi", source_ref: null })) expect(text).toContain("Bonjour Peter,");
+    // A person whose name merely looks like one of the words, at a client with another name.
+    for (const text of greeted("en", { full_name: "Globalia Transitou", source_ref: null, theirs: ["Example Products"] })) expect(text).toContain("Dear Globalia,");
+  });
+
+  test.each([
+    ["the client's own record", { full_name: "Client Trading", source_ref: "client_master:1" }],
+    ["the supplier's own record", { full_name: "Client Trading", source_ref: "supplier_master:1" }],
+    ["a company typed as the signatory", { full_name: "Example Client SARL", source_ref: null }],
+    ["a company kept as a contact", { full_name: "Example Client S.A.", source_ref: "client_contact:1" }],
+    ["a business word", { full_name: "ABC Services", source_ref: null }],
+    ["a business word in second place", { full_name: "Example Trading", source_ref: null }],
+    ["another one", { full_name: "Example Express", source_ref: null }],
+    ["a business word in French, joined", { full_name: "Example Import-Export", source_ref: null }],
+    ["the client's own name on the paper", { full_name: "Éxample Prodúcts", source_ref: null, theirs: [null, "EXAMPLE PRODUCTS SARL"] }],
+  ])("stays formal for %s", (_who, signer) => {
+    for (const text of greeted("en", signer)) {
+      expect(text).toContain("Dear Sir or Madam,");
+      expect(text).not.toMatch(/Dear (?!Sir or Madam)/);
+    }
+  });
 });
 
 describe("a person we know keeps their name", () => {

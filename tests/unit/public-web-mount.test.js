@@ -345,7 +345,8 @@ describe("the verification portal on a workspace host", () => {
     // `?lang=` is the reader's language and `?via=` separates a scan from a
     // typed code. Dropping them turns a working QR into a 404 on the far side.
     expect(serverSrc).toMatch(/const search = qs === -1 \? "" : req\.originalUrl\.slice\(qs\)/);
-    expect(serverSrc).toMatch(/\$\{target\}\$\{publicWebPaths\.verifyPortalPath\(req\.params\.code\)\}\$\{search\}/);
+    expect(serverSrc).toMatch(/\$\{target\}\$\{pathOf\(req\.params\)\}\$\{search\}/);
+    expect(serverSrc).toMatch(/VERIFY_PATHS, toPublicSite\(\(p\) => publicWebPaths\.verifyPortalPath\(p\.code\)\)/);
   });
 
   test("a tenant with no public website falls through to the ERP's own copy", () => {
@@ -353,7 +354,20 @@ describe("the verification portal on a workspace host", () => {
     // routes /v/:code and /verify, which is why those routes were kept.
     expect(serverSrc).toMatch(/if \(!target\) return next\(\); \/\/ no public domain/);
     // ...and a registry failure degrades the same way rather than 500ing.
-    expect(serverSrc).toMatch(/verify redirect lookup failed/);
+    expect(serverSrc).toMatch(/public site redirect lookup failed/);
+  });
+
+  test("a signing link already sent follows the same road (SIG-04)", () => {
+    // It carried the staff address, where a client in Edge met the sign-in
+    // screen. With a website it goes there; without one the website app answers
+    // it on this host, whatever the prefix is, and never the staff app.
+    expect(serverSrc).toMatch(/SIGN_PATHS, toPublicSite\(\(p\) => publicWebPaths\.signPagePath\(p\.token\)\)/);
+    expect(paths.SIGN_PATHS).toEqual(["/sign/:token"]);
+    for (const base of ["/public", "/site"]) {
+      expect(paths.matcherFor(base).test("/sign/tok-123")).toBe(true);
+      expect(paths.matcherFor(base).test("/signatures")).toBe(false);
+    }
+    expect(paths.signPagePath("//evil.com/x")).toBe("/sign/%2F%2Fevil.com%2Fx");
   });
 
   test("a public-surface host never reaches the redirect — it serves the page", () => {

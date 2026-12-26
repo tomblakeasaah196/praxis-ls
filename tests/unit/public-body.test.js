@@ -206,7 +206,7 @@ describe("real 404s", () => {
   });
 
   test("deep links that render without a public record stay 200", async () => {
-    for (const p of ["/portal", "/portal/login", "/v/ABC123DEF456", "/q/some-token", "/careers/tok123", "/careers/alerts/unsubscribe/tok", "/profile/tok", "/kaizen/old-slug", "/client-portal/x"]) {
+    for (const p of ["/portal", "/portal/login", "/v/ABC123DEF456", "/sign/some-token", "/q/some-token", "/careers/tok123", "/careers/alerts/unsubscribe/tok", "/profile/tok", "/kaizen/old-slug", "/client-portal/x"]) {
       expect(body.isKnownPath(p, "/")).toBe(true);
     }
   });
