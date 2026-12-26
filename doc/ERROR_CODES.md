@@ -262,8 +262,9 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CONTRACT_STATUS_BY_STEP` | — | — |
 | `CONTRACT_TEXT_FROZEN` | 422 | — |
 | `COPY_EMAILS_GONE` | 409 | — |
-| `COPY_EMAIL_NOT_IN_CONVERSATION` | — | — |
+| `COPY_EMAIL_NOT_IN_CONVERSATION` | 422 | — |
 | `COPY_NOT_READY` | 409 | — |
+| `COPY_NOT_RETRYABLE` | 409 | — |
 | `COPY_NOT_WITHDRAWABLE` | 409 | — |
 | `COPY_PORTAL_OFF` | — | — |
 | `COPY_TOO_HEAVY` | 422 | — |
