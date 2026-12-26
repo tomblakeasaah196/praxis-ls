@@ -3,18 +3,15 @@ const service = require("./extra_charge_simulation.service");
 const validator = require("./extra_charge_simulation.validator");
 module.exports = {
   entity: "extra_charge_simulation", module_key: "MOD-28", screens: [],
-  // Reads carry a permission for the same reason writes do. `action-authz.js`
-  // FAILS CLOSED: an action whose `required_permission` is null is refused
-  // outright ("declares no required permission, so it cannot be authorised"),
-  // and `assertAllowed` runs on reads as well as writes (SEC H1). So these two
-  // did not quietly leak — they could not execute at all. MOD-28 `view` is the
-  // same grant the HTTP routes require, which is what makes the assistant's
-  // reach equal to the app's rather than wider or narrower.
+  // A read without a permission is refused by action-authz, so each names the
+  // grant its route asks for.
   reads: [
-    { key: "list_extra_charge_simulations", service: service.list, permission: { module: "MOD-28", action: "view" }, describe: "List demurrage/detention simulations." },
-    { key: "get_extra_charge_simulation", service: service.get, permission: { module: "MOD-28", action: "view" }, describe: "Get a demurrage simulation." },
+    { key: "list_extra_charge_simulations", service: service.list, permission: { module: "MOD-28", action: "view" }, describe: "List the saved extra charge simulations (demurrage, storage, yard occupancy, plugging, detention)." },
+    { key: "get_extra_charge_simulation", service: service.get, permission: { module: "MOD-28", action: "view" }, describe: "Get a saved extra charge simulation with its charges." },
+    { key: "get_file_extra_charges", service: (c, id) => service.estimateFile(c, id), permission: { module: "MOD-29", action: "view" }, describe: "Estimate the extra charges of a sea import operations file by dossier id, as of today: until when nothing is billed (a reefer's plugging apart), what it costs now, what each extra day adds, and each charge (demurrage, storage, yard occupancy, plugging, detention). `missing` names what the file still needs. Figures marked is_estimate are not confirmed rates or dates." },
+    { key: "list_extra_charge_rates", service: (c) => service.rates(c), permission: { module: "MOD-28", action: "view" }, describe: "List the demurrage and detention rates of each shipping line and the storage, yard and plugging rates of each port. status ESTIMATE means the figures are borrowed or not confirmed." },
   ],
   writes: [
-    { key: "create_extra_charge_simulation", service: service.create, schema: validator.schemas.compute, permission: { module: "MOD-28", action: "create" }, confirm: true, describe: "Compute + persist a tiered demurrage/detention estimate." },
+    { key: "create_extra_charge_simulation", service: service.create, schema: validator.schemas.compute, permission: { module: "MOD-28", action: "create" }, confirm: true, describe: "Work out and save the extra charges of a sea import: the port, the shipping line, the containers by type and quantity, the day they were unloaded and the day they leave the port." },
   ],
 };

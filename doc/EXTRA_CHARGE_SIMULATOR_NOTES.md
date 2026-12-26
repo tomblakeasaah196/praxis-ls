@@ -1,63 +1,77 @@
-# Extra-charge calculator: notes for the next piece of work
+# Extra-charge simulation: what was decided, and how it counts
 
-Written 23/12/2026, when the calculator moved from Commercial to Sales & CRM, Extra-charge Simulation. **Nothing in
-it was changed by the move.** This page is so the decisions already taken are not lost.
+A container that stays too long at the port, or comes back too late, is billed by the shipping line and by the
+port: demurrage, storage, yard occupancy, plugging for a reefer, detention. This says how much, before the
+bill arrives. Sea imports only.
 
-## What it is for
+First written on 23/12/2026 as a list of what was wrong with the old calculator. Rewritten on 26/12/2026, when
+it was replaced.
 
-A container that stays too long at the port, or comes back too late, is billed by the shipping line and by
-the terminal: demurrage, storage, yard occupancy, plugging for a reefer, detention. The calculator says how
-much, before the bill arrives.
+## Decided (owner, 23/12 and 26/12/2026)
 
-## Decided (owner, 23/12/2026)
+1. **It lives in Sales & CRM, Extra-charge Simulation**, and an operations file opens the same card on its own
+   containers. One calculation, two places.
+2. **Each shipping line has its own rates, and each port its own.** One without them uses the country's
+   fallback card and says **Estimate**: one word, the reason behind the ⓘ.
+3. **Red until it is its own.** On the Rates tab, a line or a port that borrows its rates, or whose rates
+   nobody confirmed, is red. Saving its rates turns it green on every file.
+4. **Whoever holds Approve on MOD-28 changes the rates**, and they count at once. A change is a new version
+   from its date; nothing is overwritten, and a saved simulation keeps what it said.
+5. **Storage is one line**, opened to see what goes to whom.
+6. **Counting starts the day the container is unloaded**, box by box. Without that date the ship's arrival is
+   used, and the figure is an Estimate.
+7. **Yard occupancy after 15 days**, as a terminal's own bill says, not from day 14 as the old calculator had it.
+8. **Cameroon, and transit to Chad and the Central African Republic.** No exports.
+9. **A discount is a try.** It is never saved on a file.
+10. **The client pays the exact cost**, as a disbursement. The fee for having paid first is the service charge
+    line that quotations and invoices already carry.
+11. **An approved costing is not touched** when the date moves: a new version is proposed for approval.
+12. **Comparing with the real bill: not now.**
 
-1. **It lives in Sales & CRM**, one tab. Operations reaches it from the file (next point), not from a second
-   copy.
-2. **On an operations file, a button to estimate the extra charges**, filled from the file.
-3. **On an operations file, a second button to update the costing** from a new estimated gate-out date: the
-   date changes, the charges are worked out again, and the costing follows.
-4. **Sea files only for now.**
-5. **A result can go to four places:** a quotation, a costing, a PDF or email to the client, or simply be
-   saved on the file.
-6. The owner works on it personally before it is built. Do not start it without asking.
+## How each charge counts
 
-## Still to decide
+`extra_charge_simulation.rules.js` holds all of it, with no price, no date of today and no database in it.
 
-- **The name of the date.** The owner said "estimated port gate out date" and was not sure of the term.
-  *Gate-out* is the usual word for a full container leaving the terminal. The product already stores the real
-  one per container as `out_of_port_on`; the new one would be its estimate (in French, "date de sortie du
-  port prévue").
-- **Free days.** Each charge has its own in practice. Today one number is asked for, and it is mostly
-  ignored (below).
-- **Whose rates.** Demurrage and detention are the shipping line's, storage and plugging the port's or the
-  terminal's. Today there is one table for everybody. Real tariff sheets are needed to settle this.
-- **What the client pays:** the charge at cost (a disbursement), or with a handling fee (a service, with VAT).
-- **What happens to an approved costing** when the date moves: a new version to approve, or a change request.
+| Charge | Who bills it | Counted |
+|---|---|---|
+| Demurrage | The line | Unloading is day 1 and the day it leaves counts. After the free days, `first_days` at the first price, then the second |
+| Storage | The port | From the day after unloading, without Sundays and public holidays where the port says so. The steps are days of that same count, the free days included |
+| Yard occupancy | The port | Once per container, when it is there more than `after_days` days |
+| Plugging | The port | Each day a reefer is there |
+| Detention | The line | From the day after it leaves the port until the empty is back, after its own free days |
 
-## What the calculator does today, checked on 23/12/2026
+A box that has left keeps its own dates. A box still in the port is counted to the day being tried. **Free
+Until** is the last day before the first of demurrage, storage and yard occupancy starts, so it is a promise
+about the bill and not only about the shipping line. **Cost Today** counts what has happened: a box that has
+not arrived, or a day to leave that is still to come, is not in it. A file with a container nothing dates gives
+no figure at all, because the total would leave that container out.
 
-All in `src/modules/commercial/extra_charge_simulation/extra_charge_simulation.rules.js`, `simulateCharges`.
+One file is priced from one version of each card, the one of the day its first container was unloaded. A card
+entered for a later date changes nothing before it.
 
-| Finding | Detail |
-|---|---|
-| Free days under 11 change nothing | Demurrage starts at `Math.max(12, free + 1)`. One 40' HC from 01/08 to 26/08/2026 costs 453,831.20 XAF with 0, 7 or 11 free days, and 319,179.20 XAF with 21 |
-| The second demurrage rate starts on day 22 | Written in the code, whatever the free days or the line |
-| Storage ignores free days | Its four bands (12 to 20, 21 to 40, 41 to 70, 71 and more) are written in the code |
-| Detention always gives 2 free days | Written in the code |
-| The shipping line changes nothing | It is saved with the simulation and never read by the calculation |
-| It can say EXCEEDED and bill nothing | The status compares with the free days typed, the bill with day 12 |
-| It needs a gate-out date | Without one there is no charge at all, so it cannot answer "what if it leaves on the 20th?" |
-| One gate-out for every container | A file whose boxes leave on different days is billed as if they left together |
-| There is a second, older calculation | `computeDemurrage`, demurrage only, reached when no container list is sent. `doc/LEGACY_PRICING_INTEGRATION_PLAN.md` recommends retiring it |
+The storage count was checked against a terminal's bill of October 2023: a box charged from 23/09 to 30/10 was
+billed 32 days, which is that period without its Sundays.
 
-## What the product already has to build on
+## Where the rates are
 
-- **Dates per container:** `dossier_container_unit` holds `discharged_on`, `out_of_port_on` and `returned_on`
-  for each box, with its size and type. The screen's note that the system does not know them is out of date.
-- **Rates by provider:** `rate_provider` has shipping lines, port authorities and terminals, and
-  `expense_rate` already prices by provider and container type, with a history and a start date. The kickoff
-  notes also asked for these rates to come from Master Data, Expense Rates.
-- **The tariff in use:** setting `commercial.extra_charge_rates` (seed 9093), edited from the screen.
-- **Disbursement or service:** `doc/OHADA_KB.md` covers demurrage billed at cost against demurrage re-billed.
-- **Access:** the module is MOD-28. Sales has it by default and Operations does not, so the buttons on the
-  file need that access given to Operations.
+`extra_charge_tariff` (migration 15870): one row per card and per date, `scope` LINE or PORT, the prices in
+`body` with the shape of `packages/shared/schemas/extra-charge.js`. `is_fallback` marks the card a country's
+other lines or ports borrow. `extra_charge_zone` holds the destinations of a country and the words that
+recognise them in a file's delivery place.
+
+What the migration puts in, and where each figure was read, is in the rows themselves (`source_name`,
+`source_url`) and is shown on the Rates tab.
+
+- **Published and entered:** Maersk, CMA CGM and Hapag-Lloyd for Cameroon; the Douala container terminal.
+- **Published, not confirmed yet:** Kribi. Its yard occupancy was not in the list found, so Douala's is there.
+- **Nothing published:** MSC, Grimaldi and COSCO. They borrow Maersk's until somebody enters theirs.
+
+A country with no card at all gives no figure and says so: add its fallback line card and its port card by
+migration, then its people can edit them.
+
+## What changed from the old calculator
+
+It is worth knowing when a figure of before does not match: free days under 11 changed nothing, the second
+demurrage price always began on day 22, storage counted Sundays, the shipping line was never read, and every
+container of a file had to leave on one date. A simulation saved before keeps its row as it was: the list and
+the window give its total, and changing it saves a new one, because its detail has another shape.

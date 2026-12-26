@@ -1184,10 +1184,11 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/extra-charge-simulations/` | — |
 | GET | `/api/tenant/extra-charge-simulations/:id` | — |
 | PATCH | `/api/tenant/extra-charge-simulations/:id` | — |
-| GET | `/api/tenant/extra-charge-simulations/prefill/:dossierId` | — |
+| POST | `/api/tenant/extra-charge-simulations/file/:dossierId` | — |
 | POST | `/api/tenant/extra-charge-simulations/preview` | — |
 | GET | `/api/tenant/extra-charge-simulations/rates` | — |
-| PUT | `/api/tenant/extra-charge-simulations/rates` | — |
+| PUT | `/api/tenant/extra-charge-simulations/rates/line` | — |
+| PUT | `/api/tenant/extra-charge-simulations/rates/port` | — |
 
 ### `tenant/field-visibility`
 
@@ -1634,6 +1635,7 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/mail/threads/:id/certified-copies` | — |
 | POST | `/api/tenant/mail/threads/:id/certified-copies` | — |
 | GET | `/api/tenant/mail/threads/:id/certified-copies/:copyId/download` | — |
+| POST | `/api/tenant/mail/threads/:id/certified-copies/:copyId/retry` | — |
 | POST | `/api/tenant/mail/threads/:id/certified-copies/:copyId/withdraw` | — |
 | POST | `/api/tenant/mail/threads/:id/claim` | — |
 | POST | `/api/tenant/mail/threads/:id/convert` | — |
