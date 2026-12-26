@@ -70,7 +70,7 @@ const SYNONYMS = {
 
 const SECTIONS = [
   { key: "identity", title: "Identity", fr: "Identité" },
-  { key: "tax", title: "Tax Registration", fr: "Immatriculation fiscale" },
+  { key: "tax", title: "Tax Registration", fr: "Identifiants légaux" },
   { key: "contact", title: "Contact", fr: "Coordonnées" },
   { key: "person", title: "Primary Contact", fr: "Contact principal" },
   { key: "terms", title: "Terms", fr: "Conditions" },

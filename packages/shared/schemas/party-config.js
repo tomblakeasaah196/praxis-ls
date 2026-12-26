@@ -154,7 +154,7 @@ const FIELD_LABELS_FR = {
   Phone: "Téléphone",
   "Tax Residency": "Résidence fiscale",
   "Risk Tier": "Niveau de risque",
-  "Tax and Legal Registrations": "Immatriculations fiscales et juridiques",
+  "Tax and Legal Registrations": "Identifiants légaux",
   "Beneficial Owners": "Bénéficiaires effectifs",
   "Billing Contact": "Contact de facturation",
   "Operations Contact": "Contact opérationnel",

@@ -1060,7 +1060,7 @@ function MergeModal({
               <ul className="space-y-0.5">
                 {preview.moves.map((m) => (
                   <li key={`${m.table}.${m.column}`} className="micro">
-                    {tv("{{label}}: {{value}}", { label: labelOf(MERGED_RECORD, m.table), value: num(m.count) })}
+                    {tv("{{label}}: {{value}}", { label: labelOf(MERGED_RECORD, m.table, "party"), value: num(m.count) })}
                   </li>
                 ))}
               </ul>
@@ -3420,7 +3420,7 @@ export function PartyDossier({
       )}
       {adding === "registration" && (
         <AddModal
-          title={tr("Add Registration")}
+          title={trc("Add Registration", "party")}
           onClose={() => setAdding(null)}
           fields={REGISTRATION_FIELDS}
           onSubmit={async (v) => {

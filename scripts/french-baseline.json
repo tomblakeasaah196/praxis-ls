@@ -331,7 +331,6 @@
  "client/src/features/finance/statements.tsx": [
   "Bilan",
   "Cancel",
-  "Cash Flow",
   "Close",
   "Close period",
   "Closing locks the period — no further entries can post to it… #86d22d3c",
@@ -377,7 +376,6 @@
   "Submit",
   "Submit declaration",
   "TVA Return",
-  "Tax center",
   "Use YYYY or YYYY-MM",
   "YYYY or YYYY-MM",
   "You don't have permission to view declarations.",

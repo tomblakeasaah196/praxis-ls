@@ -65,136 +65,161 @@ _dossier_ and should use it **more** than it currently does.
 
 ## 1. Logistics & operations
 
-| English                    | Français                         | Note                                          |
-| -------------------------- | -------------------------------- | --------------------------------------------- |
-| Operations file            | **Dossier d'opérations**         | "dossier" alone once it is clear; _dossier transit_ for a pure transit job |
-| Transit order              | Ordre de transit                 |                                               |
-| Freight forwarder          | **Transitaire**                  | the buyer's own word for themselves           |
-| Licensed customs broker    | Commissionnaire en douane agréé  |                                               |
-| Customs clearance          | **Dédouanement**                 | not _dégagement_                              |
-| Customs declaration        | Déclaration en douane            |                                               |
-| Customs duty               | Droits de douane                 |                                               |
-| Bonded warehouse           | Entrepôt sous douane             |                                               |
-| Bill of lading (B/L)       | **Connaissement**                | sea                                           |
-| Air waybill (AWB)          | Lettre de transport aérien (LTA) | air                                           |
-| Waybill / consignment note | Lettre de voiture                | road                                          |
-| Consignee                  | Destinataire                     |                                               |
-| Shipper                    | Expéditeur                       | _chargeur_ in shipping-line context           |
-| Carrier                    | Transporteur                     |                                               |
-| Container                  | Conteneur                        | never _container_                             |
-| TEU                        | EVP                              | _équivalent vingt pieds_                      |
-| Milestone                  | **Jalon**                        | _étape_ only in a generic UI sense            |
-| ETA / ATA                  | ETA / ATA                        | kept — the industry uses them                 |
-| Port of discharge (POD)    | Port de déchargement             |                                               |
-| Delivery note              | Bon de livraison (BL)            |                                               |
-| Warehouse                  | Entrepôt                         |                                               |
-| Inbound / receiving        | Entrées en entrepôt              | _Entrées_ on the menu; the paper is a _bon de réception_ |
-| Goods received note (GRN)  | Bon de réception                 |                                               |
-| Outbound / dispatch        | Sorties d'entrepôt               | _Sorties_ on the menu; _expédier_ for sending the goods |
-| Stock / inventory          | Stock · inventaire               | _inventaire_ = the count; _stock_ = the goods |
-| Cycle counting             | Comptages                        |                                               |
-| Fleet                      | Flotte · parc automobile         | _parc_ for the asset register                 |
-| Dispatch (vehicles)        | Affectation des véhicules        |                                               |
-| Driver                     | Chauffeur                        |                                               |
-| Fuel                       | Carburant                        |                                               |
-| Maintenance                | Entretien                        | _maintenance_ acceptable for scheduled work   |
+| English                         | Français                                 | Note                                                                       |
+| ------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------- |
+| Operations file                 | **Dossier d'opérations**                 | "dossier" alone once it is clear; _dossier transit_ for a pure transit job |
+| Transit order                   | Ordre de transit                         |                                                                            |
+| Freight forwarder               | **Transitaire**                          | the buyer's own word for themselves                                        |
+| Licensed customs broker         | Commissionnaire en douane agréé          |                                                                            |
+| Customs clearance               | **Dédouanement**                         | not _dégagement_                                                           |
+| Customs declaration             | Déclaration en douane                    |                                                                            |
+| Customs duty                    | Droits de douane                         |                                                                            |
+| Bonded warehouse                | Entrepôt sous douane                     |                                                                            |
+| Bill of lading (B/L)            | **Connaissement**                        | sea                                                                        |
+| Air waybill (AWB)               | Lettre de transport aérien (LTA)         | air                                                                        |
+| Waybill / consignment note      | Lettre de voiture                        | road                                                                       |
+| Consignee                       | Destinataire                             |                                                                            |
+| Shipper                         | Expéditeur                               | _chargeur_ in shipping-line context                                        |
+| Carrier                         | Transporteur                             |                                                                            |
+| Container                       | Conteneur                                | never _container_                                                          |
+| TEU                             | EVP                                      | _équivalent vingt pieds_                                                   |
+| Milestone                       | **Jalon**                                | _étape_ only in a generic UI sense                                         |
+| ETA / ATA                       | ETA / ATA                                | kept — the industry uses them                                              |
+| Port of discharge (POD)         | Port de déchargement                     |                                                                            |
+| Delivery note                   | Bon de livraison (BL)                    |                                                                            |
+| Warehouse                       | Entrepôt                                 |                                                                            |
+| Inbound / receiving             | Entrées en entrepôt                      | _Entrées_ on the menu; the paper is a _bon de réception_                   |
+| Goods received note (GRN)       | Bon de réception                         |                                                                            |
+| Outbound / dispatch             | Sorties d'entrepôt                       | _Sorties_ on the menu; _expédier_ for sending the goods                    |
+| Stock · Inventory (the screen)  | Stock · **Stocks**                       | what is on hand; _inventaire_ is only the act of counting it               |
+| Cycle counting                  | Comptages                                |                                                                            |
+| Fleet                           | Flotte · parc automobile                 | _parc_ for the asset register                                              |
+| Dispatch (vehicles)             | Affectation des véhicules                |                                                                            |
+| Driver                          | Chauffeur                                | the person; the menu page with their licences is **Permis de conduire**    |
+| Vehicle compliance (the screen) | **Assurances et visites techniques**     | dated papers and costs of a vehicle                                        |
+| Work order (a vehicle)          | **Ordre de réparation**                  | not the _ordre de travail_ of a file's first milestone                     |
+| Fuel log                        | **Suivi du carburant**                   |                                                                            |
+| Equipment (warehouse)           | **Engins de manutention**                | forklifts and the like                                                     |
+| Extra-charge simulation         | **Simulation de charges additionnelles** | demurrage, detention, storage, before they are billed                      |
+| Assumptions (a service)         | **Réserves sur les délais**              | what a client reads beside the expected dates                              |
+| Core (a line of a service)      | **Habituel** · frais habituels           | the lines a service nearly always has; the others are _en supplément_      |
+| Fuel                            | Carburant                                |                                                                            |
+| Maintenance                     | Entretien                                | _maintenance_ acceptable for scheduled work                                |
 
 ## 2. Accounting & tax (OHADA / SYSCOHADA)
 
-| English                            | Français                               | Note                                              |
-| ---------------------------------- | -------------------------------------- | ------------------------------------------------- |
-| Chart of accounts                  | **Plan comptable**                     |                                                   |
-| General ledger                     | **Grand livre**                        |                                                   |
-| Journal / journals                 | Journal · journaux                     |                                                   |
-| Journal entry                      | Écriture comptable                     |                                                   |
-| Posting                            | Comptabilisation · imputation          | "posts to the ledger" → _s'impute au grand livre_ |
-| Trial balance                      | Balance générale                       |                                                   |
-| Financial statements               | États financiers                       |                                                   |
-| DSF                                | **Déclaration Statistique et Fiscale** | always expand on first use                        |
-| Liasse fiscale                     | Liasse fiscale                         | no English equivalent — keep in EN copy too       |
-| Accounts receivable                | Créances clients                       |                                                   |
-| Accounts payable                   | Dettes fournisseurs                    |                                                   |
-| Proforma invoice                   | Facture proforma                       |                                                   |
-| Final invoice                      | Facture définitive                     |                                                   |
-| Credit note                        | Avoir                                  | not _note de crédit_                              |
-| VAT                                | **TVA**                                |                                                   |
-| Withholding tax                    | Retenue à la source                    |                                                   |
-| Fixed assets                       | Immobilisations                        | the register of trucks, machines and software     |
-| Asset (the kind of a line)         | **Actif**                              | money that comes back: a caution, a deposit. Never _immobilisation_ there |
-| Financial Dictionary               | **Catalogue des frais**                | one item is a _ligne du catalogue_, never a _rubrique_: a _rubrique client_ is the heading the client reads |
-| Depreciation                       | Amortissement                          |                                                   |
-| Disbursement (forwarder's advance) | **Débours**                            | precise and industry-standard                     |
-| Imprest / petty-cash float         | **Régie d'avance**                     | already used in the PRD                           |
-| Costing                            | **Chiffrage**                          | the document; the menu that holds it is _Coûts_. Never _costing_, _fiche de coûts_ or _étude de coûts_ |
-| Margin simulator                   | Simulateur de marge                    |                                                   |
-| Three-way match                    | Rapprochement à trois voies            |                                                   |
-| Purchase order                     | Commande fournisseur · bon de commande | _commande_ on a menu or a title, _bon_ for the paper |
-| Purchase request                   | Demande d'achat                        |                                                   |
-| Immutable ledger                   | Journal inaltérable                    |                                                   |
-| Audit trail                        | **Journal d'audit**                    | never _piste d'audit_                             |
-| Segregation of duties              | Séparation des tâches                  |                                                   |
-| Approval chain / workflow          | **Circuit d'approbation**              | its parts are _étapes_                            |
-| Rate                               | **Tarif** · **taux**                   | _tarif_ for a price in francs, _taux_ for a percentage or an exchange rate |
-| Charge                             | Frais · ligne de frais                 | _frais_ has no singular: never _un frais_         |
-| Signing or validation authority    | Habilitation                           | what a person may sign or approve; not a screen permission |
-| Cash request                       | Demande de fonds                       |                                                   |
-| Payment request                    | Demande de décaissement                | never _demande de paiement_                       |
-| Treasury account                   | Compte de trésorerie                   |                                                   |
-| Petty cash · custodian             | Petite caisse · dépositaire            |                                                   |
-| Financial year                     | Exercice comptable                     |                                                   |
-| Month-end close                    | Clôture mensuelle                      |                                                   |
-| Costing & Cash (notifications)     | **Coûts et décaissements**             | news only; decisions are _Approbations_           |
+| English                            | Français                                              | Note                                                                                                        |
+| ---------------------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Chart of accounts                  | **Plan comptable**                                    |                                                                                                             |
+| General ledger                     | **Grand livre**                                       |                                                                                                             |
+| Journal / journals                 | Journal · journaux                                    |                                                                                                             |
+| Journal entry                      | Écriture comptable                                    |                                                                                                             |
+| Posting                            | Comptabilisation · imputation                         | "posts to the ledger" → _s'impute au grand livre_                                                           |
+| Trial balance                      | Balance générale                                      |                                                                                                             |
+| Financial statements               | États financiers                                      |                                                                                                             |
+| DSF                                | **Déclaration Statistique et Fiscale**                | always expand on first use                                                                                  |
+| Liasse fiscale                     | Liasse fiscale                                        | no English equivalent — keep in EN copy too                                                                 |
+| Accounts receivable                | Créances clients                                      |                                                                                                             |
+| Accounts payable                   | Dettes fournisseurs                                   |                                                                                                             |
+| Proforma invoice                   | Facture proforma                                      |                                                                                                             |
+| Final invoice                      | Facture définitive                                    |                                                                                                             |
+| Credit note                        | Avoir                                                 | not _note de crédit_                                                                                        |
+| VAT                                | **TVA**                                               |                                                                                                             |
+| Withholding tax · rate             | Retenue à la source · **Taux de retenue à la source** |                                                                                                             |
+| Tax Center (the screen)            | **Déclarations fiscales**                             | the returns and their deadlines                                                                             |
+| Tax (the Master Data screen)       | **Taxes et taux**                                     | the tax codes and their rates, by country                                                                   |
+| Tax jurisdiction                   | **Pays d'imposition**                                 | _juridiction_ is a court: only for the court a contract names                                               |
+| Fixed assets                       | Immobilisations                                       | the register of trucks, machines and software                                                               |
+| Asset (the kind of a line)         | **Actif**                                             | money that comes back: a caution, a deposit. Never _immobilisation_ there                                   |
+| Revenue (the kind of a line)       | **Prestation**                                        | what the client pays you for; _chiffre d'affaires_ is a total of sales                                      |
+| Cash-flow statement (TAFIRE)       | **Tableau des flux de trésorerie**                    | its SYSCOHADA name since 2018; _TAFIRE_ is the old one                                                      |
+| Financing (Treasury)               | **Emprunts et prêts**                                 | _financement_ only for the family of cash flows                                                             |
+| Treasury transfer                  | **Virement interne**                                  | between two accounts of the company                                                                         |
+| Budget reconciliation (the screen) | **Prévu et réel par dossier**                         | one file's sheet is a _rapprochement_                                                                       |
+| Proformas & Deposits (the screen)  | **Avances clients**                                   |                                                                                                             |
+| Financial Dictionary               | **Catalogue des frais**                               | one item is a _ligne du catalogue_, never a _rubrique_: a _rubrique client_ is the heading the client reads |
+| Depreciation                       | Amortissement                                         |                                                                                                             |
+| Disbursement (forwarder's advance) | **Débours**                                           | precise and industry-standard                                                                               |
+| Imprest / petty-cash float         | **Régie d'avance**                                    | already used in the PRD                                                                                     |
+| Costing                            | **Chiffrage**                                         | the document; the menu that holds it is _Coûts_. Never _costing_, _fiche de coûts_ or _étude de coûts_      |
+| Margin simulator                   | Simulateur de marge                                   |                                                                                                             |
+| Three-way match                    | Rapprochement à trois voies                           |                                                                                                             |
+| Purchase order                     | **Bon de commande**                                   | on the menu and on the paper alike; never _commande fournisseur_                                            |
+| Purchase request                   | Demande d'achat                                       |                                                                                                             |
+| Immutable ledger                   | Journal inaltérable                                   |                                                                                                             |
+| Audit trail                        | **Journal d'audit**                                   | never _piste d'audit_                                                                                       |
+| Segregation of duties              | Séparation des tâches                                 |                                                                                                             |
+| Approval chain / workflow          | **Circuit d'approbation**                             | its parts are _étapes_                                                                                      |
+| Rate · Expense Rates               | **Tarif** · **taux** · Tarifs                         | _tarif_ for a price in francs, _taux_ for a percentage or an exchange rate; never _taux de frais_           |
+| Charge                             | Frais · ligne de frais                                | _frais_ has no singular: never _un frais_                                                                   |
+| Signing or validation authority    | Habilitation                                          | what a person may sign or approve; not a screen permission                                                  |
+| Cash request                       | **Demande de décaissement**                           | one thing with the payment request; never _demande de fonds_                                                |
+| Payment request                    | Demande de décaissement                               | never _demande de paiement_                                                                                 |
+| Treasury account                   | Compte de trésorerie                                  | the Master Data page is **Comptes de trésorerie**, the area is _Trésorerie_                                 |
+| Petty cash · custodian             | Petite caisse · dépositaire                           |                                                                                                             |
+| Financial year                     | Exercice comptable                                    |                                                                                                             |
+| Month-end close                    | Clôture mensuelle                                     |                                                                                                             |
+| Costing & Cash (notifications)     | **Coûts et décaissements**                            | news only; decisions are _Approbations_                                                                     |
 
 ## 3. Product, platform & security
 
-| English                     | Français                          | Note                                                                    |
-| --------------------------- | --------------------------------- | ----------------------------------------------------------------------- |
-| Tenant                      | **Société** · organisation        | ❌ never _locataire_ — that is a landlord's tenant                      |
-| Your company                | Votre entreprise                  | _société_ for a company in general, or one of the group                 |
-| Corporate entity            | Entité juridique · entité         | the full name on a menu or a title, _entité_ after                      |
-| User                        | Utilisateur                       |                                                                         |
-| Role                        | Rôle                              |                                                                         |
-| Management (the role)       | **Comité de direction**           | beside _DG / Direction générale_, which is one person                   |
-| Department                  | **Département**                   | never _service_, which is what the company sells                        |
-| Permissions                 | **Permissions**                   | in a sentence: _vous n'avez pas l'autorisation de…_                     |
-| Record                      | Fiche                             | _enregistrement_ for a row nobody opens                                 |
-| Delete · Remove · Withdraw  | Supprimer · Retirer · Retirer     | _retirer_ keeps the thing, _supprimer_ does not                         |
-| Archive · Restore           | Archiver · Restaurer              |                                                                         |
-| Upload · Attach             | Importer · Joindre                |                                                                         |
-| Required · Optional         | Obligatoire · Facultatif          |                                                                         |
-| Overdue · Due date          | En retard · Échéance              |                                                                         |
-| Owner (of a task, a stage)  | Responsable                       | _propriétaire_ only for who owns property or shares                     |
-| Line manager                | Responsable hiérarchique          |                                                                         |
-| Staff                       | Personnel                         | one person is _un employé_                                              |
-| Milestone · Step            | Jalon · Étape                     |                                                                         |
-| Dashboard                   | Tableau de bord                   |                                                                         |
-| Report                      | Rapport · état                    | _état_ for a standard accounting output                                 |
-| Settings                    | Paramètres                        |                                                                         |
-| Praxis AI                   | **IA Praxis**                     | _l'IA Praxis_ in a sentence                                             |
-| Test (the practice data)    | **Test**                          | _mode Test_, _données de test_; never _sandbox_ or _bac à sable_        |
-| Live (the real data)        | **Live**                          | _mode Live_, _données réelles_                                          |
-| Go-live                     | Mise en production                |                                                                         |
-| Onboarding (a customer)     | **Mise en service** · déploiement | ❌ never _embarquement_                                                 |
-| Feature                     | Fonction · fonctionnalité         |                                                                         |
-| Release                     | Version                           |                                                                         |
-| Backup                      | Sauvegarde                        |                                                                         |
-| Restore drill               | Test de restauration              |                                                                         |
-| Data residency              | Localisation des données          |                                                                         |
-| Retention                   | Conservation                      |                                                                         |
-| Support ticket              | Ticket de support                 |                                                                         |
-| White-label                 | Marque blanche                    |                                                                         |
-| Dedicated database          | Base de données dédiée            |                                                                         |
+| English                    | Français                          | Note                                                             |
+| -------------------------- | --------------------------------- | ---------------------------------------------------------------- |
+| Tenant                     | **Société** · organisation        | ❌ never _locataire_ — that is a landlord's tenant               |
+| Your company               | Votre entreprise                  | _société_ for a company in general, or one of the group          |
+| Corporate entity           | Entité juridique · entité         | the full name on a menu or a title, _entité_ after               |
+| User                       | Utilisateur                       |                                                                  |
+| Role                       | Rôle                              |                                                                  |
+| Management (the role)      | **Comité de direction**           | beside _DG / Direction générale_, which is one person            |
+| Department                 | **Département**                   | never _service_, which is what the company sells                 |
+| Permissions                | **Permissions**                   | in a sentence: _vous n'avez pas l'autorisation de…_              |
+| Record                     | Fiche                             | _enregistrement_ for a row nobody opens                          |
+| Delete · Remove · Withdraw | Supprimer · Retirer · Retirer     | _retirer_ keeps the thing, _supprimer_ does not                  |
+| Archive · Restore          | Archiver · Restaurer              |                                                                  |
+| Upload · Attach            | Importer · Joindre                |                                                                  |
+| Required · Optional        | Obligatoire · Facultatif          |                                                                  |
+| Overdue · Due date         | En retard · Échéance              |                                                                  |
+| Owner (of a task, a stage) | Responsable                       | _propriétaire_ only for who owns property or shares              |
+| Owner (of a client)        | **Bénéficiaire effectif**         | the persons behind the company, as the bank asks for them        |
+| Account manager            | **Chargé de clientèle**           | never _chargé de compte_ or _gestionnaire de compte_             |
+| Registrations (a client)   | **Identifiants légaux**           | NIU, RCCM and the like                                           |
+| People & Shareholding      | **Dirigeants et actionnaires**    |                                                                  |
+| Leave (the screen)         | **Congés et missions**            |                                                                  |
+| General enquiries          | **Demandes de contact**           | what came through the website                                    |
+| Success stories            | **Réalisations**                  | in the app; the website keeps its own words                      |
+| Analytics (My Workspace)   | **Suivi des tâches**              |                                                                  |
+| Support & Feedback         | **Assistance et suggestions**     | one item is a _ticket_                                           |
+| Line manager               | Responsable hiérarchique          |                                                                  |
+| Staff                      | Personnel                         | one person is _un employé_                                       |
+| Milestone · Step           | Jalon · Étape                     |                                                                  |
+| Dashboard                  | Tableau de bord                   |                                                                  |
+| Report                     | Rapport · état                    | _état_ for a standard accounting output                          |
+| Settings                   | Paramètres                        |                                                                  |
+| Praxis AI                  | **IA Praxis**                     | _l'IA Praxis_ in a sentence                                      |
+| Test (the practice data)   | **Test**                          | _mode Test_, _données de test_; never _sandbox_ or _bac à sable_ |
+| Live (the real data)       | **Live**                          | _mode Live_, _données réelles_                                   |
+| Go-live                    | Mise en production                |                                                                  |
+| Onboarding (a customer)    | **Mise en service** · déploiement | ❌ never _embarquement_                                          |
+| Feature                    | Fonction · fonctionnalité         |                                                                  |
+| Release                    | Version                           |                                                                  |
+| Backup                     | Sauvegarde                        |                                                                  |
+| Restore drill              | Test de restauration              |                                                                  |
+| Data residency             | Localisation des données          |                                                                  |
+| Retention                  | Conservation                      |                                                                  |
+| Support ticket             | Ticket de support                 |                                                                  |
+| White-label                | Marque blanche                    |                                                                  |
+| Dedicated database         | Base de données dédiée            |                                                                  |
 
 ### The six families of the top bar
 
-| English   | Français          | What it holds                                             |
-| --------- | ----------------- | --------------------------------------------------------- |
-| Monitor   | **Pilotage**      | Mon Praxis, the Control Tower, reports                    |
-| Engage    | **Commercial**    | leads, quotations, mail, the client portal                |
-| Fulfil    | **Exploitation**  | operations files, transport, warehouse                    |
-| Transact  | **Finances**      | costing, invoices, treasury, accounting                   |
-| Empower   | **Équipes**       | staff, payroll, recruitment, training                     |
-| Configure | **Configuration** | master data, library, control, settings                   |
+| English   | Français          | What it holds                              |
+| --------- | ----------------- | ------------------------------------------ |
+| Monitor   | **Pilotage**      | Mon Praxis, the Control Tower, reports     |
+| Engage    | **Commercial**    | leads, quotations, mail, the client portal |
+| Fulfil    | **Exploitation**  | operations files, transport, warehouse     |
+| Transact  | **Finances**      | costing, invoices, treasury, accounting    |
+| Empower   | **Équipes**       | staff, payroll, recruitment, training      |
+| Configure | **Configuration** | master data, library, control, settings    |
 
 The French training videos say the English names aloud, so the French Help
 shows both the first time: **Configure** « Configuration ».
@@ -227,7 +252,7 @@ mechanical, they are checkable, and readers in this market notice every one.
 
 1. **Narrow non-breaking space before `: ; ! ?` and `»`.** `Tarifs : sur
 demande` — never `Tarifs: sur demande`. In the app's dictionary **type an
-ordinary space**: the app turns it into a non-breaking one when it draws it.
+   ordinary space**: the app turns it into a non-breaking one when it draws it.
 2. **Guillemets, not quotes.** « comme ceci », with a non-breaking space inside
    each.
 3. **Sentence case in headings — except LABELS on the public website and the
@@ -258,7 +283,8 @@ ordinary space**: the app turns it into a non-breaking one when it draws it.
    > one post-processor (`public-web/src/lib/label-case.ts`), to the keys
    > classified LABEL in `scripts/gen/site-copy-case.js`; `npm run check:i18n`
    > fails on a key that list does not classify. A tenant may switch it off —
-   > Website › Theme › Label capitalisation: *As written*.
+   > Website › Theme › Label capitalisation: _As written_.
+
 4. **Numbers:** non-breaking space as thousands separator, comma as decimal —
    `1 250 000,50 XAF`. Currency **after** the amount. English: `XAF 1,250,000.50`.
 5. **Dates:** `20 août 2026` — month lowercase, no ordinal. English: `20 August 2026`.

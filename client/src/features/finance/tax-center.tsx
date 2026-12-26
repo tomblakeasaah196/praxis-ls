@@ -5,7 +5,7 @@
  */
 import * as React from "react";
 import { RequestPaymentButton } from "@/features/costing/request-payment-button";
-import { tr } from "@/lib/i18n";
+import { menuName, tr } from "@/lib/i18n";
 import { ApiError } from "@/lib/api-client";
 import { dateFmt, money as moneyFmt } from "@/lib/format";
 import { errMsg } from "@/lib/use-resource";
@@ -414,7 +414,7 @@ function DeclarationsPanel() {
 
 export const TaxCenterPage = () => (
   <ReportTabs
-    title="Tax center"
+    title={menuName("Tax Center")}
     description="OHADA/Cameroon tax outputs."
     tabs={[
       { key: "vat", label: "TVA Return", path: "/tax/vat-return" },
