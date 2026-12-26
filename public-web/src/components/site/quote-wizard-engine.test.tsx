@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { BrandingProvider } from "@/app/branding";
 import { QuoteWizard } from "@/components/site/quote-wizard";
 import { en } from "@/lib/i18n-dict";
@@ -129,6 +130,32 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   sessionStorage.clear();
+});
+
+describe("choosing a service (POR-07)", () => {
+  const onNeed = () => screen.queryByRole("heading", { name: en.site.quote.stepNeed });
+
+  it("opens the next step on a click, and again from Back on the same one", async () => {
+    const user = userEvent.setup();
+    await mount();
+    await user.click(screen.getByText("Sea Freight"));
+    await screen.findByRole("heading", { name: steps.stepTerms });
+    await user.click(screen.getByRole("button", { name: en.common.back }));
+    expect(screen.getByRole("radio", { name: /^Sea Freight$/ })).toBeChecked();
+    await user.click(screen.getByText("Sea Freight"));
+    await screen.findByRole("heading", { name: steps.stepTerms });
+  });
+
+  it("stays while the arrow keys move through the services, and goes on with Continue", async () => {
+    const user = userEvent.setup();
+    await mount();
+    screen.getByRole("radio", { name: /^Sea Freight$/ }).focus();
+    await user.keyboard(" {ArrowDown}");
+    expect(screen.getByRole("radio", { name: /^Air Freight/ })).toBeChecked();
+    expect(onNeed()).toBeInTheDocument();
+    press(en.site.quote.next);
+    await screen.findByRole("heading", { name: steps.stepTerms });
+  });
 });
 
 describe("the wizard over website services", () => {

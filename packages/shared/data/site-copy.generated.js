@@ -2,7 +2,7 @@
 /**
  * GENERATED FILE — do not hand-edit.
  * The site copy catalogue: every `site.*` string a tenant may override.
- * 1272 keys in 39 sections.
+ * 1270 keys in 39 sections.
  * Source: public-web/src/lib/i18n-dict.ts
  * Regenerate with: node scripts/gen/gen-site-copy-catalogue.js
  *
@@ -186,7 +186,7 @@ exports.SITE_COPY_ENTRIES = [
   ["site.accountOpening.de.fixErrors","accountOpening","De · Fix Errors","Einige Angaben müssen geprüft werden. Sie sind unten markiert.","Einige Angaben müssen geprüft werden. Sie sind unten markiert."],
   ["site.accountOpening.de.formChanged","accountOpening","De · Form Changed","Das Formular wurde geändert, während Sie es ausgefüllt haben. Bitte prüfen Sie die markierten Angaben und senden Sie es erneut.","Das Formular wurde geändert, während Sie es ausgefüllt haben. Bitte prüfen Sie die markierten Angaben und senden Sie es erneut."],
   ["site.accountOpening.de.langSwitch","accountOpening","De · Lang Switch","Sprache","Sprache"],
-  ["site.accountOpening.de.lead","accountOpening","De · Lead","Stellen Sie Ihr Unternehmen einmal vor, unterschreiben Sie online mit einem Code per E-Mail, und wir kümmern uns um den Rest. Das dauert etwa zehn Minuten.","Stellen Sie Ihr Unternehmen einmal vor, unterschreiben Sie online mit einem Code per E-Mail, und wir kümmern uns um den Rest. Das dauert etwa zehn Minuten."],
+  ["site.accountOpening.de.lead","accountOpening","De · Lead","Stellen Sie Ihr Unternehmen einmal vor, unterschreiben Sie online mit einem Code per E-Mail, und wir kümmern uns um den Rest.","Stellen Sie Ihr Unternehmen einmal vor, unterschreiben Sie online mit einem Code per E-Mail, und wir kümmern uns um den Rest."],
   ["site.accountOpening.de.more","accountOpening","De · More","Weitere Fragen","Weitere Fragen"],
   ["site.accountOpening.de.next","accountOpening","De · Next","Weiter","Weiter"],
   ["site.accountOpening.de.no","accountOpening","De · No","Nein","Nein"],
@@ -214,7 +214,6 @@ exports.SITE_COPY_ENTRIES = [
   ["site.accountOpening.de.printHint","accountOpening","De · Print Hint","Lieber auf Papier? Drucken Sie das Formular aus, unterschreiben Sie es und senden Sie es uns mit Ihren Unterlagen zurück.","Lieber auf Papier? Drucken Sie das Formular aus, unterschreiben Sie es und senden Sie es uns mit Ihren Unterlagen zurück."],
   ["site.accountOpening.de.promiseSaved","accountOpening","De · Promise Saved","Auf diesem Gerät gespeichert","Auf diesem Gerät gespeichert"],
   ["site.accountOpening.de.promiseSign","accountOpening","De · Promise Sign","Online unterschrieben","Online unterschrieben"],
-  ["site.accountOpening.de.promiseTime","accountOpening","De · Promise Time","Etwa 10 Minuten","Etwa 10 Minuten"],
   ["site.accountOpening.de.required","accountOpening","De · Required","Pflichtfeld","Pflichtfeld"],
   ["site.accountOpening.de.review.accuracy","accountOpening","De · Review · Accuracy","Die obigen Angaben sind richtig.","Die obigen Angaben sind richtig."],
   ["site.accountOpening.de.review.checkFailed","accountOpening","De · Review · Check Failed","Die Sicherheitsprüfung wurde nicht abgeschlossen. Prüfen Sie Ihre Verbindung und klicken Sie dann erneut auf die Schaltfläche.","Die Sicherheitsprüfung wurde nicht abgeschlossen. Prüfen Sie Ihre Verbindung und klicken Sie dann erneut auf die Schaltfläche."],
@@ -322,7 +321,7 @@ exports.SITE_COPY_ENTRIES = [
   ["site.accountOpening.fixErrors","accountOpening","Fix Errors","Some answers need another look. They are marked below.","Certaines réponses sont à revoir. Elles sont signalées ci-dessous."],
   ["site.accountOpening.formChanged","accountOpening","Form Changed","The form changed while you were filling it in. Please check the marked answers, then send it again.","Le formulaire a changé pendant que vous le remplissiez. Vérifiez les réponses signalées, puis envoyez-le à nouveau."],
   ["site.accountOpening.langSwitch","accountOpening","Lang Switch","Language","Langue"],
-  ["site.accountOpening.lead","accountOpening","Lead","Tell us about your company once, sign online with a code sent to your email, and we take it from there. It takes about ten minutes.","Présentez votre société une seule fois, signez en ligne avec un code envoyé par e-mail, et nous nous occupons du reste. Comptez une dizaine de minutes."],
+  ["site.accountOpening.lead","accountOpening","Lead","Tell us about your company once, sign online with a code sent to your email, and we take it from there.","Présentez votre société une seule fois, signez en ligne avec un code envoyé par e-mail, et nous nous occupons du reste."],
   ["site.accountOpening.more","accountOpening","More","A Few More Questions","Quelques Questions de Plus"],
   ["site.accountOpening.next","accountOpening","Next","Continue","Continuer"],
   ["site.accountOpening.no","accountOpening","No","No","Non"],
@@ -350,7 +349,6 @@ exports.SITE_COPY_ENTRIES = [
   ["site.accountOpening.printHint","accountOpening","Print Hint","Prefer paper? Print the form, sign it and send it back to us with your documents.","Vous préférez le papier ? Imprimez le formulaire, signez-le et renvoyez-le-nous avec vos pièces."],
   ["site.accountOpening.promiseSaved","accountOpening","Promise Saved","Saved on This Device","Enregistré sur Cet Appareil"],
   ["site.accountOpening.promiseSign","accountOpening","Promise Sign","Signed Online","Signé en Ligne"],
-  ["site.accountOpening.promiseTime","accountOpening","Promise Time","About 10 Minutes","Environ 10 Minutes"],
   ["site.accountOpening.required","accountOpening","Required","Required","Obligatoire"],
   ["site.accountOpening.review.accuracy","accountOpening","Review · Accuracy","The information above is accurate.","Les informations ci-dessus sont exactes."],
   ["site.accountOpening.review.checkFailed","accountOpening","Review · Check Failed","The security check did not finish. Check your connection, then press the button again.","La vérification de sécurité n’a pas abouti. Vérifiez votre connexion, puis appuyez à nouveau sur le bouton."],

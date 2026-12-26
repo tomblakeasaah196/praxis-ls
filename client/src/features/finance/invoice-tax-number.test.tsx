@@ -93,7 +93,7 @@ describe("submitting an invoice for a client with no NIU", () => {
     await user.type(box, "M01");
     expect(screen.queryByText(/does not look right/)).toBeNull();
     await user.click(submit());
-    expect(screen.getByText("This NIU does not look right. Example: P0123456789A")).toBeInTheDocument();
+    expect(screen.getByText("This NIU does not look right. Example: M012345678901A")).toBeInTheDocument();
     expect(h.submitInvoice).not.toHaveBeenCalled();
     await user.clear(box);
     await user.click(submit());

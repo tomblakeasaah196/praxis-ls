@@ -13,17 +13,26 @@ import "@/components/quote/quote-steps-i18n";
  * Grouped by the families the services page uses, so the visitor reads the same
  * map in both places. Each choice is a radio inside a label: keyboard and
  * screen-reader complete with no script of its own.
+ *
+ * A CLICK OR A TAP answers the question, so it opens the next step (POR-07). The
+ * arrow keys only move the choice: they pass over every service on the way to
+ * the one wanted, and moving on at the first would make the rest unreachable.
+ * The browser sends a click for an arrow key too, on the radio itself and with
+ * no press counted (`detail` 0); a press lands on the label around it.
  */
 export function WebsiteServiceStep({
   groups,
   value,
   onChange,
+  onPick,
   error,
   idPrefix = "quote",
 }: {
   groups: { key: string | null; name_en: string | null; name_fr: string | null; services: ServiceCard[] }[];
   value: string;
   onChange: (websiteServiceId: string) => void;
+  /** Pressed with a mouse or a finger, the one already chosen included. */
+  onPick?: (websiteServiceId: string) => void;
   error?: string;
   idPrefix?: string;
 }) {
@@ -44,8 +53,12 @@ export function WebsiteServiceStep({
                 {g.services.map((s) => {
                   const checked = value === s.service_type_id;
                   return (
+                    // The radio inside carries the keyboard; this hears only a press.
                     <label
                       key={s.service_type_id}
+                      onClick={(e) => {
+                        if (e.detail > 0 && !(e.target instanceof HTMLInputElement)) onPick?.(s.service_type_id);
+                      }}
                       className={cn(
                         "flex min-h-[44px] cursor-pointer flex-col justify-center rounded-[calc(var(--radius)-2px)] border px-3.5 py-2 text-sm",
                         "hover:border-[rgb(var(--ink)/0.25)] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[rgb(var(--brand-orange))]",
