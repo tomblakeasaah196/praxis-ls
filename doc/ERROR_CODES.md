@@ -379,7 +379,6 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `FORM_CHANGED` | 409 | — |
 | `FULLY_DISBURSED` | 422 | — |
 | `FULLY_PAID` | 422 | — |
-| `FX_NOT_HERE` | — | — |
 | `FX_RATE_MISSING` | 422 | — |
 | `GENERATION_UNAVAILABLE` | 502 | — |
 | `GENERATION_WINDOW_TOO_LARGE` | 500 | — |
@@ -442,8 +441,6 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `INVALID_CREDENTIALS` | 401 | — |
 | `INVALID_CURRENT_PASSWORD` | 403 | — |
 | `INVALID_CURSOR` | 400 | — |
-| `INVALID_DATE` | 422 | — |
-| `INVALID_DAYS` | 422 | — |
 | `INVALID_FIELD` | — | — |
 | `INVALID_INVITE` | 400 | — |
 | `INVALID_MARGIN` | 100, 422 | — |
@@ -582,6 +579,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_PASSPORT_PHOTO` | 422 | — |
 | `NOT_A_PAYMENT` | 422 | — |
 | `NOT_A_RECORD` | — | — |
+| `NOT_A_SEA_IMPORT` | 422 | — |
 | `NOT_A_TREASURY_ACCOUNT` | 422 | — |
 | `NOT_A_VOICE_NOTE` | 422 | — |
 | `NOT_BINDABLE` | 409 | — |
@@ -676,6 +674,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_JOURNAL` | 422 | — |
 | `NO_LEDGER_ACCOUNT` | 422 | — |
 | `NO_LINES` | 422 | — |
+| `NO_LINE_RATES` | 422 | — |
 | `NO_MAILBOX` | 409, 422 | — |
 | `NO_MODULE` | 422 | — |
 | `NO_NAME_STAMP` | 422 | — |
@@ -690,6 +689,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_PAYING_ACCOUNT` | 422 | — |
 | `NO_PAYROLL_LEFT` | — | — |
 | `NO_PERIOD` | 404, 422 | — |
+| `NO_PORT_RATES` | 422 | — |
 | `NO_POSTING_RULE` | — | — |
 | `NO_RATE` | 404, 422 | — |
 | `NO_RATE_MATCH` | 404 | — |
@@ -708,7 +708,6 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_SLUG` | 422 | — |
 | `NO_STANDING_OVERRIDE` | 409 | — |
 | `NO_SUMMARY` | 404 | — |
-| `NO_TARIFF` | 422 | — |
 | `NO_TEMPLATE` | 422 | — |
 | `NO_TENANT` | 500 | — |
 | `NO_TENANT_CONTEXT` | 500 | — |
@@ -724,6 +723,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `OAUTH_PROBE_FAILED` | 502 | — |
 | `OAUTH_REDIRECT_MISCONFIGURED` | — | — |
 | `ODOMETER_BACKWARDS` | 422 | — |
+| `OLD_SIMULATION` | 409 | — |
 | `OPENING_BALANCE_REASON_REQUIRED` | — | — |
 | `OPS_CODE_TAKEN` | 422 | — |
 | `OPS_CONTEXT_REQUIRED` | 422 | — |
@@ -1048,7 +1048,6 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SYSTEM_ROLE` | 409 | — |
 | `SYSTEM_TEMPLATE` | 422 | — |
 | `SYSTEM_TYPE` | 422 | — |
-| `TARIFF_GAP` | 422 | — |
 | `TASK_CLOSED` | 409 | — |
 | `TASK_TAKEN` | 409 | — |
 | `TAX_CODE_UNMAPPED` | 422 | — |
@@ -1084,7 +1083,6 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `UNKNOWN_CLIENT_TYPE` | 422 | — |
 | `UNKNOWN_CONTAINER` | 422 | — |
 | `UNKNOWN_CONTAINER_TYPE` | 422 | — |
-| `UNKNOWN_CURRENCY` | 422 | — |
 | `UNKNOWN_DECLINE_REASON` | 422 | — |
 | `UNKNOWN_DEPARTMENT` | 422 | — |
 | `UNKNOWN_DOC` | 404 | — |
@@ -1103,9 +1101,11 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `UNKNOWN_MILESTONE_OWNER` | — | — |
 | `UNKNOWN_MODULE` | — | — |
 | `UNKNOWN_PAYLOAD_VERSION` | 422 | — |
+| `UNKNOWN_PORT` | 422 | — |
 | `UNKNOWN_RATE` | 422 | — |
 | `UNKNOWN_REPORT` | 404, 422 | — |
 | `UNKNOWN_SERIES` | 404 | — |
+| `UNKNOWN_SHIPPING_LINE` | 422 | — |
 | `UNKNOWN_SIGN_REASON` | 422 | — |
 | `UNKNOWN_STEP` | 422 | — |
 | `UNKNOWN_STEP_REFERENCE` | 422 | — |

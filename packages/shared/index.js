@@ -254,6 +254,10 @@ exports.containerNumber = containerNumber;
 // The containers of a file: the window refuses exactly what the API refuses, and
 // says it under the box it is about.
 exports.fileContainers = require("./schemas/file-containers");
+// Extra charges on a sea import (MOD-28): the rate cards of a shipping line and
+// of a port, and what can be asked of the calculation. The rates window refuses
+// exactly what the API refuses.
+exports.extraCharge = require("./schemas/extra-charge");
 // Not a Zod schema — the shared *resolution* of the installed-app design (see
 // pwa-design.js). It crosses the same boundary for the same reason: the API
 // renders the home-screen PNG from it and the client renders the preview.
