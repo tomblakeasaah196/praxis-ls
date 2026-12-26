@@ -146,6 +146,9 @@ module.exports = {
   }),
   approve: asyncHandler(async (req, res) => res.json({ data: await decide(req, "approve") })),
   reject: asyncHandler(async (req, res) => res.json({ data: await decide(req, "reject") })),
+  sendEmails: asyncHandler(async (req, res) => {
+    res.json({ data: await req.tenantDb((c) => service.sendEmails(c, { id: req.params.id })) });
+  }),
   returnForCorrections: asyncHandler(async (req, res) => {
     res.json({ data: await req.tenantDb((c) => service.returnForCorrections(c, { id: req.params.id, reason: req.body.reason, actor: actorOf(req) })) });
   }),

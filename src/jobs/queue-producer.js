@@ -23,10 +23,22 @@ function getQueue(name) {
 }
 
 /**
+ * A job id BullMQ takes. It refuses one that holds ':' unless it splits into
+ * exactly three parts, and the refusal is a throw: every email of an account
+ * opening was lost to a four-part id until 26 Dec 2026 (POR-05, POR-13). An id
+ * it accepts is left as it is, so the ones read back later still match.
+ */
+function safeJobId(id) {
+  const s = String(id);
+  return s.includes(":") && s.split(":").length !== 3 ? s.replace(/:/g, "-") : s;
+}
+
+/**
  * Enqueue a job with sensible durability defaults (retry + exponential backoff,
  * trimmed history). Callers can override via `opts`.
  */
-async function enqueue(name, jobName, data, opts = {}) {
+async function enqueue(name, jobName, data, options = {}) {
+  const opts = options && options.jobId ? { ...options, jobId: safeJobId(options.jobId) } : options;
   // OBS-T3: stamp ambient context
   const ctx = requestContext.get();
   const withCtx = ctx
@@ -62,4 +74,4 @@ async function enqueue(name, jobName, data, opts = {}) {
   });
 }
 
-module.exports = { enqueue, getQueue };
+module.exports = { enqueue, getQueue, safeJobId };

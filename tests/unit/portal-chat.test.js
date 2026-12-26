@@ -445,3 +445,25 @@ describe("the Client inbox", () => {
     expect(out.truncated).toBe(true);
   });
 });
+
+describe("reading a conversation brings its count to zero (POR-02)", () => {
+  const real = jest.requireActual("../../src/modules/portal/portal_chat.repo");
+  const notifyRepo = jest.requireActual("../../src/modules/portal/portal_notify.repo");
+  const sqlOf = async (run) => {
+    let sql = "";
+    await run({ query: async (q) => { sql = q; return { rows: [] }; } });
+    return sql;
+  };
+
+  // A message is stored to the microsecond and read back to the millisecond,
+  // so the last one read stayed newer than its own reading for ever.
+  it.each([
+    ["the badge", (c) => real.unreadTotal(c, { clientId: "c1", portalUserId: "p1" })],
+    ["the list of conversations", (c) => real.threads(c, { clientId: "c1", portalUserId: "p1" })],
+    ["the reminder email", (c) => notifyRepo.unreadReplies(c, { clientId: "c1", thread: "general", portalUserId: "p1", ids: [] })],
+  ])("%s compares to the millisecond", async (_what, run) => {
+    const sql = await sqlOf(run);
+    expect(sql).toMatch(/date_trunc\('milliseconds', m\.created_at\) > COALESCE\(cur\.last_read_at/);
+    expect(sql).not.toMatch(/[^,] m\.created_at > COALESCE/);
+  });
+});

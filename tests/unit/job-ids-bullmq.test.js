@@ -9,8 +9,12 @@
  * threw "Custom Id cannot contain :", and no reminder push and no automatic
  * clock-out ever ran. Nothing local enqueues into a real queue, so no test saw
  * it. Two checks: the scheduler's own ids through BullMQ's own validation, and
- * every `jobId:` template in src/jobs read the same way, so the next scheduler
- * copied from a two-part pattern fails here instead of on production.
+ * every `jobId:` template in src read the same way, so the next one copied from
+ * a two-part pattern fails here instead of on production.
+ *
+ * The scan read src/jobs only until 26 Dec 2026. Three ids elsewhere were
+ * refused all that time: an account opening's emails never left, a scanned
+ * signature was never read by itself, and CV scoring ran in the web process.
  */
 
 const fs = require("node:fs");
@@ -78,8 +82,8 @@ describe("the approval reminder scheduler", () => {
   });
 });
 
-describe("every jobId template under src/jobs", () => {
-  const root = path.resolve(__dirname, "../../src/jobs");
+describe("every jobId template under src", () => {
+  const root = path.resolve(__dirname, "../../src");
   const files = [];
   (function walk(dir) {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -92,7 +96,7 @@ describe("every jobId template under src/jobs", () => {
   const found = [];
   for (const file of files) {
     const src = fs.readFileSync(file, "utf8");
-    for (const m of src.matchAll(/jobId\s*:\s*(`[^`]*`|"[^"]*"|'[^']*')/g)) {
+    for (const m of src.matchAll(/jobId(?:For)?\s*(?::|=(?:\s*\([^)]*\)\s*=>)?)\s*(`[^`]*`|"[^"]*"|'[^']*')/g)) {
       // Each interpolation stands for a value with no ':' of its own (a db
       // name, an env, an id), which is what they are in this tree.
       const sample = m[1].slice(1, -1).replace(/\$\{[^}]*\}/g, "x");
@@ -101,10 +105,29 @@ describe("every jobId template under src/jobs", () => {
   }
 
   it("found the schedulers (the scan is not reading nothing)", () => {
-    expect(found.length).toBeGreaterThan(5);
+    expect(found.length).toBeGreaterThan(40);
+    expect(found.map((f) => f.file.replace(/\\/g, "/"))).toEqual(expect.arrayContaining([
+      "modules/master/client_application/client_application.service.js", "modules/mail/mail/sync-now.js",
+    ]));
   });
 
   it.each(found.map((f) => [f.file, f.literal, f.sample]))("%s builds %s, which BullMQ accepts", (_file, _literal, sample) => {
     expect(() => validate(sample)).not.toThrow();
+  });
+});
+
+describe("the producer never hands over an id BullMQ refuses", () => {
+  const { safeJobId } = jest.requireActual("../../src/jobs/queue-producer");
+
+  it("rewrites one it would refuse, whatever built it", () => {
+    for (const id of ["a:b", "a:b:c:d", "a:"]) {
+      expect(() => validate(id)).toThrow("Custom Id cannot contain :");
+      expect(() => validate(safeJobId(id))).not.toThrow();
+    }
+  });
+
+  it("leaves one it accepts alone: a screen reads that job back by the same id", () => {
+    expect(safeJobId("mailsyncnow:tenant_x:42")).toBe("mailsyncnow:tenant_x:42");
+    expect(safeJobId("attreminder-tenant_x")).toBe("attreminder-tenant_x");
   });
 });

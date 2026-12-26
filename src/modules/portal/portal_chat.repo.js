@@ -54,11 +54,16 @@ async function clientMilestone(client, { dossierId, milestoneId }) {
  * With no cursor yet, only what arrived after their access began counts —
  * a person joining a company with three years of history does not open the
  * portal to "412 unread".
+ *
+ * Compared to the millisecond (POR-02). The database keeps a message's time to
+ * the microsecond, the portal sends back the time it was shown, which has
+ * milliseconds only. Compared as they are, the last message read stays newer
+ * than the moment it was read, and "1 unread" never goes away.
  */
 const UNREAD = `
   NOT (m.direction = 'CLIENT' AND (m.portal_user_id IS NOT DISTINCT FROM $2::uuid
                                    OR lower(COALESCE(m.author_email::text, '')) = lower($3)))
-  AND m.created_at > COALESCE(cur.last_read_at, $4::timestamptz)`;
+  AND date_trunc('milliseconds', m.created_at) > COALESCE(cur.last_read_at, $4::timestamptz)`;
 
 /** Every thread this client has, newest activity first, with my unread count. */
 async function threads(client, { clientId, portalUserId, email, since }) {

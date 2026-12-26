@@ -228,7 +228,7 @@ async function unreadReplies(client, { clientId, thread, portalUserId, since, id
       WHERE m.client_id = $1 AND COALESCE(m.dossier_id::text, 'general') = $2
         AND m.direction = 'STAFF'
         AND m.message_id = ANY($5::uuid[])
-        AND m.created_at > COALESCE(cur.last_read_at, $4::timestamptz)
+        AND date_trunc('milliseconds', m.created_at) > COALESCE(cur.last_read_at, $4::timestamptz)
       ORDER BY m.created_at`,
     [clientId, thread, portalUserId, since || "epoch", ids],
   );

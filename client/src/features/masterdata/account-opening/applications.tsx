@@ -365,6 +365,32 @@ function ApplicationBody({
           </Callout>
         ) : null}
 
+        {app.mail_error ? (
+          <Callout tone="warn" title={tr("Emails not sent")}>
+            <p>{tr("The emails about this application did not leave, so the company may not know where it stands.")}</p>
+            <p className="micro mt-1">{app.mail_error}</p>
+            {can("edit") ? (
+              <Button
+                size="sm"
+                icon={null}
+                variant="outline"
+                className="mt-2"
+                loading={busy === "emails"}
+                disabled={!!busy}
+                onClick={() =>
+                  void run(
+                    "emails",
+                    () => api.sendApplicationEmails(app.client_application_id),
+                    tr("The emails are on their way."),
+                  )
+                }
+              >
+                {tr("Send Again")}
+              </Button>
+            ) : null}
+          </Callout>
+        ) : null}
+
         {collect.length && (deciding || app.status === "APPROVED") ? (
           <Callout tone="info" title={tr("Still to collect")}>
             {tv("Your document list also asks for {{names}}. Approving opens the account all the same, and it stays listed on the client.", {
