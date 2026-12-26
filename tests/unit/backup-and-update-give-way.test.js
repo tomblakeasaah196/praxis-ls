@@ -11,7 +11,7 @@ const os = require("os");
 const path = require("path");
 
 const m = require("../../src/services/platform/migrator");
-const { lockPatience, inPatientTransaction } = require("../../src/services/platform/lock-patience");
+const { lockPatience, inPatientTransaction, ALLOWANCE } = require("../../src/services/platform/lock-patience");
 const objects = require("../../src/services/platform/standby/objects");
 const { _internal } = require("../../src/services/platform/backup-set.service");
 
@@ -80,6 +80,48 @@ describe("waiting for a busy table", () => {
     expect(left).toBeLessThan(1_000);
     await inPatientTransaction(fakeClient(), once(), { patience });
     expect(patience.leftMs).toBeLessThan(left);
+  });
+});
+
+describe("what a deploy may spend waiting", () => {
+  const MINUTE = 60_000;
+
+  test("half of its 30 minutes in all, and longer than a round of backups for the companies", () => {
+    expect(ALLOWANCE.platform + ALLOWANCE.companies + ALLOWANCE.liveCopy).toBeLessThanOrEqual(15 * MINUTE);
+    expect(ALLOWANCE.companies).toBeGreaterThan(7 * MINUTE);
+    // A step that names no allowance gets no more than the largest one.
+    expect(lockPatience().totalMs).toBe(ALLOWANCE.companies);
+  });
+});
+
+describe("the live copy's step", () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+    jest.resetModules();
+  });
+
+  test("never fails the deploy, and says in Faults which database it could not prepare", async () => {
+    jest.resetModules();
+    const report = jest.fn().mockResolvedValue({ reported: true });
+    jest.doMock("../../src/config/env", () => ({ config: { STANDBY_PUBLISH: true } }));
+    jest.doMock("../../src/services/platform/standby/publisher", () => ({
+      ensureAll: async () => ({
+        role: { role: true },
+        results: [{ db: "tenant_one", ok: true }, { db: "tenant_two", ok: false, error: "kept it busy" }],
+      }),
+    }));
+    jest.doMock("../../src/shared/observability/error-reporter", () => ({ report }));
+    jest.doMock("../../src/shared/observability/shutdown-flush", () => ({ flushTelemetry: async () => {} }));
+    jest.spyOn(console, "warn").mockImplementation(() => {});
+    const code = await new Promise((resolve) => {
+      jest.spyOn(process, "exit").mockImplementation(resolve);
+      require("../../scripts/db/standby-publish");
+    });
+    expect(code).toBe(0);
+    expect(report).toHaveBeenCalledTimes(1);
+    const [err, meta] = report.mock.calls[0];
+    expect(err.message).toContain("tenant_two");
+    expect(meta).toMatchObject({ severity: "warning", route: "deploy/standby-publish", extra: { error: "kept it busy" } });
   });
 });
 

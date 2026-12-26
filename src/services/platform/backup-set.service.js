@@ -281,12 +281,8 @@ async function dumpOnce(conn, recipient, destFile, lockWaitMs) {
         ORDER BY 1, 2`,
     );
     // The biggest index and the biggest table, from the same snapshot: what a
-    // restore of this dump must have memory for (restore-memory.js). A failed
-    // read is not a failed backup: the restore then sizes from the dump file.
-    const largest = await largestRelations(client).catch((err) => {
-      logger.warn({ err: err.message, database: conn.database }, "could not measure the biggest index for the restore");
-      return null;
-    });
+    // restore of this dump must have memory for (restore-memory.js).
+    const largest = await measured(client, conn.database);
 
     const counts = {};
     let rowsTotal = 0;
@@ -320,6 +316,28 @@ async function dumpOnce(conn, recipient, destFile, lockWaitMs) {
   } finally {
     if (open) await client.query("COMMIT").catch(() => {});
     await client.end().catch(() => {});
+  }
+}
+
+/**
+ * largestRelations, inside the dump's own transaction. A failed read is not a
+ * failed backup: the restore then sizes from the dump file. Any error in a
+ * transaction refuses every statement after it, so the read has a savepoint to
+ * go back to; without one, the first count after it failed instead. A table
+ * that somebody is changing is not swallowed here: measuring waits for each
+ * one like the dump does, so it is a reason to start again (dumpDatabase).
+ */
+async function measured(client, database) {
+  await client.query("SAVEPOINT measuring");
+  try {
+    const largest = await largestRelations(client);
+    await client.query("RELEASE SAVEPOINT measuring");
+    return largest;
+  } catch (err) {
+    if (metAChange(err)) throw err;
+    await client.query("ROLLBACK TO SAVEPOINT measuring");
+    logger.warn({ err: err.message, database }, "could not measure the biggest index for the restore");
+    return null;
   }
 }
 

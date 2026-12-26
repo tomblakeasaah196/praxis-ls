@@ -17,7 +17,7 @@
 
 const m = require("../migrator");
 const objects = require("./objects");
-const { lockPatience, inPatientTransaction } = require("../lock-patience");
+const { lockPatience, inPatientTransaction, ALLOWANCE } = require("../lock-patience");
 const { config } = require("../../../config/env");
 const { logger } = require("../../../config/logger");
 
@@ -66,18 +66,11 @@ async function dumpRoles(dbName) {
 }
 
 /**
- * How long the whole server's step may wait for busy tables. Shorter than an
- * update's: the objects already there keep working, so a database that could
- * not be reached this time is prepared by the next deploy.
- */
-const PATIENCE = { totalMs: 3 * 60_000 };
-
-/**
  * The objects and the publication in one database. Nothing in it takes a table
  * for itself when nothing has to change; when something has, it gives way to
  * whoever is using the table and tries again (lock-patience.js).
  */
-async function ensureDatabase(dbName, { patience = lockPatience(PATIENCE) } = {}) {
+async function ensureDatabase(dbName, { patience = lockPatience({ totalMs: ALLOWANCE.liveCopy }) } = {}) {
   const roles = await dumpRoles(dbName);
   const cli = m.client(dbName, { superuser: true });
   await cli.connect();
@@ -128,7 +121,9 @@ async function databases() {
 async function ensureAll() {
   const role = await ensureReplicator();
   const results = [];
-  const patience = lockPatience(PATIENCE);
+  // Shared by every database. The objects already there keep working, so one
+  // that could not be prepared this time is prepared by the next deploy.
+  const patience = lockPatience({ totalMs: ALLOWANCE.liveCopy });
   for (const db of await databases()) {
     try {
       await ensureDatabase(db, { patience });

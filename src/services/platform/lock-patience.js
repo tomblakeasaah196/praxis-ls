@@ -20,10 +20,8 @@
  *   Each try is one transaction with a lock_timeout of a few seconds. A try
  *   that times out is rolled back whole, which releases every lock it took;
  *   people and the backup carry on during the pause; then the same work is
- *   tried again. `leftMs` is how long the whole run may spend like this. It is
- *   shared by every file and database of one run, so a deploy (30 minutes at
- *   most) is never spent waiting, and it must stay longer than one round of
- *   backups (6 minutes in December 2026).
+ *   tried again. `leftMs` is how long one step may spend like this, shared by
+ *   all its files and databases (ALLOWANCE below).
  *
  * The backup has its own half of this in backup-set.service.js.
  */
@@ -35,14 +33,26 @@ const { logger } = require("../../config/logger");
 const LOCK_MS = 3_000;
 /** Between two tries nothing is held and nobody waits. */
 const PAUSE_MS = 10_000;
-/** What one run may spend on tries that failed, and on the pauses. */
-const TOTAL_MS = 12 * 60_000;
+
+/**
+ * What each step of a deploy may spend on tries that failed and on the pauses.
+ *
+ *   3 for the platform's database + 9 for all companies together + 3 for the
+ *   live copy's objects = 15 minutes, of the 30 a deploy has. A deploy that
+ *   runs into its own limit is cut off without a word, so the sum has to leave
+ *   room for everything else it does.
+ *
+ * The companies' share must stay longer than one round of backups (6 minutes
+ * in December 2026, 4 and a half of them for one company).
+ */
+const MINUTE = 60_000;
+const ALLOWANCE = { platform: 3 * MINUTE, companies: 9 * MINUTE, liveCopy: 3 * MINUTE };
 
 /** lock_not_available (the time limit) and deadlock_detected. */
 const BUSY = new Set(["55P03", "40P01"]);
 const isBusy = (err) => Boolean(err && BUSY.has(err.code));
 
-function lockPatience({ lockMs = LOCK_MS, pauseMs = PAUSE_MS, totalMs = TOTAL_MS } = {}) {
+function lockPatience({ lockMs = LOCK_MS, pauseMs = PAUSE_MS, totalMs = ALLOWANCE.companies } = {}) {
   return { lockMs, pauseMs, totalMs, leftMs: totalMs };
 }
 
@@ -113,4 +123,4 @@ async function inPatientTransaction(cli, work, { patience = lockPatience(), what
   }
 }
 
-module.exports = { lockPatience, inPatientTransaction, isBusy, LOCK_MS, PAUSE_MS, TOTAL_MS };
+module.exports = { lockPatience, inPatientTransaction, isBusy, LOCK_MS, PAUSE_MS, ALLOWANCE };

@@ -11,7 +11,7 @@ const argon2 = require("argon2");
 const { config } = require("../../config/env");
 const { logger } = require("../../config/logger");
 const m = require("./migrator");
-const { lockPatience } = require("./lock-patience");
+const { lockPatience, ALLOWANCE } = require("./lock-patience");
 const { mirrorUsersIntoSandbox } = require("../../shared/db/sandbox-user-mirror");
 const { copyLivePeopleIntoSandbox, copyLiveServiceTypes } = require("../../shared/db/sandbox-live-copy");
 const passwordPolicy = require("../../shared/security/password-policy");
@@ -224,13 +224,16 @@ async function migratePlatform() {
   logger.info("[praxis-db] connecting to platform database...");
   await cli.connect();
   logger.info("[praxis-db] connected to platform database");
+  const patience = lockPatience({ totalMs: ALLOWANCE.platform });
   try {
     const a = await m.applyTracked(cli, m.files.platform(), {
       scope: "platform",
+      patience,
     });
     logger.info("[praxis-db] platform migrations applied");
     const s = await m.applyTracked(cli, m.files.platformSeeds(), {
       scope: "platform-seed",
+      patience,
     });
     logger.info("[praxis-db] platform seeds applied");
     logger.info({ applied: a + s }, "platform migrated");
@@ -243,7 +246,7 @@ async function migratePlatform() {
 async function migrateTenantDb(dbName, opts = {}) {
   const seeds = opts.seeds !== false;
   // One allowance for waiting on busy tables, for all of this run's files.
-  const patience = opts.patience || lockPatience();
+  const patience = opts.patience || lockPatience({ totalMs: ALLOWANCE.companies });
   const cli = m.client(dbName, { superuser: true });
   await cli.connect();
   try {
@@ -629,9 +632,9 @@ async function migrateAllTenants() {
   const slugs = await listTenantSlugs();
   const results = [];
   const failures = [];
-  // One allowance for the whole fleet, not one per tenant: a deploy has 30
-  // minutes, and a round of backups goes from tenant to tenant too.
-  const patience = lockPatience();
+  // One allowance for the whole fleet, not one per tenant: a round of backups
+  // goes from tenant to tenant too.
+  const patience = lockPatience({ totalMs: ALLOWANCE.companies });
 
   for (const slug of slugs) {
     try {

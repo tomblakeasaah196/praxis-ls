@@ -21,6 +21,22 @@ jest.mock("../../src/services/platform/backup-crypto.service", () => {
   };
 });
 
+// Lets a test stand at one exact statement of the backup's own session, and
+// replace it: `before` gets each statement and returns the one that is sent.
+const mockSession = { before: async (text) => text };
+jest.mock("../../src/shared/db/db-outage", () => {
+  const actual = jest.requireActual("../../src/shared/db/db-outage");
+  return {
+    ...actual,
+    guardClient: (client) => {
+      const guarded = actual.guardClient(client);
+      const send = guarded.query.bind(guarded);
+      guarded.query = async (text, params) => send(await mockSession.before(text), params);
+      return guarded;
+    },
+  };
+});
+
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -199,39 +215,77 @@ d("a backup and an update side by side", () => {
       database: DB,
     };
 
+    /** Every statement of the backup's session, and `at(text)` before each. */
+    function listen(at) {
+      const said = [];
+      mockSession.before = async (text) => {
+        if (/pg_export_snapshot|pg_relation_size|count\(\*\)::bigint/.test(text)) said.push(text);
+        return (await at(text, said)) || text;
+      };
+      return { said, tries: () => said.filter((t) => /pg_export_snapshot/.test(t)).length };
+    }
+    afterEach(() => {
+      mockSession.before = async (text) => text;
+    });
+
     test("caught between its own session and a change, it lets go, and the next try has the change in it", async () => {
       const dest = path.join(dir, "whole.dump");
-      // Holds the backup at its last table until the change is in the queue.
-      const gate = await open("gate");
-      await gate.query("BEGIN");
-      await gate.query("LOCK TABLE z_last IN ACCESS EXCLUSIVE MODE");
-
-      const dump = _internal.dumpDatabase(conn, "unused", dest, { tries: 4, pauseMs: 300, lockWaitMs: 4_000 });
+      const change = await open("change"); // no time limit of its own, like one made by hand
+      let alone = null;
+      // z_last is counted last: by then the session holds a_first, and pg_dump
+      // has not begun. The change is put in the queue exactly there.
+      const session = listen(async (text) => {
+        if (alone || !/count\(\*\)::bigint.*"public"\."z_last"/.test(text)) return;
+        await change.query("BEGIN");
+        alone = change.query("LOCK TABLE a_first IN ACCESS EXCLUSIVE MODE");
+        await someoneWaitsAlone("a_first");
+      });
+      const dump = _internal.dumpDatabase(conn, "unused", dest, { tries: 4, pauseMs: 300, lockWaitMs: 2_000 });
       dump.catch(() => {}); // awaited below
-      await until(
-        "the backup has read a_first",
-        `SELECT EXISTS (SELECT 1 FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid
-                         WHERE a.application_name = 'praxis-backup-set' AND a.datname = current_database()
-                           AND l.relation = 'a_first'::regclass AND l.granted) AS yes`,
-      );
-      // With no time limit of its own, like a change made by hand.
-      const change = await open("change");
-      await change.query("BEGIN");
-      const alone = change.query("LOCK TABLE a_first IN ACCESS EXCLUSIVE MODE");
-      await someoneWaitsAlone("a_first");
-      await gate.query("COMMIT");
+      for (let i = 0; i < 400 && !alone; i += 1) await new Promise((r) => setTimeout(r, 25));
 
       await alone; // only the backup letting go can end this wait
       await change.query("INSERT INTO a_first (id, n) VALUES (2, 2)");
       await change.query("COMMIT");
 
       const out = await dump;
+      expect(session.tries()).toBe(2);
       expect(out.tables["public.a_first"]).toBe(2);
       expect(out.bytes).toBe(fs.statSync(dest).size);
       expect(fs.readFileSync(dest).subarray(0, 5).toString()).toBe("PGDMP");
-      await close(gate);
       await close(change);
     }, 60_000);
+
+    test("a table held alone while the sizes are measured is a reason to start again, not a broken dump", async () => {
+      const change = await open("change");
+      await change.query("BEGIN");
+      await change.query("LOCK TABLE a_first IN ACCESS EXCLUSIVE MODE");
+      const session = listen(async (text, said) => {
+        // The change ends just before the second try.
+        if (/pg_export_snapshot/.test(text) && said.length > 1) await change.query("COMMIT");
+      });
+      const out = await _internal.dumpDatabase(conn, "unused", path.join(dir, "measured.dump"), {
+        tries: 3, pauseMs: 50, lockWaitMs: 400,
+      });
+      expect(session.tries()).toBe(2);
+      // The first try ended at the measuring: nothing was counted in it.
+      const first = session.said.slice(0, session.said.findIndex((t, i) => i > 0 && /pg_export_snapshot/.test(t)));
+      expect(first.some((t) => /pg_relation_size/.test(t))).toBe(true);
+      expect(first.some((t) => /count\(/.test(t))).toBe(false);
+      expect(out.largest.table).not.toBeNull();
+      expect(out.tables["public.a_first"]).toBe(2);
+      await close(change);
+    }, 30_000);
+
+    test("sizes that cannot be measured cost only the sizes: the dump goes on", async () => {
+      const session = listen(async (text) => (/pg_relation_size/.test(text) ? "SELECT 1 / 0 AS n" : null));
+      const dest = path.join(dir, "unmeasured.dump");
+      const out = await _internal.dumpDatabase(conn, "unused", dest, { tries: 3, pauseMs: 50, lockWaitMs: 2_000 });
+      expect(session.tries()).toBe(1);
+      expect(out.largest).toBeNull();
+      expect(out.tables["public.a_first"]).toBe(2);
+      expect(fs.readFileSync(dest).subarray(0, 5).toString()).toBe("PGDMP");
+    }, 30_000);
 
     test("a change that never ends: it fails with the reason and leaves no half file", async () => {
       const dest = path.join(dir, "none.dump");
