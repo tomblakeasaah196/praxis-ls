@@ -46,12 +46,12 @@ const APPROVALS: Line[] = [
 
 /** A change to a client, a supplier, an entity or a treasury account (change-request.service.js, describe). */
 const CHANGES: Line[] = [
-  ["Approval needed", "Change Client · Société des Brasseries du Littoral · Credit limit: 50,000,000 to 75,000,000 is awaiting your approval.", "Approbation requise", "À approuver : modification du client Société des Brasseries du Littoral (plafond de crédit : 50 000 000 → 75 000 000)."],
-  ["Approval needed", "Change Supplier · Total Energies · Bank account change: BICEC ending 1234 is awaiting your approval.", "Approbation requise", "À approuver : modification du fournisseur Total Energies (modification d'un compte bancaire : BICEC, se terminant par 1234)."],
-  ["Approval needed", "Change Treasury Account · UBA 1 · Bank Name: BICEC to UBA; Account Number: ending 1234 to ending 5678 is awaiting your approval.", "Approbation requise", "À approuver : modification du compte de trésorerie UBA 1 (nom de la banque : BICEC → UBA ; numéro de compte : se terminant par 1234 → se terminant par 5678)."],
+  ["Approval needed", "Change Client · Société des Brasseries du Littoral · Credit limit: 50,000,000 to 75,000,000 is awaiting your approval.", "Approbation requise", "À approuver : modification du client Société des Brasseries du Littoral, plafond de crédit : 75 000 000 XAF (avant : 50 000 000 XAF)."],
+  ["Approval needed", "Change Supplier · Total Energies · Bank account change: BICEC ending 1234 is awaiting your approval.", "Approbation requise", "À approuver : modification du fournisseur Total Energies, modification d'un compte bancaire : BICEC, se terminant par 1234."],
+  ["Approval needed", "Change Treasury Account · UBA 1 · Bank Name: BICEC to UBA; Account Number: ending 1234 to ending 5678 is awaiting your approval.", "Approbation requise", "À approuver : modification du compte de trésorerie UBA 1, nom de la banque : UBA (avant : BICEC) ; numéro de compte : se terminant par 5678 (avant : se terminant par 1234)."],
   // A name is as it was typed, even one that starts like an English sentence.
-  ["Approval needed", "Change Client · Acme · Legal name: The Cargo Company to Acme SA is awaiting your approval.", "Approbation requise", "À approuver : modification du client Acme (raison sociale : The Cargo Company → Acme SA)."],
-  ["Approval needed", "Change Client · Acme · NIU: None to P0123456 is awaiting your approval.", "Approbation requise", "À approuver : modification du client Acme (NIU : Aucun → P0123456)."],
+  ["Approval needed", "Change Client · Acme · Legal name: The Cargo Company to Acme SA is awaiting your approval.", "Approbation requise", "À approuver : modification du client Acme, raison sociale : Acme SA (avant : The Cargo Company)."],
+  ["Approval needed", "Change Client · Acme · NIU: None to P0123456 is awaiting your approval.", "Approbation requise", "À approuver : modification du client Acme, NIU : P0123456 (avant : aucun)."],
 ];
 
 /** The title again, then the record (notify-events.js, composeBody). */

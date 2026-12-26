@@ -67,10 +67,10 @@ describe("the record an audit row is about", () => {
   it("says a change waiting for approval in the reader's language, as Approvals does", async () => {
     expect(auditRecordName(change, "en")).toBe(change.entity_label);
     await i18n.changeLanguage("fr");
-    const kept = "Client · Société des Brasseries · Plafond de crédit : 1 500 000 (avant : aucun)";
+    const kept = "Client · Société des Brasseries · Plafond de crédit : 1 500 000 XAF (avant : aucun)";
     expect(auditRecordName({ ...change, entity_label_fr: kept }, "fr")).toBe(kept);
-    // One asked for before the server kept its French.
-    expect(plain(auditRecordName(change, "fr"))).toBe("Client · Société des Brasseries · Plafond de crédit : Aucun → 1 500 000");
+    // One asked for before the server kept its French reads the same.
+    expect(plain(auditRecordName(change, "fr"))).toBe(kept);
   });
 
   it("leaves a name as it was typed, even one the app has a word for", async () => {
