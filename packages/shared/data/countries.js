@@ -477,7 +477,8 @@ const OHADA_REQUIREMENTS = [
     label_fr: "Numéro d'Identifiant Unique",
     label_en: "NIU (Taxpayer Number)",
     regex: "^[A-Za-z0-9]{8,20}$",
-    placeholder: "P0123456789A",
+    // A client or a supplier is a company: its number starts with M, a person's with P.
+    placeholder: "M012345678901A",
     required: true,
   },
   {

@@ -45,7 +45,7 @@ import { AccessLink } from "@/components/ui/access-link";
 import { errMsg, useList, useRefresh, useResource, type Row } from "@/lib/use-resource";
 import { cell, dateFmt, todayISO } from "@/lib/format";
 import { useCan } from "@/lib/route-access";
-import { InviteSheet, peoplePath, type People } from "./client-portal-people";
+import { InviteSheet, PersonSheet, peoplePath, type People, type PortalPerson } from "./client-portal-people";
 import { AuditorConversations } from "./auditor-conversations";
 
 type Portal = "CLIENT" | "AUDITOR";
@@ -101,6 +101,8 @@ export function PortalAccessPage() {
   const [busy, setBusy] = React.useState<string | null>(null);
   /** The auditor whose Smart Comms conversations are open, read only (SET-19). */
   const [reading, setReading] = React.useState<Login | null>(null);
+  /** The login whose Edit is open; `invite` when Resend Invitation needed a name first (POR-04). */
+  const [editing, setEditing] = React.useState<{ login: Login; person: PortalPerson | null; invite: boolean } | null>(null);
 
   const loginByEmail = React.useMemo(
     () => new Map((portalUsers || []).map((u) => [String(u.email || "").toLowerCase(), u])),
@@ -159,7 +161,34 @@ export function PortalAccessPage() {
   const mayManage = (l: Login) =>
     l.portal === "CLIENT" ? clientOn && (can("edit", "MOD-29") || can("edit")) : can("edit");
 
+  /** A client's person opens in the Client 360's own Edit, so both doors change the same things. */
+  async function edit(l: Login, invite = false) {
+    if (l.portal === "AUDITOR" || !l.clientId) {
+      setEditing({ login: l, person: null, invite });
+      return;
+    }
+    setBusy(l.id);
+    try {
+      const people = await tenant<People>(peoplePath(l.clientId));
+      const person = people.members.find((m) => m.portal_access_id === l.id);
+      if (person) setEditing({ login: l, person, invite });
+      else {
+        toast.error(tr("This login has just been removed."));
+        reload();
+      }
+    } catch (e) {
+      toast.error(errMsg(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function resend(l: Login) {
+    // The invitation greets them by name: ask for it, then send it.
+    if (!l.name) {
+      await edit(l, true);
+      return;
+    }
     setBusy(l.id);
     try {
       if (l.portal === "CLIENT" && l.clientId) {
@@ -206,6 +235,7 @@ export function PortalAccessPage() {
         await tenant(`/portals/access/${encodeURIComponent(l.id)}/revoke`, { method: "POST", body: {} });
       }
       toast.success(tv("{{name}} no longer has access.", { name: who }));
+      setEditing(null);
       reload();
     } catch (e) {
       toast.error(errMsg(e));
@@ -228,6 +258,9 @@ export function PortalAccessPage() {
   const actions = (l: Login, compact: boolean) =>
     mayManage(l) ? (
       <>
+        <Button size="sm" variant={compact ? "outline" : "ghost"} icon={null} disabled={busy === l.id} onClick={() => void edit(l)}>
+          {tr("Edit")}
+        </Button>
         <Button size="sm" variant={compact ? "outline" : "ghost"} icon={null} loading={busy === l.id} onClick={() => void resend(l)}>
           {tr("Resend Invitation")}
         </Button>
@@ -362,6 +395,21 @@ export function PortalAccessPage() {
 
       <AddAuditor open={addingAuditor} onClose={() => setAddingAuditor(false)} onSaved={reload} />
       <AddClientLogin open={addingClient} onClose={() => setAddingClient(false)} onSaved={reload} />
+      {editing && editing.person ? (
+        <PersonSheet
+          person={editing.person}
+          clientId={editing.person.client_id}
+          busy={busy === editing.login.id}
+          thenInvite={editing.invite}
+          onClose={() => setEditing(null)}
+          onSaved={reload}
+          onInvite={() => void resend(editing.login)}
+          onRemove={() => void remove(editing.login)}
+        />
+      ) : null}
+      {editing && !editing.person ? (
+        <EditAuditor login={editing.login} thenInvite={editing.invite} onClose={() => setEditing(null)} onSaved={reload} />
+      ) : null}
       {reading && (
         <AuditorConversations open onClose={() => setReading(null)} grantId={reading.id} who={reading.name || reading.email} />
       )}
@@ -470,6 +518,117 @@ function AddAuditor({ open, onClose, onSaved }: { open: boolean; onClose: () => 
         </Field>
         {error && <ErrorState message={error} />}
         {notice && <Callout tone="warn">{notice}</Callout>}
+      </form>
+    </Modal>
+  );
+}
+
+/**
+ * An auditor's name, address and last day. A new address moves the access, so it
+ * is always invited; the old one can no longer sign in to anything.
+ */
+function EditAuditor({
+  login,
+  thenInvite,
+  onClose,
+  onSaved,
+}: {
+  login: Login;
+  thenInvite: boolean;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const toast = useToast();
+  const [name, setName] = React.useState(login.name ?? "");
+  const [email, setEmail] = React.useState(login.email);
+  const [until, setUntil] = React.useState(login.ends ? login.ends.slice(0, 10) : "");
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+
+  const emailChanged = email.trim().toLowerCase() !== login.email;
+  const nameChanged = name.trim() !== (login.name ?? "").trim();
+  const untilChanged = until !== (login.ends ? login.ends.slice(0, 10) : "");
+  const emailOk = /^\S+@\S+\.\S+$/.test(email.trim());
+  const willInvite = (emailChanged && emailOk) || thenInvite;
+  const valid = emailOk && !!name.trim() && !!until && (emailChanged || nameChanged || untilChanged || thenInvite);
+
+  async function submit(e?: React.FormEvent) {
+    e?.preventDefault();
+    if (!valid) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await tenant(`/portals/access/${encodeURIComponent(login.id)}/auditor`, {
+        method: "POST",
+        body: {
+          ...(emailChanged ? { subject_email: email.trim() } : {}),
+          ...(nameChanged ? { full_name: name.trim() } : {}),
+          ...(untilChanged ? { expires_at: `${until}T23:59:59.999Z` } : {}),
+        },
+      });
+      onSaved();
+      onClose();
+      if (!willInvite) {
+        toast.success(tr("Saved"));
+        return;
+      }
+      // The change stands whatever happens to the email: the row offers Resend.
+      const sent = await tenant<{ emailed: boolean }>("/portal/users/invite", {
+        method: "POST",
+        body: { email: email.trim(), full_name: name.trim() },
+      }).then((r) => r.emailed, () => false);
+      if (sent) toast.success(tv("Invitation sent to {{email}}.", { email: email.trim() }));
+      else toast.error(tv("Saved, but the invitation to {{email}} could not be sent. Try again in a moment.", { email: email.trim() }));
+    } catch (err) {
+      setError(errMsg(err));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={login.name || login.email}
+      footer={
+        <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row">
+          <Button variant="outline" onClick={onClose} disabled={busy} className="w-full sm:w-auto">
+            {tr("Cancel")}
+          </Button>
+          <Button onClick={() => void submit()} loading={busy} disabled={!valid || busy} className="w-full sm:w-auto">
+            {willInvite ? tr("Save and Send Invitation") : tr("Save")}
+          </Button>
+        </div>
+      }
+    >
+      <form className="grid gap-4" onSubmit={(e) => void submit(e)} noValidate>
+        <Field label={tr("Name")} required error={thenInvite && !name.trim() ? tr("Enter their name.") : undefined}>
+          <Input value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" maxLength={120} />
+        </Field>
+        <Field
+          label={tr("Email")}
+          required
+          error={emailOk ? undefined : tr("Enter their email address.")}
+          hint={
+            emailChanged && emailOk
+              ? tv("The invitation goes to the new address. {{email}} can no longer open the portal.", { email: login.email })
+              : tr("The address they sign in with.")
+          }
+        >
+          <Input
+            type="email"
+            inputMode="email"
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </Field>
+        <Field label={tr("Last Day of Access")} required>
+          <DateField value={until} onChange={setUntil} min={dayAfter(1)} required />
+        </Field>
+        {error && <ErrorState message={error} />}
       </form>
     </Modal>
   );

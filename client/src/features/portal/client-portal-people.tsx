@@ -163,6 +163,8 @@ export function ClientPortalPeople({
   const people = useResource(() => tenant<People>(peoplePath(clientId)), [clientId], { fresh: true });
   const [inviting, setInviting] = React.useState(false);
   const [editing, setEditing] = React.useState<PortalPerson | null>(null);
+  /** The open Edit also sends the invitation: it was asked for and a name was missing. */
+  const [thenInvite, setThenInvite] = React.useState(false);
   const [busy, setBusy] = React.useState<string | null>(null);
 
   const members = people.data?.members ?? [];
@@ -172,6 +174,12 @@ export function ClientPortalPeople({
 
   /** Send or re-send one person's link, from their row. */
   async function invite(p: PortalPerson) {
+    // The invitation greets them by name: ask for it here, not in a refusal.
+    if (nameMissing(p)) {
+      setThenInvite(true);
+      setEditing(p);
+      return;
+    }
     setBusy(p.portal_access_id);
     try {
       const r = await tenant<Added>(`${peoplePath(clientId)}/${encodeURIComponent(p.portal_access_id)}/invite`, { method: "POST" });
@@ -424,7 +432,11 @@ export function ClientPortalPeople({
         person={editing}
         clientId={clientId}
         busy={editing ? busy === editing.portal_access_id : false}
-        onClose={() => setEditing(null)}
+        thenInvite={thenInvite}
+        onClose={() => {
+          setEditing(null);
+          setThenInvite(false);
+        }}
         onSaved={people.reload}
         onInvite={(p) => void invite(p)}
         onRemove={(p) => void remove(p)}
@@ -688,12 +700,16 @@ function signInLine(p: PortalPerson): string {
 /**
  * One person's access, opened from their row's Edit. The invitation and the
  * removal are the ROW's actions (the parent owns them, so a row's ⋯ and this
- * dialog cannot drift); this dialog adds the three things only it edits.
+ * dialog cannot drift); this dialog adds what only it edits.
+ *
+ * A new address moves the access to it, so saving one always invites it. Control
+ * > Portal Access opens this same dialog from its own Edit (POR-04).
  */
-function PersonSheet({
+export function PersonSheet({
   person,
   clientId,
   busy,
+  thenInvite = false,
   onClose,
   onSaved,
   onInvite,
@@ -702,6 +718,8 @@ function PersonSheet({
   person: PortalPerson | null;
   clientId: string;
   busy: boolean;
+  /** Saving also sends the invitation. */
+  thenInvite?: boolean;
   onClose: () => void;
   onSaved: () => void;
   onInvite: (p: PortalPerson) => void;
@@ -709,6 +727,7 @@ function PersonSheet({
 }) {
   const toast = useToast();
   const [name, setName] = React.useState("");
+  const [email, setEmail] = React.useState("");
   const [scope, setScope] = React.useState<PortalScope>("ALL");
   const [admin, setAdmin] = React.useState(false);
   const [until, setUntil] = React.useState("");
@@ -717,6 +736,7 @@ function PersonSheet({
   React.useEffect(() => {
     if (!person) return;
     setName(person.full_name ?? "");
+    setEmail(person.email);
     setScope(person.access_scope);
     setAdmin(person.is_client_admin);
     setUntil(dayOf(person.expires_at));
@@ -725,23 +745,30 @@ function PersonSheet({
   if (!person) return null;
   const p = person;
   const nameChanged = name.trim() !== (p.full_name ?? "").trim();
-  const dirty = nameChanged || scope !== p.access_scope || admin !== p.is_client_admin || until !== dayOf(p.expires_at);
+  const emailChanged = email.trim().toLowerCase() !== p.email.toLowerCase();
+  const emailOk = /^\S+@\S+\.\S+$/.test(email.trim());
+  const willInvite = (emailChanged && emailOk) || thenInvite;
+  const dirty = nameChanged || emailChanged || scope !== p.access_scope || admin !== p.is_client_admin || until !== dayOf(p.expires_at);
   // A name can be corrected but never removed — the team must know who this is.
   const nameOk = !!name.trim();
 
   async function save() {
     setSaving(true);
     try {
-      await tenant<PortalPerson>(`${peoplePath(clientId)}/${encodeURIComponent(p.portal_access_id)}`, {
+      const r = await tenant<PortalPerson & { invite?: { emailed: boolean } }>(`${peoplePath(clientId)}/${encodeURIComponent(p.portal_access_id)}`, {
         method: "POST",
         body: {
           ...(nameChanged ? { full_name: name.trim() } : {}),
+          ...(emailChanged ? { email: email.trim() } : {}),
+          ...(willInvite ? { send_invite: true } : {}),
           access_scope: scope,
           is_client_admin: admin,
           expires_at: until || null,
         },
       });
-      toast.success(nameChanged ? tr("Saved") : tr("Access updated."));
+      if (!willInvite) toast.success(nameChanged ? tr("Saved") : tr("Access updated."));
+      else if (r.invite?.emailed) toast.success(tv("Invitation sent to {{email}}.", { email: email.trim() }));
+      else toast.error(tv("Saved, but the invitation to {{email}} could not be sent. Try again in a moment.", { email: email.trim() }));
       onSaved();
       onClose();
     } catch (e) {
@@ -772,8 +799,14 @@ function PersonSheet({
             <Button variant="outline" onClick={onClose} className="w-full sm:w-auto">
               {tr("Cancel")}
             </Button>
-            <Button loading={saving} disabled={!dirty || !nameOk || busy} onClick={() => void save()} className="w-full sm:w-auto">
-              {tr("Save")}
+            <Button
+              loading={saving}
+              disabled={!(dirty || thenInvite) || !nameOk || !emailOk || busy}
+              icon={willInvite ? <MailIcon width={16} height={16} /> : undefined}
+              onClick={() => void save()}
+              className="w-full sm:w-auto"
+            >
+              {willInvite ? tr("Save and Send Invitation") : tr("Save")}
             </Button>
           </div>
         </div>
@@ -787,7 +820,7 @@ function PersonSheet({
             <Pill tone={SIGN_IN_TONE[p.sign_in]}>{tr(SIGN_IN_LABEL[p.sign_in])}</Pill>
             <p className="min-w-0 flex-1 text-sm text-foreground">{signInLine(p)}</p>
           </div>
-          {canInvite(p) ? (
+          {canInvite(p) && !willInvite ? (
             <Button
               size="sm"
               variant="outline"
@@ -803,7 +836,7 @@ function PersonSheet({
         <Field
           label={tr("Name")}
           required
-          error={nameOk || nameMissing(p) ? undefined : tr("Enter their name.")}
+          error={nameOk || (nameMissing(p) && !thenInvite) ? undefined : tr("Enter their name.")}
           hint={
             nameMissing(p)
               ? tr("Nobody entered a name when they were invited. Add it so the team knows who sends their messages and files.")
@@ -811,6 +844,26 @@ function PersonSheet({
           }
         >
           <Input value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" maxLength={120} />
+        </Field>
+        <Field
+          label={tr("Email")}
+          required
+          error={emailOk ? undefined : tr("Enter their email address.")}
+          hint={
+            emailChanged && emailOk
+              ? tv("The invitation goes to the new address. {{email}} can no longer open the portal.", { email: p.email })
+              : tr("The address they sign in with.")
+          }
+        >
+          <Input
+            type="email"
+            inputMode="email"
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
         </Field>
         <Field label={tr("What They See")}>
           <ScopeChoice value={scope} onChange={setScope} />
@@ -837,8 +890,6 @@ function PersonSheet({
         </div>
         <p className="break-words text-xs text-muted-foreground">
           {[
-            // The dialog's title truncates a long address; the full one is here.
-            p.full_name ? null : p.email,
             tv("Access given {{date}}", { date: dateFmt(p.created_at) }),
             p.invited_by_email ? tv("added by {{who}} from the portal", { who: p.invited_by_email }) : null,
           ]

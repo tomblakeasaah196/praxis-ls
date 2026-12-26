@@ -74,7 +74,7 @@ export function usePaperApproval({
       const ok = await confirm({
         title: paperWord(kind, "issueTitle"),
         body: tr("It gets its number and can no longer be changed. You can still send it to the client later."),
-        confirmLabel: tr("Issue Without Sending"),
+        confirmLabel: paperWord(kind, "issueLabel"),
       });
       if (ok) await act(issue, () => tr("Issued"));
     },

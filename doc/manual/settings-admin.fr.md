@@ -179,7 +179,7 @@ dans les résultats de recherche.
 
 | Élément | Ce que c'est |
 |---|---|
-| **Pages** | Les pages du site : Home, About, Services, Partners, Trust, Careers, Insights, Contact, Track, Quote, Our Work, Verify et Legal. Chacune indique **Draft** (« Brouillon ») ou **Published** (« Publié ») |
+| **Pages** | Les pages du site : Home, About, Services, Partners, Trust, Careers, Insights, Contact, Track, Quote, Our Work, Verify et Legal. Chacune indique ce que voit un visiteur : **Standard Page** (« Page standard ») ou **Published** (« Publié ») |
 | **Whole Site** (« Tout le site ») | **Site Options** (« Options du site » : les langues, l'en-tête, la page affichée pour une adresse qui n'existe pas) et **SEO and AI** (« SEO et IA » : le résumé que lisent les moteurs de recherche et les assistants IA) |
 | Les sections à côté de la liste | **About** (« À propos »), **Proof** (« Partenaires et certifications »), **Insights** (« Actualités »), **Documents**, **Social** (« Réseaux sociaux »), **Theme** (« Thème ») et **Wording** (« Textes ») : ce que plusieurs pages partagent |
 
@@ -187,8 +187,8 @@ Sur un téléphone, les sections forment une seule liste **Section** en haut, et
 en plein écran.
 ![Website Pages sur un téléphone](shot:set-website-phone)
 
-Une page en **Draft** (« Brouillon ») s'affiche quand même sur votre site, avec le texte standard. Vos
-textes s'affichent une fois la page publiée.
+Une **Standard Page** (« Page standard ») est sur votre site avec le texte standard. Vos propres textes
+s'affichent une fois la page publiée.
 
 Si votre entreprise ne dispose pas du site web, la liste affiche **The public site is off** : les pages
 peuvent être rédigées et publiées, mais rien ne les diffuse tant que Praxis n'a pas activé le site pour

@@ -79,6 +79,25 @@ async function revokeAccess(client, { id, actor = {} }) {
 }
 const listAccess = (client, q) => repo.listAccess(client, q);
 
+/**
+ * Staff correct an auditor's address or last day (POR-04). A new address moves
+ * the access, as it does for a client's person: the old one is out at once.
+ */
+async function updateAuditor(client, { id, email = null, expiresAt = null, actor = {} }) {
+  const before = await repo.auditorGrant(client, id);
+  if (!before) throw new AppError("NOT_FOUND", "Active grant not found", 404);
+  const from = String(before.subject_email).toLowerCase();
+  const to = String(email || "").trim().toLowerCase();
+  const moves = Boolean(to) && to !== from;
+  if (moves && await repo.activeFor(client, to, "AUDITOR")) {
+    throw new AppError("ALREADY_HAS_ACCESS", "This person is already an auditor. Edit their own row.", 409);
+  }
+  const row = await repo.updateAuditorGrant(client, id, { email: moves ? to : null, expiresAt: expiresAt ? auditorEnd(expiresAt) : null });
+  if (!row) throw new AppError("NOT_FOUND", "Active grant not found", 404);
+  await audit(client, { actorUserId: actor.user_id || null, action: "portal.auditor_changed", moduleKey: events.MODULE, entityRef: "portal_access:" + id, before, after: row });
+  return { ...row, moved_from: moves ? from : null };
+}
+
 /** Staff adjust what a client-team member may see, or whether they are its admin. */
 async function setTeamRole(client, { id, accessScope, isClientAdmin, actor = {} }) {
   const row = await repo.setTeamRole(client, id, { accessScope, isClientAdmin });
@@ -492,7 +511,7 @@ const clientReplyTicket = (client, { clientId, ticketId, body }) =>
   qTicket.reply(client, { ticketId, body, fromClient: true, clientId });
 
 module.exports = {
-  PORTALS, grantAccess, revokeAccess, listAccess, checkAccess, portalsOn, setTeamRole,
+  PORTALS, grantAccess, revokeAccess, updateAuditor, listAccess, checkAccess, portalsOn, setTeamRole,
   clientView, clientChain, clientInvoice,
   clientTickets, clientRaiseTicket, clientTicketDetail, clientReplyTicket,
   clientDocuments, clientDocumentDownload,

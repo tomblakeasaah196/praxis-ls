@@ -12,7 +12,7 @@ import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { ErrorState, EmptyState } from "@/components/state";
-import { BrandGlyph, CheckIcon, ClockIcon, DocumentIcon, DownloadIcon, ShieldIcon, ArrowRightIcon } from "@/components/ui/icons";
+import { BrandGlyph, CheckIcon, DocumentIcon, DownloadIcon, ShieldIcon, ArrowRightIcon } from "@/components/ui/icons";
 import {
   blankFormUrl,
   getApplication,
@@ -204,7 +204,6 @@ export function AccountOpeningIndex() {
 
 function Hero({ config, w }: { config: AoConfig; w: Words }) {
   const promises = [
-    { icon: ClockIcon, text: w("promiseTime") },
     { icon: ShieldIcon, text: w("promiseSign") },
     { icon: CheckIcon, text: w("promiseSaved") },
   ];

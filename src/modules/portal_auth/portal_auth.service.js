@@ -21,7 +21,7 @@ const { deviceName } = require("../../shared/text/device");
 const repo = require("./portal_auth.repo");
 const { AppError } = require("../../utils/errors");
 const passwordPolicy = require("../../shared/security/password-policy");
-const { formalGreeting } = require("../../shared/text/greeting");
+const { greetingTo } = require("../../shared/text/greeting");
 
 const TOKEN_TTL = "2h";
 const TOKEN_TTL_S = 2 * 3600;
@@ -243,7 +243,7 @@ async function writtenFor(client, { email, language = null, origin = null, tenan
 
 const dressed = (mail, brand) => ({ html: systemMailHtml({ ...mail, brand }), text: systemMailText(mail) });
 
-function codeMail({ lang, code }) {
+function codeMail({ lang, code, name = null }) {
   const fr = lang === "fr";
   return {
     lang, code,
@@ -252,7 +252,7 @@ function codeMail({ lang, code }) {
       ? `Votre code est ${code}. Il ne sert qu'une fois et expire dans ${CODE_TTL_MIN} minutes.`
       : `Your code is ${code}. It works once and expires in ${CODE_TTL_MIN} minutes.`,
     lead: [
-      formalGreeting(lang),
+      greetingTo(lang, name),
       fr
         ? `Saisissez ce code pour vous connecter. Il ne sert qu'une fois et expire dans ${CODE_TTL_MIN} minutes.`
         : `Enter this code to sign in. It works once and expires in ${CODE_TTL_MIN} minutes.`,
@@ -290,7 +290,7 @@ async function requestCode(client, { email, ip, origin = null, language = null, 
     await emailService.send(client, {
       to: user.email,
       subject: lang === "fr" ? `${code} est votre code de connexion` : `${code} is your sign-in code`,
-      ...dressed(codeMail({ lang, code }), brand),
+      ...dressed(codeMail({ lang, code, name: user.full_name }), brand),
       language: lang,
       purpose: "NOTIFICATIONS",
       moduleKey: MODULE,
@@ -405,7 +405,7 @@ async function namesFor(client, { ids = [], emails = [] }) {
 
 // ── Invitations + recovery (0482) ───────────────────────────────────────────
 
-function accessMail({ lang, link, email, isReset }) {
+function accessMail({ lang, link, email, isReset, name = null }) {
   const fr = lang === "fr";
   const days = INVITE_TTL_HOURS / 24;
   const expiry = isReset ? `${RESET_TTL_MIN} minutes` : `${days} ${fr ? "jours" : "days"}`;
@@ -421,7 +421,7 @@ function accessMail({ lang, link, email, isReset }) {
       ? (fr ? "Réinitialisez votre mot de passe" : "Reset your password")
       : (fr ? "Votre accès à notre portail client" : "Your access to our client portal"),
     preheader: once,
-    lead: [formalGreeting(lang), what, once],
+    lead: [greetingTo(lang, name), what, once],
     facts: isReset ? [] : [{ label: fr ? "Votre identifiant" : "You sign in with", value: email }],
     action: {
       href: link,
@@ -434,7 +434,7 @@ function accessMail({ lang, link, email, isReset }) {
   };
 }
 
-async function sendInviteEmail(client, { to, token, origin, purpose, tenantName, language = null }) {
+async function sendInviteEmail(client, { to, name = null, token, origin, purpose, tenantName, language = null }) {
   const isReset = purpose === "RESET";
   const base = origin || `https://app.${config.APP_BASE_DOMAIN}`;
   // Consumed by the portal SPA route, NOT the staff one — a portal user has no
@@ -449,7 +449,7 @@ async function sendInviteEmail(client, { to, token, origin, purpose, tenantName,
     subject: isReset
       ? (fr ? "Réinitialisez le mot de passe de votre portail" : "Reset your portal password")
       : (fr ? `Votre accès à ${brand.name}` : `Your access to ${brand.name}`),
-    ...dressed(accessMail({ lang, link, email: to, isReset }), brand),
+    ...dressed(accessMail({ lang, link, email: to, isReset, name }), brand),
     language: lang,
     purpose: "NOTIFICATIONS",
     moduleKey: MODULE,
@@ -517,6 +517,21 @@ async function ensureUser(client, { email, fullName }) {
   return { user, created: false };
 }
 
+/**
+ * The login behind an access staff have just edited (POR-04): made when there is
+ * none, and named as they typed it. When the access moved to a new address, the
+ * new address gets a login of its own under the same name, and never the old
+ * one renamed: whoever holds the old password or a signed-in phone keeps a login
+ * that opens nothing.
+ */
+async function loginFor(client, { email, previousEmail = null, fullName = null }) {
+  const old = previousEmail ? await repo.findByEmail(client, previousEmail) : null;
+  const typed = String(fullName || "").trim();
+  const { user } = await ensureUser(client, { email, fullName: typed || (old && old.full_name) });
+  if (typed) await setFullName(client, { portalUserId: user.portal_user_id, fullName: typed });
+  return { portal_user_id: user.portal_user_id, previous_user_id: (old && old.portal_user_id) || null };
+}
+
 async function inviteUser(client, { email, fullName, ip, origin, tenantName = "your logistics provider" }) {
   const { user, created } = await ensureUser(client, { email, fullName });
   const normalized = String(user.email).toLowerCase();
@@ -530,7 +545,7 @@ async function inviteUser(client, { email, fullName, ip, origin, tenantName = "y
 
   let emailed = true;
   try {
-    await sendInviteEmail(client, { to: normalized, token, origin, purpose: "INVITE", tenantName });
+    await sendInviteEmail(client, { to: normalized, name: user.full_name || fullName, token, origin, purpose: "INVITE", tenantName });
   } catch (err) {
     emailed = false;
     logger.error({ err, email: normalized }, "[portal] invite email failed to send");
@@ -549,7 +564,7 @@ async function requestReset(client, { email, ip, origin, tenantName, language = 
   if (user && user.status === "ACTIVE") {
     const { token } = await issueLink(client, { user, purpose: "RESET", ip });
     try {
-      await sendInviteEmail(client, { to: user.email, token, origin, purpose: "RESET", tenantName, language });
+      await sendInviteEmail(client, { to: user.email, name: user.full_name, token, origin, purpose: "RESET", tenantName, language });
     } catch (err) {
       logger.error({ err, portal_user_id: user.portal_user_id }, "[portal] reset email failed to send");
     }
@@ -597,7 +612,7 @@ const latestInvites = (client, portalUserIds) => repo.latestInvites(client, port
 
 module.exports = {
   login, verifyToken, createUser, setPassword, setStatus, listUsers, usersByEmails, getById, setFullName, namesFor, ensureUser,
-  inviteUser, requestReset, acceptInvite, inviteStatus, latestInvites,
+  inviteUser, loginFor, requestReset, acceptInvite, inviteStatus, latestInvites,
   issueTokens, refresh, logout, listSessions, sessionIsLive, revokeSession, requestCode, verifyCode,
   TRUSTED_SESSION_DAYS,
 };

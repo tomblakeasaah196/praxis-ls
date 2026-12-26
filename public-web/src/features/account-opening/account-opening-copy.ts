@@ -32,8 +32,7 @@
 export const en = {
   title: "Open a Client Account",
   withCompany: "with {{company}}",
-  lead: "Tell us about your company once, sign online with a code sent to your email, and we take it from there. It takes about ten minutes.",
-  promiseTime: "About 10 Minutes",
+  lead: "Tell us about your company once, sign online with a code sent to your email, and we take it from there.",
   promiseSign: "Signed Online",
   promiseSaved: "Saved on This Device",
   printBlank: "Print the Blank Form",
@@ -83,8 +82,7 @@ export const en = {
   de: {
     title: "Kundenkonto eröffnen",
     withCompany: "bei {{company}}",
-    lead: "Stellen Sie Ihr Unternehmen einmal vor, unterschreiben Sie online mit einem Code per E-Mail, und wir kümmern uns um den Rest. Das dauert etwa zehn Minuten.",
-    promiseTime: "Etwa 10 Minuten",
+    lead: "Stellen Sie Ihr Unternehmen einmal vor, unterschreiben Sie online mit einem Code per E-Mail, und wir kümmern uns um den Rest.",
     promiseSign: "Online unterschrieben",
     promiseSaved: "Auf diesem Gerät gespeichert",
     printBlank: "Leeres Formular drucken",
@@ -136,8 +134,7 @@ export const en = {
 export const fr = {
   title: "Ouvrir un Compte Client",
   withCompany: "chez {{company}}",
-  lead: "Présentez votre société une seule fois, signez en ligne avec un code envoyé par e-mail, et nous nous occupons du reste. Comptez une dizaine de minutes.",
-  promiseTime: "Environ 10 Minutes",
+  lead: "Présentez votre société une seule fois, signez en ligne avec un code envoyé par e-mail, et nous nous occupons du reste.",
   promiseSign: "Signé en Ligne",
   promiseSaved: "Enregistré sur Cet Appareil",
   printBlank: "Imprimer le Formulaire Vierge",
@@ -187,8 +184,7 @@ export const fr = {
   de: {
     title: "Kundenkonto eröffnen",
     withCompany: "bei {{company}}",
-    lead: "Stellen Sie Ihr Unternehmen einmal vor, unterschreiben Sie online mit einem Code per E-Mail, und wir kümmern uns um den Rest. Das dauert etwa zehn Minuten.",
-    promiseTime: "Etwa 10 Minuten",
+    lead: "Stellen Sie Ihr Unternehmen einmal vor, unterschreiben Sie online mit einem Code per E-Mail, und wir kümmern uns um den Rest.",
     promiseSign: "Online unterschrieben",
     promiseSaved: "Auf diesem Gerät gespeichert",
     printBlank: "Leeres Formular drucken",

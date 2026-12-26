@@ -166,15 +166,15 @@ that page shows: its photographs, its words, its sections and how it appears in 
 
 | Part | What it is |
 |---|---|
-| **Pages** | The website's pages: Home, About, Services, Partners, Trust, Careers, Insights, Contact, Track, Quote, Our Work, Verify and Legal. Each says **Draft** or **Published** |
+| **Pages** | The website's pages: Home, About, Services, Partners, Trust, Careers, Insights, Contact, Track, Quote, Our Work, Verify and Legal. Each says what a visitor sees: **Standard Page** or **Published** |
 | **Whole Site** | **Site Options** (languages, the header, the page shown for an address that does not exist) and **SEO and AI** (the summary search engines and AI assistants read) |
 | The sections beside the list | **About**, **Proof**, **Insights**, **Documents**, **Social**, **Theme** and **Wording**: what several pages share |
 
 On a phone, the sections are one **Section** list at the top, and a page's card opens full screen.
 ![Website Pages on a phone](shot:set-website-phone)
 
-A page that is a **Draft** still shows on your website, with the standard wording. Your words show once
-you publish the page.
+A **Standard Page** is on your website with the standard wording. Your own words show once you publish
+the page.
 
 If your company does not have the website, the list says **The public site is off**: pages can be written
 and published, but nothing serves them until Praxis switches the website on for your company.

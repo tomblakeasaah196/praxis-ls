@@ -13,6 +13,12 @@ const schemas = {
     access_scope: z.enum(["ALL", "OPERATIONS", "BILLING"]).optional(),
     is_client_admin: z.boolean().optional().nullable(),
   }),
+  // An auditor's own row on Portal Access: their name, address and last day.
+  auditor: z.object({
+    subject_email: z.string().trim().email().max(254).optional(),
+    full_name: z.string().trim().min(1).max(120).optional(),
+    expires_at: z.string().optional(),
+  }).strict(),
   team: z.object({
     access_scope: z.enum(["ALL", "OPERATIONS", "BILLING"]).optional(),
     is_client_admin: z.boolean().optional(),
@@ -55,4 +61,4 @@ const schemas = {
   }),
 };
 const mw = (k) => (req, _res, next) => { const p = schemas[k].safeParse(req.body); if (!p.success) return next(new AppError("VALIDATION_ERROR", "Invalid body", 422, p.error.flatten().fieldErrors)); req.body = p.data; return next(); };
-module.exports = { grant: mw("grant"), team: mw("team"), schemas };
+module.exports = { grant: mw("grant"), team: mw("team"), auditor: mw("auditor"), schemas };

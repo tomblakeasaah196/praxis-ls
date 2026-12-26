@@ -552,8 +552,12 @@ async function logDecision(client, { task, status, actor, note, override }) {
  * the raw `user_scope` rows, and it must come from identity: scope membership is
  * env-independent like grants, so reading it on the env client would judge a TEST
  * approval against an empty sandbox.user_scope.
+ *
+ * `beforeCleared(entityRef)` runs when this decision clears the chain, before
+ * anybody is told: a record its last approver signs asks for the confirmation
+ * there (on-approved registerLast). A throw refuses the decision.
  */
-async function act(client, { approvalTaskId, action, actor = {}, note = null, ceoOverride = false }) {
+async function act(client, { approvalTaskId, action, actor = {}, note = null, ceoOverride = false, beforeCleared = null }) {
   const status = ACTION_STATUS[action];
   if (!status) throw new AppError("BAD_ACTION", "action must be validate|approve|reject|skip", 422);
 
@@ -641,6 +645,7 @@ async function act(client, { approvalTaskId, action, actor = {}, note = null, ce
     requestedBy: task.requested_by || null,
   });
   if (!opened) {
+    if (beforeCleared) await beforeCleared(task.entity_ref);
     await notifyApprovals.onOutcome(client, {
       entityRef: task.entity_ref, approved: true, actorUserId: actor.user_id || null, requestedBy: task.requested_by || null,
     });
