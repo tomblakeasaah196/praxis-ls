@@ -29,16 +29,19 @@ const join = (parts, sep = " · ") =>
 
 const pick = (lang, fr, en) => (lang === "fr" ? fr || en : en || fr) || null;
 
-/** How each letterhead language groups thousands: 10,000,000, 10 000 000, 10.000.000. */
-const GROUPING = { en: "en-US", fr: "fr-FR", de: "de-DE" };
-
-/** A number as a plain grouped string, as the letterhead's language writes it. Currency formatting belongs to the client. */
+/**
+ * A number as the paper under the letterhead writes its own (kit.js): thousands
+ * parted by a space, with the decimal mark of the language. A German one has
+ * its dots: 10 000 000, 10.000.000. Currency formatting belongs to the client.
+ */
 function formatAmount(v, language = "en") {
   if (v === null || v === undefined || v === "") return null;
   const n = Number(v);
   if (!Number.isFinite(n)) return null;
+  if (language === "de") return n.toLocaleString("de-DE", { maximumFractionDigits: 2 });
   // The no-break space every font has, as on the payslip; not the narrow one Node writes.
-  return n.toLocaleString(GROUPING[language] || GROUPING.en, { maximumFractionDigits: 2 }).replace(/\u202f/g, "\u00a0");
+  const spaced = n.toLocaleString("fr-FR", { maximumFractionDigits: 2 }).replace(/\u202f/g, "\u00a0");
+  return language === "fr" ? spaced : spaced.replace(",", ".");
 }
 
 /**

@@ -41,7 +41,7 @@ describe("composition — the content is derived, never typed", () => {
     expect(textOf(byId(blocks.compose({ entity: ENTITY }, "fr").header, "company_line")))
       .toBe("SARL au capital de 100\u00a0000\u00a0000 XAF");
     expect(textOf(byId(blocks.compose({ entity: ENTITY }, "en").header, "company_line")))
-      .toBe("SARL share capital 100,000,000 XAF");
+      .toBe("SARL share capital 100\u00a0000\u00a0000 XAF");
   });
 
   test("the show_ toggles still govern their blocks", () => {

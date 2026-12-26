@@ -36,7 +36,8 @@ describe("letterhead assembly", () => {
 
   it("switches the capital wording with the language", () => {
     expect(lh.render({ entity: ENTITY }, "en").header.company_line).toBe(
-      "Smart Logistics and Services Ltd SARL share capital 100,000,000 XAF",
+      // As every amount on the paper under it is written, in either language.
+      "Smart Logistics and Services Ltd SARL share capital 100\u00a0000\u00a0000 XAF",
     );
   });
 

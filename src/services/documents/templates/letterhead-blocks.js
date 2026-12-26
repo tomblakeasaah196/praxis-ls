@@ -102,7 +102,7 @@ const CATALOGUE = [
     label: { fr: "Forme et capital", en: "Legal form & capital" },
     hint: {
       fr: "« SARL au capital de 10 000 000 XAF » : mention obligatoire dans une grande partie de l'UE.",
-      en: "\"SARL with share capital of 10,000,000 XAF\": a mandatory mention across much of the EU.",
+      en: "\"SARL with share capital of 10 000 000 XAF\": a mandatory mention across much of the EU.",
     },
     // Overview → Incorporation: legal form and share capital are shown there
     // together, which is also the pair this block prints.
