@@ -118,7 +118,7 @@ describe("the bank authorisation letter", () => {
     const tpl = registry.get("BANK_AUTHORISATION");
     const fr = tpl.build(tpl.sampleData, { ...kit.defaults(), language: "fr" }, { legal_name: "ACME" }, null);
     const en = tpl.build(tpl.sampleData, { ...kit.defaults(), language: "en" }, { legal_name: "ACME" }, null);
-    expect(fr).toContain("Aïcha Ndongo");
+    expect(fr).toContain("Autre Nom");
     expect(fr).toContain("Conjointe");
     expect(en).toContain("require the signatures of two authorised persons");
   });

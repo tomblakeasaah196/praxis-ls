@@ -146,7 +146,7 @@ function facts(docType, d = {}, extras = {}) {
       break;
     case "PAYMENT_RECEIPT":
       out = [fact("client", party), fact("received", d.date, "date"), moneyFact("amount", d.amount, ccy),
-        fact("method", d.method), fact("invoice", d.invoice_ref)];
+        fact("method", d.method, "enum"), fact("invoice", d.invoice_ref)];
       break;
     case "PURCHASE_ORDER":
       out = [fact("supplier", party), fact("issued", d.date, "date"), fact("delivery", d.delivery_on, "date"),

@@ -207,6 +207,7 @@ const OTHER_TYPES = [
   decorative.INLINE_DOC_TYPE,
   "COMMS_ATTACHMENT", "WET_SIGNATURE_SCAN", "QUOTE_ATTACHMENT", "ENQUIRY_ATTACHMENT", "ENQUIRY_REPLY_ATTACHMENT",
   "SITE_MEDIA", "INSIGHT_MEDIA", "SERVICE_TYPE_MEDIA", "SUCCESS_STORY_MEDIA",
+  ...Object.keys(DOC_TYPES).filter((code) => DOC_TYPES[code].module === "vault/report"),
 ];
 const OTHER_PREFIXES = ["mail_inline", "client_chat", "contact_enquiry", "site_leader", "site_partner", "site_credential", "site_image", "insight_article", "success_story"];
 

@@ -53,6 +53,24 @@ function readPaper(html) {
   return { rows: priceRows(html), parts: list.slice(0, at).map(pair), total: list[at].amount, after: list.slice(at + 1).map(pair), text: text(html) };
 }
 
+/**
+ * Every box of the approved look, in the order a person meets them: its small
+ * heading, what it holds, and the lines under that. A total's last box has the
+ * amount in words under it.
+ */
+const boxes = (html) => [...html.matchAll(/<div class="k">([\s\S]*?)<\/div><div class="v[^"]*"[^>]*>([\s\S]*?)<\/div>(?:<div class="(sub|w)">([\s\S]*?)<\/div>)?/g)]
+  .map(([, label, value, kind, more]) => ({ label: text(label), value: text(value), ...(kind ? { [kind === "w" ? "words" : "sub"]: text(more) } : {}) }));
+
+/** What one box holds, by its heading; undefined when the page has no such box. */
+const box = (html, label) => (boxes(html).find((b) => b.label === label) || {}).value;
+
+/** The boxes along the foot of the figures, as [heading, amount]: parts, total, and what comes off it. */
+const summary = (html) => [...html.matchAll(/<div class="s-sum"[^>]*>([\s\S]*?)(?=<div class="(?:s-sum|blk|grow|strip|sfoot|pair)"|$)/g)]
+  .flatMap((m) => boxes(m[1])).map((b) => [b.label, b.value]);
+
+/** The names over the places where people sign. */
+const signers = (html) => [...html.matchAll(/<div class="hd"[^>]*>([\s\S]*?)<\/div>/g)].map((m) => text(m[1]));
+
 /** Amounts added up, without the dust binary leaves on cents. */
 const add = (amounts) => Math.round(amounts.reduce((n, v) => n + (v || 0), 0) * 100) / 100;
 
@@ -62,4 +80,4 @@ const add = (amounts) => Math.round(amounts.reduce((n, v) => n + (v || 0), 0) * 
  */
 const addedUp = (paper) => ({ rows: add([...paper.rows.map((r) => r.amount), ...paper.rows.map((r) => r.vat)]), parts: add(paper.parts.map(([, amount]) => amount)) });
 
-module.exports = { readPaper, addedUp };
+module.exports = { readPaper, addedUp, text, boxes, box, summary, signers, priceRows };

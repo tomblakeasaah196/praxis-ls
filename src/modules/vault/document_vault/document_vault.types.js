@@ -33,7 +33,7 @@ const { AppError } = require("../../../utils/errors");
  */
 const DOC_TYPES = {
   FINAL_INVOICE:         { label: "Final invoice",            module: "finance/final_invoice",         moduleKey: "MOD-51" },
-  PROFORMA_ADVANCE:      { label: "Proforma / advance",       module: "finance/proforma",              moduleKey: "MOD-50" },
+  PROFORMA_ADVANCE:      { label: "Advance receipt",          module: "finance/proforma",              moduleKey: "MOD-50" },
   CREDIT_NOTE:           { label: "Credit note",              module: "finance/credit_note",           moduleKey: "MOD-51" },
   PAYMENT_RECEIPT:       { label: "Payment receipt",          module: "finance/smart_receivables",     moduleKey: "MOD-52" },
   QUOTATION:             { label: "Quotation",                module: "commercial/quotation",          moduleKey: "MOD-27" },
@@ -113,7 +113,7 @@ const DOC_TYPES = {
    */
   BANK_RECONCILIATION:   { label: "Bank reconciliation",       module: "master/reconciliation",         moduleKey: "MOD-09" },
   CASH_COUNT_SHEET:      { label: "Cash count sheet",          module: "master/reconciliation",         moduleKey: "MOD-09" },
-  REGIE_ADVANCE:         { label: "Régie advance",            module: "costing/regie",                 moduleKey: "MOD-49" },
+  REGIE_ADVANCE:         { label: "Cash advance",             module: "costing/regie",                 moduleKey: "MOD-49" },
   COMMS_CERTIFIED_EXPORT:{ label: "Certified conversation",   module: "smartcomm",                     moduleKey: "MOD-64" },
   // Emails taken out of a mailbox as evidence (15785). Read like the mail it
   // copies: by whoever may read the conversation (document_vault.library.js).
@@ -261,6 +261,22 @@ const DOC_TYPES = {
    * belongs to, instead of falling back to the Settings grant.
    */
   TREASURY_DOCUMENT:     { label: "Treasury account document", module: "master/treasury_account",      moduleKey: "MOD-09" },
+  /*
+   * A report printed as a PDF (`POST /reports/run/:key/pdf`), filed under its
+   * own key and read with the reports. None was registered, so that route
+   * refused every report with UNKNOWN_DOC_TYPE. A print of the day, not a
+   * record: the library's filter leaves them out (OTHER_TYPES).
+   */
+  income_statement:         { label: "Income statement",         module: "vault/report", moduleKey: "MOD-63" },
+  balance_sheet:            { label: "Balance sheet",            module: "vault/report", moduleKey: "MOD-63" },
+  trial_balance:            { label: "Trial balance",            module: "vault/report", moduleKey: "MOD-63" },
+  cash_flow:                { label: "Cash flow statement",      module: "vault/report", moduleKey: "MOD-63" },
+  receivables_ageing:       { label: "Receivables ageing",       module: "vault/report", moduleKey: "MOD-63" },
+  receivables_reminders:    { label: "Client reminders",         module: "vault/report", moduleKey: "MOD-63" },
+  dossier_360:              { label: "Operations file summary",  module: "vault/report", moduleKey: "MOD-63" },
+  cash_position:            { label: "Cash position",            module: "vault/report", moduleKey: "MOD-63" },
+  procurement_spend:        { label: "Procurement spend",        module: "vault/report", moduleKey: "MOD-63" },
+  dossier_margin_portfolio: { label: "Margin by file",           module: "vault/report", moduleKey: "MOD-63" },
   // The generated signatory letter to a bank — same register, same reader.
   BANK_AUTHORISATION:    { label: "Signatory authorisation letter", module: "master/treasury_account", moduleKey: "MOD-09" },
 };

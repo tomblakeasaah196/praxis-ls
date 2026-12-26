@@ -204,8 +204,8 @@ describe("§6.9 criterion 9 — the rendered document carries it all", () => {
     const body = html.replace(/<style>[\s\S]*?<\/style>/g, "");
 
     for (const heading of [
-      "1. The document", "2. The parties", "3. The signing acts",
-      "4. Identity proof", "5. Event timeline", "6. Independent verification", "7. Issuer",
+      "1. The Document", "2. The Parties", "3. The Signing Acts",
+      "4. Identity Proof", "5. Event Timeline", "6. Independent Verification", "7. Issuer",
     ]) {
       expect(body).toContain(heading);
     }

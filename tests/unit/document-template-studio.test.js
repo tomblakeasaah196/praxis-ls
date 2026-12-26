@@ -231,10 +231,16 @@ describe("DT-11: report sheets", () => {
     expect(html).toContain("31/07/2026");
     expect(html).not.toContain("2026-07-31");
   });
-  test("a rate keeps its own text and an amount stays money", () => {
-    expect(registry.kindOf("taux", "38%")).toBe("text");
-    expect(registry.kindOf("commandes", 3)).toBe("count");
-    expect(registry.kindOf("montant", 3)).toBe("money");
+  test("a rate reads as a rate, a count as a count, an amount under a heading that names the currency", () => {
+    const page = (docType, language) => {
+      const tpl = registry.get(docType);
+      return body(tpl.build(tpl.sampleData, kit.mergeCfg({}, { language }), {}, null)).replace(/[\u00a0\u202f]/g, " ");
+    };
+    expect(page("dossier_margin_portfolio", "fr")).toMatch(/Marge \(XAF\)<[\s\S]*>620 000<[\s\S]*>38,56 %</);
+    expect(page("dossier_margin_portfolio", "en")).toContain(">38.56%<");
+    const spend = page("procurement_spend", "en");
+    expect(spend).toMatch(/Amount \(XAF\)/);
+    expect(spend).not.toMatch(/undefined|NaN|\[object/);
   });
 });
 

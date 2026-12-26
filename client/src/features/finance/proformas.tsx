@@ -384,7 +384,7 @@ export const ProformasPage = () => {
           <DocButton
             docType="PROFORMA_ADVANCE"
             id={str(r, "advance_id")}
-            title={[tr("Proforma"), clientName[str(r, "client_id")]].filter(Boolean).join(" · ")}
+            title={[tr("Advance Receipt"), clientName[str(r, "client_id")]].filter(Boolean).join(" · ")}
             label={tr("View")}
           />
         </div>

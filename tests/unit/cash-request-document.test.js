@@ -59,6 +59,7 @@ const {
   moduleKeyForDocType,
   signaturePolicyFor,
 } = require("../../src/modules/vault/document_vault/document_vault.types");
+const { boxes, box, summary, signers } = require("../helpers/printed-paper");
 
 const VOUCHER = registry.get("CASH_REQUEST");
 const RECEIPT = registry.get("CASH_PAYMENT_RECEIPT");
@@ -89,15 +90,23 @@ const norm = (html) => String(html).replace(/[\u00a0\u202f\u2009]/g, " ");
 
 const draw = (tpl) => (patch = {}, language = "en") =>
   norm(body(tpl.build({ ...JSON.parse(JSON.stringify(tpl.sampleData)), ...patch }, cfgFor(language), ENTITY, null)));
+/** What a line's row says, by the heading over each figure. */
+const cells = (html, label) => {
+  const rows = [...html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map(([, r]) => [...r.matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/g)].map((c) => c[1].replace(/<[^>]*>/g, "").trim()));
+  const head = rows.find((r) => r.includes("Requested"));
+  const row = rows.find((r) => r[0].endsWith(label));
+  return Object.fromEntries(["Requested", "Budget", "Claimed", "Remaining After"].filter((h) => head.includes(h)).map((h) => [h, row[head.indexOf(h)]]));
+};
 const voucher = draw(VOUCHER);
 const receipt = draw(RECEIPT);
 
 /** A seal as `seal-view.build` hands it to a template: `reason` is a resolved
  *  string, not a {fr, en} pair — the templates must accept both. */
-const seal = (reason, name) => ({
+const seal = (reasonCode, reason, name) => ({
   forParty: "SMART LOGISTICS AND SERVICES LTD",
+  party: "INTERNAL",
   position: { n: 1, of: 3 },
-  reason,
+  reason, reasonCode,
   signerName: name,
   signerRole: "Finance Director",
   signedAt: "27 July 2026",
@@ -171,13 +180,12 @@ describe("the enum never reaches the page", () => {
 describe("the voucher shows the budget it draws on", () => {
   test("the owner's three lines, with what each leaves behind", () => {
     const html = voucher();
-    expect(html).toContain("Budget");
-    expect(html).toContain("Claimed");
-    expect(html).toContain("Remaining after");
-    // Port charges 150 000 claimed in full against a 150 000 budget line.
-    expect(html).toContain("150 000 XAF");
-    expect(html).toContain("2 500 000 XAF");
-    expect(html).toContain("198 000 XAF");
+    // Said once over the figures, so a row holds figures only.
+    expect(html).toContain("Requested Expenses (XAF)");
+    // The first line's 150 000 is claimed in full against a 150 000 budget line.
+    expect(cells(html, "Frais portuaires")).toEqual({ Requested: "150 000", Budget: "150 000", Claimed: "0", "Remaining After": "0" });
+    expect(cells(html, "Droits de douane").Requested).toBe("2 500 000");
+    expect(cells(html, "Manutention au terminal").Budget).toBe("198 000");
   });
 
   test("an over-claim prints its negative balance rather than hiding it", () => {
@@ -190,7 +198,7 @@ describe("the voucher shows the budget it draws on", () => {
         budget: { approved: 150000, committed: 0, remaining: 150000, after: -50000 },
       }],
     });
-    expect(html).toContain("-50 000 XAF");
+    expect(cells(html, "Port charges")["Remaining After"]).toBe("-50 000");
   });
 
   test("an overhead request drops the block entirely rather than printing dashes", () => {
@@ -198,19 +206,19 @@ describe("the voucher shows the budget it draws on", () => {
       category: "OVH", costing_ref: null,
       lines: [{ label: "Office supplies", qty: 1, unit: 40000, tax: 19.25, amount: 40000, claim: 47700, justification_required: false, budget: null }],
     });
-    expect(html).not.toContain("Remaining after");
+    expect(html).not.toContain("Remaining After");
     expect(html).not.toContain("Claimed");
     // The claim itself still prints — dropping the budget must not drop the money.
-    expect(html).toContain("47 700 XAF");
+    expect(html).toContain(">47 700<");
   });
 
   test("the costing reference and its revision are on the page", () => {
     // The legacy's COSTING REF row: a reader who queries a figure needs to know
     // which sheet it came from, and which version of it was approved.
-    expect(voucher()).toContain("CST-2026-0012 · rév. 2");
-    // Revision 1 is the only revision — printing "rév. 1" is noise.
-    expect(voucher({ costing_revision: 1 })).toContain("CST-2026-0012");
-    expect(voucher({ costing_revision: 1 })).not.toContain("rév. 1");
+    expect(box(voucher(), "Costing")).toBe("CST-2026-0012 · rev. 2");
+    expect(box(voucher({}, "fr"), "Chiffrage")).toBe("CST-2026-0012 · rév. 2");
+    // Revision 1 is the only revision — printing "rev. 1" is noise.
+    expect(box(voucher({ costing_revision: 1 }), "Costing")).toBe("CST-2026-0012");
   });
 });
 
@@ -218,27 +226,19 @@ describe("the voucher shows the budget it draws on", () => {
 
 describe("the legacy's requisitioner grid, kept", () => {
   test("name, matricule, department and job title", () => {
-    const html = voucher();
-    expect(html).toContain("SLAS-137");
-    expect(html).toContain("Chef de quai");
-    expect(html).toContain("Opérations");
+    expect(boxes(voucher())[0]).toEqual({ label: "Requested By", value: "Prénom Nom", sub: "EMP-137 · Chef de quai · Opérations" });
   });
 
   test("the name is printed once, not twice", () => {
-    // `parties` already carries it in bold with their contact; a grid that
-    // repeats it is how a reader learns the grid is padding.
-    const html = voucher();
-    expect(html.match(/Jean Mballa/g)).toHaveLength(1);
+    // Once among the facts; the box they sign in is the only other place.
+    const said = boxes(voucher()).filter((b) => b.value.includes("Prénom Nom"));
+    expect(said.map((b) => b.label)).toEqual(["Requested By"]);
   });
 
-  test("a requester with no employee record drops the grid entirely", () => {
-    // `factsGrid` drops empty cells and `ruledBlock` drops an empty block, so
-    // the page shrinks rather than printing three dashes at a cashier who is
-    // trying to match a face to a row.
+  test("a requester with no employee record prints their name and nothing under it", () => {
+    // Never three dashes at a cashier who is trying to match a face to a row.
     const html = voucher({ requisitioner: { name: "Jean Mballa", staff_no: null, department: null, job_title: null } });
-    expect(html).toContain("Jean Mballa");
-    expect(html).not.toContain("Staff no.");
-    expect(html).not.toContain("Requisitioner");
+    expect(boxes(html)[0]).toEqual({ label: "Requested By", value: "Jean Mballa" });
   });
 });
 
@@ -247,17 +247,17 @@ describe("the legacy's requisitioner grid, kept", () => {
 describe("the justification tick reaches the paper", () => {
   test("a dagger on the line and one sentence at the foot", () => {
     const html = voucher();
-    expect(html).toContain("‡ Port charges");
-    expect(html).toContain("must bring back the third-party receipt");
+    expect(html).toContain("‡ Frais portuaires");
+    expect(html).toContain("must bring back the third party");
     // The line that owes nothing carries no mark.
-    expect(html).toContain(">Terminal handling charges<");
+    expect(html).toContain(">Manutention au terminal<");
   });
 
   test("no obliged line, no note — the sentence is not boilerplate", () => {
     const html = voucher({
       lines: [{ label: "Port charges", qty: 1, unit: 150000, tax: null, amount: 150000, claim: 150000, justification_required: false, budget: null }],
     });
-    expect(html).not.toContain("third-party receipt");
+    expect(html).not.toMatch(/third party|‡/);
   });
 
   test("the catalogue can only tighten the tick, never loosen it", async () => {
@@ -326,12 +326,10 @@ describe("lines and payments come back in a meaningful order", () => {
 describe("a part-paid request says so on paper", () => {
   test("the tranche, the running balance and whether it was acknowledged", () => {
     const html = voucher();
-    expect(html).toContain("Disbursements");
-    expect(html).toContain("1 000 000 XAF");
+    expect(html).toContain("Disbursements (XAF)");
     // The balance runs DOWN the column so nobody has to subtract.
-    expect(html).toContain("1 848 000 XAF");
-    expect(html).toContain("Already disbursed");
-    expect(html).toContain("Balance to disburse");
+    expect(html).toMatch(/>1 000 000<\/td><td[^>]*>1 848 000</);
+    expect(summary(html).slice(-2)).toEqual([["Already Disbursed", "1 000 000"], ["Balance to Disburse (XAF)", "1 848 000"]]);
   });
 
   test("an unacknowledged tranche is named as one — it is what the treasurer chases", () => {
@@ -343,8 +341,9 @@ describe("a part-paid request says so on paper", () => {
 
   test("an unpaid voucher does not restate its total twice", () => {
     const html = voucher({ payments: [], paid_total: 0, balance: 2848000 });
-    expect(html).not.toContain("Already disbursed");
+    expect(html).not.toContain("Already Disbursed");
     expect(html).not.toContain("Disbursements");
+    expect(summary(html)).toEqual([["Total Payable (XAF)", "2 848 000"]]);
   });
 });
 
@@ -353,21 +352,23 @@ describe("a part-paid request says so on paper", () => {
 describe("three seals on the voucher, and ruled boxes when there are none", () => {
   test("an unsealed voucher can still be signed — by hand, in three places", () => {
     const html = voucher({ seals: [] });
-    expect(html).toContain("REQUESTED BY");
-    expect(html).toContain("APPROVED BY");
-    expect(html).toContain("DISBURSED BY");
     // Validating is a visa, not a signature (owner Q20). A fourth box would
     // misdescribe who decided.
-    expect(html).not.toContain("VALIDATED BY");
+    expect(signers(html)).toEqual(expect.arrayContaining(["Requested By", "Approved By", "Disbursed By"]));
+    expect(html).not.toContain("Validated By");
   });
 
   test("the seals replace the ruled lines and each names its own decision", () => {
     const html = voucher({
-      seals: [seal("Requested", "Jean Mballa"), seal("Approved for payment", "Marie Fotso"), seal("Disbursed", "Paul Ndam")],
+      seals: [seal("DISBURSED", "Disbursed", "Troisième Nom"), seal("REQUESTED", "Requested", "Prénom Nom"), seal("APPROVED_PAYMENT", "Approved for payment", "Autre Nom")],
     });
-    expect(html).toContain("Jean Mballa");
-    expect(html).toContain("Approved for payment");
-    expect(html).not.toContain("REQUESTED BY");
+    // Each in the box of what they did, whatever the order they signed in.
+    const strip = html.slice(html.indexOf('class="strip"'));
+    const at = ["Requested By", "Prénom Nom", "Approved By", "Autre Nom", "Disbursed By", "Troisième Nom"].map((w) => strip.indexOf(w));
+    expect(at.every((n) => n > 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    expect(strip).toContain("Approved for payment");
+    expect(strip).not.toContain("Name, signature");
   });
 
   test("the transitions that seal are the requestor and the approver, and nobody else", () => {
@@ -479,14 +480,11 @@ describe("the voucher's canonical payload", () => {
 describe("the payment receipt", () => {
   test("it carries the request, the approval date, what was paid and what is left", () => {
     const html = receipt();
-    expect(html).toContain("DF-2026-0007");
-    expect(html).toContain("Approved on");
+    expect(box(html, "Cash Request")).toBe("DF-2026-0007");
     // Documents print dd/mm/yyyy — the 27th of July, as a Douala accountant
     // reads it. The stored value is still the ISO "2026-07-27" above.
-    expect(html).toContain("27/07/2026");
-    expect(html).toContain("1 000 000 XAF");
-    expect(html).toContain("Balance to disburse");
-    expect(html).toContain("1 848 000 XAF");
+    expect(box(html, "Approved On")).toBe("27/07/2026");
+    expect(summary(html)).toEqual([["Amount Disbursed (XAF)", "1 000 000"], ["Request Total", "2 848 000"], ["Disbursed to Date", "1 000 000"], ["Balance to Disburse (XAF)", "1 848 000"]]);
   });
 
   test("a request paid in one tranche does not print '1 / 1'", () => {
@@ -495,10 +493,8 @@ describe("the payment receipt", () => {
   });
 
   test("two signatures, not three — the requestor already signed the request", () => {
-    const html = receipt({ seals: [] });
-    expect(html).toContain("DISBURSED BY");
-    expect(html).toContain("RECEIVED BY");
-    expect(html).not.toContain("APPROVED BY");
+    expect(signers(receipt({ seals: [] })).slice(-2)).toEqual(["Disbursed By", "Received By"]);
+    expect(receipt({ seals: [] })).not.toContain("Approved By");
   });
 
   test("the balance is attested — a receipt whose balance can be restated proves nothing", () => {
@@ -526,14 +522,13 @@ describe("a French document prints no English", () => {
     const html = voucher({}, "fr");
     expect(html).toContain("Demande de fonds");
     expect(html).toContain("Reste après");
-    expect(html).not.toContain("Remaining after");
-    expect(html).not.toContain("TOTAL PAYABLE");
+    expect(html).not.toMatch(/Remaining After|Total Payable|Requested By/);
   });
 
   test("the receipt", () => {
     const html = receipt({}, "fr");
     expect(html).toContain("Reçu de décaissement");
     expect(html).toContain("Reste à décaisser");
-    expect(html).not.toContain("Balance to disburse");
+    expect(html).not.toMatch(/Balance to Disburse|Received By/);
   });
 });
