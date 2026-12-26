@@ -65,7 +65,7 @@ export function ClientForm({
   onClose: () => void;
   /** Handed the client the server returned, so a list can open the one just
    *  created (OUT-6) rather than leave the previous client on screen. */
-  onSaved: (saved?: api.Client) => void;
+  onSaved: (saved?: api.Client) => void | Promise<void>;
 }) {
   const isNew = row === null;
   const toast = useToast();
@@ -225,7 +225,6 @@ export function ClientForm({
                   }
                 : {}),
             });
-            toast.success(tr("Client created"));
           } else {
             // Only what changed (F-04); an emptied box is sent as null. What
             // changed is read on the RAW values, as typed, against what the
@@ -258,9 +257,11 @@ export function ClientForm({
               return;
             }
             saved = await api.updateClient(row!.client_id, patch as Partial<api.ClientInput>);
-            toast.success(sentForApproval(saved) ? tr("Sent for approval") : tr("Client saved"));
           }
-          onSaved(saved);
+          // The page shows the new name first, then the message says it is
+          // saved (PPL-08).
+          await onSaved(saved);
+          toast.success(isNew ? tr("Client created") : sentForApproval(saved) ? tr("Sent for approval") : tr("Client saved"));
           onClose();
         }}
       >

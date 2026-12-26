@@ -1,0 +1,332 @@
+/**
+ * The extra-charge simulator, as a person uses it (owner, 26/12/2026).
+ *
+ * 1. There is no Calculate button: the answer comes as soon as the port, the
+ *    unloading date and one container are there.
+ * 2. Rates that are not a line's or a port's own say Estimate, in one word.
+ * 3. A saved simulation says what it said that day, and is counted again only
+ *    once something in it is changed.
+ * 4. Only whoever holds Approve can change a rate; the others read it.
+ */
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { axe } from "jest-axe";
+import { authContextMock, renderScreen } from "@/test/screen-harness";
+import { asked, containerTypes, estimate, rates } from "@/test/extra-charges";
+import { priceIn, type Estimate } from "@/lib/extra-charges";
+import { money } from "@/lib/format";
+import { setLang } from "@/lib/i18n";
+
+const net = vi.hoisted(() => ({
+  calls: [] as { path: string; method: string; body: Record<string, unknown> }[],
+  saved: [] as unknown[],
+  rates: null as unknown,
+  files: [] as unknown[],
+  file: null as ((id: string) => Promise<unknown>) | null,
+  may: null as string[] | null,
+  answer: null as ((body: Record<string, unknown>) => unknown) | null,
+}));
+
+vi.mock("@/lib/api-client", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/api-client")>("@/lib/api-client");
+  const tenant = async (path: string, o: { method?: string; body?: unknown } = {}) => {
+    const body = (o.body ?? {}) as Record<string, unknown>;
+    net.calls.push({ path, method: o.method ?? "GET", body });
+    if (path.startsWith("/extra-charge-simulations/rates")) return structuredClone(net.rates ?? rates);
+    if (path.startsWith("/extra-charge-simulations/preview")) return net.answer!(body);
+    if (path.startsWith("/extra-charge-simulations/file/")) return net.file!(path.split("/").at(-1)!);
+    if (path.startsWith("/operations")) return structuredClone(net.files);
+    if (path === "/extra-charge-simulations") return o.method === "POST" ? {} : structuredClone(net.saved);
+    if (path.includes("CONTAINER_TYPE")) return containerTypes;
+    if (path.startsWith("/currencies") || path.includes("currenc")) return [{ code: "XAF", name: "CFA franc", is_active: true }];
+    return [];
+  };
+  return {
+    ...actual,
+    tenant,
+    api: tenant,
+    tenantPaged: async (path: string) => ({ data: await tenant(path), total: null, limit: null, offset: null, hasMore: false, meta: null }),
+  };
+});
+vi.mock("@/app/auth/auth-context", async () => authContextMock({ is_ceo: true }));
+vi.mock("@/lib/route-access", async (original) => {
+  const actual = await original<typeof import("@/lib/route-access")>();
+  return { ...actual, useCan: () => (action: string) => net.may === null || net.may.includes(action) };
+});
+
+import { ExtraChargeSimulationsPage } from "./extra-charge-simulations";
+
+const CHROME = "/extra-charge-simulations";
+const previews = () => net.calls.filter((c) => c.path === `${CHROME}/preview`);
+const window_ = () => screen.getByRole("dialog");
+/** The list draws each row twice, for a phone and for a table: this is the table's. */
+const row = async (name: RegExp) =>
+  (await screen.findAllByText(name)).map((e) => e.closest("tr")).find(Boolean) as HTMLElement;
+
+beforeEach(() => {
+  net.calls.length = 0;
+  net.saved = [];
+  net.rates = null;
+  net.files = [];
+  net.file = null;
+  net.may = null;
+  net.answer = () => structuredClone(estimate);
+});
+
+const savedRow = {
+  extra_charge_simulation_id: "11111111-1111-4111-8111-111111111111",
+  dossier_id: null, dossier_ref: null, shipping_line: "Maersk", gate_out: "2026-12-31",
+  total_ht: "1273456", total_amount: "1518596", currency: "XAF", created_at: "2026-12-26T10:00:00Z",
+  asked, result: estimate,
+};
+
+describe("a new simulation", () => {
+  it("answers as soon as it knows the port, the date and a container, and never before", async () => {
+    const user = userEvent.setup();
+    renderScreen(<ExtraChargeSimulationsPage />);
+    await user.click((await screen.findAllByRole("button", { name: "New Simulation" }))[0]);
+    const w = within(await screen.findByRole("dialog"));
+    expect(w.getByText("Fill in the unloading date and the containers")).toBeVisible();
+    // The port whose rates are its own is already chosen.
+    expect(w.getByText("Douala")).toBeVisible();
+
+    await user.type(w.getByLabelText(/^Unloaded On/), "01/12/2026");
+    fireEvent.blur(w.getByLabelText(/^Unloaded On/));
+    await new Promise((r) => setTimeout(r, 400));
+    expect(previews()).toHaveLength(0);
+
+    await user.click(w.getByRole("combobox", { name: "Container type, line 1" }));
+    await user.click(await screen.findByRole("option", { name: /40' HC/ }));
+    await waitFor(() => expect(previews()).toHaveLength(1));
+    expect(previews()[0].body).toMatchObject({
+      arrived_on: "2026-12-01", zone: "CITY", leave_on: null, discount_percent: null,
+      containers: [{ container_type_ref_id: containerTypes[0].ref_id, qty: 1 }],
+    });
+
+    expect(await w.findByText(money(estimate.today.total, "XAF"))).toBeVisible();
+    expect(w.getByText("15 days ago")).toBeVisible();
+    expect(w.getByText("Estimate")).toBeVisible();
+    expect(await axe(window_())).toHaveNoViolations();
+  });
+
+  it("opens Storage into the parts of whoever shares it", async () => {
+    const user = userEvent.setup();
+    net.saved = [{ ...savedRow, result: { ...estimate, charges: estimate.charges.map((c) => (c.code === "STORAGE" ? { ...c, shares: [{ name: "PAD", amount: 47628 }, { name: "RTC", amount: 47628 }] } : c)) } }];
+    renderScreen(<ExtraChargeSimulationsPage />);
+    await user.click(await row(/^Maersk$/));
+    const w = within(await screen.findByRole("dialog"));
+    expect(w.queryByText("PAD share")).toBeNull();
+    await user.click(w.getByRole("button", { name: "Storage" }));
+    expect(w.getByText("PAD share")).toBeVisible();
+    expect(w.getByText("RTC share")).toBeVisible();
+  });
+
+  it("sends a discount only as a try, beside the full price", async () => {
+    const user = userEvent.setup();
+    net.saved = [savedRow];
+    net.answer = (b) => ({ ...structuredClone(estimate), discount: { percent: b.discount_percent, on: 778200, amount: 233460, total: 1039996 } }) as Estimate;
+    renderScreen(<ExtraChargeSimulationsPage />);
+    await user.click(await row(/^Maersk$/));
+    const w = within(await screen.findByRole("dialog"));
+    await user.type(w.getByLabelText("Try a Discount (%)"), "30");
+    await waitFor(() => expect(previews().at(-1)?.body.discount_percent).toBe(30));
+    // The figures never left the screen, so the box kept its place while typing.
+    expect(w.getByLabelText("Try a Discount (%)")).toHaveFocus();
+    expect(await w.findByText("With 30% off, before VAT")).toBeVisible();
+    expect(w.getByText(money(1039996, "XAF"))).toBeVisible();
+    expect(w.getByText(money(estimate.total, "XAF"))).toBeVisible();
+  });
+});
+
+describe("a saved simulation", () => {
+  it("says what it said that day until something is changed", async () => {
+    const user = userEvent.setup();
+    net.saved = [savedRow];
+    renderScreen(<ExtraChargeSimulationsPage />);
+    await user.click(await row(/^Maersk$/));
+    const w = within(await screen.findByRole("dialog"));
+    expect(w.getByText(/As saved on 26 Dec 2026/)).toBeVisible();
+    await new Promise((r) => setTimeout(r, 400));
+    expect(previews()).toHaveLength(0);
+    expect(w.getByRole("button", { name: "Save Changes" })).toBeDisabled();
+
+    await user.type(w.getByLabelText(/^Free Days at the Port/), "21");
+    await waitFor(() => expect(previews().at(-1)?.body).toMatchObject({ free_port_days: 21 }));
+    await waitFor(() => expect(w.getByRole("button", { name: "Save Changes" })).toBeEnabled());
+    expect(w.queryByText(/As saved on/)).toBeNull();
+    await user.click(w.getByRole("button", { name: "Save Changes" }));
+    await waitFor(() => expect(net.calls.some((c) => c.method === "PATCH" && c.path.endsWith(savedRow.extra_charge_simulation_id))).toBe(true));
+  });
+
+  it("from before the present calculation is never written over", async () => {
+    net.saved = [{ ...savedRow, asked: null, result: null }];
+    renderScreen(<ExtraChargeSimulationsPage />);
+    await userEvent.click(await row(/^Maersk$/));
+    const w = within(await screen.findByRole("dialog"));
+    expect(w.getByText(/Saved before the present calculation/)).toBeVisible();
+    expect(w.queryByRole("button", { name: "Save Changes" })).toBeNull();
+    expect(w.getByRole("button", { name: "Save as New" })).toBeVisible();
+  });
+
+  it("offers no way to save to somebody who may only look", async () => {
+    net.may = ["view"];
+    net.saved = [savedRow];
+    renderScreen(<ExtraChargeSimulationsPage />);
+    await userEvent.click(await row(/^Maersk$/));
+    const w = within(await screen.findByRole("dialog"));
+    expect(w.queryByRole("button", { name: /^Save/ })).toBeNull();
+  });
+});
+
+describe("a file chosen for a simulation", () => {
+  const ghent = "77777777-7777-4777-8777-777777777777";
+  const files = [
+    { dossier_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", ref: "FILE-A", client_name: "First Client" },
+    { dossier_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", ref: "FILE-B", client_name: "Second Client" },
+  ];
+  const facts = (id: string, over = {}) => ({
+    file: {
+      dossier_id: id, ref: "FILE", rate_provider_id: null, shipping_line: null, port_place_id: rates.ports[0].port_place_id, port_name: "Douala",
+      port_country: "CM", place_delivery: null, arrived_on: "2026-12-01", free_port_days: null, free_empty_days: null,
+      containers: [{ container_type_ref_id: containerTypes[0].ref_id, qty: 1 }], ...over,
+    },
+    missing: [], result: null,
+  });
+  const choose = async (user: ReturnType<typeof userEvent.setup>, w: ReturnType<typeof within>, ref: RegExp) => {
+    const change = w.queryByRole("button", { name: "Change" });
+    if (change) await user.click(change);
+    await user.type(w.getByPlaceholderText(/^Search by reference/), "FILE");
+    await user.click(await screen.findByRole("option", { name: ref }));
+  };
+
+  it("fills in the Free Time agreed, and a port no rates are listed for", async () => {
+    const user = userEvent.setup();
+    net.files = files;
+    net.file = async (id) => facts(id, { port_place_id: ghent, port_name: "Limbe", free_port_days: 21 });
+    renderScreen(<ExtraChargeSimulationsPage />);
+    await user.click((await screen.findAllByRole("button", { name: "New Simulation" }))[0]);
+    const w = within(await screen.findByRole("dialog"));
+    await choose(user, w, /FILE-A/);
+    await waitFor(() => expect(previews().at(-1)?.body).toMatchObject({ port_place_id: ghent, free_port_days: 21, dossier_id: files[0].dossier_id }));
+    expect(w.getByText("Limbe")).toBeVisible();
+  });
+
+  it("keeps the last one chosen, whichever answers last", async () => {
+    const user = userEvent.setup();
+    net.files = files;
+    let first: (v: unknown) => void = () => {};
+    net.file = (id) => (id === files[0].dossier_id
+      ? new Promise((r) => { first = () => r(facts(id, { free_port_days: 99 })); })
+      : Promise.resolve(facts(id, { free_port_days: 14 })));
+    renderScreen(<ExtraChargeSimulationsPage />);
+    await user.click((await screen.findAllByRole("button", { name: "New Simulation" }))[0]);
+    const w = within(await screen.findByRole("dialog"));
+    await choose(user, w, /FILE-A/);
+    await choose(user, w, /FILE-B/);
+    await waitFor(() => expect(w.getByLabelText(/^Free Days at the Port/)).toHaveValue("14"));
+    first(null);
+    await new Promise((r) => setTimeout(r, 400));
+    expect(w.getByLabelText(/^Free Days at the Port/)).toHaveValue("14");
+    expect(previews().at(-1)?.body).toMatchObject({ dossier_id: files[1].dossier_id, free_port_days: 14 });
+  });
+});
+
+describe("the rates", () => {
+  it.each([["7,092", 7092], ["7 092", 7092], ["7.092", 7092], ["13465.2", 13465.2], ["12,5", 12.5], ["0", 0], ["ask", null], ["12 a day", null], ["", null]])(
+    "read a price typed as %j", (typed, expected) => expect(priceIn(typed as string)).toBe(expected),
+  );
+
+  it("say the day new ones start, and open on those", async () => {
+    const user = userEvent.setup();
+    const next = structuredClone(rates.lines[2].body!);
+    next.prices.DRY[40].first = 9999;
+    net.rates = { ...rates, lines: rates.lines.map((l, i) => (i === 2 ? { ...l, next: { effective_from: "2027-02-01", source_name: "List", source_url: null, body: next } } : l)) };
+    renderScreen(<ExtraChargeSimulationsPage />, { path: "/?tab=rates" });
+    expect(within(await row(/^MSC/)).getByText("New ones from 01 Feb 2027")).toBeInTheDocument();
+    await user.click(await row(/^MSC/));
+    const w = within(await screen.findByRole("dialog"));
+    expect(w.getByText(/These rates start on 01 Feb 2027/)).toBeVisible();
+    expect(w.getByLabelText("40' Dry, Demurrage, First Price")).toHaveValue("9999");
+    expect(w.getByLabelText(/^Applies From/)).toHaveValue("01/02/2027");
+  });
+
+  it("are red until they are the port's or the line's own", async () => {
+    renderScreen(<ExtraChargeSimulationsPage />, { path: "/?tab=rates" });
+    expect(within(await row(/^Douala$/)).getByText("Own Rates")).toBeVisible();
+    expect(within(await row(/^Kribi$/)).getByText("Estimate")).toBeVisible();
+    expect(within(await row(/^MSC/)).getByText("Borrowed from Maersk")).toBeVisible();
+  });
+
+  it("start from the borrowed ones, and save as that line's own", async () => {
+    const user = userEvent.setup();
+    renderScreen(<ExtraChargeSimulationsPage />, { path: "/?tab=rates" });
+    await user.click(await row(/^MSC/));
+    const w = within(await screen.findByRole("dialog"));
+    expect(w.getByText(/has no rates of its own yet/)).toBeVisible();
+    const cell = w.getByLabelText("40' Dry, Demurrage, First Price");
+    expect(cell).toHaveValue("13465");
+    fireEvent.change(cell, { target: { value: "14 000" } });
+    expect(await axe(window_())).toHaveNoViolations();
+    await user.click(w.getByRole("button", { name: "Save Rates" }));
+    await waitFor(() => expect(net.calls.some((c) => c.method === "PUT")).toBe(true));
+    const sent = net.calls.find((c) => c.method === "PUT")!;
+    expect(sent.path).toBe(`${CHROME}/rates/line`);
+    expect(sent.body).toMatchObject({ rate_provider_id: rates.lines[2].rate_provider_id, country: "CM", is_estimate: false, source_name: null });
+    expect((sent.body.body as { prices: { DRY: { 40: { first: number } } } }).prices.DRY[40].first).toBe(14000);
+  });
+
+  it("refuse a word where a price goes, under its box", async () => {
+    const user = userEvent.setup();
+    renderScreen(<ExtraChargeSimulationsPage />, { path: "/?tab=rates" });
+    await user.click(await row(/^MSC/));
+    const w = within(await screen.findByRole("dialog"));
+    fireEvent.change(w.getByLabelText("40' Dry, Detention"), { target: { value: "ask" } });
+    await user.click(w.getByRole("button", { name: "Save Rates" }));
+    expect(await w.findByText("Enter a price, 0 or more.")).toBeVisible();
+    expect(net.calls.some((c) => c.method === "PUT")).toBe(false);
+  });
+
+  it("of a port take a new step and refuse shares that do not make 100", async () => {
+    const user = userEvent.setup();
+    renderScreen(<ExtraChargeSimulationsPage />, { path: "/?tab=rates" });
+    await user.click(await row(/^Douala$/));
+    const w = within(await screen.findByRole("dialog"));
+    expect(await axe(window_())).toHaveNoViolations();
+    await user.click(w.getByRole("button", { name: "Add a Step" }));
+    fireEvent.change(w.getByLabelText("Step 4, up to day"), { target: { value: "100" } });
+    fireEvent.change(w.getByLabelText("Share 1, in percent"), { target: { value: "40" } });
+    await user.click(w.getByRole("button", { name: "Save Rates" }));
+    expect(await w.findByText("The parts must come to 100 % together.")).toBeVisible();
+    fireEvent.change(w.getByLabelText("Share 2, in percent"), { target: { value: "60" } });
+    await user.click(w.getByRole("button", { name: "Save Rates" }));
+    await waitFor(() => expect(net.calls.some((c) => c.method === "PUT")).toBe(true));
+    const body = net.calls.find((c) => c.method === "PUT")!.body.body as { storage: { bands: { to: number | null }[]; shares: { percent: number }[] } };
+    expect(body.storage.bands.map((b) => b.to)).toEqual([20, 40, 70, 100, null]);
+    expect(body.storage.shares.map((s) => s.percent)).toEqual([40, 60]);
+  });
+
+  it("can be read, not changed, without Approve", async () => {
+    net.may = ["view", "create", "edit"];
+    renderScreen(<ExtraChargeSimulationsPage />, { path: "/?tab=rates" });
+    await userEvent.click(await row(/^Douala$/));
+    const w = within(await screen.findByRole("dialog"));
+    expect(w.getByLabelText("Step 1, up to day")).toBeDisabled();
+    expect(w.queryByRole("button", { name: "Save Rates" })).toBeNull();
+  });
+});
+
+describe("in French", () => {
+  it("says the trade's own words", async () => {
+    setLang("fr");
+    try {
+      net.saved = [savedRow];
+      renderScreen(<ExtraChargeSimulationsPage />);
+      await userEvent.click(await row(/^Maersk$/));
+      const w = within(await screen.findByRole("dialog"));
+      for (const word of ["Surestaries", "Magasinage", "Encombrement", "Branchement frigo", "Détention", "Franchise jusqu'au", "Estimation"]) expect(w.getByText(word)).toBeVisible();
+    } finally {
+      setLang("en");
+    }
+  });
+});

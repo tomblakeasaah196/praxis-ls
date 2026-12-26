@@ -359,14 +359,17 @@ const escapeHtml = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", 
 
 /**
  * The documents the email tells them to prepare, by name, each limited one with
- * the countries it is for. Null when the company asks for the standard ones:
- * the email then says it in a sentence.
+ * the countries it is for. Null when the company asks for the standard ones and
+ * is in none of the countries one of them is only for: the email then says it in
+ * a sentence. A company in Cameroon lists the ACF, which its clients there owe.
  */
-function documentsToBring(form, lang) {
+function documentsToBring(form, lang, home = null) {
   if (!form) return null;
   const must = form.documents.filter((d) => d.required && !d.when);
   const standard = shared.form.DOCUMENTS.filter((d) => d.required && !d.when);
-  if (must.length === standard.length && standard.every((s, i) => must[i].key === s.key && !must[i].label && !must[i].countries)) return null;
+  const untouched = must.length === standard.length
+    && standard.every((s, i) => must[i].key === s.key && !must[i].label && String(must[i].countries || "") === String(s.countries || ""));
+  if (untouched && !standard.some((s) => s.countries && home && shared.form.inCountries(s.countries, home))) return null;
   return must.map((d) => {
     const standardName = (shared.form.DOCUMENT_BY_KEY.get(d.key) || {}).label;
     const name = standardName ? shared.form.renamed(d.label, lang) || standardName[lang] : shared.form.say(d.label, lang);
@@ -378,10 +381,10 @@ function documentsToBring(form, lang) {
  * The email that carries a company's form link, for the composer to open
  * ready to send: the sender picks a mailbox, adds the addresses and sends.
  */
-function shareEmail({ supplier, url, language, form = null }) {
+function shareEmail({ supplier, url, language, form = null, home = null }) {
   const lang = rules.langOf(language);
   const w = (key) => fill(SHARE[key][lang], { supplier });
-  const own = documentsToBring(form, lang);
+  const own = documentsToBring(form, lang, home);
   const LINK = {};
   const how = own === null ? [w("how")] : own.length ? [w("howOwn"), w("have"), own] : [w("howOwn")];
   const paras = [formalGreeting(lang), w("intro"), LINK, ...how, w("after"), w("reply"), w("thanks")];

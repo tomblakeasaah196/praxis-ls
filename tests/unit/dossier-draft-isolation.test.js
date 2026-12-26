@@ -86,9 +86,8 @@ const ALLOW_BASE_TABLE = {
   "modules/finance/final_invoice/final_invoice.repo.js":
     "Decorates an invoice with its file's ref, by the invoice's own dossier_id.",
   "modules/commercial/extra_charge_simulation/extra_charge_simulation.repo.js":
-    "dossierPrefill(dossierId) — §3.2: the simulator prefills containers/ATA/" +
-    "shipping line from ONE file the pricer just picked from the (view-backed) " +
-    "picker. By dossier_id, never an enumeration.",
+    "fileFacts(dossierId): the extra charges of ONE file, by its id. portsInUse " +
+    "reads only which ports files with containers arrive at, never a file.",
   "modules/operations/transit_order/transit_order.document.js":
     "The file's ref and client of ONE known transit order, by its id, as it prints.",
   "modules/operations/delivery_note/delivery_note.document.js":

@@ -42,7 +42,8 @@ import { StoryForm } from "@/features/sales/success-stories";
 import { NextStepDialog } from "@/features/sales/lead-dialogs";
 import { LeadForm } from "@/features/sales/lead-forms";
 import { QuoteRequestForm } from "@/features/sales/quote-request-forms";
-import { RateConfigModal } from "@/features/commercial/extra-charge-simulations";
+import { ExtraChargeRates } from "@/features/commercial/extra-charge-rates";
+import { rates } from "@/test/extra-charges";
 import { KpiPicker } from "@/features/dashboard/components/kpi-picker";
 import type { KpiCatalog } from "@/features/dashboard/kpi-model";
 import type { Asset } from "@/lib/finance-api";
@@ -206,29 +207,24 @@ describe("what was typed stays after a refresh, and a reopened form starts clean
     setOpen(true);
     expect(await screen.findByLabelText("Title")).toHaveValue("Cement");
   });
+
+  it("a shipping line's rates", async () => {
+    // Drawn by the tab, which is handed new objects at each refresh.
+    open((o) => (o ? <ExtraChargeRates rates={structuredClone(rates)} error={null} onSaved={nothing} /> : <p>Closed</p>));
+    const maersk = () => screen.getAllByText("Maersk").map((e) => e.closest("tr")).find(Boolean) as HTMLElement;
+    const price = () => screen.getByLabelText("40' Dry, Detention");
+    fireEvent.click(maersk());
+    type(price(), "16000");
+    await refresh();
+    expect(price()).toHaveValue("16000");
+    setOpen(false);
+    setOpen(true);
+    fireEvent.click(maersk());
+    expect(price()).toHaveValue("15000");
+  });
 });
 
 describe("a window that shows what the server holds follows it until something is changed", () => {
-  it("the tariff", async () => {
-    const path = "/extra-charge-simulations/rates";
-    routes.current[path] = { rates: { storage: { daily: 100, weekly: 500 } }, source: "tenant" };
-    open((o) => <RateConfigModal open={o} onClose={nothing} onSaved={nothing} />);
-    expect(await screen.findByLabelText("daily")).toHaveValue("100");
-
-    routes.current[path] = { rates: { storage: { daily: 120, weekly: 500 } }, source: "tenant" };
-    await refresh();
-    await waitFor(() => expect(screen.getByLabelText("daily")).toHaveValue("120"));
-
-    type(screen.getByLabelText("weekly"), "650");
-    routes.current[path] = { rates: { storage: { daily: 130, weekly: 500 } }, source: "tenant" };
-    await refresh();
-    expect(screen.getByLabelText("weekly")).toHaveValue("650");
-    setOpen(false);
-    setOpen(true);
-    await waitFor(() => expect(screen.getByLabelText("weekly")).toHaveValue("500"));
-    expect(screen.getByLabelText("daily")).toHaveValue("130");
-  });
-
   it("the tiles of the dashboard", async () => {
     const tile = (id: string, labelKey: string) =>
       ({ id, domain: "money", unit: "money", module: "MOD-51", status: "live", tone: "orange", icon: "revenue", labelKey, hintKey: "", badgeKey: "", drillTo: null });

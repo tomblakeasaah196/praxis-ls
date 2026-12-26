@@ -108,14 +108,14 @@ module.exports = {
     const base = await siteBase(req);
     const out = await req.tenantDb(async (c) => {
       const row = await service.ensureForm(c, { entityId: req.params.entityId, actor: actorOf(req) });
-      const { rows } = await c.query("SELECT legal_name, trading_name, default_language FROM corporate_entity WHERE entity_id = $1", [req.params.entityId]);
+      const { rows } = await c.query("SELECT legal_name, trading_name, default_language, country_code FROM corporate_entity WHERE entity_id = $1", [req.params.entityId]);
       return { row, entity: rows[0] || {} };
     });
     const url = formUrl(base, out.row.link_token);
     if (!url) throw new AppError("LINK_UNAVAILABLE", "This workspace has no public website address yet, so the form has no link to send", 409);
     const language = ["en", "fr", "de"].includes(String(req.query.language)) ? String(req.query.language) : rules.langOf(out.entity.default_language);
     const supplier = out.entity.trading_name || out.entity.legal_name || "";
-    res.json({ data: { ...require("./client_application.mail").shareEmail({ supplier, url, language, form: rules.resolvedForm(out.row, null) }), link_url: url, is_enabled: out.row.is_enabled !== false } });
+    res.json({ data: { ...require("./client_application.mail").shareEmail({ supplier, url, language, form: rules.resolvedForm(out.row, null), home: out.entity.country_code }), link_url: url, is_enabled: out.row.is_enabled !== false } });
   }),
   blankPdf: asyncHandler(async (req, res) => {
     const base = await siteBase(req);
