@@ -12,6 +12,7 @@
 import * as React from "react";
 import { tr } from "@/lib/i18n";
 import { errMsg, useResource } from "@/lib/use-resource";
+import { useFamilyLanguage } from "@/lib/paper-languages";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -39,7 +40,9 @@ export function RequestDocumentsDialog({
     [open, lead.lead_id],
   );
   const [picked, setPicked] = React.useState<Set<string>>(new Set());
-  const [lang, setLang] = React.useState<Lang>("en");
+  const { only } = useFamilyLanguage("BUSINESS");
+  const [chosen, setLang] = React.useState<Lang>("en");
+  const lang = only ?? chosen;
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [mail, setMail] = React.useState<{ subject: string; html: string; text: string } | null>(null);
@@ -137,15 +140,17 @@ export function RequestDocumentsDialog({
               </li>
             ))}
           </ul>
-          <Segmented<Lang>
-            label={tr("Language")}
-            value={lang}
-            onChange={setLang}
-            options={[
-              { value: "en", label: tr("English") },
-              { value: "fr", label: tr("Français") },
-            ]}
-          />
+          {!only && (
+            <Segmented<Lang>
+              label={tr("Language")}
+              value={lang}
+              onChange={setLang}
+              options={[
+                { value: "en", label: tr("English") },
+                { value: "fr", label: tr("Français") },
+              ]}
+            />
+          )}
           {!lead.email ? <p className="text-sm text-muted-foreground">{tr("This company has no email yet: add the address in the email.")}</p> : null}
         </div>
       ) : null}

@@ -19,6 +19,7 @@ const fx = vi.hoisted(() => ({
   downloads: [] as string[],
   shelf: { certificates: [], companies: [] } as { certificates: unknown[]; companies: unknown[] },
   fail: null as string | null,
+  only: null as "en" | "fr" | null,
 }));
 
 const made = {
@@ -27,6 +28,7 @@ const made = {
 };
 
 vi.mock("@/components/ui/toast", () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }) }));
+vi.mock("@/lib/paper-languages", () => ({ usePaperLanguage: () => ({ only: fx.only, languages: fx.only ? [fx.only] : ["en", "fr"] }) }));
 vi.mock("@/lib/certificate-api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/certificate-api")>()),
   sourceKey: () => "g1",
@@ -72,6 +74,7 @@ const type = (label: string, value: string) => {
 };
 
 beforeEach(() => {
+  fx.only = null;
   fx.days = { "12/22": [msg("a", 8, 41), msg("b", 9, 10, { text: null, deleted: true }), msg("c", 18, 0)] };
   fx.summary = summary();
   fx.issued = [];
@@ -90,6 +93,15 @@ describe("Print and Authenticate", () => {
     expect(await screen.findByText(/CONV-2026-ABC123 is certified by the system/)).toBeInTheDocument();
     expect(fx.issued).toEqual([{ from_message_id: "a", to_message_id: "c", language: "en", entity_id: null }]);
     expect(fx.downloads).toEqual(["CONV-2026-ABC123"]);
+  });
+
+  it("prints in the company's one language and does not ask for one (LAN-01)", async () => {
+    fx.only = "fr";
+    const user = open();
+    await screen.findByText("2 messages, 1 photo, 1 call");
+    expect(screen.queryByText("Language of the PDF")).toBeNull();
+    await user.click(print());
+    await waitFor(() => expect(fx.issued).toEqual([expect.objectContaining({ language: "fr" })]));
   });
 
   it("brings the message picked into view, however long the day", async () => {

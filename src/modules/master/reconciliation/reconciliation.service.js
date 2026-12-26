@@ -35,6 +35,7 @@ const events = require("./reconciliation.events");
 const statements = require("../../../services/statements");
 const pdf = require("../../../services/pdf.service");
 const templates = require("../../../services/pdf.templates");
+const paperLanguage = require("../../../services/documents/paper-language");
 const numbering = require("../../../services/documents/numbering.service");
 const { lockDocument } = require("../../../services/documents/lock-document");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
@@ -1484,6 +1485,7 @@ async function renderReconciliationDocument(client, { reconciliationId, actor })
     }
 
     const html = templates.buildReconciliationHtml({
+      language: await paperLanguage.fixed(client, "BANK_RECONCILIATION"),
       doc_number: docNumber,
       entity: ent[0] ? ent[0].legal_name : "",
       account: `${account.label} (${account.coa_code})`,
@@ -1576,6 +1578,7 @@ async function renderCashCountDocument(client, { cashCountId, actor }) {
     }
 
     const html = templates.buildCashCountHtml({
+      language: await paperLanguage.fixed(client, "CASH_COUNT_SHEET"),
       doc_number: docNumber,
       entity: ent[0] ? ent[0].legal_name : "",
       account: account.label,

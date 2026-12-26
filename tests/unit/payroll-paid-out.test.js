@@ -43,6 +43,20 @@ describe("the Pay List", () => {
     expect(out.rows.some((r) => "bank_block" in r)).toBe(false);
   });
 
+  it("is an internal paper on the payslip's look: it follows the internal language, not the staff one (LAN-01)", async () => {
+    repo.payListRows.mockResolvedValue([person()]);
+    const pdf = jest.spyOn(require("../../src/services/pdf.service"), "renderHtml").mockResolvedValue(Buffer.from("%PDF"));
+    const db = (rows) => ({ query: async (sql) => ({ rows: /paper_language/.test(sql) ? rows : [] }) });
+    const title = async (rows, language) => {
+      await list.exportList(db(rows), { id: "r", format: "pdf", language });
+      return pdf.mock.calls.pop()[0];
+    };
+    expect(await title([{ family: "INTERNAL", languages: ["en"] }, { family: "STAFF", languages: ["fr"] }], "fr")).toContain("January 2027");
+    expect(await title([{ family: "STAFF", languages: ["fr"] }], "en")).toContain("January 2027");
+    expect(await title([], "fr")).toMatch(/janvier 2027/i);
+    pdf.mockRestore();
+  });
+
   it("is not there until the figures are final", async () => {
     repo.findRun.mockResolvedValue({ status: "APPROVED" });
     await expect(list.payList({}, { id: "r" })).rejects.toMatchObject({ code: "RUN_NOT_VALIDATED" });

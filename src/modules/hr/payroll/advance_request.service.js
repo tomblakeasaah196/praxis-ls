@@ -44,6 +44,7 @@ const { assertNotOwn } = require("../../../shared/rbac/own-record");
 const { atomically } = require("../../../shared/db/tx");
 const { audit, emitEvent, resolveActorId } = require("../../../shared/events/emit");
 const { moneyText } = require("../../../shared/text/figures");
+const paperLanguage = require("../../../services/documents/paper-language");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
 
@@ -252,7 +253,9 @@ async function signMine(client, { id, marks = null, addNameStamp = false, proof,
   // The language the employee read and signed in (B-09): their screen's, sent
   // with the signature. A client that sends none signed what the server would
   // have shown them, which is their contract's language.
-  const signedLanguage = doc.asLang(language) || (await doc.readerLanguage(client, r.employee_id));
+  // A company that writes its staff papers in one language has them signed in it.
+  const only = await paperLanguage.fixed(client, doc.DOC_TYPE);
+  const signedLanguage = only || doc.asLang(language) || (await doc.readerLanguage(client, r.employee_id));
 
   await atomically(client, async () => {
     // The vault row first, as a placeholder the render fills in later: the
@@ -489,10 +492,12 @@ async function decline(client, { id, reason, actor = {} }) {
  * printing in both languages (LNG-01): a `lang` of anything but en or fr means
  * the default.
  */
-function printing(r, lang) {
+function printing(r, lang, only = null) {
   const signed = Boolean(r.signed_at) && r.status !== "AWAITING_SIGNATURE";
   const signedLanguage = doc.asLang(r.signed_language);
-  const asked = doc.asLang(lang);
+  // One language for the company's staff papers: no other printing is offered,
+  // and one signed before that stays in the language it was signed in.
+  const asked = only ? null : doc.asLang(lang);
   const master = signed && (asked === null || asked === signedLanguage);
   return {
     master,
@@ -518,13 +523,13 @@ async function readable(client, { id, actor, own }) {
 async function agreementPdf(client, { id, actor = {}, own = false, language = null, origin = null, env = "live" }) {
   const r = await readable(client, { id, actor, own });
   const { generate } = require("../../documents/template/template.service");
-  const p = printing(r, language);
+  const p = printing(r, language, await paperLanguage.fixed(client, doc.DOC_TYPE));
   const number = r.doc_number || String(id).slice(0, 8).toUpperCase();
   const base = { docType: doc.DOC_TYPE, recordId: id, actor, origin, env, language: p.language };
   const shown = p.language;
   if (p.master) {
     const vault = require("../../vault/document_vault/document_vault.service");
-    const out = await generate(client, base);
+    const out = await paperLanguage.inLanguage(p.signedLanguage, () => generate(client, base));
     const { buffer } = await vault.fetchBytes(client, out.doc_id);
     return { buffer, number, language: shown, signed_language: p.signedLanguage };
   }
@@ -545,17 +550,17 @@ async function agreementView(client, { id, actor = {}, own = false, language = n
   const r = await readable(client, { id, actor, own });
   const { preview } = require("../../documents/template/template.service");
   const kit = require("../../../services/documents/templates/kit");
-  const p = printing(r, language);
+  const p = printing(r, language, await paperLanguage.fixed(client, doc.DOC_TYPE));
   // A sandbox copy says so, as its PDF does (template.service.generate, G2).
   const watermark = kit.watermarkFor(client, null);
-  const out = await preview(client, {
+  const out = await paperLanguage.inLanguage(p.master ? p.signedLanguage : null, () => preview(client, {
     docType: doc.DOC_TYPE,
     recordId: id,
     origin,
     env,
     language: p.language,
     config: watermark ? { watermark } : null,
-  });
+  }));
   return {
     html: out.html,
     language: out.language,

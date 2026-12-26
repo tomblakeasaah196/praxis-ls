@@ -165,6 +165,9 @@ const GATES = [
   // in the client, in what the API says and in the dictionary itself. The gaps
   // from before the gate are listed in scripts/french-baseline.json.
   { group: "backend", name: "Every text has its French", cmd: node("scripts/check-french.js"), areas: "any" },
+  // LAN-01: a company is allowed English, French or both for each family of
+  // papers, so a document type with no family would go out in whichever.
+  { group: "backend", name: "Every document type has its family", cmd: node("scripts/check-document-families.js"), areas: "any" },
 
   // ── Frontend job ────────────────────────────────────────────────────────
   { group: "frontend", name: "Lint (client)", cmd: npm("run", "lint", "--prefix", "client"), areas: CLIENT },

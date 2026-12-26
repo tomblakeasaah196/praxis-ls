@@ -44,6 +44,7 @@ const document = require("./client_application.document");
 const events = require("./client_application.events");
 const alerts = require("./client_application.alerts");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
+const paperLanguage = require("../../../services/documents/paper-language");
 const { AppError } = require("../../../utils/errors");
 const { atomically } = require("../../../shared/db/tx");
 const { logger } = require("../../../config/logger");
@@ -212,7 +213,17 @@ async function openForm(client, token) {
  * form row leaves the server.
  */
 async function publicConfig(client, { token }) {
-  return configOf(await openForm(client, token));
+  return configOf(await openForm(client, token), await formLanguages(client));
+}
+
+/**
+ * The languages the form is offered in: English, French and German, or the one
+ * the company allows for its business papers (LAN-01). The page is where the
+ * paper is written and signed, so it speaks the paper's language.
+ */
+async function formLanguages(client) {
+  const only = await paperLanguage.fixed(client, "ACCOUNT_OPENING");
+  return only ? [only] : rules.LANGS;
 }
 
 /** The same configuration for an application's own page (a returned one may be corrected even if the link was switched off). */
@@ -224,7 +235,7 @@ async function configForEntity(client, entityId) {
       WHERE e.entity_id = $1`,
     [entityId],
   );
-  return rows[0] ? configOf(rows[0]) : null;
+  return rows[0] ? configOf(rows[0], await formLanguages(client)) : null;
 }
 
 /**
@@ -239,19 +250,20 @@ async function openForms(client) {
       WHERE f.is_enabled AND e.is_active IS NOT FALSE
       ORDER BY e.legal_name`,
   );
-  return rows.map((r) => ({ token: r.link_token, name: r.trading_name || r.legal_name, legal_name: r.legal_name, country_code: r.country_code }));
+  const languages = await formLanguages(client);
+  return rows.map((r) => ({ token: r.link_token, name: r.trading_name || r.legal_name, legal_name: r.legal_name, country_code: r.country_code, languages }));
 }
 
-function configOf(form) {
+function configOf(form, languages) {
   const words = (fn) => Object.fromEntries(rules.LANGS.map((l) => [l, fn(l)]));
   return {
     company: {
       name: form.entity_trading_name || form.entity_name,
       legal_name: form.entity_name,
       country_code: form.entity_country,
-      default_language: rules.langOf(form.entity_language),
+      default_language: languages.length === 1 ? languages[0] : rules.langOf(form.entity_language),
     },
-    languages: rules.LANGS,
+    languages,
     // Before a country is chosen; the country's own comes with its rules.
     form: rules.resolvedForm(form, null),
     form_version: form.layout_version || 1,
@@ -393,6 +405,7 @@ function acceptAnswers(form, answers, version = null) {
 async function create(client, { token, answers, formVersion = null }) {
   const form = await openForm(client, token);
   const { a, snapshot } = acceptAnswers(form, answers, formVersion);
+  a.language = (await paperLanguage.fixed(client, "ACCOUNT_OPENING")) || a.language;
   return atomically(client, async () => {
     const id = crypto.randomUUID();
     const link = followToken(id);
@@ -439,6 +452,8 @@ async function followView(client, { token }) {
     reference: app.ref,
     status: app.status,
     language: app.language,
+    // One begun in another language than the company's one keeps its own.
+    languages: (await paperLanguage.fixed(client, "ACCOUNT_OPENING")) ? [app.language] : rules.LANGS,
     revision: app.revision,
     company_name: app.company_name,
     supplier_name: app.supplier_name,
@@ -465,6 +480,7 @@ async function updateAnswers(client, { token, answers, formVersion = null }) {
   // The company's current settings, under the name it had when the application began.
   const formRow = { ...((await repo.form(client, app.entity_id)) || {}), entity_name: app.supplier_name };
   const { a, snapshot } = acceptAnswers(formRow, answers, formVersion);
+  if (await paperLanguage.fixed(client, "ACCOUNT_OPENING")) a.language = app.language;
   const frozen = frozenWords(formRow, a);
   // A paper the form no longer asks for is not kept: they would not see it here.
   await repo.dropDocumentsNotIn(client, app.client_application_id, [...snapshot.form.documents.map((d) => d.key), "SEPA_MANDATE"]);
@@ -1019,7 +1035,7 @@ async function blankPdf(client, { entityId, language = "en", link = null }) {
   const form = (await repo.form(client, entityId)) || {};
   const { rows } = await client.query("SELECT legal_name FROM corporate_entity WHERE entity_id = $1", [entityId]);
   if (!rows[0]) throw notFound();
-  const lang = rules.langOf(language);
+  const lang = (await paperLanguage.fixed(client, "ACCOUNT_OPENING")) || rules.langOf(language);
   const ao = require("../../../services/documents/templates/account-opening");
   const data = ao.blankData({
     language: lang, link,

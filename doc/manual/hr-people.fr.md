@@ -422,6 +422,7 @@ Un contrat peut être préparé, envoyé et signé avant le premier jour de la p
    (« Nouveau contrat »).
 2. Choisissez l'employé sous **Employee** (« Employé »), le type sous **Kind** (« Type ») et la langue sous
    **Language** (« Langue ») : l'anglais, le français ou celle de votre entreprise par défaut.
+   La langue n'est pas demandée quand les documents du personnel de votre entreprise sont dans une seule langue.
 3. Vérifiez la **Start Date** (« Date de début »). Pour un premier contrat, elle vient de la fiche. Donnez
    une **End Date** (« Date de fin ») pour une durée déterminée.
 4. Pour un avenant, **Contract Amendment** (« Avenant au contrat »), choisissez le **Contract to Amend**

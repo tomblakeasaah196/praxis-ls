@@ -267,7 +267,9 @@ async function deliver(client, { applicationId, slug = null, invite = false, ten
           const registry = require("../../../services/tenant/registry.service");
           const workspace = await registry.workspaceOrigin(registry.tenantIdOf(client)).catch(() => null);
           const { rows } = await client.query("SELECT default_language FROM corporate_entity WHERE entity_id = $1", [app.entity_id]);
-          const m = teamMail(brand, app, { workspace, lang: rows[0] && rows[0].default_language === "fr" ? "fr" : "en" });
+          // The company's language, unless it allows its business papers only one (LAN-02).
+          const only = await require("../../../services/documents/paper-language").fixedInFamily(client, "BUSINESS");
+          const m = teamMail(brand, app, { workspace, lang: only || (rows[0] && rows[0].default_language === "fr" ? "fr" : "en") });
           await send(client, { app, to, subject: m.subject, html: m.html, text: m.text, sendPoint: "client.application.notify", slug });
         }
         await repo.update(client, app.client_application_id, { team_notified_at: new Date() });

@@ -33,6 +33,7 @@ const { stampedAt } = require("../../../services/signatures/seal-view");
 const vault = require("../../vault/document_vault/document_vault.service");
 const template = require("../../../services/documents/templates/mail-copy");
 const pdf = require("../../../services/pdf.service");
+const paperLanguage = require("../../../services/documents/paper-language");
 const { MAX_EMAILS } = require("@praxis/shared").mailCopy;
 const { MAX_UPLOAD_BYTES } = require("../../../shared/http/upload.middleware");
 const decorative = require("../mail/decorative");
@@ -109,7 +110,7 @@ async function request(client, { thread, messageIds, language, actor }) {
     message_ids: chosen,
     emails_total: all.length,
     subject: thread.subject,
-    language,
+    language: (await paperLanguage.fixed(client, DOC_TYPE)) || language,
     issued_by: await resolveActorId(client, actor.user_id),
     issued_by_name: (issuer && issuer.name) || actor.full_name || actor.email,
     issued_by_title: issuer && issuer.title,

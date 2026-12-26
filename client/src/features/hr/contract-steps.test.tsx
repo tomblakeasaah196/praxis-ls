@@ -14,7 +14,7 @@
  *     signing by link is switched off (PEO-13, PEO-27, PEO-39).
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router-dom";
 
@@ -259,6 +259,18 @@ describe("New Contract", () => {
     await user.click(screen.getByRole("button", { name: "Create Draft" }));
     await waitFor(() => expect(onCreated).toHaveBeenCalled());
     expect(calls.createContract.mock.calls[0][0]).toMatchObject({ employee_id: "e1", effective_on: "2026-12-01" });
+  });
+
+  it("asks for a language only where the company is allowed two (LAN-01)", async () => {
+    calls.getEmployee.mockResolvedValue({ ...ADA, hired_on: "2026-12-01" });
+    open(ADA);
+    expect(await screen.findByText("Language")).toBeInTheDocument();
+    cleanup();
+    renderScreen(<NewContractForm person={ADA} onClose={() => {}} onCreated={vi.fn()} />, {
+      routes: { "/document-templates/languages": { types: { EMPLOYMENT_CONTRACT: ["fr"] }, families: {} } },
+    });
+    await waitFor(() => expect(screen.queryByText("Language")).toBeNull());
+    expect(screen.getByRole("button", { name: "Create Draft" })).toBeInTheDocument();
   });
 
   it("leaves the date to HR when there has been a contract before", async () => {

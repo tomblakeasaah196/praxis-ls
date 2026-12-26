@@ -20,6 +20,7 @@ const registry = require("../../../services/documents/templates/registry");
 const documentFacts = require("../../../services/documents/templates/document-facts");
 const { moduleKeyForDocType } = require("../../vault/document_vault/document_vault.types");
 const { owedSql } = require("../../../shared/finance/invoice-owed.sql");
+const paperLanguage = require("../../../services/documents/paper-language");
 const service = require("./template.service");
 
 /** The ref every signature, signing link and email of a document is filed under. */
@@ -195,7 +196,8 @@ async function summary(client, { docType, recordId, language = null }) {
     draft: data.draft === true,
     // A contract prints in the language it was drafted in, whatever is picked.
     language: lang,
-    language_fixed: docType === "EMPLOYMENT_CONTRACT" && !!data.language,
+    // One language allowed for this family of papers (LAN-01): nothing to pick.
+    language_fixed: (docType === "EMPLOYMENT_CONTRACT" && !!data.language) || Boolean(await paperLanguage.fixed(client, docType)),
     party: documentFacts.partyName(docType, data),
     facts: documentFacts.facts(docType, data, extras),
     filename: service.pdfFileName(docType, data, lang),

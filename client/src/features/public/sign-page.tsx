@@ -64,6 +64,8 @@ type Lang = "fr" | "en";
 
 type Payload = {
   language: Lang;
+  /** The paper goes out in one language here, so the page offers no other. */
+  language_fixed?: boolean;
   /** The company on the document, which is who is asking. */
   company?: string | null;
   status: string;
@@ -270,7 +272,7 @@ export function SignPage() {
   // The parts shared with the app (the page viewer, the uploader) take their
   // words from the app's language, which is this page's while it is open.
   React.useEffect(() => holdLang(lang), [lang]);
-  const toggleLang = () => {
+  const toggleLang = data?.language_fixed ? undefined : () => {
     const next = new URLSearchParams(query);
     next.set("lang", lang === "fr" ? "en" : "fr");
     setQuery(next, { replace: true });
@@ -610,7 +612,8 @@ function Frame({
   brand: { name?: string | null; logoUrl?: string | null };
   title: string;
   lang: Lang;
-  onLang: () => void;
+  /** Absent when the company sends this paper in one language (LAN-02). */
+  onLang?: () => void;
   langLabel: string;
   /** The page with the document on it: room to read a sheet. */
   wide?: boolean;
@@ -627,7 +630,7 @@ function Frame({
             <p className="text-sm font-semibold">{brand.name || ""}</p>
             <h1 className="mt-1 text-heading font-bold">{title}</h1>
           </div>
-          <Button size="sm" variant="ghost" onClick={onLang}>{langLabel}</Button>
+          {onLang && <Button size="sm" variant="ghost" onClick={onLang}>{langLabel}</Button>}
         </header>
         <div className="pt-6">{children}</div>
       </main>

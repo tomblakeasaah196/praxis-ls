@@ -15,6 +15,7 @@ const repo = require("./payroll.repo");
 const posting = require("./payroll.posting");
 const events = require("./payroll.events");
 const { audit } = require("../../../shared/events/emit");
+const paperLanguage = require("../../../services/documents/paper-language");
 const { AppError } = require("../../../utils/errors");
 const { buildWorkbook, resolveContext } = require("../../../services/spreadsheet");
 
@@ -119,7 +120,7 @@ async function toPdf(client, list, { language }) {
   const templates = require("../../documents/template/template.service");
   const k = require("../../../services/documents/templates/kit");
   const pdf = require("../../../services/pdf.service");
-  const { cfg, entity } = await templates.resolveCfg(client, "PAYSLIP", list.entity_id, null, { language });
+  const { cfg, entity } = await paperLanguage.inLanguage(language, () => templates.resolveCfg(client, "PAYSLIP", list.entity_id, null, { language }));
   cfg.watermark = k.watermarkFor(client, "");
   const lang = cfg.language === "fr" ? "fr" : "en";
   const figure = (n) => k.money(n, list.currency, cfg);
@@ -146,7 +147,7 @@ async function toPdf(client, list, { language }) {
 async function exportList(client, { id, format = "xlsx", language = null, env = null, actor = {}, registrationNumbers = false }) {
   const list = await payList(client, { id });
   const buffer = format === "pdf"
-    ? await toPdf(client, list, { language })
+    ? await toPdf(client, list, { language: (await paperLanguage.fixed(client, "PAY_LIST")) || language })
     : await toXlsx(client, list, { env, actor, registrationNumbers });
   await audit(client, {
     actorUserId: actor.user_id || null, action: events.PAY_LIST_EXPORTED, moduleKey: events.MODULE, entityRef: `payroll:${id}`,

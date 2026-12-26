@@ -496,7 +496,8 @@ Payment terms on the form are a request. The client is told they are agreed afte
    its subject and the link: choose the mailbox to send from, add the addresses and send it.
 
 **Copy Link** copies the link to paste anywhere else. The company can still change the form's language
-itself. The same form opens from the open an account link on your website and on the client portal's sign-in
+itself, unless your business papers are in one language only: the form, its email and its page are then in
+that language, and none is asked for. The same form opens from the open an account link on your website and on the client portal's sign-in
 page.
 
 ### Change What the Form Asks {#mdp-account-opening-edit needs="MOD-03 edit"}

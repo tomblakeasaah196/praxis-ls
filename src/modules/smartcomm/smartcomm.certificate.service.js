@@ -36,6 +36,7 @@ const storage = require("../../services/storage.service");
 const imagePipeline = require("../../services/image-pipeline.service");
 const transcription = require("../../services/ai/transcription.service");
 const pdf = require("../../services/pdf.service");
+const paperLanguage = require("../../services/documents/paper-language");
 const kit = require("../../services/documents/templates/kit");
 const template = require("../../services/documents/templates/conversation-certificate");
 const tokens = require("../../services/signatures/tokens");
@@ -346,9 +347,10 @@ const fileName = (number, language) => `${FILE_WORDS[language] || FILE_WORDS.en}
  * @param {(client) => Promise<object>} o.sourceFor  checks the person is in the conversation, answers with it
  */
 async function issue({ db, sourceFor, body, actor = {}, slug, origin, env = "live", signal = null }) {
-  const { language } = body;
+  let { language } = body;
   const ready = await db(async (client) => {
     const source = await sourceFor(client);
+    language = (await paperLanguage.fixed(client, DOC_TYPE)) || language;
     const period = await readPeriod(client, source, body);
     refuseProblems(period.problems);
     const data = await gather(client, period, language);

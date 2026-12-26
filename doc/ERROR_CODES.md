@@ -473,6 +473,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `KPI_NOT_LIVE` | — | — |
 | `KPI_NOT_PARTITIONED` | 500 | — |
 | `KPI_NOT_READABLE` | — | — |
+| `LANGUAGE_NOT_ALLOWED` | 422 | — |
 | `LAST_ADMIN` | 409 | — |
 | `LAST_CEO` | 409 | — |
 | `LAST_HOST` | — | — |
@@ -594,6 +595,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_IN_TRASH` | 409 | — |
 | `NOT_LEAF` | 422 | — |
 | `NOT_LINKED` | 422 | — |
+| `NOT_MIGRATED` | — | — |
 | `NOT_NUMBERED` | — | — |
 | `NOT_ON_FILE` | 422 | — |
 | `NOT_ON_THIS_FILE` | 409 | — |

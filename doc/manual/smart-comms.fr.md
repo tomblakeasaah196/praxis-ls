@@ -244,7 +244,8 @@ historique verrouillé avant d'imprimer. Seules les personnes de la conversation
 4. Lisez **What Will Be Printed** (« Ce qui sera imprimé »). Tous les messages entre les deux y sont, et
    aucun ne peut être laissé de côté.
 5. Choisissez la **Language of the PDF** (« Langue du PDF »), et le **Letterhead** (« En-tête ») si votre
-   entreprise en a plusieurs.
+   entreprise en a plusieurs. La langue n'est pas demandée quand vos documents commerciaux sont dans une
+   seule langue.
 6. Appuyez sur **Print and Authenticate**. Le PDF se télécharge, et une copie est conservée dans le
    Coffre.
 
@@ -572,7 +573,7 @@ des e-mails.
 3. Cochez les e-mails à inclure. La copie dit toujours combien n'y figurent pas.
    ![Choisir les e-mails d'une copie certifiée](shot:sc-mail-certified)
 4. Choisissez la **Language of the Copy** (« Langue de la copie »). Les e-mails restent dans la langue où
-   ils ont été écrits.
+   ils ont été écrits. Elle n'est pas demandée quand vos documents commerciaux sont dans une seule langue.
 5. Appuyez sur **Issue Copy** (« Émettre la copie »). La copie est prête en quelques secondes, sous
    **Copies Issued** (« Copies émises »).
 6. Appuyez sur **Download** (« Télécharger ») pour l'enregistrer ou l'imprimer, ou sur **Copy actions**

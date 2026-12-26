@@ -24,6 +24,7 @@
     "check:search": "node scripts/check-search-registry.js",
     "check:guide": "node scripts/check-guide.js",
     "check:french": "node scripts/check-french.js",
+    "check:families": "node scripts/check-document-families.js",
     "guide:shots": "node scripts/guide/shoot.js",
     "check:workbook": "node doc/workbook/check-workbook.mjs",
     "marketing:capture": "node scripts/marketing/capture-screens.mjs",

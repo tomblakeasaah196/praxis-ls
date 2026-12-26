@@ -377,3 +377,31 @@ git fetch --quiet --no-tags origin main
 The first line also turns the push check on. The last gives the hook `main` to
 compare with; without it the hook fetches `main` itself on the first push. If
 the environment's network access is limited, it must allow the npm registry.
+
+### 8.6 The language of papers
+
+The admin console allows each company English, French or both for each of four
+families of papers: official, staff, business and internal (the company's page,
+"Languages of Papers"; `paper_language`, migration 15960). With both allowed
+nothing changes anywhere. With one, no screen offers a choice and nothing goes
+out in the other.
+
+**A new kind of paper.** Add it to
+`src/services/documents/templates/families.js`, in the family the owner says it
+belongs to. A chat asks; it does not guess. `npm run check:families` fails
+until the line is there, for a template, for a vault document type and for a
+file that prints a page without either. `--list` prints every paper by family.
+
+**Where the language is decided.** `services/documents/paper-language.js`, and
+nowhere else:
+
+| You are writing | Ask |
+|---|---|
+| A paper drawn by the document engine | nothing: `resolveDocLanguage` already does |
+| A page printed any other way, or the email or signing page that carries a paper | `fixed(client, "DOC_TYPE", recordLanguage)`: one language, or null when you choose as before |
+| An email to the same readers with no paper in it | `fixedInFamily(client, "BUSINESS")` |
+| A record that stores its own language | `fixed` when it is created, `assertAllowed` when it is changed |
+| A screen that offers a language | `usePaperLanguage("DOC_TYPE")` or `useFamilyLanguage("BUSINESS")` in `client/src/lib/paper-languages.ts`: no control when `only` is set |
+
+A record that already carries a language keeps it: what was agreed in French is
+printed in French, whatever the company allows now.

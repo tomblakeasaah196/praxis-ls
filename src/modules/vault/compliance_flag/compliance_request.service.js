@@ -51,6 +51,7 @@ const mailRepo = () => require("../../mail/mail/mail.repo");
 const mailboxes = () => require("../../mail/mail/mailbox.service");
 const portalService = () => require("../../portal/portal_client.service");
 const portalRepo = () => require("../../portal/portal_client.repo");
+const paperLanguage = () => require("../../../services/documents/paper-language");
 const partyCompliance = () => require("../../master/compliance/compliance.service");
 const nested = () => require("../../master/_shared/nested");
 
@@ -98,7 +99,8 @@ async function options(c, { kind, partyId }) {
   if (party.email && !people.some((p) => String(p.email).toLowerCase() === String(party.email).toLowerCase())) {
     people.push({ contact_id: null, name: partyName(party), title: null, email: party.email, is_primary: people.length === 0, language: null });
   }
-  const language = mail.lang(party.preferred_language || (people[0] && people[0].language));
+  const only = await paperLanguage().fixedInFamily(c, "BUSINESS");
+  const language = mail.lang(only || party.preferred_language || (people[0] && people[0].language));
   return {
     party: { kind, party_id: partyId, name: partyName(party) },
     language,
@@ -116,6 +118,7 @@ const senderMailboxes = async (c, actor) =>
 
 /** Step 1 of Request (tenant schema): check it, and write the email. */
 async function prepareRequest(c, { kind, partyId, input }) {
+  const language = (await paperLanguage().fixedInFamily(c, "BUSINESS")) || input.language;
   const party = await loadParty(c, kind, partyId);
   const types = await repo.documentTypesByIds(c, input.document_type_ids);
   const bad = input.document_type_ids.filter((id) => !types.some((t) => t.document_type_id === id && appliesTo(t, kind)));
@@ -123,10 +126,10 @@ async function prepareRequest(c, { kind, partyId, input }) {
   const ordered = input.document_type_ids.map((id) => types.find((t) => t.document_type_id === id));
   const portal = kind === "client" && (await repo.clientHasPortalUsers(c, partyId));
   const email = mail.requestEmail({
-    partyName: partyName(party), documents: ordered.map((t) => t.name), language: input.language,
+    partyName: partyName(party), documents: ordered.map((t) => t.name), language,
     intro: input.intro, subject: input.subject, portal,
   });
-  return { party, kind, partyId, entityRef: `${kind}:${partyId}`, types: ordered, email };
+  return { party, kind, partyId, entityRef: `${kind}:${partyId}`, types: ordered, email, language };
 }
 
 /** Step 2, shared by request, chase and send-back (identity schema): queue the email. */
@@ -159,7 +162,7 @@ async function saveRequest(c, { plan, input, actor }) {
     entity_ref: plan.entityRef, party_kind: plan.kind, party_id: plan.partyId,
     document_type_ids: plan.types.map((t) => t.document_type_id),
     email_connection_id: input.connection_id, from_address: null,
-    to_addresses: input.to, cc_addresses: input.cc || [], subject: plan.email.subject, language: input.language,
+    to_addresses: input.to, cc_addresses: input.cc || [], subject: plan.email.subject, language: plan.language,
     note: input.intro || null, message_ids: [], client_request_ids: [], requested_by: requestedBy,
   });
 }
