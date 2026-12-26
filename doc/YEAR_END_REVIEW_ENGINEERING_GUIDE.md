@@ -126,16 +126,16 @@ A new client is about to receive the portal, so this part and MLB-01 go first.
 |---|---|---|---|---|---|
 | POR-01 (P0) | L | New Quote on the portal is the same step by step form as the website | Two different forms today. The server side needs work too. | `public-web/src/features/portal/screens/quotes.tsx`, `public-web/src/components/site/quote-wizard.tsx`, `src/modules/portal/portal_quotation` | The portal uses the website's form, already filled with the client's details. The request arrives as a quote request of that client. |
 | POR-02 (P0) | S | Unread count goes back to 0 after reading | Proven: the read time is saved a fraction of a second too early, so the last message always counts as unread. | `public-web/src/features/portal/screens/chat.tsx:407`, `src/modules/portal/portal_chat.repo.js:61,193` | Open the conversation and the count is 0, also after a refresh. |
-| POR-03 | S | Same count, on our side | The count adds up all the client's conversations, and the bell is not cleared by reading. | `client/src/features/comms` (client inbox), `src/modules/portal/portal_chat.repo.js` | Reading a conversation clears its count and its bell notice. |
-| POR-04 (P0) | S | Edit a portal login (name, email) and resend the invitation | Confirmed: the screen has no Edit. | `client/src/features/masterdata/portal-access.tsx:162-185` | Edit sits beside Resend. A missing name is asked in the same window. |
-| POR-05 (P0) | S | Approval creates the portal login with the signatory's name and sends the invitation | Proven: only the email is passed on, so the invitation never left. | `src/modules/master/client_application/client_application.service.js:838` | Approve an application and the client gets the invitation with their name. |
+| POR-03 | S | Same count, on our side | The count was right. Reading a conversation, or answering it, never cleared the reader's own bell notices about it. | `client/src/features/comms` (client inbox), `src/modules/portal/portal_chat.repo.js` | Reading a conversation clears its count and its bell notice. |
+| POR-04 (P0) | S | Edit a portal login (name, email) and resend the invitation | Confirmed: the screen has no Edit. | `client/src/features/portal/portal-access.tsx`, `client/src/features/masterdata/client-portal-people.tsx`, `src/modules/portal/portal_admin.service.js` | Edit sits beside Resend. A missing name is asked in the same window. |
+| POR-05 (P0) | S | Approval creates the portal login with the signatory's name and sends the invitation | Proven: the job that sends it was refused, because its id held more than the colons BullMQ accepts. Job ids go through `safeJobId`. | `src/jobs/queue-producer.js`, `src/modules/master/client_application/client_application.service.js` | Approve an application and the client gets the invitation with their name. |
 | POR-06 | S | Dear Peter when we have the first name | The first name is available. | `src/modules/portal_auth/portal_auth.service.js` (accessMail) | Portal and account emails open with the first name when known. |
 | POR-07 | S | Clicking a service moves to the next step by itself | Not when moving with the keyboard arrows, or a keyboard user could never pass the first choice. | `public-web/src/components/site/quote-wizard.tsx:591` | Click a service, the next step opens. Back shows the choice. |
 | POR-08 | S | Remove the words about 10 minutes | In 4 places of the form and in one email. | `public-web/src/lib/account-opening-copy.ts:35,86,140,190`, `client_application.mail.js:338` | The words are gone in English and French. |
 | POR-09 | S | The example tax number starts with M, for a company | Confirmed. | `packages/shared/data/countries.js:480` | The example shown to companies starts with M. |
 | POR-10 | S | Draft becomes Standard page for a page never changed | They are online: visitors see the built-in page. The word is misleading. | `client/src/features/settings/website-pages.tsx:110` | The list says what the visitor sees. |
 | POR-12 (P0) | S | A public note shows on the client portal, also while the stage is open | Proven: the note is saved, but the portal never reads it. Only the public tracking page does. | `src/modules/portal/portal.repo.js:386` (public_progress_note) | A public note appears on the portal as soon as it is saved, and disappears when made private. |
-| POR-13 | S | The emails of an application leave at once | LIVE log at 18:45: could not queue the emails, they go with the next change. So they wait until someone touches the application. | `src/modules/master/client_application/client_application.service.js` | They leave within a minute, or the screen says they did not. |
+| POR-13 | S | The emails of an application leave at once | The same refused job id as POR-05, so they waited until someone touched the application. Two other jobs were refused the same way: reading a scanned signature by itself, and scoring a CV. | `src/modules/master/client_application/client_application.service.js` | They leave within a minute, or the screen says they did not. |
 
 ## 7. Part 5: Mail
 
@@ -287,7 +287,7 @@ A supplier's VAT on a disbursement is never ours. It stays inside the amount pai
 - A migration changes structure and defaults, never a company's business data. That is a separate run: counted in TEST, shown to the owner, then done on LIVE after a typed yes.
 - Nothing is sent to a client, a supplier or a colleague while testing. Mail and chat are real in TEST too.
 - No client, employee or company detail in code, tests, fixtures, commits or PRs.
-- On the owner's PC: never more than 5 agents at once across all chats, and one heavy job (full tests, push, filming) at a time.
+- On the owner's PC: never more than 5 agents at once across all chats, and three heavy jobs (full tests, push, build, filming) at once, each with at most 3 workers and started only with 6 GB of memory free.
 
 ## 14. Test plan (minimum)
 
