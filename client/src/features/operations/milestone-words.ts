@@ -93,8 +93,12 @@ export function workingTime(hours?: number | null): string {
   return days === 1 ? tr("1 day") : tv("{{n}} days", { n: num(days) });
 }
 
-/** The document that proves a stage happened, in words. */
-export const proofName = (code?: string | null) => tr(docTypeLabel(code));
+/** Short names a document is known by, which are never written "Mawb". */
+const SHORT_NAMES = new Set("APEC AWB BAE BESC BL CMR CNPS ECTN EUR1 GRN HAWB HBL ID IM4 LTA MAWB MBL MSDS NIU POD RCCM SGS T1 TVA VAT VGM".split(" "));
+
+/** The document that proves a stage happened, in words, for one the company's own list does not name. */
+export const proofName = (code?: string | null) =>
+  tr(docTypeLabel(code).replace(/[^ ]+/g, (word) => (SHORT_NAMES.has(word.toUpperCase()) ? word.toUpperCase() : word)));
 
 /** The forward step as a verb, so the button says what it will do. */
 export const advanceLabel = (status?: string | null) =>
@@ -129,6 +133,16 @@ export function stageCode(name: string, taken: (string | undefined)[]): string {
 
 /** Which part of the work a stage belongs to. */
 export const partOf = (s: { chain_segment?: string | null }) => s.chain_segment || "MAIN";
+
+/**
+ * What the engine does with a marked stage (`is_anchor`, milestone.schedule.js). In
+ * a later part of the work it starts that part, which has no date until then. In the
+ * first part it moves no date: the dashboard counts the days to the delivery from it.
+ */
+export function startsItsPart(stages: { chain_segment?: string | null }[], stage: { chain_segment?: string | null }): boolean {
+  const first = stages.find((s) => partOf(s) !== "STEADY");
+  return !!first && partOf(stage) !== "STEADY" && partOf(stage) !== partOf(first);
+}
 
 /**
  * About how many days a stage's share comes to, or null when there is nothing honest

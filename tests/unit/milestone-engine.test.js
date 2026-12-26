@@ -242,6 +242,20 @@ describe("computeSchedule", () => {
     expect(met.meta.provisional).toBe(false);
   });
 
+  // Service Types says this of the mark, in these words (service-stages.tsx).
+  it("the mark moves no date in the first part, and starts a later one", () => {
+    const days = (stages) => run(stages).stages.map((s) => s.forecastDue);
+    expect(days(chain())).toEqual(days(chain({ b: { isAnchor: false } })));
+    const out = (isAnchor) => [
+      ...chain(),
+      { key: "e", seq: 5, code: "RELEASE_ORDER", weight: 50, segment: "OUTBOUND", status: "PENDING", isAnchor },
+      { key: "f", seq: 6, code: "GATE_OUT", weight: 50, segment: "OUTBOUND", status: "PENDING", isTargetLock: true },
+    ];
+    const usual = { usual: { count: 3, basis: "WORKING_DAYS" } };
+    expect(run(out(true), usual).stages.slice(4).map((s) => s.forecastDue)).toEqual([null, null]);
+    expect(run(out(false), usual).stages.slice(4).every((s) => s.forecastDue)).toBe(true);
+  });
+
   it("a DONE stage is frozen and never recomputed", () => {
     const done = {
       status: "DONE",

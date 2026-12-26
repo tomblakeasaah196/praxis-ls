@@ -3,10 +3,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import i18n from "i18next";
 import "@/lib/i18n";
 import type { MilestoneInstance } from "@/lib/operations-api";
-import { advanceLabel, dayGap, forecastLine, neighbours, plusDays, shareBeside, stageCode, wayBackLine, whenLine, workingTime } from "./milestone-words";
+import { advanceLabel, dayGap, forecastLine, neighbours, plusDays, proofName, shareBeside, stageCode, wayBackLine, whenLine, workingTime } from "./milestone-words";
 
 afterEach(async () => {
   await i18n.changeLanguage("en");
+});
+
+describe("a document the company's own list does not name", () => {
+  it("keeps the capitals of a short name", () => {
+    expect(["MAWB", "HAWB", "BAE", "EUR1", "NIU", "SIGNED_CMR"].map(proofName)).toEqual(["MAWB", "HAWB", "BAE", "EUR1", "NIU", "Signed CMR"]);
+    expect(["POD", "AWB", "IMPORT_PERMIT"].map(proofName)).toEqual(["Proof of Delivery", "Air Waybill", "Import Permit"]);
+    expect(proofName(null)).toBe("");
+  });
 });
 
 describe("dates", () => {
