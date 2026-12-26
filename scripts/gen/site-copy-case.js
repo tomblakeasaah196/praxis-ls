@@ -836,11 +836,11 @@ const CASES = {
       "title", "titleMain", "titleAccent", "progress", "current", "timeline",
       "origin", "destination", "openPortal", "service", "lastUpdate", "noStages",
       "theAnswer", "verdictOpened", "verdictMoving", "verdictDone",
-      "verdictFinished", "verdictCancelled", "scheduled", "noMatch", "askDesk", "tooMany", "failedTitle",
+      "verdictFinished", "verdictCancelled", "noMatch", "askDesk", "tooMany", "failedTitle",
     ],
     PROSE: [
       "sub", "ofStages", "needAccount", "lastUpdateNone", "closed", "finished", "noStagesHint",
-      "loading", "noSchedule", "whereRef", "notFoundNotLost",
+      "loading", "noSchedule", "whereRef", "notFoundNotLost", "promised", "dateToConfirm",
     ],
   },
 };
