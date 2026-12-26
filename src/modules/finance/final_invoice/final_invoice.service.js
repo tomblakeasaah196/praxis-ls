@@ -382,6 +382,18 @@ async function createDraft(client, opts) {
 }
 
 
+/**
+ * The quotation an invoice still answers to on this file: the one it was made
+ * from, for as long as it stays there. Made before there was a file, it takes
+ * its quotation along to the one it is put on; moved to another, it keeps it
+ * only when the quotation is on that file too.
+ */
+async function quotationOn(client, inv, dossierId) {
+  if (!inv || !inv.quotation_id) return null;
+  if (!inv.dossier_id || inv.dossier_id === dossierId) return inv.quotation_id;
+  return dossierId && (await repo.quotationFile(client, inv.quotation_id)) === dossierId ? inv.quotation_id : null;
+}
+
 async function updateDraft(client, { invoiceId, patch = {}, lines: asked = null, actor = {}, pricingOverride = null }) {
   const inv = await repo.getInvoice(client, invoiceId);
   if (!inv) throw new AppError("NOT_FOUND", "Invoice not found", 404);
@@ -390,9 +402,8 @@ async function updateDraft(client, { invoiceId, patch = {}, lines: asked = null,
   // END UP on, not the one they came from: a patch may move the invoice and
   // its lines in the same call, and validating the old dossier's quotation
   // would check the lines against an offer they no longer belong to.
-  // The quotation it was made from answers for as long as it stays on that file.
   const dossierId = patch.dossier_id !== undefined ? patch.dossier_id : inv.dossier_id;
-  const quotationId = dossierId === inv.dossier_id ? inv.quotation_id : null;
+  const quotationId = await quotationOn(client, inv, dossierId);
   const { lines } = Array.isArray(asked)
     ? await checkedLines(client, { entityId: inv.entity_id, dossierId, quotationId, lines: asked, had: await repo.listLines(client, invoiceId) })
     : { lines: null };
@@ -641,7 +652,7 @@ async function previewTotals(client, { invoiceId, entryDate = null }) {
  */
 async function realCosts(client, { dossierId, invoiceId = null }) {
   const inv = invoiceId ? await repo.getInvoice(client, invoiceId) : null;
-  const quotation = await repo.acceptedQuotationFor(client, { dossierId, quotationId: inv && inv.dossier_id === dossierId ? inv.quotation_id : null });
+  const quotation = await repo.acceptedQuotationFor(client, { dossierId, quotationId: await quotationOn(client, inv, dossierId) });
   const quoted = quotation ? (await linesInFrancs(client, quotation, await repo.quotationLinesFor(client, quotation.quotation_id))) || [] : [];
   const decimals = await decimalsOf(client, INVOICE_CURRENCY);
   const passedOn = quoted.filter((l) => l.is_disbursement === true && l.dictionary_item_id);

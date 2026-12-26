@@ -179,6 +179,12 @@ async function acceptedQuotationFor(client, { dossierId = null, quotationId = nu
   return rows[0] || null;
 }
 
+/** The operations file a quotation is on, if any. */
+async function quotationFile(client, quotationId) {
+  const { rows } = await client.query("SELECT dossier_id FROM quotation WHERE quotation_id = $1", [quotationId]);
+  return rows[0] ? rows[0].dossier_id : null;
+}
+
 async function quotationLinesFor(client, quotationId) {
   const { rows } = await client.query(
     `SELECT dictionary_item_id, label, qty, unit_price, supplier_vat_amount, is_disbursement, line_ht,
@@ -224,5 +230,5 @@ async function realCosts(client, { dossierId, itemIds = null, invoiceId = null }
 module.exports = {
   insertInvoice, getInvoice, updateInvoice, deleteLines, insertLine, listLines, realCosts,
   listInvoices, openAdvances, addAdvanceApplied, needsOperationsFile, paymentDays,
-  acceptedQuotationFor, quotationLinesFor, clientTaxNumber,
+  acceptedQuotationFor, quotationFile, quotationLinesFor, clientTaxNumber,
 };

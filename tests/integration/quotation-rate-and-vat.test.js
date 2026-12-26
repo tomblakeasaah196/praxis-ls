@@ -187,6 +187,9 @@ d("a quotation and the invoice made from it (real Postgres)", () => {
       await dollarIs(600);
       const q = await quote([clearing(1000)], { currency: "USD" });
       await send(q.id);
+      // Its promise ends with its validity: past it, only a revision goes out.
+      await c.query("UPDATE quotation SET valid_until = $2 WHERE quotation_id = $1", [q.id, day(-1)]);
+      await refused(() => send(q.id), { code: "QUOTATION_EXPIRED", status: 409 });
       const next = await sending.revise(c, { id: q.id, actor });
       expect(next).toMatchObject({ fx_rate: null });
       await dollarIs(650, day(0));
@@ -280,6 +283,36 @@ d("a quotation and the invoice made from it (real Postgres)", () => {
       await refused(() => invoices.updateDraft(c, { invoiceId, lines: [{ ...same, unit_price: 80000 }], actor }), { code: "NOT_PRICED_BY_QUOTATION" });
     }));
   });
+
+  test("an invoice made before there was a file takes its quotation along to the file it is put on", isolated(async () => {
+    const { clientId, dossierId } = await file();
+    const { quotation_id: id } = await quotations.createDraft(c, {
+      data: { entity_id: ENTITY, client_id: clientId, valid_until: day(20), currency: "EUR", lines: [clearing(1000)] }, actor,
+    });
+    await send(id);
+    const invoiceId = await invoiced(id);
+    const link = async () => one("SELECT dossier_id, quotation_id FROM invoice WHERE invoice_id = $1", [invoiceId]);
+    expect(await link()).toEqual({ dossier_id: null, quotation_id: id });
+    const putOn = (dossier, price) => invoices.updateDraft(c, {
+      invoiceId, patch: { dossier_id: dossier }, lines: [{ dictionary_item_id: fee, label: "Clearance", qty: 1, unit_price: price, tax_code_id: std }], actor,
+    });
+
+    await refused(() => putOn(dossierId, 700000), { code: "NOT_PRICED_BY_QUOTATION" });
+    await putOn(dossierId, 655957);
+    expect(await link()).toEqual({ dossier_id: dossierId, quotation_id: id });
+
+    // Moved to a file with an offer of its own, it answers to that one.
+    const other = await quote([clearing(80000)]);
+    await send(other.id);
+    await quotations.accept(c, { id: other.id, actor });
+    await putOn(other.dossierId, 80000);
+    expect(await link()).toEqual({ dossier_id: other.dossierId, quotation_id: null });
+    // And back to the one it was made from, when that quotation is on the file.
+    await c.query("UPDATE quotation SET dossier_id = $2 WHERE quotation_id = $1", [id, dossierId]);
+    await c.query("UPDATE invoice SET quotation_id = $2 WHERE invoice_id = $1", [invoiceId, id]);
+    await putOn(dossierId, 655957);
+    expect(await link()).toEqual({ dossier_id: dossierId, quotation_id: id });
+  }));
 
   describe("the VAT the client accepted", () => {
     const EXEMPT = "The client holds an exemption certificate for this project.";
