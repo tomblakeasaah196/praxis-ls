@@ -56,8 +56,8 @@ const DOC_TYPES = {
   /*
    * The procurement goods-received note (MOD-61) — issued by the
    * procurement/goods_received module. Distinct from the WMS inbound GRN
-   * (grn_inbound) which has no capture yet; registering this code means the
-   * vault row, the template registry entry and the RBAC gate all agree, and
+   * (grn_inbound, below); registering this code means the vault row, the
+   * template registry entry and the RBAC gate all agree, and
    * `moduleKeyForDocType` does not fall back to MOD-70 for it.
    */
   GOODS_RECEIVED:        { label: "Goods received note",      module: "procurement/goods_received",    moduleKey: "MOD-61" },
@@ -279,6 +279,23 @@ const DOC_TYPES = {
   dossier_margin_portfolio: { label: "Margin by file",           module: "vault/report", moduleKey: "MOD-63" },
   // The generated signatory letter to a bank — same register, same reader.
   BANK_AUTHORISATION:    { label: "Signatory authorisation letter", module: "master/treasury_account", moduleKey: "MOD-09" },
+  /*
+   * Nine papers with a template that were never registered. The first four have
+   * a View button on their own screen: whoever runs the warehouse or the fleet
+   * was refused their own document unless they also held Settings, while every
+   * Settings holder could open it, and filing or emailing one failed for
+   * everybody. `vault-doc-type-permissions.test.js` now asks a row of every
+   * template.
+   */
+  GRN:                   { label: "Warehouse goods receipt",  module: "wms/inbound",                   moduleKey: "MOD-33" },
+  CYCLE_COUNT_SHEET:     { label: "Count sheet",              module: "wms/cycle_count",               moduleKey: "MOD-38" },
+  WORK_ORDER:            { label: "Work order",               module: "fleet/work_order",              moduleKey: "MOD-41" },
+  TRIP_SHEET:            { label: "Trip sheet",               module: "fleet/fleet_dispatch",          moduleKey: "MOD-42" },
+  DUNNING_LETTER:        { label: "Payment reminder",         module: "finance/smart_receivables",     moduleKey: "MOD-52" },
+  VAT_RETURN:            { label: "VAT return",               module: "finance/tax_declaration",       moduleKey: "MOD-07" },
+  DSF:                   { label: "Statistical and tax return (DSF)", module: "finance/tax_declaration", moduleKey: "MOD-07" },
+  CNPS_DECLARATION:      { label: "CNPS declaration (DIPE)",  module: "finance/tax_declaration",       moduleKey: "MOD-07" },
+  ORG_CHART:             { label: "Organisation chart",       module: "master/employees",              moduleKey: "MOD-02" },
 };
 
 /**

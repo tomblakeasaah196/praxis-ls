@@ -39,7 +39,7 @@ const tripSheet = p.paper(L("Feuille de route", "Trip Sheet"), (d, cfg) => [
 const STATUS = { OPEN: L("Ouvert", "Open"), IN_PROGRESS: L("En cours", "In Progress"), DONE: L("Terminé", "Done"), CANCELLED: L("Annulé", "Cancelled") };
 const KIND = { PREVENTIVE: L("Entretien", "Service"), CORRECTIVE: L("Réparation", "Repair") };
 
-const workOrder = p.paper(L("Ordre de réparation", "Work Order"), (d, cfg) => {
+const workOrder = p.paper(L("Ordre de travail", "Work Order"), (d, cfg) => {
   const ccy = p.currencyOf(d, cfg);
   const inUnit = (label) => s.inCurrency(label, p.unitOf(ccy, cfg));
   const word = (table, code) => (table[code] ? p.pick(table[code], cfg) : code);
@@ -73,7 +73,7 @@ const tripSample = {
   origin: "Port de Douala", destination: "Yaoundé", odometer_out: 128450, odometer_in: 128712, distance: 262, currency: "XAF",
 };
 const workSample = {
-  number: "OR-2026-0021", date: "2026-07-27", closed_on: "2026-07-28", kind: "PREVENTIVE", status: "DONE", vehicle: "LT-0000-AA", description: "Révision des 20 000 km",
+  number: "OT-2026-0021", date: "2026-07-27", closed_on: "2026-07-28", kind: "PREVENTIVE", status: "DONE", vehicle: "LT-0000-AA", description: "Révision des 20 000 km",
   parts: [{ label: "Plaquettes de frein", qty: 1, unit_cost: 45000 }, { label: "Main-d'œuvre, 2 h", qty: 2, unit_cost: 15000 }], cost: 75000, currency: "XAF",
 };
 

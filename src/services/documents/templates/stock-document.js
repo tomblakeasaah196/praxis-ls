@@ -54,7 +54,7 @@ const warehouseReceipt = p.paper(L("Bon de réception entrepôt", "Warehouse Goo
   p.signers([[L("Reçu par", "Received By")], [L("Contrôlé par", "Checked By")]], cfg, { seals: d.seals }),
 ]);
 
-const countSheet = p.paper(L("Feuille d'inventaire", "Count Sheet"), (d, cfg) => {
+const countSheet = p.paper(L("Feuille de comptage", "Count Sheet"), (d, cfg) => {
   const signed = (v) => (Number(v) > 0 ? `+${count(v, cfg)}` : count(v, cfg));
   const gap = (l) => (has(l.variance) ? l.variance : Number(l.counted || 0) - Number(l.expected || 0));
   return [

@@ -268,7 +268,7 @@ const TEMPLATES = {
 
   /** What a supplier delivered against a purchase order (10720): a partial delivery is a document, not a checkbox. */
   GOODS_RECEIVED: {
-    docType: "GOODS_RECEIVED", title: { fr: "Bon de réception", en: "Goods-received note" }, module: "procurement/goods_received", fields: ["received lines", "condition", "note"],
+    docType: "GOODS_RECEIVED", title: { fr: "Bon de réception", en: "Goods received note" }, module: "procurement/goods_received", fields: ["received lines", "condition", "note"],
     build: stockDocument.goodsReceived, sampleData: stockDocument.goodsReceivedSample,
   },
 
@@ -278,17 +278,17 @@ const TEMPLATES = {
   },
 
   WORK_ORDER: {
-    docType: "WORK_ORDER", title: { fr: "Ordre de réparation", en: "Work order" }, module: "fleet/work-orders", fields: ["parts & labour"],
+    docType: "WORK_ORDER", title: { fr: "Ordre de travail", en: "Work order" }, module: "fleet/work-orders", fields: ["parts & labour"],
     build: fleetDocument.workOrder, sampleData: fleetDocument.workSample,
   },
 
   CYCLE_COUNT_SHEET: {
-    docType: "CYCLE_COUNT_SHEET", title: { fr: "Feuille d'inventaire", en: "Cycle-count sheet" }, module: "wms/cycle-count", fields: ["variance"],
+    docType: "CYCLE_COUNT_SHEET", title: { fr: "Feuille de comptage", en: "Count sheet" }, module: "wms/cycle-count", fields: ["variance"],
     build: stockDocument.countSheet, sampleData: stockDocument.countSample,
   },
 
   DUNNING_LETTER: {
-    docType: "DUNNING_LETTER", title: { fr: "Lettre de relance", en: "Dunning letter" }, module: "finance/smart_receivables", fields: ["tone by ageing"],
+    docType: "DUNNING_LETTER", title: { fr: "Lettre de relance", en: "Payment reminder" }, module: "finance/smart_receivables", fields: ["tone by ageing"],
     build: letterDocument.reminder, sampleData: letterDocument.reminderSample,
   },
 
