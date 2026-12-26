@@ -315,14 +315,14 @@ describe("lifecycle", () => {
       .rejects.toMatchObject({ code: "LOCKED" });
   });
 
-  it("but a departure date may still move on an issued order", async () => {
+  it("nor does its departure date: it is unlocked first, with a reason", async () => {
     const c = fakeClient();
     jest.spyOn(repo, "lockTO").mockResolvedValue({ ...ORDER, status: "ISSUED" });
     const update = jest.spyOn(repo, "update").mockResolvedValue({ ...ORDER });
 
-    await service.update(c, { id: "to-1", patch: { departure_date: "2026-08-01" } });
-
-    expect(update.mock.calls[0][2]).toEqual({ departure_date: "2026-08-01" });
+    await expect(service.update(c, { id: "to-1", patch: { departure_date: "2026-08-01" } }))
+      .rejects.toMatchObject({ code: "LOCKED" });
+    expect(update).not.toHaveBeenCalled();
   });
 });
 

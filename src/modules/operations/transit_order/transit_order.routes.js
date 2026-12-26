@@ -48,6 +48,9 @@ router.patch("/:id/documents", requirePermission(MODULE, "edit"), validator.upda
 // it out; who APPROVES it is its chain's business (Control, Approval Chains).
 router.post("/:id/submit-for-approval", requirePermission(MODULE, "create"), validator.approval, controller.submitForApproval);
 router.post("/:id/withdraw-approval", requirePermission(MODULE, "create"), validator.approval, controller.withdrawApproval);
+// Opened again to be corrected (26/12/2026). `edit`: it is what lets it be changed, and
+// it is approved again before it can leave.
+router.post("/:id/unlock", requirePermission(MODULE, "edit"), validator.unlock, controller.unlock);
 router.get("/:id/send-defaults", requirePermission(MODULE, "create"), controller.sendDefaults);
 router.post("/:id/send", requirePermission(MODULE, "create"), validator.send, controller.send);
 

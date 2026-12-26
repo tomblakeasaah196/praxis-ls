@@ -29,6 +29,7 @@ vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
 import { NoteActions } from "./delivery-note-actions";
 import { DeliveryForm } from "./delivery-note-form";
+import { PaperCallouts } from "./paper-approval";
 import { paperHint } from "./paper-words";
 import { OrderActions } from "./transit-order-actions";
 import { TransitForm } from "./transit-order-form";
@@ -66,9 +67,9 @@ const NOTE = {
   issue_blockers: [],
 } as unknown as api.DeliveryNote;
 
-const order = (over: Partial<api.TransitOrder> = {}, actions = OPERATIONS as Record<string, string[]>, routes = {}) => {
+const order = (over: Partial<api.TransitOrder> = {}, actions = OPERATIONS as Record<string, string[]>, routes = {}, onEdit = () => {}) => {
   const onChanged = vi.fn();
-  show(<OrderActions order={{ ...ORDER, ...over }} onEdit={() => {}} onChanged={onChanged} />, actions, routes);
+  show(<OrderActions order={{ ...ORDER, ...over }} onEdit={onEdit} onChanged={onChanged} />, actions, routes);
   return onChanged;
 };
 const note = (over: Partial<api.DeliveryNote> = {}, actions = OPERATIONS as Record<string, string[]>, routes = {}) => {
@@ -111,7 +112,7 @@ describe("what a transit order offers", () => {
 
   it("asks for our signature before anything else when approving could not give it", async () => {
     order({ awaits_our_signature: true }, MANAGER);
-    expect(offered()).toEqual(["View", "Edit", "Sign", "Transit order actions"]);
+    expect(offered()).toEqual(["View", "Request Unlock", "Sign", "Transit order actions"]);
     expect(await menu("Transit order actions")).toEqual(["Record Client Signature", "Cancel Order"]);
     expect(paperHint("TRANSIT_ORDER", { status: "ISSUED", awaits_our_signature: true })).toBe("Approved. It waits for our signature before it can go to the client.");
   });
@@ -123,7 +124,7 @@ describe("what a transit order offers", () => {
 
   it("numbers an order approved before the approval did it", () => {
     order({ status: "DRAFT", approval_state: "APPROVED", allowed_transitions: ["ISSUED", "CANCELLED"] });
-    expect(offered()).toEqual(["View", "Edit", "Issue Order"]);
+    expect(offered()).toEqual(["View", "Request Unlock", "Issue Order"]);
   });
 
   it("offers a reader the document and nothing else", () => {
@@ -134,6 +135,81 @@ describe("what a transit order offers", () => {
   it("keeps cancelling for whoever may approve", async () => {
     order({}, MANAGER);
     expect(await menu("Transit order actions")).toEqual(["Send for Signature", "Cancel Order"]);
+  });
+});
+
+/** "Once approved it is locked and we get an unlock icon there" (owner, 26/12/2026). */
+describe("a transit order that is approved is locked", () => {
+  it("asks why it is opened again, then opens its form", async () => {
+    const user = userEvent.setup();
+    const edit = vi.fn();
+    const changed = order({ sent_at: "2026-12-26T09:00:00Z" }, OPERATIONS, {}, edit);
+    expect(offered()).not.toContain("Edit");
+    await user.click(screen.getByRole("button", { name: "Request Unlock" }));
+    const box = await screen.findByRole("dialog", { name: "Unlock This Transit Order" });
+    expect(box).toHaveTextContent("the client's link stops working");
+    const go = within(box).getByRole("button", { name: "Unlock and Edit" });
+    expect(go).toBeDisabled();
+    await user.type(within(box).getByRole("textbox", { name: /Reason/ }), " The value is wrong ");
+    await user.click(go);
+    await waitFor(() => expect(edit).toHaveBeenCalledTimes(1));
+    expect(changed).toHaveBeenCalled();
+    expect(h.calls).toEqual([{ path: "/transit-orders/to-1/unlock", method: "POST", body: { reason: "The value is wrong" } }]);
+  });
+
+  it("does not open the form when the server refuses", async () => {
+    const user = userEvent.setup();
+    const edit = vi.fn();
+    order({}, OPERATIONS, { "/transit-orders/to-1/unlock": apiError(422, "The client has signed this transit order, so it can no longer be changed.") }, edit);
+    await user.click(screen.getByRole("button", { name: "Request Unlock" }));
+    const box = await screen.findByRole("dialog", { name: "Unlock This Transit Order" });
+    await user.type(within(box).getByRole("textbox", { name: /Reason/ }), "The value is wrong");
+    await user.click(within(box).getByRole("button", { name: "Unlock and Edit" }));
+    expect(await within(box).findByText(/can no longer be changed/)).toBeInTheDocument();
+    expect(edit).not.toHaveBeenCalled();
+  });
+
+  it("offers neither the pencil nor the padlock once the client has signed", () => {
+    for (const status of ["SIGNED", "LODGED", "CANCELLED"] as const) {
+      order({ status, allowed_transitions: [] }, MANAGER);
+    }
+    expect(offered()).not.toContain("Edit");
+    expect(offered()).not.toContain("Request Unlock");
+  });
+
+  it("says that a draft was opened to be corrected, and only when it was", () => {
+    expect(paperHint("TRANSIT_ORDER", { status: "DRAFT", ref: "TRO-1" })).not.toMatch(/Opened/);
+    expect(paperHint("TRANSIT_ORDER", { status: "DRAFT", ref: "TRO-1", unlocked_at: "2026-12-26T09:00:00Z" })).toBe("Opened to be corrected. It keeps its number, and is approved and signed again.");
+  });
+});
+
+describe("a client who refuses to sign", () => {
+  const REFUSED = { sent_at: "2026-12-26T09:00:00Z", client_refusal: { reason: "The declared value is wrong", name: "Awa Ndiaye", at: "2026-12-26T10:00:00Z" } };
+
+  it("makes Correct the Order the next step, with the client's reason", async () => {
+    const user = userEvent.setup();
+    const edit = vi.fn();
+    order(REFUSED, OPERATIONS, {}, edit);
+    expect(offered()).toEqual(["View", "Correct the Order", "Transit order actions"]);
+    await user.click(screen.getByRole("button", { name: "Correct the Order" }));
+    await waitFor(() => expect(edit).toHaveBeenCalledTimes(1));
+    expect(h.calls).toEqual([{ path: "/transit-orders/to-1/unlock", method: "POST", body: { reason: "The declared value is wrong" } }]);
+  });
+
+  it("keeps sending it again and the signature on paper in the menu", async () => {
+    order(REFUSED, OPERATIONS);
+    expect(await menu("Transit order actions")).toEqual(["Record Client Signature", "Send Again"]);
+  });
+
+  it("shows the reason in the client's words", () => {
+    show(<PaperCallouts paper={{ status: "ISSUED", ...REFUSED }} blockers={[]} onComplete={() => {}} />);
+    expect(screen.getByText("Awa Ndiaye refused to sign on 26 Dec 2026.")).toBeInTheDocument();
+    expect(screen.getByText("The declared value is wrong")).toBeInTheDocument();
+  });
+
+  it("offers no correction on a file that is closed", () => {
+    order({ ...REFUSED, file_closed: true });
+    expect(offered()).not.toContain("Correct the Order");
   });
 });
 
@@ -157,7 +233,7 @@ describe("on a file that is closed", () => {
 
   it("says so in one line", () => {
     expect(paperHint("DELIVERY_NOTE", { status: "DRAFT", file_closed: true })).toBe("Its file is closed, so this draft can no longer be changed or sent.");
-    expect(paperHint("TRANSIT_ORDER", { status: "SIGNED", file_closed: true })).toBe("Signed by the client: the declaration can be lodged.");
+    expect(paperHint("TRANSIT_ORDER", { status: "SIGNED", file_closed: true })).toBe("Signed by the client, so it is locked. The declaration can be lodged.");
   });
 });
 
@@ -253,6 +329,9 @@ describe("Send to Client", () => {
     await user.click(within(box).getByRole("button", { name: "Acme" }));
     expect(within(box).getByRole("textbox", { name: /^To/ })).toHaveValue("office@client.example");
     expect(within(box).getByRole("textbox", { name: /Subject/ })).toHaveValue("Transit order, file F-1");
+    // The link to sign is on every one of them, and is not a choice (TRO-04).
+    expect(within(box).queryByRole("checkbox")).toBeNull();
+    expect(box).toHaveTextContent("a button to view it and sign online");
     await user.click(within(box).getByRole("button", { name: "Send to Client" }));
     await waitFor(() => expect(h.calls).toHaveLength(1));
     expect(h.calls[0].body).toMatchObject({ to: "office@client.example", language: "EN", subject: "Transit order, file F-1", sign_online: true });
@@ -267,8 +346,7 @@ describe("Send to Client", () => {
     const to = await within(box).findByRole("textbox", { name: /^To/ });
     await user.clear(to);
     await user.type(to, "someone@else.example");
-    expect(within(box).getByRole("checkbox")).toBeDisabled();
-    expect(within(box).getByRole("checkbox")).not.toBeChecked();
+    expect(within(box).getByText("This address cannot sign online.")).toBeInTheDocument();
     await user.click(within(box).getByRole("button", { name: "Send to Client" }));
     await waitFor(() => expect(h.calls).toHaveLength(1));
     expect(h.calls[0].body.sign_online).toBe(false);

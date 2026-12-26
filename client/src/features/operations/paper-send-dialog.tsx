@@ -11,7 +11,6 @@ import * as React from "react";
 import { filePaper, type FilePaperSendInput } from "@shared";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/modal";
@@ -98,14 +97,15 @@ function SendForm({
   const [language, setLanguage] = React.useState<PaperLanguage>(defaults.language);
   const [subject, setSubject] = React.useState(defaults.subject[defaults.language]);
   const [message, setMessage] = React.useState("");
-  const [sign, setSign] = React.useState(true);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [busy, setBusy] = React.useState(false);
 
   // Only somebody we hold on file is asked to sign: the code goes to that address.
   const contact = defaults.contacts.find((c) => sameAddress(c.email, to));
   const online = defaults.sign_online;
-  const askToSign = Boolean(online?.available && contact && sign);
+  // Not a choice: a paper that waits for the client's signature always asks for
+  // it. The PDF beside the button is there for whoever signs by hand.
+  const askToSign = Boolean(online?.available && contact);
 
   /** The subject follows the language until somebody writes their own. */
   function speak(next: PaperLanguage) {
@@ -147,7 +147,11 @@ function SendForm({
       onClose={onClose}
       size="lg"
       title={again ? tr("Send Again") : paperWord(kind, "sendTitle")}
-      description={tr("The PDF is attached. The email says what the shipment is and what the client has to do.")}
+      description={
+        askToSign
+          ? tr("The client gets the PDF, and a button to view it and sign online. They confirm with a code sent to this address.")
+          : tr("The PDF is attached. The email says what the shipment is and what the client has to do.")
+      }
       footer={
         <>
           <Button variant="outline" onClick={onClose} disabled={busy}>
@@ -205,15 +209,10 @@ function SendForm({
             onChange={speak}
           />
         ) : null}
-        {online?.available ? (
-          <Checkbox
-            checked={askToSign}
-            disabled={!contact}
-            onCheckedChange={setSign}
-            label={tr("Ask Them to Sign Online")}
-            about={tr("The email carries a personal link to sign. They confirm with a code sent to this address, and the order is then marked as signed.")}
-            hint={contact ? undefined : tr("Only a contact of the client can be asked to sign online.")}
-          />
+        {online?.available && !contact ? (
+          <Callout tone="warn" title={tr("This address cannot sign online.")}>
+            {tr("Only a contact of the client can be asked to sign online. They get the PDF only.")}
+          </Callout>
         ) : null}
         {online?.reason === "UNDER_WAY" ? (
           <Callout tone="info">{tr("This order is already out for signature with several people. Their links keep working.")}</Callout>

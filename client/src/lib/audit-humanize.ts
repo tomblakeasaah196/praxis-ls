@@ -395,6 +395,7 @@ const SPECIALS: Record<string, SpecialText> = {
   "quotation.accepted_on_link": { text: "A client accepted a quotation from its link", kind: "approve" },
   "quotation.created_from_costing": { text: "You created a quotation from a costing", kind: "create" },
   "quotation.declined_by_client": { text: "A client declined a quotation", kind: "reject" },
+  "transit_order.refused": { text: "A client declined to sign a transit order", kind: "reject" },
   "quotation.shipment_answers": { text: "A client answered the shipment questions on a quotation", kind: "update" },
   "dossier.in_charge": { text: "You put somebody in charge of an operations file", kind: "update" },
   "dossier.shipment_start": { text: "The client's shipment answers were put on an operations file", kind: "update" },

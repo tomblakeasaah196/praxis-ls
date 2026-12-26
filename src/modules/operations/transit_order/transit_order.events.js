@@ -18,6 +18,9 @@ module.exports = {
   SENT: "transit_order.sent",
   MAIL_FAILED: "transit_order.mail_failed",
   ISSUED: "transit_order.issued",
+  // Opened again to be corrected, and the client declining to sign it (15900).
+  UNLOCKED: "transit_order.unlocked",
+  REFUSED: "transit_order.refused",
   SIGNED: "transit_order.signed",
   LODGED: "transit_order.lodged",
   CANCELLED: "transit_order.cancelled",

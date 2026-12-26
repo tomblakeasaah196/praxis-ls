@@ -146,10 +146,8 @@ export function TransitForm({
   onSaved: () => void;
 }) {
   const isNew = row === null;
-  /** Issued: the client has signed for the rest, so three fields stay open. */
-  const locked = row !== null && row.status !== "DRAFT";
 
-  const { rows: entities } = useList<Entity>(locked ? null : "/entities");
+  const { rows: entities } = useList<Entity>("/entities");
   const { data: docTypes } = useResource(() => api.transitDocTypes(), []);
   const { data: currencies } = useResource(() => api.transitOrderCurrencies(), []);
 
@@ -278,7 +276,7 @@ export function TransitForm({
     };
     try {
       if (isNew) await api.createTransitOrder(body);
-      else await api.updateTransitOrder(row.transit_order_id, transitOrderSaveBody(body, { isNew, locked }));
+      else await api.updateTransitOrder(row.transit_order_id, transitOrderSaveBody(body, { isNew }));
       onSaved();
       onClose();
     } catch (err) {
@@ -306,142 +304,127 @@ export function TransitForm({
           void save(false);
         }}
       >
-        {locked && (
-          <Callout tone="warn" title={tr("Already issued.")}>
-            {tr("Only the departure date, the documents attached and the special instructions can still change.")}
-          </Callout>
-        )}
-        {row?.status === "DRAFT" && row.approval_state === "APPROVED" && (
-          <Callout tone="warn" title={tr("Already approved.")}>
-            {tr("If you change it, it needs to be approved again.")}
-          </Callout>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <OperationsFilePicker
+            label={tr("Operations File")}
+            path="/operations?open=true"
+            required
+            value={f.dossier_id || null}
+            onSelect={(picked) => void pickFile(picked.dossier_id)}
+            onClear={() => void pickFile("")}
+          />
+          <Field label={tr("Issuing Entity")} about={tr("The company whose letterhead the order is printed on.")}>
+            <Select value={f.entity_id} onChange={(e) => set("entity_id", e.target.value)}>
+              <option value="">{tr("The entity of the file")}</option>
+              {(entities || []).map((en) => (
+                <option key={en.entity_id} value={en.entity_id}>
+                  {en.legal_name || en.code}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+
+        {f.dossier_id && (
+          <ShipmentDetailsPanel
+            dossierId={f.dossier_id}
+            variant="summary"
+            title={tr("Shipment")}
+            about={tr("From the operations file. Change it there and every document follows.")}
+          />
         )}
 
-        {!locked && (
-          <>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <OperationsFilePicker
-                label={tr("Operations File")}
-                path="/operations?open=true"
-                required
-                value={f.dossier_id || null}
-                onSelect={(picked) => void pickFile(picked.dossier_id)}
-                onClear={() => void pickFile("")}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Field label={<SuggestedMark on={suggested.has("service_direction")}>{tr("Direction")}</SuggestedMark>} required>
+            <Select value={f.service_direction} onChange={(e) => set("service_direction", e.target.value)}>
+              <option value="IMPORT">{directionLabel("IMPORT")}</option>
+              <option value="EXPORT">{directionLabel("EXPORT")}</option>
+            </Select>
+          </Field>
+          <Field label={tr("Customs Regime")} required>
+            <Select value={f.customs_regime} onChange={(e) => set("customs_regime", e.target.value)}>
+              <option value="">{tr("Choose…")}</option>
+              {api.CUSTOMS_REGIMES.map((c) => (
+                <option key={c} value={c}>
+                  {regimeLabel(c)}
+                </option>
+              ))}
+              <option value={OTHER_REGIME}>{tr("Another regime")}</option>
+            </Select>
+          </Field>
+          {f.customs_regime === OTHER_REGIME && (
+            <Field label={tr("Other Regime")} about={tr("Printed on the order as you write it.")} required>
+              <Input
+                value={f.customs_regime_other}
+                maxLength={60}
+                onChange={(e) => set("customs_regime_other", e.target.value)}
               />
-              <Field label={tr("Issuing Entity")} about={tr("The company whose letterhead the order is printed on.")}>
-                <Select value={f.entity_id} onChange={(e) => set("entity_id", e.target.value)}>
-                  <option value="">{tr("The entity of the file")}</option>
-                  {(entities || []).map((en) => (
-                    <option key={en.entity_id} value={en.entity_id}>
-                      {en.legal_name || en.code}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-            </div>
+            </Field>
+          )}
+          <Field
+            label={tr("Declared Value")}
+            required
+            hint={rateLine()}
+            about={tr("The customs value of the cargo, on which the duties are worked out. Usually the value on the supplier's invoice.")}
+          >
+            <AmountInput
+              className="num text-right"
+              value={f.declared_value}
+              onChange={(v) => set("declared_value", v)}
+            />
+          </Field>
+          <Field label={tr("Currency")}>
+            <Select value={f.declared_currency} onChange={(e) => set("declared_currency", e.target.value)}>
+              {(currencies || [{ code: f.declared_currency, name: null }]).map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.name ? `${c.code} · ${c.name}` : c.code}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label={tr("Insurance Carried By")} about={tr("Printed as a clause the client signs under.")}>
+            <Select value={f.insurance_type} onChange={(e) => set("insurance_type", e.target.value)}>
+              <option value="CLIENT">{partyLabel("CLIENT")}</option>
+              <option value="COMPANY">{partyLabel("COMPANY")}</option>
+            </Select>
+          </Field>
+          <Field label={tr("Surveyor Called By")} about={tr("Who calls the expert if the cargo arrives damaged.")}>
+            <Select value={f.surveyor_party} onChange={(e) => set("surveyor_party", e.target.value)}>
+              <option value="CLIENT">{partyLabel("CLIENT")}</option>
+              <option value="COMPANY">{partyLabel("COMPANY")}</option>
+            </Select>
+          </Field>
+        </div>
 
-            {f.dossier_id && (
-              <ShipmentDetailsPanel
-                dossierId={f.dossier_id}
-                variant="summary"
-                title={tr("Shipment")}
-                about={tr("From the operations file. Change it there and every document follows.")}
+        <Panel
+          title={tr("Cargo")}
+          titleAs="h3"
+          action={
+            <Button type="button" size="sm" variant="outline" onClick={() => setLines((s) => [...s, blankCargo()])}>
+              {tr("Add Line")}
+            </Button>
+          }
+        >
+          <ul className="space-y-3">
+            {lines.map((l, i) => (
+              <CargoRow
+                key={i}
+                line={l}
+                index={i}
+                onChange={(patch) => setLine(i, patch)}
+                onRemove={lines.length > 1 ? () => setLines((s) => s.filter((_, at) => at !== i)) : undefined}
               />
-            )}
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field label={<SuggestedMark on={suggested.has("service_direction")}>{tr("Direction")}</SuggestedMark>} required>
-                <Select value={f.service_direction} onChange={(e) => set("service_direction", e.target.value)}>
-                  <option value="IMPORT">{directionLabel("IMPORT")}</option>
-                  <option value="EXPORT">{directionLabel("EXPORT")}</option>
-                </Select>
-              </Field>
-              <Field label={tr("Customs Regime")} required>
-                <Select value={f.customs_regime} onChange={(e) => set("customs_regime", e.target.value)}>
-                  <option value="">{tr("Choose…")}</option>
-                  {api.CUSTOMS_REGIMES.map((c) => (
-                    <option key={c} value={c}>
-                      {regimeLabel(c)}
-                    </option>
-                  ))}
-                  <option value={OTHER_REGIME}>{tr("Another regime")}</option>
-                </Select>
-              </Field>
-              {f.customs_regime === OTHER_REGIME && (
-                <Field label={tr("Other Regime")} about={tr("Printed on the order as you write it.")} required>
-                  <Input
-                    value={f.customs_regime_other}
-                    maxLength={60}
-                    onChange={(e) => set("customs_regime_other", e.target.value)}
-                  />
-                </Field>
-              )}
-              <Field
-                label={tr("Declared Value")}
-                required
-                hint={rateLine()}
-                about={tr("The customs value of the cargo, on which the duties are worked out. Usually the value on the supplier's invoice.")}
-              >
-                <AmountInput
-                  className="num text-right"
-                  value={f.declared_value}
-                  onChange={(v) => set("declared_value", v)}
-                />
-              </Field>
-              <Field label={tr("Currency")}>
-                <Select value={f.declared_currency} onChange={(e) => set("declared_currency", e.target.value)}>
-                  {(currencies || [{ code: f.declared_currency, name: null }]).map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.name ? `${c.code} · ${c.name}` : c.code}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label={tr("Insurance Carried By")} about={tr("Printed as a clause the client signs under.")}>
-                <Select value={f.insurance_type} onChange={(e) => set("insurance_type", e.target.value)}>
-                  <option value="CLIENT">{partyLabel("CLIENT")}</option>
-                  <option value="COMPANY">{partyLabel("COMPANY")}</option>
-                </Select>
-              </Field>
-              <Field label={tr("Surveyor Called By")} about={tr("Who calls the expert if the cargo arrives damaged.")}>
-                <Select value={f.surveyor_party} onChange={(e) => set("surveyor_party", e.target.value)}>
-                  <option value="CLIENT">{partyLabel("CLIENT")}</option>
-                  <option value="COMPANY">{partyLabel("COMPANY")}</option>
-                </Select>
-              </Field>
-            </div>
-
-            <Panel
-              title={tr("Cargo")}
-              titleAs="h3"
-              action={
-                <Button type="button" size="sm" variant="outline" onClick={() => setLines((s) => [...s, blankCargo()])}>
-                  {tr("Add Line")}
-                </Button>
-              }
-            >
-              <ul className="space-y-3">
-                {lines.map((l, i) => (
-                  <CargoRow
-                    key={i}
-                    line={l}
-                    index={i}
-                    onChange={(patch) => setLine(i, patch)}
-                    onRemove={lines.length > 1 ? () => setLines((s) => s.filter((_, at) => at !== i)) : undefined}
-                  />
-                ))}
-              </ul>
-              {mismatch && (
-                <Callout tone="warn" className="mt-3" title={tr("The cargo does not match the declared value.")}>
-                  {tv("The lines add up to {{total}}. The declared value is {{declared}}.", {
-                    total: money(linesTotal, f.declared_currency),
-                    declared: money(declared, f.declared_currency),
-                  })}
-                </Callout>
-              )}
-            </Panel>
-          </>
-        )}
+            ))}
+          </ul>
+          {mismatch && (
+            <Callout tone="warn" className="mt-3" title={tr("The cargo does not match the declared value.")}>
+              {tv("The lines add up to {{total}}. The declared value is {{declared}}.", {
+                total: money(linesTotal, f.declared_currency),
+                declared: money(declared, f.declared_currency),
+              })}
+            </Callout>
+          )}
+        </Panel>
 
         <Field label={tr("Departure Date")} className="sm:max-w-xs">
           <DateField value={f.departure_date} onChange={(iso) => set("departure_date", iso)} />

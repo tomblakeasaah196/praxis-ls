@@ -1,0 +1,79 @@
+/**
+ * The two signatures of a paper, always in sight: ours, then the client's. On
+ * the order's page and beside its document, so neither has to be looked for
+ * (TRO-05).
+ */
+import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
+import * as React from "react";
+import { Button } from "@/components/ui/button";
+import { Panel } from "@/components/ui/panel";
+import { dateFmt } from "@/lib/format";
+import { tr, tv } from "@/lib/i18n";
+import type { TransitOrder } from "@/lib/operations-api";
+
+function Side({ label, who, about, done, action }: { label: string; who: string; about?: string | null; done?: boolean; action?: React.ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2 text-sm">
+      <dt className="w-24 shrink-0 text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 flex-1 basis-40">
+        <span className={done ? "font-semibold text-foreground" : "text-muted-foreground"}>{who}</span>
+        {about ? <span className="block text-xs text-muted-foreground">{about}</span> : null}
+      </dd>
+      {action}
+    </div>
+  );
+}
+
+/** What stands on the client's side: signed, refused, asked, or not yet. */
+function theirs(order: TransitOrder): { who: string; about: string | null; done: boolean } {
+  if (order.signed_at) {
+    const online = Boolean(order.signature_request_id);
+    return {
+      who: order.signed_by_name || order.client_signature?.name || tr("Signed"),
+      about: online ? tv("Online, {{date}}", { date: dateFmt(order.signed_at) }) : tv("On paper, {{date}}", { date: dateFmt(order.signed_at) }),
+      done: true,
+    };
+  }
+  if (order.client_refusal) return { who: tr("Refused to sign"), about: dateFmt(order.client_refusal.at), done: false };
+  if (order.sent_at && order.status === "ISSUED")
+    return { who: tr("Waiting for their signature"), about: tv("Sent to {{to}}, {{date}}", { to: order.sent_to || "", date: dateFmt(order.sent_at) }), done: false };
+  return { who: tr("Not yet"), about: null, done: false };
+}
+
+export function PaperSignatures({ order }: { order: TransitOrder }) {
+  const [preview, setPreview] = React.useState<VaultPreviewDocument | null>(null);
+  if (order.status === "CANCELLED") return null;
+  const ours = order.our_signature;
+  const client = theirs(order);
+  const scan = order.signature_vault_id;
+  // A company that does not sign this paper in the app has no line of its own.
+  const signsHere = ours || order.awaits_our_signature || order.status === "DRAFT";
+  return (
+    <Panel title={tr("Signatures")}>
+      <dl className="-my-2 divide-y divide-line">
+        {signsHere ? (
+          <Side
+            label={tr("Company")}
+            who={ours?.name || (order.status === "DRAFT" ? tr("Signed when it is approved") : tr("Not yet"))}
+            about={ours ? [ours.title, dateFmt(ours.signed_at)].filter(Boolean).join(", ") : null}
+            done={Boolean(ours)}
+          />
+        ) : null}
+        <Side
+          label={tr("Client")}
+          who={client.who}
+          about={client.about}
+          done={client.done}
+          action={
+            scan ? (
+              <Button size="sm" variant="outline" onClick={() => setPreview({ doc_id: scan, title: tr("Signed Copy") })}>
+                {tr("View Signed Copy")}
+              </Button>
+            ) : undefined
+          }
+        />
+      </dl>
+      <VaultPreviewDialog document={preview} onClose={() => setPreview(null)} />
+    </Panel>
+  );
+}

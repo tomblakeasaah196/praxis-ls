@@ -50,7 +50,7 @@ module.exports = {
       schema: validator.schemas.aiUpdate,
       permission: { module: "MOD-30", action: "edit" },
       confirm: true,
-      describe: "Set the attached-documents checklist on a transit order (INVOICE, PACKING_LIST, BL_AWB, EXONERATION, CERTIFICATE_OF_ORIGIN, PHYTOSANITARY, INSURANCE_CERTIFICATE, OTHER).",
+      describe: "Set the attached-documents checklist on a DRAFT transit order (an approved one is locked: unlock it first) (INVOICE, PACKING_LIST, BL_AWB, EXONERATION, CERTIFICATE_OF_ORIGIN, PHYTOSANITARY, INSURANCE_CERTIFICATE, OTHER).",
     },
     {
       key: "submit_transit_order_for_approval",
@@ -67,6 +67,14 @@ module.exports = {
       permission: { module: "MOD-30", action: "create" },
       confirm: true,
       describe: "Take a transit order back from approval so it can be changed again. Its open approval task is closed.",
+    },
+    {
+      key: "unlock_transit_order",
+      service: (c, p, actor) => service.unlock(c, { id: p.transit_order_id, reason: p.reason, actor }),
+      schema: validator.schemas.aiUnlock,
+      permission: { module: "MOD-30", action: "edit" },
+      confirm: true,
+      describe: "Open an approved transit order again so it can be corrected, with a reason. It goes back to a draft and keeps its number; its approval, our signature and the client's signing link are withdrawn, so it is approved, signed and sent again. Refused once the client has signed.",
     },
     {
       key: "send_transit_order",

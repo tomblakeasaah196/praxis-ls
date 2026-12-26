@@ -20,6 +20,12 @@
  * is why it is settled before the number exists and the signature is written
  * after it does.
  *
+ * ── WHEN THE PAPER IS OPENED AGAIN ──────────────────────────────────────────
+ *
+ * `withdraw` takes our signature off and closes the link the client was sent: a
+ * signature speaks for the paper it was put on, and that paper is changing. A
+ * copy printed before then verifies as replaced, never as a broken link.
+ *
  * ── WHEN THE SIGNATURE CANNOT BE WRITTEN ────────────────────────────────────
  *
  * The approval stands and the paper says it still waits for our signature: an
@@ -43,12 +49,19 @@ const { logger } = require("../../../config/logger");
 const engine = () => require("../../vault/document_signature/document_signature.service");
 const proofs = () => require("../../vault/document_signature/signing-proof.service");
 const presets = () => require("../../../services/signatures/presets");
+const requests = () => require("../../vault/signature_request/signature_request.service");
 const { isolated } = require("../../hr/payroll/payslip.seal");
 
 /** The reason printed on the signature: approving is why it is there. */
 const REASON = "APPROVED_DISPATCH";
 /** The one way of signing that is not a signature on screen. */
 const ON_PAPER = "PRINT_SIGN";
+
+/** What a signature taken back says to whoever verifies an old copy. The reason
+ *  the paper was opened again is ours, and is not said there. */
+const REPLACED = "The document was corrected after it was signed. A new version replaces it.";
+/** A signing request that can still be answered, or that a change left behind. */
+const OPEN_REQUEST = new Set(["DRAFT", "SENT", "PARTIALLY_SIGNED", "AMENDED"]);
 
 /** What a page shows of one signature. */
 const shown = (s) => (s ? { name: s.signer_name, title: s.signer_role || null, signed_at: s.signed_at } : null);
@@ -136,7 +149,15 @@ function paperSignature({ docType, prefix }) {
     }
   }
 
-  return { awaited, confirm, read, seal, used };
+  /** The paper is opened again: our signature and the client's link stop speaking for it. */
+  async function withdraw(client, { id, actor = {} }) {
+    await engine().supersedeAll(client, { entityRef: ref(id), actor, reason: REPLACED });
+    for (const r of await requests().list(client, { entityRef: ref(id) })) {
+      if (OPEN_REQUEST.has(r.status)) await requests().voidRequest(client, { id: r.request_id, reason: REPLACED, actor });
+    }
+  }
+
+  return { awaited, confirm, read, seal, used, withdraw };
 }
 
-module.exports = { paperSignature, REASON };
+module.exports = { paperSignature, OPEN_REQUEST, REASON };

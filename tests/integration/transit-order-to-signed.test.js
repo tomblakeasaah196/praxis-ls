@@ -24,6 +24,8 @@ const signingProof = require("../../src/modules/vault/document_signature/signing
 const signatures = require("../../src/modules/vault/document_signature/document_signature.service");
 const templates = require("../../src/modules/documents/template/template.service");
 const notifications = require("../../src/modules/notification/notification.service");
+const requests = require("../../src/modules/vault/signature_request/signature_request.service");
+const declined = require("../../src/orchestration/handlers/signature-declined-tell-sender");
 const chains = require("./helpers/approval-chain");
 
 const tag = crypto.randomBytes(3).toString("hex").toUpperCase();
@@ -108,5 +110,54 @@ d("a transit order is approved, numbered and signed in one move", () => {
     const printed = html.toLowerCase();
     const missing = [ready.ref, `Boss ${tag}`, "General Manager"].filter((t) => !printed.includes(t.toLowerCase()));
     expect(missing).toEqual([]);
+  });
+
+  /** "Correct and resend": the client says no, and it comes back under its number. */
+  test("refused by the client, it is told, opened, corrected and approved again", async () => {
+    const order = await draft();
+    const id = order.transit_order_id;
+    await orders.submitForApproval(c, { id, actor: person.ops });
+    await approve(order, PASSWORD);
+    const { ref: number } = await orders.get(c, id);
+    // Asked to sign online, and declined, as the signing page writes it.
+    const { request_id: requestId } = await one(
+      `INSERT INTO signature_request (entity_ref, doc_type, status, content_hash, allowed_presets, created_by)
+       VALUES ($1, 'TRANSIT_ORDER', 'SENT', 'h', ARRAY['TYPED'], $2) RETURNING request_id`,
+      [ref(order), person.ops.user_id],
+    );
+    const { party_id: partyId } = await one(
+      `INSERT INTO signature_party (request_id, sequence_no, party_kind, source, full_name, email, allowed_presets, status)
+       VALUES ($1, 1, 'COUNTERPARTY', 'ON_FILE', 'Awa Test', $2, ARRAY['TYPED'], 'SENT') RETURNING party_id`,
+      [requestId, `client.${tag}@example.test`],
+    );
+    await requests.decline(c, {
+      request: await one("SELECT * FROM signature_request WHERE request_id = $1", [requestId]),
+      party: await one("SELECT * FROM signature_party WHERE party_id = $1", [partyId]),
+      reason: "The declared value is wrong",
+    });
+    expect((await orders.get(c, id)).client_refusal).toMatchObject({ name: "Awa Test", reason: "The declared value is wrong" });
+
+    // The one who asked is told, once.
+    const event = await one("SELECT entity_ref, payload FROM event_log WHERE event_type_key = 'document_signature.declined' AND entity_ref = $1", [ref(order)]);
+    notifications.notify.mockClear();
+    expect(await declined.run(c, event)).toEqual({ told: 1 });
+    expect(await declined.run(c, event)).toEqual({ skipped: "told already" });
+    expect(notifications.notify).toHaveBeenCalledTimes(1);
+    expect(notifications.notify.mock.calls[0][1]).toMatchObject({ userId: person.ops.user_id, eventTypeKey: "transit_order.refused" });
+
+    // Opened again: same number, no approval, and our first signature is replaced.
+    await expect(orders.update(c, { id, patch: { declared_value: 900 }, actor: person.ops })).rejects.toMatchObject({ code: "LOCKED" });
+    expect(await orders.unlock(c, { id, reason: "The declared value is wrong", actor: person.ops })).toMatchObject({
+      status: "DRAFT", ref: number, approval_state: null, our_signature: null, client_refusal: null, unlock_reason: "The declared value is wrong",
+    });
+    await orders.update(c, { id, patch: { declared_value: 900 }, lines: [{ label: "Pump parts", packages: 3, value_amount: 900 }], actor: person.ops });
+    await orders.submitForApproval(c, { id, actor: person.ops });
+    await approve(order, PASSWORD);
+    const again = await orders.get(c, id);
+    expect(again).toMatchObject({ status: "ISSUED", ref: number, client_refusal: null, our_signature: { name: `Boss ${tag}` } });
+    expect(Number(again.declared_value)).toBe(900);
+    const seals = await signatures.listByRef(c, ref(order));
+    expect(seals.filter((s) => s.status === "VALID")).toHaveLength(1);
+    expect(seals).toHaveLength(2);
   });
 });

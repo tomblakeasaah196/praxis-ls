@@ -1559,6 +1559,7 @@
         "submit_transit_order_for_approval",
         "withdraw_transit_order_approval",
         "issue_transit_order",
+        "unlock_transit_order",
         "send_transit_order",
         "lodge_transit_order"
       ],
