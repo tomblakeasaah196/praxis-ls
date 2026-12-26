@@ -20,6 +20,8 @@ const SRC = join(__dirname, "..");
 
 function sources(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
+    // `__scaffold_check__` is the trial screen new-screen.test.ts writes and deletes while this may run.
+    if (name.startsWith("__")) continue;
     const p = join(dir, name);
     if (statSync(p).isDirectory()) sources(p, out);
     else if (/\.(tsx?|css)$/.test(p) && !/\.test\.tsx?$/.test(p)) out.push(p);

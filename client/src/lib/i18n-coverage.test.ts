@@ -56,6 +56,8 @@ const FR = fr.strings as Record<string, string>;
 function sources(at: string): string[] {
   if (!fs.statSync(at).isDirectory()) return [at];
   return fs.readdirSync(at).flatMap((name) => {
+    // `__scaffold_check__` is the trial screen new-screen.test.ts writes and deletes while this may run.
+    if (name.startsWith("__")) return [];
     const p = path.join(at, name);
     if (fs.statSync(p).isDirectory()) return sources(p);
     return /\.tsx?$/.test(name) && !/\.test\./.test(name) ? [p] : [];

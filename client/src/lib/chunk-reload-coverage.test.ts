@@ -23,6 +23,8 @@ const SRC = path.resolve(__dirname, "..");
 
 function sourceFiles(dir: string, out: string[] = []): string[] {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    // `__scaffold_check__` is the trial screen new-screen.test.ts writes and deletes while this may run.
+    if (e.name.startsWith("__")) continue;
     const p = path.join(dir, e.name);
     if (e.isDirectory()) sourceFiles(p, out);
     else if (/\.tsx?$/.test(e.name) && !/\.test\.tsx?$/.test(e.name)) out.push(p);

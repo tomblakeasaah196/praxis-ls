@@ -87,6 +87,8 @@ describe("what floats above windows", () => {
   const SRC = path.resolve(__dirname, "..");
   const files = (dir: string): string[] =>
     fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+      // `__scaffold_check__` is the trial screen new-screen.test.ts writes and deletes while this may run.
+      if (e.name.startsWith("__")) return [];
       const full = path.join(dir, e.name);
       if (e.isDirectory()) return files(full);
       return /\.tsx$/.test(e.name) && !/\.test\.tsx$/.test(e.name) ? [full] : [];
