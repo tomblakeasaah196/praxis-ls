@@ -95,10 +95,10 @@ const reminderSample = {
 const authorisationSample = {
   number: "AUT-2026-0001", date: "2026-09-27", bank_name: "Banque Exemple", branch: "Agence Akwa, Douala",
   account_label: "Compte courant principal", account_number: "10005 00001 01234567801 45", iban: "CM21 10005 00001 01234567801 45", swift_bic: "EXMPCMCX", currency: "XAF",
-  holder: "Société Exemple SARL",
+  holder: "Exemple Logistique SARL",
   signatories: [
-    { full_name: "Prénom Nom", role_title: "Gérant", rule_type: "SINGLE_SIGNATURE", limit_amount: null, currency: "XAF", effective_from: "2026-01-01" },
-    { full_name: "Autre Nom", role_title: "Directrice financière", rule_type: "JOINT_REQUIRED", limit_amount: 25000000, currency: "XAF", effective_from: "2026-03-15" },
+    { full_name: samples.PERSON, role_title: "Gérant", rule_type: "SINGLE_SIGNATURE", limit_amount: null, currency: "XAF", effective_from: "2026-01-01" },
+    { full_name: samples.COLLEAGUE, role_title: "Directrice financière", rule_type: "JOINT_REQUIRED", limit_amount: 25000000, currency: "XAF", effective_from: "2026-03-15" },
   ],
 };
 

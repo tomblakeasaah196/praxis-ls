@@ -309,7 +309,7 @@ const staff = (name, number, gross, base) => {
   const row = { employee_name: name, cnps_number: number, gross, cnps_base: base, employee_pension: part(0.042), employer_pension: part(0.042), employer_family: part(0.07), employer_injury: part(0.0175) };
   return { ...row, total_cnps: row.employee_pension + row.employer_pension + row.employer_family + row.employer_injury };
 };
-const STAFF = [staff("Prénom Nom", "000-1111111-2", 850000, 750000), staff("Autre Nom", "000-3333333-4", 620000, 620000)];
+const STAFF = [staff(samples.PERSON, "000-1111111-2", 850000, 750000), staff(samples.COLLEAGUE, "000-3333333-4", 620000, 620000)];
 const cnpsTotals = Object.fromEntries(["gross", "cnps_base", "employee_pension", "employer_pension", "employer_family", "employer_injury"].map((key) => [key, sum(STAFF, key)]));
 
 /** [docType, title, producer, build, sample]: what the registry lists. */
@@ -331,7 +331,7 @@ const REPORTS = [
     reminders: [{ doc_number: "FAC-2026-0001", client_name: samples.CLIENT.name, outstanding: 1607900, days_overdue: 42, level: 2 }, { doc_number: "FAC-2026-0014", client_name: "Exemple Négoce SA", outstanding: 480000, days_overdue: 12, level: 1 }],
   }],
   ["dossier_360", L("Synthèse du dossier d'opérations", "Operations File Summary"), "vault/report", fileSheet, {
-    dossier: { ref: "OPS-2026-0001", status: "IN_PROGRESS", client_name: samples.CLIENT.name, service_name_fr: "Fret maritime import", service_name_en: "Sea Freight Import", pol: "Shanghai", pod: "Kribi", eta: "2026-08-14", in_charge_name: "Prénom Nom", milestone_total: 8, milestone_done: 3 },
+    dossier: { ref: "OPS-2026-0001", status: "IN_PROGRESS", client_name: samples.CLIENT.name, service_name_fr: "Fret maritime import", service_name_en: "Sea Freight Import", pol: "Shanghai", pod: "Kribi", eta: "2026-08-14", in_charge_name: samples.PERSON, milestone_total: 8, milestone_done: 3 },
     money: { service_ht: 1200000, disbursement_total: 407900, vat_total: 231000, billed_ttc: 1838900, planned_cost: 950000, actual_cost: 987900, dossier_margin: 620000, margin_percent: 38.56 },
   }],
   ["cash_position", L("Position de trésorerie", "Cash Position"), "vault/report", cashPosition, { period: { to: "2026-07-31" }, accounts: [{ account_code: "521100", balance: 4200000 }, { account_code: "552100", balance: 300000 }, { account_code: "571100", balance: 700000 }], total_cash: 5200000 }],

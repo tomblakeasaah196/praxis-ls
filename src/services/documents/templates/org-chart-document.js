@@ -123,7 +123,7 @@ const sampleData = {
     { scope_id: "d-fin", code: "FIN", name: "Finance", parent_scope_id: "d-hq", head_employee_id: null, headcount: 1 },
   ],
   people: [
-    { employee_id: "p-1", full_name: "Amina Ndongo", job_title: "Managing Director", scope_id: "d-hq", reports_to: null },
+    { employee_id: "p-1", full_name: "Samuel Ndongo", job_title: "Managing Director", scope_id: "d-hq", reports_to: null },
     { employee_id: "p-2", full_name: "Paul Ebogo", job_title: "Operations Manager", scope_id: "d-ops", reports_to: "p-1" },
     { employee_id: "p-3", full_name: "Brice Tchana", job_title: "Driver", scope_id: "d-ops", reports_to: "p-2" },
     { employee_id: "p-4", full_name: "Claire Mbarga", job_title: "Accountant", scope_id: "d-fin", reports_to: "p-1" },

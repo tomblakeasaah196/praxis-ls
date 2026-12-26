@@ -16,6 +16,7 @@ const { computeTotals: invoiceTotals } = require("../../../services/accounting/i
 const settings = require("../../security/setting/setting.service");
 const registry = require("../../../services/documents/templates/registry");
 const documentFacts = require("../../../services/documents/templates/document-facts");
+const { sampleIn } = require("../../../services/documents/templates/sample-language");
 const kit = require("../../../services/documents/templates/kit");
 const pdf = require("../../../services/pdf.service");
 const { renderCached } = require("../../../services/pdf-cache");
@@ -2129,7 +2130,10 @@ async function preview(client, { docType, entityId, recordId, config, origin = n
       signedRef = `${docType.toLowerCase()}:${recordId}`;
     }
   }
-  const { cfg, entity } = await resolveCfg(client, docType, ent, config, { language, recordLanguage: recordLanguageFor(docType, data), readerLanguage: readerLanguageFor(docType, data), sheetLanguage: sheetLanguageFor(docType, data) });
+  // A sample has no language of its own: it is read in the preview's.
+  const example = data === tpl.sampleData;
+  const { cfg, entity } = await resolveCfg(client, docType, ent, config, { language, recordLanguage: example ? null : recordLanguageFor(docType, data), readerLanguage: readerLanguageFor(docType, data), sheetLanguage: sheetLanguageFor(docType, data) });
+  if (example) data = sampleIn(data, cfg.language);
   // G2, as `documentSheet` below: a TEST record is marked TEST SANDBOX when it prints,
   // so its preview is too.
   if (real) cfg.watermark = kit.watermarkFor(client, cfg.watermark);
@@ -2190,11 +2194,12 @@ async function documentSheet(client, { docType, entityId, recordId, origin = nul
   // A record that does not load is an error, never a sample stored under its
   // ref (DT-09).
   if (recordId && !rec) throw new AppError("NOT_FOUND", `No ${docType} ${recordId}`, 404);
-  const data = rec ? rec.data : tpl.sampleData;
+  let data = rec ? rec.data : tpl.sampleData;
   // The record's own entity first (DT-01): the stored copy, and the signatures'
   // artifact hash written from it, must be of the document as issued.
   const ent = (rec && rec.entity_id) || entityId;
-  const { cfg, entity } = await resolveCfg(client, docType, ent, null, { language, recordLanguage: recordLanguageFor(docType, data), readerLanguage: readerLanguageFor(docType, data), sheetLanguage: sheetLanguageFor(docType, data) });
+  const { cfg, entity } = await resolveCfg(client, docType, ent, null, { language, recordLanguage: rec ? recordLanguageFor(docType, data) : null, readerLanguage: readerLanguageFor(docType, data), sheetLanguage: sheetLanguageFor(docType, data) });
+  if (!rec) data = sampleIn(data, cfg.language);
   const entityRef = `${docType.toLowerCase()}:${recordId || "adhoc"}`;
   // G2 — sandbox renders are watermarked TEST SANDBOX regardless of config.
   cfg.watermark = rec ? kit.watermarkFor(client, cfg.watermark) : SAMPLE_MARK;

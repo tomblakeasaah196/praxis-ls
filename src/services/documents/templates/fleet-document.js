@@ -69,7 +69,7 @@ const workOrder = p.paper(L("Ordre de réparation", "Work Order"), (d, cfg) => {
 /* ── what the Studio shows a company that has none yet ─────────────────────── */
 
 const tripSample = {
-  number: "FR-2026-0033", date: "2026-07-27", returned_on: "2026-07-28", vehicle: "LT-0000-AA", driver: "Prénom Nom", client: samples.CLIENT.name, file_ref: "OPS-2026-0001",
+  number: "FR-2026-0033", date: "2026-07-27", returned_on: "2026-07-28", vehicle: "LT-0000-AA", driver: samples.PERSON, client: samples.CLIENT.name, file_ref: "OPS-2026-0001",
   origin: "Port de Douala", destination: "Yaoundé", odometer_out: 128450, odometer_in: 128712, distance: 262, currency: "XAF",
 };
 const workSample = {

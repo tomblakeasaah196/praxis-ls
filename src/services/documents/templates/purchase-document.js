@@ -137,7 +137,7 @@ const billSample = {
   lines: LINES, currency: "XAF", totals: { service_ht: 1080000, vat_total: 207900, wht_total: 23760, total_ttc: 1287900, net_payable: 1264140 }, amount_in_words: 1264140,
 };
 const requestSample = {
-  number: "DA-2026-0014", date: "2026-07-27", department: "Opérations", party: { name: "Prénom Nom", lines: ["Opérations"] }, requester_name: "Prénom Nom", requester_title: "Chef de quai",
+  number: "DA-2026-0014", date: "2026-07-27", department: "Opérations", party: { name: samples.PERSON, lines: ["Opérations"] }, requester_name: samples.PERSON, requester_title: "Chef de quai",
   lines: LINES.map(({ tax: _tax, ...l }) => l), totals: { total_ttc: 1080000 }, reason: "Remplacement avant la haute saison", currency: "XAF",
 };
 

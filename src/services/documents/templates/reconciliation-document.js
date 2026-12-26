@@ -87,7 +87,7 @@ const sampleData = {
     { question: L("Le budget a-t-il été tenu ?", "Did we execute to plan?"), answer: L("Oui, 88 000 XAF de moins que le budget.", "Yes, 88 000 XAF under the budget.") },
     { question: L("L'argent décaissé est-il justifié ?", "Is the cash accounted for?"), answer: L("Oui : ce qui n'a pas été dépensé a été rendu.", "Yes: what was not spent was handed back.") },
   ],
-  prepared_by_name: "Prénom Nom", prepared_at: "2026-07-30", settled_by_name: "Prénom Nom", settled_at: "2026-07-31",
+  prepared_by_name: samples.PERSON, prepared_at: "2026-07-30", settled_by_name: samples.PERSON, settled_at: "2026-07-31",
 };
 
 module.exports = { statement, sampleData };

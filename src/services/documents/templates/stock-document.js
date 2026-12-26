@@ -78,14 +78,14 @@ const countSheet = p.paper(L("Feuille d'inventaire", "Count Sheet"), (d, cfg) =>
 const LINES = [{ item: "Ciment, sacs de 50 kg", ordered: 500, received: 500, condition: "Bon" }, { item: "Palettes en bois", ordered: 24, received: 22, condition: "2 endommagées" }];
 const goodsReceivedSample = {
   number: "BR-2026-0044", date: "2026-07-27", po_ref: "BC-2026-0031", supplier_invoice_ref: "INV-9921", supplier: samples.SUPPLIER.name, supplier_lines: samples.SUPPLIER.lines,
-  lines: LINES, note: "Deux palettes à remplacer à la prochaine livraison.", received_by_name: "Prénom Nom", received_by_title: "Magasinier", currency: "XAF",
+  lines: LINES, note: "Deux palettes à remplacer à la prochaine livraison.", received_by_name: samples.PERSON, received_by_title: "Magasinier", currency: "XAF",
 };
 const warehouseSample = {
   number: "RE-2026-0012", date: "2026-07-27", po_ref: "BC-2026-0031", file_ref: "OPS-2026-0001", client: samples.CLIENT.name, supplier: samples.SUPPLIER.name,
   qa_status: "PASSED", location: "Zone A", lines: LINES, currency: "XAF",
 };
 const countSample = {
-  number: "INV-2026-0009", date: "2026-07-27", location: "Zone A", counted_by: "Prénom Nom",
+  number: "INV-2026-0009", date: "2026-07-27", location: "Zone A", counted_by: samples.PERSON,
   lines: [{ item: "Ciment, sacs de 50 kg", expected: 500, counted: 498 }, { item: "Palettes en bois", expected: 40, counted: 40 }], currency: "XAF",
 };
 

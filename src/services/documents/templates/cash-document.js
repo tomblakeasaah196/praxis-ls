@@ -233,7 +233,7 @@ const requestSample = {
   number: "DF-2026-0007", date: "2026-07-27", status: "PARTIALLY_DISBURSED", status_words: { fr: "Partiellement payée", en: "Part paid" },
   dossier_ref: "OPS-2026-0001", costing_ref: "CST-2026-0012", costing_revision: 2, category: "OPS", amount: 2848000, method: "BANK",
   method_details: { bank_name: "Example Bank", account_number: "00012 98765432101 77", account_name: samples.SUPPLIER.name },
-  requisitioner: { name: "Prénom Nom", staff_no: "EMP-137", department: "Opérations", job_title: "Chef de quai" }, party: { name: "Prénom Nom", lines: [] },
+  requisitioner: { name: samples.PERSON, staff_no: "EMP-137", department: "Opérations", job_title: "Chef de quai" }, party: { name: samples.PERSON, lines: [] },
   lines: [claimed("Frais portuaires", 150000, true), claimed("Droits de douane", 2500000, true), claimed("Manutention au terminal", 198000, false)],
   totals: { subtotal: 2848000, vat_total: 0, total_payable: 2848000 },
   payments: [{ no: 1, paid_on: "2026-07-28", amount: 1000000, balance: 1848000, received_at: "2026-07-28", received_ack_kind: "IN_APP" }],
@@ -244,12 +244,12 @@ const receiptSample = {
   number: "DF-2026-0007 / R1", instalment_no: 1, instalment_count: 2, date: "2026-07-28", request_number: "DF-2026-0007", request_approved_at: "2026-07-27",
   dossier_ref: "OPS-2026-0001", amount: 1000000, request_total: 2848000, paid_to_date: 1000000, balance: 1848000, amount_in_words: 1000000, method: "CASH",
   treasury_account: "Caisse principale", beneficiary: samples.SUPPLIER.name, memo: "Première tranche, droits de douane",
-  party: { name: "Prénom Nom", lines: ["EMP-137", "Chef de quai"] }, paid_by_name: "Prénom Nom", paid_by_title: "Caissier", seals: [], currency: "XAF",
+  party: { name: samples.PERSON, lines: ["EMP-137", "Chef de quai"] }, paid_by_name: samples.PERSON, paid_by_title: "Caissier", seals: [], currency: "XAF",
 };
 const advanceSample = {
   number: "RG-2026-0004", date: "2026-07-27", due_on: "2026-08-10", amount: 1000000, justified: 640000, returned: 0, left: 360000, purpose: "Menues dépenses de quai",
   dossier_ref: "OPS-2026-0001", request_number: "DF-2026-0009", treasury_account: "Caisse principale",
-  party: { name: "Prénom Nom", lines: ["EMP-137", "Chef de quai"] }, currency: "XAF",
+  party: { name: samples.PERSON, lines: ["EMP-137", "Chef de quai"] }, currency: "XAF",
 };
 
 module.exports = { cashRequest, cashReceipt, cashAdvance, requestSample, receiptSample, advanceSample };
