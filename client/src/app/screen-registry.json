@@ -1807,6 +1807,8 @@
       "actions": [
         "list_extra_charge_simulations",
         "get_extra_charge_simulation",
+        "get_file_extra_charges",
+        "list_extra_charge_rates",
         "create_extra_charge_simulation"
       ],
       "title_fr": "Simulation de charges additionnelles",
