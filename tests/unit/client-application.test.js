@@ -135,8 +135,8 @@ describe("the words the applicant signs", () => {
 
   test("the SEPA mandate signed with the form names the creditor and its ID, in each language", () => {
     for (const lang of shared.LANGUAGES) {
-      const t = service.sepaMandateText("Smart Logistics & Services UG", "DE98ZZZ09999999999", lang);
-      expect(t).toContain("Smart Logistics & Services UG");
+      const t = service.sepaMandateText("Exemple Logistik & Services UG", "DE98ZZZ09999999999", lang);
+      expect(t).toContain("Exemple Logistik & Services UG");
       expect(t).toContain("DE98ZZZ09999999999");
     }
   });
@@ -174,7 +174,7 @@ describe("the client it makes", () => {
 
 describe("what the signature covers", () => {
   const app = (a, extra = {}) => ({
-    ref: "AO-2026-0001", revision: 1, language: "fr", supplier_name: "Smart Logistics & Services UG",
+    ref: "AO-2026-0001", revision: 1, language: "fr", supplier_name: "Exemple Logistik & Services UG",
     declaration_text: "Le signataire certifie.", payment_note_text: "Note.", answers: a, created_at: "2026-12-18", ...extra,
   });
   const a = shared.normalizeAnswers(parse(answers()).data);
@@ -202,7 +202,7 @@ describe("what the signature covers", () => {
 });
 
 describe("the sheet", () => {
-  const entity = { legal_name: "Smart Logistics & Services UG", address_lines: ["Rheingoldstrasse"], identifiers: [] };
+  const entity = { legal_name: "Exemple Logistik & Services UG", address_lines: ["Rheingoldstrasse"], identifiers: [] };
   test("a German application prints in German alone", () => {
     const html = accountOpening.build({ ...accountOpening.sampleData, language: "de" }, k.mergeCfg({}, { language: "en" }), entity, null);
     expect(html).toContain("Kundenstammdatenblatt");
@@ -259,12 +259,12 @@ describe("the emails", () => {
 describe("the invitation staff send", () => {
   test("carries the link in each language, escaped, with no dash, ready for the composer", () => {
     for (const language of shared.LANGUAGES) {
-      const out = mail.shareEmail({ supplier: "Smart & Co", url: "https://smartls.example/open-account/abc", language });
+      const out = mail.shareEmail({ supplier: "Example & Co", url: "https://company.example/open-account/abc", language });
       expect(out.language).toBe(language);
-      expect(out.subject).toContain("Smart & Co");
-      expect(out.html).toContain('<a href="https://smartls.example/open-account/abc">');
-      expect(out.html).toContain("Smart &amp; Co");
-      expect(out.text).toContain("https://smartls.example/open-account/abc");
+      expect(out.subject).toContain("Example & Co");
+      expect(out.html).toContain('<a href="https://company.example/open-account/abc">');
+      expect(out.html).toContain("Example &amp; Co");
+      expect(out.text).toContain("https://company.example/open-account/abc");
       expect(`${out.subject}${out.text}`).not.toMatch(/\u2014|\u2013|--/);
     }
   });
@@ -281,9 +281,9 @@ describe("the printed sheet's letterhead", () => {
   test("a register number typed with its kind is not prefixed again, and a German one carries its court", () => {
     const ids = lh.identifiers({}, [
       { kind: "HRB", number: "HRB 746268", issuing_authority: "Registergericht Mannheim" },
-      { kind: "RCCM", number: "RC/DLA/2021/B/2060", issuing_authority: "Tribunal de Douala" },
+      { kind: "RCCM", number: "RC/DLA/2019/B/1234", issuing_authority: "Tribunal de Douala" },
     ]);
-    expect(lh.identifierText(ids)).toEqual(["HRB 746268, Registergericht Mannheim · RCCM: RC/DLA/2021/B/2060"]);
+    expect(lh.identifierText(ids)).toEqual(["HRB 746268, Registergericht Mannheim · RCCM: RC/DLA/2019/B/1234"]);
   });
 
   test("only a kind that is really typed in the number is left out: any other keeps its label", () => {

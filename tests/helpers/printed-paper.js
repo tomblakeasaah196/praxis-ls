@@ -74,7 +74,7 @@ const box = (html, label) => (boxes(html).find((b) => b.label === label) || {}).
 const summary = (html) => sums(html).flatMap(boxes).map((b) => [b.label, b.value]);
 
 /** The names over the places where people sign. */
-const signers = (html) => [...html.matchAll(/<div class="hd"[^>]*>([\s\S]*?)<\/div>/g)].map((m) => text(m[1]));
+const signers = (html) => [...html.matchAll(/<div class="sb"[^>]*><div class="hd"[^>]*>([\s\S]*?)<\/div>/g)].map((m) => text(m[1]));
 
 /** Amounts added up, without the dust binary leaves on cents. */
 const add = (amounts) => Math.round(amounts.reduce((n, v) => n + (v || 0), 0) * 100) / 100;

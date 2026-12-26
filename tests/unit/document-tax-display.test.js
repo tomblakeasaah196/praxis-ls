@@ -155,7 +155,7 @@ describe("the amounts", () => {
 
 test("the signed record does not move: the true rate and the amount travel beside what is hashed", () => {
   const doc = (lines) => ({
-    number: "Q-1", date: "2026-09-27", valid_until: "2026-10-27", currency: "XAF", party: { name: "CIMENCAM", lines: [] }, lines,
+    number: "Q-1", date: "2026-09-27", valid_until: "2026-10-27", currency: "XAF", party: { name: "Exemple Trading", lines: [] }, lines,
     totals: { service_ht: 100000, vat_total: 0, total_ttc: 150000 },
   });
   const signed = [

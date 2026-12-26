@@ -42,6 +42,7 @@
 
 const k = require("./kit");
 const s = require("./sheet");
+const { CLIENT, BL } = require("./sample-records");
 
 const { L, has } = s;
 const TITLE = L("Bon de livraison", "Delivery Note");
@@ -203,16 +204,16 @@ function build(data, cfg, entity, verify) {
 const sampleData = {
   number: "DN-2026-0052", date: "2026-07-27", delivery_date: "2026-07-28", dossier_ref: "SFI-2026-0044",
   status: "DELIVERED",
-  party: { name: "CIMENCAM SA", lines: ["Entrepôt client, Bonabéri", "Douala", "Mme Ngo Bassa, +237 600 000 001"] },
-  client_name: "CIMENCAM SA",
-  transport_ref: "MEDUDL4471820", transport_ref_label: L("Connaissement (BL)", "Bill of Lading"),
+  party: { name: CLIENT.name, lines: ["Entrepôt client, Bonabéri", "Douala", "Mme Ngo Bassa, +237 600 000 001"] },
+  client_name: CLIENT.name,
+  transport_ref: BL, transport_ref_label: L("Connaissement (BL)", "Bill of Lading"),
   containerised: true,
   position: { sequence: 2, of_notes: 3, total: 12, delivered: 5, in_transit: 3, outstanding: 4 },
   lines: [{ label: "Cement bags, 50 kg", marks: "03*40'HC", qty: 1440, gross_weight_kg: 72000 }],
   containers: [
-    { container_no: "TCLU1234567", seal_no: "SL889231", container_type: "40'HC", qty: 1 },
-    { container_no: "MSKU7654321", seal_no: "SL889232", container_type: "40'HC", qty: 1 },
-    { container_no: "CMAU4419087", seal_no: "SL889233", container_type: "40'HC", qty: 1, redelivery_reason: "door damaged on the first run" },
+    { container_no: "EXLU1234560", seal_no: "SL889231", container_type: "40'HC", qty: 1 },
+    { container_no: "EXLU7654321", seal_no: "SL889232", container_type: "40'HC", qty: 1 },
+    { container_no: "EXLU4419087", seal_no: "SL889233", container_type: "40'HC", qty: 1, redelivery_reason: "door damaged on the first run" },
   ],
   reservations: "Container 2: door seal damaged, goods intact.",
   received_by_name: "Jean Mballa", received_at: "2026-07-28",

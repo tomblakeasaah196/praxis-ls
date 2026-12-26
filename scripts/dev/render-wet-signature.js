@@ -14,7 +14,7 @@ const barcode = require("../../src/services/signatures/barcode");
   cfg.wet_print = { code, svg: await barcode.generateSvg(code), reprintNo: 1 };
   const html = kit.shell("Wet signature footer", kit.footer({
     legal_name: "Smart Logistics SA", rccm: "RC/DLA/2024/B/0123", niu: "M012345678901Z", address: "Douala",
-  }, cfg, { code: "A4B7K92MXQ1P", qrSvg: "", url: "https://smartls.praxisls.com/v/A4B7K92MXQ1P" }), cfg);
+  }, cfg, { code: "A4B7K92MXQ1P", qrSvg: "", url: "https://demo.praxisls.com/v/A4B7K92MXQ1P" }), cfg);
   const out = path.join(process.cwd(), "tmp", "wet-signature-footer.html");
   await fs.mkdir(path.dirname(out), { recursive: true });
   await fs.writeFile(out, html);

@@ -48,6 +48,7 @@
 const k = require("./kit");
 const s = require("./sheet");
 const { htmlParts } = require("./list-text");
+const { COMPANY } = require("./sample-records");
 
 /** The smallest a contract's text is set, against LETTER: eight points. */
 const FLOOR = 0.89;
@@ -222,7 +223,7 @@ const SAMPLE = {
   party: "Employee",
   party_title: "The Employee",
   parties: {
-    company_name: "Exemple Logistique SARL",
+    company_name: COMPANY,
     company_legal_form: "a private limited company",
     company_rccm: "RC/DLA/2019/B/1234",
     company_niu: "M0123456789A",

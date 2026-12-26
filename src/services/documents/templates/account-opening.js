@@ -5,8 +5,8 @@
  *
  * ── WHAT IT REPLACES ──────────────────────────────────────────────────────
  *
- * Smart LS UG's "Kundenstammdatenblatt (B2B) / Fiche d'ouverture de compte
- * client B2B", section for section: the company and its registrations, the
+ * The paper "Kundenstammdatenblatt (B2B) / Fiche d'ouverture de compte client
+ * B2B" a company sent its new clients, section for section: the company and its registrations, the
  * addresses and contacts, the commercial terms and payment, the papers to
  * attach, the declaration and the signature with the company stamp. Two
  * differences, both the owner's (18/12/2026):
@@ -37,6 +37,7 @@
 "use strict";
 const k = require("./kit");
 const s = require("./sheet");
+const { COMPANY } = require("./sample-records");
 
 /*
  * ── THE COMPANY'S OWN FORM (15750) ────────────────────────────────────────
@@ -302,24 +303,24 @@ function build(d, cfg, entity, verify) {
 }
 
 const sampleData = {
-  number: "AO-2026-0001", revision: 1, language: "en", date: "2026-12-18", supplier: "Smart Logistics & Services UG",
+  number: "AO-2026-0001", revision: 1, language: "en", date: "2026-12-18", supplier: COMPANY,
   company: {
-    legal_name: "Acme Transports SAS", trade_name: "Acme", legal_form: "SAS", country: "FR", country_name: "France",
+    legal_name: "Exemple Transports SAS", trade_name: "Exemple", legal_form: "SAS", country: "FR", country_name: "France",
     address: "12 rue du Port, 13002 Marseille, France", register: "12345678900012", register_authority: "RCS Marseille",
-    tax: "FR12345678901", website: "www.acme.fr", phone: "+33 4 91 00 00 00", email: "contact@acme.fr",
+    tax: "FR12345678901", website: "www.example.com", phone: "+33 4 91 00 00 00", email: "contact@example.com",
     representative: "Claire Martin, Présidente",
   },
   labels: { register: "SIREN or SIRET number", register_authority: "RCS or RNE, and city", tax: "Intra-community VAT number" },
   billing_address: "SAME",
   delivery_address: "Quai 4, 13002 Marseille, France",
-  invoice_email: "factures@acme.fr",
-  accounting: "Paul Petit, +33 4 91 00 00 01, paul@acme.fr",
-  operations: "Lina Roy, lina@acme.fr",
+  invoice_email: "factures@example.com",
+  accounting: "Paul Petit, +33 4 91 00 00 01, paul@example.com",
+  operations: "Lina Roy, lina@example.com",
   services: ["Sea freight", "Customs clearance"],
   notes: "",
-  payment: { method: "TRANSFER", method_other: "", terms_days: 30, iban_display: "FR76 •••• •••• 0189", bic: "BNPAFRPPXXX", bank_name: "BNP Paribas" },
+  payment: { method: "TRANSFER", method_other: "", terms_days: 30, iban_display: "FR76 •••• •••• 0189", bic: "EXMPFRPPXXX", bank_name: "Banque Exemple" },
   payment_note: "Payment terms are agreed after our credit review. For established partners, we are also open to discussing arrangements that support your operations. Any arrangement is confirmed in writing.",
-  signatory: { name: "Claire Martin", role: "Présidente", email: "claire@acme.fr", legal_representative: true },
+  signatory: { name: "Claire Martin", role: "Présidente", email: "claire@example.com", legal_representative: true },
   place: "Marseille", signed_on: "2026-12-18",
   declaration: "The signatory confirms that the information provided is accurate, declares that they are acting as a business for VAT purposes, and accepts the supplier's General Terms and Conditions.",
   documents: [{ kind: "REGISTER_EXTRACT", name: "kbis.pdf" }, { kind: "REPRESENTATIVE_ID", name: "id.pdf" }],

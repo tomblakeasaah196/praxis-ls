@@ -32,22 +32,22 @@ const TPL = registry.get("DELIVERY_NOTE");
 
 /** The entity as the RENDERER receives it — derived lines, not raw columns. */
 const ENTITY = {
-  legal_name: "SMART LOGISTICS AND SERVICES LTD",
-  address_lines: ["1030, Avenue Douala Manga Bell, Bali", "PO Box 5120, Douala, Cameroun"],
+  legal_name: "EXEMPLE LOGISTIQUE SARL",
+  address_lines: ["1000, Avenue des Exemples, Akwa", "PO Box 1000, Douala, Cameroun"],
   identifiers: [
-    { kind: "RCCM", number: "RC/DLA/2021/B/2060" },
-    { kind: "NIU", number: "M042116033580Q" },
+    { kind: "RCCM", number: "RC/DLA/2019/B/1234" },
+    { kind: "NIU", number: "M0123456789A" },
   ],
-  address: "1030, Avenue Douala Manga Bell, Bali\nPO Box 5120, Douala, Cameroun",
+  address: "1000, Avenue des Exemples, Akwa\nPO Box 1000, Douala, Cameroun",
   city: "Douala",
-  rccm: "RC/DLA/2021/B/2060",
-  niu: "M042116033580Q",
-  email: "operations@smartls.cm",
-  phone: "+237 233 420 281",
+  rccm: "RC/DLA/2019/B/1234",
+  niu: "M0123456789A",
+  email: "operations@example.com",
+  phone: "+237 233 000 000",
 };
 
 const VERIFY = {
-  url: "https://smartls.cm/v/A4B7K92MXQ1P",
+  url: "https://example.com/v/A4B7K92MXQ1P",
   code: "A4B7K92MXQ1P",
   qrSvg: '<svg id="verify-qr"></svg>',
 };
@@ -60,7 +60,7 @@ const SEAL = {
   signerRole: "Chef de quai",
   signedAt: "28 juil. 2026, 09:12 WAT",
   method: "Vérifié par code e-mail",
-  docRef: "SLAS-BL-2026-0052",
+  docRef: "DEMO-BL-2026-0052",
   contentHash: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   code: "A4B7K92MXQ1P",
   qrSvg: '<svg id="seal-qr"></svg>',
@@ -72,7 +72,7 @@ const dataWith = (patch = {}) => ({ ...JSON.parse(JSON.stringify(TPL.sampleData)
 /** n numbered boxes, as the picker snapshots them onto a note. */
 const boxes = (n) =>
   Array.from({ length: n }, (_, i) => ({
-    container_no: `TCLU${String(1000000 + i).padStart(7, "0")}`,
+    container_no: `EXLU${String(1000000 + i).padStart(7, "0")}`,
     seal_no: `SL${889000 + i}`,
   }));
 
@@ -200,12 +200,12 @@ describe("the list of containers", () => {
     const html = body(TPL.build(dataWith({ containers: boxes(2) }), cfgFor("fr"), ENTITY, VERIFY));
     const table = html.lastIndexOf('<div class="grow">', html.indexOf("Conteneur<"));
     expect(table).toBeGreaterThan(-1);
-    expect(html.indexOf("TCLU1000001")).toBeGreaterThan(table);
+    expect(html.indexOf("EXLU1000001")).toBeGreaterThan(table);
   });
 
   test("each box is numbered, and a long list is set in two halves", () => {
     const html = body(TPL.build(dataWith({ containers: boxes(31) }), cfgFor("fr"), ENTITY, VERIFY));
-    expect((html.match(/TCLU\d{7}/g) || []).length).toBe(31);
+    expect((html.match(/EXLU10000\d\d/g) || []).length).toBe(31);
     expect(html).toContain('class="s-pair"');
     expect(html).toMatch(/<td class="code">31<\/td>/);
   });
@@ -276,7 +276,7 @@ describe("a file that moves no containers gets no manifest", () => {
     // reconfigured the service type afterwards would shorten a signed document.
     const html = body(TPL.build(dataWith({ containerised: false }), cfgFor("fr"), ENTITY, VERIFY));
     expect(html).toContain("Plomb");
-    expect(html).toContain("TCLU1234567");
+    expect(html).toContain("EXLU1234567");
   });
 });
 
@@ -330,7 +330,7 @@ describe("the signatory box, and the engine behind it", () => {
   test("both boxes print, signed or not", () => {
     const html = body(TPL.build(dataWith({ seals: [] }), cfgFor("fr"), ENTITY, VERIFY));
     expect(html).toContain(`Livré par ${ENTITY.legal_name}`);
-    expect(html).toContain("Reçu par CIMENCAM SA");
+    expect(html).toContain("Reçu par Exemple Trading SARL");
     expect(html).toContain('class="strip"');
   });
 
@@ -462,14 +462,14 @@ describe("re-delivery is distinguished, then explained", () => {
     // A box on another ISSUED note is normal — two notes for one run, or a load
     // split between trucks. Only a DELIVERED note reaches this guard at all.
     expect(rules.assertRedeliveryExplained(
-      [{ dossier_container_unit_id: "u1", container_no: "TCLU1" }],
+      [{ dossier_container_unit_id: "u1", container_no: "EXLU1" }],
       new Map(),
     )).toBe(true);
   });
 
   test("a box already signed for is refused until somebody says why", () => {
     expect(() => rules.assertRedeliveryExplained(
-      [{ dossier_container_unit_id: "u1", container_no: "TCLU1" }],
+      [{ dossier_container_unit_id: "u1", container_no: "EXLU1" }],
       delivered(["u1"]),
     )).toThrow(/already been signed for/);
   });
@@ -479,28 +479,28 @@ describe("re-delivery is distinguished, then explained", () => {
     try {
       rules.assertRedeliveryExplained(
         [
-          { dossier_container_unit_id: "u1", container_no: "TCLU1" },
-          { dossier_container_unit_id: "u2", container_no: "TCLU2" },
+          { dossier_container_unit_id: "u1", container_no: "EXLU1" },
+          { dossier_container_unit_id: "u2", container_no: "EXLU2" },
         ],
         delivered(["u2"]),
       );
       throw new Error("expected a refusal");
     } catch (err) {
       expect(err.code).toBe("ALREADY_DELIVERED");
-      expect(err.details.containers).toEqual({ TCLU2: "already signed for on BL-2026-0007" });
+      expect(err.details.containers).toEqual({ EXLU2: "already signed for on BL-2026-0007" });
     }
   });
 
   test("a reason lets it through, and the reason is what gets printed", () => {
     expect(rules.assertRedeliveryExplained(
-      [{ dossier_container_unit_id: "u1", container_no: "TCLU1", redelivery_reason: "Retour: porte endommagée" }],
+      [{ dossier_container_unit_id: "u1", container_no: "EXLU1", redelivery_reason: "Retour: porte endommagée" }],
       delivered(["u1"]),
     )).toBe(true);
   });
 
   test("a hand-typed box is never accused — it points at nothing on the file", () => {
     expect(rules.assertRedeliveryExplained(
-      [{ container_no: "TCLU9", dossier_container_unit_id: null }],
+      [{ container_no: "EXLU9", dossier_container_unit_id: null }],
       delivered(["u1"]),
     )).toBe(true);
   });

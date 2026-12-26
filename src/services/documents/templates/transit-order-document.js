@@ -42,6 +42,7 @@
 
 const k = require("./kit");
 const s = require("./sheet");
+const { CLIENT, BL } = require("./sample-records");
 
 const { L, has } = s;
 const TITLE = L("Ordre de transit", "Transit Order");
@@ -206,12 +207,12 @@ function build(data, cfg, entity, verify) {
 
 const sampleData = {
   number: "TRO-2026-0019", date: "2026-07-27", direction: "IMPORT", status: "ISSUED",
-  client: "CIMENCAM SA",
-  party: { name: "CIMENCAM SA", lines: [] },
-  client_lines: ["Bonabéri, Douala", "NIU P012345678"],
+  client: CLIENT.name,
+  party: { name: CLIENT.name, lines: [] },
+  client_lines: ["Bonabéri, Douala", CLIENT.lines[0]],
   dossier_ref: "SFI-2026-0044",
-  conveyance: "MSC ARUSHI / 128W", conveyance_label: L("Navire / Voyage", "Vessel / Voyage"),
-  transport_ref: "MEDUDL4471820", transport_ref_label: L("Connaissement (BL)", "Bill of Lading"),
+  conveyance: "Exemple Star / 128W", conveyance_label: L("Navire / Voyage", "Vessel / Voyage"),
+  transport_ref: BL, transport_ref_label: L("Connaissement (BL)", "Bill of Lading"),
   origin: "Antwerp (BEANR)", destination: "Douala (CMDLA)",
   arrival_date: "2026-07-24", departure_date: "2026-07-28",
   place_of_delivery: "Entrepôt client, Bonabéri, Douala",

@@ -861,7 +861,7 @@ function signatureBlock(cfg = {}) {
  * The electronic seal — the visual mark of one signature
  * (doc/SIGNATURE_ENGINEERING_GUIDE.md §3.12).
  *
- * It reads as a sentence, not a form: "For Smart Logistics, approved for
+ * It reads as a sentence, not a form: "For Demo Freight SARL, approved for
  * dispatch, by Jean Mbarga, Commercial Director, on 20 August 2026, verified by
  * email code." Everything below that sentence is a footnote and is typeset as
  * one. An earlier design laid the same facts out as label:value rows of equal

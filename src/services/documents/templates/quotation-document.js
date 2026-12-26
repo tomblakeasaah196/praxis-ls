@@ -58,6 +58,7 @@ const { groupLines, resolveHeading, familyRank } = require("./client-headings");
 const { withVat, amountOf } = require("./vat-amounts");
 const { partsOf, rowsReaching } = require("./printed-amounts");
 const { madeOf } = require("./client-totals");
+const { CLIENT, CLIENT_ADDRESS } = require("./sample-records");
 const { quotation: shared, dictionarySibling } = require("@praxis/shared");
 
 const has = (v) => v !== undefined && v !== null && String(v).trim() !== "";
@@ -299,10 +300,9 @@ function build(data, cfg, entity, verify) {
   }, cfg, entity);
 }
 
-const sampleParty = { name: "CIMENCAM SA", lines: ["Douala, Cameroun", "NIU P012345678"] };
 const sampleData = {
   number: "DEV-2026-0042", date: "2026-07-27", valid_until: "2026-08-27", currency: "XAF",
-  title: "Sea freight and clearance, Douala to N'Djamena", party: sampleParty, payment_terms_days: 30,
+  title: "Sea freight and clearance, Douala to N'Djamena", party: { name: CLIENT.name, lines: [CLIENT_ADDRESS.address, CLIENT.lines[0]] }, payment_terms_days: 30,
   lines: [
     { label: "Sea freight, 40ft container", qty: 2, unit: 450000, tax: 19.25, amount: 900000, client_heading_code: "FREIGHT_CARRIER", client_heading_en: "Freight & Carrier Charges", client_heading_fr: "Fret et Frais du Transporteur", client_heading_sort: 30 },
     { label: "Customs disbursement", qty: 1, unit: 320000, tax: 0, tax_rate: null, amount: 320000, is_disbursement: true, client_heading_code: "CUSTOMS_FORMALITIES", client_heading_en: "Customs Formalities", client_heading_fr: "Formalités Douanières", client_heading_sort: 10 },

@@ -104,7 +104,7 @@ function fakeClient({
       if (/FROM setting WHERE section/.test(sql)) return { rows: setting ? [{ value: setting }] : [] };
       if (/FROM dossier d\s+LEFT JOIN client_master/.test(sql)) return { rows: [{
         dossier_id: DOSSIER, ref: "SBX-2026-0001", title: "Import 40ft", entity_id: UUID(99), client_id: UUID(30),
-        client_name: "CIMENCAM SA", client_niu: "P01", client_rccm: null, service_en: "Sea freight import", service_fr: "Fret maritime import",
+        client_name: "Exemple Trading SARL", client_niu: "P01", client_rccm: null, service_en: "Sea freight import", service_fr: "Fret maritime import",
       }] };
       if (/FROM app_user WHERE user_id = ANY/.test(sql)) return {
         rows: (params[0] || []).filter(Boolean).map((id) => ({ user_id: id, full_name: id === UUID(80) ? "Jean Mballa" : "Alice Ngo" })),

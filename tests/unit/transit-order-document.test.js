@@ -36,23 +36,23 @@ const TPL = registry.get("TRANSIT_ORDER");
  * kept here to prove the fallback still renders for an unmigrated tenant.
  */
 const ENTITY = {
-  legal_name: "SMART LOGISTICS AND SERVICES LTD",
-  address_lines: ["1030, Avenue Douala Manga Bell, Bali", "PO Box 5120, Douala, Cameroun"],
+  legal_name: "EXEMPLE LOGISTIQUE SARL",
+  address_lines: ["1000, Avenue des Exemples, Akwa", "PO Box 1000, Douala, Cameroun"],
   identifiers: [
-    { kind: "RCCM", number: "RC/DLA/2021/B/2060" },
-    { kind: "NIU", number: "M042116033580Q" },
+    { kind: "RCCM", number: "RC/DLA/2019/B/1234" },
+    { kind: "NIU", number: "M0123456789A" },
   ],
-  address: "1030, Avenue Douala Manga Bell, Bali\nPO Box 5120, Douala, Cameroun",
+  address: "1000, Avenue des Exemples, Akwa\nPO Box 1000, Douala, Cameroun",
   city: "Douala",
-  rccm: "RC/DLA/2021/B/2060",
-  niu: "M042116033580Q",
-  email: "operations@smartls.cm",
-  phone: "+237 233 420 281",
-  bank_block: { bank: "AFRILAND FIRST BANK", account: "10005-0006-107018411001-93" },
+  rccm: "RC/DLA/2019/B/1234",
+  niu: "M0123456789A",
+  email: "operations@example.com",
+  phone: "+237 233 000 000",
+  bank_block: { bank: "BANQUE EXEMPLE DOUALA", account: "10005-00001-12345678901-23" },
 };
 
 const VERIFY = {
-  url: "https://smartls.cm/v/A4B7K92MXQ1P",
+  url: "https://example.com/v/A4B7K92MXQ1P",
   code: "A4B7K92MXQ1P",
   qrSvg: '<svg id="verify-qr"></svg>',
 };
@@ -65,7 +65,7 @@ const SEAL = {
   signerRole: "Directeur Commercial",
   signedAt: "27 juil. 2026, 14:35 WAT",
   method: "Vérifié par code e-mail",
-  docRef: "SLAS-TRO-2026-0019",
+  docRef: "DEMO-TRO-2026-0019",
   contentHash: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   code: "A4B7K92MXQ1P",
   qrSvg: '<svg id="seal-qr"></svg>',
@@ -79,7 +79,7 @@ const lines = (n) =>
   Array.from({ length: n }, (_, i) => ({
     marks: `SCC/2026/${40 + i}`,
     packages: String(10 + i),
-    label: "Sacs de ciment CIMENCAM 50kg palettisés, film étirable",
+    label: "Sacs de ciment EXEMPLE 50kg palettisés, film étirable",
     weight: `${2 + i} t`,
     value_amount: 1000000 * (i + 1),
   }));
@@ -352,15 +352,15 @@ describe("the signatory box, and the engine behind it", () => {
   test("both boxes print, signed or not", () => {
     const html = body(TPL.build(dataWith(), cfgFor("fr"), ENTITY, VERIFY));
     expect(html).toContain(`Pour ${ENTITY.legal_name}`);
-    expect(html).toContain("Pour CIMENCAM SA");
+    expect(html).toContain("Pour Exemple Trading SARL");
     expect(html).toContain('class="strip"');
   });
 
   test("each party's seal stands in its own box", () => {
-    const theirs = { ...SEAL, party: "EXTERNAL", signerName: "Awa Ndiaye", forParty: "CIMENCAM SA" };
+    const theirs = { ...SEAL, party: "EXTERNAL", signerName: "Awa Ndiaye", forParty: "Exemple Trading SARL" };
     const html = body(TPL.build(dataWith({ seals: [{ ...SEAL, party: "INTERNAL" }, theirs] }), cfgFor("en"), ENTITY, VERIFY));
     const strip = html.slice(html.indexOf('class="strip"'));
-    const client = strip.indexOf("For CIMENCAM SA");
+    const client = strip.indexOf("For Exemple Trading SARL");
     expect(strip.indexOf("Jean MBARGA")).toBeLessThan(client);
     expect(strip.indexOf("Awa NDIAYE")).toBeGreaterThan(client);
   });
@@ -450,22 +450,22 @@ describe("the letterhead and the foot", () => {
     const foot = html.slice(html.indexOf('class="sfoot"'));
 
     expect(head).toContain(ENTITY.legal_name);
-    expect(head).toContain("1030, Avenue Douala Manga Bell, Bali");
-    expect(head).toContain("PO Box 5120, Douala, Cameroun");
-    expect(head).toContain("+237 233 420 281 · operations@smartls.cm");
+    expect(head).toContain("1000, Avenue des Exemples, Akwa");
+    expect(head).toContain("PO Box 1000, Douala, Cameroun");
+    expect(head).toContain("+237 233 000 000 · operations@example.com");
     expect(head).not.toContain("RCCM");
     expect(head).not.toContain("NIU");
 
     // One line since 14140 (meeting 5): "RCCM: … · NIU: …".
-    expect(foot).toContain("RCCM: RC/DLA/2021/B/2060 · NIU: M042116033580Q");
+    expect(foot).toContain("RCCM: RC/DLA/2019/B/1234 · NIU: M0123456789A");
     expect(foot).not.toContain(ENTITY.legal_name);
-    expect(foot).not.toContain("Avenue Douala Manga Bell");
+    expect(foot).not.toContain("Avenue des Exemples");
   });
 
   test("the address prints as the structured lines the entity holds", () => {
     const html = body(TPL.build(dataWith(), cfgFor("fr"), ENTITY, VERIFY));
-    expect(html).toContain('<div class="ln">1030, Avenue Douala Manga Bell, Bali</div>');
-    expect(html).toContain('<div class="ln">PO Box 5120, Douala, Cameroun</div>');
+    expect(html).toContain('<div class="ln">1000, Avenue des Exemples, Akwa</div>');
+    expect(html).toContain('<div class="ln">PO Box 1000, Douala, Cameroun</div>');
   });
 
   test("an entity with no structured address still prints its legacy column", () => {
@@ -494,24 +494,24 @@ describe("the letterhead and the foot", () => {
   test("an entity with no registration rows falls back to niu and rccm", () => {
     const legacy = { ...ENTITY, identifiers: [] };
     const html = body(TPL.build(dataWith(), cfgFor("fr"), legacy, VERIFY));
-    expect(html).toContain("RCCM: RC/DLA/2021/B/2060 · NIU: M042116033580Q");
+    expect(html).toContain("RCCM: RC/DLA/2019/B/1234 · NIU: M0123456789A");
   });
 
   test("identifiers_inline: false puts each identifier on its own line", () => {
     const html = body(TPL.build(dataWith(), { ...cfgFor("fr"), letterhead_config: { identifiers_inline: false } }, ENTITY, VERIFY));
-    expect(html).toContain('<div class="ln">RCCM RC/DLA/2021/B/2060</div>');
-    expect(html).toContain('<div class="ln">NIU M042116033580Q</div>');
+    expect(html).toContain('<div class="ln">RCCM RC/DLA/2019/B/1234</div>');
+    expect(html).toContain('<div class="ln">NIU M0123456789A</div>');
   });
 
   test("bank details are not printed on an authorisation", () => {
     // They belong on a document somebody is meant to PAY. This one travels
     // through a warehouse, a border post and a customer's filing cabinet.
     const html = body(TPL.build(dataWith(), cfgFor("fr"), ENTITY, VERIFY));
-    expect(html).not.toContain("AFRILAND FIRST BANK");
+    expect(html).not.toContain("BANQUE EXEMPLE DOUALA");
     expect(html).not.toContain("10005-0006");
     // …and the kit can still print them where they belong.
     expect(kit.instrumentFoot(ENTITY, cfgFor("fr"), null, { bank: true }))
-      .toContain("AFRILAND FIRST BANK");
+      .toContain("BANQUE EXEMPLE DOUALA");
   });
 
   test("the logo is drawn when branding has one, the name when it does not", () => {

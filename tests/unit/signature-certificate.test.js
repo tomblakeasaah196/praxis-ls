@@ -49,19 +49,19 @@ const INPUT = {
   parties: [
     {
       sequence_no: 1, party_kind: "ISSUER", source: "ON_FILE", source_ref: "app_user:u1",
-      full_name: "Jean Mbarga", party_role: "Commercial Director", email: "jean@smartls.cm",
+      full_name: "Jean Mbarga", party_role: "Commercial Director", email: "jean@example.com",
       status: "SIGNED", sent_at: null, viewed_at: null, settled_at: new Date("2026-03-03T13:35:00Z"),
     },
     {
       sequence_no: 2, party_kind: "COUNTERPARTY", source: "OVERRIDE",
       override_by_user_name: "Paul Fotso", override_reason: "Their MD is not in our CRM",
-      full_name: "Aïssatou Njoya", party_role: "Procurement Manager", email: "aissatou@cimencam.cm",
+      full_name: "Aïssatou Njoya", party_role: "Procurement Manager", email: "aissatou@example.com",
       status: "SIGNED", sent_at: new Date("2026-03-04T08:00:00Z"), settled_at: new Date("2026-03-11T09:14:02Z"),
     },
   ],
   signatures: [
     {
-      signer_name: "Aïssatou Njoya", signer_role: "Procurement Manager", signer_email: "aissatou@cimencam.cm",
+      signer_name: "Aïssatou Njoya", signer_role: "Procurement Manager", signer_email: "aissatou@example.com",
       party: "EXTERNAL", identity_source: "DECLARED", preset_code: "DRAWN", visual_mark: "DRAWN",
       assurance_level: "AES_OTP", sign_reason: "Goods received",
       signed_at: new Date("2026-03-11T09:14:02Z"), ip: "197.210.44.12",
@@ -72,7 +72,7 @@ const INPUT = {
   ],
   otps: [
     {
-      otp_id: "otp-1", full_name: "Aïssatou Njoya", sequence_no: 2, sent_to: "aissatou@cimencam.cm",
+      otp_id: "otp-1", full_name: "Aïssatou Njoya", sequence_no: 2, sent_to: "aissatou@example.com",
       created_at: new Date("2026-03-11T09:10:00Z"), verified_at: new Date("2026-03-11T09:11:30Z"),
       attempts: 1, resends: 0, content_hash: CONTENT_HASH,
     },
@@ -81,8 +81,8 @@ const INPUT = {
     { action: "document_signature.requested", actor_name_snapshot: "Paul Fotso", created_at: new Date("2026-03-03T12:00:00Z"), request_id: "req-abc" },
     { action: "document_signature.signed", actor_name_snapshot: null, created_at: new Date("2026-03-11T09:14:02Z"), request_id: "req-def" },
   ],
-  entity: { legal_name: "SMART LOGISTICS SARL", rccm: "RC/DLA/2019/B/1234", niu: "M011912345678K", address: "Bonanjo, Douala" },
-  baseUrl: "https://smartls.praxisls.com",
+  entity: { legal_name: "EXEMPLE LOGISTIQUE SARL", rccm: "RC/DLA/2019/B/1234", niu: "M011912345678K", address: "Bonanjo, Douala" },
+  baseUrl: "https://demo.praxisls.com",
 };
 
 describe("§6.7 — every mandated section is present", () => {
@@ -129,7 +129,7 @@ describe("§6.7 — every mandated section is present", () => {
   test("4. the OTP evidence — the part a dispute turns on", async () => {
     const d = await certificate.build(settings(), { ...INPUT, language: "en" });
     const [c] = d.challenges;
-    expect(c.sent_to).toBe("aissatou@cimencam.cm");
+    expect(c.sent_to).toBe("aissatou@example.com");
     expect(c.attempts).toBe(1);
     expect(c.resends).toBe(0);
     expect(c.sent_at.utc).toBeTruthy();
@@ -150,7 +150,7 @@ describe("§6.7 — every mandated section is present", () => {
 
   test("6. how to re-check it, independently", async () => {
     const d = await certificate.build(settings(), { ...INPUT, language: "en" });
-    expect(d.verification.url).toBe("https://smartls.praxisls.com/v/A4B7K92MXQ1P");
+    expect(d.verification.url).toBe("https://demo.praxisls.com/v/A4B7K92MXQ1P");
     expect(d.verification.code).toBe("A4B7-K92M-XQ1P");
     expect(d.verification.instructions).toMatch(/verification page/i);
   });
@@ -214,7 +214,7 @@ describe("§6.9 criterion 9 — the rendered document carries it all", () => {
     expect(body).toContain(ARTIFACT_HASH);
     // The evidence a dispute asks for.
     expect(body).toContain("Their MD is not in our CRM");
-    expect(body).toContain("aissatou@cimencam.cm");
+    expect(body).toContain("aissatou@example.com");
     expect(body).toContain("A4B7-K92M-XQ1P");
   });
 

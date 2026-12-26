@@ -50,14 +50,14 @@ const LOGO = b64('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 96"><
 const STAMP = b64('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 150"><circle cx="120" cy="75" r="70" fill="none" stroke="#1B4FA0" stroke-width="4"/></svg>');
 
 const ENTITY = {
-  legal_name: "SMART LOGISTICS AND SERVICES LTD",
-  address: "1030, Avenue Douala Manga Bell, Bali — PO Box 5120, Douala, Cameroun",
+  legal_name: "EXEMPLE LOGISTIQUE SARL",
+  address: "1000, Avenue des Exemples, Akwa — PO Box 1000, Douala, Cameroun",
   city: "Douala",
-  rccm: "RC/DLA/2021/B/2060",
-  niu: "M042116033580Q",
-  email: "invoicing@smartls.cm",
-  phone: "+237 233 420 281",
-  bank_block: { bank: "AFRILAND FIRST BANK", account: "10005-0006-107018411001-93" },
+  rccm: "RC/DLA/2019/B/1234",
+  niu: "M0123456789A",
+  email: "invoicing@example.com",
+  phone: "+237 233 000 000",
+  bank_block: { bank: "BANQUE EXEMPLE DOUALA", account: "10005-00001-12345678901-23" },
 };
 
 function chromium() {
@@ -77,7 +77,7 @@ async function main() {
   if (!tpl) throw new Error(`no template '${docType}'`);
   const language = process.env.LANG_DOC || "fr";
 
-  const url = "https://smartls.cm/v/A4B7K92MXQ1P";
+  const url = "https://example.com/v/A4B7K92MXQ1P";
   const verify = { url, code: "A4B7K92MXQ1P", qrSvg: await qr.svg(url, { sizeMm: 20 }) };
   const sealQr = await qr.svg(url, { sizeMm: 22 });
 
@@ -115,7 +115,7 @@ async function main() {
     swept = sweep;
     if (sweep === "containers") {
       data.containers = Array.from({ length: n }, (_, i) => ({
-        container_no: `TCLU${String(1000000 + i).padStart(7, "0")}`,
+        container_no: `EXLU${String(1000000 + i).padStart(7, "0")}`,
         seal_no: `SL${889000 + i}`,
       }));
     }
@@ -125,7 +125,7 @@ async function main() {
         ...base,
         marks: `SCC/2026/${40 + i}`,
         packages: String(10 + i),
-        label: "Sacs de ciment CIMENCAM 50kg palettisés, film étirable",
+        label: "Sacs de ciment EXEMPLE 50kg palettisés, film étirable",
         weight: `${2 + i} t`,
         value_amount: 1000000 * (i + 1),
       }));

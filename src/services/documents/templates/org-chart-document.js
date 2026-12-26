@@ -33,7 +33,7 @@ const PEOPLE = L("personnes", "people");
 
 const by = (key) => (a, b) => String(a[key] || "").localeCompare(String(b[key] || ""));
 
-/** Children lists keyed by parent id, every id visited once (a cycle cannot loop the render). */
+/** Children lists keyed by parent id, everybody by name. */
 function forest(rows, idKey, parentKey, sortKey) {
   const kids = new Map();
   const ids = new Set(rows.map((r) => r[idKey]));
@@ -46,18 +46,22 @@ function forest(rows, idKey, parentKey, sortKey) {
   const sorter = by(sortKey);
   roots.sort(sorter);
   for (const list of kids.values()) list.sort(sorter);
-  return { roots, kids };
+  return { roots, kids, rows: [...rows].sort(sorter) };
 }
 
-/** The tree top down, each row with how far down it stands: `visit(row, depth)` gives its lines. */
-function walk({ roots, kids }, idKey, visit) {
+/**
+ * The tree top down, each row with how far down it stands: `visit(row, depth)`
+ * gives its lines. Every row comes once and none is lost: two people recorded as
+ * reporting to each other stand under no root, so the first of them opens one.
+ */
+function walk({ roots, kids, rows }, idKey, visit) {
   const seen = new Set();
   const down = (row, depth) => {
     if (seen.has(row[idKey])) return [];
     seen.add(row[idKey]);
     return [...visit(row, depth), ...(kids.get(row[idKey]) || []).flatMap((kid) => down(kid, depth + 1))];
   };
-  return roots.flatMap((row) => down(row, 0));
+  return [...roots, ...rows].flatMap((row) => down(row, 0));
 }
 
 /** The departments, each over its own people: the head first, then everybody else by name. */

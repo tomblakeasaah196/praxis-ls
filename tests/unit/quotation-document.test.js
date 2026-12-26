@@ -20,7 +20,7 @@ const registry = require("../../src/services/documents/templates/registry");
 const doc = require("../../src/services/documents/templates/quotation-document");
 const rules = require("../../src/modules/commercial/quotation/quotation.rules");
 
-const entity = { legal_name: "Smart Logistics SARL", address: "Douala", niu: "M0123" };
+const entity = { legal_name: "Exemple Logistique SARL", address: "Douala", niu: "M0123" };
 const cfg = (language) => ({ language, show: { signature: true } });
 
 const record = (over = {}) => ({
@@ -30,7 +30,7 @@ const record = (over = {}) => ({
   currency: "XAF",
   title: "Sea freight, Douala to N'Djamena",
   version: 2,
-  party: { name: "CIMENCAM SA", lines: ["NIU P0123"] },
+  party: { name: "Exemple Trading SARL", lines: ["NIU P0123"] },
   payment_terms_days: 30,
   lines: [
     { label: "Ocean freight 40ft", qty: 2, unit: 450000, tax: 19.25, tax_rate: 19.25, amount: 900000, client_heading_code: "FREIGHT", client_heading_en: "Freight", client_heading_fr: "Fret", client_heading_sort: 10 },
@@ -217,7 +217,7 @@ describe("one page (owner, 22/12/2026)", () => {
     const h = build(seven("en", stages["signed by us"]), "en");
     const strip = h.slice(h.lastIndexOf('<div class="strip">'));
     const [ours, theirs] = strip.split('<div class="sb"').slice(1);
-    expect(ours).toContain("For Smart Logistics SARL");
+    expect(ours).toContain("For Exemple Logistique SARL");
     expect(ours).toContain("Awa NDIAYE");
     expect(theirs).toContain("For Société Industrielle des Plantations du Littoral SA");
     expect(theirs).toContain("Name, signature, date and stamp");

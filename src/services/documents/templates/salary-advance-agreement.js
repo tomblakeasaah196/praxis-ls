@@ -55,6 +55,7 @@
 "use strict";
 const k = require("./kit");
 const s = require("./sheet");
+const { COMPANY } = require("./sample-records");
 
 const TITLE = { fr: "Accord d'avance sur salaire", en: "Salary Advance Agreement" };
 
@@ -176,7 +177,7 @@ const SALARY_ADVANCE_AGREEMENT = {
   },
   sampleData: {
     number: "AVS-2026-0001", date: "2026-12-03",
-    employer: "Smart Logistics & Services Ltd", employee: "Jean Mballa", staff_no: "SLAS-137",
+    employer: COMPANY, employee: "Jean Mballa", staff_no: "EMP-0137",
     currency: "XAF", amount: 100000, instalments: 3,
     instalment_amount: 33334, last_instalment_amount: 33332,
     first_period: "2027-01", last_period: "2027-03",

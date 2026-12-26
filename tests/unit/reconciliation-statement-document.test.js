@@ -34,9 +34,9 @@ const { box, boxes, signers } = require("../helpers/printed-paper");
 const TPL = registry.get("RECONCILIATION_STATEMENT");
 
 const ENTITY = {
-  legal_name: "SMART LOGISTICS AND SERVICES LTD",
-  address_lines: ["1030, Avenue Douala Manga Bell, Bali", "PO Box 5120, Douala, Cameroun"],
-  identifiers: [{ kind: "RCCM", number: "RC/DLA/2021/B/2060" }],
+  legal_name: "EXEMPLE LOGISTIQUE SARL",
+  address_lines: ["1000, Avenue des Exemples, Akwa", "PO Box 1000, Douala, Cameroun"],
+  identifiers: [{ kind: "RCCM", number: "RC/DLA/2019/B/1234" }],
   city: "Douala",
 };
 

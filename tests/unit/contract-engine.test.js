@@ -25,6 +25,8 @@ const fields = require("../../src/modules/hr/hr_contract/library/fields");
 const engine = require("../../src/modules/hr/hr_contract/hr_contract.engine");
 const template = require("../../src/services/documents/templates/employment-contract");
 const kit = require("../../src/services/documents/templates/kit");
+const { htmlParts } = require("../../src/services/documents/templates/list-text");
+const paper = require("../helpers/printed-paper");
 
 const NBSP = " ";
 
@@ -36,7 +38,7 @@ function rowOf(kind, lang, extra = {}) {
     kind,
     language: lang,
     status: "DRAFT",
-    doc_number: "SLAS-CTR-2026-0007",
+    doc_number: "CTR-2026-0007",
     job_title: "Sales Representative",
     gross_salary: 250000,
     salary_currency: "XAF",
@@ -51,7 +53,7 @@ function rowOf(kind, lang, extra = {}) {
       reports_to: "Sales Manager",
       objectives: "- Learning the import workflow,\n- Assisting customs clearance.",
       scope: "- Auditing the warehouse,\n- Training the team.",
-      school_name: "ESSEC Douala",
+      school_name: "Example Business School",
       supervisor: "the Operations Manager",
       termination_reason: "End of the fixed term.",
     },
@@ -84,11 +86,11 @@ function ctxOf(row, extra = {}) {
     },
     entity: {
       entity_id: "e-1",
-      legal_name: "SMART LOGISTICS AND SERVICES LTD",
+      legal_name: "EXEMPLE LOGISTIQUE SARL",
       legal_form: "a private limited company",
-      rccm: "RC/DLA/2021/B/2060",
-      niu: "M042116033580Q",
-      address: "Avenue Douala Manga Bell, Douala",
+      rccm: "RC/DLA/2019/B/1234",
+      niu: "M0123456789A",
+      address: "12 rue de l'Exemple, Douala",
       // From Registrations (kind CNPS) and the registered office (EMP-03).
       cnps: "123-4567890-A",
       registered_city: "Douala",
@@ -225,7 +227,7 @@ describe("where a value comes from", () => {
   it("reads the employee file, the company and the settings when nothing was typed", () => {
     const values = fields.resolve(ctxOf(rowOf("EMPLOYMENT", "en")), "en");
     expect(values.employee_name).toMatchObject({ text: "Ada MBARGA", source: "employee" });
-    expect(values.company_name).toMatchObject({ text: "SMART LOGISTICS AND SERVICES LTD", source: "company" });
+    expect(values.company_name).toMatchObject({ text: "EXEMPLE LOGISTIQUE SARL", source: "company" });
     expect(values.company_cnps).toMatchObject({ text: "123-4567890-A", source: "company" });
     expect(values.signing_place).toMatchObject({ text: "Douala", source: "company" });
     expect(values.weekly_hours.source).toBe("default");
@@ -434,7 +436,7 @@ describe("freezing at issue", () => {
     stubContext(row);
     const out = await engine.freeze(db, row);
     expect(out.fields.employee_name).toBe("Ada MBARGA");
-    expect(out.fields.company_name).toBe("SMART LOGISTICS AND SERVICES LTD");
+    expect(out.fields.company_name).toBe("EXEMPLE LOGISTIQUE SARL");
     expect(out.fields.contract_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(out.fields_frozen_at).toBeTruthy();
     expect(out.body_md).toMatch(/^## /m);
@@ -450,20 +452,39 @@ describe("freezing at issue", () => {
 });
 
 describe("the page it prints on", () => {
-  const build = (kind, lang, extra = {}, seals = []) => {
-    const row = rowOf(kind, lang, extra);
-    const composed = engine.compose(ctxOf(row), row, { mode: "final" });
-    const data = { ...engine.templateData(composed, row, "final"), seals };
-    return template.build(data, { ...kit.defaults(), language: lang }, { legal_name: "SMART LOGISTICS AND SERVICES LTD" }, null);
+  const ENDS = { INTERNSHIP: { end_on: "2025-12-15" }, TERMINATION: { end_on: "2025-12-15" } };
+  const SIGNED = [
+    { reasonCode: "AGREED", party: "INTERNAL", signerName: "Paul ESSOMBA", reason: "Agreed" },
+    { reasonCode: "READ_APPROVED", party: "EXTERNAL", signerName: "Ada MBARGA", reason: "Read and approved" },
+  ];
+  /** A contract as the page is given it, and as it prints. */
+  const composed = (kind, lang, mode = "final") => engine.compose(ctxOf(rowOf(kind, lang, ENDS[kind])), rowOf(kind, lang, ENDS[kind]), { mode });
+  const build = (kind, lang, { seals = [], mode = "final" } = {}) => {
+    const data = { ...engine.templateData(composed(kind, lang, mode), rowOf(kind, lang, ENDS[kind]), mode), seals };
+    return template.build(data, { ...kit.defaults(), language: lang }, { legal_name: "EXEMPLE LOGISTIQUE SARL" }, null);
   };
+  const pages = (html) => html.split('<div class="sheet"').slice(1);
+  const EVERY = lib.DRAFTABLE.flatMap((kind) => ["en", "fr"].map((lang) => [kind, lang]));
 
   it("prints the parties, every article and both signature boxes", () => {
     const html = build("EMPLOYMENT", "en");
     expect(html).toContain("Permanent Employment Contract");
-    expect(html).toContain("Ada MBARGA");
-    expect(html).toMatch(/Article\s*<\/span>|Article 1/);
-    expect(html).toContain("For the Company");
+    expect(paper.box(html, "Employee")).toBe("Ada MBARGA");
+    expect(html).toContain("Article 1<");
+    expect(paper.signers(html)).toEqual(["For the Company", "The Employee"]);
     expect(html).toContain("Read and approved");
+  });
+
+  it.each(EVERY)("%s in %s: not one word of it is lost, and the order is the contract's", (kind, lang) => {
+    const { doc } = composed(kind, lang);
+    const said = paper.text(build(kind, lang));
+    let at = 0;
+    for (const words of doc.articles.flatMap((a) => [a.title, ...htmlParts(a.html)]).filter(Boolean).map(paper.text)) {
+      const found = said.indexOf(words, at);
+      expect([words, found >= 0]).toEqual([words, true]);
+      at = found + words.length;
+    }
+    if (doc.acceptance) expect(said).toContain(paper.text(doc.acceptance));
   });
 
   it("prints one language only", () => {
@@ -472,10 +493,52 @@ describe("the page it prints on", () => {
     expect(fr).not.toContain("For the Company");
   });
 
-  it("carries a page footer with the number and the initials boxes", () => {
-    const html = build("EMPLOYMENT", "en");
-    expect(html).toMatch(/name="praxis-page-footer"/);
-    expect(html).toContain("SLAS-CTR-2026-0007");
+  it.each([["en", "Page", "Initials"], ["fr", "Page", "Paraphes"]])("every page of a contract names it, says which page it is and has both parties' initials (%s)", (lang, word, initials) => {
+    const sheets = pages(build("EMPLOYMENT", lang));
+    expect(sheets.length).toBeGreaterThan(1);
+    sheets.forEach((page, i) => {
+      const said = paper.text(page);
+      expect(said).toContain("CTR-2026-0007");
+      expect(said).toContain(`${word} ${i + 1} / ${sheets.length}`);
+      expect(said).toContain(initials);
+      expect(page.match(/<i><\/i>/g)).toHaveLength(2);
+    });
+    expect(build("OFFER_LETTER", lang)).not.toContain(initials);
+  });
+
+  it.each([
+    ["AMENDMENT", 1], ["OFFER_LETTER", 1], ["TERMINATION", 1], ["CONFIRMATION", 1], ["INTERNSHIP", 2], ["CONSULTANCY", 2], ["EMPLOYMENT", 4],
+  ])("%s takes %i page(s) at most, signed or not, in both languages", (kind, most) => {
+    for (const lang of ["en", "fr"]) {
+      for (const seals of [[], SIGNED]) expect([lang, seals.length, pages(build(kind, lang, { seals })).length <= most]).toEqual([lang, seals.length, true]);
+    }
+  });
+
+  it.each(EVERY)("%s in %s: a signature is never on a page without the words it signs", (kind, lang) => {
+    for (const seals of [[], SIGNED]) {
+      const last = pages(build(kind, lang, { seals })).pop();
+      const boxes = last.indexOf('<div class="strip">');
+      const above = last.slice(0, boxes).split('<div class="s-tx"').slice(1).join("");
+      expect(boxes).toBeGreaterThan(0);
+      expect(above.split('<div class="ln').length - 1).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it("the person's box opens with what they declare, and asks for the handwritten words only until they have signed", () => {
+    const person = (html) => paper.text(html.split('<div class="strip">')[1].split("The Employee")[1]);
+    expect(person(build("EMPLOYMENT", "en"))).toMatch(/^I, the undersigned Ada MBARGA.*handwritten words “Read and approved”/);
+    const signed = person(build("EMPLOYMENT", "en", { seals: SIGNED }));
+    expect(signed).toMatch(/^I, the undersigned Ada MBARGA/);
+    expect(signed).not.toContain("handwritten");
+  });
+
+  it("a value the editor can click on keeps its mark, whatever page it lands on", () => {
+    const marks = (html) => new Set([...html.matchAll(/data-field="([^"]+)"/g)].map((m) => m[1]));
+    for (const kind of lib.DRAFTABLE) {
+      const { doc } = composed(kind, "en", "draft");
+      const printed = marks(build(kind, "en", { mode: "draft" }));
+      for (const field of marks([...doc.articles.map((a) => a.title + a.html), doc.acceptance].join(""))) expect([kind, field, printed.has(field)]).toEqual([kind, field, true]);
+    }
   });
 
   it("puts the employee's seal in their own box and the Company's in its box", () => {
@@ -484,14 +547,8 @@ describe("the page it prints on", () => {
     expect(template.isPersonSeal({ reasonCode: "SIGNED", party: "EXTERNAL" })).toBe(true);
   });
 
-  it("contains no em dash anywhere a reader sees", () => {
-    for (const kind of lib.DRAFTABLE) {
-      for (const lang of ["en", "fr"]) {
-        const html = build(kind, lang, kind === "INTERNSHIP" || kind === "TERMINATION" ? { end_on: "2025-12-15" } : {});
-        const visible = html.replace(/<style[\s\S]*?<\/style>/g, "").replace(/<[^>]+>/g, " ");
-        expect(visible).not.toMatch(/—/);
-      }
-    }
+  it.each(EVERY)("%s in %s: contains no em dash anywhere a reader sees", (kind, lang) => {
+    expect(paper.text(build(kind, lang))).not.toMatch(/—/);
   });
 });
 

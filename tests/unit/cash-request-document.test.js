@@ -66,11 +66,11 @@ const RECEIPT = registry.get("CASH_PAYMENT_RECEIPT");
 
 /** The entity as the RENDERER receives it — derived lines, not raw columns. */
 const ENTITY = {
-  legal_name: "SMART LOGISTICS AND SERVICES LTD",
-  address_lines: ["1030, Avenue Douala Manga Bell, Bali", "PO Box 5120, Douala, Cameroun"],
-  identifiers: [{ kind: "RCCM", number: "RC/DLA/2021/B/2060" }, { kind: "NIU", number: "M042116033580Q" }],
+  legal_name: "EXEMPLE LOGISTIQUE SARL",
+  address_lines: ["1000, Avenue des Exemples, Akwa", "PO Box 1000, Douala, Cameroun"],
+  identifiers: [{ kind: "RCCM", number: "RC/DLA/2019/B/1234" }, { kind: "NIU", number: "M0123456789A" }],
   city: "Douala",
-  niu: "M042116033580Q",
+  niu: "M0123456789A",
 };
 
 const cfgFor = (language, extra = {}) => kit.mergeCfg({}, { language, ...extra });
@@ -103,7 +103,7 @@ const receipt = draw(RECEIPT);
 /** A seal as `seal-view.build` hands it to a template: `reason` is a resolved
  *  string, not a {fr, en} pair — the templates must accept both. */
 const seal = (reasonCode, reason, name) => ({
-  forParty: "SMART LOGISTICS AND SERVICES LTD",
+  forParty: "EXEMPLE LOGISTIQUE SARL",
   party: "INTERNAL",
   position: { n: 1, of: 3 },
   reason, reasonCode,
