@@ -73,7 +73,11 @@ describe("Approvals: a money record names itself", () => {
     view("/approvals");
     expect((await screen.findAllByText("Invoice · Probe SARL")).length).toBeGreaterThan(0);
     expect(screen.getAllByText("24 Dec 2026 · Raised by Awa Ndiaye").length).toBeGreaterThan(0);
-    expect(document.querySelector('[data-row-key="t3"]')?.textContent?.match(/1,250,000/g)).toHaveLength(1);
+    const row = document.querySelector('[data-row-key="t3"]')?.textContent;
+    expect(row?.match(/1,250,000/g)).toHaveLength(1);
+    // The heading of the column names the currency, once.
+    expect(row).not.toContain("XAF");
+    expect(screen.getAllByText("Amount · XAF").length).toBeGreaterThan(0);
   });
 
   it("says the operations file a waiting invoice is for, after the client (E2E-102)", async () => {

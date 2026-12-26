@@ -56,6 +56,18 @@ router.put("/charges", requirePermission(M, "approve"), validator.chargesSwitch,
 // choosing is `approve`, the same authority as deciding.
 router.get("/clock-rules", view, controller.clockRules);
 router.put("/clock-rules", requirePermission(M, "approve"), validator.clockRules, controller.setClockRules);
+/* ── The attendance bonus (PPL-04) ─────────────────────────────────────────
+ *
+ * The rule is read with `view`, like the two above. Everything else is
+ * `approve`, the authority that already decides whether a day is paid: the
+ * month's list says who is about to be paid what, and a ticked name is money on
+ * a payslip.
+ */
+router.get("/bonus-rule", view, controller.bonusRule);
+router.put("/bonus-rule", requirePermission(M, "approve"), validator.bonusRule, controller.setBonusRule);
+router.get("/bonus", requirePermission(M, "approve"), validator.bonusMonth, controller.bonusMonth);
+router.post("/bonus/confirm", requirePermission(M, "approve"), validator.bonusConfirm, controller.confirmBonus);
+router.post("/bonus/withdraw", requirePermission(M, "approve"), validator.bonusWithdraw, controller.withdrawBonus);
 router.post("/clock-in", validator.clockIn, controller.clockIn);
 router.post("/clock-out", validator.clockOut, controller.clockOut);
 // A location reading that arrived after its punch (14403): the service only

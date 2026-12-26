@@ -2,7 +2,7 @@
 title: People & HR · Time and Conduct
 area: hr
 summary: Who is at work and who is late, corrections, worksites and devices, what a late or absent day costs, leave requests, balances and kinds of leave, and discipline: queries, sanctions and the warnings Praxis prepares.
-covers: client/src/features/hr/attendance.tsx, client/src/features/hr/attendance-history.tsx, client/src/features/hr/attendance-charges.tsx, client/src/features/hr/attendance-day-dialogs.tsx, client/src/features/hr/house-rules.tsx, client/src/features/hr/leave.tsx, client/src/features/hr/leave-request-dialog.tsx, client/src/features/hr/leave-cancel.tsx, client/src/features/hr/leave-settings.tsx, client/src/features/hr/discipline.tsx, client/src/features/hr/discipline-dialogs.tsx, src/modules/hr/attendance, src/modules/hr/leave_allowance, src/modules/hr/hr_query, src/modules/hr/hr_sanction, src/modules/hr/hr_discipline
+covers: client/src/features/hr/attendance.tsx, client/src/features/hr/attendance-history.tsx, client/src/features/hr/attendance-charges.tsx, client/src/features/hr/attendance-bonus.tsx, client/src/features/hr/attendance-day-dialogs.tsx, client/src/features/hr/house-rules.tsx, client/src/features/hr/leave.tsx, client/src/features/hr/leave-request-dialog.tsx, client/src/features/hr/leave-cancel.tsx, client/src/features/hr/leave-settings.tsx, client/src/features/hr/discipline.tsx, client/src/features/hr/discipline-dialogs.tsx, src/modules/hr/attendance, src/modules/hr/leave_allowance, src/modules/hr/hr_query, src/modules/hr/hr_sanction, src/modules/hr/hr_discipline
 ---
 
 This chapter is about the working day. **Attendance** says who came, when, and what was put right.
@@ -38,7 +38,8 @@ Attendance opens on **Today**: who has clocked in, who has not, and what waits f
 | Part | What it shows |
 |---|---|
 | **Charge for Lateness and Absence** | Whether a late or absent day costs anything ([Charge for Lateness and Absence](#time-charge)) |
-| **Today**, **History**, **Map** | The three views: one day, a period, and where people clocked in |
+| **Attendance Bonus** | What people get for coming to work and being on time, if your company gives a bonus for it ([Give an Attendance Bonus](#time-bonus)) |
+| **Today**, **History**, **Map** | The three views: one day, a period, and where people clocked in. **Bonus** joins them once the attendance bonus is on |
 | **Day** | The day shown. Pick another to look back |
 | **Held for Approval** | Clock-ins that wait for a yes or a no. The table is there only when one is waiting |
 | **Clock-ins** | One line for each shift: the times, the place and the device |
@@ -274,6 +275,35 @@ charges. What was already charged stays, until you waive it.
 > their payslip is the one they argue about.
 
 [Watch: before you charge for lateness](video:emp3-time-and-conduct@02:53)
+
+### Give an Attendance Bonus {#time-bonus needs="MOD-14 approve"}
+
+In a new company this is off. Your company sets two marks and one amount. Whoever reaches both marks in the
+month can get the amount, the same for everybody. Whoever misses one gets nothing.
+
+1. On [Attendance](/hr/attendance), turn on **Attendance Bonus**. ![The two marks and the amount](shot:time-bonus)
+2. Fill in the three boxes:
+
+   | Field | What to enter |
+   |---|---|
+   | **Working Days Attended (%)** | The share of their working days they must come. Approved leave, missions and public holidays count neither way |
+   | **Days on Time (%)** | Of the days they came, the share that must not be late |
+   | **Amount for Each Person (XAF)** | Before tax |
+
+3. Press **Turn On the Bonus**.
+
+Nobody is paid yet. Each month, before you compute the payroll:
+
+1. On [Attendance](/hr/attendance), press **Bonus** and pick the **Month**. **Reached Both Marks** lists the
+   people who can have it, and **Did Not** the others, with their figures.
+2. Tick each name you agree with, then press **Confirm Ticked Names**. The bonus goes on the next payroll.
+   If that payroll is already computed, press **Recompute** on it.
+3. To change your mind, press **Take Back** on the person's line. A bonus already paid cannot be taken back.
+
+You cannot confirm your own name: a colleague does it. If somebody you confirmed is corrected afterwards and
+misses a mark, their line reads **No Longer Reached**, and you decide.
+
+To change the marks or the amount, press **Change**. Names already confirmed keep their amount.
 
 #### Messages You May See
 
@@ -738,6 +768,25 @@ crop: modal
 marks:
   1: button "Start Charging" | From now on
   2: button "Not Yet" | Leave it off
+```
+
+```shot time-bonus
+open: /hr/attendance
+as: clarisse
+env: live
+device: desktop
+do:
+  - click: switch "Attendance Bonus"
+  - wait: dialog
+  - fill: css=[role="dialog"] input[type="number"] >> nth=0 = 95
+  - fill: css=[role="dialog"] input[type="number"] >> nth=1 = 90
+  - fill: textbox "Amount for Each Person (XAF)" = 20000
+  - wait: 800
+crop: modal
+marks:
+  1: css=[role="dialog"] input[type="number"] >> nth=0 | They must come this often
+  2: css=[role="dialog"] input[type="number"] >> nth=1 | And be on time this often
+  3: textbox "Amount for Each Person (XAF)" | The same for everybody
 ```
 
 ```shot time-rules

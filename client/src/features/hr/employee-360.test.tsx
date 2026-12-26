@@ -43,6 +43,7 @@ const employeeDocuments = vi.fn();
 const addEmployeeDocument = vi.fn();
 const updateEmployeeDocument = vi.fn();
 const employeePapers = vi.fn();
+const addEmployeeAllowance = vi.fn(async (..._a: unknown[]): Promise<unknown> => ({}));
 const employeeAccount = vi.fn(async (..._a: unknown[]): Promise<unknown> => null);
 const samePerson = vi.fn(async (..._a: unknown[]): Promise<unknown[]> => []);
 
@@ -55,6 +56,7 @@ vi.mock("@/lib/hr-api", async () => {
     addEmployeeDocument: (...a: unknown[]) => addEmployeeDocument(...a),
     updateEmployeeDocument: (...a: unknown[]) => updateEmployeeDocument(...a),
     employeeReadinessRequirements: async () => REQUIREMENTS,
+    addEmployeeAllowance: (...a: unknown[]) => addEmployeeAllowance(...a),
     employeePapers: (...a: unknown[]) => employeePapers(...a),
     employeeReadiness: async () => null,
     employeeAccount: (...a: unknown[]) => employeeAccount(...a),
@@ -595,6 +597,30 @@ describe("Edit employee: what the form shows and says", () => {
     // The heading of the record, and the Pay tab's own table.
     await waitFor(() => expect(screen.getAllByText(/350,000/).length).toBeGreaterThan(1));
     expect(screen.queryByText(/300,000/)).toBeNull();
+  });
+
+  it("asks whether an allowance is for every month or one month only (PPL-05)", async () => {
+    const user = userEvent.setup();
+    const line = { employee_allowance_id: "al-1", label: "Relocation", kind: "ALLOWANCE", amount: "60000", periodicity: "ONE_OFF", effective_on: "2026-12-01", in_gross: true, is_taxable: true };
+    renderScreen(<EmployeeDetail employee={{ ...EMPLOYEE, base_salary: "300000.00" } as api.Employee} onChanged={() => {}} />, {
+      path: "/?tab=Pay",
+      routes: { "/employees/emp-1/pay": { base_salary: 300000, currency: "XAF", lines: [line], monthly_gross: 300000 } },
+    });
+    // The list says which month a one-month line is for, and leaves it out of the monthly total.
+    expect(await screen.findByText("December 2026 only")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Add an Allowance" }));
+    await user.type(screen.getByRole("textbox", { name: /Label/ }), "Moving house");
+    await user.type(screen.getByRole("textbox", { name: /Amount/ }), "80000");
+    expect(screen.queryByRole("combobox", { name: /Month/ })).toBeNull();
+    await user.click(screen.getByRole("radio", { name: "One Month Only" }));
+    expect(screen.getByRole("combobox", { name: /Month/ })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Add Allowance" }));
+    const now = new Date();
+    const first = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
+    await waitFor(() => expect(addEmployeeAllowance).toHaveBeenCalledWith("emp-1", expect.objectContaining({ label: "Moving house", amount: 80000, periodicity: "ONE_OFF", effective_on: first })));
+    // The next one is for every month again.
+    await user.click(await screen.findByRole("button", { name: "Add an Allowance" }));
+    expect(screen.getByRole("radio", { name: "Every Month" })).toBeChecked();
   });
 
   it("offers no pay fields to somebody whose role does not show pay (PEO-29)", async () => {

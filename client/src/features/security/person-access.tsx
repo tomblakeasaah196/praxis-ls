@@ -50,6 +50,7 @@ import {
 import { AccessEditor } from "./access-editor";
 import { LiveUsersNotice, type Capability, type Role, type Session, type User, shell } from "./shared";
 import { SessionHistory } from "./session-history";
+import { WorkEmailNotice } from "./work-email";
 import { RoleChips } from "./role-chips";
 import { useSessionHistory } from "./use-session-history";
 import { authorityLabel } from "@/lib/rbac";
@@ -99,11 +100,14 @@ export function PersonPage({
   roles,
   people,
   onBack,
+  onChanged,
 }: {
   userId: string;
   roles: Role[];
   people: User[];
   onBack: () => void;
+  /** Their login changed here: the list of users is read again. */
+  onChanged: () => void;
 }) {
   const can = useCan("MOD-67");
   const canSessions = useCan("MOD-68");
@@ -280,6 +284,14 @@ export function PersonPage({
       <HubTabs />
       <LiveUsersNotice className="mb-4" />
       <div className="space-y-8">
+        <WorkEmailNotice
+          user={people.find((p) => p.user_id === userId)}
+          canAnswer={can("edit") && (!data.is_ceo || access.isCeo)}
+          onChanged={() => {
+            onChanged();
+            load();
+          }}
+        />
         {data.is_ceo ? (
           <Callout tone="info" title={tr("Always Full Access")}>
             {tr("The CEO passes every check, so this person's access cannot be limited.")}

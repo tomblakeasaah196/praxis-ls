@@ -48,6 +48,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `AI_UNAVAILABLE` | 403, 503 | — |
 | `ALLOCATION_EXCEEDS` | 422 | — |
 | `ALLOCATION_TOO_HIGH` | 422 | — |
+| `ALLOWANCE_NEEDS_MONTH` | 422 | — |
 | `ALREADY_ACKNOWLEDGED` | 409 | — |
 | `ALREADY_ACTED` | 422 | — |
 | `ALREADY_ARCHIVED` | 409 | — |
@@ -189,6 +190,10 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BASE_CURRENCY_LOCKED` | 409 | — |
 | `BEFORE_BOOKS` | — | — |
 | `BEFORE_START_DATE` | 422 | — |
+| `BONUS_NOT_REACHED` | 409 | — |
+| `BONUS_OFF` | 409 | — |
+| `BONUS_PAID` | — | — |
+| `BONUS_RULE_INCOMPLETE` | 422 | — |
 | `BRANDING_READ_SLOW` | 500 | — |
 | `BREACHED_PASSWORD` | 422 | — |
 | `BUDGET_EXHAUSTED` | 422 | — |
@@ -317,6 +322,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `DUP_TILE` | 422 | — |
 | `EFFECTIVE_FROM_TOO_EARLY` | 422 | — |
 | `EMAIL_FAILED` | 502 | — |
+| `EMAIL_FROM_EMPLOYEE` | — | — |
 | `EMAIL_NOT_ON_FILE` | — | — |
 | `EMAIL_REQUIRED` | 422 | — |
 | `EMAIL_SEND_FAILED` | 502 | — |
@@ -525,10 +531,13 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `MISSING_REQUIRED_FIELDS` | — | — |
 | `MISSING_VALUE` | 422 | — |
 | `MONITOR_TARGET_ORDER` | 422 | — |
+| `MONTH_ALREADY_PAID` | — | — |
+| `MONTH_NOT_STARTED` | 422 | — |
 | `MS_AUTH_FAILED` | 502 | — |
 | `MS_BAD_SECRET` | 502 | — |
 | `MS_CONSENT_REQUIRED` | 502 | — |
 | `MS_REDIRECT_MISMATCH` | 502 | — |
+| `NAME_FROM_EMPLOYEE` | — | — |
 | `NAME_REQUIRED` | 422 | — |
 | `NEEDS_MAPPING` | 409 | — |
 | `NEGATIVE_STOCK` | 422 | — |
@@ -708,6 +717,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_VERIFY_CODE` | 503 | — |
 | `NO_WEBSITE_INBOX` | 422 | — |
 | `NO_WORKING_DAYS` | 422 | — |
+| `NO_WORK_EMAIL` | 409 | — |
 | `NUDGE_QUOTA_EXHAUSTED` | 429 | — |
 | `OAUTH_CANCELLED` | 400 | — |
 | `OAUTH_PROBE_FAILED` | 502 | — |
@@ -1123,6 +1133,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `WEBAUTHN_UNAVAILABLE` | 500 | — |
 | `WEBAUTHN_VERIFICATION_FAILED` | 400 | — |
 | `WEIGHTS_NOT_100` | 422 | — |
+| `WORK_EMAIL_MOVED` | — | — |
 | `WRONG_ACTION_FOR_STEP` | 422 | — |
 | `WRONG_AUDIENCE` | 401 | — |
 | `WRONG_HOST` | — | — |
