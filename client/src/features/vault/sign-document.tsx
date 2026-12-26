@@ -35,6 +35,7 @@ import { errMsg, useList, type Row } from "@/lib/use-resource";
 import { dateFmt } from "@/lib/format";
 import { openVaultDoc } from "@/lib/vault-file";
 import { useConfirm } from "@/components/ui/use-confirm";
+import { useToast } from "@/components/ui/toast";
 import { isGated } from "./shared";
 import { SignatureCardGrid, type SignatureMenu } from "./signature-cards";
 import { CHAIN_LABEL, STATUS_LABEL, statusTone, look } from "./signature-vocab";
@@ -447,6 +448,7 @@ export function SendForSignatureModal({
   // Send creates the request and dispatches it: POST /signature-requests and
   // …/:id/dispatch, both `create` on the vault (MOD-64).
   const can = useCan("MOD-64");
+  const toast = useToast();
 
   React.useEffect(() => {
     if (!open || !entityRef || !docType) return;
@@ -555,7 +557,10 @@ export function SendForSignatureModal({
        * survives as a draft on the record rather than vanishing, and the
        * chain panel offers "Send next link".
        */
-      const created = await tenant<{ request_id: string }>(
+      const created = await tenant<{
+        request_id: string;
+        parties?: { party_kind: string; status: string; full_name: string }[];
+      }>(
         "/signature-requests",
         {
           method: "POST",
@@ -571,13 +576,23 @@ export function SendForSignatureModal({
           },
         },
       );
-      await tenant(
-        `/signature-requests/${encodeURIComponent(created.request_id)}/dispatch`,
-        {
-          method: "POST",
-          body: {},
-        },
-      );
+      /*
+       * One of ours is first and has not signed. No link is sent to a colleague:
+       * they sign on the document itself, and nobody outside may be asked before
+       * they have. So the request waits, and the sender is told what for.
+       */
+      const first = created.parties?.[0];
+      if (first?.party_kind === "ISSUER" && first.status !== "SIGNED") {
+        toast.info(tv("Saved. {{name}} signs first, on the document itself. Then use Send Next Link.", { name: first.full_name }));
+      } else {
+        await tenant(
+          `/signature-requests/${encodeURIComponent(created.request_id)}/dispatch`,
+          {
+            method: "POST",
+            body: {},
+          },
+        );
+      }
       onSent();
       onClose();
     } catch (e) {

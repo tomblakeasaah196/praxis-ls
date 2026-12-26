@@ -135,6 +135,22 @@ describe("who may be asked to sign", () => {
     }]);
   });
 
+  test("our own people are read from columns that exist, by the name and title they sign with", () => {
+    // The list asked app_user for job_title and is_active, which it has never
+    // had. Postgres refused it every time, the catch below it answered [], and
+    // every stub in this file kept saying it worked (SIG-09). So the statement
+    // is read against the catalogue the migrations build.
+    const { buildCatalogue, checkSql } = require("../../scripts/db/check-query-columns");
+    const sql = candidates.INTERNAL_SQL;
+    expect(checkSql(sql, buildCatalogue())).toEqual([]);
+    // Every column with its table's alias, or the check above skips it.
+    const selected = sql.match(/SELECT([\s\S]*?)FROM/)[1];
+    expect(selected.match(/\b(user_id|full_name|job_title|email|signatory_name)\b/g).length)
+      .toBe(selected.match(/\b[ue]\.(user_id|full_name|job_title|email|signatory_name)\b/g).length + 1); // + the AS name
+    expect(sql).toMatch(/u\.status = 'ACTIVE'/);
+    expect(sql).toMatch(/u\.archived_at IS NULL/);
+  });
+
   test("an unknown doc type returns internal signatories and no guess", async () => {
     // A cash request has no counterparty. Returning null is the honest answer;
     // inventing one would put a stranger's address in front of the sender.
