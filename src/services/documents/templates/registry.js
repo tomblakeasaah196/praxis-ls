@@ -19,6 +19,8 @@ const procedureDocument = require("./procedure-document");
 const stockDocument = require("./stock-document");
 const fleetDocument = require("./fleet-document");
 const letterDocument = require("./letter-document");
+const statementDocument = require("./statement-document");
+const certificateDocument = require("./certificate-document");
 const costingDocument = require("./costing-document");
 const orgChartDocument = require("./org-chart-document");
 const quotationDocument = require("./quotation-document");
@@ -32,8 +34,6 @@ const conversationCertificate = require("./conversation-certificate");
 const documentFacts = require("./document-facts");
 
 const has = (v) => v !== undefined && v !== null;
-// The empty-value marker in a cell, not copy.
-const NONE = "—";
 
 /* ── the six templates ───────────────────────────────────────────────────── */
 const TEMPLATES = {
@@ -360,396 +360,23 @@ const TEMPLATES = {
   COMMS_CERTIFIED_EXPORT: conversationCertificate,
 };
 
-/* ── Phase 3 — statements, reports & tax filings ─────────────────────────────
- * Reports are data-shaped (not record-based). A generic renderer turns any
- * producer output into a branded, legible statement: arrays → tables, nested
- * objects → sections, scalars → a key/value summary. High-value statements can
- * get bespoke layouts later; this makes every report brand-uniform now. RBAC
- * masking is already applied by the producers before the data reaches here. */
-const humanize = (s) => String(s).replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-const isNum = (v) => typeof v === "number";
-
-/*
- * A TYPED COLUMN, NOT EVERY NUMBER AS MONEY (DT-11). The generic report sheet
- * printed `jours_retard: 42` as "42 XAF" and `commandes: 3` as "3 XAF". A key
- * now says what it holds: a count or a number of days prints as a plain
- * figure, a rate as it came, an ISO day as dd/mm/yyyy, and only what is left
- * is an amount. A report can name its own columns in `types`, which wins.
- */
-const COUNT_KEY = /(^|_)(count|nb|qty|quantity|commandes|orders|jours|days|jours_retard|days_overdue|lines|lignes|items|n)($|_)/i;
-const RATE_KEY = /(^|_)(taux|rate|pct|percent|ratio)($|_)/i;
-const ISO_DAY = /^\d{4}-\d{2}-\d{2}(?:T[\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?$/;
-function kindOf(key, value, types) {
-  if (types && types[key]) return types[key];
-  if (typeof value === "string" && ISO_DAY.test(value)) return "date";
-  if (!isNum(value)) return "text";
-  if (RATE_KEY.test(key)) return "rate";
-  if (COUNT_KEY.test(key)) return "count";
-  return "money";
-}
-function cellText(kind, value, cfg) {
-  if (value === undefined || value === null) return "";
-  if (kind === "money") return k.xaf(value, cfg);
-  if (kind === "count") return k.figure(value, "XAF", cfg);
-  if (kind === "rate") return `${value}%`;
-  if (kind === "date") return k.dateFmt(value);
-  return String(value);
-}
-
-function arrayTable(arr, cfg, types) {
-  if (!Array.isArray(arr) || !arr.length) return `<div class="muted">${NONE}</div>`;
-  const keys = Object.keys(arr[0]);
-  // Typed by the first row that has a value: a file nobody billed has no margin
-  // rate, and as the first row it made a whole column of rates plain text.
-  const first = (kk) => (arr.find((r) => r[kk] !== null && r[kk] !== undefined) || {})[kk];
-  const kinds = Object.fromEntries(keys.map((kk) => [kk, kindOf(kk, first(kk), types)]));
-  const cols = keys.map((kk) => ({ key: kk, label: humanize(kk), num: ["money", "count", "rate"].includes(kinds[kk]) }));
-  const rows = arr.map((r) => { const o = {}; for (const kk of keys) o[kk] = cellText(kinds[kk], r[kk], cfg); return o; });
-  return k.lineTable(cols, rows, cfg);
-}
-function kvBox(pairs) {
-  return `<table class="totals" style="width:360px;margin-left:0">${pairs.map((p) => `<tr><td class="muted">${k.esc(p[0])}</td><td class="num">${k.esc(p[1])}</td></tr>`).join("")}</table>`;
-}
-function autoBlocks(data, cfg, types) {
-  if (Array.isArray(data)) return arrayTable(data, cfg, types);
-  if (data && typeof data === "object") {
-    const out = [];
-    const scalars = [];
-    for (const [key, val] of Object.entries(data)) {
-      if (val === null || val === undefined || key === "period") continue;
-      if (Array.isArray(val)) out.push(k.section(humanize(key), arrayTable(val, cfg, types), cfg));
-      else if (typeof val === "object") out.push(k.section(humanize(key), autoBlocks(val, cfg, types), cfg));
-      else scalars.push([humanize(key), cellText(kindOf(key, val, types), val, cfg)]);
-    }
-    if (scalars.length) out.unshift(kvBox(scalars));
-    return out.join("");
-  }
-  return `<div class="box">${k.esc(String(data))}</div>`;
-}
 /**
- * A report's period as a person reads it: an ISO day day-first, a range as
- * "from to", and a period code ("2026-07") as written.
+ * Statements, reports and tax returns: worked out from the books, not recorded
+ * (statement-document.js). What a role may not see was already left out by the
+ * producer that gave the figures.
  */
-function periodText(p) {
-  if (!p) return "";
-  const day = (v) => (typeof v === "string" && ISO_DAY.test(v) ? k.dateFmt(v) : String(v));
-  if (typeof p !== "object") return day(p);
-  if (p.period_code) return String(p.period_code);
-  if (p.from && p.to) return `${day(p.from)} - ${day(p.to)}`;
-  return day(p.from || p.as_of || "");
-}
-function reportBuild(title, types) {
-  return (data, cfg, entity, verify) => {
-    const periodStr = periodText(data && data.period);
-    const meta = [[{ fr: "Édité le", en: "Generated" }, k.dateFmt(new Date())], periodStr ? [{ fr: "Période", en: "Period" }, periodStr] : null].filter(Boolean);
-    const body = [k.standardHead(entity, cfg, { title: title, meta: meta }), autoBlocks(data, cfg, types), k.standardFoot(entity, cfg, verify)].join("");
-    return k.shell(k.t(title, cfg.language), body, cfg);
-  };
+for (const [docType, title, moduleHint, build, sampleData] of statementDocument.REPORTS) {
+  TEMPLATES[docType] = { docType, title, module: moduleHint, report: true, fields: ["branded statement"], build, sampleData };
 }
 
-// [docType, title, module, sampleData]
-const REPORT_SPECS = [
-  ["income_statement", { fr: "Compte de résultat", en: "Income statement" }, "vault/report", { period: { period_code: "2026-07" }, produits: [{ compte: "70 Ventes", montant: 18500000 }, { compte: "75 Autres produits", montant: 900000 }], charges: [{ compte: "60 Achats", montant: 6200000 }, { compte: "64 Charges de personnel", montant: 4100000 }], result: 9100000 }],
-  ["balance_sheet", { fr: "Bilan", en: "Balance sheet" }, "vault/report", { period: { as_of: "2026-07-31" }, actif: [{ poste: "Immobilisations", montant: 12000000 }, { poste: "Créances clients", montant: 4600000 }, { poste: "Trésorerie", montant: 5200000 }], passif: [{ poste: "Capital", montant: 10000000 }, { poste: "Résultat", montant: 9100000 }, { poste: "Dettes fournisseurs", montant: 2700000 }] }],
-  ["trial_balance", { fr: "Balance générale", en: "Trial balance" }, "vault/report", { period: { period_code: "2026-07" }, rows: [{ account: "411 Clients", debit: 4600000, credit: 0 }, { account: "401 Fournisseurs", debit: 0, credit: 2700000 }, { account: "70 Ventes", debit: 0, credit: 18500000 }], totals: { debit: 23100000, credit: 23100000 } }],
-  ["cash_flow", { fr: "Flux de trésorerie (TAFIRE)", en: "Cash flow (TAFIRE)" }, "vault/report", { period: { period_code: "2026-07" }, exploitation: 7200000, investissement: -3000000, financement: 1000000, variation_tresorerie: 5200000 }],
-  ["receivables_ageing", { fr: "Balance âgée clients", en: "Receivables ageing" }, "vault/report", { period: { as_of: "2026-07-31" }, buckets: [{ tranche: "Courant", montant: 2100000 }, { tranche: "1-30 j", montant: 900000 }, { tranche: "31-60 j", montant: 600000 }, { tranche: "60+ j", montant: 1000000 }], total: 4600000 }],
-  ["receivables_reminders", { fr: "Relances clients", en: "Dunning list" }, "vault/report", { period: { as_of: "2026-07-31" }, rows: [{ client: "CIMENCAM", facture: "FCT-2026-0001", jours_retard: 42, montant: 1607900 }] }],
-  ["dossier_360", { fr: "Dossier 360°", en: "Operations file 360" }, "vault/report", { reference: "SBX-2026-0001", client: "CIMENCAM", statut: "En cours", marge: 620000, jalons: [{ jalon: "Arrivée navire", statut: "Fait" }, { jalon: "Dédouanement", statut: "En cours" }] }],
-  ["cash_position", { fr: "Position de trésorerie", en: "Cash position" }, "vault/report", { period: { as_of: "2026-07-31" }, comptes: [{ compte: "Banque Afriland", solde: 4200000 }, { compte: "Mobile money", solde: 300000 }, { compte: "Caisse", solde: 700000 }], total: 5200000 }],
-  ["procurement_spend", { fr: "Dépenses achats", en: "Procurement spend" }, "vault/report", { period: { period_code: "2026-07" }, rows: [{ fournisseur: "SDV Cameroun", commandes: 3, montant: 3200000 }, { fournisseur: "TENOR", commandes: 1, montant: 900000 }], total: 4100000 }],
-  ["dossier_margin_portfolio", { fr: "Portefeuille des marges", en: "Margin portfolio" }, "vault/report", { period: { period_code: "2026-07" }, rows: [{ dossier: "SBX-2026-0001", facture_ht: 1607900, cout: 987900, marge: 620000, taux: "38.56%" }] }],
-];
-const TAX_SPECS = [
-  ["VAT_RETURN", { fr: "Déclaration TVA", en: "VAT return" }, "finance/tax_declaration", { period: { period_code: "2026-07" }, tva_collectee: 3560000, tva_deductible: 1193000, net_a_payer: 2367000 }],
-  ["DSF", { fr: "Déclaration Statistique et Fiscale", en: "DSF" }, "finance/tax_declaration", {
-    period: { period_code: "2026" }, chiffre_affaires: 19400000, resultat: 9100000, impot_societes: 3003000,
-    produits: [{ poste: "70 Ventes de services", montant: 18500000 }, { poste: "75 Autres produits", montant: 900000 }],
-    charges: [{ poste: "60 Achats", montant: 6200000 }, { poste: "64 Charges de personnel", montant: 4100000 }],
-    actif: [{ poste: "Immobilisations", montant: 12000000 }, { poste: "Créances clients", montant: 4600000 }, { poste: "Trésorerie", montant: 5200000 }],
-    passif: [{ poste: "Capital", montant: 10000000 }, { poste: "Résultat net", montant: 9100000 }, { poste: "Dettes fournisseurs", montant: 2700000 }],
-  }],
-  ["CNPS_DECLARATION", { fr: "Déclaration CNPS (DIPE)", en: "CNPS declaration" }, "finance/tax_declaration", {
-    period: { period_code: "2026-07" },
-    rows: [
-      { cnps_number: "CM-88231", employee_name: "Jean Mballa", gross: 850000, cnps_base: 750000, employee_pension: 31500, employer_pension: 31500, employer_family: 52500, employer_injury: 13125 },
-      { cnps_number: "CM-90114", employee_name: "Alice Ngo", gross: 620000, cnps_base: 620000, employee_pension: 26040, employer_pension: 26040, employer_family: 43400, employer_injury: 10850 },
-    ],
-    totals: { gross: 1470000, cnps_base: 1370000, employee_pension: 57540, employer_pension: 57540, employer_family: 95900, employer_injury: 23975, total: 234955 },
-  }],
-];
-// Columns a key name cannot type on its own. The rest are typed by kindOf.
-const REPORT_TYPES = {
-  dossier_margin_portfolio: { taux: "text" },
-};
-for (const [docType, title, moduleHint, sampleData] of [...REPORT_SPECS, ...TAX_SPECS]) {
-  TEMPLATES[docType] = { docType, title, module: moduleHint, report: true, fields: ["branded statement"], build: reportBuild(title, REPORT_TYPES[docType]), sampleData };
-}
-
-/* ── Bespoke statutory forms (faithful Cameroon structure; refine to pixel-exact
- * against the DGI/CNPS master PDFs when available). They read both the live
- * producer output and the bundled sample via field fallbacks. ──────────────── */
-const firstNum = (...xs) => { for (const x of xs) if (x !== undefined && x !== null) return Number(x); return 0; };
-function formTable(rows, cfg) {
-  return `<table class="items" style="max-width:560px"><tbody>${rows.map((r) => `<tr${r[2] ? ` style="background:${cfg.accent || "#F5821F"}0d"` : ""}><td${r[2] ? ' style="font-weight:700"' : ""}>${k.esc(r[0])}</td><td class="num"${r[2] ? ' style="font-weight:700"' : ""}>${k.xaf(r[1], cfg)}</td></tr>`).join("")}</tbody></table>`;
-}
-
-function vatReturnBuild(data, cfg, entity, verify) {
-  const collected = firstNum(data.output_vat, data.tva_collectee);
-  const deductible = firstNum(data.input_vat, data.tva_deductible);
-  const net = data.net !== undefined ? Number(data.net) : (data.net_a_payer !== undefined ? Number(data.net_a_payer) : collected - deductible);
-  const due = data.vat_due !== undefined ? Number(data.vat_due) : firstNum(data.net_a_payer, Math.max(net, 0));
-  const credit = data.vat_credit !== undefined ? Number(data.vat_credit) : Math.max(-net, 0);
-  const period = periodText(data.period);
-  const meta = [[{ fr: "Régime", en: "Regime" }, "Réel / Actual"], period ? [{ fr: "Période", en: "Period" }, period] : null, entity.niu ? [{ fr: "NIU", en: "Tax ID" }, entity.niu] : null].filter(Boolean);
-  const body = [
-    k.standardHead(entity, cfg, { title: { fr: "Déclaration de TVA", en: "VAT return" }, meta: meta }),
-    k.section({ fr: "Taux", en: "Rate" }, `<div class="box">TVA 19,25% : droit commun / standard rate</div>`, cfg),
-    k.section({ fr: "Liquidation", en: "Computation" }, formTable([
-      [k.t({ fr: "TVA collectée (aval)", en: "Output VAT (collected)" }, cfg.language), collected],
-      [k.t({ fr: "TVA déductible (amont)", en: "Input VAT (deductible)" }, cfg.language), deductible],
-      [k.t({ fr: "TVA nette", en: "Net VAT" }, cfg.language), net],
-      [k.t({ fr: "TVA à payer", en: "VAT due" }, cfg.language), due, true],
-      [k.t({ fr: "Crédit à reporter", en: "Credit carried forward" }, cfg.language), credit],
-    ], cfg), cfg),
-    k.standardFoot(entity, cfg, verify),
-  ].join("");
-  return k.shell("VAT return", body, cfg);
-}
-
-function cnpsBuild(data, cfg, entity, verify) {
-  const totals = data.totals || {};
-  const rows = data.rows || [];
-  const cols = [
-    { key: "cnps_number", label: { fr: "Matricule", en: "CNPS no." } },
-    { key: "employee_name", label: { fr: "Nom", en: "Name" } },
-    { key: "gross", label: { fr: "Salaire brut", en: "Gross" }, num: true },
-    { key: "cnps_base", label: { fr: "Base plafonnée", en: "Capped base" }, num: true },
-    { key: "employee_pension", label: { fr: "Pension sal. 4,2%", en: "Empl. pension" }, num: true },
-    { key: "employer_pension", label: { fr: "Pension pat. 4,2%", en: "Empr. pension" }, num: true },
-    { key: "employer_family", label: { fr: "Prest. fam. 7%", en: "Family" }, num: true },
-    { key: "employer_injury", label: { fr: "Acc. travail", en: "Injury" }, num: true },
-  ];
-  const trows = rows.map((r) => { const o = {}; for (const c of cols) o[c.key] = c.num ? k.xaf(r[c.key], cfg) : (r[c.key] || ""); return o; });
-  const period = data.period && (data.period.period_code || "");
-  const meta = [entity.legal_name ? [{ fr: "Employeur", en: "Employer" }, entity.legal_name] : null, period ? [{ fr: "Période", en: "Period" }, period] : null].filter(Boolean);
-  const body = [
-    k.standardHead(entity, cfg, { title: { fr: "Déclaration CNPS (DIPE)", en: "CNPS declaration" }, meta: meta }),
-    rows.length ? k.section({ fr: "Détail des cotisations", en: "Contributions detail" }, k.lineTable(cols, trows, cfg), cfg) : "",
-    k.section({ fr: "Récapitulatif", en: "Summary" }, formTable([
-      [k.t({ fr: "Pension, part salariale (4,2%)", en: "Pension, employee (4.2%)" }, cfg.language), firstNum(totals.employee_pension, data.part_salariale)],
-      [k.t({ fr: "Pension, part patronale (4,2%)", en: "Pension, employer (4.2%)" }, cfg.language), firstNum(totals.employer_pension)],
-      [k.t({ fr: "Prestations familiales (7%)", en: "Family benefits (7%)" }, cfg.language), firstNum(totals.employer_family)],
-      [k.t({ fr: "Accidents du travail", en: "Work-injury" }, cfg.language), firstNum(totals.employer_injury)],
-      [k.t({ fr: "TOTAL À VERSER", en: "TOTAL DUE" }, cfg.language), firstNum(totals.total, data.total_a_verser), true],
-    ], cfg), cfg),
-    `<p class="muted" style="margin-top:8px">${k.t({ fr: "Plafond mensuel", en: "Monthly ceiling" }, cfg.language)}: ${k.xaf(750000, cfg)}</p>`,
-    k.standardFoot(entity, cfg, verify),
-  ].join("");
-  return k.shell("CNPS declaration", body, cfg);
-}
-
-function dsfBuild(data, cfg, entity, verify) {
-  const ca = firstNum(data.chiffre_affaires, data.revenue, data.turnover);
-  const result = firstNum(data.resultat, data.result, data.net_result);
-  const isRate = data.is_rate !== undefined ? Number(data.is_rate) : 33; // Cameroon IS 30% + 10% CAC.
-  const is = data.impot_societes !== undefined ? Number(data.impot_societes) : Math.round(Math.max(result, 0) * isRate / 100);
-  const period = periodText(data.period);
-  const meta = [
-    entity.legal_name ? [{ fr: "Contribuable", en: "Taxpayer" }, entity.legal_name] : null,
-    entity.niu ? [{ fr: "NIU", en: "Tax ID" }, entity.niu] : null,
-    entity.rccm ? [{ fr: "RCCM", en: "Trade reg." }, entity.rccm] : null,
-    period ? [{ fr: "Exercice", en: "Fiscal year" }, period] : null,
-  ].filter(Boolean);
-  const stmtCols = (labelPair) => [{ key: "poste", label: labelPair }, { key: "montant", label: { fr: "Montant", en: "Amount" }, num: true }];
-  const mapStmt = (arr) => arr.map((r) => ({ poste: r.poste || r.compte || "", montant: k.xaf(firstNum(r.montant, r.amount), cfg) }));
-  const produits = data.produits || [], charges = data.charges || [], actif = data.actif || [], passif = data.passif || [];
-  const sections = [
-    k.standardHead(entity, cfg, { title: { fr: "Déclaration Statistique et Fiscale (DSF)", en: "Statistical & tax return (DSF)" }, meta: meta }),
-    k.section({ fr: "Cadre A : Identification", en: "Section A: Identification" }, `<div class="box">${k.t({ fr: "Régime du réel, Système comptable OHADA (SYSCOHADA révisé)", en: "Actual regime, OHADA accounting (revised SYSCOHADA)" }, cfg.language)}</div>`, cfg),
-  ];
-  if (produits.length || charges.length) {
-    sections.push(k.section({ fr: "Cadre B : Compte de résultat", en: "Section B: Income statement" }, [
-      produits.length ? k.lineTable(stmtCols({ fr: "Produits", en: "Income" }), mapStmt(produits), cfg) : "",
-      charges.length ? k.lineTable(stmtCols({ fr: "Charges", en: "Expenses" }), mapStmt(charges), cfg) : "",
-    ].join(""), cfg));
-  }
-  if (actif.length || passif.length) {
-    sections.push(k.section({ fr: "Cadre C : Bilan", en: "Section C: Balance sheet" }, [
-      actif.length ? k.lineTable(stmtCols({ fr: "Actif", en: "Assets" }), mapStmt(actif), cfg) : "",
-      passif.length ? k.lineTable(stmtCols({ fr: "Passif", en: "Liabilities & equity" }), mapStmt(passif), cfg) : "",
-    ].join(""), cfg));
-  }
-  sections.push(
-    k.section({ fr: "Cadre D : Détermination de l'impôt", en: "Section D: Tax computation" }, formTable([
-      [k.t({ fr: "Chiffre d'affaires", en: "Turnover" }, cfg.language), ca],
-      [k.t({ fr: "Résultat de l'exercice", en: "Result for the year" }, cfg.language), result],
-      [`${k.t({ fr: "Impôt sur les sociétés", en: "Corporate income tax" }, cfg.language)} (${isRate}%)`, is, true],
-    ], cfg), cfg),
-    `<p class="muted" style="margin-top:8px">${k.t({ fr: "Résumé structuré SYSCOHADA, à compléter sur la liasse officielle DGI.", en: "Structured SYSCOHADA summary, to file on the official DGI liasse." }, cfg.language)}</p>`,
-    k.standardFoot(entity, cfg, verify),
-  );
-  return k.shell("DSF", sections.join(""), cfg);
-}
-
-/* ── The Certificate of Completion (SIGNATURE_ENGINEERING_GUIDE §6.7) ────────
- *
- * Written as a function rather than inline in TEMPLATES because it is the one
- * document in the registry whose CONTENT is an argument about evidence rather
- * than a business record — it has seven mandated sections, in a mandated
- * order, and each one is there because a dispute would ask for it.
- *
- * Two things it does that no other template does:
- *
- *   · It prints the FULL hashes. Everywhere else in this programme a digest is
- *     truncated to sixteen and labelled (§3.12), because an unlabelled
- *     fragment invites a reader to think it is the whole thing. Here the whole
- *     thing is the point: a reader is meant to be able to recompute it.
- *   · It carries NO verification block of its own. The certificate is not a
- *     signed document — it is the evidence ABOUT one — and printing a QR that
- *     resolved to the certificate itself would be a circle. It prints the
- *     SUBJECT document's code instead, in §6.7 item 6.
- */
-function certificateBuild(d, cfg, entity) {
-  const L = cfg.language === "en" ? "en" : "fr";
-  const T = (fr, en) => k.t({ fr, en }, cfg.language);
-  const rows = (pairs) => `<table class="items" style="width:100%"><tbody>${pairs
-    .filter((p) => p && p[1] !== null && p[1] !== undefined && p[1] !== "")
-    .map(([label, value, mono]) => `<tr><td style="width:38%;color:#6B7A90">${k.esc(label)}</td><td${mono ? ' style="font-family:monospace;word-break:break-all"' : ""}>${k.esc(value)}</td></tr>`)
-    .join("")}</tbody></table>`;
-
-  const when = (s) => (s && s.utc ? `${s.local || s.utc}${s.local ? ` (${s.utc})` : ""}` : "");
-
-  const body = [
-    k.standardHead(entity, cfg, { title: { fr: "Certificat d'exécution", en: "Certificate of completion" }, number: String(d.request_id || "").slice(0, 8).toUpperCase(), meta: [[{ fr: "Terminé le", en: "Completed" }, when(d.completed_at)],
-        [{ fr: "Signatures", en: "Signatures" }, `${d.chain.signed} / ${d.chain.of}`]] }),
-
-    // 1. Document identity.
-    k.section({ fr: "1. Le document", en: "1. The document" }, rows([
-      [T("Type", "Type"), d.document.doc_type],
-      [T("Référence", "Reference"), d.document.reference],
-      [T("Référence interne", "Internal reference"), d.document.entity_ref],
-      [T("Version du format", "Payload version"), String(d.document.payload_version)],
-      [T("Empreinte du contenu", "Content hash"), d.document.content_hash, true],
-      [T("Empreinte du fichier", "Artifact hash"), d.document.artifact_hash, true],
-    ]), cfg),
-
-    d.document.as_signed
-      ? k.section({ fr: "1b. Le document tel que signé", en: "1b. The document as signed" },
-        rows(d.document.as_signed.fields.map((f) => [f.label, f.value])), cfg)
-      : "",
-
-    // 2. Every party, with the provenance of their address.
-    k.section({ fr: "2. Les parties", en: "2. The parties" },
-      d.parties.map((p) => `<div class="box" style="margin-bottom:8px">${rows([
-        [T("Ordre", "Order"), `${p.sequence_no}: ${p.party_kind}`],
-        [T("Nom", "Name"), [p.full_name, p.party_role].filter(Boolean).join(" · ")],
-        [T("Adresse", "Address"), p.email],
-        [T("Origine de l'adresse", "Provenance of the address"), p.source_words],
-        [T("Saisie par", "Entered by"), p.override_by],
-        [T("Motif de la saisie", "Reason given"), p.override_reason],
-        [T("Statut", "Status"), p.status],
-        [T("Motif du refus", "Decline reason"), p.decline_reason],
-        [T("Envoyé", "Sent"), when(p.sent_at)],
-        [T("Consulté", "Viewed"), when(p.viewed_at)],
-        [T("Réglé", "Settled"), when(p.settled_at)],
-      ])}</div>`).join(""), cfg),
-
-    // 3. Every signing act — the evidence ACTUALLY collected.
-    k.section({ fr: "3. Les actes de signature", en: "3. The signing acts" },
-      d.acts.map((a) => `<div class="box" style="margin-bottom:8px">${rows([
-        [T("Signataire", "Signer"), [a.signer_name, a.signer_role].filter(Boolean).join(" · ")],
-        [T("Pour", "On behalf of"), a.party],
-        [T("Identité", "Identity"), a.identity_words],
-        [T("Méthode retenue", "Method offered"), a.preset_code],
-        [T("Preuve recueillie", "Evidence collected"), a.assurance_level],
-        [T("Motif", "Reason"), a.sign_reason],
-        [T("Signé", "Signed"), when(a.signed_at)],
-        [a.ip_masked ? T("Réseau (masqué)", "Network (masked)") : T("Adresse IP", "IP address"), a.ip],
-        [T("Appareil", "Device"), a.device],
-        [T("Empreinte signée", "Hash signed"), a.content_hash, true],
-        [T("Code de vérification", "Verification code"), a.verify_code],
-      ])}</div>`).join(""), cfg),
-
-    // 4. The identity proof. The part a dispute turns on.
-    k.section({ fr: "4. Preuve d'identité (codes e-mail)", en: "4. Identity proof (email codes)" },
-      d.challenges.length
-        ? d.challenges.map((c) => `<div class="box" style="margin-bottom:8px">${rows([
-          [T("Partie", "Party"), c.party_name],
-          [T("Envoyé à", "Sent to"), c.sent_to],
-          [T("Envoyé", "Sent"), when(c.sent_at)],
-          [T("Vérifié", "Verified"), when(c.verified_at)],
-          [T("Tentatives", "Attempts"), String(c.attempts)],
-          [T("Renvois", "Resends"), String(c.resends)],
-          [T("Lié à l'empreinte", "Bound to hash"), c.bound_to_content_hash, true],
-        ])}</div>`).join("")
-        : `<div class="box">${k.esc(T("Aucun code n'a été requis pour cette chaîne.", "No emailed code was required for this chain."))}</div>`, cfg),
-
-    // 5. The timeline, with correlation ids.
-    k.section({ fr: "5. Journal des événements", en: "5. Event timeline" },
-      k.lineTable(
-        [{ key: "at", label: { fr: "Horodatage", en: "Timestamp" } },
-          { key: "action", label: { fr: "Événement", en: "Event" } },
-          { key: "actor", label: { fr: "Acteur", en: "Actor" } },
-          { key: "request_id", label: { fr: "Corrélation", en: "Correlation" } }],
-        d.timeline.map((e) => ({ at: when(e.at), action: e.action, actor: e.actor || "—", request_id: e.request_id || "—" })),
-        cfg,
-      ), cfg),
-
-    // 6. How to re-check it independently, a decade from now.
-    d.verification
-      ? k.section({ fr: "6. Vérification indépendante", en: "6. Independent verification" }, rows([
-        [T("Page de vérification", "Verification page"), d.verification.url],
-        [T("Code", "Code"), d.verification.code],
-        [T("Comment faire", "How"), d.verification.instructions],
-      ]), cfg)
-      : "",
-
-    // 7. Who issued it.
-    d.issuer
-      ? k.section({ fr: "7. Émetteur", en: "7. Issuer" }, rows([
-        [T("Raison sociale", "Legal name"), d.issuer.legal_name],
-        ["RCCM", d.issuer.rccm],
-        ["NIU", d.issuer.niu],
-        [T("Adresse", "Address"), d.issuer.address],
-      ]), cfg)
-      : "",
-
-    `<p class="muted" style="margin-top:14px;font-size:9.5px">${k.esc(T(
-      `Document généré le ${when(d.generated_at)}. Il est produit une seule fois et archivé ; une régénération produirait un fichier différent.`,
-      `Generated ${when(d.generated_at)}. Produced once and archived: a regenerated copy would be a different file.`,
-    ))}</p>`,
-    // No verify block: see the header. `null` rather than an omitted argument
-    // so a reader sees the decision rather than an oversight.
-    k.standardFoot(entity, cfg, null),
-  ].join("");
-
-  return k.shell(`Certificate ${String(d.request_id || "").slice(0, 8)}`, body, { ...cfg, language: L });
-}
-
+/** The evidence about a signed document (certificate-document.js). */
 TEMPLATES.SIGNATURE_CERTIFICATE = {
   docType: "SIGNATURE_CERTIFICATE",
-  title: { fr: "Certificat d'exécution", en: "Certificate of completion" },
+  title: { fr: "Certificat d'exécution", en: "Certificate of Completion" },
   module: "vault/signature_request",
   fields: ["evidence sections (fixed)"],
-  build: certificateBuild,
-  sampleData: {
-    request_id: "3f9c1a20-0000-0000-0000-000000000000",
-    language: "en",
-    completed_at: { utc: "2026-03-11 09:14:02 UTC", local: "11 Mar 2026, 10:14:02 WAT" },
-    generated_at: { utc: "2026-03-11 09:14:05 UTC", local: "11 Mar 2026, 10:14:05 WAT" },
-    chain: { signed: 2, of: 2 },
-    document: {
-      doc_type: "FINAL_INVOICE", reference: "FCT-2026-0001", entity_ref: "final_invoice:abc",
-      payload_version: 1,
-      content_hash: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      artifact_hash: "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
-      as_signed: { doc_type: "FINAL_INVOICE", title: "Invoice", fields: [{ key: "number", label: "Reference", value: "FCT-2026-0001" }], detail: null },
-    },
-    parties: [], acts: [], challenges: [], timeline: [],
-    verification: { url: "https://smartls.praxisls.com/v/A4B7K92MXQ1P", code: "A4B7-K92M-XQ1P", instructions: "Enter this code on the issuer's verification page." },
-    issuer: { legal_name: "SMART LOGISTICS SARL", rccm: "RC/DLA/2019/B/1234", niu: "M011912345678K", address: "Bonanjo, Douala" },
-  },
+  build: certificateDocument.certificate,
+  sampleData: certificateDocument.certificateSample,
 };
 
 /**
@@ -765,13 +392,6 @@ TEMPLATES.ORG_CHART = {
   build: (data, cfg, entity) => orgChartDocument.build(data, cfg, entity),
   sampleData: orgChartDocument.sampleData,
 };
-
-TEMPLATES.VAT_RETURN.build = vatReturnBuild;
-TEMPLATES.VAT_RETURN.fields = ["official TVA layout"];
-TEMPLATES.CNPS_DECLARATION.build = cnpsBuild;
-TEMPLATES.CNPS_DECLARATION.fields = ["official DIPE layout"];
-TEMPLATES.DSF.build = dsfBuild;
-TEMPLATES.DSF.fields = ["SYSCOHADA structured layout"];
 
 const list = () => Object.values(TEMPLATES).map((t) => ({ docType: t.docType, title: t.title, module: t.module, fields: t.fields || [], report: !!t.report }));
 const get = (docType) => TEMPLATES[docType] || null;
@@ -961,4 +581,4 @@ function emailCopy(docType, data = {}, { language = "fr", entity = {} } = {}) {
   };
 }
 
-module.exports = { TEMPLATES, list, get, emailCopy, fillCopy, periodText, kindOf, EMAIL_COPY };
+module.exports = { TEMPLATES, list, get, emailCopy, fillCopy, EMAIL_COPY };

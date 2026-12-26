@@ -41,7 +41,7 @@ const t = (pair, lang) => (lang === "en" ? pair.en : pair.fr);
 const lang = (v) => (String(v || "").toLowerCase().startsWith("en") ? "en" : "fr");
 
 /** Both zones, always. A dispute across borders needs the offset stated. */
-function stamp(value, timezone) {
+function stamp(value, timezone, language = "en") {
   if (!value) return { utc: "", local: "" };
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return { utc: String(value), local: "" };
@@ -60,7 +60,7 @@ function stamp(value, timezone) {
      * The zone NAME is the part that matters: "11 Mar 2026, 10:14:02" is
      * ambiguous across a border, and this document is read across borders.
      */
-    local = new Intl.DateTimeFormat("en-GB", {
+    local = new Intl.DateTimeFormat(language === "fr" ? "fr-FR" : "en-GB", {
       timeZone: timezone || "UTC",
       day: "2-digit", month: "short", year: "numeric",
       hour: "2-digit", minute: "2-digit", second: "2-digit",
@@ -124,16 +124,16 @@ async function build(client, { request, parties, signatures, otps, ledger, entit
     email: p.email,
     source: p.source,
     source_words: p.source === "ON_FILE"
-      ? t({ fr: "Adresse figurant au dossier du tenant", en: "Address held on file by the issuer" }, L)
-      : t({ fr: "Adresse saisie par un utilisateur du tenant", en: "Address entered by a user of the issuer" }, L),
+      ? t({ fr: "Adresse figurant au dossier de l'émetteur", en: "Address held on file by the issuer" }, L)
+      : t({ fr: "Adresse saisie par un utilisateur de l'émetteur", en: "Address entered by a user of the issuer" }, L),
     source_ref: p.source_ref || null,
     override_by: p.override_by_user_name || null,
     override_reason: p.override_reason || null,
     status: p.status,
     decline_reason: p.decline_reason || null,
-    sent_at: stamp(p.sent_at, timezone),
-    viewed_at: stamp(p.viewed_at, timezone),
-    settled_at: stamp(p.settled_at, timezone),
+    sent_at: stamp(p.sent_at, timezone, L),
+    viewed_at: stamp(p.viewed_at, timezone, L),
+    settled_at: stamp(p.settled_at, timezone, L),
   }));
 
   // 3. Every signing act, with the evidence ACTUALLY collected (§1.3(b)) —
@@ -158,7 +158,7 @@ async function build(client, { request, parties, signatures, otps, ledger, entit
     visual_mark: s.visual_mark,
     assurance_level: s.assurance_level,
     sign_reason: s.sign_reason || null,
-    signed_at: stamp(s.signed_at, timezone),
+    signed_at: stamp(s.signed_at, timezone, L),
     ip: showIp(s.ip),
     ip_masked: fullIp !== true,
     user_agent: s.user_agent || null,
@@ -175,8 +175,8 @@ async function build(client, { request, parties, signatures, otps, ledger, entit
     party_name: o.full_name || null,
     sequence_no: o.sequence_no || null,
     sent_to: o.sent_to,
-    sent_at: stamp(o.created_at, timezone),
-    verified_at: stamp(o.verified_at, timezone),
+    sent_at: stamp(o.created_at, timezone, L),
+    verified_at: stamp(o.verified_at, timezone, L),
     attempts: o.attempts,
     resends: o.resends,
     // The binding, printed: a reader can see that the code was tied to THIS
@@ -189,7 +189,7 @@ async function build(client, { request, parties, signatures, otps, ledger, entit
   const timeline = (ledger || []).map((row) => ({
     action: row.action,
     actor: row.actor_name_snapshot || null,
-    at: stamp(row.created_at, timezone),
+    at: stamp(row.created_at, timezone, L),
     request_id: row.request_id || null,
   }));
 
@@ -220,9 +220,9 @@ async function build(client, { request, parties, signatures, otps, ledger, entit
   return {
     language: L,
     timezone,
-    generated_at: stamp(new Date(), timezone),
+    generated_at: stamp(new Date(), timezone, L),
     request_id: request.request_id,
-    completed_at: stamp(request.completed_at, timezone),
+    completed_at: stamp(request.completed_at, timezone, L),
     document,
     parties: partyRows,
     acts,
