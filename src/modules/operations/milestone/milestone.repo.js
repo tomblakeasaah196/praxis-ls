@@ -131,6 +131,7 @@ async function documentTypes(client, codes) {
  *  key; a client's question is kept on the file and lets go of its step. */
 async function dropChain(client, dossierId) {
   await client.query("UPDATE q_ticket SET milestone_instance_id = NULL WHERE dossier_id = $1 AND milestone_instance_id IS NOT NULL", [dossierId]);
+  await client.query("DELETE FROM milestone_taken_off WHERE dossier_id = $1", [dossierId]);
   const { rowCount } = await client.query("DELETE FROM milestone_instance WHERE dossier_id = $1", [dossierId]);
   return rowCount;
 }
@@ -357,16 +358,68 @@ async function openInstances(client, { limit = 5000 } = {}) {
   return rows;
 }
 
-/** Next free sub-sequence between two stages, for an inserted ad-hoc milestone. */
-async function seqBetween(client, dossierId, afterSeq) {
+/* ── Taking a stage off one file, and putting it back (15920) ───────────── */
+
+/** What points at a stage and lets go of it, to be given back with it. */
+const STAGE_LINKS = [
+  ["q_ticket", "q_ticket_id"],
+  ["dossier_itinerary_leg", "itinerary_leg_id"],
+  ["milestone_rebaseline_log", "milestone_rebaseline_log_id"],
+];
+
+/** Moves a stage's row out of the chain, whole, with what pointed at it. */
+async function takeStageOff(client, instanceId, { reason, by, byName }) {
+  const links = {};
+  for (const [table, key] of STAGE_LINKS) {
+    const { rows } = await client.query(
+      `UPDATE ${table} SET milestone_instance_id = NULL WHERE milestone_instance_id = $1 RETURNING ${key} AS id`, [instanceId],
+    );
+    if (rows.length) links[table] = rows.map((r) => r.id);
+  }
+  const tasks = await client.query("DELETE FROM task_milestone WHERE milestone_instance_id = $1 RETURNING task_id", [instanceId]);
+  if (tasks.rows.length) links.task = tasks.rows.map((r) => r.task_id);
   const { rows } = await client.query(
-    "SELECT MIN(stage_seq) AS next FROM milestone_instance WHERE dossier_id = $1 AND stage_seq > $2",
-    [dossierId, afterSeq],
+    "INSERT INTO milestone_taken_off (milestone_instance_id, dossier_id, code, label, label_en, stage, links, reason, taken_off_by, taken_off_by_name) " +
+      "SELECT mi.milestone_instance_id, mi.dossier_id, mi.code, mi.label, mi.label_en, to_jsonb(mi), $2::jsonb, $3, $4, $5 " +
+      "  FROM milestone_instance mi WHERE mi.milestone_instance_id = $1 RETURNING *",
+    [instanceId, JSON.stringify(links), reason, by, byName],
   );
-  const next = rows[0] && rows[0].next;
-  // numeric(10,4) is what makes an insert between two stages possible without
-  // renumbering the chain (0310_operations.sql:59).
-  return next === null || next === undefined ? Number(afterSeq) + 1 : (Number(afterSeq) + Number(next)) / 2;
+  await client.query("DELETE FROM milestone_instance WHERE milestone_instance_id = $1", [instanceId]);
+  return rows[0];
+}
+
+/** The stages off a file, the last one first. */
+async function takenOff(client, dossierId) {
+  const { rows } = await client.query(
+    "SELECT milestone_instance_id, dossier_id, code, label AS label_fr, label_en, reason, taken_off_at, taken_off_by_name " +
+      "  FROM milestone_taken_off WHERE dossier_id = $1 ORDER BY taken_off_at DESC, milestone_instance_id",
+    [dossierId],
+  );
+  return rows;
+}
+const getTakenOff = (client, id) => getById(client, "milestone_taken_off", "milestone_instance_id", id);
+
+/** Moves it back as it was, `changes` apart. A task or a leg gone meanwhile stays gone,
+ *  and one given to another stage stays with it. */
+async function putStageBack(client, off, changes) {
+  const row = await insertOne(client, "milestone_instance", { ...off.stage, ...changes });
+  const links = off.links || {};
+  for (const [table, key] of STAGE_LINKS) {
+    if (links[table]) {
+      await client.query(
+        `UPDATE ${table} SET milestone_instance_id = $1 WHERE ${key} = ANY($2::uuid[]) AND milestone_instance_id IS NULL`,
+        [off.milestone_instance_id, links[table]],
+      );
+    }
+  }
+  if (links.task) {
+    await client.query(
+      "INSERT INTO task_milestone (task_id, milestone_instance_id) SELECT task_id, $1 FROM task WHERE task_id = ANY($2::uuid[]) AND dossier_id = $3 ON CONFLICT DO NOTHING",
+      [off.milestone_instance_id, links.task, off.dossier_id],
+    );
+  }
+  await client.query("DELETE FROM milestone_taken_off WHERE milestone_instance_id = $1", [off.milestone_instance_id]);
+  return row;
 }
 
 /** One template stage, with the template it belongs to and that template's state. */
@@ -561,7 +614,7 @@ module.exports = {
   stageWithTemplate, updateStage, renameOpenInstances,
   insertInstance, getInstance, updateInstance, listByDossier, existingInstances, chainHasMoved, dropChain, filesWithoutChain, listTemplates,
   lockFile, startFile, fileDocuments, documentTypes,
-  scheduleContext, workingCalendar, assumptions, replaceAssumptions, logRebaseline, openInstances, seqBetween,
+  scheduleContext, workingCalendar, assumptions, replaceAssumptions, logRebaseline, openInstances, takeStageOff, takenOff, getTakenOff, putStageBack,
   attributionSummary, attributionByStage,
   systemDefaultStages,
 };

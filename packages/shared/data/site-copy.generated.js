@@ -297,7 +297,7 @@ exports.SITE_COPY_ENTRIES = [
   ["site.accountOpening.de.yes","accountOpening","De · Yes","Ja","Ja"],
   ["site.accountOpening.docs.OTHER","accountOpening","Docs · OTHER","Other Documents","Autres Documents"],
   ["site.accountOpening.docs.OTHER_hint","accountOpening","Docs · OTHER hint","Anything else you would like us to have.","Tout autre document utile."],
-  ["site.accountOpening.docs.POWER_OF_ATTORNEY","accountOpening","Docs · POWER OF ATTORNEY","Power of Attorney","Délégation de Pouvoir"],
+  ["site.accountOpening.docs.POWER_OF_ATTORNEY","accountOpening","Docs · POWER OF ATTORNEY","Power of Attorney","Procuration"],
   ["site.accountOpening.docs.POWER_OF_ATTORNEY_hint","accountOpening","Docs · POWER OF ATTORNEY hint","Needed because the signatory is not the legal representative.","Nécessaire car le signataire n’est pas le représentant légal."],
   ["site.accountOpening.docs.REGISTER_EXTRACT","accountOpening","Docs · REGISTER EXTRACT","Extract From the Company Register","Extrait du Registre du Commerce"],
   ["site.accountOpening.docs.REGISTER_EXTRACT_hint","accountOpening","Docs · REGISTER EXTRACT hint","Less than 3 months old: a K-bis, a Handelsregisterauszug or an RCCM extract.","De moins de 3 mois : un K-bis, un extrait RNE ou un extrait RCCM."],

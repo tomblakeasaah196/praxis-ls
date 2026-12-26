@@ -311,7 +311,7 @@ A supplier's VAT on a disbursement is never ours. It stays inside the amount pai
 ## 15. Changes to LIVE data (each needs the owner's typed yes)
 
 - Remove the test client and everything made from it, and a test opening balance, after the costing session.
-- Merge the two required tax papers into one (PPL-07).
+- Merge the two required tax papers into one, and any other paper held under two names (PPL-07): `node scripts/ops/one-line-per-paper.js --slug=<tenant>` reads every document list, says what would move and keeps nothing. It joins only the lines named with `--join`, and only with `--apply`.
 - File the PDFs of papers signed before SIG-03.
 
 ## 16. Not blockers

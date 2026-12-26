@@ -75,7 +75,10 @@ export function fixedEmail(
         "",
         `Nous vous informons que la date de livraison prévue pour votre expédition, dossier ${move.ref}, ${change}.`,
         "",
-        "Nous vous prions de bien vouloir excuser ce changement et vous remercions de votre compréhension. Notre équipe reste à votre entière disposition pour toute question.",
+        was
+          ? "Nous vous prions de bien vouloir excuser ce changement et vous remercions de votre compréhension. Notre équipe reste à votre entière disposition pour toute question."
+          : // @french:keep the email is written whole in the language it is sent in
+            "Notre équipe reste à votre entière disposition pour toute question.",
         "",
         "Cordialement,",
       ].join("\n"),
@@ -91,7 +94,10 @@ export function fixedEmail(
       "",
       `We are writing to let you know that the expected delivery date for your shipment, file ${move.ref}, ${change}.`,
       "",
-      "We apologise for any inconvenience and thank you for your understanding. Our team remains at your disposal for any question.",
+      was
+        ? "We apologise for any inconvenience and thank you for your understanding. Our team remains at your disposal for any question."
+        : // @french:keep the email is written whole in the language it is sent in
+          "Our team remains at your disposal for any question.",
       "",
       "Kind regards,",
     ].join("\n"),
@@ -115,7 +121,10 @@ export function assistBrief(
     `It tells the client that the expected delivery date for file ${move.ref} ${was ? `has changed from ${was} to ${now}` : `is now ${now}`}.`,
     `Write both dates exactly as ${was ? `${was} and ${now}` : now}, day first.`,
     `Open with “${GREETING[lang]}” and nothing else: never address the client by name. Speak for the company as ${lang === "fr" ? "“nous”" : "“we”"}.`,
-    "Apologise briefly for the inconvenience and thank the client for their understanding. Do not invent a cause, a promise, a name or any other fact.",
+    // @french:keep told to the assistant, read by nobody
+    was ? "Apologise briefly for the inconvenience and thank the client for their understanding." : "",
+    // @french:keep told to the assistant, read by nobody
+    "Do not invent a cause, a promise, a name or any other fact.",
     line ? `The sender asks you to mention: ${line}` : "",
     "Do not sign with a name.",
   ];

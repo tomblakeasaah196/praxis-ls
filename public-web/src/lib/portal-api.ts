@@ -376,6 +376,8 @@ export type Milestone = {
   status: string;
   completed_at?: string | null;
   stage_seq?: number;
+  /** The team's note on this stage, once they chose to show it to the client. */
+  progress_note?: string | null;
   milestone_instance_id: string | null;
 };
 export type Facet = { value: string; label?: string };
