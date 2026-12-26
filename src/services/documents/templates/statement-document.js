@@ -4,9 +4,10 @@
  * a sheet to hand to a bank, an auditor or the tax office.
  *
  * Each reads what its producer returns (financial_statement, smart_receivables,
- * report, tax_declaration, operations_file), and its sample has that same shape:
- * what the Studio shows is what prints. A figure the producer kept back, a margin
- * hidden from a role, leaves no row.
+ * report, tax_declaration, operations_file) and what report.paper.js puts beside
+ * it (the period, the accounts' names, a group's companies), and its sample has
+ * that same shape: what the Studio shows is what prints. A figure the producer
+ * kept back, a margin hidden from a role, leaves no row.
  *
  * They are worked out, not recorded: no number stands under the title, the
  * period does. The books are in francs whatever a company trades in, and so is
@@ -47,6 +48,14 @@ function periodOf(d, cfg) {
 
 const printedOn = (_d, cfg) => p.pick(L(`Édité le ${k.dateFmt(new Date())}`, `Printed on ${k.dateFmt(new Date())}`), cfg);
 const report = (title, body) => p.paper(title, body, { number: periodOf, provenance: printedOn });
+/** A statement of one company, or of a group under a title of its own, with the companies it adds up. */
+const ofGroup = (d) => (d.companies || []).length > 1;
+const statement = (title, group, body) => report((d) => (ofGroup(d) ? group : title), (d, cfg, entity) => [
+  ofGroup(d) ? s.facts([[L("Sociétés incluses", "Companies Included"), d.companies.join(", "), { span: 4 }]]) : null,
+  ...body(d, cfg, entity),
+].filter(Boolean));
+/** What an account is called, in the paper's language. */
+const accountName = (r, cfg) => (r.account_name && typeof r.account_name === "object" ? p.pick(r.account_name, cfg) : r.account_name) || "";
 
 /**
  * A statement's lines, `[label, amount, { kind, indent, note }]`: a line whose
@@ -82,17 +91,18 @@ const balance = (d) => [
   d.balanced === false ? [L("Écart entre l'actif et le passif", "Difference Between the Two"), Number(d.active) - Number(d.passif), { kind: "soft" }] : null,
 ];
 
-const incomeStatement = report(L("Compte de résultat", "Income Statement"), (d, cfg) => [lines(income(d), cfg)]);
-const balanceSheet = report(L("Bilan", "Balance Sheet"), (d, cfg) => [lines(balance(d), cfg)]);
+const incomeStatement = statement(L("Compte de résultat", "Income Statement"), L("Compte de résultat consolidé", "Consolidated Income Statement"), (d, cfg) => [lines(income(d), cfg)]);
+const balanceSheet = statement(L("Bilan", "Balance Sheet"), L("Bilan consolidé", "Consolidated Balance Sheet"), (d, cfg) => [lines(balance(d), cfg)]);
 
-const trialBalance = report(L("Balance générale", "Trial Balance"), (d, cfg) => {
+const trialBalance = statement(L("Balance générale", "Trial Balance"), L("Balance générale consolidée", "Consolidated Trial Balance"), (d, cfg) => {
   const t = d.totals || {};
-  const total = has(t.debit) || has(t.credit) ? [{ kind: "sub", account: p.pick(L("Total", "Total"), cfg), debit: francs(t.debit, cfg), credit: francs(t.credit, cfg) }] : [];
+  const total = has(t.debit) || has(t.credit) ? [{ kind: "sub", name: p.pick(L("Total", "Total"), cfg), debit: francs(t.debit, cfg), credit: francs(t.credit, cfg) }] : [];
   return [s.table([
-    { key: "account", label: L("Compte", "Account") },
+    { key: "account", label: L("Compte", "Account"), code: true, ink: true },
+    { key: "name", label: L("Intitulé", "Name") },
     { key: "debit", label: inFrancs(L("Débit", "Debit"), cfg), num: true },
     { key: "credit", label: inFrancs(L("Crédit", "Credit"), cfg), num: true },
-  ], [...(d.rows || []).map((r) => ({ account: [r.account_code, r.account_name].filter(has).join(" "), debit: francs(r.debit, cfg), credit: francs(r.credit, cfg) })), ...total])];
+  ], [...(d.rows || []).map((r) => ({ account: r.account_code, name: accountName(r, cfg), debit: francs(r.debit, cfg), credit: francs(r.credit, cfg) })), ...total], { grow: false })];
 });
 
 const cashFlow = report(L("Flux de trésorerie (TAFIRE)", "Cash Flow (TAFIRE)"), (d, cfg) => {
@@ -117,7 +127,7 @@ const cashFlow = report(L("Flux de trésorerie (TAFIRE)", "Cash Flow (TAFIRE)"),
 });
 
 const cashPosition = report(L("Position de trésorerie", "Cash Position"), (d, cfg) => [lines([
-  ...(d.accounts || []).map((a) => [[a.account_code, a.account_name].filter(has).join(" "), a.balance]),
+  ...(d.accounts || []).map((a) => [[a.account_code, accountName(a, cfg)].filter(has).join(" "), a.balance]),
   [L("Trésorerie disponible", "Cash Available"), d.total_cash, { kind: "sub" }],
 ], cfg)]);
 
@@ -146,7 +156,7 @@ const reminders = report(L("Relances clients", "Client Reminders"), (d, cfg) => 
     { key: "days", label: L("Jours de retard", "Days Late"), num: true },
     { key: "owed", label: inFrancs(L("Reste à payer", "Still Owed"), cfg), num: true },
   ], [...rows.map((r) => ({ invoice: r.doc_number, client: r.client_name, level: r.level, days: r.days_overdue, owed: francs(r.outstanding, cfg) })), ...total],
-  { empty: L("Aucune facture à relancer", "No invoice to chase") })];
+  { empty: L("Aucune facture à relancer", "No invoice to chase"), grow: false })];
 });
 
 const spend = report(L("Dépenses d'achat", "Procurement Spend"), (d, cfg) => {
@@ -166,7 +176,7 @@ const spend = report(L("Dépenses d'achat", "Procurement Spend"), (d, cfg) => {
       label: p.pick(L("Factures fournisseurs", "Supplier Invoices"), cfg), count: bills.count, amount: francs(bills.total_ttc, cfg),
       note: Number(bills.wht_withheld) ? `${p.pick(L("Dont retenue à la source :", "Tax withheld:"), cfg)} ${francs(bills.wht_withheld, cfg)}` : null,
     },
-  ])];
+  ], { grow: false })];
 });
 
 /* ── the operations files ──────────────────────────────────────────────────── */
@@ -205,7 +215,7 @@ const fileSheet = p.paper(L("Synthèse du dossier d'opérations", "Operations Fi
 }, { number: (d) => (d.dossier || {}).ref || "", provenance: printedOn });
 
 const margins = report(L("Marges par dossier", "Margin by File"), (d, cfg) => {
-  const rows = Array.isArray(d) ? d : d.rows || [];
+  const rows = d.rows || [];
   const total = rows.length ? [{
     kind: "sub", ref: p.pick(L("Total", "Total"), cfg),
     billed: francs(sum(rows, "billed_ht"), cfg), cost: francs(sum(rows, "actual_cost"), cfg), margin: francs(sum(rows, "gross_margin"), cfg),
@@ -220,7 +230,7 @@ const margins = report(L("Marges par dossier", "Margin by File"), (d, cfg) => {
   ], [...rows.map((r) => ({
     ref: r.ref, status: statusOf(r.status, cfg), billed: francs(r.billed_ht, cfg), cost: francs(r.actual_cost, cfg),
     margin: francs(r.gross_margin, cfg), rate: percent(r.margin_percent, cfg),
-  })), ...total])];
+  })), ...total], { grow: false })];
 });
 
 /* ── the tax returns ───────────────────────────────────────────────────────── */
@@ -302,6 +312,11 @@ const dsf = report(L("Déclaration Statistique et Fiscale (DSF)", "Statistical a
 /* ── what the Studio shows ─────────────────────────────────────────────────── */
 
 const MONTH = { period_code: "2026-07" };
+const ACCOUNTS = {
+  capital: L("Capital souscrit", "Subscribed Capital"), supplier: L(samples.SUPPLIER.name, samples.SUPPLIER.name), client: L(samples.CLIENT.name, samples.CLIENT.name),
+  bank: L("Banque principale", "Main Bank Account"), mobile: L("Monnaie électronique", "Mobile Money"), cash: L("Caisse", "Cash Box"),
+  purchases: L("Fournitures non stockables", "Supplies Not Kept in Stock"), freight: L("Transport, fret", "Transport, Freight"),
+};
 const incomeSample = { charges: 10300000, produits: 19400000, hao_net: 900000, result: 9100000 };
 const balanceSample = { active: 21800000, passif: 21800000, result: 9100000, balanced: true };
 const staff = (name, number, gross, base) => {
@@ -318,7 +333,10 @@ const REPORTS = [
   ["balance_sheet", L("Bilan", "Balance Sheet"), "vault/report", balanceSheet, { period: { to: "2026-07-31" }, ...balanceSample }],
   ["trial_balance", L("Balance générale", "Trial Balance"), "vault/report", trialBalance, {
     period: MONTH,
-    rows: [{ account_code: "101100", debit: 0, credit: 10000000 }, { account_code: "401100", debit: 0, credit: 2700000 }, { account_code: "411100", debit: 4600000, credit: 0 }, { account_code: "521100", debit: 5200000, credit: 0 }, { account_code: "605000", debit: 21400000, credit: 0 }, { account_code: "706100", debit: 0, credit: 18500000 }],
+    rows: [
+      ["1011", ACCOUNTS.capital, 0, 10000000], ["40110001", ACCOUNTS.supplier, 0, 2700000], ["41110001", ACCOUNTS.client, 4600000, 0],
+      ["5211", ACCOUNTS.bank, 5200000, 0], ["6051", ACCOUNTS.purchases, 21400000, 0], ["7061", ACCOUNTS.freight, 0, 18500000],
+    ].map(([account_code, account_name, debit, credit]) => ({ account_code, account_name, debit, credit })),
     totals: { debit: 31200000, credit: 31200000, balanced: true },
   }],
   ["cash_flow", L("Flux de trésorerie (TAFIRE)", "Cash Flow (TAFIRE)"), "vault/report", cashFlow, {
@@ -334,12 +352,12 @@ const REPORTS = [
     dossier: { ref: "OPS-2026-0001", status: "IN_PROGRESS", client_name: samples.CLIENT.name, service_name_fr: "Fret maritime import", service_name_en: "Sea Freight Import", pol: "Shanghai", pod: "Kribi", eta: "2026-08-14", in_charge_name: samples.PERSON, milestone_total: 8, milestone_done: 3 },
     money: { service_ht: 1200000, disbursement_total: 407900, vat_total: 231000, billed_ttc: 1838900, planned_cost: 950000, actual_cost: 987900, dossier_margin: 620000, margin_percent: 38.56 },
   }],
-  ["cash_position", L("Position de trésorerie", "Cash Position"), "vault/report", cashPosition, { period: { to: "2026-07-31" }, accounts: [{ account_code: "521100", balance: 4200000 }, { account_code: "552100", balance: 300000 }, { account_code: "571100", balance: 700000 }], total_cash: 5200000 }],
+  ["cash_position", L("Position de trésorerie", "Cash Position"), "vault/report", cashPosition, { period: { to: "2026-07-31" }, accounts: [{ account_code: "5211", account_name: ACCOUNTS.bank, balance: 4200000 }, { account_code: "5521", account_name: ACCOUNTS.mobile, balance: 300000 }, { account_code: "5711", account_name: ACCOUNTS.cash, balance: 700000 }], total_cash: 5200000 }],
   ["procurement_spend", L("Dépenses d'achat", "Procurement Spend"), "vault/report", spend, { period: MONTH, purchase_orders: { count: 4, total_ttc: 4100000 }, supplier_invoices: { count: 3, total_ttc: 3200000, wht_withheld: 70400 } }],
-  ["dossier_margin_portfolio", L("Marges par dossier", "Margin by File"), "vault/report", margins, [
+  ["dossier_margin_portfolio", L("Marges par dossier", "Margin by File"), "vault/report", margins, { period: { to: "2026-07-31" }, rows: [
     { ref: "OPS-2026-0001", status: "COMPLETED", billed_ttc: 1838900, billed_ht: 1607900, actual_cost: 987900, gross_margin: 620000, margin_percent: 38.56 },
     { ref: "OPS-2026-0002", status: "IN_PROGRESS", billed_ttc: 954000, billed_ht: 800000, actual_cost: 560000, gross_margin: 240000, margin_percent: 30 },
-  ]],
+  ] }],
   ["VAT_RETURN", L("Déclaration de TVA", "VAT Return"), "finance/tax_declaration", vatReturn, { period: MONTH, output_vat: 3560000, input_vat: 1193000, net: 2367000, vat_due: 2367000, vat_credit: 0 }],
   ["DSF", L("Déclaration Statistique et Fiscale (DSF)", "Statistical and Tax Return (DSF)"), "finance/tax_declaration", dsf, {
     period: { period_code: "2026" }, format: "OHADA_SYSCOHADA", income_statement: incomeSample, balance_sheet: balanceSample,

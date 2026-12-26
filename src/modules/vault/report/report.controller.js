@@ -2,6 +2,7 @@
 "use strict";
 const service = require("./report.service");
 const templateSvc = require("../../documents/template/template.service");
+const { toPaper } = require("./report.paper");
 const reportExport = require("./report-export");
 const { resolveContext, exportFilename } = require("../../../services/spreadsheet");
 const { canSeeRegistrations } = require("../../master/_shared/confidential");
@@ -14,8 +15,8 @@ module.exports = {
   // the producer before it reaches the template.
   runPdf: asyncHandler(async (req, res) => {
     const out = await req.tenantDb(async (c) => {
-      const result = await service.run(c, { reportKey: req.params.key, params: req.body.params || req.query });
-      return templateSvc.renderPdfFromData(c, { docType: req.params.key, data: result.data, entityId: req.body.entity_id || null, actor: actor(req) });
+      const paper = await toPaper(c, await service.run(c, { reportKey: req.params.key, params: req.body.params || req.query }));
+      return templateSvc.renderPdfFromData(c, { ...paper, entityId: req.body.entity_id || paper.entityId, actor: actor(req) });
     });
     res.status(201).json({ data: out });
   }),
