@@ -41,9 +41,12 @@ const MANAGED_VARS = [
   "--accent",
   "--brand-orange-deep",
   "--info",
-  "--ok",
-  "--warn",
-  "--bad",
+  "--ok-light",
+  "--ok-dark",
+  "--warn-light",
+  "--warn-dark",
+  "--bad-light",
+  "--bad-dark",
   "--destructive",
   "--font-display",
   "--font-body",
@@ -95,6 +98,12 @@ const DARK_SURFACE: Rgb = [11, 13, 17]; // --background, dark
 const DARK_CARD: Rgb = [18, 22, 30]; // --card, dark
 /** `.st-orange`'s ground alpha, from index.css. */
 const PILL_TINT = 0.14;
+/** The grounds of the status pills, from index.css: `--ok-fill` and the others, which stay ours whatever a company picks. */
+const STATUS_FILL: Record<"ok" | "warn" | "bad", { light: Rgb; dark: Rgb }> = {
+  ok: { light: [40, 148, 94], dark: [74, 176, 120] },
+  warn: { light: [176, 128, 24], dark: [224, 180, 66] },
+  bad: { light: [210, 68, 58], dark: [232, 104, 96] },
+};
 const AA_NORMAL = 4.5;
 /** WCAG 1.4.11: a glyph or a mark, where text needs 4.5. */
 const AA_GRAPHIC = 3;
@@ -285,13 +294,23 @@ export function applyBrand(brand: Brand) {
   setTriplet("--brand-orange-deep", brand.accentDeep);
 
   // Status colours. --destructive is a full string (Tailwind); the status pill
-  // tokens --ok/--warn/--bad are raw triplets. --info has no consumer yet but
-  // is set for forward use.
+  // tokens --ok/--warn/--bad are raw triplets, read as text, so each has one ink
+  // per theme like the accent: a green picked on white was painted as it is on
+  // the dark theme, at 3.06:1. --info has no consumer yet but is set for forward use.
+  const setStatus = (name: "ok" | "warn" | "bad", value?: string | null) => {
+    const colour = value ? parseHex(value) : null;
+    for (const [theme, page, card] of [["light", LIGHT_SURFACE, LIGHT_CARD], ["dark", DARK_SURFACE, DARK_CARD]] as const) {
+      const fill = STATUS_FILL[name][theme];
+      const ink = colour && toAccessibleInk(colour, [page, card, pillGround(fill, page), pillGround(fill, card)]);
+      if (ink) r.style.setProperty(`--${name}-${theme}`, ink.join(" "));
+      else r.style.removeProperty(`--${name}-${theme}`);
+    }
+  };
   set("--info", brand.info);
-  setTriplet("--ok", brand.success);
-  setTriplet("--warn", brand.warn);
+  setStatus("ok", brand.success);
+  setStatus("warn", brand.warn);
   set("--destructive", brand.danger);
-  setTriplet("--bad", brand.danger);
+  setStatus("bad", brand.danger);
 
   // Typography + shape.
   set("--font-display", brand.fontDisplay);
