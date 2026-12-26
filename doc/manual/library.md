@@ -184,7 +184,8 @@ A removed document goes to the [Trash](#lib-trash), where it can be restored for
 1. In [Library · Documents](/library/documents), tick the documents to remove. **Select All** ticks every
    document on the page you may remove. Only those have a tick box.
 2. Press **Remove** (it says how many). To remove the one open, press **Remove** beside **Download**.
-3. Read the confirmation and press **Remove**. ![Remove's confirmation](shot:lib-remove)
+3. Read the confirmation and press **Remove**. The document leaves the list at once, and the next one opens
+   in its place. ![Remove's confirmation](shot:lib-remove)
 
 The confirmation says what else happens:
 

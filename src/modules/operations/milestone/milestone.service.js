@@ -26,7 +26,7 @@ const events = require("./milestone.events");
 const fileEvents = require("../operations_file/operations_file.events");
 const { isTerminal, closedFile } = require("../operations_file/operations_file.rules");
 const { fileClosing } = require("@praxis/shared");
-const { computeDue, stageDays, canAdvance, allotDocuments, CLOSES_WITH_FILE } = require("./milestone.rules");
+const { computeDue, stageDays, shareOut, canAdvance, allotDocuments, CLOSES_WITH_FILE } = require("./milestone.rules");
 const { codeWords } = require("../../../utils/code-words");
 const cal = require("./milestone.calendar");
 const scheduler = require("./milestone.schedule");
@@ -38,6 +38,8 @@ const { assertServiceTypesOnLive } = require("../_shared/live-service-types");
 
 const MIN_STAGES = 3;
 const MAX_STAGES = 15;
+/** One file may need more than its service foresaw. A sea import opens with 14. */
+const MAX_FILE_STAGES = 40;
 
 const isoDate = (d) => (d ? new Date(d).toISOString().slice(0, 10) : null);
 
@@ -90,6 +92,7 @@ const dayOf = (calendar, instant) => (instant ? cal.localDate(calendar, instant)
  * What a file's chain is scheduled against.
  *
  *   targetDate  the date the file was given: the delivery promised, else the ETA
+ *   promised    a person gave the client that date. Anything else is an estimate
  *   usual       with neither, how long the service usually takes, which the
  *               scheduler counts from whenever the work begins
  *
@@ -101,6 +104,7 @@ function resolveTarget(ctx, calendar) {
   const count = Number((ctx && ctx.default_duration_days) || 0);
   return {
     targetDate: given ? cal.dueBy(calendar, isoDate(given)) : null,
+    promised: !!(ctx && ctx.promised_delivery_date),
     usual: count ? { count, basis: ctx.duration_basis } : null,
   };
 }
@@ -113,7 +117,6 @@ function toStageInput(calendar, row) {
     seq: Number(row.stage_seq),
     code: row.code,
     weight: Number(row.weight || 0),
-    minDurationHours: Number(row.min_duration_hours || 0),
     ownerTier: row.owner_tier || null,
     isAnchor: !!row.is_anchor,
     isTargetLock: !!row.is_target_lock,
@@ -308,7 +311,6 @@ async function instantiate(client, { dossierId, serviceTypeId, baseDate, actor =
       seq: Number(s.stage_seq),
       code: s.code,
       weight: Number(s.weight || 0),
-      minDurationHours: Number(s.min_duration_hours || 0),
       offsetDays: Number(s.default_offset_days || 0),
       ownerTier: s.owner_tier || null,
       isAnchor: !!s.is_anchor,
@@ -414,8 +416,10 @@ async function applyToOpenFiles(client, { serviceTypeId, actor = {} }) {
  * — that log is what turns "the carrier costs us four days a file" from an
  * assertion into a query, and it is the audit trail behind every date a client
  * was shown.
+ *
+ * `replan` is for a person who changed the plan itself: see `computeSchedule`.
  */
-async function recalculate(client, { dossierId, trigger = "SCAN", actor = {} }) {
+async function recalculate(client, { dossierId, trigger = "SCAN", replan = null, actor = {} }) {
   const rows = await repo.listByDossier(client, dossierId);
   if (!rows.length) return { changed: 0, meta: null };
 
@@ -430,6 +434,7 @@ async function recalculate(client, { dossierId, trigger = "SCAN", actor = {} }) 
     now: new Date(),
     openedAt: openedAtOf(ctx),
     ...resolveTarget(ctx, calendar),
+    replan,
     calendar,
     policy,
   });
@@ -480,7 +485,7 @@ async function recalculate(client, { dossierId, trigger = "SCAN", actor = {} }) 
     await emitEvent(client, {
       eventTypeKey: events.REBASELINED, moduleKey: events.MODULE,
       entityRef: "dossier:" + dossierId, actorUserId: actor.user_id || null,
-      payload: { changed, breached: result.meta.breached, compressed: result.meta.compressed, trigger },
+      payload: { changed, breached: result.meta.breached, trigger },
     });
   }
   // Said when it becomes true, not at every scan for as long as it stays so.
@@ -499,7 +504,7 @@ function reportBreach(client, { dossierId, meta, actor }) {
   return emitEvent(client, {
     eventTypeKey: events.SLA_BREACH_FORECAST, moduleKey: events.MODULE,
     entityRef: "dossier:" + dossierId, actorUserId: actor.user_id || null,
-    payload: { horizon_hours: meta.horizonHours, floor_hours: meta.floorHours, requires_replan: !!meta.requiresReplan },
+    payload: { horizon_hours: meta.horizonHours },
   });
 }
 
@@ -727,29 +732,48 @@ async function reopen(client, { instanceId, reason, actor = {} }) {
   });
 }
 
+/** Shares `points` out among the stages of one part, as they stood to each other. */
+async function reshare(client, stages, points) {
+  if (points < stages.length) {
+    throw new AppError("SHARE_TOO_LARGE", `This share leaves nothing for the other stages. It can be ${100 - stages.length} % at most.`, 422, { weight: ["too large"] });
+  }
+  const shares = shareOut(stages.map((s) => Number(s.weight)), points);
+  for (const [i, s] of stages.entries()) {
+    if (Number(s.weight) !== shares[i]) await repo.updateInstance(client, s.milestone_instance_id, { weight: shares[i] });
+  }
+}
+
 /**
  * Insert an ad-hoc milestone into a live chain, between two existing stages.
  *
  * The kickoff asked for this by name: a problem arises before the next
  * milestone, so a stage is inserted and the schedule downstream recalculates
  * itself. `stage_seq` is numeric(10,4) precisely so this needs no renumber.
+ *
+ * It comes with a share of the time and nothing else (owner, 25/12/2026), an even
+ * one when nobody says, and the others give it up in proportion: 100 in all.
  */
-async function addStage(client, { dossierId, afterSeq, code, label, labelEn = null, weight = 0, minDurationHours = 0, ownerTier = null, isClientVisible = true, actor = {} }) {
+async function addStage(client, { dossierId, afterSeq, code, label, labelEn = null, weight = null, ownerTier = null, isClientVisible = true, actor = {} }) {
   await assertOwnersExist(client, [{ owner_tier: ownerTier }]);
   return atomically(client, async () => {
     await assertFileOpen(client, dossierId);
     const rows = await repo.listByDossier(client, dossierId);
-    if (rows.length >= MAX_STAGES) throw new AppError("TOO_MANY_STAGES", `A chain cannot have more than ${MAX_STAGES} stages.`, 422);
+    if (rows.length >= MAX_FILE_STAGES) throw new AppError("TOO_MANY_STAGES", `A file cannot have more than ${MAX_FILE_STAGES} stages.`, 422);
     const seq = await repo.seqBetween(client, dossierId, Number(afterSeq || 0));
     // Part of the work it was inserted into: receiving goods, or sending them out.
     const beside = rows.findLast((r) => Number(r.stage_seq) < seq) || rows[0];
+    const segment = (beside && beside.chain_segment) || "MAIN";
+    // Work that repeats has no share, and neither has a chain that gives none.
+    const sharing = rows.filter((r) => (r.chain_segment || "MAIN") === segment && Number(r.weight) > 0);
+    const share = sharing.length ? weight ?? Math.round(100 / (sharing.length + 1)) : 0;
+    await reshare(client, sharing, 100 - share);
     const row = await repo.insertInstance(client, {
       dossier_id: dossierId, stage_seq: seq, code, label, label_en: labelEn,
-      status: "PENDING", is_ad_hoc: true, weight, min_duration_hours: minDurationHours,
+      status: "PENDING", is_ad_hoc: true, weight: share,
       owner_tier: ownerTier, is_client_visible: isClientVisible,
-      chain_segment: (beside && beside.chain_segment) || "MAIN",
+      chain_segment: segment,
     });
-    await recalculate(client, { dossierId, trigger: "INSERT", actor });
+    await recalculate(client, { dossierId, trigger: "INSERT", replan: "SHARES", actor });
     await audit(client, { actorUserId: actor.user_id || null, action: events.STAGE_INSERTED, moduleKey: events.MODULE, entityRef: "dossier:" + dossierId, after: row });
     return repo.getInstance(client, row.milestone_instance_id);
   });
@@ -1049,7 +1073,9 @@ async function moveCommitment(client, { dossierId, date, reason = null, source =
       changed_by: who,
       changed_by_name: name,
     });
-    const r = await recalculate(client, { dossierId, trigger: "TARGET_CHANGED", actor });
+    // Every open stage takes its new day, before the delivery and after it: moved
+    // from the 15th to the 3rd, it used to leave the empty return on the 19th.
+    const r = await recalculate(client, { dossierId, trigger: "TARGET_CHANGED", replan: "DATE", actor });
     const entityRef = "dossier:" + dossierId;
     // The reason is in the audit row (a reviewer asks "why") and in the history
     // table, and in NEITHER the event nor anything a client can read.

@@ -38,14 +38,13 @@ const iso = (d) => (d ? new Date(d).toISOString().slice(0, 10) : null);
 const OPENED = "2026-02-02T08:00:00Z";
 const ACTOR = { user_id: "u-1", display_name: "Amina Tchoua", email: "amina@example.test" };
 
-const stage = (seq, code, weight, min, planned, extra = {}) => ({
+const stage = (seq, code, weight, planned, extra = {}) => ({
   milestone_instance_id: `m${seq}`,
   stage_seq: seq,
   code,
   label: `Étape ${code}`,
   label_en: `Stage ${code}`,
   weight,
-  min_duration_hours: min,
   owner_tier: null,
   is_anchor: false,
   is_target_lock: false,
@@ -64,11 +63,11 @@ const stage = (seq, code, weight, min, planned, extra = {}) => ({
 
 /** A five-stage import chain whose last stage is the client's SLA. */
 const chain = () => [
-  stage(1, "ORDER", 10, 8, "2026-02-04"),
-  stage(2, "PICKUP", 20, 16, "2026-02-10"),
-  stage(3, "SHIP", 30, 24, "2026-02-17"),
-  stage(4, "CLEAR", 20, 16, "2026-02-24"),
-  stage(5, "DELIVER", 20, 16, "2026-02-27", { is_target_lock: true }),
+  stage(1, "ORDER", 10, "2026-02-04"),
+  stage(2, "PICKUP", 20, "2026-02-10"),
+  stage(3, "SHIP", 30, "2026-02-17"),
+  stage(4, "CLEAR", 20, "2026-02-24"),
+  stage(5, "DELIVER", 20, "2026-02-27", { is_target_lock: true }),
 ];
 
 let rows;
@@ -172,12 +171,10 @@ describe("changeCommittedDate", () => {
     expect(lock().health).not.toBe("BREACH_FORECAST");
   });
 
-  test("a date earlier than the stages can physically fit is flagged, not refused", async () => {
-    // The floors do not fit in a day, so the engine reports a forecast breach.
-    // Refusing it would hide the very warning the person needs to see.
+  test("a date as near as tomorrow is a plan that fits, and nothing is late", async () => {
     await service.changeCommittedDate(client, { dossierId: "d-1", date: "2026-02-03", reason: "Client brought it forward", actor: ACTOR });
-    expect(iso(lock().planned_due)).toBe("2026-02-03");
-    expect(lock().health).toBe("BREACH_FORECAST");
+    expect(rows.every((r) => ["2026-02-02", "2026-02-03"].includes(iso(r.planned_due)))).toBe(true);
+    expect(rows.filter((r) => ["DELAYED", "AT_RISK", "BREACH_FORECAST"].includes(r.health))).toEqual([]);
   });
 
   test("no commitment upstream of the lock falls after the new date", async () => {

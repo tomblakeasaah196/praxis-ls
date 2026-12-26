@@ -80,7 +80,7 @@ const C = (over: Partial<api.Contract>): api.Contract =>
 const reply = (rows: unknown[]) => ({ data: rows, total: rows.length, limit: 25, offset: 0, hasMore: false, meta: null });
 function Where() {
   const at = useLocation();
-  return <output aria-label="where">{at.pathname}</output>;
+  return <output aria-label="where">{at.pathname + at.search}</output>;
 }
 /** The table; the same rows are drawn as cards for a phone. */
 const table = async () => within(await screen.findByRole("table"));
@@ -161,6 +161,54 @@ describe("the list asks before it acts (PEO-08)", () => {
     await user.click(await screen.findByRole("button", { name: "Create the Renewal" }));
     await waitFor(() => expect(screen.getByLabelText("where").textContent).toBe("/hr/contracts/c2"));
     expect(await screen.findByText(/already has a renewal/)).toBeInTheDocument();
+  });
+});
+
+describe("a deleted draft leaves the list at once (PPL-17)", () => {
+  const removeIt = async (user: ReturnType<typeof userEvent.setup>) => {
+    const button = await (await table()).findByRole("button", { name: "Delete Draft" });
+    // The list has been read once; the read after the delete is still on its way.
+    paged.mockImplementation(() => new Promise(() => {}));
+    await user.click(button);
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete Draft" }));
+  };
+
+  it("without waiting for the list to be read again", async () => {
+    const user = userEvent.setup();
+    list([C({ status: "DRAFT", doc_number: null }), C({ hr_contract_id: "c2", employee_id: "e2", employee_name: "Bea Third" })]);
+    await removeIt(user);
+    await waitFor(() => expect(screen.queryByText("Ada Second")).toBeNull());
+    expect((await screen.findAllByText("Bea Third")).length).toBeGreaterThan(0);
+  });
+
+  it("and says nothing is wrong when it was gone already", async () => {
+    const user = userEvent.setup();
+    const { ApiError } = await import("@/lib/api-client");
+    calls.deleteContract.mockRejectedValue(new ApiError("NOT_FOUND", "Contract not found", 404));
+    list([C({ status: "DRAFT", doc_number: null })]);
+    await removeIt(user);
+    await waitFor(() => expect(screen.queryByText("Ada Second")).toBeNull());
+    expect(screen.queryByText(/not found/i)).toBeNull();
+  });
+});
+
+describe("an Issue the server refuses names the box (PPL-18)", () => {
+  it("and opens the contract on it", async () => {
+    const user = userEvent.setup();
+    const { ApiError } = await import("@/lib/api-client");
+    calls.setContractStatus.mockRejectedValue(
+      new ApiError("CONTRACT_INCOMPLETE", "This contract cannot be issued yet: Classification is empty.", 422, {
+        review: [{ level: "error", code: "missing_field", message: "Classification is empty.", field: "job_category" }],
+      } as never),
+    );
+    list([C({ status: "DRAFT", doc_number: null })]);
+    await user.click(await (await table()).findByRole("button", { name: "Issue Contract" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /^Issue/ }));
+    const said = await screen.findByRole("alert");
+    expect(said).toHaveTextContent("This contract cannot be issued yet");
+    expect(said).toHaveTextContent("Classification is empty.");
+    await user.click(within(said).getByRole("button", { name: "Go to the Box" }));
+    await waitFor(() => expect(screen.getByLabelText("where").textContent).toBe("/hr/contracts/c1?field=job_category"));
   });
 });
 

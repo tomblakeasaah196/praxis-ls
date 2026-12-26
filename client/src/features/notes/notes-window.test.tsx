@@ -16,6 +16,7 @@ const api = vi.hoisted(() => ({ listMyNotes: vi.fn(), starredLines: vi.fn(), get
 vi.mock("@/lib/notes-api", () => api);
 vi.mock("@/app/auth/auth-context", () => ({ useAuth: () => ({ user: { user_id: "me" } }) }));
 
+import { MeetingMode } from "@/features/dashboard/components/meeting-mode";
 import { NotesHost } from "./notes-host";
 import { getNotesState, resetNotes } from "./notes-store";
 
@@ -91,6 +92,43 @@ describe("My Notes", () => {
     expect(await within(win).findByDisplayValue("Port visit")).toBeInTheDocument();
     await userEvent.click(within(win).getByRole("button", { name: "Close" }));
     await waitFor(() => expect(getNotesState().open).toBe(false));
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("opens over the Meeting View, and Esc closes the notes and not the meeting (PPL-10)", async () => {
+    const onClose = vi.fn();
+    show(
+      "/dashboard",
+      <MeetingMode
+        open onClose={onClose} onRefresh={() => {}} stats={[]} activityCount={0} unresolvedCount={0} filterSummary=""
+        counts={{} as never} stroke={{} as never}
+      >
+        <p>The map</p>
+      </MeetingMode>,
+    );
+    const meeting = screen.getByRole("dialog", { name: "Operations meeting view" });
+    await altN();
+    const win = await notes();
+    const level = (el: HTMLElement) => Number(/(?:^|\s)z-\[?(\d+)/.exec(el.className)?.[1]);
+    expect(level(win)).toBeGreaterThan(level(meeting));
+    // It takes the keyboard, over the meeting's own.
+    await waitFor(() => expect(within(win).getByRole("textbox", { name: "Note" })).toHaveFocus());
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(getNotesState().open).toBe(false));
+    expect(onClose).not.toHaveBeenCalled();
+    // With the notes put away, Esc leaves the meeting as it did.
+    await userEvent.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the meeting on screen when Esc only clears a search in the notes (PPL-10)", async () => {
+    const onClose = vi.fn();
+    show("/dashboard", <MeetingMode open onClose={onClose} onRefresh={() => {}} stats={[]} activityCount={0} unresolvedCount={0} filterSummary="" counts={{} as never} stroke={{} as never}>{null}</MeetingMode>);
+    await altN();
+    const search = await within(await notes()).findByRole("searchbox");
+    await userEvent.type(search, "port");
+    await userEvent.keyboard("{Escape}");
+    expect(getNotesState().open).toBe(true);
     expect(onClose).not.toHaveBeenCalled();
   });
 
