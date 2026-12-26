@@ -112,7 +112,7 @@ describe("what a transit order offers", () => {
   it("asks for our signature before anything else when approving could not give it", async () => {
     order({ awaits_our_signature: true }, MANAGER);
     expect(offered()).toEqual(["View", "Edit", "Sign", "Transit order actions"]);
-    expect(await menu("Transit order actions")).toEqual(["Cancel Order"]);
+    expect(await menu("Transit order actions")).toEqual(["Record Client Signature", "Cancel Order"]);
     expect(paperHint("TRANSIT_ORDER", { status: "ISSUED", awaits_our_signature: true })).toBe("Approved. It waits for our signature before it can go to the client.");
   });
 

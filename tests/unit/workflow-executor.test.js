@@ -127,8 +127,7 @@ describe("start + act lifecycle", () => {
   // The transit order (26/12/2026): its last approver signs it, so they are
   // asked once, on the decision that clears the chain and on no other.
   it("asks before the chain clears: not on an earlier step, nor on a refusal", async () => {
-    const steps = [S(1, "VALIDATE"), S(2, "APPROVE")];
-    const c = fakeClient({ workflow: { workflow_id: "w1" }, steps });
+    const c = fakeClient({ workflow, steps });
     const asked = jest.fn(async () => {});
     await start(c, { eventTypeKey: "transit_order.submitted", entityRef: "transit_order:1" });
     await act(c, { approvalTaskId: "t1", action: "validate", actor: { user_id: "u1", role_ids: ["r1"] }, beforeCleared: asked });
