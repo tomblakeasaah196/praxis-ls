@@ -137,17 +137,27 @@ function run(bin, args, env = {}) {
     env: { ...process.env, ...env },
     stdio: ["ignore", "pipe", "pipe"],
   });
-  let stderr = "";
+  // The beginning AND the end: pg_dump says what went wrong first and then
+  // prints the query, which for a lock names every table of the database, so
+  // the end alone was a list of tables without a reason.
+  let head = "";
+  let tail = "";
   child.stderr.on("data", (d) => {
-    stderr = (stderr + d.toString()).slice(-3000);
+    const text = d.toString();
+    if (head.length < 1000) head = (head + text).slice(0, 1000);
+    tail = (tail + text).slice(-3000);
   });
+  const said = () => {
+    const [first, last] = [head.trim(), tail.trim()];
+    return last.startsWith(first) ? last : `${first} ... ${last}`;
+  };
   const exited = new Promise((resolve, reject) => {
     child.on("error", (err) => {
       reject(err.code === "ENOENT" ? new Error(`${bin} not found on this server`) : err);
     });
     child.on("close", (code) => {
       if (code === 0) resolve();
-      else reject(new Error(`${path.basename(bin)} exited ${code}: ${stderr.trim() || "no stderr"}`));
+      else reject(new Error(`${path.basename(bin)} exited ${code}: ${said() || "no stderr"}`));
     });
   });
   // The caller awaits `exited`; this only stops an early rejection from being
@@ -159,13 +169,74 @@ function run(bin, args, env = {}) {
 /* ── one database ────────────────────────────────────────────────────────── */
 
 /**
- * Dump one database, with exact row counts from the same snapshot.
+ * A backup gives way too (26/12/2026; the whole story is in lock-patience.js).
+ *
+ * Its own session holds every table it counted until pg_dump ends, and pg_dump
+ * takes a lock on each table again. Anyone who asks for one of those tables
+ * alone in between waits for the session, and pg_dump then waits behind them:
+ * nobody can go on, and Postgres cannot see it. So neither waits longer than
+ * LOCK_WAIT_MS for a table. A try that met such a wait ends, its session lets
+ * go of every table, whoever was waiting goes ahead, and the dump starts again
+ * from a new snapshot.
+ *
+ * An update waits only 3 seconds at a time, so beside one the first try simply
+ * passes. The tries are for a longer change: a TEST reset, or one made by hand.
+ */
+const LOCK_WAIT_MS = 60_000;
+const DUMP_TRIES = 5;
+const DUMP_PAUSE_MS = 20_000;
+
+/**
+ * Did this try fail only because somebody else was changing the database? A
+ * table that was busy, or that was dropped after the snapshot was taken (a TEST
+ * reset drops them all). pg_dump tells it in words, not with a code; it uses a
+ * statement timeout for its lock wait.
+ */
+function metAChange(err) {
+  if (["55P03", "40P01", "42P01"].includes(err && err.code)) return true;
+  const said = String((err && err.message) || "");
+  return (
+    /canceling statement due to (?:lock|statement) timeout/i.test(said) ||
+    /deadlock detected/i.test(said) ||
+    /relation "[^"]*" does not exist/i.test(said) ||
+    /could not open relation with OID/i.test(said)
+  );
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** One database's dump, tried again when it met a change (above). */
+async function dumpDatabase(conn, recipient, destFile, opts = {}) {
+  const { tries = DUMP_TRIES, pauseMs = DUMP_PAUSE_MS, lockWaitMs = LOCK_WAIT_MS } = opts;
+  for (let n = 1; ; n += 1) {
+    try {
+      return await dumpOnce(conn, recipient, destFile, lockWaitMs);
+    } catch (err) {
+      if (!metAChange(err)) throw err;
+      if (n >= tries) {
+        const stopped = new Error(
+          `another session was changing the database during all ${tries} tries, so it was not backed up. Last answer: ${String(err.message).slice(0, 600)}`,
+        );
+        stopped.cause = err;
+        throw stopped;
+      }
+      logger.warn(
+        { database: conn.database, tries: n, err: String(err.message).slice(0, 600) },
+        "a backup met a change to the database: it let go and starts again",
+      );
+      await sleep(pauseMs);
+    }
+  }
+}
+
+/**
+ * Dump one database once, with exact row counts from the same snapshot.
  *
  * `conn` is `{ host, port, user, password, database }`, connecting DIRECTLY
  * (never through the pooler: a transaction pooler cannot hold the exporting
  * transaction open for pg_dump).
  */
-async function dumpDatabase(conn, recipient, destFile) {
+async function dumpOnce(conn, recipient, destFile, lockWaitMs) {
   const { Client } = require("pg");
   const { guardClient } = require("../../shared/db/db-outage");
   const client = guardClient(new Client({
@@ -184,6 +255,7 @@ async function dumpDatabase(conn, recipient, destFile) {
     // timeout would end it, and pg_dump would lose the snapshot mid-dump.
     await client.query("SET idle_in_transaction_session_timeout = 0");
     await client.query("SET statement_timeout = 0");
+    await client.query(`SET lock_timeout = ${Math.round(lockWaitMs)}`);
     await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
     open = true;
     const {
@@ -234,6 +306,7 @@ async function dumpDatabase(conn, recipient, destFile) {
         "--compress=6",
         "--no-owner",
         "--no-acl",
+        `--lock-wait-timeout=${Math.round(lockWaitMs)}`,
         `--snapshot=${snapshot}`,
         `--host=${conn.host}`,
         `--port=${conn.port}`,
@@ -945,6 +1018,9 @@ async function makeSet({ at = new Date(), tenants = null } = {}) {
   // header of backup.service.js), each one recorded in backup_run as before so
   // per-tenant freshness and the restore paths keep working.
   const failedSlugs = [];
+  // Why, in the alert itself: the console and the email say which company has
+  // no copy in this set and what stopped it, not only its name.
+  const failedWhy = [];
   let diskStop = null;
   for (const meta of tenants || (await tenantDatabases())) {
     const name = `tenants/${meta.slug}.dump.age`;
@@ -974,11 +1050,12 @@ async function makeSet({ at = new Date(), tenants = null } = {}) {
     } catch (err) {
       dbFailed++;
       failedSlugs.push(meta.slug);
+      failedWhy.push(`${meta.slug}: ${String(err.message).slice(0, 300)}`);
       await backupRuns.finishRun(runId, { status: "FAILED", error: err.message }).catch(() => {});
       logger.error({ err, slug: meta.slug, set: setId }, "tenant database backup failed");
     }
   }
-  if (failedSlugs.length) warnings.push(`tenant databases not backed up: ${failedSlugs.join(", ")}`);
+  if (failedSlugs.length) warnings.push(`tenant databases not backed up: ${failedSlugs.join(", ")}`, ...failedWhy);
   if (diskStop) warnings.push(diskStop);
 
   // 3. Server settings and roles.
@@ -1343,5 +1420,5 @@ module.exports = {
   recordCopy,
   tenantDatabases,
   // exported for tests
-  _internal: { pickChanged, walkDocuments, dumpDatabase, encryptChildToFile, copyFileToCloud, cloudRetry, recopyCloudStranded },
+  _internal: { pickChanged, walkDocuments, dumpDatabase, metAChange, run, encryptChildToFile, copyFileToCloud, cloudRetry, recopyCloudStranded },
 };

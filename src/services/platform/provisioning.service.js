@@ -11,6 +11,7 @@ const argon2 = require("argon2");
 const { config } = require("../../config/env");
 const { logger } = require("../../config/logger");
 const m = require("./migrator");
+const { lockPatience } = require("./lock-patience");
 const { mirrorUsersIntoSandbox } = require("../../shared/db/sandbox-user-mirror");
 const { copyLivePeopleIntoSandbox, copyLiveServiceTypes } = require("../../shared/db/sandbox-live-copy");
 const passwordPolicy = require("../../shared/security/password-policy");
@@ -241,20 +242,24 @@ async function migratePlatform() {
 
 async function migrateTenantDb(dbName, opts = {}) {
   const seeds = opts.seeds !== false;
+  // One allowance for waiting on busy tables, for all of this run's files.
+  const patience = opts.patience || lockPatience();
   const cli = m.client(dbName, { superuser: true });
   await cli.connect();
   try {
-    await m.applyTracked(cli, m.files.tenantBootstrap(), { scope: "db" });
+    await m.applyTracked(cli, m.files.tenantBootstrap(), { scope: "db", patience });
     let applied = 0;
     for (const schema of ["live", "sandbox"]) {
       applied += await m.applyTracked(cli, m.files.tenantSchema(), {
         searchPath: `${schema},public`,
         scope: schema,
+        patience,
       });
       if (seeds) {
         applied += await m.applyTracked(cli, m.files.tenantSeeds(), {
           searchPath: `${schema},public`,
           scope: `${schema}-seed`,
+          patience,
         });
       }
     }
@@ -522,8 +527,8 @@ async function projectFeatures(slug) {
   return { projected: features.length };
 }
 
-async function migrateTenant(slug) {
-  const applied = await migrateTenantDb(m.tenantDbName(slug));
+async function migrateTenant(slug, opts = {}) {
+  const applied = await migrateTenantDb(m.tenantDbName(slug), opts);
   await projectFeatures(slug);
   await mirrorUsersOnMigrate(slug);
   return { slug, applied };
@@ -624,11 +629,13 @@ async function migrateAllTenants() {
   const slugs = await listTenantSlugs();
   const results = [];
   const failures = [];
+  // One allowance for the whole fleet, not one per tenant: a deploy has 30
+  // minutes, and a round of backups goes from tenant to tenant too.
+  const patience = lockPatience();
 
   for (const slug of slugs) {
     try {
-       
-      results.push(await migrateTenant(slug));
+      results.push(await migrateTenant(slug, { patience }));
     } catch (err) {
       logger.error({ err, slug }, "tenant migration failed — continuing with the rest of the fleet");
       results.push({ slug, applied: null, error: err.message });
