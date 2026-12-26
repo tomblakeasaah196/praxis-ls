@@ -125,7 +125,8 @@ Ask the company for the papers its client record will need, in one email.
 1. Open the company's record and press **Company Actions**.
 2. Press **Request Documents**. ![The Request Documents checklist](shot:sales-lead-documents)
 3. Tick what to ask for. A paper already **On File** is not ticked.
-4. Choose the **Language** of the email: the company's own is chosen for you.
+4. Choose the **Language** of the email: the company's own is chosen for you. It is not asked when your
+   company writes to clients in one language only ([Document Templates](#set-templates)).
 5. Press **Write Email**. The email opens with the list in it. Check it and send it.
 
 When the company replies, its attachments wait on the request: see
@@ -373,7 +374,8 @@ dash for a bullet, or with 1. for a numbered list; indent it by two spaces to ne
 with your standard terms in the quotation's language. **Payment Days** starts with the client's own terms.
 
 **EN** and **FR**, at the top, set the language the quotation prints in. The language is fixed while the
-quotation waits for approval and once it is sent: the ⓘ beside the switch says why.
+quotation waits for approval and once it is sent: the ⓘ beside the switch says why. The switch is not
+there when your company's quotations are in one language only ([Document Templates](#set-templates)).
 
 ### Send for Approval {#sales-quotations-approve needs="MOD-27 edit"}
 
@@ -391,7 +393,8 @@ A change made after approval takes the approval away: send it for approval again
 
 ### Send the Quotation {#sales-quotations-send needs="MOD-27 edit"}
 
-1. Press **Send**. The subject names the quotation and the company; the quotation gets its number now.
+1. Press **Send**. The subject names the quotation, in the style your company picked; the quotation gets
+   its number now.
 2. Check the recipients and the message, then send. The client gets an email with your message, what the
    quotation is for, its total and how long it holds, the PDF, and a button to read and answer it. It
    leaves with your mail signature.

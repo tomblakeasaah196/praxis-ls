@@ -4,6 +4,7 @@ const service = require("./template.service");
 const view = require("./template.view");
 const { logger } = require("../../../config/logger");
 const { sendPdf } = require("../../../shared/http/send-pdf");
+const paperLanguage = require("../../../services/documents/paper-language");
 const actor = (req) => req.user || { user_id: null };
 
 /**
@@ -19,6 +20,9 @@ const origin = (req) => `${req.protocol}://${req.get("host")}`;
 
 module.exports = {
   list: asyncHandler(async (_req, res) => res.json({ data: service.list() })),
+  /** The languages allowed for each kind of paper, for the screens that offer one. */
+  languages: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => paperLanguage.byDocType(c)) })),
   getConfig: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.getConfig(c, { docType: req.params.docType, entityId: req.query.entity_id || null })) })),
   setConfig: asyncHandler(async (req, res) =>

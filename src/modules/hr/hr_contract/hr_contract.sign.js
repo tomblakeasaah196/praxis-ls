@@ -46,6 +46,7 @@ const { logger } = require("../../../config/logger");
 const { firstNameOf } = require("../../../shared/text/greeting");
 const { systemMailHtml, systemMailText } = require("../../../services/mail-layout");
 const { mailBrand } = require("../../../services/mail-brand");
+const { paperSubject } = require("@praxis/shared").paperSubjects;
 const { kit } = require("../../../shared/notifications/mail/format");
 const repo = require("./hr_contract.repo");
 
@@ -93,10 +94,13 @@ function signedCopyEmail({ name, company, language, number = null, signedOn = nu
   const lang = language === "en" ? "en" : "fr";
   const en = lang === "en";
   const first = firstNameOf(name);
-  const subject = en ? "Your signed employment contract" : "Votre contrat de travail signé";
+  const look = brand || {};
+  const subject = paperSubject({
+    paper: en ? "Employment contract" : "Contrat de travail", number, ask: "SIGNED_COPY", language: lang, style: look.subjectStyle,
+  });
   const mail = {
     lang,
-    heading: subject,
+    heading: en ? "Your signed employment contract" : "Votre contrat de travail signé",
     reference: number || "",
     preheader: en ? "It is attached to this message." : "Il est joint à ce message.",
     lead: en
@@ -107,7 +111,6 @@ function signedCopyEmail({ name, company, language, number = null, signedOn = nu
       ? "Keep it with your papers. It is also filed in your HR documents."
       : "Conservez-le avec vos papiers. Il est aussi classé dans vos documents RH."],
   };
-  const look = brand || {};
   return { subject, html: systemMailHtml({ ...mail, brand: { ...look, name: company || look.name } }), text: systemMailText(mail) };
 }
 
@@ -150,7 +153,8 @@ async function fileSigned(client, id, { actor = {}, origin = null } = {}) {
   const person = people[0];
   if (!person || !person.email) return { doc_id: out.doc_id, filed: true, emailed: false };
   const { buffer } = await vault.fetchBytes(client, out.doc_id);
-  const language = String(row.language || "fr").startsWith("en") ? "en" : "fr";
+  const only = await require("../../../services/documents/paper-language").fixed(client, DOC_TYPE, row.language);
+  const language = String(only || row.language || "fr").startsWith("en") ? "en" : "fr";
   const mail = signedCopyEmail({
     name: person.full_name, company: person.legal_name || "", language, number: row.doc_number || null, signedOn: row.signed_on || null,
     brand: await mailBrand(client),

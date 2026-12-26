@@ -29,6 +29,7 @@ import { screenLang, tr, trc, tv } from "@/lib/i18n";
 import { useCan } from "@/lib/route-access";
 import { useResource } from "@/lib/use-resource";
 import * as api from "@/lib/mail-api";
+import { usePaperLanguage } from "@/lib/paper-languages";
 
 const { MAX_EMAILS } = mailCopy;
 /** How often the window asks how far a copy has got. An email takes a second or so. */
@@ -86,7 +87,9 @@ export function CertifiedCopyDialog({
   const [chosen, setChosen] = React.useState<Set<string>>(
     () => new Set(startWith ? [startWith] : newestFirst.slice(0, MAX_EMAILS).map((m) => m.email_message_id)),
   );
-  const [language, setLanguage] = React.useState<"en" | "fr">(screenLang);
+  const { only } = usePaperLanguage("MAIL_CERTIFIED_COPY");
+  const [picked, setLanguage] = React.useState<"en" | "fr">(screenLang);
+  const language = only ?? picked;
   const [issuing, setIssuing] = React.useState(false);
   const [waiting, setWaiting] = React.useState(false);
   const [prompt, promptDialog] = usePrompt();
@@ -212,17 +215,19 @@ export function CertifiedCopyDialog({
           )}
         </section>
 
-        <Field
-          label={tr("Language of the Copy")}
-          about={tr("The letterhead, the headings and the proof. The emails stay in the language they were written in.")}
-        >
-          <Segmented
+        {!only && (
+          <Field
             label={tr("Language of the Copy")}
-            value={language}
-            onChange={setLanguage}
-            options={[{ value: "en", label: "English" }, { value: "fr", label: "Français" }]}
-          />
-        </Field>
+            about={tr("The letterhead, the headings and the proof. The emails stay in the language they were written in.")}
+          >
+            <Segmented
+              label={tr("Language of the Copy")}
+              value={language}
+              onChange={setLanguage}
+              options={[{ value: "en", label: "English" }, { value: "fr", label: "Français" }]}
+            />
+          </Field>
+        )}
 
         {copies.error && <Callout tone="bad" title={copies.error} />}
         {issued.length > 0 && (

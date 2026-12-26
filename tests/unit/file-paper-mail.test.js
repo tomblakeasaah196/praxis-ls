@@ -52,7 +52,7 @@ describe("a transit order", () => {
     const m = mail("TRANSIT_ORDER", { ...ORDER, status: "SIGNED" });
     expect(m.lead.join(" ")).toContain("for your records");
     expect(m.lead.join(" ")).not.toMatch(/sign /);
-    expect(subjectFor({ docType: "TRANSIT_ORDER", status: "SIGNED", number: "TRO-1", dossierRef: "F-1", language: "EN" })).toBe("Transit order TRO-1, file F-1");
+    expect(subjectFor({ docType: "TRANSIT_ORDER", status: "SIGNED", number: "TRO-1", language: "EN" })).toBe("Transit order // TRO-1");
   });
 
   test("what the sender typed replaces our opening, never what we ask", () => {

@@ -5,6 +5,7 @@
 
 const tenants = require("../../services/platform/tenants.service");
 const provisioning = require("../../services/platform/provisioning.service");
+const tenantLanguages = require("../../services/platform/tenant-languages.service");
 const platformAuthService = require("../../services/platform/auth.service");
 const quickPin = require("../../services/platform/quick-pin.service");
 const support = require("../../services/platform/support.service");
@@ -215,6 +216,14 @@ const setPlan = asyncHandler(async (req, res) =>
 const setCapacity = asyncHandler(async (req, res) =>
   res.json({
     data: await tenants.setCapacity(req.params.slug, req.body.tier, actor(req)),
+  }),
+);
+const languages = asyncHandler(async (req, res) =>
+  res.json({ data: await tenantLanguages.get(req.params.slug) }),
+);
+const setLanguages = asyncHandler(async (req, res) =>
+  res.json({
+    data: await tenantLanguages.set(req.params.slug, req.body, actor(req)),
   }),
 );
 const addDomain = asyncHandler(async (req, res) =>
@@ -497,6 +506,8 @@ module.exports = {
   goLive,
   setPlan,
   setCapacity,
+  languages,
+  setLanguages,
   addDomain,
   removeDomain,
   setDomainSurface,

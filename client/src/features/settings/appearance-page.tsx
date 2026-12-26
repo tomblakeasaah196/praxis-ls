@@ -18,7 +18,7 @@
  */
 import { Callout } from "@/components/ui/callout";
 import { pageShell } from "@/lib/layout";
-import { tr, trc, tv } from "@/lib/i18n";
+import { screenLang, tr, trc, tv } from "@/lib/i18n";
 import { num } from "@/lib/format";
 import * as React from "react";
 import { AccessLink } from "@/components/ui/access-link";
@@ -29,6 +29,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { Input } from "@/components/ui/input";
+import { RadioGroup } from "@/components/ui/checkbox";
 import {
   SettingsCard,
   Field,
@@ -44,7 +45,7 @@ import { useLeaveGuard } from "@/lib/use-leave-guard";
 import { useTooSmall } from "@/lib/use-image-size";
 import { MIN_SOURCE_PX } from "./pwa/validation";
 import { InfoHint } from "@/components/ui/info-hint";
-import { branding as brandingRules } from "@shared";
+import { branding as brandingRules, paperSubjects } from "@shared";
 
 /**
  * `fallback` is what the app ACTUALLY renders when a token is unset — the values
@@ -91,7 +92,15 @@ type Form = {
   fontBody: string;
   fontMono: string;
   radius: string;
+  subjectStyle: paperSubjects.Style;
 };
+
+/** The three ways an email about a paper may name it (LAN-04), the default first. */
+const SUBJECT_STYLES: { value: paperSubjects.Style; label: string }[] = [
+  { value: "SLASHES", label: "Slashes" },
+  { value: "SENTENCE", label: "Sentence" },
+  { value: "ACTION_FIRST", label: "Action First" },
+];
 
 /** The saved look in the form's shape. The name is the tenant's own only:
  *  the slug fallback is never put in the field to be saved back (AP-11). */
@@ -109,6 +118,7 @@ export function formFrom(b: Branding): Form {
     fontBody: b.fontBody || "",
     fontMono: b.fontMono || "",
     radius: b.radius || "",
+    subjectStyle: paperSubjects.subjectStyle(b.emailSubjectStyle),
   };
 }
 
@@ -182,6 +192,7 @@ export function AppearancePage() {
       fontBody: form.fontBody || null,
       fontMono: form.fontMono || null,
       radius: form.radius.trim() || null,
+      emailSubjectStyle: form.subjectStyle,
     };
     const colorPatch = patch as Record<string, string | null>;
     for (const { key } of COLORS)
@@ -460,6 +471,31 @@ export function AppearancePage() {
                   </p>
                 )}
               </div>
+            </div>
+          </SettingsCard>
+
+          <SettingsCard
+            title={tr("Email Subjects")}
+            desc={tr("How the subject reads on every email that carries a paper or asks for a signature.")}
+          >
+            <div data-field="email_subjects">
+              <RadioGroup
+                aria-label={tr("Email Subjects")}
+                value={form.subjectStyle}
+                onValueChange={(v) => set("subjectStyle", paperSubjects.subjectStyle(v))}
+                disabled={readOnly}
+                options={SUBJECT_STYLES.map(({ value, label }) => ({
+                  value,
+                  label: tr(label),
+                  hint: paperSubjects.paperSubject({
+                    paper: tr("Transit order"),
+                    number: "ABC-TRO-2027-0001",
+                    ask: "SIGN",
+                    language: screenLang(),
+                    style: value,
+                  }),
+                }))}
+              />
             </div>
           </SettingsCard>
         </div>

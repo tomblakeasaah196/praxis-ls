@@ -43,6 +43,7 @@ import { currentLocale, tr, tv } from "@/lib/i18n";
 import { dateFmt, dateTimeFmt } from "@/lib/format";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { useCan } from "@/lib/route-access";
+import { useFamilyLanguage } from "@/lib/paper-languages";
 import { stageLabel } from "@/lib/stage-name";
 import * as api from "@/lib/operations-api";
 import * as mail from "@/lib/mail-api";
@@ -104,9 +105,11 @@ export function ChangeDateDialog({
   const [emailError, setEmailError] = React.useState<string | null>(null);
 
   // The email.
-  const [lang, setLang] = React.useState<EmailLang>(() =>
+  const { only } = useFamilyLanguage("BUSINESS");
+  const [picked, setLang] = React.useState<EmailLang>(() =>
     emailLang(commitment.client?.language, currentLocale()),
   );
+  const lang = only ?? picked;
   const [mailboxes, setMailboxes] = React.useState<mail.Mailbox[] | null>(null);
   const [from, setFrom] = React.useState("");
   const [to, setTo] = React.useState(() => {
@@ -345,15 +348,17 @@ export function ChangeDateDialog({
         {mayEmail && tell && (
           <div className="space-y-3 rounded-md border border-border p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <Segmented
-                label={tr("Language Of The Email")}
-                value={lang}
-                onChange={(l) => void rewrite(l)}
-                options={[
-                  { value: "en", label: "English" },
-                  { value: "fr", label: "Français" },
-                ]}
-              />
+              {!only && (
+                <Segmented
+                  label={tr("Language Of The Email")}
+                  value={lang}
+                  onChange={(l) => void rewrite(l)}
+                  options={[
+                    { value: "en", label: "English" },
+                    { value: "fr", label: "Français" },
+                  ]}
+                />
+              )}
               <div className="flex items-center gap-2">
                 {draftSource && !drafting && (
                   <Pill tone={draftSource === "assistant" ? "blue" : "mute"}>

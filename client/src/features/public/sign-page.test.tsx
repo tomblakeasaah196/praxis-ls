@@ -67,6 +67,19 @@ describe("what is being signed", () => {
   });
 });
 
+describe("the language of the page (LAN-02)", () => {
+  it("offers the other one", async () => {
+    render(payload("en"));
+    expect(await screen.findByRole("button", { name: "Français" })).toBeInTheDocument();
+  });
+
+  it("offers none when the company's paper is in one language", async () => {
+    render({ ...payload("en"), language_fixed: true } as never);
+    expect(await screen.findByText("Sign inside the box below.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Français" })).toBeNull();
+  });
+});
+
 describe("three ways to sign", () => {
   it("offers an uploaded picture under the drawn card, in the reader's language", async () => {
     render(payload("en"));

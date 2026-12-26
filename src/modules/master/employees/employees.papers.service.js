@@ -38,6 +38,7 @@ const { kit } = require("../../../shared/notifications/mail/format");
 const { firstNameOf } = require("../../../shared/text/greeting");
 const { systemMailHtml, systemMailText } = require("../../../services/mail-layout");
 const { mailBrand } = require("../../../services/mail-brand");
+const paperLanguage = require("../../../services/documents/paper-language");
 
 const MODULE = events.MODULE;
 const ref = (id) => `employee:${id}`;
@@ -472,7 +473,7 @@ async function publicView(client, token) {
     view: {
       full_name: person.full_name,
       employer: person.employer_name || null,
-      language: person.default_language === "en" ? "en" : "fr",
+      language: await writesIn(client, person),
       items: reqs.map((r) => ({
         id: r.request_id,
         name: r.document_type_name,
@@ -561,11 +562,15 @@ function compose({ lang, name, employer, names, note, dueOn, link, kind, brand =
   };
 }
 
+/** The language we write to them in: their employer's, unless the company allows its staff papers only one. */
+const writesIn = async (client, person) =>
+  (await paperLanguage.fixedInFamily(client, "STAFF")) || (person.default_language === "en" ? "en" : "fr");
+
 /** Email the person. Returns true when it went. Never throws: HR still has the link to copy. */
 async function sendAsk(client, { person, names, note, dueOn, link, kind, actorUserId = null }, deps = {}) {
   if (!person || !person.email || !link) return false;
   const email = deps.email || require("../../../services/email.service");
-  const lang = person.default_language === "en" ? "en" : "fr";
+  const lang = await writesIn(client, person);
   const brand = await mailBrand(client);
   const { subject, html, text } = compose({ lang, name: person.full_name, employer: person.employer_name, names, note, dueOn, link, kind, brand });
   try {

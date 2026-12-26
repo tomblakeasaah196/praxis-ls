@@ -53,6 +53,7 @@ the sign-in page, the installed app, the documents Praxis prints and the emails 
 | **Colours** | The brand colours: **Primary**, **Text on Primary**, **Secondary**, **Accent**, **Accent Deep**, **Accent Glow**, **Info**, **Success**, **Warning** and **Danger** |
 | **Logos & Favicon** | **Logo**, **Alt Logo** (shown instead of the logo in the dark theme: the sidebar, the sign-in page, the website footer and the client portal) and **Favicon**, the small picture in the browser tab |
 | **Typography & Shape** | **Display Font**, **Body Font** and **Mono Font**, and **Corner Radius** |
+| **Email Subjects** | How the subject reads on the emails that carry a paper or ask for a signature: **Slashes**, **Sentence** or **Action First**, each with an example |
 | **Preview** | How the choices look together, before you save |
 
 ### Change Your Company's Look {#set-appearance-change needs="MOD-70 edit"}
@@ -70,6 +71,24 @@ the sign-in page, the installed app, the documents Praxis prints and the emails 
 
 Other people see the new look the next time they open the app. Documents printed from then on carry the
 new logo and colour; a document already issued keeps the look it was printed with.
+
+### Choose How Email Subjects Read {#set-appearance-subjects needs="MOD-70 edit"}
+
+1. Open [Settings & Admin · Appearance](/settings/appearance) and go to **Email Subjects**.
+2. Pick a style. Each shows the same email written its way:
+
+| Style | Example |
+|---|---|
+| **Slashes** | Transit order // ABC-TRO-2027-0001 // Signature required |
+| **Sentence** | Transit order ABC-TRO-2027-0001: signature required |
+| **Action First** | [Signature required] Transit order ABC-TRO-2027-0001 |
+
+3. Press **Save Changes**.
+
+A company that has not picked has **Slashes**. The choice is for everybody, and holds for the next emails:
+transit orders, delivery notes, quotations, signature requests with their reminders and codes, payslips
+and signed employment contracts. The subject is in the language of the paper. Where a window lets you
+write the subject before sending, it opens on this one and you can still change it.
 
 #### Messages You May See
 
@@ -331,7 +350,7 @@ reports. You set it once for all your companies, and change it for one company w
 | **Entity** | **All entities (default)**, or one of your companies. Its letterhead, Document Prefix and bank details print on the preview |
 | **Preview** | **Sample data**, or one of your own documents of that type, to see it with real figures |
 | **Brand** | **Accent Colour** |
-| **Language** | **Français** or **English**, or **Entity default** to use the company's own language. A document prints in one language |
+| **Language** | **Français** or **English**, or **Entity default** to use the company's own language. A document prints in one language. It is not there when your company writes that kind of document in one language only |
 | **Paper** | **A4** or **Letter**, and the **Margin** in millimetres |
 | **Show Logo** | Whether the logo prints |
 | **Sections** | **Notes**, **Bank Details**, **Terms & Conditions**, **Signature Block** and **Verify QR Line** |
@@ -339,6 +358,12 @@ reports. You set it once for all your companies, and change it for one company w
 | **Company Seal** | Kept on [My Signature](/workspace/my-signature), with who may apply it. **Open My Signature** goes there |
 
 Dates on every document print day first, such as `27/07/2026`.
+
+> **Note:** The Praxis team can set your company's papers to English only, French only or both, for each
+> family of papers: official, staff, business and internal. With one language, every paper of that family
+> is written in it, whichever client or employee it is for, and so are the email that carries it and the
+> page where it is signed. No screen asks for a language then. A quotation or a contract already written in
+> the other language keeps its own. To change it, ask from [Support & Feedback](/support).
 
 ### Shape a Document {#set-templates-change needs="MOD-70 edit"}
 

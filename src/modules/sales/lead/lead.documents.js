@@ -19,6 +19,7 @@
 const repo = require("./lead.repo");
 const rules = require("../../master/compliance/compliance.rules");
 const mail = require("../../vault/compliance_flag/compliance_request.mail");
+const paperLanguage = require("../../../services/documents/paper-language");
 const { AppError } = require("../../../utils/errors");
 
 /** The client's types, applied as Master Data applies them; a prospect's by its country. */
@@ -58,7 +59,7 @@ async function documentRequest(client, { leadId, ids = null, language = null }) 
   const picked = ids && ids.length
     ? documents.filter((d) => ids.includes(d.document_type_id))
     : documents.filter((d) => !d.on_file);
-  const lang = mail.lang(language || lead.preferred_language || "en");
+  const lang = mail.lang((await paperLanguage.fixedInFamily(client, "BUSINESS")) || language || lead.preferred_language || "en");
   const email = picked.length
     ? mail.requestEmail({ partyName: lead.company_name, documents: picked.map((d) => d.name), language: lang })
     : null;

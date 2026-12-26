@@ -169,7 +169,7 @@ describe("the signed copy, once both have signed", () => {
     expect(insert.params.slice(0, 2)).toEqual(["e1", "v1"]);
     expect(sent).toHaveBeenCalledWith(c, expect.objectContaining({
       to: "ama@example.test",
-      subject: "Votre contrat de travail signé",
+      subject: expect.stringMatching(/^Contrat de travail \/\/ .*Copie signée$/),
       attachments: [expect.objectContaining({ filename: "CT-2026-0001.pdf", contentType: "application/pdf" })],
     }));
   });
@@ -190,7 +190,7 @@ describe("the signed copy, once both have signed", () => {
 
   it("writes the copy's email in the contract's language, without dashes", () => {
     const en = signing.signedCopyEmail({ name: "Ama", company: "Example SARL", language: "en" });
-    expect(en.subject).toBe("Your signed employment contract");
+    expect(en.subject).toBe("Employment contract // Signed copy");
     expect(`${en.subject}${en.text}`).not.toMatch(/—|--/);
     const fr = signing.signedCopyEmail({ name: "Ama Nkeng", company: "Example SARL", language: "fr", number: "CTR-2026-0042", signedOn: "2026-12-23" });
     expect(fr.text).toContain("Bonjour Ama,");

@@ -49,6 +49,8 @@ const { audit, emitEvent, resolveActorId } = require("../../../shared/events/emi
 const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
+const paperLanguage = require("../../../services/documents/paper-language");
+const { mailBrand } = require("../../../services/mail-brand");
 const words = require("./paper-mail");
 
 // Read when used: the document engine and the signing chain both reach back
@@ -121,8 +123,10 @@ function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberO
     }));
     const to = row.sent_to || (contacts[0] && contacts[0].email) || "";
     const theirs = contacts.find((c) => same(c.email, to));
-    const language = (theirs && theirs.language) || upper(await template().documentLanguage(client, docType, printed, null));
-    const subject = (lang) => words.subjectFor({ docType, status: row.status, number: numberOf(row), dossierRef: row.dossier_ref, language: lang });
+    const only = await paperLanguage.fixed(client, docType);
+    const language = (only && upper(only)) || (theirs && theirs.language) || upper(await template().documentLanguage(client, docType, printed, null));
+    const { subjectStyle } = await mailBrand(client);
+    const subject = (lang) => words.subjectFor({ docType, status: row.status, number: numberOf(row), language: lang, style: subjectStyle });
     const offer = await signingOffer(client, { id, status: row.status, may });
     return {
       to,
@@ -130,7 +134,7 @@ function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberO
       contacts,
       client_name: (who && who.party_name) || row.client_name || null,
       language,
-      languages: ["EN", "FR"],
+      languages: only ? [language] : ["EN", "FR"],
       subject: { EN: subject("en"), FR: subject("fr") },
       // Null where a signature is never asked for by email (a delivery note is
       // signed at the gate), so no screen offers it.
@@ -178,7 +182,7 @@ function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberO
    * sender may ask for a signature.
    */
   async function send(client, { id, input, actor = {}, origin = null, env = "live", may = false }) {
-    let language = input.language ? input.language.toLowerCase() : null;
+    let language = (await paperLanguage.fixed(client, docType)) || (input.language ? input.language.toLowerCase() : null);
     const { row, sign } = await atomically(client, async () => {
       let held = await lock(client, id);
       if (!held) throw notFound();

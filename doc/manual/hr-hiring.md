@@ -314,7 +314,8 @@ The candidate gets a private link, and sends their papers without an account.
 
 1. On the candidate's page, open **More actions** and press **Request Documents**. ![Asking a candidate for documents](shot:hiring-documents)
 2. Tick what you need. Under **Anything Else**, type what is not in the list, separated by commas.
-3. Set **Due By**, and the language of the email.
+3. Set **Due By**, and the language of the email. It is not asked when your company's staff papers are in
+   one language only.
 4. Press **Continue to Email**, read the email and send it.
 
 If you cannot send mail, the button reads **Create Link**. Press it, then **Copy**, and send the link to

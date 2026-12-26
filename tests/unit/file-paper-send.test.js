@@ -58,7 +58,15 @@ const ACTOR = { user_id: "00000000-0000-4000-8000-000000000009" };
 const INPUT = { to: "ama@client.test", subject: "Transit order, file F-1: signature required" };
 
 let row; let featureOn; let updates;
-const client = () => ({ query: jest.fn(async () => ({ rows: [{ state: featureOn ? "on" : "off" }] })) });
+/** What the admin console allows for business papers (LAN-01); null is both. */
+let oneLanguage = null;
+const client = () => ({
+  query: jest.fn(async (sql) => ({
+    rows: /paper_language/.test(sql)
+      ? (oneLanguage ? [{ family: "BUSINESS", languages: [oneLanguage] }] : [])
+      : [{ state: featureOn ? "on" : "off" }],
+  })),
+});
 const paper = (docType = "TRANSIT_ORDER") => paperSend({
   docType, prefix: docType.toLowerCase(), name: docType === "TRANSIT_ORDER" ? "transit order" : "delivery note",
   events: { MODULE: "MOD-30", SENT: `${docType.toLowerCase()}.sent`, MAIL_FAILED: `${docType.toLowerCase()}.mail_failed` },
@@ -76,7 +84,7 @@ const paper = (docType = "TRANSIT_ORDER") => paperSend({
 });
 
 beforeEach(() => {
-  jest.clearAllMocks(); mockCalls.length = 0; updates = []; featureOn = true;
+  jest.clearAllMocks(); mockCalls.length = 0; updates = []; featureOn = true; oneLanguage = null;
   row = { status: "DRAFT", approval_state: "APPROVED", number: null, entity_id: "e1", dossier_ref: "F-1", client_name: "A client" };
 });
 
@@ -172,12 +180,28 @@ describe("signing online from the email", () => {
   });
 });
 
+describe("a company whose business papers are in one language (LAN-02)", () => {
+  beforeEach(() => { oneLanguage = "fr"; });
+
+  test("the dialog opens in it and offers no other, whatever the contact's own", async () => {
+    await expect(paper().defaults(client(), { id: ID, may: true })).resolves.toMatchObject({ language: "FR", languages: ["FR"] });
+  });
+
+  test("the paper, the email and the request to sign are in it, whatever was asked", async () => {
+    await paper().send(client(), { id: ID, input: { ...INPUT, sign_online: true, language: "EN" }, actor: ACTOR, origin: "https://t.example/", may: true });
+    const { documentSheet } = require("../../src/modules/documents/template/template.service");
+    expect(documentSheet).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ language: "fr" }));
+    expect(signing.create).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ parties: [expect.objectContaining({ language: "fr" })] }));
+    expect(email.send.mock.calls[0][1].text).toContain("Vérifier et signer");
+  });
+});
+
 describe("what the dialog opens on", () => {
   test("the main contact, their language, a subject in both, and whether they can sign online", async () => {
     await expect(paper().defaults(client(), { id: ID, may: true })).resolves.toMatchObject({
-      to: "ama@client.test", language: "EN", client_name: "A client",
+      to: "ama@client.test", language: "EN", languages: ["EN", "FR"], client_name: "A client",
       contacts: [{ name: "Ama Client", language: "EN" }, { email: "office@client.test", language: "FR" }],
-      subject: { EN: "Transit order, file F-1: signature required", FR: "Ordre de transit, dossier F-1 : signature requise" },
+      subject: { EN: "Transit order // Signature required", FR: "Ordre de transit // Signature requise" },
       sign_online: { available: true, reason: null },
     });
   });

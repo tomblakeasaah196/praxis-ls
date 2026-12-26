@@ -1321,6 +1321,37 @@ export declare namespace siteLanguages {
   function withoutUnofferedLanguage<T>(payload: T, input: Input): T;
 }
 
+/** The four families of papers and the languages a company allows for each (LAN-01). */
+export declare namespace paperLanguages {
+  type Lang = "en" | "fr";
+  type Family = "OFFICIAL" | "STAFF" | "BUSINESS" | "INTERNAL";
+  const PAPER_FAMILIES: readonly Family[];
+  const PAPER_LANGUAGES: readonly Lang[];
+  /** What is allowed, in a fixed order; nothing usable means both. */
+  function allowedLanguages(value: unknown): Lang[];
+  /** The one language when only one is allowed, else null. */
+  function onlyLanguage(value: unknown): Lang | null;
+}
+
+/** The subject of every email about a paper, in the company's style (LAN-04). */
+export declare namespace paperSubjects {
+  type Style = "SLASHES" | "SENTENCE" | "ACTION_FIRST";
+  type Ask =
+    | "SIGN" | "SIGN_REMINDER" | "SIGNING_CODE" | "SIGNED_COPY"
+    | "ANSWER" | "ACCEPTED" | "RECEIVED" | "CONFIRM_RECEIPT";
+  type Input = { paper: string; number?: string | null; ask?: Ask | null; language?: string | null; style?: string | null };
+  const SUBJECT_STYLES: readonly Style[];
+  const DEFAULT_SUBJECT_STYLE: Style;
+  const ASKS: Readonly<Record<Ask, { en: string; fr: string }>>;
+  /** The company's style; anything else is the default. */
+  function subjectStyle(value: unknown): Style;
+  function paperSubject(input: Input): string;
+  /** The same subject in each of the three styles. */
+  function everySubject(input: Omit<Input, "style">): string[];
+  /** The subject with the number the send gave the paper. */
+  function numberedSubject(subject: string, number: string | null | undefined, papers?: string[]): string;
+}
+
 /**
  * "Clean Up and Send" in a chat: what the composer sends to be corrected, and
  * which messages the button is offered on.

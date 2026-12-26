@@ -33,16 +33,21 @@
 "use strict";
 
 const emailService = require("../../../services/email.service");
+const { mailBrand } = require("../../../services/mail-brand");
+const { everySubject } = require("@praxis/shared").paperSubjects;
 const words = require("../quotation/quotation.mail");
 const { langOf } = require("../../../shared/text/figures");
 const { logger } = require("../../../config/logger");
 
-/** Whether this exact mail already left for this record. */
-async function alreadySent(client, { entityRef, subject }) {
+/**
+ * Whether this mail already left for this record, in whichever style of subject
+ * the company had that day (LAN-04). `about` is what the subject is made of.
+ */
+async function alreadySent(client, { entityRef, about }) {
   const { rows } = await client.query(
     `SELECT 1 FROM email_send_log
-      WHERE entity_ref = $1 AND subject = $2 AND status IN ('QUEUED','SENT','DELIVERED') LIMIT 1`,
-    [entityRef, subject],
+      WHERE entity_ref = $1 AND subject = ANY($2::text[]) AND status IN ('QUEUED','SENT','DELIVERED') LIMIT 1`,
+    [entityRef, everySubject(about)],
   );
   return rows.length > 0;
 }
@@ -69,9 +74,9 @@ async function acknowledgeRequest(client, { quoteRequestId }) {
   const company = await words.companyName(client, r.entity_id);
   const mail = words.acknowledged({
     ...(await words.requested(client, r.quote_request_id, r.requester_language)),
-    reference: r.public_ref || "", company, language: r.requester_language,
+    reference: r.public_ref || "", company, language: r.requester_language, style: (await mailBrand(client)).subjectStyle,
   });
-  if (await alreadySent(client, { entityRef, subject: mail.subject })) return { skipped: "already sent" };
+  if (await alreadySent(client, { entityRef, about: words.acknowledgedAbout({ reference: r.public_ref, language: r.requester_language }) })) return { skipped: "already sent" };
   await emailService.send(client, {
     to: r.requester_email,
     subject: mail.subject,
@@ -113,13 +118,14 @@ async function confirmAcceptance(client, { quotationId }) {
   );
   const signed = sig[0] || {};
   const asked = await words.requested(client, row.quote_request_id, language);
+  const { subjectStyle } = await mailBrand(client);
   const say = (attached) => words.accepted({
     ...asked, number: row.doc_number, language, title: row.title,
     total: row.total_ttc, vat: Number(row.total_ttc || 0) - Number(row.total_ht || 0), currency: row.currency,
-    signedBy: signed.signer_name || null, signedOn: signed.created_at || null, attached,
+    signedBy: signed.signer_name || null, signedOn: signed.created_at || null, attached, style: subjectStyle,
   });
   const { subject } = say(true);
-  if (await alreadySent(client, { entityRef, subject })) return { skipped: "already sent" };
+  if (await alreadySent(client, { entityRef, about: words.acceptedAbout({ number: row.doc_number, language }) })) return { skipped: "already sent" };
 
   let attachment = null;
   try {

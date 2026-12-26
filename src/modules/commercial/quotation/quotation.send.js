@@ -45,6 +45,7 @@ const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emi
 const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
+const { numberedSubject } = require("@praxis/shared").paperSubjects;
 
 const ref = (id) => "quotation:" + id;
 const service = () => require("./quotation.service");
@@ -120,8 +121,8 @@ async function coveringMail(client, q, { message, url, language, attached }) {
   }), { company });
 }
 
-/** The subject names the quotation: its number joins it when not already there (E2E-25). */
-const subjectWithNumber = (subject, number) => (number && !String(subject).includes(number) ? `${subject} (${number})` : subject);
+/** The subject names the quotation: its number joins it when not already there (E2E-25, LAN-04). */
+const subjectWithNumber = (subject, number) => numberedSubject(subject, number, Object.values(require("./quotation.mail").TITLES.QUOTATION));
 
 /**
  * Send. `input` is the shared `quotation.send` shape. `origin` is the request's

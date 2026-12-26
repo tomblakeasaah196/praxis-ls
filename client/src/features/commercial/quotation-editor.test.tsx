@@ -68,6 +68,9 @@ vi.mock("@/lib/api-client", async () => {
   };
 });
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
+// The company's look: the subject of the send window is in its style (LAN-04).
+const look = vi.hoisted(() => ({ emailSubjectStyle: null as string | null }));
+vi.mock("@/app/branding/branding-context", () => ({ useBranding: () => ({ branding: look }) }));
 vi.mock("@/lib/pdfjs", async () => (await import("@/test/pdf-pages")).pdfjsMock(1));
 
 import { QuotationEditorPage } from "./quotation-editor";
@@ -633,9 +636,28 @@ describe("actions on a quotation", () => {
     const body = writes("/send")[0].body as Record<string, unknown>;
     expect(body).toMatchObject({ to: "buyer@cimencam.cm", cc: ["ops@cimencam.cm"], message: "As discussed.", language: "EN", follow_up: true });
     expect(body.output).toBeUndefined();
-    expect(String(body.subject)).toContain("QT-2026-001");
-    expect(String(body.subject)).toContain("Cimencam");
+    expect(body.subject).toBe("Quotation // QT-2026-001 // Answer requested");
     expect(await screen.findByText(/Sent to buyer@cimencam.cm/)).toBeInTheDocument();
+  });
+
+  it("the subject is in the company's style and follows the language, until somebody writes their own (LAN-04)", async () => {
+    look.emailSubjectStyle = "ACTION_FIRST";
+    try {
+      editorAt(quotation({ approval_state: "APPROVED", languages: ["EN", "FR"] }));
+      await screen.findByRole("heading", { name: /QT-2026-001/ });
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+      const dialog = await screen.findByRole("dialog");
+      const subject = () => within(dialog).getByLabelText(/^Subject/) as HTMLInputElement;
+      const pick = (name: string) => fireEvent.click(within(dialog).getByText(name, { exact: true }));
+      expect(subject().value).toBe("[Answer requested] Quotation QT-2026-001");
+      pick("FR");
+      expect(subject().value).toBe("[Réponse attendue] Devis QT-2026-001");
+      fireEvent.change(subject(), { target: { value: "Our offer" } });
+      pick("EN");
+      expect(subject().value).toBe("Our offer");
+    } finally {
+      look.emailSubjectStyle = null;
+    }
   });
 
   it("Revise asks first, then opens the new version", async () => {
@@ -714,6 +736,20 @@ describe("the language switch in the header", () => {
     fireEvent.click(segment("FR"));
     await waitFor(() => expect(writes(`/quotations/${ID}`)).toHaveLength(1));
     expect(writes(`/quotations/${ID}`)[0].body).toEqual({ language: "FR" });
+  });
+
+  const ENGLISH_ONLY = { "/document-templates/languages": { types: { QUOTATION: ["en"] }, families: {} } };
+
+  it("is not there when the company's quotations are in one language (LAN-01)", async () => {
+    editorAt(quotation(), ENGLISH_ONLY);
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    await waitFor(() => expect(screen.queryByRole("radiogroup", { name: "Language" })).toBeNull());
+  });
+
+  it("stays on a draft begun in the other one, so it can be moved", async () => {
+    editorAt(quotation({ language: "FR" }), ENGLISH_ONLY);
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    await waitFor(() => expect(segment("EN")).toBeEnabled());
   });
 
   it.each([

@@ -31,6 +31,8 @@ const { capture, captureIfOurs } = require("../../../shared/observability/captur
 const { firstNameOf } = require("../../../shared/text/greeting");
 const { systemMailHtml, systemMailText } = require("../../../services/mail-layout");
 const { mailBrand } = require("../../../services/mail-brand");
+const { paperSubject } = require("@praxis/shared").paperSubjects;
+const paperLanguage = require("../../../services/documents/paper-language");
 
 const MONTHS = {
   fr: ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"],
@@ -57,10 +59,13 @@ function compose({ lang, name, period, employer, link, brand = null }) {
   // "d'avril", "d'août", "d'octobre": French elides before a vowel.
   const ofMonth = /^[aeiou]/i.test(month) ? `d'${month}` : `de ${month}`;
   const first = firstNameOf(name);
-  const subject = fr ? `Votre bulletin de paie ${ofMonth}` : `Your payslip for ${month}`;
+  const subject = paperSubject({
+    paper: fr ? "Bulletin de paie" : "Payslip", number: month, ask: "CONFIRM_RECEIPT", language: fr ? "fr" : "en",
+    style: brand && brand.subjectStyle,
+  });
   const mail = {
     lang: fr ? "fr" : "en",
-    heading: subject,
+    heading: fr ? `Votre bulletin de paie ${ofMonth}` : `Your payslip for ${month}`,
     preheader: fr ? "Il est joint à ce message." : "It is attached to this message.",
     lead: [
       [fr ? "Bonjour" : "Hello", first].filter(Boolean).join(" ") + ",",
@@ -117,6 +122,7 @@ async function deliverRun(client, { runId, origin = null, env = "live" }, deps =
   const waiting = await pending(client, runId);
   if (!waiting.length) return out;
   const brand = await mailBrand(client, { origin });
+  const only = await paperLanguage.fixed(client, "PAYSLIP");
   for (const it of waiting) {
     const id = it.payroll_run_item_id;
     if (!it.email) {
@@ -132,7 +138,7 @@ async function deliverRun(client, { runId, origin = null, env = "live" }, deps =
       const { buffer } = await vault.fetchBytes(client, rendered.doc_id);
       // The language the PDF was printed in is the one the email speaks.
       const rec = await templateSvc.loadRecord(client, "PAYSLIP", id);
-      const lang = (rec && rec.data && rec.data.reader_language) || it.default_language || "fr";
+      const lang = only || (rec && rec.data && rec.data.reader_language) || it.default_language || "fr";
       const { subject, html, text } = compose({
         lang, name: it.full_name, period: it.period_code, employer: it.legal_name, link: acknowledgeLink(origin, id), brand,
       });
