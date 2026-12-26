@@ -26,6 +26,7 @@ import type { PaperKind, PaperLanguage, PaperMail, PaperSendDefaults } from "@/l
 import { errMsg, useResource } from "@/lib/use-resource";
 import { paperWord } from "./paper-words";
 import { serverWords } from "@/lib/server-words";
+import { testNoEmailTitle, testSendsNoEmail } from "@/lib/test-mail";
 
 const PATH: Record<PaperKind, string> = { TRANSIT_ORDER: "/transit-orders", DELIVERY_NOTE: "/delivery-notes" };
 const conversationsOf = (kind: PaperKind, id: string) => `${PATH[kind]}/${id}/conversations`;
@@ -185,6 +186,11 @@ function SendForm({
       }
     >
       <div className="space-y-3">
+        {testSendsNoEmail() ? (
+          <Callout tone="info" title={testNoEmailTitle()}>
+            {tr("The document moves on as if the email had left, so you can try the next steps.")}
+          </Callout>
+        ) : null}
         {defaults.contacts.length > 1 ? (
           <div role="group" aria-label={tr("Contacts on File")} className="flex flex-wrap gap-2">
             {defaults.contacts.map((c) => {
@@ -259,8 +265,9 @@ function SendForm({
 /** What became of it: who has it, or why nobody does. */
 function SentDialog({ kind, sent, onClose }: { kind: PaperKind; sent: Sent; onClose: () => void }) {
   const { mail } = sent;
+  const title = mail.delivered ? paperWord(kind, "sentTitle") : tr("No Email Was Sent");
   return (
-    <Dialog open onClose={onClose} title={sent.ref ? `${paperWord(kind, "sentTitle")} · ${sent.ref}` : paperWord(kind, "sentTitle")} footer={<Button onClick={onClose}>{tr("Done")}</Button>}>
+    <Dialog open onClose={onClose} title={sent.ref ? `${title} · ${sent.ref}` : title} footer={<Button onClick={onClose}>{tr("Done")}</Button>}>
       {mail.delivered ? (
         <Callout tone="ok" title={tv("Sent to {{to}}.", { to: mail.to })}>
           {mail.signing && mail.sign_before

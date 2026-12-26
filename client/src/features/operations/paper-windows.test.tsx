@@ -3,7 +3,7 @@
  * what each window sends, and what it says when the server refuses.
  */
 import * as React from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { choose } from "@/test/choose";
@@ -13,6 +13,7 @@ import { ShellContext } from "@/app/layout/shell-context";
 import type { NavAccess } from "@/lib/nav-access";
 import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
 import type * as api from "@/lib/operations-api";
+import { tokenStore } from "@/lib/token-store";
 
 const h = vi.hoisted(() => ({ calls: [] as { path: string; method: string; body: Record<string, unknown> }[] }));
 vi.mock("@/lib/api-client", async () => {
@@ -29,7 +30,8 @@ vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
 import { NoteActions } from "./delivery-note-actions";
 import { DeliveryForm } from "./delivery-note-form";
-import { PaperCallouts } from "./paper-approval";
+import { PaperCallouts, SentPanel } from "./paper-approval";
+import { PaperSignatures } from "./paper-signatures";
 import { paperHint } from "./paper-words";
 import { OrderActions } from "./transit-order-actions";
 import { TransitForm } from "./transit-order-form";
@@ -455,6 +457,62 @@ describe("Send to Client", () => {
     await user.click(await within(box).findByRole("button", { name: "Send to Client" }));
     expect(await within(box).findByText("The mail server did not answer.")).toBeInTheDocument();
     expect(changed).toHaveBeenCalled();
+  });
+});
+
+/** TEST withholds every email (PSL-01): the order moves on, and never says that somebody has it. */
+describe("sending in TEST", () => {
+  const SENT = { sent_at: "2026-12-26T09:00:00Z", sent_to: "awa@client.example", sent_by_name: "Brice Test" };
+  const papers = async () => {
+    const user = userEvent.setup();
+    const { unmount } = show(
+      <>
+        <OrderActions order={{ ...ORDER, ...SENT } as never} onEdit={() => {}} onChanged={() => {}} />
+        <SentPanel paper={SENT as never} />
+        <PaperSignatures order={{ ...ORDER, ...SENT } as never} />
+      </>,
+      OPERATIONS,
+      { "/transit-orders/to-1/history": [{ what: "SENT", by: "Brice Test", at: SENT.sent_at, note: null }] },
+    );
+    const page = document.body.textContent || "";
+    await menu("Transit order actions");
+    await user.click(screen.getByRole("menuitem", { name: "History" }));
+    const [line] = await within(await screen.findByRole("dialog", { name: "Transit Order History" })).findAllByRole("listitem");
+    const history = line.textContent || "";
+    unmount();
+    return { page, history };
+  };
+  afterEach(() => vi.restoreAllMocks());
+
+  it("says on the order and in its history that no email was sent, and in LIVE that it was", async () => {
+    const mode = vi.spyOn(tokenStore, "getEnv").mockReturnValue("sandbox");
+    const test = await papers();
+    expect(test.page).toContain("No Email Was Sent (Test Mode)");
+    expect(test.page).toContain("Test mode: no email was sent to awa@client.example, 26 Dec 2026");
+    expect(test.page).not.toMatch(/Sent to|Sent By/);
+    expect(test.history).toMatch(/^Test mode: no email was sentBrice Test/);
+
+    mode.mockReturnValue("live");
+    const live = await papers();
+    expect(live.page).toContain("Sent to the Client");
+    expect(live.page).toContain("Sent to awa@client.example, 26 Dec 2026");
+    expect(live.page).not.toMatch(/no email/i);
+    expect(live.history).toMatch(/^Sent to the clientBrice Test/);
+  });
+
+  it("says it in the window, before and after", async () => {
+    vi.spyOn(tokenStore, "getEnv").mockReturnValue("sandbox");
+    const user = userEvent.setup();
+    order({}, OPERATIONS, {
+      "/transit-orders/to-1/send-defaults": { to: "awa@client.example", cc: [], contacts: [], client_name: "Acme", language: "EN", languages: ["EN"], subject: { EN: "Transit order" }, sign_online: null },
+      "/transit-orders/to-1/send": { ref: "TRO-1", mail: { delivered: false, suppressed: true, reason: "TEST does not send emails or client links.", to: "awa@client.example", cc: [], signing: false, sign_before: null } },
+    });
+    await user.click(screen.getByRole("button", { name: "Send to Client" }));
+    const box = await screen.findByRole("dialog", { name: "Send Transit Order" });
+    expect(await within(box).findByText("Test mode sends no email")).toBeInTheDocument();
+    await user.click(within(box).getByRole("button", { name: "Send to Client" }));
+    const done = await screen.findByRole("dialog", { name: "No Email Was Sent · TRO-1" });
+    expect(done).toHaveTextContent("TEST does not send emails or client links.");
   });
 });
 

@@ -200,6 +200,9 @@ l'ordre devient **Signed** (« Signé ») et reste verrouillé.
 L'e-mail porte l'ordre en PDF, et un bouton pour le lire et le signer. Le client confirme avec un code
 envoyé à la même adresse. La page de l'ordre montre à qui il est parti et quand. Vous êtes prévenu dès qu'il signe.
 
+Dans TEST, aucun e-mail ne part et personne ne peut signer en ligne : l'ordre le dit. Pour vous exercer aux étapes suivantes,
+enregistrez la signature comme si elle était donnée sur papier.
+
 Pour l'envoyer encore une fois, appuyez sur **Transit order actions** (« Actions de l'ordre de transit »), puis sur **Send Again** (« Renvoyer »).
 
 ### Enregistrer une signature donnée sur papier {#ops-transit-paper needs="MOD-30 edit"}

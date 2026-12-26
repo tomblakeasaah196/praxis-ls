@@ -202,6 +202,9 @@ the order becomes **Signed** and is locked for good.
 The email carries the order as a PDF, and a button to view it and sign it. The client confirms with a code
 sent to the same address. The order's page shows who it went to and when. You are told the moment they sign.
 
+In TEST no email leaves and nobody can sign online: the order says so. To practise the next steps, record the
+signature as if it was given on paper.
+
 To send it once more, press **Transit order actions**, then **Send Again**.
 
 ### Record a Signature Given on Paper {#ops-transit-paper needs="MOD-30 edit"}

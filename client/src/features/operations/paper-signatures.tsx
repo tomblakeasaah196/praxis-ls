@@ -10,6 +10,7 @@ import { Panel } from "@/components/ui/panel";
 import { dateFmt } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import type { TransitOrder } from "@/lib/operations-api";
+import { testSendsNoEmail } from "@/lib/test-mail";
 
 function Side({ label, who, about, done, action }: { label: string; who: string; about?: string | null; done?: boolean; action?: React.ReactNode }) {
   return (
@@ -35,8 +36,14 @@ function theirs(order: TransitOrder): { who: string; about: string | null; done:
     };
   }
   if (order.client_refusal) return { who: tr("Refused to sign"), about: dateFmt(order.client_refusal.at), done: false };
-  if (order.sent_at && order.status === "ISSUED")
-    return { who: tr("Waiting for their signature"), about: tv("Sent to {{to}}, {{date}}", { to: order.sent_to || "", date: dateFmt(order.sent_at) }), done: false };
+  if (order.sent_at && order.status === "ISSUED") {
+    const at = { to: order.sent_to || "", date: dateFmt(order.sent_at) };
+    return {
+      who: tr("Waiting for their signature"),
+      about: testSendsNoEmail() ? tv("Test mode: no email was sent to {{to}}, {{date}}", at) : tv("Sent to {{to}}, {{date}}", at),
+      done: false,
+    };
+  }
   if (order.out_for_signature)
     return { who: tr("Waiting for their signature"), about: tv("Asked: {{to}}, {{date}}", { to: order.out_for_signature.names, date: dateFmt(order.out_for_signature.at) }), done: false };
   return { who: tr("Not yet"), about: null, done: false };
