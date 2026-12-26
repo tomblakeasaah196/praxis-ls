@@ -7,7 +7,7 @@
 
 const fs = require("fs");
 const path = require("path");
-const { areasOf, areasFor, plan, planEverything, docsTests, JOBS } = require("../../scripts/ci/areas");
+const { areasOf, areasFor, plan, planEverything, docsTests, testsReadingSources, appTestsReadingSources, JOBS } = require("../../scripts/ci/areas");
 
 const ROOT = path.resolve(__dirname, "../..");
 const planFor = (...files) => plan(areasFor(files));
@@ -91,7 +91,38 @@ describe("what a change runs", () => {
   });
 });
 
+describe("the tests that read files as text, which no import graph finds", () => {
+  it("a backend change runs those that scan the source, and those that name the changed file", () => {
+    const tests = testsReadingSources(ROOT, ["scripts/ci/areas.js"]);
+    // Scans every module, names no file of its own.
+    expect(tests).toContain("tests/unit/dossier-draft-isolation.test.js");
+    for (const t of tests) expect(fs.existsSync(path.join(ROOT, t))).toBe(true);
+    // Reads package.json and the hook, and is about neither: a file it does not name leaves it out.
+    const named = testsReadingSources(ROOT, ["scripts/ci/pre-push.js"]);
+    expect(named).toContain("tests/unit/ci-areas.test.js");
+  });
+
+  it("a change outside the backend adds none", () => {
+    expect(testsReadingSources(ROOT, ["client/src/App.tsx", "doc/HELP_CENTER.md"])).toEqual([]);
+  });
+
+  it("an app's own are found, relative to the app", () => {
+    for (const app of ["client", "public-web"]) {
+      const tests = appTestsReadingSources(ROOT, app);
+      expect(tests.length).toBeGreaterThan(0);
+      for (const t of tests) expect(fs.existsSync(path.join(ROOT, app, t))).toBe(true);
+    }
+  });
+});
+
 describe("the pre-push hook", () => {
+  it("runs the lints before the long tests", () => {
+    const src = fs.readFileSync(path.join(ROOT, "scripts/ci/pre-push.js"), "utf8");
+    expect(src).toMatch(/g\.name\.startsWith\("Lint"\)/);
+    const { GATES } = require("../../scripts/ci-local");
+    expect(GATES.filter((g) => g.name.startsWith("Lint")).length).toBe(4);
+  });
+
   it("is a POSIX shell script that git can run on Linux and Windows alike", () => {
     const hook = fs.readFileSync(path.join(ROOT, ".githooks/pre-push"), "utf8");
     expect(hook.startsWith("#!/bin/sh\n")).toBe(true);
