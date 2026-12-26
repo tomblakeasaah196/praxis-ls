@@ -133,9 +133,13 @@ d("orchestration — import-freight lane (real Postgres)", () => {
         actor: {},
       }),
     );
-    await withClient((c) =>
-      costing.setStatus(c, { id: cst.costing_id, to: "APPROVE", actor: {} }),
-    );
+    await withClient(async (c) => {
+      await costing.setStatus(c, { id: cst.costing_id, to: "SUBMIT_APPROVAL", actor: {} });
+      // Who decides in the company's chain is not this suite's business: its
+      // step is closed, and the costing is approved on its own sheet.
+      await require("../../src/services/workflow/decisions").cancel(c, `costing:${cst.costing_id}`);
+      await costing.setStatus(c, { id: cst.costing_id, to: "APPROVE", actor: {} });
+    });
 
     const invoiceCount = async () =>
       (await withClient((c) =>

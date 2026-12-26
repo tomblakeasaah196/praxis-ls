@@ -144,15 +144,16 @@ async function settle(client, entityRef, { approved, actor = {}, note = null, no
   const by = await knownUser(client, actor && actor.user_id);
   const res = await client.query(
     "UPDATE approval_task SET status = $2, acted_by = $3, acted_at = now(), note = COALESCE($4, note) " +
-      "WHERE entity_ref = $1 AND status = 'PENDING' AND workflow_id IS NULL RETURNING approval_task_id, open_url",
+      "WHERE entity_ref = $1 AND status = 'PENDING' AND workflow_id IS NULL RETURNING approval_task_id, open_url, requested_by",
     [entityRef, approved ? "APPROVED" : "REJECTED", by, note],
   );
   const closed = (res && res.rowCount) || 0;
   if (closed && notifyRequester) {
+    const task = (res.rows && res.rows[0]) || {};
     await require("./notify-approvals").onOutcome(client, {
-      entityRef, approved: approved === true, actorUserId: (actor && actor.user_id) || null, note,
+      entityRef, approved: approved === true, actorUserId: (actor && actor.user_id) || null, note, requestedBy: task.requested_by || null,
       // A record with no address of its own opens where it was decided.
-      url: entityRoute.urlFor(entityRef) || ((res.rows && res.rows[0]) || {}).open_url || null,
+      url: entityRoute.urlFor(entityRef) || task.open_url || null,
     });
   }
   return closed;
