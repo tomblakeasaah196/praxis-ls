@@ -117,8 +117,12 @@ Tickets are your company's real tickets in LIVE and in TEST alike.
 | **Declined** | The Praxis team will not do it. The reason is in the ticket | Yes: "Your ticket was declined" |
 
 The person who raised the ticket is told in their notifications ([Notifications](#gs-notifications)),
-and by email or on their phone when they chose to be. Every reply from Praxis is told the same way:
-"Praxis replied to your ticket". Press the notification to open the ticket.
+and on their phone when they chose to be. Every reply from Praxis is told the same way: "Praxis replied to
+your ticket". Press the notification to open the ticket.
+
+A reply, a ticket that is resolved and one that is declined are also sent to them by email, with the answer
+and a button that opens the ticket. That work has started is not. To stop these emails, untick **Email** for
+Support Tickets in [Notifications](/workspace/notifications?tab=preferences).
 
 [Watch: Praxis answers you](video:mt2-support@02:24)
 

@@ -573,8 +573,9 @@ des e-mails.
    ![Choisir les e-mails d'une copie certifiée](shot:sc-mail-certified)
 4. Choisissez la **Language of the Copy** (« Langue de la copie »). Les e-mails restent dans la langue où
    ils ont été écrits.
-5. Appuyez sur **Issue Copy** (« Émettre la copie »). La copie est prête en quelques secondes, sous
-   **Copies Issued** (« Copies émises »).
+5. Appuyez sur **Issue Copy** (« Émettre la copie »). Sous **Copies Issued** (« Copies émises »), une barre
+   indique combien d'e-mails sont vérifiés, par exemple 4 sur 10, puis que le PDF est en cours de création.
+   Vous pouvez fermer la fenêtre : la copie continue, et vous la retrouvez à votre retour.
 6. Appuyez sur **Download** (« Télécharger ») pour l'enregistrer ou l'imprimer, ou sur **Copy actions**
    (« Actions sur la copie ») puis **Send by Email** (« Envoyer par e-mail ») pour l'envoyer avec le PDF
    en pièce jointe.
@@ -618,7 +619,7 @@ Chaque copie créée, téléchargée, vérifiée ou retirée figure dans le jour
 |---|---|---|
 | The page where anyone can check a document is switched off for your company, so nobody could check this copy. Ask Praxis support to switch it on. (« La page où chacun peut vérifier un document est désactivée pour votre entreprise : personne ne pourrait vérifier cette copie. Demandez au support Praxis de l'activer. ») | Une copie que personne ne peut vérifier ne prouve rien : aucune n'est créée. | Écrivez au support Praxis. |
 | One of these emails is a draft, or is no longer in this conversation. Reload the conversation and choose again. (« L'un de ces e-mails est un brouillon, ou n'est plus dans cette conversation. Rechargez la conversation et choisissez à nouveau. ») | La conversation a changé pendant que vous choisissiez. | Ouvrez à nouveau la conversation. |
-| This copy could not be prepared. Try again in a few minutes. (« Cette copie n'a pas pu être préparée. Réessayez dans quelques minutes. ») | Praxis n'a pas pu créer le PDF. | Appuyez à nouveau sur **Issue Copy** (« Émettre la copie »). |
+| This copy could not be prepared. Try again in a few minutes. (« Cette copie n'a pas pu être préparée. Réessayez dans quelques minutes. ») | Praxis n'a pas pu créer le PDF. | Appuyez sur **Try Again** (« Réessayer ») à côté : les mêmes e-mails sont repris. |
 | These emails are too long to print as one copy. Choose fewer of them and try again. (« Ces e-mails sont trop longs pour tenir dans une seule copie. Choisissez-en moins et réessayez. ») | Le PDF serait trop lourd. | Faites deux copies. |
 
 ### Agir sur plusieurs conversations {#sc-mail-bulk needs="MOD-72 edit"}
