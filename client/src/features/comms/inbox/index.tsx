@@ -48,6 +48,8 @@ import { reportActionError } from "@/lib/action-error";
 import * as api from "@/lib/mail-api";
 import { fetchMailPrefs, saveMailArrange, type MailArrange } from "@/lib/preferences";
 import { FolderRail, type RailSelection } from "./folder-rail";
+import { useFolds, useMailboxRail } from "./mailbox-rail";
+import { keepOpened } from "./keep-opened";
 import { ThreadList } from "./thread-list";
 import { ThreadFilter } from "./thread-filter";
 import { NEWEST_FIRST, hasLetters } from "./arrange";
@@ -67,6 +69,7 @@ export const SEARCH_PAUSE_MS = 700;
 
 /** What an empty list means depends on why it is empty. Say the right thing. */
 function emptyHintFor(sel: RailSelection, query: string): string {
+  if (sel.all && !query.trim() && !sel.view) return tr("Nothing is unread. New mail from people shows here, whichever address it was sent to.");
   if (query.trim()) return `${tv("Nothing matches “{{typed}}”.", { typed: query.trim() })} ${tr("Try fewer words, or drop an operator like from: or has:.")}`;
   if (sel.view === "STARRED") return tr("Nothing in this folder is flagged.");
   if (sel.view === "MENTIONED") return tr("No email in this folder writes @ and your name.");
@@ -77,9 +80,6 @@ function emptyHintFor(sel: RailSelection, query: string): string {
   if (sel.folder === "SENT") return tr("Nothing sent from this mailbox yet.");
   return tr("This folder is empty. If a mailbox was just connected, give the first sync a moment.");
 }
-
-/** Outbox rows that have not gone yet: held, queued, going, or refused. */
-const PENDING_OUT = new Set<string>(["HELD", "QUEUED", "SENDING", "FAILED"]);
 
 export function InboxPage() {
   const mailboxes = useResource(() => api.myMailboxes(), []);
@@ -187,20 +187,26 @@ export function InboxPage() {
    * into `sel` by an effect, so there is no first render with no mailbox and
    * no wasted fetch that answers for nothing. */
   const boxes = React.useMemo(() => mailboxes.data || [], [mailboxes.data]);
-  const connectionId =
-    sel.connectionId ?? api.primaryMailbox(boxes)?.email_connection_id;
+  const own = api.primaryMailbox(boxes)?.email_connection_id;
+  const several = boxes.length > 1;
+  /* ALL UNREAD (MLB-04) is the one list that names no mailbox: the server then
+   * answers for every mailbox this person may open. `mailboxId` is still the
+   * one they were in, which is what Compose writes from. */
+  const all = Boolean(sel.all) && several;
+  const mailboxId = sel.connectionId ?? own;
+  const connectionId = all ? undefined : mailboxId;
 
-  const folders = useResource(
-    () => (connectionId ? api.listFolders(connectionId) : Promise.resolve(null)),
-    [connectionId],
-  );
-  /* What is still waiting to go from THIS mailbox, for the rail's Outbox
-   * count. Re-read with the rest after a send, which is when it changes. */
-  const outbox = useResource(
-    () => (connectionId ? api.listOutbox(connectionId) : Promise.resolve([])),
-    [connectionId],
-  );
-  const outboxWaiting = (outbox.data || []).filter((o) => PENDING_OUT.has(o.status)).length;
+  /* The numbers beside the addresses, for all the mailboxes in one request
+   * (MLB-03). With one mailbox its own folders already say it. */
+  const unread = useResource(() => (several ? api.unreadMail() : Promise.resolve(null)), [several]);
+  /* On a computer each open mailbox reads its own folders in the column. Here
+   * they are read for the phone, and for somebody with a single mailbox. */
+  const [turn, setTurn] = React.useState(0);
+  const railOf = useMailboxRail(all || (isDesktop && several) ? undefined : mailboxId, turn);
+  const recount = () => {
+    setTurn((n) => n + 1);
+    unread.reload();
+  };
 
   /* The Filter control narrows the folder that is OPEN: its flag is sent WITH
    * the folder, not instead of it. It used to be a rail row that cut across
@@ -209,6 +215,7 @@ export function InboxPage() {
   /* The order, per folder and per person (MAI-03). What was chosen just now wins
    * over what was saved, so the list moves at once and not after the save. */
   const prefs = useResource(() => fetchMailPrefs(), []);
+  const { isFolded, fold } = useFolds(prefs.data?.folded, !prefs.loading, own);
   const [arranged, setArranged] = React.useState<Partial<Record<string, MailArrange>>>({});
   const arrange = arranged[sel.folder] ?? prefs.data?.arrange?.[sel.folder] ?? NEWEST_FIRST;
   const [letter, setLetter] = React.useState<string | null>(null);
@@ -218,7 +225,7 @@ export function InboxPage() {
     saveMailArrange(sel.folder, next).catch(reportActionError);
   };
   // Another folder is another list: it starts at its beginning.
-  React.useEffect(() => { setLetter(null); }, [connectionId, sel.folder, sel.stream]);
+  React.useEffect(() => { setLetter(null); }, [connectionId, all, sel.folder, sel.stream]);
 
   /* PRESS B AND IT GOES TO B. Listened for on the page, not the list: somebody
    * who has just chosen "By From" has no row focused yet. Never while a field,
@@ -237,6 +244,8 @@ export function InboxPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, [letters]);
 
+  /* Pressing All Unread again is opening it again: counted, because nothing else about the list changed. */
+  const [visit, setVisit] = React.useState(0);
   const threads = useResource(
     () =>
       api.listThreads({
@@ -245,7 +254,7 @@ export function InboxPage() {
         folder: sel.folder,
         stream: sel.stream,
         starred: sel.view === "STARRED" || undefined,
-        unread: sel.view === "UNREAD" || undefined,
+        unread: all || sel.view === "UNREAD" || undefined,
         has_attachment: sel.view === "ATTACHMENT" || undefined,
         mentioned: sel.view === "MENTIONED" || undefined,
         // Newest first is the server's own order, VIP on top: not asked for.
@@ -253,7 +262,7 @@ export function InboxPage() {
         starts_at: letters && letter ? letter : undefined,
         limit,
       }),
-    [applied, connectionId, sel.folder, sel.stream, sel.view, arrange.sort, arrange.dir, letters, letter, limit],
+    [applied, connectionId, all, visit, sel.folder, sel.stream, sel.view, arrange.sort, arrange.dir, letters, letter, limit],
   );
 
   const thread = useResource(
@@ -266,10 +275,10 @@ export function InboxPage() {
   const reload = React.useCallback(() => {
     setFlags({});
     threads.reload();
-    folders.reload();
-    outbox.reload();
+    recount();
     if (openId) thread.reload();
-  }, [threads, folders, outbox, thread, openId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [threads, unread, thread, openId]);
   const reloadRef = React.useRef(reload);
   reloadRef.current = reload;
   React.useEffect(() => {
@@ -288,36 +297,59 @@ export function InboxPage() {
     setBulkFailures([]);
     setNote(null);
     setLimit(PAGE);
-  }, [applied, connectionId, sel.folder, sel.stream, sel.view, sel.pending, arrange.sort, arrange.dir, letter]);
+  }, [applied, connectionId, all, visit, sel.folder, sel.stream, sel.view, sel.pending, arrange.sort, arrange.dir, letter]);
+
+  /* In a list of unread mail, what the reader opened stays where it was until
+   * the list is opened again (`keep-opened.ts`). This is that memory: a new one
+   * for every list, so nothing is carried from one to the next. */
+  const hand = React.useMemo(
+    () => ({ opened: new Set<string>(), shown: [] as api.Thread[] }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [applied, connectionId, all, visit, sel.folder, sel.stream, sel.view, arrange.sort, arrange.dir, letter],
+  );
+  const unreadOnly = all || sel.view === "UNREAD";
+  const listed = React.useMemo(
+    () => (unreadOnly && threads.data ? keepOpened(threads.data, hand.shown, hand.opened) : threads.data || []),
+    [threads.data, unreadOnly, hand],
+  );
+  React.useEffect(() => { hand.shown = listed; }, [hand, listed]);
 
   const rows = React.useMemo(
-    () =>
-      (threads.data || []).map((t) => ({ ...t, ...(flags[t.email_thread_id] || {}) })),
-    [threads.data, flags],
+    () => listed.map((t) => ({ ...t, ...(flags[t.email_thread_id] || {}) })),
+    [listed, flags],
   );
 
-  const folderRows = folders.data?.folders || [];
-  const streams = folders.data?.streams || { HUMAN: 0, SYSTEM: 0 };
   const rail = (compact: boolean) => (
     <FolderRail
       compact={compact}
       mailboxes={boxes}
-      folders={folderRows}
-      selection={{ ...sel, connectionId }}
+      folders={railOf.folders}
+      foldersKnown={railOf.known}
+      selection={{ ...sel, all, connectionId: mailboxId }}
       onChange={(next) => {
         setSel(next);
         setOpenId(null);
+        if (!next.all) return;
+        setVisit((n) => n + 1);
+        unread.reload();
       }}
-      humanUnread={streams.HUMAN}
-      systemUnread={streams.SYSTEM}
-      outboxWaiting={outboxWaiting}
+      humanUnread={railOf.streams.HUMAN}
+      systemUnread={railOf.streams.SYSTEM}
+      outboxWaiting={railOf.outboxWaiting}
+      unread={unread.data}
+      isFolded={isFolded}
+      onFold={fold}
+      turn={turn}
+      waiting={mailboxes.loading && boxes.length === 0}
     />
   );
 
-  async function run(fn: () => Promise<unknown>) {
+  /** `gone`: a conversation that leaves this list if it works, opened or not. */
+  async function run(fn: () => Promise<unknown>, gone?: string) {
     setBusy(true);
     try {
       await fn();
+      if (gone) hand.opened.delete(gone);
       reload();
     } catch (err) {
       reportActionError(err);
@@ -335,7 +367,7 @@ export function InboxPage() {
     optimistic(id, { is_starred: on });
     try {
       await api.setThreadStarred(id, on);
-      folders.reload();
+      recount();
     } catch (err) {
       optimistic(id, { is_starred: !on });
       reportActionError(err);
@@ -344,6 +376,7 @@ export function InboxPage() {
 
   async function open(id: string) {
     setOpenId(id);
+    hand.opened.add(id);
     // Opening marks read, the way every mail client does. Optimistic, because a
     // row that stays bold after you clicked it looks like the click was lost.
     const row = rows.find((t) => t.email_thread_id === id);
@@ -351,7 +384,7 @@ export function InboxPage() {
       optimistic(id, { unread_count: 0 });
       try {
         await api.setThreadRead(id, true);
-        folders.reload();
+        recount();
       } catch (err) {
         optimistic(id, { unread_count: row.unread_count });
         reportActionError(err);
@@ -384,6 +417,8 @@ export function InboxPage() {
     try {
       const res = await api.bulkThreads({ ids: [...selected], op, folder });
       setBulkFailures(res.failed || []);
+      // Chosen and acted on: a row that was only kept for its reader goes too.
+      selected.forEach((id) => hand.opened.delete(id));
       setSelected(new Set());
       if (op === "delete") {
         setNote(deletionNote({ conversations: res.succeeded, kept: res.retained_archived || 0 }));
@@ -420,7 +455,10 @@ export function InboxPage() {
       // Only drop the open thread when the row itself went. A conversation
       // holding sealed messages survives, and closing the pane on it would say
       // "gone" about something that is still there.
-      if (res.thread_removed) setOpenId(null);
+      if (res.thread_removed) {
+        setOpenId(null);
+        hand.opened.delete(id);
+      }
       reload();
     } catch (err) {
       reportActionError(err);
@@ -499,6 +537,7 @@ export function InboxPage() {
       onStar={(t, on) => star(t.email_thread_id, on)}
       onBulk={bulk}
       folder={sel.folder}
+      showMailbox={all}
       sort={arrange.sort}
       filter={
         <>
@@ -522,7 +561,7 @@ export function InboxPage() {
       bulkFailures={bulkFailures}
       onLoadMore={() => setLimit((n) => n + PAGE)}
       hasMore={(threads.data || []).length >= limit}
-      emptyHint={emptyHintFor(sel, applied)}
+      emptyHint={emptyHintFor({ ...sel, all }, applied)}
     />
   );
   const viewPane = (
@@ -537,10 +576,10 @@ export function InboxPage() {
       busy={busy}
       onClose={() => setOpenId(null)}
       onMove={(folder) =>
-        openId && run(() => api.moveThread(openId, folder))
+        openId && run(() => api.moveThread(openId, folder), openId)
       }
       onStream={(stream) =>
-        openId && run(() => api.setThreadStream(openId, stream))
+        openId && run(() => api.setThreadStream(openId, stream), openId)
       }
       onToggleRead={(read) =>
         openId && run(() => api.setThreadRead(openId, read))
@@ -709,7 +748,11 @@ export function InboxPage() {
               instead. See `pending.tsx`. */}
           {sel.pending === "DRAFTS" && (
             <div className="min-h-0 overflow-y-auto rounded-xl border border-border lg:flex-1">
-              <DraftList onOpen={(d) => setResuming(d)} />
+              <DraftList
+                onOpen={(d) => setResuming(d)}
+                // One whose mailbox was never chosen, or can no longer be opened, is with the person's own.
+                belongs={(d) => (boxes.some((b) => b.email_connection_id === d.email_connection_id) ? d.email_connection_id : own) === mailboxId}
+              />
             </div>
           )}
           {sel.pending === "OUTBOX" && (
@@ -776,7 +819,7 @@ export function InboxPage() {
               // reading admin@ means writing from admin@ — the dialog used to
               // open on the tenant default regardless, so a second mailbox could
               // be read from but never, in practice, sent from.
-              connectionId={connectionId}
+              connectionId={mailboxId}
               onClose={() => { setComposeOpen(false); setResuming(null); }}
               onDiscarded={() => {
                 setResuming(null);

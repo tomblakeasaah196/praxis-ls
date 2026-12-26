@@ -112,7 +112,14 @@ function Row({
  * from. Passing an id and re-fetching would work too; passing the row means the
  * composer cannot open on a draft that has since been discarded in another tab.
  */
-export function DraftList({ onOpen }: { onOpen: (draft: api.Draft) => void }) {
+export function DraftList({
+  onOpen,
+  belongs = () => true,
+}: {
+  onOpen: (draft: api.Draft) => void;
+  /** Is it a draft of the mailbox on screen? With several mailboxes each has its own Drafts row. */
+  belongs?: (draft: api.Draft) => boolean;
+}) {
   // Discarding is DELETE /mail/drafts/:id, MOD-72 `edit`.
   const can = useCan("MOD-72");
   const drafts = useResource(() => api.listDrafts(), []);
@@ -155,7 +162,7 @@ export function DraftList({ onOpen }: { onOpen: (draft: api.Draft) => void }) {
   }
 
   if (drafts.error) return <ErrorState message={drafts.error} />;
-  const rows = drafts.data || [];
+  const rows = (drafts.data || []).filter(belongs);
 
   return (
     <div className="flex min-h-0 flex-col">

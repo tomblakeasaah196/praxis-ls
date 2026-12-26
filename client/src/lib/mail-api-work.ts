@@ -332,6 +332,8 @@ export const assistSummary = (body: {
   thread_id: string;
   language?: "en" | "fr";
   force?: boolean;
+  /** Somebody pressed Summarise. Without it the company's switch decides (MLB-06). */
+  asked?: boolean;
 }) => tenant<ThreadSummary>("/mail/assist/summary", { method: "POST", body });
 
 export const assistVoice = (body: {

@@ -502,7 +502,8 @@ Elle affiche les boîtes aux lettres connectées dans [Email Setup](#sc-setup).
 |---|---|
 | **Compose** (« Rédiger ») | Rédige un nouvel e-mail ([Écrire un e-mail](#sc-mail-compose)) |
 | **Search mail** (« Rechercher dans le courrier ») | Trouve des e-mails par mots, par expéditeur ou par objet, par exemple `from:maersk has:attachment demurrage`. Le nom d'un client, un numéro de demande, de devis ou de dossier, ou un numéro de conteneur trouvent aussi le courrier qui les concerne |
-| **Mailbox** (« Boîte aux lettres ») | La boîte aux lettres que vous lisez : la vôtre, ou une boîte d'équipe, par exemple operations@ |
+| **All Unread** (« Tous les non lus ») | Affiché quand vous avez au moins deux boîtes aux lettres : tous les e-mails écrits par des personnes que vous n'avez pas encore lus, quelle que soit celle de vos adresses qui les a reçus ([Lire tout ce qui est nouveau](#sc-mail-all-unread)) |
+| Vos boîtes aux lettres | Chaque adresse que vous pouvez ouvrir, avec le nombre d'e-mails non lus écrits par des personnes. Appuyez sur une adresse pour ouvrir ou replier ses dossiers : Praxis s'en souvient pour vous. Avec une seule boîte, vous voyez directement ses dossiers. Sur un téléphone, choisissez la boîte dans **Mailbox** (« Boîte aux lettres ») |
 | Les dossiers | **Inbox** (« Boîte de réception »), **Notices** (« Avis »), **Drafts** (« Brouillons »), **Outbox** (« Boîte d'envoi »), **Sent** (« Envoyés »), **Archive** (« Archives »), **Spam** et **Trash** (« Corbeille »), tels que votre serveur de messagerie les a, avec le nombre d'e-mails non lus. **Outbox** contient ce qui est en cours d'envoi, et ce qui n'a pas pu partir, avec la raison. Un e-mail dont le fichier joint est introuvable y reste : il n'est pas envoyé sans lui |
 | **Notices** | Les e-mails automatiques, par exemple les avis d'arrivée et les messages système, tenus à l'écart de votre **Inbox** |
 | **Filter** (« Filtrer ») | Affiche **All Mail** (« Tout le courrier »), ou seulement **Unread** (« Non lus »), **Flagged** (« Avec drapeau »), **Mentioned** (« Qui me mentionnent » : quelqu'un a écrit votre nom avec un @, dans l'e-mail ou dans une note) ou **With Attachments** (« Avec pièces jointes ») |
@@ -511,6 +512,21 @@ Elle affiche les boîtes aux lettres connectées dans [Email Setup](#sc-setup).
 | Une conversation | Qui a écrit en dernier (**You**, « Vous », quand c'est vous), depuis combien de temps, l'objet, ses premiers mots, et un drapeau. Quelqu'un dont le courrier ne porte pas de nom est affiché sous le nom que Praxis a pour son adresse, par exemple un contact client, sinon sous l'adresse complète. **Unknown sender** (« Expéditeur inconnu ») signifie que le serveur de messagerie n'a pas dit qui l'a envoyé. Pointez le nom pour voir tous les participants. En gras : non lue |
 
 [Vidéo : choisir une boîte aux lettres et ses dossiers](video:sc2-mail-and-setup@00:27)
+
+### Lire tout ce qui est nouveau {#sc-mail-all-unread}
+
+Pour qui a au moins deux boîtes aux lettres.
+
+1. Ouvrez [Smart Comms · Mail](/comms/mail) et appuyez sur **All Unread** (« Tous les non lus »), en haut de la
+   colonne de gauche. Sur un téléphone, c'est le premier choix de **Mailbox** (« Boîte aux lettres »).
+   ![Tous les non lus](shot:sc-mail-all-unread)
+2. Chaque e-mail indique en dessous laquelle de vos adresses l'a reçu, après **To** (« À »). Appuyez dessus
+   pour le lire.
+3. Appuyez sur **Reply** (« Répondre ») pour répondre. La réponse part de l'adresse qui a reçu l'e-mail.
+
+Un e-mail que vous avez ouvert reste dans la liste, sans être en gras, jusqu'à ce que vous appuyiez à nouveau sur
+**All Unread**. Le nombre à côté de **All Unread** est ce qu'il vous reste à lire. Le courrier automatique n'y est
+pas : il est dans **Notices** (« Avis »), sous chaque adresse.
 
 ### Lire une conversation {#sc-mail-read}
 
@@ -538,7 +554,9 @@ Elle affiche les boîtes aux lettres connectées dans [Email Setup](#sc-setup).
 
 Quand votre administrateur a activé l'IA de Mail, une longue conversation s'ouvre sur son **Summary**
 (« Résumé ») et sa **Next Step** (« Prochaine étape »), dans la langue que vous utilisez dans Praxis.
-**Summarise** (« Résumer ») en fait un pour une conversation plus courte.
+**Summarise** (« Résumer ») en demande un, et le dit quand la conversation est trop courte pour en avoir besoin.
+Votre entreprise peut choisir de n'avoir un résumé que si quelqu'un appuie sur **Summarise**
+([Fonctions IA](#ctl-ai-features)).
 
 Un e-mail d'un client, d'un prospect ou sur un dossier d'opérations se rattache tout seul à la bonne
 fiche quand Praxis est certain de qui il s'agit. Quand plusieurs sont possibles, il vous demande laquelle.
@@ -923,10 +941,15 @@ fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arriv
 
 ```legend sc-mail
 1: Un nouvel e-mail
-2: La boîte aux lettres que vous lisez
+2: Ce qui est nouveau dans toutes vos boîtes aux lettres
 3: Les e-mails automatiques, tenus à part
 4: Non lus, avec drapeau, mentions ou pièces jointes
 5: Une conversation non lue
+```
+
+```legend sc-mail-all-unread
+1: Ce qui est nouveau dans toutes vos boîtes aux lettres, et combien
+2: L'adresse qui l'a reçu, et qui y répond
 ```
 
 ```legend sc-mail-thread

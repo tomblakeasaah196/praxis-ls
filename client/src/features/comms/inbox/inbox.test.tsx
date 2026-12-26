@@ -15,11 +15,10 @@ import * as React from "react";
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { optionsOf } from "@/test/choose";
 import { axe } from "jest-axe";
 import { ThreadList } from "./thread-list";
 import { ThreadView } from "./thread-view";
-import { resetMailAiForTests } from "./use-mail-ai";
+import { forgetMailAi } from "./use-mail-ai";
 import { deletionNote } from "./deletion-note";
 import { FolderRail, type RailSelection } from "./folder-rail";
 import { renderScreen } from "@/test/screen-harness";
@@ -683,7 +682,7 @@ describe("the conversation view", () => {
     });
 
     it("summarises ONLY when asked, and can be put away again", async () => {
-      resetMailAiForTests();
+      forgetMailAi();
       renderScreen(<ThreadView thread={detail()} {...props} />, {
         routes: {
           // Mail AI on for the tenant (audit M4): Summarise is drawn.
@@ -984,33 +983,11 @@ describe("the folder rail", () => {
     expect(screen.getByRole("button", { name: /Notices/ })).toHaveTextContent("11");
   });
 
+  // Two mailboxes or more: every one is a group in the column (`mailboxes.test.tsx`).
   it("does not ask someone with one mailbox to choose it", () => {
-    const { unmount } = render(<RailHarness folders={[folder()]} />);
+    render(<RailHarness folders={[folder()]} />);
     expect(screen.queryByLabelText("Mailbox")).not.toBeInTheDocument();
-    unmount();
-    render(
-      <RailHarness
-        folders={[folder()]}
-        mailboxes={[mailbox(), mailbox({ email_connection_id: "c2", email_address: "ops@co.cm" })]}
-      />,
-    );
-    expect(screen.getByLabelText("Mailbox")).toBeInTheDocument();
-  });
-
-  it("OFFERS ONLY MAILBOXES — there is no 'no mailbox' to choose", () => {
-    // The picker used to open with "All my mailboxes", which is not a rail this
-    // component can draw: folders, their counts and the stream totals all
-    // belong to one connection, so the option resolved to an empty list under
-    // "No folders yet — sync the mailbox to discover them."
-    render(
-      <RailHarness
-        folders={[folder()]}
-        mailboxes={[mailbox(), mailbox({ email_connection_id: "c2", email_address: "ops@co.cm" })]}
-      />,
-    );
-    const picker = screen.getByLabelText<HTMLButtonElement>("Mailbox");
-    expect(optionsOf(picker)).toHaveLength(2);
-    expect(picker.value).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "billing@co.cm" })).not.toBeInTheDocument();
   });
 
   it("A MAILBOX WITH NO FOLDERS EXPLAINS ITSELF RATHER THAN LEAVING A GAP", () => {
@@ -1073,7 +1050,7 @@ describe("Mail AI off (M4)", () => {
   };
 
   it("does not draw Summarise, and says nothing about AI being missing", async () => {
-    resetMailAiForTests();
+    forgetMailAi();
     renderScreen(<ThreadView thread={detail()} {...props} />, {
       routes: { "/mail/me": { can_view: true, mail_ai: false } },
     });
@@ -1085,7 +1062,7 @@ describe("Mail AI off (M4)", () => {
   });
 
   it("draws Summarise when it is on", async () => {
-    resetMailAiForTests();
+    forgetMailAi();
     renderScreen(<ThreadView thread={detail()} {...props} />, {
       routes: { "/mail/me": { can_view: true, mail_ai: true } },
     });
@@ -1093,7 +1070,7 @@ describe("Mail AI off (M4)", () => {
   });
 
   it("A FAILED SUMMARY can be asked for again: the button does not stay grey", async () => {
-    resetMailAiForTests();
+    forgetMailAi();
     renderScreen(<ThreadView thread={detail()} {...props} />, {
       routes: {
         "/mail/me": { can_view: true, mail_ai: true },

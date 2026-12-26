@@ -273,6 +273,8 @@ router.get("/zoho-preset", requirePermission(M, "view"), c.zoho);
  *
  * Static paths BEFORE `/threads/:id`, or Express matches "folders" as an id. */
 router.get("/folders", core, requirePermission(M, "view"), c.mailFolders);
+// How much is unread in each mailbox the caller may open, all at once (MLB-03, MLB-04).
+router.get("/unread", core, requirePermission(M, "view"), c.mailUnread);
 /* Labels left Mail on 09/12/2026 (owner, Smart Comms audit M7): nothing made
  * one and none could be taken off, yet Filter and "Label as" offered them. The
  * routes went with the screens; the `email_label` tables are left as they are. */

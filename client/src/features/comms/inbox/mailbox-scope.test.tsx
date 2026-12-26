@@ -23,15 +23,14 @@
  *
  *   1. The first render already names a mailbox — the person's primary one —
  *      and the folder call carries it.
- *   2. With several mailboxes it is the DEFAULT one, and the others stay
- *      reachable through the picker.
+ *   2. With several mailboxes it is the DEFAULT one, and the others are on the
+ *      column beside it (MLB-03; `mailboxes.test.tsx` has the rest of that).
  *   3. The conversation list follows the same mailbox as the rail, so the
  *      counts beside the folders describe the rows next to them.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { choose, optionsOf } from "@/test/choose";
 import { renderScreen } from "@/test/screen-harness";
 import type { Folder, Mailbox } from "@/lib/mail-api";
 
@@ -109,6 +108,12 @@ const askedFor = (endpoint: string) => {
   return hit ? new URLSearchParams(hit.split("?")[1] || "").get("connection_id") : null;
 };
 
+/** Unfold a mailbox in the column, once what this person folds has been read. */
+async function openMailbox(address: string) {
+  await waitFor(() => expect(document.querySelector('nav [aria-expanded="true"]')).not.toBeNull());
+  await userEvent.click(screen.getByRole("button", { name: address }));
+}
+
 beforeEach(() => {
   asked.length = 0;
   sent.length = 0;
@@ -151,12 +156,11 @@ describe("the inbox is always pointed at a mailbox", () => {
       }),
     ]);
     await waitFor(() => expect(askedFor("/mail/folders")).toBe("c2"));
-    const picker = await screen.findByLabelText("Mailbox");
-    expect(picker).toHaveAttribute("value", "c2");
-    // Every option is a mailbox. The old "All my mailboxes" entry resolved to
-    // an empty rail under a message about syncing — a choice with nothing
-    // behind it.
-    expect(optionsOf(picker)).toEqual(["ops@company.cm", "me@company.cm"]);
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "me@company.cm" })).toHaveAttribute("aria-expanded", "true"),
+    );
+    expect(screen.getByRole("button", { name: "ops@company.cm" })).toHaveAttribute("aria-expanded", "false");
+    expect(askedFor("/mail/threads")).toBe("c2");
   });
 
   it("says nothing about folders while it is still finding out which mailbox", async () => {
@@ -175,9 +179,10 @@ describe("the inbox is always pointed at a mailbox", () => {
       mailbox({ email_connection_id: "c1", email_address: "ops@company.cm", is_default: true }),
       mailbox({ email_connection_id: "c2", email_address: "billing@company.cm", kind: "SHARED" }),
     ]);
-    const picker = await screen.findByLabelText("Mailbox");
-    choose(picker, "c2");
+    await openMailbox("billing@company.cm");
     await waitFor(() => expect(askedFor("/mail/folders")).toBe("c2"));
+    await userEvent.click(screen.getAllByRole("button", { name: /^Inbox/ }).at(-1) as HTMLElement);
+    await waitFor(() => expect(askedFor("/mail/threads")).toBe("c2"));
   });
 
   it("lists the conversations OF THAT MAILBOX — the rail's counts describe the rows beside them", async () => {
@@ -211,12 +216,9 @@ describe("Empty Trash", () => {
         "/mail/folders/empty": { folder: "TRASH", connection_id: "c2", threads: 1, threads_deleted: 1, deleted: 1, retained_archived: 0, failed: [] },
       },
     });
-    choose(await screen.findByLabelText("Mailbox"), "c2");
-    // The rail is a dropdown below `lg` and a list of buttons above it.
-    await screen.findByRole("navigation", { name: "Mail folders" });
-    const folderPicker = screen.queryByLabelText("Folder");
-    if (folderPicker) choose(folderPicker, "f9");
-    else await userEvent.click(await screen.findByRole("button", { name: /^Trash/ }));
+    await openMailbox("billing@company.cm");
+    await waitFor(() => expect(screen.getAllByRole("button", { name: /^Trash/ })).toHaveLength(2));
+    await userEvent.click(screen.getAllByRole("button", { name: /^Trash/ })[1]);
     await userEvent.click(await screen.findByRole("button", { name: "Empty Trash" }));
     const dialog = await screen.findByRole("dialog");
     expect(dialog).toHaveTextContent("Empty Trash for billing@company.cm?");

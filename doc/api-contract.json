@@ -4150,6 +4150,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/mail/unread": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/mail/verified-domains": {
       "auth": true,
       "rbac": true,

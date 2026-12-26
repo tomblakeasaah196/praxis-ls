@@ -172,6 +172,23 @@ const ACCESSIBLE = `(
 )`;
 const accessible = (n) => ACCESSIBLE.replace(/\$USER/g, `$${n}`);
 
+/**
+ * The caller ($1) has not read a message of conversation `t`, in `folder` when
+ * one is named. No state row is unread too: nobody has opened it.
+ *
+ * One definition, for the list's Unread filter and for the numbers in the rail
+ * (MLB-04): the button says 7, so the list behind it holds 7. The unread message
+ * is the one that has to be in the folder. Asked as two questions, "has a message
+ * in the Inbox" and "has an unread message", a conversation read in the Inbox
+ * with an unread copy in Sent or Spam was listed as unread Inbox mail.
+ */
+const hasUnread = (folder = null) => `EXISTS (
+          SELECT 1 FROM email_message mr
+           WHERE mr.email_thread_id = t.email_thread_id
+             ${folder ? `AND mr.folder = ${folder}` : ""}
+             AND NOT EXISTS (SELECT 1 FROM email_message_state sr
+                              WHERE sr.email_message_id = mr.email_message_id AND sr.user_id = $1 AND sr.is_read))`;
+
 /* ── Threads ──────────────────────────────────────────────────────────────── */
 
 /**
@@ -212,6 +229,13 @@ function startsAt(sort, dir, letter, add) {
   return letter === "z" ? null : `NULLIF(${o.key}, '') < ${add(String.fromCharCode(letter.charCodeAt(0) + 1))}`;
 }
 
+/**
+ * The longest list a request may ask for. "Load older" asks for a longer one each
+ * time, so this is also where it stops: at 200 it left somebody with 350 unread
+ * emails looking at 200 of them, and the rail saying 350 (MLB-04).
+ */
+const MOST_ROWS = 1000;
+
 /** The words of a person's own name, which is what somebody types after an @. */
 const namesOf = (client, userId) =>
   client.query("SELECT full_name FROM app_user WHERE user_id = $1", [userId])
@@ -237,8 +261,9 @@ async function listThreads(client, userId, q = {}) {
   // column's own comparison. Still inside `accessible(1)` and `vis(1)` above:
   // a filter can only ever narrow what this caller may already read.
   if (q.participant) where.push(`${add(q.participant)}::citext = ANY(t.participants)`);
-  if (q.folder) {
-    where.push(`EXISTS (SELECT 1 FROM email_message m2 WHERE m2.email_thread_id = t.email_thread_id AND m2.folder = ${add(q.folder)})`);
+  const folder = q.folder ? add(q.folder) : null;
+  if (folder) {
+    where.push(`EXISTS (SELECT 1 FROM email_message m2 WHERE m2.email_thread_id = t.email_thread_id AND m2.folder = ${folder})`);
   }
   if (q.hasAttachment) where.push("t.has_attachment");
   if (q.before) where.push(`t.last_message_at < ${add(q.before)}`);
@@ -299,19 +324,9 @@ async function listThreads(client, userId, q = {}) {
   }
   const from = startsAt(q.sort, q.dir, q.startsAt, add);
   if (from) where.push(from);
-  // Unread and starred are per user, so they filter on the state rows, and
-  // "unread" means NO state row at all as well as one saying false — a message
-  // nobody has opened has no row.
-  if (q.unread === true) {
-    where.push(`EXISTS (SELECT 1 FROM email_message m6 WHERE m6.email_thread_id = t.email_thread_id
-                         AND NOT EXISTS (SELECT 1 FROM email_message_state s6
-                                          WHERE s6.email_message_id = m6.email_message_id AND s6.user_id = $1 AND s6.is_read))`);
-  }
-  if (q.unread === false) {
-    where.push(`NOT EXISTS (SELECT 1 FROM email_message m7 WHERE m7.email_thread_id = t.email_thread_id
-                             AND NOT EXISTS (SELECT 1 FROM email_message_state s7
-                                              WHERE s7.email_message_id = m7.email_message_id AND s7.user_id = $1 AND s7.is_read))`);
-  }
+  // Unread and starred are per user, so they filter on the state rows.
+  if (q.unread === true) where.push(hasUnread(folder));
+  if (q.unread === false) where.push(`NOT ${hasUnread(folder)}`);
   if (q.starred) {
     where.push(`EXISTS (SELECT 1 FROM email_message m8 JOIN email_message_state s8 ON s8.email_message_id = m8.email_message_id
                          WHERE m8.email_thread_id = t.email_thread_id AND s8.user_id = $1 AND s8.is_starred)`);
@@ -325,7 +340,7 @@ async function listThreads(client, userId, q = {}) {
     ? `${m}.received_at DESC`
     : `(${m}.folder IS NOT DISTINCT FROM 'DRAFTS' OR ${m}.from_address = '${UNKNOWN_SENDER}'), ${m}.received_at DESC`);
 
-  const limit = add(Math.min(Math.max(Number(q.limit) || 50, 1), 200));
+  const limit = add(Math.min(Math.max(Number(q.limit) || 50, 1), MOST_ROWS));
   const { rows } = await client.query(
     `SELECT t.email_thread_id, t.email_connection_id, t.thread_key, t.subject,
             t.participants::text[] AS participants,
@@ -1192,34 +1207,34 @@ const listFolders = (client, connectionId, userId = null) => {
 };
 
 /**
- * Unread conversations per stream, for the rail's People / Notices counts.
+ * Unread Inbox conversations of every mailbox this person may open, per mailbox
+ * and per stream, in one query (MLB-03): the number beside each address, folded
+ * or open. The rule is `hasUnread`, the one the list's Unread filter uses, so a
+ * number and the list behind it cannot disagree. Counted here and not in the
+ * client, which holds one page of rows: a badge computed from a page stops at 50.
  *
- * A conversation counts as unread if ANY message in it is unread for this user
- * — the same rule the list's `unread_count` uses, so the rail and the list can
- * never disagree. Counted here rather than derived in the client, because the
- * client only holds one page of rows and a badge computed from a page is a
- * badge that quietly stops at fifty.
+ * Only mailboxes with something unread come back, and only ones inside
+ * `accessible` and `vis`: a person never learns of a mailbox they cannot open.
  */
-const streamUnread = (client, userId, connectionId = null) =>
+const unreadByMailbox = (client, userId, connectionId = null) =>
   client.query(
-    `SELECT t.stream, count(*)::int AS unread
+    `SELECT t.email_connection_id, t.stream, count(*)::int AS unread
        FROM email_thread t
        JOIN email_connection c ON c.email_connection_id = t.email_connection_id
       WHERE t.email_connection_id IN ${accessible(1)}
         AND ${vis(1)}
         AND ($2::uuid IS NULL OR t.email_connection_id = $2)
-        AND EXISTS (SELECT 1 FROM email_message m
-                     WHERE m.email_thread_id = t.email_thread_id
-                       AND NOT EXISTS (SELECT 1 FROM email_message_state s
-                                        WHERE s.email_message_id = m.email_message_id
-                                          AND s.user_id = $1 AND s.is_read))
-      GROUP BY t.stream`,
+        AND ${hasUnread("'INBOX'")}
+      GROUP BY t.email_connection_id, t.stream`,
     [userId, connectionId],
-  ).then((r) => {
-    const out = { HUMAN: 0, SYSTEM: 0 };
-    for (const row of r.rows) out[row.stream] = row.unread;
-    return out;
-  });
+  ).then((r) => r.rows);
+
+/** The two numbers of one mailbox's rail: Inbox (people) and Notices. */
+const streamUnread = async (client, userId, connectionId = null) => {
+  const out = { HUMAN: 0, SYSTEM: 0 };
+  for (const row of await unreadByMailbox(client, userId, connectionId)) out[row.stream] += row.unread;
+  return out;
+};
 
 /**
  * Record a folder the server reported, and return its row.
@@ -1711,7 +1726,7 @@ module.exports = {
   listThreads, namesOf, getThread, getThreadUnrestricted, getThreadById, updateThread, upsertThread, refreshThreadCounts,
   insertMessage, copyMessageInto, getMessage, moveThread,
   setThreadRead, setThreadStarred, seedStateForMembers,
-  listFolders, defaultConnectionFor, streamUnread, upsertFolder, foldersByPath, ensureCanonicalFolder, syncableFolders, setFolderCursor, setFolderError,
+  listFolders, defaultConnectionFor, unreadByMailbox, streamUnread, upsertFolder, foldersByPath, ensureCanonicalFolder, syncableFolders, setFolderCursor, setFolderError,
   markReadForOwner, messagesForServer, setMessageLocation, findMessageByExternal, setSentMessageId, relocateMessage,
   adoptLocalSend, adoptLegacyCopy, translateExternalIds, externalIdsFor, deleteThreadIfEmpty,
   threadInConnection, joinConversation,

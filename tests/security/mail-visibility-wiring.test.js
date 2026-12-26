@@ -87,6 +87,12 @@ describe("every thread read path carries the visibility predicate", () => {
     expectVisibilityApplied(c.sql());
   });
 
+  test("unreadByMailbox: the numbers beside every mailbox, and All Unread", async () => {
+    const c = recorder();
+    await repo.unreadByMailbox(c, "user-1");
+    expectVisibilityApplied(c.sql());
+  });
+
   // applyLabel went with labels (Smart Comms audit M7).
   test("labels are gone from the repo", () => {
     expect(repo.applyLabel).toBeUndefined();
