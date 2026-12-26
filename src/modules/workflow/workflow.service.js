@@ -358,12 +358,23 @@ module.exports = {
   // `viewer` narrows the queue to what the caller can act on (W12). Optional —
   // omitting it returns the unfiltered administrative view.
   listApprovals: (client, q, viewer = null) => repo.listApprovals(client, q, viewer),
-  actApproval: async (client, opts) => {
+  //
+  // `proof` is the approver's confirmation (signing-proof.fromRequest) and
+  // `marks` their own My Signature, for a record its last approver signs by
+  // approving it. Both come from the signed-in request, never from the AI.
+  actApproval: async (client, { proof = null, marks = null, ...opts }) => {
     const run = async () => {
-      const result = await executor.act(client, opts);
+      let signing = null;
+      const result = await executor.act(client, {
+        ...opts,
+        beforeCleared: async (entityRef) => {
+          const settled = await onApproved.confirmLast(client, entityRef, { actor: opts.actor || {}, proof });
+          if (settled) signing = { settled, marks };
+        },
+      });
       if (result.completed && result.entityRef) {
         result.dispatch = result.approved
-          ? await onApproved.dispatch(client, result.entityRef, opts.actor || {})
+          ? await onApproved.dispatch(client, result.entityRef, opts.actor || {}, { signing })
           : await onApproved.dispatchReject(client, result.entityRef, opts.actor || {});
       }
       return result;

@@ -2,7 +2,7 @@
  * Deciding one approval, the same way from every surface that offers it: the
  * Approvals queue and the Awaiting Me panel on Today.
  *
- * Two rules live here so that neither surface can forget them:
+ * Three rules live here so that no surface can forget them:
  *
  *  - A rejection always says why (owner, 10/12/2026). The requester reads the
  *    reason to know what to change, so the prompt will not submit without one,
@@ -12,10 +12,16 @@
  *    audit log as a CEO override. When the row already says so (`can_override`)
  *    the question comes before the request; otherwise the server's
  *    CEO_OVERRIDE_CONFIRM answer asks it, and the decision is sent again.
+ *  - Approving some papers signs them (a transit order, 26/12/2026): the last
+ *    approver's signature goes on the paper. Only the server knows which step
+ *    is the last, so it answers SIGNING_PROOF_REQUIRED with the paper to sign,
+ *    the approver confirms it is them, and the decision is sent again.
  */
 import * as React from "react";
 import { tr } from "@/lib/i18n";
 import { ApiError, tenant } from "@/lib/api-client";
+import { useSigningProof } from "@/components/signing/use-signing-proof";
+import type { SigningProof, SigningTarget } from "@/lib/signing-proof";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { usePrompt } from "@/components/ui/use-prompt";
@@ -40,12 +46,23 @@ const OVERRIDE_BUTTON: Record<DecideAction, string> = {
   reject: "Reject as CEO",
 };
 
+/** What came back: more steps to come, or cleared and, for some papers, signed. */
+type Decided = { advanced?: boolean; dispatch?: { result?: { signed?: boolean } | null } } | null;
+
+/** The paper this decision signs, when the server asks who is signing it. */
+function toSign(e: unknown): SigningTarget | null {
+  if (!(e instanceof ApiError) || e.code !== "SIGNING_PROOF_REQUIRED") return null;
+  const d = (e.details || {}) as { doc_type?: string; entity_ref?: string };
+  return d.doc_type && d.entity_ref ? { docType: d.doc_type, entityRef: d.entity_ref } : null;
+}
+
 export function useDecideApproval(): [
   (task: DecidableTask, action: DecideAction) => Promise<boolean>,
   React.ReactNode,
 ] {
   const [prompt, promptDialog] = usePrompt();
   const [confirm, confirmDialog] = useConfirm();
+  const [confirmSign, signDialog] = useSigningProof();
   const toast = useToast();
 
   const askOverride = React.useCallback(
@@ -81,28 +98,39 @@ export function useDecideApproval(): [
         if (!(await askOverride(action))) return false;
         override = true;
       }
-      const send = (ceo: boolean) =>
-        tenant<{ advanced?: boolean } | null>(`/approvals/${id}/act`, {
-          method: "POST",
-          body: { action, note, ...(ceo ? { ceo_override: true } : {}) },
-        });
-      let done: { advanced?: boolean } | null;
-      try {
-        done = await send(override);
-      } catch (e) {
-        if (!override && e instanceof ApiError && e.code === "CEO_OVERRIDE_CONFIRM") {
-          if (!(await askOverride(action))) return false;
-          done = await send(true);
-        } else {
-          throw e;
+      let proof: SigningProof | null = null;
+      let done: Decided;
+      // Each question is asked once, and only when the server needs its answer.
+      for (;;) {
+        try {
+          done = await tenant<Decided>(`/approvals/${id}/act`, {
+            method: "POST",
+            body: { action, note, ...(override ? { ceo_override: true } : {}), ...(proof ? { proof } : {}) },
+          });
+          break;
+        } catch (e) {
+          const paper = toSign(e);
+          if (!override && e instanceof ApiError && e.code === "CEO_OVERRIDE_CONFIRM") {
+            if (!(await askOverride(action))) return false;
+            override = true;
+          } else if (paper && (!proof || "window" in proof)) {
+            // The five minutes ran out between the two: ask afresh.
+            proof = await confirmSign(paper, { fresh: Boolean(proof) });
+            if (!proof) return false;
+          } else {
+            throw e;
+          }
         }
       }
       // More steps to come: the record still reads as waiting, so say that the
       // answer counted.
       if (done?.advanced) toast.success(tr("Your answer is recorded. The next person in the chain decides now."));
+      const signed = done?.dispatch?.result?.signed;
+      if (proof && signed) toast.success(tr("Approved and signed."));
+      if (proof && signed === false) toast.error(tr("Approved, but your signature could not be put on it. Open it to sign it."));
       return true;
     },
-    [prompt, askOverride, toast],
+    [prompt, askOverride, confirmSign, toast],
   );
 
   return [
@@ -110,6 +138,7 @@ export function useDecideApproval(): [
     <>
       {promptDialog}
       {confirmDialog}
+      {signDialog}
     </>,
   ];
 }

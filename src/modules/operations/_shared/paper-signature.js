@@ -1,0 +1,142 @@
+/**
+ * OUR signature on a paper of an operations file (owner decision, 26/12/2026:
+ * "the approval chain, the last approver's signature is kept there ... so that
+ * when it is approved and comes back to me it is already signed, and then we
+ * can send it out for signatures").
+ *
+ * ── HOW IT GOES ─────────────────────────────────────────────────────────────
+ *
+ *   1. The last approver presses Approve and confirms it is them, with their
+ *      fingerprint, their password or an emailed code. No confirmation, no
+ *      approval: `confirm` refuses, and nothing has happened yet.
+ *   2. The approval numbers the paper.
+ *   3. `seal` puts their signature on the numbered paper: their own image when
+ *      they have one, and always their name and the JOB TITLE on their employee
+ *      record. The role they hold in the app is never printed.
+ *   4. The paper may leave for the client. Not before: `paper-send` asks
+ *      `awaited`.
+ *
+ * The confirmation is checked against the paper as the approver read it, which
+ * is why it is settled before the number exists and the signature is written
+ * after it does.
+ *
+ * ── WHEN THE SIGNATURE CANNOT BE WRITTEN ────────────────────────────────────
+ *
+ * The approval stands and the paper says it still waits for our signature: an
+ * approver who was never given the company seal their settings require has
+ * still decided. Somebody who can sign then does, on the paper's own page. It
+ * is logged as an error, because it is a gap somebody has to close.
+ *
+ * ── A COMPANY THAT DOES NOT SIGN IN THE APP ─────────────────────────────────
+ *
+ * With signatures switched off, or no way of signing on screen left for this
+ * paper in its signature settings, nobody is asked and nothing waits.
+ *
+ * All of it is asked of the signature engine (Vault, MOD-64). Nothing here
+ * decides what a signature is worth.
+ */
+"use strict";
+
+const { logger } = require("../../../config/logger");
+
+// Read when used: the signature engine loads the paper back through its template.
+const engine = () => require("../../vault/document_signature/document_signature.service");
+const proofs = () => require("../../vault/document_signature/signing-proof.service");
+const presets = () => require("../../../services/signatures/presets");
+const { isolated } = require("../../hr/payroll/payslip.seal");
+
+/** The reason printed on the signature: approving is why it is there. */
+const REASON = "APPROVED_DISPATCH";
+/** The one way of signing that is not a signature on screen. */
+const ON_PAPER = "PRINT_SIGN";
+
+/** What a page shows of one signature. */
+const shown = (s) => (s ? { name: s.signer_name, title: s.signer_role || null, signed_at: s.signed_at } : null);
+
+/**
+ * @param {object} paper
+ *   docType  "TRANSIT_ORDER"
+ *   prefix   the entity_ref prefix, `transit_order`
+ */
+function paperSignature({ docType, prefix }) {
+  const ref = (id) => `${prefix}:${id}`;
+
+  /** The ways this company signs this paper on screen, the usual one first. */
+  async function ways(client) {
+    const { rows } = await client.query("SELECT state FROM feature_state WHERE feature_key = 'signatures'");
+    if (!rows[0] || rows[0].state !== "on") return [];
+    try {
+      const menu = await presets().resolveMenu(client, { docType });
+      const codes = menu.cards.map((c) => c.preset_code).filter((c) => c !== ON_PAPER);
+      return codes.includes(menu.default) ? [menu.default, ...codes.filter((c) => c !== menu.default)] : codes;
+    } catch (err) {
+      if (err && err.code === "EMPTY_SIGNATURE_MENU") return [];
+      throw err;
+    }
+  }
+
+  /** Does this company sign this paper in the app at all? */
+  const used = async (client) => (await ways(client)).length > 0;
+
+  /** The signatures that stand on it: ours, and the client's when given online. */
+  async function read(client, id) {
+    const { rows } = await client.query(
+      `SELECT party, signer_name, signer_role, signed_at FROM document_signature
+        WHERE entity_ref = $1 AND revoked_at IS NULL ORDER BY signed_at DESC`,
+      [ref(id)],
+    );
+    return {
+      ours: shown(rows.find((s) => s.party === "INTERNAL")),
+      theirs: shown(rows.find((s) => s.party !== "INTERNAL")),
+    };
+  }
+
+  /** Is our signature still missing, in a company that signs this paper? */
+  const awaited = async (client, id) => !(await read(client, id)).ours && used(client);
+
+  /**
+   * The last approver confirms it is them. Refused (428, SIGNING_PROOF_REQUIRED)
+   * without a confirmation, which is the screen's cue to ask for one.
+   */
+  async function confirm(client, { id, actor, proof }) {
+    if (!(await used(client))) return null;
+    return proofs().settle(client, { actor, docType, entityRef: ref(id), proof });
+  }
+
+  /** Write the approver's signature. Answers whether it is there. */
+  async function seal(client, { id, entityId = null, actor = {}, settled, marks = null }) {
+    try {
+      await isolated(client, async () => {
+        const cards = await ways(client);
+        const policy = await engine().stampDefaults(client, docType);
+        const reasons = await engine().reasons(client);
+        const drawn = Boolean(marks && marks.signature && marks.signature.image);
+        // The seal of the paper's own company, when this person holds it. One
+        // the settings REQUIRE is asked for by the engine whatever is said here.
+        const holdsSeal = Boolean(marks && (marks.seals || []).some((s) => s.image && String(s.entity_id) === String(entityId)));
+        await engine().signInternal(client, {
+          entityRef: ref(id),
+          docType,
+          // Their own image, on the card that draws one.
+          presetCode: drawn && cards.includes("DRAWN") ? "DRAWN" : cards[0],
+          signReason: reasons.some((r) => r.reason_code === REASON) ? REASON : null,
+          actor,
+          settled,
+          marks,
+          applyMySignature: drawn,
+          addNameStamp: Boolean(policy.name_stamp && marks && marks.name_stamp && marks.name_stamp.image),
+          addCompanySeal: policy.company_seal && holdsSeal,
+          supersedeStep: true,
+        });
+      });
+      return true;
+    } catch (err) {
+      logger.error({ err, entity_ref: ref(id) }, "[paper-signature] approved, but the approver's signature could not be put on it");
+      return false;
+    }
+  }
+
+  return { awaited, confirm, read, seal, used };
+}
+
+module.exports = { paperSignature, REASON };
