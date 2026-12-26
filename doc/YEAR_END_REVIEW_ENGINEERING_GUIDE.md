@@ -86,7 +86,9 @@ Two chats never edit the same files. A chat that needs a file owned by another a
 
 **The story.** The note comes from the operations file with its containers. The driver leaves with a paper copy or a link. The person receiving the goods writes remarks if needed, then signs, on the phone or on paper. The file shows it at once.
 
-**Questions the chat should settle with the owner:** whether the client's signature also means Delivered; whether the driver signs; which year the number carries when the delivery is next year; who may add remarks after the signature.
+**Decided by the owner on 26 December:** DEL-08 to DEL-10 below. The client's signature is what lowers Containers Left, so it means Delivered for the containers on that note.
+
+**Questions the chat should settle with the owner:** whether the driver signs; which year the number carries when the delivery is next year; who may add remarks after the signature.
 
 | Row | Size | Build | Today | Where | Done when |
 |---|---|---|---|---|---|
@@ -97,6 +99,9 @@ Two chats never edit the same files. A chat that needs a file owned by another a
 | DEL-05 | M | The client can write comments before signing | Missing online. On paper it exists: Confirm Delivery takes who, when, the remarks and the scan. | `src/modules/vault/signature_public`, `client/src/features/public/sign-page.tsx` | Remarks typed on the signing page are saved with the signature and print on the note. |
 | DEL-06 | S | A container number typed on the note is also saved on the file | The file's containers can already be ticked. A number typed only on the note stays there. | `client/src/features/operations/delivery-note-form.tsx` | Typing a new number offers to add it to the file. |
 | DEL-07 | S | Printable, for the driver, with the scan at Confirm Delivery | Exists. | `client/src/features/operations/delivery-note-actions.tsx` | Tested in TEST from print to scan. |
+| DEL-08 | L | One note per delivery, several notes per file | The screen can already tick containers, and `deliveryProgress()` in `delivery_note.rules.js` already counts what is delivered, on the road and left. | `src/modules/operations/delivery_note/delivery_note.rules.js`, `delivery_note.service.js`, `client/src/features/operations/delivery-note-form.tsx` | The containers of this delivery are ticked on the note; the others wait for another note, on another date. Containers Left goes down when the client signs, and its label and its number always agree. |
+| DEL-09 | M | Issuing a note fills the port exit date | The date is typed by hand on the file. | `delivery_note.service.js`, the file's containers | Issuing the note fills Left Port for the containers ticked on it, and operations can correct it. Operations enters Empty Returned by hand. Free days and extra charges are counted from these dates. |
+| DEL-10 | M | A consolidated note for the whole file | Nothing like it exists. | `delivery_note.service.js`, a new paper in `src/services/documents/templates` | Offered when Containers Left reaches 0. It is a summary and carries no signature: each container, its note, its date and who signed, with the single notes folding open inside it. |
 
 ## 5. Part 3: Milestones
 

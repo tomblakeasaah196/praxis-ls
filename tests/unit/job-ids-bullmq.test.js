@@ -131,3 +131,38 @@ describe("the producer never hands over an id BullMQ refuses", () => {
     expect(safeJobId("attreminder-tenant_x")).toBe("attreminder-tenant_x");
   });
 });
+
+describe("an id that had to be rewritten is not a secret", () => {
+  it("lets the job leave under the corrected id, and tells the console once, without its values", async () => {
+    jest.resetModules();
+    const added = [];
+    const capture = jest.fn();
+    jest.doMock("bullmq", () => ({
+      Queue: class {
+        async getJob() { return null; }
+        async add(name, data, opts) { added.push({ name, opts }); }
+      },
+    }));
+    jest.doMock("../../src/config/redis", () => ({ getClient: () => ({}) }));
+    jest.doMock("../../src/shared/observability/capture", () => ({ capture }));
+    try {
+      const { enqueue } = require("../../src/jobs/queue-producer");
+      await enqueue("email", "send", {}, { jobId: "clientapp:tenant_x:42:sent" });
+      await enqueue("email", "send", {}, { jobId: "clientapp:tenant_x:43:sent" });
+      await enqueue("email", "send", {}, { jobId: "mailsyncnow:tenant_x:42" });
+      await enqueue("email", "send", {}, {});
+      expect(added.map((a) => a.opts.jobId)).toEqual([
+        "clientapp-tenant_x-42-sent", "clientapp-tenant_x-43-sent", "mailsyncnow:tenant_x:42", undefined,
+      ]);
+      expect(capture).toHaveBeenCalledTimes(1);
+      const [err, meta] = capture.mock.calls[0];
+      expect(err.message).toContain('The job "send" of the queue "email"');
+      expect(err.message).not.toContain("tenant_x");
+      expect(meta.route).toBe("queue email/send");
+    } finally {
+      jest.dontMock("bullmq");
+      jest.dontMock("../../src/config/redis");
+      jest.dontMock("../../src/shared/observability/capture");
+    }
+  });
+});
