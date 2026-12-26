@@ -155,9 +155,9 @@ describe("tr and tv, a name that only the menu has in French", () => {
     expect(trIn("fr", "Extra-charge Simulation")).toBe("Simulation de charges additionnelles");
   });
 
-  it("take the screens' own words first: the menu's « Fiscalité » is not the tax on a line", () => {
+  it("take the screens' own words first: the menu's « Taxes et taux » is not the tax on a line", () => {
     setLang("fr");
-    expect([fr.nav.Tax, tr("Tax")]).toEqual(["Fiscalité", "Taxe"]);
+    expect([fr.nav.Tax, tr("Tax")]).toEqual(["Taxes et taux", "Taxe"]);
   });
 });
 

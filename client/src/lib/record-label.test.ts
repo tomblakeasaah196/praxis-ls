@@ -50,7 +50,7 @@ describe("the document behind a ledger entry", () => {
     expect(sourceDocument("treasury_transfer:TR-0002")).toBe("Treasury transfer TR-0002");
     expect(sourceDocument("cash_request:0752aa10-1c1f-4a3e-9d6b-2f0f6f0e9a11")).toBe("Cash request");
     await inFrench();
-    expect(sourceDocument("treasury_transfer:TR-0002")).toBe("Virement de trésorerie TR-0002");
+    expect(sourceDocument("treasury_transfer:TR-0002")).toBe("Virement interne TR-0002");
     expect(sourceDocument("cash_request:0752aa10-1c1f-4a3e-9d6b-2f0f6f0e9a11")).toBe("Demande de décaissement");
     expect(sourceDocument("dossier_reconciliation:0752aa10-1c1f-4a3e-9d6b-2f0f6f0e9a11:settle")).toBe("Rapprochement");
   });
@@ -129,7 +129,7 @@ describe("a money record waiting for approval", () => {
   it("says the other money records in both languages", async () => {
     const rows: [string, RecordFacts, string, string][] = [
       ["supplier_invoice:x", { number: "F-88", who: "Port Autonome" }, "Supplier invoice F-88 · Port Autonome", "Facture fournisseur F-88 · Port Autonome"],
-      ["treasury_transfer:x", { number: "TR-2", from: "BICEC", to: "Caisse" }, "Treasury transfer TR-2 · BICEC → Caisse", "Virement de trésorerie TR-2 · BICEC → Caisse"],
+      ["treasury_transfer:x", { number: "TR-2", from: "BICEC", to: "Caisse" }, "Treasury transfer TR-2 · BICEC → Caisse", "Virement interne TR-2 · BICEC → Caisse"],
       ["reconciliation:x", { who: "BICEC", on: "2026-11-01", until: "2026-11-30" }, "Bank reconciliation · BICEC | 01 Nov 2026 to 30 Nov 2026", "Rapprochement bancaire · BICEC | du 01 nov. 2026 au 30 nov. 2026"],
       ["cash_count:x", { who: "Caisse", on: "2026-12-05" }, "Cash count · Caisse | 05 Dec 2026", "Comptage de caisse · Caisse | 05 déc. 2026"],
       ["tax_declaration:x", { number: "TVA 2026-11", who: "Probe SARL" }, "Tax declaration TVA 2026-11 · Probe SARL", "Déclaration fiscale TVA 2026-11 · Probe SARL"],
