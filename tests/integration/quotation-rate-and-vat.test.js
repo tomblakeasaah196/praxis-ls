@@ -23,6 +23,7 @@
  */
 
 const { nested } = require("./helpers/nested-transaction");
+const { noBrowser } = require("./helpers/no-browser");
 const approvalChain = require("./helpers/approval-chain");
 
 const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
@@ -123,7 +124,7 @@ d("a quotation and the invoice made from it (real Postgres)", () => {
     await raw.query("BEGIN");
     c = nested(raw);
     jest.spyOn(require("../../src/services/email.service"), "send").mockResolvedValue({ messageId: "<test@praxis>" });
-    jest.spyOn(require("../../src/services/pdf.service"), "renderHtml").mockResolvedValue(Buffer.from("%PDF-1.4 test"));
+    noBrowser();
     await raw.query("UPDATE workflow SET is_active = false");
     await raw.query("DELETE FROM fx_rate_daily WHERE base_code = 'USD'");
     ({ tax_code_id: std } = await one(

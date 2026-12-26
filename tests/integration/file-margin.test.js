@@ -24,6 +24,7 @@
  */
 
 const { nested } = require("./helpers/nested-transaction");
+const { noBrowser } = require("./helpers/no-browser");
 
 const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
 const d = hasDb ? describe : describe.skip;
@@ -132,6 +133,7 @@ d("what an operations file made (real Postgres)", () => {
       costsIn: require("../../src/orchestration/handlers/supplier-invoice-posted-cost-entry"),
       costsOut: require("../../src/orchestration/handlers/supplier-invoice-reversed-cost-entry"),
     };
+    noBrowser();
     await raw.query("UPDATE workflow SET is_active = false");
     sold = await charge("Agency", "REVENUE", [["sale", "4111", "7061", "TVA_STD"]]);
     port = await charge("Port", "DISBURSEMENT", [["sale", "4111", "4731", null], ["purchase", "4731", "4011", null]]);

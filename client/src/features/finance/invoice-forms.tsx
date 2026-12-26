@@ -201,7 +201,7 @@ function InvoiceLineRows({ lines, setLines, dossierId, invoiceId = null, vat }: 
       {lines.map((l, i) => (
         <div
           key={i}
-          className="grid grid-cols-[5rem_minmax(0,1fr)_auto] items-start gap-2 border-t border-border pt-2 sm:grid-cols-[minmax(0,1fr)_5rem_8rem_auto] sm:border-t-0 sm:pt-0"
+          className="grid grid-cols-[5rem_minmax(0,1fr)_auto] items-start gap-2 border-t border-border pt-2 sm:grid-cols-[minmax(0,1fr)_5rem_8rem_auto]"
         >
           <div className="order-1 col-span-2 min-w-0 sm:order-none sm:col-span-1">
             <DictLineCell

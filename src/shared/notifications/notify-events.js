@@ -294,8 +294,18 @@ const shortEntity = recordLabel.fallbackRef;
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 /** "annual leave, approved" -> "Annual leave, approved." */
 const sentence = (s) => (s ? `${cap(String(s).trim())}.` : null);
-/** As every record writes it: whole francs, "89,438 XAF" (CST-12). Null for nothing to say. */
-const fmtAmount = (x) => (Number(x) > 0 ? moneyText(x) : null);
+/**
+ * What an event says it is worth, as every record writes it: "89,438 XAF"
+ * (CST-12). In francs when it knows them, else in the record's own currency: a
+ * quotation of 2,157.97 EUR was announced as "2,158 XAF" (26/12/2026). Null for
+ * nothing to say.
+ */
+function amountSaid(payload) {
+  const { amount_xaf: francs, amount, total_ttc: total, currency } = payload || {};
+  const known = francs !== undefined && francs !== null;
+  const value = known ? francs : amount ?? total;
+  return Number(value) > 0 ? moneyText(value, known ? "XAF" : currency || "XAF") : null;
+}
 
 /**
  * "From Paul Atiock (paul@goum.cm)." — the person at a client who did it, when
@@ -322,7 +332,7 @@ function byLine(by) {
  * output of every title in NOTIFIABLE.
  */
 function composeBody({ title, entityRef = null, payload = {}, resolved = null } = {}) {
-  const amt = fmtAmount(payload && (payload.amount_xaf ?? payload.amount ?? payload.total_ttc));
+  const amt = amountSaid(payload);
   const ent = resolved ? recordLabel.describe(resolved) : cap(shortEntity(entityRef));
   const who = byLine(payload && payload.by);
   const line = `${title}${ent ? `: ${ent}` : ""}${amt ? ` (${amt})` : ""}`;

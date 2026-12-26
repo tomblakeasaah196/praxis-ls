@@ -355,11 +355,18 @@ A new version keeps the prices typed for its families. **Import From Costing** k
 are on the costing, and names those it clears before you import. Another **Currency** converts nothing: every figure
 stays as you typed it.
 
+In another currency than francs, a line under the totals says what one unit is worth in francs today. The rate is
+fixed when you send the quotation: it prints under the total, and the invoice, which is in francs, uses it.
+
 Each line starts with its own VAT, as the Financial Dictionary sets it for that charge. On the quotation the
 VAT is an amount on every line, and the rate stands once, beside the total. A disbursement shows 0: it is
 billed at what you pay, the supplier's VAT included. A family that holds both your fees and amounts you pay
 for the client is still one line. The total then shows your services, their VAT and what you pay on the
 client's behalf, each on its own row. The invoice prints the same way.
+
+To sell a service without VAT, choose **No VAT** in its **Details**, then write the **Reason for No VAT** under the
+line, in at least 10 characters. Whoever approves the quotation reads it. It is not printed for the client. No reason
+is asked when the charge itself is sold at 0 %, or when your company charges no VAT.
 
 Under the worksheet, **Notes** and **Terms** print on the quotation as you type them. Start a line with a
 dash for a bullet, or with 1. for a numbered list; indent it by two spaces to nest it. **Terms** starts
@@ -375,7 +382,8 @@ Every quotation is approved before it goes to the client, by the **Quotation** c
 
 1. Press **Send for Approval**, then confirm. The quotation shows **Awaiting Approval** and is locked.
    If it is priced at or below its cost, write why first: the approver reads your reason on the quotation
-   and in the email. Changing the lines clears the reason.
+   and in the email. Changing the lines clears the reason. A service without VAT says why first too: the line
+   that does not is shown to you.
 2. To change it while it waits, press **Withdraw**. It unlocks; send it for approval again when ready.
 3. When it is approved, it shows **Approved** and **Send** appears. If it is not approved, it shows
    **Not Approved** with the approver's reason, and you can change it and send it again.
@@ -406,6 +414,8 @@ In TEST, nothing is emailed and no client link is made.
 | This quotation is waiting for approval. Withdraw it from approval to change it. | It is locked while it waits. | Press **Withdraw**, change it, then send it again. |
 | Add at least one line before sending this quotation for approval | The worksheet is empty. | Add a line or import a costing. |
 | Choose the client or the prospect this quotation is for | Nobody is named on it. | Pick the company under **Details**. |
+| At least 10 characters. | A service has no VAT, and the reason under its line is missing or too short. | Write why, or choose its VAT in **Details**. |
+| There is no USD rate on file. Add it in Master Data › Currencies before you send this quotation. | The invoice is made in francs, so the rate is needed the day the quotation leaves. | Add the rate in [Currencies](/master/currencies). |
 | These services have different VAT. Type a price on each. | One price cannot carry two rates of VAT. | Open the family and type a **Unit Price** on each service. |
 | This price does not cover what we pay for the client in this family. | The price typed for the family is too low. | Type a price above what you pay for the client. |
 | Everything here is paid for the client, so it is billed at what it costs. | The family has no service to put a price on. | To change what is billed, change the cost of its lines. |
@@ -520,7 +530,7 @@ device: desktop
 do:
   - click: text "SBX-QUO-0002"
   - wait: button "Save Worksheet"
-sources: client/src/features/commercial/quotation-editor.tsx, client/src/features/commercial/quotation-worksheet.tsx, client/src/features/commercial/quotation-worksheet-model.ts, client/src/features/commercial/quotation-families.tsx, client/src/features/commercial/quotation-dialogs.tsx, client/src/features/commercial/quotation-lines.tsx, client/src/features/commercial/quotation-model.ts, client/src/features/commercial/quotation-words.ts, client/src/features/sales/old-links.tsx
+sources: client/src/features/commercial/quotation-editor.tsx, client/src/features/commercial/quotation-worksheet.tsx, client/src/features/commercial/quotation-worksheet-model.ts, client/src/features/commercial/quotation-families.tsx, client/src/features/commercial/quotation-dialogs.tsx, client/src/features/commercial/quotation-lines.tsx, client/src/features/commercial/quotation-model.ts, client/src/features/commercial/quotation-rate.tsx, client/src/features/commercial/quotation-words.ts, client/src/features/sales/old-links.tsx
 marks:
   1: combobox "Set All Families" | How every family prints
   2: button "Send for Approval" | Sends it to the Quotation chain
