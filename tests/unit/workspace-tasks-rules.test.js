@@ -506,7 +506,7 @@ describe("input schemas — what the client sends must be what the server accept
   it("taskCreate and eventCreate accept recurrence_rule: null for non-recurring items", () => {
     // When "Does not repeat" is selected, the dialogs pass recurrence_rule: null
     const task = v.taskCreate.safeParse({
-      title: "Follow up on FMA export file",
+      title: "Follow up on ABC export file",
       recurrence_rule: null,
     });
     const event = v.eventCreate.safeParse({

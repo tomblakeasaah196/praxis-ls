@@ -102,7 +102,7 @@ const SHEET = {
   file: {
     dossier_id: "d-1",
     ref: "SLAS-2026-0001",
-    client_name: "FMA Services Construction International",
+    client_name: "Example Services Construction International",
     service_type_id: "st-1",
     service_type_key: "SEA_FREIGHT_IMPORT",
     service_name_en: "Sea Freight Import",
@@ -152,7 +152,7 @@ describe("the costing worksheet", () => {
       screen.getByText(/SLAS-2026-0001/),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/FMA Services Construction International/),
+      screen.getByText(/Example Services Construction International/),
     ).toBeInTheDocument();
     expect(screen.getByText(/Sea Freight Import/)).toBeInTheDocument();
     expect(screen.getByText(/MSC/)).toBeInTheDocument();
@@ -330,7 +330,7 @@ describe("Suggest", () => {
     file: {
       dossier_id: "d-1",
       ref: "SLAS-2026-0001",
-      client_name: "FMA Services",
+      client_name: "Example Services",
       service_type_id: "st-1",
       service_type_key: "SEA_FREIGHT_IMPORT",
       service_name_en: "Sea Freight Import",
@@ -467,7 +467,7 @@ describe("the costing register", () => {
       costing_id: ID,
       doc_number: "CST-2026-0043",
       dossier_ref: "SLAS-2026-0001",
-      client_name: "FMA Services",
+      client_name: "Example Services",
       service_name_en: "Sea Freight Import",
       status: "APPROVED_LOCKED",
       currency: "XAF",
@@ -491,7 +491,7 @@ describe("the costing register", () => {
     });
     expect((await screen.findAllByText("CST-2026-0043")).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/1,311,750/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText("FMA Services").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Example Services").length).toBeGreaterThan(0);
   });
 
   it("takes its counts from the server, not from the loaded page", async () => {
@@ -543,7 +543,7 @@ describe("on a phone, a costing opens as a full-screen sheet", () => {
         "/costings/kpis": { total: 1 },
         "/costings/validators": [{ user_id: "u-2", full_name: "Jean Mballa" }],
         "/costings": [
-          { costing_id: ID, doc_number: "CST-2026-0043", status: "DRAFT", client_name: "FMA Services", currency: "XAF", total_ttc: 1_311_750 },
+          { costing_id: ID, doc_number: "CST-2026-0043", status: "DRAFT", client_name: "Example Services", currency: "XAF", total_ttc: 1_311_750 },
         ],
         [`/costings/${ID}`]: SHEET,
         ...TAX_ROUTES,
