@@ -56,6 +56,9 @@ function headerLabel<T>(c: Column<T>): React.ReactNode {
   return <span className="sr-only">{c.srLabel ?? tr("Actions")}</span>;
 }
 
+/** Amounts and counts are set on the right with `text-right`; nothing else moves a column there. */
+const isRightAligned = <T,>(c: Column<T>) => /(?:^|\s)text-right(?:\s|$)/.test(c.className ?? "");
+
 // Canonical implementation lives in lib/format.ts (deduped at the 2026-07-18
 // merge); re-exported here so existing `import { cell } from "@/components/data-list"`
 // callers are unaffected.
@@ -326,7 +329,12 @@ export function DataList<T extends Record<string, unknown>>({
                 </TH>
               )}
               {columns.map((c) => (
-                <TH key={c.key}>{headerLabel(c)}</TH>
+                // A heading sits where its figures sit (PPL-11): on the right
+                // above a right-aligned column. Only the alignment is taken
+                // from the column; its width and colour are the cells' own.
+                <TH key={c.key} className={isRightAligned(c) ? "text-right" : undefined}>
+                  {headerLabel(c)}
+                </TH>
               ))}
             </TR>
           </THead>

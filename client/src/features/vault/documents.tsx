@@ -396,7 +396,13 @@ export function DocumentsPage() {
     signed: filters.signed ? "1" : undefined,
     expiry: filters.expiry || undefined,
   });
-  const rows = list.rows;
+  // What was just deleted leaves the list at once: the rows are the ones read
+  // before, until the list has been read again (PPL-09).
+  const [gone, setGone] = React.useState<ReadonlySet<string>>(() => new Set());
+  const rows = React.useMemo(
+    () => (gone.size && list.rows ? list.rows.filter((r) => !gone.has(r.doc_id)) : list.rows),
+    [list.rows, gone],
+  );
   const tiles = useResource(() => libraryTiles(mail ? "mail" : "documents"), [mail, rows]);
   // The Activity view pages the log instead (MOD-64 edit; the server checks).
   const lines = useListPaged<ActivityRow>(activity ? "/documents/activity" : null, {
@@ -501,8 +507,17 @@ export function DocumentsPage() {
       const line = removeOutcome(out.removed.length, out.refused.length);
       if (out.refused.length) toast.error(out.refused.length === 1 ? `${line} ${out.refused[0].message}` : line);
       else toast.success(line);
-      const gone = new Set(out.removed.map((r) => r.id));
-      if (selected && gone.has(selected.doc_id)) setSelected(null);
+      const removed = new Set(out.removed.map((r) => r.id));
+      setGone((cur) => new Set([...cur, ...removed]));
+      if (selected && removed.has(selected.doc_id)) {
+        // The next one down opens in its place, the one above when it was the last
+        // of the page, and nothing when none is left. On a phone the list comes back.
+        const shown = rows ?? [];
+        const at = shown.findIndex((r) => r.doc_id === selected.doc_id);
+        const stays = (r: LibraryRow) => !removed.has(r.doc_id);
+        const next = at < 0 ? undefined : (shown.slice(at + 1).find(stays) ?? shown.slice(0, at).reverse().find(stays));
+        setSelected((isDesktopNow() && next) || null);
+      }
       setTicked(new Map());
       reload();
     } catch (e) {
