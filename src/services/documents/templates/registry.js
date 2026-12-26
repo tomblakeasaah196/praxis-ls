@@ -218,40 +218,7 @@ const TEMPLATES = {
     docType: "COSTING", title: { fr: "Chiffrage", en: "Costing" },
     module: "costing/costing",
     fields: ["shipment facts", "VAT amount per line", "débours sub-total", "remarks", "seals"],
-    // The sheet's layout lives in its own module: a page engine (≤17 lines on
-    // one page, then 12 + continuation pages), one language, one box per approver.
-    build: (data, cfg, entity, verify) => costingDocument.build(data, cfg, entity, verify),
-    sampleData: {
-      number: "CST-2026-0012", date: "2026-07-27", dossier_ref: "SBX-2026-0001",
-      status: "SUBMITTED_FOR_APPROVAL",
-      status_words: { fr: "À approuver", en: "To approve" },
-      client: "CIMENCAM SA",
-      party: { name: "CIMENCAM SA", lines: ["NIU P012345678", "RCCM RC/DLA/2004/B/1234"] },
-      client_block: {
-        code: "SLAS-CL-0004", niu: "P012345678", rccm: "RC/DLA/2004/B/1234",
-        address: "Zone Industrielle de Bonabéri, Douala, CM", po_box: "1323",
-        phone: "+237 233 39 11 11", email: "logistics@cimencam.example", attn: "Marie Ngo Bassa · Logistics Manager",
-      },
-      service: { fr: "Fret maritime import", en: "Sea freight import" },
-      carrier: "Maersk", incoterm: "CIF", bl_mawb: "MAEU123456",
-      pol: "Antwerp", pod: "Douala", eta: "2026-08-14",
-      shipment: null,
-      lines: [
-        { label: "Ocean freight", label_i18n: { en: "Ocean freight", fr: "Fret maritime" }, item_code: "#E014", qty: 2, unit: 500000, tax: 19.25, is_disbursement: false, amount: 1000000 },
-        { label: "Demurrage", label_i18n: { en: "Demurrage", fr: "Surestaries" }, item_code: "#D077", container_type: "45'HC", container: { en: "45' HC", fr: "45' HC" }, qty: 1, unit: 100000, tax: null, is_disbursement: true, upstream_vat: 19250, amount: 100000 },
-        { label: "Customs duties & taxes", label_i18n: { en: "Customs duties & taxes", fr: "Droits et taxes de douane" }, item_code: "#-1047", qty: 1, unit: 320000, tax: null, is_disbursement: true, upstream_vat: null, amount: 320000 },
-      ],
-      // Débours VAT is in the total now (12768): HT 1,420,000; VAT 211,750
-      // (192,500 service + 19,250 on the débours); TTC 1,631,750.
-      totals: { total_ht: 1420000, vat_total: 211750, total_ttc: 1631750, disbursement_total: 420000, upstream_vat_total: 19250 },
-      amount_in_words: 1631750,
-      exchange_rate: 1,
-      seals: [],
-      prepared_by: "Jean Mballa",
-      approvals: [{ kind: "APPROVE", by_line_manager: false, role: "Operations Manager", name: null, title: null, at: null }],
-      currency: "XAF",
-      remarks: "Carrier rate confirmed on 25/07, valid for 14 days.",
-    },
+    build: costingDocument.build, sampleData: costingDocument.sampleData,
   },
 
   /** What a file was budgeted, what it really cost and why (MOD-76, Q19; reconciliation-document.js). */

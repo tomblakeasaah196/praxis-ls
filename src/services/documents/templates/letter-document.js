@@ -15,9 +15,11 @@ const p = require("./priced-document");
 const samples = require("./sample-records");
 
 const { L, has } = s;
+/** A letter's list ends with its last row: no empty line under it for a name to be added to. */
+const CLOSED = { grow: false };
 const lang = (cfg) => (cfg.language === "fr" ? "fr" : "en");
-/** The words of a letter, a paragraph each. */
-const words = (...paragraphs) => s.text(null, paragraphs.filter(has).map((text) => ({ text })));
+/** The words of a letter, a paragraph each, at the size a letter is read in. */
+const words = (...paragraphs) => s.text(null, paragraphs.filter(has).map((text) => ({ text })), { pt: s.LETTER });
 
 const reminder = p.paper(L("Lettre de relance", "Payment Reminder"), (d, cfg, entity) => {
   const ccy = p.currencyOf(d, cfg);
@@ -27,13 +29,13 @@ const reminder = p.paper(L("Lettre de relance", "Payment Reminder"), (d, cfg, en
       [L("À l'attention de", "To"), d.client, { span: 3, sub: (d.client_lines || []).filter(has).join(" · ") }],
       [L("Date", "Date"), k.dateFmt(d.date)],
     ]),
-    s.text(null, [{ typed: d.body }]),
+    s.text(null, [{ typed: d.body }], { pt: s.LETTER }),
     s.table([
       { key: "ref", label: L("Facture", "Invoice") },
       { key: "date", label: L("Date", "Date"), weight: 0.6 },
       { key: "days", label: L("Jours de retard", "Days Late"), num: true },
       { key: "amount", label: inUnit(L("Reste à payer", "Left to Pay")), num: true },
-    ], (d.invoices || []).map((i) => ({ ref: i.ref, date: k.dateFmt(i.date), days: s.typedFigure(i.days_late, 0, cfg), amount: k.figure(i.amount, ccy, cfg) }))),
+    ], (d.invoices || []).map((i) => ({ ref: i.ref, date: k.dateFmt(i.date), days: s.typedFigure(i.days_late, 0, cfg), amount: k.figure(i.amount, ccy, cfg) })), CLOSED),
     s.summary([], { label: inUnit(L("Total dû", "Total Due")), value: k.figure(d.total, ccy, cfg), words: p.inWords(d.total, d, ccy, cfg) }),
     p.bankDetails(d, cfg, entity),
     p.signatures(d, cfg, entity, { alone: true }),
@@ -76,7 +78,7 @@ const authorisation = p.paper(L("Lettre d'autorisation de signature", "Signatory
     ], list.map((x) => ({
       name: x.full_name, role: x.role_title, mode: p.pick(jointly(x) ? L("Conjointe", "Joint") : L("Seule", "Sole"), cfg), from: k.dateFmt(x.effective_from),
       limit: has(x.limit_amount) ? k.money(x.limit_amount, x.currency || ccy, cfg) : p.pick(L("Sans plafond", "No limit"), cfg),
-    })), { label: L("Signataires habilités", "Authorised Signatories") }),
+    })), { label: L("Signataires habilités", "Authorised Signatories"), ...CLOSED }),
     words(p.pick(L("Veuillez agréer, Madame, Monsieur, l'expression de nos salutations distinguées.", "Yours faithfully,"), cfg)),
     p.signers([[L("Pour la société, le représentant légal", "For the Company, Legal Representative"), d.signed_by]], cfg, { seals: d.seals, signable: true }),
   ];

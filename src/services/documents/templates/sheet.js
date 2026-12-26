@@ -37,6 +37,7 @@
 "use strict";
 
 const k = require("./kit");
+const { formatSignerName, formatSignerRole } = require("../../signatures/names");
 const { listHtml, readLine } = require("./list-text");
 const { MM_PER_PT, widthMm, lines } = require("./text-width");
 
@@ -306,9 +307,10 @@ const fitted = (value, pt, room) => {
 };
 
 /**
- * The figures abreast, the last one tinted: `cells` = [[label, text]], `net` =
- * { label, value, words, note }. A figure too long for its cell is set smaller,
- * never wrapped, and a label that would wrap takes the room the others leave.
+ * The figures abreast, the last one tinted: `cells` = [[label, text, part]],
+ * `net` = { label, value, words, note }. A figure too long for its cell is set
+ * smaller, never wrapped, and a label that would wrap takes the room the others
+ * leave. `part` prints small under a figure: "of which disbursements, 420 000".
  *
  * `under`: how many cells the figures above this row have, when its last box
  * goes on from theirs (the total, then what is left to pay): the two stand one
@@ -335,9 +337,10 @@ function summary(cells, net, { under = 0 } = {}) {
     mm(kk, width, lang) {
       const at = widths(width, lang);
       const inner = at.last - pad * kk;
-      const small = Math.max(0, ...list.map(([key], i) => lines(plain(key, lang), { mm: at.cells[i] - pad * kk, pt: S.key * kk, upper: true, spacing: 0.08 })))
-        * line(S.key, S.lead) + S.gap + line(S.val, S.lead);
-      const words = [net.words, net.note].filter(has).reduce((n, w) => n + S.gap + lines(w, { mm: inner, pt: S.words * kk }) * line(S.words, S.wordsLead), 0);
+      const saidMm = (w, mm) => S.gap + lines(w, { mm, pt: S.words * kk }) * line(S.words, S.wordsLead);
+      const small = Math.max(0, ...list.map(([key, , part], i) => lines(plain(key, lang), { mm: at.cells[i] - pad * kk, pt: S.key * kk, upper: true, spacing: 0.08 })
+        * line(S.key, S.lead) + S.gap + line(S.val, S.lead) + (has(part) ? saidMm(part, at.cells[i] - pad * kk) : 0)));
+      const words = [net.words, net.note].filter(has).reduce((n, w) => n + saidMm(w, inner), 0);
       const big = line(S.key, S.lead) + S.gap + line(S.net, S.lead) + words;
       return frameMm(kk) + (Math.max(list.length ? small : 0, big) + 2 * S.padY) * kk;
     },
@@ -345,9 +348,9 @@ function summary(cells, net, { under = 0 } = {}) {
       // Sized at k = 1: the cell's padding follows --k and its width does not,
       // so a figure that fits here fits at every tighter setting.
       const at = widths(width, lang);
-      const cell = ([key, value], i) => {
+      const cell = ([key, value, part], i) => {
         const pt = fitted(value, S.val, at.cells[i] - pad);
-        return `<div><div class="k">${word(key, lang)}</div><div class="v"${pt < S.val ? ` style="font-size:${cpt(pt)}"` : ""}>${k.esc(fig(value))}</div></div>`;
+        return `<div><div class="k">${word(key, lang)}</div><div class="v"${pt < S.val ? ` style="font-size:${cpt(pt)}"` : ""}>${k.esc(fig(value))}</div>${has(part) ? `<div class="p">${k.esc(part)}</div>` : ""}</div>`;
       };
       const big = fitted(net.value, S.net, at.last - pad - 0.7);
       const extra = [net.words, net.note].filter(has).map((w) => `<div class="w">${k.esc(w)}</div>`).join("");
@@ -574,26 +577,38 @@ function pair(blocks, ratio = null) {
 
 /** The row of stamps a half-width seal prints above the signature (kit `.seal.narrow`). */
 const STAMP_ROW_MM = 21.2;
+/** What a seal needs across: its QR, and a person's name beside it. */
+const SEAL_WIDE_MM = 56;
 
 /**
- * One box per party: `boxes` = [{ title, seals, hint, name, reserve, image }].
+ * One box per party: `boxes` = [{ title, seals, hint, name, reserve, image, decided }].
  *
  * The space is reserved whether or not anybody has signed, so signing never
  * moves the page (the payslip's rule). `reserve` is the height an unsigned box
  * keeps, a seal's by default; a box nobody signs electronically can ask for
  * less. `name` prints under the line, `hint` above the space, and `image` in it
- * (a company's stamp, sent as a picture).
+ * (a company's stamp, sent as a picture). `decided` = { name, role, at } is
+ * somebody who approved without putting a seal: who, their function and when.
+ *
+ * The boxes share the width evenly, except where that leaves a seal too little
+ * to be read in: with four or five people to sign, a name needs less than a QR.
  */
 function sign(boxes, { ratio = null } = {}) {
   const list = (boxes || []).filter(Boolean);
   if (!list.length) return null;
   const G = M.sign;
-  const share = (i) => (ratio ? ratio[i] : 1);
-  const total = list.reduce((n, _b, i) => n + share(i), 0);
-  const boxMm = (width, i, kk) => ((width - (list.length - 1) * M.pair * kk) * share(i)) / total;
+  const sealsOf = (b) => (Array.isArray(b.seals) ? b.seals.filter(Boolean) : []);
+  const sealed = list.filter((b) => sealsOf(b).length).length;
+  /** Each box's part of `room` millimetres, as weights that add up to it. */
+  const share = (i, room) => {
+    if (ratio) return (room * ratio[i]) / list.reduce((n, _b, j) => n + ratio[j], 0);
+    const even = room / list.length;
+    if (!sealed || sealed === list.length || even >= SEAL_WIDE_MM) return even;
+    return sealsOf(list[i]).length ? SEAL_WIDE_MM : (room - sealed * SEAL_WIDE_MM) / (list.length - sealed);
+  };
+  const boxMm = (width, i, kk) => share(i, width - (list.length - 1) * M.pair * kk);
   /** Too narrow for the company seal, the signature, the stamp and the QR in one row. */
   const narrow = (width, i, kk) => boxMm(width, i, kk) < 125;
-  const sealsOf = (b) => (Array.isArray(b.seals) ? b.seals.filter(Boolean) : []);
   const wellMm = (b, tight) => (sealsOf(b).length
     ? sealsOf(b).reduce((mm, s) => mm + k.SEAL_MM + (tight && (s.companySealB64 || s.nameStampB64) ? STAMP_ROW_MM : 0), 0)
     : Number(b.reserve) || k.SEAL_MM);
@@ -615,8 +630,11 @@ function sign(boxes, { ratio = null } = {}) {
       return `<div class="strip">${list.map((b, i) => {
         const well = b.image && !sealsOf(b).length
           ? `<div class="s-stamp" style="height:${Number(b.reserve) || k.SEAL_MM}mm"><img src="${k.esc(b.image)}" alt=""></div>`
-          : k.sealsOrReserve(sealsOf(b), cfg, { titled: true, narrow: narrow(width, i, kk), reserveMm: Number(b.reserve) || k.SEAL_MM });
-        return `<div class="sb"${ratio ? ` style="flex:${share(i)} 1 0"` : ""}><div class="hd"${band}>${word(b.title, lang)}</div><div class="bd">`
+          : b.decided && !sealsOf(b).length
+            ? `<div class="s-dec" style="min-height:${Number(b.reserve) || k.SEAL_MM}mm"><b>${k.esc(formatSignerName(b.decided.name))}</b>${[formatSignerRole(b.decided.role), b.decided.at].filter(has).map((x) => `<div>${k.esc(x)}</div>`).join("")}</div>`
+            : k.sealsOrReserve(sealsOf(b), cfg, { titled: true, narrow: narrow(width, i, kk), reserveMm: Number(b.reserve) || k.SEAL_MM });
+        const even = !ratio && Math.abs(boxMm(width, i, kk) - boxMm(width, 0, kk)) < 0.01 && Math.abs(boxMm(width, i, kk) * list.length - (width - (list.length - 1) * M.pair * kk)) < 0.1;
+        return `<div class="sb"${even ? "" : ` style="flex:${Math.round(boxMm(width, i, kk) * 100) / 100} 1 0"`}><div class="hd"${band}>${word(b.title, lang)}</div><div class="bd">`
           + `${b.hint ? `<div class="hint">${word(b.hint, lang)}</div>` : ""}<div class="grow2">${well}</div>${has(b.name) ? `<div class="ln">${k.esc(b.name)}</div>` : ""}</div></div>`;
       }).join("")}</div>`;
     },
@@ -640,6 +658,9 @@ function vars(cfg) {
 
 const STYLE = `<style>
   .sheet + .sheet { break-before: page; page-break-before: always; }
+  /* The site under the page's own code stays whole: the block is as wide as its name. */
+  .sheet .sfoot .vfy { width: auto; min-width: 22mm; white-space: nowrap; }
+  .sheet .sfoot .vfy svg { margin: 0 auto; }
   .sheet .facts .c.end { border-right: 0; }
   .sheet .facts .c { padding: ${cmm(M.fact.padY)} ${cmm(M.fact.padX)}; }
   .sheet .facts .k { line-height: ${M.fact.keyLead}; }
@@ -662,7 +683,8 @@ const STYLE = `<style>
   .s-t td.code { color: var(--s-muted); font-variant-numeric: tabular-nums; font-size: ${cpt(7)}; white-space: nowrap; }
   .s-t td.mut, .s-t tr.mut td { color: var(--s-muted); }
   .s-t .note { font-size: ${cpt(M.cell.note)}; color: var(--s-muted); font-weight: 400; }
-  .s-t .tag { font-size: ${cpt(M.cell.note)}; color: var(--s-muted); font-weight: 400; white-space: nowrap; margin-left: ${cmm(0.6)}; }
+  /* No line height of its own: two sizes on one line, each rounded to a pixel, made the row taller than it was worked out. */
+  .s-t .tag { font-size: ${cpt(M.cell.note)}; line-height: 0; color: var(--s-muted); font-weight: 400; white-space: nowrap; margin-left: ${cmm(0.6)}; }
   .s-t .cont { font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--s-muted); }
   .s-t tr.grp td { background: var(--s-band); font-size: ${cpt(M.group.pt)}; line-height: ${M.group.lead}; font-weight: 700; letter-spacing: 0.08em;
     text-transform: uppercase; padding-top: ${cmm(M.group.top)}; padding-bottom: ${cmm(M.group.bottom)}; }
@@ -678,7 +700,7 @@ const STYLE = `<style>
     margin-top: ${cmm(M.sum.gap)}; white-space: nowrap; }
   .s-sum .net { background: var(--s-net); border-left: 0.7mm solid var(--s-accent); }
   .s-sum .net .v { font-size: ${cpt(M.sum.net)}; }
-  .s-sum .w { font-size: ${cpt(M.sum.words)}; line-height: ${M.sum.wordsLead}; color: var(--s-muted); margin-top: ${cmm(M.sum.gap)}; }
+  .s-sum .w, .s-sum .p { font-size: ${cpt(M.sum.words)}; line-height: ${M.sum.wordsLead}; color: var(--s-muted); margin-top: ${cmm(M.sum.gap)}; }
   .s-tx { font-size: ${cpt(M.text.pt)}; line-height: ${M.text.lead}; }
   .s-tx .ln + .ln { margin-top: ${cmm(M.text.gap)}; }
   .s-tx .k { display: block; font-size: ${cpt(M.text.key)}; line-height: ${M.text.keyLead}; text-transform: uppercase; letter-spacing: 0.08em; color: var(--s-muted); }
@@ -702,6 +724,9 @@ const STYLE = `<style>
   .s-run .nm { font-weight: 800; font-size: ${cpt(M.run.pt)}; }
   .s-run .t { font-weight: 800; font-size: ${cpt(M.run.pt)}; line-height: 1.3; letter-spacing: 0.14em; text-transform: uppercase; }
   .s-run .no { font-family: var(--s-mono); letter-spacing: 0.02em; margin-left: ${cmm(2.4)}; }
+  /* Set in points, as the seals beside it are: a signature never shrinks. */
+  .s-dec { font-size: 7pt; line-height: 1.35; margin-top: 1.4mm; }
+  .s-dec b { display: block; font-size: 8pt; }
   .s-stamp img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; object-position: left top; }
   .s-end { margin-top: auto; }
 </style>`;
@@ -725,8 +750,11 @@ function shellHeights({ entity, cfg, lang, title, number, foot }) {
   };
   const next = (kk) => Math.max(markMm ? M.run.mark : 0, line(M.run.pt, 1.3) * kk) + M.run.gap * kk + 0.7;
   const custom = cfg.footer_text ? lines(cfg.footer_text, { mm: width * 0.7, pt: 7 }) * line(7, 1.45) : 0;
+  // The page's own code: the symbol, the code to type, then "Verify at" over the site.
+  const coded = foot.verify && foot.verify.code && !foot.signed && cfg.show && cfg.show.qr;
+  const code = (kk) => (coded ? 22 + 0.8 + line(5.5, 1.45) + 2 * line(7, 1.45) * kk : 0);
   const end = (kk) => (2.2 + 1.4) * kk + PX
-    + Math.max((shell.foot + custom) * kk, (1 + [foot.provenance, foot.signed].filter(Boolean).length) * line(7, 1.45) * kk, foot.verify && !foot.signed ? 27 : 0);
+    + Math.max((shell.foot + custom) * kk, (1 + [foot.provenance, foot.signed].filter(Boolean).length) * line(7, 1.45) * kk, code(kk));
   return { first, next, end };
 }
 
@@ -875,6 +903,7 @@ function print({ title, number = "", docTitle = null, blocks, foot = {}, words =
       bank: foot.bank,
       checkAt: last ? checkAt : null,
       verifyAt: words.verifyAt,
+      hostLine: true,
       pageLabel: `${words.page || plain(PAGE, lang)} ${i + 1} / ${pages.length}`,
       provenance: foot.provenance ? plain(foot.provenance, lang) : null,
     });

@@ -1569,7 +1569,7 @@ function standardFoot(entity = {}, cfg = {}, verify, opts = {}) {
   const host = verifyHost(v);
   const vfy = v
     ? `<div class="vfy">${v.qrSvg || ""}<div class="code">${esc(formatVerifyCode(v.code))}</div>`
-      + `<div class="hint">${opts.verifyAt ? esc(opts.verifyAt) : t({ fr: "Vérifiez sur", en: "Verify at" }, cfg.language)} ${esc(host)}</div></div>`
+      + `<div class="hint">${opts.verifyAt ? esc(opts.verifyAt) : t({ fr: "Vérifiez sur", en: "Verify at" }, cfg.language)}${opts.hostLine ? "<br>" : " "}${esc(host)}</div></div>`
     : "";
 
   return `<div class="sfoot"><div class="lft">${left}${custom}</div>`
