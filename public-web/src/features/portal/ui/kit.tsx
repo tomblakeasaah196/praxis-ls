@@ -80,11 +80,10 @@ export function useLoad<T>(loader: () => Promise<T>, key: string): Load<T> {
 
 let openSheets = 0;
 /**
- * Open sheets, oldest first. A sheet can open over another (the quote sheet's
- * place search opens over the quote sheet), and both register a key handler on
- * the document — so without this, Escape closed BOTH and threw away a
- * half-filled quote, and the lower sheet's Tab trap fought the upper one's.
- * Only the top of the stack answers keys.
+ * Open sheets, oldest first. A sheet can open over another, and both register a
+ * key handler on the document — so without this, Escape closed BOTH and threw
+ * away what was half filled in the lower one, and its Tab trap fought the upper
+ * one's. Only the top of the stack answers keys.
  */
 const sheetStack: symbol[] = [];
 

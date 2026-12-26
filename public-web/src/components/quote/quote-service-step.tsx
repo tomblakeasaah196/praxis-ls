@@ -23,9 +23,6 @@ import {
 // quote-steps-i18n.ts. Imported for the side effect.
 import "@/components/quote/quote-steps-i18n";
 
-// The pick and its rules live in lib/quote-pick.ts, so the website's wizard can
-// read them without loading this component (lazy there since website v2, PR 3).
-export { EMPTY_PICK, pickCard, pickedService, pickProblems, type ServicePick } from "@/lib/quote-pick";
 import { pickCard, pickedService, type ServicePick } from "@/lib/quote-pick";
 
 const CARD_ICONS: Record<QuoteCard, IconComponent> = {
@@ -42,14 +39,12 @@ const CARD_ICONS: Record<QuoteCard, IconComponent> = {
 const NAMES_ON_CARD = 3;
 
 function Chip({
-  variant,
   name,
   checked,
   onChange,
   children,
   hint,
 }: {
-  variant: "site" | "portal";
   name: string;
   checked: boolean;
   onChange: () => void;
@@ -60,13 +55,9 @@ function Chip({
     <label
       className={cn(
         "cursor-pointer",
-        variant === "portal"
-          ? "pt-chip pt-chip-radio"
-          : cn(
-              "inline-flex min-h-[44px] items-center gap-2 rounded-[calc(var(--radius)-2px)] border px-3.5 py-2 text-sm",
-              "hover:border-[rgb(var(--ink)/0.25)] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[rgb(var(--brand-orange))]",
-              checked && "border-[rgb(var(--brand-orange))] bg-[rgb(var(--brand-orange)/0.06)] font-semibold shadow-[var(--pick-ring)]",
-            ),
+        "inline-flex min-h-[44px] items-center gap-2 rounded-[calc(var(--radius)-2px)] border px-3.5 py-2 text-sm",
+        "hover:border-[rgb(var(--ink)/0.25)] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[rgb(var(--brand-orange))]",
+        checked && "border-[rgb(var(--brand-orange))] bg-[rgb(var(--brand-orange)/0.06)] font-semibold shadow-[var(--pick-ring)]",
         hint && "!h-auto flex-col !items-start !gap-0.5 py-2.5",
       )}
     >
@@ -78,9 +69,10 @@ function Chip({
 }
 
 /**
- * The first step of every quote request — the client portal's quote sheet and
- * the public website's quote form draw THIS component (tenant review, meeting
- * 6, PR 2, owner decisions Q1, Q2 and Q6).
+ * The first step of a quote request for a payload with no website services: an
+ * older API, or a tenant with nothing published yet (tenant review, meeting 6,
+ * PR 2, owner decisions Q1 and Q2). Everything else is asked by
+ * website-service-step.
  *
  *   1. The cards: Sea, Air, Rail, Road under a subtle "Transport" label, then
  *      Storage and Customs — each only when the tenant offers a service there.
@@ -92,27 +84,22 @@ function Chip({
  *   3. For a hinterland transit, which way: into the hinterland or out of it.
  *
  * A RADIO GROUP at every level (see select-card.tsx for why): one tab stop,
- * arrow keys, and a reader that announces "2 of 6". The two variants differ only
- * in dress — the website's cards are `SelectCard`s with the services named
- * underneath; the portal's are compact chips in its own `pt-chip` style.
+ * arrow keys, and a reader that announces "2 of 6".
  *
- * `services` empty is the website's pre-launch state (nothing published yet):
- * every card is offered, the visitor types the service, and no service type is
- * sent. The portal always has services — it reads every active one.
+ * `services` empty is the pre-launch state: every card is offered, the visitor
+ * types the service, and no service type is sent.
  */
 
 export function QuoteServiceStep({
   services,
   value,
   onChange,
-  variant,
   idPrefix = "quote",
   errors = {},
 }: {
   services: readonly QuoteService[];
   value: ServicePick;
   onChange: (next: ServicePick) => void;
-  variant: "site" | "portal";
   idPrefix?: string;
   errors?: Record<string, string | undefined>;
 }) {
@@ -152,43 +139,26 @@ export function QuoteServiceStep({
 
   function card(c: QuoteCard) {
     const Icon = CARD_ICONS[c];
-    if (variant === "site") {
-      return (
-        <SelectCard
-          key={c}
-          name={`${idPrefix}-card`}
-          value={c}
-          checked={value.card === c}
-          onChange={() => onChange(pickCard(services, value, c))}
-          icon={Icon}
-          title={t(`site.quote.mode${c}`)}
-          description={fallback ? t(`site.quote.mode${c}Hint`) : namesUnder(c)}
-        />
-      );
-    }
     return (
-      <label key={c} className="pt-chip pt-chip-radio !h-auto cursor-pointer flex-col !gap-2 !px-2 !py-4">
-        <input
-          type="radio"
-          name={`${idPrefix}-card`}
-          checked={value.card === c}
-          onChange={() => onChange(pickCard(services, value, c))}
-          className="sr-only"
-        />
-        <span className="text-primary-ink">
-          <Icon size={26} />
-        </span>
-        <span className="text-center text-[0.8rem] leading-tight">{t(`site.quote.mode${c}`)}</span>
-      </label>
+      <SelectCard
+        key={c}
+        name={`${idPrefix}-card`}
+        value={c}
+        checked={value.card === c}
+        onChange={() => onChange(pickCard(services, value, c))}
+        icon={Icon}
+        title={t(`site.quote.mode${c}`)}
+        description={fallback ? t(`site.quote.mode${c}Hint`) : namesUnder(c)}
+      />
     );
   }
 
-  const grid = variant === "site" ? "mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" : "mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4";
+  const grid = "mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-4";
 
   return (
     <div className="space-y-5">
       <fieldset>
-        <legend className={variant === "site" ? "field-label" : "pt-label"}>{t("site.quote.mode")}</legend>
+        <legend className="field-label">{t("site.quote.mode")}</legend>
         {transport.length ? (
           <>
             {/* The subtle label owner decision Q1 asks for: the four movements
@@ -219,7 +189,6 @@ export function QuoteServiceStep({
                 {others.map((s) => (
                   <Chip
                     key={s.service_type_id}
-                    variant={variant}
                     name={`${idPrefix}-other`}
                     checked={value.serviceTypeId === s.service_type_id}
                     onChange={() => onChange({ card: "OTHER", serviceTypeId: s.service_type_id, hinterland: "" })}
@@ -235,12 +204,11 @@ export function QuoteServiceStep({
 
       {flows.length ? (
         <fieldset>
-          <legend className={variant === "site" ? "field-label" : "pt-label"}>{t("site.quoteSteps.flow")}</legend>
+          <legend className="field-label">{t("site.quoteSteps.flow")}</legend>
           <div className="mt-2 flex flex-wrap gap-2">
             {flows.map((o) => (
               <Chip
                 key={o.key}
-                variant={variant}
                 name={`${idPrefix}-flow`}
                 checked={value.serviceTypeId === o.service.service_type_id}
                 onChange={() =>
@@ -263,12 +231,11 @@ export function QuoteServiceStep({
 
       {needsHinterlandDirection(svc) ? (
         <fieldset>
-          <legend className={variant === "site" ? "field-label" : "pt-label"}>{t("site.quoteSteps.hinterland")}</legend>
+          <legend className="field-label">{t("site.quoteSteps.hinterland")}</legend>
           <div className="mt-2 flex flex-wrap gap-2">
             {HINTERLAND_DIRECTIONS.map((d) => (
               <Chip
                 key={d}
-                variant={variant}
                 name={`${idPrefix}-hinterland`}
                 checked={value.hinterland === d}
                 onChange={() => onChange({ ...value, hinterland: d })}

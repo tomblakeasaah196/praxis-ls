@@ -105,11 +105,6 @@ function isPushService(value) {
 }
 const pushEndpoint = z.string().url().max(1024).refine(isPushService, "Not a browser push service");
 
-/** geo_place.kind — the vocabulary migration 0674 allows. */
-const PLACE_KINDS = [
-  "SEAPORT", "AIRPORT", "TERMINAL", "RAIL_TERMINAL", "BORDER_POST",
-  "WAREHOUSE", "INLAND", "CITY", "ADDRESS", "OTHER",
-];
 const schemas = {
   // The auditor's conversation (SET-19). Multipart, so numbers and booleans
   // arrive as strings; optInt coerces. One file per message at most.
@@ -170,27 +165,13 @@ const schemas = {
   // whatever the body says.
   raiseTicket: qTicket.raise,
   replyTicket: qTicket.reply,
-  // Self-service quoting from the portal (PRD §11.1). client_id is never
-  // accepted from the body — the grant decides the client. The shape is
-  // `@praxis/shared`'s (meeting 6, PR 2): the service type the wizard led to,
-  // the hinterland direction, the route, and at least one staged document.
+  // Self-service quoting from the portal (PRD §11.1, POR-01): the website's
+  // form. client_id, and every line that says who is asking, is refused in the
+  // body: the grant and the sign-in decide them. The shape is `@praxis/shared`'s.
   portalQuote: quoteRequest.portalCreate,
   // A document for a quote request — staged before it is sent, or added to one
   // already sent. The file is the multipart body; this is what it IS.
   quoteDocument: quoteRequest.portalDocumentUpload,
-  // The quote sheet's place search. A GET, so every value is a string and
-  // `kind` is a string or an array depending on how many were sent.
-  places: z
-    .object({
-      q: z.string().trim().max(120).optional(),
-      kind: z
-        .union([z.enum(PLACE_KINDS), z.array(z.enum(PLACE_KINDS)).max(PLACE_KINDS.length)])
-        .optional()
-        .transform((k) => (k === undefined ? [] : Array.isArray(k) ? k : [k])),
-      country: z.string().trim().regex(/^[A-Za-z]{2}$/).optional(),
-      provider: z.enum(["true", "false"]).optional().transform((v) => v === "true"),
-    })
-    .strict(),
   // ── Client portal redesign (14150) ──
   // A file for a request: the file is the whole body.
   requestUpload: z.object({}),
@@ -318,8 +299,6 @@ const schemas = {
       mark_image_b64: z.string().max(200_000).regex(/^data:image\/(png|jpeg);base64,/).optional(),
     })
     .strict(),
-  // "Describe it in your own words" — the quote wizard's fill.
-  quoteFill: z.object({ text: z.string().trim().min(3).max(2000) }),
   // Notifications (14180): five topics with two switches each, and the
   // language the emails are written in. Strict — nothing else is a setting.
   notifySettings: z
@@ -361,13 +340,6 @@ const mwParams = (k) => (req, _res, next) => {
   req.params = p.data;
   return next();
 };
-/** The same, for a GET's query string — parsed into `req.validatedQuery`. */
-const mwQuery = (k) => (req, _res, next) => {
-  const p = schemas[k].safeParse(req.query);
-  if (!p.success) return next(new AppError("VALIDATION_ERROR", "Invalid query", 422, p.error.flatten().fieldErrors));
-  req.validatedQuery = p.data;
-  return next();
-};
 
 module.exports = {
   login: mw("login"), create: mw("create"), password: mw("password"), status: mw("status"),
@@ -387,10 +359,10 @@ module.exports = {
   onboardingStepUpdate: mw("onboardingStepUpdate"), onboardingStepMove: mw("onboardingStepMove"),
   auditorStart: mw("auditorStart"), auditorSend: mw("auditorSend"),
   chatSend: mw("chatSend"), chatRead: mw("chatRead"), staffChatSend: mw("staffChatSend"), staffChatRead: mw("staffChatRead"),
-  offerSignComplete: mw("offerSignComplete"), quoteFill: mw("quoteFill"),
+  offerSignComplete: mw("offerSignComplete"),
   quotationDecline: mw("quotationDecline"),
   notifySettings: mw("notifySettings"), pushSubscribe: mw("pushSubscribe"), pushUnsubscribe: mw("pushUnsubscribe"),
-  places: mwQuery("places"), onboardingToggle: mwParams("onboardingToggle"),
+  onboardingToggle: mwParams("onboardingToggle"),
   isPushService,
   schemas,
 };

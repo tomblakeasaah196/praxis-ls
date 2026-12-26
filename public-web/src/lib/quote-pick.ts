@@ -8,8 +8,7 @@ import {
 
 /*
  * The quote form's first-step pick (card, service, hinterland direction) and
- * its rules, shared by the portal's quote sheet and the website's wizard
- * (meeting 6, PR 2). Moved out of components/quote/quote-service-step.tsx
+ * its rules (meeting 6, PR 2). Moved out of components/quote/quote-service-step.tsx
  * (website v2, PR 3) so the website can load that component lazily: its cards
  * are drawn there only for a payload with no website services.
  */
@@ -38,7 +37,7 @@ export function pickCard(services: readonly QuoteService[], prev: ServicePick, c
 export const pickedService = (services: readonly QuoteService[], pick: ServicePick): QuoteService | null =>
   services.find((s) => s.service_type_id === pick.serviceTypeId) || null;
 
-/** What step 1 will not let through — the same rules for both wizards. */
+/** What step 1 will not let through — the wizard's rules. */
 export function pickProblems(
   services: readonly QuoteService[],
   pick: ServicePick,

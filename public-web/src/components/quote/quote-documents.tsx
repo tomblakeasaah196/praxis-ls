@@ -11,8 +11,8 @@ import { QUOTE_DOC_ACCEPT, type QuoteDocuments as Docs } from "@/lib/use-quote-d
 import "@/components/quote/quote-steps-i18n";
 
 /**
- * The documents step — shared by both quote wizards (meeting 6, PR 2, owner
- * decisions Q4 and Q6).
+ * The documents step of the quote form, on the website and in the client portal,
+ * and "Add a document" on a request already sent (meeting 6, PR 2; POR-01).
  *
  * A line says WHY first: with the commercial invoice the team prices faster
  * and more accurately. Then what the next file is — Commercial invoice (first,
@@ -21,22 +21,19 @@ import "@/components/quote/quote-steps-i18n";
  * preview, its size (and what it was before compression), what it is, and its
  * own 0→100 % bar ending in "Upload complete".
  *
- * `required` is the portal's: a request is never sent without a document. The
- * website passes false — a stranger may not have one yet and must not be
- * turned away — and says the same thing as encouragement instead.
+ * A document is encouraged and never required (POR-01): somebody may not have
+ * one yet, and must not be turned away.
  *
  * The raw file input stays in components/ui/file-input.tsx (`FilePicker`), the
  * one place `praxis/no-raw-upload` allows it.
  */
 export function QuoteDocumentsStep({
   docs,
-  required,
   variant,
   error,
   idPrefix = "quote",
 }: {
   docs: Docs;
-  required: boolean;
   variant: "site" | "portal";
   error?: string | null;
   idPrefix?: string;
@@ -62,7 +59,7 @@ export function QuoteDocumentsStep({
     <div className="space-y-4">
       <p className={cn("rounded-[calc(var(--radius)-2px)] border p-3 text-sm", variant === "portal" ? "pt-card" : "bg-[var(--secondary)]")}>
         {t("site.quoteSteps.docsWhy")}{" "}
-        <span className="text-muted-foreground">{required ? t("site.quoteSteps.docsRequired") : t("site.quoteSteps.docsOptional")}</span>
+        <span className="text-muted-foreground">{t("site.quoteSteps.docsOptional")}</span>
       </p>
 
       <fieldset>
@@ -85,8 +82,9 @@ export function QuoteDocumentsStep({
       <FilePicker
         accept={QUOTE_DOC_ACCEPT}
         label={t("site.quoteSteps.docsAdd")}
+        className="block w-fit"
         multiple
-        disabled={docs.busy && variant === "site"}
+        disabled={docs.busy && !docs.stages}
         onPick={(files) => void docs.add(files, kind)}
         trigger={
           <span
@@ -115,9 +113,17 @@ export function QuoteDocumentsStep({
                   {d.originalBytes ? ` · ${t("site.quoteSteps.docsWas", { size: formatBytes(d.originalBytes) })}` : ""}
                 </p>
                 {d.state === "error" ? (
-                  <p role="alert" className="mt-1 text-sm text-[rgb(var(--bad))]">
-                    {d.error}
-                  </p>
+                  <>
+                    <p role="alert" className="mt-1 text-sm text-[rgb(var(--bad))]">
+                      {d.error}
+                    </p>
+                    {/* The file is good; only its upload stopped. */}
+                    {d.file ? (
+                      <button type="button" className="-ml-1 inline-flex min-h-[44px] items-center px-1 text-sm font-semibold text-[var(--primary-ink)] underline" onClick={() => docs.retry(d.id)}>
+                        {t("common.retry")}
+                      </button>
+                    ) : null}
+                  </>
                 ) : d.state === "preparing" ? (
                   <p className="mt-1 text-xs text-muted-foreground">{t("site.quoteSteps.docsPreparing")}</p>
                 ) : d.state === "uploading" || d.state === "done" ? (

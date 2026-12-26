@@ -23,7 +23,7 @@ import type { PlaceKind, PortChoice } from "@/lib/port-search";
 import { useIntake } from "@/lib/use-intake";
 import { useWizardDraft } from "@/lib/use-wizard-draft";
 import { getLang } from "@/lib/i18n";
-import { pickText, type ServiceCard } from "@/lib/services-api";
+import { pickText, type QuoteFormService } from "@/lib/services-api";
 import { WebsiteServiceStep } from "@/components/quote/website-service-step";
 import type { QeAnswers, QeResult } from "@praxis/shared/rules/quote-engine";
 import {
@@ -35,7 +35,7 @@ import {
   type QuoteCard,
   type QuoteService,
 } from "@/lib/quote-scope";
-import { useQuoteDocuments } from "@/lib/use-quote-documents";
+import { useQuoteDocuments, type StageDocument } from "@/lib/use-quote-documents";
 import { EMPTY_PICK, pickedService, pickProblems, type ServicePick } from "@/lib/quote-pick";
 import type { PackageAnswer } from "@/lib/package-draft";
 
@@ -94,16 +94,20 @@ const QuoteTermsStep = React.lazy(withChunkReload(loadTermsStep));
 const QuoteDocumentsStep = React.lazy(withChunkReload(loadDocumentsStep));
 
 /**
- * The website's quote desk, as five short questions instead of one wall of
- * fields: what you need, the route, the cargo, the documents, and where to
- * send the answer.
+ * The quote desk, as five short questions instead of one wall of fields: what
+ * you need, the route, the cargo, the documents, and where to send the answer.
+ *
+ * ONE FORM, TWO DOORS (POR-01). The website draws it for a stranger; the client
+ * portal draws the same component for somebody who has signed in, and passes a
+ * `door` saying what that changes: who is asking is known, their files go up as
+ * they are picked, and the request is sent through the portal. Everything a
+ * reader answers is here, once.
  *
  * ── ONE INTAKE MODEL (tenant review, meeting 6, PR 2) ──────────────────────
  *
- * The first step is the SAME component the client portal's quote sheet uses
- * (`components/quote/quote-service-step`, owner decision Q6): six cards — Sea,
- * Air, Rail, Road under a "Transport" label, then Storage and Customs — read
- * off the tenant's published services, then the flow (Import, Export,
+ * Before website services (14640) the first step was `quote-service-step`: six
+ * cards — Sea, Air, Rail, Road under a "Transport" label, then Storage and
+ * Customs — read off the tenant's published services, then the flow (Import, Export,
  * End-to-End, Inland, Hinterland) when the card holds more than one, then
  * "into or out of the hinterland" for a hinterland transit. The request then
  * carries the SERVICE TYPE itself (`service_type_id`); it used to post only the
@@ -150,6 +154,24 @@ const DOC_TYPES = ["application/pdf", "image/png", "image/jpeg"];
 
 const EMAIL_RE = /.+@.+\..+/;
 const DRAFT_KEY = "praxis.quote.draft";
+
+/** What opening the form from the client portal changes (POR-01). */
+export type QuoteDoor = {
+  /** Where an unfinished request is kept: one per person, never the website's. */
+  draftKey: string;
+  /** Who is asking, read off the sign-in: shown, not asked again. */
+  requester: React.ReactNode;
+  /** The one line of it they may correct for this request. */
+  phone: string;
+  /** Each file goes up as it is picked, and the request then names it. */
+  documents: { maxFiles: number; maxBytes: number; stage: StageDocument };
+  /** Must a sea or air request choose its ports from the list (PRT-05)? */
+  mustPickPort: boolean;
+  send: (body: object) => Promise<{ reference: string | null }>;
+  errorText: (e: unknown) => string;
+  /** Sent: the page behind the form shows the request. */
+  onSent: () => void;
+};
 
 type Draft = ServicePick & {
   /** The website service picked (14640), when the tenant offers them. */
@@ -231,10 +253,13 @@ export function QuoteWizard({
    * open the sea page and decide they want the air service.
    */
   preselect = null,
+  /** Opened from the client portal; the website passes none. */
+  door,
 }: {
-  services?: ServiceCard[];
-  groups?: { key: string | null; name_en: string | null; name_fr: string | null; services: ServiceCard[] }[];
-  preselect?: ServiceCard | null;
+  services?: QuoteFormService[];
+  groups?: { key: string | null; name_en: string | null; name_fr: string | null; services: QuoteFormService[] }[];
+  preselect?: QuoteFormService | null;
+  door?: QuoteDoor;
 }) {
   const { t } = useTranslation();
   const lang = getLang();
@@ -248,7 +273,7 @@ export function QuoteWizard({
    */
   const websitePath = rows.length > 0 && rows.every((r) => Boolean(r.quote));
   const [terms, setTerms] = React.useState<{ id: string; result: QeResult } | null>(null);
-  const [f, setF, clearDraft] = useWizardDraft<Draft>(DRAFT_KEY, EMPTY);
+  const [f, setF, clearDraft] = useWizardDraft<Draft>(door ? door.draftKey : DRAFT_KEY, door ? { ...EMPTY, requester_phone: door.phone } : EMPTY);
   const [step, setStep] = React.useState(0);
   /** Whether the visitor has changed step yet — see `goTo`. */
   const [moved, setMoved] = React.useState(false);
@@ -260,14 +285,14 @@ export function QuoteWizard({
   const [destinationPick, setDestinationPick] = React.useState<PlacePick | null>(null);
   const [deliveryPick, setDeliveryPick] = React.useState<PlacePick | null>(null);
   const headingRef = React.useRef<HTMLHeadingElement>(null);
-  // The bot check on Submit (website v2, PR 2). "off" when the tenant has no keys.
-  const [human, setHuman] = React.useState<HumanState>("pending");
+  // The bot check on Submit (website v2, PR 2). "off" when the tenant has no
+  // keys, and for somebody who has signed in.
+  const [human, setHuman] = React.useState<HumanState>(door ? "off" : "pending");
 
   const docs = useQuoteDocuments({
-    maxBytes: DOC_MAX_BYTES,
-    maxTotalBytes: DOCS_TOTAL_BYTES,
-    maxFiles: DOCS_MAX,
-    types: DOC_TYPES,
+    ...(door
+      ? { maxBytes: door.documents.maxBytes, maxFiles: door.documents.maxFiles, upload: door.documents.stage }
+      : { maxBytes: DOC_MAX_BYTES, maxTotalBytes: DOCS_TOTAL_BYTES, maxFiles: DOCS_MAX, types: DOC_TYPES }),
     messages: {
       badType: t("site.quote.fileType"),
       tooBig: t("site.quoteSteps.docsTooBig"),
@@ -287,13 +312,15 @@ export function QuoteWizard({
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setF((s) => ({ ...s, [k]: v }));
 
-  const intake = useIntake<{ received: boolean; reference: string }>({
+  const intake = useIntake<{ reference: string | null }>({
     send: (body, startedAt) => {
+      if (door) return door.send(body);
       const q = body as QuoteRequest;
       return sendQuoteRequest(q, startedAt, (pct) => docs.setAllProgress(pct));
     },
     onRateLimited: t("site.quote.limited"),
     onFailed: t("site.quote.err"),
+    errorText: door?.errorText,
   });
 
   const chosen = websitePath ? null : pickedService(services, f);
@@ -331,16 +358,18 @@ export function QuoteWizard({
     const port = f[`${end}_port`];
     return port && port.kind === portKind ? port : null;
   };
-  const [mustPickPort, setMustPickPort] = React.useState(false);
+  const [mustPickPort, setMustPickPort] = React.useState(door ? door.mustPickPort : false);
+  const askMustPick = !door;
   React.useEffect(() => {
     if (!portKind) return;
     void loadPortInput();
+    if (!askMustPick) return;
     void import("@/components/site/human-check")
       .then((m) => m.intakeConfig())
       .then((c) => setMustPickPort(c?.quote_port_must_pick === true))
       // class D, best-effort: typed ports are fine then, and the server has the last word.
       .catch(() => undefined);
-  }, [portKind]);
+  }, [portKind, askMustPick]);
   /* No movement to describe, so no step to describe it in. */
   const noRoute = shape === "NONE";
   // Air freight is priced on weight and volume, so it asks for the packages (E2E-19).
@@ -410,8 +439,12 @@ export function QuoteWizard({
     }
     // A flag: the question says what is missing, in words that load with it.
     if (key === "details" && byAir && f.packages?.ok === false) out.packages = "incomplete";
-    if (key === "documents" && docs.busy) out.documents = t("site.quoteSteps.docsPreparing");
-    if (key === "contact") {
+    if (key === "documents") {
+      if (docs.busy) out.documents = t(door ? "site.quoteSteps.docsSending" : "site.quoteSteps.docsPreparing");
+      // Sent without it, and the client would believe it went.
+      else if (docs.failed) out.documents = t("site.quoteSteps.errDocsFailed");
+    }
+    if (key === "contact" && !door) {
       if (f.requester_name.trim().length < 2) out.requester_name = t("site.quote.errName");
       if (!EMAIL_RE.test(f.requester_email.trim())) out.requester_email = t("site.quote.errEmail");
     }
@@ -465,16 +498,20 @@ export function QuoteWizard({
     const kept = docs.items.filter((d) => d.state !== "error" && d.file);
     let documents: QuoteRequest["documents"];
     try {
-      documents = kept.length
+      documents = kept.length && !door
         ? await Promise.all(kept.map(async (d) => ({ data_url: await readAsDataUrl(d.file as File), filename: d.name, document_kind: d.kind })))
         : undefined;
     } catch {
       documents = undefined;
     }
     const body: QuoteRequest = {
-      requester_name: f.requester_name.trim(),
-      requester_company: f.requester_company.trim() || undefined,
-      requester_email: f.requester_email.trim(),
+      ...(door
+        ? {}
+        : {
+            requester_name: f.requester_name.trim(),
+            requester_company: f.requester_company.trim() || undefined,
+            requester_email: f.requester_email.trim(),
+          }),
       requester_phone: f.requester_phone.trim() || undefined,
       ...(chosenWeb
         ? {
@@ -501,7 +538,7 @@ export function QuoteWizard({
       // sends TBD: both are answers, not blanks.
       // The engine decides the term for a website service (the server, not
       // this form); the older path still sends one.
-      ...(chosenWeb
+      ...(chosenWeb || door
         ? {}
         : { incoterm: chosen ? incotermToSend(chosen, f.incoterm) : warehousing || noRoute ? "N/A" : INCOTERM_NOT_SURE }),
       ...(noRoute
@@ -524,7 +561,8 @@ export function QuoteWizard({
             }),
       ...(documents ? { documents } : {}),
     };
-    const r = await intake.submit(body);
+    const staged = kept.flatMap((d) => (d.docId ? [{ doc_id: d.docId, document_kind: d.kind }] : []));
+    const r = await intake.submit(staged.length ? { ...body, documents: staged } : body);
     if (r) {
       if (documents) docs.setAllProgress(100, true);
       // A submitted draft that survives is a form that reappears pre-filled
@@ -533,6 +571,7 @@ export function QuoteWizard({
       docs.reset();
       setOriginPick(null);
       setDestinationPick(null);
+      door?.onSent();
     }
   }
 
@@ -631,7 +670,6 @@ export function QuoteWizard({
               services={services}
               value={f}
               onChange={(pick) => setF((prev) => ({ ...prev, ...pick, incoterm: pick.serviceTypeId === prev.serviceTypeId ? prev.incoterm : "" }))}
-              variant="site"
               idPrefix="quote"
               errors={{ card: err("card") || err("mode"), service: err("service") || err("service_type_id"), hinterland: err("hinterland") || err("hinterland_direction") }}
             />
@@ -714,7 +752,7 @@ export function QuoteWizard({
             ) : null}
             {websitePath ? null : (
               <React.Suspense fallback={null}>
-                <IncotermChoice service={chosen} value={f.incoterm} onChange={(code) => set("incoterm", code)} variant="site" idPrefix="quote" />
+                <IncotermChoice service={chosen} value={f.incoterm} onChange={(code) => set("incoterm", code)} idPrefix="quote" />
               </React.Suspense>
             )}
             {err("incoterm") ? (
@@ -791,7 +829,6 @@ export function QuoteWizard({
                 <PackageSizes
                   value={f.packages}
                   onChange={(v) => set("packages", v)}
-                  variant="site"
                   wrong={Boolean(err("packages") || err("package_sizes"))}
                 />
               </React.Suspense>
@@ -810,13 +847,16 @@ export function QuoteWizard({
 
         {stepKey === "documents" && (
           <React.Suspense fallback={<p className="text-sm text-muted-foreground">{t("common.loading")}</p>}>
-            <QuoteDocumentsStep docs={docs} required={false} variant="site" idPrefix="quote" error={err("documents")} />
+            <QuoteDocumentsStep docs={docs} variant="site" idPrefix="quote" error={err("documents")} />
           </React.Suspense>
         )}
 
         {stepKey === "contact" && (
           <div className="space-y-4">
+            {door?.requester}
             <div className="grid gap-4 sm:grid-cols-2">
+              {door ? null : (
+              <>
               <Input
                 label={t("site.quote.name")}
                 required
@@ -841,6 +881,8 @@ export function QuoteWizard({
                 error={err("requester_email")}
                 onChange={(e) => set("requester_email", e.target.value)}
               />
+              </>
+              )}
               <Input
                 label={t("site.quote.phone")}
                 type="tel"
@@ -864,11 +906,15 @@ export function QuoteWizard({
       </div>
 
       {/* OUTSIDE the animated panel: the honeypot must be present and inert for
-          a scraper on every step. */}
-      <Honeypot value={intake.honeypot} onChange={intake.setHoneypot} />
-      <React.Suspense fallback={null}>
-        <HumanCheck action="quote" onState={setHuman} className="mt-2" />
-      </React.Suspense>
+          a scraper on every step. Neither trap is for somebody who signed in. */}
+      {door ? null : (
+        <>
+          <Honeypot value={intake.honeypot} onChange={intake.setHoneypot} />
+          <React.Suspense fallback={null}>
+            <HumanCheck action="quote" onState={setHuman} className="mt-2" />
+          </React.Suspense>
+        </>
+      )}
       {human === "error" ? (
         <p role="alert" className="mt-2 text-sm text-[rgb(var(--bad))]">
           {t("errors.humanCheckUnavailable")}
