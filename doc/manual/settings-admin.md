@@ -374,10 +374,15 @@ administrator can change the company's; everyone else sees them for reference.
 |---|---|
 | **Yard Noise Filter** | A stronger noise filter for calls from a noisy yard. **Company Setting** (**Filter calls by default**) applies to everyone who has not chosen; **My Preference** is yours: **Follow the Company**, **Always On** or **Always Off** |
 | **Call Privacy** | **Relay-Only Calls**: send every call through your company's relay, so no network address is shared |
-| **Call Recording** | **Record and summarise calls**, **Keep Recordings for (Days)** and **Keep Transcripts for (Days)** |
+| **Call Recording** | **Record and summarise calls**, **Send each summary by itself**, **Keep Recordings for (Days)** and **Keep Transcripts for (Days)** |
 | **How Calls Are Processed** | Which outside companies receive call data when recording is on, and for what |
 | **My Call Preferences** | **Do not disturb**, **Quiet hours** and **Hide my last seen** |
 | **Erase a Person's Call Records** | For a data-protection request: erases one person's call records. The erasure is written to the audit log |
+
+**Send each summary by itself** starts ticked: when a whole recorded call was transcribed, its summary goes
+into the conversation as soon as it is ready. A summary with missing minutes always waits for the person who
+called. Untick it, and every summary waits for that person to
+[check and send it](#sc-calls-summary).
 
 ### Set Your Own Call Preferences {#set-calls-mine needs="MOD-64V view"}
 

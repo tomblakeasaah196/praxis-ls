@@ -262,17 +262,18 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CONTRACT_STATUS_BY_STEP` | — | — |
 | `CONTRACT_TEXT_FROZEN` | 422 | — |
 | `COPY_EMAILS_GONE` | 409 | — |
-| `COPY_EMAIL_NOT_IN_CONVERSATION` | — | — |
+| `COPY_EMAIL_NOT_IN_CONVERSATION` | 422 | — |
 | `COPY_NOT_READY` | 409 | — |
+| `COPY_NOT_RETRYABLE` | 409 | — |
 | `COPY_NOT_WITHDRAWABLE` | 409 | — |
 | `COPY_PORTAL_OFF` | — | — |
 | `COPY_TOO_HEAVY` | 422 | — |
 | `COPY_TOO_LONG` | 422 | — |
 | `COSTING_EMPTY` | 422 | — |
-| `COSTING_EXISTS` | — | — |
+| `COSTING_EXISTS` | 409 | — |
 | `COSTING_NOT_APPROVED` | 403 | — |
 | `COSTING_NOT_READY` | 422 | — |
-| `COSTING_REQUEST_EXISTS` | 409 | — |
+| `COSTING_REQUEST_EXISTS` | — | — |
 | `COST_CENTER_REQUIRED` | 422 | — |
 | `COUNT_NOT_ATTESTED` | 409, 422 | — |
 | `COUNT_OVER` | — | — |

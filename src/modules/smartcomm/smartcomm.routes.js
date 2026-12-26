@@ -360,6 +360,7 @@ router.get("/calls/:id/transcript", callView, recordOn, c.getCallTranscript);
 router.get("/calls/:id/summary", callView, recordOn, c.getCallSummary);
 router.post("/calls/:id/summary/send", callView, recordOn, v.callSummarySend, c.sendCallSummary);
 router.post("/calls/:id/summary/discard", callView, recordOn, c.discardCallSummary);
+router.post("/calls/:id/summary/later", callView, recordOn, c.putCallSummaryAway);
 router.post("/calls/:id/summary/regenerate", callView, recordOn, regenerateLimiter, v.callSummaryRegenerate, c.regenerateCallSummary);
 
 module.exports = { basePath: "/smartcomm", feature: "comms", router };

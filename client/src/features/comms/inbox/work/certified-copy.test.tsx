@@ -6,14 +6,15 @@ import { axe } from "jest-axe";
 import { renderScreen } from "@/test/screen-harness";
 import type { CertifiedCopy, Message } from "@/lib/mail-api";
 
-const { listed, issue, withdraw, download } = vi.hoisted(() => ({
-  listed: { current: [] as unknown[] }, issue: vi.fn(), withdraw: vi.fn(), download: vi.fn(),
+const { listed, issue, retry, withdraw, download } = vi.hoisted(() => ({
+  listed: { current: [] as unknown[] }, issue: vi.fn(), retry: vi.fn(), withdraw: vi.fn(), download: vi.fn(),
 }));
 vi.mock("@/lib/api-client", async () => (await import("@/test/screen-harness")).apiClientMock());
 vi.mock("@/lib/mail-api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/mail-api")>()),
   listCertifiedCopies: async () => listed.current,
   issueCertifiedCopy: issue,
+  retryCertifiedCopy: retry,
   withdrawCertifiedCopy: withdraw,
   downloadCertifiedCopy: download,
 }));
@@ -33,7 +34,7 @@ const message = (n: number, from: string): Message => ({
 });
 const messages = [message(1, "Paul"), message(2, "Marie"), message(3, "Jean")];
 const copy = (over: Partial<CertifiedCopy> = {}): CertifiedCopy => ({
-  email_certified_copy_id: "k1", code: "HJ4M-7KN7-QYD1", status: "READY", failure: null, language: "en", emails: 2, emails_total: 3, page_count: 2,
+  email_certified_copy_id: "k1", code: "HJ4M-7KN7-QYD1", status: "READY", failure: null, can_retry: false, language: "en", emails: 2, emails_done: 2, emails_total: 3, page_count: 2,
   document_vault_id: "d1", issued_by_name: "Nadege Mbarga", issued_at: "2026-12-24T22:22:00Z", withdrawn_at: null, withdrawn_reason: null, ...over,
 });
 const open = (props: Partial<React.ComponentProps<typeof CertifiedCopyDialog>> = {}) =>
@@ -43,7 +44,7 @@ beforeEach(() => {
   listed.current = [];
   granted.clear();
   granted.add("export").add("create");
-  for (const f of [issue, withdraw, download]) f.mockReset().mockResolvedValue({});
+  for (const f of [issue, retry, withdraw, download]) f.mockReset().mockResolvedValue({});
 });
 
 describe("CertifiedCopyDialog", () => {
@@ -72,13 +73,46 @@ describe("CertifiedCopyDialog", () => {
     expect(screen.getByRole("button", { name: "Issue Copy" })).toBeDisabled();
   });
 
-  it("waits for a copy being prepared, and says why one could not be", async () => {
-    listed.current = [copy({ status: "PREPARING", document_vault_id: null }), copy({ email_certified_copy_id: "k2", code: "AAAA-BBBB-CCCC", status: "FAILED", failure: "This copy could not be prepared. Try again in a few minutes." })];
-    open();
-    expect(await screen.findByText("Preparing the copy…")).toBeInTheDocument();
-    expect(screen.getByText(/could not be prepared/)).toBeInTheDocument();
+  it("says how many emails of a copy are done, then that the PDF is being made, and waits for it", async () => {
+    listed.current = [copy({ status: "PREPARING", document_vault_id: null, emails: 10, emails_done: 4 })];
+    const { unmount } = open();
+    const words = "Checking the emails: 4 of 10";
+    expect(await screen.findByText(words)).toBeInTheDocument();
+    const bar = screen.getByRole("progressbar", { name: "Copy HJ4M-7KN7-QYD1" });
+    expect(bar).toHaveAttribute("aria-valuenow", "4");
+    expect(bar).toHaveAttribute("aria-valuetext", words);
     expect(screen.queryByRole("button", { name: "Download" })).toBeNull();
     expect(screen.getByRole("button", { name: "Issue Copy" })).toBeDisabled();
+    unmount();
+
+    // Every email is done and the copy is not: the bar is not full.
+    listed.current = [copy({ status: "PREPARING", document_vault_id: null, emails: 10, emails_done: 10 })];
+    open();
+    expect(await screen.findByText("Making the PDF…")).toBeInTheDocument();
+    const last = screen.getByRole("progressbar");
+    expect(Number(last.getAttribute("aria-valuenow"))).toBeLessThan(Number(last.getAttribute("aria-valuemax")));
+  });
+
+  it("says why a copy could not be prepared, and tries the same one again", async () => {
+    const user = userEvent.setup();
+    const failure = "This copy could not be prepared. Try again in a few minutes.";
+    listed.current = [copy({ status: "FAILED", failure, can_retry: true, document_vault_id: null })];
+    const { container } = open();
+    expect(await screen.findByText(failure)).toBeInTheDocument();
+    expect(await axe(container.ownerDocument.body, { rules: { region: { enabled: false } } })).toHaveNoViolations();
+    retry.mockImplementation(async () => { listed.current = [copy({ status: "PREPARING", emails: 10, emails_done: 0, document_vault_id: null })]; });
+    await user.click(screen.getByRole("button", { name: "Try Again" }));
+    expect(retry).toHaveBeenCalledWith("t1", "k1");
+    expect(issue).not.toHaveBeenCalled();
+    expect(await screen.findByText("Checking the emails: 0 of 10")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try Again" })).toBeNull();
+  });
+
+  it("does not offer to try again what would end the same way", async () => {
+    listed.current = [copy({ status: "FAILED", failure: "These emails are too long to print as one copy. Choose fewer of them and try again.", document_vault_id: null })];
+    open();
+    expect(await screen.findByText(/Choose fewer of them/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try Again" })).toBeNull();
   });
 
   it("offers Send by Email only to someone who may write", async () => {

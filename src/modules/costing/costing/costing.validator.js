@@ -54,7 +54,9 @@ const update = z.object({ currency: z.string().length(3).optional(), exchange_ra
 // SUBMIT_ verbs mean "submit for approval" and put the costing into its
 // approval chain; SUBMIT_VALIDATION is kept so an older client or an AI tool
 // that still sends it lands in the chain too.
-const setStatus = z.object({ to: z.enum(["SUBMIT_VALIDATION", "SUBMIT_APPROVAL", "APPROVE", "REJECT"]), proof: signingProofSchema.optional() });
+// REJECT sends the costing back to its author, and says why (`reason`): the
+// service asks for it, so a chain's own refusal is not asked twice.
+const setStatus = z.object({ to: z.enum(["SUBMIT_VALIDATION", "SUBMIT_APPROVAL", "APPROVE", "REJECT"]), proof: signingProofSchema.optional(), reason: z.string().trim().max(2000).optional() });
 // The unlock loop (10718). Kept OFF `setStatus` deliberately: `to` on that
 // schema names an ordinary transition and is what the RBAC middleware keys on,
 // whereas these three are refused by setStatus's LOCKED guard by design. A
@@ -78,6 +80,8 @@ const listQuery = z.object({
   status: z.enum([
     "DRAFT", "SUBMITTED_FOR_VALIDATION", "SUBMITTED_FOR_APPROVAL",
     "APPROVED_LOCKED", "UNLOCK_REQUESTED", "REJECTED",
+    // Not a status of its own: a draft an approver sent back.
+    "SENT_BACK",
   ]).optional(),
   currency: z.string().length(3).optional(),
   q: z.string().min(1).max(120).optional(),

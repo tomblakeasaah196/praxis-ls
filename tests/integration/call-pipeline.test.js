@@ -273,7 +273,15 @@ d("a recorded call, end to end on a real schema (audit H1)", () => {
     expect(() => mockAssertDecodable(recording(0), "stub")).not.toThrow();
   });
 
+  /** Settings, Calls: "Send each summary by itself". On for a company that never chose. */
+  const autoSend = (on) => q(
+    `UPDATE setting SET value = (value - 'summary_send') || $1::jsonb WHERE section = 'comms' AND key = 'call_recording'`,
+    [on ? "{}" : '{"summary_send":"review"}'],
+  );
+
   it("parts transcribe as they upload; both sides declare; one certified transcript, one notification, a readable summary; one message for a double tap", async () => {
+    // A company that chose to have each summary reviewed before it goes.
+    await autoSend(false);
     const callId = await newCall();
 
     // A3: the server refuses a headerless part before storing anything.
@@ -384,6 +392,43 @@ d("a recorded call, end to end on a real schema (audit H1)", () => {
     expect(cardOf(theirs, m).call_card).toBeNull();
   });
 
+  it("PPL-12: a call written down in full posts its summary by itself, once, marked automatic", async () => {
+    await autoSend(true);
+    const callId = await newCall();
+    await upload(caller, callId, "caller", 1, recording(40));
+    await upload(callee, callId, "callee", 1, recording(41));
+    await as(caller).post(`/calls/${callId}/hangup`).send({});
+    const deadline = mockState.jobs.find((j) => j.opts.jobId === `callfinaldl-${callId}`);
+    await runJobs();
+    await as(caller).post(`/calls/${callId}/recording/complete`).send({ side: "caller", parts: 1 });
+    await as(callee).post(`/calls/${callId}/recording/complete`).send({ side: "callee", parts: 1 });
+    await runJobs();
+    // The deadline job runs later over a call that is finished: nothing more is posted.
+    await handlers["call-finalise"]({ data: { ...deadline.data } });
+
+    const posted = await q(
+      `SELECT m.message_id, m.sender_user_id, m.auto FROM comms_message m JOIN comms_attachment a ON a.message_id = m.message_id
+       WHERE a.call_id = $1`,
+      [callId],
+    );
+    expect(posted.rows).toEqual([
+      { message_id: expect.any(String), sender_user_id: caller, auto: expect.objectContaining({ kind: "CALL_SUMMARY" }) },
+    ]);
+    const kept = (await q("SELECT draft_status, sent_message_id FROM comms_call_summary WHERE call_id = $1", [callId])).rows[0];
+    expect(kept).toEqual({ draft_status: "SENT", sent_message_id: posted.rows[0].message_id });
+
+    // No card waits, and the caller is told it went rather than asked to send it.
+    const thread = (await as(caller).get(`/channels/${groupId}/messages`)).body.data;
+    expect(thread.pending_call_summaries.map((p) => p.call_id)).not.toContain(callId);
+    const notes = await q(
+      "SELECT user_id, title, link_url FROM notification WHERE event_type_key = 'comms.call_summary_ready' AND entity_ref = $1",
+      [`comms_call:${callId}`],
+    );
+    expect(notes.rows).toEqual([{ user_id: caller, title: "Call summary sent", link_url: `/comms?channel=${groupId}` }]);
+    // Pressing Send on an old screen finds it gone already.
+    expect((await as(caller).post(`/calls/${callId}/summary/send`).send({})).status).toBe(409);
+  });
+
   it("O1: a part both providers fail is named in the draft and never retried automatically", async () => {
     const callId = await newCall();
     for (const i of [1, 2]) await upload(caller, callId, "caller", i, recording(20 + i));
@@ -401,6 +446,15 @@ d("a recorded call, end to end on a real schema (audit H1)", () => {
     expect(call.transcription_state).toBe("TRANSCRIPTION_FAILED");
     const draft = (await q("SELECT summary_text FROM comms_call_summary WHERE call_id = $1", [callId])).rows[0];
     expect(draft.summary_text).toMatch(/Not transcribed: 00:02–00:04 \(Awa Diallo\)\.$/);
+
+    // A summary with a hole in it is never posted by itself: it waits on its
+    // card, and Later puts the card away without losing the draft (PPL-12).
+    const waiting = async () => (await as(caller).get(`/channels/${groupId}/messages`)).body.data
+      .pending_call_summaries.find((p) => p.call_id === callId);
+    expect(await waiting()).toEqual(expect.objectContaining({ put_away_at: null }));
+    expect((await as(callee).post(`/calls/${callId}/summary/later`).send({})).status).toBe(403);
+    expect((await as(caller).post(`/calls/${callId}/summary/later`).send({})).status).toBe(200);
+    expect(await waiting()).toEqual(expect.objectContaining({ put_away_at: expect.any(String) }));
 
     // The sweep restarts only work that never ran: nothing for this part.
     mockState.jobs = [];

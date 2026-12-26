@@ -29,6 +29,7 @@ import { amount } from "@/lib/format";
 import { STD_RATE } from "@/lib/supplier-vat";
 import { rateOf, rateText, vatName, type VatCode } from "@/lib/vat";
 import * as api from "@/lib/costing-api";
+import type { Tone } from "@/components/ui/pill";
 
 export { rateOf, type VatCode };
 
@@ -51,6 +52,17 @@ const STATUS_LABEL: Record<string, string> = {
 
 export const statusLabel = (s?: string | null) =>
   tr(STATUS_LABEL[String(s || "")] || String(s || ""));
+
+/** An approver sent it back and nobody has submitted it since. */
+const cameBack = (c: Pick<api.Costing, "sent_back" | "sent_back_at">) => Boolean(c.sent_back || c.sent_back_at);
+
+/** Where a costing stands. One sent back is a draft again, and says so. */
+export const stateLabel = (c: Pick<api.Costing, "status" | "sent_back" | "sent_back_at">) =>
+  cameBack(c) ? tr("Sent Back") : statusLabel(c.status);
+
+/** Its colour: the caller's own for the status, red for one to correct. */
+export const stateTone = (c: Pick<api.Costing, "status" | "sent_back" | "sent_back_at">, tone: (s?: string | null) => Tone): Tone =>
+  cameBack(c) ? "bad" : tone(c.status);
 
 /** What a suggested line is keyed by while it is being ticked. Must stay equal
  *  to `lineKey` below — see (1) at the top of this file. */

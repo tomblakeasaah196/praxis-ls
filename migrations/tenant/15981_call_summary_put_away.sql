@@ -1,0 +1,27 @@
+-- ============================================================================
+-- TENANT DB: 15981 a call summary put away for later.
+--
+-- ── DEPENDENCIES ───────────────────────────────────────────────────────────
+-- 14010  comms_call_summary
+--
+-- ── WHY ────────────────────────────────────────────────────────────────────
+-- A finished call's summary is posted by itself when the whole call was
+-- transcribed. One that is not waits for the caller on a card above the
+-- message box, and the only way past the card was to review it (PPL-12).
+--
+--   comms_call_summary.put_away_at   when the caller pressed Later. The card
+--                                    goes; the draft stays where it is, in
+--                                    Calls. Empty: never put away.
+--
+-- ── THE 13791 RULE ─────────────────────────────────────────────────────────
+-- An existing table gains a PLAIN column only.
+--
+-- ── DATA ───────────────────────────────────────────────────────────────────
+-- None is touched. No waiting summary is sent by this migration or because of
+-- it: only a call that ends after the change is posted by itself.
+--
+-- DOWN (manual):
+--   ALTER TABLE comms_call_summary DROP COLUMN IF EXISTS put_away_at;
+-- ============================================================================
+
+ALTER TABLE comms_call_summary ADD COLUMN IF NOT EXISTS put_away_at timestamptz;

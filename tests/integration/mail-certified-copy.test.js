@@ -45,10 +45,12 @@ d("a certified copy of emails", () => {
     return { buffer: Buffer.from(`%PDF-1.4 copy ${printed.length}`), pages: 2 };
   };
   const signature = async () => ({ state: "SENDER", domain: "kribi-agro.test", matches: true });
+  /** A mail server that no longer has any of them. `signature` answers all the same. */
+  const originals = { read: async () => null, close: async () => { /* nothing was opened */ } };
   const issue = async (messageIds, language = "en") => {
     const copy = await svc().request(c, { thread: x.thread, messageIds, language, actor: x.issuer });
     expect(copy.status).toBe("PREPARING");
-    await svc().prepare(copy.email_certified_copy_id, { run, slug: "test", original: async () => null, signature, print });
+    await svc().prepare(copy.email_certified_copy_id, { run, slug: "test", originals, signature, print });
     return svc().get(c, x.thread.email_thread_id, copy.email_certified_copy_id);
   };
   const audited = async (action) =>
@@ -188,13 +190,74 @@ d("a certified copy of emails", () => {
   test("a copy that cannot be prepared says so and is not left waiting", async () => {
     const copy = await svc().request(c, { thread: x.thread, messageIds: [x.first], language: "en", actor: x.issuer });
     const id = copy.email_certified_copy_id;
-    await expect(svc().prepare(id, { run, slug: "test", original: async () => null, signature, print: async () => { throw new Error("no browser"); } })).rejects.toThrow("no browser");
+    await expect(svc().prepare(id, { run, slug: "test", originals, signature, print: async () => { throw new Error("no browser"); } })).rejects.toThrow("no browser");
     await expect(svc().get(c, x.thread.email_thread_id, id)).resolves.toMatchObject({ status: "FAILED", failure: expect.stringContaining("Try again") });
     expect((await fetch(`${base}/${copy.code}`)).status).toBe(404);
 
     const lost = await svc().request(c, { thread: x.thread, messageIds: [x.first], language: "en", actor: x.issuer });
     await c.query("UPDATE email_certified_copy SET issued_at = now() - interval '1 hour' WHERE email_certified_copy_id = $1", [lost.email_certified_copy_id]);
     await expect(svc().get(c, x.thread.email_thread_id, lost.email_certified_copy_id)).resolves.toMatchObject({ status: "FAILED" });
+  });
+
+  test("counts the emails as they are checked, the ones we sent included, and closes the mailbox whatever happens", async () => {
+    const copy = await svc().request(c, { thread: x.thread, messageIds: [x.first, x.second, x.third], language: "en", actor: x.issuer });
+    const id = copy.email_certified_copy_id;
+    expect(copy).toMatchObject({ emails: 3, emails_done: 0, can_retry: false });
+    const seen = [];
+    const asked = [];
+    const close = jest.fn();
+    const watched = { read: async (messageId) => { asked.push(messageId); seen.push((await svc().get(c, x.thread.email_thread_id, id)).emails_done); return null; }, close };
+    await svc().prepare(id, {
+      run, slug: "test", originals: watched, signature,
+      print: async (...args) => {
+        // The mailbox is let go before the printing, which takes a while.
+        expect(close).toHaveBeenCalledTimes(1);
+        await expect(svc().get(c, x.thread.email_thread_id, id)).resolves.toMatchObject({ status: "PREPARING", emails_done: 3 });
+        return print(...args);
+      },
+    });
+    // Only what we received is read back; what we sent has nobody else's signature.
+    expect(asked).toEqual([x.first, x.third]);
+    expect(seen).toEqual([0, 2]);
+
+    const broken = await svc().request(c, { thread: x.thread, messageIds: [x.first], language: "en", actor: x.issuer });
+    close.mockClear();
+    await expect(svc().prepare(broken.email_certified_copy_id, {
+      run, slug: "test", originals: { read: async () => { throw new Error("database gone"); }, close }, signature, print,
+    })).rejects.toThrow("database gone");
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  test("one that failed is tried again with the same emails and code, in the name of whoever asks", async () => {
+    const threadId = x.thread.email_thread_id;
+    const fail = (error) => ({ run, slug: "test", originals, signature, print: async () => { throw error; } });
+    const { AppError } = require("../../src/utils/errors");
+    const copy = await svc().request(c, { thread: x.thread, messageIds: [x.first, x.third], language: "fr", actor: x.issuer });
+    const id = copy.email_certified_copy_id;
+    await expect(svc().retry(c, threadId, id, x.issuer)).rejects.toMatchObject({ code: "COPY_NOT_RETRYABLE" });
+    await expect(svc().prepare(id, fail(new Error("no browser")))).rejects.toThrow();
+    await expect(svc().get(c, threadId, id)).resolves.toMatchObject({ status: "FAILED", can_retry: true });
+
+    const again = await svc().retry(c, threadId, id, x.colleague);
+    expect(again).toMatchObject({ status: "PREPARING", failure: null, emails: 2, emails_done: 0, code: copy.code, language: "fr", issued_by_name: "Colleague" });
+    // Pressed twice, it starts once.
+    await expect(svc().retry(c, threadId, id, x.issuer)).rejects.toMatchObject({ code: "COPY_NOT_RETRYABLE" });
+    await svc().prepare(id, { run, slug: "test", originals, signature, print });
+    await expect(svc().get(c, threadId, id)).resolves.toMatchObject({ status: "READY", can_retry: false, issued_by_name: "Colleague" });
+    await expect(svc().retry(c, threadId, id, x.issuer)).rejects.toMatchObject({ code: "COPY_NOT_RETRYABLE" });
+    // Another conversation has no such copy.
+    await expect(svc().retry(c, "00000000-0000-4000-8000-000000000001", id, x.issuer)).rejects.toMatchObject({ status: 404 });
+
+    // Its worker stopped: twenty minutes on, it can be tried again too.
+    const lost = await svc().request(c, { thread: x.thread, messageIds: [x.first], language: "en", actor: x.issuer });
+    await c.query("UPDATE email_certified_copy SET issued_at = now() - interval '1 hour' WHERE email_certified_copy_id = $1", [lost.email_certified_copy_id]);
+    await expect(svc().retry(c, threadId, lost.email_certified_copy_id, x.issuer)).resolves.toMatchObject({ status: "PREPARING" });
+
+    // Too long is too long: the window says to choose fewer and does not offer the same again.
+    const long = await svc().request(c, { thread: x.thread, messageIds: [x.first], language: "en", actor: x.issuer });
+    await expect(svc().prepare(long.email_certified_copy_id, fail(new AppError("PDF_TIMEOUT", "too long", 503)))).rejects.toThrow();
+    await expect(svc().get(c, threadId, long.email_certified_copy_id)).resolves.toMatchObject({ status: "FAILED", can_retry: false, failure: expect.stringContaining("Choose fewer") });
+    await expect(svc().retry(c, threadId, long.email_certified_copy_id, x.issuer)).rejects.toMatchObject({ code: "COPY_NOT_RETRYABLE" });
   });
 
   test("every step is in the audit trail, with the name of who took it", async () => {

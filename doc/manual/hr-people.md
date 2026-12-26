@@ -34,6 +34,7 @@ A button you cannot use is not drawn. A tab of a person's record that you cannot
 ## Employees {#people-employees screen=/hr/employees}
 
 Employees lists everyone on the staff. Pick a person on the left, and their full record opens on the right.
+Press their picture at the top of the record to see it full size.
 
 ![The Employees page](shot:people-employees)
 

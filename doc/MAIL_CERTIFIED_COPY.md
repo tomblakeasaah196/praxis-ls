@@ -55,5 +55,15 @@ website is not fetched, and its place is marked; 100 emails at most in one copy.
 - A purge that deletes a client's emails deletes their copies too (`purge/plan.js`).
 - Every word on the copy and on the public page is in `wording.js`, in both languages, so the two agree.
 - Issued, downloaded, opened, checked and withdrawn are all in the audit trail.
-- The copy is prepared by the worker (`mail-certified-copy` queue). One still preparing after its time limit
-  is shown as failed, never left turning.
+- The copy is prepared by the worker (`mail-certified-copy` queue). It writes how many emails it has checked
+  (`emails_done`, migration 15940) and the window shows it. One still preparing after its time limit is shown
+  as failed, never left turning.
+- A copy that failed is tried again on the same row, with the same emails and code (`retry`): the code of a
+  copy that was never ready was never given to anybody. Not offered when the same emails would fail the same
+  way (too long, or one is gone).
+- **One connection to a mail server for the whole copy**, and never two at once (`body.service` `sourceReader`,
+  `ImapSmtpProvider.reader`). Signing in is most of what an email costs. Ten emails, with a server that takes
+  5 seconds to say hello: 55 seconds with a connection each, 7 with one (26/12/2026, both printed for real).
+  A line that drops between two emails is opened again, so an email is only marked "original not available"
+  after a connection opened for it. After three refusals in a row the server is not asked again.
+- What each copy took is in the worker's log: `certified copy prepared`, with `check_ms` and `print_ms`.

@@ -4,8 +4,8 @@ const validator = require("./costing.validator");
 module.exports = {
   entity: "costing", module_key: "MOD-46", screens: [],
   reads: [
-    { key: "list_costings", service: service.list, permission: { module: "MOD-46", action: "view" }, describe: "List operations file costings. Filters: dossier_id, status, currency, q (reference / file / client), from, to." },
-    { key: "get_costing", service: service.get, permission: { module: "MOD-46", action: "view" }, describe: "Get a costing with lines + totals (HT / VAT / TTC), and the amendment diff when it has been approved before and has since changed." },
+    { key: "list_costings", service: service.list, permission: { module: "MOD-46", action: "view" }, describe: "List operations file costings. Filters: dossier_id, status (SENT_BACK lists the drafts an approver sent back), currency, q (reference / file / client), from, to." },
+    { key: "get_costing", service: service.get, permission: { module: "MOD-46", action: "view" }, describe: "Get a costing with lines + totals (HT / VAT / TTC), the amendment diff when it has been approved before and has since changed, every time an approver sent it back with the reason (`returns`), and the one still to answer (`sent_back`)." },
     { key: "costing_kpis", service: service.kpis, permission: { module: "MOD-46", action: "view" }, describe: "Counts by status and total TTC in XAF, over the same filter list_costings takes." },
     // Read-only by design: it returns a PROPOSAL. The assistant may show it and
     // may create a costing from what the person picks, but suggesting is not
@@ -31,7 +31,7 @@ module.exports = {
      * whether the transition can be SEALED: `sealTransition` signs as the
      * acting user and returns early when there is none.
      */
-    { key: "costing_status", service: (c, p, actor) => service.setStatus(c, { id: p.costing_id, to: p.to, actor }), schema: validator.schemas.aiSetStatus, permission: { module: "MOD-46", action: "approve" }, confirm: true, describe: "Advance a costing by id: SUBMIT_APPROVAL (submit a draft: it goes straight into its approval chain; there is no validation step) or REJECT. Approving (APPROVE) needs the signer's own fingerprint or face on their device, so the assistant cannot do it: tell the user the approver decides it from Approvals." },
+    { key: "costing_status", service: (c, p, actor) => service.setStatus(c, { id: p.costing_id, to: p.to, reason: p.reason, actor }), schema: validator.schemas.aiSetStatus, permission: { module: "MOD-46", action: "approve" }, confirm: true, describe: "Advance a costing by id: SUBMIT_APPROVAL (submit a draft: it goes straight into its approval chain; there is no validation step) or REJECT (needs a reason: the costing returns to its author as a draft with that reason, keeps its number, and is corrected and submitted again). Approving (APPROVE) needs the signer's own fingerprint or face on their device, so the assistant cannot do it: tell the user the approver decides it from Approvals." },
     // The unlock loop (10718). Exposed for the same reason régie's retirement
     // is: the assistant could already APPROVE a costing, and approving is what
     // locks it. Leaving unlock off the manifest would let it reach a state it

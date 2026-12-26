@@ -105,6 +105,19 @@ describe("onOutcome", () => {
     );
   });
 
+  test("tells whoever asked this time too: a colleague corrected it and submitted it again", async () => {
+    repo.requesterFor.mockResolvedValue("first");
+    const told = () => service.notify.mock.calls.map((call) => call[1].userId);
+    await na.onOutcome(client, { entityRef: "costing:c-1", approved: false, actorUserId: "boss", note: "Too high", requestedBy: "colleague" });
+    expect(told()).toEqual(["first", "colleague"]);
+
+    // One message to one person, and none to whoever decided.
+    service.notify.mockClear();
+    await na.onOutcome(client, { entityRef: "costing:c-1", approved: true, actorUserId: "boss", requestedBy: "first" });
+    await na.onOutcome(client, { entityRef: "costing:c-1", approved: true, actorUserId: "colleague", requestedBy: "colleague" });
+    expect(told()).toEqual(["first", "first"]);
+  });
+
   test("skips when the requester is the actor (self-decided) or unknown", async () => {
     repo.requesterFor.mockResolvedValue("self");
     expect(

@@ -1635,6 +1635,7 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/mail/threads/:id/certified-copies` | — |
 | POST | `/api/tenant/mail/threads/:id/certified-copies` | — |
 | GET | `/api/tenant/mail/threads/:id/certified-copies/:copyId/download` | — |
+| POST | `/api/tenant/mail/threads/:id/certified-copies/:copyId/retry` | — |
 | POST | `/api/tenant/mail/threads/:id/certified-copies/:copyId/withdraw` | — |
 | POST | `/api/tenant/mail/threads/:id/claim` | — |
 | POST | `/api/tenant/mail/threads/:id/convert` | — |
@@ -2629,6 +2630,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/smartcomm/calls/:id/recording/complete` | — |
 | GET | `/api/tenant/smartcomm/calls/:id/summary` | — |
 | POST | `/api/tenant/smartcomm/calls/:id/summary/discard` | — |
+| POST | `/api/tenant/smartcomm/calls/:id/summary/later` | — |
 | POST | `/api/tenant/smartcomm/calls/:id/summary/regenerate` | — |
 | POST | `/api/tenant/smartcomm/calls/:id/summary/send` | — |
 | GET | `/api/tenant/smartcomm/calls/:id/transcript` | — |

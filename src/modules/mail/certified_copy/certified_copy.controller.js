@@ -8,26 +8,36 @@ const service = require("./certified_copy.service");
 
 const actor = (req) => req.user || { user_id: null };
 
+/**
+ * 202: the row exists and the PDF is on its way. The window asks again until
+ * it is there.
+ */
+async function answerWhilePreparing(req, res, copy) {
+  const id = copy.email_certified_copy_id;
+  const slug = req.tenant && req.tenant.slug;
+  await service.enqueue(req.tenant, id, {
+    inline: () => service.prepare(id, { run: (fn) => req.identityDb(fn), slug }).catch(() => { /* @silent:reported prepare logged it and marked the copy as failed, which is what the window shows */ }),
+  });
+  res.status(202).json({ data: await req.identityDb((c) => service.get(c, req.params.id, id)) });
+}
+
 module.exports = {
   list: asyncHandler(async (req, res) => {
     res.json({ data: await req.identityDb((c) => service.list(c, req.params.id)) });
   }),
 
   /**
-   * 202: the row exists and the PDF is on its way. The window asks again until
-   * it is there. `req.mailThread` was put there by requireVisibleThread, which
-   * has already refused a conversation this person cannot read.
+   * `req.mailThread` was put there by requireVisibleThread, which has already
+   * refused a conversation this person cannot read.
    */
   issue: asyncHandler(async (req, res) => {
-    const slug = req.tenant && req.tenant.slug;
-    const copy = await req.identityDb((c) => service.request(c, {
+    await answerWhilePreparing(req, res, await req.identityDb((c) => service.request(c, {
       thread: req.mailThread, messageIds: req.body.message_ids, language: req.body.language, actor: actor(req),
-    }));
-    const id = copy.email_certified_copy_id;
-    await service.enqueue(req.tenant, id, {
-      inline: () => service.prepare(id, { run: (fn) => req.identityDb(fn), slug }).catch(() => { /* @silent:reported prepare logged it and marked the copy as failed, which is what the window shows */ }),
-    });
-    res.status(202).json({ data: await req.identityDb((c) => service.get(c, req.params.id, id)) });
+    })));
+  }),
+
+  retry: asyncHandler(async (req, res) => {
+    await answerWhilePreparing(req, res, await req.identityDb((c) => service.retry(c, req.params.id, req.params.copyId, actor(req))));
   }),
 
   download: asyncHandler(async (req, res) => {

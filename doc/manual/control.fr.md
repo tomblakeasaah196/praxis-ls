@@ -140,7 +140,8 @@ Les autres événements ne demandent aucune approbation tant que votre entrepris
 
 La dernière approbation d'une facture client ou d'une facture fournisseur la comptabilise aussi, à la date
 choisie lors de l'envoi. Une facture fournisseur rejetée revient dans [Payables](/payments/payables)
-(« Dettes fournisseurs ») avec le motif : corrigez-la, puis soumettez-la de nouveau.
+(« Dettes fournisseurs ») avec le motif : corrigez-la, puis soumettez-la de nouveau. Un chiffrage rejeté
+revient de la même façon dans [Costing](/costing/costing) (« Chiffrages »).
 
 [Vidéo : lire un circuit](video:ctl2-decisions-and-the-record@01:39)
 

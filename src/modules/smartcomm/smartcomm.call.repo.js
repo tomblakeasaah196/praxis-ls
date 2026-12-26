@@ -809,6 +809,17 @@ async function markSummaryDiscarded(client, callId) {
   return rows[0] || null;
 }
 
+/** Later (PPL-12). Again on one already put away is the same answer. */
+async function markSummaryPutAway(client, callId) {
+  const { rows } = await client.query(
+    `UPDATE comms_call_summary SET put_away_at = COALESCE(put_away_at, now())
+     WHERE call_id = $1 AND draft_status = 'PENDING_REVIEW'
+     RETURNING *`,
+    [callId],
+  );
+  return rows[0] || null;
+}
+
 /** One more EN/FR flip on the draft. Counted, because it is the one number
  *  that says whether the toggle is used or merely present. */
 async function bumpRegenerateCount(client, { callId, language }) {
@@ -829,14 +840,14 @@ async function bumpRegenerateCount(client, { callId, language }) {
  */
 async function pendingDraftsInChannel(client, { groupId, userId, limit = 5 }) {
   const { rows } = await client.query(
-    `SELECT s.call_id, s.created_at AS drafted_at, s.provenance, s.language,
+    `SELECT s.call_id, s.created_at AS drafted_at, s.provenance, s.language, s.put_away_at,
             c.started_at, c.ended_at, c.duration_seconds, c.transcription_state
      FROM comms_call_summary s
      JOIN comms_call c ON c.call_id = s.call_id
      WHERE c.group_id = $1 AND c.caller_id = $2 AND s.draft_status = 'PENDING_REVIEW'
        AND EXISTS (SELECT 1 FROM feature_state f
                    WHERE f.feature_key = 'call_recording' AND f.state = 'on')
-     ORDER BY c.started_at DESC
+     ORDER BY s.put_away_at NULLS FIRST, c.started_at DESC
      LIMIT $3`,
     [groupId, userId, limit],
   );
@@ -896,6 +907,7 @@ module.exports = {
   markSummaryUpdateSent,
   markUpdateAvailable,
   markSummaryDiscarded,
+  markSummaryPutAway,
   bumpRegenerateCount,
   pendingDraftsInChannel,
 };

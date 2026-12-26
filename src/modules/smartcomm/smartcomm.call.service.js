@@ -141,13 +141,21 @@ async function callSettings(client) {
     // comms.call_recording.transcript_retention_days (audit G3): absent keeps
     // transcripts and summaries; a number deletes them after that many days.
     transcript_retention_days: null,
+    // comms.call_recording.summary_send (PPL-12): a complete summary is posted
+    // by itself unless the company chose "review". Until the settings have been
+    // read it is false: nothing is said in a person's name on a guess.
+    summary_auto_send: false,
   };
   try {
     const { rows } = await client.query(
       `SELECT key, value FROM setting WHERE section = 'comms' AND key = ANY($1)`,
       [["call_recording", "call_noise_suppression", "call_privacy"]],
     );
+    defaults.summary_auto_send = true;
     for (const row of rows) {
+      if (row.key === "call_recording" && row.value && row.value.summary_send === "review") {
+        defaults.summary_auto_send = false;
+      }
       if (row.key === "call_recording" && row.value && row.value.retention_days !== undefined) {
         const days = Math.trunc(Number(row.value.retention_days));
         if (Number.isFinite(days)) defaults.recording_retention_days = Math.min(Math.max(days, 1), 365);

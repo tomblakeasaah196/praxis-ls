@@ -9,7 +9,10 @@ const UNLOCK_EVENT = {
   DENY_UNLOCK: "costing.unlock_denied",
 };
 const unlockEvent = (action) => UNLOCK_EVENT[action] || statusChange(action);
+/** The decision a request to reopen an approved costing waits on. Refusing it
+ *  leaves the costing approved, so it is never read as the costing sent back. */
+const UNLOCK_DECISION = "Costing unlock request";
 // 12774 — a reminder sent to whoever is holding a pending sheet. Its own key
 // rather than a status change, because nothing about the costing moved: this
 // records that somebody was asked to look at it.
-module.exports = { MODULE: "MOD-46", CREATED: "costing.created", UPDATED: "costing.updated", APPROVED: "costing.approved", NUDGED: "costing.nudged", statusChange, UNLOCK_EVENT, unlockEvent };
+module.exports = { MODULE: "MOD-46", CREATED: "costing.created", UPDATED: "costing.updated", APPROVED: "costing.approved", NUDGED: "costing.nudged", statusChange, UNLOCK_EVENT, unlockEvent, UNLOCK_DECISION };

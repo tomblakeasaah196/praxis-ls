@@ -1017,6 +1017,7 @@ const CATEGORY_WORDS = {
   approvals: ["Approvals", "Approbations"],
   cash: ["Costing & Cash", "Coûts et décaissements"],
   comms: ["Mail & Messages", "E-mails et messages"],
+  support: ["Support Tickets", "Tickets de support"],
   clients: ["Client activity", "Activité des clients"],
   finance: ["Finance", "Finance"],
   operations: ["Operations", "Opérations"],

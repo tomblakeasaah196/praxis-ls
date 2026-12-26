@@ -12,7 +12,7 @@ Four decisions were taken with the owner that day. They bind every email Praxis 
 | What does it look like? | The company's **letterhead**: its colour on top, its logo inside the sheet on the same line as the text, the record's number on the right |
 | What may it say about pay, advances, sanctions, HR queries and reviews? | **Say what, hide the details.** What happened, who it concerns, the deadline and the button. Never an amount, a reason or a comment |
 | In which language? | **The reader's own**, the one they use Praxis in. Until they pick one, the company's default |
-| Which are on by default? | Tasks, client activity and **approvals**: the three where somebody is waiting on the reader. The rest stay in the bell and on the phone until a person turns email on |
+| Which are on by default? | Tasks, client activity and **approvals**: the three where somebody is waiting on the reader. The rest stay in the bell and on the phone until a person turns email on. Added since, for the same reason: files, being named in a note, and answers to support tickets (§5) |
 
 ## 1. What a good one holds
 
@@ -126,6 +126,14 @@ Each alert sits in one row of [My Workspace · Notifications · Preferences]. Th
   record (`shared/people/readers.js`), tells nobody twice, and sends one email per record in fifteen
   minutes. A new kind of note is a call to it, and a key in `NOTE_MODULES` for its `@` list. What a CLIENT
   writes on a query is **Client activity** (`q_ticket.notices.js`), as everything else they send is.
+
+- **Support Tickets** (year-end review, MLB-07) holds what Praxis answers on a ticket, for the one person who
+  raised it. It is on by email, and apart from **Mail & Messages**, which must stay off: mail would email
+  about itself. Migration 15941 copied each person's own answers over, so whoever had turned email off stays
+  off. A reply, a fix and a refusal are emailed; "we have started" is not (`noEmail`, owner, 26/12/2026). The
+  tickets are the same in LIVE and in TEST, so their bell rings in both (`LIVE_IN_BOTH_MODES`). The Praxis
+  console sends it **as that company** (`requestContext.run` in `support.service.js notifyRaiser`): without a
+  company in the context an email has no address for its button.
 
 An alert whose record its reader cannot open still says what happened. It goes without `entityRef` and
 `url`, which would hide it from them, and names its record in `about.ref`: the email draws the record's

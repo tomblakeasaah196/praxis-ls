@@ -246,34 +246,53 @@ function warnAutoApproved(eventTypeKey, entityRef, reason) {
   );
 }
 
-async function priorRequester(client, entityRef) {
-  const res = await client.query(
-    "SELECT requested_by FROM approval_task WHERE entity_ref = $1 AND requested_by IS NOT NULL ORDER BY created_at ASC LIMIT 1",
-    [entityRef],
-  );
+/**
+ * Who asked already for what this chain decides. Nobody, when it is whoever
+ * submits the record now.
+ *
+ * The next leg of a record (`nextLeg`: a cash request, validated and now to be
+ * approved) is opened by the approver of the leg before, who did not ask for
+ * it: it keeps that leg's requester. A record that has already been through
+ * this same chain was sent back or reopened: whoever submits it again asks.
+ */
+async function priorRequester(client, { entityRef, workflowId = null, nextLeg }) {
+  const res = nextLeg
+    ? await client.query(
+      "SELECT requested_by FROM approval_task WHERE entity_ref = $1 AND requested_by IS NOT NULL ORDER BY created_at DESC LIMIT 1",
+      [entityRef],
+    )
+    : await client.query(
+      `SELECT requested_by FROM approval_task
+        WHERE entity_ref = $1 AND requested_by IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM approval_task WHERE entity_ref = $1 AND workflow_id = $2)
+        ORDER BY created_at ASC LIMIT 1`,
+      [entityRef, workflowId],
+    );
   return res && res.rows && res.rows[0] ? res.rows[0].requested_by : null;
 }
 
 /**
  * Open the first approval task for an approvable event. If no active workflow or
  * no applicable step, the record needs no approval → { autoApproved: true }.
+ * `nextLeg` when an approval of the same record leads straight to this one.
  */
-async function start(client, { eventTypeKey, entityRef, amountXaf = null, actorUserId = null, fallback = null }) {
-  const result = await startChain(client, { eventTypeKey, entityRef, amountXaf, actorUserId });
+async function start(client, { eventTypeKey, entityRef, amountXaf = null, actorUserId = null, fallback = null, nextLeg = false }) {
+  const result = await startChain(client, { eventTypeKey, entityRef, amountXaf, actorUserId, nextLeg });
   // No chain applies, and the record still waits on a person (it does not
   // finalise itself on autoApproved): its module's own decision goes on the
   // Approvals list instead, so it is never waiting where nobody looks (owner,
   // 10/12/2026). `fallback` names that decision: { moduleKey, action, label }.
   if (result.autoApproved && fallback && fallback.moduleKey) {
+    const asked = nextLeg ? await priorRequester(client, { entityRef, nextLeg }) : null;
     const task = await require("./decisions").open(client, {
-      entityRef, amountXaf, requestedBy: actorUserId, ...fallback,
+      entityRef, amountXaf, requestedBy: asked || actorUserId, ...fallback,
     });
     return { ...result, direct: true, task };
   }
   return result;
 }
 
-async function startChain(client, { eventTypeKey, entityRef, amountXaf = null, actorUserId = null }) {
+async function startChain(client, { eventTypeKey, entityRef, amountXaf = null, actorUserId = null, nextLeg = false }) {
   if (!entityRef) throw new AppError("NO_ENTITY_REF", "entityRef is required", 422);
   // Idempotency guard: never open a second chain for an entity that already has
   // a pending task. This lets the universal emit-hook and a module's explicit
@@ -293,11 +312,9 @@ async function startChain(client, { eventTypeKey, entityRef, amountXaf = null, a
     warnAutoApproved(eventTypeKey, entityRef, "no_applicable_step");
     return { autoApproved: true, reason: "no_applicable_step" };
   }
-  // Who asked (15190). A record already through an earlier chain keeps the
-  // requester it had: the next leg of a cash request is opened by the approver
-  // of the last one, who did not ask for it. Otherwise the submitter the caller
-  // names, else the earliest attributed actor on the record.
-  const requestedBy = (await priorRequester(client, entityRef))
+  // Who asked (15190): whoever asked before this chain, else the submitter the
+  // caller names, else the earliest attributed actor on the record.
+  const requestedBy = (await priorRequester(client, { entityRef, workflowId: wf.workflow_id, nextLeg }))
     || actorUserId
     || (await require("../../modules/notification/notification.repo").requesterFor(client, entityRef));
   const opened = await openNext(client, wf, steps, -Infinity, { entityRef, amountXaf, excludeUserId: actorUserId, requestedBy });
@@ -435,7 +452,9 @@ function alsoTheirs(step, actor) {
 }
 
 /**
- * Maker-checker: the person who raised a record does not decide it.
+ * Maker-checker: the person who raised a record does not decide it, nor does
+ * whoever submitted it this time. A record sent back may be corrected by a
+ * colleague, and an approver who corrects it cannot approve it alone either.
  *
  * The "maker" is the earliest attributed actor on the entity in `event_log`,
  * which is how `notify-approvals` identifies the requester to notify (audit
@@ -456,8 +475,9 @@ function alsoTheirs(step, actor) {
 async function assertNotMaker(client, task, actor, { ceoOverride = false } = {}) {
   if (!actor.user_id) return { override: false };
   const repo = require("../../modules/notification/notification.repo");
-  const maker = await repo.requesterFor(client, task.entity_ref);
-  if (!maker || String(maker) !== String(actor.user_id)) return { override: false };
+  const makers = [await repo.requesterFor(client, task.entity_ref), task.requested_by];
+  const maker = makers.find((m) => m && String(m) === String(actor.user_id));
+  if (!maker) return { override: false };
   if (actor.is_ceo === true && !ceoOverride) {
     throw new AppError(
       "CEO_OVERRIDE_CONFIRM",
@@ -592,7 +612,9 @@ async function act(client, { approvalTaskId, action, actor = {}, note = null, ce
   const notifyApprovals = require("./notify-approvals");
 
   if (action === "reject") {
-    await notifyApprovals.onOutcome(client, { entityRef: task.entity_ref, approved: false, actorUserId: actor.user_id || null, note });
+    await notifyApprovals.onOutcome(client, {
+      entityRef: task.entity_ref, approved: false, actorUserId: actor.user_id || null, note, requestedBy: task.requested_by || null,
+    });
     return { completed: true, approved: false, entityRef: task.entity_ref, ceo_override: override === true };
   }
 
@@ -619,7 +641,9 @@ async function act(client, { approvalTaskId, action, actor = {}, note = null, ce
     requestedBy: task.requested_by || null,
   });
   if (!opened) {
-    await notifyApprovals.onOutcome(client, { entityRef: task.entity_ref, approved: true, actorUserId: actor.user_id || null });
+    await notifyApprovals.onOutcome(client, {
+      entityRef: task.entity_ref, approved: true, actorUserId: actor.user_id || null, requestedBy: task.requested_by || null,
+    });
     return { completed: true, approved: true, entityRef: task.entity_ref, ceo_override: override === true };
   }
   // The requester hears each step quietly, in-app (owner, 10/12/2026); the

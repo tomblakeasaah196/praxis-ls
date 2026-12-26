@@ -226,6 +226,14 @@ Quand les opérations la renvoient, toutes les personnes concernées sont averti
 l'**Activity** affiche **Costing ready** (« Chiffrage prêt ») et le bouton principal devient
 **Create Quotation** (« Créer le devis »).
 
+Un approbateur peut d'abord renvoyer le prix aux opérations. La demande affiche alors **Sent Back**
+(« Renvoyé ») à côté de **Costing** (« Chiffrage »), avec la date : les opérations le corrigent, et vous
+n'avez rien à redemander.
+
+Pour retirer la demande pendant qu'elle est en chiffrage, ouvrez-la et appuyez sur
+**Withdraw Costing Request** (« Retirer la demande de chiffrage »). Les opérations sont prévenues d'arrêter.
+Ce qui est déjà chiffré est conservé, et vous pouvez refaire la demande.
+
 ### Relancer ceux qui chiffrent {#sales-lead-remind needs="MOD-20 edit"}
 
 1. Ouvrez la fiche de la société, sur son onglet **Activity** (« Activité »).
@@ -246,6 +254,7 @@ quand le chiffrage est prêt ou retiré.
 | Nobody on the Operations team can price costings yet. | Aucun rôle ne permet de chiffrer, donc une demande envoyée à l'équipe n'arriverait à personne. | Choisissez une personne sous **Send To**, ou demandez à l'une des personnes citées de donner ce droit à quelqu'un. |
 | Choose the service on the request first: Operations price a service. | La demande n'a pas de service. | Ouvrez la demande, choisissez le service, puis redemandez. |
 | A costing is already asked for on this request. | Les opérations ont déjà cette demande. | Attendez-la, ou ouvrez-la depuis le **Costing** de la demande. |
+| A costing is already asked for on this request. An approver sent it back, and Operations are correcting it. | Le prix n'a pas été approuvé, et les opérations le modifient. | Attendez-le : il vous parvient dès qu'il est approuvé. |
 | This person cannot price costings. Pick someone who can, or send it to Operations as a team. | La personne choisie ne peut pas chiffrer. | Choisissez quelqu'un d'autre, ou laissez-la aux **Operations**. |
 | A reminder was sent on 23/12/2026 10:00. You can send another from 23/12/2026 14:00. | Quelqu'un les a déjà relancés dans les quatre dernières heures. | Attendez l'heure indiquée, ou appelez-les. |
 | Nobody can price this request yet, so there is nobody to remind. | Personne ne l'a prise, et personne dans l'équipe des opérations ne peut chiffrer. | Demandez aux opérations de la confier à quelqu'un dans **Costing Requests**. |
@@ -483,7 +492,7 @@ d'opérations. L'écran se trouve sous **Costing** (« Coûts »).
 | **Due Today** (« Pour aujourd'hui ») et **Overdue** (« En retard ») | Attendue pour aujourd'hui, ou en retard. |
 | **Priced This Week** (« Chiffrées cette semaine ») | Renvoyées aux ventes cette semaine. |
 | **To Price** (« À chiffrer »), **Mine** (« Les miens »), **Priced** (« Chiffrée »), **All** (« Tous ») | Les vues : ce qui attend, les vôtres, celles qui sont faites, ou tout. |
-| **Requested** (« Demandé »), **Being Priced** (« En chiffrage »), **Priced**, **Withdrawn** (« Retirée ») | Où en est chacune. **Withdrawn** signifie que les ventes l'ont retirée, ou que la demande a été gagnée ou perdue avant. |
+| **Requested** (« Demandé »), **Being Priced** (« En chiffrage »), **Sent Back** (« Renvoyé »), **Priced**, **Withdrawn** (« Retirée ») | Où en est chacune. **Sent Back** signifie qu'un approbateur demande de corriger son chiffrage. **Withdrawn** signifie que les ventes l'ont retirée, ou que la demande a été gagnée ou perdue avant. |
 
 ### Lire une demande {#sales-costing-read needs="MOD-46 view"}
 
@@ -504,8 +513,23 @@ d'opérations. L'écran se trouve sous **Costing** (« Coûts »).
    habituels du service. Ils sont cochés selon ce que couvre la demande, d'après son Incoterm et son sens :
    un frais hors de ce périmètre arrive décoché, avec une note qui dit pourquoi. Les conteneurs de la
    demande remplissent les quantités par conteneur.
-4. Appuyez sur **Submit for Approval** (« Soumettre pour approbation »). Le chiffrage part dans sa chaîne
+4. Appuyez sur **Submit for Approval** (« Soumettre pour approbation »). Le chiffrage part dans son circuit
    d'approbation ; la fiche indique qui doit décider.
+
+### Corriger un chiffrage renvoyé {#sales-costing-correct needs="MOD-46 edit"}
+
+Un approbateur qui n'est pas d'accord renvoie le chiffrage avec un motif. Il redevient un brouillon, sous le
+même numéro, et la personne qui l'avait soumis est avertie.
+
+1. Ouvrez le chiffrage. [Costing · Costing](/costing/costing) liste ceux à corriger sous **Sent Back**
+   (« Renvoyé »).
+2. Lisez le motif en haut de la fiche : qui l'a renvoyé, quand, et ce qu'il faut changer.
+3. Corrigez les lignes, puis appuyez de nouveau sur **Submit for Approval** (« Soumettre pour approbation »).
+
+Le motif quitte le haut de la fiche dès que vous soumettez. Le **Trail** (« Historique »), en bas, garde
+chaque renvoi et son motif, même une fois le chiffrage approuvé. Dans un circuit d'approbation, la personne
+qui soumet un chiffrage ne l'approuve pas aussi, sauf la Direction générale, à qui une confirmation est
+demandée.
 
 ### L'envoyer aux ventes {#sales-costing-send needs="MOD-46 edit"}
 
@@ -521,6 +545,8 @@ d'opérations. L'écran se trouve sous **Costing** (« Coûts »).
 | Price at least one line on the costing before sending it to Sales. | Le chiffrage est vide. | Ajoutez d'abord les lignes. |
 | The costing must be approved before it goes to Sales. Sales quote only from an approved costing. | C'est un brouillon, ou il attend encore l'approbation. | Soumettez-le pour approbation et attendez la décision. |
 | This costing request is already settled. | Elle a été chiffrée ou retirée. | Rien : elle est terminée. |
+| Sales withdrew this request on 26 Dec 2026. There is nothing left to price. | Les ventes n'ont plus besoin de ce prix. | Laissez le chiffrage tel quel. Si elles redemandent, vous le reprenez. |
+| Costing CST-2026-0051 replaced this one. Open that one to go on. | Ce chiffrage a été refusé, et un autre a été fait depuis pour la même expédition. | Ouvrez celui qui est nommé. |
 | Nothing to price | Aucune demande n'attend. | Rien à faire. |
 
 ```legend sales-leads

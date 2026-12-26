@@ -209,6 +209,12 @@ quotation is sent, **Won** once the client accepts it. It never goes back by its
 When Operations send it back, everyone concerned is told again the same way, the **Activity** shows
 **Costing ready** and the main button becomes **Create Quotation**.
 
+An approver may send the price back to Operations first. The request then shows **Sent Back** beside
+**Costing**, with the date: Operations are correcting it, and there is nothing for you to ask again.
+
+To take the request back while it is being priced, open it and press **Withdraw Costing Request**.
+Operations are told to stop. What they already priced is kept, and you can ask again.
+
 ### Remind Whoever Is Pricing {#sales-lead-remind needs="MOD-20 edit"}
 
 1. Open the company's record, on its **Activity** tab.
@@ -228,6 +234,7 @@ whoever sends it, so **Remind** waits until then. It goes once the costing is pr
 | Nobody on the Operations team can price costings yet. | Nobody's role lets them price, so a request sent to the team would reach no one. | Pick a person under **Send To**, or ask one of the people named to give someone that right. |
 | Choose the service on the request first: Operations price a service. | The request has no service. | Open the request, choose the service, then ask again. |
 | A costing is already asked for on this request. | Operations already have this request. | Wait for it, or open it from the request's **Costing**. |
+| A costing is already asked for on this request. An approver sent it back, and Operations are correcting it. | The price was not approved, and Operations are changing it. | Wait for it: it comes to you once it is approved. |
 | This person cannot price costings. Pick someone who can, or send it to Operations as a team. | The person picked may not price. | Pick someone else, or leave it with **Operations**. |
 | A reminder was sent on 23/12/2026 10:00. You can send another from 23/12/2026 14:00. | Someone already reminded them in the last four hours. | Wait until the time it gives, or call them. |
 | Nobody can price this request yet, so there is nobody to remind. | Nobody holds it, and nobody on the Operations team can price. | Ask Operations to give it to someone in **Costing Requests**. |
@@ -444,7 +451,7 @@ Operations' side: the requests Sales asked to price, before any operations file 
 | **Due Today** and **Overdue** | Asked for by today, or late. |
 | **Priced This Week** | Sent back to Sales this week. |
 | **To Price**, **Mine**, **Priced**, **All** | The views: what is waiting, yours, done, or everything. |
-| **Requested**, **Being Priced**, **Priced**, **Withdrawn** | Where each one stands. **Withdrawn** means Sales took it back, or the request was won or lost first. |
+| **Requested**, **Being Priced**, **Sent Back**, **Priced**, **Withdrawn** | Where each one stands. **Sent Back** means an approver wants its costing corrected. **Withdrawn** means Sales took it back, or the request was won or lost first. |
 
 ### Read a Request {#sales-costing-read needs="MOD-46 view"}
 
@@ -465,6 +472,19 @@ Operations' side: the requests Sales asked to price, before any operations file 
    with a note saying why. Containers on the request fill the per-container quantities.
 4. Press **Submit for Approval**. The costing goes to its approval chain; the sheet says whom it waits on.
 
+### Correct a Costing Sent Back {#sales-costing-correct needs="MOD-46 edit"}
+
+An approver who does not agree sends the costing back with a reason. It is a draft again, under the same
+number, and whoever submitted it is told.
+
+1. Open the costing. [Costing · Costing](/costing/costing) lists those to correct under **Sent Back**.
+2. Read the reason at the top of the sheet: who sent it back, when, and what to change.
+3. Correct the lines, then press **Submit for Approval** again.
+
+The reason leaves the top of the sheet once you submit. The **Trail** at the bottom keeps every return
+and its reason, even after the costing is approved. In an approval chain, whoever submits a costing does
+not approve it too, except the CEO, who is asked to confirm.
+
 ### Send It to Sales {#sales-costing-send needs="MOD-46 edit"}
 
 1. Open the costing, or find its row in **Costing Requests**.
@@ -478,6 +498,8 @@ Operations' side: the requests Sales asked to price, before any operations file 
 | Price at least one line on the costing before sending it to Sales. | The costing is empty. | Add the lines first. |
 | The costing must be approved before it goes to Sales. Sales quote only from an approved costing. | It is a draft, or still waiting for approval. | Submit it for approval and wait for the decision. |
 | This costing request is already settled. | It was priced or withdrawn. | Nothing: it is done. |
+| Sales withdrew this request on 26 Dec 2026. There is nothing left to price. | Sales no longer need this price. | Leave the costing as it is. If they ask again, you go on from it. |
+| Costing CST-2026-0051 replaced this one. Open that one to go on. | This costing was refused, and another was made for the same shipment since. | Open the one it names. |
 | Nothing to price | No request is waiting. | Nothing to do. |
 
 ```shot sales-leads

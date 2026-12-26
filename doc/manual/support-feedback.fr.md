@@ -121,8 +121,13 @@ Les tickets sont les vrais tickets de votre entreprise, dans LIVE comme dans TES
 | **Declined** (« Refusé ») | L'équipe Praxis ne le fera pas. La raison est dans le ticket | Oui : « Votre ticket n'est pas retenu » |
 
 La personne qui a ouvert le ticket est prévenue dans ses notifications ([Notifications](#gs-notifications)),
-et par e-mail ou sur son téléphone si elle l'a choisi. Chaque réponse de Praxis est annoncée de la même
-façon : « Praxis a répondu à votre ticket ». Appuyez sur la notification pour ouvrir le ticket.
+et sur son téléphone si elle l'a choisi. Chaque réponse de Praxis est annoncée de la même façon : « Praxis a
+répondu à votre ticket ». Appuyez sur la notification pour ouvrir le ticket.
+
+Une réponse, un ticket résolu et un ticket refusé lui sont aussi envoyés par e-mail, avec la réponse et un
+bouton qui ouvre le ticket. Le début du travail ne l'est pas. Pour ne plus recevoir ces e-mails, décochez
+**Email** (« E-mail ») pour Support Tickets (« Tickets de support ») dans
+[Notifications](/workspace/notifications?tab=preferences).
 
 [Vidéo : Praxis vous répond](video:mt2-support@02:24)
 

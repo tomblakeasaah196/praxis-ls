@@ -10871,6 +10871,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/mail/threads/:id/certified-copies/:copyId/retry": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/mail/threads/:id/certified-copies/:copyId/withdraw": {
       "auth": true,
       "rbac": true,
@@ -12696,6 +12702,12 @@
       "tier": "gated"
     },
     "POST /api/tenant/smartcomm/calls/:id/summary/discard": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/smartcomm/calls/:id/summary/later": {
       "auth": true,
       "rbac": true,
       "validated": false,

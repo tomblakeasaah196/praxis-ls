@@ -15,6 +15,7 @@
  */
 "use strict";
 const { rounding: { round, percentOf, sumOf } } = require("@praxis/shared");
+const { UNLOCK_DECISION } = require("./costing.events");
 
 const round2 = (n) => Math.round(n * 100) / 100;
 const num = (v) => Number(v || 0);
@@ -429,8 +430,45 @@ function approvalBoxes({ status, unlocked_at: unlockedAt = null, tasks = [], ste
   return open.length ? open : one(null);
 }
 
+/* ── Sent back by an approver ─────────────────────────────────────────────── */
+
+const RETURNABLE = new Set(["DRAFT", "REJECTED"]);
+const actedAt = (t) => new Date(t.acted_at || t.created_at || 0).getTime();
+const asReturn = (t) => ({ at: t.acted_at || t.created_at || null, by_name: t.acted_by_name || null, reason: t.note || null });
+/** What was decided on the costing itself, oldest first. Refusing to reopen an
+ *  approved costing is not a decision on it: it stays approved. */
+const decisionsOn = (tasks) => tasks
+  .filter((t) => (DECIDED.has(t.status) || t.status === "REJECTED") && t.decision_label !== UNLOCK_DECISION)
+  .sort((a, b) => actedAt(a) - actedAt(b));
+
+/**
+ * Every time an approver sent this costing back, oldest first: when, who, and
+ * the reason they gave. The Trail still says it once the costing is corrected
+ * and approved. `tasks` is repo.approvalTrail. Pure.
+ */
+const returnsOf = (tasks = []) => decisionsOn(tasks).filter((t) => t.status === "REJECTED").map(asReturn);
+
+/**
+ * The return its author has still to answer, or null: the costing is back in
+ * their hands and the last decision on it was a rejection. A costing refused
+ * before a rejection returned it to Draft keeps the status REJECTED, and may
+ * hold no decision to read. Pure.
+ */
+function sentBack({ status, updated_at: updatedAt = null } = {}, tasks = []) {
+  if (!RETURNABLE.has(status)) return null;
+  const last = decisionsOn(tasks).pop();
+  if (last && last.status === "REJECTED") return asReturn(last);
+  return status === "REJECTED" ? { at: updatedAt, by_name: null, reason: null } : null;
+}
+
+/** Who gave the last approval, for the Trail. Pure. */
+function approvedBy(tasks = []) {
+  const last = decisionsOn(tasks).filter((t) => t.status === "APPROVED").pop();
+  return (last && last.acted_by_name) || null;
+}
+
 module.exports = {
-  approvalBoxes, lastRun,
+  approvalBoxes, lastRun, returnsOf, sentBack, approvedBy,
   computeCosting, lineAmounts, lineTtc, summariseBudget, reconcile, toXaf,
   snapshotLines, diffLines, lineKey, planLineWrites, statusWords,
   NUDGE_STAGE, NUDGE_DAILY_LIMIT,

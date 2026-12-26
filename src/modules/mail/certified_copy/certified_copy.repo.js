@@ -75,7 +75,7 @@ const answers = (client, messageIds) =>
 /* ── The copies ───────────────────────────────────────────────────────────── */
 
 const COLUMNS = `email_certified_copy_id, verify_code, email_thread_id, message_ids, emails_total, subject, language,
-  status, failure, facts, artifact_hash, page_count, document_vault_id, issued_by, issued_by_name, issued_by_title,
+  status, failure, emails_done, facts, artifact_hash, page_count, document_vault_id, issued_by, issued_by_name, issued_by_title,
   issued_at, withdrawn_at, withdrawn_by, withdrawn_reason`;
 
 const insert = (client, row) =>
@@ -112,6 +112,27 @@ const markReady = (client, id, { facts, artifactHash, pageCount, docId }) =>
     [id, JSON.stringify(facts), artifactHash, pageCount, docId],
   ).then((r) => r.rows[0] || null);
 
+/** So many of its emails are read and checked: what the window waiting for it shows. */
+const markProgress = (client, id, done) =>
+  client.query(
+    "UPDATE email_certified_copy SET emails_done = $2 WHERE email_certified_copy_id = $1 AND status = 'PREPARING'",
+    [id, done],
+  );
+
+/**
+ * Back to the start, in the name of whoever asks now. Only from the state it
+ * was seen in: two people pressing Try Again start it once.
+ */
+const restart = (client, before, next) =>
+  client.query(
+    `UPDATE email_certified_copy
+        SET status = 'PREPARING', failure = NULL, emails_done = 0, issued_at = now(), message_ids = $4::uuid[],
+            emails_total = $5, issued_by = $6, issued_by_name = $7, issued_by_title = $8
+      WHERE email_certified_copy_id = $1 AND status = $2 AND date_trunc('milliseconds', issued_at) = $3 RETURNING ${COLUMNS}`,
+    [before.email_certified_copy_id, before.status, before.issued_at, next.message_ids,
+      next.emails_total, next.issued_by, next.issued_by_name, next.issued_by_title || null],
+  ).then((r) => r.rows[0] || null);
+
 const markFailed = (client, id, failure) =>
   client.query(
     `UPDATE email_certified_copy SET status = 'FAILED', failure = $2
@@ -139,5 +160,5 @@ const featureOn = (client, key) =>
 
 module.exports = {
   emailIds, emails, attachments, answers, insert, get, getInThread, listForThread, getByCode,
-  markReady, markFailed, withdraw, issuer, featureOn,
+  markReady, markFailed, markProgress, restart, withdraw, issuer, featureOn,
 };

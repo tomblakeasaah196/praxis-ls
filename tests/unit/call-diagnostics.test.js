@@ -87,6 +87,10 @@ function db({ runsToday = 0, overdue = { ring: 0, cap: 0 } } = {}) {
         runs.set(row.run_id, row);
         return { rows: [{ ...row }] };
       }
+      if (/WHERE status = 'RUNNING' AND started_at < /.test(sql)) {
+        const open = [...runs.values()].filter((r) => r.status === "RUNNING" && new Date(r.started_at) < new Date(params[0]));
+        return { rows: JSON.parse(JSON.stringify(open)) };
+      }
       if (/^SELECT \* FROM comms_call_diagnostic_run/.test(sql)) {
         const row = runs.get(params[0]);
         return { rows: row ? [JSON.parse(JSON.stringify(row))] : [] };
@@ -429,6 +433,61 @@ describe("the device's reports", () => {
     const run = await diag.startRun(live, live, { actor, env: "live", tenantMeta });
     await diag.roundtripJob({ withLiveDb: (fn) => fn(live), runId: run.run_id, userId: U1, enqueuedAt: Date.now() - 9000, tenantMeta });
     expect(step(live.runs.get(run.run_id), "worker")).toMatchObject({ status: "fail", code: "WORKER_SLOW" });
+  });
+});
+
+describe("PPL-13: a test whose page was closed", () => {
+  const MIN = 60 * 1000;
+  /** Started, its worker answered, two device steps done and two parts up; then the page is gone. */
+  async function left(live) {
+    const run = await diag.startRun(live, live, { actor, env: "live", tenantMeta });
+    await diag.roundtripJob({ withLiveDb: (fn) => fn(live), runId: run.run_id, userId: U1, enqueuedAt: Date.now(), tenantMeta });
+    await diag.ackSignal(live, { runId: run.run_id, actor, nonce: live.runs.get(run.run_id).signal_nonce });
+    for (const key of ["ring", "microphone"]) {
+      await diag.reportStep(live, { runId: run.run_id, actor, key, result: { status: "pass", ms: 100 } });
+    }
+    for (const index of [1, 2]) await diag.uploadPart(live, { runId: run.run_id, actor, index, file: { buffer: WEBM }, slug: "acme" });
+    storage.delete.mockClear();
+    return run.run_id;
+  }
+
+  test("is still running at 14 minutes", async () => {
+    const live = db();
+    const runId = await left(live);
+    expect((await diag.getRun(live, { runId, now: Date.now() + 14 * MIN })).status).toBe("RUNNING");
+    expect(storage.delete).not.toHaveBeenCalled();
+  });
+
+  test("reads Not finished after 15, whoever looks, with its audio deleted and what ran kept", async () => {
+    const live = db();
+    const runId = await left(live);
+    await diag.listRuns(live, { now: Date.now() + 16 * MIN });
+    // Closed in the table by a reader of the LIST: no longer open for anybody.
+    expect(live.runs.get(runId)).toMatchObject({ status: "WARN", finished_at: expect.any(String) });
+    expect(storage.delete).toHaveBeenCalledTimes(2);
+
+    const run = await diag.getRun(live, { runId, now: Date.now() + 17 * MIN });
+    expect(run.status).toBe("UNFINISHED");
+    expect(run.report).toContain("Result: UNFINISHED");
+    expect(statusOf(run)).toMatchObject({ worker: "pass", microphone: "pass", audio: "skipped", transcription: "skipped", cleanup: "pass" });
+    expect(step(run, "summary")).toMatchObject({ code: "NOT_FINISHED", cause: "The page was closed before this step." });
+    // Once: the next reader has nothing left to close.
+    expect(storage.delete).toHaveBeenCalledTimes(2);
+  });
+
+  test("takes nothing more from the page it was left on", async () => {
+    const live = db();
+    const runId = await left(live);
+    await diag.listRuns(live, { now: Date.now() + 16 * MIN });
+    await expect(diag.reportStep(live, { runId, actor, key: "audio", result: { status: "pass" } }))
+      .rejects.toMatchObject({ code: "DIAGNOSTICS_RUN_CLOSED" });
+  });
+
+  test("a run that ended by itself keeps its own verdict", async () => {
+    const live = db();
+    const runId = await runToPipeline(live);
+    await runPipeline(live, runId);
+    expect((await diag.getRun(live, { runId, now: Date.now() + 60 * MIN })).status).toBe("PASSED");
   });
 });
 

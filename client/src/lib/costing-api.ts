@@ -58,6 +58,9 @@ export type CostingLine = {
   client_heading_fr?: string | null;
   client_heading_en?: string | null;
 };
+/** One time an approver sent the costing back: who, when, and what to correct. */
+export type CostingReturn = { at: string | null; by_name: string | null; reason: string | null };
+
 /** The request a file-less sheet prices (costing.repo requestForCosting). */
 export type CostingRequestSource = {
   quote_request_id: string;
@@ -100,6 +103,15 @@ export type Costing = {
     total_ttc_xaf: number;
   };
   status: string;
+  /** Its author can change it: a draft, and one an approver sent back. */
+  correctable?: boolean;
+  /** Every time an approver sent it back, oldest first. Kept once it is approved. */
+  returns?: CostingReturn[];
+  /** The return still to answer; null once it is submitted again. */
+  sent_back?: CostingReturn | null;
+  approved_by_name?: string | null;
+  /** The same moment, on a row of the list. */
+  sent_back_at?: string | null;
   created_at?: string;
   exchange_rate_to_xaf?: number | string | null;
   /** §3.3 — worksheet notes + the named validator (legacy save.php parity). */
@@ -163,6 +175,8 @@ export type Costing = {
     status: "OPEN" | "IN_PROGRESS" | "PRICED" | "CANCELLED";
     due_at: string | null;
     priced_at: string | null;
+    cancelled_at?: string | null;
+    request_stage?: string | null;
   } | null;
   /** The file's equipment, one entry per container type with its count — the
    *  same rows marks & numbers is generated from. */
@@ -471,9 +485,10 @@ export const createCosting = (body: CostingInput) =>
 export type CostingAction =
   "SUBMIT_VALIDATION" | "SUBMIT_APPROVAL" | "APPROVE" | "REJECT";
 /** `proof` — the signer's fingerprint / face (useSigningProof); required to
- *  approve. Submitting is a hand-off and needs none. */
-export const setCostingStatus = (id: string, to: CostingAction, proof?: SigningProof | null) =>
-  tenant<Costing>(`/costings/${id}/status`, { method: "POST", body: { to, ...(proof ? { proof } : {}) } });
+ *  approve. Submitting is a hand-off and needs none. `reason` is required to
+ *  reject: the costing goes back to its author, who reads it. */
+export const setCostingStatus = (id: string, to: CostingAction, { proof, reason }: { proof?: SigningProof | null; reason?: string } = {}) =>
+  tenant<Costing>(`/costings/${id}/status`, { method: "POST", body: { to, ...(proof ? { proof } : {}), ...(reason ? { reason } : {}) } });
 
 /**
  * The unlock loop (10718) — the way out of APPROVED_LOCKED.

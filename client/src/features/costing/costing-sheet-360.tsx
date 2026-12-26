@@ -22,9 +22,10 @@
  * charge set lands, priced. Fix the quantities and the two rates nobody could
  * know. Submit for approval: it goes straight into the Costing approval chain
  * (E2E-02, owner 17/12/2026; there is no validator and no Validate step any
- * more), and the sheet says whom it waits on. If a carrier bills you three
- * weeks later, request an unlock, add the line, and the approver sees exactly
- * what moved.
+ * more), and the sheet says whom it waits on. If they send it back it is a
+ * draft again, with their reason on top: correct it and submit it again. If a
+ * carrier bills you three weeks later, request an unlock, add the line, and the
+ * approver sees exactly what moved.
  */
 import { AccessLink } from "@/components/ui/access-link";
 import * as React from "react";
@@ -57,6 +58,7 @@ import { ScreenError } from "@/components/connection/screen-error";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { DraftBanner } from "@/components/ui/draft-banner";
 import { useConfirm } from "@/components/ui/use-confirm";
+import { usePrompt } from "@/components/ui/use-prompt";
 import { useToast } from "@/components/ui/toast";
 import { DocButton } from "@/components/doc-button";
 import { ShipmentDetailsPanel } from "@/features/operations/shipment-details";
@@ -65,7 +67,7 @@ import { useDecimalsOf } from "@/lib/use-base-currency";
 import { leaveQuestion, useLeaveGuard } from "@/lib/use-leave-guard";
 import { useResource, useList, errMsg } from "@/lib/use-resource";
 import { chargeRefusal } from "@/lib/charge-refusal";
-import { money, dateFmt } from "@/lib/format";
+import { money, dateFmt, dateTimeFmt } from "@/lib/format";
 import { currentLocale, tr, trc, tv } from "@/lib/i18n";
 import { readerName } from "@/lib/dict-label";
 import { currencies as ccyLib } from "@shared";
@@ -81,14 +83,15 @@ import {
   fromSaved,
   fromSuggestion,
   convertLines,
-  statusLabel,
+  stateLabel,
+  stateTone,
   toPayload,
   waitingWords,
   withVatDefault,
   type LineDraft,
 } from "./costing-model";
 import { SuggestDialog } from "./costing-suggest";
-import { sendCostingToSales } from "@/lib/costing-request-api";
+import { sendCostingToSales, stoppedWords } from "@/lib/costing-request-api";
 import { CreateQuotationButton } from "./create-quotation";
 import { useCan, useCanMove } from "@/lib/route-access";
 import { transitionActions } from "@praxis/shared";
@@ -190,6 +193,58 @@ function AmendmentBlock({
   );
 }
 
+/* ── Sent back by an approver ──────────────────────────────────────────────── */
+
+/** Why it came back, on top of the sheet until it is submitted again. */
+function SentBackNote({ back, mine }: { back: api.CostingReturn; mine: boolean }) {
+  return (
+    <Callout
+      tone="warn"
+      title={
+        back.by_name
+          ? tv("{{name}} sent this costing back", { name: back.by_name })
+          : tr("An approver sent this costing back")
+      }
+    >
+      {back.reason && <span className="block whitespace-pre-wrap break-words py-1">{back.reason}</span>}
+      <span className="block text-muted-foreground">
+        {back.at && <span className="num">{`${dateTimeFmt(back.at)} · `}</span>}
+        {mine
+          ? tr("Correct it, then submit it for approval again.")
+          : tr("It is being corrected, then it goes for approval again.")}
+      </span>
+    </Callout>
+  );
+}
+
+type Step = { key: string; label: string; who: string | null; at: string; reason?: string | null };
+
+/** What was decided on the sheet, in order: a rejection stays in it, with its
+ *  reason, after the costing is corrected and approved. */
+function Trail({ steps, waiting }: { steps: Step[]; waiting: string | null }) {
+  return (
+    <Panel title={tr("Trail")}>
+      {steps.length > 0 && (
+        <dl className="space-y-2 text-sm">
+          {steps.map((s) => (
+            <div key={s.key} className="flex flex-wrap justify-between gap-x-2">
+              <dt className="micro">{s.label}</dt>
+              <dd className="text-right">
+                {s.who}
+                <span className="micro block">{dateTimeFmt(s.at)}</span>
+              </dd>
+              {s.reason && (
+                <dd className="mt-1 w-full whitespace-pre-wrap break-words border-l-2 pl-2 text-foreground">{s.reason}</dd>
+              )}
+            </div>
+          ))}
+        </dl>
+      )}
+      {waiting && <p className={steps.length > 0 ? "micro mt-2" : "micro"}>{waiting}</p>}
+    </Panel>
+  );
+}
+
 /* ── The body ──────────────────────────────────────────────────────────────── */
 
 /** A long costing is document-sized; the shared cap would drop its rescue copy. */
@@ -228,6 +283,7 @@ export function CostingSheet360({
   }>("/costings/validators");
 
   const [confirm, confirmUi] = useConfirm();
+  const [askReason, reasonUi] = usePrompt();
   const [confirmSign, signUi] = useSigningProof();
   const toast = useToast();
   const decimalsOf = useDecimalsOf();
@@ -260,7 +316,9 @@ export function CostingSheet360({
   const [askFamily, askFamilyDialog] = useNewFamily();
   const [announce, announcer] = useAnnouncer();
 
-  const editable = c?.status === "DRAFT" && can("edit");
+  // A draft, which is where an approver who sends it back returns it.
+  const correctable = c?.correctable ?? c?.status === "DRAFT";
+  const editable = correctable && can("edit");
 
   React.useEffect(() => {
     if (!c) return;
@@ -338,7 +396,7 @@ export function CostingSheet360({
     }
   }
 
-  async function transition(to: api.CostingAction, label: string) {
+  async function transition(to: api.CostingAction, label: string, reason?: string) {
     // Approving is a signature: the signer's fingerprint or face first (the OS
     // prompt is the confirmation, no dialog of ours). Submitting is a hand-off.
     let proof: SigningProof | null = null;
@@ -352,7 +410,7 @@ export function CostingSheet360({
     setPending(to);
     setError(null);
     try {
-      await api.setCostingStatus(id, to, proof);
+      await api.setCostingStatus(id, to, { proof, reason });
       toast.success(label);
       refresh();
     } catch (err) {
@@ -360,6 +418,19 @@ export function CostingSheet360({
     } finally {
       setPending(null);
     }
+  }
+
+  /** Send it back to its author, who corrects it from the reason given here. */
+  async function reject() {
+    const reason = await askReason({
+      title: tr("Reject this costing?"),
+      description: tr("It goes back to the person who prepared it. They read your reason, correct it and submit it again."),
+      label: tr("Reason"),
+      multiline: true,
+      validate: (v) => (v.trim().length >= 3 ? null : tr("Say what to correct.")),
+      confirmLabel: tr("Reject Costing"),
+    });
+    if (reason) await transition("REJECT", tr("Sent back with your reason."), reason);
   }
 
   /** Run one slow action with its own busy sign and its error on the sheet. */
@@ -517,6 +588,7 @@ export function CostingSheet360({
   const request = !file ? c.request || null : null;
   const canSuggest = Boolean(c.dossier_id || request?.service_type_id);
   const ask = c.costing_request || null;
+  const stopped = file ? null : stoppedWords(ask);
   // E2E-02 (owner, 17/12/2026): Send to Sales and Create Quotation appear only
   // once the costing is APPROVED, never while it waits.
   const approved = APPROVED.has(c.status);
@@ -540,6 +612,16 @@ export function CostingSheet360({
   const totals = (!(editable && lines) && c.totals) || computeTotals(lines || [], decimalsOf(ccy));
 
   const existingKeys = new Set((lines || []).map(lineKey));
+
+  // An older sheet still says who validated it; there is no such step any more.
+  const steps: Step[] = [
+    { key: "validated", label: tr("Validated"), who: personName(c.validated_by), at: c.validated_at },
+    ...(c.returns || []).map((r, i) => ({ key: `returned-${i}`, label: tr("Sent Back"), who: r.by_name, at: r.at, reason: r.reason })),
+    { key: "approved", label: tr("Approved"), who: c.approved_by_name || personName(c.approver_id), at: c.approved_at },
+  ]
+    .filter((s): s is Step => Boolean(s.at))
+    .sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
+  const waits = c.status === "SUBMITTED_FOR_APPROVAL" || c.status === "SUBMITTED_FOR_VALIDATION";
 
   const actions = (
     <div className="flex flex-wrap items-center gap-2">
@@ -632,17 +714,7 @@ export function CostingSheet360({
           variant="outline"
           loading={pending === "REJECT"}
           disabled={busy && pending !== "REJECT"}
-          onClick={async () => {
-            const ok = await confirm({
-              title: tr("Reject this costing?"),
-              body: tr(
-                "It goes back to the author, who can correct and resubmit it.",
-              ),
-              confirmLabel: tr("Reject Costing"),
-              destructive: true,
-            });
-            if (ok) await transition("REJECT", tr("Costing rejected"));
-          }}
+          onClick={() => void reject()}
         >
           {tr("Reject")}
         </Button>
@@ -707,6 +779,10 @@ export function CostingSheet360({
       )}
 
       {error && <ScreenError message={error} what={tr("This action")} />}
+
+      {c.sent_back && <SentBackNote back={c.sent_back} mine={editable} />}
+      {/* Nobody is waiting for this price any more: say so before more work goes in. */}
+      {stopped && <Callout tone="info">{stopped}</Callout>}
 
       {/* E2E-02: whom it waits on, and where that decision is taken. */}
       {c.status === "SUBMITTED_FOR_APPROVAL" && (
@@ -1014,37 +1090,10 @@ export function CostingSheet360({
             </div>
           </Panel>
 
-          <Panel title={tr("Trail")}>
-            <dl className="space-y-1.5 text-sm">
-              {c.validated_at && (
-                <div className="flex justify-between gap-2">
-                  <dt className="micro">{tr("Validated")}</dt>
-                  <dd className="text-right">
-                    {personName(c.validated_by)}
-                    <span className="micro block">
-                      {dateFmt(c.validated_at)}
-                    </span>
-                  </dd>
-                </div>
-              )}
-              {c.approved_at && (
-                <div className="flex justify-between gap-2">
-                  <dt className="micro">{tr("Approved")}</dt>
-                  <dd className="text-right">
-                    {personName(c.approver_id)}
-                    <span className="micro block">
-                      {dateFmt(c.approved_at)}
-                    </span>
-                  </dd>
-                </div>
-              )}
-              {!c.validated_at && !c.approved_at && (
-                <p className="micro">
-                  {c.status === "DRAFT" ? tr("Not yet submitted.") : waitingWords(approval)}
-                </p>
-              )}
-            </dl>
-          </Panel>
+          <Trail
+            steps={steps}
+            waiting={waits ? waitingWords(approval) : steps.length ? null : tr("Not yet submitted.")}
+          />
         </div>
       </div>
 
@@ -1089,6 +1138,7 @@ export function CostingSheet360({
       )}
 
       {confirmUi}
+      {reasonUi}
       {signUi}
     </div>
   );
@@ -1115,7 +1165,7 @@ export function CostingSheet360({
         titleClassName="num"
         pills={
           <>
-            <Pill tone={tone(c.status)}>{statusLabel(c.status)}</Pill>
+            <Pill tone={stateTone(c, tone)}>{stateLabel(c)}</Pill>
             {ccy !== "XAF" && <Pill tone="orange">{ccy}</Pill>}
           </>
         }

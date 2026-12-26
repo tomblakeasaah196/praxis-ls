@@ -30,6 +30,7 @@ import { useNavigate } from "react-router-dom";
 import { tn, tr, trc, tv } from "@/lib/i18n";
 import { Dialog } from "@/components/ui/dialog";
 import { Avatar } from "@/components/ui/avatar";
+import { PhotoButton } from "@/components/ui/photo-button";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
 import { ErrorState, Spinner } from "@/components/ui/states";
@@ -277,11 +278,13 @@ export function PersonCardDialog({
       <div className="space-y-5" data-testid="person-card">
         <div className="flex flex-col items-center gap-2 text-center">
           <span className="relative">
-            <Avatar
-              name={name}
-              src={shown.avatar_ref}
-              className="h-32 w-32 bg-primary text-3xl text-primary-foreground ring-4 ring-card shadow-sm"
-            />
+            <PhotoButton name={name} src={shown.avatar_ref}>
+              <Avatar
+                name={name}
+                src={shown.avatar_ref}
+                className="h-32 w-32 bg-primary text-3xl text-primary-foreground ring-4 ring-card shadow-sm"
+              />
+            </PhotoButton>
             {presence && (
               <span
                 aria-hidden

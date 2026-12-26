@@ -8,6 +8,7 @@
 "use strict";
 
 const { identityPrefix } = require("../../../shared/db/identity-schema");
+const { sentBackAtSql } = require("../costing/sent-back.sql");
 
 /**
  * The containers the request asks for (15610, E2E-18), as Operations read
@@ -31,7 +32,8 @@ const COLUMNS = `cr.*,
   ${CONTAINERS_TEXT},
   st.name_en AS service_name_en, st.name_fr AS service_name_fr,
   l.company_name, l.client_id,
-  c.doc_number AS costing_doc_number, c.status AS costing_status`;
+  c.doc_number AS costing_doc_number, c.status AS costing_status,
+  ${sentBackAtSql("c")} AS costing_sent_back_at`;
 
 const FROM = `costing_request cr
   JOIN quote_request qr ON qr.quote_request_id = cr.quote_request_id

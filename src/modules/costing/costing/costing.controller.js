@@ -46,7 +46,7 @@ module.exports = {
   // header); the transition then checks it against the sheet as it stands.
   setStatus: asyncHandler(async (req, res) => {
     const proof = await signingProof.fromRequest(req);
-    res.json({ data: await req.tenantDb((c) => service.setStatus(c, { id: req.params.id, to: req.body.to, actor: actor(req), proof })) });
+    res.json({ data: await req.tenantDb((c) => service.setStatus(c, { id: req.params.id, to: req.body.to, reason: req.body.reason, actor: actor(req), proof })) });
   }),
   unlock: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.unlockTransition(c, { id: req.params.id, action: req.body.action, reason: req.body.reason, actor: actor(req) })) })),
 };

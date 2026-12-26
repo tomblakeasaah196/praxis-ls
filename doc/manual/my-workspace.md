@@ -2217,7 +2217,7 @@ number beside **Inbox** is how many you have not read yet.
 | **All** and **Unread** | Show every notification, or only the ones you have not read |
 | **Search** | Finds words in a notification's title, its message or the event it is about |
 | **Priority** | **All Priorities**, **High** or **Normal** |
-| **Category** | **All Categories**, or one kind: Security, Approvals, Costing & Cash, Mail & Messages, Client activity, Finance, Operations, Files & Deadlines, Tasks, Notes & Activity, Mentions in Notes, Sales & CRM, Compliance or System |
+| **Category** | **All Categories**, or one kind: Security, Approvals, Costing & Cash, Mail & Messages, Support Tickets, Client activity, Finance, Operations, Files & Deadlines, Tasks, Notes & Activity, Mentions in Notes, Sales & CRM, Compliance or System |
 | **From** and **To** | Only notifications that arrived between these two days, `01/12/2026` |
 
 The list:
@@ -2294,7 +2294,7 @@ quietly. These settings are yours alone: they change nothing for anyone else.
    | Column | What a ticked box does |
    |---|---|
    | **In-app** | The notification arrives in the bell and on this page |
-   | **Email** | It is also sent to your email. Ticked from the start for Approvals, Client activity, Files & Deadlines, Tasks and Mentions in Notes only, because somebody is waiting on you or work is late |
+   | **Email** | It is also sent to your email. Ticked from the start for Approvals, Support Tickets, Client activity, Files & Deadlines, Tasks and Mentions in Notes only, because somebody is waiting on you, you are waiting for an answer, or work is late |
    | **Interrupt** | It plays a sound, keeps its banner on screen until you deal with it, and vibrates a phone. A **High** notification interrupts whatever this box says |
 
 5. Press **Save Preferences**. **Preferences saved.** shows beside it. Press **Discard** instead to put
