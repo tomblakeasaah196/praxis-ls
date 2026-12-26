@@ -34,6 +34,7 @@ const { getSetting } = require("../../../shared/config/settings");
 const { atomically } = require("../../../shared/db/tx");
 const { kit } = require("../../../shared/notifications/mail/format");
 const { todayOf, timezoneOf } = require("../../dashboard/workspace/workspace.time");
+const { bestEffort } = require("../../hr/attendance/attendance.best-effort");
 const notificationRepo = require("../../notification/notification.repo");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
@@ -208,7 +209,9 @@ async function tell(client, { ctx = {}, now = new Date() } = {}) {
   let failed = 0;
   for (const row of (await repo.openFiles(client)).filter(rules.appliesTo)) {
     try {
-      seen.push(await look(client, row, today));
+      // On its own savepoint: where the whole run is one transaction, a query that
+      // fails on this file would otherwise refuse every query after it.
+      seen.push(await bestEffort(client, "extra_charge_look", () => look(client, row, today)));
     } catch (err) {
       // One file that cannot be priced does not keep the others from being told.
       failed += 1;

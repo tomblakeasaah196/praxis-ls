@@ -386,6 +386,42 @@ d("extra charges on a sea import (15870)", () => {
         expect((await service.estimateFile(c, id)).plan).toMatchObject({ leave_on: day(6), return_days: 4 });
       });
 
+      it("on the first morning, puts every file already late in one message, and one that fails stops nobody", async () => {
+        const { geo_place_id: abroad } = await one("SELECT geo_place_id FROM geo_place WHERE kind = 'SEAPORT' AND country NOT IN ('CM') LIMIT 1", []);
+        const late = [];
+        for (let i = 0; i < 4; i += 1) {
+          const id = await openFile({ owner_ops_id: person.ops, ref: "XC-LATE-" + i + "-" + crypto.randomUUID() });
+          await addBoxes(id, 1);
+          late.push(id);
+        }
+        // A port with no rates at all is refused, and a query fails on the next one.
+        // Both refs come first, so whatever they break would reach the four others.
+        const noRates = await openFile({ owner_ops_id: person.ops, pod_place_id: abroad, ref: "XC-A-" + crypto.randomUUID() });
+        const broken = await openFile({ owner_ops_id: person.ops, ref: "XC-B-" + crypto.randomUUID() });
+        for (const id of [noRates, broken]) await addBoxes(id, 1);
+        await expect(service.estimateFile(c, noRates)).rejects.toMatchObject({ code: "NO_LINE_RATES" });
+        const estimateFile = service.estimateFile;
+        const priced = jest.spyOn(service, "estimateFile").mockImplementation((client, id, ...rest) =>
+          (id === broken ? client.query("SELECT 1/0") : estimateFile(client, id, ...rest)));
+
+        const out = await warnings.tell(c);
+        expect(out.failed).toBeGreaterThanOrEqual(2);
+        for (const who of ["ops", "boss"]) {
+          const mine = sent.mock.calls.map(([, n]) => n).filter((n) => n.userId === person[who]);
+          expect(mine).toHaveLength(1);
+          expect(mine[0]).toMatchObject({ eventTypeKey: "extra_charges.started" });
+          for (let i = 0; i < 4; i += 1) expect(JSON.stringify(mine[0].about.items)).toContain("XC-LATE-" + i);
+        }
+        for (const id of late) expect(await told(id)).toEqual({ told_step: "PAID" });
+        // Those that failed are not marked: they are looked at again tomorrow.
+        expect([await told(noRates), await told(broken)]).toEqual([undefined, undefined]);
+
+        sent.mockClear();
+        await warnings.tell(c);
+        expect(sent.mock.calls.filter(([, n]) => Object.values(person).includes(n.userId))).toEqual([]);
+        priced.mockRestore();
+      });
+
       it("says nothing of a file that is closed", async () => {
         const id = await openFile({ owner_ops_id: person.ops, status: "COMPLETED" });
         const { ref } = await one("SELECT ref FROM dossier WHERE dossier_id = $1", [id]);
