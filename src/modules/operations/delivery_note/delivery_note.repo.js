@@ -289,6 +289,65 @@ async function capturesContainers(client, dossierId) {
   return rows[0] ? rows[0].captures_containers === true : false;
 }
 
+/** What the file's service is: whether its containers come through a port decides
+ *  what issuing a note says about them. */
+async function serviceOf(client, dossierId) {
+  const { rows } = await client.query(
+    `SELECT st.captures_containers, st.transport_mode, st.territory
+       FROM dossier_visible d JOIN service_type st ON st.service_type_id = d.service_type_id WHERE d.dossier_id = $1`,
+    [dossierId],
+  );
+  return rows[0] || null;
+}
+
+/**
+ * The containers of a note left the port on this day (15871).
+ *
+ * A box that has a day already keeps it: a person wrote it, or another note did.
+ * A box unloaded after that day, or back before it, is not touched either, so a
+ * wrong date on a note never puts a box's own dates out of order. The note keeps
+ * the day it gave, for `backInPort`, and for a line whose boxes have no number
+ * and so nowhere else to hold one. Returns how many boxes it gave a day.
+ */
+async function leftPort(client, { noteId, on }) {
+  const { rows } = await client.query(
+    `WITH filled AS (
+       UPDATE dossier_container_unit u SET out_of_port_on = $2, updated_at = now()
+         FROM delivery_note_container c
+        WHERE c.delivery_note_id = $1 AND u.dossier_container_unit_id = c.dossier_container_unit_id
+          AND u.out_of_port_on IS NULL
+          AND (u.discharged_on IS NULL OR u.discharged_on <= $2)
+          AND (u.returned_on IS NULL OR u.returned_on >= $2)
+       RETURNING u.dossier_container_unit_id AS id
+     )
+     UPDATE delivery_note_container c SET left_port_on = $2
+      WHERE c.delivery_note_id = $1
+        AND (c.dossier_container_line_id IS NOT NULL OR c.dossier_container_unit_id IN (SELECT id FROM filled))
+     RETURNING c.qty`,
+    [noteId, on],
+  );
+  return rows.reduce((n, r) => n + Number(r.qty), 0);
+}
+
+/**
+ * A cancelled note takes back the day it gave, and nobody else's: not one that
+ * was corrected since, and not that of a box another live note still carries.
+ */
+async function backInPort(client, noteId) {
+  const { rowCount } = await client.query(
+    `UPDATE dossier_container_unit u SET out_of_port_on = NULL, updated_at = now()
+       FROM delivery_note_container c
+      WHERE c.delivery_note_id = $1 AND u.dossier_container_unit_id = c.dossier_container_unit_id
+        AND c.left_port_on = u.out_of_port_on AND u.returned_on IS NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM delivery_note_container o JOIN delivery_note n ON n.delivery_note_id = o.delivery_note_id
+           WHERE o.dossier_container_unit_id = u.dossier_container_unit_id AND o.delivery_note_id <> $1
+             AND n.status IN ('ISSUED', 'DELIVERED'))`,
+    [noteId],
+  );
+  return rowCount;
+}
+
 /** Whether a note of this file is still a draft, or still on the road. */
 async function undelivered(client, dossierId) {
   const { rows } = await client.query(
@@ -547,7 +606,7 @@ module.exports = {
   insertDN, getDN, lockDN, getFull, update, listPaged, statusCounts,
   insertLine, listLines, deleteLines,
   insertContainer, listContainers, deleteContainers,
-  containersForDossier, progressForDossier, capturesContainers, undelivered, deliveredUnits, sequenceOnDossier,
+  containersForDossier, progressForDossier, capturesContainers, serviceOf, leftPort, backInPort, undelivered, deliveredUnits, sequenceOnDossier,
   unitsOnDossier, linesOnDossier,
   dossierBrief, dossierForPrefill,
 };

@@ -16,40 +16,52 @@
 import * as React from "react";
 import * as api from "@/lib/mail-api";
 
-let cached: Promise<boolean> | null = null;
+type MailAi = { on: boolean; autoSummary: boolean };
 
-function load(): Promise<boolean> {
+const OFF: MailAi = { on: false, autoSummary: false };
+let cached: Promise<MailAi> | null = null;
+
+function load(): Promise<MailAi> {
   if (!cached) {
-    let pending: Promise<boolean>;
+    let pending: Promise<MailAi>;
     try {
-      pending = api.mailCapabilities().then((c) => c?.mail_ai === true);
+      pending = api.mailCapabilities().then((c) => ({
+        on: c?.mail_ai === true,
+        // The company's own switch (MLB-06): on until somebody turned it off.
+        autoSummary: c?.mail_auto_summary !== false,
+      }));
     } catch {
-      pending = Promise.resolve(false);
+      pending = Promise.resolve(OFF);
     }
     cached = pending.catch(() => {
       // Not remembered: a failed read is asked again on the next mount.
       cached = null;
-      return false;
+      return OFF;
     });
   }
   return cached;
 }
 
-export function useMailAi(): boolean {
-  const [on, setOn] = React.useState(false);
+function useAnswer(): MailAi {
+  const [answer, setAnswer] = React.useState<MailAi>(OFF);
   React.useEffect(() => {
     let live = true;
     void load().then((v) => {
-      if (live) setOn(v);
+      if (live) setAnswer(v);
     });
     return () => {
       live = false;
     };
   }, []);
-  return on;
+  return answer;
 }
 
-/** Tests only: forget the answer so the next mount asks again. */
-export function resetMailAiForTests() {
+export const useMailAi = (): boolean => useAnswer().on;
+
+/** Does a long conversation open with its summary, without anybody asking (MLB-06)? */
+export const useAutoSummary = (): boolean => useAnswer().autoSummary;
+
+/** The switch was just changed on this page: the next mount asks again. */
+export function forgetMailAi() {
   cached = null;
 }

@@ -241,13 +241,13 @@ async function placeValues(client, q, route) {
 
 /**
  * The file fields nobody can know before a quote (E2E-22): arrival dates, the
- * bill of lading or air waybill, the vessel or flight, the declaration number
- * and the marks. Request Costing does not ask for them; the file asks once it
+ * bill of lading or air waybill, the vessel or flight, the declaration number,
+ * the marks and the Free Time agreed. Request Costing does not ask for them; the file asks once it
  * exists. A field the company marked required is still asked, because Request
  * Costing refuses to send without it.
  */
 const FILE_STAGE_ROLES = new Set(["ARRIVAL_DATE", "TRANSPORT_REF", "CUSTOMS_REF", "CONVEYANCE", "CARGO_MARKS"]);
-const FILE_STAGE_KEYS = new Set(["eta", "ata", "bl_number", "mawb", "hawb", "declaration_no", "vessel_name", "voyage_no", "flight_no", "marks_numbers"]);
+const FILE_STAGE_KEYS = new Set(["eta", "ata", "bl_number", "mawb", "hawb", "declaration_no", "vessel_name", "voyage_no", "flight_no", "marks_numbers", "free_time_port_days", "free_time_empty_days"]);
 const isFileStage = (f) =>
   !f.is_required && (FILE_STAGE_ROLES.has(String(f.facet_role || "").toUpperCase()) || FILE_STAGE_KEYS.has(f.key));
 

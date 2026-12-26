@@ -40,6 +40,7 @@ import { useResource } from "@/lib/use-resource";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { DossierDocuments, Fact } from "./components";
 import { PaperCallouts, PaperPills, SentPanel } from "./paper-approval";
+import { PaperSignatures } from "./paper-signatures";
 import { directionLabel, paperHint, paperTitle, paperWord, partyLabel, regimeLabel, type NamedPaper } from "./paper-words";
 import { ShipmentDetailsPanel } from "./shipment-details";
 import { OrderActions } from "./transit-order-actions";
@@ -321,6 +322,7 @@ export function TransitOrder360({
       )}
 
       <PaperCallouts paper={data} blockers={data.issue_blockers || []} onComplete={can("edit") ? () => setEditing(true) : undefined} />
+      <PaperSignatures order={data} />
       {data.status === "CANCELLED" && data.cancel_reason ? (
         <Callout tone="bad" title={tr("Cancelled.")}>
           {data.cancel_reason}

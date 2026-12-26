@@ -401,6 +401,7 @@ const SPECIALS: Record<string, SpecialText> = {
   "quotation.accepted_on_link": { text: "A client accepted a quotation from its link", kind: "approve" },
   "quotation.created_from_costing": { text: "You created a quotation from a costing", kind: "create" },
   "quotation.declined_by_client": { text: "A client declined a quotation", kind: "reject" },
+  "transit_order.refused": { text: "A client declined to sign a transit order", kind: "reject" },
   "quotation.shipment_answers": { text: "A client answered the shipment questions on a quotation", kind: "update" },
   "dossier.in_charge": { text: "You put somebody in charge of an operations file", kind: "update" },
   "dossier.shipment_start": { text: "The client's shipment answers were put on an operations file", kind: "update" },
@@ -584,6 +585,8 @@ const SPECIALS: Record<string, SpecialText> = {
   "login.updated": { text: "You changed the login screen", kind: "update" },
   "pwa.updated": { text: "You changed the App & PWA settings", kind: "update" },
   "extra_charge_rates.updated": { text: "You changed the extra-charge rates", kind: "update" },
+  "dossier.extra_charges_saved": { text: "You changed the extra charges of an operations file", kind: "update" },
+  "dossier.containers_left_port": { text: "A delivery note recorded its containers as out of the port", kind: "update" },
   "portal.invite_defaults_changed": { text: "You changed the portal invitation settings", kind: "update" },
   // The word of the button that was pressed ("Decline", "Send Back", "End
   // Access"), and the thing by the name its screen gives it (26/12/2026).

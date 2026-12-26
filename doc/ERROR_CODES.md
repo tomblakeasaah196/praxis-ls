@@ -671,6 +671,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_FIELD_SET` | — | — |
 | `NO_FILE` | 400 | — |
 | `NO_FINGERPRINT` | 422 | — |
+| `NO_FREE_TIME_FIELD` | — | — |
 | `NO_FX_RATE` | 422 | — |
 | `NO_ITEMS` | 422 | — |
 | `NO_JOURNAL` | 422 | — |
@@ -763,7 +764,9 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PAPER_AWAITING_APPROVAL` | 409, 422 | — |
 | `PAPER_NOT_APPROVED` | 422 | — |
 | `PAPER_NOT_AWAITING` | 409 | — |
+| `PAPER_NOT_LOCKED` | 422 | — |
 | `PAPER_NOT_SIGNED_BY_US` | 422 | — |
+| `PAPER_SIGNED` | 422 | — |
 | `PAPER_SIGNING_UNAVAILABLE` | 422 | — |
 | `PARENT_POSTABLE` | 422 | — |
 | `PARTICIPANT_FORBIDDEN` | 403 | — |
@@ -1093,6 +1096,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `UNKNOWN_CONTAINER_TYPE` | 422 | — |
 | `UNKNOWN_DECLINE_REASON` | 422 | — |
 | `UNKNOWN_DEPARTMENT` | 422 | — |
+| `UNKNOWN_DESTINATION` | 422 | — |
 | `UNKNOWN_DOC` | 404 | — |
 | `UNKNOWN_DOCUMENT_TYPE` | 422 | — |
 | `UNKNOWN_DOC_TYPE` | 422 | — |

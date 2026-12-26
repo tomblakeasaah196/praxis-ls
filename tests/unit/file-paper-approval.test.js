@@ -131,15 +131,23 @@ describe.each(PAPERS)("%s", (name, paper) => {
     await expect(service.withdrawApproval(client(), { id: ID, actor: ACTOR })).rejects.toMatchObject({ code: "PAPER_NOT_AWAITING" });
   });
 
-  test("a change after approval asks for approval again", async () => {
+  // A transit order is locked once approved (26/12/2026) and opened again with a
+  // reason: transit-order-unlock.test.js. A delivery note still changes freely.
+  test("a change after approval asks for approval again, or is refused", async () => {
     row.approval_state = "APPROVED";
-    await service.update(client(), { id: ID, patch: paper.change, actor: ACTOR });
+    const change = service.update(client(), { id: ID, patch: paper.change, actor: ACTOR });
+    if (service.unlock) {
+      await expect(change).rejects.toMatchObject({ code: "LOCKED" });
+      expect(row.approval_state).toBe("APPROVED");
+      return;
+    }
+    await change;
     expect(row.approval_state).toBeNull();
   });
 
   test("saving nothing keeps the approval", async () => {
     row.approval_state = "APPROVED";
-    await service.update(client(), { id: ID, patch: {}, actor: ACTOR });
+    await service.update(client(), { id: ID, patch: {}, actor: ACTOR }).catch((e) => expect(e.code).toBe("LOCKED"));
     expect(row.approval_state).toBe("APPROVED");
   });
 
