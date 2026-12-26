@@ -62,8 +62,8 @@ describe("the order chosen for a folder", () => {
   test("arranging Sent keeps how the Inbox was; null clears both", async () => {
     const c = store({ INBOX: { sort: "from", dir: "asc" } });
     expect(await preferences.setMail(c, { userId: "u1", arrange: { SENT: { sort: "to", dir: "asc" } } }))
-      .toEqual({ arrange: { INBOX: { sort: "from", dir: "asc" }, SENT: { sort: "to", dir: "asc" } } });
-    expect(await preferences.setMail(c, { userId: "u1", arrange: null })).toEqual({ arrange: null });
+      .toEqual({ arrange: { INBOX: { sort: "from", dir: "asc" }, SENT: { sort: "to", dir: "asc" } }, folded: null });
+    expect(await preferences.setMail(c, { userId: "u1", arrange: null })).toEqual({ arrange: null, folded: null });
   });
 
   test("a word the list does not know is refused", () => {
