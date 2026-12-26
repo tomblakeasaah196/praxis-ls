@@ -166,7 +166,7 @@ const TEMPLATES = {
    * to somebody who brings the receipts back (cash-document.js).
    */
   CASH_REQUEST: {
-    docType: "CASH_REQUEST", title: { fr: "Demande de fonds", en: "Cash request" }, module: "costing/cash_request",
+    docType: "CASH_REQUEST", title: { fr: "Demande de décaissement", en: "Cash request" }, module: "costing/cash_request",
     fields: ["budget columns", "who asked", "payments", "seals", "justification marks", "VAT totals"],
     build: cashDocument.cashRequest, sampleData: cashDocument.requestSample,
   },
@@ -188,7 +188,7 @@ const TEMPLATES = {
   /** What a file was budgeted, what it really cost and why (MOD-76, Q19; reconciliation-document.js). */
   RECONCILIATION_STATEMENT: {
     docType: "RECONCILIATION_STATEMENT",
-    title: { fr: "État de rapprochement budgétaire", en: "Budget reconciliation statement" },
+    title: { fr: "Rapprochement du dossier", en: "Budget reconciliation statement" },
     module: "costing/dossier_reconciliation",
     fields: ["variance reasons", "proof list per line", "prepared/settled signatures"],
     build: reconciliationDocument.statement, sampleData: reconciliationDocument.sampleData,
@@ -278,7 +278,7 @@ const TEMPLATES = {
   },
 
   WORK_ORDER: {
-    docType: "WORK_ORDER", title: { fr: "Ordre de travail", en: "Work order" }, module: "fleet/work-orders", fields: ["parts & labour"],
+    docType: "WORK_ORDER", title: { fr: "Ordre de réparation", en: "Work order" }, module: "fleet/work-orders", fields: ["parts & labour"],
     build: fleetDocument.workOrder, sampleData: fleetDocument.workSample,
   },
 
@@ -294,7 +294,7 @@ const TEMPLATES = {
 
   /** The letter to a bank naming who may sign on an account (meeting 5, 21/09/2026). */
   BANK_AUTHORISATION: {
-    docType: "BANK_AUTHORISATION", title: { fr: "Lettre d'autorisation de signature", en: "Signatory authorisation letter" }, module: "master/treasury_account", fields: ["signatories", "account"],
+    docType: "BANK_AUTHORISATION", title: { fr: "Lettre d'habilitation des signataires", en: "Signatory authorisation letter" }, module: "master/treasury_account", fields: ["signatories", "account"],
     build: letterDocument.authorisation, sampleData: letterDocument.authorisationSample,
   },
 

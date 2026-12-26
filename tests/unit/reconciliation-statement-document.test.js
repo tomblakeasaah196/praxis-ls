@@ -137,7 +137,7 @@ describe("prepared / settled (Q6)", () => {
 describe("one language per document", () => {
   test("a French statement does not carry English labels", () => {
     const fr = render({}, "fr");
-    expect(fr).toContain("État de rapprochement budgétaire");
+    expect(fr).toContain("Rapprochement du dossier");
     expect(fr).toContain("Décaissé");
     // The three questions come in both languages: the page prints its own.
     expect(fr).toContain("Le budget a-t-il été tenu ?");

@@ -107,7 +107,7 @@ const trialBalance = statement(L("Balance générale", "Trial Balance"), L("Bala
   ], [...(d.rows || []).map((r) => ({ account: r.account_code, name: accountName(r, cfg), debit: francs(r.debit, cfg), credit: francs(r.credit, cfg) })), ...total], { grow: false })];
 });
 
-const cashFlow = report(L("Flux de trésorerie", "Cash Flow Statement"), (d, cfg) => {
+const cashFlow = report(L("Tableau des flux de trésorerie", "Cash Flow Statement"), (d, cfg) => {
   const out = d.outflow_lines || {};
   return [
     lines([
@@ -341,7 +341,7 @@ const REPORTS = [
     ].map(([account_code, account_name, debit, credit]) => ({ account_code, account_name, debit, credit })),
     totals: { debit: 31200000, credit: 31200000, balanced: true },
   }],
-  ["cash_flow", L("Flux de trésorerie", "Cash Flow Statement"), "vault/report", cashFlow, {
+  ["cash_flow", L("Tableau des flux de trésorerie", "Cash Flow Statement"), "vault/report", cashFlow, {
     period: MONTH, inflows: 18200000, outflows: 13000000, opening_cash: 3600000, operating: 7200000, investing: -3000000, financing: 1000000, net_change: 5200000, closing_cash: 8800000,
     outflow_lines: { operating: 9600000, investing: 3000000, financing: 400000 },
   }],

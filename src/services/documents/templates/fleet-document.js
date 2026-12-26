@@ -39,7 +39,7 @@ const tripSheet = p.paper(L("Feuille de route", "Trip Sheet"), (d, cfg) => [
 const STATUS = { OPEN: L("Ouvert", "Open"), IN_PROGRESS: L("En cours", "In Progress"), DONE: L("Terminé", "Done"), CANCELLED: L("Annulé", "Cancelled") };
 const KIND = { PREVENTIVE: L("Entretien", "Service"), CORRECTIVE: L("Réparation", "Repair") };
 
-const workOrder = p.paper(L("Ordre de travail", "Work Order"), (d, cfg) => {
+const workOrder = p.paper(L("Ordre de réparation", "Work Order"), (d, cfg) => {
   const ccy = p.currencyOf(d, cfg);
   const inUnit = (label) => s.inCurrency(label, p.unitOf(ccy, cfg));
   const word = (table, code) => (table[code] ? p.pick(table[code], cfg) : code);

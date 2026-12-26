@@ -20,7 +20,7 @@ const p = require("./priced-document");
 const samples = require("./sample-records");
 
 const { L, has } = s;
-const TITLE = L("État de rapprochement budgétaire", "Budget Reconciliation Statement");
+const TITLE = L("Rapprochement du dossier", "Budget Reconciliation Statement");
 
 const statement = p.paper(TITLE, (d, cfg) => {
   const ccy = p.currencyOf(d, cfg);

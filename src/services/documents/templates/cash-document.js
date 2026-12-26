@@ -28,7 +28,7 @@ const p = require("./priced-document");
 const samples = require("./sample-records");
 
 const { L, has } = s;
-const REQUEST = L("Demande de fonds", "Cash Request");
+const REQUEST = L("Demande de décaissement", "Cash Request");
 const RECEIPT = L("Reçu de décaissement", "Cash Payment Receipt");
 const ADVANCE = L("Avance à justifier", "Cash Advance");
 
@@ -183,7 +183,7 @@ const cashReceipt = p.paper(RECEIPT, (d, cfg) => {
       [L("Date", "Date"), k.dateFmt(d.date)],
       [L("Tranche", "Instalment"), Number(d.instalment_count) > 1 ? `${d.instalment_no} / ${d.instalment_count}` : null],
       [L("Bénéficiaire", "Beneficiary"), d.beneficiary, { span: 2 }],
-      [L("Demande de fonds", "Cash Request"), d.request_number, { mono: true }],
+      [L("Demande de décaissement", "Cash Request"), d.request_number, { mono: true }],
       // What the payment was made under. A receipt that cannot cite it is a
       // receipt for money nobody approved.
       [L("Approuvée le", "Approved On"), k.dateFmt(d.request_approved_at)],
@@ -214,7 +214,7 @@ const cashAdvance = p.paper(ADVANCE, (d, cfg) => {
       [L("Remise à", "Given To"), nameOf(d), { span: 2, sub: linesOf(d).join(DOT) }],
       [L("Date", "Date"), k.dateFmt(d.date)],
       [L("Dossier", "File"), d.dossier_ref, { mono: true }],
-      [L("Demande de fonds", "Cash Request"), d.request_number, { mono: true }],
+      [L("Demande de décaissement", "Cash Request"), d.request_number, { mono: true }],
       [L("Compte", "Account"), d.treasury_account],
       [L("À justifier avant le", "Account For It By"), k.dateFmt(d.due_on)],
     ]),

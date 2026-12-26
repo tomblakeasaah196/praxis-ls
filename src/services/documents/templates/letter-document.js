@@ -42,7 +42,7 @@ const reminder = p.paper(L("Lettre de relance", "Payment Reminder"), (d, cfg, en
   ];
 });
 
-const authorisation = p.paper(L("Lettre d'autorisation de signature", "Signatory Authorisation Letter"), (d, cfg, entity) => {
+const authorisation = p.paper(L("Lettre d'habilitation des signataires", "Signatory Authorisation Letter"), (d, cfg, entity) => {
   const ccy = p.currencyOf(d, cfg);
   const list = d.signatories || [];
   const jointly = (x) => x.rule_type === "JOINT_REQUIRED";
