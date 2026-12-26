@@ -198,7 +198,8 @@ a title over a spinner and then on one long page:
 
 The Help panel, top to bottom:
 
-1. **For This Screen**: the guide's section(s) whose `screen` is the route in view, title and first
+1. **For This Screen**: the guide's section(s) whose `screen` is the route in view and its tab (the
+   page's general sections where the tab has none, never another tab's), title and first
    steps, **Open in Help Center**. Under it, the video moments spoken on this route and its tab, at most three,
    each "*Video title* · 02:14 · the line" opening the player at that second.
 2. The search box (and, with AI on, **Ask**). Results replace (1) while words are in the box.

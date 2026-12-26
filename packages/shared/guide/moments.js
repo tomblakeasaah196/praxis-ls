@@ -253,4 +253,4 @@ function momentsForRoute(library, route, reader, opts = {}) {
   return out.sort((a, b) => b.shared - a.shared || b.about - a.about).slice(0, limit).map((x) => x.moment);
 }
 
-module.exports = { buildLibrary, searchMoments, momentsForRoute, momentWords, momentUnits, fuse, RRF_K };
+module.exports = { cleanPath, tabsOf, buildLibrary, searchMoments, momentsForRoute, momentWords, momentUnits, fuse, RRF_K };
