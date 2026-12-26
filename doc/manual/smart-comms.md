@@ -522,7 +522,9 @@ you issued. The page never shows the text of the emails.
 3. Tick the emails to include. The copy always says how many were left out.
    ![Choosing the emails of a certified copy](shot:sc-mail-certified)
 4. Choose the **Language of the Copy**. The emails stay in the language they were written in.
-5. Press **Issue Copy**. The copy is ready in a few seconds, under **Copies Issued**.
+5. Press **Issue Copy**. Under **Copies Issued**, a bar says how many emails are checked, such as 4 of 10,
+   then that the PDF is being made. You can close the window: the copy goes on, and is there when you
+   come back.
 6. Press **Download** to save or print it, or **Copy actions** and **Send by Email** to send it with the
    PDF attached.
 
@@ -564,7 +566,7 @@ Every copy made, downloaded, checked or withdrawn is in the audit log.
 |---|---|---|
 | The page where anyone can check a document is switched off for your company, so nobody could check this copy. Ask Praxis support to switch it on. | A copy nobody can check proves nothing, so none is made. | Write to Praxis support. |
 | One of these emails is a draft, or is no longer in this conversation. Reload the conversation and choose again. | The conversation changed while you were choosing. | Open the conversation again. |
-| This copy could not be prepared. Try again in a few minutes. | Praxis could not make the PDF. | Press **Issue Copy** again. |
+| This copy could not be prepared. Try again in a few minutes. | Praxis could not make the PDF. | Press **Try Again** beside it: the same emails are taken again. |
 | These emails are too long to print as one copy. Choose fewer of them and try again. | The PDF would be too large. | Make two copies. |
 
 ### Act on Several Conversations {#sc-mail-bulk needs="MOD-72 edit"}

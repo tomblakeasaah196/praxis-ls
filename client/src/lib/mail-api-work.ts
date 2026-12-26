@@ -638,8 +638,12 @@ export type CertifiedCopy = {
   status: "PREPARING" | "READY" | "FAILED";
   /** Why it could not be prepared, in words. */
   failure: string | null;
+  /** Whether asking again for the same emails can end differently. */
+  can_retry: boolean;
   language: "en" | "fr";
   emails: number;
+  /** While it is prepared: how many of its emails have been read and checked. */
+  emails_done: number;
   /** How many the conversation held when the copy was made. */
   emails_total: number;
   page_count: number | null;
@@ -655,6 +659,9 @@ export const listCertifiedCopies = (threadId: string) => tenant<CertifiedCopy[]>
 /** Answers at once with a copy still being prepared; the list says when it is ready. */
 export const issueCertifiedCopy = (threadId: string, body: { message_ids: string[]; language: "en" | "fr" }) =>
   tenant<CertifiedCopy>(`/mail/threads/${threadId}/certified-copies`, { method: "POST", body });
+/** One that could not be prepared, started again with the same emails. */
+export const retryCertifiedCopy = (threadId: string, id: string) =>
+  tenant<CertifiedCopy>(`/mail/threads/${threadId}/certified-copies/${id}/retry`, { method: "POST" });
 export const withdrawCertifiedCopy = (threadId: string, id: string, reason: string) =>
   tenant<CertifiedCopy>(`/mail/threads/${threadId}/certified-copies/${id}/withdraw`, { method: "POST", body: { reason } });
 export const certifiedCopyFilename = (c: CertifiedCopy) =>
