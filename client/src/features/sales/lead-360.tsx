@@ -95,8 +95,8 @@ import {
   isLive,
   leadCostingRequests,
   remindCostingRequest,
-  statusLabel as costingAskLabel,
-  statusTone as costingAskTone,
+  askLabel,
+  askTone,
   type CostingRequest,
 } from "@/lib/costing-request-api";
 
@@ -500,7 +500,7 @@ function RequestsTab({ d, asks, onOpen }: { d: LeadDossier; asks: CostingRequest
               {ask ? (
                 <span className="flex items-center gap-2 text-sm">
                   <span className="micro">{trc("Costing", "sheet")}</span>
-                  <Pill tone={costingAskTone(ask.status)}>{costingAskLabel(ask.status)}</Pill>
+                  <Pill tone={askTone(ask)}>{askLabel(ask)}</Pill>
                   {isLive(ask) ? <DueDate at={ask.due_at} className="text-xs" /> : null}
                 </span>
               ) : null}

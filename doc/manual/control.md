@@ -148,7 +148,7 @@ The other events need no approval until your company sets one up.
 
 The last approval of a final invoice or a supplier invoice also posts it, on the date chosen when it was
 sent. A supplier invoice that is rejected goes back to [Payables](/payments/payables) with the reason: correct
-it there and send it again.
+it there and send it again. A costing that is rejected goes back to [Costing](/costing/costing) the same way.
 
 [Watch: reading a chain](video:ctl2-decisions-and-the-record@01:39)
 

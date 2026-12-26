@@ -28,7 +28,8 @@
  *
  * 5. REJECT IS NOT SEALED. A refusal is not an attestation to a budget, and a
  *    seal over a rejected sheet would verify as a signature on figures nobody
- *    committed to.
+ *    committed to. The author's own seal stops speaking for it too: the sheet
+ *    is a draft again, and about to change.
  *
  * DB-free: the service runs against a stub client, and the signature service is
  * mocked at its boundary so what is asserted is the CALL this module makes.
@@ -157,8 +158,9 @@ describe("every level is sealed", () => {
 
   test("REJECT is not sealed — a refusal is not an attestation", async () => {
     const c = stubClient({ status: "SUBMITTED_FOR_APPROVAL" });
-    await service.setStatus(c, { id: ID, to: "REJECT", actor: ACTOR });
+    await service.setStatus(c, { id: ID, to: "REJECT", actor: ACTOR, reason: "Last year's rate." });
     expect(signatures.signInternal).not.toHaveBeenCalled();
+    expect(signatures.supersedeAll).toHaveBeenCalledWith(c, expect.objectContaining({ entityRef: `costing:${ID}` }));
   });
 
   test("an unauthenticated caller seals nothing rather than signing as nobody", async () => {

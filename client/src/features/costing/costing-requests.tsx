@@ -18,6 +18,7 @@ import { HubTabs, HubCrumb } from "@/components/tabbed-hub";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { Pill } from "@/components/ui/pill";
+import { Callout } from "@/components/ui/callout";
 import { Segmented } from "@/components/ui/segmented";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -38,16 +39,18 @@ import { COSTING_BASE } from "./costing-model";
 import { incotermText, packagesText, withUnit } from "../sales/request-facts";
 import {
   VIEW_LABEL,
+  askLabel,
+  askTone,
   assignCostingRequest,
   costingOfficers,
   costingRequestDocumentBase,
   getCostingRequest,
   isLive,
+  isSentBack,
   listCostingRequests,
   sendCostingToSales,
   startCostingRequest,
-  statusLabel,
-  statusTone,
+  stoppedWords,
   type CostingCovered,
   type CostingFileFact,
   type CostingRequest,
@@ -167,7 +170,7 @@ export function CostingRequestsPage() {
       label: trc("Costing", "sheet"),
       render: (r) => <span className="num">{r.costing_doc_number || (r.costing_id ? tr("Draft") : "")}</span>,
     },
-    { key: "status", label: tr("Status"), render: (r) => <Pill tone={statusTone(r.status)}>{statusLabel(r.status)}</Pill> },
+    { key: "status", label: tr("Status"), render: (r) => <Pill tone={askTone(r)}>{askLabel(r)}</Pill> },
     {
       key: "actions",
       label: "",
@@ -391,6 +394,7 @@ function CostingRequestSheet({
     collection_location?: string | null;
     delivery_location?: string | null;
   };
+  const stopped = stoppedWords(r);
   const about: Fact[] = [
     [tr("Service"), serviceOf(r, lang)],
     [tr("Due"), <DueCell key="due" r={r} />],
@@ -422,13 +426,19 @@ function CostingRequestSheet({
       onClose={onClose}
       title={requestName(r)}
       wrapTitle
-      headerRight={<Pill tone={statusTone(r.status)}>{statusLabel(r.status)}</Pill>}
+      headerRight={<Pill tone={askTone(r)}>{askLabel(r)}</Pill>}
       footer={
         <div className="flex flex-wrap justify-end gap-2">
           <QueueActions r={r} can={can} busy={busy} onStart={onStart} onSend={onSend} onOpen={onOpen} />
         </div>
       }
     >
+      {isSentBack(r) && (
+        <Callout tone="warn" className="mb-4" title={tv("An approver sent this costing back on {{date}}", { date: dateFmt(r.costing_sent_back_at) })}>
+          {tr("Open it to read why, correct it, then submit it for approval again.")}
+        </Callout>
+      )}
+      {stopped && <Callout tone="info" className="mb-4">{stopped}</Callout>}
       <Facts facts={about} />
       {r.note && (
         <div className="mt-4">
