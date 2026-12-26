@@ -85,6 +85,7 @@ export function SearchSelect({
   createLabel,
   noMatch,
   filter,
+  narrow = true,
   queryParam = "q",
   limit = 20,
   id,
@@ -110,6 +111,9 @@ export function SearchSelect({
    *  adds one, and where. */
   noMatch?: string;
   filter?: (row: Row) => boolean;
+  /** False when the server's answer to `?q=` is the answer: it searched more
+   *  than the label, so narrowing by the label would hide what it found. */
+  narrow?: boolean;
   queryParam?: string;
   limit?: number;
   id?: string;
@@ -171,7 +175,7 @@ export function SearchSelect({
           const t = term.trim().toLowerCase();
           // Client-side narrowing safety net for endpoints that ignore ?q=.
           setRows(
-            t
+            t && narrow
               ? list.filter((r) => getLabel(r).toLowerCase().includes(t))
               : list,
           );
@@ -188,7 +192,7 @@ export function SearchSelect({
       live = false;
       clearTimeout(h);
     };
-  }, [term, open, path, queryParam, limit, getLabel, filter, attempt]);
+  }, [term, open, path, queryParam, limit, getLabel, filter, narrow, attempt]);
 
   const listRef = useScrollWhenLocked();
 

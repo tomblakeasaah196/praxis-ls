@@ -70,8 +70,9 @@ describe("the costing sheet", () => {
     expect(note).toHaveTextContent("Use 350,000.");
     expect(note).toHaveTextContent("Correct it, then submit it for approval again.");
     expect(screen.getAllByText("Sent Back").length).toBeGreaterThan(1);
-    expect(screen.getByLabelText(/Unit cost, Haulage/)).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Submit for Approval" })).toBeEnabled();
+    // The lines are drawn one moment after the note.
+    expect(await screen.findByLabelText(/Unit cost, Haulage/)).toBeEnabled();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Submit for Approval" })).toBeEnabled());
     expect(await axe(note)).toHaveNoViolations();
   });
 

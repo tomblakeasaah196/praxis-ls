@@ -11,10 +11,9 @@ import { ErrorState } from "@/components/ui/states";
 import { currentLocale } from "@/lib/i18n";
 import * as api from "@/lib/operations-api";
 import { useResource } from "@/lib/use-resource";
-import { PaperCallouts } from "./paper-approval";
-import { PaperSignatures } from "./paper-signatures";
 import { OrderActions } from "./transit-order-actions";
 import { TransitForm } from "./transit-order-form";
+import { OrderStanding } from "./transit-order-standing";
 
 export default function TransitOrderOnDocument({ id, onChanged }: { id: string; onChanged: () => void }) {
   const { data: order, error, reload } = useResource(() => api.getTransitOrder(id), [id, currentLocale()]);
@@ -30,8 +29,7 @@ export default function TransitOrderOnDocument({ id, onChanged }: { id: string; 
   return (
     <div className="flex flex-col gap-4">
       <OrderActions order={order} beside onEdit={() => setEditing(true)} onChanged={refresh} />
-      <PaperCallouts paper={order} blockers={order.issue_blockers || []} />
-      <PaperSignatures order={order} />
+      <OrderStanding order={order} />
       {editing ? <TransitForm row={order} onClose={() => setEditing(false)} onSaved={refresh} /> : null}
     </div>
   );

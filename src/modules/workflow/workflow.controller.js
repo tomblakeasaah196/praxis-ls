@@ -5,6 +5,7 @@ const identityCache = require("../../shared/cache/identity-cache");
 const service = require("./workflow.service");
 const { holdsApprove } = require("./approval-permission");
 const { withFacts } = require("./approval-facts");
+const { viewerOf } = require("./pending-approval");
 const signingProof = require("../vault/document_signature/signing-proof.service");
 const mySignature = require("../vault/my_signature/my_signature.service");
 
@@ -160,19 +161,9 @@ module.exports = {
 
   // approvals
   listApprovals: asyncHandler(async (req, res) => {
-    // Narrow the queue to what this caller could act on (W12). Roles come from
-    // the session; the approvable modules are identity data, resolved on the
-    // identity client for the same reason grants are.
+    // Narrow the queue to what this caller could act on (W12).
     const u = actor(req);
-    const viewer = u.is_ceo === true
-      ? { isCeo: true, userId: u.user_id }
-      : {
-        isCeo: false,
-        userId: u.user_id,
-        roleIds: u.role_ids || [],
-        moduleKeys: await req.identityDb((c) => identityCache.getApprovableModules(c, u.role_ids || [])),
-        grants: await req.identityDb((c) => identityCache.getDecisionGrants(c, u.role_ids || [])),
-      };
+    const viewer = await viewerOf(req);
     // Each item by its own number, or "Draft quotation for <company>" before it
     // has one, never a fragment of its id (end-to-end test 17/12/2026, E2E-24).
     // The queue is already narrowed to what this caller may decide.

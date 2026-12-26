@@ -729,8 +729,9 @@ const NOT_DELIVERED = {
  * required, so the whole state machine is testable without a mail server.
  */
 async function flushOne(client, row, deps = {}) {
-  const { resolveAdapter, recordOutbound, keepInConversation, explainSendError, slug = null } = deps;
+  const { resolveAdapter, recordOutbound, keepInConversation, explainSendError, slug = null, once = false } = deps;
   const p = row.payload || {};
+  let left = false;
   try {
     const conn = await mailRepo.getConnection(client, row.email_connection_id);
     if (!conn) throw new AppError("NOT_FOUND", "the mailbox this was queued from no longer exists", 422);
@@ -740,6 +741,7 @@ async function flushOne(client, row, deps = {}) {
     if (!p.testMode) {
       const allowance = await mailbox.checkSendAllowance(client, conn.email_connection_id, 1);
       if (!allowance.allowed) {
+        if (once) throw new AppError("SEND_RATE_LIMIT", `${conn.email_address} has reached its send limit. Send it again later.`, 429);
         const retryAt = allowance.retryAt ? new Date(allowance.retryAt) : new Date(Date.now() + 300000);
         await repo.markAttemptFailed(client, row.email_send_queue_id, {
           message: `Held by the mailbox's send limit; will try again at ${retryAt.toISOString().slice(11, 16)} UTC.`,
@@ -773,6 +775,7 @@ async function flushOne(client, row, deps = {}) {
       } catch (err) {
         throw explainSendError ? explainSendError(err, conn) : err;
       }
+      left = true;
       await mailbox.recordSent(client, conn.email_connection_id, 1);
     }
     if (conn.kind === "SHARED" || conn.kind === "DELEGATED") {
@@ -841,6 +844,18 @@ async function flushOne(client, row, deps = {}) {
     // bug became a FAILED row and a bell, never a fault. An SMTP refusal stays
     // the sender's to read; our code failing is also recorded.
     captureIfOurs(err, { route: "mail/outbox/send", extra: { queue_id: row.email_send_queue_id } });
+    // It has gone, and what failed is our own copy of it, which the mailbox's
+    // next sync brings back. "Not delivered" would be untrue.
+    if (once && left) {
+      await repo.markSent(client, row.email_send_queue_id, null);
+      logger.warn({ err, queueId: row.email_send_queue_id }, "[mail] sent, and its copy could not be kept");
+      return { id: row.email_send_queue_id, status: "SENT", message_id: null, test_mode: false };
+    }
+    // The sender is waiting for the answer, and gets this one.
+    if (once) {
+      await repo.abandon(client, row.email_send_queue_id, { message: err.message, code: retryPlan(err, row.attempts).code });
+      throw err;
+    }
     const { retryAt, code } = retryPlan(err, row.attempts);
     await repo.markAttemptFailed(client, row.email_send_queue_id, {
       message: err.message, code, retryAt,
@@ -857,6 +872,26 @@ async function flushOne(client, row, deps = {}) {
     logger.warn({ err, queueId: row.email_send_queue_id, willRetry: Boolean(retryAt) }, "[mail] queued send failed");
     return { id: row.email_send_queue_id, status: retryAt ? "QUEUED" : "FAILED", error: err.message };
   }
+}
+
+/**
+ * Send one message now, and answer only once it has left (TRO-07).
+ *
+ * For a paper sent from its own page into a conversation. The page says "sent"
+ * from this answer, and withdraws the paper's signing link when it fails, so
+ * the message is tried ONCE: a queue that sent it again an hour later would
+ * deliver a link that no longer opens. A failure is thrown, in the words the
+ * composer would have shown.
+ *
+ * It takes the same road as every message: the same checks, the same frozen
+ * payload, the same record in Sent. Its undo window is only a safety net. If
+ * this process stops between the two steps, the flusher still sends it.
+ */
+async function sendNow(client, actor, input, deps) {
+  const queued = await send(client, actor, { ...input, undo_seconds: Math.max(...UNDO_CHOICES) });
+  const row = await repo.claimOne(client, queued.email_send_queue_id);
+  if (!row) throw new AppError("CONFLICT", "This email is already on its way.", 409);
+  return flushOne(client, row, { ...deps, once: true });
 }
 
 /** Drain everything due. One bad message never stops the rest. */
@@ -899,5 +934,5 @@ module.exports = {
   MODULE, ATTACH_MAX_BYTES, SECURE_LINK_HINT_BYTES, UNDO_CHOICES, DEFAULT_UNDO_SECONDS, MAX_ATTEMPTS,
   undoSeconds, getUndoWindow, setUndoWindow, saveDraft, getDraft, listDrafts, discardDraft,
   assertRoomFor, validateSend, send, cancel, listQueued, retry,
-  retryPlan, PERMANENT_CODES, flushOne, flush, stripStyleBlocks, stripTags,
+  retryPlan, PERMANENT_CODES, flushOne, sendNow, flush, stripStyleBlocks, stripTags,
 };

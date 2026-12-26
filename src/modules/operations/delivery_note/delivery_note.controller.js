@@ -93,13 +93,19 @@ module.exports = {
 
   /** What the Send to Client dialog opens on: who, in which language, saying what. */
   sendDefaults: asyncHandler(async (req, res) => {
-    const { may } = await sendContext(req);
-    res.json({ data: await req.tenantDb((c) => sending.defaults(c, { id: req.params.id, may })) });
+    const how = await sendContext(req);
+    res.json({ data: await req.tenantDb((c) => sending.defaults(c, { id: req.params.id, ...how })) });
+  }),
+
+  /** The conversations with the client it can be sent in: the latest, or what `q` finds. */
+  conversations: asyncHandler(async (req, res) => {
+    const how = await sendContext(req);
+    res.json({ data: await req.tenantDb((c) => sending.conversations(c, { id: req.params.id, q: req.query.q, ...how })) });
   }),
 
   send: asyncHandler(async (req, res) => {
     const how = await sendContext(req);
-    res.json({ data: await req.tenantDb((c) => sending.send(c, { id: req.params.id, input: req.body, actor: actor(req), ...how })) });
+    res.json({ data: await req.tenantDb((c) => sending.send(c, { id: req.params.id, input: req.body, ...how })) });
   }),
 
   issue: asyncHandler(async (req, res) =>

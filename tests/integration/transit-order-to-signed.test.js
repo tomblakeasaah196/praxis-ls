@@ -26,6 +26,9 @@ const templates = require("../../src/modules/documents/template/template.service
 const notifications = require("../../src/modules/notification/notification.service");
 const requests = require("../../src/modules/vault/signature_request/signature_request.service");
 const declined = require("../../src/orchestration/handlers/signature-declined-tell-sender");
+const { paperHistory } = require("../../src/modules/operations/_shared/paper-history");
+const { pendingApprovalFor } = require("../../src/modules/workflow/pending-approval");
+const requestContext = require("../../src/config/request-context");
 const chains = require("./helpers/approval-chain");
 
 const tag = crypto.randomBytes(3).toString("hex").toUpperCase();
@@ -35,14 +38,20 @@ d("a transit order is approved, numbered and signed in one move", () => {
   let pool;
   let c;
   const person = {};
-  let dossier;
   const { chainOn, waiting } = chains(() => c, () => person.boss);
   const one = async (sql, params) => (await c.query(sql, params)).rows[0];
 
-  const draft = () => orders.create(c, {
-    dossierId: dossier, customsRegime: "IM4", serviceDirection: "IMPORT", declaredValue: 1000, allowDuplicate: true,
+  let files = 0;
+  /** A file of its own for each order: a file has one. */
+  const file = async () => (await one(
+    "INSERT INTO dossier (ref, entity_id, status, title) VALUES ($1, $2, 'OPEN', $1) RETURNING dossier_id",
+    [`F-${tag}-${(files += 1)}`, process.env.TEST_ENTITY_ID],
+  )).dossier_id;
+  const on = (dossierId, client = c) => orders.create(client, {
+    dossierId, customsRegime: "IM4", serviceDirection: "IMPORT", declaredValue: 1000,
     lines: [{ label: "Pump parts", packages: 3, value_amount: 1000 }], actor: person.ops,
   });
+  const draft = async () => on(await file());
   const ref = (order) => `transit_order:${order.transit_order_id}`;
   /** The boss presses Approve, and types this password when one is given. */
   async function approve(order, password = null) {
@@ -68,10 +77,6 @@ d("a transit order is approved, numbered and signed in one move", () => {
         [`${who}.${tag}@example.test`, `${who === "boss" ? "Boss" : "Ops"} ${tag}`, hash, who === "boss" ? employee : null],
       );
     }
-    dossier = (await one(
-      "INSERT INTO dossier (ref, entity_id, status, title) VALUES ($1, $2, 'OPEN', $1) RETURNING dossier_id",
-      [`TRO-${tag}`, process.env.TEST_ENTITY_ID],
-    )).dossier_id;
     await chainOn("transit_order.submitted");
     jest.spyOn(notifications, "notify").mockResolvedValue({ sent: true });
   });
@@ -90,6 +95,13 @@ d("a transit order is approved, numbered and signed in one move", () => {
     await expect(approve(order, "not it")).rejects.toMatchObject({ code: "SIGNING_PASSWORD_INVALID" });
     expect(await waiting(ref(order))).toBeTruthy();
     expect(await orders.get(c, order.transit_order_id)).toMatchObject({ status: "DRAFT", ref: null, our_signature: null });
+
+    // Its page offers the answer to whoever may give it, and to nobody else (TRO-01).
+    const turn = (user) => pendingApprovalFor({ user, tenantDb: (fn) => fn(c), identityDb: (fn) => fn(c) }, ref(order));
+    expect(await turn({ ...person.boss, is_ceo: true })).toMatchObject({ may_decide: true, can_override: false });
+    expect(await turn({ ...person.ops, is_ceo: true })).toMatchObject({ may_decide: true, can_override: true });
+    expect(await turn({ ...person.ops, role_ids: [] })).toMatchObject({ may_decide: false });
+    expect(await pendingApprovalFor({ user: person.ops, tenantDb: (fn) => fn(c), identityDb: (fn) => fn(c) }, "transit_order:none")).toBeNull();
   });
 
   test("one Approve gives the number and the approver's name and job title", async () => {
@@ -159,5 +171,61 @@ d("a transit order is approved, numbered and signed in one move", () => {
     const seals = await signatures.listByRef(c, ref(order));
     expect(seals.filter((s) => s.status === "VALID")).toHaveLength(1);
     expect(seals).toHaveLength(2);
+
+    // Its History tells it in order, newest first, with who and why.
+    const story = await paperHistory(c, { prefix: "transit_order", id });
+    expect(story.map((h) => h.what)).toEqual([
+      "SIGNED_BY_US", "NUMBERED", "APPROVED", "ASKED_APPROVAL", "CHANGED", "UNLOCKED", "CLIENT_REFUSED",
+      "SIGNED_BY_US", "NUMBERED", "APPROVED", "ASKED_APPROVAL", "CREATED",
+    ]);
+    expect(story[0].by).toBe(`Boss ${tag}`);
+    expect(story[5]).toMatchObject({ by: `Ops ${tag}`, note: "The declared value is wrong" });
+  });
+
+  /** Owner, 26/12/2026: "We have 1 transit order per file". */
+  test("a file has one order, whoever saves first, until it is cancelled", async () => {
+    const mine = await file();
+    const colleague = await pool.connect();
+    try {
+      const saved = await Promise.allSettled([on(mine), on(mine, colleague)]);
+      const kept = saved.filter((r) => r.status === "fulfilled").map((r) => r.value);
+      expect(kept).toHaveLength(1);
+      const { transit_order_id: id } = kept[0];
+      expect(saved.find((r) => r.status === "rejected").reason).toMatchObject({
+        code: "DUPLICATE_ORDER", details: { existing: { transit_order_id: id, status: "DRAFT" } },
+      });
+      expect((await orders.prefill(c, { dossier_id: mine })).existing).toMatchObject({ transit_order_id: id });
+
+      // Nor is another file's order moved to it. Its own file is still its own.
+      const other = await draft();
+      await expect(orders.update(c, { id: other.transit_order_id, patch: { dossier_id: mine }, actor: person.ops }))
+        .rejects.toMatchObject({ code: "DUPLICATE_ORDER" });
+      await expect(orders.update(c, { id, patch: { dossier_id: mine, instructions: "Fragile" }, actor: person.ops })).resolves.toBeTruthy();
+
+      await orders.cancel(c, { id, reason: "Wrong file", actor: person.ops });
+      expect((await orders.prefill(c, { dossier_id: mine })).existing).toBeNull();
+      await expect(on(mine)).resolves.toMatchObject({ status: "DRAFT" });
+    } finally {
+      colleague.release();
+    }
+  });
+
+  /** The sender's open page re-reads the order the moment it hears: it has to read the approved one (TRO-03). */
+  test("the sender's page hears of the approval once it is saved, never before", async () => {
+    const order = await draft();
+    await orders.submitForApproval(c, { id: order.transit_order_id, actor: person.ops });
+    // Only the open tab is told here: nothing is mailed or pushed.
+    jest.spyOn(require("../../src/jobs/queue-producer"), "enqueue").mockResolvedValue({});
+    jest.spyOn(require("../../src/services/email.service"), "send").mockResolvedValue({});
+    jest.spyOn(require("../../src/shared/push/push.service"), "sendToUser").mockResolvedValue({});
+    const reads = [];
+    jest.spyOn(require("../../src/realtime"), "publishToUser").mockImplementation((_slug, _env, userId, _event, said) => {
+      // Another connection, as the page's own request is.
+      if (userId === person.ops.user_id) reads.push(pool.query("SELECT status, ot_number FROM live.transit_order WHERE transit_order_id = $1", [said.entity_ref.split(":")[1]]));
+    });
+    notifications.notify.mockRestore();
+    await requestContext.run({ tenant: "test", env: "live" }, () => approve(order, PASSWORD));
+    const seen = (await Promise.all(reads)).map((r) => r.rows[0]);
+    expect(seen).toEqual([{ status: "ISSUED", ot_number: expect.any(String) }]);
   });
 });
