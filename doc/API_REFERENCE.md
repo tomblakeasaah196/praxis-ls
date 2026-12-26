@@ -952,6 +952,7 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/delivery-notes/:id` | — |
 | PATCH | `/api/tenant/delivery-notes/:id` | — |
 | POST | `/api/tenant/delivery-notes/:id/cancel` | — |
+| GET | `/api/tenant/delivery-notes/:id/conversations` | — |
 | POST | `/api/tenant/delivery-notes/:id/deliver` | — |
 | POST | `/api/tenant/delivery-notes/:id/issue` | — |
 | POST | `/api/tenant/delivery-notes/:id/send` | — |
@@ -2956,7 +2957,9 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/transit-orders/:id` | — |
 | PATCH | `/api/tenant/transit-orders/:id` | — |
 | POST | `/api/tenant/transit-orders/:id/cancel` | — |
+| GET | `/api/tenant/transit-orders/:id/conversations` | — |
 | PATCH | `/api/tenant/transit-orders/:id/documents` | — |
+| GET | `/api/tenant/transit-orders/:id/history` | — |
 | POST | `/api/tenant/transit-orders/:id/issue` | — |
 | POST | `/api/tenant/transit-orders/:id/lodge` | — |
 | POST | `/api/tenant/transit-orders/:id/send` | — |

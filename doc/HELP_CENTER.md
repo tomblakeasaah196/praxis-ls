@@ -979,7 +979,7 @@ verified, CI driven to green, merged. Add the chapter to the table below.
 | Sales & CRM | `sales-leads.md` and `sales-leads.fr.md` (Leads, a company's record and its Next Move, emailing it, Request Documents, Request Costing, and Costing Requests on Operations' side); Quotations, General Enquiries and Success Stories to come | 4 pictures | none yet | 17/12/2026 |
 | Commercial | | | | |
 | Procurement | | | | |
-| Operations | | | | |
+| Operations | `operations-transit-orders.md` and `operations-transit-orders.fr.md` (the list, writing an order, its page, approval and signature, the client's signature online or on paper, correcting, the declaration); Files, Milestones and Delivery Notes to come | 8 pictures | none yet | 26/12/2026 |
 | Warehouse | | | | |
 | Fleet | | | | |
 | Finance | | | | |

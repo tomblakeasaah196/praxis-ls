@@ -6,7 +6,7 @@
  * right in English and wrong in French, so each paper has its own.
  */
 import type { Tone } from "@/components/ui/pill";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import type { PaperKind } from "@/lib/operations-api";
 
 /**
@@ -57,9 +57,17 @@ export const paperHint = (
     awaits_our_signature?: boolean;
     client_refusal?: object | null;
     unlocked_at?: string | null;
+    approval_state?: string | null;
+    approval?: { waits_for: string | null; may_decide: boolean } | null;
   },
 ): string => {
   if (paper.status === "DRAFT" && paper.file_closed) return tr("Its file is closed, so this draft can no longer be changed or sent.");
+  if (paper.approval_state === "PENDING" && paper.approval) {
+    if (paper.approval.may_decide) return tr("It waits for your approval. Read it, then approve or reject it.");
+    return paper.approval.waits_for
+      ? tv("Waiting for approval: {{who}}. It is locked while they decide.", { who: paper.approval.waits_for })
+      : tr("Waiting for approval. It is locked while the approver decides.");
+  }
   if (paper.client_refusal) return tr("The client did not sign it. Correct it and send it again: it keeps its number.");
   if (paper.status === "DRAFT" && paper.unlocked_at) return tr("Opened to be corrected. It keeps its number, and is approved and signed again.");
   if (paper.awaits_our_signature) return tr("Approved. It waits for our signature before it can go to the client.");
