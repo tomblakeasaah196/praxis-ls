@@ -85,7 +85,7 @@ Qui peut décider une ligne :
 Personne ne décide sa propre demande. Le CEO le peut, et Praxis l'enregistre comme une décision du CEO sur sa
 propre demande.
 
-**Approuver un ordre de transit, c'est le signer.** Quand votre entreprise signe ses documents dans Praxis, la
+Approuver un ordre de transit, c'est le signer. Quand votre entreprise signe ses documents dans Praxis, la
 dernière personne à approuver un ordre de transit confirme avec son mot de passe ou son empreinte. L'ordre
 reçoit alors son numéro, et le nom et la fonction de cette personne y sont imprimés. Il est prêt à partir chez
 le client.

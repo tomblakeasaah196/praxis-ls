@@ -88,7 +88,7 @@ Who may decide a row:
 Nobody decides their own request. The CEO may, and Praxis records it as a CEO decision on their own
 item.
 
-**Approving a transit order signs it.** When your company signs its documents in Praxis, the last
+Approving a transit order signs it. When your company signs its documents in Praxis, the last
 person to approve a transit order is asked for their password, or their fingerprint. The order then
 gets its number, and their name and job title are printed on it. It is ready to go to the client.
 
