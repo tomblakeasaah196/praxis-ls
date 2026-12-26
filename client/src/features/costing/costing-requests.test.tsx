@@ -42,9 +42,9 @@ const FULL = {
   ...ROW,
   file: {
     facts: [
-      { key: "pol", label: "Port of loading", value: "Shanghai", data_type: "GEO_PLACE" },
-      { key: "gross_weight", label: "Gross weight", value: "12500 kg", data_type: "NUMBER" },
-      { key: "ready", label: "Cargo ready", value: "2099-01-20", data_type: "DATE" },
+      { key: "pol", fact: "origin", label: "Port of loading", value: "Shanghai", data_type: "GEO_PLACE" },
+      { key: "gross_weight", fact: "weight", label: "Gross weight", value: "12500 kg", data_type: "NUMBER" },
+      { key: "ready", fact: null, label: "Cargo ready", value: "2099-01-20", data_type: "DATE" },
     ],
     covers: ["origin", "weight"],
   },
@@ -63,11 +63,11 @@ describe("a costing request, opened from the queue", () => {
     open();
     const sheet = await screen.findByRole("dialog");
     expect(await within(sheet).findByText("12500 kg")).toBeInTheDocument();
-    expect(within(sheet).getByText("Shanghai")).toBeInTheDocument();
+    // Where it goes is on the request alone; the route is one line all the same.
+    expect(within(sheet).getByText("Shanghai → Kribi")).toBeInTheDocument();
     expect(within(sheet).queryByText(/900/)).toBeNull();
     expect(within(sheet).queryByText(/Ningbo/)).toBeNull();
-    // Only the request says where it goes and how many packages there are.
-    expect(within(sheet).getByText("Kribi")).toBeInTheDocument();
+    // Only the request says how many packages there are.
     expect(within(sheet).getByText("4")).toBeInTheDocument();
     // A date reads day first, never as it is stored.
     expect(within(sheet).queryByText("2099-01-20")).toBeNull();

@@ -47,16 +47,25 @@ export type CostingRequest = {
   service_name_fr: string | null;
   origin_location?: string | null;
   destination_location?: string | null;
+  collection_location?: string | null;
+  delivery_location?: string | null;
   cargo_description?: string | null;
   incoterm?: string | null;
+  /** The cargo in numbers and the containers (15610), so Operations price what was asked. */
+  estimated_weight?: number | string | null;
+  package_count?: number | null;
+  package_sizes?: unknown;
+  volume_cbm?: number | string | null;
+  containers_en?: string | null;
+  containers_fr?: string | null;
   company_name: string | null;
   client_id?: string | null;
 };
 
-/** What Sales chose in the Request Costing form, in the form's own words and order. */
-export type CostingFileFact = { key: string; label: string; value: string; data_type: string };
 /** A fact of the client's request that the form's value replaces on screen. */
 export type CostingCovered = "origin" | "destination" | "collection" | "delivery" | "weight" | "volume" | "packages" | "cargo" | "incoterm";
+/** What Sales chose in the Request Costing form, in the form's own words and order. */
+export type CostingFileFact = { key: string; label: string; value: string; data_type: string; fact?: CostingCovered | null };
 /** A paper filed on the client's request. */
 export type CostingRequestDocument = { doc_id: string; name: string | null; kind: string | null; document_kind: string | null; created_at: string };
 

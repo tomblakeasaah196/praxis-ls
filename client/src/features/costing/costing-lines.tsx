@@ -40,7 +40,7 @@ import type { EquipmentPick } from "@/components/equipment-step";
 // header and printed on the grand total (meeting 5). `money` is for that total.
 import { money, amount } from "@/lib/format";
 import { cn } from "@/lib/cn";
-import { tr, tv } from "@/lib/i18n";
+import { tn, tr, tv } from "@/lib/i18n";
 import { priceCostingLine } from "@/lib/costing-api";
 import { useDecimalsOf } from "@/lib/use-base-currency";
 import { useMediaQuery } from "@/lib/use-media-query";
@@ -57,6 +57,7 @@ import {
   lineKey,
   lineNet,
   lineVat,
+  noPrice,
   parseTyped,
   pct,
   priceNote,
@@ -84,6 +85,7 @@ function NumberBox({
   placeholder,
   maxDecimals,
   className,
+  invalid,
 }: {
   value: number | null | undefined;
   onValue: (next: number | null) => void;
@@ -91,6 +93,8 @@ function NumberBox({
   placeholder?: string;
   maxDecimals: number;
   className?: string;
+  /** Something is missing here: what, is said above the sheet. */
+  invalid?: boolean;
 }) {
   // Null while the box is not being edited: it then shows the formatted value.
   const [text, setText] = React.useState<string | null>(null);
@@ -101,8 +105,9 @@ function NumberBox({
       ref={box}
       type="text"
       inputMode="decimal"
-      className={`num text-right ${className ?? ""}`}
+      className={cn("num text-right", invalid && "border-bad", className)}
       aria-label={ariaLabel}
+      aria-invalid={invalid || undefined}
       value={shown}
       placeholder={placeholder}
       onFocus={() => setText(value === null || value === undefined ? "" : String(value))}
@@ -136,6 +141,7 @@ export function LineGrid({
   familyCell,
   selection,
   fulfilment,
+  markUnpriced = false,
 }: {
   lines: LineDraft[];
   /** Who this costing charges (meeting 6, F2) — a client's file is "billed":
@@ -161,6 +167,8 @@ export function LineGrid({
   familyCell?: (l: LineDraft, i: number) => React.ReactNode;
   /** Ticked lines, shared with the By-family view, for "Move to family…". */
   selection?: LineSelection;
+  /** The sheet was not submitted for want of a price: mark the boxes that are empty. */
+  markUnpriced?: boolean;
 }) {
   const wide = useMediaQuery(GRID_QUERY, true);
   const decimals = useDecimalsOf()(currency);
@@ -200,7 +208,7 @@ export function LineGrid({
           (l) =>
             l.dictionary_item_id === id &&
             (l.container_type_ref_id || null) === containerTypeRefId &&
-            !Number(l.unit_cost),
+            noPrice(l),
         );
         if (at < 0) return;
         const next = [...now];
@@ -337,7 +345,7 @@ export function LineGrid({
           {
             ...lines[i],
             ...(changed
-              ? { unit_cost: 0, price_note: null, client_heading: null }
+              ? { unit_cost: null, price_note: null, client_heading: null }
               : {}),
             dictionary_item_id: id || undefined,
             label: id ? label : "",
@@ -396,7 +404,7 @@ export function LineGrid({
         decimals,
       ),
     );
-    if (!Number(l.unit_cost))
+    if (noPrice(l))
       fillPrice(to.dictionary_item_id, l.container_type_ref_id || null);
   };
 
@@ -426,7 +434,8 @@ export function LineGrid({
           onPickMulti={pickMulti(i)}
           fulfilment={fulfilment}
           onSwitchSibling={switchSibling(i)}
-          placeholder={tr("Search a charge…")}
+          // A line can hold a name and no charge (an import, the assistant): it says which it is.
+          placeholder={l.label ? tv("Pick the charge: {{line}}", { line: l.label }) : tr("Search a charge…")}
         />
       )}
       <p className="micro mt-0.5 flex flex-wrap items-center gap-1.5">
@@ -457,10 +466,11 @@ export function LineGrid({
       )}
     </>
   );
+  // Nobody has priced it: the box says so, and the line comes to nothing yet.
   const unitCell = (l: LineDraft, i: number) => (
     <>
       {readOnly ? (
-        <span className="num">{fig(l.unit_cost ?? 0)}</span>
+        noPrice(l) ? <span className="micro">{tr("No price yet")}</span> : <span className="num">{fig(l.unit_cost)}</span>
       ) : (
         <NumberBox
           ariaLabel={`${tr("Unit cost")}, ${l.label || tr("line")} ${i + 1}`}
@@ -468,7 +478,8 @@ export function LineGrid({
           maxDecimals={2}
           // Wide enough for 4,500,000.00 (E2E-33).
           className="min-w-[9.5rem]"
-          placeholder={tr("Needs a price")}
+          placeholder={tr("No price yet")}
+          invalid={markUnpriced && noPrice(l) && Boolean(l.label || l.dictionary_item_id)}
           onValue={(unit_cost) =>
             setLineCalc(i, {
               unit_cost,
@@ -481,6 +492,10 @@ export function LineGrid({
       )}
     </>
   );
+  const net = (l: LineDraft) => (noPrice(l) ? "" : fig(lineNet(l, decimals)));
+  /** A supplier's VAT typed off its bill stands without a price; one worked out from a rate does not. */
+  const vat = (l: LineDraft) =>
+    noPrice(l) && !(l.is_disbursement && l.vat_mode === "AMOUNT") ? "" : fig(lineVat(l, decimals));
   /*
    * The VAT cell. Read-only, every line says the same two things the same way
    * (E2E-10): the VAT amount, and in words which VAT it is ("VAT 19.25%",
@@ -489,7 +504,7 @@ export function LineGrid({
    */
   const vatReadOnly = (l: LineDraft) => (
     <span className="block text-right">
-      <span className="num">{fig(lineVat(l, decimals))}</span>
+      <span className="num">{vat(l)}</span>
       <span className="micro block">{vatWords(l, vatCodes)}</span>
     </span>
   );
@@ -498,7 +513,7 @@ export function LineGrid({
   const vatAmount = (l: LineDraft) => (
     <span className="flex flex-wrap items-baseline justify-between gap-x-2">
       <span className="micro text-muted-foreground">{l.is_disbursement ? tr("Supplier VAT") : tr("VAT")}</span>
-      <span className="num ml-auto text-sm text-foreground">{fig(lineVat(l, decimals))}</span>
+      <span className="num ml-auto text-sm text-foreground">{vat(l)}</span>
     </span>
   );
   const vatCell = (l: LineDraft, i: number) => {
@@ -656,7 +671,7 @@ export function LineGrid({
                 // Read, not edited: which VAT, and its amount, on one line.
                 <div className="mt-2 flex items-baseline justify-between gap-2">
                   <span className="micro">{vatWords(l, vatCodes)}</span>
-                  <span className="num text-sm">{fig(lineVat(l, decimals))}</span>
+                  <span className="num text-sm">{vat(l)}</span>
                 </div>
               ) : (
                 <div className="mt-2">
@@ -671,10 +686,8 @@ export function LineGrid({
                 </div>
               ) : null}
               <div className="mt-3 flex items-center justify-between gap-2 border-t pt-2">
-                {!readOnly ? rowActions(i) : <span className="micro">{tr("Amount")}</span>}
-                <span className="num text-base font-semibold text-foreground">
-                  {fig(lineNet(l, decimals))}
-                </span>
+                {!readOnly ? rowActions(i) : <span className="micro">{noPrice(l) ? tr("No price yet") : tr("Amount")}</span>}
+                <span className="num text-base font-semibold text-foreground">{net(l)}</span>
               </div>
             </li>
           );
@@ -711,7 +724,7 @@ export function LineGrid({
                   <TD className="min-w-[8.25rem] px-2 text-right">{unitCell(l, i)}</TD>
                   <TD className="min-w-[9.75rem] px-2">{vatCell(l, i)}</TD>
                   {familyCell && <TD className="min-w-[10rem] px-2">{familyCell(l, i)}</TD>}
-                  <TD className="num px-2 text-right">{fig(lineNet(l, decimals))}</TD>
+                  <TD className="num px-2 text-right">{net(l)}</TD>
                   {!readOnly && <TD className="pl-0">{rowActions(i)}</TD>}
                 </TR>
               );
@@ -834,9 +847,12 @@ export function VatPanel({
 export function TotalsFooter({
   totals: t,
   currency,
+  unpriced = 0,
 }: {
   totals: SheetTotals;
   currency: string;
+  /** Charges nobody has priced yet: the total is short of them, and says so. */
+  unpriced?: number;
 }) {
   const fig = (v: unknown) => amount(v, currency);
   return (
@@ -862,6 +878,8 @@ export function TotalsFooter({
       <KpiTile
         label={tr("Total Estimate")}
         value={money(t.total_ttc, currency)}
+        hint={unpriced > 0 ? tn(unpriced, "1 charge without a price", "{{n}} charges without a price") : undefined}
+        tone={unpriced > 0 ? "warn" : "accent"}
       />
     </KpiRow>
   );

@@ -50,10 +50,12 @@ const ASK = {
   costing_request_id: "cr1", quote_request_id: "q1", lead_id: "l1", status: "IN_PROGRESS", costing_id: "c-1", costing_doc_number: "CST-2026-0050",
   costing_sent_back_at: RETURN.at, due_at: "2099-01-05T16:00:00Z", created_at: "2026-12-20T09:00:00Z", public_ref: "SQ-1", company_name: "Acme", watchers: [],
 };
+/** The same ask as its own page answers it: with what Sales chose, and the papers. */
+const ASK_IN_FULL = { ...ASK, file: { facts: [], covers: [] }, documents: [] };
 const REQUEST = { quote_request_id: "q1", lead_id: "l1", lead_company_name: "Acme", public_ref: "SQ-1", stage: "CONTACTED", intake_channel: "WEBSITE" };
 
 const sheet = (over: Record<string, unknown> = {}) => {
-  routes.current = { "/costings/c-1": { ...SHEET, ...over }, "/costings/validators": [{ user_id: "u-2", full_name: "Jean Mballa" }] };
+  routes.current = { "/costings/c-1": { ...SHEET, ...over }, "/costings/validators": [{ user_id: "u-2", full_name: "Jean Mballa" }], "/costing-requests/cr1": ASK_IN_FULL };
   return renderScreen(<CostingSheet360Page />, { path: "/costing/costing/c-1", pattern: "/costing/costing/:costingId" });
 };
 const posted = (suffix: string) => calls.filter((c) => c.method !== "GET" && c.path.endsWith(suffix));
@@ -114,7 +116,7 @@ describe("the costing sheet", () => {
 
   it("opens on a phone with the reason in sight", async () => {
     vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener: () => {}, removeEventListener: () => {} }) as unknown as MediaQueryList);
-    routes.current = { "/costings": [{ costing_id: "c-1", doc_number: "CST-2026-0050", status: "DRAFT", sent_back_at: RETURN.at }], "/costings/kpis": { total: 1 }, "/costings/c-1": SHEET };
+    routes.current = { "/costings": [{ costing_id: "c-1", doc_number: "CST-2026-0050", status: "DRAFT", sent_back_at: RETURN.at }], "/costings/kpis": { total: 1 }, "/costings/c-1": SHEET, "/costing-requests/cr1": ASK_IN_FULL };
     renderScreen(<CostingPage />, { path: "/costing/costing?focus=c-1", pattern: "/costing/costing" });
     const dialog = await screen.findByRole("dialog");
     expect(await within(dialog).findByText(/Diane Mbarga sent this costing back/)).toBeInTheDocument();
@@ -136,7 +138,7 @@ describe("the costing list", () => {
 
 describe("the queue Operations work from", () => {
   it("names the ask Sent Back and says what to do", async () => {
-    routes.current = { "/costing-requests": [ASK], "/costing-requests/cr1": { ...ASK, file: { facts: [], covers: [] }, documents: [] }, "/costing-requests/officers": [] };
+    routes.current = { "/costing-requests": [ASK], "/costing-requests/cr1": ASK_IN_FULL, "/costing-requests/officers": [] };
     renderScreen(<CostingRequestsPage />, { path: "/costing/requests?focus=cr1" });
     const dialog = await screen.findByRole("dialog");
     expect(await within(dialog).findByText(/^An approver sent this costing back on /)).toBeInTheDocument();

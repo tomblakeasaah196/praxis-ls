@@ -1579,6 +1579,8 @@ async function loadRecord(client, docType, recordId, opts = {}) {
           container: boxOf(l),
           qty: Number(l.qty),
           unit: Number(l.unit_cost),
+          // Nobody has priced it yet (15842): the paper says so in the place of a 0.
+          ...(l.price_missing ? { price_missing: true } : {}),
           tax: l.is_disbursement ? null : (l.tax_rate_percent !== null && l.tax_rate_percent !== undefined ? Number(l.tax_rate_percent) : null),
           is_disbursement: l.is_disbursement === true,
           // 12768: the supplier's VAT on a débours, now budgeted into the sheet's

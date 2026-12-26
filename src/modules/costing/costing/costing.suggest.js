@@ -35,11 +35,14 @@ const { pickRate } = require("../../master/expense_rate/expense_rate.rules");
 const currencySvc = require("../../master/currency/currency.service");
 const { dictionarySibling } = require("@praxis/shared");
 const requestScope = require("../../sales/quote_request/quote_request.scope");
+const { kilogrammes } = require("../../operations/_shared/dossier-prefill");
 const salesVat = require("../../../shared/finance/sales-vat");
 const { AppError } = require("../../../utils/errors");
 
 const round2 = (n) => Math.round(n * 100) / 100;
 const num = (v) => Number(v || 0);
+/** The gross weight in kilograms, whatever unit it was typed in; 0 when there is none. */
+const kilos = (file) => kilogrammes(file.gross_weight, file.weight_unit) || 0;
 
 /** A VAT decision as the wizard reads it: the code, and the rate as a number. */
 const vatColumns = (vat) => ({
@@ -65,11 +68,11 @@ const TIERS = ["BASIC", "ADVANCED", "FULL"];
 function qtyFromUnit(unitOfMeasure, file) {
   switch (String(unitOfMeasure || "").toUpperCase()) {
     case "KG":
-      return num(file.gross_weight) > 0 ? num(file.gross_weight) : null;
+      return kilos(file) || null;
     case "KG_CHARGEABLE":
       return chargeableWeight(file);
     case "TON":
-      return num(file.gross_weight) > 0 ? round2(num(file.gross_weight) / 1000) : null;
+      return kilos(file) ? round2(kilos(file) / 1000) : null;
     case "CBM":
       return num(file.volume_cbm) > 0 ? num(file.volume_cbm) : null;
     // One bill of lading, one file — the charge applies once.
@@ -100,7 +103,7 @@ const KG_PER_CBM = 167;
  */
 function chargeableWeight(file) {
   if (num(file.chargeable_weight) > 0) return round2(num(file.chargeable_weight));
-  const gross = num(file.gross_weight);
+  const gross = kilos(file);
   const byVolume = num(file.volume_cbm) * KG_PER_CBM;
   const kg = Math.max(gross, byVolume);
   return kg > 0 ? round2(kg) : null;

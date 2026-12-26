@@ -179,6 +179,8 @@ function LineRow({
         {siblings.length > 1 && onSwitch && (
           <div className="mt-1.5">
             <Segmented
+              // Whole sentences: on a phone each one wraps instead of leaving the screen.
+              className="max-w-full [&>button]:whitespace-normal [&>button]:text-left"
               label={tv("How is {{line}} charged on this file?", { line: labelOf(line) })}
               value={line.dictionary_item_id}
               onChange={(id) => onSwitch(id)}
@@ -381,6 +383,9 @@ export function SuggestDialog({
 
   const allLines = React.useMemo(() => [...core, ...extras], [core, extras]);
   const chosen = allLines.filter((l) => sel.has(keyOf(l))).map(effective);
+  // Said of the ticked lines: the others are not this person's to price.
+  const needsPrice = chosen.filter((l) => l.unit_cost === null).length;
+  const needsQuantity = chosen.filter((l) => l.qty === null).length;
 
   const toggleMany = (lines: api.SuggestedLine[], on: boolean) =>
     setPicked((prev) => {
@@ -556,18 +561,18 @@ export function SuggestDialog({
         {d && (
           <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
             <div className="micro space-y-0.5">
-              {d.counts.needs_price > 0 && (
+              {needsPrice > 0 && (
                 <p>
-                  {d.counts.needs_price === 1
+                  {needsPrice === 1
                     ? tr("1 line has no rate on file. You will price it.")
-                    : tv("{{n}} lines have no rate on file. You will price them.", { n: d.counts.needs_price })}
+                    : tv("{{n}} lines have no rate on file. You will price them.", { n: needsPrice })}
                 </p>
               )}
-              {d.counts.needs_quantity > 0 && (
+              {needsQuantity > 0 && (
                 <p>
-                  {d.counts.needs_quantity === 1
+                  {needsQuantity === 1
                     ? tr("1 line needs a quantity only you can know.")
-                    : tv("{{n}} lines need a quantity only you can know.", { n: d.counts.needs_quantity })}
+                    : tv("{{n}} lines need a quantity only you can know.", { n: needsQuantity })}
                 </p>
               )}
               {/* E2E-07: said only when it is TRUE of the lines. Each line

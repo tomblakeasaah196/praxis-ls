@@ -354,6 +354,19 @@ function linkOf(cfg, { entityRef, payload }) {
 }
 
 /**
+ * The approval answers whoever asked for it in person ("Your costing
+ * CST-2026-0001 was approved."). The module's news of the same decision is for
+ * everybody else: one decision is one bell per person.
+ */
+const ANSWERS = { approved: "approval.approved", rejected: "approval.rejected" };
+async function answeredInPerson(client, { eventTypeKey, entityRef, recipients }) {
+  const answer = ANSWERS[String(eventTypeKey).split(".").pop()];
+  if (!answer || !entityRef || !recipients.length) return [];
+  const repo = require("../../modules/notification/notification.repo");
+  return (await recordLabel.guarded(client, () => repo.answeredBy(client, { userIds: recipients, entityRef, answer }))) || [];
+}
+
+/**
  * Raise notifications for one emitted event, if it's on the allowlist. Notifies
  * the module's permission-holders (excluding the actor). Returns the count sent.
  */
@@ -375,6 +388,7 @@ async function onEvent(client, { eventTypeKey, moduleKey, entityRef = null, acto
     const repo = require("../../modules/notification/notification.repo");
     const service = require("../../modules/notification/notification.service");
     const recipients = await repo.recipientsWithPermission(client, moduleKey, cfg.action);
+    for (const u of await answeredInPerson(client, { eventTypeKey, entityRef, recipients })) told.add(u);
     const resolved = await recordLabel.resolve(client, entityRef);
     const { title, body } = describeEvent(cfg, { entityRef, payload, resolved });
     const category = categoryFor(eventTypeKey);

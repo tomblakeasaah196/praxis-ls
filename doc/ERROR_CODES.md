@@ -495,6 +495,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `LINE_COUNT_MISMATCH` | 422 | — |
 | `LINE_HAS_CLAIMS` | — | — |
 | `LINE_NEEDS_CHARGE` | 422 | — |
+| `LINE_NEEDS_PRICE` | — | — |
 | `LINE_NOT_ON_COSTING` | 422 | — |
 | `LINE_ON_SERVICES` | 422 | — |
 | `LINE_REQUIRED` | 422 | — |

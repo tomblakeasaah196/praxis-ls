@@ -419,6 +419,7 @@ const SPECIALS_FR: Record<string, string> = {
   "dossier.status.in_progress": "Dossier passé en cours",
   "dossier.status.on_hold": "Mise en pause d'un dossier",
   "costing.submitted_for_approval": "Envoi d'un chiffrage en approbation",
+  "costing.submitted_for_validation": "Envoi d'un chiffrage en validation",
   "costing.approved_locked": "Approbation d'un chiffrage",
   "costing.unlock_requested": "Demande de déverrouillage d'un chiffrage",
   "costing.unlock_denied": "Refus de déverrouiller un chiffrage",

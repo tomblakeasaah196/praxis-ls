@@ -190,7 +190,7 @@ function tableHtml(rows, lang, { cont = false } = {}) {
     + th("TVA", "VAT", 1) + th("Montant HT", "Amount", 1)
   }</tr></thead><tbody>${rows.map((r) => `<tr><td class="d">${k.esc(r.label)}${
     r.code ? ` <span class="c">${k.esc(r.code)}</span>` : ""
-  }</td><td class="n">${k.esc(r.qty)}</td><td class="n">${k.esc(r.unit)}</td><td class="n">${k.esc(r.vat)}</td><td class="n">${k.esc(r.amount)}</td></tr>`).join("")}</tbody></table>${
+  }</td><td class="n">${k.esc(r.qty)}</td><td class="n${r.open ? " open" : ""}">${k.esc(r.unit)}</td><td class="n">${k.esc(r.vat)}</td><td class="n">${k.esc(r.amount)}</td></tr>`).join("")}</tbody></table>${
     cont ? `<div class="cst-cont">${k.t({ fr: "Suite page suivante", en: "Continued on next page" }, lang)} →</div>` : ""
   }`;
 }
@@ -301,6 +301,7 @@ function css(cfg) {
   .cst-t td { padding: ${K("0.85mm")} ${K("2mm")}; border-bottom: 0.2mm solid ${c.line}; font-size: ${K("8.3pt")}; line-height: 1.3; vertical-align: top; }
   .cst-t .n { text-align: right; white-space: nowrap; font-family: ${c.monoFont}; font-variant-numeric: tabular-nums; }
   .cst-t th.n { font-family: inherit; }
+  .cst-t td.open { font-family: inherit; color: ${c.muted}; }
   .cst-t .c { color: ${c.muted}; font-family: ${c.monoFont}; font-size: ${K("6.6pt")}; white-space: nowrap; }
   .cst-cont { text-align: right; font-size: ${K("7pt")}; color: ${c.muted}; margin-top: ${K("1mm")}; font-style: italic; }
   .cst-sum { display: flex; gap: ${K("5mm")}; margin-top: ${K("2.6mm")}; align-items: flex-start; break-inside: avoid; }
@@ -356,6 +357,7 @@ function build(data, cfg, entity, verify) {
   const own = boxes.some((b) => b.seal) ? "" : verifyHtml(verify, cfg, lang);
   const title = { fr: "Chiffrage", en: "Costing" };
 
+  const L = (fr, en) => ({ fr, en });
   const amountOf = (l) => (has(l.amount) ? Number(l.amount) : Number(l.qty || 1) * Number(l.unit || 0));
   // Both columns add up to the figure under them (vat-amounts.js), even on a
   // costing priced in cents. VAT is an amount on every line, 0 where there is
@@ -368,20 +370,23 @@ function build(data, cfg, entity, verify) {
     t.vat_total,
     decimals,
   );
+  const noPriceYet = k.t(L("Pas encore de prix", "No price yet"), lang);
   const ofDisbursements = (values) => (data.lines || []).reduce((sum, l, i) => (l.is_disbursement ? sum + values[i] : sum), 0);
   const rows = (data.lines || []).map((l, i) => {
     const [label, code] = lineName(l, lang);
+    const qty = has(l.qty) ? String(l.qty) : "";
+    // Only a draft holds one: no costing goes for approval with it.
+    if (l.price_missing) return { label, code, qty, unit: noPriceYet, vat: "", amount: "", open: true };
     return {
       label,
       code,
-      qty: has(l.qty) ? String(l.qty) : "",
+      qty,
       unit: has(l.unit) ? k.figure(l.unit, ccy, cfg) : "",
       vat: k.figure(vatAmounts[i], ccy, cfg),
       amount: k.figure(amounts[i], ccy, cfg),
     };
   });
 
-  const L = (fr, en) => ({ fr, en });
   const totalsRows = [
     [L("Sous-total (HT)", "Subtotal (excl. VAT)"), k.figure(t.total_ht, ccy, cfg)],
     has(t.disbursement_total) && Number(t.disbursement_total) > 0
@@ -409,8 +414,15 @@ function build(data, cfg, entity, verify) {
       "Disbursements are re-billed at cost; the VAT shown on them is the supplier's, paid on the client's behalf.",
     ), lang)
     : "";
-  const remarkHtml = ptLine || data.remarks
-    ? `<div class="cst-rem">${ptLine ? `<div>${ptLine}</div>` : ""}${
+  // The total of a sheet still being priced is short of what is not on it yet.
+  const open = rows.filter((r) => r.open).length;
+  const openLine = open
+    ? k.t(open === 1
+      ? L("1 ligne n'a pas encore de prix : le total ne la compte pas.", "1 line has no price yet: the total does not count it.")
+      : L(`${open} lignes n'ont pas encore de prix : le total ne les compte pas.`, `${open} lines have no price yet: the total does not count them.`), lang)
+    : "";
+  const remarkHtml = ptLine || openLine || data.remarks
+    ? `<div class="cst-rem">${[openLine && `<b>${openLine}</b>`, ptLine].filter(Boolean).map((line) => `<div>${line}</div>`).join("")}${
       data.remarks ? `<div class="own">${k.esc(String(data.remarks).replace(/\s*\n+\s*/g, " "))}</div>` : ""
     }</div>`
     : "";
@@ -422,11 +434,12 @@ function build(data, cfg, entity, verify) {
   // Amendments since the last approval: still on paper, compactly, because
   // the approver signs the second time on the strength of this list.
   const a = data.amendment;
+  const nowAt = (l) => (l.price_missing ? noPriceYet : k.figure(l.amount, ccy, cfg));
   const amendHtml = a && a.has_changes
     ? `<div class="cst-rem"><b>${k.t(L("Modifié depuis l'approbation", "Changed since approval"), lang)}:</b> ${
       k.esc([
-        ...(a.changed || []).map((l) => `${l.label} ${k.figure(l.was_amount, ccy, cfg)} → ${k.figure(l.amount, ccy, cfg)}`),
-        ...(a.added || []).map((l) => `+ ${l.label} ${k.figure(l.amount, ccy, cfg)}`),
+        ...(a.changed || []).map((l) => `${l.label} ${k.figure(l.was_amount, ccy, cfg)} → ${nowAt(l)}`),
+        ...(a.added || []).map((l) => `+ ${l.label} ${nowAt(l)}`),
         ...(a.removed || []).map((l) => `− ${l.label}`),
       ].join(" · "))
     }</div>`

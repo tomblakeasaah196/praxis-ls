@@ -134,6 +134,13 @@ export const vatWords = (l: LineDraft, codes: VatCode[]): string => {
   return vatName({ code: code?.code, rate_percent: l.tax_rate_percent ?? code?.rate_percent });
 };
 
+/** Nobody has said what this charge costs. A 0 somebody typed is a price. */
+export const noPrice = (l: Pick<LineDraft, "unit_cost">) => l.unit_cost === null || l.unit_cost === undefined;
+
+/** The charges still to price before the sheet can be submitted. A row nobody has picked a charge on is not one. */
+export const toPrice = (lines: LineDraft[]) =>
+  lines.filter((l) => (l.label || l.dictionary_item_id) && noPrice(l));
+
 /** What a line comes to before VAT. Here and below, `decimals` are the sheet's currency's. */
 export const lineNet = (l: LineDraft, decimals: number): number =>
   rounding.round((Number(l.qty) || 0) * (Number(l.unit_cost) || 0), decimals);
@@ -195,7 +202,7 @@ export type LineDraft = {
 export const BLANK_LINE: LineDraft = {
   label: "",
   qty: 1,
-  unit_cost: 0,
+  unit_cost: null,
   is_disbursement: false,
 };
 
@@ -338,7 +345,7 @@ export const fromSaved = (l: api.CostingLine): LineDraft => ({
   // Postgres numerics arrive as text ("1.0000"): numbers from here on, so the
   // sheet shows "1", not "1.0000" (E2E-33), and saves numbers (E2E-01).
   qty: rateOf(l.qty) ?? 1,
-  unit_cost: rateOf(l.unit_cost) ?? 0,
+  unit_cost: l.price_missing ? null : rateOf(l.unit_cost) ?? 0,
   is_disbursement: l.is_disbursement === true,
   tax_code_id: l.tax_code_id,
   tax_rate_percent: rateOf(l.tax_rate_percent),
@@ -365,7 +372,8 @@ export const toPayload = (l: LineDraft) => ({
   dictionary_item_id: l.dictionary_item_id,
   label: l.label,
   qty: Number(l.qty) || 1,
-  unit_cost: Number(l.unit_cost) || 0,
+  // Null, not 0: nobody has priced it, and it cannot be submitted until somebody does.
+  unit_cost: noPrice(l) ? null : Number(l.unit_cost) || 0,
   is_disbursement: l.is_disbursement,
   tax_code_id: l.is_disbursement ? undefined : l.tax_code_id || undefined,
   container_type_ref_id: l.container_type_ref_id || null,

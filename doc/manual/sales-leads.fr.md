@@ -508,12 +508,16 @@ d'opérations. L'écran se trouve sous **Costing** (« Coûts »).
 1. Ouvrez [Costing · Costing Requests](/costing/requests).
 2. Appuyez sur **Start Pricing** (« Commencer le chiffrage ») sur une ligne. Un chiffrage s'ouvre dans
    l'éditeur, avec la demande de la société au-dessus. Si personne ne l'avait prise, elle est maintenant à
-   vous, et sa date limite est dans votre **Today** (« Aujourd'hui »).
+   vous, et sa date limite est dans votre **Today** (« Aujourd'hui »). **Shipment** (« Expédition ») dit ce
+   que les ventes vous demandent de chiffrer : l'itinéraire, la marchandise, les conteneurs, leur note et les
+   documents.
 3. Ajoutez les lignes, ou appuyez sur **Suggest Charges** (« Suggérer des frais ») pour charger les frais
    habituels du service. Ils sont cochés selon ce que couvre la demande, d'après son Incoterm et son sens :
    un frais hors de ce périmètre arrive décoché, avec une note qui dit pourquoi. Les conteneurs de la
    demande remplissent les quantités par conteneur.
-4. Appuyez sur **Submit for Approval** (« Soumettre pour approbation »). Le chiffrage part dans son circuit
+4. Saisissez le prix de chaque ligne de frais, ou 0 pour celle qui ne coûte rien. Un chiffrage où il manque
+   un prix n'est pas soumis : la fiche nomme la ligne.
+5. Appuyez sur **Submit for Approval** (« Soumettre pour approbation »). Le chiffrage part dans son circuit
    d'approbation ; la fiche indique qui doit décider.
 
 ### Corriger un chiffrage renvoyé {#sales-costing-correct needs="MOD-46 edit"}
@@ -536,12 +540,14 @@ demandée.
 1. Ouvrez le chiffrage, ou trouvez sa ligne dans **Costing Requests** (« Demandes de chiffrage »).
 2. Une fois le chiffrage approuvé, appuyez sur **Send to Sales** (« Envoyer aux ventes »). Le commercial, le
    responsable de la demande, ceux qui devaient la chiffrer et les personnes ajoutées reçoivent une
-   notification et un message. La ligne indique **Priced** (« Chiffrée »).
+   notification et un message. La ligne indique **Priced** (« Chiffrée »), et le **Trail** (« Historique »),
+   en bas du chiffrage, dit qui l'a envoyé et quand.
 
 #### Messages You May See
 
 | Message | Ce que cela signifie | Que faire |
 |---|---|---|
+| No price yet for Haulage. Type it, or 0 if it costs nothing, then submit again. | Cette ligne de frais n'a pas de prix. | Saisissez son prix, puis soumettez de nouveau le chiffrage. |
 | Price at least one line on the costing before sending it to Sales. | Le chiffrage est vide. | Ajoutez d'abord les lignes. |
 | The costing must be approved before it goes to Sales. Sales quote only from an approved costing. | C'est un brouillon, ou il attend encore l'approbation. | Soumettez-le pour approbation et attendez la décision. |
 | This costing request is already settled. | Elle a été chiffrée ou retirée. | Rien : elle est terminée. |

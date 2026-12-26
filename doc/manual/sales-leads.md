@@ -466,11 +466,14 @@ Operations' side: the requests Sales asked to price, before any operations file 
 
 1. Open [Costing · Costing Requests](/costing/requests).
 2. Press **Start Pricing** on a row. A costing opens in the Costing editor, with the company's request
-   above it. If nobody held it, it is now yours, and its deadline is on your **Today**.
+   above it. If nobody held it, it is now yours, and its deadline is on your **Today**. **Shipment** says
+   what Sales asked you to price: the route, the goods, the containers, their note and the papers.
 3. Add the lines, or press **Suggest Charges** to load the service's usual charges. They are ticked to
    match what the request covers, from its Incoterm and direction: a charge outside it comes unticked,
    with a note saying why. Containers on the request fill the per-container quantities.
-4. Press **Submit for Approval**. The costing goes to its approval chain; the sheet says whom it waits on.
+4. Type the price of every charge, or 0 for one that costs nothing. A costing with a price missing is not
+   submitted: the sheet names the charge.
+5. Press **Submit for Approval**. The costing goes to its approval chain; the sheet says whom it waits on.
 
 ### Correct a Costing Sent Back {#sales-costing-correct needs="MOD-46 edit"}
 
@@ -489,12 +492,14 @@ not approve it too, except the CEO, who is asked to confirm.
 
 1. Open the costing, or find its row in **Costing Requests**.
 2. Once the costing is approved, press **Send to Sales**. The salesperson, the request's owner, whoever
-   had it to price and anyone they told get a notification and a message. The row says **Priced**.
+   had it to price and anyone they told get a notification and a message. The row says **Priced**, and the
+   **Trail** at the bottom of the costing says who sent it and when.
 
 #### Messages You May See
 
 | Message | What it means | What to do |
 |---|---|---|
+| No price yet for Haulage. Type it, or 0 if it costs nothing, then submit again. | That charge has no price. | Type its price, then submit the costing again. |
 | Price at least one line on the costing before sending it to Sales. | The costing is empty. | Add the lines first. |
 | The costing must be approved before it goes to Sales. Sales quote only from an approved costing. | It is a draft, or still waiting for approval. | Submit it for approval and wait for the decision. |
 | This costing request is already settled. | It was priced or withdrawn. | Nothing: it is done. |

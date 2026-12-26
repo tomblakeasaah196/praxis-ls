@@ -21,6 +21,10 @@ const same = (a, b) => text(a).toLowerCase() === text(b).toLowerCase();
 const typed = (key, column) =>
   `COALESCE(CASE WHEN btrim(q.file_details->>'${key}') ~ '^[0-9]+(\\.[0-9]+)?$' THEN btrim(q.file_details->>'${key}')::numeric END, ${column})`;
 
+/** The unit typed beside that weight. The request's own weight is always in kg. */
+const WEIGHT_UNIT = `CASE WHEN btrim(q.file_details->>'gross_weight') ~ '^[0-9]+(\\.[0-9]+)?$'
+                 THEN COALESCE(NULLIF(q.file_details->>'weight_unit', ''), 'KG') ELSE 'KG' END`;
+
 /** The request with every name it points at, or null. */
 async function load(client, quoteRequestId) {
   const { rows } = await client.query(
@@ -31,7 +35,7 @@ async function load(client, quoteRequestId) {
             COALESCE(cm.name, l.company_name, q.requester_company) AS company_name,
             COALESCE(st.name_en, st.name_fr) AS service_en, COALESCE(st.name_fr, st.name_en) AS service_fr,
             ${typed("gross_weight", "q.estimated_weight")} AS weight,
-            COALESCE(NULLIF(q.file_details->>'weight_unit', ''), 'KG') AS weight_unit,
+            ${WEIGHT_UNIT} AS weight_unit,
             ${typed("package_count", "q.package_count")} AS packages, q.package_sizes,
             ${typed("volume_cbm", "q.volume_cbm")} AS volume,
             (SELECT count(*)::int FROM quote_request_attachment a WHERE a.quote_request_id = q.quote_request_id) AS attachments,

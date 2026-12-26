@@ -209,6 +209,17 @@ async function holderOf(client, { roleId, userId }) {
   }
 }
 
+/** What a rejection hands back as a draft, to be corrected and submitted again. For the rest it is the end. */
+const COMES_BACK = new Set(["costing", "quotation", "invoice", "supplier_invoice", "transit_order", "delivery_note"]);
+const ended = (s) => (/[.!?]$/.test(s) ? s : `${s}.`);
+
+function outcomeBody({ what, approved, note, back }) {
+  if (approved) return `Your ${what} was approved.`;
+  const reason = String(note || "").trim();
+  if (back) return `Your ${what} was rejected. ${reason ? `Reason: ${ended(reason)} ` : ""}Correct it and submit it again.`;
+  return reason ? `Your ${what} was rejected. Reason: ${reason}` : `Your ${what} was rejected.`;
+}
+
 /**
  * Tell whoever asked of the final decision, with the reason when it was
  * rejected (a rejection always carries one since 15130). That is the record's
@@ -227,19 +238,18 @@ async function onOutcome(client, { entityRef, approved, actorUserId = null, note
     if (!people.size) return 0;
     const resolved = await recordLabel.resolve(client, entityRef);
     const what = resolved ? `${resolved.noun.toLowerCase()} ${resolved.label}` : shortEntity(entityRef);
+    const back = !approved && COMES_BACK.has(String(entityRef).split(":")[0]);
     for (const userId of people) {
       await service.notify(client, {
         userId,
         eventTypeKey: approved ? "approval.approved" : "approval.rejected",
         title: approved ? "Approved" : "Not approved",
-        body: approved || !note
-          ? `Your ${what} was ${approved ? "approved" : "rejected"}.`
-          : `Your ${what} was rejected. Reason: ${String(note).trim()}`,
+        body: outcomeBody({ what, approved, note, back }),
         entityRef,
         url,
         category: "approvals",
         priority: approved ? "NORMAL" : "HIGH",
-        about: { actorUserId, note: approved ? null : note },
+        about: { actorUserId, note: approved ? null : note, ...(back ? { variant: "again" } : {}) },
         ...delivery(client, entityRef),
       });
     }

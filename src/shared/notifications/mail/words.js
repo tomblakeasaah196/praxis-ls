@@ -78,6 +78,8 @@ const WORDS = {
   "approval.rejected": {
     head: [["Your {noun} was not approved", "Votre {noun} n'est pas approuvé{e}"], ["Your request was not approved", "Votre demande n'est pas approuvée"]],
     lead: [["{actor} decided, and gave this reason.", "{actor} a décidé et en donne la raison.", "reason"], ["{actor} decided. Open it to read why.", "Décision {de actor}. Ouvrez la demande pour en lire la raison."], ["Open it to read why.", "Ouvrez la demande pour en lire la raison."]],
+    // A costing, a quotation, an invoice: the record is theirs again, as a draft.
+    variants: { again: { also: [["Correct it and submit it again.", "À corriger, puis à soumettre de nouveau."]] } },
   },
   "costing.nudged": {
     head: [["A costing is waiting for your approval", "Un chiffrage attend votre accord"]],

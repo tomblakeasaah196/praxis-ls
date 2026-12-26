@@ -57,8 +57,8 @@ import {
 export type FamilyLine = HeadedLine & {
   label: string;
   qty: number | null;
-  /** The line's amount in the document's currency (qty × unit). */
-  amount: number;
+  /** The line's amount in the document's currency (qty × unit), or null while it has no price. */
+  amount: number | null;
 };
 
 const NEW = "__new__";
@@ -418,7 +418,11 @@ export function ClientFamilies<T extends FamilyLine>({
                     onNew={ask}
                     onPick={(h) => moveMany([index], h)}
                   />
-                  <span className="num text-right text-sm">{fmt(line.amount)}</span>
+                  {line.amount === null ? (
+                    <span className="micro sm:text-right">{tr("No price yet")}</span>
+                  ) : (
+                    <span className="num text-right text-sm">{fmt(line.amount)}</span>
+                  )}
                 </li>
               ))}
             </ul>

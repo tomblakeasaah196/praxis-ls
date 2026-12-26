@@ -29,6 +29,7 @@ import { Panel } from "@/components/ui/panel";
 import { Pill } from "@/components/ui/pill";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/states";
+import { cn } from "@/lib/cn";
 import { dateFmt, num } from "@/lib/format";
 import { currentLocale, localName, tr, trc, tv } from "@/lib/i18n";
 import * as api from "@/lib/operations-api";
@@ -47,26 +48,40 @@ function CompletenessPill({ c }: { c: api.ShipmentDetails["completeness"] }) {
   return <Pill tone="mute">{tv("Filled In: {{filled}} of {{total}}", { filled: c.filled, total: c.total })}</Pill>;
 }
 
+/** Headline facts side by side: two on a phone, four on a desktop. */
+export function FactGrid({ children }: { children: React.ReactNode }) {
+  return <dl className="grid grid-cols-2 gap-2 lg:grid-cols-4">{children}</dl>;
+}
+
+/** One headline fact: the value, its name above it. `wide` gives a long one the room of two. */
+export function FactTile({ label, title, wide, children }: { label: string; title?: string; wide?: boolean; children: React.ReactNode }) {
+  return (
+    <div className={cn("min-w-0 rounded-md border border-border/60 bg-muted/25 px-3 py-2", wide && "col-span-2")} title={title}>
+      <dt className="micro font-medium tracking-wide text-brand-blue-ink">{label}</dt>
+      <dd className="mt-0.5 break-words text-sm font-medium text-foreground">{children}</dd>
+    </div>
+  );
+}
+
 /**
- * The headline facts, as tiles: the value first, its name above it.
+ * The headline facts, as tiles.
  *
  * `title` carries the fields behind a joined value, so "MSC ARUSHI / 128W" can
  * still say which half is the vessel.
  */
 function FacetTiles({ facets }: { facets: api.Facet[] }) {
   return (
-    <dl className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+    <FactGrid>
       {facets.map((f) => (
-        <div
+        <FactTile
           key={f.role}
-          className="min-w-0 rounded-md border border-border/60 bg-muted/25 px-3 py-2"
+          label={f.label}
           title={f.parts.length > 1 ? f.parts.map((p) => `${p.label}: ${readable(p.value)}`).join(" · ") : undefined}
         >
-          <dt className="micro font-medium tracking-wide text-brand-blue-ink">{f.label}</dt>
-          <dd className="mt-0.5 break-words text-sm font-medium text-foreground">{readable(f.value)}</dd>
-        </div>
+          {readable(f.value)}
+        </FactTile>
       ))}
-    </dl>
+    </FactGrid>
   );
 }
 

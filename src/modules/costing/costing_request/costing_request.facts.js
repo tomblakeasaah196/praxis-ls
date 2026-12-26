@@ -8,7 +8,8 @@
  * the old one. So the form's values are shown, under the form's own labels,
  * and `covers` names each fact of the request they replace, which the screen
  * then leaves out. An empty box replaces nothing: the request's own value is
- * what the form offered for it (service `fileForm`).
+ * what the form offered for it (service `fileForm`). Each fact says which one
+ * it replaces (`fact`), so a screen can write the route as one line.
  */
 "use strict";
 
@@ -46,16 +47,16 @@ function factsOf(fields, values, { lang = "en", carriers = new Map(), display, r
     const raw = given[f.key];
     let value = display({ ...f, options_json: options }, raw, { lang, resolved: { rate_provider_name: carriers.get(String(raw)) } });
     if (value === null) continue;
-    const fact = FACT_OF_COLUMN[f.column_name] || FACT_OF_ROLE[String(f.facet_role || "").toUpperCase()];
+    const fact = FACT_OF_COLUMN[f.column_name] || FACT_OF_ROLE[String(f.facet_role || "").toUpperCase()] || null;
     // "12,500" and "kg" are one fact, as every document prints them.
     if (unitField && f.column_name === "gross_weight") { value = `${value} ${WEIGHT_UNIT[given[unitField.key]] || given[unitField.key]}`; unitShown = true; }
     if (fact) covers.add(fact);
-    facts.push({ key: f.key, label: (lang === "fr" ? f.label_fr : f.label_en) || f.label_fr || f.label_en || f.key, value, data_type: f.data_type });
+    facts.push({ key: f.key, fact, label: (lang === "fr" ? f.label_fr : f.label_en) || f.label_fr || f.label_en || f.key, value, data_type: f.data_type });
   }
   // A unit with no weight beside it still says what Sales chose.
   if (unitField && !unitShown) {
     facts.push({
-      key: unitField.key, label: (lang === "fr" ? unitField.label_fr : unitField.label_en) || unitField.label_fr || unitField.key,
+      key: unitField.key, fact: null, label: (lang === "fr" ? unitField.label_fr : unitField.label_en) || unitField.label_fr || unitField.key,
       value: String(given[unitField.key]), data_type: unitField.data_type,
     });
   }

@@ -128,6 +128,42 @@ describe("the status is said out loud", () => {
   });
 });
 
+/* ── A charge nobody has priced yet (15842) ──────────────────────────────── */
+
+describe("a charge with no price says so, and never reads as one that costs nothing", () => {
+  const lines = [
+    { label: "Haulage", qty: 1, unit: 150000, amount: 150000 },
+    { label: "Toll", qty: 2, unit: 0, amount: 0, price_missing: true },
+    { label: "Escort", qty: 1, unit: 0, amount: 0 },
+  ];
+  const patch = { lines, totals: { total_ht: 150000, vat_total: 0, total_ttc: 150000 } };
+  /** The figures of one line, as its row prints them. */
+  const cells = (html, name) => [...html.split("<tr").find((r) => r.includes(name)).matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)]
+    .slice(-3).map(([, cell]) => cell.replace(/<[^>]+>/g, "").trim());
+
+  test("in English and in French, with nothing in its VAT and its amount; a typed 0 is a price", () => {
+    const en = render(patch);
+    expect(cells(en, "Toll")).toEqual(["No price yet", "", ""]);
+    expect(cells(en, "Escort")).toEqual(["0", "0", "0"]);
+    expect(en).toContain("1 line has no price yet: the total does not count it.");
+    const fr = render(patch, "fr");
+    expect(cells(fr, "Toll")).toEqual(["Pas encore de prix", "", ""]);
+    expect(fr).toContain("1 ligne n'a pas encore de prix : le total ne la compte pas.");
+  });
+
+  test("a sheet with every price says nothing of it", () => {
+    expect(render({ ...patch, lines: lines.filter((l) => !l.price_missing) })).not.toContain("no price yet");
+  });
+
+  test("the list of what changed since the approval says it too", () => {
+    const amendment = {
+      has_changes: true, removed: [], changed: [{ label: "Toll", was_amount: 5000, amount: 0, price_missing: true }],
+      added: [{ label: "Weighing", amount: 0, price_missing: true }],
+    };
+    expect(render({ ...patch, amendment })).toContain("Toll 5 000 → No price yet · + Weighing No price yet");
+  });
+});
+
 /* ── 3. VAT is an amount, with no word beside it ─────────────────────────── */
 
 describe("the VAT column is an amount and nothing else", () => {
