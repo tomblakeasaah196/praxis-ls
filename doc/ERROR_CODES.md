@@ -317,6 +317,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `DUP_TILE` | 422 | — |
 | `EFFECTIVE_FROM_TOO_EARLY` | 422 | — |
 | `EMAIL_FAILED` | 502 | — |
+| `EMAIL_FROM_EMPLOYEE` | — | — |
 | `EMAIL_NOT_ON_FILE` | — | — |
 | `EMAIL_REQUIRED` | 422 | — |
 | `EMAIL_SEND_FAILED` | 502 | — |
@@ -529,6 +530,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `MS_BAD_SECRET` | 502 | — |
 | `MS_CONSENT_REQUIRED` | 502 | — |
 | `MS_REDIRECT_MISMATCH` | 502 | — |
+| `NAME_FROM_EMPLOYEE` | — | — |
 | `NAME_REQUIRED` | 422 | — |
 | `NEEDS_MAPPING` | 409 | — |
 | `NEGATIVE_STOCK` | 422 | — |
@@ -708,6 +710,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_VERIFY_CODE` | 503 | — |
 | `NO_WEBSITE_INBOX` | 422 | — |
 | `NO_WORKING_DAYS` | 422 | — |
+| `NO_WORK_EMAIL` | 409 | — |
 | `NUDGE_QUOTA_EXHAUSTED` | 429 | — |
 | `OAUTH_CANCELLED` | 400 | — |
 | `OAUTH_PROBE_FAILED` | 502 | — |
@@ -1122,6 +1125,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `WEBAUTHN_UNAVAILABLE` | 500 | — |
 | `WEBAUTHN_VERIFICATION_FAILED` | 400 | — |
 | `WEIGHTS_NOT_100` | 422 | — |
+| `WORK_EMAIL_MOVED` | — | — |
 | `WRONG_ACTION_FOR_STEP` | 422 | — |
 | `WRONG_AUDIENCE` | 401 | — |
 | `WRONG_HOST` | — | — |

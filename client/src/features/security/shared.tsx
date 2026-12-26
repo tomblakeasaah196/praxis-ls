@@ -38,6 +38,12 @@ export type User = {
   is_ceo?: boolean | null;
   /** Removed after signing in at least once: archived, restorable (D6). */
   archived_at?: string | null;
+  /** The name on the employee record this login is linked to: the login carries it (D15). */
+  employee_name?: string | null;
+  /** The record's work email, when it is an address one can sign in with. */
+  work_email?: string | null;
+  /** The same, while it is not the sign-in email and nobody has answered it yet. */
+  new_work_email?: string | null;
 };
 
 export type Role = {

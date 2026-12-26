@@ -7,6 +7,7 @@
 "use strict";
 const { insertOne, getById, page, updateOne, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
 const { shownAvatar } = require("../../../shared/people/shown-avatar");
+const { NEW_WORK_EMAIL } = require("../../security/app_user/app_user.repo");
 
 const insert = (client, data) => insertOne(client, "employee", data);
 
@@ -509,7 +510,8 @@ const deleteAllowance = async (client, id) => {
  */
 async function accountsFor(client, employeeId) {
   const { rows } = await client.query(
-    `SELECT user_id, email, username, full_name, status, last_login_at, created_at
+    `SELECT user_id, email, username, full_name, status, last_login_at, created_at,
+            ${NEW_WORK_EMAIL} AS new_work_email
        FROM app_user
       WHERE employee_id = $1
       ORDER BY created_at ASC`,
