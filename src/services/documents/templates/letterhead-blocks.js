@@ -228,7 +228,7 @@ const CATALOGUE = [
      */
     // One line by default (meeting 5: "RCCM: … · NIU: …"); the
     // `identifiers_inline` switch puts each on its own line.
-    derive: (b) => lh.identifierText(b.entity.identifiers || [], b.config.identifiers_inline !== false)
+    derive: (b) => lh.identifierText(b.entity.identifiers || [], b.config.identifiers_inline !== false, b.language)
       .map((t) => ({ type: "text", text: t })),
     /*
      * The legacy `rccm` / `niu` columns, for an entity with no registration
@@ -240,7 +240,7 @@ const CATALOGUE = [
     fallback: (b) => lh.identifierText([
       b.entity.rccm ? { kind: "RCCM", number: clean(b.entity.rccm) } : null,
       b.entity.niu ? { kind: "NIU", number: clean(b.entity.niu) } : null,
-    ].filter(Boolean), b.config.identifiers_inline !== false).map((t) => ({ type: "text", text: t })),
+    ].filter(Boolean), b.config.identifiers_inline !== false, b.language).map((t) => ({ type: "text", text: t })),
   },
   {
     id: "establishment",

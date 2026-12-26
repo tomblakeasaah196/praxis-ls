@@ -224,7 +224,7 @@ describe("the list of containers", () => {
 
   test("a box going out again carries the reason it is", () => {
     const html = body(TPL.build(dataWith({ seals: [SEAL] }), cfgFor("fr"), ENTITY, VERIFY));
-    expect(html).toContain("Livré à nouveau: door damaged on the first run");
+    expect(html).toContain("Livré à nouveau\u00a0: door damaged on the first run");
   });
 
   test("a container number is escaped, not interpolated", () => {

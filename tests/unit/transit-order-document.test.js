@@ -461,7 +461,7 @@ describe("the letterhead and the foot", () => {
     expect(head).not.toContain("NIU");
 
     // One line since 14140 (meeting 5): "RCCM: … · NIU: …".
-    expect(foot).toContain("RCCM: RC/DLA/2019/B/1234 · NIU: M0123456789A");
+    expect(foot).toContain("RCCM\u00a0: RC/DLA/2019/B/1234 · NIU\u00a0: M0123456789A");
     expect(foot).not.toContain(ENTITY.legal_name);
     expect(foot).not.toContain("Avenue des Exemples");
   });
@@ -491,14 +491,14 @@ describe("the letterhead and the foot", () => {
       identifiers: [{ kind: "SIREN", number: "552 100 554" }, { kind: "TVA", number: "FR40552100554" }],
     };
     const html = body(TPL.build(dataWith(), cfgFor("fr"), french, VERIFY));
-    expect(html).toContain("SIREN: 552 100 554 · TVA: FR40552100554");
+    expect(html).toContain("SIREN\u00a0: 552 100 554 · TVA\u00a0: FR40552100554");
     expect(html).not.toContain("RCCM");
   });
 
   test("an entity with no registration rows falls back to niu and rccm", () => {
     const legacy = { ...ENTITY, identifiers: [] };
     const html = body(TPL.build(dataWith(), cfgFor("fr"), legacy, VERIFY));
-    expect(html).toContain("RCCM: RC/DLA/2019/B/1234 · NIU: M0123456789A");
+    expect(html).toContain("RCCM\u00a0: RC/DLA/2019/B/1234 · NIU\u00a0: M0123456789A");
   });
 
   test("identifiers_inline: false puts each identifier on its own line", () => {

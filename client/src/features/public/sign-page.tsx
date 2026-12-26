@@ -132,7 +132,7 @@ const COPY = {
     cancel: "Annuler",
     done: "Signé. Merci.",
     doneNote:
-      "Une copie et un certificat d'exécution sont envoyés à l'expéditeur. Vous pouvez fermer cette page.",
+      "Une copie et un certificat de signature sont envoyés à l'expéditeur. Vous pouvez fermer cette page.",
     declined: "Refus enregistré.",
     declinedNote: "L'expéditeur en a été informé avec le motif que vous avez indiqué.",
     signingDown: "La signature en ligne n'est pas disponible pour le moment",

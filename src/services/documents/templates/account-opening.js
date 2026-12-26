@@ -241,7 +241,7 @@ function build(d, cfg, entity, verify) {
   // Every way of paying is printed, the one asked for ticked.
   const methods = (d.methods && d.methods.length ? d.methods : ["TRANSFER", "SEPA_DEBIT", "PREPAYMENT", "OTHER"]).map((m) => {
     const chosen = !blank && pay.method === m;
-    return { on: chosen, label: `${WORDS[m][lang]}${chosen && m === "OTHER" && pay.method_other ? `: ${pay.method_other}` : ""}` };
+    return { on: chosen, label: `${WORDS[m][lang]}${chosen && m === "OTHER" && pay.method_other ? `${s.colon(lang)} ${pay.method_other}` : ""}` };
   });
   const terms = pay.terms_days !== null && pay.terms_days !== undefined && pay.terms_days !== "" ? `${pay.terms_days} ${w("days")}` : "";
   const oneBank = on("payment.bic") && on("payment.bank_name") && !(own && own.labels && (own.labels["payment.bic"] || own.labels["payment.bank_name"]));

@@ -110,7 +110,7 @@ function containers(d, cfg) {
     type: has(c.container_no) ? c.container_type || "" : "",
     seal: c.seal_no || "",
     weight: kilos(c.gross_weight_kg, cfg),
-    note: has(c.redelivery_reason) ? `${pick(L("Livré à nouveau", "Delivered again"), cfg)}: ${c.redelivery_reason}` : null,
+    note: has(c.redelivery_reason) ? `${pick(L("Livré à nouveau", "Delivered again"), cfg)}${s.colon(cfg.language)} ${c.redelivery_reason}` : null,
   }));
   const one = (part) => s.table(columns, part, { empty: L("Aucun conteneur", "No containers") });
   if (rows.length <= ONE_COLUMN) return one(rows);

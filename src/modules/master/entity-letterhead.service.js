@@ -387,9 +387,9 @@ function poBoxLine(box, language = "en") {
 /**
  * The identifiers as printed lines: ONE line, "RCCM: RC/DLA/2020/B/1234 · NIU:
  * M012345678901A", when `inline` (the meeting-5 default), else one
- * "RCCM RC/DLA/…" line per identifier.
+ * "RCCM RC/DLA/…" line per identifier. French puts a space before its colon.
  */
-function identifierText(ids = [], inline = true) {
+function identifierText(ids = [], inline = true, language = "en") {
   if (!ids.length) return [];
   // A number typed with its kind ("HRB 746268") is not prefixed again: the
   // footer read "HRB: HRB 746268" (QA 18/12/2026).
@@ -399,7 +399,8 @@ function identifierText(ids = [], inline = true) {
     return number.startsWith(i.kind) && /^[^\p{L}\p{N}]/u.test(number.slice(i.kind.length));
   };
   const court = (i) => (i.authority ? `, ${i.authority}` : "");
-  if (inline) return [ids.map((i) => `${typed(i) ? i.number : `${i.kind}: ${i.number}`}${court(i)}`).join(" · ")];
+  const colon = language === "fr" ? "\u00a0:" : ":";
+  if (inline) return [ids.map((i) => `${typed(i) ? i.number : `${i.kind}${colon} ${i.number}`}${court(i)}`).join(" · ")];
   return ids.map((i) => `${typed(i) ? i.number : `${i.kind} ${i.number}`}${court(i)}`);
 }
 
@@ -444,7 +445,7 @@ function render({ entity, config, addresses = [], registrations = [], treasuryAc
     : null;
 
   const identifierLine = c.show_registrations
-    ? identifierText(ids, c.identifiers_inline !== false).join(" · ")
+    ? identifierText(ids, c.identifiers_inline !== false, language).join(" · ")
     : null;
 
   return {

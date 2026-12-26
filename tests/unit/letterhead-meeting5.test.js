@@ -88,6 +88,8 @@ describe("RCCM and NIU on one line", () => {
   test("one line by default, one per line when switched off", () => {
     expect(lh.identifierText(ids)).toEqual(["RCCM: RC/DLA/2021/B/2060 · NIU: M042116033580Q"]);
     expect(lh.identifierText(ids, false)).toEqual(["RCCM RC/DLA/2021/B/2060", "NIU M042116033580Q"]);
+    // French puts a space before its colon.
+    expect(lh.identifierText(ids, true, "fr")).toEqual(["RCCM\u00a0: RC/DLA/2021/B/2060 · NIU\u00a0: M042116033580Q"]);
   });
 
   test("the rendered preview's identifier line follows the same switch", () => {

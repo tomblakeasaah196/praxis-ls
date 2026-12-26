@@ -113,7 +113,7 @@ function totals(d, cfg, ccy) {
     label: s.inCurrency(L("Valeur déclarée", "Declared Value"), unitOf(ccy, cfg)),
     value: k.figure(amount, ccy, cfg),
     words: cfg.show && cfg.show.words === false ? null : s.amountInWords(amount, ccy, cfg, entry ? entry.decimals : null),
-    note: has(d.declared_value_xaf) ? `${pick(L("Contre-valeur", "Equivalent"), cfg)}: ${s.fig(k.figure(d.declared_value_xaf, "XAF", cfg))} ${unitOf("XAF", cfg)}` : null,
+    note: has(d.declared_value_xaf) ? `${pick(L("Contre-valeur", "Equivalent"), cfg)}${s.colon(cfg.language)} ${s.fig(k.figure(d.declared_value_xaf, "XAF", cfg))} ${unitOf("XAF", cfg)}` : null,
   });
 }
 

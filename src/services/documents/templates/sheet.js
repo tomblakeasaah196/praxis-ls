@@ -92,6 +92,9 @@ const frameMm = (kk) => M.gap * kk + 2 * PX;
  */
 const fig = (value) => String(value).replace(/\u202f/g, "\u00a0");
 
+/** What stands between a label and its value on one line: French puts a space before its colon. */
+const colon = (lang) => (lang === "fr" ? "\u00a0:" : ":");
+
 /* ── facts ───────────────────────────────────────────────────────────────── */
 
 /** Lines taken by things of these widths, set one after the other and never broken. */
@@ -560,7 +563,7 @@ function ticks(label, items, { cols = 3, open = false } = {}) {
   const T = M.text;
   const K = M.tick;
   const writes = (it) => Object.prototype.hasOwnProperty.call(it, "write");
-  const words = (it, lang) => `${plain(it.label, lang)}${writes(it) ? `: ${has(it.write) ? it.write : ""}` : ""}`;
+  const words = (it, lang) => `${plain(it.label, lang)}${writes(it) ? `${colon(lang)} ${has(it.write) ? it.write : ""}` : ""}`;
   const rows = [];
   for (let i = 0; i < list.length; i += cols) rows.push(list.slice(i, i + cols));
   return {
@@ -573,7 +576,7 @@ function ticks(label, items, { cols = 3, open = false } = {}) {
     html({ lang }) {
       const body = list.map((it) => {
         if (!writes(it)) return `<div class="tk ${it.on ? "on" : "off"}">${k.tick(Boolean(it.on))}<span>${word(it.label, lang)}</span></div>`;
-        return `<div class="tk"><span class="off">${word(it.label, lang)}:</span>${has(it.write) ? `<b>${k.esc(it.write)}</b>` : `<span class="wr"></span>`}</div>`;
+        return `<div class="tk"><span class="off">${word(it.label, lang)}${colon(lang)}</span>${has(it.write) ? `<b>${k.esc(it.write)}</b>` : `<span class="wr"></span>`}</div>`;
       }).join("");
       return k.ruledBlock(label, `<div class="s-tk${open ? " open" : ""}" style="grid-template-columns:repeat(${cols},1fr)">${body}</div>`, { language: lang });
     },
@@ -1022,6 +1025,6 @@ function print({ title, number = "", docTitle = null, blocks, foot = {}, words =
 }
 
 module.exports = {
-  print, facts, table, summary, text, ticks, pair, sign, amountInWords, inCurrency, typedFigure, unitFigure, fig, plain, has, L,
+  print, facts, table, summary, text, ticks, pair, sign, amountInWords, inCurrency, typedFigure, unitFigure, fig, colon, plain, has, L,
   READABLE, LETTER, M, layOver, largest, pageWidthMm, STYLE,
 };

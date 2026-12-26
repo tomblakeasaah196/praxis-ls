@@ -313,7 +313,7 @@ for (const [docType, title, moduleHint, build, sampleData] of statementDocument.
 /** The evidence about a signed document (certificate-document.js). */
 TEMPLATES.SIGNATURE_CERTIFICATE = {
   docType: "SIGNATURE_CERTIFICATE",
-  title: { fr: "Certificat d'exécution", en: "Certificate of Completion" },
+  title: { fr: "Certificat de signature", en: "Certificate of Completion" },
   module: "vault/signature_request",
   fields: ["evidence sections (fixed)"],
   build: certificateDocument.certificate,

@@ -59,7 +59,7 @@ const at = (label, stamp) => { const [when, zone] = moment(stamp); return [label
 const under = (...lines) => lines.filter(has).join("\n") || null;
 const hash = (label, value, span = 4) => [label, value, { mono: true, span }];
 
-const build = p.paper(L("Certificat d'exécution", "Certificate of Completion"), (d, cfg) => {
+const build = p.paper(L("Certificat de signature", "Certificate of Completion"), (d, cfg) => {
   const say = (words, code) => (words[code] ? p.pick(words[code], cfg) : has(code) ? spoken(code) : null);
   const { document: doc = {}, chain = {}, verification: check, issuer } = d;
   const several = (label, list, cells) => (list || []).map((one, i) => s.facts(cells(one), { label: i ? null : label }));
