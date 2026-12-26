@@ -315,6 +315,44 @@ describe("the paragraphs of an agreement", () => {
     }
   });
 
+  test("a short one goes under that floor to stand on one page whole, a long one never does", () => {
+    let saved = 0;
+    for (let n = 2; n <= 40; n += 1) {
+      const blocks = () => [s.text("Agreed", clauses(n), { pt: s.LETTER, grow: true })];
+      const strict = agreement(blocks(), { floor: 0.9 });
+      const html = agreement(blocks(), { floor: 0.9, whole: 0.8 });
+      if (sheets(html).length === 1) expect(size(html)).toBeGreaterThanOrEqual(0.8);
+      else expect([size(html), sheets(html).length]).toEqual([size(strict), sheets(strict).length]);
+      if (sheets(html).length < sheets(strict).length) saved += 1;
+    }
+    expect(saved).toBeGreaterThan(0);
+  });
+
+  test("a line that announces a list is never the last on its page", () => {
+    const list = (n) => [
+      { head: { no: `Article ${n}`, html: "Duties" }, html: "<p>The intern undertakes to:</p>" },
+      ...[1, 2, 3].map((i) => ({ html: `<ul><li>Carry out duty ${n}.${i} with care and in good faith,</li></ul>` })),
+    ];
+    const typed = Array.from({ length: 60 }, (_, i) => (i % 4 ? `- Condition ${i}` : `The price does not include for case ${i} :`)).join("\n");
+    const lastLines = (html) => sheets(html).slice(0, -1).map((page) => {
+      const said = page.slice(0, page.indexOf('class="sfoot"') > 0 ? page.indexOf('class="sfoot"') : undefined).split('<div class="strip">')[0];
+      return said.slice(said.lastIndexOf('<div class="ln')).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
+    });
+    let turned = 0;
+    for (let n = 6; n <= 30; n += 1) {
+      const parts = Array.from({ length: n }, (_, i) => list(i + 1)).flat();
+      for (const blocks of [[s.text("Agreed", parts, { pt: s.LETTER })], [s.text("Agreed", parts, { pt: s.LETTER }), s.sign([{ title: "The company" }])]]) {
+        for (const line of lastLines(agreement(blocks, { floor: 0.9 }))) {
+          turned += 1;
+          expect(line).toContain("duty");
+        }
+      }
+    }
+    expect(turned).toBeGreaterThan(10);
+    const [now] = s.text("Terms", [{ typed }]).take(1, 178, "en", 80);
+    expect(now.parts[0].typed.split("\n").pop()).toMatch(/^- Condition/);
+  });
+
   test("signatures never stand on a page without the end of what they sign", () => {
     for (let n = 6; n <= 40; n += 1) {
       const html = agreement([s.text("Agreed", clauses(n), { pt: s.LETTER }), s.sign([{ title: "The company" }, { title: "The employee" }])], { floor: 0.9 });

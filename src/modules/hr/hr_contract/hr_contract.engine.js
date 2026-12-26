@@ -482,7 +482,7 @@ const SAMPLE_FIELDS = {
 function sampleRow(kind, lang, { clauses, acceptance }) {
   const fields = {};
   for (const [k, v] of Object.entries(SAMPLE_FIELDS)) fields[k] = v[lang];
-  fields.other_changes = lang === "fr" ? "- **Horaires**: du lundi au vendredi" : "- **Working days**: Monday to Friday";
+  fields.other_changes = lang === "fr" ? "- **Horaires**\u00a0: du lundi au vendredi" : "- **Working days**: Monday to Friday";
   const fixed = kind === "INTERNSHIP" || kind === "TERMINATION";
   return {
     hr_contract_id: null,
@@ -493,7 +493,8 @@ function sampleRow(kind, lang, { clauses, acceptance }) {
     job_title: sampleTitle(kind, lang),
     gross_salary: kind === "INTERNSHIP" ? 75000 : kind === "AMENDMENT" ? 520000 : 450000,
     salary_currency: "XAF",
-    effective_on: today(),
+    // Somebody whose work is certified has been here a while.
+    effective_on: kind === "CONFIRMATION" ? addMonthsIso(today(), -24) : today(),
     end_on: fixed ? addMonthsIso(today(), 6) : null,
     place_of_work: SAMPLE_JOB[lang].place,
     professional_category: SAMPLE_JOB[lang].category,

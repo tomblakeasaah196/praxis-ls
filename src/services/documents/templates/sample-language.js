@@ -61,7 +61,7 @@ const WORDS = [
   ["Generator set, 250 kVA", "Groupe électrogène, 250 kVA"],
   ["Brake pads", "Plaquettes de frein"],
   ["Labour, 2 h", "Main-d'œuvre, 2 h"],
-  ["20,000 km service", "Révision des 20 000 km"],
+  ["20 000 km service", "Révision des 20 000 km"],
   ["Good", "Bon"],
   ["2 damaged", "2 endommagées"],
   ["Client's warehouse, Bonabéri", "Entrepôt client, Bonabéri"],

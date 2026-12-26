@@ -529,6 +529,24 @@ describe("the page it prints on", () => {
     }
   });
 
+  it("an amendment that changes the salary, the job, the grade, the place and the working days is still one page", () => {
+    const CHANGES = {
+      en: { gross_salary: 320000, job_title: "Senior Sales Representative", place_of_work: "the Company's office in Kribi", professional_category: "Category 9, Grade B", fields: { other_changes: "- **Working days**: Monday to Friday,\n- **Phone allowance**: 15 000 XAF a month" } },
+      fr: { gross_salary: 320000, job_title: "Chargée de clientèle principale", place_of_work: "l'agence de la Société à Kribi", professional_category: "Catégorie 9, échelon B", fields: { other_changes: "- **Horaires** : du lundi au vendredi,\n- **Prime de téléphone** : 15 000 XAF par mois" } },
+    };
+    for (const lang of ["en", "fr"]) {
+      const row = rowOf("AMENDMENT", lang, CHANGES[lang]);
+      const ctx = { ...ctxOf(row), amended: { doc_number: "CTR-2025-0042", effective_on: "2025-06-16", signed_on: "2025-06-10", job_title: "Clerk", gross_salary: 250000, place_of_work: "Douala", professional_category: "Category 7, Grade B", notice_days: 30, probation_days: null } };
+      for (const seals of [[], SIGNED]) {
+        const html = template.build({ ...engine.templateData(engine.compose(ctx, row, { mode: "final" }), row, "final"), seals }, { ...kit.defaults(), language: lang }, { legal_name: "EXEMPLE LOGISTIQUE SARL" }, null);
+        const page = paper.text(html);
+        for (const said of [/320\s000\sXAF/, /250\s000\sXAF/, /15\s000\sXAF/, /Kribi/]) expect(page).toMatch(said);
+        expect(html).toMatch(lang === "fr" ? /Salaire mensuel brut<\/\w+>\u00a0: 320/ : /Gross monthly salary<\/\w+>: 320/);
+        expect([lang, seals.length, pages(html).length]).toEqual([lang, seals.length, 1]);
+      }
+    }
+  });
+
   it.each(EVERY)("%s in %s: a signature is never on a page without the words it signs", (kind, lang) => {
     for (const seals of [[], SIGNED]) {
       const last = pages(build(kind, lang, { seals })).pop();

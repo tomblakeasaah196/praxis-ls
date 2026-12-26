@@ -377,6 +377,7 @@ function amendmentChanges(v, lang, c) {
   const lines = [];
   const l = lang === "fr" ? "fr" : "en";
   const was = l === "fr" ? "auparavant" : "previously";
+  const colon = l === "fr" ? `${NBSP}:` : ":";
   if (a) {
     const pairs = [
       ["job_title", v.job_title, a.job_title, (x) => x],
@@ -389,7 +390,7 @@ function amendmentChanges(v, lang, c) {
     for (const [key, now, before, fmt] of pairs) {
       if (now === null || now === undefined || now === "") continue;
       if (String(now) === String(before ?? "")) continue;
-      const head = `**${CHANGE_LABEL[key][l]}**: ${fmt(now)}`;
+      const head = `**${CHANGE_LABEL[key][l]}**${colon} ${fmt(now)}`;
       lines.push(before === null || before === undefined || before === "" ? `- ${head}` : `- ${head} (${was} ${fmt(before)})`);
     }
   }

@@ -419,6 +419,15 @@ function unitFigure(value, cfg = {}) {
 
 const paraMm = (words, kk, mm, pt = M.text.pt, html = false) => (html ? htmlLines : lines)(words, { mm, pt: pt * kk }) * line(pt, M.text.lead) * kk;
 /** A list item set by the caller: its words start after the bullet. */
+/** A line that announces the next ("The intern undertakes to:"): no page is turned between the two. */
+const ANNOUNCES = /:\s*$/;
+const announces = (p) => Boolean(p) && !has(p.typed) && ANNOUNCES.test(String((has(p.html) ? p.html.replace(/<[^>]*>/g, "") : p.text) || "").replace(/&nbsp;/g, " "));
+/** Where a page is turned, after `n` parts at most: before a line that announces the next, unless there is nothing else. */
+function turnAt(parts, n) {
+  let at = n;
+  while (at > 0 && announces(parts[at - 1])) at -= 1;
+  return at || n;
+}
 const isItem = (html) => /^(<div[^>]*>)?<(ul|ol)/.test(html);
 
 /**
@@ -497,7 +506,8 @@ function text(label, content, { grow = false, reserve = 0, pt = M.text.pt, again
         break;
       }
       if (!fit.length || fit.length === parts.length) return null;
-      return [text(label, fit, { grow, pt, again }), goesOn(parts.slice(fit.length), { reserve })];
+      const at = turnAt(parts, fit.length);
+      return [text(label, parts.slice(0, at), { grow, pt, again }), goesOn(parts.slice(at), { reserve })];
     },
     /** The block without its last `n` parts, and those. */
     cut(n) {
@@ -542,6 +552,7 @@ function cutTyped(source, kk, mm, room, pt) {
     used += list[n].mm;
     n += 1;
   }
+  while (n > 3 && (!list[n - 1].raw.trim() || ANNOUNCES.test(list[n - 1].raw))) n -= 1;
   if (n < 3 || list.length - n < 2) return [null, source];
   return [list.slice(0, n).map((l) => l.raw).join("\n"), list.slice(n).map((l) => l.raw).join("\n").replace(/^\n+/, "")];
 }
@@ -904,6 +915,7 @@ function textOverSignatures(pages, i, kk, { width, lang, room }) {
   for (let n = 1; n < tail.parts.length; n += 1) {
     const mm = withLast(n).mm(kk, width, lang);
     if (mm > left || (enough && mm > 2 * SIGNED_TEXT)) break;
+    if (announces(tail.parts[tail.parts.length - n - 1])) continue;
     if (!enough || tail.parts[tail.parts.length - n].head) take = n;
     if (mm >= SIGNED_TEXT) {
       enough = true;
@@ -961,9 +973,12 @@ const HAND_MM = { one: 0.6, many: 2 };
  *              every other word its own template has already resolved
  *   floor      the smallest its type may be set, READABLE unless it says more:
  *              pages of prose need a larger one than a table does
+ *   whole      the smallest it may be set to stand on one page whole, when that
+ *              is less than `floor`: one page is the rule, and two half-empty
+ *              ones are no easier to read than a full one set a little smaller
  *   style      rules of its own, for markup only this document has
  */
-function print({ title, number = "", docTitle = null, blocks, foot = {}, words = {}, floor = READABLE, style = "" }, cfg, entity) {
+function print({ title, number = "", docTitle = null, blocks, foot = {}, words = {}, floor = READABLE, whole = floor, style = "" }, cfg, entity) {
   const lang = cfg.language === "fr" ? "fr" : "en";
   // A document in a third language names itself in one word, already resolved.
   const heading = typeof title === "string" ? L(title, title) : title;
@@ -973,7 +988,7 @@ function print({ title, number = "", docTitle = null, blocks, foot = {}, words =
   const heights = shellHeights({ entity, cfg, lang, title: heading, number, foot });
 
   const oneFits = (kk) => heights.first(kk) + heightOf(list, kk, width, lang) + heights.end(kk) <= budget - HAND_MM.one;
-  let fit = largest(oneFits, floor);
+  let fit = largest(oneFits, Math.min(whole, floor));
   let pages = [list];
   if (fit === null) {
     const roomOf = (i, kk, last) => budget - HAND_MM.many - (i === 0 ? heights.first(kk) : heights.next(kk)) - heights.end(kk, last);

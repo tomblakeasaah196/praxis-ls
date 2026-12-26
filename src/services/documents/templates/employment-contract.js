@@ -24,8 +24,9 @@
  * A contract is as long as what was agreed: it runs over several pages, each
  * opening with the mark, the document's name and its number, and a page is only
  * turned between two paragraphs. Its type may tighten a little to save a page,
- * never down to a table's (FLOOR), and the signatures always have the end of
- * the text over them: a page of signatures alone could be put under any other.
+ * never down to a table's (FLOOR, and WHOLE for one that then stands on a single
+ * page), and the signatures always have the end of the text over them: a page
+ * of signatures alone could be put under any other.
  *
  * ── SIGNATURES: ELECTRONIC, WITH THE PAPER WAY KEPT ───────────────────────
  *
@@ -50,8 +51,13 @@ const s = require("./sheet");
 const { htmlParts } = require("./list-text");
 const { COMPANY } = require("./sample-records");
 
-/** The smallest a contract's text is set, against LETTER: eight points. */
+/**
+ * The smallest a contract's text is set, against LETTER: eight points over
+ * several pages. A short one (an amendment, a letter) goes down to seven and a
+ * bit before it takes a second page.
+ */
 const FLOOR = 0.89;
+const WHOLE = 0.8;
 
 const L = (en, fr) => ({ en, fr });
 const pick = (pair, lang) => (lang === "fr" ? pair.fr : pair.en);
@@ -203,7 +209,7 @@ function build(d, cfg, entity, verify) {
   };
 
   return s.print({
-    title, number: d.number || "", docTitle: `${title} ${d.number || ""}`.trim(), floor: FLOOR, style: styleOf(sheet),
+    title, number: d.number || "", docTitle: `${title} ${d.number || ""}`.trim(), floor: FLOOR, whole: WHOLE, style: styleOf(sheet),
     blocks: (layouts[d.layout] || (d.layout ? layouts.certificate : layouts.contract))(),
     foot: {
       verify, signed: (Array.isArray(d.seals) ? d.seals : []).filter(Boolean).length > 0,

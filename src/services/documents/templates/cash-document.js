@@ -29,7 +29,7 @@ const samples = require("./sample-records");
 
 const { L, has } = s;
 const REQUEST = L("Demande de fonds", "Cash Request");
-const RECEIPT = L("Reçu de décaissement", "Payment Receipt");
+const RECEIPT = L("Reçu de décaissement", "Cash Payment Receipt");
 const ADVANCE = L("Avance à justifier", "Cash Advance");
 
 const METHOD = {

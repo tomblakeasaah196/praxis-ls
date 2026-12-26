@@ -82,8 +82,9 @@ const taxpayer = (entity, cfg, more = []) => s.facts([
 const income = (d) => [
   [L("Produits", "Income"), d.produits],
   [L("Charges", "Expenses"), d.charges],
-  [L("Dont hors activités ordinaires (HAO), net", "Of Which Outside Ordinary Activities, Net"), Number(d.hao_net) ? d.hao_net : null, { indent: true }],
   [Number(d.result) < 0 ? L("Perte", "Loss") : L("Résultat", "Result"), d.result, { kind: "sub" }],
+  // A net of income and expenses, both already counted above: a part of the result, not of the expenses.
+  [L("Dont hors activités ordinaires (HAO), net", "Of Which Outside Ordinary Activities, Net"), Number(d.hao_net) ? d.hao_net : null, { indent: true }],
 ];
 const balance = (d) => [
   [L("Actif", "Assets"), d.active, { kind: "sub" }],
