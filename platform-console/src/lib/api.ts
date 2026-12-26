@@ -478,10 +478,10 @@ export const platform = {
   setSandbox: (slug: string, days: number) =>
     api(`/tenants/${encodeURIComponent(slug)}/sandbox`, { method: "PATCH", body: { days } }),
 
-  // The languages the organisation's papers may be in, per family of papers.
+  // The languages the organisation's papers may be in, per family of papers, and its website with its client portal.
   languages: (slug: string) => api<TenantLanguages>(`/tenants/${encodeURIComponent(slug)}/languages`),
-  setLanguages: (slug: string, papers: Partial<Record<PaperFamily, PaperLanguage[]>>) =>
-    api<TenantLanguages>(`/tenants/${encodeURIComponent(slug)}/languages`, { method: "PUT", body: { papers } }),
+  setLanguages: (slug: string, changed: { papers: Partial<Record<PaperFamily, PaperLanguage[]>>; website?: PaperLanguage[] }) =>
+    api<TenantLanguages>(`/tenants/${encodeURIComponent(slug)}/languages`, { method: "PUT", body: changed }),
 
   // The host travels in the body, not the path: a hostname is full of dots, and
   // a half-encoded path parameter is a 404 nobody can read.

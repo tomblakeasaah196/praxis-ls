@@ -282,6 +282,10 @@ function setPath(tree, dotted, value) {
  * heading (their words in French, ours in English) is the one outcome nobody
  * would choose on purpose.
  *
+ * A tenant whose site is French only (the admin console's choice): the French
+ * is the override, and a line written in English only is printed in English
+ * until somebody translates it.
+ *
  * A tenant offering English only: the English is the override, and French is
  * never served. A row with French and no English is skipped rather than
  * printed, because a visitor to an English-only site must never read French.
@@ -296,6 +300,7 @@ async function getPublicCopy(client) {
   const rows = await repo.listPublishedCopyOverrides(client);
   const site = await switches.load(client);
   const french = siteLanguages.offersFrench(site);
+  const frenchOnly = siteLanguages.mainLanguage(site) === "fr";
   // Null-prototype roots, matching what `setPath` creates below.
   const en = Object.create(null);
   const fr = Object.create(null);
@@ -320,8 +325,8 @@ async function getPublicCopy(client) {
       const frText = text(item?.value?.fr);
       const enText = text(item?.value?.en);
       if (french) {
-        if (!frText) continue;
-        setPath(fr, key, frText);
+        if (!frText && !(frenchOnly && enText)) continue;
+        setPath(fr, key, frText || enText);
         setPath(en, key, enText || frText);
       } else if (enText) {
         setPath(en, key, enText);

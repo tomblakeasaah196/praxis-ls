@@ -24,6 +24,9 @@
  *     must never be shown a French sentence.
  *   · English and French → French is required, exactly as before, so a
  *     bilingual tenant's existing content stays valid with no edit.
+ *   · French only → possible when the admin console limits the company to it
+ *     (`site_switches.allowed_languages`, LAN-03). French is required, and a
+ *     line not translated yet shows its English until it is.
  *
  * Pure functions, no requires: the API, the settings screens and tests all load
  * this file, and the public website reads the same answer from the switches
@@ -40,11 +43,31 @@ function normaliseLanguages(value) {
   return SITE_LANGUAGES.filter((l) => l === "en" || list.includes(l));
 }
 
+/** The languages the admin console allows. Nothing usable stored means both. */
+function allowedLanguages(value) {
+  const list = Array.isArray(value) ? value.map((v) => String(v || "").trim().toLowerCase()) : [];
+  const kept = SITE_LANGUAGES.filter((l) => list.includes(l));
+  return kept.length ? kept : [...SITE_LANGUAGES];
+}
+
+/** What the site offers: the one language the console allows, else the company's own choice. */
+function offeredLanguages(chosen, allowed) {
+  const limit = allowedLanguages(allowed);
+  return limit.length === 1 ? limit : normaliseLanguages(chosen);
+}
+
+const isFrenchOnly = (list) => Array.isArray(list) && list.length === 1 && list[0] === "fr";
+
 /** Accepts a languages array or a switches object carrying one. */
-const languagesOf = (input) =>
-  normaliseLanguages(Array.isArray(input) ? input : input && input.languages);
+function languagesOf(input) {
+  const list = Array.isArray(input) ? input : input && input.languages;
+  return isFrenchOnly(list) ? ["fr"] : normaliseLanguages(list);
+}
 
 const offersFrench = (input) => languagesOf(input).includes("fr");
+
+/** The language of a page that is one document for everybody (the head, a shared link's card): the site's first. */
+const mainLanguage = (input) => languagesOf(input)[0];
 
 /** The language every required bilingual field must carry. */
 const requiredLanguage = (input) => (offersFrench(input) ? "fr" : "en");
@@ -111,6 +134,7 @@ function pairGaps(row, bases, input, { mustHave = [] } = {}) {
 
 /** The sentence a 422 carries for a missing required language. */
 function gapMessage(input) {
+  if (mainLanguage(input) === "fr") return "Write this in French. Your website is French only, so French is the version visitors read.";
   return requiredLanguage(input) === "en"
     ? "Write this in English. Your website is English only, so English is the version visitors read."
     : "Write this in French. It is the version your website falls back to.";
@@ -154,11 +178,37 @@ function withoutUnofferedLanguage(payload, input) {
   return strip(payload);
 }
 
+/**
+ * What a reader that prefers English must be given on a French-only site: the
+ * French in the English half of every pair that has some, the English left
+ * where nobody has translated it. Any other site gets its payload back as is.
+ * Addresses (slugs) are left alone, for the reason above.
+ */
+function inMainLanguage(payload, input) {
+  if (mainLanguage(input) !== "fr") return payload;
+  const turn = (node) => {
+    if (Array.isArray(node)) return node.map(turn);
+    // Only plain records and lists: a Map or a Date a reader carries is left as it is.
+    if (!node || ![Object.prototype, null].includes(Object.getPrototypeOf(node))) return node;
+    const bilingual = isBilingual(node);
+    const out = {};
+    for (const [k, v] of Object.entries(node)) {
+      const twin = bilingual && k === "en" ? "fr" : k.endsWith("_en") && !k.startsWith("slug") ? `${k.slice(0, -3)}_fr` : null;
+      out[k] = turn(twin && filled(node[twin]) ? node[twin] : v);
+    }
+    return out;
+  };
+  return turn(payload);
+}
+
 module.exports = {
   SITE_LANGUAGES,
   DEFAULT_LANGUAGES,
   normaliseLanguages,
+  allowedLanguages,
+  offeredLanguages,
   offersFrench,
+  mainLanguage,
   requiredLanguage,
   optionalLanguage,
   isBilingual,
@@ -166,4 +216,5 @@ module.exports = {
   pairGaps,
   gapMessage,
   withoutUnofferedLanguage,
+  inMainLanguage,
 };

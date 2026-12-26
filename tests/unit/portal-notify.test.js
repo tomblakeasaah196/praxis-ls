@@ -368,6 +368,34 @@ describe("a reply from the team", () => {
     expect(mockEmails[0].text).toContain("https://acme.example/portal?chat=general");
     expect(mockEmails[0].sendPoint).toBe("portal.notify");
   });
+
+  test("a portal the admin console allows one language writes in it to everybody (LAN-03)", async () => {
+    deliveryDb({
+      people: [PAUL],
+      waiting: { email: rows },
+      unread: { "pu-2": [{ message_id: MSG, body: "Le camion est parti", author: "Awa" }] },
+    });
+    mockRows = [[/live\.site_switches/, { rows: [{ allowed_languages: ["en"] }] }]];
+    await notify.deliver(conn(), { tenant: TENANT, clientId: CLIENT, topic: "MESSAGES", thread: "general", stage: "email" });
+    expect(mockEmails.map((m) => m.language)).toEqual(["en"]);
+    expect(mockEmails[0].text).toContain("Dear Sir or Madam,");
+  });
+
+  test("and the link staff share says the same language for everybody", async () => {
+    const { languages } = require("../../src/modules/portal/portal_admin.service");
+    const db = (allowed) => {
+      mockRows = [
+        [/live\.site_switches/, { rows: [{ allowed_languages: allowed }] }],
+        [/portal_notify_setting/, { rows: [{ email: PAUL.email, language: "fr" }] }],
+        [/client_master/, { rows: [{ preferred_language: "en" }] }],
+      ];
+      return conn();
+    };
+    const both = await languages(db(["en", "fr"]), { clientId: CLIENT });
+    expect([both(PAUL.email), both(MARIE.email)]).toEqual(["fr", "en"]);
+    const one = await languages(db(["fr"]), { clientId: CLIENT });
+    expect([one(PAUL.email), one(MARIE.email)]).toEqual(["fr", "fr"]);
+  });
 });
 
 describe("everything else, batched", () => {

@@ -1,6 +1,7 @@
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { useDocumentMeta } from "@/lib/use-document-meta";
+import { useSiteSwitches } from "@/lib/site-switches";
 import { PageContainer, PageShell } from "@/components/site/page-shell";
 import { getLegalEntities, type LegalEntity } from "@/lib/brand-api";
 import "@/components/site/brand.css";
@@ -38,6 +39,9 @@ type Lang = "en" | "de";
 export function ImpressumPage() {
   const { t } = useTranslation();
   const [lang, setLang] = React.useState<Lang>("en");
+  // What the page is written in when it is not German: French, on a site in French only.
+  const own = useSiteSwitches().only === "fr" ? "fr" : "en";
+  const shown = lang === "de" ? "de" : own;
   const [rows, setRows] = React.useState<LegalEntity[] | null>(null);
   const L = (key: string) => t(lang === "de" ? `site.legal.de.${key}` : `site.legal.${key}`);
 
@@ -57,7 +61,7 @@ export function ImpressumPage() {
     <PageShell overlayHeader label={t("site.legal.impressum")} footer>
       <PageHero slot="impressum-hero">
         <PageContainer size="reading" className="relative">
-          <div lang={lang}>
+          <div lang={shown}>
             <SectionHead
               as="h1"
               titleClass="hero-title"
@@ -70,10 +74,10 @@ export function ImpressumPage() {
       </PageHero>
       <section className="band doc-page">
         <PageContainer size="reading">
-          <header className="doc-head" lang={lang}>
+          <header className="doc-head" lang={shown}>
             <div className="lang-switch" role="group" aria-label="Language / Sprache">
-              <button type="button" lang="en" aria-pressed={lang === "en"} onClick={() => setLang("en")}>
-                English
+              <button type="button" lang={own} aria-pressed={lang === "en"} onClick={() => setLang("en")}>
+                {own === "fr" ? "Français" : "English"}
               </button>
               <button type="button" lang="de" aria-pressed={lang === "de"} onClick={() => setLang("de")}>
                 Deutsch
@@ -81,7 +85,7 @@ export function ImpressumPage() {
             </div>
           </header>
 
-          <div className="mt-10" lang={lang}>
+          <div className="mt-10" lang={shown}>
             {(rows || []).map((e) => (
               <article key={e.id} className="legal-entity">
                 <h2 className="font-display text-h3 font-semibold">
@@ -175,7 +179,7 @@ export function ImpressumPage() {
           </div>
 
           {rows && rows.length ? (
-            <section className="legal-entity" lang={lang}>
+            <section className="legal-entity" lang={shown}>
               <h2 className="font-display text-title font-semibold">{L("disputes")}</h2>
               <p className="mt-3">{L("disputesText")}</p>
             </section>

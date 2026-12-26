@@ -177,6 +177,14 @@ Si votre entreprise ne dispose pas du site web, la liste affiche **The public si
 peuvent être rédigées et publiées, mais rien ne les diffuse tant que Praxis n'a pas activé le site pour
 votre entreprise.
 
+> **Note:** Praxis définit les langues possibles de votre site web et de votre portail client,
+> séparément de vos documents : l'anglais, le français ou les deux. Avec les deux, vous choisissez dans
+> **Site Options** ce que propose votre site. Avec une seule, le site, le portail client et les e-mails
+> qu'ils envoient sont dans cette langue, aucun choix de langue ne s'affiche, et **Site Options** indique
+> laquelle. Sur un site en français uniquement, un texte qui n'a pas encore de français s'affiche en
+> anglais jusqu'à ce que vous l'écriviez. Pour changer ce choix, faites-en la demande dans
+> [Support & Feedback](/support).
+
 ### Modifier une page {#set-website-page needs="MOD-80 edit"}
 
 1. Ouvrez [Settings & Admin · Website Pages](/settings/website).

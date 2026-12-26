@@ -163,6 +163,12 @@ you publish the page.
 If your company does not have the website, the list says **The public site is off**: pages can be written
 and published, but nothing serves them until Praxis switches the website on for your company.
 
+> **Note:** Praxis sets the languages your website and client portal may be in, apart from your papers:
+> English, French or both. With both, you choose on **Site Options** what your website offers. With one,
+> the website, the client portal and the emails they send are in that language, no switch is shown, and
+> **Site Options** says which it is. On a website in French only, a text with no French yet shows in
+> English until you write it. To change it, ask from [Support & Feedback](/support).
+
 ### Change a Page {#set-website-page needs="MOD-80 edit"}
 
 1. Open [Settings & Admin · Website Pages](/settings/website).
