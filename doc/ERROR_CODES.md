@@ -578,6 +578,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_ARCHIVED` | 409 | — |
 | `NOT_AUTHOR` | 403 | — |
 | `NOT_A_CASH_BOX` | 422 | — |
+| `NOT_A_CONTAINER_RETURN` | 422 | — |
 | `NOT_A_DIRECT_CHANNEL` | 422 | — |
 | `NOT_A_DOCUMENT` | 422 | — |
 | `NOT_A_DRAFT` | 422 | — |
@@ -712,6 +713,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_SIGNATURE_ON_FILE` | — | — |
 | `NO_SIGNED_COPY` | 422 | — |
 | `NO_SLUG` | 422 | — |
+| `NO_STAGES` | 422 | — |
 | `NO_STANDING_OVERRIDE` | 409 | — |
 | `NO_SUMMARY` | 404 | — |
 | `NO_TEMPLATE` | 422 | — |
@@ -1031,6 +1033,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SPAM_REJECTED` | 422 | — |
 | `SPENT_ON_REQUIRED` | 422 | — |
 | `SPLIT_MISMATCH` | — | — |
+| `STAGES_CHANGED` | — | — |
 | `STAGE_DONE` | — | — |
 | `STAGE_HOLDS_PROMISE` | — | — |
 | `STAGE_NOT_SHOWN` | — | — |
@@ -1074,7 +1077,6 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `TENANT_SUSPENDED` | 403 | — |
 | `TIDY_UP_FAILED` | 422 | — |
 | `TOKEN_EXPIRED` | 401 | — |
-| `TOO_FEW_STAGES` | 422 | — |
 | `TOO_MANY` | 422 | — |
 | `TOO_MANY_FILES` | 422 | — |
 | `TOO_MANY_OVERRIDES` | 422 | — |

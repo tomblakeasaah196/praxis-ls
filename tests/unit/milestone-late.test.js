@@ -60,7 +60,7 @@ const mail = (n, lang = "en") => compose({
 describe("who hears that a milestone is late", () => {
   test("the person in charge, and the two roles ticked until the company says otherwise; not the CEO", async () => {
     stages = [stage()];
-    await expect(run()).resolves.toEqual({ news: 1, told: 3 });
+    await expect(run()).resolves.toEqual({ news: 1, told: 3, reminded: 0 });
     expect(Object.keys(told()).sort()).toEqual(["ama", "brice", "sam"]);
     for (const n of Object.values(told())) expect(n).toMatchObject({ eventTypeKey: "milestone.overdue", category: "files", priority: "NORMAL", confirmCommitted: true });
   });
@@ -143,7 +143,7 @@ describe("a promised date that can no longer be met", () => {
 
   test("the CEO hears too, and the file is one piece of news, not its ten milestones", async () => {
     stages = file;
-    await expect(run()).resolves.toEqual({ news: 1, told: 4 });
+    await expect(run()).resolves.toEqual({ news: 1, told: 4, reminded: 0 });
     expect(Object.keys(told()).sort()).toEqual(["ama", "boss", "brice", "sam"]);
     expect(told().boss).toMatchObject({
       eventTypeKey: "milestone.sla_breach_forecast", priority: "HIGH", title: "File SM-1 will miss the promised date",
@@ -154,7 +154,7 @@ describe("a promised date that can no longer be met", () => {
 
   test("the stage that holds the file up is said with it, not beside it", async () => {
     stages = [stage({ milestone_instance_id: "m-4" }), breach({ milestone_instance_id: "m-9", is_target_lock: true, planned_due: "2026-12-23", forecast_due: "2026-12-29" })];
-    await expect(run()).resolves.toEqual({ news: 1, told: 4 });
+    await expect(run()).resolves.toEqual({ news: 1, told: 4, reminded: 0 });
     expect(told().ama.body).toBe("It was promised for 23 December and is now expected on 29 December.");
     expect(repo.markTold).toHaveBeenCalledWith(client, { stages: ["m-9", "m-4"], releases: [] });
   });
@@ -179,7 +179,7 @@ describe("a promised date that can no longer be met", () => {
 describe("once", () => {
   test("what was told is not told again", async () => {
     stages = [stage({ told_health: "DELAYED" }), breach({ dossier_id: "d-2", ref: "SM-2", milestone_instance_id: "m-2", told_health: "BREACH_FORECAST" }), breach({ dossier_id: "d-2", ref: "SM-2", milestone_instance_id: "m-3" })];
-    await expect(run()).resolves.toEqual({ news: 0, told: 0 });
+    await expect(run()).resolves.toEqual({ news: 0, told: 0, reminded: 0 });
     expect(mockNotify).not.toHaveBeenCalled();
     // The second milestone of the file already told of is remembered as told.
     expect(repo.markTold).toHaveBeenCalledWith(client, { stages: ["m-1", "m-2", "m-3"], releases: [] });
@@ -201,7 +201,7 @@ describe("once", () => {
     people.roleCodeRecipients.mockResolvedValue([]);
     people.recipientsWithPermission.mockResolvedValue([]);
     stages = [stage({ owner_ops_id: null, in_charge_active: null })];
-    await expect(run()).resolves.toEqual({ news: 0, told: 0 });
+    await expect(run()).resolves.toEqual({ news: 0, told: 0, reminded: 0 });
     expect(mockEmit).not.toHaveBeenCalled();
     expect(repo.markTold).toHaveBeenLastCalledWith(client, { stages: [], releases: [] });
   });

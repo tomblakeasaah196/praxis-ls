@@ -90,7 +90,6 @@ const mount = (path = "/") =>
       <ServiceTypeDossier
         serviceTypeId={ST_ID}
         onEdit={() => {}}
-        onPublishTemplate={() => {}}
         onEditPolicy={() => {}}
       />
       <LocationProbe />

@@ -4313,6 +4313,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/milestones/results": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/milestones/system-default/:serviceTypeId": {
       "auth": true,
       "rbac": true,
@@ -7865,12 +7871,6 @@
       "validated": false,
       "tier": "gated"
     },
-    "PATCH /api/tenant/milestones/templates/stages/:stageId": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
     "PATCH /api/tenant/onboarding/items/:itemId": {
       "auth": true,
       "rbac": true,
@@ -11147,18 +11147,6 @@
       "validated": false,
       "tier": "gated"
     },
-    "POST /api/tenant/milestones/templates": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "POST /api/tenant/milestones/templates/:templateId/activate": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
     "POST /api/tenant/my-notes/:id/restore": {
       "auth": true,
       "rbac": false,
@@ -14195,6 +14183,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "PUT /api/tenant/milestones/:id/free-days": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "PUT /api/tenant/milestones/:id/note": {
       "auth": true,
       "rbac": true,
@@ -14214,6 +14208,12 @@
       "tier": "gated"
     },
     "PUT /api/tenant/milestones/dossier/:dossierId/committed-date": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PUT /api/tenant/milestones/services/:serviceTypeId/stages": {
       "auth": true,
       "rbac": true,
       "validated": false,

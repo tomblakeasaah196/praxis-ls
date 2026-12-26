@@ -338,11 +338,10 @@ async function clientView(client, { clientId }) {
  * are not a client's business, and that flag is set per stage in the template
  * editor rather than guessed at here.
  *
- * The three-date model collapses to ONE date for a client: the COMMITMENT they
- * were given. Our internal forecast is shown only if the tenant has explicitly
- * turned that on (`showForecastToClient`), because a forecast that moves twice
- * a week reads as a schedule nobody is in control of — a tenant should choose
- * that deliberately.
+ * The client reads the delivery date one of us entered, and no other date to
+ * come. The dates the app expects are added only if the company turned them on
+ * (`showForecastToClient`): one that moves twice a week reads as a schedule
+ * nobody is in control of.
  *
  * The published assumptions come back alongside, so the dates and the
  * conditions they rest on are read together. That is the whole point of
