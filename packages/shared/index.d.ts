@@ -916,6 +916,14 @@ export declare namespace extraCharge {
   };
   /** What can be tried without changing anything. */
   type Tries = { leave_on?: string | null; return_days?: number | null; discount_percent?: number | null };
+  /** What a file keeps about its extra charges. Null is an answer; what is not sent stays as it is. */
+  type FilePlan = {
+    zone?: string | null;
+    leave_on?: string | null;
+    return_days?: number | null;
+    free_port_days?: number | null;
+    free_empty_days?: number | null;
+  };
   type Question = Tries & {
     dossier_id?: string | null;
     rate_provider_id?: string | null;
@@ -934,7 +942,10 @@ export declare namespace extraCharge {
   /** PUT /extra-charge-simulations/rates/port */
   const savePort: z.ZodType<Origin & { port_place_id: string; body: PortBody }, unknown>;
   /** POST /extra-charge-simulations/file/:dossierId */
-  const tryOnFile: z.ZodType<Tries, unknown>;
+  const tryOnFile: z.ZodType<Tries & FilePlan, unknown>;
+  /** PUT /extra-charge-simulations/file/:dossierId */
+  const saveOnFile: z.ZodType<FilePlan, unknown>;
+  const saveOnFileById: z.ZodType<FilePlan & { dossier_id: string }, unknown>;
   /** POST /extra-charge-simulations and /preview */
   const compute: z.ZodType<Question, unknown>;
 }

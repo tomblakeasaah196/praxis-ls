@@ -576,6 +576,8 @@ const SPECIALS: Record<string, SpecialText> = {
   "login.updated": { text: "You changed the login screen", kind: "update" },
   "pwa.updated": { text: "You changed the App & PWA settings", kind: "update" },
   "extra_charge_rates.updated": { text: "You changed the extra-charge rates", kind: "update" },
+  "dossier.extra_charges_saved": { text: "You changed the extra charges of an operations file", kind: "update" },
+  "dossier.containers_left_port": { text: "A delivery note recorded its containers as out of the port", kind: "update" },
   "portal.invite_defaults_changed": { text: "You changed the portal invitation settings", kind: "update" },
   // The word of the button that was pressed ("Decline", "Send Back", "End
   // Access"), and the thing by the name its screen gives it (26/12/2026).

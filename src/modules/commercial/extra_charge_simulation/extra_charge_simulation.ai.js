@@ -12,6 +12,7 @@ module.exports = {
     { key: "list_extra_charge_rates", service: (c) => service.rates(c), permission: { module: "MOD-28", action: "view" }, describe: "List the demurrage and detention rates of each shipping line and the storage, yard and plugging rates of each port. status ESTIMATE means the figures are borrowed or not confirmed." },
   ],
   writes: [
+    { key: "save_file_extra_charges", service: (c, { dossier_id: id, ...plan }, actor) => service.saveOnFile(c, id, plan, actor), schema: validator.schemas.saveOnFileById, permission: { module: "MOD-29", action: "edit" }, confirm: true, describe: "Keep on a sea import operations file what its extra charges depend on: leave_on (the estimated gate-out, YYYY-MM-DD), return_days (days the empty needs to come back), free_port_days and free_empty_days (the Free Time the shipping line agreed for this file), and zone (the destination's code, one of the zones get_file_extra_charges gives). Send only what changes; null goes back to the shipping line's own days or to the destination read from the file." },
     { key: "create_extra_charge_simulation", service: service.create, schema: validator.schemas.compute, permission: { module: "MOD-28", action: "create" }, confirm: true, describe: "Work out and save the extra charges of a sea import: the port, the shipping line, the containers by type and quantity, the day they were unloaded and the day they leave the port." },
   ],
 };

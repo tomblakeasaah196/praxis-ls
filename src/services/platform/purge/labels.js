@@ -86,6 +86,7 @@ const WORDS = {
 
   // Operations and purchasing
   dossier_container_line: ["container line", "container lines"],
+  dossier_extra_charge: ["file's extra charge settings", "files' extra charge settings"],
   dossier_container_unit: ["container", "containers"],
   dossier_itinerary_leg: ["itinerary leg", "itinerary legs"],
   milestone_instance: ["milestone", "milestones"],

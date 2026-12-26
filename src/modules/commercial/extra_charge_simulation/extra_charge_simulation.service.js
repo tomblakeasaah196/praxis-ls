@@ -30,6 +30,8 @@ const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
 const currencySvc = require("../../master/currency/currency.service");
 const { todayOf } = require("../../dashboard/workspace/workspace.time");
+const operations = require("../../operations/operations_file/operations_file.service");
+const { isTerminal, assertOpenFile } = require("../../operations/operations_file/operations_file.rules");
 
 const ref = (id) => "extra_charge_simulation:" + id;
 const iso = (d) => (d ? String(d).slice(0, 10) : null);
@@ -209,7 +211,7 @@ function fileBoxes(lines, arrival) {
     if (!k.sure) doubts.add("CONTAINER_SIZE");
     const common = { kind: k.kind, size: k.size, type_label: { en: l.name_en, fr: l.name_fr } };
     const units = l.units || [];
-    const add = (u, qty) => {
+    const add = (u, qty, key = u.id || l.dossier_container_line_id) => {
       const arrived = iso(u.discharged_on) || arrival;
       if (!arrived) {
         undated += qty;
@@ -220,12 +222,18 @@ function fileBoxes(lines, arrival) {
       const back = iso(u.returned_on);
       if (back && !u.out_of_port_on) doubts.add("EXIT_DATE");
       boxes.push({
-        ...common, key: u.id || l.dossier_container_line_id, label: u.container_no || null, qty,
+        ...common, key, label: u.container_no || null, qty,
         arrived_on: arrived, left_on: iso(u.out_of_port_on) || back, returned_on: back,
       });
     };
     units.forEach((u) => add(u, 1));
-    const rest = Number(l.qty) - units.length;
+    let rest = Number(l.qty) - units.length;
+    // Those a delivery note took out without their numbers.
+    for (const g of l.taken_out || []) {
+      const qty = Math.min(rest, Number(g.qty));
+      if (qty > 0) add({ out_of_port_on: g.left_port_on }, qty, `${l.dossier_container_line_id}:${iso(g.left_port_on)}`);
+      rest -= Math.max(0, qty);
+    }
     if (rest > 0) add({}, rest);
   }
   return { boxes, undated, doubts: [...doubts] };
@@ -241,6 +249,31 @@ function missingFrom(file, lines, undated) {
   return missing;
 }
 
+/** What the file keeps: each null is the file's own words, or the shipping line's days. */
+async function planOf(client, file) {
+  const kept = (await repo.filePlan(client, file.dossier_id)) || {};
+  return {
+    zone: kept.zone_code || null,
+    leave_on: iso(kept.leave_on),
+    return_days: kept.return_days ?? null,
+    free_port_days: agreedDays(file.details_json, FREE_TIME_FIELDS.port),
+    free_empty_days: agreedDays(file.details_json, FREE_TIME_FIELDS.empty),
+  };
+}
+
+/** `tried` where it was sent, null included, and what the file keeps where it was not. */
+const over = (kept, tried) =>
+  Object.fromEntries(Object.entries(kept).map(([k, v]) => [k, tried[k] === undefined ? v : tried[k]]));
+
+async function factsOf(client, dossierId) {
+  const file = await repo.fileFacts(client, dossierId);
+  if (!file) throw new AppError("NOT_FOUND", "Operations file not found", 404);
+  if (!rules.appliesTo(file)) {
+    throw new AppError("NOT_A_SEA_IMPORT", "Extra charges are counted for sea imports and road transit only.", 422);
+  }
+  return file;
+}
+
 /**
  * The extra charges of an operations file. `tries` changes nothing on the file.
  *
@@ -248,36 +281,80 @@ function missingFrom(file, lines, undated) {
  * names what it still needs, and the screen says where to enter it.
  */
 async function estimateFile(client, dossierId, tries = {}) {
-  const file = await repo.fileFacts(client, dossierId);
-  if (!file) throw new AppError("NOT_FOUND", "Operations file not found", 404);
-  if (!rules.appliesTo(file)) {
-    throw new AppError("NOT_A_SEA_IMPORT", "Extra charges are counted for sea imports and road transit only.", 422);
-  }
+  const file = await factsOf(client, dossierId);
+  const plan = await planOf(client, file);
   const lines = await repo.fileContainers(client, dossierId);
   const { boxes, undated, doubts } = fileBoxes(lines, iso(file.ata) || iso(file.eta));
-  const freePort = agreedDays(file.details_json, FREE_TIME_FIELDS.port);
-  const freeEmpty = agreedDays(file.details_json, FREE_TIME_FIELDS.empty);
   const line = file.provider_kind === "SHIPPING_LINE" ? { rate_provider_id: file.rate_provider_id, name: file.shipping_line } : null;
   const facts = {
     dossier_id: file.dossier_id, ref: file.ref, rate_provider_id: line && line.rate_provider_id, shipping_line: line && line.name,
     port_place_id: file.pod_place_id, port_name: file.port_name, port_country: file.port_country, place_delivery: file.place_delivery,
-    arrived_on: iso(file.ata) || iso(file.eta), free_port_days: freePort, free_empty_days: freeEmpty,
+    arrived_on: iso(file.ata) || iso(file.eta), free_port_days: plan.free_port_days, free_empty_days: plan.free_empty_days,
     containers: lines.map((l) => ({ container_type_ref_id: l.container_type_ref_id, qty: Number(l.qty) })),
   };
+  const known = { file: facts, plan, editable: !isTerminal(file.status) };
   const missing = missingFrom(file, lines, undated);
-  if (missing.length) return { file: facts, missing, result: null };
+  if (missing.length) return { ...known, missing, gate_out_passed: false, result: null };
+  const day = await todayOf(client);
+  const asked = over(plan, tries);
+  // A gate-out that has gone by says nothing about what is still there.
+  const passed = Boolean(asked.leave_on) && asked.leave_on < day;
   // The rates themselves are not part of a file: they ask for the simulator's own access.
   const { rates_used: _rates, ...result } = await work(client, {
     line,
     port: { geo_place_id: file.pod_place_id, name: file.port_name, country: file.port_country },
     boxes,
-    going: { country: file.delivery_country, region: file.delivery_region, words: [file.place_delivery].filter(Boolean) },
-    freePort,
-    freeEmpty,
-    tries,
+    going: { zone: asked.zone, country: file.delivery_country, region: file.delivery_region, words: [file.place_delivery].filter(Boolean) },
+    freePort: asked.free_port_days,
+    freeEmpty: asked.free_empty_days,
+    tries: { leave_on: passed ? null : asked.leave_on, return_days: asked.return_days, discount_percent: tries.discount_percent },
     doubts,
   });
-  return { file: facts, missing: [], result };
+  return { ...known, missing: [], gate_out_passed: passed && result.boxes_in_port > 0, result };
+}
+
+/**
+ * Keep the estimated gate-out, the destination, the days the empty needs and the
+ * Free Time agreed. Only what is sent changes. The Free Time goes through the
+ * file's own form, which is where it is read and checked everywhere else.
+ */
+async function saveOnFile(client, dossierId, body, actor = {}) {
+  await atomically(client, async () => {
+    await repo.lockFile(client, dossierId);
+    const file = await factsOf(client, dossierId);
+    assertOpenFile(file.status);
+    const before = await planOf(client, file);
+    const after = over(before, body);
+    if (after.zone && after.zone !== before.zone) {
+      const zones = await repo.zones(client, file.port_country);
+      if (!zones.some((z) => z.zone_code === after.zone)) {
+        throw new AppError("UNKNOWN_DESTINATION", "This destination is no longer in the list. Choose another one.", 422);
+      }
+    }
+    const changed = (k) => after[k] !== before[k];
+    const agreed = {};
+    if (changed("free_port_days")) agreed[FREE_TIME_FIELDS.port] = after.free_port_days;
+    if (changed("free_empty_days")) agreed[FREE_TIME_FIELDS.empty] = after.free_empty_days;
+    const keys = Object.keys(agreed);
+    if (keys.length) {
+      if ((await repo.fieldsOnForm(client, dossierId, keys)).length < keys.length) {
+        throw new AppError("NO_FREE_TIME_FIELD", "The form of this service has no Free Time fields. Add them on its Service Types page, in the Details tab.", 422);
+      }
+      await operations.update(client, { id: dossierId, patch: { details: agreed }, actor });
+    }
+    if (changed("zone") || changed("leave_on") || changed("return_days")) {
+      await repo.saveFilePlan(client, dossierId, {
+        zone_code: after.zone, leave_on: after.leave_on, return_days: after.return_days,
+        updated_by: await resolveActorId(client, actor.user_id),
+      });
+      const said = (p) => pick(p, ["zone", "leave_on", "return_days"]);
+      await audit(client, {
+        actorUserId: actor.user_id || null, action: events.FILE_SAVED, moduleKey: "MOD-29",
+        entityRef: "dossier:" + dossierId, before: said(before), after: said(after),
+      });
+    }
+  });
+  return estimateFile(client, dossierId);
 }
 
 /* ── Saved simulations ────────────────────────────────────────────────────── */
@@ -450,5 +527,5 @@ async function savePortRates(client, data, actor = {}) {
 }
 
 module.exports = {
-  estimate, estimateFile, create, update, get, list, rates, saveLineRates, savePortRates, fileBoxes, FREE_TIME_FIELDS,
+  estimate, estimateFile, saveOnFile, create, update, get, list, rates, saveLineRates, savePortRates, fileBoxes, FREE_TIME_FIELDS,
 };

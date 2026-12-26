@@ -13,6 +13,7 @@ export type LineBody = extraCharge.LineBody;
 export type PortBody = extraCharge.PortBody;
 export type Tries = extraCharge.Tries;
 export type Question = extraCharge.Question;
+export type FilePlan = extraCharge.FilePlan;
 
 /** Why a figure is an estimate. */
 export type Doubt = "LINE_RATES" | "PORT_RATES" | "ARRIVAL_DATE" | "EXIT_DATE" | "DESTINATION" | "CONTAINER_SIZE";
@@ -100,6 +101,12 @@ export type FileEstimate = {
     free_empty_days: number | null;
     containers: { container_type_ref_id: string; qty: number }[];
   };
+  /** What somebody saved on the file. Null is the file's own words, or the line's own days. */
+  plan: Required<FilePlan>;
+  /** False once the file is completed or cancelled. */
+  editable: boolean;
+  /** The estimated gate-out is behind us and containers are still in the port. */
+  gate_out_passed: boolean;
   missing: Missing[];
   result: Estimate | null;
 };
@@ -147,8 +154,10 @@ export type Rates = {
 const ROOT = "/extra-charge-simulations";
 
 export const previewExtraCharges = (body: Question) => tenant<Estimate>(`${ROOT}/preview`, { method: "POST", body });
-export const fileExtraCharges = (dossierId: string, body: Tries = {}) =>
+export const fileExtraCharges = (dossierId: string, body: Tries & FilePlan = {}) =>
   tenant<FileEstimate>(`${ROOT}/file/${dossierId}`, { method: "POST", body });
+export const saveFileExtraCharges = (dossierId: string, body: FilePlan) =>
+  tenant<FileEstimate>(`${ROOT}/file/${dossierId}`, { method: "PUT", body });
 export const createSimulation = (body: Question) => tenant<SavedSimulation>(ROOT, { method: "POST", body });
 export const updateSimulation = (id: string, body: Question) => tenant<SavedSimulation>(`${ROOT}/${id}`, { method: "PATCH", body });
 export const extraChargeRates = () => tenant<Rates>(`${ROOT}/rates`);

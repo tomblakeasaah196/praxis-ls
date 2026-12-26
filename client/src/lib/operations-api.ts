@@ -1969,6 +1969,8 @@ export type DossierOverview = {
     container_detail_mode?: "GROUPED" | "PER_BOX" | null;
     /** Boxes on the file (sum of container-line quantities) — the tab's badge. */
     container_boxes?: number | null;
+    /** Demurrage, storage and detention are counted for this file: gates its Extra Charges tab. */
+    extra_charges?: boolean;
     rate_provider_name?: string | null;
     milestone_total?: number | null;
     milestone_done?: number | null;
