@@ -158,7 +158,7 @@ the question and its answer.
 | This share leaves nothing for the other stages. | The share is too large | Type a smaller one |
 | This stage carries the date promised to the client, so it stays on the file. | The delivery stage cannot be taken off | Take another one off |
 | This stage is done, so it no longer changes. Reopen it first if it was completed by mistake. | You tried to change a finished stage | Reopen it if it was a mistake |
-| That is already the committed delivery date. | The new date is the same as the one promised | Choose another date |
+| That is already the promised delivery date. | The new date is the same as the one promised | Choose another date |
 | The delivery date cannot be before the file was opened. | The date is too early | Choose a later one |
 | This file is closed, so its delivery date can no longer be changed. | The file is completed or cancelled | Nothing: a closed file keeps its dates |
 

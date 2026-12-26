@@ -657,7 +657,7 @@ const SPECIALS: Record<string, SpecialText> = {
   "entity_address.created": { text: "You added an address to a corporate entity", kind: "create" },
   "inbound.qa_changed": { text: "You changed the quality check of an inbound shipment", kind: "update" },
   "meeting.discovery_prompt_changed": { text: "You changed a client discovery question", kind: "update" },
-  "milestone.committed_date_changed": { text: "You changed an operations file's committed delivery date", kind: "update" },
+  "milestone.committed_date_changed": { text: "You changed an operations file's promised delivery date", kind: "update" },
   "milestone.stage_renamed": { text: "You renamed a stage of a milestone template", kind: "update" },
   "numbering.scheme.updated": { text: "You updated a document numbering scheme", kind: "update" },
   "numbering.start.set": { text: "You set the first number of a document numbering scheme", kind: "update" },

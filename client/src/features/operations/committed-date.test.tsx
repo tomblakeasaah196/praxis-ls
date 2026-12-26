@@ -465,7 +465,7 @@ describe("the committed date strip", () => {
 
   it("is read-only for a role that cannot edit milestones", async () => {
     strip(COMMITMENT, {}, false);
-    await screen.findByRole("region", { name: "Committed delivery date" });
+    await screen.findByRole("region", { name: "Delivery date" });
     expect(screen.queryByRole("button", { name: "Change Date" })).not.toBeInTheDocument();
   });
 
@@ -476,13 +476,13 @@ describe("the committed date strip", () => {
       blocked_by: "DELIVERED",
       blocked_message: "The delivery stage is already complete, so its date can no longer be changed.",
     });
-    await screen.findByRole("region", { name: "Committed delivery date" });
+    await screen.findByRole("region", { name: "Delivery date" });
     expect(screen.queryByRole("button", { name: "Change Date" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "About the committed delivery date" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "About the delivery date" })).toBeInTheDocument();
   });
 
   it("draws nothing for a chain with no single SLA stage", async () => {
     strip({ ...COMMITMENT, stage: null, can_change: false, blocked_by: "SEVERAL_SLA_STAGES" });
-    await waitFor(() => expect(screen.queryByRole("region", { name: "Committed delivery date" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Delivery date" })).toBeNull());
   });
 });

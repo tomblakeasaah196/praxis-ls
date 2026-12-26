@@ -151,8 +151,8 @@ describe("Milestone chain: every change follows the edit grant", () => {
   });
 });
 
-describe("Committed delivery date: Change Date follows the edit grant", () => {
-  const strip = () => screen.findByRole("region", { name: "Committed delivery date" });
+describe("Delivery date: Change Date follows the edit grant", () => {
+  const strip = () => screen.findByRole("region", { name: "Delivery date" });
 
   it("shows the date to a role that can only read, with no way to change it", async () => {
     shell({ actions: {} }, <MilestoneChain dossierId="d-1" />);
@@ -182,7 +182,7 @@ describe("Committed delivery date: Change Date follows the edit grant", () => {
   it("is not on the compact chain used inside other screens", async () => {
     shell({ actions: { "MOD-31": ["edit"] } }, <MilestoneChain dossierId="d-1" compact />);
     await screen.findAllByText("Vessel arrival");
-    expect(screen.queryByRole("region", { name: "Committed delivery date" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Delivery date" })).toBeNull();
   });
 });
 
