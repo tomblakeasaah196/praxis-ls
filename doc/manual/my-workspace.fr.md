@@ -2453,7 +2453,7 @@ l'autre. Le nombre à côté de **Inbox** est le nombre de notifications que vou
 | **All** (« Toutes ») et **Unread** | Affichent toutes les notifications, ou seulement celles que vous n'avez pas lues |
 | **Search** (« Rechercher ») | Trouve des mots dans le titre d'une notification, dans son message ou dans l'événement qu'elle concerne |
 | **Priority** (« Priorité ») | **All Priorities** (« Toutes les priorités »), **High** (« Haute ») ou **Normal** (« Normale ») |
-| **Category** (« Catégorie ») | **All Categories** (« Toutes les catégories »), ou un seul type : Security (« Sécurité »), Approvals (« Approbations »), Costing & Cash (« Coûts et décaissements »), Mail & Messages (« E-mails et messages »), Client activity (« Activité des clients »), Finance, Operations (« Opérations »), Files & Deadlines (« Dossiers et échéances »), Tasks (« Tâches »), Notes & Activity (« Notes et activité »), Mentions in Notes (« Mentions dans les notes »), Sales & CRM (« Ventes & CRM »), Compliance (« Conformité ») ou System (« Système ») |
+| **Category** (« Catégorie ») | **All Categories** (« Toutes les catégories »), ou un seul type : Security (« Sécurité »), Approvals (« Approbations »), Costing & Cash (« Coûts et décaissements »), Mail & Messages (« E-mails et messages »), Support Tickets (« Tickets de support »), Client activity (« Activité des clients »), Finance, Operations (« Opérations »), Files & Deadlines (« Dossiers et échéances »), Tasks (« Tâches »), Notes & Activity (« Notes et activité »), Mentions in Notes (« Mentions dans les notes »), Sales & CRM (« Ventes & CRM »), Compliance (« Conformité ») ou System (« Système ») |
 | **From** (« Du ») et **To** (« Au ») | Seulement les notifications arrivées entre ces deux jours, `01/12/2026` |
 
 La liste :
@@ -2533,7 +2533,7 @@ d'autre.
    | Colonne | Ce que fait une case cochée |
    |---|---|
    | **In-app** (« Dans l'application ») | La notification arrive dans la cloche et sur cette page |
-   | **Email** (« E-mail ») | Elle est aussi envoyée à votre adresse e-mail. Cochée au départ pour Approvals (« Approbations »), Client activity (« Activité des clients »), Files & Deadlines (« Dossiers et échéances »), Tasks (« Tâches ») et Mentions in Notes (« Mentions dans les notes ») seulement, car quelqu'un vous attend ou un travail est en retard |
+   | **Email** (« E-mail ») | Elle est aussi envoyée à votre adresse e-mail. Cochée au départ pour Approvals (« Approbations »), Support Tickets (« Tickets de support »), Client activity (« Activité des clients »), Files & Deadlines (« Dossiers et échéances »), Tasks (« Tâches ») et Mentions in Notes (« Mentions dans les notes ») seulement, car quelqu'un vous attend, vous attendez une réponse, ou un travail est en retard |
    | **Interrupt** (« Sonnerie ») | Elle émet un son, garde sa bannière à l'écran jusqu'à ce que vous la traitiez, et fait vibrer un téléphone. Une notification **High** (« Haute ») interrompt quoi que dise cette case |
 
 5. Appuyez sur **Save Preferences** (« Enregistrer les préférences »). **Preferences saved.** (« Préférences

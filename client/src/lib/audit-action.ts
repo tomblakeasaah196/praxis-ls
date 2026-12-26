@@ -121,13 +121,13 @@ const SPECIALS_FR: Record<string, string> = {
   "payroll.pay_list_exported": "Consultation de la liste de paie",
   "salary_advance.recovery_reversed": "Restitution d'une retenue prise par une paie annulée",
   "appraisal.reward_withdrawn": "Retrait d'une prime d'évaluation",
-  "appraisal_review.actual_set": "Saisie d'un résultat sur une évaluation",
+  "appraisal_review.actual_set": "Saisie d'un résultat dans une évaluation",
   "appraisal_review.dispute_answered": "Réponse à un désaccord sur une évaluation",
   "appraisal_review.line_calibrated": "Ajustement d'une ligne d'évaluation",
   "appraisal_review.line_cleared": "Retrait de l'ajustement d'une ligne d'évaluation",
   "appraisal_review.removed": "Retrait d'une personne d'une campagne d'évaluation",
   "appraisal_review.reopened": "Remise en brouillon d'une évaluation",
-  "appraisal.self_rated": "Auto-évaluation sur une évaluation",
+  "appraisal.self_rated": "Auto-évaluation remplie",
   "audit_room.answered": "Réponse à une demande d'un auditeur",
   "audit_room.requested": "Demande d'un document par un auditeur",
   "auth.2fa_frequency_changed": "Modification de la fréquence de la double authentification",
@@ -144,7 +144,7 @@ const SPECIALS_FR: Record<string, string> = {
   "comms.call_transcription_failed": "Échec de la transcription d'un appel",
   "comms.call_started": "Début d'un appel",
   "comms.call_ended": "Fin d'un appel",
-  "comms.call_closed": "Fin d'un appel",
+  "comms.call_closed": "Appel non abouti",
   "comms.call_records_erased": "Effacement des enregistrements d'un appel",
   "comms.call_transcribed": "Transcription d'un appel",
   "comms.call_summary_drafted": "Rédaction d'un résumé d'appel",
@@ -177,7 +177,7 @@ const SPECIALS_FR: Record<string, string> = {
   "quotation.mail_failed": "Échec de l'envoi d'un devis",
   "quote_request.lost": "Demande de devis perdue",
   "quote_request.won": "Demande de devis gagnée",
-  "reconciliation.proof_owed": "Justificatif attendu sur un rapprochement",
+  "reconciliation.proof_owed": "Justificatif attendu pour un rapprochement",
   "reconciliation.statement_sent": "Envoi d'un relevé de rapprochement",
   "employee.started": "Prise de fonction d'un employé",
   "employee.left": "Départ d'un employé",
@@ -192,7 +192,7 @@ const SPECIALS_FR: Record<string, string> = {
   "ai.budget.reached": "Budget IA du mois atteint",
   "ai.budget.warned": "Budget IA du mois bientôt atteint",
   "ai.usage.recorded": "Enregistrement de la consommation IA",
-  "approval.ceo_override": "Dérogation du DG sur une approbation",
+  "approval.ceo_override": "Dérogation du DG à une approbation",
   "approval.approved": "Approbation d'une étape du circuit",
   "approval.validated": "Validation d'une étape du circuit",
   "approval.rejected": "Rejet d'une demande d'approbation",
@@ -203,7 +203,7 @@ const SPECIALS_FR: Record<string, string> = {
   "hr_discipline.lateness_included": "Reprise des demandes pour retard d'un employé",
   "hr_query.answer_recorded": "Réponse d'un employé notée par les RH",
   "leave_allowance.ended_early": "Fin anticipée d'un congé",
-  "hr_sanction.proposed": "Avertissement préparé par Praxis",
+  "hr_sanction.proposed": "Avertissement préparé automatiquement",
   "hr_sanction.dropped": "Abandon d'un avertissement préparé",
   "hr_sanction.ended": "Fin d'une mise à pied",
   "attendance.held_for_review": "Pointage mis en attente de revue",
@@ -219,7 +219,7 @@ const SPECIALS_FR: Record<string, string> = {
   "company_seal.holders": "Modification des détenteurs du cachet de la société",
   "compliance_flag.raised": "Nouvelle alerte de conformité",
   "compliance_flag.resolved": "Clôture d'une alerte de conformité",
-  "compliance_flag.waived": "Dispense sur une alerte de conformité",
+  "compliance_flag.waived": "Dispense accordée pour une alerte de conformité",
   "compliance.document_sent_back": "Renvoi d'un document pour correction",
   "contact_enquiry.routed_to_lead": "Transformation d'une demande de contact en prospect",
   "cycle_count.discrepancy_found": "Écart constaté lors d'un comptage",
@@ -249,13 +249,13 @@ const SPECIALS_FR: Record<string, string> = {
   "entity.document_expiring": "Expiration prochaine d'un document d'entité",
   "milestone.at_risk": "Jalon à risque",
   "task.reminder_due": "Rappel dû sur une tâche",
-  "task.dependency_overridden": "Dépendance ignorée sur une tâche",
+  "task.dependency_overridden": "Dépendance ignorée pour une tâche",
   "task.blockage_resolved": "Levée du blocage d'une tâche",
   "task.offered": "Tâche envoyée à une équipe",
   "task.taken": "Prise en charge d'une tâche",
   "task.waiting": "Tâche encore sans responsable",
   "calendar_event.reminder_due": "Rappel dû sur un événement",
-  "reconciliation.settlement_due": "Règlement dû sur un rapprochement",
+  "reconciliation.settlement_due": "Règlement dû pour un rapprochement",
   "client.converted_from_supplier": "Conversion d'un fournisseur en client",
   "supplier.converted_from_client": "Conversion d'un client en fournisseur",
   // A part of a record, a status, or a paper under its own name: the title says
@@ -294,7 +294,7 @@ const SPECIALS_FR: Record<string, string> = {
   "cash_request.justification_returned": "Renvoi des justificatifs d'une demande de décaissement",
   "cash_request.lines_imported": "Import des lignes d'une demande de décaissement",
   "cash_request.receipt_acknowledged": "Accusé de réception d'un décaissement",
-  "compliance_flag.waiver_revoked": "Retrait d'une dispense sur une alerte de conformité",
+  "compliance_flag.waiver_revoked": "Retrait d'une dispense accordée pour une alerte de conformité",
   "document_signature.certificate_issued": "Émission d'un certificat de signature",
   "document_signature.otp_verified": "Vérification d'un code de signature",
   "treasury_account.authorisation_letter_generated": "Génération d'une lettre d'habilitation des signataires",
@@ -304,9 +304,9 @@ const SPECIALS_FR: Record<string, string> = {
   "tax_obligation.superseded": "Remplacement de déclarations obligatoires",
   "tax_declaration.filed": "Dépôt d'une déclaration fiscale",
   "regie.retired": "Enregistrement d'une justification sur une avance",
-  "regie.claim_submitted": "Envoi d'un justificatif sur une avance à justifier",
-  "regie.claim_confirmed": "Acceptation d'un justificatif sur une avance à justifier",
-  "regie.claim_returned": "Renvoi d'un justificatif sur une avance à justifier",
+  "regie.claim_submitted": "Envoi d'une déclaration sur une avance à justifier",
+  "regie.claim_confirmed": "Acceptation d'une déclaration sur une avance à justifier",
+  "regie.claim_returned": "Renvoi d'une déclaration sur une avance à justifier",
   "regie.queried": "Demande d'explication sur une avance à justifier",
   "comms.photo_removed": "Suppression de la photo d'un canal",
   "comms.channel_created": "Création d'un canal",
@@ -349,7 +349,7 @@ const SPECIALS_FR: Record<string, string> = {
   "service_type_web.group_created": "Création d'un groupe de services du site web",
   "service_type_web.group_updated": "Modification d'un groupe de services du site web",
   "service_type_web.group_deleted": "Suppression d'un groupe de services du site web",
-  "service_type_web.members_updated": "Modification des services d'un groupe du site web",
+  "service_type_web.members_updated": "Modification des types de service d'un service du site web",
   "service_type_web.faq_updated": "Modification de la FAQ d'un service sur le site web",
   "service_type_web.related_updated": "Modification des services liés d'un service sur le site web",
   "service_type_web.routing_updated": "Modification de l'orientation des demandes de devis d'un service",
@@ -373,8 +373,8 @@ const SPECIALS_FR: Record<string, string> = {
   "training.minutes_filed": "Classement du compte rendu d'une formation",
   "candidate.interview_scheduled": "Planification d'un entretien avec un candidat",
   "candidate.interview_updated": "Modification d'un entretien avec un candidat",
-  "candidate.access_granted": "Ouverture de l'accès à un candidat",
-  "candidate.access_revoked": "Retrait de l'accès à un candidat",
+  "candidate.access_granted": "Ouverture de l'accès au dossier d'un candidat",
+  "candidate.access_revoked": "Retrait de l'accès au dossier d'un candidat",
   "candidate.details_changed": "Modification des informations d'un candidat",
   "candidate.document_added": "Ajout d'un document au dossier d'un candidat",
   "candidate.document_received": "Réception d'un document d'un candidat",
@@ -387,8 +387,8 @@ const SPECIALS_FR: Record<string, string> = {
   "meeting.dictation_queued": "Dictée d'une réunion en attente de transcription",
   "meeting.dictation_transcribed": "Transcription d'une dictée de réunion",
   "session.killed@session": "Fermeture d'une session",
-  "invoice_bundle.published": "Publication d'une facture dans le portail",
-  "invoice_bundle.withdrawn": "Retrait d'une facture du portail",
+  "invoice_bundle.published": "Publication des pièces justificatives d'une facture dans le portail",
+  "invoice_bundle.withdrawn": "Retrait des pièces justificatives d'une facture du portail",
   "session.killed": "Fermeture des sessions d'un utilisateur",
   "app_user.email_signature.set": "Modification de la signature e-mail d'un utilisateur",
   "app_user.avatar_set": "Choix de la photo de profil d'un utilisateur",
@@ -399,7 +399,7 @@ const SPECIALS_FR: Record<string, string> = {
   "service_type_field_set.published": "Publication du formulaire d'un type de service",
   "document_signature.requested": "Demande de signature d'un document",
   "document_signature.dispatched": "Envoi d'une demande de signature",
-  "document_signature.amended": "Modification d'une demande de signature",
+  "document_signature.amended": "Document modifié pendant sa signature",
   "document_signature.completed": "Document signé par tous les signataires",
   "document_signature.declined": "Refus de signer un document",
   "document_signature.voided": "Annulation d'une demande de signature",
@@ -431,7 +431,7 @@ const SPECIALS_FR: Record<string, string> = {
   "quotation.approval_rejected": "Refus d'un devis à l'approbation",
   "quotation.sections_drafted": "Rédaction des textes d'un devis",
   "quotation.share_revoked": "Retrait du lien d'un devis",
-  "attendance.auto_closed": "Pointage de départ ajouté par Praxis",
+  "attendance.auto_closed": "Pointage de départ ajouté automatiquement",
   "attendance.charges_changed": "Modification des retenues pour retard et absence",
   "attendance.clock_rules_changed": "Modification des règles de pointage",
   "attendance.bonus_rule_changed": "Modification de la prime d'assiduité",
@@ -556,6 +556,12 @@ const SPECIALS_FR: Record<string, string> = {
   "sop_onboarding.archived": "Archivage d'une procédure",
   "signature.template.changed": "Modification d'un modèle de signature e-mail",
   "leave_allowance.decided": "Décision sur une demande de congé",
+  "cash_request.draft": "Remise en brouillon d'une demande de décaissement",
+  "dictionary_ref.created": "Création d'une valeur dans une liste du catalogue",
+  "dictionary_ref.updated": "Modification d'une valeur dans une liste du catalogue",
+  "training.attendee_updated": "Modification d'un participant à une formation",
+  // About the candidate: « une note à un candidat » is a mark given to them.
+  "candidate.note_added": "Ajout d'une note sur un candidat",
 };
 
 /** The action, as the noun a French log uses for it. */
@@ -774,7 +780,7 @@ const VERB_FR: Record<string, string> = {
 
 /**
  * The object of a "<object>_<verb>" action ("task.watcher_added"), so French
- * reads "Ajout d'un observateur sur une tâche" rather than "Ajout d'une tâche".
+ * reads "Ajout d'un observateur à une tâche" rather than "Ajout d'une tâche".
  */
 const OBJECT_FR: Record<string, string> = {
   location: "une localisation",
@@ -793,7 +799,7 @@ const OBJECT_FR: Record<string, string> = {
   channel: "un canal",
   member: "un membre",
   cover: "la couverture",
-  draft: "un brouillon",
+  draft: "le brouillon",
   logo: "un logo",
   section: "une section",
   sections: "les sections",
@@ -1116,10 +1122,33 @@ function refType(entityRef: string | null | undefined): string | null {
   return i > 0 ? entityRef.slice(0, i).toLowerCase() : null;
 }
 
-/** "…d'une facture" when the part belongs to the record, "…sur une facture" when it was put on it. */
-function onRecord(part: string, record: string): string {
-  return /^(le |la |les |l')/.test(part) ? `${ofNoun(part)} ${ofNoun(record)}` : `${ofNoun(part)} sur ${record}`;
+/**
+ * The small word between a part and its record. What belongs to the record is
+ * "de" it ("la photo d'un canal"). What is put on it, or taken off it, takes
+ * the word of its verb: "un observateur à une tâche", "une pièce jointe d'une
+ * demande de devis". "Sur" is what is left: "un blocage sur une tâche".
+ */
+const OBJECT_PREPOSITION_FR: Record<string, string> = {
+  activity: "pour",
+};
+const VERB_PREPOSITION_FR: Record<string, string> = {
+  added: "à",
+  appended: "à",
+  attached: "à",
+  uploaded: "dans",
+  removed: "de",
+};
+
+function onRecord(object: string, verb: string, record: string): string {
+  const part = OBJECT_FR[object];
+  if (/^(le |la |les |l')/.test(part)) return `${ofNoun(part)} ${ofNoun(record)}`;
+  const said = OBJECT_PREPOSITION_FR[object] ?? VERB_PREPOSITION_FR[verb] ?? "sur";
+  if (said === "de") return `${ofNoun(part)} ${ofNoun(record)}`;
+  return `${ofNoun(part)} ${`${said} ${record}`.replace(/^à le /, "au ").replace(/^à les /, "aux ")}`;
 }
+
+/** A person is taken off a list, not deleted: "Retrait d'un participant d'une formation". */
+const PEOPLE = new Set(["attendee", "member", "participant", "signatory", "watcher"]);
 
 /**
  * The title, and whether the tables had a name for everything it is about.
@@ -1153,7 +1182,8 @@ export function readAuditActionFr(row: Row): { text: string; named: boolean } {
   const part = split ? OBJECT_FR[split[1]] : null;
   if (split && part && noun && VERB_FR[split[2]]) {
     if (split[1] === "status" && split[2] === "changed") return say(`Changement de statut ${ofNoun(noun)}`);
-    return say(`${VERB_FR[split[2]]} ${onRecord(part, noun)}`);
+    const did = split[2] === "removed" && PEOPLE.has(split[1]) ? "Retrait" : VERB_FR[split[2]];
+    return say(`${did} ${onRecord(split[1], split[2], noun)}`);
   }
   return { text: noun ? `Modification ${ofNoun(noun)}` : "Opération enregistrée", named: false };
 }

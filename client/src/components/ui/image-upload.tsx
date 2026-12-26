@@ -330,6 +330,13 @@ export function FilePicker({
 
   React.useImperativeHandle(openRef, () => open);
 
+  /*
+   * The wrapper of BOTH variants below must stay `relative`. `sr-only` is
+   * `position: absolute`: with no positioned ancestor this input is laid out
+   * against the document, and focusing it (which opening the file window does)
+   * scrolls the whole page out of the window, with no scrollbar to come back.
+   * file-drop.tsx has the same note; e2e/sign-page.spec.ts holds it (SIG-05).
+   */
   const input = (
     <input
       id={inputId}
@@ -403,7 +410,7 @@ export function FilePicker({
 
   if (variant === "inline") {
     return (
-      <span className={cn("inline-flex flex-col items-start gap-1", className)}>
+      <span className={cn("relative inline-flex flex-col items-start gap-1", className)}>
         <span
           ref={(node) => {
             surfaceRef.current = node;
@@ -450,7 +457,7 @@ export function FilePicker({
       ref={(node) => {
         surfaceRef.current = node;
       }}
-      className={cn("space-y-2", className)}
+      className={cn("relative space-y-2", className)}
     >
       {label && (
         <label htmlFor={inputId} className="block text-sm font-medium">

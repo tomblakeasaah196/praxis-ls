@@ -16,7 +16,7 @@ const rule = require("../../packages/shared/rules/notification-email-default");
 const cats = require("../../src/shared/notifications/categories");
 
 describe("emailDefaultFor: email is on where somebody is waiting on you", () => {
-  test("tasks, client activity, approvals, files and being named in a note email by default; every other known category does not", () => {
+  test("tasks, client activity, approvals, files, being named in a note and an answered ticket email by default; every other known category does not", () => {
     expect(rule.emailDefaultFor("tasks")).toBe(true);
     // Tenant review 29 Sep 2026 (D3/D7): the people named on a client are
     // emailed about its activity unless they opt out.
@@ -29,8 +29,12 @@ describe("emailDefaultFor: email is on where somebody is waiting on you", () => 
     // Owner, 25/12/2026, about notes: "Bell and phone, email if named".
     expect(rule.emailDefaultFor("mentions")).toBe(true);
     expect(rule.emailDefaultFor("notes")).toBe(false);
+    // Year-end review, MLB-07: Praxis answered a ticket they raised. Mail itself
+    // stays off: it would email about an email.
+    expect(rule.emailDefaultFor("support")).toBe(true);
+    expect(rule.emailDefaultFor("comms")).toBe(false);
     for (const c of cats.CATEGORIES) {
-      if (["tasks", "clients", "approvals", "files", "mentions"].includes(c.key)) continue;
+      if (["tasks", "clients", "approvals", "files", "mentions", "support"].includes(c.key)) continue;
       expect(rule.emailDefaultFor(c.key)).toBe(false);
     }
   });

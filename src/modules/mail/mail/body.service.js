@@ -236,4 +236,61 @@ async function getSource(client, messageId) {
   return { buffer: raw, filename: emlFilename(row.subject) };
 }
 
-module.exports = { getBody, getSource, emlFilename, RETRY_MS };
+/**
+ * The originals of several messages, read one after the other: `getSource` for
+ * a caller that needs many (a certified copy).
+ *
+ * One connection per mailbox, kept from one message to the next where the
+ * provider holds one (IMAP). Gmail and Microsoft are asked over HTTP, message
+ * by message, and their token is read with a database connection, so they are
+ * asked while one is borrowed; an IMAP server never is.
+ *
+ * `read` answers null where `getSource` answers MAIL_SOURCE_UNAVAILABLE. Only
+ * one read at a time, and `close` in a finally.
+ *
+ * @param {(fn: (client: object) => Promise<any>) => Promise<any>} run lends a database connection
+ */
+function sourceReader(run) {
+  const mailboxes = new Map(); // email_connection_id → its open reader
+
+  /** With a database connection in hand: the bytes, or the reader to ask once it is given back. */
+  async function locate(client, row) {
+    const key = row.email_connection_id;
+    const folderPath = await folderFor(client, row);
+    if (!mailboxes.has(key)) {
+      const adapter = await adapterFor(client, row);
+      if (!adapter || typeof adapter.getRawMessage !== "function") return {};
+      if (typeof adapter.reader !== "function") {
+        return { raw: await adapter.getRawMessage(row.external_message_id, { folderPath }) };
+      }
+      mailboxes.set(key, adapter.reader());
+    }
+    return { reader: mailboxes.get(key), folderPath };
+  }
+
+  return {
+    async read(messageId) {
+      const unreadable = (err) => {
+        logger.warn({ err, message_id: messageId }, "[mail] original fetch failed");
+        return {};
+      };
+      const found = await run(async (client) => {
+        const row = await loadRow(client, messageId);
+        if (!row) throw new AppError("NOT_FOUND", "message not found", 404);
+        return row.external_message_id ? { row, ...(await locate(client, row).catch(unreadable)) } : {};
+      });
+      const { raw } = found.reader
+        ? await found.reader.getRawMessage(found.row.external_message_id, { folderPath: found.folderPath })
+          .then((bytes) => ({ raw: bytes }), unreadable)
+        : found;
+      return raw && raw.length ? raw : null;
+    },
+    async close() {
+      const readers = [...mailboxes.values()];
+      mailboxes.clear();
+      for (const r of readers) await r.close();
+    },
+  };
+}
+
+module.exports = { getBody, getSource, sourceReader, emlFilename, RETRY_MS };
