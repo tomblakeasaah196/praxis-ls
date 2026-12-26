@@ -145,7 +145,7 @@ async function moved(c, h, adv) {
   const { rows } = await c.query("SELECT DISTINCT entry_id FROM journal_line WHERE entry_id = ANY($1::uuid[]) AND account_code LIKE '5%'", [entries.map((n) => n.id)]);
   const cash = new Set(rows.map((r) => r.entry_id));
   if (!cash.size) return;
-  const said = new Set(h.blockers.filter((b) => ["paid", "advance", "payment"].includes(b.code)).map((b) => b.node));
+  const said = new Set(h.blockers.filter((b) => ["paid", "advance", "payment", "posted"].includes(b.code)).map((b) => b.node));
   for (const n of entries) {
     if (!cash.has(n.id)) continue;
     const about = behind(h, n);

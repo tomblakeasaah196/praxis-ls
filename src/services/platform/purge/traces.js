@@ -63,13 +63,15 @@ async function undeclared(c, h, ids) {
   }
 }
 
-/** Rows a purged row has to itself, held only by an id it carries (links.js, BRINGS). */
+/** Rows a purged row has to itself, though no foreign key says so (links.js, BRINGS). */
 async function brought(c, h, fresh) {
   for (const n of fresh) {
-    for (const [col, table, pk] of links.BRINGS[n.table] || []) {
-      if (!n.row[col] || !h.cat.pkOf(table)) continue;
-      const { rows } = await c.query(`SELECT * FROM ${catalogue.ident(table)} WHERE ${catalogue.ident(pk)} = $1`, [n.row[col]]);
-      for (const r of rows) h.addNode(table, pk, r, { via: "owned", phase: "doc", parent: n.key });
+    for (const b of links.BRINGS[n.table] || []) {
+      const pk = h.cat.pkOf(b.table);
+      const value = b.col ? n.row[b.col] : n.id;
+      if (!pk || !value || (b.asked && !["root", "related"].includes(n.via))) continue;
+      const { rows } = await c.query(`SELECT * FROM ${catalogue.ident(b.table)} WHERE ${b.col ? `${catalogue.ident(pk)} = $1` : b.where}`, [value]);
+      for (const r of rows) h.addNode(b.table, pk, r, { via: "owned", phase: "doc", parent: n.key });
     }
   }
 }

@@ -2,7 +2,7 @@
  * The record types a purge can start from (PRG-01), and how each one is found,
  * named and related to the rest. The operation file, its costings, quotations
  * and invoices, and the parties are here; every other numbered paper is in
- * papers.js, in the same shape.
+ * papers.js, and the records without a number in everyday.js, in the same shape.
  *
  * A type says three things and nothing more:
  *
@@ -26,6 +26,7 @@
 "use strict";
 
 const { PAPERS, dateFilter, LIMIT } = require("./papers");
+const { EVERYDAY } = require("./everyday");
 
 /** `invoice` rows carry three documents; the label says which. */
 const INVOICE_KIND = { FINAL: "Invoice", PROFORMA: "Proforma", CREDIT_NOTE: "Credit Note" };
@@ -101,6 +102,7 @@ const RECORDS = {
       const more = [
         ["transit_order", "transit_order_id"], ["delivery_note", "delivery_note_id"], ["purchase_order", "po_id"],
         ["supplier_invoice", "supplier_invoice_id"], ["cash_request", "cash_request_id"],
+        ["extra_charge_simulation", "extra_charge_simulation_id"], ["fleet_dispatch", "fleet_dispatch_id"],
       ];
       for (const [table, pk] of more) {
         const { rows } = await c.query(`SELECT ${pk} AS id FROM ${table} WHERE dossier_id = $1 ORDER BY created_at`, [row.dossier_id]);
@@ -108,8 +110,9 @@ const RECORDS = {
       }
       return out;
     },
-    async related() {
-      return [];
+    async related(c, row) {
+      const { rows } = await c.query("SELECT group_id AS id FROM comms_group WHERE dossier_id = $1 ORDER BY created_at", [row.dossier_id]);
+      return rows.map((r) => ({ type: "comms_group", id: r.id, ticked: false, why: "the chat group of this operation file" }));
     },
   },
 
@@ -386,15 +389,20 @@ const { quote_request, ...papers } = PAPERS;
  * others first, so a paper that goes with its client, its operation file or its
  * order is planned once, under it, and its own line says so (batch.js).
  */
-const TYPES = { ...hidden, client, supplier, lead, dossier, quote_request, costing, quotation, invoice, ...papers };
+const TYPES = { ...hidden, client, supplier, lead, dossier, quote_request, costing, quotation, invoice, ...papers, ...EVERYDAY };
 
 /** How the console lists them. "person" is the one kind that is not a record (person.js). */
 const GROUPS = [
   ["sales", "Sales", ["quote_request", "costing", "quotation", "invoice", "contact_enquiry"]],
-  ["operations", "Operations", ["dossier", "transit_order", "delivery_note"]],
+  ["operations", "Operations", ["dossier", "transit_order", "delivery_note", "extra_charge_simulation"]],
   ["buying", "Buying", ["purchase_request", "purchase_order", "goods_received_note", "supplier_invoice"]],
   ["money", "Money", ["cash_request", "regie_advance", "treasury_transfer", "reconciliation", "cash_count"]],
   ["people", "People", ["person", "hr_contract", "salary_advance_request"]],
+  ["recruitment", "Recruitment", ["vacancy", "job_applicant", "talent_pool"]],
+  ["time", "Time and Training", ["leave_request", "attendance_day", "appraisal_cycle", "training", "onboarding_checklist"]],
+  ["planner", "Meetings and Tasks", ["meeting", "task", "calendar_event"]],
+  ["fleet", "Fleet, Assets and Office", ["vehicle", "driver_license", "fleet_dispatch", "work_order", "asset", "office_expense"]],
+  ["library", "Library and Chat", ["library_document", "comms_group"]],
   ["parties", "Clients and Suppliers", ["client", "supplier", "lead", "client_application", "client_document", "supplier_document", "entity_document"]],
 ];
 

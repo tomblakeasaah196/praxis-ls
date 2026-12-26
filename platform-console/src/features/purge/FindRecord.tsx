@@ -23,7 +23,7 @@ const detail = (h: Hit, person: boolean) =>
   [person ? h.label : h.title, h.party, h.file_ref, h.kind].filter((x, i, all) => x && x !== h.number && all.indexOf(x) === i).join(" · ");
 
 const placeholder = (type: PurgeType) =>
-  type === "person" ? "Name, email or staff number" : isParty(type) ? "Name, reference or email" : "Number, name or file";
+  type === "person" ? "Name, email or staff number" : isParty(type) ? "Name, reference or email" : "Number, name or operation file";
 
 export function FindRecord({
   slug,
@@ -76,11 +76,13 @@ export function FindRecord({
               {live.map((t) => <option key={t.slug} value={t.slug}>{t.display_name}</option>)}
             </Select>
           </Field>
+          <Field label="Record Group">
+            <Select value={group.key} onChange={(e) => onType(TYPE_GROUPS.find((g) => g.key === e.target.value)!.types[0])}>
+              {TYPE_GROUPS.map((g) => <option key={g.key} value={g.key}>{g.label}</option>)}
+            </Select>
+          </Field>
         </div>
-        <div className="stack" style={{ gap: 8 }}>
-          <Segmented label="Record Group" value={group.key} onChange={(k) => onType(TYPE_GROUPS.find((g) => g.key === k)!.types[0])} options={TYPE_GROUPS.map((g) => [g.key, g.label] as const)} />
-          <Segmented label="Record Type" value={type} onChange={onType} options={group.types.map((t) => [t, TYPE_LABEL[t]] as const)} />
-        </div>
+        <Segmented label="Record Type" value={type} onChange={onType} options={group.types.map((t) => [t, TYPE_LABEL[t]] as const)} />
         <form
           className="row"
           style={{ gap: 10, alignItems: "flex-end", flexWrap: "wrap" }}

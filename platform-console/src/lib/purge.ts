@@ -11,17 +11,29 @@ export type RecordType =
   | "purchase_request" | "purchase_order" | "goods_received_note" | "supplier_invoice"
   | "cash_request" | "regie_advance" | "treasury_transfer" | "reconciliation" | "cash_count"
   | "hr_contract" | "salary_advance_request"
-  | "client" | "supplier" | "lead" | "client_application" | "client_document" | "supplier_document" | "entity_document";
+  | "client" | "supplier" | "lead" | "client_application" | "client_document" | "supplier_document" | "entity_document"
+  // Records without a number.
+  | "extra_charge_simulation"
+  | "vacancy" | "job_applicant" | "talent_pool"
+  | "leave_request" | "attendance_day" | "appraisal_cycle" | "training" | "onboarding_checklist"
+  | "meeting" | "task" | "calendar_event"
+  | "vehicle" | "driver_license" | "fleet_dispatch" | "work_order" | "asset" | "office_expense"
+  | "library_document" | "comms_group";
 /** A person is removed alone, with a handover. */
 export type PurgeType = RecordType | "person";
 
 /** How New Purge lists them (a server test compares it with GROUPS in types.js). */
 export const TYPE_GROUPS: { key: string; label: string; types: PurgeType[] }[] = [
   { key: "sales", label: "Sales", types: ["quote_request", "costing", "quotation", "invoice", "contact_enquiry"] },
-  { key: "operations", label: "Operations", types: ["dossier", "transit_order", "delivery_note"] },
+  { key: "operations", label: "Operations", types: ["dossier", "transit_order", "delivery_note", "extra_charge_simulation"] },
   { key: "buying", label: "Buying", types: ["purchase_request", "purchase_order", "goods_received_note", "supplier_invoice"] },
   { key: "money", label: "Money", types: ["cash_request", "regie_advance", "treasury_transfer", "reconciliation", "cash_count"] },
   { key: "people", label: "People", types: ["person", "hr_contract", "salary_advance_request"] },
+  { key: "recruitment", label: "Recruitment", types: ["vacancy", "job_applicant", "talent_pool"] },
+  { key: "time", label: "Time and Training", types: ["leave_request", "attendance_day", "appraisal_cycle", "training", "onboarding_checklist"] },
+  { key: "planner", label: "Meetings and Tasks", types: ["meeting", "task", "calendar_event"] },
+  { key: "fleet", label: "Fleet, Assets and Office", types: ["vehicle", "driver_license", "fleet_dispatch", "work_order", "asset", "office_expense"] },
+  { key: "library", label: "Library and Chat", types: ["library_document", "comms_group"] },
   { key: "parties", label: "Clients and Suppliers", types: ["client", "supplier", "lead", "client_application", "client_document", "supplier_document", "entity_document"] },
 ];
 
@@ -78,6 +90,8 @@ export type Plan = {
   counts: Record<string, number>;
   total: number;
   warnings: Issue[];
+  /** Said, and asked about by nobody: what stays of a chat, who was hired. */
+  notes?: Issue[];
   blockers: Issue[];
   hash: string;
   dry_run?: { ok: boolean; skipped?: boolean; message?: string; total?: number; items?: { key: string; ok: boolean; covered?: boolean; label?: string; message?: string }[] };
@@ -245,6 +259,8 @@ export type ApprovalView = {
   warnings: string[];
   // Money an approved bank reconciliation or cash count had counted.
   counted?: string[];
+  // What the preview adds without asking anything.
+  notes?: string[];
   // Several records (PRG-07): one line each.
   items?: string[];
   // What happens to the emails.
@@ -324,6 +340,26 @@ export const TYPE_LABEL: Record<PurgeType, string> = {
   client_document: "Client Document",
   supplier_document: "Supplier Document",
   entity_document: "Company Document",
+  extra_charge_simulation: "Extra Charge Simulation",
+  vacancy: "Vacancy",
+  job_applicant: "Applicant",
+  talent_pool: "Talent Pool Entry",
+  leave_request: "Leave Request",
+  attendance_day: "Attendance Day",
+  appraisal_cycle: "Appraisal Cycle",
+  training: "Training",
+  onboarding_checklist: "Onboarding Checklist",
+  meeting: "Meeting",
+  task: "Task",
+  calendar_event: "Calendar Event",
+  vehicle: "Vehicle",
+  driver_license: "Driving Licence",
+  fleet_dispatch: "Dispatch",
+  work_order: "Work Order",
+  asset: "Asset",
+  office_expense: "Office Expense",
+  library_document: "Library Document",
+  comms_group: "Chat Group",
 };
 
 /** What the preview warns about: what is already outside, and what an approved check already counted. */

@@ -58,6 +58,7 @@ function canonical(value) {
 
 async function deleteAll(c, plan) {
   const removed = {};
+  let kept = null;
   let pending = PHASES.flatMap((phase) => plan.nodes.filter((n) => n.phase === phase).reverse());
   let pass = 0;
   while (pending.length) {
@@ -70,13 +71,16 @@ async function deleteAll(c, plan) {
         const w = catalogue.whereKey(n.pk, n.id);
         const r = await c.query(`DELETE FROM ${catalogue.ident(n.table)} WHERE ${w.sql}`, w.params);
         await c.query("RELEASE SAVEPOINT purge_row");
-        if (r.rowCount) removed[n.table] = (removed[n.table] || 0) + r.rowCount;
+        // Nothing left to delete: it went with a row before it (a mark with its target). Still there: something kept it.
+        if (!r.rowCount && (await c.query(`SELECT 1 FROM ${catalogue.ident(n.table)} WHERE ${w.sql}`, w.params)).rowCount) kept = n;
+        else removed[n.table] = (removed[n.table] || 0) + 1;
       } catch (err) {
         await c.query("ROLLBACK TO SAVEPOINT purge_row");
         if (!STILL_HELD.has(err.code)) throw refusal(n, err);
         lastErr = { n, err };
         retry.push(n);
       }
+      if (kept) throw refusal(kept, new Error("the database kept the row"));
     }
     if (retry.length === pending.length) throw refusal(lastErr.n, lastErr.err);
     if (pass > 50) throw refusal(retry[0], new Error("too many passes"));

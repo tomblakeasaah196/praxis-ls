@@ -51,6 +51,10 @@ const ALLOW_BASE_TABLE = {
     "The purge console (PRG-09). Says which file a paper to DELETE hangs on, a " +
     "draft file included, so the admin removes the right one. It reads the file " +
     "of a paper it already found, and is never shown to a tenant.",
+  "services/platform/purge/everyday.js":
+    "The purge console (PRG-10). As papers.js: names the file a simulation, a " +
+    "task or a dispatch to DELETE hangs on, a draft file included. It never " +
+    "lists files, and is never shown to a tenant.",
   "services/platform/purge/numbers.js":
     "The purge's numbers (PRG-02): the company of ONE known costing's file, by " +
     "dossier_id, so its number is handed back to that company's series.",

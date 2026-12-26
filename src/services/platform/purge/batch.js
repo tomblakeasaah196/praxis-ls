@@ -142,6 +142,7 @@ async function build(c, sel) {
     counts,
     total: planned.reduce((a, it) => a + it.plan.total, 0),
     warnings: planned.flatMap((it) => it.plan.warnings.map(tag(it))),
+    notes: planned.flatMap((it) => it.plan.notes.map(tag(it))),
     labels: Object.assign({}, ...planned.map((it) => it.plan.labels || {})),
     blockers: planned.flatMap((it) => it.plan.blockers.map(tag(it))),
   };

@@ -22,6 +22,7 @@ const HOLDER = {
   invoice: "client", quotation: "client", costing: "client", transit_order: "client", delivery_note: "client",
   purchase_order: "supplier", quote_request: "client", client_application: "client",
   hr_contract: "employee", salary_advance_request: "employee", contact_enquiry: "person who wrote",
+  job_applicant: "applicant",
 };
 
 /** Statuses of an invoice the client has not been given. */
@@ -71,6 +72,7 @@ async function outside(c, h) {
  * @param h  the plan being built (plan.js), once its tree is whole
  */
 async function received(c, h, n) {
+  if (n.table === "vacancy") return n.row.posted_to_website && n.row.published_at ? [`${h.nameOf(n.key)} was published on the website${on(n.row.published_at)}.`] : [];
   const holder = HOLDER[n.table];
   if (!holder) return [];
   const name = h.nameOf(n.key);
