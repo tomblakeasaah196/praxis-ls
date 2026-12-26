@@ -70,7 +70,7 @@ describe("what the button and the pill say", () => {
   });
 
   it("reads the health first, then the status", () => {
-    expect(healthLabel({ health: "BREACH_FORECAST", status: "PENDING" })).toBe("Will Miss the SLA");
+    expect(healthLabel({ health: "BREACH_FORECAST", status: "PENDING" })).toBe("Promised Date Missed");
     expect(healthLabel({ health: null, status: "DONE" })).toBe("Done");
   });
 });

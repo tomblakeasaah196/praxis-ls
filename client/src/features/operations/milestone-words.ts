@@ -58,6 +58,16 @@ export const healthLabel = (m: Pick<api.MilestoneInstance, "health" | "status">)
 export const advanceLabel = (status?: string | null) =>
   api.nextMilestoneStatus(status) === "DONE" ? tr("Complete") : trc("Start", "verb");
 
+/**
+ * The shares a stage added beside `after` lives with: how many of the others have
+ * one, and the even one it is offered. Work that repeats has none to give.
+ */
+export function shareBeside(chain: api.MilestoneInstance[], after: api.MilestoneInstance) {
+  const part = (m: api.MilestoneInstance) => m.chain_segment || "MAIN";
+  const others = chain.filter((m) => part(m) === part(after) && Number(m.weight) > 0).length;
+  return { others, even: others ? Math.round(100 / (others + 1)) : 0 };
+}
+
 /** A stage added by hand needs a code the chain can tell apart from its others.
  *  It is made from the name, so nobody has to invent one. */
 export function stageCode(name: string, taken: (string | undefined)[]): string {

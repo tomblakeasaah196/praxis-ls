@@ -12,38 +12,39 @@
  *   baseline_due  set once, at instantiation, and never touched again. The
  *                 yardstick. Variance means nothing measured against a number
  *                 that moves with the excuses.
- *   planned_due   the commitment — what the client is told. Moves when work
- *                 runs LATE. Does NOT move when work runs early.
+ *   planned_due   the day the stage is due. Moves when work runs LATE. Does NOT
+ *                 move when work runs early.
  *   forecast_due  what we actually believe. Moves both ways, freely.
  *
  * The asymmetry is the business rule ("delays push out; early finishes do not
  * pull the promise forward"), and it is unimplementable with one date: an early
  * finish would either have to lie or break the rule. Splitting the commitment
- * from the prediction lets both be honest at once. `earlyCompletion` policy can
- * relax it — PULL_ALWAYS for a tenant who wants the promise to track the
- * forecast, PULL_ON_CONFIRMATION for one who wants a human to confirm the next
- * stage is actually ready to start early.
+ * from the prediction lets both be honest at once. The `earlyCompletion` policy
+ * relaxes it for a company that wants its dates to follow early work: PULL_ALWAYS.
  *
- * ── THE FOUR GUARDRAILS ─────────────────────────────────────────────────────
+ * ── THE FIVE RULES ──────────────────────────────────────────────────────────
  *
  *  1. FROZEN DONE. A completed stage's dates are never recomputed, and its
  *     actual completion becomes the anchor everything after it is measured
  *     from. Recalculation reads only PENDING / IN_PROGRESS work.
  *
- *  2. HARD TARGET LOCK. A stage flagged `isTargetLock` holds its commitment
- *     under upstream slip: the remaining stages are compressed instead. That is
- *     what protects an SLA — and it is also the guardrail most able to lie,
- *     which is what (3) is for.
+ *  2. A STAGE HAS A SHARE, AND NOTHING ELSE (owner, 25/12/2026: "we just give
+ *     weight to a stage and that weight is used"). The time that is left before
+ *     the delivery is shared among the stages that are left, by weight. There is
+ *     no shortest time of a stage: it made a delivery promised in 48 hours late
+ *     the minute its file was opened, because the shortest times of a sea import
+ *     add up to nine working days. A short promise is a short plan.
  *
- *  3. COMPRESSION FLOORS. No stage compresses below `minDurationHours`.
- *     Distribution is water-filling: give each stage its weight share, pin
- *     anything that lands under its floor AT its floor, redistribute what is
- *     left among the rest, repeat. When the floors no longer fit in the horizon
- *     the answer is not a tighter schedule, it is BREACH_FORECAST — reported
- *     early, while somebody can still act. A schedule that always looks
- *     feasible is worth nothing.
+ *  3. THE DELIVERY DATE HOLDS. A stage flagged `isTargetLock` keeps its date when
+ *     the work before it slips: what is left shares the time that is left. The
+ *     date moves when a person moves it (`replan`), and then every open stage
+ *     follows, the ones after the delivery too, earlier as well as later.
  *
- *  4. ATTRIBUTION. Variance is charged to the owner tier of the stage that
+ *  4. ONLY WHAT HOLDS THE FILE UP IS LATE. That is the first open stage, once its
+ *     own day has passed, and the delivery, once its own has. What waits behind
+ *     them is planned again from today, not marked: it has done nothing wrong.
+ *
+ *  5. ATTRIBUTION. Variance is charged to the owner tier of the stage that
  *     SLIPPED, never the stage that revealed it. Get this backwards and every
  *     carrier delay lands on internal ops, because ops owns the delivery stage
  *     that got pushed.
@@ -80,7 +81,6 @@ const HEALTH = {
 const OUTCOME = {
   NO_CHANGE: "NO_CHANGE",
   SHIFTED: "SHIFTED",
-  COMPRESSED: "COMPRESSED",
   BREACH: "BREACH_FORECAST",
   LOCK_RELEASED: "LOCK_RELEASED",
 };
@@ -92,8 +92,8 @@ const OUTCOME = {
  * due soon from end to end the minute it was opened.
  */
 const DEFAULT_POLICY = {
-  earlyCompletion: "HOLD",        // HOLD | PULL_ON_CONFIRMATION | PULL_ALWAYS
-  onFloorReached: "HOLD_AND_ALERT", // HOLD_AND_ALERT | AUTO_RELEASE | REQUIRE_REPLAN
+  earlyCompletion: "HOLD",          // PULL_ALWAYS: a stage's date follows work that runs early
+  onFloorReached: "HOLD_AND_ALERT", // AUTO_RELEASE: a promised date that has passed moves with the work
   dueHours: 19,                   // inside this much working time → DUE
 };
 
@@ -102,57 +102,15 @@ const isBlocked = (s) => s.status === "BLOCKED";
 const isSteady = (s) => (s.segment || "MAIN") === "STEADY" || !!s.cadence;
 const segmentOf = (s) => s.segment || "MAIN";
 const asDate = (v) => (v instanceof Date ? v : v ? new Date(v) : null);
-const floorOf = (s) => Math.max(0, s.minDurationHours || 0);
 const weightOf = (s) => Math.max(0, s.weight || 0);
 const total = (stages, of) => stages.reduce((sum, s) => sum + of(s), 0);
 /** A commitment is a DAY, so it is kept until that day is over. */
 const endOfDay = (spec, instant) => cal.dueBy(spec, cal.localDate(spec, instant));
 
-/**
- * Water-filling distribution of `horizonHours` across stages by weight, with
- * each stage's floor respected.
- *
- * The naïve version — `max(floor, share)` per stage — overshoots the horizon,
- * because every stage lifted to its floor steals time nobody subtracted from
- * the others. Pinning one stage at a time and redistributing the remainder is
- * what keeps the total exact. Returns null when the floors cannot fit at all;
- * that is the caller's breach signal.
- */
-function distribute(stages, horizonHours) {
-  if (total(stages, floorOf) > horizonHours) return null;
-
-  const pinned = new Map();
-  let pool = stages.slice();
-  let available = horizonHours;
-
-  for (let guard = 0; guard <= stages.length; guard += 1) {
-    const totalWeight = total(pool, weightOf);
-    let pinnedOne = false;
-
-    for (const s of pool) {
-      const share = totalWeight > 0
-        ? (weightOf(s) / totalWeight) * available
-        : available / pool.length;
-      const floor = floorOf(s);
-      if (share < floor) {
-        pinned.set(s.key, floor);
-        available -= floor;
-        pool = pool.filter((p) => p.key !== s.key);
-        pinnedOne = true;
-        break;
-      }
-    }
-    if (!pinnedOne) break;
-  }
-
-  const totalWeight = total(pool, weightOf);
-  const out = new Map(pinned);
-  for (const s of pool) {
-    out.set(s.key, totalWeight > 0
-      ? (weightOf(s) / totalWeight) * available
-      : available / (pool.length || 1));
-  }
-  return out;
+/** Shares `hours` among stages by their weight, or alike when none has one. */
+function distribute(stages, hours) {
+  const weight = total(stages, weightOf);
+  return new Map(stages.map((s) => [s.key, hours * (weight > 0 ? weightOf(s) / weight : 1 / stages.length)]));
 }
 
 /**
@@ -173,9 +131,7 @@ function freeFrom(spec, s) {
 /**
  * When a part begins, and when it is usually over, on a file nobody gave a date.
  *
- * This is the app's own promise, not one a person made, so it is never a date the
- * stages cannot meet: a service whose stages need longer than its usual duration
- * opened every file already missing its delivery.
+ * This is the app's own estimate, not a promise a person made.
  *
  * AN AGREEMENT is a service counted in months whose chain has several parts: a
  * mandate of a year. Its months are how long it RUNS. Setting it up takes the
@@ -183,17 +139,13 @@ function freeFrom(spec, s) {
  * out. Planned like a shipment, "mandate signed" was due two months in, and the
  * representation went live the day it ended.
  */
-function usualPlan(spec, usual, { begun, opened, leastHours, days, agreement, endsWithIt }) {
+function usualPlan(spec, usual, { begun, opened, days, agreement, endsWithIt }) {
   if (agreement && endsWithIt) {
     const target = endOfDay(spec, cal.addDuration(spec, opened, usual));
-    for (let back = days; ; back += 1) {
-      const start = cal.addWorkingDays(spec, target, -back);
-      if (cal.workingHoursBetween(spec, start, target) >= leastHours) return { begun: start, target };
-    }
+    return { begun: cal.addWorkingDays(spec, target, -days), target };
   }
   const over = agreement ? cal.addWorkingDays(spec, begun, days) : cal.addDuration(spec, begun, usual);
-  const soonest = cal.addWorkingHours(spec, begun, leastHours);
-  return { begun, target: endOfDay(spec, over > soonest ? over : soonest) };
+  return { begun, target: endOfDay(spec, over) };
 }
 
 /** A stage nobody can date. A finished one keeps the dates it was finished with. */
@@ -207,26 +159,29 @@ const undated = (s, segment) => ({
 });
 
 /**
- * Says how each open stage of one part stands against its commitment, asked in
- * the order they are worked through.
+ * Says how each open stage of one part stands against its day, asked in the order
+ * they are worked through.
  *
- * AT RISK IS ABOUT THE WORK BEFORE IT (owner, 23/12/2026): its own day has not
- * come, and a stage it waits for has missed its own. Counted in hours before the
- * date, as it was, a file opened a minute ago had six stages of fourteen at risk
- * with nothing late, so nobody could tell which orange one to act on.
+ * LATE is the stage that holds the others up, and the delivery once its day has
+ * passed (rule 4). AT RISK IS ABOUT THE WORK BEFORE IT (owner, 23/12/2026): a
+ * stage it waits for has missed its day. Counted in hours before the date, as it
+ * was, a file opened a minute ago had six stages of fourteen at risk with nothing
+ * late, so nobody could tell which orange one to act on.
+ *
+ * `missed` is a promise a person made to the client, and its day has passed.
  */
 function healthReader(now, policy) {
   const spec = policy.calendar;
   let behind = false;
-  return (stage, commitment, missed = false) => {
-    const due = commitment ? endOfDay(spec, commitment) : null;
-    const late = !!due && now > due;
+  return (stage, day, missed = false) => {
+    const due = day ? endOfDay(spec, day) : null;
+    const over = !!due && now > due;
     const waits = behind;
-    behind = behind || late;
+    behind = behind || over;
     if (isBlocked(stage)) return HEALTH.BLOCKED;
     if (missed) return HEALTH.BREACH;
     if (!due) return HEALTH.OK;
-    if (late) return HEALTH.DELAYED;
+    if (over && (!waits || stage.isTargetLock)) return HEALTH.DELAYED;
     if (waits) return HEALTH.AT_RISK;
     return cal.workingHoursBetween(spec, now, due) <= policy.dueHours ? HEALTH.DUE : HEALTH.OK;
   };
@@ -250,20 +205,24 @@ function standing(stages, segment, now, policy) {
  *
  * @param {Object}   input
  * @param {Array}    input.stages    ordered; each { key, seq, code, weight,
- *   minDurationHours, offsetDays, ownerTier, isAnchor, isTargetLock, segment,
- *   cadence, status, completedAt, baselineDue, plannedDue, forecastDue,
- *   manualDueOverride }
+ *   offsetDays, ownerTier, isAnchor, isTargetLock, segment, cadence, status,
+ *   completedAt, baselineDue, plannedDue, forecastDue, manualDueOverride }
  * @param {Date}     input.now
  * @param {Date}     input.openedAt  fallback anchor (the moment the file opened)
  * @param {Date}     [input.targetDate]  promised → eta, resolved by the caller.
  * @param {Object}   [input.usual]  { count, basis }: how long the service usually
  *   takes, for a file that was given no date. Neither of the two means "no
  *   horizon" and the chain keeps its offset dates.
+ * @param {boolean}  [input.promised]  a person gave the client `targetDate`. Without
+ *   it the delivery date is the app's estimate: it can be late, never a broken promise.
+ * @param {string}   [input.replan]  a person changed the plan, so every open stage takes
+ *   its new day, earlier or later. "DATE": the delivery moved, and the file starts a
+ *   new plan. "SHARES": its stages did, and one that was late stays late.
  * @param {Object}   [input.calendar] CalendarSpec
  * @param {Object}   [input.policy]
  * @returns {{ stages: Array, meta: Object }}
  */
-function computeSchedule({ stages = [], now, openedAt, targetDate = null, usual = null, calendar, policy = {} } = {}) {
+function computeSchedule({ stages = [], now, openedAt, targetDate = null, usual = null, promised = false, replan = null, calendar, policy = {} } = {}) {
   const spec = calendar || cal.DEFAULT_CALENDAR;
   const pol = { ...DEFAULT_POLICY, ...policy, calendar: spec };
   const nowAt = asDate(now) || new Date();
@@ -281,10 +240,8 @@ function computeSchedule({ stages = [], now, openedAt, targetDate = null, usual 
   const meta = {
     provisional: false,
     breached: false,
-    compressed: false,
     lockReleased: false,
     horizonHours: null,
-    floorHours: null,
     segments: {},
   };
 
@@ -300,7 +257,7 @@ function computeSchedule({ stages = [], now, openedAt, targetDate = null, usual 
     first = first || segment;
     const later = segment !== first;
 
-    // GUARDRAIL 1 — completed work is frozen and becomes the anchor.
+    // RULE 1: completed work is frozen and becomes the anchor.
     const done = segStages.filter(isDone);
     const open = segStages.filter((s) => !isDone(s));
     const finished = done.map((s) => freeFrom(spec, s)).filter(Boolean).sort((a, b) => a - b);
@@ -334,24 +291,22 @@ function computeSchedule({ stages = [], now, openedAt, targetDate = null, usual 
     }
     let begun = (later && finished[0]) || opened;
 
-    // GUARDRAIL 2 — the locked stage's commitment is the horizon's end.
+    // RULE 3: the plan ends at the delivery, not at the end of the chain.
     //
-    // THE HORIZON ENDS AT THE LOCKED STAGE, not at the end of the chain.
-    // "Delivery by 13 March" is a promise about DELIVERY. Spreading the horizon
+    // "Delivery by 13 March" is a promise about DELIVERY. Spreading the time
     // across every remaining stage puts delivery days EARLY and pushes the
-    // administrative tail — empty return, final invoice — past the date the
-    // client was given, which reads as a breach of a promise nobody made about
-    // those stages. So the horizon is shared among the stages up to and
-    // including the lock, and it is over once the lock is done: goods delivered
-    // on the day leave nothing to miss.
+    // administrative tail (empty return, final invoice) past the date the client
+    // was given, which reads as a breach of a promise nobody made about those
+    // stages. So it is shared among the stages up to and including the delivery,
+    // and it is over once that one is done.
     const lock = open.find((s) => s.isTargetLock) || segStages.find((s) => s.isTargetLock);
-    const promised = lock ? segStages.slice(0, segStages.indexOf(lock) + 1) : segStages;
-    const ahead = lock && isDone(lock) ? [] : promised.filter((s) => !isDone(s));
+    const upTo = lock ? segStages.slice(0, segStages.indexOf(lock) + 1) : segStages;
+    const ahead = lock && isDone(lock) ? [] : upTo.filter((s) => !isDone(s));
     // The date a file is given is about its first part: goods stored since then
-    // leave on a day of their own. With neither a lock nor a date it keeps the end
-    // it was first planned with, so a service's usual duration can be changed
-    // without moving the files already open.
-    const firstEnd = promised.findLast((s) => s.baselineDue);
+    // leave on a day of their own. With neither a delivery stage nor a date it
+    // keeps the end it was first planned with, so a service's usual duration can
+    // be changed without moving the files already open.
+    const firstEnd = upTo.findLast((s) => s.baselineDue);
     let target = asDate(lock && lock.plannedDue)
       || (later ? null : asDate(targetDate))
       || (lock ? null : asDate(firstEnd && firstEnd.baselineDue));
@@ -359,151 +314,102 @@ function computeSchedule({ stages = [], now, openedAt, targetDate = null, usual 
       ({ begun, target } = usualPlan(spec, usual, {
         begun, opened, agreement,
         endsWithIt: later && !beginsItself,
-        leastHours: total(promised, floorOf),
-        days: Math.max(1, ...promised.map((s) => s.offsetDays || 0)),
+        // The days its template gives this part; one for each stage when it gives none.
+        days: Math.max(0, ...upTo.map((s) => s.offsetDays || 0)) || upTo.length,
       }));
     }
-    const anchor = finished[finished.length - 1] || begun;
 
-    // No target of any kind: keep whatever the offset fallback produced. The
-    // engine does not invent a horizon it was not given.
-    //
-    // NOTE the condition is `!target` ONLY. A target that has ALREADY passed
-    // (the anchor landed after the promised date) is not "no horizon" — it is a
-    // breach, and it must fall through to the breach path below. Treating the
-    // two the same made an overdue file stop forecasting altogether, which is
-    // exactly the moment it most needs to.
+    // No date of any kind: keep whatever the offsets produced. The engine does not
+    // invent an end it was not given.
     if (!target) {
       results.push(...standing(open, segment, nowAt, pol).map((r) => ({ ...r, noHorizon: true })));
       continue;
     }
 
-    const horizon = cal.workingHoursBetween(spec, anchor, target);
-    const floors = total(ahead, floorOf);
-    if (ahead.length) {
-      meta.horizonHours = meta.horizonHours === null ? horizon : Math.min(meta.horizonHours, horizon);
-      meta.floorHours = (meta.floorHours || 0) + floors;
-      meta.segments[segment] = { horizonHours: horizon, floorHours: floors, anchorMet };
-    }
+    const isOver = (day) => !!day && nowAt > endOfDay(spec, day);
+    // What is left still fits before the delivery until the day itself has passed.
+    const over = ahead.length > 0 && isOver(target);
+    const missed = over && promised && !later && !!lock;
+    const released = missed && pol.onFloorReached === "AUTO_RELEASE";
+    if (missed) meta.breached = true;
+    if (released) meta.lockReleased = true;
 
-    // GUARDRAIL 3 — the floors do not fit (or the target has already passed).
-    // Stop compressing; say so.
-    let shares = !ahead.length ? new Map() : horizon > 0 ? distribute(ahead, horizon) : null;
-    let breached = false;
-    let lockReleased = false;
-
-    if (!shares) {
-      breached = true;
-      meta.breached = true;
-      // Every policy still produces a HONEST forecast — each stage at its floor,
-      // which runs past the locked date. What differs is what happens to the
-      // commitment: hold it (and report the breach), or move it.
-      shares = new Map(ahead.map((s) => [s.key, floorOf(s)]));
-      if (pol.onFloorReached === "AUTO_RELEASE") {
-        lockReleased = true;
-        meta.lockReleased = true;
-      }
-      if (pol.onFloorReached === "REQUIRE_REPLAN") meta.requiresReplan = true;
-    } else if (horizon < floors * 1.05) {
-      // Fitting only because the floors were honoured is still worth naming:
-      // the chain has no slack left and the next slip breaches.
-      meta.compressed = true;
-    }
-
-    // Stages after the lock are real work with real durations; they just are not
-    // part of the promise. They run at the pace of the WHOLE plan, floored:
-    // measured on what is left of it, every stage finished early slowed the ones
-    // after the delivery down, and "file closed" drifted away by weeks.
-    const weight = total(promised, weightOf);
+    // The pace of the whole plan, per point of weight. It dates the stages after
+    // the delivery, which are real work but no part of the promise, and what is
+    // left once the delivery's day has passed. Measured on what is left of the
+    // plan instead, every stage finished early slowed the ones after the delivery
+    // down, and "file closed" drifted away by weeks.
+    const weight = total(upTo, weightOf);
     const pace = weight > 0 ? cal.workingHoursBetween(spec, begun, target) / weight : 0;
-    for (const s of open) {
-      if (!shares.has(s.key)) shares.set(s.key, Math.max(floorOf(s), weightOf(s) * pace));
+    const hoursFrom = (start) => {
+      const shares = over ? new Map() : distribute(ahead, cal.workingHoursBetween(spec, start, target));
+      for (const s of open) if (!shares.has(s.key)) shares.set(s.key, weightOf(s) * pace);
+      return shares;
+    };
+
+    // RULE 4: work is planned from the last stage finished, until the next one
+    // misses its day. From then on it is planned from now: dating what follows
+    // from a day already gone marked stage after stage late behind the one that was.
+    const [next] = open;
+    let start = finished[finished.length - 1] || begun;
+    let hours = hoursFrom(start);
+    const nextDay = replan === "DATE" ? cal.addWorkingHours(spec, start, hours.get(next.key)) : asDate(next.plannedDue);
+    if (nowAt > start && (over || isOver(nextDay))) {
+      start = nowAt;
+      hours = hoursFrom(start);
+    }
+    if (ahead.length) {
+      const left = over ? 0 : cal.workingHoursBetween(spec, start, target);
+      meta.horizonHours = meta.horizonHours === null ? left : Math.min(meta.horizonHours, left);
+      meta.segments[segment] = { horizonHours: left, anchorMet };
     }
 
     // Stages are placed by the RUNNING total, rounded once. Rounded one by one
     // they gained a few minutes over a chain, and a delivery due at closing time
     // was forecast for the next morning.
     const healthOf = healthReader(nowAt, pol);
-    let cursor = cal.nextOpen(spec, anchor);
+    let cursor = cal.nextOpen(spec, start);
     let hoursSoFar = 0;
     let minutesPlaced = 0;
     for (const s of open) {
-      const hours = shares.get(s.key);
-      const counts = ahead.includes(s);
-      const missed = breached && counts;
-      hoursSoFar += hours;
+      hoursSoFar += hours.get(s.key);
       const minutes = Math.round(hoursSoFar * 60);
       if (minutes > minutesPlaced) cursor = cal.addWorkingHours(spec, cursor, (minutes - minutesPlaced) / 60);
       minutesPlaced = minutes;
-      const forecast = asDate(s.manualDueOverride) || cursor;
+      // The plan ends on the delivery's own day, even one nobody works, and what
+      // comes before it is never after it.
+      const fits = ahead.includes(s) && !over && (s === lock || cursor > target) ? target : cursor;
+      const forecast = asDate(s.manualDueOverride) || fits;
 
-      const prevPlanned = asDate(s.plannedDue);
-      let planned = prevPlanned;
-      let outcome = OUTCOME.NO_CHANGE;
+      const own = asDate(s.plannedDue);
+      let planned = own;
+      if (s === lock) planned = released && forecast > target ? forecast : target;
+      else if (!own || replan === "DATE") planned = forecast;
+      // Late, and still open. Its day does NOT move: sliding it forward every time
+      // the scanner runs is how a chain is permanently "on time" for a date it
+      // keeps rewriting.
+      else if (s === next && isOver(own)) planned = own;
+      // Behind a late one, or put elsewhere by a person: it follows.
+      else if (forecast > own || isOver(own) || replan) planned = forecast;
+      // Early. The forecast improves; the day it is due does not, unless the
+      // company chose otherwise.
+      else if (pol.earlyCompletion === "PULL_ALWAYS") planned = forecast;
+      if (ahead.includes(s) && !over && planned > target) planned = target;
 
-      if (!planned) {
-        // First scheduling of this stage. A locked stage's commitment IS the
-        // target — that is what locking means. Anything else commits the client
-        // to the sum of our floors, which is not a promise anyone made.
-        planned = s === lock ? target : forecast;
-        outcome = OUTCOME.SHIFTED;
-      } else if (nowAt > planned) {
-        // ALREADY LATE, and still open. The commitment does NOT move: it is the
-        // record of a promise now broken, and sliding it forward every time the
-        // scanner runs is precisely the blind date-drift this engine exists to
-        // prevent — a chain that is permanently "on time" for a date it keeps
-        // rewriting. The forecast moves; the promise stands.
-        outcome = OUTCOME.NO_CHANGE;
-      } else if (s.isTargetLock && !lockReleased) {
-        // GUARDRAIL 2 in one line: the commitment does not move, whatever the
-        // forecast says. The breach is reported instead.
-        outcome = missed ? OUTCOME.BREACH : OUTCOME.NO_CHANGE;
-      } else if (forecast > planned) {
-        // LATE — the commitment follows the slip.
-        planned = forecast;
-        outcome = missed ? OUTCOME.BREACH : OUTCOME.SHIFTED;
-      } else if (forecast < planned) {
-        // EARLY — the forecast improves, the promise does not, unless policy
-        // says otherwise.
-        if (pol.earlyCompletion === "PULL_ALWAYS") {
-          planned = forecast;
-          outcome = OUTCOME.SHIFTED;
-        } else {
-          outcome = OUTCOME.NO_CHANGE;
-        }
-      }
-
-      if (s.isTargetLock && lockReleased && forecast > (prevPlanned || forecast)) {
-        planned = forecast;
-        outcome = OUTCOME.LOCK_RELEASED;
-      }
-
-      // NO COMMITMENT UPSTREAM OF THE LOCK MAY FALL AFTER THE LOCK ITSELF.
-      //
-      // Without this the breach path produces an incoherent plan: delivery
-      // committed for the 23rd, and the customs clearance that must precede it
-      // committed for the 24th. Both statements are individually defensible —
-      // the promise held, the upstream stage slipped — and together they are
-      // nonsense. The commitment line stays internally consistent and the
-      // FORECAST is what runs past the promise. That divergence is the breach,
-      // and it is the thing the alert is about.
-      if (lock && counts && !lockReleased && planned > target) planned = target;
-      const atFloor = floorOf(s) > 0 && hours <= floorOf(s);
-      if (counts && !breached && atFloor) {
-        meta.compressed = true;
-        if (outcome === OUTCOME.NO_CHANGE) outcome = OUTCOME.COMPRESSED;
-      }
+      const same = own && planned.getTime() === own.getTime();
+      const outcome = s === lock && released ? OUTCOME.LOCK_RELEASED
+        : s === lock && missed ? OUTCOME.BREACH
+          : same ? OUTCOME.NO_CHANGE : OUTCOME.SHIFTED;
 
       results.push({
         key: s.key, code: s.code, segment,
-        // GUARDRAIL: the baseline is written once and never again.
+        // The baseline is written once and never again.
         baselineDue: s.baselineDue || forecast,
         plannedDue: planned,
         forecastDue: forecast,
-        allocatedHours: hours,
-        health: healthOf(s, planned, missed),
+        allocatedHours: hours.get(s.key),
+        health: healthOf(s, planned, missed && s === lock),
         outcome,
-        atFloor,
       });
     }
   }
@@ -514,7 +420,7 @@ function computeSchedule({ stages = [], now, openedAt, targetDate = null, usual 
 }
 
 /**
- * GUARDRAIL 4 — attribute a completed stage's slip.
+ * RULE 5: attribute a completed stage's slip.
  *
  * Charged to the owner tier of THIS stage, because this is the stage that ran
  * long. The tiers whose forecasts move as a consequence are not at fault, and
