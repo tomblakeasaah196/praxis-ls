@@ -558,6 +558,46 @@ describe("retry — the verb a failed row was missing", () => {
 
 /* ── The Outbox list ─────────────────────────────────────────────────────── */
 
+describe("one email leaves once, whichever way it is sent again (MAI-30)", () => {
+  const FROM_DRAFT = { ...BASE, email_draft_id: "d-1", idempotency_key: "k-2" };
+  beforeEach(() => {
+    jest.clearAllMocks();
+    repo.waitingForDraft.mockResolvedValue(null);
+    repo.listDraftAttachments.mockResolvedValue([]);
+    repo.enqueue.mockImplementation(async (_c, q) => ({ email_send_queue_id: "q-2", status: "HELD", release_at: q.release_at }));
+    mailRepo.getConnection.mockResolvedValue(CONN);
+  });
+
+  test("failed, repaired, sent: Retry on the failed one is refused, and says why", async () => {
+    await expect(outbox.send({}, ME, FROM_DRAFT)).resolves.toMatchObject({ email_send_queue_id: "q-2" });
+    repo.getQueued.mockResolvedValue(queued({ status: "CANCELLED", error_code: repo.SUPERSEDED, email_draft_id: "d-1" }));
+    await expect(outbox.retry({}, ME, "q-1")).rejects.toMatchObject({
+      status: 409, message: "You sent this message again from its draft, so this older copy is closed.",
+    });
+    expect(repo.retry).not.toHaveBeenCalled();
+  });
+
+  test("Retry first, then Send on the draft: the second is refused, and nothing is queued", async () => {
+    repo.waitingForDraft.mockResolvedValue({ email_send_queue_id: "q-1", status: "QUEUED" });
+    await expect(outbox.send({}, ME, FROM_DRAFT)).rejects.toMatchObject({ code: "BAD_STATE", status: 409 });
+    expect(repo.waitingForDraft).toHaveBeenCalledWith({}, "d-1", "k-2");
+    expect(repo.enqueue).not.toHaveBeenCalled();
+  });
+
+  test("an email with no draft never asks", async () => {
+    await outbox.send({}, ME, BASE);
+    expect(repo.waitingForDraft).not.toHaveBeenCalled();
+  });
+
+  test("the failed copy is closed in the statement that queues the new one", async () => {
+    const real = jest.requireActual("../../src/modules/mail/mail/outbox.repo");
+    const query = jest.fn(async () => ({ rows: [{ email_send_queue_id: "q-2" }] }));
+    await real.enqueue({ query }, { email_connection_id: "c", user_id: "u", email_draft_id: "d", payload: {}, release_at: new Date(), idempotency_key: "k" });
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query.mock.calls[0][0]).toMatch(/UPDATE email_send_queue SET status = 'CANCELLED'[\s\S]*status = 'FAILED'[\s\S]*INSERT INTO email_send_queue/);
+  });
+});
+
 describe("each mailbox's Outbox lists its own (MBX-06)", () => {
   test("the mailbox asked for is passed down", async () => {
     repo.listQueued.mockResolvedValueOnce([]);

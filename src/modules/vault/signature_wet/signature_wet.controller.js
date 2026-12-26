@@ -50,7 +50,7 @@ module.exports = {
         env: req.get("x-praxis-env") === "sandbox" ? "sandbox" : "live",
         ingestId: data.ingest_id,
         actor: actor(req),
-      }, { jobId: `signature-ingest-decode:${data.ingest_id}` }).catch((err) => {
+      }, { jobId: `signature-ingest-decode-${data.ingest_id}` }).catch((err) => {
         logger.warn({ err: err && err.message, ingest_id: data.ingest_id }, "signature ingest decode could not be enqueued");
       });
     }

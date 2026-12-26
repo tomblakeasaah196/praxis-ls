@@ -219,9 +219,23 @@ const QUEUE_COLS = `email_send_queue_id, email_connection_id, user_id, email_dra
   email_thread_id, payload, status, release_at, attempts, last_error, error_code,
   sent_message_id, idempotency_key, created_at, updated_at, sent_at`;
 
+/** Why a failed send was closed: its draft was sent again (MAI-30). */
+const SUPERSEDED = "SUPERSEDED";
+
+/**
+ * Queue a message.
+ *
+ * Sent from a draft, it closes the failed sends of that same draft in the SAME
+ * statement (MAI-30). A person who repairs the draft and sends it had two live
+ * rows for one email, and Retry on the old one sent it a second time.
+ */
 const enqueue = (client, q = {}) =>
   client.query(
-    `INSERT INTO email_send_queue
+    `WITH closed AS (
+       UPDATE email_send_queue SET status = 'CANCELLED', error_code = '${SUPERSEDED}', updated_at = now()
+        WHERE email_draft_id = $3 AND user_id IS NOT DISTINCT FROM $2
+          AND status = 'FAILED' AND ($7::text IS NULL OR idempotency_key IS DISTINCT FROM $7::text))
+     INSERT INTO email_send_queue
        (email_connection_id, user_id, email_draft_id, email_thread_id, payload, status,
         release_at, idempotency_key)
      VALUES ($1,$2,$3,$4,$5,'HELD',$6,$7)
@@ -233,6 +247,21 @@ const enqueue = (client, q = {}) =>
       q.email_thread_id || null, q.payload, q.release_at, q.idempotency_key || null,
     ],
   ).then((r) => r.rows[0]);
+
+/**
+ * The send of this draft that has not left yet, if there is one.
+ *
+ * A replay of the same Send carries the same key and is not another send. A send
+ * with no key cannot be a replay, so any waiting one counts.
+ */
+const waitingForDraft = (client, draftId, idempotencyKey = null) =>
+  client.query(
+    `SELECT email_send_queue_id, status FROM email_send_queue
+      WHERE email_draft_id = $1 AND status IN ('HELD','QUEUED','SENDING')
+        AND ($2::text IS NULL OR idempotency_key IS DISTINCT FROM $2::text)
+      LIMIT 1`,
+    [draftId, idempotencyKey],
+  ).then((r) => r.rows[0] || null);
 
 const getQueued = (client, userId, id) =>
   client.query(
@@ -391,6 +420,6 @@ const requeueStalled = (client, { stalledMinutes = 10, maxAttempts = 3 } = {}) =
 module.exports = {
   getDraft, listDrafts, upsertDraft, deleteDraft,
   addAttachment, listDraftAttachments, attachmentsById, draftAttachmentBytes, removeDraftAttachment, attachToMessage,
-  enqueue, getQueued, listQueued, cancelForMailbox, cancel, retry, claimDue, markSent, markAttemptFailed, requeueStalled,
+  SUPERSEDED, enqueue, waitingForDraft, getQueued, listQueued, cancelForMailbox, cancel, retry, claimDue, markSent, markAttemptFailed, requeueStalled,
   byId: (client, id) => getById(client, "email_send_queue", "email_send_queue_id", id),
 };
