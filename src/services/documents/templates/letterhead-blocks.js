@@ -2,15 +2,10 @@
  * THE LETTERHEAD BLOCK MODEL — one definition of what a header and a footer are
  * made of, shared by everything that draws or measures one.
  *
- * WHY THIS FILE EXISTS. Before it, a letterhead was described three times:
- *
- *   · `kit.instrumentHead` / `kit.instrumentFoot` built the printed HTML for
- *     the transit order and the delivery note;
- *   · `kit.letterhead` / `kit.footer` built a DIFFERENT printed header for the
- *     other twenty-odd documents (comma-joined identity line, two hardcoded
- *     identifier labels — correct in exactly one country);
- *   · the entity dossier's Letterhead tab hand-drew a THIRD one in React, which
- *     is the one the tenant actually designs against.
+ * WHY THIS FILE EXISTS. Before it, a letterhead was described three times: once
+ * for the transit order and the delivery note, once for the other twenty-odd
+ * documents, and once more, by hand in React, on the entity dossier's
+ * Letterhead tab, which is the one the tenant actually designs against.
  *
  * Three descriptions of one thing drift, and they had: the dossier preview
  * showed a payment block on documents that never print one, and the toggles it
@@ -78,9 +73,9 @@ const CATALOGUE = [
     label: { fr: "Logo", en: "Logo" },
     hint: { fr: "Le logo de l'entité.", en: "The entity's own mark." },
     source: { tab: "Letterhead", field: "logo" },
-    // The mark is the one block whose height is SET rather than measured — see
-    // `kit.headFixedMm`: an <img> constrained only by max-height contributes no
-    // width to a flex item in Chrome, so it carries an explicit height in mm.
+    // The mark is the one block whose height is SET rather than measured: an
+    // <img> constrained only by max-height contributes no width to a flex item
+    // in Chrome, so it carries an explicit height in mm (see `kit.shellMm`).
     fixed: true,
     derive: (b) => (b.logo_url ? [{ type: "image", src: b.logo_url }] : []),
     fallback: (b) => (b.entity.legal_name ? [{ type: "wordmark", text: b.entity.legal_name }] : []),
@@ -222,9 +217,8 @@ const CATALOGUE = [
     /*
      * DERIVED, never two named columns. The mandatory mentions on a commercial
      * document are jurisdictional: a Cameroonian sheet carries NIU and RCCM, a
-     * French one SIREN and TVA intracommunautaire. `kit.footer` printed two
-     * hardcoded labels, which is correct in exactly one country and this
-     * product is not sold in exactly one country.
+     * French one SIREN and TVA intracommunautaire. Two hardcoded labels are
+     * correct in exactly one country, and this product is not sold in one.
      *
      * TRADE-REGISTER ROWS ONLY (PR-10 / A3): the identifiers come from
      * entity_registration (plus the legacy niu/rccm columns). A VAT number is

@@ -509,9 +509,6 @@ describe("the letterhead and the foot", () => {
     const html = body(TPL.build(dataWith(), cfgFor("fr"), ENTITY, VERIFY));
     expect(html).not.toContain("BANQUE EXEMPLE DOUALA");
     expect(html).not.toContain("10005-0006");
-    // …and the kit can still print them where they belong.
-    expect(kit.instrumentFoot(ENTITY, cfgFor("fr"), null, { bank: true }))
-      .toContain("BANQUE EXEMPLE DOUALA");
   });
 
   test("the logo is drawn when branding has one, the name when it does not", () => {

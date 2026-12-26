@@ -387,6 +387,17 @@ describe("the foot of the page", () => {
     expect(coded.slice(0, -1)).toEqual(bare.slice(0, coded.length - 1));
   });
 
+  test("a paper printed to be signed by hand carries its mark on every page, and still fits", () => {
+    const job = { code: "0123456789ABCDEFGH", svg: "<svg id='mark'></svg>" };
+    const marked = (over) => long({}, { cfg: { wet_print: { ...job, ...over } } });
+    for (const page of marked()) expect(page).toContain("<svg id='mark'>");
+    expect(marked({ reprintNo: 2 })[0]).toContain("Copy 2");
+    expect(long({}, { cfg: { wet_print: job, show: { qr: false } } }).join("")).not.toContain("<svg id='mark'>");
+    // Its millimetres are the paper's: they come off the size of the type, not off the foot of the page.
+    const one = (over) => size(paper(48, over));
+    expect(one({ wet_print: job, show: { qr: true } })).toBeLessThan(one({ show: { qr: true } }));
+  });
+
   test("every page can be initialled, in a box a pen fits in", () => {
     for (const page of long({ initials: s.L("Paraphes", "Initials") })) expect(page).toContain('<div class="s-ini"><span>Initials</span><i></i><i></i></div>');
   });

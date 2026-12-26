@@ -206,7 +206,6 @@ describe("the seal — geometry invariants", () => {
   test("every template budgets the measured seal height, and the unsigned well is the same height", () => {
     expect(k.SEAL_MM).toBe(40);
     expect(k.sealsOrReserve([], {})).toContain("height:40mm");
-    expect(k.sealsFixedMm([], {})).toBe(40);
   });
 });
 

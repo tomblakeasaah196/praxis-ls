@@ -803,9 +803,10 @@ function shellHeights({ entity, cfg, lang, title, number, foot }) {
   // The page's own code: the symbol, the code to type, then "Verify at" over the site.
   const coded = foot.verify && foot.verify.code && !foot.signed && cfg.show && cfg.show.qr;
   const code = (kk) => (coded ? 22 + 0.8 + line(5.5, 1.45) + 2 * line(7, 1.45) * kk : 0);
-  /** The foot; the code, or where to type one, is on the last page alone. */
+  const byHand = k.barcodeMm(cfg);
+  /** The foot; the code, or where to type one, is on the last page alone, a pen signature's own mark on each. */
   const end = (kk, last = true) => (2.2 + 1.4) * kk + PX
-    + Math.max((shell.foot + custom) * kk, (1 + [foot.provenance, last && foot.signed].filter(Boolean).length) * line(7, 1.45) * kk, last ? code(kk) : 0, foot.initials ? INITIALS_MM : 0);
+    + Math.max(byHand, (shell.foot + custom) * kk, (1 + [foot.provenance, last && foot.signed].filter(Boolean).length) * line(7, 1.45) * kk, last ? code(kk) : 0, foot.initials ? INITIALS_MM : 0);
   return { first, next, end };
 }
 

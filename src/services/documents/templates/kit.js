@@ -2,9 +2,10 @@
  * Document template kit (doc/DOCUMENT_TEMPLATES_PLAN.md §3). Pure HTML builders —
  * no rendering, no DB. Every template composes these blocks; a resolved config
  * (`cfg`) + entity/branding drive all colour, logo, layout and copy, so beautify
- * is data, never a code edit. Bilingual FR/EN. Consumed by the registry builders
- * and rendered to PDF by services/pdf.service.js (Puppeteer) or previewed as raw
- * HTML by the documents/template module.
+ * is data, never a code edit. One language per paper, French or English (LNG-01).
+ * The papers themselves are laid out by `sheet.js`, the payslip by its own file;
+ * services/pdf.service.js (Puppeteer) prints them, and the documents/template
+ * module previews the same HTML.
  */
 "use strict";
 
@@ -28,7 +29,6 @@ function accentInk(accent) {
 }
 
 // The empty-value marker in a table with no rows, not copy.
-const EMPTY_CELL = "—";
 const esc = (s) => String(s === null || s === undefined ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 /**
@@ -83,7 +83,6 @@ const money = (n, ccy = "XAF", cfg = {}) => {
   const min = Number.isInteger(v) ? 0 : dec;
   return `${grouped(v, min, dec, cfg)} ${unit}`;
 };
-const xaf = (n, cfg) => money(n, "XAF", cfg);
 /**
  * A figure in a document's currency WITHOUT the currency — for the lines and
  * sub-totals of a document that names its one currency in the header and on
@@ -255,19 +254,6 @@ function wordsWithUnit(body, unit, lang) {
   return `${body} ${body === body.toUpperCase() ? de.toUpperCase() : de}${unit}`;
 }
 
-/** Section block rendering the amount in words, e.g. "ARRÊTÉE … À LA SOMME DE". `title` names the paper, in both languages. */
-function wordsBlock(amount, ccy, cfg = {}, decimals = 2, title = { fr: "Arrêtée la présente à la somme de :", en: "Amount in words" }) {
-  const lang = cfg.language === "fr" ? "fr" : "en";
-  const cur = (cfg && cfg.currencies && cfg.currencies[ccy]) || null;
-  const unit = (cur && cur.symbol) || ccy || "XAF";
-  const text = wordsWithUnit(words(amount, lang, decimals), unit, lang);
-  return section(
-    title,
-    `<div class="box"><strong>${esc(text)}</strong></div>`,
-    cfg,
-  );
-}
-
 /**
  * A label in the document's ONE language: cfg.language is fr or en. A document
  * is never in both (LNG-01, owner 16/12/2026), so anything else prints English
@@ -408,40 +394,6 @@ function shell(title, bodyHtml, cfg = {}) {
     .num { font-family: ${c.monoFont}; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
     h1 { font-size: 20px; margin: 0 0 2px; letter-spacing: -0.01em; }
     .doc { position: relative; --k: 1; }
-    .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding-bottom: 14px; border-bottom: 2px solid ${c.accent}; }
-    .head .lh { max-width: 60%; }
-    .head .logo { max-height: ${c.logo.height_mm}mm; max-width: 200px; display: block; }
-    .brandname { font-size: 15px; font-weight: 700; }
-    .idlines { font-size: 10.5px; color: ${c.muted}; margin-top: 2px; }
-    .meta { text-align: right; font-size: 11px; }
-    .meta .n { font-size: 15px; font-weight: 700; color: ${c.accentInk}; }
-    .meta div { margin-top: 1px; }
-    .parties { display: flex; gap: 24px; margin: 18px 0; }
-    .party { flex: 1; }
-    .party .lbl { font-size: 9px; text-transform: uppercase; letter-spacing: 0.12em; color: ${c.muted}; margin-bottom: 3px; }
-    .party .nm { font-weight: 600; }
-    table.items { width: 100%; border-collapse: collapse; margin-top: 6px; }
-    table.items thead th { text-align: left; font-size: 9px; text-transform: uppercase; letter-spacing: 0.1em; color: ${c.muted}; padding: 8px 8px; border-bottom: 1px solid ${c.line}; background: ${c.accent}0d; }
-    table.items thead th.num { text-align: right; }
-    table.items tbody td { padding: 8px 8px; border-bottom: 1px solid ${c.line}; vertical-align: top; }
-    .totals { margin-top: 10px; margin-left: auto; width: 300px; }
-    .totals tr td { padding: 4px 8px; }
-    .totals tr.grand td { border-top: 2px solid ${c.accent}; font-weight: 700; font-size: 13px; }
-    .section-t { font-size: 10px; text-transform: uppercase; letter-spacing: 0.12em; color: ${c.muted}; margin: 18px 0 4px; }
-    .box { border: 1px solid ${c.line}; border-radius: 8px; padding: 10px 12px; font-size: 11px; }
-    /* The foot carries the legal block on the left and — only when the document
-       actually has a signature — the verification block on the right. flex, not
-       a float: the legal line is variable-length and must be allowed to wrap
-       beside the QR rather than under it. */
-    .foot { margin-top: 26px; padding-top: 10px; border-top: 1px solid ${c.line}; font-size: 9.5px; color: ${c.muted}; display: flex; gap: 6mm; align-items: flex-start; justify-content: space-between; }
-    .foot .foot-legal { flex: 1; min-width: 0; }
-    .foot .foot-vfy { flex: none; width: 30mm; }
-    /* 20mm here against the seal's 22mm: the footer symbol is a convenience for
-       a document whose seal is elsewhere on the page (or on another page), and
-       the foot has less height to give. Still 0.6mm per module at this payload
-       length — above the 0.5mm a phone camera needs at arm's length (§3.7). */
-    .foot .foot-vfy svg { width: 20mm; height: 20mm; margin: 0 auto; }
-    .foot .foot-vfy .hint { font-size: 7px; line-height: 1.3; margin-top: 0.8mm; }
     /* Wet-signature reconciliation mark (§8.3). It is deliberately quieter
        than the verification QR: bottom-left, 40% grey, 12mm square, 5pt code.
        The padding is the quiet zone; without it a mathematically valid symbol
@@ -451,10 +403,6 @@ function shell(title, bodyHtml, cfg = {}) {
     .wet-code .dm svg { width: 12mm; height: 12mm; display: block; }
     .wet-code .cap { font-family: ${c.monoFont}; font-size: 5pt; line-height: 1.1; color: #666; white-space: nowrap; }
     .wet-code .copy { font-family: ${c.font}; font-size: 5pt; color: #666; text-transform: uppercase; letter-spacing: 0.08em; }
-    .sig { display: flex; gap: 40px; margin-top: 30px; }
-    .sig .b { flex: 1; }
-    .sig .sig-lbl { font-size: 9px; text-transform: uppercase; letter-spacing: 0.12em; color: ${c.muted}; }
-    .sig .ln { border-top: 1px solid ${c.ink}; margin-top: 34px; padding-top: 3px; font-size: 10px; }
     .wm { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 0; }
     .wm span { font-size: 96px; font-weight: 800; color: ${c.accent}; opacity: 0.08; transform: rotate(-24deg); letter-spacing: 0.1em; }
 
@@ -501,41 +449,6 @@ function shell(title, bodyHtml, cfg = {}) {
        spare millimetres land inside its border as more ruled space to write on
        — not as a gap between two boxes, which reads as a layout fault. */
     .grow > .blk { flex: 1 1 auto; display: flex; flex-direction: column; }
-    .grow > .blk > .manifest { flex: 1 1 auto; align-content: start; }
-
-    /* ── Letterhead ─────────────────────────────────────────────────────────
-       Logo left, the legal identity right, one accent rule under both. The
-       identity block is the OHADA one every Cameroonian commercial document
-       carries — RCCM and NIU are not optional decoration, they are what makes
-       the paper an instrument of the company that issued it. */
-    .lh2 { display: flex; justify-content: space-between; align-items: flex-end; gap: calc(6mm * var(--k)); }
-    .lh2 .mark { flex: none; max-width: 62mm; }
-    /* An EXPLICIT height, not a max-height. An <img> sized only by max-height +
-       max-width contributes ZERO to a flex item's max-content width in Chrome,
-       so the letterhead mark collapsed to 0×0 and every document rendered with
-       no logo at all — loaded, decoded, and invisible. A definite height also
-       makes the letterhead's own height predictable, which is what the one-page
-       height model needs. object-fit keeps a wide mark from stretching when
-       max-width caps it. */
-    .lh2 .mark img { height: ${logoMm}mm; width: auto; max-width: 62mm;
-                     object-fit: contain; object-position: left bottom; display: block; }
-    .lh2 .mark .wordmark { font-size: calc(15pt * var(--k)); font-weight: 800; letter-spacing: -0.01em; color: ${c.accentInk}; line-height: 1.1; }
-    .lh2 .id { text-align: right; min-width: 0; }
-    .lh2 .id .nm { font-size: calc(11.5pt * var(--k)); font-weight: 800; letter-spacing: 0.03em; text-transform: uppercase; line-height: 1.2; }
-    .lh2 .id .ln { font-size: calc(7.4pt * var(--k)); color: ${c.muted}; line-height: 1.45; }
-    .lh2rule { border-bottom: 0.7mm solid ${c.accent}; margin-top: calc(1.6mm * var(--k)); }
-
-    /* ── Title bar ──────────────────────────────────────────────────────────
-       The document's own name, centred and letter-spaced, with the reference
-       and the direction on the right where the legacy put them. */
-    .tbar { display: flex; align-items: flex-end; justify-content: space-between; gap: calc(4mm * var(--k)); margin-top: calc(2.4mm * var(--k)); }
-    .tbar .ttl { font-size: calc(15pt * var(--k)); font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; line-height: 1.1; }
-    .tbar .sub { font-size: calc(7.6pt * var(--k)); color: ${c.muted}; font-style: italic; margin-top: 0.3mm; }
-    .tbar .rt { text-align: right; flex: none; }
-    .tbar .no { font-family: ${c.monoFont}; font-size: calc(11pt * var(--k)); font-weight: 700; color: ${c.accentInk}; letter-spacing: 0.02em; white-space: nowrap; }
-    .tbar .meta { font-size: calc(7.4pt * var(--k)); color: ${c.muted}; margin-top: 0.4mm; }
-    .tbar .dirs { margin-top: calc(1mm * var(--k)); font-size: calc(8pt * var(--k)); white-space: nowrap; }
-    .tbar .dirs .on { font-weight: 700; }
 
     /* ── Ruled blocks ───────────────────────────────────────────────────────
        One border colour, one radius, one label style, used by every block
@@ -547,9 +460,6 @@ function shell(title, bodyHtml, cfg = {}) {
                  font-size: calc(6.4pt * var(--k)); font-weight: 700; letter-spacing: 0.1em;
                  text-transform: uppercase; color: ${c.ink}; }
     .blk > .bd { padding: calc(1.6mm * var(--k)) calc(2.2mm * var(--k)); font-size: calc(8.6pt * var(--k)); line-height: 1.4; }
-    .row2 { display: flex; }
-    .row2 > * { flex: 1; min-width: 0; }
-    .row2 > * + * { border-left: 0.25mm solid ${c.rule}; }
     /* Two ruled blocks side by side. Stacking a one-line "place of delivery"
        under a one-line "customs regime" costs two label bands and two gaps to
        carry two short values; abreast they cost one row. */
@@ -589,12 +499,6 @@ function shell(title, bodyHtml, cfg = {}) {
     /* An empty box holds a space, so it sits on the same line as a ticked one. */
     .tick:empty::before { content: "\\00a0"; }
 
-    /* A tick + a sentence. baseline, so the box sits on the first line of a
-       clause that wraps rather than centring against the whole paragraph. */
-    .clause { display: flex; align-items: baseline; gap: calc(0.5mm * var(--k)); margin-top: calc(1mm * var(--k)); }
-    .clause:first-child { margin-top: 0; }
-    .clause .tx { flex: 1; min-width: 0; }
-
     /* ── The signatory strip ────────────────────────────────────────────────
        The block the document exists to collect, and the one thing that must
        never split across a page break — the failure this replaced was a
@@ -625,21 +529,6 @@ function shell(title, bodyHtml, cfg = {}) {
        rules 1mm apart read as a mistake. It keeps its own type sizes, because
        the evidence rows have their own legibility floor (§3.12). */
     .strip .seal { width: auto; border: 0; padding: 0; max-height: none; margin-top: calc(1mm * var(--k)); }
-
-    /* ── The foot ───────────────────────────────────────────────────────────
-       Pinned to the bottom of the sheet by the flex column, not by a margin
-       that happens to work at one content length. Legal identity and bank on
-       the left — the OHADA block a counterparty needs to pay or to check us —
-       page and provenance on the right, verification QR beside them. */
-    .ifoot { margin-top: calc(2.2mm * var(--k)); border-top: 0.5mm solid ${c.accent}; padding-top: calc(1.2mm * var(--k));
-             display: flex; align-items: flex-start; justify-content: space-between; gap: calc(4mm * var(--k));
-             font-size: calc(6.8pt * var(--k)); color: ${c.muted}; line-height: 1.45; }
-    .ifoot .lft { flex: 1; min-width: 0; }
-    .ifoot .rgt { text-align: right; flex: none; }
-    .ifoot .vfy { width: 20mm; text-align: center; flex: none; }
-    .ifoot .vfy svg { width: 20mm; height: 20mm; display: block; }
-    .ifoot .vfy .code { font-family: ${c.monoFont}; font-size: 5.5pt; color: #4b5563; margin-top: 0.6mm; white-space: nowrap; }
-    .ifoot .vfy .hint { font-size: 5.5pt; line-height: 1.25; }
 
     /* ── The electronic seal (SIGNATURE_ENGINEERING_GUIDE §3.12) ────────────
        Sized in millimetres, not pixels: this block has a hard 34mm height
@@ -717,25 +606,9 @@ function shell(title, bodyHtml, cfg = {}) {
     .vfy .hint { font-family: ${c.font}; color: #4b5563; }
 
     /* ══ THE STANDARD SHELL ═════════════════════════════════════════════════
-       ONE header and ONE footer, on every document this product prints.
-
-       There used to be two. The instrument sheets (transit order, delivery
-       note) carried '.lh2' — a mark, a right-hand identity block and an accent
-       rule — and everything else carried '.head', whose identity was a single
-       comma-joined line and whose foot printed two hardcoded identifier labels.
-       A tenant therefore had two letterheads, only one of which their Letterhead
-       tab described, and neither of which it actually controlled.
-
-       This is the instrument sheet's anatomy, generalised: the same mark, the
-       same identity column, the same 0.7mm accent rule, the same type sizes,
-       now laid out from 'letterhead-blocks.compose()' so the arrangement is the
-       tenant's rather than ours.
-
-       IT IS A GRID, WHERE '.lh2' WAS A FLEX PAIR, so it carries its own class
-       names rather than borrowing them. '.lh2' and '.ifoot' below are still
-       defined because 'instrumentHead'/'instrumentFoot' still exist as
-       deprecated aliases; nothing in the registry calls them any more and new
-       code must not.
+       ONE header and ONE footer, on every document this product prints, laid
+       out from 'letterhead-blocks.compose()' so the arrangement is the tenant's
+       rather than ours.
 
        THE GRID. Twelve columns. '.lhrow' is one row of the zone; '.lhcell' is
        one column stack within it. Blocks abreast cost the tallest cell, blocks
@@ -757,7 +630,7 @@ function shell(title, bodyHtml, cfg = {}) {
     .lhb.x-upper { text-transform: uppercase; letter-spacing: 0.03em; }
     /* The mark. An EXPLICIT height, never a max-height — an <img> sized only by
        max-height contributes zero width to a grid item in Chrome, and the whole
-       letterhead rendered 0×0. Same failure '.lh2 .mark img' documents; same fix. */
+       letterhead rendered 0×0. */
     .lhb img.mark { height: ${logoMm}mm; width: auto; max-width: 62mm;
                     object-fit: contain; display: block; }
     .lhcell.a-center .lhb img.mark { margin: 0 auto; }
@@ -796,65 +669,6 @@ function shell(title, bodyHtml, cfg = {}) {
    */
   const k = clampFit(c.fit === undefined ? 1 : c.fit);
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>${css}</style></head><body><div class="doc" style="--k:${k}">${cfg.watermark ? watermark(cfg.watermark) : ""}${bodyHtml}</div></body></html>`;
-}
-
-/** Letterhead: logo (or brand name) + the OHADA identity lines. */
-function letterhead(entity = {}, cfg = {}) {
-  const logo = cfg.logo && cfg.logo.show && cfg.logo.url
-    ? `<img class="logo" src="${esc(cfg.logo.url)}" alt="">`
-    : `<div class="brandname accent">${esc(entity.legal_name || "")}</div>`;
-  const lines = [entity.legal_name, entity.address, entity.rccm ? `RCCM ${entity.rccm}` : null, entity.niu ? `NIU ${entity.niu}` : null, entity.email, entity.phone].filter(Boolean).map(esc).join(" · ");
-  return `<div class="lh">${logo}<div class="idlines">${lines}</div></div>`;
-}
-
-/** Right-aligned title + meta (number, dates, refs). `meta` = [[label,value],…]. */
-function titleMeta(title, number, meta = [], cfg = {}) {
-  const rows = meta.filter((m) => m && m[1]).map((m) => `<div><span class="muted">${t(typeof m[0] === "string" ? { fr: m[0], en: m[0] } : m[0], cfg.language)}:</span> ${esc(m[1])}</div>`).join("");
-  return `<div class="meta"><h1>${t(title, cfg.language)}</h1><div class="n">${esc(number || "")}</div>${rows}</div>`;
-}
-
-function head(entity, title, number, meta, cfg) {
-  return `<div class="head">${letterhead(entity, cfg)}${titleMeta(title, number, meta, cfg)}</div>`;
-}
-
-/** Party blocks (Bill-to / Ship-to / Supplier / Employee). `parties`=[{label,name,lines[]}]. */
-function parties(list = [], cfg = {}) {
-  return `<div class="parties">${list.map((p) => `<div class="party"><div class="lbl">${t(typeof p.label === "string" ? { fr: p.label, en: p.label } : p.label, cfg.language)}</div><div class="nm">${esc(p.name || "—")}</div><div class="muted">${(p.lines || []).filter(Boolean).map(esc).join("<br>")}</div></div>`).join("")}</div>`;
-}
-
-/** Line-item table. `columns`=[{key,label,num?}], `rows`=[obj]. */
-function lineTable(columns, rows = [], cfg = {}) {
-  const th = columns.map((c) => `<th class="${c.num ? "num" : ""}">${t(typeof c.label === "string" ? { fr: c.label, en: c.label } : c.label, cfg.language)}</th>`).join("");
-  const tb = rows.map((r) => `<tr>${columns.map((c) => `<td class="${c.num ? "num" : ""}">${c.num ? esc(r[c.key]) : esc(r[c.key])}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${columns.length}" class="muted">${EMPTY_CELL}</td></tr>`;
-  return `<table class="items"><thead><tr>${th}</tr></thead><tbody>${tb}</tbody></table>`;
-}
-
-/** Totals block. `rows`=[[label,value,{grand?}]]. */
-function totals(rows = [], cfg = {}) {
-  return `<table class="totals">${rows.filter(Boolean).map((r) => `<tr class="${r[2] && r[2].grand ? "grand" : ""}"><td>${t(typeof r[0] === "string" ? { fr: r[0], en: r[0] } : r[0], cfg.language)}</td><td class="num">${esc(r[1])}</td></tr>`).join("")}</table>`;
-}
-
-function section(label, html, cfg = {}) {
-  return `<div class="section-t">${t(typeof label === "string" ? { fr: label, en: label } : label, cfg.language)}</div>${html}`;
-}
-
-function bankBlock(entity = {}, cfg = {}) {
-  const b = entity.bank_block || {};
-  const parts = [b.bank && `${b.bank}`, b.account && `Compte / Acct: ${b.account}`, b.iban && `IBAN: ${b.iban}`, b.swift && `SWIFT: ${b.swift}`].filter(Boolean);
-  if (!parts.length) return "";
-  return section({ fr: "Coordonnées bancaires", en: "Bank details" }, `<div class="box">${parts.map(esc).join(" · ")}</div>`, cfg);
-}
-
-function termsBlock(cfg = {}) {
-  if (!cfg.show || !cfg.show.terms || !cfg.terms) return "";
-  return section({ fr: "Conditions", en: "Terms & conditions" }, `<div class="box">${esc(cfg.terms).replace(/\n/g, "<br>")}</div>`, cfg);
-}
-
-function signatureBlock(cfg = {}) {
-  if (!cfg.show || !cfg.show.signature) return "";
-  const s = cfg.signature || {};
-  const who = [s.name, s.title].filter(Boolean).map(esc).join(" · ");
-  return `<div class="sig"><div class="b"><div class="ln">${t({ fr: "Pour le client", en: "For the client" }, cfg.language)}</div></div><div class="b"><div class="ln">${who || t({ fr: "Pour la société", en: "For the company" }, cfg.language)}</div></div></div>`;
 }
 
 /**
@@ -1013,19 +827,6 @@ function sealsOrReserve(seals = [], cfg = {}, { narrow = false, titled = true, r
 }
 
 /**
- * The millimetres a box of seals keeps however far the page tightens
- * (FIXED_MM): one seal each, one reserved when there is none, and a stamp row
- * for each seal that prints a company seal or name stamp above itself.
- */
-function sealsFixedMm(seals = [], F = {}) {
-  const list = (Array.isArray(seals) ? seals : []).filter(Boolean);
-  const one = Number(F.seal) || SEAL_MM;
-  if (!list.length) return one;
-  const row = Number(F.stampRow) || 0;
-  return list.reduce((mm, sig) => mm + one + (sig.companySealB64 || sig.nameStampB64 ? row : 0), 0);
-}
-
-/**
  * The wet-signature DataMatrix. It encodes only the print_code — never the
  * verify token, never entity_ref — because a photocopy must not become a public
  * verification credential. `svg` is generated server-side by
@@ -1039,6 +840,13 @@ function printBarcode(job = {}, cfg = {}) {
   return `<div class="wet-code"><div class="dm">${job.svg}</div><div class="cap">${esc(formatPrintCode(job.code))}</div>${copy}</div>`;
 }
 
+/** The millimetres that mark takes at the foot of a page: its quiet zone, its code and a copy's number. */
+function barcodeMm(cfg = {}) {
+  const job = cfg.show && cfg.show.qr ? cfg.wet_print : null;
+  if (!job || !job.code || !job.svg) return 0;
+  return 18 + (Number(job.reprintNo || job.reprint_no || 0) > 0 ? 2.6 : 0);
+}
+
 function formatPrintCode(code) {
   return String(code || "").toUpperCase().replace(/[^0-9A-Z]/g, "").replace(/(.{6})(?=.)/g, "$1-");
 }
@@ -1048,8 +856,8 @@ function formatPrintCode(code) {
  * (doc/SIGNATURE_ENGINEERING_GUIDE.md §5.2).
  *
  * ── One element, two homes ─────────────────────────────────────────────────
- * `sealBlock` puts it in the seal's right-hand column; `footer` puts it at the
- * foot of a document that carries a signature. They must render the SAME
+ * `sealBlock` puts it in the seal's right-hand column; `standardFoot` puts it at
+ * the foot of a document that carries a signature. They must render the SAME
  * symbol at the same size from the same code, so there is one function rather
  * than two pieces of markup that agree today.
  *
@@ -1063,23 +871,18 @@ function formatPrintCode(code) {
  * ── What it does NOT print ─────────────────────────────────────────────────
  * The URL. It is 40 characters of `https://…/v/…` that nobody types and that
  * would double the block's height for no reader benefit — the QR carries it
- * for a camera and the code carries it for a human. A short instruction line
- * is printed instead, so someone holding paper knows the code is typable and
+ * for a camera and the code carries it for a human. The foot prints a short
+ * line instead (`hint`), so someone holding paper knows the code is typable and
  * where.
  *
  * @param {object} v
  * @param {string} v.code   verify_code, any spelling — grouped for print here
  * @param {string} v.qrSvg  inline SVG from services/signatures/qr.js
- * @param {boolean} [v.showHint] print the "verify at …" line (footer only)
- * @param {string} [v.hintUrl] the host to type, shown with the hint
+ * @param {string} [v.hint] markup under the code: where to type it
  */
-function verifyBlock(v = {}, cfg = {}) {
+function verifyBlock(v = {}) {
   if (!v || !v.code) return "";
-  const lang = (cfg && cfg.language) || defaults().language;
-  const hint = v.showHint
-    ? `<div class="hint">${t({ fr: "Vérifiez ce document sur", en: "Verify this document at" }, lang)} ${esc(v.hintUrl || "")}</div>`
-    : "";
-  return `<div class="vfy">${v.qrSvg || ""}<div class="code">${esc(formatVerifyCode(v.code))}</div>${hint}</div>`;
+  return `<div class="vfy">${v.qrSvg || ""}<div class="code">${esc(formatVerifyCode(v.code))}</div>${v.hint ? `<div class="hint">${v.hint}</div>` : ""}</div>`;
 }
 
 /** The site a paper was signed on, where its code can be checked; "" when nothing says. */
@@ -1091,29 +894,6 @@ function verifyHost(verify) {
  *  so the kit stays free of service dependencies, per this file's contract. */
 function formatVerifyCode(code) {
   return String(code || "").toUpperCase().replace(/[^0-9A-Z]/g, "").replace(/(.{4})(?=.)/g, "$1-");
-}
-
-/**
- * Labelled multi-signatory block — the named-actor replacement for the static
- * `signatureBlock`. Each entry is a sign-off slot: an uppercase label (WHO is
- * signing), the space to sign, then the printed name + title of the actual
- * actor, resolved from the document's own columns (issuer/approver/received_by/
- * validated_by) rather than one `cfg.signature` name shared by every document.
- *
- * `signers` = [{ label: {fr,en}|string, name, title }]. An entry with no name
- * still renders its line, so a not-yet-recorded sign-off (e.g. the "received by"
- * of an unreceived cash request) prints as a ruled line to be filled by hand —
- * the same reason the delivery-note manifest pads to ruled lines.
- */
-function signerBlock(signers = [], cfg = {}) {
-  if (!cfg.show || !cfg.show.signature) return "";
-  const list = (Array.isArray(signers) ? signers : []).filter((s) => s && (s.label || s.name || s.title));
-  if (!list.length) return "";
-  return `<div class="sig">${list.map((s) => {
-    const lbl = s.label ? t(typeof s.label === "string" ? { fr: s.label, en: s.label } : s.label, cfg.language) : "";
-    const name = [s.name, s.title].filter(Boolean).map(esc).join(" · ");
-    return `<div class="b">${lbl ? `<div class="sig-lbl">${lbl}</div>` : ""}<div class="ln">${name}</div></div>`;
-  }).join("")}</div>`;
 }
 
 /* ── Instrument builders ────────────────────────────────────────────────────
@@ -1183,45 +963,6 @@ function ruledBlock(label, html, cfg = {}, { wide = false, bare = false } = {}) 
 }
 
 /**
- * The letterhead: the mark on the left, HOW TO REACH US on the right.
- *
- * ── The head/foot split ────────────────────────────────────────────────────
- * The head answers "who sent this and how do I reach them"; the foot answers
- * "who are they, legally". Nothing appears in both. An earlier version printed
- * the legal name, the address, RCCM and NIU at the top and the SAME four at the
- * bottom — a quarter of the identity block on the page was duplication, on a
- * document whose entire problem is height.
- *
- *   head  legal name · address lines · phone + email
- *   foot  the statutory identifiers                  (kit.instrumentFoot)
- *
- * ── Where the address lines come from ──────────────────────────────────────
- * `entity.address_lines` — an ARRAY, derived by
- * `modules/master/entity-letterhead.service.addressLines()` from the entity's
- * structured `entity_address` row (line1, line2, po_box, postal_code, city,
- * region, country), with the legacy free-text `address` column as its fallback.
- *
- * It is not derived HERE, and the kit must never start parsing an address: the
- * entity dossier's live preview runs the same assembler, and two of them is how
- * the letterhead a tenant designs stops matching the one that prints. A caller
- * that passes no `address_lines` falls back to the raw column so an unmigrated
- * path still renders something true.
- */
-function instrumentHead(entity = {}, cfg = {}) {
-  const mark = cfg.logo && cfg.logo.show && cfg.logo.url
-    ? `<img src="${esc(cfg.logo.url)}" alt="">`
-    : `<div class="wordmark">${esc(entity.legal_name || "")}</div>`;
-  const address = Array.isArray(entity.address_lines) && entity.address_lines.length
-    ? entity.address_lines
-    : String(entity.address || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  const lines = [
-    ...address,
-    [entity.phone, entity.email].filter(Boolean).join(" · "),
-  ].filter(Boolean).map((l) => `<div class="ln">${esc(l)}</div>`).join("");
-  return `<div class="lh2"><div class="mark">${mark}</div><div class="id"><div class="nm">${esc(entity.legal_name || "")}</div>${lines}</div></div><div class="lh2rule"></div>`;
-}
-
-/**
  * The document's own name, centred under the letterhead — the proforma's
  * treatment, and the one the tenant asked for. The reference, date and status
  * live in the facts grid beneath it rather than beside it: a title fighting a
@@ -1275,77 +1016,6 @@ function signStrip(blocks = [], cfg = {}) {
 }
 
 /**
- * The foot of an instrument sheet: WHO WE ARE, LEGALLY. Pinned to the bottom of
- * the page by the flex column rather than by a margin that happens to work at
- * one content length.
- *
- * ── The identifiers are DERIVED, not two named columns ─────────────────────
- * `entity.identifiers` is [{ kind, number }] from
- * `entity-letterhead.service.identifiers()`, which reads the entity's
- * registration and tax-registration rows and falls back to the legacy
- * `niu`/`rccm` columns. That matters because the mandatory mentions on a
- * commercial document are JURISDICTIONAL: a Cameroonian sheet carries NIU and
- * RCCM, a French one SIREN and TVA intracommunautaire. Printing two hardcoded
- * labels is correct in exactly one country, and this product is not sold in
- * exactly one country.
- *
- * `bank` is OFF by default and opt-in per template. Bank details belong on a
- * document somebody is meant to PAY — an invoice, a proforma. A transit order
- * is an authorisation to declare cargo; printing an account number on it hands
- * the tenant's banking details to every warehouse and border post the sheet
- * passes through, for nothing.
- *
- * `verify` is the {url, code, qrSvg} object from services/signatures/verify-link
- * and renders ONLY when the document carries a signature — and only when no
- * seal on the page is already carrying one (§3.12a: one QR per page). An
- * unsigned document showing no QR is the honest answer.
- */
-function instrumentFoot(entity = {}, cfg = {}, verify, opts = {}) {
-  const ids = Array.isArray(entity.identifiers) && entity.identifiers.length
-    ? entity.identifiers.map((i) => `${i.kind} ${i.number}`)
-    : [entity.rccm ? `RCCM ${entity.rccm}` : null, entity.niu ? `NIU ${entity.niu}` : null].filter(Boolean);
-  const legal = ids.map((l) => `<div>${esc(l)}</div>`).join("");
-  const b = entity.bank_block || {};
-  const bank = opts.bank
-    ? [b.bank, b.account ? `${t({ fr: "Compte", en: "Account" }, cfg.language)} ${b.account}` : null, b.iban ? `IBAN ${b.iban}` : null]
-      .filter(Boolean).map(esc).join(" · ")
-    : "";
-  const custom = cfg.footer_text ? `<div>${esc(cfg.footer_text)}</div>` : "";
-  const v = verify && typeof verify === "object" && verify.code && cfg.show && cfg.show.qr ? verify : null;
-  const host = verifyHost(v);
-  const vfy = v
-    ? `<div class="vfy">${v.qrSvg || ""}<div class="code">${esc(formatVerifyCode(v.code))}</div><div class="hint">${t({ fr: "Vérifiez sur", en: "Verify at" }, cfg.language)} ${esc(host)}</div></div>`
-    : "";
-  const right = [
-    opts.pageLabel ? esc(opts.pageLabel) : "",
-    opts.provenance ? esc(opts.provenance) : "",
-  ].filter(Boolean).map((x) => `<div>${x}</div>`).join("");
-  return `<div class="ifoot"><div class="lft">${legal}${bank ? `<div>${bank}</div>` : ""}${custom}</div>`
-    + `<div class="rgt">${right}</div>${vfy}</div>`;
-}
-
-/**
- * The millimetres of a letterhead that DO NOT scale with the fit.
- *
- * `instrumentHead` sizes the mark with an explicit `height: Nmm` from the
- * tenant's Studio config, because an <img> constrained only by max-height
- * contributes zero width to a flex item in Chrome and the whole letterhead
- * rendered at 0×0. The consequence is that a 17mm mark is 17mm at every fit,
- * and a template that counts it among the shrinkable blocks tells `fitScale` it
- * has millimetres to give that it does not.
- *
- * Returns 0 when no mark is shown — the wordmark fallback is type, and type
- * scales — so the caller adds its own scaling estimate for the head instead.
- */
-function headFixedMm(cfg = {}) {
-  const logo = cfg.logo || {};
-  if (!logo.show || !logo.url) return 0;
-  const h = Number(logo.height_mm);
-  // +1 for the accent rule and its margin, which are hairlines either way.
-  return (Number.isFinite(h) && h > 0 ? h : 15) + 1;
-}
-
-/**
  * The fit scale for a sheet: how far the page must tighten to hold its content.
  *
  * The estimate is the CALLER's, because only the template knows what it is
@@ -1395,36 +1065,6 @@ function watermark(text) {
 function watermarkFor(client, configured) {
   const env = client ? client[Symbol.for("praxis.conn.env")] : null;
   return env === "sandbox" ? "TEST SANDBOX" : configured || "";
-}
-
-/**
- * The document foot: the tenant's legal block, its own footer copy, and — when
- * the document carries a signature — the verification block.
- *
- * ⚠ `verify` IS AN OBJECT, NOT A STRING. It was a string, and the string was
- *   a "praxis" custom-scheme URI carrying an entity_ref — a scheme no phone
- *   resolves, printed as text under the words "Verify authenticity", with no
- *   hash in it and nothing at the other end. It told a reader their document
- *   was verifiable and gave them no way to verify it, which is worse than
- *   printing nothing.
- *
- *   A non-object is ignored rather than printed, so a caller that has not been
- *   migrated renders a document with no verification block instead of putting
- *   a machine token in front of a customer. The custom-scheme grep in guide
- *   §5.8 criterion 2 returns nothing, and this guard is what keeps it that way.
- *
- * @param {object} [verify] { url, code, qrSvg } from services/signatures/verify-link.js
- */
-function footer(entity = {}, cfg = {}, verify) {
-  const legal = [entity.legal_name, entity.rccm ? `RCCM ${entity.rccm}` : null, entity.niu ? `NIU ${entity.niu}` : null, entity.address].filter(Boolean).map(esc).join(" · ");
-  const custom = cfg.footer_text ? `<div>${esc(cfg.footer_text)}</div>` : "";
-  const v = verify && typeof verify === "object" && verify.code ? verify : null;
-  const host = v ? String(v.url || "").replace(/^https?:\/\//i, "").split("/")[0] : "";
-  const wet = cfg.wet_print && cfg.show && cfg.show.qr ? printBarcode(cfg.wet_print, cfg) : "";
-  const block = v && cfg.show && cfg.show.qr
-    ? `<div class="foot-vfy">${verifyBlock({ ...v, showHint: true, hintUrl: host }, cfg)}</div>`
-    : "";
-  return `<div class="foot">${wet}<div class="foot-legal">${legal}${custom}</div>${block}</div>`;
 }
 
 /* ══ THE STANDARD SHELL ═══════════════════════════════════════════════════ */
@@ -1518,16 +1158,11 @@ function zoneHtml(list = [], cfg = {}) {
 /**
  * THE STANDARD HEADER — the one every document prints.
  *
- * Replaces both `letterhead()`/`head()` (the card-deck family) and
- * `instrumentHead()` (the ruled sheets). Those remain as thin aliases so no
- * template breaks mid-migration, but nothing should call them in new code.
- *
  * `opts.title` renders the document's own name under the letterhead, which is
- * where the proforma this was modelled on puts it. Pass `opts.meta` for the
- * label/value pairs the card-deck templates used to put in a right-hand column;
- * they print under the title rather than beside it, because a title fighting a
- * meta column for the same optical centre is what made the old header read as
- * two documents stapled together.
+ * where the proforma this was modelled on puts it. `opts.meta` are label/value
+ * pairs that print under the title rather than beside it, because a title
+ * fighting a meta column for the same optical centre reads as two documents
+ * stapled together.
  */
 function standardHead(entity = {}, cfg = {}, opts = {}) {
   const lh = composed(entity, cfg, opts.doc || {});
@@ -1566,13 +1201,13 @@ function standardFoot(entity = {}, cfg = {}, verify, opts = {}) {
     .map((x) => `<div>${esc(x)}</div>`).join("");
 
   const v = verify && typeof verify === "object" && verify.code && cfg.show && cfg.show.qr ? verify : null;
-  const host = verifyHost(v);
   const vfy = v
-    ? `<div class="vfy">${v.qrSvg || ""}<div class="code">${esc(formatVerifyCode(v.code))}</div>`
-      + `<div class="hint">${opts.verifyAt ? esc(opts.verifyAt) : t({ fr: "Vérifiez sur", en: "Verify at" }, cfg.language)}${opts.hostLine ? "<br>" : " "}${esc(host)}</div></div>`
+    ? verifyBlock({ ...v, hint: `${opts.verifyAt ? esc(opts.verifyAt) : t({ fr: "Vérifiez sur", en: "Verify at" }, cfg.language)}${opts.hostLine ? "<br>" : " "}${esc(verifyHost(v))}` })
     : "";
+  // A paper printed to be signed by hand carries its mark bottom-LEFT, away from the code to check (§8.3).
+  const wet = cfg.show && cfg.show.qr ? printBarcode(cfg.wet_print, cfg) : "";
 
-  return `<div class="sfoot"><div class="lft">${left}${custom}</div>${opts.beside || ""}`
+  return `<div class="sfoot">${wet}<div class="lft">${left}${custom}</div>${opts.beside || ""}`
     + `<div class="rgt">${right}</div>${vfy}</div>`;
 }
 
@@ -1625,11 +1260,8 @@ function shellMm(entity = {}, cfg = {}, opts = {}) {
 }
 
 module.exports = {
-  accentInk, esc, money, figure, xaf, dateFmt, withTimeZone, DEFAULT_TIME_ZONE, isoDecimals, decimalsOf, t, withBox, defaults, mergeCfg, words, wordsWithUnit, wordsBlock,
-  shell, letterhead, titleMeta, head, parties, lineTable, totals, section,
-  bankBlock, termsBlock, signatureBlock, signerBlock,
-  tick, factsGrid, ruledBlock, pairRow, instrumentHead,
-  docName, signStrip, instrumentFoot, fitScale, headFixedMm, sheetHeightMm, fitBudgetMm, FIT_FLOOR,
-  sealBlock, sealsOrReserve, sealsFixedMm, SEAL_MM, printBarcode, formatPrintCode, verifyBlock, verifyHost, formatVerifyCode, watermark, watermarkFor, footer,
+  accentInk, esc, money, figure, dateFmt, withTimeZone, DEFAULT_TIME_ZONE, isoDecimals, decimalsOf, t, withBox, defaults, mergeCfg, words, wordsWithUnit,
+  shell, tick, factsGrid, ruledBlock, pairRow, docName, signStrip, fitScale, sheetHeightMm, fitBudgetMm, FIT_FLOOR,
+  sealBlock, sealsOrReserve, SEAL_MM, printBarcode, barcodeMm, formatPrintCode, verifyBlock, verifyHost, formatVerifyCode, watermark, watermarkFor,
   standardHead, standardFoot, shellMm, composed, zoneHtml, blocks,
 };
