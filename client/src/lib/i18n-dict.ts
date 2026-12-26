@@ -28211,7 +28211,7 @@ export const fr: Dict = {
     "Found": "Trouvé",
     "Fragile": "Fragile",
     "Français": "Français",
-    "Free time": "Franc de temps",
+    "Free time": "Franchise",
     "Freelance": "Freelance",
     "Freight": "Fret",
     "Freight rate": "Taux de fret",
