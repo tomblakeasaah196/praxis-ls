@@ -1,11 +1,14 @@
 "use strict";
 /**
- * What the money papers say under their total.
+ * What the money papers say: to whom, for what, where to pay, and under their total.
  *
+ *   · an invoice names who is billed as the tax code asks, the shipment, and the
+ *     account to pay into, unless the company keeps it off its letterhead;
  *   · an invoice whose client had paid an advance says what was deducted and
  *     what is left to pay (INV-08), on the page and in the email that carries it;
  *   · an invoice and a credit note name their operations file and write their
  *     total in words, outside what a signature covers;
+ *   · a receipt says what the money paid, and an advance is a receipt, not a proforma;
  *   · a supplier's bill comes from the supplier, to us, and reads in the order
  *     it is paid: with VAT, less the tax withheld, what they receive (INV-06);
  *   · nothing prints as "-0" (E2E-101).
@@ -17,13 +20,82 @@ const { facts } = require("../../src/services/documents/templates/document-facts
 const { text, boxes, box, summary, priceRows } = require("../helpers/printed-paper");
 
 const ENTITY = { legal_name: "Tenant SARL", address: "Douala", niu: "M0" };
-const page = (docType, language, over = {}) => {
+const page = (docType, language, over = {}, { entity = ENTITY, cfg = {} } = {}) => {
   const tpl = registry.get(docType);
-  return tpl.build({ ...tpl.sampleData, ...over }, { ...kit.defaults(), language }, ENTITY, null);
+  return tpl.build({ ...tpl.sampleData, ...over }, { ...kit.defaults(), language, ...cfg }, entity, null);
 };
 
 const FEE = { label: "File Opening", qty: 1, unit: 269262, amount: 269262, tax: 19.25, tax_rate: 19.25 };
 const BILLED = { lines: [FEE], totals: { service_ht: 269262, disbursement_total: 0, vat_total: 51833, total_ttc: 321095 } };
+
+describe("who is billed, for what, and where to pay", () => {
+  const FACTS = {
+    party: { name: "Baobab Trading SARL", lines: ["NIU P0123456789A", "RCCM RC/DLA/2020/B/0001"] },
+    party_address: { address: "12 rue des Palmiers, Douala", country: { fr: "Cameroun", en: "Cameroon" }, po_box: "1234" },
+    subject: { fr: "Fret maritime import, Shanghai → Douala", en: "Sea Freight Import, Shanghai → Douala" },
+    transport_ref: "EXLU1234567", transport_ref_label: { fr: "Connaissement (BL)", en: "Bill of Lading" },
+  };
+
+  test.each([
+    ["en", "Bill To", "12 rue des Palmiers, Douala, Cameroon · PO Box 1234", ["Subject", "Sea Freight Import, Shanghai → Douala"], ["Bill of Lading", "EXLU1234567"]],
+    ["fr", "Facturé à", "12 rue des Palmiers, Douala, Cameroun · BP 1234", ["Objet", "Fret maritime import, Shanghai → Douala"], ["Connaissement (BL)", "EXLU1234567"]],
+  ])("the client's name, address and numbers, and the shipment (%s)", (language, heading, address, subject, transport) => {
+    const html = page("FINAL_INVOICE", language, FACTS);
+    expect(boxes(html).find((b) => b.label === heading)).toEqual({ label: heading, value: "Baobab Trading SARL", sub: `${address} NIU P0123456789A · RCCM RC/DLA/2020/B/0001` });
+    for (const [label, value] of [subject, transport]) expect(box(html, label)).toBe(value);
+  });
+
+  const ACCOUNT = { treasury_account_id: "a", is_primary: true, is_active: true, status: "ACTIVE", kind: "BANK", currency: "XAF", bank_name: "Example Bank", holder_name: "Tenant SARL", account_number: "10005 00001 00000000000 00" };
+  const company = (accounts, row = {}) => ({ entity: { ...ENTITY, letterhead_row: row, letterhead_sources: { treasuryAccounts: accounts } } });
+
+  test("the company's main account, with the reference to quote", () => {
+    const html = page("FINAL_INVOICE", "en", {}, company([ACCOUNT]));
+    expect(box(html, "Bank")).toBe("Example Bank");
+    expect(box(html, "Account Number")).toBe("10005 00001 00000000000 00");
+    expect(box(html, "Payment Reference")).toBe("FCT-2026-0001");
+    expect(box(page("FINAL_INVOICE", "fr", {}, company([ACCOUNT])), "Référence à rappeler")).toBe("FCT-2026-0001");
+  });
+
+  test("no account when the letterhead or this document's settings switch it off, or when none is the main one", () => {
+    for (const where of [
+      company([ACCOUNT], { show_bank_block: false }),
+      { ...company([ACCOUNT]), cfg: { show: { ...kit.defaults().show, bank: false } } },
+      company([{ ...ACCOUNT, is_primary: false }, { ...ACCOUNT, treasury_account_id: "b", is_primary: false }]),
+    ]) expect(box(page("FINAL_INVOICE", "en", {}, where), "Account Number")).toBeUndefined();
+    // A credit note is money we owe: nobody pays into our account for it.
+    expect(box(page("CREDIT_NOTE", "en", {}, company([ACCOUNT])), "Account Number")).toBeUndefined();
+  });
+});
+
+describe("a receipt", () => {
+  test.each([
+    ["en", ["Applied to Invoices", "Left on Account", "Amount Received (XAF)"], "Amount Paid"],
+    ["fr", ["Imputé aux factures", "Reste à imputer", "Montant reçu (XAF)"], "Montant versé"],
+  ])("says which invoices the money pays, and what is left of it (%s)", (language, words, paidIn) => {
+    const html = page("PAYMENT_RECEIPT", language, {
+      amount: 700000, allocations: [{ label: "INV-1", amount: 321095 }, { label: "INV-2", amount: 200000 }], paid: { amount: 1067.14, currency: "EUR" },
+    }, { cfg: { currencies: { XAF: { decimals: 0 }, EUR: { decimals: 2 } } } });
+    expect(summary(html)).toEqual([[words[0], "521 095"], [words[1], "178 905"], [words[2], "700 000"]]);
+    expect(box(html, paidIn)).toBe(`1 067${language === "fr" ? "," : "."}14 EUR`);
+    expect(text(html)).toContain("INV-2");
+  });
+
+  test("a payment its invoices use up says it once, and only money in the books reads as paid", () => {
+    expect(summary(page("PAYMENT_RECEIPT", "en"))).toEqual([["Amount Received (XAF)", "1 607 900"]]);
+    expect(page("PAYMENT_RECEIPT", "en")).toContain('<div class="wm"><span>PAID</span>');
+    expect(page("PAYMENT_RECEIPT", "fr")).toContain('<div class="wm"><span>PAYÉ</span>');
+    expect(page("PAYMENT_RECEIPT", "en", { draft: true })).not.toContain('class="wm"');
+  });
+
+  test.each([["en", "Advance Receipt", "Received From"], ["fr", "Reçu d'avance", "Reçu de"]])("an advance is a receipt for money already paid, never a proforma (%s)", (language, title, from) => {
+    const html = page("PROFORMA_ADVANCE", language);
+    expect(text(html)).toContain(title);
+    expect(text(html)).not.toMatch(/pro ?forma/i);
+    expect(box(html, from)).toBe(registry.get("PROFORMA_ADVANCE").sampleData.party.name);
+    expect(summary(html)).toEqual([[language === "en" ? "Advance Received (XAF)" : "Avance reçue (XAF)", "500 000"]]);
+    expect(priceRows(html)).toEqual([]);
+  });
+});
 
 describe("an invoice after an advance", () => {
   test.each([

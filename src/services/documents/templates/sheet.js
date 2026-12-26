@@ -21,7 +21,7 @@
  * Every size follows `--k`, and `k` is solved from the content before anything
  * is rendered: each part knows its height at any `k`, from the numbers its own
  * CSS is written with and from the width of the words in it (text-width.js).
- * `pdf.service.holdToPages` is the second line, for the last millimetre.
+ * `pdf.service.holdToSheets` is the second line, for the last millimetre.
  *
  * ── AND WHEN IT TRULY DOES NOT FIT ─────────────────────────────────────────
  *

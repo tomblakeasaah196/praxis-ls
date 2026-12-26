@@ -153,7 +153,7 @@ function advanceOf(d, ccy, cfg) {
  * letterhead or this document's settings switch the bank details off.
  */
 function bankDetails(data, cfg, entity) {
-  if ((cfg.show && cfg.show.bank === false) || (cfg.letterhead_config || {}).show_bank_block === false) return null;
+  if ((cfg.show && cfg.show.bank === false) || (entity.letterhead_row || {}).show_bank_block === false) return null;
   const accounts = (entity.letterhead_sources || {}).treasuryAccounts || [];
   const [a] = letterhead.paymentBlock(entity, accounts).accounts || [];
   if (!a) return null;

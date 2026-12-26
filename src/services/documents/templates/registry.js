@@ -74,7 +74,7 @@ const TEMPLATES = {
     build: receiptDocument.paymentReceipt, sampleData: receiptDocument.paymentSample,
   },
 
-  /* ── Phase 2 — operations & procurement ──────────────────────────────────── */
+  /* ── operations & procurement ──────────────────────────────────── */
   PURCHASE_ORDER: {
     docType: "PURCHASE_ORDER", title: { fr: "Bon de commande", en: "Purchase order" }, module: "procurement/purchase_order",
     fields: ["supplier terms", "delivery address", "payment terms", "withholding", "net payable", "amount in words"],
@@ -177,42 +177,7 @@ const TEMPLATES = {
     build: cashDocument.cashReceipt, sampleData: cashDocument.receiptSample,
   },
 
-  /* ── §3.3 — the costing worksheet document ────────────────────────────────
-   *
-   * WHAT THIS PAGE HAD TO STOP DOING.
-   *
-   * The legacy sheet prints an estimate whose footer is exactly Subtotal (HT) /
-   * VAT / Total Estimate — no margin, no sell price (§2.2). That part was
-   * right and is kept. Almost everything around it was not:
-   *
-   * · IT NAMED NOBODY. No client, no service, no vessel, no B/L. A pricer
-   *   prices the SHIPMENT, and the sheet showed a table of charges floating
-   *   free of the thing being shipped. Facts come from the SSDC now, and an
-   *   empty facet is omitted rather than printed as a dash — a page of dashes
-   *   reads as a broken render, not as a file with less on it.
-   *
-   * · IT PRINTED THE ENUM. `SUBMITTED_FOR_VALIDATION`, on an A4 document, at a
-   *   person. `status_words` is a {fr, en} pair and the template picks a side.
-   *
-   * · ITS VAT COLUMN WAS A PERCENTAGE. "19,25%" on a line, and one VAT figure
-   *   at the foot: the reader could see the rate and the total but never the
-   *   tax on the line in front of them, so a mispriced line could only be
-   *   found with a calculator. There is a VAT AMOUNT column now.
-   *
-   * · DÉBOURS WERE INVISIBLE UNTIL THE FOOTER. A pass-through charge is
-   *   re-billed at cost and carries no VAT of ours; the supplier's own VAT
-   *   inside it is disclosed and enters no total. Both are on the line now,
-   *   and the débours sub-total sits inside the totals block rather than
-   *   trailing it.
-   *
-   * · A PER-CONTAINER CHARGE HAD NO BOX. Demurrage is one line per container
-   *   type, so the sheet printed "Demurrage" twice with two different amounts
-   *   and no way to tell which was the 40' (D10). The equipment is part of the
-   *   description now.
-   *
-   * The LETTERHEAD is untouched: it comes from the entity's letterhead tab
-   * through `standardHead`, and this rebuilds only the body.
-   */
+  /* What the costing must and must not say (no margin, no sale price) is in costing-document.js. */
   COSTING: {
     docType: "COSTING", title: { fr: "Chiffrage", en: "Costing" },
     module: "costing/costing",
@@ -244,7 +209,7 @@ const TEMPLATES = {
     build: cashDocument.cashAdvance, sampleData: cashDocument.advanceSample,
   },
 
-  /* ── Phase 4 — HR & remaining operational documents ──────────────────────── */
+  /* ── HR & remaining operational documents ──────────────────────── */
   // The bulletin de paie lives in its own file (14790): it is the one HR
   // document with a fit model and a statutory table, and it is long enough
   // that reading it inside this registry would cost more than it saves.
