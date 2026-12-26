@@ -32,6 +32,13 @@
  * so a stopped worker turns step 1 red (and step 3, which IS the worker's
  * emitter, skipped) rather than painting the whole screen.
  *
+ * A RUN NOBODY FINISHED. The device drives steps 4 to 8, so a page closed in
+ * the middle leaves a run no one will end: it read "Running" for ever (PPL-13).
+ * After 15 minutes the next read closes it: what was still open is skipped,
+ * its audio is deleted, and it reads "Not finished" (`UNFINISHED`, worked out
+ * from the steps: the column's CHECK holds the four verdicts of a run that
+ * ended by itself).
+ *
  * CAP. 3 runs per tenant per day, in the tenant's time zone, counted in the
  * run table under an advisory lock, so two simultaneous starts cannot both be
  * the third. Runs are kept 90 days.
@@ -59,6 +66,10 @@ const SIGNAL_MAX_MS = 5000;
 const WORKER_WATCHDOG_MS = 15000;
 const SIGNAL_WATCHDOG_MS = 15000;
 const PIPELINE_WATCHDOG_MS = 4 * 60 * 1000;
+/** A test takes a few minutes; one still open after this was left (PPL-13). */
+const RUN_LIMIT_MS = 15 * 60 * 1000;
+/** On the steps a left run never reached: what makes it read "Not finished". */
+const LEFT_CODE = "NOT_FINISHED";
 const MATCH_MIN = 0.85;
 /**
  * A reference clip's pass mark, by language. French is 80% (owner, CALL-01,
@@ -228,6 +239,10 @@ function finalStatus(steps) {
   return "PASSED";
 }
 
+/** A run as the screen and the report call it: one that was left has no verdict. */
+const statusOf = (run) => (run.steps.some((s) => s.code === LEFT_CODE) ? "UNFINISHED" : run.status);
+const asRead = (run) => (run ? { ...run, status: statusOf(run) } : run);
+
 /** The step-list with one step replaced. */
 function withStep(steps, key, patch) {
   return steps.map((s) => (s.key === key ? { ...s, ...patch, key: s.key, n: s.n, title: s.title, at: new Date().toISOString() } : s));
@@ -264,7 +279,7 @@ function buildReport(run) {
     `Server: ${serverVersion()} · Node ${process.version}`,
     `App: ${run.app_version || "unknown"}`,
     `Browser: ${clean(run.user_agent || "unknown", 200)}`,
-    `Result: ${run.status}`,
+    `Result: ${statusOf(run)}`,
     "",
   ];
   for (const s of run.steps) {
@@ -494,17 +509,38 @@ function applyWatchdogs(run, now = Date.now()) {
   return steps === run.steps ? run : { ...run, steps };
 }
 
+/** Close the runs that were left: what never ran is skipped, the audio goes. */
+async function closeLeftRuns(liveClient, { now = Date.now() } = {}) {
+  for (const run of await repo.openSince(liveClient, new Date(now - RUN_LIMIT_MS).toISOString())) {
+    const cleanup = await cleanUp(run);
+    await update(liveClient, run.run_id, (r) => {
+      // Ended in the meantime, by its own page or another reader's.
+      if (r.status !== "RUNNING") return r;
+      let steps = withStep(r.steps, "cleanup", cleanup);
+      for (const s of steps) {
+        if (!TERMINAL.has(s.status)) {
+          steps = withStep(steps, s.key, { status: "skipped", code: LEFT_CODE, cause: "The page was closed before this step." });
+        }
+      }
+      return { ...r, steps };
+    });
+  }
+}
+
 async function getRun(liveClient, { runId, meta = null, now = Date.now() }) {
+  await closeLeftRuns(liveClient, { now });
   const run = await repo.getRun(liveClient, runId);
   if (!run) throw new AppError("NOT_FOUND", "Test run not found", 404);
-  if (run.status !== "RUNNING") return run;
+  if (run.status !== "RUNNING") return asRead(run);
   const checked = applyWatchdogs(run, now);
   if (checked === run) return run;
   return update(liveClient, runId, (r) => applyWatchdogs(r, now), meta);
 }
 
-async function listRuns(liveClient) {
-  return { runs: await repo.listRuns(liveClient, { limit: 20 }), cap: await capStatus(liveClient) };
+async function listRuns(liveClient, { now = Date.now() } = {}) {
+  await closeLeftRuns(liveClient, { now });
+  const runs = await repo.listRuns(liveClient, { limit: 20, leftCode: LEFT_CODE });
+  return { runs, cap: await capStatus(liveClient) };
 }
 
 // ── What the runner's device does ────────────────────────────────────────────

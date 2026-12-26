@@ -53,14 +53,25 @@ async function getRun(client, runId, { lock = false } = {}) {
   return rows[0] || null;
 }
 
-async function listRuns(client, { limit = 20 } = {}) {
+/** The runs still open that started before `before`. */
+async function openSince(client, before) {
   const { rows } = await client.query(
-    `SELECT r.run_id, r.user_id, u.full_name AS user_name, r.env, r.started_at, r.finished_at, r.status
+    `SELECT * FROM comms_call_diagnostic_run WHERE status = 'RUNNING' AND started_at < $1::timestamptz ORDER BY started_at LIMIT 50`,
+    [before],
+  );
+  return rows;
+}
+
+/** `leftCode`: the code its unreached steps carry when a run was left; it reads UNFINISHED. */
+async function listRuns(client, { limit = 20, leftCode = null } = {}) {
+  const { rows } = await client.query(
+    `SELECT r.run_id, r.user_id, u.full_name AS user_name, r.env, r.started_at, r.finished_at,
+            CASE WHEN r.steps @> jsonb_build_array(jsonb_build_object('code', $2::text)) THEN 'UNFINISHED' ELSE r.status END AS status
        FROM comms_call_diagnostic_run r
        LEFT JOIN app_user u ON u.user_id = r.user_id
       ORDER BY r.started_at DESC
       LIMIT $1`,
-    [limit],
+    [limit, leftCode],
   );
   return rows;
 }
@@ -76,4 +87,4 @@ async function saveRun(client, run) {
   return rows[0] || null;
 }
 
-module.exports = { lockCap, todaysRuns, purgeOld, insertRun, getRun, listRuns, saveRun, CAP_LOCK_KEY };
+module.exports = { lockCap, todaysRuns, purgeOld, insertRun, getRun, openSince, listRuns, saveRun, CAP_LOCK_KEY };
