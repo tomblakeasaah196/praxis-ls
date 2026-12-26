@@ -804,7 +804,8 @@ describe("sending one now (TRO-07)", () => {
     repo.claimOne.mockResolvedValueOnce(row());
     const d = deps();
     d.recordOutbound.mockRejectedValueOnce(new Error("the copy failed"));
-    await expect(outbox.sendNow(db, ME, BASE, d)).resolves.toMatchObject({ status: "SENT" });
+    // No message of ours to name: whoever wrote the draft clears it on this.
+    await expect(outbox.sendNow(db, ME, BASE, d)).resolves.toMatchObject({ status: "SENT", message_id: null });
     expect(repo.markSent).toHaveBeenCalledWith(db, "q-1", null);
     expect(repo.abandon).not.toHaveBeenCalled();
   });

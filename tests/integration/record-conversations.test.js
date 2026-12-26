@@ -140,6 +140,15 @@ d("a paper sent inside a conversation", () => {
     expect(await one("SELECT count(*)::int AS n FROM email_draft WHERE user_id = $1", [person.ops.user_id])).toEqual({ n: 0 });
   });
 
+  test("one that left while our own copy failed leaves no draft behind to be sent again", async () => {
+    left.length = 0;
+    const copy = jest.spyOn(mailService, "recordOutbound").mockRejectedValueOnce(new Error("the copy failed"));
+    await expect(reply(thread.carrier)).resolves.toEqual({ suppressed: false });
+    copy.mockRestore();
+    expect(left).toHaveLength(1);
+    expect(await one("SELECT count(*)::int AS n FROM email_draft WHERE user_id = $1", [person.ops.user_id])).toEqual({ n: 0 });
+  });
+
   test("in TEST it is kept in the conversation, marked, and nobody receives it", async () => {
     left.length = 0;
     await expect(reply(thread.file, { env: "sandbox", entityRef: CLIENT })).resolves.toEqual({ suppressed: true });

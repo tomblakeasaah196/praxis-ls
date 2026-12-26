@@ -121,6 +121,10 @@ async function send(mail, { actor, into, message, entityRef = null, sendPoint, e
     email_connection_id: thread.email_connection_id, email_thread_id: thread.email_thread_id,
     to_address: [message.to], cc_address: message.cc || [], subject,
   });
+  const clearDraft = () => outbox.discardDraft(mail, actor, draft.email_draft_id).catch((e) => {
+    if (e && e.code === "NOT_FOUND") return;
+    logger.warn({ err: e && e.message, draft_id: draft.email_draft_id }, "[mail] the draft of a paper was kept after its send ended");
+  });
   try {
     for (const f of message.files || []) {
       await attachments.upload(mail, actor, {
@@ -129,7 +133,7 @@ async function send(mail, { actor, into, message, entityRef = null, sendPoint, e
       }, { source: "paper" });
     }
     const { resolveAdapter, recordOutbound, keepInConversation, explainSendError } = mailService();
-    await outbox.sendNow(mail, actor, {
+    const sent = await outbox.sendNow(mail, actor, {
       connectionId: thread.email_connection_id,
       to: message.to, cc: message.cc || [], subject, html: message.html, text: message.text,
       email_draft_id: draft.email_draft_id, email_thread_id: thread.email_thread_id, reply_to_message_id: parent.email_message_id,
@@ -139,9 +143,11 @@ async function send(mail, { actor, into, message, entityRef = null, sendPoint, e
       entity_ref: env === "live" ? entityRef : null,
       environment: env, sendPoint, slug,
     }, { resolveAdapter, recordOutbound, keepInConversation, explainSendError, slug });
+    // It left and our own copy of it failed. Its draft, PDF and all, would read
+    // as an email that never went, and be sent to the client a second time.
+    if (!sent.message_id) await clearDraft();
   } catch (err) {
-    await outbox.discardDraft(mail, actor, draft.email_draft_id)
-      .catch((e) => logger.warn({ err: e && e.message, draft_id: draft.email_draft_id }, "[mail] the draft of a paper that did not leave was kept"));
+    await clearDraft();
     throw err;
   }
   return { suppressed: env !== "live" };

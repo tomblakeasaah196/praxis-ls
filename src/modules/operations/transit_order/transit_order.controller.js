@@ -79,7 +79,7 @@ module.exports = {
   history: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => paperHistory(c, { prefix: "transit_order", id: req.params.id })) })),
 
-  create:asyncHandler(async (req, res) => {
+  create: asyncHandler(async (req, res) => {
     const b = req.body;
     const data = await req.tenantDb((c) => service.create(c, {
       ...headArgs(b), lines: b.lines, actor: actor(req),
