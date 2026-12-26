@@ -38,7 +38,7 @@ import { useRequiredFields, requiredMessage, missingRequired } from "./required-
 import { sentForApproval } from "./pending-changes";
 import { FormSection } from "./form-section";
 import { Pill } from "@/components/ui/pill";
-import { useResource, errMsg } from "@/lib/use-resource";
+import { useReadAgain, useResource, errMsg } from "@/lib/use-resource";
 import { enumLabel, labelOf } from "@/lib/format";
 import * as api from "@/lib/masterdata-api";
 import { supplierCategoryName } from "@/lib/names";
@@ -72,7 +72,7 @@ export function SupplierForm({
 }: {
   row: (api.Supplier & Partial<api.PartyExtras>) | null;
   onClose: () => void;
-  onSaved: (saved?: api.Supplier) => void;
+  onSaved: (saved?: api.Supplier) => void | Promise<void>;
 }) {
   const isNew = row === null;
   const toast = useToast();
@@ -257,7 +257,6 @@ export function SupplierForm({
           primary_contact: primaryContact(),
           primary_address: primaryAddress(),
         });
-        toast.success(tr("Supplier created"));
       } else {
         // Only what changed (F-04), read on the values as typed against what
         // the form opened with; an emptied box is sent as null. No Active
@@ -294,9 +293,10 @@ export function SupplierForm({
           return;
         }
         saved = await api.updateSupplier(row!.supplier_id, patch as Partial<api.SupplierInput>);
-        toast.success(sentForApproval(saved) ? tr("Sent for approval") : tr("Supplier saved"));
       }
-      onSaved(saved);
+      // The page shows the new name first, then the message (PPL-08).
+      await onSaved(saved);
+      toast.success(isNew ? tr("Supplier created") : sentForApproval(saved) ? tr("Sent for approval") : tr("Supplier saved"));
       onClose();
     } catch (err) {
       setError(errMsg(err));
@@ -617,7 +617,7 @@ export function SuppliersPage() {
   const [editing, setEditing] = React.useState<api.Supplier | "new" | null>(
     null,
   );
-  const [saves, setSaves] = React.useState(0);
+  const readAgain = useReadAgain();
   const [settings, setSettings] = React.useState(false);
   const importItem = useImportPartiesItem("supplier");
 
@@ -731,7 +731,6 @@ export function SuppliersPage() {
               partyId={selected.supplier_id}
               onEdit={() => setEditing(selected)}
               onChanged={suppliers.reload}
-              version={saves}
             />
           ) : (
             <EmptyState
@@ -745,10 +744,9 @@ export function SuppliersPage() {
         <SupplierForm
           row={editing === "new" ? null : editing}
           onClose={() => setEditing(null)}
-          onSaved={(saved) => {
-            suppliers.reload();
+          onSaved={async (saved) => {
             // The open 360 re-reads too: its header kept the old name (P-01).
-            setSaves((n) => n + 1);
+            await readAgain();
             // A new supplier opens, as a new client does (L-03): its papers
             // and Activate are on its 360.
             if (editing === "new" && saved?.supplier_id) openId(saved.supplier_id);
