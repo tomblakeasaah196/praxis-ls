@@ -409,6 +409,14 @@ the backend already depends on, so a chapter of thirty pictures stays a few mega
 code changed after it was taken is **stale** and fails the gate until retaken (`--stale`). There is no
 way to accept a stale picture. A picture file with no spec is an orphan and fails too.
 
+**Paused until 4 January 2027** (owner, 26/12/2026). In the last week before the launch the same
+pictures were retaken two and three times a day, and most conflicts between open branches were only
+pictures. Until that day a stale or missing picture, a renamed button and a screen changed without its
+chapter are counted and not failed (`PAUSE` in `scripts/check-guide.js`). On 3 January everything is
+corrected in one go: `npm run check:guide -- --owed` lists it, `npm run guide:shots -- --stale`
+retakes the pictures. The date ends the pause by itself, so on 4 January the gate fails again on
+whatever is left. Two branches that both hold a picture: keep main's.
+
 **What a picture counts** (`scripts/guide/sources.js`, since 08/12/2026):
 
 - **The files that draw its screen.** The gate starts from the component of the route the spec opens

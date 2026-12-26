@@ -34,6 +34,13 @@
  *      CHANGE, an English chapter changed without its French, unless the PR body or a commit
  *      message says `French-unchanged: <reason>`.
  *
+ * PAUSED UNTIL 4 JANUARY 2027 (owner, 26/12/2026). In the last week before the launch the same
+ * pictures were retaken two and three times a day, and most conflicts between open branches were
+ * only pictures. So 5 (a renamed button), 6 (a stale or missing picture) and 9 (a change without its
+ * chapter) are counted and not failed until that day. Everything is corrected in one go on
+ * 3 January, from the list `npm run check:guide -- --owed` prints. The date ends the pause by
+ * itself: on 4 January this fails again on whatever is left. Every other rule holds all along.
+ *
  * Reads files and git only; no database, no browser.
  */
 const fs = require("node:fs");
@@ -274,6 +281,10 @@ function branchChange() {
 const HELP_UNCHANGED = /^\s*Help-unchanged:\s*\S.*$/m;
 const FRENCH_UNCHANGED = /^\s*French-unchanged:\s*\S.*$/m;
 
+/** The pause of 5, 6 and 9. `from` is main when it began; `until` is the first day they fail again. */
+const PAUSE = Object.freeze({ from: "408d9eeb5e", until: "2027-01-04" });
+const isPaused = (day = new Date().toISOString().slice(0, 10)) => day < PAUSE.until;
+
 /** Is `file` under one of `paths` (a folder or a file)? */
 const under = (file, paths) => paths.some((p) => file === p || file.startsWith(`${p.replace(/\/+$/, "")}/`));
 const isTest = (f) => /\.(test|spec)\.[cm]?[jt]sx?$/.test(f) || f.includes("__snapshots__");
@@ -284,13 +295,19 @@ const isTest = (f) => /\.(test|spec)\.[cm]?[jt]sx?$/.test(f) || f.includes("__sn
  * @param {object} [o]
  * @param {string} [o.dir]       the manual (doc/manual)
  * @param {object|null} [o.change] { changed: string[], messages: string } for rule 9; undefined reads git
- * @returns {{ problems: {file: string, line: number, msg: string}[], notes: string[] }}
+ * @param {boolean} [o.paused]   whether 5, 6 and 9 only count; undefined reads the date
+ * @returns {{ problems: {file: string, line: number, msg: string}[], owed: object[], notes: string[] }}
+ *   `owed` is what the pause lets through, in the same shape as `problems`
  */
 function check(o = {}) {
   const dir = o.dir || src.MANUAL_DIR;
   const problems = [];
   const notes = [];
+  const owed = [];
   const say = (file, line, msg) => problems.push({ file, line: line || 1, msg });
+  const paused = o.paused === undefined ? isPaused() : o.paused;
+  /** A screen moved and the guide did not: owed while the pause lasts, a failure before and after it. */
+  const behind = paused ? (file, line, msg) => owed.push({ file, line: line || 1, msg }) : say;
 
   const reg = o.registry || registry();
   const routes = routesOf(reg);
@@ -358,7 +375,7 @@ function check(o = {}) {
       if (node.t === "ref" && !ids.has(node.id)) say(file, line, `the link to #${node.id} names no section or task`);
       // 5 · a bold name is on a screen.
       if (node.t === "b" && !corpus.includes(fold(node.v).trim())) {
-        say(file, line, `**${node.v}** is not found in client/src: name it exactly as the screen does (a renamed control renames its chapter)`);
+        behind(file, line, `**${node.v}** is not found in client/src: name it exactly as the screen does (a renamed control renames its chapter)`);
       }
       // 7 · a video moment is inside a committed video.
       if (node.t === "video") {
@@ -391,7 +408,7 @@ function check(o = {}) {
       }
       checkRoute(file, spec.line, spec.open || "/", `shot ${shot} opens`);
       const why = src.staleness(c.slug, spec, shots, dir);
-      if (why) say(file, spec.line, `shot ${shot} is stale: ${why}. Retake it: npm run guide:shots -- --shot ${shot}`);
+      if (why) behind(file, spec.line, `shot ${shot} is stale: ${why}. Retake it: npm run guide:shots -- --shot ${shot}`);
     }
     for (const spec of Object.values(chapter.shots)) {
       if (!shownIds.has(spec.id)) say(file, spec.line, `shot ${spec.id} is specified but no picture shows it`);
@@ -486,7 +503,7 @@ function check(o = {}) {
       if (!moved.length) continue;
       const own = [c.file, relOf(src.imgDir(c.slug, dir))];
       if (changed.some((f) => under(f, own))) continue;
-      say(
+      behind(
         c.file, 1,
         `this branch changes what the chapter covers (${moved.slice(0, 3).join(", ")}${moved.length > 3 ? ", …" : ""}) and not the chapter or its pictures. ` +
           "Update it, retake its pictures (npm run guide:shots -- --stale), or put `Help-unchanged: <reason>` in the PR body or a commit message",
@@ -494,12 +511,26 @@ function check(o = {}) {
     }
   }
 
-  return { problems, notes, chapters: chapters.length, french: french.length };
+  return { problems, owed, notes, chapters: chapters.length, french: french.length };
+}
+
+/**
+ * Everything the pause let through, for the day it is corrected: what is owed now, with rule 9
+ * asked of the whole pause and not of one branch. No message excuses a chapter here.
+ */
+function owedSincePause() {
+  const change = { changed: git(["diff", "--name-only", PAUSE.from, "HEAD"]).split("\n").filter(Boolean), messages: "French-unchanged: asked of the whole pause" };
+  return check({ paused: true, change });
 }
 
 function main() {
-  const { problems, notes, chapters, french } = check();
-  for (const n of notes) console.error(`check:guide: ${n}`);
+  const whole = process.argv.includes("--owed");
+  const { problems, owed, notes, chapters, french } = whole ? owedSincePause() : check();
+  if (!whole) for (const n of notes) console.error(`check:guide: ${n}`);
+  if (whole) for (const p of owed) console.error(`  ${p.file}:${p.line}  ${p.msg}`);
+  if (whole || owed.length) {
+    console.error(`check:guide: ${owed.length} picture(s), name(s) and chapter(s) to correct before ${PAUSE.until}, not failed until then${whole ? "" : " (npm run check:guide -- --owed lists them)"}.`);
+  }
   if (problems.length) {
     console.error(`\nThe guide does not follow the screens (${problems.length}):\n`);
     for (const p of problems) console.error(`  ${p.file}:${p.line}  ${p.msg}`);
@@ -509,6 +540,6 @@ function main() {
   console.error(`check:guide clean: ${chapters} chapter(s) and ${french} in French, every screen, link, grant, name, picture and moment checked.`);
 }
 
-module.exports = { check, shape, registered, routesOf, inlinesOf, picturesOf, lengthOf, tenantNames, HELP_UNCHANGED, FRENCH_UNCHANGED };
+module.exports = { check, shape, registered, routesOf, inlinesOf, picturesOf, lengthOf, tenantNames, HELP_UNCHANGED, FRENCH_UNCHANGED, PAUSE, isPaused };
 
 if (require.main === module) main();
