@@ -57,12 +57,13 @@ const KEYS = [
 
 export const asLanguage = (v: unknown): SiteLanguage | null => (v === "en" || v === "fr" ? v : null);
 
-/** Whatever arrived, as a complete and safe set. Unknown is OFF. */
-export function normaliseSwitches(v: unknown): SiteSwitches {
+/** Whatever arrived, as a complete and safe set. Unknown is OFF. `held` is the
+ *  one language the page itself is held to, over what `v` allows. */
+export function normaliseSwitches(v: unknown, held?: string): SiteSwitches {
   const src = Object(v) as Record<string, unknown>;
   const french = Array.isArray(src.languages) && src.languages.includes("fr");
   const allowed = src.languages_allowed as unknown[] | undefined;
-  const only = allowed?.length === 1 ? asLanguage(allowed[0]) : null;
+  const only = asLanguage(held || (allowed?.length === 1 && allowed[0]));
   const out: SiteSwitches = {
     languages: only ? [only] : french ? ["en", "fr"] : ["en"],
     only,
@@ -86,7 +87,7 @@ function atStart(): SiteSwitches {
   } catch {
     /* no page, storage unavailable or a corrupt cache: the product's defaults stand */
   }
-  return normaliseSwitches(only ? { ...kept, languages_allowed: [only] } : kept);
+  return normaliseSwitches(kept, only);
 }
 
 let current: SiteSwitches = atStart();
