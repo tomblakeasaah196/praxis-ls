@@ -48,6 +48,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `AI_UNAVAILABLE` | 403, 503 | — |
 | `ALLOCATION_EXCEEDS` | 422 | — |
 | `ALLOCATION_TOO_HIGH` | 422 | — |
+| `ALLOWANCE_NEEDS_MONTH` | 422 | — |
 | `ALREADY_ACKNOWLEDGED` | 409 | — |
 | `ALREADY_ACTED` | 422 | — |
 | `ALREADY_ARCHIVED` | 409 | — |
@@ -189,6 +190,10 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BASE_CURRENCY_LOCKED` | 409 | — |
 | `BEFORE_BOOKS` | — | — |
 | `BEFORE_START_DATE` | 422 | — |
+| `BONUS_NOT_REACHED` | 409 | — |
+| `BONUS_OFF` | 409 | — |
+| `BONUS_PAID` | — | — |
+| `BONUS_RULE_INCOMPLETE` | 422 | — |
 | `BRANDING_READ_SLOW` | 500 | — |
 | `BREACHED_PASSWORD` | 422 | — |
 | `BUDGET_EXHAUSTED` | 422 | — |
@@ -526,6 +531,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `MISSING_REQUIRED_FIELDS` | — | — |
 | `MISSING_VALUE` | 422 | — |
 | `MONITOR_TARGET_ORDER` | 422 | — |
+| `MONTH_ALREADY_PAID` | — | — |
+| `MONTH_NOT_STARTED` | 422 | — |
 | `MS_AUTH_FAILED` | 502 | — |
 | `MS_BAD_SECRET` | 502 | — |
 | `MS_CONSENT_REQUIRED` | 502 | — |

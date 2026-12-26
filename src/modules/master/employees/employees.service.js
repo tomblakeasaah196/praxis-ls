@@ -373,9 +373,24 @@ async function addAllowanceRow(client, { employeeId, body, actor = {} }) {
   });
 }
 
+/**
+ * An allowance for one month needs the month, and a month that is still to be
+ * paid: payroll pays a one-off in the month of its date and in no other, so one
+ * dated in a month already paid would never reach the person (PPL-05).
+ */
+async function assertOneMonth(client, employee, line) {
+  if (line.periodicity !== "ONE_OFF") return;
+  const month = line.effective_on ? String(line.effective_on).slice(0, 7) : null;
+  if (!month) throw new AppError("ALLOWANCE_NEEDS_MONTH", "Choose the month this allowance is paid in.", 422);
+  if (await repo.payrollDone(client, employee.entity_id, month)) {
+    throw new AppError("MONTH_ALREADY_PAID", "The payroll of that month is already validated, so it cannot pay this. Choose a later month.", 409, { month });
+  }
+}
+
 async function addAllowance(client, { id, body, actor = {} }) {
   const employee = await repo.getBare(client, id);
   if (!employee) throw new AppError("NOT_FOUND", "Employee not found", 404);
+  await assertOneMonth(client, employee, body);
   const row = await addAllowanceRow(client, { employeeId: id, body, actor });
   await audit(client, { actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(id), after: row });
   return row;
@@ -386,6 +401,9 @@ const listAllowances = (client, id, opts) => repo.listAllowances(client, id, opt
 async function updateAllowance(client, { id, allowanceId, patch, actor = {} }) {
   const before = await repo.getAllowance(client, allowanceId);
   if (!before || before.employee_id !== id) throw new AppError("NOT_FOUND", "Allowance not found", 404);
+  if (patch.periodicity !== undefined || patch.effective_on !== undefined) {
+    await assertOneMonth(client, await repo.getBare(client, id), { ...before, ...patch });
+  }
   const row = await repo.updateAllowance(client, allowanceId, blankToNull(patch));
   await audit(client, { actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(id), before, after: row });
   return row;

@@ -234,6 +234,40 @@ export type ClockRules = { away: ClockRule; device: ClockRule };
 export const clockRules = () => tenant<ClockRules>("/attendance/clock-rules");
 export const setClockRules = (rules: Partial<ClockRules>) =>
   tenant<ClockRules>("/attendance/clock-rules", { method: "PUT", body: rules });
+/** The attendance bonus (PPL-04): two marks out of 100 and one amount in francs. Null until somebody sets it. */
+export type BonusRule = {
+  enabled: boolean;
+  attendance_pct: number | null;
+  punctuality_pct: number | null;
+  amount: number | null;
+};
+export type BonusPerson = {
+  employee_id: string;
+  employee_name: string | null;
+  department: string | null;
+  days_attended: number;
+  days_expected: number;
+  attendance_pct: number | null;
+  days_on_time: number;
+  days_worked: number;
+  punctuality_pct: number | null;
+  reached: boolean;
+  /** Why this name cannot be ticked: no company, one Praxis pays nobody for, gone before the next payroll, or your own. */
+  blocked: "NO_COMPANY" | "ABROAD" | "LEFT" | "OWN" | null;
+  /** The month whose payroll would pay it. */
+  pay_month: string | null;
+  bonus: { amount: number; status: "CONFIRMED" | "PAID"; pay_month: string } | null;
+};
+/** `finished` is false while the month still runs: the figures can move. */
+export type BonusMonth = { month: string; finished: boolean; rule: BonusRule; people: BonusPerson[] };
+export const bonusRule = () => tenant<BonusRule>("/attendance/bonus-rule");
+export const setBonusRule = (rule: Partial<BonusRule>) =>
+  tenant<BonusRule>("/attendance/bonus-rule", { method: "PUT", body: rule });
+export const bonusMonth = (month: string) => tenant<BonusMonth>(`/attendance/bonus?month=${month}`);
+export const confirmBonus = (month: string, employeeIds: string[]) =>
+  tenant<BonusMonth>("/attendance/bonus/confirm", { method: "POST", body: { month, employee_ids: employeeIds } });
+export const withdrawBonus = (month: string, employeeId: string) =>
+  tenant<BonusMonth>("/attendance/bonus/withdraw", { method: "POST", body: { month, employee_id: employeeId } });
 /** Take back a clock-out made in the last two minutes. */
 export const undoClockOut = () =>
   tenant<AttendanceRow>("/attendance/undo-clock-out", { method: "POST", body: {} });
