@@ -103,6 +103,16 @@ describe("Account opening application", () => {
     expect(await screen.findByText("The emails are on their way.")).toBeInTheDocument();
   });
 
+  it("says so with no reason kept, as for the client approved on 25 December", async () => {
+    renderScreen(<ClientsPage />, {
+      routes: { ...routes, "/client-applications/a1": { ...APP, status: "APPROVED", pending_task: null, mail_error: null, emails_owed: true } },
+      path: "/master/clients?application=a1",
+    });
+    const d = within(await screen.findByRole("dialog", { name: "Rhein Spedition GmbH" }));
+    expect(d.getByText("Emails not sent")).toBeInTheDocument();
+    expect(d.getByRole("button", { name: "Send Again" })).toBeInTheDocument();
+  });
+
   it("says nothing about its emails when they left", async () => {
     renderScreen(<ClientsPage />, { routes, path: "/master/clients?application=a1" });
     const d = within(await screen.findByRole("dialog", { name: "Rhein Spedition GmbH" }));

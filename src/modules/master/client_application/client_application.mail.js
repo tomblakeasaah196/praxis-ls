@@ -208,6 +208,26 @@ function teamMail(brand, app, { workspace, lang }) {
   };
 }
 
+/** How long the worker gets before an email that has not left is called late. */
+const LATE_AFTER_MS = 10 * 60_000;
+
+/**
+ * Does this application still owe the company an email that should have left?
+ *
+ * Read from the stamps `deliver` writes, never from `mail_error`: that one is
+ * empty when the emails were lost before anything could be written about them,
+ * and the application LIVE approved on 25/12/2026 is exactly that. `updated_at`
+ * moves with the decision, with every attempt and with Send Again, so ten
+ * quiet minutes mean that nothing is on its way.
+ */
+function owesEmails(app, now = Date.now()) {
+  const decided = app.status === "APPROVED" || app.status === "REJECTED";
+  const owed =
+    ((decided || app.status === "RETURNED") && !app.decision_mail_sent_at) ||
+    ((decided || app.status === "SUBMITTED") && app.signed_at && !app.signed_copy_sent_at);
+  return Boolean(owed) && now - new Date(app.updated_at).getTime() > LATE_AFTER_MS;
+}
+
 /**
  * Send whatever this application still owes. Throws after recording what did
  * go out, so the worker retries only the rest.
@@ -399,4 +419,4 @@ function shareEmail({ supplier, url, language, form = null, home = null }) {
   return { subject: w("subject"), html, text, language: lang };
 }
 
-module.exports = { deliver, COPY, say, applicantMail, teamMail, shareEmail };
+module.exports = { deliver, owesEmails, COPY, say, applicantMail, teamMail, shareEmail };
