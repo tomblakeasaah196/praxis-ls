@@ -14015,6 +14015,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "PUT /api/tenant/extra-charge-simulations/file/:dossierId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "PUT /api/tenant/extra-charge-simulations/rates/line": {
       "auth": true,
       "rbac": true,

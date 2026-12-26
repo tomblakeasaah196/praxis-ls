@@ -19,6 +19,7 @@ router.put("/rates/line", requirePermission(MODULE, "approve"), validator.saveLi
 router.put("/rates/port", requirePermission(MODULE, "approve"), validator.savePort, controller.savePortRates);
 // The charges of a file are part of the file: whoever opens it reads them.
 router.post("/file/:dossierId", requireAnyPermission([[FILES, "view"], [MODULE, "view"]]), validator.dossierParam, validator.tryOnFile, controller.estimateFile);
+router.put("/file/:dossierId", requirePermission(FILES, "edit"), validator.dossierParam, validator.saveOnFile, controller.saveOnFile);
 router.post("/preview", requirePermission(MODULE, "view"), validator.compute, controller.preview);
 router.get("/:id", requirePermission(MODULE, "view"), validator.idParam, controller.get);
 router.post("/", requirePermission(MODULE, "create"), validator.compute, controller.create);

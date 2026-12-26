@@ -151,7 +151,7 @@ describe("a saved simulation", () => {
     expect(previews()).toHaveLength(0);
     expect(w.getByRole("button", { name: "Save Changes" })).toBeDisabled();
 
-    await user.type(w.getByLabelText(/^Free Days at the Port/), "21");
+    await user.type(w.getByLabelText(/^Free Time in Port/), "21");
     await waitFor(() => expect(previews().at(-1)?.body).toMatchObject({ free_port_days: 21 }));
     await waitFor(() => expect(w.getByRole("button", { name: "Save Changes" })).toBeEnabled());
     expect(w.queryByText(/As saved on/)).toBeNull();
@@ -224,10 +224,10 @@ describe("a file chosen for a simulation", () => {
     const w = within(await screen.findByRole("dialog"));
     await choose(user, w, /FILE-A/);
     await choose(user, w, /FILE-B/);
-    await waitFor(() => expect(w.getByLabelText(/^Free Days at the Port/)).toHaveValue("14"));
+    await waitFor(() => expect(w.getByLabelText(/^Free Time in Port/)).toHaveValue("14"));
     first(null);
     await new Promise((r) => setTimeout(r, 400));
-    expect(w.getByLabelText(/^Free Days at the Port/)).toHaveValue("14");
+    expect(w.getByLabelText(/^Free Time in Port/)).toHaveValue("14");
     expect(previews().at(-1)?.body).toMatchObject({ dossier_id: files[1].dossier_id, free_port_days: 14 });
   });
 });

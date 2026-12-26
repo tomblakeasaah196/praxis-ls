@@ -22,6 +22,10 @@ const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
 const d = hasDb ? describe : describe.skip;
 
 const service = require("../../src/modules/commercial/extra_charge_simulation/extra_charge_simulation.service");
+const notes = require("../../src/modules/operations/delivery_note/delivery_note.repo");
+const deliveries = require("../../src/modules/operations/delivery_note/delivery_note.service");
+const documents = require("../../src/services/documents/document.service");
+const { nested } = require("./helpers/nested-transaction");
 
 const entity = process.env.TEST_ENTITY_ID;
 const day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
@@ -250,6 +254,153 @@ d("extra charges on a sea import (15870)", () => {
       const later = (await service.estimateFile(c, id, { leave_on: day(10) })).result;
       expect(later.today.total).toBe(result.today.total);
       expect(later.total).toBeGreaterThan(result.total);
+    });
+
+    describe("what is kept on it (15871)", () => {
+      const saved = (id) => one("SELECT zone_code, leave_on, return_days FROM dossier_extra_charge WHERE dossier_id = $1", [id]);
+
+      it("keeps the day, the destination, the empty and the Free Time, and counts with them", async () => {
+        const id = await openFile();
+        await addBoxes(id, 1);
+        const before = await service.estimateFile(c, id);
+        expect(before).toMatchObject({ editable: true, gate_out_passed: false, plan: { zone: null, leave_on: null, return_days: null, free_port_days: null, free_empty_days: null } });
+
+        const after = await service.saveOnFile(c, id, { zone: "TD", leave_on: day(6), return_days: 40, free_port_days: 30, free_empty_days: 3 });
+        expect(after.plan).toEqual({ zone: "TD", leave_on: day(6), return_days: 40, free_port_days: 30, free_empty_days: 3 });
+        expect(after.result).toMatchObject({ zone: "TD", leave_on: day(6), free_time: { agreed_port: 30, agreed_empty: 3 } });
+        expect(after.result.estimate).not.toContain("DESTINATION");
+        expect(after.result.charges.find((x) => x.code === "DETENTION").days).toBe(37);
+        // The Free Time is the file's own field, read by its form and its milestones.
+        const { details_json: details } = await one("SELECT details_json FROM dossier WHERE dossier_id = $1", [id]);
+        expect(details).toMatchObject({ free_time_port_days: 30, free_time_empty_days: 3 });
+      });
+
+      it("changes only what is sent, and null goes back to the line's own", async () => {
+        const id = await openFile();
+        await addBoxes(id, 1);
+        await service.saveOnFile(c, id, { leave_on: day(6), return_days: 4, free_port_days: 21 });
+        const r = await service.saveOnFile(c, id, { free_port_days: null, leave_on: day(9) });
+        expect(r.plan).toEqual({ zone: null, leave_on: day(9), return_days: 4, free_port_days: null, free_empty_days: null });
+        const { details_json: details } = await one("SELECT details_json FROM dossier WHERE dossier_id = $1", [id]);
+        expect(details).not.toHaveProperty("free_time_port_days");
+      });
+
+      it("tries a value without keeping it", async () => {
+        const id = await openFile();
+        await addBoxes(id, 1);
+        await service.saveOnFile(c, id, { leave_on: day(6), free_port_days: 60 });
+        const tried = await service.estimateFile(c, id, { free_port_days: null, leave_on: day(12) });
+        expect(tried.plan).toMatchObject({ leave_on: day(6), free_port_days: 60 });
+        expect(tried.result.leave_on).toBe(day(12));
+        expect(tried.result.free_time.agreed_port).toBeNull();
+        expect(await saved(id)).toMatchObject({ leave_on: day(6) });
+      });
+
+      it("counts to today once the estimated gate-out has gone by, and says so", async () => {
+        const id = await openFile();
+        await addBoxes(id, 1);
+        await c.query("INSERT INTO dossier_extra_charge (dossier_id, leave_on) VALUES ($1, $2)", [id, day(-3)]);
+        const r = await service.estimateFile(c, id);
+        expect(r.gate_out_passed).toBe(true);
+        expect(r.result.total).toBe(r.result.today.total);
+      });
+
+      it("refuses a file that is closed, and a destination that is not in the list", async () => {
+        const id = await openFile();
+        await addBoxes(id, 1);
+        await expect(service.saveOnFile(c, id, { zone: "MOON" })).rejects.toMatchObject({ code: "UNKNOWN_DESTINATION" });
+        const closed = await openFile({ status: "COMPLETED" });
+        await expect(service.saveOnFile(c, closed, { leave_on: day(3) })).rejects.toMatchObject({ code: "LOCKED" });
+        expect((await service.estimateFile(c, closed)).editable).toBe(false);
+      });
+    });
+
+    describe("a delivery note", () => {
+      const note = async (dossierId, containers) => {
+        const n = await one(
+          "INSERT INTO delivery_note (entity_id, dossier_id, status) VALUES ($1, $2, 'ISSUED') RETURNING delivery_note_id", [entity, dossierId]);
+        for (const x of containers) await notes.insertContainer(c, { delivery_note_id: n.delivery_note_id, qty: 1, ...x });
+        return n.delivery_note_id;
+      };
+      const unit = (no) => one("SELECT dossier_container_unit_id AS id, dossier_container_line_id AS line, out_of_port_on FROM dossier_container_unit WHERE container_no = $1", [no]);
+
+      it("gives its containers the day they left, and never touches a day somebody wrote", async () => {
+        const id = await openFile();
+        await addBoxes(id, 3, [
+          { no: "MSKU1234565", discharged: day(-28) },
+          { no: "MSKU7654321", discharged: day(-28), out: day(-20) },
+          { no: "MSKU1111110", discharged: day(-1) },
+        ]);
+        const [a, b, late] = [await unit("MSKU1234565"), await unit("MSKU7654321"), await unit("MSKU1111110")];
+        const n = await note(id, [a, b, late].map((u) => ({ dossier_container_unit_id: u.id })));
+        // The third was unloaded after that day, so it cannot have left on it.
+        expect(await notes.leftPort(c, { noteId: n, on: day(-5) })).toBe(1);
+        expect((await unit("MSKU1234565")).out_of_port_on).toBe(day(-5));
+        expect((await unit("MSKU7654321")).out_of_port_on).toBe(day(-20));
+        expect((await unit("MSKU1111110")).out_of_port_on).toBeNull();
+        expect((await service.estimateFile(c, id)).result.boxes_in_port).toBe(1);
+
+        await c.query("UPDATE delivery_note SET status = 'CANCELLED' WHERE delivery_note_id = $1", [n]);
+        expect(await notes.backInPort(c, n)).toBe(1);
+        expect((await unit("MSKU1234565")).out_of_port_on).toBeNull();
+        expect((await unit("MSKU7654321")).out_of_port_on).toBe(day(-20));
+      });
+
+      it("does it when it is issued, on its own date or today, and undoes it when it is cancelled", async () => {
+        // The PDF has suites of its own.
+        const pdf = jest.spyOn(documents, "capture").mockResolvedValue(null);
+        const tx = nested(c); // issuing opens its own transaction
+        const id = await openFile();
+        await addBoxes(id, 3, ["MSKU1234565", "MSKU7654321", "MSKU1111110"].map((no) => ({ no, discharged: day(-28) })));
+        const issued = async (no, deliveryDate) => {
+          const { delivery_note_id: n } = await deliveries.create(tx, {
+            dossierId: id, consignee: "A Client", address: "Rue 1", cityZone: "Bastos", deliveryDate,
+            containers: [{ dossier_container_unit_id: (await unit(no)).id, qty: 1 }],
+          });
+          await c.query("UPDATE delivery_note SET approval_state = 'APPROVED' WHERE delivery_note_id = $1", [n]);
+          await deliveries.issue(tx, { id: n });
+          return n;
+        };
+        const first = await issued("MSKU1234565", day(-4));
+        await issued("MSKU7654321", day(6)); // planned for later: it leaves today
+        expect((await unit("MSKU1234565")).out_of_port_on).toBe(day(-4));
+        expect((await unit("MSKU7654321")).out_of_port_on).toBe(day(0));
+        expect((await unit("MSKU1111110")).out_of_port_on).toBeNull();
+        // Twenty containers, four notes, four dates: each box is counted to its own day.
+        const { result } = await service.estimateFile(c, id);
+        expect(result.boxes_in_port).toBe(1);
+
+        await deliveries.cancel(tx, { id: first, reason: "The truck did not come" });
+        expect((await unit("MSKU1234565")).out_of_port_on).toBeNull();
+        expect((await service.estimateFile(c, id)).result.boxes_in_port).toBe(2);
+        pdf.mockRestore();
+      });
+
+      it("takes nothing back that was corrected since, or that another note still carries", async () => {
+        const id = await openFile();
+        await addBoxes(id, 2, [{ no: "MSKU1234565", discharged: day(-28) }, { no: "MSKU7654321", discharged: day(-28) }]);
+        const [a, b] = [await unit("MSKU1234565"), await unit("MSKU7654321")];
+        const n = await note(id, [{ dossier_container_unit_id: a.id }, { dossier_container_unit_id: b.id }]);
+        await notes.leftPort(c, { noteId: n, on: day(-5) });
+        await c.query("UPDATE dossier_container_unit SET out_of_port_on = $2 WHERE dossier_container_unit_id = $1", [a.id, day(-6)]);
+        await note(id, [{ dossier_container_unit_id: b.id }]);
+        expect(await notes.backInPort(c, n)).toBe(0);
+        expect((await unit("MSKU1234565")).out_of_port_on).toBe(day(-6));
+        expect((await unit("MSKU7654321")).out_of_port_on).toBe(day(-5));
+      });
+
+      it("counts out the containers that have no number yet", async () => {
+        const id = await openFile();
+        await addBoxes(id, 5);
+        const { id: ofLine } = await one("SELECT dossier_container_line_id AS id FROM dossier_container_line WHERE dossier_id = $1", [id]);
+        const n = await note(id, [{ dossier_container_line_id: ofLine, qty: 2 }]);
+        expect(await notes.leftPort(c, { noteId: n, on: day(-10) })).toBe(2);
+        const { result } = await service.estimateFile(c, id);
+        expect(result).toMatchObject({ box_count: 5, boxes_in_port: 3 });
+        expect(result.boxes.map((b) => [b.qty, b.left_on])).toEqual([[2, day(-10)], [3, null]]);
+        await c.query("UPDATE delivery_note SET status = 'CANCELLED' WHERE delivery_note_id = $1", [n]);
+        expect((await service.estimateFile(c, id)).result.boxes_in_port).toBe(5);
+      });
     });
 
     it("reads the destination and the Free Time agreed", async () => {
