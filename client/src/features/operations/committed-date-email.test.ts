@@ -45,8 +45,8 @@ describe("fixedEmail", () => {
     const { subject, body } = fixedEmail("en", MOVE);
     expect(subject).toBe("New delivery date for file SLAS-2026-0007");
     expect(body).toMatch(/^Dear Sir or Madam,/);
-    expect(body).toContain("has changed from 27/02/2026 to 13/03/2026");
-    expect(body).toMatch(/apologise/i);
+    expect(body).toContain("will be delivered on 13/03/2026 instead of 27/02/2026");
+    expect(body).toMatch(/We are sorry/);
     expect(body).toMatch(/Kind regards,$/);
   });
 
@@ -54,20 +54,36 @@ describe("fixedEmail", () => {
     const { subject, body } = fixedEmail("fr", MOVE);
     expect(subject).toBe("Nouvelle date de livraison, dossier SLAS-2026-0007");
     expect(body).toMatch(/^Madame, Monsieur,/);
-    expect(body).toContain("est passée du 27/02/2026 au 13/03/2026");
+    expect(body).toContain("sera livrée le 13/03/2026 au lieu du 27/02/2026");
+    expect(body).toMatch(/nous excuser/);
     expect(body).toMatch(/Cordialement,$/);
   });
 
-  it("states the date when there is no earlier one to compare with", () => {
+  it("gives a first date as it is: nothing has changed, so nobody is sorry", () => {
     const first = { ...MOVE, oldDate: null };
-    expect(fixedEmail("en", first).body).toContain("is now 13/03/2026");
-    expect(fixedEmail("fr", first).body).toContain("est désormais fixée au 13/03/2026");
+    const [en, fr] = [fixedEmail("en", first), fixedEmail("fr", first)];
+    expect(en.subject).toBe("Delivery date for file SLAS-2026-0007");
+    expect(en.body).toContain("will be delivered on 13/03/2026.");
+    expect(fr.subject).toBe("Date de livraison, dossier SLAS-2026-0007");
+    expect(fr.body).toContain("sera livrée le 13/03/2026.");
+    expect(en.body + fr.body).not.toMatch(/sorry|excuser|instead|au lieu|new|nouvelle/i);
+  });
+
+  it("does not excuse itself for bringing the goods earlier", () => {
+    const sooner = { ...MOVE, oldDate: "2026-03-13", newDate: "2026-02-27" };
+    expect(fixedEmail("en", sooner).body).toContain("earlier, on 27/02/2026 instead of 13/03/2026");
+    expect(fixedEmail("fr", sooner).body).toContain("plus tôt, le 27/02/2026 au lieu du 13/03/2026");
+    expect(fixedEmail("en", sooner).body + fixedEmail("fr", sooner).body).not.toMatch(/sorry|excuser/);
+    expect(assistBrief("en", sooner)).not.toMatch(/Apologise/);
+    expect(assistBrief("en", MOVE)).toMatch(/Apologise/);
   });
 
   it("never prints a dash a tenant would read", () => {
     for (const lang of ["en", "fr"] as const) {
-      const { subject, body } = fixedEmail(lang, MOVE);
-      expect(`${subject}\n${body}`).not.toMatch(/[–—]|--/);
+      for (const oldDate of [null, MOVE.oldDate, "2026-04-01"]) {
+        const { subject, body } = fixedEmail(lang, { ...MOVE, oldDate });
+        expect(`${subject}\n${body}`).not.toMatch(/[–—]|--/);
+      }
     }
   });
 });

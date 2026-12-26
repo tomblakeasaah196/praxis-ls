@@ -104,6 +104,9 @@ const SPECIALS: Record<string, SpecialText> = {
   "milestone.stage_edited": { text: "You changed a stage of an operations file", kind: "update" },
   "milestone.stage_moved": { text: "You moved a stage of an operations file", kind: "update" },
   "milestone.stage_taken_off": { text: "You took a stage off an operations file", kind: "delete" },
+  "milestone.free_days_saved": { text: "You changed the days agreed for an empty container", kind: "update" },
+  "milestone.empty_due": { text: "An empty container is due back", kind: "generic" },
+  "milestone.service_stages_saved": { text: "You changed the milestones of a service", kind: "update" },
   "milestone.stage_put_back": { text: "You put a stage back on an operations file", kind: "create" },
   // ── auth ──────────────────────────────────────────────────────────────
   // `auth.token_refreshed` is deliberately absent — the emit was removed on

@@ -56,10 +56,10 @@ export const en = {
     verdictDone: "Delivered",
     verdictFinished: "Finished",
     verdictCancelled: "Cancelled",
-    /* Deliberately NOT "estimated arrival". There is no ETA in this API and no
-       feed behind this page — this is the date the desk scheduled for the last
-       outstanding stage, and it is labelled as exactly that. */
-    scheduled: "Scheduled",
+    /* Not "estimated arrival": this API has no ETA. It is the delivery date the
+       desk entered on the file, and until then the page says it has none. */
+    promised: "Delivery promised for",
+    dateToConfirm: "Date to be confirmed",
     noSchedule: "No stage has been scheduled on this file yet.",
     whereRef:
       "The reference is on the documents your account manager sent you: the booking confirmation, the transport order or the invoice.",
@@ -102,7 +102,8 @@ export const fr = {
     verdictDone: "Livré",
     verdictFinished: "Terminé",
     verdictCancelled: "Annulé",
-    scheduled: "Prévu",
+    promised: "Livraison promise pour le",
+    dateToConfirm: "Date à confirmer",
     noSchedule: "Aucune étape n’est encore planifiée sur ce dossier.",
     whereRef:
       "La référence figure sur les documents transmis par votre chargé de clientèle : la confirmation de réservation, l’ordre de transport ou la facture.",

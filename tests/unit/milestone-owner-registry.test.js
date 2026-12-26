@@ -227,7 +227,7 @@ describe("the validator no longer holds the list", () => {
         { code: "C", label_fr: "c", owner_tier: "INTERNAL" },
       ],
     };
-    expect(validator.schemas.publishTemplate.safeParse(body).success).toBe(true);
+    expect(validator.schemas.aiServiceStages.safeParse(body).success).toBe(true);
   });
 
   it("still refuses a code that is not a code", () => {
@@ -235,7 +235,7 @@ describe("the validator no longer holds the list", () => {
     // milestone.service (assertOwnersExist), because a zod schema cannot reach
     // the tenant's database. 14400's header says why there is no FK either.
     const bad = (owner) =>
-      validator.schemas.publishTemplate.safeParse({
+      validator.schemas.aiServiceStages.safeParse({
         service_type_id: "11111111-1111-1111-1111-111111111111",
         stages: [
           { code: "A", label_fr: "a", owner_tier: owner },
@@ -248,34 +248,5 @@ describe("the validator no longer holds the list", () => {
     expect(bad("WITH-DASH")).toBe(false);
     expect(bad("X")).toBe(false);
     expect(bad("")).toBe(false);
-  });
-});
-
-describe("renaming a stage in place", () => {
-  const validator = require("../../src/modules/operations/milestone/milestone.validator");
-  const parse = (b) => validator.schemas.renameStage.safeParse(b);
-
-  it("takes either label, or both", () => {
-    expect(parse({ label_fr: "Étude de faisabilité" }).success).toBe(true);
-    expect(parse({ label_en: "Feasibility study" }).success).toBe(true);
-    expect(parse({ label_fr: "a", label_en: "b" }).success).toBe(true);
-    // Clearing the English label is legitimate; the French one is NOT NULL.
-    expect(parse({ label_en: null }).success).toBe(true);
-    expect(parse({ label_fr: "" }).success).toBe(false);
-  });
-
-  it("refuses a call that would change nothing", () => {
-    expect(parse({}).success).toBe(false);
-  });
-
-  it("refuses anything that would change the SCHEDULE", () => {
-    // The safety argument for renaming a PUBLISHED version in place: a weight,
-    // an owner or the stage list moves dates under files already open, which is
-    // what publishing a new version exists to control. `.strict()` is what keeps
-    // that true as fields are added.
-    expect(parse({ label_fr: "a", weight: 20 }).success).toBe(false);
-    expect(parse({ label_fr: "a", owner_tier: "CUSTOMS" }).success).toBe(false);
-    expect(parse({ label_fr: "a", is_target_lock: true }).success).toBe(false);
-    expect(parse({ label_fr: "a", min_duration_hours: 4 }).success).toBe(false);
   });
 });

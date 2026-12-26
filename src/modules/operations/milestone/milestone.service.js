@@ -25,18 +25,19 @@ const ownerRegistry = require("../../master/milestone_owner/milestone_owner.repo
 const events = require("./milestone.events");
 const fileEvents = require("../operations_file/operations_file.events");
 const { isTerminal, closedFile } = require("../operations_file/operations_file.rules");
-const { fileClosing } = require("@praxis/shared");
-const { computeDue, stageDays, shareOut, canAdvance, allotDocuments, CLOSES_WITH_FILE } = require("./milestone.rules");
+const { fileClosing, stageShares } = require("@praxis/shared");
+const { computeDue, stageDays, canAdvance, allotDocuments, CLOSES_WITH_FILE } = require("./milestone.rules");
 const { codeWords } = require("../../../utils/code-words");
 const cal = require("./milestone.calendar");
 const scheduler = require("./milestone.schedule");
+const returns = require("./milestone.returns");
+const { results: resultsOf, MOST_FILES } = require("./milestone.results");
 const { getSetting } = require("../../../shared/config/settings");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { atomically } = require("../../../shared/db/tx");
 const { assertServiceTypesOnLive } = require("../_shared/live-service-types");
 
-const MIN_STAGES = 3;
 const MAX_STAGES = 15;
 /** One file may need more than its service foresaw. A sea import opens with 14. */
 const MAX_FILE_STAGES = 40;
@@ -131,6 +132,12 @@ function toStageInput(calendar, row) {
   };
 }
 
+/** What each stage of a file says of an empty container coming back; most say nothing. */
+async function waysBack(client, { dossierId, stages, policy, calendar }) {
+  const facts = stages.some(returns.isReturn) ? await repo.returnFacts(client, dossierId) : null;
+  return (stage) => returns.wayBack(stage, { stages, facts, policy, isoDate, dayOf: (at) => dayOf(calendar, at) });
+}
+
 /* ── Owner codes ────────────────────────────────────────────────────────── */
 
 /**
@@ -163,102 +170,80 @@ async function assertOwnersExist(client, stages = []) {
 
 /* ── Templates ──────────────────────────────────────────────────────────── */
 
-/** Publish a NEW active version of a template for a service_type (supersedes older). */
-async function publishTemplate(client, { serviceTypeId, stages, actor = {} }) {
-  await assertServiceTypesOnLive(client);
-  if (!Array.isArray(stages) || stages.length < MIN_STAGES) {
-    throw new AppError("TOO_FEW_STAGES", `A chain needs at least ${MIN_STAGES} stages.`, 422);
-  }
-  // The DB trigger caps this too (0650), but failing here names the rule to the
-  // user instead of surfacing a check_violation from a trigger.
-  if (stages.length > MAX_STAGES) {
-    throw new AppError("TOO_MANY_STAGES", `A chain cannot have more than ${MAX_STAGES} stages.`, 422);
-  }
-  // Before the transaction: a bad owner code is the caller's mistake, and
-  // naming it costs nothing. Inside, it would roll back a half-written chain.
-  await assertOwnersExist(client, stages);
-  await client.query("BEGIN");
-  try {
-    const current = await repo.activeTemplate(client, serviceTypeId);
-    const days = stageDays(
-      stages,
-      current ? await repo.stages(client, current.milestone_template_id) : [],
-      await repo.usualDuration(client, serviceTypeId),
-    );
-    const version = await repo.nextVersion(client, serviceTypeId);
-    const tpl = await repo.insertTemplate(client, {
-      service_type_id: serviceTypeId, version, is_active: true,
-      published_by: await resolveActorId(client, actor.user_id), published_at: new Date().toISOString(),
-    });
-    for (let i = 0; i < stages.length; i += 1) {
-      const s = stages[i];
-      await repo.insertStage(client, {
-        milestone_template_id: tpl.milestone_template_id,
-        stage_seq: typeof s.stage_seq === "number" ? s.stage_seq : i + 1,
-        code: s.code, label_fr: s.label_fr, label_en: s.label_en || null,
-        default_offset_days: s.default_offset_days ?? days[i],
-        weight: s.weight || 0,
-        min_duration_hours: s.min_duration_hours || 0,
-        owner_tier: s.owner_tier || null,
-        is_anchor: !!s.is_anchor,
-        is_target_lock: !!s.is_target_lock,
-        is_client_visible: s.is_client_visible !== false,
-        is_clearance_start: !!s.is_clearance_start,
-        is_clearance_end: !!s.is_clearance_end,
-        is_optional: !!s.is_optional,
-        chain_segment: s.chain_segment || "MAIN",
-        cadence: s.cadence || null,
-        required_evidence_doc_type: s.required_evidence_doc_type || null,
-        auto_advance_on_event: s.auto_advance_on_event || null,
-      });
-    }
-    await repo.deactivateOthers(client, serviceTypeId, tpl.milestone_template_id);
-    await emitEvent(client, { eventTypeKey: events.TEMPLATE_PUBLISHED, moduleKey: events.MODULE, entityRef: "milestone_template:" + tpl.milestone_template_id, actorUserId: actor.user_id || null });
-    await audit(client, { actorUserId: actor.user_id || null, action: events.TEMPLATE_PUBLISHED, moduleKey: events.MODULE, entityRef: "milestone_template:" + tpl.milestone_template_id, after: tpl });
-    await client.query("COMMIT");
-    return getTemplate(client, tpl.milestone_template_id);
-  } catch (err) { await client.query("ROLLBACK"); throw err; }
-}
+/** Every save writes new stages, so the first one says which list a person is looking at. */
+const listKey = (stages) => (stages.length ? stages[0].stage_id : null);
+
+const words = (s) => ({ code: s.code, label_fr: s.label_fr, label_en: s.label_en || null, weight: Number(s.weight) });
 
 /**
- * Re-activate a superseded version (10708b) — the rollback the register could
- * never express.
+ * Save the stages a service opens its files with (owner, 26/12/2026: "we just go
+ * and edit and it edits"). There is no version to publish.
  *
- * Publishing a new version deactivates the old one; until now the only way
- * back was to publish ANOTHER new version, which bumps the version counter
- * and leaves a "v4" that is byte-identical to v2 — a lie in the ledger. This
- * instead re-activates the existing version and deactivates whatever is
- * currently active, so the register stays an honest history.
+ * The list that shipped stays as it was, so a company can always go back to it: the
+ * first change gives the service its own list, and every later one changes that.
+ * Files already open keep their stages. A corrected name reaches them, except where
+ * somebody renamed the stage on the file itself.
  *
- * Already active is idempotent (the button can be pressed twice), and
- * existing dossiers are untouched either way: a dossier keeps the chain it
- * was stamped with, so a rollback only changes what FUTURE dossiers open
- * with.
+ * @param {string|null} [seen] the first stage of the list the person had on screen:
+ *   when somebody else saved meanwhile, they are told rather than overwriting it.
  */
-async function activateTemplate(client, { id, actor = {} }) {
+async function saveStages(client, { serviceTypeId, stages, seen, actor = {} }) {
   await assertServiceTypesOnLive(client);
-  const before = await repo.getTemplate(client, id);
-  if (!before) return null;
-  if (before.is_active) return getTemplate(client, id);
+  if (!Array.isArray(stages) || !stages.length) throw new AppError("NO_STAGES", "A service keeps at least one stage.", 422);
+  // The DB trigger caps this too (0650), but failing here names the rule.
+  if (stages.length > MAX_STAGES) throw new AppError("TOO_MANY_STAGES", `A service can have ${MAX_STAGES} stages at most.`, 422);
+  await assertOwnersExist(client, stages);
+  const next = stageShares.balance(stages);
 
-  await client.query("BEGIN");
-  try {
-    await repo.updateTemplate(client, id, { is_active: true });
-    await repo.deactivateOthers(client, before.service_type_id, id);
-    const row = await repo.getTemplate(client, id);
-    await emitEvent(client, {
-      eventTypeKey: events.TEMPLATE_ACTIVATED, moduleKey: events.MODULE,
-      entityRef: "milestone_template:" + id, actorUserId: actor.user_id || null,
-      payload: { service_type_id: before.service_type_id, version: before.version },
-    });
+  return atomically(client, async () => {
+    if (!(await repo.lockService(client, serviceTypeId))) throw new AppError("NOT_FOUND", "Service type not found", 404);
+    const current = await repo.activeTemplate(client, serviceTypeId);
+    const before = current ? await repo.stages(client, current.milestone_template_id) : [];
+    if (seen !== undefined && seen !== listKey(before)) {
+      throw new AppError("STAGES_CHANGED", "Somebody else changed these stages a moment ago. Look at them again, then make your change.", 409);
+    }
+
+    const saved = { published_by: await resolveActorId(client, actor.user_id), published_at: new Date().toISOString() };
+    let list = current;
+    if (current && !current.is_system) await repo.updateTemplate(client, current.milestone_template_id, saved);
+    else {
+      list = await repo.insertTemplate(client, { service_type_id: serviceTypeId, version: await repo.nextVersion(client, serviceTypeId), is_active: true, ...saved });
+      await repo.deactivateOthers(client, serviceTypeId, list.milestone_template_id);
+    }
+    const days = stageDays(next, before, await repo.usualDuration(client, serviceTypeId));
+    await repo.replaceStages(client, list.milestone_template_id, next.map((s, i) => ({
+      stage_seq: i + 1,
+      code: s.code, label_fr: s.label_fr, label_en: s.label_en || null,
+      default_offset_days: s.default_offset_days ?? days[i],
+      weight: s.weight,
+      owner_tier: s.owner_tier || null,
+      is_anchor: !!s.is_anchor,
+      is_target_lock: !!s.is_target_lock,
+      is_client_visible: s.is_client_visible !== false,
+      is_clearance_start: !!s.is_clearance_start,
+      is_clearance_end: !!s.is_clearance_end,
+      is_optional: !!s.is_optional,
+      chain_segment: s.chain_segment || "MAIN",
+      cadence: s.cadence || null,
+      required_evidence_doc_type: s.required_evidence_doc_type || null,
+      auto_advance_on_event: s.auto_advance_on_event || null,
+    })));
+
+    let renamed = 0;
+    for (const s of next) {
+      const was = before.find((b) => b.code === s.code);
+      if (was && (was.label_fr !== s.label_fr || (was.label_en || null) !== (s.label_en || null))) {
+        renamed += await repo.renameOpenInstances(client, { serviceTypeId, code: s.code, was, now: s });
+      }
+    }
+    const after = await repo.stages(client, list.milestone_template_id);
     await audit(client, {
-      actorUserId: actor.user_id || null, action: events.TEMPLATE_ACTIVATED,
-      moduleKey: events.MODULE, entityRef: "milestone_template:" + id,
-      before: { is_active: before.is_active }, after: { is_active: true },
+      actorUserId: actor.user_id || null, action: events.SERVICE_STAGES_SAVED, moduleKey: events.MODULE,
+      entityRef: "service_type:" + serviceTypeId,
+      before: { stages: before.map(words) }, after: { stages: after.map(words), open_files_renamed: renamed },
     });
-    await client.query("COMMIT");
-    return row;
-  } catch (err) { await client.query("ROLLBACK"); throw err; }
+    return { ...list, ...saved, stages: after, open_files_renamed: renamed };
+  });
 }
 
 /* ── Instantiation ──────────────────────────────────────────────────────── */
@@ -294,7 +279,7 @@ async function dropUnstartedChain(client, { dossierId }) {
 async function instantiate(client, { dossierId, serviceTypeId, baseDate, actor = {} }) {
   if ((await repo.existingInstances(client, dossierId)) > 0) throw new AppError("ALREADY_INSTANTIATED", "This operations file already has milestones", 409);
   const tpl = await repo.activeTemplate(client, serviceTypeId);
-  if (!tpl) throw new AppError("NO_TEMPLATE", "No active milestone template for this service type", 422);
+  if (!tpl) throw new AppError("NO_TEMPLATE", "This service has no stages yet. Add them first.", 422);
   const stageRows = await repo.stages(client, tpl.milestone_template_id);
 
   const ctx = await repo.scheduleContext(client, dossierId);
@@ -304,6 +289,7 @@ async function instantiate(client, { dossierId, serviceTypeId, baseDate, actor =
   // From the moment the file was opened, not that morning: a file opened in the
   // evening had its first milestone due that same day, and was born late.
   const openedAt = baseDate ? new Date(`${baseDate}T08:00:00Z`) : openedAtOf(ctx);
+  const wayBack = await waysBack(client, { dossierId, stages: stageRows, policy, calendar });
 
   const planned = scheduler.computeSchedule({
     stages: stageRows.map((s) => ({
@@ -318,6 +304,7 @@ async function instantiate(client, { dossierId, serviceTypeId, baseDate, actor =
       segment: s.chain_segment || "MAIN",
       cadence: s.cadence || null,
       status: "PENDING",
+      wayBack: wayBack(s),
     })),
     now: new Date(),
     openedAt,
@@ -390,7 +377,7 @@ async function instantiate(client, { dossierId, serviceTypeId, baseDate, actor =
  */
 async function applyToOpenFiles(client, { serviceTypeId, actor = {} }) {
   const tpl = await repo.activeTemplate(client, serviceTypeId);
-  if (!tpl) throw new AppError("NO_TEMPLATE", "This service type has no published milestone chain yet", 422);
+  if (!tpl) throw new AppError("NO_TEMPLATE", "This service has no stages yet. Add them first.", 422);
   const files = await repo.filesWithoutChain(client, serviceTypeId);
   let applied = 0;
   const failed = [];
@@ -429,8 +416,10 @@ async function recalculate(client, { dossierId, trigger = "SCAN", replan = null,
   const calendar = await resolveCalendar(client, ctx && ctx.entity_id);
   const policy = await resolvePolicy(client, ctx && ctx.service_type_id);
 
+  const wayBack = await waysBack(client, { dossierId, stages: rows, policy, calendar });
+
   const result = scheduler.computeSchedule({
-    stages: rows.map((r) => toStageInput(calendar, r)),
+    stages: rows.map((r) => ({ ...toStageInput(calendar, r), wayBack: wayBack(r) })),
     now: new Date(),
     openedAt: openedAtOf(ctx),
     ...resolveTarget(ctx, calendar),
@@ -737,7 +726,7 @@ async function reshare(client, stages, points) {
   if (points < stages.length) {
     throw new AppError("SHARE_TOO_LARGE", `This share leaves nothing for the other stages. It can be ${100 - stages.length} % at most.`, 422, { weight: ["too large"] });
   }
-  const shares = shareOut(stages.map((s) => Number(s.weight)), points);
+  const shares = stageShares.shareOut(stages.map((s) => Number(s.weight)), points);
   for (const [i, s] of stages.entries()) {
     if (Number(s.weight) !== shares[i]) await repo.updateInstance(client, s.milestone_instance_id, { weight: shares[i] });
   }
@@ -917,64 +906,6 @@ async function putStageBack(client, { instanceId, actor = {} }) {
 
 const takenOff = (client, dossierId) => repo.takenOff(client, dossierId);
 
-/**
- * Correct a stage's WORDING on a published version, in place.
- *
- * Meeting 7, 01:35:55 and 01:55:13. Until now the only way to fix "visibility"
- * (for "feasibility") was to publish a whole new version of the chain, which
- * bumps the version counter and leaves a v4 that differs from v3 by one letter —
- * the same dishonest ledger `activateTemplate` was written to avoid.
- *
- * WHAT MOVES AND WHAT DOES NOT. Labels only, enforced by the validator's
- * `.strict()` and by this function reading nothing else off the body. A weight,
- * an owner or the stage list changes the SCHEDULE, and a dossier was stamped with
- * the stages it opened under; changing those under a file in flight is what
- * publishing a version exists to prevent. Wording carries no schedule.
- *
- * It PROPAGATES to the open instances stamped from this stage (repo
- * .renameOpenInstances), because the typo is on their screen too and a correction
- * that only reaches future files is not a correction. DONE stages keep the label
- * they were signed off under — that is the record of what was completed.
- */
-async function renameStage(client, { stageId, labelFr, labelEn, actor = {} }) {
-  await assertServiceTypesOnLive(client);
-  const before = await repo.stageWithTemplate(client, stageId);
-  if (!before) throw new AppError("NOT_FOUND", "Milestone stage not found", 404);
-
-  const fields = {};
-  if (labelFr !== undefined) fields.label_fr = String(labelFr).trim();
-  if (labelEn !== undefined) fields.label_en = labelEn === null ? null : String(labelEn).trim() || null;
-  if (fields.label_fr === "") {
-    throw new AppError("VALIDATION_ERROR", "Every stage needs a French name.", 422, { label_fr: ["required"] });
-  }
-
-  return atomically(client, async () => {
-    const row = await repo.updateStage(client, stageId, fields);
-    // Only the ACTIVE version's stages are on an open file's screen. A
-    // superseded version's wording is history, and rewriting the instances of a
-    // chain that is no longer published would reach files stamped from a
-    // DIFFERENT version that happens to share the code.
-    const propagated = before.is_active
-      ? await repo.renameOpenInstances(client, {
-        serviceTypeId: before.service_type_id,
-        code: before.code,
-        labelFr: fields.label_fr,
-        labelEn: fields.label_en,
-      })
-      : 0;
-    await audit(client, {
-      actorUserId: actor.user_id || null,
-      action: events.STAGE_RENAMED,
-      moduleKey: events.MODULE,
-      entityRef: "milestone_template_stage:" + stageId,
-      before: { label_fr: before.label_fr, label_en: before.label_en || null },
-      after: { label_fr: row.label_fr, label_en: row.label_en || null, open_instances_updated: propagated },
-    });
-    return { ...row, open_instances_updated: propagated, template_is_active: !!before.is_active };
-  });
-}
-
-const getTemplate = (client, id) => repo.getTemplate(client, id);
 const listTemplates = (client, q) => repo.listTemplates(client, q);
 const listByDossier = (client, dossierId) => repo.listByDossier(client, dossierId);
 
@@ -994,12 +925,16 @@ async function chain(client, dossierId) {
   ]);
   const held = allotDocuments(stages, documents);
   const byCode = new Map(types.map((t) => [t.code, t]));
+  const wayBack = stages.some(returns.isReturn)
+    ? await waysBack(client, { dossierId, stages, policy: scheduler.DEFAULT_POLICY, calendar: await resolveCalendar(client, file && file.entity_id) })
+    : () => null;
   return stages.map((s) => {
     const wanted = s.required_evidence_doc_type;
     const type = byCode.get(wanted);
     return {
       ...s,
       is_promised: !!s.is_target_lock && !!(file && file.promised_delivery_date),
+      way_back: backOf(wayBack(s)),
       required_document: wanted
         ? { code: wanted, ref_id: type ? type.ref_id : null, name_en: type ? type.name_en : null, name_fr: type ? type.name_fr : null }
         : null,
@@ -1007,6 +942,9 @@ async function chain(client, dossierId) {
     };
   });
 }
+
+/** What the screen says of an empty container: its days, since when, and the last one that is free. */
+const backOf = (way) => way && { days: way.days, left_on: way.leftOn, abroad: way.abroad, last_free_day: returns.lastFreeDay(way) };
 
 /** The documents somebody may give a milestone: every one that counts on its file, newest first. */
 const listDocuments = async (client, dossierId) => (await repo.fileDocuments(client, dossierId)).reverse();
@@ -1020,6 +958,22 @@ async function attribution(client, q = {}) {
   ]);
   return { by_tier: byTier, by_stage: byStage };
 }
+
+/** Promised against delivered, and the time each stage takes. `capped`: older files of the period were left out. */
+async function results(client, { from: since = null } = {}) {
+  const from = cal.toIsoDate(since);
+  const found = await repo.resultFiles(client, { from, limit: MOST_FILES + 1 });
+  const files = found.slice(0, MOST_FILES);
+  const stagesOf = new Map();
+  for (const s of files.length ? await repo.resultStages(client, files.map((f) => f.dossier_id)) : []) {
+    if (!stagesOf.has(s.dossier_id)) stagesOf.set(s.dossier_id, []);
+    stagesOf.get(s.dossier_id).push(s);
+  }
+  const calendars = new Map();
+  for (const id of new Set(files.map((f) => f.entity_id))) calendars.set(id, await resolveCalendar(client, id));
+  return { ...resultsOf(files, stagesOf, { from, calendarOf: (f) => calendars.get(f.entity_id) }), capped: found.length > MOST_FILES };
+}
+
 /**
  * Replace the published assumptions for a service type.
  *
@@ -1101,6 +1055,36 @@ async function saveNote(client, { instanceId, note, showToClient = false, actor 
     await audit(client, {
       actorUserId: actor.user_id || null, action: events.NOTE_SAVED, moduleKey: events.MODULE,
       entityRef: "milestone_instance:" + instanceId, before: said(before), after: said(row),
+    });
+    return row;
+  });
+}
+
+/**
+ * The days agreed with the shipping line for an empty container, on one file.
+ *
+ * The number is the file's own (details_json.free_time_empty_days), the one the
+ * extra charge simulator counts detention with. It counts from the day the container
+ * left the port: the one given here, else the one on the file's containers, else the
+ * day the terminal exit was completed. With
+ * no days the file goes back to having no last free day.
+ */
+async function saveFreeDays(client, { instanceId, days = null, leftOn, actor = {} }) {
+  return atomically(client, async () => {
+    const before = await openStage(client, instanceId);
+    if (!returns.isReturn(before)) {
+      throw new AppError("NOT_A_CONTAINER_RETURN", "Only the stage where the empty container comes back has days agreed with the shipping line.", 422);
+    }
+    const { dossier_id: dossierId } = before;
+    const had = await repo.returnFacts(client, dossierId);
+    await repo.setFreeDays(client, dossierId, days);
+    if (leftOn !== undefined) await repo.updateInstance(client, instanceId, { free_from: leftOn });
+    await recalculate(client, { dossierId, trigger: "MANUAL", replan: "SHARES", actor });
+    const said = (r, n) => ({ free_days: n ?? null, free_from: isoDate(r.free_from) });
+    const row = await repo.getInstance(client, instanceId);
+    await audit(client, {
+      actorUserId: actor.user_id || null, action: events.FREE_DAYS_SAVED, moduleKey: events.MODULE,
+      entityRef: "dossier:" + dossierId, before: said(before, had && had.free_days), after: said(row, days),
     });
     return row;
   });
@@ -1312,9 +1296,9 @@ const alertRoles = (client) => repo.rolesWithPeople(client);
 
 module.exports = {
   alertRoles,
-  publishTemplate, activateTemplate, instantiate, dropUnstartedChain, applyToOpenFiles, advance, completeWithFile, addDocument, reopen, addStage, saveNote, moveStage, editStage, takeStageOff, putStageBack, takenOff, renameStage, recalculate, updatePublicDetails,
+  saveStages, instantiate, dropUnstartedChain, applyToOpenFiles, advance, completeWithFile, addDocument, reopen, addStage, saveNote, saveFreeDays, moveStage, editStage, takeStageOff, putStageBack, takenOff, recalculate, updatePublicDetails,
   commitment, changeCommittedDate, moveCommitment,
-  getTemplate, listTemplates, listByDossier, chain, listDocuments, listAssumptions, listSystemDefault, saveAssumptions, attribution,
+  listTemplates, listByDossier, chain, listDocuments, listAssumptions, listSystemDefault, saveAssumptions, attribution, results,
   resolveTarget, resolveCalendar, resolvePolicy,
-  MIN_STAGES, MAX_STAGES,
+  MAX_STAGES,
 };

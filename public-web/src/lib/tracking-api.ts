@@ -26,6 +26,8 @@ export type PublicMilestone = {
   public_state: "COMPLETED" | "CURRENT" | "UPCOMING";
   is_complete: boolean;
   is_current: boolean;
+  is_delivery: boolean;
+  /** The delivery date somebody entered on the file: on that stage only, while it is to come. */
   due_date: string | null;
   completed_at: string | null;
   location: string | null;

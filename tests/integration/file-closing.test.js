@@ -80,7 +80,7 @@ d("closing a file follows its milestones (15758)", () => {
       "INSERT INTO service_type (key, name_fr, name_en, captures_containers) VALUES ($1, 'Essai', 'Trial', false) RETURNING service_type_id", [`CLOSE_${tag}`],
     )).service_type_id;
     const step = (code, extra = {}) => ({ code, label_fr: code, label_en: code, weight: 25, ...extra });
-    await milestones.publishTemplate(c, {
+    await milestones.saveStages(c, {
       serviceTypeId: serviceId,
       stages: [
         step("PRE_ALERT"),

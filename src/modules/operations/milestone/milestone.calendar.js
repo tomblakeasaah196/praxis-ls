@@ -316,5 +316,6 @@ module.exports = {
   fromLocal,
   localDate,
   dueBy,
+  toIsoDate,
   offsetMinutes,
 };

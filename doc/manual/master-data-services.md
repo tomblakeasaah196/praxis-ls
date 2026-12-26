@@ -25,7 +25,7 @@ your administrator can change them in [Control · Roles](/control/roles).
 | Super Admin | See, add, change, archive | See, add, change, deactivate | See, set, import, keep the carriers |
 | Accountant | See | See, add, change, deactivate | See, set, import, keep the carriers |
 | Finance | See | See, add, change | See, set, import, keep the carriers |
-| Operations | See, and publish a milestone chain | See | See |
+| Operations | See, and change the milestones | See | See |
 | Sales, Management and the other roles | See | See | See |
 | CEO | Everything | Everything | Everything |
 
@@ -33,9 +33,8 @@ A button you cannot use is not drawn. Someone who can only see a register finds 
 with no **New Service Type**, **New Item**, **Edit** or **Import**, and a rate cell shows its figure
 without opening anything.
 
-The milestone chain on a service type belongs to Operations: publishing a new version is the milestone
-grant, not the service type one, so an operations lead keeps the chains without changing the services
-themselves.
+The milestones of a service belong to Operations: changing them is the milestone grant, not the service type
+one, so an operations lead keeps the stages without changing the services themselves.
 
 ## Service Types {#mds-service-types screen=/master/service-types}
 
@@ -58,12 +57,11 @@ practice file asks for exactly what a real file asks for ([LIVE and TEST](#gs-li
 The pills beside the name say whether the service is **Active** or archived, whether it is a **System**
 service that shipped with the product, and its territory, such as **International Import**.
 
-The readiness line says what a service has: an active milestone chain, at least one dictionary line, a
-first file, a first final invoice. A service with no chain shows **No milestone template** instead, with
-**Publish First Template** for whoever may publish one. Once the chain exists, it reads **Ready** and ticks
-the rest as they come.
+The readiness line says what a service has: milestones, at least one dictionary line, a first file, a first
+final invoice. A service with no stages shows **No Milestones** instead, with **Add the Stages** for whoever
+may add them. Once they exist, it reads **Ready** and ticks the rest as they come.
 
-The figures under it are the service's files (and how many are still live), its milestone chain, the
+The figures under it are the service's files (and how many are still live), its number of stages, the
 dictionary lines it is sold with and what it has billed, in your company's base currency. Press a figure to open the tab behind it.
 
 A search moves the page to the first service it finds. A link to a service from anywhere else, such as
@@ -91,9 +89,8 @@ press back to return to the list.
 
 3. Press **Save**.
 
-A new service has no milestone chain and no dictionary lines yet, so its readiness line says **No milestone
-template**.
-Give it both before the first file is opened ([Publish a Milestone Chain](#mds-st-chain),
+A new service has no stages and no dictionary lines yet, so its readiness line says **No Milestones**.
+Give it both before the first file is opened ([Change the Milestones of a Service](#mds-st-chain),
 [The Dictionary Tab](#mds-st-dictionary)).
 
 ### Change, Archive or Restore a Service Type {#mds-st-edit needs="MOD-79 edit"}
@@ -126,20 +123,18 @@ still rename it.
 
 ## The Milestones Tab {#mds-st-milestones screen=/master/service-types?tab=Milestones}
 
-The Milestones tab shows the chain of stages every new file of this service starts with: each stage's
-code, its names in French and English, its weight in the file's progress, who owns it and how many days
-after the file opens it is due.
+The Milestones tab shows the stages every new file of this service starts with, in order: each one's name, its
+share of the time, about how many days that makes and who owns it.
 
-![A service's milestone chain](shot:mds-st-milestones)
+![The milestones of a service](shot:mds-st-milestones)
 
 | Part | What it shows |
 |---|---|
-| The stages | The chain of the live version, in order |
-| **Publish New Version** | Opens the chain editor ([Publish a Milestone Chain](#mds-st-chain)) |
+| The stages | What the next file starts with |
+| **Edit** and the three dots | Change a stage, move it, add one beside it or take it off ([Change the Milestones of a Service](#mds-st-chain)) |
 | **Scheduling Policy** | This service's own policy: what happens to the dates when a stage finishes early or late, and how soon before its date a stage shows as **Due Soon** |
-| **Open in Milestones** | Opens the same chain on [Operations · Milestones](/operations/milestones) |
 
-In LIVE, a stage's names can be corrected in place: press the name, type, and press `Enter`.
+The same list is on [Operations · Milestones](/operations/milestones), in **Every Service**.
 
 On a file, each stage says where it stands:
 
@@ -176,25 +171,21 @@ once. Work completed in the meantime is not mentioned.
 Each person chooses whether these messages also come by email: the row is **Files & Deadlines** in
 [Choose How Notifications Reach You](#ws-notifications-preferences).
 
-### Publish a Milestone Chain {#mds-st-chain needs="MOD-31 create"}
+### Change the Milestones of a Service {#mds-st-chain needs="MOD-31 create"}
 
 1. In LIVE, open the service's **Milestones** tab.
-2. Press **Publish New Version**. The editor opens on the live chain.
-   ![The milestone chain editor](shot:mds-st-chain)
-3. Change the stages: their names, their weight, their owner, their order (the arrows), or **Remove** one.
-   Press **Show details for** a stage for its minimum duration, its segment, the document it asks for and
-   what completes it by itself.
-4. To start again from the chain that shipped with the product, press **Restore the Default** and confirm.
-5. Press **Publish New Version**.
+2. Press **Edit** on a stage, change it and press **Save Changes**. The three dots beside it move it, add a
+   stage before or after it, or take it off.
+   ![Changing a stage of a service](shot:mds-st-chain)
 
-A chain has between 3 and 15 stages, and the weights of each segment add up to 100. Files already open
-keep the stages they were given; the new version is what the next file starts with. **Milestone Owners…**
-keeps the list of owners a stage can have, such as Customs or the shipping line.
+There is nothing to publish: each change is saved at once, and the next file starts with it. Files already open
+keep the stages they were given. The shares always add up to 100 %, because the other stages adapt. The whole
+window, with its rules, is explained in [The Stages of a Service](#ms-services).
 
-A stage's segment is the part of the chain it belongs to. Most services have one, **Main**. Two kinds of
-service have several, because they do not end on a delivery date:
+A service has between 1 and 15 stages. Most have one list, **Main**. Two kinds of service have several parts,
+because they do not end on a delivery date:
 
-| Service | Its segments | When its stages are due |
+| Service | Its parts | When its stages are due |
 |---|---|---|
 | Warehousing | **Inbound**, **Steady (Cadence)**, **Outbound** | Inbound counts from the opening of the file. Outbound has no dates until the release order is completed, then counts from it |
 | An agreement counted in months, such as business representation | **Mandate**, **Steady (Cadence)**, **Renewal** | Mandate counts from the opening of the file. Renewal is decided the day the agreement ends |
@@ -202,32 +193,19 @@ service have several, because they do not end on a delivery date:
 **Steady (Cadence)** stages repeat every day, week, month, quarter or year, so they have no date and are
 never late.
 
-Two of a stage's details decide how a file moves:
-
-| Detail | What it does |
-|---|---|
-| **Required Document** | The stage is completed with this document, or with a reason why there is none. A document of this type already on the file is used by itself |
-| **Completed Automatically When** | What completes the stage by itself: a customs declaration recorded, a delivery note issued, all the goods delivered, the final invoice issued, or the file completed. **Never: somebody completes it** leaves it to a person |
-
 A stage completed when the file is completed cannot be completed by hand: it closes with the file.
 
-If files of this service were opened before it had any chain, the page offers to give them this one:
-press the button that ends **Open Files Without a Chain**, which counts them, and confirm. Completed and cancelled files are left
-alone, and a file that already has a chain is not touched.
+If files of this service were opened before it had any stages, the page says how many. Press **Give the
+Milestones** and confirm. Completed and cancelled files are left alone, and a file that already has milestones
+is not touched.
 
 #### Messages You May See
 
 | Message | What it means | What to do |
 |---|---|---|
-| A chain needs at least 3 stages. | The chain is too short | Add a stage |
-| A chain cannot have more than 15 stages. | The chain is too long | Remove a stage |
-| The segment must be one of MAIN, INBOUND, MANDATE, STEADY, OUTBOUND, RENEWAL | A stage's segment is not one of these | Pick a segment from the list |
-| Every stage needs a French name. | A stage has no French name | Type its French name |
-| This service type has no published milestone chain yet | You pressed Apply before any chain was published | Publish a chain first |
-| Service types are the same in Live and Test, and are changed in Live. Switch to Live to make changes. | You are in TEST, where a chain can only be read | Switch to LIVE and publish it there: TEST follows by itself |
-
-[Watch: a service's milestone chain](video:mds1-services-costs-rates@01:18)
-[Watch: the milestone chain editor](video:mds1-services-costs-rates@01:31)
+| A service keeps at least one stage. | You tried to take off the last one | Add another stage first |
+| This service has no stages yet. Add them first. | You pressed **Give the Milestones** and somebody has just taken the stages off | Add the stages, then press it again |
+| Service types are the same in Live and Test, and are changed in Live. Switch to Live to make changes. | You are in TEST, where the stages can only be read | Switch to LIVE and change them there: TEST follows by itself |
 
 ## The Details Tab {#mds-st-details screen=/master/service-types?tab=Details}
 
@@ -590,8 +568,8 @@ do:
   - click: button "Milestones"
   - wait: 800
 marks:
-  1: button "Publish New Version" | Publish a new version of the chain
-  2: button "Open in Milestones" | The same chain in Operations
+  1: button "Edit Vessel arrived (ATA)" | Change this stage
+  2: button "More for Vessel arrived (ATA)" | Move it, add one beside it, or take it off
 ```
 
 ```shot mds-st-late
@@ -619,12 +597,12 @@ do:
   - wait: 1500
   - click: button "Milestones"
   - wait: 800
-  - click: button "Publish New Version"
+  - click: button "Edit Vessel arrived (ATA)"
   - wait: dialog
 crop: modal
 marks:
-  1: button "Milestone Owners…" | Who a stage can belong to
-  2: button "Remove PRE_ALERT" | Take a stage off the chain
+  1: label "Share of the Time (%)" | The other stages adapt to it
+  2: button "Save Changes" | The next file starts with it
 ```
 
 ```shot mds-st-dictionary
