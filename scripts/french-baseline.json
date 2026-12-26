@@ -1538,9 +1538,6 @@
   "Full legal name",
   "Registration kind"
  ],
- "packages/shared/schemas/quote-request.js": [
-  "Add at least one document — a commercial invoice is best."
- ],
  "packages/shared/schemas/search.js": [
   "Record types are comma-separated keys."
  ],
@@ -2269,7 +2266,6 @@
   "No such invoice for this client",
   "No such onboarding step for this client",
   "No such shipment for this client",
-  "Say where the goods go",
   "The end date has already passed. Choose a later one.",
   "portal must be CLIENT or AUDITOR"
  ],
