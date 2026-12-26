@@ -79,7 +79,7 @@ beforeEach(() => {
   };
   jest.spyOn(repo, "lockTO").mockImplementation(async () => ({ ...row }));
   jest.spyOn(repo, "getFull").mockImplementation(async () => ({ ...row }));
-  jest.spyOn(repo, "listLines").mockResolvedValue([]);
+  jest.spyOn(repo, "listLines").mockResolvedValue([{ label: "Pump parts", packages: 1 }]);
   jest.spyOn(repo, "update").mockImplementation(async (_c, _id, patch) => {
     if (patch.status === "ISSUED") mockSteps.push("numbered");
     row = { ...row, ...patch };

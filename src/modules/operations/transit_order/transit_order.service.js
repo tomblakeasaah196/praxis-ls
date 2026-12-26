@@ -70,6 +70,7 @@ const shipmentRules = require("../shipment_details/shipment_details.rules");
 const files = require("../operations_file/operations_file.service");
 const { assertOpenFile } = require("../operations_file/operations_file.rules");
 const currency = require("../../master/currency/currency.service");
+const { timezoneOf, zonedWallClockToUtc } = require("../../dashboard/workspace/workspace.time");
 const { filePaper } = require("@praxis/shared");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { atomically } = require("../../../shared/db/tx");
@@ -112,7 +113,7 @@ const approval = paperApproval({
   lock: (client, id) => repo.lockTO(client, id),
   update: (client, id, fields) => repo.update(client, id, fields),
   read: (client, id) => get(client, id),
-  ready: (_client, row) => rules.assertCanIssue(row),
+  ready: async (client, row) => rules.assertCanIssue(row, await repo.listLines(client, row.transit_order_id)),
   // What the chain's thresholds read. A currency with no rate on file has no
   // amount in XAF, and then every step of the chain applies.
   amount: (row) => rules.computeValues(row).declared_value_xaf,
@@ -253,7 +254,11 @@ async function get(client, id, { lang = "en" } = {}) {
     // What the UI may offer, decided by the same table the service enforces —
     // so a button can never exist for a transition the API would refuse.
     allowed_transitions: filePaper.transitionsOf(to, rules.NEXT[to.status]),
-    issue_blockers: to.status === "DRAFT" ? rules.issueBlockers(to) : [],
+    issue_blockers: to.status === "DRAFT" ? rules.issueBlockers(to, lines) : [],
+    // Whether anybody is asked when it is sent for approval, so the question
+    // before it says what will happen.
+    approval_chain: to.status === "DRAFT" && !["PENDING", "APPROVED"].includes(to.approval_state)
+      ? await approval.asksSomebody(client, to) : null,
   };
 }
 
@@ -409,18 +414,18 @@ async function create(client, {
   return get(client, id);
 }
 
-/** Change a draft. An approved order is locked: `unlock` opens it again. */
-async function update(client, { id, patch = {}, lines = null, actor = {} }) {
+/**
+ * Change a draft. An approved order is locked: `unlockReason` opens it again in
+ * the same move, so it is opened by the correction and not by the wish to make
+ * one. Whoever closes the form without saving has changed nothing.
+ */
+async function update(client, { id, patch = {}, lines = null, unlockReason = null, actor = {} }) {
   await atomically(client, async () => {
+    if (unlockReason) await approval.open(client, { id, reason: unlockReason, actor });
     const before = await held(client, id);
     approval.assertUnlocked(before);
     rules.assertEditable(before);
 
-    // The file it ends up on, when the change moves it.
-    await approval.assertFileOpen(client, patch.dossier_id !== undefined ? patch.dossier_id : before.dossier_id);
-    if (patch.dossier_id && patch.dossier_id !== before.dossier_id) {
-      await assertOnlyOrder(client, { dossierId: patch.dossier_id, except: id });
-    }
     // `entity_id: null` is "From the file" on an edit: the same default create
     // applies to a blank, looked up again. Before this a blank was dropped, so
     // switching back to "From the file" kept whatever entity was picked earlier.
@@ -429,6 +434,13 @@ async function update(client, { id, patch = {}, lines = null, actor = {} }) {
       const dossierId = patch.dossier_id !== undefined ? patch.dossier_id : before.dossier_id;
       const brief = dossierId ? await repo.dossierBrief(client, dossierId) : null;
       patch = { ...patch, entity_id: brief ? brief.entity_id || null : null };
+    }
+    rules.assertSameFile(before, patch);
+
+    // The file it ends up on, when the change moves it.
+    await approval.assertFileOpen(client, patch.dossier_id !== undefined ? patch.dossier_id : before.dossier_id);
+    if (patch.dossier_id && patch.dossier_id !== before.dossier_id) {
+      await assertOnlyOrder(client, { dossierId: patch.dossier_id, except: id });
     }
 
     const fields = {};
@@ -485,7 +497,7 @@ async function issue(client, { id, date = null, actor = {} }) {
     const before = await held(client, id);
     rules.assertTransition(before.status, "ISSUED");
     await approval.assertFileOpen(client, before.dossier_id);
-    rules.assertCanIssue(before);
+    rules.assertCanIssue(before, await repo.listLines(client, id));
     approval.assertApproved(before);
     const number = before.ot_number || (await numbering.allocate(client, {
       moduleKey: events.MODULE, entityId: before.entity_id, date: date || null,
@@ -518,7 +530,24 @@ async function issue(client, { id, date = null, actor = {} }) {
   return get(client, id);
 }
 
-/** ISSUED → SIGNED. The scan is the point; a status without one proves nothing. */
+/**
+ * When the client signed on paper, from the day somebody read on it. Today is
+ * now; an earlier day is its noon, so that it reads as that day everywhere.
+ */
+async function signedOnPaperAt(client, day, issuedAt) {
+  const now = new Date();
+  if (!day) return now.toISOString();
+  const timeZone = await timezoneOf(client);
+  const dayOf = (at) => new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(at));
+  const thisDay = dayOf(now);
+  rules.assertSignedOn(day, { today: thisDay, issued: issuedAt ? dayOf(issuedAt) : null });
+  if (day === thisDay) return now.toISOString();
+  const [year, month, date] = day.split("-").map(Number);
+  return new Date(zonedWallClockToUtc({ year, month, day: date, hour: 12 }, timeZone)).toISOString();
+}
+
+/** ISSUED → SIGNED. The scan is the point; a status without one proves nothing.
+ *  `signedAt` is the day the client signed, `YYYY-MM-DD`; today when nobody says. */
 async function sign(client, { id, signatureVaultId = null, signedByName = null, signedAt = null, actor = {} }) {
   await atomically(client, async () => {
     const before = await held(client, id);
@@ -530,7 +559,7 @@ async function sign(client, { id, signatureVaultId = null, signedByName = null, 
       status: "SIGNED",
       signature_vault_id: signatureVaultId || before.signature_vault_id,
       signed_by_name: signedByName || before.signed_by_name,
-      signed_at: signedAt || new Date().toISOString(),
+      signed_at: await signedOnPaperAt(client, signedAt, before.issued_at),
     });
     await emitEvent(client, {
       eventTypeKey: events.SIGNED, moduleKey: events.MODULE, entityRef: ref(id),

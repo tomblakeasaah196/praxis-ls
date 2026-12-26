@@ -157,12 +157,18 @@ d("a transit order is approved, numbered and signed in one move", () => {
     expect(notifications.notify).toHaveBeenCalledTimes(1);
     expect(notifications.notify.mock.calls[0][1]).toMatchObject({ userId: person.ops.user_id, eventTypeKey: "transit_order.refused" });
 
-    // Opened again: same number, no approval, and our first signature is replaced.
+    // Locked. The correction opens it, or it stays as it is: one that is refused leaves our signature on it.
+    const correct = (patch, more = {}) => orders.update(c, { id, patch, unlockReason: "The declared value is wrong", actor: person.ops, ...more });
     await expect(orders.update(c, { id, patch: { declared_value: 900 }, actor: person.ops })).rejects.toMatchObject({ code: "LOCKED" });
-    expect(await orders.unlock(c, { id, reason: "The declared value is wrong", actor: person.ops })).toMatchObject({
+    await expect(correct({ dossier_id: await file(), declared_value: 900 })).rejects.toMatchObject({ code: "LOCKED", details: { fields: ["dossier_id"] } });
+    const untouched = await orders.get(c, id);
+    expect(untouched).toMatchObject({ status: "ISSUED", ref: number, dossier_id: order.dossier_id, unlocked_at: null, our_signature: { name: `Boss ${tag}` } });
+    expect(Number(untouched.declared_value)).toBe(1000);
+
+    // Opened again: same number, no approval, and our first signature is replaced.
+    expect(await correct({ declared_value: 900 }, { lines: [{ label: "Pump parts", packages: 3, value_amount: 900 }] })).toMatchObject({
       status: "DRAFT", ref: number, approval_state: null, our_signature: null, client_refusal: null, unlock_reason: "The declared value is wrong",
     });
-    await orders.update(c, { id, patch: { declared_value: 900 }, lines: [{ label: "Pump parts", packages: 3, value_amount: 900 }], actor: person.ops });
     await orders.submitForApproval(c, { id, actor: person.ops });
     await approve(order, PASSWORD);
     const again = await orders.get(c, id);
@@ -180,6 +186,34 @@ d("a transit order is approved, numbered and signed in one move", () => {
     ]);
     expect(story[0].by).toBe(`Boss ${tag}`);
     expect(story[5]).toMatchObject({ by: `Ops ${tag}`, note: "The declared value is wrong" });
+  });
+
+  test("an order with nothing on it is not sent for approval", async () => {
+    const order = await orders.create(c, {
+      dossierId: await file(), customsRegime: "IM4", serviceDirection: "IMPORT", declaredValue: 1000, actor: person.ops,
+    });
+    expect(order).toMatchObject({ status: "DRAFT", issue_blockers: ["at least one cargo line with a description"], approval_chain: true });
+    await expect(orders.submitForApproval(c, { id: order.transit_order_id, actor: person.ops })).rejects.toMatchObject({ code: "INCOMPLETE" });
+  });
+
+  test("signed on paper, it carries the day the client signed", async () => {
+    const order = await draft();
+    const id = order.transit_order_id;
+    await orders.submitForApproval(c, { id, actor: person.ops });
+    await approve(order, PASSWORD);
+    await c.query("UPDATE transit_order SET issued_at = now() - interval '5 days' WHERE transit_order_id = $1", [id]);
+    const { doc_id: scan } = await one(
+      "INSERT INTO document_vault (doc_type, entity_ref, storage_path, original_name, status) VALUES ('TRANSIT_ORDER_SIGNED', $1, 'x/signed.pdf', 'signed.pdf', 'VERIFIED') RETURNING doc_id",
+      [ref(order)],
+    );
+    const day = async (ago) => (await one("SELECT to_char((now() AT TIME ZONE 'Africa/Douala')::date - $1::int, 'YYYY-MM-DD') AS d", [ago])).d;
+    const sign = (signedAt) => orders.sign(c, { id, signatureVaultId: scan, signedByName: "Awa Test", signedAt, actor: person.ops });
+    await expect(sign(await day(-1))).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    await expect(sign(await day(6))).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    const threeDaysAgo = await day(3);
+    const signed = await sign(threeDaysAgo);
+    expect(signed.status).toBe("SIGNED");
+    expect(new Date(signed.signed_at).toISOString().slice(0, 10)).toBe(threeDaysAgo);
   });
 
   /** Owner, 26/12/2026: "We have 1 transit order per file". */
