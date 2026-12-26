@@ -4,22 +4,24 @@
  * mailbox" on LIVE).
  *
  * The list is read from the backend source, not typed here, so a new action
- * added to a `*.events.js` file or written straight into an `audit()` call is
- * checked the day it lands:
+ * is checked the day it lands:
  *
- *   - every dotted string value in `src/**\/*.events.js`;
- *   - every dotted string literal given as `action:` anywhere in `src`;
- *   - the template actions, expanded below by hand (their variable part is a
- *     record kind or one of a few known verbs).
+ *   - every `audit()` call in `src`, with the kind of record it is filed under
+ *     (test/audit-source.ts): the title is built from both;
+ *   - every dotted string value in `src/**\/*.events.js`, and every dotted
+ *     literal given as `action:`;
+ *   - the actions put together from a word, spelled out in TEMPLATES.
  *
- * "Falls back" means the last resort of the humaniser: English "Did <word>",
- * French "Opération (<word>)". Those are never wrong, but they read like a
- * debug log, which is what this test exists to stop.
+ * English fails when the humaniser fell back to "Did <word>". French fails when
+ * a table had no name for what the action is about: until 25/12/2026 it then
+ * named the whole record, so cancelling a request for documents read
+ * « Annulation d'un employé », and 74 kinds of entry read only « Création ».
  */
 import { describe, it, expect } from "vitest";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { auditActionEn, auditActionFr } from "./audit-action";
+import { auditLines } from "../test/audit-source";
+import { auditActionEn, auditActionFr, readAuditActionFr } from "./audit-action";
 
 const SRC = path.resolve(__dirname, "../../../src");
 const KEY = /^[a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+$/;
@@ -50,71 +52,162 @@ function actionsInSource(): Map<string, string> {
   return found;
 }
 
-/** The template actions, with their variable part filled in as the code fills it. */
-const TEMPLATES = [
-  "client.compliance_override",
-  "client.blocked",
-  "client.unblocked",
-  "client.verified",
-  "client.converted_from_supplier",
-  "supplier.converted_from_client",
-  "client.cloned_from_origin",
-  "client.merged",
-  "client.bank_revealed",
-  "client.change_requested",
-  "client.change_approved",
-  "client.change_rejected",
-  "client_document.verified",
-  "client_document.unverified",
-  "client_document.created",
-  "client_document.updated",
-  "client_document.deleted",
-  "client_document.trashed",
-  "client_document.restored",
-  "client_request.accepted",
-  "client_request.rejected",
-  "client_request.cancelled",
-  "mail.sla_policy.created",
-  "mail.sla_policy.updated",
-  "appraisal_review.acknowledged",
-  "appraisal_review.disputed",
-  // The approval engine writes `approval.<decision>` for every decision
-  // (Control audit A-07, 15/12/2026).
-  "approval.approved",
-  "approval.validated",
-  "approval.rejected",
-  "approval.skipped",
+/**
+ * The actions whose first or last word is only known when the server runs, with
+ * the record each is filed under. `auditLines` gives them back with a "*";
+ * PATTERNS below says which of these lines stand for each, so a new one that
+ * nobody spelled out here fails the test.
+ */
+const each = (prefixes: string[], verbs: string[], ref?: string): Array<[string, string]> =>
+  prefixes.flatMap((p) => verbs.map((v) => [`${p}.${v}`, ref ?? p] as [string, string]));
+
+const PARTY_PARTS = ["client", "supplier"].flatMap((k) =>
+  ["contact", "address", "bank_account", "document", "beneficial_owner"].map((t) => `${k}_${t}`),
+);
+const ENTITY_PARTS = ["person", "contact", "address", "registration", "establishment", "document", "tax_registration"].map(
+  (t) => `entity_${t}`,
+);
+const NESTED = [...PARTY_PARTS, "party_registration", ...ENTITY_PARTS];
+
+const TEMPLATES: Array<[string, string]> = [
+  // master/_shared/nested.js, registry.js and the Trash
+  ...each(NESTED, ["created", "updated", "deleted"]),
+  ...each(NESTED.filter((n) => /(document|registration|bank_account)$/.test(n)), ["verified", "unverified"]),
+  ...each(["client_document", "supplier_document", "entity_document", "treasury_account_document", "employee_document"], ["trashed", "restored"]),
+  ...each(["milestone_owner", "client_type", "supplier_type", "party_document_type"], ["created", "updated", "deleted"]),
+  // clients and suppliers
+  ...each(["client", "supplier"], ["bank_revealed", "compliance_override", "blocked", "unblocked", "verified", "cloned_from_origin", "merged"]),
+  ...each(["client", "supplier"], ["change_requested", "change_approved", "change_rejected"], "party_change"),
+  ["client.converted_from_supplier", "client"],
+  ["supplier.converted_from_client", "supplier"],
+  // the two papers of an operations file
+  ...each(["transit_order", "delivery_note"], ["submitted", "approval_withdrawn", "approved", "approval_rejected", "sent", "mail_failed"]),
+  // a status, spelled as the action's last word
+  ...each(["quotation"], ["sent", "accepted", "rejected", "expired", "converted"]),
+  ...each(["cash_request"], ["submitted", "validated", "approved", "rejected", "partially_disbursed", "disbursed", "closed"]),
+  ...each(["costing"], ["submitted_for_approval", "approved_locked", "rejected", "unlock_requested", "unlocked", "unlock_denied"]),
+  ...each(["purchase_order"], ["issued_locked", "approved_locked", "received", "partial", "paid", "cancelled", "closed", "unlock_requested", "unlocked", "unlock_denied"]),
+  ...each(["purchase_request"], ["submitted", "approved", "rejected", "ordered"]),
+  ...each(["client_request"], ["accepted", "rejected", "cancelled"]),
+  ...each(["contact_enquiry"], ["read", "responded", "closed", "reopened"]),
+  ...each(["entity.status"], ["draft", "pending_review", "active", "suspended", "deactivated", "archived"], "corporate_entity"),
+  ...each(["dossier.status"], ["open", "in_progress", "on_hold", "completed", "cancelled"], "dossier"),
+  ...each(["app_user.status"], ["active", "suspended", "locked"], "app_user"),
+  ...each(["approval"], ["approved", "validated", "rejected", "skipped"], "costing"),
+  // site_settings.service.js, one factory for the three lists
+  ...["partner", "credential", "leader"].flatMap((n) =>
+    ["created", "updated", "deleted"].map((v) => [`site.${n}_${v}`, `site_${n}`] as [string, string]),
+  ),
   // The AI orchestrator writes `ai.action.<action key>` when a person
   // confirms an action the assistant proposed.
-  "ai.action.create_invoice",
+  ["ai.action.create_invoice", "ai_action"],
 ];
 
+/** Where the server builds an action from a word it holds, and that TEMPLATES spells out. */
+const PATTERNS = new Set([
+  "commercial/quotation/quotation.service.js",
+  "costing/cash_request/cash_request.service.js",
+  "costing/costing/costing.service.js",
+  "master/_shared/actions.js",
+  "master/_shared/change-request.service.js",
+  "master/_shared/nested.js",
+  "master/_shared/registry.js",
+  "master/compliance/compliance.service.js",
+  "master/corporate_entity/corporate_entity.service.js",
+  "master/party-lifecycle.service.js",
+  "master/party_merge/party_merge.service.js",
+  "operations/_shared/paper-approval.js",
+  "operations/_shared/paper-send.js",
+  "operations/milestone/milestone.service.js",
+  "operations/operations_file/operations_file.service.js",
+  "portal/portal_client.service.js",
+  "procurement/purchase_order/purchase_order.service.js",
+  "procurement/purchase_request/purchase_request.service.js",
+  "sales/inbound_intake/inbound_intake.service.js",
+  "security/app_user/app_user.service.js",
+  "site/site_settings/site_settings.service.js",
+  "services/workflow/executor.js",
+  // The shared record kit: read at each `makeService(…)` that uses it.
+  "shared/crud/resource.js",
+]);
+
 const fallsBackEn = (s: string) => /^Did\b/.test(s);
-const fallsBackFr = (s: string) => /^Opération\b/.test(s);
 
 describe("every Audit Log action reads as a sentence", () => {
   const source = actionsInSource();
-  const all = [...new Set([...source.keys(), ...TEMPLATES])];
+  const written = auditLines(SRC);
+  const spelledOut = new Map(TEMPLATES);
+  // Every action with every record it is filed under. An event nobody audits is read by its name alone.
+  const rows = new Map<string, { action: string; entity_ref: string | null; file: string }>();
+  const put = (action: string, ref: string | null, file: string) =>
+    rows.set(`${action}@${ref ?? ""}`, { action, entity_ref: ref ? `${ref}:1` : null, file });
+  for (const l of written) if (!l.action.includes("*")) put(l.action, l.ref === "*" ? null : l.ref, l.file);
+  for (const [action, ref] of TEMPLATES) put(action, ref, "template");
+  for (const [action, file] of source) if (![...rows.values()].some((r) => r.action === action)) put(action, null, file);
+  // A signature is filed under the paper that is signed: a title must not name that paper.
+  for (const action of new Set(written.map((l) => l.action)))
+    if (action.startsWith("document_signature.")) put(action, "quotation", "the paper");
+  const all = [...rows.values()];
 
   it("finds the server's actions (the scan itself still works)", () => {
     expect(source.size).toBeGreaterThan(300);
     expect(source.has("mailbox.disconnected")).toBe(true);
   });
 
+  it("knows every place where an action is put together from a word", () => {
+    const unknown = written
+      .filter((l) => l.action.includes("*") && ![...PATTERNS].some((p) => l.file.endsWith(p)))
+      .map((l) => `${l.action} (${l.file})`);
+    expect(unknown, `Spell these out in TEMPLATES:\n${unknown.join("\n")}`).toEqual([]);
+    expect(spelledOut.size).toBeGreaterThan(100);
+  });
+
   it("in English", () => {
     const bad = all
-      .map((action) => [action, auditActionEn({ action })] as const)
+      .map((r) => [r, auditActionEn(r)] as const)
       .filter(([, text]) => fallsBackEn(text))
-      .map(([action, text]) => `${action}  (${source.get(action) ?? "template"}) -> ${text}`);
+      .map(([r, text]) => `${r.action} on ${r.entity_ref} (${r.file}) -> ${text}`);
     expect(bad, bad.join("\n")).toEqual([]);
   });
 
-  it("in French", () => {
+  it("has a French name for everything an action is about", () => {
     const bad = all
-      .map((action) => [action, auditActionFr({ action })] as const)
-      .filter(([, text]) => fallsBackFr(text))
-      .map(([action, text]) => `${action}  (${source.get(action) ?? "template"}) -> ${text}`);
-    expect(bad, bad.join("\n")).toEqual([]);
+      .map((r) => [r, readAuditActionFr(r)] as const)
+      .filter(([, said]) => !said.named)
+      .map(([r, said]) => `${r.action} on ${r.entity_ref} (${r.file}) -> ${said.text}`);
+    expect(bad, `Give these a line in SPECIALS_FR, NOUN_FR or OBJECT_FR (lib/audit-action.ts):\n${bad.join("\n")}`).toEqual([]);
+  });
+
+  it("never says only « Création », and never « d'un » with nothing after", () => {
+    const bad = all
+      .map((r) => [r.action, auditActionFr(r)] as const)
+      .filter(([a, text]) => !/^(auth|app_user|attendance)\./.test(a) && !/\s/.test(text));
+    expect(bad).toEqual([]);
+  });
+
+  it("names the part that was acted on, never the whole record", () => {
+    const employee = (action: string) => auditActionFr({ action, entity_ref: "employee:1" });
+    expect(employee("employee.documents_request_cancelled")).toBe("Annulation d'une demande de documents à un employé");
+    expect(employee("employee.documents_link_created")).toBe("Création d'un lien de dépôt de documents pour un employé");
+    expect(employee("leave.adjusted")).toBe("Ajustement d'un solde de congés");
+    const entity = (action: string) => auditActionFr({ action, entity_ref: "corporate_entity:1" });
+    expect(entity("tax_obligation.assigned")).toBe("Affectation d'une déclaration obligatoire");
+    expect(entity("working_calendar.reset")).toBe("Réinitialisation du calendrier de travail");
+    // A part nobody named yet: the record changed, which is all that is known.
+    expect(employee("employee.something_new_deleted")).toBe("Modification d'un employé");
+  });
+
+  it("says a signature and a credit note under their own name, in both languages", () => {
+    const signed = { action: "document_signature.voided", entity_ref: "quotation:1" };
+    expect(auditActionFr(signed)).toBe("Annulation d'une demande de signature");
+    expect(auditActionEn(signed)).toBe("Voided a signature request");
+    const credit = { action: "credit_note.posted", entity_ref: "invoice:1" };
+    expect(auditActionFr(credit)).toBe("Comptabilisation d'un avoir");
+    expect(auditActionEn(credit)).toBe("Posted a credit note");
+    const cut = { action: "session.killed", entity_ref: "app_user:1" };
+    expect(auditActionFr(cut)).toBe("Fermeture des sessions d'un utilisateur");
+    expect(auditActionEn(cut)).toBe("Ended a user's sessions");
+    expect(auditActionFr({ ...cut, entity_ref: "session:1" })).toBe("Fermeture d'une session");
   });
 
   it("reads the mailbox row from LIVE as a sentence", () => {

@@ -19,7 +19,7 @@ describe("audit log actions (USR-12)", () => {
       "Création d'une facture",
     );
     expect(auditAction({ action: "vehicle.status_changed", entity_ref: `vehicle:${ID}` }, "fr")).toBe(
-      "Modification d'un véhicule",
+      "Changement de statut d'un véhicule",
     );
   });
 
@@ -27,7 +27,7 @@ describe("audit log actions (USR-12)", () => {
     const en = auditAction({ action: "dossier.foo_bar_baz" }, "en");
     const fr = auditAction({ action: "dossier.foo_bar_baz" }, "fr");
     for (const s of [en, fr]) expect(s).not.toContain("dossier.foo");
-    expect(fr).toBe("Opération sur un dossier (foo bar baz)");
+    expect(fr).toBe("Modification d'un dossier");
   });
 
   it("names the kind of record when the server could not name the record", () => {
