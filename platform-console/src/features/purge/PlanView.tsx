@@ -6,14 +6,14 @@
  * Read-only unless `onToggle` / `onHandover` are given (New Purge passes them;
  * a request's page does not, because the CEO approved exactly this plan).
  *
- * Several test clients, suppliers and leads at once (PRG-07): what happens to
- * their emails, then one section per record with what stops it, if anything.
+ * Several records at once (PRG-07): what happens to their emails, then one
+ * section per record with what stops it, if anything.
  */
 import type { ReactNode } from "react";
 import { Button, Card, InfoHint, Pill } from "@/components/ui";
 import { Select } from "@/components/ui/select";
 import { Callout, KeyValue, Segmented } from "@/components/blocks";
-import { mailCountsText, MAIL_LABEL, statusLabel, type AttachedRow, type BatchItem, type Candidate, type Category, type Colleague, type Handover, type MailChoice, type Plan, type PlanNode } from "@/lib/purge";
+import { mailCountsText, MAIL_LABEL, statusLabel, warningsOf, type AttachedRow, type BatchItem, type Candidate, type Category, type Colleague, type Handover, type Issue, type MailChoice, type Plan, type PlanNode } from "@/lib/purge";
 
 const VIA_LABEL: Record<string, string> = {
   root: "The Record",
@@ -85,14 +85,7 @@ export function PlanView({
           </ul>
         </Callout>
       )}
-      {plan.warnings.length > 0 && (
-        <Callout tone="warn">
-          <b>Somebody outside already has some of this.</b>
-          <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
-            {plan.warnings.map((w, i) => <li key={i}>{w.message}</li>)}
-          </ul>
-        </Callout>
-      )}
+      <Warnings plan={plan} />
       {plan.dry_run && !plan.dry_run.skipped && (
         plan.dry_run.ok
           ? <Callout tone="ok">Dry run passed: the database accepted the whole purge, then it was rolled back.</Callout>
@@ -104,6 +97,25 @@ export function PlanView({
         <RecordPlan plan={plan} onToggle={onToggle} onMail={onMail} />
       )}
     </div>
+  );
+}
+
+/** What to know before going on: the console asks once more when there is any. */
+function Warnings({ plan }: { plan: Plan }) {
+  const { outside, counted } = warningsOf(plan);
+  const box = (title: string, list: Issue[]) => list.length > 0 && (
+    <Callout tone="warn">
+      <b>{title}</b>
+      <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
+        {list.map((w, i) => <li key={i}>{w.message}</li>)}
+      </ul>
+    </Callout>
+  );
+  return (
+    <>
+      {box("Somebody outside already has some of this.", outside)}
+      {box("An approved check already counted some of this money.", counted)}
+    </>
   );
 }
 
@@ -206,14 +218,7 @@ function BatchPlan({ plan, onToggleItem, onAddItem }: { plan: Plan; onToggleItem
           </div>
         </Callout>
       )}
-      {plan.warnings.length > 0 && (
-        <Callout tone="warn">
-          <b>Somebody outside already has some of this.</b>
-          <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
-            {plan.warnings.map((w, i) => <li key={i}>{w.message}</li>)}
-          </ul>
-        </Callout>
-      )}
+      <Warnings plan={plan} />
       {plan.dry_run && !plan.dry_run.skipped && plan.dry_run.ok && (
         <Callout tone="ok">Dry run passed: the database accepted the whole purge, then it was rolled back.</Callout>
       )}

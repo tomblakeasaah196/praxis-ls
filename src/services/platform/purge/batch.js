@@ -4,9 +4,9 @@
  * password and code, one transaction; each item keeps its own plan, its own
  * section in the preview and its own purge_log line.
  *
- * ORDER AND OVERLAP. Items are planned clients first, then suppliers, then
- * leads, then anything else, each from the rows the earlier items do not
- * already remove (`claimed`). A lead that goes with its client is therefore
+ * ORDER AND OVERLAP. Items are planned in the order of types.js, what holds the
+ * others first (a client, then its operation file, then the papers of the
+ * file), each from the rows the earlier items do not already remove (`claimed`). A lead that goes with its client is therefore
  * planned once, under the client, and the lead's own item says "removed with
  * Client …" and still gets its log line. Nothing is planned or removed twice.
  *
@@ -29,15 +29,13 @@ const catalogue = require("./catalogue");
 const planner = require("./plan");
 const executor = require("./execute");
 const numbering = require("./numbers");
+const labels = require("./labels");
 const { TYPES, PARTY_TYPES } = require("./types");
 
 const MAX_ITEMS = 50;
 
 const itemKey = (it) => `${it.type}:${it.id}`;
-const rank = (type) => {
-  const i = PARTY_TYPES.indexOf(type);
-  return i === -1 ? PARTY_TYPES.length : i;
-};
+const rank = (type) => Object.keys(TYPES).indexOf(type);
 
 /** Each item once, in the order they are removed. */
 function normalise(items) {
@@ -52,12 +50,9 @@ function normalise(items) {
   return out.map((it, i) => ({ it, i })).sort((a, b) => rank(a.it.type) - rank(b.it.type) || a.i - b.i).map((x) => x.it);
 }
 
-/** Singular and plural of each type, for "2 clients and 1 supplier". */
-const WORDS = {
-  client: ["client", "clients"], supplier: ["supplier", "suppliers"], lead: ["lead", "leads"],
-  dossier: ["operation file", "operation files"], costing: ["costing", "costings"],
-  quotation: ["quotation", "quotations"], invoice: ["invoice", "invoices"],
-};
+/** "1 client", "2 clients": an invoice is asked for as an invoice, whatever else its table holds. */
+const WORDS = { invoice: ["invoice", "invoices"] };
+const counted = (type, n) => `${n} ${WORDS[type] ? WORDS[type][n === 1 ? 0 : 1] : labels.words((TYPES[type] || {}).table || type, n)}`;
 
 function joinWords(parts) {
   if (parts.length <= 1) return parts.join("");
@@ -69,7 +64,7 @@ function label(items) {
   if (items.length === 1) return items[0].label;
   const by = new Map();
   for (const it of items) by.set(it.type, (by.get(it.type) || 0) + 1);
-  return joinWords([...by].map(([t, n]) => `${n} ${(WORDS[t] || [t, `${t}s`])[n === 1 ? 0 : 1]}`));
+  return joinWords([...by].map(([t, n]) => counted(t, n)));
 }
 
 /**
@@ -85,6 +80,7 @@ async function build(c, sel) {
   const mail = mailOf(items, sel.mail);
   const cat = await catalogue.load(c);
   const claimed = new Map(); // node key -> the label of the item that removes it
+  const asked = new Set(items.filter((it) => TYPES[it.type]).map((it) => `${TYPES[it.type].table}:${it.id}`));
   const planned = [];
   for (const it of normalise(items)) {
     const t = TYPES[it.type];
@@ -92,7 +88,7 @@ async function build(c, sel) {
     const plan = await planner.build(
       c,
       { type: it.type, id: it.id, exclude: it.exclude || [], include: it.include || [], mail },
-      { cat, claimed: new Set(claimed.keys()) },
+      { cat, claimed: new Set(claimed.keys()), asked },
     );
     const name = executor.rootLabel(plan);
     const coveredBy = plan.covered ? claimed.get(plan.root.key) || "another record of this request" : null;
@@ -126,7 +122,9 @@ async function build(c, sel) {
 
   const counts = {};
   const mailCounts = { choice: mail, threads: 0, messages: 0, attachments: 0 };
-  const tag = (it) => (x) => ({ ...x, item: it.key, item_label: it.label, message: `${it.label}: ${x.message}` });
+  // Said about a record of the list: its name goes first, unless the sentence already names it.
+  const named = (it, text) => text.includes(it.label) || (it.plan.root.number && text.includes(it.plan.root.number));
+  const tag = (it) => (x) => ({ ...x, item: it.key, item_label: it.label, message: named(it, x.message) ? x.message : `${it.label}: ${x.message}` });
   for (const it of planned) {
     for (const [table, n] of Object.entries(it.plan.counts)) counts[table] = (counts[table] || 0) + n;
     if (it.plan.mail) for (const k of ["threads", "messages", "attachments"]) mailCounts[k] += it.plan.mail[k] || 0;
@@ -160,10 +158,10 @@ function numbersOf(it, all) {
   return all.filter((n) => mine.has(n.key));
 }
 
-/** The request's one choice for the emails. Unsaid, any client, supplier or lead in it deletes theirs, as before. */
+/** The request's one choice for the emails. Unsaid, clients, suppliers and leads delete theirs; with any other record among them, the emails are kept. */
 function mailOf(items, choice) {
   if (choice === "unlink" || choice === "delete") return choice;
-  return items.some((it) => planner.defaultMail(it.type) === "delete") ? "delete" : "unlink";
+  return items.every((it) => planner.defaultMail(it.type) === "delete") ? "delete" : "unlink";
 }
 
 /**

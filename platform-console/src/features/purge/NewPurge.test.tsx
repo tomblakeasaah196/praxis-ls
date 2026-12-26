@@ -69,6 +69,7 @@ async function findPerson() {
     </MemoryRouter>,
   );
   choose(await screen.findByRole("combobox"), "acme");
+  await user.click(screen.getByRole("button", { name: "People" }));
   await user.click(screen.getByRole("button", { name: "Person" }));
   await user.type(screen.getByPlaceholderText("Name, email or staff number"), "zoelle");
   await user.click(screen.getByRole("button", { name: "Search" }));

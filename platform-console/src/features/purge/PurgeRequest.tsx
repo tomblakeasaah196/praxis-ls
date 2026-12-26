@@ -12,7 +12,7 @@ import { useAsync } from "@/lib/useAsync";
 import { fmtDateDmy, fmtDateTime } from "@/lib/format";
 import { failMessage } from "@/lib/fail-message";
 import { useUpload } from "@/lib/use-upload";
-import { download, purge, statusLabel, STATUS_LABEL, STATUS_TONE, type PurgeRequest as Req } from "@/lib/purge";
+import { download, purge, statusLabel, STATUS_LABEL, STATUS_TONE, warningsOf, type PurgeRequest as Req } from "@/lib/purge";
 import { Button, Card, ConfirmModal, Empty, Field, Loading, Modal, PageHeader, Pill } from "@/components/ui";
 import { Callout, KeyValue } from "@/components/blocks";
 import { FilePicker, UploadList } from "@/components/ui/file-upload";
@@ -262,6 +262,14 @@ function AttachModal({ r, onClose, onDone }: { r: Req; onClose: () => void; onDo
   );
 }
 
+/** What the admin confirms once more, from what the preview warned about. */
+function ackText(r: Req): string {
+  const { outside, counted } = warningsOf(r.plan);
+  if (!counted.length) return "Some of these documents were already sent, received or signed. Delete them anyway.";
+  if (!outside.length) return "An approved check already counted some of this money. Delete it anyway.";
+  return "Some of these documents were already sent, received or signed, and an approved check already counted some of this money. Delete them anyway.";
+}
+
 function RunModal({ r, onClose, onDone }: { r: Req; onClose: () => void; onDone: () => void }) {
   const { toast, fail } = useToast();
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -333,7 +341,7 @@ function RunModal({ r, onClose, onDone }: { r: Req; onClose: () => void; onDone:
         {warned && (
           <label className="row" style={{ gap: 8, alignItems: "flex-start" }}>
             <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />
-            <span>Some of these documents were already sent, received or signed. Delete them anyway.</span>
+            <span>{ackText(r)}</span>
           </label>
         )}
         {err && <Callout tone="bad">{err}</Callout>}

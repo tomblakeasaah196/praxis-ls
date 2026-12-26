@@ -84,6 +84,8 @@ const OWNED = [
 const BRINGS = {
   transit_order: [["signature_request_id", "signature_request", "request_id"]],
   meeting: [["calendar_event_id", "calendar_event", "calendar_event_id"]],
+  // What its approval opened (money.js refuses it once paid or on a payslip).
+  salary_advance_request: [["salary_advance_id", "salary_advance", "salary_advance_id"]],
 };
 
 /**

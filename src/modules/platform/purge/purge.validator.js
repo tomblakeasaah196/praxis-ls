@@ -7,10 +7,11 @@
 
 const { z } = require("zod");
 const { AppError } = require("../../../utils/errors");
+const { RECORD_TYPES } = require("../../../services/platform/purge/types");
 
-const TYPE = z.enum(["dossier", "costing", "quotation", "invoice", "client", "supplier", "lead", "person"]);
-/** What a request of several records may hold (PRG-07): test parties and their documents. */
-const ITEM_TYPE = z.enum(["client", "supplier", "lead", "dossier", "costing", "quotation", "invoice"]);
+const TYPE = z.enum([...RECORD_TYPES, "person"]);
+/** What a request of several records may hold (PRG-07): any record. A person is asked for alone. */
+const ITEM_TYPE = z.enum(RECORD_TYPES);
 const SLUG = z.string().trim().min(1).max(64).regex(/^[a-z0-9][a-z0-9-]*$/i);
 /** `<type>:<uuid>` keys of children and related records the admin (un)ticked. */
 const KEYS = z.array(z.string().regex(/^[a-z_]+:[0-9a-fA-F-]{36}$/)).max(500).default([]);

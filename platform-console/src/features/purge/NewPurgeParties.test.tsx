@@ -99,6 +99,7 @@ async function open() {
 }
 
 async function search(user: ReturnType<typeof userEvent.setup>, type: "Client" | "Supplier") {
+  await user.click(screen.getByRole("button", { name: "Clients and Suppliers" }));
   await user.click(screen.getByRole("button", { name: type }));
   await user.click(screen.getByRole("button", { name: "Search" }));
 }
