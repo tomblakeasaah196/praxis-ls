@@ -1422,7 +1422,7 @@ export function DictForm({
               }
             />
             <ReviewRow
-              k={tr("Compliance")}
+              k={trc("Compliance", "line")}
               v={`${receiptLabel(f.receipt_requirement)}${f.requires_justification ? ` · ${tr("Justification Required")}` : ""}${f.is_billable ? ` · ${tr("Billable")}` : ""}`}
             />
             {isNew && canPrice && f.default_price ? (

@@ -463,7 +463,7 @@ function childCopy(k: ChildKind) {
   if (k === "registration")
     return {
       menu: tr("Registration Actions"),
-      edit: tr("Edit Registration"),
+      edit: trc("Edit Registration", "party"),
       remove: tr("Remove Registration"),
       removeAsk: tr("Remove this registration?"),
       noOtherPrimary: "",
@@ -2523,7 +2523,7 @@ export function PartyDossier({
             Owners: d.beneficial_owners?.length ?? 0,
             ...(isClient ? { Operations: d.dossiers?.length ?? 0 } : {}),
           };
-          return { value: t, label: tr(TAB_LABEL[t] ?? t), count: counts[t] };
+          return { value: t, label: trc(TAB_LABEL[t] ?? t, "party"), count: counts[t] };
         })}
       />
 
@@ -3197,7 +3197,7 @@ export function PartyDossier({
                 <Th>{tr("Service / Title")}</Th>
                 <Th>{tr("Status")}</Th>
                 <Th>{tr("Milestone")}</Th>
-                <Th r>{tr("Value")}</Th>
+                <Th r>{trc("Value", "billed")}</Th>
                 <Th>{tr("Created")}</Th>
               </>
             }

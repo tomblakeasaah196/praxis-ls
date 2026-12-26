@@ -122,7 +122,7 @@ export const territoryLabel = (v?: string | null) => pick(TERRITORY_LABEL, v);
 /** "Open" here says where the file is, not what a button does. */
 export const fileStatusLabel = (v?: string | null) => (v === "OPEN" ? trc("Open", "state") : pick(FILE_STATUS_LABEL, v));
 export const dictionaryCategoryLabel = (v?: string | null) => (v ? labelOf(DICTIONARY_CATEGORY_LABEL, v, "line") : "—");
-export const fieldTypeLabel = (v?: string | null) => pick(FIELD_TYPE_LABEL, v);
+export const fieldTypeLabel = (v?: string | null) => (v ? labelOf(FIELD_TYPE_LABEL, v, "kind") : "—");
 export const facetRoleLabel = (v?: string | null) => pick(FACET_ROLE_LABEL, v);
 export const segmentLabel = (v?: string | null) => pick(SEGMENT_LABEL, v);
 export const stageEventLabel = (v?: string | null) => pick(STAGE_EVENT_LABEL, v);
