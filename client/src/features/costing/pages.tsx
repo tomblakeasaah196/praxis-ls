@@ -383,7 +383,7 @@ export function CostingPage() {
       <HubTabs />
 
       {/* Counts and money over the WHOLE filter, not the page. */}
-      <KpiRow>
+      <KpiRow stack>
         <KpiTile label={tr("Costings")} value={num(kpis.data?.total ?? 0)} />
         {mayOpenRequests && (
           <KpiTile
@@ -405,7 +405,7 @@ export function CostingPage() {
         />
         <KpiTile
           label={tr("Approved Total")}
-          value={money0(kpis.data?.total_ttc_xaf ?? 0)}
+          value={money0(kpis.data?.approved_ttc_xaf ?? 0)}
           hint={tr("XAF, at each sheet's own rate")}
         />
       </KpiRow>
@@ -418,7 +418,7 @@ export function CostingPage() {
           <Input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder={tr("CST-2026-0043, OPS-2026-0001, FMA…")}
+            placeholder={tr("Number, client or file…")}
           />
         </Field>
         <Chips

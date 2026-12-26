@@ -22,6 +22,7 @@
  * the preview honest — it runs the same function the renderer will.
  */
 "use strict";
+const { printedLogo } = require("@praxis/shared");
 
 /** Blank-safe join: drops nulls, empties and whitespace-only parts. */
 const join = (parts, sep = " · ") =>
@@ -409,9 +410,10 @@ function identifierText(ids = [], inline = true) {
  * @param {object[]} [input.registrations]   entity_registration rows
  * @param {object[]} [input.treasuryAccounts] treasury_account rows
  * @param {object[]} [input.establishments]  entity_establishment rows
+ * @param {string}   [input.mainLogo]        Appearance's logo, printed when the entity has none (LAN-05)
  * @param {string}   [lang]                  'fr' | 'en'; defaults to the entity's
  */
-function render({ entity, config, addresses = [], registrations = [], treasuryAccounts = [], establishments = [] }, lang) {
+function render({ entity, config, addresses = [], registrations = [], treasuryAccounts = [], establishments = [], mainLogo = null }, lang) {
   const e = entity || {};
   const c = { ...DEFAULT_CONFIG, ...(config || {}) };
   const language = lang || e.default_language || "en";
@@ -451,7 +453,7 @@ function render({ entity, config, addresses = [], registrations = [], treasuryAc
     brand_color: c.brand_color || null,
     accent_color: c.accent_color || null,
     header: {
-      logo: e.logo_light_ref || null,
+      logo: printedLogo.printedLogo(e, mainLogo).logo,
       logo_dark: e.logo_dark_ref || null,
       company_line: companyLine || null,
       trading_name: e.trading_name || null,

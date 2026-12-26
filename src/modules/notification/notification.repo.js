@@ -609,6 +609,17 @@ async function activeEmailsFor(client, userIds) {
   return new Map(rows.map((r) => [r.user_id, r]));
 }
 
+/** Which of these people the approval of this record has just answered: the module's own news of it follows. */
+async function answeredBy(client, { userIds, entityRef, answer }) {
+  const { rows } = await client.query(
+    `SELECT DISTINCT user_id FROM notification
+      WHERE user_id = ANY($1::uuid[]) AND category = 'approvals' AND event_type_key = $2 AND entity_ref = $3
+        AND created_at > now() - interval '15 minutes'`,
+    [userIds, answer, entityRef],
+  );
+  return rows.map((r) => r.user_id);
+}
+
 module.exports = {
   mine, summary, insertForUser, unreadCount, markRead, markAllRead, rewordMessageAlerts,
   getPreferences, putPreferences, isChannelEnabled,
@@ -616,5 +627,5 @@ module.exports = {
   savePushSubscription, deletePushSubscription,
   setRotationToken, rotatePushSubscription, countPushSubscriptions, listPushSubscriptions,
   claimDeviceLapseNotice, clearDeviceLapse,
-  roleRecipients, roleCodeRecipients, namesOf, requesterFor, recipientsWithPermission,
+  roleRecipients, roleCodeRecipients, namesOf, requesterFor, recipientsWithPermission, answeredBy,
 };

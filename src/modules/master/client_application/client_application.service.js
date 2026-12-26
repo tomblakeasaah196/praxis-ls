@@ -1032,6 +1032,7 @@ async function get(client, { id, viewer = null }) {
     extras: rules.extrasOf(app),
     form_snapshot: undefined,
     still_to_collect: app.status === "SUBMITTED" || app.status === "APPROVED" ? await stillToCollect(client, app) : [],
+    emails_owed: require("./client_application.mail").owesEmails(app),
     viewer_is_ceo: Boolean(viewer && viewer.is_ceo),
   };
 }

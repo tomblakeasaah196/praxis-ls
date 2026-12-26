@@ -107,6 +107,23 @@ describe("Suggest charges — core ticked, more charges collapsed", () => {
     expect(screen.getByRole("checkbox", { name: /THC/ })).toBeChecked();
   });
 
+  it("counts the missing prices and quantities of the ticked lines only", async () => {
+    const user = userEvent.setup();
+    const free = (l: ReturnType<typeof line>) => ({ ...l, unit_cost: null, qty: null, qty_basis: "TYPED", price_source: "NONE" });
+    const [core, advanced, full] = SUGGESTION.bands;
+    renderScreen(<Harness onImport={() => {}} />, {
+      routes: { "/costings/suggest": { ...SUGGESTION, bands: [{ ...core, lines: [core.lines[0], free(core.lines[1])] }, advanced, { ...full, lines: full.lines.map(free) }] } },
+    });
+    expect(await screen.findByText("1 line has no rate on file. You will price it.")).toBeInTheDocument();
+    expect(screen.getByText("1 line needs a quantity only you can know.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /More Charges for This Service/ }));
+    await user.click(screen.getByRole("checkbox", { name: /GPS Tracking/ }));
+    expect(screen.getByText("2 lines have no rate on file. You will price them.")).toBeInTheDocument();
+    await user.click(screen.getByRole("checkbox", { name: /GPS Tracking/ }));
+    await user.click(screen.getByRole("checkbox", { name: /THC/ }));
+    expect(screen.queryByText(/no rate on file/)).toBeNull();
+  });
+
   it("'More charges' opens, searches, and its lines start unticked", async () => {
     const user = userEvent.setup();
     renderScreen(<Harness onImport={() => {}} />, { routes: { "/costings/suggest": SUGGESTION } });

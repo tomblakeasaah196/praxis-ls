@@ -23,6 +23,7 @@ const letterheadBlocks = require("../../../services/documents/templates/letterhe
 const dossierService = require("../entity-360.service");
 const storage = require("../../../services/storage.service");
 const imagePipeline = require("../../../services/image-pipeline.service");
+const brandLogo = require("../../../services/brand-logo.service");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const opsRef = require("../../../services/documents/operation-reference");
@@ -541,7 +542,10 @@ async function letterhead(client, id, lang = null, { tax = false } = {}) {
   // "Legal form & capital" / "Bank" blocks printed empty even when data
   // existed. Passing them through is the fix.
 
-  const input = { entity: visibleEntity, config, addresses, registrations: visibleRegistrations, treasuryAccounts, establishments };
+  // The studio draws the logo the papers print: the entity's own, else the main
+  // one from Appearance (LAN-05). It showed the name in its place before.
+  const { logo: printed, main_logo: mainLogo } = await brandLogo.whichLogo(client, entity);
+  const input = { entity: visibleEntity, config, addresses, registrations: visibleRegistrations, treasuryAccounts, establishments, mainLogo };
   const customLines = await repo.letterheadLines(client, id);
   /*
    * The registration rows ride along so `compose()` can build the identifiers
@@ -557,7 +561,7 @@ async function letterhead(client, id, lang = null, { tax = false } = {}) {
     entity: visibleEntity, config, addresses, establishments, treasuryAccounts, customLines,
     registrations: visibleRegistrations,
     layout: (config && config.layout) || null,
-    logo_url: entity.logo_light_ref || null,
+    logo_url: printed,
   };
   const composeFor = (l) => letterheadBlocks.compose(composeInput, l);
 
