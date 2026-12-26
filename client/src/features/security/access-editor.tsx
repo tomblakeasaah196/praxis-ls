@@ -62,10 +62,17 @@ const TONE: Record<LevelOrCustom | "mixed", Tone> = {
   mixed: "mute",
 };
 
-export function LevelPill({ level }: { level: LevelOrCustom | "mixed" }) {
+/**
+ * What one person was given ON TOP of their roles is nothing for most modules.
+ * "No Access" said that they could not open them, beside "Can now: Mixed".
+ */
+const levelWords = (level: AccessLevel | "custom", extra?: boolean): string =>
+  extra && level === "none" ? tr("Nothing Added") : accessLevelName(level);
+
+export function LevelPill({ level, extra }: { level: LevelOrCustom | "mixed"; extra?: boolean }) {
   return (
     <Pill tone={TONE[level]}>
-      {level === "mixed" ? tr("Mixed") : accessLevelName(level)}
+      {level === "mixed" ? tr("Mixed") : levelWords(level, extra)}
     </Pill>
   );
 }
@@ -76,11 +83,14 @@ function LevelSelect({
   onChange,
   disabled,
   label,
+  extra,
 }: {
   value: LevelOrCustom | "mixed";
   onChange: (level: AccessLevel) => void;
   disabled?: boolean;
   label: string;
+  /** The level is what a person was given on top of their roles. */
+  extra?: boolean;
 }) {
   const known = (LEVELS as readonly string[]).includes(value);
   return (
@@ -98,7 +108,7 @@ function LevelSelect({
       )}
       {LEVELS.map((l) => (
         <option key={l} value={l}>
-          {accessLevelName(l)}
+          {levelWords(l, extra)}
         </option>
       ))}
     </Select>
@@ -263,14 +273,15 @@ export function AccessEditor({
                   </div>
                 </div>
                 {readOnly ? (
-                  <LevelPill level={level} />
+                  <LevelPill level={level} extra={person} />
                 ) : (
                   <LevelSelect
+                    extra={person}
                     value={level}
                     disabled={busy || !f.rows.length}
                     label={tv("{{label}}: {{value}}", { label: f.name, value: person ? tr("Extra Access") : tr("Access") })}
                     onChange={(l) =>
-                      write({ family: f.key }, l, tv("{{label}}: {{value}}", { label: f.name, value: accessLevelName(l) }))
+                      write({ family: f.key }, l, tv("{{label}}: {{value}}", { label: f.name, value: levelWords(l, person) }))
                     }
                   />
                 )}
@@ -290,12 +301,12 @@ export function AccessEditor({
               <span className="text-sm font-medium">
                 {tv("{{n}} selected", { n: picked.size })}
               </span>
-              <LevelSelect value={bulk} onChange={setBulk} label={tr("Level for the selected modules")} />
+              <LevelSelect extra={person} value={bulk} onChange={setBulk} label={tr("Level for the selected modules")} />
               <Button
                 size="sm"
                 disabled={!picked.size || busy}
                 onClick={() =>
-                  write({ modules: [...picked] }, bulk, tv("{{label}}: {{value}}", { label: tn(picked.size, "{{n}} module", "{{n}} modules"), value: accessLevelName(bulk) }))
+                  write({ modules: [...picked] }, bulk, tv("{{label}}: {{value}}", { label: tn(picked.size, "{{n}} module", "{{n}} modules"), value: levelWords(bulk, person) }))
                 }
               >
                 {tr("Set Selected")}
@@ -369,7 +380,7 @@ export function AccessEditor({
                               {tv("{{label}}: {{value}}", { label: tr("Roles"), value: accessLevelName(r.fromRoles) })}
                             </span>
                           )}
-                          <LevelPill level={r.level} />
+                          <LevelPill level={r.level} extra={person} />
                           {r.level === "custom" && (
                             <InfoHint label={tv("{{label}}: {{value}}", { label: tr("Custom"), value: name })}>{flagWords(r.flags)}</InfoHint>
                           )}

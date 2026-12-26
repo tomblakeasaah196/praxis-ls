@@ -90,8 +90,8 @@ Vous pouvez aussi utiliser Ctrl+K depuis n'importe où et taper le nom du client
    | **Corporate Entity** (« Entité ») | Celle de vos sociétés qui le facture. Seules les sociétés actives sont proposées | Non |
    | **Contact Name** (« Nom du contact »), **Contact Email** (« E-mail du contact »), **Contact Phone** (« Téléphone du contact ») | La personne avec qui vous traitez. Elle devient son contact principal | Non |
    | **Address Line** (« Ligne d'adresse »), **City** (« Ville ») | Son adresse. Elle devient son adresse principale | Non |
-   | **Account Manager** (« Chargé de compte ») | Le collègue qui s'en occupe. Il est prévenu en premier quand le client écrit, envoie un document ou demande un devis | Non |
-   | **Also Notify** (« Autres personnes à prévenir ») | Des collègues prévenus eux aussi, avec le chargé de compte et le CEO. **Add a Person** (« Ajouter une personne ») en ajoute un | Non |
+   | **Account Manager** (« Gestionnaire de compte ») | Le collègue qui s'en occupe. Il est prévenu en premier quand le client écrit, envoie un document ou demande un devis | Non |
+   | **Also Notify** (« Autres personnes à prévenir ») | Des collègues prévenus eux aussi, avec le gestionnaire de compte et le CEO. **Add a Person** (« Ajouter une personne ») en ajoute un | Non |
    | **Payment Terms (Days)** (« Délai de paiement (jours) ») | Le nombre de jours dont il dispose pour payer, par exemple `30` | Non |
    | Credit Limit | Le montant maximal qu'il peut vous devoir, dans la devise de votre entreprise | Non |
    | **Currency** (« Devise ») | La devise dans laquelle il est facturé quand un document ne la précise pas | Non |
@@ -196,7 +196,7 @@ c'est pertinent, et **Remove** (« Retirer »), qui demande d'abord confirmation
 
 | Carte | Ce qu'elle montre |
 |---|---|
-| **Account Manager** (« Chargé de compte ») | Le collègue qui s'occupe du client, avec **Assign** (« Attribuer »), ou **Change** (« Modifier ») et **Remove** (« Retirer ») une fois quelqu'un désigné. Tant que personne ne l'est, les messages du client vont à l'équipe de votre boîte de réception clients |
+| **Account Manager** (« Gestionnaire de compte ») | Le collègue qui s'occupe du client, avec **Assign** (« Attribuer »), ou **Change** (« Modifier ») et **Remove** (« Retirer ») une fois quelqu'un désigné. Tant que personne ne l'est, les messages du client vont à l'équipe de votre boîte de réception clients |
 | **Also Notify** (« Autres personnes à prévenir ») | Des collègues prévenus eux aussi. **Add a Person** (« Ajouter une personne ») en ajoute un |
 | Told about this client | Qui est prévenu quand le client écrit, envoie un document ou demande un devis : dans l'application, par notification sur le téléphone et par e-mail |
 | **Compliance** (« Conformité ») | **Required to Activate** (« Requis pour l'activation ») : ce qui lui manque encore avant de pouvoir être activé. En dessous, les problèmes de conformité d'une fiche active, par exemple un document qui expire bientôt. **No open flags.** (« Aucune alerte ouverte. ») quand il n'y a rien |
@@ -207,10 +207,10 @@ c'est pertinent, et **Remove** (« Retirer »), qui demande d'abord confirmation
 
 [Vidéo : l'onglet Overview](video:mdp1-clients-and-suppliers@03:40)
 
-### Attribuer un chargé de compte {#mdp-account-manager needs="MOD-03 edit or MOD-64C edit"}
+### Attribuer un gestionnaire de compte {#mdp-account-manager needs="MOD-03 edit or MOD-64C edit"}
 
 1. Ouvrez le client et restez sur **Overview** (« Vue d'ensemble »).
-2. Appuyez sur **Assign** (« Attribuer ») dans **Account Manager** (« Chargé de compte »), ou sur **Change**
+2. Appuyez sur **Assign** (« Attribuer ») dans **Account Manager** (« Gestionnaire de compte »), ou sur **Change**
    (« Modifier ») si quelqu'un est déjà désigné.
 3. Choisissez le collègue et enregistrez. Il est désormais prévenu au sujet du client.
 4. Pour prévenir d'autres personnes, appuyez sur **Add a Person** (« Ajouter une personne ») sous **Also
@@ -731,7 +731,7 @@ chaque document qu'elles émettent.
 | **Documents** | Ses statuts, attestations fiscales, licences et assurances, avec **Add Document** (« Ajouter un document »). Cochez des documents pour les partager par e-mail ou les télécharger ensemble |
 | **Tax & Jurisdiction** (« Fiscalité et juridiction ») | Ses immatriculations fiscales et son **Filing Calendar** (« Calendrier des déclarations ») ([Son calendrier des déclarations](#mdp-filing)) |
 | **People & Shareholding** (« Personnes et actionnariat ») | Ses actionnaires, avec **Add Shareholder** (« Ajouter un actionnaire »), et ses administrateurs, dirigeants et signataires, avec **Add Person** (« Ajouter une personne ») et **Add Role** (« Ajouter un rôle ») |
-| **Contacts & Addresses** (« Contacts et adresses ») | Ses adresses, le **Registered Office** (« Siège social ») en premier, et ses contacts par service, avec **Add Address** (« Ajouter une adresse ») et **Add Contact** (« Ajouter un contact ») |
+| **Contacts & Addresses** (« Contacts et adresses ») | Ses adresses, le **Registered Office** (« Siège social ») en premier, et ses contacts par département, avec **Add Address** (« Ajouter une adresse ») et **Add Contact** (« Ajouter un contact ») |
 | **Structure** | Sa place dans votre groupe : société mère, participation, consolidation, ses filiales et ses établissements, avec **Edit Structure** (« Modifier la structure ») et **Add Establishment** (« Ajouter un établissement ») |
 | **Banking & Treasury** (« Banque et trésorerie ») | Ses comptes, en lecture seule. Le compte principal est imprimé sur ses documents. **Open Treasury** (« Ouvrir la trésorerie ») permet de les gérer |
 | **Letterhead** (« En-tête ») | Ce que ses documents impriment en haut et en bas, en français et en anglais, avec **Save Wording and Brand** (« Enregistrer l'en-tête ») |
@@ -827,7 +827,7 @@ indiqué par son immatriculation.
 ```legend mdp-client-page
 1: Activer, désactiver, bloquer et le reste
 2: Ses documents et leurs scans
-3: Son chargé de compte
+3: Son gestionnaire de compte
 ```
 
 ```legend mdp-client-documents

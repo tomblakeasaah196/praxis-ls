@@ -178,7 +178,11 @@
         "list_insight_articles",
         "create_insight_draft"
       ],
-      "title_fr": "Articles"
+      "title_fr": "Actualités",
+      "synonyms": [
+        "articles",
+        "annonces"
+      ]
     },
     {
       "id": "settings_website_insight",
@@ -2680,12 +2684,16 @@
     {
       "id": "settings_website_partners",
       "title": "Website Proof",
-      "title_fr": "Preuves du site web",
+      "title_fr": "Partenaires et certifications",
       "route": "/settings/website/partners",
       "area": "settings",
       "module_key": "MOD-80",
       "purpose": "Proof on the public website: carriers, clients and memberships with their logos and web links, and the certifications and licences (issuer, reference, link, issue and expiry dates) that the About page, the homepage, the Trust page and the SEO and AI profile show.",
-      "actions": []
+      "actions": [],
+      "synonyms": [
+        "preuves",
+        "preuves du site web"
+      ]
     },
     {
       "id": "settings_website_social",
@@ -2700,12 +2708,16 @@
     {
       "id": "settings_website_documents",
       "title": "Trust Documents",
-      "title_fr": "Documents de confiance",
+      "title_fr": "Documents de conformité",
       "route": "/settings/website/documents",
       "area": "settings",
       "module_key": "MOD-80",
       "purpose": "The policies on the public website (Quality, Health Safety and Environment, ESG, Code of Conduct, Anti-Corruption) and the privacy policy: edit the draft, publish it as a page and a PDF, withdraw it, and draft the privacy policy from your companies.",
-      "actions": []
+      "actions": [],
+      "synonyms": [
+        "documents de confiance",
+        "politiques"
+      ]
     },
     {
       "id": "document_view",

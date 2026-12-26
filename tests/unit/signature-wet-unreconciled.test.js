@@ -78,9 +78,10 @@ describe("§8.7 the unreconciled wet-signature control", () => {
     // §8.7 fixes the wording: doc type, reference, the date it was printed.
     // An operator who cannot tell WHICH delivery note has not come back
     // cannot act on the flag.
-    expect(out[0].message).toContain("DELIVERY_NOTE");
-    expect(out[0].message).toContain("delivery_note:DN-2026-0042");
-    expect(out[0].message).toMatch(/\d{4}-\d{2}-\d{2}/);
+    // The words a person uses, never the code ("delivery_note:b0a3ce7d-…"),
+    // and the date day-first.
+    expect(out[0].message).toMatch(/^Delivery note DN-2026-0042 was printed for hand-signature on \d{2}\/\d{2}\/\d{4} /);
+    expect(out[0].message).not.toContain("delivery_note:");
     expect(out[0].message).toContain("has not come back");
   });
 

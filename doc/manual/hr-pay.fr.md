@@ -638,7 +638,7 @@ deux types :
 2. Sous la note qui indique combien de postes n'ont pas de modèle, appuyez sur **Fill Now** (« Compléter
    maintenant »).
 3. Une ligne nomme les modèles ajoutés. Chacun vient de la bibliothèque des postes, qui contient les indicateurs
-   des postes courants. Un poste absent de la bibliothèque est proposé par Praxis AI à partir de son seul
+   des postes courants. Un poste absent de la bibliothèque est proposé par l'IA Praxis à partir de son seul
    intitulé, puis conservé pour la prochaine fois.
 4. Vérifiez chaque nouveau modèle, et changez ce qui ne convient pas à votre entreprise ([Modifier un modèle](#hr-appraisal-template-edit)).
 
@@ -652,7 +652,7 @@ même façon.
 3. Choisissez le **Job Title** (« Intitulé du poste »), et saisissez un **Template Name** (« Nom du
    modèle »).
 4. Appuyez sur **Draft with AI** (« Rédiger avec l'IA »). Les indicateurs se remplissent depuis la bibliothèque
-   des postes ou, pour un poste qu'elle n'a pas, par Praxis AI. Une note indique lequel :
+   des postes ou, pour un poste qu'elle n'a pas, par l'IA Praxis. Une note indique lequel :
    **From the Role Library** ou **Drafted by AI**.
    ![Un modèle proposé par la bibliothèque des postes](shot:hr-appraisal-template-new)
 5. Vérifiez chaque indicateur : changez son texte, son objectif, son unité ou son poids. Appuyez sur

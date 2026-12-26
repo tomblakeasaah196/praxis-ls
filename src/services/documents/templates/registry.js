@@ -892,7 +892,7 @@ const TEMPLATES = {
    */
   RECONCILIATION_STATEMENT: {
     docType: "RECONCILIATION_STATEMENT",
-    title: { fr: "Réconciliation budgétaire", en: "Budget reconciliation statement" },
+    title: { fr: "Rapprochement budgétaire", en: "Budget reconciliation statement" },
     module: "costing/dossier_reconciliation",
     fields: ["variance reasons", "proof list per line", "prepared/settled signatures"],
     build: (data, cfg, entity, verify) => {
@@ -995,10 +995,10 @@ const TEMPLATES = {
   },
 
   REGIE_ADVANCE: {
-    docType: "REGIE_ADVANCE", title: { fr: "Régie d'avances", en: "Cash advance (régie)" }, module: "costing/regie", fields: ["float ledger"],
+    docType: "REGIE_ADVANCE", title: { fr: "Avance à justifier", en: "Cash advance (régie)" }, module: "costing/regie", fields: ["float ledger"],
     build: (data, cfg, entity, verify) => {
       const body = [
-        k.standardHead(entity, cfg, { title: { fr: "Régie d'avances", en: "Cash advance" }, number: data.number, meta: [[{ fr: "Date", en: "Date" }, k.dateFmt(data.date)]] }),
+        k.standardHead(entity, cfg, { title: { fr: "Avance à justifier", en: "Cash advance" }, number: data.number, meta: [[{ fr: "Date", en: "Date" }, k.dateFmt(data.date)]] }),
         k.parties([{ label: { fr: "Régisseur", en: "Float holder" }, name: data.party && data.party.name, lines: (data.party && data.party.lines) || [] }], cfg),
         k.section({ fr: "Montant de l'avance", en: "Advance amount" }, `<div class="box" style="font-size:20px;font-weight:700">${k.money(data.amount, data.currency || cfg.base_currency || "XAF", cfg)}</div>`, cfg),
         data.purpose ? k.section({ fr: "Objet", en: "Purpose" }, `<div class="box">${k.esc(data.purpose)}</div>`, cfg) : "",
@@ -1169,11 +1169,11 @@ const TEMPLATES = {
   },
 
   CYCLE_COUNT_SHEET: {
-    docType: "CYCLE_COUNT_SHEET", title: { fr: "Feuille d'inventaire", en: "Cycle-count sheet" }, module: "wms/cycle-count", fields: ["variance"],
+    docType: "CYCLE_COUNT_SHEET", title: { fr: "Feuille de comptage", en: "Cycle-count sheet" }, module: "wms/cycle-count", fields: ["variance"],
     build: (d, cfg, entity, verify) => {
       const col = [{ key: "item", label: { fr: "Article", en: "Item" } }, { key: "expected", label: { fr: "Théorique", en: "Expected" }, num: true }, { key: "counted", label: { fr: "Compté", en: "Counted" }, num: true }, { key: "variance", label: { fr: "Écart", en: "Variance" }, num: true }];
       const body = [
-        k.standardHead(entity, cfg, { title: { fr: "Feuille d'inventaire", en: "Cycle-count sheet" }, number: d.number, meta: [[{ fr: "Date", en: "Date" }, k.dateFmt(d.date)], [{ fr: "Emplacement", en: "Location" }, d.location]] }),
+        k.standardHead(entity, cfg, { title: { fr: "Feuille de comptage", en: "Cycle-count sheet" }, number: d.number, meta: [[{ fr: "Date", en: "Date" }, k.dateFmt(d.date)], [{ fr: "Emplacement", en: "Location" }, d.location]] }),
         k.lineTable(col, (d.lines || []).map((l) => ({ item: l.item, expected: String(l.expected), counted: String(l.counted), variance: String(l.counted - l.expected) })), cfg),
         k.signatureBlock(cfg),
         k.standardFoot(entity, cfg, verify),
@@ -1211,7 +1211,7 @@ const TEMPLATES = {
    * whether alone or jointly.
    */
   BANK_AUTHORISATION: {
-    docType: "BANK_AUTHORISATION", title: { fr: "Lettre d'autorisation de signature", en: "Signatory authorisation letter" }, module: "master/treasury_account", fields: ["signatories", "account"],
+    docType: "BANK_AUTHORISATION", title: { fr: "Lettre d'habilitation des signataires", en: "Signatory authorisation letter" }, module: "master/treasury_account", fields: ["signatories", "account"],
     build: (d, cfg, entity, verify) => {
       const lang = cfg.language;
       const ccy = d.currency || cfg.base_currency || "XAF";
@@ -1243,7 +1243,7 @@ const TEMPLATES = {
         ? `Madame, Monsieur,<br><br>Nous vous prions de bien vouloir noter que les personnes désignées ci-dessous sont habilitées à signer, au nom de ${k.esc(d.holder || entity.legal_name || "")}, tout ordre de paiement, chèque ou virement sur le compte ci-dessus, dans les limites et selon les modalités indiquées.${joint ? " Les opérations marquées « conjointe » requièrent la signature de deux personnes habilitées." : ""} Cette liste annule et remplace toute autorisation antérieure pour ce compte.`
         : `Dear Sir or Madam,<br><br>Please note that the persons named below are authorised to sign, on behalf of ${k.esc(d.holder || entity.legal_name || "")}, any payment order, cheque or transfer on the account above, within the limits and on the terms shown.${joint ? " Operations marked \"joint\" require the signatures of two authorised persons." : ""} This list cancels and replaces any earlier authorisation on this account.`;
       const body = [
-        k.standardHead(entity, cfg, { title: { fr: "Lettre d'autorisation de signature", en: "Signatory authorisation letter" }, number: d.number, meta: [[{ fr: "Date", en: "Date" }, k.dateFmt(d.date)]] }),
+        k.standardHead(entity, cfg, { title: { fr: "Lettre d'habilitation des signataires", en: "Signatory authorisation letter" }, number: d.number, meta: [[{ fr: "Date", en: "Date" }, k.dateFmt(d.date)]] }),
         k.parties([{ label: { fr: "À l'attention de", en: "To" }, name: d.bank_name, lines: [d.branch].filter(Boolean) }], cfg),
         k.section({ fr: "Compte", en: "Account" }, `<div class="box">${account || NONE}</div>`, cfg),
         `<p style="margin:14px 2px">${text}</p>`,
@@ -1529,7 +1529,7 @@ function certificateBuild(d, cfg, entity) {
   const when = (s) => (s && s.utc ? `${s.local || s.utc}${s.local ? ` (${s.utc})` : ""}` : "");
 
   const body = [
-    k.standardHead(entity, cfg, { title: { fr: "Certificat d'exécution", en: "Certificate of completion" }, number: String(d.request_id || "").slice(0, 8).toUpperCase(), meta: [[{ fr: "Terminé le", en: "Completed" }, when(d.completed_at)],
+    k.standardHead(entity, cfg, { title: { fr: "Certificat de signature", en: "Certificate of completion" }, number: String(d.request_id || "").slice(0, 8).toUpperCase(), meta: [[{ fr: "Terminé le", en: "Completed" }, when(d.completed_at)],
         [{ fr: "Signatures", en: "Signatures" }, `${d.chain.signed} / ${d.chain.of}`]] }),
 
     // 1. Document identity.
@@ -1637,7 +1637,7 @@ function certificateBuild(d, cfg, entity) {
 
 TEMPLATES.SIGNATURE_CERTIFICATE = {
   docType: "SIGNATURE_CERTIFICATE",
-  title: { fr: "Certificat d'exécution", en: "Certificate of completion" },
+  title: { fr: "Certificat de signature", en: "Certificate of completion" },
   module: "vault/signature_request",
   fields: ["evidence sections (fixed)"],
   build: certificateBuild,

@@ -15,6 +15,8 @@ import { type Tone } from "@/components/ui/pill";
 import { errMsg } from "@/lib/use-resource";
 import { tenant } from "@/lib/api-client";
 import { pageShell } from "@/lib/layout";
+import { tokenStore } from "@/lib/token-store";
+import { Callout } from "@/components/ui/callout";
 import { tr } from "@/lib/i18n";
 
 /** The page shell every Security screen uses. Was a file-local const. */
@@ -92,6 +94,24 @@ export const statusTone = (s?: string | null): Tone => {
   if (u === "LOCKED") return "bad";
   return "mute";
 };
+
+/**
+ * Users and their access are LIVE in Test mode too: they have no sandbox copy.
+ * The TEST band above says that nothing here touches real work, so these
+ * screens say what it cannot, as the Roles screen does (`LiveRolesNotice`).
+ */
+export function LiveUsersNotice({ className }: { className?: string }) {
+  if (tokenStore.getEnv() === "live") return null;
+  return (
+    <div className={className}>
+      <Callout tone="warn" title={tr("Users Are Always Live")}>
+        {tr(
+          "You are in Test mode, but users and their access are always live. A change here changes what people can do in the LIVE company straight away.",
+        )}
+      </Callout>
+    </div>
+  );
+}
 
 /** Confirm-then-delete modal shared by the four registry screens. */
 export function ConfirmDelete({

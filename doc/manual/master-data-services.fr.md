@@ -310,7 +310,7 @@ fournisseurs de ses dossiers, chacun ouvrant son propre écran.
 ![Les chiffres commerciaux d'un service](shot:mds-st-commercial)
 
 **Automation** (« Automatisation ») indique ce qui se fait tout seul pour ce service : la chaîne que reçoit
-un nouveau dossier, ce que Praxis AI peut faire avec les types de service, et qui peut les modifier.
+un nouveau dossier, ce que l'IA Praxis peut faire avec les types de service, et qui peut les modifier.
 
 **Assumptions** (« Hypothèses ») contient les hypothèses de planification montrées à un client à côté des
 dates prévisionnelles, en français et en anglais. **Website** (« Site web »), quand votre entreprise

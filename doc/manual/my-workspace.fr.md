@@ -11,7 +11,7 @@ lui est propre.
 ## Le flux de travail Pilotage {#ws-monitor}
 
 **Monitor** (« Pilotage ») est le premier flux de travail du ruban. Il regroupe les domaines que vous suivez
-et utilisez chaque jour, quel que soit votre métier, plutôt que le travail d'un service. My Workspace est
+et utilisez chaque jour, quel que soit votre métier, plutôt que le travail d'un département. My Workspace est
 l'un d'eux.
 
 ![Le flux de travail Pilotage et ses domaines](shot:ws-monitor)

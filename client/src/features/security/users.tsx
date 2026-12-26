@@ -35,6 +35,7 @@ import {
   type Role,
   statusTone,
   shell,
+  LiveUsersNotice,
 } from "./shared";
 import { useCan } from "@/lib/route-access";
 import { PersonPage } from "./person-access";
@@ -810,6 +811,7 @@ export function UsersPage() {
         }
       />
       <HubTabs />
+      <LiveUsersNotice className="mb-4" />
       {notice && (
         <Callout
           tone="info"

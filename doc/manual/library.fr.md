@@ -66,7 +66,7 @@ Un document est nommé d'après sa fiche : son type, son numéro et à qui il ap
 *Business Licence / RCCM RC/DLA/1948/B/0012 · Brasseries du Cameroun SA*. Un fichier classé dans la seule
 bibliothèque garde le titre qu'on lui a donné.
 
-Un document ouvert depuis Ctrl+K, une notification ou Praxis AI s'ouvre ici, même s'il n'est pas sur la page
+Un document ouvert depuis Ctrl+K, une notification ou l'IA Praxis s'ouvre ici, même s'il n'est pas sur la page
 de la liste que vous voyez.
 
 Sur un téléphone, la liste occupe tout l'écran et les tuiles forment une seule rangée que vous faites
