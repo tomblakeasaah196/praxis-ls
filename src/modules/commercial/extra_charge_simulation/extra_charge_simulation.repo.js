@@ -62,7 +62,11 @@ const CARD_COLS =
  * The version in force on a day: the last one to have started, and among several
  * of one day the last one saved. Before the first version, the first one: a file
  * from before the card is priced with the oldest figures there are.
+ *
+ * `started` goes with it: a card that only starts next month is nobody's rate yet,
+ * whatever the day asked about.
  */
+const started = (day) => `(t.effective_from <= ${day} OR t.effective_from <= CURRENT_DATE)`;
 const inForce = (day) =>
   `(t.effective_from <= ${day}) DESC, ` +
   `CASE WHEN t.effective_from <= ${day} THEN t.effective_from END DESC NULLS LAST, ` +
@@ -72,7 +76,7 @@ const inForce = (day) =>
 async function lineCardOn(client, { id, country, on }) {
   const { rows } = await client.query(
     `SELECT ${CARD_COLS} FROM extra_charge_tariff t
-      WHERE t.scope = 'LINE' AND t.rate_provider_id = $1 AND t.country = $2 ORDER BY ${inForce("$3::date")} LIMIT 1`,
+      WHERE t.scope = 'LINE' AND t.rate_provider_id = $1 AND t.country = $2 AND ${started("$3::date")} ORDER BY ${inForce("$3::date")} LIMIT 1`,
     [id, country, on],
   );
   return rows[0] || null;
@@ -82,7 +86,7 @@ async function lineCardOn(client, { id, country, on }) {
 async function portCardOn(client, { id, on }) {
   const { rows } = await client.query(
     `SELECT ${CARD_COLS} FROM extra_charge_tariff t
-      WHERE t.scope = 'PORT' AND t.port_place_id = $1 ORDER BY ${inForce("$2::date")} LIMIT 1`,
+      WHERE t.scope = 'PORT' AND t.port_place_id = $1 AND ${started("$2::date")} ORDER BY ${inForce("$2::date")} LIMIT 1`,
     [id, on],
   );
   return rows[0] || null;
@@ -95,7 +99,7 @@ async function fallbackOn(client, { scope, country, on }) {
        FROM extra_charge_tariff t
        LEFT JOIN rate_provider rp ON rp.rate_provider_id = t.rate_provider_id
        LEFT JOIN geo_place gp ON gp.geo_place_id = t.port_place_id
-      WHERE t.scope = $1 AND t.country = $2 AND t.is_fallback ORDER BY ${inForce("$3::date")} LIMIT 1`,
+      WHERE t.scope = $1 AND t.country = $2 AND t.is_fallback AND ${started("$3::date")} ORDER BY ${inForce("$3::date")} LIMIT 1`,
     [scope, country, on],
   );
   return rows[0] || null;
@@ -106,7 +110,19 @@ async function cardsOn(client, on) {
   const { rows } = await client.query(
     `SELECT DISTINCT ON (t.scope, t.country, t.rate_provider_id, t.port_place_id) ${CARD_COLS}, u.full_name AS saved_by
        FROM extra_charge_tariff t LEFT JOIN app_user u ON u.user_id = t.created_by
+      WHERE t.effective_from <= $1::date
       ORDER BY t.scope, t.country, t.rate_provider_id, t.port_place_id, ${inForce("$1::date")}`,
+    [on],
+  );
+  return rows;
+}
+
+/** The next version of each card, entered and not started yet. */
+async function cardsAfter(client, on) {
+  const { rows } = await client.query(
+    `SELECT DISTINCT ON (t.scope, t.country, t.rate_provider_id, t.port_place_id) ${CARD_COLS}
+       FROM extra_charge_tariff t WHERE t.effective_from > $1::date
+      ORDER BY t.scope, t.country, t.rate_provider_id, t.port_place_id, t.effective_from, t.created_at DESC`,
     [on],
   );
   return rows;
@@ -144,12 +160,13 @@ async function port(client, id) {
   return rows[0] || null;
 }
 
-/** The ports to show with the rates: those with a card, and those a file's containers arrive at. */
+/** The ports to show with the rates: those with a card, and those the containers of a
+ *  file arrive at, in a country there are rates for. */
 async function portsInUse(client) {
   const { rows } = await client.query(
     `SELECT gp.geo_place_id, gp.name, gp.country FROM geo_place gp
       WHERE gp.geo_place_id IN (SELECT port_place_id FROM extra_charge_tariff WHERE scope = 'PORT')
-         OR (gp.kind = 'SEAPORT' AND gp.geo_place_id IN (
+         OR (gp.kind = 'SEAPORT' AND gp.country IN (SELECT country FROM extra_charge_tariff WHERE scope = 'PORT') AND gp.geo_place_id IN (
                SELECT d.pod_place_id FROM dossier d JOIN dossier_container_line l ON l.dossier_id = d.dossier_id))
       ORDER BY gp.name`,
   );
@@ -178,7 +195,7 @@ async function fileFacts(client, dossierId) {
             d.rate_provider_id, rp.name AS shipping_line, rp.kind AS provider_kind,
             d.pod_place_id, pod.name AS port_name, pod.country AS port_country, pod.kind AS port_kind,
             dest.country AS delivery_country, dest.region AS delivery_region,
-            st.key AS service_key, st.transport_mode, st.territory
+            st.captures_containers, st.transport_mode, st.territory
        FROM dossier d
        LEFT JOIN rate_provider rp ON rp.rate_provider_id = d.rate_provider_id
        LEFT JOIN geo_place pod ON pod.geo_place_id = d.pod_place_id
@@ -211,6 +228,6 @@ async function fileContainers(client, dossierId) {
 
 module.exports = {
   insertSim, getSim, listSims, updateSim,
-  lineCardOn, portCardOn, fallbackOn, cardsOn, insertCard, zones, shippingLines, shippingLine, port, portsInUse,
+  lineCardOn, portCardOn, fallbackOn, cardsOn, cardsAfter, insertCard, zones, shippingLines, shippingLine, port, portsInUse,
   containerTypes, holidays, fileFacts, fileContainers,
 };

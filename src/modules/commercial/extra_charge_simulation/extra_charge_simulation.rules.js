@@ -24,6 +24,7 @@
  *
  * A box that has left keeps its own dates. A box still in the port is counted to
  * the day being tried. A box out of the port and not back is counted to today.
+ * A date still to come is a plan: `asOf` leaves it out of what is due today.
  */
 "use strict";
 
@@ -83,6 +84,16 @@ function storageDate(arrived, n, storage, isHoliday) {
     if (portCounts(d, storage, isHoliday)) left -= 1;
   }
   return d;
+}
+
+/**
+ * The boxes as they stand on a day: one that has not arrived is not there yet, and
+ * a day to leave or to be back that has not come has not happened.
+ */
+function asOf(boxes, day) {
+  const happened = (d) => (d && d <= day ? d : null);
+  return boxes.filter((b) => b.arrived_on <= day)
+    .map((b) => ({ ...b, left_on: happened(b.left_on), returned_on: happened(b.returned_on) }));
 }
 
 /* ── Money ────────────────────────────────────────────────────────────────── */
@@ -198,6 +209,10 @@ function chargeBox(box, { line, port, zone, leaveOn, returnDays, freePort, freeE
     charges[code] = { amount: round(sum(steps, (s) => s.amount)), days: p.days, starts_on: p.starts_on, steps };
   }
 
+  // Free until the day before the first of them starts. Plugging is not in it: a
+  // reefer pays it from the first day, whatever the free time.
+  const freeUntil = addDays([demurrage, storageCharge, yard].map((c) => c.starts_on).sort()[0], -1);
+
   // What one more day adds. Nothing for a box that has gone, except its detention.
   const inside = !box.left_on;
   const outside = Boolean(box.left_on) && !box.returned_on;
@@ -218,7 +233,7 @@ function chargeBox(box, { line, port, zone, leaveOn, returnDays, freePort, freeE
     left_on: box.left_on || null,
     returned_on: box.returned_on || null,
     until,
-    free_until: addDays(arrived, free.port - 1),
+    free_until: freeUntil,
     free_days: free,
     standard_free_days: std,
     charges,
@@ -266,7 +281,7 @@ function computeExtraCharges(q) {
   const percent = Number(q.discountPercent) || 0;
   const off = round((byLine * percent) / 100);
 
-  const waiting = boxes.filter((b) => !b.left_on);
+  const waiting = boxes.filter((b) => !b.left_on || b.left_on > q.today);
   return {
     currency,
     zone: q.zone,
@@ -315,25 +330,44 @@ function boxKind(type) {
   return { kind, size: size || "40", sure: Boolean(size) };
 }
 
-const fold = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+/** Sea imports, and the road transit that starts at a port. Not exports, not rail. */
+const appliesTo = (service) =>
+  Boolean(service && service.captures_containers) &&
+  ((service.transport_mode === "SEA" && service.territory !== "INTERNATIONAL_EXPORT") ||
+    (service.transport_mode === "ROAD" && service.territory === "TRANSIT_HINTERLAND"));
+
+/** Letters and figures alone, without accents: "N’Djaména" and "n'djamena" are one name. */
+const fold = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+/** The zones a text names. A name inside a longer one is not another name:
+ *  "Garoua Boulai" is not in Garoua. */
+function namedIn(zones, words) {
+  const text = ` ${words.map(fold).join(" ")} `;
+  const found = zones.flatMap((zone) => (zone.match_words || []).map((w) => ({ zone, word: fold(w) }))).filter((m) => m.word && text.includes(` ${m.word} `));
+  const names = found.filter((m) => !found.some((o) => o.word !== m.word && ` ${o.word} `.includes(` ${m.word} `)));
+  return [...new Set(names.map((m) => m.zone))];
+}
 
 /**
  * The zone a destination belongs to. The country settles it for a transit; then
- * the region, then a place name inside the words.
+ * the region the library gives the place; then a place name inside the words. Two
+ * places in one text ("Bangui via Douala") is the one abroad, and not sure.
  *
- * @returns {{ zone: string|null, sure: boolean }} not sure when nothing matched
- *          and the default was taken.
+ * @returns {{ zone: string|null, sure: boolean }} not sure when the words name
+ *          more than one zone, or none and the default was taken.
  */
 function zoneFor(zones, { country = null, region = null, words = [] } = {}) {
   if (!zones.length) return { zone: null, sure: true };
   const cc = String(country || "").toUpperCase();
   const byCountry = cc && zones.find((z) => (z.match_countries || []).includes(cc));
   if (byCountry) return { zone: byCountry.zone_code, sure: true };
-  const text = ` ${words.map(fold).join(" ").replace(/[^a-z0-9'-]+/g, " ")} `;
-  const byWord = zones.find((z) => (z.match_words || []).some((w) => text.includes(` ${fold(w)} `)));
-  if (byWord) return { zone: byWord.zone_code, sure: true };
-  const byRegion = region && zones.find((z) => (z.match_regions || []).includes(fold(region)));
+  const byRegion = region && zones.find((z) => (z.match_regions || []).some((r) => fold(r) === fold(region)));
   if (byRegion) return { zone: byRegion.zone_code, sure: true };
+  const named = namedIn(zones, words);
+  if (named.length) {
+    const abroad = named.find((z) => (z.match_countries || []).length);
+    return { zone: (abroad || named[0]).zone_code, sure: named.length === 1 };
+  }
   return { zone: (zones.find((z) => z.is_default) || zones[0]).zone_code, sure: false };
 }
 
@@ -342,6 +376,8 @@ module.exports = {
   daysBetween,
   holidayTest,
   storageDays,
+  asOf,
+  appliesTo,
   standardFreeDays,
   computeExtraCharges,
   boxKind,

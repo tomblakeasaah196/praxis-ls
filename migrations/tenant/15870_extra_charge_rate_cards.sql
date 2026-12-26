@@ -97,10 +97,10 @@ CREATE INDEX IF NOT EXISTS ix_extra_charge_tariff_port
 INSERT INTO extra_charge_zone (port_country, zone_code, name, name_fr, sort_order, is_default, match_countries, match_regions, match_words) VALUES
   ('CM', 'CITY',      'Douala or Kribi',  'Douala ou Kribi',  10, true,  '{}',   '{littoral}', '{douala,bonaberi,kribi,edea}'),
   ('CM', 'CENTRE',    'Centre and South', 'Centre et Sud',    20, false, '{}',   '{centre,center,south,sud}', '{yaounde,nsimalen,mfou,obala,bafia,mbalmayo,ebolowa,sangmelima,ambam,kye-ossi}'),
-  ('CM', 'EAST_WEST', 'East and West',    'Est et Ouest',     30, false, '{}',   '{east,est,west,ouest,north-west,nord-ouest,south-west,sud-ouest}', '{bertoua,batouri,abong-mbang,bafoussam,dschang,foumban,mbouda,bangangte,bafang,bamenda,mamfe,kumba,buea,tiko,limbe}'),
+  ('CM', 'EAST_WEST', 'East and West',    'Est et Ouest',     30, false, '{}',   '{east,est,west,ouest,north-west,nord-ouest,south-west,sud-ouest}', '{bertoua,batouri,abong-mbang,bafoussam,dschang,foumban,mbouda,bangangte,bafang,bamenda,mamfe,kumba,buea,tiko,limbe,garoua-boulai,yokadouma}'),
   ('CM', 'NORTH',     'North',            'Nord',             40, false, '{}',   '{north,nord,far north,far-north,extreme-nord,adamawa,adamaoua}', '{garoua,maroua,ngaoundere,kousseri,yagoua,kaele,mokolo,meiganga,touboro}'),
-  ('CM', 'TD',        'Chad (transit)',   'Tchad (transit)',  50, false, '{TD}', '{}', '{ndjamena,n''djamena,moundou}'),
-  ('CM', 'CF',        'Central African Republic (transit)', 'République centrafricaine (transit)', 60, false, '{CF}', '{}', '{bangui,berberati,bouar}')
+  ('CM', 'TD',        'Chad (transit)',   'Tchad (transit)',  50, false, '{TD}', '{}', '{tchad,chad,ndjamena,n''djamena,moundou,abeche,sarh,bongor}'),
+  ('CM', 'CF',        'Central African Republic (transit)', 'République centrafricaine (transit)', 60, false, '{CF}', '{}', '{centrafrique,central african republic,bangui,berberati,bouar,bambari}')
 ON CONFLICT (port_country, zone_code) DO NOTHING;
 
 -- ── The shipping lines ──────────────────────────────────────────────────────

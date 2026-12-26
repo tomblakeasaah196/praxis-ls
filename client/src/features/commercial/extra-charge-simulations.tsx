@@ -153,12 +153,15 @@ type Draft = {
 
 const text = (n: number | null | undefined) => (n === null || n === undefined ? "" : String(n));
 const blankRow = (id: number): Row => ({ id, type: "", qty: "1" });
-const zonesOf = (rates: Rates | null, portId: string) => {
-  const country = rates?.ports.find((p) => p.port_place_id === portId)?.country;
+type PortChoice = { id: string; name: string; country: string };
+const portsOf = (rates: Rates | null): PortChoice[] => (rates?.ports ?? []).map((p) => ({ id: p.port_place_id, name: p.name, country: p.country }));
+const zonesOf = (rates: Rates | null, ports: PortChoice[], portId: string) => {
+  const country = ports.find((p) => p.id === portId)?.country;
   return (rates?.zones ?? []).filter((z) => z.port_country === country);
 };
 
-function draftOf(rates: Rates | null, asked: Question | null): Draft {
+function draftOf(rates: Rates | null, saved: SavedSimulation | null): Draft {
+  const asked = saved?.asked ?? null;
   if (asked) {
     return {
       dossier_id: asked.dossier_id ?? "",
@@ -176,7 +179,7 @@ function draftOf(rates: Rates | null, asked: Question | null): Draft {
   const port = rates?.ports.find((p) => p.status === "OWN") ?? rates?.ports[0];
   const portId = port?.port_place_id ?? "";
   return {
-    dossier_id: "", rate_provider_id: "", port_place_id: portId, zone: zonesOf(rates, portId)[0]?.zone_code ?? "",
+    dossier_id: saved?.dossier_id ?? "", rate_provider_id: "", port_place_id: portId, zone: zonesOf(rates, portsOf(rates), portId)[0]?.zone_code ?? "",
     arrived_on: "", rows: [blankRow(0)], freePort: "", freeEmpty: "", tries: NOTHING_TRIED,
   };
 }
@@ -214,7 +217,12 @@ function SimulationWindow({
 }) {
   const toast = useToast();
   const types = useResource<DictRef[]>(() => listDictRefs("CONTAINER_TYPE"), []);
-  const [draft, setDraft] = React.useState<Draft>(() => draftOf(rates, saved?.asked ?? null));
+  const [draft, setDraft] = React.useState<Draft>(() => draftOf(rates, saved));
+  /** The port of the file, when no rates are listed for it yet. */
+  const [filePort, setFilePort] = React.useState<PortChoice | null>(null);
+  const [taking, setTaking] = React.useState(false);
+  /** The last file asked about: an answer about the one before it is dropped. */
+  const lastFile = React.useRef("");
   /** Until something is changed, a saved simulation says what it said that day. */
   const [touched, setTouched] = React.useState(!saved?.result);
   const [saving, setSaving] = React.useState<"new" | "same" | null>(null);
@@ -242,34 +250,44 @@ function SimulationWindow({
   // The figures before stay while the next ones are on their way: taking them
   // off would take the box being typed in with them.
   const result = touched && !key ? null : (touched ? preview.data : null) ?? saved?.result ?? null;
-  const busy = touched && key !== null && (key !== settled || preview.isFetching);
+  const busy = taking || (touched && key !== null && (key !== settled || preview.isFetching));
   const failed = touched && key && preview.error ? errMsg(preview.error) : null;
   const standard = result?.free_time.standard[0];
 
-  const zones = zonesOf(rates, draft.port_place_id);
+  const listed = portsOf(rates);
+  const ports = filePort && !listed.some((p) => p.id === filePort.id) ? [...listed, filePort] : listed;
+  const zones = zonesOf(rates, ports, draft.port_place_id);
   const options = groupTypes((types.data ?? []).filter((t) => t.is_active !== false)).flatMap(([group, list]) =>
     list.map((t) => ({ value: t.ref_id, label: typeLabel(t), group })),
   );
 
   /** Everything the file knows, in the form. What it does not know is left as it was. */
   async function takeFile(id: string) {
+    lastFile.current = id;
     change({ dossier_id: id });
+    if (!id) return setTaking(false);
+    setTaking(true);
+    setProblem(null);
     try {
       const { file, result: known } = await fileExtraCharges(id);
+      if (lastFile.current !== id) return;
+      if (file.port_place_id && file.port_country) setFilePort({ id: file.port_place_id, name: file.port_name ?? "", country: file.port_country });
       const qty = new Map<string, number>();
       for (const c of file.containers) qty.set(c.container_type_ref_id, (qty.get(c.container_type_ref_id) ?? 0) + c.qty);
       setDraft((d) => ({
         ...d,
         rate_provider_id: file.rate_provider_id ?? d.rate_provider_id,
-        port_place_id: rates?.ports.some((p) => p.port_place_id === file.port_place_id) ? (file.port_place_id as string) : d.port_place_id,
+        port_place_id: file.port_place_id ?? d.port_place_id,
         zone: known?.zone ?? d.zone,
         arrived_on: file.arrived_on ?? d.arrived_on,
         rows: qty.size ? [...qty].map(([type, n]) => ({ id: (nextId.current += 1), type, qty: String(n) })) : d.rows,
-        freePort: text(known?.free_time.agreed_port),
-        freeEmpty: text(known?.free_time.agreed_empty),
+        freePort: text(file.free_port_days),
+        freeEmpty: text(file.free_empty_days),
       }));
     } catch (e) {
-      setProblem(errMsg(e));
+      if (lastFile.current === id) setProblem(errMsg(e));
+    } finally {
+      if (lastFile.current === id) setTaking(false);
     }
   }
 
@@ -300,11 +318,12 @@ function SimulationWindow({
         <>
           <Button variant="outline" onClick={onClose} disabled={saving !== null}>{tr("Close")}</Button>
           {canCreate && (
-            <Button variant={saved && canEdit ? "outline" : undefined} onClick={() => save("new")} loading={saving === "new"} disabled={!ready || saving !== null}>
+            <Button variant={saved?.result && canEdit ? "outline" : undefined} onClick={() => save("new")} loading={saving === "new"} disabled={!ready || saving !== null}>
               {saved ? tr("Save as New") : tr("Save Simulation")}
             </Button>
           )}
-          {saved && canEdit && (
+          {/* One from before this calculation is kept as it is: its changes are a new one. */}
+          {saved?.result && canEdit && (
             <Button onClick={() => save("same")} loading={saving === "same"} disabled={!ready || saving !== null}>{tr("Save Changes")}</Button>
           )}
         </>
@@ -315,7 +334,7 @@ function SimulationWindow({
           <OperationsFilePicker
             value={draft.dossier_id}
             onSelect={(f) => void takeFile(f.dossier_id)}
-            onClear={() => change({ dossier_id: "" })}
+            onClear={() => void takeFile("")}
             about={tr("Optional. Fills in what the file already knows.")}
           />
           <Field label={tr("Shipping Line")}>
@@ -331,10 +350,10 @@ function SimulationWindow({
               <Select
                 value={draft.port_place_id}
                 onValueChange={(v) => {
-                  const next = zonesOf(rates, v);
+                  const next = zonesOf(rates, ports, v);
                   change({ port_place_id: v, zone: next.some((z) => z.zone_code === draft.zone) ? draft.zone : next[0]?.zone_code ?? "" });
                 }}
-                options={(rates?.ports ?? []).map((p) => ({ value: p.port_place_id, label: p.name }))}
+                options={ports.map((p) => ({ value: p.id, label: p.name }))}
               />
             </Field>
             <Field label={tr("Unloaded On")} required>
@@ -396,7 +415,7 @@ function SimulationWindow({
             <Callout tone="info">{tv("As saved on {{date}}. Change anything and it is counted again with the rates of today.", { date: dateFmt(saved.created_at) })}</Callout>
           )}
           {saved && !saved.result && (
-            <Callout tone="info">{tv("Only the total of this one was kept: {{total}} before VAT.", { total: money(saved.total_ht, saved.currency) })}</Callout>
+            <Callout tone="info">{tv("Saved before the present calculation, for {{total}} before VAT. It stays as it is: what you change here is saved as a new one.", { total: money(saved.total_ht, saved.currency) })}</Callout>
           )}
           {result && !failed ? (
             <>
