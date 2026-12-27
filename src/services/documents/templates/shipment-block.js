@@ -182,6 +182,7 @@ function frozenBefore(data, lang) {
   const origin = named("ORIGIN", data.pol, L("Origine", "Origin"));
   const destination = named("DESTINATION", data.pod, L("Destination", "Destination"));
   const delivery = deliveryPlace(sh);
+  const collection = valueOf("COLLECTION");
   const asNamed = (role) => [role, facet(role) ? facet(role).label : null, valueOf(role)];
   // Once the goods are in, the day they arrived stands for the day they were
   // expected (COMBINE in shipment_details.rules.js), and says so.
@@ -193,6 +194,7 @@ function frozenBefore(data, lang) {
     ["CARRIER", L("Transporteur", "Carrier"), data.carrier || valueOf("CARRIER")],
     named("TRANSPORT_REF", data.bl_mawb, L("Connaissement / LTA", "B/L · AWB")),
     named("CONVEYANCE", null, (facet("CONVEYANCE") && facet("CONVEYANCE").label) || L("Moyen de transport", "Conveyance")),
+    ["COLLECTION", (facet("COLLECTION") || {}).label, collection === origin[2] ? null : collection],
     origin,
     asNamed("ROUTE_VIA"),
     destination,
@@ -201,7 +203,7 @@ function frozenBefore(data, lang) {
     ["ARRIVAL_DATE", (!data.eta && arrival && arrival.label) || L("ETA", "ETA"), data.eta || valueOf("ARRIVAL_DATE")],
     ["INCOTERM", L("Incoterm", "Incoterm"), (has(data.incoterm) && incoterms.label(data.incoterm, lang)) || valueOf("INCOTERM")],
   ];
-  const taken = new Set(known.map((c) => c[0]));
+  const taken = new Set([...known.map((c) => c[0]), "FINAL_DELIVERY"]);
   const quantities = ["CARGO_WEIGHT", "CARGO_VOLUME", "CARGO_PACKAGES"];
   const others = order
     .filter((role) => !taken.has(role) && facet(role))
