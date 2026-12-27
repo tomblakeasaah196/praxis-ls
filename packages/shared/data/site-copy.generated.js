@@ -2,7 +2,7 @@
 /**
  * GENERATED FILE — do not hand-edit.
  * The site copy catalogue: every `site.*` string a tenant may override.
- * 1347 keys in 40 sections.
+ * 1349 keys in 40 sections.
  * Source: public-web/src/lib/i18n-dict.ts
  * Regenerate with: node scripts/gen/gen-site-copy-catalogue.js
  *
@@ -1144,6 +1144,8 @@ exports.SITE_COPY_ENTRIES = [
   ["site.sign.codeGoes","sign","Code Goes","We will send a 6-digit code to {{email}}. If this address is wrong, ask the sender for a new link.","Nous enverrons un code à 6 chiffres à {{email}}. Si cette adresse est fausse, demandez un nouveau lien à l’expéditeur."],
   ["site.sign.codeLabel","sign","Code Label","Signing code","Code de signature"],
   ["site.sign.codeSent","sign","Code Sent","We sent a 6-digit code to {{email}}.","Nous avons envoyé un code à 6 chiffres à {{email}}."],
+  ["site.sign.comments","sign","Comments","Comments or reservations (optional)","Commentaires ou réserves (facultatif)"],
+  ["site.sign.commentsHint","sign","Comments Hint","Anything missing or damaged. It is printed on the document.","Ce qui manque ou est abîmé. Ce texte est imprimé sur le document."],
   ["site.sign.decline","sign","Decline","Decline","Refuser"],
   ["site.sign.declineNote","sign","Decline Note","Anything to add? (optional)","Autre chose à ajouter ? (facultatif)"],
   ["site.sign.declineSend","sign","Decline Send","Decline to Sign","Refuser de signer"],

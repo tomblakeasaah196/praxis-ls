@@ -118,9 +118,9 @@ describe("a PDF that cannot be shown", () => {
 
   it("says so when the pages take too long, instead of preparing for ever (REC-02)", async () => {
     render(<PdfPages blob={pdfSlow()} title="CV" file={{ name: "cv.pdf" }} lateMs={30} />);
-    expect(screen.getByText("Preparing the document…")).toBeInTheDocument();
+    expect(screen.getByText("Preparing the page…")).toBeInTheDocument();
     expect(await screen.findByText("The preview is taking too long.")).toBeInTheDocument();
-    expect(screen.queryByText("Preparing the document…")).toBeNull();
+    expect(screen.queryByText("Preparing the page…")).toBeNull();
     expect(screen.getByRole("button", { name: "Open in a New Tab" })).toBeInTheDocument();
   });
 });

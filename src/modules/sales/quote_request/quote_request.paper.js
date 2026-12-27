@@ -16,7 +16,7 @@
  *   · how big its packages are, said with their number;
  *   · where goods are to be stored and for how long, which are columns of the
  *     request and not of a file;
- *   · goods nobody has named yet, which are what the client wrote of them.
+ *   · what the client wrote, on a service that carries no goods: that is its scope.
  *
  * The client gave these facts, so they read them on their paper even where the
  * service's form has no box for them. A box the company closed to clients stays
@@ -66,14 +66,20 @@ function atTheirEnds(form, { row }) {
   }
 }
 
-/** Goods nobody has named are what the client wrote of them; on a service without goods, that is what it is asked for. */
+/**
+ * What the client wrote. Its first line names the goods (`routeOf`), so a text of
+ * one line is not said again as their description. On a service without goods it is
+ * what they ask for, unless Sales wrote the scope themselves.
+ */
 function inTheirWords(form, file) {
   const { row } = file;
-  if (!isBlank(row.commodity) || isBlank(row.commodity_desc)) return;
+  if (isBlank(row.commodity_desc)) return;
   const asked = fieldOf(form, "CARGO_DESC") ? null : fieldOf(form, "SCOPE_SUMMARY");
-  if (asked && !holds(asked, file)) put(asked, row.commodity_desc, file);
-  else row.commodity = row.commodity_desc;
-  row.commodity_desc = null;
+  if (asked) {
+    if (!holds(asked, file)) put(asked, row.commodity_desc, file);
+    row.commodity = null;
+    row.commodity_desc = null;
+  } else if (String(row.commodity_desc).trim() === row.commodity) row.commodity_desc = null;
 }
 
 /** Where the goods are to be stored, and for how long: the form's own box for the place, and a line after it. */
@@ -96,9 +102,12 @@ function storageOf(form, request, file) {
   return extra;
 }
 
-/** The marks its file will carry (file-marks.js): the containers asked for where the service moves any, else the packages. */
+/** The containers asked for, where the service moves any. */
+const containersOf = (request) => (request.captures_containers === false ? [] : (request.containers || []).filter((c) => c.ref_id));
+
+/** The marks its file will carry (file-marks.js): its containers, else its packages. */
 function marksOf(request, packages) {
-  const boxes = request.captures_containers === false ? [] : (request.containers || []).filter((c) => c.ref_id);
+  const boxes = containersOf(request);
   return marks.marksForFile({
     lines: boxes.map((c) => ({ container_type_ref_id: c.ref_id, qty: c.qty })),
     typesById: new Map(boxes.map((c) => [c.ref_id, { code: c.code, extra: c.extra || {} }])),
@@ -117,6 +126,7 @@ async function read(client, request) {
   const details = require("../../operations/shipment_details/shipment_details.service");
   const { fieldsOf } = require("../../operations/shipment_details/shipment_details.repo");
   const { routeOf } = require("./quote_request.win");
+  const { summariseContainers } = details;
 
   const { write } = await details.openWithWhatIsKnown(client, {
     serviceTypeId: request.service_type_id || null,
@@ -144,7 +154,7 @@ async function read(client, request) {
       name_en: request.service_en || request.service_category, name_fr: request.service_fr || request.service_category,
       transport_mode: request.service_mode || routing.card, enquiry_shape: request.service_shape, key: request.service_key,
     },
-    fields, row, details: held, asked: true,
+    fields, row, details: held, asked: true, boxes: summariseContainers(containersOf(request)).boxes,
     resolved: { carriers: await details.carriersOf(client, form, row, held) },
   });
   const sized = (facts) => withSizes(facts, row.package_count, request.package_sizes);

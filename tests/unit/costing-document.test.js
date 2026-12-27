@@ -291,6 +291,15 @@ describe("the sheet names what it is pricing", () => {
     expect([paper.box(html, "Weight"), paper.box(html, "Packages"), paper.box(html, "Marks")]).toEqual(["54 000 kg", "1 250", "LOT 12,500 A"]);
   });
 
+  test("the place of collection prints before the origin, once (OPS-4)", () => {
+    const facets = { COLLECTION: { label: "Place of Collection", value: "Suzhou" }, FINAL_DELIVERY: { label: "Place of Delivery", value: "Yaound\u00e9", parts: [{ key: "place_delivery", value: "Yaound\u00e9" }] } };
+    const html = render({ shipment: { facets, facet_order: Object.keys(facets) } });
+    expect(paper.box(html, "Place of Collection")).toBe("Suzhou");
+    expect(html.indexOf("Suzhou")).toBeLessThan(html.indexOf("Antwerp"));
+    expect(html.split("Yaound\u00e9").length).toBe(2);
+    expect(render({ shipment: { facets: { COLLECTION: { label: "Place of Collection", value: "Antwerp" } } } })).not.toContain("Place of Collection");
+  });
+
   test("an Incoterm frozen with an older form's words prints in today's", () => {
     const html = render({ incoterm: "DAP", shipment: { facets: { INCOTERM: { label: "Incoterm", value: "DAP \u2014 Delivered At Place" } } } });
     expect(paper.box(html, "Incoterm")).toBe("DAP (Delivered at Place)");

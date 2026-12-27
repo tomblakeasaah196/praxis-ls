@@ -3,14 +3,13 @@
  *
  * WHAT THESE PIN, beyond the shape the other two 360s share:
  *
- *   · THE PROGRESS TAB IS ABOUT THE FILE, NOT THE NOTE. It is the tab that
- *     answers "is another note needed", and the KPI strip above it publishes
- *     the same three figures. A strip that read this note's own boxes would be
- *     the exact mistake the panel was written to prevent.
- *   · THE STRIP IS ABSENT WHEN THERE IS NOTHING TO COUNT. A customs-brokerage
- *     file is not "0 of 0 delivered", and a row of zeros teaches operators to
- *     ignore rows. Asserted in both directions, because "renders nothing" is
- *     the half that rots.
+ *   · CONTAINERS LEFT IS ABOUT THE FILE, NOT THE NOTE, and goes down when the
+ *     client signs: a container on the road is still left (DEL-08). The same
+ *     figure stands above the tabs and on the Progress tab.
+ *   · It is ABSENT WHEN THERE IS NOTHING TO COUNT. A customs-brokerage file is
+ *     not "0 of 0 left". Asserted in both directions, because "renders nothing"
+ *     is the half that rots.
+ *   · Both signatures are in sight, with no tab to open (DEL-03).
  *   · The header names the note from the response, the tab is in the URL, and
  *     the desktop/phone branch works in both directions.
  */
@@ -136,40 +135,39 @@ describe("Delivery note 360 · the page", () => {
     ).toBeInTheDocument();
   });
 
-  it("publishes the FILE's boxes in the strip, not this note's", async () => {
-    renderPage();
+  it("says how many containers the FILE has left, and the same on its Progress tab", async () => {
+    renderPage(`/operations/delivery-notes/${ID}?tab=progress`);
 
-    // This note carries two containers; the file has twelve, four signed for.
-    // A strip reading the note's own boxes is the mistake that dispatches a
-    // second truck for a box somebody already signed for.
-    const delivered = await screen.findByRole("button", {
-      name: /Delivered: open the Progress tab/,
-    });
-    expect(delivered).toHaveTextContent("4 / 12");
-    expect(
-      screen.getByRole("button", { name: /Still to go: open the Progress tab/ }),
-    ).toHaveTextContent("6");
-    // …and this note's own count is its own tile, named as such.
-    expect(
-      screen.getByRole("button", {
-        name: /Containers on this note: open the Cargo tab/,
-      }),
-    ).toHaveTextContent("2");
+    // Twelve on the file, four signed for: eight left, the two on the road
+    // included. This note's own two are not the file's figure.
+    expect(await screen.findByText(/Containers Left: 8 of 12/)).toHaveTextContent("out with a driver: 2");
+    expect(screen.getByText("Containers Left: 8")).toBeInTheDocument();
   });
 
-  it("shows no strip at all when the file captures no containers", async () => {
-    renderPage(`/operations/delivery-notes/${ID}`, {
-      "/delivery-notes/progress": NO_BOXES,
-    });
+  it("counts no containers on a file that has none", async () => {
+    renderPage(`/operations/delivery-notes/${ID}`, { "/delivery-notes/progress": NO_BOXES });
 
     await screen.findByRole("heading", { level: 1, name: "DN-2026-0231" });
-    // "0 of 0 delivered" on a brokerage file is a row that teaches operators to
-    // ignore rows, so there is no row.
-    await waitFor(() =>
-      expect(
-        screen.queryByRole("button", { name: /open the Progress tab/ }),
-      ).toBeNull(),
-    );
+    expect(screen.queryByText(/Containers Left/)).toBeNull();
+  });
+
+  it("shows who signed it for us and for the client, and what they noted, on every tab", async () => {
+    renderPage(`/operations/delivery-notes/${ID}?tab=cargo`, {
+      [`/delivery-notes/${ID}`]: {
+        ...NOTE,
+        status: "DELIVERED",
+        allowed_transitions: [],
+        our_signature: { name: "Ada Test", title: "General Manager", signed_at: "2026-08-21T09:00:00Z" },
+        received_by_name: "Awa Ndiaye",
+        received_at: "2026-08-22T12:00:00Z",
+        reservations: "One carton torn",
+      },
+    });
+    const sides = (await screen.findAllByRole("definition")).map((d) => d.textContent);
+    expect(sides[0]).toMatch(/Ada Test/);
+    expect(sides[1]).toMatch(/Awa Ndiaye.*22 Aug 2026/);
+    expect(screen.getByText("One carton torn")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Signatures" })).toBeNull();
   });
 
   it("has no Progress tab on such a file, and a link to it lands on Details", async () => {
@@ -199,13 +197,11 @@ describe("Delivery note 360 · the page", () => {
 
   it("offers the lifecycle step the note is actually at", async () => {
     renderPage();
-    // ISSUED, so the next act is the handover. Issue is behind it and gone.
-    expect(
-      await screen.findByRole("button", { name: "Confirm Delivery" }),
-    ).toBeInTheDocument();
+    // Issued and not sent yet: sending it is the step, and the handover waits
+    // behind the dots for the driver's copy.
+    expect(await screen.findByRole("button", { name: "Send to Client" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Send for Approval" })).toBeNull();
-    // It is out and nobody has emailed it, so that is offered as well.
-    expect(screen.getByRole("button", { name: "Send to Client" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Confirm Delivery" })).toBeNull();
   });
 });
 

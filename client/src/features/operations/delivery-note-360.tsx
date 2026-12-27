@@ -1,6 +1,6 @@
 /**
- * Delivery note 360° — the per-note rollup, in Details / Cargo / Progress /
- * Signatures.
+ * Delivery note 360° — the per-note rollup: where it stands, then Details /
+ * Cargo / Progress.
  *
  * ── ONE BODY, TWO SHELLS ────────────────────────────────────────────────────
  * A page on desktop (`/operations/delivery-notes/:noteId`), the sheet on a
@@ -11,33 +11,31 @@
  * and its number is what a client quotes back down the phone when something is
  * disputed, so it has an address of its own.
  *
- * ── WHY THE TABS ARE THESE FOUR ─────────────────────────────────────────────
- * Details is this note: who it is for, where it goes, and what state it is in.
- * Cargo is what it carries. PROGRESS is the file it belongs to, how many of its
- * boxes are signed for, on the road and still to go, and it is a tab of its own
- * because it answers a different question: not "what is this note" but "is
- * another one needed". Signatures is who attested to it. What can be DONE to
- * the note is `delivery-note-actions.tsx`.
+ * ── WHAT IS ALWAYS IN SIGHT ─────────────────────────────────────────────────
+ * The four steps, one sentence on the step it is at, the containers its file has
+ * left, and the two signatures (`delivery-note-standing.tsx`), as on a transit
+ * order (DEL-01, DEL-03). A row of figures and a Signatures tab said the same
+ * things further away.
+ *
+ * Details is this note: who it is for and where it goes. Cargo is what it
+ * carries. PROGRESS is the file it belongs to, box by box, and a tab of its own
+ * because it answers another question: "is another note needed". What can be DONE
+ * to the note is `delivery-note-actions.tsx`; who did what is its History.
  */
 import * as React from "react";
 import { useParams } from "react-router-dom";
 import { useTrailTitle } from "@/app/layout/nav-trail-context";
 import { Record360Card, Record360Header, Record360Page, Record360Rail } from "@/components/record-360";
-import { Button } from "@/components/ui/button";
-import { Callout } from "@/components/ui/callout";
 import { Dialog } from "@/components/ui/dialog";
-import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { Panel } from "@/components/ui/panel";
 import { SectionTabs } from "@/components/ui/section-tabs";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
-import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
-import { SignatureChainOnRecord, SignaturesOnRecord } from "@/features/vault/sign-document";
-import { dateFmt, dateTimeFmt, num } from "@/lib/format";
+import { dateFmt, num } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import * as api from "@/lib/operations-api";
-import { useCan, useCanOpenRoute } from "@/lib/route-access";
+import { useCanOpenRoute } from "@/lib/route-access";
 import { useResource } from "@/lib/use-resource";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { Fact } from "./components";
@@ -45,22 +43,22 @@ import { EarlierVersions } from "./correct-paper";
 import { versionLine } from "./paper-version";
 import { NoteActions } from "./delivery-note-actions";
 import { DeliveryForm } from "./delivery-note-form";
+import { NoteStanding } from "./delivery-note-standing";
 import { DeliveryProgressPanel } from "./delivery-progress";
-import { PaperCallouts, PaperPills, SentPanel } from "./paper-approval";
-import { paperHint, paperTitle, type NamedPaper } from "./paper-words";
+import { PaperPills, SentPanel } from "./paper-approval";
+import { paperTitle, type NamedPaper } from "./paper-words";
 import { useDeliveryProgress } from "./use-delivery-progress";
 
-export type DeliveryNote360Tab = "details" | "cargo" | "progress" | "signatures";
+export type DeliveryNote360Tab = "details" | "cargo" | "progress";
 
 /** Tab order. `details` is first and is the default: who this note is for and
- *  what state it is in is the question the other three are about. */
-export const DELIVERY_360_TABS: readonly DeliveryNote360Tab[] = ["details", "cargo", "progress", "signatures"] as const;
+ *  what state it is in is the question the other two are about. */
+export const DELIVERY_360_TABS: readonly DeliveryNote360Tab[] = ["details", "cargo", "progress"] as const;
 
 const TAB_LABEL: Record<DeliveryNote360Tab, string> = {
   details: "Details",
   cargo: "Cargo",
   progress: "Progress",
-  signatures: "Signatures",
 };
 
 /** `/operations/delivery-notes/<id>` — the base path, in one place. */
@@ -85,12 +83,6 @@ function DetailsTab({ note, countable, onJump }: { note: api.DeliveryNote; count
   const packages = (note.lines || []).length;
   return (
     <div className="space-y-5">
-      {note.status === "DELIVERED" && (
-        <Callout tone="ok" title={tv("Received by {{name}}", { name: note.received_by_name || "" })}>
-          {[note.received_at ? dateTimeFmt(note.received_at) : "", note.reservations ? `“${note.reservations}”` : ""].filter(Boolean).join(" · ")}
-        </Callout>
-      )}
-
       <Panel title={tr("Delivery")}>
         <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
           <Fact label={tr("Consignee")} value={note.consignee} />
@@ -103,6 +95,7 @@ function DetailsTab({ note, countable, onJump }: { note: api.DeliveryNote; count
       </Panel>
 
       <SentPanel paper={note} />
+      <EarlierVersions paper={note.paper} />
 
       <Record360Rail title={tr("Related")}>
         {note.dossier_id && (
@@ -199,47 +192,6 @@ function CargoTab({ note }: { note: api.DeliveryNote }) {
   );
 }
 
-/**
- * What the client signed first: it is what the note is for. Then who was asked
- * (the chain) and who has signed (the seals), which draw nothing at all for a
- * tenant with online signatures switched off.
- */
-function SignaturesTab({ note, stamp }: { note: api.DeliveryNote; stamp: number }) {
-  const [preview, setPreview] = React.useState<VaultPreviewDocument | null>(null);
-  const entityRef = `delivery_note:${note.delivery_note_id}`;
-  const scan = note.signature_vault_id;
-  return (
-    <div className="space-y-5">
-      <Panel
-        title={tr("Client's Signature")}
-        action={
-          scan ? (
-            <Button size="sm" variant="outline" onClick={() => setPreview({ doc_id: scan, title: tr("Signed Copy") })}>
-              {tr("View Signed Copy")}
-            </Button>
-          ) : undefined
-        }
-      >
-        {note.received_at ? (
-          <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-            <Fact label={tr("Received By")} value={note.received_by_name} />
-            <Fact label={tr("Date")} value={dateTimeFmt(note.received_at)} />
-            <Fact wide label={tr("Reservations")} value={note.reservations} />
-          </dl>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            {note.status === "DRAFT" ? tr("The client signs when the goods arrive, once the note has been issued.") : tr("Not signed yet.")}
-          </p>
-        )}
-      </Panel>
-      <SignatureChainOnRecord entityRef={entityRef} title={tr("Out for Signature")} refreshKey={stamp} />
-      <SignaturesOnRecord entityRef={entityRef} title={tr("Signatures on This Note")} refreshKey={stamp} />
-      <EarlierVersions paper={note.paper} />
-      <VaultPreviewDialog document={preview} onClose={() => setPreview(null)} />
-    </div>
-  );
-}
-
 /* ── The 360 ───────────────────────────────────────────────────────────────── */
 
 /**
@@ -262,16 +214,14 @@ export function DeliveryNote360({
   /** The sheet around this view takes its title from the note itself. */
   onRead?: (paper: NamedPaper) => void;
 }) {
-  const can = useCan("MOD-32");
   const note = useResource(() => api.getDeliveryNote(id), [id]);
   const data = note.data;
   // Before the early returns below: the file is not known until `data` lands,
   // and a hook cannot be called conditionally. An empty id fetches nothing.
   const progress = useDeliveryProgress(data?.dossier_id || "");
   const [tab, setTab] = useUrlTab<DeliveryNote360Tab>(DELIVERY_360_TABS, "details");
-  const [editing, setEditing] = React.useState(false);
-  /** Bumped on every change, for the panels that read their own lists. */
-  const [stamp, setStamp] = React.useState(0);
+  /** Its form is open; `unlock` is why, when saving it opens an approved note again. */
+  const [editing, setEditing] = React.useState<{ unlock?: string } | null>(null);
 
   // Both are stable callbacks; the objects holding them are fresh every render,
   // so depending on the objects would rebuild this on every one.
@@ -282,7 +232,6 @@ export function DeliveryNote360({
     // Confirming a delivery moves boxes from "out with a driver" to "signed
     // for", and the Progress tab is on this same screen.
     reloadProgress();
-    setStamp((n) => n + 1);
     onChanged?.();
   }, [reloadNote, reloadProgress, onChanged]);
 
@@ -294,15 +243,14 @@ export function DeliveryNote360({
     if (data) onRead?.(data);
   }, [data, onRead]);
 
-  // The count comes first as well: it decides a strip and a tab, and they are not
+  // The count comes first as well: it decides a line and a tab, and they are not
   // to appear or go under the hand of somebody who has started reading.
   if (note.loading || (progress.loading && !progress.data)) return <SkeletonTable rows={5} cols={4} />;
   if (note.error) return <ErrorState message={note.error} />;
   if (!data) return <EmptyState title={tr("Not found")} hint={tr("This delivery note could not be loaded.")} />;
 
   const p = progress.data;
-  // A file whose service type captures no containers has no boxes to count, and
-  // a strip of zeros is a strip that teaches operators to ignore strips.
+  // A file whose service type captures no containers has no boxes to count.
   const countable = !!p && p.captures_containers && p.total > 0;
   const boxes = noteBoxes(data);
   const count: Partial<Record<DeliveryNote360Tab, string>> = {
@@ -312,7 +260,7 @@ export function DeliveryNote360({
   // file without any has no such tab, and a link to it lands on Details.
   const tabs = DELIVERY_360_TABS.filter((value) => value !== "progress" || countable || Boolean(progress.error));
   const activeTab: DeliveryNote360Tab = tabs.includes(tab) ? tab : "details";
-  const actions = <NoteActions note={data} onEdit={() => setEditing(true)} onChanged={refresh} />;
+  const actions = <NoteActions note={data} onEdit={(unlock) => setEditing({ unlock })} onChanged={refresh} />;
 
   return (
     <div className="space-y-5">
@@ -321,7 +269,6 @@ export function DeliveryNote360({
           title={paperTitle("DELIVERY_NOTE", data)}
           titleClassName={data.ref ? "num" : undefined}
           pills={<PaperPills kind="DELIVERY_NOTE" paper={data} />}
-          subtitle={paperHint("DELIVERY_NOTE", data)}
           meta={[versionLine(data.paper), data.consignee, data.dossier_ref && tv("File {{ref}}", { ref: data.dossier_ref }), whenLine(data)]}
           actions={actions}
         />
@@ -329,53 +276,12 @@ export function DeliveryNote360({
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <PaperPills kind="DELIVERY_NOTE" paper={data} />
-            <span className="text-sm text-muted-foreground">{paperHint("DELIVERY_NOTE", data)}</span>
           </div>
           {actions}
         </div>
       )}
 
-      <PaperCallouts paper={data} blockers={data.issue_blockers || []} onComplete={can("edit") ? () => setEditing(true) : undefined} />
-      {data.status === "CANCELLED" && data.cancel_reason ? (
-        <Callout tone="bad" title={tr("Cancelled.")}>
-          {data.cancel_reason}
-        </Callout>
-      ) : null}
-
-      {/* The FILE's boxes, not this note's: the figures that decide whether
-          another note is needed. Absent entirely on a file that captures no
-          containers, for the same reason the Progress panel is. */}
-      {countable && p && (
-        <KpiRow stack>
-          <KpiTile
-            label={tr("Delivered")}
-            value={`${num(p.delivered)} / ${num(p.total)}`}
-            tone="ok"
-            onClick={() => setTab("progress")}
-            ariaLabel={tr("Delivered: open the Progress tab")}
-          />
-          <KpiTile
-            label={tr("Out with a Driver")}
-            value={num(p.in_transit)}
-            tone={p.in_transit > 0 ? "warn" : "accent"}
-            onClick={() => setTab("progress")}
-            ariaLabel={tr("Out with a driver: open the Progress tab")}
-          />
-          <KpiTile
-            label={tr("Still to Go")}
-            value={num(p.outstanding)}
-            tone={p.outstanding > 0 ? "warn" : "accent"}
-            onClick={() => setTab("progress")}
-            ariaLabel={tr("Still to go: open the Progress tab")}
-          />
-          <KpiTile
-            label={tr("On This Note")}
-            value={num(boxes)}
-            onClick={() => setTab("cargo")}
-            ariaLabel={tr("Containers on this note: open the Cargo tab")}
-          />
-        </KpiRow>
-      )}
+      <NoteStanding note={data} progress={p} />
 
       <SectionTabs
         label={tr("Delivery note sections")}
@@ -392,11 +298,10 @@ export function DeliveryNote360({
         (progress.error ? (
           <ErrorState message={progress.error} />
         ) : (
-          <DeliveryProgressPanel progress={p} highlightNoteRef={data.ref || null} />
+          <DeliveryProgressPanel progress={p} highlightNoteRef={data.ref || null} fileId={data.dossier_id} />
         ))}
-      {activeTab === "signatures" && <SignaturesTab note={data} stamp={stamp} />}
 
-      {editing && <DeliveryForm note={data} onClose={() => setEditing(false)} onSaved={refresh} />}
+      {editing && <DeliveryForm note={data} unlock={editing.unlock} onClose={() => setEditing(null)} onSaved={refresh} />}
     </div>
   );
 }

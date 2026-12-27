@@ -14,6 +14,7 @@
 const PENDING_QUEUE_MAX = 2000;
 
 const { insertOne, updateOne, getById, page } = require("../../shared/db/query-helpers");
+const { IN_APPROVALS: newVersion } = require("../costing/costing/costing.version.repo");
 
 /** The columns a step is written with; approver_kind decides who answers it. */
 function stepRow(data) {
@@ -412,10 +413,14 @@ module.exports = {
               -- "Client · Probe SARL · Status: Draft to Active", and opens
               -- the record it changes.
               -- An account opening (15620) names the company that applied.
+              -- The next version of an approved costing (15872) says it is one:
+              -- the costing itself was approved already.
               COALESCE(pcr.summary, CASE WHEN ca.client_application_id IS NOT NULL
-                THEN 'Account opening · ' || ca.company_name || ' · ' || ca.ref END) AS subject,
+                THEN 'Account opening · ' || ca.company_name || ' · ' || ca.ref END,
+                ${newVersion.subject}) AS subject,
               COALESCE(pcr.summary_fr, CASE WHEN ca.client_application_id IS NOT NULL
-                THEN 'Ouverture de compte · ' || ca.company_name || ' · ' || ca.ref END) AS subject_fr,
+                THEN 'Ouverture de compte · ' || ca.company_name || ' · ' || ca.ref END,
+                ${newVersion.subject_fr}) AS subject_fr,
               COALESCE(at.open_url, CASE WHEN ca.client_application_id IS NOT NULL
                 THEN '/master/clients?application=' || ca.client_application_id::text END, CASE pcr.party_kind
                 WHEN 'client' THEN '/master/clients?focus=' || pcr.party_id::text
@@ -434,6 +439,7 @@ module.exports = {
          LEFT JOIN workflow_step ws ON ws.workflow_step_id = at.workflow_step_id
          LEFT JOIN party_change_request pcr ON at.entity_ref = 'party_change:' || pcr.change_request_id::text
          LEFT JOIN client_application ca ON at.entity_ref = 'client_application:' || ca.client_application_id::text
+         ${newVersion.join}
          LEFT JOIN leave_request lr ON at.entity_ref = 'leave_allowance:' || lr.leave_request_id::text
          LEFT JOIN leave_type    lvt ON lvt.leave_type_id = lr.leave_type_id
          LEFT JOIN employee      e  ON e.employee_id = lr.employee_id

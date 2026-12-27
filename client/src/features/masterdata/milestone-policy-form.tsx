@@ -128,7 +128,7 @@ function AlsoTell({ value, onChange }: { value: string[]; onChange: (codes: stri
   return (
     <Field
       label={tr("Also Tell")}
-      about={tr("The person in charge of a file is told of its late milestones, and the CEO of a promised date that will be missed. The roles ticked here are told too, for every file. Each person gets one message in the morning and one in the evening, at most, by the bell and by email.")}
+      about={tr("The person in charge of a file is told of its late milestones, and the CEO of a promised date that will be missed. The roles ticked here are told too, for every file, and again the day the containers of a sea import start to cost extra at the port. Late work comes in one message in the morning and one in the evening, at most, by the bell and by email.")}
     >
       {roles.error ? (
         <ErrorState message={roles.error} />

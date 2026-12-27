@@ -12,6 +12,10 @@ type FileRow = Pick<api.Dossier, "dossier_id" | "ref" | "status" | "milestone_to
  *  nothing that would is offered. */
 export const isClosed = (status?: string | null) => status === "COMPLETED" || status === "CANCELLED";
 
+/** Closed, or every milestone done: the story is complete, and its report can be downloaded. */
+export const isOver = (file: { status: string; milestone_done?: number | null; milestone_total?: number | null }) =>
+  isClosed(file.status) || (Boolean(file.milestone_total) && Number(file.milestone_done) >= Number(file.milestone_total));
+
 /**
  * The step that comes next for a file. One with milestones starts by itself when
  * the first of them is done, so Start is only for a file that has none.

@@ -568,7 +568,7 @@ export const platform = {
     id: string,
     body: { body: string; internal?: boolean; attachment_ids?: string[] },
   ) =>
-    api(`/support/tickets/${encodeURIComponent(id)}/replies`, { method: "POST", body }),
+    api<{ told?: string[]; problem?: string | null }>(`/support/tickets/${encodeURIComponent(id)}/replies`, { method: "POST", body }),
   uploadSupportAttachment: (id: string, file: File) =>
     apiUpload<SupportAttachment>(`/support/tickets/${encodeURIComponent(id)}/attachments`, file),
 

@@ -193,6 +193,9 @@ export function Worksheet({
   const nameOf = (b: FamilyBlock) => headingLabel(b.heading);
   const modeFor = (b: FamilyBlock) => modeOf(billing, b.heading.key);
   const hasService = (b: FamilyBlock) => b.rows.some((r) => !r.line.is_disbursement);
+  const allId = React.useId();
+  /** How they all print, or empty when they differ: read the way `setAll` writes it. */
+  const allMode = shared.FAMILY_MODES.find((m) => blocks.every((b) => modeFor(b) === (m === "PRICE" && !hasService(b) ? "TOTAL" : m))) || "";
   /** Sold at the price typed for it: its lines have none of their own to show. */
   const isHeld = (b: FamilyBlock) => modeFor(b) === "PRICE" && prices[b.heading.key] !== undefined && !refused[b.heading.key];
 
@@ -253,25 +256,27 @@ export function Worksheet({
         <div className="flex flex-wrap items-center gap-2">
           <Segmented label={tr("Worksheet View")} value={view} options={VIEW_OPTIONS.map((o) => ({ ...o, label: tr(o.label) }))} onChange={(v) => setPrefs({ quotationView: v })} />
           {!readOnly ? (
-            <>
-              <Select aria-label={tr("Set All Families")} value="" onChange={(e) => e.target.value && setAll(e.target.value as QuotationFamilyMode)} className="h-8 w-56 py-0 text-sm">
-                <option value="">{tr("Set All Families")}</option>
-                {shared.FAMILY_MODES.map((m) => (
-                  <option key={m} value={m}>
-                    {tr(FAMILY_MODE_LABEL[m])}
-                  </option>
-                ))}
-              </Select>
-              <InfoHint label={tr("About how families print")}>
-                {tr("Show Lines prints each line. One Total prints the family as one line with its total. One Price lets you type the family's price: it is shared over its services, and what we pay for the client does not change.")}
-              </InfoHint>
-            </>
+            <Button size="sm" variant="ghost" onClick={addLine}>
+              {tr("Add Line")}
+            </Button>
           ) : null}
         </div>
-        {!readOnly ? (
-          <Button size="sm" variant="ghost" onClick={addLine}>
-            {tr("Add Line")}
-          </Button>
+        {/* Named, and over the column it sets: as a list that only read "Set All Families" among the views, nobody saw it (QUO-9). */}
+        {!readOnly && blocks.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor={allId} className="text-sm font-medium">{tr("Print All Families As")}</label>
+            <Select id={allId} value={allMode} onChange={(e) => e.target.value && setAll(e.target.value as QuotationFamilyMode)} className="h-8 w-44 py-0 text-sm">
+              {allMode ? null : <option value="">{tr("Not All the Same")}</option>}
+              {shared.FAMILY_MODES.map((m) => (
+                <option key={m} value={m}>
+                  {tr(FAMILY_MODE_LABEL[m])}
+                </option>
+              ))}
+            </Select>
+            <InfoHint label={tr("About how families print")}>
+              {tr("Show Lines prints each line. One Total prints the family as one line with its total. One Price lets you type the family's price: it is shared over its services, and what we pay for the client does not change.")}
+            </InfoHint>
+          </div>
         ) : null}
       </div>
 

@@ -412,6 +412,42 @@ d("purge of papers and their traces (real Postgres)", () => {
     });
   });
 
+  test("a costing's next version, waiting for its approval, goes with the costing's file; so do the file's extra charges", async () => {
+    await inTx(async (c) => {
+      const f = await file(c);
+      const kept = await file(c);
+      const costingOf = async (on) => {
+        const costing = await insert(c, "costing", { dossier_id: on.dossier_id, status: "APPROVED_LOCKED" });
+        const version = await insert(c, "costing_version", { costing_id: costing.costing_id, reason: "The containers leave later", lines: "[]" });
+        await insert(c, "approval_task", { entity_ref: `costing:${costing.costing_id}`, status: "PENDING" });
+        await insert(c, "dossier_extra_charge", { dossier_id: on.dossier_id });
+        return { costing, version };
+      };
+      const gone = await costingOf(f);
+      const stays = await costingOf(kept);
+      const simulationOf = (on) => insert(c, "extra_charge_simulation", { dossier_id: on.dossier_id, containers: "[]", computed_charges: "{}", total_ht: 0, total_amount: 0, currency: "XAF" });
+      const simulation = await simulationOf(f);
+      const saved = await simulationOf(kept);
+      const charges = (await one(c, "SELECT count(*)::int AS n FROM extra_charge_item")).n;
+
+      const p = await plan.build(c, { type: "dossier", id: f.dossier_id });
+      expect(p.blockers).toEqual([]);
+      await execute.run(c, p, meta());
+
+      expect(await has(c, "costing_version", "costing_version_id", gone.version.costing_version_id)).toBe(false);
+      expect(await leftBehind(c, [f.dossier_id, gone.costing.costing_id, simulation.extra_charge_simulation_id])).toEqual([]);
+      // A costing removed by itself takes its waiting version too.
+      const alone = await costingOf(await file(c));
+      await execute.run(c, await plan.build(c, { type: "costing", id: alone.costing.costing_id }), meta());
+      expect(await leftBehind(c, [alone.costing.costing_id, alone.version.costing_version_id])).toEqual([]);
+      // The other file's are not touched, nor is the dictionary.
+      expect(await has(c, "costing_version", "costing_version_id", stays.version.costing_version_id)).toBe(true);
+      expect(await has(c, "dossier_extra_charge", "dossier_id", kept.dossier_id)).toBe(true);
+      expect((await one(c, "SELECT count(*)::int AS n FROM extra_charge_item")).n).toBe(charges);
+      expect(await one(c, "SELECT dossier_id FROM extra_charge_simulation WHERE extra_charge_simulation_id = $1", [saved.extra_charge_simulation_id])).toEqual({ dossier_id: kept.dossier_id });
+    });
+  });
+
   /**
    * The guard for next year's tables: one a purge can remove needs its plain
    * name in labels.js, or the CEO reads "signature otp" in the approval email.

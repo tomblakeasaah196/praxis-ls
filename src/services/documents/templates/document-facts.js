@@ -34,6 +34,7 @@ const TYPE_WORDS = {
   SUPPLIER_INVOICE: { en: "Supplier invoice", fr: "Facture fournisseur" },
   PURCHASE_REQUEST: { en: "Purchase request", fr: "Demande d'achat" },
   DELIVERY_NOTE: { en: "Delivery note", fr: "Bon de livraison" },
+  DELIVERY_SUMMARY: { en: "Delivery summary", fr: "Récapitulatif des livraisons" },
   TRANSIT_ORDER: { en: "Transit order", fr: "Ordre de transit" },
   CASH_REQUEST: { en: "Cash request", fr: "Demande de décaissement" },
   CASH_PAYMENT_RECEIPT: { en: "Cash payment receipt", fr: "Reçu de décaissement" },
@@ -46,6 +47,8 @@ const TYPE_WORDS = {
   WORK_ORDER: { en: "Work order", fr: "Ordre de réparation" },
   CYCLE_COUNT_SHEET: { en: "Count sheet", fr: "Feuille de comptage" },
   DUNNING_LETTER: { en: "Reminder", fr: "Lettre de relance" },
+  EXTRA_CHARGES: { en: "Extra charges estimate", fr: "Estimation des charges additionnelles" },
+  EXTRA_CHARGE_SIMULATION: { en: "Extra charges estimate", fr: "Estimation des charges additionnelles" },
   PAYSLIP: { en: "Payslip", fr: "Bulletin de paie" },
   EMPLOYMENT_CONTRACT: { en: "Contract", fr: "Contrat" },
   SALARY_ADVANCE_AGREEMENT: { en: "Salary advance", fr: "Avance sur salaire" },
@@ -164,6 +167,9 @@ function facts(docType, d = {}, extras = {}) {
       out = [fact("consignee", party), fact("file", d.dossier_ref), fact("delivery", d.delivery_date || d.date, "date"),
         fact("received_by", d.received_by_name)];
       break;
+    case "DELIVERY_SUMMARY":
+      out = [fact("client", party), fact("file", d.number), fact("delivered", `${d.delivered} / ${d.total}`), fact("last_delivery", d.last_on, "date")];
+      break;
     case "TRANSIT_ORDER":
       out = [fact("client", d.client || party), fact("file", d.dossier_ref), fact("direction", d.direction, "enum"),
         // Under the names the file's own form gives them: a vessel, a flight, a truck.
@@ -206,6 +212,10 @@ function facts(docType, d = {}, extras = {}) {
       break;
     case "DUNNING_LETTER":
       out = [fact("client", party), fact("issued", d.date, "date"), moneyFact("total", d.total, ccy)];
+      break;
+    case "EXTRA_CHARGES":
+    case "EXTRA_CHARGE_SIMULATION":
+      out = [fact("client", party), fact("file", d.dossier_ref), fact("carrier", d.shipping_line), fact("leaves_port", d.leave_on || d.last_leave_on, "date"), moneyFact("total", t.total_ttc, ccy)];
       break;
     case "PAYSLIP": {
       const s = d.slip || {};

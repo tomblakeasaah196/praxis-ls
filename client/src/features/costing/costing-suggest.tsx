@@ -381,7 +381,12 @@ export function SuggestDialog({
       return next;
     });
 
-  const allLines = React.useMemo(() => [...core, ...extras], [core, extras]);
+  // In the order of the journey, so a charge ticked under More Charges arrives in
+  // its place on the sheet and not after the others (COST-6).
+  const allLines = React.useMemo(
+    () => [...core, ...extras].sort((a, b) => a.sort_order - b.sort_order),
+    [core, extras],
+  );
   const chosen = allLines.filter((l) => sel.has(keyOf(l))).map(effective);
   // Said of the ticked lines: the others are not this person's to price.
   const needsPrice = chosen.filter((l) => l.unit_cost === null).length;

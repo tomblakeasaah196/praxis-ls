@@ -31,6 +31,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 |---|---|---|
 | `2FA_NOT_IMPLEMENTED` | 501 | — |
 | `ABOVE_OWN_ACCESS` | — | — |
+| `ACCEPTANCE_PROOF_MISSING` | 422 | — |
 | `ACCEPT_FIELDS_REQUIRED` | 422 | — |
 | `ACCOUNT_CURRENCY` | — | — |
 | `ACCOUNT_CURRENCY_LOCKED` | — | — |
@@ -52,7 +53,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ALLOCATION_TOO_HIGH` | 422 | — |
 | `ALLOWANCE_NEEDS_MONTH` | 422 | — |
 | `ALREADY_ACKNOWLEDGED` | 409 | — |
-| `ALREADY_ACTED` | 422 | — |
+| `ALREADY_ACTED` | 409, 422 | — |
 | `ALREADY_ARCHIVED` | 409 | — |
 | `ALREADY_CLAIMED` | 409 | — |
 | `ALREADY_CLIENT` | 409 | — |
@@ -247,6 +248,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CODE_RESERVED` | 422 | — |
 | `CODE_TAKEN` | 409 | — |
 | `COLUMN_TAKEN` | 422 | — |
+| `COMMENTS_NOT_KEPT` | 422 | — |
 | `COMMS_LIVE_ONLY` | — | — |
 | `COMPANY_REQUIRED` | 422 | — |
 | `COMPANY_SIGNS_FIRST` | — | — |
@@ -254,6 +256,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CONFIRM_RETURN_FIRST` | 422 | — |
 | `CONFLICT` | 409 | — |
 | `CONTAINERS_DISABLED` | — | — |
+| `CONTAINERS_LEFT` | 409 | — |
 | `CONTAINER_ON_NOTE` | 409 | — |
 | `CONTAINER_TYPE_UNKNOWN` | 422 | — |
 | `CONTRACT_INCOMPLETE` | 422 | — |
@@ -280,6 +283,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `COSTING_NOT_APPROVED` | 403 | — |
 | `COSTING_NOT_READY` | 422 | — |
 | `COSTING_REQUEST_EXISTS` | — | — |
+| `COSTING_WAITING` | 409 | — |
 | `COST_CENTER_REQUIRED` | 422 | — |
 | `COUNT_NOT_ATTESTED` | 409, 422 | — |
 | `COUNT_OVER` | — | — |
@@ -330,6 +334,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `EFFECTIVE_FROM_TOO_EARLY` | 422 | — |
 | `EMAIL_FAILED` | 502 | — |
 | `EMAIL_FROM_EMPLOYEE` | — | — |
+| `EMAIL_GONE` | — | — |
+| `EMAIL_NOT_COPIED` | — | — |
 | `EMAIL_NOT_ON_FILE` | — | — |
 | `EMAIL_REQUIRED` | 422 | — |
 | `EMAIL_SEND_FAILED` | 502 | — |
@@ -557,6 +563,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOTE_NOT_FOUND` | 404 | — |
 | `NOTE_ORIGINAL_GONE` | 404 | — |
 | `NOTE_TOO_LONG` | — | — |
+| `NOTHING_CHANGED` | 409 | — |
+| `NOTHING_CHARGED` | — | — |
 | `NOTHING_DUE` | 422 | — |
 | `NOTHING_LEFT_TO_REQUEST` | — | — |
 | `NOTHING_OUTSTANDING` | 409 | — |
@@ -578,6 +586,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_AN_ANNOUNCEMENT` | 422 | — |
 | `NOT_AN_OFFICER` | — | — |
 | `NOT_APPROVABLE` | 400 | — |
+| `NOT_APPROVED` | 422 | — |
 | `NOT_ARCHIVED` | 409 | — |
 | `NOT_AUTHOR` | 403 | — |
 | `NOT_A_CASH_BOX` | 422 | — |
@@ -606,6 +615,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | — |
 | `NOT_ELIGIBLE` | 403 | — |
 | `NOT_ENABLED` | 400 | — |
+| `NOT_ENOUGH` | 422 | — |
 | `NOT_FOUND` | 404, 422 | — |
 | `NOT_GROUP_ADMIN` | 403 | — |
 | `NOT_GROUP_OWNER` | 403 | — |
@@ -658,8 +668,10 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_CARRIER` | 422 | — |
 | `NO_CATEGORY` | 422 | — |
 | `NO_CHANGES` | 400 | — |
+| `NO_CLIENT` | — | — |
 | `NO_COA` | 422 | — |
 | `NO_COMPANY` | — | — |
+| `NO_CONTAINERS_ON_FILE` | — | — |
 | `NO_CONTENT_HASH` | 422 | — |
 | `NO_CONTROL_ACCOUNT` | 500 | — |
 | `NO_COSTING` | 422 | — |
@@ -735,7 +747,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `OAUTH_PROBE_FAILED` | 502 | — |
 | `OAUTH_REDIRECT_MISCONFIGURED` | — | — |
 | `ODOMETER_BACKWARDS` | 422 | — |
-| `OLD_SIMULATION` | 409 | — |
+| `OLD_SIMULATION` | 409, 422 | — |
 | `OPENING_BALANCE_REASON_REQUIRED` | — | — |
 | `OPS_CODE_TAKEN` | 422 | — |
 | `OPS_CONTEXT_REQUIRED` | 422 | — |
@@ -887,11 +899,13 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `QUOTATION_AWAITING_APPROVAL` | 409, 422 | — |
 | `QUOTATION_CURRENCY` | — | — |
 | `QUOTATION_EXPIRED` | 409 | — |
+| `QUOTATION_LAPSED` | — | — |
 | `QUOTATION_MAIL_FAILED` | — | — |
 | `QUOTATION_NOT_ACCEPTED` | 409 | — |
 | `QUOTATION_NOT_APPROVED` | 422 | — |
 | `QUOTATION_NOT_AWAITING` | 409 | — |
 | `QUOTATION_NOT_ISSUED` | — | — |
+| `QUOTATION_NOT_SIGNED_BY_US` | — | — |
 | `QUOTATION_NO_CLIENT` | — | — |
 | `QUOTATION_NO_LINES` | 422 | — |
 | `QUOTATION_PARTY_MISMATCH` | 422 | — |
@@ -1154,6 +1168,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `VEHICLE_UNAVAILABLE` | 422 | — |
 | `VERIFICATION_INCOMPLETE` | — | — |
 | `VERSION_STARTED` | — | — |
+| `VERSION_WAITING` | 409 | — |
 | `VOICE_TOO_LONG` | 422 | — |
 | `WEAK_PASSWORD` | 422 | — |
 | `WEAK_PIN` | 422 | — |

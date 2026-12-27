@@ -16,8 +16,8 @@
  * The rows, what the total is made of and the total come from `priced` below,
  * so they agree and add up as they are read (printed-amounts.js). The VAT
  * column is an amount, never a rate, and goes when the paper does not know each
- * line's VAT (vat-amounts.js). The currency is named in the headings and on the
- * total, never on every line.
+ * line's VAT (vat-amounts.js). The currency is named in the headings and in each
+ * box under the table (owner and CEO, 27/12/2026, QUO-3), never on every line.
  *
  * Only the page reads these figures: the record, and what a signature covers,
  * stay as they were written.
@@ -109,8 +109,8 @@ function priceTable(p, cfg) {
   })));
 }
 
-/** `[{ label, amount }]` as the cells beside a total. */
-const cellsOf = (rows, p, cfg) => rows.map((r) => [r.label, k.figure(r.amount, p.ccy, cfg)]);
+/** `[{ label, amount }]` as the cells beside a total, each naming the currency as the total does. */
+const cellsOf = (rows, p, cfg) => rows.map((r) => [s.inCurrency(r.label, unitOf(p.ccy, cfg)), k.figure(r.amount, p.ccy, cfg)]);
 
 /** An amount in words, when the sheet prints them: `lead` is what a French paper opens them with. */
 function inWords(amount, data, ccy, cfg, lead = null) {
@@ -132,7 +132,7 @@ function leftBlock(offs, left, p, cfg, { label, words = null, under = 0 }) {
   const list = offs.filter(([, amount]) => Number(amount) > 0);
   if (!list.length) return null;
   const off = takenOff(p.total, list.map(([, amount]) => amount), left, p.decimals);
-  return s.summary(list.map(([name], i) => [name, less(off[i], p.ccy, cfg)]), {
+  return s.summary(list.map(([name], i) => [s.inCurrency(name, unitOf(p.ccy, cfg)), less(off[i], p.ccy, cfg)]), {
     label: s.inCurrency(label, unitOf(p.ccy, cfg)), value: k.figure(left, p.ccy, cfg), words,
   }, { under });
 }

@@ -18,9 +18,10 @@ const repo = require("./costing.repo");
 const events = require("./costing.events");
 const {
   computeCosting, lineAmounts, toXaf, snapshotLines, diffLines, planLineWrites, summariseBudget,
-  statusWords, approvalBoxes, returnsOf, sentBack, approvedBy, NUDGE_STAGE, NUDGE_DAILY_LIMIT,
+  statusWords, approvalBoxes, returnsOf, versionsRejected, sentBack, approvedBy, NUDGE_STAGE, NUDGE_DAILY_LIMIT,
 } = require("./costing.rules");
 const suggest = require("./costing.suggest");
+const version = require("./costing.version");
 const numbering = require("../../../services/documents/numbering.service");
 const currency = require("../../master/currency/currency.service");
 const executor = require("../../../services/workflow/executor");
@@ -28,7 +29,7 @@ const decisions = require("../../../services/workflow/decisions");
 const onApproved = require("../../../services/workflow/on-approved");
 const { assertNoPendingChain } = require("../../../services/workflow/pending-guard");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
-const { atomically } = require("../../../shared/db/tx");
+const { atomically, afterCommit } = require("../../../shared/db/tx");
 const { logger } = require("../../../config/logger");
 const { AppError } = require("../../../utils/errors");
 const { companySalesVat } = require("../../../shared/finance/sales-vat");
@@ -112,6 +113,10 @@ async function unlockTransition(client, { id, action, reason = null, actor = {} 
     // The audit answer to "why is this approved costing open again". Legacy
     // appended it to a free-text remarks blob; here it is a column.
     throw new AppError("REASON_REQUIRED", "Say why the costing needs reopening", 422);
+  }
+  // Unlocked, the sheet would change under the version somebody is deciding.
+  if (action === "REQUEST_UNLOCK" && (await version.waiting(client, id))) {
+    throw new AppError("VERSION_WAITING", "A new version of this costing is waiting for approval. Have it decided first.", 409);
   }
 
   const patch = { status: step.to };
@@ -287,15 +292,16 @@ async function assertNoClaims(client, dropping) {
  * The claims guard runs BEFORE any write, so a refused amendment leaves the
  * sheet exactly as it was rather than half-applied and rolled back.
  */
-async function replaceLines(client, { costing_id: costingId, currency }, lines) {
-  const decimals = await decimalsOf(client, currency);
+async function replaceLines(client, { costing_id: costingId, currency: code }, lines, { checked = false } = {}) {
+  const decimals = await decimalsOf(client, code);
   const prior = await repo.lineIdentities(client, costingId);
   const { writes, keptIds, dropped } = planLineWrites(prior, lines);
 
   // Before ANY write, so a refused amendment leaves the sheet exactly as it
   // was rather than half-applied and rolled back.
   await assertNoClaims(client, dropped);
-  await assertOffered(client, lines, { kept: prior });
+  // `checked`: a version was held to this when it was proposed (costing.version).
+  if (!checked) await assertOffered(client, lines, { kept: prior });
 
   await repo.deleteLinesExcept(client, costingId, keptIds);
   for (const w of writes) {
@@ -530,6 +536,12 @@ async function attachToFile(client, { quoteRequestId, dossierId }) {
   return moved;
 }
 
+/** Whoever prepared the costing a request was priced with, or null. */
+async function preparerForRequest(client, quoteRequestId) {
+  const live = await repo.liveForRequest(client, quoteRequestId);
+  return live ? repo.preparerOf(client, live.costing_id) : null;
+}
+
 async function updateDraft(client, { id, patch = {}, lines = null, actor = {} }) {
   const before = await repo.get(client, id);
   if (!before) throw new AppError("NOT_FOUND", "Costing not found", 404);
@@ -689,6 +701,17 @@ const SUBMITTABLE = new Set(["DRAFT", "SUBMITTED_FOR_VALIDATION", "REJECTED"]);
 /** The statuses a costing waits on somebody in, and so can be sent back from. */
 const AWAITING_STATUSES = new Set(["SUBMITTED_FOR_VALIDATION", "SUBMITTED_FOR_APPROVAL"]);
 
+/** A rejection always says why (owner, 10/12/2026). A chain has asked already. */
+function rejectionReason(reason, viaChain) {
+  const why = String(reason || "").trim();
+  if (!viaChain && why.length < 3) {
+    throw new AppError("REASON_REQUIRED", "Say why this is rejected", 422, {
+      reason: ["Say why this is rejected, so the requester knows what to change."],
+    });
+  }
+  return why || null;
+}
+
 /**
  * An approver sends the costing back: it returns to Draft, in its author's
  * hands, with its number, its lines and the reason. They correct it and submit
@@ -754,9 +777,65 @@ async function sealTransition(client, { id, to, doc, actor = {}, settled = null 
   }
 }
 
+/**
+ * Approved, it is with Sales: nobody has to send it (COST-5). After the commit,
+ * because telling people posts chat messages; a failure is logged, never thrown.
+ * For the sheet's first approval, and for each next version (costing.version).
+ */
+const giveToSales = (client, { id, actor = {} }) =>
+  afterCommit(client, () => require("../costing_request/costing_request.service").costingApproved(client, { costingId: id, actor }));
+
+/**
+ * What follows an approval, of the sheet or of its next version: it is said, the
+ * shipment and the lines are frozen as approved, and a settled reconciliation
+ * opens again.
+ */
+async function afterApproval(client, { before, row, actor = {} }) {
+  const id = row.costing_id;
+  await emitEvent(client, { eventTypeKey: events.APPROVED, moduleKey: events.MODULE, entityRef: "costing:" + id, actorUserId: actor.user_id || null });
+  // Freeze the file's shipment details onto the costing (0661). An approved
+  // costing must keep citing the vessel and route it was approved with, even
+  // after the carrier rolls the booking and ops updates the file. Never
+  // throws — see shipment_details.snapshotOnto.
+  await shipmentDetails.snapshotOnto(client, { table: "costing", id, dossierId: before.dossier_id });
+  // Budget Reconciliation (MOD-76, owner decision Q6). If the sheet was already
+  // settled, approving an amended costing re-opens it: the new line is
+  // automatically in the projected grid and any previously-typed values stay
+  // put, but the file is back on Operations' desk. guide §4.7.
+  //
+  // Best-effort: reopen() returns null when the sheet is not SETTLED (the
+  // common path), so no wrapping is needed for that. A genuine failure must
+  // not fail the approval — but it must not vanish either. A settled sheet
+  // that did not re-open is the living-sheet guarantee breaking, and this
+  // runs on the request's autocommit connection (req.tenantDb does not open a
+  // transaction — see registry.acquire), so the APPROVE above is already
+  // durable. Log it for us rather than swallowing it (doc/ERROR_HANDLING.md
+  // class D — tell engineering, not the approver).
+  if (before.dossier_id) {
+    try {
+      const recon = require("../dossier_reconciliation/dossier_reconciliation.service");
+      await recon.reopen(client, { dossierId: before.dossier_id, reason: "The costing was changed and approved again.", actor });
+    } catch (err) {
+      logger.warn(
+        { err: err && err.message, dossier_id: before.dossier_id, costing_id: id },
+        "[costing] reconciliation reopen after costing re-approval failed (best-effort) — the settled sheet may not have re-opened",
+      );
+    }
+  }
+  // Freeze the LINES too (12766), so the next amendment after an unlock can
+  // show the approver what moved instead of fourteen unchanged rows.
+  await snapshotApproval(client, { costing: row, actor });
+}
+
 async function setStatus(client, { id, to, actor = {}, viaChain = false, proof = null, reason = null }) {
   const before = await repo.get(client, id);
   if (!before) throw new AppError("NOT_FOUND", "Costing not found", 404);
+  // 15872: an approved costing whose next version waits. That is what is decided;
+  // the approved sheet stays in force until then.
+  if (before.status === "APPROVED_LOCKED" && (to === "APPROVE" || to === "REJECT")) {
+    const next = await version.waiting(client, id);
+    if (next) return version.decide(client, { before, version: next, to, actor, viaChain, proof, reason });
+  }
   if (LOCKED.has(before.status)) throw new AppError("LOCKED", "Costing is " + before.status, 422);
   // The word each move is recorded under. A rejection puts the sheet itself back in DRAFT (sendBack).
   const flow = { SUBMIT_VALIDATION: "SUBMITTED_FOR_APPROVAL", SUBMIT_APPROVAL: "SUBMITTED_FOR_APPROVAL", APPROVE: "APPROVED_LOCKED", REJECT: "REJECTED" };
@@ -786,14 +865,7 @@ async function setStatus(client, { id, to, actor = {}, viaChain = false, proof =
     await assertNoPendingChain(client, "costing:" + id, { viaChain, what: "costing" });
   }
   if (to === "REJECT") {
-    const why = String(reason || "").trim();
-    // A rejection always says why (owner, 10/12/2026). A chain has asked already.
-    if (!viaChain && why.length < 3) {
-      throw new AppError("REASON_REQUIRED", "Say why this is rejected", 422, {
-        reason: ["Say why this is rejected, so the requester knows what to change."],
-      });
-    }
-    return sendBack(client, { before, actor, reason: why || null, viaChain });
+    return sendBack(client, { before, actor, reason: rejectionReason(reason, viaChain), viaChain });
   }
 
   // Segregation of duties (owner decision, 28 Sep 2026): the person who
@@ -875,41 +947,7 @@ async function setStatus(client, { id, to, actor = {}, viaChain = false, proof =
       fallback: { moduleKey: events.MODULE, label: "Costing approval" },
     });
   }
-  if (status === "APPROVED_LOCKED") {
-    await emitEvent(client, { eventTypeKey: events.APPROVED, moduleKey: events.MODULE, entityRef: "costing:" + id, actorUserId: actor.user_id || null });
-    // Freeze the file's shipment details onto the costing (0661). An approved
-    // costing must keep citing the vessel and route it was approved with, even
-    // after the carrier rolls the booking and ops updates the file. Never
-    // throws — see shipment_details.snapshotOnto.
-    await shipmentDetails.snapshotOnto(client, { table: "costing", id, dossierId: before.dossier_id });
-    // Budget Reconciliation (MOD-76, owner decision Q6). If the sheet was already
-    // settled, approving an amended costing re-opens it: the new line is
-    // automatically in the projected grid and any previously-typed values stay
-    // put, but the file is back on Operations' desk. guide §4.7.
-    //
-    // Best-effort: reopen() returns null when the sheet is not SETTLED (the
-    // common path), so no wrapping is needed for that. A genuine failure must
-    // not fail the approval — but it must not vanish either. A settled sheet
-    // that did not re-open is the living-sheet guarantee breaking, and this
-    // runs on the request's autocommit connection (req.tenantDb does not open a
-    // transaction — see registry.acquire), so the APPROVE above is already
-    // durable. Log it for us rather than swallowing it (doc/ERROR_HANDLING.md
-    // class D — tell engineering, not the approver).
-    if (before.dossier_id) {
-      try {
-        const recon = require("../dossier_reconciliation/dossier_reconciliation.service");
-        await recon.reopen(client, { dossierId: before.dossier_id, reason: "The costing was changed and approved again.", actor });
-      } catch (err) {
-        logger.warn(
-          { err: err && err.message, dossier_id: before.dossier_id, costing_id: id },
-          "[costing] reconciliation reopen after costing re-approval failed (best-effort) — the settled sheet may not have re-opened",
-        );
-      }
-    }
-    // Freeze the LINES too (12766), so the next amendment after an unlock can
-    // show the approver what moved instead of fourteen unchanged rows.
-    await snapshotApproval(client, { costing: row, actor });
-  }
+  if (status === "APPROVED_LOCKED") await afterApproval(client, { before, row, actor });
   /*
    * The seal, LAST — after the row is updated and after the approval snapshot
    * is frozen, so the payload it hashes is the sheet as the decision left it.
@@ -923,6 +961,7 @@ async function setStatus(client, { id, to, actor = {}, viaChain = false, proof =
    */
   await sealTransition(client, { id, to, doc: await sealDoc(client, row), actor, settled });
   await audit(client, { actorUserId: actor.user_id || null, action: events.statusChange(status), moduleKey: events.MODULE, entityRef: "costing:" + id, before, after: row });
+  if (status === "APPROVED_LOCKED") await giveToSales(client, { id, actor });
   return row;
 }
 
@@ -954,11 +993,13 @@ async function decided(client, costing) {
     return {
       returns: returnsOf(tasks),
       sent_back: costing.correctable ? sentBack(costing, tasks) : null,
-      approved_by_name: costing.approved_at ? approvedBy(tasks) : null,
+      versions_rejected: versionsRejected(tasks),
+      // Who approved the sheet in force, never a step of the version that waits (15872).
+      approved_by_name: costing.approved_at ? approvedBy(version.roundsInForce(costing, tasks)) : null,
     };
   } catch (err) {
     logger.warn({ err, costing_id: costing.costing_id }, "[costing] could not read the decisions taken on the sheet; it opens without its rejections");
-    return { returns: [], sent_back: null, approved_by_name: null };
+    return { returns: [], sent_back: null, versions_rejected: [], approved_by_name: null };
   }
 }
 
@@ -995,17 +1036,19 @@ async function pendingApproval(client, id) {
  */
 async function signatories(client, row) {
   const approver = row.approved_at ? { name: row.approver_name || null, title: row.approver_title || null, at: row.approved_at } : null;
-  const facts = { status: row.status, unlocked_at: row.unlocked_at, approver };
   try {
+    // Approved again as a new version (15872): only that round signed this sheet,
+    // and a version still waiting, or refused, signed nothing of it.
+    const facts = { status: row.status, unlocked_at: version.roundStart(row, await version.lastApproved(client, row.costing_id)), approver };
     const wf = await executor.workflowFor(client, "costing.submitted");
     const chain = wf ? executor.applicableSteps(await executor.stepsOf(client, wf.workflow_id), Number(row.total_ttc_xaf) || null) : [];
     const roles = await repo.roleNames(client, chain.map((s) => s.role_id));
     const steps = chain.map((s) => ({ ...s, role_name: roles.get(String(s.role_id)) || null }));
-    const tasks = await repo.approvalTrail(client, row.costing_id);
+    const tasks = version.roundsInForce(row, await repo.approvalTrail(client, row.costing_id));
     return { prepared_by: await repo.preparedBy(client, row.costing_id), approvals: approvalBoxes({ ...facts, tasks, steps }) };
   } catch (err) {
     logger.warn({ err, costing_id: row.costing_id }, "[costing] could not read the approval chain; the sheet prints one approval box");
-    return { prepared_by: null, approvals: approvalBoxes(facts) };
+    return { prepared_by: null, approvals: approvalBoxes({ status: row.status, unlocked_at: row.unlocked_at, approver }) };
   }
 }
 
@@ -1065,7 +1108,7 @@ async function get(client, id, { lang = "en" } = {}) {
   costing.request = !costing.dossier_id && costing.quote_request_id
     ? await repo.requestForCosting(client, costing.quote_request_id)
     : null;
-  // The ask it answers, if any: the editor offers Send to Sales from it.
+  // The ask it answers, if any: the editor says when Sales had the price.
   Object.assign(costing, {
     costing_request: costing.quote_request_id
       ? await repo.costingRequestFor(client, costing.costing_id)
@@ -1078,7 +1121,9 @@ async function get(client, id, { lang = "en" } = {}) {
   // E2E-02: who it is waiting on. The sheet says "Waiting for CEO approval"
   // and links to Approvals rather than drawing an Approve button the chain
   // would refuse (`assertNoPendingChain`).
-  costing.approval = AWAITING_STATUSES.has(costing.status)
+  // 15872: the approved sheet, and the version that would take its place.
+  Object.assign(costing, { next_version: await version.describe(client, costing, lines, decimals) });
+  costing.approval = AWAITING_STATUSES.has(costing.status) || costing.next_version
     ? await pendingApproval(client, id)
     : null;
   Object.assign(costing, await decided(client, costing));
@@ -1443,8 +1488,10 @@ async function nudge(client, { id, actor = {} }) {
 }
 
 module.exports = {
-  createDraft, createForRequest, attachToFile, updateDraft, setStatus, unlockTransition, get, budget, signatories,
+  createDraft, createForRequest, attachToFile, preparerForRequest, updateDraft, setStatus, unlockTransition, get, budget, signatories,
   list, listPaged, kpis, suggestLines, priceLine, fxRate, gate, nudge,
+  /* The parts of a sheet its next version is written with (costing.version). */
+  lineFields, assertNoClaims, replaceLines, persistTotals, afterApproval, endSigned, giveToSales, rejectionReason, sealTransition, sealDoc,
   validatorCandidates: (client) => repo.validatorCandidates(client),
   /* Exported for the unit tests: the rate a sheet is stamped with. */
   resolveRate,

@@ -33,7 +33,7 @@ describe("routeValues (E2E-17)", () => {
 
   it("cuts a long first line at a word", () => {
     const long = "Machine parts ".repeat(20).trim();
-    const c = svc.commodityOf(long);
+    const c = require("../../src/modules/sales/quote_request/quote_request.win").commodityOf(long);
     expect(c.length).toBeLessThanOrEqual(120);
     expect(long.startsWith(c)).toBe(true);
     expect(c.endsWith(" ")).toBe(false);

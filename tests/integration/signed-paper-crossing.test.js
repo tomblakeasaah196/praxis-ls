@@ -65,7 +65,8 @@ d("a paper signed and corrected at the same moment (SIG-01)", () => {
     entityRef: refOf(id), docType: TYPE, actor: user,
     parties: [{ party_kind: "COUNTERPARTY", source: "OVERRIDE", override_reason: "On the phone", full_name: "Their Signatory", email: `client.${tag}@example.test`.toLowerCase(), language: "en" }],
   });
-  const correct = (id) => notes.correct(a, { id, reason: "Wrong gate", actor: user });
+  // The client has not signed it yet: it is unlocked to be corrected.
+  const correct = (id) => notes.unlock(a, { id, reason: "Wrong gate", actor: user });
 
   beforeAll(async () => {
     const { Pool } = require("pg");
@@ -107,7 +108,7 @@ d("a paper signed and corrected at the same moment (SIG-01)", () => {
     const corrected = correct(id);
     expect(await waits(a)).toBe(true);
     await b.query("COMMIT");
-    expect((await corrected).paper).toMatchObject({ version: 2, locked: false });
+    expect((await corrected).paper).toMatchObject({ version: 1, locked: false });
     expect(await inForce(id)).toBe(0);
   });
 

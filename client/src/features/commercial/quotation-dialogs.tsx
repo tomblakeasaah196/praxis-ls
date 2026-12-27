@@ -2,7 +2,8 @@
  * The dialogs an action on a quotation opens (lean revamp §3.4): Send, Decline
  * with a reason, the views and the link; and the quotation's preview.
  *
- * Record Acceptance, Revise and Revoke are confirms, not dialogs: they live on
+ * Record Acceptance asks for its proof in a window of its own
+ * (accept-dialog.tsx). Revise and Revoke are confirms, not dialogs: they live on
  * the editor page as `useConfirm()` calls that name what they do.
  */
 import * as React from "react";

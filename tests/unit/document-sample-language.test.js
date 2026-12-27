@@ -21,6 +21,7 @@ const SAME = [
   /^(Douala|Yaoundé|N'Djamena|Antwerp|Shanghai|Kribi|Marseille|France|Finance|Zone A|Africa\/Douala)( \([A-Z]+\))?$/, /, Douala$/,
   /^(Jean Mballa|Awa Mbarga|Paul Fotso|Paul Ekwalla|Claire Martin|Aïcha Ndongo|Samuel Ndongo|Paul Ebogo|Brice Tchana|Claire Mbarga|Joseph Nkou)(, Aïcha Ndongo)?$/,
   /^Mme Ngo Bassa, /, /^Afriland First Bank /, /^[0-9a-f]{64}$/, /^[a-z]+(_[a-z]+)*[:.][\w.]+$/, /^d-/, /^req-/, /^REC-/, /^[a-z]+$/,
+  /^Client Exemple SA$/, /^Maersk$/,
 ];
 const isWords = (value) => /[A-Za-zÀ-ÿ]{3}/.test(value) && !/^[A-Z0-9_\-/ .:]+$/.test(value);
 

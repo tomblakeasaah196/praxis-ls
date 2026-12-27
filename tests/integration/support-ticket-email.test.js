@@ -6,8 +6,8 @@
  * against the real migrated schema inside one transaction that is rolled back.
  * Only the platform's own tables, the queue and the mail server are stood in for.
  *
- * What it holds down: it emails without anybody asking for it; whoever had
- * turned email off before the change stays off; "we have started" stays in the
+ * What it holds down: it emails without anybody asking for it; what a person said
+ * about Mail & Messages silences no ticket (15970), what they said about tickets does; "we have started" stays in the
  * app and on the phone; and the button opens the ticket, though the console
  * that sends it belongs to no company.
  */
@@ -37,6 +37,7 @@ jest.mock("../../src/services/tenant/registry.service", () => ({
 const d = process.env.DATABASE_URL ? describe : describe.skip;
 const TICKET = "11111111-2222-4333-8444-555555555555";
 const MIGRATION = fs.readFileSync(path.join(__dirname, "../../migrations/tenant/15941_support_notification_category.sql"), "utf8");
+const LET_THROUGH = fs.readFileSync(path.join(__dirname, "../../migrations/tenant/15970_ticket_answers_reach_who_asked.sql"), "utf8");
 
 d("an answer to a support ticket", () => {
   let pool;
@@ -48,7 +49,7 @@ d("an answer to a support ticket", () => {
   /** The ticket as the platform holds it, raised by this person. */
   const raisedBy = (who, status = "TRIAGED") => {
     const ticket = {
-      ticket_id: TICKET, tenant_id: "t-1", raised_by_email: who.email, kind: "BUG",
+      ticket_id: TICKET, tenant_id: "t-1", raised_by_email: who.email, raised_by_user_id: who.kept || null, kind: "BUG",
       title: "The invoice PDF is empty", body: "It opens on a blank page.", status, created_at: "2026-12-20T09:30:00.000Z",
     };
     mockPlatform.query = async (sql) => {
@@ -144,16 +145,33 @@ d("an answer to a support ticket", () => {
     expect((await bell(people.asksNothing)).at(-1).title).toBe("Praxis is working on your ticket");
   });
 
-  test("whoever had turned email off, or silenced the whole kind, stays as they were", async () => {
+  test("what a person said about Mail & Messages no longer silences the answer they wait for (15970)", async () => {
+    // As 15941 left them: no email for the one, nothing at all for the other.
     await answer(people.emailOff);
-    expect(mockSent).toHaveLength(0);
-    expect(mockPushed).toHaveLength(1);
+    expect([mockSent.length, mockPushed.length]).toEqual([0, 1]);
     await answer(people.silenced);
-    expect(mockSent).toHaveLength(0);
-    expect(mockPushed).toHaveLength(1);
-    expect(await bell(people.silenced)).toEqual([]);
+    expect([mockSent.length, mockPushed.length]).toEqual([0, 1]);
+
+    // A "no" about the tickets themselves, given since, is theirs and stays.
+    await c.query(
+      "INSERT INTO notification_preference (user_id, channel, category, enabled, updated_at) VALUES ($1, 'EMAIL', 'support', false, now() + interval '1 hour') " +
+        "ON CONFLICT (user_id, channel, category) DO UPDATE SET enabled = false, updated_at = now() + interval '1 hour'", [people.french.user_id]);
+    // Another suite's people may have answered before: this company is these five.
+    await c.query("DELETE FROM notification_preference WHERE category = 'support' AND user_id <> ALL($1::uuid[])", [Object.values(people).map((p) => p.user_id)]);
+    await c.query(LET_THROUGH);
+    await c.query(LET_THROUGH);
+
+    mockSent.length = 0;
+    mockPushed.length = 0;
+    await answer(people.emailOff);
+    await answer(people.silenced);
     await answer(people.emailOn);
-    expect(mockSent).toHaveLength(1);
+    expect(mockSent.map((m) => m.to)).toEqual([people.emailOff.email, people.silenced.email, people.emailOn.email]);
+    expect(mockPushed).toHaveLength(3);
+    expect(await bell(people.silenced)).toHaveLength(1);
+    await answer(people.french);
+    expect(mockSent).toHaveLength(3);
+    expect(mockPushed).toHaveLength(4);
   });
 
   test("each person can turn it off for themselves", async () => {
@@ -161,6 +179,19 @@ d("an answer to a support ticket", () => {
     await answer(people.asksNothing);
     expect(mockSent).toHaveLength(0);
     expect(mockPushed).toHaveLength(1);
+  });
+
+  test("an answer finds the person whose sign-in address changed since they asked (SUP-1)", async () => {
+    const { audit } = require("../../src/shared/events/emit");
+    const who = people.emailOn;
+    const now = { ...who, email: `moved.${who.email}` };
+    await c.query("UPDATE app_user SET email = $2 WHERE user_id = $1", [who.user_id, now.email]);
+    await audit(c, { action: "app_user.updated", moduleKey: "MOD-67", entityRef: `app_user:${who.user_id}`, before: { email: who.email }, after: { email: now.email } });
+    // A ticket from before knows the old address alone; one raised since keeps the account.
+    await answer(who);
+    expect(mockSent.map((m) => m.to)).toEqual([now.email]);
+    await answer({ email: "nobody@example.org", kept: who.user_id });
+    expect(mockSent.map((m) => m.to)).toEqual([now.email, now.email]);
   });
 
   test("answers already in the inbox are filed with the new ones, and nothing else moves", async () => {

@@ -385,10 +385,10 @@ async function insertForCreate(client, { data, actor = {} }) {
  *
  * Boundary-free like `insertForCreate`: the win owns the transaction.
  */
-async function openForWin(client, { data, containers = [], actor = {} }) {
+async function openForWin(client, { data, ifAsked = {}, containers = [], actor = {} }) {
   if (data.client_id) await assertClientMayHaveFile(client, data.client_id);
   const { details: values, ...direct } = data;
-  const known = await details.openWithWhatIsKnown(client, { serviceTypeId: direct.service_type_id || null, values, direct });
+  const known = await details.openWithWhatIsKnown(client, { serviceTypeId: direct.service_type_id || null, values, direct, ifAsked });
   // From the packages here, and from the boxes once `addAtOpening` has put them on.
   const write = await fillMarks(client, { write: known.write });
   const { left } = known;

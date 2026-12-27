@@ -7,16 +7,20 @@
  * ticking it asks why, which the API requires.
  */
 import * as React from "react";
+import { containerNumber } from "@shared";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Field } from "@/components/ui/modal";
+import { Field, Select } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
 import { XIcon } from "@/components/ui/icons";
+import { groupTypes, typeLabel } from "@/lib/container-types";
 import { tr, tv } from "@/lib/i18n";
+import { listDictRefs, type DictRef } from "@/lib/masterdata-api";
 import * as api from "@/lib/operations-api";
-import { useResource } from "@/lib/use-resource";
+import { useCan } from "@/lib/route-access";
+import { errMsg, useResource } from "@/lib/use-resource";
 
 type Box = api.DeliveryNoteContainer;
 
@@ -107,6 +111,87 @@ function BoxRow({
   );
 }
 
+/**
+ * A number typed by hand, which the file does not have (DEL-06). It can go out on
+ * the note as it is, but the file would not count it: whoever may change the file
+ * adds it from here, as the type it is.
+ */
+function TypedBox({
+  box,
+  dossierId,
+  usual,
+  onAdded,
+  onRemove,
+}: {
+  box: Box;
+  dossierId: string;
+  /** The code of the only type this file has, when it has one. */
+  usual: string | null;
+  onAdded: (unitId: string) => void;
+  onRemove: () => void;
+}) {
+  const mayAdd = useCan("MOD-29")("edit");
+  const types = useResource<DictRef[]>(() => (mayAdd ? listDictRefs("CONTAINER_TYPE") : Promise.resolve([])), [mayAdd]);
+  const [picked, setPicked] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const no = box.container_no || "";
+  const offered = types.data || [];
+  const type = picked || offered.find((t) => t.code === usual)?.ref_id || "";
+
+  async function add() {
+    if (!containerNumber.isContainerNumber(no)) {
+      setError(tr("A container number is four letters and seven digits, like MSKU1234565."));
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      onAdded((await api.addDossierContainer(dossierId, { container_no: no, container_type_ref_id: type })).dossier_container_unit_id);
+    } catch (e) {
+      setError(errMsg(e));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <li className="space-y-2 rounded-md border px-3 py-1.5 text-sm">
+      <div className="flex items-center justify-between gap-2">
+        <span className="num">
+          <span className="font-medium">{no}</span>
+          <span className="text-muted-foreground">{` · ${tr("Not on the file")}`}</span>
+        </span>
+        {/* @access:open takes a container off this form's selection; nothing is written until the note is saved */}
+        <Button type="button" variant="ghost" size="icon" aria-label={tv("Remove {{name}}", { name: no })} onClick={onRemove}>
+          <XIcon width={16} height={16} />
+        </Button>
+      </div>
+      {mayAdd && offered.length ? (
+        <div className="flex flex-wrap items-end gap-2 pb-1.5">
+          <Field label={tr("Container Type")} className="min-w-0 flex-1">
+            <Select value={type} onChange={(e) => setPicked(e.target.value)}>
+              <option value="">{tr("Choose…")}</option>
+              {groupTypes(offered).map(([family, list]) => (
+                <optgroup key={family} label={family}>
+                  {list.map((t) => (
+                    <option key={t.ref_id} value={t.ref_id}>
+                      {typeLabel(t)}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </Select>
+          </Field>
+          <Button type="button" variant="outline" disabled={!type} loading={busy} onClick={() => void add()}>
+            {tr("Add to the File")}
+          </Button>
+        </div>
+      ) : null}
+      {error ? <p className="pb-1.5 text-sm text-destructive">{error}</p> : null}
+    </li>
+  );
+}
+
 export function ContainerPicker({
   dossierId,
   noteId,
@@ -119,12 +204,14 @@ export function ContainerPicker({
   selected: Box[];
   onChange: (next: Box[]) => void;
 }) {
-  const { data, error, loading } = useResource(() => api.availableContainers(dossierId, noteId), [dossierId, noteId]);
+  const { data, error, loading, reload } = useResource(() => api.availableContainers(dossierId, noteId), [dossierId, noteId]);
   const [typing, setTyping] = React.useState("");
 
   if (error) return <ErrorState message={error} />;
   const rows = data || [];
   const typed = selected.filter(isTyped);
+  const kinds = new Set(rows.map((r) => r.container_type_code));
+  const usual = kinds.size === 1 ? [...kinds][0] || null : null;
 
   const same = (box: api.AvailableContainer) => (c: Box) => !isTyped(c) && keyOf(c) === keyOf(box);
   const put = (box: api.AvailableContainer, next: Box | null) => {
@@ -164,22 +251,18 @@ export function ContainerPicker({
       {typed.length > 0 && (
         <ul className="space-y-1">
           {typed.map((c) => (
-            <li key={c.container_no} className="flex items-center justify-between gap-2 rounded-md border px-3 py-1.5 text-sm">
-              <span className="num">
-                <span className="font-medium">{c.container_no}</span>
-                <span className="text-muted-foreground">{` · ${tr("Typed by hand")}`}</span>
-              </span>
-              {/* @access:open takes a container off this form's selection; nothing is written until the note is saved */}
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={tv("Remove {{name}}", { name: c.container_no || "" })}
-                onClick={() => onChange(selected.filter((x) => x !== c))}
-              >
-                <XIcon width={16} height={16} />
-              </Button>
-            </li>
+            <TypedBox
+              key={c.container_no}
+              box={c}
+              dossierId={dossierId}
+              usual={usual}
+              onAdded={(unitId) => {
+                // It is one of the file's own now, and stays ticked.
+                onChange(selected.map((x) => (x === c ? { dossier_container_unit_id: unitId } : x)));
+                reload();
+              }}
+              onRemove={() => onChange(selected.filter((x) => x !== c))}
+            />
           ))}
         </ul>
       )}

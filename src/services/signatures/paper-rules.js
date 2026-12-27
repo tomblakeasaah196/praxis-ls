@@ -9,6 +9,8 @@
  *   record    the table its record is in, and its key, for the two below.
  *   draft     its record has a DRAFT state. A draft is not signed: it still
  *             changes, and it carries no check code (owner decision D5).
+ *   approved  approving its draft fixes what it says and signs it, before it is
+ *             sent (QUO-7): approved and numbered, it is no longer a draft here.
  *   sides     "BOTH" when the paper binds two parties: with only ours on it, it
  *             waits for theirs. Every other type is final when nobody is still
  *             being asked.
@@ -34,7 +36,7 @@ const { AppError } = require("../../utils/errors");
 const RULES = new Map(Object.entries({
   FINAL_INVOICE: { record: ["invoice", "invoice_id"], draft: true, numbered: true, door: "CREDIT_NOTE" },
   PROFORMA_ADVANCE: { door: "REFUND" },
-  QUOTATION: { record: ["quotation", "quotation_id"], draft: true, numbered: true, says: true, door: "REVISE" },
+  QUOTATION: { record: ["quotation", "quotation_id"], draft: true, approved: true, numbered: true, says: true, door: "REVISE" },
   PURCHASE_ORDER: { record: ["purchase_order", "po_id"], draft: true, door: "UNLOCK" },
   DELIVERY_NOTE: { record: ["delivery_note", "delivery_note_id"], draft: true, numbered: true, sides: "BOTH", door: "CORRECT" },
   TRANSIT_ORDER: { record: ["transit_order", "transit_order_id"], draft: true, numbered: true, sides: "BOTH", door: "CORRECT" },

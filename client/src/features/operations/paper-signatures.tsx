@@ -1,7 +1,8 @@
 /**
  * The two signatures of a paper, always in sight: ours, then the client's. On
- * the order's page and beside its document, so neither has to be looked for
- * (TRO-05).
+ * the page of the transit order or the delivery note and beside its document, so
+ * neither has to be looked for (TRO-05, DEL-03). `SignatureSides` is the panel itself, for any paper we sign when we
+ * approve it: the quotation's page draws it too (QUO-7).
  */
 import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
 import * as React from "react";
@@ -9,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/ui/panel";
 import { dateFmt } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
-import type { TransitOrder } from "@/lib/operations-api";
+import type { PaperSignature, PaperTrail } from "@/lib/operations-api";
 import { testSendsNoEmail } from "@/lib/test-mail";
 
 function Side({ label, who, about, done, action }: { label: string; who: string; about?: string | null; done?: boolean; action?: React.ReactNode }) {
@@ -25,8 +26,22 @@ function Side({ label, who, about, done, action }: { label: string; who: string;
   );
 }
 
+/** One side of a paper: who stands there, and since when. */
+export type SignatureSide = { who: string; about: string | null; done: boolean };
+
+/** What the panel reads of a paper: the client's signature is the day they signed the order, or received the goods. */
+export type SignedPaper = PaperTrail & {
+  status: string;
+  signed_at?: string | null;
+  signed_by_name?: string | null;
+  /** The copy they signed by hand. */
+  signature_vault_id?: string | null;
+  /** What they wrote as they signed. */
+  remarks?: string | null;
+};
+
 /** What stands on the client's side: signed, refused, asked, or not yet. */
-function theirs(order: TransitOrder): { who: string; about: string | null; done: boolean } {
+function theirs(order: SignedPaper): SignatureSide {
   if (order.signed_at) {
     const online = Boolean(order.signature_request_id);
     return {
@@ -49,21 +64,38 @@ function theirs(order: TransitOrder): { who: string; about: string | null; done:
   return { who: tr("Not yet"), about: null, done: false };
 }
 
-export function PaperSignatures({ order }: { order: TransitOrder }) {
-  const [preview, setPreview] = React.useState<VaultPreviewDocument | null>(null);
+export function PaperSignatures({ order }: { order: SignedPaper }) {
   if (order.status === "CANCELLED") return null;
-  const ours = order.our_signature;
-  const client = theirs(order);
-  const scan = order.signature_vault_id;
-  // A company that does not sign this paper in the app has no line of its own.
-  const signsHere = ours || order.awaits_our_signature || order.status === "DRAFT";
+  return (
+    <SignatureSides
+      ours={order.our_signature}
+      // A company that does not sign this paper in the app has no line of its own.
+      missing={order.status === "DRAFT" ? tr("Signed when it is approved") : order.awaits_our_signature ? tr("Not yet") : null}
+      client={theirs(order)}
+      scan={order.signature_vault_id}
+      remarks={order.remarks}
+    />
+  );
+}
+
+export function SignatureSides({ ours, missing, client, scan, remarks }: {
+  ours?: PaperSignature | null;
+  /** What our side says while nobody has signed; null leaves our side out. */
+  missing: string | null;
+  client: SignatureSide;
+  /** The copy the client signed on paper. */
+  scan?: string | null;
+  /** What they wrote as they signed. */
+  remarks?: string | null;
+}) {
+  const [preview, setPreview] = React.useState<VaultPreviewDocument | null>(null);
   return (
     <Panel title={tr("Signatures")}>
       <dl className="-my-2 divide-y divide-line">
-        {signsHere ? (
+        {ours || missing ? (
           <Side
             label={tr("Company")}
-            who={ours?.name || (order.status === "DRAFT" ? tr("Signed when it is approved") : tr("Not yet"))}
+            who={ours?.name || missing || ""}
             about={ours ? [ours.title, dateFmt(ours.signed_at)].filter(Boolean).join(", ") : null}
             done={Boolean(ours)}
           />
@@ -82,6 +114,12 @@ export function PaperSignatures({ order }: { order: TransitOrder }) {
           }
         />
       </dl>
+      {remarks ? (
+        <p className="mt-3 border-t pt-3 text-sm">
+          <span className="block text-muted-foreground">{tr("Comments and Reservations")}</span>
+          {remarks}
+        </p>
+      ) : null}
       <VaultPreviewDialog document={preview} onClose={() => setPreview(null)} />
     </Panel>
   );

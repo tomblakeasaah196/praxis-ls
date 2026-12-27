@@ -57,6 +57,7 @@ import {
   lineKey,
   lineNet,
   lineVat,
+  moveTo,
   noPrice,
   parseTyped,
   pct,
@@ -116,6 +117,56 @@ function NumberBox({
         setText(e.target.value);
         const n = parseTyped(e.target.value);
         if (n !== undefined) onValue(n);
+      }}
+    />
+  );
+}
+
+/**
+ * A line's number, which can be typed (COST-4): "2" sends the line to the second
+ * place and the others shift. Enter or Tab moves it and stays on it, so the next
+ * number can follow; leaving the box moves it too; Escape changes nothing.
+ */
+function PositionBox({ at, count, label, onMove }: { at: number; count: number; label: string; onMove: (to: number, stay: boolean) => void }) {
+  const [text, setText] = React.useState<string | null>(null);
+  const box = useSelectOnEntry(text !== null);
+  const typed = () => {
+    const n = text !== null && /^\d+$/.test(text.trim()) ? Number(text) : NaN;
+    const to = Math.min(Math.max(n, 1), count) - 1;
+    return Number.isNaN(to) || to === at ? null : to;
+  };
+  /** True when the line moved. Said once: the blur that follows finds nothing typed. */
+  const commit = (stay: boolean) => {
+    const to = typed();
+    setText(stay && to === null ? String(at + 1) : null);
+    if (to !== null) onMove(to, stay);
+    return to !== null;
+  };
+  return (
+    <Input
+      ref={box}
+      type="text"
+      inputMode="numeric"
+      enterKeyHint="done"
+      autoComplete="off"
+      data-line-position={at + 1}
+      className="num w-11 px-1 text-center"
+      aria-label={label}
+      value={text ?? String(at + 1)}
+      onFocus={() => setText(String(at + 1))}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={() => commit(false)}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && text !== String(at + 1)) {
+          e.stopPropagation();
+          setText(String(at + 1));
+        } else if (e.key === "Enter") {
+          e.preventDefault();
+          commit(true);
+        } else if (e.key === "Tab" && typed() !== null) {
+          e.preventDefault();
+          commit(true);
+        }
       }}
     />
   );
@@ -296,13 +347,42 @@ export function LineGrid({
     }
   };
 
-  const move = (i: number, delta: number) => {
-    const j = i + delta;
-    if (j < 0 || j >= lines.length) return;
-    const next = [...lines];
-    [next[i], next[j]] = [next[j], next[i]];
-    onChange(next);
+  // Where the caret goes once the lines are redrawn in their new order.
+  const root = React.useRef<HTMLElement | null>(null);
+  const holdRoot = (el: HTMLElement | null) => {
+    root.current = el;
   };
+  const follow = React.useRef<number | null>(null);
+  React.useEffect(() => {
+    if (follow.current === null) return;
+    root.current?.querySelector<HTMLInputElement>(`[data-line-position="${follow.current + 1}"]`)?.focus();
+    follow.current = null;
+  });
+
+  const move = (i: number, to: number, stay = false) => {
+    if (to < 0 || to >= lines.length) return;
+    // Ticks are kept by place: they go with their lines.
+    if (selection?.selected.size) {
+      const ticks = moveTo(lines.map((_, j) => selection.selected.has(j)), i, to);
+      const on = ticks.flatMap((ticked, j) => (ticked ? [j] : []));
+      selection.clear();
+      selection.setMany(on, true);
+    }
+    if (stay) follow.current = to;
+    onChange(moveTo(lines, i, to));
+  };
+  /** The number of a line: typed to move it, or only read. */
+  const placeCell = (l: LineDraft, i: number) =>
+    readOnly || lines.length < 2 ? (
+      i + 1
+    ) : (
+      <PositionBox
+        at={i}
+        count={lines.length}
+        label={tv("Position of {{line}}, line {{n}} of {{count}}", { line: l.label || tr("line"), n: i + 1, count: lines.length })}
+        onMove={(to, stay) => move(i, to, stay)}
+      />
+    );
 
   /** One pick of an equipment-varying charge becomes one line PER container
    *  type — the reason 0632 moved equipment off the catalogue and onto the
@@ -608,7 +688,7 @@ export function LineGrid({
         variant="ghost"
         aria-label={tv("Move up, line {{n}}", { n: i + 1 })}
         disabled={i === 0}
-        onClick={() => move(i, -1)}
+        onClick={() => move(i, i - 1)}
       >
         ↑
       </Button>
@@ -617,7 +697,7 @@ export function LineGrid({
         variant="ghost"
         aria-label={tv("Move down, line {{n}}", { n: i + 1 })}
         disabled={i === lines.length - 1}
-        onClick={() => move(i, 1)}
+        onClick={() => move(i, i + 1)}
       >
         ↓
       </Button>
@@ -642,7 +722,7 @@ export function LineGrid({
      * VAT, and the line's amount where the thumb ends.
      */
     return (
-      <ol className="space-y-3" aria-label={tr("Lines")}>
+      <ol ref={holdRoot} className="space-y-3" aria-label={tr("Lines")}>
         {lines.map((l, i) => {
           return (
             <li
@@ -651,8 +731,8 @@ export function LineGrid({
             >
               <div className="flex items-start gap-2">
                 {selection ? <span className="mt-2">{tickCell(i)}</span> : null}
-                <span className="num mt-2 w-5 shrink-0 text-xs text-muted-foreground">
-                  {i + 1}
+                <span className={cn("num shrink-0 text-xs text-muted-foreground", (readOnly || lines.length < 2) && "mt-2 w-5")}>
+                  {placeCell(l, i)}
                 </span>
                 <div className="min-w-0 flex-1">{chargeCell(l, i)}</div>
               </div>
@@ -697,13 +777,13 @@ export function LineGrid({
   }
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2" ref={holdRoot}>
       <div className="overflow-x-auto">
         <Table>
           <THead>
             <TR>
               {selection && <TH className="w-8 pr-0"><span className="sr-only">{tr("Ticked")}</span></TH>}
-              <TH className="w-8 px-2">#</TH>
+              <TH className={cn("px-2", readOnly ? "w-8" : "w-14")}>#</TH>
               <TH className="px-2">{tr("Charge")}</TH>
               <TH className="w-24 px-2 text-right">{tr("Qty")}</TH>
               <TH className="w-36 px-2 text-right">{tr("Unit Cost")}</TH>
@@ -718,7 +798,7 @@ export function LineGrid({
               return (
                 <TR key={`${lineKey(l)}-${i}`}>
                   {selection && <TD className="pr-0">{tickCell(i)}</TD>}
-                  <TD className="num px-2 text-muted-foreground">{i + 1}</TD>
+                  <TD className="num px-2 text-muted-foreground">{placeCell(l, i)}</TD>
                   <TD className="min-w-[12.5rem] px-2">{chargeCell(l, i)}</TD>
                   <TD className="min-w-[5.25rem] px-2 text-right">{qtyCell(l, i)}</TD>
                   <TD className="min-w-[8.25rem] px-2 text-right">{unitCell(l, i)}</TD>

@@ -637,6 +637,20 @@ SELECT v.svc, v.profile, 'TRANSPORT', 45, 'place_receipt',
        'Where the truck loads at the shipper. This address opens the itinerary.', true
   FROM (VALUES ('END_TO_END_SEA_FREIGHT','SEA'), ('END_TO_END_AIR_FREIGHT','AIR')) AS v(svc, profile);
 
+-- Every other form that asks the departure asks it too, without requiring it: a
+-- client buying EXW says where the goods are collected (15937, OPS-4).
+INSERT INTO _stf_expanded (svc, profile, group_code, seq, key, label_fr, label_en,
+                           data_type, is_required, facet_role, column_name, width,
+                           ref_kind, options, validation, help_fr, help_en, client_vis)
+SELECT a.svc, a.profile, a.group_code, a.seq - 5, 'place_receipt',
+       'Lieu d''enlèvement', 'Place of Collection', 'GEO_PLACE', false, 'COLLECTION', 'place_receipt', 'HALF',
+       NULL, '[]'::jsonb, '{}'::jsonb,
+       'Où la marchandise est enlevée avant le départ. Laissez vide si elle est apportée au lieu de départ.',
+       'Where the goods are collected before the departure. Leave blank if they are brought to the place of departure.', true
+  FROM _stf_expanded a
+ WHERE a.column_name = 'pol'
+   AND NOT EXISTS (SELECT 1 FROM _stf_expanded x WHERE x.svc = a.svc AND x.column_name = 'place_receipt');
+
 -- Export files load here and leave; "port of discharge" is the foreign end, and
 -- an ATA at that end is somebody else's record, not ours.
 UPDATE _stf_expanded SET is_required = false

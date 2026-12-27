@@ -109,6 +109,7 @@ const REMINDERS: Line[] = [
   // A note takes as many lines as somebody typed, up to the line the server ends with.
   ["Costing to price: SQ-2026-0012 · Acme", "Needed by 24/12/2026 17:00\nNote: 2 x 40' HC\nDouala to Ndjamena. By road.", "Chiffrage à établir : SQ-2026-0012 · Acme", "Attendu pour le 24/12/2026 17:00\nNote : 2 x 40' HC\nDouala to Ndjamena. By road."],
   ["Costing ready: SQ-2026-0012 · Acme", "Was needed by 24/12/2026 17:00\nNote: Voir Paul avant\nCreate the quotation from the request.", "Chiffrage prêt : SQ-2026-0012 · Acme", "Était attendu pour le 24/12/2026 17:00\nNote : Voir Paul avant\nCréez le devis à partir de la demande."],
+  ["Costing ready: SQ-2026-0012 · Acme", "Was needed by 24/12/2026 17:00\nNote: Voir Paul avant\nThe costing changed and was approved again. Check the quotation made from it.", "Chiffrage prêt : SQ-2026-0012 · Acme", "Était attendu pour le 24/12/2026 17:00\nNote : Voir Paul avant\nLe chiffrage a changé et a de nouveau été approuvé. Vérifiez le devis établi à partir de celui-ci."],
   ["Still no reply", "No reply yet on «Offer 1». Note: Call Paul. He is back on Monday", "Toujours sans réponse", "« Offer 1 » est toujours sans réponse. Note : Call Paul. He is back on Monday."],
 ];
 

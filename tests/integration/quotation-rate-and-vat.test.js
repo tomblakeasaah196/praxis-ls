@@ -126,6 +126,8 @@ d("a quotation and the invoice made from it (real Postgres)", () => {
     jest.spyOn(require("../../src/services/email.service"), "send").mockResolvedValue({ messageId: "<test@praxis>" });
     noBrowser();
     await raw.query("UPDATE workflow SET is_active = false");
+    // Our signature on it has its own suite (quotation-to-signed.test.js).
+    await raw.query("UPDATE feature_state SET state = 'off' WHERE feature_key = 'signatures'");
     await raw.query("DELETE FROM fx_rate_daily WHERE base_code = 'USD'");
     ({ tax_code_id: std } = await one(
       `SELECT tc.tax_code_id FROM tax_code tc JOIN tax_jurisdiction j ON j.jurisdiction_id = tc.jurisdiction_id

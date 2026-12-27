@@ -64,43 +64,49 @@ const CARD_COLS =
  * from before the card is priced with the oldest figures there are.
  *
  * `started` goes with it: a card that only starts next month is nobody's rate yet,
- * whatever the day asked about.
+ * whatever the day asked about. `today` is the company's own day, given by the
+ * caller: the database's is UTC, an hour late in Douala. A caller that forgets it
+ * is stopped: Postgres would take it as nothing, and miss the newest rates in silence.
  */
-const started = (day) => `(t.effective_from <= ${day} OR t.effective_from <= CURRENT_DATE)`;
+const given = (today) => {
+  if (!today) throw new TypeError("A rate card is read with the company's own day (`today`).");
+  return today;
+};
+const started = (day, today) => `(t.effective_from <= ${day} OR t.effective_from <= ${today})`;
 const inForce = (day) =>
   `(t.effective_from <= ${day}) DESC, ` +
   `CASE WHEN t.effective_from <= ${day} THEN t.effective_from END DESC NULLS LAST, ` +
   "t.effective_from ASC, t.created_at DESC";
 
 /** A shipping line's card for one country, on a day, or null. */
-async function lineCardOn(client, { id, country, on }) {
+async function lineCardOn(client, { id, country, on, today }) {
   const { rows } = await client.query(
     `SELECT ${CARD_COLS} FROM extra_charge_tariff t
-      WHERE t.scope = 'LINE' AND t.rate_provider_id = $1 AND t.country = $2 AND ${started("$3::date")} ORDER BY ${inForce("$3::date")} LIMIT 1`,
-    [id, country, on],
+      WHERE t.scope = 'LINE' AND t.rate_provider_id = $1 AND t.country = $2 AND ${started("$3::date", "$4::date")} ORDER BY ${inForce("$3::date")} LIMIT 1`,
+    [id, country, on, given(today)],
   );
   return rows[0] || null;
 }
 
 /** A port's card on a day, or null. */
-async function portCardOn(client, { id, on }) {
+async function portCardOn(client, { id, on, today }) {
   const { rows } = await client.query(
     `SELECT ${CARD_COLS} FROM extra_charge_tariff t
-      WHERE t.scope = 'PORT' AND t.port_place_id = $1 AND ${started("$2::date")} ORDER BY ${inForce("$2::date")} LIMIT 1`,
-    [id, on],
+      WHERE t.scope = 'PORT' AND t.port_place_id = $1 AND ${started("$2::date", "$3::date")} ORDER BY ${inForce("$2::date")} LIMIT 1`,
+    [id, on, given(today)],
   );
   return rows[0] || null;
 }
 
 /** The card a country falls back on, in force that day, with whose it is. */
-async function fallbackOn(client, { scope, country, on }) {
+async function fallbackOn(client, { scope, country, on, today }) {
   const { rows } = await client.query(
     `SELECT ${CARD_COLS}, COALESCE(rp.name, gp.name) AS owner_name
        FROM extra_charge_tariff t
        LEFT JOIN rate_provider rp ON rp.rate_provider_id = t.rate_provider_id
        LEFT JOIN geo_place gp ON gp.geo_place_id = t.port_place_id
-      WHERE t.scope = $1 AND t.country = $2 AND t.is_fallback AND ${started("$3::date")} ORDER BY ${inForce("$3::date")} LIMIT 1`,
-    [scope, country, on],
+      WHERE t.scope = $1 AND t.country = $2 AND t.is_fallback AND ${started("$3::date", "$4::date")} ORDER BY ${inForce("$3::date")} LIMIT 1`,
+    [scope, country, on, given(today)],
   );
   return rows[0] || null;
 }
@@ -188,14 +194,16 @@ async function holidays(client) {
 
 /* ── What an operations file already knows ────────────────────────────────── */
 
-/** The line, the port, where it is going and when the ship came. */
+/** The line, the port, where it is going and when the ship came. `stage_left_on` is the day
+ *  somebody typed on the stage of the empty container (15922): one day for the whole file. */
 async function fileFacts(client, dossierId) {
   const { rows } = await client.query(
     `SELECT d.dossier_id, d.ref, d.status, d.ata, d.eta, d.place_delivery, d.details_json,
             d.rate_provider_id, rp.name AS shipping_line, rp.kind AS provider_kind,
             d.pod_place_id, pod.name AS port_name, pod.country AS port_country, pod.kind AS port_kind,
             dest.country AS delivery_country, dest.region AS delivery_region,
-            st.captures_containers, st.transport_mode, st.territory
+            st.captures_containers, st.transport_mode, st.territory,
+            (SELECT max(mi.free_from) FROM milestone_instance mi WHERE mi.dossier_id = d.dossier_id) AS stage_left_on
        FROM dossier d
        LEFT JOIN rate_provider rp ON rp.rate_provider_id = d.rate_provider_id
        LEFT JOIN geo_place pod ON pod.geo_place_id = d.pod_place_id
@@ -268,6 +276,27 @@ async function fileContainers(client, dossierId) {
   return rows;
 }
 
+/** The Financial Dictionary charge of each extra charge, while it is still offered (15872). */
+async function chargeItems(client) {
+  const { rows } = await client.query(
+    `SELECT i.charge_code, di.dictionary_item_id, di.label_en, di.label_fr
+       FROM extra_charge_item i JOIN dictionary_item di ON di.dictionary_item_id = i.dictionary_item_id
+      WHERE di.is_active AND di.direction = 'DISBURSEMENT'`,
+  );
+  return rows;
+}
+
+/** Whose file it is: the client it is for and the company that handles it. */
+async function fileParty(client, dossierId) {
+  const { rows } = await client.query(
+    `SELECT d.ref, d.client_id, d.entity_id, d.title, c.name AS client_name
+       FROM dossier d LEFT JOIN client_master c ON c.client_id = d.client_id WHERE d.dossier_id = $1`,
+    [dossierId],
+  );
+  return rows[0] || null;
+}
+const fileEntity = async (client, dossierId) => ((await fileParty(client, dossierId)) || {}).entity_id || null;
+
 /* ── The morning warnings (15873) ─────────────────────────────────────────── */
 
 /** Every open file with containers: its service, who is in charge, and what people were last told. */
@@ -300,6 +329,7 @@ const markTold = (client, dossierId, step) =>
   );
 
 module.exports = {
+  chargeItems, fileParty, fileEntity,
   insertSim, getSim, listSims, updateSim,
   lineCardOn, portCardOn, fallbackOn, cardsOn, cardsAfter, insertCard, zones, shippingLines, shippingLine, port, portsInUse,
   containerTypes, holidays, fileFacts, fileContainers, lockFile, filePlan, saveFilePlan, fieldsOnForm, openFiles, markTold,

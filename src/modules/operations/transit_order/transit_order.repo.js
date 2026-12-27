@@ -1,6 +1,7 @@
 /** Transit-order repository (MOD-30). All SQL lives here. */
 "use strict";
 const { insertOne, getById, page, updateOne, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
+const answer = require("../_shared/paper-answer");
 
 const insertTO = (client, data) => insertOne(client, "transit_order", data);
 const getTO = (client, id) => getById(client, "transit_order", "transit_order_id", id);
@@ -44,24 +45,7 @@ const COLUMNS = `t.*,
          g.name_en   AS customs_regime_name_en,
          s.full_name AS sent_by_name,
          u.full_name AS unlocked_by_name,
-         CASE WHEN n.at IS NULL THEN NULL
-              ELSE jsonb_build_object('reason', n.reason, 'name', n.name, 'at', n.at) END AS client_refusal`;
-/**
- * The client's No, on an order they were asked to sign online: it stands until
- * the order is opened to be corrected, sent again, or somebody is asked again.
- */
-const REFUSAL = `
-    LEFT JOIN LATERAL (
-      SELECT p.decline_reason AS reason, p.full_name AS name, p.settled_at AS at
-        FROM signature_request r
-        JOIN signature_party p ON p.request_id = r.request_id AND p.status = 'DECLINED' AND p.party_kind = 'COUNTERPARTY'
-       WHERE t.status = 'ISSUED' AND r.entity_ref = 'transit_order:' || t.transit_order_id
-         AND p.settled_at > COALESCE(t.sent_at, t.issued_at)
-         AND NOT EXISTS (SELECT 1 FROM signature_request later
-                          WHERE later.entity_ref = r.entity_ref AND later.created_at > p.settled_at)
-       ORDER BY p.settled_at DESC
-       LIMIT 1
-    ) n ON true`;
+         ${answer.REFUSAL_COLUMN}`;
 const FROM = `
     FROM transit_order t
     LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id
@@ -69,7 +53,7 @@ const FROM = `
     LEFT JOIN corporate_entity e ON e.entity_id = t.entity_id
     LEFT JOIN dictionary_ref  g ON g.kind = 'CUSTOMS_REGIME' AND g.code = t.customs_regime
     LEFT JOIN app_user        s ON s.user_id    = t.sent_by
-    LEFT JOIN app_user        u ON u.user_id    = t.unlocked_by${REFUSAL}`;
+    LEFT JOIN app_user        u ON u.user_id    = t.unlocked_by${answer.refusalJoin({ prefix: "transit_order", alias: "t" })}`;
 
 async function getFull(client, id) {
   const { rows } = await client.query(`SELECT ${COLUMNS} ${FROM} WHERE t.transit_order_id = $1`, [id]);
@@ -115,21 +99,9 @@ async function listPaged(client, q = {}) {
   return splitTotal(rows);
 }
 
-/** Whom to tell of the client's answer: whoever asked them to sign, and whoever sent the order. */
-const askedBy = async (client, { id, requestId }) =>
-  (await client.query(
-    `SELECT r.created_by AS user_id FROM signature_request r WHERE r.request_id = $1
-      UNION
-     SELECT t.sent_by FROM transit_order t WHERE t.transit_order_id = $2 AND t.sent_by IS NOT NULL`,
-    [requestId, id],
-  )).rows.map((r) => r.user_id);
-
-/** Has this refusal been told already? An event may be handed over twice. */
-const refusalTold = async (client, { entityRef, eventKey, requestId }) =>
-  Boolean((await client.query(
-    "SELECT 1 FROM event_log WHERE event_type_key = $1 AND entity_ref = $2 AND payload->>'signature_request_id' = $3 LIMIT 1",
-    [eventKey, entityRef, requestId],
-  )).rows[0]);
+/** Whom to tell of the client's answer, and whether it was told. */
+const askedBy = (client, { id, requestId }) => answer.askedBy(client, { prefix: "transit_order", id, requestId });
+const { refusalTold } = answer;
 
 /**
  * Counts per status for the KPI row, computed in the database.

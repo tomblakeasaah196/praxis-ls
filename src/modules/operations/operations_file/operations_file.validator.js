@@ -46,7 +46,7 @@ const create = z.object({
 const update = create.partial();
 // Moving a file along, and why when something is left open: one rule with the
 // window that closes it (15758).
-const { transition, closing } = fileClosing;
+const { transition, closing, report } = fileClosing;
 // Promotion takes the same body as create — the wizard sends what it gathered
 // across all three steps, and `entity_id` may have been set at draft time.
 const promote = create.partial();
@@ -63,9 +63,11 @@ const mw = (k) => (req, _res, next) => {
   if (!p.success) return next(new AppError("VALIDATION_ERROR", "Invalid body", 422, p.error.flatten().fieldErrors));
   req.body = p.data; return next();
 };
-/** The window's read says which way the file is closing in its address. */
-const closingQuery = (req, _res, next) => {
-  const p = closing.safeParse(req.query);
+/** What a read says in its address: which way the file is closing, whom its report is for. */
+const address = (schema) => (req, _res, next) => {
+  const p = schema.safeParse(req.query);
   return next(p.success ? undefined : new AppError("VALIDATION_ERROR", "Invalid query", 422, p.error.flatten().fieldErrors));
 };
-module.exports = { create: mw("create"), update: mw("update"), transition: mw("transition"), closingQuery, promote: mw("promote"), schemas };
+const closingQuery = address(closing);
+const reportQuery = address(report);
+module.exports = { create: mw("create"), update: mw("update"), transition: mw("transition"), closingQuery, reportQuery, promote: mw("promote"), schemas };

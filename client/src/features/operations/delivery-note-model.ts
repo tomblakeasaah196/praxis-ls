@@ -24,19 +24,13 @@ export const CLEARABLE_HEADER = [
   "delivery_date",
 ] as const;
 
-/** What may still change once the note is issued: where the driver goes, and
- *  when. Mirrors POST_ISSUE_EDITABLE_FIELDS in delivery_note.rules. */
-export const POST_ISSUE_FIELDS = ["city_zone", "contact_person", "address", "phone", "delivery_date"] as const;
-
 export function deliveryNotePatch(
   note: api.DeliveryNote,
   body: api.DeliveryNoteInput,
 ): api.DeliveryNoteInput {
-  if (note.status === "ISSUED") {
-    const src = body as Record<string, unknown>;
-    const open = Object.fromEntries(POST_ISSUE_FIELDS.filter((k) => src[k] !== undefined).map((k) => [k, src[k]]));
-    return withClears(open as api.DeliveryNoteInput, note, POST_ISSUE_FIELDS);
-  }
+  // A numbered note stays on its file and its company: the form shows them, and
+  // the server refuses to change them.
+  if (note.ref) body = { ...body, dossier_id: undefined, entity_id: undefined };
   const out = withClears({ ...body }, note, CLEARABLE_HEADER);
   if (out.lines === undefined && (note.lines?.length ?? 0) > 0) out.lines = [];
   return out;
@@ -63,3 +57,20 @@ export function pickedContainers(note: api.DeliveryNote | undefined): api.Delive
 /** How many boxes that is: a group counts its quantity, a box counts one. */
 export const boxCount = (picked: api.DeliveryNoteContainer[]): number =>
   picked.reduce((n, c) => n + (c.dossier_container_line_id ? Number(c.qty) || 1 : 1), 0);
+
+/** The step a note is at, of the four its page shows. A cancelled one is on none. */
+export function noteStep(n: Pick<api.DeliveryNote, "status" | "approval_state" | "awaits_our_signature">): "PREPARE" | "APPROVE" | "SEND" | "SIGNED" | null {
+  if (n.status === "CANCELLED") return null;
+  if (n.status === "DELIVERED") return "SIGNED";
+  // Approving signs it for us. One that could not be signed then is still there.
+  if (n.status === "ISSUED") return n.awaits_our_signature ? "APPROVE" : "SEND";
+  return n.approval_state === "PENDING" || n.approval_state === "APPROVED" ? "APPROVE" : "PREPARE";
+}
+
+/** Its two signatures: the client's is given when the goods are received. */
+export const noteSignatures = (n: api.DeliveryNote) => ({
+  ...n,
+  signed_at: n.received_at,
+  signed_by_name: n.received_by_name,
+  remarks: n.reservations,
+});

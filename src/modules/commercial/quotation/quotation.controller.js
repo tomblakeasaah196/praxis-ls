@@ -3,6 +3,7 @@ const service = require("./quotation.service");
 const sending = require("./quotation.send");
 const templates = require("./quotation.templates");
 const document = require("./quotation.document");
+const acceptance = require("./quotation.acceptance");
 const generator = require("./quotation.generator");
 const repo = require("./quotation.repo");
 const { asyncHandler, AppError } = require("../../../utils/errors");
@@ -12,10 +13,18 @@ const { margins } = require("./quotation.margins");
 const { page } = require("../../../shared/db/query-helpers");
 const { sendContext } = require("../../operations/_shared/paper-request");
 const { sendPdf } = require("../../../shared/http/send-pdf");
+const { readUpload } = require("../../../shared/http/upload.middleware");
+const { readPermissions } = require("../../../middleware/rbac");
+const { companyTimeZone } = require("../../documents/template/template.service");
 const actor = (req) => req.user || { user_id: null };
 /** The host a link falls back to when the tenant has no public site on file. */
 const originOf = (req) => `${req.protocol}://${req.get("host")}`;
 const envOf = (req) => req.env || "live";
+const slugOf = (req) => (req.tenant && req.tenant.slug) || null;
+/** Emails are read with Mail's own right, in a company that has Mail on. */
+const mayReadMail = async (req) =>
+  (await readPermissions(req, [["MOD-72", "view"]]))[0]
+  && (await req.identityDb((c) => c.query("SELECT 1 FROM feature_state WHERE feature_key = 'mail.core' AND state = 'on'"))).rows.length > 0;
 /** Margins need both: the figures, and a role Field Visibility does not hide them from. */
 const canSeeMargins = async (req) => (await canSeeFinancials(req)) && !(await isMasked(req.identityDb, req.user, "dossier.margin"));
 module.exports = {
@@ -52,10 +61,30 @@ module.exports = {
   transition: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.transition(c, { id: req.params.id, to: req.body.to, entityId: req.body.entity_id, actor: actor(req) })) })),
   // Record Acceptance (§3.4): the same `accept` the link and the portal call, so
   // every yes emits `quotation.accepted` and wins the request one way.
+  // It asks how the client accepted, and keeps what proves it (QUO-8).
   accept: asyncHandler(async (req, res) => {
-    const b = req.body;
-    const by = b.by_name || b.by_email ? { name: b.by_name || null, email: b.by_email || null } : null;
-    res.json({ data: await req.tenantDb((c) => service.accept(c, { id: req.params.id, convert: b.convert === true, actor: actor(req), by, via: "STAFF" })) });
+    const { id } = req.params;
+    let email = null;
+    let copy = null;
+    if (req.body.how === "EMAIL") {
+      if (!(await mayReadMail(req))) throw new AppError("FORBIDDEN", "You cannot open this company's emails. Upload the signed copy or the purchase order instead.", 403);
+      const look = await req.tenantDb(async (c) => ({
+        language: (await service.acceptable(c, id)).language, timeZone: await companyTimeZone(c),
+      }));
+      email = await req.identityDb((m) => acceptance.readEmail(m, { actor: actor(req), messageId: req.body.message_id }));
+      copy = await acceptance.printEmail(email, look);
+    }
+    res.json({ data: await req.tenantDb((c) => acceptance.record(c, { id, input: req.body, email, copy, slug: slugOf(req), actor: actor(req) })) });
+  }),
+  /** The latest emails from the client, or what `q` finds in the mailboxes this person reads. */
+  acceptanceEmails: asyncHandler(async (req, res) => {
+    const about = await req.tenantDb((c) => acceptance.about(c, req.params.id));
+    const rows = (await mayReadMail(req)) ? await req.identityDb((m) => acceptance.emails(m, { ...about, q: req.query.q, actor: actor(req) })) : [];
+    res.json({ data: rows });
+  }),
+  acceptanceFile: asyncHandler(async (req, res) => {
+    const doc = await req.tenantDb((c) => acceptance.keep(c, { id: req.params.id, how: req.body.how, file: readUpload(req), slug: slugOf(req), actor: actor(req) }));
+    res.status(201).json({ data: { doc_id: doc.doc_id } });
   }),
   convert: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.convert(c, { id: req.params.id, actor: actor(req) })) })),
   fromCostingPreview: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.fromCostingPreview(c, { costingId: req.params.costingId })) })),

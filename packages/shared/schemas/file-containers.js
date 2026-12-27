@@ -59,6 +59,12 @@ const line = z.object({
  *  means "this file has no containers": it is how the last row is removed. */
 const replace = z.object({ lines: z.array(line).max(200, "At most 200 lines.") });
 
+/** One container more, by its number, from a paper of the file (DEL-06). */
+const addNumber = z.object({
+  container_no: z.string().transform(clean).refine(isContainerNumber, { message: NUMBER }),
+  container_type_ref_id: z.string("Choose a container type.").guid("Choose a container type."),
+}).strict();
+
 /**
  * What is wrong with the list as a whole, each with the box it belongs to.
  *
@@ -88,4 +94,5 @@ function problems(lines) {
 
 // Named exports: see common.js.
 exports.replace = replace;
+exports.addNumber = addNumber;
 exports.problems = problems;

@@ -26,6 +26,12 @@ describe("vault doc types — master-data scans", () => {
     expect(moduleKeyForDocType("SUPPLIER_DOCUMENT")).toBe("MOD-04");
   });
 
+  // 15872: a file's estimate is read with the file; a simulation where simulations are.
+  it("gates the extra charges estimate on the record it is about", () => {
+    expect(moduleKeyForDocType("EXTRA_CHARGES")).toBe("MOD-29");
+    expect(moduleKeyForDocType("EXTRA_CHARGE_SIMULATION")).toBe("MOD-28");
+  });
+
   it("registers them, so a capture under one of these codes is accepted", () => {
     expect(isDocType("ENTITY_DOCUMENT")).toBe(true);
     expect(isDocType("CLIENT_DOCUMENT")).toBe(true);
