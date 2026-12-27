@@ -20,6 +20,7 @@ const events = require("./portal.events");
 const { SCOPES, INVITE_DEFAULTS_KEY, normalizeInviteDefaults, resolveClientAdmin } = require("./portal.rules");
 const { emitEvent, audit, resolveActorId } = require("../../shared/events/emit");
 const { AppError } = require("../../utils/errors");
+const { onlyLanguage } = require("../site/site_settings/site_switches");
 
 const normEmail = (e) => String(e || "").trim().toLowerCase();
 
@@ -116,9 +117,12 @@ const people = (client, { clientId }) => repo.clientGrants(client, clientId);
 /**
  * The language each person reads the portal in, for a link staff share by
  * WhatsApp (tenant review 29 Sep 2026, D4): their own notification setting
- * when they made one, else the client's preferred language.
+ * when they made one, else the client's preferred language. A portal allowed
+ * one language only (LAN-03) is read in that one by everybody.
  */
 async function languages(client, { clientId }) {
+  const only = await onlyLanguage(client);
+  if (only) return () => only;
   const { rows } = await client.query(
     "SELECT subject_email::text AS email, language FROM portal_notify_setting WHERE client_id = $1 AND language IS NOT NULL",
     [clientId],

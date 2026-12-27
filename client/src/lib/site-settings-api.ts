@@ -232,6 +232,8 @@ export type SiteCareers = {
  */
 export type SiteSwitches = {
   languages: ("en" | "fr")[];
+  /** What the admin console allows this company (LAN-03). One: there is nothing to choose. Never sent back. */
+  languages_allowed: ("en" | "fr")[];
   top_rail: boolean;
   portfolio: boolean;
   corridors: boolean;
@@ -242,7 +244,7 @@ export type SiteSwitches = {
 
 export const SITE_SWITCH_KEYS = siteSettings.SITE_SWITCHES as (keyof Omit<
   SiteSwitches,
-  "languages"
+  "languages" | "languages_allowed"
 >)[];
 
 export const getSwitches = () => tenant<SiteSwitches>("/site-settings/switches");

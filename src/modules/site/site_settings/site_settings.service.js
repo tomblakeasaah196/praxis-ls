@@ -364,6 +364,10 @@ const getSwitches = (client) => switches.load(client);
 async function updateSwitches(client, { patch, actor = {} }) {
   return atomically(client, async () => {
     const before = await switches.load(client);
+    // One language allowed by the admin console (LAN-03): there is nothing to choose.
+    if (patch.languages && before.languages_allowed.length === 1) {
+      throw new AppError("LANGUAGE_NOT_ALLOWED", "Your website is in one language only.", 422, { languages: before.languages_allowed });
+    }
     await switches.save(client, patch, actor.user_id);
     const after = await switches.load(client);
     await audit(client, {

@@ -68,6 +68,7 @@ import { ConversationProof, type ConversationAnswer } from "./conversation-proof
 import { formatWhen, Notice, Row, type Copy, type Lang } from "./verify-parts";
 import { PublicApiError, publicGet } from "@/lib/api";
 import { useRecordMeta } from "@/lib/use-share-meta";
+import { useSiteSwitches } from "@/lib/site-switches";
 import { PageContainer, PageShell } from "@/components/site/page-shell";
 import { PageHero } from "@/components/site/page-hero";
 import { SectionHead } from "@/components/site/section-head";
@@ -363,9 +364,10 @@ function CodeEntry({
  *   it may set the language for the session it is in and must not leave a
  *   preference behind it.
  */
-function usePortalLang(): Lang {
+function usePortalLang(only: Lang | null): Lang {
   const [query] = useSearchParams();
-  const lang: Lang = query.get("lang") === "en" ? "en" : "fr";
+  // A website allowed one language (LAN-03) answers in it, whatever the link says.
+  const lang: Lang = only || (query.get("lang") === "en" ? "en" : "fr");
   React.useEffect(() => {
     if (i18n.language !== lang) void i18n.changeLanguage(lang);
   }, [lang]);
@@ -377,7 +379,8 @@ function usePortalLang(): Lang {
 export function VerifyPage() {
   const { code: routeCode } = useParams();
   const [query, setQuery] = useSearchParams();
-  const lang = usePortalLang();
+  const { only } = useSiteSwitches();
+  const lang = usePortalLang(only);
   /**
    * The printed URL from a sandbox-signed document carries `?e=sandbox`. A
    * primitive kept in a variable rather than read off `query` inside the fetch
@@ -469,11 +472,13 @@ export function VerifyPage() {
         </PageContainer>
       </PageHero>
       <PageContainer size="reading">
-        <header className="flex items-start justify-end gap-4 border-b border-border pb-4">
-          <Button size="sm" variant="ghost" onClick={toggleLang}>
-            {c("langSwitch")}
-          </Button>
-        </header>
+        {only ? null : (
+          <header className="flex items-start justify-end gap-4 border-b border-border pb-4">
+            <Button size="sm" variant="ghost" onClick={toggleLang}>
+              {c("langSwitch")}
+            </Button>
+          </header>
+        )}
 
         {busy && !answer && (
           <div className="mt-6 space-y-3" role="status" aria-label={c("checking")}>

@@ -4,6 +4,7 @@ import type { SwitchKey } from "./website-registry";
 
 export const SWITCH_DEFAULTS: api.SiteSwitches = {
   languages: ["en"],
+  languages_allowed: ["en", "fr"],
   top_rail: false,
   portfolio: false,
   corridors: false,

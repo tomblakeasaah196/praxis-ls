@@ -15,6 +15,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
+let mockSite = { languages: ["en"], languages_allowed: ["en", "fr"], portfolio: false };
 const mockArticle = {
   slug_en: "douala-to-ndjamena",
   title_en: "Douala to N'Djamena by Road",
@@ -68,7 +69,7 @@ jest.mock("../../src/modules/site/site_content/site_content.service", () => ({
   getPublicCopy: async () => ({ en: {} }),
 }));
 jest.mock("../../src/modules/site/site_settings/site_switches", () => ({
-  load: async () => ({ languages: ["en"], portfolio: false }),
+  load: async () => mockSite,
 }));
 jest.mock("../../src/modules/site/site_brand/site_brand.service", () => ({
   publicLegal: async () => [{
@@ -96,7 +97,7 @@ const body = require("../../src/shared/http/public-body");
 
 const SHELL = [
   "<!doctype html>",
-  "<html><head>",
+  '<html lang="en"><head>',
   "<title>Praxis</title>",
   '<meta name="robots" content="index, follow" />',
   "</head>",
@@ -174,6 +175,47 @@ describe("the page's text, for a reader that runs no script", () => {
     const out = body.applyBody(SHELL, "<p>" + "x".repeat(3) + "</p>");
     expect(out).toContain('<div id="root"><div data-prerender><p>xxx</p></div></div>');
     expect(body.applyBody(SHELL, null)).toBe(SHELL);
+  });
+});
+
+/* Its own host: the head and the text are remembered per host for a minute. */
+describe("a website the admin console allows one language (LAN-03)", () => {
+  afterEach(() => {
+    mockSite = { languages: ["en"], languages_allowed: ["en", "fr"], portfolio: false };
+    for (const k of ["title_fr", "body_fr"]) delete mockArticle[k];
+    head.invalidateHost("site.example");
+  });
+  const inOne = (lang) => {
+    mockSite = { languages: [lang], languages_allowed: [lang], portfolio: false };
+    head.invalidateHost("site.example");
+  };
+
+  test("any other website's page says nothing of it, and stays as the shell has it", async () => {
+    head.invalidateHost("site.example");
+    const { html } = await navigate("/insights/douala-to-ndjamena");
+    expect(html).not.toContain("site-language");
+    expect(html).toContain('<html lang="en">');
+  });
+
+  test("French only: the page, its title and its links are French, and what nobody translated is still there", async () => {
+    Object.assign(mockArticle, { title_fr: "De Douala à N'Djamena par la route" });
+    inOne("fr");
+    const { html } = await navigate("/insights/douala-to-ndjamena");
+    expect(html).toContain('<html lang="fr">');
+    expect(html).toContain('<meta name="site-language" content="fr" />');
+    expect(html).toContain("<title>De Douala à N'Djamena par la route");
+    expect(html).toContain("<h1>De Douala à N'Djamena par la route</h1>");
+    expect(html).toContain(">Actualités</a>");
+    expect(html).toContain('"name":"Actualités"');
+    expect(html).toContain("27 juillet 2026");
+    expect(html).toContain("Trucks cross at <strong>Kousseri</strong>");
+  });
+
+  test("English only says so too, so a French choice kept by the browser is not used", async () => {
+    inOne("en");
+    const { html } = await navigate("/services");
+    expect(html).toContain('<meta name="site-language" content="en" />');
+    expect(html).toContain("Sea Freight");
   });
 });
 

@@ -19,6 +19,7 @@
  */
 
 const { siteLanguages } = require("@praxis/shared");
+const { guarded } = require("../../../shared/notifications/record-label");
 
 const SWITCH_COLUMNS = [
   "top_rail",
@@ -31,13 +32,18 @@ const SWITCH_COLUMNS = [
 
 const DEFAULTS = Object.freeze({
   languages: [...siteLanguages.DEFAULT_LANGUAGES],
+  languages_allowed: [...siteLanguages.SITE_LANGUAGES],
   ...Object.fromEntries(SWITCH_COLUMNS.map((k) => [k, false])),
 });
 
 /** A stored row as the plain object every caller reads. */
 function shape(row) {
-  if (!row) return { ...DEFAULTS, languages: [...DEFAULTS.languages] };
-  const out = { languages: siteLanguages.normaliseLanguages(row.languages) };
+  if (!row) return { ...DEFAULTS, languages: [...DEFAULTS.languages], languages_allowed: [...DEFAULTS.languages_allowed] };
+  const out = {
+    // What the site offers, inside what the admin console allows (15961).
+    languages: siteLanguages.offeredLanguages(row.languages, row.allowed_languages),
+    languages_allowed: siteLanguages.allowedLanguages(row.allowed_languages),
+  };
   for (const k of SWITCH_COLUMNS) out[k] = row[k] === true;
   return out;
 }
@@ -53,6 +59,21 @@ async function loadRow(client, schema = null) {
 /** The switches, defaults filled in. */
 async function load(client, { schema = null } = {}) {
   return shape(await loadRow(client, schema));
+}
+
+/**
+ * The one language the admin console allows the website and the client portal
+ * (LAN-03), or null when it allows both: the emails they send are then in the
+ * reader's own, as always. Read from the live website whatever the connection.
+ * A choice that cannot be read never stops an email.
+ */
+async function onlyLanguage(client) {
+  const row = await guarded(client, async () => {
+    const { rows } = await client.query("SELECT allowed_languages FROM live.site_switches LIMIT 1");
+    return rows[0];
+  });
+  const allowed = siteLanguages.allowedLanguages(row && row.allowed_languages);
+  return allowed.length === 1 ? allowed[0] : null;
 }
 
 /**
@@ -89,4 +110,4 @@ async function save(client, patch, actorId) {
   return rows[0] || null;
 }
 
-module.exports = { SWITCH_COLUMNS, DEFAULTS, shape, loadRow, load, save };
+module.exports = { SWITCH_COLUMNS, DEFAULTS, shape, loadRow, load, onlyLanguage, save };

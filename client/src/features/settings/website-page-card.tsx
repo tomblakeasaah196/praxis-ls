@@ -395,12 +395,12 @@ function PageCard({ def }: { def: WebsitePageDef }) {
   }
 
   async function publish(next: boolean) {
-    const french = (await api.loadSiteMeta())?.languages?.includes("fr");
+    const both = ((await api.loadSiteMeta())?.languages?.length ?? 1) > 1;
     const ok = await confirm(
       next
         ? {
             title: tr("Put this page live?"),
-            body: french
+            body: both
               ? tr("Visitors will read the words on this card, in English and in French, and search engines its search title.")
               : tr("Visitors will read the words on this card, and search engines its search title."),
             confirmLabel: tr("Publish Page"),

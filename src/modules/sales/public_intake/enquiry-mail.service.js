@@ -51,6 +51,7 @@ const { config } = require("../../../config/env");
 const { websiteMessages, entityRoute: { urlFor } } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
+const { onlyLanguage } = require("../../site/site_settings/site_switches");
 
 /** What the message is about, as the contact form offered it. */
 const TYPE_LABEL = {
@@ -305,7 +306,7 @@ async function deliverEnquiry(client, { enquiryId, slug, tenantName, siteOrigin,
 
   if (!row.visitor_acked_at && row.email) {
     try {
-      const mail = composeAck({ row, tenantName, language: language || company, brand });
+      const mail = composeAck({ row, tenantName, language: (await onlyLanguage(client)) || language || company, brand });
       await sendVia(client, {
         mailbox, to: row.email, replyTo: delivery.inbox || undefined, ...mail,
         sendPoint: "site.enquiry.ack", entityRef, tenantSlug: slug,

@@ -64,17 +64,15 @@ import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import { en, fr } from "./i18n-dict";
 import { labelCasePostProcessor } from "./label-case";
-import { offersLanguage, subscribeSiteSwitches } from "./site-switches";
+import { asLanguage as asLang, getSiteSwitches, offersLanguage, subscribeSiteSwitches } from "./site-switches";
 
 export type Lang = "en" | "fr";
 
 export const LANG_KEY = "praxis.lang";
 
-/** What a visitor who has asked for nothing gets. */
-export const DEFAULT_LANG: Lang = "en";
-
-const asLang = (v: unknown): Lang | null =>
-  v === "fr" || v === "en" ? v : null;
+/** What a visitor who has asked for nothing gets: English, or French on a
+ *  French-only site (`languages` always has English first where it is offered). */
+const siteLang = (): Lang => getSiteSwitches().languages[0];
 
 function fromQuery(): Lang | null {
   try {
@@ -127,10 +125,11 @@ export function fromBrowser(): Lang | null {
  *
  *  A site that offers English only answers English whatever the link or the
  *  stored choice says: `?lang=fr` is ignored, and a visitor who pressed FR on
- *  another tenant's site (the key is shared) is not shown French here. */
+ *  another tenant's site (the key is shared) is not shown French here. A site
+ *  in French only (LAN-03) answers French the same way. */
 export function detectLang(): Lang {
-  const asked = fromQuery() || fromStorage() || DEFAULT_LANG;
-  return offersLanguage(asked) ? asked : DEFAULT_LANG;
+  const asked = fromQuery() || fromStorage();
+  return asked && offersLanguage(asked) ? asked : siteLang();
 }
 
 /* Copies, not the dictionary objects themselves. i18next MERGES a tenant's
@@ -170,9 +169,9 @@ export type LangChoice = Lang | "auto";
  */
 export function setLang(lang: LangChoice): void {
   // A language the tenant does not offer is not a choice anybody can make
-  // here: no control renders for it, and a stray call is English.
+  // here: no control renders for it, and a stray call is the site's own.
   if (lang !== "auto" && !offersLanguage(lang)) {
-    void i18n.changeLanguage(DEFAULT_LANG);
+    void i18n.changeLanguage(siteLang());
     return;
   }
   try {

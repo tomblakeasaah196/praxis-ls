@@ -8,8 +8,11 @@
  */
 "use strict";
 
+/** The one language the admin console allows the website, or null for both (LAN-03). */
+let mockOnly = null;
 jest.mock("../../src/modules/site/site_settings/site_switches", () => ({
   load: jest.fn(async () => ({ languages: ["en"] })),
+  onlyLanguage: async () => mockOnly,
 }));
 
 const { siteBrand } = require("@praxis/shared");
@@ -121,6 +124,23 @@ describe("trust documents: draft and published", () => {
     expect(list).toHaveLength(1);
     expect(list[0]).toMatchObject({ key: "quality-policy", title: "Quality Policy", version_label: "1.0" });
     expect(JSON.stringify(list)).not.toContain("Every file");
+  });
+});
+
+describe("a document read on the website", () => {
+  const snapshot = (langs) => [{ doc_key: "privacy-policy", kind: "LEGAL", document_id: "d1", published_at: "2026-11-25T10:00:00Z", published: { langs } }];
+  const said = { title: "T", body: "B" };
+  const readIn = async (only, langs, lang) => {
+    mockOnly = only;
+    return service.publicDocument({ query: async () => ({ rows: snapshot(langs) }) }, { key: "privacy-policy", lang });
+  };
+  afterEach(() => { mockOnly = null; });
+  test("offers every language it is written in, and on a site allowed one only that and German (LAN-03)", async () => {
+    const all = { en: said, fr: said, de: said };
+    expect((await readIn(null, all, "en")).languages).toEqual(["en", "fr", "de"]);
+    expect((await readIn("fr", all, "fr")).languages).toEqual(["fr", "de"]);
+    // Nobody has written the French yet: what is shown is offered.
+    expect(await readIn("fr", { en: said }, "fr")).toMatchObject({ lang: "en", languages: ["en"] });
   });
 });
 

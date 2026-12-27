@@ -1,6 +1,7 @@
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { useDocumentMeta } from "@/lib/use-document-meta";
+import { useSiteSwitches } from "@/lib/site-switches";
 import { PageContainer, PageShell } from "@/components/site/page-shell";
 import { getLegalEntities, type LegalEntity } from "@/lib/brand-api";
 import "@/components/site/brand.css";
@@ -33,11 +34,14 @@ const nameSpellsForm = (name: string, form: string) =>
  * the only pages with a German version (owner decision 19). The labels are the
  * dictionary's `site.legal.de` strings, German in both language trees.
  */
-type Lang = "en" | "de";
+type Lang = "en" | "fr" | "de";
 
 export function ImpressumPage() {
   const { t } = useTranslation();
-  const [lang, setLang] = React.useState<Lang>("en");
+  // What the page is written in when it is not German: French, on a site in French only.
+  const own: Lang = useSiteSwitches().only || "en";
+  const [german, setGerman] = React.useState(false);
+  const lang = german ? "de" : own;
   const [rows, setRows] = React.useState<LegalEntity[] | null>(null);
   const L = (key: string) => t(lang === "de" ? `site.legal.de.${key}` : `site.legal.${key}`);
 
@@ -72,10 +76,10 @@ export function ImpressumPage() {
         <PageContainer size="reading">
           <header className="doc-head" lang={lang}>
             <div className="lang-switch" role="group" aria-label="Language / Sprache">
-              <button type="button" lang="en" aria-pressed={lang === "en"} onClick={() => setLang("en")}>
-                English
+              <button type="button" lang={own} aria-pressed={!german} onClick={() => setGerman(false)}>
+                {own === "fr" ? "Français" : "English"}
               </button>
-              <button type="button" lang="de" aria-pressed={lang === "de"} onClick={() => setLang("de")}>
+              <button type="button" lang="de" aria-pressed={german} onClick={() => setGerman(true)}>
                 Deutsch
               </button>
             </div>
