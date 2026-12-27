@@ -26,13 +26,13 @@ import { useLiveOnly } from "@/features/masterdata/service-types-live";
 import { ServiceTypesLiveNote } from "@/features/masterdata/service-types-live-note";
 import { num } from "@/lib/format";
 import { localName, tr, tv } from "@/lib/i18n";
-import { listDictRefs } from "@/lib/masterdata-api";
+import { listDictRefs, type DictRef } from "@/lib/masterdata-api";
 import { useMilestoneOwners } from "@/lib/milestone-owners";
 import * as api from "@/lib/operations-api";
 import { useCan } from "@/lib/route-access";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { StageForm } from "./milestone-stage-form";
-import { daysOf, partOf, proofName, shareBeside, stageCode, stageName } from "./milestone-words";
+import { daysOf, partOf, proofName, shareBeside, stageCode, stageName, startsItsPart } from "./milestone-words";
 
 type Stage = api.MilestoneStage;
 
@@ -40,6 +40,12 @@ type Stage = api.MilestoneStage;
 const MOST_STAGES = 15;
 
 const nameOf = (s: api.ServiceType) => localName(s.name_en, s.name_fr) || s.key;
+
+/** A document by the name this company gave it, also once it is switched off. */
+const paperName = (papers: DictRef[], code: string) => {
+  const paper = papers.find((d) => d.code === code);
+  return localName(paper?.name_en, paper?.name_fr) || proofName(code);
+};
 
 /** What is sent of a stage. Its days are not: they follow from the shares. */
 const SENT = [
@@ -58,6 +64,7 @@ export function ServiceStages({ service, onChanged }: { service: api.ServiceType
   const every = useResource(() => api.listServiceStages(), []);
   const shipped = useResource(() => api.milestoneSystemDefault(id), [id]);
   const owners = useMilestoneOwners();
+  const refs = useResource(() => listDictRefs("DOCUMENT_TYPE", true), []);
   const toast = useToast();
   const [confirm, confirmDialog] = useConfirm();
   const [open, setOpen] = React.useState<{ title: string; stage: Stage | null; at: number; beside?: Stage } | null>(null);
@@ -71,6 +78,7 @@ export function ServiceStages({ service, onChanged }: { service: api.ServiceType
   const lists = every.data || [];
   const stages = lists.find((l) => l.service_type_id === id)?.stages || [];
   const parts = [...new Set(stages.map(partOf))];
+  const papers = refs.data || [];
   const original = shipped.data || [];
 
   async function save(next: Stage[]) {
@@ -166,8 +174,8 @@ export function ServiceStages({ service, onChanged }: { service: api.ServiceType
           const days = daysOf(service, stages, s);
           const facts = [
             s.is_target_lock && tr("The date promised to the client"),
-            s.is_anchor && tr("The goods arrive"),
-            s.required_evidence_doc_type && tv("Document expected: {{document}}", { document: proofName(s.required_evidence_doc_type) }),
+            s.is_anchor && (startsItsPart(stages, s) ? tr("This part of the work starts here") : tr("The days to the delivery are counted from here")),
+            s.required_evidence_doc_type && tv("Document expected: {{document}}", { document: paperName(papers, s.required_evidence_doc_type) }),
             s.auto_advance_on_event && tv("Completed by itself: {{event}}", { event: stageEventLabel(s.auto_advance_on_event) }),
             s.is_optional && tr("Optional"),
             s.cadence && api.cadenceLabel(s.cadence),
@@ -224,7 +232,7 @@ export function ServiceStages({ service, onChanged }: { service: api.ServiceType
         })}
       </ol>
 
-      {open && <ServiceStageDialog {...open} stages={stages} onSave={save} onClose={() => setOpen(null)} />}
+      {open && <ServiceStageDialog {...open} stages={stages} papers={papers} onSave={save} onClose={() => setOpen(null)} />}
       <MilestoneOwnersDialog open={ownersOpen} onClose={() => setOwnersOpen(false)} onChanged={owners.reload} />
       {confirmDialog}
     </div>
@@ -275,6 +283,7 @@ function ServiceStageDialog({
   at,
   beside,
   stages,
+  papers,
   onSave,
   onClose,
 }: {
@@ -285,6 +294,7 @@ function ServiceStageDialog({
   /** The one it is added beside: it is in the same part of the work. */
   beside?: Stage;
   stages: Stage[];
+  papers: DictRef[];
   onSave: (next: Stage[]) => Promise<void>;
   onClose: () => void;
 }) {
@@ -314,7 +324,7 @@ function ServiceStageDialog({
       }}
       others={partOf(rules) === "STEADY" ? 0 : sharing}
       saveLabel={stage ? tr("Save Changes") : tr("Add Stage")}
-      extra={<StageRules rules={rules} stages={stages} set={set} />}
+      extra={<StageRules rules={rules} stages={stages} papers={papers} set={set} />}
       extraDirty={rules !== start && !same([rules], [start])}
       act={({ fr, en, owner, share, visible }) => {
         const next: Stage = {
@@ -338,13 +348,13 @@ function ServiceStageDialog({
 }
 
 /** What few stages need: its document, what completes it, and its part in the plan. */
-function StageRules({ rules, stages, set }: { rules: Stage; stages: Stage[]; set: (patch: Partial<Stage>) => void }) {
-  const refs = useResource(() => listDictRefs("DOCUMENT_TYPE"), []);
-  const papers = (refs.data || []).filter((d) => d.is_active !== false);
+function StageRules({ rules, stages, papers, set }: { rules: Stage; stages: Stage[]; papers: DictRef[]; set: (patch: Partial<Stage>) => void }) {
+  const offered = papers.filter((d) => d.is_active !== false);
   const paper = rules.required_evidence_doc_type || "";
   const event = rules.auto_advance_on_event || "";
   const holds = stages.find((s) => s.code === rules.code)?.is_target_lock;
   const inParts = stages.some((s) => partOf(s) !== "MAIN");
+  const opens = startsItsPart(stages, rules);
   return (
     <details className="rounded-md border border-border">
       <summary className="cursor-pointer px-3 py-2 text-sm font-medium text-foreground">{tr("More Rules")}</summary>
@@ -353,8 +363,8 @@ function StageRules({ rules, stages, set }: { rules: Stage; stages: Stage[]; set
           <Select value={paper} onChange={(e) => set({ required_evidence_doc_type: e.target.value || null })}>
             <option value="">{tr("None")}</option>
             {/* One the company has switched off since is still said by its name. */}
-            {paper && !papers.some((d) => d.code === paper) && <option value={paper}>{proofName(paper)}</option>}
-            {papers.map((d) => (
+            {paper && !offered.some((d) => d.code === paper) && <option value={paper}>{paperName(papers, paper)}</option>}
+            {offered.map((d) => (
               <option key={d.code} value={d.code}>
                 {localName(d.name_en, d.name_fr) || d.code}
               </option>
@@ -414,8 +424,16 @@ function StageRules({ rules, stages, set }: { rules: Stage; stages: Stage[]; set
             </InfoHint>
           </div>
           <div className="flex items-center gap-1">
-            <Checkbox checked={!!rules.is_anchor} onCheckedChange={(v) => set({ is_anchor: v })} label={tr("The goods arrive at this stage")} />
-            <InfoHint label={tr("About the arrival")}>{tr("The time the goods spend at the port or the airport is counted from it.")}</InfoHint>
+            <Checkbox
+              checked={!!rules.is_anchor}
+              onCheckedChange={(v) => set({ is_anchor: v })}
+              label={opens ? tr("This part of the work starts with this stage") : tr("Count the days to the delivery from this stage")}
+            />
+            <InfoHint label={opens ? tr("About the start of a part") : tr("About this count")}>
+              {opens
+                ? tr("This part waits until its work begins: its stages have no date before. Goods leave the warehouse once their release order is received, for example.")
+                : tr("The average from arrival to delivery on the dashboard starts on the day this stage is done. No date of a file changes.")}
+            </InfoHint>
           </div>
           <Checkbox checked={!!rules.is_optional} onCheckedChange={(v) => set({ is_optional: v })} label={tr("Optional: a file can be completed without it")} />
         </div>

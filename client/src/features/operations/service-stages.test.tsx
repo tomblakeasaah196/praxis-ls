@@ -57,7 +57,11 @@ function show(ui = <ServiceStages service={SEA} />, { lists = LISTS, shipped = S
         "/milestones/system-default/s-sea": shipped,
         "/milestones/system-default/s-new": [],
         "/service-types": [SEA, NEW],
-        "/financial-dictionary/refs": [{ dict_ref_id: "r-1", code: "POD", name_en: "Proof of Delivery", name_fr: "Preuve de livraison", is_active: true }],
+        "/financial-dictionary/refs": [
+          { ref_id: "r-1", code: "POD", name_en: "Proof of Delivery", name_fr: "Preuve de livraison", is_active: true },
+          { ref_id: "r-2", code: "MAWB", name_en: "Air Waybill", name_fr: "LTA", is_active: true },
+          { ref_id: "r-3", code: "OLD_PAPER", name_en: "Exit Note", name_fr: "Bon de sortie", is_active: false },
+        ],
       },
     },
   );
@@ -77,9 +81,53 @@ describe("reading a service's stages", () => {
     expect(delivery).toHaveTextContent("40 %");
     expect(delivery).toHaveTextContent("≈ 10 days");
     expect(delivery).toHaveTextContent("The date promised to the client");
-    expect(delivery).toHaveTextContent("Document expected:");
+    await waitFor(() => expect(delivery).toHaveTextContent("Document expected: Proof of Delivery"));
     expect(screen.getByText("25 working days, shared by 3 stages")).toBeInTheDocument();
-    expect(await row("Vessel arrived")).toHaveTextContent("The goods arrive");
+    expect(await row("Vessel arrived")).toHaveTextContent("The days to the delivery are counted from here");
+  });
+
+  it("a document has the name the company gave it, also one it has switched off", async () => {
+    const lists = [{ ...LISTS[0], stages: [
+      stage("DEPARTED", "Flight departed", 50, { is_target_lock: true, required_evidence_doc_type: "MAWB" }),
+      stage("OUT", "Goods out", 50, { required_evidence_doc_type: "OLD_PAPER" }),
+    ] }];
+    const view = show(undefined, { lists });
+    await waitFor(async () => expect(await row("Flight departed")).toHaveTextContent("Document expected: Air Waybill"));
+    expect(await row("Goods out")).toHaveTextContent("Document expected: Exit Note");
+    await userEvent.click(within(await row("Goods out")).getByRole("button", { name: "Edit Goods out" }));
+    const box = await screen.findByRole("dialog", { name: "Edit Goods out" });
+    await userEvent.click(within(box).getByText("More Rules"));
+    expect(optionsOf(within(box).getByLabelText(/^Required Document/))).toEqual(["None", "Exit Note", "Proof of Delivery", "Air Waybill"]);
+    view.unmount();
+    await i18n.changeLanguage("fr");
+    show(undefined, { lists });
+    await waitFor(async () => expect(await row("Flight departed (fr)")).toHaveTextContent("Document attendu : LTA"));
+  });
+
+  it("the mark says what it does: it starts a later part, and only counts days in the first", async () => {
+    show(undefined, { lists: [{ ...LISTS[0], stages: [
+      stage("COUNT", "Stock count", 0, { chain_segment: "STEADY" }),
+      stage("GATE_IN", "Goods received", 100, { chain_segment: "INBOUND", is_anchor: true, is_target_lock: true }),
+      stage("RELEASE", "Release order received", 50, { chain_segment: "OUTBOUND", is_anchor: true }),
+      stage("GATE_OUT", "Goods out", 50, { chain_segment: "OUTBOUND", is_target_lock: true }),
+    ] }] });
+    const starts = "This part of the work starts here";
+    expect(await row("Release order received")).toHaveTextContent(starts);
+    const received = await row("Goods received");
+    expect(received).not.toHaveTextContent(starts);
+    expect(received).toHaveTextContent("The days to the delivery are counted from here");
+
+    const rulesOf = async (name: string) => {
+      await userEvent.click(within(await row(name)).getByRole("button", { name: `Edit ${name}` }));
+      const box = await screen.findByRole("dialog", { name: `Edit ${name}` });
+      await userEvent.click(within(box).getByText("More Rules"));
+      return within(box);
+    };
+    const later = await rulesOf("Release order received");
+    expect(later.getByRole("checkbox", { name: "This part of the work starts with this stage" })).toBeChecked();
+    await userEvent.click(later.getByRole("button", { name: "Cancel" }));
+    const first = await rulesOf("Goods received");
+    expect(first.getByRole("checkbox", { name: "Count the days to the delivery from this stage" })).toBeChecked();
   });
 
   it("says the days honestly: none without a usual duration, none for work that repeats", () => {
