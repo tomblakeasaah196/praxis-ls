@@ -126,7 +126,10 @@ d("a quotation is approved, numbered and signed in one move (real Postgres)", ()
     // Sent, it is locked like any signed paper.
     await expect(quotations.updateDraft(c, { id, patch: { notes: "x" }, actor: person.sales })).rejects.toMatchObject({ code: "LOCKED" });
 
-    const { html } = await templates.documentSheet(c, { docType: "QUOTATION", recordId: id, origin: "https://example.test", language: "en", env: "live" });
+    // What goes out is the signed file; what that file was made from names who signed.
+    const sheet = { docType: "QUOTATION", recordId: id, origin: "https://example.test", language: "en", env: "live" };
+    expect((await templates.documentSheet(c, sheet)).pdf).toBeTruthy();
+    const { html } = await templates.drawSheet(c, sheet);
     const printed = html.toLowerCase();
     expect([first.doc_number, `Boss ${tag}`, "General Manager"].filter((t) => !printed.includes(t.toLowerCase()))).toEqual([]);
   });
