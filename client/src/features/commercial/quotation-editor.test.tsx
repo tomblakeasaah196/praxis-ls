@@ -83,6 +83,7 @@ import { LeadRecordView } from "@/features/sales/lead-360";
 
 const ID = "0f0e0d0c-0b0a-4908-8706-050403020100";
 const NEXT = "1f0e0d0c-0b0a-4908-8706-050403020101";
+const SALES = "2f0e0d0c-0b0a-4908-8706-050403020102";
 
 function quotation(over: Record<string, unknown> = {}) {
   return {
@@ -156,6 +157,11 @@ function editorAt(q: Record<string, unknown>, more: Record<string, unknown> = {}
     [`/quotations/${ID}/preview`]: { html: "<p>Preview</p>", language: "EN" },
     [`/quotations/${ID}`]: q,
     "/leads/l1": { lead_id: "l1", email: "buyer@cimencam.cm" },
+    [`/quotations/${ID}/send-defaults`]: {
+      contacts: [{ name: "Buyer", email: "buyer@cimencam.cm" }],
+      from: { mailboxes: [{ id: SALES, address: "sales@company.example" }], company: "support@company.example", selected: SALES },
+      conversation: { suggested: null },
+    },
   };
   return renderScreen(
     <Shell view={view} rights={rights}>
@@ -729,14 +735,17 @@ describe("actions on a quotation", () => {
       mail: { delivered: true, suppressed: false, reason: null, attached: true, to: "buyer@cimencam.cm", cc: [] },
     };
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
-    const dialog = await screen.findByRole("dialog");
+    await screen.findByRole("textbox", { name: /^To/ });
+    const dialog = screen.getByRole("dialog");
     await waitFor(() => expect((within(dialog).getByLabelText(/^To/) as HTMLInputElement).value).toBe("buyer@cimencam.cm"));
+    // MAIL-2: a new quotation leaves from sales, unless the sender says otherwise.
+    expect(within(dialog).getByRole("combobox", { name: "From" })).toHaveTextContent("sales@company.example");
     fireEvent.change(within(dialog).getByLabelText(/^Cc/), { target: { value: "ops@cimencam.cm" } });
     fireEvent.change(within(dialog).getByLabelText(/^Message/), { target: { value: "As discussed." } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Send Quotation" }));
     await waitFor(() => expect(writes("/send")).toHaveLength(1));
     const body = writes("/send")[0].body as Record<string, unknown>;
-    expect(body).toMatchObject({ to: "buyer@cimencam.cm", cc: ["ops@cimencam.cm"], message: "As discussed.", language: "EN", follow_up: true });
+    expect(body).toMatchObject({ from_connection_id: SALES, to: "buyer@cimencam.cm", cc: ["ops@cimencam.cm"], message: "As discussed.", language: "EN", follow_up: true });
     expect(body.output).toBeUndefined();
     expect(String(body.subject)).toContain("QT-2026-001");
     expect(String(body.subject)).toContain("Cimencam");
@@ -791,7 +800,8 @@ describe("actions on a quotation", () => {
       mail: { delivered: false, suppressed: true, reason: "TEST does not send emails or client links.", attached: true, to: "buyer@cimencam.cm", cc: [] },
     };
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
-    const dialog = await screen.findByRole("dialog");
+    await screen.findByRole("textbox", { name: /^To/ });
+    const dialog = screen.getByRole("dialog");
     await waitFor(() => expect((within(dialog).getByLabelText(/^To/) as HTMLInputElement).value).toBe("buyer@cimencam.cm"));
     fireEvent.click(within(dialog).getByRole("button", { name: "Send Quotation" }));
     expect(await screen.findByText("TEST does not send emails or client links.")).toBeInTheDocument();

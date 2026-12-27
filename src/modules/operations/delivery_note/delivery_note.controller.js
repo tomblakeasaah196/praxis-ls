@@ -97,10 +97,10 @@ module.exports = {
     res.json({ data: await req.tenantDb((c) => sending.defaults(c, { id: req.params.id, ...how })) });
   }),
 
-  /** The conversations with the client it can be sent in: the latest, or what `q` finds. */
+  /** The conversations of a `mailbox` it can be sent in: the client's latest, or what `q` finds. */
   conversations: asyncHandler(async (req, res) => {
     const how = await sendContext(req);
-    res.json({ data: await req.tenantDb((c) => sending.conversations(c, { id: req.params.id, q: req.query.q, ...how })) });
+    res.json({ data: await req.tenantDb((c) => sending.conversations(c, { id: req.params.id, q: req.query.q, mailbox: req.query.mailbox || null, ...how })) });
   }),
 
   send: asyncHandler(async (req, res) => {

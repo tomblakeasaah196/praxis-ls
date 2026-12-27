@@ -4,6 +4,7 @@
  */
 import type { FilePaperSendInput } from "@shared";
 import type { MailConversation } from "@/components/conversation-picker";
+import type { FromChoices } from "@/components/mail/use-email-sender";
 import type { ApprovalState } from "./approval-state";
 import { tenant, tenantWithProgress } from "./api-client";
 import { langParam, tr, trc } from "./i18n";
@@ -166,6 +167,8 @@ export type PaperSendDefaults = {
   subject: Record<PaperLanguage, string>;
   /** Null for a paper that is signed on the spot, such as a delivery note. */
   sign_online: { available: boolean; reason: "SETTLED" | "OFF" | "NOT_ALLOWED" | "UNDER_WAY" | null } | null;
+  /** The addresses this person may send from, and the one the window opens on. */
+  from: FromChoices;
   /** Null for a sender with no mailbox to answer from. `suggested` is the one about this very file. */
   conversation: { suggested: MailConversation | null } | null;
 };

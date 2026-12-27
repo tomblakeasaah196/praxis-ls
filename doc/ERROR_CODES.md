@@ -264,6 +264,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CONTRACT_START_TOO_FAR` | 422 | — |
 | `CONTRACT_STATUS_BY_STEP` | — | — |
 | `CONTRACT_TEXT_FROZEN` | 422 | — |
+| `CONVERSATION_ELSEWHERE` | 422 | — |
 | `CONVERSATION_GONE` | — | — |
 | `COPY_EMAILS_GONE` | 409 | — |
 | `COPY_EMAIL_NOT_IN_CONVERSATION` | 422 | — |

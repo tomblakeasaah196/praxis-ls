@@ -10,6 +10,7 @@ const { canSeeFinancials } = require("../../master/_shared/confidential");
 const { isMasked } = require("../../../shared/rbac/field-mask");
 const { margins } = require("./quotation.margins");
 const { page } = require("../../../shared/db/query-helpers");
+const { sendContext } = require("../../operations/_shared/paper-request");
 const { sendPdf } = require("../../../shared/http/send-pdf");
 const actor = (req) => req.user || { user_id: null };
 /** The host a link falls back to when the tenant has no public site on file. */
@@ -69,9 +70,22 @@ module.exports = {
 
   /* ── one document (lean revamp, PR 4) ─────────────────────────────────── */
 
-  send: asyncHandler(async (req, res) => res.json({
-    data: await req.tenantDb((c) => sending.send(c, { id: req.params.id, input: req.body, actor: actor(req), origin: originOf(req), env: envOf(req) })),
-  })),
+  /** What the Send window opens on: the From list, the company's people and the conversation of its file. */
+  sendDefaults: asyncHandler(async (req, res) => {
+    const { mail } = await sendContext(req);
+    res.json({ data: await req.tenantDb((c) => sending.defaults(c, { id: req.params.id, actor: actor(req), mail })) });
+  }),
+  /** The conversations of a `mailbox` it can be sent in: the company's latest, or what `q` finds. */
+  conversations: asyncHandler(async (req, res) => {
+    const { mail } = await sendContext(req);
+    res.json({ data: await req.tenantDb((c) => sending.conversations(c, { id: req.params.id, q: req.query.q, mailbox: req.query.mailbox || null, actor: actor(req), mail })) });
+  }),
+  send: asyncHandler(async (req, res) => {
+    const { mail, slug } = await sendContext(req);
+    res.json({
+      data: await req.tenantDb((c) => sending.send(c, { id: req.params.id, input: req.body, actor: actor(req), origin: originOf(req), env: envOf(req), mail, slug })),
+    });
+  }),
   share: asyncHandler(async (req, res) => res.json({
     data: await req.tenantDb((c) => sending.share(c, { id: req.params.id, expiresOn: req.body.expires_on || null, actor: actor(req), origin: originOf(req) })),
   })),
