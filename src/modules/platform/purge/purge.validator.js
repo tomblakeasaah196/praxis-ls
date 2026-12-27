@@ -46,8 +46,9 @@ const ITEM = z.object({ type: ITEM_TYPE, id: z.string().uuid(), exclude: KEYS, i
 
 /**
  * One record (type and id), or several (items, PRG-07), never both. `mail` is
- * the request's choice for a party's emails: delete them too (the default) or
- * keep them, unlinked.
+ * the request's choice for the emails: delete them too, or keep them, unlinked.
+ * Unsaid, a client's, supplier's or lead's are deleted with it and anything
+ * else's are kept (plan.js, defaultMail).
  */
 const selection = {
   type: TYPE.optional(),
@@ -56,7 +57,7 @@ const selection = {
   include: KEYS,
   handover: HANDOVER,
   items: z.array(ITEM).min(1).max(50).optional(),
-  mail: z.enum(["delete", "unlink"]).default("delete"),
+  mail: z.enum(["delete", "unlink"]).optional(),
 };
 
 function oneOrSeveral(v, ctx) {

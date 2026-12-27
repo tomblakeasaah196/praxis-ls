@@ -333,7 +333,7 @@ function RunModal({ r, onClose, onDone }: { r: Req; onClose: () => void; onDone:
         {warned && (
           <label className="row" style={{ gap: 8, alignItems: "flex-start" }}>
             <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />
-            <span>The client already received some of these documents. Delete them anyway.</span>
+            <span>Some of these documents were already sent, received or signed. Delete them anyway.</span>
           </label>
         )}
         {err && <Callout tone="bad">{err}</Callout>}

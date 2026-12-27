@@ -41,6 +41,24 @@ function dateFilter(col, q, params) {
   return out;
 }
 
+async function idsOf(c, sql, id) {
+  const { rows } = await c.query(sql, [id]);
+  return rows.map((r) => r.id);
+}
+
+/** A paper that is only ever part of another record: named, and followed to its own children. */
+function paper(table, pk, label, describe, children) {
+  return {
+    hidden: true,
+    table,
+    pk,
+    label,
+    describe: (r) => ({ number: r.doc_number, status: r.status, date: r.created_at, amount: r.total_ttc, currency: r.currency, ...(describe ? describe(r) : {}) }),
+    children: children || (async () => []),
+    related: async () => [],
+  };
+}
+
 const TYPES = {
   /**
    * The root of a person who has no sign-in (person.js). Never offered to the
@@ -106,12 +124,37 @@ const TYPES = {
         [row.dossier_id],
       );
       for (const r of inv.rows) out.push({ type: "invoice", id: r.invoice_id });
+      // Every other paper made for this file (owner's answer of 26/12/2026:
+      // "ticked, I can untick"). One that money already left on refuses the
+      // purge by name (rules.js), and unticking it lets the rest go.
+      const more = [
+        ["transit_order", "transit_order_id"], ["delivery_note", "delivery_note_id"], ["purchase_order", "po_id"],
+        ["supplier_invoice", "supplier_invoice_id"], ["cash_request", "cash_request_id"],
+      ];
+      for (const [table, pk] of more) {
+        const { rows } = await c.query(`SELECT ${pk} AS id FROM ${table} WHERE dossier_id = $1 ORDER BY created_at`, [row.dossier_id]);
+        for (const r of rows) out.push({ type: table, id: r.id });
+      }
       return out;
     },
     async related() {
       return [];
     },
   },
+
+  // The papers of an operation file that go with it. `hidden`: not a record a
+  // purge can start from yet.
+  transit_order: paper("transit_order", "transit_order_id", "Transit Order", (r) => ({ number: r.ot_number })),
+  delivery_note: paper("delivery_note", "delivery_note_id", "Delivery Note"),
+  purchase_order: paper("purchase_order", "po_id", "Purchase Order", null, async (c, row) => [
+    ...(await idsOf(c, "SELECT grn_id AS id FROM goods_received_note WHERE po_id = $1 ORDER BY created_at", row.po_id)).map((id) => ({ type: "goods_received_note", id })),
+    ...(await idsOf(c, "SELECT supplier_invoice_id AS id FROM supplier_invoice WHERE po_id = $1 ORDER BY created_at", row.po_id)).map((id) => ({ type: "supplier_invoice", id })),
+  ]),
+  goods_received_note: paper("goods_received_note", "grn_id", "Goods Received Note"),
+  supplier_invoice: paper("supplier_invoice", "supplier_invoice_id", "Supplier Invoice", null, async (c, row) =>
+    (await idsOf(c, "SELECT cash_request_id AS id FROM cash_request WHERE source_kind = 'SUPPLIER_INVOICE' AND source_id = $1 ORDER BY created_at", row.supplier_invoice_id))
+      .map((id) => ({ type: "cash_request", id }))),
+  cash_request: paper("cash_request", "cash_request_id", "Payment Request", (r) => ({ number: r.doc_number, amount: r.amount, currency: r.currency })),
 
   costing: {
     table: "costing",
@@ -188,8 +231,8 @@ const TYPES = {
 
   /**
    * Test parties (PRG-07). A party purge takes everything that hangs off the
-   * party: its contacts, aliases, domains and portal access (the walk and
-   * LOOSE in plan.js), its Library documents, and its leads, quotations,
+   * party: its contacts, aliases, domains and portal access (the walk, the
+   * traces and LOOSE in plan.js), its Library documents, and its leads, quotations,
    * operation files, meetings and quote requests with what hangs off each.
    * `party` switches plan.js to the party rules: the links in PARTY_OWNED go
    * with it, and posted accounting, an issued invoice or a payment refuses it.

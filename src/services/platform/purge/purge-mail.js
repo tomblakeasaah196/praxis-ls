@@ -33,7 +33,8 @@ const CATEGORY_WORDS = {
 const NAMED = new Set([
   "dossier", "costing", "quotation", "invoice", "journal_entry", "journal_line", "document_vault",
   "client_master", "supplier_master", "lead", "client_contact", "supplier_contact", "email_thread",
-  "email_message", "meeting", "quote_request",
+  "email_message", "meeting", "quote_request", "transit_order", "delivery_note", "purchase_order",
+  "goods_received_note", "supplier_invoice", "cash_request", "hr_contract", "document_signature",
 ]);
 
 /** "3 quotations, 2 invoices and credit notes, 14 more records". */
@@ -48,6 +49,9 @@ function countsText(counts) {
   if (other) named.push(`${other} more record${other === 1 ? "" : "s"}`);
   return named.join(", ") || "nothing";
 }
+
+/** Papers somebody outside holds: a client's, or a supplier's. */
+const ALREADY_OUT = "Already Sent, Received or Signed";
 
 function nodeItems(plan, limit = 12) {
   const docs = plan.nodes.filter((n) => n.phase === "doc" && (n.via === "root" || n.via === "child" || n.via === "related"));
@@ -69,15 +73,16 @@ function personItems(plan) {
 const plural = (k, one, many) => `${k} ${k === 1 ? one : many}`;
 
 /**
- * What happens to the emails of a party purge (PRG-07), in one sentence: the
- * request's choice, stated in the CEO's approval email and the console.
+ * What happens to the emails, in one sentence: the request's choice, stated in
+ * the CEO's approval email, on the approval page and in the receipt.
  */
-function mailSentence(m) {
-  if (!m || !m.threads) return "None of these records has emails linked to it.";
+function mailSentence(m, several = true) {
+  if (!m || !m.threads) return several ? "None of these records has emails linked to it." : "No email is linked to it.";
+  const whose = several ? "Their" : "Its";
   const what = `${plural(m.threads, "email conversation", "email conversations")} (${plural(m.messages, "email", "emails")}, ${plural(m.attachments, "attachment", "attachments")})`;
   return m.choice === "unlink"
-    ? `Their emails are kept: ${what} stay in the mailbox, no longer linked to anything deleted.`
-    : `Their emails are deleted too: ${what}.`;
+    ? `${whose} emails are kept: ${what} stay in the mailbox, no longer linked to anything deleted.`
+    : `${whose} emails are deleted too: ${what}.`;
 }
 
 /** One line per record of a request of several: the record, then what goes with it. */
@@ -96,7 +101,7 @@ function batchApprovalRequest({ request, tenant, plan, link, consoleUrl }) {
   const freed = plan.numbers.filter((x) => x.outcome === "freed").map((x) => `${x.number} becomes free and is reused by the next document.`);
   const gaps = plan.numbers.filter((x) => x.outcome === "gap").map((x) => `${x.number} stays unused; the gap is recorded.`);
   if (freed.length || gaps.length) sections.push({ title: "Numbers", items: [...freed, ...gaps] });
-  if (plan.warnings.length) sections.push({ title: "Already With Your Client", items: plan.warnings.map((w) => w.message) });
+  if (plan.warnings.length) sections.push({ title: ALREADY_OUT, items: plan.warnings.map((w) => w.message) });
   return alertMail.render({
     tone: "urgent",
     label: "Your Approval",
@@ -136,10 +141,12 @@ function approvalRequest({ request, tenant, plan, link, consoleUrl }) {
   if (plan.journal.length) {
     sections.push({ title: "Accounting", items: [`${plan.journal.length} journal ${plan.journal.length === 1 ? "entry" : "entries"} posted by these documents, removed with them.`] });
   }
+  // A request made before 26/12/2026 has no choice for its emails.
+  if (plan.mail) sections.push({ title: "Emails", items: [mailSentence(plan.mail, false)] });
   const freed = plan.numbers.filter((n) => n.outcome === "freed").map((n) => `${n.number} becomes free and is reused by the next document.`);
   const gaps = plan.numbers.filter((n) => n.outcome === "gap").map((n) => `${n.number} stays unused; the gap is recorded.`);
   if (freed.length || gaps.length) sections.push({ title: "Numbers", items: [...freed, ...gaps] });
-  if (plan.warnings.length) sections.push({ title: "Already With Your Client", items: plan.warnings.map((w) => w.message) });
+  if (plan.warnings.length) sections.push({ title: ALREADY_OUT, items: plan.warnings.map((w) => w.message) });
   return alertMail.render({
     tone: "urgent",
     label: "Your Approval",
@@ -210,7 +217,7 @@ function receipt({ request, tenant, result, quarantineUntil, consoleUrl }) {
   const sections = [person
     ? { title: "What Happened", items: personItems(request.plan || {}) }
     : { title: "What Was Deleted", items: several ? batchItems(request.plan) : [countsText(result.counts)] }];
-  if (several) sections.push({ title: "Emails", items: [mailSentence(request.plan.mail)] });
+  if (!person && request.plan && request.plan.mail) sections.push({ title: "Emails", items: [mailSentence(request.plan.mail, !!several)] });
   if (result.journal.length) sections.push({ title: "Accounting", items: [`${result.journal.length} journal ${result.journal.length === 1 ? "entry" : "entries"} removed.`] });
   if (freed.length || gaps.length) sections.push({ title: "Numbers", items: [...freed, ...gaps] });
   return alertMail.render({

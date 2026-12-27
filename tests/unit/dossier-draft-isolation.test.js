@@ -47,9 +47,9 @@ const ALLOW_BASE_TABLE = {
     "good, and a half-finished draft file is exactly the kind of thing a tenant " +
     "asks to have removed; hiding drafts would make them unpurgeable. Never " +
     "shown to a tenant.",
-  "services/platform/purge/plan.js":
-    "The purge impact tree (PRG-01): the file of ONE known costing or quotation, " +
-    "by dossier_id, so its other documents can be offered. A draft's are too.",
+  "services/platform/purge/numbers.js":
+    "The purge's numbers (PRG-02): the company of ONE known costing's file, by " +
+    "dossier_id, so its number is handed back to that company's series.",
   "modules/security/numbering_setting/numbering_setting.renumber.js":
     "Renumbering client codes (NUM-02) keeps a code that an issued costing " +
     "already prints. It joins that costing to its file to know the client; a " +
