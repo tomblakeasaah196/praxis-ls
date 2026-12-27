@@ -126,6 +126,8 @@ d("the price typed for a family (real Postgres)", () => {
     jest.spyOn(at("vault/document_signature/signing-proof.service"), "settle")
       .mockResolvedValue({ assurance: "AES_PASSKEY", otpChallengeId: null, passkeyCredentialId: "integration-test" });
     await raw.query("UPDATE workflow SET is_active = false");
+    // Our signature on it has its own suite (quotation-to-signed.test.js).
+    await raw.query("UPDATE feature_state SET state = 'off' WHERE feature_key = 'signatures'");
     const code = async (name) => (await one(
       "SELECT tc.tax_code_id FROM tax_code tc JOIN tax_jurisdiction j USING (jurisdiction_id) WHERE j.country_code = 'CM' AND tc.code = $1 AND tc.effective_to IS NULL", [name],
     )).tax_code_id;

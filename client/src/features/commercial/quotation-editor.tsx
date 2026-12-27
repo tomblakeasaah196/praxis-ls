@@ -13,8 +13,9 @@
  *
  * Approval (owner, 17/12/2026): a draft is sent for approval on the Quotation
  * chain (Approvals > Chains, the CEO first). While it waits it is locked;
- * Withdraw unlocks it. Only an approved draft is sent; a change after approval
- * sends it back for approval. A sent quotation is revised into a new version.
+ * Withdraw unlocks it. Approving it numbers it and signs it for us (QUO-7,
+ * 27/12/2026). Only an approved draft is sent; a change after approval takes the
+ * approval and our signature off. A sent quotation is revised into a new version.
  *
  * Record Acceptance, Revise and Revoke are irreversible, so each goes through a
  * `useConfirm()` whose body says what it does.
@@ -73,7 +74,9 @@ import {
   type QuotationPatch,
 } from "@/lib/quotation-api";
 import { headingLabel, resolveHeading } from "@/lib/client-headings";
+import { SignatureSides } from "@/features/operations/paper-signatures";
 import { requestHref } from "@/features/sales/old-links";
+import { SignDocumentModal } from "@/features/vault/sign-document";
 import { ImportCostingDialog } from "./quotation-lines";
 import { QuotationRate } from "./quotation-rate";
 import { cleanLines, linesAtCost, partyName, toQLine, useCopy } from "./quotation-model";
@@ -83,7 +86,7 @@ import { importLines, type Sheet } from "./quotation-worksheet-model";
 import { LANGUAGE_OPTIONS, approvalLabel, approvalTone, statusLabel, statusTone } from "./quotation-words";
 
 type Lang = "EN" | "FR";
-type DialogKind = null | "send" | "decline" | "views" | "import";
+type DialogKind = null | "send" | "sign" | "decline" | "views" | "import";
 type Tab = "worksheet" | "margin" | "preview";
 
 /** A long quotation is document-sized; the shared cap would drop its rescue copy. */
@@ -114,6 +117,8 @@ function QuotationEditor({ id }: { id: string }) {
   const navigate = useNavigate();
   const toast = useToast();
   const can = useCan("MOD-27");
+  // The signature engine is the Vault's: signing for the company is `approve` there.
+  const canSign = useCan("MOD-64");
   const mayMove = useCanMove("MOD-27", transitionActions.quotationTransition);
   const [confirm, confirmDialog] = useConfirm();
   const [prompt, promptDialog] = usePrompt();
@@ -396,6 +401,12 @@ function QuotationEditor({ id }: { id: string }) {
           {tr("Withdraw")}
         </Button>
       );
+    } else if (q.awaits_our_signature) {
+      primary = canSign("approve") ? (
+        <Button size="sm" disabled={toSave || busy} title={toSave ? tr("Save the worksheet first") : undefined} onClick={() => setDialog("sign")}>
+          {tr("Sign")}
+        </Button>
+      ) : null;
     } else if (approved && mayMove("SENT")) {
       primary = (
         <Button size="sm" disabled={toSave || busy} title={toSave ? tr("Save the worksheet first") : undefined} onClick={() => setDialog("send")}>
@@ -497,7 +508,16 @@ function QuotationEditor({ id }: { id: string }) {
           {q.approval_note || tr("The approver gave no reason.")}
         </Callout>
       ) : null}
-      {status === "DRAFT" && approved ? <Callout tone="ok" title={tr("Approved.")}>{tr("Send it to the client when you are ready.")}</Callout> : null}
+      {status === "DRAFT" && approved ? (
+        q.awaits_our_signature ? (
+          <Callout tone="warn" title={tr("Approved.")}>{tr("It waits for our signature before it can go to the client.")}</Callout>
+        ) : (
+          <Callout tone="ok" title={q.our_signature ? tr("Approved and signed.") : tr("Approved.")}>
+            {tr("Send it to the client when you are ready.")}{" "}
+            {q.our_signature ? tr("A change takes the approval and the signature off, and it is approved again.") : null}
+          </Callout>
+        )
+      ) : null}
       {status === "REJECTED" && q.decline_reason ? <Callout tone="warn" title={tr("Declined.")}>{q.decline_reason}</Callout> : null}
       {status === "ACCEPTED" && q.answered_by_name ? (
         <Callout tone="ok" title={tr("Accepted.")}>
@@ -506,6 +526,21 @@ function QuotationEditor({ id }: { id: string }) {
       ) : null}
     </>
   );
+
+  // Ours from the day it is approved, theirs from the day they answer: optional, an order or an email accepts it too.
+  const accepted = ["ACCEPTED", "CONVERTED"].includes(status);
+  const signatures =
+    q.our_signature || q.client_signature || q.awaits_our_signature ? (
+      <SignatureSides
+        ours={q.our_signature}
+        missing={q.awaits_our_signature ? tr("Not yet") : null}
+        client={
+          q.client_signature ? { who: q.client_signature.name, about: tv("Online, {{date}}", { date: dateFmt(q.client_signature.signed_at) }), done: true }
+          : accepted ? { who: q.answered_by_name || tr("Accepted"), about: q.answered_at ? dateFmt(q.answered_at) : null, done: true }
+          : { who: tr("Not yet"), about: null, done: false }
+        }
+      />
+    ) : null;
 
   const worksheet = (
     <div className="space-y-4">
@@ -676,6 +711,7 @@ function QuotationEditor({ id }: { id: string }) {
           />
         ) : null}
         {callouts}
+        {signatures}
       </div>
 
       <Tabs
@@ -700,6 +736,14 @@ function QuotationEditor({ id }: { id: string }) {
       />
 
       <SendDialog open={dialog === "send"} onClose={() => setDialog(null)} q={q} language={language} onSent={(r) => adopt(r.quotation)} />
+      <SignDocumentModal
+        open={dialog === "sign"}
+        entityRef={`quotation:${id}`}
+        docType="QUOTATION"
+        reasonCode="APPROVED"
+        onClose={() => setDialog(null)}
+        onSaved={() => void load()}
+      />
       <DeclineDialog
         open={dialog === "decline"}
         onClose={() => setDialog(null)}

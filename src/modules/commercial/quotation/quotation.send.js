@@ -212,6 +212,8 @@ async function send(client, { id, input, actor = {}, origin = null, env = "live"
     if (!firstSend && before.valid_until && rules.isoDay(before.valid_until) < today()) {
       throw new AppError("QUOTATION_EXPIRED", "This quotation is past its validity. Revise it to send a new offer.", 409);
     }
+    // Our signature covers who it is for, its dates and its rate: signed, it goes out again as it is.
+    const asItIs = firstSend || Boolean((await service().signature.read(client, id)).ours);
     let q = firstSend ? await service().issue(client, { before, entityId: input.entity_id || null, actor }) : before;
     // The subject names the quotation (E2E-25): a draft has no number until
     // this send gives it one, so the number joins the subject here.
@@ -223,9 +225,9 @@ async function send(client, { id, input, actor = {}, origin = null, env = "live"
       sent_cc: input.cc && input.cc.length ? input.cc : null,
       sent_subject: subject,
       // Sent again, it goes out as the records read today (`issue` did it the first time).
-      ...(firstSend ? {} : {
+      ...(firstSend ? {} : { sent_at: new Date(), sent_by: await resolveActorId(client, actor.user_id) }),
+      ...(asItIs ? {} : {
         valid_until: rules.lapsesOn(q.valid_until),
-        sent_at: new Date(), sent_by: await resolveActorId(client, actor.user_id),
         ...(await require("./quotation.document").asSent(client, q)), ...(await fixRate(client, q)),
       }),
     });

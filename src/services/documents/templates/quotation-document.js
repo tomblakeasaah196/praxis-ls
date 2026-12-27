@@ -48,7 +48,7 @@
  *
  * Invoices are in francs, so a quotation in euros or dollars says under its
  * total at which rate its invoice will be made (owner, 23/12/2026, E2E-74). A
- * draft says today's; the rate is fixed when it is sent.
+ * draft says today's; the rate is fixed when it is approved.
  *
  * ── ONE LANGUAGE PER SHEET ─────────────────────────────────────────────────
  *

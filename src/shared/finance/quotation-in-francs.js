@@ -1,9 +1,10 @@
 /**
- * A quotation in another currency: the rate it is sent with, and what its
+ * A quotation in another currency: the rate it is approved with, and what its
  * invoice bills (E2E-74).
  *
- * Invoices are in francs. The rate is fixed the day the quotation is first
- * sent, printed on it and used by its invoice, so the client pays what they
+ * Invoices are in francs. The rate is fixed the day the quotation is approved,
+ * because our signature covers it (QUO-7, 27/12/2026; before that, the day it
+ * was sent), printed on it and used by its invoice, so the client pays what they
  * accepted and the company carries any change in between (owner, 23/12/2026).
  *
  * ONE conversion for the invoice made from the quotation and for the check of
@@ -33,7 +34,7 @@ function rateOf(q) {
 }
 
 /**
- * The rate to keep with a quotation that goes out: today's, the first time.
+ * The rate to keep with a quotation that is approved: today's, the first time.
  * Sent again, it keeps the one its client already holds. A currency with no
  * rate cannot be promised in francs, so it is refused here, before it leaves.
  */

@@ -928,3 +928,43 @@ describe("old links open the editor", () => {
     expect(entityRoute.urlFor("proposal:p1")).toBe("/sales/proposals/p1");
   });
 });
+
+/* ═══════════════════════════ approved and signed (QUO-7) ═══════════════ */
+
+describe("our signature on it", () => {
+  const OURS = { name: "Ada Test", title: "General Manager", signed_at: "2026-12-26T10:00:00Z" };
+
+  test("approved and signed, it says who signed, what a change does, and offers Send", async () => {
+    editorAt(quotation({ approval_state: "APPROVED", our_signature: OURS, client_signature: null, awaits_our_signature: false }));
+    expect(await screen.findByText("Approved and signed.")).toBeInTheDocument();
+    expect(screen.getByText(/A change takes the approval and the signature off/)).toBeInTheDocument();
+    expect(screen.getByText("Ada Test")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Sign" })).toBeNull();
+  });
+
+  test("approved and not signed, the next step is to sign it, not to send it", async () => {
+    editorAt(quotation({ approval_state: "APPROVED", our_signature: null, client_signature: null, awaits_our_signature: true }));
+    expect(await screen.findByRole("button", { name: "Sign" })).toBeInTheDocument();
+    expect(screen.getByText("It waits for our signature before it can go to the client.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
+  });
+
+  test("somebody who may not sign for the company is not offered it", async () => {
+    editorAt(quotation({ approval_state: "APPROVED", awaits_our_signature: true }), {}, null, { "MOD-27": ["read", "edit", "approve"] });
+    expect(await screen.findByText("It waits for our signature before it can go to the client.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Sign" })).toBeNull();
+  });
+
+  test("accepted by an order or an email, the client's side says who accepted", async () => {
+    editorAt(quotation({ status: "ACCEPTED", our_signature: OURS, client_signature: null, answered_by_name: "Awa Client", answered_at: "2026-12-27T10:00:00Z" }));
+    await screen.findByText("Ada Test");
+    expect(screen.getAllByText(/Awa Client/).length).toBeGreaterThan(1);
+  });
+
+  test("a company that signs nothing in the app sees no signatures", async () => {
+    editorAt(quotation({ approval_state: "APPROVED", our_signature: null, client_signature: null, awaits_our_signature: false }));
+    expect(await screen.findByRole("button", { name: "Send" })).toBeInTheDocument();
+    expect(screen.queryByText("Signatures")).toBeNull();
+  });
+});

@@ -115,7 +115,7 @@ async function shipmentSource(client, q) {
   return { details: await requestPaper.shipment(client, await requestFacts.load(client, requestId)) };
 }
 
-/** The shipment it prices (BIL-14): what it kept when it was sent, else, on a draft, what is known today. */
+/** The shipment it prices (BIL-14): what it kept when it was approved, else, on a draft, what is known today. */
 async function shipment(client, q) {
   const snapshot = q.shipment_details_snapshot || null;
   if (snapshot || q.status !== "DRAFT") return (await fileFacts.forDocument(client, { snapshot })).shipment;

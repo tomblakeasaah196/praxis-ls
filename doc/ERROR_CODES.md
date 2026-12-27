@@ -890,11 +890,13 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `QUOTATION_AWAITING_APPROVAL` | 409, 422 | — |
 | `QUOTATION_CURRENCY` | — | — |
 | `QUOTATION_EXPIRED` | 409 | — |
+| `QUOTATION_LAPSED` | — | — |
 | `QUOTATION_MAIL_FAILED` | — | — |
 | `QUOTATION_NOT_ACCEPTED` | 409 | — |
 | `QUOTATION_NOT_APPROVED` | 422 | — |
 | `QUOTATION_NOT_AWAITING` | 409 | — |
 | `QUOTATION_NOT_ISSUED` | — | — |
+| `QUOTATION_NOT_SIGNED_BY_US` | — | — |
 | `QUOTATION_NO_CLIENT` | — | — |
 | `QUOTATION_NO_LINES` | 422 | — |
 | `QUOTATION_PARTY_MISMATCH` | 422 | — |
