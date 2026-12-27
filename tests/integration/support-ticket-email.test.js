@@ -49,7 +49,7 @@ d("an answer to a support ticket", () => {
   /** The ticket as the platform holds it, raised by this person. */
   const raisedBy = (who, status = "TRIAGED") => {
     const ticket = {
-      ticket_id: TICKET, tenant_id: "t-1", raised_by_email: who.email, kind: "BUG",
+      ticket_id: TICKET, tenant_id: "t-1", raised_by_email: who.email, raised_by_user_id: who.kept || null, kind: "BUG",
       title: "The invoice PDF is empty", body: "It opens on a blank page.", status, created_at: "2026-12-20T09:30:00.000Z",
     };
     mockPlatform.query = async (sql) => {
@@ -179,6 +179,19 @@ d("an answer to a support ticket", () => {
     await answer(people.asksNothing);
     expect(mockSent).toHaveLength(0);
     expect(mockPushed).toHaveLength(1);
+  });
+
+  test("an answer finds the person whose sign-in address changed since they asked (SUP-1)", async () => {
+    const { audit } = require("../../src/shared/events/emit");
+    const who = people.emailOn;
+    const now = { ...who, email: `moved.${who.email}` };
+    await c.query("UPDATE app_user SET email = $2 WHERE user_id = $1", [who.user_id, now.email]);
+    await audit(c, { action: "app_user.updated", moduleKey: "MOD-67", entityRef: `app_user:${who.user_id}`, before: { email: who.email }, after: { email: now.email } });
+    // A ticket from before knows the old address alone; one raised since keeps the account.
+    await answer(who);
+    expect(mockSent.map((m) => m.to)).toEqual([now.email]);
+    await answer({ email: "nobody@example.org", kept: who.user_id });
+    expect(mockSent.map((m) => m.to)).toEqual([now.email, now.email]);
   });
 
   test("answers already in the inbox are filed with the new ones, and nothing else moves", async () => {

@@ -188,32 +188,69 @@ async function reply(id, { body, isInternal = false, attachmentIds = null, autho
 
 /** The roles that look after a company's account: who hears when nobody on the ticket can. */
 const ADMIN_ROLES = ["SUPER_ADMIN", "ADMIN"];
+/** What the company's activity log calls a change made to somebody's account, their address among them. */
+const ACCOUNT_CHANGED = require("../../modules/security/app_user/app_user.events").UPDATED;
+
+/** An address nobody has any more, and whose it was: the company's own activity log
+ *  kept it when it was changed. One it cannot tell apart, two people having had it, is nobody's. */
+async function whoseItWas(client, emails) {
+  if (!emails.length) return [];
+  const { rows } = await client.query(
+    "SELECT u.user_id, u.full_name, u.status FROM (" +
+      "  SELECT min(entity_ref) AS ref FROM immutable_ledger " +
+      "   WHERE action = $2 AND lower(before_json->>'email') = ANY($1::text[]) " +
+      "   GROUP BY lower(before_json->>'email') HAVING count(DISTINCT entity_ref) = 1" +
+      ") was JOIN app_user u ON 'app_user:' || u.user_id = was.ref",
+    [emails, ACCOUNT_CHANGED],
+  );
+  return rows;
+}
 
 /**
- * Who hears about a ticket: whoever raised it and whoever of the company wrote on it,
- * by the address the ticket carries. When none of them is here any more, the people who
- * look after the company's account: an answer must not wait on a
- * ticket nobody opens (meeting of 26/12/2026).
+ * The accounts of whoever raised a ticket and whoever of the company wrote on it. By
+ * the account itself first (0152): a sign-in address can change while the ticket waits,
+ * and the answer then looked for one nobody had (SUP-1). By the address after, for
+ * what was written before, today's holder first and then whose it was.
  */
-async function peopleOf(client, ticket) {
+async function writersOf(client, ticket) {
   const { rows: wrote } = await platformDb.query(
-    "SELECT DISTINCT author_label FROM platform.support_ticket_reply WHERE ticket_id = $1 AND author_side = 'TENANT' AND author_label IS NOT NULL",
+    "SELECT DISTINCT author_label, author_user_id FROM platform.support_ticket_reply WHERE ticket_id = $1 AND author_side = 'TENANT'",
     [ticket.ticket_id],
   );
-  const emails = [...new Set([ticket.raised_by_email, ...wrote.map((r) => r.author_label)].filter(Boolean).map((e) => String(e).trim().toLowerCase()))];
-  if (emails.length) {
-    const { rows } = await client.query(
-      "SELECT user_id, full_name FROM app_user WHERE lower(email::text) = ANY($1::text[]) AND status = 'ACTIVE' ORDER BY full_name",
-      [emails],
-    );
-    if (rows.length) return rows;
+  const writers = [{ id: ticket.raised_by_user_id, email: ticket.raised_by_email }, ...wrote.map((r) => ({ id: r.author_user_id, email: r.author_label }))]
+    .map((w) => ({ id: w.id || null, email: w.email ? String(w.email).trim().toLowerCase() : null }))
+    .filter((w) => w.id || w.email);
+  if (!writers.length) return [];
+  const { rows: accounts } = await client.query(
+    "SELECT user_id, full_name, status, lower(email::text) AS email FROM app_user WHERE user_id = ANY($1::uuid[]) OR lower(email::text) = ANY($2::text[])",
+    [writers.map((w) => w.id).filter(Boolean), writers.map((w) => w.email).filter(Boolean)],
+  );
+  const found = [];
+  const lost = [];
+  for (const w of writers) {
+    const account = (w.id && accounts.find((a) => a.user_id === w.id)) || (w.email && accounts.find((a) => a.email === w.email));
+    if (account) found.push(account);
+    else if (w.email) lost.push(w.email);
   }
+  found.push(...(await whoseItWas(client, [...new Set(lost)])));
+  return [...new Map(found.map((a) => [a.user_id, a])).values()];
+}
+
+/**
+ * Who hears about a ticket: its writers. When none of them has an account that is
+ * open, the people who look after the company's account: an answer must not wait on
+ * a ticket nobody opens (meeting of 26/12/2026). `instead` says it came to that.
+ */
+async function peopleOf(client, ticket) {
+  const writers = (await writersOf(client, ticket)).filter((u) => u.status === "ACTIVE")
+    .sort((a, b) => String(a.full_name || "").localeCompare(String(b.full_name || "")));
+  if (writers.length) return { people: writers, instead: false };
   const { rows } = await client.query(
     "SELECT DISTINCT u.user_id, u.full_name FROM app_user u JOIN user_role ur ON ur.user_id = u.user_id JOIN role r ON r.role_id = ur.role_id " +
       " WHERE u.status = 'ACTIVE' AND r.code::text = ANY($1::text[]) ORDER BY u.full_name",
     [ADMIN_ROLES],
   );
-  return rows;
+  return { people: rows, instead: true };
 }
 
 /** An answer that reached nobody is a fault somebody must see, not a line in a log. */
@@ -251,6 +288,7 @@ function reportNotTold(err, ticket) {
 async function tellCompany(ticket, body, { title = "Praxis replied to your ticket", about = {}, noEmail = false } = {}) {
   const told = [];
   const failed = [];
+  let instead = false;
   try {
     const { rows } = await platformDb.query(
       "SELECT tenant_id, slug FROM platform.tenant WHERE tenant_id = $1",
@@ -269,7 +307,9 @@ async function tellCompany(ticket, body, { title = "Praxis replied to your ticke
     ];
     const asCompany = { tenant: tenant.slug, env: "live", requestId: requestContext.getRequestId() };
     await requestContext.run(asCompany, () => registry.withTenantConnection(meta, "live", async (client) => {
-      for (const user of await peopleOf(client, ticket)) {
+      const hear = await peopleOf(client, ticket);
+      instead = hear.instead;
+      for (const user of hear.people) {
         const name = user.full_name || "One person";
         try {
           await notifications.notify(client, {
@@ -297,7 +337,8 @@ async function tellCompany(ticket, body, { title = "Praxis replied to your ticke
     return { told, problem: "The organisation could not be reached, so nobody was told. The details are in the Error Center." };
   }
   if (failed.length) return { told, problem: `Not told: ${failed.join(", ")}. The details are in the Error Center.` };
-  return { told, problem: told.length ? null : "Nobody of this organisation could be found to tell." };
+  if (!told.length) return { told, problem: "Nobody of this organisation could be found to tell." };
+  return { told, problem: instead ? "Whoever wrote this ticket has no open account any more, so the administrators were told instead." : null };
 }
 
 /** Store one screenshot against an existing ticket (Praxis side). */

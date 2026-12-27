@@ -42,9 +42,9 @@ jest.mock("../../src/services/platform/db", () => {
   const query = jest.fn(async (sql, params = []) => {
     /* ── platform.support_ticket ── */
     if (sql.startsWith("INSERT INTO platform.support_ticket (tenant_id")) {
-      const [tenant_id, raised_by_email, kind, title, body, context] = params;
+      const [tenant_id, raised_by_email, kind, title, body, context, raised_by_user_id] = params;
       const row = {
-        ticket_id: uid("t"), tenant_id, raised_by_email, kind, title, body, context,
+        ticket_id: uid("t"), tenant_id, raised_by_email, raised_by_user_id, kind, title, body, context,
         status: "NEW", csat: null, created_at: "t0", updated_at: "t0",
       };
       tickets.set(row.ticket_id, row);
@@ -104,16 +104,16 @@ jest.mock("../../src/services/platform/db", () => {
       replies.set(row.reply_id, row);
       return { rows: [row] };
     }
-    if (sql.startsWith("INSERT INTO platform.support_ticket_reply (ticket_id, author_side, author_label, body)")) {
-      const [ticket_id, author_label, body] = params;
+    if (sql.startsWith("INSERT INTO platform.support_ticket_reply (ticket_id, author_side, author_label, body, author_user_id)")) {
+      const [ticket_id, author_label, body, author_user_id] = params;
       const row = {
-        reply_id: uid("r"), ticket_id, author_side: "TENANT", author_label, body,
+        reply_id: uid("r"), ticket_id, author_side: "TENANT", author_label, author_user_id, body,
         is_internal: false, created_at: "t1",
       };
       replies.set(row.reply_id, row);
       return { rows: [row] };
     }
-    if (sql.startsWith("SELECT DISTINCT author_label FROM platform.support_ticket_reply")) {
+    if (sql.startsWith("SELECT DISTINCT author_label, author_user_id FROM platform.support_ticket_reply")) {
       return { rows: [...replies.values()].filter((r) => r.ticket_id === params[0] && r.author_side === "TENANT") };
     }
     if (sql.startsWith("SELECT reply_id, author_side, author_label, body, is_internal, created_at")) {
@@ -267,6 +267,8 @@ const platformCtrl = require("../../src/modules/platform/platform.controller");
 
 const TENANT_A = "tenant_a";
 const TENANT_B = "tenant_b";
+/** Who raises the tickets of these tests, as the company's own accounts hold them. */
+const OPS_PERSON = { user_id: "u1", full_name: "Ops Person", status: "ACTIVE", email: "ops@alpha.com" };
 
 function seedTenant() {
   db.__tenants.set(TENANT_A, { tenant_id: TENANT_A, slug: "alpha", display_name: "Alpha" });
@@ -419,9 +421,7 @@ describe("platform side — the answer, the note, the notification", () => {
     registry.withTenantConnection.mockImplementation(async (_meta, _env, fn) =>
       fn({
         query: jest.fn(async (sql) =>
-          sql.includes("FROM app_user")
-            ? { rows: [{ user_id: "u1", full_name: "Ops Person" }] }
-            : { rows: [] },
+          sql.includes("FROM app_user") ? { rows: [OPS_PERSON] } : { rows: [] },
         ),
       }),
     );
@@ -453,7 +453,7 @@ describe("platform side — the answer, the note, the notification", () => {
     registry.withTenantConnection.mockImplementation(async (_meta, _env, fn) =>
       fn({
         query: jest.fn(async (sql) =>
-          sql.includes("FROM app_user") ? { rows: [{ user_id: "u1", full_name: "Ops Person" }] } : { rows: [] },
+          sql.includes("FROM app_user") ? { rows: [OPS_PERSON] } : { rows: [] },
         ),
       }),
     );
@@ -493,36 +493,68 @@ describe("platform side — the answer, the note, the notification", () => {
   });
 
   /** The company's people: `writers` hold the ticket's addresses, `admins` look after its account. */
-  const company = ({ writers = [], admins = [] }) => {
+  /** The company's own database: its accounts, who looks after them, and what its activity log says an account was before. */
+  const company = ({ accounts = [], admins = [], log = [] } = {}) => {
     registry.resolveBySlug.mockResolvedValue({ tenant_id: TENANT_A, slug: "alpha" });
-    const asked = [];
-    registry.withTenantConnection.mockImplementation(async (_meta, _env, fn) =>
-      fn({ query: jest.fn(async (sql, params) => { asked.push({ sql, params }); return { rows: sql.includes("user_role") ? admins : writers }; }) }));
-    return asked;
+    registry.withTenantConnection.mockImplementation(async (_meta, _env, fn) => fn({
+      query: jest.fn(async (sql, params) => {
+        if (sql.includes("user_role")) return { rows: admins };
+        if (sql.includes("immutable_ledger")) {
+          expect(params[1]).toBe("app_user.updated");
+          const had = (address) => [...new Set(log.filter((l) => l.was === address).map((l) => l.user_id))];
+          return { rows: params[0].map(had).filter((ids) => ids.length === 1).flatMap(([id]) => accounts.filter((u) => u.user_id === id)) };
+        }
+        if (sql.includes("FROM app_user")) return { rows: accounts.filter((u) => params[0].includes(u.user_id) || params[1].includes(u.email)) };
+        return { rows: [] };
+      }),
+    }));
   };
+  const BOSS = { user_id: "u2", full_name: "The Boss", status: "ACTIVE", email: "boss@alpha.com" };
+  const ADMIN = { user_id: "a1", full_name: "The Admin" };
   const say = (t) => platformSvc.reply(t.ticket_id, { body: "fixed", isInternal: false }, "actor_1");
   const heard = () => notifications.notify.mock.calls.map(([, n]) => n.userId);
 
   test("a colleague who wrote on the ticket hears too, and the console is told who did (SUP-1)", async () => {
     const t = seedTicket({ email: "Ops@Alpha.com" });
     await tenantSvc.reply(TENANT_A, "boss@alpha.com", t.ticket_id, { body: "Any news?", attachmentIds: [] });
-    const asked = company({ writers: [{ user_id: "u1", full_name: "Ops Person" }, { user_id: "u2", full_name: "The Boss" }] });
+    company({ accounts: [OPS_PERSON, BOSS] });
+    // By address, whatever its capitals.
     const out = await say(t);
-    // By address, whatever its capitals, and only people who are still here.
-    expect(asked[0].params[0]).toEqual(expect.arrayContaining(["ops@alpha.com", "boss@alpha.com"]));
-    expect(asked[0].sql).toMatch(/status = 'ACTIVE'/);
     expect(heard()).toEqual(["u1", "u2"]);
     expect(out).toMatchObject({ body: "fixed", told: ["Ops Person", "The Boss"], problem: null });
   });
 
-  test.each([["has left the company", "gone@alpha.com"], ["is not known", null]])(
-    "when the person who asked %s, the company's administrators hear (SUP-1)", async (_why, email) => {
+  test.each([["has left the company", "ops@alpha.com"], ["was never here", "gone@alpha.com"], ["is not known", null]])(
+    "when the person who asked %s, the company's administrators hear, and the console says so (SUP-1)", async (_why, email) => {
       const t = seedTicket({ email });
-      company({ admins: [{ user_id: "a1", full_name: "The Admin" }] });
+      company({ accounts: [{ ...OPS_PERSON, status: "SUSPENDED" }], admins: [ADMIN] });
       const out = await say(t);
       expect(heard()).toEqual(["a1"]);
-      expect(out.told).toEqual(["The Admin"]);
+      expect(out).toMatchObject({ told: ["The Admin"], problem: expect.stringMatching(/the administrators were told instead/) });
     });
+
+  test("somebody whose sign-in address changed after they asked still hears the answer, whoever has the old one now (SUP-1)", async () => {
+    const asked = await tenantSvc.create(TENANT_A, "ops@alpha.com", { userId: "u1", kind: "BUG", title: "Export fails", body: "It breaks" });
+    await tenantSvc.reply(TENANT_A, "boss@alpha.com", asked.ticket_id, { userId: "u2", body: "Any news?", attachmentIds: [] });
+    company({
+      accounts: [{ ...OPS_PERSON, email: "ops.person@alpha.com" }, { ...BOSS, email: "the.boss@alpha.com" }, { user_id: "u3", full_name: "The New One", status: "ACTIVE", email: "ops@alpha.com" }],
+      admins: [ADMIN],
+    });
+    expect(await say(asked)).toMatchObject({ told: ["Ops Person", "The Boss"], problem: null });
+    expect(heard()).toEqual(["u1", "u2"]);
+  });
+
+  test("a ticket from before finds whose address it was in the company's activity log (SUP-1)", async () => {
+    const t = seedTicket({ email: "Ops@Alpha.com" });
+    const moved = { ...OPS_PERSON, email: "ops.person@alpha.com" };
+    company({ accounts: [moved, BOSS], admins: [ADMIN], log: [{ was: "ops@alpha.com", user_id: "u1" }, { was: "ops@alpha.com", user_id: "u1" }] });
+    expect(await say(t)).toMatchObject({ told: ["Ops Person"], problem: null });
+
+    // Two people had it, one after the other: it says neither, so the administrators hear.
+    notifications.notify.mockClear();
+    company({ accounts: [moved, BOSS], admins: [ADMIN], log: [{ was: "ops@alpha.com", user_id: "u1" }, { was: "ops@alpha.com", user_id: "u2" }] });
+    expect(await say(t)).toMatchObject({ told: ["The Admin"], problem: expect.stringMatching(/administrators were told/) });
+  });
 
   test("a failure never sinks the reply, and is never silent (SUP-1)", async () => {
     const reporter = require("../../src/shared/observability/error-reporter");
@@ -536,7 +568,8 @@ describe("platform side — the answer, the note, the notification", () => {
     expect(report).toHaveBeenCalledTimes(1);
 
     // One person's failure does not keep the answer from the next.
-    company({ writers: [{ user_id: "u1", full_name: "Ops Person" }, { user_id: "u2", full_name: "The Boss" }] });
+    company({ accounts: [OPS_PERSON, BOSS] });
+    await tenantSvc.reply(TENANT_A, "boss@alpha.com", t.ticket_id, { body: "Any news?", attachmentIds: [] });
     notifications.notify.mockRejectedValueOnce(new Error("no row"));
     expect(await say(t)).toMatchObject({ told: ["The Boss"], problem: expect.stringMatching(/Not told: Ops Person/) });
     expect(report).toHaveBeenCalledTimes(2);
@@ -624,11 +657,13 @@ describe("the wire seam — validator and controller key mapping", () => {
       attachment_ids: [up.attachment_id],
     });
     req.tenant = { tenant_id: TENANT_A };
-    req.user = { email: "ops@alpha.com" };
+    req.user = { user_id: "u1", email: "ops@alpha.com" };
 
     const res = await callTenant(tenantCtrl.create, req);
     expect(res.statusCode).toBe(201);
     const ticketId = res.body.data.ticket_id;
+    // And the ticket keeps who wrote it, whatever their address becomes (0152).
+    expect(db.__tickets.get(ticketId)).toMatchObject({ raised_by_user_id: "u1", raised_by_email: "ops@alpha.com" });
     expect(db.__attachments.get(up.attachment_id).ticket_id).toBe(ticketId);
   });
 
@@ -674,11 +709,12 @@ describe("the wire seam — validator and controller key mapping", () => {
       attachment_ids: [up.attachment_id],
     });
     req.tenant = { tenant_id: TENANT_A };
-    req.user = { email: "ops@alpha.com" };
+    req.user = { user_id: "u2", email: "ops@alpha.com" };
     req.params = { id: t.ticket_id };
 
     const res = await callTenant(tenantCtrl.reply, req);
     const replyId = res.body.data.reply_id;
+    expect(db.__replies.get(replyId).author_user_id).toBe("u2");
     const linked = db.__attachments.get(up.attachment_id);
     expect(linked.reply_id).toBe(replyId);
     expect(linked.ticket_id).toBe(t.ticket_id);
@@ -710,9 +746,7 @@ describe("the wire seam — validator and controller key mapping", () => {
     registry.withTenantConnection.mockImplementation(async (_meta, _env, fn) =>
       fn({
         query: jest.fn(async (sql) =>
-          sql.includes("FROM app_user")
-            ? { rows: [{ user_id: "u1", full_name: "Ops Person" }] }
-            : { rows: [] },
+          sql.includes("FROM app_user") ? { rows: [OPS_PERSON] } : { rows: [] },
         ),
       }),
     );
