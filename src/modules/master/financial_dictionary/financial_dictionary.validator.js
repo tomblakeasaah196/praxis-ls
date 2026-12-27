@@ -69,6 +69,8 @@ const REF_KINDS = [
   "CONTAINER_TYPE", "LOAD_MODE", "DOCUMENT_TYPE",
   // 14130: the families a client document prints lines under.
   "CLIENT_HEADING",
+  // 15910: the customs regimes, one list for every service (FIL-01).
+  "CUSTOMS_REGIME",
 ];
 
 // A container type whose `extra` is empty is worse than no container type at

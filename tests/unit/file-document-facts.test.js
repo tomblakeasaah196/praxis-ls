@@ -86,7 +86,12 @@ describe("the transit order", () => {
     { label: "Cement", packages: "960", weight: "48 000 KG", value_amount: "28500", hs_code: "2523.29", marks: null },
     { label: "Bulk clinker", packages: "0", weight: "2 400 kg", value_amount: null },
   ];
-  const client = (r, ls = lines) => ({ query: async (sql) => ({ rows: /FROM transit_order_line/.test(sql) ? ls : [r] }) });
+  const library = [
+    { code: "IM4", name_fr: "Mise à la consommation", name_en: "Home Use", is_active: true },
+    { code: "IM9", name_fr: "Autres régimes d'importation", name_en: "Other Import Procedures", is_active: true },
+    { code: "EX2", name_fr: "Exportation temporaire", name_en: "Temporary Export", is_active: false },
+  ];
+  const client = (r, ls = lines) => ({ query: async (sql) => ({ rows: /FROM dictionary_ref/.test(sql) ? library : /FROM transit_order_line/.test(sql) ? ls : [r] }) });
 
   test("prints the file's own words, the totals and every choice", async () => {
     const { data } = await orders.data(client(row()), "t1");
@@ -97,7 +102,7 @@ describe("the transit order", () => {
     });
     expect(data.gross_weight.replace(/\s/g, " ")).toBe("50 400 KG");
     expect(Math.round(data.declared_value_xaf)).toBe(30993968);
-    expect(data.regimes.map((r) => [r.code, r.on])).toEqual([["IM4", true], ["IM7", false], ["IM8", false], ["EX1", false], ["EX2", false]]);
+    expect(data.regimes.map((r) => [r.code, r.on])).toEqual([["IM4", true], ["IM9", false]]); // the company's own list (FIL-01)
     expect(data.documents.filter((d) => d.on).map((d) => d.code)).toEqual(["INVOICE"]);
     // Bulk has no packages and no price: empty cells, never a zero to sign for.
     expect(data.lines[1]).toMatchObject({ packages: "", value_amount: null, hs_code: null, marks: "" });

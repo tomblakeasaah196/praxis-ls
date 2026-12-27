@@ -30,10 +30,12 @@ import { ErrorState } from "@/components/ui/states";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiError } from "@/lib/api-client";
 import { dateFmt, money } from "@/lib/format";
-import type { Entity } from "@/lib/masterdata-api";
+import { listDictRefs, type Entity } from "@/lib/masterdata-api";
 import * as api from "@/lib/operations-api";
 import { useList, useResource, errMsg } from "@/lib/use-resource";
 import { DossierDocuments } from "./components";
+import { regimeChoices } from "./customs-regime-choices";
+import { CustomsRegimeSelect } from "./customs-regime-select";
 import { PaperPills } from "./paper-approval";
 import { correctionEffect, directionLabel, partyLabel, regimeLabel } from "./paper-words";
 import { ShipmentDetailsPanel } from "./shipment-details";
@@ -188,6 +190,13 @@ export function TransitForm({
   const { rows: entities } = useList<Entity>("/entities");
   const { data: docTypes } = useResource(() => api.transitDocTypes(), []);
   const { data: currencies } = useResource(() => api.transitOrderCurrencies(), []);
+  const { data: regimes } = useResource(() => listDictRefs("CUSTOMS_REGIME"), []);
+  const regimeList = regimeChoices(
+    regimes,
+    row?.customs_regime
+      ? { value: row.customs_regime, label: regimeLabel(row.customs_regime, row.customs_regime_name_en, row.customs_regime_name_fr) }
+      : null,
+  );
 
   const [f, setF] = React.useState({
     entity_id: row?.entity_id ?? "",
@@ -420,15 +429,9 @@ export function TransitForm({
                 </Select>
               </Field>
               <Field label={tr("Customs Regime")} required>
-                <Select value={f.customs_regime} onChange={(e) => set("customs_regime", e.target.value)}>
-                  <option value="">{tr("Choose…")}</option>
-                  {api.CUSTOMS_REGIMES.map((c) => (
-                    <option key={c} value={c}>
-                      {regimeLabel(c)}
-                    </option>
-                  ))}
+                <CustomsRegimeSelect choices={regimeList} value={f.customs_regime} onChange={(code) => set("customs_regime", code)} blank={tr("Choose…")}>
                   <option value={OTHER_REGIME}>{tr("Another regime")}</option>
-                </Select>
+                </CustomsRegimeSelect>
               </Field>
               {f.customs_regime === OTHER_REGIME && (
                 <Field label={tr("Other Regime")} about={tr("Printed on the order as you write it.")} required>

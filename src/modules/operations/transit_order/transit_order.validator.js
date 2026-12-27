@@ -52,7 +52,8 @@ const refused = (message) =>
 const headFields = {
   entity_id: uuid.optional().nullable(),
   dossier_id: uuid.optional().nullable(),
-  customs_regime: z.enum(rules.CUSTOMS_REGIMES).optional().nullable(),
+  // One of the company's own list, which the service checks (FIL-01).
+  customs_regime: z.string().trim().max(64).optional().nullable(),
   customs_regime_other: z.string().trim().max(60).optional().nullable(),
   service_direction: z.enum(rules.DIRECTIONS).optional().nullable(),
   declared_value: z.number().nonnegative().optional().nullable(),

@@ -68,15 +68,6 @@ const LOCKED = {
   numbered: "This transit order has its number, so its file and its company no longer change. For another file, cancel this order and write a new one.",
 };
 
-const CUSTOMS_REGIMES = ["IM4", "IM7", "IM8", "EX1", "EX2"];
-/** What each regime means, said beside its code: the client who signs is not a customs clerk. */
-const REGIME_WORDS = {
-  IM4: { fr: "Mise à la consommation", en: "Home use" },
-  IM7: { fr: "Entrepôt douanier", en: "Customs warehouse" },
-  IM8: { fr: "Transit", en: "Transit" },
-  EX1: { fr: "Exportation définitive", en: "Permanent export" },
-  EX2: { fr: "Exportation temporaire", en: "Temporary export" },
-};
 const INSURANCE_TYPES = ["CLIENT", "COMPANY"];
 const SURVEYOR_PARTIES = ["CLIENT", "COMPANY"];
 const DIRECTIONS = ["IMPORT", "EXPORT"];
@@ -342,8 +333,6 @@ module.exports = {
   STATUS_WORDS,
   statusWords,
   LOCKED,
-  CUSTOMS_REGIMES,
-  REGIME_WORDS,
   INSURANCE_TYPES,
   SURVEYOR_PARTIES,
   DIRECTIONS,

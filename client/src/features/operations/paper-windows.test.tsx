@@ -6,7 +6,7 @@ import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { choose } from "@/test/choose";
+import { choose, optionsOf, untilOffered } from "@/test/choose";
 // First of ours: the mock of the api client below is built from it.
 import { apiClientMock, apiError, authContextMock, renderScreen, type RouteFixture } from "@/test/screen-harness";
 import { ShellContext } from "@/app/layout/shell-context";
@@ -36,6 +36,11 @@ import { paperHint, paperTitle } from "./paper-words";
 import { OrderActions } from "./transit-order-actions";
 import { TransitForm } from "./transit-order-form";
 
+const REGIMES = [
+  { ref_id: "r-1", kind: "CUSTOMS_REGIME", code: "IM4", name_fr: "Mise à la consommation", name_en: "Home Use" },
+  { ref_id: "r-2", kind: "CUSTOMS_REGIME", code: "IM9", name_fr: "Autres régimes d'importation", name_en: "Other Import Procedures" },
+  { ref_id: "r-4", kind: "CUSTOMS_REGIME", code: "EX1", name_fr: "Exportation définitive", name_en: "Permanent Export" },
+];
 const OPERATIONS = { "MOD-30": ["read", "create", "edit"], "MOD-32": ["read", "create", "edit"] };
 const MANAGER = { "MOD-30": ["read", "create", "edit", "approve"], "MOD-32": ["read", "create", "edit", "approve"], "MOD-64": ["read", "create", "approve"] };
 const READER = { "MOD-30": ["read"], "MOD-32": ["read"] };
@@ -546,6 +551,7 @@ describe("the transit order form", () => {
       { code: "EUR", name: "Euro", rate_to_xaf: 655.957, rate_as_of_date: "2026-12-23" },
     ],
     "/transit-orders/document-types": [],
+    "/financial-dictionary/refs": REGIMES,
     "/entities": [{ entity_id: "e-1", legal_name: "Acme SARL" }],
     "/operations": [{ dossier_id: "d-1", ref: "F-1", client_name: "Acme" }],
     "/operations/d-1/shipment-details": {
@@ -560,9 +566,9 @@ describe("the transit order form", () => {
     },
     "/transit-orders": { transit_order_id: "to-2" },
   };
-  const open = (dossierId?: string, over: Record<string, RouteFixture> = {}) => {
+  const open = (dossierId?: string, over: Record<string, RouteFixture> = {}, grants: Record<string, string[]> = OPERATIONS) => {
     const onSaved = vi.fn();
-    show(<TransitForm row={null} dossierId={dossierId} onClose={() => {}} onSaved={onSaved} />, OPERATIONS, { ...routes, ...over });
+    show(<TransitForm row={null} dossierId={dossierId} onClose={() => {}} onSaved={onSaved} />, grants, { ...routes, ...over });
     return onSaved;
   };
 
@@ -573,6 +579,30 @@ describe("the transit order form", () => {
     expect(screen.queryByRole("textbox", { name: /Other Regime/ })).toBeNull();
     choose(regime, "Another regime");
     expect(screen.getByRole("textbox", { name: /Other Regime/ })).toBeInTheDocument();
+  });
+
+  /** The company's own list, one for every service, and a missing one added without leaving the order (FIL-01). */
+  it("offers the company's regimes by name, and adds one that is missing", async () => {
+    const user = userEvent.setup();
+    // One path answers both: the list, and the regime it was just given.
+    const added = { ref_id: "r-3", kind: "CUSTOMS_REGIME", code: "IM5", name_fr: "Admission temporaire", name_en: "Temporary Admission" };
+    open("d-1", { "/financial-dictionary/refs": Object.assign([...REGIMES], added) }, { ...OPERATIONS, "MOD-05": ["read", "create"] });
+    const regime = await screen.findByRole("combobox", { name: /Customs Regime/ });
+    await untilOffered(regime, "IM9 (Other Import Procedures)");
+    expect(optionsOf(regime)).toEqual(expect.arrayContaining(["IM4 (Home Use)", "Another regime"]));
+
+    await user.click(screen.getByRole("button", { name: "Add a Customs Regime" }));
+    const box = await screen.findByRole("dialog", { name: "New Customs Regime" });
+    await user.click(within(box).getByRole("button", { name: "Add Regime" }));
+    expect(within(box).getByText("Enter the code customs use.")).toBeInTheDocument();
+    await user.type(within(box).getByRole("textbox", { name: /Code/ }), "im5");
+    await user.type(within(box).getByRole("textbox", { name: /Name \(FR\)/ }), "Admission temporaire");
+    await user.type(within(box).getByRole("textbox", { name: /Name \(EN\)/ }), "Temporary Admission");
+    await user.click(within(box).getByRole("button", { name: "Add Regime" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "New Customs Regime" })).toBeNull());
+    expect(h.calls.find((c) => c.path === "/financial-dictionary/refs")?.body).toEqual({ kind: "CUSTOMS_REGIME", code: "IM5", name_fr: "Admission temporaire", name_en: "Temporary Admission" });
+    expect(regime).toHaveValue("IM5");
   });
 
   /** "Choosing Other must let you write which document it is" (TRO-06). */
@@ -623,6 +653,7 @@ describe("the transit order form", () => {
     expect(screen.getByDisplayValue("02*40'HC")).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: /Direction/ })).toHaveValue("EXPORT");
     expect(await screen.findByText(/1 EUR = 655\.957 XAF/)).toBeInTheDocument();
+    await untilOffered(screen.getByRole("combobox", { name: /Customs Regime/ }), "EX1");
     choose(screen.getByRole("combobox", { name: /Customs Regime/ }), "EX1");
     await user.type(screen.getByRole("textbox", { name: /Declared Value/ }), "1000");
     await user.click(screen.getByRole("button", { name: "Save Draft" }));

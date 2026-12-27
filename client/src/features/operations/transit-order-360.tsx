@@ -79,7 +79,7 @@ function DetailsTab({ order, onJump }: { order: api.TransitOrder; onJump: (tab: 
       <Panel title={tr("Instruction")}>
         <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
           <Fact label={tr("Direction")} value={directionLabel(order.service_direction)} />
-          <Fact label={tr("Customs Regime")} value={regimeLabel(order.customs_regime) || order.customs_regime_other} />
+          <Fact label={tr("Customs Regime")} value={regimeLabel(order.customs_regime, order.customs_regime_name_en, order.customs_regime_name_fr) || order.customs_regime_other} />
           <Fact label={tr("Declared Value")} value={declaredValue(order)} />
           <Fact label={tr("In XAF")} value={isForeign(order) && t?.declared_value_xaf != null ? money(t.declared_value_xaf) : null} />
           <Fact label={tr("Departure Date")} value={order.departure_date ? dateFmt(order.departure_date) : null} />

@@ -40,6 +40,8 @@ const KINDS: { kind: api.DictRefKind; label: string }[] = [
   // 14130 — the families a quotation and an invoice print lines under
   // ("Customs Formalities"). Each dictionary line picks its default one.
   { kind: "CLIENT_HEADING", label: "Client Headings" },
+  // 15910: offered on every service, on a costing request and on a transit order.
+  { kind: "CUSTOMS_REGIME", label: "Customs Regimes" },
 ];
 
 /** Seeded families, so a first container type on a fresh tenant still has a
