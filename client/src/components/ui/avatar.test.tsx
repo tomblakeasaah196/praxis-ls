@@ -24,6 +24,17 @@ describe("Avatar", () => {
     expect(container.textContent).toBe("JP");
   });
 
+  it("stands the initials on a disc in the company's colour, unless the caller gives a ground", () => {
+    const { container, rerender } = render(<Avatar name="JBS Praxis" />);
+    const disc = () => container.querySelector("span")!.className;
+    expect(disc()).toContain("bg-[color-mix(in_srgb,var(--primary)_14%,var(--card))]");
+    // `bg-primary/10` compiles to nothing: --primary is a whole colour, not channels.
+    expect(disc()).not.toMatch(/bg-primary\/\d/);
+    rerender(<Avatar name="JBS Praxis" className="bg-accent" />);
+    expect(disc()).toContain("bg-accent");
+    expect(disc()).not.toContain("color-mix");
+  });
+
   it("tries a NEW photo again after an earlier one failed", () => {
     const { container, rerender } = render(<Avatar name="JBS Praxis" src="/media/tenant_t/avatars/u_1.png" />);
     fireEvent.error(container.querySelector("img")!);

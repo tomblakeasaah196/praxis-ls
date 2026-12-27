@@ -434,8 +434,8 @@ A clause marked **Statutory** follows the Labour Code. Praxis warns you when you
 3. The person signs in one of three ways:
    - In **My HR**, when they have a login ([Contracts](#ws-my-hr-contracts)).
    - By email: press **Send for Signature** and choose the address. They read it and sign from a link, with
-     a code sent to the same address. They need no account. The link lasts 7 days, and sending again
-     replaces it.
+     a code sent to the same address. The link opens in any browser and never asks them to log in. It lasts
+     7 days, and sending again replaces it.
    - On paper: press **Print**, have it signed, then **Upload Signed Copy** and **Mark Signed**.
 4. When both have signed, the contract reads **Signed** and the signed copy is in the
    [Library](/library/documents).

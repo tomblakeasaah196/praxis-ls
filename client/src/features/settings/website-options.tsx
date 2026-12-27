@@ -18,6 +18,9 @@
  * (`siteLanguages.requiredLanguage`). Turning French off never deletes a
  * French sentence; the site simply stops serving them. So the choice is a
  * select with both outcomes named, and the consequence is printed.
+ *
+ * A company allowed one language in the admin console (LAN-03) has nothing to
+ * choose: the card says which one, and there is no select.
  */
 import { Callout } from "@/components/ui/callout";
 import { Field, Select } from "@/components/ui/modal";
@@ -66,6 +69,15 @@ export function LanguagesField({
 }) {
   const can = useCan("MOD-80");
   const french = value.languages.includes("fr");
+  if (value.languages_allowed?.length === 1) {
+    return (
+      <Callout tone="info">
+        {french
+          ? tr("Your website and client portal are in French only. Contact support to offer another language.")
+          : tr("Your website and client portal are in English only. Contact support to offer another language.")}
+      </Callout>
+    );
+  }
   return (
     <div className="flex flex-col gap-3">
       <Callout tone="info">

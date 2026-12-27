@@ -34,8 +34,11 @@ const spreadsheet = require("../../../services/spreadsheet");
 const smartcomm = require("../../smartcomm/smartcomm.service");
 const { isSandboxClient } = require("../../smartcomm/smartcomm.env");
 const { emitEvent, audit } = require("../../../shared/events/emit");
+const { decimalsOf } = require("../../../shared/finance/currency-decimals");
+const { inFrancs } = require("./dossier_reconciliation.rules");
 const { AppError } = require("../../../utils/errors");
 const k = require("../../../services/documents/templates/kit");
+const { moneyText } = require("../../../shared/text/figures");
 
 const MODULE = events.MODULE;
 const DOC = "RECONCILIATION_STATEMENT";
@@ -75,38 +78,48 @@ async function statementData(client, { dossierId, dossierHeader = null }) {
     // The proofs are named, not just counted. Names come from the uploader's
     // note when there is one, from the vault's original filename otherwise,
     // because "3 documents" is a number and "port-invoice.pdf" is a thing.
-    proofs: (l.documents || []).map((d) => d.note || nameOf(d.storage_path) || "attachment"),
+    proofs: (l.documents || []).map((d) => d.note || nameOf(d.storage_path) || "document"),
     documents: (l.documents || []).map((d) => ({
       doc_id: d.doc_id,
-      label: d.note || nameOf(d.storage_path) || "attachment",
+      label: d.note || nameOf(d.storage_path) || "document",
       uploaded_by: d.uploaded_by_name || null,
       uploaded_at: d.uploaded_at || null,
       doc_status: d.doc_status || null,
     })),
   }));
 
-  // The three grades as SENTENCES — the numbers are on the page already, what
-  // a reader needs is which question each verdict answers (Q17).
+  // The three grades as SENTENCES: the numbers are on the page already, what a
+  // reader needs is which question each verdict answers (Q17). Each in both
+  // languages, for the paper picks its own.
   const g = sheet.grades || {};
-  const money = (v) => `${(Math.round(Number(v) * 100) / 100).toLocaleString("fr-FR")} ${sheet.currency || "XAF"}`;
-  const grade_sentences = [];
+  const money = (v, lang) => moneyText(v, sheet.currency || "XAF", lang);
+  const said = (fr, en) => ({ fr, en });
+  const findings = [];
   if (g.execution) {
-    grade_sentences.push(
-      g.execution.key === "PENDING"
-        ? "Did we execute to plan? Not yet — no actuals recorded."
+    const over = -sheet.totals.variance;
+    const missing = sheet.totals.reasons_missing;
+    findings.push({
+      question: said("Le budget a-t-il été tenu ?", "Did we execute to plan?"),
+      answer: g.execution.key === "PENDING"
+        ? said("Pas encore : aucune dépense réelle n'est saisie.", "Not yet: no actual cost is recorded.")
         : g.execution.key === "WITHIN_BUDGET"
-          ? `Did we execute to plan? Within budget — ${money(sheet.totals.variance)} under the allowance.`
-          : `Did we execute to plan? Over budget — ${money(-sheet.totals.variance)} past the allowance${sheet.totals.reasons_missing ? `, reason still missing on ${sheet.totals.reasons_missing} line(s)` : ", reason on file"}.`,
-    );
+          ? said(`Oui, ${money(sheet.totals.variance, "fr")} de moins que le budget.`, `Yes, ${money(sheet.totals.variance, "en")} under the budget.`)
+          : said(
+            `Non, ${money(over, "fr")} de plus que le budget. ${missing ? `Le motif manque encore sur ${missing} ${missing > 1 ? "lignes" : "ligne"}.` : "Le motif de chaque écart est donné."}`,
+            `No, ${money(over, "en")} over the budget. ${missing ? `The reason is still missing on ${missing} ${missing > 1 ? "lines" : "line"}.` : "The reason for each difference is given."}`,
+          ),
+    });
   }
   if (g.accountability) {
-    grade_sentences.push(
-      g.accountability.key === "ACCOUNTED"
-        ? "Is the cash accounted for? Yes — everything not spent came back to the vault."
-        : g.accountability.key === "UNCONFIRMED"
-          ? `Is the cash accounted for? ${money(g.accountability.amount)} was paid out in cash, and nobody has confirmed what it was spent on.`
-          : `Is the cash accounted for? ${money(g.accountability.amount)} is still to account for.`,
-    );
+    const { key, amount } = g.accountability;
+    findings.push({
+      question: said("L'argent décaissé est-il justifié ?", "Is the cash accounted for?"),
+      answer: key === "ACCOUNTED"
+        ? said("Oui : ce qui n'a pas été dépensé a été rendu.", "Yes: what was not spent was handed back.")
+        : key === "UNCONFIRMED"
+          ? said(`${money(amount, "fr")} ont été versés en espèces, et personne n'a confirmé à quoi ils ont servi.`, `${money(amount, "en")} was paid out in cash, and nobody has confirmed what it was spent on.`)
+          : said(`Il reste ${money(amount, "fr")} à justifier.`, `${money(amount, "en")} is still to account for.`),
+    });
   }
   /*
    * The third question, "Did the file make money?", is NOT printed when it has
@@ -116,7 +129,10 @@ async function statementData(client, { dossierId, dossierHeader = null }) {
    * may see the margin reads it on the sheet.
    */
   if (g.margin && g.margin.key === "NO_QUOTE") {
-    grade_sentences.push("Did the file make money? No accepted quotation on file, so the margin question does not arise.");
+    findings.push({
+      question: said("Le dossier a-t-il rapporté ?", "Did the file make money?"),
+      answer: said("Aucun devis accepté sur ce dossier : la question ne se pose pas.", "No accepted quotation on the file, so the question does not arise."),
+    });
   }
 
   return {
@@ -147,7 +163,7 @@ async function statementData(client, { dossierId, dossierHeader = null }) {
       // Spent beyond the cash paid out: nothing is left to account for.
       outstanding: Math.max(0, sheet.totals.outstanding),
     },
-    grade_sentences,
+    findings,
     prepared_by_name: sheet.submitted_by ? names.get(sheet.submitted_by) || null : null,
     prepared_at: sheet.submitted_at || null,
     settled_by_name: sheet.settled_by ? names.get(sheet.settled_by) || null : null,
@@ -159,10 +175,10 @@ const nameOf = (storagePath) =>
   storagePath ? String(storagePath).split("/").pop().split("?")[0] : null;
 
 const wordsFor = (status) => ({
-  OPEN: { fr: "Ouverte", en: "Open" },
+  OPEN: { fr: "Ouvert", en: "Open" },
   SUBMITTED: { fr: "À solder", en: "To settle" },
-  SETTLED: { fr: "Soldée", en: "Settled" },
-  REJECTED: { fr: "Rejetée", en: "Rejected" },
+  SETTLED: { fr: "Soldé", en: "Settled" },
+  REJECTED: { fr: "Renvoyé", en: "Sent back" },
 }[status] || null);
 
 /* ════════════════════════ RENDER — PDF via the kit ═══════════════════════ */
@@ -279,11 +295,11 @@ async function statementXlsx(client, { dossierId, registrationNumbers = false } 
       { label: H("Dossier", "File"), value: data.dossier_ref || "" },
       { label: H("Client", "Client"), value: data.party.name },
       { label: H("Service", "Service"), value: fr ? (data.service.fr || "") : (data.service.en || "") },
-      { label: H("Statut", "Status"), value: data.status },
+      { label: H("Statut", "Status"), value: data.status_words ? H(data.status_words.fr, data.status_words.en) : data.status },
       { label: H("Révision", "Revision"), value: String(data.revision) },
       { label: H("Écart", "Variance"), value: String(data.totals.variance) },
-      { label: H("Restitué à la caisse", "Returned to the vault"), value: String(data.totals.returned) },
-      { label: H("Reste à justifier", "Cash to account for"), value: String(data.totals.outstanding) },
+      { label: H("Rendu", "Handed back"), value: String(data.totals.returned) },
+      { label: H("Reste à justifier", "Still to account for"), value: String(data.totals.outstanding) },
     ],
   };
 
@@ -371,7 +387,7 @@ async function sendStatement(client, { dossierId, actor, ip, note, target = "cha
     if (!channel) {
       const dossier = await repo.dossierHeader(client, dossierId);
       channel = await smartcomm.createChannel(client, {
-        data: { kind: "DOSSIER", dossier_id: dossierId, name: `${dossier ? dossier.ref : "File"} — reconciliation`, member_ids: [actor.user_id].filter(Boolean) },
+        data: { kind: "DOSSIER", dossier_id: dossierId, name: `${dossier ? dossier.ref : "File"}: reconciliation`, member_ids: [actor.user_id].filter(Boolean) },
         actor,
       });
     }
@@ -379,7 +395,7 @@ async function sendStatement(client, { dossierId, actor, ip, note, target = "cha
 
   const body = note && note.trim()
     ? note.trim()
-    : `Reconciliation statement ${dataNumber(dossierHead, sheet)} — ${sheet.status === "SETTLED" ? "settled" : `status ${sheet.status}`}.`;
+    : `Reconciliation statement ${dataNumber(dossierHead, sheet)}: ${(wordsFor(sheet.status) || { en: String(sheet.status) }).en.toLowerCase()}.`;
   const message = await smartcomm.postMessage(client, {
     groupId: channel.group_id || channel.comms_group_id,
     body,
@@ -399,7 +415,7 @@ async function sendStatement(client, { dossierId, actor, ip, note, target = "cha
     payload: {
       dossier_ref: dataNumber(dossierHead, sheet),
       doc_id: doc.doc_id, group_id: channel.group_id || channel.comms_group_id,
-      amount_xaf: sheet.totals.actual_ttc,
+      amount_xaf: inFrancs(sheet.totals.actual_ttc, sheet.exchange_rate_to_xaf, await decimalsOf(client, "XAF")),
     },
   });
   await audit(client, {

@@ -92,14 +92,14 @@ describe("determination — purchase (supplier invoice, KB §8.5)", () => {
 });
 
 describe("determination — guards", () => {
-  it("rejects a débours line with no account", () => {
+  it("rejects a disbursement line with no account", () => {
     expect(() =>
       compute({
         context: "sale",
         counterpartAccount: "4111",
         resolvedLines: [{ amount: 100, isDisbursement: true }],
       }),
-    ).toThrow(/débours/i);
+    ).toThrow(/disbursement line needs a credit account/i);
   });
   it("rejects an unknown context", () => {
     expect(() =>

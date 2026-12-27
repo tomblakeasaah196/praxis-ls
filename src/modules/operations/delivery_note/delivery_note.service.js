@@ -26,6 +26,8 @@ const numbering = require("../../../services/documents/numbering.service");
 const documents = require("../../../services/documents/document.service");
 const shipmentDetails = require("../shipment_details/shipment_details.service");
 const { assertOpenFile } = require("../operations_file/operations_file.rules");
+const { appliesTo: comesThroughAPort } = require("../../commercial/extra_charge_simulation/extra_charge_simulation.rules");
+const { todayOf } = require("../../dashboard/workspace/workspace.time");
 const { filePaper } = require("@praxis/shared");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { atomically } = require("../../../shared/db/tx");
@@ -394,6 +396,24 @@ async function update(client, { id, patch = {}, lines = null, containers = null,
 }
 
 /**
+ * Issuing a note says its containers left the port (owner, 26/12/2026): the file
+ * then counts nothing more at the port for them. The day is the note's own, or
+ * today for a delivery still to come, and a person can correct it on the file.
+ */
+async function sayTheyLeftThePort(client, { note, number, actor }) {
+  if (!note.dossier_id || !comesThroughAPort(await repo.serviceOf(client, note.dossier_id))) return;
+  const today = await todayOf(client);
+  const planned = note.delivery_date ? String(note.delivery_date).slice(0, 10) : today;
+  const on = planned < today ? planned : today;
+  const count = await repo.leftPort(client, { noteId: note.delivery_note_id, on });
+  if (!count) return;
+  await audit(client, {
+    actorUserId: actor.user_id || null, action: events.LEFT_PORT, moduleKey: "MOD-29",
+    entityRef: "dossier:" + note.dossier_id, after: { containers: count, out_of_port_on: on, delivery_note: number },
+  });
+}
+
+/**
  * Allocate the number, freeze the shipment details, capture the PDF.
  *
  * Completeness and the approval are asserted BEFORE `numbering.allocate` so a
@@ -427,6 +447,7 @@ async function issue(client, { id, actor = {} }) {
         table: "delivery_note", id, dossierId: before.dossier_id,
       });
     }
+    await sayTheyLeftThePort(client, { note: before, number, actor });
     await documents.capture(client, {
       entityRef: ref(id), docType: "DELIVERY_NOTE", status: "VERIFIED",
     });
@@ -499,6 +520,7 @@ async function cancel(client, { id, reason, actor = {} }) {
       cancelled_at: new Date().toISOString(),
       cancel_reason: String(reason).trim(),
     });
+    await repo.backInPort(client, id);
     await emitEvent(client, {
       eventTypeKey: events.CANCELLED, moduleKey: events.MODULE,
       entityRef: ref(id), actorUserId: actor.user_id || null,

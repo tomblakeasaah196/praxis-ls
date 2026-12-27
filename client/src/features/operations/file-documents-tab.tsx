@@ -34,6 +34,7 @@ const typeName = (d: { doc_type?: string | null; doc_type_name_en?: string | nul
 
 export function FileDocumentsTab({ d, onChanged }: { d: api.DossierOverview; onChanged: () => void }) {
   const docs = d.document_rows;
+  const unpriced = d.procurement.unconverted;
   const held = useFileMoneyAccess();
   const canOrder = useCan("MOD-30");
   const canDeliver = useCan("MOD-32");
@@ -42,6 +43,8 @@ export function FileDocumentsTab({ d, onChanged }: { d: api.DossierOverview; onC
   const fileId = d.dossier.dossier_id;
   // A file that is over has no goods left to declare or to deliver.
   const live = d.dossier.status === "OPEN" || d.dossier.status === "IN_PROGRESS";
+  // A file has one transit order; a cancelled one no longer counts.
+  const ordered = (docs?.transit || []).some((r) => r.status !== "CANCELLED");
 
   const see = (doc: { doc_id: string; original_name?: string | null }, title: string) => (
     <Button
@@ -60,7 +63,7 @@ export function FileDocumentsTab({ d, onChanged }: { d: api.DossierOverview; onC
         title={tr("Transit Orders")}
         count={d.documents.transit_orders}
         action={
-          live && canOrder("create") ? (
+          live && !ordered && canOrder("create") ? (
             <Button size="sm" variant="outline" onClick={() => setStarting("order")}>
               {tr("New Order")}
             </Button>
@@ -196,6 +199,15 @@ export function FileDocumentsTab({ d, onChanged }: { d: api.DossierOverview; onC
           <DocRow label={<span className="text-sm text-muted-foreground">{tr("Total")}</span>}>
             <span className="num text-sm text-foreground">{money(d.procurement.po_total)}</span>
           </DocRow>
+          {unpriced && unpriced.count > 0 && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              {tv("{{n}} document(s) in {{currencies}} have no exchange rate to {{base}} for their date.", {
+                n: unpriced.count,
+                currencies: unpriced.currencies.join(", "),
+                base: "XAF",
+              })}
+            </p>
+          )}
         </section>
       )}
 

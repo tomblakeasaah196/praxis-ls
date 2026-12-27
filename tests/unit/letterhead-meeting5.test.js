@@ -54,8 +54,19 @@ describe("which address prints", () => {
       config: { address_id: "a-old" },
     }, "en");
     const addr = c.header.find((b) => b.id === "address").lines.map((l) => l.text).join(" | ");
-    expect(addr).toContain("5120, Douala");
+    expect(addr).toContain("Avenue Douala Manga Bell");
+    expect(c.header.find((b) => b.id === "po_box").lines.map((l) => l.text)).toEqual(["PO Box 5120"]);
     expect(addr).not.toContain("5121");
+  });
+
+  // "BP 5120, Douala" and, on the next line, "BP 5120" again.
+  test.each([["en", "PO Box 5120"], ["fr", "BP 5120"]])("the box is said once: on its own line, else in the address (%s)", (language, box) => {
+    const head = (over) => blocks.compose({ entity: { legal_name: "ACME" }, addresses: [OLD], ...over }, language).header
+      .filter((b) => ["address", "po_box"].includes(b.id) && b.visible).flatMap((b) => b.lines.map((l) => l.text));
+    const street = "1030, Avenue Douala Manga Bell";
+    expect(head()).toEqual([street, "Douala", box]);
+    expect(head({ config: { show_po_box: false, show_postal_address: false } })).toEqual([street, `${box}, Douala`]);
+    expect(head({ layout: { header: [{ id: "po_box", visible: false }] } })).toEqual([street, `${box}, Douala`]);
   });
 
   // A French letterhead read "PO Box 5120", and one typed "BP 5120" read "PO Box BP 5120".
@@ -77,6 +88,8 @@ describe("RCCM and NIU on one line", () => {
   test("one line by default, one per line when switched off", () => {
     expect(lh.identifierText(ids)).toEqual(["RCCM: RC/DLA/2021/B/2060 · NIU: M042116033580Q"]);
     expect(lh.identifierText(ids, false)).toEqual(["RCCM RC/DLA/2021/B/2060", "NIU M042116033580Q"]);
+    // French puts a space before its colon.
+    expect(lh.identifierText(ids, true, "fr")).toEqual(["RCCM\u00a0: RC/DLA/2021/B/2060 · NIU\u00a0: M042116033580Q"]);
   });
 
   test("the rendered preview's identifier line follows the same switch", () => {

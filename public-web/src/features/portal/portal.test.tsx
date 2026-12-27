@@ -10,11 +10,8 @@ import { PortalApp } from "./portal-app";
 import { parseAmount } from "./lib/numbers";
 import { errorText } from "./ui/kit";
 import { en, fr } from "./portal-copy";
-import { en as siteDict } from "@/lib/i18n-dict";
-import { forgetStarters } from "@/lib/port-search";
 import { en as steps } from "@/components/quote/quote-steps-copy";
 
-const site = siteDict.site.quote;
 import { PLATE_GROUND_FLOOR, SCRIM_DOOR_VEIL, SCRIM_DOOR_WASH, SCRIM_FLOOR } from "@/components/site/hero-scrim";
 
 /**
@@ -344,6 +341,38 @@ describe("home", () => {
   });
 });
 
+describe("the dates of a shipment (owner, 26/12/2026: no date until somebody enters one)", () => {
+  const CARD = {
+    dossier_id: "d1", ref: "ATL-1", title: null, status: "IN_PROGRESS", mode: "SEA", service: "Sea import", origin: null, destination: null, arrival: null, arrived: false,
+    transport_ref: null, conveyance: null, progress: { done: 1, total: 3, percent: 33 }, current_step: "Discharged", current_status: "IN_PROGRESS", next_due: null, last_update: null, created_at: "2026-09-01T10:00:00Z", open_requests: 0,
+  };
+  const step = (code: string, over = {}) => ({ code, label: code, status: "PENDING", milestone_instance_id: code, ...over });
+  const lines = async (discharged = {}, delivery = {}) => {
+    const milestones = [step("Arrived", { status: "DONE", completed_at: "2027-01-05T10:00:00Z" }), step("Discharged", discharged), step("Delivery", { is_delivery: true, ...delivery })];
+    stubApi(true, {
+      "/portal/client/shipments/d1": () => [200, { data: { shipment: CARD, milestones, assumptions: [], facts: null, requests: [], documents: [], invoices: [] } }],
+      "/portal/client/tickets": () => [200, { data: [] }],
+    });
+    sessionStorage.setItem("praxis.portal.token", "tok");
+    const { findByText, container } = await mount("/portal/shipments/d1");
+    await findByText("Delivery");
+    return [...container.querySelectorAll(".pt-step")].map((li) => [...li.querySelectorAll("p")].slice(1).map((p) => p.textContent).join(" "));
+  };
+
+  it("the delivery is to be confirmed, then promised; the other steps promise nothing", async () => {
+    expect(await lines()).toEqual(["05 Jan 2027", "", en.ship.dateToConfirm]);
+  });
+
+  it("is promised once somebody has entered the date", async () => {
+    expect(await lines({}, { promised_on: "2027-01-15" })).toEqual(["05 Jan 2027", "", "Promised for 15 Jan 2027"]);
+  });
+
+  it("a company that shows its estimates has them marked so, and a step on hold says both", async () => {
+    expect(await lines({ status: "BLOCKED", estimated_on: "2027-01-07" }, { estimated_on: "2027-01-15" }))
+      .toEqual(["05 Jan 2027", `${en.ship.onHold} Estimated 07 Jan 2027`, "Estimated 15 Jan 2027"]);
+  });
+});
+
 describe("a shipment whose file is closed", () => {
   const CARD = {
     dossier_id: "d1", ref: "ATL-1", title: null, status: "COMPLETED", mode: "SEA", service: "Sea import", origin: null, destination: null, arrival: null, arrived: false,
@@ -376,6 +405,21 @@ describe("a shipment whose file is closed", () => {
     expect(await findByText(en.ship.cancelledLine)).toBeInTheDocument();
     expect(container.querySelector('[data-state="current"]')).toBeNull();
     expect(container.querySelectorAll('[data-state="done"]')).toHaveLength(1);
+  });
+
+  it("prints the team's note under its stage, as it was typed", async () => {
+    const note = "Terminal closed until Monday.\nWe go back on Tuesday.";
+    stubApi(true, {
+      "/portal/client/shipments/d1": () => [200, { data: { shipment: { ...CARD, status: "OPEN" }, milestones: STEPS.map((s, i) => ({ ...s, progress_note: i === 1 ? note : null })), assumptions: [], facts: null, requests: [], documents: [], invoices: [] } }],
+      "/portal/client/tickets": () => [200, { data: [] }],
+    });
+    sessionStorage.setItem("praxis.portal.token", "tok");
+    const { findByText, container } = await mount("/portal/shipments/d1");
+    const line = await findByText(/^Terminal closed until Monday\./);
+    expect(line.textContent).toBe(note);
+    expect(line).toHaveClass("whitespace-pre-line");
+    expect(line.closest("li")).toHaveTextContent("Step 1");
+    expect(container.querySelectorAll(".whitespace-pre-line")).toHaveLength(1);
   });
 });
 
@@ -739,307 +783,6 @@ describe("notifications", () => {
   });
 });
 
-// Each case walks a whole sheet — several debounced searches end to end — so
-// the per-test ceiling is raised to match SLOW below.
-describe("the quote sheet's route", { timeout: 20000 }, () => {
-  const PLACE = (over: Record<string, unknown>) => ({
-    geo_place_id: "00000000-0000-4000-8000-000000000001",
-    name: "Douala",
-    country: "CM",
-    region: "Littoral",
-    kind: "AIRPORT",
-    unlocode: null,
-    formatted: "DLA · Douala International Airport",
-    latitude: 4.0,
-    longitude: 9.7,
-    ...over,
-  });
-  const CAN = PLACE({ geo_place_id: "00000000-0000-4000-8000-000000000002", name: "Guangzhou Baiyun", country: "CN", region: "Guangdong", formatted: "CAN · Guangzhou Baiyun International Airport" });
-  const DLA = PLACE({});
-  const EMPTY = { places: [], recent: [], popular: [], has_exact: false, provider: { requested: false, status: "NOT_REQUESTED", results: [] } };
-  /** The picker answers after its debounce (200 ms, 380 ms for a door), so
-   *  Testing Library's one-second default is too tight on a loaded runner. */
-  const SLOW = { timeout: 4000 };
-
-  /** The search, answered by what was asked — and every ask recorded. */
-  function placesRoute(asked: URLSearchParams[]) {
-    return (_init?: RequestInit, url?: URL): [number, Json] => {
-      const p = url!.searchParams;
-      asked.push(p);
-      const q = (p.get("q") || "").toLowerCase();
-      if (!q) return [200, { data: { ...EMPTY, popular: p.getAll("kind").includes("AIRPORT") ? [DLA] : [] } }];
-      if (q.startsWith("guang")) return [200, { data: { ...EMPTY, places: [CAN] } }];
-      if (q === "douala") return [200, { data: { ...EMPTY, places: [DLA], has_exact: true } }];
-      if (q.startsWith("bona") && p.get("provider") === "true") {
-        return [
-          200,
-          {
-            data: {
-              ...EMPTY,
-              provider: {
-                requested: true,
-                status: "OK",
-                results: [{ provider_place_id: "geo-77", name: "Rue 1.234", formatted: "Rue 1.234, Bonabéri, Douala, Cameroon", country: "CM", latitude: 4.07, longitude: 9.66, kind: "ADDRESS" }],
-              },
-            },
-          },
-        ];
-      }
-      return [200, { data: EMPTY }];
-    };
-  }
-
-  const ANY_MODE = ["EXW", "FCA", "CPT", "CIP", "DAP", "DPU", "DDP"].map((code) => ({ code, name_en: `${code} name`, name_fr: `${code} nom`, sea_only: false }));
-  /** The tenant's active services, as /portal/client/quote-services sends them. */
-  const SERVICES = [
-    { service_type_id: "s-air-imp", name_en: "Air Freight Import", name_fr: "Fret Aérien Import", card: "AIR", flow: "IMPORT", enquiry_shape: "ROUTE", incoterms: ANY_MODE },
-    { service_type_id: "s-air-exp", name_en: "Air Freight Export", name_fr: "Fret Aérien Export", card: "AIR", flow: "EXPORT", enquiry_shape: "ROUTE", incoterms: ANY_MODE },
-    { service_type_id: "s-rail-hin", name_en: "Rail Hinterland Transit", name_fr: "Transit Ferroviaire Hinterland", card: "RAIL", flow: "HINTERLAND", enquiry_shape: "ROUTE", incoterms: ANY_MODE },
-    { service_type_id: "s-rail-inl", name_en: "Rail Transportation", name_fr: "Transport Ferroviaire", card: "RAIL", flow: "INLAND", enquiry_shape: "ROUTE", incoterms: ANY_MODE },
-    { service_type_id: "s-wh", name_en: "Warehousing", name_fr: "Entreposage", card: "STORAGE", flow: "INLAND", enquiry_shape: "STORAGE", incoterms: [] },
-    { service_type_id: "s-proj", name_en: "Project Cargo", name_fr: "Cargaison Spéciale", card: "OTHER", flow: "END_TO_END", enquiry_shape: "ROUTE", incoterms: ANY_MODE },
-  ];
-
-  async function openQuote(extra: typeof routes = {}) {
-    const sent: Record<string, unknown>[] = [];
-    const asked: URLSearchParams[] = [];
-    stubApi(true, {
-      "/portal/client/quote-requests": (init?: RequestInit) => {
-        if (init?.method === "POST") {
-          sent.push(JSON.parse(String(init.body)));
-          return [201, { data: {} }];
-        }
-        return [200, { data: [] }];
-      },
-      "/portal/client/quote-services": () => [200, { data: SERVICES }],
-      "/portal/client/quote-requests/documents": () => [201, { data: { doc_id: "00000000-0000-4000-8000-0000000000d1", name: "invoice.pdf" } }],
-      "/portal/client/places": placesRoute(asked),
-      ...extra,
-    });
-    vi.stubGlobal("XMLHttpRequest", FakeXHR);
-    sessionStorage.setItem("praxis.portal.token", "tok");
-    const view = await mount("/portal/quotes?new=1");
-    return { ...view, sent, asked };
-  }
-
-  async function openAirImport(extra: typeof routes = {}) {
-    const view = await openQuote(extra);
-    fireEvent.click(await view.findByRole("radio", { name: site.modeAIR }));
-    fireEvent.click(view.getByRole("radio", { name: steps.flowIMPORT }));
-    fireEvent.click(view.getByRole("button", { name: new RegExp(en.common.next) }));
-    return view;
-  }
-
-  /** The cargo step, then the documents step — one invoice, uploaded — then Send. */
-  async function finish(view: Awaited<ReturnType<typeof openQuote>>, what: string) {
-    fireEvent.click(view.getByRole("button", { name: new RegExp(en.common.next) }));
-    fireEvent.change(await view.findByRole("textbox", { name: en.quote.what }), { target: { value: what } });
-    fireEvent.click(view.getByRole("button", { name: new RegExp(en.common.next) }));
-    await view.findByText(steps.docsWhy, { exact: false });
-    const input = view.getByLabelText(steps.docsAdd) as HTMLInputElement;
-    fireEvent.change(input, { target: { files: [new File(["%PDF-1.4"], "invoice.pdf", { type: "application/pdf" })] } });
-    await view.findByText(steps.docsComplete, undefined, SLOW);
-    fireEvent.click(view.getByRole("button", { name: new RegExp(en.quote.send) }));
-  }
-
-  it("names the ends for the mode, and an airport field searches airports", async () => {
-    const { findByRole, findByText, asked } = await openAirImport();
-    fireEvent.click(await findByRole("button", { name: new RegExp(en.quote.route.aol) }));
-    // Before typing: the tenant's popular airports, one tap away.
-    const input = await findByRole("combobox", { name: en.quote.route.aol }, SLOW);
-    await findByText("Douala", undefined, SLOW);
-    fireEvent.change(input, { target: { value: "guang" } });
-    fireEvent.click(await findByRole("option", { name: /Guangzhou Baiyun/ }, SLOW));
-    const typed = asked.find((p) => p.get("q") === "guang")!;
-    expect(typed.getAll("kind")).toEqual(["AIRPORT"]);
-    // A port or airport field never spends the worldwide search on typing.
-    expect(typed.get("provider")).toBeNull();
-    // The choice reads back with the code on the booking.
-    const field = await findByRole("button", { name: new RegExp(`${en.quote.route.aol}.*Guangzhou Baiyun`) });
-    expect(field.textContent).toContain("CAN");
-  });
-
-  it("answers from the busiest airports while the search is still running, with the code, the city and the country", async () => {
-    forgetStarters();
-    const CDG = { geo_place_id: "00000000-0000-4000-8000-000000000003", name: "Paris Charles de Gaulle", official_name: null, city: "Paris", country: "FR", kind: "AIRPORT", unlocode: "FRPAR", iata: "CDG", icao: "LFPG", other_names: ["Roissy"], traffic_rank: 100 };
-    const { findByRole, asked } = await openAirImport({
-      "/public/places/starter": () => [200, { data: [CDG] }],
-      // The server knows nothing of it: the row can only be the browser's own.
-      "/portal/client/places": () => [200, { data: EMPTY }],
-    });
-    fireEvent.click(await findByRole("button", { name: new RegExp(en.quote.route.aol) }));
-    fireEvent.change(await findByRole("combobox", { name: en.quote.route.aol }, SLOW), { target: { value: "roissy" } });
-    const row = await findByRole("option", { name: /Paris Charles de Gaulle/ }, SLOW);
-    expect(row.textContent).toContain("CDG");
-    expect(row.textContent).toContain("Paris · France");
-    expect(asked).toEqual([]);
-    forgetStarters();
-  });
-
-  it("offers no typed row when the company wants the airport chosen from the list (PRT-05)", async () => {
-    const { findByRole, findByText, queryByRole } = await openAirImport({
-      "/portal/client/places": () => [200, { data: { ...EMPTY, must_pick: true } }],
-    });
-    fireEvent.click(await findByRole("button", { name: new RegExp(en.quote.route.aol) }));
-    const box = await findByRole("combobox", { name: en.quote.route.aol }, SLOW);
-    fireEvent.change(box, { target: { value: "Nowhere Field" } });
-    await findByText(en.place.nonePick, undefined, SLOW);
-    expect(queryByRole("option")).toBeNull();
-    // And Enter takes nothing either.
-    fireEvent.keyDown(box, { key: "Enter" });
-    expect(queryByRole("combobox", { name: en.quote.route.aol })).toBeTruthy();
-  });
-
-  it("prices the whole journey: two airports and a door, each sent as a pick", async () => {
-    const view = await openAirImport();
-    const { findByRole, getByRole, sent, asked } = view;
-
-    fireEvent.click(await findByRole("button", { name: new RegExp(en.quote.route.aol) }));
-    fireEvent.change(await findByRole("combobox", { name: en.quote.route.aol }, SLOW), { target: { value: "guangzhou" } });
-    fireEvent.click(await findByRole("option", { name: /Guangzhou Baiyun/ }, SLOW));
-
-    fireEvent.click(await findByRole("button", { name: new RegExp(en.quote.route.aod) }));
-    fireEvent.change(await findByRole("combobox", { name: en.quote.route.aod }, SLOW), { target: { value: "Douala" } });
-    fireEvent.click(await findByRole("option", { name: /Douala/ }, SLOW));
-
-    // The door: added with one tap, and its search opens by itself.
-    fireEvent.click(getByRole("button", { name: new RegExp(en.quote.route.deliveryAdd) }));
-    fireEvent.change(await findByRole("combobox", { name: en.quote.route.delivery }, SLOW), { target: { value: "Bonaberi" } });
-    fireEvent.click(await findByRole("option", { name: /Rue 1\.234/ }, SLOW));
-    // A door searches addresses worldwide as they type.
-    expect(asked.some((p) => p.get("q") === "Bonaberi" && p.get("provider") === "true")).toBe(true);
-
-    await finish(view, "2 pallets of spare parts");
-    await waitFor(() => expect(sent).toHaveLength(1), SLOW);
-    expect(sent[0]).toMatchObject({
-      service_type_id: "s-air-imp",
-      incoterm: "TBD",
-      documents: [{ doc_id: "00000000-0000-4000-8000-0000000000d1", document_kind: "COMMERCIAL_INVOICE" }],
-      origin_location: "Guangzhou Baiyun",
-      origin_place: { geo_place_id: CAN.geo_place_id },
-      destination_location: "Douala",
-      destination_place: { geo_place_id: DLA.geo_place_id },
-      delivery_location: "Rue 1.234, Bonabéri, Douala, Cameroon",
-      // The provider's id and the words that found it — never the pin.
-      delivery_place: { provider_place_id: "geo-77", query: "Bonaberi", country: "CM" },
-    });
-    expect(sent[0]).not.toHaveProperty("collection_location");
-    expect(JSON.stringify(sent[0])).not.toMatch(/latitude|longitude/);
-  });
-
-  it("takes a place no map knows, as written, and says the desk will pin it", async () => {
-    const view = await openAirImport();
-    const { findByRole, getByRole, findByText, sent } = view;
-    fireEvent.click(await findByRole("button", { name: new RegExp(en.quote.route.aol) }));
-    fireEvent.change(await findByRole("combobox", { name: en.quote.route.aol }, SLOW), { target: { value: "Guangzhou" } });
-    fireEvent.click(await findByRole("option", { name: /Guangzhou Baiyun/ }, SLOW));
-    fireEvent.click(await findByRole("button", { name: new RegExp(en.quote.route.aod) }));
-    fireEvent.change(await findByRole("combobox", { name: en.quote.route.aod }, SLOW), { target: { value: "Douala" } });
-    fireEvent.click(await findByRole("option", { name: /Douala/ }, SLOW));
-
-    fireEvent.click(getByRole("button", { name: new RegExp(en.quote.route.collectionAdd) }));
-    const box = await findByRole("combobox", { name: en.quote.route.collection }, SLOW);
-    fireEvent.change(box, { target: { value: "Supplier yard, km 12" } });
-    const asWritten = en.place.useTyped.replace("{{term}}", "Supplier yard, km 12");
-    fireEvent.click(await findByRole("option", { name: new RegExp(asWritten.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) }, SLOW));
-    await findByText(en.place.typed, undefined, SLOW);
-
-    await finish(view, "Machine parts");
-    await waitFor(() => expect(sent).toHaveLength(1), SLOW);
-    expect(sent[0].collection_location).toBe("Supplier yard, km 12");
-    expect(sent[0]).not.toHaveProperty("collection_place");
-  });
-
-  it("closes only the search on Escape — the half-filled quote survives", async () => {
-    const { findByRole, queryByRole, getByRole } = await openAirImport();
-    fireEvent.click(await findByRole("button", { name: new RegExp(en.quote.route.aol) }));
-    await findByRole("combobox", { name: en.quote.route.aol }, SLOW);
-    fireEvent.keyDown(document, { key: "Escape" });
-    await waitFor(() => expect(queryByRole("combobox", { name: en.quote.route.aol })).toBeNull());
-    // Still on the route step of the same sheet.
-    expect(getByRole("button", { name: new RegExp(en.quote.route.aod) })).toBeTruthy();
-  });
-
-  it("will not send without a document — the invoice is the one it asks for", async () => {
-    const view = await openAirImport();
-    const { findByRole, getByRole, findByText, sent } = view;
-    fireEvent.click(await findByRole("button", { name: new RegExp(en.quote.route.aol) }));
-    fireEvent.change(await findByRole("combobox", { name: en.quote.route.aol }, SLOW), { target: { value: "guangzhou" } });
-    fireEvent.click(await findByRole("option", { name: /Guangzhou Baiyun/ }, SLOW));
-    fireEvent.click(await findByRole("button", { name: new RegExp(en.quote.route.aod) }));
-    fireEvent.change(await findByRole("combobox", { name: en.quote.route.aod }, SLOW), { target: { value: "Douala" } });
-    fireEvent.click(await findByRole("option", { name: /Douala/ }, SLOW));
-    fireEvent.click(getByRole("button", { name: new RegExp(en.common.next) }));
-    fireEvent.change(await findByRole("textbox", { name: en.quote.what }), { target: { value: "Spare parts" } });
-    fireEvent.click(getByRole("button", { name: new RegExp(en.common.next) }));
-    await findByText(steps.docsRequired, { exact: false });
-    fireEvent.click(getByRole("button", { name: new RegExp(en.quote.send) }));
-    expect(await findByText(steps.errDocs)).toBeTruthy();
-    expect(sent).toHaveLength(0);
-  });
-
-  it("offers the service's own Incoterms and Not sure — and sends the one picked", async () => {
-    const view = await openAirImport();
-    const { findByRole, getByRole, sent } = view;
-    const terms = within(getByRole("group", { name: site.incoterm }));
-    expect(terms.getAllByRole("radio")).toHaveLength(8);
-    expect(terms.queryByRole("radio", { name: /^FOB/ })).toBeNull();
-    fireEvent.click(terms.getByRole("radio", { name: /^DAP/ }));
-    fireEvent.click(await findByRole("button", { name: new RegExp(en.quote.route.aol) }));
-    fireEvent.change(await findByRole("combobox", { name: en.quote.route.aol }, SLOW), { target: { value: "guangzhou" } });
-    fireEvent.click(await findByRole("option", { name: /Guangzhou Baiyun/ }, SLOW));
-    fireEvent.click(await findByRole("button", { name: new RegExp(en.quote.route.aod) }));
-    fireEvent.change(await findByRole("combobox", { name: en.quote.route.aod }, SLOW), { target: { value: "Douala" } });
-    fireEvent.click(await findByRole("option", { name: /Douala/ }, SLOW));
-    await finish(view, "Spare parts");
-    await waitFor(() => expect(sent).toHaveLength(1), SLOW);
-    expect(sent[0].incoterm).toBe("DAP");
-  });
-
-  it("asks a hinterland transit which way it runs, and sends the answer", async () => {
-    const view = await openQuote();
-    fireEvent.click(await view.findByRole("radio", { name: site.modeRAIL }));
-    fireEvent.click(view.getByRole("radio", { name: steps.flowHINTERLAND }));
-    fireEvent.click(view.getByRole("button", { name: new RegExp(en.common.next) }));
-    expect(await view.findByText(steps.errHinterland)).toBeTruthy();
-    fireEvent.click(view.getByRole("radio", { name: new RegExp(steps.hinterlandINTO) }));
-    fireEvent.click(view.getByRole("button", { name: new RegExp(en.common.next) }));
-    await view.findByRole("button", { name: new RegExp(en.quote.from) });
-  });
-
-  it("goes straight to the place and the duration for storage — one service, no flow", async () => {
-    const view = await openQuote();
-    fireEvent.click(await view.findByRole("radio", { name: site.modeSTORAGE }));
-    expect(view.queryByRole("group", { name: steps.flow })).toBeNull();
-    fireEvent.click(view.getByRole("button", { name: new RegExp(en.common.next) }));
-    expect(await view.findByLabelText(site.warehouseLocation)).toBeTruthy();
-  });
-
-  it("keeps Project Cargo under Other services", async () => {
-    const view = await openQuote();
-    await view.findByRole("radio", { name: site.modeAIR });
-    expect(view.queryByRole("radio", { name: "Project Cargo" })).toBeNull();
-    fireEvent.click(view.getByRole("button", { name: steps.otherServices }));
-    fireEvent.click(view.getByRole("radio", { name: "Project Cargo" }));
-    fireEvent.click(view.getByRole("button", { name: new RegExp(en.common.next) }));
-    await view.findByRole("button", { name: new RegExp(en.quote.from) });
-  });
-
-  it("writes the weight in tonnes with a capital T", async () => {
-    const view = await openAirImport();
-    const { findByRole, getByRole, findByText } = view;
-    fireEvent.click(await findByRole("button", { name: new RegExp(en.quote.route.aol) }));
-    fireEvent.change(await findByRole("combobox", { name: en.quote.route.aol }, SLOW), { target: { value: "guangzhou" } });
-    fireEvent.click(await findByRole("option", { name: /Guangzhou Baiyun/ }, SLOW));
-    fireEvent.click(await findByRole("button", { name: new RegExp(en.quote.route.aod) }));
-    fireEvent.change(await findByRole("combobox", { name: en.quote.route.aod }, SLOW), { target: { value: "Douala" } });
-    fireEvent.click(await findByRole("option", { name: /Douala/ }, SLOW));
-    fireEvent.click(getByRole("button", { name: new RegExp(en.common.next) }));
-    fireEvent.change(await findByRole("textbox", { name: en.quote.weight }), { target: { value: "25000" } });
-    expect(await findByText("≈ 25 T")).toBeTruthy();
-  });
-});
-
 describe("a request, opened (meeting 6, item 2.9)", { timeout: 20000 }, () => {
   const DETAIL = {
     quote_request_id: "q-1",
@@ -1115,7 +858,7 @@ describe("a request's stage, in the client's words (lean revamp PR 6)", { timeou
     const ROW = (stage: string, ref: string) => ({
       quote_request_id: `q-${ref}`, public_ref: ref, stage, service_category: "Sea Freight Import", service_type: null, service_type_id: null,
       service: null, hinterland_direction: null, origin_location: "Shanghai", destination_location: "Douala", collection_location: null,
-      delivery_location: null, origin_place: null, destination_place: null, collection_place: null, delivery_place: null,
+      delivery_location: null,
       warehouse_location: null, warehouse_duration: null, incoterm: "FOB", estimated_weight: null, cargo_description: null,
       documents: 0, created_at: "2026-09-29T08:00:00Z",
     });
@@ -1155,6 +898,7 @@ describe("quotations (meeting 6, PR 4)", { timeout: 20000 }, () => {
           { label: "VAT 19.25%", amount: 100000 },
           { label: "Paid on your behalf, no VAT", amount: 400000 },
         ],
+        rate_note: null,
       },
       // The price table's rows exactly as the PDF prints them.
       lines: [
@@ -1266,6 +1010,15 @@ describe("quotations (meeting 6, PR 4)", { timeout: 20000 }, () => {
     expect(getAllByText(en.offer.ttc).length).toBeGreaterThan(0);
     fireEvent.click(getByText(en.offer.back));
     await waitFor(() => expect(getByTestId("loc").textContent).toBe("/portal/quotations"));
+  });
+
+  it("in another currency, says under the total at which rate the invoice will be made", async () => {
+    const note = "1 EUR = 655.957 XAF. Your invoice will be in XAF, at this rate.";
+    const euros = { ...DETAIL.quotation, currency: "EUR", totals: { ...DETAIL.quotation.totals, rate_note: note } };
+    stubApi(true, offerRoutes({ [`/portal/client/quotations/${Q}`]: () => [200, { data: { ...DETAIL, quotation: euros } }] }));
+    sessionStorage.setItem("praxis.portal.token", "tok");
+    const { findByText } = await mount(`/portal/quotations/${Q}`);
+    await findByText(note);
   });
 
   it("accepts by signing — the code, then the stamp — against the quotation's own endpoints", async () => {

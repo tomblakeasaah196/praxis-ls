@@ -16,6 +16,9 @@
  *                   moves: the one its own posting used (E2E-77). A request
  *                   raised before that party had its own account carries the
  *                   general one, which takes no entry any more
+ *   booked          for a debt in another currency: what the books hold of it,
+ *                   in that currency and in francs, and what is paid already.
+ *                   Paying it closes that account at those francs (E2E-95)
  *   onPaid          what disbursing an instalment does to the source: a
  *                   supplier invoice gains its payment row and becomes PAID, a
  *                   payroll run becomes DISBURSED, a loan records its repayment,
@@ -31,6 +34,7 @@
 const { rounding: { round } } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
 const { decimalsOf, decimalsSettling } = require("../../../shared/finance/currency-decimals");
+const fx = require("../../../shared/finance/foreign-currency");
 const { accountFor } = require("../../../shared/config/finance-accounts");
 const partyAccounting = require("../../master/party-accounting.service");
 const { netPayable } = require("../../procurement/supplier_invoice/supplier_invoice.rules");
@@ -124,6 +128,15 @@ const SUPPLIER_INVOICE = {
   async settles(client, id) {
     const si = await one(client, "SELECT supplier_id, entry_id FROM supplier_invoice WHERE supplier_invoice_id = $1", [id]);
     return si ? partyAccounting.settlingAccount(client, { kind: "supplier", partyId: si.supplier_id, entryId: si.entry_id }) : null;
+  },
+  async booked(client, id) {
+    const si = await one(client, "SELECT entry_id FROM supplier_invoice WHERE supplier_invoice_id = $1", [id]);
+    const on = si && await fx.bookedOn(client, {
+      entryId: si.entry_id, accountCode: await partyAccounting.accountOnEntry(client, { kind: "supplier", entryId: si.entry_id }),
+    });
+    if (!on) return null;
+    const { paid } = await one(client, "SELECT COALESCE(SUM(amount), 0) AS paid FROM supplier_invoice_payment WHERE supplier_invoice_id = $1", [id]);
+    return { ...on, paid: Number(paid), account_code: await SUPPLIER_INVOICE.settles(client, id) };
   },
   async onPaid(client, { sourceId, amount, paidOn, entry, treasuryAccountId, cr, actor }) {
     const supplierInvoice = require("../../procurement/supplier_invoice/supplier_invoice.service");
@@ -251,6 +264,15 @@ const LOAN_REPAYMENT = {
       per_request: true,
       lines,
     };
+  },
+  async booked(client, id) {
+    const eng = await one(client, "SELECT coa_code, drawdown_entry_id FROM debt_engagement WHERE debt_engagement_id = $1", [id]);
+    if (!eng || !eng.drawdown_entry_id) return null; // its money came in outside the app: nothing here to close
+    const code = eng.coa_code || await account(client, "loan", "162");
+    const on = await fx.bookedOn(client, { entryId: eng.drawdown_entry_id, accountCode: code });
+    if (!on) return null;
+    const { paid } = await one(client, "SELECT COALESCE(SUM(principal_part), 0) AS paid FROM debt_repayment WHERE debt_engagement_id = $1", [id]);
+    return { ...on, paid: Number(paid), account_code: code };
   },
   async onPaid(client, { sourceId, shares, paidOn, entry, actor }) {
     const debt = require("../../finance/debt/debt.service");

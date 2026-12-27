@@ -21,6 +21,7 @@ async function deleteLines(client, invoiceId) {
   await client.query("DELETE FROM invoice_line WHERE invoice_id = $1", [invoiceId]);
 }
 const insertLine = (client, data) => insertOne(client, "invoice_line", data);
+const updateLine = (client, lineId, fields) => updateOne(client, "invoice_line", "invoice_line_id", lineId, fields);
 
 /**
  * What an invoice was issued for and what its posted credit notes took back.
@@ -62,4 +63,4 @@ async function getCreditNote(client, id) {
   return rows[0] || null;
 }
 
-module.exports = { insertInvoice, getInvoice, updateInvoice, deleteLines, insertLine, listLines, creditedOf, listCreditNotes, getCreditNote };
+module.exports = { insertInvoice, getInvoice, updateInvoice, deleteLines, insertLine, updateLine, listLines, creditedOf, listCreditNotes, getCreditNote };

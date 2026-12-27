@@ -38,6 +38,7 @@ const { everySubject } = require("@praxis/shared").paperSubjects;
 const words = require("../quotation/quotation.mail");
 const { langOf } = require("../../../shared/text/figures");
 const { logger } = require("../../../config/logger");
+const { onlyLanguage } = require("../../site/site_settings/site_switches");
 
 /**
  * Whether this mail already left for this record, in whichever style of subject
@@ -71,12 +72,14 @@ async function acknowledgeRequest(client, { quoteRequestId }) {
   if (r.intake_channel !== "WEBSITE") return { skipped: "not a website request" };
   if (!r.requester_email) return { skipped: "no address" };
   const entityRef = `quote_request:${r.quote_request_id}`;
+  // The website's language: the one it is allowed when there is only one (LAN-03).
+  const language = (await onlyLanguage(client)) || r.requester_language;
   const company = await words.companyName(client, r.entity_id);
   const mail = words.acknowledged({
-    ...(await words.requested(client, r.quote_request_id, r.requester_language)),
-    reference: r.public_ref || "", company, language: r.requester_language, style: (await mailBrand(client)).subjectStyle,
+    ...(await words.requested(client, r.quote_request_id, language)),
+    reference: r.public_ref || "", company, language, style: (await mailBrand(client)).subjectStyle,
   });
-  if (await alreadySent(client, { entityRef, about: words.acknowledgedAbout({ reference: r.public_ref, language: r.requester_language }) })) return { skipped: "already sent" };
+  if (await alreadySent(client, { entityRef, about: words.acknowledgedAbout({ reference: r.public_ref, language }) })) return { skipped: "already sent" };
   await emailService.send(client, {
     to: r.requester_email,
     subject: mail.subject,
@@ -86,8 +89,8 @@ async function acknowledgeRequest(client, { quoteRequestId }) {
     entityRef,
     sendPoint: "site.quote.ack",
     entityId: r.entity_id || null,
-    language: langOf(r.requester_language),
-    partyLanguage: langOf(r.requester_language),
+    language: langOf(language),
+    partyLanguage: langOf(language),
   });
   return { sent: true };
 }

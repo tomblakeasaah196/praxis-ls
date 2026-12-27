@@ -470,8 +470,9 @@ Une clause marquée **Statutory** (« Prévue par la loi ») suit le Code du tra
 3. La personne signe de l'une de ces trois façons :
    - Dans **My HR**, quand elle a un accès ([Contrats](#ws-my-hr-contracts)).
    - Par e-mail : appuyez sur **Send for Signature** (« Envoyer pour signature ») et choisissez l'adresse.
-     Elle lit et signe à partir d'un lien, avec un code envoyé à la même adresse. Elle n'a besoin d'aucun
-     compte. Le lien dure 7 jours, et un nouvel envoi le remplace.
+     Elle lit et signe à partir d'un lien, avec un code envoyé à la même adresse. Le lien s'ouvre dans
+     n'importe quel navigateur et ne demande jamais de se connecter. Il dure 7 jours, et un nouvel envoi le
+     remplace.
    - Sur papier : appuyez sur **Print** (« Imprimer »), faites signer, puis **Upload Signed Copy** (« Joindre
      l'exemplaire signé ») et **Mark Signed** (« Marquer comme signé »).
 4. Quand les deux ont signé, le contrat indique **Signed** et l'exemplaire signé se trouve dans la

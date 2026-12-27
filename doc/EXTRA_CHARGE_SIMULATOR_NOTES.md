@@ -52,6 +52,38 @@ entered for a later date changes nothing before it.
 The storage count was checked against a terminal's bill of October 2023: a box charged from 23/09 to 30/10 was
 billed 32 days, which is that period without its Sundays.
 
+## On an operations file
+
+The Extra Charges tab, and the button at the top of the file, show for a sea import and for road transit to a
+hinterland country (`rules.appliesTo`). Everything is read from the file: nothing is typed to get a figure.
+
+| What | Where it is kept |
+|---|---|
+| Free Time in Port, Free Time for the Empty | Two fields of the file's own form, in `dossier.details_json` (`free_time_port_days`, `free_time_empty_days`). The milestones read the second one for the empty's reminders. Empty means the line's own days |
+| Estimated Gate-Out, days for the empty, a destination somebody chose | `dossier_extra_charge` (migration 15871), one row per file |
+
+`PUT /extra-charge-simulations/file/:dossierId` keeps them, for whoever may edit the file, while it is open.
+An estimated gate-out that has gone by is kept but not used: the charges are counted to today, and the tab says so.
+
+**A delivery note gives its containers the day they left the port.** Issuing one fills it where nobody had: the
+note's own date, or today for a delivery still to come. A person corrects it on the file. Cancelling the note
+takes back only what it wrote. Containers without a number have no row to hold a date, so the note's line does.
+
+## The morning warnings
+
+Every morning at 07:10 (`EXTRA_CHARGE_WARNINGS_CRON`, LIVE only) `extra_charge_simulation.warnings.js` looks at
+every open file the charges apply to, with the same estimate its tab shows.
+
+| When | Who is told |
+|---|---|
+| Three days before the free time at the port ends (SOON) | The person in charge of the file |
+| The first day that costs (PAID), with the price of each extra day | The person in charge, the roles in Also Tell (Milestones, Scheduling Policy) and the CEO |
+
+One message to a person per morning, by the bell and by email. `dossier_extra_charge.told_step` keeps what was
+told, so nothing is said twice; it is emptied when it is no longer true, so a ship that comes later is news
+again. A file nobody hears of goes to whoever may change the files. Only the days in the port: the empty to
+bring back is told by the file's milestones.
+
 ## Where the rates are
 
 `extra_charge_tariff` (migration 15870): one row per card and per date, `scope` LINE or PORT, the prices in

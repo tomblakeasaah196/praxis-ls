@@ -1,34 +1,23 @@
 /**
  * Quotes: asking for a price, and seeing where each request stands.
  *
- * Asking is a sheet of short steps, one decision per screen (meeting 6, PR 2):
+ * ASKING is the website's own form (POR-01): one component for both
+ * (`components/site/quote-wizard`), opened here through a `door` that says who
+ * is asking. The company, the contact and the address come from the sign-in and
+ * are shown, not typed; the phone is filled in and may be corrected; a file goes
+ * up as it is picked. It offers every service the company does, the website's
+ * first. The server reads who the client is off the sign-in and refuses a body
+ * that says otherwise (portal_quote_form.service.js).
  *
- *   1. WHAT — the six cards and the flow, the same component the public
- *      website draws (components/quote/quote-service-step, owner decision Q6),
- *      read from EVERY active service type the tenant has — an existing client
- *      may need one the tenant does not market. The request stores the
- *      service type itself; it used to store translated words and regex-parse
- *      them back (item 2.1).
- *   2. WHERE — the route for a moving service, with the Incoterms THAT service
- *      offers plus "Not sure" (owner decision Q3); the place and the duration
- *      for storage; nothing for a service with no movement.
- *   3. WHAT IT IS — the cargo and its weight ("≈ 25 T").
- *   4. DOCUMENTS — at least one is required, the commercial invoice the one
- *      recommended (owner decision Q4). Each file goes up the moment it is
- *      picked, with its preview and its percentage, so the request can never
- *      exist without its document.
+ * It is a page of its own (`?new=1`), not a sheet: six questions on a phone need
+ * the whole screen, and the back button leaves it. What was typed is kept until
+ * it is sent.
  *
- * The typing stays optional three ways over (prefill + AI fill):
- *
- *   · "Describe it in your own words" — one line, and the steps come back
- *     filled, the service type included when exactly one fits;
- *   · "Same as last time" — their previous request, every field of it;
- *   · "Like PRX-…" — one of their shipments on the move, as the starting point.
- *
- * A sent request opens (a sheet on a phone, a panel on a desktop) with its
- * scope, its documents and "Add a document", its stage as a timeline, and the
- * quotation that answered it (quote-request-detail.tsx, item 2.9). Where a
- * request stands is its STAGE (lean revamp §4.2), in the client's words.
+ * A sent request is in the list at once, and opens (a sheet on a phone, a panel
+ * on a desktop) with its scope, its documents and "Add a document", its stage as
+ * a timeline, and the quotation that answered it (quote-request-detail.tsx, item
+ * 2.9). Where a request stands is its STAGE (lean revamp §4.2), in the client's
+ * words.
  *
  * MEETING 6, PR 4 (item 4.2, agreed in the meeting): this is the "Requests for
  * Quotation" line of the menu, and the offers (quotations, every offer since
@@ -39,126 +28,79 @@
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { withChunkReload } from "@/lib/report";
 import {
   portalQuoteRequests,
-  portalQuoteServices,
+  portalQuoteForm,
   portalCreateQuote,
-  portalQuoteFill,
   portalStageQuoteDocument,
+  type PortalQuoteForm,
   type PortalQuoteRequest,
-  type PortalPlace,
-  type ShipmentCard,
-  type PlaceKind,
 } from "@/lib/portal-api";
-import { num } from "@/lib/format";
 import { getLang } from "@/lib/i18n";
-import {
-  incotermToSend,
-  serviceName,
-  type QuoteCard,
-  type QuoteService,
-} from "@/lib/quote-scope";
-import { useQuoteDocuments } from "@/lib/use-quote-documents";
-import { EMPTY_PICK, QuoteServiceStep, pickedService, pickProblems, type ServicePick } from "@/components/quote/quote-service-step";
-import { IncotermChoice } from "@/components/quote/incoterm-choice";
-import { PackageSizes } from "@/components/quote/package-sizes";
-import { packagesFrom, type PackageAnswer } from "@/lib/package-draft";
-import { QuoteDocumentsStep } from "@/components/quote/quote-documents";
+import { serviceName, type QuoteCard } from "@/lib/quote-scope";
+import type { QuoteDoor } from "@/components/site/quote-wizard";
 import { usePortal } from "../lib/portal-context";
-import { usePageChrome, PageHeader, useSummary } from "../shell/portal-shell";
-import { Sheet, Pill, IconDisc, SkeletonCards, EmptyState, ErrorCard, TextArea, StepDots, useLoad, useToast, errorText, Busy, type Load, RouteLine } from "../ui/kit";
-import { QuoteIcon, PlusIcon, ChevronRightIcon, CheckIcon, RefreshIcon, SparkIcon, ShipIcon, CloseIcon, PinIcon, DocIcon } from "../ui/icons";
-import { PlaceField, EMPTY_PLACE, placeValue, typedValue, pinExact, type PlaceValue } from "../ui/place-picker";
+import { usePageChrome, PageHeader } from "../shell/portal-shell";
+import { Pill, IconDisc, SkeletonCards, EmptyState, ErrorCard, useLoad, useToast, errorText, type Load, RouteLine } from "../ui/kit";
+import { QuoteIcon, PlusIcon, ChevronRightIcon, ChevronLeftIcon, PinIcon, DocIcon } from "../ui/icons";
 import { relDayTitle } from "../lib/when";
-import { parseAmount } from "../lib/numbers";
 import { ModeIcon } from "./shipment-parts";
 import { QuoteRequestSheet, STAGE_TONE, stageKey } from "./quote-request-detail";
 import { QuotesSwitch } from "./quotes-switch";
-// The shared quote steps' copy lives outside the entry dictionary; see
-// quote-steps-i18n.ts. Imported for the side effect.
-import "@/components/quote/quote-steps-i18n";
+
+/** The form and its steps: loaded when somebody asks for a price, not with the list. */
+const QuoteWizard = React.lazy(
+  withChunkReload(() => import("@/components/site/quote-wizard").then((m) => ({ default: m.QuoteWizard }))),
+);
 
 /** The documents a portal request can be sent with (the server's own ceiling). */
 const DOCS_MAX = 10;
 const DOC_MAX_BYTES = 10 * 1024 * 1024;
 
-/* ── the route step, per card ────────────────────────────────────────────── */
-
-/**
- * What the route step asks, and what each end may be — the same engine as the
- * desk's operations file, which asks an air file for an ORIGIN AIRPORT and a
- * sea file for a PORT OF LOADING, and asks both for a place of collection and
- * a place of delivery. `legs` offers the two doors either side of the main
- * leg: only sea and air have a "port" middle distinct from the doors.
- */
-type EndSpec = { label: string; hint: string; kinds?: PlaceKind[]; doors: boolean };
-type RouteSpec = { from: EndSpec; to: EndSpec; legs: boolean };
-
-/** A sea field offers seaports only (PRT-03). A dry port or a terminal is where
- *  the goods are collected or delivered, and has its own field beside this one. */
-const PORT_KINDS: PlaceKind[] = ["SEAPORT"];
-const AIRPORT_KINDS: PlaceKind[] = ["AIRPORT"];
-/** A door: any address, and the shared places a door is often described by. */
-const DOOR_KINDS: PlaceKind[] = ["ADDRESS", "WAREHOUSE", "CITY", "INLAND", "TERMINAL", "BORDER_POST", "OTHER"];
-
-function routeSpec(card: QuoteCard | ""): RouteSpec {
-  if (card === "SEA") {
-    return {
-      from: { label: "portal.quote.route.pol", hint: "portal.quote.route.portHint", kinds: PORT_KINDS, doors: false },
-      to: { label: "portal.quote.route.pod", hint: "portal.quote.route.portHint", kinds: PORT_KINDS, doors: false },
-      legs: true,
-    };
-  }
-  if (card === "AIR") {
-    return {
-      from: { label: "portal.quote.route.aol", hint: "portal.quote.route.airportHint", kinds: AIRPORT_KINDS, doors: false },
-      to: { label: "portal.quote.route.aod", hint: "portal.quote.route.airportHint", kinds: AIRPORT_KINDS, doors: false },
-      legs: true,
-    };
-  }
-  return {
-    from: { label: "portal.quote.from", hint: "portal.quote.route.placeHint", doors: true },
-    to: { label: "portal.quote.to", hint: "portal.quote.route.placeHint", doors: true },
-    legs: false,
-  };
-}
-
-/** A request's stored end, back as a value: the place it was pinned to, or
- *  the words — or nothing. */
-const endOf = (text: string | null | undefined, place: PortalPlace | null | undefined): PlaceValue =>
-  place ? placeValue(place, text) : text ? typedValue(text) : EMPTY_PLACE;
-
-/** Does a picked place still fit the field after the card changed? A Shanghai
- *  SEAPORT is no answer to "Origin airport". */
-const fits = (v: PlaceValue, kinds?: PlaceKind[]) => !v.pick || !kinds || !v.kind || kinds.includes(v.kind as PlaceKind);
-
 /** "Requests for Quotation" — asking for a price, and where each request stands. */
 export function RequestsPage() {
   const { t } = useTranslation();
-  usePageChrome(null);
-  const summary = useSummary();
-  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
+  const asking = params.get("new") === "1";
+  usePageChrome(asking ? t("portal.quote.new") : null, asking ? "/portal/requests" : null);
+  const navigate = useNavigate();
+  const toast = useToast();
   const list = useLoad(portalQuoteRequests, "quotes");
-  const [open, setOpen] = React.useState(false);
   const [request, setRequest] = React.useState<string | null>(null);
 
-  // Deep links: "?new=1" from Home, and "?request=<id>" for one request.
+  // A deep link to one request: "?request=<id>".
   React.useEffect(() => {
-    let changed = false;
-    if (params.get("new") === "1") {
-      setOpen(true);
-      params.delete("new");
-      changed = true;
-    }
     const req = params.get("request");
-    if (req) {
-      setRequest(req);
-      params.delete("request");
-      changed = true;
-    }
-    if (changed) setParams(params, { replace: true });
+    if (!req) return;
+    setRequest(req);
+    params.delete("request");
+    setParams(params, { replace: true });
   }, [params, setParams]);
+
+  // Between the list and the form, a page starts at its top.
+  const shown = React.useRef(asking);
+  React.useEffect(() => {
+    if (shown.current === asking) return;
+    shown.current = asking;
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  }, [asking]);
+
+  const ask = () => setParams({ new: "1" });
+
+  if (asking) {
+    return (
+      <NewQuote
+        onBack={() => navigate("/portal/requests")}
+        onSent={() => {
+          toast(t("portal.quote.sent"));
+          list.reload();
+          // Replaced, so "back" does not open an empty form.
+          setParams({}, { replace: true });
+        }}
+      />
+    );
+  }
 
   return (
     <div>
@@ -166,16 +108,15 @@ export function RequestsPage() {
       <PageHeader
         title={t("portal.nav.requests")}
         action={
-          <button type="button" className="pt-btn pt-btn-primary pt-btn-sm sm:!min-h-[44px] sm:!px-5 sm:!text-[0.9375rem]" onClick={() => setOpen(true)}>
+          <button type="button" className="pt-btn pt-btn-primary pt-btn-sm sm:!min-h-[44px] sm:!px-5 sm:!text-[0.9375rem]" onClick={ask}>
             <PlusIcon size={18} />
             {t("portal.quote.new")}
           </button>
         }
       />
 
-      <RequestsList list={list} onNew={() => setOpen(true)} onOpen={(q) => setRequest(q.quote_request_id)} />
+      <RequestsList list={list} onNew={ask} onOpen={(q) => setRequest(q.quote_request_id)} />
 
-      <QuoteSheet open={open} onClose={() => setOpen(false)} onDone={list.reload} last={list.data?.[0] || null} ships={summary?.data?.shipments?.items || []} />
       <QuoteRequestSheet
         id={request}
         onClose={() => setRequest(null)}
@@ -186,6 +127,70 @@ export function RequestsPage() {
         }}
       />
     </div>
+  );
+}
+
+/** The website's quote form, opened by somebody it already knows. */
+function NewQuote({ onBack, onSent }: { onBack: () => void; onSent: () => void }) {
+  const { t } = useTranslation();
+  const { me } = usePortal();
+  const form = useLoad(portalQuoteForm, "quote-form");
+  const data = form.data;
+
+  const door: QuoteDoor | null = data && {
+    draftKey: `praxis.quote.draft.${me.portal_user.portal_user_id}`,
+    requester: <Requester who={data.requester} />,
+    phone: data.requester.phone || "",
+    documents: { maxFiles: DOCS_MAX, maxBytes: DOC_MAX_BYTES, stage: portalStageQuoteDocument },
+    mustPickPort: data.port_must_pick,
+    send: async (body) => ({ reference: (await portalCreateQuote(body, getLang())).public_ref }),
+    errorText,
+    onSent,
+  };
+
+  return (
+    <div className="mx-auto max-w-[860px]">
+      <div className="hidden lg:block">
+        <button type="button" className="pt-btn pt-btn-ghost pt-btn-sm -ml-2" onClick={onBack}>
+          <ChevronLeftIcon size={18} />
+          {t("portal.nav.requests")}
+        </button>
+      </div>
+      {/* A phone already names the page in its top bar. */}
+      <PageHeader title={t("portal.quote.new")} className="max-lg:sr-only lg:mt-2" />
+      {form.error && !data ? <ErrorCard message={form.error} onRetry={form.reload} /> : null}
+      {!data && !form.error ? <SkeletonCards count={3} /> : null}
+      {data && door ? (
+        <div className="pt-card pt-quote-form p-4 sm:p-7">
+          <React.Suspense fallback={<SkeletonCards count={3} />}>
+            <QuoteWizard services={data.groups.flatMap((g) => g.services)} groups={data.groups} door={door} />
+          </React.Suspense>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Who the request will say is asking, read off the sign-in: shown, never asked. */
+function Requester({ who }: { who: PortalQuoteForm["requester"] }) {
+  const { t } = useTranslation();
+  const lines = [
+    [t("site.quote.company"), who.company],
+    [t("site.quote.name"), who.name],
+    [t("site.quote.email"), who.email],
+  ].filter((l) => l[1]);
+  return (
+    <section className="rounded-[18px] border border-[var(--pt-line)] bg-[var(--pt-soft)] p-4">
+      <dl className="grid gap-3 sm:grid-cols-3">
+        {lines.map(([label, value]) => (
+          <div key={label} className="min-w-0">
+            <dt className="text-xs text-muted-foreground">{label}</dt>
+            <dd className="break-words text-[0.95rem] font-semibold text-foreground">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-3 text-sm text-muted-foreground">{t("portal.quote.knownHint")}</p>
+    </section>
   );
 }
 
@@ -262,546 +267,5 @@ function RequestsList({ list, onNew, onOpen }: { list: Load<PortalQuoteRequest[]
         )
       ) : null}
     </>
-  );
-}
-
-type StepKey = "service" | "route" | "cargo" | "documents";
-
-function QuoteSheet({
-  open,
-  onClose,
-  onDone,
-  last,
-  ships,
-}: {
-  open: boolean;
-  onClose: () => void;
-  onDone: () => void;
-  last: PortalQuoteRequest | null;
-  ships: ShipmentCard[];
-}) {
-  const { t } = useTranslation();
-  const toast = useToast();
-  const portal = usePortal();
-  const services = useLoad(() => (open ? portalQuoteServices() : Promise.resolve([] as QuoteService[])), open ? "quote-services" : "none");
-  const list = React.useMemo(() => services.data || [], [services.data]);
-  const [step, setStep] = React.useState(0);
-  const [pick, setPick] = React.useState<ServicePick>(EMPTY_PICK);
-  const [origin, setOrigin] = React.useState<PlaceValue>(EMPTY_PLACE);
-  const [destination, setDestination] = React.useState<PlaceValue>(EMPTY_PLACE);
-  // The doors either side of the main leg: null = not asked for.
-  const [collection, setCollection] = React.useState<PlaceValue | null>(null);
-  const [delivery, setDelivery] = React.useState<PlaceValue | null>(null);
-  const [warehouse, setWarehouse] = React.useState("");
-  const [incoterm, setIncoterm] = React.useState("");
-  const [cargo, setCargo] = React.useState("");
-  const [weight, setWeight] = React.useState("");
-  const [packages, setPackages] = React.useState<PackageAnswer>();
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-  const [showErrors, setShowErrors] = React.useState(false);
-  const [describing, setDescribing] = React.useState(false);
-  const [description, setDescription] = React.useState("");
-  const [filling, setFilling] = React.useState(false);
-  const [filled, setFilled] = React.useState(false);
-
-  const docs = useQuoteDocuments({
-    maxBytes: DOC_MAX_BYTES,
-    maxFiles: DOCS_MAX,
-    upload: (file, onProgress) => portalStageQuoteDocument(file, onProgress),
-    messages: {
-      badType: t("portal.upload.badType"),
-      tooBig: t("portal.upload.tooBig", { limit: "10 MB" }),
-      tooMany: t("site.quoteSteps.docsTooMany"),
-      totalTooBig: t("site.quoteSteps.docsTotalTooBig"),
-      unreadable: t("portal.upload.unreadable"),
-    },
-  });
-  const resetDocs = docs.reset;
-
-  React.useEffect(() => {
-    if (!open) return;
-    setStep(0);
-    setPick(EMPTY_PICK);
-    setOrigin(EMPTY_PLACE);
-    setDestination(EMPTY_PLACE);
-    setCollection(null);
-    setDelivery(null);
-    setWarehouse("");
-    setIncoterm("");
-    setCargo("");
-    setWeight("");
-    setPackages(undefined);
-    setError(null);
-    setShowErrors(false);
-    setDescribing(false);
-    setDescription("");
-    setFilled(false);
-    resetDocs();
-  }, [open, resetDocs]);
-
-  const service = pickedService(list, pick);
-  const shape = service ? service.enquiry_shape : "ROUTE";
-  const card = pick.card;
-  const spec = routeSpec(card);
-  const kg = parseAmount(weight);
-  // Air freight is priced on weight and volume, so it asks for the packages (E2E-19).
-  const byAir = card === "AIR" && shape === "ROUTE";
-
-  /** The steps this request actually has: a service with no movement has no route to ask for. */
-  const steps: StepKey[] = shape === "NONE" ? ["service", "cargo", "documents"] : ["service", "route", "cargo", "documents"];
-  const at = Math.min(step, steps.length - 1);
-  const key = steps[at];
-
-  function problems(k: StepKey): Record<string, string> {
-    if (k === "service") return pickProblems(list, pick, t);
-    if (k === "route") {
-      if (shape === "STORAGE") return warehouse.trim().length > 1 ? {} : { warehouse: t("site.quote.errWarehouse") };
-      const out: Record<string, string> = {};
-      if (origin.text.trim().length < 2) out.origin = t("site.quote.errOrigin");
-      if (destination.text.trim().length < 2) out.destination = t("site.quote.errDestination");
-      return out;
-    }
-    if (k === "cargo") {
-      return {
-        ...(cargo.trim().length > 2 && (!weight || kg >= 0) ? {} : { cargo: t("portal.quote.errCargo") }),
-        ...(byAir && packages?.ok === false ? { packages: "incomplete" } : {}),
-      };
-    }
-    if (!docs.count) return { documents: t("site.quoteSteps.errDocs") };
-    if (!docs.settled) return { documents: t("site.quoteSteps.docsPreparing") };
-    return {};
-  }
-  const shown = showErrors ? problems(key) : {};
-  const canNext = Object.keys(problems(key)).length === 0;
-
-  // A picked place that no longer answers the field's question once the card
-  // changes goes back to being words, rather than telling the desk "Shanghai,
-  // seaport" under "Origin airport".
-  React.useEffect(() => {
-    const s = routeSpec(card);
-    setOrigin((cur) => (fits(cur, s.from.kinds) ? cur : typedValue(cur.text)));
-    setDestination((cur) => (fits(cur, s.to.kinds) ? cur : typedValue(cur.text)));
-  }, [card]);
-
-  /**
-   * Words that arrived without a pick — the AI fill, "Like PRX-…" — pinned when
-   * the places the client can see hold exactly that place. Applied only if the
-   * field still holds those words, so a pick they made meanwhile is never
-   * overwritten by a late answer.
-   */
-  function pin(which: "origin" | "destination", text: string | null | undefined, c: QuoteCard | "") {
-    const words = typedValue(String(text || "")).text;
-    if (words.length < 2) return;
-    const s = routeSpec(c);
-    const set = which === "origin" ? setOrigin : setDestination;
-    void pinExact(words, which === "origin" ? s.from.kinds : s.to.kinds).then((v) => {
-      if (v) set((cur) => (cur.text === words && !cur.pick ? v : cur));
-    });
-  }
-
-  /** The service a stored request named, as a pick — when it is still on offer. */
-  function pickOf(serviceTypeId: string | null | undefined, hinterland: string | null | undefined): ServicePick | null {
-    const svc = list.find((x) => x.service_type_id === serviceTypeId);
-    if (!svc) return null;
-    return { card: svc.card, serviceTypeId: svc.service_type_id, hinterland: hinterland === "INTO" || hinterland === "OUT_OF" ? hinterland : "" };
-  }
-
-  /** The last request, every field of it — the places it was pinned to included. */
-  function sameAsLast() {
-    if (!last) return;
-    const p = pickOf(last.service_type_id, last.hinterland_direction);
-    if (p) setPick(p);
-    setOrigin(endOf(last.origin_location, last.origin_place));
-    setDestination(endOf(last.destination_location, last.destination_place));
-    setCollection(last.collection_location ? endOf(last.collection_location, last.collection_place) : null);
-    setDelivery(last.delivery_location ? endOf(last.delivery_location, last.delivery_place) : null);
-    if (last.warehouse_location) setWarehouse(last.warehouse_location);
-    // "TBD" is what the server files for "Not sure", "N/A" for no term — not terms to offer back.
-    if (last.incoterm && last.incoterm !== "TBD" && last.incoterm !== "N/A") setIncoterm(last.incoterm);
-    if (last.cargo_description) setCargo(last.cargo_description);
-    if (last.estimated_weight) setWeight(String(last.estimated_weight));
-    setPackages(packagesFrom(last.package_sizes, last.volume_cbm));
-    setFilled(true);
-  }
-
-  /** One of their shipments as the starting point. */
-  function like(s: ShipmentCard) {
-    const c = list.some((x) => x.card === s.mode) ? (s.mode as QuoteCard) : card;
-    if (c && c !== card) setPick({ card: c, serviceTypeId: list.filter((x) => x.card === c).length === 1 ? list.find((x) => x.card === c)!.service_type_id : "", hinterland: "" });
-    setOrigin(typedValue(s.origin || ""));
-    setDestination(typedValue(s.destination || ""));
-    pin("origin", s.origin, c);
-    pin("destination", s.destination, c);
-    if (s.title) setCargo(s.title);
-    setFilled(true);
-  }
-
-  async function fill() {
-    const text = description.trim();
-    if (text.length < 3) return;
-    setFilling(true);
-    setError(null);
-    try {
-      const { fields } = await portalQuoteFill(text);
-      const p = pickOf(fields.service_type_id, fields.hinterland_direction);
-      const c = p ? p.card : fields.mode && list.some((x) => x.card === fields.mode) ? fields.mode : card;
-      if (p) setPick(p);
-      else if (c && c !== card) setPick({ ...EMPTY_PICK, card: c });
-      if (fields.origin) {
-        setOrigin(typedValue(fields.origin));
-        pin("origin", fields.origin, c);
-      }
-      if (fields.destination) {
-        setDestination(typedValue(fields.destination));
-        pin("destination", fields.destination, c);
-      }
-      if (fields.incoterm) setIncoterm(fields.incoterm);
-      const what = [fields.containers, fields.cargo].filter(Boolean).join(", ");
-      if (what) setCargo(what.slice(0, 2000));
-      if (fields.weight_kg) setWeight(String(fields.weight_kg));
-      setFilled(true);
-      setDescribing(false);
-      toast(t("portal.quote.filled"));
-    } catch (e) {
-      setError(errorText(e));
-    } finally {
-      setFilling(false);
-    }
-  }
-
-  function next() {
-    if (!canNext) {
-      setShowErrors(true);
-      return;
-    }
-    setShowErrors(false);
-    if (at < steps.length - 1) setStep(at + 1);
-    else void submit();
-  }
-
-  async function submit() {
-    if (!service) return;
-    setBusy(true);
-    setError(null);
-    try {
-      // A door counts only where the card offers one, and only once it names a place.
-      const door = (v: PlaceValue | null) => (spec.legs && v && v.text.trim() ? v : null);
-      const from = door(collection);
-      const to = door(delivery);
-      const route =
-        shape === "ROUTE"
-          ? {
-              origin_location: origin.text.trim(),
-              destination_location: destination.text.trim(),
-              ...(origin.pick ? { origin_place: origin.pick } : {}),
-              ...(destination.pick ? { destination_place: destination.pick } : {}),
-              ...(from ? { collection_location: from.text.trim(), ...(from.pick ? { collection_place: from.pick } : {}) } : {}),
-              ...(to ? { delivery_location: to.text.trim(), ...(to.pick ? { delivery_place: to.pick } : {}) } : {}),
-            }
-          : shape === "STORAGE"
-            ? { warehouse_location: warehouse.trim() }
-            : {};
-      await portalCreateQuote({
-        service_type_id: service.service_type_id,
-        ...(pick.hinterland ? { hinterland_direction: pick.hinterland } : {}),
-        ...route,
-        cargo_description: cargo.trim(),
-        ...(weight && Number.isFinite(kg) ? { estimated_weight: kg } : {}),
-        ...(byAir ? packages?.send : {}),
-        incoterm: incotermToSend(service, incoterm),
-        documents: docs.items.filter((d) => d.state === "done" && d.docId).map((d) => ({ doc_id: d.docId as string, document_kind: d.kind })),
-      });
-      toast(t("portal.quote.sent"));
-      onDone();
-      onClose();
-    } catch (e) {
-      setError(errorText(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const titles: Record<StepKey, string> = {
-    service: t("portal.quote.step1"),
-    route: shape === "STORAGE" ? t("portal.quote.stepStorage") : t("portal.quote.step2"),
-    cargo: t("portal.quote.step3"),
-    documents: t("portal.quote.stepDocs"),
-  };
-  const starters = portal.canOps ? ships.slice(0, 3) : [];
-  const last_ = at === steps.length - 1;
-
-  return (
-    <Sheet
-      open={open}
-      onClose={onClose}
-      title={titles[key]}
-      footer={
-        <div className="flex items-center gap-3">
-          {at > 0 ? (
-            <button type="button" className="pt-btn pt-btn-ghost" onClick={() => setStep(at - 1)} disabled={busy}>
-              {t("portal.common.back")}
-            </button>
-          ) : null}
-          <button type="button" className="pt-btn pt-btn-primary flex-1" disabled={busy || (key === "documents" && docs.busy)} onClick={next}>
-            <Busy busy={busy}>{last_ ? <CheckIcon size={20} /> : null}</Busy>
-            <span>{last_ ? t("portal.quote.send") : t("portal.common.next")}</span>
-            {!last_ ? <ChevronRightIcon size={20} /> : null}
-          </button>
-        </div>
-      }
-    >
-      <div className="flex items-center justify-between gap-3">
-        <StepDots count={steps.length} at={at} label={t("portal.pay.progress", { step: at + 1, total: steps.length })} />
-        {filled ? (
-          <Pill tone="brand">
-            <SparkIcon size={13} />
-            {t("portal.quote.filledPill")}
-          </Pill>
-        ) : null}
-      </div>
-
-      {key === "service" ? (
-        <div className="mt-5">
-          {/* ── the three ways not to type ── */}
-          {describing ? (
-            <div className="pt-card grid gap-3 p-4">
-              <TextArea
-                label={t("portal.quote.describe")}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                rows={3}
-                maxLength={2000}
-                placeholder={t("portal.quote.describeHint")}
-                autoFocus
-              />
-              <button type="button" className="pt-btn pt-btn-primary" onClick={() => void fill()} disabled={filling || description.trim().length < 3}>
-                <Busy busy={filling}>
-                  <SparkIcon size={20} />
-                </Busy>
-                <span>{filling ? t("portal.quote.filling") : t("portal.quote.fill")}</span>
-              </button>
-            </div>
-          ) : (
-            <button type="button" className="pt-card pt-card-press flex w-full items-center gap-3 p-4 text-left" onClick={() => setDescribing(true)}>
-              <IconDisc tone="brand" size={44}>
-                <SparkIcon size={22} />
-              </IconDisc>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[0.95rem] font-bold text-foreground">{t("portal.quote.describe")}</span>
-                <span className="block truncate text-sm text-muted-foreground">{t("portal.quote.describeHint")}</span>
-              </span>
-              <ChevronRightIcon size={18} className="text-muted-foreground" />
-            </button>
-          )}
-
-          {last || starters.length ? (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {last ? (
-                <button type="button" className="pt-chip" onClick={sameAsLast}>
-                  <RefreshIcon size={16} />
-                  {t("portal.quote.sameAsLast")}
-                </button>
-              ) : null}
-              {starters.map((s) => (
-                <button key={s.dossier_id} type="button" className="pt-chip" onClick={() => like(s)}>
-                  <ShipIcon size={16} />
-                  {t("portal.quote.likeShipment", { ref: s.ref })}
-                </button>
-              ))}
-            </div>
-          ) : null}
-
-          <div className="mt-6">
-            {services.error && !services.data ? <ErrorCard message={services.error} onRetry={services.reload} /> : null}
-            {!services.data && !services.error ? <SkeletonCards count={2} /> : null}
-            {services.data ? (
-              <QuoteServiceStep
-                services={list}
-                value={pick}
-                onChange={(p) => {
-                  if (p.serviceTypeId !== pick.serviceTypeId) setIncoterm("");
-                  setPick(p);
-                }}
-                variant="portal"
-                idPrefix="pt-quote"
-                errors={shown}
-              />
-            ) : null}
-          </div>
-        </div>
-      ) : null}
-
-      {key === "route" && shape === "ROUTE" ? (
-        <div className="mt-5 grid gap-6">
-          <RouteLegs
-            spec={spec}
-            origin={origin}
-            destination={destination}
-            collection={collection}
-            delivery={delivery}
-            onOrigin={setOrigin}
-            onDestination={setDestination}
-            onCollection={setCollection}
-            onDelivery={setDelivery}
-          />
-          {shown.origin || shown.destination ? (
-            <p role="alert" className="text-sm text-[rgb(var(--bad))]">
-              {shown.origin || shown.destination}
-            </p>
-          ) : null}
-          <IncotermChoice service={service} value={incoterm} onChange={setIncoterm} variant="portal" idPrefix="pt-quote" />
-        </div>
-      ) : null}
-
-      {key === "route" && shape === "STORAGE" ? (
-        <div className="mt-5 grid gap-2">
-          <label htmlFor="pt-q-warehouse" className="pt-label">
-            {t("site.quote.warehouseLocation")}
-          </label>
-          <input id="pt-q-warehouse" className="pt-field" value={warehouse} onChange={(e) => setWarehouse(e.target.value)} placeholder={t("site.quote.warehousePlaceholder")} />
-          {shown.warehouse ? (
-            <p role="alert" className="text-sm text-[rgb(var(--bad))]">
-              {shown.warehouse}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
-
-      {key === "cargo" ? (
-        <div className="mt-5 grid gap-4">
-          <TextArea label={t("portal.quote.what")} value={cargo} onChange={(e) => setCargo(e.target.value)} rows={3} maxLength={2000} placeholder={t("portal.quote.whatHint")} />
-          <div>
-            <label htmlFor="pt-q-kg" className="pt-label">
-              {t("portal.quote.weight")}
-            </label>
-            <div className="relative">
-              <input id="pt-q-kg" className="pt-field pt-num pr-14" inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value.replace(/[^\d.,\s]/g, ""))} />
-              <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm font-bold text-muted-foreground">kg</span>
-            </div>
-            {/* Tonnes with a capital T, as the meeting asked (item 2.10). */}
-            {weight && Number.isFinite(kg) && kg >= 1000 ? <p className="pt-num mt-1.5 text-xs text-muted-foreground">≈ {num(Math.round(kg / 100) / 10)} T</p> : null}
-          </div>
-          {shown.cargo ? (
-            <p role="alert" className="text-sm text-[rgb(var(--bad))]">
-              {shown.cargo}
-            </p>
-          ) : null}
-          {byAir ? <PackageSizes value={packages} onChange={setPackages} variant="portal" idPrefix="pt-quote" wrong={Boolean(shown.packages)} /> : null}
-        </div>
-      ) : null}
-
-      {key === "documents" ? (
-        <div className="mt-5">
-          <QuoteDocumentsStep docs={docs} required variant="portal" idPrefix="pt-quote" error={shown.documents} />
-        </div>
-      ) : null}
-
-      {error ? (
-        <p role="alert" className="mt-4 text-sm font-medium text-[rgb(var(--bad))]">
-          {error}
-        </p>
-      ) : null}
-    </Sheet>
-  );
-}
-
-/**
- * The route, drawn the way the cargo travels it: the door we collect from,
- * the two ends of the main leg, the door we deliver to — joined by a rail.
- *
- * The two doors start as dashed "add" rows rather than as two more empty
- * fields: most requests are port to port, and four boxes where two are
- * optional reads as four questions. Adding one opens its search straight away;
- * closing that search with nothing chosen takes the door back off, so an
- * empty door never sits on the screen looking like a question left unanswered.
- */
-function RouteLegs({
-  spec,
-  origin,
-  destination,
-  collection,
-  delivery,
-  onOrigin,
-  onDestination,
-  onCollection,
-  onDelivery,
-}: {
-  spec: RouteSpec;
-  origin: PlaceValue;
-  destination: PlaceValue;
-  collection: PlaceValue | null;
-  delivery: PlaceValue | null;
-  onOrigin: (v: PlaceValue) => void;
-  onDestination: (v: PlaceValue) => void;
-  onCollection: (v: PlaceValue | null) => void;
-  onDelivery: (v: PlaceValue | null) => void;
-}) {
-  const { t } = useTranslation();
-  // Which door was JUST added — its search opens on arrival. Only a door added
-  // by a tap does; one restored by "Same as last time" arrives filled and shut.
-  const [added, setAdded] = React.useState<"collection" | "delivery" | null>(null);
-
-  function door(which: "collection" | "delivery", value: PlaceValue | null, set: (v: PlaceValue | null) => void, dash: { above?: boolean; below?: boolean }) {
-    const label = t(`portal.quote.route.${which}`);
-    const rail = { "data-dash-above": dash.above || undefined, "data-dash-below": dash.below || undefined };
-    if (!value) {
-      return (
-        <li className="pt-leg" data-add {...rail}>
-          <span className="pt-leg-dot" data-door aria-hidden="true" />
-          <button
-            type="button"
-            className="pt-leg-add"
-            onClick={() => {
-              setAdded(which);
-              set(EMPTY_PLACE);
-            }}
-          >
-            <span className="pt-place-glyph">
-              <PlusIcon size={18} />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block font-semibold text-foreground">{t(`portal.quote.route.${which}Add`)}</span>
-              <span className="block truncate text-xs text-muted-foreground">{t(`portal.quote.route.${which}AddHint`)}</span>
-            </span>
-          </button>
-        </li>
-      );
-    }
-    return (
-      <li className="pt-leg" {...rail}>
-        <span className="pt-leg-dot" data-door aria-hidden="true" />
-        <PlaceField
-          label={label}
-          value={value}
-          onChange={set}
-          kinds={DOOR_KINDS}
-          doors
-          placeholder={t("portal.quote.route.doorHint")}
-          autoOpen={added === which && !value.text}
-          onDismissEmpty={() => set(null)}
-          action={
-            <button type="button" className="pt-icon-btn -my-2.5 -mr-2 text-muted-foreground" aria-label={t("portal.quote.route.remove", { place: label })} onClick={() => set(null)}>
-              <CloseIcon size={18} />
-            </button>
-          }
-        />
-      </li>
-    );
-  }
-
-  return (
-    <ol className="pt-legs">
-      {spec.legs ? door("collection", collection, onCollection, { below: true }) : null}
-      <li className="pt-leg" data-dash-above={spec.legs || undefined}>
-        <span className="pt-leg-dot" aria-hidden="true" />
-        <PlaceField label={t(spec.from.label)} value={origin} onChange={onOrigin} kinds={spec.from.kinds} doors={spec.from.doors} placeholder={t(spec.from.hint)} />
-      </li>
-      <li className="pt-leg" data-dash-below={spec.legs || undefined}>
-        <span className="pt-leg-dot" aria-hidden="true" />
-        <PlaceField label={t(spec.to.label)} value={destination} onChange={onDestination} kinds={spec.to.kinds} doors={spec.to.doors} placeholder={t(spec.to.hint)} />
-      </li>
-      {spec.legs ? door("delivery", delivery, onDelivery, { above: true }) : null}
-    </ol>
   );
 }

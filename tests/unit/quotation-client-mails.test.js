@@ -25,6 +25,29 @@ const QUOTE = {
 const say = (mail) => systemMailText(mail);
 const plain = (s) => s.replace(/\u00a0/g, " ");
 
+describe("the acknowledgement of a website request", () => {
+  const send = jest.spyOn(require("../../src/services/email.service"), "send").mockResolvedValue({ messageId: "m" });
+  const db = (allowed) => ({
+    query: async (sql) => {
+      if (/live\.site_switches/.test(sql)) return { rows: [{ allowed_languages: allowed }] };
+      if (/FROM quote_request WHERE/.test(sql) && /requester_language/.test(sql)) {
+        return { rows: [{ quote_request_id: "r-1", public_ref: "QR-1", requester_email: "client@example.test", requester_language: "EN", intake_channel: "WEBSITE", entity_id: null }] };
+      }
+      return { rows: [] };
+    },
+  });
+  beforeEach(() => send.mockClear());
+
+  test("is in the language the page was read in, or in the only one the website is allowed (LAN-03)", async () => {
+    const { acknowledgeRequest } = require("../../src/modules/commercial/quotation_public/client-mail");
+    await acknowledgeRequest(db(["en", "fr"]), { quoteRequestId: "r-1" });
+    await acknowledgeRequest(db(["fr"]), { quoteRequestId: "r-1" });
+    expect(send.mock.calls.map(([, m]) => m.language)).toEqual(["en", "fr"]);
+    expect(send.mock.calls[0][1].text).toContain("Dear Sir or Madam,");
+    expect(send.mock.calls[1][1].text).toContain("Madame, Monsieur,");
+  });
+});
+
 describe("an amount in a sentence", () => {
   test("reads as the reader's language writes it, with the currency's own decimals", () => {
     expect(plain(moneyText(4284973, "XAF", "en"))).toBe("4,284,973 XAF");

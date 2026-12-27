@@ -127,6 +127,20 @@ test("the daily sweep restarts only work that never ran, through the pipeline", 
   expect(pipeline.sweepStalled).toHaveBeenCalledWith({ fake: true }, { tenantMeta, env: "live" });
 });
 
+test("the retention windows are the ones an administrator can set: LIVE's, for TEST's old calls too", async () => {
+  const query = (days) => jest.fn(async () => ({
+    rows: [{ key: "call_recording", value: { retention_days: days, transcript_retention_days: null } }],
+  }));
+  const conns = { live: { query: query(7) }, sandbox: { query: query(90) } };
+  registry.withTenantConnection.mockImplementation(async (_meta, env, fn) => fn(conns[env]));
+  try {
+    await recordSweep({ data: { tenantMeta, env: "sandbox", kind: "retain" } });
+    expect(pipeline.purgeExpiredAudio).toHaveBeenCalledWith(conns.sandbox, { days: 7 });
+  } finally {
+    registry.withTenantConnection.mockImplementation(async (_meta, _env, fn) => fn({ fake: true }));
+  }
+});
+
 test("the part job's connections go through the tenant's background slots (pool budget)", async () => {
   const slots = require("../../src/jobs/tenant-db-slots");
   let seen = null;

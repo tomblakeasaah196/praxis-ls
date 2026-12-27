@@ -11,7 +11,7 @@ import { AppShell } from "@/app/layout/app-shell";
 import { NavTrailProvider } from "@/app/layout/nav-trail-provider";
 import { ShellProvider } from "@/app/layout/shell-providers";
 import { LandingPage } from "@/features/landing/landing-page";
-import { LockLayer } from "@/features/auth/lock-screen";
+import { StaffLock } from "@/app/staff-lock";
 import { BootGate } from "@/app/boot-gate";
 import { PwaLayer } from "@/components/pwa/pwa-layer";
 import { MaintenanceBanner } from "@/components/maintenance-banner";
@@ -574,8 +574,9 @@ export function App() {
       <UserAppearanceSync />
       {/* The lock screen. Here, above the routes, because it covers whatever
           route is showing and must outlive it: the app underneath stays
-          mounted, blurred and inert, until the right person signs back in. */}
-      <LockLayer />
+          mounted, blurred and inert, until the right person signs back in. It
+          never covers a page a stranger reads (staff-lock.tsx). */}
+      <StaffLock />
       {/* The crafted offline page stands in for the routes whenever we're offline
           without a session to show — see OfflineBootGate. PwaLayer above stays
           mounted OUTSIDE it, so the connection monitor keeps probing and the pill

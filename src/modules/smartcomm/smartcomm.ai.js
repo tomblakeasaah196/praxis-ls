@@ -44,7 +44,9 @@ module.exports = {
     // offer, which vendors are configured) or accept's `record: false`: the
     // assistant does not answer calls. The admin erasure (POST
     // /calls/erase-user) is deliberately NOT a write here — an irreversible,
-    // audited deletion is a person's decision on the settings screen.
+    // audited deletion is a person's decision on the settings screen. The
+    // company's call screen (PUT /calls/screen) is chosen there too, by looking
+    // at the two.
     // PR-7's Test calls routes (/diagnostics/runs…) are not tools either: a
     // run needs the person's own device (the ring, the microphone, the
     // relay) and spends provider credit under a 3-a-day cap, and the Test

@@ -17,6 +17,8 @@ module.exports = {
   SENT: "delivery_note.sent",
   MAIL_FAILED: "delivery_note.mail_failed",
   ISSUED: "delivery_note.issued",
+  // On the FILE's trail: issuing the note gave its containers the day they left.
+  LEFT_PORT: "dossier.containers_left_port",
   DELIVERED: "delivery_note.delivered",
   CANCELLED: "delivery_note.cancelled",
   ARCHIVED: "delivery_note.archived",

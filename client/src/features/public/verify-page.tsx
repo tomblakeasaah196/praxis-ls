@@ -47,6 +47,7 @@ import { Pill } from "@/components/ui/pill";
 import { Spinner } from "@/components/ui/states";
 import { SignatureCard } from "@/features/vault/signature-cards";
 import { MailCopyView, type MailCopyPayload } from "./mail-copy-view";
+import { useOnlyLanguage } from "./use-only-language";
 /* The code rule, from `packages/shared` — the SAME module the server folds a
    typed code with (src/services/signatures/tokens.js). One definition: see the
    header of verify-code.js for what a second one costs. */
@@ -434,7 +435,9 @@ function CodeEntry({
 export function VerifyPage() {
   const { code: routeCode } = useParams();
   const [query, setQuery] = useSearchParams();
-  const lang: Lang = query.get("lang") === "en" ? "en" : "fr";
+  // A company allowed one language (LAN-03) answers in it, whatever the link says.
+  const { only, known } = useOnlyLanguage();
+  const lang: Lang = only || (query.get("lang") === "en" ? "en" : "fr");
   // The printed URL from a sandbox-signed document carries `?e=sandbox`
   // (services/signatures/tokens.js). A primitive kept in a variable rather
   // than read straight off `query` inside the fetch effect, so the deps array
@@ -459,6 +462,7 @@ export function VerifyPage() {
   }, [routeCode]);
 
   React.useEffect(() => {
+    if (!known) return;
     if (!code) {
       setAnswer(null);
       setMissing(false);
@@ -493,7 +497,7 @@ export function VerifyPage() {
     return () => {
       cancelled = true;
     };
-  }, [code, lang, routeCode, envParam]);
+  }, [known, code, lang, routeCode, envParam]);
 
   const toggleLang = () => {
     const next = new URLSearchParams(query);
@@ -510,6 +514,14 @@ export function VerifyPage() {
           ? { tone: "ok" as CalloutTone, title: c.validTitle, body: "" }
           : null;
 
+  if (!known) {
+    return (
+      <PublicPage>
+        <main className="grid min-h-full place-items-center"><Spinner /></main>
+      </PublicPage>
+    );
+  }
+
   return (
     <PublicPage>
     <main className="mx-auto min-h-full max-w-2xl bg-background px-4 py-8 text-foreground">
@@ -518,9 +530,11 @@ export function VerifyPage() {
           <p className="text-sm font-semibold">{brand.branding.name || ""}</p>
           <h1 className="mt-1 text-heading font-bold">{c.title}</h1>
         </div>
-        <Button size="sm" variant="ghost" onClick={toggleLang}>
-          {c.langSwitch}
-        </Button>
+        {only ? null : (
+          <Button size="sm" variant="ghost" onClick={toggleLang}>
+            {c.langSwitch}
+          </Button>
+        )}
       </header>
 
       {busy && !answer && (

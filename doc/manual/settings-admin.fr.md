@@ -79,6 +79,21 @@ Les autres personnes voient la nouvelle apparence la prochaine fois qu'elles ouv
 documents imprimés à partir de ce moment portent le nouveau logo et la nouvelle couleur ; un document déjà
 émis garde l'apparence avec laquelle il a été imprimé.
 
+### Le logo imprimé {#set-appearance-printed}
+
+Le logo choisi ici est votre logo principal. Une société peut aussi avoir le sien, choisi sur sa fiche dans
+[Corporate Entities](#mdp-entities) (« Entités juridiques »). Sur les documents et les signatures e-mail, une société imprime :
+
+1. son propre logo, si sa fiche en a un ;
+2. le logo principal, si elle n'en a pas ;
+3. son nom, s'il n'y a aucun logo.
+
+**Which Logo Prints** (« Logo imprimé »), sous **Logos & Favicon** (« Logos et favicon »), nomme les sociétés qui impriment leur propre
+logo. Changer le logo principal ne change pas leurs documents. Pour que l'une d'elles imprime le logo
+principal, appuyez à côté d'elle sur **Use the Main Logo** (« Utiliser le logo principal »), puis de nouveau
+sur **Use the Main Logo** pour confirmer. Son propre logo est retiré de sa fiche ; les copies déjà envoyées
+ou classées ne changent pas.
+
 ### Choisir la forme des objets d'e-mail {#set-appearance-subjects needs="MOD-70 edit"}
 
 1. Ouvrez [Settings & Admin · Appearance](/settings/appearance) et allez à **Email Subjects** (« Objets des e-mails »).
@@ -183,7 +198,7 @@ dans les résultats de recherche.
 
 | Élément | Ce que c'est |
 |---|---|
-| **Pages** | Les pages du site : Home, About, Services, Partners, Trust, Careers, Insights, Contact, Track, Quote, Our Work, Verify et Legal. Chacune indique **Draft** (« Brouillon ») ou **Published** (« Publié ») |
+| **Pages** | Les pages du site : Home, About, Services, Partners, Trust, Careers, Insights, Contact, Track, Quote, Our Work, Verify et Legal. Chacune indique ce que voit un visiteur : **Standard Page** (« Page standard ») ou **Published** (« Publié ») |
 | **Whole Site** (« Tout le site ») | **Site Options** (« Options du site » : les langues, l'en-tête, la page affichée pour une adresse qui n'existe pas) et **SEO and AI** (« SEO et IA » : le résumé que lisent les moteurs de recherche et les assistants IA) |
 | Les sections à côté de la liste | **About** (« À propos »), **Proof** (« Partenaires et certifications »), **Insights** (« Actualités »), **Documents**, **Social** (« Réseaux sociaux »), **Theme** (« Thème ») et **Wording** (« Textes ») : ce que plusieurs pages partagent |
 
@@ -191,12 +206,20 @@ Sur un téléphone, les sections forment une seule liste **Section** en haut, et
 en plein écran.
 ![Website Pages sur un téléphone](shot:set-website-phone)
 
-Une page en **Draft** (« Brouillon ») s'affiche quand même sur votre site, avec le texte standard. Vos
-textes s'affichent une fois la page publiée.
+Une **Standard Page** (« Page standard ») est sur votre site avec le texte standard. Vos propres textes
+s'affichent une fois la page publiée.
 
 Si votre entreprise ne dispose pas du site web, la liste affiche **The public site is off** : les pages
 peuvent être rédigées et publiées, mais rien ne les diffuse tant que Praxis n'a pas activé le site pour
 votre entreprise.
+
+> **Note:** Praxis définit les langues possibles de votre site web et de votre portail client,
+> séparément de vos documents : l'anglais, le français ou les deux. Avec les deux, vous choisissez dans
+> **Site Options** ce que propose votre site. Avec une seule, le site, le portail client et les e-mails
+> qu'ils envoient sont dans cette langue, aucun choix de langue ne s'affiche, et **Site Options** indique
+> laquelle. Sur un site en français uniquement, un texte qui n'a pas encore de français s'affiche en
+> anglais jusqu'à ce que vous l'écriviez. Pour changer ce choix, faites-en la demande dans
+> [Support & Feedback](/support).
 
 ### Modifier une page {#set-website-page needs="MOD-80 edit"}
 

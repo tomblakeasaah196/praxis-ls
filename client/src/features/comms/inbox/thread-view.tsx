@@ -68,12 +68,13 @@ import {
 import { useObjectUrl } from "../chat/use-object-url";
 import { NewMessageDialog } from "./composer/new-message";
 import { ThreadSummary } from "./work/assist";
-import { useMailAi } from "./use-mail-ai";
+import { useAutoSummary, useMailAi } from "./use-mail-ai";
 import { BindingChip } from "./work/binding";
 import { ConvertDialog } from "./work/convert";
 import { CertifiedCopyDialog } from "./work/certified-copy";
 import { VerdictBanner, VerdictIcon } from "./work/guardrails";
 import {
+  hasVisibleContent,
   matchInlineParts,
   referencedCids,
   remoteImageRefs,
@@ -455,6 +456,9 @@ function MessageBody({
     [html, parts.quoted, styles, showRemote, remoteUrls, urls, palette],
   );
 
+  // An empty email says so. A blank box reads as one that did not load (MLB-08).
+  const blank = html ? !hasVisibleContent(parts.visible) : !(parts.visible.trim() || message.body_preview);
+
   const blocked = (visible?.blocked || 0) + (quoted?.blocked || 0);
   const scheme = palette.scheme;
   const who = message.direction === "OUT"
@@ -502,7 +506,9 @@ function MessageBody({
         </div>
       )}
 
-      {visible ? (
+      {blank ? (
+        <p className="text-sm text-muted-foreground">{tr("No text")}</p>
+      ) : visible ? (
         <EmailFrame
           html={visible.html}
           title={who}
@@ -512,7 +518,7 @@ function MessageBody({
         />
       ) : (
         <div className="whitespace-pre-wrap break-words text-sm [overflow-wrap:anywhere]">
-          {parts.visible || message.body_preview || tr("(no content)")}
+          {parts.visible || message.body_preview}
         </div>
       )}
 
@@ -916,6 +922,7 @@ export function ThreadView({
   const can = useCan("MOD-72");
   // Summarise is drawn only while the tenant's Mail AI is on (audit M4).
   const mailAi = useMailAi();
+  const autoSummary = useAutoSummary();
   const [replying, setReplying] = React.useState<null | "REPLY" | "REPLY_ALL" | "FORWARD">(null);
   // The tone the assistant drafts in as soon as the composer opens; none, usually.
   const [draftAs, setDraftAs] = React.useState<AssistTone | null>(null);
@@ -1014,7 +1021,8 @@ export function ThreadView({
   // A notice is never worth a model call: a robot wrote it and nobody answers.
   const long = thread.stream !== "SYSTEM"
     && (messages.length >= SUMMARY_FROM || messages.some((m) => String(m.body_text || "").length > LONG_EMAIL));
-  const summarising = summaryChoice ?? long;
+  // By itself only while the company has that switched on (MLB-06, AI Settings).
+  const summarising = summaryChoice ?? (long && autoSummary);
   /* NEWEST ON TOP (MBX-02, owner decision 16 Dec 2026), Outlook's default. A
    * long conversation used to open at its oldest email, and the one that
    * mattered was forty scrolls down. The newest is open; so is the run of

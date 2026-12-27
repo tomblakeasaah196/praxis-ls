@@ -89,6 +89,26 @@ describe("GET /mail/me", () => {
     expect(query.mock.calls[0][0]).toMatch(/feature_key = 'mail\.ai'/);
   });
 
+  /* MLB-06: whether a long conversation opens with its summary. The company's
+   * switch in AI Settings, read where Mail runs (LIVE) and not where the reader is. */
+  test.each([
+    ["on, and the summary is on", "on", [{ is_enabled: true }], true],
+    ["on, and the company switched it off", "on", [{ is_enabled: false }], false],
+    ["on, and the company has no such row yet", "on", [], true],
+    ["off: no AI, so no summary either", "off", [{ is_enabled: true }], false],
+  ])("mail_auto_summary, with Mail AI %s", async (_name, state, flag, expected) => {
+    identityCache.getGrants.mockResolvedValue([WORK]);
+    const live = { query: jest.fn(async (sql) => ({ rows: /ai_feature_flag/.test(sql) ? flag : [] })) };
+    const data = await new Promise((resolve, reject) => {
+      const req = {
+        user: ada(), params: {}, query: {}, body: {}, tenant: { slug: "t" },
+        identityDb: (fn) => fn(live), tenantDb: (fn) => fn({ query: async () => ({ rows: [{ state }] }) }),
+      };
+      ctl.me(req, { status: () => null, json: (b) => resolve(b.data) }, reject);
+    });
+    expect(data.mail_auto_summary).toBe(expected);
+  });
+
   test("an unreadable switch hides the AI rather than offering it", async () => {
     identityCache.getGrants.mockResolvedValue([WORK]);
     const { data } = await call(ctl.me, { user: ada() });

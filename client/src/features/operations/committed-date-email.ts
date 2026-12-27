@@ -57,44 +57,52 @@ const GREETING: Record<EmailLang, string> = {
   fr: "Madame, Monsieur,",
 };
 
-/** The polite fixed wording. */
+/** The goods come sooner than the client was told. */
+const movedEarlier = (move: DateMove) => !!move.oldDate && move.newDate.slice(0, 10) < move.oldDate.slice(0, 10);
+
+/**
+ * The polite fixed wording. Short sentences and everyday words (MST-08): what
+ * happens to the shipment first, and an excuse only when the client waits longer.
+ */
 export function fixedEmail(
   lang: EmailLang,
   move: DateMove,
 ): { subject: string; body: string } {
   const was = dayFirst(move.oldDate);
   const now = dayFirst(move.newDate);
-  if (lang === "fr") {
-    const change = was
-      ? `est passée du ${was} au ${now}`
-      : `est désormais fixée au ${now}`;
-    return {
-      subject: `Nouvelle date de livraison, dossier ${move.ref}`,
-      body: [
-        GREETING.fr,
-        "",
-        `Nous vous informons que la date de livraison prévue pour votre expédition, dossier ${move.ref}, ${change}.`,
-        "",
-        "Nous vous prions de bien vouloir excuser ce changement et vous remercions de votre compréhension. Notre équipe reste à votre entière disposition pour toute question.",
-        "",
-        "Cordialement,",
-      ].join("\n"),
-    };
-  }
-  const change = was
-    ? `has changed from ${was} to ${now}`
-    : `is now ${now}`;
+  const earlier = movedEarlier(move);
+  const fr = lang === "fr";
+  const news = !was
+    ? fr
+      ? `Votre expédition, dossier ${move.ref}, sera livrée le ${now}.`
+      : `Your shipment, file ${move.ref}, will be delivered on ${now}.`
+    : earlier
+      ? fr
+        ? `Bonne nouvelle\u00a0: votre expédition, dossier ${move.ref}, sera livrée plus tôt, le ${now} au lieu du ${was}.`
+        : `Good news: your shipment, file ${move.ref}, will be delivered earlier, on ${now} instead of ${was}.`
+      : fr
+        ? `Votre expédition, dossier ${move.ref}, sera livrée le ${now} au lieu du ${was}.`
+        : `Your shipment, file ${move.ref}, will be delivered on ${now} instead of ${was}.`;
+  const sorry = !was || earlier
+    ? null
+    : fr
+      ? "Nous vous prions de nous excuser pour ce changement et vous remercions de votre compréhension."
+      : // @french:keep the email is written whole in the language it is sent in
+        "We are sorry for this change, and we thank you for your understanding.";
+  const subject = was
+    ? fr ? `Nouvelle date de livraison, dossier ${move.ref}` : `New delivery date for file ${move.ref}`
+    : fr ? `Date de livraison, dossier ${move.ref}` : `Delivery date for file ${move.ref}`;
   return {
-    subject: `New delivery date for file ${move.ref}`,
+    subject,
     body: [
-      GREETING.en,
-      "",
-      `We are writing to let you know that the expected delivery date for your shipment, file ${move.ref}, ${change}.`,
-      "",
-      "We apologise for any inconvenience and thank you for your understanding. Our team remains at your disposal for any question.",
-      "",
-      "Kind regards,",
-    ].join("\n"),
+      GREETING[lang],
+      news,
+      ...(sorry ? [sorry] : []),
+      // @french:keep the email is written whole in the language it is sent in
+      fr ? "Notre équipe reste à votre disposition pour toute question." : "Our team is here for any question.",
+      // @french:keep the email is written whole in the language it is sent in
+      fr ? "Cordialement," : "Kind regards,",
+    ].join("\n\n"),
   };
 }
 
@@ -111,11 +119,16 @@ export function assistBrief(
   const now = dayFirst(move.newDate);
   const line = String(note ?? "").trim().replace(/\s+/g, " ").slice(0, 300);
   const parts = [
-    `Write a short, very polite and professional email from a logistics company to its client, in ${lang === "fr" ? "French" : "English"}.`,
-    `It tells the client that the expected delivery date for file ${move.ref} ${was ? `has changed from ${was} to ${now}` : `is now ${now}`}.`,
+    // @french:keep told to the assistant, read by nobody
+    `Write a short, polite email from a logistics company to its client, in ${lang === "fr" ? "French" : "English"}. Use everyday words and at most four short sentences.`,
+    // @french:keep told to the assistant, read by nobody
+    `It tells the client that their shipment, file ${move.ref}, will be delivered on ${was ? `${now} instead of ${was}` : now}.`,
     `Write both dates exactly as ${was ? `${was} and ${now}` : now}, day first.`,
     `Open with “${GREETING[lang]}” and nothing else: never address the client by name. Speak for the company as ${lang === "fr" ? "“nous”" : "“we”"}.`,
-    "Apologise briefly for the inconvenience and thank the client for their understanding. Do not invent a cause, a promise, a name or any other fact.",
+    // @french:keep told to the assistant, read by nobody
+    was && !movedEarlier(move) ? "Apologise in one sentence and thank the client for their understanding." : "",
+    // @french:keep told to the assistant, read by nobody
+    "Do not invent a cause, a promise, a name or any other fact.",
     line ? `The sender asks you to mention: ${line}` : "",
     "Do not sign with a name.",
   ];

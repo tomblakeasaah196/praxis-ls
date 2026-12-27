@@ -31,6 +31,7 @@ jest.mock("../../src/services/ai/llm.service", () => ({
 }));
 jest.mock("../../src/modules/ai/governance/governance.service", () => ({
   canUseFeature: jest.fn(async () => ({ allowed: true })),
+  mailAutoSummary: jest.fn(async () => true),
   recordUsage: jest.fn(async () => ({})),
 }));
 jest.mock("../../src/shared/cache/identity-cache", () => ({
@@ -97,6 +98,30 @@ beforeEach(() => {
 });
 
 /* ── The trigger ──────────────────────────────────────────────────────────── */
+
+/* The company's switch (year-end review, MLB-06). */
+describe("with the automatic summary off, only somebody who asks gets one", () => {
+  const nobody = () => fakeClient([ON, THREAD, COUNT(12), CACHED(), MSGS, SAVED]);
+  beforeEach(() => governance.mailAutoSummary.mockResolvedValue(false));
+  afterEach(() => governance.mailAutoSummary.mockResolvedValue(true));
+
+  test("a conversation that opened by itself makes no AI call and reads nothing", async () => {
+    const c = nobody();
+    const out = await assist.summary(c, { threadId: "t-1", language: "en" }, ME);
+    expect(out).toMatchObject({ summary: null, not_needed: true, note: "Press Summarise to get a summary." });
+    expect(llm.chat).not.toHaveBeenCalled();
+    expect(c.calls.some((q) => /email_message|email_thread_summary/.test(q.text))).toBe(false);
+  });
+
+  test("the same in French", async () => {
+    expect((await assist.summary(nobody(), { threadId: "t-1", language: "fr" }, ME)).note).toBe("Appuyez sur Résumer pour obtenir un résumé.");
+  });
+
+  test.each([["asked"], ["force"]])("pressed (%s), it is written as before", async (how) => {
+    await assist.summary(nobody(), { threadId: "t-1", language: "en", [how]: true }, ME);
+    expect(llm.chat).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe("summaries start at five messages and follow the conversation", () => {
   test("the trigger is five, and it is stated once", () => {

@@ -29,8 +29,9 @@
  *      skimmed past.
  *
  *   3. EVERY INFERENCE IS DECLARED. A value that is worked out rather than
- *      copied (the direction, from the regime or else from the service) is
- *      reported in `inferred`, so the UI marks it as a suggestion.
+ *      copied (the direction, from the regime) is reported in `inferred`, so
+ *      the UI marks it as a suggestion. An import or an export service says the
+ *      direction itself, and then there is nothing to check.
  *
  * Shared because the delivery note wants the same thing from the same file, and
  * two copies of "which dossier column feeds which document field" would drift
@@ -87,6 +88,10 @@ function kilogrammes(value, unit) {
   return Math.round(n * factor * 1000) / 1000;
 }
 
+/** 254866 as "254 866": how the order prints a weight, and how its form shows one to type. */
+const grouped = (n) =>
+  (n ? new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 3 }).format(n).replace(/\s/g, " ") : null);
+
 /**
  * One cargo line from the dossier's own cargo columns (0660).
  *
@@ -102,7 +107,7 @@ function cargoLine(d) {
   const label = (d.commodity_desc || d.commodity || "").trim();
   if (!label) return null;
   const weight = d.gross_weight
-    ? [num(d.gross_weight), (d.weight_unit || "").trim()].filter(Boolean).join(" ")
+    ? [grouped(num(d.gross_weight)), (d.weight_unit || "").trim()].filter(Boolean).join(" ")
     : null;
   const line = { label: label.slice(0, 500) };
   if (d.marks_numbers) line.marks = String(d.marks_numbers).slice(0, 200);
@@ -136,10 +141,12 @@ function transitOrderFrom(dossier, entity, regimes) {
     from.push("customs_regime");
   }
 
-  // Reported as a suggestion: an operator who is running an IM7 as something
-  // unusual must see that the direction was assumed, not read off the file.
-  const dir = directionFromRegime(dossier.customs_regime) || directionFromService(dossier.service_territory);
-  if (dir) { body.service_direction = dir; inferred.push("service_direction"); }
+  // Reported as a suggestion unless the service says the same: an operator who
+  // is running an IM7 as something unusual must see that the direction was
+  // assumed, and nobody has to check that a Sea Freight Import is an import.
+  const said = directionFromService(dossier.service_territory);
+  const dir = directionFromRegime(dossier.customs_regime) || said;
+  if (dir) { body.service_direction = dir; (dir === said ? from : inferred).push("service_direction"); }
 
   /*
    * Money. The currency comes from the ENTITY, not the file: the declared value

@@ -282,6 +282,18 @@ export declare namespace journalEntry {
   }>;
 }
 
+/** How a chain's stages share the time: each part of the work totals 100. See rules/stage-shares.js. */
+export declare namespace stageShares {
+  interface Sharing {
+    weight?: number | string | null;
+    chain_segment?: string | null;
+  }
+  /** Every part at 100; `kept` has the share it was just given and the others share the rest. */
+  function balance<T extends Sharing>(stages: T[], kept?: T | null): (T & { weight: number })[];
+  /** The most this stage can take: every other one with a share keeps one point. */
+  function mostFor<T extends Sharing>(stages: T[], stage: T): number;
+}
+
 /**
  * The ledger's posting invariants — DOMAIN rules, not shape.
  *
@@ -916,6 +928,14 @@ export declare namespace extraCharge {
   };
   /** What can be tried without changing anything. */
   type Tries = { leave_on?: string | null; return_days?: number | null; discount_percent?: number | null };
+  /** What a file keeps about its extra charges. Null is an answer; what is not sent stays as it is. */
+  type FilePlan = {
+    zone?: string | null;
+    leave_on?: string | null;
+    return_days?: number | null;
+    free_port_days?: number | null;
+    free_empty_days?: number | null;
+  };
   type Question = Tries & {
     dossier_id?: string | null;
     rate_provider_id?: string | null;
@@ -934,7 +954,10 @@ export declare namespace extraCharge {
   /** PUT /extra-charge-simulations/rates/port */
   const savePort: z.ZodType<Origin & { port_place_id: string; body: PortBody }, unknown>;
   /** POST /extra-charge-simulations/file/:dossierId */
-  const tryOnFile: z.ZodType<Tries, unknown>;
+  const tryOnFile: z.ZodType<Tries & FilePlan, unknown>;
+  /** PUT /extra-charge-simulations/file/:dossierId */
+  const saveOnFile: z.ZodType<FilePlan, unknown>;
+  const saveOnFileById: z.ZodType<FilePlan & { dossier_id: string }, unknown>;
   /** POST /extra-charge-simulations and /preview */
   const compute: z.ZodType<Question, unknown>;
 }
@@ -1306,7 +1329,12 @@ export declare namespace siteLanguages {
   const SITE_LANGUAGES: readonly Lang[];
   const DEFAULT_LANGUAGES: readonly Lang[];
   function normaliseLanguages(value: unknown): Lang[];
+  /** What the admin console allows the website and the portal (LAN-03); nothing usable means both. */
+  function allowedLanguages(value: unknown): Lang[];
+  /** The one language the console allows, else the company's own choice. */
+  function offeredLanguages(chosen: unknown, allowed: unknown): Lang[];
   function offersFrench(input: Input): boolean;
+  function mainLanguage(input: Input): Lang;
   function requiredLanguage(input: Input): Lang;
   function optionalLanguage(input: Input): Lang;
   function isBilingual(node: unknown): boolean;
@@ -1319,6 +1347,8 @@ export declare namespace siteLanguages {
   ): string[];
   function gapMessage(input: Input): string;
   function withoutUnofferedLanguage<T>(payload: T, input: Input): T;
+  /** On a French-only site, the French in the English half of every pair that has some. */
+  function inMainLanguage<T>(payload: T, input: Input): T;
 }
 
 /** The four families of papers and the languages a company allows for each (LAN-01). */
@@ -1751,6 +1781,20 @@ export declare namespace emailDomain {
   function isPublicWebmail(domain: string | null | undefined): boolean;
   /** The domain a company can be matched on, or null (none, or public webmail). */
   function companyDomainOf(email: string | null | undefined): string | null;
+}
+
+/** Which logo prints on a company's papers. See rules/printed-logo.js. */
+export declare namespace printedLogo {
+  type Source = "own" | "main" | "none";
+  type LogoRecord = { logo_url?: string | null; logo_light_ref?: string | null };
+  const SOURCE: Readonly<{ OWN: "own"; MAIN: "main"; NONE: "none" }>;
+  /** The logo held on the company's own record, or null. */
+  function ownLogo(entity: LogoRecord | null | undefined): string | null;
+  /** Own logo first, then the main one from Appearance, else none (the name prints). */
+  function printedLogo(
+    entity: LogoRecord | null | undefined,
+    mainLogo: string | null | undefined,
+  ): { source: Source; logo: string | null };
 }
 
 /**
@@ -2388,6 +2432,8 @@ export type FilePaperSendInput = {
   language?: "EN" | "FR";
   /** Ask the client to sign from the email. Transit order only. */
   sign_online?: boolean;
+  /** Send it as a reply in this conversation, under its subject and from its mailbox. */
+  conversation_id?: string | null;
 };
 export declare namespace filePaper {
   /** Where a draft stands with its chain; null = not asked yet. */

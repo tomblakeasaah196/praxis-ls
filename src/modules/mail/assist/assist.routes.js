@@ -186,11 +186,13 @@ router.post("/assist/summary", requireAi, requirePermission("MOD-72", "view"),
     thread_id: z.string().guid(),
     language: z.enum(["en", "fr"]).optional(),
     force: z.boolean().optional(),
+    // Somebody pressed Summarise. Without it the company's switch decides (MLB-06).
+    asked: z.boolean().optional(),
   }).strict()),
   requireVisibleThreadBody("thread_id"),
   asyncHandler(async (req, res) => res.json({
     data: await req.identityDb((c) => service.summary(c, {
-      threadId: req.body.thread_id, language: req.body.language, force: req.body.force,
+      threadId: req.body.thread_id, language: req.body.language, force: req.body.force, asked: req.body.asked,
     }, actor(req))),
   })));
 

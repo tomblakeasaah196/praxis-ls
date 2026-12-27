@@ -97,10 +97,15 @@ describe("one flag per paper that needs somebody", () => {
 });
 
 describe("the flags follow every recompute", () => {
+  // The recompute reads the real clock, so this card expires in eleven days
+  // whenever the test runs, one day on from the "12d" its open flag still says.
+  // Written as 26 December 2026, it had expired on the 27th.
+  const inElevenDays = () => new Date(Date.now() + 11 * 86400000).toISOString().slice(0, 10);
+
   beforeEach(() => {
     papersRepo.employeeTypes.mockResolvedValue(TYPES);
     papersRepo.people.mockResolvedValue([DRIVER]);
-    papersRepo.allDocuments.mockResolvedValue([doc({ employee_id: "e-1", expires_on: "2026-12-26" })]);
+    papersRepo.allDocuments.mockResolvedValue([doc({ employee_id: "e-1", expires_on: inElevenDays() })]);
     papersRepo.allOpenRequests.mockResolvedValue([]);
     papersRepo.staffWaivers.mockResolvedValue([]);
   });

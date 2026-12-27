@@ -51,6 +51,7 @@ import { SmartCountryPicker } from "@/components/smart-country-picker";
 import { TimezonePicker } from "@/components/timezone-picker";
 import { RegimePicker } from "@/components/regime-picker";
 import { ScanAttachment, ScanCardActions } from "@/components/scan-attachment";
+import { PrintedLogo } from "@/components/printed-logo";
 import { SectionTabs } from "@/components/ui/section-tabs";
 import { ResponsiveList, RecordCard } from "@/components/ui/responsive-list";
 import { DropdownItem, DropdownSeparator } from "@/components/ui/dropdown-menu";
@@ -2210,25 +2211,21 @@ export function EntityDossier({
                 the renderer's own preview now. */}
             {(() => {
               const lp = d.data.letterhead_preview;
-              const logo = lp?.header?.logo || e.logo_light_ref;
               const lines = [
                 lp?.header?.company_line,
                 lp?.header?.address_line,
                 lp?.footer?.identifier_line,
               ].filter(Boolean) as string[];
               return (
-                <div className="flex items-start gap-3">
-                  {logo ? (
-                    <img
-                      src={logo}
-                      alt=""
-                      className="h-12 w-auto rounded border bg-background object-contain p-1"
-                    />
-                  ) : (
-                    <div className="flex h-12 w-24 items-center justify-center rounded border border-dashed micro text-muted-foreground">
-                      {tr("No logo")}
-                    </div>
-                  )}
+                <div className="space-y-3">
+                  {/* LAN-05: the logo that prints and where it comes from. This
+                      showed "No logo" for a company printing the main one. */}
+                  <PrintedLogo
+                    entity={e}
+                    mainLogo={d.data.printed_logo?.main_logo}
+                    canEdit={caps.edit}
+                    onChanged={reload}
+                  />
                   <div className="min-w-0 space-y-0.5 text-sm">
                     {lines.length ? (
                       lines.map((l, i) => (

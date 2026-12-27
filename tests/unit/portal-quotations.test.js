@@ -17,6 +17,7 @@
 
 let mockQuotation;
 let mockBilling;
+let mockExchange = null;
 let mockMenu;
 let mockCalls = [];
 let mockParty = null;
@@ -107,6 +108,8 @@ jest.mock("../../src/modules/documents/template/template.service", () => ({
       ],
       family_order: ["TRANSPORT", "CUSTOMS"],
       family_billing: mockBilling,
+      currency: mockQuotation.currency,
+      exchange: mockExchange,
       payment_terms_days: 15,
       totals: { service_ht: 900000, vat_total: 86625, total_ttc: 986625 },
     },
@@ -151,6 +154,7 @@ afterAll(() => {
 beforeEach(() => {
   mockCalls = [];
   mockBilling = {};
+  mockExchange = null;
   mockParty = null;
   mockMenu = { cards: [{ preset_code: "STAMP", label: "Digital stamp" }, { preset_code: "DRAWN", label: "Draw" }], blocked: [] };
   mockQuotation = {
@@ -197,6 +201,15 @@ describe("cards and the offer page", () => {
       { kind: "line", label: "Customs duties", qty: 1, unit_price: 450000, amount: 450000, vat_rate: null, is_disbursement: true },
       { kind: "line", label: "Clearance fee", qty: 2, unit_price: 125000, amount: 250000, vat_rate: 19.25, is_disbursement: false },
     ]);
+  });
+
+  it("in another currency it says the rate of its invoice, in the PDF's words (E2E-74)", async () => {
+    expect((await service.get(client, { clientId: "c1", quotationId: ID })).quotation.totals.rate_note).toBeNull();
+    mockQuotation.currency = "EUR";
+    mockExchange = { rate: 655.957, fixed: true };
+    const said = async (lang) => (await service.get(client, { clientId: "c1", quotationId: ID, lang })).quotation.totals.rate_note.replace(/[\u00a0\u202f]/g, " ");
+    expect(await said("en")).toBe("1 EUR = 655.957 XAF. Your invoice will be in XAF, at this rate.");
+    expect(await said("fr")).toBe("1 EUR = 655,957 XAF. Votre facture sera établie en XAF, à ce taux.");
   });
 
   it("never shows another company's quotation, nor a draft", async () => {

@@ -31,6 +31,7 @@ function rateOf(l) {
   return has(rate) && Number.isFinite(Number(rate)) ? Number(rate) : null;
 }
 
+/** What a line comes to before VAT. */
 const amountOf = (l) => (has(l.amount) ? Number(l.amount) : Number(l.qty || 1) * Number(l.unit || 0));
 
 /**
@@ -102,4 +103,4 @@ function vatRows(lines, total, { decimals = 2 } = {}) {
   return [{ label: vatLabel(only), amount: all }];
 }
 
-module.exports = { withVat, vatRows, addUp, rateOf, rateText };
+module.exports = { withVat, vatRows, addUp, amountOf, rateOf, rateText };

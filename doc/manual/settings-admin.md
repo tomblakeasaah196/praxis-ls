@@ -72,6 +72,20 @@ the sign-in page, the installed app, the documents Praxis prints and the emails 
 Other people see the new look the next time they open the app. Documents printed from then on carry the
 new logo and colour; a document already issued keeps the look it was printed with.
 
+### Which Logo Prints {#set-appearance-printed}
+
+The logo here is your main logo. A company can also have its own, set on its record under
+[Corporate Entities](#mdp-entities). On documents and email signatures, a company prints:
+
+1. its own logo, when its record has one;
+2. the main logo, when it has none;
+3. its name, when there is no logo at all.
+
+**Which Logo Prints**, under **Logos & Favicon**, names the companies that print their own logo. Changing the
+main logo does not change their documents. To make one of them print the main logo, press **Use the Main
+Logo** beside it, then **Use the Main Logo** again to confirm. Its own logo is taken off its record; copies
+already sent or filed do not change.
+
 ### Choose How Email Subjects Read {#set-appearance-subjects needs="MOD-70 edit"}
 
 1. Open [Settings & Admin · Appearance](/settings/appearance) and go to **Email Subjects**.
@@ -171,18 +185,24 @@ that page shows: its photographs, its words, its sections and how it appears in 
 
 | Part | What it is |
 |---|---|
-| **Pages** | The website's pages: Home, About, Services, Partners, Trust, Careers, Insights, Contact, Track, Quote, Our Work, Verify and Legal. Each says **Draft** or **Published** |
+| **Pages** | The website's pages: Home, About, Services, Partners, Trust, Careers, Insights, Contact, Track, Quote, Our Work, Verify and Legal. Each says what a visitor sees: **Standard Page** or **Published** |
 | **Whole Site** | **Site Options** (languages, the header, the page shown for an address that does not exist) and **SEO and AI** (the summary search engines and AI assistants read) |
 | The sections beside the list | **About**, **Proof**, **Insights**, **Documents**, **Social**, **Theme** and **Wording**: what several pages share |
 
 On a phone, the sections are one **Section** list at the top, and a page's card opens full screen.
 ![Website Pages on a phone](shot:set-website-phone)
 
-A page that is a **Draft** still shows on your website, with the standard wording. Your words show once
-you publish the page.
+A **Standard Page** is on your website with the standard wording. Your own words show once you publish
+the page.
 
 If your company does not have the website, the list says **The public site is off**: pages can be written
 and published, but nothing serves them until Praxis switches the website on for your company.
+
+> **Note:** Praxis sets the languages your website and client portal may be in, apart from your papers:
+> English, French or both. With both, you choose on **Site Options** what your website offers. With one,
+> the website, the client portal and the emails they send are in that language, no switch is shown, and
+> **Site Options** says which it is. On a website in French only, a text with no French yet shows in
+> English until you write it. To change it, ask from [Support & Feedback](/support).
 
 ### Change a Page {#set-website-page needs="MOD-80 edit"}
 

@@ -32,6 +32,7 @@ d("a costing sent back by its approver (real Postgres)", () => {
   let officer;
   let seller;
   let boss;
+  let colleague;
   let company;
   let service;
 
@@ -120,6 +121,7 @@ d("a costing sent back by its approver (real Postgres)", () => {
       return { user_id };
     };
     officer = await person("officer", "OPERATIONS");
+    colleague = await person("colleague", "OPERATIONS");
     seller = await person("seller", "SALES");
     boss = await person("approver");
     service = (await one("INSERT INTO service_type (key, name_en, name_fr) VALUES ($1, 'Haulage', 'Transport routier') RETURNING service_type_id", [`HAULAGE_${tag}`])).service_type_id;
@@ -167,6 +169,23 @@ d("a costing sent back by its approver (real Postgres)", () => {
     expect(approved).toMatchObject({ status: "APPROVED_LOCKED", doc_number: number, sent_back: null, returns: [{ reason: WHY }], approved_by_name: `approver ${tag}` });
     expect(Number(approved.total_ht)).toBe(350000);
     expect(await asks.markPriced(c, { id: ask, actor: officer })).toMatchObject({ status: "PRICED" });
+  }));
+
+  test("one decision is one bell: in person for whoever submitted, as news for a colleague", () => isolated(async () => {
+    await chainOn("costing.submitted");
+    const { id } = await submitted();
+    const bells = async (person, like) =>
+      (await c.query("SELECT event_type_key, body FROM notification WHERE user_id = $1 AND entity_ref = $2 AND event_type_key LIKE $3", [person.user_id, ref(id), like])).rows;
+
+    await sendBack(id, WHY);
+    expect(await bells(officer, "approval.rejected")).toEqual([
+      { event_type_key: "approval.rejected", body: expect.stringMatching(/Use 350,000\. Correct it and submit it again\.$/) },
+    ]);
+
+    await move(id, "SUBMIT_APPROVAL");
+    await answer(ref(id), "approve");
+    expect((await bells(officer, "%.approved")).map((b) => b.event_type_key)).toEqual(["approval.approved"]);
+    expect((await bells(colleague, "%.approved")).map((b) => b.event_type_key)).toEqual(["costing.approved"]);
   }));
 
   test("sent back twice: both are kept, and the sheet asks for the last one", () => isolated(async () => {

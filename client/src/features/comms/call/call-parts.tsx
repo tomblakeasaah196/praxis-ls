@@ -4,9 +4,10 @@
  * control and the noise filter's honest status. Solid, token-coloured, in the
  * layout flow (F1, F2, F3).
  */
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { MicOffIcon } from "@/components/ui/icons";
+import { InfoHint } from "@/components/ui/info-hint";
 import { Field } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import { Segmented } from "@/components/ui/segmented";
@@ -14,43 +15,45 @@ import type { QualitySample } from "./call-engine";
 import type { AudioState, PhoneRoute } from "./audio-route";
 
 /**
- * The recording notice (decision row 5; F6). `future` is the ring's version:
- * the call WILL be recorded if answered normally. `detail` names who
- * processes the audio (G2).
+ * That the call is recorded, in as few words as say it (decision row 5; F6;
+ * owner, 26/12/2026). Everyone on a call must be told, and everyone is: the
+ * line is always there and is announced. What is done with the recording is
+ * behind the ⓘ, and which companies do it is on Settings → Calls, for the
+ * people who administer it. `future` is the ring's version: the call WILL be
+ * recorded if answered normally.
  */
-export function RecordingNotice({ future = false, detail = "", compact = false }: { future?: boolean; detail?: string; compact?: boolean }) {
+export function RecordingNotice({ future = false }: { future?: boolean }) {
   return (
-    <div role="status" className={cn("flex items-start gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs text-foreground", compact && "py-1.5")}>
-      <span aria-hidden className="mt-1 inline-block h-2 w-2 flex-none rounded-full bg-destructive" />
-      <span className="min-w-0">
-        <span className="block">
-          {future
-            ? tr("This call will be recorded and summarised: both parties are informed.")
-            : tr("This call is recorded and summarised: both parties are informed.")}
-        </span>
-        {detail && <span className="mt-0.5 block text-muted-foreground">{detail}</span>}
-      </span>
+    <div className="flex min-w-0 items-center gap-1.5 text-label text-muted-foreground">
+      <p role="status" className="flex min-w-0 items-center gap-1.5">
+        <span aria-hidden className="inline-block h-2 w-2 flex-none rounded-full bg-destructive" />
+        {future ? tr("Will be recorded") : trc("Recorded", "call")}
+      </p>
+      <InfoHint label={tr("About Recording")} panelClassName="z-[80]">
+        {tr("You are both told. The recording is turned into a transcript and a summary, with outside services your company uses.")}
+      </InfoHint>
     </div>
   );
 }
 
-const QUALITY_DOT: Record<QualitySample["state"], string> = {
-  good: "bg-ok",
-  fair: "bg-warn",
-  poor: "bg-bad",
+const QUALITY: Record<QualitySample["state"], { bars: number; ink: string; words: string }> = {
+  good: { bars: 3, ink: "bg-ok", words: "Good connection" },
+  fair: { bars: 2, ink: "bg-warn", words: "Fair connection" },
+  poor: { bars: 1, ink: "bg-bad", words: "Poor connection" },
 };
-const QUALITY_LABEL: Record<QualitySample["state"], string> = {
-  good: "Good connection",
-  fair: "Fair connection",
-  poor: "Poor connection",
-};
+const BAR_HEIGHT = ["h-[5px]", "h-2", "h-[11px]"];
 
-/** The link quality from getStats (§3.4): colour AND words, never colour alone. */
+/** The link quality from getStats (§3.4): bars, colour AND words, never colour alone. */
 export function QualityLine({ quality }: { quality: QualitySample }) {
+  const { bars, ink, words } = QUALITY[quality.state];
   return (
-    <p className="flex items-center gap-1.5 text-xs text-muted-foreground" aria-live="polite">
-      <span aria-hidden className={cn("inline-block h-2 w-2 rounded-full", QUALITY_DOT[quality.state])} />
-      {tr(QUALITY_LABEL[quality.state])}
+    <p className="flex items-center justify-center gap-1.5 text-label text-muted-foreground" aria-live="polite">
+      <span aria-hidden className="flex items-end gap-[2px]">
+        {BAR_HEIGHT.map((height, i) => (
+          <span key={height} className={cn("w-[3px] rounded-[1px]", height, i < bars ? ink : "bg-border")} />
+        ))}
+      </span>
+      {tr(words)}
     </p>
   );
 }

@@ -224,6 +224,12 @@ describe("the automatic receipt (HIR-43)", () => {
     expect(c.sql(/SET acknowledged_at = now\(\)/)).toHaveLength(1);
   });
 
+  it("a website allowed one language answers in it, whatever the form was read in (LAN-03)", async () => {
+    repo.get.mockResolvedValue(fromSite());
+    const c = recorder({ rows: (sql) => (/site_switches/.test(sql) ? [{ allowed_languages: ["en"] }] : []) });
+    expect(await receipt.deliver(c, { applicantId: A })).toEqual({ sent: true, language: "en" });
+  });
+
   it("never twice, never from TEST, never to somebody a colleague added", async () => {
     repo.get.mockResolvedValue(fromSite({ acknowledged_at: new Date() }));
     expect(await receipt.deliver(recorder(), { applicantId: A })).toEqual({ skipped: "already_sent" });

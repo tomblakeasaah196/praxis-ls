@@ -84,6 +84,8 @@ async function fakeComms(
     ringing?: unknown[];
     /** The row accept answers with (a different callee, say). */
     acceptRow?: () => Record<string, unknown>;
+    /** The design the company chose in Settings → Calls. */
+    callScreen?: "route" | "portrait";
   } = {},
 ) {
   const emitted: Frame[] = [];
@@ -178,24 +180,21 @@ async function fakeComms(
         ]),
       });
     }
-    // PR-6 (F10, G2): what the app may offer, and who processes call data.
+    // PR-6 (F10): what the app may offer, and the company's call screen.
     if (path === "/calls/capabilities" && method === "GET") {
       return route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ calls: true, can_dial: true, recording: true, settings_admin: false }),
+        body: JSON.stringify({ calls: true, can_dial: true, recording: true, settings_admin: false, call_screen: opts.callScreen ?? "route" }),
       });
     }
-    if (path === "/calls/processing" && method === "GET") {
+    // The call reads the other person's card, for their photo and when they
+    // were last seen.
+    if (path === `/people/${PARTNER.user_id}` && method === "GET") {
       return route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({
-          recording_enabled: true,
-          transcription: [{ vendor: "groq", role: "first", name: "Groq", country: "United States" }],
-          summary: [{ vendor: "gemini", role: "first", name: "Google (Gemini)", country: "United States" }],
-          network: [],
-        }),
+        body: JSON.stringify({ user_id: PARTNER.user_id, full_name: PARTNER.name, avatar_ref: null, last_seen_at: CHANNEL.partner_last_seen_at }),
       });
     }
     if (path === "/calls/ringing" && method === "GET") {
@@ -417,7 +416,7 @@ test("dial → the offer goes out → real media connects → hang-up closes it"
   // In-call: the phase the ROW cannot fake — real ICE connected on the
   // dialer's engine is what flips the overlay to the timer.
   await expect(page.getByRole("timer")).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText("Your microphone is on")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Mute" })).toBeVisible();
 
   // Hang up: server row first, overlay gone after.
   await page.getByRole("button", { name: "End Call" }).click();
@@ -425,7 +424,7 @@ test("dial → the offer goes out → real media connects → hang-up closes it"
   expect(comms.sawHangup()).toBe(true);
 });
 
-test("an incoming ring shows who and the 60 s window; declining closes it", async ({ page }) => {
+test("an incoming ring shows who is calling; declining closes it", async ({ page }) => {
   await seedSession(page);
   await fakeApi(page);
   const comms = await fakeComms(page);
@@ -443,7 +442,7 @@ test("an incoming ring shows who and the 60 s window; declining closes it", asyn
   const ring = page.getByRole("alertdialog");
   await expect(ring).toBeVisible();
   await expect(ring.getByText("Aïcha Diallo", { exact: true })).toBeVisible();
-  await expect(ring.getByText(/Incoming voice call · ringing 0:0\d/)).toBeVisible();
+  await expect(ring.getByText("Incoming voice call")).toBeVisible();
   await expect(ring.getByText("Decline")).toBeVisible();
 
   await ring.getByRole("button", { name: "Decline" }).click();
@@ -512,7 +511,7 @@ test("a call survives the tab going to the background and coming back", async ({
   await expect(page.getByRole("timer")).toBeVisible();
   await expect(page.getByText(/^(Good|Fair|Poor) connection$/)).toBeVisible({ timeout: 10_000 });
   await expect(page.getByText("Reconnecting…")).toHaveCount(0);
-  await expect(page.getByText("Your microphone is on")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Mute" })).toBeVisible();
 
   // And it still ends the normal way.
   await page.getByRole("button", { name: "End Call" }).click();
@@ -745,8 +744,8 @@ test("two devices: a call connects with the real app on both ends (E1–E3)", as
     await connectTwo(d);
     // The callee said it was listening, and nothing re-offered blindly.
     expect(await d.b.next("call:ready")).toEqual({ callId: "call-e2e-1" });
-    await expect(d.caller.getByText("Your microphone is on")).toBeVisible();
-    await expect(d.callee.getByText("Your microphone is on")).toBeVisible();
+    await expect(d.caller.getByRole("button", { name: "Mute" })).toBeVisible();
+    await expect(d.callee.getByRole("button", { name: "Mute" })).toBeVisible();
 
     await d.caller.getByRole("button", { name: "End Call" }).click();
     d.b.tell("call:ended", { call_id: "call-e2e-1", status: "ENDED", reason: "hangup" });

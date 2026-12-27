@@ -29,6 +29,7 @@ const conversationCertificate = require("./schemas/conversation-certificate");
 const compliance = require("./schemas/compliance");
 const ledger = require("./rules/ledger");
 const marks = require("./rules/marks");
+const stageShares = require("./rules/stage-shares");
 const containerNumber = require("./rules/container-number");
 const entityRoute = require("./rules/entity-route");
 const linkDetect = require("./rules/link-detect");
@@ -60,6 +61,7 @@ const quoteEngine = require("./rules/quote-engine");
 const placeSearch = require("./rules/place-search");
 const quotePorts = require("./rules/quote-ports");
 const emailDomain = require("./rules/email-domain");
+const printedLogo = require("./rules/printed-logo");
 const systemEmail = require("./rules/system-email");
 const quoteRequest = require("./schemas/quote-request");
 const lead = require("./schemas/lead");
@@ -250,6 +252,8 @@ exports.shippedNames = shippedNames;
 // Domain INVARIANTS, not shape. See rules/ledger.js for why they are not a
 // Zod refinement.
 exports.ledger = ledger;
+// How a chain's stages share the time: the screen shows what the server will keep.
+exports.stageShares = stageShares;
 // Not a Zod schema either — the marks & numbers FORMAT, which must stay
 // byte-identical to the legacy generator because five printed documents read
 // the string it produces. Nobody types it: the API fills it from the containers,
@@ -290,6 +294,8 @@ exports.quotePorts = quotePorts;
 // webmail domains where it says nothing. The API matches a requester to a
 // client with it; the quote-request form explains why it did not suggest one.
 exports.emailDomain = emailDomain;
+// Which logo prints: the company record's own, then Appearance's (LAN-05).
+exports.printedLogo = printedLogo;
 // The System Email sender: is it an address, which address does a From carry,
 // and does it match the SMTP sign-in. The API falls back to the sign-in and
 // warns on Test with it; the System Email form pre-fills and checks with it.

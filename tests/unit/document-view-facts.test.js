@@ -55,6 +55,8 @@ describe("the file a document is saved and sent as", () => {
       .toBe("Facture FAC-2026-0042, Client SA.pdf");
     expect(facts.fileName("EMPLOYMENT_CONTRACT", CONTRACT, "en")).toBe("Contract, Awa Nkemelu.pdf");
     expect(facts.fileName("EMPLOYMENT_CONTRACT", CONTRACT, "fr")).toBe("Contrat, Awa Nkemelu.pdf");
+    // What a seal covers is a piece of the id until a costing is numbered: nobody reads it.
+    expect(facts.fileName("COSTING", { number: "7f3a9c1e", draft: true }, "en")).toBe("Costing.pdf");
   });
 
   test("characters no file system keeps are dropped", () => {

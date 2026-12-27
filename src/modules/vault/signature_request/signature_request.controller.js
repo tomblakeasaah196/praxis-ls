@@ -6,17 +6,15 @@ const candidates = require("./signature_request.candidates");
 const mail = require("./signature_request.mail");
 const { asyncHandler } = require("../../../utils/errors");
 const { originForSlug } = require("../../../services/signatures/verify-link");
+const { signUrl } = require("../../../services/signatures/sign-link");
 
 const lang = (req) => (req.validatedQuery && req.validatedQuery.lang) || (req.body && req.body.lang) || "fr";
 
 /**
- * The host a signing link resolves on.
- *
- * Same reasoning as the QR's host (services/signatures/verify-link.js): a
- * tenant is reached at its OWN subdomain, so by the time this handler runs the
- * request has already proved which host this tenant answers on. `req.tenant`
- * is preferred over the Host header where present, because the tenant's slug
- * is what the host resolver actually matched.
+ * The address the platform gives this company, for one with no public website
+ * (services/signatures/sign-link.js, verify-link.js). `req.tenant` is
+ * preferred over the Host header where present, because the tenant's slug is
+ * what the host resolver actually matched.
  */
 const origin = (req) =>
   (req.tenant && req.tenant.slug ? originForSlug(req.tenant.slug) : `${req.protocol}://${req.get("host")}`);
@@ -28,10 +26,10 @@ const origin = (req) =>
  * to advance without a transport.
  */
 const dispatcher = (req, client) => async ({ party, request, token, language }) => {
-  const url = `${origin(req)}/sign/${encodeURIComponent(token)}`;
+  const url = await signUrl(client, token, { origin: origin(req), env: req.env || "live" });
   const from = await mail.senderOf(client, request.entity_ref, (req.tenant && req.tenant.name) || "");
   const { subject, html, text } = mail.signingLinkEmail({
-    party, request, url, tenantName: from.company, language, brand: from.brand, docNumber: from.number,
+    party, request, url, tenantName: from.company, language, brand: from.brand, docNumber: from.number, theirs: from.theirs,
   });
   await mail.send(client, {
     to: party.email, subject, html, text,

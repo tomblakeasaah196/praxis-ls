@@ -59,6 +59,13 @@ describe("a charge that may not be billed, or not at that price", () => {
     expect(creditRefusal(unnamed)).toBe(said);
   });
 
+  it("a service without VAT is asked why by name", () => {
+    const silent = refused("VAT_REASON_REQUIRED", [{ line_no: 1, label: "File Opening" }, { line_no: 4, label: "Agency" }]);
+    expect(chargeRefusal(silent)).toBe("Say why there is no VAT on “File Opening”, in at least 10 characters. Say why there is no VAT on “Agency”, in at least 10 characters.");
+    setLang("fr");
+    expect(chargeRefusal(silent)).toMatch(/^Dites pourquoi «\sFile Opening\s» est sans TVA, en 10 caractères au moins\. Dites pourquoi «\sAgency\s» est sans TVA/);
+  });
+
   it("a charge no longer offered is named with what takes its place, told apart by the code", () => {
     const retired = refused("CHARGE_RETIRED", [
       { label: "Ocean Freight", label_fr: "Fret Maritime", code: "#D081", instead: { label_en: "Ocean Freight", label_fr: "Fret Maritime", code: "#R021" } },

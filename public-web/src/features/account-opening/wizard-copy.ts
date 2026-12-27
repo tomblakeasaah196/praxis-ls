@@ -449,7 +449,7 @@ export const fr = {
     REPRESENTATIVE_ID_hint: "Passeport ou carte d’identité, recto et verso.",
     TAX_COMPLIANCE: "Attestation de Conformité Fiscale (ACF)",
     TAX_COMPLIANCE_hint: "Délivrée par votre centre des impôts et en cours de validité.",
-    POWER_OF_ATTORNEY: "Délégation de Pouvoir",
+    POWER_OF_ATTORNEY: "Procuration",
     POWER_OF_ATTORNEY_hint: "Nécessaire car le signataire n’est pas le représentant légal.",
     OTHER: "Autres Documents",
     OTHER_hint: "Tout autre document utile.",

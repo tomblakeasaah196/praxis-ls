@@ -48,6 +48,8 @@ export function useIntake<T = { received: boolean; reference: string }>(opts: {
    *  when the reader is the twelfth person at their desk to try. */
   onRateLimited?: string;
   onFailed?: string;
+  /** The caller's own words for a failure, where its requests do not fail as the site's do (the portal's). */
+  errorText?: (e: unknown) => string;
 }): IntakeState<T> {
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -85,7 +87,9 @@ export function useIntake<T = { received: boolean; reference: string }>(opts: {
       if (mounted.current) {
         setFields(fieldErrorsOf(e));
         setError(
-          e instanceof PublicApiError && e.isRateLimited
+          opts.errorText
+            ? opts.errorText(e)
+            : e instanceof PublicApiError && e.isRateLimited
             ? opts.onRateLimited || tStatic("errors.intakeRateLimited")
             : e instanceof PublicApiError && isHumanCheckCode(e.code)
               ? tStatic("errors.humanCheck")

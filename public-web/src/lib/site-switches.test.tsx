@@ -66,6 +66,13 @@ describe("the switches themselves", () => {
     });
   });
 
+  it("are in the one language the admin console allows, and say so (LAN-03)", () => {
+    expect(normaliseSwitches({ languages: ["fr"], languages_allowed: ["fr"] })).toMatchObject({ languages: ["fr"], only: "fr" });
+    expect(normaliseSwitches({ languages: ["en"], languages_allowed: ["en"] })).toMatchObject({ languages: ["en"], only: "en" });
+    // Both allowed: the company's own choice, exactly as it was.
+    expect(normaliseSwitches({ languages: ["en"], languages_allowed: ["en", "fr"] })).toEqual(DEFAULT_SWITCHES);
+  });
+
   it("are read from the theme cache the pre-paint script reads", () => {
     // `lib/site-theme.ts` writes the cache under this key; a rename on one
     // side would silently cost every returning visitor their switches.
@@ -96,6 +103,32 @@ describe("one language offered", () => {
     await settle();
     expect(getLang()).toBe("en");
     expect(isMultilingual()).toBe(false);
+  });
+});
+
+describe("a site in French only (LAN-03)", () => {
+  const FRENCH = { languages: ["fr"], languages_allowed: ["fr"] };
+
+  it("answers French whatever the link or the stored choice says, and cannot be turned English", async () => {
+    setSiteSwitches(FRENCH);
+    await settle();
+    expect(getLang()).toBe("fr");
+    window.history.replaceState(null, "", "/public?lang=en");
+    localStorage.setItem("praxis.lang", "en");
+    expect(detectLang()).toBe("fr");
+    setLang("en");
+    await settle();
+    expect(getLang()).toBe("fr");
+    expect(isMultilingual()).toBe(false);
+  });
+
+  it("opens in French on a first visit, from what the server wrote in the page", async () => {
+    document.head.insertAdjacentHTML("beforeend", '<meta name="site-language" content="fr">');
+    vi.resetModules();
+    // The real module: the harness starts every other instance on its own switches (src/test/setup.ts).
+    const fresh = await vi.importActual<typeof import("./site-switches")>("./site-switches");
+    expect(fresh.getSiteSwitches()).toMatchObject({ languages: ["fr"], only: "fr", portfolio: false });
+    document.querySelector('meta[name="site-language"]')?.remove();
   });
 });
 

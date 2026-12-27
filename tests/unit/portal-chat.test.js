@@ -121,6 +121,7 @@ beforeEach(() => {
       inserted.reads.push(r);
     },
     markStaffRead: async () => 1,
+    clearStaffAlerts: async () => 0,
     // The repo returns ACTIVE logins only; an owner who left is simply absent.
     staffAudience: async (c, { clientId, dossier }) => ({
       manager: clientId === "c1" ? mockManager : [],
@@ -351,6 +352,18 @@ describe("the team's side", () => {
     expect(mockNotified).toHaveLength(0);
   });
 
+  it("clears the reader's own bell notices with the count, on reading and on answering (POR-03)", async () => {
+    const cleared = [];
+    mockRepo.clearStaffAlerts = async (_c, q) => cleared.push(q) && 2;
+    mockRepo.markStaffRead = async () => 1;
+    expect(await chat.staffRead(client, { clientId: "c1", thread: "general", actor: { user_id: "ops-1" } })).toEqual({ marked: 1, alerts: 2 });
+    await chat.staffSend(client, { clientId: "c1", thread: SHIP.dossier_id, body: "Out this morning.", actor: { user_id: "ops-1" } });
+    expect(cleared).toEqual([
+      { userId: "ops-1", clientId: "c1", dossierId: null },
+      { userId: "ops-1", clientId: "c1", dossierId: SHIP.dossier_id },
+    ]);
+  });
+
   it("shares a location with no words, as a client can (PR 3's reply tools)", async () => {
     await chat.staffSend(client, { clientId: "c1", thread: "general", location: { lat: 4.0435, lng: 9.6966, label: "Warehouse B" }, actor: { user_id: "ops-1" } });
     expect(inserted.messages[0]).toMatchObject({ direction: "STAFF", body: "", location: { lat: 4.0435, lng: 9.6966, label: "Warehouse B" } });
@@ -443,5 +456,27 @@ describe("the Client inbox", () => {
     const out = await chat.staffInbox(client, { filter: "all", actor: {} });
     expect(asked).toEqual({ limit: 300 });
     expect(out.truncated).toBe(true);
+  });
+});
+
+describe("reading a conversation brings its count to zero (POR-02)", () => {
+  const real = jest.requireActual("../../src/modules/portal/portal_chat.repo");
+  const notifyRepo = jest.requireActual("../../src/modules/portal/portal_notify.repo");
+  const sqlOf = async (run) => {
+    let sql = "";
+    await run({ query: async (q) => { sql = q; return { rows: [] }; } });
+    return sql;
+  };
+
+  // A message is stored to the microsecond and read back to the millisecond,
+  // so the last one read stayed newer than its own reading for ever.
+  it.each([
+    ["the badge", (c) => real.unreadTotal(c, { clientId: "c1", portalUserId: "p1" })],
+    ["the list of conversations", (c) => real.threads(c, { clientId: "c1", portalUserId: "p1" })],
+    ["the reminder email", (c) => notifyRepo.unreadReplies(c, { clientId: "c1", thread: "general", portalUserId: "p1", ids: [] })],
+  ])("%s compares to the millisecond", async (_what, run) => {
+    const sql = await sqlOf(run);
+    expect(sql).toMatch(/date_trunc\('milliseconds', m\.created_at\) > COALESCE\(cur\.last_read_at/);
+    expect(sql).not.toMatch(/[^,] m\.created_at > COALESCE/);
   });
 });

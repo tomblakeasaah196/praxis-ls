@@ -191,3 +191,22 @@ it.runIf(existsSync(WEBSITE))("says word for word what the company's website wou
     for (const [key, words] of Object.entries(ours)) expect(theirs).toContain(`${key}: ${JSON.stringify(words)},`);
   }
 });
+
+describe("the languages the admin console allows the website (LAN-03)", () => {
+  const allowed = (languages_allowed: string[]) => ({ "/public/site/theme": { switches: { languages_allowed } }, [`/v/${CODE}`]: signed });
+  const visit = (languages: string[], lang: string) =>
+    renderScreen(<VerifyPage />, { path: `/v/${CODE}?lang=${lang}`, pattern: "/v/:code", routes: allowed(languages) });
+
+  it("one language: the page is in it whatever the link says, with no button for the other", async () => {
+    visit(["en"], "fr");
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Document verification");
+    expect(screen.queryByRole("button", { name: "Français" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "English" })).toBeNull();
+  });
+
+  it("both: French first, and a button for English, as it always was", async () => {
+    visit(["en", "fr"], "");
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Vérification de document");
+    expect(screen.getByRole("button", { name: "English" })).toBeInTheDocument();
+  });
+});

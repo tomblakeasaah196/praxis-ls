@@ -26,6 +26,7 @@
 
 const { SITE_COPY_ENTRIES } = require("../../../packages/shared/data/site-copy.generated");
 const { titleCase } = require("../../../packages/shared/text/title-case");
+const siteLanguages = require("../../../packages/shared/rules/site-languages");
 
 const DEFAULTS = new Map(SITE_COPY_ENTRIES.map(([key, , , en, fr]) => [key, { en, fr }]));
 
@@ -45,14 +46,19 @@ const clean = (v) => (typeof v === "string" && v.trim() ? v.trim() : null);
  * own words: About prefers the tenant's written summary to our generic line,
  * but not to a share sentence they wrote on purpose.
  */
-function reader(enTree, { titles = true } = {}) {
+function reader(tree, { titles = true, lang = "en" } = {}) {
   return {
+    /** The language of the head, the card and the page's text: English, unless the site is French only. */
+    lang,
+    /** A record as its readers want it: they take the English first (see `inMainLanguage`). */
+    read: (record) => siteLanguages.inMainLanguage(record, [lang]),
+    title: (text) => (titles ? titleCase(text || "", lang) : text || ""),
     // The website's label case (Settings › Website › Theme): Title Case unless
     // the tenant chose "As written". A page title is a LABEL on the site, so the
     // card and the head follow the same rule the browser applies.
     titles,
-    override: (key) => clean(read(enTree, key)),
-    fallback: (key) => clean((DEFAULTS.get(key) || {}).en),
+    override: (key) => clean(read(tree, key)),
+    fallback: (key) => clean((DEFAULTS.get(key) || {})[lang]) || clean((DEFAULTS.get(key) || {}).en),
     text(key) {
       return this.override(key) || this.fallback(key);
     },
@@ -62,11 +68,12 @@ function reader(enTree, { titles = true } = {}) {
 /** No overrides at all: the shipped wording. What a failed read falls back to. */
 const empty = () => reader(Object.create(null));
 
-/** The tenant's overrides, English tree (an English-only or French-only site
- *  both fill it; see `getPublicCopy`). */
+/** The tenant's overrides in the site's first language: English, or French on a
+ *  French-only site. */
 async function load(client, { titles = true } = {}) {
   const copy = await require("../../modules/site/site_content/site_content.service").getPublicCopy(client);
-  return reader((copy && copy.en) || Object.create(null), { titles });
+  const lang = siteLanguages.mainLanguage(await require("../../modules/site/site_settings/site_switches").load(client));
+  return reader((copy && copy[lang]) || Object.create(null), { titles, lang });
 }
 
 /** The name every title, card and tab carries. Never empty while the tenant
@@ -83,7 +90,7 @@ function page(share, stem) {
   const s = share || empty();
   const title = s.text(`site.share.${stem}Title`);
   return {
-    title: title && s.titles ? titleCase(title, "en") : title,
+    title: title ? s.title(title) : title,
     description: s.text(`site.share.${stem}Description`),
     writtenDescription: s.override(`site.share.${stem}Description`),
   };

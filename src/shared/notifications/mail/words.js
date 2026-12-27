@@ -78,6 +78,8 @@ const WORDS = {
   "approval.rejected": {
     head: [["Your {noun} was not approved", "Votre {noun} n'est pas approuvé{e}"], ["Your request was not approved", "Votre demande n'est pas approuvée"]],
     lead: [["{actor} decided, and gave this reason.", "{actor} a décidé et en donne la raison.", "reason"], ["{actor} decided. Open it to read why.", "Décision {de actor}. Ouvrez la demande pour en lire la raison."], ["Open it to read why.", "Ouvrez la demande pour en lire la raison."]],
+    // A costing, a quotation, an invoice: the record is theirs again, as a draft.
+    variants: { again: { also: [["Correct it and submit it again.", "À corriger, puis à soumettre de nouveau."]] } },
   },
   "costing.nudged": {
     head: [["A costing is waiting for your approval", "Un chiffrage attend votre accord"]],
@@ -305,6 +307,28 @@ const WORDS = {
       },
     },
   },
+  // The shipping line charges for each day after the last free one.
+  "milestone.empty_due": {
+    head: [
+      ["Empty container due back {state}, file {file}", "Conteneur vide à rendre {state}, dossier {file}"],
+      ["An empty container is due back", "Un conteneur vide est à rendre"],
+    ],
+    lead: [
+      ["{on} is the last free day. After it, the shipping line charges for each day.", "Le {on} est le dernier jour gratuit. Ensuite, la compagnie maritime facture chaque jour."],
+      ["After its last free day, the shipping line charges for each day.", "Après son dernier jour gratuit, la compagnie maritime facture chaque jour."],
+    ],
+    also: [["If it is already back, complete the stage on the file.", "S'il est déjà rendu, terminez l'étape sur le dossier."]],
+    go: ["Open the File", "Ouvrir le dossier"],
+    list: ["To bring back", "À rendre"],
+    variants: {
+      many: {
+        head: [["{n} due back", "{n} à rendre"], ["Empty containers are due back", "Des conteneurs vides sont à rendre"]],
+        lead: [["After each one's last free day, the shipping line charges for each day.", "Après le dernier jour gratuit de chacun, la compagnie maritime facture chaque jour."]],
+        go: ["Open the Files", "Ouvrir les dossiers"],
+        unit: [["empty container", "empty containers"], ["conteneur vide", "conteneurs vides"]],
+      },
+    },
+  },
   "milestone.sla_breach_forecast": {
     head: [["File {file} will miss the promised date", "Le dossier {file} ne tiendra pas la date promise"], ["A file will miss the promised date", "Un dossier ne tiendra pas la date promise"]],
     lead: [
@@ -334,6 +358,48 @@ const WORDS = {
       },
     },
   },
+  /* ── a sea import that costs extra at the port (15873) ─────────────────────── */
+  "extra_charges.free_time_ending": {
+    head: [["Free time at the port ends on {on} for file {file}", "La franchise au port se termine le {on}, dossier {file}"], ["Free time at the port ends soon", "La franchise au port se termine bientôt"]],
+    lead: [
+      ["Still in the port: {n}. After that day, each extra day costs {amount} ({state}).", "Encore au port\u00a0: {n}. Après ce jour, chaque jour de plus coûte {amount} ({state})."],
+      ["Still in the port: {n}. After that day, the port and the shipping line start to charge.", "Encore au port\u00a0: {n}. Après ce jour, le port et la compagnie maritime commencent à facturer."],
+      ["After that day, the port and the shipping line start to charge.", "Après ce jour, le port et la compagnie maritime commencent à facturer."],
+    ],
+    go: ["See the Extra Charges", "Voir les charges additionnelles"],
+    unit: [["container", "containers"], ["conteneur", "conteneurs"]],
+    list: ["To take out first", "À sortir en premier"],
+    variants: {
+      watching: { also: [["{holder} is in charge of the file.", "Responsable du dossier\u00a0: {holder}."], ["Nobody is in charge of the file.", "Personne n'est responsable du dossier."]] },
+      many: {
+        head: [["Free time at the port ends soon on {n}", "La franchise au port se termine bientôt pour {n}"], ["Free time at the port ends soon", "La franchise au port se termine bientôt"]],
+        lead: [["After it, the port and the shipping line charge every extra day.", "Ensuite, le port et la compagnie maritime facturent chaque jour de plus."]],
+        go: ["See the Files", "Voir les dossiers"],
+        unit: [["file", "files"], ["dossier", "dossiers"]],
+      },
+    },
+  },
+  "extra_charges.started": {
+    head: [["Extra charges have started on file {file}", "Les charges additionnelles ont commencé, dossier {file}"], ["Extra charges have started", "Des charges additionnelles ont commencé"]],
+    lead: [
+      ["Free time at the port ended on {on}. Still in the port: {n}. Each extra day now costs {amount} ({state}).", "La franchise au port s'est terminée le {on}. Encore au port\u00a0: {n}. Chaque jour de plus coûte maintenant {amount} ({state})."],
+      ["Free time at the port ended on {on}. Still in the port: {n}.", "La franchise au port s'est terminée le {on}. Encore au port\u00a0: {n}."],
+      ["Free time at the port has ended.", "La franchise au port est terminée."],
+    ],
+    go: ["See the Extra Charges", "Voir les charges additionnelles"],
+    unit: [["container", "containers"], ["conteneur", "conteneurs"]],
+    list: ["To take out first", "À sortir en premier"],
+    variants: {
+      watching: { also: [["{holder} is in charge of the file.", "Responsable du dossier\u00a0: {holder}."], ["Nobody is in charge of the file.", "Personne n'est responsable du dossier."]] },
+      many: {
+        head: [["Extra charges are running on {n}", "Des charges additionnelles courent sur {n}"], ["Extra charges are running", "Des charges additionnelles courent"]],
+        lead: [["The port and the shipping line charge every extra day.", "Le port et la compagnie maritime facturent chaque jour de plus."]],
+        also: [["{state}.", "{state}."]],
+        go: ["See the Files", "Voir les dossiers"],
+        unit: [["file", "files"], ["dossier", "dossiers"]],
+      },
+    },
+  },
   "delivery_note.created": {
     head: [["A delivery note was drafted for {client}", "Un bon de livraison est préparé pour {client}"], ["A delivery note was drafted", "Un bon de livraison est préparé"]],
     lead: [["Drafted by {actor}. It is sent for approval before it goes to the client.", "Préparé par {actor}. Il passe en approbation avant de partir chez le client."], ["It is sent for approval before it goes to the client.", "Il passe en approbation avant de partir chez le client."]],
@@ -341,6 +407,18 @@ const WORDS = {
   "transit_order.created": {
     head: [["A transit order was drafted for {client}", "Un ordre de transit est préparé pour {client}"], ["A transit order was drafted", "Un ordre de transit est préparé"]],
     lead: [["Drafted by {actor}. It is sent for approval before it goes to the client.", "Préparé par {actor}. Il passe en approbation avant de partir chez le client."], ["It is sent for approval before it goes to the client.", "Il passe en approbation avant de partir chez le client."]],
+  },
+  "transit_order.signed": {
+    contact: true,
+    head: [["{client} signed your transit order", "{client} a signé votre ordre de transit"], ["Your transit order is signed", "Votre ordre de transit est signé"]],
+    lead: [["Both sides have signed. The customs declaration can be recorded.", "Les deux parties ont signé. La déclaration en douane peut être enregistrée."]],
+    go: ["Open the Order", "Ouvrir l'ordre"],
+  },
+  "transit_order.refused": {
+    contact: true,
+    head: [["{client} refused to sign your transit order", "{client} refuse de signer votre ordre de transit"], ["A client refused to sign your transit order", "Un client refuse de signer votre ordre de transit"]],
+    lead: [["This is the reason they gave. Correct the order: it keeps its number, is approved again, and goes back to them.", "Voici la raison donnée. Corrigez l'ordre\u00a0: il garde son numéro, repasse en approbation, puis repart chez le client.", "reason"], ["They gave no reason. Call them, correct the order, and send it again.", "Aucune raison n'est donnée. Appelez-les, corrigez l'ordre, puis renvoyez-le."]],
+    go: ["Correct the Order", "Corriger l'ordre"],
   },
   "costing_request.requested": {
     head: [["Sales needs a costing for {client}", "Les ventes attendent le chiffrage pour {client}"], ["Sales needs a costing", "Les ventes attendent un chiffrage"]],
@@ -976,6 +1054,11 @@ const WORDS = {
     lead: [["The compliance check found something that breaks a rule. Open the flags to see what, and fix it.", "Le contrôle de conformité a relevé un écart. Ouvrez les alertes pour voir lequel et le corriger."]],
     go: ["Open Compliance Flags", "Ouvrir les alertes de conformité"],
     list: ["What was found", "Points relevés"],
+  },
+  "document_signature.next_link": {
+    head: [["{actor} signed your {noun}", "{actor} a signé votre {noun}"], ["Your {noun} is signed on our side", "Votre {noun} est signé{e} de notre côté"], ["A document is signed on our side", "Un document est signé de notre côté"]],
+    lead: [["{person} signs next. Send them their link with Send Next Link.", "La signature suivante est celle {de person}. Envoyez-lui son lien avec Envoyer le lien suivant."], ["The next link is not sent yet. Send it with Send Next Link.", "Le lien suivant n'est pas encore envoyé. Envoyez-le avec Envoyer le lien suivant."]],
+    go: ["Send the Link", "Envoyer le lien"],
   },
   "document_signature.scanned_new_ip": {
     head: [["{A} was verified from a new place", "{A} a été vérifié{e} depuis un nouvel endroit"], ["A document was verified from a new place", "Un document a été vérifié depuis un nouvel endroit"]],

@@ -216,6 +216,8 @@ export function chatCallLabel(
   let text: string;
   switch (call.status) {
     case "RINGING":
+      text = tr("Voice call, ringing");
+      break;
     case "IN_CALL":
       text = tr("Voice call in progress");
       break;

@@ -333,13 +333,22 @@ BEGIN
 END
 $fn$;
 
-DROP TRIGGER IF EXISTS replay ON praxis_standby.ddl_log;
-CREATE TRIGGER replay AFTER INSERT ON praxis_standby.ddl_log
-  FOR EACH ROW EXECUTE FUNCTION praxis_standby.replay_ddl();
-ALTER TABLE praxis_standby.ddl_log ENABLE ALWAYS TRIGGER replay;
-
+-- Looked at before it is touched: dropping and making the trigger again takes
+-- ddl_log for itself, and this runs on every deploy. On 26/12/2026 it waited
+-- there for a backup that was reading the table (lock-patience.js). tgtype 5
+-- is AFTER INSERT, FOR EACH ROW. The function's body is replaced above on every
+-- run; a trigger with another shape needs another name.
 DO $do$
 BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger
+                  WHERE tgrelid = 'praxis_standby.ddl_log'::regclass AND tgname = 'replay'
+                    AND tgfoid = 'praxis_standby.replay_ddl()'::regprocedure
+                    AND tgtype = 5 AND tgenabled = 'A') THEN
+    DROP TRIGGER IF EXISTS replay ON praxis_standby.ddl_log;
+    CREATE TRIGGER replay AFTER INSERT ON praxis_standby.ddl_log
+      FOR EACH ROW EXECUTE FUNCTION praxis_standby.replay_ddl();
+    ALTER TABLE praxis_standby.ddl_log ENABLE ALWAYS TRIGGER replay;
+  END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_event_trigger WHERE evtname = 'praxis_standby_capture') THEN
     CREATE EVENT TRIGGER praxis_standby_capture ON ddl_command_end EXECUTE FUNCTION praxis_standby.capture_ddl();
   END IF;

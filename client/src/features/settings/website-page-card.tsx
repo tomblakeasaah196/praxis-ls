@@ -395,12 +395,12 @@ function PageCard({ def }: { def: WebsitePageDef }) {
   }
 
   async function publish(next: boolean) {
-    const french = (await api.loadSiteMeta())?.languages?.includes("fr");
+    const both = ((await api.loadSiteMeta())?.languages?.length ?? 1) > 1;
     const ok = await confirm(
       next
         ? {
             title: tr("Put this page live?"),
-            body: french
+            body: both
               ? tr("Visitors will read the words on this card, in English and in French, and search engines its search title.")
               : tr("Visitors will read the words on this card, and search engines its search title."),
             confirmLabel: tr("Publish Page"),
@@ -455,7 +455,7 @@ function PageCard({ def }: { def: WebsitePageDef }) {
       action={
         storesPage(def) && loaded ? (
           <div className="flex items-center gap-2">
-            <Pill tone={live ? "ok" : "mute"}>{live ? tr("Published") : tr("Draft")}</Pill>
+            <Pill tone={live ? "ok" : "mute"}>{live ? tr("Published") : tr("Standard Page")}</Pill>
             {editable && (
               <Button variant="outline" onClick={() => void publish(!live)} disabled={busy}>
                 {live ? tr("Unpublish") : tr("Publish")}

@@ -17,6 +17,7 @@
 
 const m = require("../migrator");
 const objects = require("./objects");
+const { lockPatience, inPatientTransaction, ALLOWANCE } = require("../lock-patience");
 const { config } = require("../../../config/env");
 const { logger } = require("../../../config/logger");
 
@@ -64,38 +65,39 @@ async function dumpRoles(dbName) {
   }
 }
 
-/** The objects and the publication in one database. */
-async function ensureDatabase(dbName) {
+/**
+ * The objects and the publication in one database. Nothing in it takes a table
+ * for itself when nothing has to change; when something has, it gives way to
+ * whoever is using the table and tries again (lock-patience.js).
+ */
+async function ensureDatabase(dbName, { patience = lockPatience({ totalMs: ALLOWANCE.liveCopy }) } = {}) {
   const roles = await dumpRoles(dbName);
   const cli = m.client(dbName, { superuser: true });
   await cli.connect();
   try {
-    await cli.query("BEGIN");
-    await cli.query(objects.COMMON_SQL);
-    const { rows } = await cli.query("SELECT 1 FROM pg_roles WHERE rolname = $1", [objects.REPLICATOR]);
-    if (rows.length) {
-      await cli.query(objects.GRANTS_SQL);
-      // CONNECT is revoked from PUBLIC on these databases (each tenant role
-      // may open only its own), so the replication role is let in by name.
-      await cli.query(`GRANT CONNECT ON DATABASE "${String(dbName).replace(/"/g, '""')}" TO ${objects.REPLICATOR}`);
-    }
-    // The tenant's own role reads the bookkeeping, so its backup can dump the
-    // database (objects.readGrantSql). Capture is off: never replayed.
-    const read = objects.readGrantSql(roles);
-    if (read) {
+    await inPatientTransaction(cli, async () => {
+      await cli.query(objects.COMMON_SQL);
+      const { rows } = await cli.query("SELECT 1 FROM pg_roles WHERE rolname = $1", [objects.REPLICATOR]);
+      if (rows.length) {
+        await cli.query(objects.GRANTS_SQL);
+        // CONNECT is revoked from PUBLIC on these databases (each tenant role
+        // may open only its own), so the replication role is let in by name.
+        await cli.query(`GRANT CONNECT ON DATABASE "${String(dbName).replace(/"/g, '""')}" TO ${objects.REPLICATOR}`);
+      }
+      // The tenant's own role reads the bookkeeping, so its backup can dump the
+      // database (objects.readGrantSql). Capture is off: never replayed.
+      const read = objects.readGrantSql(roles);
+      if (read) {
+        await cli.query("SET LOCAL praxis.no_capture = 'on'");
+        await cli.query(read);
+      }
+      // A month of recorded changes is plenty: the copy replays each one within
+      // seconds of it being made, and a copy that falls further behind than the
+      // server keeps change history for is rebuilt, not caught up.
       await cli.query("SET LOCAL praxis.no_capture = 'on'");
-      await cli.query(read);
-    }
-    // A month of recorded changes is plenty: the copy replays each one within
-    // seconds of it being made, and a copy that falls further behind than the
-    // server keeps change history for is rebuilt, not caught up.
-    await cli.query("SET LOCAL praxis.no_capture = 'on'");
-    await cli.query("SELECT praxis_standby.fix_identities()");
-    await cli.query("DELETE FROM praxis_standby.ddl_log WHERE logged_at < now() - interval '30 days'");
-    await cli.query("COMMIT");
-  } catch (err) {
-    await cli.query("ROLLBACK").catch(() => {});
-    throw err;
+      await cli.query("SELECT praxis_standby.fix_identities()");
+      await cli.query("DELETE FROM praxis_standby.ddl_log WHERE logged_at < now() - interval '30 days'");
+    }, { patience, what: "The live copy's bookkeeping" });
   } finally {
     await cli.end();
   }
@@ -119,9 +121,12 @@ async function databases() {
 async function ensureAll() {
   const role = await ensureReplicator();
   const results = [];
+  // Shared by every database. The objects already there keep working, so one
+  // that could not be prepared this time is prepared by the next deploy.
+  const patience = lockPatience({ totalMs: ALLOWANCE.liveCopy });
   for (const db of await databases()) {
     try {
-      await ensureDatabase(db);
+      await ensureDatabase(db, { patience });
       results.push({ db, ok: true });
     } catch (err) {
       // One database that cannot be prepared must not stop the others, and

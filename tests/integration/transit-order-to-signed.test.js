@@ -24,6 +24,11 @@ const signingProof = require("../../src/modules/vault/document_signature/signing
 const signatures = require("../../src/modules/vault/document_signature/document_signature.service");
 const templates = require("../../src/modules/documents/template/template.service");
 const notifications = require("../../src/modules/notification/notification.service");
+const requests = require("../../src/modules/vault/signature_request/signature_request.service");
+const declined = require("../../src/orchestration/handlers/signature-declined-tell-sender");
+const { paperHistory } = require("../../src/modules/operations/_shared/paper-history");
+const { pendingApprovalFor } = require("../../src/modules/workflow/pending-approval");
+const requestContext = require("../../src/config/request-context");
 const chains = require("./helpers/approval-chain");
 
 const tag = crypto.randomBytes(3).toString("hex").toUpperCase();
@@ -33,14 +38,20 @@ d("a transit order is approved, numbered and signed in one move", () => {
   let pool;
   let c;
   const person = {};
-  let dossier;
   const { chainOn, waiting } = chains(() => c, () => person.boss);
   const one = async (sql, params) => (await c.query(sql, params)).rows[0];
 
-  const draft = () => orders.create(c, {
-    dossierId: dossier, customsRegime: "IM4", serviceDirection: "IMPORT", declaredValue: 1000, allowDuplicate: true,
+  let files = 0;
+  /** A file of its own for each order: a file has one. */
+  const file = async () => (await one(
+    "INSERT INTO dossier (ref, entity_id, status, title) VALUES ($1, $2, 'OPEN', $1) RETURNING dossier_id",
+    [`F-${tag}-${(files += 1)}`, process.env.TEST_ENTITY_ID],
+  )).dossier_id;
+  const on = (dossierId, client = c) => orders.create(client, {
+    dossierId, customsRegime: "IM4", serviceDirection: "IMPORT", declaredValue: 1000,
     lines: [{ label: "Pump parts", packages: 3, value_amount: 1000 }], actor: person.ops,
   });
+  const draft = async () => on(await file());
   const ref = (order) => `transit_order:${order.transit_order_id}`;
   /** The boss presses Approve, and types this password when one is given. */
   async function approve(order, password = null) {
@@ -66,10 +77,6 @@ d("a transit order is approved, numbered and signed in one move", () => {
         [`${who}.${tag}@example.test`, `${who === "boss" ? "Boss" : "Ops"} ${tag}`, hash, who === "boss" ? employee : null],
       );
     }
-    dossier = (await one(
-      "INSERT INTO dossier (ref, entity_id, status, title) VALUES ($1, $2, 'OPEN', $1) RETURNING dossier_id",
-      [`TRO-${tag}`, process.env.TEST_ENTITY_ID],
-    )).dossier_id;
     await chainOn("transit_order.submitted");
     jest.spyOn(notifications, "notify").mockResolvedValue({ sent: true });
   });
@@ -88,6 +95,13 @@ d("a transit order is approved, numbered and signed in one move", () => {
     await expect(approve(order, "not it")).rejects.toMatchObject({ code: "SIGNING_PASSWORD_INVALID" });
     expect(await waiting(ref(order))).toBeTruthy();
     expect(await orders.get(c, order.transit_order_id)).toMatchObject({ status: "DRAFT", ref: null, our_signature: null });
+
+    // Its page offers the answer to whoever may give it, and to nobody else (TRO-01).
+    const turn = (user) => pendingApprovalFor({ user, tenantDb: (fn) => fn(c), identityDb: (fn) => fn(c) }, ref(order));
+    expect(await turn({ ...person.boss, is_ceo: true })).toMatchObject({ may_decide: true, can_override: false });
+    expect(await turn({ ...person.ops, is_ceo: true })).toMatchObject({ may_decide: true, can_override: true });
+    expect(await turn({ ...person.ops, role_ids: [] })).toMatchObject({ may_decide: false });
+    expect(await pendingApprovalFor({ user: person.ops, tenantDb: (fn) => fn(c), identityDb: (fn) => fn(c) }, "transit_order:none")).toBeNull();
   });
 
   test("one Approve gives the number and the approver's name and job title", async () => {
@@ -103,10 +117,149 @@ d("a transit order is approved, numbered and signed in one move", () => {
     expect(ready.ref).toMatch(/\d/);
     // The signature is on the numbered paper, and covers it as it stands.
     const [seal] = await signatures.listByRef(c, ref(order));
-    expect(seal).toMatchObject({ status: "VALID", assurance_level: "AES_PASSWORD", party: "INTERNAL" });
+    expect(seal).toMatchObject({ status: "VALID", assurance_level: "AES_PASSWORD", party: "INTERNAL", sign_reason: "REVIEWED_ACCEPTED" });
     const { html } = await templates.documentSheet(c, { docType: "TRANSIT_ORDER", recordId: order.transit_order_id, origin: "https://example.test", language: "en", env: "live" });
     const printed = html.toLowerCase();
     const missing = [ready.ref, `Boss ${tag}`, "General Manager"].filter((t) => !printed.includes(t.toLowerCase()));
     expect(missing).toEqual([]);
+  });
+
+  /** "Correct and resend": the client says no, and it comes back under its number. */
+  test("refused by the client, it is told, opened, corrected and approved again", async () => {
+    const order = await draft();
+    const id = order.transit_order_id;
+    await orders.submitForApproval(c, { id, actor: person.ops });
+    await approve(order, PASSWORD);
+    const { ref: number } = await orders.get(c, id);
+    // Asked to sign online, and declined, as the signing page writes it.
+    const { request_id: requestId } = await one(
+      `INSERT INTO signature_request (entity_ref, doc_type, status, content_hash, allowed_presets, created_by)
+       VALUES ($1, 'TRANSIT_ORDER', 'SENT', 'h', ARRAY['TYPED'], $2) RETURNING request_id`,
+      [ref(order), person.ops.user_id],
+    );
+    const { party_id: partyId } = await one(
+      `INSERT INTO signature_party (request_id, sequence_no, party_kind, source, full_name, email, allowed_presets, status)
+       VALUES ($1, 1, 'COUNTERPARTY', 'ON_FILE', 'Awa Test', $2, ARRAY['TYPED'], 'SENT') RETURNING party_id`,
+      [requestId, `client.${tag}@example.test`],
+    );
+    await requests.decline(c, {
+      request: await one("SELECT * FROM signature_request WHERE request_id = $1", [requestId]),
+      party: await one("SELECT * FROM signature_party WHERE party_id = $1", [partyId]),
+      reason: "The declared value is wrong",
+    });
+    expect((await orders.get(c, id)).client_refusal).toMatchObject({ name: "Awa Test", reason: "The declared value is wrong" });
+
+    // The one who asked is told, once.
+    const event = await one("SELECT entity_ref, payload FROM event_log WHERE event_type_key = 'document_signature.declined' AND entity_ref = $1", [ref(order)]);
+    notifications.notify.mockClear();
+    expect(await declined.run(c, event)).toEqual({ told: 1 });
+    expect(await declined.run(c, event)).toEqual({ skipped: "told already" });
+    expect(notifications.notify).toHaveBeenCalledTimes(1);
+    expect(notifications.notify.mock.calls[0][1]).toMatchObject({ userId: person.ops.user_id, eventTypeKey: "transit_order.refused" });
+
+    // Locked. The correction opens it, or it stays as it is: one that is refused leaves our signature on it.
+    const correct = (patch, more = {}) => orders.update(c, { id, patch, unlockReason: "The declared value is wrong", actor: person.ops, ...more });
+    await expect(orders.update(c, { id, patch: { declared_value: 900 }, actor: person.ops })).rejects.toMatchObject({ code: "LOCKED" });
+    await expect(correct({ dossier_id: await file(), declared_value: 900 })).rejects.toMatchObject({ code: "LOCKED", details: { fields: ["dossier_id"] } });
+    const untouched = await orders.get(c, id);
+    expect(untouched).toMatchObject({ status: "ISSUED", ref: number, dossier_id: order.dossier_id, unlocked_at: null, our_signature: { name: `Boss ${tag}` } });
+    expect(Number(untouched.declared_value)).toBe(1000);
+
+    // Opened again: same number, no approval, and our first signature is replaced.
+    expect(await correct({ declared_value: 900 }, { lines: [{ label: "Pump parts", packages: 3, value_amount: 900 }] })).toMatchObject({
+      status: "DRAFT", ref: number, approval_state: null, our_signature: null, client_refusal: null, unlock_reason: "The declared value is wrong",
+    });
+    await orders.submitForApproval(c, { id, actor: person.ops });
+    await approve(order, PASSWORD);
+    const again = await orders.get(c, id);
+    expect(again).toMatchObject({ status: "ISSUED", ref: number, client_refusal: null, our_signature: { name: `Boss ${tag}` } });
+    expect(Number(again.declared_value)).toBe(900);
+    const seals = await signatures.listByRef(c, ref(order));
+    expect(seals.filter((s) => s.status === "VALID")).toHaveLength(1);
+    expect(seals).toHaveLength(2);
+
+    // Its History tells it in order, newest first, with who and why.
+    const story = await paperHistory(c, { prefix: "transit_order", id });
+    expect(story.map((h) => h.what)).toEqual([
+      "SIGNED_BY_US", "NUMBERED", "APPROVED", "ASKED_APPROVAL", "CHANGED", "UNLOCKED", "CLIENT_REFUSED",
+      "SIGNED_BY_US", "NUMBERED", "APPROVED", "ASKED_APPROVAL", "CREATED",
+    ]);
+    expect(story[0].by).toBe(`Boss ${tag}`);
+    expect(story[5]).toMatchObject({ by: `Ops ${tag}`, note: "The declared value is wrong" });
+  });
+
+  test("an order with nothing on it is not sent for approval", async () => {
+    const order = await orders.create(c, {
+      dossierId: await file(), customsRegime: "IM4", serviceDirection: "IMPORT", declaredValue: 1000, actor: person.ops,
+    });
+    expect(order).toMatchObject({ status: "DRAFT", issue_blockers: ["at least one cargo line with a description"], approval_chain: true });
+    await expect(orders.submitForApproval(c, { id: order.transit_order_id, actor: person.ops })).rejects.toMatchObject({ code: "INCOMPLETE" });
+  });
+
+  test("signed on paper, it carries the day the client signed", async () => {
+    const order = await draft();
+    const id = order.transit_order_id;
+    await orders.submitForApproval(c, { id, actor: person.ops });
+    await approve(order, PASSWORD);
+    await c.query("UPDATE transit_order SET issued_at = now() - interval '5 days' WHERE transit_order_id = $1", [id]);
+    const { doc_id: scan } = await one(
+      "INSERT INTO document_vault (doc_type, entity_ref, storage_path, original_name, status) VALUES ('TRANSIT_ORDER_SIGNED', $1, 'x/signed.pdf', 'signed.pdf', 'VERIFIED') RETURNING doc_id",
+      [ref(order)],
+    );
+    const day = async (ago) => (await one("SELECT to_char((now() AT TIME ZONE 'Africa/Douala')::date - $1::int, 'YYYY-MM-DD') AS d", [ago])).d;
+    const sign = (signedAt) => orders.sign(c, { id, signatureVaultId: scan, signedByName: "Awa Test", signedAt, actor: person.ops });
+    await expect(sign(await day(-1))).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    await expect(sign(await day(6))).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    const threeDaysAgo = await day(3);
+    const signed = await sign(threeDaysAgo);
+    expect(signed.status).toBe("SIGNED");
+    expect(new Date(signed.signed_at).toISOString().slice(0, 10)).toBe(threeDaysAgo);
+  });
+
+  /** Owner, 26/12/2026: "We have 1 transit order per file". */
+  test("a file has one order, whoever saves first, until it is cancelled", async () => {
+    const mine = await file();
+    const colleague = await pool.connect();
+    try {
+      const saved = await Promise.allSettled([on(mine), on(mine, colleague)]);
+      const kept = saved.filter((r) => r.status === "fulfilled").map((r) => r.value);
+      expect(kept).toHaveLength(1);
+      const { transit_order_id: id } = kept[0];
+      expect(saved.find((r) => r.status === "rejected").reason).toMatchObject({
+        code: "DUPLICATE_ORDER", details: { existing: { transit_order_id: id, status: "DRAFT" } },
+      });
+      expect((await orders.prefill(c, { dossier_id: mine })).existing).toMatchObject({ transit_order_id: id });
+
+      // Nor is another file's order moved to it. Its own file is still its own.
+      const other = await draft();
+      await expect(orders.update(c, { id: other.transit_order_id, patch: { dossier_id: mine }, actor: person.ops }))
+        .rejects.toMatchObject({ code: "DUPLICATE_ORDER" });
+      await expect(orders.update(c, { id, patch: { dossier_id: mine, instructions: "Fragile" }, actor: person.ops })).resolves.toBeTruthy();
+
+      await orders.cancel(c, { id, reason: "Wrong file", actor: person.ops });
+      expect((await orders.prefill(c, { dossier_id: mine })).existing).toBeNull();
+      await expect(on(mine)).resolves.toMatchObject({ status: "DRAFT" });
+    } finally {
+      colleague.release();
+    }
+  });
+
+  /** The sender's open page re-reads the order the moment it hears: it has to read the approved one (TRO-03). */
+  test("the sender's page hears of the approval once it is saved, never before", async () => {
+    const order = await draft();
+    await orders.submitForApproval(c, { id: order.transit_order_id, actor: person.ops });
+    // Only the open tab is told here: nothing is mailed or pushed.
+    jest.spyOn(require("../../src/jobs/queue-producer"), "enqueue").mockResolvedValue({});
+    jest.spyOn(require("../../src/services/email.service"), "send").mockResolvedValue({});
+    jest.spyOn(require("../../src/shared/push/push.service"), "sendToUser").mockResolvedValue({});
+    const reads = [];
+    jest.spyOn(require("../../src/realtime"), "publishToUser").mockImplementation((_slug, _env, userId, _event, said) => {
+      // Another connection, as the page's own request is.
+      if (userId === person.ops.user_id) reads.push(pool.query("SELECT status, ot_number FROM live.transit_order WHERE transit_order_id = $1", [said.entity_ref.split(":")[1]]));
+    });
+    notifications.notify.mockRestore();
+    await requestContext.run({ tenant: "test", env: "live" }, () => approve(order, PASSWORD));
+    const seen = (await Promise.all(reads)).map((r) => r.rows[0]);
+    expect(seen).toEqual([{ status: "ISSUED", ot_number: expect.any(String) }]);
   });
 });

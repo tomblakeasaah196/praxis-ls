@@ -12,6 +12,7 @@
 
 jest.mock("../../src/modules/site/site_settings/site_switches", () => ({
   load: jest.fn(),
+  save: jest.fn(),
 }));
 jest.mock("../../src/modules/site/site_content/site_content.repo");
 jest.mock("../../src/modules/operations/service_type_web/service_type_web.repo");
@@ -87,6 +88,76 @@ describe("the rule", () => {
     // The input is not touched, and a bilingual tenant gets it back as it was.
     expect(payload.name_fr).toBe("Fret");
     expect(siteLanguages.withoutUnofferedLanguage(payload, BOTH)).toBe(payload);
+  });
+});
+
+describe("the admin console's limit (LAN-03)", () => {
+  const FR = { languages: ["fr"] };
+
+  it("allows both unless it says otherwise, and then the company's own choice stands", () => {
+    for (const nothing of [undefined, null, [], ["de"]]) expect(siteLanguages.allowedLanguages(nothing)).toEqual(["en", "fr"]);
+    expect(siteLanguages.offeredLanguages(["en"], ["en", "fr"])).toEqual(["en"]);
+    expect(siteLanguages.offeredLanguages(["en", "fr"], ["fr", "en"])).toEqual(["en", "fr"]);
+  });
+
+  it("puts the site in the one language allowed, whatever the company had chosen", () => {
+    expect(siteLanguages.offeredLanguages(["en"], ["fr"])).toEqual(["fr"]);
+    expect(siteLanguages.offeredLanguages(["en", "fr"], ["en"])).toEqual(["en"]);
+  });
+
+  it("French only: French is required and first, and a payload keeps its English for what is not translated", () => {
+    expect(siteLanguages.requiredLanguage(FR)).toBe("fr");
+    expect(siteLanguages.mainLanguage(FR)).toBe("fr");
+    expect(siteLanguages.gapMessage(FR)).toMatch(/French only/);
+    const payload = { title: { fr: null, en: "Title" } };
+    expect(siteLanguages.withoutUnofferedLanguage(payload, FR)).toBe(payload);
+  });
+
+  it("gives a reader of the English half the French one, where there is one", () => {
+    const at = new Date();
+    const media = new Map();
+    const row = { at, media, slug_en: "freight", slug_fr: "fret", name_en: "Freight", name_fr: "Fret", note_en: "By sea", note_fr: " ", rows: [{ title: { fr: "Titre", en: "Title" } }] };
+    expect(siteLanguages.inMainLanguage(row, FR)).toEqual({ ...row, name_en: "Fret", rows: [{ title: { fr: "Titre", en: "Titre" } }] });
+    expect(siteLanguages.inMainLanguage(row, FR).media).toBe(media);
+    for (const other of [EN, BOTH]) expect(siteLanguages.inMainLanguage(row, other)).toBe(row);
+  });
+
+  it("the switches carry the limit, and an unset one changes nothing", () => {
+    const { shape } = jest.requireActual("../../src/modules/site/site_settings/site_switches");
+    expect(shape({ languages: ["en"] })).toMatchObject({ languages: ["en"], languages_allowed: ["en", "fr"] });
+    expect(shape({ languages: ["en"], allowed_languages: ["fr"] })).toMatchObject({ languages: ["fr"], languages_allowed: ["fr"] });
+    expect(shape(null)).toMatchObject({ languages: ["en"], languages_allowed: ["en", "fr"] });
+  });
+
+  it("an email asks for the one language, and never fails for want of an answer", async () => {
+    const { onlyLanguage } = jest.requireActual("../../src/modules/site/site_settings/site_switches");
+    const db = (row) => ({ query: async (sql) => ({ rows: /site_switches/.test(sql) && row ? [row] : [] }) });
+    expect(await onlyLanguage(db({ allowed_languages: ["fr"] }))).toBe("fr");
+    expect(await onlyLanguage(db({ allowed_languages: ["en", "fr"] }))).toBeNull();
+    expect(await onlyLanguage(db(null))).toBeNull();
+    expect(await onlyLanguage({ query: async () => { throw new Error("no such column"); } })).toBeNull();
+  });
+
+  it("the company cannot choose a language where there is one", async () => {
+    const settings = require("../../src/modules/site/site_settings/site_settings.service");
+    switches.load.mockResolvedValue({ languages: ["fr"], languages_allowed: ["fr"] });
+    await expect(settings.updateSwitches({}, { patch: { languages: ["en"] } })).rejects.toMatchObject({ code: "LANGUAGE_NOT_ALLOWED", status: 422 });
+    // The other switches of the same card still save.
+    await expect(settings.updateSwitches({}, { patch: { top_rail: true } })).resolves.toMatchObject({ languages: ["fr"] });
+  });
+
+  it("the company's own wording: French first, and its English where it wrote no French", async () => {
+    const [a, b] = require("../../packages/shared/data/site-copy.generated").SITE_COPY_ENTRIES.map(([key]) => key).filter((k) => /^site\.share\./.test(k));
+    contentRepo.listPublishedCopyOverrides.mockResolvedValue([{ content: { items: [
+      { key: a, value: { en: "Our words", fr: "Nos mots" } }, { key: b, value: { en: "English so far" } },
+    ] } }]);
+    const at = (tree, key) => key.split(".").reduce((n, k) => (n || {})[k], tree);
+    switches.load.mockResolvedValue(FR);
+    const only = await content.getPublicCopy({});
+    expect([at(only.fr, a), at(only.fr, b)]).toEqual(["Nos mots", "English so far"]);
+    switches.load.mockResolvedValue(BOTH);
+    const both = await content.getPublicCopy({});
+    expect([at(both.fr, a), at(both.fr, b)]).toEqual(["Nos mots", undefined]);
   });
 });
 

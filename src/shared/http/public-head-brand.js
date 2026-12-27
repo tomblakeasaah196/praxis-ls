@@ -24,6 +24,7 @@
  * that is printed as written.
  */
 
+const siteLanguages = require("../../../packages/shared/rules/site-languages");
 const shareCopy = require("./public-head-share");
 
 const pick = (...vals) => vals.map((v) => String(v || "").trim()).find(Boolean) || null;
@@ -79,10 +80,10 @@ async function slotImage(client, slotKey) {
 function pageRoute(test, key, stem, name, { slot = null, fallback = null, trail = null } = {}) {
   return {
     test,
-    load: async (client) => ({
+    load: async (client, _path, ctx = {}) => ({
       meta: await pageMeta(client, key),
       image: slot ? await slotImage(client, slot) : null,
-      extra: fallback ? await fallback(client) : null,
+      extra: fallback ? await fallback(client, ctx.share || shareCopy.empty()) : null,
     }),
     shape: (loaded, ctx = {}) => {
       if (!loaded) return null;
@@ -112,21 +113,21 @@ function pageRoute(test, key, stem, name, { slot = null, fallback = null, trail 
 
 /** The newest article's headline, for the Insights index when nothing better
  *  is written. */
-async function latestHeadline(client) {
+async function latestHeadline(client, share) {
   const view = await require("../../modules/content/insight/insight.service")
     .listPublic(client, { kind: "article", page: 1, perPage: 1 })
     .catch(() => null);
-  const latest = view && view.articles && view.articles[0];
+  const latest = share.read(view && view.articles && view.articles[0]);
   const headline = latest ? pick(latest.title_en, latest.title_fr) : null;
-  return { title: null, description: headline ? "Latest: " + headline : null };
+  return { title: null, description: headline ? (share.lang === "fr" ? "À lire\u00a0: " : "Latest: ") + headline : null };
 }
 
 /** The About page's own words, when no page meta has been written. */
-async function aboutFallback(client) {
+async function aboutFallback(client, share) {
   const { rows } = await client.query(
     `SELECT headline_en, headline_fr, summary_en, summary_fr FROM site_about LIMIT 1`,
   ).catch(() => ({ rows: [] }));
-  const a = rows[0] || {};
+  const a = share.read(rows[0] || {});
   return { title: null, description: pick(a.summary_en, a.summary_fr) };
 }
 
@@ -189,9 +190,9 @@ const ROUTES = [
   },
   {
     test: /^\/trust\/([^/]+)\/?$/,
-    load: async (client, key) => ({
+    load: async (client, key, { share } = {}) => ({
       doc: await require("../../modules/site/site_brand/site_brand.service")
-        .publicDocument(client, { key: decodeURIComponent(key), lang: "en" }),
+        .publicDocument(client, { key: decodeURIComponent(key), lang: (share || shareCopy.empty()).lang }),
       image: await slotImage(client, "trust-hero"),
     }),
     shape: ({ doc, image }) =>
@@ -209,9 +210,9 @@ const ROUTES = [
   },
   {
     test: /^\/legal\/privacy()\/?$/,
-    load: async (client) => ({
+    load: async (client, _path, { share } = {}) => ({
       doc: await require("../../modules/site/site_brand/site_brand.service")
-        .publicDocument(client, { key: "privacy-policy", lang: "en" }),
+        .publicDocument(client, { key: "privacy-policy", lang: (share || shareCopy.empty()).lang }),
       image: await slotImage(client, "privacy-hero"),
     }),
     shape: ({ doc, image }) => (!doc ? null : { title: doc.title, description: summarise(doc.summary) || null, image }),
@@ -255,7 +256,7 @@ function serviceLd(svc, origin, branding, canonical) {
  * and how it is incorporated is the Impressum's business, not the search
  * result's.
  */
-async function offices(client) {
+async function offices(client, lang = "en") {
   const brand = require("../../modules/site/site_brand/site_brand.service");
   const legal = await brand.publicLegal(client);
   // The social PROFILES, read whatever else is published: a tenant with no
@@ -268,7 +269,7 @@ async function offices(client) {
   if (!legal.length) return { places: [], email: null, phone: null, founded: null, sameAs, legalNames: [] };
   const { rows: about } = await client.query("SELECT founded_year, sections FROM site_about LIMIT 1")
     .catch(() => ({ rows: [] }));
-  const sections = (about[0] && about[0].sections) || {};
+  const sections = siteLanguages.inMainLanguage((about[0] && about[0].sections) || {}, [lang]);
   const items = (sections.offices && Array.isArray(sections.offices.items)) ? sections.offices.items : [];
   const labelOf = (id) => {
     const o = items.find((i) => i && i.entity_id === id);

@@ -18,7 +18,7 @@
  */
 "use strict";
 
-const { POSTED_SQL, owedSql, supplierOwedSql } = require("../../../shared/finance/invoice-owed.sql");
+const { POSTED_SQL, owedSql, supplierOwedSql, billFrancsSql } = require("../../../shared/finance/invoice-owed.sql");
 const { lineAmountSql, lineCostSql } = require("../../../shared/finance/line-money.sql");
 
 const ENTRIES = [
@@ -240,7 +240,7 @@ async function values(client, { num, count, ratio }) {
   );
   out.payables_overdue = await num(
     client,
-    `SELECT COALESCE(SUM(${supplierOwedSql("si")}), 0) n FROM supplier_invoice si ` +
+    `SELECT COALESCE(SUM(${billFrancsSql(supplierOwedSql("si"))}), 0) n FROM supplier_invoice si ` +
       "WHERE status IN ('MATCHED','POSTED_LOCKED') " +
       "AND due_on IS NOT NULL AND due_on < CURRENT_DATE",
   );

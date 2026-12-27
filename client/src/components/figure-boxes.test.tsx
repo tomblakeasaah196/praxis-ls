@@ -105,6 +105,9 @@ describe("a figure box keeps its figure selected when the caret enters", () => {
         readOnly={false}
         taxCodes={[]}
         taxCodesDegraded={false}
+        open={new Set()}
+        onOpen={() => {}}
+        asked={false}
       />,
     );
     const box = screen.getByRole("textbox", { name: /^Price of/ }) as HTMLInputElement;

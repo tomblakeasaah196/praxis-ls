@@ -533,8 +533,25 @@ const TEXT_PAIRS = [
  * `#FF5A00` at 3.13:1 shipped on the LCP path of every page for months, with
  * three separate places in the tree already saying it should be carbon.
  */
+/*
+ * The call screen's Route design is dark in both themes, by re-pointing the
+ * tokens on one element (`.call-ground`). Its own body, then, laid over each
+ * theme's: what it does not name (the accent, the danger colour) is the theme's.
+ * It is held for the client only; `public-web` has no calls.
+ */
+const callBody = APP === "client" ? block("\\.call-ground") : "";
+const onCall = (theme) => `${callBody}\n${theme}`;
+
 const APP_PAIRS = {
   client: [
+    ["call: --foreground on the Route ground", "foreground", "background", onCall(lightBody), AA_NORMAL],
+    ["call: --muted-foreground on the Route ground", "muted-foreground", "background", onCall(lightBody), AA_NORMAL],
+    ["call: a button's label on --accent", "foreground", "accent", onCall(lightBody), AA_NORMAL],
+    ["call: --warn text on the Route ground", "warn", "background", onCall(lightBody), AA_NORMAL],
+    ["call: --ok line and bars, non-text", "ok", "background", onCall(lightBody), AA_LARGE],
+    ["call: the dot (--primary-mark), non-text", "primary-mark", "background", onCall(lightBody), AA_LARGE],
+    ["call: --destructive button on the Route ground, non-text (light)", "destructive", "background", onCall(lightBody), AA_LARGE],
+    ["call: --destructive button on the Route ground, non-text (dark)", "destructive", "background", onCall(darkBody), AA_LARGE],
     // The accent as a glyph (My Notes on the rail, a star): non-text, 3:1.
     ["--primary-mark on --card, non-text (light)", "primary-mark", "card", lightBody, AA_LARGE],
     ["--primary-mark on --background, non-text (light)", "primary-mark", "background", lightBody, AA_LARGE],

@@ -118,8 +118,8 @@ function quotation(over: Record<string, unknown> = {}) {
     own_costs: null,
     valid_until: "2026-12-31",
     lines: [
-      { quotation_line_id: "ql1", dictionary_item_id: null, label: "Road haulage", qty: 1, unit_cost: 800_000, unit_price: 1_000_000, is_disbursement: false, tax_code_id: null, client_heading: "Transport" },
-      { quotation_line_id: "ql2", dictionary_item_id: null, label: "Handling", qty: 2, unit_cost: 50_000, unit_price: 50_000, is_disbursement: false, tax_code_id: null, client_heading: "Transport" },
+      { quotation_line_id: "ql1", dictionary_item_id: null, label: "Road haulage", qty: 1, unit_cost: 800_000, unit_price: 1_000_000, is_disbursement: false, tax_code_id: "tc-std", client_heading: "Transport" },
+      { quotation_line_id: "ql2", dictionary_item_id: null, label: "Handling", qty: 2, unit_cost: 50_000, unit_price: 50_000, is_disbursement: false, tax_code_id: "tc-std", client_heading: "Transport" },
       { quotation_line_id: "ql3", dictionary_item_id: null, label: "Port dues", qty: 1, unit_cost: 200_000, unit_price: 200_000, is_disbursement: true, tax_code_id: null, client_heading: "Transport" },
     ],
     sections: [],
@@ -312,6 +312,25 @@ describe("the worksheet: cost, price and margin as you type", () => {
     fireEvent.change(box, { target: { value: "eur" } });
     fireEvent.blur(box);
     expect(await screen.findByText("Now in EUR. Every figure stays as you typed it, family prices included. Nothing was converted.")).toBeInTheDocument();
+  });
+
+  it("in another currency it says the rate its invoice will use: today's, then the one it was sent with (E2E-74)", async () => {
+    editorAt(quotation({ currency: "EUR", exchange: { rate: 655.957, fixed: false } }));
+    expect(await screen.findByText("1 EUR = 655.957 XAF today. The rate is fixed when you send the quotation, and its invoice uses it.")).toBeInTheDocument();
+  });
+
+  it("sent, it keeps the rate it was sent with", async () => {
+    editorAt(quotation({ status: "SENT", currency: "USD", exchange: { rate: 612.5, fixed: true } }));
+    expect(await screen.findByText("1 USD = 612.5 XAF, the rate this quotation was sent with. Its invoice uses it.")).toBeInTheDocument();
+  });
+
+  it("with no rate on file it says so before anybody tries to send it, and nothing at all in francs", async () => {
+    const { unmount } = editorAt(quotation({ currency: "USD", exchange: null }));
+    expect(await screen.findByText("There is no USD rate on file. Add it in Master Data › Currencies before you send this quotation.")).toBeInTheDocument();
+    unmount();
+    editorAt(quotation());
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    expect(screen.queryByText(/ XAF today\.|rate on file/)).toBeNull();
   });
 
   it("each line shows its VAT as an amount beside the rate chosen, 0 where there is none", async () => {
@@ -612,6 +631,92 @@ describe("approval before it is sent", () => {
     await screen.findByRole("heading", { name: /QT-2026-001/ });
     expect(screen.getByText("Raise the haulage price.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Send for Approval" })).toBeInTheDocument();
+  });
+});
+
+/* ═══════════════════════════ a service without VAT ══════════════════════ */
+
+describe("a service without VAT says why (owner, 23/12/2026)", () => {
+  const REASON = "Goods in transit to Chad, exempt.";
+  const why = (line: string) => screen.queryByLabelText(`Reason for no VAT on ${line}`) as HTMLInputElement | null;
+  /** The quotation with its first service, or the lines it is given, changed. */
+  const untaxed = (over: Record<string, unknown> = {}, more: Record<string, unknown> = {}) => {
+    const q = quotation(more);
+    return { ...q, lines: q.lines.map((l, i) => (i === 0 ? { ...l, tax_code_id: null, ...over } : l)) };
+  };
+
+  it("is asked under the line as soon as it has none, Details closed or not, and is saved with it", async () => {
+    editorAt(quotation(), VAT_CODES, "LINE");
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    detailsOf("Road haulage");
+    const vat = screen.getByLabelText("VAT on Road haulage");
+    await untilOffered(vat, "VAT 19.25%");
+    expect(why("Road haulage")).toBeNull();
+    choose(vat, "No VAT");
+    detailsOf("Road haulage");
+    // Nothing is said to be missing while it is being written.
+    expect(why("Road haulage")).not.toHaveAttribute("aria-invalid");
+    fireEvent.change(why("Road haulage")!, { target: { value: REASON } });
+    expect(why("Handling")).toBeNull();
+    const { body } = await saved();
+    expect((body.lines as { tax_code_id?: string | null; vat_reason?: string | null }[]).map((l) => [l.tax_code_id, l.vat_reason])).toEqual([[null, REASON], ["tc-std", null], [null, null]]);
+  });
+
+  it("Send for Approval shows the one still owed, from another tab and in a closed family, and sends nothing", async () => {
+    editorAt(untaxed(), VAT_CODES);
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    await userEvent.click(screen.getByRole("tab", { name: "Margin" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send for Approval" }));
+    await waitFor(() => expect(why("Road haulage")).toHaveFocus());
+    expect(why("Road haulage")).toHaveAttribute("aria-invalid", "true");
+    expect(why("Road haulage")).toHaveAccessibleDescription("At least 10 characters.");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(calls.filter((c) => c.method !== "GET")).toHaveLength(0);
+
+    fireEvent.change(why("Road haulage")!, { target: { value: REASON } });
+    expect(why("Road haulage")).not.toHaveAttribute("aria-invalid");
+    routes.current[`PATCH /quotations/${ID}`] = untaxed({ vat_reason: REASON });
+    routes.current[`POST /quotations/${ID}/submit-for-approval`] = quotation({ approval_state: "PENDING" });
+    fireEvent.click(screen.getByRole("button", { name: "Send for Approval" }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Send for Approval" }));
+    await waitFor(() => expect(writes("/submit-for-approval")).toHaveLength(1));
+  });
+
+  it("is not asked of a charge that is sold at 0 %, nor of a company that charges no VAT", async () => {
+    const { unmount } = editorAt(untaxed({ sale_tax_rate_percent: "0.0000" }), VAT_CODES, "LINE");
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    expect(why("Road haulage")).toBeNull();
+    // What we pay for the client has no VAT of ours to explain.
+    expect(why("Port dues")).toBeNull();
+    unmount();
+    editorAt(untaxed({}, { sales_vat: { charged: false, regime: "FRANCHISE", tax_code_id: null, rate_percent: null } }), VAT_CODES, "LINE");
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    expect(why("Road haulage")).toBeNull();
+  });
+
+  it("is read by the approver above the worksheet, and on its line", async () => {
+    editorAt(untaxed({ vat_reason: REASON }, { approval_state: "PENDING" }), VAT_CODES, "LINE");
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    expect(screen.getByText("Sold without VAT.")).toBeInTheDocument();
+    expect(screen.getByText(`Road haulage: ${REASON}`)).toBeInTheDocument();
+    expect(screen.getByText(`No VAT: ${REASON}`)).toBeInTheDocument();
+    expect(why("Road haulage")).toBeNull();
+  });
+
+  it.each([
+    ["on a computer", true],
+    ["on a phone", false],
+  ])("reads without a fault to a screen reader, %s", async (_, wide) => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: wide, media: query, addEventListener: () => {}, removeEventListener: () => {} }));
+    try {
+      const { container } = editorAt(untaxed(), VAT_CODES);
+      await screen.findByRole("heading", { name: /QT-2026-001/ });
+      fireEvent.click(screen.getByRole("button", { name: "Send for Approval" }));
+      await waitFor(() => expect(why("Road haulage")).toHaveFocus());
+      expect(await axe(container)).toHaveNoViolations();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

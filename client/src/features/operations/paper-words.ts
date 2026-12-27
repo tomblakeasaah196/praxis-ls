@@ -6,7 +6,7 @@
  * right in English and wrong in French, so each paper has its own.
  */
 import type { Tone } from "@/components/ui/pill";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import type { PaperKind } from "@/lib/operations-api";
 
 /**
@@ -36,7 +36,7 @@ const STATUS_HINT: Record<PaperKind, Record<string, string>> = {
   TRANSIT_ORDER: {
     DRAFT: "It gets its number when it is approved.",
     ISSUED: "Waiting for the client's signature.",
-    SIGNED: "Signed by the client: the declaration can be lodged.",
+    SIGNED: "Signed by the client, so it is locked. The declaration can be lodged.",
     LODGED: "The declaration is lodged. This order is final.",
     CANCELLED: "Withdrawn. Its number is kept and never used again.",
   },
@@ -49,9 +49,27 @@ const STATUS_HINT: Record<PaperKind, Record<string, string>> = {
 };
 export const paperHint = (
   kind: PaperKind,
-  paper: { status: string; ref?: string | null; sent_at?: string | null; file_closed?: boolean; awaits_our_signature?: boolean },
+  paper: {
+    status: string;
+    ref?: string | null;
+    sent_at?: string | null;
+    file_closed?: boolean;
+    awaits_our_signature?: boolean;
+    client_refusal?: object | null;
+    unlocked_at?: string | null;
+    approval_state?: string | null;
+    approval?: { waits_for: string | null; may_decide: boolean } | null;
+  },
 ): string => {
   if (paper.status === "DRAFT" && paper.file_closed) return tr("Its file is closed, so this draft can no longer be changed or sent.");
+  if (paper.approval_state === "PENDING" && paper.approval) {
+    if (paper.approval.may_decide) return tr("It waits for your approval. Read it, then approve or reject it.");
+    return paper.approval.waits_for
+      ? tv("Waiting for approval: {{who}}. It is locked while they decide.", { who: paper.approval.waits_for })
+      : tr("Waiting for approval. It is locked while the approver decides.");
+  }
+  if (paper.client_refusal) return tr("The client did not sign it. Correct it and send it again: it keeps its number.");
+  if (paper.status === "DRAFT" && paper.unlocked_at) return tr("Opened to be corrected. It keeps its number, and is approved and signed again.");
   if (paper.awaits_our_signature) return tr("Approved. It waits for our signature before it can go to the client.");
   if (paper.status === "ISSUED" && !paper.sent_at) return tr("Issued, but not sent to the client yet.");
   // A draft has no number to keep.
@@ -92,6 +110,15 @@ const WORD: Record<PaperKind, Record<string, string>> = {
   },
 };
 export const paperWord = (kind: PaperKind, key: keyof (typeof WORD)["TRANSIT_ORDER"]): string => tr(WORD[kind][key]);
+
+/**
+ * What correcting an approved transit order does to it, said before it is done:
+ * in the window that asks why, and over the form. `out`: the client has it.
+ */
+export const correctionEffect = (out: boolean): string =>
+  out
+    ? tr("The order keeps its number, but the client's link stops working and our signature is removed: it is approved, signed and sent again.")
+    : tr("The order keeps its number, but our signature is removed: it is approved and signed again.");
 
 /** What a sheet needs of a paper to name itself: its number and its file's. */
 export type NamedPaper = { ref?: string | null; dossier_ref?: string | null };

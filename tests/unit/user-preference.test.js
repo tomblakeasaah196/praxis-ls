@@ -18,6 +18,7 @@ const {
   validateAppearance,
   validateShell,
   validateLanguage,
+  validateMail,
 } = require("../../src/modules/preference/preference.validator");
 const { appLanguage } = require("../../src/shared/notifications/mail/language");
 
@@ -619,5 +620,35 @@ describe("the language a person picked", () => {
   it("accepts English, French and null, and refuses the rest", () => {
     for (const language of ["en", "fr", null]) expect(refused({ language })).toBeNull();
     for (const language of ["de", "", 1]) expect(refused({ language })).toBe(422);
+  });
+});
+
+describe("the mailboxes somebody folds in the left column (MLB-03)", () => {
+  const A = "11111111-1111-4111-8111-111111111111";
+  const B = "22222222-2222-4222-8222-222222222222";
+  const answer = (body) => {
+    let status = 200;
+    validateMail({ body }, { status: (s) => { status = s; return { json: () => {} }; } }, () => {});
+    return status;
+  };
+
+  it("are remembered one by one, for them only, beside how they arrange their lists", async () => {
+    const c = fakeClient();
+    await service.setMail(c, { userId: "u1", folded: { [A]: true } });
+    await service.setMail(c, { userId: "u1", folded: { [B]: false } });
+    await service.setMail(c, { userId: "u1", arrange: { INBOX: { sort: "from", dir: "asc" } } });
+    expect(await service.getMail(c, "u1")).toEqual({
+      arrange: { INBOX: { sort: "from", dir: "asc" } },
+      folded: { [A]: true, [B]: false },
+    });
+    expect(await service.getMail(c, "u2")).toEqual({ arrange: null, folded: null });
+  });
+
+  it("only a mailbox's own id is accepted, and never an endless list", () => {
+    expect(answer({ folded: { [A]: true } })).toBe(200);
+    expect(answer({ folded: { "ops@example.org": true } })).toBe(422);
+    expect(answer({ folded: { [A]: "yes" } })).toBe(422);
+    const many = Object.fromEntries(Array.from({ length: 201 }, (_, i) => [`11111111-1111-4111-8111-${String(i).padStart(12, "0")}`, true]));
+    expect(answer({ folded: many })).toBe(422);
   });
 });

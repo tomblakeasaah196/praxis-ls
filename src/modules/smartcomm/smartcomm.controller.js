@@ -450,11 +450,16 @@ module.exports = {
     id: req.params.id, actor: actor(req), tenantMeta: req.tenant, env: COMMS_ENV,
   })),
   listCalls: A((c, req) => calls.listCalls(c, actor(req))),
-  callProcessing: A((c) => calls.processingDisclosure(c)),
-  // CA-01: the company's stored call settings, on the current environment
-  // (the sweep and the settings screen both read per environment).
-  callCompanySettings: asyncHandler(async (req, res) =>
-    res.json({ data: await req.tenantDb((c) => calls.companySettings(c)) })),
+  // The outside companies are named to whoever administers settings; everyone
+  // else is told that outside services do it (owner, 26/12/2026).
+  callProcessing: asyncHandler(async (req, res) => {
+    const [settingsAdmin] = await require("../../middleware/rbac").readPermissions(req, [["MOD-70", "edit"]]);
+    res.json({ data: await commsDb(req, (c) => calls.processingDisclosure(c, { named: settingsAdmin === true })) });
+  }),
+  setCallScreen: A((c, req) => calls.setCallScreen(c, { design: req.body.design, actor: actor(req) })),
+  // CA-01: the company's stored call settings, the ones calls read: LIVE's,
+  // whichever mode is on screen (setting.service.js keeps their writes there).
+  callCompanySettings: A((c) => calls.companySettings(c)),
   callCapabilities: asyncHandler(async (req, res) => {
     const [canDial, settingsAdmin, canTest] = await require("../../middleware/rbac").readPermissions(req, [
       ["MOD-64V", "create"], ["MOD-70", "edit"], ["MOD-64V", "test"],
@@ -467,6 +472,8 @@ module.exports = {
         can_dial: on && canDial === true,
         recording: on && (await calls.recordingEnabled(c)),
         settings_admin: settingsAdmin === true,
+        // The company's choice of call screen, the same for everyone.
+        call_screen: await calls.callScreen(c),
         // PR-7 (O5): may run Comms → Setup → Test calls.
         can_test: on && canTest === true,
       };

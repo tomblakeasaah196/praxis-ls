@@ -77,7 +77,7 @@ d("late milestones are told, and a file has somebody in charge (15764)", () => {
       "INSERT INTO service_type (key, name_fr, name_en, captures_containers) VALUES ($1, 'Essai', 'Trial', false) RETURNING service_type_id", [`LATE_${tag}`],
     )).service_type_id;
     const step = (code, label_fr, label_en, extra = {}) => ({ code, label_fr, label_en, weight: 30, ...extra });
-    await milestones.publishTemplate(c, {
+    await milestones.saveStages(c, {
       serviceTypeId: serviceId,
       stages: [
         step("ARRIVED", "Navire arrivé", "Vessel Arrived"),

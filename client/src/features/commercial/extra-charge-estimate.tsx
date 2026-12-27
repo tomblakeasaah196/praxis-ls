@@ -87,11 +87,14 @@ export function ExtraChargeEstimate({
   result,
   tries,
   onTries,
+  leaveLabel = tr("If They Leave the Port On"),
   busy,
 }: {
   result: Estimate;
   tries: TryDraft;
   onTries: (next: TryDraft) => void;
+  /** On a file it is a date the file keeps, with a name of its own. */
+  leaveLabel?: string;
   /** A new answer is on its way: the figures shown are the ones before it. */
   busy?: boolean;
 }) {
@@ -117,7 +120,7 @@ export function ExtraChargeEstimate({
 
       <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-3">
         <div className="col-span-2 sm:col-span-1">
-          <Field label={tr("If They Leave the Port On")}>
+          <Field label={leaveLabel}>
             <DateField value={tries.leave_on} onChange={set("leave_on")} />
           </Field>
         </div>

@@ -68,8 +68,8 @@ const ref = (id) => "dossier_reconciliation:" + id;
  * nothing a person can look up. The journal entry's own details (date,
  * description) are fetched LAZILY, on tray expand, never on the sheet GET.
  *
- * The currency is deliberately NOT per row: `cost_entry.amount` is booked in
- * the ledger's currency and the sheet's single currency lives on the header.
+ * The currency is deliberately NOT per row: `cost_entry.amount` is in francs, as
+ * the ledger is, whatever the currency of the sheet it waits beside.
  */
 function unaccountedView(r) {
   return {
@@ -703,17 +703,12 @@ async function settleAdvances(client, { sheet, header, dossierId, entityId, deci
 
   for (const r of requests) {
     const spentLines = sheet.lines.map((l) => ({ ...l, actual_ttc: r.spent.get(l.costing_line_id) || 0 }));
-    let spent = rules.round2([...r.spent.values()].reduce((a, n) => a + n, 0));
-    let back = r.back;
     const [receiptDay = today] = daysOf(r).sort();
-    for (const adv of r.advances) {
+    for (const { advance: adv, receipt, returned } of rules.overInstalments(r)) {
       const common = { advanceId: adv.regie_advance_id, entityId, sourceDocRef: ref(header.reconciliation_id), actor, ip, policy };
-      const receipt = Math.min(spent, adv.open);
-      const returned = Math.min(back, rules.round2(adv.open - receipt));
       // RECEIPT leg (Dr the lines' accounts / Cr 581), dated the first day the
       // holder spent, never before their advance was paid.
       if (receipt > 0.005) {
-        spent = rules.round2(spent - receipt);
         await regie.retireCore(client, {
           ...common, kind: "RECEIPT", dossierId, amount: receipt, proofVaultId: proof,
           debitLines: rules.receiptSplit({
@@ -728,7 +723,6 @@ async function settleAdvances(client, { sheet, header, dossierId, entityId, deci
       // account it was paid from, whose own ledger account is debited (15530:
       // the 571 grouping is not postable on a fresh chart). Not analytical (KB).
       if (returned > 0.005) {
-        back = rules.round2(back - returned);
         const { rows: [from] } = await client.query(
           "SELECT ta.treasury_account_id, ta.coa_code FROM cash_request_payment p "
             + "JOIN treasury_account ta ON ta.treasury_account_id = p.treasury_account_id "
@@ -744,6 +738,40 @@ async function settleAdvances(client, { sheet, header, dossierId, entityId, deci
       }
     }
   }
+}
+
+/**
+ * Who would still have cash to account for, were the file settled with what is
+ * typed now. Missing cash does not stop a settlement: it stays open on the
+ * advance of the person who took it (KB §6.8 step 5), so Finance reads it before
+ * they settle, not after (25/12/2026). `unheld` is what no advance answers for:
+ * money paid straight from an account, or recorded by hand.
+ */
+async function settlePreview(client, { dossierId, returned = {} }) {
+  const sheet = await sheetFor(client, { dossierId });
+  const currency = sheet.currency || "XAF";
+  const decimals = await decimalsOf(client, currency);
+  const lines = sheet.lines.map((l) => {
+    const back = l.costing_line_id in returned ? round(returned[l.costing_line_id], decimals) : l.returned_amount;
+    return { ...l, returned_amount: back, outstanding: rules.round2(l.outstanding + l.returned_amount - back) };
+  });
+  const held = new Map();
+  for (const r of rules.cashByRequest(lines, await repo.cashRequestsForDossier(client, { dossierId })).requests) {
+    for (const { advance, left } of rules.overInstalments(r)) {
+      if (!(left > 0.005)) continue;
+      const key = `${r.cash_request_id}:${advance.holder_user_id}`;
+      const amount = rules.round2(left + (held.has(key) ? held.get(key).amount : 0));
+      held.set(key, { cash_request_id: r.cash_request_id, cash_request_ref: r.ref || null, holder_user_id: advance.holder_user_id, amount });
+    }
+  }
+  const owed = [...held.values()];
+  const names = await repo.userNames(client, owed.map((h) => h.holder_user_id));
+  const open = lines.reduce((s, l) => s + l.outstanding, 0) - owed.reduce((s, h) => s + h.amount, 0);
+  return {
+    currency,
+    held: owed.map((h) => ({ ...h, holder_name: names.get(h.holder_user_id) || null })),
+    unheld: Math.max(0, rules.round2(open)),
+  };
 }
 
 /**
@@ -812,6 +840,9 @@ async function settle(client, { dossierId, returned = {}, actor = {}, ip = null 
     }
 
     const sheet = await sheetFor(client, { dossierId });
+    // What the file carries is in francs, whatever its costing is in (E2E-95).
+    const baseDecimals = await decimalsOf(client, "XAF");
+    const inFrancs = (n) => rules.inFrancs(n, sheet.costing.exchange_rate_to_xaf, baseDecimals);
 
     // ── 2. Post the actuals — DELTA, never gross (Q3, guide §4.4 step 2) ──
     //
@@ -821,10 +852,13 @@ async function settle(client, { dossierId, returned = {}, actor = {}, ip = null 
     // spent_on is in a closed period we refuse with PERIOD_CLOSED, naming the
     // period, the line and the earliest open date (guide §4.3).
     for (const l of sheet.lines) {
+      // The file already carries what the sheet says. A bill of 59,625 francs
+      // reads 90.90 on a sheet in euros, and 90.90 euros are 59,626 francs.
+      if (l.actual_ttc === l.posted_ttc) continue;
       const spentOn = l.spent_on || null;
-      const delta = rules.round2(rules.carriedFor(l, l.actual_ttc, decimals) - (Number(l.posted) || 0));
+      const delta = rules.round2(inFrancs(rules.carriedFor(l, l.actual_ttc, decimals)) - (Number(l.posted) || 0));
 
-      if (Math.abs(delta) < 0.005) continue; // no-op: the file already agrees
+      if (Math.abs(delta) < 0.005) continue;
       // One cost per line and per round: a file re-opened and settled again
       // records its new difference, and the same round cannot record twice.
       const settled = `${ref(header.reconciliation_id)}:settle:r${header.revision}:${l.costing_line_id}`;
@@ -951,7 +985,10 @@ async function settle(client, { dossierId, returned = {}, actor = {}, ip = null 
     await emitEvent(client, {
       eventTypeKey: events.SETTLED, moduleKey: MODULE,
       entityRef: ref(header.reconciliation_id), actorUserId: actor.user_id || null,
-      payload: { dossier_id: dossierId, amount_xaf: sheet.totals.actual_ttc, returned_ttc: sheet.totals.returned },
+      payload: {
+        dossier_id: dossierId, amount_xaf: inFrancs(sheet.totals.actual_ttc), returned_ttc: sheet.totals.returned,
+        currency: sheet.currency, outstanding_ttc: Math.max(0, sheet.totals.outstanding),
+      },
     });
     await audit(client, {
       actorUserId: actor.user_id || null, action: events.SETTLED, moduleKey: MODULE,
@@ -1103,18 +1140,20 @@ async function reopen(client, { dossierId, reason, actor = {} }) {
  * Keyed on the person who physically took the tranche
  * (`cash_request_payment.received_by`, 12771 §3), not on the dossier, because
  * the obligation belongs to a person and follows them across every file they
- * have drawn cash on.
+ * have drawn cash on. In francs, each at its own request's rate: one person may
+ * hold cash in several currencies, and one total speaks for all of it.
  */
 async function receiptsOwed(client, { userId = null } = {}) {
-  const rows = await repo.receiptsOwed(client, { userId });
-  const total = rows.reduce((s, r) => s + (Number(r.claimed_ttc) || 0), 0);
-  return { count: rows.length, total_ttc: rules.round2(total), items: rows };
+  const decimals = await decimalsOf(client, "XAF");
+  const items = (await repo.receiptsOwed(client, { userId }))
+    .map(({ exchange_rate_to_xaf: rate, ...r }) => ({ ...r, claimed_ttc: rules.inFrancs(Number(r.claimed_ttc) || 0, rate, decimals) }));
+  return { count: items.length, total_ttc: rules.round2(items.reduce((s, r) => s + r.claimed_ttc, 0)), items };
 }
 
 module.exports = {
   sheetFor, get,
   patchLine, applyReason, attachDocument, detachDocument,
-  submit, reject, settle, reopen,
+  submit, reject, settlePreview, settle, reopen,
   receiptsOwed,
   timeline, variance, invoiceGateFor,
   mapUnaccounted, unaccountedEntryFor,
