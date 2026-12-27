@@ -8,6 +8,7 @@
  * decides, else the company's standard rate, both as the server works them out
  * (src/shared/finance/sales-vat.js); no screen looks a code up by its name.
  */
+import { lineMoney } from "@shared";
 import { currentLocale, tr } from "@/lib/i18n";
 
 /** A sales VAT code. `rate_percent` arrives from Postgres as text ("19.2500"):
@@ -96,4 +97,22 @@ export function vatOfCharge(
   if (company && !company.charged) return undefined;
   const own = hit?.sale_tax_code_id ? codes.find((c) => c.tax_code_id === hit.sale_tax_code_id) : undefined;
   return own ?? defaultVat(codes, company);
+}
+
+/** A line as `asksVatReason` reads it. `sale_tax_rate_percent` is the rate its charge is sold at. */
+type VatLine = Parameters<typeof lineMoney.needsVatReason>[0] & {
+  tax_code_id?: string | null;
+  sale_tax_rate_percent?: number | string | null;
+};
+
+/**
+ * True for a service with no VAT, or at 0 %, that neither its charge nor the
+ * company explains: it says why before it is approved (owner, 23/12/2026).
+ * The server asks the same (src/shared/finance/line-vat.js), and judges alone a
+ * code this screen could not load.
+ */
+export function asksVatReason(l: VatLine, codes: VatCode[], company?: CompanyVat | null): boolean {
+  const code = codes.find((c) => c.tax_code_id === l.tax_code_id);
+  if (l.tax_code_id && !code) return false;
+  return lineMoney.needsVatReason(l, { rate: code?.rate_percent, ruled: l.sale_tax_rate_percent, charged: company?.charged !== false });
 }

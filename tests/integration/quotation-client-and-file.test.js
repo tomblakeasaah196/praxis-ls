@@ -12,8 +12,9 @@
  *   2. A PROSPECT'S YES: one client, one file, both on the quotation, and the
  *      signed page and its seal unchanged when Finance completes the client.
  *   3. PRICED ON AN OPEN FILE: that file is the request's; none opens beside it.
- *   4. THE INVOICE DRAFT: client, file and lines, once; refused in a currency
- *      invoices are not issued in, and when there is nobody to invoice.
+ *   4. THE INVOICE DRAFT: client, file and lines, once; refused when no rate
+ *      was kept with a quotation in another currency, and when there is nobody
+ *      to invoice.
  *
  * Mail and the PDF engine are stubbed (no SMTP and no Chrome here).
  * Needs DATABASE_URL (search_path = the tenant schema) and TEST_ENTITY_ID, as
@@ -22,6 +23,7 @@
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const { noBrowser } = require("./helpers/no-browser");
 
 const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
 const d = hasDb ? describe : describe.skip;
@@ -57,7 +59,7 @@ d("an accepted quotation knows its client and its file (real Postgres)", () => {
       [OWNER, `client-file-${tag()}@revamp.test`],
     );
     jest.spyOn(require("../../src/services/email.service"), "send").mockResolvedValue({ messageId: "<test@praxis>" });
-    jest.spyOn(require("../../src/services/pdf.service"), "renderHtml").mockResolvedValue(Buffer.from("%PDF-1.4 test"));
+    noBrowser();
   });
 
   afterAll(async () => {
@@ -242,18 +244,12 @@ d("an accepted quotation knows its client and its file (real Postgres)", () => {
       expect((await one("SELECT count(*)::int AS n FROM dossier WHERE client_id = $1", [made.client_id])).n).toBe(1);
     });
 
-    test("a quotation in euros makes no invoice, and stays accepted", async () => {
-      const lead = await prospect(`Euro ${tag()}`);
-      const q = await draft(lead, { currency: "EUR" });
-      await send(q.quotation_id);
-      await won(q.quotation_id);
-      await expect(quotations.convert(c, { id: q.quotation_id, actor })).rejects.toMatchObject({ code: "QUOTATION_CURRENCY", status: 422 });
-      expect((await row(q.quotation_id)).status).toBe("ACCEPTED");
-    });
-
+    // In euros or dollars it makes one in francs: quotation-rate-and-vat.test.js.
     test("asked for with the yes and refused: the yes stands, and the answer says only the invoice was not made", async () => {
-      const q = await draft(await prospect(`Euro ${tag()}`), { currency: "EUR" });
+      const q = await draft(await prospect(`Dollar ${tag()}`), { currency: "EUR" });
       await send(q.quotation_id);
+      // As one sent in dollars before its rate was kept with it (15855).
+      await c.query("UPDATE quotation SET currency = 'USD', fx_rate = NULL WHERE quotation_id = $1", [q.quotation_id]);
       await expect(quotations.accept(c, { id: q.quotation_id, convert: true, actor })).rejects.toMatchObject({
         code: "QUOTATION_CURRENCY", status: 422, details: { accepted: true },
         message: expect.stringMatching(/^The quotation is accepted\. Only the invoice draft was not created: /),
@@ -270,8 +266,8 @@ d("an accepted quotation knows its client and its file (real Postgres)", () => {
         const q = await draft(lead, { quote_request_id: request, ...extra });
         return (await template.loadRecord(c, "QUOTATION", q.quotation_id)).data.subject;
       };
-      expect(await subject({ language: "EN" })).toBe(`${service.en}, Paris → Douala`);
-      expect(await subject({ language: "FR" })).toBe(`${service.fr}, Paris → Douala`);
+      expect(await subject({ language: "EN" })).toBe(`${service.en}, Paris to Douala`);
+      expect(await subject({ language: "FR" })).toBe(`${service.fr}, Paris vers Douala`);
       expect(await subject({ title: "Machines for the plant" })).toBe("Machines for the plant");
     });
 

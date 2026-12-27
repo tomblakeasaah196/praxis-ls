@@ -16,11 +16,11 @@
 
 const registry = require("../../src/services/documents/templates/registry");
 
-const ENTITY = { legal_name: "SMART LOGISTICS AND SERVICES LTD" };
+const ENTITY = { legal_name: "EXEMPLE LOGISTIQUE SARL" };
 const copy = (docType, data, language) =>
   registry.emailCopy(docType, data, { language, entity: ENTITY });
 
-const TO = { number: "SLAS-TRO-2026-0019", dossier_ref: "SL6721864SM" };
+const TO = { number: "DEMO-TRO-2026-0019", dossier_ref: "DEMO-2026-0044" };
 const DN = { number: "DN-2026-0052", dossier_ref: "SBX-2026-0001" };
 
 describe("the email a document goes out under", () => {

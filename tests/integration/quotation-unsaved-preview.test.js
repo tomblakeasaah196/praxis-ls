@@ -37,7 +37,8 @@ d("a quotation previewed before it is saved (real Postgres)", () => {
   let c;
   let port; // paid for the client
 
-  const service = (label, unit_cost, unit_price, heading) => ({ label, qty: 1, unit_cost, unit_price, is_disbursement: false, client_heading: heading });
+  // Without VAT, so the figures below are the ones typed.
+  const service = (label, unit_cost, unit_price, heading) => ({ label, qty: 1, unit_cost, unit_price, is_disbursement: false, tax_code_id: null, client_heading: heading });
   const SAVED = () => [service("Customs file", 40000, 60000, "Paperwork Here"), service("Delivery", 90000, 120000, "Delivery Here")];
   const TYPED = () => [
     service("Customs file", 40000, 75000, "Paperwork Here"),

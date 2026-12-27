@@ -1,12 +1,12 @@
 /** Purchase-request repository (MOD-62). All SQL lives here. */
 "use strict";
-const { insertOne, getById, page } = require("../../../shared/db/query-helpers");
+const { insertOne, appendLine, getById, page } = require("../../../shared/db/query-helpers");
 
 const insertPR = (client, data) => insertOne(client, "purchase_request", data);
 const getPR = (client, id) => getById(client, "purchase_request", "pr_id", id);
-const insertLine = (client, data) => insertOne(client, "purchase_request_line", data);
+const insertLine = (client, data) => appendLine(client, "purchase_request_line", "pr_id", data);
 const listLines = async (client, prId) =>
-  (await client.query("SELECT * FROM purchase_request_line WHERE pr_id = $1 ORDER BY purchase_request_line_id", [prId])).rows;
+  (await client.query("SELECT * FROM purchase_request_line WHERE pr_id = $1 ORDER BY line_no NULLS FIRST, purchase_request_line_id", [prId])).rows;
 
 async function setStatus(client, id, status) {
   const { rows } = await client.query("UPDATE purchase_request SET status = $2 WHERE pr_id = $1 RETURNING *", [id, status]);

@@ -6,10 +6,9 @@
 import * as React from "react";
 import { OperationsFilePicker } from "@/components/operations/file-picker";
 import { tr, tv } from "@/lib/i18n";
-import { lineMoney } from "@shared";
 import { boxName } from "@/lib/container-types";
 import { lineName } from "@/lib/dict-label";
-import { amount, money } from "@/lib/format";
+import { amount, money, num } from "@/lib/format";
 import { ApiError } from "@/lib/api-client";
 import { errMsg } from "@/lib/use-resource";
 import { BooksDayNotice } from "@/components/books-day";
@@ -22,12 +21,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { SupplierVatField } from "@/components/supplier-vat";
+import { VatReasonField } from "@/components/vat-reason";
 import { chargeRefusal, pickCharge } from "@/lib/charge-refusal";
 import * as fin from "@/lib/finance-api";
 import type { InvoiceLineInput } from "@/lib/finance-api";
 import { NO_SUPPLIER_VAT, storedSupplierVat, supplierVatToSave } from "@/lib/supplier-vat";
 import { useDecimalsOf } from "@/lib/use-base-currency";
-import { useSalesTaxCodes } from "@/lib/use-sales-tax-codes";
+import { vatChoices } from "@/lib/vat";
 import {
   useOptions,
   withChosen,
@@ -35,9 +35,12 @@ import {
   editInvLine,
   expandInvLines,
   netOf,
-  type InvLine,
   blankInvLine,
 } from "./shared";
+import {
+  amountOf, asksReason, atRealCost, codeOf, totalsOf, useInvoiceVat, useRealCosts, vatAmountOf, vatOfHit, vatToSave, type InvoiceLine, type InvoiceVat,
+} from "./invoice-lines";
+import { QuotedAndReal } from "./quoted-and-real";
 import { saveTaxNumber, taxNumberError } from "./client-tax-number";
 import { ClientTaxNumberField } from "./client-tax-number-field";
 import { Figure, NotReady, PostingFigures } from "./before-posting";
@@ -50,25 +53,24 @@ import { useCan } from "@/lib/route-access";
  * server extends. Sending one `amount` made every line one unit at its extended
  * total: 40 x 2,000,000 saved again as 1 x 80,000,000.
  */
-const payloadOf = (l: InvLine): InvoiceLineInput => ({
+const payloadOf = (l: InvoiceLine): InvoiceLineInput => ({
   dictionary_item_id: l.dictionary_item_id,
   qty: Number(l.qty) > 0 ? Number(l.qty) : 1,
   unit_price: Number(l.amount),
-  ...(l.is_disbursement ? { is_disbursement: true, supplier_vat_amount: supplierVatToSave(l) } : {}),
+  ...(l.is_disbursement ? { is_disbursement: true, supplier_vat_amount: supplierVatToSave(l) } : vatToSave(l)),
   label: l.label || undefined,
   container_type_ref_id: l.container_type_ref_id || null,
   client_heading: l.client_heading || null,
-  ...(l.tax_code_id && !l.is_disbursement ? { tax_code_id: l.tax_code_id } : {}),
 });
 
-const billed = (lines: InvLine[]) => lines.filter((l) => l.dictionary_item_id && Number(l.amount) > 0);
+const billed = (lines: InvoiceLine[]) => lines.filter((l) => l.dictionary_item_id && Number(l.amount) > 0);
 
 /**
  * A line with an amount and no charge, as Sales may type one on a quotation. It
  * cannot be posted without one, and it is asked for by name: it used to be left
  * out of the save, so the client was billed less and nobody was told.
  */
-function lineWithoutCharge(lines: InvLine[]): string | null {
+function lineWithoutCharge(lines: InvoiceLine[]): string | null {
   const at = lines.findIndex((l) => !l.dictionary_item_id && Number(l.amount) > 0);
   return at < 0 ? null : pickCharge({ line_no: at + 1, label: lines[at].label.trim() });
 }
@@ -78,7 +80,7 @@ const CCY = "XAF";
 
 /** One line the accepted quotation does not cover, as the server reports it. */
 type Difference = { line_no?: number; label?: string; code?: string; quoted?: number | string; billed?: number | string; vat_included?: boolean };
-type Refusal = { number: string | null; differences: Difference[] };
+type Refusal = { number: string | null; differences: Difference[]; said: string };
 
 const REASON_MIN = 10;
 
@@ -98,7 +100,7 @@ function useQuotationCheck() {
   const takes = React.useCallback((e: unknown) => {
     if (!(e instanceof ApiError) || (e.code !== "NOT_PRICED_BY_QUOTATION" && e.code !== "NO_ACCEPTED_QUOTATION")) return false;
     const said = (e.fields || {}) as unknown as { doc_number?: string | null; violations?: Difference[] };
-    setRefusal({ number: said.doc_number || null, differences: Array.isArray(said.violations) ? said.violations : [] });
+    setRefusal({ number: said.doc_number || null, differences: Array.isArray(said.violations) ? said.violations : [], said: errMsg(e) });
     return true;
   }, []);
   const said = reason.trim();
@@ -121,21 +123,29 @@ function differenceText(d: Difference): string {
       ? tv("{{line}}: quoted as a disbursement, billed as a service", { line })
       : tv("{{line}}: quoted as a service, billed as a disbursement", { line });
   }
+  if (d.code === "QUOTED_ONCE") {
+    return tv("{{line}}: billed on several lines that together pass the quantity quoted ({{count}}). Remove the extra one, or put the whole quantity on one line.", { line, count: num(d.quoted) });
+  }
   return d.code === "NO_PRICE" ? tv("{{line}}: no price", { line }) : tv("{{line}}: not on the quotation", { line });
 }
 
 function OffQuotation({ check, approves }: { check: ReturnType<typeof useQuotationCheck>; approves: boolean }) {
   const { refusal, reason, setReason } = check;
   if (!refusal) return null;
+  // One in another currency that kept no rate: there is nothing to compare with, and its sentence says whom to ask.
+  const noRate = refusal.number !== null && refusal.differences.length === 0;
   return (
     <Callout
       tone="warn"
       title={
-        refusal.number
-          ? tv("This invoice differs from quotation {{number}}, which the client accepted", { number: refusal.number })
-          : tr("This operations file has no accepted quotation")
+        noRate
+          ? tr("These prices cannot be compared with the quotation")
+          : refusal.number
+            ? tv("This invoice differs from quotation {{number}}, which the client accepted", { number: refusal.number })
+            : tr("This operations file has no accepted quotation")
       }
     >
+      {noRate ? <p>{refusal.said}</p> : null}
       {refusal.differences.length > 0 && (
         <ul className="list-disc space-y-0.5 pl-4">
           {refusal.differences.map((d, i) => (
@@ -152,7 +162,7 @@ function OffQuotation({ check, approves }: { check: ReturnType<typeof useQuotati
         >
           <Textarea rows={2} maxLength={2000} value={reason} onChange={(e) => setReason(e.target.value)} />
         </Field>
-      ) : (
+      ) : noRate ? null : (
         <p className="mt-2">{tr("Correct it, or ask someone who approves invoices to save it with a reason.")}</p>
       )}
     </Callout>
@@ -163,16 +173,22 @@ function OffQuotation({ check, approves }: { check: ReturnType<typeof useQuotati
  * The lines both forms edit. On a phone the charge has a row of its own, with
  * the figures under it: side by side, its name was squeezed out of sight.
  */
-function InvoiceLineRows({ lines, setLines, dossierId }: {
-  lines: InvLine[];
-  setLines: React.Dispatch<React.SetStateAction<InvLine[]>>;
+function InvoiceLineRows({ lines, setLines, dossierId, invoiceId = null, vat }: {
+  lines: InvoiceLine[];
+  setLines: React.Dispatch<React.SetStateAction<InvoiceLine[]>>;
   /** What pre-fills the finder's equipment step, from the file's own boxes. */
   dossierId: string | null;
+  /** The draft being edited: what it bills itself is not already billed. */
+  invoiceId?: string | null;
+  vat: InvoiceVat;
 }) {
   const decimals = useDecimalsOf()(CCY);
-  const setLine = (i: number, patch: Partial<InvLine>) =>
+  const costs = useRealCosts(dossierId ?? "", invoiceId);
+  const setLine = (i: number, patch: Partial<InvoiceLine>) =>
     setLines((ls) => ls.map((l, idx) => (idx === i ? editInvLine(l, patch, decimals) : l)));
-  const tax = useSalesTaxCodes(lines.some((l) => l.is_disbursement));
+  /** Its figures change: the amount it was saved with no longer stands. */
+  const setFigure = (i: number, patch: Partial<InvoiceLine>) => setLine(i, { ...patch, line_ht: null });
+  const sums = billed(lines);
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
@@ -185,7 +201,7 @@ function InvoiceLineRows({ lines, setLines, dossierId }: {
       {lines.map((l, i) => (
         <div
           key={i}
-          className="grid grid-cols-[5rem_minmax(0,1fr)_auto] items-start gap-2 border-t border-border pt-2 sm:grid-cols-[minmax(0,1fr)_5rem_8rem_auto] sm:border-t-0 sm:pt-0"
+          className="grid grid-cols-[5rem_minmax(0,1fr)_auto] items-start gap-2 border-t border-border pt-2 sm:grid-cols-[minmax(0,1fr)_5rem_8rem_auto]"
         >
           <div className="order-1 col-span-2 min-w-0 sm:order-none sm:col-span-1">
             <DictLineCell
@@ -194,18 +210,23 @@ function InvoiceLineRows({ lines, setLines, dossierId }: {
               dossierId={dossierId}
               // Another charge brings its own box, its own VAT and its own nature.
               onPick={(id, label, hit) =>
-                setLine(i, {
+                setFigure(i, {
                   dictionary_item_id: id,
                   label,
                   is_disbursement: hit?.is_disbursement ?? false,
                   container_type_ref_id: undefined,
                   container_type_label: undefined,
-                  tax_code_id: null,
+                  ...vatOfHit(hit),
                   // Nothing is added that nobody typed: an invoice bills what was paid.
                   ...NO_SUPPLIER_VAT,
                 })
               }
-              onPickMulti={(id, label, hit, picks) => setLines((ls) => expandInvLines(ls, i, id, label, picks, hit.is_disbursement === true, decimals))}
+              onPickMulti={(id, label, hit, picks) =>
+                setLines((ls) => {
+                  const picked = ls.map((x, at) => (at === i ? { ...x, ...vatOfHit(hit), line_ht: null } : x));
+                  return expandInvLines(picked, i, id, label, picks, hit.is_disbursement === true, decimals);
+                })
+              }
             />
           </div>
           <AmountInput
@@ -214,7 +235,7 @@ function InvoiceLineRows({ lines, setLines, dossierId }: {
             placeholder={tr("Qty")}
             aria-label={tv("Quantity, line {{n}}", { n: i + 1 })}
             value={l.qty ?? "1"}
-            onChange={(qty) => setLine(i, { qty })}
+            onChange={(qty) => setFigure(i, { qty })}
           />
           {/* The price of one keeps its cents, even in francs: it is the line that is rounded. */}
           <AmountInput
@@ -222,7 +243,7 @@ function InvoiceLineRows({ lines, setLines, dossierId }: {
             placeholder={tr("Unit price")}
             aria-label={tv("Unit price, line {{n}}", { n: i + 1 })}
             value={l.amount}
-            onChange={(amount) => setLine(i, { amount })}
+            onChange={(amount) => setFigure(i, { amount })}
           />
           <Button
             type="button"
@@ -235,27 +256,69 @@ function InvoiceLineRows({ lines, setLines, dossierId }: {
           >
             ✕
           </Button>
-          {l.is_disbursement && (
-            <div className="order-4 col-span-full flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground sm:order-none">
-              <span>{tr("Supplier VAT")}</span>
-              <SupplierVatField
-                name={l.label || tv("line {{n}}", { n: i + 1 })}
-                vat={l}
-                net={netOf(l)}
-                codes={tax.codes}
-                currency={CCY}
-                onChange={(vat) => setLine(i, vat)}
-                compact
-              />
-              <span className="ml-auto whitespace-nowrap">
-                {tr("Amount")}{" "}
-                <span className="num font-medium text-foreground">{amount(lineMoney.lineAmount({ ...l, qty: l.qty ?? "1", unit_price: l.amount }, decimals), CCY)}</span>
-              </span>
+          {(l.is_disbursement || l.dictionary_item_id) && (
+            <div className="order-4 col-span-full space-y-1 text-xs text-muted-foreground sm:order-none">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                {l.is_disbursement ? (
+                  <>
+                    <span>{tr("Supplier VAT")}</span>
+                    <SupplierVatField
+                      name={l.label || tv("line {{n}}", { n: i + 1 })}
+                      vat={l}
+                      net={netOf(l)}
+                      codes={vat.codes}
+                      prefer={vat.company?.tax_code_id}
+                      currency={CCY}
+                      onChange={(supplier) => setFigure(i, supplier)}
+                      compact
+                    />
+                  </>
+                ) : (
+                  <LineVat name={l.label || tv("line {{n}}", { n: i + 1 })} code={codeOf(l, vat)} value={vatAmountOf(l, vat, decimals)} vat={vat} onChange={(tax_code_id) => setLine(i, { tax_code_id })} />
+                )}
+                <span className="ml-auto whitespace-nowrap">
+                  {tr("Amount")} <span className="num font-medium text-foreground">{amount(amountOf(l, decimals), CCY)}</span>
+                </span>
+              </div>
+              {l.is_disbursement && (
+                <QuotedAndReal at={i} lines={lines} costs={costs} decimals={decimals} onBill={(cost) => setFigure(i, atRealCost(l, cost, decimals))} />
+              )}
+              {vat.ready && asksReason(l, vat) && (
+                <VatReasonField
+                  name={l.label || tv("line {{n}}", { n: i + 1 })}
+                  value={l.vat_reason}
+                  // Writing why makes it a choice, even when the charge itself named no VAT.
+                  onChange={(vat_reason) => setLine(i, { tax_code_id: codeOf(l, vat), vat_reason })}
+                />
+              )}
             </div>
           )}
         </div>
       ))}
+      {vat.degraded && <p className="text-xs text-warn-ink">{tr("Some VAT codes could not load; the picker is partial.")}</p>}
+      {sums.length > 0 && <PostingFigures title={tr("Totals")} totals={totalsOf(sums, vat, decimals)} />}
     </div>
+  );
+}
+
+/** Our VAT on a service: which rate, and what it comes to. */
+function LineVat({ name, code, value, vat, onChange }: { name: string; code: string | null; value: number; vat: InvoiceVat; onChange: (code: string | null) => void }) {
+  return (
+    <>
+      <span>{tr("VAT")}</span>
+      {/* The list fills whatever holds it: held here, the amount stays beside it. */}
+      <span className="w-36 shrink-0">
+        <Select value={code ?? ""} aria-label={tv("VAT on {{name}}", { name })} className="h-8 py-0 text-xs" onChange={(e) => onChange(e.target.value || null)}>
+          <option value="">{tr("No VAT")}</option>
+          {vatChoices(vat.codes, { keep: code, prefer: vat.company?.tax_code_id }).map((c) => (
+            <option key={c.tax_code_id} value={c.tax_code_id}>
+              {c.label}
+            </option>
+          ))}
+        </Select>
+      </span>
+      <span className="num whitespace-nowrap text-foreground">{amount(value, CCY)}</span>
+    </>
   );
 }
 
@@ -276,7 +339,8 @@ export function InvoiceDraftForm({
   /** The chosen file's client, named even when the list above does not reach it. */
   const [fileClient, setFileClient] = React.useState<fin.Option | null>(null);
   const [dossierId, setDossierId] = React.useState("");
-  const [lines, setLines] = React.useState<InvLine[]>([blankInvLine()]);
+  const [lines, setLines] = React.useState<InvoiceLine[]>([blankInvLine()]);
+  const vat = useInvoiceVat(entityId, open);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const check = useQuotationCheck();
@@ -372,7 +436,7 @@ export function InvoiceDraftForm({
           />
         </div>
 
-        <InvoiceLineRows lines={lines} setLines={setLines} dossierId={dossierId || null} />
+        <InvoiceLineRows lines={lines} setLines={setLines} dossierId={dossierId || null} vat={vat} />
 
         <OffQuotation check={check} approves={can("approve")} />
         {error && <ErrorState message={error} />}
@@ -520,6 +584,13 @@ export function InvoiceSubmitForm({
             onLeave={() => setNiuRead(true)}
           />
         )}
+        {totals?.by_price && totals.by_price.length > 0 && (
+          <Callout tone="info" title={tr("Check Against the Quotation")}>
+            {totals.by_price.map((l) => (
+              <p key={l.line_no}>{tv("“{{line}}” bills “{{quoted}}” of the quotation. Only their price is the same.", { line: l.label, quoted: l.quoted_as })}</p>
+            ))}
+          </Callout>
+        )}
         {totals && figures && (
           <PostingFigures totals={figures}>
             {totals.advance_applied > 0 && (
@@ -574,7 +645,9 @@ export function InvoiceEditForm({
    *  file to another here; one that has none can be given the file it bills. */
   const [hadFile, setHadFile] = React.useState(false);
   const [fileClient, setFileClient] = React.useState<fin.Option | null>(null);
-  const [lines, setLines] = React.useState<InvLine[]>([blankInvLine()]);
+  const [entityId, setEntityId] = React.useState("");
+  const [lines, setLines] = React.useState<InvoiceLine[]>([blankInvLine()]);
+  const vat = useInvoiceVat(entityId, open);
   const [loading, setLoading] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -589,6 +662,7 @@ export function InvoiceEditForm({
       .getInvoice(invoiceId)
       .then((inv) => {
         if (!live) return;
+        setEntityId(inv.entity_id ? String(inv.entity_id) : "");
         setClientId(inv.client_id ? String(inv.client_id) : "");
         setHadClient(Boolean(inv.client_id));
         setDossierId(inv.dossier_id ? String(inv.dossier_id) : "");
@@ -618,7 +692,11 @@ export function InvoiceEditForm({
             : undefined,
           container_type_label: boxName(l) || undefined,
           client_heading: l.client_heading ? String(l.client_heading) : null,
-          tax_code_id: l.tax_code_id ? String(l.tax_code_id) : null,
+          tax_code_id: l.tax_code_id ? String(l.tax_code_id) : typeof l.vat_reason === "string" ? null : undefined,
+          vat_reason: l.vat_reason,
+          sale_tax_code_id: l.sale_tax_code_id,
+          sale_tax_rate_percent: l.sale_tax_rate_percent,
+          line_ht: l.line_ht,
         }));
         setLines(ls.length ? ls : [blankInvLine()]);
       })
@@ -659,7 +737,7 @@ export function InvoiceEditForm({
       description={tr("Only a draft can be changed. A posted invoice is corrected with a credit note.")}
       size="xl"
     >
-      {loading ? (
+      {loading || !vat.ready ? (
         <LoadingRow label={tr("Loading invoice…")} />
       ) : (
         <div className="space-y-4">
@@ -691,7 +769,7 @@ export function InvoiceEditForm({
             />
           </div>
 
-          <InvoiceLineRows lines={lines} setLines={setLines} dossierId={dossierId || null} />
+          <InvoiceLineRows lines={lines} setLines={setLines} dossierId={dossierId || null} invoiceId={invoiceId} vat={vat} />
 
           <OffQuotation check={check} approves={can("approve")} />
           {error && <ErrorState message={error} />}

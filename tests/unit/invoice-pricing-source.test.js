@@ -11,7 +11,7 @@
  */
 
 const {
-  reconcileAgainstQuotation,
+  reconcileAgainstQuotation, matchQuoted, atRealCost,
 } = require("../../src/modules/finance/final_invoice/final_invoice.rules");
 
 const UUID = (n) => `${String(n).padStart(8, "0")}-0000-4000-8000-000000000000`;
@@ -157,6 +157,63 @@ describe("reconcileAgainstQuotation — the price is the quotation's (§2.7)", (
     it("never stand in for a charge the quotation names", () => {
       const quoted = [...QUOTED, { dictionary_item_id: null, label: "THC", qty: 1, unit_price: 1, is_disbursement: false }];
       expect(reconcileAgainstQuotation([{ dictionary_item_id: UUID(3), label: "THC", qty: 40, unit_price: 210000, is_disbursement: false }], quoted).ok).toBe(true);
+    });
+  });
+
+  describe("each quoted line is billed once", () => {
+    const thc = (over = {}) => ({ dictionary_item_id: UUID(3), label: "THC", qty: 40, unit_price: 210000, is_disbursement: false, ...over });
+
+    it("in parts, as long as they do not pass the quantity quoted", () => {
+      expect(reconcileAgainstQuotation([thc({ qty: 25 }), thc({ qty: 14.5 })], QUOTED).ok).toBe(true);
+      const { violations } = reconcileAgainstQuotation([thc({ qty: 25 }), thc({ qty: 16 })], QUOTED);
+      expect(violations).toMatchObject([{ line_no: 2, code: "QUOTED_ONCE", quoted: 40 }]);
+      expect(violations[0].message).toBe('"THC" is billed on several lines that together pass the quantity quoted (40): remove the extra one, or put the whole quantity on one line');
+      expect(reconcileAgainstQuotation([thc(), thc()], QUOTED).violations).toMatchObject([{ line_no: 2, code: "QUOTED_ONCE" }]);
+    });
+
+    it("the surest match first, so a duplicate does not take another line's price", () => {
+      const lots = [thc({ label: "First lot", unit_price: 3200 }), thc({ label: "Second lot", unit_price: 4100 })];
+      // Read in order, the first line would have taken "Second lot" by its price.
+      expect(matchQuoted([thc({ label: "Other words", unit_price: 4100 }), lots[1], lots[0]], lots).map((m) => m.quoted && m.quoted.label)).toEqual([null, "Second lot", "First lot"]);
+      expect(reconcileAgainstQuotation([lots[1], lots[1]], lots).violations).toMatchObject([{ line_no: 2, code: "PRICE_MISMATCH", quoted: 3200, billed: 4100 }]);
+    });
+
+    it("says when only the price ties a line to the quotation", () => {
+      const typed = [{ dictionary_item_id: null, label: "Weekend release", qty: 1, unit_price: 35000, is_disbursement: false }];
+      const posted = { dictionary_item_id: UUID(7), label: "Handling", qty: 1, unit_price: 35000, is_disbursement: false };
+      expect(matchQuoted([posted], typed)).toEqual([{ quoted: typed[0], by_price: true }]);
+      expect(matchQuoted([{ ...posted, label: "weekend  release" }], typed)).toEqual([{ quoted: typed[0], by_price: false }]);
+      // A second one at the same price is not the quoted one again.
+      expect(reconcileAgainstQuotation([posted, { ...posted, label: "Overtime" }], typed).violations).toMatchObject([{ line_no: 2, code: "NOT_QUOTED" }]);
+    });
+  });
+
+  describe("a charge paid for the client, at what the file really paid", () => {
+    const duty = (over = {}) => ({ dictionary_item_id: UUID(2), label: "Droits de douane", qty: 1, unit_price: 9000000, is_disbursement: true, ...over });
+    const cost = (over = {}) => [{ dictionary_item_id: UUID(2), recorded: "9000000.00", billed: "0", ...over }];
+    const paid = (lines, costs) => [...atRealCost(lines, QUOTED, costs, { decimals: 0 })];
+
+    it("comes to the recorded cost less what is billed already, over all its lines", () => {
+      expect(paid([duty()], cost())).toEqual([UUID(2)]);
+      expect(paid([duty({ unit_price: 6000000 })], cost({ billed: "3000000.00" }))).toEqual([UUID(2)]);
+      expect(paid([duty({ unit_price: 4000000 }), duty({ unit_price: 4000000, supplier_vat_amount: 1000000 })], cost())).toEqual([UUID(2)]);
+    });
+
+    it("to the franc, and never with no cost, on a service, or off the quotation", () => {
+      expect(paid([duty({ unit_price: 9000001 })], cost())).toEqual([UUID(2)]);
+      expect(paid([duty({ unit_price: 9000002 })], cost())).toEqual([]);
+      expect(paid([duty({ unit_price: 0 })], cost({ recorded: "0" }))).toEqual([]);
+      expect(paid([duty()], [])).toEqual([]);
+      expect(paid([duty({ is_disbursement: false })], cost())).toEqual([]);
+      expect([...atRealCost([duty()], [QUOTED[0]], cost(), { decimals: 0 })]).toEqual([]);
+    });
+
+    it("is then not compared with the quoted price, and still has to be a disbursement", () => {
+      const atCost = new Set([UUID(2)]);
+      expect(reconcileAgainstQuotation([duty()], QUOTED).violations).toMatchObject([{ code: "PRICE_MISMATCH" }]);
+      expect(reconcileAgainstQuotation([duty()], QUOTED, { atCost }).ok).toBe(true);
+      expect(reconcileAgainstQuotation([duty(), duty()], QUOTED, { atCost }).ok).toBe(true);
+      expect(reconcileAgainstQuotation([duty({ is_disbursement: false })], QUOTED, { atCost }).violations).toMatchObject([{ code: "NATURE_MISMATCH" }]);
     });
   });
 

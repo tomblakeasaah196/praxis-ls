@@ -539,6 +539,12 @@ A credit note against it never takes the total credited above the invoice's own 
 
 An invoice carries both parties' tax number (CGI 2022, art. 150). For a client in the country with none on record, the Submit window says so and offers to add it there; it never refuses.
 
+**The VAT is the one the client accepted** (owner, 23/12/2026). The entry reads each line's own VAT, brought from the quotation, and Finance may correct it before posting. Our own services start at the standard rate. One with no VAT, or at 0%, says why in writing, for its approver; nothing is asked where the dictionary itself sells the charge at 0%, nor of a company that charges no VAT (`src/shared/finance/line-vat.js`).
+
+**A débours is billed as quoted, or at what the file really paid for it**: the cost recorded there, its supplier's VAT included, less what the file's other invoices bill of it. That needs no reason (CGI art. 137(3)); any other amount does (`final_invoice.rules.js`, `atRealCost`).
+
+**An invoice is in francs.** One made from a quotation in another currency uses the rate that quotation was sent with and prints (`src/shared/finance/quotation-in-francs.js`).
+
 Then clear the advance:
 
 ```
@@ -719,6 +725,24 @@ Dr  411/4011 ........................................ difference
 ```
 
 On **actual settlement**, the realised difference goes to P&L: **676 Pertes de change** or **776 Gains de change**.
+
+**How the app books it (E2E-95).** One rule, `src/shared/finance/foreign-currency.js`, for payment requests, cash advances, supplier bills, receipts, client advances, loans and transfers between our own accounts:
+
+1. A line keeps the amount of its own currency, with `currency` and `fx_rate`; the database works its francs out (`debit_base`, `credit_base`). Every report and every balance adds the francs; an account kept in euros also reads in euros.
+2. The account's line is in the ACCOUNT's currency, the other lines in the DOCUMENT's. When the two differ, the day's rate says what moves; the person types the bank's own figure when it used another rate.
+3. What is settled leaves the books at the francs it was booked at, part by part, so the client's, the supplier's, the holder's or the lender's account closes at zero. What is new (an expense, an advance, a loan received) is worth what was really paid or received for it. The difference is 676 or 776, on the same entry.
+4. A payment, a receipt, a supplier bill or a loan in a currency that has no rate that day is refused; it is never booked at 1. The euro is 655.957 by law and needs no rate. A draft may wait without one.
+5. An approval limit is in francs, so the amount is converted before it is compared. A currency with no rate goes through every step.
+6. An account keeps one currency. A line typed by hand on it in another is refused, and its currency cannot change once money has moved.
+
+```
+A supplier bill of 1,000 USD, booked at 600, paid at 620 from an account in francs
+Dr  4011  1,000 USD at 600 .......................... 600,000
+Dr  676   Pertes de change ..........................  20,000
+    Cr  5211 ........................................ 620,000
+```
+
+The year-end re-translation (478/479) is not built.
 
 ### 8.15 Bad debt — MOD-52
 
