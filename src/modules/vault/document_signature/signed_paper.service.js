@@ -251,11 +251,13 @@ function fileSoon(client, entityRef) {
  * steps are replaced, and there is nothing to call "Version 2" of.
  *
  * @param {boolean} [approved]  the caller knows it was approved, whatever became of that signature.
+ * @param {number|null} [nextVersion]  the version the next one prints, when the paper numbers its own (paper-rules
+ *   `says`): the check page names that one. Null when it prints none.
  * @param {string} [nextRef]  the record that replaces it, when it is another one.
  * @param {string} [scan]  the scan signed by hand that its record keeps, which no signature row knows: it is what this version leaves behind.
  * @returns {Promise<{ version: number, signature_ids: string[] }>} the version now in force.
  */
-async function end(client, { entityRef, nextRef = entityRef, reason, actor = {}, scan = null, approved = false }) {
+async function end(client, { entityRef, nextRef = entityRef, reason, actor = {}, scan = null, approved = false, nextVersion = undefined }) {
   return atomically(client, async () => {
     await repo.lock(client, entityRef);
     const { docType, recordId } = rules.split(entityRef);
@@ -277,7 +279,7 @@ async function end(client, { entityRef, nextRef = entityRef, reason, actor = {},
     const actorUserId = await resolveActorId(client, actor.user_id);
     const counted = Boolean(scan || approved || rules.wasApproved(docType, signatures));
     const version = counted ? from + 1 : from;
-    const ids = await sigRepo.supersedeLive(client, { entityRef, actorUserId, reason, replaced: true, replacedBy: counted ? version : null });
+    const ids = await sigRepo.supersedeLive(client, { entityRef, actorUserId, reason, replaced: true, replacedBy: !counted ? null : nextVersion === undefined ? version : nextVersion });
     if (counted) {
       await repo.endVersion(client, {
         entity_ref: entityRef, doc_type: docType, version_no: from, next_ref: nextRef, reason: reason || null, replaced_by: actorUserId, doc_id: scan || left,

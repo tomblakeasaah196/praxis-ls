@@ -120,3 +120,26 @@ describe("where a signed paper stands", () => {
     expect(at("FINAL_INVOICE", [sig("INTERNAL", on), sig("INTERNAL")], { file })).toBe("READY");
   });
 });
+
+describe("a draft is not signed, except a quotation its approval has fixed (QUO-7)", () => {
+  const issued = (docType, row) => signed.assertIssued({
+    query: async (sql) => {
+      const column = /SELECT "?(\w+)"? AS value/.exec(String(sql));
+      return { rows: [{ value: column ? row[column[1]] : null }] };
+    },
+  }, docType, ID, { number: row.doc_number });
+  const APPROVED = { status: "DRAFT", approval_state: "APPROVED", doc_number: "QTE-2026-0042" };
+
+  test("approved and numbered, it is signed before it is sent", async () => {
+    await expect(issued("QUOTATION", APPROVED)).resolves.toBeUndefined();
+  });
+
+  test.each([
+    ["one that still waits for its approval", "QUOTATION", { ...APPROVED, approval_state: "PENDING" }],
+    ["one changed since, with the number it keeps", "QUOTATION", { ...APPROVED, approval_state: null }],
+    ["one approved before approving numbered it", "QUOTATION", { ...APPROVED, doc_number: null }],
+    ["a delivery note, approved and not issued", "DELIVERY_NOTE", APPROVED],
+  ])("%s is not", async (_what, docType, row) => {
+    await expect(issued(docType, row)).rejects.toMatchObject({ code: "PAPER_IS_DRAFT" });
+  });
+});

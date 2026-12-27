@@ -107,6 +107,9 @@ d("a quotation is approved, numbered and signed in one move (real Postgres)", ()
     await quotations.updateDraft(c, { id, lines: lines(120000), actor: person.sales });
     expect(await quotations.get(c, id)).toMatchObject({ approval_state: null, our_signature: null, doc_number: first.doc_number });
     expect(await live(id)).toEqual([]);
+    // What was signed shows as replaced, by no version number: it never left, and prints none.
+    expect(await one("SELECT replaced_at IS NOT NULL AS replaced, replaced_by_version FROM document_signature WHERE entity_ref = $1", [ref(id)]))
+      .toEqual({ replaced: true, replaced_by_version: null });
     await quotations.submitForApproval(c, { id, actor: person.sales });
     await approve(id);
 
@@ -119,6 +122,9 @@ d("a quotation is approved, numbered and signed in one move (real Postgres)", ()
     const seals = await live(id);
     expect(seals).toHaveLength(1);
     expect(seals[0].status).toBe("VALID");
+
+    // Sent, it is locked like any signed paper.
+    await expect(quotations.updateDraft(c, { id, patch: { notes: "x" }, actor: person.sales })).rejects.toMatchObject({ code: "LOCKED" });
 
     const { html } = await templates.documentSheet(c, { docType: "QUOTATION", recordId: id, origin: "https://example.test", language: "en", env: "live" });
     const printed = html.toLowerCase();

@@ -36,7 +36,13 @@ jest.mock("../../src/modules/vault/document_signature/document_signature.service
   stampDefaults: jest.fn(async () => ({ require_seal: false, name_stamp: true, company_seal: true })),
   reasons: jest.fn(async () => mockReasons),
   signInternal: jest.fn(async () => { mockSteps.push("signed"); }),
-  supersedeAll: jest.fn(async () => { mockSigned = []; }),
+}));
+jest.mock("../../src/modules/vault/document_signature/signed_paper.service", () => ({
+  // Signed, a paper is locked: only an approved quotation still to be sent opens again.
+  assertEditable: jest.fn(async () => {
+    if (mockSigned.length) throw Object.assign(new Error("Signed"), { code: "PAPER_SIGNED", status: 409 });
+  }),
+  end: jest.fn(async () => { mockSigned = []; return { version: 2, signature_ids: ["s1"] }; }),
 }));
 jest.mock("../../src/modules/vault/signature_request/signature_request.service", () => ({ list: jest.fn(async () => []) }));
 jest.mock("../../src/services/signatures/presets", () => ({
@@ -60,6 +66,7 @@ jest.mock("../../src/modules/commercial/quotation/quotation.sections", () => ({ 
 const executor = require("../../src/services/workflow/executor");
 const numbering = require("../../src/services/documents/numbering.service");
 const signatures = require("../../src/modules/vault/document_signature/document_signature.service");
+const signedPaper = require("../../src/modules/vault/document_signature/signed_paper.service");
 const { logger } = require("../../src/config/logger");
 const workflow = require("../../src/modules/workflow/workflow.service");
 const quotations = require("../../src/modules/commercial/quotation/quotation.service");
@@ -175,7 +182,8 @@ describe("changed after it was approved", () => {
     approved({ fx_rate: 600, shipment_details_snapshot: { for_client: {} } });
     mockSigned = [OURS];
     const out = await quotations.updateDraft(client, { id: ID, patch: { title: "Import of machines" }, actor: CEO });
-    expect(signatures.supersedeAll).toHaveBeenCalledWith(client, expect.objectContaining({ entityRef: REF }));
+    // Its signatures and its filed copy go together, and it is no new version: it never left.
+    expect(signedPaper.end).toHaveBeenCalledWith(client, expect.objectContaining({ entityRef: REF, nextVersion: null }));
     expect(out).toMatchObject({ approval_state: null, doc_number: "QTE-2026-0042", our_signature: null, awaits_our_signature: false });
     expect(mockRow).toMatchObject({ party_snapshot: null, fx_rate: null, shipment_details_snapshot: null });
     mockRow.approval_state = "PENDING";
@@ -187,8 +195,15 @@ describe("changed after it was approved", () => {
   test("saved with nothing changed, it stays approved and signed", async () => {
     approved();
     await quotations.updateDraft(client, { id: ID, patch: {}, actor: CEO });
-    expect(signatures.supersedeAll).not.toHaveBeenCalled();
+    expect(signedPaper.end).not.toHaveBeenCalled();
     expect(mockRow.approval_state).toBe("APPROVED");
+  });
+
+  test("a draft that carries a signature and no approval stays locked", async () => {
+    approved({ approval_state: null });
+    mockSigned = [OURS];
+    await expect(quotations.updateDraft(client, { id: ID, patch: { title: "x" }, actor: CEO })).rejects.toMatchObject({ code: "PAPER_SIGNED" });
+    expect(signedPaper.end).not.toHaveBeenCalled();
   });
 });
 

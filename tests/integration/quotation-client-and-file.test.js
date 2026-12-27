@@ -112,7 +112,7 @@ d("an accepted quotation knows its client and its file (real Postgres)", () => {
     await send(id);
     const scan = (doc_type, of = id) => one(
       "INSERT INTO document_vault (doc_type, entity_ref, storage_path, content_hash, status, original_name) VALUES ($1, $2, $3, $4, 'VERIFIED', 'order.pdf') RETURNING doc_id",
-      [doc_type, `quotation:${of}`, `test/${uid()}.pdf`, tag()],
+      [doc_type, `quotation:${of}`, `test/vault/doc_${uid()}.pdf`, tag()],
     );
     const elsewhere = await scan("CLIENT_PURCHASE_ORDER", uid());
     const input = (doc) => ({ how: "PURCHASE_ORDER", document_id: doc.doc_id, order_number: "PO-77" });

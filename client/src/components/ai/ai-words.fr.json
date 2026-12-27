@@ -1050,6 +1050,7 @@
     "opening_balance": "Solde d'ouverture",
     "opening_date": "Date d'ouverture",
     "operations_execution": "Déroulement des opérations",
+    "order_number": "Numéro du bon de commande",
     "origin_location": "Lieu d'origine",
     "origin_place_id": "Lieu de départ",
     "out_of_port_on": "Sortie du port le",
