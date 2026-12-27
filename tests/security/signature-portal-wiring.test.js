@@ -127,7 +127,9 @@ describe("§5.2 — the prefix match is deleted, not merely bypassed", () => {
 
   test("both hash verdicts are exact equality", () => {
     const src = code(service);
-    expect(src).toMatch(/now === sig\.content_hash/);
+    // The contents go by canonical.js `stands`, the one comparison every reader shares.
+    expect(src).toMatch(/canonical\.stands\(sig, liveDoc\)/);
+    expect(code(read(path.join(SRC, "services/signatures/canonical.js")))).toMatch(/stored\) === sig\.content_hash/);
     expect(src).toMatch(/sig\.artifact_hash === vaulted\.content_hash/);
   });
 

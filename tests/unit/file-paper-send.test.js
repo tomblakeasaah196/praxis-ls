@@ -24,6 +24,8 @@ jest.mock("../../src/shared/events/emit", () => ({
 jest.mock("../../src/modules/documents/template/template.service", () => ({
   documentSheet: jest.fn(async () => ({ html: "<p>paper</p>", filename: "Transit order TRO-1, A client.pdf", language: "en" })),
   documentLanguage: jest.fn(async () => "fr"),
+  // As the service does it: the signed file when the paper has one, else its page is printed.
+  sheetPdf: (sheet) => sheet.pdf || require("../../src/services/pdf-cache").renderCached(sheet.html),
 }));
 jest.mock("../../src/services/pdf-cache", () => ({ renderCached: jest.fn(async () => { mockCalls.push("pdf"); return Buffer.from("%PDF"); }) }));
 jest.mock("../../src/services/email.service", () => ({ send: jest.fn(async () => { mockCalls.push("email"); return { messageId: "m1" }; }) }));
@@ -122,6 +124,16 @@ describe("sending", () => {
     await paper().send(client(), { id: ID, input: INPUT, actor: ACTOR });
     expect(mockCalls).not.toContain("issue");
     expect(email.send).toHaveBeenCalledTimes(1);
+  });
+
+  test("a signed one goes out as its signed file, never printed again (SIG-03)", async () => {
+    row = { ...row, status: "SIGNED", number: "TRO-1" };
+    const signed = Buffer.from("%PDF the signed file");
+    require("../../src/modules/documents/template/template.service").documentSheet
+      .mockResolvedValueOnce({ html: null, pdf: signed, filename: "Transit order TRO-1, A client.pdf", language: "en" });
+    await paper().send(client(), { id: ID, input: INPUT, actor: ACTOR });
+    expect(email.send).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ attachments: [expect.objectContaining({ content: signed })] }));
+    expect(mockCalls).not.toContain("pdf");
   });
 
   test("no PDF, no email", async () => {

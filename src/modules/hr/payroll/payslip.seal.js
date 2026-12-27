@@ -107,6 +107,8 @@ async function sealRun(client, { runId, actor = {}, marks = null, settled = null
           // confirmed signature does; the rest stand on the same confirmation.
           settled: settled ? (i === 0 ? settled : { ...settled, opensWindow: null }) : null,
           silent: !settled,
+          // The run is locked while it is validated (payroll.service setStatus).
+          held: true,
           marks,
           applyMySignature: own,
           // The company seal comes with the person's own marks. Validated with

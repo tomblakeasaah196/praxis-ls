@@ -202,7 +202,11 @@ describe("That Wasn't Me", () => {
       .rejects.toMatchObject({ code: "NOT_FOUND", status: 404 });
   });
 
-  test("it revokes at once, with the reason the verification page shows", async () => {
+  test("it revokes at once, with the reason the verification page shows, and the signed file is no longer the paper's", async () => {
+    const paper = require("../../src/modules/vault/document_signature/signed_paper.repo");
+    const file = jest.spyOn(paper, "fileOf").mockResolvedValue({ doc_id: "d-1", sealed_at: "then" });
+    const retire = jest.spyOn(paper, "retire").mockResolvedValue(undefined);
+    jest.spyOn(paper, "unname").mockResolvedValue(undefined);
     jest.spyOn(sigRepo, "getById").mockResolvedValue({ signature_id: "s", signer_user_id: "u-1", disowned_at: null, revoked_at: null });
     const disown = jest.spyOn(sigRepo, "disown").mockResolvedValue({
       signature_id: "s", entity_ref: "costing:c-1", doc_type: "COSTING", revoked_at: "now", disowned_at: "now",
@@ -211,6 +215,8 @@ describe("That Wasn't Me", () => {
     expect(row.disowned_at).toBe("now");
     expect(disown.mock.calls[0][1]).toMatchObject({ id: "s", actorUserId: "u-1", reason: sigService.DISOWN_REASON });
     expect(sigService.disownWords("fr")).toMatch(/signataire/);
+    expect(file.mock.calls[0][1]).toBe("costing:c-1");
+    expect(retire.mock.calls.map((c) => c[1])).toEqual(["d-1"]);
   });
 
   test("twice is refused", async () => {

@@ -120,8 +120,14 @@ async function capture(client, opts) {
   // Update-in-sync: system docs are captured once per entity_ref, then bumped
   // (e.g. placeholder → rendered bytes). Emit UPDATED + audit the transition.
   const existing = await repo.getByRef(client, entityRef);
+  // The version before it, once there is a page to show in its place: until
+  // then the replaced one stays in the list.
+  const replaces = hasBytes(path) ? await repo.replacedByRef(client, entityRef) : null;
+  // A signed file is written once (15950): what happens to the record
+  // afterwards leaves it as it is.
+  if (existing && existing.sealed_at) return existing;
   if (existing) {
-    const row = await repo.updateSync(client, existing.doc_id, { storagePath: path, contentHash, docType, status: effStatus });
+    const row = await repo.updateSync(client, existing.doc_id, { storagePath: path, contentHash, docType, status: effStatus, replaces });
     await emitEvent(client, { eventTypeKey: events.UPDATED, moduleKey: events.MODULE, entityRef: "document_vault:" + existing.doc_id, actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: "document_vault:" + existing.doc_id, before: existing, after: row });
     return row;
@@ -132,6 +138,7 @@ async function capture(client, opts) {
   const row = await repo.insert(client, {
     entity_ref: entityRef, doc_type: docType, storage_path: path, content_hash: contentHash,
     file_context: fileContext, folder_ref: folderRef, dossier_id: dossierId, ...(effStatus ? { status: effStatus } : {}),
+    ...(replaces ? { replaces_doc_id: replaces } : {}),
   });
   await emitEvent(client, { eventTypeKey: events.CREATED, moduleKey: events.MODULE, entityRef: "document_vault:" + row.doc_id, actorUserId: actor.user_id || null });
   await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: "document_vault:" + row.doc_id, after: row });
@@ -363,6 +370,13 @@ async function newVersionOf(client, replacesId) {
   if (!old) throw new AppError("NOT_FOUND", "The file this replaces was not found", 404);
   const newer = await client.query("SELECT 1 FROM document_vault WHERE replaces_doc_id = $1 LIMIT 1", [replacesId]);
   if (newer.rows.length) throw new AppError("ALREADY_REPLACED", "A newer version of this file exists. Replace that one.", 409);
+  // No upload takes the place of a signed paper: the paper itself is corrected (SIG-01).
+  const paperRules = require("../../../services/signatures/paper-rules");
+  const paper = paperRules.split(old.entity_ref);
+  if (old.sealed_at) throw paperRules.refusal(paper.docType, { signed: true });
+  if (paperRules.ruleOf(paper.docType)) {
+    await require("../document_signature/signed_paper.service").assertEditable(client, paper.docType, paper.recordId);
+  }
   return {
     entityRef: old.entity_ref, docType: old.doc_type, dossierId: old.dossier_id, docTypeRefId: old.doc_type_ref_id,
     clientId: old.client_id, fileContext: old.file_context, folderRef: old.folder_ref,

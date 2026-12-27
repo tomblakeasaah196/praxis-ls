@@ -138,6 +138,24 @@ export const transitionDossier = (
     body: reason ? { to, reason } : { to },
   });
 
+/** A paper that can be signed, as its page reads it: is it locked, which version it is, and the ones before. */
+export type PaperVersions = {
+  signed: boolean;
+  /** Out for signature: somebody has the link. */
+  asked: boolean;
+  /** Either of the two: nothing on it can be changed. */
+  locked: boolean;
+  version: number;
+  earlier: {
+    version_no: number;
+    replaced_at: string;
+    replaced_by_name?: string | null;
+    reason?: string | null;
+    /** Its signed file in the Library, when it had one. */
+    doc_id?: string | null;
+  }[];
+};
+
 /* ── The papers of a file: approval, then the client (15754) ── */
 /** A transit order or a delivery note: drafted, approved, sent to the client. */
 export type PaperKind = "TRANSIT_ORDER" | "DELIVERY_NOTE";
@@ -277,6 +295,7 @@ export type TransitOrder = PaperTrail & {
   unlocked_by_name?: string | null;
   /** What the server would actually accept — the buttons bind to this. */
   allowed_transitions?: TransitStatus[];
+  paper?: PaperVersions;
   /** Why the Issue button is disabled, in words. */
   issue_blockers?: string[];
   /** A draft: whether sending it for approval asks anybody. With no chain it is approved at once. */
@@ -608,6 +627,7 @@ export type DeliveryNote = PaperTrail & {
   lines?: DeliveryNoteLine[];
   containers?: DeliveryNoteContainer[];
   allowed_transitions?: DeliveryStatus[];
+  paper?: PaperVersions;
   issue_blockers?: string[];
 };
 
@@ -717,6 +737,9 @@ export const cancelDeliveryNote = (id: string, reason: string) =>
     method: "POST",
     body: { reason },
   });
+/** Correct This Paper: back to draft as its next version, with its number. */
+export const correctDeliveryNote = (id: string, reason: string) =>
+  tenant<DeliveryNote>(`/delivery-notes/${id}/correct`, { method: "POST", body: { reason } });
 
 /* ── Service taxonomy (/service-types) ────────────────────────────────────────
  * "Services as DATA, not code" (0310_operations.sql:7). Had no module until

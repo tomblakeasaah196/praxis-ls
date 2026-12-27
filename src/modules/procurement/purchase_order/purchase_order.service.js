@@ -83,6 +83,7 @@ async function updateDraft(client, { poId, items = null, patch = {}, actor: _act
   const po = await repo.getPO(client, poId);
   if (!po) throw new AppError("NOT_FOUND", "Purchase order not found", 404);
   if (po.status !== "DRAFT") throw new AppError("LOCKED", "Only a DRAFT purchase order can be edited", 422);
+  await require("../../vault/document_signature/signed_paper.service").assertEditable(client, "PURCHASE_ORDER", poId);
   // Swapping the supplier on a draft is the second way one gets onto a PO.
   if (patch.supplier_id !== undefined) await assertSupplierUsable(client, patch.supplier_id);
   await client.query("BEGIN");
@@ -306,6 +307,12 @@ async function unlockTransition(client, { poId, action, reason = null, actor = {
       });
     } else {
       await decisions.settle(client, ref(poId), { approved: action === "UNLOCK", actor });
+    }
+    // Editable again, so what was signed is the version before (SIG-01).
+    if (action === "UNLOCK") {
+      await require("../../vault/document_signature/signed_paper.service").end(client, {
+        entityRef: ref(poId), reason: po.unlock_reason || "Unlocked to be changed.", actor,
+      });
     }
     await emitEvent(client, { eventTypeKey: events.unlockEvent(action), moduleKey: events.MODULE, entityRef: ref(poId), actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.unlockEvent(action), moduleKey: events.MODULE, entityRef: ref(poId), before: po, after: updated });

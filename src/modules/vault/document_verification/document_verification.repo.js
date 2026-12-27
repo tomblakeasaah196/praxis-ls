@@ -52,7 +52,7 @@ async function legalBlock(client, ofEntity = null) {
 async function vaultedHash(client, docId) {
   if (!docId) return null;
   const { rows } = await client.query(
-    "SELECT doc_id, content_hash, version_no, status FROM document_vault WHERE doc_id = $1",
+    "SELECT doc_id, content_hash, version_no, status, sealed_at FROM document_vault WHERE doc_id = $1",
     [docId],
   );
   return rows[0] || null;

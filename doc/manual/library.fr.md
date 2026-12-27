@@ -179,9 +179,39 @@ Sous l'aperçu :
 3. Choisissez le fichier et appuyez sur **Upload** (« Importer »).
 
 Le nouveau fichier prend la place de l'ancien dans la liste. L'ancien reste sous **Versions**. La pièce
-jointe d'un e-mail et un document archivé n'ont pas de nouvelle version.
+jointe d'un e-mail, un document archivé et un [document signé](#lib-signed) n'ont pas de nouvelle
+version.
 
 [Vidéo : les versions et une nouvelle version](video:lib1-library@01:44)
+
+### Les documents signés {#lib-signed}
+
+Quand la dernière personne a signé un document, par exemple un ordre de transit, un bon de livraison ou un
+contrat, son PDF est classé ici tout seul. Ce fichier ne change plus jamais. C'est lui que tout le monde
+ouvre, imprime et envoie, et c'est à lui que le code imprimé sur le document est comparé.
+
+Un document signé ne peut pas être modifié, et aucun fichier ne peut être importé à sa place. Pour le
+corriger :
+
+1. Ouvrez sa fiche. Sur le document, **Open Record** (« Ouvrir la fiche ») vous y mène.
+2. Sur un ordre de transit ou un bon de livraison, appuyez sur **Correct This Paper** (« Corriger ce
+   document »). Toute personne qui peut approuver ce document peut le faire.
+3. Dites ce qui est corrigé, puis appuyez sur **Correct This Paper** (« Corriger ce document »).
+
+Il redevient un brouillon, version 2, avec le même numéro, puis il est approuvé et signé à nouveau. La
+première version reste sur la fiche, dans l'onglet **Signatures**, sous **Earlier Versions** (« Versions
+précédentes ») : **View Signed File** (« Voir le fichier signé ») l'ouvre. Toute personne qui scanne son
+code lit qu'elle a été remplacée, par quelle version et quand.
+
+Les autres documents gardent leur propre moyen : un avoir pour une facture, **Revise** (« Réviser ») pour un
+devis, **Request Unlock** (« Demander le déverrouillage ») pour un chiffrage ou un bon de commande, un
+avenant pour un contrat.
+
+| Message | Ce qu'il veut dire | Ce qu'il faut faire |
+|---|---|---|
+| This paper is signed, so it cannot be changed. (« Ce document est signé, il ne peut donc plus être modifié. ») | Quelqu'un l'a signé | Le message dit comment le corriger |
+| This paper is out for signature, so it cannot be changed. (« Ce document est en cours de signature, il ne peut donc pas être modifié. ») | Quelqu'un a le lien de signature | Annulez la demande de signature, ou utilisez **Correct This Paper** (« Corriger ce document ») |
+| This paper is still a draft. (« Ce document est encore un brouillon. ») | Il a été envoyé à signer trop tôt | Émettez-le d'abord |
 
 ### Retirer des documents {#lib-remove needs="MOD-64 delete or MOD-03 delete or MOD-04 delete or MOD-01 delete or MOD-12 delete"}
 

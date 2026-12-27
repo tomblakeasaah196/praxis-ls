@@ -215,6 +215,7 @@ async function payslipData(client, itemId) {
   const data = {
     number: `BP-${it.period_code}-${String(it.staff_no || it.payroll_run_item_id).slice(0, 12)}`,
     period_code: it.period_code,
+    party_ref: it.employee_id,
     period_from: `${it.period_code}-01`,
     period_to: periodEnd(it.period_code),
     weekly_hours: Number(terms.weekly_hours) > 0 ? Number(terms.weekly_hours) : null,

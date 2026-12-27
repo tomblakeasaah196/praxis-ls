@@ -42,6 +42,7 @@ const presets = require("../../../services/signatures/presets");
 const otpService = require("../../../services/signatures/otp");
 const { signaturePolicyFor } = require("../document_vault/document_vault.types");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
+const { atomically } = require("../../../shared/db/tx");
 const { getSetting } = require("../../../shared/config/settings");
 const certificate = require("../../../services/signatures/certificate");
 const verifyLink = require("../../../services/signatures/verify-link");
@@ -122,7 +123,8 @@ async function create(client, opts) {
   // Rule 1's snapshot. Taken from the SAME shape the templates render from, so
   // the hash covers what is on the page a person will sign.
   const liveDoc = await sigService.loadDoc(client, { docType, entityRef, doc });
-  const { hash, version } = canonical.build(docType, liveDoc);
+  await require("../document_signature/signed_paper.service").assertIssued(client, docType, String(entityRef).split(":").slice(1).join(":"), liveDoc);
+  const { payload, hash, version } = canonical.build(docType, liveDoc);
 
   const documentLanguage = parties.some((p) => !p.language)
     ? (await require("./signature_request.mail").aboutDocument(client, entityRef)).language
@@ -171,7 +173,8 @@ async function create(client, opts) {
   const already = [];
   for (const p of parties) {
     const ourUser = p.party_kind === "ISSUER" ? userIdOf(p.source_ref) : null;
-    already.push(ourUser ? await repo.ourSignatureOn(client, { entityRef, userId: ourUser, contentHash: hash }) : null);
+    const ours = ourUser ? await repo.ourSignatures(client, { entityRef, userId: ourUser }) : [];
+    already.push(ours.find((s) => canonical.stands(s, liveDoc)) || null);
   }
   if (already.every(Boolean)) {
     throw new AppError("ALREADY_SIGNED", parties.length === 1
@@ -179,43 +182,48 @@ async function create(client, opts) {
       : "Everybody you chose has already signed this version.", 409);
   }
 
-  const request = await repo.insertRequest(client, {
-    entity_ref: entityRef,
-    doc_type: docType,
-    payload_version: version,
-    content_hash: hash,
-    allowed_presets: allowedPresets,
-    status: "DRAFT",
-    message,
-    expires_at: expiresInDays ? new Date(Date.now() + expiresInDays * 86_400_000) : null,
-    created_by: createdBy,
-  });
-
   let seq = 0;
-  for (const p of parties) {
-    seq += 1;
-    const signedAlready = already[seq - 1];
-    await repo.insertParty(client, {
-      request_id: request.request_id,
-      sequence_no: seq,
-      party_kind: p.party_kind,
-      source: p.source,
-      source_ref: p.source === "ON_FILE" ? p.source_ref || null : null,
-      // Rule 3's other half: an override is ATTRIBUTED. The certificate prints
-      // who stood behind the address and why, so a reader can weigh it.
-      override_by_user_id: p.source === "OVERRIDE" ? actor.user_id : null,
-      override_reason: p.source === "OVERRIDE" ? p.override_reason : null,
-      full_name: p.full_name,
-      party_role: p.party_role || null,
-      email: p.email,
-      // Nothing held for this person: the document's own language, so an
-      // English contract is asked for, opened and signed in English.
-      language: only || p.language || documentLanguage,
+  const request = await atomically(client, async () => {
+    await require("../document_signature/signed_paper.service").assertUnmoved(client, { entityRef, docType, hash });
+    const made = await repo.insertRequest(client, {
+      entity_ref: entityRef,
+      doc_type: docType,
+      payload_version: version,
+      content_hash: hash,
+      content_payload: JSON.stringify(payload),
       allowed_presets: allowedPresets,
-      status: signedAlready ? "SIGNED" : "PENDING",
-      ...(signedAlready ? { settled_at: signedAlready.signed_at } : {}),
+      status: "DRAFT",
+      message,
+      expires_at: expiresInDays ? new Date(Date.now() + expiresInDays * 86_400_000) : null,
+      created_by: createdBy,
     });
-  }
+
+    for (const p of parties) {
+      seq += 1;
+      const signedAlready = already[seq - 1];
+      await repo.insertParty(client, {
+        request_id: made.request_id,
+        sequence_no: seq,
+        party_kind: p.party_kind,
+        source: p.source,
+        source_ref: p.source === "ON_FILE" ? p.source_ref || null : null,
+        // Rule 3's other half: an override is ATTRIBUTED. The certificate prints
+        // who stood behind the address and why, so a reader can weigh it.
+        override_by_user_id: p.source === "OVERRIDE" ? actor.user_id : null,
+        override_reason: p.source === "OVERRIDE" ? p.override_reason : null,
+        full_name: p.full_name,
+        party_role: p.party_role || null,
+        email: p.email,
+        // Nothing held for this person: the document's own language, so an
+        // English contract is asked for, opened and signed in English.
+        language: only || p.language || documentLanguage,
+        allowed_presets: allowedPresets,
+        status: signedAlready ? "SIGNED" : "PENDING",
+        ...(signedAlready ? { settled_at: signedAlready.signed_at } : {}),
+      });
+    }
+    return made;
+  });
 
   await emitEvent(client, {
     eventTypeKey: events.REQUESTED, moduleKey: events.MODULE, entityRef,
@@ -379,10 +387,11 @@ async function assertUnamended(client, request, { doc = null } = {}) {
     );
   }
 
-  const now = canonical.hash(request.doc_type, liveDoc, request.payload_version);
+  const asked = await repo.requestPayload(client, request.request_id);
+  const now = canonical.hash(request.doc_type, liveDoc, request.payload_version, asked);
   if (now === request.content_hash) return liveDoc;
 
-  await onAmendment(client, request, liveDoc, now);
+  await onAmendment(client, request, liveDoc, now, asked);
   throw new AppError(
     "DOCUMENT_AMENDED",
     "This document changed after the signature request was created. It has to be reissued.",
@@ -396,17 +405,16 @@ async function assertUnamended(client, request, { doc = null } = {}) {
  * state change: the request MUST leave the signable set even if the
  * notifications fail.
  */
-async function onAmendment(client, request, liveDoc, currentHash) {
+async function onAmendment(client, request, liveDoc, currentHash, asked = null) {
   await repo.transitionRequest(client, request.request_id, "AMENDED",
     ["DRAFT", "SENT", "PARTIALLY_SIGNED"]);
 
   try {
     const changed = canonical.diff(
-      // The stored payload lives on the SIGNATURES, not on the request — the
-      // request stores only the hash. Any signed party's payload is the one
-      // that was agreed, so the first is as good as any.
-      (await sigRepo.listByRef(client, request.entity_ref))[0]?.content_payload || {},
-      canonical.canonical(request.doc_type, liveDoc, request.payload_version),
+      // A request made before it kept its contents (15950) has them on the
+      // signatures: any signed party's payload is the one that was agreed.
+      asked || (await sigRepo.listByRef(client, request.entity_ref))[0]?.content_payload || {},
+      canonical.canonical(request.doc_type, liveDoc, request.payload_version, asked),
     );
     const fields = changed.map((c) => c.field).join(", ") || "unknown fields";
 
@@ -506,9 +514,9 @@ function userIdOf(sourceRef) {
  * The next link is not sent from here: there is no mailer in this path. The
  * chain is left ready, Send Next Link sends it, and whoever asked is told.
  */
-async function settleOurs(client, { entityRef, userId, contentHash, actor = {} }) {
+async function settleOurs(client, { entityRef, userId, doc, actor = {} }) {
   const places = (await repo.awaitedFromUs(client, { entityRef, userId }))
-    .filter((p) => p.request_hash === contentHash);
+    .filter((p) => canonical.stands(p, doc));
   for (const place of places) {
     await repo.lockRequest(client, place.request_id);
     const settled = await repo.settleParty(client, place.party_id, "SIGNED");

@@ -183,6 +183,10 @@ async function render(client, { id, output = null, language = "EN", origin = nul
   return { html: out.html, data: out.data, language: lang };
 }
 
+/** The signed file (SIG-03), or null: one paper, whatever the output or the language asked for. */
+const signedFile = (client, { id, origin = null, env = "live" }) =>
+  require("../../vault/document_signature/signed_paper.service").filed(client, { docType: "QUOTATION", recordId: id, origin, env });
+
 /** What the document says, without printing it: the party, the lines, the totals. */
 async function fields(client, id) {
   const rec = await require("../../documents/template/template.service").loadRecord(client, "QUOTATION", id);
@@ -217,4 +221,4 @@ async function unsavedSheet(client, { id, lines, patch = {}, language = "EN", or
   });
 }
 
-module.exports = { extras, partyOf, asSent, paymentDays, render, unsavedSheet, fields, pdf, contact };
+module.exports = { extras, partyOf, asSent, paymentDays, render, signedFile, unsavedSheet, fields, pdf, contact };

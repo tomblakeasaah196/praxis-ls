@@ -102,6 +102,17 @@ function serialise(row) {
   return out;
 }
 
+/** What a contract's record keeps beside the page: who signed it on paper, when, and its scan. */
+const NOT_PRINTED = new Set(["pdf_vault_id", "signed_on", "signed_by_name", "countersigned_by_name", "vacancy_id", "status"]);
+
+/** Is the value sent back the one already there? A form sends every field it shows. */
+function unchanged(was, now) {
+  if (was === null || was === undefined || was === "") return now === null || now === "";
+  if (typeof was === "object" && !(was instanceof Date)) return JSON.stringify(was) === JSON.stringify(now);
+  if (now !== null && now !== "" && Number.isFinite(Number(was)) && Number.isFinite(Number(now))) return Number(was) === Number(now);
+  return String(was instanceof Date ? was.toISOString() : was).slice(0, String(now).length) === String(now) && String(now) !== "";
+}
+
 /** Required lazily: the engine reads the repo and settings, and is not needed to list contracts. */
 const engine = () => require("./hr_contract.engine");
 
@@ -254,6 +265,12 @@ module.exports = {
       }
     }
 
+    // Signed here, or out for signature: nothing it prints changes any more
+    // (SIG-01). One signed on paper before, with no signature on record, still
+    // takes its terms.
+    if (Object.keys(patch).some((k) => patch[k] !== undefined && !NOT_PRINTED.has(k) && !unchanged(before[k], patch[k]))) {
+      await require("../../vault/document_signature/signed_paper.service").assertEditable(client, "EMPLOYMENT_CONTRACT", id);
+    }
     if (patch.language && patch.language !== before.language) await paperLanguage.assertAllowed(client, "EMPLOYMENT_CONTRACT", patch.language);
 
     // Kept in step with the dates whichever route sets them, at any status:

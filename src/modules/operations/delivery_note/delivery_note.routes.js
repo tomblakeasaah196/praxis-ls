@@ -56,6 +56,8 @@ router.post("/:id/send", requirePermission(MODULE, "create"), validator.send, co
 router.post("/:id/issue", requirePermission(MODULE, "create"), validator.issue, controller.issue);
 router.post("/:id/deliver", requirePermission(MODULE, "edit"), validator.deliver, controller.deliver);
 router.post("/:id/cancel", requirePermission(MODULE, "approve"), validator.cancel, controller.cancel);
+// Correct This Paper takes a client's signature out of force: `approve`, as cancelling is.
+router.post("/:id/correct", requirePermission(MODULE, "approve"), validator.correct, controller.correct);
 
 // The generic envelope. Mounted AFTER the validator so the target state is
 // known before it picks its gate.

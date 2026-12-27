@@ -22,6 +22,7 @@ const events = require("./delivery_note.events");
 // which document field", so the two cannot drift when a column is added.
 const prefillShared = require("../_shared/dossier-prefill");
 const { paperApproval } = require("../_shared/paper-approval");
+const { paperCorrection } = require("../_shared/paper-correct");
 const numbering = require("../../../services/documents/numbering.service");
 const documents = require("../../../services/documents/document.service");
 const shipmentDetails = require("../shipment_details/shipment_details.service");
@@ -34,6 +35,8 @@ const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
 
 const ref = (id) => "delivery_note:" + id;
+// Read when used: the signature engine loads the note back through its template.
+const signedPaper = () => require("../../vault/document_signature/signed_paper.service");
 
 /** The note, held for the change about to be made to it. */
 async function held(client, id) {
@@ -60,6 +63,25 @@ const approval = paperApproval({
   update: (client, id, fields) => repo.update(client, id, fields),
   read: (client, id) => get(client, id),
   ready: async (client, row) => rules.assertCanIssue(row, await cargoOf(client, row.delivery_note_id)),
+});
+
+/** Correct This Paper: the next version, for both sides to sign again (SIG-01). */
+const correct = paperCorrection({
+  prefix: "delivery_note",
+  name: "delivery note",
+  moduleKey: events.MODULE,
+  from: ["ISSUED", "DELIVERED"],
+  refused: {
+    DRAFT: "This delivery note is still a draft: change it as it is.",
+    CANCELLED: "This delivery note was cancelled. Prepare a new one.",
+  },
+  // Who received it is what the next version is signed for.
+  again: { received_by_name: null, received_at: null, signature_vault_id: null },
+  signedOn: (row) => row.signature_vault_id,
+  lock: (client, id) => repo.lockDN(client, id),
+  update: (client, id, fields) => repo.update(client, id, fields),
+  read: (client, id) => get(client, id),
+  fileOpen: (client, dossierId) => approval.assertFileOpen(client, dossierId),
 });
 
 /* ── helpers ────────────────────────────────────────────────────────────── */
@@ -202,6 +224,8 @@ async function get(client, id) {
     containers,
     allowed_transitions: filePaper.transitionsOf(dn, rules.NEXT[dn.status]),
     issue_blockers: dn.status === "DRAFT" ? rules.issueBlockers(dn, { lines, containers }) : [],
+    // Signed or out for signature, and which version it is (SIG-01).
+    paper: await signedPaper().facts(client, "DELIVERY_NOTE", id, { signedOnPaper: dn.signature_vault_id }),
   };
 }
 
@@ -363,6 +387,8 @@ async function create(client, {
 async function update(client, { id, patch = {}, lines = null, containers = null, actor = {} }) {
   await atomically(client, async () => {
     const before = await held(client, id);
+    // Signed, or out for signature: nothing on it moves any more (SIG-01).
+    await signedPaper().assertEditable(client, "DELIVERY_NOTE", id, { signedOnPaper: before.signature_vault_id });
     approval.assertUnlocked(before);
     rules.assertEditable(before, patch);
     if ((lines || containers) && !rules.EDITABLE.has(before.status)) {
@@ -428,11 +454,12 @@ async function issue(client, { id, actor = {} }) {
     rules.assertCanIssue(before, await cargoOf(client, id));
     approval.assertApproved(before);
 
-    const { number } = await numbering.allocate(client, {
+    // A corrected note keeps the number it was signed under.
+    const number = before.doc_number || (await numbering.allocate(client, {
       moduleKey: events.MODULE,
       entityId: before.entity_id,
       date: before.delivery_date || new Date().toISOString().slice(0, 10),
-    });
+    })).number;
     const after = await repo.update(client, id, {
       status: "ISSUED",
       doc_number: number,
@@ -543,7 +570,7 @@ async function transition(client, { id, to, reason = null, receivedByName = null
 }
 
 module.exports = {
-  create, update, issue, confirmDelivery, cancel, transition,
+  create, update, issue, confirmDelivery, cancel, correct, transition,
   submitForApproval: approval.submit, withdrawApproval: approval.withdraw, withdrawApprovalsOnFile: approval.withdrawOnFile,
   get, list, listPaged, summary, availableContainers, progress, allDelivered, prefill,
 };
