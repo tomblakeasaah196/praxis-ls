@@ -45,7 +45,7 @@ import { MilestoneCell } from "./components";
 import { DossierForm } from "./dossier-form";
 import { DossierWizard } from "./dossier-wizard";
 import { OperationFile360Modal } from "./file-360";
-import { routeLabel, serviceLabel, tone } from "./shared";
+import { routeLabel, serviceLabel, tone, transportRefLabel } from "./shared";
 import { useFileMoneyAccess } from "./use-file-money-access";
 import { isClosed, isFinished, nextMove, useFileMoves } from "./use-file-moves";
 
@@ -167,7 +167,22 @@ export function OperationsFilesPage() {
     },
     // Two lines when they need them, as the milestone always has: a long name or
     // route pushed the row's buttons off the edge of a laptop screen.
-    { key: "client", label: tr("Client"), className: "sm:min-w-[8rem]", render: (r) => r.client_name },
+    {
+      key: "client",
+      label: tr("Client"),
+      className: "sm:min-w-[8rem]",
+      // The number the carrier and customs know it by, under its client (OPS-1).
+      render: (r) => (
+        <>
+          {r.client_name}
+          {r.bl_mawb?.trim() && (
+            <span className="micro mt-0.5 block max-w-[14rem] truncate" title={r.bl_mawb}>
+              {transportRefLabel(r.service_key)} {r.bl_mawb}
+            </span>
+          )}
+        </>
+      ),
+    },
     {
       key: "service",
       label: tr("Service"),
