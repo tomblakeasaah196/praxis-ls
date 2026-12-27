@@ -123,10 +123,11 @@ async function preview(client, { id, language = "EN" }) {
   const templateSvc = require("../../documents/template/template.service");
   const registry = require("../../../services/documents/templates/registry");
   const quotationSections = require("./quotation.sections");
+  const { sampleIn } = require("../../../services/documents/templates/sample-language");
   const lang = String(language).toUpperCase() === "FR" ? "fr" : "en";
   const { cfg, entity } = await templateSvc.resolveCfg(client, "QUOTATION", null, null, { language: lang });
   const tpl = registry.get("QUOTATION");
-  const sample = tpl.sampleData;
+  const sample = sampleIn(tpl.sampleData, lang);
   const sections = quotationSections.fromTemplate({ sections: t.sections }, {})
     .map((s) => (s.section_key === "needs" ? (sample.sections || []).find((x) => x.section_key === "needs") || s : s));
   return { html: tpl.build({ ...sample, output: "FULL", sections }, cfg, entity, null), language: lang.toUpperCase() };

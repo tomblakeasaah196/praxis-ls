@@ -164,8 +164,7 @@ describe("DN-12: a cash count sheet takes one number", () => {
   function setup(stored) {
     const service = require("../../src/modules/master/reconciliation/reconciliation.service");
     const repo = require("../../src/modules/master/reconciliation/reconciliation.repo");
-    const templates = require("../../src/services/pdf.templates");
-    const pdf = require("../../src/services/pdf.service");
+    const templates = require("../../src/modules/documents/template/template.service");
     const row = { cash_count_id: "cc1", status: "ATTESTED", entity_id: "e1", treasury_account_id: "t1", counted_on: "2026-12-15", denominations: [] };
     jest.spyOn(repo, "getCashCount").mockResolvedValue(row);
     jest.spyOn(repo, "accountContext").mockResolvedValue({ treasury_account_id: "t1", label: "Petty cash" });
@@ -173,8 +172,7 @@ describe("DN-12: a cash count sheet takes one number", () => {
       stored.doc_number = patch.doc_number;
       return { ...row, ...patch };
     });
-    jest.spyOn(templates, "buildCashCountHtml").mockReturnValue("<html></html>");
-    jest.spyOn(pdf, "renderAndStore").mockResolvedValue({ doc_id: "d1", content_hash: "h" });
+    jest.spyOn(templates, "renderPdfFromData").mockResolvedValue({ doc_id: "d1", content_hash: "h" });
     const allocate = jest.spyOn(numbering, "allocate").mockResolvedValue({ number: "SLAS-BR-2026-0007", seq: 7, year: 2026 });
     const c = fakeClient((sql) => (/FROM cash_count WHERE cash_count_id = \$1 FOR UPDATE/.test(sql) ? { rows: [{ ...row, doc_number: stored.doc_number || null }] } : null));
     return { service, c, allocate, update };

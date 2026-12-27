@@ -5,8 +5,8 @@
  *
  * ── WHAT IT REPLACES ──────────────────────────────────────────────────────
  *
- * Smart LS UG's "Kundenstammdatenblatt (B2B) / Fiche d'ouverture de compte
- * client B2B", section for section: the company and its registrations, the
+ * The paper "Kundenstammdatenblatt (B2B) / Fiche d'ouverture de compte client
+ * B2B" a company sent its new clients, section for section: the company and its registrations, the
  * addresses and contacts, the commercial terms and payment, the papers to
  * attach, the declaration and the signature with the company stamp. Two
  * differences, both the owner's (18/12/2026):
@@ -23,12 +23,21 @@
  * English, French or German, never two at once (LNG-01,
  * tests/unit/no-bilingual-documents.test.js). The paper form was German and
  * French side by side; this sheet is the one language the applicant chose,
- * and a blank form is printed in the language asked for. The kit speaks only
+ * and a blank form is printed in the language asked for. The sheet speaks only
  * English and French, so every word here comes from this file's own WORDS and
- * reaches the kit already resolved.
+ * reaches it already resolved.
+ *
+ * ── ONE PAGE, FILLED OR BLANK ─────────────────────────────────────────────
+ *
+ * The approved payslip's look (`sheet.js`). The blank form keeps its writing
+ * room in millimetres (PEN) while the type tightens around it. A company that
+ * adds many questions of its own gets a second page, cut between sections, and
+ * the declaration stays with the boxes it is signed in.
  */
 "use strict";
 const k = require("./kit");
+const s = require("./sheet");
+const { COMPANY } = require("./sample-records");
 
 /*
  * ── THE COMPANY'S OWN FORM (15750) ────────────────────────────────────────
@@ -126,47 +135,23 @@ const WORDS = {
   nameRole: L("Signatory's name and position", "Nom et fonction du signataire", "Name und Funktion"),
   signature: L("Authorised signature", "Signature autorisée", "Rechtsverbindliche Unterschrift"),
   stamp: L("Company stamp", "Cachet de l'entreprise", "Firmenstempel"),
-  returnLine: L(
-    "Please return this form completed and signed, with the supporting documents.",
-    "Merci de retourner cette fiche dûment complétée et signée avec les pièces justificatives.",
-    "Bitte senden Sie dieses Formular ausgefüllt und unterschrieben mit den Nachweisen zurück.",
-  ),
   signedLine: L(
     "Signed electronically with a code sent to the signatory's email address.",
     "Signée électroniquement avec un code envoyé à l'adresse e-mail du signataire.",
     "Elektronisch unterschrieben mit einem an die E-Mail-Adresse der unterzeichnenden Person gesendeten Code.",
   ),
+  page: L("Page", "Page", "Seite"),
+  verifyAt: L("Verify at", "Vérifiez sur", "Prüfen unter"),
 };
 
 const LANGS = ["en", "fr", "de"];
 /** The sheet's language: the application's own, else the one the kit was asked for. */
 const langOf = (d, cfg) => (LANGS.includes(d && d.language) ? d.language : cfg && cfg.language === "fr" ? "fr" : "en");
-/** A word as the kit takes it: both keys the same string, so the kit prints it whatever it thinks the language is. */
-const as = (s) => ({ en: s, fr: s });
-
-/** A ruled empty line to write on, for the blank form. */
-const writeLine = '<div style="height:7mm"></div>';
-
-function filledOrBlank(blank, value) {
-  if (blank) return [writeLine, { html: true }];
-  return [value === null || value === undefined || value === "" ? "" : String(value)];
-}
-
-/** One row of the facts grid: [label, value, opts]. */
-const row = (w, blank, value) => {
-  const [v, opt] = filledOrBlank(blank, value);
-  return opt ? [as(w), v, opt] : [as(w), v];
-};
-
-/** The payment method, ticked: every choice on paper, the chosen one when filled. */
-function methodHtml(d, lang, blank) {
-  const methods = d.methods && d.methods.length ? d.methods : ["TRANSFER", "SEPA_DEBIT", "PREPAYMENT", "OTHER"];
-  const chosen = d.payment && d.payment.method;
-  return methods.map((m) => {
-    const label = WORDS[m][lang] + (m === "OTHER" && !blank && chosen === "OTHER" && d.payment.method_other ? `: ${d.payment.method_other}` : "");
-    return `<span style="margin-right:5mm">${k.tick(!blank && chosen === m)} ${k.esc(label)}</span>`;
-  }).join("");
-}
+/*
+ * The blank form is filled in with a pen, and a pen does not shrink with the
+ * type: these are the millimetres a line keeps, whatever the page is set at.
+ */
+const PEN = { line: 6.5, long: 13, sign: 27 };
 
 const STANDARD_PAPERS = ["REGISTER_EXTRACT", "REPRESENTATIVE_ID", "POWER_OF_ATTORNEY", "SEPA_MANDATE"];
 
@@ -179,28 +164,27 @@ function papersOf(d, lang) {
   return debit ? [...own, { kind: "SEPA_MANDATE", label: WORDS.SEPA_MANDATE[lang] }] : own;
 }
 
-function documentsHtml(d, lang, blank) {
-  const sent = new Map((Array.isArray(d.documents) ? d.documents : []).map((x) => [x.kind, x]));
-  const lines = papersOf(d, lang).map(({ kind, label }) => {
-    const on = !blank && sent.has(kind);
-    const name = on && sent.get(kind).name ? ` <span class="muted">(${k.esc(sent.get(kind).name)})</span>` : "";
-    return `<div class="clause">${k.tick(on)}<span class="tx">${k.esc(label)}${name}</span></div>`;
-  });
-  const others = !blank ? (Array.isArray(d.documents) ? d.documents : []).filter((x) => x.kind === "OTHER") : [];
-  for (const o of others) lines.push(`<div class="clause">${k.tick(true)}<span class="tx">${k.esc(o.name || WORDS.OTHER[lang])}</span></div>`);
-  return lines.join("");
+/** The checklist of papers: ticked, with the file's name, when it was sent. */
+function paperTicks(d, lang, blank) {
+  const sent = Array.isArray(d.documents) && !blank ? d.documents : [];
+  const byKind = new Map(sent.map((x) => [x.kind, x]));
+  return [
+    ...papersOf(d, lang).map(({ kind, label }) => {
+      const paper = byKind.get(kind);
+      return { on: Boolean(paper), label: paper && paper.name ? `${label} (${paper.name})` : label };
+    }),
+    ...sent.filter((x) => x.kind === "OTHER").map((x) => ({ on: true, label: x.name || WORDS.OTHER[lang] })),
+  ];
 }
 
-/** The company's own questions on one step, as rows: the answer, or somewhere to write it. */
-function questionRows(d, lang, blank, step) {
-  if (!blank) return (Array.isArray(d.extras) ? d.extras : []).filter((x) => x.step === step).map((x) => [as(x.label), x.value]);
+/** The company's own questions on one step, as cells: the answer, or somewhere to write it. */
+function questionCells(d, lang, blank, step) {
+  if (!blank) return (Array.isArray(d.extras) ? d.extras : []).filter((x) => x.step === step).map((x) => [x.label, x.value, { span: 2 }]);
   return ((d.form && d.form.questions) || []).filter((q) => q.step === step).map((q) => {
     const label = `${q.label}${q.only ? ` (${q.only})` : ""}`;
     const choices = q.type === "YES_NO" ? [WORDS.yes[lang], WORDS.no[lang]] : q.type === "CHOICE" ? q.options : [];
-    const box = choices.length
-      ? choices.map((c) => `<span style="margin-right:5mm">${k.tick(false)} ${k.esc(c)}</span>`).join("")
-      : q.type === "LONG_TEXT" ? '<div style="height:14mm"></div>' : writeLine;
-    return [as(label), box, { html: true }];
+    if (choices.length) return [label, "", { span: choices.length > 3 ? 4 : 2, choices: choices.map((c) => ({ on: false, label: c })) }];
+    return q.type === "LONG_TEXT" ? [label, "", { span: 4, write: PEN.long }] : [label, "", { span: 2, write: PEN.line }];
   });
 }
 
@@ -218,148 +202,130 @@ function build(d, cfg, entity, verify) {
     return only ? `${label} (${only})` : label;
   };
   let section = 0;
-  /** A section's heading under its own number. */
-  const heading = (key) => { section += 1; return as(w(key).replace(/^\d+\./, `${section}.`)); };
+  /** A section's heading under its own number: one left out leaves no gap. */
+  const heading = (key) => { section += 1; return w(key).replace(/^\d+\./, `${section}.`); };
   const c = d.company || {};
   const pay = d.payment || {};
   const sig = d.signatory || {};
-  const seals = Array.isArray(d.seals) ? d.seals : [];
-  const title = TITLE[lang];
+  const seals = (Array.isArray(d.seals) ? d.seals : []).filter(Boolean);
   const labels = d.labels || {};
 
-  const meta = blank ? [] : [[as(w("date")), k.dateFmt(d.date)], d.revision > 1 ? [as(w("revision")), String(d.revision)] : null];
+  /** One line of the form: its answer, none if none was given, or the room to write it. */
+  const cell = (label, value, span) => (blank ? [label, "", { span, write: PEN.line }] : [label, value, { span, keep: true }]);
+  /** The same for a field the company may have renamed or left out. */
+  const field = (key, word, value, span = 1) => (on(key) ? cell(name(key, word), value, span) : null);
+  const any = (cells) => cells.some(Boolean);
 
-  const intro = blank
-    ? `<p class="muted">${k.esc(w("intro"))}${d.link ? ` ${k.esc(w("online"))} <b>${k.esc(d.link)}</b>` : ""}</p>`
-    : "";
-
-  /** One field's row, or nothing when the company does not ask for it. */
-  const field = (key, word, value) => (on(key) ? row(name(key, word), blank, value) : null);
-
-  const s1 = k.section(heading("s1"), k.factsGrid([
-    field("company.legal_name", w("legalName"), c.legal_name),
+  const s1 = s.facts([
+    field("company.legal_name", w("legalName"), c.legal_name, 2),
     field("company.trade_name", w("tradeName"), c.trade_name),
     field("company.legal_form", w("legalForm"), c.legal_form),
+    field("company.registered_address", w("office"), c.address, 3),
     field("company.country_code", w("country"), c.country_name || c.country),
-    field("company.registered_address", w("office"), c.address),
     field("company.register.number", labels.register || w("register"), c.register),
     field("company.register.authority", labels.register_authority || w("registerAuthority"), c.register_authority),
     field("company.tax.number", labels.tax || w("tax"), c.tax),
-    field("company.website", w("website"), c.website),
     field("company.phone", w("phone"), c.phone),
-    field("company.email", w("email"), c.email),
-    field("company.legal_representative", w("representative"), c.representative),
-    ...questionRows(d, lang, blank, "company"),
-  ], { language: "en" }), cfg);
+    field("company.email", w("email"), c.email, 2),
+    field("company.website", w("website"), c.website, 2),
+    field("company.legal_representative", w("representative"), c.representative, 2),
+    ...questionCells(d, lang, blank, "company"),
+  ], { label: heading("s1") });
 
   const sameOr = (v) => (v === "SAME" ? w("sameOffice") : v);
-  const s2Rows = [
-    field("billing", w("billing"), sameOr(d.billing_address)),
-    field("delivery", w("delivery"), sameOr(d.delivery_address)),
-    field("invoice_email", w("invoiceEmail"), d.invoice_email),
-    field("contacts.accounting", w("accounting"), d.accounting),
-    field("contacts.operations", w("operations"), d.operations),
-    ...questionRows(d, lang, blank, "contacts"),
-  ].filter(Boolean);
-  const s2 = s2Rows.length ? k.section(heading("s2"), k.factsGrid(s2Rows, { language: "en" }), cfg) : "";
+  const contacts = [
+    field("billing", w("billing"), sameOr(d.billing_address), 2),
+    field("delivery", w("delivery"), sameOr(d.delivery_address), 2),
+    field("invoice_email", w("invoiceEmail"), d.invoice_email, 2),
+    field("contacts.accounting", w("accounting"), d.accounting, 2),
+    field("contacts.operations", w("operations"), d.operations, 2),
+    ...questionCells(d, lang, blank, "contacts"),
+  ];
+  const s2 = any(contacts) ? s.facts(contacts, { label: heading("s2") }) : null;
 
-  const termsValue = blank ? null : (pay.terms_days !== null && pay.terms_days !== undefined && pay.terms_days !== "" ? `${pay.terms_days} ${w("days")}` : "");
-  const bank = { bic: on("payment.bic"), name: on("payment.bank_name") };
-  const bankRow = bank.bic && bank.name && !(own && own.labels && (own.labels["payment.bic"] || own.labels["payment.bank_name"]))
-    ? [row(w("bic"), blank, [pay.bic, pay.bank_name].filter(Boolean).join(", "))]
-    : [field("payment.bic", w("bicAlone"), pay.bic), field("payment.bank_name", w("bankAlone"), pay.bank_name)];
-  const note = d.payment_note && on("payment.terms_days") ? `<p class="muted" style="margin-top:2mm">${k.esc(d.payment_note)}</p>` : "";
-  const s3Rows = [
+  // Every way of paying is printed, the one asked for ticked.
+  const methods = (d.methods && d.methods.length ? d.methods : ["TRANSFER", "SEPA_DEBIT", "PREPAYMENT", "OTHER"]).map((m) => {
+    const chosen = !blank && pay.method === m;
+    return { on: chosen, label: `${WORDS[m][lang]}${chosen && m === "OTHER" && pay.method_other ? `${s.colon(lang)} ${pay.method_other}` : ""}` };
+  });
+  const terms = pay.terms_days !== null && pay.terms_days !== undefined && pay.terms_days !== "" ? `${pay.terms_days} ${w("days")}` : "";
+  const oneBank = on("payment.bic") && on("payment.bank_name") && !(own && own.labels && (own.labels["payment.bic"] || own.labels["payment.bank_name"]));
+  const payment = [
+    on("payment.method") ? [name("payment.method", w("method")), "", { span: 4, choices: methods }] : null,
     // Blank, the line is for a number of days, as on the paper sheet ("____ Tage").
     !on("payment.terms_days") ? null
-      : blank ? [as(name("payment.terms_days", w("terms"))), `<div class="muted" style="height:7mm;display:flex;align-items:flex-end;justify-content:flex-end">${k.esc(w("days"))}</div>`, { html: true }] : [as(name("payment.terms_days", w("terms"))), termsValue],
-    field("payment.iban", w("iban"), pay.iban_display),
-    ...bankRow,
-    ...questionRows(d, lang, blank, "payment"),
-  ].filter(Boolean);
-  const s3 = on("payment.method") || s3Rows.length ? k.section(heading("s3"), [
-    on("payment.method") ? `<div class="box">${methodHtml(d, lang, blank)}</div>` : "",
-    s3Rows.length ? k.factsGrid(s3Rows, { language: "en" }) : "",
-    note,
-  ].join(""), cfg) : "";
+      : blank ? [name("payment.terms_days", w("terms")), w("days"), { write: PEN.line }] : [name("payment.terms_days", w("terms")), terms, { keep: true }],
+    field("payment.iban", w("iban"), pay.iban_display, 2),
+    ...(oneBank
+      ? [cell(w("bic"), [pay.bic, pay.bank_name].filter(Boolean).join(", "), 1)]
+      : [field("payment.bic", w("bicAlone"), pay.bic), field("payment.bank_name", w("bankAlone"), pay.bank_name)]),
+    ...questionCells(d, lang, blank, "payment"),
+  ];
+  const s3 = any(payment) ? s.facts(payment, { label: heading("s3"), note: on("payment.terms_days") ? d.payment_note : null }) : null;
 
-  const extras = !blank && ((Array.isArray(d.services) && d.services.length) || d.notes)
-    ? k.section(as(w("extras")), k.factsGrid([
-      on("services") ? [as(name("services", w("services"))), (d.services || []).join(", ")] : null,
-      d.notes ? [as(name("notes", w("notes"))), d.notes] : null,
-    ], { language: "en" }), cfg)
-    : "";
+  const extras = blank ? null : s.facts([
+    on("services") ? [name("services", w("services")), (d.services || []).join(", "), { span: 4 }] : null,
+    [name("notes", w("notes")), d.notes, { span: 4 }],
+  ], { label: w("extras") });
 
-  const papers = documentsHtml(d, lang, blank);
-  const s4Rows = questionRows(d, lang, blank, "documents");
-  const s4 = papers || s4Rows.length
-    ? k.section(heading("s4"), [papers ? `<div class="box">${papers}</div>` : "", s4Rows.length ? k.factsGrid(s4Rows, { language: "en" }) : ""].join(""), cfg)
-    : "";
+  const papers = paperTicks(d, lang, blank);
+  const paperQuestions = questionCells(d, lang, blank, "documents");
+  const s4 = papers.length ? s.ticks(heading("s4"), papers, { cols: 2, open: blank }) : null;
+  const s4More = any(paperQuestions) ? s.facts(paperQuestions, { label: s4 ? null : heading("s4") }) : null;
 
-  const ticks = [
-    `<div class="clause">${k.tick(!blank)}<span class="tx">${k.esc(w("accuracy"))}</span></div>`,
-    `<div class="clause">${k.tick(!blank)}<span class="tx">${k.esc(w("acceptTerms"))}${d.terms_url ? ` <span class="muted">${k.esc(d.terms_url)}</span>` : ""}</span></div>`,
-    `<div class="clause">${k.tick(!blank)}<span class="tx">${k.esc(w("privacy"))}</span></div>`,
-  ].join("");
-  const declaration = d.declaration ? `<p>${k.esc(d.declaration)}</p>` : "";
-  const placeDate = blank ? "" : [d.place, k.dateFmt(d.signed_on || d.date)].filter(Boolean).join(", ");
-  const nameRole = blank ? "" : [sig.name, sig.role].filter(Boolean).join(", ");
-  const s5 = k.section(heading("s5"), [
-    `<div class="box">${declaration}${ticks}</div>`,
-    k.factsGrid([
-      row(w("placeDate"), blank, placeDate),
-      row(w("nameRole"), blank, nameRole),
-    ], { language: "en" }),
-  ].join(""), cfg);
-
-  /* The signature and the stamp, side by side, as on the paper form. Signed,
-   * the seal fills the first box; until then both are ruled, empty wells, so a
-   * printed blank and an unsigned preview show where each goes. */
-  const stampBox = on("stamp") || d.stamp_image;
-  const sigBox = seals.length
-    ? k.signStrip(seals.map((s) => ({ title: as(w("signature")), html: k.sealBlock({ ...s, reason: null }, cfg, { titled: true }) })), cfg)
-    : `<div class="sig"><div class="b"><div class="ln">${k.esc(w("signature").toUpperCase())}</div></div>`
-      + (stampBox ? `<div class="b">${d.stamp_image ? `<img src="${k.esc(d.stamp_image)}" alt="" style="max-height:24mm;max-width:60mm">` : ""}<div class="ln">${k.esc(w("stamp").toUpperCase())}</div></div>` : "") + "</div>";
-  const stampAfterSeal = seals.length && d.stamp_image
-    ? `<div class="sig"><div class="b"><img src="${k.esc(d.stamp_image)}" alt="" style="max-height:24mm;max-width:60mm"><div class="ln">${k.esc(w("stamp").toUpperCase())}</div></div></div>`
-    : "";
-
-  const closing = `<p class="muted">${k.esc(blank ? w("returnLine") : seals.length ? w("signedLine") : "")}</p>`;
-
-  const html = [
-    k.standardHead(entity, cfg, { title: as(title), number: blank ? "" : d.number, meta }),
-    // A section is not cut in two at a page's foot (QA 18/12/2026: the papers
-    // list began on page 1 and ended on page 2); the next page takes it whole.
-    intro, s1, ...[s2, s3, extras, s4].map((x) => (x ? `<div style="break-inside:avoid;page-break-inside:avoid">${x}</div>` : "")),
-    // The declaration and the boxes it is signed in stay on one sheet: a
-    // heading at the foot of page 1 and its signature on page 2 is the page
-    // that gets separated from the rest.
-    `<div style="break-inside:avoid;page-break-inside:avoid">${s5}${sigBox}${stampAfterSeal}${closing}</div>`,
-    // One QR per page (§3.12a): the seal carries it once the applicant signs.
-    k.standardFoot(entity, cfg, seals.length ? null : verify, { provenance: title }),
-  ].join("");
-  return k.shell(`${title} ${blank ? "" : d.number || ""}`.trim(), html, cfg);
+  const agree = (text, link = "") => ({ html: `${k.tick(!blank)}${k.esc(text)}${link ? ` <span class="muted">${k.esc(link)}</span>` : ""}` });
+  const stamp = d.stamp_image || on("stamp");
+  const reserve = blank ? PEN.sign : null;
+  return s.print({
+    title: TITLE[lang],
+    number: blank ? "" : d.number,
+    docTitle: `${TITLE[lang]} ${blank ? "" : d.number || ""}`.trim(),
+    blocks: [
+      blank ? s.text(null, [{ html: `${k.esc(w("intro"))}${d.link ? ` ${k.esc(w("online"))} <b>${k.esc(d.link)}</b>` : ""}` }])
+        : s.facts([[w("date"), k.dateFmt(d.date)], [w("revision"), d.revision > 1 ? String(d.revision) : null]]),
+      s1, s2, s3, extras, s4, s4More,
+      s.text(heading("s5"), [
+        { text: d.declaration },
+        agree(w("accuracy")),
+        agree(w("acceptTerms"), d.terms_url),
+        agree(w("privacy")),
+      ]),
+      s.facts([
+        cell(w("placeDate"), [d.place, k.dateFmt(d.signed_on || d.date)].filter(Boolean).join(", "), 2),
+        cell(w("nameRole"), [sig.name, sig.role].filter(Boolean).join(", "), 2),
+      ]),
+      /* The signature and the stamp, side by side, as on the paper form. Signed,
+       * the seal fills the first box; until then both are empty, so a printed
+       * blank and an unsigned preview show where each goes. */
+      s.sign([
+        { title: w("signature"), seals: seals.map((x) => ({ ...x, reason: null })), hint: seals.length ? w("signedLine") : null, reserve },
+        stamp ? { title: w("stamp"), image: d.stamp_image || null, reserve } : null,
+      ]),
+    ],
+    foot: { verify, signed: seals.length > 0 },
+    words: { page: w("page"), verifyAt: w("verifyAt") },
+  }, cfg, entity);
 }
 
 const sampleData = {
-  number: "AO-2026-0001", revision: 1, language: "en", date: "2026-12-18", supplier: "Smart Logistics & Services UG",
+  number: "AO-2026-0001", revision: 1, language: "en", date: "2026-12-18", supplier: COMPANY,
   company: {
-    legal_name: "Acme Transports SAS", trade_name: "Acme", legal_form: "SAS", country: "FR", country_name: "France",
+    legal_name: "Exemple Transports SAS", trade_name: "Exemple", legal_form: "SAS", country: "FR", country_name: "France",
     address: "12 rue du Port, 13002 Marseille, France", register: "12345678900012", register_authority: "RCS Marseille",
-    tax: "FR12345678901", website: "www.acme.fr", phone: "+33 4 91 00 00 00", email: "contact@acme.fr",
+    tax: "FR12345678901", website: "www.example.com", phone: "+33 4 91 00 00 00", email: "contact@example.com",
     representative: "Claire Martin, Présidente",
   },
   labels: { register: "SIREN or SIRET number", register_authority: "RCS or RNE, and city", tax: "Intra-community VAT number" },
   billing_address: "SAME",
   delivery_address: "Quai 4, 13002 Marseille, France",
-  invoice_email: "factures@acme.fr",
-  accounting: "Paul Petit, +33 4 91 00 00 01, paul@acme.fr",
-  operations: "Lina Roy, lina@acme.fr",
+  invoice_email: "factures@example.com",
+  accounting: "Paul Petit, +33 4 91 00 00 01, paul@example.com",
+  operations: "Lina Roy, lina@example.com",
   services: ["Sea freight", "Customs clearance"],
   notes: "",
-  payment: { method: "TRANSFER", method_other: "", terms_days: 30, iban_display: "FR76 •••• •••• 0189", bic: "BNPAFRPPXXX", bank_name: "BNP Paribas" },
+  payment: { method: "TRANSFER", method_other: "", terms_days: 30, iban_display: "FR76 •••• •••• 0189", bic: "EXMPFRPPXXX", bank_name: "Banque Exemple" },
   payment_note: "Payment terms are agreed after our credit review. For established partners, we are also open to discussing arrangements that support your operations. Any arrangement is confirmed in writing.",
-  signatory: { name: "Claire Martin", role: "Présidente", email: "claire@acme.fr", legal_representative: true },
+  signatory: { name: "Claire Martin", role: "Présidente", email: "claire@example.com", legal_representative: true },
   place: "Marseille", signed_on: "2026-12-18",
   declaration: "The signatory confirms that the information provided is accurate, declares that they are acting as a business for VAT purposes, and accepts the supplier's General Terms and Conditions.",
   documents: [{ kind: "REGISTER_EXTRACT", name: "kbis.pdf" }, { kind: "REPRESENTATIVE_ID", name: "id.pdf" }],

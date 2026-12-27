@@ -181,6 +181,10 @@ function matcherFor(base) {
   const re = new RegExp(
     `^${escapeRe(norm)}(\\/|$)` +
       "|^\\/portal(\\/|$)" +
+      // The signing page (SIG-04): the person who signs has no account, so the
+      // staff app, with its sign-in screen and its saved copy of itself, never
+      // answers this path.
+      "|^\\/sign(\\/|$)" +
       "|^\\/public-assets\\/" +
       // `public` is in the legacy group whatever the base is, and permanently:
       // it was the original prefix, so a tenant who renames to /site must not
@@ -228,6 +232,15 @@ function verifyPortalPath(code) {
   return code ? `/v/${encodeURIComponent(code)}` : "/verify";
 }
 
+/**
+ * The signing page. As the portal's paths above: a link already sent opens on
+ * the company's website when it has one, and on this host otherwise, where the
+ * website app answers it (`matcherFor`). Built from the matched token, for
+ * `verifyPortalPath`'s reason.
+ */
+const SIGN_PATHS = ["/sign/:token"];
+const signPagePath = (token) => `/sign/${encodeURIComponent(token)}`;
+
 module.exports = {
   DEFAULT_BASE,
   ROOT_BASE,
@@ -240,4 +253,6 @@ module.exports = {
   matcherFor,
   VERIFY_PATHS,
   verifyPortalPath,
+  SIGN_PATHS,
+  signPagePath,
 };

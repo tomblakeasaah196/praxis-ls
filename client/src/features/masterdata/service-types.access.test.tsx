@@ -3,14 +3,14 @@
  * its route checks (rule seven, FRONTEND_GUIDE 3.19).
  *
  * THE GAP. A role that could read service types was shown New service type, Edit,
- * Archive, Publish a template, Scheduling policy, the Core ticks, Remove, the
+ * Archive, the stages, Scheduling policy, the Core ticks, Remove, the
  * detail-form buttons, Publish register and the website tab's Save, and was
  * refused only when it pressed one.
  *
  * Each button follows the route behind it, and they are not all one key:
  *   service types, dictionary lines, field sets            MOD-79  create/edit/delete
  *   the Website tab (the website's own permission)         MOD-80  edit
- *   milestone templates, stage rename, assumptions         MOD-31  create/edit
+ *   the milestones of a service, assumptions               MOD-31  create/edit
  *   the scheduling policy (a Settings value)               MOD-70  edit
  *
  * A reader still sees every value; only the way to change it is not drawn, and
@@ -18,7 +18,7 @@
  */
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import {
@@ -151,6 +151,8 @@ const DOSSIER_360 = {
 };
 
 const ROUTES = {
+  "/milestones/templates": DOSSIER_360.templates.map((t) => ({ ...t, service_type_id: ST_ID })),
+  "/milestones/system-default": [],
   "/service-types": [DOSSIER_360.service_type],
   [`/service-types/${ST_ID}/360`]: DOSSIER_360,
   // A failure here would hide the Website tab; the tab is not opened.
@@ -193,7 +195,6 @@ function mountDossier(actions: Record<string, string[]>, tab: string) {
       <ServiceTypeDossier
         serviceTypeId={ST_ID}
         onEdit={() => {}}
-        onPublishTemplate={() => {}}
         onEditPolicy={() => {}}
       />,
     ),
@@ -310,69 +311,58 @@ describe("Service type dossier · Overview", () => {
 });
 
 describe("Service type dossier · Milestones", () => {
-  it("draws no Publish, no Scheduling policy and no stage rename for a reader", async () => {
+  it("shows a reader the stages, and neither a way to change them nor the policy", async () => {
     mountDossier(READER, "Milestones");
-    await screen.findByText(/Version 1/);
-    expect(button(/Publish new version/i)).not.toBeInTheDocument();
+    expect(await screen.findByText("Booking")).toBeInTheDocument();
+    expect(button("Edit Booking")).not.toBeInTheDocument();
+    expect(button("More for Booking")).not.toBeInTheDocument();
     expect(button(/Scheduling policy/i)).not.toBeInTheDocument();
-    expect(button(/BOOKING French label/i)).not.toBeInTheDocument();
-    expect(button(/BOOKING English label/i)).not.toBeInTheDocument();
-    // The stage itself is still on the page.
-    expect(screen.getByText("Réservation")).toBeInTheDocument();
   });
 
-  it("draws all three for a role holding MOD-31 create and edit and MOD-70 edit", async () => {
+  it("draws them for a role holding MOD-31 create and MOD-70 edit", async () => {
     mountDossier(EDITOR, "Milestones");
-    expect(await screen.findByRole("button", { name: /Publish new version/i })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Edit Booking" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "More for Booking" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Scheduling policy/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /BOOKING French label/i })).toBeInTheDocument();
   });
 
-  it("asks MOD-70 for the policy and MOD-31 for the template, not MOD-79", async () => {
+  it("asks MOD-70 for the policy and MOD-31 for the stages, not MOD-79", async () => {
     mountDossier(
       { ...READER, "MOD-79": ["view", "create", "edit", "delete"], "MOD-70": ["view", "edit"] },
       "Milestones",
     );
-    await screen.findByText(/Version 1/);
+    await screen.findByText("Booking");
     expect(screen.getByRole("button", { name: /Scheduling policy/i })).toBeInTheDocument();
-    expect(button(/Publish new version/i)).not.toBeInTheDocument();
+    expect(button("Edit Booking")).not.toBeInTheDocument();
   });
 
-  it("offers Publish first template on the banner only to a role that can create a template", async () => {
-    const noTemplate = {
+  it("offers no Milestones tab to a role that cannot read them", async () => {
+    const { "MOD-31": _milestones, ...without } = READER;
+    mountDossier(without, "Milestones");
+    await screen.findByRole("heading", { name: "Sea freight" });
+    expect(button(/^Overview$/)).toBeInTheDocument();
+    expect(button(/^Milestones$/)).not.toBeInTheDocument();
+    expect(button(/^Assumptions$/)).not.toBeInTheDocument();
+  });
+
+  it("says when a service has none, and leads only a role that may add them to the list", async () => {
+    const none = {
       ...DOSSIER_360,
       readiness: { ...DOSSIER_360.readiness, has_active_template: false },
       templates: [],
     };
-    const routes = { ...ROUTES, [`/service-types/${ST_ID}/360`]: noTemplate };
-    const { unmount } = renderScreen(
-      shell(
-        READER,
-        <ServiceTypeDossier
-          serviceTypeId={ST_ID}
-          onEdit={() => {}}
-          onPublishTemplate={() => {}}
-          onEditPolicy={() => {}}
-        />,
-      ),
-      { routes, path: "/?tab=Overview" },
+    const routes = { ...ROUTES, [`/service-types/${ST_ID}/360`]: none, "/milestones/templates": [] };
+    const page = (
+      <ServiceTypeDossier serviceTypeId={ST_ID} onEdit={() => {}} onEditPolicy={() => {}} />
     );
-    await screen.findByText(/No milestone template/i);
-    expect(button(/Publish first template/i)).not.toBeInTheDocument();
+    const { unmount } = renderScreen(shell(READER, page), { routes, path: "/?tab=Overview" });
+    await screen.findByText("New files of this service open without milestones.");
+    expect(button("Add the Stages")).not.toBeInTheDocument();
     unmount();
-    renderScreen(
-      shell(
-        EDITOR,
-        <ServiceTypeDossier
-          serviceTypeId={ST_ID}
-          onEdit={() => {}}
-          onPublishTemplate={() => {}}
-          onEditPolicy={() => {}}
-        />,
-      ),
-      { routes, path: "/?tab=Overview" },
-    );
-    expect(await screen.findByRole("button", { name: /Publish first template/i })).toBeInTheDocument();
+    renderScreen(shell(EDITOR, page), { routes, path: "/?tab=Overview" });
+    await userEvent.click(await screen.findByRole("button", { name: "Add the Stages" }));
+    expect(await screen.findByText("No stages yet")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add a Stage" })).toBeInTheDocument();
   });
 });
 
@@ -383,6 +373,18 @@ describe("Service type dossier · Dictionary", () => {
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     expect(button(/Remove THC/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Add a line to this service/i)).not.toBeInTheDocument();
+  });
+
+  it("says a default price in its own currency, once", async () => {
+    const [thc] = DOSSIER_360.dictionary_items;
+    const euros = { ...DOSSIER_360, dictionary_items: [thc, { ...thc, dictionary_item_id: "di-2", code: "AIR", default_price: 86.2, currency: "EUR" }] };
+    renderScreen(
+      shell(READER, <ServiceTypeDossier serviceTypeId={ST_ID} onEdit={() => {}} onEditPolicy={() => {}} />),
+      { routes: { ...ROUTES, [`/service-types/${ST_ID}/360`]: euros }, path: "/?tab=Dictionary" },
+    );
+    const cells = async (code: string) => within((await screen.findByText(code)).closest("tr") as HTMLElement).getAllByRole("cell").map((c) => c.textContent);
+    expect((await cells("THC")).slice(-3, -1)).toEqual(["1,000", "XAF"]);
+    expect((await cells("AIR")).slice(-3, -1)).toEqual(["86.20", "EUR"]);
   });
 
   it("keeps all three for an editor", async () => {
@@ -491,7 +493,6 @@ describe("Service type dossier · Website", () => {
         <ServiceTypeDossier
           serviceTypeId={ST_ID}
           onEdit={() => {}}
-          onPublishTemplate={() => {}}
           onEditPolicy={() => {}}
         />,
       ),
@@ -513,7 +514,6 @@ describe("Service type dossier · Website", () => {
         <ServiceTypeDossier
           serviceTypeId={ST_ID}
           onEdit={() => {}}
-          onPublishTemplate={() => {}}
           onEditPolicy={() => {}}
         />,
       ),
@@ -532,7 +532,6 @@ describe("Service type dossier · Website", () => {
         <ServiceTypeDossier
           serviceTypeId={ST_ID}
           onEdit={() => {}}
-          onPublishTemplate={() => {}}
           onEditPolicy={() => {}}
         />,
       ),
@@ -552,7 +551,6 @@ describe("Service type dossier · Website", () => {
         <ServiceTypeDossier
           serviceTypeId={ST_ID}
           onEdit={() => {}}
-          onPublishTemplate={() => {}}
           onEditPolicy={() => {}}
         />,
       ),
@@ -596,7 +594,7 @@ describe("In TEST · service types are changed on LIVE only", () => {
     expect(screen.queryByText(/are changed in Live/i)).not.toBeInTheDocument();
   });
 
-  it("shows the name, the form, the containers, the chain and the register, and none can be changed", async () => {
+  it("shows the name, the form, the containers, the stages and the register, and none can be changed", async () => {
     mountDossier(EDITOR, "Overview");
     await screen.findByRole("heading", { name: "Sea freight" });
     expect(button(/Service name/i)).not.toBeInTheDocument();
@@ -612,9 +610,9 @@ describe("In TEST · service types are changed on LIVE only", () => {
     cleanup();
 
     mountDossier(EDITOR, "Milestones");
-    await screen.findByText("Réservation");
-    expect(button(/Publish new version/i)).not.toBeInTheDocument();
-    expect(button(/BOOKING French label/i)).not.toBeInTheDocument();
+    await screen.findByText("Booking");
+    expect(button("Edit Booking")).not.toBeInTheDocument();
+    expect(button("More for Booking")).not.toBeInTheDocument();
     cleanup();
 
     mountDossier(EDITOR, "Assumptions");

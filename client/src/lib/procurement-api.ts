@@ -84,6 +84,8 @@ export type PurchaseOrder = {
   entity_id?: string | null;
   expense_category?: string | null;
   total_ttc?: number | null;
+  /** On the list: the total in francs at the rate of the order's day. Null when its currency has none. */
+  total_ttc_xaf?: number | null;
   total_ht?: number | null;
   total_vat?: number | null;
   net_payable?: number | null;
@@ -277,6 +279,8 @@ export type SupplierInvoice = {
   amount_paid?: number | null;
   /** What is left to pay the supplier once posted: the total less the tax withheld and what was paid. */
   owed?: number | string | null;
+  /** The same in francs, at the rate it was booked at: for whatever adds several up. */
+  owed_xaf?: number | string | null;
   status: string;
   /** The date on the bill. Empty on one entered before it was asked. */
   invoice_date?: string | null;

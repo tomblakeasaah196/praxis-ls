@@ -47,6 +47,24 @@ function app(query) {
 }
 
 describe("GET /smartcomm/calls/company-settings", () => {
+  test("reads what real calls use, whichever mode is on screen", async () => {
+    const live = jest.fn(async () => ({ rows: [{ key: "call_recording", value: { enabled: true } }] }));
+    const test = jest.fn(async () => ({ rows: [{ key: "call_recording", value: { enabled: false } }] }));
+    const a = express();
+    a.use((req, _res, next) => {
+      req.tenant = { slug: "acme" };
+      req.env = "sandbox";
+      req.tenantDb = (fn) => fn({ query: test });
+      req.identityDb = (fn) => fn({ query: live });
+      next();
+    });
+    a.use("/smartcomm", router);
+    a.use(errorHandler);
+    const res = await request(a).get("/smartcomm/calls/company-settings");
+    expect(res.body.data.call_recording).toEqual({ enabled: true });
+    expect(test).not.toHaveBeenCalled();
+  });
+
   test("returns the three stored values, gated on Calls view and nothing from Settings", async () => {
     const query = jest.fn(async () => ({ rows: [
       { key: "call_recording", value: { enabled: true, retention_days: 14 } },
@@ -58,6 +76,7 @@ describe("GET /smartcomm/calls/company-settings", () => {
       req.tenant = { slug: "acme" };
       req.env = "live";
       req.tenantDb = (fn) => fn({ query });
+      req.identityDb = req.tenantDb;
       next();
     });
     a.use((req, res, next) => {

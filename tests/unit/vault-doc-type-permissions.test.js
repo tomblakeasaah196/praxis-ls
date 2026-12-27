@@ -71,6 +71,33 @@ describe("vault doc types — master-data scans", () => {
     expect(isDocType("PAYSLIP")).toBe(true);
   });
 
+  /**
+   * Papers the app prints, found missing one at a time until every template was
+   * asked: the ten reports could not be filed at all, and the View button of a
+   * work order, a trip sheet, a warehouse receipt and a count sheet asked the
+   * storekeeper for the SETTINGS right.
+   */
+  it.each([
+    ["GRN", "MOD-33"], ["CYCLE_COUNT_SHEET", "MOD-38"], ["WORK_ORDER", "MOD-41"], ["TRIP_SHEET", "MOD-42"],
+    ["DUNNING_LETTER", "MOD-52"], ["VAT_RETURN", "MOD-07"], ["ORG_CHART", "MOD-02"], ["trial_balance", "MOD-63"],
+  ])("%s is read by whoever may read its own screen (%s)", (docType, moduleKey) => {
+    expect(moduleKeyForDocType(docType)).toBe(moduleKey);
+  });
+
+  it("every paper with a template is registered, and none is left to Settings", () => {
+    const { TEMPLATES } = require("../../src/services/documents/templates/registry");
+    const forgotten = Object.keys(TEMPLATES).filter((docType) => !isDocType(docType) || moduleKeyForDocType(docType) === "MOD-70");
+    expect(forgotten).toEqual([]);
+  });
+
+  it("every type has its name in French, as the vault writes it", () => {
+    const { DOC_TYPES } = require("../../src/modules/vault/document_vault/document_vault.types");
+    const { titled } = require("../../src/modules/vault/document_vault/document_vault.library");
+    const { readDictionary, frenchOf } = require("../../scripts/french/dictionary");
+    const french = frenchOf(readDictionary());
+    expect(Object.values(DOC_TYPES).map((t) => titled(t.label)).filter((name) => !french.has(name))).toEqual([]);
+  });
+
   it("still falls back to Settings for anything unregistered", () => {
     // A party document TYPE code (the master-data registry) is not a vault doc
     // type — passing one through would land on this branch, which is the

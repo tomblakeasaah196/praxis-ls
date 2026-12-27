@@ -148,7 +148,7 @@ async function findDossier(client, reference) {
   const key = lookupKey(reference);
   const { rows } = await client.query(
     `SELECT d.dossier_id, d.ref, d.status, d.pol, d.pod, d.place_receipt,
-            d.place_delivery, d.details_json,
+            d.place_delivery, d.details_json, d.promised_delivery_date,
             st.key AS service_key,
             st.name_fr AS service_name_fr,
             st.name_en AS service_name_en
@@ -173,7 +173,7 @@ async function get(client, reference) {
 
   const { rows: milestones } = await client.query(
     `SELECT code, label, label_en, status AS internal_status,
-            planned_due AS due_date, completed_at,
+            is_target_lock AS is_delivery, completed_at,
             public_location, public_stage_reference, public_progress_note
        FROM milestone_instance
       WHERE dossier_id = $1 AND is_client_visible
@@ -188,6 +188,9 @@ async function get(client, reference) {
   const closed = isTerminal(dossier.status);
   const effectiveCurrentIndex = currentIndex < 0 ? milestones.length - 1 : closed ? -1 : currentIndex;
   const labels = routeLabels(dossier);
+  // The one date to come a visitor reads is the delivery date somebody entered on
+  // the file. What the app works out for a stage is never told as a promise.
+  const promised = (row) => (row.is_delivery && !closed && internalStatus(row) !== "DONE" && dossier.promised_delivery_date) || null;
   const publicMilestones = milestones.map((row, index) => ({
     code: row.code,
     label: row.label_en || row.label,
@@ -197,7 +200,8 @@ async function get(client, reference) {
       : index === effectiveCurrentIndex ? "CURRENT" : "UPCOMING",
     is_complete: internalStatus(row) === "DONE",
     is_current: index === effectiveCurrentIndex,
-    due_date: (closed && internalStatus(row) !== "DONE" ? null : row.due_date) || null,
+    is_delivery: row.is_delivery === true,
+    due_date: promised(row),
     completed_at: row.completed_at || null,
     location: row.public_location || null,
     stage_reference: row.public_stage_reference || null,
@@ -219,6 +223,7 @@ async function get(client, reference) {
       public_state: current.public_state,
       is_complete: current.is_complete,
       is_current: current.is_current,
+      is_delivery: current.is_delivery,
       due_date: current.due_date,
       completed_at: current.completed_at,
       location: current.location,

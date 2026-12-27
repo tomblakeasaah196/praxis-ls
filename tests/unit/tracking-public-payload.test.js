@@ -45,7 +45,7 @@ const stage = (over = {}) => ({
   label: "Arrival",
   label_en: "Arrival",
   internal_status: "DONE",
-  due_date: null,
+  is_delivery: false,
   completed_at: "2026-03-01T10:00:00.000Z",
   public_location: null,
   public_stage_reference: null,
@@ -149,8 +149,8 @@ describe("serviceType", () => {
 });
 
 describe("a closed file (15758)", () => {
-  const LEFT = [stage(), stage({ code: "DELIVERY", internal_status: "PENDING", completed_at: null, due_date: "2026-04-01" })];
-  const answer = (status) => get(clientFor([dossier({ status })], LEFT), "SL7Z3K9QW2M4XBSM");
+  const LEFT = [stage(), stage({ code: "DELIVERY", internal_status: "PENDING", completed_at: null, is_delivery: true })];
+  const answer = (status) => get(clientFor([dossier({ status, promised_delivery_date: "2026-04-01" })], LEFT), "SL7Z3K9QW2M4XBSM");
 
   it("says it is completed, and promises no date for a step that was left open", async () => {
     const out = await answer("COMPLETED");
@@ -166,6 +166,24 @@ describe("a closed file (15758)", () => {
   it("changes nothing while the file is worked on", async () => {
     const out = await answer("IN_PROGRESS");
     expect(out).toMatchObject({ computed_status: "IN_PROGRESS", current_stage: { code: "DELIVERY", due_date: "2026-04-01" } });
+  });
+});
+
+describe("the date to come (owner, 26/12/2026: no date until somebody enters one)", () => {
+  const LEFT = [stage({ internal_status: "IN_PROGRESS", completed_at: null }), stage({ code: "DELIVERY", internal_status: "PENDING", completed_at: null, is_delivery: true })];
+  const read = async (promised) => {
+    const db = clientFor([dossier({ status: "IN_PROGRESS", promised_delivery_date: promised })], LEFT);
+    const out = await get(db, "SL7Z3K9QW2M4XBSM");
+    return { days: out.milestones.map((m) => m.due_date), sql: db.query.mock.calls[1][0] };
+  };
+
+  it("is on the delivery alone, and only once the file has one", async () => {
+    expect((await read("2026-04-01")).days).toEqual([null, "2026-04-01"]);
+    expect((await read(null)).days).toEqual([null, null]);
+  });
+
+  it("is never one the app worked out: the page does not even read them", async () => {
+    expect((await read(null)).sql).not.toMatch(/planned_due|forecast_due|baseline_due/);
   });
 });
 

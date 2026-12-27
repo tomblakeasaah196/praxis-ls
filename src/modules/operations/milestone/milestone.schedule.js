@@ -67,6 +67,7 @@
 "use strict";
 
 const cal = require("./milestone.calendar");
+const returns = require("./milestone.returns");
 
 const HEALTH = {
   OK: "OK",
@@ -95,6 +96,8 @@ const DEFAULT_POLICY = {
   earlyCompletion: "HOLD",          // PULL_ALWAYS: a stage's date follows work that runs early
   onFloorReached: "HOLD_AND_ALERT", // AUTO_RELEASE: a promised date that has passed moves with the work
   dueHours: 19,                   // inside this much working time → DUE
+  emptyReturnDays: 1,             // an empty container nobody typed days for, after a delivery in the country
+  emptyReminders: [2, 1, 0],      // days before the last free day on which somebody is told
 };
 
 const isDone = (s) => s.status === "DONE";
@@ -181,20 +184,30 @@ function healthReader(now, policy) {
     if (isBlocked(stage)) return HEALTH.BLOCKED;
     if (missed) return HEALTH.BREACH;
     if (!due) return HEALTH.OK;
-    if (over && (!waits || stage.isTargetLock)) return HEALTH.DELAYED;
+    // The shipping line charges from that day on, whatever else is late.
+    if (over && (!waits || stage.isTargetLock || stage.wayBack)) return HEALTH.DELAYED;
     if (waits) return HEALTH.AT_RISK;
     return cal.workingHoursBetween(spec, now, due) <= policy.dueHours ? HEALTH.DUE : HEALTH.OK;
   };
 }
 
+/** The stage with the day its container is due back as its own, or null when it has none.
+ *  A day the app works out is never before the work listed ahead of it (`after`); the
+ *  shipping line's is what it is. */
+function onItsDay(spec, s, { after = null, ...known }) {
+  const due = returns.dueBack(spec, s.wayBack, known);
+  const day = due && after && after > due && !returns.lastFreeDay(s.wayBack) ? endOfDay(spec, after) : due;
+  return day && { ...s, plannedDue: day, manualDueOverride: day };
+}
+
 /** Open stages whose dates stand as they are: nothing says how to move them. */
 function standing(stages, segment, now, policy) {
   const healthOf = healthReader(now, policy);
-  return stages.map((s) => ({
+  return stages.map((s) => (s.wayBack && s.wayBack.days !== null && onItsDay(policy.calendar, s, { now })) || s).map((s) => ({
     key: s.key, code: s.code, segment,
     baselineDue: s.baselineDue || null,
     plannedDue: s.plannedDue || null,
-    forecastDue: s.forecastDue || s.plannedDue || null,
+    forecastDue: s.manualDueOverride || s.forecastDue || s.plannedDue || null,
     health: healthOf(s, asDate(s.plannedDue) || asDate(s.baselineDue)),
     outcome: OUTCOME.NO_CHANGE,
   }));
@@ -206,7 +219,9 @@ function standing(stages, segment, now, policy) {
  * @param {Object}   input
  * @param {Array}    input.stages    ordered; each { key, seq, code, weight,
  *   offsetDays, ownerTier, isAnchor, isTargetLock, segment, cadence, status,
- *   completedAt, baselineDue, plannedDue, forecastDue, manualDueOverride }
+ *   completedAt, baselineDue, plannedDue, forecastDue, manualDueOverride, wayBack }.
+ *   `wayBack` is an empty container coming back (milestone.returns): it takes no share
+ *   of the time, it is due on the day the shipping line gives
  * @param {Date}     input.now
  * @param {Date}     input.openedAt  fallback anchor (the moment the file opened)
  * @param {Date}     [input.targetDate]  promised → eta, resolved by the caller.
@@ -371,15 +386,32 @@ function computeSchedule({ stages = [], now, openedAt, targetDate = null, usual 
     let cursor = cal.nextOpen(spec, start);
     let hoursSoFar = 0;
     let minutesPlaced = 0;
-    for (const s of open) {
-      hoursSoFar += hours.get(s.key);
-      const minutes = Math.round(hoursSoFar * 60);
-      if (minutes > minutesPlaced) cursor = cal.addWorkingHours(spec, cursor, (minutes - minutesPlaced) / 60);
-      minutesPlaced = minutes;
+    let leaves = null;
+    let arrives = lock && isDone(lock) ? asDate(lock.completedAt) : null;
+    let waiting = false;
+    for (const stage of open) {
+      let s = stage;
+      if (s.wayBack) {
+        s = onItsDay(spec, s, { leaves, arrives: arrives || (lock ? null : cursor), after: cursor, now: nowAt });
+        if (s && s.plannedDue > cursor) cursor = s.plannedDue;
+      } else {
+        hoursSoFar += hours.get(s.key);
+        const minutes = Math.round(hoursSoFar * 60);
+        if (minutes > minutesPlaced) cursor = cal.addWorkingHours(spec, cursor, (minutes - minutesPlaced) / 60);
+        minutesPlaced = minutes;
+      }
+      // Nobody can say when the container is back, so nothing that waits for it has a day either.
+      waiting = waiting || !s;
+      if (waiting) {
+        results.push(undated(stage, segment));
+        continue;
+      }
       // The plan ends on the delivery's own day, even one nobody works, and what
       // comes before it is never after it.
       const fits = ahead.includes(s) && !over && (s === lock || cursor > target) ? target : cursor;
       const forecast = asDate(s.manualDueOverride) || fits;
+      if (returns.isExit(s)) leaves = forecast;
+      if (s === lock) arrives = forecast;
 
       const own = asDate(s.plannedDue);
       let planned = own;

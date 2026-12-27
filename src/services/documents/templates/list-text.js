@@ -114,4 +114,22 @@ function listHtml(text, { cls = "" } = {}) {
   return out.join("");
 }
 
-module.exports = { listHtml, readLine };
+const BLOCK = /<div class="val block"([^>]*)>([\s\S]*?)<\/div>|<p>([\s\S]*?)<\/p>|<(ul|ol)>([\s\S]*?)<\/\4>/g;
+
+/**
+ * Text already made into HTML (hr_contract/library/markdown.js), as the parts a
+ * page may stop between: each paragraph, and each item of a list under its own
+ * bullet or number. A list a contract editor can click on keeps its mark on
+ * every item. Anything else is one part, as it stands.
+ */
+function htmlParts(html) {
+  const found = [...String(html || "").matchAll(BLOCK)];
+  if (!found.length) return String(html || "").trim() ? [html] : [];
+  return found.flatMap(([, mark, block, paragraph, list, items]) => {
+    if (block !== undefined) return htmlParts(block).map((part) => `<div class="val block"${mark}>${part}</div>`);
+    if (paragraph !== undefined) return [paragraph];
+    return [...items.matchAll(/<li>([\s\S]*?)<\/li>/g)].map(([, item], i) => `<${list} class="q-p"${list === "ol" && i ? ` start="${i + 1}"` : ""}><li>${item}</li></${list}>`);
+  });
+}
+
+module.exports = { listHtml, readLine, htmlParts };

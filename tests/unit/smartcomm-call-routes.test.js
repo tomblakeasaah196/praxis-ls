@@ -201,6 +201,51 @@ describe("PR-6 routes", () => {
     spy.mockRestore();
   });
 
+  test("GET /calls/processing names the companies to a settings admin only", async () => {
+    const rbac = require("../../src/middleware/rbac");
+    const before = rbac.readPermissions;
+    const spy = jest.spyOn(calls, "processingDisclosure").mockResolvedValue({});
+    rbac.readPermissions = jest.fn(async () => [false]);
+    await request(app()).get("/calls/processing");
+    expect(spy.mock.calls[0][1]).toEqual({ named: false });
+    rbac.readPermissions = jest.fn(async () => [true]);
+    await request(app()).get("/calls/processing");
+    expect(spy.mock.calls[1][1]).toEqual({ named: true });
+    expect(rbac.readPermissions.mock.calls[0][1]).toEqual([["MOD-70", "edit"]]);
+    rbac.readPermissions = before;
+    spy.mockRestore();
+  });
+
+  test("PUT /calls/screen saves a known design, on LIVE whatever mode is on screen", async () => {
+    const spy = jest.spyOn(calls, "setCallScreen").mockResolvedValue({ design: "portrait" });
+    const a = express();
+    a.use(express.json());
+    const live = { name: "live" };
+    a.use((req, _res, next) => {
+      req.tenant = { slug: "acme" };
+      req.env = "sandbox";
+      req.tenantDb = (fn) => fn({ name: "sandbox" });
+      req.identityDb = (fn) => fn(live);
+      next();
+    });
+    a.use(router);
+    a.use(errorHandler);
+    expect((await request(a).put("/calls/screen").send({ design: "hologram" })).status).toBe(422);
+    expect((await request(a).put("/calls/screen").send({})).status).toBe(422);
+    expect(spy).not.toHaveBeenCalled();
+    const res = await request(a).put("/calls/screen").send({ design: "portrait" });
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({ design: "portrait" });
+    expect(spy.mock.calls[0][0]).toBe(live);
+    expect(spy.mock.calls[0][1]).toMatchObject({ design: "portrait", actor: expect.objectContaining({ user_id: expect.any(String) }) });
+    spy.mockRestore();
+  });
+
+  test("the call screen is a settings admin's choice (MOD-70 edit)", () => {
+    const src = require("fs").readFileSync(require.resolve("../../src/modules/smartcomm/smartcomm.routes.js"), "utf8");
+    expect(src).toMatch(/router\.put\("\/calls\/screen", requirePermission\("MOD-70", "edit"\)/);
+  });
+
   test("erase-user takes one user id and passes the actor", async () => {
     const spy = jest.spyOn(pipeline, "eraseUserCallRecords").mockResolvedValue({ calls: 0 });
     const U = "66666666-6666-6666-6666-666666666666";
@@ -245,7 +290,7 @@ describe("GET /calls/capabilities (audit F10)", () => {
     a.use(errorHandler);
     const res = await request(a).get("/calls/capabilities");
     expect(res.status).toBe(200);
-    expect(res.body.data).toEqual({ calls: true, can_dial: true, recording: true, settings_admin: false, can_test: false });
+    expect(res.body.data).toEqual({ calls: true, can_dial: true, recording: true, settings_admin: false, call_screen: "route", can_test: false });
     expect(rbac.readPermissions.mock.calls[0][1]).toEqual([["MOD-64V", "create"], ["MOD-70", "edit"], ["MOD-64V", "test"]]);
   });
 });

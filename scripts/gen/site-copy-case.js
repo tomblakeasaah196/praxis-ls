@@ -719,6 +719,24 @@ const CASES = {
       "ship.body", "ship.datePlaceholder",
     ],
   },
+  "site.sign": {
+    LABEL: [
+      "title", "download", "langSwitch", "requestedBy", "signBefore", "messageFrom",
+      "goToSign", "heading", "name", "role", "how", "sendCode", "haveCode", "next",
+      "codeLabel", "digit", "checkCode", "resend", "draw", "clear", "picture",
+      "pictureOther", "drawInstead", "pictureLabel", "sign", "back", "cancel",
+      "paperGet", "paperTitle", "paperOpen", "paperOnline", "decline", "declineTitle", "declineNote",
+      "declineSend", "signedBy", "verify",
+    ],
+    PROSE: [
+      "pages.page", "pages.loading", "pages.failed", "pages.more", "test", "nameHint",
+      "codeGoes", "codeSent", "resent", "padWait", "padFailed", "pictureType", "pictureFailed", "agree",
+      "paperHint", "paperBody", "paperChosen", "signed", "signedNote", "declined", "amended", "closed",
+      "noWay", "unavailable", "unavailableHint", "failed", "otp.OTP_INVALID",
+      "otp.OTP_EXPIRED", "otp.OTP_EXHAUSTED", "otp.OTP_NOT_ISSUED", "otp.OTP_COOLDOWN",
+      "otp.OTP_REQUIRED",
+    ],
+  },
   "site.quote": {
     LABEL: [
       "title", "kicker", "titleMain", "titleAccent", "whatHappens", "bandCta",
@@ -739,9 +757,9 @@ const CASES = {
       "destinationPlaceholder", "cargoHint", "stepHint_need", "stepHint_route",
       "stepHint_details", "stepHint_contact", "modeSEAHint", "modeAIRHint",
       "modeROADHint", "modeRAILHint", "modeCUSTOMSHint", "placeHint", "incotermHint",
-      "warehousePlaceholder", "weightHint", "projectCargoHint", "attachmentHint",
+      "warehousePlaceholder", "weightHint", "projectCargoHint",
       "fileType", "fileTooLarge", "fileUnreadable", "notesHint", "errMode",
-      "errService", "errOrigin", "errDestination", "errIncoterm", "errWarehouse",
+      "errService", "errOrigin", "errDestination", "errWarehouse",
       "errName", "errEmail", "sending", "sent", "reference", "err", "limited",
       "privacy", "requiredNote", "steps.*.d", "modeSTORAGEHint",
       "stepHint_documents", "deliveryAddressPlaceholder", "errDeliveryAddress",
@@ -818,11 +836,11 @@ const CASES = {
       "title", "titleMain", "titleAccent", "progress", "current", "timeline",
       "origin", "destination", "openPortal", "service", "lastUpdate", "noStages",
       "theAnswer", "verdictOpened", "verdictMoving", "verdictDone",
-      "verdictFinished", "verdictCancelled", "scheduled", "noMatch", "askDesk", "tooMany", "failedTitle",
+      "verdictFinished", "verdictCancelled", "noMatch", "askDesk", "tooMany", "failedTitle",
     ],
     PROSE: [
       "sub", "ofStages", "needAccount", "lastUpdateNone", "closed", "finished", "noStagesHint",
-      "loading", "noSchedule", "whereRef", "notFoundNotLost",
+      "loading", "noSchedule", "whereRef", "notFoundNotLost", "promised", "dateToConfirm",
     ],
   },
 };

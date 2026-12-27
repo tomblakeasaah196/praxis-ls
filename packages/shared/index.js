@@ -29,6 +29,7 @@ const conversationCertificate = require("./schemas/conversation-certificate");
 const compliance = require("./schemas/compliance");
 const ledger = require("./rules/ledger");
 const marks = require("./rules/marks");
+const stageShares = require("./rules/stage-shares");
 const containerNumber = require("./rules/container-number");
 const entityRoute = require("./rules/entity-route");
 const linkDetect = require("./rules/link-detect");
@@ -242,6 +243,8 @@ exports.shippedNames = shippedNames;
 // Domain INVARIANTS, not shape. See rules/ledger.js for why they are not a
 // Zod refinement.
 exports.ledger = ledger;
+// How a chain's stages share the time: the screen shows what the server will keep.
+exports.stageShares = stageShares;
 // Not a Zod schema either — the marks & numbers FORMAT, which must stay
 // byte-identical to the legacy generator because five printed documents read
 // the string it produces. Nobody types it: the API fills it from the containers,

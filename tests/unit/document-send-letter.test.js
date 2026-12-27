@@ -42,6 +42,6 @@ test("no PDF could be made: the sheet itself is the email", async () => {
   const mail = mockSend.mock.calls[0][1];
   expect(mail.attachments).toBeNull();
   expect(mail.subject).toMatch(/^Purchase order \S+/);
-  expect(mail.html).toContain("Purchase order");
+  expect(mail.html).toContain("<title>Purchase Order ");
   expect(mail.html).not.toContain("Please find attached");
 });

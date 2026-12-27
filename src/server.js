@@ -800,7 +800,7 @@ function buildApp() {
      * language, and `?via=` separates a scan from a typed code. Dropping them
      * turns a working QR into a 404 on the other side.
      */
-    app.get(publicWebPaths.VERIFY_PATHS, async (req, res, next) => {
+    const toPublicSite = (pathOf) => async (req, res, next) => {
       if (isPublicSurface(req)) return next(); // (a) already served the page
       const host = String(req.headers.host || "").toLowerCase().split(":")[0];
       try {
@@ -814,14 +814,18 @@ function buildApp() {
         // Built from the MATCHED ROUTE's param, never pasted from
         // req.originalUrl — `verifyPortalPath` records why that distinction is
         // an open redirect and not a style preference.
-        return res.redirect(302, `${target}${publicWebPaths.verifyPortalPath(req.params.code)}${search}`);
+        return res.redirect(302, `${target}${pathOf(req.params)}${search}`);
       } catch (err) {
         // A registry failure must not take the portal down: fall through to the
         // ERP's own copy, which is a working page on this very host.
-        logger.warn({ err, host }, "verify redirect lookup failed — serving the ERP copy");
+        logger.warn({ err, host }, "public site redirect lookup failed — serving this host's own copy");
         return next();
       }
-    });
+    };
+    app.get(publicWebPaths.VERIFY_PATHS, toPublicSite((p) => publicWebPaths.verifyPortalPath(p.code)));
+    // A signing link already sent with the staff address opens on the website
+    // too (SIG-04). With no website, (b) below answers it on this host.
+    app.get(publicWebPaths.SIGN_PATHS, toPublicSite((p) => publicWebPaths.signPagePath(p.token)));
 
     // (b) the path prefix, on workspace hosts.
     if (config.SERVE_PUBLIC_WEB) {

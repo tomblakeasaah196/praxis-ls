@@ -228,6 +228,10 @@ export type QuotationLine = {
   cost_from_costing?: boolean;
   is_disbursement: boolean;
   tax_code_id: string | null;
+  /** Why this service has no VAT; never printed. */
+  vat_reason?: string | null;
+  /** The VAT its charge is sold at: at 0 % there, no VAT needs no reason. */
+  sale_tax_rate_percent?: number | string | null;
   container_type_ref_id?: string | null;
   container_type_code?: string | null;
   container_type_en?: string | null;
@@ -302,6 +306,9 @@ export type Quotation = QuotationListRow & {
   /** What this company charges when a charge names no VAT; null once it is no
    *  longer a draft. */
   sales_vat?: CompanyVat | null;
+  /** In another currency, the francs one unit is worth on its invoice: today's on a draft, the
+   *  one it was sent with after. Null in francs, and when no rate is on file. */
+  exchange?: { rate: number; fixed: boolean } | null;
   updated_at: string | null;
 };
 

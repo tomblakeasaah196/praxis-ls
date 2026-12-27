@@ -488,6 +488,31 @@ describe("everything else, batched", () => {
     expect(moved.text).toContain(`Track my shipment: https://acme.example/portal/shipments/${SHIP}`);
   });
 
+  test("several stages of one shipment name it, and never say your shipments", async () => {
+    const stage = (id, dossier, ref) => ({ milestone_instance_id: id, label: "Navire arrivé", label_en: "Vessel arrived", completed_at: "2027-01-05T09:00:00Z", dossier_id: dossier, dossier_ref: ref });
+    const told = async (list, language) => {
+      mockEmails.length = 0;
+      mockPushes.length = 0;
+      const waiting = list.map((s, i) => ({ outbox_id: 50 + i, event_key: "milestone.advanced", item_ref: `milestone_instance:${s.milestone_instance_id}` }));
+      deliveryDb({ people: [{ ...MARIE, language, email_off: [], push_off: [] }], waiting: { push: waiting, email: waiting } });
+      Object.assign(mockDb, { stages: async () => list });
+      await notify.deliver(null, { tenant: TENANT, clientId: CLIENT, topic: "SHIPMENTS", thread: null, stage: "both" });
+      return { subject: mockEmails[0].subject, text: mockEmails[0].text, phone: mockPushes[0].body };
+    };
+    const same = [stage(STAGE, SHIP, "PRX-2026-0418"), stage(MSG, SHIP, "PRX-2026-0418")];
+    const en = await told(same, "en");
+    expect(en).toMatchObject({ subject: "Shipment PRX-2026-0418: 2 stages done", phone: "PRX-2026-0418: 2 stages done" });
+    expect(en.text).toContain("These stages of your shipment are done.");
+    expect(en.text).toContain("Track my shipment: ");
+    expect(en.text).not.toMatch(/shipments (have|updates)|my shipments/);
+    const fr = await told(same, "fr");
+    expect(fr).toMatchObject({ subject: "Expédition PRX-2026-0418\u202f: 2 étapes terminées", phone: "PRX-2026-0418\u202f: 2 étapes terminées" });
+    expect(fr.text).toContain("Ces étapes de votre expédition sont terminées.");
+    const two = await told([same[0], stage(MSG, INV, "PRX-2026-0419")], "en");
+    expect(two).toMatchObject({ subject: "Acme Logistics: 2 shipment updates", phone: "2 shipment updates" });
+    expect(two.text).toContain("Here is how far your shipments have come.");
+  });
+
   test("somebody who switched a topic off by email is not emailed about it", async () => {
     deliveryDb({ people: [{ ...MARIE, email_off: ["BILLING"], push_off: [] }], waiting: { push: rows, email: rows } });
     await notify.deliver(null, { tenant: TENANT, clientId: CLIENT, topic: "BILLING", thread: null, stage: "both" });

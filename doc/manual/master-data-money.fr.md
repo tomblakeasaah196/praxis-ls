@@ -99,6 +99,8 @@ pour en faire le compte par défaut de sa catégorie.
 
 - **Category** (« Catégorie ») porte la mention **Permanent**. Un compte créé sans catégorie peut en
   recevoir une, une seule fois, ici.
+- **Currency** (« Devise ») peut changer tant qu'aucun mouvement n'a eu lieu sur le compte. Ensuite, elle ne
+  change plus : ouvrez un autre compte dans l'autre devise.
 - Modifier l'**Opening Balance** (« Solde d'ouverture ») d'un compte qui a déjà des écritures demande un
   **Reason for the Change** (« Motif de la modification »), conservé avec la modification.
 - Modifier la banque, le numéro de compte, l'IBAN, le code SWIFT ou le numéro Mobile Money d'un compte
@@ -134,6 +136,7 @@ catégorie ») ou **Deactivate Category** (« Désactiver la catégorie »). Les
 | Fill in MoMo Network first. (« Renseignez d'abord : Réseau MoMo. »), par exemple | Une information obligatoire est vide | Remplissez ce qu'il cite |
 | The category of this account is fixed once it is set. (« La catégorie de ce compte ne change plus une fois choisie. ») | Le compte a déjà une catégorie | Ajoutez plutôt un nouveau compte dans la bonne catégorie |
 | Pick a category of the same kind as this account (Bank). (« Choisissez une catégorie du même type que ce compte (banque). ») | Un compte bancaire ne peut pas devenir une caisse | Choisissez une catégorie de son type |
+| Money has already moved on this account in XAF, so its currency can no longer change. Open another account in EUR. (« Ce compte a déjà des mouvements en XAF, sa devise ne peut donc plus changer. Ouvrez un autre compte en EUR. »), par exemple | Le compte a déjà des écritures, dans la devise choisie à son ouverture | [Ajoutez un compte](#mdm-account-new) dans l'autre devise |
 
 #### Voir aussi
 
@@ -358,6 +361,10 @@ clé du fournisseur dans **Settings** (« Paramètres »), en haut de l'écran.
 en dessous donne chaque taux précédent, avec sa provenance. Un document utilise toujours le dernier taux
 connu à sa propre date ou avant.
 
+Un paiement, un reçu ou une avance dans une autre devise est inscrit dans la comptabilité dans votre devise de
+base, au taux de son jour. Sans taux à cette date ou avant, il peut être préparé, mais ni approuvé, ni payé,
+ni comptabilisé : le message cite la devise et le jour, et vous ajoutez le taux ici.
+
 Pour utiliser votre propre taux, par exemple celui que votre banque vous a donné :
 
 1. Ouvrez la devise et appuyez sur **Set Rate** (« Saisir le taux »).
@@ -392,6 +399,7 @@ demande d'abord confirmation.
 | The exchange-rate provider refused the key. Check it under Settings. (« Le fournisseur de taux de change a refusé la clé. Vérifiez-la dans “Paramètres”. ») | La clé enregistrée pour le fournisseur est fausse ou expirée | Demandez à votre administrateur de la saisir de nouveau dans **Settings** (« Paramètres ») |
 | No exchange-rate key is set. Add one under Settings to sync rates automatically. (« Aucune clé de taux de change n'est définie. Ajoutez-en une dans “Paramètres” pour synchroniser les taux automatiquement. ») | Aucune clé n'a jamais été enregistrée | Demandez à votre administrateur d'en ajouter une |
 | The exchange-rate provider could not be reached. Try again in a few minutes. (« Le fournisseur de taux de change n'a pas pu être joint. Réessayez dans quelques minutes. ») | Le fournisseur n'a pas répondu | Appuyez plus tard sur **Sync Now** (« Synchroniser maintenant ») |
+| There is no USD rate for 15/12/2026. Add it in Master Data › Currencies first. (« Aucun taux USD n'est enregistré pour le 15/12/2026. Ajoutez-le d'abord dans Données de base › Devises. »), par exemple | Un montant dans cette devise n'a aucun taux à cette date ou avant | Ouvrez la devise et appuyez sur **Set Rate** (« Saisir le taux »), ou appuyez sur **Sync Now** (« Synchroniser maintenant »), puis recommencez |
 | The base currency cannot change once journal entries are posted. (« La devise de base ne peut plus changer une fois que des écritures sont comptabilisées. ») | Des écritures existent déjà dans la devise de base | Rien : la base reste |
 | The decimals cannot change once the currency is used: every stored amount is read with them. (« Le nombre de décimales ne peut plus changer une fois la devise utilisée : il sert à lire tous les montants enregistrés. ») | **Decimals** (« Décimales ») est permanent | Rien |
 | The base currency cannot be deactivated. Set another base first. (« La devise de base ne peut pas être désactivée. Définissez d'abord une autre devise de base. ») | C'est la devise de base | Rien, sauf si votre entreprise est encore en démarrage |

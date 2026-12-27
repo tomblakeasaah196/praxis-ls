@@ -32,14 +32,15 @@ import * as api from "@/lib/operations-api";
 import { CommittedDate } from "./committed-date";
 import { CompleteDialog, NoteDialog, PublicDetailsDialog, ReopenDialog, TakeOffDialog } from "./milestone-dialogs";
 import { MilestoneDocumentDialog } from "./milestone-document";
+import { FreeDaysDialog } from "./milestone-free-days";
 import { AddStageDialog, EditStageDialog } from "./milestone-stage-form";
-import { advanceLabel, lateDays, neighbours, proofName, stageName, whenLine, workingTime } from "./milestone-words";
+import { advanceLabel, lateDays, neighbours, proofName, stageName, wayBackLine, whenLine, workingTime } from "./milestone-words";
 import { StageQuestionsThread, StageQuestionsToggle } from "./stage-questions";
 import { useStageQuestions } from "./stage-questions-data";
 
 type Milestone = api.MilestoneInstance;
 /** The window open on a stage. */
-type Window = "reopen" | "public" | "note" | "edit" | "before" | "after" | "off" | "document" | "complete";
+type Window = "reopen" | "public" | "note" | "days" | "edit" | "before" | "after" | "off" | "document" | "complete";
 type Open = { window: Window; milestone: Milestone };
 
 /** `at` when it is the whole chain that was asked for, not one stage. */
@@ -182,6 +183,7 @@ export function MilestoneChain({
             overran && tv("{{time}} late, charged to {{owner}}", { time: workingTime(m.variance_hours), owner: owners.label(m.attributed_to) }),
             m.reopen_reason && tv("Reopened: {{reason}}", { reason: m.reopen_reason }),
             undone && !closed && wanted && !paper && tv("Document expected: {{document}}", { document: wanted }),
+            undone && !closed && wayBackLine(m),
             undone && !closed && closesWithFile(m) && tr("Completed by itself when the file is completed"),
           ].filter(Boolean);
           // A stage made internal keeps what was written for the client, and the client reads none of it.
@@ -304,6 +306,7 @@ export function MilestoneChain({
       {open?.window === "reopen" && <ReopenDialog milestone={open.milestone} onClose={close} onDone={reload} />}
       {open?.window === "public" && <PublicDetailsDialog milestone={open.milestone} onClose={close} onDone={reload} />}
       {open?.window === "note" && <NoteDialog milestone={open.milestone} onClose={close} onDone={reload} />}
+      {open?.window === "days" && <FreeDaysDialog milestone={open.milestone} onClose={close} onDone={reload} />}
       {open?.window === "off" && <TakeOffDialog milestone={open.milestone} onClose={close} onDone={reload} />}
       {open?.window === "edit" && <EditStageDialog milestone={open.milestone} chain={rows} onClose={close} onDone={reload} />}
       {(open?.window === "before" || open?.window === "after") && (
@@ -359,6 +362,11 @@ function StageActions({
   const undone = m.status !== "DONE";
   return (
     <div className="ml-auto flex items-center gap-1">
+      {undone && m.way_back?.days === null && (
+        <Button size="sm" variant="outline" onClick={() => onOpen("days")}>
+          {tr("Add the Days")}
+        </Button>
+      )}
       {api.nextMilestoneStatus(m.status) && !closesWithFile(m) && (
         <Button size="sm" variant="outline" loading={busy} onClick={onAdvance}>
           {advanceLabel(m.status)}
@@ -368,6 +376,7 @@ function StageActions({
         {tr("Note")}
       </Button>
       <MoreMenu label={tv("More for {{stage}}", { stage: name })} disabled={busy}>
+        {undone && m.way_back && <DropdownItem onSelect={() => onOpen("days")}>{tr("Days of the Shipping Line")}</DropdownItem>}
         {undone && <DropdownItem onSelect={() => onOpen("edit")}>{tr("Edit Name and Share")}</DropdownItem>}
         {place.up !== undefined && <DropdownItem onSelect={() => onMove(place.up ?? null)}>{tr("Move Up")}</DropdownItem>}
         {place.down !== undefined && <DropdownItem onSelect={() => onMove(place.down ?? null)}>{tr("Move Down")}</DropdownItem>}

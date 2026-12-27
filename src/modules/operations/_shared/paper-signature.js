@@ -52,8 +52,6 @@ const presets = () => require("../../../services/signatures/presets");
 const requests = () => require("../../vault/signature_request/signature_request.service");
 const { isolated } = require("../../hr/payroll/payslip.seal");
 
-/** The reason printed on the signature: approving is why it is there. */
-const REASON = "APPROVED_DISPATCH";
 /** The one way of signing that is not a signature on screen. */
 const ON_PAPER = "PRINT_SIGN";
 
@@ -70,8 +68,12 @@ const shown = (s) => (s ? { name: s.signer_name, title: s.signer_role || null, s
  * @param {object} paper
  *   docType  "TRANSIT_ORDER"
  *   prefix   the entity_ref prefix, `transit_order`
+ *   reason   why we sign it, printed on the signature: a code of the company's
+ *            own list of reasons (Vault, 10772). A delivery note is approved
+ *            for dispatch, a transit order is reviewed and accepted. A company
+ *            that switched that reason off prints none.
  */
-function paperSignature({ docType, prefix }) {
+function paperSignature({ docType, prefix, reason }) {
   const ref = (id) => `${prefix}:${id}`;
 
   /** The ways this company signs this paper on screen, the usual one first. */
@@ -146,7 +148,7 @@ function paperSignature({ docType, prefix }) {
           docType,
           // Their own image, on the card that draws one.
           presetCode: drawn && cards.includes("DRAWN") ? "DRAWN" : cards[0],
-          signReason: reasons.some((r) => r.reason_code === REASON) ? REASON : null,
+          signReason: reasons.some((r) => r.reason_code === reason) ? reason : null,
           actor,
           settled,
           marks,
@@ -174,4 +176,4 @@ function paperSignature({ docType, prefix }) {
   return { asked, awaited, confirm, read, seal, used, withdraw };
 }
 
-module.exports = { paperSignature, OPEN_REQUEST, REASON };
+module.exports = { paperSignature, OPEN_REQUEST };

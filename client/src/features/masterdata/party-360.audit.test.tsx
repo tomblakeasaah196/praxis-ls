@@ -365,7 +365,10 @@ const SUPPLIER_360 = {
   documents: [],
   registrations: [],
   beneficial_owners: [],
-  purchase_orders: [],
+  purchase_orders: [
+    { po_id: "po-eur", doc_number: "PO-EUR", total_ttc: 3200, currency: "EUR", status: "APPROVED", created_at: "2026-12-01" },
+    { po_id: "po-xaf", doc_number: "PO-XAF", total_ttc: 3200, currency: "XAF", status: "APPROVED", created_at: "2026-12-02" },
+  ],
   supplier_invoices: Array.from({ length: 25 }, (_, n) => ({
     supplier_invoice_id: `si${n}`,
     doc_number: `BILL-${n}`,
@@ -432,6 +435,16 @@ describe("P-03 a bill is shown in its own currency", () => {
     expect(within(row).getByText(/1,000\.00 EUR/)).toBeInTheDocument();
     const other = screen.getByText("BILL-1").closest("tr") as HTMLElement;
     expect(within(other).getByText(/1,000 XAF/)).toBeInTheDocument();
+  });
+
+  it("and so is a purchase order, in the list behind Open POs", async () => {
+    const user = userEvent.setup();
+    mountSupplier("Overview");
+    await user.click(await screen.findByRole("button", { name: /Open POs/ }));
+    const row = (await screen.findByText("PO-EUR")).closest("tr") as HTMLElement;
+    expect(within(row).getByText(/^3,200\.00\sEUR$/)).toBeInTheDocument();
+    const other = screen.getByText("PO-XAF").closest("tr") as HTMLElement;
+    expect(within(other).getByText(/^3,200\sXAF$/)).toBeInTheDocument();
   });
 });
 

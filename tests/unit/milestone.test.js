@@ -3,9 +3,9 @@
 const {
   computeDue,
   stageDays,
-  shareOut,
   canAdvance,
 } = require("../../src/modules/operations/milestone/milestone.rules");
+const { shareOut } = require("@praxis/shared").stageShares;
 
 describe("computeDue", () => {
   it("adds offset days", () => {

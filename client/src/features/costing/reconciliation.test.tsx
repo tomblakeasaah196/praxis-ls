@@ -27,7 +27,7 @@ import { act, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { choose, optionsOf } from "@/test/choose";
 
-import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
+import { apiClientMock, apiError, authContextMock, renderScreen } from "@/test/screen-harness";
 
 vi.mock("@/lib/api-client", async () => apiClientMock());
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
@@ -139,11 +139,37 @@ const routes = (s: unknown, extra: Record<string, unknown> = {}) => ({
   "/operations": [{ dossier_id: DOSSIER, ref: "SLAS-OPS-2026-0117" }],
   [`/costing/reconciliations/${DOSSIER}`]: s,
   [`/costing/reconciliations/${DOSSIER}/timeline`]: TIMELINE,
+  [`/costing/reconciliations/${DOSSIER}/settle/preview`]: { currency: "XAF", held: [], unheld: 0 },
   "/smartcomm/colleagues": [
     { user_id: "u-2", full_name: "Alice Ngo" },
     { user_id: "u-3", full_name: "Jean Mballa" },
   ],
   ...extra,
+});
+
+describe("a file budgeted in another currency", () => {
+  it("prints every amount in the currency of its costing, and a cost nobody budgeted in francs", async () => {
+    const user = userEvent.setup();
+    const cost = { cost_entry_id: "ce-1", amount: 59625, category: null, spent_on: "2026-09-02", created_at: "2026-09-02T08:00:00Z" };
+    renderScreen(<ReconciliationPage />, {
+      routes: routes(sheet({
+        currency: "EUR",
+        lines: [line({ budget_ttc: 300, disbursed: 300, actual_ttc: 200.5, variance: 99.5, outstanding: 99.5 })],
+        unaccounted: [cost],
+        totals: { ...sheet().totals, budget_ttc: 300, disbursed: 300, actual_ttc: 200.5, variance: 99.5, outstanding: 99.5 },
+      })),
+    });
+    await pickFile(user);
+    await screen.findByText("Port Charges");
+    expect(screen.getAllByText("300.00 EUR").length).toBeGreaterThan(3);
+    expect(screen.getAllByText("+99.50 EUR").length).toBeGreaterThan(1);
+    expect(screen.getByText("59,625 XAF")).toBeInTheDocument();
+    expect(screen.getAllByText(/XAF/)).toHaveLength(1);
+
+    await user.click(screen.getByRole("button", { name: "Port Charges" }));
+    expect(within(screen.getByRole("dialog")).queryByText(/XAF/)).toBeNull();
+    expect(within(screen.getByRole("dialog")).getByText("200.50 EUR")).toBeInTheDocument();
+  });
 });
 
 describe("the sheet", () => {
@@ -346,6 +372,66 @@ describe("the sheet", () => {
     const box = within(screen.getByRole("dialog"));
     expect(box.getByRole("textbox", { name: "Handed back on Port Charges" })).toHaveValue("20,000");
     expect(box.queryByRole("textbox", { name: /Inland Freight/ })).toBeNull();
+  });
+
+  it("says who still has how much to account for, with what is typed, before the file is settled", async () => {
+    const user = userEvent.setup();
+    const asked = vi.spyOn(apiClient, "tenant");
+    const preview = `/costing/reconciliations/${DOSSIER}/settle/preview`;
+    renderScreen(<ReconciliationPage />, {
+      routes: {
+        ...routes(sheet({
+          status: "SUBMITTED",
+          reconciliation_id: "r-1",
+          lines: [line({ line_id: "rl-1", actual_source: "OVERRIDDEN", actual_ttc: 89250, outstanding: 30000 })],
+        })),
+        [preview]: {
+          currency: "XAF",
+          held: [{ cash_request_id: "cr-1", cash_request_ref: "DFR-2026-0007", holder_user_id: "u-3", holder_name: "Jean Mballa", amount: 20000 }],
+          unheld: 5000,
+        },
+      },
+    });
+    await pickFile(user);
+    await user.click(await screen.findByRole("button", { name: "Settle" }));
+    const box = within(screen.getByRole("dialog"));
+    expect(await box.findByText("Jean Mballa still has 20,000 XAF to account for, on payment request DFR-2026-0007.")).toBeInTheDocument();
+    expect(box.getByText(/^5,000 XAF was paid without a cash advance, so nobody is held to it\./)).toBeInTheDocument();
+    expect(box.getByText(/^You can settle the file now\./)).toBeInTheDocument();
+
+    const back = box.getByRole("textbox", { name: "Handed back on Port Charges" });
+    await user.clear(back);
+    await user.type(back, "10000");
+    await waitFor(() => expect(asked).toHaveBeenCalledWith(preview, { method: "POST", body: { returned: { "cl-1": 10000 } } }));
+    await user.click(box.getByRole("button", { name: "Settle" }));
+    await waitFor(() => expect(asked).toHaveBeenCalledWith(`/costing/reconciliations/${DOSSIER}/settle`, { method: "POST", body: { returned: { "cl-1": 10000 } } }));
+    asked.mockRestore();
+  });
+
+  /** The refusal used to land on the page behind the window: the button seemed to do nothing. */
+  it.each([
+    ["Settle", "settle", async () => {}],
+    ["Send Back", "reject", async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.type(within(screen.getByRole("dialog")).getByRole("textbox", { name: /Reason/ }), "The haulage is wrong");
+    }],
+  ])("says inside the window why %s was refused, and forgets it once closed", async (button, route, fill) => {
+    const user = userEvent.setup();
+    const why = "The advance of payment request DFR-2026-0007 already has more handed back.";
+    renderScreen(<ReconciliationPage />, {
+      routes: {
+        ...routes(sheet({ status: "SUBMITTED", reconciliation_id: "r-1" })),
+        [`/costing/reconciliations/${DOSSIER}/${route}`]: apiError(422, why, "REGIE_OVER_RETIRED"),
+        [`/costing/reconciliations/${DOSSIER}/settle/preview`]: { currency: "XAF", held: [], unheld: 0 },
+      },
+    });
+    await pickFile(user);
+    await user.click(await screen.findByRole("button", { name: button }));
+    await fill(user);
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: button }));
+    expect(await within(screen.getByRole("dialog")).findByText(why)).toBeInTheDocument();
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("button", { name: button }));
+    expect(within(screen.getByRole("dialog")).queryByText(why)).toBeNull();
   });
 
   it("stops offering the editor once the sheet is with Finance", async () => {

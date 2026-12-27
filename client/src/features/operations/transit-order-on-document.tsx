@@ -17,7 +17,7 @@ import { OrderStanding } from "./transit-order-standing";
 
 export default function TransitOrderOnDocument({ id, onChanged }: { id: string; onChanged: () => void }) {
   const { data: order, error, reload } = useResource(() => api.getTransitOrder(id), [id, currentLocale()]);
-  const [editing, setEditing] = React.useState(false);
+  const [editing, setEditing] = React.useState<{ unlock?: string } | null>(null);
   // The document is drawn from the order: whatever changes one redraws the other.
   const refresh = React.useCallback(() => {
     reload();
@@ -28,9 +28,9 @@ export default function TransitOrderOnDocument({ id, onChanged }: { id: string; 
   if (!order) return null;
   return (
     <div className="flex flex-col gap-4">
-      <OrderActions order={order} beside onEdit={() => setEditing(true)} onChanged={refresh} />
+      <OrderActions order={order} beside onEdit={(unlock) => setEditing({ unlock })} onChanged={refresh} />
       <OrderStanding order={order} />
-      {editing ? <TransitForm row={order} onClose={() => setEditing(false)} onSaved={refresh} /> : null}
+      {editing ? <TransitForm row={order} unlock={editing.unlock} onClose={() => setEditing(null)} onSaved={refresh} /> : null}
     </div>
   );
 }

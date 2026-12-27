@@ -23,12 +23,16 @@
  *    NOTE the treasury fallback is '5211', not '521': 521 is a non-postable
  *    grouping (9000:77) and the ledger trigger `assert_line_valid` (0640:150)
  *    rejects it outright.
+ *
+ * AN ADVANCE IN ANOTHER CURRENCY (E2E-95) is booked at what was really paid for
+ * it, and leaves the books at those same francs, receipt by receipt, so 581
+ * nets to zero whatever the rate did since. Only cash handed back meets the
+ * day's rate again, because it comes into a till: `inTheBooks`.
  */
 "use strict";
 
 const { rounding: { round } } = require("@praxis/shared");
 const repo = require("./regie.repo");
-const currencySvc = require("../../master/currency/currency.service");
 const events = require("./regie.events");
 const rules = require("./regie.rules");
 const journalEntry = require("../../finance/journal_entry/journal_entry.service");
@@ -40,6 +44,10 @@ const { withSavepoint } = require("../../../services/documents/operation-referen
 const { AppError } = require("../../../utils/errors");
 const { getRule } = require("../../../shared/config/settings");
 const { decimalsOf, decimalsSettling } = require("../../../shared/finance/currency-decimals");
+const { financeAccounts } = require("../../../shared/config/finance-accounts");
+const { heldIn } = require("../../../shared/finance/treasury-account");
+const fx = require("../../../shared/finance/foreign-currency");
+const { moneyText } = require("../../../shared/text/figures");
 const numbering = require("../../../services/documents/numbering.service");
 const documents = require("../../../services/documents/document.service");
 const executor = require("../../../services/workflow/executor");
@@ -105,6 +113,37 @@ async function policy(client) {
 const amountXaf = async (client, advance, amount = advance.amount) =>
   round(Number(amount || 0) * Number(advance.exchange_rate_to_xaf || 1), await decimalsOf(client, "XAF"));
 
+/**
+ * The entry of a retirement or of an ageing, as the books hold it. The advance
+ * leaves them at the francs it was booked at; cash handed back enters the till
+ * in the till's own currency at the day's rate, or as `accountAmount` says it
+ * was counted, and the difference is an exchange gain or loss.
+ *
+ * `lines` are in the advance's currency, its own credit last.
+ */
+async function inTheBooks(client, { advance, amount, lines, date, till = null, accountAmount = null }) {
+  if (fx.isBase(advance.currency) && fx.isBase(till)) return lines;
+  const credit = lines[lines.length - 1];
+  const decimals = await decimalsOf(client, "XAF");
+  let francs = Number(amount);
+  if (!fx.isBase(advance.currency)) {
+    const booked = (await fx.bookedOn(client, { entryId: advance.issue_entry_id, accountCode: credit.account_code }))
+      || { own: Number(advance.amount), base: await amountXaf(client, advance) };
+    francs = fx.closing(booked, { before: Number(advance.justified_amount) + Number(advance.returned_amount), now: Number(amount), decimals });
+  }
+  if (!till) {
+    return [
+      ...fx.worthOf(lines.slice(0, -1), { currency: advance.currency, total: francs, decimals }),
+      fx.worth(credit, { currency: advance.currency, base: francs }),
+    ];
+  }
+  return fx.movement({
+    lines: [credit], francs: [francs], into: true, accountCode: lines[0].account_code,
+    money: await fx.exchange(client, { amount, currency: advance.currency, accountCurrency: till, accountAmount, date }),
+    accounts: await financeAccounts(client),
+  });
+}
+
 // ── Issue ───────────────────────────────────────────────────────────────────
 
 /**
@@ -119,25 +158,22 @@ const amountXaf = async (client, advance, amount = advance.amount) =>
  * all. Now `cash_request.disburse` is its only caller, and the source it posts
  * under must be that request: the one-exit trigger checks the request was
  * approved before it lets the class-5 credit through.
+ *
+ * `money` is the movement (`fx.exchange`): the advance in the request's
+ * currency, what left the account in the account's own, and the francs.
  */
 async function issueWithin(client, opts) {
   const {
-    holderUserId = null, amount, entityId, entryDate, sourceDocRef,
-    currency = "XAF", exchangeRateToXaf = 1,
+    holderUserId = null, money, entityId, entryDate, sourceDocRef,
     treasuryCoa, regieCoa = null, policyWindowDays = null,
     actor = {}, ip = null,
   } = opts;
+  const { amount, currency } = money;
   if (!(Number(amount) > 0)) throw new AppError("BAD_AMOUNT", "amount must be > 0", 422);
   if (!String(sourceDocRef || "").startsWith("cash_request:")) {
     throw new AppError("PAYMENT_REQUEST_REQUIRED", "A cash advance is paid through an approved payment request", 422);
   }
   if (!treasuryCoa) throw new AppError("NO_PAYING_ACCOUNT", "Pick the account the cash leaves from", 422);
-  // A fixed parity (EUR → XAF 655.957) is the law, not an input (meeting 6,
-  // F1): stamped when the caller sent nothing, refused when it sent another
-  // figure. `opts.exchangeRateToXaf`, not the defaulted local, so "nothing sent"
-  // is not mistaken for a typed 1.
-  const parity = currencySvc.parityToXaf(currency, opts.exchangeRateToXaf);
-  const rateToXaf = parity !== null ? parity : exchangeRateToXaf;
 
   const pol = await policy(client);
   const regieAccount = regieCoa || pol.accounts.regie;
@@ -151,10 +187,10 @@ async function issueWithin(client, opts) {
   const { entry } = await journalEntry.buildAndInsert(client, {
     journalCode: pol.journals.issue, entityId, entryDate,
     description: "Cash advance paid", sourceDocRef, source: "SYSTEM_RULE",
-    lines: [
-      { account_code: regieAccount, debit: amount, credit: 0 },
-      { account_code: treasuryCoa, debit: 0, credit: amount },
-    ],
+    lines: fx.movement({
+      lines: [{ account_code: regieAccount, debit: amount, credit: 0 }], francs: [money.worth],
+      money, accountCode: treasuryCoa, accounts: await financeAccounts(client),
+    }),
     validate: true, actor, ip,
   });
   // Allocate the number BEFORE insert so it persists on the row (doc_number),
@@ -162,7 +198,8 @@ async function issueWithin(client, opts) {
   const { number } = await numbering.allocate(client, { moduleKey: events.MODULE, entityId, date: entryDate });
   const advance = await repo.insertAdvance(client, {
     holder_user_id: holderUserId, amount, issued_on: entryDate,
-    currency, exchange_rate_to_xaf: rateToXaf,
+    // The rate it is in the books at, which is what it is weighed and closed by.
+    currency, exchange_rate_to_xaf: fx.rateGiving(amount, money.worth, money.rate),
     policy_window_days: windowDays, issue_entry_id: entry.entry_id, state: "ISSUED",
     entity_id: entityId, doc_number: number,
   });
@@ -215,8 +252,9 @@ async function retireCore(client, opts) {
     advanceId, kind, dossierId = null, proofVaultId = null, memo = null,
     entityId = null, entryDate = null, sourceDocRef = null, actor = {}, ip = null,
     // 15530: a receipt split per line account, and the cash box returned cash
-    // lands in (its own ledger account, never the 571 grouping).
-    debitLines = null, debitAccount = null, treasuryAccountId = null,
+    // lands in (its own ledger account, never the 571 grouping), with what was
+    // counted into it when the box is held in another currency.
+    debitLines = null, debitAccount = null, treasuryAccountId = null, accountAmount = null,
     policy: pol,
   } = opts;
 
@@ -237,12 +275,14 @@ async function retireCore(client, opts) {
     throw new AppError("ENTITY_REQUIRED", "entityId is required (this advance predates 10717 and has none stored)", 422);
   }
   const date = entryDate || new Date().toISOString().slice(0, 10);
+  const lines = rules.retirementLines({ kind, amount, dossierId, debitLines, debitAccount }, pol.accounts);
+  const till = kind === "CASH_RETURN" ? await heldIn(client, { id: treasuryAccountId, code: lines[0].account_code }) : null;
 
   const { entry } = await journalEntry.buildAndInsert(client, {
     journalCode: pol.journals.retire, entityId: postingEntity, entryDate: date,
     description: RETIRE_WORDS[kind] || "Cash advance retired",
     sourceDocRef: retireRef(advanceId, sourceDocRef), source: "SYSTEM_RULE",
-    lines: rules.retirementLines({ kind, amount, dossierId, debitLines, debitAccount }, pol.accounts),
+    lines: await inTheBooks(client, { advance, amount, lines, date, till, accountAmount }),
     validate: true, actor, ip,
   });
 
@@ -315,10 +355,10 @@ async function cashBox(client, treasuryAccountId) {
   return box;
 }
 
-async function returnCash(client, { advanceId, amount, treasuryAccountId, entryDate = null, memo = null, actor = {}, ip = null }) {
+async function returnCash(client, { advanceId, amount, accountAmount = null, treasuryAccountId, entryDate = null, memo = null, actor = {}, ip = null }) {
   const box = await cashBox(client, treasuryAccountId);
   return retire(client, {
-    advanceId, kind: "CASH_RETURN", amount, entryDate, memo,
+    advanceId, kind: "CASH_RETURN", amount, accountAmount, entryDate, memo,
     debitAccount: box.coa_code, treasuryAccountId: box.treasury_account_id,
     entityId: box.entity_id || null, actor, ip,
   });
@@ -461,10 +501,13 @@ async function ageOne(client, advance, opts) {
     const { entry } = await journalEntry.buildAndInsert(client, {
       journalCode: pol.journals.age, entityId: postingEntity, entryDate,
       description: "Cash advance overdue, reclassified to the holder", sourceDocRef, source: "SYSTEM_RULE",
-      lines: [
-        { account_code: receivable, debit: open, credit: 0 },
-        { account_code: regieAccount, debit: 0, credit: open },
-      ],
+      lines: await inTheBooks(client, {
+        advance, amount: open, date: entryDate,
+        lines: [
+          { account_code: receivable, debit: open, credit: 0 },
+          { account_code: regieAccount, debit: 0, credit: open },
+        ],
+      }),
       validate: true, actor, ip,
     });
     // Store the entry so the reclassification can be reversed. Before 10717 this
@@ -496,7 +539,7 @@ async function ageOne(client, advance, opts) {
             events.AGED,
             ref(advance.regie_advance_id),
             "WARN",
-            `Advance ${advance.doc_number || advance.regie_advance_id} unjustified ${rules.daysBetween(advance.issued_on, entryDate)} days after issue; ${open} reclassified to holder receivable`,
+            `Advance ${advance.doc_number || advance.regie_advance_id} unjustified ${rules.daysBetween(advance.issued_on, entryDate)} days after issue; ${moneyText(open, advance.currency)} reclassified to holder receivable`,
           ],
         ),
       );
@@ -613,7 +656,7 @@ async function watchlist(client, q = {}) {
 async function kpis(client, q = {}) {
   const today = q.today || new Date().toISOString().slice(0, 10);
   const { rows } = await client.query(
-    "SELECT amount, justified_amount, returned_amount, issued_on, policy_window_days, state "
+    "SELECT amount, justified_amount, returned_amount, exchange_rate_to_xaf, issued_on, policy_window_days, state "
       + "FROM regie_advance WHERE state <> 'JUSTIFIED'",
   );
   const { rows: [c] } = await client.query(
@@ -679,7 +722,7 @@ async function mineClaim(client, holderUserId, { advanceId, kind, amount, dossie
   const left = round2(rules.openBalance(advance) - (await pendingClaimsTotal(client, advanceId)));
   if (!(amt > 0)) throw new AppError("BAD_AMOUNT", "The amount must be more than zero", 422);
   if (amt > left + 0.005) {
-    throw new AppError("OVER_CLAIMED", `Only ${left} of this advance is left to account for, once what you already declared is counted.`, 422);
+    throw new AppError("OVER_CLAIMED", `Only ${moneyText(left, advance.currency)} of this advance is left to account for, once what you already declared is counted.`, 422);
   }
 
   if (kind === "RECEIPT") {
@@ -728,7 +771,7 @@ async function claimForDecision(client, claimId, actor) {
 }
 
 /** Finance confirms a declaration: the retirement it describes posts now. */
-async function confirmClaim(client, { claimId, entryDate = null, actor = {}, ip = null }) {
+async function confirmClaim(client, { claimId, entryDate = null, accountAmount = null, actor = {}, ip = null }) {
   const pol = await policy(client);
   await client.query("BEGIN");
   try {
@@ -745,7 +788,7 @@ async function confirmClaim(client, { claimId, entryDate = null, actor = {}, ip 
     } else {
       const box = await cashBox(client, claim.treasury_account_id);
       result = await retireCore(client, {
-        ...common, kind: "CASH_RETURN",
+        ...common, kind: "CASH_RETURN", accountAmount,
         debitAccount: box.coa_code, treasuryAccountId: box.treasury_account_id, entityId: box.entity_id || null,
       });
     }

@@ -1,6 +1,6 @@
 /**
- * Adding a stage to one file, and changing one it has: the same four questions.
- * The service's own stages, and every other file, stay as they are.
+ * Adding a stage and changing one: the same four questions, on one file here and on
+ * a service in service-stages.tsx, which adds its rules under them (`extra`).
  */
 import * as React from "react";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -20,12 +20,14 @@ import { shareBeside, stageCode, stageName } from "./milestone-words";
 type Milestone = api.MilestoneInstance;
 type Answers = { fr: string; en: string; owner: api.OwnerTier; share: number; visible: boolean };
 
-function StageForm({
+export function StageForm({
   title,
   description,
   start,
   others,
   saveLabel,
+  extra,
+  extraDirty = false,
   act,
   onClose,
   onDone,
@@ -36,6 +38,8 @@ function StageForm({
   /** How many other stages share the time with it: none, and it has no share to give. */
   others: number;
   saveLabel: string;
+  extra?: React.ReactNode;
+  extraDirty?: boolean;
   act: (answers: Answers) => Promise<unknown>;
   onClose: () => void;
   onDone: () => void;
@@ -53,7 +57,7 @@ function StageForm({
   const [error, setError] = React.useState<string | null>(null);
   const formRef = React.useRef<HTMLFormElement>(null);
   const was = React.useRef({ mine, other, owner, share, visible }).current;
-  const dirty = mine !== was.mine || other !== was.other || owner !== was.owner || share !== was.share || visible !== was.visible;
+  const dirty = extraDirty || mine !== was.mine || other !== was.other || owner !== was.owner || share !== was.share || visible !== was.visible;
   const [close, closeDialog] = useCloseGuard(dirty, onClose);
 
   // Every other stage keeps at least one percent.
@@ -126,6 +130,7 @@ function StageForm({
           )}
         </div>
         <Checkbox checked={visible} onCheckedChange={setVisible} label={tr("Show this stage to the client")} />
+        {extra}
         {error && <ErrorState message={error} />}
         <FormButtons busy={busy} onCancel={close} saveLabel={saveLabel} />
       </form>

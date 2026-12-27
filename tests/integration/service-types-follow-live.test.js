@@ -116,7 +116,7 @@ d("TEST uses LIVE's service types (15753)", () => {
   });
 
   test("a milestone chain, and a clearance mark that moves from one stage to another", async () => {
-    await milestones.publishTemplate(live, { serviceTypeId: serviceId, stages: [stage("OPEN", { is_clearance_start: true }), stage("CLEAR", { is_clearance_end: true }), stage("CLOSE")] });
+    await milestones.saveStages(live, { serviceTypeId: serviceId, stages: [stage("OPEN", { is_clearance_start: true }), stage("CLEAR", { is_clearance_end: true }), stage("CLOSE")] });
     const stages = async () => (await q(
       `SELECT g.code, g.label_en, g.is_clearance_start AS starts, g.is_clearance_end AS ends FROM sandbox.milestone_template_stage g
          JOIN sandbox.milestone_template m USING (milestone_template_id) JOIN sandbox.service_type s USING (service_type_id)
@@ -137,18 +137,18 @@ d("TEST uses LIVE's service types (15753)", () => {
     expect((await stages()).filter((s) => s.starts).map((s) => s.code)).toEqual(["CLEAR"]);
 
     await milestones.saveAssumptions(live, { serviceTypeId: serviceId, assumptions: [{ code: "FREE_TIME", text_fr: "Franchise", text_en: "Free time" }] });
-    await milestones.publishTemplate(live, { serviceTypeId: serviceId, stages: [stage("OPEN"), stage("HAUL"), stage("CLOSE")] });
+    await milestones.saveStages(live, { serviceTypeId: serviceId, stages: [stage("OPEN"), stage("HAUL"), stage("CLOSE")] });
     expect((await stages()).map((s) => s.code)).toEqual(["OPEN", "HAUL", "CLOSE"]);
     expect(await outOfStep()).toEqual([]);
   });
 
-  test("the usual duration, with the day of each stage, in every version of its chain", async () => {
+  test("the usual duration, with the day of each stage", async () => {
     const chains = async (schema) => (await q(
       `SELECT m.version, array_agg(g.default_offset_days ORDER BY g.stage_seq) AS days FROM ${schema}.milestone_template_stage g
          JOIN ${schema}.milestone_template m USING (milestone_template_id) JOIN ${schema}.service_type s USING (service_type_id)
         WHERE s.key = $1 GROUP BY 1 ORDER BY 1`, [KEY])).rows.map((r) => r.days);
     const save = (patch) => services.update(live, { id: serviceId, patch, actor: {} });
-    await milestones.publishTemplate(live, { serviceTypeId: serviceId, stages: [stage("OPEN", { weight: 20 }), stage("HAUL", { weight: 50 }), stage("CLOSE", { weight: 30 })] });
+    await milestones.saveStages(live, { serviceTypeId: serviceId, stages: [stage("OPEN", { weight: 20 }), stage("HAUL", { weight: 50 }), stage("CLOSE", { weight: 30 })] });
 
     await save({ default_duration_days: 10, duration_basis: "WORKING_DAYS" });
     expect((await chains("live")).at(-1)).toEqual([2, 7, 10]);
@@ -190,7 +190,7 @@ d("TEST uses LIVE's service types (15753)", () => {
   test("the product refuses to change one in TEST, and leaves nothing behind", async () => {
     const { service_type_id: id } = await testService();
     await expect(fields.createVersion(sandbox, { serviceTypeId: id })).rejects.toMatchObject({ code: "SERVICE_TYPES_LIVE_ONLY" });
-    await expect(milestones.publishTemplate(sandbox, { serviceTypeId: id, stages: [stage("A"), stage("B"), stage("C")] }))
+    await expect(milestones.saveStages(sandbox, { serviceTypeId: id, stages: [stage("A"), stage("B"), stage("C")] }))
       .rejects.toMatchObject({ code: "SERVICE_TYPES_LIVE_ONLY" });
     expect(await outOfStep()).toEqual([]);
   });

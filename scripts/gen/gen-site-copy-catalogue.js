@@ -171,6 +171,11 @@ const FEATURE_DICTS = [
     mount: "quotation",
   },
   {
+    // The signing link `/sign/<token>` (SIG-04): the page around the paper.
+    file: path.join(WEB_SRC, "features", "sign", "sign-copy.ts"),
+    mount: "sign",
+  },
+  {
     // Link previews (share cards): each page's tab title and shared sentence,
     // registered by the shared `use-share-meta` chunk.
     file: path.join(WEB_SRC, "lib", "share-copy.ts"),
@@ -323,6 +328,7 @@ const SECTION_LABELS = {
   track: "Tracking Widget",
   trackPage: "Track",
   quotation: "Quotation",
+  sign: "Signing Page",
   notFound: "Page Not Found",
   crash: "Error Screen",
   // The share cards: each page's title and sentence when its link is shared.
@@ -362,6 +368,7 @@ const PAGE_NAMES = {
   tracking: "Track",
   quote: "Quote",
   quotation: "Quotation",
+  sign: "Signing page",
   "not-found": "Page not found",
   portal: "Client portal",
 };
@@ -576,6 +583,7 @@ const LABELS_PORTAL = path.join(WEB_SRC, "features", "portal", "label-keys.gener
 const FEATURE_LABELS = {
   "site.accountOpening": path.join(WEB_SRC, "features", "account-opening", "label-keys.generated.ts"),
   "site.quotation": path.join(WEB_SRC, "features", "quotation", "label-keys.generated.ts"),
+  "site.sign": path.join(WEB_SRC, "features", "sign", "label-keys.generated.ts"),
   "site.packageSizes": path.join(WEB_SRC, "components", "quote", "label-keys.generated.ts"),
 };
 

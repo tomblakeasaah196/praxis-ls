@@ -1089,8 +1089,10 @@ open.
 > `bg-card/40` (27), `bg-accent/60` (16), `border-border/60` (15) and so on. Only the
 > status and brand tones (`ok`, `warn`, `bad`, `brand-blue`, `brand-orange`) declare
 > `<alpha-value>` and can take a `/NN`. **Do not reach for `/NN` on a core token** — use
-> the opacity-free utility, or `color-mix` in a real stylesheet the way `.index-row-open`
-> and `.st-orange` do. Repairing the config is its own change: it would alter rendering in
+> the opacity-free utility, or `color-mix`: in a real stylesheet the way `.index-row-open`
+> and `.st-orange` do, or in the class the way `<Avatar>` does for its initials disc
+> (`bg-[color-mix(in_srgb,var(--primary)_14%,var(--card))]`, the ground `--primary-ink` is
+> derived against). Repairing the config is its own change: it would alter rendering in
 > 334 places at once.
 
 **The treatment is a pair, and the pair is the point.** The row gets a tinted
@@ -2045,8 +2047,8 @@ Opt-in on `<DataList>` / `<ListPage>`, because each costs something:
 ### 7.4 Motion budget
 
 **250ms for anything in the app**, enforced by `npm run check:motion`. Entrances are 120ms.
-The pre-auth `landing-*` / `login-*` surfaces and the Control Tower's lane dashes are exempt by
-selector, each with a written reason in the script — add an exemption there if a surface
+The pre-auth `landing-*` / `login-*` surfaces, the Control Tower's lane dashes and a ringing
+call (`.call-ring-*`, gone the moment it is answered) are exempt by selector, each with a written reason in the script — add an exemption there if a surface
 genuinely is the exception; do not raise the budget.
 
 `prefers-reduced-motion` is honoured globally in `index.css` and the gate asserts that rule is

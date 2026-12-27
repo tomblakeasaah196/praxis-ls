@@ -307,6 +307,28 @@ const WORDS = {
       },
     },
   },
+  // The shipping line charges for each day after the last free one.
+  "milestone.empty_due": {
+    head: [
+      ["Empty container due back {state}, file {file}", "Conteneur vide à rendre {state}, dossier {file}"],
+      ["An empty container is due back", "Un conteneur vide est à rendre"],
+    ],
+    lead: [
+      ["{on} is the last free day. After it, the shipping line charges for each day.", "Le {on} est le dernier jour gratuit. Ensuite, la compagnie maritime facture chaque jour."],
+      ["After its last free day, the shipping line charges for each day.", "Après son dernier jour gratuit, la compagnie maritime facture chaque jour."],
+    ],
+    also: [["If it is already back, complete the stage on the file.", "S'il est déjà rendu, terminez l'étape sur le dossier."]],
+    go: ["Open the File", "Ouvrir le dossier"],
+    list: ["To bring back", "À rendre"],
+    variants: {
+      many: {
+        head: [["{n} due back", "{n} à rendre"], ["Empty containers are due back", "Des conteneurs vides sont à rendre"]],
+        lead: [["After each one's last free day, the shipping line charges for each day.", "Après le dernier jour gratuit de chacun, la compagnie maritime facture chaque jour."]],
+        go: ["Open the Files", "Ouvrir les dossiers"],
+        unit: [["empty container", "empty containers"], ["conteneur vide", "conteneurs vides"]],
+      },
+    },
+  },
   "milestone.sla_breach_forecast": {
     head: [["File {file} will miss the promised date", "Le dossier {file} ne tiendra pas la date promise"], ["A file will miss the promised date", "Un dossier ne tiendra pas la date promise"]],
     lead: [
@@ -1032,6 +1054,11 @@ const WORDS = {
     lead: [["The compliance check found something that breaks a rule. Open the flags to see what, and fix it.", "Le contrôle de conformité a relevé un écart. Ouvrez les alertes pour voir lequel et le corriger."]],
     go: ["Open Compliance Flags", "Ouvrir les alertes de conformité"],
     list: ["What was found", "Points relevés"],
+  },
+  "document_signature.next_link": {
+    head: [["{actor} signed your {noun}", "{actor} a signé votre {noun}"], ["Your {noun} is signed on our side", "Votre {noun} est signé{e} de notre côté"], ["A document is signed on our side", "Un document est signé de notre côté"]],
+    lead: [["{person} signs next. Send them their link with Send Next Link.", "La signature suivante est celle {de person}. Envoyez-lui son lien avec Envoyer le lien suivant."], ["The next link is not sent yet. Send it with Send Next Link.", "Le lien suivant n'est pas encore envoyé. Envoyez-le avec Envoyer le lien suivant."]],
+    go: ["Send the Link", "Envoyer le lien"],
   },
   "document_signature.scanned_new_ip": {
     head: [["{A} was verified from a new place", "{A} a été vérifié{e} depuis un nouvel endroit"], ["A document was verified from a new place", "Un document a été vérifié depuis un nouvel endroit"]],

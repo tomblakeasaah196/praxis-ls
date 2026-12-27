@@ -160,6 +160,20 @@ async function create(client, opts) {
     );
   }
 
+  // One of ours who has already signed these very contents is not asked twice,
+  // and a request that leaves nobody to ask is not made: it could only answer
+  // "every party has already been sent their link", for ever.
+  const already = [];
+  for (const p of parties) {
+    const ourUser = p.party_kind === "ISSUER" ? userIdOf(p.source_ref) : null;
+    already.push(ourUser ? await repo.ourSignatureOn(client, { entityRef, userId: ourUser, contentHash: hash }) : null);
+  }
+  if (already.every(Boolean)) {
+    throw new AppError("ALREADY_SIGNED", parties.length === 1
+      ? `${parties[0].full_name} has already signed this version.`
+      : "Everybody you chose has already signed this version.", 409);
+  }
+
   const request = await repo.insertRequest(client, {
     entity_ref: entityRef,
     doc_type: docType,
@@ -175,11 +189,7 @@ async function create(client, opts) {
   let seq = 0;
   for (const p of parties) {
     seq += 1;
-    // One of ours who has already signed these very contents is not asked twice.
-    const ourUser = p.party_kind === "ISSUER" ? userIdOf(p.source_ref) : null;
-    const signedAlready = ourUser
-      ? await repo.ourSignatureOn(client, { entityRef, userId: ourUser, contentHash: hash })
-      : null;
+    const signedAlready = already[seq - 1];
     await repo.insertParty(client, {
       request_id: request.request_id,
       sequence_no: seq,
@@ -264,10 +274,10 @@ const list = (client, filters) => repo.listRequests(client, filters || {});
 /**
  * Send the next party their link.
  *
- * Rule 2 lives here. An ISSUER at sequence 1 signs through the INTERNAL path
+ * Rule 2 lives here. One of ours signs through the INTERNAL path
  * (`POST /signatures/internal`) — they are already authenticated, and emailing
- * them a token would be theatre — so `dispatch` refuses while that party is
- * still pending.
+ * them a token would be theatre — so `dispatch` refuses while they are the next
+ * one awaited, wherever they stand in the order.
  */
 async function dispatch(client, { id, actor = {}, language = "fr", sendEmail = null }) {
   await repo.lockRequest(client, id);
@@ -279,17 +289,19 @@ async function dispatch(client, { id, actor = {}, language = "fr", sendEmail = n
   }
 
   const parties = await repo.listParties(client, id);
-  const issuer = parties.find((p) => p.party_kind === "ISSUER" && p.sequence_no === 1);
-  if (issuer && issuer.status !== "SIGNED") {
+  const next = parties.find((p) => p.status === "PENDING");
+  const ours = next && next.party_kind === "ISSUER"
+    ? next
+    : parties.find((p) => p.party_kind === "ISSUER" && p.sequence_no === 1 && p.status !== "SIGNED");
+  if (ours) {
     throw new AppError(
       "ISSUER_NOT_SIGNED",
-      "The issuing company has not signed yet. Sign it internally before sending it to the counterparty.",
+      `${ours.full_name} signs next, on the document itself. Send the next link once they have signed.`,
       409,
-      { party_id: issuer.party_id },
+      { party_id: ours.party_id },
     );
   }
 
-  const next = parties.find((p) => p.status === "PENDING");
   if (!next) throw new AppError("NOTHING_TO_DISPATCH", "Every party has already been sent their link.", 409);
 
   // A DIFFERENT secret from the verify code, minted here and emailed once.
@@ -484,7 +496,7 @@ function userIdOf(sourceRef) {
  * document is not the one that was asked for.
  *
  * The next link is not sent from here: there is no mailer in this path. The
- * chain is left ready, and Send Next Link sends it.
+ * chain is left ready, Send Next Link sends it, and whoever asked is told.
  */
 async function settleOurs(client, { entityRef, userId, contentHash, actor = {} }) {
   const places = (await repo.awaitedFromUs(client, { entityRef, userId }))
@@ -494,14 +506,41 @@ async function settleOurs(client, { entityRef, userId, contentHash, actor = {} }
     const settled = await repo.settleParty(client, place.party_id, "SIGNED");
     if (!settled) continue;
     const request = await repo.getRequest(client, place.request_id);
-    if (await repo.nextPendingParty(client, place.request_id)) {
+    const next = await repo.nextPendingParty(client, place.request_id);
+    if (next) {
       await repo.transitionRequest(client, place.request_id, "PARTIALLY_SIGNED",
         ["DRAFT", "SENT", "PARTIALLY_SIGNED"]);
+      await tellSender(client, { request, next, signer: settled, userId });
     } else {
       await advance(client, { request, party: settled, actor });
     }
   }
   return places.length;
+}
+
+/**
+ * A colleague signed and somebody outside is next: whoever asked is told, since
+ * only they can send that link. Nobody was, and the client waited for an email
+ * that never came. Not when they signed it themselves: the page they are on says
+ * who is next.
+ *
+ * Isolated and logged, never thrown: the signature stands, told or not.
+ */
+async function tellSender(client, { request, next, signer, userId }) {
+  if (next.status !== "PENDING" || next.party_kind === "ISSUER" || !request.created_by || request.created_by === userId) return;
+  const { isolated } = require("../../hr/payroll/payslip.seal");
+  try {
+    await isolated(client, () => require("../../notification/notification.service").notify(client, {
+      userId: request.created_by, eventTypeKey: events.NEXT_LINK, category: "compliance", entityRef: request.entity_ref,
+      title: `${signer.full_name} signed. The next link can be sent.`,
+      body: `${next.full_name} signs next. Use Send Next Link.`,
+      about: { actor: signer.full_name, person: next.full_name },
+      dedupeKey: `${events.NEXT_LINK}:${request.request_id}:${next.party_id}`,
+      ctx: { env: client[Symbol.for("praxis.conn.env")] === "sandbox" ? "sandbox" : "live" },
+    }));
+  } catch (err) {
+    logger.warn({ err: err && err.message, request_id: request.request_id }, "the sender could not be told that the next link is due");
+  }
 }
 
 /**
