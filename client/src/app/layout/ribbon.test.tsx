@@ -890,3 +890,34 @@ describe("the phone gets the same families, not a scrolled ribbon", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("the page you are on stays in the row (SUP-2)", () => {
+  /** A row with room for five destinations of 100 and the menu, and every label 100 wide. */
+  const lay = (row: number) =>
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const item = this.classList.contains("ribbon-item") ? (this.querySelector("svg") ? 36 : 100) : 0;
+      const width = this.classList.contains("flex-1") ? row : item;
+      return { width, height: 30, top: 0, left: 0, right: width, bottom: 30, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    });
+  const shown = async () =>
+    within(await screen.findByRole("navigation", { name: /My Workspace sections/ }))
+      .getAllByRole("link")
+      .filter((a) => !a.classList.contains("hidden"))
+      .map((a) => a.textContent);
+
+  it("takes the place of the last one that fits, and the menu still holds them all", async () => {
+    const spy = lay(600);
+    try {
+      access.current = SIX_TABS;
+      renderRibbon("/workspace/notifications");
+      await waitFor(async () => expect(await shown()).toContain("Notifications"));
+      const row = await shown();
+      expect(row.at(-1)).toBe("Notifications");
+      expect(row).toContain("Today");
+      expect(row).not.toContain("My Appearance");
+      expect(screen.getByRole("button", { name: /All My Workspace destinations/ })).not.toHaveClass("hidden");
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
