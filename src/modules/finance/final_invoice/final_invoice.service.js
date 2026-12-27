@@ -117,7 +117,7 @@ async function acceptedLines(client, { dossierId = null, quotationId = null }) {
  * the client may come to what the file really paid for it instead; `charges`
  * names the ones that do. `alone` compares the lines with the quotation only.
  */
-async function differences(client, { quotation, quoted, lines, dossierId = null, invoiceId = null, tolerance, alone = false }) {
+async function differencesOf(client, { quotation, quoted, lines, dossierId = null, invoiceId = null, tolerance, alone = false }) {
   const decimals = await decimalsOf(client, INVOICE_CURRENCY);
   const already = alone ? null : billedAlready(
     await repo.otherInvoices(client, { dossierId, quotationId: quotation.quotation_id, invoiceId }), quoted, { decimals });
@@ -185,7 +185,7 @@ async function billedAgain(client, inv, lines) {
   if (policy.mode === "FREE") return { quotation: null, violations: [] };
   const { quotation, quoted } = await acceptedLines(client, { dossierId: inv.dossier_id, quotationId: inv.quotation_id });
   if (!quoted || !quoted.length) return { quotation, violations: [] };
-  const { violations } = await differences(client, { quotation, quoted, lines, dossierId: inv.dossier_id, invoiceId: inv.invoice_id, tolerance: policy.tolerance });
+  const { violations } = await differencesOf(client, { quotation, quoted, lines, dossierId: inv.dossier_id, invoiceId: inv.invoice_id, tolerance: policy.tolerance });
   return { quotation, violations: violations.filter((v) => v.code === "ALREADY_BILLED") };
 }
 
@@ -258,7 +258,7 @@ async function assertPricedSource(client, {
       { ...named, violations: [], may_explain: approves },
     );
   }
-  const { violations, charges } = await differences(client, {
+  const { violations, charges } = await differencesOf(client, {
     quotation, quoted, lines, dossierId: dossier, invoiceId: invoice ? invoice.invoice_id : null, tolerance: policy.tolerance, alone: asAccepted,
   });
   if (violations.length) {
