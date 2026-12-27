@@ -26,7 +26,7 @@ import { useCan } from "@/lib/route-access";
 import { useDebounced } from "@/lib/use-debounced";
 import { useListPaged, useRefreshList, useResource } from "@/lib/use-resource";
 import { PaperPills } from "./paper-approval";
-import { directionLabel, paperWord } from "./paper-words";
+import { directionLabel, paperTitle } from "./paper-words";
 import { TRANSIT_ORDERS_PATH, TransitOrder360Modal } from "./transit-order-360";
 import { TransitForm } from "./transit-order-form";
 
@@ -51,7 +51,7 @@ export function TransitOrdersPage() {
     list.rows,
     (r) => r.transit_order_id,
   );
-  useTrailTitle(sheetRecord ? sheetRecord.ref || paperWord("TRANSIT_ORDER", "draftTitle") : null);
+  useTrailTitle(sheetRecord ? paperTitle("TRANSIT_ORDER", sheetRecord) : null);
 
   // Every page and every search of it, not only the one on screen.
   const refreshList = useRefreshList("/transit-orders");
@@ -103,7 +103,7 @@ export function TransitOrdersPage() {
           <DocButton
             docType="TRANSIT_ORDER"
             id={r.transit_order_id}
-            title={r.ref || paperWord("TRANSIT_ORDER", "draftTitle")}
+            title={paperTitle("TRANSIT_ORDER", r)}
             label={tr("View")}
           />
         </div>

@@ -20,7 +20,7 @@ import { DELIVERY_NOTES_PATH } from "./delivery-note-360";
 import { DeliveryForm } from "./delivery-note-form";
 import { DocGroup, DocRow } from "./components";
 import { PaperPills } from "./paper-approval";
-import { directionLabel, paperWord } from "./paper-words";
+import { directionLabel, paperTitle } from "./paper-words";
 import { tone } from "./shared";
 import { TRANSIT_ORDERS_PATH } from "./transit-order-360";
 import { TransitForm } from "./transit-order-form";
@@ -73,7 +73,7 @@ export function FileDocumentsTab({ d, onChanged }: { d: api.DossierOverview; onC
         empty={tr("No transit order on this file yet.")}
         keyOf={(r) => r.transit_order_id}
         render={(r) => {
-          const title = r.ref || paperWord("TRANSIT_ORDER", "draftTitle");
+          const title = paperTitle("TRANSIT_ORDER", r);
           return (
             <DocRow
               label={
@@ -109,7 +109,7 @@ export function FileDocumentsTab({ d, onChanged }: { d: api.DossierOverview; onC
         empty={tr("No delivery note on this file yet.")}
         keyOf={(r) => r.delivery_note_id}
         render={(r) => {
-          const title = r.ref || paperWord("DELIVERY_NOTE", "draftTitle");
+          const title = paperTitle("DELIVERY_NOTE", r);
           return (
             <DocRow
               label={

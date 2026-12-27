@@ -745,6 +745,7 @@ export const en = {
     "Released_state": "Released",
     "Statutory_clause": "Statutory",
     "Add Allowance_pay": "Add Allowance",
+    "Add Another Document": "Add Another Document",
     // Feature Feedback questionnaires on Support & Feedback, owner 21/12/2026.
     "Language for {{name}}": "Language for {{name}}",
     "Questionnaires From Praxis": "Questionnaires From Praxis",
@@ -9121,6 +9122,7 @@ export const en = {
     "Greets them in the email and the portal.": "Greets them in the email and the portal.",
     "Name missing": "Name missing",
     "Name of the Other Document": "Name of the Other Document",
+    "Name of the Other Document {{n}}": "Name of the Other Document {{n}}",
     "Greets them in the email and the portal, and shows on every message and file they send.": "Greets them in the email and the portal, and shows on every message and file they send.",
     "Nobody entered a name when they were invited. Add it so the team knows who sends their messages and files.": "Nobody entered a name when they were invited. Add it so the team knows who sends their messages and files.",
     "Shown on every message and file they send. They can also correct it in their portal.": "Shown on every message and file they send. They can also correct it in their portal.",
@@ -11526,6 +11528,7 @@ export const en = {
       "{{name}} reads it, and the review becomes Finalised. It is answered once.",
     "{{name}} refused to sign on {{date}}.": "{{name}} refused to sign on {{date}}.",
     "Send the Answer": "Send the Answer",
+    "Send the Signed Copy": "Send the Signed Copy",
     "Send the Statement": "Send the Statement",
     "You answer once. Where the employee is right, correct the rating in the table first: it goes with your answer, and the overall score follows.":
       "You answer once. Where the employee is right, correct the rating in the table first: it goes with your answer, and the overall score follows.",
@@ -22838,6 +22841,7 @@ export const en = {
     "A rate per class, e.g. work-injury office / ops / high.": "A rate per class, e.g. work-injury office / ops / high.",
     "Remove class": "Remove class",
     "Remove cover": "Remove cover",
+    "Remove document {{n}}": "Remove document {{n}}",
     "Add class": "Add class",
     "Fixed amounts by band": "Fixed amounts by band",
     "Band {{n}} upper limit": "Band {{n}} upper limit",
@@ -23793,6 +23797,7 @@ export const fr: Dict = {
     "Released_state": "Publié",
     "Statutory_clause": "Prévue par la loi",
     "Add Allowance_pay": "Ajouter une indemnité",
+    "Add Another Document": "Ajouter un autre document",
     // Feature Feedback questionnaires on Support & Feedback, owner 21/12/2026.
     "Language for {{name}}": "Langue pour {{name}}",
     "Questionnaires From Praxis": "Questionnaires de Praxis",
@@ -32165,6 +32170,7 @@ export const fr: Dict = {
     "Greets them in the email and the portal.": "Pour les saluer dans l'e-mail et le portail.",
     "Name missing": "Nom manquant",
     "Name of the Other Document": "Nom de l'autre document",
+    "Name of the Other Document {{n}}": "Nom de l'autre document {{n}}",
     "Greets them in the email and the portal, and shows on every message and file they send.": "Pour les saluer dans l'e-mail et le portail ; affiché sur chaque message et fichier envoyé.",
     "Nobody entered a name when they were invited. Add it so the team knows who sends their messages and files.": "Aucun nom n'a été saisi lors de l'invitation. Ajoutez-le pour que l'équipe sache qui envoie ces messages et fichiers.",
     "Shown on every message and file they send. They can also correct it in their portal.": "Affiché sur chaque message et fichier envoyé. La personne peut aussi le corriger dans son portail.",
@@ -34566,6 +34572,7 @@ export const fr: Dict = {
       "{{name}} la lira, et l'évaluation devient Finalisée. On n'y répond qu'une fois.",
     "{{name}} refused to sign on {{date}}.": "{{name}} a refusé de signer le {{date}}.",
     "Send the Answer": "Envoyer la réponse",
+    "Send the Signed Copy": "Envoyer la copie signée",
     "Send the Statement": "Envoyer l'état de rapprochement",
     "You answer once. Where the employee is right, correct the rating in the table first: it goes with your answer, and the overall score follows.":
       "Vous répondez une seule fois. Si l'employé a raison, corrigez d'abord la note dans le tableau : elle part avec votre réponse, et la note globale suit.",
@@ -45876,6 +45883,7 @@ export const fr: Dict = {
     "A rate per class, e.g. work-injury office / ops / high.": "Un taux par classe, ex. pour les accidents du travail : office, ops, high.",
     "Remove class": "Retirer la classe",
     "Remove cover": "Retirer l'image de couverture",
+    "Remove document {{n}}": "Retirer le document {{n}}",
     "Add class": "Ajouter une classe",
     "Fixed amounts by band": "Montants fixes par tranche",
     "Band {{n}} upper limit": "Plafond de la tranche {{n}}",

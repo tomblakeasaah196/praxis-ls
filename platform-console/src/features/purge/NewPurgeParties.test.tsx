@@ -94,11 +94,12 @@ async function open() {
       </ToastProvider>
     </MemoryRouter>,
   );
-  choose(await screen.findByRole("combobox"), "acme");
+  choose(await screen.findByRole("combobox", { name: "Organisation" }), "acme");
   return user;
 }
 
 async function search(user: ReturnType<typeof userEvent.setup>, type: "Client" | "Supplier") {
+  choose(screen.getByRole("combobox", { name: "Record Group" }), "Clients and Suppliers");
   await user.click(screen.getByRole("button", { name: type }));
   await user.click(screen.getByRole("button", { name: "Search" }));
 }

@@ -123,6 +123,11 @@ const regime = (d) => s.ticks(L("Régime douanier sollicité", "Requested Custom
   { label: L("Autre régime", "Other regime"), write: d.customs_regime_other },
 ], { cols: 3 });
 
+/** What came with the order. "Other" by the name the clerk gave it: alone, it tells the declarant nothing (TRO-06). */
+const attached = (d) => s.ticks(L("Pièces jointes", "Attached Documents"), (d.documents || []).map((x) => ({
+  on: x.on, name: x.name, label: x.code === "OTHER" && has(x.name) ? L("Autre", "Other") : x.label || x.code,
+})), { cols: 4 });
+
 /** Who insures the goods, and who calls the surveyor: two elections, side by side. */
 function liability(d, co) {
   const insuredByUs = String(d.insurance_type || "CLIENT").toUpperCase() === "COMPANY";
@@ -198,7 +203,7 @@ function build(data, cfg, entity, verify) {
       totals(d, cfg, ccy),
       regime(d),
       liability(d, co),
-      s.ticks(L("Pièces jointes", "Attached Documents"), (d.documents || []).map((x) => ({ on: x.on, label: x.label || x.code })), { cols: 4 }),
+      attached(d),
       s.text(L("Instructions particulières", "Special Instructions"), [{ typed: d.instructions }]),
       has(d.declaration_ref) ? s.facts([
         [L("Déclaration en douane", "Customs Declaration"), d.declaration_ref, { mono: true }],

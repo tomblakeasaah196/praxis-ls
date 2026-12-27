@@ -133,6 +133,29 @@ function signingLinkEmail({ party, request, url, tenantName, language, brand = n
   }, { brand, company: who });
 }
 
+/** What a signature on this paper does, for the two a client signs every day. The rest say to read, then sign. */
+const SIGNING_DOES = new Map(Object.entries({
+  TRANSIT_ORDER: { en: "Your signature allows us to declare your goods to customs.", fr: "Votre signature nous autorise à déclarer vos marchandises en douane." },
+  DELIVERY_NOTE: { en: "Your signature confirms that you received the goods.", fr: "Votre signature confirme la réception des marchandises." },
+}));
+
+/**
+ * The message a request to sign starts from (SIGN-2, 26/12/2026): which paper,
+ * whose, and what we ask, in the language of the paper. The sender may change
+ * it, and nothing has to be typed or waited for before Send.
+ */
+function standardMessage({ docType, number = null, company = null, language }) {
+  const lang = language === "en" ? "en" : "fr";
+  const doc = [labelOf({ doc_type: docType }, lang), number].filter(Boolean).join(" ");
+  return [
+    t(company
+      ? { en: `Please read and sign this document from ${company}: ${doc}.`, fr: `Merci de lire et de signer ce document de ${company} : ${doc}.` }
+      : { en: `Please read and sign this document: ${doc}.`, fr: `Merci de lire et de signer ce document : ${doc}.` }, lang),
+    SIGNING_DOES.has(docType) ? t(SIGNING_DOES.get(docType), lang) : "",
+    t({ en: "If something is not right, reply to this email before you sign.", fr: "Si quelque chose ne convient pas, répondez à cet e-mail avant de signer." }, lang),
+  ].filter(Boolean).join(" ");
+}
+
 /** What the mail is about, at a glance; what is not known is left out. */
 const aboutFacts = ({ doc, docNumber = null, who = "", expires = null }, lang) => [
   [t({ fr: "Document", en: "Document" }, lang), [doc, docNumber].filter(Boolean).join(" ")],
@@ -345,4 +368,4 @@ function reminderEmail({ party, request, url, tenantName, language, nudge, brand
   }, { brand, company: who });
 }
 
-module.exports = { signingLinkEmail, otpEmail, reminderEmail, send, aboutDocument, fixedLanguage, senderOf, ABOUT_KINDS: [...ABOUT.keys()] };
+module.exports = { standardMessage, signingLinkEmail, otpEmail, reminderEmail, send, aboutDocument, fixedLanguage, senderOf, ABOUT_KINDS: [...ABOUT.keys()] };

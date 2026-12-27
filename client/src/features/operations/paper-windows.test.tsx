@@ -4,7 +4,7 @@
  */
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { choose } from "@/test/choose";
 // First of ours: the mock of the api client below is built from it.
@@ -30,9 +30,9 @@ vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
 import { NoteActions } from "./delivery-note-actions";
 import { DeliveryForm } from "./delivery-note-form";
-import { PaperCallouts, SentPanel } from "./paper-approval";
+import { PaperCallouts, PaperPills, SentPanel } from "./paper-approval";
 import { PaperSignatures } from "./paper-signatures";
-import { paperHint } from "./paper-words";
+import { paperHint, paperTitle } from "./paper-words";
 import { OrderActions } from "./transit-order-actions";
 import { TransitForm } from "./transit-order-form";
 
@@ -107,6 +107,18 @@ describe("what a transit order offers", () => {
   it("is locked while it waits, and can be withdrawn", () => {
     order({ status: "DRAFT", approval_state: "PENDING", allowed_transitions: ["ISSUED", "CANCELLED"] });
     expect(offered()).toEqual(["Withdraw", "View", "Transit order actions"]);
+  });
+
+  /** "Once you send for approval, it's no longer a draft" (meeting of 26/12/2026). */
+  it("is not called a draft while it waits", () => {
+    for (const kind of ["TRANSIT_ORDER", "DELIVERY_NOTE"] as const) {
+      const waiting = { status: "DRAFT", approval_state: "PENDING", ref: null };
+      expect(paperTitle(kind, waiting)).not.toMatch(/Draft/);
+      expect(paperTitle(kind, { ...waiting, approval_state: null })).toMatch(/Draft/);
+      const { container, unmount } = render(<PaperPills kind={kind} paper={waiting as never} />);
+      expect(container).toHaveTextContent(/^Awaiting Approval$/);
+      unmount();
+    }
   });
 
   it("asks the approver on the order itself, and nobody else", async () => {
@@ -280,6 +292,16 @@ describe("the history of an order", () => {
     const lines = (await within(box).findAllByRole("listitem")).map((l) => l.textContent);
     expect(lines[0]).toMatch(/^Unlocked to be correctedThe value is wrongBrice Test, 26 Dec 2026/);
     expect(lines[1]).toMatch(/^ApprovedAda Test, 26 Dec 2026/);
+  });
+});
+
+/** SIGN-4: the button left on a signed order asks them for nothing, and says so. */
+describe("once the client has signed", () => {
+  it("what is sent is the signed copy", async () => {
+    order({ status: "SIGNED", sent_at: "2026-12-26T10:00:00Z", allowed_transitions: ["LODGED", "CANCELLED"] });
+    await userEvent.setup().click(screen.getByRole("button", { name: "Transit order actions" }));
+    expect(await screen.findByRole("menuitem", { name: "Send the Signed Copy" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Send Again" })).toBeNull();
   });
 });
 
@@ -562,9 +584,14 @@ describe("the transit order form", () => {
     await user.click(screen.getByRole("checkbox", { name: "Invoice" }));
     await user.click(screen.getByRole("checkbox", { name: "Other" }));
     await user.type(screen.getByRole("textbox", { name: /Name of the Other Document/ }), "Fumigation certificate");
+    // As many as there are (TO-1): one is taken out again, and one left empty is nobody's.
+    for (let i = 0; i < 3; i += 1) await user.click(screen.getByRole("button", { name: "Add Another Document" }));
+    await user.type(screen.getByRole("textbox", { name: /Name of the Other Document 2/ }), "Wrong one");
+    await user.type(screen.getByRole("textbox", { name: /Name of the Other Document 3/ }), "Health certificate");
+    await user.click(screen.getByRole("button", { name: "Remove document 2" }));
     await user.click(screen.getByRole("button", { name: "Save Draft" }));
     await waitFor(() => expect(h.calls).toHaveLength(1));
-    expect(h.calls[0].body.submitted_docs).toEqual([{ code: "INVOICE" }, { code: "OTHER", note: "Fumigation certificate" }]);
+    expect(h.calls[0].body.submitted_docs).toEqual([{ code: "INVOICE" }, { code: "OTHER", note: "Fumigation certificate" }, { code: "OTHER", note: "Health certificate" }]);
   });
 
   /** Owner, 26/12/2026: a file has one transit order. */

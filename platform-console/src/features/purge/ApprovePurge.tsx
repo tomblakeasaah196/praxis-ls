@@ -161,9 +161,31 @@ export function ApprovePurge() {
             )}
             {view.warnings.length > 0 && (
               <Callout tone="warn">
-                <b>Already with your client</b>
+                <b>Already sent, received or signed</b>
                 <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
                   {view.warnings.map((w, i) => (
+                    <li key={i}>{w}</li>
+                  ))}
+                </ul>
+              </Callout>
+            )}
+
+            {(view.counted || []).length > 0 && (
+              <Callout tone="warn">
+                <b>Already counted in an approved check</b>
+                <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
+                  {(view.counted || []).map((w, i) => (
+                    <li key={i}>{w}</li>
+                  ))}
+                </ul>
+              </Callout>
+            )}
+
+            {(view.notes || []).length > 0 && (
+              <Callout>
+                <b>Good to know</b>
+                <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
+                  {(view.notes || []).map((w, i) => (
                     <li key={i}>{w}</li>
                   ))}
                 </ul>

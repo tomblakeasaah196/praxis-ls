@@ -46,7 +46,7 @@
 
 const { spawnSync } = require("child_process");
 const env = require("./ci/local-env");
-const { testsReading, docsTests } = require("./ci/areas");
+const { testsReading, testsReadingSources, appTestsReadingSources, docsTests } = require("./ci/areas");
 
 const ROOT = env.ROOT;
 const argv = process.argv.slice(2);
@@ -82,8 +82,9 @@ const under = (files, dir, re) =>
 
 /**
  * The hook's jest: the tests related to the backend files the branch changed,
- * plus the tests that READ a folder the branch changed (client screens, Help
- * Center chapters, public-web pages): those no import graph can find.
+ * plus the tests that READ what the branch changed (client screens, Help Center
+ * chapters, public-web pages, and the backend's own files as text): those no
+ * import graph can find.
  */
 function hookJest({ files, areas }) {
   const js = files.filter((f) => /^(src|scripts|tests|ops-server|packages)\/.+\.(c|m)?js$/.test(f));
@@ -95,20 +96,22 @@ function hookJest({ files, areas }) {
   // A prose change runs what CI's build-test runs for one: the tests that
   // read doc/ or a root .md (scripts/ci/areas.js docsTests).
   const prose = areas.has("prose") || areas.has("client-guide");
-  const readers = [...new Set([...testsReading(ROOT, read), ...(prose ? docsTests(ROOT) : [])])];
+  const readers = [...new Set([...testsReading(ROOT, read), ...testsReadingSources(ROOT, files), ...(prose ? docsTests(ROOT) : [])])];
   if (!js.length && !readers.length) return null;
-  const args = ["--passWithNoTests"];
+  // Those that scan the whole source take a second alone and over five beside another push:
+  // a busy PC is not a failed test.
+  const args = ["--passWithNoTests", "--testTimeout=30000"];
   if (js.length) args.push("--findRelatedTests", ...js);
   else args.push(...readers);
   // Both sets in one run: related tests by import graph, readers by path.
   return js.length && readers.length ? env.jest(...args, ...readers) : env.jest(...args);
 }
 
-/** vitest on the tests related to the app's changed source files. */
+/** vitest on the tests related to the app's changed source files, and those that read them as text. */
 const hookVitest = (app) => ({ files }) => {
   const src = under(files, app, /\.(ts|tsx|js|jsx|mjs)$/);
   if (!src.length) return null;
-  return env.bin(app, "vitest", "vitest.mjs", "related", "--run", "--passWithNoTests", ...src);
+  return env.bin(app, "vitest", "vitest.mjs", "related", "--run", "--passWithNoTests", ...new Set([...src, ...appTestsReadingSources(ROOT, app)]));
 };
 
 /** The type check that `npm run build` starts with, without the bundling. */

@@ -27,7 +27,7 @@ import { useListPaged, useRefreshList, useResource } from "@/lib/use-resource";
 import { DELIVERY_NOTES_PATH, DeliveryNote360Modal } from "./delivery-note-360";
 import { DeliveryForm } from "./delivery-note-form";
 import { PaperPills } from "./paper-approval";
-import { paperWord } from "./paper-words";
+import { paperTitle } from "./paper-words";
 
 const PAGE_SIZE = 25;
 
@@ -50,7 +50,7 @@ export function DeliveryNotesPage() {
     list.rows,
     (r) => r.delivery_note_id,
   );
-  useTrailTitle(sheetRecord ? sheetRecord.ref || paperWord("DELIVERY_NOTE", "draftTitle") : null);
+  useTrailTitle(sheetRecord ? paperTitle("DELIVERY_NOTE", sheetRecord) : null);
 
   // Every page and every search of it, not only the one on screen.
   const refreshList = useRefreshList("/delivery-notes");
@@ -110,7 +110,7 @@ export function DeliveryNotesPage() {
           <DocButton
             docType="DELIVERY_NOTE"
             id={r.delivery_note_id}
-            title={r.ref || paperWord("DELIVERY_NOTE", "draftTitle")}
+            title={paperTitle("DELIVERY_NOTE", r)}
             label={tr("View")}
           />
         </div>

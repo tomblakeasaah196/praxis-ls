@@ -1,6 +1,8 @@
 /**
  * The record types a purge can start from (PRG-01), and how each one is found,
- * named and related to the rest.
+ * named and related to the rest. The operation file, its costings, quotations
+ * and invoices, and the parties are here; every other numbered paper is in
+ * papers.js, and the records without a number in everyday.js, in the same shape.
  *
  * A type says three things and nothing more:
  *
@@ -23,25 +25,13 @@
  */
 "use strict";
 
-const LIMIT = 25;
+const { PAPERS, dateFilter, LIMIT } = require("./papers");
+const { EVERYDAY } = require("./everyday");
 
 /** `invoice` rows carry three documents; the label says which. */
 const INVOICE_KIND = { FINAL: "Invoice", PROFORMA: "Proforma", CREDIT_NOTE: "Credit Note" };
 
-function dateFilter(col, q, params) {
-  const out = [];
-  if (q.from) {
-    params.push(q.from);
-    out.push(`${col} >= $${params.length}::date`);
-  }
-  if (q.to) {
-    params.push(q.to);
-    out.push(`${col} < ($${params.length}::date + 1)`);
-  }
-  return out;
-}
-
-const TYPES = {
+const RECORDS = {
   /**
    * The root of a person who has no sign-in (person.js). Never offered to the
    * console and never accepted from it: `hidden`. It exists so the same walk
@@ -106,10 +96,23 @@ const TYPES = {
         [row.dossier_id],
       );
       for (const r of inv.rows) out.push({ type: "invoice", id: r.invoice_id });
+      // Every other paper made for this file (owner's answer of 26/12/2026:
+      // "ticked, I can untick"). One that money already left on refuses the
+      // purge by name (rules.js), and unticking it lets the rest go.
+      const more = [
+        ["transit_order", "transit_order_id"], ["delivery_note", "delivery_note_id"], ["purchase_order", "po_id"],
+        ["supplier_invoice", "supplier_invoice_id"], ["cash_request", "cash_request_id"],
+        ["extra_charge_simulation", "extra_charge_simulation_id"], ["fleet_dispatch", "fleet_dispatch_id"],
+      ];
+      for (const [table, pk] of more) {
+        const { rows } = await c.query(`SELECT ${pk} AS id FROM ${table} WHERE dossier_id = $1 ORDER BY created_at`, [row.dossier_id]);
+        for (const r of rows) out.push({ type: table, id: r.id });
+      }
       return out;
     },
-    async related() {
-      return [];
+    async related(c, row) {
+      const { rows } = await c.query("SELECT group_id AS id FROM comms_group WHERE dossier_id = $1 ORDER BY created_at", [row.dossier_id]);
+      return rows.map((r) => ({ type: "comms_group", id: r.id, ticked: false, why: "the chat group of this operation file" }));
     },
   },
 
@@ -123,13 +126,16 @@ const TYPES = {
       const where = [];
       if (q.text) {
         params.push(`%${q.text}%`);
-        where.push(`(co.doc_number ILIKE $1 OR d.ref ILIKE $1 OR d.title ILIKE $1)`);
+        where.push(`(co.doc_number ILIKE $1 OR d.ref ILIKE $1 OR d.title ILIKE $1 OR qr.public_ref ILIKE $1)`);
       }
       where.push(...dateFilter("co.created_at", q, params));
       const { rows } = await c.query(
-        `SELECT co.costing_id AS id, co.doc_number AS number, d.ref AS file_ref, co.status, co.total_ttc AS amount,
+        // One priced for a quote request has no operation file until the request is won.
+        `SELECT co.costing_id AS id, co.doc_number AS number, COALESCE(d.ref, qr.public_ref) AS file_ref, co.status, co.total_ttc AS amount,
                 co.currency, co.created_at
-           FROM costing co JOIN dossier d ON d.dossier_id = co.dossier_id
+           FROM costing co
+           LEFT JOIN dossier d ON d.dossier_id = co.dossier_id
+           LEFT JOIN quote_request qr ON qr.quote_request_id = co.quote_request_id
           ${where.length ? "WHERE " + where.join(" AND ") : ""}
           ORDER BY co.created_at DESC LIMIT ${LIMIT}`,
         params,
@@ -188,8 +194,8 @@ const TYPES = {
 
   /**
    * Test parties (PRG-07). A party purge takes everything that hangs off the
-   * party: its contacts, aliases, domains and portal access (the walk and
-   * LOOSE in plan.js), its Library documents, and its leads, quotations,
+   * party: its contacts, aliases, domains and portal access (the walk, the
+   * traces and LOOSE in plan.js), its Library documents, and its leads, quotations,
    * operation files, meetings and quote requests with what hangs off each.
    * `party` switches plan.js to the party rules: the links in PARTY_OWNED go
    * with it, and posted accounting, an issued invoice or a payment refuses it.
@@ -372,7 +378,35 @@ function partyName(r) {
   return r.legal_name || r.name || r.trading_name || r.ref || null;
 }
 
-/** The party types, in the order a request removes them: a lead under a client goes with the client. */
+/** The party types: always planned as a request of several (batch.js), and their emails go with them unless the admin says otherwise. */
 const PARTY_TYPES = ["client", "supplier", "lead"];
 
-module.exports = { TYPES, typeOf, INVOICE_KIND, LIMIT, PARTY_TYPES };
+const { client, supplier, lead, dossier, costing, quotation, invoice, ...hidden } = RECORDS;
+const { quote_request, ...papers } = PAPERS;
+
+/**
+ * Every type, in the order a request of several removes them: what holds the
+ * others first, so a paper that goes with its client, its operation file or its
+ * order is planned once, under it, and its own line says so (batch.js).
+ */
+const TYPES = { ...hidden, client, supplier, lead, dossier, quote_request, costing, quotation, invoice, ...papers, ...EVERYDAY };
+
+/** How the console lists them. "person" is the one kind that is not a record (person.js). */
+const GROUPS = [
+  ["sales", "Sales", ["quote_request", "costing", "quotation", "invoice", "contact_enquiry"]],
+  ["operations", "Operations", ["dossier", "transit_order", "delivery_note", "extra_charge_simulation"]],
+  ["buying", "Buying", ["purchase_request", "purchase_order", "goods_received_note", "supplier_invoice"]],
+  ["money", "Money", ["cash_request", "regie_advance", "treasury_transfer", "reconciliation", "cash_count"]],
+  ["people", "People", ["person", "hr_contract", "salary_advance_request"]],
+  ["recruitment", "Recruitment", ["vacancy", "job_applicant", "talent_pool"]],
+  ["time", "Time and Training", ["leave_request", "attendance_day", "appraisal_cycle", "training", "onboarding_checklist"]],
+  ["planner", "Meetings and Tasks", ["meeting", "task", "calendar_event"]],
+  ["fleet", "Fleet, Assets and Office", ["vehicle", "driver_license", "fleet_dispatch", "work_order", "asset", "office_expense"]],
+  ["library", "Library and Chat", ["library_document", "comms_group"]],
+  ["parties", "Clients and Suppliers", ["client", "supplier", "lead", "client_application", "client_document", "supplier_document", "entity_document"]],
+];
+
+/** The types a request may name: every one but the hidden root of a person with no sign-in. */
+const RECORD_TYPES = Object.keys(TYPES).filter((k) => !TYPES[k].hidden);
+
+module.exports = { TYPES, typeOf, INVOICE_KIND, LIMIT, PARTY_TYPES, RECORD_TYPES, GROUPS };
