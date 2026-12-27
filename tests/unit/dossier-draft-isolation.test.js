@@ -54,6 +54,10 @@ const ALLOW_BASE_TABLE = {
     "Renumbering client codes (NUM-02) keeps a code that an issued costing " +
     "already prints. It joins that costing to its file to know the client; a " +
     "paper sent out counts whatever state its file is in, and no file is listed.",
+  "modules/vault/document_vault/document_vault.repo.js":
+    "Attaching a document (E2E-105): the ONE file the upload names, by " +
+    "dossier_id, to know whose right it asks. The new-file window attaches to " +
+    "its own draft. Nothing of the file is shown.",
   "modules/vault/document_vault/document_vault.library.js":
     "Names ONE known document from the file it is filed against (its client, " +
     "its entity) by dossier_id. A draft's documents are the uploader's and " +
