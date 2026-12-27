@@ -23,7 +23,7 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { ExtraChargeEstimate } from "@/features/commercial/extra-charge-estimate";
 import { UseTheCharges } from "@/features/commercial/extra-charge-papers";
 import {
-  boxProblem, daysIn, fileExtraCharges, percentIn, saveFileExtraCharges,
+  aboutFreeDays, boxProblem, daysIn, fileExtraCharges, percentIn, saveFileExtraCharges, usualDays,
   type FileEstimate, type FilePlan, type Missing, type TryDraft,
 } from "@/lib/extra-charges";
 import { dateFmt } from "@/lib/format";
@@ -122,7 +122,7 @@ export function FileExtraCharges({
   const unsaved = planWrong || (Object.keys(wanted) as (keyof FilePlan)[]).some((k) => wanted[k] !== plan[k]);
   const busy = wrong || now !== settled || asked.isFetching;
   const failed = asked.error ? errMsg(asked.error) : null;
-  const usual = result.free_time.standard[0];
+  const usual = result.free_time.standard;
   const tries: TryDraft = { leave_on: shown.leave_on, return_days: shown.return_days, discount_percent: discount };
 
   /** Kept on the file, and said so. False when it was refused: the reason is on the screen. */
@@ -208,14 +208,14 @@ export function FileExtraCharges({
           </Field>
           <Field
             label={tr("Free Time in Port (Days)")}
-            about={tr("Only when the shipping line agreed something else. Left empty, its usual days are used.")}
+            about={aboutFreeDays(usual)}
             aboutLabel={tr("About the free days")}
             error={boxProblem(shown.free_port_days, "days")}
           >
-            <Input inputMode="numeric" className="num" value={shown.free_port_days} placeholder={text(usual?.port)} onChange={(e) => change({ free_port_days: e.target.value })} />
+            <Input inputMode="numeric" className="num" value={shown.free_port_days} placeholder={usualDays(usual, "port")} onChange={(e) => change({ free_port_days: e.target.value })} />
           </Field>
           <Field label={tr("Free Time for the Empty (Days)")} error={boxProblem(shown.free_empty_days, "days")}>
-            <Input inputMode="numeric" className="num" value={shown.free_empty_days} placeholder={text(usual?.empty)} onChange={(e) => change({ free_empty_days: e.target.value })} />
+            <Input inputMode="numeric" className="num" value={shown.free_empty_days} placeholder={usualDays(usual, "empty")} onChange={(e) => change({ free_empty_days: e.target.value })} />
           </Field>
           {(mayEdit || unsaved) && (
             <div className="flex flex-wrap justify-end gap-2">

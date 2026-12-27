@@ -127,8 +127,10 @@ What the migration puts in, and where each figure was read, is in the rows thems
 `source_url`) and is shown on the Rates tab.
 
 - **Published and entered:** Maersk, CMA CGM and Hapag-Lloyd for Cameroon; the Douala container terminal.
-- **Published, not confirmed yet:** Kribi. Its yard occupancy was not in the list found, so Douala's is there.
-- **Nothing published:** MSC, Grimaldi and COSCO. They borrow Maersk's until somebody enters theirs.
+- **Published, not confirmed yet:** Kribi. The prices were printed by a magazine, not found on the terminal's own
+  site, and the article has gone: the link opens the copy the Internet Archive keeps (15874). Its yard occupancy was
+  not in it, so Douala's is there.
+- **Nothing published:** MSC, Grimaldi, COSCO and PIL. They borrow Maersk's until somebody enters theirs.
 
 A country with no card at all gives no figure and says so: add its fallback line card and its port card by
 migration, then its people can edit them.

@@ -71,6 +71,7 @@ the port keeps the day it left. The date you try is for those still there.
 3. Under **What They Depend On**, check the **Destination**. The free days and the storage price follow it.
 4. When the shipping line agreed something else than its usual free days, enter **Free Time in Port (Days)** or
    **Free Time for the Empty (Days)**. Left empty, the usual days are used, shown in grey.
+   With ordinary and refrigerated containers together, both show, **11 / 2** for example: the ⓘ says which is which.
 5. Press **Save on the File**. To go back to what was saved, press **Undo** instead.
 
 The two **Free Time** fields are also on the file's own form, so you can fill them in when you open the file.

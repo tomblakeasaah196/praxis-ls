@@ -71,7 +71,8 @@ exemple 15 à 24, et le jour où le premier commence. Un conteneur sorti du port
    le prix du magasinage la suivent.
 4. Quand la compagnie maritime a accordé autre chose que ses jours habituels, saisissez **Free Time in Port (Days)**
    (« Franchise au port (jours) ») ou **Free Time for the Empty (Days)** (« Franchise du vide (jours) »). Laissés vides, les
-   jours habituels sont utilisés, affichés en gris.
+   jours habituels sont utilisés, affichés en gris. Avec des conteneurs ordinaires et frigorifiques ensemble, les
+   deux s'affichent, **11 / 2** par exemple : le ⓘ dit lequel est lequel.
 5. Appuyez sur **Save on the File** (« Enregistrer sur le dossier »). Pour revenir à ce qui était enregistré, appuyez
    plutôt sur **Undo** (« Annuler »).
 

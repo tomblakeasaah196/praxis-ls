@@ -30,7 +30,7 @@ import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { groupTypes, searchWords, typeLabel } from "@/lib/container-types";
 import {
-  NOTHING_TRIED, boxProblem, createSimulation, daysIn, extraChargeRates, fileExtraCharges, numberIn, previewExtraCharges, triesOf, triesWrong, updateSimulation,
+  NOTHING_TRIED, aboutFreeDays, boxProblem, createSimulation, daysIn, extraChargeRates, fileExtraCharges, numberIn, previewExtraCharges, triesOf, triesWrong, updateSimulation, usualDays,
   type Question, type Rates, type SavedSimulation, type TryDraft,
 } from "@/lib/extra-charges";
 import { cn } from "@/lib/cn";
@@ -260,7 +260,7 @@ function SimulationWindow({
   const result = touched && !key ? null : (touched ? preview.data : null) ?? saved?.result ?? null;
   const busy = taking || (touched && key !== null && (key !== settled || preview.isFetching));
   const failed = touched && key && preview.error ? errMsg(preview.error) : null;
-  const standard = result?.free_time.standard[0];
+  const standard = result?.free_time.standard;
 
   const listed = portsOf(rates);
   const ports = filePort && !listed.some((p) => p.id === filePort.id) ? [...listed, filePort] : listed;
@@ -432,11 +432,11 @@ function SimulationWindow({
           </div>
 
           <div className={cn("grid grid-cols-2 gap-3", wrong ? "items-start" : "items-end")}>
-            <Field label={tr("Free Time in Port (Days)")} about={tr("Only when the shipping line agreed something else. Left empty, its usual days are used.")} aboutLabel={tr("About the free days")} error={boxProblem(draft.freePort, "days")}>
-              <Input inputMode="numeric" className="num" value={draft.freePort} placeholder={text(standard?.port)} onChange={(e) => change({ freePort: e.target.value })} />
+            <Field label={tr("Free Time in Port (Days)")} about={aboutFreeDays(standard)} aboutLabel={tr("About the free days")} error={boxProblem(draft.freePort, "days")}>
+              <Input inputMode="numeric" className="num" value={draft.freePort} placeholder={usualDays(standard, "port")} onChange={(e) => change({ freePort: e.target.value })} />
             </Field>
             <Field label={tr("Free Time for the Empty (Days)")} error={boxProblem(draft.freeEmpty, "days")}>
-              <Input inputMode="numeric" className="num" value={draft.freeEmpty} placeholder={text(standard?.empty)} onChange={(e) => change({ freeEmpty: e.target.value })} />
+              <Input inputMode="numeric" className="num" value={draft.freeEmpty} placeholder={usualDays(standard, "empty")} onChange={(e) => change({ freeEmpty: e.target.value })} />
             </Field>
           </div>
         </div>
