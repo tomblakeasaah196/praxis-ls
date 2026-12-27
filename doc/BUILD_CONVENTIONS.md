@@ -349,7 +349,10 @@ alone a `core.hooksPath` somebody else set (it says so).
 
 It runs on Windows and Linux alike. It picks the gates from the files the
 branch changes against `origin/main` (`scripts/ci/areas.js`, the mapping CI
-uses too), and runs fast forms of the slow ones. A gate that cannot run where
+uses too), and runs fast forms of the slow ones: the lints first, then the
+tests that import a changed file and those that READ files as text (the tests
+that scan the source for a forbidden call or a missing wording), which no import
+graph finds. A gate that cannot run where
 you are, because an app's packages are not installed there or a worktree uses
 another checkout's `@praxis/shared`, is SKIPPED with one line saying why and
 what makes it run. It is never failed for that and never skipped silently, and
