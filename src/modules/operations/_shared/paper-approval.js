@@ -161,8 +161,9 @@ function paperApproval({
     return read(client, id);
   }
 
-  /** Open an approved paper again, to correct it. Its number stays; its approval and our signature do not. */
-  async function unlock(client, { id, reason, actor = {} }) {
+  /** Open an approved paper again, to correct it. Its number stays; its approval and our signature do not.
+   *  Within the caller's transaction, so that a correction can open the paper and be saved in one move. */
+  async function open(client, { id, reason, actor = {} }) {
     await atomically(client, async () => {
       const row = await lock(client, id);
       if (!row) throw notFound();
@@ -193,7 +194,19 @@ function paperApproval({
         after: { status: "DRAFT", approval_state: null, reason },
       });
     });
-    return read(client, id);
+  }
+
+  async function unlock(client, args) {
+    await open(client, args);
+    return read(client, args.id);
+  }
+
+  /** Whether sending it for approval asks anybody. With no chain for it, or none
+   *  for its amount, it is approved as it stands (`submit`). */
+  async function asksSomebody(client, row) {
+    const chainOf = await executor().workflowFor(client, chain);
+    if (!chainOf) return false;
+    return executor().applicableSteps(await executor().stepsOf(client, chainOf.workflow_id), amount(row)).length > 0;
   }
 
   /** The chain cleared: numbered and signed when it is that kind of paper, and
@@ -252,7 +265,7 @@ function paperApproval({
   }
   onApproved.registerReject(prefix, (client, { id, actor }) => rejectedByChain(client, { id, actor: actor || {} }));
 
-  return { submit, withdraw, unlock, withdrawOnFile, approvedByChain, rejectedByChain, assertFileOpen, assertUnlocked, assertApproved, cleared, close };
+  return { submit, withdraw, open, unlock, asksSomebody, withdrawOnFile, approvedByChain, rejectedByChain, assertFileOpen, assertUnlocked, assertApproved, cleared, close };
 }
 
 module.exports = { paperApproval };

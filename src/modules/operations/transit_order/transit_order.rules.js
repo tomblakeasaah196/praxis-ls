@@ -64,6 +64,8 @@ const LOCKED = {
   approved: "This transit order is approved, so it is locked. Unlock it first, and say why.",
   signed: "The client has signed this transit order, so it can no longer be changed.",
   open: "This transit order is not locked: it can be changed as it is.",
+  meanwhile: "Somebody else opened this transit order in the meantime, so your correction is not saved. Reload the page to see it as it is now, then make your correction.",
+  numbered: "This transit order has its number, so its file and its company no longer change. For another file, cancel this order and write a new one.",
 };
 
 const CUSTOMS_REGIMES = ["IM4", "IM7", "IM8", "EX1", "EX2"];
@@ -139,14 +141,18 @@ function assertTransition(from, to) {
  *
  * Returns the list of what is missing rather than throwing on the first one, so
  * the operator fixes the form once instead of five times.
+ *
+ * The CARGO is on it: the client authorises us to declare something, and an
+ * order without a line was approved, signed and lodged with nothing on it.
  */
-function issueBlockers(to) {
+function issueBlockers(to, lines = []) {
   const missing = [];
   if (!to.entity_id) missing.push("issuing entity");
   if (!to.dossier_id) missing.push("operations file");
   if (!to.customs_regime && !to.customs_regime_other) missing.push("customs regime");
   if (!to.service_direction) missing.push("direction (import/export)");
   if (to.declared_value === null || to.declared_value === undefined) missing.push("declared value");
+  if (!(lines || []).some((l) => l && String(l.label || "").trim())) missing.push("at least one cargo line with a description");
   // "Other" alone tells the declarant nothing: it says which paper it is (TRO-06).
   if ((Array.isArray(to.submitted_docs) ? to.submitted_docs : []).some((d) => d && d.code === "OTHER" && !String(d.note || "").trim())) {
     missing.push("name of the other document");
@@ -154,8 +160,8 @@ function issueBlockers(to) {
   return missing;
 }
 
-function assertCanIssue(to) {
-  const missing = issueBlockers(to);
+function assertCanIssue(to, lines) {
+  const missing = issueBlockers(to, lines);
   if (missing.length) {
     throw new AppError(
       "INCOMPLETE",
@@ -198,6 +204,48 @@ function assertEditable(to) {
   if (to.status !== "DRAFT" || to.approval_state === "APPROVED") {
     throw new AppError("LOCKED", LOCKED.approved, 422, { status: to.status });
   }
+  return true;
+}
+
+/**
+ * A correction was written on an approved order. Is it still one? A colleague
+ * may have opened it while the form was filled in, and what they wrote on it
+ * since is not overwritten by a page that never saw it.
+ */
+function assertStillLocked(to) {
+  if (to.status === "CANCELLED") return assertEditable(to);
+  if (to.status === "DRAFT" && !["PENDING", "APPROVED"].includes(to.approval_state)) {
+    throw new AppError("PAPER_NOT_LOCKED", LOCKED.meanwhile, 422, { status: to.status });
+  }
+  return true;
+}
+
+/**
+ * A NUMBERED ORDER STAYS ON ITS FILE AND ITS COMPANY. It keeps its number when
+ * it is opened again to be corrected, and the client knows that number: moved
+ * to another file, one client's order became another's, and with another
+ * company its letterhead no longer matched the prefix of its number. A wrong
+ * file is a wrong order: it is cancelled, and another is written.
+ */
+function assertSameFile(to, patch = {}) {
+  if (!to.ot_number) return true;
+  const moved = ["dossier_id", "entity_id"].filter((k) => patch[k] !== undefined && patch[k] !== to[k]);
+  if (moved.length) throw new AppError("LOCKED", LOCKED.numbered, 422, { fields: moved });
+  return true;
+}
+
+/**
+ * The day the client signed on paper. The paper prints it beside their name, so
+ * it is the day they signed and not the day somebody filed the copy: never one
+ * that is still to come, nor one before the order they signed existed.
+ * Days are compared as `YYYY-MM-DD`, in the company's own time zone.
+ */
+function assertSignedOn(day, { today, issued = null }) {
+  const refuse = (message) => {
+    throw new AppError("VALIDATION_ERROR", message, 422, { signed_at: [message] });
+  };
+  if (day > today) refuse("The client cannot have signed on a day that is still to come.");
+  if (issued && day < issued) refuse("The client cannot have signed before the day this order was issued.");
   return true;
 }
 
@@ -301,6 +349,9 @@ module.exports = {
   assertCanIssue,
   assertCanLodge,
   assertEditable,
+  assertStillLocked,
+  assertSameFile,
+  assertSignedOn,
   normaliseDocs,
   computeValues,
   totalWeight,
