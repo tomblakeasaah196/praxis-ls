@@ -23,12 +23,16 @@ export type DocFact = {
 
 export type DocHistoryItem = {
   at: string | null;
-  kind: "signed" | "sign_link" | "emailed";
+  /** `returned`: the mail server sent the email back, and this is the day it said so. */
+  kind: "signed" | "sign_link" | "emailed" | "returned";
   who: string | null;
   side?: "person" | "company";
   /** Signed on paper and recorded by HR, not signed in Praxis. */
   paper?: boolean;
+  /** An email: SENT, FAILED, or SUPPRESSED (TEST sends none). A signing link: where its signer stands. */
   status?: string;
+  /** What became of the email that carried a signing link. */
+  email_status?: string | null;
   subject?: string | null;
 };
 
@@ -55,7 +59,7 @@ export type DocView = {
   /** Why it may not be emailed as it stands, in the server's own sentence. */
   unsendable?: string | null;
   language: string;
-  /** A contract prints in the language it was drafted in, whatever is picked. */
+  /** The paper has a language of its own (a contract, a quotation, an account opening) and prints in it, whatever is picked. */
   language_fixed: boolean;
   party: string | null;
   facts: DocFact[];

@@ -23,21 +23,31 @@ const ofRejectedVersionSql = (t, costingId) => `EXISTS (
    WHERE rv.costing_id = ${costingId} AND rv.status = 'REJECTED'
      AND ${t}.created_at BETWEEN rv.requested_at AND rv.decided_at)`;
 
-/** `c` is the caller's alias for the costing row. */
-const sentBackAtSql = (c) => `(CASE
-  WHEN ${c}.status = 'DRAFT' OR (${c}.status = 'REJECTED' AND NOT EXISTS (
+/** In its author's hands: it can be corrected. `c` is the caller's alias for the costing row, here and below. */
+const correctable = (c) => `(${c}.status = 'DRAFT' OR (${c}.status = 'REJECTED' AND NOT EXISTS (
     SELECT 1 FROM costing sb_other
      WHERE sb_other.costing_id <> ${c}.costing_id AND sb_other.status <> 'REJECTED'
-       AND (sb_other.dossier_id = ${c}.dossier_id OR sb_other.quote_request_id = ${c}.quote_request_id)))
-  THEN COALESCE((
-    SELECT CASE WHEN sb_task.status = 'REJECTED' THEN sb_task.acted_at END
+       AND (sb_other.dossier_id = ${c}.dossier_id OR sb_other.quote_request_id = ${c}.quote_request_id))))`;
+
+/** `what` of the last decision taken on it, when that decision sent it back. */
+const ofLastReturn = (c, what) => `(
+    SELECT CASE WHEN sb_task.status = 'REJECTED' THEN ${what} END
       FROM approval_task sb_task
      WHERE sb_task.entity_ref = 'costing:' || ${c}.costing_id
        AND sb_task.status IN ('APPROVED', 'VALIDATED', 'REJECTED')
        AND sb_task.decision_label IS DISTINCT FROM '${UNLOCK_DECISION}'
        AND NOT ${ofRejectedVersionSql("sb_task", `${c}.costing_id`)}
      ORDER BY sb_task.acted_at DESC NULLS LAST, sb_task.created_at DESC
-     LIMIT 1), CASE WHEN ${c}.status = 'REJECTED' THEN ${c}.updated_at END)
+     LIMIT 1)`;
+
+const sentBackAtSql = (c) => `(CASE WHEN ${correctable(c)}
+  THEN COALESCE(${ofLastReturn(c, "sb_task.acted_at")}, CASE WHEN ${c}.status = 'REJECTED' THEN ${c}.updated_at END)
   END)`;
 
-module.exports = { sentBackAtSql, ofRejectedVersionSql };
+/** That same decision's words and person, `{reason, by}` (E2E-112). Null with the day above, and for a costing
+ *  refused before its decisions were kept. */
+const sentBackWhySql = (c) => `(CASE WHEN ${correctable(c)}
+  THEN ${ofLastReturn(c, "jsonb_build_object('reason', sb_task.note, 'by', sb_task.acted_by)")}
+  END)`;
+
+module.exports = { sentBackAtSql, sentBackWhySql, ofRejectedVersionSql };

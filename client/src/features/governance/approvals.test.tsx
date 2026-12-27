@@ -87,6 +87,27 @@ describe("Approvals: a money record names itself", () => {
     expect((await screen.findAllByText("Invoice · Probe SARL, SLAS-OPS-2026-0001")).length).toBeGreaterThan(0);
   });
 
+  it("says who a costing is for, and the request it prices while there is no file (E2E-112)", async () => {
+    tenant.mockImplementation(async () => [{
+      ...invoice, entity_ref: "costing:3fa85f64-5717-4562-b3fc-2c963f66afa6", entity_label: "SLAS-CST-2026-0009",
+      entity_facts: { number: "SLAS-CST-2026-0009", who: "Probe SARL", file: "SLAS-SQ-2026-0014", amount: "1905.61", currency: "EUR" },
+    }]);
+    view("/approvals");
+    expect((await screen.findAllByText("Costing SLAS-CST-2026-0009 · Probe SARL, SLAS-SQ-2026-0014")).length).toBeGreaterThan(0);
+    // What waits is in francs in its own column; the sheet's own currency is said beside the name.
+    expect(screen.getAllByText("1,905.61 EUR · Raised by Awa Ndiaye").length).toBeGreaterThan(0);
+  });
+
+  it("says who the next version of a costing is for, under the name it already has (E2E-112)", async () => {
+    tenant.mockImplementation(async () => [{
+      ...invoice, entity_ref: "costing:3fa85f64-5717-4562-b3fc-2c963f66afa6", subject: "SLAS-CST-2026-0009 · New version",
+      entity_facts: { number: "SLAS-CST-2026-0009", who: "Probe SARL", file: "SLAS-OPS-2026-0001", amount: "1250000", currency: "XAF" },
+    }]);
+    view("/approvals");
+    expect((await screen.findAllByText("SLAS-CST-2026-0009 · New version")).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Probe SARL, SLAS-OPS-2026-0001 · Raised by Awa Ndiaye").length).toBeGreaterThan(0);
+  });
+
   it("says a supplier's bill by the name the server gave it, with its file, and its amount once", async () => {
     tenant.mockImplementation(async () => [{
       ...invoice, entity_ref: "supplier_invoice:3fa85f64-5717-4562-b3fc-2c963f66afa6", entity_label: "Draft supplier invoice from Garage SARL, B-12",

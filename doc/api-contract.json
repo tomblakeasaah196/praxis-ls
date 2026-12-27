@@ -3204,6 +3204,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/final-invoices/already-billed": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/final-invoices/real-costs": {
       "auth": true,
       "rbac": true,

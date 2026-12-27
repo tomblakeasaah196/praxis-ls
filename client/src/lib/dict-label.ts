@@ -44,3 +44,11 @@ export function lineName(l: { label?: string | null; item_label_en?: string | nu
   const listed = [l.item_label_en, l.item_label_fr].map((n) => (n || "").trim());
   return saved && !listed.includes(saved) ? saved : readerName(l.item_label_en, l.item_label_fr, saved);
 }
+
+/**
+ * A charge's description, as it is read. The reclassifications of the catalogue
+ * wrote themselves into it, "[Reclassé #R014 → #D132 par audit interne. …]":
+ * the form that edits the charge keeps the note, nobody else needs it (E2E-109).
+ */
+export const itemDescription = (stored: string | null | undefined): string =>
+  (stored || "").replace(/\s*\[(?:Reclassé|Recodé) #\w+ → #\w+[^\]]*\]/g, "").trim();

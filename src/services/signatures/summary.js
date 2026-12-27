@@ -41,6 +41,8 @@
  */
 "use strict";
 
+const { currencies } = require("@praxis/shared");
+
 const str = (v) => (v === null || v === undefined ? "" : String(v));
 
 /**
@@ -51,12 +53,13 @@ const str = (v) => (v === null || v === undefined ? "" : String(v));
  * makes a string comparison in a test fail for reasons that have nothing to do
  * with the figure. Grouping from en-US (a stable comma) and substituting a
  * space gives the French presentation the tenant expects and a value that is
- * the same on every machine.
+ * the same on every machine. Decimals are the paper's own: a currency with
+ * cents always shows them, a whole amount of francs (or a count) has none.
  */
 function money(value, currency) {
   const n = Number(value);
   if (!Number.isFinite(n)) return "";
-  const dp = Number.isInteger(n) ? 0 : 2;
+  const dp = Math.max(str(currency).trim() ? currencies.decimalsFor(currency) : 0, Number.isInteger(n) ? 0 : 2);
   const grouped = new Intl.NumberFormat("en-US", {
     minimumFractionDigits: dp, maximumFractionDigits: dp,
   }).format(n).replace(/,/g, " ");

@@ -560,7 +560,6 @@ export type CostEntry = CostOrigin & {
 };
 export type CostEntryInput = {
   dossier_id: string;
-  entity_id: string;
   dictionary_item_id?: string;
   /** What the company really paid: with the supplier's VAT for a charge paid for
    *  the client, before VAT for one of our own. */
@@ -650,7 +649,6 @@ export type BulkCostLine = {
 /** The whole sheet in one transaction — never 15 round trips. */
 export const bulkRecordCosts = (body: {
   dossier_id: string;
-  entity_id: string;
   entry_date: string;
   source_doc_ref: string;
   lines: BulkCostLine[];

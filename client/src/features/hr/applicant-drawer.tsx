@@ -239,7 +239,7 @@ export function Assessment({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="text-sm font-semibold text-foreground">{tr("AI Assessment")}</h3>
-          <p className={cn("mt-0.5 text-sm", kind.warn ? "text-warn-ink" : "text-muted-foreground")}>
+          <p className={cn("mt-0.5 text-sm", kind.warn ? "text-warn" : "text-muted-foreground")}>
             {kind.text}
           </p>
         </div>

@@ -1076,7 +1076,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
     return {
       entity_id: po.entity_id || null,
       data: {
-        number: po.doc_number || String(po.po_id).slice(0, 8), date: po.created_at, status: po.status,
+        number: po.doc_number || String(po.po_id).slice(0, 8), draft: !po.doc_number, date: po.created_at, status: po.status,
         currency: po.currency || "XAF",
         delivery_on: po.delivery_on, due_on: po.due_on, delivery_location: po.delivery_location,
         payment_means: po.payment_means, pay_days: Number(po.pay_days || 0),
@@ -1115,7 +1115,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
       // The requester's employing entity (DT-03): a request has no file.
       entity_id: pr.doc_entity_id || null,
       data: {
-        number: pr.doc_number || String(pr.pr_id).slice(0, 8), date: pr.created_at, status: pr.status, department: pr.department,
+        number: pr.doc_number || String(pr.pr_id).slice(0, 8), draft: !pr.doc_number, date: pr.created_at, status: pr.status, department: pr.department,
         party: { name: pr.requester || pr.department || "—", lines: [pr.department].filter(Boolean) },
         reason: pr.justification || undefined, lines, totals: { total_ttc: total }, currency: null,
         requester_name: pr.requester_name || null,
@@ -2631,7 +2631,7 @@ module.exports = {
   resolveCfg,
   // The View page (template.view.js): the language a record prints in, and the
   // name its file goes by.
-  documentLanguage, pdfFileName,
+  documentLanguage, recordLanguageFor, pdfFileName,
   // What an email kept as a paper says the time in (quotation.acceptance.js).
   companyTimeZone,
   // Exported for document_signature.service, which needs the SAME record shape

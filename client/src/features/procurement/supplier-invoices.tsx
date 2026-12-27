@@ -140,8 +140,16 @@ function ReverseForm({
   onSaved: () => void;
 }) {
   const [reason, setReason] = React.useState("");
+  const [entryDate, setEntryDate] = React.useState(todayISO);
+  const [books, setBooks] = React.useState<BooksDay | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+
+  function pick(day: string) {
+    setEntryDate(day);
+    setBooks(null);
+    setError(null);
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -150,11 +158,14 @@ function ReverseForm({
     try {
       await api.reverseSupplierInvoice(invoice.supplier_invoice_id, {
         reason: reason || undefined,
+        entry_date: entryDate,
       });
       onSaved();
       onClose();
     } catch (err) {
-      setError(errMsg(err));
+      const refused = err instanceof ApiError ? booksDayOf(err.fields) : null;
+      setBooks(refused);
+      if (!refused) setError(errMsg(err));
     } finally {
       setBusy(false);
     }
@@ -182,10 +193,19 @@ function ReverseForm({
             placeholder={tr("Entered twice, supplier credit, wrong period…")}
           />
         </Field>
+        <Field
+          label={tr("Entry Date")}
+          about={tr("Today, or the first day of an open month when this one is closed.")}
+          required
+          className="sm:max-w-xs"
+        >
+          <DateField value={entryDate} onChange={pick} />
+        </Field>
+        {books && <BooksDayNotice books={books} onUse={pick} />}
         {error && <ErrorState message={error} />}
         <FormButtons
           busy={busy}
-          disabled={busy}
+          disabled={busy || !entryDate || !!books}
           onCancel={onClose}
           saveLabel={tr("Reverse Invoice")}
         />

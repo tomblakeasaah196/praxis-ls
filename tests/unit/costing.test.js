@@ -70,11 +70,17 @@ describe("computeCosting", () => {
 describe("reconcile", () => {
   it("computes variance and over-budget flag", () => {
     const r = reconcile(2000000, 2300000);
-    expect(r.variance).toBe(300000);
-    expect(r.variance_percent).toBe(15);
+    expect(r.variance).toBe(-300000);
+    expect(r.variance_percent).toBe(-15);
     expect(r.over_budget).toBe(true);
   });
-  it("under budget", () => {
-    expect(reconcile(2000000, 1800000).over_budget).toBe(false);
+  it("under budget, what is left is above zero", () => {
+    expect(reconcile(2000000, 1800000)).toMatchObject({ variance: 200000, variance_percent: 10, over_budget: false });
+  });
+  it("reads the same as the file's Budget Reconciliation: budget less actual (E2E-107)", () => {
+    const { summarise } = require("../../src/modules/costing/dossier_reconciliation/dossier_reconciliation.rules");
+    for (const [budget, actual] of [[2000000, 2300000], [2000000, 1800000], [500, 500]]) {
+      expect(reconcile(budget, actual).variance).toBe(summarise([{ budget_ttc: budget, actual_ttc: actual }]).totals.variance);
+    }
   });
 });

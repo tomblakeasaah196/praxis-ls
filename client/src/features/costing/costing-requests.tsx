@@ -11,7 +11,7 @@
 import * as React from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { pageShell } from "@/lib/layout";
-import { tr, trc, tv, currentLocale } from "@/lib/i18n";
+import { tr, trc, currentLocale } from "@/lib/i18n";
 import { HubTabs, HubCrumb } from "@/components/tabbed-hub";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
@@ -25,13 +25,13 @@ import { Field, Select } from "@/components/ui/modal";
 import { RowActions } from "@/components/ui/row-actions";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { useDebounced } from "@/lib/use-debounced";
-import { dateFmt } from "@/lib/format";
 import { reportActionError } from "@/lib/action-error";
 import { useCan } from "@/lib/route-access";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { COSTING_BASE } from "./costing-model";
 import { askedShipment } from "./asked-facts";
 import { DueCell, RequestDocuments } from "./asked-shipment";
+import { SentBackCallout } from "./sent-back-callout";
 import {
   VIEW_LABEL,
   askLabel,
@@ -316,9 +316,11 @@ function CostingRequestSheet({
       }
     >
       {isSentBack(r) && (
-        <Callout tone="warn" className="mb-4" title={tv("An approver sent this costing back on {{date}}", { date: dateFmt(r.costing_sent_back_at) })}>
-          {tr("Open it to read why, correct it, then submit it for approval again.")}
-        </Callout>
+        <SentBackCallout ask={r} tone="warn" className="mb-4">
+          {r.costing_sent_back_reason
+            ? tr("Open it, correct it, then submit it for approval again.")
+            : tr("Open it to read why, correct it, then submit it for approval again.")}
+        </SentBackCallout>
       )}
       {stopped && <Callout tone="info" className="mb-4">{stopped}</Callout>}
       <Facts facts={about} />

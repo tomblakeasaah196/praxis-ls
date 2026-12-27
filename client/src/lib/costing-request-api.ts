@@ -36,6 +36,9 @@ export type CostingRequest = {
   costing_status?: string | null;
   /** When an approver sent its costing back, until it is submitted again. */
   costing_sent_back_at?: string | null;
+  /** Who sent it back and why, in their words. Unknown for one refused before decisions were kept. */
+  costing_sent_back_by_name?: string | null;
+  costing_sent_back_reason?: string | null;
   cancelled_at?: string | null;
   priced_at: string | null;
   priced_by_name?: string | null;

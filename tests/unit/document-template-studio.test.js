@@ -28,6 +28,7 @@ jest.mock("../../src/shared/cache/identity-cache", () => ({ getGrants: jest.fn()
 const identityCache = require("../../src/shared/cache/identity-cache");
 const pdf = require("../../src/services/pdf.service");
 const kit = require("../../src/services/documents/templates/kit");
+const sheet = require("../../src/services/documents/templates/sheet");
 const registry = require("../../src/services/documents/templates/registry");
 const service = require("../../src/modules/documents/template/template.service");
 const canonical = require("../../src/services/signatures/canonical");
@@ -266,6 +267,17 @@ describe("DT-11: report sheets", () => {
 describe("DT-17: amounts", () => {
   test("XAF with no currency master prints no decimals", () => {
     expect(kit.money(1614483.75, "XAF", {})).toMatch(/^1\s614\s484 XAF$/);
+  });
+  // "1 000" stood above "192.50" on a euro invoice (E2E-120).
+  test("a currency with cents shows them on every amount; a whole amount of francs has none", () => {
+    expect(kit.money(1000, "EUR", { language: "en" })).toMatch(/^1\s000\.00 EUR$/);
+    expect(kit.figure(1000, "USD", { language: "fr" })).toMatch(/^1\s000,00$/);
+    expect(kit.figure(0, "EUR", { language: "en" })).toBe("0.00");
+    // Whatever a company's own table says of the franc.
+    expect(kit.figure(1000000, "XAF", { currencies: { XAF: { symbol: "FCFA", decimals: 2 } } })).toMatch(/^1\s000\s000$/);
+    expect(sheet.unitFigure(1000, { language: "en" }, "EUR")).toMatch(/^1\s000\.00$/);
+    expect(sheet.unitFigure(1000, { language: "en" }, "XAF")).toMatch(/^1\s000$/);
+    expect(sheet.unitFigure(1250.5, { language: "en" }, "XAF")).toMatch(/^1\s250\.50$/);
   });
   test("an English sheet uses a decimal point, a French one a comma", () => {
     expect(kit.money(12.5, "EUR", { language: "en" })).toBe("12.50 EUR");

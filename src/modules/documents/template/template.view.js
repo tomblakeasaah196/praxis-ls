@@ -79,10 +79,10 @@ async function signingLinks(client, ref) {
   return rows;
 }
 
-/** System sends of this document (the older direct send, notifications). */
+/** What Praxis itself sent for this document, and whether each email left: TEST withholds it, a mail server may refuse it. */
 async function systemSends(client, ref) {
   const { rows } = await client.query(
-    `SELECT to_address, status, COALESCE(sent_at, queued_at) AS at
+    `SELECT to_address, status, provider_message_id, COALESCE(sent_at, queued_at) AS at
        FROM email_send_log
       WHERE entity_ref = $1
       ORDER BY COALESCE(sent_at, queued_at) DESC
@@ -90,6 +90,26 @@ async function systemSends(client, ref) {
     [ref],
   );
   return rows;
+}
+
+const same = (a, b) => String(a || "").toLowerCase() === String(b || "").toLowerCase();
+const moment = (v) => new Date(v || 0).getTime();
+/** The log's time is the start of the work that sent the email, a few seconds before the link's own. */
+const AROUND_MS = 5 * 60_000;
+
+/**
+ * The signing links and the emails as rows of history. The email that carried a
+ * link, its reminders and its codes are the link's own row; an email that left
+ * before the link was made is another one, and keeps its line.
+ */
+function sentRows(links, sends) {
+  const to = (l) => sends.filter((s) => same(s.to_address, l.email));
+  const carried = (l) => to(l).sort((a, b) => Math.abs(moment(a.at) - moment(l.sent_at)) - Math.abs(moment(b.at) - moment(l.sent_at)))[0];
+  const ofALink = (s) => links.some((l) => same(s.to_address, l.email) && moment(s.at) > moment(l.sent_at) - AROUND_MS);
+  return [
+    ...links.map((l) => ({ at: l.sent_at, kind: "sign_link", who: l.full_name || l.email, status: l.status, email_status: (carried(l) || {}).status || null })),
+    ...sends.filter((s) => !ofALink(s)).map((s) => ({ at: s.at, kind: "emailed", who: s.to_address, status: s.status })),
+  ];
 }
 
 const PERSON_REASONS = new Set(["READ_APPROVED", "ACKNOWLEDGED", "ACCEPTED"]);
@@ -190,14 +210,10 @@ async function summary(client, { docType, recordId, language = null }) {
     }
   }
 
-  const linkEmails = new Set(links.map((l) => String(l.email || "").toLowerCase()));
   const history = [
     ...paperRows,
     ...sigs.map((s) => ({ at: s.signed_at, kind: "signed", who: s.signer_name || null, side: isPerson(s) ? "person" : "company" })),
-    ...links.map((l) => ({ at: l.sent_at, kind: "sign_link", who: l.full_name || l.email, status: l.status })),
-    ...sends
-      .filter((s) => !linkEmails.has(String(s.to_address || "").toLowerCase()))
-      .map((s) => ({ at: s.at, kind: "emailed", who: s.to_address, status: s.status })),
+    ...sentRows(links, sends),
   ];
 
   return {
@@ -211,9 +227,10 @@ async function summary(client, { docType, recordId, language = null }) {
     // with a mark, never sent (PAY-42, E2E-92).
     draft: data.draft === true || Boolean(unsent && unsent.details && unsent.details.status === "DRAFT"),
     unsendable: unsent ? unsent.message : null,
-    // A contract prints in the language it was drafted in, whatever is picked.
+    // A contract, a quotation and an account opening print in the language they
+    // were written in, whatever is picked: the page then offers no choice (E2E-118).
     language: lang,
-    language_fixed: docType === "EMPLOYMENT_CONTRACT" && !!data.language,
+    language_fixed: !!service.recordLanguageFor(docType, data),
     party: documentFacts.partyName(docType, data),
     facts: documentFacts.facts(docType, data, extras),
     filename: service.pdfFileName(docType, data, lang),
@@ -221,16 +238,48 @@ async function summary(client, { docType, recordId, language = null }) {
     module_key: moduleKeyForDocType(docType),
     signing,
     history,
+    // For `mailHistory` to look up what came back; the route takes them out.
+    message_ids: sends.map((s) => s.provider_message_id).filter(Boolean),
   };
 }
 
-/** Outbound mail filed against this document that the reader's mailboxes show. */
-async function mailHistory(identityClient, { ref, userId }) {
+/**
+ * What only the mailboxes know: the mail filed against this document that the
+ * reader's own mailboxes show, and which of its emails came back. A message
+ * still in Drafts went to nobody.
+ */
+async function mailHistory(identityClient, { ref, userId, messageIds = [] }) {
   const threadRepo = require("../../mail/mail/thread.repo");
-  const rows = await threadRepo.timelineByEntity(identityClient, ref, { limit: 10, userId });
-  return rows
-    .filter((m) => String(m.direction || "").toUpperCase() === "OUT")
-    .map((m) => ({ at: m.received_at, kind: "emailed", who: m.to_address || null, subject: m.subject || null }));
+  const filed = await threadRepo.timelineByEntity(identityClient, ref, { limit: 10, userId });
+  const ours = filed.filter((m) => String(m.direction || "").toUpperCase() === "OUT");
+  const drafts = await draftsAmong(identityClient, ours.map((m) => m.email_message_id));
+  const written = ours.filter((m) => !drafts.has(m.email_message_id));
+  return [
+    ...written.map((m) => ({ at: m.received_at, kind: "emailed", who: m.to_address || null, subject: m.subject || null })),
+    ...await cameBack(identityClient, { written: written.map((m) => m.email_message_id), messageIds }),
+  ];
+}
+
+async function draftsAmong(client, ids) {
+  if (!ids.length) return new Set();
+  const { rows } = await client.query("SELECT email_message_id FROM email_message WHERE email_message_id = ANY($1::uuid[]) AND folder = 'DRAFTS'", [ids]);
+  return new Set(rows.map((r) => r.email_message_id));
+}
+
+/** The returns a mail server reported for these emails. A delay is not a return: the message may still arrive. */
+async function cameBack(client, { written, messageIds }) {
+  if (!written.length && !messageIds.length) return [];
+  const { rows } = await client.query(
+    `SELECT recipient::text AS who, max(reported_at) AS at
+       FROM email_bounce
+      WHERE bounce_type = 'HARD'
+        AND (original_message_id = ANY($1::uuid[]) OR original_message_id_header = ANY($2::text[]))
+      GROUP BY recipient, COALESCE(original_message_id::text, original_message_id_header)
+      ORDER BY max(reported_at) DESC
+      LIMIT 10`,
+    [written, messageIds],
+  );
+  return rows.map((r) => ({ at: r.at, kind: "returned", who: r.who }));
 }
 
 /** Newest first, at most `max`, undated rows last. */
@@ -241,4 +290,4 @@ function sortHistory(items, max = 20) {
     .slice(0, max);
 }
 
-module.exports = { summary, mailHistory, sortHistory, refOf, contractSigning };
+module.exports = { summary, mailHistory, sortHistory, sentRows, refOf, contractSigning };

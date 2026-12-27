@@ -251,7 +251,7 @@ function NewAccountPanel({
         </span>
       </div>
       {exists && (
-        <p className="mt-2 text-xs text-warn-ink">
+        <p className="mt-2 text-xs text-warn">
           {tv("{{code}} already exists. Pick it from the list instead.", { code })}
         </p>
       )}
