@@ -9,6 +9,11 @@
  * "I've paid" is a proof, not a payment: three short steps — which invoices,
  * how and when, the receipt — and finance confirms it. Until they do, the
  * invoice reads "In review" rather than "Paid", because that is the truth.
+ *
+ * SEVERAL COMPANIES (POR-18). A client may owe more than one of the tenant's
+ * companies, each with its own bank account. Then every invoice says whose it
+ * is, "How to pay" has a block per company, and one proof is for one of them.
+ * With a single company none of that is on the screen.
  */
 import * as React from "react";
 import { useTranslation } from "react-i18next";
@@ -25,6 +30,7 @@ import {
   type InvoiceSummary,
   type PaymentProof,
   type PayTo,
+  type PayToCompany,
   type InvoiceState,
   type InvoiceDocuments,
 } from "@/lib/portal-api";
@@ -94,7 +100,8 @@ export function InvoiceStatePill({ inv }: { inv: InvoiceSummary }) {
   return <Pill tone={STATE_TONE[inv.state]}>{t(`portal.bill.state.${inv.state}`)}</Pill>;
 }
 
-export function InvoiceRow({ inv, onOpen }: { inv: InvoiceSummary; onOpen: (i: InvoiceSummary) => void }) {
+/** `named`: say which company issued it, when there are several. */
+export function InvoiceRow({ inv, onOpen, named = false }: { inv: InvoiceSummary; onOpen: (i: InvoiceSummary) => void; named?: boolean }) {
   const { t } = useTranslation();
   const open = inv.state !== "PAID" && inv.state !== "CANCELLED";
   return (
@@ -106,6 +113,7 @@ export function InvoiceRow({ inv, onOpen }: { inv: InvoiceSummary; onOpen: (i: I
           <span className="pt-mono min-w-0 text-[0.95rem] font-bold text-foreground">{inv.doc_number || t("portal.bill.invoice")}</span>
           <span className="pt-num shrink-0 text-[0.95rem] font-bold text-foreground">{money(open ? inv.outstanding : inv.total, inv.currency)}</span>
         </span>
+        {named ? <span className="mt-0.5 block text-xs text-muted-foreground">{inv.entity_name}</span> : null}
         <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
           <InvoiceStatePill inv={inv} />
           {inv.dossier_ref ? (
@@ -163,15 +171,16 @@ export function BillingPage() {
   const openInv = (b?.invoices || []).filter((i) => i.state !== "PAID" && i.state !== "CANCELLED");
   const paidInv = (b?.invoices || []).filter((i) => i.state === "PAID");
   const payable = openInv.filter((i) => i.state !== "IN_REVIEW");
+  const named = new Set(b?.invoices.map((i) => i.entity_id)).size > 1;
 
   return (
     <div>
       <PageHeader
         title={t("portal.nav.billing")}
         action={
-          b?.how_to_pay ? (
+          b?.pay_to.length ? (
             <InfoButton label={t("portal.bill.howToPay")} title={t("portal.bill.howToPay")}>
-              <HowToPay to={b.how_to_pay} />
+              <HowToPay companies={b.pay_to} />
             </InfoButton>
           ) : null
         }
@@ -209,7 +218,7 @@ export function BillingPage() {
             ) : (tab === "open" ? openInv : paidInv).length ? (
               <div className="pt-card pt-rows overflow-hidden">
                 {(tab === "open" ? openInv : paidInv).map((inv) => (
-                  <InvoiceRow key={inv.invoice_id} inv={inv} onOpen={setInvoice} />
+                  <InvoiceRow key={inv.invoice_id} inv={inv} onOpen={setInvoice} named={named} />
                 ))}
               </div>
             ) : (
@@ -292,10 +301,37 @@ function BalanceCard({ billing, onPay, canPay }: { billing: PortalBilling; onPay
   );
 }
 
-function HowToPay({ to }: { to: PayTo }) {
+/** Said in place of an account the company does not have: never another company's. */
+function NoAccount({ company }: { company: string }) {
+  const { t } = useTranslation();
+  return <p className="rounded-2xl bg-[var(--pt-soft)] p-4 text-sm text-foreground">{t("portal.bill.noAccount", { company })}</p>;
+}
+
+/** The accounts to pay: a block per company, named when there are several. */
+function HowToPay({ companies }: { companies: PayToCompany[] }) {
   const { t } = useTranslation();
   return (
     <div>
+      {companies.map((c) => (
+        <section key={c.entity_id} className="mt-6 first:mt-0" aria-label={c.name}>
+          {companies.length > 1 ? <h3 className="mb-3 font-bold text-foreground">{c.name}</h3> : null}
+          {c.accounts.map((a) => (
+            <div key={a.currencies[0]} className="mt-4 first-of-type:mt-0">
+              {c.accounts.length > 1 ? <p className="pt-label">{a.currencies.join(", ")}</p> : null}
+              {a.account ? <Account to={a.account} /> : <NoAccount company={c.name} />}
+            </div>
+          ))}
+        </section>
+      ))}
+      <p className="mt-3 rounded-2xl bg-[var(--pt-soft)] p-4 text-sm text-muted-foreground">{t("portal.bill.howToPayHint")}</p>
+    </div>
+  );
+}
+
+function Account({ to }: { to: PayTo }) {
+  const { t } = useTranslation();
+  return (
+    <>
       <div className="flex items-center gap-3">
         <IconDisc>
           <BankIcon />
@@ -311,8 +347,7 @@ function HowToPay({ to }: { to: PayTo }) {
         <CopyRow label={t("portal.bill.iban")} value={to.iban} />
         <CopyRow label={t("portal.bill.swift")} value={to.swift_bic} />
       </div>
-      <p className="mt-3 rounded-2xl bg-[var(--pt-soft)] p-4 text-sm text-muted-foreground">{t("portal.bill.howToPayHint")}</p>
-    </div>
+    </>
   );
 }
 
@@ -629,6 +664,9 @@ const isoDay = (offset = 0) => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };
 
+const byDueDate = (list: InvoiceSummary[]) =>
+  [...list].sort((a, b) => String(a.payment_due_on || "").localeCompare(String(b.payment_due_on || "")));
+
 export function PaySheet({
   open,
   billing,
@@ -670,7 +708,9 @@ export function PaySheet({
   React.useEffect(() => {
     if (!open) return;
     setStep(0);
-    setPicked(preselect.filter((id) => payable.some((i) => i.invoice_id === id)));
+    // The invoices of one company: the one whose invoice falls due first.
+    const wanted = byDueDate(payable.filter((i) => preselect.includes(i.invoice_id)));
+    setPicked(wanted.filter((i) => i.entity_id === wanted[0].entity_id).map((i) => i.invoice_id));
     setAmountTouched(false);
     setMethod(null);
     setProvider("");
@@ -698,6 +738,10 @@ export function PaySheet({
   const paid = parseAmount(amount);
   const paidOn = when === "today" ? isoDay(0) : when === "yesterday" ? isoDay(-1) : otherDay;
   const mixed = new Set(chosen.map((i) => i.currency)).size > 1;
+  const named = billing.pay_to.length > 1;
+  // The company the invoices picked are owed to, and its account in their currency.
+  const company = named ? billing.pay_to.find((c) => c.entity_id === chosen[0]?.entity_id) : billing.pay_to[0];
+  const account = (company?.accounts.find((a) => a.currencies.includes(currency)) || company?.accounts[0])?.account;
 
   const canNext = [
     paid > 0 && !mixed,
@@ -709,9 +753,9 @@ export function PaySheet({
     const inv = payable.find((i) => i.invoice_id === id);
     setPicked((l) => {
       if (l.includes(id)) return l.filter((x) => x !== id);
-      // One proof, one currency: picking a different currency starts over.
-      const others = payable.filter((i) => l.includes(i.invoice_id));
-      return others.length && inv && others[0].currency !== inv.currency ? [id] : [...l, id];
+      // One proof, one company, one currency: picking a different one starts over.
+      const other = payable.find((i) => l.includes(i.invoice_id));
+      return other && inv && (other.currency !== inv.currency || other.entity_id !== inv.entity_id) ? [id] : [...l, id];
     });
   }
 
@@ -722,8 +766,7 @@ export function PaySheet({
     // Spread the amount over the invoices in the order they fall due, so a
     // part-payment settles the oldest first — what finance would do anyway.
     let left = paid;
-    const allocations = [...chosen]
-      .sort((a, b) => String(a.payment_due_on || "").localeCompare(String(b.payment_due_on || "")))
+    const allocations = byDueDate(chosen)
       .map((i) => {
         const a = Math.min(left, i.outstanding);
         left = Math.round((left - a) * 100) / 100;
@@ -792,6 +835,7 @@ export function PaySheet({
           {payable.length ? (
             <>
               <p className="pt-label">{t("portal.pay.which")}</p>
+              {named ? <p className="mb-3 text-sm text-muted-foreground">{t("portal.err.ONE_COMPANY")}</p> : null}
               <div className="grid gap-2">
                 {payable.map((i) => {
                   const on = picked.includes(i.invoice_id);
@@ -809,6 +853,7 @@ export function PaySheet({
                         </span>
                         <span className="min-w-0">
                           <span className="pt-mono block truncate text-sm font-bold">{i.doc_number}</span>
+                          {named ? <span className="block text-xs text-foreground">{i.entity_name}</span> : null}
                           <span className="block text-xs text-muted-foreground">{i.dossier_ref || relDayTitle(i.payment_due_on)}</span>
                         </span>
                       </span>
@@ -879,14 +924,19 @@ export function PaySheet({
             </div>
           ) : null}
 
-          {method === "BANK" && billing.how_to_pay ? (
+          {method === "BANK" && account ? (
             <details className="mt-4 rounded-[16px] bg-[var(--pt-soft)] px-4 py-3">
               <summary className="cursor-pointer text-sm font-semibold text-primary-ink">{t("portal.bill.howToPay")}</summary>
               <div className="mt-2">
-                <CopyRow label={t("portal.bill.account")} value={billing.how_to_pay.account_number} />
-                <CopyRow label={t("portal.bill.iban")} value={billing.how_to_pay.iban} />
+                {named ? <p className="text-sm font-semibold text-foreground">{company?.name}</p> : null}
+                <CopyRow label={t("portal.bill.account")} value={account.account_number} />
+                <CopyRow label={t("portal.bill.iban")} value={account.iban} />
               </div>
             </details>
+          ) : method === "BANK" && company ? (
+            <div className="mt-4">
+              <NoAccount company={company.name} />
+            </div>
           ) : null}
 
           <p className="pt-label mt-5">{t("portal.pay.when")}</p>

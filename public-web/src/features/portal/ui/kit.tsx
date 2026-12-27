@@ -46,6 +46,20 @@ export function errorText(e: unknown): string {
 
 export type Load<T> = { data: T | null; error: string | null; loading: boolean; reload: () => void };
 
+/** Is the window at least this wide, now and as it changes? */
+export function useWide(from: string) {
+  const query = `(min-width: ${from})`;
+  const [wide, setWide] = React.useState(() => typeof window !== "undefined" && !!window.matchMedia && window.matchMedia(query).matches);
+  React.useEffect(() => {
+    if (!window.matchMedia) return;
+    const m = window.matchMedia(query);
+    const on = () => setWide(m.matches);
+    m.addEventListener?.("change", on);
+    return () => m.removeEventListener?.("change", on);
+  }, [query]);
+  return wide;
+}
+
 /**
  * Load once per `key`, keep the last data while reloading (so a pull to refresh
  * never flashes a skeleton over content the person was reading), and report an

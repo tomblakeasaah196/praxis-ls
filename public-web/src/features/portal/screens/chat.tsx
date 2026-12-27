@@ -31,7 +31,7 @@ import { getLang } from "@/lib/i18n";
 import { useBranding } from "@/app/branding";
 import { cn } from "@/lib/cn";
 import { usePortal } from "../lib/portal-context";
-import { Sheet, EmptyState, Shimmer, errorText, IconDisc, useLoad } from "../ui/kit";
+import { Sheet, EmptyState, Shimmer, errorText, IconDisc, useLoad, useWide } from "../ui/kit";
 import { ChatIcon, CloseIcon, ShipIcon, AlertIcon, ChevronLeftIcon, PlusIcon, ChevronDownIcon, ImageIcon, MicIcon, PinIcon, DocIcon } from "../ui/icons";
 import { dayLabel, whenShort } from "../lib/when";
 import { seedAttachmentUrl } from "../lib/chat-media";
@@ -77,23 +77,10 @@ function usePoll(fn: () => void, ms: number, on: boolean) {
   }, [ms, on]);
 }
 
-function useWide() {
-  const query = "(min-width: 768px)";
-  const [wide, setWide] = React.useState(() => typeof window !== "undefined" && !!window.matchMedia && window.matchMedia(query).matches);
-  React.useEffect(() => {
-    if (!window.matchMedia) return;
-    const m = window.matchMedia(query);
-    const on = () => setWide(m.matches);
-    m.addEventListener?.("change", on);
-    return () => m.removeEventListener?.("change", on);
-  }, []);
-  return wide;
-}
-
 export function ChatSheet({ open, target, onClose, onRead }: { open: boolean; target: ChatTarget; onClose: () => void; onRead?: () => void }) {
   const { t } = useTranslation();
   const portal = usePortal();
-  const wide = useWide();
+  const wide = useWide("768px");
   const titleId = React.useId();
   const [active, setActive] = React.useState<Open | null>(null);
   const [threads, setThreads] = React.useState<ChatThread[] | null>(null);

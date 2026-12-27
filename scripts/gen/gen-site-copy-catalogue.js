@@ -616,8 +616,8 @@ function labelSets() {
  */
 function shorter(section, keys) {
   if (keys === true) return true;
-  const label = [...keys].sort();
-  const not = [...CASE.CASES[section].PROSE].sort();
+  const label = [...keys].sort().join(" ");
+  const not = [...CASE.CASES[section].PROSE].sort().join(" ");
   return JSON.stringify({ not }).length < JSON.stringify(label).length ? { not } : label;
 }
 
@@ -629,8 +629,8 @@ function renderLabels(map, where) {
     ` * The LABEL keys ${where} renders in Title Case (owner decision D5).`,
     " * Source: scripts/gen/site-copy-case.js — classify a key THERE, then run",
     " *   node scripts/gen/gen-site-copy-catalogue.js",
-    " * `true` = every key in the section; a list = the keys below it; `not` = every key but",
-    " * these, where that is shorter to download. `*` is an array index.",
+    " * `true` = every key in the section; a list = the keys below it, a space between; `not` =",
+    " * every key but these, where that is shorter to download. `*` is an array index.",
     " */",
     'import type { LabelKeys } from "@/lib/label-case";',
     "",
@@ -638,7 +638,7 @@ function renderLabels(map, where) {
   ];
   for (const k of sorted) {
     const v = map[k];
-    lines.push(`  ${JSON.stringify(k)}: ${Array.isArray(v) || v === true ? JSON.stringify(v) : `{ not: ${JSON.stringify(v.not)} }`},`);
+    lines.push(`  ${JSON.stringify(k)}: ${typeof v === "string" || v === true ? JSON.stringify(v) : `{ not: ${JSON.stringify(v.not)} }`},`);
   }
   lines.push("};", "");
   return lines.join("\n");

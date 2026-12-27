@@ -174,6 +174,9 @@ function invoiceView(row, asOf = today()) {
     payment_due_on: row.payment_due_on,
     days_to_due: days,
     currency: row.currency || "XAF",
+    // The one of our companies that issued it, and that is paid for it (POR-18).
+    entity_id: row.entity_id || null,
+    entity_name: row.entity_name || null,
     total,
     paid,
     credited,
@@ -496,19 +499,9 @@ const documentTypes = (c) => repo.documentTypes(c);
 
 /* ── billing ────────────────────────────────────────────────────────────── */
 
-/**
- * The primary account the invoice PDF prints (entity-letterhead.paymentBlock),
- * so "how to pay" on screen is exactly what is on the paper — never a second,
- * portal-only list of accounts that could drift from it.
- */
-async function howToPay(c, entityId) {
-  if (!entityId) return null;
-  const { entity, accounts } = await repo.entityForPayment(c, entityId);
-  if (!entity) return null;
-  const block = letterhead.paymentBlock(entity, accounts);
-  const a = (block.accounts || [])[0];
-  if (!a) return null;
-  return {
+/** An account as the portal shows it: what a transfer needs, and nothing else of it. */
+const payTo = (a) => (a
+  ? {
     label: a.label || null,
     bank_name: a.bank_name || null,
     branch: a.branch || null,
@@ -517,27 +510,70 @@ async function howToPay(c, entityId) {
     swift_bic: a.swift_bic || null,
     currency: a.currency || null,
     holder_name: a.holder_name || null,
+  }
+  : null);
+
+/**
+ * How to pay one of our companies: the account for each currency it is owed in
+ * (entity-letterhead.accountToPay), the ones that share an account together.
+ * `account` is null where the company has none to pay into.
+ */
+async function companyToPay(c, entityId, currencies) {
+  const { entity, accounts } = await repo.entityForPayment(c, entityId);
+  const out = [];
+  for (const currency of new Set(currencies)) {
+    const account = letterhead.accountToPay(entity, accounts, currency);
+    const id = account ? account.treasury_account_id || null : null;
+    const same = out.find((x) => Boolean(x.account) === Boolean(account) && x.id === id);
+    if (same) same.currencies.push(currency);
+    else out.push({ id, currencies: [currency], account });
+  }
+  return {
+    entity_id: entityId,
+    name: entity ? entity.legal_name : null,
+    accounts: out.map((x) => ({ currencies: x.currencies, account: payTo(x.account) })),
   };
+}
+
+/** What a client still has to pay, and has not told us they paid. */
+const OWED = ["DUE", "OVERDUE", "PART_PAID"];
+
+/**
+ * Who a client pays (POR-18): every company with an invoice still open, each
+ * with its own account, the newest invoice first. A client of two companies was
+ * shown the account of one of them for the invoices of both.
+ *
+ * With nothing open there is nobody to pay, and the page still says how to pay a
+ * company the client only has one of. With several it names none: it could not
+ * say which.
+ */
+async function companiesToPay(c, { invoices, clientEntityId }) {
+  const owed = new Map();
+  for (const i of invoices) {
+    if (!OWED.includes(i.state) || !i.entity_id) continue;
+    owed.set(i.entity_id, [...(owed.get(i.entity_id) || []), i.currency]);
+  }
+  if (!owed.size) {
+    const known = new Set([...invoices.map((i) => i.entity_id), clientEntityId].filter(Boolean));
+    if (known.size !== 1) return [];
+    const only = await companyToPay(c, [...known][0], [invoices[0] ? invoices[0].currency : null]);
+    return only.accounts[0].account ? [only] : [];
+  }
+  const out = [];
+  for (const [entityId, currencies] of owed) out.push(await companyToPay(c, entityId, currencies));
+  return out;
 }
 
 async function billing(c, { clientId }) {
   const asOf = today();
-  const rows = await repo.billingInvoices(c, clientId);
-  const invoices = rows.map((r) => invoiceView(r, asOf));
+  const invoices = (await repo.billingInvoices(c, clientId)).map((r) => invoiceView(r, asOf));
   const proofs = await repo.clientProofs(c, clientId);
-  // "How to pay" for the entity that issued the newest invoice still open — the
-  // company this client actually owes money to.
-  const openRow = rows.find((r) => {
-    const v = invoiceView(r, asOf);
-    return ["DUE", "OVERDUE", "PART_PAID"].includes(v.state);
-  });
   const company = await repo.clientIdentity(c, clientId);
-  const payTo = await howToPay(c, (openRow && openRow.entity_id) || (company && company.entity_id) || null);
   return {
     totals: totalsByCurrency(invoices),
     invoices,
     proofs: proofs.map(proofView),
-    how_to_pay: payTo,
+    pay_to: await companiesToPay(c, { invoices, clientEntityId: company && company.entity_id }),
   };
 }
 
@@ -548,7 +584,7 @@ async function invoice(c, { clientId, invoiceId, lang }) {
   return {
     ...detail,
     summary: row ? invoiceView(row) : null,
-    how_to_pay: await howToPay(c, entity && entity.entity_id),
+    how_to_pay: entity && entity.entity_id ? (await companyToPay(c, entity.entity_id, [entity.currency])).accounts[0].account : null,
     // The supporting documents finance has shared with this invoice (14160).
     documents: await bundles.clientView(c, { clientId, invoiceId }),
   };
@@ -605,10 +641,11 @@ function proofView(p) {
 
 /**
  * "I have paid." Checked the way a finance clerk would: every invoice named is
- * this client's and issued, no invoice is named twice, and the amounts spread
- * across invoices do not exceed what was paid. What is NOT checked is whether
- * the money arrived — that is the whole reason this is a claim for finance to
- * confirm rather than a receipt.
+ * this client's and issued, no invoice is named twice, they were all issued by
+ * one of our companies (POR-18: one transfer reaches one bank account), and the
+ * amounts spread across invoices do not exceed what was paid. What is NOT
+ * checked is whether the money arrived — that is the whole reason this is a
+ * claim for finance to confirm rather than a receipt.
  */
 async function submitProof(c, { clientId, email, name = null, amount, currency, method, provider, paidOn, reference, note, dossierId, allocations = [], file, slug }) {
   if (!file) throw new AppError("FILE_REQUIRED", "Add a photo or PDF of your receipt", 422);
@@ -628,6 +665,9 @@ async function submitProof(c, { clientId, email, name = null, amount, currency, 
   if (allocs.length) {
     const found = await repo.payableInvoices(c, clientId, allocs.map((a) => a.invoice_id));
     if (found.length !== allocs.length) throw notFound("One of those invoices");
+    if (new Set(found.map((i) => i.entity_id)).size > 1) {
+      throw new AppError("ONE_COMPANY", "One payment goes to one company. Send a separate proof for each company.", 422);
+    }
     const spread = round2(allocs.reduce((s, a) => s + a.amount, 0));
     if (spread > total + 0.01) {
       throw new AppError("ALLOCATION_EXCEEDS", "The invoices add up to more than the amount paid", 422);
@@ -1038,7 +1078,7 @@ module.exports = {
   modeOf, invoiceView, totalsByCurrency, shipmentCard,
   clientIdentity, home, shipments, shipment, stageDocument,
   requests, uploadForRequest, answerRequest, shareDocument, requestFile, documentTypes,
-  billing, invoice, invoicePdf, submitProof, proofFile, howToPay,
+  billing, invoice, invoicePdf, submitProof, proofFile,
   team, addTeamMember, updateTeamMember, removeTeamMember,
   staffRequests, createRequest, documentStatus, requestDocuments, reviewRequest, staffRequestFile, syncRequests, filesAs,
   staffProofs, confirmProof, rejectProof,

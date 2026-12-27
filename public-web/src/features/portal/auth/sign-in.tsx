@@ -54,7 +54,7 @@ import { deviceCanUsePasskey, signWithPasskey, isCancel, biometricKind } from ".
 import { firstNameOf } from "../lib/portal-context";
 import { resolvePortalTheme, setPortalTheme } from "../lib/theme";
 import { BrandMark, SignInScene, useSignInPhoto } from "../ui/brand";
-import { Avatar, InfoButton, PasswordField, Switch, errorText, Busy } from "../ui/kit";
+import { Avatar, InfoButton, PasswordField, Switch, errorText, useWide, Busy } from "../ui/kit";
 import { CodeInput } from "../ui/code-input";
 import { PortalInAppNotice } from "../ui/in-app-notice";
 import {
@@ -150,7 +150,8 @@ export function SignInFrame({ children, info = true }: { children: React.ReactNo
     },
     [lightRef, tilt.ref],
   );
-  const wide = useWide();
+  // The hero's split width (`lg`): the lanes exist only at and above it.
+  const wide = useWide("1024px");
   const taglineMain = t("portal.signin.taglineMain");
   const enter = (step: string) => cn("hero-enter", step, entered && "is-in");
 
@@ -286,20 +287,6 @@ export function SignInFrame({ children, info = true }: { children: React.ReactNo
       </div>
     </div>
   );
-}
-
-/** The hero's split width (`lg`), live — the lanes exist only at and above it. */
-function useWide() {
-  const query = "(min-width: 1024px)";
-  const [wide, setWide] = React.useState(() => typeof window !== "undefined" && !!window.matchMedia && window.matchMedia(query).matches);
-  React.useEffect(() => {
-    if (!window.matchMedia) return;
-    const m = window.matchMedia(query);
-    const on = () => setWide(m.matches);
-    m.addEventListener?.("change", on);
-    return () => m.removeEventListener?.("change", on);
-  }, []);
-  return wide;
 }
 
 /** What the portal is for, shown beside the form where there is room for it.

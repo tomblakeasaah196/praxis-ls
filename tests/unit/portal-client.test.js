@@ -130,6 +130,65 @@ describe("invoice state, as a client reads it", () => {
   });
 });
 
+describe("who a client pays (POR-18)", () => {
+  const inv = (id, entity, over = {}) => ({
+    invoice_id: id, status: "POSTED_LOCKED", currency: "XAF", total_ttc: "1000", allocated: "0", credited: "0", in_review: "0",
+    entity_id: entity, entity_name: `Company ${entity}`, ...over,
+  });
+  const account = (entity, currency, over = {}) => ({
+    treasury_account_id: `${entity}-${currency}`, kind: "BANK", label: `${entity} ${currency}`, currency, account_number: `${entity}-${currency}`,
+    is_active: true, is_primary: false, ...over,
+  });
+  let accounts;
+  const billing = async (...rows) => {
+    mockRepo.billingInvoices = async () => rows;
+    return svc.billing(c, { clientId: "cl-1" });
+  };
+  const said = (page) => page.pay_to.map((p) => [p.entity_id, ...p.accounts.map((a) => [a.currencies.join(), a.account && a.account.account_number])]);
+
+  beforeEach(() => {
+    accounts = { A: [account("A", "XAF", { is_primary: true })], B: [account("B", "EUR", { is_primary: true })], EMPTY: [] };
+    mockRepo.clientProofs = async () => [];
+    mockRepo.clientIdentity = async () => ({ client_id: "cl-1", entity_id: "A" });
+    mockRepo.entityForPayment = async (_c, id) => ({ entity: { entity_id: id, legal_name: `Company ${id}` }, accounts: accounts[id] });
+  });
+
+  it("every company with an invoice open, each with its own account, and each invoice says whose it is", async () => {
+    const page = await billing(inv("i-1", "B", { currency: "EUR" }), inv("i-2", "A"), inv("i-3", "A"));
+    expect(said(page)).toEqual([["B", ["EUR", "B-EUR"]], ["A", ["XAF", "A-XAF"]]]);
+    expect(page.pay_to[0].name).toBe("Company B");
+    expect(page.invoices[1]).toMatchObject({ entity_id: "A", entity_name: "Company A" });
+    // What a transfer needs, and nothing else of the account.
+    expect(Object.keys(page.pay_to[0].accounts[0].account).sort()).toEqual(
+      ["account_number", "bank_name", "branch", "currency", "holder_name", "iban", "label", "swift_bic"],
+    );
+  });
+
+  it("a company with no account says so, and never borrows another's", async () => {
+    expect(said(await billing(inv("i-1", "EMPTY"), inv("i-2", "A")))).toEqual([["EMPTY", ["XAF", null]], ["A", ["XAF", "A-XAF"]]]);
+  });
+
+  it("one company owed in two currencies: an account for each, or one for both", async () => {
+    const two = [inv("i-1", "A"), inv("i-2", "A", { currency: "EUR" })];
+    expect(said(await billing(...two))).toEqual([["A", ["XAF,EUR", "A-XAF"]]]);
+    accounts.A.push(account("A", "EUR"));
+    expect(said(await billing(...two))).toEqual([["A", ["XAF", "A-XAF"], ["EUR", "A-EUR"]]]);
+  });
+
+  it("only what is still to pay counts: paid, cancelled and in review name nobody", async () => {
+    const page = await billing(
+      inv("i-1", "B", { allocated: "1000" }), inv("i-2", "B", { status: "CANCELLED" }), inv("i-3", "B", { in_review: "1000" }), inv("i-4", "A"),
+    );
+    expect(said(page)).toEqual([["A", ["XAF", "A-XAF"]]]);
+  });
+
+  it("with nothing to pay: the only company the client has, or none when there are several", async () => {
+    expect(said(await billing())).toEqual([["A", ["", "A-XAF"]]]);
+    expect(said(await billing(inv("i-1", "A", { allocated: "1000" })))).toEqual([["A", ["XAF", "A-XAF"]]]);
+    expect(said(await billing(inv("i-1", "B", { allocated: "1000" })))).toEqual([]);
+  });
+});
+
 describe("proof of payment — a claim, checked like a finance clerk would", () => {
   const base = { clientId: "cl-1", email: "ada@acme.example", amount: 1000, currency: "XAF", method: "BANK", paidOn: "2026-09-20", file, slug: "acme" };
 
@@ -153,6 +212,15 @@ describe("proof of payment — a claim, checked like a finance clerk would", () 
   it("refuses an invoice that is not this client's — as NOT_FOUND, not FORBIDDEN", async () => {
     const err = await rejection(svc.submitProof(c, { ...base, allocations: [{ invoice_id: "foreign", amount: 1000 }] }));
     expect(err.status).toBe(404);
+  });
+
+  it("refuses one proof for the invoices of two of our companies (POR-18)", async () => {
+    mockRepo.payableInvoices = async (_c, _cl, ids) => ids.map((invoice_id) => ({ invoice_id, entity_id: invoice_id === "i-2" ? "ours-2" : "ours-1" }));
+    const both = [{ invoice_id: "i-1", amount: 500 }, { invoice_id: "i-2", amount: 500 }];
+    const err = await rejection(svc.submitProof(c, { ...base, allocations: both }));
+    expect(err).toMatchObject({ code: "ONE_COMPANY", status: 422 });
+    expect(mockVault).toHaveLength(0);
+    expect((await svc.submitProof(c, { ...base, allocations: [both[0], { invoice_id: "i-3", amount: 500 }] })).status).toBe("SUBMITTED");
   });
 
   it("refuses allocations adding up to more than was paid", async () => {

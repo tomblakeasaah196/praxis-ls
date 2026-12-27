@@ -629,7 +629,7 @@ describe("an invoice's supporting documents", () => {
     },
   };
   const billing = (zip: [number, Json]) => ({
-    "/portal/client/billing": () => [200, { data: { totals: [], invoices: [INVOICE], proofs: [], how_to_pay: null } }] as [number, Json],
+    "/portal/client/billing": () => [200, { data: { totals: [], invoices: [INVOICE], proofs: [], pay_to: [] } }] as [number, Json],
     "/portal/client/invoice/i1": () => [200, { data: DETAIL }] as [number, Json],
     "/portal/client/invoice/i1/documents/zip": () => zip,
   });
