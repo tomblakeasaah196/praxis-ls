@@ -28,6 +28,21 @@ const page = (docType, language, over = {}, { entity = ENTITY, cfg = {} } = {}) 
 const FEE = { label: "File Opening", qty: 1, unit: 269262, amount: 269262, tax: 19.25, tax_rate: 19.25 };
 const BILLED = { lines: [FEE], totals: { service_ht: 269262, disbursement_total: 0, vat_total: 51833, total_ttc: 321095 } };
 
+describe("never the word for how we book a charge (E2E-49, COST-1)", () => {
+  // A charge now named "(Client Account)", loose and under a family made up from its name.
+  const passedOn = { ...FEE, label: "Customs Clearance (Client Account)", dictionary_label_en: "Customs Clearance (Client Account)", dictionary_label_fr: "Frais de Dédouanement (pour compte client)", is_disbursement: true, tax: null, tax_rate: null };
+  const billed = (heading) => ({ lines: [{ ...passedOn, client_heading: heading }], totals: { service_ht: 0, disbursement_total: 269262, vat_total: 0, total_ttc: 269262 } });
+
+  test.each(["FINAL_INVOICE", "CREDIT_NOTE"])("%s", (paper) => {
+    for (const language of ["en", "fr"]) {
+      for (const heading of [null, "Customs Clearance (Client Account)", "Frais de Dédouanement (pour compte client)"]) {
+        expect(text(page(paper, language, billed(heading)))).not.toMatch(/client account|compte client/i);
+      }
+    }
+    expect(text(page(paper, "en", billed("Customs Clearance (Client Account)")))).toContain("Customs Clearance");
+  });
+});
+
 describe("who is billed, for what, and where to pay", () => {
   const FACTS = {
     party: { name: "Baobab Trading SARL", lines: ["NIU P0123456789A", "RCCM RC/DLA/2020/B/0001"] },

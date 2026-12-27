@@ -38,6 +38,7 @@
 const k = require("./kit");
 const s = require("./sheet");
 const incoterms = require("@praxis/shared/data/incoterms");
+const { clientLabel } = require("@praxis/shared").dictionarySibling;
 const { addressOnPaper } = require("./client-address");
 const { inWords, unitOf } = require("./priced-document");
 const { CLIENT, CLIENT_ADDRESS, CARRIER, BL } = require("./sample-records");
@@ -57,8 +58,11 @@ function lineName(l, lang) {
   // A description somebody typed over the Dictionary name is theirs, and
   // prints as typed; only a line still carrying a Dictionary name is swapped
   // for the name in the sheet's language.
-  const fromDictionary = i && (!saved || saved === i.en || saved === i.fr);
-  const name = fromDictionary ? (lang === "fr" ? i.fr || i.en : i.en || i.fr) || saved : saved;
+  // The word for how we book it may have joined that name since (15935): it is
+  // still that name, and the sheet keeps to what it was written with.
+  const same = (v) => v && clientLabel(v).toLowerCase() === clientLabel(saved).toLowerCase();
+  const listed = i && (!saved || same(i.en) || same(i.fr)) && ((lang === "fr" ? i.fr || i.en : i.en || i.fr) || saved);
+  const name = !listed ? saved : saved && clientLabel(saved) === saved ? clientLabel(listed) : listed;
   return [k.withBox(name, l.container, lang), l.item_code || ""];
 }
 

@@ -26,6 +26,7 @@ import { dictionarySibling } from "@shared";
 import { tr, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/button";
+import { InfoHint } from "@/components/ui/info-hint";
 import { dictLabel } from "@/lib/dict-label";
 import {
   answerLabel,
@@ -53,8 +54,12 @@ export function SiblingQuestion({
   onChoose: (sibling: DictSearchHit) => void;
   onBack?: () => void;
 }) {
-  const ordered = dictionarySibling.orderSiblings(siblings);
-  const preset = presetSibling(fulfilment, ordered);
+  const inOrder = dictionarySibling.orderSiblings(siblings);
+  const preset = presetSibling(fulfilment, inOrder);
+  // The suggested answer first, the others in their usual order.
+  const ordered = preset
+    ? [preset, ...inOrder.filter((s) => s !== preset)]
+    : inOrder;
   const presetRef = React.useRef<HTMLButtonElement>(null);
   React.useEffect(() => {
     requestAnimationFrame(() => presetRef.current?.focus());
@@ -68,11 +73,18 @@ export function SiblingQuestion({
     >
       <div>
         <p className="text-sm font-medium text-foreground">{service}</p>
-        <p className="text-xs text-muted-foreground">
-          {lang() === "fr"
-            ? dictionarySibling.QUESTION.fr
-            : dictionarySibling.QUESTION.en}
-        </p>
+        <div className="flex items-center gap-1">
+          <p className="text-xs text-muted-foreground">
+            {lang() === "fr"
+              ? dictionarySibling.QUESTION.fr
+              : dictionarySibling.QUESTION.en}
+          </p>
+          <InfoHint label={tr("How to Choose")}>
+            {tr(
+              "With a receipt in the client's name, it is a disbursement: billed at cost, with no VAT. Without one, it is our own service: billed with our margin and VAT.",
+            )}
+          </InfoHint>
+        </div>
       </div>
       <div className="space-y-1">
         {ordered.map((s) => {

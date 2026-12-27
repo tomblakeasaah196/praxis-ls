@@ -102,6 +102,10 @@ describe("one language per sheet", () => {
   });
 
   test("a description somebody typed over the Dictionary name prints as typed", () => {
+    // Written before the charge was named "(Client Account)": still its name, printed as it was.
+    const renamed = { en: "Customs Clearance (Client Account)", fr: "Dédouanement (pour compte client)" };
+    expect(doc.lineName({ label: "Customs Clearance", label_i18n: renamed }, "fr")[0]).toBe("Dédouanement");
+    expect(doc.lineName({ label: "Customs Clearance", label_i18n: renamed }, "en")[0]).toBe("Customs Clearance");
     const [name] = doc.lineName({ label: "Clearance, 2 boxes", label_i18n: { en: "Customs Clearance", fr: "Dédouanement" } }, "fr");
     expect(name).toBe("Clearance, 2 boxes");
   });

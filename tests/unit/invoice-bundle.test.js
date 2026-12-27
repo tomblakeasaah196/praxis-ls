@@ -107,6 +107,14 @@ describe("publishing", () => {
     expect(mockEvents[0].payload).toMatchObject({ client_id: "c1", documents: 2 });
   });
 
+  it("names a document after its charge as the client reads it, not as we book it", async () => {
+    mockRepo.candidates = async () => [{ ...CANDIDATES[0], line_label: "Customs Clearance (Client Account)" }];
+    const v = await service.publish(client, { invoiceId: "i1", docIds: ["d1"], actor: { user_id: "u1" } });
+    expect(v.published.items.map((i) => i.label)).toEqual(["Customs Clearance"]);
+    const out = await service.clientZip(client, { clientId: "c1", invoiceId: "i1", invoicePdf: async () => ({ buffer: Buffer.from("%PDF"), name: "F.pdf" }) });
+    expect(out.buffer.toString("latin1")).toContain("02_Customs_Clearance_pad-receipt.pdf");
+  });
+
   it("refuses a document that is not on this invoice's file", async () => {
     await expect(service.publish(client, { invoiceId: "i1", docIds: ["d1", "someone-elses"] })).rejects.toMatchObject({
       code: "NOT_ON_THIS_FILE",
