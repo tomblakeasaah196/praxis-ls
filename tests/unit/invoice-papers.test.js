@@ -44,7 +44,9 @@ describe("never the word for how we book a charge (E2E-49, COST-1)", () => {
 });
 
 describe("who is billed, for what, and where to pay", () => {
+  // An invoice issued before the Shipment block: its header says what it is for.
   const FACTS = {
+    shipment: null,
     party: { name: "Baobab Trading SARL", lines: ["NIU P0123456789A", "RCCM RC/DLA/2020/B/0001"] },
     party_address: { address: "12 rue des Palmiers, Douala", country: { fr: "Cameroun", en: "Cameroon" }, po_box: "1234" },
     subject: { fr: "Fret maritime import, Shanghai vers Douala", en: "Sea Freight Import, Shanghai to Douala" },

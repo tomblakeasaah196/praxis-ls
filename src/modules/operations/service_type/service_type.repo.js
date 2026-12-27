@@ -262,6 +262,16 @@ async function stats(client, serviceTypeId, _key) {
 }
 
 /**
+ * The short form of a service nobody gave one, by its transport mode: the one
+ * list is in the database (15867), which gives it to the older services too.
+ * Answers the form's id, or null when the service has a form already.
+ */
+async function giveShortForm(client, serviceTypeId) {
+  const { rows } = await client.query("SELECT give_short_service_form($1) AS service_type_field_set_id", [serviceTypeId]);
+  return (rows[0] && rows[0].service_type_field_set_id) || null;
+}
+
+/**
  * Set (or move) a dictionary line's tier on this service — the write behind the
  * tier matrix on ST-360 → Dictionary.
  *
@@ -297,6 +307,7 @@ async function removeDictionaryTier(client, serviceTypeId, dictionaryItemId) {
 module.exports = {
   ...base,
   list,
+  giveShortForm,
   setDictionaryTier,
   removeDictionaryTier,
   // The one rule for the label left on the line itself, shared with the dictionary.

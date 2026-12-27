@@ -52,7 +52,7 @@
 
 const { logger } = require("../../../config/logger");
 const { captureIfOurs } = require("../../../shared/observability/capture");
-const { guarded } = require("./savepoint");
+const { guarded } = require("../../../shared/db/savepoint");
 
 /**
  * A date as this product writes them: dd/mm/yyyy.

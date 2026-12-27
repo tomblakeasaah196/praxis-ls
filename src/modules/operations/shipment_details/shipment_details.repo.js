@@ -79,9 +79,9 @@ async function fieldsOf(client, fieldSetId, { activeOnly = false } = {}) {
 
 /**
  * The dossier, plus the two things the projection cannot render without: which
- * service type it is (for the panel's title) and the CARRIER'S NAME rather than
- * its uuid — a document that printed a uuid where the shipping line goes would
- * be worse than one that printed nothing.
+ * service type it is (for the panel's title, and what a paper calls the block)
+ * and the CARRIER'S NAME rather than its uuid — a document that printed a uuid
+ * where the shipping line goes would be worse than one that printed nothing.
  */
 async function dossierFor(client, dossierId) {
   const { rows } = await client.query(
@@ -91,6 +91,8 @@ async function dossierFor(client, dossierId) {
             st.name_en AS service_name_en,
             st.captures_containers,
             st.container_detail_mode,
+            st.transport_mode,
+            st.enquiry_shape,
             rp.name  AS rate_provider_name,
             cm.name  AS client_name
        FROM dossier d
@@ -101,6 +103,16 @@ async function dossierFor(client, dossierId) {
     [dossierId],
   );
   return rows[0] || null;
+}
+
+/** The names of these carriers, by id: a form can ask for more than one (a shipping line, and a haulier). */
+async function carrierNames(client, ids) {
+  if (!ids.length) return new Map();
+  const { rows } = await client.query(
+    "SELECT rate_provider_id, name FROM rate_provider WHERE rate_provider_id = ANY($1::uuid[])",
+    [ids],
+  );
+  return new Map(rows.map((r) => [String(r.rate_provider_id), r.name]));
 }
 
 /**
@@ -335,6 +347,7 @@ module.exports = {
   fieldSetsFor,
   fieldsOf,
   dossierFor,
+  carrierNames,
   containersFor,
   nextVersion,
   insertFieldSet,

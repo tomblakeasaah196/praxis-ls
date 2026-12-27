@@ -60,7 +60,7 @@ function shipment(d, cfg) {
   const direction = String(d.direction || "").toUpperCase();
   const delivery = has(d.place_of_delivery) && d.place_of_delivery !== d.destination ? d.place_of_delivery : null;
   return s.facts([
-    [L("Client", "Client"), party.name || d.client, { span: 2, sub: (d.client_lines || party.lines || []).filter(has).join(" · ") }],
+    [L("Client", "Client"), party.name || d.client, { span: 2, sub: s.underName(d.client_lines || party.lines) }],
     [L("Date", "Date"), k.dateFmt(d.date)],
     [L("Sens", "Direction"), `${box(direction === "IMPORT", L("Import", "Import"))}&nbsp;&nbsp; ${box(direction === "EXPORT", L("Export", "Export"))}`, { html: true }],
     [L("Dossier", "File"), d.dossier_ref, { mono: true }],

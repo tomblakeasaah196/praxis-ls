@@ -24,7 +24,8 @@
 const k = require("./kit");
 const s = require("./sheet");
 const p = require("./priced-document");
-const { addressee, nameOf } = require("./invoice-document");
+const { shipmentBlock } = require("./shipment-block");
+const { addressee, nameOf, subjectOf, fileOf } = require("./invoice-document");
 const samples = require("./sample-records");
 
 const { L } = s;
@@ -49,13 +50,17 @@ const paymentReceipt = p.paper(PAYMENT, (d, cfg, entity) => {
   const invoices = (d.allocations || []).filter(Boolean);
   const applied = invoices.reduce((n, a) => n + (Number(a.amount) || 0), 0);
   const left = Number(d.amount) - applied;
+  // Only when its invoices belong to one file (see the loader).
+  const block = shipmentBlock(d, cfg, { paper: "PAYMENT_RECEIPT" });
   return [
     s.facts([
       addressee(L("Reçu de", "Received From"), d, cfg),
       [L("Date", "Date"), k.dateFmt(d.date)],
       [L("Mode de paiement", "Payment Method"), d.method_words ? p.pick(d.method_words, cfg) : d.method],
       [L("Montant versé", "Amount Paid"), paidIn(d, cfg)],
-    ]),
+      ...(block ? fileOf(d, block) : []),
+    ], block ? { widths: [5, 2, 2, 3, 3] } : {}),
+    block,
     invoices.length ? s.table([
       { key: "label", label: L("Facture", "Invoice") },
       { key: "amount", label: s.inCurrency(L("Montant", "Amount"), p.unitOf(ccy, cfg)), num: true },
@@ -68,27 +73,29 @@ const paymentReceipt = p.paper(PAYMENT, (d, cfg, entity) => {
   ];
 }, { stamp: (d) => (d.draft ? null : PAID) });
 
-const advanceReceipt = p.paper(ADVANCE, (d, cfg, entity) => [
-  s.facts([
-    addressee(L("Reçu de", "Received From"), d, cfg),
-    [L("Date", "Date"), k.dateFmt(d.date)],
-    [L("Montant versé", "Amount Paid"), paidIn(d, cfg)],
-    [L("Objet", "Subject"), d.subject ? p.pick(d.subject, cfg) : null, { span: 2 }],
-    [L("Dossier", "File"), d.file_ref, { mono: true }],
-    [d.transport_ref_label || L("Titre de transport", "Transport Document"), d.transport_ref, { mono: true }],
-  ]),
-  received(L("Avance reçue", "Advance Received"), [], d, cfg),
-  p.signatures(d, cfg, entity, { them: nameOf(d) }),
-]);
+const advanceReceipt = p.paper(ADVANCE, (d, cfg, entity) => {
+  const block = shipmentBlock(d, cfg, { paper: "PROFORMA_ADVANCE" });
+  return [
+    s.facts([
+      addressee(L("Reçu de", "Received From"), d, cfg),
+      [L("Date", "Date"), k.dateFmt(d.date)],
+      [L("Montant versé", "Amount Paid"), paidIn(d, cfg)],
+      subjectOf(d, cfg, block),
+      ...fileOf(d, block),
+    ], block ? { widths: [5, 2, 2, 0, 3] } : {}),
+    block,
+    received(L("Avance reçue", "Advance Received"), [], d, cfg),
+    p.signatures(d, cfg, entity, { them: nameOf(d) }),
+  ];
+});
 
 const party = { party: samples.CLIENT, party_address: samples.CLIENT_ADDRESS, currency: "XAF" };
 const paymentSample = {
   number: "REC-2026-0021", date: "2026-07-27", method_words: L("Virement bancaire", "Bank Transfer"), amount: 1607900, invoice_ref: "FCT-2026-0001",
-  allocations: [{ label: "FCT-2026-0001", amount: 1607900 }], ...party,
+  allocations: [{ label: "FCT-2026-0001", amount: 1607900 }], file_ref: "DOS-2026-0001", shipment: samples.shipment(), ...party,
 };
 const advanceSample = {
-  number: "AVC-2026-0007", date: "2026-07-27", amount: 500000, file_ref: "DOS-2026-0001", transport_ref: "EXMP1234567",
-  transport_ref_label: L("Connaissement (BL)", "Bill of Lading"), subject: L("Fret maritime import, Shanghai vers Douala", "Sea Freight Import, Shanghai to Douala"),
+  number: "AVC-2026-0007", date: "2026-07-27", amount: 500000, file_ref: "DOS-2026-0001", shipment: samples.shipment(),
   lines: [{ label: "Acompte", qty: 1, unit: 500000, amount: 500000 }], totals: { service_ht: 500000, vat_total: 0, total_ttc: 500000 }, ...party,
 };
 

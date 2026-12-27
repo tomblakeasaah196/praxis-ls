@@ -546,24 +546,10 @@
   "Set aside"
  ],
  "client/src/features/operations/committed-date-email.ts": [
-  "Cordialement,",
   "Do not sign with a name.",
-  "It tells the client that the expected delivery date for file ${…} ${…}.",
-  "Kind regards,",
-  "New delivery date for file ${…}",
-  "Nous vous informons que la date de livraison prévue pour vot… #73819718",
-  "Nous vous prions de bien vouloir excuser ce changement et vo… #309c9fb4",
-  "Nouvelle date de livraison, dossier ${…}",
   "Open with “${…}” and nothing else: never address the client… #02a3b0a7",
   "The sender asks you to mention: ${…}",
-  "We apologise for any inconvenience and thank you for your un… #018b3820",
-  "We are writing to let you know that the expected delivery da… #593491f0",
-  "Write a short, very polite and professional email from a log… #66150b87",
-  "Write both dates exactly as ${…}, day first.",
-  "est désormais fixée au ${…}",
-  "est passée du ${…} au ${…}",
-  "has changed from ${…} to ${…}",
-  "is now ${…}"
+  "Write both dates exactly as ${…}, day first."
  ],
  "client/src/features/operations/container-draft.ts": [
   "This container is already on a delivery note, so it needs its number."

@@ -76,7 +76,7 @@ async function data(client, id) {
   if (!dn) return null;
   const lines = await repo.listLines(client, id);
   const boxes = await repo.listContainers(client, id);
-  const file = await fileFacts.forDocument(client, { snapshot: dn.shipment_details_snapshot, dossierId: dn.dossier_id, what: "delivery note" });
+  const file = await fileFacts.forDocument(client, { snapshot: dn.shipment_details_snapshot, dossierId: dn.dossier_id, issued: Boolean(dn.issued_at), what: "delivery note" });
   const { position, containerised } = await onTheFile(client, dn);
 
   return {
@@ -102,6 +102,7 @@ async function data(client, id) {
       // line. A town already written in the address is not said again.
       delivery_address: whereTo(dn),
       client_name: dn.client_name || null,
+      shipment: file.shipment,
       transport_ref: file.value("TRANSPORT_REF"),
       transport_ref_label: file.label("TRANSPORT_REF"),
       /*

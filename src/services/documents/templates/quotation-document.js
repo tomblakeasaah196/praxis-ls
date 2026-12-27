@@ -58,7 +58,8 @@ const { groupLines, resolveHeading, familyRank } = require("./client-headings");
 const { withVat, amountOf } = require("./vat-amounts");
 const { partsOf, rowsReaching } = require("./printed-amounts");
 const { madeOf } = require("./client-totals");
-const { CLIENT, CLIENT_ADDRESS } = require("./sample-records");
+const { shipmentBlock } = require("./shipment-block");
+const { CLIENT, CLIENT_ADDRESS, shipment } = require("./sample-records");
 const { quotation: shared, dictionarySibling } = require("@praxis/shared");
 
 const has = (v) => v !== undefined && v !== null && String(v).trim() !== "";
@@ -269,19 +270,25 @@ function build(data, cfg, entity, verify) {
   const decimals = cfg.currencies && cfg.currencies[price.ccy] ? cfg.currencies[price.ccy].decimals : null;
   // A seal carries the QR (one per page, §3.12a), so the foot then prints none.
   const signed = Array.isArray(d.seals) && d.seals.length > 0;
+  // The shipment it prices has its own block, so a subject made of the service
+  // and the route leaves the header; one somebody typed stays.
+  const block = shipmentBlock(d, cfg, { paper: "QUOTATION" });
+  const subject = block ? d.title : d.subject || d.title;
   return s.print({
     title: TITLE,
     number: has(d.number) ? d.number : pick(DRAFT, cfg),
     docTitle: `${pick(TITLE, cfg)} ${has(d.number) ? d.number : ""}`.trim(),
     blocks: [
       s.facts([
-        [{ en: "Prepared for", fr: "À l'attention de" }, party.name, { span: 2, sub: (party.lines || []).filter(has).join(" · ") }],
+        // Beside the dates and the payment the client has a third of the page: one reference a line.
+        [{ en: "Prepared for", fr: "À l'attention de" }, party.name, { span: 2, sub: has(subject) ? s.underName(party.lines) : (party.lines || []).filter(has).join("\n") }],
         [{ en: "Date", fr: "Date" }, k.dateFmt(d.date)],
         [{ en: "Valid until", fr: "Valable jusqu'au" }, k.dateFmt(d.valid_until)],
-        [{ en: "Subject", fr: "Objet" }, d.subject || d.title, { span: 2 }],
+        [{ en: "Subject", fr: "Objet" }, subject, { span: 2 }],
         [{ en: "Payment", fr: "Paiement" }, paymentText(d.payment_terms_days, cfg)],
         [{ en: "Version", fr: "Version" }, Number(d.version) > 1 ? String(d.version) : null],
-      ]),
+      ], has(subject) ? {} : { widths: [4, 2, 3, 0, 3, 12] }),
+      block,
       priceTable(price, cfg),
       s.summary(totals.cells, {
         label: s.inCurrency({ en: "Total", fr: "Total TTC" }, unitOf(price.ccy, cfg)),
@@ -302,7 +309,7 @@ function build(data, cfg, entity, verify) {
 
 const sampleData = {
   number: "DEV-2026-0042", date: "2026-07-27", valid_until: "2026-08-27", currency: "XAF",
-  title: "Sea freight and clearance, Douala to N'Djamena", party: { name: CLIENT.name, lines: [CLIENT_ADDRESS.address, CLIENT.lines[0]] }, payment_terms_days: 30,
+  title: "Sea freight and clearance, Shanghai to N'Djamena", shipment: shipment({ delivery: "N'Djamena" }), party: { name: CLIENT.name, lines: [CLIENT_ADDRESS.address, CLIENT.lines[0]] }, payment_terms_days: 30,
   lines: [
     { label: "Sea freight, 40ft container", qty: 2, unit: 450000, tax: 19.25, amount: 900000, client_heading_code: "FREIGHT_CARRIER", client_heading_en: "Freight & Carrier Charges", client_heading_fr: "Fret et Frais du Transporteur", client_heading_sort: 30 },
     { label: "Customs disbursement", qty: 1, unit: 320000, tax: 0, tax_rate: null, amount: 320000, is_disbursement: true, client_heading_code: "CUSTOMS_FORMALITIES", client_heading_en: "Customs Formalities", client_heading_fr: "Formalités Douanières", client_heading_sort: 10 },

@@ -19,6 +19,9 @@ const repo = require("./quotation.repo");
 const rules = require("./quotation.rules");
 const { requested } = require("./quotation.mail");
 const { subjectInWords } = require("../../operations/_shared/file-route");
+const fileFacts = require("../../operations/_shared/file-facts");
+const requestFacts = require("../../sales/quote_request/quote_request.facts");
+const requestPaper = require("../../sales/quote_request/quote_request.paper");
 const { identityPrefix } = require("../../../shared/db/identity-schema");
 const { rehearse } = require("../../../shared/db/tx");
 const { rateSaid } = require("../../../shared/finance/quotation-in-francs");
@@ -92,6 +95,30 @@ async function paymentDays(client, q) {
 }
 
 /**
+ * Where a quotation reads its shipment: its file, else its costing's, else what
+ * the client asked for (`source` of shipment_details `snapshotOnto`). The
+ * costing it comes from reads the same way, so the two say one thing.
+ */
+async function shipmentSource(client, q) {
+  const { rows } = await client.query(
+    `SELECT COALESCE($1::uuid, c.dossier_id) AS dossier_id, COALESCE($2::uuid, c.quote_request_id) AS quote_request_id
+       FROM (SELECT 1) one LEFT JOIN costing c ON c.costing_id = $3::uuid`,
+    [q.dossier_id || null, q.quote_request_id || null, q.costing_id || null],
+  );
+  const { dossier_id: dossierId = null, quote_request_id: requestId = null } = rows[0] || {};
+  if (dossierId || !requestId) return { dossierId };
+  return { details: await requestPaper.shipment(client, await requestFacts.load(client, requestId)) };
+}
+
+/** The shipment it prices (BIL-14): what it kept when it was sent, else, on a draft, what is known today. */
+async function shipment(client, q) {
+  const snapshot = q.shipment_details_snapshot || null;
+  if (snapshot || q.status !== "DRAFT") return (await fileFacts.forDocument(client, { snapshot })).shipment;
+  const { dossierId, details } = await shipmentSource(client, q);
+  return (await fileFacts.forDocument(client, { snapshot: details, dossierId, what: "quotation" })).shipment;
+}
+
+/**
  * The document fields of one quotation (E2E-11, E2E-12): the title, the notes,
  * the terms, the payment days, how each family prints, and the contact. The
  * payment days are the quotation's own; one saved before 15590 reads the
@@ -103,11 +130,14 @@ async function paymentDays(client, q) {
  *
  * `exchange` is the rate its invoice will use, on one in another currency
  * (E2E-74). Once fixed it is part of what the client signs (canonical.js).
+ *
+ * `shipment` is the block of the shipment it prices, which no signature covers.
  */
 async function extras(client, q, _variant = {}) {
   const language = rules.languageOf(q);
-  const [who, days, asked, exchange] = await Promise.all([
+  const [who, days, asked, exchange, moved] = await Promise.all([
     contact(client, q), paymentDays(client, q), has(q.title) ? {} : requested(client, q.quote_request_id, q.language), rateSaid(client, q),
+    shipment(client, q),
   ]);
   return {
     title: q.title || null,
@@ -120,6 +150,7 @@ async function extras(client, q, _variant = {}) {
     contact: who,
     payment_terms_days: days,
     exchange,
+    shipment: moved,
     share_open: rules.linkState(q) === "OPEN",
   };
 }
@@ -221,4 +252,4 @@ async function unsavedSheet(client, { id, lines, patch = {}, language = "EN", or
   });
 }
 
-module.exports = { extras, partyOf, asSent, paymentDays, render, signedFile, unsavedSheet, fields, pdf, contact };
+module.exports = { extras, shipmentSource, partyOf, asSent, paymentDays, render, signedFile, unsavedSheet, fields, pdf, contact };

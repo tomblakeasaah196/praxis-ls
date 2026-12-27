@@ -23,6 +23,7 @@
 const registry = require("../../src/services/documents/templates/registry");
 const kit = require("../../src/services/documents/templates/kit");
 const doc = require("../../src/services/documents/templates/costing-document");
+const { shipmentFacts } = require("../../src/services/documents/templates/shipment-block");
 const { READABLE } = require("../../src/services/documents/templates/sheet");
 const paper = require("../helpers/printed-paper");
 const fixture = require("../fixtures/costing-sheet.fixture");
@@ -197,7 +198,7 @@ describe("the header", () => {
 
 describe("the shipment facts, once each", () => {
   test("carrier, B/L, ETA and incoterm print once, and no date prints in ISO", () => {
-    const facts = doc.shipmentFacts(fixture.costing(1), "en");
+    const facts = shipmentFacts(fixture.costing(1), "en");
     const labels = facts.map(([l]) => (typeof l === "string" ? l : l.en));
     for (const l of ["Carrier", "B/L · AWB", "ETA", "Incoterm"]) {
       expect(labels.filter((x) => x === l)).toHaveLength(1);
@@ -209,7 +210,7 @@ describe("the shipment facts, once each", () => {
   });
 
   test("a facet the file's columns do not cover still prints", () => {
-    const labels = doc.shipmentFacts(fixture.costing(1), "en").map(([l]) => (typeof l === "string" ? l : l.en));
+    const labels = shipmentFacts(fixture.costing(1), "en").map(([l]) => (typeof l === "string" ? l : l.en));
     expect(labels).toEqual(expect.arrayContaining(["Commodity", "Weight", "Customs Regime", "Declaration"]));
   });
 });
