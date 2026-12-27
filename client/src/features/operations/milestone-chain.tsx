@@ -30,11 +30,11 @@ import { useCan } from "@/lib/route-access";
 import { errMsg, useResource } from "@/lib/use-resource";
 import * as api from "@/lib/operations-api";
 import { CommittedDate } from "./committed-date";
-import { CompleteDialog, NoteDialog, PublicDetailsDialog, ReopenDialog, TakeOffDialog } from "./milestone-dialogs";
+import { CompleteDialog, NoteDialog, PublicDetailsDialog, ReopenDialog, ShowToClient, TakeOffDialog } from "./milestone-dialogs";
 import { MilestoneDocumentDialog } from "./milestone-document";
 import { FreeDaysDialog } from "./milestone-free-days";
 import { AddStageDialog, EditStageDialog } from "./milestone-stage-form";
-import { advanceLabel, lateDays, neighbours, proofName, stageName, wayBackLine, whenLine, workingTime } from "./milestone-words";
+import { advanceLabel, documentName, lateDays, neighbours, proofName, stageName, wayBackLine, whenLine, workingTime } from "./milestone-words";
 import { StageQuestionsThread, StageQuestionsToggle } from "./stage-questions";
 import { useStageQuestions } from "./stage-questions-data";
 
@@ -111,9 +111,10 @@ export function MilestoneChain({
     if (!to) return;
     // With its document on the file, the milestone is completed with it. Without,
     // the window asks for it, or why there is none. Either way it asks whether the
-    // next one starts, and with neither to ask there is no window.
+    // client reads the document and the next one starts, and with nothing to ask
+    // there is no window.
     if (to === "DONE" && m.required_document && !m.document) setOpen({ window: "document", milestone: m });
-    else if (to === "DONE" && api.startsNext(chain.data || [], m)) setOpen({ window: "complete", milestone: m });
+    else if (to === "DONE" && (api.documentToShow(m) || api.startsNext(chain.data || [], m))) setOpen({ window: "complete", milestone: m });
     else void run(m.milestone_instance_id, () => api.advanceMilestone(m.milestone_instance_id, { to }));
   }
 
@@ -226,13 +227,22 @@ export function MilestoneChain({
 
               {facts.length > 0 && <p className="micro">{facts.join(" · ")}</p>}
               {paper && (
-                <button
-                  type="button"
-                  className="micro block max-w-full truncate text-left text-primary-ink underline underline-offset-2"
-                  onClick={() => setPreview({ doc_id: paper.doc_id, title: paper.name || wanted || tr("Document"), filename: paper.name })}
-                >
-                  {tv("Document: {{name}}", { name: paper.name || localName(paper.type_name_en, paper.type_name_fr) || wanted || "" })}
-                </button>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <button
+                    type="button"
+                    className="micro block max-w-full truncate text-left text-primary-ink underline underline-offset-2"
+                    onClick={() => setPreview({ doc_id: paper.doc_id, title: paper.name || wanted || tr("Document"), filename: paper.name })}
+                  >
+                    {tv("Document: {{name}}", { name: documentName(paper) || wanted || "" })}
+                  </button>
+                  {/* On a closed file too: what was shown by mistake can still be taken back. */}
+                  {paper.linked && m.is_client_visible && mayChange && (
+                    <ShowToClient
+                      checked={!!m.document_shown_to_client}
+                      onChange={(shown) => void run(id, () => api.showMilestoneDocument(id, shown))}
+                    />
+                  )}
+                </div>
               )}
               {lacking && (
                 <p className="micro text-[rgb(var(--bad))]">

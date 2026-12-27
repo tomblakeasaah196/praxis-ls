@@ -2674,6 +2674,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/delivery-notes/:id/history": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/delivery-notes/:id/send-defaults": {
       "auth": true,
       "rbac": true,
@@ -2681,6 +2687,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/delivery-notes/available-containers": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/delivery-notes/file-summary": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -3150,6 +3162,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/extra-charge-simulations/file/:dossierId/costing": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/extra-charge-simulations/rates": {
       "auth": true,
       "rbac": true,
@@ -3181,6 +3199,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/final-invoices/:id/totals": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/final-invoices/already-billed": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -3797,6 +3821,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/mail/context/:tab": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/mail/conversations": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -4541,6 +4571,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/operations/:id/report": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/operations/:id/shipment-details": {
       "auth": true,
       "rbac": true,
@@ -5100,6 +5136,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/portal/client/shipments/:id/stages/:stageId/document": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/portal/client/team": {
       "auth": true,
       "rbac": true,
@@ -5622,6 +5664,18 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/quotations/:id/acceptance-emails": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/quotations/:id/conversations": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/quotations/:id/pdf": {
       "auth": true,
       "rbac": true,
@@ -5629,6 +5683,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/quotations/:id/preview": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/quotations/:id/send-defaults": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -9659,12 +9719,6 @@
       "validated": false,
       "tier": "gated"
     },
-    "POST /api/tenant/costing-requests/:id/priced": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
     "POST /api/tenant/costing-requests/:id/remind": {
       "auth": true,
       "rbac": true,
@@ -9840,6 +9894,12 @@
       "tier": "gated"
     },
     "POST /api/tenant/delivery-notes/:id/transition": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/delivery-notes/:id/unlock": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -10199,7 +10259,25 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/extra-charge-simulations/file/:dossierId/costing": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/extra-charge-simulations/file/:dossierId/quotation": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/extra-charge-simulations/preview": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/extra-charge-simulations/quotation": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -11303,6 +11381,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/operations/:id/containers": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/operations/:id/itinerary/legs": {
       "auth": true,
       "rbac": true,
@@ -12126,6 +12210,12 @@
       "tier": "gated"
     },
     "POST /api/tenant/quotations/:id/accept": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/quotations/:id/acceptance-file": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -14208,6 +14298,12 @@
       "tier": "gated"
     },
     "PUT /api/tenant/milestones/:id/document": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PUT /api/tenant/milestones/:id/document/shown": {
       "auth": true,
       "rbac": true,
       "validated": false,

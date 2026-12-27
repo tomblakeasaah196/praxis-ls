@@ -176,4 +176,4 @@ function paperSignature({ docType, prefix, reason }) {
   return { asked, awaited, confirm, read, seal, used, withdraw };
 }
 
-module.exports = { paperSignature, OPEN_REQUEST };
+module.exports = { paperSignature, OPEN_REQUEST, REPLACED };

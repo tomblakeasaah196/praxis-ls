@@ -3,17 +3,15 @@
  * asked them to price, before any operations file exists.
  *
  * One row per ask. Start Pricing makes (or finds) the request's costing, a
- * costing with no file, and opens it in the Costing editor; Send to Sales
- * tells the requester the price is ready, and Sales quotes from it with
- * Create Quotation. A win moves that costing onto the file the win opens.
+ * costing with no file, and opens it in the Costing editor. Its approval sends
+ * the price to Sales (COST-5), who quote from it with Create Quotation. A win moves that costing onto the file the win opens.
  *
  * `?focus=<id>` (a notification, ⌘K) opens that ask's sheet over the queue.
  */
 import * as React from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { quotation as quotationShape } from "@shared";
 import { pageShell } from "@/lib/layout";
-import { tr, trc, tv, currentLocale } from "@/lib/i18n";
+import { tr, trc, currentLocale } from "@/lib/i18n";
 import { HubTabs, HubCrumb } from "@/components/tabbed-hub";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
@@ -25,16 +23,15 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Select } from "@/components/ui/modal";
 import { RowActions } from "@/components/ui/row-actions";
-import { useToast } from "@/components/ui/toast";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { useDebounced } from "@/lib/use-debounced";
-import { dateFmt } from "@/lib/format";
 import { reportActionError } from "@/lib/action-error";
 import { useCan } from "@/lib/route-access";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { COSTING_BASE } from "./costing-model";
 import { askedShipment } from "./asked-facts";
 import { DueCell, RequestDocuments } from "./asked-shipment";
+import { SentBackCallout } from "./sent-back-callout";
 import {
   VIEW_LABEL,
   askLabel,
@@ -45,7 +42,6 @@ import {
   isLive,
   isSentBack,
   listCostingRequests,
-  sendCostingToSales,
   startCostingRequest,
   stoppedWords,
   type CostingRequest,
@@ -66,7 +62,6 @@ const serviceOf = (r: CostingRequest, lang: string) =>
 
 export function CostingRequestsPage() {
   const can = useCan("MOD-46");
-  const toast = useToast();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [view, setView] = React.useState<CostingRequestView>("open");
@@ -112,19 +107,6 @@ export function CostingRequestsPage() {
     }
   }
 
-  async function send(r: CostingRequest) {
-    setBusyId(r.costing_request_id);
-    try {
-      await sendCostingToSales(r.costing_request_id);
-      toast.success(tr("Sent to Sales"));
-      list.reload();
-    } catch (e) {
-      reportActionError(e);
-    } finally {
-      setBusyId(null);
-    }
-  }
-
   const columns: Column<CostingRequest>[] = [
     {
       key: "request",
@@ -154,7 +136,7 @@ export function CostingRequestsPage() {
       label: "",
       render: (r) => (
         <RowActions>
-          <QueueActions r={r} can={can} busy={busyId === r.costing_request_id} onStart={start} onSend={send} onOpen={(id) => navigate(`${COSTING_BASE}/${id}`)} />
+          <QueueActions r={r} can={can} busy={busyId === r.costing_request_id} onStart={start} onOpen={(id) => navigate(`${COSTING_BASE}/${id}`)} />
         </RowActions>
       ),
     },
@@ -210,7 +192,6 @@ export function CostingRequestsPage() {
           busy={busyId === focused.costing_request_id}
           onClose={closeFocus}
           onStart={start}
-          onSend={send}
           onOpen={(id) => navigate(`${COSTING_BASE}/${id}`)}
           onChanged={list.reload}
         />
@@ -224,14 +205,12 @@ function QueueActions({
   can,
   busy,
   onStart,
-  onSend,
   onOpen,
 }: {
   r: CostingRequest;
   can: Can;
   busy: boolean;
   onStart: (r: CostingRequest) => void;
-  onSend: (r: CostingRequest) => void;
   onOpen: (costingId: string) => void;
 }) {
   if (r.status === "OPEN" && can("create")) {
@@ -243,16 +222,9 @@ function QueueActions({
   }
   if (r.status === "IN_PROGRESS" && r.costing_id) {
     return (
-      <>
-        <Button size="sm" variant="outline" onClick={() => onOpen(r.costing_id!)}>
-          {tr("Open Costing")}
-        </Button>
-        {can("edit") && quotationShape.COSTING_QUOTABLE.includes(r.costing_status || "") && (
-          <Button size="sm" onClick={() => onSend(r)} loading={busy}>
-            {tr("Send to Sales")}
-          </Button>
-        )}
-      </>
+      <Button size="sm" variant="outline" onClick={() => onOpen(r.costing_id!)}>
+        {tr("Open Costing")}
+      </Button>
     );
   }
   if (r.costing_id) {
@@ -290,7 +262,6 @@ function CostingRequestSheet({
   busy,
   onClose,
   onStart,
-  onSend,
   onOpen,
   onChanged,
 }: {
@@ -300,7 +271,6 @@ function CostingRequestSheet({
   busy: boolean;
   onClose: () => void;
   onStart: (r: CostingRequest) => void;
-  onSend: (r: CostingRequest) => void;
   onOpen: (costingId: string) => void;
   onChanged: () => void;
 }) {
@@ -341,14 +311,16 @@ function CostingRequestSheet({
       headerRight={<Pill tone={askTone(r)}>{askLabel(r)}</Pill>}
       footer={
         <div className="flex flex-wrap justify-end gap-2">
-          <QueueActions r={r} can={can} busy={busy} onStart={onStart} onSend={onSend} onOpen={onOpen} />
+          <QueueActions r={r} can={can} busy={busy} onStart={onStart} onOpen={onOpen} />
         </div>
       }
     >
       {isSentBack(r) && (
-        <Callout tone="warn" className="mb-4" title={tv("An approver sent this costing back on {{date}}", { date: dateFmt(r.costing_sent_back_at) })}>
-          {tr("Open it to read why, correct it, then submit it for approval again.")}
-        </Callout>
+        <SentBackCallout ask={r} tone="warn" className="mb-4">
+          {r.costing_sent_back_reason
+            ? tr("Open it, correct it, then submit it for approval again.")
+            : tr("Open it to read why, correct it, then submit it for approval again.")}
+        </SentBackCallout>
       )}
       {stopped && <Callout tone="info" className="mb-4">{stopped}</Callout>}
       <Facts facts={about} />

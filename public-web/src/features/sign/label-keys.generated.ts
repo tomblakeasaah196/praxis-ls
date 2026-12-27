@@ -6,5 +6,5 @@
  * `true` = every key in the section; otherwise the keys below it, `*` for an array index.
  */
 export const LABEL_KEYS: Readonly<Record<string, true | readonly string[]>> = {
-  "site.sign": ["back","cancel","checkCode","clear","codeLabel","decline","declineNote","declineSend","declineTitle","digit","download","draw","drawInstead","goToSign","haveCode","heading","how","langSwitch","messageFrom","name","next","paperGet","paperOnline","paperOpen","paperTitle","picture","pictureLabel","pictureOther","requestedBy","resend","role","sendCode","sign","signBefore","signedBy","title","verify"],
+  "site.sign": ["back","cancel","checkCode","clear","codeLabel","comments","decline","declineNote","declineSend","declineTitle","digit","download","draw","drawInstead","goToSign","haveCode","heading","how","langSwitch","messageFrom","name","next","paperGet","paperOnline","paperOpen","paperTitle","picture","pictureLabel","pictureOther","requestedBy","resend","role","sendCode","sign","signBefore","signedBy","title","verify"],
 };

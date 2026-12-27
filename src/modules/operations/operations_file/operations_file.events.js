@@ -7,4 +7,6 @@ module.exports = {
   CLOSED: "dossier.closed",
   // Somebody was put in charge of the file (15764): the alert to them.
   IN_CHARGE: "dossier.in_charge",
+  // Its report was downloaded, for us or for the client (OPS-3): audited, nobody is told.
+  REPORT: "dossier.report",
 };

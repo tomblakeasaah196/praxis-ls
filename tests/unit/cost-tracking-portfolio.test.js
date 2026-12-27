@@ -76,10 +76,10 @@ describe("reconcileDossier now answers the coverage question", () => {
     });
     const out = await service.reconcileDossier(c, { dossierId: "d1" });
 
-    // The reconciliation half is unchanged.
+    // Budget less actual, as in Budget Reconciliation: below zero is overspent (E2E-107).
     expect(out.budget).toBe(1000);
     expect(out.actual).toBe(1200);
-    expect(out.variance).toBe(200);
+    expect(out.variance).toBe(-200);
     expect(out.over_budget).toBe(true);
 
     // The half that was missing.
@@ -100,8 +100,8 @@ describe("reconcileDossier now answers the coverage question", () => {
     const out = await service.reconcileDossier(c, { dossierId: "d1" });
     expect(out.coverage_percent).toBeNull();
     // variance_percent divides by the BUDGET, which is non-zero here, so it is
-    // a real -100% (nothing of a 500 budget spent) — a different question.
-    expect(out.variance_percent).toBe(-100);
+    // a real 100% (all of a 500 budget is left) — a different question.
+    expect(out.variance_percent).toBe(100);
   });
 
   test("an over-funded file reports more than 100%, not a clamp", async () => {
@@ -149,11 +149,11 @@ describe("the portfolio sheet", () => {
     expect(rows).toHaveLength(3);
 
     const [over, under, empty] = rows;
-    expect(over.variance).toBe(200);
+    expect(over.variance).toBe(-200);
     expect(over.over_budget).toBe(true);
     expect(over.coverage_percent).toBe(50);
 
-    expect(under.variance).toBe(-500);
+    expect(under.variance).toBe(500);
     expect(under.over_budget).toBe(false);
     expect(under.coverage_percent).toBe(100);
 
@@ -246,7 +246,7 @@ describe("the portfolio KPIs", () => {
     expect(k.over_budget).toBe(1); // only d1
     expect(k.total_budget).toBe(3000);
     expect(k.total_actual).toBe(2700);
-    expect(k.total_variance).toBe(-300);
+    expect(k.total_variance).toBe(300); // 300 left of 3000
     expect(k.total_advance_received).toBe(1500);
     expect(k.total_balance).toBe(1200); // 2700 − 1500
     expect(k.overall_coverage_percent).toBeCloseTo(55.56, 1);

@@ -16,6 +16,7 @@
 const crypto = require("crypto");
 const mail = require("../../src/modules/vault/signature_request/signature_request.mail");
 const { COUNTERPARTY_SQL } = require("../../src/modules/vault/signature_request/signature_request.candidates");
+const { isSignable } = require("../../src/services/signatures/canonical");
 
 const d = process.env.DATABASE_URL ? describe : describe.skip;
 
@@ -47,6 +48,10 @@ d("what a signing email knows about the paper", () => {
   });
 });
 
+// The same list tells the window that sends a paper by email who the client's people are, so it
+// also holds papers nobody signs: the estimate of extra charges.
 test("every paper a client or a supplier signs by link is known to its email", () => {
-  expect([...COUNTERPARTY_SQL.keys()].map((t) => t.toLowerCase()).filter((k) => !mail.ABOUT_KINDS.includes(k))).toEqual([]);
+  const signed = [...COUNTERPARTY_SQL.keys()].filter(isSignable);
+  expect(signed).toEqual(expect.arrayContaining(["TRANSIT_ORDER", "DELIVERY_NOTE", "FINAL_INVOICE", "QUOTATION", "EMPLOYMENT_CONTRACT"]));
+  expect(signed.map((t) => t.toLowerCase()).filter((k) => !mail.ABOUT_KINDS.includes(k))).toEqual([]);
 });

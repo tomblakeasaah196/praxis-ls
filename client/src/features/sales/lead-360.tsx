@@ -93,6 +93,7 @@ import { RequestDocumentsDialog } from "./request-documents-dialog";
 import { askFor, nextMove, type NextMove } from "./lead-next-move";
 import {
   isLive,
+  isSentBack,
   leadCostingRequests,
   remindCostingRequest,
   askLabel,
@@ -290,8 +291,12 @@ function CostingLine({ i, request, canEdit, onReminded }: { i: ActivityItem; req
   async function remind() {
     setBusy(true);
     try {
-      await remindCostingRequest(i.ref.id);
-      toast.success(tr("Reminder sent"));
+      const sent = await remindCostingRequest(i.ref.id);
+      const names = namesOf(sent.reminded_names);
+      if (!names) toast.error(tr("The reminder reached nobody. Tell them yourself, or try again in a moment."));
+      // Nobody is rung for their own act: whoever presses may be one of the people it goes to.
+      else if (sent.you) toast.success(tv("Reminder sent to {{names}}. You can price it too: you are not told of your own reminder.", { names }));
+      else toast.success(tv("Reminder sent to {{names}}.", { names }));
       onReminded();
     } catch (e) {
       reportActionError(e);
@@ -475,7 +480,7 @@ function RequestsTab({ d, asks, onOpen }: { d: LeadDossier; asks: CostingRequest
         const route = [r.origin_location, r.destination_location].filter(Boolean).join(" → ");
         const ask = askFor(asks, r.quote_request_id);
         return (
-          <li key={r.quote_request_id}>
+          <li key={r.quote_request_id} className="min-w-0">
             <button
               type="button"
               onClick={() => onOpen(r.quote_request_id)}
@@ -503,6 +508,9 @@ function RequestsTab({ d, asks, onOpen }: { d: LeadDossier; asks: CostingRequest
                   <Pill tone={askTone(ask)}>{askLabel(ask)}</Pill>
                   {isLive(ask) ? <DueDate at={ask.due_at} className="text-xs" /> : null}
                 </span>
+              ) : null}
+              {ask && isSentBack(ask) && ask.costing_sent_back_reason ? (
+                <span className="line-clamp-2 break-words text-sm text-muted-foreground">{tv("Reason: {{reason}}", { reason: ask.costing_sent_back_reason })}</span>
               ) : null}
             </button>
           </li>

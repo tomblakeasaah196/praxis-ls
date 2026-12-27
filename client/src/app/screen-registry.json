@@ -1342,7 +1342,7 @@
       "route": "/costing/requests",
       "area": "costing",
       "module_key": "MOD-46",
-      "purpose": "Operations' queue of requests Sales asked them to price before any operations file exists (ENG-04). Tiles New (nobody assigned), Due Today, Overdue and Priced This Week; views To Price, Mine, Priced and All. Start Pricing makes the request's costing, one with no file, and opens it in the Costing editor; Send to Sales tells the requester and the owner it is priced, and Sales quotes from it with Create Quotation. Assign hands it to one officer, or back to Operations as a team. A win moves the costing onto the file it opens. ?focus=<id> opens one ask.",
+      "purpose": "Operations' queue of requests Sales asked them to price before any operations file exists (ENG-04). Tiles New (nobody assigned), Due Today, Overdue and Priced This Week; views To Price, Mine, Priced and All. Start Pricing makes the request's costing, one with no file, and opens it in the Costing editor; its approval sends it to Sales, who are told at once and quote from it with Create Quotation. Assign hands it to one officer, or back to Operations as a team. A win moves the costing onto the file it opens. ?focus=<id> opens one ask.",
       "actions": [
         "list_costing_requests",
         "get_costing_request",
@@ -1352,7 +1352,6 @@
         "assign_costing_request",
         "start_costing_request",
         "remind_costing_request",
-        "send_costing_request_to_sales",
         "cancel_costing_request"
       ],
       "title_fr": "Demandes de chiffrage",
@@ -1510,6 +1509,8 @@
         "get_dossier",
         "open_dossier",
         "save_file_extra_charges",
+        "update_costing_extra_charges",
+        "quote_file_extra_charges",
         "update_dossier",
         "transition_dossier",
         "dossier_closing_check",
@@ -1535,6 +1536,7 @@
         "delivery_results",
         "dossier_documents_for_milestones",
         "add_milestone_document",
+        "show_milestone_document",
         "dossier_stages_taken_off",
         "note_milestone",
         "set_empty_container_days",
@@ -1596,6 +1598,7 @@
         "submit_delivery_note_for_approval",
         "withdraw_delivery_note_approval",
         "issue_delivery_note",
+        "unlock_delivery_note",
         "send_delivery_note",
         "confirm_delivery"
       ],
@@ -4305,16 +4308,6 @@
       "value": "progress",
       "title": "Progress",
       "title_fr": "Progression",
-      "record_types": [
-        "delivery_note"
-      ]
-    },
-    {
-      "id": "delivery_note_360_signatures",
-      "source": "client/src/features/operations/delivery-note-360.tsx",
-      "value": "signatures",
-      "title": "Signatures",
-      "title_fr": "Signatures",
       "record_types": [
         "delivery_note"
       ]

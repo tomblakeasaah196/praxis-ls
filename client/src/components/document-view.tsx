@@ -26,13 +26,13 @@
  * with a human file name, its real size, and a subject and message written for
  * that type in the document's language.
  *
- * A paper with a send of its own (a transit order) brings its own buttons and
+ * A paper with a send of its own (a transit order, a delivery note) brings its own buttons and
  * its two signatures instead (`OWN_ACTIONS`): one send, wherever it is pressed.
  */
 import * as React from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { withChunkReload } from "@/lib/chunk-reload";
-import { tr, currentLocale, localName } from "@/lib/i18n";
+import { tr, tv, currentLocale, localName } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { useCan } from "@/lib/route-access";
 import { errMsg } from "@/lib/use-resource";
@@ -61,14 +61,17 @@ const SENDABLE = new Set([
   "CREDIT_NOTE",
   "PAYMENT_RECEIPT",
   "PURCHASE_ORDER",
-  "DELIVERY_NOTE",
   "PAYSLIP",
+  "DELIVERY_SUMMARY",
   "DUNNING_LETTER",
+  "EXTRA_CHARGES",
+  "EXTRA_CHARGE_SIMULATION",
 ]);
 
 /** The papers whose own buttons stand here, as on their page. */
 const OWN_ACTIONS: Record<string, React.LazyExoticComponent<React.ComponentType<{ id: string; onChanged: () => void }>>> = {
   TRANSIT_ORDER: React.lazy(withChunkReload(() => import("@/features/operations/transit-order-on-document"))),
+  DELIVERY_NOTE: React.lazy(withChunkReload(() => import("@/features/operations/delivery-note-on-document"))),
 };
 
 /** What a draft of each kind still waits for. One with no entry says the server's reason, if it gave one. */
@@ -78,6 +81,8 @@ const DRAFT_WAITS: Record<string, string> = {
   CREDIT_NOTE: "It gets its number, and can be sent, once it is posted.",
   SUPPLIER_INVOICE: "It gets its number once it is posted.",
   COSTING: "It gets its number once it is submitted for approval.",
+  PURCHASE_REQUEST: "It gets its number once it is submitted for approval.",
+  PURCHASE_ORDER: "It gets its number, and can be sent, once it is issued.",
 };
 
 /** Where a record is edited, for the types that have a page of their own. */
@@ -85,9 +90,11 @@ const RECORD_ROUTE: Record<string, (id: string) => string> = {
   EMPLOYMENT_CONTRACT: (id) => `/hr/contracts/${id}`,
   TRANSIT_ORDER: (id) => `/operations/transit-orders/${id}`,
   DELIVERY_NOTE: (id) => `/operations/delivery-notes/${id}`,
+  DELIVERY_SUMMARY: (id) => `/operations/files/${id}`,
   COSTING: (id) => `/costing/costing/${id}`,
   CASH_REQUEST: (id) => `/payments/requests/${id}`,
   QUOTATION: (id) => `/sales/quotations/${id}`,
+  EXTRA_CHARGES: (id) => `/operations/files/${id}?tab=extra-charges`,
 };
 
 /** The side panel's label for each fact key the server sends. */
@@ -113,12 +120,15 @@ const FACT_LABEL: Record<string, string> = {
   order: "Order",
   requested_by: "Requested By",
   department: "Department",
+  delivered: "Containers Delivered",
+  last_delivery: "Last Delivery",
   consignee: "Consignee",
   received_by: "Received By",
   direction: "Direction",
   conveyance: "Conveyance",
   transport_ref: "Transport Document",
   arrival: "Arrival",
+  leaves_port: "Leaves the Port",
   paid: "Paid",
   balance: "Balance",
   beneficiary: "Beneficiary",
@@ -203,9 +213,19 @@ function historyText(h: api.DocHistoryItem): string {
   if (h.kind === "signed") {
     return (h.side === "company" ? tr("Signed for the company by {name}") : tr("Signed by {name}")).replace("{name}", who);
   }
-  if (h.kind === "sign_link") return tr("Signing link sent to {name}").replace("{name}", who);
+  if (h.kind === "sign_link") {
+    if (h.email_status === "SUPPRESSED") return tv("Signing link made for {{name}}, not sent: TEST does not send emails", { name: who });
+    if (h.email_status === "FAILED") return tv("The signing link for {{name}} could not be sent", { name: who });
+    return tr("Signing link sent to {name}").replace("{name}", who);
+  }
+  if (h.kind === "returned") return tv("The email to {{name}} came back, not delivered", { name: who });
+  if (h.status === "SUPPRESSED") return tv("Not sent to {{name}}: TEST does not send emails", { name: who });
+  if (h.status === "FAILED") return tv("The email to {{name}} could not be sent", { name: who });
   return tr("Emailed to {name}").replace("{name}", who);
 }
+
+/** An email that never arrived stands out among the ones that did. */
+const wentWrong = (h: api.DocHistoryItem) => h.kind === "returned" || (h.email_status ?? h.status) === "FAILED";
 
 /** One side of the Signatures box: who and when, and "On paper" when HR recorded it by hand. */
 function SideValue({ side }: { side: api.DocSide | null }) {
@@ -227,7 +247,7 @@ function blockedText(b: api.DocSigning["blocked"]): string | null {
   return null;
 }
 
-/** FR / EN for this one render. Hidden for a contract: it prints in the language it was drafted in. */
+/** FR / EN for this one render. Hidden for a paper with a language of its own, such as a contract or a quotation: it prints in that one. */
 function LangPick({ value, onChange }: { value?: string; onChange: (l: api.DocLang) => void }) {
   return (
     <div className="flex overflow-hidden rounded-md border border-line" role="group" aria-label={tr("Document Language")}>
@@ -327,7 +347,12 @@ export function DocumentPage() {
 
   const fr = currentLocale().startsWith("fr");
   const typeName = info ? (fr ? info.title.fr || info.title.en : titleCaseEn(info.title.en || "")) || "" : sp.get("title") || "";
-  const heading = info ? [typeName, info.number].filter(Boolean).join(" ") : sp.get("title") || tr("Document");
+  const unnumbered = !!info?.draft && !info.number;
+  const heading = !info
+    ? sp.get("title") || tr("Document")
+    : unnumbered
+      ? tv("Draft {{paper}}", { paper: typeName })
+      : [typeName, info.number].filter(Boolean).join(" ");
   const recordRoute = RECORD_ROUTE[docType]?.(id);
   const OwnActions = OWN_ACTIONS[docType];
   /** The record changed from here: its facts, its history and its page are read again. */
@@ -422,7 +447,10 @@ export function DocumentPage() {
         <div className="order-last w-full min-w-0 sm:order-none sm:w-auto sm:flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="truncate font-display text-xl tracking-tight">{heading}</h1>
-            {info?.status && <Pill tone={STATUS_TONE(info.status)}>{statusWords(info.status, docType)}</Pill>}
+            {/* The title of an unnumbered draft says it is one already. */}
+            {info?.status && !(unnumbered && info.status === "DRAFT") && (
+              <Pill tone={STATUS_TONE(info.status)}>{statusWords(info.status, docType)}</Pill>
+            )}
           </div>
           {info?.party && <div className="truncate text-sm text-muted-foreground">{info.party}</div>}
         </div>
@@ -563,7 +591,7 @@ export function DocumentPage() {
                 <ol className="space-y-2.5">
                   {info.history.map((h, i) => (
                     <li key={i} className="text-sm">
-                      <div className="text-foreground">{historyText(h)}</div>
+                      <div className={wentWrong(h) ? "text-warn" : "text-foreground"}>{historyText(h)}</div>
                       {h.at && <div className="num text-xs text-muted-foreground">{dateFmt(h.at)}</div>}
                     </li>
                   ))}

@@ -6,7 +6,8 @@
  * draft and printed on the note. Removing every package line kept them too.
  */
 import { describe, it, expect } from "vitest";
-import { deliveryNotePatch } from "./delivery-note-model";
+import { containersLeft } from "./containers-left";
+import { deliveryNotePatch, noteStep } from "./delivery-note-model";
 import type * as api from "@/lib/operations-api";
 
 const note = (over: Partial<api.DeliveryNote> = {}) =>
@@ -56,4 +57,27 @@ describe("deliveryNotePatch", () => {
     expect(p).not.toHaveProperty("dossier_id");
     expect(p).not.toHaveProperty("entity_id");
   });
+
+  it("a numbered note says nothing of its file and company: it stays on them", () => {
+    const p = deliveryNotePatch(note({ ref: "DN-1" }), { dossier_id: "f-1", entity_id: "ent-1", address: "Gate 5" });
+    expect(JSON.parse(JSON.stringify(p))).not.toHaveProperty("dossier_id");
+    expect(JSON.parse(JSON.stringify(p))).not.toHaveProperty("entity_id");
+    expect(p.address).toBe("Gate 5");
+  });
+});
+
+describe("where a note stands", () => {
+  it.each([
+    [{ status: "DRAFT", approval_state: null }, "PREPARE"],
+    [{ status: "DRAFT", approval_state: "PENDING" }, "APPROVE"],
+    [{ status: "ISSUED", awaits_our_signature: true }, "APPROVE"],
+    [{ status: "ISSUED" }, "SEND"],
+    [{ status: "DELIVERED" }, "SIGNED"],
+    [{ status: "CANCELLED" }, null],
+  ])("%o is at %s", (at, step) => expect(noteStep(at as never)).toBe(step));
+});
+
+it("a container on the road is still left, until the client signs", () => {
+  expect(containersLeft({ total: 3, delivered: 1 })).toBe(2);
+  expect(containersLeft({ total: 3, delivered: 3 })).toBe(0);
 });

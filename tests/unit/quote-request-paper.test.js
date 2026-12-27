@@ -129,10 +129,19 @@ describe("what only a request knows", () => {
     }
   });
 
+  test("goods told in one line are named once; told at length, the first line names them and the rest describes them", async () => {
+    const goods = async (cargo_description) => (await client("SEA_FREIGHT_IMPORT", { cargo_description })).filter((s) => /^(Commodity|Detailed)/.test(s));
+    expect(await goods(" Spare parts ")).toEqual(["Commodity: Spare parts"]);
+    expect(await goods("Two generators\nNew, in wooden crates")).toEqual(["Commodity: Two generators", "Detailed Description: Two generators\nNew, in wooden crates"]);
+  });
+
   test("a mandate: what the client wrote is its scope", async () => {
     const mandate = { ...ROAD, service_en: "Business Representation", service_mode: "OTHER", service_shape: "NONE", captures_containers: false, origin_location: null, destination_location: null, estimated_weight: null, package_count: null, volume_cbm: null, quote_routing: null };
     const said = await read("BUSINESS_REPRESENTATION", { ...mandate, cargo_description: "Represent us before the port" });
     expect([said.about, ...inWords(said.for_client.facts)]).toEqual(["SERVICE", "Scope of Mandate: Represent us before the port"]);
+    // Sales wrote it with the client since: theirs is the scope, and there are no goods to name.
+    expect(await client("BUSINESS_REPRESENTATION", { ...mandate, cargo_description: "Represent us", file_details: { scope_summary: "Agency at the port" } }))
+      .toEqual(["Scope of Mandate: Agency at the port"]);
   });
 });
 

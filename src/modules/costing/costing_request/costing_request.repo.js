@@ -8,7 +8,7 @@
 "use strict";
 
 const { identityPrefix } = require("../../../shared/db/identity-schema");
-const { sentBackAtSql } = require("../costing/sent-back.sql");
+const { sentBackAtSql, sentBackWhySql } = require("../costing/sent-back.sql");
 
 /**
  * The containers the request asks for (15610, E2E-18), as Operations read
@@ -33,7 +33,7 @@ const COLUMNS = `cr.*,
   st.name_en AS service_name_en, st.name_fr AS service_name_fr,
   l.company_name, l.client_id,
   c.doc_number AS costing_doc_number, c.status AS costing_status,
-  ${sentBackAtSql("c")} AS costing_sent_back_at`;
+  ${sentBackAtSql("c")} AS costing_sent_back_at, ${sentBackWhySql("c")} AS costing_sent_back_why`;
 
 const FROM = `costing_request cr
   JOIN quote_request qr ON qr.quote_request_id = cr.quote_request_id
@@ -47,6 +47,7 @@ async function withNames(client, rows) {
   for (const r of rows) {
     for (const k of ["requested_by", "assigned_to", "priced_by"]) if (r[k]) ids.add(r[k]);
     for (const w of r.watcher_ids || []) ids.add(w);
+    if (r.costing_sent_back_why?.by) ids.add(r.costing_sent_back_why.by);
   }
   if (!ids.size) return rows;
   const id = await identityPrefix(client);
@@ -55,8 +56,10 @@ async function withNames(client, rows) {
     [[...ids]],
   );
   const name = new Map(users.map((u) => [u.user_id, u.full_name || u.email || null]));
-  return rows.map((r) => ({
+  return rows.map(({ costing_sent_back_why: why, ...r }) => ({
     ...r,
+    costing_sent_back_by_name: why?.by ? name.get(why.by) || null : null,
+    costing_sent_back_reason: why?.reason || null,
     requested_by_name: r.requested_by ? name.get(r.requested_by) || null : null,
     assigned_to_name: r.assigned_to ? name.get(r.assigned_to) || null : null,
     priced_by_name: r.priced_by ? name.get(r.priced_by) || null : null,
@@ -80,6 +83,15 @@ async function liveForRequest(client, quoteRequestId) {
   const { rows } = await client.query(
     "SELECT * FROM costing_request WHERE quote_request_id = $1 AND status IN ('OPEN', 'IN_PROGRESS') LIMIT 1",
     [quoteRequestId],
+  );
+  return rows[0] || null;
+}
+
+/** The ask a costing answers, the latest when it answered more than one. */
+async function forCosting(client, costingId) {
+  const { rows } = await client.query(
+    "SELECT * FROM costing_request WHERE costing_id = $1 ORDER BY created_at DESC LIMIT 1",
+    [costingId],
   );
   return rows[0] || null;
 }
@@ -177,7 +189,7 @@ async function costingLineCount(client, costingId) {
   return rows[0] ? rows[0].n : 0;
 }
 
-/** A costing's status, read for the Send to Sales gate. */
+/** A costing's status, read before its price goes to Sales. */
 async function costingStatus(client, costingId) {
   const { rows } = await client.query("SELECT status FROM costing WHERE costing_id = $1", [costingId]);
   return rows[0] ? rows[0].status : null;
@@ -279,7 +291,19 @@ async function setFileDetails(client, quoteRequestId, details) {
   );
 }
 
+/** The officer who had the request's costing to price, on the newest ask not withdrawn. */
+async function officerFor(client, quoteRequestId) {
+  const { rows } = await client.query(
+    `SELECT assigned_to FROM costing_request
+      WHERE quote_request_id = $1 AND status <> 'CANCELLED' AND assigned_to IS NOT NULL
+      ORDER BY created_at DESC LIMIT 1`,
+    [quoteRequestId],
+  );
+  return rows[0] ? rows[0].assigned_to : null;
+}
+
 module.exports = {
-  get, lock, liveForRequest, forLead, insert, update, list, kpis, costingLineCount, costingStatus, requestFor, setFileDetails,
+  officerFor,
+  get, lock, liveForRequest, forCosting, forLead, insert, update, list, kpis, costingLineCount, costingStatus, requestFor, setFileDetails,
   insertNotices, markNotice, noticesFor, lastReminder, documentsOf, hasDocument,
 };

@@ -41,7 +41,7 @@ const STATUS_HINT: Record<PaperKind, Record<string, string>> = {
     CANCELLED: "Withdrawn. Its number is kept and never used again.",
   },
   DELIVERY_NOTE: {
-    DRAFT: "It gets its number when it is issued, once approved.",
+    DRAFT: "It gets its number when it is approved.",
     ISSUED: "The goods are on their way. Nobody has signed for them yet.",
     DELIVERED: "The client has signed for the goods. This note is final.",
     CANCELLED: "Withdrawn. Its number is kept and never used again.",
@@ -90,6 +90,7 @@ const WORD: Record<PaperKind, Record<string, string>> = {
     withdrawBody: "The approval request is cancelled and you can change the order again. Send it for approval when it is ready.",
     issueTitle: "Issue this order?",
     issueLabel: "Issue Order",
+    noChain: "No approval chain applies to this order: it is approved at once, gets its number and is locked. Your company then signs it before it goes to the client.",
     sendTitle: "Send Transit Order",
     sentTitle: "Transit Order Sent",
     cancelTitle: "Cancel This Transit Order",
@@ -102,8 +103,9 @@ const WORD: Record<PaperKind, Record<string, string>> = {
     actions: "Delivery note actions",
     submitTitle: "Send this delivery note for approval?",
     withdrawBody: "The approval request is cancelled and you can change the note again. Send it for approval when it is ready.",
-    issueTitle: "Issue this note without sending it?",
-    issueLabel: "Issue Without Sending",
+    issueTitle: "Issue this note?",
+    issueLabel: "Issue Note",
+    noChain: "No approval chain applies to this note: it is approved at once, gets its number and is locked. Your company then signs it before it goes to the client.",
     sendTitle: "Send Delivery Note",
     sentTitle: "Delivery Note Sent",
     cancelTitle: "Cancel This Delivery Note",
@@ -126,6 +128,12 @@ export const correctionEffect = (order: Pick<TransitOrder, "status" | "paper" | 
     : order.sent_at || order.out_for_signature || order.client_refusal
     ? tr("The order keeps its number, but the client's link stops working and our signature is removed: it is approved, signed and sent again.")
     : tr("The order keeps its number, but our signature is removed: it is approved and signed again.");
+
+/** The same, for a delivery note the client has not signed yet. `out`: they have it. */
+export const noteCorrectionEffect = (out: boolean): string =>
+  out
+    ? tr("The note keeps its number, but the client's link stops working and our signature is removed: it is approved, signed and sent again.")
+    : tr("The note keeps its number, but our signature is removed: it is approved and signed again.");
 
 /** What a sheet needs of a paper to name itself: its number and its file's. */
 export type NamedPaper = { ref?: string | null; dossier_ref?: string | null; status?: string; approval_state?: string | null };

@@ -250,7 +250,12 @@ function assertApprovedToSend(row) {
   }
 }
 
+/** An approved draft that has its number: everything it says is fixed, and signed
+ *  when the company signs (service `settle`). */
+const isSettled = (row) => Boolean(row && row.status === "DRAFT" && row.approval_state === "APPROVED" && row.doc_number);
+
 module.exports = {
+  isSettled,
   FAMILY_MODES, DEFAULT_FAMILY_MODE, APPROVAL_STATES, normaliseFamilyBilling, familyModeOf, assertEditable, assertApprovedToSend,
   marginSettingOf, appliedMargin,
   NEXT, assertTransition, computeTotals, COSTING_QUOTABLE, normaliseFamilyOrder,

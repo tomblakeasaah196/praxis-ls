@@ -3,7 +3,6 @@ const { z } = require("zod");
 const { AppError } = require("../../../utils/errors");
 const record = z.object({
   dossier_id: z.string().guid(),
-  entity_id: z.string().guid(),
   dictionary_item_id: z.string().guid().optional(),
   amount: z.number().positive(),
   category: z.string().optional(),
@@ -20,7 +19,6 @@ const bulkLine = z.object({
 });
 const bulk = z.object({
   dossier_id: z.string().guid(),
-  entity_id: z.string().guid(),
   entry_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   source_doc_ref: z.string().min(1),
   lines: z.array(bulkLine).min(1).max(200),

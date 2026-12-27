@@ -303,6 +303,15 @@ async function recipientsWithPermission(client, moduleKey, action = "view") {
 async function requesterFor(client, entityRef) {
   if (!entityRef) return null;
   try {
+    // The next version of an approved costing (15872) was asked for by whoever
+    // proposed it, not by whoever first submitted the sheet.
+    if (String(entityRef).startsWith("costing:")) {
+      const next = await client.query(
+        "SELECT requested_by FROM costing_version WHERE costing_id::text = $1 AND status = 'PENDING'",
+        [String(entityRef).slice("costing:".length)],
+      );
+      if (next && next.rows && next.rows[0] && next.rows[0].requested_by) return next.rows[0].requested_by;
+    }
     const own = await client.query(
       `SELECT requested_by FROM approval_task
         WHERE entity_ref = $1 AND requested_by IS NOT NULL

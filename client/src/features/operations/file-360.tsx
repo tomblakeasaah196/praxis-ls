@@ -67,11 +67,13 @@ import * as api from "@/lib/operations-api";
 import { useCan } from "@/lib/route-access";
 import { useResource } from "@/lib/use-resource";
 import { useUrlTab } from "@/lib/use-url-tab";
+import { budgetWord, signed } from "@/features/costing/budget-words";
 import { MoneyRow, PersonRow } from "./components";
 import { ClosedFile } from "./closed-file";
 import { ContainerEditor } from "./container-editor";
 import { FileDocumentsTab } from "./file-documents-tab";
 import { FileExtraCharges } from "./file-extra-charges";
+import { FileReportButton } from "./file-report-button";
 import { FileTasksTab } from "./file-tasks";
 import { InChargeDialog } from "./in-charge-dialog";
 import { ItineraryEditor } from "./itinerary-editor";
@@ -84,7 +86,7 @@ import { routeLabel, serviceLabel, tone, transportRefLabel } from "./shared";
 import { ContainerSummary, ShipmentDetailsPanel } from "./shipment-details";
 import { useFileEdit } from "./use-file-edit";
 import { useFileMoneyAccess } from "./use-file-money-access";
-import { isClosed, nextMove, useFileMoves } from "./use-file-moves";
+import { isClosed, isOver, nextMove, useFileMoves } from "./use-file-moves";
 
 /** The file's own header, as the 360 response returns it. */
 type FileHeader = api.DossierOverview["dossier"];
@@ -472,10 +474,10 @@ function MoneyTab({ m }: { m: api.DossierOverview["money"] | undefined }) {
           <MoneyRow
             label={
               m.budget?.variance_percent != null
-                ? tv("Difference ({{percent}}%)", { percent: num(m.budget.variance_percent) })
-                : tr("Difference")
+                ? `${budgetWord(m.budget.variance)} (${percentFmt(Math.abs(m.budget.variance_percent))})`
+                : budgetWord(m.budget?.variance) || tr("Difference")
             }
-            value={money(m.budget?.variance)}
+            value={signed(m.budget?.variance)}
             strong
             toneCls={over ? "font-medium text-[rgb(var(--warn))]" : "font-medium text-foreground"}
           />
@@ -610,6 +612,7 @@ function FileActions({
             {tr("Cancel the File")}
           </Button>
         )}
+        {isOver(header) && <FileReportButton file={header} />}
         {onExtraCharges && (
           <Button size="sm" variant="outline" onClick={onExtraCharges}>
             {tr("Extra Charges")}
@@ -849,7 +852,7 @@ export function OperationFile360({
 
       {activeTab === "details" && <DetailsTab key={stamp} fileId={fileId} header={header} onJump={setTab} onChanged={reload} />}
       {activeTab === "containers" && <ContainersTab fileId={fileId} status={header.status} />}
-      {activeTab === "extra-charges" && <FileExtraCharges header={header} onContainers={() => setTab("containers")} onChanged={reload} />}
+      {activeTab === "extra-charges" && <FileExtraCharges header={header} stamp={stamp} onContainers={() => setTab("containers")} onChanged={reload} />}
       {activeTab === "itinerary" && <ItineraryEditor dossierId={fileId} closed={closed} />}
       {/* The chain, its dates and its actions are one component shared with the
           Milestones screen, the client's questions on each stage included. */}

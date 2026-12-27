@@ -12,7 +12,7 @@ jest.mock("../../src/modules/commercial/quotation/quotation.repo", () => {
   let row;
   return { set: (r) => { row = r; }, get: jest.fn(async () => row && { ...row }), update: jest.fn(async (_c, _id, f) => { row = { ...row, ...f }; return { ...row }; }) };
 });
-jest.mock("../../src/modules/commercial/quotation/quotation.service", () => ({ get: jest.fn(async () => ({ quotation_id: "q1" })) }));
+jest.mock("../../src/modules/commercial/quotation/quotation.service", () => ({ get: jest.fn(async () => ({ quotation_id: "q1" })), signature: { read: jest.fn(async () => ({ ours: null })) } }));
 jest.mock("../../src/modules/commercial/quotation/quotation.document", () => ({ asSent: jest.fn(async () => ({})), signedFile: jest.fn(async () => null), render: jest.fn(async () => ({ html: "<p>q</p>" })) }));
 jest.mock("../../src/modules/commercial/quotation/quotation.mail", () => ({
   companyName: jest.fn(async () => "The Company"), requested: jest.fn(async () => ({})), covering: jest.fn(() => ({})), dressed: jest.fn(async () => ({ html: "<p>Our offer</p>", text: "Our offer" })),

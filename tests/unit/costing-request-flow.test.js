@@ -4,7 +4,7 @@
  * Costing requests (ENG-04): the pieces of the flow that decide what Sales and
  * Operations may do, run DB-free against stubbed repositories.
  *
- *   - Send to Sales is refused until the costing is checked: Sales quote only
+ *   - A price goes to Sales only once its costing is approved: Sales quote only
  *     from a costing in quotation.COSTING_QUOTABLE, the same statuses Create
  *     Quotation is offered on.
  *   - A request that is won or lost withdraws its live costing request, so the
@@ -62,7 +62,7 @@ beforeEach(() => {
   mockRepo.requestFor.mockResolvedValue({ public_ref: "RQ-1", company_name: "Acme" });
 });
 
-describe("Send to Sales", () => {
+describe("the price goes to Sales", () => {
   const live = { costing_request_id: "cr1", status: "IN_PROGRESS", costing_id: "c1", quote_request_id: "q1", task_id: "t1" };
 
   it("is refused while the costing has no line", async () => {

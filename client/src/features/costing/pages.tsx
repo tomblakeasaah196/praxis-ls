@@ -43,13 +43,13 @@ import {
   statusLabel as cashStatusLabel,
   statusTone as cashStatusTone,
 } from "./cash-request-model";
+import { budgetWord, signed, varianceRule } from "./budget-words";
 import { OperationsFilePicker } from "@/components/operations/file-picker";
 import { useDossierRef, useDossierRefs, refOf } from "@/lib/use-dossier-refs";
 import { useList, useResource, errMsg } from "@/lib/use-resource";
 import { useDecimalsOf } from "@/lib/use-base-currency";
 import { dateFmt, money, money0, num, percentFmt, todayISO } from "@/lib/format";
 import { reportActionError } from "@/lib/action-error";
-import type { Entity } from "@/lib/masterdata-api";
 import { listCurrencies } from "@/lib/masterdata-api";
 import { DictionaryFinder, FORM_BOX } from "@/components/dictionary-finder";
 import * as api from "@/lib/costing-api";
@@ -235,11 +235,8 @@ function CostingForm({
               </Button>
             }
           >
-            <p>
-              <span className="num font-medium text-foreground">
-                {existing.doc_number || `${existing.costing_id.slice(0, 8)}…`}
-              </span>
-              {existing.status ? ` · ${statusLabel(existing.status)}` : ""}
+            <p className="num font-medium text-foreground">
+              {[existing.doc_number, existing.status && statusLabel(existing.status)].filter(Boolean).join(" · ")}
             </p>
             <p className="mt-1">
               {tr(
@@ -501,7 +498,11 @@ export function CostTrackingPage() {
       <PageHeader
         eyebrow={<HubCrumb area="Costing" to="/costing" />}
         title={tr("Cost Tracking")}
-        description={tr("What each file has really cost, against its plan, and the advances that fund it.")}
+        description={[
+          tr("What each file has really cost, against its plan, and the advances that fund it."),
+          tr("What is paid for the client counts with the supplier's VAT, as the client pays it back. Our own costs count before VAT."),
+          varianceRule(),
+        ].join(" ")}
       />
       <HubTabs />
       <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -735,7 +736,7 @@ function ActualCostsTab({ dossierId }: { dossierId: string }) {
 
   return (
     <>
-      <KpiRow>
+      <KpiRow stack>
         {/* `budget`, not `planned_cost` — reconcile() returns
             { budget, actual, variance, variance_percent, over_budget }
             and this tile read two keys that have never existed, so it
@@ -744,7 +745,8 @@ function ActualCostsTab({ dossierId }: { dossierId: string }) {
         <KpiTile label={tr("Actual")} value={money(rc.actual)} />
         <KpiTile
           label={tr("Variance")}
-          value={money(rc.variance)}
+          value={signed(rc.variance)}
+          hint={budgetWord(rc.variance)}
           tone={rc.over_budget ? "bad" : "ok"}
         />
         <KpiTile
@@ -811,9 +813,6 @@ function BulkCostSheet({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const { rows: entities } = useList<Entity>("/entities");
-  const [picked, setPicked] = React.useState("");
-  const entityId = picked || (entities?.length === 1 ? entities[0].entity_id : "");
   const [entryDate, setEntryDate] = React.useState(todayISO());
   const [docRef, setDocRef] = React.useState("");
   const francs = useDecimalsOf()("XAF");
@@ -841,7 +840,6 @@ function BulkCostSheet({
     try {
       await api.bulkRecordCosts({
         dossier_id: dossierId,
-        entity_id: entityId,
         entry_date: entryDate,
         source_doc_ref: docRef,
         lines: valid.map((r) => ({
@@ -868,20 +866,7 @@ function BulkCostSheet({
       size="lg"
     >
       <form className="space-y-4" onSubmit={submit}>
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Field label={tr("Entity")} required>
-            <Select
-              value={entityId}
-              onChange={(e) => setPicked(e.target.value)}
-            >
-              <option value="">{tr("Choose…")}</option>
-              {(entities || []).map((en) => (
-                <option key={en.entity_id} value={en.entity_id}>
-                  {en.legal_name || en.code}
-                </option>
-              ))}
-            </Select>
-          </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
           <Field label={tr("Date")} required>
             <DateField value={entryDate} onChange={setEntryDate} />
           </Field>
@@ -957,7 +942,7 @@ function BulkCostSheet({
         {error && <ErrorState message={error} />}
         <FormButtons
           busy={busy}
-          disabled={!entityId || !docRef || valid.length === 0 || busy}
+          disabled={!docRef || valid.length === 0 || busy}
           onCancel={onClose}
           saveLabel={tr("Save Costs")}
         />
@@ -1001,7 +986,7 @@ function AdvancesTab({ dossierId }: { dossierId: string }) {
 
   return (
     <div className="space-y-4">
-      <KpiRow>
+      <KpiRow stack>
         <KpiTile label={tr("Advances Received")} value={money(received)} />
         <KpiTile
           label={tr("Earmarked to Items")}
@@ -1233,7 +1218,7 @@ function CostPortfolio() {
       className: "num text-right",
       render: (r) => (
         <span className={r.over_budget ? "text-bad" : undefined}>
-          {money(r.variance)}
+          {signed(r.variance)}
         </span>
       ),
     },
@@ -1256,7 +1241,7 @@ function CostPortfolio() {
 
   return (
     <>
-      <KpiRow>
+      <KpiRow stack>
         <KpiTile label={tr("Files Tracked")} value={num(k?.files_tracked)} />
         <KpiTile
           label={tr("Over Budget")}
@@ -1266,8 +1251,9 @@ function CostPortfolio() {
         <KpiTile label={tr("Total Actual")} value={money(k?.total_actual)} />
         <KpiTile
           label={tr("Variance")}
-          value={money(k?.total_variance)}
-          tone={k && k.total_variance > 0 ? "bad" : "ok"}
+          value={signed(k?.total_variance)}
+          hint={budgetWord(k?.total_variance)}
+          tone={k && k.total_variance < 0 ? "bad" : "ok"}
         />
         <KpiTile
           label={tr("Coverage")}

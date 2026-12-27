@@ -196,6 +196,13 @@ module.exports = {
         service.shipment(c, { clientId: clientId(req), dossierId: req.params.id, scope: scopeOf(req), lang: langOf(req) })),
     });
   }),
+  /** The document shown to the client on one stage of one of their shipments. */
+  stageDocument: asyncHandler(async (req, res) => {
+    sendFile(res, await req.tenantDb((c) =>
+      service.stageDocument(c, {
+        clientId: clientId(req), dossierId: uuidOf(req.params.id, "id"), stageId: uuidOf(req.params.stageId, "stageId"),
+      })));
+  }),
   requests: asyncHandler(async (req, res) => {
     res.json({ data: await req.tenantDb((c) => service.requests(c, { clientId: clientId(req) })) });
   }),

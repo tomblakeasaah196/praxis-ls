@@ -1,7 +1,10 @@
 "use strict";
 const service = require("./delivery_note.service");
 const sending = require("./delivery_note.send");
+const deliverySummary = require("./delivery_summary.document");
 const { sendContext } = require("../_shared/paper-request");
+const { paperHistory } = require("../_shared/paper-history");
+const { pendingApprovalFor } = require("../../workflow/pending-approval");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { sendPaged } = require("../../../shared/http/paged");
 
@@ -57,11 +60,25 @@ module.exports = {
     res.json({ data: await req.tenantDb((c) => service.progress(c, { dossierId })) });
   }),
 
+  /** The file's Delivery Summary, or null while a container is left (DEL-10). */
+  fileSummary: asyncHandler(async (req, res) => {
+    const dossierId = String(req.query.dossier_id || "");
+    if (!dossierId) throw new AppError("VALIDATION_ERROR", "dossier_id is required", 422, { dossier_id: ["required"] });
+    res.json({ data: await req.tenantDb((c) => deliverySummary.forFile(c, dossierId)) });
+  }),
+
   get: asyncHandler(async (req, res) => {
     const row = await req.tenantDb((c) => service.get(c, req.params.id));
     if (!row) throw new AppError("NOT_FOUND", "Delivery note not found", 404);
-    res.json({ data: row });
+    // Whose turn it is while it waits, and whether that is the reader (DEL-01).
+    const waiting = row.status === "DRAFT" && row.approval_state === "PENDING";
+    const approval = waiting ? await pendingApprovalFor(req, `delivery_note:${req.params.id}`) : null;
+    res.json({ data: { ...row, approval } });
   }),
+
+  /** Who did what to it, and when. */
+  history: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => paperHistory(c, { prefix: "delivery_note", id: req.params.id })) })),
 
   create: asyncHandler(async (req, res) => {
     const b = req.body;
@@ -80,10 +97,14 @@ module.exports = {
       id: req.params.id, patch: patchOf(b),
       lines: b.lines === undefined ? null : b.lines,
       containers: b.containers === undefined ? null : b.containers,
+      unlockReason: b.unlock_reason || null,
       actor: actor(req),
     }));
     res.json({ data });
   }),
+
+  unlock: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.unlock(c, { id: req.params.id, reason: req.body.reason, actor: actor(req) })) })),
 
   submitForApproval: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.submitForApproval(c, { id: req.params.id, actor: actor(req) })) })),

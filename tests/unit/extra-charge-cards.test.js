@@ -187,6 +187,12 @@ describe("a file whose boxes leave on different days", () => {
     expect(r.boxes[2].charges.DEMURRAGE.amount).toBe(2 * 9 * 13465);
   });
 
+  test("a charge says the fewest and the most days, when the boxes do not all pay the same", () => {
+    expect(charge(r, "DEMURRAGE")).toMatchObject({ least_days: 3, days: 9 });
+    expect(charge(r, "YARD")).not.toHaveProperty("least_days");
+    expect(charge(run({ boxes: [boxes[2]], leaveOn: "2026-12-20" }), "DEMURRAGE")).not.toHaveProperty("least_days");
+  });
+
   test("the totals add up, and one more day costs only the boxes still there", () => {
     expect(r.total).toBe(r.boxes.reduce((a, b) => a + b.total, 0));
     expect(r.total).toBe(r.charges.reduce((a, c) => a + c.amount, 0));
@@ -305,5 +311,17 @@ describe("a container type and a destination, as a price sees them", () => {
   test("a place nobody recognises takes the default and says it is not sure", () => {
     expect(rules.zoneFor(zones, { words: ["Somewhere"] })).toEqual({ zone: "CITY", sure: false });
     expect(rules.zoneFor([], {})).toEqual({ zone: null, sure: true });
+  });
+});
+
+describe("reading a rate card", () => {
+  const repo = require("../../src/modules/commercial/extra_charge_simulation/extra_charge_simulation.repo");
+
+  test.each([["lineCardOn", { id: "l", country: "CM" }], ["portCardOn", { id: "p" }], ["fallbackOn", { scope: "LINE", country: "CM" }]])("%s wants the company's own day, and stops without it", async (name, asked) => {
+    const client = { query: jest.fn().mockResolvedValue({ rows: [] }) };
+    await expect(repo[name](client, { ...asked, on: "2026-12-01" })).rejects.toThrow(/own day/);
+    expect(client.query).not.toHaveBeenCalled();
+    await repo[name](client, { ...asked, on: "2026-12-01", today: "2026-12-27" });
+    expect(client.query.mock.calls[0][1]).toEqual(expect.arrayContaining(["2026-12-01", "2026-12-27"]));
   });
 });

@@ -48,7 +48,7 @@ const SHEET = {
 };
 const ASK = {
   costing_request_id: "cr1", quote_request_id: "q1", lead_id: "l1", status: "IN_PROGRESS", costing_id: "c-1", costing_doc_number: "CST-2026-0050",
-  costing_sent_back_at: RETURN.at, due_at: "2099-01-05T16:00:00Z", created_at: "2026-12-20T09:00:00Z", public_ref: "SQ-1", company_name: "Acme", watchers: [],
+  costing_sent_back_at: RETURN.at, costing_sent_back_by_name: RETURN.by_name, costing_sent_back_reason: WHY, due_at: "2099-01-05T16:00:00Z", created_at: "2026-12-20T09:00:00Z", public_ref: "SQ-1", company_name: "Acme", watchers: [],
 };
 /** The same ask as its own page answers it: with what Sales chose, and the papers. */
 const ASK_IN_FULL = { ...ASK, file: { facts: [], covers: [] }, documents: [] };
@@ -138,13 +138,24 @@ describe("the costing list", () => {
 });
 
 describe("the queue Operations work from", () => {
-  it("names the ask Sent Back and says what to do", async () => {
-    routes.current = { "/costing-requests": [ASK], "/costing-requests/cr1": ASK_IN_FULL, "/costing-requests/officers": [] };
+  const queue = (ask: Record<string, unknown> = {}) => {
+    routes.current = { "/costing-requests": [{ ...ASK, ...ask }], "/costing-requests/cr1": { ...ASK_IN_FULL, ...ask }, "/costing-requests/officers": [] };
     renderScreen(<CostingRequestsPage />, { path: "/costing/requests?focus=cr1" });
-    const dialog = await screen.findByRole("dialog");
-    expect(await within(dialog).findByText(/^An approver sent this costing back on /)).toBeInTheDocument();
-    expect(dialog).toHaveTextContent("Open it to read why, correct it, then submit it for approval again.");
+    return screen.findByRole("dialog");
+  };
+
+  it("names the ask Sent Back, says who and why, and what to do", async () => {
+    const dialog = await queue();
+    expect(await within(dialog).findByText(/^Diane Mbarga sent the costing back on 24 Dec 2026$/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Use 350,000\./)).toBeInTheDocument();
+    expect(dialog).toHaveTextContent("Open it, correct it, then submit it for approval again.");
     expect(within(dialog).getByText("Sent Back")).toBeInTheDocument();
+  });
+
+  it("sends them to the costing for the reason when none was kept", async () => {
+    const dialog = await queue({ costing_sent_back_by_name: null, costing_sent_back_reason: null });
+    expect(await within(dialog).findByText(/^An approver sent the costing back on /)).toBeInTheDocument();
+    expect(dialog).toHaveTextContent("Open it to read why, correct it, then submit it for approval again.");
   });
 });
 
@@ -156,9 +167,12 @@ describe("the request Sales follow", () => {
     return onChanged;
   };
 
-  it("says it is being corrected, and offers nothing to ask twice", async () => {
+  it("says who sent it back and why, that it is being corrected, and offers nothing to ask twice", async () => {
     open();
-    expect(await screen.findByText(/^An approver sent the costing back on /)).toBeInTheDocument();
+    const note = (await screen.findByText(/^Diane Mbarga sent the costing back on 24 Dec 2026$/)).closest("[role=status]")!;
+    expect(note).toHaveTextContent("The haulage is last year's rate.");
+    expect(note).toHaveTextContent("Use 350,000.");
+    expect(await axe(note)).toHaveNoViolations();
     expect(screen.getByText("Operations are correcting it. The price comes to you once it is approved.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Request Costing" })).toBeNull();
   });
@@ -182,7 +196,7 @@ describe("the request Sales follow", () => {
   it("speaks French", async () => {
     await i18n.changeLanguage("fr");
     open();
-    expect(await screen.findByText(/^Un approbateur a renvoyé le chiffrage le /)).toBeInTheDocument();
+    expect(await screen.findByText(/^Diane Mbarga a renvoyé le chiffrage le 24 déc\. 2026$/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Retirer la demande de chiffrage" })).toBeInTheDocument();
   });
 });

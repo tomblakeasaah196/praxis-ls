@@ -89,8 +89,9 @@ describe("§6.9 criterion 3 — a signer never supplies an address", () => {
     // A permissive schema that quietly drops it lets a caller believe it was
     // honoured, which is the confusion the attack relies on.
     for (const name of ["otpBody", "verifyBody", "completeBody", "declineBody"]) {
-      const block = publicValidator.slice(publicValidator.indexOf(`const ${name}`));
-      expect(block.slice(0, 900)).toMatch(/\.strict\(\)/);
+      // Its own schema, and never the next one's `.strict()`.
+      const [, block] = publicValidator.split(`const ${name}`);
+      expect(block.split("\nconst ")[0]).toMatch(/\.strict\(\)/);
     }
   });
 

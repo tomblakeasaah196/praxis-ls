@@ -42,6 +42,5 @@ router.get("/:id/documents/:docId/preview", requirePermission(COSTING, "view"), 
 router.get("/:id/documents/:docId/download", requirePermission(COSTING, "view"), controller.documentDownload);
 router.post("/:id/assign", requirePermission(COSTING, "edit"), validator.assign, controller.assign);
 router.post("/:id/start", requirePermission(COSTING, "create"), controller.start);
-router.post("/:id/priced", requirePermission(COSTING, "edit"), controller.priced);
 
 module.exports = { basePath: "/costing-requests", feature: "costing", router };

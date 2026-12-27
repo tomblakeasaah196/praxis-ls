@@ -11,6 +11,7 @@ const { logger } = require("../config/logger");
 const { AppError } = require("../utils/errors");
 const { report } = require("../shared/observability/error-reporter");
 const constraintMessages = require("../shared/errors/constraint-messages");
+const ledgerMessages = require("../shared/errors/ledger-messages");
 const { kindOf } = require("../shared/db/db-outage");
 // A typed search keeps its words out of every report, as out of the access log.
 const { loggableUrl } = require("./access-log");
@@ -274,6 +275,9 @@ function errorHandler(err, req, res, _next) {
       const said = constraintMessages.explain(err);
       body.error.message = said.message;
       if (said.fields) body.error.fields = said.fields;
+    } else if (String(err.code) === "P0001") {
+      const said = ledgerMessages.explain(err);
+      if (said) body.error.message = said.message;
     } else if (err.column) body.error.fields = { [err.column]: [message] };
     return res.status(status).json(body);
   }

@@ -42,8 +42,9 @@ const { logger } = require("../../../config/logger");
 /**
  * How each telling reads. `side` is whose screen the link prefers when a
  * reader can open both; `salesNext` is a last line for a reader sent to the
- * lead, who is the one with something to do next. The bell knows it by its words
- * (UNDER_A_NOTE, client/src/lib/server-words.ts): change it in both.
+ * lead, who is the one with something to do next, and `salesAgain` the same line
+ * when the costing was reopened and approved again. The bell knows both by their
+ * words (UNDER_A_NOTE, client/src/lib/server-words.ts): change them in both.
  */
 const KINDS = {
   REQUESTED: { event: events.REQUESTED, key: "costing-request-new", title: "Costing requested", side: "COSTING" },
@@ -52,6 +53,7 @@ const KINDS = {
   PRICED: {
     event: events.PRICED, key: "costing-request-priced", title: "Costing ready", side: "SALES", dueSays: "Was needed by",
     salesNext: "Create the quotation from the request.",
+    salesAgain: "The costing changed and was approved again. Check the quotation made from it.",
   },
   WITHDRAWN: { event: events.CANCELLED, key: "costing-request-cancelled", title: "Costing request withdrawn", side: "COSTING" },
 };
@@ -85,14 +87,22 @@ async function reachOf(client) {
   return { costing: new Set([...costing, ...ceo]), sales: new Set([...sales, ...ceo]) };
 }
 
+/** The people among these who may open Sales' side, and everyone who may work on it. */
+async function salesAmong(client, userIds) {
+  const { sales } = await reachOf(client);
+  return (userIds || []).filter((u) => u && sales.has(u));
+}
+const salesTeam = (client) => require("../../notification/notification.repo").recipientsWithPermission(client, events.SALES_MODULE, "edit");
+
 /**
  * Which telling of the email this reader gets. "told" is for a colleague Sales
  * wanted to know (nobody asks them to price it), and for whoever hears that a
  * costing is ready without being the one who can quote from it.
  */
-function variantFor({ kind, url, info }) {
+function variantFor({ kind, url, info, again }) {
   if (kind === "REQUESTED" && info) return "told";
   if (kind === "PRICED" && !(url || "").startsWith("/sales/")) return "told";
+  if (kind === "PRICED" && again) return "again";
   return null;
 }
 
@@ -128,14 +138,14 @@ async function postDirect(client, { from, to, name, body, id }) {
 }
 
 /** The bell. True when this person now has it. */
-async function ring(client, { to, kind, id, title, body, url, rowId, about }) {
+async function ring(client, { to, kind, id, title, body, url, rowId, about, again }) {
   const { notify } = require("../../notification/notification.service");
   try {
     const bell = await notify(client, {
       userId: to, eventTypeKey: KINDS[kind].event, title, body, entityRef: "costing_request:" + id, about,
       ...(url ? { url } : {}),
-      // One telling, one bell. A second reminder is a telling of its own.
-      dedupeKey: `${KINDS[kind].key}:${id}:${to}${kind === "REMINDER" ? `:${rowId}` : ""}`,
+      // One telling, one bell. A second reminder, or a second approval, is a telling of its own.
+      dedupeKey: `${KINDS[kind].key}:${id}:${to}${kind === "REMINDER" || again ? `:${rowId}` : ""}`,
     });
     return Boolean(bell);
   } catch (err) {
@@ -159,14 +169,15 @@ async function open(client, { row, kind, userIds, actorId = null }) {
  * Ring and write to each of them. Call it OUTSIDE a transaction. `forInfo` are
  * the ones among them who are only being kept informed.
  */
-async function send(client, { row, request, kind, notices, actorId = null, chat = true, forInfo = [] }) {
+async function send(client, { row, request, kind, notices, actorId = null, chat = true, forInfo = [], again = false }) {
   if (!notices.length) return [];
   const { isSandboxClient } = require("../../smartcomm/smartcomm.env");
   const id = row.costing_request_id;
   const about = nameOf(request);
   const title = about ? `${KINDS[kind].title}: ${about}` : KINDS[kind].title;
   const due = momentText(row.due_at, await timezoneOf(client));
-  const { dueSays = "Needed by", salesNext, side } = KINDS[kind];
+  const { dueSays = "Needed by", side } = KINDS[kind];
+  const salesNext = again ? KINDS[kind].salesAgain : KINDS[kind].salesNext;
   const facts = kind === "WITHDRAWN" ? [] : [due && `${dueSays} ${due}`, row.note && `Note: ${row.note}`].filter(Boolean);
   const reach = await reachOf(client);
   const canChat = chat && Boolean(actorId) && !isSandboxClient(client);
@@ -175,8 +186,8 @@ async function send(client, { row, request, kind, notices, actorId = null, chat 
     const url = linkFor(n.user_id, { reach, side, request, id });
     const lines = salesNext && url && url.startsWith("/sales/") ? [...facts, salesNext] : facts;
     const bell = await ring(client, {
-      to: n.user_id, kind, id, title, body: lines.join("\n") || null, url, rowId: n.costing_request_notice_id,
-      about: { actorUserId: actorId, variant: variantFor({ kind, url, info: forInfo.includes(n.user_id) }) },
+      to: n.user_id, kind, id, title, body: lines.join("\n") || null, url, rowId: n.costing_request_notice_id, again,
+      about: { actorUserId: actorId, variant: variantFor({ kind, url, info: forInfo.includes(n.user_id), again }) },
     });
     const posted = canChat
       ? await postDirect(client, { from: actorId, to: n.user_id, name: n.name, id, body: [title, ...lines, url].filter(Boolean).join("\n") })
@@ -187,16 +198,17 @@ async function send(client, { row, request, kind, notices, actorId = null, chat 
   return out;
 }
 
-/** Tell them, and keep who was told. Never throws: the act is already done. */
-async function tell(client, { row, request, kind, userIds, alsoTell = [], actorId = null, chat = true }) {
+/** Tell them, and keep who was told. Never throws: the act is already done. `userIds` may be the work of finding them. */
+async function tell(client, { row, request, kind, userIds, alsoTell = [], actorId = null, chat = true, again = false }) {
   try {
-    const notices = await open(client, { row, kind, userIds: [...userIds, ...alsoTell], actorId });
-    const forInfo = alsoTell.filter((u) => !userIds.includes(u));
-    return await send(client, { row, request, kind, notices, actorId, chat, forInfo });
+    const people = typeof userIds === "function" ? await userIds() : userIds;
+    const notices = await open(client, { row, kind, userIds: [...people, ...alsoTell], actorId });
+    const forInfo = alsoTell.filter((u) => !people.includes(u));
+    return await send(client, { row, request, kind, notices, actorId, chat, forInfo, again });
   } catch (err) {
     logger.error({ err, costing_request_id: row.costing_request_id, kind }, "[costing-request] nobody was told");
     return [];
   }
 }
 
-module.exports = { KINDS, open, send, tell, linkFor, momentText, nameOf };
+module.exports = { KINDS, open, send, tell, salesAmong, salesTeam, linkFor, momentText, nameOf };

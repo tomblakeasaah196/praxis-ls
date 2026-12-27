@@ -11,8 +11,8 @@
 const svc = require("../../src/modules/costing/costing_request/costing_request.service");
 
 describe("routeValues (E2E-17)", () => {
-  it("carries packages, volume and the commodity from the request", () => {
-    const v = svc.routeValues({
+  it("carries packages, volume and the commodity from the request", async () => {
+    const v = await svc.routeValues(null, {
       origin_location: "Shanghai",
       destination_location: "Douala",
       estimated_weight: "1200",
@@ -25,15 +25,15 @@ describe("routeValues (E2E-17)", () => {
     expect(v.commodity).toBe("Solar panels");
   });
 
-  it("types the commodity once: a one-line description is not repeated as the detail", () => {
-    const v = svc.routeValues({ cargo_description: "Frozen fish" });
+  it("types the commodity once: a one-line description is not repeated as the detail", async () => {
+    const v = await svc.routeValues(null, { cargo_description: "Frozen fish" });
     expect(v.commodity).toBe("Frozen fish");
     expect(v.commodity_desc).toBeUndefined();
   });
 
   it("cuts a long first line at a word", () => {
     const long = "Machine parts ".repeat(20).trim();
-    const c = svc.commodityOf(long);
+    const c = require("../../src/modules/sales/quote_request/quote_request.win").commodityOf(long);
     expect(c.length).toBeLessThanOrEqual(120);
     expect(long.startsWith(c)).toBe(true);
     expect(c.endsWith(" ")).toBe(false);

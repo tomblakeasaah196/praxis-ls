@@ -109,6 +109,15 @@ export type RealCost = {
 export const listRealCosts = (dossierId: string, invoiceId?: string | null) =>
   tenant<RealCost[]>(`/final-invoices/real-costs?dossier_id=${encodeURIComponent(dossierId)}${invoiceId ? `&invoice_id=${encodeURIComponent(invoiceId)}` : ""}`);
 
+/** An invoice of the file that bills something already, credit notes deducted. It has no number until it is approved. */
+export type BilledOn = { invoice_id: string; doc_number: string | null; status: string; day: string | null; amount: number };
+/** What the file's other invoices bill of a charge already, one still in draft
+ *  included. `quoted` is what the accepted quotation holds of it: null when it
+ *  does not name it, or when this company does not compare the two. */
+export type AlreadyBilled = { dictionary_item_id: string; billed: number; quoted: number | null; on: BilledOn[] };
+export const listAlreadyBilled = (dossierId: string, invoiceId?: string | null) =>
+  tenant<AlreadyBilled[]>(`/final-invoices/already-billed?dossier_id=${encodeURIComponent(dossierId)}${invoiceId ? `&invoice_id=${encodeURIComponent(invoiceId)}` : ""}`);
+
 /** `container_type_ref_id` (0663) says which box the charge was for. Absent for
  *  the great majority of lines, which have no equipment dimension. */
 export type InvoiceLineInput = {
@@ -137,7 +146,7 @@ export const createInvoiceDraft = (body: {
   client_id?: string;
   dossier_id?: string;
   lines?: InvoiceLineInput[];
-  /** Why lines differ from the accepted quotation; only for who approves invoices. */
+  /** Why lines differ from the accepted quotation, once the refusal said the reader may write it (`may_explain`). */
   pricing_override?: { reason: string };
 }) =>
   tenant<{ final_invoice_id?: string; id?: string }>("/final-invoices", {
@@ -772,6 +781,9 @@ export type TreasuryAccount = {
 export const listTreasuryAccounts = () =>
   tenant<TreasuryAccount[]>("/treasury-accounts");
 
+/** A line billed already on other invoices: `billed` there, of the `quoted` the client accepted. */
+export type BilledAgain = { line_no: number; label: string; quoted: number; billed: number; on: BilledOn[] };
+
 /* read-only VAT/total preview for a draft invoice (HT / débours / TVA / TTC, and the advance it will deduct) */
 export type InvoiceTotals = {
   /** Null until every line names its charge, which says its VAT. */
@@ -794,6 +806,8 @@ export type InvoiceTotals = {
   vat_reasons?: { line_no: number; label: string }[];
   /** Lines that only their price ties to a line of the accepted quotation. */
   by_price?: { line_no: number; label: string; quoted_as: string }[];
+  /** Lines the file's other invoices bill already, above what was quoted, with no reason given (E2E-117). */
+  billed_again?: BilledAgain[];
   /** Set when the books have no open month for the date asked: it cannot be submitted on that day. */
   books?: BooksDay | null;
   /** The client has no tax number (NIU) on record. It is said, and the invoice can still be submitted. */

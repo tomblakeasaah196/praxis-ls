@@ -70,7 +70,7 @@ import { useCan, useCanOpenRoute } from "@/lib/route-access";
 import { useDecideApproval } from "@/features/governance/use-decide-approval";
 import { leaveKindLabel } from "@/features/hr/leave-model";
 import { tn, tr, trc, tv } from "@/lib/i18n";
-import { approvalName, recordKind, recordLabel, recordLine, saysItsKind, type RecordFacts } from "@/lib/record-label";
+import { approvalName, recordKind, recordLabel, recordLine, saysItsKind, whoseRecord, type RecordFacts } from "@/lib/record-label";
 import { alertOf, subjectOf } from "@/lib/server-words";
 import { entityRoute } from "@praxis/shared";
 
@@ -112,7 +112,7 @@ function approvalLabel(a: WorkspaceApproval & { entity_facts?: RecordFacts | nul
     return `${leaveKindLabel(a.leave_kind)} · ${a.leave_employee}`;
   }
   // A master-data change names the record and the change (audit A-05).
-  if (a.subject) return subjectOf(a);
+  if (a.subject) return [subjectOf(a), whoseRecord(a.entity_facts)].filter(Boolean).join(" · ");
   if (a.entity_facts) {
     const { title, amount, day } = recordLine(a.entity_ref, a.entity_facts, a.amount_xaf, a.entity_label);
     return [title, amount, day].filter(Boolean).join(" · ");

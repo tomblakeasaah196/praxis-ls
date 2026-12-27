@@ -58,7 +58,7 @@ export function usePaperApproval({
     async onSubmit() {
       const ok = await confirm(asks === false ? {
         title: paperWord(kind, "issueTitle"),
-        body: tr("No approval chain applies to this order: it is approved at once, gets its number and is locked. Your company then signs it before it goes to the client."),
+        body: paperWord(kind, "noChain"),
         confirmLabel: paperWord(kind, "issueLabel"),
       } : {
         title: paperWord(kind, "submitTitle"),

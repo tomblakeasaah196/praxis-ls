@@ -6,7 +6,7 @@ const { saleVatJoin, SALE_VAT_COLUMNS } = require("../../../shared/finance/sales
 const { COSTING_LINE: LINE_AMOUNTS, currencyJoin } = require("../../../shared/finance/line-money.sql");
 const { insertOne, getById, page, updateOne, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
 const { identityPrefix } = require("../../../shared/db/identity-schema");
-const { sentBackAtSql } = require("./sent-back.sql");
+const { sentBackAtSql, ofRejectedVersionSql } = require("./sent-back.sql");
 
 const insert = (client, data) => insertOne(client, "costing", data);
 const get = (client, id) => getById(client, "costing", "costing_id", id);
@@ -469,6 +469,7 @@ async function approvalTrail(client, costingId) {
   const id = await identityPrefix(client);
   const { rows } = await client.query(
     `SELECT t.workflow_id, t.status, t.created_at, t.acted_at, t.note, t.decision_label,
+            ${ofRejectedVersionSql("t", "$2::uuid")} AS of_rejected_version,
             ws.step_seq, ws.step_kind, ws.approver_kind,
             r.name AS role_name,
             COALESCE(NULLIF(btrim(e.signatory_name), ''), u.full_name) AS acted_by_name,
@@ -480,7 +481,7 @@ async function approvalTrail(client, costingId) {
        LEFT JOIN employee e ON e.employee_id = u.employee_id
       WHERE t.entity_ref = $1
       ORDER BY t.created_at, ws.step_seq`,
-    ["costing:" + costingId],
+    ["costing:" + costingId, costingId],
   );
   return rows;
 }
@@ -494,13 +495,17 @@ async function roleNames(client, roleIds) {
   return new Map(rows.map((r) => [String(r.role_id), r.name]));
 }
 
+/** The person behind `preparedBy`, as their login. */
+const preparerOf = (client, costingId) =>
+  require("../../notification/notification.repo").requesterFor(client, "costing:" + costingId);
+
 /**
  * Who prepared a costing nobody has sealed yet: whoever submitted it, else the
  * first person on its record. Once it is submitted its own seal says so, and
  * the sheet reads that first.
  */
 async function preparedBy(client, costingId) {
-  const userId = await require("../../notification/notification.repo").requesterFor(client, "costing:" + costingId);
+  const userId = await preparerOf(client, costingId);
   if (!userId) return null;
   const id = await identityPrefix(client);
   const { rows } = await client.query(
@@ -645,6 +650,9 @@ async function requestForCosting(client, quoteRequestId) {
             -- E2E-20: the scope the request carries, so Suggest Charges ticks
             -- only the work the request asks for (quote_request.scope.js).
             q.incoterm, q.trade_direction, q.service_scope, q.collection_location, q.delivery_location,
+            -- COST-7: is the delivery outside the port's country?
+            COALESCE(NULLIF(q.file_details->>'pod', ''), q.destination_location) AS port_name,
+            COALESCE(NULLIF(q.file_details->>'place_delivery', ''), q.delivery_location) AS delivery_name,
             st.territory AS service_territory
        FROM quote_request q
        LEFT JOIN lead l ON l.lead_id = q.lead_id
@@ -658,13 +666,11 @@ async function requestForCosting(client, quoteRequestId) {
 
 /** The costing request a sheet answers (ENG-04), newest first, or null. */
 async function costingRequestFor(client, costingId) {
-  const id = await identityPrefix(client);
   const { rows } = await client.query(
     `SELECT cr.costing_request_id, cr.status, cr.due_at, cr.requested_by, cr.assigned_to, cr.priced_at, cr.cancelled_at,
-            u.full_name AS priced_by_name, q.stage AS request_stage
+            q.stage AS request_stage
        FROM costing_request cr
        JOIN quote_request q ON q.quote_request_id = cr.quote_request_id
-       LEFT JOIN ${id}app_user u ON u.user_id = cr.priced_by
       WHERE cr.costing_id = $1 ORDER BY cr.created_at DESC LIMIT 1`,
     [costingId],
   );
@@ -693,7 +699,8 @@ async function dossierForCosting(client, dossierId) {
             -- E2E-20: the scope the file's request carried, when a won request
             -- opened it; the file's own Incoterm otherwise.
             COALESCE(d.incoterm, q.incoterm) AS incoterm, q.trade_direction, q.service_scope,
-            q.collection_location, q.delivery_location, st.territory AS service_territory
+            q.collection_location, q.delivery_location, st.territory AS service_territory,
+            NULLIF(d.pod, '') AS port_name, COALESCE(NULLIF(d.place_delivery, ''), q.delivery_location) AS delivery_name
        FROM dossier_visible d
        LEFT JOIN client_master cm ON cm.client_id = d.client_id
        LEFT JOIN service_type st ON st.service_type_id = d.service_type_id
@@ -844,7 +851,7 @@ module.exports = {
   // Shared with MOD-76 Budget Reconciliation so the budget and the actual are
   // computed off one definition each (see claimsLateral's header).
   LINE_AMOUNTS, currencyJoin, claimsLateral, CLAIM_SQL, PAID_RATIO_SQL,
-  liveForDossier, otherLive, gateForDossier, pendingApproval, approvalTrail, roleNames, preparedBy, requestForCosting, liveForRequest, costingRequestFor, usersInRole, validatorCandidates, isValidatorCandidate, isSuperAdmin,
+  liveForDossier, otherLive, gateForDossier, pendingApproval, approvalTrail, roleNames, preparedBy, preparerOf, requestForCosting, liveForRequest, costingRequestFor, usersInRole, validatorCandidates, isValidatorCandidate, isSuperAdmin,
   nudgesToday, insertNudge,
   insertSnapshot, latestSnapshot, snapshotCount,
   dossierForCosting, tieredItems, containerTypesOnFile, containerTypesOnRequest, ratesForItems,

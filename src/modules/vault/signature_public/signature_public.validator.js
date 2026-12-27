@@ -51,6 +51,8 @@ const completeBody = z
     mark_image_b64: z.string().max(200_000).regex(/^data:image\/(png|jpeg);base64,/).optional(),
     // The pad, or an uploaded picture, which is cleaned before storing (SET-02).
     mark_source: z.enum(["DRAWN", "UPLOADED"]).optional(),
+    /** Comments or reservations, on a paper that keeps a space for them (DEL-05). */
+    comments: z.string().trim().max(1000, "This text is too long.").optional(),
     lang: z.enum(["fr", "en"]).optional(),
   })
   .strict();

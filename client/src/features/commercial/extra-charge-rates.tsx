@@ -29,7 +29,7 @@ import { Select } from "@/components/ui/select";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
-import { numberIn, priceIn, saveLineRates, savePortRates, type LineRates, type PortRates, type Rates } from "@/lib/extra-charges";
+import { KIND_LABEL as KIND, numberIn, priceIn, saveLineRates, savePortRates, type LineRates, type PortRates, type Rates } from "@/lib/extra-charges";
 import { dateFmt, todayISO } from "@/lib/format";
 import { localName, tr, trc, tv } from "@/lib/i18n";
 import { listCurrencies } from "@/lib/masterdata-api";
@@ -138,13 +138,13 @@ export function ExtraChargeRates({
 /* ── Parts of both windows ────────────────────────────────────────────────── */
 
 /** One number of a table of rates. Its name is what a screen reader says, since the headings are far away. */
-function Cell<T extends FieldValues>({ form, name, label, optional, max }: { form: UseFormReturn<T>; name: Path<T>; label: string; optional?: boolean; /** Of a number of days or a percentage. A price has none. */ max?: number }) {
+function Cell<T extends FieldValues>({ form, name, label, optional, count, inField }: { form: UseFormReturn<T>; name: Path<T>; label: string; optional?: boolean; /** A number of days or a percentage, not a price. The shared rule says how far it goes. */ count?: boolean; /** Its field already says what is wrong. */ inField?: boolean }) {
   const { error } = form.getFieldState(name, form.formState);
   const field = form.register(name, {
     setValueAs: (v: unknown) => {
       if (typeof v === "number" || v === null) return v;
       const text = String(v ?? "");
-      const n = max === undefined ? priceIn(text) : numberIn(text, max);
+      const n = count ? numberIn(text) : priceIn(text);
       // Letters stay as they are, so the rule can refuse them instead of losing them.
       return n === null ? (text.trim() === "" && optional ? null : undefined) : n;
     },
@@ -152,7 +152,7 @@ function Cell<T extends FieldValues>({ form, name, label, optional, max }: { for
   return (
     <span className="block min-w-20">
       <Input {...field} inputMode="decimal" aria-label={label} aria-invalid={error ? true : undefined} className={cn("num h-9 text-right", error && "border-bad")} />
-      {error?.message && <span className="mt-0.5 block text-left text-micro text-bad">{serverWords(error.message)}</span>}
+      {error?.message && !inField && <span className="mt-0.5 block text-left text-micro text-bad">{serverWords(error.message)}</span>}
     </span>
   );
 }
@@ -262,8 +262,6 @@ function NothingToStartFrom({ name, onClose }: { name: string; onClose: () => vo
 
 /* ── A shipping line's rates ──────────────────────────────────────────────── */
 
-const KIND: Record<extraCharge.Kind, string> = { DRY: "Dry", SPECIAL: "Special", REEFER: "Reefer" };
-
 type LineForm = { rate_provider_id: string; country: string; body: extraCharge.LineBody } & extraCharge.Origin;
 type PortForm = { port_place_id: string; body: extraCharge.PortBody } & extraCharge.Origin;
 
@@ -320,7 +318,7 @@ function LineEditor({ row, body, zones, onClose, onSaved }: WindowProps<LineRate
                           <Cell
                             form={form}
                             name={`body.free.${i}.${side}.${k}` as Path<LineForm>}
-                            max={365}
+                            count
                             label={`${zoneName(zones, z.zone)}, ${side === "port" ? tr("In the Port") : tr("To Return the Empty")}, ${tr(KIND[k])}`}
                           />
                         </TD>
@@ -344,7 +342,7 @@ function LineEditor({ row, body, zones, onClose, onSaved }: WindowProps<LineRate
                 about={tr("Counted after the free days. From the next day, demurrage is billed at the second price.")}
                 aboutLabel={tr("About the first price")}
               >
-                {() => <Cell form={form} name="body.first_days" max={365} label={tr("Days at the First Price")} />}
+                {() => <Cell inField form={form} name="body.first_days" count label={tr("Days at the First Price")} />}
               </FormField>
             </div>
             <Table density="compact">
@@ -434,7 +432,7 @@ function PortEditor({ row, body, zones, onClose, onSaved }: WindowProps<PortRate
             <div className="grid gap-3 sm:grid-cols-2">
               <CurrencyField form={form} />
               <FormField form={form} name="body.storage.free_days" label={tr("Free Days")} required>
-                {() => <Cell form={form} name="body.storage.free_days" max={365} label={tr("Free Days")} />}
+                {() => <Cell inField form={form} name="body.storage.free_days" count label={tr("Free Days")} />}
               </FormField>
             </div>
             <Checkbox
@@ -464,7 +462,7 @@ function PortEditor({ row, body, zones, onClose, onSaved }: WindowProps<PortRate
                         {last ? (
                           <span className="text-muted-foreground">{tr("After that")}</span>
                         ) : (
-                          <Cell form={form} name={`body.storage.bands.${i}.to` as Path<PortForm>} max={365} label={tv("Step {{n}}, up to day", { n: i + 1 })} />
+                          <Cell form={form} name={`body.storage.bands.${i}.to` as Path<PortForm>} count label={tv("Step {{n}}, up to day", { n: i + 1 })} />
                         )}
                       </TD>
                       {(["local", "transit"] as const).flatMap((side) =>
@@ -515,7 +513,7 @@ function PortEditor({ row, body, zones, onClose, onSaved }: WindowProps<PortRate
               <div key={s.id} className="flex items-start gap-2">
                 <Input {...form.register(`body.storage.shares.${i}.name`)} aria-label={tv("Name {{n}}", { n: i + 1 })} className="max-w-48" />
                 <div className="w-24">
-                  <Cell form={form} name={`body.storage.shares.${i}.percent` as Path<PortForm>} max={100} label={tv("Share {{n}}, in percent", { n: i + 1 })} />
+                  <Cell form={form} name={`body.storage.shares.${i}.percent` as Path<PortForm>} count label={tv("Share {{n}}, in percent", { n: i + 1 })} />
                 </div>
                 <span className="pt-2 text-sm text-muted-foreground">%</span>
                 {shares.fields.length > 1 && !readOnly && (
@@ -534,11 +532,11 @@ function PortEditor({ row, body, zones, onClose, onSaved }: WindowProps<PortRate
               <h3 className="text-sm font-semibold">{tr("Yard Occupancy, Once per Container")}</h3>
               <div className="grid grid-cols-3 gap-2">
                 <FormField form={form} name="body.yard.after_days" label={tr("After (Days)")}>
-                  {() => <Cell form={form} name="body.yard.after_days" max={365} label={tr("After (Days)")} />}
+                  {() => <Cell inField form={form} name="body.yard.after_days" count label={tr("After (Days)")} />}
                 </FormField>
                 {extraCharge.PORT_SIZES.map((s) => (
                   <FormField key={s} form={form} name={`body.yard.amount.${s}`} label={`${s}'`}>
-                    {() => <Cell form={form} name={`body.yard.amount.${s}`} label={`${tr("Yard Occupancy")}, ${s}'`} />}
+                    {() => <Cell inField form={form} name={`body.yard.amount.${s}`} label={`${tr("Yard Occupancy")}, ${s}'`} />}
                   </FormField>
                 ))}
               </div>
@@ -548,7 +546,7 @@ function PortEditor({ row, body, zones, onClose, onSaved }: WindowProps<PortRate
               <div className="grid grid-cols-2 gap-2">
                 {extraCharge.PORT_SIZES.map((s) => (
                   <FormField key={s} form={form} name={`body.plugging.per_day.${s}`} label={`${s}'`}>
-                    {() => <Cell form={form} name={`body.plugging.per_day.${s}`} label={`${tr("Reefer Plugging")}, ${s}'`} />}
+                    {() => <Cell inField form={form} name={`body.plugging.per_day.${s}`} label={`${tr("Reefer Plugging")}, ${s}'`} />}
                   </FormField>
                 ))}
               </div>

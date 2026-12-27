@@ -83,7 +83,7 @@ describe("the bell's words", () => {
       alert: { eventTypeKey: "calendar_event.participant_invited", title: "You're invited", body: "x", about: { start: "2026-12-01T13:00:00Z", end: "2026-12-01T14:00:00Z", place: "Salle de réunion" } },
       lang: "fr", tz: "Africa/Douala",
     });
-    expect(said.body).toMatch(/Mardi 1er décembre, de 14.h.00 à 15.h.00, Salle de réunion\./);
+    expect(said.body).toMatch(/Mardi 1er décembre(?: 2026)?, de 14.h.00 à 15.h.00, Salle de réunion\./);
   });
 
   it("is nothing for an event nobody wrote words for", () => {

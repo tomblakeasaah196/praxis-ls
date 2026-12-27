@@ -46,6 +46,7 @@ const OURS: Record<string, string> = {
   amount: "250,000 XAF",
   problem: "Unverified bank account",
   problems: "Missing Taxpayer Card, Unverified bank account",
+  differences: '"Storage" states no price; "Handling" is billed for 42, and 40 were quoted',
   cells: "BANK, MOBILE_MONEY",
   module: "Billing: Invoices",
   doc_type: "FINAL_INVOICE",

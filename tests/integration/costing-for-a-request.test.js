@@ -92,7 +92,7 @@ d("a costing for a request (real Postgres)", () => {
     expect(file.covers.sort()).toEqual(["origin", "weight"]);
   });
 
-  test("says who sent the price to Sales, and when", async () => {
+  test("says when the price went to Sales", async () => {
     const id = await request(sea);
     const { costing_id: costing } = await one("INSERT INTO costing (quote_request_id, status, currency) VALUES ($1, 'APPROVED_LOCKED', 'XAF') RETURNING costing_id", [id]);
     await c.query(
@@ -100,7 +100,7 @@ d("a costing for a request (real Postgres)", () => {
       [id, lead, costing, person],
     );
     const { costing_request: ask } = await require("../../src/modules/costing/costing/costing.service").get(c, costing);
-    expect(ask).toMatchObject({ status: "PRICED", priced_by_name: "Test Pricer", priced_at: expect.any(Date) });
+    expect(ask).toMatchObject({ status: "PRICED", priced_at: expect.any(Date) });
   });
 
   test("Approved Total adds the approved costings only", async () => {

@@ -14,8 +14,13 @@
  *
  * WHAT WAS REALLY PAID (owner, 23/12/2026). A charge paid for the client may be
  * billed at the cost recorded on its file, supplier VAT included, with no
- * reason. Anything else that is not the quoted price still needs one, and a
- * quoted line is billed once.
+ * reason. Anything else that is not the quoted price still needs one.
+ *
+ * BILLED ONCE (E2E-117). A quoted line is billed in parts up to what was
+ * quoted, on one invoice or on several: the file's other invoices count, drafts
+ * included, less what was credited. Above that, whoever prepares the invoice
+ * writes why, and its approver reads it. Another price, or a charge nobody
+ * quoted, takes somebody who approves invoices.
  *
  * Everything happens inside one transaction that is rolled back. Runs only with
  * DATABASE_URL (search_path = the tenant schema) and TEST_ENTITY_ID, as CI's
@@ -126,6 +131,8 @@ d("a quotation and the invoice made from it (real Postgres)", () => {
     jest.spyOn(require("../../src/services/email.service"), "send").mockResolvedValue({ messageId: "<test@praxis>" });
     noBrowser();
     await raw.query("UPDATE workflow SET is_active = false");
+    // Our signature on it has its own suite (quotation-to-signed.test.js).
+    await raw.query("UPDATE feature_state SET state = 'off' WHERE feature_key = 'signatures'");
     await raw.query("DELETE FROM fx_rate_daily WHERE base_code = 'USD'");
     ({ tax_code_id: std } = await one(
       `SELECT tc.tax_code_id FROM tax_code tc JOIN tax_jurisdiction j ON j.jurisdiction_id = tc.jurisdiction_id
@@ -260,12 +267,12 @@ d("a quotation and the invoice made from it (real Postgres)", () => {
       const q = await quote([clearing(1000)], { currency: "EUR" });
       await send(q.id);
       await quotations.accept(c, { id: q.id, actor });
-      const made = await byHand(q, 655957);
-      expect(made.lines).toHaveLength(1);
       await refused(() => byHand(q, 700000), {
         code: "NOT_PRICED_BY_QUOTATION",
         details: { violations: [expect.objectContaining({ code: "PRICE_MISMATCH", quoted: 655957, billed: 700000 })] },
       });
+      const made = await byHand(q, 655957);
+      expect(made.lines).toHaveLength(1);
     }));
 
     test("one sent before the rate was kept cannot be compared: said so, and released by a reason", isolated(async () => {
@@ -273,12 +280,14 @@ d("a quotation and the invoice made from it (real Postgres)", () => {
       await c.query("UPDATE quotation SET status = 'ACCEPTED', doc_number = $2, sent_at = now() WHERE quotation_id = $1", [q.id, `OLD-${tag}`]);
       await refused(() => quotations.convert(c, { id: q.id, actor }), { code: "QUOTATION_CURRENCY", status: 422 });
       await refused(() => byHand(q, 600000), { code: "NOT_PRICED_BY_QUOTATION", message: expect.stringContaining("is in USD and was sent before its exchange rate was kept with it"), details: { violations: [] } });
-      const made = await byHand(q, 600000, { pricingOverride: { reason: "Agreed with the client by email" } });
+      const REASON = { pricingOverride: { reason: "Agreed with the client by email" } };
+      await refused(() => byHand(q, 600000, REASON), { code: "NOT_PRICED_BY_QUOTATION", details: { violations: [], may_explain: false } });
+      const made = await byHand(q, 600000, { ...REASON, approves: true });
       expect(made).toMatchObject({ pricing_override_reason: "Agreed with the client by email" });
     }));
 
     test("the quotation it was made from answers, not another one of the same file", isolated(async () => {
-      const q = await quote([clearing(1000)], { currency: "EUR" });
+      const q = await quote([clearing(1000, { qty: 2 })], { currency: "EUR" });
       await send(q.id);
       const invoiceId = await invoiced(q.id);
       // A second offer on the same file, accepted after it and at another price.
@@ -422,7 +431,7 @@ d("a quotation and the invoice made from it (real Postgres)", () => {
     test("a draft saved before a line said its VAT is taxed by its charge's rule, and says so once submitted", isolated(async () => {
       const on = await file();
       const { invoice_id: invoiceId } = await invoices.createDraft(c, {
-        entityId: ENTITY, clientId: on.clientId, dossierId: on.dossierId, lines: [clearing(100000)], pricingOverride: { reason: "Agreed with the client by email" }, actor,
+        entityId: ENTITY, clientId: on.clientId, dossierId: on.dossierId, lines: [clearing(100000)], approves: true, pricingOverride: { reason: "Agreed with the client by email" }, actor,
       });
       await c.query("UPDATE invoice_line SET tax_code_id = NULL, vat_reason = NULL WHERE invoice_id = $1", [invoiceId]);
       expect((await paper("FINAL_INVOICE", invoiceId)).data.totals).toMatchObject({ vat_total: 19250 });
@@ -476,7 +485,7 @@ d("a quotation and the invoice made from it (real Postgres)", () => {
   });
 
   describe("what the file really paid", () => {
-    const REASON = { pricingOverride: { reason: "Agreed with the client by email" } };
+    const REASON = { pricingOverride: { reason: "Agreed with the client by email" }, approves: true };
     /** What a posted supplier bill leaves: the cost on the file, VAT included, and the bill that says how much of it is VAT. */
     async function paid(dossierId, net, vat, item = port) {
       const { supplier_id: supplierId } = await one("INSERT INTO supplier_master (name) VALUES ($1) RETURNING supplier_id", [`Example Terminal ${tag}`]);
@@ -493,6 +502,8 @@ d("a quotation and the invoice made from it (real Postgres)", () => {
       return q;
     };
     const bill = (on, lines, extra = {}) => invoices.createDraft(c, { entityId: ENTITY, clientId: on.clientId, dossierId: on.dossierId, lines, actor, ...extra });
+    /** So many of the clearance quoted at 1,000 each. */
+    const part = (qty) => clearing(1000, { qty });
     const real = (over = {}) => ({ dictionary_item_id: port, label: "Port dues", qty: 1, unit_price: 50000, supplier_vat_amount: 9625, ...over });
     const costOf = async (on, invoiceId = null) => (await invoices.realCosts(c, { dossierId: on.dossierId, invoiceId })).find((r) => r.dictionary_item_id === port);
     const audited = async () => (await c.query("SELECT entity_ref, after_json FROM immutable_ledger WHERE action = 'final_invoice.billed_at_real_cost'")).rows;
@@ -509,7 +520,7 @@ d("a quotation and the invoice made from it (real Postgres)", () => {
       const made = await bill(q, [clearing(100000), real()]);
       expect(made).toMatchObject({ pricing_override_reason: null });
       expect(made.lines.map((l) => [Number(l.line_ht), l.is_disbursement])).toEqual([[100000, false], [59625, true]]);
-      expect(await audited()).toEqual([{ entity_ref: "invoice:new", after_json: expect.objectContaining({ quotation_id: q.id, charges: [expect.objectContaining({ dictionary_item_id: port })] }) }]);
+      expect(await audited()).toEqual([{ entity_ref: `invoice:${made.invoice_id}`, after_json: expect.objectContaining({ quotation_id: q.id, charges: [expect.objectContaining({ dictionary_item_id: port })] }) }]);
       const { posted } = await invoices.submit(c, { invoiceId: made.invoice_id, entryDate: day(0), actor });
       expect(posted.totals).toMatchObject({ subtotal_ht: 100000, disbursement_total: 59625, tax_total: 19250, total: 178875 });
     }));
@@ -561,15 +572,15 @@ d("a quotation and the invoice made from it (real Postgres)", () => {
       expect((await bill(q, [real()])).lines.map((l) => Number(l.line_ht))).toEqual([59625]);
     }));
 
-    test("a quoted line is billed once: in parts up to its quantity, never twice", isolated(async () => {
+    test("on one invoice a quoted line is billed once: in parts up to its quantity, never twice", isolated(async () => {
       const q = await accepted([clearing(1000, { qty: 40 })]);
-      const part = (qty) => clearing(1000, { qty });
-      await bill(q, [part(25), part(15)]);
-      await bill(q, [part(42)]);
       await refused(() => bill(q, [part(40), part(40)]), {
         code: "NOT_PRICED_BY_QUOTATION", details: { violations: [expect.objectContaining({ line_no: 2, code: "QUOTED_ONCE", quoted: 40 })] },
       });
-      await bill(q, [part(40), part(40)], REASON);
+      await refused(() => bill(q, [part(42)]), { details: { violations: [expect.objectContaining({ line_no: 1, code: "ABOVE_QUOTED", quoted: 40, billed: 42 })] } });
+      expect((await bill(q, [part(25), part(15)])).lines).toHaveLength(2);
+      const more = await accepted([clearing(1000, { qty: 40 })]);
+      expect(await bill(more, [part(42)], REASON)).toMatchObject({ pricing_override_reason: REASON.pricingOverride.reason });
       // Two boxes billed for one quoted: covered by what the file really paid for both.
       const boxes = await accepted([dues(30000)]);
       const two = [real({ unit_price: 30000, supplier_vat_amount: null }), real({ unit_price: 20000 })];
@@ -577,6 +588,206 @@ d("a quotation and the invoice made from it (real Postgres)", () => {
       await paid(boxes.dossierId, 50000, 9625);
       expect((await bill(boxes, two)).lines).toHaveLength(2);
     }));
+
+    describe("the file's other invoices", () => {
+      const AGAIN = { code: "NOT_PRICED_BY_QUOTATION", details: { violations: [expect.objectContaining({ code: "ALREADY_BILLED" })] } };
+      const submit = (id) => invoices.submit(c, { invoiceId: id, entryDate: day(0), actor });
+      const againOn = async (id) => (await invoices.previewTotals(c, { invoiceId: id, entryDate: day(0) })).billed_again;
+      const known = (on, invoiceId = null) => invoices.alreadyBilled(c, { dossierId: on.dossierId, invoiceId });
+
+      test("count, drafts included: a line is billed in parts up to what was quoted, and above it with a reason", isolated(async () => {
+        const q = await accepted([clearing(1000, { qty: 40 }), dues(30000)]);
+        expect(await known(q)).toEqual([]);
+        const first = await bill(q, [part(25)]);
+        const second = await bill(q, [part(15)]);
+        await refused(() => bill(q, [part(1)]), {
+          code: "NOT_PRICED_BY_QUOTATION",
+          details: { violations: [expect.objectContaining({
+            line_no: 1, code: "ALREADY_BILLED", quoted: 40000, billed: 40000,
+            // In whichever order: both are written at the one moment of this test.
+            on: expect.arrayContaining([first, second].map((i, at) => expect.objectContaining({ invoice_id: i.invoice_id, doc_number: null, status: "DRAFT", amount: [25000, 15000][at] }))),
+          })] },
+        });
+        // The window says it before anything is saved, and a draft's own lines are not "already" billed.
+        expect(await known(q)).toEqual([expect.objectContaining({ dictionary_item_id: fee, quoted: 40000, billed: 40000 })]);
+        expect(await known(q, first.invoice_id)).toEqual([expect.objectContaining({ billed: 15000, on: [expect.objectContaining({ invoice_id: second.invoice_id })] })]);
+        await refused(() => invoices.updateDraft(c, { invoiceId: first.invoice_id, lines: [part(26)], actor }), AGAIN);
+        await invoices.updateDraft(c, { invoiceId: first.invoice_id, lines: [part(24)], actor });
+        const third = await bill(q, [part(3)], REASON);
+        expect(third).toMatchObject({ pricing_override_reason: REASON.pricingOverride.reason });
+        // What its approver reads, on the invoice's page.
+        const { facts } = await require("../../src/modules/documents/template/template.view").summary(c, { docType: "FINAL_INVOICE", recordId: third.invoice_id });
+        expect(facts).toEqual(expect.arrayContaining([expect.objectContaining({ key: "off_quotation", value: REASON.pricingOverride.reason })]));
+        expect((await submit(third.invoice_id)).posted.totals).toMatchObject({ subtotal_ht: 3000 });
+      }));
+
+      test("stop a draft made from the quotation in one click when it is submitted, not when it is made", isolated(async () => {
+        const q = await accepted([clearing(100000), dues(30000)]);
+        const byHand = await bill(q, [clearing(100000)]);
+        await submit(byHand.invoice_id);
+        const { invoice_id: copied } = await quotations.convert(c, { id: q.id, actor });
+        expect((await linesOf(copied)).map((l) => Number(l.line_ht))).toEqual([100000, 30000]);
+        const number = (await one("SELECT doc_number FROM invoice WHERE invoice_id = $1", [byHand.invoice_id])).doc_number;
+        expect(await againOn(copied)).toEqual([expect.objectContaining({ line_no: 1, label: "Clearance", on: [expect.objectContaining({ doc_number: number })] })]);
+        await refused(() => submit(copied), AGAIN);
+        // Without the line billed already it goes, and so it does with a reason.
+        await raw.query("SAVEPOINT either");
+        await invoices.updateDraft(c, { invoiceId: copied, lines: [dues(30000)], actor });
+        expect(await againOn(copied)).toEqual([]);
+        await submit(copied);
+        await raw.query("ROLLBACK TO SAVEPOINT either");
+        await invoices.updateDraft(c, { invoiceId: copied, lines: [clearing(100000), dues(30000)], actor, ...REASON });
+        expect(await againOn(copied)).toEqual([]);
+        await submit(copied);
+      }));
+
+      test("no longer count once credited or cancelled", isolated(async () => {
+        const notes = require("../../src/modules/finance/credit_note/credit_note.service");
+        const q = await accepted([clearing(1000, { qty: 40 })]);
+        const { invoice_id: first } = await bill(q, [part(40)]);
+        await submit(first);
+        const credit = async (amount) => {
+          const { invoice_id: id } = await notes.createDraft(c, { entityId: ENTITY, reversesInvoiceId: first, actor, lines: [{ dictionary_item_id: fee, label: "Clearance", amount }] });
+          await refused(() => bill(q, [part(1)]), AGAIN); // a note still in draft gives nothing back
+          await notes.post(c, { creditNoteId: id, entryDate: day(0), actor });
+        };
+        await credit(10000);
+        await refused(() => bill(q, [part(11)]), AGAIN);
+        expect(await known(q)).toEqual([expect.objectContaining({ quoted: 40000, billed: 30000, on: [expect.objectContaining({ invoice_id: first, amount: 30000 })] })]);
+        const { invoice_id: rest } = await bill(q, [part(10)]);
+        await c.query("UPDATE invoice SET status = 'CANCELLED' WHERE invoice_id = $1", [rest]);
+        await bill(q, [part(10)]);
+      }));
+
+      test("of another quotation the client accepted for the file are not held against this one", isolated(async () => {
+        const q = await accepted([clearing(100000)]);
+        const early = await bill(q, [clearing(100000)]);
+        const second = await quotations.createDraft(c, { data: { entity_id: ENTITY, client_id: q.clientId, dossier_id: q.dossierId, valid_until: day(20), lines: [clearing(80000)] }, actor });
+        await send(second.quotation_id);
+        await quotations.accept(c, { id: second.quotation_id, actor });
+        // Days apart, as they are in life: every row of a test is written at the same moment.
+        const answered = (id, days) => c.query("UPDATE quotation SET answered_at = now() - make_interval(days => $2) WHERE quotation_id = $1", [id, days]);
+        await answered(second.quotation_id, 1);
+        await c.query("UPDATE invoice SET created_at = now() - interval '5 days' WHERE invoice_id = $1", [early.invoice_id]);
+        // Touched last, the first is still not the last one accepted.
+        await answered(q.id, 9);
+        expect(await known(q)).toEqual([]);
+        const next = await bill(q, [clearing(80000)]);
+        await refused(() => bill(q, [clearing(80000)]), { details: { violations: [expect.objectContaining({ code: "ALREADY_BILLED", on: [expect.objectContaining({ invoice_id: next.invoice_id })] })] } });
+      }));
+
+      test("written later with a reason do not hold up the one that came first", isolated(async () => {
+        const q = await accepted([clearing(100000)]);
+        const first = await bill(q, [clearing(100000)]);
+        const later = await bill(q, [clearing(100000)], REASON);
+        await c.query("UPDATE invoice SET created_at = now() - interval '1 hour' WHERE invoice_id = $1", [first.invoice_id]);
+        expect(await againOn(first.invoice_id)).toEqual([]);
+        await submit(first.invoice_id);
+        // Without a reason it is the later one that waits.
+        await c.query("UPDATE invoice SET pricing_override_reason = NULL WHERE invoice_id = $1", [later.invoice_id]);
+        await refused(() => submit(later.invoice_id), AGAIN);
+      }));
+
+      test("are said, and hold nothing back, on a file with no accepted quotation", isolated(async () => {
+        const on = await file();
+        await bill(on, [clearing(100000)]);
+        expect(await known(on)).toEqual([expect.objectContaining({ dictionary_item_id: fee, quoted: null, billed: 100000 })]);
+        const again = await bill(on, [clearing(100000)]);
+        await submit(again.invoice_id);
+      }));
+
+      test("are compared with nothing in a company that prices its invoices freely", isolated(async () => {
+        const q = await accepted([clearing(100000)]);
+        await bill(q, [clearing(100000)]);
+        await require("../../src/shared/config/settings").putSetting(c, { section: "finance", key: "invoice_pricing", value: { source: "FREE" } });
+        expect(await known(q)).toEqual([expect.objectContaining({ dictionary_item_id: fee, quoted: null, billed: 100000 })]);
+        const again = await bill(q, [clearing(100000)]);
+        expect(await againOn(again.invoice_id)).toEqual([]);
+        await submit(again.invoice_id);
+      }));
+    });
+
+    describe("the reason, by who writes it", () => {
+      /** Whoever prepares the invoice, and does not approve any. */
+      const SAID = { pricingOverride: { reason: "Two more boxes, agreed by phone" } };
+      const WRITTEN = { pricing_override_reason: SAID.pricingOverride.reason };
+      const ISSUED = "invoice.issued";
+      const NOT_THEIRS = { code: "NOT_PRICED_BY_QUOTATION", details: { may_explain: false } };
+      const submit = (id) => invoices.submit(c, { invoiceId: id, entryDate: day(0), actor });
+      const trailOf = async (id) => (await c.query("SELECT after_json FROM immutable_ledger WHERE entity_ref = $1 AND action = 'final_invoice.pricing_override' ORDER BY ledger_id", [`invoice:${id}`])).rows.map((r) => r.after_json);
+      const forty = () => accepted([clearing(1000, { qty: 40 })]);
+
+      test("more than was quoted is explained by whoever prepares the invoice, and waits for its approver", isolated(async () => {
+        await chainOn(ISSUED);
+        const q = await forty();
+        await refused(() => bill(q, [part(42)]), {
+          code: "NOT_PRICED_BY_QUOTATION", message: expect.stringContaining("whoever approves the invoice reads it"),
+          details: { may_explain: true, violations: [expect.objectContaining({ code: "ABOVE_QUOTED" })] },
+        });
+        const made = await bill(q, [part(42)], SAID);
+        expect(made).toMatchObject({ status: "DRAFT", ...WRITTEN });
+        expect(await trailOf(made.invoice_id)).toEqual([expect.objectContaining({ reason: SAID.pricingOverride.reason, approver: false, quotation_id: q.id })]);
+        const { approval, posted } = await submit(made.invoice_id);
+        expect([approval.autoApproved, posted]).toEqual([false, null]);
+        expect(await waiting(`invoice:${made.invoice_id}`)).toBeTruthy();
+        const { facts } = await require("../../src/modules/documents/template/template.view").summary(c, { docType: "FINAL_INVOICE", recordId: made.invoice_id });
+        expect(facts).toEqual(expect.arrayContaining([expect.objectContaining({ key: "off_quotation", value: SAID.pricingOverride.reason })]));
+
+        // On a second invoice, and on a second line of the same one.
+        const parts = await forty();
+        const first = await bill(parts, [part(40)]);
+        await refused(() => bill(parts, [part(2)]), { details: { may_explain: true, violations: [expect.objectContaining({ code: "ALREADY_BILLED" })] } });
+        expect(await bill(parts, [part(2)], SAID)).toMatchObject(WRITTEN);
+        expect(await invoices.updateDraft(c, { invoiceId: first.invoice_id, lines: [part(40), part(2)], actor, ...SAID })).toMatchObject(WRITTEN);
+      }));
+
+      test("another price or a charge nobody quoted is not theirs to explain, nor is a quantity beside one", isolated(async () => {
+        await chainOn(ISSUED);
+        const q = await forty();
+        for (const lines of [[clearing(1100, { qty: 40 })], [part(40), dues(30000)], [part(42), dues(30000)], [clearing(1100, { qty: 42 })], [part(40), clearing(1100, { qty: 2 })]]) {
+          await refused(() => bill(q, lines, SAID), NOT_THEIRS);
+          await refused(() => bill(q, lines), NOT_THEIRS);
+          // Whoever approves invoices may.
+          await refused(() => bill(q, lines, { approves: true }), { details: { may_explain: true } });
+          expect(await bill(q, lines, { ...SAID, approves: true })).toMatchObject(WRITTEN);
+          await raw.query("ROLLBACK TO SAVEPOINT one_case");
+          await chainOn(ISSUED);
+          Object.assign(q, await forty());
+        }
+      }));
+
+      test("an invoice nobody approves keeps the approver's reason: no chain, or none for its amount", isolated(async () => {
+        const q = await forty();
+        await refused(() => bill(q, [part(42)], SAID), NOT_THEIRS);
+        // 42,000 and its VAT come to 50,085: just under what is asked about, then just above.
+        await chainOn(ISSUED, { min: 50086 });
+        await refused(() => bill(q, [part(42)], SAID), NOT_THEIRS);
+        expect(await bill(q, [part(43)], SAID)).toMatchObject(WRITTEN);
+      }));
+
+      test("is asked of an approver when nobody is left to read it", isolated(async () => {
+        await chainOn(ISSUED);
+        const q = await forty();
+        const { invoice_id: id } = await bill(q, [part(42)], SAID);
+        await c.query("UPDATE workflow SET is_active = false WHERE event_type_id = (SELECT event_type_id FROM event_type WHERE key = $1)", [ISSUED]);
+        await refused(() => submit(id), { code: "REASON_NEEDS_APPROVER", status: 422 });
+        await refused(() => invoices.updateDraft(c, { invoiceId: id, lines: [part(42)], actor, ...SAID }), NOT_THEIRS);
+        await invoices.updateDraft(c, { invoiceId: id, lines: [part(42)], actor, ...SAID, approves: true });
+        expect((await trailOf(id)).map((t) => t.approver)).toEqual([false, true]);
+        expect((await submit(id)).posted.totals).toMatchObject({ subtotal_ht: 42000 });
+      }));
+
+      test("one with nothing to explain is not kept, so it covers nothing later", isolated(async () => {
+        await chainOn(ISSUED);
+        const q = await forty();
+        expect(await bill(q, [part(40)], SAID)).toMatchObject({ pricing_override_reason: null });
+        const on = await file();
+        expect(await bill(on, [clearing(5000)], SAID)).toMatchObject({ pricing_override_reason: null });
+        await require("../../src/shared/config/settings").putSetting(c, { section: "finance", key: "invoice_pricing", value: { source: "QUOTATION_REQUIRED" } });
+        await refused(() => bill(on, [clearing(5000)], SAID), { code: "NO_ACCEPTED_QUOTATION", details: { may_explain: false } });
+        expect(await bill(on, [clearing(5000)], { ...SAID, approves: true })).toMatchObject(WRITTEN);
+      }));
+    });
 
     test("a line typed by hand and known by its price alone is named before the invoice is submitted", isolated(async () => {
       const q = await accepted([clearing(100000), { dictionary_item_id: null, label: "Forklift at the depot", qty: 1, unit_price: 60000, unit_cost: 0, tax_code_id: std }]);

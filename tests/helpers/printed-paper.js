@@ -41,7 +41,7 @@ const sums = (html) => [...html.matchAll(/<div class="s-sum"[^>]*>([\s\S]*?)(?=<
 /** What stands under the rows, in order, `grand` on a total. */
 const under = (html) => sums(html).flatMap((block) => {
   const net = block.indexOf('class="net"');
-  return [...block.matchAll(/<div class="k">([\s\S]*?)<\/div><div class="v"[^>]*>([\s\S]*?)<\/div>/g)]
+  return [...block.matchAll(/<div class="k"[^>]*>([\s\S]*?)<\/div><div class="v"[^>]*>([\s\S]*?)<\/div>/g)]
     .map((m) => ({ words: text(m[1]), amount: figure(text(m[2])), grand: m.index > net }));
 });
 
@@ -57,7 +57,7 @@ function readPaper(html) {
  * heading, what it holds, and the lines under that. A total's last box has the
  * amount in words under it.
  */
-const boxes = (html) => [...html.matchAll(/<div class="k">([\s\S]*?)<\/div><div class="v[^"]*"[^>]*>([\s\S]*?)<\/div>(?:<div class="(sub|w)">([\s\S]*?)<\/div>)?/g)]
+const boxes = (html) => [...html.matchAll(/<div class="k"[^>]*>([\s\S]*?)<\/div><div class="v[^"]*"[^>]*>([\s\S]*?)<\/div>(?:<div class="(sub|w)">([\s\S]*?)<\/div>)?/g)]
   .map(([, label, value, kind, more]) => ({ label: text(label), value: text(value), ...(kind ? { [kind === "w" ? "words" : "sub"]: text(more) } : {}) }));
 
 /** What one box holds, by its heading; undefined when the page has no such box. */

@@ -33,7 +33,7 @@ const nameSql = (u, e) => `COALESCE(NULLIF(${e}.full_name, ''), NULLIF(${u}.full
  *
  * People and their rights are identity data, read in the live schema in TEST too.
  */
-async function candidates(c, { q = "", limit = 20 } = {}) {
+async function candidates(c, { q = "", limit = 20, userId = null } = {}) {
   const term = String(q || "").trim().slice(0, 80);
   const n = Math.min(Math.max(Number(limit) || 20, 1), 100);
   const id = await identityPrefix(c);
@@ -47,13 +47,17 @@ async function candidates(c, { q = "", limit = 20 } = {}) {
                       JOIN ${id}role r ON r.role_id = ur.role_id
                       LEFT JOIN ${id}permission p ON p.role_id = r.role_id AND p.module_key = $3 AND p.can_read
                      WHERE ur.user_id = u.user_id AND (r.code = 'CEO' OR p.role_id IS NOT NULL))
+        AND ($4::uuid IS NULL OR u.user_id = $4)
         AND ($1 = '' OR ${name} ILIKE '%' || $1 || '%' OR e.job_title ILIKE '%' || $1 || '%')
       ORDER BY 2, 1
       LIMIT $2`,
-    [term, n, events.MODULE],
+    [term, n, events.MODULE, userId],
   );
   return rows;
 }
+
+/** One of them? Asked before the system names somebody by itself. */
+const canBe = async (c, userId) => (await candidates(c, { userId, limit: 1 })).length === 1;
 
 /**
  * Refuse somebody nobody could tell. Asked only when the person changes: a file
@@ -102,4 +106,4 @@ async function tell(c, { file, actor = {} }) {
   }
 }
 
-module.exports = { candidates, assertCanBe, tell, nameSql };
+module.exports = { candidates, canBe, assertCanBe, tell, nameSql };

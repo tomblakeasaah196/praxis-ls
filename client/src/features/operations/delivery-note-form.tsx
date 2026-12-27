@@ -33,6 +33,7 @@ import { errMsg } from "@/lib/use-resource";
 import { Fact } from "./components";
 import { ContainerPicker } from "./container-picker";
 import { boxCount, deliveryNotePatch, pickedContainers } from "./delivery-note-model";
+import { noteCorrectionEffect } from "./paper-words";
 import { DeliveryProgressPanel } from "./delivery-progress";
 import { routeLabel } from "./shared";
 import { SuggestedMark } from "./suggested-mark";
@@ -158,18 +159,19 @@ function GoodsRow({
 export function DeliveryForm({
   note,
   dossierId,
+  unlock,
   onClose,
   onSaved,
 }: {
   note?: api.DeliveryNote;
+  /** Why an approved note is corrected: saving opens it again and changes it, in one move. */
+  unlock?: string;
   /** The file a new note is for, when it is started from that file. */
   dossierId?: string;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (saved: api.DeliveryNote) => void;
 }) {
   const canCreatePlace = useCanUseModule("MOD-29");
-  /** Numbered and on its way: only where the driver goes, and when, may change. */
-  const issued = note?.status === "ISSUED";
 
   /** What the picked file says, and whether it moves containers, packages or nothing. */
   const [file, setFile] = React.useState<api.PrefillFile | null>(null);
@@ -196,7 +198,7 @@ export function DeliveryForm({
 
   /** What the file has already sent: needed here, while the boxes are being
    *  chosen, or the same container goes out twice. */
-  const { data: progress } = useDeliveryProgress(issued ? "" : f.dossier_id);
+  const { data: progress, reload: countAgain } = useDeliveryProgress(f.dossier_id);
 
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -259,7 +261,7 @@ export function DeliveryForm({
      again: somebody may have corrected those values on purpose. */
   const fileId = note?.dossier_id;
   React.useEffect(() => {
-    if (!fileId || issued) return;
+    if (!fileId) return;
     let live = true;
     api
       .deliveryNotePrefill(fileId)
@@ -268,7 +270,7 @@ export function DeliveryForm({
     return () => {
       live = false;
     };
-  }, [fileId, issued]);
+  }, [fileId]);
 
   const setLine = (i: number, patch: Partial<GoodsLine>) =>
     setLines((s) => s.map((l, at) => (at === i ? { ...l, ...patch } : l)));
@@ -300,9 +302,11 @@ export function DeliveryForm({
         lines: goods.length ? goods : undefined,
         containers,
       };
-      if (note) await api.updateDeliveryNote(note.delivery_note_id, deliveryNotePatch(note, body));
-      else await api.createDeliveryNote(body);
-      onSaved();
+      onSaved(
+        note
+          ? await api.updateDeliveryNote(note.delivery_note_id, { ...deliveryNotePatch(note, body), unlock_reason: unlock })
+          : await api.createDeliveryNote(body),
+      );
       onClose();
     } catch (err) {
       setError(errMsg(err));
@@ -322,19 +326,12 @@ export function DeliveryForm({
       size="lg"
     >
       <form onSubmit={submit} className="space-y-5">
-        {issued && (
-          <Callout tone="warn" title={tr("Already issued.")}>
-            {tr("Only the address, the contact and the planned date can still change.")}
+        {unlock ? (
+          <Callout tone="warn" title={tr("Nothing changes until you save your correction.")}>
+            {noteCorrectionEffect(Boolean(note?.sent_at || note?.out_for_signature || note?.client_refusal))}
           </Callout>
-        )}
-        {note?.status === "DRAFT" && note.approval_state === "APPROVED" && (
-          <Callout tone="warn" title={tr("Already approved.")}>
-            {tr("If you change it, it needs to be approved again.")}
-          </Callout>
-        )}
+        ) : null}
 
-        {!issued && (
-          <>
             {/* The file first and alone: everything below is derived from it. */}
             <OperationsFilePicker
               label={tr("Operations File")}
@@ -346,11 +343,8 @@ export function DeliveryForm({
               onClear={note ? undefined : () => void pickFile("")}
             />
             {file && <FileFacts file={file} />}
-          </>
-        )}
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {!issued && (
             <Field
               label={<SuggestedMark on={suggested.has("consignee")}>{tr("Consignee")}</SuggestedMark>}
               about={tr("Who receives the goods. It is the client of the file unless you change it.")}
@@ -358,7 +352,6 @@ export function DeliveryForm({
             >
               <Input value={f.consignee} maxLength={200} onChange={(e) => set("consignee", e.target.value)} />
             </Field>
-          )}
           <Field label={tr("Planned Date")} about={tr("When the goods should arrive. The real date is recorded when the client signs.")}>
             <DateField value={f.delivery_date} onChange={(v) => set("delivery_date", v)} />
           </Field>
@@ -397,8 +390,6 @@ export function DeliveryForm({
           </Field>
         </div>
 
-        {!issued && (
-          <>
             <DeliveryProgressPanel progress={progress} highlightNoteRef={note?.ref || null} />
 
             {/* Only where there are containers to list: a shipment in the hold
@@ -416,6 +407,7 @@ export function DeliveryForm({
                   noteId={note?.delivery_note_id}
                   selected={containers}
                   onChange={setContainers}
+                  onAddedToFile={countAgain}
                 />
               </Panel>
             )}
@@ -453,8 +445,6 @@ export function DeliveryForm({
                 {tr("This service does not move goods. The note still records who received what, and when.")}
               </Callout>
             )}
-          </>
-        )}
 
         {error && <ErrorState message={error} />}
         <FormButtons

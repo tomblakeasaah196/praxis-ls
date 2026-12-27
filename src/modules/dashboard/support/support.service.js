@@ -81,12 +81,13 @@ async function attachmentsFor(tenantId, ticketId) {
   return rows;
 }
 
-async function create(tenantId, email, { kind, title, body, context, attachmentIds }) {
+/** `userId` is the writer's account: their address can change while the ticket waits for its answer (0152). */
+async function create(tenantId, email, { userId = null, kind, title, body, context, attachmentIds }) {
   if (!KINDS.includes(kind)) throw new AppError("BAD_KIND", "That is not a type of ticket.", 422);
   const { rows } = await platformDb.query(
-    "INSERT INTO platform.support_ticket (tenant_id, raised_by_email, kind, title, body, context) " +
-      "VALUES ($1,$2,$3,$4,$5,$6) RETURNING *",
-    [tenantId, email || null, kind, title, body || "", context || {}],
+    "INSERT INTO platform.support_ticket (tenant_id, raised_by_email, kind, title, body, context, raised_by_user_id) " +
+      "VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *",
+    [tenantId, email || null, kind, title, body || "", context || {}, userId],
   );
   const ticket = rows[0];
   await linkAttachments({ tenantId, ticketId: ticket.ticket_id, ids: attachmentIds });
@@ -155,12 +156,12 @@ async function submitCsat(tenantId, ticketId, csat) {
 }
 
 /** The tenant adds to the thread. The internal flag does not exist here. */
-async function reply(tenantId, email, ticketId, { body, attachmentIds }) {
+async function reply(tenantId, email, ticketId, { userId = null, body, attachmentIds }) {
   const ticket = await ticketOnly(tenantId, ticketId);
   const { rows } = await platformDb.query(
-    "INSERT INTO platform.support_ticket_reply (ticket_id, author_side, author_label, body) " +
-      "VALUES ($1, 'TENANT', $2, $3) RETURNING reply_id, author_side, author_label, body, is_internal, created_at",
-    [ticketId, email || null, body],
+    "INSERT INTO platform.support_ticket_reply (ticket_id, author_side, author_label, body, author_user_id) " +
+      "VALUES ($1, 'TENANT', $2, $3, $4) RETURNING reply_id, author_side, author_label, body, is_internal, created_at",
+    [ticketId, email || null, body, userId],
   );
   const row = rows[0];
   await linkAttachments({ tenantId, ticketId, replyId: row.reply_id, ids: attachmentIds });

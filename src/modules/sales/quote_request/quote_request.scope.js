@@ -127,7 +127,16 @@ const NAMES = {
   exports: /\bexport/i,
   imports: /\bimport/i,
   duties: /dut|droit|tax/i,
+  originCharges: /^origin charges|^(charges|frais) [àa] l.origine/i,
 };
+
+/** Final Destination Charges and Final Destination Clearance (COST-7): what is paid where a transit cargo ends. */
+const isFinalDestination = (item) =>
+  /^final destination\b/i.test(String(item.label_en || "").trim()) ||
+  /\bdestination finale\b|^formalit[ée]s douan\S* [àa] destination/i.test(String(item.label_fr || "").trim());
+
+/** Delivery at Destination: the last leg of a transit cargo, the same road as Inland Freight for any other. */
+const isDeliveryAtDestination = (item) => kindOf(item) === "TRUCKING" && NAMES.delivery.test(text(item)) && NAMES.destination.test(text(item));
 
 /** "Customs Formalities" itself, and not one country's or one stage's formalities. */
 const customsFormalities = (item) =>
@@ -141,8 +150,8 @@ const customsFormalities = (item) =>
  * company's dictionary to the next.
  *
  *   origin_pickup     collection before the main leg: a road line named
- *                     pick-up, enlèvement or collection, a cargo survey, and
- *                     the inland freight of an export
+ *                     pick-up, enlèvement or collection, a cargo survey, the
+ *                     charges at origin, and the inland freight of an export
  *   main_carriage     the freight itself: an air, ocean or rail line named
  *                     freight or fret
  *   export_/import_clearance
@@ -165,6 +174,8 @@ function roleOf(item, direction = null) {
     if (NAMES.roadLeg.test(words) && direction) return direction === "EXPORT" ? "origin_pickup" : "final_delivery";
     return null;
   }
+  // What is paid at the seller's end goes with the collection there: under FOB both are the seller's.
+  if (NAMES.originCharges.test(String(item.label_en || "").trim()) || NAMES.originCharges.test(String(item.label_fr || "").trim())) return "origin_pickup";
   if (kind === "SURVEY") return NAMES.cargoSurvey.test(words) ? "origin_pickup" : null;
   if (["AIR_FREIGHT", "OCEAN_FREIGHT", "RAIL"].includes(kind)) return NAMES.freight.test(words) ? "main_carriage" : null;
   if (kind === "CUSTOMS_DUTIES") return NAMES.duties.test(words) ? "duties_taxes" : null;
@@ -234,11 +245,43 @@ function placeCharges(items, scoped) {
   });
 }
 
+/**
+ * The lines only a transit cargo has (COST-7, owner's meeting of 26/12/2026):
+ * the charges and the clearance at its final destination, in another country
+ * than the port. For a delivery inside the port's country they are offered
+ * unticked, and one line takes the goods to the door, Inland Freight. For a
+ * delivery abroad they are ticked.
+ *
+ * Applied over `placeCharges`, whether or not the request says its scope: where
+ * the goods end is a question of its own.
+ *
+ * @param {object[]} items
+ * @param {{ tier: string, moved: string|null, role: string|null }[]} places  what placeCharges answered
+ * @param {boolean|null} abroad  is the delivery outside the port's country? null when nobody can tell
+ * @param {{ transitService?: boolean }} [opts]  a service that is transit by nature, whose own list stands when nobody can tell
+ */
+function placeDestination(items, places, abroad, { transitService = false } = {}) {
+  if (abroad === null && transitService) return places;
+  const roadTicked = items.some((it, i) => places[i].tier === "BASIC" && kindOf(it) === "TRUCKING" && NAMES.roadLeg.test(text(it)));
+  return items.map((it, i) => {
+    const place = places[i];
+    if (isFinalDestination(it)) {
+      if (abroad && place.tier !== "BASIC") return { tier: "BASIC", moved: "TRANSIT", role: place.role };
+      if (!abroad && place.tier === "BASIC") return { tier: "ADVANCED", moved: "NOT_TRANSIT", role: place.role };
+      return place;
+    }
+    if (!abroad && place.tier === "BASIC" && roadTicked && isDeliveryAtDestination(it)) return { tier: "ADVANCED", moved: "NOT_TRANSIT", role: place.role };
+    return place;
+  });
+}
+
 /** One charge on its own (the rule above, for a list of one). */
 const placeCharge = (item, scoped) => placeCharges([item], scoped)[0];
 
 /** The words a pricer reads beside a moved charge, in both languages. */
 function scopeNote(moved, role) {
+  if (moved === "TRANSIT") return { en: "Ticked: the delivery is outside the port's country.", fr: "Coché : la livraison est hors du pays du port." };
+  if (moved === "NOT_TRANSIT") return { en: "Not ticked: for a delivery outside the port's country.", fr: "Non coché : pour une livraison hors du pays du port." };
   if (!moved || !role) return null;
   const label = quoteEngine.SCOPE_LABELS[role] || { en: role, fr: role };
   return moved === "OUT_OF_SCOPE"
@@ -246,4 +289,4 @@ function scopeNote(moved, role) {
     : { en: `Ticked: the request includes ${label.en.toLowerCase()}.`, fr: `Coché : la demande inclut ${label.fr.toLowerCase()}.` };
 }
 
-module.exports = { scopeOf, roleOf, placeCharge, placeCharges, scopeNote };
+module.exports = { scopeOf, directionOf, kindOf, roleOf, isFinalDestination, placeCharge, placeCharges, placeDestination, scopeNote };

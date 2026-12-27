@@ -10,7 +10,7 @@
  *                the ordinary Costing editor with NO operations file (the
  *                meeting's "scratch pad": a prospect never gets a file just to
  *                be priced, so the Control Tower never counts one)
- *   PRICED       the officer sent it back: Sales is told and quotes from it
+ *   PRICED       its costing was approved: Sales is told and quotes from it
  *   CANCELLED    Sales withdrew it
  *
  * THE DEADLINE IS A TASK. Once someone holds the ask, its deadline is a My
@@ -31,7 +31,8 @@
  *
  * TWO GRANTS. Asking and withdrawing are the salesperson's acts on their
  * request (MOD-20 `edit`); the queue, assigning, starting and sending back are
- * Operations' (MOD-46). The routes hold that split.
+ * Operations' (MOD-46). The routes hold that split. Nobody sends a price to
+ * Sales: the approval of its costing does (`costingApproved`, COST-5).
  */
 "use strict";
 
@@ -173,34 +174,16 @@ const pricers = async (client, row) => (row.assigned_to ? [row.assigned_to] : of
 
 /* ── the file fields a request carries ─────────────────────────────────────── */
 
-/** The commodity, in one line: the first line of the cargo description, cut at a word. */
-const COMMODITY_MAX = 120;
-function commodityOf(description) {
-  const first = String(description || "").split(/\r?\n/).map((l) => l.trim()).find(Boolean) || "";
-  if (first.length <= COMMODITY_MAX) return first;
-  const cut = first.slice(0, COMMODITY_MAX);
-  const at = cut.lastIndexOf(" ");
-  return (at > 40 ? cut.slice(0, at) : cut).trim();
-}
-
 /**
  * The values a request already holds for the file's own columns: its route,
- * weight and cargo (the same reading a win opens the file with, `routeOf`),
- * plus what only the request carries since 15610: packages and volume, and the
- * commodity, which is the cargo description's first line so it is typed once
- * (E2E-17). The full description stays the file's detailed description when
- * it says more than that line.
+ * weight and cargo, in the same reading a win opens the file with (`routeFor`).
+ * The full description stays the file's detailed description when it says more
+ * than the commodity, which is its first line (E2E-17).
  */
-function routeValues(q) {
-  const { routeOf } = require("../../sales/quote_request/quote_request.win");
-  const out = { ...routeOf(q) };
-  if (q.package_count !== null && q.package_count !== undefined) out.package_count = Number(q.package_count);
-  if (q.volume_cbm !== null && q.volume_cbm !== undefined) out.volume_cbm = Number(q.volume_cbm);
-  if (q.cargo_description) {
-    const commodity = commodityOf(q.cargo_description);
-    if (commodity) out.commodity = commodity;
-    if (String(q.cargo_description).trim() === commodity) delete out.commodity_desc;
-  }
+async function routeValues(client, q) {
+  const { routeFor } = require("../../sales/quote_request/quote_request.win");
+  const out = await routeFor(client, q);
+  if (String(q.cargo_description || "").trim() === out.commodity) delete out.commodity_desc;
   return out;
 }
 
@@ -298,7 +281,7 @@ async function fileForm(client, { quoteRequestId, lang = "en" }) {
   const form = quoteStageForm(await shipmentDetails().formFor(client, request.service_type_id, { lang }), lang);
   const { rows } = await client.query("SELECT * FROM quote_request WHERE quote_request_id = $1", [quoteRequestId]);
   const q = rows[0] || {};
-  const route = routeValues(q);
+  const route = await routeValues(client, q);
   const places = await placeValues(client, q, route);
   const values = {};
   for (const g of form.groups || []) {
@@ -528,11 +511,14 @@ async function remind(client, { id, actor = {} }) {
         409,
       );
     }
-    const opened = await notices.open(client, { row, kind: "REMINDER", actorId, userIds: await pricers(client, row) });
+    const toRemind = await pricers(client, row);
+    // Nobody is rung for their own act, so whoever presses hears that they are one of them (REQ-2).
+    const you = Boolean(actorId) && toRemind.includes(actorId);
+    const opened = await notices.open(client, { row, kind: "REMINDER", actorId, userIds: toRemind });
     if (!opened.length) {
       throw new AppError(
         "NOBODY_TO_REMIND",
-        row.assigned_to && row.assigned_to === actorId
+        you
           ? "You are the one pricing this request, so there is nobody to remind."
           : "Nobody can price this request yet, so there is nobody to remind. Give it to someone in Costing Requests.",
         422,
@@ -546,11 +532,12 @@ async function remind(client, { id, actor = {} }) {
       actorUserId: actorId, action: events.REMINDED, moduleKey: events.MODULE, entityRef: ref(id),
       after: { user_ids: opened.map((n) => n.user_id) },
     });
-    return { row, opened };
+    return { row, opened, you };
   });
   const request = await repo.requestFor(client, out.row.quote_request_id);
   const sent = await notices.send(client, { row: out.row, request, kind: "REMINDER", notices: out.opened, actorId });
-  return { costing_request_id: id, reminded: sent.filter((n) => n.bell || n.chat).length, ...(await tellings(client, [id])).get(id) };
+  const reached = sent.filter((n) => n.bell || n.chat);
+  return { costing_request_id: id, reminded: reached.length, reminded_names: reached.map((n) => n.name), you: out.you, ...(await tellings(client, [id])).get(id) };
 }
 
 /**
@@ -644,10 +631,49 @@ async function start(client, { id, actor = {} }) {
 }
 
 /**
- * Send to Sales: the price is ready. A costing with no line is not a price, so
- * it is refused. The deadline task is done; the person who asked, the
- * request's owner, whoever had it to price and the watchers are told by bell
- * and by chat, and the lead's Activity shows it.
+ * Who is told that a price is ready: whoever asked, the request's owner,
+ * whoever had it to price and the watchers. When none of the first two can open
+ * the request any more (they left, or the request never had a salesperson),
+ * everyone who works on Sales requests is told: a ready price nobody in Sales
+ * hears about is a quotation nobody sends (COST-5).
+ */
+async function toldOfPrice(client, row, request) {
+  const people = [row.requested_by, request.owner_user_id || request.lead_owner_user_id];
+  const sales = (await notices.salesAmong(client, people)).length ? people : [...people, ...(await notices.salesTeam(client))];
+  return [...sales, ...(await pricers(client, row)), ...(row.watcher_ids || [])];
+}
+
+/**
+ * The costing of a request was approved (costing.service): Sales have it at
+ * once, with nothing to press (COST-5, owner and CEO, 26/12/2026). Approved
+ * again after it was reopened, they are told it changed, while the request is
+ * still to win. A costing that answers no request concerns no salesperson:
+ * whoever submitted it hears the decision from Approvals, and that is all.
+ */
+async function costingApproved(client, { costingId, actor = {} }) {
+  const ask = await repo.forCosting(client, costingId);
+  if (!ask || ask.status === "CANCELLED") return null;
+  if (LIVE.has(ask.status)) return markPriced(client, { id: ask.costing_request_id, actor });
+  const request = await repo.requestFor(client, ask.quote_request_id);
+  if (!request || SETTLED_STAGES.has(request.stage)) return null;
+  const actorId = await resolveActorId(client, actor.user_id);
+  const row = await atomically(client, async () => {
+    const r = await repo.update(client, ask.costing_request_id, { priced_at: new Date() });
+    await audit(client, {
+      actorUserId: actorId, action: events.PRICED, moduleKey: events.MODULE, entityRef: ref(ask.costing_request_id),
+      before: { status: ask.status, priced_at: ask.priced_at }, after: { status: r.status, priced_at: r.priced_at, costing_id: costingId },
+    });
+    return r;
+  });
+  await notices.tell(client, { row, request, kind: "PRICED", again: true, actorId, userIds: () => toldOfPrice(client, row, request) });
+  return repo.get(client, ask.costing_request_id);
+}
+
+/**
+ * The price is ready and goes to Sales. A costing with no line is not a price,
+ * so it is refused. Priced by the officer it was given to, whoever approved it.
+ * The deadline task is done; everyone in `toldOfPrice` is told
+ * by bell and by chat, and the lead's Activity shows it.
  */
 async function markPriced(client, { id, actor = {} }) {
   const actorId = await resolveActorId(client, actor.user_id);
@@ -671,7 +697,7 @@ async function markPriced(client, { id, actor = {} }) {
       );
     }
     if (before.task_id) await nextSteps.close(client, { taskId: before.task_id, status: "DONE", actorId });
-    const row = await repo.update(client, id, { status: "PRICED", priced_at: new Date(), priced_by: actorId });
+    const row = await repo.update(client, id, { status: "PRICED", priced_at: new Date(), priced_by: before.assigned_to || actorId });
     await emitEvent(client, {
       eventTypeKey: events.PRICED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actorId,
       payload: { costing_id: row.costing_id, quote_request_id: row.quote_request_id },
@@ -691,11 +717,7 @@ async function markPriced(client, { id, actor = {} }) {
   if (!out.already) {
     const request = await repo.requestFor(client, out.row.quote_request_id);
     await notices.tell(client, {
-      row: out.row, request, kind: "PRICED", actorId,
-      userIds: [
-        out.row.requested_by, request.owner_user_id || request.lead_owner_user_id,
-        ...(await pricers(client, out.row)), ...(out.row.watcher_ids || []),
-      ],
+      row: out.row, request, kind: "PRICED", actorId, userIds: () => toldOfPrice(client, out.row, request),
     });
   }
   return repo.get(client, id);
@@ -765,9 +787,12 @@ async function assertDocument(client, { id, docId }) {
   throw new AppError("NOT_FOUND", "That document is not on this request", 404);
 }
 
+const officerFor = (client, quoteRequestId) => repo.officerFor(client, quoteRequestId);
+
 module.exports = {
-  create, cancel, settleForRequest, assign, start, markPriced, list, kpis, get, detail, assertDocument, forLead, officers, whoCanPrice, fileForm,
+  officerFor,
+  create, cancel, settleForRequest, assign, start, markPriced, costingApproved, list, kpis, get, detail, assertDocument, forLead, officers, whoCanPrice, fileForm,
   remind, tellings, nextReminderAt, missingFileFields, deadlineOf, REMINDER_MINUTES, REMIND_EVERY_HOURS,
   // Exposed for the unit tests (E2E-17, E2E-22, E2E-31).
-  routeValues, quoteStageForm, readableOption, commodityOf,
+  routeValues, quoteStageForm, readableOption,
 };

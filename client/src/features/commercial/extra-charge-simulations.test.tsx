@@ -139,6 +139,25 @@ describe("a new simulation", () => {
   });
 });
 
+describe("a number that cannot be", () => {
+  it("is said on its box, which keeps its place, and is neither counted nor saved", async () => {
+    const user = userEvent.setup();
+    net.saved = [savedRow];
+    renderScreen(<ExtraChargeSimulationsPage />);
+    await user.click(await row(/^Maersk$/));
+    const w = within(await screen.findByRole("dialog"));
+    const back = w.getByLabelText("Empty Back After (Days)");
+    await user.type(back, "400");
+    expect(await w.findByText("Enter a number of days, from 0 to 365.")).toBeVisible();
+    expect(back).toHaveFocus();
+    await new Promise((r) => setTimeout(r, 400));
+    expect(previews().map((p) => p.body.return_days)).not.toContain(365);
+    expect(previews().map((p) => p.body.return_days)).not.toContain(null);
+    expect(w.getByRole("button", { name: "Save Changes" })).toBeDisabled();
+    expect(w.getByRole("button", { name: "Save as New" })).toBeDisabled();
+  });
+});
+
 describe("a saved simulation", () => {
   it("says what it said that day until something is changed", async () => {
     const user = userEvent.setup();
@@ -176,6 +195,37 @@ describe("a saved simulation", () => {
     await userEvent.click(await row(/^Maersk$/));
     const w = within(await screen.findByRole("dialog"));
     expect(w.queryByRole("button", { name: /^Save/ })).toBeNull();
+  });
+});
+
+describe("what is done with a simulation", () => {
+  it("prints the saved one at once, and saves a changed one first", async () => {
+    const user = userEvent.setup();
+    net.saved = [savedRow];
+    renderScreen(<ExtraChargeSimulationsPage />);
+    await user.click(await row(/^Maersk$/));
+    const w = within(await screen.findByRole("dialog"));
+    expect(w.getByRole("button", { name: "PDF for the Client" })).toBeEnabled();
+    await user.type(w.getByLabelText(/^Free Time in Port/), "21");
+    await waitFor(() => expect(previews().at(-1)?.body).toMatchObject({ free_port_days: 21 }));
+    await waitFor(() => expect(w.getByRole("button", { name: "PDF for the Client" })).toBeEnabled());
+    await user.click(w.getByRole("button", { name: "PDF for the Client" }));
+    expect(await screen.findByText("Save this simulation first?")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Go Back" }));
+    expect(net.calls.some((c) => c.method === "PATCH")).toBe(false);
+  });
+
+  it("quotes the figures on the screen", async () => {
+    const user = userEvent.setup();
+    net.saved = [savedRow];
+    renderScreen(<ExtraChargeSimulationsPage />);
+    await user.click(await row(/^Maersk$/));
+    await user.click(await screen.findByRole("button", { name: "Add to a Quotation" }));
+    await user.click(await screen.findByRole("button", { name: "Create Quotation" }));
+    await waitFor(() => expect(net.calls.some((c) => c.path === "/extra-charge-simulations/quotation")).toBe(true));
+    expect(net.calls.find((c) => c.path === "/extra-charge-simulations/quotation")?.body).toMatchObject({
+      quotation_id: null, client_id: null, question: { port_place_id: savedRow.asked?.port_place_id },
+    });
   });
 });
 
@@ -274,6 +324,19 @@ describe("the rates", () => {
     expect(sent.path).toBe(`${CHROME}/rates/line`);
     expect(sent.body).toMatchObject({ rate_provider_id: rates.lines[2].rate_provider_id, country: "CM", is_estimate: false, source_name: null });
     expect((sent.body.body as { prices: { DRY: { 40: { first: number } } } }).prices.DRY[40].first).toBe(14000);
+  });
+
+  it("refuse more days than a year, and keep what was typed", async () => {
+    const user = userEvent.setup();
+    renderScreen(<ExtraChargeSimulationsPage />, { path: "/?tab=rates" });
+    await user.click(await row(/^MSC/));
+    const w = within(await screen.findByRole("dialog"));
+    const cell = w.getByLabelText("Days at the First Price");
+    fireEvent.change(cell, { target: { value: "400" } });
+    await user.click(w.getByRole("button", { name: "Save Rates" }));
+    expect(await w.findByText("Enter a number of days, from 0 to 365.")).toBeVisible();
+    expect(cell).toHaveValue("400");
+    expect(net.calls.some((c) => c.method === "PUT")).toBe(false);
   });
 
   it("refuse a word where a price goes, under its box", async () => {

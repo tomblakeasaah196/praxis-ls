@@ -4,6 +4,8 @@
  * owning panel instead of being turned into a false empty state.
  */
 
+const { IN_APPROVALS: newVersion } = require("../../costing/costing/costing.version.repo");
+
 /** Awaiting Me lists every approval waiting on the person (owner, 10/12/2026),
  *  not the newest fifty. The bound only protects the page from a runaway. */
 const AWAITING_MAX = 2000;
@@ -24,8 +26,8 @@ const APPROVAL_SELECT = `
   SELECT at.*,
          COALESCE(w.name, at.decision_label) AS workflow_name,
          (at.workflow_id IS NULL) AS decided_on_record,
-         pcr.summary   AS subject,
-         pcr.summary_fr AS subject_fr,
+         COALESCE(pcr.summary, ${newVersion.subject}) AS subject,
+         COALESCE(pcr.summary_fr, ${newVersion.subject_fr}) AS subject_fr,
          COALESCE(at.open_url, CASE pcr.party_kind
            WHEN 'client' THEN '/master/clients?focus=' || pcr.party_id::text
            WHEN 'supplier' THEN '/master/suppliers?focus=' || pcr.party_id::text
@@ -39,6 +41,7 @@ const APPROVAL_SELECT = `
     FROM approval_task at
     LEFT JOIN workflow      w  ON w.workflow_id = at.workflow_id
     LEFT JOIN party_change_request pcr ON at.entity_ref = 'party_change:' || pcr.change_request_id::text
+    ${newVersion.join}
     LEFT JOIN leave_request lr ON at.entity_ref = 'leave_allowance:' || lr.leave_request_id::text
     LEFT JOIN employee      e  ON e.employee_id = lr.employee_id`;
 

@@ -390,9 +390,11 @@ nothing changes anywhere. With one, no screen offers a choice and nothing goes
 out in the other.
 
 **A new kind of paper.** Add it to
-`src/services/documents/templates/families.js`, in the family the owner says it
-belongs to. A chat asks; it does not guess. `npm run check:families` fails
-until the line is there, for a template, for a vault document type and for a
+`src/services/documents/templates/families.js`. If a client, a supplier or a
+bank reads it, it is business; if only the company's own people read it, it is
+internal. A chat adds such a line itself, and asks the owner when neither clearly
+fits, or when the paper is official or staff (owner, 27/12/2026).
+`npm run check:families` fails until the line is there, for a template, for a vault document type and for a
 file that prints a page without either. `--list` prints every paper by family.
 
 **Where the language is decided.** `services/documents/paper-language.js`, and

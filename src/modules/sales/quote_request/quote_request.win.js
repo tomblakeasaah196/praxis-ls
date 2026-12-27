@@ -13,7 +13,8 @@
  *      and Finance is asked to complete them before the first invoice
  *      (E2E-15, owner 17/12/2026);
  *   3. the operations file opens from the request (its client, service type,
- *      route, cargo, containers and entity), WHATEVER the client typed
+ *      route, cargo, containers and entity), in the charge of whoever priced
+ *      it (OPS-5), WHATEVER the client typed
  *      (E2E-42), and the request points at it. What is left for Operations, a
  *      place to pin or a field to complete, goes in the file's own notice.
  *      A quotation priced on a file already open (an extra charge, a second
@@ -51,7 +52,7 @@
 const repo = require("./quote_request.repo");
 const events = require("./quote_request.events");
 const dossierSvc = require("../../operations/operations_file/operations_file.service");
-const { incoterms } = require("@praxis/shared");
+const { incoterms, quotePorts } = require("@praxis/shared");
 const { labelPair } = require("@praxis/shared/schemas/party-config");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { atomically } = require("../../../shared/db/tx");
@@ -117,6 +118,16 @@ const fileIncoterm = (term) => {
 const fileTitle = (q, companyName) =>
   q.title || [companyName, q.service_category].filter(Boolean).join(" · ") || q.public_ref || "Won request";
 
+/** The commodity, in one line: the first line of the cargo description, cut at a word. */
+const COMMODITY_MAX = 120;
+function commodityOf(description) {
+  const first = String(description || "").split(/\r?\n/).map((l) => l.trim()).find(Boolean) || "";
+  if (first.length <= COMMODITY_MAX) return first;
+  const cut = first.slice(0, COMMODITY_MAX);
+  const at = cut.lastIndexOf(" ");
+  return (at > 40 ? cut.slice(0, at) : cut).trim();
+}
+
 /**
  * The route and cargo the file opens with: everything the request already
  * knows, so nothing is typed twice (§0, "turn a yes into work"). Only what the
@@ -142,8 +153,87 @@ function routeOf(q) {
   }
   if (q.package_count !== null && q.package_count !== undefined) data.package_count = Number(q.package_count);
   if (q.volume_cbm !== null && q.volume_cbm !== undefined) data.volume_cbm = Number(q.volume_cbm);
-  if (q.cargo_description) data.commodity_desc = q.cargo_description;
+  if (q.cargo_description) {
+    data.commodity_desc = q.cargo_description;
+    // Its first line is the file's commodity, so it is typed once (E2E-17, OPS-4).
+    const commodity = commodityOf(q.cargo_description);
+    if (commodity) data.commodity = commodity;
+  }
   return data;
+}
+
+const within = (text, part) => text.toLowerCase().includes(part.toLowerCase());
+
+/**
+ * The two ends of the journey, in the boxes the service's form asks them in. A
+ * corridor asks its end as the final destination and an inland transport asks
+ * two addresses: read by column, N'Djamena was filed as the port of entry.
+ *
+ * `nameOf` holds the names of the places the ends are linked to, since only a
+ * port keeps its link on the file. A box Sales answered keeps their answer
+ * (`answers`, by the form's keys). A town and the address the client gave in it
+ * are one place, whoever named the town.
+ */
+function atTheirEnds(route, form, { answers = {}, nameOf = new Map() } = {}) {
+  const out = { ...route };
+  for (const [role, column] of [["ORIGIN", "pol"], ["DESTINATION", "pod"]]) {
+    const box = form.find((f) => f.facet_role === role && f.is_active !== false);
+    if (!box || !box.column_name || box.column_name === column) continue;
+    const answer = String((answers || {})[box.key] ?? "").trim();
+    const town = answer || String(nameOf.get(String(out[`${column}_place_id`])) || out[column] || "").trim();
+    delete out[column];
+    delete out[`${column}_place_id`];
+    const address = String(out[box.column_name] || "").trim();
+    // Answered, and no address to add to it: the answer opens the file by itself.
+    if (!town || (answer && !address)) continue;
+    if (within(town, address)) out[box.column_name] = town;
+    else out[box.column_name] = within(address, town) ? address : `${town}, ${address}`;
+  }
+  return out;
+}
+
+/**
+ * `routeOf`, as the service of this request asks it: what the file opens with,
+ * what Request Costing's form shows, and what a paper made before the file says.
+ * On a sea or air request the two ends are its ports, and the columns say so. On
+ * any other they are where the goods start and where they end.
+ */
+async function routeFor(client, q) {
+  const route = routeOf(q);
+  if (!q.service_type_id) return route;
+  const mode = q.service_mode === undefined ? (await repo.serviceTypeById(client, q.service_type_id))?.transport_mode : q.service_mode;
+  if (quotePorts.kindOfCard(mode)) return route;
+  const { activeFieldSet, fieldsOf } = require("../../operations/shipment_details/shipment_details.repo");
+  const fieldSet = await activeFieldSet(client, q.service_type_id);
+  if (!fieldSet) return route;
+  return atTheirEnds(route, await fieldsOf(client, fieldSet.service_type_field_set_id), {
+    answers: q.file_details,
+    nameOf: await placeNames(client, [route.pol_place_id, route.pod_place_id]),
+  });
+}
+
+/** The names of these places, by their id. */
+async function placeNames(client, placeIds) {
+  const ids = placeIds.filter(Boolean);
+  if (!ids.length) return new Map();
+  const { rows } = await client.query("SELECT geo_place_id, name FROM geo_place WHERE geo_place_id = ANY($1::uuid[])", [ids]);
+  return new Map(rows.map((r) => [String(r.geo_place_id), r.name]));
+}
+
+/**
+ * Who the file starts with (OPS-5): the officer who had its costing to price,
+ * else whoever prepared a costing made without that ask, unless it was the
+ * salesperson. Only somebody who can be put in charge of a file, and nobody at
+ * all rather than a guess: Operations then name one, as before.
+ */
+async function firstInCharge(client, request) {
+  const inCharge = require("../../operations/operations_file/operations_file.in_charge");
+  const officer = await costingRequests().officerFor(client, request.quote_request_id);
+  const costing = officer ? null : await costings().preparerForRequest(client, request.quote_request_id);
+  const userId = officer || (costing && costing !== request.owner_user_id ? costing : null);
+  if (!userId || !(await inCharge.canBe(client, userId))) return null;
+  await inCharge.assertCanBe(client, userId);
+  return userId;
 }
 
 /**
@@ -154,9 +244,7 @@ function routeOf(q) {
  */
 async function alignPlaces(client, dossier) {
   if (!dossier || (!dossier.pol_place_id && !dossier.pod_place_id)) return dossier;
-  const ids = [dossier.pol_place_id, dossier.pod_place_id].filter(Boolean);
-  const { rows } = await client.query("SELECT geo_place_id, name FROM geo_place WHERE geo_place_id = ANY($1::uuid[])", [ids]);
-  const nameOf = new Map(rows.map((r) => [String(r.geo_place_id), r.name]));
+  const nameOf = await placeNames(client, [dossier.pol_place_id, dossier.pod_place_id]);
   const patch = {};
   const pol = dossier.pol_place_id ? nameOf.get(String(dossier.pol_place_id)) : null;
   const pod = dossier.pod_place_id ? nameOf.get(String(dossier.pod_place_id)) : null;
@@ -314,6 +402,8 @@ async function win(client, { id, via = "MANUAL", quotationId = null, entityId = 
     } else if (!fileEntity) {
       dossierError = new AppError("ENTITY_REQUIRED", "Say which corporate entity the file belongs to.", 422);
     } else {
+      const inChargeId = await quietly(client, "win_in_charge", "nobody was put in charge of the file", () => firstInCharge(client, request));
+      const route = await quietly(client, "win_two_ends", "the two ends stay where the request holds them", () => routeFor(client, request), routeOf(request));
       const opened = await step(client, "win_open_file", () =>
         dossierSvc.openForWin(client, {
           data: {
@@ -322,11 +412,14 @@ async function win(client, { id, via = "MANUAL", quotationId = null, entityId = 
             service_type_id: request.service_type_id || null,
             title: fileTitle(request, lead && lead.company_name),
             owner_sales_id: request.owner_user_id || null,
-            ...routeOf(request),
+            ...(inChargeId ? { owner_ops_id: inChargeId } : {}),
+            ...route,
             // ENG-04: the file fields Sales filled in when costing was
             // requested open the file with them, so nothing is typed twice.
             ...(hasDetails(request.file_details) ? { details: request.file_details } : {}),
           },
+          // What the request says for a question only some forms ask.
+          ifAsked: request.warehouse_location ? { warehouse_location: request.warehouse_location } : {},
           // E2E-46: the boxes the client asked for are the boxes on the file.
           containers: request.containers,
           actor,
@@ -446,4 +539,4 @@ async function openFile(client, { id, entityId = null, actor = {} }) {
   return out;
 }
 
-module.exports = { win, openFile, routeOf, fileTitle, fileIncoterm, alignPlaces, draftSentence };
+module.exports = { win, openFile, routeOf, routeFor, commodityOf, fileTitle, fileIncoterm, alignPlaces, draftSentence };

@@ -110,6 +110,8 @@ export type Costing = {
   correctable?: boolean;
   /** Every time an approver sent it back, oldest first. Kept once it is approved. */
   returns?: CostingReturn[];
+  /** The next versions an approver refused, oldest first: the approved costing went on. */
+  versions_rejected?: CostingReturn[];
   /** The return still to answer; null once it is submitted again. */
   sent_back?: CostingReturn | null;
   approved_by_name?: string | null;
@@ -157,6 +159,9 @@ export type Costing = {
    *  sheet approved before and since changed, which is exactly when somebody is
    *  about to be asked to approve it again. */
   amendment?: CostingAmendment | null;
+  /** 15872: the version that waits for approval beside an approved sheet, and
+   *  what it changes. The sheet stays in force until it is decided. */
+  next_version?: CostingNextVersion | null;
   /** The operations file this sheet is costing. The worksheet renders from the
    *  RESPONSE (FRONTEND_GUIDE §3.11), because a sheet opened from a pasted link
    *  has a uuid and nothing else. Present on GET /costings/:id. */
@@ -178,8 +183,6 @@ export type Costing = {
     status: "OPEN" | "IN_PROGRESS" | "PRICED" | "CANCELLED";
     due_at: string | null;
     priced_at: string | null;
-    /** Who sent the price to Sales. */
-    priced_by_name?: string | null;
     cancelled_at?: string | null;
     request_stage?: string | null;
   } | null;
@@ -248,6 +251,15 @@ export type CostingAmendment = {
   since_revision: number;
   approved_at: string;
 };
+/** The next version of an approved costing, as its approver reads it. */
+export type CostingNextVersion = Omit<CostingAmendment, "since_revision" | "approved_at"> & {
+  costing_version_id: string;
+  reason: string;
+  requested_at: string;
+  requested_by: string | null;
+  total_ttc: number;
+};
+
 export type CostingInput = {
   dossier_id: string;
   currency?: string;
@@ -548,7 +560,6 @@ export type CostEntry = CostOrigin & {
 };
 export type CostEntryInput = {
   dossier_id: string;
-  entity_id: string;
   dictionary_item_id?: string;
   /** What the company really paid: with the supplier's VAT for a charge paid for
    *  the client, before VAT for one of our own. */
@@ -638,7 +649,6 @@ export type BulkCostLine = {
 /** The whole sheet in one transaction — never 15 round trips. */
 export const bulkRecordCosts = (body: {
   dossier_id: string;
-  entity_id: string;
   entry_date: string;
   source_doc_ref: string;
   lines: BulkCostLine[];

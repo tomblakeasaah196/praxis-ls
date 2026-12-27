@@ -1,6 +1,6 @@
 /**
  * Quotation (MOD-27) — the priced offer between opportunity and final invoice.
- * Lifecycle: createDraft → updateDraft → send (number+capture) → accept (→ can
+ * Lifecycle: createDraft → updateDraft → approve (number+signature) → send → accept (→ can
  * convert into a final-invoice DRAFT from its lines) / reject / expire. Totals
  * recomputed on every edit; VAT rate from tenant settings. All SQL is in the repo.
  *
@@ -39,6 +39,7 @@ const numbering = require("../../../services/documents/numbering.service");
 const documents = require("../../../services/documents/document.service");
 const paperLanguage = require("../../../services/documents/paper-language");
 const shipmentDetails = require("../../operations/shipment_details/shipment_details.service");
+const { paperSignature, REPLACED } = require("../../operations/_shared/paper-signature");
 const { getRule, getSetting } = require("../../../shared/config/settings");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { atomically } = require("../../../shared/db/tx");
@@ -348,7 +349,9 @@ async function updateDraft(client, { id, patch = {}, lines = null, actor = {} })
   if (!before) throw new AppError("NOT_FOUND", "Quotation not found", 404);
   if (before.status !== "DRAFT") throw new AppError("LOCKED", "Only a DRAFT quotation can be edited", 422);
   rules.assertEditable(before);
-  await require("../../vault/document_signature/signed_paper.service").assertEditable(client, "QUOTATION", id);
+  const signedPaper = require("../../vault/document_signature/signed_paper.service");
+  // Approved and signed, but not sent: a change is allowed, and takes both off below (QUO-7).
+  if (!rules.isSettled(before)) await signedPaper.assertEditable(client, "QUOTATION", id);
   assertLanguage(patch.language);
   if (patch.language && patch.language !== rules.languageOf(before)) await paperLanguage.assertAllowed(client, "QUOTATION", patch.language);
   assertOutput(patch.default_output);
@@ -376,8 +379,13 @@ async function updateDraft(client, { id, patch = {}, lines = null, actor = {} })
     if (reprice) fields.family_prices = JSON.stringify(held);
     // Any change after approval sends it back for approval (owner, 17/12/2026).
     const changed = Object.keys(fields).length > 0 || Array.isArray(lines) || Array.isArray(patch.sections);
+    // So does our signature, which spoke for the paper as it was approved.
     if (changed && before.approval_state === "APPROVED") {
       Object.assign(fields, { approval_state: null, approval_note: null, approval_decided_at: null });
+      if (rules.isSettled(before)) {
+        await signedPaper.end(client, { entityRef: ref(id), nextVersion: null, reason: REPLACED, actor });
+        Object.assign(fields, { party_snapshot: null, fx_rate: null, shipment_details_snapshot: null });
+      }
     }
     // New charges, new figures: the reason given for the old ones goes with them.
     if (Array.isArray(lines) && before.loss_reason) fields.loss_reason = null;
@@ -448,8 +456,49 @@ async function ensureRequest(client, row, actor = {}) {
   return repo.update(client, row.quotation_id, { quote_request_id: made.quote_request_id, lead_id: row.lead_id || leadId });
 }
 
+/** Our signature on it: the last approver's (QUO-7). A company that signs
+ *  nothing in the app is neither asked nor held up. */
+const signature = paperSignature({ docType: "QUOTATION", prefix: "quotation", reason: "APPROVED" });
+
 /**
- * The quotation becomes SENT: numbered, captured, the request moved to Quoted,
+ * What the paper says from now on, whatever the records say later: its number,
+ * the last day of its offer, whom it is for, the rate of its invoice and the
+ * shipment it prices. Settled when it is APPROVED (QUO-7), because our signature
+ * covers all of it; its number stays with it when it is changed and approved
+ * again. One approved before 27/12/2026 is settled when it is sent.
+ */
+async function settle(client, before, { entityId = null } = {}) {
+  const fields = {
+    valid_until: rules.lapsesOn(before.valid_until),
+    ...(await quotationDoc.asSent(client, before)), ...(await inFrancs.fixRate(client, before)),
+  };
+  if (!before.doc_number) {
+    const eid = entityId || before.entity_id;
+    if (!eid) throw new AppError("ENTITY_REQUIRED", "Say which of your companies this quotation is from. Its number depends on it.", 422);
+    const { number } = await numbering.allocate(client, { moduleKey: events.MODULE, entityId: eid, date: null });
+    fields.doc_number = number;
+    if (!before.entity_id) fields.entity_id = eid;
+  }
+  const row = await repo.update(client, before.quotation_id, fields);
+  // The shipment it prices, as it stands today (BIL-14).
+  await shipmentDetails.snapshotOnto(client, { table: "quotation", id: row.quotation_id, source: () => quotationDoc.shipmentSource(client, row) });
+  return row;
+}
+
+/** An approved draft on its way out: signed for us, and still inside its validity. */
+async function assertReadyToSend(client, before) {
+  if (!rules.isSettled(before)) return;
+  if (await signature.awaited(client, before.quotation_id)) {
+    throw new AppError("QUOTATION_NOT_SIGNED_BY_US", "We have not signed this quotation yet. Sign it first, then send it to the client.", 422);
+  }
+  // Never extended behind the signature: the client would read another date than the one approved.
+  if (rules.isoDay(before.valid_until) < rules.isoDay(new Date())) {
+    throw new AppError("QUOTATION_LAPSED", "This quotation passed its last valid day before it was sent. Change Valid Until, then send it for approval again.", 422);
+  }
+}
+
+/**
+ * The quotation becomes SENT: captured, the request moved to Quoted,
  * and the version it revises retired. Shared by
  * the plain transition and by Send (quotation.send.js), so a quotation sent
  * either way is the same quotation. Runs inside the caller's transaction.
@@ -457,28 +506,16 @@ async function ensureRequest(client, row, actor = {}) {
 async function issue(client, { before, entityId = null, actor = {} }) {
   assertParty(before);
   // Sent again, it is the offer the client already holds.
-  if (before.status === "DRAFT") await checkedLines(client, await repo.listLines(client, before.quotation_id), { currency: before.currency });
+  if (before.status === "DRAFT") {
+    await assertReadyToSend(client, before);
+    await checkedLines(client, await repo.listLines(client, before.quotation_id), { currency: before.currency });
+    if (!rules.isSettled(before)) await settle(client, before, { entityId });
+  }
   // sent_by is a plain uuid, resolved like every actor write (DATA 2.4): a
   // sandbox send by a live-only user stores nobody rather than a dangling id.
-  const fields = {
+  let row = await repo.update(client, before.quotation_id, {
     status: "SENT", sent_at: new Date(), sent_by: await resolveActorId(client, actor.user_id),
-    valid_until: rules.lapsesOn(before.valid_until),
-    ...(await quotationDoc.asSent(client, before)), ...(await inFrancs.fixRate(client, before)),
-  };
-  if (!before.doc_number) {
-    const eid = entityId || before.entity_id;
-    if (!eid) throw new AppError("ENTITY_REQUIRED", "entity_id required to number the quotation", 422);
-    const { number } = await numbering.allocate(client, { moduleKey: events.MODULE, entityId: eid, date: null });
-    fields.doc_number = number;
-    if (!before.entity_id) fields.entity_id = eid;
-  }
-  let row = await repo.update(client, before.quotation_id, fields);
-  // The shipment it prices, as it stands today: what the client is sent goes on
-  // saying it, whatever the file or the request says later (BIL-14).
-  if (before.status === "DRAFT") {
-    const sent = row;
-    await shipmentDetails.snapshotOnto(client, { table: "quotation", id: sent.quotation_id, source: () => quotationDoc.shipmentSource(client, sent) });
-  }
+  });
   row = await ensureRequest(client, row, actor);
   await documents.capture(client, { entityRef: ref(row.quotation_id), docType: "QUOTATION", status: "VERIFIED" });
   // Sending a quotation moves the request it answers to Quoted, never
@@ -502,7 +539,7 @@ async function issue(client, { before, entityId = null, actor = {} }) {
     if (old[0]) {
       // The version before may carry signatures, or be out for one: they show as replaced.
       await require("../../vault/document_signature/signed_paper.service").end(client, {
-        entityRef: ref(row.supersedes_id), nextRef: ref(row.quotation_id), reason: "A new version was sent.", actor,
+        entityRef: ref(row.supersedes_id), nextRef: ref(row.quotation_id), nextVersion: row.version || null, reason: "A new version was sent.", actor,
       });
       await audit(client, { actorUserId: actor.user_id || null, action: events.SHARE_REVOKED, moduleKey: events.MODULE, entityRef: ref(row.supersedes_id), after: { superseded_by: row.quotation_id, status: old[0].status } });
     }
@@ -558,11 +595,18 @@ function assertStillOpen(locked, before) {
 const ANSWERED_VIA = ["PORTAL", "LINK", "STAFF"];
 const viaOf = (via) => (ANSWERED_VIA.includes(via) ? via : "STAFF");
 
-async function accept(client, { id, convert: convertNow = false, actor = {}, by = null, via = "STAFF" }) {
-  const before = await repo.get(client, id);
-  if (!before) throw new AppError("NOT_FOUND", "Quotation not found", 404);
-  assertTransition(before.status, "ACCEPTED");
-  if (before.superseded_at) throw new AppError("QUOTATION_SUPERSEDED", "A newer version of this quotation has been sent", 409);
+/** The quotation, when it can still be accepted: sent, and not replaced by a newer version. */
+async function acceptable(client, id) {
+  const row = await repo.get(client, id);
+  if (!row) throw new AppError("NOT_FOUND", "Quotation not found", 404);
+  assertTransition(row.status, "ACCEPTED");
+  if (row.superseded_at) throw new AppError("QUOTATION_SUPERSEDED", "A newer version of this quotation has been sent", 409);
+  return row;
+}
+
+/** `proof` is what a person recorded it with (quotation.acceptance.js); online, the client's own act is the proof. */
+async function accept(client, { id, convert: convertNow = false, actor = {}, by = null, via = "STAFF", proof = null }) {
+  const before = await acceptable(client, id);
   const accepted = await atomically(client, async () => {
     // Locked and read again: two answers at once (a double click, a retried
     // request, the link and the portal together) make ONE acceptance and one
@@ -575,7 +619,12 @@ async function accept(client, { id, convert: convertNow = false, actor = {}, by 
       status: "ACCEPTED", answered_at: new Date(), answered_via: viaOf(via),
       answered_by_name: by && by.name ? String(by.name).slice(0, 200) : null,
       answered_by_email: by && by.email ? String(by.email).slice(0, 320) : null,
+      ...(proof ? {
+        acceptance_how: proof.how, acceptance_document_id: proof.documentId,
+        acceptance_order_number: proof.orderNumber || null, acceptance_email: proof.email ? JSON.stringify(proof.email) : null,
+      } : {}),
     });
+    if (proof) await repo.proofsToFile(client, [id]);
     // The client and who at the client ride in the payload: an acceptance made
     // in the portal reaches the client's "who is told" list (notify-client-team).
     await emitEvent(client, {
@@ -583,7 +632,7 @@ async function accept(client, { id, convert: convertNow = false, actor = {}, by 
       actorUserId: actor.user_id || null,
       payload: { client_id: before.client_id || null, lead_id: linked.lead_id || null, quote_request_id: linked.quote_request_id || null, doc_number: before.doc_number || null, total_ttc: Number(before.total_ttc) || 0, currency: before.currency, via: viaOf(via), ...(by ? { by } : {}) },
     });
-    await audit(client, { actorUserId: actor.user_id || null, action: events.ACCEPTED, moduleKey: events.MODULE, entityRef: ref(id), after: { via, by } });
+    await audit(client, { actorUserId: actor.user_id || null, action: events.ACCEPTED, moduleKey: events.MODULE, entityRef: ref(id), after: { via, by, ...(proof ? { how: proof.how, document_id: proof.documentId, order_number: proof.orderNumber || null } : {}) } });
     return { quotation: await get(client, id), invoice_id: null };
   });
   if (!convertNow) return accepted;
@@ -640,7 +689,7 @@ async function convertToInvoice(client, quotation, actor = {}) {
   // The core, not `createDraft`: that one ends the transaction it is called in,
   // which left an invoice behind when anything after it failed.
   const inv = await finalInvoice.createDraftCore(client, {
-    entityId: quotation.entity_id, clientId: quotation.client_id, dossierId: quotation.dossier_id, quotationId: quotation.quotation_id, lines: econLines, actor,
+    entityId: quotation.entity_id, clientId: quotation.client_id, dossierId: quotation.dossier_id, quotationId: quotation.quotation_id, lines: econLines, asAccepted: true, actor,
   });
   // G2: and in the order the client accepted them.
   if (quotation.family_order) {
@@ -1004,6 +1053,8 @@ const fileOf = (client, { quoteRequestId, quotationId = null }) => repo.fileOfRe
 async function attachToFile(client, { quoteRequestId, dossierId }) {
   if (!quoteRequestId || !dossierId) return [];
   const moved = await repo.attachAccepted(client, { quoteRequestId, dossierId });
+  // What proves they accepted is a document of the file it opened (QUO-8).
+  if (moved.length) await repo.proofsToFile(client, moved);
   for (const id of moved) {
     await audit(client, {
       actorUserId: null, action: "quotation.updated", moduleKey: events.MODULE, entityRef: ref(id),
@@ -1052,6 +1103,12 @@ async function get(client, id) {
   q.lead_name = lead ? lead.company_name || null : null;
   q.views = views;
   q.open_revision_id = revision;
+  // Who signed it for us, and for the client when they did it online (QUO-7).
+  const signed = await signature.read(client, id);
+  q.our_signature = signed.ours;
+  q.client_signature = signed.theirs;
+  // It cannot leave before we have signed it (assertReadyToSend).
+  q.awaits_our_signature = rules.isSettled(raw) && !signed.ours && (await signature.used(client));
   q.languages = rules.languagesOf(q);
   // A draft opens in English (ENG-05); the editor says when the client writes
   // in the other language, one click from switching it.
@@ -1145,6 +1202,9 @@ async function submitForApproval(client, { id, lossReason = null, actor = {} }) 
   const reasonsOwed = (await vatOn(client, lines, { entityId: before.entity_id })).reasonsOwed(lines);
   if (reasonsOwed.length) throw reasonRequired(reasonsOwed);
   const reason = lossReasonFor(before, lines, { reason: lossReason, decimals: await decimalsOf(client, before.currency) });
+  // Approving it fixes the rate of its invoice. A currency with none is said to
+  // the person who can choose another, not to the approver.
+  await inFrancs.fixRate(client, before);
   const executor = require("../../../services/workflow/executor");
   await atomically(client, async () => {
     // A draft last saved before a line kept its amount may hold cents its
@@ -1155,8 +1215,9 @@ async function submitForApproval(client, { id, lossReason = null, actor = {} }) 
       eventTypeKey: APPROVAL_EVENT, entityRef: ref(id), amountXaf: await approvalAmount(client, before), actorUserId: actor.user_id || null,
     });
     // No chain applies (retired, or none above this amount): approved as it stands.
+    // Nobody decided, so nobody signed: it asks for our signature next.
     if (started && started.autoApproved && !started.alreadyPending) {
-      await repo.update(client, id, { approval_state: "APPROVED", approval_decided_at: new Date() });
+      await settle(client, await repo.update(client, id, { approval_state: "APPROVED", approval_decided_at: new Date() }));
     }
     await audit(client, {
       actorUserId: actor.user_id || null, action: "quotation.submitted", moduleKey: events.MODULE, entityRef: ref(id),
@@ -1179,13 +1240,16 @@ async function withdrawApproval(client, { id, actor = {} }) {
   return get(client, id);
 }
 
-/** The chain cleared: the draft may now be sent. */
-async function approvedByChain(client, { id, actor = {} }) {
+/** The chain cleared: the draft has its number and our signature, and may now be
+ *  sent. `signing` is what the last approver confirmed (paper-signature.js). */
+async function approvedByChain(client, { id, actor = {}, signing = null }) {
   const row = await repo.get(client, id);
   if (!row || row.status !== "DRAFT") return null;
   const out = await repo.update(client, id, { approval_state: "APPROVED", approval_note: null, approval_decided_at: new Date() });
   await audit(client, { actorUserId: actor.user_id || null, action: "quotation.approved", moduleKey: events.MODULE, entityRef: ref(id), after: { approval_state: "APPROVED" } });
-  return out;
+  const settled = await settle(client, out);
+  const signed = Boolean(signing) && (await signature.seal(client, { id, entityId: settled.entity_id, actor, settled: signing.settled, marks: signing.marks }));
+  return { ...settled, signed };
 }
 
 /** The chain refused: back to Sales with the approver's reason (owner, Q10). */
@@ -1203,7 +1267,8 @@ async function rejectedByChain(client, { id, actor = {} }) {
 }
 
 const onApproved = require("../../../services/workflow/on-approved");
-onApproved.register("quotation", (client, { id, actor }) => approvedByChain(client, { id, actor: actor || {} }), { atomic: true });
+onApproved.register("quotation", (client, { id, actor, signing }) => approvedByChain(client, { id, actor: actor || {}, signing }), { atomic: true });
+onApproved.registerLast("quotation", (client, { id, actor, proof }) => signature.confirm(client, { id, actor: actor || {}, proof }));
 onApproved.registerReject("quotation", (client, { id, actor }) => rejectedByChain(client, { id, actor: actor || {} }));
 
 /** Decline recorded by staff (§3.4 "Decline with a reason"): the reason from the same list the link offers. */
@@ -1221,8 +1286,8 @@ async function declineReasons(client) {
 }
 
 module.exports = {
-  createDraft, updateDraft, transition, accept, convert, decline, declineByStaff, declineReasons, fromCostingPreview, createFromCosting, get, list, listPage,
+  createDraft, updateDraft, transition, acceptable, accept, convert, decline, declineByStaff, declineReasons, fromCostingPreview, createFromCosting, get, list, listPage,
   targetMargin, readSettings, saveSettings, readTerms, saveTerms, replaceLines, writeLines, resolveQuoteRequest, issue, ensureRequest, strip, requestFull,
   submitForApproval, withdrawApproval, approvedByChain, rejectedByChain, APPROVAL_EVENT,
-  adoptClient, fileOf, attachToFile,
+  adoptClient, fileOf, attachToFile, signature,
 };

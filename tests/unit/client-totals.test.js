@@ -26,18 +26,18 @@ const rows = (lines, over = {}) => {
 describe("the rows above the grand total", () => {
   test("our services, their VAT, and what we paid for the client", () => {
     expect(rows([line(100000, 19.25), paid(40000), line(60000, 19.25)])).toEqual([
-      ["Services, taxed", 160000], ["VAT 19.25%", 30800], ["Paid on your behalf, no VAT", 40000],
+      ["Services, taxed", 160000], ["VAT 19.25%", 30800], ["Disbursement", 40000],
     ]);
   });
 
   test("services with and without VAT stand apart, with or without charges passed on", () => {
     expect(rows([line(100000, 19.25), line(50000, 0), line(1000, null)])).toEqual([["Services, taxed", 100000], ["Services, no VAT", 51000], ["VAT 19.25%", 19250]]);
-    expect(rows([line(50000, 0), paid(40000)])).toEqual([["Services, no VAT", 50000], ["VAT 0%", 0], ["Paid on your behalf, no VAT", 40000]]);
+    expect(rows([line(50000, 0), paid(40000)])).toEqual([["Services, no VAT", 50000], ["VAT 0%", 0], ["Disbursement", 40000]]);
   });
 
   test("two rates of VAT each name what they are charged on", () => {
     expect(rows([line(100000, 19.25), line(50000, 10), paid(7)])).toEqual([
-      ["Services, taxed at 19.25%", 100000], ["Services, taxed at 10%", 50000], ["VAT 19.25%", 19250], ["VAT 10%", 5000], ["Paid on your behalf, no VAT", 7],
+      ["Services, taxed at 19.25%", 100000], ["Services, taxed at 10%", 50000], ["VAT 19.25%", 19250], ["VAT 10%", 5000], ["Disbursement", 7],
     ]);
   });
 
@@ -55,7 +55,7 @@ describe("the rows above the grand total", () => {
   test("a paper that knows its totals and not each line's rate says no more than it knows", () => {
     const plain = [{ label: "Fee", amount: 100000 }, { label: "Duty", amount: 40000, is_disbursement: true }];
     expect(madeOf({ lines: plain, services: 100000, passedOn: 40000, vatTotal: 19250, decimals: 0 }).map((r) => [r.label.en, r.amount])).toEqual([
-      ["Services", 100000], ["VAT", 19250], ["Paid on your behalf, no VAT", 40000],
+      ["Services", 100000], ["VAT", 19250], ["Disbursement", 40000],
     ]);
   });
 });

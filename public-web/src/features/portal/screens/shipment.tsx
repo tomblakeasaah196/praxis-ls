@@ -14,6 +14,7 @@ import {
   portalShipment,
   portalTickets,
   portalDocumentDownload,
+  portalStageDocument,
   type Milestone,
   type ShipmentDetail,
   type PortalDocument,
@@ -183,7 +184,7 @@ export function ShipmentPage() {
           {d.milestones.length ? (
             <ol className="pt-timeline">
               {d.milestones.map((m, i) => (
-                <Step key={`${m.code}-${i}`} m={m} state={states[i]} onAsk={() => setAsk({ step: m })} />
+                <Step key={`${m.code}-${i}`} dossierId={s.dossier_id} m={m} state={states[i]} onAsk={() => setAsk({ step: m })} />
               ))}
             </ol>
           ) : (
@@ -284,7 +285,7 @@ function ActionTile({ icon, label, onClick, primary }: { icon: React.ReactNode; 
   );
 }
 
-function Step({ m, state, onAsk }: { m: Milestone; state: StepState; onAsk: () => void }) {
+function Step({ dossierId, m, state, onAsk }: { dossierId: string; m: Milestone; state: StepState; onAsk: () => void }) {
   const { t } = useTranslation();
   // No date is made up: the delivery one is promised, or still to be confirmed.
   const toCome = m.promised_on
@@ -307,11 +308,50 @@ function Step({ m, state, onAsk }: { m: Milestone; state: StepState; onAsk: () =
         {state === "blocked" ? <p className="mt-0.5 text-xs font-semibold text-[rgb(var(--warn))]">{t("portal.ship.onHold")}</p> : null}
         {when ? <p className="mt-0.5 text-xs text-muted-foreground">{when}</p> : null}
         {m.progress_note ? <p className="mt-1 whitespace-pre-line break-words text-sm text-foreground">{m.progress_note}</p> : null}
+        {m.document && m.milestone_instance_id ? <StepDocument dossierId={dossierId} stageId={m.milestone_instance_id} doc={m.document} /> : null}
       </div>
       <button type="button" className="pt-icon-btn -mr-2 -mt-1.5 text-muted-foreground" aria-label={t("portal.ask.aboutThis", { step: m.label })} onClick={onAsk}>
         <ChatIcon size={18} />
       </button>
     </li>
+  );
+}
+
+/** The document the team put on this step for the client: its name opens it, the arrow saves it. */
+function StepDocument({ dossierId, stageId, doc }: { dossierId: string; stageId: string; doc: NonNullable<Milestone["document"]> }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const [busy, setBusy] = React.useState(false);
+  const file = doc.original_name || t("portal.docs.document");
+  const name = doc.name_en || doc.name_fr ? docTypeName({ name_en: doc.name_en || null, name_fr: doc.name_fr || null, code: null }) : file;
+  async function get(save: boolean) {
+    setBusy(true);
+    try {
+      await portalStageDocument(dossierId, stageId, file, save);
+    } catch (e) {
+      toast(errorText(e), "bad");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="mt-0.5 flex items-center gap-1">
+      <button
+        type="button"
+        className="flex min-h-[44px] min-w-0 items-center gap-1.5 text-left text-sm font-semibold text-foreground underline underline-offset-2"
+        aria-label={t("portal.docs.open", { name })}
+        onClick={() => void get(false)}
+        disabled={busy}
+      >
+        <DocIcon size={16} />
+        <span className="truncate">{name}</span>
+      </button>
+      <button type="button" className="pt-icon-btn shrink-0 text-muted-foreground" aria-label={t("portal.chat.download", { name })} onClick={() => void get(true)} disabled={busy}>
+        <Busy busy={busy}>
+          <DownloadIcon size={18} />
+        </Busy>
+      </button>
+    </div>
   );
 }
 

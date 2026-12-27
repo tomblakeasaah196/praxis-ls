@@ -118,6 +118,7 @@ router.get("/client/invoice/:invoiceId/documents/:docId", portalAuth("CLIENT"), 
 router.get("/client/home", portalAuth("CLIENT"), pc.home);
 router.get("/client/shipments", portalAuth("CLIENT"), OPS, pc.shipments);
 router.get("/client/shipments/:id", portalAuth("CLIENT"), OPS, pc.shipment);
+router.get("/client/shipments/:id/stages/:stageId/document", portalAuth("CLIENT"), OPS, pc.stageDocument);
 // What we are waiting for from the client — documents and answers. Uploads
 // are MULTIPART (`singleFile` before the validator: multer fills req.body).
 router.get("/client/requests", portalAuth("CLIENT"), OPS, pc.requests);

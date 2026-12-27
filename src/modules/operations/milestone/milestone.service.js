@@ -526,6 +526,19 @@ async function documentOnFile(client, dossierId, docId) {
 }
 
 /**
+ * Whether the client may open the stage's document (15971). Only where somebody said
+ * so, and never on a stage the client does not see. Nothing said, the document it
+ * already had stays as it was, and a new one stays with the team.
+ */
+function shownToClient(stage, asked, docId = stage.evidence_vault_id) {
+  if (asked === undefined) return !!stage.document_shown_to_client && stage.evidence_vault_id === docId;
+  if (asked && !stage.is_client_visible) {
+    throw new AppError("STAGE_NOT_SHOWN", "The client does not see this stage, so its document cannot be shown to them.", 422, { show_to_client: ["not allowed"] });
+  }
+  return asked === true;
+}
+
+/**
  * What a milestone is completed with: its document, or why it has none (15758).
  *
  * The document somebody chose, whatever its type; else the one already on the
@@ -586,7 +599,7 @@ async function startNext(client, { dossierId, instanceId, actor }) {
  * @param fromEvent the work was proved by another record (a transit order
  *   lodged, a delivery note signed, the file itself closed), not said by a person
  */
-async function advance(client, { instanceId, to, evidenceVaultId = null, missingReason = null, causeReasonCode = null, causeNote = null, startNextId = null, fromEvent = false, actor = {} }) {
+async function advance(client, { instanceId, to, evidenceVaultId = null, missingReason = null, showToClient, causeReasonCode = null, causeNote = null, startNextId = null, fromEvent = false, actor = {} }) {
   return atomically(client, async () => {
     const inst = await openStage(client, instanceId);
     if (!canAdvance(inst.status, to)) throw new AppError("BAD_TRANSITION", `This milestone cannot go from "${codeWords(inst.status)}" to "${codeWords(to)}"`, 422);
@@ -599,6 +612,7 @@ async function advance(client, { instanceId, to, evidenceVaultId = null, missing
     if (to === "IN_PROGRESS" && !inst.actual_start) fields.actual_start = new Date().toISOString();
     if (to === "DONE") {
       Object.assign(fields, await proofOf(client, inst, { evidenceVaultId, missingReason, fromEvent }));
+      if (fields.evidence_vault_id) fields.document_shown_to_client = shownToClient(inst, showToClient, fields.evidence_vault_id);
       const completedAt = new Date();
       fields.completed_at = completedAt.toISOString();
       // completed_by is REFERENCES app_user(user_id) in the schema being written
@@ -626,6 +640,7 @@ async function advance(client, { instanceId, to, evidenceVaultId = null, missing
       if (causeNote) fields.cause_note = causeNote;
     } else if (evidenceVaultId) {
       fields.evidence_vault_id = (await documentOnFile(client, inst.dossier_id, evidenceVaultId)).doc_id;
+      fields.document_shown_to_client = shownToClient(inst, showToClient, fields.evidence_vault_id);
     }
 
     const row = await repo.updateInstance(client, instanceId, fields);
@@ -670,17 +685,36 @@ async function completeWithFile(client, { dossierId, actor = {} }) {
  * Allowed on a closed file too: a late paper is exactly what the closing record
  * says is missing, and refusing it would leave the file wrong for good.
  */
-async function addDocument(client, { instanceId, evidenceVaultId, actor = {} }) {
+async function addDocument(client, { instanceId, evidenceVaultId, showToClient, actor = {} }) {
   return atomically(client, async () => {
     const before = await repo.getInstance(client, instanceId);
     if (!before) throw new AppError("NOT_FOUND", "Milestone not found", 404);
     const doc = await documentOnFile(client, before.dossier_id, evidenceVaultId);
-    const row = await repo.updateInstance(client, instanceId, { evidence_vault_id: doc.doc_id, evidence_missing_reason: null });
+    const row = await repo.updateInstance(client, instanceId, {
+      evidence_vault_id: doc.doc_id, evidence_missing_reason: null, document_shown_to_client: shownToClient(before, showToClient, doc.doc_id),
+    });
     await audit(client, {
       actorUserId: actor.user_id || null, action: events.DOCUMENT_ADDED, moduleKey: events.MODULE,
       entityRef: "milestone_instance:" + instanceId,
       before: { evidence_vault_id: before.evidence_vault_id || null, evidence_missing_reason: before.evidence_missing_reason || null },
-      after: { evidence_vault_id: doc.doc_id, document: doc.name || doc.type_code || null },
+      after: { evidence_vault_id: doc.doc_id, document: doc.name || doc.type_code || null, shown_to_client: row.document_shown_to_client },
+    });
+    return row;
+  });
+}
+
+/** Shows a milestone's document to the client, or takes it back. On a closed file too:
+ *  a document shown by mistake must not stay shown because the work is over. */
+async function showDocument(client, { instanceId, showToClient, actor = {} }) {
+  return atomically(client, async () => {
+    const before = await repo.getInstance(client, instanceId);
+    if (!before) throw new AppError("NOT_FOUND", "Milestone not found", 404);
+    if (!before.evidence_vault_id) throw new AppError("NO_DOCUMENT", "This milestone has no document to show. Add it first.", 422);
+    const row = await repo.updateInstance(client, instanceId, { document_shown_to_client: shownToClient(before, showToClient) });
+    await audit(client, {
+      actorUserId: actor.user_id || null, action: events.DOCUMENT_SHOWN, moduleKey: events.MODULE,
+      entityRef: "milestone_instance:" + instanceId,
+      before: { shown_to_client: !!before.document_shown_to_client }, after: { shown_to_client: row.document_shown_to_client },
     });
     return row;
   });
@@ -1296,7 +1330,7 @@ const alertRoles = (client) => repo.rolesWithPeople(client);
 
 module.exports = {
   alertRoles,
-  saveStages, instantiate, dropUnstartedChain, applyToOpenFiles, advance, completeWithFile, addDocument, reopen, addStage, saveNote, saveFreeDays, moveStage, editStage, takeStageOff, putStageBack, takenOff, recalculate, updatePublicDetails,
+  saveStages, instantiate, dropUnstartedChain, applyToOpenFiles, advance, completeWithFile, addDocument, showDocument, reopen, addStage, saveNote, saveFreeDays, moveStage, editStage, takeStageOff, putStageBack, takenOff, recalculate, updatePublicDetails,
   commitment, changeCommittedDate, moveCommitment,
   listTemplates, listByDossier, chain, listDocuments, listAssumptions, listSystemDefault, saveAssumptions, attribution, results,
   resolveTarget, resolveCalendar, resolvePolicy,

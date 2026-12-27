@@ -115,9 +115,12 @@ describe("money is formatted for a printed page, not for a locale library", () =
     expect(summary.money(1607900, "XAF")).not.toMatch(/[\u202F\u00A0]/);
   });
 
-  test("a whole number keeps no decimals; a fractional one keeps two", () => {
-    expect(summary.money(1200, "EUR")).toBe("1 200 EUR");
+  test("a currency with cents shows them on every amount, as the paper does; whole francs have none", () => {
+    expect(summary.money(1200, "EUR")).toBe("1 200.00 EUR");
     expect(summary.money(1200.5, "EUR")).toBe("1 200.50 EUR");
+    expect(summary.money(1200, "XAF")).toBe("1 200 XAF");
+    // A count has no currency.
+    expect(summary.money(1200, "")).toBe("1 200");
   });
 
   test("junk formats to an empty string, never to NaN on a legal page", () => {

@@ -19,3 +19,11 @@ export function useDeliveryProgress(dossierId: string) {
     [dossierId],
   );
 }
+
+/** The file's Delivery Summary: null while a container is left. */
+export function useDeliverySummary(dossierId: string) {
+  return useResource(
+    () => (dossierId ? api.deliverySummary(dossierId) : Promise.resolve(null)),
+    [dossierId],
+  );
+}

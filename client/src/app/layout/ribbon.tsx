@@ -30,7 +30,7 @@
  */
 import * as React from "react";
 import { useTranslation } from "react-i18next";
-import { Link, NavLink } from "react-router-dom";
+import { Link, NavLink, matchPath } from "react-router-dom";
 import { navT, sectionT, tv, tr } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { areaRoute, sectionRoute, type Area, type AreaSection } from "./areas";
@@ -52,51 +52,14 @@ import {
   DropdownLabel,
 } from "@/components/ui/dropdown-menu";
 import { Tooltip } from "@/components/ui/tooltip";
+import { ROOT_GAP, fitRow, upTo } from "./ribbon-fit";
 
-/**
- * Row B shows the destinations that FIT, and the "…" menu holds all of them.
- *
- * It used to reveal by COUNT per viewport tier (six items, then the seventh and
- * eighth at `lg`, the ninth at `xl`, the tenth at `2xl`), which assumed every
- * label was about as long as Finance's. Settings & Admin is not: eight labels
- * of 101 characters and a 25-character "Settings & Admin Overview" beside them.
- * At 1278px all eight showed and "Module Catalogue" drew on top of the
- * Overview link (lead check of #841, 10/12/2026). Measured in a browser, the
- * same count rule also ran Master Data, Finance and My Workspace into their
- * Overview link at 1024px, and never showed Finance's eleventh section at all.
- *
- * So the row measures. A ghost copy of the labels, invisible and out of the
- * layout, gives each one's width in the current font and density (bold, the
- * active weight, so the row never overruns when the current tab is far right);
- * the cluster's own width says how much room there is beside the area switcher
- * and the commands; the row shows as many as fit and hides the rest. Both are
- * watched with a ResizeObserver, so a window resize, a density change or a font
- * arriving late re-fits the row. The work is a few widths summed per resize.
- *
- * THE MENU IS THERE EXACTLY WHEN SOMETHING IS HIDDEN, and holds every item, so
- * no destination is reachable only at one width. e2e/layout.spec.ts holds both
- * in a real browser: the equivalence, and that no tab crosses the Overview link
- * at 1024, 1280 and 1440.
- */
-const ROOT_GAP = 4; // gap-1 between the switcher, the nav and the menu
-const NAV_GAP = 2; // gap-0.5 between two destinations
-
-/** How many of `count` items fit, given their widths, the room, and the menu's width. */
-export function fitCount(widths: number[], room: number, menu: number): number {
-  const count = widths.length;
-  if (!count || room <= 0) return count;
-  const sum = (n: number) => widths.slice(0, n).reduce((a, w) => a + w, 0) + NAV_GAP * Math.max(0, n - 1);
-  if (sum(count) <= room) return count;
-  let n = count - 1;
-  while (n > 0 && sum(n) + ROOT_GAP + menu > room) n -= 1;
-  return n;
-}
-
-function useRowFit(count: number) {
+/** Which of the `count` destinations the row has room for (`ribbon-fit.ts`), the one you are on (`active`) among them. */
+function useRowFit(count: number, active: number) {
   const rootRef = React.useRef<HTMLDivElement>(null);
   const switcherRef = React.useRef<HTMLDivElement>(null);
   const ghostRef = React.useRef<HTMLDivElement>(null);
-  const [fit, setFit] = React.useState(count);
+  const [fit, setFit] = React.useState(() => upTo(count));
 
   const refit = React.useCallback(() => {
     const root = rootRef.current;
@@ -104,13 +67,14 @@ function useRowFit(count: number) {
     if (!root || !ghost) return;
     const width = root.getBoundingClientRect().width;
     // Not laid out (a test renderer, a hidden row): offer everything.
-    if (!width) return setFit(count);
+    const show = (next: number[]) => setFit((was) => (was.join() === next.join() ? was : next));
+    if (!width) return show(upTo(count));
     const cells = Array.from(ghost.children) as HTMLElement[];
     const widths = cells.slice(0, count).map((c) => c.getBoundingClientRect().width);
     const menu = cells[count]?.getBoundingClientRect().width ?? 36;
     const switcher = switcherRef.current ? switcherRef.current.getBoundingClientRect().width + ROOT_GAP : 0;
-    setFit(fitCount(widths, width - switcher, menu));
-  }, [count]);
+    show(fitRow(widths, width - switcher, menu, active));
+  }, [count, active]);
 
   React.useLayoutEffect(() => {
     refit();
@@ -121,7 +85,7 @@ function useRowFit(count: number) {
     return () => ro.disconnect();
   }, [refit]);
 
-  return { rootRef, switcherRef, ghostRef, fit: Math.min(fit, count) };
+  return { rootRef, switcherRef, ghostRef, fit: fit.filter((i) => i < count) };
 }
 
 /** A drawing pin, filled when the ribbon is held open. */
@@ -148,9 +112,11 @@ function PinIcon({ pinned }: { pinned: boolean }) {
 function NavCluster({
   family,
   active,
+  pathname,
 }: {
   family: RibbonFamily;
   active?: RibbonArea;
+  pathname: string;
 }) {
   const { t } = useTranslation();
   const area = active ?? family.areas[0];
@@ -178,7 +144,7 @@ function NavCluster({
           to: sectionRoute(area.area, s),
         }));
 
-  return <NavRow family={family} area={area} asAreas={asAreas} items={items} />;
+  return <NavRow family={family} area={area} asAreas={asAreas} items={items} pathname={pathname} />;
 }
 
 function NavRow({
@@ -186,15 +152,23 @@ function NavRow({
   area,
   asAreas,
   items,
+  pathname,
 }: {
   family: RibbonFamily;
   area: RibbonArea;
   asAreas: boolean;
   items: { key: string; label: string; to: string; end?: boolean }[];
+  pathname: string;
 }) {
   const { t } = useTranslation();
-  const { rootRef, switcherRef, ghostRef, fit } = useRowFit(items.length);
-  const hidden = fit < items.length;
+  // The same rule as the link that lights up below; of two that match, the closer one.
+  const here = items.reduce(
+    (best, it, i) =>
+      matchPath({ path: it.to, end: it.end ?? false }, pathname) && (best < 0 || it.to.length > items[best].to.length) ? i : best,
+    -1,
+  );
+  const { rootRef, switcherRef, ghostRef, fit } = useRowFit(items.length, here);
+  const hidden = fit.length < items.length;
   const name = asAreas ? navT(t, family.label) : navT(t, area.area.label);
 
   return (
@@ -214,7 +188,7 @@ function NavRow({
             to={it.to}
             end={it.end}
             className={({ isActive }) =>
-              cn("ribbon-item", i >= fit && "hidden", isActive && "active")
+              cn("ribbon-item", !fit.includes(i) && "hidden", isActive && "active")
             }
           >
             {it.label}
@@ -501,7 +475,7 @@ export function Ribbon({ pathname }: { pathname: string }) {
               "absolute left-0 right-0 top-full border-b bg-card shadow-[var(--shadow-l)]",
           )}
         >
-          <NavCluster family={family} active={routeArea} />
+          <NavCluster family={family} active={routeArea} pathname={pathname} />
           <CommandCluster area={routeArea} pathname={pathname} />
         </div>
       )}

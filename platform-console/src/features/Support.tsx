@@ -259,8 +259,13 @@ function TicketModal({ ticket, onClose, onChanged }: { ticket: SupportTicket; on
         internal,
         attachment_ids: readyImgs.map((r) => r.result!.attachment_id),
       })
-      .then(async () => {
-        toast(internal ? "Internal note added" : "Reply sent. The organisation is being notified");
+      .then(async (sent) => {
+        // The reply is on the ticket either way; whether anybody heard of it is said here.
+        if (internal) toast("Internal note added");
+        else {
+          if (sent?.told?.length) toast(`Reply sent. Told: ${sent.told.join(", ")}`);
+          if (sent?.problem) toast(`The reply is on the ticket. ${sent.problem}`, "bad");
+        }
         setReplyBody("");
         setInternal(false);
         setReplyImgs([]);

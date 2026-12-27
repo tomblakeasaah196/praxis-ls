@@ -27,7 +27,7 @@
  */
 import i18n from "i18next";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes, useLocation } from "react-router-dom";
 
@@ -144,6 +144,11 @@ const renderSheet = (sheet: RouteFixture = SHEET) =>
   });
 
 describe("the costing worksheet", () => {
+  it("names its currency at the top, the base one too (COST-10)", async () => {
+    renderSheet();
+    expect(await screen.findByText("Currency XAF")).toBeInTheDocument();
+  });
+
   it("names the file from the response alone — a pasted link has only a uuid", async () => {
     renderSheet();
     expect(await screen.findByText("CST-2026-0043")).toBeInTheDocument();
@@ -322,6 +327,56 @@ describe("the costing worksheet", () => {
     expect(screen.getByText("+450,000 XAF (+45%)")).toBeInTheDocument();
     // The whole point is that it is SHORT: unchanged lines are counted.
     expect(screen.getByText(/12 lines unchanged/i)).toBeInTheDocument();
+  });
+});
+
+describe("the next version of an approved costing (15872)", () => {
+  const next = {
+    costing_version_id: "v-1", reason: "The gate-out moved", requested_at: "2026-12-26T10:00:00Z", requested_by: "Marie Atangana", total_ttc: 1_500_000,
+    added: [], removed: [], unchanged_count: 13, before_ht: 1_000_000, after_ht: 1_141_580, delta_ht: 141_580, delta_percent: 14.16, has_changes: true,
+    changed: [{ key: "di-dem|-", label: "Demurrage", qty: 1, unit_cost: 161_580, is_disbursement: true, amount: 161_580, was_amount: 20_000, delta: 141_580 }],
+  };
+  const waiting = (in_chain: boolean) => ({
+    ...SHEET, status: "APPROVED_LOCKED", next_version: next,
+    approval: { approval_task_id: "t-1", in_chain, role_name: null, user_name: null },
+  });
+
+  it("says the approved sheet stays in use, why it changes and what moves", async () => {
+    renderSheet(waiting(false));
+    expect(await screen.findByText("A new version of this costing is waiting for approval")).toBeVisible();
+    expect(screen.getByText("The costing below stays approved and in use until it is decided.")).toBeVisible();
+    expect(screen.getByText("The gate-out moved")).toBeVisible();
+    expect(screen.getByText(/Proposed by Marie Atangana/)).toBeVisible();
+    expect(screen.getByText("20,000 XAF → 161,580 XAF")).toBeVisible();
+    // It is still the approved costing, and it is not reopened under the decision.
+    expect(screen.getByText("Approved")).toBeVisible();
+    expect(screen.queryByRole("button", { name: /Request Unlock/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Approve the New Version" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Reject the New Version" })).toBeVisible();
+  });
+
+  it("asks why before it is refused, and says the approved one stays", async () => {
+    renderSheet(waiting(false));
+    fireEvent.click(await screen.findByRole("button", { name: "Reject the New Version" }));
+    const ask = await screen.findByRole("dialog");
+    expect(ask).toHaveTextContent("Reject the new version?");
+    expect(ask).toHaveTextContent("The approved costing stays as it is. Whoever proposed the version reads your reason.");
+    expect(within(ask).getByLabelText(/Reason/)).toBeInTheDocument();
+  });
+
+  it("keeps a refused one in the Trail, with its reason", async () => {
+    renderSheet({
+      ...SHEET, status: "APPROVED_LOCKED", approved_at: "2026-12-20T09:00:00Z", approved_by_name: "Awa Njoya",
+      versions_rejected: [{ at: "2026-12-26T11:00:00Z", by_name: "Diane Mbarga", reason: "Wait for the shipping line." }],
+    });
+    const trail = (await screen.findByText("Wait for the shipping line.")).closest("dl")!;
+    expect(within(trail).getAllByRole("term").map((e) => e.textContent)).toEqual(["Approved", "New Version Rejected"]);
+  });
+
+  it("is decided in Approvals when it is in a chain", async () => {
+    renderSheet(waiting(true));
+    expect(await screen.findByRole("link", { name: "Open in Approvals" })).toHaveAttribute("href", "/control/approvals?focus=t-1");
+    expect(screen.queryByRole("button", { name: "Approve the New Version" })).toBeNull();
   });
 });
 

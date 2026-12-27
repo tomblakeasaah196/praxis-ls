@@ -96,7 +96,7 @@ function claims(d, ccy, cfg) {
     return {
       label: `${l.justification_required ? "‡ " : ""}${l.label || ""}`,
       qty: has(l.qty) ? s.typedFigure(l.qty, 4, cfg) : "",
-      unit: has(l.unit) ? s.unitFigure(l.unit, cfg) : "",
+      unit: has(l.unit) ? s.unitFigure(l.unit, cfg, ccy) : "",
       vat: Number(l.tax) > 0 ? fig((amountOf(l) * Number(l.tax)) / 100) : "",
       claim: fig(has(l.claim) ? l.claim : amountOf(l)),
       // Below zero is the figure an approver must refuse, so it is printed as it is.

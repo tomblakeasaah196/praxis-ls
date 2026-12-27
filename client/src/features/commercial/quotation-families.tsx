@@ -78,7 +78,7 @@ function Row({ block, currency, wide, open, onToggle, price, prints, note, move,
   const fig = (v: unknown) => amount(v, currency);
   const count = block.rows.length;
   const many = count === 1 ? tr("1 line") : tv("{{count}} lines", { count });
-  const loss = f.margin < 0 ? "text-warn-ink" : "";
+  const loss = f.margin < 0 ? "text-warn" : "";
   const box = price(block, f);
   const toggle = (
     <button type="button" aria-expanded={open} aria-controls={open ? id : undefined} onClick={onToggle} className={cn("flex min-w-0 items-center gap-2 text-left", wide ? "min-h-9" : "min-h-11 flex-1")}>

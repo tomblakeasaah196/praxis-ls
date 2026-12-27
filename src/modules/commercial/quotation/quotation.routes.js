@@ -7,6 +7,7 @@ const { requireTransitionPermission } = require("../../../shared/http/transition
 // The maps below live in @praxis/shared so the screens offer exactly the buttons
 // these routes accept (rules/transition-actions.js).
 const { transitionActions } = require("@praxis/shared");
+const { singleFile } = require("../../../shared/http/upload.middleware");
 const controller = require("./quotation.controller");
 const validator = require("./quotation.validator");
 
@@ -55,6 +56,10 @@ const TRANSITION_ACTION = transitionActions.quotationTransition;
 
 router.post("/:id/transition", validator.transition, requireTransitionPermission(MODULE, TRANSITION_ACTION), controller.transition);
 router.post("/:id/accept", requirePermission(MODULE, "approve"), validator.accept, controller.accept);
+// What proves it (QUO-8): the emails that may hold the client's yes, and the
+// copy or the order they sent. Whoever records the acceptance adds its proof.
+router.get("/:id/acceptance-emails", requirePermission(MODULE, "approve"), controller.acceptanceEmails);
+router.post("/:id/acceptance-file", requirePermission(MODULE, "approve"), singleFile("file"), validator.acceptanceFile, controller.acceptanceFile);
 // Decline with a reason, recorded by staff: the grant the REJECTED step takes.
 router.post("/:id/decline", requirePermission(MODULE, TRANSITION_ACTION.REJECTED), validator.decline, controller.decline);
 // Send (§3.4) is sending your own quotation out: the grant the SENT step takes.
