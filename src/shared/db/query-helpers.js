@@ -205,17 +205,19 @@ function page(q = {}) {
 const TOTAL_COL = "COUNT(*) OVER() AS _total";
 
 /**
- * Split the window-function total off a paged result set.
+ * Split the window-function total off a paged result set. The shipment a paper
+ * keeps for its own page (0661) goes with it: no list shows it, and it is
+ * longer than everything else on the row.
  *
  * @param {Array<object>} rows rows from a SELECT that included {@link TOTAL_COL}
- * @returns {{rows: Array<object>, total: number}} rows without `_total`, plus the count
+ * @returns {{rows: Array<object>, total: number}} the rows without either, plus the count
  */
 function splitTotal(rows) {
   // No rows means no window-function output to read; the total is genuinely 0.
   if (!rows || rows.length === 0) return { rows: [], total: 0 };
   const total = Number(rows[0]._total) || 0;
   return {
-    rows: rows.map(({ _total, ...rest }) => rest),
+    rows: rows.map(({ _total, shipment_details_snapshot: _kept, ...rest }) => rest),
     total,
   };
 }

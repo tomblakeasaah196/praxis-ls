@@ -37,19 +37,15 @@
 
 const k = require("./kit");
 const s = require("./sheet");
-const incoterms = require("@praxis/shared/data/incoterms");
 const { clientLabel } = require("@praxis/shared").dictionarySibling;
 const { addressOnPaper } = require("./client-address");
 const { inWords, unitOf } = require("./priced-document");
+const { shipmentBlock } = require("./shipment-block");
 const { CLIENT, CLIENT_ADDRESS, CARRIER, BL } = require("./sample-records");
 const { addUp } = require("./vat-amounts");
 const { rowsReaching } = require("./printed-amounts");
 
 const { L, has, plain } = s;
-const ISO_DAY = /^\d{4}-\d{2}-\d{2}(?:T.*)?$/;
-/** The facts that are quantities: an English one has commas where the amounts of a paper have spaces. */
-const QUANTITIES = ["CARGO_WEIGHT", "CARGO_VOLUME", "CARGO_PACKAGES"];
-const grouped = (v, lang) => (lang === "en" ? String(v).replace(/(\d),(?=\d{3}(?!\d))/g, "$1\u00a0") : v);
 
 /** The line's description in the sheet's language (see header, point 1). */
 function lineName(l, lang) {
@@ -64,66 +60,6 @@ function lineName(l, lang) {
   const listed = i && (!saved || same(i.en) || same(i.fr)) && ((lang === "fr" ? i.fr || i.en : i.en || i.fr) || saved);
   const name = !listed ? saved : saved && clientLabel(saved) === saved ? clientLabel(listed) : listed;
   return [k.withBox(name, l.container, lang), l.item_code || ""];
-}
-
-/**
- * Where the goods are delivered, when the file says so: on one service it is a
- * second place under Destination, on another a field of its own. `display` is
- * the place in words; the stored value can be an id.
- */
-function deliveryPlace(sh) {
-  const fields = (sh.groups || []).flatMap((g) => g.fields || []);
-  const parts = Object.values(sh.facets || {}).flatMap((f) => f.parts || []);
-  const field = fields.find((f) => f.key === "place_delivery");
-  const part = parts.find((p) => p.key === "place_delivery");
-  return (field && field.display) || (part && part.value) || null;
-}
-
-/**
- * The shipment facts, ONCE each. The file's own columns (carrier, B/L, ports,
- * ETA, incoterm) and the service type's facets describe overlapping things,
- * and the first render printed both: Carrier and Transporteur, B/L and
- * Transport reference, ETA and Arrival (the second one in ISO). Each fact is
- * keyed by what it IS; the file's column wins, the facet fills the gaps.
- */
-function shipmentFacts(data, lang) {
-  const sh = data.shipment || {};
-  const facets = (lang === "fr" && sh.facets_fr) || sh.facets || {};
-  const order = sh.facet_order || Object.keys(facets);
-  const val = (v) => (has(v) ? (ISO_DAY.test(String(v)) ? k.dateFmt(String(v).slice(0, 10)) : String(v)) : null);
-  const facet = (role) => (facets[role] && has(facets[role].value) ? facets[role] : null);
-  const facetLabel = (role, fallback) => (facet(role) && facet(role).label) || fallback;
-  // The two ends in the service's own words: "Origin airport" on an air file,
-  // "Port of loading" on a sea one. An air sheet used to name two ports.
-  const end = (role, column, fallback) => {
-    const part = facet(role) && (facet(role).parts || [])[0];
-    const place = column || (facet(role) && facet(role).value);
-    return [role, part && part.label && (!column || part.value === column) ? part.label : facetLabel(role, fallback), place];
-  };
-  const origin = end("ORIGIN", data.pol, L("Origine", "Origin"));
-  const destination = end("DESTINATION", data.pod, L("Destination", "Destination"));
-  const delivery = deliveryPlace(sh);
-
-  // [role, label, value] — the file's column first, the facet as fallback.
-  const known = [
-    ["SERVICE", L("Prestation", "Service"), data.service ? k.t(data.service, lang) : null],
-    ["CARRIER", L("Transporteur", "Carrier"), data.carrier || (facet("CARRIER") && facet("CARRIER").value)],
-    ["TRANSPORT_REF", L("Connaissement / LTA", "B/L · AWB"), data.bl_mawb || (facet("TRANSPORT_REF") && facet("TRANSPORT_REF").value)],
-    ["CONVEYANCE", facetLabel("CONVEYANCE", L("Moyen de transport", "Vessel / voyage")), facet("CONVEYANCE") && facet("CONVEYANCE").value],
-    origin,
-    destination,
-    ["PLACE_DELIVERY", L("Livraison", "Delivered to"), delivery === origin[2] || delivery === destination[2] ? null : delivery],
-    ["ARRIVAL_DATE", L("ETA", "ETA"), data.eta || (facet("ARRIVAL_DATE") && facet("ARRIVAL_DATE").value)],
-    ["INCOTERM", L("Incoterm", "Incoterm"), (has(data.incoterm) && incoterms.label(data.incoterm, lang)) || (facet("INCOTERM") && facet("INCOTERM").value)],
-  ];
-  const taken = new Set(known.map((c) => c[0]));
-  const rest = order
-    .filter((role) => !taken.has(role) && facet(role))
-    .map((role) => [role, facets[role].label || role, QUANTITIES.includes(role) ? grouped(facets[role].value, lang) : facets[role].value]);
-
-  return known.concat(rest)
-    .map(([, label, v]) => [label, val(v)])
-    .filter((c) => c[1]);
 }
 
 /** The seal of whoever submitted the sheet: it names who prepared it. */
@@ -240,7 +176,6 @@ function build(data, cfg, entity, verify) {
   /** "of which …, 420 000", under the figure it is a part of. */
   const part = (known, label, values) => (Number(known) > 0 ? `${plain(label, lang)}${lang === "fr" ? " : " : ": "}${s.fig(figure(passedOn(values)))}` : null);
 
-  const facts = shipmentFacts(data, lang);
   const rate = has(data.exchange_rate) && Number(data.exchange_rate) !== 1 && ccy !== "XAF"
     ? `1 ${ccy} = ${s.typedFigure(data.exchange_rate, 8, cfg)} XAF` : null;
   const number = data.draft ? plain(L("Brouillon", "Draft"), lang) : data.number || "";
@@ -250,8 +185,7 @@ function build(data, cfg, entity, verify) {
     number,
     blocks: [
       header(data, lang, seals),
-      // Five across once there are enough facts to fill them: a sea file carries fifteen.
-      s.facts(facts, { label: L("Expédition", "Shipment"), cols: facts.length > 8 ? 5 : 4 }),
+      shipmentBlock(data, cfg),
       s.table([
         { key: "label", label: L("Désignation", "Description") },
         { key: "qty", label: L("Qté", "Qty"), num: true },
@@ -320,4 +254,4 @@ const sampleData = {
   remarks: "Carrier rate confirmed on 25/07, valid for 14 days.",
 };
 
-module.exports = { build, lineName, shipmentFacts, sampleData };
+module.exports = { build, lineName, sampleData };

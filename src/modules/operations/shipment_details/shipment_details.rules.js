@@ -64,11 +64,15 @@ const DEFAULT_COMBINE = { how: "FIRST" };
  * Movement first, then what is moving, then custody, then the paperwork, then
  * the non-movement services' own vocabulary. Roles a service type does not use
  * simply never appear.
+ *
+ * Every role a field may carry (0660, 0678, 0679) stands here: one that does not
+ * is composed and then shown nowhere, as the two door legs and the estimated
+ * delivery were.
  */
 const FACET_ORDER = [
   "TRANSPORT_REF", "CARRIER", "CONVEYANCE",
-  "ORIGIN", "ROUTE_VIA", "DESTINATION",
-  "DEPARTURE_DATE", "ARRIVAL_DATE",
+  "COLLECTION", "ORIGIN", "ROUTE_VIA", "DESTINATION", "FINAL_DELIVERY",
+  "DEPARTURE_DATE", "ARRIVAL_DATE", "DELIVERY_DATE",
   "CARGO_DESC", "CARGO_WEIGHT", "CARGO_VOLUME", "CARGO_PACKAGES", "CARGO_MARKS",
   "CUSTODY_LOCATION", "CUSTODY_STATUS", "CUSTODY_IN", "CUSTODY_OUT",
   "INCOTERM", "CUSTOMS_REGIME", "CUSTOMS_REF",
@@ -81,11 +85,14 @@ const FACET_LABEL = {
   TRANSPORT_REF: { en: "Transport Reference", fr: "Référence de transport" },
   CARRIER: { en: "Carrier", fr: "Transporteur" },
   CONVEYANCE: { en: "Conveyance", fr: "Moyen de transport" },
+  COLLECTION: { en: "Place of Collection", fr: "Lieu d'enlèvement" },
   ORIGIN: { en: "Origin", fr: "Origine" },
   ROUTE_VIA: { en: "Via", fr: "Via" },
   DESTINATION: { en: "Destination", fr: "Destination" },
+  FINAL_DELIVERY: { en: "Delivered To", fr: "Livraison" },
   DEPARTURE_DATE: { en: "Departure", fr: "Départ" },
   ARRIVAL_DATE: { en: "Arrival", fr: "Arrivée" },
+  DELIVERY_DATE: { en: "Estimated Delivery", fr: "Livraison estimée" },
   CARGO_DESC: { en: "Commodity", fr: "Marchandise" },
   CARGO_WEIGHT: { en: "Weight", fr: "Poids" },
   CARGO_VOLUME: { en: "Volume", fr: "Volume" },
@@ -106,6 +113,22 @@ const FACET_LABEL = {
 
 const isBlank = (v) =>
   v === null || v === undefined || (typeof v === "string" && v.trim() === "");
+
+const isSame = (a, b) => !isBlank(a) && !isBlank(b) && String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+
+/**
+ * Goods collected where the journey starts, or delivered where it ends, are not a
+ * place of their own: it is said once, on a screen as on a paper. `valueOf(role)`
+ * is what is said of a role.
+ */
+const ENDS = { COLLECTION: ["ORIGIN"], FINAL_DELIVERY: ["ORIGIN", "DESTINATION"] };
+const isAnEnd = (role, valueOf) => (ENDS[role] || []).some((end) => isSame(valueOf(end), valueOf(role)));
+
+/** The facts a screen shows as tiles, in their order. */
+function shownFacets(facets) {
+  const valueOf = (role) => facets[role] && facets[role].value;
+  return FACET_ORDER.filter((role) => facets[role] && !isAnEnd(role, valueOf));
+}
 
 /**
  * Is this the marks & numbers field? By column or by role, so a service whose
@@ -177,11 +200,22 @@ const offeredOptions = (field) => {
 const WEIGHT_UNIT = { KG: "kg", TON: "t", LB: "lb" };
 
 /**
+ * The name behind the id a carrier field holds, or null when nobody looked it up.
+ *
+ * By its own id (`resolved.carriers`, a Map): a corridor file asks for the
+ * shipping line AND the haulier, and with one name for the whole file the
+ * haulier read as the shipping line. `rate_provider_name` is for a caller that
+ * resolved this one value.
+ */
+const carrierName = (value, resolved = {}) =>
+  (resolved.carriers && resolved.carriers.get(String(value))) || resolved.rate_provider_name || null;
+
+/**
  * Turn a stored value into something printable, using the field's own
  * definition — a SELECT shows its label, not its code; a boolean shows Yes/No;
  * a reference shows the name the caller resolved for it.
  *
- * `resolved` carries lookups the repo did (currently rate_provider names): a
+ * `resolved` carries lookups the repo did (currently the carriers' names): a
  * pure function cannot query, and a projection that printed a raw uuid for the
  * carrier would be worse than useless on an invoice.
  */
@@ -210,7 +244,7 @@ function displayValue(field, value, { lang = "en", resolved = {} } = {}) {
       // The uuid is the truth; the name is what a human reads. Falling back to
       // the id rather than to null keeps a mis-seeded reference visible instead
       // of making the carrier silently vanish from every document.
-      return resolved.rate_provider_name || String(value);
+      return carrierName(value, resolved) || String(value);
     case "NUMBER":
     case "INTEGER": {
       const n = Number(value);
@@ -359,6 +393,17 @@ function completeness(fields, dossier, details) {
   };
 }
 
+/** What a set of facets calls one role: "Vessel / Voyage No", "MAWB / HAWB". */
+function nameOf(facets, role) {
+  const parts = facets && facets[role] && Array.isArray(facets[role].parts) ? facets[role].parts : [];
+  // Several fields behind one fact: each by its abbreviation, when its label gives one.
+  const short = (label) => {
+    const found = parts.length > 1 ? /\(([^()]+)\)\s*$/.exec(label) : null;
+    return found ? found[1] : label;
+  };
+  return parts.map((p) => p && p.label).filter(Boolean).map((l) => short(String(l))).join(" / ") || null;
+}
+
 /**
  * A frozen copy in the reader's language. The facts are the same; only their
  * names and the labels of a choice change. A copy frozen before the French rode
@@ -383,6 +428,7 @@ module.exports = {
   COMBINE,
   FACET_ORDER,
   FACET_LABEL,
+  nameOf,
   inLanguage,
   rawValue,
   displayValue,
@@ -391,9 +437,12 @@ module.exports = {
   WEIGHT_UNIT,
   toGroups,
   toFacets,
+  shownFacets,
   routeLabel,
   completeness,
   isBlank,
+  isSame,
+  isAnEnd,
   isMarksField,
   isSystemFilled,
   asDateString,

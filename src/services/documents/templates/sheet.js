@@ -68,6 +68,8 @@ const L = (fr, en) => ({ fr, en });
 const has = (v) => v !== null && v !== undefined && String(v).trim() !== "";
 const word = (label, lang) => (typeof label === "string" ? k.esc(label) : k.t(label, lang));
 const plain = (label, lang) => (typeof label === "string" ? label : (lang === "fr" ? label.fr ?? label.en : label.en ?? label.fr) || "");
+/** What stands under a name, on one line: an address, a tax number. "NIU M0123" never parts from its number. */
+const underName = (list) => (list || []).filter(has).map((said) => String(said).replace(/^(NIU|RCCM) /, "$1\u00a0")).join(" · ");
 const strip = (html) => String(html || "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]*>/g, "")
   .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&#39;/g, "'");
 
@@ -106,6 +108,8 @@ const flow = (widths, mm) => widths.reduce((at, w) => (at.used && at.used + w > 
  * address under a name). A cell with nothing to say is left out, and a block
  * with no cells is null. The last cell of each row runs to the edge, so no empty
  * box is ruled. `note` prints small under the last row, inside the frame.
+ * `widths` sets the cells in order in twelfths of the page, for a row that four
+ * equal columns would break in two.
  *
  * On a form the question stays when the answer is missing: `keep` prints the
  * cell empty. `write` is the height in millimetres it keeps to be filled in by
@@ -116,8 +120,10 @@ const flow = (widths, mm) => widths.reduce((at, w) => (at.used && at.used + w > 
  * `under` is a line of the document's own words closing the block (a contract's
  * "hereinafter referred to as the Employee"), at the size `pt` its text is set.
  */
-function facts(cells, { label = null, cols = 4, note = null, under = null } = {}) {
-  const list = (cells || []).filter((c) => Array.isArray(c) && (has(c[1]) || (c[2] && (c[2].keep || c[2].write || c[2].choices))));
+function facts(cells, { label = null, cols: equal = 4, widths = null, note = null, under = null } = {}) {
+  const cols = widths ? 12 : equal;
+  const set = widths ? (cells || []).map((c, i) => (Array.isArray(c) ? [c[0], c[1], { ...c[2], span: widths[i] }] : c)) : cells || [];
+  const list = set.filter((c) => Array.isArray(c) && (has(c[1]) || (c[2] && (c[2].keep || c[2].write || c[2].choices))));
   if (!list.length) return null;
   const rows = [];
   let row = [];
@@ -1068,6 +1074,6 @@ function print({ title, number: ref = "", docTitle = null, blocks, foot = {}, wo
 }
 
 module.exports = {
-  print, facts, table, summary, text, ticks, pair, sign, amountInWords, inCurrency, typedFigure, unitFigure, fig, colon, plain, has, L,
+  print, facts, table, summary, text, ticks, pair, sign, amountInWords, inCurrency, typedFigure, unitFigure, fig, colon, plain, underName, has, L,
   READABLE, LETTER, M, layOver, largest, pageWidthMm, STYLE,
 };

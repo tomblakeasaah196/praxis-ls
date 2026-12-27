@@ -18,7 +18,7 @@ const platformDb = require("../platform/db");
 const { chunkText, sha256 } = require("./chunker");
 const embeddings = require("./embeddings.service");
 const entityCards = require("./knowledge/entity-cards");
-const { guarded } = require("./knowledge/savepoint");
+const { guarded } = require("../../shared/db/savepoint");
 const { isVectorizationOn } = require("./memory-access");
 const { logger } = require("../../config/logger");
 

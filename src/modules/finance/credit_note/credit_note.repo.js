@@ -3,7 +3,7 @@
  * type='CREDIT_NOTE'; all SQL for this module lives here.
  */
 "use strict";
-const { insertOne, getById, page, updateOne } = require("../../../shared/db/query-helpers");
+const { insertOne, getById, page, updateOne, splitTotal } = require("../../../shared/db/query-helpers");
 const { invoiceDateSql, creditedSql } = require("../../../shared/finance/invoice-owed.sql");
 const { listLines } = require("../final_invoice/final_invoice.repo");
 
@@ -54,7 +54,7 @@ async function listCreditNotes(client, q = {}) {
   if (q.reverses_invoice_id) { params.push(q.reverses_invoice_id); wh.push("i.reverses_invoice_id = $" + params.length); }
   const { rows } = await client.query(
     NAMED + wh.map((w) => " AND " + w).join("") + " ORDER BY i.created_at DESC LIMIT $1 OFFSET $2", params);
-  return rows;
+  return splitTotal(rows).rows;
 }
 
 /** One credit note, named the same way. */

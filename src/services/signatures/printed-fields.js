@@ -35,8 +35,8 @@
 
 const crypto = require("crypto");
 
-/** A client's address and how the operations file names the shipment, on every client paper. */
-const CLIENT_PAPER = ["party_address", "file_ref", "subject", "transport_ref", "transport_ref_label"];
+/** A client's address and how the operations file names the shipment, on every client paper. `shipment` is the block that says which one it is. */
+const CLIENT_PAPER = ["party_address", "file_ref", "subject", "transport_ref", "transport_ref_label", "shipment"];
 /** The charge's names, headings and rate in the catalogue, beside each line. */
 const CATALOGUE = ["dictionary_label_en", "dictionary_label_fr", "container", "tax_rate",
   "client_heading_code", "client_heading_en", "client_heading_fr", "client_heading_sort"];
@@ -60,7 +60,7 @@ const PRINTED = new Map(Object.entries({
   QUOTATION: {
     card: ["party"],
     own: ["title", "version", "notes", "terms", "payment_terms_days", "family_billing", "family_order", { lines: ["is_disbursement"] }],
-    around: ["subject", "contact", "exchange", "client_headings", { lines: CATALOGUE }],
+    around: ["subject", "contact", "exchange", "shipment", "client_headings", { lines: CATALOGUE }],
     covered: {},
   },
 
@@ -78,7 +78,7 @@ const PRINTED = new Map(Object.entries({
     own: ["delivery_date", { lines: ["marks", "gross_weight_kg"] },
       { containers: ["container_no", "seal_no", "container_type", "qty", "gross_weight_kg", "redelivery_reason"] }],
     // The gate fills these in after we have signed: the note finishing its life.
-    around: ["issued_date", "status_words", "cancel_reason", "position", "containerised", "client_name", "delivery_address",
+    around: ["issued_date", "status_words", "cancel_reason", "position", "containerised", "client_name", "delivery_address", "shipment",
       "transport_ref", "transport_ref_label", "reservations", "received_by_name", "received_at", "issued_by_name"],
     covered: {},
   },

@@ -17,31 +17,34 @@
  * the same place, in both languages: "Vessel" by sea, "Flight No" by air,
  * "Truck plate" by road. Every document used to print "Vessel" and "Bill of
  * lading" whatever carried the goods.
+ *
+ * ── THE SHIPMENT BLOCK ─────────────────────────────────────────────────────
+ *
+ * `shipment` is the block every paper of a file gives its client (BIL-14; drawn
+ * by services/documents/templates/shipment-block.js), or null. Null too on a
+ * paper issued before it kept one: that paper says what it said when it was
+ * given, whatever the file says since.
  */
 "use strict";
 
 const { logger } = require("../../../config/logger");
+const { nameOf } = require("../shipment_details/shipment_details.rules");
 
-/** What a set of facets calls one role: "Vessel / Voyage No", "MAWB / HAWB". */
-function nameOf(facets, role) {
-  const parts = facets && facets[role] && Array.isArray(facets[role].parts) ? facets[role].parts : [];
-  // Several fields behind one fact: each by its abbreviation, when its label gives one.
-  const short = (label) => {
-    const found = parts.length > 1 ? /\(([^()]+)\)\s*$/.exec(label) : null;
-    return found ? found[1] : label;
-  };
-  return parts.map((p) => p && p.label).filter(Boolean).map((l) => short(String(l))).join(" / ") || null;
-}
-
-/** `{ value(role), label(role) }` over a projection already read. Both answer null for a fact the file does not hold. */
+/** `{ value(role), label(role), shipment }` over a projection already read. The first two answer null for a fact the file does not hold. */
 function reader(details) {
-  const en = (details && details.facets) || {};
-  const fr = (details && details.facets_fr) || {};
+  const { facets: en = null, facets_fr: fr = null, for_client: client = null } = details || {};
+  // A paper that bills keeps only what its client reads, as the list it prints.
+  const listed = (role) => (!en && client && client.facts ? client.facts.find((f) => f.role === role) : null);
   return {
-    value: (role) => (en[role] && en[role].value) || null,
+    shipment: client,
+    value(role) {
+      const fact = listed(role);
+      return (fact && fact.value.en) || (en && en[role] && en[role].value) || null;
+    },
     /** { fr, en }, or null: one language stands in for the other when only one is known. */
     label(role) {
-      const [e, f] = [nameOf(en, role), nameOf(fr, role)];
+      const fact = listed(role);
+      const [e, f] = fact ? [fact.label.en, fact.label.fr] : [nameOf(en || {}, role), nameOf(fr || {}, role)];
       return e || f ? { fr: f || e, en: e || f } : null;
     },
   };
@@ -49,17 +52,16 @@ function reader(details) {
 
 /**
  * The facts of one document. `snapshot` is what it froze at issue, `dossierId`
- * the file a draft reads live, `what` names it in the log.
+ * the file a draft reads live, `issued` that it is no longer one, `what` names
+ * it in the log.
  */
-async function forDocument(client, { snapshot = null, dossierId = null, what = "document" } = {}) {
+async function forDocument(client, { snapshot = null, dossierId = null, issued = false, what = "document" } = {}) {
   if (snapshot) return reader(snapshot);
   if (!dossierId) return reader(null);
   try {
     const shipmentDetails = require("../shipment_details/shipment_details.service");
-    // One after the other: a pooled connection runs one query at a time.
-    const live = await shipmentDetails.forDossier(client, dossierId);
-    const fr = await shipmentDetails.forDossier(client, dossierId, { lang: "fr" });
-    return reader({ ...live, facets_fr: fr.facets });
+    const live = reader(await shipmentDetails.forDossier(client, dossierId, { bothLanguages: true }));
+    return issued ? { ...live, shipment: null } : live;
   } catch (err) {
     // A draft whose service type lost its form must still PRINT, without the
     // shipment facts: a 500 here would lock the one screen the file is fixed

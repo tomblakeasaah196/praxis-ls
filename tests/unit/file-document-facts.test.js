@@ -57,15 +57,37 @@ describe("the facts of the file, with their own names", () => {
   });
 
   test("an issued paper prints what it froze; the file is not read", async () => {
-    const f = await facts.forDocument({}, { snapshot: SEA, dossierId: "d1" });
+    const f = await facts.forDocument({}, { snapshot: SEA, dossierId: "d1", issued: true });
     expect(f.value("CONVEYANCE")).toBe("Exemple Star / 128W");
     expect(shipment.forDossier).not.toHaveBeenCalled();
   });
 
-  test("a draft reads the file, in both languages", async () => {
-    shipment.forDossier.mockImplementation(async (_c, _id, { lang } = {}) => ({ facets: lang === "fr" ? SEA.facets_fr : SEA.facets }));
+  test("a draft reads the file once, in both languages", async () => {
+    shipment.forDossier.mockResolvedValue(SEA);
     const f = await facts.forDocument({}, { dossierId: "d1" });
     expect(f.label("CONVEYANCE")).toEqual({ en: "Vessel / Voyage No", fr: "Navire / Voyage" });
+    expect(shipment.forDossier.mock.calls).toEqual([[{}, "d1", { bothLanguages: true }]]);
+  });
+
+  test("the block a client reads: live on a draft, frozen on an issued paper, none on one issued before it kept any", async () => {
+    const FOR_CLIENT = {
+      service: { en: "Sea Freight Import", fr: "Fret maritime import" }, about: "SHIPMENT",
+      facts: [{ key: "pol", role: "ORIGIN", label: { en: "Port of Loading", fr: "Port de chargement" }, value: { en: "Antwerp", fr: "Anvers" } }],
+    };
+    shipment.forDossier.mockResolvedValue({ ...SEA, for_client: FOR_CLIENT });
+    expect((await facts.forDocument({}, { dossierId: "d1" })).shipment).toBe(FOR_CLIENT);
+    // The costing, transit order and delivery note freeze all of the file; the others only the client's part.
+    expect((await facts.forDocument({}, { snapshot: { ...SEA, for_client: FOR_CLIENT }, issued: true })).shipment).toBe(FOR_CLIENT);
+    const billed = await facts.forDocument({}, { snapshot: { for_client: FOR_CLIENT }, issued: true });
+    expect(billed.shipment).toBe(FOR_CLIENT);
+    // Its header still finds a fact by its role, in the list it kept.
+    expect([billed.value("ORIGIN"), billed.value("CONVEYANCE")]).toEqual(["Antwerp", null]);
+    expect([billed.label("ORIGIN"), billed.label("CONVEYANCE")]).toEqual([{ en: "Port of Loading", fr: "Port de chargement" }, null]);
+    // Issued before: no block, and its header still finds the transport document.
+    const before = await facts.forDocument({}, { dossierId: "d1", issued: true });
+    expect(before.shipment).toBeNull();
+    expect(before.value("TRANSPORT_REF")).toBe("EXLBL1");
+    expect((await facts.forDocument({}, { snapshot: SEA, issued: true })).shipment).toBeNull();
   });
 
   test("a draft whose service lost its form still prints, without the shipment", async () => {
@@ -73,6 +95,7 @@ describe("the facts of the file, with their own names", () => {
     const f = await facts.forDocument({}, { dossierId: "d1" });
     expect(f.value("CONVEYANCE")).toBeNull();
     expect(f.label("CONVEYANCE")).toBeNull();
+    expect(f.shipment).toBeNull();
   });
 });
 
