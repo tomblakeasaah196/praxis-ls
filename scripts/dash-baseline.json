@@ -98,7 +98,6 @@
   "migrations/seeds/9084_seed_website_service_profiles.sql": 10,
   "migrations/seeds/9086_seed_website_home_bands.sql": 4,
   "migrations/seeds/9088_backfill_website_service_copy.sql": 10,
-  "public-web/src/features/portal/portal-copy.ts": 36,
   "public-web/src/features/portal/screens/quotation.tsx": 1,
   "public-web/src/features/portal/screens/quotes.tsx": 1,
   "public-web/src/lib/careers-api.ts": 1,

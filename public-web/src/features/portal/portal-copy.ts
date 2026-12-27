@@ -153,7 +153,7 @@ export const en = {
       hello: "Use Windows Hello next time?",
       finger: "Use your fingerprint next time?",
     },
-    offerBody: "One touch to sign in — no code, no password.",
+    offerBody: "One touch to sign in. No code, no password.",
     turnOn: "Turn on",
     on: {
       face: "Face ID is on",
@@ -267,7 +267,7 @@ export const en = {
     team: "Your team",
     thisShipment: "This shipment",
     untag: "Not about this shipment",
-    retry: "Not sent — tap to retry",
+    retry: "Not sent, tap to retry",
     general: "General",
     generalHint: "Ask us anything",
     shipment: "Shipment",
@@ -387,7 +387,7 @@ export const en = {
     upload: "Upload",
     answer: "Answer",
     again: "Send again",
-    sent: "Sent — thank you",
+    sent: "Sent, thank you",
     replace: "Replace file",
     replaceTitle: "Send a better copy?",
     send: "Send document",
@@ -508,7 +508,7 @@ export const en = {
     which: "Invoices",
     amount: "Amount paid",
     oneCurrency: "Pick invoices in one currency.",
-    moreThanPicked: "More than the invoices picked — finance will allocate the rest.",
+    moreThanPicked: "More than the invoices picked. Finance will allocate the rest.",
     how: "Method",
     method: {
       BANK: "Bank transfer",
@@ -529,7 +529,7 @@ export const en = {
     chequeNo: "Cheque number (optional)",
     note: "Note (optional)",
     send: "Send proof",
-    sent: "Sent — finance will confirm it",
+    sent: "Sent, finance will confirm it",
   },
   quote: {
     request: "Request a quote",
@@ -654,7 +654,7 @@ export const en = {
     toSend: "To send",
     sent: "Sent",
     library: "Library",
-    nothingToSend: "Nothing to send — all done",
+    nothingToSend: "Nothing to send, all done",
     nothingSent: "Nothing sent yet",
     none: "No documents yet",
     search: "Search documents",
@@ -723,7 +723,7 @@ export const en = {
     title: "Notifications",
     thisDevice: "This device",
     state: {
-      on: "On — we’ll tell you here",
+      on: "On, we’ll tell you here",
       off: "Off",
       blocked: "Blocked for this site",
       unsupported: "Not available in this browser",
@@ -734,8 +734,8 @@ export const en = {
     turnedOn: "Notifications are on",
     turnedOff: "Notifications are off on this device",
     test: "Send a test",
-    testSent: "Test sent — check your notifications",
-    testNone: "No device answered — turn notifications off and on again",
+    testSent: "Test sent, check your notifications",
+    testNone: "No device answered. Turn notifications off and on again",
     email: "Email",
     push: "App",
     topic: {
@@ -752,11 +752,11 @@ export const en = {
     info1:
       "In the app, the moment something needs you: a reply, a document we need, a new invoice or proposal, a shipment moving.",
     info2:
-      "By email, a reply only if it is still unread ten minutes later — at most once an hour per conversation.",
+      "By email, a reply only if it is still unread ten minutes later, at most once an hour per conversation.",
     info3: "Shipment steps by email start off. Turn them on if you want them.",
     blockedTitle: "Notifications are blocked",
     blockedHow:
-      "They were refused for this site. Allow them in the browser’s site settings — the padlock next to the address — then come back here.",
+      "They were refused for this site. Allow them in the browser’s site settings (the padlock next to the address), then come back here.",
   },
   install: {
     title: "Install the app",
@@ -768,7 +768,7 @@ export const en = {
     ios1: "Tap the Share button in Safari.",
     ios2: "Choose “Add to Home Screen”.",
     ios3: "Open the portal from its new icon, then turn on notifications here.",
-    inAppTitle: "You are in {{app}}’s browser — it cannot install the portal",
+    inAppTitle: "You are in {{app}}’s browser, which cannot install the portal",
     inAppChrome: "Open in Chrome to install",
     inAppAndroidHint: "Sign in there, then add it to your home screen.",
     inAppIos1: "Tap ⋯ (or the share button) and choose Open in Safari.",
@@ -928,7 +928,7 @@ export const fr = {
       hello: "Utiliser Windows Hello la prochaine fois ?",
       finger: "Utiliser votre empreinte la prochaine fois ?",
     },
-    offerBody: "Un geste pour vous connecter — sans code ni mot de passe.",
+    offerBody: "Un geste pour vous connecter, sans code ni mot de passe.",
     turnOn: "Activer",
     on: {
       face: "Face ID est activé",
@@ -1043,7 +1043,7 @@ export const fr = {
     team: "Votre équipe",
     thisShipment: "Cette expédition",
     untag: "Sans lien avec cette expédition",
-    retry: "Non envoyé — touchez pour réessayer",
+    retry: "Non envoyé, touchez pour réessayer",
     general: "Général",
     generalHint: "Posez-nous vos questions",
     shipment: "Expédition",
@@ -1163,7 +1163,7 @@ export const fr = {
     upload: "Envoyer",
     answer: "Répondre",
     again: "Renvoyer",
-    sent: "Envoyé — merci",
+    sent: "Envoyé, merci",
     replace: "Remplacer le fichier",
     replaceTitle: "Envoyer une meilleure copie ?",
     send: "Envoyer le document",
@@ -1284,7 +1284,7 @@ export const fr = {
     which: "Factures",
     amount: "Montant payé",
     oneCurrency: "Choisissez des factures dans une seule devise.",
-    moreThanPicked: "Supérieur aux factures choisies — la comptabilité affectera le reste.",
+    moreThanPicked: "Supérieur aux factures choisies. La comptabilité affectera le reste.",
     how: "Moyen de paiement",
     method: {
       BANK: "Virement",
@@ -1305,7 +1305,7 @@ export const fr = {
     chequeNo: "Numéro du chèque (facultatif)",
     note: "Note (facultatif)",
     send: "Envoyer la preuve",
-    sent: "Envoyé — la comptabilité va le confirmer",
+    sent: "Envoyé, la comptabilité va le confirmer",
   },
   quote: {
     request: "Demander un devis",
@@ -1426,7 +1426,7 @@ export const fr = {
     toSend: "À envoyer",
     sent: "Envoyés",
     library: "Bibliothèque",
-    nothingToSend: "Rien à envoyer — tout est fait",
+    nothingToSend: "Rien à envoyer, tout est fait",
     nothingSent: "Rien d’envoyé pour l’instant",
     none: "Aucun document pour l’instant",
     search: "Rechercher un document",
@@ -1495,7 +1495,7 @@ export const fr = {
     title: "Notifications",
     thisDevice: "Cet appareil",
     state: {
-      on: "Activées — nous vous prévenons ici",
+      on: "Activées, nous vous prévenons ici",
       off: "Désactivées",
       blocked: "Bloquées pour ce site",
       unsupported: "Indisponibles dans ce navigateur",
@@ -1506,8 +1506,8 @@ export const fr = {
     turnedOn: "Notifications activées",
     turnedOff: "Notifications désactivées sur cet appareil",
     test: "Envoyer un test",
-    testSent: "Test envoyé — regardez vos notifications",
-    testNone: "Aucun appareil n’a répondu — désactivez puis réactivez les notifications",
+    testSent: "Test envoyé, regardez vos notifications",
+    testNone: "Aucun appareil n’a répondu. Désactivez puis réactivez les notifications",
     email: "E-mail",
     push: "Appli",
     topic: {
@@ -1524,11 +1524,11 @@ export const fr = {
     info1:
       "Dans l’appli, dès qu’une chose vous attend : une réponse, un document demandé, une nouvelle facture ou proposition, une expédition qui avance.",
     info2:
-      "Par e-mail, une réponse seulement si elle n’est pas lue dix minutes plus tard — au plus une fois par heure et par conversation.",
+      "Par e-mail, une réponse seulement si elle n’est pas lue dix minutes plus tard, au plus une fois par heure et par conversation.",
     info3: "Les étapes d’expédition par e-mail sont désactivées au départ. Activez-les si vous le souhaitez.",
     blockedTitle: "Les notifications sont bloquées",
     blockedHow:
-      "Elles ont été refusées pour ce site. Autorisez-les dans les réglages du site — le cadenas à côté de l’adresse — puis revenez ici.",
+      "Elles ont été refusées pour ce site. Autorisez-les dans les réglages du site (le cadenas à côté de l’adresse), puis revenez ici.",
   },
   install: {
     title: "Installer l’application",
@@ -1540,7 +1540,7 @@ export const fr = {
     ios1: "Touchez le bouton Partager dans Safari.",
     ios2: "Choisissez « Sur l’écran d’accueil ».",
     ios3: "Ouvrez le portail depuis sa nouvelle icône, puis activez les notifications ici.",
-    inAppTitle: "Vous êtes dans le navigateur de {{app}} — il ne peut pas installer le portail",
+    inAppTitle: "Vous êtes dans le navigateur de {{app}}, qui ne peut pas installer le portail",
     inAppChrome: "Ouvrir dans Chrome pour installer",
     inAppAndroidHint: "Connectez-vous là-bas, puis ajoutez-le à votre écran d’accueil.",
     inAppIos1: "Touchez ⋯ (ou le bouton Partager) et choisissez Ouvrir dans Safari.",

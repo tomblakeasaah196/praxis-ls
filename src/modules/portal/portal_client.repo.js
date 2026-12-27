@@ -129,6 +129,17 @@ const SATISFIED_BY = `
        ELSE ARRAY[w.doc_type_code] END`;
 
 /**
+ * The registry code a request is NAMED by, for a query with the request as `r`
+ * and its file's service as `st`. The registry has no `BL_AWB`, so without this
+ * a client read the code on their portal, and "a question" in the email. An air
+ * file waits for the air waybill, anything else for the bill of lading: the same
+ * choice the upload files under (portal_client.service concreteType).
+ */
+const NAMED_BY = `
+  CASE WHEN r.doc_type_code = 'BL_AWB' THEN CASE WHEN st.key::text ILIKE '%AIR%' THEN 'MAWB' ELSE 'BL' END
+       ELSE r.doc_type_code END`;
+
+/**
  * What the portal NEVER asks a client for (14260, owner decision D2). A
  * client's bank details are not needed to onboard them — only for a refund or
  * to match a transfer — so neither the dictionary code nor the client document
@@ -302,7 +313,8 @@ const REQUEST_SELECT = `
          v.original_name AS answer_doc_name
     FROM client_request r
     LEFT JOIN dossier_visible d ON d.dossier_id = r.dossier_id
-    LEFT JOIN dictionary_ref dr ON dr.kind = 'DOCUMENT_TYPE' AND dr.code::text = r.doc_type_code
+    LEFT JOIN service_type st ON st.service_type_id = d.service_type_id
+    LEFT JOIN dictionary_ref dr ON dr.kind = 'DOCUMENT_TYPE' AND dr.code::text = ${NAMED_BY}
     LEFT JOIN party_document_type pt
            ON r.dossier_id IS NULL
           AND (pt.document_type_id = r.party_document_type_id
@@ -767,7 +779,7 @@ async function countAdmins(client, clientId) {
 module.exports = {
   clientIdentity,
   shipments, shipmentCard, stageIds, stageDocument,
-  syncRuleRequests, clientRequests, clientRequest, insertRequest, submitRequest,
+  NAMED_BY, syncRuleRequests, clientRequests, clientRequest, insertRequest, submitRequest,
   clientDocumentType, clientDocumentTypeByCode, openRequestTypes, linkClientDocument, documentsOnFile, openRequestsByType, NEVER_ASK_CODES, NEVER_ASK_TYPES,
   staffRequests, requestById, reviewRequest, setVaultReview, archiveVaultDoc,
   documentType, documentTypes, ownsDossier, vaultDoc,
