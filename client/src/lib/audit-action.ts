@@ -246,6 +246,7 @@ const SPECIALS_FR: Record<string, string> = {
   "transit_order.refused": "Refus de signer un ordre de transit, par le client",
   "quotation.shipment_answers": "Réponses du client aux questions d'expédition d'un devis",
   "dossier.in_charge": "Désignation du responsable d'un dossier",
+  "dossier.report": "Téléchargement du rapport d'un dossier",
   "dossier.shipment_start": "Report des réponses d'expédition du client sur un dossier",
   "regie.write_off": "Passage en perte d'une avance à justifier",
   "sop.new_version": "Nouvelle version d'une procédure",

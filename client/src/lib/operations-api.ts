@@ -6,8 +6,8 @@ import type { FilePaperSendInput } from "@shared";
 import type { MailConversation } from "@/components/conversation-picker";
 import type { FromChoices } from "@/components/mail/use-email-sender";
 import type { ApprovalState } from "./approval-state";
-import { tenant, tenantWithProgress } from "./api-client";
-import { langParam, tr, trc } from "./i18n";
+import { tenant, tenantDownload, tenantWithProgress } from "./api-client";
+import { langParam, screenLang, tr, trc } from "./i18n";
 
 /* ── Operation files / dossiers(/operations) ── */
 export type Dossier = {
@@ -2222,6 +2222,16 @@ export type DossierOverview = {
 /** 360° rollup for one operation file; money fields are role-masked server-side. */
 export const getOverview = (id: string) =>
   tenant<DossierOverview>(`/operations/${id}/360`);
+
+/** The file's whole story as one PDF (OPS-3). Ours says so in its name: it must not leave by mistake. */
+export const downloadFileReport = (file: { dossier_id: string; ref: string }, reader: "us" | "client") => {
+  const lang = screenLang();
+  const [report, internal] = lang === "fr" ? ["rapport", "-interne"] : ["report", "-internal"];
+  return tenantDownload(
+    `/operations/${file.dossier_id}/report?for=${reader}&lang=${lang}`,
+    `${file.ref}-${report}${reader === "us" ? internal : ""}.pdf`,
+  );
+};
 
 /** A vault document attached to an operations file (the transit-order checklist
  *  previews these so an operator can look at the invoice/BL before ticking). */

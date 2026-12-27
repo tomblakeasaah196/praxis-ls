@@ -1878,6 +1878,7 @@ Every mounted route, grouped by path prefix.
 | DELETE | `/api/tenant/operations/:id/itinerary/legs/:legId` | — |
 | PATCH | `/api/tenant/operations/:id/itinerary/legs/:legId` | — |
 | POST | `/api/tenant/operations/:id/promote` | — |
+| GET | `/api/tenant/operations/:id/report` | — |
 | GET | `/api/tenant/operations/:id/shipment-details` | — |
 | POST | `/api/tenant/operations/:id/transition` | — |
 | POST | `/api/tenant/operations/drafts` | — |

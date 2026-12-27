@@ -4553,6 +4553,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/operations/:id/report": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/operations/:id/shipment-details": {
       "auth": true,
       "rbac": true,

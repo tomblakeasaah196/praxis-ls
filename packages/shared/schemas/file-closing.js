@@ -10,6 +10,7 @@
  *   REASON_MIN       the shortest reason that says anything: "ok" is not one
  *   transition       a file moved along, with why when something is left open
  *   closing          which way a file is about to be closed
+ *   report           whom the report of a file is for (OPS-3)
  *   advance          a milestone moved along, with its document or why it has none,
  *                    and the next one it starts when the person said so
  *   stageDocument    the document a milestone asked for, added afterwards
@@ -41,6 +42,8 @@ const transition = z.object({
 });
 
 const closing = z.object({ to: z.enum(["COMPLETED", "CANCELLED"]) });
+/** The report of a file (OPS-3): whom it is for, and the language of whoever downloads it. */
+const report = z.object({ for: z.enum(["us", "client"]), lang: z.enum(["en", "fr"]).optional() });
 
 const advance = z.object({
   to: z.enum(["IN_PROGRESS", "DONE", "BLOCKED", "PENDING"]),
@@ -71,6 +74,7 @@ exports.REASON_MAX = REASON_MAX;
 exports.isReason = isReason;
 exports.transition = transition;
 exports.closing = closing;
+exports.report = report;
 exports.advance = advance;
 exports.stageDocument = stageDocument;
 exports.STAGE_EVENTS = STAGE_EVENTS;

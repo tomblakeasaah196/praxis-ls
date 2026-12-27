@@ -17,7 +17,7 @@ import userEvent from "@testing-library/user-event";
 import { authContextMock, renderScreen } from "@/test/screen-harness";
 
 const server = vi.hoisted(() => ({
-  files: [] as { dossier_id: string; ref: string; status: string; owner_ops_id?: string; in_charge_name?: string; late?: boolean }[],
+  files: [] as { dossier_id: string; ref: string; status: string; owner_ops_id?: string; in_charge_name?: string; late?: boolean; client_name?: string; service_key?: string; bl_mawb?: string }[],
 }));
 
 vi.mock("@/lib/api-client", async () => {
@@ -116,5 +116,21 @@ describe("Operations Files: Mine and Late", () => {
   it("opens on what the link asks for", async () => {
     renderScreen(<OperationsFilesPage />, { path: "/operations/files?mine=1&late=1" });
     await refs("SBX-2026-0001");
+  });
+});
+
+/** Meeting of 26/12/2026 (OPS-1): the carrier's number, under the client. */
+describe("Operations Files: the bill of lading or air waybill", () => {
+  it("is under the client's name, called what it is, and is not there when the file has none", async () => {
+    server.files = [
+      { dossier_id: "d-1", ref: "SBX-2026-0001", status: "OPEN", client_name: "Sahel Traders", service_key: "SEA_IMPORT", bl_mawb: "MSKU7781204" },
+      { dossier_id: "d-2", ref: "SBX-2026-0002", status: "OPEN", client_name: "Kribi Foods", service_key: "AIR_IMPORT", bl_mawb: "057-11223344" },
+      { dossier_id: "d-3", ref: "SBX-2026-0003", status: "OPEN", client_name: "Benue Mills", service_key: "SEA_IMPORT", bl_mawb: " " },
+    ];
+    renderScreen(<OperationsFilesPage />, { path: "/operations/files" });
+    const cell = async (client: string) => (await screen.findAllByText(client))[0].closest("td, dd, div") as HTMLElement;
+    expect(await cell("Sahel Traders")).toHaveTextContent("Sahel TradersBL MSKU7781204");
+    expect(await cell("Kribi Foods")).toHaveTextContent("Kribi FoodsAWB 057-11223344");
+    expect((await cell("Benue Mills")).textContent).toBe("Benue Mills");
   });
 });

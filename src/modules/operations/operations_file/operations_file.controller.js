@@ -1,11 +1,13 @@
 "use strict";
 const service = require("./operations_file.service");
 const { MONEY_MODULES } = require("./operations_file.closing");
+const fileReport = require("./operations_file.report");
 const { readPermissions } = require("../../../middleware/rbac");
 const details = require("../shipment_details/shipment_details.service");
 const containers = require("../dossier_container/dossier_container.service");
 const itinerary = require("../itinerary/itinerary.service");
 const { maskForUserVia } = require("../../../shared/rbac/field-mask");
+const pdf = require("../../../services/pdf.service");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { sendPaged } = require("../../../shared/http/paged");
 const actor = (req) => req.user || { user_id: null };
@@ -36,6 +38,15 @@ module.exports = {
   transition: asyncHandler(async (req, res) => {
     const { mayApprove } = await closingRights(req);
     res.json({ data: await req.tenantDb((c) => service.transition(c, { id: req.params.id, to: req.body.to, reason: req.body.reason, mayApprove, actor: actor(req) })) });
+  }),
+  /** One PDF of the whole file, for us or for the client. Printed once the database is let go. */
+  report: asyncHandler(async (req, res) => {
+    const [whole] = await readPermissions(req, [["MOD-64C", "view"]]);
+    const { html, filename } = await req.tenantDb((c) => fileReport.compose(c, {
+      id: req.params.id, reader: req.query.for, lang: req.query.lang, whole, actor: actor(req),
+    }));
+    const buffer = await pdf.renderHtml(html);
+    res.type("application/pdf").set("Content-Disposition", `attachment; filename="${filename.replace(/[^\w.-]+/g, "-")}"`).send(buffer);
   }),
   // 360° modal is role-gated on money (PRD §7.3/§11.3): Sales/Ops never see margin.
   // Data on the env client; masked field_keys resolved from the identity schema.

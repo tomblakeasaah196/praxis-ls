@@ -43,6 +43,9 @@ router.get("/:id/360", requirePermission(MODULE, "view"), controller.overview);
 /** What is still open on the file, before it is completed or cancelled (15758).
  *  The money in it is cut to what the reader may see. */
 router.get("/:id/closing", requirePermission(MODULE, "view"), validator.closingQuery, controller.closing);
+/** The file's whole story as one PDF (OPS-3). It prints the team's notes on the
+ *  milestones and the client's questions, so it asks for the right to read those too. */
+router.get("/:id/report", requirePermission(MODULE, "view"), requirePermission("MOD-31", "view"), validator.reportQuery, controller.report);
 router.get("/:id/itinerary", requirePermission(MODULE, "view"), controller.itinerary);
 router.put("/:id/itinerary", requirePermission(MODULE, "edit"), validateItinerary, controller.replaceItinerary);
 /** One leg at a time, before or after the file's base route. The base itself is
