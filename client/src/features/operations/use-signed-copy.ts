@@ -17,6 +17,7 @@ export function useSignedCopy({
   docTypeRefId,
   entityRef,
   dossierId,
+  sendTo,
 }: {
   /** What it is filed as: the signed order, the proof of delivery. */
   docType: string;
@@ -24,6 +25,8 @@ export function useSignedCopy({
   docTypeRefId?: string | null;
   entityRef: string;
   dossierId?: string | null;
+  /** Where it goes, for a record that files its own proof. The vault, unless said. */
+  sendTo?: (file: File, ctx: { onProgress?: (percent: number) => void; signal?: AbortSignal }) => Promise<{ doc_id: string }>;
 }) {
   const [problem, setProblem] = React.useState<string | null>(null);
   // `document`: resized and re-encoded, never tonally corrected.
@@ -31,17 +34,19 @@ export function useSignedCopy({
     profile: "document",
     autoStart: false,
     send: (file, ctx) =>
-      uploadVaultFile(
-        file,
-        {
-          doc_type: docType,
-          ...(docTypeRefId ? { doc_type_ref_id: docTypeRefId } : {}),
-          entity_ref: entityRef,
-          ...(dossierId ? { dossier_id: dossierId } : {}),
-          original_name: file.name,
-        },
-        ctx,
-      ),
+      sendTo
+        ? sendTo(file, ctx)
+        : uploadVaultFile(
+            file,
+            {
+              doc_type: docType,
+              ...(docTypeRefId ? { doc_type_ref_id: docTypeRefId } : {}),
+              entity_ref: entityRef,
+              ...(dossierId ? { dossier_id: dossierId } : {}),
+              original_name: file.name,
+            },
+            ctx,
+          ),
   });
   const item = scan.items[0] ?? null;
 
@@ -63,6 +68,8 @@ export function useSignedCopy({
     /** Files it, and answers its id. Null when it could not be sent: the file's
      *  own card already says why. */
     async send(): Promise<string | null> {
+      // Filed already, and the step after it was refused: it is not sent twice.
+      if (item?.state === "success" && item.result) return item.result.doc_id;
       const { ok, results } = await scan.start();
       return (ok && results[0]?.doc_id) || null;
     },

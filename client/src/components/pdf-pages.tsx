@@ -59,7 +59,7 @@ function whyNot(err: unknown): string {
 /** pdf.js draws 1 point as 1 CSS pixel; a printed page at 100% is 96/72 of that. */
 const ACTUAL = 96 / 72;
 /**
- * How long "Preparing the document…" may show once the file is here before the
+ * How long "Preparing the page…" may show once the file is here before the
  * reader is told, and offered the file itself (REC-02: a CV sat on that line
  * for good when pdf.js never answered). Past any honest wait on a phone, and
  * short enough that nobody has given up on the page. The pages still show if
@@ -368,12 +368,18 @@ async function marksOf(page: PdfPage, v: PdfViewport, prefix: string): Promise<M
   });
 }
 
-/** An A4-shaped placeholder while the document is prepared. */
+/**
+ * An A4-shaped placeholder while the document is prepared. Its words are at the
+ * top of the sheet: under it they were below the fold, and a quotation on its
+ * way read as one that cannot be shown (QUO-13).
+ */
 function PageSkeleton() {
   return (
-    <div className="flex flex-col items-center gap-3 px-6 py-6" aria-busy="true">
-      <div className="aspect-[210/297] w-full max-w-[760px] animate-pulse rounded-sm bg-[rgb(var(--ink)/0.06)] shadow-sm" />
-      <p className="text-[13px] text-muted-foreground">{tr("Preparing the document…")}</p>
+    <div className="flex justify-center px-6 py-6" aria-busy="true">
+      <div className="relative aspect-[210/297] w-full max-w-[760px]">
+        <div className="absolute inset-0 animate-pulse rounded-sm bg-[rgb(var(--ink)/0.06)] shadow-sm" />
+        <p role="status" className="relative px-6 pt-16 text-center text-sm text-muted-foreground">{tr("Preparing the page…")}</p>
+      </div>
     </div>
   );
 }

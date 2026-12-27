@@ -2620,6 +2620,8 @@ module.exports = {
   // The View page (template.view.js): the language a record prints in, and the
   // name its file goes by.
   documentLanguage, pdfFileName,
+  // What an email kept as a paper says the time in (quotation.acceptance.js).
+  companyTimeZone,
   // Exported for document_signature.service, which needs the SAME record shape
   // the templates render from — hashing anything else would attest to a
   // projection of the document rather than the document (guide §3.6).

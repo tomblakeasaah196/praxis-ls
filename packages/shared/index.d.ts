@@ -2315,7 +2315,10 @@ export declare namespace quotation {
   const send: z.ZodType<QuotationSendInput, unknown>;
   const revise: z.ZodTypeAny;
   const share: z.ZodType<{ expires_on?: string | null }, unknown>;
-  const recordAcceptance: z.ZodType<{ convert?: boolean; by_name?: string | null; by_email?: string | null }, unknown>;
+  /** How a client accepts away from the link, each with its proof. */
+  const ACCEPTANCE_WAYS: ReadonlyArray<QuotationAcceptanceWay>;
+  const recordAcceptance: z.ZodType<QuotationAcceptanceInput, unknown>;
+  const aiRecordAcceptance: z.ZodTypeAny;
   const linkAcceptStart: z.ZodType<{ full_name: string; role?: string | null }, unknown>;
   const linkAcceptComplete: z.ZodType<{ code: string; preset_code: "STAMP" | "DRAWN"; full_name: string; role?: string | null; mark_image_b64?: string | null }, unknown>;
   const linkAcceptConfirm: z.ZodType<{ full_name: string; role?: string | null }, unknown>;
@@ -2361,6 +2364,16 @@ export declare namespace quotation {
 /** `percent` is the margin on the price, to one decimal; null with no price. */
 export type QuotationMargin = { price: number; cost: number; margin: number; percent: number | null };
 
+export type QuotationAcceptanceWay = "EMAIL" | "SIGNED_COPY" | "PURCHASE_ORDER";
+export type QuotationAcceptanceInput = {
+  how: QuotationAcceptanceWay;
+  message_id?: string | null;
+  document_id?: string | null;
+  order_number?: string | null;
+  convert?: boolean;
+  by_name?: string | null;
+  by_email?: string | null;
+};
 export type QuotationFamilyMode = "LINES" | "TOTAL" | "PRICE";
 export type QuotationFamilyPriceRefusal = "DIFFERENT_VAT" | "ONLY_PASSED_ON" | "BELOW_PASSED_ON";
 export type QuotationPricedLine = { qty?: unknown; unit_price?: unknown; unit_cost?: unknown; supplier_vat_amount?: unknown; line_ht?: unknown; is_disbursement?: boolean };

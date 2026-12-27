@@ -1634,6 +1634,27 @@ const lastToAnswer = (client, threadIds) =>
     [threadIds],
   ).then((r) => r.rows) : Promise.resolve([]));
 
+/** What was received in these conversations, newest first. Callers have checked the threads. */
+const received = (client, threadIds, limit) =>
+  client.query(
+    `SELECT m.email_message_id, m.subject, m.from_name, m.from_address, m.received_at, c.email_address AS mailbox,
+            left(COALESCE(m.body_preview, m.body_text, ''), 160) AS preview
+       FROM email_message m
+       JOIN email_connection c ON c.email_connection_id = m.email_connection_id
+      WHERE m.email_thread_id = ANY($1::uuid[]) AND m.direction = 'IN' AND ${READABLE}
+      ORDER BY m.received_at DESC LIMIT $2`,
+    [threadIds, limit],
+  ).then((r) => r.rows);
+
+/** One message as it prints. Callers check it first (`messageIfVisible`). */
+const messageHead = (client, messageId) =>
+  client.query(
+    `SELECT email_message_id, subject, from_name, from_address, to_address::text[] AS to_address, cc_address::text[] AS cc_address,
+            received_at, body_text, body_preview
+       FROM email_message WHERE email_message_id = $1`,
+    [messageId],
+  ).then((r) => r.rows[0] || null);
+
 /** Message → its thread → the same predicate. */
 const messageIfVisible = (client, userId, messageId) =>
   client.query(
@@ -1768,6 +1789,6 @@ module.exports = {
   conversationCandidates, replyParent, resortSnapshot, applyResort, countConversations,
   streamRules, knownParty, timelineByEntity, linkedThreads, linkedThread, linkedAttachment, firstWrittenTo,
   unknownSenderBatch, setRecoveredSender, partyNameOf,
-  headIfVisible, newestToAnswer, lastToAnswer, UNKNOWN_SENDER, messageIfVisible, attachmentIfVisible, filterVisibleThreadIds,
+  headIfVisible, newestToAnswer, lastToAnswer, received, messageHead, UNKNOWN_SENDER, messageIfVisible, attachmentIfVisible, filterVisibleThreadIds,
   archivedMessageIds, deleteThreadMessages, messagesInFolder,
 };

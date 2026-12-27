@@ -31,6 +31,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 |---|---|---|
 | `2FA_NOT_IMPLEMENTED` | 501 | — |
 | `ABOVE_OWN_ACCESS` | — | — |
+| `ACCEPTANCE_PROOF_MISSING` | 422 | — |
 | `ACCEPT_FIELDS_REQUIRED` | 422 | — |
 | `ACCOUNT_CURRENCY` | — | — |
 | `ACCOUNT_CURRENCY_LOCKED` | — | — |
@@ -331,6 +332,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `EFFECTIVE_FROM_TOO_EARLY` | 422 | — |
 | `EMAIL_FAILED` | 502 | — |
 | `EMAIL_FROM_EMPLOYEE` | — | — |
+| `EMAIL_GONE` | — | — |
+| `EMAIL_NOT_COPIED` | — | — |
 | `EMAIL_NOT_ON_FILE` | — | — |
 | `EMAIL_REQUIRED` | 422 | — |
 | `EMAIL_SEND_FAILED` | 502 | — |

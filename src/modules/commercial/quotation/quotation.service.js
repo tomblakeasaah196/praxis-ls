@@ -588,11 +588,18 @@ function assertStillOpen(locked, before) {
 const ANSWERED_VIA = ["PORTAL", "LINK", "STAFF"];
 const viaOf = (via) => (ANSWERED_VIA.includes(via) ? via : "STAFF");
 
-async function accept(client, { id, convert: convertNow = false, actor = {}, by = null, via = "STAFF" }) {
-  const before = await repo.get(client, id);
-  if (!before) throw new AppError("NOT_FOUND", "Quotation not found", 404);
-  assertTransition(before.status, "ACCEPTED");
-  if (before.superseded_at) throw new AppError("QUOTATION_SUPERSEDED", "A newer version of this quotation has been sent", 409);
+/** The quotation, when it can still be accepted: sent, and not replaced by a newer version. */
+async function acceptable(client, id) {
+  const row = await repo.get(client, id);
+  if (!row) throw new AppError("NOT_FOUND", "Quotation not found", 404);
+  assertTransition(row.status, "ACCEPTED");
+  if (row.superseded_at) throw new AppError("QUOTATION_SUPERSEDED", "A newer version of this quotation has been sent", 409);
+  return row;
+}
+
+/** `proof` is what a person recorded it with (quotation.acceptance.js); online, the client's own act is the proof. */
+async function accept(client, { id, convert: convertNow = false, actor = {}, by = null, via = "STAFF", proof = null }) {
+  const before = await acceptable(client, id);
   const accepted = await atomically(client, async () => {
     // Locked and read again: two answers at once (a double click, a retried
     // request, the link and the portal together) make ONE acceptance and one
@@ -605,7 +612,12 @@ async function accept(client, { id, convert: convertNow = false, actor = {}, by 
       status: "ACCEPTED", answered_at: new Date(), answered_via: viaOf(via),
       answered_by_name: by && by.name ? String(by.name).slice(0, 200) : null,
       answered_by_email: by && by.email ? String(by.email).slice(0, 320) : null,
+      ...(proof ? {
+        acceptance_how: proof.how, acceptance_document_id: proof.documentId,
+        acceptance_order_number: proof.orderNumber || null, acceptance_email: proof.email ? JSON.stringify(proof.email) : null,
+      } : {}),
     });
+    if (proof) await repo.proofsToFile(client, [id]);
     // The client and who at the client ride in the payload: an acceptance made
     // in the portal reaches the client's "who is told" list (notify-client-team).
     await emitEvent(client, {
@@ -613,7 +625,7 @@ async function accept(client, { id, convert: convertNow = false, actor = {}, by 
       actorUserId: actor.user_id || null,
       payload: { client_id: before.client_id || null, lead_id: linked.lead_id || null, quote_request_id: linked.quote_request_id || null, doc_number: before.doc_number || null, total_ttc: Number(before.total_ttc) || 0, currency: before.currency, via: viaOf(via), ...(by ? { by } : {}) },
     });
-    await audit(client, { actorUserId: actor.user_id || null, action: events.ACCEPTED, moduleKey: events.MODULE, entityRef: ref(id), after: { via, by } });
+    await audit(client, { actorUserId: actor.user_id || null, action: events.ACCEPTED, moduleKey: events.MODULE, entityRef: ref(id), after: { via, by, ...(proof ? { how: proof.how, document_id: proof.documentId, order_number: proof.orderNumber || null } : {}) } });
     return { quotation: await get(client, id), invoice_id: null };
   });
   if (!convertNow) return accepted;
@@ -1034,6 +1046,8 @@ const fileOf = (client, { quoteRequestId, quotationId = null }) => repo.fileOfRe
 async function attachToFile(client, { quoteRequestId, dossierId }) {
   if (!quoteRequestId || !dossierId) return [];
   const moved = await repo.attachAccepted(client, { quoteRequestId, dossierId });
+  // What proves they accepted is a document of the file it opened (QUO-8).
+  if (moved.length) await repo.proofsToFile(client, moved);
   for (const id of moved) {
     await audit(client, {
       actorUserId: null, action: "quotation.updated", moduleKey: events.MODULE, entityRef: ref(id),
@@ -1265,7 +1279,7 @@ async function declineReasons(client) {
 }
 
 module.exports = {
-  createDraft, updateDraft, transition, accept, convert, decline, declineByStaff, declineReasons, fromCostingPreview, createFromCosting, get, list, listPage,
+  createDraft, updateDraft, transition, acceptable, accept, convert, decline, declineByStaff, declineReasons, fromCostingPreview, createFromCosting, get, list, listPage,
   targetMargin, readSettings, saveSettings, readTerms, saveTerms, replaceLines, writeLines, resolveQuoteRequest, issue, ensureRequest, strip, requestFull,
   submitForApproval, withdrawApproval, approvedByChain, rejectedByChain, APPROVAL_EVENT,
   adoptClient, fileOf, attachToFile, signature,

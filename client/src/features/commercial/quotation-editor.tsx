@@ -17,8 +17,9 @@
  * 27/12/2026). Only an approved draft is sent; a change after approval takes the
  * approval and our signature off. A sent quotation is revised into a new version.
  *
- * Record Acceptance, Revise and Revoke are irreversible, so each goes through a
- * `useConfirm()` whose body says what it does.
+ * Record Acceptance, Revise and Revoke are irreversible, so each says what it
+ * does first: Revise and Revoke in a `useConfirm()`, Record Acceptance in the
+ * window that asks for its proof (accept-dialog.tsx).
  */
 import * as React from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
@@ -62,7 +63,6 @@ import {
   downloadQuotationPdf,
   getQuotation,
   quotationHref,
-  recordAcceptance,
   reviseQuotation,
   revokeQuotationLink,
   shareQuotation,
@@ -80,13 +80,14 @@ import { SignDocumentModal } from "@/features/vault/sign-document";
 import { ImportCostingDialog } from "./quotation-lines";
 import { QuotationRate } from "./quotation-rate";
 import { cleanLines, linesAtCost, partyName, toQLine, useCopy } from "./quotation-model";
+import { Accepted, AcceptDialog } from "./accept-dialog";
 import { DeclineDialog, QuotationPreview, SendDialog, ViewsDialog } from "./quotation-dialogs";
 import { MarginView, Totals, Worksheet } from "./quotation-worksheet";
 import { importLines, type Sheet } from "./quotation-worksheet-model";
 import { LANGUAGE_OPTIONS, approvalLabel, approvalTone, statusLabel, statusTone } from "./quotation-words";
 
 type Lang = "EN" | "FR";
-type DialogKind = null | "send" | "sign" | "decline" | "views" | "import";
+type DialogKind = null | "send" | "sign" | "accept" | "decline" | "views" | "import";
 type Tab = "worksheet" | "margin" | "preview";
 
 /** A long quotation is document-sized; the shared cap would drop its rescue copy. */
@@ -312,24 +313,6 @@ function QuotationEditor({ id }: { id: string }) {
     await act(() => withdrawQuotationApproval(id), tr("Withdrawn from approval"));
   }
 
-  async function onAccept() {
-    if (!q) return;
-    const ok = await confirm({
-      title: tv("Record acceptance of {{number}}?", { number: q.doc_number || tr("this quotation") }),
-      body: [
-        tv("Opens an operations file for {{company}}.", { company: party }),
-        q.client_id ? "" : tv("Makes {{company}} a client.", { company: party }),
-        tr("The request is marked Won. This cannot be undone."),
-      ]
-        .filter(Boolean)
-        .join(" "),
-      confirmLabel: tr("Record Acceptance"),
-      cancelLabel: tr("Not Yet"),
-    });
-    if (!ok) return;
-    await act(() => recordAcceptance(id, {}), tr("Acceptance recorded"));
-  }
-
   async function onRevise() {
     if (!q) return;
     const ok = await confirm({
@@ -435,7 +418,7 @@ function QuotationEditor({ id }: { id: string }) {
       </DropdownItem>
       {q.sent_at ? <DropdownItem onSelect={() => setDialog("views")}>{tr("Views")}</DropdownItem> : null}
       {status === "SENT" && !superseded && can("edit") ? <DropdownItem onSelect={() => void onCopyLink()}>{tr("Copy Link")}</DropdownItem> : null}
-      {answerable && can("approve") ? <DropdownItem onSelect={() => void onAccept()}>{tr("Record Acceptance")}</DropdownItem> : null}
+      {answerable && can("approve") ? <DropdownItem onSelect={() => setDialog("accept")}>{tr("Record Acceptance")}</DropdownItem> : null}
       {answerable && mayMove("REJECTED") ? <DropdownItem onSelect={() => setDialog("decline")}>{tr("Record Decline")}</DropdownItem> : null}
       {["SENT", "REJECTED", "EXPIRED"].includes(status) && !q.open_revision_id && can("create") ? (
         <DropdownItem onSelect={() => void onRevise()}>{tr("Revise")}</DropdownItem>
@@ -460,6 +443,7 @@ function QuotationEditor({ id }: { id: string }) {
 
   const clientLanguage = q.client_language === "FR" || q.client_language === "EN" ? q.client_language : null;
 
+  const accepted = ["ACCEPTED", "CONVERTED"].includes(status);
   const callouts = (
     <>
       {editable && !approved && clientLanguage && clientLanguage !== language ? (
@@ -519,16 +503,11 @@ function QuotationEditor({ id }: { id: string }) {
         )
       ) : null}
       {status === "REJECTED" && q.decline_reason ? <Callout tone="warn" title={tr("Declined.")}>{q.decline_reason}</Callout> : null}
-      {status === "ACCEPTED" && q.answered_by_name ? (
-        <Callout tone="ok" title={tr("Accepted.")}>
-          {[q.answered_by_name, q.answered_by_email, dateFmt(q.answered_at)].filter(Boolean).join(" · ")}
-        </Callout>
-      ) : null}
+      {accepted && (q.answered_by_name || q.acceptance_how) ? <Accepted q={q} /> : null}
     </>
   );
 
   // Ours from the day it is approved, theirs from the day they answer: optional, an order or an email accepts it too.
-  const accepted = ["ACCEPTED", "CONVERTED"].includes(status);
   const signatures =
     q.our_signature || q.client_signature || q.awaits_our_signature ? (
       <SignatureSides
@@ -743,6 +722,16 @@ function QuotationEditor({ id }: { id: string }) {
         reasonCode="APPROVED"
         onClose={() => setDialog(null)}
         onSaved={() => void load()}
+      />
+      <AcceptDialog
+        open={dialog === "accept"}
+        onClose={() => setDialog(null)}
+        q={q}
+        onDone={() => {
+          setDialog(null);
+          toast.success(tr("Acceptance recorded"));
+          void load();
+        }}
       />
       <DeclineDialog
         open={dialog === "decline"}

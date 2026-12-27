@@ -8,11 +8,13 @@
  * (`@praxis/shared` quotation.fromCosting).
  */
 import type { PaperSignature } from "@/lib/operations-api";
-import { download, tenant, tenantBlobPost, tenantPaged } from "./api-client";
+import { download, tenant, tenantBlobPost, tenantPaged, uploadFile } from "./api-client";
 import type { MailConversation } from "@/components/conversation-picker";
 import type { FromChoices } from "@/components/mail/use-email-sender";
 import type { CompanyVat } from "./vat";
 import type {
+  QuotationAcceptanceInput,
+  QuotationAcceptanceWay,
   QuotationFromCosting,
   QuotationApprovalState,
   QuotationFamilyMode,
@@ -278,6 +280,11 @@ export type Quotation = QuotationListRow & {
   answered_via: string | null;
   answered_by_name: string | null;
   answered_by_email: string | null;
+  /** How the client accepted and what proves it (QUO-8). Null online, and before it was asked. */
+  acceptance_how?: QuotationAcceptanceWay | null;
+  acceptance_document_id?: string | null;
+  acceptance_order_number?: string | null;
+  acceptance_email?: { email_message_id: string; subject: string | null; from: string; received_at: string } | null;
   decline_reason: string | null;
   /** The worksheet (owner, 17/12/2026). */
   notes: string | null;
@@ -386,7 +393,26 @@ export const submitQuotationForApproval = (id: string, lossReason: string | null
   post<Quotation>(`${at(id)}/submit-for-approval`, lossReason ? { loss_reason: lossReason } : {});
 export const withdrawQuotationApproval = (id: string) => post<Quotation>(`${at(id)}/withdraw-approval`, {});
 
-export const recordAcceptance = (id: string, body: { by_name?: string | null; by_email?: string | null; convert?: boolean } = {}) =>
+/** One email the client sent, as Record Acceptance finds it. */
+export type AcceptanceEmail = {
+  email_message_id: string;
+  subject: string | null;
+  from_name: string | null;
+  from_address: string;
+  received_at: string;
+  /** Our mailbox it was received in. */
+  mailbox: string;
+  preview: string | null;
+};
+export const acceptanceEmailsPath = (id: string) => `${at(id)}/acceptance-emails`;
+/** The copy they signed, or their order: kept on the quotation, and named when the acceptance is recorded. */
+export const uploadAcceptanceFile = (
+  id: string,
+  how: "SIGNED_COPY" | "PURCHASE_ORDER",
+  file: File,
+  ctx?: { onProgress?: (percent: number) => void; signal?: AbortSignal },
+) => uploadFile<{ doc_id: string }>(`/tenant${at(id)}/acceptance-file`, file, { fields: { how }, ...ctx });
+export const recordAcceptance = (id: string, body: QuotationAcceptanceInput) =>
   post<{ quotation: Quotation; invoice_id: string | null }>(`${at(id)}/accept`, body);
 export const declineQuotation = (id: string, body: { reason_code: string; note?: string | null }) =>
   post<Quotation>(`${at(id)}/decline`, body);
