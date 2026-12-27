@@ -48,6 +48,7 @@ const { logger } = require("../../../config/logger");
 
 const outbox = () => require("../../mail/mail/outbox.service");
 const mailRepo = () => require("../../mail/mail/mail.repo");
+const conversations = () => require("../../mail/mail/record-conversations");
 const mailboxes = () => require("../../mail/mail/mailbox.service");
 const portalService = () => require("../../portal/portal_client.service");
 const portalRepo = () => require("../../portal/portal_client.repo");
@@ -130,18 +131,20 @@ async function prepareRequest(c, { kind, partyId, input }) {
 }
 
 /** Step 2, shared by request, chase and send-back (identity schema): queue the email. */
-async function queueEmail(c, actor, { connectionId, to, cc = [], email, env, slug, reply = null, sendPoint }) {
+async function queueEmail(c, actor, { connectionId, to, cc = [], bcc = [], email, env, slug, reply = null, conversationId = null, sendPoint }) {
   const conn = await mailRepo().getConnection(c, connectionId);
   if (!conn) throw new AppError("NOT_FOUND", "That mailbox is no longer connected", 404);
   const thread = reply ? await repo.sentThread(c, reply.messageIds) : null;
   const queued = await outbox().send(c, actor, {
-    connectionId, to, cc, subject: email.subject, html: email.html, text: email.text,
+    connectionId, to, cc, ...(bcc.length ? { bcc } : {}), subject: email.subject, html: email.html, text: email.text,
     environment: env, slug, sendPoint,
     ...(reply ? {
       in_reply_to: reply.messageIds[reply.messageIds.length - 1],
       references: reply.messageIds,
       email_thread_id: thread ? thread.email_thread_id : null,
     } : {}),
+    // Attached to a conversation: the outbox answers its newest message.
+    ...(conversationId ? { email_thread_id: conversationId } : {}),
   });
   return { ...queued, from_address: conn.email_address };
 }
@@ -216,7 +219,13 @@ async function unqueue(db, actor, queued) {
  * save, then queue, then record. Nothing is queued for a request that could
  * not be saved, and a request whose email could not be queued is taken back.
  */
-async function request(db, { kind, partyId, input, actor, env, slug }) {
+async function request(db, { kind, partyId, input: asked, actor, env, slug }) {
+  // In a conversation the subject is the conversation's: another one would start
+  // a new one. Asked first, so a conversation that is not theirs saves nothing.
+  const into = asked.conversation_id
+    ? await db.identityDb((c) => conversations().open(c, { actor, conversationId: asked.conversation_id, connectionId: asked.connection_id }))
+    : null;
+  const input = into ? { ...asked, subject: into.subject, bcc: [] } : asked;
   const plan = await db.tenantDb(async (c) => {
     const p = await prepareRequest(c, { kind, partyId, input });
     const saved = await saveRequest(c, { plan: p, input, actor });
@@ -228,7 +237,7 @@ async function request(db, { kind, partyId, input, actor, env, slug }) {
   let queued;
   try {
     queued = await db.identityDb((c) => queueEmail(c, actor, {
-      connectionId: input.connection_id, to: input.to, cc: input.cc, email: plan.email, env, slug, sendPoint: "compliance.request",
+      connectionId: input.connection_id, to: input.to, cc: input.cc, bcc: input.bcc, conversationId: input.conversation_id, email: plan.email, env, slug, sendPoint: "compliance.request",
     }));
   } catch (err) {
     await takeBack();

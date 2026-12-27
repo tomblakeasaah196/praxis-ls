@@ -35,6 +35,7 @@ jest.mock("../../src/modules/mail/mail/outbox.service", () => ({
   send: jest.fn(),
   cancel: jest.fn(async () => ({ status: "CANCELLED" })),
 }));
+jest.mock("../../src/modules/mail/mail/record-conversations", () => ({ open: jest.fn(async () => ({ subject: "Re: Opening the account" })) }));
 jest.mock("../../src/shared/events/emit", () => ({
   emitEvent: jest.fn(async () => undefined),
   audit: jest.fn(async () => undefined),
@@ -102,6 +103,33 @@ describe("Request: save, then queue, then record", () => {
     await expect(ask()).rejects.toThrow("connection lost");
     expect(outbox.cancel).toHaveBeenCalledWith(identityClient, { user_id: "user-1" }, "q-1");
     expect(repo.deleteUnsentRequest).toHaveBeenCalledWith(tenantClient, "req-1");
+  });
+});
+
+describe("Request: in a conversation already open (MAIL-1)", () => {
+  const conversations = require("../../src/modules/mail/mail/record-conversations");
+  const within = { ...input, conversation_id: "talk-1", subject: "Documents needed", bcc: ["file@example.test"] };
+  const send = (body) => requests.request(db, { kind: "supplier", partyId: "party-1", input: body, actor: { user_id: "user-1" }, env: "live", slug: "trial" });
+
+  test("it leaves under the conversation's subject, inside it, with nobody hidden", async () => {
+    await send(within);
+    expect(conversations.open).toHaveBeenCalledWith(identityClient, { actor: { user_id: "user-1" }, conversationId: "talk-1", connectionId: "conn-1" });
+    expect(order[0][2]).toEqual(expect.objectContaining({ subject: "Re: Opening the account" }));
+    expect(order[1][2]).toEqual(expect.objectContaining({ email_thread_id: "talk-1", subject: "Re: Opening the account" }));
+    expect(order[1][2]).not.toHaveProperty("bcc");
+  });
+
+  test("a conversation that is not theirs saves nothing", async () => {
+    conversations.open.mockRejectedValueOnce(Object.assign(new Error("gone"), { code: "CONVERSATION_GONE" }));
+    await expect(send(within)).rejects.toMatchObject({ code: "CONVERSATION_GONE" });
+    expect(repo.insertRequest).not.toHaveBeenCalled();
+  });
+
+  test("a new email keeps its own subject and its hidden copies", async () => {
+    await send({ ...within, conversation_id: null });
+    expect(conversations.open).not.toHaveBeenCalled();
+    expect(order[1][2]).toEqual(expect.objectContaining({ subject: "Documents needed", bcc: ["file@example.test"] }));
+    expect(order[1][2]).not.toHaveProperty("email_thread_id");
   });
 });
 

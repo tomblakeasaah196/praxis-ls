@@ -55,3 +55,10 @@ test("somebody with no mailbox reads the company's address; one that cannot be r
   resolveMail.mockRejectedValueOnce(new Error("no settings"));
   await expect(open({ mail: null })).resolves.toEqual({ mailboxes: [], company: null, selected: null });
 });
+
+test("the records named beside a search are read as records, and nothing else is", () => {
+  const { refsOf } = require("../../src/modules/mail/mail/record-conversations");
+  expect(refsOf("lead:4f0e6a52-0c1d-4a55-9a53-1f2c1c5b7f10,client:c1")).toEqual(["lead:4f0e6a52-0c1d-4a55-9a53-1f2c1c5b7f10", "client:c1"]);
+  expect(refsOf("client:c1' OR 1=1,nothing,")).toEqual([]);
+  expect(refsOf(undefined)).toEqual([]);
+});
