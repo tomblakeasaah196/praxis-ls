@@ -406,7 +406,8 @@ const FIRST_PAINT_BUDGET_KB = 132.2;
  * shipment (MIL-2). It is one row on that step, and the few lines that open a
  * file in a tab, or save it where a phone refuses the tab. No library came with
  * it, only a signed-in client downloads it, and first paint is untouched.
- * Measured 281.4; two tenths over it.
+ * The comments a client may write as they sign a delivery note (DEL-05) came the
+ * same night: one box on the signing page. Measured 281.5 with both.
  */
 const DEFERRED_BUDGET_KB = 281.6;
 
