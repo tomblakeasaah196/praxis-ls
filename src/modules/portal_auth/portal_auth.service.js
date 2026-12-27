@@ -534,7 +534,7 @@ async function loginFor(client, { email, previousEmail = null, fullName = null }
   return { portal_user_id: user.portal_user_id, previous_user_id: (old && old.portal_user_id) || null };
 }
 
-async function inviteUser(client, { email, fullName, ip, origin, tenantName = "your logistics provider" }) {
+async function inviteUser(client, { email, fullName, ip, origin, tenantName = "your logistics provider", language = null }) {
   const { user, created } = await ensureUser(client, { email, fullName });
   const normalized = String(user.email).toLowerCase();
   if (!created && user.status !== "ACTIVE") {
@@ -547,7 +547,7 @@ async function inviteUser(client, { email, fullName, ip, origin, tenantName = "y
 
   let emailed = true;
   try {
-    await sendInviteEmail(client, { to: normalized, name: user.full_name || fullName, token, origin, purpose: "INVITE", tenantName });
+    await sendInviteEmail(client, { to: normalized, name: user.full_name || fullName, token, origin, purpose: "INVITE", tenantName, language });
   } catch (err) {
     emailed = false;
     logger.error({ err, email: normalized }, "[portal] invite email failed to send");

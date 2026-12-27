@@ -124,6 +124,15 @@ describeTranslated("signing in on a translated page", () => {
   });
 });
 
+/* What the browser reads to offer a translation, and a screen reader to pick its voice. */
+it("says which language the page is in, and follows the switch", async () => {
+  document.documentElement.lang = "en";
+  await openPortal("/portal/login", {}, false);
+  expect(document.documentElement.lang).toBe("en");
+  await act(async () => { await i18n.changeLanguage("fr"); });
+  expect(document.documentElement.lang).toBe("fr");
+});
+
 describeTranslated("a quotation on a translated page", () => {
   const Q = "88888888-8888-4888-8888-888888888888";
   const at = `/portal/client/quotations/${Q}`;
