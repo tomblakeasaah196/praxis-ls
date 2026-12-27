@@ -48,6 +48,16 @@ async function clientMilestone(client, { dossierId, milestoneId }) {
   return rows[0] || null;
 }
 
+/** A stage this client has asked about, wherever it is now: off the file, or internal since. */
+async function askedStage(client, { clientId, dossierId, milestoneId }) {
+  const { rows } = await client.query(
+    `SELECT milestone_instance_id FROM client_message
+      WHERE client_id = $1 AND dossier_id = $2 AND milestone_instance_id = $3 AND direction = 'CLIENT' LIMIT 1`,
+    [clientId, dossierId, milestoneId],
+  );
+  return rows[0] || null;
+}
+
 /**
  * "Unread" for one person: newer than their cursor on that thread, and not
  * written by them. A colleague's message is news to me, as in any group chat.
@@ -117,13 +127,23 @@ async function unreadTotal(client, { clientId, portalUserId, email, since, shipm
  * oldest first — with each message's attachments, stage and author.
  * `clientView` hides a stage staff have since made internal.
  */
-async function messages(client, { clientId, dossierId, before = null, limit = 40, clientView = true }) {
+async function messages(client, { clientId, dossierId, milestoneId = null, before = null, limit = 40, clientView = true }) {
   const params = [clientId, before, limit];
   let thread = "m.dossier_id IS NULL";
   if (dossierId) {
     params.push(dossierId);
     thread = `m.dossier_id = $${params.length}`;
   }
+  if (milestoneId) {
+    params.push(milestoneId);
+    thread += ` AND m.milestone_instance_id = $${params.length}`;
+  }
+  // The team still reads the name of a stage taken off the file (15920); the client
+  // does not see that stage any more, so for them the message names none.
+  const stage = clientView
+    ? "mi.milestone_instance_id, mi.label AS milestone_label, mi.label_en AS milestone_label_en,"
+    : `m.milestone_instance_id, COALESCE(mi.label, gone.label) AS milestone_label,
+              CASE WHEN mi.milestone_instance_id IS NULL THEN gone.label_en ELSE mi.label_en END AS milestone_label_en,`;
   const { rows } = await client.query(
     `SELECT * FROM (
        SELECT m.message_id, m.client_id, m.dossier_id, m.direction, m.body,
@@ -136,7 +156,7 @@ async function messages(client, { clientId, dossierId, before = null, limit = 40
               COALESCE(rq.doc_number, rp.doc_number) AS ref_label,
               rp.quotation_id AS ref_quotation_id,
               u.full_name AS author_name, d.ref AS dossier_ref,
-              mi.milestone_instance_id, mi.label AS milestone_label, mi.label_en AS milestone_label_en,
+              ${stage}
               COALESCE((
                 SELECT json_agg(json_build_object(
                          'attachment_id', a.attachment_id, 'kind', a.kind, 'file_name', a.file_name,
@@ -150,6 +170,7 @@ async function messages(client, { clientId, dossierId, before = null, limit = 40
          LEFT JOIN milestone_instance mi
                 ON mi.milestone_instance_id = m.milestone_instance_id
                ${clientView ? "AND mi.is_client_visible" : ""}
+         ${clientView ? "" : "LEFT JOIN milestone_taken_off gone ON gone.milestone_instance_id = m.milestone_instance_id"}
          LEFT JOIN quotation rq
                 ON m.ref_entity LIKE 'quotation:%' AND rq.quotation_id::text = substring(m.ref_entity from 11)
          LEFT JOIN quotation rp
@@ -259,7 +280,7 @@ async function attachment(client, { attachmentId, clientId = null }) {
     owner = "AND m.client_id = $2";
   }
   const { rows } = await client.query(
-    `SELECT a.*, m.client_id, m.dossier_id, v.storage_path, v.original_name
+    `SELECT a.*, m.client_id, m.dossier_id, m.milestone_instance_id, v.storage_path, v.original_name
        FROM client_message_attachment a
        JOIN client_message m ON m.message_id = a.message_id
        JOIN document_vault v ON v.doc_id = a.doc_id
@@ -409,6 +430,6 @@ async function milestoneQuestions(client, { clientId, dossierId }) {
 
 module.exports = {
   milestoneQuestions,
-  threadKey, clientDossier, clientName, clientMilestone, threads, unreadTotal, messages, insertMessage,
+  threadKey, clientDossier, clientName, clientMilestone, askedStage, threads, unreadTotal, messages, insertMessage,
   insertAttachment, markRead, markStaffRead, clearStaffAlerts, staffThreads, attachment, staffAudience, inbox,
 };

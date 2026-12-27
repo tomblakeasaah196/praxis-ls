@@ -24,7 +24,7 @@ import { Pill } from "@/components/ui/pill";
 import { Textarea } from "@/components/ui/textarea";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
-import { useRefreshEvent } from "@/lib/open-in-app";
+import { emitRefresh, useRefreshEvent } from "@/lib/open-in-app";
 import { Bubble, type Message } from "@/features/portal/client-chat-panel";
 import { SendByEmailDialog } from "@/features/portal/client-message-email";
 import type { StageCount } from "./stage-questions-data";
@@ -109,8 +109,8 @@ export function StageQuestionsThread({
         body: { client_id: clientId, thread: dossierId, body, milestone_instance_id: milestoneId },
       });
       setDraft("");
-      await load();
-      onChanged?.();
+      // This thread, the stage's count, and Client Queries beside the stages.
+      emitRefresh({ scope: "client", clientId });
     } catch (e) {
       toast.error(errMsg(e));
     } finally {

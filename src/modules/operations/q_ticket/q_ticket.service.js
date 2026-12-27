@@ -17,6 +17,8 @@ const events = require("./q_ticket.events");
 const notices = require("./q_ticket.notices");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
+// Lazy: the portal reads this module for the queries a client raises.
+const chat = () => require("../../portal/portal_chat.service");
 
 /** Raise a ticket. `clientId` is present when it comes from the portal. */
 async function raise(client, { dossierId, milestoneInstanceId = null, subject, body = null, raisedBy = null, raisedByEmail = null, clientId = null, actor = {} }) {
@@ -147,7 +149,65 @@ async function detail(client, { ticketId, clientId = null, forClient = false }) 
   };
 }
 
-const list = (client, q) => repo.list(client, q);
+/** A client's question on a stage, as a row of the same list. */
+const asQuery = (q) => ({
+  q_ticket_id: null,
+  message_id: q.message_id,
+  dossier_id: q.dossier_id,
+  dossier_ref: q.dossier_ref,
+  milestone_instance_id: q.milestone_instance_id,
+  milestone_label: q.milestone_label,
+  milestone_label_en: q.milestone_label_en,
+  milestone_code: q.milestone_code,
+  // Off the file: its questions stay, and the row says so.
+  stage_off: q.stage_off,
+  subject: q.body || "",
+  status: q.answered ? "ANSWERED" : "OPEN",
+  raised_by: q.raised_by_email,
+  created_at: q.created_at,
+});
+
+/**
+ * The queue, or everything a file was asked: what a colleague logged, and what the
+ * client asked about a stage from the portal. What still waits for us comes first.
+ */
+async function list(client, q = {}) {
+  const tickets = await repo.list(client, q);
+  // A question from the portal waits or is answered: no other status is one of its.
+  if ((q.status && q.status !== "OPEN") || Number(q.offset) > 0) return tickets;
+  const everything = !q.status && (q.include_resolved === true || q.include_resolved === "true");
+  const asked = await repo.stageQuestions(client, { dossierId: q.dossier_id || null, answered: everything });
+  if (!asked.length) return tickets;
+  const closed = (r) => r.status === "RESOLVED" || r.status === "ANSWERED";
+  return [...tickets, ...asked.map(asQuery)].sort((a, b) => closed(a) - closed(b) || new Date(b.created_at) - new Date(a.created_at));
+}
+
+/** Whose question it is, or the plain "not there" when nobody asked about that stage. */
+async function askedOn(client, { dossierId, milestoneId }) {
+  const [question] = await repo.stageQuestions(client, { dossierId, milestoneId });
+  if (!question) throw new AppError("NOT_FOUND", "No client has asked about that stage on this file", 404);
+  return question;
+}
+
+/** The messages about one stage, the client's and ours, and where an answer that is not among them is. */
+async function stageThread(client, { dossierId, milestoneId }) {
+  const question = await askedOn(client, { dossierId, milestoneId });
+  const messages = await chat().stageMessages(client, { clientId: question.client_id, dossierId, milestoneId });
+  const last = messages.map((m) => m.direction).lastIndexOf("CLIENT");
+  return { ...asQuery(question), messages, answered_elsewhere: question.answered && !messages.slice(last + 1).length };
+}
+
+/** Our answer: a message of the shipment's conversation that names the stage, so the client reads it where they asked. */
+async function stageReply(client, { dossierId, milestoneId, body, actor = {} }) {
+  const question = await askedOn(client, { dossierId, milestoneId });
+  return chat().staffSend(client, { clientId: question.client_id, thread: dossierId, body, milestoneId, asked: true, actor });
+}
+
+/** Opening the questions is reading them: the client sees "seen", the reader's own bell about them goes. */
+async function stageRead(client, { dossierId, milestoneId, actor = {} }) {
+  const question = await askedOn(client, { dossierId, milestoneId });
+  return chat().staffRead(client, { clientId: question.client_id, thread: dossierId, actor });
+}
 const listForClient = (client, clientId) => repo.listForClient(client, clientId);
 
-module.exports = { raise, reply, resolve, detail, list, listForClient };
+module.exports = { raise, reply, resolve, detail, list, listForClient, stageThread, stageReply, stageRead };

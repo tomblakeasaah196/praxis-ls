@@ -49,9 +49,8 @@ const costsToReconcile = async (client, dossierId) => (await read(client, dossie
   "SELECT EXISTS (SELECT 1 FROM costing WHERE dossier_id = $1 AND status = 'APPROVED_LOCKED') " +
     " AND NOT EXISTS (SELECT 1 FROM dossier_reconciliation WHERE dossier_id = $1 AND status = 'SETTLED') AS due"))[0].due;
 
-/** Questions of the client nobody has closed. */
-const openQueries = async (client, dossierId) => (await read(client, dossierId,
-  "SELECT count(*)::int AS n FROM q_ticket WHERE dossier_id = $1 AND status <> 'RESOLVED'"))[0].n;
+/** Questions of the client nobody has answered or closed. */
+const openQueries = async (client, dossierId) => (await require("../q_ticket/q_ticket.repo").countOn(client, dossierId)).open;
 
 module.exports = {
   papers, hasDeliveryNote, invoices, advances, cashRequests, supplierInvoices, purchaseOrders, costsToReconcile, openQueries,

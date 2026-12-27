@@ -352,6 +352,24 @@ describe("the team's side", () => {
     expect(mockNotified).toHaveLength(0);
   });
 
+  it("answers about a stage taken off the file, when the client asked about it (MIL-3)", async () => {
+    const gone = "33333333-3333-4333-8333-333333333333";
+    mockRepo.askedStage = async (c, { milestoneId }) => (milestoneId === gone ? { milestone_instance_id: gone } : null);
+    const answer = (milestoneId) => chat.staffSend(client, { clientId: "c1", thread: SHIP.dossier_id, body: "It was not needed.", milestoneId, asked: true, actor: { user_id: "ops-1" } });
+    await answer(gone);
+    expect(inserted.messages[0]).toMatchObject({ direction: "STAFF", milestoneId: gone });
+    // A stage nobody asked about, and that is not on the file, is still refused.
+    await expect(answer("44444444-4444-4444-8444-444444444444")).rejects.toMatchObject({ code: "MILESTONE_MISMATCH" });
+  });
+
+  it("opens to whoever works the file only what was sent about a stage", async () => {
+    mockStored["tenant_x/vault/doc_1.jpg"] = Buffer.from("jpg");
+    await expect(chat.staffAttachment(client, { attachmentId: "a1", onStagesOnly: true })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    const { attachment } = mockRepo;
+    mockRepo.attachment = async (...a) => ({ ...(await attachment(...a)), milestone_instance_id: "22222222-2222-4222-8222-222222222222" });
+    await expect(chat.staffAttachment(client, { attachmentId: "a1", onStagesOnly: true })).resolves.toBeTruthy();
+  });
+
   it("clears the reader's own bell notices with the count, on reading and on answering (POR-03)", async () => {
     const cleared = [];
     mockRepo.clearStaffAlerts = async (_c, q) => cleared.push(q) && 2;
