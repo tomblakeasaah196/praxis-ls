@@ -2265,6 +2265,9 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/q-tickets/:id` | — |
 | POST | `/api/tenant/q-tickets/:id/replies` | — |
 | POST | `/api/tenant/q-tickets/:id/resolve` | — |
+| GET | `/api/tenant/q-tickets/stages/:dossierId/:milestoneId` | — |
+| POST | `/api/tenant/q-tickets/stages/:dossierId/:milestoneId/read` | — |
+| POST | `/api/tenant/q-tickets/stages/:dossierId/:milestoneId/replies` | — |
 
 ### `tenant/quotations`
 

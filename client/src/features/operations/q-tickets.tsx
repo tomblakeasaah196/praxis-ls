@@ -11,6 +11,11 @@
  * SO AN ANSWERED ONE STAYS ON ITS FILE. The queue across every file lists what
  * still needs us; a file lists all of its queries, the answered ones last.
  *
+ * WHAT A CLIENT ASKS ABOUT A STAGE FROM THE PORTAL IS IN THE SAME LIST (meeting of
+ * 26/12/2026). It is a message of the shipment's conversation, so its row has no
+ * ticket of its own: it opens that stage's messages, and our answer goes where the
+ * client asked. A stage taken off the file keeps its questions.
+ *
  * INTERNAL NOTES ARE IN THE SAME THREAD, marked. The alternative — somewhere
  * else to write "broker says red channel, don't tell the client yet" — is how
  * half a conversation goes missing. The portal filters them out server-side; the
@@ -19,6 +24,8 @@
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Bubble, type Message } from "@/features/portal/client-chat-panel";
+import { SendByEmailDialog } from "@/features/portal/client-message-email";
 import { Dialog } from "@/components/ui/dialog";
 import { FormButtons } from "@/components/ui/form-buttons";
 import { InfoHint } from "@/components/ui/info-hint";
@@ -34,14 +41,19 @@ import { cn } from "@/lib/cn";
 import { focusFirstInvalid } from "@/lib/focus-first-invalid";
 import { dateTimeFmt } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
+import { emitRefresh, useRefreshEvent } from "@/lib/open-in-app";
 import { useCan } from "@/lib/route-access";
 import { stageLabel } from "@/lib/stage-name";
 import { useCloseGuard } from "@/lib/use-close-guard";
 import { errMsg, useResource } from "@/lib/use-resource";
 
 export type QTicket = {
-  q_ticket_id: string;
+  /** Null for what a client asked about a stage from the portal. */
+  q_ticket_id: string | null;
   dossier_id: string;
+  milestone_instance_id?: string | null;
+  /** The stage was taken off the file since. */
+  stage_off?: boolean;
   dossier_ref?: string | null;
   milestone_label?: string | null;
   milestone_label_en?: string | null;
@@ -72,15 +84,21 @@ const postReply = (id: string, body: string, internal: boolean) =>
   tenant(`/q-tickets/${id}/replies`, { method: "POST", body: { body, internal } });
 const resolveTicket = (id: string) => tenant(`/q-tickets/${id}/resolve`, { method: "POST", body: {} });
 
+/** One stage's messages: what the client asked from the portal, and our answers. */
+type StageThread = QTicket & { messages: Message[]; answered_elsewhere: boolean };
+const stagePath = (t: QTicket) => `/q-tickets/stages/${t.dossier_id}/${t.milestone_instance_id}`;
+
 const TONE: Record<string, "ok" | "warn" | "blue" | "mute"> = {
   OPEN: "warn",
   IN_PROGRESS: "blue",
   RESOLVED: "ok",
+  ANSWERED: "ok",
 };
 const STATUS_LABEL: Record<string, string> = {
   OPEN: "Waiting on Us",
   IN_PROGRESS: "In Progress",
   RESOLVED: "Resolved",
+  ANSWERED: "Answered",
 };
 
 const StatusPill = ({ status }: { status: string }) => (
@@ -227,6 +245,103 @@ function TicketThread({
   );
 }
 
+const stageOf = (t: QTicket) => stageLabel(t.milestone_label, t.milestone_label_en) || tr("Stage");
+
+/** What a client asked about one stage from the portal, and the answer that goes back there. */
+function StageQuestion({ row, onChanged, onClose }: { row: QTicket; onChanged: () => void; onClose: () => void }) {
+  const tickets = useCan("MOD-31");
+  const inbox = useCan("MOD-64C");
+  const mayAnswer = tickets("edit") || inbox("edit");
+  const path = stagePath(row);
+  const data = useResource(() => tenant<StageThread>(path), [path]);
+  const [body, setBody] = React.useState("");
+  const [tried, setTried] = React.useState(false);
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const [emailing, setEmailing] = React.useState<Message | null>(null);
+  const formRef = React.useRef<HTMLFormElement>(null);
+  const [close, closeDialog] = useCloseGuard(!!body.trim(), onClose);
+
+  // Opening the questions is reading them: the client sees "seen".
+  const loaded = !!data.data;
+  React.useEffect(() => {
+    if (!loaded) return;
+    tenant(`${path}/read`, { method: "POST", body: {} }).catch(() => {
+      /* @silent:teardown, the questions are on screen: a mark that failed is made at the next opening. */
+    });
+  }, [loaded, path]);
+
+  async function send(e: React.FormEvent) {
+    e.preventDefault();
+    if (!body.trim()) {
+      setTried(true);
+      focusFirstInvalid(formRef.current);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await tenant(`${path}/replies`, { method: "POST", body: { body: body.trim() } });
+      setBody("");
+      setTried(false);
+      data.reload();
+      onChanged();
+    } catch (err) {
+      setError(errMsg(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const t = data.data;
+  return (
+    <Dialog
+      open
+      onClose={close}
+      size="lg"
+      title={stageOf(row)}
+      headerRight={<StatusPill status={(t || row).status} />}
+    >
+      {data.error ? (
+        <ErrorState message={data.error} />
+      ) : !t ? (
+        <SkeletonTable rows={3} cols={1} />
+      ) : (
+        <form ref={formRef} className="space-y-3" onSubmit={send} noValidate>
+          <p className="micro">
+            {[t.dossier_ref, tr("Asked from the client portal"), t.stage_off && tr("This stage was taken off the file")].filter(Boolean).join(" · ")}
+          </p>
+          <ul className="grid gap-2" aria-label={tv("Client questions on {{stage}}", { stage: stageOf(row) })}>
+            {t.messages.map((m) => (
+              <Bubble key={m.message_id} m={m} onEmail={inbox("edit") ? setEmailing : undefined} />
+            ))}
+          </ul>
+          {t.answered_elsewhere && <p className="micro">{tr("Answered in this shipment's conversation, without naming the stage.")}</p>}
+          {mayAnswer && (
+            <Field
+              label={tr("Reply")}
+              about={tr("The client reads your answer in this shipment's conversation in their portal.")}
+              error={tried && !body.trim() ? tr("Write your answer first.") : undefined}
+            >
+              <Textarea rows={3} value={body} maxLength={4000} onChange={(e) => setBody(e.target.value)} />
+            </Field>
+          )}
+          {error && <ErrorState message={error} />}
+          {mayAnswer && (
+            <div className="flex justify-end pt-2">
+              <Button type="submit" loading={busy}>
+                {tr("Send Reply")}
+              </Button>
+            </div>
+          )}
+        </form>
+      )}
+      <SendByEmailDialog message={emailing} onClose={() => setEmailing(null)} onSent={data.reload} />
+      {closeDialog}
+    </Dialog>
+  );
+}
+
 /** Raise a ticket from our side — a query that arrives by phone still belongs on the file. */
 function LogQueryDialog({
   dossierId,
@@ -312,10 +427,13 @@ export function QTickets({ dossierId }: { dossierId?: string }) {
   // Raising a query is POST /q-tickets, MOD-31 `create`.
   const can = useCan("MOD-31");
   const list = useResource(() => listTickets(dossierId), [dossierId]);
-  const [open, setOpen] = React.useState<string | null>(null);
+  const [open, setOpen] = React.useState<QTicket | null>(null);
   const [logging, setLogging] = React.useState(false);
 
   const rows = list.data || [];
+  const keyOf = (t: QTicket) => t.q_ticket_id || `${t.dossier_id}:${t.milestone_instance_id}`;
+  // A question that arrives, or one answered beside its stage, shows here at once.
+  useRefreshEvent(() => list.reload());
 
   return (
     <div className="space-y-3">
@@ -345,14 +463,14 @@ export function QTickets({ dossierId }: { dossierId?: string }) {
       ) : (
         <ul className="space-y-1.5">
           {rows.map((t) => (
-            <li key={t.q_ticket_id}>
+            <li key={keyOf(t)}>
               <button
                 type="button"
-                onClick={() => setOpen(t.q_ticket_id)}
+                onClick={() => setOpen(t)}
                 className="flex w-full items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-left hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span className="min-w-0">
-                  <span className="block text-sm text-foreground">{t.subject}</span>
+                  <span className={cn("block text-sm text-foreground", !t.q_ticket_id && "line-clamp-2")}>{t.subject || tr("A file, without a text")}</span>
                   <span className="micro block">{about(t) || dateTimeFmt(t.created_at)}</span>
                 </span>
                 <StatusPill status={t.status} />
@@ -362,7 +480,15 @@ export function QTickets({ dossierId }: { dossierId?: string }) {
         </ul>
       )}
 
-      {open && <TicketThread ticketId={open} onChanged={list.reload} onClose={() => setOpen(null)} />}
+      {open?.q_ticket_id && <TicketThread ticketId={open.q_ticket_id} onChanged={list.reload} onClose={() => setOpen(null)} />}
+      {open && !open.q_ticket_id && (
+        <StageQuestion
+          row={open}
+          // The count beside the stage, and this list with it.
+          onChanged={() => emitRefresh({ scope: "screen" })}
+          onClose={() => setOpen(null)}
+        />
+      )}
       {logging && dossierId && (
         <LogQueryDialog dossierId={dossierId} onClose={() => setLogging(false)} onDone={list.reload} />
       )}

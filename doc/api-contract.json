@@ -5604,6 +5604,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/q-tickets/stages/:dossierId/:milestoneId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/quotations/": {
       "auth": true,
       "rbac": true,
@@ -12096,6 +12102,18 @@
       "tier": "gated"
     },
     "POST /api/tenant/q-tickets/:id/resolve": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/q-tickets/stages/:dossierId/:milestoneId/read": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/q-tickets/stages/:dossierId/:milestoneId/replies": {
       "auth": true,
       "rbac": true,
       "validated": false,

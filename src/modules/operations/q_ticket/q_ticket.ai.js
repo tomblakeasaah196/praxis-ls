@@ -25,6 +25,7 @@ module.exports = {
   reads: [
     { key: "list_q_tickets", service: service.list, permission: { module: MOD, action: "view" }, describe: "List client query tickets (filter by dossier, milestone or status)." },
     { key: "get_q_ticket", service: (c, p) => service.detail(c, { ticketId: p.q_ticket_id || p.id || p }), permission: { module: MOD, action: "view" }, describe: "Get one query ticket by id, with its reply thread." },
+    { key: "read_stage_questions", service: (c, p) => service.stageThread(c, { dossierId: p.dossier_id, milestoneId: p.milestone_instance_id }), schema: validator.schemas.aiStage, permission: { module: MOD, action: "view" }, describe: "Read what a client asked about one stage of a file from the portal, with our answers. Rows of list_q_tickets without a q_ticket_id are these." },
   ],
 
   writes: [
@@ -43,6 +44,14 @@ module.exports = {
       permission: { module: MOD, action: "edit" },
       confirm: true,
       describe: "Reply to a query ticket by id. `internal` keeps the note off the client's portal thread.",
+    },
+    {
+      key: "answer_stage_question",
+      service: (c, p, actor) => service.stageReply(c, { dossierId: p.dossier_id, milestoneId: p.milestone_instance_id, body: p.body, actor }),
+      schema: validator.schemas.aiStageReply,
+      permission: { module: MOD, action: "edit" },
+      confirm: true,
+      describe: "Answer what a client asked about one stage from the portal. The client reads the answer in the shipment's conversation.",
     },
     {
       key: "resolve_q_ticket",

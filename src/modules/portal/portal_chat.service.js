@@ -390,6 +390,12 @@ async function staffMessages(c, { clientId, thread, before = null }) {
   };
 }
 
+/** What was said about one stage, both sides, oldest first: the operations file's Client Queries. */
+async function stageMessages(c, { clientId, dossierId, milestoneId }) {
+  const rows = await repo.messages(c, { clientId, dossierId, milestoneId, limit: 200, clientView: false });
+  return rows.map((r) => messageView(r));
+}
+
 /** The thread a certificate is asked for: the client's own, or one of their shipments (15800). */
 async function certificateSource(c, { clientId, thread }) {
   const dossier = await staffDossier(c, { clientId, thread });
@@ -408,10 +414,12 @@ async function staffRead(c, { clientId, thread, actor = {} }) {
 }
 
 /** A reply from the team, with a file or not. */
-async function staffSend(c, { clientId, thread, body = "", milestoneId = null, file = null, meta = {}, location = null, actor = {}, slug }) {
+async function staffSend(c, { clientId, thread, body = "", milestoneId = null, asked = false, file = null, meta = {}, location = null, actor = {}, slug }) {
   assertNotEmpty({ body, file, location });
   const dossier = await staffDossier(c, { clientId, thread });
-  const stage = await namedStage(c, { dossier, milestoneId });
+  // An answer names the stage the client asked about, also one taken off the file since.
+  const stage = (asked && dossier && (await repo.askedStage(c, { clientId, dossierId: dossier.dossier_id, milestoneId })))
+    || (await namedStage(c, { dossier, milestoneId }));
   const stored = file ? await storeAttachment(c, { clientId, file, meta, status: "VERIFIED", slug, actor }) : null;
   const row = await atomically(c, async () => {
     const m = await repo.insertMessage(c, {
@@ -438,9 +446,11 @@ async function staffMilestoneQuestions(c, { clientId, dossierId }) {
   return repo.milestoneQuestions(c, { clientId, dossierId: dossier.dossier_id });
 }
 
-async function staffAttachment(c, { attachmentId, size = null }) {
+/** `onStagesOnly`: the reader works the file and does not answer the Client Inbox, so only
+ *  what was sent about a stage is theirs to open. */
+async function staffAttachment(c, { attachmentId, size = null, onStagesOnly = false }) {
   const a = await repo.attachment(c, { attachmentId });
-  if (!a) throw new AppError("NOT_FOUND", "Attachment not found", 404);
+  if (!a || (onStagesOnly && !a.milestone_instance_id)) throw new AppError("NOT_FOUND", "Attachment not found", 404);
   return attachmentBytes(a, size);
 }
 
@@ -616,6 +626,6 @@ const KIND_LINE = {
 
 module.exports = {
   threads, unread, messages, read, send, clientAttachment,
-  staffThreads, staffMessages, staffRead, staffSend, staffAttachment, staffInbox, staffMilestoneQuestions, certificateSource,
+  staffThreads, staffMessages, stageMessages, staffRead, staffSend, staffAttachment, staffInbox, staffMilestoneQuestions, certificateSource,
   sniffAudio, PAGE, INBOX_MODULE,
 };
