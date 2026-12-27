@@ -34,14 +34,14 @@ const nameSpellsForm = (name: string, form: string) =>
  * the only pages with a German version (owner decision 19). The labels are the
  * dictionary's `site.legal.de` strings, German in both language trees.
  */
-type Lang = "en" | "de";
+type Lang = "en" | "fr" | "de";
 
 export function ImpressumPage() {
   const { t } = useTranslation();
-  const [lang, setLang] = React.useState<Lang>("en");
   // What the page is written in when it is not German: French, on a site in French only.
-  const own = useSiteSwitches().only === "fr" ? "fr" : "en";
-  const shown = lang === "de" ? "de" : own;
+  const own: Lang = useSiteSwitches().only || "en";
+  const [german, setGerman] = React.useState(false);
+  const lang = german ? "de" : own;
   const [rows, setRows] = React.useState<LegalEntity[] | null>(null);
   const L = (key: string) => t(lang === "de" ? `site.legal.de.${key}` : `site.legal.${key}`);
 
@@ -61,7 +61,7 @@ export function ImpressumPage() {
     <PageShell overlayHeader label={t("site.legal.impressum")} footer>
       <PageHero slot="impressum-hero">
         <PageContainer size="reading" className="relative">
-          <div lang={shown}>
+          <div lang={lang}>
             <SectionHead
               as="h1"
               titleClass="hero-title"
@@ -74,18 +74,18 @@ export function ImpressumPage() {
       </PageHero>
       <section className="band doc-page">
         <PageContainer size="reading">
-          <header className="doc-head" lang={shown}>
+          <header className="doc-head" lang={lang}>
             <div className="lang-switch" role="group" aria-label="Language / Sprache">
-              <button type="button" lang={own} aria-pressed={lang === "en"} onClick={() => setLang("en")}>
+              <button type="button" lang={own} aria-pressed={!german} onClick={() => setGerman(false)}>
                 {own === "fr" ? "Français" : "English"}
               </button>
-              <button type="button" lang="de" aria-pressed={lang === "de"} onClick={() => setLang("de")}>
+              <button type="button" lang="de" aria-pressed={german} onClick={() => setGerman(true)}>
                 Deutsch
               </button>
             </div>
           </header>
 
-          <div className="mt-10" lang={shown}>
+          <div className="mt-10" lang={lang}>
             {(rows || []).map((e) => (
               <article key={e.id} className="legal-entity">
                 <h2 className="font-display text-h3 font-semibold">
@@ -179,7 +179,7 @@ export function ImpressumPage() {
           </div>
 
           {rows && rows.length ? (
-            <section className="legal-entity" lang={shown}>
+            <section className="legal-entity" lang={lang}>
               <h2 className="font-display text-title font-semibold">{L("disputes")}</h2>
               <p className="mt-3">{L("disputesText")}</p>
             </section>

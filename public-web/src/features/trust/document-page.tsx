@@ -6,7 +6,6 @@ import { PageContainer, PageShell } from "@/components/site/page-shell";
 import { Markdown } from "@/components/ui/markdown";
 import { ButtonLink } from "@/components/ui/button";
 import { getLang } from "@/lib/i18n";
-import { useSiteSwitches } from "@/lib/site-switches";
 import { p } from "@/lib/base-path";
 import { dateFmt } from "@/lib/format";
 import {
@@ -42,7 +41,6 @@ export function DocumentPage({ docKey }: { docKey?: string }) {
   const params = useParams();
   const key = docKey || params.key || "";
   const siteLang = getLang();
-  const { only } = useSiteSwitches();
   const [lang, setLang] = React.useState<DocumentLang>(siteLang === "fr" ? "fr" : "en");
   const [doc, setDoc] = React.useState<PublicDocument | null | undefined>(undefined);
 
@@ -57,9 +55,6 @@ export function DocumentPage({ docKey }: { docKey?: string }) {
       controller.abort();
     };
   }, [key, lang]);
-
-  // On a site allowed one language (LAN-03), that one, and German, which the law asks of two pages.
-  const languages = doc ? doc.languages.filter((l) => !only || l === only || l === "de" || l === doc.lang) : [];
 
   useRecordMeta(doc ? doc.title : null, doc && doc.summary ? doc.summary : null);
 
@@ -121,9 +116,9 @@ export function DocumentPage({ docKey }: { docKey?: string }) {
                   <ButtonLink href={documentPdfUrl(doc.key, doc.lang)} variant="outline" download>
                     {t("site.brand.downloadPdf")}
                   </ButtonLink>
-                  {languages.length > 1 ? (
+                  {doc.languages.length > 1 ? (
                     <div className="lang-switch" role="group" aria-label={t("site.trust.language")}>
-                      {languages.map((l) => (
+                      {doc.languages.map((l) => (
                         <button
                           key={l}
                           type="button"

@@ -399,8 +399,19 @@ const FIRST_PAINT_BUDGET_KB = 132.2;
  * paint is under its own limit. It costs about 10 kB; the portal's own quote
  * form left the same day (POR-01) and gave 8 of them back, which is why the
  * limit moves by so little. Measured 280.7; two tenths over it.
+ *
+ * ── 280.9 → 281.2, FOR A WEBSITE IN ONE LANGUAGE (27/12/2026) ────────────────
+ *
+ * LAN-03: where the admin console allows a website one language, the page a
+ * printed code opens and the Impressum are in it, and offer no other. That is
+ * 0.07 kB, in `verify-page` and `impressum-page`; the list of a document's
+ * languages is made on the server instead. The signing page and the account
+ * opening form learned the same for papers and had left 37 bytes of room, less
+ * than one build differs from the next: a new entry has a new name, written in
+ * every chunk, and that alone moves the total by about 0.1 kB. Measured 281.0;
+ * two tenths over it.
  */
-const DEFERRED_BUDGET_KB = 280.9;
+const DEFERRED_BUDGET_KB = 281.2;
 
 /**
  * What ONE route adds to the first paint: its own lazy chunk, plus everything
