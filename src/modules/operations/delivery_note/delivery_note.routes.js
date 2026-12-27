@@ -49,6 +49,7 @@ router.patch("/:id", requirePermission(MODULE, "edit"), validator.update, contro
 router.post("/:id/submit-for-approval", requirePermission(MODULE, "create"), validator.approval, controller.submitForApproval);
 router.post("/:id/withdraw-approval", requirePermission(MODULE, "create"), validator.approval, controller.withdrawApproval);
 router.get("/:id/send-defaults", requirePermission(MODULE, "create"), controller.sendDefaults);
+router.get("/:id/conversations", requirePermission(MODULE, "create"), controller.conversations);
 router.post("/:id/send", requirePermission(MODULE, "create"), validator.send, controller.send);
 
 // Named transitions — the shape each one actually needs, validated by name.

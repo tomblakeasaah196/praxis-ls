@@ -940,7 +940,7 @@ function DuplicatesPanel({
   const strong = candidates.filter((c) => c.score >= 80);
   if (strong.length === 0) return null;
   return (
-    <div className="rounded-xl border border-warn/40 bg-warn-fill/40 p-4">
+    <div className="rounded-xl border border-warn/40 bg-warn-fill/10 p-4">
       <div className="flex flex-wrap items-center gap-2">
         <Pill tone="orange">{tr("Possible Duplicates")}</Pill>
         <span className="micro">
@@ -1171,7 +1171,7 @@ function ConvertModal({
             ))}
           </ul>
         </div>
-        <div className="rounded-lg border border-warn/40 bg-warn-fill/30 p-3">
+        <div className="rounded-lg border border-warn/40 bg-warn-fill/10 p-3">
           <p className="mb-1 font-medium text-foreground">{tr("Not Copied")}</p>
           <ul className="list-disc space-y-1 pl-4 text-muted-foreground">
             {CONVERT_TODO.map((t) => (
@@ -1783,7 +1783,7 @@ function KpiDetails({
             p.doc_number || p.po_id.slice(0, 8),
             p.status ? enumLabel(p.status) : "—",
             dateFmt(p.created_at),
-            money(p.total_ttc),
+            money(p.total_ttc, p.currency || undefined),
           ],
         }));
       empty = tr("No open POs on the recent list.");
@@ -2378,7 +2378,7 @@ export function PartyDossier({
           )}
         </div>
         {blocked && p.hard_block_reason && (
-          <div className="mt-3 rounded-lg border border-bad/40 bg-bad-fill/40 px-3 py-2 text-sm text-foreground">
+          <div className="mt-3 rounded-lg border border-bad/40 bg-bad-fill/10 px-3 py-2 text-sm text-foreground">
             {trx("{{label}}: {{value}}", { label: <span className="font-medium">{tr("Blocked")}</span>, value: p.hard_block_reason })}
           </div>
         )}

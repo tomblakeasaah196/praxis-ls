@@ -2,6 +2,7 @@
 "use strict";
 const service = require("./portal.service");
 const quoteRequestService = require("../sales/quote_request/quote_request.service");
+const quoteForm = require("./portal_quote_form.service");
 const { readUpload } = require("../../shared/http/upload.middleware");
 const { asyncHandler, AppError } = require("../../utils/errors");
 const actor = (req) => req.user || { user_id: null };
@@ -43,6 +44,15 @@ const staffClientId = (req) => {
 module.exports = {
   listAccess: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.listAccess(c, req.query)) })),
   grant: asyncHandler(async (req, res) => { const b = req.body; res.status(201).json({ data: await req.tenantDb((c) => service.grantAccess(c, { portal: b.portal, subjectEmail: b.subject_email, clientId: b.client_id, expiresAt: b.expires_at, accessScope: b.access_scope, isClientAdmin: b.is_client_admin, actor: actor(req) })) }); }),
+  updateAuditor: asyncHandler(async (req, res) => {
+    const b = req.body;
+    const auth = require("../portal_auth/portal_auth.service");
+    const row = await req.tenantDb((c) => service.updateAuditor(c, { id: req.params.id, email: b.subject_email, expiresAt: b.expires_at, actor: actor(req) }));
+    if (row.moved_from || b.full_name) {
+      await req.identityDb((c) => auth.loginFor(c, { email: row.subject_email, previousEmail: row.moved_from, fullName: b.full_name }));
+    }
+    res.json({ data: row });
+  }),
   setTeamRole: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.setTeamRole(c, { id: req.params.id, accessScope: req.body.access_scope, isClientAdmin: req.body.is_client_admin, actor: actor(req) })) })),
   revoke: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.revokeAccess(c, { id: req.params.id, actor: actor(req) })) })),
   check: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.checkAccess(c, { email: req.query.email, portal: req.query.portal })) })),
@@ -54,18 +64,17 @@ module.exports = {
   clientMessages: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.clientMessages(c, { clientId: clientId(req), dossierId: req.query.dossier_id || null })) })),
   sendClientMessage: asyncHandler(async (req, res) => res.status(201).json({ data: await req.tenantDb((c) => service.sendClientMessage(c, { clientId: clientId(req), body: req.body.body, dossierId: req.body.dossier_id || null, authorEmail: (req.portal && req.portal.user && req.portal.user.email) || null })) })),
   exportClientChat: asyncHandler(async (req, res) => {
-    const out = await req.tenantDb((c) => service.exportClientChat(c, { clientId: clientId(req) }));
+    const out = await req.tenantDb((c) => service.exportClientChat(c, { clientId: clientId(req), language: ["en", "fr"].includes(req.query.lang) ? req.query.lang : null }));
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", 'attachment; filename="client-conversation.pdf"');
-    if (out.verify) res.setHeader("X-Praxis-Verify", out.verify);
     res.send(out.buffer);
   }),
   clientQuoteRequests: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.clientQuoteRequests(c, { clientId: clientId(req) })) })),
   // The signed-in PERSON is the requester (meeting 6, item 2.4) — their name
   // and address, never the company record's.
-  createClientQuote: asyncHandler(async (req, res) => res.status(201).json({ data: await req.tenantDb((c) => service.createClientQuote(c, { clientId: clientId(req), data: req.body, user: req.portal.user || {} })) })),
-  /** The services the quote wizard offers — every active one, with its card, flow and Incoterms. */
-  clientQuoteServices: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.clientQuoteServices(c)) })),
+  createClientQuote: asyncHandler(async (req, res) => res.status(201).json({ data: await req.tenantDb((c) => quoteForm.send(c, { clientId: clientId(req), data: req.body, user: req.portal.user || {}, language: (req.query && req.query.lang) || null })) })),
+  /** What the New Quote form is drawn from: the services on offer, and who is asking. */
+  clientQuoteForm: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => quoteForm.form(c, { clientId: clientId(req), user: req.portal.user || {} })) })),
   /** One request: scope, documents, stage timeline, the quotation that answered it. */
   clientQuoteRequest: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.clientQuoteRequest(c, { clientId: clientId(req), id: req.params.id })) })),
   /**

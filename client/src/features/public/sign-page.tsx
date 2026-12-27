@@ -1,6 +1,10 @@
 /**
  * The public signing page — what a counterparty sees when they open the link.
  *
+ * Since SIG-04 (26/12/2026) the link opens on the company's website, and the
+ * page people use is `public-web/src/features/sign/sign-page.tsx`. This one
+ * answers only where that app is not being served.
+ *
  * doc/SIGNATURE_ENGINEERING_GUIDE.md §6.6.
  *
  * ── Who this is for ────────────────────────────────────────────────────────
@@ -20,10 +24,7 @@
  *    verified it is the thing this wording exists to avoid.
  * 3. THE CARDS ARE THE VAULT'S CARDS. `SignatureCardGrid` is imported from
  *    `features/vault/signature-cards` — the same component the sender
- *    renders. Blocked cards show DISABLED with a reason
- *    rather than hidden, so a counterparty told "you can sign this by hand"
- *    sees why that option is greyed out instead of wondering if the page is
- *    broken.
+ *    renders. Only the ways that are available are on the page (SIG-06).
  * 4. NOTHING SIGNS WITHOUT A VERIFIED CODE. Every completion path passes
  *    through the OTP (Q1, §1.5(b)) — the button does not exist until the code
  *    is verified, and the server refuses regardless of what the button does.
@@ -69,6 +70,8 @@ type Payload = {
   /** The company on the document, which is who is asking. */
   company?: string | null;
   status: string;
+  /** Where the link stands: open, or what became of it. */
+  state?: "OPEN" | "SIGNED" | "DECLINED" | "AMENDED" | "CLOSED";
   request: {
     doc_type: string;
     /* In words, resolved server-side — never the raw enum on a page a
@@ -289,7 +292,9 @@ export function SignPage() {
       setRole((prev) => prev || r.signer.party_role || "");
       setPreset((prev) => prev ?? r.menu.default ?? null);
       setVerified(Boolean(r.otp && r.otp.verified_at));
-      setGone(null);
+      // A link opened again says where it stands, not a form that would be refused.
+      if (r.state === "SIGNED" || r.state === "DECLINED") setOutcome(r.state);
+      setGone(r.state === "CLOSED" || r.state === "AMENDED" ? r.state : null);
     } catch (e) {
       // E2E-04: a server that cannot sign says so; the link itself is fine.
       const code = e && typeof e === "object" && "code" in e ? String((e as { code?: unknown }).code || "") : "";
@@ -472,7 +477,7 @@ export function SignPage() {
 
       <section className="mt-6 space-y-3">
         <h2 className="text-title font-semibold">{c.method}</h2>
-        {/* Rule 3 — the vault's own grid, blocked cards included. */}
+        {/* Rule 3 — the vault's own grid. */}
         <SignatureCardGrid menu={plainMenu(data.menu)} value={preset} onChange={setPreset} />
         {needsMark ? (
           <div className="space-y-2">

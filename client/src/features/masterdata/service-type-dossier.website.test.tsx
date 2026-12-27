@@ -79,7 +79,6 @@ function mount(publicServices: unknown) {
     <ServiceTypeDossier
       serviceTypeId={ST_ID}
       onEdit={() => {}}
-      onPublishTemplate={() => {}}
       onEditPolicy={() => {}}
     />,
     { routes: baseRoutes(publicServices) },

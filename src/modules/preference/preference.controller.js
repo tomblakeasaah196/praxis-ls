@@ -76,7 +76,7 @@ module.exports = {
   }),
 
   putMail: asyncHandler(async (req, res) => {
-    const data = await req.identityDb((c) => service.setMail(c, { userId: req.user.user_id, arrange: req.body.arrange }));
+    const data = await req.identityDb((c) => service.setMail(c, { userId: req.user.user_id, arrange: req.body.arrange, folded: req.body.folded }));
     res.json({ data });
   }),
 };

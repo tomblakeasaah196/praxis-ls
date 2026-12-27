@@ -14,7 +14,6 @@ import { tr, trc, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { PhoneIcon, PhoneDownIcon, MicIcon, MicOffIcon, ExpandIcon } from "@/components/ui/icons";
 import { useCall, answer, decline, hangup, setMuted } from "./call-session";
-import { useCallProcessing, processorsSentence } from "./call-capabilities";
 import { RecordingNotice, PeerMutedLine } from "./call-parts";
 import { fmtClock, ringingFor, RING_WINDOW_S } from "./call-time";
 import { useCallView, setCallView } from "./call-view";
@@ -24,7 +23,6 @@ export function ThreadCallStrip({ groupId }: { groupId: string | null | undefine
   const call = useCall();
   const live = !!groupId && call.call?.group_id === groupId
     && call.phase !== "idle" && call.phase !== "ended";
-  const processing = useCallProcessing(live && call.recordingEnabled);
   const view = useCallView();
   if (!live) return null;
   const who = call.peerName || tr("Someone");
@@ -56,7 +54,7 @@ export function ThreadCallStrip({ groupId }: { groupId: string | null | undefine
             </Button>
           )}
         </div>
-        {call.recordingEnabled && <RecordingNotice future compact detail={processorsSentence(processing)} />}
+        {call.recordingEnabled && <RecordingNotice future />}
       </section>
     );
   }

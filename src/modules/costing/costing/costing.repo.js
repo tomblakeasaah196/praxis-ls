@@ -298,7 +298,8 @@ async function list(client, q = {}) {
  * been given, so "Approved: 3" meant "3 on this page".
  *
  * Money aggregates on `total_ttc_xaf` only. Summing `total_ttc` would add a USD
- * sheet to an XAF one.
+ * sheet to an XAF one. `approved_ttc_xaf` is what was approved: an unlock that
+ * is only asked for leaves the sheet approved, one that is granted does not.
  */
 async function kpis(client, q = {}) {
   const params = [];
@@ -326,7 +327,8 @@ async function kpis(client, q = {}) {
       "COUNT(*) FILTER (WHERE c.status = 'SUBMITTED_FOR_APPROVAL')::int AS to_approve, " +
       "COUNT(*) FILTER (WHERE c.status = 'APPROVED_LOCKED')::int AS approved, " +
       "COUNT(*) FILTER (WHERE c.status = 'UNLOCK_REQUESTED')::int AS unlock_requested, " +
-      "COALESCE(SUM(c.total_ttc_xaf), 0) AS total_ttc_xaf " +
+      "COALESCE(SUM(c.total_ttc_xaf), 0) AS total_ttc_xaf, " +
+      "COALESCE(SUM(c.total_ttc_xaf) FILTER (WHERE c.status IN ('APPROVED_LOCKED', 'UNLOCK_REQUESTED')), 0) AS approved_ttc_xaf " +
       "FROM costing c " +
       "LEFT JOIN dossier_visible d ON d.dossier_id = c.dossier_id " +
       "LEFT JOIN client_master cm ON cm.client_id = d.client_id " +
@@ -343,6 +345,7 @@ async function kpis(client, q = {}) {
     approved: Number(r.approved || 0),
     unlock_requested: Number(r.unlock_requested || 0),
     total_ttc_xaf: Number(r.total_ttc_xaf || 0),
+    approved_ttc_xaf: Number(r.approved_ttc_xaf || 0),
   };
 }
 
@@ -629,7 +632,9 @@ async function requestForCosting(client, quoteRequestId) {
             COALESCE(q.client_id, l.client_id) AS client_id, q.service_type_id,
             NULL::uuid AS rate_provider_id,
             COALESCE(${detailNumber("q.file_details", "gross_weight")}, q.estimated_weight) AS gross_weight,
-            'KG'::text AS weight_unit,
+            -- The unit Sales chose beside that weight; the request's own is always in kg.
+            CASE WHEN ${detailNumber("q.file_details", "gross_weight")} IS NULL THEN 'KG'
+                 ELSE COALESCE(NULLIF(q.file_details->>'weight_unit', ''), 'KG') END AS weight_unit,
             COALESCE(${detailNumber("q.file_details", "package_count")}::int, q.package_count) AS package_count,
             COALESCE(${detailNumber("q.file_details", "volume_cbm")}, q.volume_cbm) AS volume_cbm,
             ${detailNumber("q.file_details", "chargeable_weight")} AS chargeable_weight,
@@ -653,11 +658,13 @@ async function requestForCosting(client, quoteRequestId) {
 
 /** The costing request a sheet answers (ENG-04), newest first, or null. */
 async function costingRequestFor(client, costingId) {
+  const id = await identityPrefix(client);
   const { rows } = await client.query(
     `SELECT cr.costing_request_id, cr.status, cr.due_at, cr.requested_by, cr.assigned_to, cr.priced_at, cr.cancelled_at,
-            q.stage AS request_stage
+            u.full_name AS priced_by_name, q.stage AS request_stage
        FROM costing_request cr
        JOIN quote_request q ON q.quote_request_id = cr.quote_request_id
+       LEFT JOIN ${id}app_user u ON u.user_id = cr.priced_by
       WHERE cr.costing_id = $1 ORDER BY cr.created_at DESC LIMIT 1`,
     [costingId],
   );

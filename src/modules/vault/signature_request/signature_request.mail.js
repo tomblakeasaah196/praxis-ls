@@ -27,7 +27,7 @@ const { systemMailHtml, systemMailText } = require("../../../services/mail-layou
 const { dateFmt } = require("../../../services/documents/templates/kit");
 const paperLanguage = require("../../../services/documents/paper-language");
 const { asLang } = require("../../mail/signature/language");
-const { formalGreeting } = require("../../../shared/text/greeting");
+const { formalGreeting, greetingTo } = require("../../../shared/text/greeting");
 
 const t = (pair, lang) => (lang === "en" ? pair.en : pair.fr);
 /**
@@ -57,12 +57,42 @@ function labelOf(request, lang) {
   return String(request.doc_type || "").toLowerCase().replace(/_/g, " ").replace(/^./, (m) => m.toUpperCase());
 }
 
+/** A name with one of these words in it is a company's, in English or in French, whatever its capitals and accents. */
+const COMPANY_WORDS = new Set((
+  "sa sarl sarlu sas sasu ltd limited llc plc inc corp corporation gmbh bv spa ets etablissement etablissements group groupe company compagnie cie societe ste "
+  + "service services trading transit transport transports logistic logistics logistique construction constructions commerce import export express "
+  + "industry industries industrie holding holdings consulting agency agence enterprise enterprises entreprise entreprises bank banque international global"
+).split(" "));
+
+/** The words of a name, plain: "Société Générale S.A." is societe, generale, sa. */
+const wordsOf = (name) => String(name || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
+  .replace(/(?<=(?:^|[^\p{L}])\p{L})\.(?=\p{L}(?:[^\p{L}]|$))/gu, "").replace(/(?<!\p{L})[ld]['’]/gu, " ").split(/[^\p{L}\p{N}'’]+/u).filter(Boolean);
+
 /**
- * How the signer is greeted. A client or a supplier signing one of our papers
- * reads the formal greeting (EML-01); a colleague, a witness, and whoever signs
- * an HR paper (a new hire, an employee) are people we know, and keep their name.
+ * Is this the name of a company and not of a person? Its own record was asked
+ * to sign, the name is the one the paper is made out to, or it says so itself.
+ * A company greeted by its first word ("Dear Global,") reads as a mistake, and
+ * the formal greeting never does: when in doubt, formal.
+ *
+ * @param {string[]|null} [theirs]  the client's or the supplier's own names (short, legal, trading), from the paper.
  */
-function greetingFor(party, request, lang) {
+function isCompany(party, theirs = null) {
+  if (/^(?:client|supplier)(?:_master)?:/.test(String(party.source_ref || ""))) return true;
+  const words = wordsOf(party.full_name);
+  if (words.some((w) => COMPANY_WORDS.has(w))) return true;
+  // "Example Products" is still the company when its record says "Example Products SARL".
+  const own = (name) => wordsOf(name).filter((w) => !COMPANY_WORDS.has(w)).join(" ");
+  return words.length > 0 && (theirs || []).some((name) => own(name) === words.join(" "));
+}
+
+/**
+ * How the signer is greeted. The person at the client or the supplier who signs
+ * is named on the request, so they read "Dear Peter,". With only the company's
+ * own name and address to go by, the greeting is the formal one (EML-01). A
+ * colleague, a witness, and whoever signs an HR paper (a new hire, an employee)
+ * are people we know, and keep their name.
+ */
+function greetingFor(party, request, lang, theirs = null) {
   let module = "";
   try {
     module = (require("../../../services/documents/templates/registry").get(request.doc_type) || {}).module || "";
@@ -70,7 +100,7 @@ function greetingFor(party, request, lang) {
     /* @silent:parse an unregistered doc type names no module: it is not an HR paper. */
   }
   return party.party_kind === "COUNTERPARTY" && !module.startsWith("hr/")
-    ? formalGreeting(lang)
+    ? (isCompany(party, theirs) ? formalGreeting(lang) : greetingTo(lang, party.full_name))
     : `${t({ fr: "Bonjour", en: "Hello" }, lang)} ${party.full_name},`;
 }
 
@@ -81,7 +111,7 @@ function greetingFor(party, request, lang) {
  * treating it as an ordinary URL — a signer who forwards it has forwarded the
  * ability to sign as them.
  */
-function signingLinkEmail({ party, request, url, tenantName, language, brand = null, docNumber = null }) {
+function signingLinkEmail({ party, request, url, tenantName, language, brand = null, docNumber = null, theirs = null }) {
   const lang = language === "en" ? "en" : "fr";
   const doc = labelOf(request, lang);
   const who = tenantName || "";
@@ -92,7 +122,7 @@ function signingLinkEmail({ party, request, url, tenantName, language, brand = n
     heading: t({ fr: "Un document à signer", en: "A document to sign" }, lang),
     preheader: [doc, who].filter(Boolean).join(", "),
     lead: [
-      greetingFor(party, request, lang),
+      greetingFor(party, request, lang, theirs),
       t({ fr: "Nous vous invitons à signer le document ci-dessous.", en: "We invite you to sign the document below." }, lang),
       message ? t({ fr: `Notre message : « ${message} »`, en: `Our message: “${message}”` }, lang) : "",
     ].filter(Boolean),
@@ -132,20 +162,28 @@ const personal = (lang) => t({
  * the group. Only the record kinds a counterparty signs by link are known
  * here; anything else answers nothing and the caller keeps what it had.
  */
-const about = (table, key, { number = "x.doc_number", language = "NULL", written = language } = {}) =>
-  `SELECT ${number} AS number, x.entity_id, ${language} AS language, ${written} AS written,
+const about = (table, key, { number = "x.doc_number", language = "NULL", written = language, entity = "x.entity_id", theirs = "NULL" } = {}) =>
+  `SELECT ${number} AS number, ce.entity_id, ${language} AS language, ${written} AS written, ${theirs} AS theirs,
           COALESCE(NULLIF(ce.trading_name, ''), ce.legal_name) AS company
-     FROM ${table} x LEFT JOIN corporate_entity ce ON ce.entity_id = x.entity_id
+     FROM ${table} x LEFT JOIN corporate_entity ce ON ce.entity_id = ${entity}
     WHERE x.${key} = $1`;
+/** The client's or the supplier's own names, from the paper itself or from its file. */
+const CLIENT = "(SELECT ARRAY[cm.name, cm.legal_name, cm.trading_name] FROM client_master cm WHERE cm.client_id = x.client_id)";
+const FILE_CLIENT = "(SELECT ARRAY[cm.name, cm.legal_name, cm.trading_name] FROM dossier_visible d JOIN client_master cm ON cm.client_id = d.client_id WHERE d.dossier_id = x.dossier_id)";
+const SUPPLIER = "(SELECT ARRAY[sm.name, sm.legal_name, sm.trading_name] FROM supplier_master sm WHERE sm.supplier_id = x.supplier_id)";
+/** By the reference a signature is filed under: an invoice and an advance go by their paper's name. */
 const ABOUT = new Map(Object.entries({
-  quotation: about("quotation", "quotation_id", { language: "x.language" }),
+  quotation: about("quotation", "quotation_id", { language: "x.language", theirs: `COALESCE(${CLIENT}, (SELECT ARRAY[l.company_name] FROM lead l WHERE l.lead_id = x.lead_id))` }),
   employment_contract: about("hr_contract", "hr_contract_id", { language: "COALESCE(x.language, ce.default_language)", written: "x.language" }),
-  delivery_note: about("delivery_note", "delivery_note_id"),
-  transit_order: about("transit_order", "transit_order_id", { number: "x.ot_number" }),
-  invoice: about("invoice", "invoice_id"),
-  purchase_order: about("purchase_order", "purchase_order_id"),
+  delivery_note: about("delivery_note", "delivery_note_id", { theirs: FILE_CLIENT }),
+  transit_order: about("transit_order", "transit_order_id", { number: "x.ot_number", theirs: FILE_CLIENT }),
+  final_invoice: about("invoice", "invoice_id", { theirs: CLIENT }),
+  proforma_advance: about("advance", "advance_id", {
+    entity: "(SELECT d.entity_id FROM dossier_visible d WHERE d.dossier_id = x.dossier_id)", theirs: CLIENT,
+  }),
+  purchase_order: about("purchase_order", "po_id", { theirs: SUPPLIER }),
 }));
-const NOTHING = Object.freeze({ number: null, company: null, entityId: null, language: null, written: null });
+const NOTHING = Object.freeze({ number: null, company: null, entityId: null, language: null, written: null, theirs: null });
 async function aboutDocument(client, entityRef) {
   const [kind, id] = String(entityRef || "").split(":");
   const sql = ABOUT.get(kind);
@@ -154,7 +192,7 @@ async function aboutDocument(client, entityRef) {
     const { rows } = await client.query(sql, [id]);
     const r = rows[0] || {};
     return {
-      number: r.number || null, company: r.company || null, entityId: r.entity_id || null,
+      number: r.number || null, company: r.company || null, entityId: r.entity_id || null, theirs: r.theirs || null,
       language: asLang(r.language),
       // The record's own, without the company's default standing in for it.
       written: asLang(r.written),
@@ -204,7 +242,7 @@ async function senderOf(client, entityRef, tenantName = "") {
  * AND its number, and the company it signs for (E2E-25). A reader who was not
  * expecting it is told what to do (reply) rather than left to guess.
  */
-function otpEmail({ party, request, code, tenantName, language, docNumber = null, company = null, brand = null, markChange = false }) {
+function otpEmail({ party, request, code, tenantName, language, docNumber = null, company = null, brand = null, markChange = false, theirs = null }) {
   const lang = language === "en" ? "en" : "fr";
   const type = labelOf(request, lang);
   const doc = docNumber ? `${type} ${docNumber}` : type;
@@ -218,7 +256,7 @@ function otpEmail({ party, request, code, tenantName, language, docNumber = null
       heading: t({ fr: "Votre code pour modifier votre signature", en: "Your code to change your signature" }, lang),
       preheader: t({ fr: `Il expire dans ${OTP.TTL_MINUTES} minutes.`, en: `It expires in ${OTP.TTL_MINUTES} minutes.` }, lang),
       lead: [
-        greetingFor(party, request, lang),
+        greetingFor(party, request, lang, theirs),
         t({
           fr: `Ce code confirme que c'est bien vous qui modifiez votre signature ou votre tampon. Il expire dans ${OTP.TTL_MINUTES} minutes.`,
           en: `This code confirms that it is you changing your signature or name stamp. It expires in ${OTP.TTL_MINUTES} minutes.`,
@@ -236,7 +274,7 @@ function otpEmail({ party, request, code, tenantName, language, docNumber = null
     heading: t({ fr: "Votre code de signature", en: "Your signing code" }, lang),
     preheader: doc,
     lead: [
-      greetingFor(party, request, lang),
+      greetingFor(party, request, lang, theirs),
       who
         ? t({
           fr: `Ce code signe « ${doc} » pour ${who}. Il expire dans ${OTP.TTL_MINUTES} minutes.`,
@@ -280,7 +318,7 @@ function send(client, { to, subject, html, text, entityRef, documentVaultId = nu
  * the first message and finds it dead deserves to have been told, and a reader
  * who was not expecting any of this needs the sender named.
  */
-function reminderEmail({ party, request, url, tenantName, language, nudge, brand = null, docNumber = null }) {
+function reminderEmail({ party, request, url, tenantName, language, nudge, brand = null, docNumber = null, theirs = null }) {
   const lang = language === "en" ? "en" : "fr";
   const doc = labelOf(request, lang);
   const who = tenantName || "";
@@ -290,7 +328,7 @@ function reminderEmail({ party, request, url, tenantName, language, nudge, brand
     heading: t({ fr: "Votre signature est attendue", en: "Your signature is still awaited" }, lang),
     preheader: [doc, who].filter(Boolean).join(", "),
     lead: [
-      greetingFor(party, request, lang),
+      greetingFor(party, request, lang, theirs),
       t({ fr: `Nous attendons toujours votre signature sur « ${doc} ».`, en: `We are still waiting for your signature on “${doc}”.` }, lang),
       nudge >= 2 ? t({ fr: "C'est notre dernier rappel.", en: "This is our last reminder." }, lang) : "",
     ].filter(Boolean),
@@ -307,4 +345,4 @@ function reminderEmail({ party, request, url, tenantName, language, nudge, brand
   }, { brand, company: who });
 }
 
-module.exports = { signingLinkEmail, otpEmail, reminderEmail, send, aboutDocument, fixedLanguage, senderOf };
+module.exports = { signingLinkEmail, otpEmail, reminderEmail, send, aboutDocument, fixedLanguage, senderOf, ABOUT_KINDS: [...ABOUT.keys()] };

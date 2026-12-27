@@ -20,7 +20,11 @@ const { AppError } = require("../../../utils/errors");
 
 const token = z.object({ token: z.string().min(20).max(200) });
 
-const query = z.object({ lang: z.enum(["fr", "en"]).optional() });
+const query = z.object({
+  lang: z.enum(["fr", "en"]).optional(),
+  // A link made in TEST says so itself (services/signatures/sign-link.js).
+  e: z.enum(["sandbox", "live"]).optional(),
+});
 
 const otpBody = z.object({ lang: z.enum(["fr", "en"]).optional() }).strict();
 

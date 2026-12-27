@@ -147,7 +147,13 @@ const NOTIFIABLE = {
    * who can settle are exactly the ones who need to see the file move.
    */
   "reconciliation.submitted": { action: "view", title: "Reconciliation submitted", link: sheet },
-  "reconciliation.settled": { action: "view", title: "File reconciled", link: sheet },
+  "reconciliation.settled": {
+    action: "view", title: "File reconciled", link: sheet,
+    // Settling does not wait for missing cash, so the news says how much is missing.
+    about: (p) => (Number(p.outstanding_ttc) > 0
+      ? { facts: [[["Still to account for", "Reste à justifier"], { money: p.outstanding_ttc, currency: p.currency }]] }
+      : {}),
+  },
   "reconciliation.reopened": { action: "view", title: "Reconciliation re-opened", priority: "HIGH", link: sheet },
   "reconciliation.rejected": { action: "view", title: "Reconciliation sent back", priority: "HIGH", link: sheet },
   "reconciliation.proof_owed": { action: "view", title: "Receipt owed", priority: "HIGH", link: sheet },
@@ -288,8 +294,18 @@ const shortEntity = recordLabel.fallbackRef;
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 /** "annual leave, approved" -> "Annual leave, approved." */
 const sentence = (s) => (s ? `${cap(String(s).trim())}.` : null);
-/** As every record writes it: whole francs, "89,438 XAF" (CST-12). Null for nothing to say. */
-const fmtAmount = (x) => (Number(x) > 0 ? moneyText(x) : null);
+/**
+ * What an event says it is worth, as every record writes it: "89,438 XAF"
+ * (CST-12). In francs when it knows them, else in the record's own currency: a
+ * quotation of 2,157.97 EUR was announced as "2,158 XAF" (26/12/2026). Null for
+ * nothing to say.
+ */
+function amountSaid(payload) {
+  const { amount_xaf: francs, amount, total_ttc: total, currency } = payload || {};
+  const known = francs !== undefined && francs !== null;
+  const value = known ? francs : amount ?? total;
+  return Number(value) > 0 ? moneyText(value, known ? "XAF" : currency || "XAF") : null;
+}
 
 /**
  * "From Paul Atiock (paul@goum.cm)." — the person at a client who did it, when
@@ -316,7 +332,7 @@ function byLine(by) {
  * output of every title in NOTIFIABLE.
  */
 function composeBody({ title, entityRef = null, payload = {}, resolved = null } = {}) {
-  const amt = fmtAmount(payload && (payload.amount_xaf ?? payload.amount ?? payload.total_ttc));
+  const amt = amountSaid(payload);
   const ent = resolved ? recordLabel.describe(resolved) : cap(shortEntity(entityRef));
   const who = byLine(payload && payload.by);
   const line = `${title}${ent ? `: ${ent}` : ""}${amt ? ` (${amt})` : ""}`;
@@ -354,6 +370,19 @@ function linkOf(cfg, { entityRef, payload }) {
 }
 
 /**
+ * The approval answers whoever asked for it in person ("Your costing
+ * CST-2026-0001 was approved."). The module's news of the same decision is for
+ * everybody else: one decision is one bell per person.
+ */
+const ANSWERS = { approved: "approval.approved", rejected: "approval.rejected" };
+async function answeredInPerson(client, { eventTypeKey, entityRef, recipients }) {
+  const answer = ANSWERS[String(eventTypeKey).split(".").pop()];
+  if (!answer || !entityRef || !recipients.length) return [];
+  const repo = require("../../modules/notification/notification.repo");
+  return (await recordLabel.guarded(client, () => repo.answeredBy(client, { userIds: recipients, entityRef, answer }))) || [];
+}
+
+/**
  * Raise notifications for one emitted event, if it's on the allowlist. Notifies
  * the module's permission-holders (excluding the actor). Returns the count sent.
  */
@@ -375,6 +404,7 @@ async function onEvent(client, { eventTypeKey, moduleKey, entityRef = null, acto
     const repo = require("../../modules/notification/notification.repo");
     const service = require("../../modules/notification/notification.service");
     const recipients = await repo.recipientsWithPermission(client, moduleKey, cfg.action);
+    for (const u of await answeredInPerson(client, { eventTypeKey, entityRef, recipients })) told.add(u);
     const resolved = await recordLabel.resolve(client, entityRef);
     const { title, body } = describeEvent(cfg, { entityRef, payload, resolved });
     const category = categoryFor(eventTypeKey);

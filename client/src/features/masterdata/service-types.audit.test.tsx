@@ -134,7 +134,6 @@ const dossier360 = (id: string, over: Record<string, unknown> = {}) => ({
           label_en: "Vessel booking",
           weight: 100,
           owner_tier: "INTERNAL",
-          min_duration_hours: 8,
           default_offset_days: 0,
           chain_segment: "MAIN",
         },
@@ -176,6 +175,8 @@ const dossier360 = (id: string, over: Record<string, unknown> = {}) => ({
 
 function routes(over: Record<string, unknown> = {}) {
   return {
+    "/milestones/templates": dossier360(ST_ID).templates.map((t) => ({ ...t, service_type_id: ST_ID })),
+    "/milestones/system-default": [],
     "/service-types": [svc(ST_ID), svc(ST_B)],
     [`/service-types/${ST_ID}/360`]: dossier360(ST_ID),
     [`/service-types/${ST_B}/360`]: dossier360(ST_B),
@@ -218,7 +219,6 @@ function mountDossier(
       <ServiceTypeDossier
         serviceTypeId={ST_ID}
         onEdit={() => {}}
-        onPublishTemplate={() => {}}
         onEditPolicy={() => {}}
         onChanged={onChanged}
       />,
@@ -232,19 +232,6 @@ const writes = () => calls.filter((c) => c.method !== "GET");
 beforeEach(() => {
   fixtures.current = {};
   calls.length = 0;
-});
-
-describe("ST-01 · Publish New Version starts from the live chain", () => {
-  it("opens the editor on the company's stages, not the shipped default", async () => {
-    const user = userEvent.setup();
-    renderScreen(shell(EDITOR, <ServiceTypesPage />), {
-      routes: routes({ "/milestones/system-default": [] }),
-      path: `/?focus=${ST_ID}&tab=Milestones`,
-    });
-    await user.click(await screen.findByRole("button", { name: "Publish New Version" }));
-    expect(await screen.findByLabelText("Stage 1 label (English)")).toHaveValue("Vessel booking");
-    expect(screen.getByLabelText("Stage 1 label (French)")).toHaveValue("Réservation du navire");
-  });
 });
 
 describe("ST-02 · Archive asks first", () => {
@@ -315,7 +302,7 @@ describe("ST-04 · a field's label is typed locally and saved once", () => {
   });
 });
 
-describe("ST-05 · D6 · apply the chain to open files without one", () => {
+describe("ST-05 · D6 · give the stages to open files without any", () => {
   const waiting = {
     [`/service-types/${ST_ID}/360`]: dossier360(ST_ID, {
       stats: { ...dossier360(ST_ID).stats, files_without_chain: 3 },
@@ -323,15 +310,14 @@ describe("ST-05 · D6 · apply the chain to open files without one", () => {
     "/milestones/apply-to-open-files": { applied: 3, failed: [], version: 1 },
   };
 
-  it("offers the server's count to a role that may publish, and posts the service on confirm", async () => {
+  it("offers the server's count to a role that may change them, and posts the service on confirm", async () => {
     const user = userEvent.setup();
     mountDossier(EDITOR, "Overview", waiting);
-    await user.click(
-      await screen.findByRole("button", { name: "Apply to 3 Open Files Without a Chain" }),
-    );
-    const dialog = await screen.findByRole("dialog", { name: "Apply the chain to 3 open files?" });
+    expect(await screen.findByText("3 open files of this service have no milestones.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Give the Milestones" }));
+    const dialog = await screen.findByRole("dialog", { name: "Give the milestones to 3 open files?" });
     expect(writes()).toHaveLength(0);
-    await user.click(within(dialog).getByRole("button", { name: "Apply Chain" }));
+    await user.click(within(dialog).getByRole("button", { name: "Give the Milestones" }));
     await waitFor(() =>
       expect(writes()).toContainEqual({
         path: "/milestones/apply-to-open-files",
@@ -344,11 +330,11 @@ describe("ST-05 · D6 · apply the chain to open files without one", () => {
   it("is not offered to a reader, nor when no file is waiting", async () => {
     const { unmount } = mountDossier(READER, "Overview", waiting);
     await screen.findByRole("heading", { name: "Sea freight" });
-    expect(screen.queryByRole("button", { name: /Open Files Without a Chain/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Give the Milestones" })).not.toBeInTheDocument();
     unmount();
     mountDossier(EDITOR, "Overview");
     await screen.findByRole("heading", { name: "Sea freight" });
-    expect(screen.queryByRole("button", { name: /Without a Chain/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Give the Milestones" })).not.toBeInTheDocument();
   });
 });
 
@@ -431,7 +417,6 @@ describe("ST-23 · a dictionary line opens on the Financial Dictionary", () => {
           <ServiceTypeDossier
             serviceTypeId={ST_ID}
             onEdit={() => {}}
-            onPublishTemplate={() => {}}
             onEditPolicy={() => {}}
           />
           <Where />
@@ -580,7 +565,7 @@ describe("ST-19 · cards on a phone", () => {
   it.each(["Files", "Dictionary", "Milestones", "Details"])("%s renders no table", async (tab) => {
     mountDossier(EDITOR, tab);
     await screen.findByText(
-      { Files: "OF-2026-0001-SM", Dictionary: "THC", Milestones: "BOOKING", Details: "BL_NO" }[tab]!,
+      { Files: "OF-2026-0001-SM", Dictionary: "THC", Milestones: "Vessel booking", Details: "BL_NO" }[tab]!,
     );
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
     if (tab === "Dictionary") expect(screen.getByRole("button", { name: /Remove THC/i })).toBeInTheDocument();

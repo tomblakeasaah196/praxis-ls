@@ -182,7 +182,7 @@ All findings DONE except item 5 (DEFERRED by D2). Tracker counts: 68 DONE, 1 DEF
 ## Live QA on TEST (08/12/2026, after PR #754 went live)
 
 Every fix was checked on smartls.praxisls.com in TEST through Chrome, with two
-sample files made for it: FMA SERVICES CONSTRUCTION INTERNATIONAL, PAINT,
+sample files made for it: EXAMPLE SERVICES CONSTRUCTION INTERNATIONAL, PAINT,
 Aliağa to Douala (SL1TVMFHKBYEHQSM), and FM INDIA SUPPLY CHAIN PRIVATE LIMITED,
 TOWERS & STUBS, Nhava Sheva to Douala (SLY3PKY0YCHE05SM). The tracker's
 "Live QA" column and sheet hold the result of each check.

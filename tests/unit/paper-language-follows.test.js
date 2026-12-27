@@ -220,15 +220,23 @@ describe("the account opening form", () => {
   });
 });
 
-describe("the two control sheets that print both languages side by side", () => {
-  const { buildReconciliationHtml, buildCashCountHtml } = require("../../src/services/pdf.templates");
-  const data = { doc_number: "R-1", entity: "A company", status: "APPROVED_LOCKED", balances: {}, outstanding: {}, difference: 4, denominations: [], approved_by: "A B", verify: "v" };
-  test.each([["the bank reconciliation", buildReconciliationHtml, "Balance per", "Solde"], ["the cash count", buildCashCountHtml, "Counted total", "Total compté"]])("%s", (_name, build, en, fr) => {
-    const both = build(data);
-    expect(both).toContain(en); expect(both).toContain(fr); expect(both).toContain("Entité / Entity");
-    const english = build({ ...data, language: "en" });
-    expect(english).toContain(en); expect(english).not.toContain(fr); expect(english).not.toMatch(/[éèêà]/);
-    const french = build({ ...data, language: "fr" });
-    expect(french).toContain(fr); expect(french).not.toContain(en); expect(french).not.toMatch(/Entity|Account|Difference|Verify/);
+/** The bank reconciliation, the cash count and the printed reports: their modules
+ *  work the figures out, and `renderPdfFromData` prints them. Nobody picks a language there. */
+describe("a paper printed from figures its own module worked out", () => {
+  const pdf = require("../../src/services/pdf.service");
+  const printed = async (rules, docType) => {
+    const store = jest.spyOn(pdf, "renderAndStore").mockResolvedValue({ doc_id: "d1" });
+    await templates.renderPdfFromData(db(rules), { docType, data: { number: "R-1", currency: "XAF" }, actor: {} });
+    return store.mock.calls[0][1].html;
+  };
+  test.each([
+    ["BANK_RECONCILIATION", "INTERNAL", "Balance per Our Ledger", "Solde selon notre comptabilité"],
+    ["CASH_COUNT_SHEET", "INTERNAL", "Cash Count", "Comptage de caisse"],
+    ["income_statement", "OFFICIAL", "Income Statement", "Compte de résultat"],
+  ])("%s is in the one language its family is allowed", async (docType, family, en, fr) => {
+    const has = (html) => [en, fr].map((words) => html.toLowerCase().includes(words.toLowerCase()));
+    expect(has(await printed({ [family]: ["en"] }, docType))).toEqual([true, false]);
+    jest.restoreAllMocks();
+    expect(has(await printed({ [family]: ["fr"] }, docType))).toEqual([false, true]);
   });
 });

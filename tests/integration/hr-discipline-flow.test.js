@@ -307,6 +307,11 @@ d("Discipline: records survive 14930, and one flow from query to sanction", () =
   });
 
   test("a suspension shows in Attendance from its first day and ends by itself after its last", async () => {
+    // The days are counted from today, and a public holiday stays one, suspended
+    // or not: with 25 December among them this failed on the 27th, 28th and 29th.
+    // The holidays come back with the ROLLBACK.
+    await c.query("UPDATE public_holiday SET is_active = false");
+    await c.query("DELETE FROM working_calendar_holiday");
     const who = await person("Suspended Person", { hired_on: "2026-01-05", work_days: [0, 1, 2, 3, 4, 5, 6] });
     // Clocking in started weeks ago, so the days below are ones the clock covers.
     await c.query("INSERT INTO attendance_log (employee_id, clock_in_at, clock_out_at) VALUES ($1, now() - interval '30 days', now() - interval '30 days' + interval '8 hours')", [who]);

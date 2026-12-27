@@ -195,6 +195,19 @@ describe("diffLines", () => {
     expect(d.unchanged_count).toBe(1);
   });
 
+  test("a charge nobody has priced is a change of its own, and says it has no price (15842)", () => {
+    const d = rules.diffLines(approved, [
+      { dictionary_item_id: ITEM_A, container_type_ref_id: TYPE_45, label: "Demurrage", qty: 1, unit_cost: 0, price_missing: true },
+      { dictionary_item_id: ITEM_B, label: "File Opening", qty: 1, unit_cost: 25000, price_missing: false },
+      { label: "Storage", qty: 3, unit_cost: 0, price_missing: true },
+    ]);
+    expect(d.changed).toMatchObject([{ label: "Demurrage", was_amount: 450000, price_missing: true }]);
+    expect(d.added).toMatchObject([{ label: "Storage", price_missing: true }]);
+    expect(d.unchanged_count).toBe(1);
+    // An approved sheet has every price, so what is kept of it never carries the word.
+    expect(approved.every((l) => !("price_missing" in l))).toBe(true);
+  });
+
   test("a free-typed line falls back to its label, so renaming reads as swap", () => {
     const before = rules.snapshotLines([{ label: "Port handling", qty: 1, unit_cost: 100 }]);
     const d = rules.diffLines(before, [{ label: "Port handling fee", qty: 1, unit_cost: 100 }]);
@@ -224,7 +237,7 @@ function stubClient({
         rows: file === null ? [] : [{
           dossier_id: DOSSIER, ref: "SLAS-2026-0001", entity_id: "e1", client_id: "c1",
           service_type_id: "st1", service_type_key: "SEA_FREIGHT_IMPORT",
-          service_name_en: "Sea Freight Import", client_name: "FMA Services",
+          service_name_en: "Sea Freight Import", client_name: "Example Services",
           rate_provider_id: "rp-msc", rate_provider_name: "MSC",
           gross_weight: 53266, weight_unit: "kg", package_count: 976, volume_cbm: 120,
           ...file,
@@ -320,6 +333,17 @@ describe("suggest — quantity drivers", () => {
     // A plausible wrong number here gets approved. A blank does not.
     expect(suggest.qtyFromUnit("DAY", file)).toBeNull();
     expect(suggest.qtyBasis("DAY", null)).toBe("TYPED");
+  });
+
+  // 18 tonnes was suggested as 18 kg of freight (26 Dec 2026).
+  test.each([
+    ["KG", { gross_weight: 18, weight_unit: "TON" }, 18000],
+    ["TON", { gross_weight: 18, weight_unit: "TON" }, 18],
+    ["KG", { gross_weight: 1000, weight_unit: "LB" }, 453.592],
+    ["TON", { gross_weight: 53266, weight_unit: "KG" }, 53.27],
+    ["KG_CHARGEABLE", { gross_weight: 1.85, weight_unit: "TON", volume_cbm: 4 }, 1850],
+  ])("%s counts the weight in the unit it was typed in", (unit, typed, qty) => {
+    expect(suggest.qtyFromUnit(unit, typed)).toBe(qty);
   });
 
   test("a weight-priced charge on a file with no weight is blank, not zero", () => {

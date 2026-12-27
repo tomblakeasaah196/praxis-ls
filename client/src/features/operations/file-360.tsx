@@ -1,6 +1,6 @@
 /**
- * Operations file 360° — the per-file rollup, in Details / Itinerary /
- * Milestones / Queries / Money / People / Documents.
+ * Operations file 360° — the per-file rollup, in Details / Containers / Extra
+ * Charges / Itinerary / Milestones / Queries / Money / People / Documents.
  *
  * ── ONE BODY, TWO SHELLS ────────────────────────────────────────────────────
  * This used to be a modal and only a modal. A dialog is the right container for
@@ -65,13 +65,13 @@ import { dateFmt, money, num, percentFmt } from "@/lib/format";
 import { currentLocale, tr, trc, tv } from "@/lib/i18n";
 import * as api from "@/lib/operations-api";
 import { useCan } from "@/lib/route-access";
-import { errMsg, useResource } from "@/lib/use-resource";
+import { useResource } from "@/lib/use-resource";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { MoneyRow, PersonRow } from "./components";
 import { ClosedFile } from "./closed-file";
 import { ContainerEditor } from "./container-editor";
-import { DossierForm } from "./dossier-form";
 import { FileDocumentsTab } from "./file-documents-tab";
+import { FileExtraCharges } from "./file-extra-charges";
 import { FileTasksTab } from "./file-tasks";
 import { InChargeDialog } from "./in-charge-dialog";
 import { ItineraryEditor } from "./itinerary-editor";
@@ -82,6 +82,7 @@ import { routeLabel, serviceLabel, tone, transportRefLabel } from "./shared";
 // costing and quotation renders, so what ops sees on the file and what a client
 // sees on an invoice are one projection, not two.
 import { ContainerSummary, ShipmentDetailsPanel } from "./shipment-details";
+import { useFileEdit } from "./use-file-edit";
 import { useFileMoneyAccess } from "./use-file-money-access";
 import { isClosed, nextMove, useFileMoves } from "./use-file-moves";
 
@@ -91,6 +92,7 @@ type FileHeader = api.DossierOverview["dossier"];
 export type File360Tab =
   | "details"
   | "containers"
+  | "extra-charges"
   | "itinerary"
   | "milestones"
   | "tasks"
@@ -105,6 +107,7 @@ export type File360Tab =
 export const FILE_360_TABS: readonly File360Tab[] = [
   "details",
   "containers",
+  "extra-charges",
   "itinerary",
   "milestones",
   // Directly after the chain, because the two answer the same question from
@@ -120,6 +123,7 @@ export const FILE_360_TABS: readonly File360Tab[] = [
 const TAB_LABEL: Record<File360Tab, string> = {
   details: "Details",
   containers: "Containers",
+  "extra-charges": "Extra Charges",
   itinerary: "Itinerary",
   milestones: "Milestones",
   tasks: "Tasks",
@@ -582,35 +586,21 @@ function PeopleTab({
 function FileActions({
   header,
   ready,
+  onExtraCharges,
   onChanged,
 }: {
   header: FileHeader;
   /** The banner below already offers to complete it. */
   ready: boolean;
+  /** Absent where no extra charge is counted, and on their own tab. */
+  onExtraCharges?: () => void;
   onChanged: () => void;
 }) {
   const can = useCan("MOD-29");
   const { mayMove, move, busyId, error, dialog } = useFileMoves(onChanged);
   const next = nextMove(header);
   const busy = busyId !== null;
-  const [editing, setEditing] = React.useState<api.Dossier | null>(null);
-  const [opening, setOpening] = React.useState(false);
-  const [openError, setOpenError] = React.useState<string | null>(null);
-
-  // The form starts from the file as it is now rather than from what was loaded
-  // here. The names are this page's: the file itself holds only their ids.
-  async function edit() {
-    setOpening(true);
-    setOpenError(null);
-    try {
-      const { client_name, service_key, service_name_en, service_name_fr, in_charge_name } = header;
-      setEditing({ client_name, service_key, service_name_en, service_name_fr, in_charge_name, ...(await api.getDossier(header.dossier_id)) });
-    } catch (e) {
-      setOpenError(errMsg(e));
-    } finally {
-      setOpening(false);
-    }
-  }
+  const form = useFileEdit(header, onChanged);
 
   return (
     <div className="flex flex-col items-stretch gap-2 sm:items-end">
@@ -620,8 +610,13 @@ function FileActions({
             {tr("Cancel the File")}
           </Button>
         )}
+        {onExtraCharges && (
+          <Button size="sm" variant="outline" onClick={onExtraCharges}>
+            {tr("Extra Charges")}
+          </Button>
+        )}
         {can("edit") && !isClosed(header.status) && (
-          <Button size="sm" variant="outline" loading={opening} onClick={() => void edit()}>
+          <Button size="sm" variant="outline" loading={form.opening} onClick={() => void form.edit()}>
             {tr("Edit")}
           </Button>
         )}
@@ -636,8 +631,8 @@ function FileActions({
           </Button>
         )}
       </div>
-      {(error || openError) && <ErrorState message={(error || openError) as string} />}
-      {editing && <DossierForm row={editing} onClose={() => setEditing(null)} onSaved={onChanged} />}
+      {(error || form.error) && <ErrorState message={(error || form.error) as string} />}
+      {form.form}
       {dialog}
     </div>
   );
@@ -735,6 +730,7 @@ export function OperationFile360({
   // on a service that carries none, the money of modules they do not hold.
   const hidden: Partial<Record<File360Tab, boolean>> = {
     containers: header.captures_containers !== true,
+    "extra-charges": header.extra_charges !== true,
     money: !(held.invoices || held.costing || held.tracking),
   };
   // A link to a tab this reader does not have lands on Details.
@@ -756,7 +752,14 @@ export function OperationFile360({
   const closed = isClosed(header.status);
   const ready = !closed && d.readiness?.ready_to_complete === true;
   const paid = d.readiness?.fully_collected === true;
-  const actions = <FileActions header={header} ready={ready} onChanged={reload} />;
+  const actions = (
+    <FileActions
+      header={header}
+      ready={ready}
+      onExtraCharges={hidden["extra-charges"] || activeTab === "extra-charges" ? undefined : () => setTab("extra-charges")}
+      onChanged={reload}
+    />
+  );
   const service = serviceLabel(header);
 
   return (
@@ -846,6 +849,7 @@ export function OperationFile360({
 
       {activeTab === "details" && <DetailsTab key={stamp} fileId={fileId} header={header} onJump={setTab} onChanged={reload} />}
       {activeTab === "containers" && <ContainersTab fileId={fileId} status={header.status} />}
+      {activeTab === "extra-charges" && <FileExtraCharges header={header} onContainers={() => setTab("containers")} onChanged={reload} />}
       {activeTab === "itinerary" && <ItineraryEditor dossierId={fileId} closed={closed} />}
       {/* The chain, its dates and its actions are one component shared with the
           Milestones screen, the client's questions on each stage included. */}

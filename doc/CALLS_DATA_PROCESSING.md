@@ -6,10 +6,19 @@ which outside companies receive call data, what they receive, and when. Cite it
 from the DPA's sub-processor schedule, and change it in the same PR as any
 change to the vendors below (calls audit PR-6, G2).
 
-The running product says the same thing to the people on the call: the ring
-screen's consent line and Settings → Calls → "How calls are processed" both
-read `GET /smartcomm/calls/processing`, which lists only the vendors that are
-**configured** on the server (`processingDisclosure` in
+What the running product says, and to whom (owner decision, 26/12/2026):
+
+- **Everyone on a call** is told that it is recorded, before they answer and
+  all through it, and that the recording is turned into a transcript and a
+  summary with outside services the company uses (behind the ⓘ beside
+  "Recorded"). No company is named on a call.
+- **A settings administrator** (MOD-70 edit) sees the companies by name in
+  Settings → Calls → "How Calls Are Processed". Everyone else who opens that
+  page is told that outside services are used and that an administrator can say
+  which. The names are withheld by the server, not only by the screen.
+
+That panel reads `GET /smartcomm/calls/processing`, which lists only the vendors
+that are **configured** on the server (`processingDisclosure` in
 `src/modules/smartcomm/smartcomm.call.service.js`). A vendor with no API key
 receives nothing and is not listed.
 
@@ -22,6 +31,10 @@ on. Even then, the person being called can choose **Answer without recording**;
 the server records that choice on the call (`comms_call.recording_declined_at`)
 and neither side records.
 
+The company's call settings are the same in LIVE and TEST: calls are real in
+both modes, so the settings service reads and saves them on LIVE whichever mode
+is on screen.
+
 ## Who receives what
 
 | Company | Country | Receives | When |
@@ -29,7 +42,7 @@ and neither side records.
 | Groq | United States | The call's recorded audio, in parts | First choice for transcription |
 | Google (Gemini) | United States | The call's recorded audio | Only when Groq fails or is at its limit (O1: Groq once, then Gemini once) |
 | Google (Gemini) | United States | The call's transcript | First choice for the summary |
-| DeepSeek | China | The call's transcript | Only when Gemini is unavailable (last resort) |
+| Anthropic (Claude) | United States | The call's transcript | Only when Gemini is unavailable (last resort) |
 | Google (STUN) | United States | The two devices' network addresses — no audio | Connection set-up, only when the company has no call relay (TURN) of its own |
 
 The live audio of the call itself goes device to device, or through the

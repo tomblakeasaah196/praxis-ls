@@ -32,6 +32,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `2FA_NOT_IMPLEMENTED` | 501 | — |
 | `ABOVE_OWN_ACCESS` | — | — |
 | `ACCEPT_FIELDS_REQUIRED` | 422 | — |
+| `ACCOUNT_CURRENCY` | — | — |
+| `ACCOUNT_CURRENCY_LOCKED` | — | — |
 | `ACCOUNT_INACTIVE` | 422 | — |
 | `ACCOUNT_MANAGER_INACTIVE` | 422 | — |
 | `ACCOUNT_MISMATCH` | 422 | — |
@@ -40,7 +42,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ACCOUNT_OF_ONE_PARTY` | — | — |
 | `ACCOUNT_REQUIRED` | 422 | — |
 | `ACTIVATION_REQUIREMENTS_MISSING` | 422 | — |
-| `ADVANCE_NOT_CLEARED` | 422 | — |
+| `ADVANCE_NOT_CLEARED` | — | — |
 | `ADVANCE_REQUEST_OPEN` | 409 | — |
 | `ADVANCE_REQUEST_STALE` | 409 | — |
 | `AI_ACTION_FORBIDDEN` | 403 | — |
@@ -61,6 +63,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ALREADY_DELIVERED` | — | — |
 | `ALREADY_DISOWNED` | 409 | — |
 | `ALREADY_DISPOSED` | 422 | — |
+| `ALREADY_DRAWN` | — | — |
 | `ALREADY_EXISTS` | 409 | — |
 | `ALREADY_HAS_ACCESS` | 409 | — |
 | `ALREADY_INSTANTIATED` | 409 | — |
@@ -261,6 +264,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CONTRACT_START_TOO_FAR` | 422 | — |
 | `CONTRACT_STATUS_BY_STEP` | — | — |
 | `CONTRACT_TEXT_FROZEN` | 422 | — |
+| `CONVERSATION_GONE` | — | — |
 | `COPY_EMAILS_GONE` | 409 | — |
 | `COPY_EMAIL_NOT_IN_CONVERSATION` | 422 | — |
 | `COPY_NOT_READY` | 409 | — |
@@ -318,7 +322,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `DUPLICATE_CODE` | 409 | — |
 | `DUPLICATE_DOSSIER` | 422 | — |
 | `DUPLICATE_KEY` | 422 | — |
-| `DUPLICATE_ORDER` | — | — |
+| `DUPLICATE_ORDER` | 409 | — |
 | `DUPLICATE_STATEMENT` | 409 | — |
 | `DUP_TILE` | 422 | — |
 | `EFFECTIVE_FROM_TOO_EARLY` | 422 | — |
@@ -464,7 +468,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `INVOICE_POSTED` | 422 | — |
 | `IN_CHARGE_INACTIVE` | 422 | — |
 | `IN_USE` | 409 | — |
-| `ISSUER_NOT_SIGNED` | 409 | — |
+| `ISSUER_NOT_SIGNED` | — | — |
 | `ITINERARY_INVALID` | 422 | — |
 | `ITINERARY_LEG_LOCKED` | 422 | — |
 | `ITINERARY_LEG_NOT_FOUND` | 404 | — |
@@ -482,6 +486,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `LAST_CEO` | 409 | — |
 | `LAST_HOST` | — | — |
 | `LAST_ROOT_ADMIN` | 409 | — |
+| `LAST_STAGE` | 422 | — |
 | `LATER_RATE_SET` | — | — |
 | `LEAD_ARCHIVED` | 409 | — |
 | `LEAD_EXISTS` | 409 | — |
@@ -496,6 +501,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `LINE_COUNT_MISMATCH` | 422 | — |
 | `LINE_HAS_CLAIMS` | — | — |
 | `LINE_NEEDS_CHARGE` | 422 | — |
+| `LINE_NEEDS_PRICE` | — | — |
 | `LINE_NOT_ON_COSTING` | 422 | — |
 | `LINE_ON_SERVICES` | 422 | — |
 | `LINE_REQUIRED` | 422 | — |
@@ -573,6 +579,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_ARCHIVED` | 409 | — |
 | `NOT_AUTHOR` | 403 | — |
 | `NOT_A_CASH_BOX` | 422 | — |
+| `NOT_A_CONTAINER_RETURN` | 422 | — |
 | `NOT_A_DIRECT_CHANNEL` | 422 | — |
 | `NOT_A_DOCUMENT` | 422 | — |
 | `NOT_A_DRAFT` | 422 | — |
@@ -656,7 +663,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_COSTING` | 422 | — |
 | `NO_COUNTERPART` | 422 | — |
 | `NO_CUSTODIAN` | 422 | — |
-| `NO_DISBURSEMENT_ACCOUNT` | 422 | — |
+| `NO_DISBURSEMENT_ACCOUNT` | — | — |
 | `NO_DOCUMENT_LOADER` | — | — |
 | `NO_DOC_TYPE` | 422 | — |
 | `NO_DOSSIER` | 422 | — |
@@ -671,9 +678,9 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_FIELD_SET` | — | — |
 | `NO_FILE` | 400 | — |
 | `NO_FINGERPRINT` | 422 | — |
+| `NO_FREE_TIME_FIELD` | — | — |
 | `NO_FX_RATE` | 422 | — |
 | `NO_ITEMS` | 422 | — |
-| `NO_JOURNAL` | 422 | — |
 | `NO_LEDGER_ACCOUNT` | 422 | — |
 | `NO_LINES` | 422 | — |
 | `NO_LINE_RATES` | 422 | — |
@@ -682,7 +689,6 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_NAME_STAMP` | 422 | — |
 | `NO_NETWORK` | 422 | — |
 | `NO_ONE_IN_SCOPE` | 422 | — |
-| `NO_OPEN_PERIOD` | 422 | — |
 | `NO_OPEN_SHIFT` | 404, 409 | — |
 | `NO_ORIGIN` | 422 | — |
 | `NO_OWNER` | 422 | — |
@@ -704,10 +710,12 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_SCHEDULE` | 422 | — |
 | `NO_SENDER` | 409 | — |
 | `NO_SERVICE_TYPE` | 422 | — |
+| `NO_SHARE` | — | — |
 | `NO_SIGNATORIES` | 422 | — |
 | `NO_SIGNATURE_ON_FILE` | — | — |
 | `NO_SIGNED_COPY` | 422 | — |
 | `NO_SLUG` | 422 | — |
+| `NO_STAGES` | 422 | — |
 | `NO_STANDING_OVERRIDE` | 409 | — |
 | `NO_SUMMARY` | 404 | — |
 | `NO_TEMPLATE` | 422 | — |
@@ -734,6 +742,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ORDER_LOCKED` | 422 | — |
 | `ORIGIN_MISMATCH` | 400 | — |
 | `OTHER_COMPANY` | 409 | — |
+| `OTHER_PART` | 422 | — |
 | `OTP_COOLDOWN` | 429 | — |
 | `OTP_EXHAUSTED` | 410 | — |
 | `OTP_EXPIRED` | 410 | — |
@@ -751,7 +760,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `OVER_DISBURSED` | 422 | — |
 | `OVER_PAID` | 422 | — |
 | `OVER_PRINCIPAL` | — | — |
-| `OVER_REQUESTED` | 422 | — |
+| `OVER_REQUESTED` | — | — |
 | `OVER_RETIRED` | 422 | — |
 | `OVER_SPENT` | — | — |
 | `OWN_EMPLOYMENT` | 422 | — |
@@ -761,7 +770,9 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PAPER_AWAITING_APPROVAL` | 409, 422 | — |
 | `PAPER_NOT_APPROVED` | 422 | — |
 | `PAPER_NOT_AWAITING` | 409 | — |
+| `PAPER_NOT_LOCKED` | 422 | — |
 | `PAPER_NOT_SIGNED_BY_US` | 422 | — |
+| `PAPER_SIGNED` | 422 | — |
 | `PAPER_SIGNING_UNAVAILABLE` | 422 | — |
 | `PARENT_POSTABLE` | 422 | — |
 | `PARTICIPANT_FORBIDDEN` | 403 | — |
@@ -986,7 +997,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SELF_SCOPE` | 409 | — |
 | `SENDER_NOT_ACTIVE` | — | — |
 | `SENDER_NOT_AUTHORIZED` | 422 | — |
-| `SEND_RATE_LIMIT` | — | — |
+| `SEND_RATE_LIMIT` | 429 | — |
 | `SERIES_STARTED` | — | — |
 | `SERVER_MISCONFIGURED` | 503 | — |
 | `SERVICE_PAUSED` | 424 | — |
@@ -1024,6 +1035,10 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SPAM_REJECTED` | 422 | — |
 | `SPENT_ON_REQUIRED` | 422 | — |
 | `SPLIT_MISMATCH` | — | — |
+| `STAGES_CHANGED` | — | — |
+| `STAGE_DONE` | — | — |
+| `STAGE_HOLDS_PROMISE` | — | — |
+| `STAGE_NOT_SHOWN` | — | — |
 | `START_DATE_REQUIRED` | 422 | — |
 | `STATEMENT_DOES_NOT_FOOT` | 409 | — |
 | `STEPUP_REQUIRED` | 403 | — |
@@ -1064,7 +1079,6 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `TENANT_SUSPENDED` | 403 | — |
 | `TIDY_UP_FAILED` | 422 | — |
 | `TOKEN_EXPIRED` | 401 | — |
-| `TOO_FEW_STAGES` | 422 | — |
 | `TOO_MANY` | 422 | — |
 | `TOO_MANY_FILES` | 422 | — |
 | `TOO_MANY_OVERRIDES` | 422 | — |
@@ -1088,6 +1102,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `UNKNOWN_CONTAINER_TYPE` | 422 | — |
 | `UNKNOWN_DECLINE_REASON` | 422 | — |
 | `UNKNOWN_DEPARTMENT` | 422 | — |
+| `UNKNOWN_DESTINATION` | 422 | — |
 | `UNKNOWN_DOC` | 404 | — |
 | `UNKNOWN_DOCUMENT_TYPE` | 422 | — |
 | `UNKNOWN_DOC_TYPE` | 422 | — |
@@ -1123,6 +1138,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `VALIDATION_ERROR` | 400, 422 | — |
 | `VALIDATOR_NOT_LINE_MANAGER` | — | — |
 | `VARIANCE_UNEXPLAINED` | — | — |
+| `VAT_REASON_REQUIRED` | 422 | — |
 | `VAT_TOTAL_MISMATCH` | — | — |
 | `VAULT_DOC_FOREIGN` | 422 | — |
 | `VAULT_DOC_NOT_FOUND` | 422 | — |

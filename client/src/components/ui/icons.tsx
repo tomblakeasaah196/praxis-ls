@@ -36,6 +36,13 @@ export const LockIcon = (p: P) => (
     <path d="M8 11V7a4 4 0 0 1 8 0v4" />
   </svg>
 );
+/** The shackle is open: press it to open what is locked. */
+export const UnlockIcon = (p: P) => (
+  <svg {...base(p)}>
+    <rect x="5" y="11" width="14" height="10" rx="2" />
+    <path d="M8 11V7a4 4 0 0 1 7.5-2" />
+  </svg>
+);
 export const EyeIcon = (p: P) => (
   <svg {...base(p)}>
     <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
@@ -305,6 +312,19 @@ export const PanelCloseIcon = (p: P) => (
 export const PhoneIcon = (p: P) => (
   <svg {...base(p)}>
     <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92Z" />
+  </svg>
+);
+/** A sound wave held to a band — the call's noise filter. */
+export const NoiseFilterIcon = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 11v2" />
+  </svg>
+);
+/** A loudspeaker — where a call's sound plays. */
+export const SpeakerIcon = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M11 5 6 9H3v6h3l5 4V5Z" />
+    <path d="M15.5 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" />
   </svg>
 );
 /** Hang-up — the same handset rotated 135°, the universal "end call" answer. */

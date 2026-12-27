@@ -11,10 +11,9 @@
  */
 module.exports = {
   MODULE: "MOD-31",
-  TEMPLATE_PUBLISHED: "milestone.template.published",
-  /* 10708b — the register gained actions; re-activating a superseded version
-   * is a deliberate rollback and is recorded as such. */
-  TEMPLATE_ACTIVATED: "milestone.template.activated",
+  /* The stages a service opens its files with, as they were and as they are now.
+   * Audit only: nothing subscribes to it. */
+  SERVICE_STAGES_SAVED: "milestone.service_stages_saved",
   INSTANTIATED: "milestone.instantiated",
   ADVANCED: "milestone.advanced",
   REOPENED: "milestone.reopened",
@@ -22,10 +21,17 @@ module.exports = {
    * without one. Audit only: nothing subscribes to it. */
   DOCUMENT_ADDED: "milestone.document_added",
   STAGE_INSERTED: "milestone.stage_inserted",
-  /* 14400 / meeting 7 — a stage's WORDING corrected on a published version,
-   * without a new version. Audit-only (no event_type row): nothing subscribes
-   * to a typo fix, and the audit trail is what a reviewer asks for. */
-  STAGE_RENAMED: "milestone.stage_renamed",
+  /* 15920: one file's own stages, changed by a person. Audit only. */
+  STAGE_MOVED: "milestone.stage_moved",
+  STAGE_EDITED: "milestone.stage_edited",
+  STAGE_TAKEN_OFF: "milestone.stage_taken_off",
+  STAGE_PUT_BACK: "milestone.stage_put_back",
+  /* 15921: the stage's note, the team's or the client's. Audit only. */
+  NOTE_SAVED: "milestone.note_saved",
+  /* 15922: the days agreed with the shipping line for an empty container (audit
+   * only), and the reminder before the last one. */
+  FREE_DAYS_SAVED: "milestone.free_days_saved",
+  EMPTY_DUE: "milestone.empty_due",
   /* 15070 — a PERSON moved the delivery promise (the Milestones screen, the
    * file's form, or Praxis AI). Not REBASELINED: that is the engine re-forecasting
    * on its own. The payload carries the two dates and the source, never the

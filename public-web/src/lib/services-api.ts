@@ -135,6 +135,13 @@ export type ServiceCard = {
   published_month: string | null;
 };
 
+/** What the quote form reads of a service. The client portal lists services the
+ *  website does not publish, so they have no page, no slug and no picture. */
+export type QuoteFormService = Pick<
+  ServiceCard,
+  "service_type_id" | "name_fr" | "name_en" | "mode" | "enquiry_shape" | "card" | "flow" | "incoterms" | "quote"
+>;
+
 export type ServiceFaq = {
   faq_id: string;
   question_fr: string;

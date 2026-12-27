@@ -44,7 +44,6 @@ const payload = (lang: "fr" | "en", preferred = "DRAWN") => ({
   as_requested: null,
   menu: {
     cards: [card("STAMP", "STAMP"), card("DRAWN", "DRAWN"), card("PRINT_SIGN", "INK", "WET")],
-    blocked: [],
     default: preferred,
   },
   decline_reasons: [],
@@ -170,4 +169,24 @@ it("checks all six digits as the last one is typed", async () => {
   const boxes = (await screen.findByRole("group", { name: "One-time code" })).querySelectorAll("input");
   [..."482913"].forEach((digit, i) => fireEvent.change(boxes[i], { target: { value: digit } }));
   await waitFor(() => expect(sent.filter((x) => x.path.endsWith("/verify"))).toEqual([{ path: "/public/sign/tok/verify", body: { code: "482913" } }]));
+});
+
+/* SIG-04: links sent before 26/12/2026 carry this address. */
+describe("a link already sent, opened here", () => {
+  it("waiting: the person can sign", async () => {
+    render({ ...payload("en"), state: "OPEN" } as never);
+    expect(await screen.findByText("Sign the document")).toBeInTheDocument();
+  });
+
+  it("signed: it says so, with no form to fill in again", async () => {
+    render({ ...payload("en"), state: "SIGNED", status: "SIGNED", menu: { cards: [], default: null, blocked: [] } } as never);
+    expect(await screen.findByText("Signed. Thank you.")).toBeInTheDocument();
+    expect(screen.queryByText("Sign the document")).not.toBeInTheDocument();
+  });
+
+  it("expired or closed: it says who to ask", async () => {
+    render({ ...payload("en"), state: "CLOSED", menu: { cards: [], default: null, blocked: [] } } as never);
+    expect(await screen.findByText("This signing link is not valid")).toBeInTheDocument();
+    expect(screen.queryByText("Sign the document")).not.toBeInTheDocument();
+  });
 });

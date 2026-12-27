@@ -400,10 +400,10 @@ function SimulationWindow({
           </div>
 
           <div className="grid grid-cols-2 items-end gap-3">
-            <Field label={tr("Free Days at the Port")} about={tr("Only when the shipping line agreed something else. Left empty, its usual days are used.")} aboutLabel={tr("About the free days")}>
+            <Field label={tr("Free Time in Port (Days)")} about={tr("Only when the shipping line agreed something else. Left empty, its usual days are used.")} aboutLabel={tr("About the free days")}>
               <Input inputMode="numeric" className="num" value={draft.freePort} placeholder={text(standard?.port)} onChange={(e) => change({ freePort: e.target.value })} />
             </Field>
-            <Field label={tr("Days to Return Empty")}>
+            <Field label={tr("Free Time for the Empty (Days)")}>
               <Input inputMode="numeric" className="num" value={draft.freeEmpty} placeholder={text(standard?.empty)} onChange={(e) => change({ freeEmpty: e.target.value })} />
             </Field>
           </div>

@@ -21,7 +21,8 @@ const LINE_SELECT =
   "SELECT ql.*, dr.code AS container_type_code, dr.name_en AS container_type_en, " +
   "dr.name_fr AS container_type_fr, dr.extra AS container_type_extra, " +
   // The rate of the line's own tax code: its VAT, and the total's, are worked out from it.
-  "tc.rate_percent AS tax_rate_percent, " +
+  // Beside it the one its charge is sold at: at 0 % there, no VAT needs no reason.
+  "tc.rate_percent AS tax_rate_percent, svat.rate_percent AS sale_tax_rate_percent, " +
   // The catalogue's names, for a reader in the other language.
   "di.label_en AS item_label_en, di.label_fr AS item_label_fr, " +
   // Its cost is the one the costing says, so the worksheet shows it as a figure
@@ -34,7 +35,7 @@ const LINE_SELECT =
   "FROM quotation_line ql LEFT JOIN dictionary_ref dr ON dr.ref_id = ql.container_type_ref_id " +
   "LEFT JOIN tax_code tc ON tc.tax_code_id = ql.tax_code_id " +
   "LEFT JOIN dictionary_item di ON di.dictionary_item_id = ql.dictionary_item_id " +
-  clientHeadingJoin("di") + " ";
+  saleVatJoin("di") + " " + clientHeadingJoin("di") + " ";
 async function listLines(client, id) {
   const { rows } = await client.query(LINE_SELECT + "WHERE ql.quotation_id = $1 ORDER BY ql.line_no NULLS LAST, ql.quotation_line_id", [id]);
   return rows;

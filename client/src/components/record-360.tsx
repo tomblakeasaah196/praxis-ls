@@ -78,6 +78,14 @@ export function Record360Page({
   const isDesktop = useIsDesktop();
   const { search } = useLocation();
 
+  // A record opens at its top. The shell scrolls one box for every page, so one
+  // opened from far down another page opened in its middle. Before paint and
+  // before a link to one field scrolls to it (`?field=`).
+  React.useLayoutEffect(() => {
+    const main = document.getElementById("main-content");
+    if (main) main.scrollTop = 0;
+  }, [id]);
+
   if (!isDesktop)
     return <Navigate to={recordSheetPath(basePath, id, insideRecord(search))} replace />;
 

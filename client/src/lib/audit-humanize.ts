@@ -100,6 +100,14 @@ const SPECIALS: Record<string, SpecialText> = {
   // A single past participle the generic layer cannot place: Today read
   // "You did instantiated on an operations file".
   "milestone.instantiated": { text: "You set up an operations file's milestones", kind: "create" },
+  "milestone.stage_inserted": { text: "You added a stage to an operations file", kind: "create" },
+  "milestone.stage_edited": { text: "You changed a stage of an operations file", kind: "update" },
+  "milestone.stage_moved": { text: "You moved a stage of an operations file", kind: "update" },
+  "milestone.stage_taken_off": { text: "You took a stage off an operations file", kind: "delete" },
+  "milestone.free_days_saved": { text: "You changed the days agreed for an empty container", kind: "update" },
+  "milestone.empty_due": { text: "An empty container is due back", kind: "generic" },
+  "milestone.service_stages_saved": { text: "You changed the milestones of a service", kind: "update" },
+  "milestone.stage_put_back": { text: "You put a stage back on an operations file", kind: "create" },
   // ── auth ──────────────────────────────────────────────────────────────
   // `auth.token_refreshed` is deliberately absent — the emit was removed on
   // the server (see src/modules/security/app_user/app_user.service.js) and
@@ -371,6 +379,7 @@ const SPECIALS: Record<string, SpecialText> = {
   "cycle_count.discrepancy_found": { text: "A stock count found a discrepancy", kind: "update" },
   "debt.drawdown": { text: "You drew down on a debt", kind: "money" },
   "document_signature.disowned.lockout": { text: "Signing was locked after a signature was disowned", kind: "security", sensitive: true },
+  "document_signature.next_link": { text: "The next signing link was ready to send", kind: "update" },
   "document_signature.otp_sent": { text: "A signing code was sent", kind: "send" },
   "document_signature.reconcile_review": { text: "A paper signature was sent for review", kind: "update" },
   "document_signature.scan_anomaly": { text: "A signature check found something unusual", kind: "security", sensitive: true },
@@ -382,6 +391,7 @@ const SPECIALS: Record<string, SpecialText> = {
   "entity.tax_obligation_overdue": { text: "A tax obligation is overdue", kind: "generic" },
   "entity.tax_obligation_reminder": { text: "A tax obligation is coming due", kind: "generic" },
   "event_type.approval_needed_set": { text: "You set whether an event needs approval", kind: "update" },
+  "final_invoice.billed_at_real_cost": { text: "You billed charges at what they really cost", kind: "money" },
   "final_invoice.pricing_override": { text: "You overrode the pricing on an invoice", kind: "money", sensitive: true },
   "goods_received.sent_to_warehouse": { text: "You sent a goods receipt to the warehouse", kind: "send" },
   "hr_contract.probation_ending": { text: "A probation period is ending", kind: "generic" },
@@ -395,6 +405,7 @@ const SPECIALS: Record<string, SpecialText> = {
   "quotation.accepted_on_link": { text: "A client accepted a quotation from its link", kind: "approve" },
   "quotation.created_from_costing": { text: "You created a quotation from a costing", kind: "create" },
   "quotation.declined_by_client": { text: "A client declined a quotation", kind: "reject" },
+  "transit_order.refused": { text: "A client declined to sign a transit order", kind: "reject" },
   "quotation.shipment_answers": { text: "A client answered the shipment questions on a quotation", kind: "update" },
   "dossier.in_charge": { text: "You put somebody in charge of an operations file", kind: "update" },
   "dossier.shipment_start": { text: "The client's shipment answers were put on an operations file", kind: "update" },
@@ -533,6 +544,8 @@ const SPECIALS: Record<string, SpecialText> = {
   "dossier.status.in_progress": { text: "An operations file moved to in progress", kind: "update" },
   "dossier.status.on_hold": { text: "You put an operations file on hold", kind: "update" },
   "costing.submitted_for_approval": { text: "You sent a costing for approval", kind: "send" },
+  // Written until 17/12/2026, when the validation step went: the older lines still read well.
+  "costing.submitted_for_validation": { text: "You sent a costing for validation", kind: "send" },
   "costing.approved_locked": { text: "You approved a costing", kind: "approve" },
   "purchase_order.issued_locked": { text: "You issued a purchase order", kind: "create" },
   "purchase_order.approved_locked": { text: "You approved a purchase order", kind: "approve" },
@@ -576,6 +589,10 @@ const SPECIALS: Record<string, SpecialText> = {
   "login.updated": { text: "You changed the login screen", kind: "update" },
   "pwa.updated": { text: "You changed the App & PWA settings", kind: "update" },
   "extra_charge_rates.updated": { text: "You changed the extra-charge rates", kind: "update" },
+  "dossier.extra_charges_saved": { text: "You changed the extra charges of an operations file", kind: "update" },
+  "extra_charges.free_time_ending": { text: "The free time of an operations file was about to end", kind: "money" },
+  "extra_charges.started": { text: "The extra charges of an operations file started", kind: "money" },
+  "dossier.containers_left_port": { text: "A delivery note recorded its containers as out of the port", kind: "update" },
   "portal.invite_defaults_changed": { text: "You changed the portal invitation settings", kind: "update" },
   // The word of the button that was pressed ("Decline", "Send Back", "End
   // Access"), and the thing by the name its screen gives it (26/12/2026).
@@ -641,7 +658,7 @@ const SPECIALS: Record<string, SpecialText> = {
   "entity_address.created": { text: "You added an address to a corporate entity", kind: "create" },
   "inbound.qa_changed": { text: "You changed the quality check of an inbound shipment", kind: "update" },
   "meeting.discovery_prompt_changed": { text: "You changed a client discovery question", kind: "update" },
-  "milestone.committed_date_changed": { text: "You changed an operations file's committed delivery date", kind: "update" },
+  "milestone.committed_date_changed": { text: "You changed an operations file's promised delivery date", kind: "update" },
   "milestone.stage_renamed": { text: "You renamed a stage of a milestone template", kind: "update" },
   "numbering.scheme.updated": { text: "You updated a document numbering scheme", kind: "update" },
   "numbering.start.set": { text: "You set the first number of a document numbering scheme", kind: "update" },

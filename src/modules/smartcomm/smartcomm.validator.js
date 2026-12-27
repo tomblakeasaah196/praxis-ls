@@ -3,6 +3,7 @@ const { z } = require("zod");
 // The summary's limits come from the shared contract (§4.10) rather than being
 // restated here: the caller's screen validates an edit with the same schema, and
 // two copies of "1200 characters" is how a draft the client accepts gets a 422.
+const { CALL_SCREENS } = require("./smartcomm.call.vocab");
 const { callSummary, chatCleanUp, systemEmail } = require("@praxis/shared");
 const { AppError } = require("../../utils/errors");
 /**
@@ -177,6 +178,8 @@ const schemas = {
   callAccept: z.object({ record: z.boolean().optional() }).strict(),
   // PR-6 (audit G3): whose call records to erase.
   callEraseUser: z.object({ user_id: z.string().guid() }).strict(),
+  // The design of the call screen, one for the whole company.
+  callScreen: z.object({ design: z.enum(CALL_SCREENS) }).strict(),
   // A test ring goes to one of the caller's OWN subscriptions, named by its
   // push endpoint (the service looks it up under the caller's user id).
   callTestRing: z.object({ endpoint: z.string().url().max(2048) }).strict(),
@@ -254,4 +257,4 @@ const schemas = {
   callSummaryRegenerate: z.object({ language: z.enum(["en", "fr"]) }).strict(),
 };
 const mw = (k) => (req, _res, next) => { const p = schemas[k].safeParse(req.body); if (!p.success) return next(new AppError("VALIDATION_ERROR", "Some of the details are not valid.", 422, p.error.flatten().fieldErrors)); req.body = p.data; return next(); };
-module.exports = { transcribe: mw("transcribe"), callRecording: mw("callRecording"), callRecordingComplete: mw("callRecordingComplete"), callSummarySend: mw("callSummarySend"), callSummaryRegenerate: mw("callSummaryRegenerate"), linkPreview: mw("linkPreview"), scheduled: mw("scheduled"), reschedule: mw("reschedule"), mediaUpload: mw("mediaUpload"), promote: mw("promote"), channel: mw("channel"), member: mw("member"), memberRole: mw("memberRole"), rename: mw("rename"), message: mw("message"), cleanUp: mw("cleanUp"), editMessage: mw("editMessage"), react: mw("react"), draft: mw("draft"), quickReply: mw("quickReply"), flag: mw("flag"), emailTest: mw("emailTest"), emailDnsCheck: mw("emailDnsCheck"), emailTestSend: mw("emailTestSend"), quickReplyPatch: mw("quickReplyPatch"), whatsappConfig: mw("whatsappConfig"), emailConfig: mw("emailConfig"), callCreate: mw("callCreate"), callHangup: mw("callHangup"), callFailed: mw("callFailed"), callAccept: mw("callAccept"), callEraseUser: mw("callEraseUser"), callTestRing: mw("callTestRing"), diagStart: mw("diagStart"), diagSignal: mw("diagSignal"), diagRing: mw("diagRing"), diagStep: mw("diagStep"), diagPart: mw("diagPart"), schemas };
+module.exports = { transcribe: mw("transcribe"), callRecording: mw("callRecording"), callRecordingComplete: mw("callRecordingComplete"), callSummarySend: mw("callSummarySend"), callSummaryRegenerate: mw("callSummaryRegenerate"), linkPreview: mw("linkPreview"), scheduled: mw("scheduled"), reschedule: mw("reschedule"), mediaUpload: mw("mediaUpload"), promote: mw("promote"), channel: mw("channel"), member: mw("member"), memberRole: mw("memberRole"), rename: mw("rename"), message: mw("message"), cleanUp: mw("cleanUp"), editMessage: mw("editMessage"), react: mw("react"), draft: mw("draft"), quickReply: mw("quickReply"), flag: mw("flag"), emailTest: mw("emailTest"), emailDnsCheck: mw("emailDnsCheck"), emailTestSend: mw("emailTestSend"), quickReplyPatch: mw("quickReplyPatch"), whatsappConfig: mw("whatsappConfig"), emailConfig: mw("emailConfig"), callCreate: mw("callCreate"), callHangup: mw("callHangup"), callFailed: mw("callFailed"), callAccept: mw("callAccept"), callEraseUser: mw("callEraseUser"), callScreen: mw("callScreen"), callTestRing: mw("callTestRing"), diagStart: mw("diagStart"), diagSignal: mw("diagSignal"), diagRing: mw("diagRing"), diagStep: mw("diagStep"), diagPart: mw("diagPart"), schemas };

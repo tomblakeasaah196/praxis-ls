@@ -15,6 +15,7 @@
  *
  *   PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium node scripts/dev/measure-instrument.js
  *   CASES=1,8,20,60 DETAIL=1 node scripts/dev/measure-instrument.js
+ *   DOC=ALL node scripts/dev/measure-instrument.js     every paper, from its own example
  *
  * Options: DOC (default TRANSIT_ORDER) · LANG_DOC (fr) · CASES · DETAIL ·
  * NO_SEAL · NO_STAMP · NO_LOGO · SWEEP.
@@ -42,6 +43,7 @@ const SRC = path.join(__dirname, "..", "..", "src");
 const registry = require(path.join(SRC, "services/documents/templates/registry.js"));
 const kit = require(path.join(SRC, "services/documents/templates/kit.js"));
 const qr = require(path.join(SRC, "services/signatures/qr.js"));
+const { sampleIn } = require(path.join(SRC, "services/documents/templates/sample-language.js"));
 
 const b64 = (svg) => "data:image/svg+xml;base64," + Buffer.from(svg).toString("base64");
 // Stand-ins, at the proportions a real one has: a wide wordmark and a round
@@ -50,14 +52,14 @@ const LOGO = b64('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 96"><
 const STAMP = b64('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 150"><circle cx="120" cy="75" r="70" fill="none" stroke="#1B4FA0" stroke-width="4"/></svg>');
 
 const ENTITY = {
-  legal_name: "SMART LOGISTICS AND SERVICES LTD",
-  address: "1030, Avenue Douala Manga Bell, Bali — PO Box 5120, Douala, Cameroun",
+  legal_name: "EXEMPLE LOGISTIQUE SARL",
+  address: "1000, Avenue des Exemples, Akwa — PO Box 1000, Douala, Cameroun",
   city: "Douala",
-  rccm: "RC/DLA/2021/B/2060",
-  niu: "M042116033580Q",
-  email: "invoicing@smartls.cm",
-  phone: "+237 233 420 281",
-  bank_block: { bank: "AFRILAND FIRST BANK", account: "10005-0006-107018411001-93" },
+  rccm: "RC/DLA/2019/B/1234",
+  niu: "M0123456789A",
+  email: "invoicing@example.com",
+  phone: "+237 233 000 000",
+  bank_block: { bank: "BANQUE EXEMPLE DOUALA", account: "10005-00001-12345678901-23" },
 };
 
 function chromium() {
@@ -70,14 +72,52 @@ function chromium() {
   return undefined;
 }
 
+/** One paper as the browser lays it out for print: the height of each page and of each block, and the scale chosen. */
+async function measured(page, html) {
+  await page.setContent(html, { waitUntil: "load" });
+  return page.evaluate(() => {
+    const mm = (px) => Math.round((px / (96 / 25.4)) * 10) / 10;
+    const sheets = [...document.querySelectorAll(".sheet")];
+    if (!sheets.length) return null;
+    return {
+      sheets: sheets.map((el) => mm(el.getBoundingClientRect().height)),
+      k: getComputedStyle(document.querySelector(".doc")).getPropertyValue("--k").trim(),
+      kids: sheets.flatMap((el, i) => [...el.children].map((kid) => ({
+        cls: `${sheets.length > 1 ? `page ${i + 1}  ` : ""}${kid.className || kid.tagName.toLowerCase()}`,
+        mm: mm(kid.getBoundingClientRect().height),
+      }))),
+    };
+  });
+}
+
+const BUDGET = kit.fitBudgetMm(kit.mergeCfg({}, {}));
+const verdict = (out) => `k=${String(out.k).padEnd(5)}  pages=${out.sheets.length}  tallest=${Math.max(...out.sheets)}mm  paper=${BUDGET}mm  `
+  + (isOver(out) ? "*** TALLER THAN THE PAPER" : "fits");
+const isOver = (out) => Math.max(...out.sheets) > BUDGET + 0.5;
+
+/** Every paper of the registry from its own example, in both languages. */
+async function everyPaper(page) {
+  const over = [];
+  for (const [docType, tpl] of Object.entries(registry.TEMPLATES)) {
+    for (const language of ["fr", "en"]) {
+      const cfg = kit.mergeCfg({ logo_url: process.env.NO_LOGO ? "" : LOGO }, { language });
+      const out = await measured(page, tpl.build(sampleIn(tpl.sampleData, language), cfg, ENTITY, null));
+      if (!out) { console.log(`${docType} ${language}: no .sheet, nothing to measure`); continue; }
+      if (isOver(out)) over.push(`${docType} ${language}`);
+      console.log(`${docType.padEnd(26)} ${language}  ${verdict(out)}`);
+    }
+  }
+  console.log(over.length ? `\nTALLER THAN ITS PAPER: ${over.join(", ")}. Run it alone with DOC= and DETAIL=1.` : "\nEvery page holds what was worked out for it.");
+}
+
 async function main() {
   const { chromium: engine } = require("playwright-core");
   const docType = process.env.DOC || "TRANSIT_ORDER";
   const tpl = registry.get(docType);
-  if (!tpl) throw new Error(`no template '${docType}'`);
+  if (!tpl && docType !== "ALL") throw new Error(`no template '${docType}'`);
   const language = process.env.LANG_DOC || "fr";
 
-  const url = "https://smartls.cm/v/A4B7K92MXQ1P";
+  const url = "https://example.com/v/A4B7K92MXQ1P";
   const verify = { url, code: "A4B7K92MXQ1P", qrSvg: await qr.svg(url, { sizeMm: 20 }) };
   const sealQr = await qr.svg(url, { sizeMm: 22 });
 
@@ -86,6 +126,11 @@ async function main() {
   // print, not screen: the sheet's own media rules and the page box only apply
   // in print, and measuring the screen render is measuring a different document.
   await page.emulateMedia({ media: "print" });
+  if (docType === "ALL") {
+    await everyPaper(page);
+    await browser.close();
+    return;
+  }
 
   const cases = (process.env.CASES || "1,2,3,5,8,12,20,30,40,60").split(",").map(Number).sort((a, b) => a - b);
   // The FIRST case that is taller than its paper, not the last, and the first
@@ -115,7 +160,7 @@ async function main() {
     swept = sweep;
     if (sweep === "containers") {
       data.containers = Array.from({ length: n }, (_, i) => ({
-        container_no: `TCLU${String(1000000 + i).padStart(7, "0")}`,
+        container_no: `EXLU${String(1000000 + i).padStart(7, "0")}`,
         seal_no: `SL${889000 + i}`,
       }));
     }
@@ -125,7 +170,7 @@ async function main() {
         ...base,
         marks: `SCC/2026/${40 + i}`,
         packages: String(10 + i),
-        label: "Sacs de ciment CIMENCAM 50kg palettisés, film étirable",
+        label: "Sacs de ciment EXEMPLE 50kg palettisés, film étirable",
         weight: `${2 + i} t`,
         value_amount: 1000000 * (i + 1),
       }));
@@ -140,31 +185,11 @@ async function main() {
       code: "A4B7K92MXQ1P", qrSvg: sealQr,
     }];
 
-    await page.setContent(tpl.build(data, cfg, ENTITY, verify), { waitUntil: "load" });
-    const out = await page.evaluate(() => {
-      const mm = (px) => Math.round((px / (96 / 25.4)) * 10) / 10;
-      const sheets = [...document.querySelectorAll(".sheet")];
-      if (!sheets.length) return null;
-      return {
-        sheets: sheets.map((el) => mm(el.getBoundingClientRect().height)),
-        k: getComputedStyle(document.querySelector(".doc")).getPropertyValue("--k").trim(),
-        kids: sheets.flatMap((el, i) => [...el.children].map((kid) => ({
-          cls: `${sheets.length > 1 ? `page ${i + 1}  ` : ""}${kid.className || kid.tagName.toLowerCase()}`,
-          mm: mm(kid.getBoundingClientRect().height),
-        }))),
-      };
-    });
-    if (!out) { console.log(`${sweep}=${n}: this template has no .sheet — nothing to measure`); continue; }
-
-    const budget = kit.fitBudgetMm(kit.mergeCfg({}, {}));
-    const tallest = Math.max(...out.sheets);
-    const over = tallest > budget + 0.5;
-    if (over && !firstSpill) firstSpill = n;
+    const out = await measured(page, tpl.build(data, cfg, ENTITY, verify));
+    if (!out) { console.log(`${sweep}=${n}: this template has no .sheet, nothing to measure`); continue; }
+    if (isOver(out) && !firstSpill) firstSpill = n;
     if (out.sheets.length > 1 && !firstTwo) firstTwo = n;
-    console.log(
-      `${sweep}=${String(n).padStart(3)}  k=${String(out.k).padEnd(5)}  pages=${out.sheets.length}  `
-      + `tallest=${tallest}mm  paper=${budget}mm  ${over ? "*** TALLER THAN THE PAPER" : "fits"}`,
-    );
+    console.log(`${sweep}=${String(n).padStart(3)}  ${verdict(out)}`);
     if (process.env.DETAIL) {
       for (const kid of out.kids) console.log(`          ${String(kid.mm).padStart(6)}mm  ${kid.cls}`);
     }

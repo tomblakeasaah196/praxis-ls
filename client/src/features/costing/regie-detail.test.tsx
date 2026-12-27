@@ -222,6 +222,68 @@ describe("returning unspent cash (TRX-41)", () => {
   });
 });
 
+describe("euros handed back into a cash box kept in francs (E2E-95)", () => {
+  it("says what arrives in the box, and sends another amount when one is typed", async () => {
+    const user = userEvent.setup();
+    const spy = vi.spyOn(apiClient, "tenant");
+    renderScreen(<RegieDetail advanceId="r-1" />, {
+      routes: routes({
+        "/regie/r-1": { ...ADVANCE, currency: "EUR", amount: 300, open_balance: 300 },
+        "/treasury-accounts": [{ treasury_account_id: "box-1", label: "Petty cash Douala", kind: "PETTY_CASH", coa_code: "571101", currency: "XAF" }],
+        "/treasury-accounts/box-1/exchange": { on: "2026-12-25", amount: 100, currency: "EUR", rate: 655.957, account_amount: 65596, account_currency: "XAF", account_rate: 1 },
+      }),
+    });
+    await user.click(await screen.findByRole("button", { name: "Return Unspent Cash" }));
+    choose(await screen.findByLabelText(/^cash box/i), "box-1");
+    await user.type(screen.getByRole("spinbutton", { name: /^amount \(EUR\)/i }), "100");
+    const arrives = await screen.findByRole("textbox", { name: /amount that arrives \(XAF\)/i });
+    await waitFor(() => expect(arrives).toHaveValue("65,596"));
+    await user.clear(arrives);
+    await user.type(arrives, "65000");
+    await user.click(screen.getByRole("button", { name: "Return cash" }));
+    await waitFor(() => {
+      const call = spy.mock.calls.find(([p, o]) => String(p).includes("/regie/r-1/return-cash") && (o as { method?: string })?.method === "POST");
+      expect(call?.[1]).toMatchObject({ body: { amount: 100, account_amount: 65000, treasury_account_id: "box-1" } });
+    });
+    spy.mockRestore();
+  });
+
+  // 65,000 francs typed for one box went in as 65,000 dollars of the next.
+  it("forgets the amount typed for one box when another is chosen", async () => {
+    const user = userEvent.setup();
+    const spy = vi.spyOn(apiClient, "tenant");
+    const box = (treasury_account_id: string, label: string, currency: string) => ({ treasury_account_id, label, kind: "PETTY_CASH", coa_code: "571101", currency });
+    const worth = (account_amount: number, account_currency: string, account_rate: number) => ({ on: "2026-12-25", amount: 100, currency: "EUR", rate: 655.957, account_amount, account_currency, account_rate });
+    renderScreen(<RegieDetail advanceId="r-1" />, {
+      routes: routes({
+        "/regie/r-1": { ...ADVANCE, currency: "EUR", amount: 300, open_balance: 300 },
+        "/treasury-accounts": [box("box-1", "Petty cash Douala", "XAF"), box("box-2", "Dollar box", "USD")],
+        "/treasury-accounts/box-1/exchange": worth(65596, "XAF", 1),
+        "/treasury-accounts/box-2/exchange": worth(107.5, "USD", 610),
+      }),
+    });
+    await user.click(await screen.findByRole("button", { name: "Return Unspent Cash" }));
+    choose(await screen.findByLabelText(/^cash box/i), "box-1");
+    await user.type(screen.getByRole("spinbutton", { name: /^amount \(EUR\)/i }), "100");
+    const francs = await screen.findByRole("textbox", { name: /amount that arrives \(XAF\)/i });
+    await waitFor(() => expect(francs).toHaveValue("65,596"));
+    await user.clear(francs);
+    await user.type(francs, "65000");
+
+    choose(screen.getByLabelText(/^cash box/i), "box-2");
+    const dollars = await screen.findByRole("textbox", { name: /amount that arrives \(USD\)/i });
+    await waitFor(() => expect(dollars).toHaveValue("107.5"));
+    await user.click(screen.getByRole("button", { name: "Return cash" }));
+    await waitFor(() => {
+      const call = spy.mock.calls.find(([p, o]) => String(p).includes("/regie/r-1/return-cash") && (o as { method?: string })?.method === "POST");
+      const body = (call?.[1] as { body: Record<string, unknown> }).body;
+      expect(body).toMatchObject({ amount: 100, treasury_account_id: "box-2" });
+      expect(body.account_amount).toBeUndefined(); // the server works it out
+    });
+    spy.mockRestore();
+  });
+});
+
 describe("checking what a holder declared (15570)", () => {
   beforeEach(() => {
     vi.clearAllMocks();

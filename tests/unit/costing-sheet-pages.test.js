@@ -5,24 +5,26 @@
  * SBX-CST-2026-0001 printed six seals, two languages and a page and a half.
  *
  *   1. Never two languages on one sheet; English unless French is picked.
- *   2. Up to 17 lines on ONE page; above that 12 on page 1, the rest after it;
- *      a third page from 35 lines, balanced rather than orphaned.
+ *   2. Up to 17 lines on ONE page. More than that stays on one while it can be
+ *      read (22/12/2026: a paper goes past one page only on rare occasions),
+ *      then goes on under the same headings.
  *   3. One box per approver in the chain, and no other (CST-08, 22/12/2026).
  *   4. One line about pass-throughs, not one per line.
  *   5. A fuller client block, and the header's VALUES in bold.
  *   6. Each shipment fact once (the first render printed Carrier twice, and
  *      the arrival date a second time in ISO).
  *
- * The page COUNT is proven against real Chromium by
- * scripts/dev/measure-costing.js (CI has none). What is pinned here is the
- * split that script checks against, and everything a reader can see in the
- * HTML.
+ * The sheet works out its own pages from the heights of its blocks; that those
+ * heights are the browser's is proven by scripts/dev/measure-costing.js, which
+ * prints for real. What is pinned here is what it decides, and everything a
+ * reader can see in the HTML.
  */
 
 const registry = require("../../src/services/documents/templates/registry");
 const kit = require("../../src/services/documents/templates/kit");
-const pages = require("../../src/services/documents/templates/costing-pages");
 const doc = require("../../src/services/documents/templates/costing-document");
+const { READABLE } = require("../../src/services/documents/templates/sheet");
+const paper = require("../helpers/printed-paper");
 const fixture = require("../fixtures/costing-sheet.fixture");
 
 jest.mock("../../src/config/logger", () => ({ logger: { warn: jest.fn(), error: jest.fn(), info: jest.fn() } }));
@@ -34,56 +36,60 @@ const render = (n, language = "en", opts = {}) =>
 // The visible text, tags and the stylesheet stripped.
 const text = (html) => html.replace(/<style[\s\S]*?<\/style>/g, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 
-describe("the page split", () => {
-  test.each([
-    [1, [1]], [15, [15]], [17, [17]],
-    [18, [12, 6]], [34, [12, 22]],
-    [35, [12, 12, 11]], [40, [12, 14, 14]], [60, [12, 26, 22]],
-  ])("%i lines → %j", (n, want) => {
-    expect(pages.paginate(n)).toEqual(want);
-  });
+describe("one page, and what happens past it", () => {
+  const sheets = (html) => html.split('<div class="sheet"').slice(1);
+  const size = (html) => Number(/--k:([\d.]+)/.exec(html)[1]);
+  const OWN = { url: "https://co.example/v/TFQB5KV05XY2", code: "TFQB5KV05XY2", qrSvg: "<svg></svg>" };
+  const STAMP = "data:image/png;base64,AAAA";
+  /** Every way a sheet can be heavier: long names, several approvers, unsigned with its own code, stamped. */
+  const CASES = [
+    {}, { steps: 3 }, { steps: 5 }, { long: true }, { long: true, steps: 3 },
+    { seals: false }, { seals: false, steps: 5 }, { seals: false, long: true, steps: 3 },
+    { stamped: true, steps: 3 }, { stamped: true, long: true, steps: 4 },
+  ];
+  const print = (n, language, { stamped = false, ...opts } = {}) => {
+    const data = fixture.costing(n, { language, qrSvg: "<svg></svg>", ...opts });
+    if (stamped) data.seals = data.seals.map((x) => ({ ...x, companySealB64: STAMP, nameStampB64: STAMP }));
+    return TPL.build(data, kit.mergeCfg({ logo_url: STAMP }, { language }), fixture.ENTITY, opts.seals === false ? OWN : null);
+  };
 
-  test("every line lands on exactly one page, in order, for any count", () => {
-    for (let n = 0; n <= 120; n += 1) {
-      const split = pages.paginate(n);
-      expect(split.reduce((a, b) => a + b, 0)).toBe(n);
-      if (n > pages.ONE_PAGE_MAX) {
-        expect(split[0]).toBe(pages.FIRST_PAGE);
-        expect(split[split.length - 1]).toBeLessThanOrEqual(pages.LAST_PAGE_MAX);
-        expect(split[split.length - 1]).toBeGreaterThan(1); // never one orphan line over the totals
+  test.each(["en", "fr"])("up to 17 lines stay on one page, whatever else the sheet carries (%s)", (language) => {
+    for (const opts of CASES) {
+      for (const n of [1, 5, 12, 17]) {
+        const html = print(n, language, opts);
+        expect({ n, opts, pages: sheets(html).length }).toEqual({ n, opts, pages: 1 });
+        expect(size(html)).toBeGreaterThanOrEqual(READABLE);
       }
     }
   });
 
-  test("17 lines render as one page; 18 as two, the table header repeated", () => {
-    expect(render(17).match(/class="cst-pg"/g)).toHaveLength(1);
-    const two = render(18);
-    expect(two.match(/class="cst-pg"/g)).toHaveLength(2);
-    expect(two.match(/<thead>/g)).toHaveLength(2);
-    expect(text(two)).toContain("Page 2 / 2");
-    // The totals and seals are on the LAST page only.
-    expect(two.match(/class="cst-sum"/g)).toHaveLength(1);
-    expect(two.match(/class="cst-seals"/g)).toHaveLength(1);
-    expect(two.lastIndexOf("cst-sum")).toBeGreaterThan(two.lastIndexOf("cst-pg"));
-  });
-
-  test("a one-page sheet tightens past 12 lines, and never below readable", () => {
-    const k = (n) => Number(/--k:([\d.]+)/.exec(render(n))[1]);
-    expect(k(12)).toBe(1);
-    expect(k(17)).toBeLessThan(1);
-    expect(k(17)).toBeGreaterThanOrEqual(0.85);
-    expect(k(18)).toBe(1); // paginated sheets print at full size
+  test("a longer one goes on under its headings, the totals and the boxes once, on the last page", () => {
+    for (const n of [30, 40, 60, 120]) {
+      const html = print(n, "en", { steps: 3 });
+      const pages = sheets(html);
+      expect(pages.length).toBeGreaterThan(1);
+      const last = pages[pages.length - 1];
+      for (const page of pages) expect(page.match(/<thead>/g)).toHaveLength(1);
+      expect(html.match(/class="s-sum"/g)).toHaveLength(1);
+      expect(html.match(/class="strip"/g)).toHaveLength(1);
+      expect(last).toContain('class="s-sum"');
+      expect(last).toContain('class="strip"');
+      expect(text(last)).toContain(`Page ${pages.length} / ${pages.length}`);
+      // Never a page that holds the totals alone, nor a line lost between two.
+      expect(paper.priceRows(last).length).toBeGreaterThan(1);
+      expect(paper.priceRows(html)).toHaveLength(n);
+    }
   });
 });
 
 describe("one language per sheet", () => {
   const FRENCH = ["Désignation", "Sous-total", "TVA", "débours", "Débours", "Transporteur", "Arrêté", "Statut", "Approuvé", "Dédouanement"];
-  const ENGLISH = ["Description", "Subtotal", "VAT", "disbursement", "Disbursement", "Carrier", "Amount in words", "Status", "Approved", "Customs Clearance"];
+  const ENGLISH = ["Description", "Subtotal", "VAT", "disbursement", "Disbursement", "Carrier", "CFA FRANCS", "Status", "Approved", "Customs Clearance"];
 
   test("English: no French word on the page", () => {
     const t = text(render(11, "en"));
     for (const w of FRENCH) expect(t).not.toContain(w);
-    for (const w of ["Description", "Subtotal (excl. VAT)", "Total estimate (incl. VAT)", "Approved", "Customs Clearance"]) expect(t).toContain(w);
+    for (const w of ["Description", "Subtotal, Before VAT", "Total Estimate, VAT Included (XAF)", "Approved", "Customs Clearance"]) expect(t).toContain(w);
   });
 
   test("French: no English word on the page — descriptions included", () => {
@@ -114,7 +120,7 @@ describe("one language per sheet", () => {
 });
 
 describe("approval boxes: one per approver", () => {
-  const boxes = (html) => (html.match(/class="cst-sb( sealed)?"/g) || []).length;
+  const boxes = (html) => paper.signers(html).filter((name) => name === "Approved By").length;
 
   test.each([1, 2, 3, 5])("a chain of %i prints that many boxes, signed or not", (steps) => {
     expect(boxes(render(5, "en", { steps }))).toBe(steps);
@@ -127,15 +133,24 @@ describe("approval boxes: one per approver", () => {
     expect(boxes(TPL.build(data, kit.mergeCfg({}, { language: "en" }), fixture.ENTITY, null))).toBe(1);
   });
 
+  test("with four or five to sign, the seal keeps the room its QR and its name need", () => {
+    for (const steps of [4, 5]) {
+      const widths = [...render(5, "en", { steps }).matchAll(/<div class="sb" style="flex:([\d.]+) 1 0">/g)].map((m) => Number(m[1]));
+      expect(widths).toHaveLength(steps);
+      expect(widths[steps - 1]).toBe(56);
+      expect(new Set(widths.slice(0, -1)).size).toBe(1);
+    }
+  });
+
   test("three steps name three people in order, the QR in the last alone", () => {
     const html = render(5, "en", { steps: 3 });
     const t = text(html);
-    const at = ["Paul Ndjock Essomba", "Marthe Eyenga Fouda", "Jean-Baptiste Sandjong"].map((n) => t.indexOf(n));
+    const at = ["Paul Ndjock ESSOMBA", "Marthe Eyenga FOUDA", "Jean-Baptiste SANDJONG"].map((n) => t.indexOf(n));
     expect(at.every((x) => x > 0)).toBe(true);
     expect(at).toEqual([...at].sort((a, b) => a - b));
     expect(t).toContain("03 Sept 2026, 16:47 UTC+1");
-    expect(html.match(/class="cst-qr"/g)).toHaveLength(1);
-    expect(html.indexOf('class="cst-qr"')).toBeGreaterThan(html.indexOf("Marthe Eyenga Fouda"));
+    expect(html.match(/class="vfy"/g)).toHaveLength(1);
+    expect(html.indexOf('class="vfy"')).toBeGreaterThan(html.indexOf("Marthe Eyenga FOUDA"));
   });
 });
 
@@ -155,17 +170,22 @@ describe("remarks: one line about disbursements, never (PT)", () => {
 });
 
 describe("the header", () => {
-  test("date, file, status and currency: the values are bold, the labels are not", () => {
+  test("date, file, status and who prepared it, each under its own heading", () => {
     const html = render(3);
-    for (const v of ["03/09/2026", "SL3213P44RG55ZSM", "Approved", "XAF"]) {
-      expect(html).toContain(`<div class="cst-mv">${v}</div>`);
-    }
-    expect(html).toContain('<div class="cst-mk">Status</div>');
+    expect(["Date", "File", "Status", "Prepared By"].map((label) => paper.box(html, label)))
+      .toEqual(["03/09/2026", "SL3213P44RG55ZSM", "Approved", "Clarisse Ebongue Mandengue"]);
+  });
+
+  test("a costing made for a request names it, where there is no file yet", () => {
+    const data = { ...fixture.costing(2), dossier_ref: null, request_ref: "QR-2026-0044" };
+    const html = TPL.build(data, kit.mergeCfg({}, { language: "en" }), fixture.ENTITY, null);
+    expect(paper.box(html, "Request")).toBe("QR-2026-0044");
+    expect(paper.box(html, "File")).toBeUndefined();
   });
 
   test("the client block carries code, identifiers, address, PO box, phone, email and Attn", () => {
     const t = text(render(3));
-    for (const v of ["CIMENCAM", "Code SLAS-CL-0004", "NIU M0100CL0004", "Zone Industrielle de Bonabéri, Douala, CM", "PO Box 1323", "+237 233 39 11 11", "logistics@cimencam.example", "Attn: Marie Ngo Bassa"]) {
+    for (const v of ["Exemple Trading SARL", "Code CL-0004", "NIU M0100CL0004", "12 rue de l'Exemple, Douala, Cameroon", "PO Box 1323", "+237 200 000 011", "logistics@trading.example", "Attention Awa Mbarga"]) {
       expect(t).toContain(v);
     }
   });

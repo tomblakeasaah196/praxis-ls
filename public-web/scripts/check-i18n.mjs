@@ -133,6 +133,11 @@ const FEATURE_DICTS = [
     mount: "site.quotation",
   },
   {
+    // The signing link `/sign/<token>` (SIG-04), read only by its holder.
+    file: path.join(SRC, "features/sign/sign-copy.ts"),
+    mount: "site.sign",
+  },
+  {
     // The brand layer's shared furniture (PR 4): lazy routes only.
     file: path.join(SRC, "components/site/brand-copy.ts"),
     mount: "site.brand",

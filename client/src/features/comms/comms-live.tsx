@@ -39,12 +39,14 @@ import { dialErrorToast, endedToast } from "./call/call-toasts";
 import { parseSummaryLink } from "./call/ring-surface";
 import { CallOverlay } from "./call/call-overlay";
 import { ActiveCallBar } from "./call/active-call-bar";
-import { useCallProcessing, processorsSentence, resetCallCapabilities } from "./call/call-capabilities";
+import { refreshCallCapabilities, resetCallCapabilities, useCallScreen } from "./call/call-capabilities";
+import { useCallPeer } from "./call/call-peer";
+import { useCallVoices } from "./call/call-voice";
 import { IncomingRing } from "./call/incoming-ring";
 import { CallRingPrompt } from "./call/call-ring-prompt";
 import { startRingingTitle, stopRingingTitle } from "./call/ring-title";
 import { acquireCallKeepAlive, releaseWakeLock } from "./call/wake-keepalive";
-import { setOnline, useOnline, replaceOnline } from "./presence";
+import { setOnline, useOnline, replaceOnline, lastSeenText } from "./presence";
 import { Button } from "@/components/ui/button";
 import { XIcon } from "@/components/ui/icons";
 import { useCallView, setCallView } from "./call/call-view";
@@ -90,8 +92,16 @@ export function CommsLive() {
     if (call.phase === "idle" || call.phase === "ended") setCallView("auto");
   }, [call.phase]);
   const showFull = view === "full" || (view === "auto" && !inThread);
-  const processing = useCallProcessing(call.recordingEnabled && call.phase !== "idle" && call.phase !== "ended");
-  const processors = processorsSentence(processing);
+  const design = useCallScreen();
+  // The two people on it. Their photo is the one the dialling screen had until
+  // the person card answers; a ring has only the card.
+  const peer = useCallPeer(peerId, call.call?.call_id ?? null);
+  const photo = peer?.photo ?? call.peerPhoto;
+  const me = { name: user?.display_name || user?.email || tr("You"), photo: user?.avatar_url };
+  const awayLine = peerOnline || !peer || peer.presenceHidden
+    ? ""
+    : lastSeenText(peer.lastSeenAt) || tr("Not online right now");
+  const voices = useCallVoices(call.phase === "in_call" && showFull);
 
   /* ── Socket boot: connect, wire presence + calls, start the beat ─────── */
   React.useEffect(() => {
@@ -125,12 +135,19 @@ export function CommsLive() {
     };
     beatRef.current = beat;
 
-    const onConnect = () => beat();
+    const onConnect = () => {
+      beat();
+      // An app left open for days learns here, and when it is looked at
+      // again, what changed: whether calls are on, the company's call screen.
+      refreshCallCapabilities();
+    };
     s.on("connect", onConnect);
-    if (s.connected) beat();
+    if (s.connected) onConnect();
 
     const onVis = () => {
-      if (document.visibilityState === "visible") beat();
+      if (document.visibilityState !== "visible") return;
+      beat();
+      refreshCallCapabilities();
     };
     document.addEventListener("visibilitychange", onVis);
 
@@ -246,10 +263,11 @@ export function CommsLive() {
       <CommsDrawer />
       {call.phase === "incoming" && !inThread && (
         <IncomingRing
+          design={design}
           name={call.peerName}
-          secondsLeft={call.ringSecondsLeft}
+          photo={photo}
+          me={me}
           recordingEnabled={call.recordingEnabled}
-          processing={processing}
           onAccept={() => void answer()}
           onAcceptWithoutRecording={() => void answer({ record: false })}
           onDecline={() => void decline()}
@@ -263,7 +281,9 @@ export function CommsLive() {
       {(call.phase === "dialing" || call.phase === "outgoing" || call.phase === "connecting" || call.phase === "in_call")
         && view === "bar" && !inThread && (
         <ActiveCallBar
+          design={design}
           name={call.peerName}
+          photo={photo}
           phase={call.phase}
           elapsedS={call.elapsedS}
           muted={call.muted}
@@ -278,9 +298,12 @@ export function CommsLive() {
       {(call.phase === "dialing" || call.phase === "outgoing" || call.phase === "connecting" || call.phase === "in_call")
         && showFull && (
         <CallOverlay
+          design={design}
           name={call.peerName}
+          photo={photo}
+          me={me}
+          voices={voices}
           phase={call.phase}
-          processors={processors}
           onMinimise={() => setCallView("bar")}
           audioBlocked={call.audioBlocked}
           onTapToHear={() => void resumeAudio()}
@@ -296,7 +319,7 @@ export function CommsLive() {
           quality={call.quality}
           recovering={call.recovering}
           noise={call.noise}
-          peerOffline={!peerOnline}
+          awayLine={awayLine}
           onHangup={() => void hangup()}
           onMute={() => setMuted(!call.muted)}
           onToggleNoise={(on) => void setNoise(on)}

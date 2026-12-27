@@ -4,7 +4,7 @@ import * as engine from "@praxis/shared/rules/quote-engine";
 import type { QeAnswers, QeResult, QeService, QeStep } from "@praxis/shared/rules/quote-engine";
 import { cn } from "@/lib/cn";
 import { getLang } from "@/lib/i18n";
-import type { ServiceCard } from "@/lib/services-api";
+import type { QuoteFormService } from "@/lib/services-api";
 import "@/components/quote/quote-steps-i18n";
 import "@/components/quote/quote-engine-i18n";
 
@@ -30,7 +30,7 @@ import "@/components/quote/quote-engine-i18n";
  */
 
 /** The engine's view of a website service, from the public payload. */
-export function descriptorOf(s: ServiceCard, lang: string): QeService {
+export function descriptorOf(s: QuoteFormService, lang: string): QeService {
   const q = s.quote;
   return {
     id: s.service_type_id,
@@ -44,7 +44,7 @@ export function descriptorOf(s: ServiceCard, lang: string): QeService {
   };
 }
 
-export function evaluateFor(s: ServiceCard, answers: QeAnswers, lang: string): QeResult {
+export function evaluateFor(s: QuoteFormService, answers: QeAnswers, lang: string): QeResult {
   return engine.evaluate(descriptorOf(s, lang), answers, s.quote ? s.quote.rules : []);
 }
 
@@ -90,7 +90,7 @@ export function QuoteTermsStep({
   onResult,
   idPrefix = "quote",
 }: {
-  service: ServiceCard;
+  service: QuoteFormService;
   answers: QeAnswers;
   onAnswers: (next: QeAnswers) => void;
   onResult: (result: QeResult) => void;

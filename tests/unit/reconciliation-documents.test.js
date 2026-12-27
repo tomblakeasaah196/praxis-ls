@@ -8,7 +8,9 @@
 "use strict";
 
 const zlib = require("zlib");
-const templates = require("../../src/services/pdf.templates");
+const k = require("../../src/services/documents/templates/kit");
+const registry = require("../../src/services/documents/templates/registry");
+const { text, box, summary, signers } = require("../helpers/printed-paper");
 const ocr = require("../../src/services/statements/pdf-ocr");
 const statements = require("../../src/services/statements");
 const { assertDocType } = require("../../src/modules/vault/document_vault/document_vault.types");
@@ -20,61 +22,85 @@ describe("doc-type registry", () => {
   });
 });
 
-describe("état de rapprochement", () => {
-  const base = {
-    doc_number: "RAP-2026-0001",
-    entity: "JBS Praxis",
-    account: "Afriland Main (521101)",
-    period: "2026-04-01 → 2026-04-30",
-    currency: "XAF",
-    balances: {
-      ledger_balance: 1000000, deposits_in_transit: 200000, outstanding_payments: 50000,
-      unrecorded_credits: 0, unrecorded_debits: 0,
-      statement_balance: 1150000, unexplained_difference: 0,
-    },
-    outstanding: {
-      deposits_in_transit: [{ date: "2026-04-28", label: "Dépôt chèque 445120", amount: 200000 }],
-      outstanding_payments: [{ date: "2026-04-29", label: "Chèque 445121", amount: 50000 }],
-    },
-  };
+/** Exactly what the service gives the bank reconciliation. */
+const WALK = {
+  number: "RAP-2026-0001", account: "Main Account", account_code: "521101", currency: "XAF",
+  period_start: "2026-04-01", period_end: "2026-04-30", matched_count: 12,
+  balances: {
+    ledger_balance: "1000000.00", deposits_in_transit: "200000.00", outstanding_payments: "50000.00",
+    unrecorded_credits: "0.00", unrecorded_debits: "0.00", statement_balance: "1150000.00", unexplained_difference: "0.00",
+  },
+  outstanding: {
+    deposits_in_transit: [{ date: "2026-04-28", label: "Dépôt chèque 445120", amount: 200000 }],
+    outstanding_payments: [{ date: "2026-04-29", label: "Chèque 445121", amount: 50000 }],
+  },
+};
+const ENTITY = { legal_name: "Example Logistics SARL" };
+const print = (docType, data, language = "en") => registry.get(docType).build(data, k.mergeCfg({}, { language }), ENTITY, null);
+const walk = (over = {}, language) => print("BANK_RECONCILIATION", { ...WALK, status: "APPROVED_LOCKED", ...over }, language);
+/** The rows of the paper's table, the text of each cell. */
+const rows = (html) => [...html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map(([, row]) => [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map(([, cell]) => text(cell)));
 
-  it("walks from the ledger balance to the statement balance", () => {
-    const html = templates.buildReconciliationHtml({ ...base, status: "APPROVED_LOCKED" });
-    expect(html).toMatch(/Balance per our ledger/);
-    expect(html).toMatch(/Balance per the statement/);
-    expect(html).toMatch(/Unexplained difference/);
+describe("the bank reconciliation statement", () => {
+  it("walks from our ledger to the bank's statement, each step with its entries", () => {
+    expect(rows(walk()).filter((r) => r.length)).toEqual([
+      ["Balance per Our Ledger", "30/04/2026", "", "1 000 000"],
+      ["Deposits in Transit", "", "", "+200 000"],
+      ["Dépôt chèque 445120", "28/04/2026", "200 000", ""],
+      ["Unpresented Payments", "", "", "-50 000"],
+      ["Chèque 445121", "29/04/2026", "50 000", ""],
+      ["Credits We Have Not Booked", "", "", "0"],
+      ["Charges We Have Not Booked", "", "", "0"],
+    ]);
   });
 
-  it("itemises the outstanding items under the subtotal they roll into", () => {
-    const html = templates.buildReconciliationHtml({ ...base, status: "APPROVED_LOCKED" });
-    expect(html).toMatch(/Dépôt chèque 445120/);
-    expect(html).toMatch(/Chèque 445121/);
+  it("ends on what the walk reaches, what the bank says, and what is left between them", () => {
+    expect(summary(walk())).toEqual([
+      ["Reconciled Balance", "1 150 000"], ["Balance per the Statement", "1 150 000"], ["Unexplained Difference (XAF)", "0"],
+    ]);
+    const short = walk({ status: "DRAFT", balances: { ...WALK.balances, statement_balance: 1151500, unexplained_difference: 1500 } });
+    expect(summary(short).at(-1)).toEqual(["Unexplained Difference (XAF)", "+1 500"]);
+    expect(text(short)).toContain("To be explained before the approval.");
   });
 
-  /**
-   * The distinction the whole document depends on: a working paper that looks
-   * like a signed one is a problem in an audit file.
-   */
-  it("bands an unapproved reconciliation as DRAFT and withholds the signature block", () => {
-    const html = templates.buildReconciliationHtml({ ...base, status: "DRAFT" });
-    expect(html).toMatch(/BROUILLON \/ DRAFT/);
-    expect(html).not.toMatch(/Approuvé par/);
+  /** A working paper that looks like a signed one is a problem in an audit file. */
+  it("says it is a draft across the page, in its status and at its foot, and leaves no place to sign", () => {
+    for (const status of ["DRAFT", "SUBMITTED_FOR_APPROVAL"]) {
+      const html = walk({ status });
+      expect(html).toContain('<div class="wm"><span>DRAFT</span></div>');
+      expect(text(html)).toContain("not approved yet: do not sign it, do not file it");
+      expect(signers(html)).toEqual([]);
+    }
+    expect(box(walk({ status: "DRAFT" }), "Status")).toBe("Draft, Not Approved");
+    expect(walk({ status: "CANCELLED" })).toContain("<span>CANCELLED</span>");
+    expect(signers(walk({ status: "CANCELLED" }))).toEqual([]);
   });
 
-  it("signs an approved one and drops the DRAFT band", () => {
-    const html = templates.buildReconciliationHtml({
-      ...base, status: "APPROVED_LOCKED", prepared_by: "A. Treasurer", approved_by: "B. CEO",
+  it("once approved, names who prepared it and who approved it, each with the day", () => {
+    const html = walk({
+      prepared_by_name: "Jean Mballa", prepared_at: "2026-05-02", approved_by_name: "Awa Mbarga", approved_at: new Date("2026-05-03T23:30:00Z"),
     });
-    expect(html).not.toMatch(/BROUILLON/);
-    expect(html).toMatch(/A\. Treasurer/);
-    expect(html).toMatch(/B\. CEO/);
+    expect(html).not.toContain('class="wm"');
+    expect(signers(html)).toEqual(["Prepared By", "Approved By"]);
+    expect(text(html)).toContain("Jean Mballa, 02/05/2026");
+    // Half past midnight in Douala: the fourth.
+    expect(text(html)).toContain("Awa Mbarga, 04/05/2026");
   });
 
-  it("marks a non-zero difference rather than letting it read as ordinary", () => {
-    const html = templates.buildReconciliationHtml({
-      ...base, status: "DRAFT", balances: { ...base.balances, unexplained_difference: 1500 },
-    });
-    expect(html).toMatch(/tot bad/);
+  it("is in one language, French as well as English", () => {
+    const fr = text(walk({}, "fr"));
+    for (const words of ["État de rapprochement bancaire", "Du 01/04/2026 au 30/04/2026", "Remises non encore créditées", "Paiements non encore débités", "Écart inexpliqué"]) expect(fr).toContain(words);
+    expect(fr).not.toMatch(/Balance per|Unpresented|Statement Lines/i);
+    expect(text(walk())).not.toMatch(/Solde|Écart|Remises/);
+  });
+
+  it("a long list goes on under the name of its step, whose total is said once", () => {
+    const many = Array.from({ length: 90 }, (_, i) => ({ date: "2026-04-10", label: `Transfer ${i + 1}`, amount: 1000 }));
+    const html = walk({ balances: { ...WALK.balances, outstanding_payments: 90000, statement_balance: 1110000 }, outstanding: { outstanding_payments: many } });
+    const pages = html.split('class="sheet"').slice(1);
+    expect(pages).toHaveLength(2);
+    expect(rows(pages[1])[1]).toEqual(["Unpresented Payments (continued)"]);
+    expect(text(html).split("-90 000")).toHaveLength(2);
   });
 
   /**
@@ -82,80 +108,59 @@ describe("état de rapprochement", () => {
    * from OCR of a photograph, and lands in a document that gets rendered by a
    * browser engine.
    *
-   * ASSERTED AS AN INVARIANT, NOT AS A STRING MATCH. An earlier version of this
-   * test looked for a literal lowercase `<script>` and would therefore have
-   * passed against a template that escaped only lowercase tags (CodeQL
-   * js/bad-tag-filter caught exactly that). What actually matters is that NO
-   * angle bracket from the injected text survives as markup — which is the
-   * property `esc` provides by escaping the characters rather than matching
-   * tag names, and the property this now checks, in both cases.
+   * ASSERTED AS AN INVARIANT, NOT AS A STRING MATCH: no angle bracket of the
+   * injected text survives as markup, whatever the case of its tags (CodeQL
+   * js/bad-tag-filter), and its words still print.
    */
   it.each([
     ["lowercase", "<script>alert(1)</script>"],
     ["uppercase", "<SCRIPT>alert(1)</SCRIPT>"],
     ["mixed case with an attribute", "<ImG sRc=x onerror=alert(1)>"],
   ])("escapes a bank narrative carrying %s markup", (_label, payload) => {
-    const html = templates.buildReconciliationHtml({
-      ...base, status: "DRAFT",
-      outstanding: { deposits_in_transit: [{ date: "2026-04-28", label: payload, amount: 1 }] },
-    });
-
-    // No live tag from the payload survives, whatever its case.
-    expect(html).not.toMatch(/<script/i);
-    expect(html).not.toMatch(/<img/i);
-    // The payload never appears verbatim...
-    expect(html).not.toContain(payload);
-    // ...but its text is still there, escaped, so the reader sees what the
-    // statement actually said rather than a silently emptied cell. Note that a
-    // word like `onerror` legitimately survives HERE — as inert text, because
-    // the angle brackets around it did not. Escaping the characters is what
-    // makes that safe; stripping the words would not be.
+    const html = walk({ status: "DRAFT", outstanding: { deposits_in_transit: [{ date: "2026-04-28", label: payload, amount: 1 }] } });
+    // The page itself: the sheet's own style names an <img> in a comment.
+    const page = html.slice(html.indexOf("</head>"));
+    expect(page).not.toMatch(/<script/i);
+    expect(page).not.toMatch(/<img/i);
+    expect(page).not.toContain(payload);
     expect(html).toContain(payload.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"));
-  });
-
-  it("escapes the same way on the cash count sheet", () => {
-    const html = templates.buildCashCountHtml({
-      currency: "XAF", denominations: [], counted_total: 0, ledger_balance: 1,
-      difference: -1, variance_reason: "<SCRIPT>alert(1)</SCRIPT>",
-    });
-    expect(html).not.toMatch(/<script/i);
-    expect(html).toContain("&lt;SCRIPT&gt;");
   });
 });
 
-describe("cash count sheet", () => {
-  const sheet = {
-    doc_number: "PVC-2026-0001", entity: "JBS Praxis", account: "Petty cash — Douala",
-    counted_on: "2026-05-02", currency: "XAF",
-    denominations: [{ note: 10000, qty: 14 }, { note: 5000, qty: 3 }, { note: 500, qty: 0 }],
-    counted_total: 155000, ledger_balance: 155000, difference: 0,
-    custodian: "C. Custodian", witness: "D. Witness", attested_at: "2026-05-02",
+describe("the cash count sheet", () => {
+  const COUNT = {
+    number: "RAP-2026-0002", status: "ATTESTED", account: "Petty Cash", account_code: "571101", counted_on: "2026-05-02", attested_at: "2026-05-02", currency: "XAF",
+    denominations: [{ note: 5000, qty: 3 }, { note: 10000, qty: 14 }, { note: 500, qty: 0 }],
+    counted_total: "155000.00", ledger_balance: "155000.00", difference: "0.00", custodian_name: "Jean Mballa", witness_name: "Awa Mbarga",
   };
+  const count = (over = {}, language) => print("CASH_COUNT_SHEET", { ...COUNT, ...over }, language);
 
   /** A total is an assertion; a breakdown is what makes a recount possible. */
-  it("prints the denomination breakdown, not just the total", () => {
-    const html = templates.buildCashCountHtml(sheet);
-    expect(html).toMatch(/× 14/);
-    expect(html).toMatch(/× 3/);
+  it("prints every note and coin that was there, the largest first, and none that was not", () => {
+    expect(rows(count()).filter((r) => r.length)).toEqual([["10 000", "14", "140 000"], ["5 000", "3", "15 000"]]);
+    expect(text(count({ denominations: [], counted_total: 0 }))).toContain("The box was empty");
   });
 
-  it("omits denominations that were not present", () => {
-    expect(templates.buildCashCountHtml(sheet)).not.toMatch(/× 0/);
+  it("names the custodian and the witness, and the approver once there is one", () => {
+    expect(signers(count())).toEqual(["Custodian", "Witness"]);
+    const html = count({ status: "APPROVED_LOCKED", approved_by_name: "Paul Essomba", approved_at: "2026-05-03" });
+    expect(signers(html)).toEqual(["Custodian", "Witness", "Approved By"]);
+    expect(text(html)).toContain("Paul Essomba, 03/05/2026");
   });
 
-  it("names both the custodian and the witness", () => {
-    const html = templates.buildCashCountHtml(sheet);
-    expect(html).toMatch(/C\. Custodian/);
-    expect(html).toMatch(/D\. Witness/);
+  it("gives the reason of a difference, and says which way it goes", () => {
+    expect(text(count())).not.toContain("Reason for the Difference");
+    const short = count({ counted_total: 150000, difference: -5000, variance_reason: "advance to the driver" });
+    expect(text(short)).toMatch(/-5 000 Short/);
+    expect(text(short)).toMatch(/Reason for the Difference advance to the driver/);
+    expect(text(count({ counted_total: 156000, difference: 1000, variance_reason: "x" }, "fr"))).toMatch(/\+1 000 Excédent/);
+    expect(count({ difference: -1, variance_reason: "<SCRIPT>alert(1)</SCRIPT>" })).toContain("&lt;SCRIPT&gt;");
   });
 
-  it("prints the variance explanation only when there is a variance", () => {
-    expect(templates.buildCashCountHtml(sheet)).not.toMatch(/Variance explanation/);
-    const short = templates.buildCashCountHtml({
-      ...sheet, counted_total: 150000, difference: -5000, variance_reason: "advance to the driver",
-    });
-    expect(short).toMatch(/Variance explanation/);
-    expect(short).toMatch(/advance to the driver/);
+  it("a cancelled count says so and leaves no place to sign", () => {
+    const html = count({ status: "CANCELLED" });
+    expect(html).toContain('<div class="wm"><span>CANCELLED</span></div>');
+    expect(signers(html)).toEqual([]);
   });
 });
 

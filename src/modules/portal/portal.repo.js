@@ -268,18 +268,58 @@ async function liveClientGrantFor(client, email) {
 
 /**
  * Staff change what one person at a client sees, whether they manage the
- * team, and until when. `setExpiry` false leaves the date alone; true writes
+ * team, the address they sign in with, and until when. `setExpiry` false leaves the date alone; true writes
  * `expiresAt`, where null clears it.
  */
-async function updateClientGrant(client, { clientId, grantId, scope, isAdmin, setExpiry, expiresAt }) {
+async function updateClientGrant(client, { clientId, grantId, email = null, scope, isAdmin, setExpiry, expiresAt }) {
   const { rows } = await client.query(
     `UPDATE portal_access
         SET access_scope    = COALESCE($3, access_scope),
             is_client_admin = COALESCE($4, is_client_admin),
-            expires_at      = CASE WHEN $5 THEN $6::timestamptz ELSE expires_at END
+            expires_at      = CASE WHEN $5 THEN $6::timestamptz ELSE expires_at END,
+            subject_email   = COALESCE($7, subject_email)
       WHERE portal_access_id = $1 AND client_id = $2 AND portal = 'CLIENT' AND is_active
       RETURNING ${CLIENT_GRANT_COLUMNS}`,
-    [grantId, clientId, scope || null, typeof isAdmin === "boolean" ? isAdmin : null, setExpiry === true, expiresAt || null],
+    [grantId, clientId, scope || null, typeof isAdmin === "boolean" ? isAdmin : null, setExpiry === true, expiresAt || null, email || null],
+  );
+  return rows[0] || null;
+}
+
+/** Copied, never moved: the old address may still hold another access. */
+async function carryPersonOver(client, { clientId, fromEmail, toEmail, fromUserId = null, toUserId = null }) {
+  await client.query(
+    `INSERT INTO portal_notify_setting (client_id, subject_email, language, email_off, push_off)
+     SELECT client_id, $3, language, email_off, push_off
+       FROM portal_notify_setting WHERE client_id = $1 AND subject_email = $2
+     ON CONFLICT (client_id, subject_email) DO NOTHING`,
+    [clientId, fromEmail, toEmail],
+  );
+  if (!fromUserId || !toUserId) return;
+  await client.query(
+    `INSERT INTO client_message_cursor (client_id, portal_user_id, thread_key, last_read_at)
+     SELECT client_id, $3, thread_key, last_read_at
+       FROM client_message_cursor WHERE client_id = $1 AND portal_user_id = $2
+     ON CONFLICT (client_id, portal_user_id, thread_key)
+     DO UPDATE SET last_read_at = GREATEST(client_message_cursor.last_read_at, EXCLUDED.last_read_at)`,
+    [clientId, fromUserId, toUserId],
+  );
+}
+
+/** Staff correct an auditor's address or last day. Only a live auditor grant. */
+async function updateAuditorGrant(client, id, { email = null, expiresAt = null }) {
+  const { rows } = await client.query(
+    `UPDATE portal_access
+        SET subject_email = COALESCE($2, subject_email), expires_at = COALESCE($3::timestamptz, expires_at)
+      WHERE portal_access_id = $1 AND portal = 'AUDITOR' AND is_active
+      RETURNING *`,
+    [id, email, expiresAt],
+  );
+  return rows[0] || null;
+}
+async function auditorGrant(client, id) {
+  const { rows } = await client.query(
+    "SELECT * FROM portal_access WHERE portal_access_id = $1 AND portal = 'AUDITOR' AND is_active",
+    [id],
   );
   return rows[0] || null;
 }
@@ -342,6 +382,31 @@ async function insertClientMessage(client, { clientId, dossierId = null, directi
 
 // ── Self-service quoting (PRD §11.1, migration 10705) ────────────────────────
 
+/**
+ * What we know of a signed-in client for the quote form (POR-01): their
+ * company, their name on its contact list, and a phone. The phone is the one
+ * they last sent a request with, else their contact's, else the company's.
+ */
+async function quoteRequester(client, { clientId, email }) {
+  const { rows } = await client.query(
+    `SELECT cm.name AS company, cc.name AS contact_name,
+            COALESCE(
+              (SELECT NULLIF(q.requester_phone, '') FROM quote_request q
+                WHERE q.client_id = cm.client_id AND q.intake_channel = 'PORTAL'
+                  AND lower(q.requester_email) = lower($2) AND q.requester_phone <> ''
+                ORDER BY q.created_at DESC LIMIT 1),
+              NULLIF(cc.phone, ''), NULLIF(cm.phone, '')) AS phone
+       FROM client_master cm
+       LEFT JOIN LATERAL (
+         SELECT c.name, c.phone FROM client_contact c
+          WHERE c.client_id = cm.client_id AND c.is_active AND lower(c.email::text) = lower($2)
+          ORDER BY c.is_primary DESC, c.created_at LIMIT 1) cc ON true
+      WHERE cm.client_id = $1`,
+    [clientId, email],
+  );
+  return rows[0] || null;
+}
+
 async function clientQuoteRequests(client, clientId) {
   const { rows } = await client.query(
     `SELECT q.quote_request_id, q.public_ref, q.stage, q.service_category, q.service_type,
@@ -349,7 +414,6 @@ async function clientQuoteRequests(client, clientId) {
             st.name_en AS service_name_en, st.name_fr AS service_name_fr,
             st.transport_mode AS service_mode, st.key AS service_key, st.territory AS service_territory,
             q.origin_location, q.destination_location, q.collection_location, q.delivery_location,
-            q.origin_place_id, q.destination_place_id, q.collection_place_id, q.delivery_place_id,
             q.warehouse_location, q.warehouse_duration,
             q.incoterm, q.estimated_weight, q.package_sizes, q.volume_cbm, q.cargo_description, q.created_at,
             (SELECT COUNT(*)::int FROM quote_request_attachment a WHERE a.quote_request_id = q.quote_request_id) AS documents
@@ -368,24 +432,31 @@ async function clientQuoteRequests(client, clientId) {
  * SCOPED TWICE, deliberately. The dossier must belong to THIS client, and only
  * `is_client_visible` stages and assumptions are returned — our invoicing and
  * internal handling stages are not a client's business, and the flag is set per
- * stage in the template editor. The three-date model collapses to ONE date
- * here: a client is shown the commitment, never our internal forecast, unless
- * the tenant has turned that on.
+ * stage in the template editor.
+ *
+ * A DATE ONLY WHEN SOMEBODY ENTERED ONE (owner, 26/12/2026: "No fake promises").
+ * The delivery stage carries the date promised on the file, or none, and no other
+ * stage has a date to come: what the app works out for itself stays with us,
+ * unless the company chose to show its estimates.
+ *
+ * Of a stage's two notes only `public_progress_note` leaves here, whatever the
+ * stage's status: it holds the note once somebody ticked "Show to the client"
+ * (15921). `team_note` is the team's and is not even read.
  */
 async function clientDossierChain(client, { clientId, dossierId, showForecast = false }) {
   const owns = await client.query(
-    "SELECT d.dossier_id, d.ref, d.status, d.service_type_id, st.name_fr AS service_fr, st.name_en AS service_en " +
+    "SELECT d.dossier_id, d.ref, d.status, d.service_type_id, d.promised_delivery_date, st.name_fr AS service_fr, st.name_en AS service_en " +
       "  FROM dossier_visible d LEFT JOIN service_type st ON st.service_type_id = d.service_type_id " +
       " WHERE d.dossier_id = $1 AND d.client_id = $2",
     [dossierId, clientId],
   );
-  const dossier = owns.rows[0];
-  if (!dossier) return null;
+  if (!owns.rows[0]) return null;
+  const { promised_delivery_date: promised, ...dossier } = owns.rows[0];
 
   const stages = await client.query(
-    "SELECT code, label, label_en, planned_due" +
-      (showForecast ? ", forecast_due" : "") +
-      ", status, completed_at, stage_seq " +
+    "SELECT code, label, label_en, is_target_lock AS is_delivery" +
+      (showForecast ? ", CASE WHEN status <> 'DONE' THEN forecast_due END AS estimated_on" : "") +
+      ", status, completed_at, stage_seq, public_progress_note AS progress_note " +
       "  FROM milestone_instance " +
       " WHERE dossier_id = $1 AND is_client_visible ORDER BY stage_seq",
     [dossierId],
@@ -399,7 +470,8 @@ async function clientDossierChain(client, { clientId, dossierId, showForecast = 
       )).rows
     : [];
 
-  return { dossier, milestones: stages.rows, assumptions };
+  const milestones = stages.rows.map((s) => ({ ...s, promised_on: (s.is_delivery && promised) || null }));
+  return { dossier, milestones, assumptions };
 }
 
 /**
@@ -426,6 +498,7 @@ async function clientInvoices(client, clientId) {
 async function clientInvoiceWithLines(client, { clientId, invoiceId }) {
   const { CLIENT_HEADING_COLUMNS, clientHeadingJoin } = require("../master/financial_dictionary/client-heading.sql");
   const { saleVatJoin } = require("../../shared/finance/sales-vat");
+  const { LINE_RATE_SQL } = require("../../shared/finance/line-vat");
   const { invoiceDateSql } = require("../../shared/finance/invoice-owed.sql");
   const { rows: [invoice] } = await client.query(
     `SELECT invoice_id, doc_number, ${invoiceDateSql("invoice")} AS issued_on, payment_due_on, status, currency, service_ht, disbursement_total, vat_total, total_ttc, ` +
@@ -438,7 +511,7 @@ async function clientInvoiceWithLines(client, { clientId, invoiceId }) {
   // own code, else the charge's sale rule, so both group the same rows.
   const { rows: lines } = await client.query(
     `SELECT il.label, il.qty, il.unit_price, il.supplier_vat_amount, il.line_ht, il.is_disbursement, il.client_heading,
-            COALESCE(tc.rate_percent, svat.rate_percent) AS tax_rate_percent, ${CLIENT_HEADING_COLUMNS}
+            ${LINE_RATE_SQL} AS tax_rate_percent, ${CLIENT_HEADING_COLUMNS}
        FROM invoice_line il
        LEFT JOIN dictionary_item di ON di.dictionary_item_id = il.dictionary_item_id
        LEFT JOIN tax_code tc ON tc.tax_code_id = il.tax_code_id
@@ -459,6 +532,7 @@ module.exports = {
   onboardingSteps, syncOnboarding, markOnboardingStep,
   onboardingTemplate, insertTemplateStep, updateTemplateStep, nextTemplateSort,
   portalSetting, savePortalSetting,
-  clientGrants, clientGrant, liveClientGrantFor, updateClientGrant, revokeClientGrant,
+  clientGrants, clientGrant, liveClientGrantFor, updateClientGrant, carryPersonOver, updateAuditorGrant, auditorGrant, revokeClientGrant,
   clientMessages, insertClientMessage, clientQuoteRequests,
+  quoteRequester,
 };

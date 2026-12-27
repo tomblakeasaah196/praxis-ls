@@ -49,11 +49,11 @@ import type { PublicMilestone, TrackingResult } from "@/lib/tracking-api";
  *   which is the exact failure N12 exists to prevent, on the page where it
  *   would cost the most.
  *
- * So the display line states the LAST SCHEDULED DATE THE TENANT ENTERED: the
- * due date of the final incomplete stage, labelled as that stage's scheduled
- * date rather than as an arrival promise. Where the desk has scheduled nothing,
- * the slot carries the current stage's name instead and no date is shown. A
- * missing date is a designed state here, not a gap.
+ * So the display line states the DELIVERY DATE THE TENANT ENTERED, and no other
+ * (owner, 26/12/2026: "No Date until we enter one. No fake promises"). The API
+ * sends the dates it works out for itself to nobody. Until somebody enters one,
+ * the slot carries the current stage's name and the delivery row says its date is
+ * to be confirmed. A missing date is a designed state here, not a gap.
  */
 
 /** The mode's triplet for this file, or null where the desk has not classified
@@ -68,22 +68,8 @@ function modeStyle(view: TrackingResult): React.CSSProperties | undefined {
 /** A stage in the visitor's language. */
 const stageName = (m: PublicMilestone) => (getLang() === "fr" && m.label_fr) || m.label || m.code;
 
-/**
- * The one scheduled date this file actually carries, if any.
- *
- * The LAST incomplete stage with a due date, not the next one: a visitor asking
- * "when does this land" means the end of the file, and the next stage's date is
- * a different (smaller) question the timeline below already answers per row.
- * Returns null when the desk has scheduled nothing, which is common on a file
- * opened this morning.
- */
-export function scheduledEnd(milestones: PublicMilestone[]): PublicMilestone | null {
-  let found: PublicMilestone | null = null;
-  for (const m of milestones) {
-    if (!m.is_complete && m.due_date) found = m;
-  }
-  return found;
-}
+/** The delivery date this file was promised for, while it is still to come. */
+const promisedOn = (milestones: PublicMilestone[]) => milestones.find((m) => !m.is_complete && m.due_date)?.due_date || null;
 
 /** The verdict plate: the fact, at display size, lit by the file's own mode. */
 function Verdict({
@@ -97,7 +83,7 @@ function Verdict({
   const lang = getLang();
   const milestones = view.milestones || [];
   const closed = isClosed(view.computed_status);
-  const end = scheduledEnd(milestones);
+  const promised = promisedOn(milestones);
   const percent = Math.max(0, Math.min(100, Number(view.progress?.percent ?? 0)));
   // Closed by the desk with a stage not done: over, and not "delivered".
   const cancelled = view.computed_status === "CANCELLED";
@@ -142,13 +128,12 @@ function Verdict({
                headline replaced the old status pill was a real regression — the
                test that asserts it is why it came back. */
             <span>{t(early ? "site.trackPage.finished" : "site.trackPage.closed")}</span>
-          ) : end ? (
+          ) : promised ? (
             <>
-              <span className="micro mr-2">{t("site.trackPage.scheduled")}</span>
-              <time dateTime={end.due_date || undefined} className="num font-medium text-foreground">
-                {dateFmt(end.due_date)}
+              <span className="micro mr-2">{t("site.trackPage.promised")}</span>
+              <time dateTime={promised} className="num font-medium text-foreground">
+                {dateFmt(promised)}
               </time>
-              <span className="ml-2">· {stageName(end)}</span>
             </>
           ) : view.current_stage ? (
             <>
@@ -271,9 +256,11 @@ function Stage({
   mode: React.ComponentType<{ size?: number; className?: string }>;
   last: boolean;
 }) {
+  const { t } = useTranslation();
   const Motion = mode;
-  const at = milestone.completed_at || milestone.due_date;
   const done = state === "COMPLETED";
+  const day = milestone.completed_at || milestone.due_date;
+  const at = day ? dateFmt(day) : milestone.is_delivery && !done && !over ? t("site.trackPage.dateToConfirm") : null;
   const now = state === "CURRENT";
 
   return (
@@ -333,13 +320,13 @@ function Stage({
           </div>
           {milestone.location || at ? (
             <p className="mt-0.5 text-xs text-muted-foreground">
-              {[milestone.location, at ? dateFmt(at) : null]
+              {[milestone.location, at]
                 .filter(Boolean)
                 .join(" · ")}
             </p>
           ) : null}
           {milestone.progress_note ? (
-            <p className="mt-1.5 text-sm text-muted-foreground">
+            <p className="mt-1.5 whitespace-pre-line text-sm text-muted-foreground">
               {milestone.progress_note}
             </p>
           ) : null}

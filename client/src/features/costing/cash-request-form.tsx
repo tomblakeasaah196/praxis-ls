@@ -132,7 +132,7 @@ export function CostingGatePanel({
     return (
       <Callout tone="ok" title={`${tr("Budget approved")} · ${ref}`}>
         {c.total_ttc !== null
-          ? tv("This file's costing is approved for {{amount}}. Its lines load into the worksheet.", { amount: money(c.total_ttc) })
+          ? tv("This file's costing is approved for {{amount}}. Its lines load into the worksheet.", { amount: money(c.total_ttc, c.currency || "XAF") })
           : tr("Its lines load into the worksheet.")}
       </Callout>
     );

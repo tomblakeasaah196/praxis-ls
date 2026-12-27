@@ -63,13 +63,18 @@ async function listRequests(client, { entityRef = null, status = null, limit = 2
   if (status) { params.push(status); where.push(`status = $${params.length}`); }
   params.push(Math.min(Number(limit) || 200, 1000));
   // The same two counts `get` returns for one request. Without them every card
-  // in the list read "0 / 0 signed", whoever had signed.
+  // in the list read "0 / 0 signed", whoever had signed. `waiting_for` is whose
+  // turn it is, so the card can say what the sender has to do.
   const { rows } = await client.query(
     `SELECT ${REQ_COLS},
             (SELECT count(*)::int FROM signature_party p
               WHERE p.request_id = signature_request.request_id AND p.status = 'SIGNED') AS signed_count,
             (SELECT count(*)::int FROM signature_party p
-              WHERE p.request_id = signature_request.request_id) AS party_count
+              WHERE p.request_id = signature_request.request_id) AS party_count,
+            (SELECT jsonb_build_object('full_name', p.full_name, 'party_kind', p.party_kind, 'status', p.status)
+               FROM signature_party p
+              WHERE p.request_id = signature_request.request_id AND p.status IN ('PENDING','SENT','VIEWED')
+              ORDER BY p.sequence_no LIMIT 1) AS waiting_for
        FROM signature_request
       ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
       ORDER BY created_at DESC LIMIT $${params.length}`,

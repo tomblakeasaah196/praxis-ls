@@ -149,16 +149,18 @@ d("the VAT a charge starts with (real Postgres)", () => {
         lines: [
           { label: "Handling", qty: 2, unit_price: 100000, tax_code_id: codes.TVA_STD },
           { label: "Export papers", qty: 1, unit_price: 500000, tax_code_id: codes.TVA_EXPORT },
-          { label: "Not taxed", qty: 1, unit_price: 40000 },
+          { label: "Not taxed", qty: 1, unit_price: 40000, tax_code_id: null },
           { label: "Duties", qty: 1, unit_price: 300000, is_disbursement: true },
+          // No word about its VAT: it starts at the standard rate, never silently without (15855).
+          { label: "Storage", qty: 1, unit_price: 200000 },
         ],
       },
       actor: {},
     });
-    expect([Number(q.total_ht), Number(q.total_ttc)]).toEqual([1040000, 1078500]);
+    expect([Number(q.total_ht), Number(q.total_ttc)]).toEqual([1240000, 1317000]);
     const rec = await template.loadRecord(c, "QUOTATION", q.quotation_id);
-    expect(rec.data.totals.vat_total).toBe(38500);
-    expect(printedVat(rec)).toEqual([38500, 0, 0, 0]);
+    expect(rec.data.totals.vat_total).toBe(77000);
+    expect(printedVat(rec)).toEqual([38500, 0, 0, 0, 38500]);
   });
 
   test("an invoice draft prints the totals and the VAT it will be posted with", async () => {
@@ -168,7 +170,7 @@ d("the VAT a charge starts with (real Postgres)", () => {
     const exported = await charge("Invoiced for export", codes.TVA_EXPORT);
     const draft = await invoices.createDraftCore(c, {
       entityId: ENTITY,
-      // No tax code on either line: the charge's own rule is what the ledger applies.
+      // No tax code on either line: each starts at its charge's own.
       lines: [
         { dictionary_item_id: standard, label: "Handling", qty: 2, unit_price: 100000 },
         { dictionary_item_id: exported, label: "Export papers", qty: 1, unit_price: 500000 },

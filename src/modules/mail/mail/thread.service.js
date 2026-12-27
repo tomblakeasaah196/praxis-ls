@@ -92,6 +92,13 @@ const list = async (client, actor, q = {}) => {
   return attachLabels(client, actor, await repo.listThreads(client, actor.user_id, query));
 };
 
+/** The conversations a paper can be sent in: a record's own, or what a search finds, as the inbox searches. */
+async function toAnswer(client, actor, { q = "", refs = [], addresses = [], limit }) {
+  const query = q ? queryFrom({ q }) : { concerning: { refs, addresses } };
+  if (query.tsquery && query.words) query.about = await records.named(client, query.words);
+  return repo.listThreads(client, actor.user_id, { ...query, toAnswer: true, limit });
+}
+
 async function get(client, actor, threadId) {
   const t = await repo.getThread(client, actor.user_id, threadId);
   if (!t) throw new AppError("NOT_FOUND", "This conversation is no longer here.", 404);
@@ -307,6 +314,23 @@ async function folders(client, actor, connectionId) {
   ]);
   return { folders: list, streams, connection_id: scope };
 }
+
+/**
+ * The unread mail of every mailbox this person may open, in one answer: a number
+ * for each address in the rail (MLB-03), and `all`, the number on All Unread
+ * (MLB-04). `all` is the sum of the Inbox numbers beside the addresses, so the two
+ * always agree: mail from people, in the Inbox. Notices keep their own number.
+ */
+async function unread(client, actor) {
+  const mailboxes = {};
+  let all = 0;
+  for (const row of await repo.unreadByMailbox(client, actor.user_id)) {
+    const box = (mailboxes[row.email_connection_id] ||= { HUMAN: 0, SYSTEM: 0 });
+    box[row.stream] += row.unread;
+    if (row.stream === "HUMAN") all += row.unread;
+  }
+  return { all, mailboxes };
+}
 const timeline = (client, actor, { entity_ref, client_id, limit } = {}) =>
   repo.timelineByEntity(client, entity_ref || `client:${client_id}`, { limit, userId: actor && actor.user_id });
 
@@ -495,8 +519,8 @@ async function emptyFolder(client, actor, folder, connectionId) {
 }
 
 module.exports = {
-  MODULE, queryFrom, list, get, markRead, star, move, bulk, setStream,
-  folders, timeline,
+  MODULE, queryFrom, list, toAnswer, get, markRead, star, move, bulk, setStream,
+  folders, unread, timeline,
   remove, emptyFolder,
   // Exported for the capability gate's test — it is the one place that decides
   // whether an operation reaches the mail server at all (§3.5).

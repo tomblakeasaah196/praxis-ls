@@ -73,7 +73,7 @@ async function templatesWithStages(client, serviceTypeId) {
       // The scheduling half (0650). Without these the template editor could
       // only show a stage's name and offset — i.e. it could not edit the
       // weights, floors or ownership the engine actually schedules on.
-      "  'weight', s.weight, 'min_duration_hours', s.min_duration_hours, " +
+      "  'weight', s.weight, " +
       "  'owner_tier', s.owner_tier, 'is_anchor', s.is_anchor, " +
       "  'is_target_lock', s.is_target_lock, 'is_client_visible', s.is_client_visible, " +
       "  'is_optional', s.is_optional, 'chain_segment', s.chain_segment, " +

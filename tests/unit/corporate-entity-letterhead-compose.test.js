@@ -110,7 +110,7 @@ describe("GET /entities/:id/letterhead — composed blocks read the registration
 
     // Both languages compose from the same rows — a French sheet must not
     // lose its statutory mentions to a language switch.
-    expect(textOf(block(out, "fr", "footer", "identifiers"))).toContain(`NIU: ${SECRETS.niu}`);
+    expect(textOf(block(out, "fr", "footer", "identifiers"))).toContain(`NIU\u00a0: ${SECRETS.niu}`);
 
     // And the preview beside the blocks agrees — the two surfaces are fed the
     // same rows, which is the property the whole rebuild is for.

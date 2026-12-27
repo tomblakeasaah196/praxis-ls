@@ -26,6 +26,7 @@
 
 const { outflow, rounding: { round } } = require("@praxis/shared");
 const { paymentShares } = require("../../costing/cash_request/cash_request.rules");
+const { spread } = require("../../../shared/finance/foreign-currency");
 
 const { FAMILIES, SUB_FAMILIES, FAMILY_LABEL, SUB_FAMILY_LABEL } = outflow;
 const round2 = (n) => Math.round(Number(n || 0) * 100) / 100;
@@ -144,7 +145,8 @@ function passedThroughVat(l, gross, decimals) {
 /**
  * Direct payments into rows: each instalment split across its request's lines
  * exactly as disbursing split it. `payments` carry the request fields and what
- * the request had paid before (`paid_before`); `lines`
+ * the request had paid before (`paid_before`), and, for one in another currency,
+ * the francs it was worth (`worth`), which its rows share; `lines`
  * map cash_request_id to its lines in line order (cash_request.repo.listLines'
  * order), each with the account it settled (`account_code`).
  */
@@ -152,9 +154,13 @@ function rowsFromPayments(payments = [], linesByRequest = new Map()) {
   const out = [];
   for (const p of payments) {
     const lines = linesByRequest.get(p.cash_request_id) || [];
-    const { shares } = paymentShares(lines, { before: p.paid_before, pay: Number(p.amount || 0), decimals: p.decimals });
+    const pay = Number(p.amount || 0);
+    const { shares } = paymentShares(lines, { before: p.paid_before, pay, decimals: p.decimals });
+    const worth = p.worth === undefined || p.worth === null ? pay : Number(p.worth);
+    const inFrancs = worth === pay ? shares : spread(shares, worth, 0);
+    const decimals = worth === pay ? p.decimals : 0;
     lines.forEach((l, i) => {
-      const amount = round2(shares[i] || 0);
+      const amount = round2(inFrancs[i] || 0);
       if (!(amount > 0)) return;
       const recoverable = isRecoverable(l);
       out.push({
@@ -179,7 +185,7 @@ function rowsFromPayments(payments = [], linesByRequest = new Map()) {
         treasury_account_id: p.treasury_account_id || null,
         treasury_account_label: p.treasury_account_label || null,
         is_recoverable: recoverable,
-        passed_through_vat: passedThroughVat(l, amount, p.decimals),
+        passed_through_vat: passedThroughVat(l, amount, decimals),
       });
     });
   }

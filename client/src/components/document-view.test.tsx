@@ -45,6 +45,10 @@ vi.mock("@/features/comms/inbox/composer/new-message", () => ({
   ),
 }));
 
+vi.mock("@/features/operations/transit-order-on-document", () => ({
+  default: (p: { id: string; onChanged: () => void }) => <button onClick={p.onChanged}>{`Own buttons of ${p.id}`}</button>,
+}));
+
 import { DocumentPage } from "./document-view";
 
 const page = { getViewport: ({ scale }: { scale: number }) => ({ width: 595 * scale, height: 842 * scale }), render: () => ({ promise: Promise.resolve(), cancel: vi.fn() }) };
@@ -110,6 +114,22 @@ beforeEach(() => {
   sendToSign.mockReset();
   sendOptions.mockReset().mockResolvedValue({ external_signing: true, addresses: [{ email: "awa@example.com", where: ["WORK"] }] });
   HTMLCanvasElement.prototype.getContext = vi.fn(() => ({})) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+});
+
+// Send here opened the ordinary mail window, which never marked the order as sent (TRO-03).
+describe("a paper with a send of its own", () => {
+  it("brings its own buttons, has no second Send, and is drawn again when it changes", async () => {
+    getView.mockResolvedValue({ ...INVOICE, doc_type: "TRANSIT_ORDER", title: { en: "Transit Order", fr: "Ordre de transit" }, module_key: "MOD-30", status: "DRAFT", draft: true });
+    pdfOf(1);
+    open("TRANSIT_ORDER");
+    const own = await screen.findByRole("button", { name: "Own buttons of abc" });
+    expect(await screen.findByRole("link", { name: "Open Record" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
+    expect(getPdf).toHaveBeenCalledTimes(1);
+    await userEvent.setup().click(own);
+    await waitFor(() => expect(getPdf).toHaveBeenCalledTimes(2));
+    expect(getView).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("DocumentPage shows the real document", () => {

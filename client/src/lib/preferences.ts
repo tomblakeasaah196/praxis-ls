@@ -184,12 +184,20 @@ export const fetchCallPrefs = async (): Promise<CallPrefs> =>
  *  tenant default again. */
 /** How this person arranges the mail list, folder by folder (MAI-03). */
 export type MailArrange = { sort: "date" | "from" | "to" | "subject" | "attachment"; dir: "asc" | "desc" };
-export type MailPrefs = { arrange: Partial<Record<string, MailArrange>> | null };
+export type MailPrefs = {
+  arrange: Partial<Record<string, MailArrange>> | null;
+  /** Which mailboxes this person folded (true) or opened (false) in the left column (MLB-03). */
+  folded?: Record<string, boolean> | null;
+};
 
 export const fetchMailPrefs = () => tenant<MailPrefs>("/me/preferences/mail");
 /** One folder's choice; the others are kept. */
 export const saveMailArrange = (folder: string, arrange: MailArrange) =>
   tenant<MailPrefs>("/me/preferences/mail", { method: "PUT", body: { arrange: { [folder]: arrange } } });
+
+/** One mailbox folded or opened; the others are kept. */
+export const saveMailFolds = (folded: Record<string, boolean>) =>
+  tenant<MailPrefs>("/me/preferences/mail", { method: "PUT", body: { folded } });
 
 export const saveCallPrefs = async (patch: Partial<CallPrefs>): Promise<CallPrefs> =>
   parseCallPrefs(await tenant<unknown>("/me/preferences/calls", { method: "PUT", body: patch }));

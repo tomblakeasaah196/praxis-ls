@@ -52,10 +52,11 @@ d("what quotations earn", () => {
       `INSERT INTO quotation (${cols.join(", ")}) VALUES (${cols.map((_, i) => `$${i + 1}`).join(", ")}) RETURNING quotation_id`,
       Object.values(row),
     );
+    // Sold without VAT, with its reason: what a line earns is the subject here.
     for (const l of lines) {
       await c.query(
-        "INSERT INTO quotation_line (quotation_id, label, qty, unit_price, unit_cost, is_disbursement) VALUES ($1, 'Line', $2, $3, $4, $5)",
-        [id, l.qty ?? 1, l.unit_price, l.unit_cost ?? null, l.is_disbursement === true],
+        "INSERT INTO quotation_line (quotation_id, label, qty, unit_price, unit_cost, is_disbursement, vat_reason) VALUES ($1, 'Line', $2, $3, $4, $5, $6)",
+        [id, l.qty ?? 1, l.unit_price, l.unit_cost ?? null, l.is_disbursement === true, l.is_disbursement ? null : "Sold to a client abroad"],
       );
     }
     return id;

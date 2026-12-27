@@ -375,6 +375,18 @@ jobs:
         # reintroduced one key at a time and invisible to every other gate.
         run: node scripts/gen/gen-site-copy-catalogue.js --check
 
+      - name: No hardcoded FX literals
+        # Ran only in the push check on a developer's machine, so a branch
+        # pushed without it was never asked. An exchange rate or a currency
+        # written into the code is wrong for the next company.
+        run: node scripts/check-currency-literals.js
+
+      - name: Query columns exist
+        # Likewise only in the push check until 26/12/2026: every column a
+        # query names must be one a migration creates. Nothing else here
+        # catches a misspelt column before a person runs that query.
+        run: node scripts/db/check-query-columns.js
+
       - name: Constraint guards are schema-qualified
         # pg_constraint is DATABASE-wide, so a guard reading it by `conname`
         # alone matches the OTHER schema's copy of the table. live migrates
@@ -592,6 +604,8 @@ jobs:
         # does not have, a stale or orphaned picture, a dash or a tenant's name,
         # and (rule 9) a PR that changes a screen a chapter covers without
         # touching the chapter, unless it says `Help-unchanged: <reason>`.
+        # Names, pictures and rule 9 are counted and not failed until
+        # 4 January 2027 (PAUSE in the script ends by itself).
         # Rule 9 compares with the base. On a pull request the checkout is
         # GitHub's merge commit, one commit deep: its first parent IS the base
         # and its second the PR's head, so the commit's own history is fetched

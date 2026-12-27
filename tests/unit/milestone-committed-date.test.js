@@ -287,6 +287,38 @@ describe("changeCommittedDate", () => {
   });
 });
 
+describe("the first date given to the client", () => {
+  // Opened with no date: the day on the chain is the app's own, and nobody was told of it.
+  beforeEach(() => { dossier.promised = null; });
+
+  test("until then the date is an estimate, and nothing was promised first", async () => {
+    expect(await service.commitment(client, { dossierId: "d-1" })).toMatchObject({
+      committed_date: "2026-02-27", is_promised: false, original_date: null,
+    });
+  });
+
+  test("needs no reason, and the history does not claim that an earlier one moved", async () => {
+    const out = await service.changeCommittedDate(client, { dossierId: "d-1", date: "2026-03-13", actor: ACTOR });
+    expect(history).toHaveLength(1);
+    expect(history[0]).toMatchObject({ old_date: null, new_date: "2026-03-13", reason: null });
+    expect(out).toMatchObject({ committed_date: "2026-03-13", is_promised: true, original_date: "2026-03-13" });
+  });
+
+  test("may be the very day the app worked out", async () => {
+    const out = await service.changeCommittedDate(client, { dossierId: "d-1", date: "2026-02-27", actor: ACTOR });
+    expect(out).toMatchObject({ is_promised: true, original_date: "2026-02-27" });
+    expect(promisedWrites).toEqual(["2026-02-27"]);
+  });
+
+  test("the next change is a change: it says why, and keeps the first date given", async () => {
+    await service.changeCommittedDate(client, { dossierId: "d-1", date: "2026-03-13", actor: ACTOR });
+    await expect(service.changeCommittedDate(client, { dossierId: "d-1", date: "2026-03-20", actor: ACTOR }))
+      .rejects.toMatchObject({ code: "REASON_REQUIRED", status: 422 });
+    const out = await service.changeCommittedDate(client, { dossierId: "d-1", date: "2026-03-20", reason: "Port strike", actor: ACTOR });
+    expect(out).toMatchObject({ committed_date: "2026-03-20", original_date: "2026-03-13" });
+  });
+});
+
 describe("moveCommitment (the file's own form)", () => {
   test("moves the stage and records the change with no reason and its own source", async () => {
     const out = await service.moveCommitment(client, { dossierId: "d-1", date: "2026-03-13", source: "FILE_FORM", actor: ACTOR });
@@ -329,6 +361,7 @@ describe("commitment (what the strip reads)", () => {
       ref: "SLAS-2026-0007",
       committed_date: "2026-02-27",
       forecast_date: "2026-02-27",
+      is_promised: true,
       original_date: "2026-02-27",
       can_change: true,
       blocked_by: null,
@@ -379,9 +412,8 @@ describe("the endpoint's validation", () => {
       .toEqual({ date: "2026-03-13", reason: "Port strike" });
   });
 
-  test("refuses a missing, blank or over-long reason", () => {
-    expect(schemas.committedDate.safeParse({ date: "2026-03-13" }).success).toBe(false);
-    expect(schemas.committedDate.safeParse({ date: "2026-03-13", reason: "   " }).success).toBe(false);
+  test("leaves a missing reason to the service, which knows a first date from a change", () => {
+    expect(schemas.committedDate.safeParse({ date: "2026-03-13" }).success).toBe(true);
     expect(schemas.committedDate.safeParse({ date: "2026-03-13", reason: "x".repeat(501) }).success).toBe(false);
   });
 

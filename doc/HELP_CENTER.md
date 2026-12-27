@@ -409,6 +409,14 @@ the backend already depends on, so a chapter of thirty pictures stays a few mega
 code changed after it was taken is **stale** and fails the gate until retaken (`--stale`). There is no
 way to accept a stale picture. A picture file with no spec is an orphan and fails too.
 
+**Paused until 4 January 2027** (owner, 26/12/2026). In the last week before the launch the same
+pictures were retaken two and three times a day, and most conflicts between open branches were only
+pictures. Until that day a stale or missing picture, a renamed button and a screen changed without its
+chapter are counted and not failed (`PAUSE` in `scripts/check-guide.js`). On 3 January everything is
+corrected in one go: `npm run check:guide -- --owed` lists it, `npm run guide:shots -- --stale`
+retakes the pictures. The date ends the pause by itself, so on 4 January the gate fails again on
+whatever is left. Two branches that both hold a picture: keep main's.
+
 **What a picture counts** (`scripts/guide/sources.js`, since 08/12/2026):
 
 - **The files that draw its screen.** The gate starts from the component of the route the spec opens
@@ -971,7 +979,7 @@ verified, CI driven to green, merged. Add the chapter to the table below.
 | Sales & CRM | `sales-leads.md` and `sales-leads.fr.md` (Leads, a company's record and its Next Move, emailing it, Request Documents, Request Costing, and Costing Requests on Operations' side); Quotations, General Enquiries and Success Stories to come | 4 pictures | none yet | 17/12/2026 |
 | Commercial | | | | |
 | Procurement | | | | |
-| Operations | | | | |
+| Operations | `operations-milestones.md` and its French (the Milestones tab of a file, the delivery date, notes, stages of one file, the empty container, results); `operations-transit-orders.md` and `operations-transit-orders.fr.md` (the list, writing an order, its page, approval and signature, the client's signature online or on paper, correcting, the declaration); Files, Delivery Notes and client queries to come | 16 pictures | none yet | 26/12/2026 |
 | Warehouse | | | | |
 | Fleet | | | | |
 | Finance | | | | |
@@ -1262,6 +1270,11 @@ And while building PR 1, found and not fixed there (each belongs to another PR o
   Manifests in `doc/manual/videos/`, 68 `video:` moments in `hr-people.md`, `hr-hiring.md`, `hr-time.md`,
   `hr-pay.md` and their French. The steps to change somebody's manager now begin with **Manage**, as the screen does.
   On 24/12/2026 one shot of part 3 and four of part 4 were filmed again, on the screens and the access rules of #990.
+
+- 26/12/2026 · JBS Praxis with the milestones chat · `operations-milestones.md` and its French, the first chapter of
+  Operations. `master-data-services.md` rewritten where it taught publishing a version of the milestones: a service's
+  stages are now changed directly. Its two links into `mds1-service-types` (01:18 to 01:59) are taken off, since that
+  part of the film still shows the old editor; to be filmed again.
 
 ## 16 · Why the guide is a gate
 

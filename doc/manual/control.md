@@ -505,7 +505,8 @@ client portal, and auditors, to your Audit Log.
 | **Portal** | **Client** and which client, or **Auditor** |
 | **Sign-In** | When they last signed in, **Invitation Sent**, or **No Sign-In Yet** |
 | **Access Ends** | The last day they may sign in |
-| **Resend Invitation** | Sends the invitation again |
+| **Edit** | Their name, their email and their last day of access; for a client login, also what they see |
+| **Resend Invitation** | Sends the invitation again. When their name is missing, it is asked first |
 | The ⋮ | **Remove Access**, and for an auditor **Read Conversations** |
 
 When your company's client portal is not switched on, the screen says **The client portal is off.**:
@@ -534,6 +535,13 @@ Comms. **Read Conversations** shows what they asked.
 They see that client's files, invoices and documents, and nothing of any other client. The account
 manager can also do this from the client's page.
 
+### Correct a Name or an Email {#ctl-portal-edit needs="MOD-67 edit"}
+
+1. Press **Edit** on their row.
+2. Correct the **Name** or the **Email**.
+3. Press **Save**. With a new email, the button reads **Save and Send Invitation**: the invitation goes
+   to the new address, and the old one can no longer open the portal.
+
 To stop someone, press the ⋮ on their row, then **Remove Access**. They can be invited again later.
 
 #### Messages You May See
@@ -543,6 +551,7 @@ To stop someone, press the ⋮ on their row, then **Remove Access**. They can be
 | An auditor's access needs an end date. | **Last Day of Access** is empty | Pick a day |
 | The end date has already passed. Choose a later one. | The day is in the past | Pick a later day |
 | This person already has access to this client's portal | They already have a login there | Press **Resend Invitation** on their row |
+| This person is already an auditor. Edit their own row. | The new email belongs to another auditor | Find that person in the list and press **Edit** |
 | Access is given, but the invitation email could not be sent. Use Resend Invitation on their row. | The email did not go | Press **Resend Invitation** |
 
 ## Audit Log {#ctl-audit screen=/control/audit}
@@ -633,10 +642,19 @@ here.
 3. Press **Save Budget**.
 
 A budget lower than what is already spent stops Praxis AI at once: **Stop Praxis AI for this month?**
-asks first, and **Set Budget and Stop** confirms. **AI Features**, in the same window, switches
-Praxis AI's suggestions on or off.
+asks first, and **Set Budget and Stop** confirms.
 
 [Watch: setting the monthly budget](video:ctl2-decisions-and-the-record@06:48)
+
+### Choose What Praxis AI Does by Itself {#ctl-ai-features needs="MOD-70 approve"}
+
+1. Open [Control · AI Control](/control/ai) and press **Settings**.
+2. Under **AI Features**, switch each line on or off. It applies to the whole company at once.
+
+| Line | On | Off |
+|---|---|---|
+| **Suggest the accounts for a new Financial Dictionary entry** | A new entry arrives with its accounts proposed | The accounts are chosen by hand |
+| **Open a long email with its summary, without pressing Summarise** | A long email, or a conversation of 5 emails or more, opens on its summary | A summary is written only when somebody presses **Summarise**, and costs nothing until then |
 
 #### Messages You May See
 
@@ -790,7 +808,8 @@ device: desktop
 marks:
   1: button "Add Auditor" | An auditor, until a set day
   2: text "The client portal is off." | Client logins wait for it
-  3: button "Resend Invitation" | The invitation again
+  3: button "Edit" | Their name, email and last day
+  4: button "Resend Invitation" | The invitation again
 ```
 
 ```shot ctl-audit

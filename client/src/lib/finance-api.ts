@@ -6,6 +6,7 @@
  */
 import { tenant, tenantWithProgress } from "@/lib/api-client";
 import type { BooksDay } from "@/lib/books-day";
+import type { CompanyVat } from "@/lib/vat";
 
 /* ── option loaders (id + display) ── */
 export type Option = { id: string; label: string; extra?: string };
@@ -77,7 +78,10 @@ export type PayAdvanceInput = {
   client_id: string;
   /** What it is for: an invoice deducts the advances of its own file. */
   dossier_id: string;
-  amount: number;
+  /** In francs: what an invoice deducts. Either of the two amounts gives the other at the day's rate. */
+  amount?: number;
+  /** What reached an account kept in another currency, in that currency. */
+  account_amount?: number;
   treasury_coa?: string;
   entry_date: string;
   source_doc_ref: string;
@@ -85,6 +89,25 @@ export type PayAdvanceInput = {
 
 export const payAdvance = (body: PayAdvanceInput) =>
   tenant("/proformas/pay", { method: "POST", body });
+
+/** What a company charges on a line whose charge names no VAT. */
+export const getSalesVat = (entityId: string) =>
+  tenant<CompanyVat>(`/final-invoices/sales-vat?entity_id=${encodeURIComponent(entityId)}`);
+
+/** A charge paid for the client on a file, in francs with its supplier's VAT:
+ *  what the accepted quotation says of it (null when it is not on it), what the
+ *  file really paid, what its other invoices bill already, and what is left. */
+export type RealCost = {
+  dictionary_item_id: string;
+  quoted: number | null;
+  recorded: number;
+  billed: number;
+  left: number;
+  /** The supplier's VAT in `left`, as far as a supplier bill says. */
+  left_vat: number;
+};
+export const listRealCosts = (dossierId: string, invoiceId?: string | null) =>
+  tenant<RealCost[]>(`/final-invoices/real-costs?dossier_id=${encodeURIComponent(dossierId)}${invoiceId ? `&invoice_id=${encodeURIComponent(invoiceId)}` : ""}`);
 
 /** `container_type_ref_id` (0663) says which box the charge was for. Absent for
  *  the great majority of lines, which have no equipment dimension. */
@@ -103,8 +126,10 @@ export type InvoiceLineInput = {
   container_type_ref_id?: string | null;
   /** 14130: the family this line prints under; null = the catalogue's. */
   client_heading?: string | null;
-  /** Never on a disbursement: the server refuses the pair. */
+  /** Never on a disbursement: the server refuses the pair. Left out, the server takes the charge's own. */
   tax_code_id?: string | null;
+  /** Why a service has no VAT. Empty: none was chosen, and the reason is still to come. */
+  vat_reason?: string | null;
 };
 
 export const createInvoiceDraft = (body: {
@@ -147,6 +172,11 @@ export type InvoiceDetail = {
     /** 14130: the family this line prints under, when moved on this invoice. */
     client_heading?: string | null;
     tax_code_id?: string | null;
+    /** With no code: text, even empty, when no VAT was chosen; null when nobody said. */
+    vat_reason?: string | null;
+    /** The VAT its charge is sold at. */
+    sale_tax_code_id?: string | null;
+    sale_tax_rate_percent?: number | string | null;
     container_type_ref_id?: string | null;
     container_type_code?: string | null;
     container_type_en?: string | null;
@@ -370,6 +400,9 @@ export type Receipt = {
   client_name?: string | null;
   /** The account the money landed in, and the company that holds it. */
   account_label?: string | null;
+  /** What reached an account kept in another currency, and which one. */
+  account_amount?: number | string | null;
+  account_currency?: string | null;
   entity_name?: string | null;
   /** What a posted receipt has left once the invoices it paid are taken off. */
   left_to_use?: number;
@@ -415,7 +448,10 @@ export const createReceipt = (body: {
   client_id: string;
   method: string;
   treasury_account_id?: string;
-  amount: number;
+  /** In francs: what it settles. Either of the two amounts gives the other at the day's rate. */
+  amount?: number;
+  /** What reached an account kept in another currency, in that currency. */
+  account_amount?: number;
   received_on?: string;
 }) => tenant<Receipt>("/receivables", { method: "POST", body });
 export const postReceipt = (
@@ -731,6 +767,7 @@ export type TreasuryAccount = {
   kind: string;
   label: string;
   coa_code: string;
+  currency?: string | null;
 };
 export const listTreasuryAccounts = () =>
   tenant<TreasuryAccount[]>("/treasury-accounts");
@@ -753,6 +790,10 @@ export type InvoiceTotals = {
   missing?: ("client_id" | "dossier_id")[];
   /** Lines typed by hand, whose charge is still to be chosen. */
   unnamed?: { line_no: number; label: string }[];
+  /** Services with no VAT that do not say why yet. */
+  vat_reasons?: { line_no: number; label: string }[];
+  /** Lines that only their price ties to a line of the accepted quotation. */
+  by_price?: { line_no: number; label: string; quoted_as: string }[];
   /** Set when the books have no open month for the date asked: it cannot be submitted on that day. */
   books?: BooksDay | null;
   /** The client has no tax number (NIU) on record. It is said, and the invoice can still be submitted. */

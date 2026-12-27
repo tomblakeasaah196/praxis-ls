@@ -316,6 +316,21 @@ describe("Operations File 360 · the page", () => {
     expect(screen.queryByRole("button", { name: /Start the File|Complete the File/ })).toBeNull();
   });
 
+  /** Owner, 26/12/2026: a file has one transit order. Once it has it, no second one is offered. */
+  it.each([
+    ["none yet", [], true],
+    ["one", [{ transit_order_id: "to-1", ref: "TRO-1", status: "SIGNED" }], false],
+    ["only a cancelled one", [{ transit_order_id: "to-1", ref: "TRO-1", status: "CANCELLED" }], true],
+  ])("offers a new transit order when the file has %s: %s", async (_has, transit, offered) => {
+    renderScreen(<OperationFile360Page />, {
+      routes: { ...routes, [`/operations/${ID}/360`]: { ...OVERVIEW, document_rows: { ...OVERVIEW.document_rows, transit } } },
+      path: `/operations/files/${ID}?tab=documents`,
+      pattern: "/operations/files/:fileId",
+    });
+    expect(await screen.findByRole("button", { name: "New Note" })).toBeInTheDocument();
+    expect(Boolean(screen.queryByRole("button", { name: "New Order" }))).toBe(offered);
+  });
+
   /** Owner, 24/12/2026: who follows the file, shown on it and handed over from it. */
   describe("the person in charge", () => {
     const page = (dossier: Record<string, unknown>, tab = "") =>

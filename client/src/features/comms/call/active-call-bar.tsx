@@ -9,14 +9,21 @@
  * centre on a phone, bottom right on a desktop.
  */
 import { tr, trc, tv } from "@/lib/i18n";
+import { cn } from "@/lib/cn";
+import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { PhoneDownIcon, MicIcon, MicOffIcon, ExpandIcon } from "@/components/ui/icons";
+import type { CallScreen } from "@/lib/smartcomm-api";
 import type { Phase } from "./call-session";
+import { callGround } from "./call-ground";
 import { PeerMutedLine } from "./call-parts";
 import { fmtClock } from "./call-time";
 
 type Props = {
+  /** The company's call screen, so a minimised call still looks like the call. */
+  design: CallScreen;
   name: string | null;
+  photo?: string | null;
   phase: Exclude<Phase, "idle" | "incoming" | "ended">;
   elapsedS: number;
   muted: boolean;
@@ -31,7 +38,7 @@ type Props = {
 };
 
 export function ActiveCallBar({
-  name, phase, elapsedS, muted, peerMuted = false, recordingEnabled = false,
+  design, name, photo, phase, elapsedS, muted, peerMuted = false, recordingEnabled = false,
   onMute, onHangup, onExpand, onOpenConversation,
 }: Props) {
   const who = name || tr("Someone");
@@ -42,9 +49,13 @@ export function ActiveCallBar({
     <section
       aria-label={tv("Voice call with {{name}}", { name: who })}
       data-call-surface="bar"
-      className="fixed inset-x-2 bottom-2 z-[66] flex flex-col rounded-2xl border border-border bg-background px-3 py-2 text-foreground shadow-[var(--shadow-l)] md:inset-x-auto md:bottom-4 md:right-4 md:w-[420px]"
+      className={cn(
+        "fixed inset-x-2 bottom-2 z-[66] flex flex-col rounded-2xl border border-border px-3 py-2 text-foreground shadow-[var(--shadow-l)] md:inset-x-auto md:bottom-4 md:right-4 md:w-[420px]",
+        callGround(design),
+      )}
     >
       <div className="flex items-center gap-2">
+        <Avatar name={who} src={photo} className="bg-accent" />
         {recordingEnabled && (
           <span className="inline-block h-2 w-2 flex-none rounded-full bg-destructive" title={trc("Recorded", "call")}>
             <span className="sr-only">{trc("Recorded", "call")}</span>

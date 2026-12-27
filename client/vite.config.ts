@@ -163,6 +163,9 @@ export default defineConfig({
           /^\/public(\/|$)/,
           /^\/public-assets\//,
           /^\/portal(\/|$)/,
+          // The signing page (SIG-04). A browser that had held the staff app
+          // answered a client's link from here, under the staff sign-in screen.
+          /^\/sign(\/|$)/,
           // The legacy paths the mount also claims, kept in step with it.
           /^\/(track|tracking|portfolio|proposal|proposals|careers|client-portal)(\/|$)/,
         ],
@@ -203,7 +206,10 @@ export default defineConfig({
         // to 3.23 MB, over 3 MiB, so the same reasoning moved it to 4 MiB.
         // 24/12/2026: the build leaves out the English half's repeats, which
         // took about 900 kB off it (config/dictionary-size.ts).
-        maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
+        // 26/12/2026: main stood 3 kB under 4 MiB, so the next translated
+        // sentence of any branch would have stopped every deploy. 5 MiB until
+        // French is loaded on demand.
+        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         // Fonts are cached on first use instead. A family is written to the
         // cache the first time text is actually rendered in it, so the offline
         // promise still holds for the fonts a user has in force (audit F17) —

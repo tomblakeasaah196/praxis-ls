@@ -2,7 +2,7 @@
  * Costing requests (ENG-04): SQL only. The rules are the service's.
  *
  * Every read joins the request it prices and the company row it sits on, so
- * the queue reads "SLAS-SQ-2026-0012 · Solta · Sea Freight Import" without a
+ * the queue reads "SLAS-SQ-2026-0012 · Example Trading · Sea Freight Import" without a
  * second call, and Operations never need Leads to know what they are pricing.
  */
 "use strict";

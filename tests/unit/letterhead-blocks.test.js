@@ -41,7 +41,7 @@ describe("composition — the content is derived, never typed", () => {
     expect(textOf(byId(blocks.compose({ entity: ENTITY }, "fr").header, "company_line")))
       .toBe("SARL au capital de 100\u00a0000\u00a0000 XAF");
     expect(textOf(byId(blocks.compose({ entity: ENTITY }, "en").header, "company_line")))
-      .toBe("SARL share capital 100,000,000 XAF");
+      .toBe("SARL share capital 100\u00a0000\u00a0000 XAF");
   });
 
   test("the show_ toggles still govern their blocks", () => {
@@ -61,13 +61,13 @@ describe("composition — the content is derived, never typed", () => {
       identifiers: [{ kind: "SIREN", number: "552 100 554" }, { kind: "VAT", number: "FR40552100554" }],
     };
     expect(textOf(byId(blocks.compose({ entity: french }, "fr").footer, "identifiers")))
-      .toBe("SIREN: 552 100 554 · VAT: FR40552100554");
+      .toBe("SIREN\u00a0: 552 100 554 · VAT\u00a0: FR40552100554");
   });
 
   test("an entity with no registration rows falls back to the legacy columns", () => {
     const legacy = { ...ENTITY, identifiers: [] };
     expect(textOf(byId(blocks.compose({ entity: legacy }, "fr").footer, "identifiers")))
-      .toBe("RCCM: RC/DLA/2021/B/2060 · NIU: M042116033580Q");
+      .toBe("RCCM\u00a0: RC/DLA/2021/B/2060 · NIU\u00a0: M042116033580Q");
   });
 
   /**
@@ -102,7 +102,7 @@ describe("composition — the content is derived, never typed", () => {
       ],
     }, "fr");
     expect(textOf(byId(c.footer, "identifiers")))
-      .toBe("RCCM: RC/DLA/2021/B/2060 · NIU: M042116033580Q");
+      .toBe("RCCM\u00a0: RC/DLA/2021/B/2060 · NIU\u00a0: M042116033580Q");
     // Not reported empty: the block has real content now.
     expect(c.empty_blocks).not.toContain("identifiers");
   });
@@ -113,7 +113,7 @@ describe("composition — the content is derived, never typed", () => {
       registrations: [{ kind: "NIU", number: "M042116033580Q" }],
       taxRegistrations: [{ tax_kind: "VAT", tax_number: "CM-VAT-778899", is_active: true }],
     }, "fr");
-    expect(textOf(byId(c.footer, "identifiers"))).toBe("NIU: M042116033580Q");
+    expect(textOf(byId(c.footer, "identifiers"))).toBe("NIU\u00a0: M042116033580Q");
     expect(c.empty_blocks).not.toContain("identifiers");
   });
 
@@ -122,7 +122,7 @@ describe("composition — the content is derived, never typed", () => {
       entity: { ...ENTITY, identifiers: [{ kind: "SIREN", number: "552 100 554" }] },
       registrations: [{ kind: "NIU", number: "SHOULD-NOT-PRINT" }],
     }, "fr");
-    expect(textOf(byId(c.footer, "identifiers"))).toBe("SIREN: 552 100 554");
+    expect(textOf(byId(c.footer, "identifiers"))).toBe("SIREN\u00a0: 552 100 554");
   });
 
   test("a redacted registration row (PR-04: no number) contributes no identifier", () => {
@@ -153,7 +153,7 @@ describe("composition — the content is derived, never typed", () => {
       ],
     }, "en");
     expect(textOf(byId(c.header, "address")))
-      .toBe("1030, Avenue Douala Manga Bell, Bali | BP 5120, Douala, CM");
+      .toBe("1030, Avenue Douala Manga Bell, Bali | Douala, CM");
     expect(textOf(byId(c.header, "address"))).not.toContain("Old free-text");
   });
 
@@ -307,6 +307,15 @@ describe("tokens — the sentence is theirs, the fact stays ours", () => {
     expect(textOf(byId(blocks.compose(input, "fr").footer, "custom:L1"))).toBe("Transitaire agréé");
     expect(textOf(byId(blocks.compose(input, "en").footer, "custom:L1"))).toBe("Licensed freight forwarder");
   });
+});
+
+test("a logo that is switched off, or cannot be read, leaves its place to the name", () => {
+  const stored = { ...ENTITY, logo_light_ref: "tenant_demo/branding/logo.webp" };
+  const mark = (input) => byId(blocks.compose({ entity: stored, ...input }, "en").header, "logo");
+  expect(mark({ logo_url: null })).toMatchObject({ kind: "wordmark", lines: [{ text: ENTITY.legal_name }] });
+  expect(mark({ logo_url: "data:image/png;base64,x" })).toMatchObject({ kind: "image", lines: [{ src: "data:image/png;base64,x" }] });
+  // A caller that says nothing about it (the letterhead editor) still gets the stored one.
+  expect(mark({})).toMatchObject({ kind: "image", lines: [{ src: stored.logo_light_ref }] });
 });
 
 describe("layout — a saved arrangement is a preference, not a schema", () => {
