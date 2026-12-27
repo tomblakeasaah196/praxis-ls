@@ -1598,6 +1598,7 @@
         "submit_delivery_note_for_approval",
         "withdraw_delivery_note_approval",
         "issue_delivery_note",
+        "unlock_delivery_note",
         "send_delivery_note",
         "confirm_delivery"
       ],
