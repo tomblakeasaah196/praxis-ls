@@ -58,8 +58,8 @@ async function pickFile() {
       </ToastProvider>
     </MemoryRouter>,
   );
-  choose(await screen.findByRole("combobox"), "acme");
-  await user.click(screen.getByRole("button", { name: "Operations" }));
+  choose(await screen.findByRole("combobox", { name: "Organisation" }), "acme");
+  choose(screen.getByRole("combobox", { name: "Record Group" }), "Operations");
   await user.click(screen.getByRole("button", { name: "Search" }));
   await user.click(await screen.findByRole("button", { name: "Add" }));
   await screen.findByRole("group", { name: "The Emails" });

@@ -181,6 +181,17 @@ export function ApprovePurge() {
               </Callout>
             )}
 
+            {(view.notes || []).length > 0 && (
+              <Callout>
+                <b>Good to know</b>
+                <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
+                  {(view.notes || []).map((w, i) => (
+                    <li key={i}>{w}</li>
+                  ))}
+                </ul>
+              </Callout>
+            )}
+
             {done ? (
               <Callout tone={done === "approved" ? "ok" : "info"}>
                 {done === "approved"

@@ -7,11 +7,13 @@
  * Money is in money.js. This is the rest: a declaration lodged with customs,
  * goods that moved in the warehouse, an approved check of the bank or the till,
  * a contract somebody was paid under, and a paper another one still rests on.
+ * The records without a number have theirs in everyday-rules.js.
  */
 "use strict";
 
 const { UNISSUED } = require("./signals");
 const money = require("./money");
+const everyday = require("./everyday-rules");
 
 /** Letters about a job, not the contract a salary is paid under. */
 const LETTERS = ["OFFER_LETTER", "CONFIRMATION", "TERMINATION"];
@@ -31,10 +33,13 @@ const RULES = {
   ]),
   purchase_request: (c, h, n) => reliedOn(c, h, n, [["purchase_order", "po_id", "pr_id", "an order was made"]]),
   quote_request: (c, h, n) => reliedOn(c, h, n, [["quotation", "quotation_id", "quote_request_id", "a quotation was made"]]),
+  ...everyday.RULES,
 };
 
 /** @param h  the plan being built (plan.js), once its tree is whole */
 async function refuse(c, h, { party }) {
+  // A party's purge refuses anything in the accounts by itself (accounts.js, refusePosted).
+  if (!party) everyday.posted(h);
   await money.refuse(c, h, { party });
   for (const n of [...h.nodes.values()]) if (RULES[n.table]) await RULES[n.table](c, h, n);
 }

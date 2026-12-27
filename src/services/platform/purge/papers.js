@@ -27,22 +27,23 @@ function dateFilter(col, q, params) {
 
 /**
  * The search the console offers: words found in any of these columns, and a
- * date range on when the record was made. `x` is the paper's own table.
+ * date range on when the record was made, or on the day it is about (`on`).
+ * `x` is the paper's own table; `where` keeps out what is not offered.
  */
-function finder({ from, id, number, words, more }) {
+function finder({ from, id, number, words, more, where: only, on = "x.created_at" }) {
   return async (c, q) => {
     const params = [];
-    const where = [];
+    const where = only ? [only] : [];
     if (q.text) {
       params.push(`%${q.text}%`);
       where.push(`(${words.map((w) => `${w}::text ILIKE $1`).join(" OR ")})`);
     }
-    where.push(...dateFilter("x.created_at", q, params));
+    where.push(...dateFilter(on, q, params));
     const { rows } = await c.query(
       `SELECT x.${id} AS id, ${number} AS number, x.created_at, ${more}
          FROM ${from}
         ${where.length ? "WHERE " + where.join(" AND ") : ""}
-        ORDER BY x.created_at DESC LIMIT ${LIMIT}`,
+        ORDER BY ${on} DESC, x.created_at DESC LIMIT ${LIMIT}`,
       params,
     );
     return rows;
@@ -60,13 +61,15 @@ const kids = (pk, ...queries) => async (c, row) => {
 };
 const none = async () => [];
 
-function paper({ table, pk, label, describe, find, children, related }) {
+/** @param named  what a record without a number is called: SQL over its row, `x` (everyday.js) */
+function paper({ table, pk, label, named, describe, find, children, related }) {
   return {
     table,
     pk,
     label,
+    named,
     describe: (r) => ({ number: r.doc_number, status: r.status, date: r.created_at, amount: r.total_ttc, currency: r.currency, ...(describe ? describe(r) : {}) }),
-    find: finder({ id: pk, ...find }),
+    find: finder({ id: pk, number: named, ...find }),
     children: children || none,
     related: related || none,
   };
@@ -107,7 +110,13 @@ const PAPERS = {
     children: kids("quote_request_id",
       ["costing", "SELECT costing_id AS id FROM costing WHERE quote_request_id = $1 ORDER BY created_at"],
       ["quotation", "SELECT quotation_id AS id FROM quotation WHERE quote_request_id = $1 ORDER BY created_at"]),
-    related: async (c, row) => (row.dossier_id ? [{ type: "dossier", id: row.dossier_id, ticked: false, why: "the operation file it opened" }] : []),
+    related: async (c, row) => {
+      const { rows } = await c.query("SELECT meeting_id AS id FROM meeting WHERE quote_request_id = $1 ORDER BY created_at", [row.quote_request_id]);
+      return [
+        ...(row.dossier_id ? [{ type: "dossier", id: row.dossier_id, ticked: false, why: "the operation file it opened" }] : []),
+        ...rows.map((r) => ({ type: "meeting", id: r.id, ticked: false, why: "a meeting held about it" })),
+      ];
+    },
   }),
 
   transit_order: paper({
@@ -305,4 +314,4 @@ const PAPERS = {
   }),
 };
 
-module.exports = { PAPERS, dateFilter, LIMIT };
+module.exports = { PAPERS, dateFilter, LIMIT, paper, kids, CLIENT, DAY, KIND };

@@ -63,6 +63,14 @@ describe("the CEO's approval page", () => {
     expect((init as RequestInit).headers).not.toHaveProperty("Authorization");
   });
 
+  it("says what stays, apart from the warnings", async () => {
+    fetchMock.mockReturnValueOnce(json(200, { data: { ...VIEW, warnings: [], notes: ["Chat Group Launch rehearsal disappears from the app. The sealed copy of what was written in it stays, like the audit trail."] } }));
+    open();
+    expect(await screen.findByText("Good to know")).toBeTruthy();
+    expect(screen.getByText(/The sealed copy of what was written in it stays/)).toBeTruthy();
+    expect(screen.queryByText("Already sent, received or signed")).toBeNull();
+  });
+
   it("approves with the typed name", async () => {
     fetchMock.mockReturnValueOnce(json(200, { data: VIEW })).mockReturnValueOnce(json(200, { data: { status: "approved", ref: VIEW.ref } }));
     open();

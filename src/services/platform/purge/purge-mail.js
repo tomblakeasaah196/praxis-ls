@@ -37,6 +37,9 @@ const NAMED = new Set([
   "goods_received_note", "supplier_invoice", "cash_request", "hr_contract", "document_signature",
   "purchase_request", "regie_advance", "treasury_transfer", "reconciliation", "cash_count", "salary_advance_request",
   "client_application", "client_document", "supplier_document", "entity_document", "contact_enquiry",
+  "extra_charge_simulation", "task", "calendar_event", "vacancy", "job_applicant", "talent_pool", "leave_request",
+  "attendance_day", "appraisal_cycle", "training", "onboarding_checklist", "vehicle", "driver_license", "fleet_dispatch",
+  "work_order", "asset", "office_expense", "comms_group", "comms_message",
 ]);
 
 /** "3 quotations, 2 invoices and credit notes, 14 more records". */
@@ -57,10 +60,15 @@ const ALREADY_OUT = "Already Sent, Received or Signed";
 /** Money an approved bank reconciliation or cash count had in its balance (money.js, counted). */
 const ALREADY_COUNTED = "Already Counted";
 
-/** What the CEO should know before saying yes: what is already out, and what an approved check already counted. */
+/** What the CEO should know before saying yes: what is already out, what an approved check already counted, and what stays. */
 function warnings(plan) {
   const of = (yes) => plan.warnings.filter((w) => (w.code === "counted") === yes).map((w) => w.message);
-  return [{ title: ALREADY_OUT, items: of(false) }, { title: ALREADY_COUNTED, items: of(true) }].filter((x) => x.items.length);
+  return [
+    { title: ALREADY_OUT, items: of(false) },
+    { title: ALREADY_COUNTED, items: of(true) },
+    // A request made before 26/12/2026 has none.
+    { title: "Good to Know", items: (plan.notes || []).map((n) => n.message) },
+  ].filter((x) => x.items.length);
 }
 
 function nodeItems(plan, limit = 12) {

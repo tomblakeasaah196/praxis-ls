@@ -5,7 +5,7 @@ an organisation's LIVE records, or a person, on the organisation CEO's written
 approval. It replaces the tenant app's God Mode (CFG-04, Q3). TEST never needs
 it: TEST is wiped whole from the organisation's page.
 
-Tracker rows PRG-01 to PRG-09. Decisions: `doc/CONFIGURE_REVIEW_ENGINEERING_GUIDE.md`
+Tracker rows PRG-01 to PRG-10. Decisions: `doc/CONFIGURE_REVIEW_ENGINEERING_GUIDE.md`
 §3.5 and the owner's answers of 10/12/2026 and 26/12/2026.
 
 ## Who
@@ -19,7 +19,8 @@ Tracker rows PRG-01 to PRG-09. Decisions: `doc/CONFIGURE_REVIEW_ENGINEERING_GUID
 ## The five steps
 
 1. **Find it.** New Purge: organisation, group and record type (see Every
-   numbered paper below), search by number, name or date range. Records of any
+   numbered paper and Records without a number below), search by number, name or
+   date range. Records of any
    kind are **added** to one request; a person is chosen alone.
 2. **See what happens.** The server builds the plan and runs it once inside a
    transaction it rolls back (the dry run), so "this would succeed" is the
@@ -74,6 +75,14 @@ Tracker rows PRG-01 to PRG-09. Decisions: `doc/CONFIGURE_REVIEW_ENGINEERING_GUID
 - A salary advance that was paid, or that a payslip already takes back.
 - A journal entry in a period that is not OPEN. Reopen the period, or post a
   reversal instead.
+- A leave request already approved, or an attendance day, once a payroll of its
+  month was run with that person in it; an appraisal cycle once a reward it gave
+  is on a payslip.
+- An attendance day while a sanction rests on the question it raised.
+- A vehicle, a dispatch, a work order, an asset or an office expense, as soon as
+  a cost of it (its fuel and its depreciation included) is in the accounts.
+- A Library document filed under a record, or one something still uses.
+- A chat group a certificate was made of, and any conversation between two people.
 - Removing the only active CEO.
 - An append-only table holding a row that would have to go.
 
@@ -151,19 +160,20 @@ secure links, and what Praxis AI remembers.
 
 After a purge, the record's id is found only in the tables that refuse deletion
 (audit trail, event log, purge log, chat history, stock movements) and nowhere
-else; `tests/integration/purge-papers.test.js` and `purge-numbered.test.js` search
-every table for it.
+else; `tests/integration/purge-papers.test.js`, `purge-numbered.test.js` and
+`purge-everyday.test.js` search every table for it.
 
 ## Every numbered paper (PRG-09)
 
-A purge can start from any record that has a number, in the groups the console
-shows (`GROUPS` in `types.js`; `tests/unit/purge-kinds.test.js` compares them
-with the console's own list):
+A purge can start from any record that has a number, in the groups of the
+console's **Record Group** list (`GROUPS` in `types.js`;
+`tests/unit/purge-kinds.test.js` compares them with the console's own list). The
+kinds without a number have five more: see the next section.
 
 | Group | Kinds |
 | --- | --- |
 | Sales | Quote Request, Costing, Quotation, Invoice, Website Enquiry |
-| Operations | Operation File, Transit Order, Delivery Note |
+| Operations | Operation File, Transit Order, Delivery Note, Extra Charge Simulation |
 | Buying | Purchase Request, Purchase Order, Goods Received Note, Supplier Invoice |
 | Money | Payment Request, Cash Advance, Treasury Transfer, Bank Reconciliation, Cash Count |
 | People | Person, HR Contract, Salary Advance Request |
@@ -219,6 +229,60 @@ A contract is refused from its payroll months alone, because the payroll does no
 record which contract it was run on: any month between its first and last day
 counts. Drafts and letters (an offer, a certificate, a notice) pay nobody and are
 never refused for it.
+
+## Records without a number (PRG-10)
+
+What testing leaves behind that never had a number (owner's answers 6 to 8 of
+26/12/2026). The preview calls each by the name people know it by:
+
+| Group | Kinds |
+| --- | --- |
+| Operations | Extra Charge Simulation |
+| Recruitment | Vacancy, Applicant, Talent Pool Entry |
+| Time and Training | Leave Request, Attendance Day, Appraisal Cycle, Training, Onboarding Checklist |
+| Meetings and Tasks | Meeting, Task, Calendar Event |
+| Fleet, Assets and Office | Vehicle, Driving Licence, Dispatch, Work Order, Asset, Office Expense |
+| Library and Chat | Library Document, Chat Group |
+
+`everyday.js` holds them in the shape of `papers.js`, and `everyday-rules.js`
+what refuses them (listed under What always stops a purge) and what the preview
+adds under **Good to Know**: a sentence that asks nothing, unlike the warnings,
+and is repeated in the CEO's email and on the approval page.
+
+**What goes with each, and what is only offered:**
+
+- an operation file takes its extra charge simulations and dispatches, ticked;
+  its chat group is offered, unticked;
+- a vacancy takes its applicants, ticked; a contract written for it is offered.
+  An applicant takes the CV, interviews (with their calendar events), notes,
+  answers and papers, and their talent pool entry, ticked. **One CV can serve
+  several applications**: it stays while any of them stays, filed under that
+  person from then on. Someone who was hired keeps their employee record: Good
+  to Know says so;
+- a meeting and a training take their calendar event. A calendar event only
+  offers the meeting or training it was made for;
+- a task or event that repeats takes its other dates, ticked. A **personal task**
+  is shown by whose it is, never by what it says;
+- a leave request takes what it took from the balance and the attendance days it
+  was counted on, not one HR corrected by hand. HR can settle those days again
+  with **Run a Day Again**;
+- an attendance day takes that day's clock-in and the questions the clock raised.
+  The purge never settles a day again itself: that would send questions to real
+  staff;
+- a vehicle takes its fuel, incidents, claims, insurance and permits, and its
+  dispatches and work orders, ticked. Its line in the asset register is offered.
+  An asset and an office expense take the payment request made for them, ticked.
+
+**A loose Library document** is one filed against nothing: no record, operation
+file, client or supplier, and not a picture or upload another screen owns. Any
+other file goes with its record.
+
+**A chat group** goes with its messages, photos, recordings and documents, and
+disappears from the app. Its **sealed copy** (`comms_history`) stays, like the
+audit trail. A photo that was forwarded to another conversation is lost there
+too, and the preview counts them. Files kept outside the Library (chat photos,
+call recordings, a group's picture) go to the 30 day quarantine like the rest
+(`STORED` in `files.js`).
 
 ## Removing a person (PRG-03)
 
@@ -369,11 +433,11 @@ CEO with a copy to every active Root Admin.
 | Accounting entries | `src/services/platform/purge/accounts.js` |
 | Files and their earlier versions | `src/services/platform/purge/files.js` |
 | Emails | `src/services/platform/purge/mail-plan.js` |
-| What refuses, what warns | `src/services/platform/purge/rules.js`, `money.js`, `signals.js` |
+| What refuses, what warns | `src/services/platform/purge/rules.js`, `everyday-rules.js`, `money.js`, `signals.js` |
 | Run for a record | `src/services/platform/purge/execute.js` |
 | Several records in one request (PRG-07) | `src/services/platform/purge/batch.js` |
 | What each table is called | `src/services/platform/purge/labels.js` |
 | Flow, approval, code, quarantine, sweep | `src/services/platform/purge/purge.service.js` |
 | API | `src/modules/platform/purge/` (`/api/platform/purge/*`, public `/api/platform/purge-approval/:token`) |
 | Screens | `platform-console/src/features/purge/` |
-| Tests | `tests/integration/purge-engine.test.js`, `tests/integration/purge-console.test.js`, `tests/integration/purge-parties.test.js`, `tests/integration/purge-papers.test.js`, `tests/integration/purge-numbered.test.js`, `tests/unit/purge-console.test.js`, `tests/unit/purge-kinds.test.js` |
+| Tests | `tests/integration/purge-engine.test.js`, `tests/integration/purge-console.test.js`, `tests/integration/purge-parties.test.js`, `tests/integration/purge-papers.test.js`, `tests/integration/purge-numbered.test.js`, `tests/integration/purge-everyday.test.js`, `tests/unit/purge-console.test.js`, `tests/unit/purge-kinds.test.js` |

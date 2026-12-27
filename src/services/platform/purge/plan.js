@@ -56,10 +56,11 @@ const { TYPES, typeOf } = require("./types");
 const labels = require("./labels");
 const links = require("./links");
 const traces = require("./traces");
-const { fileRules, storedFiles } = require("./files");
+const { fileRules, storedFiles, ownFiles } = require("./files");
 const accounts = require("./accounts");
 const signals = require("./signals");
 const rules = require("./rules");
+const everyday = require("./everyday-rules");
 const money = require("./money");
 const { planMail } = require("./mail-plan");
 const { numberOf, numbered, planNumbers } = require("./numbers");
@@ -115,12 +116,18 @@ const LOOSE = {
 
 const key = (table, id) => `${table}:${catalogue.keyPart(id)}`;
 
-async function rowOf(c, table, pk, id) {
-  const { rows } = await c.query(`SELECT * FROM ${catalogue.ident(table)} WHERE ${catalogue.ident(pk)} = $1`, [id]);
-  return rows[0] || null;
+/** The row of a record of type `t`. One without a number also carries what people call it, `of` (everyday.js, `named`), which is no column of its own. */
+async function rowOf(c, t, id) {
+  const { rows } = await c.query(`SELECT x.*${t.named ? `, ${t.named} AS purge_name` : ""} FROM ${catalogue.ident(t.table)} x WHERE x.${catalogue.ident(t.pk)} = $1`, [id]);
+  if (!rows[0]) return null;
+  const { purge_name: of, ...row } = rows[0];
+  return t.named ? Object.defineProperty(row, "of", { value: of, enumerable: false }) : row;
 }
 
 function labelFor(table, row) {
+  if (table === "document_vault") {
+    return { what: "File", number: row.original_name || row.title || row.doc_type || null, status: row.status, date: row.created_at };
+  }
   const t = Object.values(TYPES).find((x) => x.table === table);
   if (t) {
     const d = t.describe(row);
@@ -132,9 +139,6 @@ function labelFor(table, row) {
   }
   if (table === "email_thread") {
     return { what: "Email", number: row.subject || null, status: null, date: row.last_message_at || row.created_at };
-  }
-  if (table === "document_vault") {
-    return { what: "File", number: row.original_name || row.title || row.doc_type || null, status: row.status, date: row.created_at };
   }
   return { what: labels.what(table), number: numberOf(table, row), status: row.status || null, date: row.created_at || null };
 }
@@ -165,7 +169,7 @@ async function build(c, input, opts = {}) {
   const party = !!t.party;
   const mailChoice = input.mail || defaultMail(input.type);
 
-  const root = await rowOf(c, t.table, t.pk, input.id);
+  const root = await rowOf(c, t, input.id);
   if (!root) throw new AppError("PURGE_NOT_FOUND", "That record does not exist, or was already removed.", 404);
   const rootKey = key(t.table, input.id);
 
@@ -174,7 +178,7 @@ async function build(c, input, opts = {}) {
     const plan = {
       root: { type: input.type, table: t.table, id: input.id, key: rootKey, ...labelFor(t.table, root) },
       party, covered: true, selection: { exclude: [], include: [] }, candidates: [], nodes: [], unlink: [], detach: [],
-      journal: [], files: [], numbers: [], counts: {}, total: 0, warnings: [], blockers: [],
+      journal: [], files: [], numbers: [], counts: {}, total: 0, warnings: [], notes: [], blockers: [],
       mail: { choice: mailChoice, threads: 0, messages: 0, attachments: 0 },
     };
     plan.hash = hashOf(plan);
@@ -234,7 +238,7 @@ async function build(c, input, opts = {}) {
   // Numbers: freed when the purged number is the last one issued in its series.
   const docs = await numbered(c, nodes.values());
 
-  const files = await storedFiles(c, [...nodes.values()].filter((n) => n.table === "document_vault"));
+  const files = [...(await storedFiles(c, [...nodes.values()].filter((n) => n.table === "document_vault"))), ...ownFiles(nodes.values())];
 
   const counts = {};
   for (const n of nodes.values()) counts[n.table] = (counts[n.table] || 0) + 1;
@@ -255,6 +259,8 @@ async function build(c, input, opts = {}) {
     counts,
     total: nodes.size,
     warnings,
+    // Said, and asked about by nobody: what stays of a chat, who was hired.
+    notes: await everyday.notes(c, h),
     blockers: h.blockers,
     // What each table is called where a person reads it (labels.js).
     labels: labelsFor([...Object.keys(counts), ...[...unlink.values()].map((u) => u.table)]),
@@ -366,7 +372,7 @@ async function choose(c, h, { type, t, root, include }) {
       const kt = TYPES[kid.type];
       const k = key(kt.table, kid.id);
       if (h.taken(k) || offered.has(k)) continue;
-      const row = await rowOf(c, kt.table, kt.pk, kid.id);
+      const row = await rowOf(c, kt, kid.id);
       if (!row) continue;
       const ticked = !h.excluded(k);
       offer({ key: k, type: kid.type, role: "child", ticked, why: `part of ${labels.words(pt.table, 1)}`, parent: parentKey, ...labelFor(kt.table, row) });
@@ -381,7 +387,7 @@ async function choose(c, h, { type, t, root, include }) {
     const rt = TYPES[rel.type];
     const k = key(rt.table, rel.id);
     if (h.taken(k) || offered.has(k)) continue;
-    const row = await rowOf(c, rt.table, rt.pk, rel.id);
+    const row = await rowOf(c, rt, rel.id);
     if (!row) continue;
     const ticked = include.has(k) || (rel.ticked && !h.excluded(k));
     offer({ key: k, type: rel.type, role: "related", ticked, why: rel.why, parent: null, ...labelFor(rt.table, row) });

@@ -40,6 +40,10 @@ const GOES = new Set([
   "cost_entry.source_ref",
   // A request to pay this very paper. (Unticked, it stays and stops naming it.)
   "cash_request.source_id",
+  // What an office expense became (15540): without its request the old row remembers nothing.
+  "office_expense.cash_request_id",
+  // The reward an appraisal gave, waiting for its payslip (everyday-rules.js refuses one already on it).
+  "employee_earning.source_ref",
 ]);
 
 /**
@@ -78,14 +82,36 @@ const OWNED = [
   "ai_document.dossier_id",
   // The warehouse entry made from a goods received note.
   "grn_inbound.source_grn_id",
+  // The days a leave took and gave back, and the advance asked for as one.
+  "leave_ledger.leave_request_id",
+  "salary_advance.leave_request_id",
+  "kpi_target.appraisal_cycle_id",
+  "appraisal.appraisal_cycle_id",
+  "fuel_log.vehicle_id",
+  "fleet_incident.vehicle_id",
 ];
 
-/** A row that has another of its own, held only by an id: that one goes too. */
+/**
+ * Rows a purged row has to itself, that no foreign key says are its own: the
+ * one whose id it carries (`col`), or those `where` finds, $1 being the purged
+ * row's id. `asked` ones go only when that row was asked for itself: an
+ * attendance day taken back with its leave leaves the person's clock-ins alone.
+ */
+const THE_DAY = "employee_id = (SELECT d.employee_id FROM attendance_day d WHERE d.attendance_day_id = $1) AND work_date = (SELECT d.work_date FROM attendance_day d WHERE d.attendance_day_id = $1)";
 const BRINGS = {
-  transit_order: [["signature_request_id", "signature_request", "request_id"]],
-  meeting: [["calendar_event_id", "calendar_event", "calendar_event_id"]],
+  transit_order: [{ col: "signature_request_id", table: "signature_request" }],
+  meeting: [{ col: "calendar_event_id", table: "calendar_event" }],
+  training: [{ col: "calendar_event_id", table: "calendar_event" }],
+  candidate_interview: [{ col: "calendar_event_id", table: "calendar_event" }],
   // What its approval opened (money.js refuses it once paid or on a payslip).
-  salary_advance_request: [["salary_advance_id", "salary_advance", "salary_advance_id"]],
+  salary_advance_request: [{ col: "salary_advance_id", table: "salary_advance" }],
+  // The days it was counted on, but not one somebody corrected by hand.
+  leave_request: [{ table: "attendance_day", where: "leave_request_id = $1 AND corrected_status IS NULL" }],
+  attendance_day: [
+    { col: "attendance_id", table: "attendance_log", asked: true },
+    { table: "hr_query", where: `${THE_DAY} AND source IN ('CLOCK_IN', 'RECONCILE')`, asked: true },
+    { table: "attendance_reminder", where: THE_DAY, asked: true },
+  ],
 };
 
 /**

@@ -41,6 +41,25 @@ describe("purge in plain words", () => {
     }
   });
 
+  test("every kind a purge starts from has a plain name of its own, for a request of several", () => {
+    const { TYPES } = require("../../src/services/platform/purge/types");
+    expect(Object.values(TYPES).filter((t) => !labels.WORDS[t.table]).map((t) => t.table)).toEqual([]);
+  });
+
+  test("what the preview adds without asking reaches the CEO's email, and an older request has none", () => {
+    const mail = require("../../src/services/platform/purge/purge-mail");
+    const plan = {
+      root: { type: "comms_group", id: "g", what: "Chat Group", number: "Launch rehearsal" }, total: 1, counts: { comms_group: 1 }, nodes: [], numbers: [], journal: [], files: [], unlink: [], warnings: [], blockers: [],
+      notes: [{ code: "note", message: "Chat Group Launch rehearsal disappears from the app." }],
+    };
+    const write = (p) => mail.approvalRequest({
+      request: { ref: "PG-2026-0001", root_label: "Chat Group Launch rehearsal", requested_by_name: "Ada Admin", reason: "Made while testing.", approval_expires_at: "2026-12-29T09:00:00Z" },
+      tenant: { display_name: "Acme Freight" }, plan: p, link: "https://example.test/x", consoleUrl: "https://example.test",
+    });
+    expect(write(plan).text).toMatch(/Good to Know[\s\S]*disappears from the app/i);
+    expect(write({ ...plan, notes: undefined }).text).not.toMatch(/Good to Know/i);
+  });
+
   test("a row keyed by several columns is picked out by all of them", () => {
     const pk = ["client_id", "portal_user_id", "thread_key"];
     const row = { client_id: "c1", portal_user_id: "u1", thread_key: "general", last_read_at: new Date("2026-12-10T08:00:00Z") };

@@ -336,6 +336,7 @@ async function approvalView(token) {
     numbers: (plan.numbers || []).map((n) => ({ number: n.number, outcome: n.outcome })),
     warnings: (plan.warnings || []).filter((w) => w.code !== "counted").map((w) => w.message),
     counted: (plan.warnings || []).filter((w) => w.code === "counted").map((w) => w.message),
+    notes: (plan.notes || []).map((w) => w.message),
   };
 }
 

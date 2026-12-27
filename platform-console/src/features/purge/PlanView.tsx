@@ -100,11 +100,11 @@ export function PlanView({
   );
 }
 
-/** What to know before going on: the console asks once more when there is any. */
+/** What to know before going on. The console asks once more for all but the last. */
 function Warnings({ plan }: { plan: Plan }) {
   const { outside, counted } = warningsOf(plan);
-  const box = (title: string, list: Issue[]) => list.length > 0 && (
-    <Callout tone="warn">
+  const box = (title: string, list: Issue[], tone: "warn" | "info" = "warn") => list.length > 0 && (
+    <Callout tone={tone}>
       <b>{title}</b>
       <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
         {list.map((w, i) => <li key={i}>{w.message}</li>)}
@@ -115,6 +115,7 @@ function Warnings({ plan }: { plan: Plan }) {
     <>
       {box("Somebody outside already has some of this.", outside)}
       {box("An approved check already counted some of this money.", counted)}
+      {box("Good to know.", plan.notes || [], "info")}
     </>
   );
 }

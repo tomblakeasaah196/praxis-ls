@@ -23,6 +23,7 @@ const mockTenants = vi.mocked(platform.tenants);
 const HITS: Record<string, { id: string; number: string; title?: string; party?: string; status: string; created_at: string }> = {
   treasury_transfer: { id: "00000000-0000-4000-8000-000000000011", number: "TRF-2026-0004", title: "Top up", party: "Main Bank to Till", status: "RECEIVED", created_at: "2026-12-01T08:00:00Z" },
   hr_contract: { id: "00000000-0000-4000-8000-000000000012", number: "CTR-2026-0009", title: "Clerk", party: "Zoelle Testperson", status: "SIGNED", created_at: "2026-12-02T08:00:00Z" },
+  comms_group: { id: "00000000-0000-4000-8000-000000000014", number: "Launch rehearsal", title: "12 messages", status: "ACTIVE", created_at: "2026-12-04T08:00:00Z" },
   client: { id: "00000000-0000-4000-8000-000000000013", number: "Testing Freight SARL", title: "CL-001", status: "ACTIVE", created_at: "2026-12-03T08:00:00Z" },
 };
 
@@ -41,6 +42,7 @@ function planFor(b: Body) {
   }
   const h = HITS[b.type!];
   return { ...rest, root: { type: b.type, id: b.id, what: TYPE_LABEL[b.type as "hr_contract"], number: h.number }, mail, candidates: [], total: 1, warnings: b.type === "treasury_transfer" ? [counted] : [],
+    notes: b.type === "comms_group" ? [{ code: "note", message: "Chat Group Launch rehearsal disappears from the app. The sealed copy of what was written in it stays, like the audit trail." }] : [],
     nodes: [{ key: `${b.type}:${b.id}`, table: b.type, id: b.id, via: "root", phase: "doc", parent: null, what: TYPE_LABEL[b.type as "hr_contract"], number: h.number, status: h.status }] };
 }
 
@@ -66,11 +68,11 @@ async function open() {
       </ToastProvider>
     </MemoryRouter>,
   );
-  choose(await screen.findByRole("combobox"), "acme");
+  choose(await screen.findByRole("combobox", { name: "Organisation" }), "acme");
   return user;
 }
 async function add(user: ReturnType<typeof userEvent.setup>, group: string, type: string) {
-  await user.click(screen.getByRole("button", { name: group }));
+  choose(screen.getByRole("combobox", { name: "Record Group" }), group);
   const already = screen.queryByRole("group", { name: "Record Type" })!;
   await user.click(within(already).getByRole("button", { name: type }));
   await user.click(screen.getByRole("button", { name: "Search" }));
@@ -79,10 +81,10 @@ async function add(user: ReturnType<typeof userEvent.setup>, group: string, type
 
 describe("New Purge: any kind of record", () => {
   it("lists every kind once, in its group, under its own name", async () => {
-    const user = await open();
+    await open();
     const seen: string[] = [];
     for (const g of TYPE_GROUPS) {
-      await user.click(within(screen.getByRole("group", { name: "Record Group" })).getByRole("button", { name: g.label }));
+      choose(screen.getByRole("combobox", { name: "Record Group" }), g.label);
       seen.push(...within(screen.getByRole("group", { name: "Record Type" })).getAllByRole("button").map((b) => b.textContent!));
     }
     expect([...seen].sort()).toEqual(Object.values(TYPE_LABEL).sort());
@@ -112,6 +114,16 @@ describe("New Purge: any kind of record", () => {
     await waitFor(() => expect(button.disabled).toBe(false));
     await user.click(button);
     await waitFor(() => expect(bodies("/purge/requests")[0]?.items).toHaveLength(3));
+  });
+
+  it("says what stays of a chat, as something to know and not as a warning", async () => {
+    const user = await open();
+    await add(user, "Library and Chat", "Chat Group");
+    expect(await screen.findByText(/sealed copy of what was written in it stays/)).toBeTruthy();
+    expect(screen.getByText("Good to know.")).toBeTruthy();
+    expect(screen.queryByText("Somebody outside already has some of this.")).toBeNull();
+    // A name, not a number: the list and the button that takes it out both say it.
+    expect(screen.getByRole("button", { name: "Remove Launch rehearsal" })).toBeTruthy();
   });
 
   it("starts the next request with its own choice for the emails", async () => {
