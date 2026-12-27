@@ -1510,6 +1510,8 @@
         "get_dossier",
         "open_dossier",
         "save_file_extra_charges",
+        "update_costing_extra_charges",
+        "quote_file_extra_charges",
         "update_dossier",
         "transition_dossier",
         "dossier_closing_check",

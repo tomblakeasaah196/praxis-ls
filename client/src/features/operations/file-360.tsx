@@ -849,7 +849,7 @@ export function OperationFile360({
 
       {activeTab === "details" && <DetailsTab key={stamp} fileId={fileId} header={header} onJump={setTab} onChanged={reload} />}
       {activeTab === "containers" && <ContainersTab fileId={fileId} status={header.status} />}
-      {activeTab === "extra-charges" && <FileExtraCharges header={header} onContainers={() => setTab("containers")} onChanged={reload} />}
+      {activeTab === "extra-charges" && <FileExtraCharges header={header} stamp={stamp} onContainers={() => setTab("containers")} onChanged={reload} />}
       {activeTab === "itinerary" && <ItineraryEditor dossierId={fileId} closed={closed} />}
       {/* The chain, its dates and its actions are one component shared with the
           Milestones screen, the client's questions on each stage included. */}

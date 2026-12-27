@@ -6,7 +6,7 @@ const { saleVatJoin, SALE_VAT_COLUMNS } = require("../../../shared/finance/sales
 const { COSTING_LINE: LINE_AMOUNTS, currencyJoin } = require("../../../shared/finance/line-money.sql");
 const { insertOne, getById, page, updateOne, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
 const { identityPrefix } = require("../../../shared/db/identity-schema");
-const { sentBackAtSql } = require("./sent-back.sql");
+const { sentBackAtSql, ofRejectedVersionSql } = require("./sent-back.sql");
 
 const insert = (client, data) => insertOne(client, "costing", data);
 const get = (client, id) => getById(client, "costing", "costing_id", id);
@@ -469,6 +469,7 @@ async function approvalTrail(client, costingId) {
   const id = await identityPrefix(client);
   const { rows } = await client.query(
     `SELECT t.workflow_id, t.status, t.created_at, t.acted_at, t.note, t.decision_label,
+            ${ofRejectedVersionSql("t", "$2::uuid")} AS of_rejected_version,
             ws.step_seq, ws.step_kind, ws.approver_kind,
             r.name AS role_name,
             COALESCE(NULLIF(btrim(e.signatory_name), ''), u.full_name) AS acted_by_name,
@@ -480,7 +481,7 @@ async function approvalTrail(client, costingId) {
        LEFT JOIN employee e ON e.employee_id = u.employee_id
       WHERE t.entity_ref = $1
       ORDER BY t.created_at, ws.step_seq`,
-    ["costing:" + costingId],
+    ["costing:" + costingId, costingId],
   );
   return rows;
 }

@@ -73,6 +73,7 @@ const SYNONYMS = Object.freeze([
   { key: "journal", words: ["journal", "journals", "journaux", "ecriture", "ecritures", "journal entry", "ledger", "grand livre"] },
   { key: "approval", words: ["approval", "approvals", "approbation", "approbations", "validation", "validations", "a valider"] },
   { key: "message", words: ["message", "messages", "chat", "inbox", "boite de reception", "conversation", "conversations"] },
+  { key: "extra_charge", words: ["extra charge", "extra charges", "extra-charge simulation", "demurrage", "demurrages", "detention", "surestarie", "surestaries", "free time", "franchise", "yard occupancy", "encombrement", "reefer plugging", "branchement frigo", "magasinage", "charges additionnelles", "frais additionnels"] },
   { key: "warehouse", words: ["warehouse", "entrepot", "magasin", "stock", "inventory", "inventaire", "wms"] },
   { key: "leave", words: ["leave", "conge", "conges", "absence", "absences", "holiday", "vacation"] },
   // The Help Center (doc/HELP_CENTER.md §3): "help" or "how to" typed first

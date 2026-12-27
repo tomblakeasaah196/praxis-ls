@@ -15,4 +15,10 @@ const UNLOCK_DECISION = "Costing unlock request";
 // 12774 — a reminder sent to whoever is holding a pending sheet. Its own key
 // rather than a status change, because nothing about the costing moved: this
 // records that somebody was asked to look at it.
-module.exports = { MODULE: "MOD-46", CREATED: "costing.created", UPDATED: "costing.updated", APPROVED: "costing.approved", NUDGED: "costing.nudged", statusChange, UNLOCK_EVENT, unlockEvent, UNLOCK_DECISION };
+// 15872: the next version of an approved costing. Said in the audit trail; the
+// people concerned are told by its approval, like any other.
+const VERSION_PROPOSED = "costing.version_proposed";
+const VERSION_APPROVED = "costing.version_approved";
+const VERSION_REJECTED = "costing.version_rejected";
+module.exports = {
+  VERSION_PROPOSED, VERSION_APPROVED, VERSION_REJECTED, MODULE: "MOD-46", CREATED: "costing.created", UPDATED: "costing.updated", APPROVED: "costing.approved", NUDGED: "costing.nudged", statusChange, UNLOCK_EVENT, unlockEvent, UNLOCK_DECISION };

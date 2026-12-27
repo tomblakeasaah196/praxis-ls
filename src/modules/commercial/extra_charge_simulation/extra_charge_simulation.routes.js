@@ -8,6 +8,8 @@ const validator = require("./extra_charge_simulation.validator");
 
 const MODULE = "MOD-28";
 const FILES = "MOD-29";
+const COSTINGS = "MOD-46";
+const QUOTATIONS = "MOD-27";
 const router = express.Router();
 router.use(authMiddleware);
 router.get("/", requirePermission(MODULE, "view"), controller.list);
@@ -20,6 +22,13 @@ router.put("/rates/port", requirePermission(MODULE, "approve"), validator.savePo
 // The charges of a file are part of the file: whoever opens it reads them.
 router.post("/file/:dossierId", requireAnyPermission([[FILES, "view"], [MODULE, "view"]]), validator.dossierParam, validator.tryOnFile, controller.estimateFile);
 router.put("/file/:dossierId", requirePermission(FILES, "edit"), validator.dossierParam, validator.saveOnFile, controller.saveOnFile);
+// Its costing: read before it is changed, and changed by whoever edits costings.
+router.get("/file/:dossierId/costing", requirePermission(COSTINGS, "view"), validator.dossierParam, controller.costingPreview);
+router.post("/file/:dossierId/costing", requirePermission(COSTINGS, "edit"), validator.dossierParam, validator.updateCosting, controller.updateCosting);
+// On a quotation: one of a file, or one priced before there is a file. The
+// controller asks for create or edit, whichever it is.
+router.post("/file/:dossierId/quotation", requireAnyPermission([[FILES, "view"], [MODULE, "view"]]), requireAnyPermission([[QUOTATIONS, "create"], [QUOTATIONS, "edit"]]), validator.dossierParam, validator.quoteFile, controller.quoteFile);
+router.post("/quotation", requirePermission(MODULE, "view"), requireAnyPermission([[QUOTATIONS, "create"], [QUOTATIONS, "edit"]]), validator.quote, controller.quote);
 router.post("/preview", requirePermission(MODULE, "view"), validator.compute, controller.preview);
 router.get("/:id", requirePermission(MODULE, "view"), validator.idParam, controller.get);
 router.post("/", requirePermission(MODULE, "create"), validator.compute, controller.create);

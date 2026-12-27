@@ -271,6 +271,9 @@ function computeExtraCharges(q) {
     const starts = mine.map((c) => c.starts_on).filter(Boolean).sort();
     const days = mine.map((c) => c.days).filter((d) => d !== null);
     const row = { code, amount, days: days.length ? Math.max(...days) : null, starts_on: starts[0] || null };
+    // The fewest days a container pays, when they do not all pay the same.
+    const least = Math.min(...mine.filter((c) => c.amount > 0 && c.days !== null).map((c) => c.days));
+    if (least < row.days) Object.assign(row, { least_days: least });
     if (code === "STORAGE") row.shares = splitShares(amount, q.port.storage.shares, round);
     return row;
   });

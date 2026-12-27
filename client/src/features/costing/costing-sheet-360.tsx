@@ -124,9 +124,14 @@ const APPROVED = new Set(["APPROVED_LOCKED", "UNLOCK_REQUESTED"]);
 function AmendmentBlock({
   a,
   currency,
+  title,
+  children,
 }: {
-  a: NonNullable<api.Costing["amendment"]>;
+  a: Omit<api.CostingAmendment, "since_revision" | "approved_at">;
   currency: string;
+  title: string;
+  /** What is said above the lines: which revision, or why it changes. */
+  children: React.ReactNode;
 }) {
   const now = (l: api.CostingAmendmentLine) => (l.price_missing ? tr("No price yet") : money(l.amount, currency));
   const row = (
@@ -164,10 +169,8 @@ function AmendmentBlock({
   );
 
   return (
-    <Panel title={tr("Changed Since It Was Approved")}>
-      <p className="micro mb-2">
-        {tv("Revision {{n}}, approved {{date}}", { n: a.since_revision, date: dateFmt(a.approved_at) })}
-      </p>
+    <Panel title={title}>
+      {children}
       <ul className="divide-y">
         {a.changed.map((l) => row(l, "changed"))}
         {a.added.map((l) => row(l, "added"))}
@@ -431,17 +434,21 @@ export function CostingSheet360({
     }
   }
 
-  /** Send it back to its author, who corrects it from the reason given here. */
+  /** Send it back to its author, who corrects it from the reason given here. The
+   *  next version of an approved costing is only refused: the approved one stays. */
   async function reject() {
+    const version = Boolean(c?.next_version);
     const reason = await askReason({
-      title: tr("Reject this costing?"),
-      description: tr("It goes back to the person who prepared it. They read your reason, correct it and submit it again."),
+      title: version ? tr("Reject the new version?") : tr("Reject this costing?"),
+      description: version
+        ? tr("The approved costing stays as it is. Whoever proposed the version reads your reason.")
+        : tr("It goes back to the person who prepared it. They read your reason, correct it and submit it again."),
       label: tr("Reason"),
       multiline: true,
       validate: (v) => (v.trim().length >= 3 ? null : tr("Say what to correct.")),
-      confirmLabel: tr("Reject Costing"),
+      confirmLabel: version ? tr("Reject the New Version") : tr("Reject Costing"),
     });
-    if (reason) await transition("REJECT", tr("Sent back with your reason."), reason);
+    if (reason) await transition("REJECT", version ? tr("New version rejected") : tr("Sent back with your reason."), reason);
   }
 
   /** Run one slow action with its own busy sign and its error on the sheet. */
@@ -627,7 +634,10 @@ export function CostingSheet360({
   // so the sheet links there instead of drawing an Approve button the chain
   // would refuse.
   const approval = c.approval || null;
-  const inChain = c.status === "SUBMITTED_FOR_APPROVAL" && approval?.in_chain === true;
+  const next = c.next_version || null;
+  // What is being decided: the sheet itself, or its next version (15872).
+  const deciding = c.status === "SUBMITTED_FOR_APPROVAL" || next !== null;
+  const inChain = deciding && approval?.in_chain === true;
   // The totals follow the lines as they are typed (E2E-33). A sheet nobody is
   // editing shows the ones it holds: they are what was approved.
   const totals = (!(editable && lines) && c.totals) || computeTotals(lines || [], decimalsOf(ccy));
@@ -638,6 +648,7 @@ export function CostingSheet360({
   const steps: Step[] = [
     { key: "validated", label: tr("Validated"), who: personName(c.validated_by), at: c.validated_at },
     ...(c.returns || []).map((r, i) => ({ key: `returned-${i}`, label: tr("Sent Back"), who: r.by_name, at: r.at, reason: r.reason })),
+    ...(c.versions_rejected || []).map((r, i) => ({ key: `version-${i}`, label: tr("New Version Rejected"), who: r.by_name, at: r.at, reason: r.reason })),
     { key: "approved", label: tr("Approved"), who: c.approved_by_name || personName(c.approver_id), at: c.approved_at },
     { key: "sent", label: tr("Sent to Sales"), who: ask?.priced_by_name, at: ask?.priced_at },
   ]
@@ -721,16 +732,16 @@ export function CostingSheet360({
       )}
       {/* No approval chain configured: the decision is taken here. In a chain
           it is taken in Approvals, and the sheet links there instead. */}
-      {c.status === "SUBMITTED_FOR_APPROVAL" && !inChain && mayMove("APPROVE") && (
+      {deciding && !inChain && mayMove("APPROVE") && (
         <Button
           loading={pending === "APPROVE"}
           disabled={busy && pending !== "APPROVE"}
-          onClick={() => void transition("APPROVE", tr("Costing approved"))}
+          onClick={() => void transition("APPROVE", next ? tr("New version approved") : tr("Costing approved"))}
         >
-          {tr("Approve")}
+          {next ? tr("Approve the New Version") : tr("Approve")}
         </Button>
       )}
-      {((c.status === "SUBMITTED_FOR_APPROVAL" && !inChain) || c.status === "SUBMITTED_FOR_VALIDATION") &&
+      {((deciding && !inChain) || c.status === "SUBMITTED_FOR_VALIDATION") &&
         mayMove("REJECT") && (
         <Button
           variant="outline"
@@ -738,10 +749,10 @@ export function CostingSheet360({
           disabled={busy && pending !== "REJECT"}
           onClick={() => void reject()}
         >
-          {tr("Reject")}
+          {next ? tr("Reject the New Version") : tr("Reject")}
         </Button>
       )}
-      {c.status === "APPROVED_LOCKED" && mayUnlock("REQUEST_UNLOCK") && (
+      {c.status === "APPROVED_LOCKED" && !next && mayUnlock("REQUEST_UNLOCK") && (
         <Button variant="outline" onClick={requestUnlock}>
           {tr("Request Unlock")}
         </Button>
@@ -847,7 +858,43 @@ export function CostingSheet360({
         </Panel>
       )}
 
-      {c.amendment && <AmendmentBlock a={c.amendment} currency={ccy} />}
+      {/* 15872: the approved sheet below stays in force until this is decided. */}
+      {next && (
+        <>
+          <Callout
+            tone="info"
+            title={tr("A new version of this costing is waiting for approval")}
+            action={
+              approval?.in_chain ? (
+                <AccessLink
+                  className="text-sm font-medium text-primary-ink underline-offset-2 hover:underline"
+                  to={`/control/approvals?focus=${approval.approval_task_id}`}
+                >
+                  {tr("Open in Approvals")}
+                </AccessLink>
+              ) : undefined
+            }
+          >
+            {tr("The costing below stays approved and in use until it is decided.")}
+          </Callout>
+          <AmendmentBlock a={next} currency={ccy} title={tr("New Version")}>
+            <p className="mb-1 text-sm text-foreground">{next.reason}</p>
+            <p className="micro mb-2">
+              {next.requested_by
+                ? tv("Proposed by {{name}} on {{date}}", { name: next.requested_by, date: dateFmt(next.requested_at) })
+                : tv("Proposed on {{date}}", { date: dateFmt(next.requested_at) })}
+            </p>
+          </AmendmentBlock>
+        </>
+      )}
+
+      {c.amendment && (
+        <AmendmentBlock a={c.amendment} currency={ccy} title={tr("Changed Since It Was Approved")}>
+          <p className="micro mb-2">
+            {tv("Revision {{n}}, approved {{date}}", { n: c.amendment.since_revision, date: dateFmt(c.amendment.approved_at) })}
+          </p>
+        </AmendmentBlock>
+      )}
 
       {/* The SSDC. A pricer prices the SHIPMENT, not a list of codes — and an
           approved sheet shows what it was approved WITH, not what the file says

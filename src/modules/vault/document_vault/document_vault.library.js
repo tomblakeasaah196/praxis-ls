@@ -109,6 +109,8 @@ const RECORDS = {
   costing:           { from: `costing x ${VIA_DOSSIER("x.dossier_id")}`, pk: "x.costing_id", number: "x.doc_number", party: "c.name", owners: ["MOD-46"] },
   delivery_note:     { from: `delivery_note x ${VIA_DOSSIER("x.dossier_id")}`, pk: "x.delivery_note_id", number: "x.doc_number", party: "COALESCE(c.name, x.consignee)", entity: "x.entity_id", owners: ["MOD-32"] },
   transit_order:     { from: `transit_order x ${VIA_DOSSIER("x.dossier_id")}`, pk: "x.transit_order_id", number: "x.ot_number", party: "c.name", entity: "x.entity_id", owners: ["MOD-30"] },
+  extra_charges:     { from: `dossier x ${CLIENT("x.client_id")}`, pk: "x.dossier_id", number: "x.ref", party: "c.name", entity: "x.entity_id", owners: ["MOD-29"] },
+  extra_charge_simulation: { from: `extra_charge_simulation x ${VIA_DOSSIER("x.dossier_id")}`, pk: "x.extra_charge_simulation_id", number: "d.ref", party: "c.name", owners: ["MOD-28"] },
   reconciliation:    { from: "reconciliation x LEFT JOIN treasury_account t ON t.treasury_account_id = x.treasury_account_id", pk: "x.reconciliation_id", number: "x.doc_number", party: "t.label", entity: "x.entity_id", owners: ["MOD-09"] },
   cash_count:        { from: "cash_count x LEFT JOIN treasury_account t ON t.treasury_account_id = x.treasury_account_id", pk: "x.cash_count_id", number: "to_char(x.counted_on, 'DD/MM/YYYY')", party: "t.label", entity: "x.entity_id", owners: ["MOD-09"] },
   reconciliation_statement: {
@@ -631,6 +633,8 @@ const RECORD_URLS = {
   delivery_note: (r) => `/operations/delivery-notes/${enc(r.ref_id)}`,
   transit_order: (r) => `/operations/transit-orders/${enc(r.ref_id)}`,
   dossier: (r) => `/operations/files/${enc(r.ref_id)}`,
+  extra_charges: (r) => `/operations/files/${enc(r.ref_id)}?tab=extra-charges`,
+  extra_charge_simulation: () => "/sales/extra-charge-simulation",
   hr_contract: (r) => `/hr/contracts/${enc(r.ref_id)}`,
   employment_contract: (r) => `/hr/contracts/${enc(r.ref_id)}`,
   applicant: (r) => `/hr/candidates/${enc(r.ref_id)}`,

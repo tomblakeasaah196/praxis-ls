@@ -15,20 +15,9 @@ import { Field } from "@/components/ui/modal";
 import { Pill } from "@/components/ui/pill";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { cn } from "@/lib/cn";
-import type { Charge, Doubt, Estimate, TryDraft } from "@/lib/extra-charges";
+import { boxProblem, chargeLabel, triesWrong, type Charge, type ChargeRow, type Doubt, type Estimate, type TryDraft } from "@/lib/extra-charges";
 import { dateFmt, money, num, percentFmt } from "@/lib/format";
-import { localName, tn, tr, trc, tv } from "@/lib/i18n";
-
-/** The charges, in the words of the trade. Translated where they are drawn. */
-const CHARGE_LABEL: Record<Charge, string> = {
-  DEMURRAGE: "Demurrage",
-  STORAGE: "Storage",
-  YARD: "Yard Occupancy",
-  PLUGGING: "Reefer Plugging",
-  DETENTION: "Detention",
-};
-/** "Storage" is also a word for disk space here, so this one says which it means. */
-const chargeLabel = (code: Charge) => (code === "STORAGE" ? trc("Storage", "port") : tr(CHARGE_LABEL[code]));
+import { localName, tn, tr, tv } from "@/lib/i18n";
 
 const ABOUT: Record<Charge, string> = {
   DEMURRAGE: "Billed by the shipping line for each day the container stays in the port after its free days.",
@@ -43,7 +32,9 @@ const WHY: Record<Doubt, string> = {
   PORT_RATES: "The port's own rates are not confirmed.",
   ARRIVAL_DATE: "Some containers have no unloading date, so the ship's arrival is used.",
   EXIT_DATE: "Some empty containers came back with no day out of the port, so the day they came back is used.",
+  STAGE_EXIT_DATE: "No container has its own day out of the port, so the day given on the empty container's stage is used for all of them.",
   DESTINATION: "The destination was not recognised.",
+  NO_DESTINATION: "No place of delivery was given, so the port's own area is used.",
   CONTAINER_SIZE: "A container type does not say its size, so 40' is used.",
 };
 
@@ -95,7 +86,7 @@ export function ExtraChargeEstimate({
   onTries: (next: TryDraft) => void;
   /** On a file it is a date the file keeps, with a name of its own. */
   leaveLabel?: string;
-  /** A new answer is on its way: the figures shown are the ones before it. */
+  /** The figures shown are the ones before what is being typed: a new answer is on its way, or a box is wrong. */
   busy?: boolean;
 }) {
   const [open, setOpen] = React.useState<"storage" | "boxes" | null>(null);
@@ -118,7 +109,7 @@ export function ExtraChargeEstimate({
         <Headline label={tr("Each Extra Day")} value={money(result.today.per_day, cur)} note={tr("Before VAT")} />
       </div>
 
-      <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-3">
+      <div className={cn("grid grid-cols-2 gap-3 sm:grid-cols-3", triesWrong(tries) ? "items-start" : "items-end")}>
         <div className="col-span-2 sm:col-span-1">
           <Field label={leaveLabel}>
             <DateField value={tries.leave_on} onChange={set("leave_on")} />
@@ -128,6 +119,7 @@ export function ExtraChargeEstimate({
           label={tr("Empty Back After (Days)")}
           about={tr("How many days after leaving the port the empty container is returned. Detention is counted from it.")}
           aboutLabel={tr("About the empty container")}
+          error={boxProblem(tries.return_days, "days")}
         >
           <Input inputMode="numeric" className="num" value={tries.return_days} onChange={(e) => set("return_days")(e.target.value)} />
         </Field>
@@ -135,6 +127,7 @@ export function ExtraChargeEstimate({
           label={tr("Try a Discount (%)")}
           about={tr("On what the shipping line bills: demurrage and detention. It is only a try and nothing is saved.")}
           aboutLabel={tr("About the discount")}
+          error={boxProblem(tries.discount_percent, "percent")}
         >
           <Input inputMode="decimal" className="num" value={tries.discount_percent} onChange={(e) => set("discount_percent")(e.target.value)} />
         </Field>
@@ -175,7 +168,7 @@ export function ExtraChargeEstimate({
                       <InfoHint label={tv("About {{charge}}", { charge: chargeLabel(c.code) })}>{tr(ABOUT[c.code])}</InfoHint>
                     </span>
                   </TD>
-                  <TD className="num text-right">{c.days === null ? (c.amount > 0 ? tr("Once") : num(0)) : num(c.days)}</TD>
+                  <TD className="num whitespace-nowrap text-right">{daysBilled(c)}</TD>
                   <TD className="num hidden text-right text-muted-foreground sm:table-cell">
                     {c.starts_on ? dateFmt(c.starts_on) : c.code === "DETENTION" ? tr("After it leaves") : ""}
                   </TD>
@@ -246,6 +239,11 @@ export function ExtraChargeEstimate({
       )}
     </div>
   );
+}
+
+function daysBilled({ days, least_days: least, amount }: ChargeRow) {
+  if (days === null) return amount > 0 ? tr("Once") : num(0);
+  return least === undefined ? num(days) : tv("{{start}} to {{end}}", { start: num(least), end: num(days) });
 }
 
 function Sum({ label, value, strong }: { label: string; value: string; strong?: boolean }) {

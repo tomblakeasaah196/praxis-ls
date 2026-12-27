@@ -30,12 +30,14 @@ const LINE_CHARGES = Object.freeze(["DEMURRAGE", "DETENTION"]);
 
 const PRICE = "Enter a price, 0 or more.";
 const DAYS = "Enter a number of days, from 0 to 365.";
+const PERCENT = "Enter a percentage, from 0 to 100.";
 const DATE = "Enter a date.";
 
 const id = z.string().guid();
 const date = z.string(DATE).regex(/^\d{4}-\d{2}-\d{2}$/, DATE);
 const price = z.number(PRICE).nonnegative(PRICE).max(999999999, "This price is too high.");
 const days = z.number(DAYS).int(DAYS).min(0, DAYS).max(365, DAYS);
+const percent = z.number(PERCENT).min(0, PERCENT).max(100, PERCENT);
 const currency = z.string().trim().length(3).transform((s) => s.toUpperCase());
 const code = z.string().trim().min(1).max(40);
 
@@ -78,7 +80,7 @@ const portBody = z
         .max(12),
       /** Who gets what part of the storage. Always 100 % together. */
       shares: z
-        .array(z.object({ name: z.string().trim().min(1, "Enter a name.").max(60), percent: z.number().min(0).max(100) }))
+        .array(z.object({ name: z.string().trim().min(1, "Enter a name.").max(60), percent }))
         .min(1)
         .max(6),
       /** The destinations billed at the transit price. */
@@ -133,7 +135,7 @@ const box = z.object({
 const tries = {
   leave_on: date.nullable().optional(),
   return_days: days.nullable().optional(),
-  discount_percent: z.number().min(0, "Enter a percentage, from 0 to 100.").max(100, "Enter a percentage, from 0 to 100.").nullable().optional(),
+  discount_percent: percent.nullable().optional(),
 };
 
 /**
@@ -169,6 +171,19 @@ const compute = z.object({
   ...tries,
 });
 
+/* ── Writing the charges on a paper ───────────────────────────────────────── */
+
+/** On the file's costing. The reason is asked when an approved one takes a new version. */
+const updateCosting = z.object({ reason: z.string().trim().max(500, "Keep it under 500 characters.").nullable().optional() });
+const updateCostingById = updateCosting.extend({ dossier_id: id });
+
+/** On a quotation: the draft named, or a new one. */
+const quoteFile = z.object({ quotation_id: id.nullable().optional() });
+/** The assistant adds to a draft somebody named; it does not open one. */
+const quoteFileById = z.object({ dossier_id: id, quotation_id: id });
+/** The same before there is a file, from the figures of the simulator. */
+const quote = quoteFile.extend({ client_id: id.nullable().optional(), question: compute });
+
 /** Which file, and which saved simulation: the ids in an address. */
 const ofFile = z.object({ dossierId: id });
 const ofSimulation = z.object({ id });
@@ -187,5 +202,10 @@ exports.tryOnFile = tryOnFile;
 exports.saveOnFile = saveOnFile;
 exports.saveOnFileById = saveOnFileById;
 exports.compute = compute;
+exports.updateCosting = updateCosting;
+exports.updateCostingById = updateCostingById;
+exports.quoteFile = quoteFile;
+exports.quoteFileById = quoteFileById;
+exports.quote = quote;
 exports.ofFile = ofFile;
 exports.ofSimulation = ofSimulation;
