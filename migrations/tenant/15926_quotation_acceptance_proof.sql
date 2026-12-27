@@ -17,6 +17,10 @@
 --   acceptance_email         which email it was: subject, sender and day. Mail
 --                            lives in the LIVE schema, so it is no foreign key.
 --
+-- No CHECK and no foreign key on this older table: 13791 would copy them and stop
+-- a new company from being set up. The app allows only the three ways, and checks
+-- that the proof exists, before it writes them.
+--
 -- ── DATA ───────────────────────────────────────────────────────────────────
 -- Columns are added, empty. No quotation is changed. Rerunnable.
 --
@@ -30,9 +34,8 @@
 -- ============================================================================
 
 ALTER TABLE quotation
-  ADD COLUMN IF NOT EXISTS acceptance_how text
-    CHECK (acceptance_how IN ('EMAIL', 'SIGNED_COPY', 'PURCHASE_ORDER')),
-  ADD COLUMN IF NOT EXISTS acceptance_document_id uuid REFERENCES document_vault(doc_id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS acceptance_how text,
+  ADD COLUMN IF NOT EXISTS acceptance_document_id uuid,
   ADD COLUMN IF NOT EXISTS acceptance_order_number text,
   ADD COLUMN IF NOT EXISTS acceptance_email jsonb;
 

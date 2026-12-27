@@ -49,7 +49,7 @@ async function contact(client, q) {
     `SELECT ARRAY[
               (SELECT owner_user_id FROM quote_request WHERE quote_request_id = $1),
               (SELECT owner_user_id FROM lead WHERE lead_id = COALESCE($2::uuid, (SELECT lead_id FROM quote_request WHERE quote_request_id = $1))),
-              (SELECT owner_ops_id FROM dossier WHERE dossier_id = COALESCE($3::uuid, (SELECT dossier_id FROM costing WHERE costing_id = $4)))
+              (SELECT owner_ops_id FROM dossier_visible WHERE dossier_id = COALESCE($3::uuid, (SELECT dossier_id FROM costing WHERE costing_id = $4)))
             ]::uuid[] AS people,
             ce.name AS company_name, COALESCE(desk.email, ce.email) AS company_email, COALESCE(desk.phone, ce.phone) AS company_phone,
             desk.name AS desk_name
