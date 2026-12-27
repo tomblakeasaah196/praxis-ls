@@ -5,6 +5,7 @@
 -- ── DEPENDENCIES ───────────────────────────────────────────────────────────
 -- 0660   service_type_field, dossier.place_receipt
 -- 0678   the same question on the door-to-door forms
+-- 15867  the short form of a service nobody gave one
 --
 -- ── WHY ────────────────────────────────────────────────────────────────────
 -- A client buying EXW says where the goods are collected. The request keeps it
@@ -22,12 +23,18 @@
 -- A company that asks it under a name of its own, or that retired it, keeps
 -- what it chose. Seed 9092 does the same for a new company.
 --
+-- A service created later takes its few facts from give_short_service_form
+-- (15867), whose lists do not name the question: they do now, for the sea, the
+-- air and the rail. 15867 has run already, so its function is replaced here.
+--
 -- Running it again adds nothing.
 --
 -- DOWN
 -- The places stay in dossier.place_receipt whatever happens to the question.
 -- DELETE FROM service_type_field WHERE is_system AND key = 'place_receipt' AND NOT is_required
 --    AND help_text_en LIKE 'Where the goods are collected before the departure.%';
+--
+-- For the function, run the one of 15867 again.
 --
 -- ── VERIFY ─────────────────────────────────────────────────────────────────
 -- 0 rows:
@@ -54,3 +61,20 @@ SELECT
           WHERE x.service_type_field_set_id = a.service_type_field_set_id
             AND (x.key = 'place_receipt' OR x.column_name = 'place_receipt'))
 ON CONFLICT (service_type_field_set_id, key) DO NOTHING;
+
+DO $$
+DECLARE
+  v_was text := pg_get_functiondef('give_short_service_form(uuid)'::regprocedure);
+  v_now text := v_was;
+BEGIN
+  v_now := replace(v_now, 'voyage_no pol pod', 'voyage_no place_receipt pol pod');
+  v_now := replace(v_now, 'flight_no origin_airport', 'flight_no place_receipt origin_airport');
+  v_now := replace(v_now, 'wagon_nos pol pod', 'wagon_nos place_receipt pol pod');
+  IF v_now NOT LIKE '%voyage_no place_receipt pol%' OR v_now NOT LIKE '%flight_no place_receipt origin_airport%'
+     OR v_now NOT LIKE '%wagon_nos place_receipt pol%' THEN
+    RAISE EXCEPTION '[15937] give_short_service_form is not the function of 15867';
+  END IF;
+  IF v_now <> v_was THEN
+    EXECUTE v_now;
+  END IF;
+END $$;
