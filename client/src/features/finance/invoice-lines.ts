@@ -65,9 +65,26 @@ export const asksReason = (l: InvoiceLine, vat: InvoiceVat) => asksVatReason({ .
 export const vatToSave = (l: InvoiceLine): Pick<fin.InvoiceLineInput, "tax_code_id" | "vat_reason"> =>
   l.tax_code_id === undefined ? {} : { tax_code_id: l.tax_code_id, vat_reason: l.vat_reason?.trim() ?? "" };
 
-/** What the file paid for the charges its client pays back. */
+/** What the file paid for the charges its client pays back. Read again each time the window opens: a cost is recorded any minute. */
 export function useRealCosts(dossierId: string, invoiceId: string | null = null): fin.RealCost[] {
-  return useResource(() => (dossierId ? fin.listRealCosts(dossierId, invoiceId) : Promise.resolve([])), [dossierId, invoiceId]).data ?? [];
+  return useResource(() => (dossierId ? fin.listRealCosts(dossierId, invoiceId) : Promise.resolve([])), [dossierId, invoiceId], { fresh: true }).data ?? [];
+}
+
+/** What the file's other invoices bill already (E2E-117). Read again each time the window opens, for the same reason. */
+export function useAlreadyBilled(dossierId: string, invoiceId: string | null = null): fin.AlreadyBilled[] {
+  return useResource(() => (dossierId ? fin.listAlreadyBilled(dossierId, invoiceId) : Promise.resolve([])), [dossierId, invoiceId], { fresh: true }).data ?? [];
+}
+
+/**
+ * The lines of one charge, for what is said once under the last of them: how
+ * many they are and what they come to. Null on every other line, and on one
+ * that names no charge.
+ */
+export function chargeEndingAt(lines: InvoiceLine[], at: number, decimals: number): { count: number; amount: number } | null {
+  const id = lines[at].dictionary_item_id;
+  if (!id || lines.slice(at + 1).some((l) => l.dictionary_item_id === id)) return null;
+  const same = lines.filter((l) => l.dictionary_item_id === id);
+  return { count: same.length, amount: rounding.sumOf(same.map((l) => amountOf(l, decimals)), decimals) };
 }
 
 /** The line at what is left to bill of that cost: its quantity kept when a price for one comes to it, else as one amount. */

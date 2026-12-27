@@ -21,6 +21,8 @@ const schemas = {
   transition: z.object({ to: z.enum(["SENT", "REJECTED", "EXPIRED"]), entity_id: z.string().guid().optional().nullable() }),
   // Record Acceptance (lean revamp §3.4): optionally who at the client said yes.
   accept: shared.recordAcceptance,
+  // Its proof, when that is a file: which of the two it is rides with it.
+  acceptanceFile: z.object({ how: z.enum(["SIGNED_COPY", "PURCHASE_ORDER"]) }),
   // ACCEPTED → invoice draft takes nothing from the body: the lines are the
   // quotation's own. Strict, so a stray key is refused rather than ignored.
   convert: z.object({}).strict(),
@@ -37,7 +39,7 @@ const schemas = {
   // AI-facing: quotation_id in the payload (REST uses the URL). Maps to a
   // list_quotations picker in the copilot form.
   aiTransition: z.object({ quotation_id: z.string().guid(), to: z.enum(["SENT", "REJECTED", "EXPIRED"]), entity_id: z.string().guid().optional().nullable() }),
-  aiAccept: shared.recordAcceptance.extend({ quotation_id: z.string().guid() }),
+  aiAccept: shared.aiRecordAcceptance,
   aiConvert: z.object({ quotation_id: z.string().guid() }),
   // The assistant writes to one address from the company's own: it chooses neither a mailbox nor a conversation.
   aiSend: shared.send.omit({ bcc: true, from_connection_id: true, conversation_id: true }).extend({ quotation_id: z.string().guid() }),
@@ -82,7 +84,7 @@ const renderQuery = (req, _res, next) => {
   return next();
 };
 module.exports = {
-  create: mw("create"), update: mw("update"), unsavedPreview: mw("unsavedPreview"), transition: mw("transition"), accept: mw("accept"), convert: mw("convert"), fromCosting: mw("fromCosting"),
+  create: mw("create"), update: mw("update"), unsavedPreview: mw("unsavedPreview"), transition: mw("transition"), accept: mw("accept"), acceptanceFile: mw("acceptanceFile"), convert: mw("convert"), fromCosting: mw("fromCosting"),
   send: mw("send"), decline: mw("decline"), share: mw("share"), revise: mw("revise"), revoke: mw("revoke"), draftSections: mw("draftSections"),
   template: mw("template"), templatePatch: mw("templatePatch"), settings: mw("settings"), approval: mw("approval"), submitForApproval: mw("submitForApproval"), costingParam, renderQuery, marginsQuery, schemas,
 };

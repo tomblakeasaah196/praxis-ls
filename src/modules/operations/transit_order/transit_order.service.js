@@ -62,6 +62,7 @@ const rules = require("./transit_order.rules");
 // drift the first time a column was added.
 const prefillShared = require("../_shared/dossier-prefill");
 const customsRegimes = require("../_shared/customs-regimes");
+const answer = require("../_shared/paper-answer");
 const { paperApproval } = require("../_shared/paper-approval");
 const { paperCorrection } = require("../_shared/paper-correct");
 const { paperSignature } = require("../_shared/paper-signature");
@@ -689,18 +690,12 @@ async function clientSigned(client, { id, requestId }) {
   });
 }
 
-/** The client's answer, to whoever asked for it. Their open page reads itself again. */
+/** The client's answer, to whoever asked for it. */
 async function tellAsked(client, { order, requestId, ...said }) {
-  const { notify } = require("../../notification/notification.service");
-  const people = await repo.askedBy(client, { id: order.transit_order_id, requestId });
-  for (const userId of people) {
-    await notify(client, {
-      userId, ...said, entityRef: ref(order.transit_order_id), url: `/operations/transit-orders/${order.transit_order_id}`,
-      dedupeKey: `${said.eventTypeKey}:${requestId}:${userId}`,
-      ctx: { env: client && client[Symbol.for("praxis.conn.env")] === "sandbox" ? "sandbox" : "live" },
-    });
-  }
-  return { told: people.length };
+  return answer.tell(client, {
+    people: await repo.askedBy(client, { id: order.transit_order_id, requestId }), requestId, ...said,
+    entityRef: ref(order.transit_order_id), url: `/operations/transit-orders/${order.transit_order_id}`,
+  });
 }
 
 /** SIGNED → LODGED, carrying the declaration reference the chain reports on. */

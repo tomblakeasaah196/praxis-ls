@@ -164,7 +164,9 @@ async function addAdvanceApplied(client, advanceId, amount) {
  * ACCEPTED **or** CONVERTED: `accept({convert:true})` moves a quotation
  * straight on to CONVERTED (quotation.service.js), so restricting this to
  * ACCEPTED would make the guard blind on exactly the path that is supposed to
- * be the correct one. Most recent wins — a re-quote supersedes.
+ * be the correct one. The last one the client accepted wins — a re-quote
+ * supersedes. Not the last one touched: making an invoice from the older of two
+ * updates it, and it would have answered for the newer one's invoices.
  */
 async function acceptedQuotationFor(client, { dossierId = null, quotationId = null }) {
   if (!dossierId && !quotationId) return null;
@@ -172,7 +174,7 @@ async function acceptedQuotationFor(client, { dossierId = null, quotationId = nu
     `SELECT quotation_id, doc_number, status, currency, fx_rate, total_ht, total_ttc, payment_terms_days
        FROM quotation
       WHERE (quotation_id = $2 OR dossier_id = $1) AND status IN ('ACCEPTED','CONVERTED')
-      ORDER BY (quotation_id = $2) DESC NULLS LAST, updated_at DESC, created_at DESC
+      ORDER BY (quotation_id = $2) DESC NULLS LAST, answered_at DESC NULLS LAST, updated_at DESC, created_at DESC
       LIMIT 1`,
     [dossierId, quotationId],
   );
@@ -227,8 +229,64 @@ async function realCosts(client, { dossierId, itemIds = null, invoiceId = null }
   return rows;
 }
 
+/**
+ * The other invoices that bill the same offer, with their lines (E2E-117): the
+ * file's own and those made from the same quotation, one still in draft
+ * included, oldest first; then the credit notes posted against them, each
+ * naming in `bills` the invoice it corrects.
+ *
+ * Left out, because they answer to somebody else:
+ *   - one that bills another accepted quotation of the file: the one it was
+ *     made from, else the last one accepted before it was written;
+ *   - one written after the invoice named here and saved with a reason: whoever
+ *     wrote it was shown this one, and said why.
+ */
+async function otherInvoices(client, { dossierId = null, quotationId = null, invoiceId = null }) {
+  if (!dossierId && !quotationId) return [];
+  const { rows } = await client.query(
+    `SELECT i.invoice_id, b.invoice_id AS bills, i.type = 'CREDIT_NOTE' AS credit, i.doc_number, i.status, ${invoiceDateSql("i")} AS day,
+            il.dictionary_item_id, il.container_type_ref_id, il.label, il.qty, il.unit_price, il.supplier_vat_amount, il.is_disbursement, il.line_ht
+       FROM invoice i
+       JOIN invoice b ON b.invoice_id = COALESCE(i.reverses_invoice_id, i.invoice_id)
+       JOIN invoice_line il ON il.invoice_id = i.invoice_id
+       LEFT JOIN invoice mine ON mine.invoice_id = $3
+      WHERE (b.dossier_id = $1 OR b.quotation_id = $2)
+        AND b.invoice_id IS DISTINCT FROM $3
+        AND b.status NOT IN ('CANCELLED', 'REVERSED')
+        AND (i.type = 'FINAL' OR (i.type = 'CREDIT_NOTE' AND i.status IN ${POSTED_SQL}))
+        AND (mine.invoice_id IS NULL OR b.created_at <= mine.created_at OR b.pricing_override_reason IS NULL)
+        AND ($2::uuid IS NULL OR $2 = COALESCE(b.quotation_id, (
+              SELECT q.quotation_id FROM quotation q
+               WHERE q.dossier_id = b.dossier_id AND q.status IN ('ACCEPTED', 'CONVERTED') AND q.answered_at <= b.created_at
+               ORDER BY q.answered_at DESC LIMIT 1), $2))
+      ORDER BY (i.type = 'CREDIT_NOTE'), i.created_at, i.invoice_id, il.line_no`,
+    [dossierId, quotationId, invoiceId],
+  );
+  const papers = new Map();
+  for (const { invoice_id: id, bills, credit, doc_number: number, status, day, ...line } of rows) {
+    if (!papers.has(id)) papers.set(id, { invoice_id: id, bills, credit, doc_number: number, status, day, lines: [] });
+    papers.get(id).lines.push(line);
+  }
+  return [...papers.values()];
+}
+
+/**
+ * Whether the reason an invoice was last saved with came from somebody who does
+ * not approve invoices (E2E-117). The trail keeps who wrote it; the invoice
+ * keeps the words.
+ */
+async function explainedByEditor(client, invoiceId) {
+  const { rows } = await client.query(
+    `SELECT after_json ->> 'approver' = 'false' AS by_editor FROM immutable_ledger
+      WHERE entity_ref = 'invoice:' || $1 AND action = 'final_invoice.pricing_override'
+      ORDER BY ledger_id DESC LIMIT 1`,
+    [invoiceId],
+  );
+  return rows.length > 0 && rows[0].by_editor === true;
+}
+
 module.exports = {
-  insertInvoice, getInvoice, updateInvoice, deleteLines, insertLine, listLines, realCosts,
+  insertInvoice, getInvoice, updateInvoice, deleteLines, insertLine, listLines, realCosts, otherInvoices,
   listInvoices, openAdvances, addAdvanceApplied, needsOperationsFile, paymentDays,
-  acceptedQuotationFor, quotationFile, quotationLinesFor, clientTaxNumber,
+  acceptedQuotationFor, quotationFile, quotationLinesFor, clientTaxNumber, explainedByEditor,
 };

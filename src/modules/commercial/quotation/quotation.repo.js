@@ -514,6 +514,26 @@ async function attachAccepted(client, { quoteRequestId, dossierId }) {
   return rows.map((r) => r.quotation_id);
 }
 
+/** The document an acceptance names, while it is there to be read. */
+async function proofDocument(client, docId) {
+  if (!docId) return null;
+  const { rows } = await client.query(
+    "SELECT doc_id, doc_type, entity_ref FROM document_vault WHERE doc_id = $1 AND trashed_at IS NULL AND status <> 'ARCHIVED'",
+    [docId],
+  );
+  return rows[0] || null;
+}
+
+/** The proof of these quotations joins the documents of their operations file. One filed on another stays there. */
+const proofsToFile = (client, quotationIds) =>
+  client.query(
+    `UPDATE document_vault v SET dossier_id = q.dossier_id
+       FROM quotation q
+      WHERE q.quotation_id = ANY($1::uuid[]) AND q.acceptance_document_id = v.doc_id
+        AND q.dossier_id IS NOT NULL AND v.dossier_id IS NULL`,
+    [quotationIds],
+  );
+
 /** The client's own company row (one per client since 14512), for a quotation typed for a client. */
 async function leadOfClient(client, clientId) {
   if (!clientId) return null;
@@ -567,6 +587,6 @@ module.exports = {
   insert, get, insertLine, updateLine, headingRegistry, deleteLines, listLines, update, list, figureTotals, marginRows, signingNames, requestOfCosting, clientName, clientParty, defaultEntityId,
   quoteRequestForOpportunity, quoteRequestHead, partyLanguage, openQuoteRequests, openQuoteRequest, costingHead, costingToQuote, costingLinesToQuote,
   listSections, upsertSection, byShareHash, insertView, listViews, stampFirstView, stampFirstDownload,
-  openRevisionOf, chainVersion, sentPastValidity, leadHead, leadOfClient, withoutClient, fileOfRequest, attachAccepted,
+  openRevisionOf, chainVersion, sentPastValidity, leadHead, leadOfClient, withoutClient, fileOfRequest, attachAccepted, proofDocument, proofsToFile,
   listTemplates, getTemplate, insertTemplate, updateTemplate, clearDefaultTemplate, templateFor,
 };

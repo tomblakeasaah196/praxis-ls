@@ -125,12 +125,13 @@ export function CostingGatePanel({
   }
 
   const c = gate.costing;
-  const ref = c.doc_number || c.costing_id.slice(0, 8);
+  /** The words, then the costing's number once it has one. */
+  const named = (words: string) => [words, c.doc_number].filter(Boolean).join(" · ");
 
   /* ── 2. Approved: nothing to do ─────────────────────────────────────── */
   if (gate.can_fund) {
     return (
-      <Callout tone="ok" title={`${tr("Budget approved")} · ${ref}`}>
+      <Callout tone="ok" title={named(tr("Budget approved"))}>
         {c.total_ttc !== null
           ? tv("This file's costing is approved for {{amount}}. Its lines load into the worksheet.", { amount: money(c.total_ttc, c.currency || "XAF") })
           : tr("Its lines load into the worksheet.")}
@@ -142,7 +143,7 @@ export function CostingGatePanel({
   if (self) {
     const holder = gate.awaiting?.name || roleName(gate.awaiting?.role_name) || null;
     return (
-      <Callout tone="warn" title={`${tr("The costing is not approved yet")} · ${ref}`}>
+      <Callout tone="warn" title={named(tr("The costing is not approved yet"))}>
         {c.status === "DRAFT"
           ? tr("It has to be validated and approved before this request can be funded. Ask whoever prepares it to submit it.")
           : holder
@@ -157,7 +158,7 @@ export function CostingGatePanel({
     return (
       <Callout
         tone="warn"
-        title={`${tr("The costing is still a draft")} · ${ref}`}
+        title={named(tr("The costing is still a draft"))}
       >
         <p className="mb-2">
           {tr(
@@ -188,7 +189,7 @@ export function CostingGatePanel({
     roleName(gate.awaiting?.role_name) ||
     (gate.stage === "VALIDATION" ? tr("the validator") : tr("the approver"));
   return (
-    <Callout tone="warn" title={`${tv("Waiting on {{who}}", { who })} · ${ref}`}>
+    <Callout tone="warn" title={named(tv("Waiting on {{who}}", { who }))}>
       <p className="mb-2">
         {gate.stage === "VALIDATION"
           ? tr("The costing has been submitted and is waiting to be validated.")

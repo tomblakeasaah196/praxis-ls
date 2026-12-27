@@ -55,6 +55,9 @@ const { emitEvent, audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
 
+/** The papers that print what the client noted as they signed (DEL-05). */
+const TAKES_COMMENTS = new Set(["DELIVERY_NOTE"]);
+
 /**
  * One answer for every way a link can fail to resolve.
  *
@@ -290,6 +293,8 @@ async function resolve(client, { token, lang = null, markViewed = true, env = "l
       party_kind: party.party_kind,
     },
     as_requested: asRequested,
+    // A paper with a space for their comments: the page has one too.
+    takes_comments: TAKES_COMMENTS.has(request.doc_type),
     menu,
     // They chose to sign on paper, and that copy is not back: the page says so.
     paper: state === "OPEN" && Boolean(await wetRepo.openJobForParty(client, party.party_id)),
@@ -410,7 +415,7 @@ async function cleanUploadedMark(markImageB64, language) {
 async function complete(client, opts) {
   const {
     token, presetCode, signReason = null, markImageB64 = null, markSource = "DRAWN",
-    fullName = null, partyRole = null,
+    fullName = null, partyRole = null, comments = null,
     ip = null, userAgent = null, lang = "fr", sendEmail = null, origin = null,
   } = opts;
   const { party, request, only } = await resolveToken(client, token);
@@ -422,6 +427,11 @@ async function complete(client, opts) {
   // Everybody a request asks signs the page it was made over.
   const asked = await repo.requestPayload(client, request.request_id);
   const { payload, hash, version } = canonical.build(request.doc_type, liveDoc, asked ? request.payload_version : null, asked);
+
+  // Words a paper has nowhere to print are refused, not lost.
+  if (comments && !TAKES_COMMENTS.has(request.doc_type)) {
+    throw new AppError("COMMENTS_NOT_KEPT", "This document has no space for comments. Write to the sender instead.", 422);
+  }
 
   // The card must be one the sender allowed AND one the tenant still offers.
   const menu = await presets.resolveMenu(client, { docType: request.doc_type, language });
@@ -501,7 +511,7 @@ async function complete(client, opts) {
    * signature, and nothing let them try again.
    */
   const { settled, row } = await atomically(client, async () => {
-    const done = await repo.settleParty(client, party.party_id, "SIGNED");
+    const done = await repo.settleParty(client, party.party_id, "SIGNED", comments ? { signer_note: comments } : {});
     if (!done) throw new AppError("ALREADY_SETTLED", "This party has already responded.", 409);
     // They had asked for a copy to sign by hand: nobody waits for it any more.
     const copy = await wetRepo.openJobForParty(client, party.party_id);

@@ -131,6 +131,9 @@ const stageNote = z.object({
   show_to_client: z.boolean().optional(),
 }).strict();
 
+/** Whether the client may open the milestone's document from their portal (15971). */
+const documentShown = z.object({ show_to_client: z.boolean() }).strict();
+
 /** The days agreed with the shipping line; none takes them away. The day it left the
  *  port is only sent when a person had to say it. */
 const freeDays = z.object({
@@ -150,6 +153,7 @@ const publicDetails = z.object({
 const aiAdvance = advance.extend({ milestone_instance_id: z.string().guid() });
 const aiCommittedDate = committedDate.extend({ dossier_id: z.string().guid() });
 const aiStageDocument = stageDocument.extend({ milestone_instance_id: z.string().guid() });
+const aiDocumentShown = documentShown.extend({ milestone_instance_id: z.string().guid() });
 const aiStageNote = stageNote.extend({ milestone_instance_id: z.string().guid() });
 const aiFreeDays = freeDays.extend({ milestone_instance_id: z.string().guid() });
 const aiServiceStages = z.object({ service_type_id: z.string().guid(), stages: serviceStages.shape.stages }).strict();
@@ -158,7 +162,7 @@ const aiStage = z.object({ milestone_instance_id: z.string().guid() }).strict();
 const aiMoveStage = moveStage.extend({ milestone_instance_id: z.string().guid() });
 const aiEditStage = z.object({ ...editStage.shape, milestone_instance_id: z.string().guid() }).strict();
 const aiTakeStageOff = takeStageOff.extend({ milestone_instance_id: z.string().guid() });
-const schemas = { serviceStages, aiServiceStages, instantiate, applyToOpenFiles, advance, aiAdvance, stageDocument, aiStageDocument, reopen, stageNote, aiStageNote, freeDays, aiFreeDays, addStage, aiAddStage, moveStage, aiMoveStage, editStage, aiEditStage, takeStageOff, aiTakeStageOff, aiStage, recalculate, committedDate, aiCommittedDate, saveAssumptions, publicDetails };
+const schemas = { serviceStages, aiServiceStages, instantiate, applyToOpenFiles, advance, aiAdvance, stageDocument, aiStageDocument, documentShown, aiDocumentShown, reopen, stageNote, aiStageNote, freeDays, aiFreeDays, addStage, aiAddStage, moveStage, aiMoveStage, editStage, aiEditStage, takeStageOff, aiTakeStageOff, aiStage, recalculate, committedDate, aiCommittedDate, saveAssumptions, publicDetails };
 const mw = (k) => (req, _res, next) => { const p = schemas[k].safeParse(req.body); if (!p.success) return next(new AppError("VALIDATION_ERROR", "Invalid body", 422, p.error.flatten().fieldErrors)); req.body = p.data; return next(); };
 /** What an edit asks for, by the column that holds it. An English name left empty is none. */
 const stageChanges = ({ label_fr: label, label_en: labelEn, weight, owner_tier, is_client_visible }) =>
@@ -175,6 +179,7 @@ module.exports = {
   reopen: mw("reopen"),
   addStage: mw("addStage"),
   stageNote: mw("stageNote"),
+  documentShown: mw("documentShown"),
   freeDays: mw("freeDays"),
   moveStage: mw("moveStage"),
   editStage: mw("editStage"),

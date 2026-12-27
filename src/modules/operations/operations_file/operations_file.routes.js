@@ -11,7 +11,7 @@ const controller = require("./operations_file.controller");
 const validator = require("./operations_file.validator");
 // `validateX` naming so scripts/check-write-route-validators.js can see it —
 // see the note in service_type.routes.js.
-const { replace: validateContainerLines } = require("../dossier_container/dossier_container.validator");
+const { replace: validateContainerLines, addNumber: validateContainerNumber } = require("../dossier_container/dossier_container.validator");
 const {
   replace: validateItinerary,
   addLeg: validateItineraryLeg,
@@ -43,6 +43,9 @@ router.get("/:id/360", requirePermission(MODULE, "view"), controller.overview);
 /** What is still open on the file, before it is completed or cancelled (15758).
  *  The money in it is cut to what the reader may see. */
 router.get("/:id/closing", requirePermission(MODULE, "view"), validator.closingQuery, controller.closing);
+/** The file's whole story as one PDF (OPS-3). It prints the team's notes on the
+ *  milestones and the client's questions, so it asks for the right to read those too. */
+router.get("/:id/report", requirePermission(MODULE, "view"), requirePermission("MOD-31", "view"), validator.reportQuery, controller.report);
 router.get("/:id/itinerary", requirePermission(MODULE, "view"), controller.itinerary);
 router.put("/:id/itinerary", requirePermission(MODULE, "edit"), validateItinerary, controller.replaceItinerary);
 /** One leg at a time, before or after the file's base route. The base itself is
@@ -62,6 +65,8 @@ router.get("/:id/shipment-details", requirePermission(MODULE, "view"), controlle
  *  patched row by row. */
 router.get("/:id/containers", requirePermission(MODULE, "view"), controller.containers);
 router.put("/:id/containers", requirePermission(MODULE, "edit"), validateContainerLines, controller.replaceContainers);
+// One more, by its number, from the delivery note that names it (DEL-06).
+router.post("/:id/containers", requirePermission(MODULE, "edit"), validateContainerNumber, controller.addContainerNumber);
 router.get("/:id/documents", requirePermission(MODULE, "view"), controller.documents);
 router.post("/", requirePermission(MODULE, "create"), validator.create, controller.create);
 /** The creation wizard. `POST /drafts` opens a DRAFT so documents can be

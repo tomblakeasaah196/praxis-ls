@@ -883,6 +883,8 @@ export declare namespace containerNumber {
 export declare namespace fileContainers {
   /** PUT /operations/:id/containers: the file's whole list. */
   const replace: z.ZodType<{ lines: unknown[] }, unknown>;
+  /** POST /operations/:id/containers: one more, by its number. */
+  const addNumber: z.ZodType<{ container_no: string; container_type_ref_id: string }, unknown>;
   /** What is wrong with the list as a whole, each with the box it belongs to. */
   function problems(
     lines: ReadonlyArray<{ qty?: number | string | null; units?: ReadonlyArray<{ container_no?: string | null }> | null }>,
@@ -962,6 +964,14 @@ export declare namespace extraCharge {
   const saveOnFileById: z.ZodType<FilePlan & { dossier_id: string }, unknown>;
   /** POST /extra-charge-simulations and /preview */
   const compute: z.ZodType<Question, unknown>;
+  /** POST /extra-charge-simulations/file/:dossierId/costing */
+  const updateCosting: z.ZodType<{ reason?: string | null }, unknown>;
+  const updateCostingById: z.ZodType<{ dossier_id: string; reason?: string | null }, unknown>;
+  /** POST /extra-charge-simulations/file/:dossierId/quotation */
+  const quoteFile: z.ZodType<{ quotation_id?: string | null }, unknown>;
+  const quoteFileById: z.ZodType<{ dossier_id: string; quotation_id: string }, unknown>;
+  /** POST /extra-charge-simulations/quotation */
+  const quote: z.ZodType<{ quotation_id?: string | null; client_id?: string | null; question: Question }, unknown>;
 }
 
 export declare namespace marks {
@@ -2345,7 +2355,10 @@ export declare namespace quotation {
   const send: z.ZodType<QuotationSendInput, unknown>;
   const revise: z.ZodTypeAny;
   const share: z.ZodType<{ expires_on?: string | null }, unknown>;
-  const recordAcceptance: z.ZodType<{ convert?: boolean; by_name?: string | null; by_email?: string | null }, unknown>;
+  /** How a client accepts away from the link, each with its proof. */
+  const ACCEPTANCE_WAYS: ReadonlyArray<QuotationAcceptanceWay>;
+  const recordAcceptance: z.ZodType<QuotationAcceptanceInput, unknown>;
+  const aiRecordAcceptance: z.ZodTypeAny;
   const linkAcceptStart: z.ZodType<{ full_name: string; role?: string | null }, unknown>;
   const linkAcceptComplete: z.ZodType<{ code: string; preset_code: "STAMP" | "DRAWN"; full_name: string; role?: string | null; mark_image_b64?: string | null }, unknown>;
   const linkAcceptConfirm: z.ZodType<{ full_name: string; role?: string | null }, unknown>;
@@ -2391,6 +2404,16 @@ export declare namespace quotation {
 /** `percent` is the margin on the price, to one decimal; null with no price. */
 export type QuotationMargin = { price: number; cost: number; margin: number; percent: number | null };
 
+export type QuotationAcceptanceWay = "EMAIL" | "SIGNED_COPY" | "PURCHASE_ORDER";
+export type QuotationAcceptanceInput = {
+  how: QuotationAcceptanceWay;
+  message_id?: string | null;
+  document_id?: string | null;
+  order_number?: string | null;
+  convert?: boolean;
+  by_name?: string | null;
+  by_email?: string | null;
+};
 export type QuotationFamilyMode = "LINES" | "TOTAL" | "PRICE";
 export type QuotationFamilyPriceRefusal = "DIFFERENT_VAT" | "ONLY_PASSED_ON" | "BELOW_PASSED_ON";
 export type QuotationPricedLine = { qty?: unknown; unit_price?: unknown; unit_cost?: unknown; supplier_vat_amount?: unknown; line_ht?: unknown; is_disbursement?: boolean };
@@ -2471,6 +2494,8 @@ export type StageAdvanceInput = {
   to: "IN_PROGRESS" | "DONE" | "BLOCKED" | "PENDING";
   evidence_vault_id?: string | null;
   evidence_missing_reason?: string | null;
+  /** The client may open this document from their portal. */
+  show_to_client?: boolean;
   cause_reason_code?: string;
   cause_note?: string;
   /** Completing: the milestone to start with it. */
@@ -2483,8 +2508,10 @@ export declare namespace fileClosing {
   function isReason(text: unknown): boolean;
   const transition: z.ZodType<FileTransitionInput, unknown>;
   const closing: z.ZodType<{ to: "COMPLETED" | "CANCELLED" }, unknown>;
+  /** Whom the report of a file is for, and the language of whoever downloads it. */
+  const report: z.ZodType<{ for: "us" | "client"; lang?: "en" | "fr" }, unknown>;
   const advance: z.ZodType<StageAdvanceInput, unknown>;
-  const stageDocument: z.ZodType<{ evidence_vault_id: string }, unknown>;
+  const stageDocument: z.ZodType<{ evidence_vault_id: string; show_to_client?: boolean }, unknown>;
   /** What can complete a milestone by itself. */
   const STAGE_EVENTS: ReadonlyArray<
     "transit_order.lodged" | "delivery_note.issued" | "delivery_note.delivered" | "invoice.issued" | "dossier.completed"

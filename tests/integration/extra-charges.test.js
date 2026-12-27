@@ -28,9 +28,10 @@ const documents = require("../../src/services/documents/document.service");
 const warnings = require("../../src/modules/commercial/extra_charge_simulation/extra_charge_simulation.warnings");
 const notifications = require("../../src/modules/notification/notification.service");
 const { nested } = require("./helpers/nested-transaction");
+const companyDay = require("./helpers/company-day");
 
 const entity = process.env.TEST_ENTITY_ID;
-const day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+const { day } = companyDay;
 
 let pool;
 let c;
@@ -56,8 +57,14 @@ d("extra charges on a sea import (15870)", () => {
     if (c) { await c.query("ROLLBACK"); c.release(); }
     if (pool) await pool.end();
   });
-  beforeEach(() => c.query("SAVEPOINT each"));
-  afterEach(() => c.query("ROLLBACK TO SAVEPOINT each"));
+  beforeEach(async () => {
+    await companyDay.read(c);
+    await c.query("SAVEPOINT each");
+  });
+  afterEach(async () => {
+    jest.useRealTimers();
+    await c.query("ROLLBACK TO SAVEPOINT each");
+  });
 
   const lineId = (part) => line[Object.keys(line).find((n) => n.toLowerCase().includes(part))];
   const portId = (part) => port[Object.keys(port).find((n) => n.toLowerCase().includes(part))];
@@ -77,6 +84,8 @@ d("extra charges on a sea import (15870)", () => {
     expect(borrowed.line).toMatchObject({ own: false, is_estimate: true });
     expect(borrowed.estimate).toContain("LINE_RATES");
     expect(borrowed.total).toBe(own.total);
+    // PIL publishes nothing either (15874).
+    expect(await service.estimate(c, ask({ rate_provider_id: lineId("pil") }))).toMatchObject({ line: { own: false, is_estimate: true }, total: own.total });
     // Only what the line bills is in doubt.
     const flagged = borrowed.charges.filter((x) => x.is_estimate).map((x) => x.code);
     expect(flagged).toContain("DEMURRAGE");
@@ -126,6 +135,17 @@ d("extra charges on a sea import (15870)", () => {
     expect(today.estimate).toContain("LINE_RATES");
     const then = await service.estimate(c, ask({ rate_provider_id: msc, arrived_on: day(31), leave_on: day(60) }));
     expect(then.line.own).toBe(true);
+  });
+
+  it.each(["12:00", "23:30"])("uses new rates from the first hour of their day, for a ship that is already here (%s UTC)", async (utc) => {
+    companyDay.clockAt(utc);
+    await companyDay.read(c);
+    const msc = lineId("msc");
+    const { body } = (await service.rates(c)).lines.find((l) => l.rate_provider_id === msc);
+    await service.saveLineRates(c, { rate_provider_id: msc, country: "CM", body, effective_from: day(1) });
+    expect((await service.estimate(c, ask({ rate_provider_id: msc }))).line.own).toBe(false);
+    await service.saveLineRates(c, { rate_provider_id: msc, country: "CM", body, effective_from: day(0) });
+    expect((await service.estimate(c, ask({ rate_provider_id: msc }))).line.own).toBe(true);
   });
 
   it("turns a line's own currency into the port's", async () => {
@@ -203,6 +223,30 @@ d("extra charges on a sea import (15870)", () => {
       expect(result.estimate).toContain("EXIT_DATE");
       expect(result.per_day).toBe(0);
       expect(result.total).toBe(0);
+    });
+
+    it("takes the day typed on the empty container's stage for all, until one container says its own", async () => {
+      const id = await openFile();
+      await addBoxes(id, 3, [{ no: "MSKU1234565", discharged: day(-30) }]);
+      const typed = async (leftOn) => {
+        await c.query("DELETE FROM milestone_instance WHERE dossier_id = $1", [id]);
+        await c.query("INSERT INTO milestone_instance (dossier_id, stage_seq, code, label, free_from) VALUES ($1, 1, 'EMPTY_CONTAINER_RETURN', 'Empty back', $2)", [id, leftOn]);
+        return (await service.estimateFile(c, id)).result;
+      };
+      const left = await typed(day(-22));
+      expect(left.boxes_in_port).toBe(0);
+      expect(left.estimate).toContain("STAGE_EXIT_DATE");
+      // A day still to come, or before the ship, says nothing about where they are.
+      for (const wrong of [day(3), day(-40)]) {
+        const still = await typed(wrong);
+        expect(still.boxes_in_port).toBe(3);
+        expect(still.estimate).not.toContain("STAGE_EXIT_DATE");
+      }
+      await typed(day(-22));
+      await c.query("UPDATE dossier_container_unit SET out_of_port_on = $2 WHERE dossier_id = $1", [id, day(-20)]);
+      const own = (await service.estimateFile(c, id)).result;
+      expect(own.boxes_in_port).toBe(2);
+      expect(own.estimate).not.toContain("STAGE_EXIT_DATE");
     });
 
     it("leaves a day still to come out of what is due today", async () => {
@@ -461,7 +505,10 @@ d("extra charges on a sea import (15870)", () => {
         expect((await unit("MSKU7654321")).out_of_port_on).toBe(day(-20));
       });
 
-      it("does it when it is issued, on its own date or today, and undoes it when it is cancelled", async () => {
+      // At 23:30 UTC the company is already on the next day, and so is its note.
+      it.each(["12:00", "23:30"])("does it when it is issued, on its own date or today, and undoes it when it is cancelled (%s UTC)", async (utc) => {
+        companyDay.clockAt(utc);
+        await companyDay.read(c);
         // The PDF has suites of its own.
         const pdf = jest.spyOn(documents, "capture").mockResolvedValue(null);
         const tx = nested(c); // issuing opens its own transaction
@@ -516,6 +563,21 @@ d("extra charges on a sea import (15870)", () => {
         await c.query("UPDATE delivery_note SET status = 'CANCELLED' WHERE delivery_note_id = $1", [n]);
         expect((await service.estimateFile(c, id)).result.boxes_in_port).toBe(5);
       });
+    });
+
+    it("says whether no destination was given, or one it does not recognise", async () => {
+      const id = await openFile();
+      await addBoxes(id, 1);
+      const why = async (place) => {
+        await c.query("UPDATE dossier SET place_delivery = $2 WHERE dossier_id = $1", [id, place]);
+        return (await service.estimateFile(c, id)).result.estimate;
+      };
+      const nothing = await why(null);
+      expect(nothing).toContain("NO_DESTINATION");
+      expect(nothing).not.toContain("DESTINATION");
+      const unknown = await why("Warehouse 12");
+      expect(unknown).toContain("DESTINATION");
+      expect(unknown).not.toContain("NO_DESTINATION");
     });
 
     it("reads the destination and the Free Time agreed", async () => {

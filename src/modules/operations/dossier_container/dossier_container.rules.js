@@ -128,4 +128,27 @@ function againstTheNotes(paired, notes) {
   return null;
 }
 
-module.exports = { pairUp, againstTheNotes, withNotes, numberOf };
+/**
+ * Where a container whose number has just come goes on the file (DEL-06): the box
+ * of its type listed without a number, else a free place on a line of its type,
+ * else that line counts one more, else a line of its own.
+ *
+ * @param lines the file's, as `withNotes` gives them: what a note took without a
+ *              number is not a free place.
+ * @returns {{ line: object|null, unit: object|null, qty: number }} the line, the
+ *          box that takes the number, and what the line's quantity is now
+ */
+function placeFor(lines, typeId) {
+  const same = lines.filter((l) => l.container_type_ref_id === typeId);
+  for (const l of same) {
+    const unit = (l.units || []).find((u) => !numberOf(u) && !u.delivery_note);
+    if (unit) return { line: l, unit, qty: Number(l.qty) };
+  }
+  const taken = (l) => (l.units || []).length + (Number(l.handed_over) || 0);
+  const free = same.find((l) => taken(l) < Number(l.qty));
+  if (free) return { line: free, unit: null, qty: Number(free.qty) };
+  const last = same[same.length - 1];
+  return last ? { line: last, unit: null, qty: Number(last.qty) + 1 } : { line: null, unit: null, qty: 1 };
+}
+
+module.exports = { placeFor, pairUp, againstTheNotes, withNotes, numberOf };

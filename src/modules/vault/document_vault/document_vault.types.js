@@ -37,6 +37,10 @@ const DOC_TYPES = {
   CREDIT_NOTE:           { label: "Credit note",              module: "finance/credit_note",           moduleKey: "MOD-51" },
   PAYMENT_RECEIPT:       { label: "Payment receipt",          module: "finance/smart_receivables",     moduleKey: "MOD-52" },
   QUOTATION:             { label: "Quotation",                module: "commercial/quotation",          moduleKey: "MOD-27" },
+  // What proves the client accepted it (QUO-8), read with the quotation.
+  QUOTATION_ACCEPTANCE_EMAIL: { label: "Acceptance email",    module: "commercial/quotation",          moduleKey: "MOD-27" },
+  QUOTATION_SIGNED:      { label: "Signed quotation",         module: "commercial/quotation",          moduleKey: "MOD-27" },
+  CLIENT_PURCHASE_ORDER: { label: "Client's purchase order",  module: "commercial/quotation",          moduleKey: "MOD-27" },
   /*
    * The Account Opening Form B2B (15620): the answers a company signed to
    * become a client, and the papers it sent with them. Read under Clients.
@@ -61,7 +65,15 @@ const DOC_TYPES = {
    * `moduleKeyForDocType` does not fall back to MOD-70 for it.
    */
   GOODS_RECEIVED:        { label: "Goods received note",      module: "procurement/goods_received",    moduleKey: "MOD-61" },
+  /*
+   * What a sea import's containers cost when they stay too long, as sent to the
+   * client: a file's, read with the file, and a saved simulation's, read where
+   * simulations are.
+   */
+  EXTRA_CHARGES:           { label: "Extra charges estimate",  module: "commercial/extra_charge_simulation", moduleKey: "MOD-29" },
+  EXTRA_CHARGE_SIMULATION: { label: "Extra-charge simulation", module: "commercial/extra_charge_simulation", moduleKey: "MOD-28" },
   DELIVERY_NOTE:         { label: "Delivery note",            module: "operations/delivery_note",      moduleKey: "MOD-32" },
+  DELIVERY_SUMMARY:      { label: "Delivery summary",         module: "operations/delivery_note",      moduleKey: "MOD-32" },
   TRANSIT_ORDER:         { label: "Transit order",            module: "operations/transit_order",      moduleKey: "MOD-30" },
   CASH_REQUEST:          { label: "Cash request",             module: "costing/cash_request",          moduleKey: "MOD-49" },
   /*

@@ -587,6 +587,7 @@ const SIMPLE = {
   COSTING: { table: "costing", pk: "costing_id", label: "doc_number" },
   REGIE_ADVANCE: { table: "regie_advance", pk: "regie_advance_id", label: null },
   WORK_ORDER: { table: "work_order", pk: "work_order_id", label: null },
+  EXTRA_CHARGE_SIMULATION: { table: "extra_charge_simulation", pk: "extra_charge_simulation_id", label: null },
   EMPLOYMENT_CONTRACT: { table: "hr_contract", pk: "hr_contract_id", label: "doc_number" },
   SALARY_ADVANCE_AGREEMENT: { table: "salary_advance_request", pk: "salary_advance_request_id", label: "doc_number" },
   SOP_DOCUMENT: { table: "sop_document", pk: "sop_document_id", label: "title" },
@@ -693,6 +694,15 @@ async function records(client, docType) {
       const { rows } = await client.query(
         "SELECT invoice_id AS id, COALESCE(doc_number, LEFT(invoice_id::text, 8)) AS label FROM invoice WHERE type = $1 ORDER BY created_at DESC LIMIT 25",
         [INVOICE_TYPE[docType]],
+      );
+      return rows;
+    }
+    if (docType === "DELIVERY_SUMMARY") {
+      // The files whose every container is signed for: the only ones that have one.
+      const { rows } = await client.query(
+        "SELECT dn.dossier_id AS id, d.ref AS label FROM delivery_note dn JOIN dossier_visible d ON d.dossier_id = dn.dossier_id " +
+          "GROUP BY dn.dossier_id, d.ref HAVING bool_and(dn.status IN ('DELIVERED', 'CANCELLED')) AND bool_or(dn.status = 'DELIVERED') " +
+          "ORDER BY max(dn.received_at) DESC NULLS LAST LIMIT 25",
       );
       return rows;
     }
@@ -1075,7 +1085,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
     return {
       entity_id: po.entity_id || null,
       data: {
-        number: po.doc_number || String(po.po_id).slice(0, 8), date: po.created_at, status: po.status,
+        number: po.doc_number || String(po.po_id).slice(0, 8), draft: !po.doc_number, date: po.created_at, status: po.status,
         currency: po.currency || "XAF",
         delivery_on: po.delivery_on, due_on: po.due_on, delivery_location: po.delivery_location,
         payment_means: po.payment_means, pay_days: Number(po.pay_days || 0),
@@ -1114,7 +1124,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
       // The requester's employing entity (DT-03): a request has no file.
       entity_id: pr.doc_entity_id || null,
       data: {
-        number: pr.doc_number || String(pr.pr_id).slice(0, 8), date: pr.created_at, status: pr.status, department: pr.department,
+        number: pr.doc_number || String(pr.pr_id).slice(0, 8), draft: !pr.doc_number, date: pr.created_at, status: pr.status, department: pr.department,
         party: { name: pr.requester || pr.department || "—", lines: [pr.department].filter(Boolean) },
         reason: pr.justification || undefined, lines, totals: { total_ttc: total }, currency: null,
         requester_name: pr.requester_name || null,
@@ -1807,7 +1817,11 @@ async function loadRecord(client, docType, recordId, opts = {}) {
   // A file's two papers: their facts, and what a signature covers, live beside
   // their modules.
   if (docType === "DELIVERY_NOTE") return require("../../operations/delivery_note/delivery_note.document").data(client, recordId);
+  // One file's signed notes in one list: its record is the file (DEL-10).
+  if (docType === "DELIVERY_SUMMARY") return require("../../operations/delivery_note/delivery_summary.document").data(client, recordId);
   if (docType === "TRANSIT_ORDER") return require("../../operations/transit_order/transit_order.document").data(client, recordId);
+  if (docType === "EXTRA_CHARGES") return require("../../commercial/extra_charge_simulation/extra_charge_simulation.document").ofFile(client, recordId);
+  if (docType === "EXTRA_CHARGE_SIMULATION") return require("../../commercial/extra_charge_simulation/extra_charge_simulation.document").ofSimulation(client, recordId);
 
   if (docType === "GRN") {
     // The order and the supplier come from the receipt procurement made, when
@@ -1954,6 +1968,8 @@ const RECIPIENT_SQL = {
   QUOTATION: "SELECT CASE WHEN q.client_id IS NULL THEN l.email ELSE cm.email END AS email FROM quotation q LEFT JOIN client_master cm ON cm.client_id = q.client_id LEFT JOIN lead l ON l.lead_id = q.lead_id WHERE q.quotation_id = $1",
   PAYMENT_RECEIPT: "SELECT cm.email FROM payment_receipt r JOIN client_master cm ON cm.client_id = r.client_id WHERE r.receipt_id = $1",
   PROFORMA_ADVANCE: "SELECT cm.email FROM advance a JOIN client_master cm ON cm.client_id = a.client_id WHERE a.advance_id = $1",
+  EXTRA_CHARGES: "SELECT cm.email FROM dossier d JOIN client_master cm ON cm.client_id = d.client_id WHERE d.dossier_id = $1",
+  EXTRA_CHARGE_SIMULATION: "SELECT cm.email FROM extra_charge_simulation s JOIN dossier d ON d.dossier_id = s.dossier_id JOIN client_master cm ON cm.client_id = d.client_id WHERE s.extra_charge_simulation_id = $1",
   PURCHASE_ORDER: "SELECT sm.email FROM purchase_order po JOIN supplier_master sm ON sm.supplier_id = po.supplier_id WHERE po.po_id = $1",
   SUPPLIER_INVOICE: "SELECT sm.email FROM supplier_invoice si JOIN supplier_master sm ON sm.supplier_id = si.supplier_id WHERE si.supplier_invoice_id = $1",
   EMPLOYMENT_CONTRACT: "SELECT e.email FROM hr_contract c JOIN employee e ON e.employee_id = c.employee_id WHERE c.hr_contract_id = $1",
@@ -1961,6 +1977,7 @@ const RECIPIENT_SQL = {
   // Consignee/carrier aren't emailable masters, so resolve to the dossier's
   // client (the served party); the Send prompt stays editable for a different one.
   DELIVERY_NOTE: "SELECT cm.email FROM delivery_note dn JOIN dossier d ON d.dossier_id = dn.dossier_id JOIN client_master cm ON cm.client_id = d.client_id WHERE dn.delivery_note_id = $1",
+  DELIVERY_SUMMARY: "SELECT cm.email FROM dossier d JOIN client_master cm ON cm.client_id = d.client_id WHERE d.dossier_id = $1",
   TRANSIT_ORDER: "SELECT cm.email FROM transit_order t JOIN dossier d ON d.dossier_id = t.dossier_id JOIN client_master cm ON cm.client_id = d.client_id WHERE t.transit_order_id = $1",
 };
 
@@ -2623,7 +2640,9 @@ module.exports = {
   resolveCfg,
   // The View page (template.view.js): the language a record prints in, and the
   // name its file goes by.
-  documentLanguage, pdfFileName,
+  documentLanguage, recordLanguageFor, pdfFileName,
+  // What an email kept as a paper says the time in (quotation.acceptance.js).
+  companyTimeZone,
   // Exported for document_signature.service, which needs the SAME record shape
   // the templates render from — hashing anything else would attest to a
   // projection of the document rather than the document (guide §3.6).

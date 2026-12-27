@@ -423,10 +423,18 @@ async function settlePlaces(client, given, { columns, details }) {
  * is the answer, and Operations are not asked to pin it a second time. A door
  * address is the client's own words and always stays as typed.
  *
+ * The goods are the other one (OPS-4): the request keeps the client's paragraph,
+ * and what Sales then wrote as the commodity or its description is the later word.
+ *
+ * `ifAsked` holds what the request says for a question only some forms ask (the
+ * warehouse), by the form's key: used when this form asks it, silent otherwise.
+ *
  * Staff opening a file still go through the gates.
  */
-async function openWithWhatIsKnown(client, { serviceTypeId, values = {}, direct = {} }) {
-  const given = values || {};
+const GOODS = ["commodity", "commodity_desc"];
+
+async function openWithWhatIsKnown(client, { serviceTypeId, values = {}, direct = {}, ifAsked = {} }) {
+  const given = { ...values };
   const fieldSet = serviceTypeId ? await repo.activeFieldSet(client, serviceTypeId) : null;
   if (!fieldSet) {
     const dropped = Object.keys(given).filter((k) => !isBlank(given[k])).map((k) => ({ key: k, label_en: k, label_fr: k }));
@@ -434,6 +442,9 @@ async function openWithWhatIsKnown(client, { serviceTypeId, values = {}, direct 
   }
 
   const fields = await repo.fieldsOf(client, fieldSet.service_type_field_set_id);
+  for (const f of fields) {
+    if (f.is_active !== false && isBlank(given[f.key]) && !isBlank(ifAsked[f.key])) given[f.key] = ifAsked[f.key];
+  }
   const kept = {};
   const dropped = [];
   for (const field of fields) {
@@ -457,6 +468,7 @@ async function openWithWhatIsKnown(client, { serviceTypeId, values = {}, direct 
   const { columns, details } = partition(fields, kept);
   // What the caller sets itself wins, and only where it says something.
   const write = { ...columns, ...Object.fromEntries(Object.entries(direct).filter(([, v]) => v !== undefined)) };
+  for (const c of GOODS) if (!isBlank(columns[c])) write[c] = columns[c];
   const { unverified } = await settlePlaces(client, placesGiven(fields, { columns: write, details }), { columns: write, details });
   // A port linked by its id is known, whatever its text says; the win then
   // rewrites the text from the link (quote_request.win `alignPlaces`).
@@ -709,7 +721,7 @@ async function forDossier(client, dossierId, { lang = "en", clientVisibleOnly = 
   const printed = bothLanguages
     ? onPaper({
       service: { ...dossier, key: dossier.service_type_key, name_en: dossier.service_name_en, name_fr: dossier.service_name_fr },
-      fields: form, row: dossier, details, resolved,
+      fields: form, row: dossier, details, resolved, boxes: summariseContainers(containers).boxes,
     })
     : null;
 
@@ -779,13 +791,15 @@ async function carriersOf(client, fields, row, details) {
  *               that its form never asks
  *   for_client  what a client is given: the service, and the facts its own form
  *               opens to clients. It is the switch of their portal: a company
- *               that wants a fact off its papers, or on them, turns it there
+ *               that wants a fact off its papers, or on them, turns it there.
+ *               `boxes`, its containers, is never a fact of its own: it is the
+ *               quantity of a price given for the whole shipment (QUO-1)
  *
  * `row` is the file, or what a request would open one with (`asked`). What that
  * request says which the form never asks is the client's own word, and theirs to
  * read. Pure.
  */
-function onPaper({ service, fields, row, details, resolved = {}, asked = false }) {
+function onPaper({ service, fields, row, details, resolved = {}, asked = false, boxes = 0 }) {
   const said = (of, general) => paper.factsOf(of, row, details, { form: fields, resolved, general });
   const facts = said(fields, true);
   const about = paper.aboutOf(service, fields, facts);
@@ -795,6 +809,7 @@ function onPaper({ service, fields, row, details, resolved = {}, asked = false }
     for_client: {
       service: { en: service.name_en || service.name_fr || null, fr: service.name_fr || service.name_en || null },
       about,
+      boxes,
       facts: paper.onSomePapers(said(fields.filter((f) => f.is_client_visible), asked)),
     },
   };

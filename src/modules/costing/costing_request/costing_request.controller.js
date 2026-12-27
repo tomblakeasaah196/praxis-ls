@@ -48,5 +48,4 @@ module.exports = {
   cancel: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.cancel(c, { id: req.params.id, actor: actor(req) })) })),
   assign: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.assign(c, { id: req.params.id, assignedTo: req.body.assigned_to || null, actor: actor(req) })) })),
   start: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.start(c, { id: req.params.id, actor: actor(req) })) })),
-  priced: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.markPriced(c, { id: req.params.id, actor: actor(req) })) })),
 };

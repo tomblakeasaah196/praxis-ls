@@ -29,57 +29,62 @@ const { rateSaid } = require("../../../shared/finance/quotation-in-francs");
 const has = (v) => v !== undefined && v !== null && String(v).trim() !== "";
 
 /**
- * Who the client talks to: the request's owner, else the company row's, else
- * whoever sent it; the company itself when there is nobody.
+ * Who the client talks to: our person who follows them (owner and CEO,
+ * 27/12/2026, QUO-4). The one the quote request is assigned to (on the request
+ * or on its lead), else the person in charge of the file; else the company's
+ * own sales contact, else its general one, as its legal entity keeps them.
+ * NEVER whoever made or sent the paper: a client read the platform account of
+ * the person who had set the app up.
  *
- * The name, address and phone are the ones the person's email signature shows
- * (signature.resolve), in the same order: the mailbox they write from, then
- * the staff file. NEVER the address they sign in with (E2E-48: a client read a
- * private address), nor the number that receives their notices. What a person
- * does not have, the company on the document answers for.
+ * The name, the work email and the work phone are those of the person's
+ * EMPLOYEE record. A login without one is not somebody a client is told to call:
+ * the next in the list is, and so for one who left. Never the address they sign in with (E2E-48), nor the
+ * mailbox they connected. What a person does not have, the company answers for.
  *
  * People live in the LIVE schema in every environment, companies in the
  * document's own.
  */
 async function contact(client, q) {
   const { rows: found } = await client.query(
-    `SELECT COALESCE(
+    `SELECT ARRAY[
               (SELECT owner_user_id FROM quote_request WHERE quote_request_id = $1),
-              (SELECT owner_user_id FROM lead WHERE lead_id = $2),
-              $3::uuid) AS user_id,
-            ce.name AS company_name, ce.email AS company_email, ce.phone AS company_phone
+              (SELECT owner_user_id FROM lead WHERE lead_id = COALESCE($2::uuid, (SELECT lead_id FROM quote_request WHERE quote_request_id = $1))),
+              (SELECT owner_ops_id FROM dossier_visible WHERE dossier_id = COALESCE($3::uuid, (SELECT dossier_id FROM costing WHERE costing_id = $4)))
+            ]::uuid[] AS people,
+            ce.name AS company_name, COALESCE(desk.email, ce.email) AS company_email, COALESCE(desk.phone, ce.phone) AS company_phone,
+            desk.name AS desk_name
        FROM (SELECT 1) one
        LEFT JOIN LATERAL (
-         SELECT COALESCE(NULLIF(trading_name, ''), legal_name) AS name, email::text AS email, phone
-           FROM corporate_entity WHERE entity_id = $4) ce ON true`,
-    [q.quote_request_id || null, q.lead_id || null, q.sent_by || null, q.entity_id || null],
+         SELECT COALESCE(NULLIF(trading_name, ''), legal_name) AS name, NULLIF(btrim(email::text), '') AS email, NULLIF(btrim(phone), '') AS phone
+           FROM corporate_entity WHERE entity_id = $5) ce ON true
+       LEFT JOIN LATERAL (
+         SELECT NULLIF(btrim(name), '') AS name, NULLIF(btrim(email::text), '') AS email, NULLIF(btrim(phone), '') AS phone
+           FROM entity_contact
+          WHERE entity_id = $5 AND is_active AND ('SALES' = ANY(role_tags) OR is_primary)
+          ORDER BY COALESCE('SALES' = ANY(role_tags), false) DESC, is_primary DESC, created_at LIMIT 1) desk ON true`,
+    [q.quote_request_id || null, q.lead_id || null, q.dossier_id || null, q.costing_id || null, q.entity_id || null],
   );
   const company = found[0] || {};
-  let person = {};
-  if (company.user_id) {
+  const people = (company.people || []).filter(Boolean);
+  let person = null;
+  if (people.length) {
     const live = await identityPrefix(client);
     const { rows } = await client.query(
-      `SELECT COALESCE(NULLIF(btrim(e.signatory_name), ''), NULLIF(btrim(e.full_name), ''), u.full_name) AS name,
-              COALESCE(
-                (SELECT c.email_address::text FROM ${live}email_connection c
-                  WHERE c.owner_user_id = u.user_id AND c.kind = 'PERSONAL' AND c.archived_at IS NULL
-                    AND c.status IN ('CONNECTED', 'ERROR')
-                  ORDER BY c.is_default DESC, c.created_at LIMIT 1),
-                NULLIF(btrim(e.email::text), '')) AS email,
-              COALESCE(NULLIF(btrim(p.phone_desk), ''), NULLIF(btrim(e.phone_desk), ''),
-                       NULLIF(btrim(p.phone_mobile), ''), NULLIF(btrim(e.phone_mobile), '')) AS phone
+      `SELECT COALESCE(NULLIF(btrim(e.signatory_name), ''), NULLIF(btrim(e.full_name), '')) AS name,
+              NULLIF(btrim(e.email::text), '') AS email,
+              COALESCE(NULLIF(btrim(e.phone_desk), ''), NULLIF(btrim(e.phone_mobile), '')) AS phone
          FROM ${live}app_user u
-         LEFT JOIN ${live}employee e ON e.employee_id = u.employee_id
-         LEFT JOIN ${live}user_signature_profile p ON p.user_id = u.user_id
-        WHERE u.user_id = $1`,
-      [company.user_id],
+         JOIN ${live}employee e ON e.employee_id = u.employee_id
+        WHERE u.user_id = ANY($1::uuid[]) AND u.status = 'ACTIVE'
+        ORDER BY array_position($1::uuid[], u.user_id) LIMIT 1`,
+      [people],
     );
-    person = rows[0] || {};
+    person = rows[0] || null;
   }
   const out = {
-    name: person.name || company.company_name || null,
-    email: person.email || company.company_email || null,
-    phone: person.phone || company.company_phone || null,
+    name: (person && person.name) || company.desk_name || company.company_name || null,
+    email: (person && person.email) || company.company_email || null,
+    phone: (person && person.phone) || company.company_phone || null,
   };
   return has(out.name) || has(out.email) || has(out.phone) ? out : null;
 }
@@ -110,7 +115,7 @@ async function shipmentSource(client, q) {
   return { details: await requestPaper.shipment(client, await requestFacts.load(client, requestId)) };
 }
 
-/** The shipment it prices (BIL-14): what it kept when it was sent, else, on a draft, what is known today. */
+/** The shipment it prices (BIL-14): what it kept when it was approved, else, on a draft, what is known today. */
 async function shipment(client, q) {
   const snapshot = q.shipment_details_snapshot || null;
   if (snapshot || q.status !== "DRAFT") return (await fileFacts.forDocument(client, { snapshot })).shipment;
@@ -151,7 +156,6 @@ async function extras(client, q, _variant = {}) {
     payment_terms_days: days,
     exchange,
     shipment: moved,
-    share_open: rules.linkState(q) === "OPEN",
   };
 }
 

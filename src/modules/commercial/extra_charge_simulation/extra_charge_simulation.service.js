@@ -43,7 +43,9 @@ const DOUBTS = {
   PORT_RATES: ["STORAGE", "YARD", "PLUGGING"],
   ARRIVAL_DATE: ["DEMURRAGE", "STORAGE", "YARD", "PLUGGING"],
   EXIT_DATE: ["DEMURRAGE", "STORAGE", "YARD", "PLUGGING", "DETENTION"],
+  STAGE_EXIT_DATE: ["DEMURRAGE", "STORAGE", "YARD", "PLUGGING", "DETENTION"],
   DESTINATION: ["DEMURRAGE", "STORAGE", "DETENTION"],
+  NO_DESTINATION: ["DEMURRAGE", "STORAGE", "DETENTION"],
   CONTAINER_SIZE: [...extraCharge.CHARGES],
 };
 
@@ -66,18 +68,18 @@ const cardFacts = (card, own) => ({
  * The line's card for the port's country. Without a line, or with one that has no
  * card, the country's fallback.
  */
-async function lineCard(client, { line, country, on }) {
-  const own = line ? await repo.lineCardOn(client, { id: line.rate_provider_id, country, on }) : null;
-  const card = own || (await repo.fallbackOn(client, { scope: "LINE", country, on }));
+async function lineCard(client, { line, country, on, today }) {
+  const own = line ? await repo.lineCardOn(client, { id: line.rate_provider_id, country, on, today }) : null;
+  const card = own || (await repo.fallbackOn(client, { scope: "LINE", country, on, today }));
   if (!card) {
     throw new AppError("NO_LINE_RATES", "There are no shipping line rates for this country yet. Ask Praxis support to add the first ones.", 422);
   }
   return { body: card.body, facts: { rate_provider_id: line ? line.rate_provider_id : null, name: line ? line.name : null, ...cardFacts(card, Boolean(own)) } };
 }
 
-async function portCard(client, { port, on }) {
-  const own = await repo.portCardOn(client, { id: port.geo_place_id, on });
-  const card = own || (await repo.fallbackOn(client, { scope: "PORT", country: port.country, on }));
+async function portCard(client, { port, on, today }) {
+  const own = await repo.portCardOn(client, { id: port.geo_place_id, on, today });
+  const card = own || (await repo.fallbackOn(client, { scope: "PORT", country: port.country, on, today }));
   if (!card) {
     throw new AppError("NO_PORT_RATES", "There are no port rates for this country yet. Ask Praxis support to add the first ones.", 422);
   }
@@ -116,8 +118,9 @@ async function work(client, { line, port, boxes, going, freePort = null, freeEmp
   const zoneRows = await repo.zones(client, port.country);
   const holidayRows = await repo.holidays(client);
   const vatRate = await vatFraction(client);
-  const lineC = await lineCard(client, { line, country: port.country, on });
-  const portC = await portCard(client, { port, on });
+  const day = await todayOf(client);
+  const lineC = await lineCard(client, { line, country: port.country, on, today: day });
+  const portC = await portCard(client, { port, on, today: day });
   const chosen = going.zone && zoneRows.some((z) => z.zone_code === going.zone);
   const guess = chosen ? { zone: going.zone, sure: true } : rules.zoneFor(zoneRows, going);
   const zone = guess.zone || lineC.body.free[0].zone;
@@ -125,9 +128,10 @@ async function work(client, { line, port, boxes, going, freePort = null, freeEmp
   const why = new Set(doubts);
   if (lineC.facts.is_estimate) why.add("LINE_RATES");
   if (portC.facts.is_estimate) why.add("PORT_RATES");
-  if (!guess.sure) why.add("DESTINATION");
+  // Nothing written is not the same as words nobody recognises: each has its own remedy.
+  const named = [going.zone, going.country, going.region, ...(going.words || [])].some(Boolean);
+  if (!guess.sure) why.add(named ? "DESTINATION" : "NO_DESTINATION");
 
-  const day = await todayOf(client);
   const base = {
     line: await inCurrency(client, lineC.body, portC.body.currency),
     port: portC.body,
@@ -201,11 +205,16 @@ function agreedDays(details, key) {
 /**
  * The boxes of a file as the calculation takes them. A box with its number and
  * dates is one row; what a line has beside those is one row with a quantity.
+ *
+ * `stageLeftOn` is one day for the whole file, typed on the empty container's stage.
+ * It speaks only while no container says anything itself: where one of them does, the
+ * others are still in the port, and counting them out would hide what they cost.
  */
-function fileBoxes(lines, arrival) {
+function fileBoxes(lines, arrival, stageLeftOn = null) {
   const boxes = [];
   let undated = 0;
   const doubts = new Set();
+  const theySay = lines.some((l) => (l.taken_out || []).length || (l.units || []).some((u) => u.out_of_port_on || u.returned_on));
   for (const l of lines) {
     const k = rules.boxKind(l);
     if (!k.sure) doubts.add("CONTAINER_SIZE");
@@ -221,9 +230,11 @@ function fileBoxes(lines, arrival) {
       // Back at the depot, so out of the port, even where nobody wrote the day.
       const back = iso(u.returned_on);
       if (back && !u.out_of_port_on) doubts.add("EXIT_DATE");
+      const together = !theySay && stageLeftOn && stageLeftOn >= arrived ? stageLeftOn : null;
+      if (together) doubts.add("STAGE_EXIT_DATE");
       boxes.push({
         ...common, key, label: u.container_no || null, qty,
-        arrived_on: arrived, left_on: iso(u.out_of_port_on) || back, returned_on: back,
+        arrived_on: arrived, left_on: iso(u.out_of_port_on) || back || together, returned_on: back,
       });
     };
     units.forEach((u) => add(u, 1));
@@ -284,7 +295,9 @@ async function estimateFile(client, dossierId, tries = {}) {
   const file = await factsOf(client, dossierId);
   const plan = await planOf(client, file);
   const lines = await repo.fileContainers(client, dossierId);
-  const { boxes, undated, doubts } = fileBoxes(lines, iso(file.ata) || iso(file.eta));
+  const day = await todayOf(client);
+  const stageLeftOn = iso(file.stage_left_on);
+  const { boxes, undated, doubts } = fileBoxes(lines, iso(file.ata) || iso(file.eta), stageLeftOn <= day ? stageLeftOn : null);
   const line = file.provider_kind === "SHIPPING_LINE" ? { rate_provider_id: file.rate_provider_id, name: file.shipping_line } : null;
   const facts = {
     dossier_id: file.dossier_id, ref: file.ref, rate_provider_id: line && line.rate_provider_id, shipping_line: line && line.name,
@@ -295,7 +308,6 @@ async function estimateFile(client, dossierId, tries = {}) {
   const known = { file: facts, plan, editable: !isTerminal(file.status) };
   const missing = missingFrom(file, lines, undated);
   if (missing.length) return { ...known, missing, gate_out_passed: false, result: null };
-  const day = await todayOf(client);
   const asked = over(plan, tries);
   // A gate-out that has gone by says nothing about what is still there.
   const passed = Boolean(asked.leave_on) && asked.leave_on < day;
@@ -511,7 +523,8 @@ const originOf = (d) => ({
 async function saveLineRates(client, data, actor = {}) {
   const line = await repo.shippingLine(client, data.rate_provider_id);
   if (!line || line.kind !== "SHIPPING_LINE") throw new AppError("UNKNOWN_SHIPPING_LINE", "This shipping line is no longer in the list. Choose another one.", 422);
-  const before = await repo.lineCardOn(client, { id: line.rate_provider_id, country: data.country, on: await todayOf(client) });
+  const today = await todayOf(client);
+  const before = await repo.lineCardOn(client, { id: line.rate_provider_id, country: data.country, on: today, today });
   return saveCard(client, {
     row: { scope: "LINE", country: data.country, rate_provider_id: line.rate_provider_id, body: data.body, ...originOf(data) },
     before, entityRef: "rate_provider:" + line.rate_provider_id, actor,
@@ -521,7 +534,8 @@ async function saveLineRates(client, data, actor = {}) {
 async function savePortRates(client, data, actor = {}) {
   const port = await repo.port(client, data.port_place_id);
   if (!port || port.kind !== "SEAPORT" || !port.country) throw new AppError("UNKNOWN_PORT", "Choose a sea port from the list.", 422);
-  const before = await repo.portCardOn(client, { id: port.geo_place_id, on: await todayOf(client) });
+  const today = await todayOf(client);
+  const before = await repo.portCardOn(client, { id: port.geo_place_id, on: today, today });
   return saveCard(client, {
     row: { scope: "PORT", country: port.country, port_place_id: port.geo_place_id, body: data.body, ...originOf(data) },
     before, entityRef: "geo_place:" + port.geo_place_id, actor,

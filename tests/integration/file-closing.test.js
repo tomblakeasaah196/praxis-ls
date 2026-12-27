@@ -24,6 +24,7 @@ const d = hasDb ? describe : describe.skip;
 const files = require("../../src/modules/operations/operations_file/operations_file.service");
 const milestones = require("../../src/modules/operations/milestone/milestone.service");
 const itinerary = require("../../src/modules/operations/itinerary/itinerary.service");
+const portal = require("../../src/modules/portal/portal_client.repo");
 const orders = require("../../src/modules/operations/transit_order/transit_order.service");
 const notes = require("../../src/modules/operations/delivery_note/delivery_note.service");
 const tasks = require("../../src/modules/dashboard/workspace/tasks.service");
@@ -212,6 +213,24 @@ d("closing a file follows its milestones (15758)", () => {
       const s = await stage(id, "LODGED");
       await milestones.addDocument(c, { instanceId: s.milestone_instance_id, evidenceVaultId: doc, actor: person.ops });
       expect(await stage(id, "LODGED")).toMatchObject({ evidence_missing_reason: null, document: { doc_id: doc, linked: true } });
+    });
+
+    test("is the client's to open only once it is ticked, only on their file, and never on an Internal milestone", async () => {
+      const client = (await one("INSERT INTO client_master (name) VALUES ($1) RETURNING client_id", [`Client ${tag}`])).client_id;
+      await c.query("UPDATE dossier SET client_id = $2 WHERE dossier_id = $1", [id, client]);
+      const s = await stage(id, "LODGED");
+      const asked = { clientId: client, dossierId: id, stageId: s.milestone_instance_id };
+      const journey = async () => (await portal.stageIds(c, id)).find((x) => x.milestone_instance_id === s.milestone_instance_id);
+      expect(await portal.stageDocument(c, asked)).toBeNull();
+      expect((await journey()).document).toBeNull();
+      await milestones.showDocument(c, { instanceId: s.milestone_instance_id, showToClient: true, actor: person.ops });
+      expect(await portal.stageDocument(c, asked)).toMatchObject({ doc_id: s.document.doc_id });
+      expect((await journey()).document).toMatchObject({ original_name: "CUSTOMS_DECLARATION.pdf" });
+      expect(await portal.stageDocument(c, { ...asked, clientId: person.ops.user_id })).toBeNull();
+      await c.query("UPDATE milestone_instance SET is_client_visible = false WHERE milestone_instance_id = $1", [s.milestone_instance_id]);
+      expect(await portal.stageDocument(c, asked)).toBeNull();
+      expect(await journey()).toBeUndefined();
+      await c.query("UPDATE milestone_instance SET is_client_visible = true WHERE milestone_instance_id = $1", [s.milestone_instance_id]);
     });
 
     test("one already on the file is taken by itself", async () => {

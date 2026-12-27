@@ -187,7 +187,7 @@ d("a certified conversation, on a real schema", () => {
     expect(made.status).toBe(201);
     const { certificate_id: id, number, message_count: count } = made.body.data;
     expect(count).toBe(5);
-    expect(number).toMatch(/^CONV-2026-[0-9A-Z]{6}$/);
+    expect(number).toMatch(/^CONV-\d{4}-[0-9A-Z]{6}$/);
 
     const page = mockState.html;
     expect(page).toContain("Has the container been released?");

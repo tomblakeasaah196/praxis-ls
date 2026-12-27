@@ -8,7 +8,10 @@
  *   Services, taxed               our own services that carry VAT
  *   Services, no VAT              our own services that carry none (an export)
  *   VAT 19.25%                    one row for each rate charged
- *   Paid on your behalf, no VAT   what we passed on
+ *   Disbursement                  what we passed on
+ *
+ * "Disbursement", one word (owner and CEO, 27/12/2026, QUO-2). It was "Paid on
+ * your behalf, no VAT", on two lines, which pushed its amount below the others.
  *
  * These are the figures the ledger posts for an invoice: class 7, the output
  * VAT and account 4731. They come from the document's own totals; the lines
@@ -31,7 +34,7 @@ const SUBTOTAL = { en: "Subtotal", fr: "Total HT" };
 const SERVICES = { en: "Services", fr: "Prestations" };
 const TAXED = { en: "Services, taxed", fr: "Prestations taxées" };
 const UNTAXED = { en: "Services, no VAT", fr: "Prestations sans TVA" };
-const PASSED_ON = { en: "Paid on your behalf, no VAT", fr: "Débours, sans TVA" };
+const PASSED_ON = { en: "Disbursement", fr: "Débours" };
 const taxedAt = (rate) => ({ en: `Services, taxed at ${rateText(rate, "en")}`, fr: `Prestations taxées à ${rateText(rate, "fr")}` });
 
 /**

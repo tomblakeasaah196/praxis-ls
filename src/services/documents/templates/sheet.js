@@ -337,7 +337,8 @@ const fitted = (value, pt, room) => {
  * The figures abreast, the last one tinted: `cells` = [[label, text, part]],
  * `net` = { label, value, words, note }. A figure too long for its cell is set
  * smaller, never wrapped, and a label that would wrap takes the room the others
- * leave. `part` prints small under a figure: "of which disbursements, 420 000".
+ * leave. One that wraps all the same keeps every amount on one line: each label
+ * is given as many lines as the longest. `part` prints small under a figure: "of which disbursements, 420 000".
  *
  * `under`: how many cells the figures above this row have, when its last box
  * goes on from theirs (the total, then what is left to pay): the two stand one
@@ -359,14 +360,17 @@ function summary(cells, net, { under = 0 } = {}) {
     const roomy = long.length > 0 && long.length < list.length && needs.every((need) => need > even || need <= others);
     return { cells: needs.map((need) => (roomy ? (need > even ? need : others) : even)), last };
   };
+  /** The lines each label is given, so that the amounts under them stand level. */
+  const keyLines = (at, kk, lang) =>
+    Math.max(1, ...list.map(([key], i) => lines(plain(key, lang), { mm: at.cells[i] - pad * kk, pt: S.key * kk, upper: true, spacing: 0.08 })));
   return {
     kind: "summary",
     mm(kk, width, lang) {
       const at = widths(width, lang);
       const inner = at.last - pad * kk;
       const saidMm = (w, mm) => S.gap + lines(w, { mm, pt: S.words * kk }) * line(S.words, S.wordsLead);
-      const small = Math.max(0, ...list.map(([key, , part], i) => lines(plain(key, lang), { mm: at.cells[i] - pad * kk, pt: S.key * kk, upper: true, spacing: 0.08 })
-        * line(S.key, S.lead) + S.gap + line(S.val, S.lead) + (has(part) ? saidMm(part, at.cells[i] - pad * kk) : 0)));
+      const small = keyLines(at, kk, lang) * line(S.key, S.lead) + S.gap + line(S.val, S.lead)
+        + Math.max(0, ...list.map(([, , part], i) => (has(part) ? saidMm(part, at.cells[i] - pad * kk) : 0)));
       const words = [net.words, net.note].filter(has).reduce((n, w) => n + saidMm(w, inner), 0);
       const big = line(S.key, S.lead) + S.gap + line(S.net, S.lead) + words;
       return frameMm(kk) + (Math.max(list.length ? small : 0, big) + 2 * S.padY) * kk;
@@ -375,9 +379,11 @@ function summary(cells, net, { under = 0 } = {}) {
       // Sized at k = 1: the cell's padding follows --k and its width does not,
       // so a figure that fits here fits at every tighter setting.
       const at = widths(width, lang);
-      const cell = ([key, value, part], i) => {
+      const tall = keyLines(at, 1, lang);
+      const key = tall > 1 ? ` style="min-height:${tall * S.lead}em"` : "";
+      const cell = ([label, value, part], i) => {
         const pt = fitted(value, S.val, at.cells[i] - pad);
-        return `<div><div class="k">${word(key, lang)}</div><div class="v"${pt < S.val ? ` style="font-size:${cpt(pt)}"` : ""}>${k.esc(fig(value))}</div>${has(part) ? `<div class="p">${k.esc(part)}</div>` : ""}</div>`;
+        return `<div><div class="k"${key}>${word(label, lang)}</div><div class="v"${pt < S.val ? ` style="font-size:${cpt(pt)}"` : ""}>${k.esc(fig(value))}</div>${has(part) ? `<div class="p">${k.esc(part)}</div>` : ""}</div>`;
       };
       const big = fitted(net.value, S.net, at.last - pad - 0.7);
       const extra = [net.words, net.note].filter(has).map((w) => `<div class="w">${k.esc(w)}</div>`).join("");
@@ -415,11 +421,12 @@ function typedFigure(value, digits, cfg = {}) {
 /**
  * The price of ONE thing. It keeps two decimals in every currency
  * (packages/shared/rules/rounding.js): 3 at 1,250.50 come to 3,752 francs, and
- * "1 251" beside it would not say why. A whole price stays whole.
+ * "1 251" beside it would not say why. A whole price in francs stays whole; in
+ * a currency with cents it shows them, as the amounts beside it do (E2E-120).
  */
-function unitFigure(value, cfg = {}) {
+function unitFigure(value, cfg = {}, ccy = "XAF") {
   const n = Math.round((Number(value) || 0) * 100) / 100;
-  const out = n.toLocaleString("fr-FR", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
+  const out = n.toLocaleString("fr-FR", { minimumFractionDigits: Number.isInteger(n) && k.isoDecimals(ccy) === 0 ? 0 : 2, maximumFractionDigits: 2 });
   return cfg.language === "fr" ? out : out.replace(",", ".");
 }
 

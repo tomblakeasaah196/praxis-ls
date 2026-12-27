@@ -196,7 +196,7 @@ function build(data, cfg, entity, verify) {
         const [label, code] = lineName(l, lang);
         const row = { label, tag: code, qty: has(l.qty) ? s.typedFigure(l.qty, 4, cfg) : "" };
         if (l.price_missing) return { ...row, unit: { words: plain(NO_PRICE, lang) } };
-        return { ...row, unit: has(l.unit) ? s.unitFigure(l.unit, cfg) : "", vat: figure(vats[i]), amount: figure(l.amount) };
+        return { ...row, unit: has(l.unit) ? s.unitFigure(l.unit, cfg, ccy) : "", vat: figure(vats[i]), amount: figure(l.amount) };
       })),
       s.summary([
         [L("Sous-total HT", "Subtotal, Before VAT"), figure(ht), part(t.disbursement_total, L("dont débours, au coût", "of which disbursements, at cost"), printed.map((l) => l.amount))],

@@ -40,6 +40,7 @@ import { FullViewDrawer, GradesStrip } from "./reconciliation-full-view";
 import { VarianceOverTime } from "./reconciliation-variance";
 import { useReconView } from "./reconciliation-views";
 import { budgetLineName, costName, costPaper, recordedBy } from "./cost-words";
+import { budgetWord, signed, varianceRule } from "./budget-words";
 import { Panel } from "@/components/ui/panel";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { OperationsFilePicker } from "@/components/operations/file-picker";
@@ -59,10 +60,6 @@ import { uploadVaultFile } from "@/lib/masterdata-api";
 import { listColleagues } from "@/lib/smartcomm-api";
 import * as api from "@/lib/costing-api";
 import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
-
-/** Signed money, sign carrying the verdict: positive is under budget. */
-const signed = (n: number | null | undefined, currency: string) =>
-  n === null || n === undefined ? "—" : `${n > 0 ? "+" : ""}${money(n, currency)}`;
 
 const statusTone = (s: api.ReconStatus): Tone =>
   s === "SETTLED" ? "ok" : s === "SUBMITTED" ? "warn" : "mute";
@@ -504,21 +501,19 @@ function LineRow({
         {signed(variance, currency)}
       </td>
       <td className="py-2 pr-3 text-center">
-        {line.justification_required ? (
-          line.document_count > 0 ? (
-            <button type="button" className="micro text-primary-ink underline" onClick={onOpen}>
-              {line.document_count}
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="rounded-md border border-border px-2 py-0.5 text-sm text-primary-ink hover:bg-muted"
-              onClick={onOpen}
-              aria-label={tv("Attach proof to {{line}}", { line: named })}
-            >
-              +
-            </button>
-          )
+        {line.document_count > 0 ? (
+          <button type="button" className="micro text-primary-ink underline" onClick={onOpen}>
+            {line.document_count}
+          </button>
+        ) : line.justification_required ? (
+          <button
+            type="button"
+            className="rounded-md border border-border px-2 py-0.5 text-sm text-primary-ink hover:bg-muted"
+            onClick={onOpen}
+            aria-label={tv("Attach proof to {{line}}", { line: named })}
+          >
+            +
+          </button>
         ) : (
           <span className="micro">—</span>
         )}
@@ -557,7 +552,7 @@ export function ReconciliationPage() {
         description={
           view === "variance"
             ? tr("Every file Finance has settled, added up: what we quoted, what was budgeted and what was really spent. Services only, before VAT, with disbursements left out.")
-            : tr("What this file really cost, line by line, with the documents that prove it and the cash handed back. Amounts include VAT.")
+            : `${tr("What this file really cost, line by line, with the documents that prove it and the cash handed back. Amounts include VAT.")} ${varianceRule()}`
         }
       />
       <HubTabs />
@@ -890,6 +885,7 @@ function FileSheet() {
               <KpiTile
                 label={tr("Variance")}
                 value={signed(live.variance, currency)}
+                hint={budgetWord(live.variance)}
                 tone={live.variance < 0 ? "warn" : "accent"}
               />
               <KpiTile

@@ -237,19 +237,13 @@ async function exportClientChat(client, { clientId, language = null }) {
   const html = conversationCopy.build({
     client: who && who.name,
     zone: zoneWords(zone, cfg.language),
-    taken: fr ? `Copie prise dans l'espace client le ${stamp(new Date(), zone)}` : `Taken from the client portal on ${stamp(new Date(), zone)}`,
+    taken: fr ? `Copie prise dans l'espace client le ${conversationCopy.stamp(new Date(), zone)}` : `Taken from the client portal on ${conversationCopy.stamp(new Date(), zone)}`,
     none: fr ? "Aucun message." : "No messages.",
     messages: messages.map((m) => ({
-      when: stamp(m.created_at, zone),
+      when: conversationCopy.stamp(m.created_at, zone),
       author: m.direction === "STAFF" ? (m.author_name || (fr ? "Notre équipe" : "Our team")) : (m.author_email || "Client"),
       about: m.dossier_ref || null,
-      text: [
-        ...(filesOf.get(m.message_id) || []).map((f) => attachmentLine(f, fr)),
-        m.location_lat !== null && m.location_lat !== undefined
-          ? `[${fr ? "Position : " : "Location: "}${m.location_label ? `${m.location_label}, ` : ""}${Number(m.location_lat).toFixed(5)}, ${Number(m.location_lng).toFixed(5)}]`
-          : null,
-        m.body || null,
-      ].filter(Boolean).join("\n"),
+      text: conversationCopy.messageText(m, filesOf.get(m.message_id), fr),
     })),
   }, cfg, entity);
   const entityRef = `client_chat:${clientId}:${Date.now()}`;
@@ -259,33 +253,6 @@ async function exportClientChat(client, { clientId, language = null }) {
   const out = await pdf.renderAndStore(client, { html, key, entityRef, docType: null });
   const { buffer } = await vault.fetchBytes(client, out.doc_id);
   return { buffer, doc_id: out.doc_id, count: messages.length };
-}
-
-/** "[Photo: seal.jpg]", "[Voice note, 0:14]", "[File: delivery-order.pdf]". */
-function attachmentLine(f, fr) {
-  if (f.kind === "VOICE") {
-    const secs = Math.round((f.duration_ms || 0) / 1000);
-    return `[${fr ? "Note vocale" : "Voice note"}${secs ? `, ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}` : ""}]`;
-  }
-  const kind = f.kind === "IMAGE" ? "Photo" : fr ? "Fichier" : "File";
-  return `[${kind}${f.file_name ? `${fr ? " : " : ": "}${f.file_name}` : ""}]`;
-}
-
-/**
- * When a message was sent, as the client reads a date: dd/mm/yyyy HH:mm, in
- * their own timezone (UTC when none is on file). This used to print
- * `String(date).slice(0, 16)` — "Mon Sep 28 2026", since pg hands back a Date.
- */
-function stamp(at, tz) {
-  const opts = { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
-  const d = new Date(at);
-  if (Number.isNaN(d.getTime())) return "";
-  try {
-    return new Intl.DateTimeFormat("en-GB", { ...opts, timeZone: tz || "UTC" }).format(d).replace(",", "");
-  } catch {
-    // An unknown zone name on the client record: UTC, and say so.
-    return `${new Intl.DateTimeFormat("en-GB", { ...opts, timeZone: "UTC" }).format(d).replace(",", "")} UTC`;
-  }
 }
 
 // ── Self-service quoting (PRD §11.1) ─────────────────────────────────────────

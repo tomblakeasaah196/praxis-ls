@@ -71,14 +71,16 @@ export const filePath = (fileId: string, tab?: string) =>
  * "Shanghai → Douala → N'Djamena": where a file goes, in order, with a "?" for an
  * end nobody has filled in. Empty when it names no place.
  *
- * A road file has no port: it goes from its place of collection to its place of
- * delivery. The Details tab draws the same line from the service's own form
+ * A file whose goods we collect starts at the place of collection, whether or not
+ * it has a port (OPS-4: an EXW file that began at the port read as if it had lost
+ * it). The Details tab draws the same line from the service's own form
  * (`routeLabel` in shipment_details.rules.js), so change both.
  */
 export function routeLabel(r: Routed): string {
-  const from = r.pol || r.place_receipt;
-  const to = [r.pod, r.place_delivery].filter((place, i, all) => place && place !== all[i - 1]);
-  return from || to.length ? [from || "?", ...(to.length ? to : ["?"])].join(" → ") : "";
+  const stops = (...places: (string | null | undefined)[]) => places.filter((place, i, all) => place && place !== all[i - 1]);
+  const from = stops(r.place_receipt, r.pol);
+  const to = stops(r.pod, r.place_delivery);
+  return from.length || to.length ? [...(from.length ? from : ["?"]), ...(to.length ? to : ["?"])].join(" → ") : "";
 }
 
 /** A file's milestone completion, 0-100. */

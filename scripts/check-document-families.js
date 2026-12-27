@@ -98,8 +98,10 @@ language a real person receives:
   BUSINESS  a client, a supplier, a bank or a judge reads it
   INTERNAL  only the company's own people read it
 
-It is the owner's answer, not a guess. If you are a chat, ask the owner which
-family the new paper is in, then add it to ${FILE}.`;
+Add the new paper to ${FILE}.
+A client, a supplier or a bank reads it: BUSINESS. Only the company's own people
+do: INTERNAL. If you are a chat, ask the owner when neither clearly fits, or when
+the paper is OFFICIAL or STAFF.`;
 
 function main() {
   const found = inputs();

@@ -13,10 +13,13 @@
  *      the seven-line quotation of that day's test, with its notes, its terms
  *      and both stamps, fits at a readable size.
  *   6. What a client reads: the service's name and never the word for how we
- *      book it (E2E-49); a contact who is never a private sign-in address
+ *      book it (E2E-49); a contact who follows the client, never the account
+ *      that made the paper
  *      (E2E-48).
  */
 const registry = require("../../src/services/documents/templates/registry");
+const { summary, priceRows, text } = require("../helpers/printed-paper");
+const sheet = require("../../src/services/documents/templates/sheet");
 const doc = require("../../src/services/documents/templates/quotation-document");
 const rules = require("../../src/modules/commercial/quotation/quotation.rules");
 
@@ -182,7 +185,6 @@ const seven = (language, over = {}) => record({
   family_billing: { FREIGHT: "LINES", PORT: "LINES", CUSTOMS: "LINES", DELIVERY: "LINES" },
   notes: "Prices include:\n- airport handling and the airway bill\n- one customs declaration\n- one delivery attempt in working hours\n\nNot included:\n1. storage after five days\n2. inspection fees asked by the authorities\n3. insurance, on request",
   terms: "Duties, taxes and third party charges are invoiced at cost, on receipts.\nRates are subject to space and to the carrier's surcharges on the day of departure.\nAny change in weight, volume or route is quoted again before we ship.\nClaims are received within seven days of delivery.",
-  share_open: true,
   ...over,
 });
 const seal = (party, signerName) => ({ party, signerName, signerRole: "Managing Director", reason: "Approved", signedAt: "22/12/2026 11:00 (UTC+01:00)", contentHash: "a".repeat(64), verifyCode: "ABCD-EFGH-JKLM", qr: "data:image/png;base64,AAAA" });
@@ -244,17 +246,59 @@ describe("the reading order and the figures", () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
 
-  test("the currency is in the headings and on the total, never on every line", () => {
-    const text = visible(build(seven("en"), "en"));
-    // Unit price, amount, total, and the amount in words.
-    expect((text.match(/\bXAF\b|\bFCFA\b/g) || []).length).toBeLessThanOrEqual(4);
-    expect(text).toMatch(/3\D?286\D?000/);
+  test("the currency is in the headings and in each box, in the quotation's own, never on a line (QUO-3)", () => {
+    const page = build(seven("en", { currency: "EUR" }), "en");
+    const labels = summary(page).map(([label]) => label);
+    expect(labels.map((label) => /[A-Za-z0-9%] \(EUR\)$/.test(label))).toEqual([true, true, true, true]);
+    // The three boxes and the total, and the headings of three columns.
+    expect(visible(page).match(/\bEUR\b/g)).toHaveLength(7);
+    expect(visible(build(seven("en"), "en"))).toMatch(/3\D?286\D?000/);
   });
 
-  test("quantity and unit price have columns only when a family shows its lines", () => {
-    expect(html()).not.toContain("Unit Price");
-    expect(html({ family_billing: { FREIGHT: "LINES" } })).toContain("Unit Price");
+  test("the amounts beside the total stand level, whatever their labels take (QUO-2)", () => {
+    const levels = (page) => [...page.slice(page.indexOf('class="s-sum"')).matchAll(/<div class="k"([^>]*)>/g)].map((m) => m[1]).slice(0, 3);
+    expect(levels(build(seven("en"), "en"))).toEqual(["", "", ""]);
+    // One label too long for its box, as "Paid on your behalf, no VAT" was: every box is given its two lines.
+    const long = sheet.summary([["Services", "1"], ["VAT", "2"], ["Paid on your behalf by us and by our agents, no VAT", "3"]], { label: "Total", value: "6" });
+    const [first, ...others] = levels(long.html({ width: 120, lang: "en" }));
+    expect(first).toMatch(/min-height:[\d.]+em/);
+    expect(others).toEqual([first, first]);
   });
+});
+
+/**
+ * A family on one row says how many and at what price (QUO-1). It is the
+ * containers of the shipment, and the only unit price whose product is the
+ * family's own amount.
+ */
+describe("a family on one row has a quantity and a unit price", () => {
+  const priced = (over) => rowsOf(over).filter((r) => r.kind === "group").map((r) => [r.label, r.qty, r.unit, r.amount]);
+
+  test("shared between the containers of the shipment, where that is a whole price", () => {
+    expect(priced({ shipment: { boxes: 2 } })).toEqual([["Customs", 2, 160000, 320000], ["Freight", 2, 500000, 1000000], ["Port", 2, 92750, 185500]]);
+    // 320,000 between three is not a price in francs.
+    expect(priced({ shipment: { boxes: 3 } })).toEqual([["Customs", 1, 320000, 320000], ["Freight", 1, 1000000, 1000000], ["Port", 1, 185500, 185500]]);
+    // In cents it can be one.
+    expect(priced({ currency: "EUR", shipment: { boxes: 8 } })[2]).toEqual(["Port", 8, 23187.5, 185500]);
+  });
+
+  test.each([[undefined], [{}], [{ boxes: 0 }]])("one, at its amount, without a container (%j)", (shipment) => {
+    for (const [, qty, unit, amount] of priced({ shipment })) expect([qty, unit]).toEqual([1, amount]);
+  });
+
+  test("whatever the containers, the page multiplies out, and a family by line is as it was", () => {
+    for (let boxes = 0; boxes < 13; boxes += 1) {
+      for (const r of priceRows(html({ shipment: { boxes }, family_billing: { FREIGHT: "LINES" } }))) expect(r.qty * r.unit).toBe(r.amount);
+    }
+    expect(rowsOf({ shipment: { boxes: 5 }, family_billing: { FREIGHT: "LINES" } }).filter((r) => r.kind === "line").map((r) => [r.qty, r.unit])).toEqual([[2, 450000], [2, 50000]]);
+  });
+});
+
+test.each([
+  ["en", "To accept, choose what suits you: sign and return this quotation, send us your purchase order, or reply to our email."],
+  ["fr", "Pour accepter, à votre convenance : retournez ce devis signé, envoyez-nous votre bon de commande, ou répondez à notre courriel."],
+])("how to accept: any of the three ways, and no link on the paper (%s, QUO-6)", (language, words) => {
+  expect(text(html({}, language))).toContain(words);
 });
 
 /**
@@ -281,8 +325,8 @@ describe("what the total is made of", () => {
   const made = (over = {}, language = "en") => doc.totalRows(record(over), cfg(language)).map((r) => [r.label[language], r.amount]);
 
   test("services, their VAT, and what is paid on the client's behalf, adding up to the total", () => {
-    expect(made()).toEqual([["Services, taxed", 1185500], ["VAT 19.25%", 228234], ["Paid on your behalf, no VAT", 320000]]);
-    expect(made({}, "fr").map(([label]) => label)).toEqual(["Prestations taxées", expect.stringMatching(/^TVA 19,25\s%$/), "Débours, sans TVA"]);
+    expect(made()).toEqual([["Services, taxed", 1185500], ["VAT 19.25%", 228234], ["Disbursement", 320000]]);
+    expect(made({}, "fr").map(([label]) => label)).toEqual(["Prestations taxées", expect.stringMatching(/^TVA 19,25\s%$/), "Débours"]);
   });
 
   test("one kind alone needs no split: a subtotal, and its VAT when it has any", () => {
@@ -296,7 +340,7 @@ describe("what the total is made of", () => {
     const lines = record().lines.map((l, i) => (i === 0 ? { ...l, tax: null, tax_rate: 0 } : l));
     const free = lines[0].amount;
     expect(made({ lines, totals: { service_ht: 1505500, vat_total: 54958.75, total_ttc: 1560458.75 } })).toEqual([
-      ["Services, taxed", 1185500 - free], ["Services, no VAT", free], ["VAT 19.25%", 54959], ["Paid on your behalf, no VAT", 320000],
+      ["Services, taxed", 1185500 - free], ["Services, no VAT", free], ["VAT 19.25%", 54959], ["Disbursement", 320000],
     ]);
   });
 });
@@ -329,7 +373,7 @@ describe("the names a client reads (E2E-49)", () => {
   });
 });
 
-describe("who the client is told to call (E2E-48)", () => {
+describe("who the client is told to call (E2E-48, QUO-4)", () => {
   const document = require("../../src/modules/commercial/quotation/quotation.document");
   const asked = [];
   const db = ({ company = {}, person = null }) => ({
@@ -341,8 +385,8 @@ describe("who the client is told to call (E2E-48)", () => {
       return { rows: [], params };
     },
   });
-  const q = { quotation_id: "q1", entity_id: "e1", quote_request_id: "r1", lead_id: "l1", sent_by: "u1" };
-  const company = { user_id: "u1", company_name: "Demo Freight SARL", company_email: "contact@demo-freight.test", company_phone: "+237 600 000 001" };
+  const q = { quotation_id: "q1", entity_id: "e1", quote_request_id: "r1", lead_id: "l1", sent_by: "maker", created_by: "maker" };
+  const company = { people: ["u1", null, "u2"], company_name: "Demo Freight SARL", company_email: "contact@demo-freight.test", company_phone: "+237 600 000 001" };
 
   test("the person, on their work address and phone", async () => {
     const out = await document.contact(db({ company, person: { name: "Paul Ekambi", email: "paul@demo-freight.test", phone: "+237 600 000 002" } }), q);
@@ -353,11 +397,21 @@ describe("who the client is told to call (E2E-48)", () => {
     asked.length = 0;
     const out = await document.contact(db({ company, person: { name: "Paul Ekambi", email: null, phone: null } }), q);
     expect(out).toEqual({ name: "Paul Ekambi", email: "contact@demo-freight.test", phone: "+237 600 000 001" });
-    expect(asked.join("\n")).not.toMatch(/\bu\.(email|phone|whatsapp)/i);
+    // Neither the login's own address or phone, nor the mailbox or signature somebody set up on it.
+    expect(asked.join("\n")).not.toMatch(/\bu\.(email|phone|whatsapp)|email_connection|user_signature_profile/i);
+  });
+
+  test("nobody follows them: the sales contact of the company, never whoever made or sent it", async () => {
+    const desk = { ...company, people: [null, null, null], desk_name: "Sales Desk", company_email: "sales@demo-freight.test" };
+    const seen = [];
+    const { query } = db({ company: desk, person: { name: "The Platform Account", email: "platform@demo-freight.test", phone: "1" } });
+    expect(await document.contact({ query: (sql, params) => { seen.push(params); return query(sql, params); } }, q))
+      .toEqual({ name: "Sales Desk", email: "sales@demo-freight.test", phone: "+237 600 000 001" });
+    expect(JSON.stringify(seen)).not.toContain("maker");
   });
 
   test("nobody at all: the company; nothing at all: no contact block", async () => {
-    expect(await document.contact(db({ company: { ...company, user_id: null } }), q)).toEqual({ name: "Demo Freight SARL", email: "contact@demo-freight.test", phone: "+237 600 000 001" });
+    expect(await document.contact(db({ company: { ...company, people: [] } }), q)).toEqual({ name: "Demo Freight SARL", email: "contact@demo-freight.test", phone: "+237 600 000 001" });
     expect(await document.contact(db({ company: {} }), q)).toBeNull();
   });
 });

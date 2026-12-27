@@ -50,7 +50,7 @@ export type RecordFacts = {
   kind?: string;
   number?: string;
   who?: string;
-  /** The operations file it is for: "SLAS-OPS-2026-0001". */
+  /** The operations file it is for: "SLAS-OPS-2026-0001". For a costing made before there is one, its quote request. */
   file?: string;
   amount?: string | number;
   currency?: string;
@@ -102,6 +102,9 @@ export function recordLine(
     day: on && until && on !== until ? tv("{{from}} to {{to}}", { from: on, to: until }) : on || until,
   };
 }
+
+/** Whose it is and for which file, for a row that already has a title of its own: "Probe SARL, SLAS-OPS-2026-0001". */
+export const whoseRecord = (facts?: RecordFacts | null) => [facts?.who, facts?.file].filter(Boolean).join(", ");
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-/i;

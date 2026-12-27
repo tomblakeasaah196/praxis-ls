@@ -43,9 +43,12 @@ const dossierSvc = require("../../src/modules/operations/operations_file/operati
 const leads = require("../../src/modules/sales/lead/lead.service");
 const { notify } = require("../../src/modules/notification/notification.service");
 const { AppError } = require("../../src/utils/errors");
+const costingAsks = require("../../src/modules/costing/costing_request/costing_request.service");
+const costingSheets = require("../../src/modules/costing/costing/costing.service");
+const inCharge = require("../../src/modules/operations/operations_file/operations_file.in_charge");
 const lifecycle = require("../../src/modules/master/party-lifecycle.service");
 const { emitEvent } = require("../../src/shared/events/emit");
-const { win, openFile, routeOf, draftSentence } = require("../../src/modules/sales/quote_request/quote_request.win");
+const { win, openFile, routeOf, routeFor, draftSentence } = require("../../src/modules/sales/quote_request/quote_request.win");
 const handler = require("../../src/orchestration/handlers/quotation-accepted-win-request");
 
 const QR = "11111111-1111-4111-8111-111111111111";
@@ -191,6 +194,45 @@ describe("the win", () => {
     expect(verbs(c).lastIndexOf("COMMIT")).toBeGreaterThan(verbs(c).lastIndexOf("RELEASE"));
   });
 
+  test("OPS-4: the place of collection, the commodity and the warehouse go on the file", async () => {
+    stored = openRequest({ incoterm: "EXW", collection_location: "Factory gate, Antalya", delivery_location: "Bonanjo, Douala", warehouse_location: "Shed 4", cargo_description: "Ceramic tiles\nOn pallets" });
+    await win(makeClient({ request: stored }), { id: QR, actor: {} });
+    const [, asked] = dossierSvc.openForWin.mock.calls[0];
+    expect(asked.data).toMatchObject({ incoterm: "EXW", place_receipt: "Factory gate, Antalya", place_delivery: "Bonanjo, Douala", commodity: "Ceramic tiles", commodity_desc: "Ceramic tiles\nOn pallets" });
+    expect(asked.ifAsked).toEqual({ warehouse_location: "Shed 4" });
+  });
+
+  describe("OPS-5: the file starts with the operations person who did the costing", () => {
+    const opened = async ({ officer = null, preparer = null, able = true } = {}) => {
+      jest.spyOn(costingAsks, "officerFor").mockResolvedValue(officer);
+      jest.spyOn(costingSheets, "preparerForRequest").mockResolvedValue(preparer);
+      jest.spyOn(inCharge, "canBe").mockResolvedValue(able);
+      jest.spyOn(inCharge, "assertCanBe").mockResolvedValue(undefined);
+      await win(makeClient({ request: openRequest() }), { id: QR, actor: {} });
+      return dossierSvc.openForWin.mock.calls[0][1].data.owner_ops_id;
+    };
+    afterEach(() => jest.restoreAllMocks());
+
+    test("the officer who had it to price, else whoever prepared the costing", async () => {
+      await expect(opened({ officer: "ops1", preparer: "ops2" })).resolves.toBe("ops1");
+      dossierSvc.openForWin.mockClear();
+      await expect(opened({ preparer: "ops2" })).resolves.toBe("ops2");
+    });
+
+    test("nobody, rather than the salesperson, somebody who cannot hold a file, or a guess", async () => {
+      for (const x of [{ preparer: "U1" }, { officer: "gone", able: false }, {}]) {
+        dossierSvc.openForWin.mockClear();
+        await expect(opened(x)).resolves.toBeUndefined();
+      }
+    });
+
+    test("a failure to find them opens the file all the same", async () => {
+      jest.spyOn(costingAsks, "officerFor").mockRejectedValue(new Error("no such table"));
+      const out = await win(makeClient({ request: openRequest() }), { id: QR, actor: {} });
+      expect(out.dossier_id).toBe(FILE);
+    });
+  });
+
   test("E2E-46: the boxes, packages and volume the client gave go on the file with everything else", async () => {
     const containers = [{ size: "40HC", count: 3 }];
     stored = openRequest({ containers, package_count: 1240, volume_cbm: "68.5", delivery_location: "Rue Pau, Akwa, Douala" });
@@ -296,6 +338,89 @@ describe("the win", () => {
   test("the file carries only what the request holds: 'Not sure' is not a term", () => {
     expect(routeOf({ incoterm: "TBD" })).toEqual({});
     expect(routeOf({ incoterm: "N/A", origin_location: "Kribi" })).toEqual({ pol: "Kribi" });
+  });
+});
+
+/* ── the two ends of the journey (a delivery inland) ───────────────────────── */
+
+describe("the client's two ends, in the boxes the service's form asks them in", () => {
+  const { serviceForms } = require("../helpers/service-forms");
+  const PLACE = "00000000-0000-4000-8000-0000000000c1";
+  /** The database as far as this reads it: a service, its form, and the name of one place. */
+  const service = (key, mode, { form = serviceForms()[key] } = {}) => {
+    repo.serviceTypeById.mockResolvedValue({ transport_mode: mode });
+    return {
+      query: jest.fn(async (sql) => {
+        if (/FROM service_type_field_set/.test(sql)) return { rows: form ? [{ service_type_field_set_id: "fs-1" }] : [] };
+        if (/FROM service_type_field f/.test(sql)) return { rows: form };
+        return { rows: /FROM geo_place/.test(sql) ? [{ geo_place_id: PLACE, name: "N'Djamena" }] : [] };
+      }),
+    };
+  };
+  const asked = (over = {}) => ({ service_type_id: "st-1", origin_location: "Douala", destination_location: "N'Djamena, Chad", ...over });
+
+  test("a corridor ends at its final destination, and its port of entry is left to Operations", async () => {
+    expect(await routeFor(service("HINTERLAND_TRANSIT", "ROAD"), asked())).toEqual({ pol: "Douala", place_delivery: "N'Djamena, Chad" });
+    expect(await routeFor(service("RAIL_HINTERLAND_TRANSIT", "RAIL"), asked())).toEqual({ pol: "Douala", place_delivery: "N'Djamena, Chad" });
+    // A place the client or Sales picked is said by its name: only a port keeps its link on the file.
+    expect(await routeFor(service("HINTERLAND_TRANSIT", "ROAD"), asked({ destination_place_id: PLACE }))).toEqual({ pol: "Douala", place_delivery: "N'Djamena" });
+    // An address there completes it, and the town is not said twice.
+    const address = async (delivery_location) => (await routeFor(service("HINTERLAND_TRANSIT", "ROAD"), asked({ delivery_location }))).place_delivery;
+    expect(await address("Quartier Farcha")).toBe("N'Djamena, Chad, Quartier Farcha");
+    expect(await address("Quartier Farcha, N'Djamena, Chad")).toBe("Quartier Farcha, N'Djamena, Chad");
+  });
+
+  test("an inland transport has two addresses and no port", async () => {
+    expect(await routeFor(service("INLAND_TRANSPORTATION", "ROAD"), asked({ destination_location: "Bafoussam", collection_location: "Zone portuaire" })))
+      .toEqual({ place_receipt: "Douala, Zone portuaire", place_delivery: "Bafoussam" });
+  });
+
+  test("a box Sales answered keeps their answer, and what the client said goes in no other", async () => {
+    const file_details = { entry_port: "Kribi", final_destination: "Moundou" };
+    expect(await routeFor(service("HINTERLAND_TRANSIT", "ROAD"), asked({ file_details }))).toEqual({ pol: "Douala" });
+    expect(await routeFor(service("HINTERLAND_TRANSIT", "ROAD"), asked({ file_details: { ...file_details, final_destination: " " } })))
+      .toEqual({ pol: "Douala", place_delivery: "N'Djamena, Chad" });
+    // The client's own address stays with it, said once: Sales may send back the two they were shown.
+    const answered = async (final_destination) => (await routeFor(service("HINTERLAND_TRANSIT", "ROAD"),
+      asked({ delivery_location: "Quartier Farcha", file_details: { final_destination } }))).place_delivery;
+    expect(await answered("Moundou")).toBe("Moundou, Quartier Farcha");
+    expect(await answered("N'Djamena, Chad, Quartier Farcha")).toBe("N'Djamena, Chad, Quartier Farcha");
+  });
+
+  test("a sea or air request names its two ports, whatever box the form ends with", async () => {
+    const ports = { origin_location: "Marseille", destination_location: "Douala", destination_place_id: PLACE };
+    const as = { pol: "Marseille", pod: "Douala", pod_place_id: PLACE };
+    expect(await routeFor(service("END_TO_END_SEA_FREIGHT", "SEA"), asked(ports))).toEqual(as);
+    expect(await routeFor(service("END_TO_END_AIR_FREIGHT", "AIR"), asked(ports))).toEqual(as);
+    // The mode the request was read with is not looked up again.
+    repo.serviceTypeById.mockClear();
+    expect(await routeFor(service("END_TO_END_SEA_FREIGHT"), asked({ ...ports, service_mode: "SEA" }))).toEqual(as);
+    expect(repo.serviceTypeById).not.toHaveBeenCalled();
+  });
+
+  test("a service with no form, or whose form asks for its two ends by port, keeps the columns", async () => {
+    const as = { pol: "Douala", pod: "N'Djamena, Chad" };
+    expect(await routeFor(service("HINTERLAND_TRANSIT", "ROAD", { form: null }), asked())).toEqual(as);
+    expect(await routeFor(service("RAIL_TRANSPORTATION", "RAIL"), asked())).toEqual(as);
+    expect(await routeFor({ query: jest.fn() }, asked({ service_type_id: null }))).toEqual(as);
+  });
+
+  test("the file opens with them, and a form that cannot be read stops no win", async () => {
+    const corridor = openRequest({ service_type_id: "st-1", origin_location: "Douala", destination_location: "N'Djamena, Chad" });
+    const wins = async (form) => {
+      stored = corridor;
+      const known = service("HINTERLAND_TRANSIT", "ROAD");
+      const db = makeClient({ request: corridor });
+      const answer = db.query.getMockImplementation();
+      db.query.mockImplementation(async (sql, params) => (/FROM service_type_field/.test(sql) ? form(known, sql) : answer(sql, params)));
+      const out = await win(db, { id: QR, via: "QUOTATION", actor: {} });
+      expect(out.request.stage).toBe("WON");
+      return dossierSvc.openForWin.mock.calls.at(-1)[1].data;
+    };
+    const filed = await wins((known, sql) => known.query(sql));
+    expect([filed.pol, filed.pod, filed.place_delivery]).toEqual(["Douala", undefined, "N'Djamena, Chad"]);
+    const kept = await wins(async () => { throw new Error("the form cannot be read"); });
+    expect([kept.pol, kept.pod]).toEqual(["Douala", "N'Djamena, Chad"]);
   });
 });
 

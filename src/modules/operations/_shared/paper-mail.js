@@ -42,8 +42,9 @@ const TITLES = Object.freeze({
 const titleOf = (docType, lang) => (TITLES[docType] || { en: "Document", fr: "Document" })[lang];
 const withNumber = (title, number) => (has(number) ? `${title} ${text(number)}` : title);
 
-/** A transit order the client still has to sign. After that it only informs. */
-const awaitsSignature = (docType, status) => docType === "TRANSIT_ORDER" && ["DRAFT", "ISSUED"].includes(status);
+/** A paper the client still has to sign: the order before we declare, the note
+ *  when the goods arrive. After that it only informs. */
+const awaitsSignature = (docType, status) => Object.hasOwn(TITLES, docType) && ["DRAFT", "ISSUED"].includes(status);
 
 /** The first few, and how many more: a file of forty boxes is not listed in an email. */
 function several(items, lang, max = 3) {
@@ -125,16 +126,22 @@ function transitWords(d, { lang, online }) {
     : "Please check it, sign and stamp it, then send it back by replying to this email."];
 }
 
-function deliveryWords(d, { lang }) {
+function deliveryWords(d, { lang, online }) {
   const fr = lang === "fr";
   if (d.status === "DELIVERED") {
     return [fr
       ? "Vos marchandises ont été livrées. Veuillez trouver ci-joint le bon de livraison, à conserver dans vos dossiers."
       : "Your goods have been delivered. Please find attached the delivery note, for your records.", ""];
   }
+  const opening = fr ? "Vos marchandises sont en cours de livraison. Veuillez trouver ci-joint leur bon de livraison."
+    : "Your goods are on their way to you. Please find attached their delivery note.";
+  if (online) {
+    return [opening, fr
+      ? "À leur arrivée, nous vous prions de les contrôler, puis de signer le bon en ligne avec le bouton ci-dessous. Vous pouvez aussi signer et cacheter l'exemplaire du chauffeur."
+      : "When they arrive, please check them, then sign the note online with the button below. You can also sign and stamp the driver's copy."];
+  }
   return [
-    fr ? "Vos marchandises sont en cours de livraison. Veuillez trouver ci-joint leur bon de livraison."
-      : "Your goods are on their way to you. Please find attached their delivery note.",
+    opening,
     fr ? "À leur arrivée, nous vous prions de les contrôler, d'inscrire vos réserves éventuelles sur le bon, puis de le signer et d'y apposer votre cachet."
       : "When they arrive, please check them, write any reservation on the note, then sign and stamp it.",
   ];
@@ -150,7 +157,7 @@ function covering({ docType, data, language, message = null, sign = null }) {
   const fr = lang === "fr";
   const d = data || {};
   const online = Boolean(sign && sign.url);
-  const [opening, ask] = docType === "TRANSIT_ORDER" ? transitWords(d, { lang, online }) : deliveryWords(d, { lang });
+  const [opening, ask] = docType === "TRANSIT_ORDER" ? transitWords(d, { lang, online }) : deliveryWords(d, { lang, online });
   const typed = paragraphs(message);
   const own = docType === "TRANSIT_ORDER" ? transitFacts(d, lang) : deliveryFacts(d, lang);
   const route = own.find((f) => f.label === (fr ? "Trajet" : "Route"));

@@ -20,11 +20,12 @@ const SCANS = {
     );
     return rows.map((r) => ({ entity_ref: "cost_entry:" + r.cost_entry_id, message: `A cost of ${moneyText(r.amount)} has no supporting document.` }));
   },
+  // Only a bill on a purchase order (owner, 25/12/2026): with no order, no goods are waited for.
   "procurement.unmatched": async (client) => {
     const { rows } = await client.query(
-      "SELECT si.supplier_invoice_id FROM supplier_invoice si " +
-        "LEFT JOIN goods_received_note g ON g.po_id = si.po_id AND g.three_way_matched = true " +
-        "WHERE si.status = 'POSTED_LOCKED' AND g.grn_id IS NULL",
+      `SELECT si.supplier_invoice_id FROM supplier_invoice si
+        WHERE si.status = 'POSTED_LOCKED' AND si.po_id IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM goods_received_note g WHERE g.po_id = si.po_id AND g.three_way_matched)`,
     );
     return rows.map((r) => ({ entity_ref: "supplier_invoice:" + r.supplier_invoice_id, message: "Posted supplier invoice without a matched GRN" }));
   },

@@ -421,6 +421,34 @@ describe("a shipment whose file is closed", () => {
     expect(line.closest("li")).toHaveTextContent("Step 1");
     expect(container.querySelectorAll(".whitespace-pre-line")).toHaveLength(1);
   });
+
+  it("opens and saves the document shown on a step, and offers none on the others", async () => {
+    const shown = { original_name: "declaration.pdf", name_en: "Customs Declaration", name_fr: "Déclaration en douane" };
+    stubApi(true, {
+      "/portal/client/shipments/d1": () => [200, { data: { shipment: { ...CARD, status: "OPEN" }, milestones: STEPS.map((s, i) => ({ ...s, document: i === 0 ? shown : null })), assumptions: [], facts: null, requests: [], documents: [], invoices: [] } }],
+      "/portal/client/tickets": () => [200, { data: [] }],
+      "/portal/client/shipments/d1/stages/m0/document": () => [200, {}],
+    });
+    sessionStorage.setItem("praxis.portal.token", "tok");
+    const saved = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const opened = vi.spyOn(window, "open").mockReturnValue(null);
+    URL.createObjectURL = vi.fn(() => "blob:file");
+    URL.revokeObjectURL = vi.fn();
+    const { findByRole, getAllByRole, getByRole } = await mount("/portal/shipments/d1");
+    const name = await findByRole("button", { name: "Open Customs Declaration" });
+    expect(name.closest("li")).toHaveTextContent("Step 0");
+    expect(getAllByRole("button", { name: /^Open Customs/ })).toHaveLength(1);
+    // A tab is asked for before the wait; refused one, the file is saved instead.
+    fireEvent.click(name);
+    expect(opened).toHaveBeenCalledWith("", "_blank");
+    await waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
+    fireEvent.click(getByRole("button", { name: "Download Customs Declaration" }));
+    await waitFor(() => expect(saved).toHaveBeenCalledTimes(2));
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(calls.filter((c) => c === "GET /portal/client/shipments/d1/stages/m0/document")).toHaveLength(2);
+    saved.mockRestore();
+    opened.mockRestore();
+  });
 });
 
 describe("a colleague given only Billing", () => {
@@ -588,7 +616,7 @@ describe("an invoice's supporting documents", () => {
     made_of: [
       { label: "Services, taxed", amount: 350000 },
       { label: "VAT 19.25%", amount: 100000 },
-      { label: "Paid on your behalf, no VAT", amount: 1400000 },
+      { label: "Disbursement", amount: 1400000 },
     ],
     summary: INVOICE,
     how_to_pay: null,
@@ -639,7 +667,7 @@ describe("an invoice's supporting documents", () => {
     const total = (label: string) => said(getByText(label).parentElement);
     expect(total("Services, taxed")).toBe("Services, taxed350,000 XAF");
     expect(total("VAT 19.25%")).toBe("VAT 19.25%100,000 XAF");
-    expect(total("Paid on your behalf, no VAT")).toBe("Paid on your behalf, no VAT1,400,000 XAF");
+    expect(total("Disbursement")).toBe("Disbursement1,400,000 XAF");
   });
 
   it("says so when the documents are too large to download together", async () => {
@@ -896,7 +924,7 @@ describe("quotations (meeting 6, PR 4)", { timeout: 20000 }, () => {
         made_of: [
           { label: "Services, taxed", amount: 600000 },
           { label: "VAT 19.25%", amount: 100000 },
-          { label: "Paid on your behalf, no VAT", amount: 400000 },
+          { label: "Disbursement", amount: 400000 },
         ],
         rate_note: null,
       },
@@ -1006,7 +1034,7 @@ describe("quotations (meeting 6, PR 4)", { timeout: 20000 }, () => {
     const made = (label: string) => getByText(label).parentElement?.textContent?.replace(/\u00a0/g, " ");
     expect(made("Services, taxed")).toBe("Services, taxed600,000 XAF");
     expect(made("VAT 19.25%")).toBe("VAT 19.25%100,000 XAF");
-    expect(made("Paid on your behalf, no VAT")).toBe("Paid on your behalf, no VAT400,000 XAF");
+    expect(made("Disbursement")).toBe("Disbursement400,000 XAF");
     expect(getAllByText(en.offer.ttc).length).toBeGreaterThan(0);
     fireEvent.click(getByText(en.offer.back));
     await waitFor(() => expect(getByTestId("loc").textContent).toBe("/portal/quotations"));

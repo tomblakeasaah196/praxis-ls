@@ -120,6 +120,13 @@ describe("legacy — a number is burned once, at issue", () => {
     expect(patch).toMatchObject({ status: "ISSUED", doc_number: "DN-2026-0001" });
   });
 
+  // DEL-02: a note made in December for 3 January was numbered 2027.
+  it("numbers it in the year it is issued, not in that of its delivery", async () => {
+    stubNote({ status: "DRAFT", approval_state: "APPROVED", delivery_date: "2099-01-03" });
+    await service.issue(fakeClient(), { id: DN, actor: {} });
+    expect(mockAllocate.mock.calls.at(-1)[1].date.slice(0, 4)).toBe(String(new Date().getFullYear()));
+  });
+
   it("refuses to re-issue, so a second number can never be burned", async () => {
     // THE legacy bug: create.php ignores the dn_number the client sends back,
     // so every subsequent save INSERTed a new row with a new number and
@@ -262,13 +269,10 @@ describe("lifecycle", () => {
     expect(() => rules.assertTransition("DELIVERED", "ISSUED")).toThrow(/final/);
   });
 
-  it("locks the consignee once the note is with the driver", () => {
-    expect(() => rules.assertEditable({ status: "ISSUED" }, { consignee: "Someone else" }))
-      .toThrow(/only/);
-  });
-
-  it("still allows the address to be corrected mid-run", () => {
-    expect(rules.assertEditable({ status: "ISSUED" }, { address: "Gate 4" })).toBe(true);
+  it("changes until it is approved, and not after: neither its cargo nor its address", () => {
+    expect(rules.assertEditable({ status: "DRAFT", approval_state: null })).toBe(true);
+    expect(() => rules.assertEditable({ status: "DRAFT", approval_state: "APPROVED" })).toThrow(/Unlock it first/);
+    expect(() => rules.assertEditable({ status: "ISSUED" })).toThrow(/Unlock it first/);
   });
 
   it("requires a reason to cancel", async () => {

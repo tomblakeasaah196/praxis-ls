@@ -38,16 +38,26 @@ const updateLine = (client, lineId, fields) =>
 
 /**
  * Just the identity of each line — what the in-place upsert needs to decide
- * whether a payload line is an edit or an insert (12771).
+ * whether a payload line is an edit or an insert (12771), and the account it
+ * was given with its charge, which no screen sends back (E2E-120).
  *
  * `listLines` is `SELECT *` and runs on every read of the request; this runs on
- * every SAVE of a draft and needs three columns.
+ * every SAVE of a draft and needs a few columns.
  */
 async function lineIdentities(client, id) {
   const { rows } = await client.query(
-    "SELECT cash_request_line_id, costing_line_id, line_no FROM cash_request_line " +
+    "SELECT cash_request_line_id, costing_line_id, line_no, dictionary_item_id, settle_account FROM cash_request_line " +
       "WHERE cash_request_id = $1 ORDER BY line_no, cash_request_line_id",
     [id],
+  );
+  return rows;
+}
+
+/** What the chart of accounts says of these codes: whether an entry can go on one, and what it asks for. */
+async function chartAccounts(client, codes) {
+  const { rows } = await client.query(
+    "SELECT code, class, is_postable, requires_analytic, is_active FROM chart_of_accounts WHERE code = ANY($1::text[])",
+    [codes],
   );
   return rows;
 }
@@ -306,7 +316,7 @@ async function paidForSource(client, kind, sourceId) {
 module.exports = {
   askedForSource, requestsForSource, paidForSource,
   insertCR, getCR, getCRForUpdate, paymentsTotal,
-  insertLine, updateLine, deleteLinesExcept, lineIdentities, listLines,
+  insertLine, updateLine, deleteLinesExcept, lineIdentities, chartAccounts, listLines,
   insertPayment, listPayments, getPayment, updatePayment,
   update, list, kpis,
 };

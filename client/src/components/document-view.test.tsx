@@ -9,11 +9,12 @@
  * Send carries a human file name and wording with no dash, and a contract goes
  * for signature instead of as an attachment.
  */
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { describe, expect, it, vi, afterEach, beforeEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { apiClientMock, authContextMock, renderScreen, fixtures } from "@/test/screen-harness";
-import type { DocView } from "@/lib/document-api";
+import i18n from "@/lib/i18n";
+import type { DocHistoryItem, DocView } from "@/lib/document-api";
 
 const { getView, getPdf, sendToSign, sendOptions, loadPdfjs } = vi.hoisted(() => ({
   sendOptions: vi.fn(),
@@ -115,6 +116,7 @@ beforeEach(() => {
   sendOptions.mockReset().mockResolvedValue({ external_signing: true, addresses: [{ email: "awa@example.com", where: ["WORK"] }] });
   HTMLCanvasElement.prototype.getContext = vi.fn(() => ({})) as unknown as typeof HTMLCanvasElement.prototype.getContext;
 });
+afterEach(async () => { await i18n.changeLanguage("en"); });
 
 // Send here opened the ordinary mail window, which never marked the order as sent (TRO-03).
 describe("a paper with a send of its own", () => {
@@ -177,13 +179,14 @@ describe("DocumentPage shows the real document", () => {
     expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
   });
 
-  // A cancelled delivery note offered Send here, and the letter opened with its PDF (OPS-10).
+  // A cancelled paper offered Send here, and the letter opened with its PDF (OPS-10).
+  // Transit orders and delivery notes bring their own buttons, which say it themselves.
   it("says why a cancelled paper is not sent, where a draft says what it waits for", async () => {
-    getView.mockResolvedValue({ ...INVOICE, doc_type: "DELIVERY_NOTE", status: "CANCELLED", draft: false, unsendable: "A cancelled delivery note cannot be sent to the client." });
+    getView.mockResolvedValue({ ...INVOICE, doc_type: "PURCHASE_ORDER", status: "CANCELLED", draft: false, unsendable: "A cancelled purchase order cannot be sent to the client." });
     pdfOf(1);
-    open("DELIVERY_NOTE");
+    open("PURCHASE_ORDER");
     const details = await screen.findByRole("complementary", { name: "Document Details" });
-    expect(await within(details).findByText("A cancelled delivery note cannot be sent to the client.")).toBeInTheDocument();
+    expect(await within(details).findByText("A cancelled purchase order cannot be sent to the client.")).toBeInTheDocument();
     expect(within(details).getByText("Cannot Be Sent")).toBeInTheDocument();
     expect(within(details).queryByText("Draft")).toBeNull();
     expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
@@ -198,6 +201,32 @@ describe("DocumentPage shows the real document", () => {
     const details = await screen.findByRole("complementary", { name: "Document Details" });
     expect(await within(details).findByText(words)).toBeInTheDocument();
     expect(within(details).getByText("Draft")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
+  });
+
+  // Titled "Costing 76e27c05", the start of its internal id (E2E-114).
+  it("a paper without a number is titled as a draft, with its client under it", async () => {
+    getView.mockResolvedValue({
+      ...INVOICE, doc_type: "COSTING", ref: "costing:abc", title: { en: "Costing", fr: "Chiffrage" }, module_key: "MOD-46",
+      number: null, status: "DRAFT", draft: true, facts: [{ key: "request", value: "DEMO-REQ-2026-0004", kind: "text" }],
+    });
+    pdfOf(1);
+    open("COSTING");
+    const title = await screen.findByRole("heading", { name: "Draft Costing" });
+    // The title says it: no "Draft" a second time beside it.
+    expect(title.parentElement).toHaveTextContent(/^Draft Costing$/);
+    expect(screen.getByText("Example Client SA")).toBeInTheDocument();
+    const details = screen.getByRole("complementary", { name: "Document Details" });
+    expect(within(details).getByText("It gets its number once it is submitted for approval.")).toBeInTheDocument();
+    expect(within(details).getByText("DEMO-REQ-2026-0004")).toBeInTheDocument();
+  });
+
+  it("an order not issued yet is a draft that is not sent", async () => {
+    getView.mockResolvedValue({ ...INVOICE, doc_type: "PURCHASE_ORDER", ref: "purchase_order:abc", title: { en: "Purchase order", fr: "Bon de commande" }, module_key: "MOD-60", number: null, status: "APPROVED_LOCKED", draft: true });
+    pdfOf(1);
+    open("PURCHASE_ORDER");
+    expect(await screen.findByRole("heading", { name: "Draft Purchase Order" })).toBeInTheDocument();
+    expect(await screen.findByText("It gets its number, and can be sent, once it is issued.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
   });
 
@@ -300,5 +329,39 @@ describe("Send", () => {
     open("FINAL_INVOICE");
     expect(await screen.findByText("Emailed to ap@example.com")).toBeInTheDocument();
     expect(screen.getByText(/^16 Dec\.? 2026$/)).toBeInTheDocument();
+  });
+
+  // "Emailed to ..." stood beside an email TEST had withheld (E2E-119).
+  const PASTS: { h: Partial<DocHistoryItem>; en: string; fr: string }[] = [
+    { h: { status: "SENT" }, en: "Emailed to ap@example.com", fr: "Envoyé par e-mail à ap@example.com" },
+    { h: { status: "SUPPRESSED" }, en: "Not sent to ap@example.com: TEST does not send emails", fr: "Non envoyé à ap@example.com : TEST n'envoie pas d'e-mails" },
+    { h: { status: "FAILED" }, en: "The email to ap@example.com could not be sent", fr: "L'e-mail à ap@example.com n'a pas pu être envoyé" },
+    { h: { kind: "returned" }, en: "The email to ap@example.com came back, not delivered", fr: "L'e-mail à ap@example.com est revenu sans être remis" },
+    { h: { kind: "sign_link", status: "SENT", email_status: "SENT" }, en: "Signing link sent to ap@example.com", fr: "Lien de signature envoyé à ap@example.com" },
+    { h: { kind: "sign_link", status: "SENT", email_status: "SUPPRESSED" }, en: "Signing link made for ap@example.com, not sent: TEST does not send emails", fr: "Lien de signature créé pour ap@example.com, non envoyé : TEST n'envoie pas d'e-mails" },
+    { h: { kind: "sign_link", status: "SENT", email_status: "FAILED" }, en: "The signing link for ap@example.com could not be sent", fr: "Le lien de signature de ap@example.com n'a pas pu être envoyé" },
+  ];
+  it.each(PASTS)("says what became of an email: $en", async ({ h, en, fr }) => {
+    getView.mockResolvedValue({ ...INVOICE, history: [{ ...INVOICE.history[0], ...h }] });
+    pdfOf(1);
+    const { unmount } = open("FINAL_INVOICE");
+    expect(await screen.findByText(en)).toBeInTheDocument();
+    unmount();
+    await i18n.changeLanguage("fr");
+    open("FINAL_INVOICE");
+    expect(await screen.findByText(fr)).toBeInTheDocument();
+  });
+
+  // Pressing FR changed the button and never the paper (E2E-118).
+  it("offers FR and EN on an invoice, and none on a quotation, which prints in its own language", async () => {
+    getView.mockResolvedValue(INVOICE);
+    pdfOf(1);
+    const { unmount } = open("FINAL_INVOICE");
+    expect(await screen.findByRole("group", { name: "Document Language" })).toBeInTheDocument();
+    unmount();
+    getView.mockResolvedValue({ ...INVOICE, doc_type: "QUOTATION", title: { en: "Quotation", fr: "Devis" }, module_key: "MOD-27", language: "en", language_fixed: true });
+    open("QUOTATION");
+    expect(await screen.findByText("Emailed to ap@example.com")).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Document Language" })).toBeNull();
   });
 });

@@ -27,11 +27,13 @@ import { SectionTabs } from "@/components/ui/section-tabs";
 import { Select } from "@/components/ui/select";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
+import { useConfirm } from "@/components/ui/use-confirm";
 import { groupTypes, searchWords, typeLabel } from "@/lib/container-types";
 import {
-  NOTHING_TRIED, createSimulation, daysIn, extraChargeRates, fileExtraCharges, numberIn, previewExtraCharges, triesOf, updateSimulation,
+  NOTHING_TRIED, aboutFreeDays, boxProblem, createSimulation, daysIn, extraChargeRates, fileExtraCharges, numberIn, previewExtraCharges, triesOf, triesWrong, updateSimulation, usualDays,
   type Question, type Rates, type SavedSimulation, type TryDraft,
 } from "@/lib/extra-charges";
+import { cn } from "@/lib/cn";
 import { dateFmt, money, num } from "@/lib/format";
 import { localName, tn, tr, trc, tv } from "@/lib/i18n";
 import { listDictRefs, type DictRef } from "@/lib/masterdata-api";
@@ -41,6 +43,7 @@ import { useDebounced } from "@/lib/use-debounced";
 import { errMsg, useList, useRefresh, useResource } from "@/lib/use-resource";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { EstimateFlag, ExtraChargeEstimate } from "./extra-charge-estimate";
+import { UseTheCharges } from "./extra-charge-papers";
 import { ExtraChargeRates } from "./extra-charge-rates";
 
 const EXTRA_CHARGE_TABS = ["simulations", "rates"] as const;
@@ -192,11 +195,14 @@ const questionOf = (d: Draft) =>
     port_place_id: d.port_place_id,
     zone: d.zone || null,
     arrived_on: d.arrived_on,
-    containers: d.rows.filter((r) => r.type).map((r) => ({ container_type_ref_id: r.type, qty: numberIn(r.qty, 1000) ?? 0 })),
+    containers: d.rows.filter((r) => r.type).map((r) => ({ container_type_ref_id: r.type, qty: numberIn(r.qty) ?? 0 })),
     free_port_days: daysIn(d.freePort),
     free_empty_days: daysIn(d.freeEmpty),
     ...triesOf(d.tries),
   });
+
+/** A box says something that is no number of days or no percentage. */
+const wrongIn = (d: Draft) => Boolean(boxProblem(d.freePort, "days") || boxProblem(d.freeEmpty, "days")) || triesWrong(d.tries);
 
 function SimulationWindow({
   rates,
@@ -227,6 +233,7 @@ function SimulationWindow({
   const [touched, setTouched] = React.useState(!saved?.result);
   const [saving, setSaving] = React.useState<"new" | "same" | null>(null);
   const [problem, setProblem] = React.useState<string | null>(null);
+  const [confirm, confirmUi] = useConfirm();
   const nextId = React.useRef(1000);
 
   const change = (part: Partial<Draft>) => {
@@ -236,13 +243,14 @@ function SimulationWindow({
   const setRow = (id: number, part: Partial<Row>) => change({ rows: draft.rows.map((r) => (r.id === id ? { ...r, ...part } : r)) });
 
   const asked = questionOf(draft);
+  const wrong = wrongIn(draft);
   const key = asked.success ? JSON.stringify(asked.data) : null;
   const settled = useDebounced(key, 300);
   const preview = useQuery({
     queryKey: [TENANT_KEY, "extra-charge-preview", settled],
     queryFn: () => previewExtraCharges(JSON.parse(settled as string) as Question),
     // Only the question as it now stands: nothing is asked while somebody types.
-    enabled: touched && key !== null && settled === key,
+    enabled: touched && key !== null && settled === key && !wrong,
     placeholderData: keepPreviousData,
     // The rates may have changed since the same question was asked.
     staleTime: 0,
@@ -252,7 +260,7 @@ function SimulationWindow({
   const result = touched && !key ? null : (touched ? preview.data : null) ?? saved?.result ?? null;
   const busy = taking || (touched && key !== null && (key !== settled || preview.isFetching));
   const failed = touched && key && preview.error ? errMsg(preview.error) : null;
-  const standard = result?.free_time.standard[0];
+  const standard = result?.free_time.standard;
 
   const listed = portsOf(rates);
   const ports = filePort && !listed.some((p) => p.id === filePort.id) ? [...listed, filePort] : listed;
@@ -306,7 +314,30 @@ function SimulationWindow({
       setSaving(null);
     }
   }
-  const ready = touched && asked.success && Boolean(result) && !busy && !failed;
+
+  /** The simulation the PDF is made from: this one as saved, or saved now if it was not. */
+  async function savedId(): Promise<string | null> {
+    if (saved?.result && !touched) return saved.extra_charge_simulation_id;
+    if (!asked.success) return null;
+    const same = Boolean(saved?.result && canEdit);
+    const ok = await confirm({
+      title: tr("Save this simulation first?"),
+      body: same ? tr("The PDF is made from the saved simulation. Your changes are saved on this one.") : tr("The PDF is made from the saved simulation."),
+      confirmLabel: tr("Save and Continue"),
+      cancelLabel: tr("Go Back"),
+    });
+    if (!ok) return null;
+    setProblem(null);
+    try {
+      const row = same && saved ? await updateSimulation(saved.extra_charge_simulation_id, asked.data) : await createSimulation(asked.data);
+      onSaved();
+      return row.extra_charge_simulation_id;
+    } catch (e) {
+      setProblem(errMsg(e));
+      return null;
+    }
+  }
+  const ready = touched && asked.success && Boolean(result) && !busy && !failed && !wrong;
 
   return (
     <Dialog
@@ -329,6 +360,7 @@ function SimulationWindow({
         </>
       }
     >
+      {confirmUi}
       <div className="grid gap-6 lg:grid-cols-[20rem_minmax(0,1fr)]">
         <div className="space-y-4">
           <OperationsFilePicker
@@ -399,12 +431,12 @@ function SimulationWindow({
             <Button variant="outline" size="sm" onClick={() => change({ rows: [...draft.rows, blankRow((nextId.current += 1))] })}>{tr("Add a Container")}</Button>
           </div>
 
-          <div className="grid grid-cols-2 items-end gap-3">
-            <Field label={tr("Free Time in Port (Days)")} about={tr("Only when the shipping line agreed something else. Left empty, its usual days are used.")} aboutLabel={tr("About the free days")}>
-              <Input inputMode="numeric" className="num" value={draft.freePort} placeholder={text(standard?.port)} onChange={(e) => change({ freePort: e.target.value })} />
+          <div className={cn("grid grid-cols-2 gap-3", wrong ? "items-start" : "items-end")}>
+            <Field label={tr("Free Time in Port (Days)")} about={aboutFreeDays(standard)} aboutLabel={tr("About the free days")} error={boxProblem(draft.freePort, "days")}>
+              <Input inputMode="numeric" className="num" value={draft.freePort} placeholder={usualDays(standard, "port")} onChange={(e) => change({ freePort: e.target.value })} />
             </Field>
-            <Field label={tr("Free Time for the Empty (Days)")}>
-              <Input inputMode="numeric" className="num" value={draft.freeEmpty} placeholder={text(standard?.empty)} onChange={(e) => change({ freeEmpty: e.target.value })} />
+            <Field label={tr("Free Time for the Empty (Days)")} error={boxProblem(draft.freeEmpty, "days")}>
+              <Input inputMode="numeric" className="num" value={draft.freeEmpty} placeholder={usualDays(standard, "empty")} onChange={(e) => change({ freeEmpty: e.target.value })} />
             </Field>
           </div>
         </div>
@@ -419,7 +451,16 @@ function SimulationWindow({
           )}
           {result && !failed ? (
             <>
-              <ExtraChargeEstimate result={result} tries={draft.tries} onTries={(tries) => change({ tries })} busy={busy} />
+              <ExtraChargeEstimate result={result} tries={draft.tries} onTries={(tries) => change({ tries })} busy={busy || wrong} />
+              {(touched ? asked.success : saved?.asked) && (
+                <UseTheCharges
+                  of={{ question: (touched && asked.success ? asked.data : saved?.asked) as Question }}
+                  pdf={(saved?.result && (!touched || canEdit)) || canCreate ? { docType: "EXTRA_CHARGE_SIMULATION", id: savedId } : null}
+                  ready={async () => true}
+                  disabled={busy || wrong || saving !== null}
+                  onSaved={onSaved}
+                />
+              )}
               <p className="text-micro text-muted-foreground">
                 {tn(result.box_count, "For {{n}} container. An estimate: nothing is posted to the accounts.", "For {{n}} containers. An estimate: nothing is posted to the accounts.")}
               </p>

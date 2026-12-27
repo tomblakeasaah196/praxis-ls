@@ -20,6 +20,7 @@ module.exports = {
   /* 15758: the document a milestone asked for, added after it was completed
    * without one. Audit only: nothing subscribes to it. */
   DOCUMENT_ADDED: "milestone.document_added",
+  DOCUMENT_SHOWN: "milestone.document_shown",
   STAGE_INSERTED: "milestone.stage_inserted",
   /* 15920: one file's own stages, changed by a person. Audit only. */
   STAGE_MOVED: "milestone.stage_moved",

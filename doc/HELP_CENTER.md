@@ -977,6 +977,7 @@ verified, CI driven to green, merged. Add the chapter to the table below.
 | Smart Comms | `smart-comms.md` | 13 pictures | `sc1-chat-and-calls` (Chat and Calls), `sc2-mail-and-setup` (Mail, Client Inbox and Email Setup) | 09/12/2026 |
 | Praxis AI | `praxis-ai.md` | 8 pictures | `pa1-ask-from-any-screen` (the panel from any screen, search, the phone), `pa2-the-praxis-ai-page` (the page, conversations, the answer panel, confirming a change) | 09/12/2026 |
 | Sales & CRM | `sales-leads.md` and `sales-leads.fr.md` (Leads, a company's record and its Next Move, emailing it, Request Documents, Request Costing, and Costing Requests on Operations' side); Quotations, General Enquiries and Success Stories to come | 4 pictures | none yet | 17/12/2026 |
+| Extra Charges (a topic of Sales & CRM and Operations) | `extra-charges.md` and `extra-charges.fr.md` (what is counted, a file's Extra Charges tab, the costing, the quotation and the PDF, the morning warnings, the simulator, the rates) | 3 pictures | none yet | 26/12/2026 |
 | Commercial | | | | |
 | Procurement | | | | |
 | Operations | `operations-milestones.md` and its French (the Milestones tab of a file, the delivery date, notes, stages of one file, the empty container, results); `operations-transit-orders.md` and `operations-transit-orders.fr.md` (the list, writing an order, its page, approval and signature, the client's signature online or on paper, correcting, the declaration); Files, Delivery Notes and client queries to come | 16 pictures | none yet | 26/12/2026 |

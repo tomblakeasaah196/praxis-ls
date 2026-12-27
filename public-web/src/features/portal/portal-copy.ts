@@ -660,6 +660,7 @@ export const en = {
     search: "Search documents",
     general: "Company documents",
     document: "Document",
+    open: "Open {{name}}",
   },
   team: {
     title: "Team",
@@ -1431,6 +1432,7 @@ export const fr = {
     search: "Rechercher un document",
     general: "Documents de l’entreprise",
     document: "Document",
+    open: "Ouvrir {{name}}",
   },
   team: {
     title: "Équipe",

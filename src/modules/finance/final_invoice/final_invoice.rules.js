@@ -23,14 +23,16 @@
  *   is_disbursement MUST match. A charge quoted as pass-through cannot be
  *                   re-billed as taxable revenue (it changes what the client
  *                   owes, and the DB forbids tax on it either way).
- *   qty             FREE. Quantities are what actually happened — 38 containers
- *                   cleared against 40 quoted is an ordinary fact of the job,
- *                   not a pricing violation. Locking it would force a credit
- *                   note for every real-world variance.
+ *   qty             FREE up to what was quoted. 38 containers cleared against 40
+ *                   quoted is an ordinary fact of the job, and they may be billed
+ *                   in parts, on one invoice or on several. Above the quantity
+ *                   AND the amount quoted, all the file's invoices together, the
+ *                   client pays more than they accepted (E2E-117): somebody says
+ *                   why.
  *
  * An extra line NOT on the quotation is a violation: that is precisely how an
- * unagreed charge reaches a client's bill. So is one quoted line billed twice
- * on the same invoice; in parts it may be, up to the quantity quoted.
+ * unagreed charge reaches a client's bill. So is one quoted line billed twice,
+ * on the same invoice or on two.
  *
  * A charge paid for the client may be billed at what the file really paid
  * instead (`atRealCost`): nothing is added to it either way.
@@ -39,7 +41,8 @@
 
 const { lineMoney, rounding: { round, units, sumOf } } = require("@praxis/shared");
 const { expectedRegistrations } = require("@praxis/shared/data/registrations");
-const { moneyText } = require("../../../shared/text/figures");
+const { moneyText, quantityText } = require("../../../shared/text/figures");
+const { dayFirst } = require("../../../shared/date/day-first");
 
 /** The unit price a line is actually asking for, in either payload shape. */
 function unitPriceOf(ln) {
@@ -93,12 +96,15 @@ const quantityOf = (ln) => units(Number(asked(ln).qty) || 1, 4);
  * words; and by its price once Finance has given it the charge it posts under,
  * which it must have before the invoice can be posted.
  *
+ * `first(k, quantity)` says which of several lines quoted alike is taken before
+ * the others: the one that still has room for it (`billedAlready`).
+ *
  * @returns {{quoted: object|null, by_price?: boolean, taken?: object}[]} one for
  *   each line: `by_price` when nothing but the price says so, which a person
  *   checks; `taken`, the quoted line that other lines of this invoice bill
  *   already
  */
-function matchQuoted(lines, quotedLines) {
+function matchQuoted(lines, quotedLines, { first = () => true } = {}) {
   const billed = lines.map(known);
   const offered = quotedLines.map(known);
   const named = new Set(offered.map((o) => o.item).filter(Boolean));
@@ -109,8 +115,10 @@ function matchQuoted(lines, quotedLines) {
   const pass = (keys, typed, inParts) => billed.forEach((l, i) => {
     if (found[i]) return;
     const quantity = quantityOf(lines[i]);
-    const at = offered.findIndex((o, k) => !o.item === typed && (inParts ? left[k] >= quantity : !claimed.has(k)) && mayBe(l, o) && keys.every((key) => l[key] === o[key]));
-    if (at < 0) return;
+    const alike = offered.flatMap((o, k) =>
+      (!o.item === typed && (inParts ? left[k] >= quantity : !claimed.has(k)) && mayBe(l, o) && keys.every((key) => l[key] === o[key]) ? [k] : []));
+    if (!alike.length) return;
+    const at = alike.find((k) => first(k, quantity)) ?? alike[0];
     claimed.add(at);
     left[at] -= quantity;
     found[i] = { quoted: quotedLines[at], by_price: typed && !keys.includes("words") };
@@ -119,9 +127,16 @@ function matchQuoted(lines, quotedLines) {
     for (const keys of SAME_CHARGE) pass(keys, false, inParts);
     for (const keys of TYPED_BY_HAND) pass(keys, true, inParts);
   }
-  return found.map((f, i) => f || {
-    quoted: null, taken: quotedLines.find((q, k) => mayBe(billed[i], offered[k]) && (offered[k].item || (offered[k].words && offered[k].words === billed[i].words))),
-  });
+  // One line too many: the quoted line it repeats, told apart the same way.
+  const repeated = (l) => {
+    const ways = [...SAME_CHARGE.map((keys) => [keys, false]), [["words", "price"], true], [["words"], true]];
+    for (const [keys, typed] of ways) {
+      const k = offered.findIndex((o) => !o.item === typed && (!typed || o.words) && mayBe(l, o) && keys.every((key) => l[key] === o[key]));
+      if (k >= 0) return quotedLines[k];
+    }
+    return undefined;
+  };
+  return found.map((f, i) => f || { quoted: null, taken: repeated(billed[i]) });
 }
 
 /**
@@ -145,6 +160,129 @@ function atRealCost(lines, quotedLines, costs, { decimals }) {
   }));
 }
 
+/** What the invoices of a file bill of one thing: the amount, and on which of them. */
+const tally = () => ({ amount: 0, on: new Map() });
+
+/** Adds what one paper bills. A credit note takes it away from the invoice it corrects. */
+function count(sum, paper, amount, decimals) {
+  const signed = paper.credit ? -amount : amount;
+  sum.amount = sumOf([sum.amount, signed], decimals);
+  const at = sum.on.get(paper.bills);
+  if (at) at.amount = sumOf([at.amount, signed], decimals);
+  else if (!paper.credit) {
+    const { invoice_id: id, doc_number: number, status, day } = paper;
+    sum.on.set(paper.bills, { invoice_id: id, doc_number: number, status, day, amount });
+  }
+}
+
+/** The invoices still billing something of it, credit notes deducted. */
+const papersOf = (sum) => [...sum.on.values()].filter((p) => p.amount > 0);
+
+/** Which of the lines quoted alike has room left for a quantity, once the file's other invoices took theirs. */
+const roomLeft = (quotedLines, already) => (k, quantity) => already[k].quantity + quantity <= quantityOf(quotedLines[k]);
+
+/**
+ * What the file's other invoices bill of each quoted line already (E2E-117),
+ * one still in draft included. Two deliveries quoted alike are billed one after
+ * the other. A credit note gives back what it is worth at the price quoted,
+ * whatever quantity it states: it is often written as one amount.
+ *
+ * @param {object[]} papers  repo.otherInvoices: the invoices, oldest first, then their credit notes
+ * @returns {{quantity: number, amount: number, lines: number, on: Map}[]} one for
+ *   each quoted line, its quantity in ten-thousandths
+ */
+function billedAlready(papers, quotedLines, { decimals }) {
+  const already = quotedLines.map(() => ({ ...tally(), quantity: 0, lines: 0 }));
+  for (const paper of papers) {
+    const first = paper.credit ? (k) => already[k].amount > 0 : roomLeft(quotedLines, already);
+    matchQuoted(paper.lines, quotedLines, { first }).forEach((m, i) => {
+      const k = quotedLines.indexOf(m.quoted || m.taken);
+      if (k < 0) return;
+      const amount = lineMoney.lineAmount(paper.lines[i], decimals);
+      const agreed = lineMoney.lineAmount(quotedLines[k], decimals);
+      const quantity = paper.credit && agreed > 0 ? Math.round((quantityOf(quotedLines[k]) * amount) / agreed) : quantityOf(paper.lines[i]);
+      count(already[k], paper, amount, decimals);
+      // Never below nothing: a note worth more than was billed of the line leaves no more than was quoted.
+      already[k].amount = Math.max(already[k].amount, 0);
+      already[k].quantity = Math.max(already[k].quantity + (paper.credit ? -quantity : quantity), 0);
+      already[k].lines += 1;
+    });
+  }
+  return already;
+}
+
+/**
+ * The same invoices read charge by charge, for the invoice window to say what
+ * is billed already, whether a quotation was accepted or not. `quoted` is what
+ * the quotation holds of the charge, null when it does not name it.
+ */
+function billedByCharge(papers, quotedLines, { decimals }) {
+  const charges = new Map();
+  for (const paper of papers) {
+    for (const l of paper.lines) {
+      if (!l.dictionary_item_id) continue;
+      const id = String(l.dictionary_item_id);
+      if (!charges.has(id)) charges.set(id, tally());
+      count(charges.get(id), paper, lineMoney.lineAmount(l, decimals), decimals);
+    }
+  }
+  return [...charges].filter(([, sum]) => sum.amount > 0).map(([id, sum]) => {
+    const offered = quotedLines.filter((q) => String(q.dictionary_item_id) === id);
+    return {
+      dictionary_item_id: id, billed: sum.amount, on: papersOf(sum),
+      quoted: offered.length ? sumOf(offered.map((q) => lineMoney.lineAmount(q, decimals)), decimals) : null,
+    };
+  });
+}
+
+/** What an invoice is called in a sentence: its number, or its day until it has one. */
+const paperName = ({ doc_number: number, status, day }) =>
+  number || (status === "DRAFT" ? `a draft of ${dayFirst(day)}` : `an invoice of ${dayFirst(day)} waiting for approval`);
+
+/**
+ * The quoted lines these bill above what the client accepted, the file's other
+ * invoices counted (E2E-117). Both the quantity and the amount have to pass
+ * what was quoted: boxes billed in two parts, or a price agreed lower for more
+ * of them, ask nothing the client did not accept. A charge paid for the client
+ * is free up to what the file really paid for it, the other side of
+ * `atRealCost`.
+ *
+ * @param {object[]} matched  matchQuoted, of these lines
+ * @param {object[]} already  billedAlready
+ * @param {object[]} costs    repo.realCosts
+ */
+function aboveQuoted(lines, matched, quotedLines, already, { decimals, costs }) {
+  const amountOf = (at) => sumOf(at.map((i) => lineMoney.lineAmount(asked(lines[i]), decimals)), decimals);
+  const all = lines.map((_, i) => i);
+  const paidBack = new Set(costs.filter((c) => {
+    const here = amountOf(all.filter((i) => lines[i].is_disbursement === true && String(lines[i].dictionary_item_id) === String(c.dictionary_item_id)));
+    return units(here, decimals) + units(c.billed, decimals) <= units(c.recorded, decimals) + 1;
+  }).map((c) => String(c.dictionary_item_id)));
+  return quotedLines.flatMap((q, k) => {
+    const at = all.filter((i) => matched[i].quoted === q);
+    if (!at.length || paidBack.has(String(lines[at[0]].dictionary_item_id))) return [];
+    const quantity = at.reduce((sum, i) => sum + quantityOf(lines[i]), already[k].quantity);
+    const agreed = lineMoney.lineAmount(q, decimals);
+    const asks = units(already[k].amount, decimals) + units(amountOf(at), decimals);
+    // Every line is rounded on its own: a franc apart for each is no more than was quoted.
+    if (quantity <= quantityOf(q) || asks <= units(agreed, decimals) + at.length + already[k].lines) return [];
+    const i = at[at.length - 1];
+    const label = lines[i].label || `line ${i + 1}`;
+    const on = papersOf(already[k]);
+    if (on.length) {
+      return [{
+        line_no: i + 1, label, code: "ALREADY_BILLED", quoted: agreed, billed: already[k].amount, on,
+        message: `"${label}" is already billed on ${on.map(paperName).join(", ")}: ${moneyText(already[k].amount)} of the ${moneyText(agreed)} quoted`,
+      }];
+    }
+    const [here, offered] = [quantity / 1e4, quantityOf(q) / 1e4];
+    return [{
+      line_no: i + 1, label, code: "ABOVE_QUOTED", quoted: offered, billed: here,
+      message: `"${label}" is billed for ${quantityText(here)}, and ${quantityText(offered)} were quoted`,
+    }];
+  });
+}
+
 /**
  * reconcileAgainstQuotation(lines, quotedLines, opts) → { ok, violations[] }
  *
@@ -154,28 +292,31 @@ function atRealCost(lines, quotedLines, costs, { decimals }) {
  * `opts.converted` says the quoted prices were worked out from another one: a
  * price for one is then itself rounded. `opts.atCost` names the charges billed
  * at what the file really paid (`atRealCost`), whose price is that and not the
- * quoted one.
+ * quoted one. `opts.already` is what the file's other invoices bill of each
+ * quoted line (`billedAlready`), and `opts.costs` what the file paid
+ * (`repo.realCosts`): without the first, only the lines themselves are compared.
  */
 function reconcileAgainstQuotation(lines = [], quotedLines = [], opts = {}) {
   const tolerance = Number.isFinite(Number(opts.tolerance)) ? Number(opts.tolerance) : 0.01;
-  const { decimals = 2, converted = false, atCost = new Set() } = opts;
+  const { decimals = 2, converted = false, atCost = new Set(), already = null, costs = [] } = opts;
   const violations = [];
-  const matched = matchQuoted(lines, quotedLines);
+  const matched = matchQuoted(lines, quotedLines, already ? { first: roomLeft(quotedLines, already) } : {});
   lines.forEach((ln, i) => {
     const at = ln.label || `line ${i + 1}`;
-    const { quoted: q, taken } = matched[i];
+    const { quoted, taken } = matched[i];
+    // One line too many still answers for its price: a reason for the quantity does not cover another price.
+    const q = quoted || taken;
     const paid = atCost.has(String(ln.dictionary_item_id));
-    if (!q && taken && paid) return;
     if (!q) {
-      violations.push(
-        taken
-          ? {
-            line_no: i + 1, label: at, code: "QUOTED_ONCE", quoted: Number(taken.qty) || 1,
-            message: `"${at}" is billed on several lines that together pass the quantity quoted (${Number(taken.qty) || 1}): remove the extra one, or put the whole quantity on one line`,
-          }
-          : { line_no: i + 1, label: at, code: "NOT_QUOTED", message: `"${at}" is not on the accepted quotation` },
-      );
+      violations.push({ line_no: i + 1, label: at, code: "NOT_QUOTED", message: `"${at}" is not on the accepted quotation` });
       return;
+    }
+    if (!quoted) {
+      if (paid) return;
+      violations.push({
+        line_no: i + 1, label: at, code: "QUOTED_ONCE", quoted: Number(taken.qty) || 1,
+        message: `"${at}" is billed on several lines that together pass the quantity quoted (${Number(taken.qty) || 1}): remove the extra one, or correct the quantities`,
+      });
     }
     if (!Number.isFinite(unitAskedOf(ln))) {
       violations.push({ line_no: i + 1, label: at, code: "NO_PRICE", message: `"${at}" states no price` });
@@ -203,12 +344,29 @@ function reconcileAgainstQuotation(lines = [], quotedLines = [], opts = {}) {
         line_no: i + 1, label: at, code: "NATURE_MISMATCH",
         quoted: agreedNature ? "disbursement" : "service",
         billed: billedNature ? "disbursement" : "service",
-        message: `"${at}" was quoted as ${agreedNature ? "a pass-through disbursement" : "a service"} and is being billed as ${billedNature ? "a pass-through disbursement" : "a service"}`,
+        message: agreedNature
+          ? `"${at}" was quoted as a pass-through disbursement and is being billed as a service`
+          : `"${at}" was quoted as a service and is being billed as a pass-through disbursement`,
       });
     }
   });
+  if (already) violations.push(...aboveQuoted(lines, matched, quotedLines, already, { decimals, costs }));
   return { ok: violations.length === 0, violations };
 }
+
+/** What says how much is billed and nothing else: more than was quoted, on one line, on several or on several invoices. */
+const QUANTITIES = new Set(["ABOVE_QUOTED", "ALREADY_BILLED", "QUOTED_ONCE"]);
+
+/**
+ * Whether these differences are only ever a larger quantity, at the price the
+ * client accepted (E2E-117). Whoever prepares the invoice then writes why, for
+ * its approver to read. Another price or a charge nobody quoted changes what
+ * was agreed, and takes somebody who approves invoices.
+ */
+const onlyQuantities = (violations) => violations.length > 0 && violations.every((v) => QUANTITIES.has(v.code));
+
+/** What a line asks the client for, before it is saved. */
+const amountAsked = (ln, decimals) => lineMoney.lineAmount(asked(ln), decimals);
 
 /**
  * The client this invoice bills without a tax number (NIU), or null when there
@@ -230,4 +388,6 @@ function missingTaxNumber(known) {
   };
 }
 
-module.exports = { reconcileAgainstQuotation, matchQuoted, atRealCost, unitPriceOf, missingTaxNumber };
+module.exports = {
+  reconcileAgainstQuotation, matchQuoted, atRealCost, billedAlready, billedByCharge, onlyQuantities, amountAsked, unitPriceOf, missingTaxNumber,
+};

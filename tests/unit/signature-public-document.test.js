@@ -102,6 +102,46 @@ describe("signing", () => {
   });
 });
 
+/** DEL-05: what the client notes as they sign reaches the delivery note. */
+describe("comments written while signing", () => {
+  const party = { party_id: "p1", request_id: "r1", status: "VIEWED", full_name: "Ama Example", allowed_presets: ["STAMP"] };
+  const sign = (doc_type) => {
+    const request = { ...REQUEST, doc_type, document_vault_id: "v1" };
+    jest.spyOn(tokens, "signTokenCandidates").mockReturnValue(["x"]);
+    jest.spyOn(repo, "getPartyByTokenHmac").mockResolvedValue(party);
+    jest.spyOn(repo, "getRequest").mockResolvedValue(request);
+    jest.spyOn(requests, "assertUnamended").mockResolvedValue({});
+    jest.spyOn(canonical, "build").mockReturnValue({ payload: {}, hash: "h", version: 2 });
+    jest.spyOn(presets, "resolveMenu").mockResolvedValue([]);
+    jest.spyOn(presets, "assertAllowed").mockReturnValue({ preset_code: "STAMP", visual_mark: "STAMP", assurance_level: "AES_OTP" });
+    jest.spyOn(repo, "latestOtp").mockResolvedValue({ otp_id: "o1", verified_at: "2026-12-22", entity_ref: REQUEST.entity_ref, content_hash: request.content_hash });
+    jest.spyOn(sigRepo, "listByRef").mockResolvedValue([]);
+    // Where this test stops reading: the words are saved with the mark, before this.
+    jest.spyOn(sigRepo, "insert").mockRejectedValue(new Error("far enough"));
+    const settled = jest.spyOn(repo, "settleParty").mockResolvedValue(party);
+    return { settled, done: service.complete(connection(), { token: "t".repeat(40), presetCode: "STAMP", comments: "One carton torn" }) };
+  };
+
+  it("are saved with the signature", async () => {
+    const { settled, done } = sign("DELIVERY_NOTE");
+    await expect(done).rejects.toThrow("far enough");
+    expect(settled).toHaveBeenCalledWith(expect.anything(), "p1", "SIGNED", { signer_note: "One carton torn" });
+  });
+
+  it("are refused, not lost, on a paper with nowhere to print them", async () => {
+    const { settled, done } = sign("TRANSIT_ORDER");
+    await expect(done).rejects.toMatchObject({ code: "COMMENTS_NOT_KEPT" });
+    expect(settled).not.toHaveBeenCalled();
+  });
+
+  it("several signers' comments each carry a name", async () => {
+    const db = (rows) => ({ query: async () => ({ rows }) });
+    await expect(repo.signerNotes(db([]), "r1")).resolves.toBeNull();
+    await expect(repo.signerNotes(db([{ full_name: "Ama", signer_note: "Torn" }]), "r1")).resolves.toBe("Torn");
+    await expect(repo.signerNotes(db([{ full_name: "Ama", signer_note: "Torn" }, { full_name: "Kofi", signer_note: "Late" }]), "r1")).resolves.toBe("Ama: Torn\nKofi: Late");
+  });
+});
+
 /**
  * SIG-04 and SIG-06 (year-end review, 26/12/2026): the page the link opens
  * says where the paper stands, and offers only the ways to sign that work.

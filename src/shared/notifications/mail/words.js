@@ -420,6 +420,18 @@ const WORDS = {
     lead: [["This is the reason they gave. Correct the order: it keeps its number, is approved again, and goes back to them.", "Voici la raison donnée. Corrigez l'ordre\u00a0: il garde son numéro, repasse en approbation, puis repart chez le client.", "reason"], ["They gave no reason. Call them, correct the order, and send it again.", "Aucune raison n'est donnée. Appelez-les, corrigez l'ordre, puis renvoyez-le."]],
     go: ["Correct the Order", "Corriger l'ordre"],
   },
+  "delivery_note.delivered": {
+    contact: true,
+    head: [["{client} signed your delivery note", "{client} a signé votre bon de livraison"], ["Your delivery note is signed", "Votre bon de livraison est signé"]],
+    lead: [["Received by {by}. This is what they wrote.", "Reçu par {by}. Voici ce qui est écrit.", "reason"], ["Received by {by}. The goods are delivered.", "Reçu par {by}. Les marchandises sont livrées."], ["The goods are delivered.", "Les marchandises sont livrées."]],
+    go: ["Open the Note", "Ouvrir le bon"],
+  },
+  "delivery_note.refused": {
+    contact: true,
+    head: [["{client} refused to sign your delivery note", "{client} refuse de signer votre bon de livraison"], ["A client refused to sign your delivery note", "Un client refuse de signer votre bon de livraison"]],
+    lead: [["This is the reason they gave. Correct the note: it keeps its number, is approved again, and goes back to them.", "Voici la raison donnée. Corrigez le bon\u00a0: il garde son numéro, repasse en approbation, puis repart chez le client.", "reason"], ["They gave no reason. Call them, correct the note, and send it again.", "Aucune raison n'est donnée. Appelez-les, corrigez le bon, puis renvoyez-le."]],
+    go: ["Correct the Note", "Corriger le bon"],
+  },
   "costing_request.requested": {
     head: [["Sales needs a costing for {client}", "Les ventes attendent le chiffrage pour {client}"], ["Sales needs a costing", "Les ventes attendent un chiffrage"]],
     lead: [["{by} needs it by {due}.", "{by} en a besoin avant le {due}."], ["Take it, or give it to the person who will price it.", "Prenez-la, ou confiez-la à la personne qui fera le chiffrage."]],
@@ -438,11 +450,16 @@ const WORDS = {
   },
   "costing_request.priced": {
     head: [["The costing for {client} is ready", "Le chiffrage pour {client} est prêt"], ["A costing is ready", "Un chiffrage est prêt"]],
-    lead: [["{actor} priced it. You can create the quotation from the request.", "Chiffrage fait par {actor}. Vous pouvez créer le devis depuis la demande."], ["You can create the quotation from the request.", "Vous pouvez créer le devis depuis la demande."]],
+    lead: [["{actor} approved it. You can create the quotation from the request.", "Chiffrage approuvé par {actor}. Vous pouvez créer le devis depuis la demande."], ["You can create the quotation from the request.", "Vous pouvez créer le devis depuis la demande."]],
     go: ["Create the Quotation", "Créer le devis"],
     variants: {
       told: {
-        lead: [["{actor} priced it. Sales can now send the quotation.", "Chiffrage fait par {actor}. Les ventes peuvent envoyer le devis."], ["Sales can now send the quotation.", "Les ventes peuvent envoyer le devis."]],
+        lead: [["{actor} approved it. Sales can now send the quotation.", "Chiffrage approuvé par {actor}. Les ventes peuvent envoyer le devis."], ["Sales can now send the quotation.", "Les ventes peuvent envoyer le devis."]],
+        go: ["Open the Request", "Ouvrir la demande"],
+      },
+      again: {
+        head: [["The costing for {client} changed", "Le chiffrage pour {client} a changé"], ["A costing changed", "Un chiffrage a changé"]],
+        lead: [["{actor} approved it again. Check the quotation made from it.", "Chiffrage de nouveau approuvé par {actor}. Vérifiez le devis établi à partir de celui-ci."], ["It was approved again. Check the quotation made from it.", "Il a de nouveau été approuvé. Vérifiez le devis établi à partir de celui-ci."]],
         go: ["Open the Request", "Ouvrir la demande"],
       },
     },

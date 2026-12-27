@@ -1,5 +1,5 @@
 /** What the milestone screens say about a stage, in the reader's language. */
-import { tr, trc, tv } from "@/lib/i18n";
+import { localName, tr, trc, tv } from "@/lib/i18n";
 import { dateFmt, num, todayISO } from "@/lib/format";
 import { stageLabel } from "@/lib/stage-name";
 import * as api from "@/lib/operations-api";
@@ -99,6 +99,9 @@ const SHORT_NAMES = new Set("APEC AWB BAE BESC BL CMR CNPS ECTN EUR1 GRN HAWB HB
 /** The document that proves a stage happened, in words, for one the company's own list does not name. */
 export const proofName = (code?: string | null) =>
   tr(docTypeLabel(code).replace(/[^ ]+/g, (word) => (SHORT_NAMES.has(word.toUpperCase()) ? word.toUpperCase() : word)));
+
+/** One document by its file's name, or by what the company calls its kind. */
+export const documentName = (d: api.StageDocument) => d.name || localName(d.type_name_en, d.type_name_fr);
 
 /** The forward step as a verb, so the button says what it will do. */
 export const advanceLabel = (status?: string | null) =>

@@ -7,7 +7,7 @@
  *   - a family that mixes our own fee, a service sold with no VAT and what we
  *     paid for the client prints as one row, on the quotation and the invoice;
  *   - under the total, "Services" is what class 7 was credited, the VAT what
- *     4432 was, and "Paid on your behalf" what 4731 was, to the franc;
+ *     4432 was, and "Disbursement" what 4731 was, to the franc;
  *   - the client portal says the very same as the printed invoice;
  *   - a credit note names the family its charge had on the invoice, and both
  *     papers say their operations file and their total in words;
@@ -36,8 +36,8 @@ d("one line per family, and the split is the ledger's", () => {
   const portal = require("../../src/modules/portal/portal.service");
 
   const LABELS = {
-    en: { taxed: "Services, taxed", free: "Services, no VAT", vat: "VAT 19.25%", passed: "Paid on your behalf, no VAT" },
-    fr: { taxed: "Prestations taxées", free: "Prestations sans TVA", vat: "TVA 19,25 %", passed: "Débours, sans TVA" },
+    en: { taxed: "Services, taxed", free: "Services, no VAT", vat: "VAT 19.25%", passed: "Disbursement" },
+    fr: { taxed: "Prestations taxées", free: "Prestations sans TVA", vat: "TVA 19,25 %", passed: "Débours" },
   };
 
   let pool;
@@ -93,7 +93,7 @@ d("one line per family, and the split is the ledger's", () => {
     const html = registry.get(docType).build(data, { language, show: {} }, { legal_name: "Example Transit", address: "Douala" }, null);
     const rows = rowsOf(html);
     const said = (label) => {
-      const hit = rows.find((r) => r[0] === label);
+      const hit = rows.find((r) => r[0] === label || r[0] === `${label} (XAF)`);
       return hit ? figure(hit[hit.length - 1]) : null;
     };
     const { taxed, free, vat, passed } = LABELS[language];

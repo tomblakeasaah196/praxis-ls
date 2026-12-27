@@ -70,6 +70,9 @@ const schemas = {
     reservations: z.string().max(2000).optional().nullable(),
     lines: z.array(lineSchema).optional(),
     containers: z.array(containerSchema).optional(),
+    // Opens an approved note again with the correction it is saved for, in one
+    // move: whoever closes the form has changed nothing.
+    unlock_reason: filePaper.unlock.shape.reason.optional(),
   }),
 
   issue: z.object({}).passthrough(),
@@ -87,6 +90,7 @@ const schemas = {
 
   // Send for Approval, Withdraw and Send to Client: the rules both papers share.
   approval: filePaper.approval,
+  unlock: filePaper.unlock,
   send: filePaper.send,
 
   transition: z.object({
@@ -101,7 +105,8 @@ const schemas = {
 schemas.aiIssue = z.object({ delivery_note_id: z.string().guid() });
 schemas.aiDeliver = schemas.deliver.extend({ delivery_note_id: z.string().guid() });
 schemas.aiApproval = z.object({ delivery_note_id: z.string().guid() });
-// A delivery note is signed at the gate, never by email.
+schemas.aiUnlock = filePaper.unlock.extend({ delivery_note_id: z.string().guid() });
+// The assistant sends the note; asking the client to sign is a person's to tick.
 schemas.aiSend = filePaper.send.omit({ sign_online: true, bcc: true, from_connection_id: true, conversation_id: true }).extend({ delivery_note_id: z.string().guid() });
 
 const mw = (k) => (req, _res, next) => {
@@ -120,6 +125,7 @@ module.exports = {
   correct: mw("correct"),
   transition: mw("transition"),
   approval: mw("approval"),
+  unlock: mw("unlock"),
   send: mw("send"),
   schemas,
 };

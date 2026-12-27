@@ -13,7 +13,8 @@
  *                  the approver's reason.
  *   ACTIONS        Send posts To, Cc, Subject and Message; Revise, Revoke and
  *                  Record Acceptance each ask first, and Record Acceptance
- *                  says it opens the operations file.
+ *                  says it opens the operations file and asks for the proof
+ *                  that goes with the way the client accepted.
  *   NEW QUOTATION  a prospect gets one too: the draft is made from the company
  *                  row and the editor opens on it.
  *   OLD LINKS      `?focus=<id>` and a proposal's own link open the editor.
@@ -25,10 +26,13 @@ import userEvent from "@testing-library/user-event";
 import { choose, untilOffered } from "@/test/choose";
 import { Route, Routes, useLocation } from "react-router-dom";
 import { entityRoute } from "@shared";
+import i18n from "@/lib/i18n";
 import { authContextMock, renderScreen } from "@/test/screen-harness";
 
 type Call = { path: string; method: string; body: unknown };
 const calls: Call[] = [];
+/** Set, every write is refused with it. */
+const refuse: { current: Error | null } = { current: null };
 const routes: { current: Record<string, unknown> } = { current: {} };
 
 function answer(path: string, method: string): unknown {
@@ -47,12 +51,17 @@ vi.mock("@/lib/api-client", async () => {
   const tenant = async (path: string, o: { method?: string; body?: unknown } = {}) => {
     const method = o.method || "GET";
     calls.push({ path, method, body: o.body });
+    if (refuse.current && method !== "GET") throw refuse.current;
     return answer(path, method);
   };
   return {
     ...actual,
     tenant,
     api: tenant,
+    uploadFile: async (path: string, file: File, o: { fields?: Record<string, unknown> } = {}) => {
+      calls.push({ path, method: "UPLOAD", body: { name: file.name, ...o.fields } });
+      return { doc_id: "44444444-4444-4444-8444-444444444444" };
+    },
     // A page made by the server: its bytes do not matter here, what it was asked for does.
     tenantBlob: async (path: string) => {
       calls.push({ path, method: "GET", body: undefined });
@@ -202,6 +211,7 @@ const writes = (suffix: string) => calls.filter((c) => c.method !== "GET" && c.p
 
 beforeEach(() => {
   calls.length = 0;
+  refuse.current = null;
   kept.length = 0;
   routes.current = {};
 });
@@ -239,6 +249,16 @@ describe("the worksheet: cost, price and margin as you type", () => {
     expect(body.lines.map((l) => l.unit_cost)).toEqual([800_000, 50_000, 200_000]);
     expect(Object.values(body.family_billing)).toEqual(["PRICE"]);
     expect(Object.values(body.family_prices)).toEqual([1_650_000]);
+  });
+
+  it("Print All Families As is named, says how they print now, and sets them all (QUO-9)", async () => {
+    editorAt(quotation());
+    const all = await screen.findByLabelText("Print All Families As");
+    expect(all).toHaveTextContent("One Total");
+    choose(all, "LINES");
+    expect(all).toHaveTextContent("Show Lines");
+    expect(screen.getByLabelText("How Transport prints")).toHaveTextContent("Show Lines");
+    expect(Object.values((await saved()).body.family_billing)).toEqual(["LINES"]);
   });
 
   it("a charge added to a family sold at one price does not change it, and shown line by line again the lines keep their share", async () => {
@@ -803,16 +823,62 @@ describe("actions on a quotation", () => {
     await waitFor(() => expect(writes("/share/revoke")).toHaveLength(1));
   });
 
-  it("Record Acceptance names what it does before it does it", async () => {
-    editorAt(quotation({ status: "SENT", share_active: true, sent_at: "2026-11-10T09:00:00Z" }));
-    await screen.findByRole("heading", { name: /QT-2026-001/ });
-    routes.current["POST /quotations/" + ID + "/accept"] = { quotation: quotation({ status: "ACCEPTED" }), invoice_id: null };
-    await userEvent.click(screen.getByRole("button", { name: "Quotation actions" }));
-    await userEvent.click(screen.getByRole("menuitem", { name: "Record Acceptance" }));
-    const confirm = await screen.findByRole("dialog");
-    expect(within(confirm).getByText(/Opens an operations file for Cimencam\. Makes Cimencam a client\./)).toBeInTheDocument();
-    fireEvent.click(within(confirm).getByRole("button", { name: "Record Acceptance" }));
-    await waitFor(() => expect(writes("/accept")).toHaveLength(1));
+  describe("Record Acceptance asks how the client accepted, and for its proof (QUO-8)", () => {
+    const DOC = "44444444-4444-4444-8444-444444444444";
+    const record = (dialog: HTMLElement) => fireEvent.click(within(dialog).getByRole("button", { name: "Record Acceptance" }));
+    const pdf = new File(["%PDF-1.4"], "order.pdf", { type: "application/pdf" });
+    async function window_() {
+      editorAt(quotation({ status: "SENT", share_active: true, sent_at: "2026-11-10T09:00:00Z" }));
+      await screen.findByRole("heading", { name: /QT-2026-001/ });
+      routes.current["POST /quotations/" + ID + "/accept"] = { quotation: quotation({ status: "ACCEPTED" }), invoice_id: null };
+      await userEvent.click(screen.getByRole("button", { name: "Quotation actions" }));
+      await userEvent.click(screen.getByRole("menuitem", { name: "Record Acceptance" }));
+      return screen.findByRole("dialog");
+    }
+
+    it("by email: the message is searched and named, and nothing goes without one", async () => {
+      const dialog = await window_();
+      expect(within(dialog).getByText(/Opens an operations file for Cimencam\. Makes Cimencam a client\./)).toBeInTheDocument();
+      record(dialog);
+      expect(await within(dialog).findByText("Choose the email where the client accepted.")).toBeInTheDocument();
+      expect(writes("/accept")).toHaveLength(0);
+
+      routes.current[`/quotations/${ID}/acceptance-emails`] = [
+        { email_message_id: "m1", subject: "Re: Your quotation", from_name: "Ama Buyer", from_address: "ama@example.test", received_at: "2026-11-12T09:00:00Z", mailbox: "sales@example.test", preview: "We accept." },
+      ];
+      fireEvent.click(within(dialog).getByRole("button", { name: "Their Email" }));
+      fireEvent.mouseDown(await screen.findByRole("option", { name: /Re: Your quotation/ }));
+      expect(await within(dialog).findByText(/Ama Buyer · .* · We accept\./)).toBeInTheDocument();
+      record(dialog);
+      await waitFor(() => expect(writes("/accept").map((c) => c.body)).toEqual([{ how: "EMAIL", message_id: "m1" }]));
+    });
+
+    it("by purchase order: its number and its file, sent once even when the first try is refused", async () => {
+      const dialog = await window_();
+      fireEvent.click(within(dialog).getByRole("radio", { name: "Purchase Order" }));
+      expect(within(dialog).queryByText("Their Email")).toBeNull();
+      record(dialog);
+      expect(await within(dialog).findByText("Enter the number of the purchase order.")).toBeInTheDocument();
+      expect(within(dialog).getByText("Upload the client's purchase order.")).toBeInTheDocument();
+
+      fireEvent.change(within(dialog).getByLabelText(/Purchase Order Number/), { target: { value: " PO-77 " } });
+      await userEvent.upload(dialog.querySelector('input[type="file"]') as HTMLInputElement, pdf);
+      refuse.current = new ApiError("BAD_STATE", "The server is busy.", 503);
+      record(dialog);
+      expect(await within(dialog).findByText(/The server is busy\./)).toBeInTheDocument();
+      refuse.current = null;
+      record(dialog);
+      const body = { how: "PURCHASE_ORDER", document_id: DOC, order_number: "PO-77" };
+      await waitFor(() => expect(writes("/accept").map((c) => c.body)).toEqual([body, body]));
+      expect(calls.filter((c) => c.method === "UPLOAD").map((c) => c.body)).toEqual([{ name: "order.pdf", how: "PURCHASE_ORDER" }]);
+    });
+
+    it("the accepted quotation says how, and opens the proof", async () => {
+      editorAt(quotation({ status: "ACCEPTED", answered_at: "2026-11-12T09:00:00Z", answered_by_name: null, acceptance_how: "PURCHASE_ORDER", acceptance_order_number: "PO-77", acceptance_document_id: DOC }));
+      expect(await screen.findByText(/Purchase order PO-77 · /)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Open the Proof" }));
+      expect(await screen.findByRole("dialog", { name: /Purchase order PO-77/ })).toBeInTheDocument();
+    });
   });
 
   it("in TEST the send says so plainly and offers no link", async () => {
@@ -830,6 +896,29 @@ describe("actions on a quotation", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Send Quotation" }));
     expect(await screen.findByText("TEST does not send emails or client links.")).toBeInTheDocument();
     expect(screen.queryByLabelText("Link")).toBeNull();
+  });
+
+  // The reason came in English on a French screen (E2E-103).
+  it("in French, the reason the email did not go is in French", async () => {
+    await i18n.changeLanguage("fr");
+    try {
+      editorAt(quotation({ approval_state: "APPROVED" }));
+      await screen.findByRole("heading", { name: /QT-2026-001/ });
+      routes.current[`POST /quotations/${ID}/send`] = {
+        quotation: quotation({ status: "SENT" }),
+        link: null,
+        mail: { delivered: false, suppressed: true, reason: "TEST does not send emails or client links.", attached: true, to: "buyer@example.com", cc: [] },
+      };
+      fireEvent.click(screen.getByRole("button", { name: "Envoyer" }));
+      await screen.findByRole("textbox", { name: /^À/ });
+      const dialog = screen.getByRole("dialog");
+      fireEvent.change(within(dialog).getByRole("textbox", { name: /^À/ }), { target: { value: "buyer@example.com" } });
+      fireEvent.click(within(dialog).getByRole("button", { name: "Envoyer le devis" }));
+      expect(await screen.findByText("TEST n'envoie ni e-mails ni liens clients.")).toBeInTheDocument();
+      expect(screen.queryByText(/TEST does not send/)).toBeNull();
+    } finally {
+      await i18n.changeLanguage("en");
+    }
   });
 
   it("a sent quotation is read only: no line editing", async () => {
@@ -964,5 +1053,45 @@ describe("old links open the editor", () => {
   it("notification refs for a quotation and an old proposal resolve through the shared route map", () => {
     expect(entityRoute.urlFor(`quotation:${ID}`)).toBe(`/sales/quotations/${ID}`);
     expect(entityRoute.urlFor("proposal:p1")).toBe("/sales/proposals/p1");
+  });
+});
+
+/* ═══════════════════════════ approved and signed (QUO-7) ═══════════════ */
+
+describe("our signature on it", () => {
+  const OURS = { name: "Ada Test", title: "General Manager", signed_at: "2026-12-26T10:00:00Z" };
+
+  test("approved and signed, it says who signed, what a change does, and offers Send", async () => {
+    editorAt(quotation({ approval_state: "APPROVED", our_signature: OURS, client_signature: null, awaits_our_signature: false }));
+    expect(await screen.findByText("Approved and signed.")).toBeInTheDocument();
+    expect(screen.getByText(/A change takes the approval and the signature off/)).toBeInTheDocument();
+    expect(screen.getByText("Ada Test")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Sign" })).toBeNull();
+  });
+
+  test("approved and not signed, the next step is to sign it, not to send it", async () => {
+    editorAt(quotation({ approval_state: "APPROVED", our_signature: null, client_signature: null, awaits_our_signature: true }));
+    expect(await screen.findByRole("button", { name: "Sign" })).toBeInTheDocument();
+    expect(screen.getByText("It waits for our signature before it can go to the client.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
+  });
+
+  test("somebody who may not sign for the company is not offered it", async () => {
+    editorAt(quotation({ approval_state: "APPROVED", awaits_our_signature: true }), {}, null, { "MOD-27": ["read", "edit", "approve"] });
+    expect(await screen.findByText("It waits for our signature before it can go to the client.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Sign" })).toBeNull();
+  });
+
+  test("accepted by an order or an email, the client's side says who accepted", async () => {
+    editorAt(quotation({ status: "ACCEPTED", our_signature: OURS, client_signature: null, answered_by_name: "Awa Client", answered_at: "2026-12-27T10:00:00Z" }));
+    await screen.findByText("Ada Test");
+    expect(screen.getAllByText(/Awa Client/).length).toBeGreaterThan(1);
+  });
+
+  test("a company that signs nothing in the app sees no signatures", async () => {
+    editorAt(quotation({ approval_state: "APPROVED", our_signature: null, client_signature: null, awaits_our_signature: false }));
+    expect(await screen.findByRole("button", { name: "Send" })).toBeInTheDocument();
+    expect(screen.queryByText("Signatures")).toBeNull();
   });
 });

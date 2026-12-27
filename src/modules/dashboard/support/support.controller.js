@@ -9,6 +9,7 @@ const { asyncHandler, AppError } = require("../../../utils/errors");
 
 const tenantId = (req) => req.tenant.tenant_id;
 const email = (req) => (req.user ? req.user.email : null);
+const userId = (req) => (req.user && req.user.user_id) || null;
 
 /**
  * The wire says `attachment_ids`; the service reads `attachmentIds`. This
@@ -114,6 +115,7 @@ module.exports = {
   create: asyncHandler(async (req, res) =>
     res.status(201).json({
       data: await service.create(tenantId(req), email(req), {
+        userId: userId(req),
         kind: req.body.kind,
         title: req.body.title,
         body: req.body.body,
@@ -147,6 +149,7 @@ module.exports = {
   reply: asyncHandler(async (req, res) =>
     res.status(201).json({
       data: await service.reply(tenantId(req), email(req), req.params.id, {
+        userId: userId(req),
         body: req.body.body,
         attachmentIds: attachmentIds(req),
       }),

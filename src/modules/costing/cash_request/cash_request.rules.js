@@ -473,6 +473,32 @@ function directPaymentLines({
 }
 
 /**
+ * The account a person names on a line can take the entry its payment writes
+ * (E2E-120). `found` is that account in the chart, if it is there.
+ *
+ * The ledger refuses the same things (assert_line_valid, KB §23.3 to §23.10),
+ * but on the day the money moves, on a request nobody can change any more.
+ */
+function assertAccountUsable({ label, account, found = null, isDisbursement = false, hasFile = false, lineNo = null }) {
+  const at = lineNo ? { line_no: lineNo } : null;
+  if (!found) {
+    throw new AppError("ACCOUNT_NOT_POSTABLE", `Line "${label}": account ${account} is not in your chart of accounts. Choose another account.`, 422, at);
+  }
+  if (!found.is_postable) {
+    throw new AppError("ACCOUNT_NOT_POSTABLE", `Line "${label}": account ${account} is a heading, so nothing can be recorded on it. Choose an account under it.`, 422, at);
+  }
+  if (found.is_active === false) {
+    throw new AppError("ACCOUNT_NOT_POSTABLE", `Line "${label}": account ${account} is no longer in use. Choose another account.`, 422, at);
+  }
+  if (isDisbursement && [6, 7].includes(Number(found.class))) {
+    throw new AppError("ACCOUNT_NOT_POSTABLE", `Line "${label}" is a disbursement. It cannot be recorded on account ${account}, which holds our own costs and income.`, 422, at);
+  }
+  if (found.requires_analytic && !hasFile) {
+    throw new AppError("ACCOUNT_NOT_POSTABLE", `Line "${label}": account ${account} is followed file by file, and this request names no operations file. Choose another account, or the file.`, 422, at);
+  }
+}
+
+/**
  * What each leg of a payment in another currency is worth in francs (E2E-95).
  * New spending takes its share of what was really paid for it. A debt the books
  * already hold leaves them at the francs it was booked at, whatever the day's
@@ -515,5 +541,5 @@ module.exports = {
   lineClaim, budgetBreaches, apportionSettlement, paymentShares, budgetControl, statusWords,
   TRANSITION_SEAL, DISBURSE_SEAL, RECEIPT_SEAL,
   SOURCE_KINDS, MANUAL_KINDS, assertSourceKind, sourceKindForCategory, defaultCashAdvance,
-  CASH_ADVANCE_EDITABLE, assertCashAdvanceEditable, STAGES, directPaymentLines, overAdvances,
+  CASH_ADVANCE_EDITABLE, assertCashAdvanceEditable, STAGES, assertAccountUsable, directPaymentLines, overAdvances,
 };

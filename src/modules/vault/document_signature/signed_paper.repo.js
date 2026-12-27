@@ -52,9 +52,12 @@ async function reached(client, { record, until }, recordId) {
   return until.states ? until.states.includes(value) : Boolean(value);
 }
 
-/** Is the paper's record still a draft (paper-rules `draft`)? */
-const isDraft = async (client, rule, recordId) =>
-  Boolean(rule && rule.draft) && (await ofRecord(client, rule.record, recordId, "status")) === "DRAFT";
+/** Is the paper's record still a draft (paper-rules `draft`), one its approval has not fixed (`approved`)? */
+async function isDraft(client, rule, recordId) {
+  if (!rule || !rule.draft || (await ofRecord(client, rule.record, recordId, "status")) !== "DRAFT") return false;
+  return !(rule.approved && (await ofRecord(client, rule.record, recordId, "approval_state")) === "APPROVED"
+    && Boolean(await ofRecord(client, rule.record, recordId, "doc_number")));
+}
 
 /** The paper's file in force: never one a correction took out of force, nor the scan somebody uploaded beside it. */
 async function fileOf(client, entityRef) {

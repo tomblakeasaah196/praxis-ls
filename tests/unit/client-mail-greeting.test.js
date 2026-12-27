@@ -34,7 +34,7 @@ const request = { doc_type: "QUOTATION", expires_at: "2027-01-21" };
 // The client's own record was asked to sign: a company's name, and nobody's.
 const company = { ...party, full_name: "Client Trading", source_ref: "client_master:1" };
 const signingWith = (language) => ({ party: company, request, url: "https://acme.test/sign/t", code: "123456", tenantName: "Acme", language, nudge: 1 });
-const DOCUMENTS = ["DELIVERY_NOTE", "TRANSIT_ORDER", "FINAL_INVOICE", "PROFORMA_ADVANCE", "QUOTATION", "CREDIT_NOTE", "PAYMENT_RECEIPT", "PURCHASE_ORDER", "DUNNING_LETTER"];
+const DOCUMENTS = ["EXTRA_CHARGES", "EXTRA_CHARGE_SIMULATION", "DELIVERY_NOTE", "TRANSIT_ORDER", "FINAL_INVOICE", "PROFORMA_ADVANCE", "QUOTATION", "CREDIT_NOTE", "PAYMENT_RECEIPT", "PURCHASE_ORDER", "DUNNING_LETTER"];
 
 /** Every email a client, a prospect or a supplier reads: what it says, in a language. */
 const CLIENT_MAILS = {

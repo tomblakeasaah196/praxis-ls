@@ -199,3 +199,63 @@ describe("what the window and the server both refuse", () => {
     expect(issues({ lines: [{ container_type_ref_id: HC, qty: 1, units: [{ container_no: "CSQU3054384" }] }] })).toEqual([]);
   });
 });
+
+/** DEL-06: a number typed on a delivery note is added to the file from there. */
+describe("one container more, by its number", () => {
+  const NO = "MSKU1234586";
+
+  it("takes the place of one that had no number, else a free one, else the line counts one more", () => {
+    const at = (lines, type) => { const p = rules.placeFor(lines, type); return [p.line && p.line.dossier_container_line_id, p.unit && p.unit.dossier_container_unit_id, p.qty]; };
+    expect(at(FILE, HC)).toEqual(["l1", "u3", 3]);
+    expect(at(FILE, DRY)).toEqual(["l2", null, 2]);
+    // Two of the two left on a note without a number: no place is free.
+    expect(at([{ ...FILE[1], handed_over: 2 }], DRY)).toEqual(["l2", null, 3]);
+    expect(at(FILE, "another-type")).toEqual([null, null, 1]);
+  });
+
+  it("asks for a real number and a type", () => {
+    const { addNumber } = validator.schemas;
+    expect(addNumber.parse({ container_no: "msku 123458 6", container_type_ref_id: HC })).toEqual({ container_no: NO, container_type_ref_id: HC });
+    expect(addNumber.safeParse({ container_no: "LATER", container_type_ref_id: HC }).success).toBe(false);
+    expect(addNumber.safeParse({ container_no: NO }).success).toBe(false);
+  });
+
+  /** The file, and every write made to it. */
+  const db = (status = "OPEN") => {
+    const writes = [];
+    return {
+      writes,
+      query: jest.fn(async (sql, params = []) => {
+        const text = String(sql);
+        if (/^\s*(INSERT INTO|UPDATE) dossier_container/.test(text)) {
+          writes.push([text.trim().split(/\s+/).slice(0, 3).join(" "), params]);
+          return { rows: [{ dossier_container_unit_id: "new", dossier_container_line_id: "l2" }], rowCount: 1 };
+        }
+        if (/captures_containers/.test(text)) return { rows: [{ dossier_id: "f1", ref: "F-1", captures_containers: true }] };
+        if (/SELECT status FROM dossier/.test(text)) return { rows: [{ status }] };
+        return { rows: [], rowCount: 0 };
+      }),
+    };
+  };
+  const add = (c, no = NO, type = DRY) => service.addNumber(c, { dossierId: "f1", containerNo: no, containerTypeId: type });
+  const held = () => jest.spyOn(require("../../src/modules/operations/shipment_details/shipment_details.repo"), "containersFor").mockResolvedValue(FILE);
+  afterEach(() => jest.restoreAllMocks());
+
+  it("is written on its line, once: a number the file has already is given back", async () => {
+    held();
+    const c = db();
+    await expect(add(c)).resolves.toEqual({ dossier_container_unit_id: "new", container_no: NO });
+    expect(c.writes).toHaveLength(1);
+    expect(c.writes[0][1]).toEqual(expect.arrayContaining(["l2", "f1", NO]));
+    const again = db();
+    await expect(add(again, "MSKU1234565")).resolves.toMatchObject({ dossier_container_unit_id: "u1" });
+    expect(again.writes).toEqual([]);
+  });
+
+  it("not on a closed file", async () => {
+    held();
+    const c = db("COMPLETED");
+    await expect(add(c)).rejects.toMatchObject({ status: 422 });
+    expect(c.writes).toEqual([]);
+  });
+});

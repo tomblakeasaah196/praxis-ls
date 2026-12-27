@@ -39,7 +39,7 @@ async function recordCost(client, opts) {
  * half-saved states to explain when the 9th failed. One BEGIN, every line
  * through the same posting path as a single entry, all or nothing.
  */
-async function recordCosts(client, { dossierId, entityId, entryDate, sourceDocRef, lines = [], actor = {}, ip = null }) {
+async function recordCosts(client, { dossierId, entryDate, sourceDocRef, lines = [], actor = {}, ip = null }) {
   if (!Array.isArray(lines) || !lines.length) throw new AppError("NO_LINES", "at least one line is required", 422);
   await client.query("BEGIN");
   try {
@@ -47,7 +47,7 @@ async function recordCosts(client, { dossierId, entityId, entryDate, sourceDocRe
     for (const ln of lines) {
        
       results.push(await recordCostInner(client, {
-        dossierId, entityId, entryDate, sourceDocRef,
+        dossierId, entryDate, sourceDocRef,
         dictionaryItemId: ln.dictionary_item_id || null,
         amount: await inFrancs(client, ln.amount),
         category: ln.category || null,
@@ -186,7 +186,7 @@ async function portfolioKpis(client, q = {}) {
     over_budget: rows.filter((r) => r.over_budget).length,
     total_budget: budget,
     total_actual: actual,
-    total_variance: round2(actual - budget),
+    total_variance: round2(budget - actual),
     total_advance_received: received,
     total_balance: round2(actual - received),
     overall_coverage_percent: actual ? round2((received / actual) * 100) : null,

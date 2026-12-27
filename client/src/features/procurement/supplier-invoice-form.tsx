@@ -103,7 +103,9 @@ const CCY = "XAF";
 const COST_CLASS = 6;
 
 function AccountCell({ line, onPick }: { line: BillLine; onPick: (patch: Partial<BillLine>) => void }) {
-  const [costsOnly, setCostsOnly] = React.useState(true);
+  // Until somebody chooses, it follows the line: a charge booked elsewhere is searched among every account.
+  const [chosen, setChosen] = React.useState<boolean | null>(null);
+  const costsOnly = chosen ?? (!line.account || line.account.startsWith(String(COST_CLASS)));
   return (
     <Field label={tr("Account")}>
       <SearchSelect
@@ -119,7 +121,7 @@ function AccountCell({ line, onPick }: { line: BillLine; onPick: (patch: Partial
       />
       <button
         type="button"
-        onClick={() => setCostsOnly((v) => !v)}
+        onClick={() => setChosen(!costsOnly)}
         className="mt-1 text-xs text-muted-foreground underline"
       >
         {costsOnly
@@ -362,10 +364,10 @@ export function SupplierInvoiceForm({ stored, sentBack, onClose, onSaved }: {
             required={needsFile}
             hint={needsFile && !f.dossier_id ? tr("This cost is followed file by file: choose the file.") : undefined}
             value={f.dossier_id || null}
-            onSelect={(picked, file) => {
-              set("dossier_id", picked.dossier_id);
-              if (!f.entity_id && file.entity_id) set("entity_id", String(file.entity_id));
-            }}
+            // The bill is for the company whose file it is on.
+            onSelect={(picked, file) =>
+              setF((s) => ({ ...s, dossier_id: picked.dossier_id, entity_id: file.entity_id ? String(file.entity_id) : s.entity_id }))
+            }
             onClear={() => set("dossier_id", "")}
           />
           <Field label={tr("Supplier's Invoice Number")}>
