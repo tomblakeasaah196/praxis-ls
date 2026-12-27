@@ -630,6 +630,9 @@ function clientData(app) {
     address: [office.line1, office.line2].filter(Boolean).join(", "),
     city: office.city,
     default_language: a.language === "fr" ? "fr" : "en",
+    // The one the portal, its emails and the quotations read: they write to
+    // this client in the language it applied in.
+    preferred_language: a.language === "fr" ? "fr" : "en",
     notes: rules.clientNotes(app),
     registration_status: "PENDING_REVIEW",
     registrations: rules.registrationsOf(a),

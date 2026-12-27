@@ -129,6 +129,13 @@ async function siteBase(client) {
   return careers.careersBase(client, {});
 }
 
+/** The workspace's own address, or null. The registry answers { slug, origin }, never a string. */
+async function workspaceUrl(client) {
+  const registry = require("../../../services/tenant/registry.service");
+  const found = await registry.workspaceOrigin(registry.tenantIdOf(client));
+  return (found && found.origin) || null;
+}
+
 const followUrl = (base, applicationId) => {
   const { followToken } = require("./client_application.service");
   return base ? `${base}/open-account/status/${followToken(applicationId)}` : "";
@@ -285,8 +292,7 @@ async function deliver(client, { applicationId, slug = null, invite = false, ten
         const named = new Set((await repo.people(client, form && form.notify_user_ids)).filter((p) => p.reachable).map((p) => String(p.email || "").toLowerCase()));
         const to = ((form && form.notify_emails) || []).filter((x) => !named.has(String(x).toLowerCase()));
         if (to.length) {
-          const registry = require("../../../services/tenant/registry.service");
-          const workspace = await registry.workspaceOrigin(registry.tenantIdOf(client)).catch(() => null);
+          const workspace = await workspaceUrl(client).catch(() => null);
           const { rows } = await client.query("SELECT default_language FROM corporate_entity WHERE entity_id = $1", [app.entity_id]);
           // The company's language, unless it allows its business papers only one (LAN-02).
           const only = await require("../../../services/documents/paper-language").fixedInFamily(client, "BUSINESS");
@@ -315,10 +321,13 @@ async function deliver(client, { applicationId, slug = null, invite = false, ten
       // @french:keep the name of a step, in the log
       await attempt("portal invitation", async () => {
         const registry = require("../../../services/tenant/registry.service");
-        const tenantId = registry.tenantIdOf(client);
-        const origin = (await registry.publicSurfaceOrigin(tenantId).catch(() => null)) || (await registry.workspaceOrigin(tenantId));
+        const origin = (await registry.publicSurfaceOrigin(registry.tenantIdOf(client)).catch(() => null)) || (await workspaceUrl(client));
         const authService = require("../../portal_auth/portal_auth.service");
-        await authService.inviteUser(client, { email: String(app.signatory_email), fullName: app.signatory_name, ip: null, origin, tenantName: tenantName || app.supplier_name });
+        const sent = await authService.inviteUser(client, {
+          email: String(app.signatory_email), fullName: app.signatory_name, ip: null, origin, tenantName: tenantName || app.supplier_name, language: lang,
+        });
+        // The invitation keeps its own failure to itself; stamped as sent, nobody would ever send it again.
+        if (!sent.emailed) throw new Error("the invitation did not leave");
         await repo.update(client, app.client_application_id, { portal_invited_at: new Date() });
       });
     }

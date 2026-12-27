@@ -43,7 +43,13 @@ export function PortalApp() {
   const [layer, setLayer] = React.useState<HTMLElement | null>(null);
   // Installable, with notifications and an offline page (lib/portal-pwa.ts):
   // the manifest only while the portal is open, never on the marketing site.
-  usePortalPwa({ theme: resolvePortalTheme(), lang: getLang() === "fr" ? "fr" : "en" });
+  const lang = getLang() === "fr" ? "fr" : "en";
+  usePortalPwa({ theme: resolvePortalTheme(), lang });
+
+  // The site's own shell says it for its pages; the portal has no such shell.
+  React.useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
 
   // Before paint, so the first frame is already the portal's ground.
   React.useLayoutEffect(() => {

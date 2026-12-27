@@ -164,6 +164,8 @@ describe("the client it makes", () => {
     expect(data.payment_terms_days).toBeUndefined();
     expect(data.notes).toMatch(/A request, not agreed/);
     expect(data.primary_contact.role_tags).toContain("PORTAL_ADMIN");
+    // The language the portal and its emails read, not only the one the record shows.
+    expect(data.preferred_language).toBe(data.default_language);
   });
 
   test("a nine-digit French number is a SIREN, and a German number is filed under its own register", () => {
