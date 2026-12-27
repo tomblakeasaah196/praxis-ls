@@ -6,6 +6,7 @@
     "add_itinerary_leg": "ajouter un tronçon à l'itinéraire",
     "add_meeting_note": "ajouter une note de réunion",
     "add_milestone_document": "joindre un document à un jalon",
+    "show_milestone_document": "montrer au client le document d'un jalon",
     "add_milestone_stage": "ajouter un jalon à un dossier",
     "add_onboarding_item": "ajouter un élément à une liste d'intégration",
     "add_outbound_line": "ajouter une ligne à une sortie d'entrepôt",
