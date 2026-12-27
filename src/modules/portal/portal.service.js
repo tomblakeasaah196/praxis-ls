@@ -16,6 +16,7 @@ const repo = require("./portal.repo");
 const events = require("./portal.events");
 const { isGrantUsable, INVITE_DEFAULTS_KEY, normalizeInviteDefaults, resolveClientAdmin } = require("./portal.rules");
 const vault = require("../vault/document_vault/document_vault.service");
+const { contentTypeForPath } = require("../vault/document_vault/document_vault.mime");
 const pdf = require("../../services/pdf.service");
 const kit = require("../../services/documents/templates/kit");
 const { zoneWords } = require("../../shared/date/zone-words");
@@ -134,8 +135,8 @@ async function clientDocumentDownload(client, { clientId, docId }) {
   if (!clientId) throw new AppError("CLIENT_REQUIRED", "client_id required", 422);
   const doc = await repo.clientDocument(client, clientId, docId);
   if (!doc) throw new AppError("NOT_FOUND", "No such document for this client", 404);
-  const buffer = await vault.fetchBytes(client, doc.doc_id);
-  return { doc, buffer };
+  const file = await vault.fetchBytes(client, doc.doc_id);
+  return { doc, buffer: file.buffer, type: contentTypeForPath(file.doc.storage_path) };
 }
 
 // ── Client onboarding command centre (PRD §11.1) ─────────────────────────────
