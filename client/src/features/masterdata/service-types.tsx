@@ -23,7 +23,6 @@ import { IndexRow } from "@/components/ui/index-row";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Pill } from "@/components/ui/pill";
-import { Callout } from "@/components/ui/callout";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { SplitPane } from "@/components/ui/split-pane";
 import { IndexList, IndexPane } from "@/components/ui/index-pane";
@@ -33,13 +32,13 @@ import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { useRefresh, useResource } from "@/lib/use-resource";
 import * as api from "@/lib/operations-api";
 import { serviceScope } from "@shared";
-import { placementLabel } from "@/lib/quote-request-api";
 import { ServiceTypeForm } from "./service-type-form";
 import { MilestonePolicyForm } from "./milestone-policy-form";
 import { ServiceTypeDossier } from "./service-type-dossier";
 import { useCan } from "@/lib/route-access";
 import { useLiveOnly } from "./service-types-live";
 import { ServiceTypesLiveNote } from "./service-types-live-note";
+import { ServiceClashNotice } from "./service-clash-notice";
 
 const shell = pageShell.wide;
 
@@ -92,9 +91,6 @@ export function ServiceTypesPage() {
     );
   }, [rows, q]);
   const selected = rows.find((r) => r.service_type_id === selId) || null;
-  // Two active services on one card AND one flow would read as ONE chip in a
-  // quote request (meeting 6, PR 2) — the wizards fall back to their names, but
-  // the tenant should know, and fix it by changing a card or a territory.
   const clashes = React.useMemo(() => serviceScope.collisions(rows), [rows]);
   const nameOf = (id: string) => {
     const r = rows.find((x) => x.service_type_id === id);
@@ -149,20 +145,7 @@ export function ServiceTypesPage() {
       <HubTabs />
       <ServiceTypesLiveNote className="mb-4" />
 
-      {clashes.length ? (
-        <Callout tone="warn" title={tr("Quote requests cannot tell these apart")} className="mb-4">
-          <ul className="space-y-0.5">
-            {clashes.map((c) => (
-              <li key={`${c.mode}-${c.flow}`}>
-                <span className="font-medium">{placementLabel(c.mode, c.flow)}</span>: {c.ids.map(nameOf).join(", ")}
-              </li>
-            ))}
-          </ul>
-          <p className="mt-1">
-            {tr("A client picks a card, then a flow. Services sharing both are offered by name instead. Change the card or the territory of one of them so each has its own place.")}
-          </p>
-        </Callout>
-      ) : null}
+      {clashes.length ? <ServiceClashNotice clashes={clashes} nameOf={nameOf} /> : null}
 
       {list.error ? (
         <ErrorState message={list.error} />
