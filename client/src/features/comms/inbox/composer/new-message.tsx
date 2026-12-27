@@ -36,6 +36,7 @@ import { tr, tv } from "@/lib/i18n";
 import { serverWords } from "@/lib/server-words";
 import { dateTimeFmt } from "@/lib/format";
 import * as api from "@/lib/mail-api";
+import { conversationsPath } from "@/lib/mail-api-work";
 import type { ExtraRecipient } from "./recipient-field";
 import { canWriteFrom } from "./can-write-from";
 import { useCan } from "@/lib/route-access";
@@ -268,7 +269,7 @@ function MessageForm({
 
   return (
     <>
-      <SenderFields sender={sender} attachable={isNew} path={`/mail/conversations${refs ? `?ref=${encodeURIComponent(refs)}` : ""}`} />
+      <SenderFields sender={sender} attachable={isNew} path={conversationsPath(refs)} />
 
       {chosen && <SyncWarning mailbox={chosen} onRetried={onRetried} />}
 

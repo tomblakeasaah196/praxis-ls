@@ -19,6 +19,7 @@ import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { LockedSubject, SenderFields, Sending } from "@/components/mail/email-sender";
 import { answered, chooseConversation, useSender } from "@/components/mail/use-email-sender";
+import { conversationsPath } from "@/lib/mail-api-work";
 import { RecipientField } from "@/features/comms/inbox/composer/recipient-field";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { tr, tv } from "@/lib/i18n";
@@ -246,7 +247,7 @@ function RequestForm({
       <SenderFields
         sender={sender}
         attachable={mayWrite}
-        path={`/mail/conversations?ref=${kind}:${partyId}`}
+        path={conversationsPath(`${kind}:${partyId}`)}
         error={errors.conversation_id}
       />
       {errors.connection_id && <p className="text-xs text-destructive">{serverWords(errors.connection_id)}</p>}
