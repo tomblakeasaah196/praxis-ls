@@ -25,6 +25,7 @@ d("whose turn it is on a signing request", () => {
   let publicService;
   let repo;
   let canonical;
+  let doc;
   let hash;
   let payload;
   let version;
@@ -54,7 +55,7 @@ d("whose turn it is on a signing request", () => {
       signer_user_id: colleague, signer_name: "Test Colleague", signer_email: "colleague@example.test",
       verify_code: require("../../src/services/signatures/tokens").mintVerifyCode(), otp_challenge_id: otp.otp_id,
     });
-    await service.settleOurs(c, { entityRef: REF, userId: colleague, contentHash: hash, actor: { user_id: colleague } });
+    await service.settleOurs(c, { entityRef: REF, userId: colleague, doc, actor: { user_id: colleague } });
   }
 
   beforeAll(async () => {
@@ -81,7 +82,8 @@ d("whose turn it is on a signing request", () => {
     );
     await c.query("INSERT INTO transit_order (transit_order_id, status, ot_number) VALUES ($1, 'ISSUED', 'OT-TEST-2')", [order]);
     const sigService = require("../../src/modules/vault/document_signature/document_signature.service");
-    ({ hash, payload, version } = canonical.build("TRANSIT_ORDER", await sigService.loadDoc(c, { docType: "TRANSIT_ORDER", entityRef: REF })));
+    doc = await sigService.loadDoc(c, { docType: "TRANSIT_ORDER", entityRef: REF });
+    ({ hash, payload, version } = canonical.build("TRANSIT_ORDER", doc));
   });
   afterEach(() => c.query("ROLLBACK"));
   afterAll(async () => {

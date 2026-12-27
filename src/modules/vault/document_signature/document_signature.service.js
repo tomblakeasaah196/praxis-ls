@@ -27,7 +27,7 @@ const presets = require("../../../services/signatures/presets");
 const verifyLink = require("../../../services/signatures/verify-link");
 const registry = require("../../../services/tenant/registry.service");
 const { maskIp, coarseUserAgent } = require("../../../services/signatures/mask");
-const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
+const { emitEvent, audit } = require("../../../shared/events/emit");
 const { getSetting } = require("../../../shared/config/settings");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
@@ -104,15 +104,14 @@ async function loadDoc(client, { docType, entityRef, doc = null }) {
  * somebody of something.
  */
 function statusOf(sig, liveDoc) {
+  if (sig.replaced_at) return "REPLACED";
   if (sig.revoked_at) return "REVOKED";
   if (!liveDoc) return "UNKNOWN";
-  let now;
   try {
-    now = canonical.hash(sig.doc_type, liveDoc, sig.payload_version);
+    return canonical.stands(sig, liveDoc) ? "VALID" : "AMENDED";
   } catch {
     return "UNKNOWN";
   }
-  return now === sig.content_hash ? "VALID" : "AMENDED";
 }
 
 /**
@@ -129,7 +128,7 @@ async function onAmendmentDetected(client, sig, liveDoc) {
     await repo.lockForAmendment(client, sig.signature_id);
     if (await repo.amendmentFlagExists(client, sig.entity_ref)) return;
 
-    const changed = canonical.diff(sig.content_payload || {}, canonical.canonical(sig.doc_type, liveDoc, sig.payload_version));
+    const changed = canonical.diff(sig.content_payload || {}, canonical.canonical(sig.doc_type, liveDoc, sig.payload_version, sig.content_payload));
     const fields = changed.map((c) => c.field).join(", ") || "unknown fields";
     await repo.raiseAmendmentFlag(client, {
       entityRef: sig.entity_ref,
@@ -213,6 +212,9 @@ function present(sig, status, { language = "fr", full = false, reasonWords = nul
     revoked_at: sig.revoked_at,
     revoke_reason: sig.disowned_at ? disownWords(language) : sig.revoke_reason,
     disowned_at: sig.disowned_at || null,
+    // The paper was corrected since (15950): by which version, and when.
+    replaced_at: sig.replaced_at || null,
+    replaced_by_version: sig.replaced_by_version || null,
     // What printed beside the signature (14800), as facts, not the images.
     with_signature_image: Boolean(sig.mark_image_b64),
     with_name_stamp: Boolean(sig.name_stamp_b64),
@@ -308,6 +310,9 @@ async function signInternal(client, opts) {
      * no company seal to give.
      */
     receipt = false,
+    // The caller locked the record in this transaction before it read `doc`:
+    // nobody can have changed it since, so it is not read a second time.
+    held = false,
   } = opts;
 
   if (!entityRef) throw new AppError("NO_ENTITY_REF", "entity_ref is required", 422);
@@ -334,6 +339,9 @@ async function signInternal(client, opts) {
   }
 
   const liveDoc = await loadDoc(client, { docType, entityRef, doc });
+  // A person signs a paper that has been issued. A seal the system puts on a
+  // step (`silent`) comes from that step, which knows its own number.
+  if (!silent) await require("./signed_paper.service").assertIssued(client, docType, String(entityRef).split(":").slice(1).join(":"), liveDoc);
   const { payload, hash, version } = canonical.build(docType, liveDoc);
 
   // Identity, resolved server-side. A departure or a rename after this moment
@@ -415,18 +423,20 @@ async function signInternal(client, opts) {
     docType, entityRef, liveDoc, card, marks, applyMySignature, addNameStamp, addCompanySeal, markImageB64, receipt,
   });
 
-  if (supersedeStep && signReason) {
-    await repo.supersedeLive(client, {
-      entityRef, signReason, actorUserId: user.user_id,
-      reason: "Superseded: this step was signed again",
-    });
-  }
-
   // The 5-minute window (14345): a proof from a session opens one WITH this
   // signature, in one transaction, so a window exists only where a signature
   // proved it; a signature made under one records which (and is counted and
   // audited against it).
   const row = await atomically(client, async () => {
+    const paper = require("./signed_paper.service");
+    if (silent || held) await paper.lock(client, entityRef);
+    else await paper.assertUnmoved(client, { entityRef, docType, hash });
+    if (supersedeStep && signReason) {
+      await repo.supersedeLive(client, {
+        entityRef, signReason, actorUserId: user.user_id,
+        reason: "Superseded: this step was signed again",
+      });
+    }
     let window = null;
     if (settled && settled.signingWindowId) {
       window = { window_id: settled.signingWindowId, opened_at: settled.windowOpenedAt || null };
@@ -436,11 +446,12 @@ async function signInternal(client, opts) {
     const inserted = await repo.insert(client, {
       entity_ref: entityRef,
       doc_type: docType,
+      // No fingerprint of a file yet: the file on record was printed before
+      // this signature. The signed one is made when the last person has signed.
       document_vault_id: vaultDoc ? vaultDoc.doc_id : null,
       payload_version: version,
       content_hash: hash,
       content_payload: JSON.stringify(payload),
-      artifact_hash: vaultDoc ? vaultDoc.content_hash : null,
       assurance_level: assurance,
       visual_mark: card.visual_mark,
       preset_code: card.preset_code,
@@ -471,7 +482,7 @@ async function signInternal(client, opts) {
     // Their place in a signing request on this document, if they were asked.
     // Required here: the request service reads this one.
     await require("../signature_request/signature_request.service").settleOurs(client, {
-      entityRef, userId: user.user_id, contentHash: hash, actor,
+      entityRef, userId: user.user_id, doc: liveDoc, actor,
     });
     return inserted;
   });
@@ -491,6 +502,7 @@ async function signInternal(client, opts) {
     },
     ip,
   });
+  await require("./signed_paper.service").fileSoon(client, entityRef);
 
   return present(row, "VALID", { language });
 }
@@ -608,6 +620,7 @@ async function disown(client, { id, actor = {}, ip = null }) {
   if (before.disowned_at) throw new AppError("ALREADY_DISOWNED", "You have already reported this signature.", 409);
   const row = await repo.disown(client, { id, actorUserId: actor.user_id, reason: DISOWN_REASON });
   if (!row) throw new AppError("ALREADY_DISOWNED", "You have already reported this signature.", 409);
+  await require("./signed_paper.service").oneWithdrawn(client, row.entity_ref);
   await emitEvent(client, {
     eventTypeKey: events.DISOWNED, moduleKey: events.MODULE, entityRef: row.entity_ref, actorUserId: actor.user_id,
     payload: { signature_id: id, doc_type: row.doc_type },
@@ -637,7 +650,7 @@ async function historyFor(client, { userId, language = "fr", limit = 100, offset
   const rows = await repo.listBySigner(client, { userId, limit, offset });
   const reasonWords = await reasonWordsMap(client, language);
   return rows.map((sig) => ({
-    ...present(sig, sig.revoked_at ? "REVOKED" : "SIGNED", { language, reasonWords }),
+    ...present(sig, sig.replaced_at ? "REPLACED" : sig.revoked_at ? "REVOKED" : "SIGNED", { language, reasonWords }),
     ip: sig.ip || null,
     user_agent: sig.user_agent || null,
     document_number: (sig.content_payload && sig.content_payload.number) || null,
@@ -660,6 +673,7 @@ async function revoke(client, { id, reason, actor = {}, ip = null, language = "f
 
   const row = await repo.revoke(client, { id, actorUserId: actor.user_id || null, reason: String(reason).trim() });
   if (!row) throw new AppError("ALREADY_REVOKED", "This signature is already revoked", 409);
+  await require("./signed_paper.service").oneWithdrawn(client, row.entity_ref);
 
   await emitEvent(client, {
     eventTypeKey: events.REVOKED, moduleKey: events.MODULE, entityRef: row.entity_ref,
@@ -673,26 +687,11 @@ async function revoke(client, { id, reason, actor = {}, ip = null, language = "f
 }
 
 /**
- * A document went back for amendment: every live seal on it stops speaking for
- * it. Revoked (never deleted), so a copy printed before the amendment verifies
- * as "revoked" rather than as a broken link. Returns the superseded ids.
+ * Every live signature on a paper that is withdrawn, with nothing in its place
+ * (a payroll run cancelled before it was paid). A correction goes through
+ * `signed_paper.end`, which makes the next version. Returns the ids.
  */
-async function supersedeAll(client, { entityRef, actor = {}, reason }) {
-  // DATA 2.4: `revoked_by` is an FK to app_user in THIS schema; a live actor
-  // working in sandbox resolves to null rather than failing the unlock.
-  const actorUserId = await resolveActorId(client, actor.user_id);
-  const ids = await repo.supersedeLive(client, { entityRef, actorUserId, reason });
-  if (ids.length) {
-    await emitEvent(client, {
-      eventTypeKey: events.REVOKED, moduleKey: events.MODULE, entityRef,
-      actorUserId: actor.user_id || null, payload: { signature_ids: ids, reason },
-    });
-  }
-  return ids;
-}
-
-/** Written back after the document is rendered and vaulted (PR-2 calls this). */
-const setArtifact = (client, args) => repo.setArtifact(client, args);
+const supersedeAll = (client, args) => require("./signed_paper.service").withdraw(client, args);
 
 /**
  * Who verified this signature, when, and from how many distinct addresses.
@@ -844,7 +843,7 @@ async function stepUpRequired(client, { totalXaf }) {
 }
 
 module.exports = {
-  listByRef, get, menu, reasons, signInternal, revoke, supersedeAll, setArtifact, stats,
+  listByRef, get, menu, reasons, signInternal, revoke, supersedeAll, stats,
   disown, historyFor, stampDefaults, resolveMarks, disownWords, ASSURANCE_LEVELS, ASSURANCE_RANK, DISOWN_REASON,
   scans, pruneScans, portalUrl,
   // Exported for the public portal, which detects the same amendment from the

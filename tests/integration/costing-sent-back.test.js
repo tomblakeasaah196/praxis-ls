@@ -39,6 +39,11 @@ d("a costing sent back by its approver (real Postgres)", () => {
   const { chainOn, waiting, answer } = approvalChain(() => c, () => boss);
   const one = async (sql, params) => (await c.query(sql, params)).rows[0];
   const ref = (id) => `costing:${id}`;
+  const papers = () => require("../../src/modules/vault/document_signature/signed_paper.service");
+
+  /** The approver's own signature on it. A seal that fails is only logged, so it is asked for here. */
+  const approval = async (id) =>
+    (await c.query("SELECT signer_user_id, assurance_level FROM document_signature WHERE entity_ref = $1 AND sign_reason = 'APPROVED_DISPATCH' AND revoked_at IS NULL", [ref(id)])).rows;
 
   /** Each test leaves nothing behind for the next. */
   async function isolated(fn) {
@@ -142,7 +147,10 @@ d("a costing sent back by its approver (real Postgres)", () => {
     const { id, ask, number } = await submitted();
     expect(number).toBeTruthy();
 
+    // Whoever submitted it sealed it: that is not a signed costing yet (SIG-01).
+    expect(await papers().facts(c, "COSTING", id)).toMatchObject({ signed: true, version: 1 });
     await sendBack(id, WHY);
+    expect(await papers().facts(c, "COSTING", id)).toMatchObject({ signed: false, version: 1, earlier: [] });
     const back = await sheet(id);
     expect(back).toMatchObject({
       status: "DRAFT", doc_number: number, correctable: true,
@@ -165,10 +173,17 @@ d("a costing sent back by its approver (real Postgres)", () => {
     expect((await asks.detail(c, ask)).costing_sent_back_at).toBeNull();
 
     await answer(ref(id), "approve");
+    // Decided on the Approvals list: the chain asks for no fingerprint, so it is signed on their session.
+    expect(await approval(id)).toEqual([{ signer_user_id: boss.user_id, assurance_level: "SES" }]);
     const approved = await sheet(id);
     expect(approved).toMatchObject({ status: "APPROVED_LOCKED", doc_number: number, sent_back: null, returns: [{ reason: WHY }], approved_by_name: `approver ${tag}` });
     expect(Number(approved.total_ht)).toBe(350000);
     expect(await asks.markPriced(c, { id: ask, actor: officer })).toMatchObject({ status: "PRICED" });
+
+    // Approved, then unlocked: what comes next is Version 2.
+    await costings.unlockTransition(c, { id, action: "REQUEST_UNLOCK", reason: "The carrier changed its rate", actor: officer });
+    await costings.unlockTransition(c, { id, action: "UNLOCK", actor: boss });
+    expect(await papers().facts(c, "COSTING", id)).toMatchObject({ signed: false, version: 2, earlier: [{ version_no: 1 }] });
   }));
 
   test("one decision is one bell: in person for whoever submitted, as news for a colleague", () => isolated(async () => {
@@ -213,6 +228,8 @@ d("a costing sent back by its approver (real Postgres)", () => {
     await move(id, "SUBMIT_APPROVAL");
     await move(id, "APPROVE", boss);
     expect(await sheet(id)).toMatchObject({ status: "APPROVED_LOCKED", doc_number: number, returns: [{ reason: WHY }] });
+    // Signed with their fingerprint, on what the sheet says once it is approved (SIG-01).
+    expect(await approval(id)).toEqual([{ signer_user_id: boss.user_id, assurance_level: "AES_PASSKEY" }]);
   }));
 
   test("who prepares a costing and approves it too submits it, then approves it", () => isolated(async () => {

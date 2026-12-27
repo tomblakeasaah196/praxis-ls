@@ -24,7 +24,7 @@ async function insertBillCosts(client, { entryId, billRef }) {
   const { rows } = await client.query(
     `INSERT INTO cost_entry (dossier_id, dictionary_item_id, category, amount, entry_id, proof_vault_id, spent_on)
      SELECT jl.dossier_id, jl.dictionary_item_id, 'procurement', jl.debit_base, jl.entry_id,
-            (SELECT dv.doc_id FROM document_vault dv WHERE dv.entity_ref = $2 ORDER BY dv.created_at LIMIT 1),
+            (SELECT dv.doc_id FROM document_vault dv WHERE dv.entity_ref = $2 AND dv.replaced_at IS NULL ORDER BY dv.created_at LIMIT 1),
             je.entry_date
        FROM journal_line jl
        JOIN journal_entry je ON je.entry_id = jl.entry_id

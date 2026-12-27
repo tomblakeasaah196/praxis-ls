@@ -398,6 +398,7 @@ async function updateDraft(client, { invoiceId, patch = {}, lines: asked = null,
   const inv = await repo.getInvoice(client, invoiceId);
   if (!inv) throw new AppError("NOT_FOUND", "Invoice not found", 404);
   if (inv.status !== "DRAFT") throw new AppError("LOCKED", "Only a DRAFT invoice can be edited (post a reversal instead)", 422);
+  await require("../../vault/document_signature/signed_paper.service").assertEditable(client, "FINAL_INVOICE", invoiceId);
   // §2.7 — the hole this closes. Checked against the dossier the lines will
   // END UP on, not the one they came from: a patch may move the invoice and
   // its lines in the same call, and validating the old dossier's quotation

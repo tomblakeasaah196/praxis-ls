@@ -70,7 +70,9 @@ type Verdict = {
 type SummaryField = { key: string; label: string; value: string };
 
 type Payload = {
-  status: "VALID" | "AMENDED" | "REVOKED";
+  status: "VALID" | "AMENDED" | "REVOKED" | "REPLACED";
+  /** A corrected paper: the version that took its place, and when. */
+  replaced?: { at: string; by_version: number | null } | null;
   language: Lang;
   // The code was minted in the tenant's test environment (sandbox), not live.
   // Set from the printed URL's `?e=sandbox`, baked in when the PDF was
@@ -154,6 +156,12 @@ const COPY = {
     revokedTitle: "Cette signature a été révoquée",
     revokedBody:
       "Elle a bien été apposée, puis retirée par l'émetteur. Le document ne doit plus être considéré comme signé.",
+    replacedTitle: "Ce document a été remplacé",
+    replacedBody:
+      "Il a bien été signé, puis corrigé. Une version plus récente l'a remplacé : demandez-la à l'émetteur du document.",
+    replacedOn: "Remplacé le",
+    replacedBy: "Remplacé par",
+    replacedVersion: "Version",
     amendedTitle: "Ce document a changé depuis sa signature",
     amendedBody:
       "La signature ci-dessous est authentique, mais elle ne couvre plus ce que le document dit aujourd'hui. Ce qui a changé est indiqué ci-dessous.",
@@ -216,6 +224,12 @@ const COPY = {
     revokedTitle: "This signature has been revoked",
     revokedBody:
       "It was genuinely applied, and then withdrawn by the issuer. The document should no longer be treated as signed.",
+    replacedTitle: "This document has been replaced",
+    replacedBody:
+      "It was genuinely signed, and then corrected. A newer version took its place: ask the issuer of the document for it.",
+    replacedOn: "Replaced on",
+    replacedBy: "Replaced by",
+    replacedVersion: "Version",
     amendedTitle: "This document has changed since it was signed",
     amendedBody:
       "The signature below is genuine, but it no longer covers what the document says today. What changed is listed below.",
@@ -506,7 +520,9 @@ export function VerifyPage() {
   };
 
   const headline =
-    data?.status === "REVOKED"
+    data?.status === "REPLACED"
+      ? { tone: "warn" as CalloutTone, title: c.replacedTitle, body: c.replacedBody }
+      : data?.status === "REVOKED"
       ? { tone: "bad" as CalloutTone, title: c.revokedTitle, body: c.revokedBody }
       : data?.status === "AMENDED"
         ? { tone: "bad" as CalloutTone, title: c.amendedTitle, body: c.amendedBody }
@@ -591,6 +607,13 @@ export function VerifyPage() {
           </Callout>
 
           <Verdicts verdicts={data.verdicts} />
+
+          {data.replaced && (
+            <dl>
+              <Row label={c.replacedOn} value={formatWhen(data.replaced.at, lang)} />
+              {data.replaced.by_version ? <Row label={c.replacedBy} value={`${c.replacedVersion} ${data.replaced.by_version}`} /> : null}
+            </dl>
+          )}
 
           {data.status === "REVOKED" && data.signature.revoke_reason && (
             <div className="rounded-lg border border-border p-3">

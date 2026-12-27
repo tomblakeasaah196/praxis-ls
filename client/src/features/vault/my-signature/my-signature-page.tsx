@@ -569,7 +569,7 @@ function History() {
                 <TD className="font-mono text-xs">{r.ip || ""}</TD>
                 <TD className="max-w-[16rem] truncate text-xs" title={r.user_agent || ""}>{deviceInWords(r.device || "") || r.user_agent || ""}</TD>
                 <TD>
-                  {r.disowned_at ? tr("Reported Not Mine") : r.revoked_at ? trc("Revoked", "feminine") : tr("Valid")}
+                  {r.disowned_at ? tr("Reported Not Mine") : r.status === "REPLACED" ? tr("Replaced") : r.revoked_at ? trc("Revoked", "feminine") : tr("Valid")}
                 </TD>
                 <TD>
                   {!r.disowned_at && (

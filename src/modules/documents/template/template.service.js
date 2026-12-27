@@ -27,6 +27,8 @@ const { systemMailHtml, systemMailText } = require("../../../services/mail-layou
 const { mailBrand } = require("../../../services/mail-brand");
 const verifyLink = require("../../../services/signatures/verify-link");
 const sealView = require("../../../services/signatures/seal-view");
+const paperRules = require("../../../services/signatures/paper-rules");
+const storage = require("../../../services/storage.service");
 const { getSetting } = require("../../../shared/config/settings");
 // The one outbound-language helper (mail/signature/language.js). A second copy
 // of this rule is how a French client starts receiving English documents.
@@ -827,7 +829,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
         // when that invoice was signed.
         posted_on: i.issued_on ? undefined : i.posted_on,
         original_ref: docType === "CREDIT_NOTE" ? i.original_number : undefined,
-        party: { name: i.client_name || "—", lines: clientLines(i) },
+        party: { name: i.client_name || "—", lines: clientLines(i) }, party_ref: i.client_id,
         // `label` and `tax` stay as signed (canonical v1). Beside them, the
         // charge's names for the sheet to print in its own language, and the
         // true rate the printed VAT is worked out from.
@@ -879,7 +881,8 @@ async function loadRecord(client, docType, recordId, opts = {}) {
         // A draft has no number yet: it prints "Draft", never a slice of its id (E2E-24).
         number: q.doc_number || null, date: q.created_at, valid_until: q.valid_until,
         language: q.language,
-        party,
+        // The prospect first: accepting makes a client of the same company.
+        party, party_ref: q.lead_id || q.client_id,
         // The dictionary's names travel beside the stored label, which is what a
         // signature hashes: the sheet prints the client-facing one (E2E-49).
         lines: lr.rows.map((l) => ({ label: l.label, qty: Number(l.qty), unit: lineMoney.unitBilled(l, quotedAmount(l)), tax: 19.25, tax_rate: lineTaxRate(l), amount: quotedAmount(l), dictionary_label_en: l.dictionary_label_en || null, dictionary_label_fr: l.dictionary_label_fr || null, container: boxOf(l), ...headingFields(l) })),
@@ -955,7 +958,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
       entity_id: a.doc_entity_id || null,
       data: {
         number: a.doc_number || idSlice(a.advance_id), date: a.received_on || a.created_at,
-        party: { name: a.client_name || "—", lines: clientLines(a) }, party_address: clientAddress(a),
+        party: { name: a.client_name || "—", lines: clientLines(a) }, party_ref: a.client_id, party_address: clientAddress(a),
         ...(await shipmentOf(client, a)),
         amount, paid: paidIn(a), currency: null,
         totals: { service_ht: amount, vat_total: 0, total_ttc: amount },
@@ -1063,7 +1066,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
         delivery_on: po.delivery_on, due_on: po.due_on, delivery_location: po.delivery_location,
         payment_means: po.payment_means, pay_days: Number(po.pay_days || 0),
         air_rate: Number(po.air_rate || 0), adv_paid: Number(po.adv_paid || 0), remarks: po.remarks,
-        party: { name: po.supplier_name || "—", lines: [po.supplier_address, po.supplier_city, po.supplier_niu && `NIU ${po.supplier_niu}`].filter(Boolean) },
+        party: { name: po.supplier_name || "—", lines: [po.supplier_address, po.supplier_city, po.supplier_niu && `NIU ${po.supplier_niu}`].filter(Boolean) }, party_ref: po.supplier_id,
         lines: lr.rows.map((l) => ({ label: l.label, qty: Number(l.qty), unit: Number(l.unit_price), tax: l.vat_rate !== null && l.vat_rate !== undefined ? String(l.vat_rate) : "", amount: amountOf(l) })),
         totals: { service_ht: ht, vat_total: vat, total_ttc: ttc, withholding, net_payable: net },
         amount_in_words: net,
@@ -1295,7 +1298,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
         payments: paymentRows,
         paid_total: running,
         balance: Math.round((requested - running) * 100) / 100,
-        party: { name: cr.requester_name || cr.requester_login_name || "—", lines: [cr.requester_email].filter(Boolean) },
+        party: { name: cr.requester_name || cr.requester_login_name || "—", lines: [cr.requester_email].filter(Boolean) }, party_ref: cr.requested_by,
         // The legacy's requisitioner grid (analysis §1.4) — the part of that
         // screen worth copying.
         requisitioner: {
@@ -1421,6 +1424,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
           name: p.received_by_name || "—",
           lines: [p.received_by_staff_no, p.received_by_title].filter(Boolean),
         },
+        party_ref: p.received_by || p.requested_by,
         received_by_name: p.received_by_name || null,
         received_by_title: p.received_by_title || null,
         received_at: p.received_at || null,
@@ -1475,7 +1479,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
       `SELECT c.*,
               d.ref AS dossier_ref, d.entity_id, d.bl_mawb, d.pol, d.pod, d.eta, d.incoterm,
               cm.name AS client_name, cm.niu AS client_niu, cm.rccm AS client_rccm,
-              cm.ref AS client_code, ${CLIENT_ADDRESS_COLUMNS},
+              cm.client_id AS party_id, cm.ref AS client_code, ${CLIENT_ADDRESS_COLUMNS},
               cm.phone AS client_phone, cm.email AS client_email,
               cc.name AS attn_name, cc.title AS attn_title, cc.phone AS attn_phone, cc.email AS attn_email,
               st.name_en AS service_name_en, st.name_fr AS service_name_fr,
@@ -1621,6 +1625,8 @@ async function loadRecord(client, docType, recordId, opts = {}) {
           name: c.client_name || "—",
           lines: clientLines(c),
         },
+        // The request first: the file opened from it later is the same shipment.
+        party_ref: c.quote_request_id || c.party_id,
         // The fuller client block the costing prints (owner decision, 28 Sep
         // 2026): code, identifiers, address, how to reach them, and who to.
         // Kept OFF `party` — that is the shape canonical.js hashes, and adding
@@ -2071,6 +2077,12 @@ async function sealsFor(client, { entityRef, entity, data, cfg, origin = null, s
   }
 }
 
+/** Which version it is, once a signed one was corrected: printed under its number, unless the paper says it itself. */
+async function versionFor(client, docType, entityRef) {
+  const rule = entityRef && paperRules.ruleOf(docType);
+  return rule && !rule.says ? require("../../vault/document_signature/signed_paper.repo").version(client, entityRef) : 1;
+}
+
 async function verifyBlockFor(client, { entityRef, origin = null, signatures = null, env = "live" }) {
   const rows = signatures || (await activeSignatures(client, entityRef));
   if (!rows.length) return null;
@@ -2150,6 +2162,7 @@ async function preview(client, { docType, entityId, recordId, config, origin = n
   if (real) cfg.watermark = kit.watermarkFor(client, cfg.watermark);
   else if (sampleMark) cfg.watermark = SAMPLE_MARK;
   cfg.wet_print = await wetPrintBlockFor(client, { entityRef: signedRef });
+  cfg.version = await versionFor(client, docType, signedRef);
   const verify = await verifyBlockFor(client, { entityRef: signedRef, origin, env });
   // The preview must show the seal the PDF will carry, or the operator checks
   // one document and sends another.
@@ -2190,15 +2203,43 @@ async function documentLanguage(client, docType, rec, language = null) {
 
 const SAMPLE_MARK = "SAMPLE";
 
+const signedPaper = () => require("../../vault/document_signature/signed_paper.service");
+
+/** The name and the language a paper's signed file goes under: the paper's own. */
+async function signedName(client, docType, recordId) {
+  const rec = await loadRecord(client, docType, recordId);
+  const language = await documentLanguage(client, docType, rec);
+  return { language, filename: pdfFileName(docType, (rec && rec.data) || {}, language) };
+}
+
 /**
- * A record's document as it prints, before it is printed: its HTML, its file
- * name and its language. Nothing is stored.
+ * A record's document as it is shown, printed or sent: `pdf`, the signed file,
+ * once everybody has signed it (SIG-03), else `html`, the sheet to print. Print
+ * it with `sheetPdf`.
+ *
+ * The signed file is the same in every language and every printing: it is the
+ * paper that was signed, and there is only one.
  *
  * On its own so that a screen showing the pages can build this on its database
  * connection and print it after giving the connection back (shared/http/
  * send-pdf.js): printing takes a second and an organisation has ten.
  */
-async function documentSheet(client, { docType, entityId, recordId, origin = null, language = null, env = "live", variant = null }) {
+async function documentSheet(client, args) {
+  const signed = await signedPaper().filed(client, args);
+  if (!signed) return drawSheet(client, args);
+  return { html: null, pdf: signed.buffer, ...(await signedName(client, args.docType, args.recordId)), sample: false };
+}
+
+/** What `documentSheet` gave, as a PDF. */
+const sheetPdf = (sheet) => (sheet.pdf ? Promise.resolve(sheet.pdf) : renderCached(sheet.html));
+
+/** The paper drawn from its record, whatever is on file: what its signed file is made from. */
+async function drawPdf(client, args) {
+  return pdf.renderHtml((await drawSheet(client, args)).html);
+}
+
+/** A record's document drawn from its record: its HTML, its file name and its language. Nothing is stored. */
+async function drawSheet(client, { docType, entityId, recordId, origin = null, language = null, env = "live", variant = null }) {
   const tpl = registry.get(docType);
   if (!tpl) throw new AppError("UNKNOWN_DOC", `No template '${docType}'`, 404);
   const rec = recordId ? await loadRecord(client, docType, recordId, { variant }) : null;
@@ -2216,40 +2257,45 @@ async function documentSheet(client, { docType, entityId, recordId, origin = nul
   cfg.watermark = rec ? kit.watermarkFor(client, cfg.watermark) : SAMPLE_MARK;
   const signatures = rec ? await activeSignatures(client, entityRef) : [];
   cfg.wet_print = await wetPrintBlockFor(client, { entityRef });
+  cfg.version = await versionFor(client, docType, rec ? entityRef : null);
   const verify = await verifyBlockFor(client, { entityRef, origin, signatures, env });
   const seals = await sealsFor(client, { entityRef, entity, data, cfg, origin, signatures, env });
   const html = buildIn(cfg, () => tpl.build(seals.length ? { ...data, seals } : data, cfg, entity, verify));
   // The name to save it under (DOC-11: Settings › Document Templates downloads
   // what it generated), the same one the composer attaches it as.
-  return { html, filename: pdfFileName(docType, data, cfg.language), language: cfg.language, sample: !rec, entityRef, signatures };
+  return { html, filename: pdfFileName(docType, data, cfg.language), language: cfg.language, sample: !rec, entityRef };
 }
 
 /**
- * Render a real, immutable, vaulted PDF for a record.
+ * The PDF of a record, in the Library.
  *
- * ── The ordering that makes verification possible ──────────────────────────
- * The verify code is minted at SIGNING time (PR-1), so it exists before this
- * function runs and can be printed into the bytes. The artifact hash is the
- * sha256 of those bytes and therefore only exists afterwards, so it is written
- * BACK onto the signature rows once the render has landed. Two hashes, two
- * moments — and neither one has to be inside the document it describes, which
- * is the circularity that made every previous Praxis PDF unverifiable
- * (services/signatures/canonical.js).
+ * Signed by everybody it asks: the signed file, made the first time and never
+ * again (vault/document_signature/signed_paper.service). Otherwise a working
+ * copy, which the next print replaces. It carries no signature's fingerprint:
+ * until 26/12/2026 every print gave its own to the signatures on the paper, so
+ * a paper changed after signing still checked as the exact file that was signed.
  *
  * `origin` is the host the QR should resolve on. The HTTP path passes the
  * request's own host; the worker passes the tenant's. See verify-link.js.
  */
 async function generate(client, { docType, entityId, recordId, actor, origin = null, language = null, env = "live", variant = null, store = true }) {
-  const { html, filename, language: printed, sample, entityRef, signatures } = await documentSheet(client, {
+  const signed = await signedPaper().filed(client, { docType, recordId, origin, env, actor });
+  if (signed) {
+    const own = await signedName(client, docType, recordId);
+    // A copy that is kept nowhere may be a reading copy in another language.
+    if (store || !language || language === own.language) {
+      return {
+        doc_id: signed.doc_id, key: signed.key, public_url: storage.publicUrl(signed.key), content_hash: signed.content_hash,
+        buffer: signed.buffer, size: signed.buffer.length, ...own, sample: false, signed: true,
+      };
+    }
+  }
+  const { html, filename, language: printed, sample, entityRef } = await drawSheet(client, {
     docType, entityId, recordId, origin, language, env, variant,
   });
   /*
-   * `store: false` renders a COPY and keeps nothing (B-09). The vault holds one
-   * row per entity_ref and a render replaces its bytes, and the signatures'
-   * artifact hash is written back from it. So a translation of a signed
-   * agreement must not go through here with the
-   * default: it would replace the signed master as the deduction's evidence
-   * and as the artifact the signature attests to.
+   * `store: false` renders a COPY and keeps nothing (B-09): a translation of an
+   * agreement must not take the place of the agreement in the Library.
    *
    * Sample data is never vaulted: it is a picture of the template, not a
    * document, and it is marked so on the page.
@@ -2260,7 +2306,6 @@ async function generate(client, { docType, entityId, recordId, actor, origin = n
   }
   const key = `documents/${docType}/${recordId}-${Date.now()}.pdf`;
   const out = await pdf.renderAndStore(client, { html, key, entityRef, docType, actor });
-  await recordArtifact(client, signatures, out);
   return { ...out, language: printed, filename };
 }
 
@@ -2290,28 +2335,6 @@ const pdfFileName = (docType, data, language = "en") => {
 async function studioSheet(client, { docType, entityId = null, recordId = null, config = null, origin = null, language = null, env = "live", sampleMark = true }) {
   const shown = await preview(client, { docType, entityId, recordId, config, origin, language, env, sampleMark });
   return { html: shown.html, filename: pdfFileName(docType, recordId ? shown.data : { number: `${docType}-SAMPLE` }, shown.language), sample: shown.sample };
-}
-
-/**
- * Write the rendered artifact back onto every signature the document carries.
- *
- * Best-effort: the PDF exists and is vaulted by the time this runs, so a
- * failure here must not lose it. The consequence of a miss is narrow and
- * self-healing — the portal reports the artifact verdict as "not recorded"
- * rather than wrongly, and the next render fills it in.
- */
-async function recordArtifact(client, signatures, out) {
-  if (!signatures || !signatures.length || !out) return;
-  const sigRepo = require("../../vault/document_signature/document_signature.repo");
-  for (const sig of signatures) {
-    try {
-      await sigRepo.setArtifact(client, {
-        id: sig.signature_id, documentVaultId: out.doc_id, artifactHash: out.content_hash,
-      });
-    } catch (err) {
-      logger.warn({ err: err && err.message, signature_id: sig.signature_id }, "artifact hash write-back failed");
-    }
-  }
 }
 
 /** Render a branded PDF from already-computed data (reports / tax filings, which
@@ -2593,7 +2616,7 @@ function contractArticles(bodyMd) {
 
 module.exports = {
   // Exported for the test that pins it — see tests/unit/contract-draft.
-  contractArticles, onePerStep, overrideOnly, resolveDocLanguage, list, getConfig, setConfig, records, preview, documentSheet, generate, studioSheet, renderPdfFromData, reportFile, noteHtml, send, composePrefill,
+  contractArticles, onePerStep, overrideOnly, resolveDocLanguage, list, getConfig, setConfig, records, preview, documentSheet, drawSheet, sheetPdf, drawPdf, generate, studioSheet, renderPdfFromData, reportFile, noteHtml, send, composePrefill,
   // resolveCfg + watermark: the documents everything-on-the-letterhead seam.
   // renderPdfFromData stamps a timestamped entity_ref, built for one-shot
   // contract PDFs; the reconciliation statement (MOD-76) vaults under a

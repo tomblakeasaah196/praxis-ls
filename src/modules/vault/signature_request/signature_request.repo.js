@@ -56,6 +56,12 @@ async function getRequest(client, id) {
   return rows[0] || null;
 }
 
+/** The contents a request was made over (15950), or null for one made before they were kept. */
+async function requestPayload(client, id) {
+  const { rows } = await client.query("SELECT content_payload FROM signature_request WHERE request_id = $1", [id]);
+  return (rows[0] && rows[0].content_payload) || null;
+}
+
 async function listRequests(client, { entityRef = null, status = null, limit = 200 }) {
   const where = [];
   const params = [];
@@ -294,7 +300,7 @@ async function otpsForRequest(client, requestId) {
  */
 async function awaitedFromUs(client, { entityRef, userId }) {
   const { rows } = await client.query(
-    `SELECT ${qualify(PARTY_COLS, "p")}, r.content_hash AS request_hash
+    `SELECT ${qualify(PARTY_COLS, "p")}, r.doc_type, r.payload_version, r.content_payload, r.content_hash
        FROM signature_party p
        JOIN signature_request r ON r.request_id = p.request_id
       WHERE r.entity_ref = $1
@@ -307,15 +313,16 @@ async function awaitedFromUs(client, { entityRef, userId }) {
   return rows;
 }
 
-/** One of our people's live signature on exactly these contents, or null. */
-async function ourSignatureOn(client, { entityRef, userId, contentHash }) {
+/** One of our people's live signatures on a document, newest first, with what each was made on. */
+async function ourSignatures(client, { entityRef, userId }) {
   const { rows } = await client.query(
-    `SELECT signature_id, signed_at FROM document_signature
-      WHERE entity_ref = $1 AND signer_user_id = $2 AND content_hash = $3 AND revoked_at IS NULL
-      ORDER BY signed_at DESC LIMIT 1`,
-    [entityRef, userId, contentHash],
+    `SELECT signature_id, signed_at, doc_type, assurance_level, payload_version, content_payload, content_hash
+       FROM document_signature
+      WHERE entity_ref = $1 AND signer_user_id = $2 AND revoked_at IS NULL
+      ORDER BY signed_at DESC LIMIT 20`,
+    [entityRef, userId],
   );
-  return rows[0] || null;
+  return rows;
 }
 
 /** The outside party's own signature on a chain: the name they gave, and when. */
@@ -343,9 +350,9 @@ async function ledgerForRequest(client, entityRef) {
 }
 
 module.exports = {
-  insertRequest, getRequest, listRequests, updateRequest, transitionRequest, lockRequest,
+  insertRequest, getRequest, requestPayload, listRequests, updateRequest, transitionRequest, lockRequest,
   insertParty, listParties, getParty, getPartyByTokenHmac, nextPendingParty, updateParty,
   settleParty, partiesDueReminder,
   insertOtp, latestOtp, bumpOtpAttempt, resendOtp, setOtpCooldown, markOtpVerified,
-  otpsForRequest, outsideSignature, awaitedFromUs, ourSignatureOn, ledgerForRequest,
+  otpsForRequest, outsideSignature, awaitedFromUs, ourSignatures, ledgerForRequest,
 };

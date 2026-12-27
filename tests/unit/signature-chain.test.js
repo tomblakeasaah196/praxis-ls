@@ -21,6 +21,8 @@ const repo = require("../../src/modules/vault/signature_request/signature_reques
 const sigRepo = require("../../src/modules/vault/document_signature/document_signature.repo");
 
 const HASH = canonical.hash("FINAL_INVOICE", fixtures.FINAL_INVOICE);
+/** The same paper, under the first version of its rule. */
+const HASH1 = canonical.hash("FINAL_INVOICE", fixtures.FINAL_INVOICE, 1);
 
 const request = (over = {}) => ({
   request_id: "req-1",
@@ -155,7 +157,8 @@ describe("§6.6 — the issuer signs before dispatch", () => {
 });
 
 describe("SIG-09 — one of ours signs in the app, and the chain hears about it", () => {
-  const place = (over = {}) => ({ ...party({ party_id: "p1", sequence_no: 1, party_kind: "ISSUER", status: "PENDING", source_ref: "app_user:u-1" }), request_hash: HASH, ...over });
+  const place = (over = {}) => ({ ...party({ party_id: "p1", sequence_no: 1, party_kind: "ISSUER", status: "PENDING", source_ref: "app_user:u-1" }), doc_type: "FINAL_INVOICE", payload_version: 1, content_payload: null, content_hash: HASH1, ...over });
+  const doc = fixtures.FINAL_INVOICE;
 
   test("their place is taken and the chain is ready for the client's link", async () => {
     jest.spyOn(repo, "awaitedFromUs").mockResolvedValue([place()]);
@@ -164,7 +167,7 @@ describe("SIG-09 — one of ours signs in the app, and the chain hears about it"
     jest.spyOn(repo, "nextPendingParty").mockResolvedValue(party({ party_id: "p2", status: "PENDING" }));
     const move = jest.spyOn(repo, "transitionRequest").mockResolvedValue(request());
 
-    await service.settleOurs(makeClient(), { entityRef: "final_invoice:abc", userId: "u-1", contentHash: HASH });
+    await service.settleOurs(makeClient(), { entityRef: "final_invoice:abc", userId: "u-1", doc });
 
     expect(settle).toHaveBeenCalledWith(expect.anything(), "p1", "SIGNED");
     expect(move).toHaveBeenCalledWith(expect.anything(), "req-1", "PARTIALLY_SIGNED", expect.any(Array));
@@ -177,15 +180,15 @@ describe("SIG-09 — one of ours signs in the app, and the chain hears about it"
     jest.spyOn(repo, "nextPendingParty").mockResolvedValue(null);
     const move = jest.spyOn(repo, "transitionRequest").mockResolvedValue(request({ status: "COMPLETED" }));
 
-    await service.settleOurs(makeClient(), { entityRef: "final_invoice:abc", userId: "u-1", contentHash: HASH });
+    await service.settleOurs(makeClient(), { entityRef: "final_invoice:abc", userId: "u-1", doc });
 
     expect(move).toHaveBeenCalledWith(expect.anything(), "req-1", "COMPLETED", expect.any(Array), expect.any(Object));
   });
 
   test("a signature on other contents than the request's settles nothing", async () => {
-    jest.spyOn(repo, "awaitedFromUs").mockResolvedValue([place({ request_hash: "the-paper-before-it-changed" })]);
+    jest.spyOn(repo, "awaitedFromUs").mockResolvedValue([place({ content_hash: "the-paper-before-it-changed" })]);
     const settle = jest.spyOn(repo, "settleParty").mockResolvedValue(null);
-    await service.settleOurs(makeClient(), { entityRef: "final_invoice:abc", userId: "u-1", contentHash: HASH });
+    await service.settleOurs(makeClient(), { entityRef: "final_invoice:abc", userId: "u-1", doc });
     expect(settle).not.toHaveBeenCalled();
   });
 });

@@ -559,6 +559,7 @@ async function updateDraft(client, { id, lines = null, patch = {}, actor: _actor
   const cr = await repo.getCR(client, id);
   if (!cr) throw new AppError("NOT_FOUND", "Cash request not found", 404);
   if (cr.status !== "DRAFT") throw new AppError("LOCKED", "Only a DRAFT cash request can be edited", 422);
+  await require("../../vault/document_signature/signed_paper.service").assertEditable(client, "CASH_REQUEST", id);
   await client.query("BEGIN");
   try {
     const fields = {};
@@ -715,6 +716,7 @@ async function importCostingLines(client, { id, actor = {} }) {
   const cr = await repo.getCR(client, id);
   if (!cr) throw new AppError("NOT_FOUND", "Cash request not found", 404);
   if (cr.status !== "DRAFT") throw new AppError("LOCKED", "Only a DRAFT cash request can import costing lines", 422);
+  await require("../../vault/document_signature/signed_paper.service").assertEditable(client, "CASH_REQUEST", id);
   if (!cr.costing_id) throw new AppError("NO_COSTING", "This cash request has no linked costing", 422);
 
   const ledger = await costingService.budget(client, cr.costing_id, { excludeCashRequestId: id });
@@ -915,6 +917,12 @@ async function transition(client, { id, to, entityId = null, date = null, reason
       fields.over_budget_reason = null;
     }
     const updated = await repo.update(client, id, fields);
+    // Open again to be corrected: the signatures it had are the version before's (SIG-01).
+    if (to === "DRAFT") {
+      await require("../../vault/document_signature/signed_paper.service").end(client, {
+        entityRef: ref(id), reason: cr.rejection_reason || "Opened again to be corrected.", actor,
+      });
+    }
     // A leg decided here closes its place on the Approvals list. Validating is
     // a step (the requester hears the outcome); approving or rejecting is the
     // decision, and a chain that decided it has told them already.

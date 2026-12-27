@@ -54,6 +54,12 @@ export const en = {
     revokedTitle: "This signature has been revoked",
     revokedBody:
       "It was genuinely applied, and then withdrawn by the issuer. The document should no longer be treated as signed.",
+    replacedTitle: "This document has been replaced",
+    replacedBody:
+      "It was genuinely signed, and then corrected. A newer version took its place: ask the issuer of the document for it.",
+    replacedOn: "Replaced on",
+    replacedBy: "Replaced by",
+    replacedVersion: "Version",
     amendedTitle: "This document has changed since it was signed",
     amendedBody:
       "The signature below is genuine, but it no longer covers what the document says today. What changed is listed below.",
@@ -155,6 +161,12 @@ export const fr = {
     revokedTitle: "Cette signature a été révoquée",
     revokedBody:
       "Elle a bien été apposée, puis retirée par l’émetteur. Le document ne doit plus être considéré comme signé.",
+    replacedTitle: "Ce document a été remplacé",
+    replacedBody:
+      "Il a bien été signé, puis corrigé. Une version plus récente l’a remplacé : demandez-la à l’émetteur du document.",
+    replacedOn: "Remplacé le",
+    replacedBy: "Remplacé par",
+    replacedVersion: "Version",
     amendedTitle: "Ce document a changé depuis sa signature",
     amendedBody:
       "La signature ci-dessous est authentique, mais elle ne couvre plus ce que le document dit aujourd’hui. Ce qui a changé est indiqué ci-dessous.",

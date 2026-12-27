@@ -249,9 +249,9 @@ async function build(client, { request, parties, signatures, otps, ledger, entit
  * time" is a fact worth printing rather than a reason to withhold the
  * evidence document entirely.
  */
-function recheck(docType, liveDoc, version) {
+function recheck(docType, liveDoc, version, signed = null) {
   try {
-    return canonical.hash(docType, liveDoc, version);
+    return canonical.hash(docType, liveDoc, version, signed);
   } catch {
     /* @silent:parse — an unloadable or unregistered document cannot be
        re-hashed. The certificate says so rather than failing to exist. */

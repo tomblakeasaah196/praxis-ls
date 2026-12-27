@@ -920,12 +920,10 @@ async function returnForCorrections(client, { id, reason, actor = {} }) {
     const executor = require("../../../services/workflow/executor");
     await executor.closeForEntity(client, ref, { note: `Sent back to the applicant: ${String(reason).slice(0, 300)}` });
     const actorId = await resolveActorId(client, actor.user_id);
-    try {
-      const sigRepo = require("../../vault/document_signature/document_signature.repo");
-      await sigRepo.supersedeLive(client, { entityRef: rules.docRef(id), actorUserId: actorId, reason: "Sent back for corrections" });
-    } catch (err) {
-      logger.warn({ err: err && err.message, applicationId: id }, "[account-opening] could not retire the earlier signature");
-    }
+    // What they signed is the version before; they sign the corrected one again (SIG-01).
+    await require("../../vault/document_signature/signed_paper.service").end(client, {
+      entityRef: rules.docRef(id), reason: String(reason).slice(0, 300), actor,
+    });
     const row = await repo.update(client, id, {
       status: "RETURNED", returned_reason: reason, returned_at: new Date(), returned_by: actorId,
       revision: Number(app.revision) + 1, decision_mail_sent_at: null,

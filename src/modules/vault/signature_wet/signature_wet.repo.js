@@ -3,7 +3,7 @@
 
 const { insertOne, listComplete } = require("../../../shared/db/query-helpers");
 
-const JOB_COLS = "print_job_id, request_id, party_id, entity_ref, doc_type, document_vault_id, content_hash, print_code, reprint_of, reprint_no, status, printed_at, reconciled_at, reconciled_by, scan_vault_id, created_at, updated_at";
+const JOB_COLS = "print_job_id, request_id, party_id, entity_ref, doc_type, document_vault_id, content_hash, payload_version, content_payload, print_code, reprint_of, reprint_no, status, printed_at, reconciled_at, reconciled_by, scan_vault_id, created_at, updated_at";
 const INGEST_COLS = "ingest_id, source, source_ref, document_vault_id, decoded_code, decode_status, print_job_id, match_status, match_notes, processed_at, created_at, updated_at";
 
 const insertJob = (client, data) => insertOne(client, "signature_print_job", data);

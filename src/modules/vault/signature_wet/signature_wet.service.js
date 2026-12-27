@@ -19,9 +19,11 @@ const canonical = require("../../../services/signatures/canonical");
 const tokens = require("../../../services/signatures/tokens");
 const { getSetting } = require("../../../shared/config/settings");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
+const { atomically } = require("../../../shared/db/tx");
 const { dayFirst: dmy } = require("../../../shared/date/day-first");
 const recordLabel = require("../../../shared/notifications/record-label");
 const { AppError } = require("../../../utils/errors");
+const signedPaper = () => require("../document_signature/signed_paper.service");
 
 const UPLOAD_TYPES = ["application/pdf", "image/png", "image/jpeg", "image/jpg", "image/webp"];
 
@@ -73,6 +75,11 @@ async function uniquePrintCode(client) {
   throw new AppError("PRINT_CODE_EXHAUSTED", "Could not mint a unique print code.", 500);
 }
 
+/** The payload version a copy was printed under: one printed before it was kept (15950) had the last version before. */
+const versionOf = (job) => job.payload_version || canonical.baseVersion(job.doc_type);
+/** The record's contents now, hashed the way this printed copy was. */
+const contentsNow = (job, liveDoc) => canonical.hash(job.doc_type, liveDoc, versionOf(job), job.content_payload);
+
 /**
  * Issue the paper copy. The caller may pass a request+party from the signing
  * flow, or just a document ref for an internal reprint. The content hash is the
@@ -87,7 +94,8 @@ async function issue(client, opts) {
   if (existing) return presentJob(existing);
 
   const liveDoc = await sigService.loadDoc(client, { docType, entityRef, doc });
-  const { hash } = canonical.build(docType, liveDoc);
+  const asked = requestId ? await requestRepo.requestPayload(client, requestId) : null;
+  const { payload, hash, version } = canonical.build(docType, liveDoc, asked ? asked.v : null, asked);
   const job = await repo.insertJob(client, {
     request_id: requestId,
     party_id: partyId,
@@ -95,6 +103,8 @@ async function issue(client, opts) {
     doc_type: docType,
     document_vault_id: documentVaultId,
     content_hash: hash,
+    payload_version: version,
+    content_payload: JSON.stringify(payload),
     print_code: await uniquePrintCode(client),
     status: "ISSUED",
   });
@@ -119,8 +129,7 @@ async function reprint(client, { id, actor = {} }) {
     throw new AppError("NOT_REPRINTABLE", `A ${prior.status} print job cannot be reprinted.`, 409);
   }
   const liveDoc = await sigService.loadDoc(client, { docType: prior.doc_type, entityRef: prior.entity_ref });
-  const { hash } = canonical.build(prior.doc_type, liveDoc);
-  if (hash !== prior.content_hash) {
+  if (contentsNow(prior, liveDoc) !== prior.content_hash) {
     throw new AppError(
       "DOCUMENT_AMENDED",
       "This document changed since the paper-signature copy was issued. Reissue the signature request instead of reprinting it.",
@@ -136,7 +145,9 @@ async function reprint(client, { id, actor = {} }) {
     entity_ref: prior.entity_ref,
     doc_type: prior.doc_type,
     document_vault_id: prior.document_vault_id,
-    content_hash: hash,
+    content_hash: prior.content_hash,
+    payload_version: prior.payload_version,
+    content_payload: prior.content_payload ? JSON.stringify(prior.content_payload) : null,
     print_code: await uniquePrintCode(client),
     reprint_of: root,
     reprint_no: n + 1,
@@ -250,12 +261,12 @@ async function reconcileCode(client, { ingestRow, code, actor = {}, docTypeHint 
     failures.push("REQUEST_NOT_WAITING_FOR_SIGNATURE");
   }
   if (job && await repo.hasReconciledScan(client, job.print_job_id)) failures.push("ALREADY_RECONCILED");
+  if (job && await signedPaper().printedBefore(client, job)) failures.push("PAPER_CORRECTED_SINCE");
   if (job && request && ["SENT", "PARTIALLY_SIGNED"].includes(request.status)) {
     try {
       const requestService = require("../signature_request/signature_request.service");
       const liveDoc = await requestService.assertUnamended(client, request);
-      const { hash } = canonical.build(job.doc_type, liveDoc);
-      if (hash !== job.content_hash) failures.push("PRINTED_PAYLOAD_AMENDED");
+      if (contentsNow(job, liveDoc) !== job.content_hash) failures.push("PRINTED_PAYLOAD_AMENDED");
     } catch (err) {
       failures.push(err && err.code === "DOCUMENT_AMENDED" ? "DOCUMENT_AMENDED" : "DOCUMENT_UNREADABLE");
     }
@@ -300,30 +311,35 @@ async function reconcileCode(client, { ingestRow, code, actor = {}, docTypeHint 
 
 async function finalizeReconciliation(client, { ingestRow, job, request, actor = {}, matchStatus, matchNotes, decodedCode = null }) {
   const signer = await signerForWet(client, job, request);
-  const sig = await sigRepo.insert(client, {
-    entity_ref: job.entity_ref,
-    doc_type: job.doc_type,
-    document_vault_id: ingestRow.document_vault_id,
-    payload_version: 1,
-    content_hash: job.content_hash,
-    content_payload: JSON.stringify({
-      print_job_id: job.print_job_id,
-      print_code: job.print_code,
-      reconciliation: matchStatus,
-    }),
-    artifact_hash: null,
-    assurance_level: "WET",
-    visual_mark: "INK",
-    preset_code: "PRINT_SIGN",
-    sign_reason: null,
-    party: signer.party,
-    identity_source: signer.identity_source,
-    signer_user_id: signer.signer_user_id,
-    signer_name: signer.signer_name,
-    signer_role: signer.signer_role,
-    signer_email: signer.signer_email,
-    signature_request_id: job.request_id,
-    verify_code: tokens.mintVerifyCode(),
+  const sig = await atomically(client, async () => {
+    await signedPaper().assertCopyInForce(client, job);
+    return sigRepo.insert(client, {
+      entity_ref: job.entity_ref,
+      doc_type: job.doc_type,
+      document_vault_id: ingestRow.document_vault_id,
+      payload_version: versionOf(job),
+      content_hash: job.content_hash,
+      // What the paper said, as for every other signature, and which printed copy it came back on.
+      content_payload: JSON.stringify({
+        ...(job.content_payload || {}),
+        print_job_id: job.print_job_id,
+        print_code: job.print_code,
+        reconciliation: matchStatus,
+      }),
+      artifact_hash: null,
+      assurance_level: "WET",
+      visual_mark: "INK",
+      preset_code: "PRINT_SIGN",
+      sign_reason: null,
+      party: signer.party,
+      identity_source: signer.identity_source,
+      signer_user_id: signer.signer_user_id,
+      signer_name: signer.signer_name,
+      signer_role: signer.signer_role,
+      signer_email: signer.signer_email,
+      signature_request_id: job.request_id,
+      verify_code: tokens.mintVerifyCode(),
+    });
   });
 
   const actorId = await resolveActorId(client, actor.user_id).catch(() => null);
@@ -358,6 +374,7 @@ async function finalizeReconciliation(client, { ingestRow, job, request, actor =
     entityRef: job.entity_ref,
     after: { ingest_id: row.ingest_id, print_job_id: job.print_job_id, signature_id: sig.signature_id, reconciliation: matchStatus },
   });
+  await signedPaper().fileSoon(client, job.entity_ref);
 
   return { ...presentIngest(row), signature_id: sig.signature_id, verify_code: tokens.formatCode(sig.verify_code) };
 }

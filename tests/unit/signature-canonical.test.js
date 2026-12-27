@@ -131,10 +131,8 @@ describe("canonical payload — the hashed contract", () => {
       expect(canonical.hash("EMPLOYMENT_CONTRACT", V2, 2)).toBe(V2_DIGEST);
     });
 
-    test("is what a NEW contract signature is made under, and says so", () => {
-      const built = canonical.build("EMPLOYMENT_CONTRACT", V2);
-      expect(built.version).toBe(2);
-      expect(built.hash).toBe(V2_DIGEST);
+    test("is still read for every contract signed under it", () => {
+      expect(canonical.build("EMPLOYMENT_CONTRACT", V2, 2)).toMatchObject({ version: 2, hash: V2_DIGEST });
     });
 
     test("leaves version 1 reachable for every contract signed before it", () => {
@@ -162,9 +160,8 @@ describe("canonical payload — the hashed contract", () => {
     };
     const V2_DIGEST = "1f6d45d9524e85d5754200e3d30b13a3bf3da0ffc34c7ae90e1c8365e329e388";
 
-    test("hashes to its pinned digest, and a NEW signature is made under it", () => {
+    test("hashes to its pinned digest", () => {
       expect(canonical.hash("PROFORMA_ADVANCE", V2, 2)).toBe(V2_DIGEST);
-      expect(canonical.build("PROFORMA_ADVANCE", V2)).toMatchObject({ version: 2, hash: V2_DIGEST });
     });
 
     test("another amount is an amendment; what was applied to invoices since is not", () => {
@@ -232,7 +229,38 @@ describe("canonical payload — the hashed contract", () => {
   });
 
   test("an unimplemented payload version throws rather than silently using v1", () => {
-    expect(() => canonical.hash("FINAL_INVOICE", fixtures.FINAL_INVOICE, 2)).toThrow(/version/i);
+    expect(() => canonical.hash("FINAL_INVOICE", fixtures.FINAL_INVOICE, 3)).toThrow(/version/i);
+    expect(() => canonical.hash("SALARY_ADVANCE_AGREEMENT", fixtures.SALARY_ADVANCE_AGREEMENT, 2)).toThrow(/version/i);
+  });
+});
+
+describe("the whole page (26/12/2026, SIG-02)", () => {
+  /* The version a NEW signature is made under, and its pinned digest. Pinned
+   * like every other: a change here is a new version, never a new expected value. */
+  const WHOLE = {
+    FINAL_INVOICE: [2, "c06df8b33aba544fecc23f53d4bd1f3b26bfebb232626eab5d95ce0fccc98fa1"],
+    PROFORMA_ADVANCE: [3, "4843b697f0762a358a695fd18436b0b33afa38662384da74a477cbf29b1bdde5"],
+    QUOTATION: [2, "06d37a7a29f57b967701f6a0bec697c8763762662d5a1afe86966d1f381e7b1f"],
+    PURCHASE_ORDER: [2, "d9d3d8ecccfdb5c4de4da0c494171ab522c5a2a7bb943d8261b688e2d2fe370a"],
+    DELIVERY_NOTE: [2, "19c9ca56abf639af3bc2374df0cad9c18be5fda17580a309ecb790e2ab45b97f"],
+    TRANSIT_ORDER: [2, "174e788077d86d3d347c7eff32cb3748d2cb1d1056a5b220638daf8f913459fa"],
+    COSTING: [2, "907b1d7c3f356dccf6cf9e983e272a3ebb72eb36dbe8e88799ab9d8af4e6fba2"],
+    CASH_REQUEST: [2, "4a3d7156be381151e89c6a52dc85e19ac0a434d9eefd8ec47af2bd96ab7beec5"],
+    CASH_PAYMENT_RECEIPT: [2, "20b8446a1f9ae8beea836165a6c790989cf06b80ace33bd35f328668595e9070"],
+    EMPLOYMENT_CONTRACT: [3, "6eb3f053821570ae32d58a008d1f31b3c6d4ba38c29cd72ba5b44b99ef82f8ce"],
+    PAYSLIP: [2, "7df029f4b7ea6dd47ebc5742605edd1e98ee66f3b6661b848e3c28852331fcc3"],
+    ACCOUNT_OPENING: [2, "292e7cd0e9e9f9f479cbcb89fbc9061fceb1fddd2a8bda15d7f12d619637f772"],
+  };
+  const doc = (type) => ({ ...fixtures[type], party_ref: "11111111-1111-4111-8111-111111111111", remarks: "Handle with care", status_words: { en: "Issued" } });
+
+  test.each(Object.entries(WHOLE))("%s hashes to its pinned digest", (type, [version, hash]) => {
+    expect(canonical.build(type, doc(type))).toMatchObject({ version, hash });
+    expect(canonical.hash(type, doc(type), version)).toBe(hash);
+  });
+
+  test("every type that has a page of its own is in it, and the two others keep their first version", () => {
+    expect(canonical.SIGNABLE.filter((t) => !WHOLE[t]).sort()).toEqual(["PROPOSAL", "SALARY_ADVANCE_AGREEMENT"]);
+    expect(canonical.build("SALARY_ADVANCE_AGREEMENT", fixtures.SALARY_ADVANCE_AGREEMENT).version).toBe(1);
   });
 });
 

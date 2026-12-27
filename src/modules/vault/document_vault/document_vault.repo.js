@@ -25,24 +25,43 @@ function withoutJit(client, fn) {
   });
 }
 
+/**
+ * A page the platform draws, never a file somebody uploaded: those are named
+ * `…/vault/doc_…` (document_vault.service createDocument). A scan of the signed
+ * paper is kept under the paper's own reference. Once a correction had taken the
+ * drawn page out of force it was the oldest file left, and the next version was
+ * written over the client's signature.
+ */
+const DRAWN_HERE = "storage_path NOT LIKE '%/vault/doc\\_%'";
+
+/** A record's own file: the one in force, never one a correction replaced (15950), nor one somebody uploaded. */
 async function getByRef(client, entityRef) {
   const { rows } = await client.query(
-    "SELECT * FROM document_vault WHERE entity_ref = $1 ORDER BY created_at ASC LIMIT 1",
+    `SELECT * FROM document_vault WHERE entity_ref = $1 AND replaced_at IS NULL AND ${DRAWN_HERE} ORDER BY created_at ASC LIMIT 1`,
     [entityRef],
   );
   return rows[0] || null;
+}
+
+/** The signed file a correction took out of force last, or null: what this record's next file replaces. */
+async function replacedByRef(client, entityRef) {
+  const { rows } = await client.query(
+    "SELECT doc_id FROM document_vault WHERE entity_ref = $1 AND replaced_at IS NOT NULL ORDER BY replaced_at DESC LIMIT 1",
+    [entityRef],
+  );
+  return rows[0] ? rows[0].doc_id : null;
 }
 
 function insert(client, data) {
   return insertOne(client, "document_vault", data);
 }
 
-async function updateSync(client, docId, { storagePath, contentHash, docType, status }) {
+async function updateSync(client, docId, { storagePath, contentHash, docType, status, replaces = null }) {
   const { rows } = await client.query(
     "UPDATE document_vault SET storage_path = $2, content_hash = COALESCE($3, content_hash), " +
       "doc_type = COALESCE($4, doc_type), status = COALESCE($5, status), " +
-      "version_no = version_no + 1, updated_at = now() WHERE doc_id = $1 RETURNING *",
-    [docId, storagePath, contentHash, docType, status],
+      "replaces_doc_id = COALESCE(replaces_doc_id, $6), version_no = version_no + 1, updated_at = now() WHERE doc_id = $1 RETURNING *",
+    [docId, storagePath, contentHash, docType, status, replaces],
   );
   return rows[0];
 }
@@ -467,7 +486,7 @@ async function documentTypeCode(client, refId) {
 }
 
 module.exports = {
-  getByRef, insert, updateSync, get, list, listPaged, archive,
+  DRAWN_HERE, getByRef, replacedByRef, insert, updateSync, get, list, listPaged, archive,
   fileToAttachTo, isPaperOfFile, documentTypeCode,
   libraryPage, libraryRows, libraryTiles, versionsOf, updateFiling, isReadable,
   logActivity, activityPage, docActivity, ACTIONS, EXPIRING_DAYS,

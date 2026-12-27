@@ -121,11 +121,19 @@ describe("the transit order", () => {
     expect(data.declared_value_xaf).toBeNull();
   });
 
-  test("what the client signs is the same whatever only prints", async () => {
-    const { data } = await orders.data(client(row()), "t1");
-    const other = await orders.data(client(row({ client_address: "Moved to Bali", client_niu: "P9999" })), "t1");
-    const hash = (d) => JSON.stringify(canonical.build("TRANSIT_ORDER", d));
-    expect(hash(other.data)).toBe(hash(data));
+  test("what the client signs is the whole page, and their card changing later is no change to it (SIG-02)", async () => {
+    const made = async (over) => (await orders.data(client(row({ client_id: "c1", ...over })), "t1")).data;
+    const data = await made();
+    const moved = await made({ client_address: "Moved to Bali", client_niu: "P9999" });
+    // Signed today, the address the page prints is part of what was signed.
+    const { payload, hash, version } = canonical.build("TRANSIT_ORDER", data);
+    expect(canonical.build("TRANSIT_ORDER", moved).hash).not.toBe(hash);
+    // Signed already, the client may move: the order still says what was signed.
+    const signed = { doc_type: "TRANSIT_ORDER", payload_version: version, content_payload: payload, content_hash: hash };
+    expect(canonical.stands(signed, moved)).toBe(true);
+    // Another client, or another word of the order's own, is a change.
+    expect(canonical.stands(signed, await made({ client_id: "c2", client_name: "Exemple Express" }))).toBe(false);
+    expect(canonical.stands(signed, await made({ instructions: "Deliver at night" }))).toBe(false);
     expect(data.party).toEqual({ name: "Exemple Trading SARL", lines: [] });
     expect(data.vehicle).toBe("Exemple Star / 128W");
   });

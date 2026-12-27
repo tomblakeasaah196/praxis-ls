@@ -2344,7 +2344,7 @@ puissiez vérifier que chacune venait bien de vous.
 | **Method** (« Méthode ») | La façon dont vous avez confirmé que c'était vous : empreinte digitale ou visage, mot de passe, ou code par e-mail |
 | **IP Address** (« Adresse IP ») | L'adresse internet complète d'où elle venait. Vous seul la voyez en entier ; les autres la voient masquée |
 | **Device** (« Appareil ») | L'appareil et le navigateur |
-| **Status** (« Statut ») | **Valid** (« Valide »), **Revoked** (« Révoquée ») ou **Reported Not Mine** (« Signalée : ce n'est pas la mienne ») |
+| **Status** (« Statut ») | **Valid** (« Valide »), **Replaced** (« Remplacée » : le document a été corrigé depuis, puis signé à nouveau), **Revoked** (« Révoquée ») ou **Reported Not Mine** (« Signalée : ce n'est pas la mienne ») |
 
 Il affiche d'abord 25 signatures. Appuyez sur **Load More** (« Afficher plus ») en bas pour les 25 suivantes.
 

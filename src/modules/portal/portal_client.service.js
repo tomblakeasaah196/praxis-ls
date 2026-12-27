@@ -549,6 +549,8 @@ async function invoice(c, { clientId, invoiceId, lang }) {
 async function invoicePdf(c, { clientId, invoiceId, lang, origin = null, env = "live" }) {
   const inv = await repo.invoiceEntity(c, clientId, invoiceId);
   if (!inv) throw notFound("That invoice");
+  const signed = await require("../vault/document_signature/signed_paper.service").filed(c, { docType: "FINAL_INVOICE", recordId: invoiceId, origin, env });
+  if (signed) return { buffer: signed.buffer, name: `${inv.doc_number || "invoice"}.pdf` };
   let doc = await repo.vaultByRef(c, `final_invoice:${invoiceId}`);
   if (!doc || !vault.hasBytes(doc.storage_path)) {
     const templates = require("../documents/template/template.service");
