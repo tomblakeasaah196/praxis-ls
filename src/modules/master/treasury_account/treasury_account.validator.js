@@ -137,6 +137,13 @@ const schemas = {
 
   // The 360's movement drill-ins (GET /:id/lines). `period` is named, not a
   // date: the server works out "this month" the same way the tile's sum does.
+  // One of the two amounts; both when the bank applied its own rate.
+  exchangeQuery: z.object({
+    currency: z.string().length(3).optional(),
+    amount: z.coerce.number().positive().optional(),
+    account_amount: z.coerce.number().positive().optional(),
+    on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date in the form YYYY-MM-DD").optional(),
+  }).refine((v) => v.amount !== undefined || v.account_amount !== undefined, { message: "Enter an amount.", path: ["amount"] }),
   linesQuery: z.object({
     side: z.enum(["debit", "credit"]).optional(),
     period: z.enum(["all", "mtd", "ytd"]).optional(),
@@ -162,6 +169,7 @@ const qmw = (k) => (req, _res, next) => {
 
 module.exports = {
   linesQuery: qmw("linesQuery"),
+  exchangeQuery: qmw("exchangeQuery"),
   create: mw("create"), update: mw("update"), setActive: mw("setActive"),
   reverseEntry: mw("reverseEntry"),
   createDocument: mw("createDocument"),

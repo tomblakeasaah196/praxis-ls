@@ -34,16 +34,18 @@ const WAITING = "m.status <> 'DONE' AND d.status NOT IN ('COMPLETED','CANCELLED'
 
 /**
  * One card per file: where it is (the first client-visible stage not DONE),
- * how far along (done of total), and when the next step is due. The stages are
- * the client-visible ones only (`is_client_visible`), the same filter the
- * shipment page applies, so the card and the page never disagree about "4 of 9".
+ * how far along (done of total), and the delivery date it was promised for, while
+ * that is still to come. The stages are the client-visible ones only
+ * (`is_client_visible`), the same filter the shipment page applies, so the card
+ * and the page never disagree about "4 of 9".
  */
 const SHIPMENT_CARD = `
   SELECT d.dossier_id, d.ref, d.title, d.status, d.created_at, d.eta, d.ata,
          ${routeFrom("d")} AS origin, ${routeTo("d")} AS destination, d.bl_mawb, d.vessel_flight, d.incoterm,
          st.key AS service_key, st.name_en AS service_en, st.name_fr AS service_fr,
          COALESCE(p.total, 0) AS stages_total, COALESCE(p.done, 0) AS stages_done,
-         p.current_label, p.current_label_en, p.current_status, p.next_due, p.last_done_at
+         p.current_label, p.current_label_en, p.current_status, p.last_done_at,
+         CASE WHEN p.delivery_waits THEN d.promised_delivery_date END AS next_due
     FROM dossier_visible d
     LEFT JOIN service_type st ON st.service_type_id = d.service_type_id
     LEFT JOIN LATERAL (
@@ -52,7 +54,7 @@ const SHIPMENT_CARD = `
              (array_agg(m.label ORDER BY m.stage_seq) FILTER (WHERE ${WAITING}))[1] AS current_label,
              (array_agg(m.label_en ORDER BY m.stage_seq) FILTER (WHERE ${WAITING}))[1] AS current_label_en,
              (array_agg(m.status ORDER BY m.stage_seq) FILTER (WHERE ${WAITING}))[1] AS current_status,
-             min(m.planned_due) FILTER (WHERE ${WAITING}) AS next_due,
+             bool_or(m.is_target_lock) FILTER (WHERE ${WAITING}) AS delivery_waits,
              max(m.completed_at) AS last_done_at
         FROM milestone_instance m
        WHERE m.dossier_id = d.dossier_id AND m.is_client_visible

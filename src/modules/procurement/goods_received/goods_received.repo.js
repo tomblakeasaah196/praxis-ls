@@ -1,6 +1,6 @@
 /** Goods-received-note repository (MOD-61). All GRN SQL lives here. */
 "use strict";
-const { insertOne, getById, page, updateOne } = require("../../../shared/db/query-helpers");
+const { insertOne, appendLine, getById, page, updateOne } = require("../../../shared/db/query-helpers");
 
 const insertGRN = (client, data) => insertOne(client, "goods_received_note", data);
 const getGRN = (client, id) => getById(client, "goods_received_note", "grn_id", id);
@@ -39,10 +39,10 @@ async function poStatus(client, poId) {
 }
 
 /* ── received lines (10720) ─────────────────────────────────────────────── */
-const insertLine = (client, data) => insertOne(client, "goods_received_line", data);
+const insertLine = (client, data) => appendLine(client, "goods_received_line", "grn_id", data);
 async function deleteLines(client, grnId) { await client.query("DELETE FROM goods_received_line WHERE grn_id = $1", [grnId]); }
 async function listLines(client, grnId) {
-  const { rows } = await client.query("SELECT * FROM goods_received_line WHERE grn_id = $1 ORDER BY grn_line_id", [grnId]);
+  const { rows } = await client.query("SELECT * FROM goods_received_line WHERE grn_id = $1 ORDER BY line_no NULLS FIRST, grn_line_id", [grnId]);
   return rows;
 }
 /** Σ received per dictionary item across a PO's GRNs — the quantity the

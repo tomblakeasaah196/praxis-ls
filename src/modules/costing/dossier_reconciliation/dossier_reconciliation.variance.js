@@ -33,10 +33,9 @@
 
 const repo = require("./dossier_reconciliation.repo");
 const rules = require("./dossier_reconciliation.rules");
-const { rateFor } = require("../../master/currency/currency.service");
+const { rateOrNull } = require("../../../shared/finance/foreign-currency");
 const { monthsBack } = require("../../../shared/date/months-back");
 const { timezoneOf } = require("../../dashboard/workspace/workspace.time");
-const { AppError } = require("../../../utils/errors");
 
 const BASE = "XAF";
 /** The windows the screen offers, in months. */
@@ -57,21 +56,10 @@ const isoDay = (v) => {
  * must not blank the whole report, and the caller counts it as left out.
  */
 async function rateToBase(client, { currency, date, cache }) {
-  const code = String(currency || BASE).trim().toUpperCase();
-  if (code === BASE) return 1;
-  const key = `${code}|${date || ""}`;
-  if (cache.has(key)) return cache.get(key);
-  let rate = null;
-  try {
-    const row = await rateFor(client, { base: code, quote: BASE, date });
-    rate = Number(row.rate) || null;
-  } catch (err) {
-    // Not swallowed: the file is left out of the figures and counted under
-    // `left_out.no_rate`, which the screen says. Anything else still throws.
-    if (!(err instanceof AppError) || err.code !== "NO_FX_RATE") throw err;
-  }
-  cache.set(key, rate);
-  return rate;
+  const key = `${currency || BASE}|${date || ""}`;
+  // No rate leaves the file out of the figures, counted under `left_out.no_rate`.
+  if (!cache.has(key)) cache.set(key, await rateOrNull(client, currency, date || undefined));
+  return cache.get(key);
 }
 
 /**
@@ -81,13 +69,14 @@ async function rateToBase(client, { currency, date, cache }) {
  * (the job, then an extra agreed later), and each is money the client agreed to
  * pay, so they add up. Returns Map(dossier_id → { quoted_xaf, quotations }),
  * with `quoted_xaf` null when one of them has no rate: a partial price would
- * read as a loss.
+ * read as a loss. One in another currency counts at the rate it was sent with,
+ * which is what its invoice bills (E2E-74).
  */
 async function quotedByDossier(client, dossierIds, cache = new Map()) {
   const out = new Map();
   if (!dossierIds.length) return out;
   for (const q of await repo.acceptedQuotations(client, dossierIds)) {
-    const rate = await rateToBase(client, { currency: q.currency, date: isoDay(q.agreed_on), cache });
+    const rate = Number(q.fx_rate) || (await rateToBase(client, { currency: q.currency, date: isoDay(q.agreed_on), cache }));
     const prev = out.get(q.dossier_id) || { quoted_xaf: 0, quotations: 0 };
     out.set(q.dossier_id, {
       quoted_xaf: rate === null || prev.quoted_xaf === null ? null : rules.round2(prev.quoted_xaf + Number(q.quoted_ht) * rate),

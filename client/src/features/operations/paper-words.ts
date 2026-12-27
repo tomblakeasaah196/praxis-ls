@@ -111,6 +111,15 @@ const WORD: Record<PaperKind, Record<string, string>> = {
 };
 export const paperWord = (kind: PaperKind, key: keyof (typeof WORD)["TRANSIT_ORDER"]): string => tr(WORD[kind][key]);
 
+/**
+ * What correcting an approved transit order does to it, said before it is done:
+ * in the window that asks why, and over the form. `out`: the client has it.
+ */
+export const correctionEffect = (out: boolean): string =>
+  out
+    ? tr("The order keeps its number, but the client's link stops working and our signature is removed: it is approved, signed and sent again.")
+    : tr("The order keeps its number, but our signature is removed: it is approved and signed again.");
+
 /** What a sheet needs of a paper to name itself: its number and its file's. */
 export type NamedPaper = { ref?: string | null; dossier_ref?: string | null };
 

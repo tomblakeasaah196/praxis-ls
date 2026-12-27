@@ -503,6 +503,8 @@ async function rescheduleOnTargetChange(client, { before, after, actor }) {
         dossierId: after.dossier_id,
         date: new Date(after.promised_delivery_date).toISOString().slice(0, 10),
         source: "FILE_FORM",
+        // Until now the app had only its own date, and nobody was given that one.
+        first: !before.promised_delivery_date,
         actor,
       });
       return;
@@ -806,7 +808,7 @@ async function overview(client, id) {
     money,
     people,
     milestones: milestoneCounts,
-    procurement: { po_count: agg.procurement.po_count, po_total: Number(agg.procurement.po_total || 0) },
+    procurement: { po_count: agg.procurement.count, po_total: agg.procurement.total, unconverted: agg.procurement.unconverted },
     documents: {
       transit_orders: agg.transit.count,
       delivery_notes: agg.delivery.count,

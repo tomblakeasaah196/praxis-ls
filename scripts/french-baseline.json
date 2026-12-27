@@ -3,83 +3,6 @@
   "Excel",
   "Word"
  ],
- "client/src/features/commercial/extra-charge-simulations.tsx": [
-  "${…} free",
-  "${…} line${…} · ${…}",
-  "2x40HC, 1x20RF",
-  "A container list, an ATA and a gate-out date are all it need… #34fa5086",
-  "ATA + free − 1",
-  "ATA → Gate-out",
-  "All",
-  "Amount HT",
-  "Awaiting ATA, gate-out and a container list",
-  "Bands, comma-separated",
-  "Boxes",
-  "Charge Breakdown",
-  "Computing…",
-  "Containers",
-  "Dates and boxes — the charge follows",
-  "Days",
-  "Demurrage, storage, yard occupancy, plugging and detention a… #7d21e0e2",
-  "Detail",
-  "Drives detention",
-  "Each row keeps the tariff it was computed with — click one to open it",
-  "Edit Simulation",
-  "Editing a saved simulation — saving replaces it.",
-  "Empty Return",
-  "Enter the file",
-  "Family",
-  "Filter by charge family",
-  "Free",
-  "Free Days",
-  "Free period exceeded",
-  "Free text, as on the bill of lading — “2x40HC, 1x20RF”.",
-  "Free until",
-  "Gate-out",
-  "Left the port",
-  "Maersk",
-  "New Simulation",
-  "New simulation",
-  "No charges",
-  "No simulations saved yet",
-  "Plugging",
-  "Port stay",
-  "Pre-filled from the file — edit anything that moved.",
-  "Pre-fills containers, ATA and the shipping line",
-  "Rate configuration",
-  "Rates come from the tenant tariff — edit them in Rate config… #35c482a1",
-  "Re-apply as new",
-  "Save as new instead",
-  "Save simulation",
-  "Save tariff",
-  "Saved Simulations",
-  "Saved before the tariff was frozen onto the record — the tot… #8c98130d",
-  "Saved simulation",
-  "Shipping Line",
-  "Shipping line",
-  "Simulated",
-  "Simulation saved.",
-  "Simulation updated.",
-  "Start one with New simulation — a container list, an ATA and… #16376c5e",
-  "Status",
-  "The File",
-  "The boxes left inside every free period — nothing is billabl… #7c1f8b33",
-  "The estimate as computed, with the tariff it was frozen with.",
-  "The file has no containers or ATA recorded yet — enter them here.",
-  "The tariff every simulation on this screen uses — persisted… #18e485ea",
-  "Total",
-  "Total HT",
-  "Total TTC",
-  "Total — ${…}",
-  "Unit rate",
-  "Update simulation",
-  "Vessel arrival",
-  "Yard From",
-  "Yard Occupancy",
-  "chipOptions.label in <Chips>",
-  "incl. ${…}% VAT",
-  "savedCols.label in <DataList>"
- ],
  "client/src/features/commercial/margins.tsx": [
   "monthFmt(…)"
  ],
@@ -222,7 +145,6 @@
   "SYSCOHADA/OHADA statutory chart — postable leaves and analytic accounts.",
   "Save changes",
   "Search code or label…",
-  "Special",
   "The statutory chart seeds on tenant bootstrap; add sub-accounts here.",
   "Third parties"
  ],
@@ -624,7 +546,6 @@
   "Set aside"
  ],
  "client/src/features/operations/committed-date-email.ts": [
-  "Apologise briefly for the inconvenience and thank the client… #0446d781",
   "Cordialement,",
   "Do not sign with a name.",
   "It tells the client that the expected delivery date for file ${…} ${…}.",
@@ -904,7 +825,6 @@
   "Earmark to item",
   "Earmarks",
   "Employee profile 360 — record + HR history (contracts, paysl… #4cd49527",
-  "Estimate",
   "Everyone outside the company who can sign in: client contact… #cf2e4865",
   "Expiry board — insurance and visite-technique records flagge… #2fdaeb1f",
   "Financial identity",
@@ -1576,7 +1496,6 @@
   "Choose another payment method",
   "Choose how you would like to pay",
   "Confirm the information is accurate",
-  "Enter a name",
   "Enter the city",
   "Enter the company's legal name",
   "Enter the first name",
@@ -1619,9 +1538,6 @@
   "Full legal name",
   "Registration kind"
  ],
- "packages/shared/schemas/quote-request.js": [
-  "Add at least one document — a commercial invoice is best."
- ],
  "packages/shared/schemas/search.js": [
   "Record types are comma-separated keys."
  ],
@@ -1658,19 +1574,6 @@
  "src/middleware/tenant-context.js": [
   "The request was closed before its database connection was ready",
   "This is the tenant API, and the request arrived on a platfor… #52b91070"
- ],
- "src/modules/commercial/extra_charge_simulation/extra_charge_simulation.controller.js": [
-  "Simulation not found"
- ],
- "src/modules/commercial/extra_charge_simulation/extra_charge_simulation.rules.js": [
-  "a demurrage tariff (tiers) is required",
-  "no tariff tier covers chargeable day {{d}}"
- ],
- "src/modules/commercial/extra_charge_simulation/extra_charge_simulation.service.js": [
-  "A rates object is required",
-  "Currency \"{{want}}\" is not in the currency catalogue. Add it… #b8d7d57a",
-  "FX rates are managed in Master Data → Currencies, not in the… #8c3b5528",
-  "Simulation not found"
  ],
  "src/modules/commercial/quotation/quotation.controller.js": [
   "Your role does not show margins. An administrator can change… #df815989"
@@ -1735,7 +1638,6 @@
   "This quotation has already been answered",
   "This quotation is already approved. Send it to the client.",
   "This quotation is already waiting for approval",
-  "This quotation is in {{currency}} and invoices are in XAF. C… #14c9765f",
   "This quotation is not waiting for approval",
   "This quotation is priced at or below what it costs us. Say w… #dc2b5592",
   "belongs to another client",
@@ -1861,7 +1763,6 @@
  ],
  "src/modules/finance/debt/debt.rules.js": [
   "a repayment must be > 0",
-  "principal must be > 0",
   "repayment parts must be >= 0"
  ],
  "src/modules/finance/debt/debt.service.js": [
@@ -2240,7 +2141,6 @@
   "A cancelled {{name}} cannot be sent to the client.",
   "Replaced: the document was sent again.",
   "The PDF of this {{name}} could not be made, so nothing was e… #3708680c",
-  "The client cannot be asked to sign this {{name}} online righ… #30b77060",
   "The email could not be delivered.",
   "This {{name}} is issued, but the email could not be delivere… #08f94ea0"
  ],
@@ -2330,7 +2230,6 @@
   "A transit order cannot be issued without: {{missing}}.",
   "A {{from}} transit order is final and cannot be moved to {{to}}.",
   "A {{status}} transit order cannot be edited.",
-  "A {{status}} transit order has been sent to the client; only… #399ebf46",
   "Attach the client-signed copy before recording the declarati… #341e0eb4",
   "Cannot move transit order {{from}} -> {{to}}. From {{from2}}… #02f3ca98",
   "Unknown transit order state \"{{from}}\"",
@@ -2339,7 +2238,6 @@
  "src/modules/operations/transit_order/transit_order.service.js": [
   "\"{{to}}\" is not a transit-order state that can be moved to.",
   "Cargo line {{i}} has no description",
-  "Cargo lines cannot change on a {{status}} transit order.",
   "line {{i}}: a description is required"
  ],
  "src/modules/operations/transit_order/transit_order.validator.js": [
@@ -2367,7 +2265,6 @@
   "No such invoice for this client",
   "No such onboarding step for this client",
   "No such shipment for this client",
-  "Say where the goods go",
   "The end date has already passed. Choose a later one.",
   "portal must be CLIENT or AUDITOR"
  ],
@@ -2739,7 +2636,6 @@
   "Rejected in the approval chain",
   "Say why this transfer is rejected",
   "The {{end}} account was not found",
-  "There is no {{c}} rate for {{date}}. Add it in Master Data ›… #72d1385b",
   "This transfer is cancelled",
   "You raised this transfer, so someone else must approve it.",
   "{{label}} has no ledger account. Set one in Master Data first."
@@ -2797,7 +2693,6 @@
   "a line amount must be > 0",
   "at least one line is required",
   "context must be 'sale' or 'purchase'",
-  "débours line needs a credit account (e.g. 4731)",
   "purchase line needs an expense account (6xx)",
   "service line needs a revenue account (706/707)",
   "taxed line needs an output-VAT account (4432)",

@@ -31,6 +31,10 @@
  *
  * THE CALL SCREEN (call-screen-panel.tsx) is the company's choice of design.
  *
+ * LIVE AND TEST SHOW THE SAME COMPANY SETTINGS (owner, 26/12/2026). A call is
+ * real in both modes and reads LIVE, so the server reads and saves these on
+ * LIVE whichever mode is on screen. Saving in TEST used to change nothing.
+ *
  * The person's own call preferences (do not disturb, quiet hours, hide my
  * last seen) and a settings admin's audited erasure of one person's call
  * records close the page.
@@ -48,6 +52,7 @@ import * as React from "react";
 import { pageShell } from "@/lib/layout";
 import { tr, tv } from "@/lib/i18n";
 import { putSetting } from "@/lib/mail-api";
+import { tokenStore } from "@/lib/token-store";
 import { errMsg } from "@/lib/use-resource";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
@@ -394,6 +399,17 @@ export function CallsPage() {
           </Callout>
         </div>
       ) : null}
+
+      {/* The banner above this page says changes in TEST do not reach live work.
+          Here they do (the settings service keeps these on LIVE), so whoever can
+          change them is told before they do. */}
+      {caps?.settings_admin && tokenStore.getEnv() === "sandbox" && (
+        <div className="mb-3">
+          <Callout tone="info" title={tr("Same in Test and Live.")}>
+            {tr("Calls are real in both modes, so the company settings here apply to real calls.")}
+          </Callout>
+        </div>
+      )}
 
       <DeviceRingCard />
 

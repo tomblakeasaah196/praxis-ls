@@ -837,6 +837,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/costing/reconciliations/:dossierId/reasons` | — |
 | POST | `/api/tenant/costing/reconciliations/:dossierId/reject` | — |
 | POST | `/api/tenant/costing/reconciliations/:dossierId/settle` | — |
+| POST | `/api/tenant/costing/reconciliations/:dossierId/settle/preview` | — |
 | GET | `/api/tenant/costing/reconciliations/:dossierId/statement` | — |
 | POST | `/api/tenant/costing/reconciliations/:dossierId/statement/send` | — |
 | POST | `/api/tenant/costing/reconciliations/:dossierId/submit` | — |
@@ -1213,6 +1214,8 @@ Every mounted route, grouped by path prefix.
 | PATCH | `/api/tenant/final-invoices/:id` | — |
 | POST | `/api/tenant/final-invoices/:id/submit` | — |
 | GET | `/api/tenant/final-invoices/:id/totals` | — |
+| GET | `/api/tenant/final-invoices/real-costs` | — |
+| GET | `/api/tenant/final-invoices/sales-vat` | — |
 
 ### `tenant/financial-dictionary`
 
@@ -1728,6 +1731,7 @@ Every mounted route, grouped by path prefix.
 |---|---|---|
 | POST | `/api/tenant/milestones/:id/advance` | — |
 | PUT | `/api/tenant/milestones/:id/document` | — |
+| PUT | `/api/tenant/milestones/:id/free-days` | — |
 | PUT | `/api/tenant/milestones/:id/note` | — |
 | PUT | `/api/tenant/milestones/:id/place` | — |
 | PATCH | `/api/tenant/milestones/:id/public-details` | — |
@@ -1748,11 +1752,10 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/milestones/dossier/:dossierId/stages` | — |
 | GET | `/api/tenant/milestones/dossier/:dossierId/taken-off` | — |
 | POST | `/api/tenant/milestones/instantiate` | — |
+| GET | `/api/tenant/milestones/results` | — |
+| PUT | `/api/tenant/milestones/services/:serviceTypeId/stages` | — |
 | GET | `/api/tenant/milestones/system-default/:serviceTypeId` | — |
 | GET | `/api/tenant/milestones/templates` | — |
-| POST | `/api/tenant/milestones/templates` | — |
-| POST | `/api/tenant/milestones/templates/:templateId/activate` | — |
-| PATCH | `/api/tenant/milestones/templates/stages/:stageId` | — |
 
 ### `tenant/my-notes`
 
@@ -2995,6 +2998,7 @@ Every mounted route, grouped by path prefix.
 | DELETE | `/api/tenant/treasury-accounts/:id/documents/:docId` | — |
 | POST | `/api/tenant/treasury-accounts/:id/documents/:docId/scan` | — |
 | POST | `/api/tenant/treasury-accounts/:id/documents/:docId/verify` | — |
+| GET | `/api/tenant/treasury-accounts/:id/exchange` | — |
 | GET | `/api/tenant/treasury-accounts/:id/lines` | — |
 | POST | `/api/tenant/treasury-accounts/:id/primary` | — |
 | POST | `/api/tenant/treasury-accounts/:id/reverse-entry` | — |

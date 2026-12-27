@@ -14,6 +14,7 @@ const kit = require("../../src/services/documents/templates/kit");
 const canonical = require("../../src/services/signatures/canonical");
 const { withVat, vatRows, addUp } = require("../../src/services/documents/templates/vat-amounts");
 const { groupLines } = require("../../src/services/documents/templates/client-headings");
+const { summary, text: readAll } = require("../helpers/printed-paper");
 
 const ENTITY = { legal_name: "Tenant SARL", address: "Douala", niu: "M0" };
 const cfg = (language) => ({ ...kit.defaults(), language });
@@ -37,9 +38,9 @@ const print = (tpl, language, data = tpl.sampleData) => tpl.build(data, cfg(lang
 describe("every document that has a VAT column", () => {
   const withColumn = Object.values(registry.TEMPLATES).filter((tpl) => vatColumn(print(tpl, "en"))).map((tpl) => tpl.docType).sort();
 
-  test("are these; a purchase request, which records no VAT, has none", () => {
-    expect(withColumn).toEqual(["COSTING", "CREDIT_NOTE", "FINAL_INVOICE", "PROFORMA_ADVANCE", "PURCHASE_ORDER", "QUOTATION", "SUPPLIER_INVOICE"]);
-    expect(print(registry.get("PURCHASE_REQUEST"), "en")).toContain("Estimated total");
+  test("are these; a purchase request and an advance, which record no VAT, have none", () => {
+    expect(withColumn).toEqual(["COSTING", "CREDIT_NOTE", "FINAL_INVOICE", "PURCHASE_ORDER", "QUOTATION", "SUPPLIER_INVOICE"]);
+    for (const docType of ["PURCHASE_REQUEST", "PROFORMA_ADVANCE"]) expect([docType, /VAT/.test(readAll(print(registry.get(docType), "en")))]).toEqual([docType, false]);
   });
 
   test.each(withColumn.flatMap((t) => [[t, "en"], [t, "fr"]]))("%s (%s): an amount on every line, adding up to the total", (docType, language) => {
@@ -63,22 +64,24 @@ describe("an invoice and a credit note", () => {
   const PAID = { label: "Port Charges", qty: 1, unit: 20000, amount: 20000, tax: 0, tax_rate: null, is_disbursement: true };
   const WHOLE = { advance_received: 0, lines: [FEE, PAID], totals: { service_ht: 10000, disbursement_total: 20000, vat_total: 1925, total_ttc: 31925 } };
   const NO_COST = { advance_received: 0, lines: [FEE], totals: { service_ht: 10000, disbursement_total: 0, vat_total: 1925, total_ttc: 11925 } };
-  /** The rows under the lines, as [words, amount]. */
-  const totals = (docType, language, over) => {
-    const html = print(registry.get(docType), language, { ...registry.get(docType).sampleData, ...over });
-    const block = html.slice(html.indexOf('class="totals"'));
-    return [...block.slice(0, block.indexOf("</table>")).matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)]
-      .map(([, row]) => cells(row).map((c) => c.text)).map(([words, sum]) => [words, figure(sum.replace(/\s/g, ""))]);
-  };
+  /** The boxes under the lines, as [words, amount]. */
+  const totals = (docType, language, over) => summary(print(registry.get(docType), language, { ...registry.get(docType).sampleData, ...over }))
+    .map(([words, sum]) => [words, figure(sum.replace(/\s/g, ""))]);
 
   test.each([
-    ["FINAL_INVOICE", "en", 1, ["Services, taxed", "VAT 19.25%", "Paid on your behalf, no VAT", "Total"]],
-    ["FINAL_INVOICE", "fr", 1, ["Prestations taxées", "TVA 19,25 %", "Débours, sans TVA", "Total TTC"]],
-    ["CREDIT_NOTE", "en", -1, ["Services, taxed", "VAT 19.25%", "Paid on your behalf, no VAT", "Credit total"]],
-    ["CREDIT_NOTE", "fr", -1, ["Prestations taxées", "TVA 19,25 %", "Débours, sans TVA", "Total avoir TTC"]],
-  ])("%s (%s) shows every part of its total", (docType, language, sign, words) => {
+    ["FINAL_INVOICE", "en", ["Services, taxed", "VAT 19.25%", "Paid on your behalf, no VAT", "Total (XAF)"]],
+    ["FINAL_INVOICE", "fr", ["Prestations taxées", "TVA 19,25 %", "Débours, sans TVA", "Total TTC (XAF)"]],
+    ["CREDIT_NOTE", "en", ["Services, taxed", "VAT 19.25%", "Paid on your behalf, no VAT", "Credit Total (XAF)"]],
+    ["CREDIT_NOTE", "fr", ["Prestations taxées", "TVA 19,25 %", "Débours, sans TVA", "Total avoir TTC (XAF)"]],
+  ])("%s (%s) shows every part of its total", (docType, language, words) => {
     const rows = totals(docType, language, WHOLE);
-    expect(rows).toEqual(words.map((w, i) => [w, sign * [10000, 1925, 20000, 31925][i]]));
+    expect(rows).toEqual(words.map((w, i) => [w, [10000, 1925, 20000, 31925][i]]));
+  });
+
+  /** Its lines read 50,000 and its totals -50,000: one sign, the one the screen and the email use. */
+  test.each(["en", "fr"])("a credit note prints no minus sign, in its lines or its totals (%s)", (language) => {
+    const { sampleData } = registry.get("CREDIT_NOTE");
+    expect(text(print(registry.get("CREDIT_NOTE"), language, { ...sampleData, ...WHOLE }))).not.toMatch(/[-−]\s?\d[\d ]*XAF/);
   });
 
   test("with nothing paid for the client there is no such row", () => {
@@ -95,17 +98,13 @@ describe("an invoice and a credit note", () => {
   });
 });
 
-/** A credit note lists its charges one by one: each is worded in the sheet's language, whatever language Finance typed it in. */
-describe("a charge from the catalogue", () => {
-  const { sampleData, build } = registry.get("CREDIT_NOTE");
-  const names = { dictionary_label_en: "File Opening", dictionary_label_fr: "Ouverture de Dossier" };
-  const lines = ["File Opening", "Weekend release"].map((label) => ({ ...sampleData.lines[0], label, ...names }));
-
-  test.each([["en", "File Opening"], ["fr", "Ouverture de Dossier"]])("is named in the language of the page (%s), and words typed by hand stay as typed", (language, name) => {
-    const page = text(build({ ...sampleData, lines }, cfg(language), ENTITY, null));
-    expect(page.split(name).length - 1).toBe(1);
-    expect(page).toContain("Weekend release");
-  });
+/** The client reads one family on the invoice and must find it, by the same name, on the note that corrects it. */
+test.each([["en", "Freight & Carrier Charges"], ["fr", "Fret et Frais du Transporteur"]])("a credit note names the family of its charge, as the invoice does (%s)", (language, family) => {
+  for (const docType of ["FINAL_INVOICE", "CREDIT_NOTE"]) {
+    const { sampleData, build } = registry.get(docType);
+    const page = text(build(sampleData, cfg(language), ENTITY, null));
+    expect([docType, page.includes(family), page.includes(sampleData.lines[0].label)]).toEqual([docType, true, false]);
+  }
 });
 
 describe("the amounts", () => {
@@ -156,7 +155,7 @@ describe("the amounts", () => {
 
 test("the signed record does not move: the true rate and the amount travel beside what is hashed", () => {
   const doc = (lines) => ({
-    number: "Q-1", date: "2026-09-27", valid_until: "2026-10-27", currency: "XAF", party: { name: "CIMENCAM", lines: [] }, lines,
+    number: "Q-1", date: "2026-09-27", valid_until: "2026-10-27", currency: "XAF", party: { name: "Exemple Trading", lines: [] }, lines,
     totals: { service_ht: 100000, vat_total: 0, total_ttc: 150000 },
   });
   const signed = [

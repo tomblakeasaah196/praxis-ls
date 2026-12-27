@@ -148,14 +148,14 @@ describe("seeded milestone chains", () => {
     },
   );
 
-  it.each(SERVICES)("%s can be edited and published again, and keeps its days", (svc) => {
+  it.each(SERVICES)("%s can be changed and saved again, and keeps its days", (svc) => {
     // A company could not touch its business representation chain: two of the
     // parts it ships with were not among those the editor accepted.
     const stages = forService(svc).map((s) => ({
-      code: s.code, label_fr: s.labelFr, label_en: s.labelEn, weight: s.weight, min_duration_hours: s.minHours,
+      code: s.code, label_fr: s.labelFr, label_en: s.labelEn, weight: s.weight,
       owner_tier: s.owner, chain_segment: s.segment, ...(s.cadence ? { cadence: s.cadence } : {}),
     }));
-    const sent = schemas.publishTemplate.safeParse({ service_type_id: "5b6d1c1e-3f0a-4a52-9a5e-0d6f4a7c2b11", stages });
+    const sent = schemas.aiServiceStages.safeParse({ service_type_id: "5b6d1c1e-3f0a-4a52-9a5e-0d6f4a7c2b11", stages });
     expect(sent.error).toBeUndefined();
     const shipped = forService(svc).map((s) => s.offsetDays);
     const before = stages.map((s, i) => ({ ...s, default_offset_days: shipped[i] }));

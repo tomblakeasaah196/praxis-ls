@@ -210,6 +210,14 @@ describe("the words", () => {
     ).toBe("Quotation accepted: QT-2026-0042 (1,250,000\u00a0XAF). From Paul Atiock (paul@goum.cm).");
   });
 
+  it("writes an amount in the record's own currency, and in francs when the event knows them", () => {
+    const said = (payload) => ne.composeBody({ title: "Quotation accepted", payload, resolved: { noun: "Quotation", label: "QT-1", party: null } });
+    expect(said({ total_ttc: 2157.97, currency: "EUR" })).toBe("Quotation accepted: QT-1 (2,157.97\u00a0EUR).");
+    expect(said({ total_ttc: 1415536, currency: "XAF" })).toBe("Quotation accepted: QT-1 (1,415,536\u00a0XAF).");
+    expect(said({ amount_xaf: 1415536, amount: 2157.97, currency: "EUR" })).toBe("Quotation accepted: QT-1 (1,415,536\u00a0XAF).");
+    expect(said({ total_ttc: 0, currency: "EUR" })).toBe("Quotation accepted: QT-1.");
+  });
+
   it("does not double a full stop a subject already ends on", () => {
     expect(ne.composeBody({ title: "Query answered", resolved: { noun: "Query", label: "Why were you late?", party: null } }))
       .toBe("Query answered: Why were you late?");

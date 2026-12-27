@@ -16,15 +16,6 @@ const { AppError } = require("../../../utils/errors");
 /** A sum or a difference of amounts already rounded to their currency: this only drops the binary dust. */
 const round2 = (n) => Math.round(n * 100) / 100;
 
-function buildDrawdownLines({ principal, treasuryCoa = "5211", loanCoa = "162" }) {
-  const p = Number(principal);
-  if (!Number.isFinite(p) || p <= 0) throw new AppError("BAD_PRINCIPAL", "principal must be > 0", 422);
-  return [
-    { account_code: treasuryCoa, debit: round2(p), credit: 0 },
-    { account_code: loanCoa, debit: 0, credit: round2(p) },
-  ];
-}
-
 function buildRepaymentLines({ principalPart = 0, interestPart = 0, treasuryCoa = "5211", loanCoa = "162", interestCoa = "671" }) {
   const pp = Number(principalPart) || 0;
   const ip = Number(interestPart) || 0;
@@ -101,4 +92,4 @@ function buildSchedule({ principal, interestRate = null, startedOn = null, dueOn
   return { lines, reason: null };
 }
 
-module.exports = { buildDrawdownLines, buildRepaymentLines, buildSchedule };
+module.exports = { buildRepaymentLines, buildSchedule };

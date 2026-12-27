@@ -1,6 +1,6 @@
 /** Delivery-note repository (MOD-32). All SQL lives here. */
 "use strict";
-const { insertOne, getById, updateOne, page, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
+const { insertOne, appendLine, getById, updateOne, page, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
 
 /**
  * The list/detail projection.
@@ -37,10 +37,10 @@ async function update(client, id, fields) {
   return updateOne(client, "delivery_note", "delivery_note_id", id, fields, "*", null);
 }
 
-const insertLine = (client, data) => insertOne(client, "delivery_note_line", data);
+const insertLine = (client, data) => appendLine(client, "delivery_note_line", "delivery_note_id", data);
 const listLines = async (client, id) =>
   (await client.query(
-    "SELECT * FROM delivery_note_line WHERE delivery_note_id = $1 ORDER BY delivery_note_line_id",
+    "SELECT * FROM delivery_note_line WHERE delivery_note_id = $1 ORDER BY line_no NULLS FIRST, delivery_note_line_id",
     [id],
   )).rows;
 const deleteLines = (client, id) =>

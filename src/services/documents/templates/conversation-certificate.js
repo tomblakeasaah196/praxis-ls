@@ -357,7 +357,7 @@ function certificate(d, entity, s, verify, c) {
     `Le système${company ? ` de ${company}` : ""} certifie que ${one ? "le message imprimé ici est exactement ce" : `les ${n} imprimés ici sont exactement ce`} qu'il conserve pour cette conversation sur cette période. `
       + `${one ? "Il a été comparé" : "Chacun a été comparé"} à l'historique verrouillé du système et ${one ? "y correspond" : "tous y correspondent"}. Aucun ne manque, et chaque modification ou suppression est indiquée.`,
   ));
-  const host = verify && verify.url ? String(verify.url).replace(/^https?:\/\//i, "").split("/")[0] : "";
+  const host = k.verifyHost(verify);
   const qr = verify && verify.code
     ? `<div class="qr">${verify.qrSvg || ""}<div class="code">${k.esc(k.formatVerifyCode(verify.code))}</div><div class="hint">${s.w(WORDS.scan)}${host ? `<br>${k.esc(host)}/verify` : ""}</div></div>`
     : "";

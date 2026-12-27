@@ -30,8 +30,12 @@ import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
 import { Callout } from "@/components/ui/callout";
+import { AmountInput } from "@/components/amount-input";
+import { OtherAmount } from "@/components/other-amount";
+import { useDecimalsOf } from "@/lib/use-base-currency";
+import { useExchange } from "@/lib/use-exchange";
 import { useList, errMsg } from "@/lib/use-resource";
-import { dateDmy, money, todayISO } from "@/lib/format";
+import { dateDmy, money, num, todayISO } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import { lineField } from "./cash-request-model";
 import { useToast } from "@/components/ui/toast";
@@ -99,6 +103,9 @@ function LineReceipt({
  * balance, refuses an amount above it, and warns when a cash box would go over
  * its float. A cash advance posts Dr 581; any other request posts straight to
  * the account it settles (Transact restructure §2.2).
+ *
+ * A request in euros paid from an account in francs shows both amounts: the
+ * balance and the float are compared with what leaves the account (E2E-95).
  */
 export function DisburseForm({
   request,
@@ -123,11 +130,13 @@ export function DisburseForm({
     entry_date: todayISO(),
     treasury_account_id: "",
     amount: "",
+    account_amount: "",
   });
   const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const toast = useToast();
+  const decimalsOf = useDecimalsOf();
 
   // One entity: nothing to choose. The server falls back to it as well.
   React.useEffect(() => {
@@ -142,10 +151,16 @@ export function DisburseForm({
 
   const account = (accounts || []).find((a) => a.treasury_account_id === f.treasury_account_id) || null;
   const amount = f.amount.trim() === "" ? outstanding : Number(f.amount);
+  const currency = request.currency || "XAF";
+  const exchange = useExchange({ account, currency, amount, on: f.entry_date });
+  // What leaves the account, in its own currency: null until the day's rate is known.
+  const leaving = exchange.crosses
+    ? exchange.data && Number(f.account_amount || exchange.data.account_amount)
+    : amount;
   const balance = account ? Number(account.balance || 0) : null;
-  const short = balance != null && amount > balance;
-  const after = balance != null ? Math.round((balance - amount) * 100) / 100 : null;
-  const overFloat = !!account && account.float_limit != null && Number(account.float_limit) > 0 && amount > Number(account.float_limit);
+  const short = balance != null && leaving != null && leaving > balance;
+  const after = balance != null && leaving != null ? Math.round((balance - leaving) * 100) / 100 : null;
+  const overFloat = !!account && account.float_limit != null && Number(account.float_limit) > 0 && (leaving ?? 0) > Number(account.float_limit);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -157,6 +172,7 @@ export function DisburseForm({
         entry_date: f.entry_date,
         treasury_account_id: f.treasury_account_id,
         amount: f.amount.trim() === "" ? undefined : Number(f.amount),
+        account_amount: exchange.crosses && f.account_amount ? Number(f.account_amount) : undefined,
       });
       // Pay dated before the books start has no month to be posted in. Said
       // here, or the accountant looks for an entry that was never made.
@@ -192,9 +208,9 @@ export function DisburseForm({
         {paid > 0 && (
           <Callout tone="info">
             {tv("{{paid}} of {{requested}} has already been paid. {{outstanding}} is outstanding.", {
-              paid: money(paid),
-              requested: money(requested),
-              outstanding: money(outstanding),
+              paid: money(paid, currency),
+              requested: money(requested, currency),
+              outstanding: money(outstanding, currency),
             })}
           </Callout>
         )}
@@ -206,12 +222,12 @@ export function DisburseForm({
           >
             <Select
               value={f.treasury_account_id}
-              onChange={(e) => set("treasury_account_id", e.target.value)}
+              onChange={(e) => setF((s) => ({ ...s, treasury_account_id: e.target.value, account_amount: "" }))}
             >
               <option value="">{tr("Choose an account")}</option>
               {(accounts || []).map((a) => (
                 <option key={a.treasury_account_id} value={a.treasury_account_id}>
-                  {`${a.label} · ${money(Number(a.balance || 0))}`}
+                  {`${a.label} · ${money(Number(a.balance || 0), a.currency)}`}
                 </option>
               ))}
             </Select>
@@ -223,19 +239,27 @@ export function DisburseForm({
             />
           </Field>
           <Field
-            label={tr("Amount")}
+            label={currency === "XAF" ? tr("Amount") : tv("Amount ({{currency}})", { currency })}
             about={tr("Leave blank to pay the full outstanding balance.")}
           >
-            <Input
-              type="number"
-              min="0"
-              step="0.01"
+            <AmountInput
               className="num text-right"
-              placeholder={outstanding > 0 ? String(outstanding) : ""}
+              decimals={decimalsOf(currency)}
+              placeholder={outstanding > 0 ? num(outstanding) : ""}
               value={f.amount}
-              onChange={(e) => set("amount", e.target.value)}
+              onChange={(v) => setF((s) => ({ ...s, amount: v, account_amount: "" }))}
             />
           </Field>
+          {exchange.crosses && (
+            <OtherAmount
+              side="account"
+              exchange={exchange}
+              label={tv("Amount Leaving the Account ({{currency}})", { currency: exchange.accountCurrency })}
+              about={tr("Worked out at the day's rate. Type what the bank really took if it used its own.")}
+              value={f.account_amount}
+              onChange={(v) => set("account_amount", v)}
+            />
+          )}
           {(entities || []).length > 1 && (
             <Field label={tr("Entity")}>
               <Select
@@ -254,23 +278,26 @@ export function DisburseForm({
         </div>
         {account && !short && after != null && (
           <p className="text-sm text-muted-foreground" data-testid="balance-after">
-            {`${tr("Balance after payment")}: ${money(after)}`}
+            {tv("Balance after payment: {{amount}}", { amount: money(after, account.currency) })}
           </p>
         )}
         {short && (
           <Callout tone="bad">
-            {`${account?.label} ${tr("holds")} ${money(balance || 0)}. ${tr("Choose another account or pay a smaller instalment.")}`}
+            {tv("{{account}} holds {{amount}}. Choose another account or pay a smaller instalment.", {
+              account: account?.label || "",
+              amount: money(balance || 0, account?.currency),
+            })}
           </Callout>
         )}
         {overFloat && !short && (
           <Callout tone="warn">
-            {`${tr("This is more than the cash box float of")} ${money(Number(account?.float_limit || 0))}.`}
+            {tv("This is more than the cash box float of {{amount}}.", { amount: money(Number(account?.float_limit || 0), account?.currency) })}
           </Callout>
         )}
         {error && <ErrorState message={error} />}
         <FormButtons
           busy={busy}
-          disabled={busy || !f.treasury_account_id || !f.entry_date || short || !(amount > 0)}
+          disabled={busy || !f.treasury_account_id || !f.entry_date || short || !(amount > 0) || leaving === null}
           onCancel={onClose}
           saveLabel={tr("Disburse")}
         />
@@ -351,6 +378,7 @@ export function JustifyForm({
   const missingReceipt =
     self && overhead && lines.some((l) => Number(l.spent_amount || 0) > 0 && !l.proof_vault_id);
 
+  const currency = request.currency || "XAF";
   const budget = lines.reduce((s, l) => s + Number(l.budget_amount || 0), 0);
   const spent = lines.reduce((s, l) => s + Number(l.spent_amount || 0), 0);
   const advanced = Number(detail?.amount ?? request.total_budget ?? 0);
@@ -422,7 +450,7 @@ export function JustifyForm({
                   <tr key={i} className="border-b border-border/60 last:border-0">
                     <td className="py-2 pr-3">{l.label || "—"}</td>
                     <td className="num py-2 pr-3 text-right tabular-nums text-muted-foreground">
-                      {money(l.budget_amount)}
+                      {money(l.budget_amount, currency)}
                     </td>
                     <td className="py-2 text-right">
                       <Input
@@ -452,10 +480,10 @@ export function JustifyForm({
                 <tr className="font-medium">
                   <td className="py-2 pr-3">{tr("Total")}</td>
                   <td className="num py-2 pr-3 text-right tabular-nums">
-                    {money(budget)}
+                    {money(budget, currency)}
                   </td>
                   <td className="num py-2 text-right tabular-nums">
-                    {money(spent)}
+                    {money(spent, currency)}
                   </td>
                   {receipts && <td />}
                 </tr>

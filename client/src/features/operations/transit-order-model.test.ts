@@ -64,6 +64,13 @@ describe("transitOrderSaveBody", () => {
     expect(out.entity_id).toBe("e-1");
   });
 
+  it("sends neither the file nor the company of an order that has its number", () => {
+    const out = transitOrderSaveBody({ ...BODY, entity_id: "e-1", dossier_id: "d-1" }, { isNew: false, numbered: true });
+    expect(out).not.toHaveProperty("entity_id");
+    expect(out).not.toHaveProperty("dossier_id");
+    expect(out.customs_regime).toBe("IM4");
+  });
+
   it("leaves a new order's blank to the server's create default", () => {
     expect(
       transitOrderSaveBody(BODY, { isNew: true }).entity_id,

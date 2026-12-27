@@ -279,6 +279,8 @@ export type TransitOrder = PaperTrail & {
   allowed_transitions?: TransitStatus[];
   /** Why the Issue button is disabled, in words. */
   issue_blockers?: string[];
+  /** A draft: whether sending it for approval asks anybody. With no chain it is approved at once. */
+  approval_chain?: boolean | null;
 };
 
 export type TransitOrderInput = {
@@ -299,6 +301,8 @@ export type TransitOrderInput = {
   instructions?: string | null;
   submitted_docs?: (string | { code: string; note?: string })[];
   lines?: TransitOrderLine[];
+  /** On an edit of an approved order: why it is opened again. It opens with this save, or not at all. */
+  unlock_reason?: string;
 };
 
 /** The one transit order of a file, as the form names it when the file has it already. */
@@ -419,8 +423,6 @@ export const submitTransitOrder = (id: string) =>
   tenant<TransitOrder>(`/transit-orders/${id}/submit-for-approval`, { method: "POST", body: {} });
 export const withdrawTransitOrder = (id: string) =>
   tenant<TransitOrder>(`/transit-orders/${id}/withdraw-approval`, { method: "POST", body: {} });
-export const unlockTransitOrder = (id: string, reason: string) =>
-  tenant<TransitOrder>(`/transit-orders/${id}/unlock`, { method: "POST", body: { reason } });
 export const transitOrderSendDefaults = (id: string) =>
   tenant<PaperSendDefaults>(`/transit-orders/${id}/send-defaults`);
 export const sendTransitOrder = (id: string, body: FilePaperSendInput) =>
@@ -435,6 +437,7 @@ export const signTransitOrder = (
   body: {
     signature_vault_id?: string;
     signed_by_name?: string;
+    /** The day the client signed, `YYYY-MM-DD`; today when left out. */
     signed_at?: string;
   },
 ) => tenant<TransitOrder>(`/transit-orders/${id}/sign`, { method: "POST", body });
@@ -823,11 +826,7 @@ export const archiveServiceType = (id: string) =>
  * A stage as the service-type 360 inlines it (`service_type.repo
  * .templatesWithStages`).
  *
- * The SCHEDULING half was already in that payload and was not declared here, so
- * the Milestones tab could only render a name and an offset — the weight and the
- * owner, which are what the meeting-7 review spent its time on, were present in
- * the response and invisible to TypeScript. Declared now, optional because the
- * `jsonb_build_object` emits SQL NULL for an unset column.
+ * Optional where the `jsonb_build_object` emits SQL NULL for an unset column.
  */
 export type ServiceTypeTemplateStage = {
   stage_id: string;
@@ -837,7 +836,6 @@ export type ServiceTypeTemplateStage = {
   label_en?: string | null;
   default_offset_days: number;
   weight?: number | null;
-  min_duration_hours?: number | null;
   owner_tier?: OwnerTier | null;
   is_anchor?: boolean | null;
   is_target_lock?: boolean | null;
@@ -1150,41 +1148,6 @@ export const removeServiceTypeDictionaryTier = (
     { method: "DELETE" },
   );
 
-/**
- * Publish a NEW active milestone-template version for a service type.
- *
- * The endpoint has existed since the milestone module was written; nothing in
- * the client ever called it, so templates could only be created by the sandbox
- * seed. Publishing supersedes the previous version (`deactivateOthers`) — it
- * does not edit in place, so dossiers already instantiated keep their stages.
- */
-/**
- * Publish a new ACTIVE template version.
- *
- * The body carries the whole scheduling shape, not just labels — the backend
- * validator (milestone.validator.js) bounds it at 3..15 stages and weight
- * 0..100, the service checks every owner code against the registry (14400), and
- * the DB caps the count at 15 as well.
- */
-export const publishMilestoneTemplate = (body: {
-  service_type_id: string;
-  stages: MilestoneStage[];
-}) =>
-  tenant<MilestoneTemplate[]>("/milestones/templates", {
-    method: "POST",
-    body,
-  });
-/**
- * Re-activate a superseded template version (10708b) — the rollback the
- * register could never express. Existing dossiers keep the chain they were
- * stamped with; this changes what FUTURE dossiers open with.
- */
-export const activateMilestoneTemplate = (templateId: string) =>
-  tenant<MilestoneTemplate>(`/milestones/templates/${templateId}/activate`, {
-    method: "POST",
-    body: {},
-  });
-
 /* ── Places (/geo-places) — the verified place catalogue behind every location
       field on a file: POL/POD, airports, inland terminals, custody sites ──── */
 
@@ -1492,11 +1455,8 @@ export type Cadence = (typeof CADENCES)[number];
 export const cadenceLabel = (c: Cadence) => tr(c.charAt(0) + c.slice(1).toLowerCase());
 
 /**
- * One stage of a milestone template.
- *
- * `weight` and `min_duration_hours` are the scheduling half: weight is the
- * stage's share of the chain's horizon (summing to 100 per segment), and the
- * floor is what stops a locked SLA compressing it into an impossible schedule.
+ * One stage a service opens its files with. `weight` is its share of the time of its
+ * part of the work, which always totals 100.
  */
 export type MilestoneStage = {
   stage_id?: string;
@@ -1506,7 +1466,6 @@ export type MilestoneStage = {
   label_en?: string | null;
   default_offset_days?: number | null;
   weight?: number | null;
-  min_duration_hours?: number | null;
   owner_tier?: OwnerTier | null;
   is_anchor?: boolean;
   is_target_lock?: boolean;
@@ -1522,33 +1481,29 @@ export type MilestoneStage = {
   system_code?: string | null;
 };
 
-/**
- * A published milestone template (10708 — the register now carries the
- * service type, the stage count and the stages themselves, so a template can
- * be READ as the promise it encodes rather than as an id and a version).
- *
- * One ACTIVE template per service type; when a dossier is opened with that
- * service type, the active template is stamped onto it as its milestone
- * chain, and each stage's due date is forecast from the offsets.
- */
+/** The stages a service opens its files with. A file gets its own copy of them. */
 export type MilestoneTemplate = {
   milestone_template_id: string;
   service_type_id?: string | null;
   service_type_code?: string | null;
-  service_type_name?: string | null;
   service_type_name_en?: string | null;
   service_type_name_fr?: string | null;
-  version: number;
-  is_active: boolean;
-  published_by?: string | null;
-  published_at?: string | null;
-  created_at?: string | null;
-  stage_count?: number;
-  /** The stages in chain order, inlined by the list endpoint. */
+  /** In order. */
   stages?: MilestoneStage[];
 };
 
-/** The shipped default chain — drift comparison and "restore the default". */
+/** The stages of every service that has some. */
+export const listServiceStages = () => tenant<MilestoneTemplate[]>("/milestones/templates?limit=200");
+
+/**
+ * Change the stages a service opens its files with: the whole list, in order. `seen`
+ * is the first stage of the list on screen, so that somebody else's change is never
+ * overwritten unseen (STAGES_CHANGED).
+ */
+export const saveServiceStages = (serviceTypeId: string, body: { stages: MilestoneStage[]; seen: string | null }) =>
+  tenant<MilestoneTemplate & { open_files_renamed: number }>(`/milestones/services/${serviceTypeId}/stages`, { method: "PUT", body });
+
+/** The stages a service came with, to go back to. */
 export const milestoneSystemDefault = (serviceTypeId: string) =>
   tenant<MilestoneStage[]>(`/milestones/system-default/${serviceTypeId}`);
 /**
@@ -1618,6 +1573,14 @@ export type MilestoneInstance = {
   public_progress_note?: string | null;
   /** The stage's note while only the team reads it; shown to the client it is the one above. */
   team_note?: string | null;
+  /** The empty container that comes back at this stage; null on every other one. */
+  way_back?: {
+    /** The days agreed with the shipping line, once somebody has typed them. */
+    days: number | null;
+    left_on: string | null;
+    abroad: boolean;
+    last_free_day: string | null;
+  } | null;
 };
 
 /** A stage somebody took off a file, and why. It can be put back. */
@@ -1680,6 +1643,11 @@ export const editStage = (
 export const saveStageNote = (id: string, body: { note: string; show_to_client: boolean }) =>
   tenant<MilestoneInstance>(`/milestones/${id}/note`, { method: "PUT", body });
 
+/** The days agreed with the shipping line for the empty container; none takes them away.
+ *  `left_on` only when a person says it: the file's own containers say it otherwise. */
+export const saveFreeDays = (id: string, body: { days: number | null; left_on?: string | null }) =>
+  tenant<MilestoneInstance>(`/milestones/${id}/free-days`, { method: "PUT", body });
+
 /** Save the bounded public tracking fields; these never reuse internal cause notes. */
 export const updateMilestonePublicDetails = (
   id: string,
@@ -1720,23 +1688,29 @@ export const addDossierMilestone = (
     body,
   });
 
-/**
- * Correct a stage's WORDING on a published template version, in place.
- *
- * Meeting 7, 01:35:55: "I think I have to make such a way that you can even edit
- * the names directly like you pick a particular line and you edit it". Labels
- * only, deliberately: a weight or an owner changes the schedule, and a file in
- * flight was stamped with the stages it opened under — those still need a new
- * version. The response says how many open files the correction reached.
- */
-export const renameMilestoneStage = (
-  stageId: string,
-  body: { label_fr?: string; label_en?: string | null },
-) =>
-  tenant<MilestoneStage & { open_instances_updated?: number }>(
-    `/milestones/templates/stages/${stageId}`,
-    { method: "PATCH", body },
-  );
+/** What one file was promised and when it was delivered. Not delivered yet: it is past its date. */
+export type FileResult = {
+  dossier_id: string;
+  ref: string | null;
+  client_name: string | null;
+  service_fr: string | null;
+  service_en: string | null;
+  promised_on: string | null;
+  /** What was promised first, when the date has been changed since. */
+  first_promised_on: string | null;
+  delivered_on: string | null;
+  /** Days after the date promised; below zero when early, null when nothing was promised. */
+  days_late: number | null;
+};
+/** What the stages of a service take on average, in working hours. */
+export type ServiceTimes = {
+  service_type_id: string;
+  service_fr: string | null;
+  service_en: string | null;
+  stages: { code: string; label_fr: string; label_en: string | null; files: number; took_hours: number; planned_hours: number | null }[];
+};
+export const milestoneResults = (from: string | null) =>
+  tenant<{ files: FileResult[]; services: ServiceTimes[]; capped: boolean }>(`/milestones/results${from ? `?from=${from}` : ""}`);
 
 /** Force a re-baseline — used after a promised date changes. */
 export const recalculateMilestones = (dossierId: string) =>
@@ -1747,8 +1721,6 @@ export const recalculateMilestones = (dossierId: string) =>
       body: { trigger: "MANUAL" },
     },
   );
-export const listMilestoneTemplates = () =>
-  tenant<MilestoneTemplate[]>("/milestones/templates");
 export const milestonesByDossier = (dossierId: string) =>
   tenant<MilestoneInstance[]>(`/milestones/dossier/${dossierId}`);
 
@@ -2129,7 +2101,8 @@ export type DossierOverview = {
     } | null;
   } | null;
   milestones: Record<string, number>;
-  procurement: { po_count: number; po_total?: number | null };
+  /** The orders' total is in francs; those whose currency has no rate are left out of it. */
+  procurement: { po_count: number; po_total?: number | null; unconverted?: { count: number; currencies: string[] } };
   documents: {
     transit_orders: number;
     delivery_notes: number;

@@ -8,11 +8,14 @@ const pay = z.object({
   client_id: z.string().guid(),
   // What it is for: an invoice deducts the advances of its own file (E2E-79).
   dossier_id: z.string({ error: FILE_NEEDED }).guid(FILE_NEEDED),
-  amount: z.number().positive(),
+  // The advance, in francs, and what reached an account held in another
+  // currency (E2E-95). Either is enough: the day's rate gives the other.
+  amount: z.number().positive().optional(),
+  account_amount: z.number().positive().optional(),
   treasury_coa: z.string().optional(),
   entry_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   source_doc_ref: z.string().min(1),
-});
+}).refine((v) => v.amount !== undefined || v.account_amount !== undefined, { message: "Enter the amount received.", path: ["amount"] });
 const schemas = { pay };
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);

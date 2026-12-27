@@ -15,6 +15,8 @@ jest.mock("../../src/modules/site/site_settings/site_switches", () => ({
 const { siteBrand } = require("@praxis/shared");
 const service = require("../../src/modules/site/site_brand/site_brand.service");
 const pdf = require("../../src/modules/site/site_brand/site_brand.pdf");
+const kit = require("../../src/services/documents/templates/kit");
+const { text: read, boxes } = require("../helpers/printed-paper");
 const privacy = require("../../src/modules/site/site_brand/site_brand.privacy");
 
 function stubClient(tables) {
@@ -137,6 +139,44 @@ describe("the PDF body", () => {
     expect(html).toContain("<h2>B</h2>");
     expect(html).toContain("<ul>\n<li>one</li>\n<li>two</li>\n</ul>");
     expect(html).toContain("<p>Line one<br>Line two</p>");
+  });
+});
+
+describe("a trust document as a PDF", () => {
+  const cfg = kit.mergeCfg({}, { language: "en" });
+  const entity = { legal_name: "Example Logistics SARL" };
+  const doc = {
+    kind: "POLICY", lang: "en", title: "Quality Policy", summary: "What we **promise**.", version_label: "1.0", effective_on: "2026-11-25",
+    approved_by: "Chief Executive Officer", body: "Opening words.\n\n## Our Commitment\n\nWe keep it.\n\n- one\n- two\n\n## Contact\n\n### Email\n\n[write](mailto:a@example.com)",
+  };
+  const print = (over) => pdf.build({ ...doc, ...over }, cfg, entity);
+
+  test("carries the title, the facts and the summary, on one headed page", () => {
+    const html = print();
+    expect(html).toContain("<title>Quality Policy</title>");
+    expect(boxes(html)).toEqual([
+      { label: "Version", value: "1.0" }, { label: "Effective", value: "25/11/2026" }, { label: "Approved By", value: "Chief Executive Officer" },
+    ]);
+    expect(html).toContain("What we <strong>promise</strong>.");
+    expect(html.split('class="sheet"')).toHaveLength(2);
+    expect(read(html)).toContain("Page 1 / 1");
+  });
+
+  test("a heading is held to the words under it, a chapter's own told from the ones inside it", () => {
+    const html = print();
+    expect(html).toContain('<h3><span><span class="accent">Our Commitment</span></span></h3>We keep it.</div>');
+    expect(html).toContain('<h3><span><span class="accent">Contact</span><br>Email</span></h3><a href="mailto:a@example.com">write</a></div>');
+    expect(html).toContain('<ul class="q-p"><li>two</li></ul>');
+    // Nothing under a heading: it prints all the same.
+    expect(print({ body: "## Soon" })).toContain('<b><span class="accent">Soon</span></b>');
+  });
+
+  test("a long one goes on over the page, numbered, in its own language", () => {
+    const body = Array.from({ length: 60 }, (_, i) => `## Teil ${i + 1}\n\nEin Satz.`).join("\n\n");
+    const html = print({ lang: "de", title: "Richtlinie", body });
+    expect(html.split('class="sheet"')).toHaveLength(4);
+    expect(read(html)).toContain("Seite 2 / 3");
+    expect(boxes(html).map((b) => b.label)).toEqual(["Version", "Gültig ab", "Freigegeben durch"]);
   });
 });
 

@@ -45,7 +45,7 @@ module.exports = {
 
 ## Shared kit
 
-- `src/shared/db/query-helpers.js` — `insertOne`, `updateOne`, `getById`, `page`.
+- `src/shared/db/query-helpers.js`: `insertOne`, `appendLine` (a line that keeps its place on its document), `updateOne`, `getById`, `page`.
 - `src/shared/events/emit.js` — `emitEvent`, `audit`.
 - `src/middleware/feature-gate.js` — `requireFeature(key)`.
 

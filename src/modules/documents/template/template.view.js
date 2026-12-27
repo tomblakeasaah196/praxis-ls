@@ -40,6 +40,18 @@ async function offQuotation(client, invoiceId) {
   return rows[0] ? rows[0].reason : null;
 }
 
+/** The services billed without VAT and the reason written for each. For staff only, and never printed. */
+async function withoutVat(client, invoiceId) {
+  const { rows } = await client.query(
+    `SELECT COALESCE(NULLIF(di.label_en, ''), il.label) AS label_en, COALESCE(NULLIF(di.label_fr, ''), il.label) AS label_fr, btrim(il.vat_reason) AS reason
+       FROM invoice_line il LEFT JOIN dictionary_item di ON di.dictionary_item_id = il.dictionary_item_id
+      WHERE il.invoice_id = $1 AND btrim(il.vat_reason) <> ''
+      ORDER BY il.line_no`,
+    [invoiceId],
+  );
+  return rows;
+}
+
 /** Who has signed this document, live signatures only, oldest first. */
 async function signatures(client, ref) {
   const { rows } = await client.query(
@@ -141,6 +153,7 @@ async function summary(client, { docType, recordId, language = null }) {
     // Nothing is owed on an invoice that still waits for its approval: no figure, not "0".
     if (!data.draft) extras.owed = await invoiceOwed(client, recordId);
     extras.off_quotation = await offQuotation(client, recordId);
+    extras.without_vat = await withoutVat(client, recordId);
   }
 
   const sigs = await signatures(client, ref);

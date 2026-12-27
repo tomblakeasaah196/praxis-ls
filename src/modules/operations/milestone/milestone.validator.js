@@ -19,16 +19,12 @@ const CADENCE = z.enum(["DAILY", "WEEKLY", "MONTHLY", "QUARTERLY", "ANNUAL"]);
 const { CHAIN_SEGMENTS } = fileClosing;
 
 const stage = z.object({
-  stage_seq: z.number().optional(),
-  code: z.string().min(1),
-  label_fr: z.string().min(1),
-  label_en: z.string().optional(),
+  code: z.string().trim().min(1).max(64),
+  label_fr: z.string().trim().min(1).max(200),
+  label_en: z.string().trim().max(200).nullable().optional(),
   default_offset_days: z.number().int().optional(),
-  // The scheduling half. Weight is a share of the chain's horizon, so it is
-  // bounded at 100 per stage; min_duration_hours is the compression floor that
-  // stops a locked SLA from generating a physically impossible schedule.
+  // Its share of the time of its part of the work.
   weight: z.number().int().min(0).max(100).optional(),
-  min_duration_hours: z.number().int().min(0).max(2000).optional(),
   owner_tier: OWNER_CODE.optional(),
   is_anchor: z.boolean().optional(),
   is_target_lock: z.boolean().optional(),
@@ -48,15 +44,16 @@ const stage = z.object({
 });
 
 /**
- * 3..15 stages. The ceiling is also a DB trigger (0650) — this exists so the
- * user gets a named error instead of a check_violation, and so the floor is
- * enforced at all: stages arrive one INSERT at a time, so a minimum cannot be a
- * row-level DB constraint.
+ * The stages a service opens its files with, in order. Their shares are balanced to
+ * 100 by the server, whatever they come to. 15 at most: a DB trigger (0650) says so
+ * too, and here it has words.
  */
-const publishTemplate = z.object({
-  service_type_id: z.string().guid(),
-  stages: z.array(stage).min(3, "a template needs at least 3 stages").max(15, "a template cannot exceed 15 stages"),
-});
+const serviceStages = z.object({
+  stages: z.array(stage).min(1, "a service keeps at least one stage").max(15, "a service can have 15 stages at most")
+    .refine((list) => new Set(list.map((s) => s.code)).size === list.length, "two stages have the same code"),
+  // The first stage of the list the person had on screen, null when there was none.
+  seen: z.string().guid().nullable().optional(),
+}).strict();
 
 /** D6 (ST-05): one service type's open files without a chain. */
 const applyToOpenFiles = z.object({
@@ -102,28 +99,6 @@ const editStage = z.object({
 const takeStageOff = z.object({ reason: z.string().trim().min(3, "say why this file does not need the stage").max(500) }).strict();
 
 /**
- * Correct a stage's wording on the version that is LIVE, without publishing a new
- * one (meeting 7, 01:35:55: "I think I have to make such a way that you can even
- * edit the names directly like you pick a particular line and you edit it").
- *
- * LABELS ONLY, and that is the whole safety argument. A weight, an owner or the
- * stage list changes the SCHEDULE, and a file in flight was stamped with the
- * stages it opened under — moving those under it is what publishing a version
- * exists to avoid. Wording carries no schedule, so a typo can be fixed in place
- * and propagated to open files, which is what the person correcting it expects.
- *
- * At least one of the two is required: a call that sets neither is a no-op that
- * would still write an audit row.
- */
-const renameStage = z.object({
-  label_fr: z.string().min(1).max(200).optional(),
-  label_en: z.string().max(200).nullable().optional(),
-}).strict().refine(
-  (v) => v.label_fr !== undefined || v.label_en !== undefined,
-  "give a French label, an English label, or both",
-);
-
-/**
  * The published assumptions register. `text_fr` is required and `text_en`
  * optional because the client-facing rendering is French-first in this market;
  * both are shown when present.
@@ -156,6 +131,13 @@ const stageNote = z.object({
   show_to_client: z.boolean().optional(),
 }).strict();
 
+/** The days agreed with the shipping line; none takes them away. The day it left the
+ *  port is only sent when a person had to say it. */
+const freeDays = z.object({
+  days: z.number().int().min(0).max(365).nullable(),
+  left_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "enter a date as YYYY-MM-DD").nullable().optional(),
+}).strict();
+
 // F14: these are intentionally separate from operational cause/health fields.
 // Empty strings are accepted so staff can clear previously published copy.
 const publicDetails = z.object({
@@ -169,12 +151,14 @@ const aiAdvance = advance.extend({ milestone_instance_id: z.string().guid() });
 const aiCommittedDate = committedDate.extend({ dossier_id: z.string().guid() });
 const aiStageDocument = stageDocument.extend({ milestone_instance_id: z.string().guid() });
 const aiStageNote = stageNote.extend({ milestone_instance_id: z.string().guid() });
+const aiFreeDays = freeDays.extend({ milestone_instance_id: z.string().guid() });
+const aiServiceStages = z.object({ service_type_id: z.string().guid(), stages: serviceStages.shape.stages }).strict();
 const aiAddStage = addStage.extend({ dossier_id: z.string().guid() });
 const aiStage = z.object({ milestone_instance_id: z.string().guid() }).strict();
 const aiMoveStage = moveStage.extend({ milestone_instance_id: z.string().guid() });
 const aiEditStage = z.object({ ...editStage.shape, milestone_instance_id: z.string().guid() }).strict();
 const aiTakeStageOff = takeStageOff.extend({ milestone_instance_id: z.string().guid() });
-const schemas = { publishTemplate, instantiate, applyToOpenFiles, advance, aiAdvance, stageDocument, aiStageDocument, reopen, stageNote, aiStageNote, addStage, aiAddStage, moveStage, aiMoveStage, editStage, aiEditStage, takeStageOff, aiTakeStageOff, aiStage, renameStage, recalculate, committedDate, aiCommittedDate, saveAssumptions, publicDetails };
+const schemas = { serviceStages, aiServiceStages, instantiate, applyToOpenFiles, advance, aiAdvance, stageDocument, aiStageDocument, reopen, stageNote, aiStageNote, freeDays, aiFreeDays, addStage, aiAddStage, moveStage, aiMoveStage, editStage, aiEditStage, takeStageOff, aiTakeStageOff, aiStage, recalculate, committedDate, aiCommittedDate, saveAssumptions, publicDetails };
 const mw = (k) => (req, _res, next) => { const p = schemas[k].safeParse(req.body); if (!p.success) return next(new AppError("VALIDATION_ERROR", "Invalid body", 422, p.error.flatten().fieldErrors)); req.body = p.data; return next(); };
 /** What an edit asks for, by the column that holds it. An English name left empty is none. */
 const stageChanges = ({ label_fr: label, label_en: labelEn, weight, owner_tier, is_client_visible }) =>
@@ -183,7 +167,7 @@ const stageChanges = ({ label_fr: label, label_en: labelEn, weight, owner_tier, 
 
 module.exports = {
   stageChanges,
-  publishTemplate: mw("publishTemplate"),
+  saveStages: mw("serviceStages"),
   instantiate: mw("instantiate"),
   applyToOpenFiles: mw("applyToOpenFiles"),
   advance: mw("advance"),
@@ -191,10 +175,10 @@ module.exports = {
   reopen: mw("reopen"),
   addStage: mw("addStage"),
   stageNote: mw("stageNote"),
+  freeDays: mw("freeDays"),
   moveStage: mw("moveStage"),
   editStage: mw("editStage"),
   takeStageOff: mw("takeStageOff"),
-  renameStage: mw("renameStage"),
   recalculate: mw("recalculate"),
   committedDate: mw("committedDate"),
   saveAssumptions: mw("saveAssumptions"),

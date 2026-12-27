@@ -104,7 +104,7 @@ function fakeClient({
       if (/FROM setting WHERE section/.test(sql)) return { rows: setting ? [{ value: setting }] : [] };
       if (/FROM dossier d\s+LEFT JOIN client_master/.test(sql)) return { rows: [{
         dossier_id: DOSSIER, ref: "SBX-2026-0001", title: "Import 40ft", entity_id: UUID(99), client_id: UUID(30),
-        client_name: "CIMENCAM SA", client_niu: "P01", client_rccm: null, service_en: "Sea freight import", service_fr: "Fret maritime import",
+        client_name: "Exemple Trading SARL", client_niu: "P01", client_rccm: null, service_en: "Sea freight import", service_fr: "Fret maritime import",
       }] };
       if (/FROM app_user WHERE user_id = ANY/.test(sql)) return {
         rows: (params[0] || []).filter(Boolean).map((id) => ({ user_id: id, full_name: id === UUID(80) ? "Jean Mballa" : "Alice Ngo" })),
@@ -150,11 +150,13 @@ describe("statementData — one model, two renderings", () => {
 
   it("answers the three questions that make up the grades (Q17)", async () => {
     const data = await statement.statementData(fakeClient(), { dossierId: DOSSIER });
-    expect(data.grade_sentences).toHaveLength(3);
-    expect(data.grade_sentences[0]).toContain("execute to plan");
-    expect(data.grade_sentences[1]).toContain("accounted for");
-    expect(data.grade_sentences[2]).toContain("make money");
-    expect(data.grade_sentences[2]).toContain("No accepted quotation");
+    expect(data.findings.map((f) => f.question.en)).toEqual(["Did we execute to plan?", "Is the cash accounted for?", "Did the file make money?"]);
+    expect(data.findings[2].answer.en).toContain("No accepted quotation");
+    // Each in both languages: the French paper used to print these in English.
+    for (const f of data.findings) for (const said of [f.question, f.answer]) {
+      expect(said.fr).toBeTruthy();
+      expect(said.fr).not.toBe(said.en);
+    }
   });
 
   it("falls back to the storage file name when the uploader wrote no note", async () => {

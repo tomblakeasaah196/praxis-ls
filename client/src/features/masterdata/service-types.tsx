@@ -1,6 +1,6 @@
 /**
  * Service types — the tenant's own service taxonomy, plus everything each one
- * governs (milestone template, applicable financial dictionary lines, the
+ * governs (its milestones, applicable financial dictionary lines, the
  * dossiers/invoices classified under it).
  *
  * Master Data hub tab — the taxonomy IS master data (0310_operations.sql:7,
@@ -11,9 +11,9 @@
  *
  * PATTERN. SplitPane list-with-360, same shape as client-360.tsx: search rail
  * on the left, per-service dossier on the right. The dossier is a full 360°
- * rollup (see service-type-dossier.tsx) — a service type without an active
- * milestone template silently yields dossiers with no chain, so the readiness
- * banner at the top of the dossier keeps that trap visible.
+ * rollup (see service-type-dossier.tsx) — a service without stages silently
+ * opens files with no milestones, so the readiness banner at the top of the
+ * dossier keeps that trap visible.
  */
 import * as React from "react";
 import { useRecordParam } from "@/app/layout/nav-trail-context";
@@ -35,7 +35,6 @@ import * as api from "@/lib/operations-api";
 import { serviceScope } from "@shared";
 import { placementLabel } from "@/lib/quote-request-api";
 import { ServiceTypeForm } from "./service-type-form";
-import { TemplateForm } from "./service-type-template-form";
 import { MilestonePolicyForm } from "./milestone-policy-form";
 import { ServiceTypeDossier } from "./service-type-dossier";
 import { useCan } from "@/lib/route-access";
@@ -54,22 +53,15 @@ export function ServiceTypesPage() {
     [includeInactive],
   );
   // A save refreshes the list AND the open record's dossier (X-03). The forms
-  // used to reload the list only, so after Edit the header kept the old name
-  // and after a first chain the banner still offered "Publish First Template".
+  // used to reload the list only, so after Edit the header kept the old name.
   const refresh = useRefresh();
   const [q, setQ] = React.useState("");
-  // `editing` and `templating` open modals over the selected service type.
-  // `null` in `editing` means "create new"; `undefined` means "closed" — same
-  // three-state convention the entity-360 form uses.
+  // `editing` opens a modal over the selected service type. `null` means "create
+  // new"; `undefined` means "closed" — same three-state convention the
+  // entity-360 form uses.
   const [editing, setEditing] = React.useState<
     api.ServiceType | null | undefined
   >(undefined);
-  // The service whose chain is being published, with the stages of its live
-  // version when it has one (ST-01), so the editor starts from the real chain.
-  const [templating, setTemplating] = React.useState<{
-    svc: api.ServiceType;
-    initial?: api.MilestoneStage[];
-  } | null>(null);
   // The ⚙ policy modal: how THIS service schedules, and what it does when its
   // SLA can no longer be met. Falls back to the tenant default when unset.
   // `"every"` is the company's own policy, which every service follows until it
@@ -222,11 +214,11 @@ export function ServiceTypesPage() {
                         {localName(r.name_en, r.name_fr)}
                       </span>
                       <div className="flex shrink-0 items-center gap-1">
-                        {/* Trap-visible: a service type with no active milestone template silently
-                            produces dossiers with no chain (0310_operations.sql:7). Amber pill on the
+                        {/* Trap-visible: a service with no stages silently opens files with
+                            no milestones (0310_operations.sql:7). Amber pill on the
                             list keeps the fix one click away rather than buried in a tab. */}
                         {r.is_active && !r.has_active_template && (
-                          <Pill tone="warn">{tr("No Chain")}</Pill>
+                          <Pill tone="warn">{tr("No Milestones")}</Pill>
                         )}
                         <Pill tone={r.is_active ? "ok" : "mute"}>
                           {r.is_active ? tr("Active") : tr("Archived")}
@@ -249,7 +241,6 @@ export function ServiceTypesPage() {
             <ServiceTypeDossier
               serviceTypeId={selected.service_type_id}
               onEdit={() => setEditing(selected)}
-              onPublishTemplate={(initial) => setTemplating({ svc: selected, initial })}
               onEditPolicy={() => setPolicyFor(selected)}
               onChanged={refresh}
             />
@@ -271,17 +262,6 @@ export function ServiceTypesPage() {
         <ServiceTypeForm
           row={editing}
           onClose={() => setEditing(undefined)}
-          onSaved={refresh}
-        />
-      )}
-      {templating && (
-        <TemplateForm
-          svc={templating.svc}
-          // Start from the LIVE chain (ST-01). Without `initial` the editor
-          // opened on the shipped default, so publishing silently reverted a
-          // chain the company had changed. Operations · Milestones passes it.
-          initial={templating.initial}
-          onClose={() => setTemplating(null)}
           onSaved={refresh}
         />
       )}

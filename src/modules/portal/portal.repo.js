@@ -432,9 +432,12 @@ async function clientQuoteRequests(client, clientId) {
  * SCOPED TWICE, deliberately. The dossier must belong to THIS client, and only
  * `is_client_visible` stages and assumptions are returned — our invoicing and
  * internal handling stages are not a client's business, and the flag is set per
- * stage in the template editor. The three-date model collapses to ONE date
- * here: a client is shown the commitment, never our internal forecast, unless
- * the tenant has turned that on.
+ * stage in the template editor.
+ *
+ * A DATE ONLY WHEN SOMEBODY ENTERED ONE (owner, 26/12/2026: "No fake promises").
+ * The delivery stage carries the date promised on the file, or none, and no other
+ * stage has a date to come: what the app works out for itself stays with us,
+ * unless the company chose to show its estimates.
  *
  * Of a stage's two notes only `public_progress_note` leaves here, whatever the
  * stage's status: it holds the note once somebody ticked "Show to the client"
@@ -442,17 +445,17 @@ async function clientQuoteRequests(client, clientId) {
  */
 async function clientDossierChain(client, { clientId, dossierId, showForecast = false }) {
   const owns = await client.query(
-    "SELECT d.dossier_id, d.ref, d.status, d.service_type_id, st.name_fr AS service_fr, st.name_en AS service_en " +
+    "SELECT d.dossier_id, d.ref, d.status, d.service_type_id, d.promised_delivery_date, st.name_fr AS service_fr, st.name_en AS service_en " +
       "  FROM dossier_visible d LEFT JOIN service_type st ON st.service_type_id = d.service_type_id " +
       " WHERE d.dossier_id = $1 AND d.client_id = $2",
     [dossierId, clientId],
   );
-  const dossier = owns.rows[0];
-  if (!dossier) return null;
+  if (!owns.rows[0]) return null;
+  const { promised_delivery_date: promised, ...dossier } = owns.rows[0];
 
   const stages = await client.query(
-    "SELECT code, label, label_en, planned_due" +
-      (showForecast ? ", forecast_due" : "") +
+    "SELECT code, label, label_en, is_target_lock AS is_delivery" +
+      (showForecast ? ", CASE WHEN status <> 'DONE' THEN forecast_due END AS estimated_on" : "") +
       ", status, completed_at, stage_seq, public_progress_note AS progress_note " +
       "  FROM milestone_instance " +
       " WHERE dossier_id = $1 AND is_client_visible ORDER BY stage_seq",
@@ -467,7 +470,8 @@ async function clientDossierChain(client, { clientId, dossierId, showForecast = 
       )).rows
     : [];
 
-  return { dossier, milestones: stages.rows, assumptions };
+  const milestones = stages.rows.map((s) => ({ ...s, promised_on: (s.is_delivery && promised) || null }));
+  return { dossier, milestones, assumptions };
 }
 
 /**
@@ -494,6 +498,7 @@ async function clientInvoices(client, clientId) {
 async function clientInvoiceWithLines(client, { clientId, invoiceId }) {
   const { CLIENT_HEADING_COLUMNS, clientHeadingJoin } = require("../master/financial_dictionary/client-heading.sql");
   const { saleVatJoin } = require("../../shared/finance/sales-vat");
+  const { LINE_RATE_SQL } = require("../../shared/finance/line-vat");
   const { invoiceDateSql } = require("../../shared/finance/invoice-owed.sql");
   const { rows: [invoice] } = await client.query(
     `SELECT invoice_id, doc_number, ${invoiceDateSql("invoice")} AS issued_on, payment_due_on, status, currency, service_ht, disbursement_total, vat_total, total_ttc, ` +
@@ -506,7 +511,7 @@ async function clientInvoiceWithLines(client, { clientId, invoiceId }) {
   // own code, else the charge's sale rule, so both group the same rows.
   const { rows: lines } = await client.query(
     `SELECT il.label, il.qty, il.unit_price, il.supplier_vat_amount, il.line_ht, il.is_disbursement, il.client_heading,
-            COALESCE(tc.rate_percent, svat.rate_percent) AS tax_rate_percent, ${CLIENT_HEADING_COLUMNS}
+            ${LINE_RATE_SQL} AS tax_rate_percent, ${CLIENT_HEADING_COLUMNS}
        FROM invoice_line il
        LEFT JOIN dictionary_item di ON di.dictionary_item_id = il.dictionary_item_id
        LEFT JOIN tax_code tc ON tc.tax_code_id = il.tax_code_id
