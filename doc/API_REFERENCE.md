@@ -1542,6 +1542,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/mail/connections/:id/test` | — |
 | GET | `/api/tenant/mail/context` | — |
 | GET | `/api/tenant/mail/context/:tab` | — |
+| GET | `/api/tenant/mail/conversations` | — |
 | GET | `/api/tenant/mail/cpanel-preset` | — |
 | GET | `/api/tenant/mail/drafts` | — |
 | POST | `/api/tenant/mail/drafts` | — |
