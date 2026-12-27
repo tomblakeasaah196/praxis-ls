@@ -58,23 +58,27 @@ function moneyOk(event, fields = {}) {
   logger.info({ money_event: event, outcome: "ok", ...normalise(fields) }, event);
 }
 
+/** The app said no on purpose: the month is closed, a line has no account. */
+const isRefusal = (err) => Boolean(err) && err.name === "AppError" && Number(err.status) < 500;
+
 /**
- * Record that a money operation failed, and why.
+ * Record that a money operation did not happen, and why.
  *
- * Logged at `error` deliberately: a refused posting is not routine. The three
- * things an accountant will ask are which document, how much, and what stopped
- * it, so all three are on the line.
+ * The three things an accountant will ask are which document, how much, and what
+ * stopped it, so all three are on the line. A refusal is a warning: the person was
+ * told why, and it read as a fault among the errors (E2E-109). Anything else broke.
  */
 function moneyFail(event, err, fields = {}) {
-  logger.error(
+  const refused = isRefusal(err);
+  logger[refused ? "warn" : "error"](
     {
       money_event: event,
-      outcome: "failed",
+      outcome: refused ? "refused" : "failed",
       err_code: (err && (err.code || err.name)) || null,
       err: err && err.message,
       ...normalise(fields),
     },
-    `${event} failed`,
+    `${event} ${refused ? "refused" : "failed"}`,
   );
 }
 

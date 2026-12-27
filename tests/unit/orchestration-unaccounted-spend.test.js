@@ -120,15 +120,13 @@ test("supplier invoice reversed: its costs come off the file again", async () =>
 });
 
 test("fuel log created: records with no costing line, idempotent on the cost entry's ref", async () => {
-  const client = {
-    async query(sql) {
-      if (/FROM dossier WHERE dossier_id/.test(sql)) return { rows: [{ entity_id: "ent-1" }] };
-      if (/FROM cost_entry WHERE source_ref/.test(sql)) return { rows: [] };
-      return { rows: [] };
-    },
-  };
+  const asked = [];
+  const client = { async query(sql) { asked.push(sql); return { rows: [] }; } };
   const out = await fuelLog.run(client, { entity_ref: "fuel_log:fl-1", payload: { dossier_id: DOSSIER, cost: 12000 } });
   expect(out).toMatchObject({ created: true });
+  // A file with no company lost its fuel here, without a word: a cost holds no company (E2E-109).
+  expect(asked.join("\n")).not.toMatch(/entity_id/);
+  expect(costTracking.recordCost.mock.calls[0][1]).not.toHaveProperty("entityId");
   expect(costTracking.recordCost).toHaveBeenCalledWith(
     client,
     expect.objectContaining({ dossierId: DOSSIER, category: "fuel", amount: 12000 }),
@@ -141,7 +139,6 @@ test("fuel log created: records with no costing line, idempotent on the cost ent
 test("fuel log created: a fill already recorded is skipped", async () => {
   const client = {
     async query(sql) {
-      if (/FROM dossier WHERE dossier_id/.test(sql)) return { rows: [{ entity_id: "ent-1" }] };
       if (/FROM cost_entry WHERE source_ref/.test(sql)) return { rows: [{ "?column?": 1 }] };
       return { rows: [] };
     },

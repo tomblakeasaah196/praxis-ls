@@ -158,7 +158,10 @@ d("a costing sent back by its approver (real Postgres)", () => {
       returns: [{ reason: WHY, by_name: `approver ${tag}` }],
     });
     expect((await toCorrect(id)).sent_back_at).toBeTruthy();
-    expect((await asks.detail(c, ask)).costing_sent_back_at).toBeTruthy();
+    // Whoever follows the request reads who sent it back and why, from that same decision (E2E-112).
+    const said = { costing_sent_back_reason: WHY, costing_sent_back_by_name: `approver ${tag}` };
+    expect(await asks.detail(c, ask)).toMatchObject({ costing_sent_back_at: expect.anything(), ...said });
+    expect((await asks.forLead(c, company)).find((r) => r.costing_request_id === ask)).toMatchObject(said);
     // Nothing is left to approve: a draft is submitted first.
     expect(await waiting(ref(id))).toBeUndefined();
     await refused(() => move(id, "APPROVE", boss), { code: "LOCKED", status: 422 });
@@ -170,7 +173,7 @@ d("a costing sent back by its approver (real Postgres)", () => {
     expect(again).toMatchObject({ status: "SUBMITTED_FOR_APPROVAL", doc_number: number, correctable: false, sent_back: null });
     expect(again.returns).toHaveLength(1);
     expect(await toCorrect(id)).toBeUndefined();
-    expect((await asks.detail(c, ask)).costing_sent_back_at).toBeNull();
+    expect(await asks.detail(c, ask)).toMatchObject({ costing_sent_back_at: null, costing_sent_back_reason: null, costing_sent_back_by_name: null });
 
     await answer(ref(id), "approve");
     // Decided on the Approvals list: the chain asks for no fingerprint, so it is signed on their session.
@@ -205,13 +208,14 @@ d("a costing sent back by its approver (real Postgres)", () => {
 
   test("sent back twice: both are kept, and the sheet asks for the last one", () => isolated(async () => {
     await chainOn("costing.submitted");
-    const { id, number } = await submitted();
+    const { id, number, ask } = await submitted();
     await sendBack(id, WHY);
     await move(id, "SUBMIT_APPROVAL");
     await sendBack(id, "Add the toll.");
     const back = await sheet(id);
     expect(back).toMatchObject({ status: "DRAFT", doc_number: number, sent_back: { reason: "Add the toll." } });
     expect(back.returns.map((r) => r.reason)).toEqual([WHY, "Add the toll."]);
+    expect((await asks.detail(c, ask)).costing_sent_back_reason).toBe("Add the toll.");
   }));
 
   test("with no chain it is sent back from the sheet, which asks why", () => isolated(async () => {

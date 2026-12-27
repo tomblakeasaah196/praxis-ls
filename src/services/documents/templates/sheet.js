@@ -421,11 +421,12 @@ function typedFigure(value, digits, cfg = {}) {
 /**
  * The price of ONE thing. It keeps two decimals in every currency
  * (packages/shared/rules/rounding.js): 3 at 1,250.50 come to 3,752 francs, and
- * "1 251" beside it would not say why. A whole price stays whole.
+ * "1 251" beside it would not say why. A whole price in francs stays whole; in
+ * a currency with cents it shows them, as the amounts beside it do (E2E-120).
  */
-function unitFigure(value, cfg = {}) {
+function unitFigure(value, cfg = {}, ccy = "XAF") {
   const n = Math.round((Number(value) || 0) * 100) / 100;
-  const out = n.toLocaleString("fr-FR", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
+  const out = n.toLocaleString("fr-FR", { minimumFractionDigits: Number.isInteger(n) && k.isoDecimals(ccy) === 0 ? 0 : 2, maximumFractionDigits: 2 });
   return cfg.language === "fr" ? out : out.replace(",", ".");
 }
 

@@ -82,14 +82,14 @@ const line = z
  * and a control with no release valve gets routed around. The reason is stored
  * on the invoice and shown to whoever approves it.
  *
- * Releasing it is a DECISION, so the API gates this field's presence on
- * `approve` + the APPROVER authority while leaving the route itself on `edit` —
- * a pricer fixes a typo, an approver bills off-contract. The client should
- * therefore only offer this control to a user who holds both; a 403 here is the
- * gate working, not a bug.
+ * Whoever prepares the invoice writes it for a larger quantity at the price
+ * agreed; for anything else it takes `approve` + the APPROVER authority
+ * (E2E-117). The server weighs it once the lines are compared: the refusal says
+ * in `may_explain` whether the person saving may write one, and that is when a
+ * screen offers it.
  */
 const pricingOverride = z.object({
-  reason: z.string().trim().min(10, "Say why this is being billed off-quotation — the approver reads it").max(2000),
+  reason: z.string().trim().min(10, "Say why the invoice differs from the quotation, in at least 10 characters. Whoever approves it reads the reason.").max(2000),
 });
 
 const createDraft = z.object({

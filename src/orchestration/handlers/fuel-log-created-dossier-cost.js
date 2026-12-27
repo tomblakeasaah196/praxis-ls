@@ -30,10 +30,6 @@ module.exports = {
     const fuelLogId = idFromRef(event.entity_ref, "fuel_log");
     if (!dossierId || !(cost > 0)) return { skipped: "no dossier or cost" };
 
-    const d = await client.query("SELECT entity_id FROM dossier WHERE dossier_id = $1", [dossierId]);
-    const entityId = d.rows[0] && d.rows[0].entity_id;
-    if (!entityId) return { skipped: "dossier has no entity" };
-
     const sourceRef = "fuel_log:" + fuelLogId;
     const exists = await client.query(
       "SELECT 1 FROM cost_entry WHERE source_ref = $1 UNION ALL SELECT 1 FROM journal_entry WHERE source_doc_ref = $1 LIMIT 1",
@@ -44,7 +40,6 @@ module.exports = {
     const res = await costTracking.recordCost(client, {
       dossierId,
       amount: cost,
-      entityId,
       entryDate: new Date().toISOString().slice(0, 10),
       sourceRef,
       category: "fuel",

@@ -48,7 +48,7 @@ import { DictUsageDrill } from "./financial-dictionary-usage";
 import { SetRateModal } from "./rate-modals";
 import { vatBasisLine } from "@/lib/vat-basis";
 import { PencilIcon } from "@/components/ui/icons";
-import { dictLabel, readerName } from "@/lib/dict-label";
+import { dictLabel, itemDescription, readerName } from "@/lib/dict-label";
 import { territoryLabel } from "./service-type-labels";
 import { isDesktopNow } from "@/lib/use-media-query";
 import { useCan, useHoldsModule } from "@/lib/route-access";
@@ -652,7 +652,7 @@ function DictDossier({
               k={tr("Provider kind")}
               v={refLabel(providers.data, it.provider_kind)}
             />
-            <KV k={tr("Description")} v={it.description || "—"} />
+            <KV k={tr("Description")} v={itemDescription(it.description) || "—"} />
           </Panel>
         </div>
       )}

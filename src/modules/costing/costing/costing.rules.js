@@ -88,11 +88,15 @@ function toXaf(totalTtc, exchangeRateToXaf, decimals) {
   return round(num(totalTtc) * (Number.isFinite(rate) && rate > 0 ? rate : 1), decimals);
 }
 
-/** Budget (costing) vs actual (cost_entry sum) reconciliation for a dossier. */
+/**
+ * Budget (costing) vs actual (cost_entry sum) for a file. The variance is the
+ * budget less what was spent, as on Budget Reconciliation: above zero is money
+ * left, below zero is over the budget.
+ */
 function reconcile(budgetTotalCost, actualTotal) {
   const b = num(budgetTotalCost);
   const a = num(actualTotal);
-  const variance = round2(a - b);
+  const variance = round2(b - a);
   return { budget: round2(b), actual: round2(a), variance, variance_percent: b ? round2((variance / b) * 100) : null, over_budget: a > b };
 }
 

@@ -203,7 +203,7 @@ function pricing(data, cfg) {
     : {
       label: r.label,
       qty: qtyText(r.qty, cfg),
-      unit: s.unitFigure(r.unit, cfg),
+      unit: s.unitFigure(r.unit, cfg, ccy),
       tax: k.figure(r.vat, ccy, cfg),
       amount: k.figure(r.amount, ccy, cfg),
       indent: r.kind === "line",

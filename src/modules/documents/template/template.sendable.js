@@ -13,7 +13,8 @@
  *
  * What can still change, or be refused, is not sent either: a payslip whose
  * payroll is not validated (PAY-42), an invoice, a credit note or a receipt not
- * posted yet, which has no number (E2E-92).
+ * posted yet, or a purchase order not issued yet, which has no number (E2E-92,
+ * E2E-114).
  */
 "use strict";
 
@@ -31,6 +32,7 @@ const UNSENT_WHILE_DRAFT = {
   FINAL_INVOICE: ["INVOICE_NOT_ISSUED", "This invoice is a draft until it is approved and posted. It cannot be sent yet."],
   CREDIT_NOTE: ["CREDIT_NOTE_NOT_ISSUED", "This credit note is a draft until it is posted. It cannot be sent yet."],
   PAYMENT_RECEIPT: ["RECEIPT_NOT_ISSUED", "This receipt is a draft until it is posted. It cannot be sent yet."],
+  PURCHASE_ORDER: ["ORDER_NOT_ISSUED", "This purchase order is a draft until it is issued. It cannot be sent yet."],
 };
 
 /** Why it may not be sent, as the error Send answers with, or null. `rec` is the loaded record. */

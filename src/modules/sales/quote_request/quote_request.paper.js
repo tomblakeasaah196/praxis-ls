@@ -27,7 +27,7 @@
 const { logger } = require("../../../config/logger");
 const { guarded } = require("../../../shared/db/savepoint");
 const { quantityText } = require("../../../shared/text/figures");
-const { marks, quotePorts } = require("@praxis/shared");
+const { marks } = require("@praxis/shared");
 const packageSizes = require("@praxis/shared/rules/packages");
 const { FACET_LABEL, isBlank, rawValue } = require("../../operations/shipment_details/shipment_details.rules");
 
@@ -39,7 +39,6 @@ const DURATION = [
   { value: "OVER_30_DAYS", label_en: "More than a month", label_fr: "Plus d'un mois" },
 ];
 
-const answered = (values) => Object.values(values || {}).some((v) => !isBlank(v));
 const fieldOf = (form, role) => form.find((f) => f.facet_role === role && f.is_active !== false) || null;
 
 /** The file being read: its columns, and the answers no column holds. */
@@ -48,23 +47,6 @@ const put = (field, value, { row, held }) => {
   if (field.column_name) row[field.column_name] = value;
   else held[field.key] = value;
 };
-
-/**
- * The two ends of the journey, where the service's form asks for them. On a sea
- * or air request they are its two ports, and the columns say so. On any other
- * the client names where the goods start and where they end, which a corridor's
- * form asks as its final destination: read by column, N'Djamena printed as the
- * port of entry. A town and an address in it are one place.
- */
-function atTheirEnds(form, { row }) {
-  for (const [role, column] of [["ORIGIN", "pol"], ["DESTINATION", "pod"]]) {
-    const field = fieldOf(form, role);
-    if (!field || !field.column_name || field.column_name === column || isBlank(row[column])) continue;
-    const [town, address] = [String(row[column]).trim(), String(row[field.column_name] ?? "").trim()];
-    row[field.column_name] = !address || address.toLowerCase().includes(town.toLowerCase()) ? address || town : `${town}, ${address}`;
-    row[column] = null;
-  }
-}
 
 /**
  * What the client wrote. Its first line names the goods (`routeOf`), so a text of
@@ -125,14 +107,14 @@ function withSizes(facts, count, sizes) {
 async function read(client, request) {
   const details = require("../../operations/shipment_details/shipment_details.service");
   const { fieldsOf } = require("../../operations/shipment_details/shipment_details.repo");
-  const { routeOf } = require("./quote_request.win");
+  const { routeFor } = require("./quote_request.win");
   const { summariseContainers } = details;
 
   const { write } = await details.openWithWhatIsKnown(client, {
     serviceTypeId: request.service_type_id || null,
     values: request.file_details || {},
     // A linked place is read by its own name, as on the file (E2E-36).
-    direct: routeOf({
+    direct: await routeFor(client, {
       ...request,
       origin_location: request.origin_place || request.origin_location,
       destination_location: request.destination_place || request.destination_location,
@@ -142,8 +124,6 @@ async function read(client, request) {
   const form = set ? await fieldsOf(client, set) : [];
   const file = { row, held };
 
-  // Sales answer the form's own questions, so what they answered stands where it is.
-  if (!quotePorts.kindOf(request) && !answered(request.file_details)) atTheirEnds(form, file);
   inTheirWords(form, file);
   row.marks_numbers = marksOf(request, row.package_count);
   const fields = [...form, ...storageOf(form, request, file)];

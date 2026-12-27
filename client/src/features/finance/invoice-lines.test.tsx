@@ -2,7 +2,8 @@
  * The lines of an invoice while they are written (owner, 23/12/2026): the client
  * is charged the VAT they accepted, our own services start at the standard rate
  * and one with no VAT says why; a charge paid for the client shows what it was
- * quoted at beside what the file really paid.
+ * quoted at beside what the file really paid; and a charge the file's other
+ * invoices bill already says so (E2E-117).
  *
  * The window used to show no VAT at all. It sent the code it had read, or
  * nothing, and the books then charged whatever the charge's own rule said.
@@ -28,7 +29,9 @@ const h = vi.hoisted(() => ({
   invoice: {} as Record<string, unknown>,
   company: {} as Record<string, unknown>,
   costs: [] as Record<string, unknown>[],
+  already: [] as Record<string, unknown>[],
   totals: {} as Record<string, unknown>,
+  submit: vi.fn(),
 }));
 
 vi.mock("@/lib/api-client", async () => (await import("@/test/screen-harness")).apiClientMock());
@@ -49,6 +52,8 @@ vi.mock("@/lib/finance-api", async (importOriginal) => ({
   getInvoice: async () => h.invoice,
   getSalesVat: async () => h.company,
   listRealCosts: async () => h.costs,
+  listAlreadyBilled: async () => h.already,
+  submitInvoice: h.submit,
   getInvoiceTotals: async () => h.totals,
   updateInvoiceDraft: h.save,
 }));
@@ -80,6 +85,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.save.mockResolvedValue({});
   h.costs = [];
+  h.already = [];
 });
 afterEach(() => setLang("en"));
 
@@ -221,11 +227,71 @@ describe("a charge paid for the client: quoted beside real", () => {
     expect(bill()).toBeNull();
     unmount();
 
+    // The invoice that has it is named under it. A file with two accepted quotations has invoices that answer to the other.
     h.costs = [cost({ quoted: null, billed: 59625, left: 0, left_vat: 0 })];
-    await edit([port({ label: "Port Dues 20'" }), port({ label: "Port Dues 40'" })]);
-    expect(await screen.findByText("These 2 lines together. Real cost on the file: 59,625 XAF. Already on its other invoices: 59,625 XAF.")).toBeInTheDocument();
+    h.already = [{ dictionary_item_id: PORT, quoted: null, billed: 59625, on: [on()] }];
+    const { unmount: next } = await edit([port({ label: "Port Dues 20'" }), port({ label: "Port Dues 40'" })]);
+    expect(await screen.findByText("These 2 lines together. Real cost on the file: 59,625 XAF.")).toBeInTheDocument();
+    expect(screen.getByText("Already billed on DEMO-INV-2027-0001: 59,625 XAF.")).toBeInTheDocument();
     expect(screen.getAllByText(/Real cost on the file/)).toHaveLength(1);
     expect(bill()).toBeNull();
+    next();
+
+    h.already = [];
+    await edit([port()]);
+    expect(await screen.findByText("Real cost on the file: 59,625 XAF. Already on its other invoices: 59,625 XAF.")).toBeInTheDocument();
+  });
+});
+
+/** One of the file's other invoices, as the server names it. */
+const on = (over = {}) => ({ invoice_id: "inv-0", doc_number: "DEMO-INV-2027-0001", status: "POSTED_LOCKED", day: "2027-01-04", amount: 100000, ...over });
+
+describe("a charge the file's other invoices bill already", () => {
+  const billed = (over = {}) => ({ dictionary_item_id: CHARGE, billed: 100000, quoted: 100000, on: [on()], ...over });
+  const said = () => screen.findByText(/^Already billed on/);
+
+  it("is said under the line, with what it takes to bill it again", async () => {
+    h.already = [billed()];
+    await edit([service()]);
+    expect(await said()).toHaveTextContent("Already billed on DEMO-INV-2027-0001: 100,000 XAF of the 100,000 XAF quoted. Billing more needs a written reason.");
+    expect(await said()).toHaveClass("text-warn");
+  });
+
+  it("in parts it asks for nothing, until the parts pass what was quoted", async () => {
+    h.already = [billed({ billed: 25000, quoted: 125000 })];
+    await edit([service()]);
+    expect(await said()).toHaveTextContent(/of the 125,000 XAF quoted\.$/);
+    expect(await said()).not.toHaveClass("text-warn");
+    fireEvent.change(screen.getByLabelText("Quantity, line 1"), { target: { value: "3" } });
+    expect(await said()).toHaveTextContent(/Billing more needs a written reason\.$/);
+  });
+
+  it("counts every line of the charge, and speaks once", async () => {
+    h.already = [billed({ billed: 50000, quoted: 200000 })];
+    await edit([service(), service({ label: "File Opening, second file" })]);
+    expect(await said()).toHaveTextContent(/Billing more needs a written reason\.$/);
+    expect(screen.getAllByText(/^Already billed on/)).toHaveLength(1);
+  });
+
+  it("a charge paid for the client is free up to what the file really paid", async () => {
+    h.already = [billed({ billed: 30000, quoted: 30000 })];
+    h.costs = [{ dictionary_item_id: CHARGE, quoted: 30000, recorded: 60000, billed: 30000, left: 30000, left_vat: 0 }];
+    await edit([passedOn()]);
+    expect(await said()).toHaveTextContent(/of the 30,000 XAF quoted\.$/);
+    fireEvent.change(screen.getByLabelText("Unit price, line 1"), { target: { value: "31000" } });
+    expect(await said()).toHaveTextContent(/Billing more needs a written reason\.$/);
+  });
+
+  it("names an invoice with no number by its day, three of them at most, and holds nothing back when there is no quotation", async () => {
+    const draft = on({ invoice_id: "inv-2", doc_number: null, status: "DRAFT" });
+    h.already = [billed({ quoted: null, on: [on(), draft, on({ invoice_id: "inv-3", doc_number: null, status: "SUBMITTED_FOR_APPROVAL" }), on({ invoice_id: "inv-4" }), on({ invoice_id: "inv-5" })] })];
+    const { unmount } = await edit([service()]);
+    expect(await said()).toHaveTextContent(/^Already billed on DEMO-INV-2027-0001, a draft of 04 Jan 2027, an invoice of 04 Jan 2027 waiting for approval and 2 more: 100,000 XAF\.$/);
+    unmount();
+    setLang("fr");
+    h.already = [billed({ on: [draft] })];
+    await edit([service()]);
+    expect(await screen.findByText(/^Déjà facturé sur un brouillon du 04 janv\. 2027 : .*Facturer davantage demande un motif écrit\.$/)).toBeInTheDocument();
   });
 });
 
@@ -246,6 +312,37 @@ describe("before it is submitted", () => {
     expect(screen.getByText("“Handling” bills “Forklift at the depot” of the quotation. Only their price is the same.")).toBeInTheDocument();
     fireEvent.click(within(said).getByRole("button", { name: "Edit Draft" }));
     expect(onEdit).toHaveBeenCalled();
+  });
+
+  const again = { line_no: 1, label: "File Opening", code: "ALREADY_BILLED", quoted: 100000, billed: 100000, on: [on()] };
+  const words = "“File Opening” is already billed on DEMO-INV-2027-0001: 100,000 XAF of the 100,000 XAF quoted. Remove it, or save the draft with a reason.";
+  async function submitting(over = {}) {
+    h.totals = {
+      totals: { subtotal_ht: 100000, disbursement_total: 0, tax_total: 19250, total: 119250 }, advance_applied: 0, net_due: 119250,
+      line_count: 1, missing: [], unnamed: [], books: null, vat_reasons: [], by_price: [], billed_again: [], ...over,
+    };
+    const { InvoiceSubmitForm } = await import("./invoice-forms");
+    const { renderScreen } = await import("@/test/screen-harness");
+    const onSubmitted = vi.fn();
+    renderScreen(<InvoiceSubmitForm invoice={{ invoice_id: "inv-1", status: "DRAFT" }} onClose={() => {}} onSubmitted={onSubmitted} onEdit={() => {}} />, { routes: {} });
+    await screen.findByText("Total TTC");
+    return { onSubmitted, button: screen.getByRole("button", { name: "Submit Invoice" }) };
+  }
+
+  it("a line another invoice bills already holds it back, and names that invoice", async () => {
+    const { button } = await submitting({ billed_again: [again] });
+    expect(screen.getByText("This invoice is not ready to submit")).toBeInTheDocument();
+    expect(screen.getByText(words)).toBeInTheDocument();
+    expect(button).toBeDisabled();
+  });
+
+  it("says the same when that other invoice was written while this window was open", async () => {
+    h.submit.mockRejectedValueOnce(new ApiError("NOT_PRICED_BY_QUOTATION", "refused", 422, { doc_number: "QT-0042", violations: [again] } as never));
+    const { button, onSubmitted } = await submitting();
+    fireEvent.click(button);
+    expect(await screen.findByText(words)).toBeInTheDocument();
+    expect(button).toBeDisabled();
+    expect(onSubmitted).not.toHaveBeenCalled();
   });
 });
 

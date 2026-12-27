@@ -6,9 +6,6 @@
  "client/src/features/commercial/margins.tsx": [
   "monthFmt(…)"
  ],
- "client/src/features/commercial/quotation-dialogs.tsx": [
-  "name@example.com, …"
- ],
  "client/src/features/comms/call/test-calls.tsx": [
   "· ${…} ms"
  ],
@@ -567,9 +564,6 @@
   "Choose a client from the list.",
   "Choose a service type.",
   "Choose an entity."
- ],
- "client/src/features/operations/paper-send-dialog.tsx": [
-  "name@example.com, …"
  ],
  "client/src/features/operations/shipment-details.tsx": [
   "filled in"
@@ -1507,8 +1501,7 @@
  ],
  "packages/shared/schemas/final-invoice.js": [
   "A disbursement line may not carry a tax code — pass-through… #eaf67ef9",
-  "Document reference",
-  "Say why this is being billed off-quotation — the approver reads it"
+  "Document reference"
  ],
  "packages/shared/schemas/numbering.js": [
   "From {{PADDING_MIN}} to {{PADDING_MAX}} digits.",
@@ -1671,11 +1664,9 @@
   "Only a DRAFT costing can be edited",
   "Only a draft costing can be submitted for approval.",
   "Say why the costing needs reopening",
-  "Superseded: the costing was unlocked for amendment",
   "The costing validator must have an active role flagged as Li… #99525792",
   "This costing has already been chased {{used}} times today. T… #c66a15fb",
   "This costing is already waiting for approval.",
-  "This operations file already has a costing ({{doc_number}},… #546b85af",
   "You validated this costing, so someone else must approve it",
   "unknown transition",
   "unknown unlock action",
@@ -1757,33 +1748,13 @@
   "Only an ACTIVE engagement can be repaid",
   "principal must be > 0"
  ],
- "src/modules/finance/final_invoice/final_invoice.ai.js": [
-  "Billing off-quotation cannot be done through the assistant.… #75ffa252"
- ],
- "src/modules/finance/final_invoice/final_invoice.rules.js": [
-  "\"line {{i}}\" is not on the accepted quotation",
-  "\"line {{i}}\" states no price",
-  "\"line {{i}}\" was quoted as a pass-through disbursement and i… #5e19e5f8",
-  "\"line {{i}}\" was quoted as a pass-through disbursement and i… #b376d51a",
-  "\"line {{i}}\" was quoted as a service and is being billed as a service",
-  "\"line {{i}}\" was quoted as a service and is being billed as… #dab3d983",
-  "\"{{at}}\" is not on the accepted quotation",
-  "\"{{at}}\" states no price",
-  "\"{{at}}\" was quoted as a pass-through disbursement and is be… #58635934",
-  "\"{{at}}\" was quoted as a pass-through disbursement and is be… #7d27fbcd",
-  "\"{{at}}\" was quoted as a service and is being billed as a pa… #d04d0fc7",
-  "\"{{at}}\" was quoted as a service and is being billed as a service"
- ],
  "src/modules/finance/final_invoice/final_invoice.service.js": [
-  "Billing off-quotation needs a written reason of at least 10… #d578c3ae",
   "Invoice has no lines",
   "Only a DRAFT invoice can be edited (post a reversal instead)",
   "Only a DRAFT invoice can be submitted",
-  "These lines do not match the accepted quotation {{doc_number… #ce578752",
   "This invoice has already been posted as a numbered invoice{{value}}",
   "This invoice has already been posted as {{doc_number}}{{value}}",
   "This invoice has already been submitted.",
-  "This operations file has no accepted quotation, and your com… #92c178c2",
   "This {{what}} has no client and no operations file. Edit the… #21ad49ad",
   "This {{what}} has no client. Edit the draft, choose the clie… #b489a833",
   "This {{what}} has no operations file. Every {{what2}} is rec… #851c3fc9"
@@ -2134,7 +2105,6 @@
   "A delivery note cannot be issued without: {{missing}}.",
   "A {{from}} delivery note is final and cannot be moved to {{to}}.",
   "A {{status}} delivery note cannot be edited.",
-  "An ISSUED delivery note is already with the driver; only {{P… #4a21f06f",
   "Cannot move delivery note {{from}} -> {{to}}. From {{from2}}… #192536c8",
   "Container selected has already been signed for. Say why it i… #c06427e6",
   "Container {{container_no}} has already been signed for. Say… #cda15ab9",
@@ -2149,7 +2119,6 @@
  ],
  "src/modules/operations/delivery_note/delivery_note.service.js": [
   "Cannot move a delivery note to \"{{target}}\".",
-  "Cargo cannot change on a {{status}} delivery note.",
   "Containers can only be selected on a note attached to a file.",
   "Containers need a file.",
   "Line {{i}} needs a description.",

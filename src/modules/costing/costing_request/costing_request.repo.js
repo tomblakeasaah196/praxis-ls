@@ -8,7 +8,7 @@
 "use strict";
 
 const { identityPrefix } = require("../../../shared/db/identity-schema");
-const { sentBackAtSql } = require("../costing/sent-back.sql");
+const { sentBackAtSql, sentBackWhySql } = require("../costing/sent-back.sql");
 
 /**
  * The containers the request asks for (15610, E2E-18), as Operations read
@@ -33,7 +33,7 @@ const COLUMNS = `cr.*,
   st.name_en AS service_name_en, st.name_fr AS service_name_fr,
   l.company_name, l.client_id,
   c.doc_number AS costing_doc_number, c.status AS costing_status,
-  ${sentBackAtSql("c")} AS costing_sent_back_at`;
+  ${sentBackAtSql("c")} AS costing_sent_back_at, ${sentBackWhySql("c")} AS costing_sent_back_why`;
 
 const FROM = `costing_request cr
   JOIN quote_request qr ON qr.quote_request_id = cr.quote_request_id
@@ -47,6 +47,7 @@ async function withNames(client, rows) {
   for (const r of rows) {
     for (const k of ["requested_by", "assigned_to", "priced_by"]) if (r[k]) ids.add(r[k]);
     for (const w of r.watcher_ids || []) ids.add(w);
+    if (r.costing_sent_back_why?.by) ids.add(r.costing_sent_back_why.by);
   }
   if (!ids.size) return rows;
   const id = await identityPrefix(client);
@@ -55,8 +56,10 @@ async function withNames(client, rows) {
     [[...ids]],
   );
   const name = new Map(users.map((u) => [u.user_id, u.full_name || u.email || null]));
-  return rows.map((r) => ({
+  return rows.map(({ costing_sent_back_why: why, ...r }) => ({
     ...r,
+    costing_sent_back_by_name: why?.by ? name.get(why.by) || null : null,
+    costing_sent_back_reason: why?.reason || null,
     requested_by_name: r.requested_by ? name.get(r.requested_by) || null : null,
     assigned_to_name: r.assigned_to ? name.get(r.assigned_to) || null : null,
     priced_by_name: r.priced_by ? name.get(r.priced_by) || null : null,

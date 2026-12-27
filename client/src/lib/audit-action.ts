@@ -235,7 +235,7 @@ const SPECIALS_FR: Record<string, string> = {
   "document_signature.scanned_new_ip": "Vérification d'un document signé depuis une nouvelle adresse",
   "document_vault.deleted_for_good": "Suppression définitive d'un document",
   "final_invoice.billed_at_real_cost": "Facturation de débours au coût réel",
-  "final_invoice.pricing_override": "Dérogation au tarif d'une facture",
+  "final_invoice.pricing_override": "Motif d'une facture différente de son devis",
   "goods_received.sent_to_warehouse": "Envoi d'une réception à l'entrepôt",
   "hr_contract.probation_ending": "Fin prochaine d'une période d'essai",
   "milestone.sla_breach_forecast": "Dépassement prévu du délai d'un jalon",

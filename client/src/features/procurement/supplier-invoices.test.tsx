@@ -19,7 +19,7 @@ import { ShellContext } from "@/app/layout/shell-context";
 import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
 import type { NavAccess } from "@/lib/nav-access";
 
-const h = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn(), submit: vi.fn(), post: vi.fn() }));
+const h = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn(), submit: vi.fn(), post: vi.fn(), reverse: vi.fn() }));
 vi.mock("@/lib/api-client", async () => (await import("@/test/screen-harness")).apiClientMock());
 vi.mock("@/app/auth/auth-context", async () => (await import("@/test/screen-harness")).authContextMock());
 vi.mock("@/lib/procurement-api", async (importOriginal) => ({
@@ -28,6 +28,7 @@ vi.mock("@/lib/procurement-api", async (importOriginal) => ({
   updateSupplierInvoice: h.update,
   submitSupplierInvoice: h.submit,
   postSupplierInvoice: h.post,
+  reverseSupplierInvoice: h.reverse,
 }));
 
 import { SupplierInvoicesPage } from "./supplier-invoices";
@@ -90,7 +91,7 @@ const show = (actions = ["view", "create", "edit", "approve"], routes: Record<st
 beforeEach(() => {
   searches.length = 0;
   h.create.mockReset().mockResolvedValue({ supplier_invoice_id: "new" });
-  for (const call of [h.update, h.submit, h.post]) call.mockReset().mockResolvedValue({});
+  for (const call of [h.update, h.submit, h.post, h.reverse]) call.mockReset().mockResolvedValue({});
 });
 
 describe("the list", () => {
@@ -135,6 +136,26 @@ describe("posting a bill", () => {
     await user.click(form.getByRole("button", { name: "Use 01/01/2027" }));
     await user.click(form.getByRole("button", { name: "Post" }));
     await waitFor(() => expect(h.post).toHaveBeenLastCalledWith("aaaaaaaa-1", { entry_date: "2027-01-01" }));
+  });
+});
+
+/** E2E-109: the reversal never asked its day, and was refused when today has no open month. */
+describe("reversing a bill", () => {
+  it("asks the day, and offers the first open one when today's month is not open", async () => {
+    const user = userEvent.setup();
+    h.reverse.mockRejectedValueOnce(new ApiError("NO_PERIOD", "The server's own words.", 422, { books: { day: todayISO(), reason: "NO_MONTH", first_open: "2027-01-01" } } as never));
+    show();
+    const row = (await screen.findAllByText("DEMO-SIN-2026-0002"))[0].closest("tr") as HTMLElement;
+    await user.click(within(row).getByRole("button", { name: "Reverse" }));
+    const form = within(await screen.findByRole("dialog"));
+    await user.type(form.getByRole("textbox", { name: /^Reason/ }), "Entered twice");
+    await user.click(form.getByRole("button", { name: "Reverse Invoice" }));
+    await waitFor(() => expect(h.reverse).toHaveBeenLastCalledWith("bbbbbbbb-2", { reason: "Entered twice", entry_date: todayISO() }));
+    expect(await form.findByText(/The first open month starts on 01\/01\/2027\./)).toBeInTheDocument();
+    expect(form.getByRole("button", { name: "Reverse Invoice" })).toBeDisabled();
+    await user.click(form.getByRole("button", { name: "Use 01/01/2027" }));
+    await user.click(form.getByRole("button", { name: "Reverse Invoice" }));
+    await waitFor(() => expect(h.reverse).toHaveBeenLastCalledWith("bbbbbbbb-2", { reason: "Entered twice", entry_date: "2027-01-01" }));
   });
 });
 
@@ -347,5 +368,41 @@ describe("entering a bill", () => {
     await waitFor(() => expect(h.create).toHaveBeenCalledTimes(1));
     expect(h.create.mock.calls[0][0]).toMatchObject({ dossier_id: undefined, lines: [{ unit_price: 12000, expense_account: "6051" }] });
     expect(h.create.mock.calls[0][0].lines).toHaveLength(1);
+  });
+
+  // E2E-109: with two companies the bill stayed on the first one chosen, whatever its file.
+  it("is for the company whose file it is on", async () => {
+    const user = userEvent.setup();
+    show(undefined, {
+      "/entities": [{ entity_id: "ent-1", legal_name: "Demo Freight SARL", code: "DEMO" }, { entity_id: "ent-2", legal_name: "Second Demo SARL", code: "TWO" }],
+      "/operations": [
+        { dossier_id: "file-1", ref: "DEMO-SFI-2026-0007", client_name: "Example Trading", entity_id: "ent-1" },
+        { dossier_id: "file-2", ref: "TWO-AFI-2026-0001", client_name: "Sample Imports", entity_id: "ent-2" },
+      ],
+    });
+    await user.click(await screen.findByRole("button", { name: "New Invoice" }));
+    const form = within(await screen.findByRole("dialog"));
+    const company = () => form.getByRole("combobox", { name: /^Entity/ });
+    await untilOffered(company(), "Second Demo SARL");
+    const file = async (typed: string, name: RegExp) => {
+      await user.type(form.getByRole("combobox", { name: /^Operations File/ }), typed);
+      await user.click(await screen.findByRole("option", { name }));
+    };
+    await file("SFI", /DEMO-SFI-2026-0007/);
+    await waitFor(() => expect(company()).toHaveTextContent("Demo Freight SARL"));
+    await user.click(form.getByRole("button", { name: "Change" }));
+    await file("AFI", /TWO-AFI-2026-0001/);
+    await waitFor(() => expect(company()).toHaveTextContent("Second Demo SARL"));
+  });
+
+  // E2E-109: "Showing class 6 only" stood under a charge booked on a class 4 account.
+  it("says class 6 only under an account of class 6, or none", async () => {
+    const user = userEvent.setup();
+    const form = await start(user);
+    expect(form.getByRole("button", { name: "Showing class 6 only: browse all" })).toBeInTheDocument();
+    await pick(user, form, 1, "port");
+    expect(await form.findByRole("button", { name: "Account" })).toHaveTextContent("4731 · Paid for clients");
+    expect(form.getByRole("button", { name: "Show class 6 only" })).toBeInTheDocument();
+    expect(form.queryByRole("button", { name: "Showing class 6 only: browse all" })).toBeNull();
   });
 });

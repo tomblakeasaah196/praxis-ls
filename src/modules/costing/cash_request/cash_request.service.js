@@ -166,6 +166,29 @@ async function assertLinesOnCosting(client, costingId, lines = []) {
   }
 }
 
+/** Every account these lines name can take an entry, said by line (rules.assertAccountUsable). */
+async function assertAccountsUsable(client, lines, { hasFile = false } = {}) {
+  const named = (lines || []).map((l, i) => ({ ...l, at: i + 1 })).filter((l) => l.settle_account);
+  if (!named.length) return;
+  const chart = new Map((await repo.chartAccounts(client, [...new Set(named.map((l) => l.settle_account))])).map((a) => [a.code, a]));
+  for (const l of named) {
+    rules.assertAccountUsable({
+      label: l.label || "Line", account: l.settle_account, found: chart.get(l.settle_account),
+      isDisbursement: l.is_disbursement === true, hasFile, lineNo: l.at,
+    });
+  }
+}
+
+/**
+ * The accounts a person named on their own request (E2E-120). One a source
+ * raised names its account itself, and may hold the general account of a party
+ * that has its own since: that one is read again when it is paid (`settles`).
+ */
+async function assertNamedAccounts(client, { kind, lines, dossierId }) {
+  if (!rules.MANUAL_KINDS.includes(kind || "MANUAL_OPS")) return;
+  await assertAccountsUsable(client, lines, { hasFile: Boolean(dossierId) });
+}
+
 async function replaceLines(client, id, rawLines, decimals) {
   // Q17 — the catalogue's floor, applied HERE because this is the one function
   // every writer of lines goes through (create, edit, import). Defaulting it at
@@ -186,6 +209,11 @@ async function replaceLines(client, id, rawLines, decimals) {
     if (!match && fields.costing_line_id) match = byCostingLine.get(fields.costing_line_id);
     if (match && !kept.has(match.cash_request_line_id)) {
       kept.add(match.cash_request_line_id);
+      // No screen shows the account, so none sends it back: a payload that says
+      // nothing of it does not take it away. Another charge brings its own.
+      if (l.settle_account === undefined && match.dictionary_item_id === fields.dictionary_item_id) {
+        fields.settle_account = match.settle_account || null;
+      }
       writes.push({ id: match.cash_request_line_id, fields });
     } else {
       writes.push({ id: null, fields: { cash_request_id: id, ...fields } });
@@ -546,6 +574,7 @@ async function createDraft(client, { dossierId = null, costingId = null, request
     });
     if (lines.length) {
       await assertLinesOnCosting(client, cr.costing_id, lines);
+      await assertNamedAccounts(client, { kind, lines, dossierId: cr.dossier_id });
       await checkProof(client, cr, await replaceLines(client, cr.cash_request_id, lines, decimals));
     }
     await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: ref(cr.cash_request_id), after: cr });
@@ -627,6 +656,14 @@ async function updateDraft(client, { id, lines = null, patch = {}, actor: _actor
       // From the lines AS WRITTEN — read back rather than trusting the payload,
       // so the stored total and the line set cannot diverge.
       Object.assign(fields, await moneyFields(client, await repo.listLines(client, id), money, decimals));
+    }
+    // Its lines as they stand now: a request that loses its file can no longer
+    // use an account that is followed file by file.
+    if (Array.isArray(lines) || fields.dossier_id !== undefined) {
+      await assertNamedAccounts(client, {
+        kind: cr.source_kind, lines: await repo.listLines(client, id),
+        dossierId: fields.dossier_id !== undefined ? fields.dossier_id : cr.dossier_id,
+      });
     }
     if (Object.keys(fields).length) await repo.update(client, id, fields);
     await client.query("COMMIT");
@@ -845,6 +882,10 @@ async function transition(client, { id, to, entityId = null, date = null, reason
   // money is paid is chosen at disbursement, with the paying account (TRX-32).
   if (to === "SUBMITTED" && !cr.disbursement_method && rules.MANUAL_KINDS.includes(cr.source_kind || "MANUAL_OPS")) {
     throw new AppError("METHOD_REQUIRED", "Pick how the money is to be disbursed (cash, bank, cheque or MoMo) before submitting", 422);
+  }
+  // A draft from before its accounts were checked, or an account closed since.
+  if (to === "SUBMITTED") {
+    await assertNamedAccounts(client, { kind: cr.source_kind, lines: await repo.listLines(client, id), dossierId: cr.dossier_id });
   }
   // 12771 — a rejection with no reason is a status with no explanation, which
   // is the one thing the requester actually needs. The legacy recorded who and
@@ -1907,6 +1948,8 @@ async function recordAfterTheFact(client, { statementLineId, settleAccount = nul
   );
   if (already) throw new AppError("ALREADY_REQUESTED", "A payment request already records this line", 409, { cash_request_id: already.cash_request_id });
 
+  const wording = label || line.description || "Bank charge";
+  if (settleAccount) await assertAccountsUsable(client, [{ label: wording, settle_account: settleAccount }]);
   const account = settleAccount || (await financeAccounts(client)).bank_charges || "631";
   await client.query("BEGIN");
   try {
@@ -1914,7 +1957,7 @@ async function recordAfterTheFact(client, { statementLineId, settleAccount = nul
       sourceKind: "BANK_CHARGE", sourceId: statementLineId, statementLineId,
       treasuryAccountId: line.treasury_account_id, entityId: line.entity_id,
       amount, paidOn: line.booking_date || line.value_date, settleAccount: account,
-      label: label || line.description || "Bank charge",
+      label: wording,
       costCenter: "Bank", justification: "Recorded from the statement of " + line.account_label,
       beneficiary: line.counterparty || line.account_label,
       currency: line.account_currency || line.currency || "XAF", actor,

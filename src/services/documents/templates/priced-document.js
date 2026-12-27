@@ -103,7 +103,7 @@ function priceTable(p, cfg) {
   ], p.rows.map((r) => ({
     label: r.label,
     qty: has(r.qty) ? s.typedFigure(r.qty, 4, cfg) : "",
-    unit: has(r.unit) ? s.unitFigure(r.unit, cfg) : "",
+    unit: has(r.unit) ? s.unitFigure(r.unit, cfg, p.ccy) : "",
     vat: has(r.vat) ? k.figure(r.vat, p.ccy, cfg) : "",
     amount: k.figure(amountOf(r), p.ccy, cfg),
   })));

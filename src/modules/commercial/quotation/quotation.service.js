@@ -684,7 +684,7 @@ async function convertToInvoice(client, quotation, actor = {}) {
   // The core, not `createDraft`: that one ends the transaction it is called in,
   // which left an invoice behind when anything after it failed.
   const inv = await finalInvoice.createDraftCore(client, {
-    entityId: quotation.entity_id, clientId: quotation.client_id, dossierId: quotation.dossier_id, quotationId: quotation.quotation_id, lines: econLines, actor,
+    entityId: quotation.entity_id, clientId: quotation.client_id, dossierId: quotation.dossier_id, quotationId: quotation.quotation_id, lines: econLines, asAccepted: true, actor,
   });
   // G2: and in the order the client accepted them.
   if (quotation.family_order) {

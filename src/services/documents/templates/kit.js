@@ -41,11 +41,11 @@ const esc = (s) => String(s === null || s === undefined ? "" : s).replace(/[&<>"
 /**
  * Money, as it prints.
  *
- * A whole amount keeps no decimals — "1 000 000 XAF", which is how a
- * Cameroonian document is written and why `minimumFractionDigits` is not
- * simply `dec`. A fractional one keeps the currency's FULL precision: with a
- * minimum of 0 and a maximum of 2, a VAT total of 312812.5 printed as
- * "312 812,5 XAF" — one decimal, on a signed document, which reads as a
+ * A currency with cents shows them on every amount: "1 000.00" above "192.50"
+ * (E2E-120), never "1 000" beside it. A whole amount of francs stays whole,
+ * "1 000 000 XAF", which is how a Cameroonian document is written. A fractional
+ * one keeps the currency's FULL precision: with a minimum of 0 and a maximum of
+ * 2, a VAT total of 312812.5 printed as "312 812,5 XAF", which reads as a
  * truncation and is the kind of thing a client queries.
  */
 /**
@@ -74,13 +74,11 @@ function grouped(v, min, dec, cfg) {
   const out = v.toLocaleString("fr-FR", { minimumFractionDigits: min, maximumFractionDigits: dec });
   return cfg && cfg.language === "en" ? out.replace(",", ".") : out;
 }
+/** The decimals an amount never prints without: none for whole francs, whatever a company's own table gives them. */
+const leastDecimals = (v, ccy, dec) => (Number.isInteger(v) && isoDecimals(ccy) === 0 ? 0 : dec);
 const money = (n, ccy = "XAF", cfg = {}) => {
   const cur = (cfg && cfg.currencies && cfg.currencies[ccy]) || null;
-  const unit = (cur && cur.symbol) || ccy;
-  const dec = decimalsOf(ccy, cfg);
-  const v = Number(n || 0);
-  const min = Number.isInteger(v) ? 0 : dec;
-  return `${grouped(v, min, dec, cfg)} ${unit}`;
+  return `${figure(n, ccy, cfg)} ${(cur && cur.symbol) || ccy}`;
 };
 /**
  * A figure in a document's currency WITHOUT the currency — for the lines and
@@ -91,8 +89,7 @@ const money = (n, ccy = "XAF", cfg = {}) => {
 const figure = (n, ccy = "XAF", cfg = {}) => {
   const dec = decimalsOf(ccy, cfg);
   const v = Number(n || 0);
-  const min = Number.isInteger(v) ? 0 : dec;
-  return grouped(v, min, dec, cfg);
+  return grouped(v, leastDecimals(v, ccy, dec), dec, cfg);
 };
 /**
  * A date as it is printed on an OHADA commercial document: dd/mm/yyyy.
