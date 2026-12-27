@@ -50,8 +50,10 @@ export type DocView = {
   title: { fr?: string; en?: string };
   number: string | null;
   status: string | null;
-  /** A payslip of a payroll nobody validated yet: marked, and never sent. */
+  /** Not issued yet: a payslip of a payroll nobody validated, a paper with no number. */
   draft?: boolean;
+  /** Why it may not be emailed as it stands, in the server's own sentence. */
+  unsendable?: string | null;
   language: string;
   /** A contract prints in the language it was drafted in, whatever is picked. */
   language_fixed: boolean;

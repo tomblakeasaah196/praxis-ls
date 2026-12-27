@@ -24,8 +24,9 @@
  * one who refused it, their reason is the reason, and Correct the Order is the
  * next step. The order itself is opened by SAVING that form, not before: it is
  * then a draft again under the same number, to be approved and signed again, and
- * whoever closes the form has changed nothing. Once the client has signed there
- * is neither.
+ * whoever closes the form has changed nothing. Once the client has signed, that
+ * save makes its next version: same number, signed again by both, and the one
+ * they signed is kept.
  *
  * ── THREE SIGNATURES ────────────────────────────────────────────────────────
  *
@@ -77,7 +78,7 @@ export function OrderActions({
   /** Drawn beside the document itself, which needs no button to open or print it. */
   beside?: boolean;
   order: api.TransitOrder;
-  /** Opens its form. `unlock` is why an approved order is corrected: saving the form opens it again. */
+  /** Opens its form. `unlock` is why an approved or signed order is corrected: saving the form opens it again. */
   onEdit: (unlock?: string) => void;
   onChanged: () => void;
 }) {
@@ -123,8 +124,9 @@ export function OrderActions({
   const signedByClient = status === "SIGNED" || status === "LODGED";
   const entityRef = `transit_order:${id}`;
   const refusal = order.client_refusal;
-  // Locked once approved, until the client has signed: then it stays as it is.
   const mayUnlock = can("edit") && !over && (status === "ISSUED" || approved);
+  // Signed by the client, it opens as its next version, for whoever may take a signature out of force.
+  const mayCorrect = status === "SIGNED" && !over && can("edit") && can("approve");
   const maySend = can("create") && numbered && !unsigned;
 
   /** One act of the reader's; whatever comes of it, the page is read again. */
@@ -206,7 +208,7 @@ export function OrderActions({
           </Button>
         </Tooltip>
       ) : null}
-      {mayUnlock && !refusal ? (
+      {(mayUnlock && !refusal) || mayCorrect ? (
         <Tooltip content={tr("Request Unlock")}>
           <Button size="icon" variant="outline" className="h-9 w-9" aria-label={tr("Request Unlock")} onClick={() => setOpen("unlock")}>
             <UnlockIcon />
@@ -263,7 +265,7 @@ export function OrderActions({
       {open === "unlock" ? (
         <AskDialog
           title={tr("Unlock This Transit Order")}
-          body={`${tr("Nothing changes until you save your correction.")} ${correctionEffect(out)}`}
+          body={`${tr("Nothing changes until you save your correction.")} ${correctionEffect(order)}`}
           label={tr("Reason")}
           placeholder={tr("e.g. The declared value is wrong")}
           confirmLabel={tr("Unlock and Edit")}

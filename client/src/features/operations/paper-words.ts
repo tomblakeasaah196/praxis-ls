@@ -7,7 +7,7 @@
  */
 import type { Tone } from "@/components/ui/pill";
 import { localName, tr, tv } from "@/lib/i18n";
-import type { PaperKind } from "@/lib/operations-api";
+import type { PaperKind, TransitOrder } from "@/lib/operations-api";
 
 /**
  * ISSUED is `warn` on both: the paper is out and somebody else has still to
@@ -114,11 +114,16 @@ const WORD: Record<PaperKind, Record<string, string>> = {
 export const paperWord = (kind: PaperKind, key: keyof (typeof WORD)["TRANSIT_ORDER"]): string => tr(WORD[kind][key]);
 
 /**
- * What correcting an approved transit order does to it, said before it is done:
- * in the window that asks why, and over the form. `out`: the client has it.
+ * What correcting a locked transit order does to it, said before it is done: in
+ * the window that asks why, and over the form. Signed by the client it becomes
+ * its next version; before that, what matters is whether they have it.
  */
-export const correctionEffect = (out: boolean): string =>
-  out
+export const correctionEffect = (order: Pick<TransitOrder, "status" | "paper" | "sent_at" | "out_for_signature" | "client_refusal">): string =>
+  order.status === "SIGNED"
+    ? tv("The client has signed this order. It goes back to draft as version {{n}}, with the same number: it is approved and sent again, and both sides sign it again. The version they signed is kept.", {
+        n: String((order.paper?.version || 1) + 1),
+      })
+    : order.sent_at || order.out_for_signature || order.client_refusal
     ? tr("The order keeps its number, but the client's link stops working and our signature is removed: it is approved, signed and sent again.")
     : tr("The order keeps its number, but our signature is removed: it is approved and signed again.");
 

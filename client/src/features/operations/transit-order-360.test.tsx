@@ -157,6 +157,12 @@ describe("Transit order 360 · the page", () => {
     ).toBeInTheDocument();
   });
 
+  it("says which version it is once a signed one was corrected", async () => {
+    const paper = { version: 2, signed: false, asked: false, locked: false, earlier: [] };
+    renderPage(undefined, { [`/transit-orders/${ID}`]: { ...ORDER, paper } });
+    expect(await screen.findByText(/^Version 2 · /)).toBeInTheDocument();
+  });
+
   it("opens the tab the URL asks for, not the first one", async () => {
     renderPage(`/operations/transit-orders/${ID}?tab=cargo`);
 

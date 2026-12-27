@@ -113,6 +113,15 @@ module.exports = {
   withdrawApproval: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.withdrawApproval(c, { id: req.params.id, actor: actor(req) })) })),
 
+  /** Correct a signed order: its next version, saved with what is corrected on it. */
+  correct: asyncHandler(async (req, res) => {
+    const b = req.body;
+    const data = await req.tenantDb((c) => service.correct(c, {
+      id: req.params.id, reason: b.reason, patch: patchOf(b), lines: b.lines ?? null, actor: actor(req),
+    }));
+    res.json({ data });
+  }),
+
   unlock: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.unlock(c, { id: req.params.id, reason: req.body.reason, actor: actor(req) })) })),
 

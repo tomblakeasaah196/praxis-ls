@@ -62,10 +62,17 @@ const statusWords = (status) => STATUS_WORDS[String(status || "").toUpperCase()]
 /** What a locked order says to somebody who tries to change it, or to open it again. */
 const LOCKED = {
   approved: "This transit order is approved, so it is locked. Unlock it first, and say why.",
-  signed: "The client has signed this transit order, so it can no longer be changed.",
+  signed: "The client has signed this transit order, so it is locked. Unlock it to correct it as a new version.",
   open: "This transit order is not locked: it can be changed as it is.",
   meanwhile: "Somebody else opened this transit order in the meantime, so your correction is not saved. Reload the page to see it as it is now, then make your correction.",
   numbered: "This transit order has its number, so its file and its company no longer change. For another file, cancel this order and write a new one.",
+};
+/** Why an order in each of these states is not corrected as a new version. */
+const NOT_CORRECTED = {
+  DRAFT: LOCKED.meanwhile,
+  ISSUED: "The client has not signed this transit order yet. Unlock it: it needs no new version.",
+  LODGED: "Its declaration is lodged with customs, so this transit order can no longer be corrected.",
+  CANCELLED: "This transit order was cancelled. Prepare a new one.",
 };
 
 const INSURANCE_TYPES = ["CLIENT", "COMPANY"];
@@ -333,6 +340,7 @@ module.exports = {
   STATUS_WORDS,
   statusWords,
   LOCKED,
+  NOT_CORRECTED,
   INSURANCE_TYPES,
   SURVEYOR_PARTIES,
   DIRECTIONS,

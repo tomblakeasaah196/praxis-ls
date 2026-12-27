@@ -63,6 +63,7 @@ const rules = require("./transit_order.rules");
 const prefillShared = require("../_shared/dossier-prefill");
 const customsRegimes = require("../_shared/customs-regimes");
 const { paperApproval } = require("../_shared/paper-approval");
+const { paperCorrection } = require("../_shared/paper-correct");
 const { paperSignature } = require("../_shared/paper-signature");
 const numbering = require("../../../services/documents/numbering.service");
 const documents = require("../../../services/documents/document.service");
@@ -130,6 +131,43 @@ const approval = paperApproval({
     open: rules.LOCKED.open,
   },
 });
+
+/**
+ * An order the client has signed is corrected as its next version (owner
+ * decision, 26/12/2026: "if it has already been signed by client NO EDIT, until
+ * we request unlock and probably a new version"). It keeps its number, both
+ * sides sign again, and what was signed stays as it was, shown as replaced.
+ * Before the client has signed there is no version to end: `unlock` opens it.
+ */
+const nextVersion = paperCorrection({
+  prefix: "transit_order",
+  name: "transit order",
+  moduleKey: events.MODULE,
+  from: ["SIGNED"],
+  refused: rules.NOT_CORRECTED,
+  again: { signature_vault_id: null, signature_request_id: null, signed_by_name: null, signed_at: null },
+  signedOn: (row) => row.signature_vault_id,
+  lock: (client, id) => repo.lockTO(client, id),
+  update: (client, id, fields) => repo.update(client, id, fields),
+  read: (client, id) => repo.getFull(client, id),
+  fileOpen: (client, dossierId) => approval.assertFileOpen(client, dossierId),
+});
+
+/**
+ * Correct a signed order. Who opened it, and why, stands on the draft like any
+ * other unlocking. Opened and corrected in one move, as `update` does: a
+ * correction that is refused leaves the signed order as it was.
+ */
+async function correct(client, { id, reason, patch = {}, lines = null, actor = {} }) {
+  await atomically(client, async () => {
+    await nextVersion(client, { id, reason, actor });
+    await repo.update(client, id, {
+      unlocked_at: new Date(), unlock_reason: String(reason).trim(), unlocked_by: await resolveActorId(client, actor.user_id),
+    });
+    if (lines || Object.keys(patch).length) await update(client, { id, patch, lines, actor });
+  });
+  return get(client, id);
+}
 
 /* ── declared-value FX ────────────────────────────────────────────────────── */
 
@@ -745,7 +783,7 @@ async function transition(client, { id, to, actor = {}, ...rest }) {
 
 module.exports = {
   create, update, updateDocs, issue, sign, signedOnline, clientRefused, clientSigned, lodge, cancel, transition, signature,
-  unlock: approval.unlock,
+  unlock: approval.unlock, correct,
   submitForApproval: approval.submit, withdrawApproval: approval.withdraw, withdrawApprovalsOnFile: approval.withdrawOnFile,
   get, list, listPaged, summary, docTypes, currencies: currenciesForOrder, prefill,
   /* Exported for the unit tests: the rate an order is stamped with. */

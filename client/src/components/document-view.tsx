@@ -71,7 +71,7 @@ const OWN_ACTIONS: Record<string, React.LazyExoticComponent<React.ComponentType<
   TRANSIT_ORDER: React.lazy(withChunkReload(() => import("@/features/operations/transit-order-on-document"))),
 };
 
-/** What a draft of each kind still waits for. One with no entry only says it is a draft. */
+/** What a draft of each kind still waits for. One with no entry says the server's reason, if it gave one. */
 const DRAFT_WAITS: Record<string, string> = {
   PAYSLIP: "It can be sent once its payroll is validated.",
   FINAL_INVOICE: "It gets its number, and can be sent, once it is approved and posted.",
@@ -322,7 +322,7 @@ export function DocumentPage() {
   const mail = useCan("MOD-72");
   const contracts = useCan("MOD-12");
   const isContract = docType === "EMPLOYMENT_CONTRACT";
-  const canSend = !isContract && !!info && !info.draft && SENDABLE.has(docType) && mail("create") && owning("edit");
+  const canSend = !isContract && !!info && !info.draft && !info.unsendable && SENDABLE.has(docType) && mail("create") && owning("edit");
   const canSign = isContract && contracts("edit") && !!info?.signing && info.signing.blocked !== "SIGNED";
 
   const fr = currentLocale().startsWith("fr");
@@ -482,9 +482,9 @@ export function DocumentPage() {
                 )}
               </div>
             )}
-            {info?.draft && !OwnActions && (
-              <Callout tone="info" title={tr("Draft")}>
-                {docType in DRAFT_WAITS && tr(DRAFT_WAITS[docType])}
+            {(info?.draft || info?.unsendable) && !OwnActions && (
+              <Callout tone="info" title={info.draft ? tr("Draft") : tr("Cannot Be Sent")}>
+                {info.draft && docType in DRAFT_WAITS ? tr(DRAFT_WAITS[docType]) : info.unsendable && tr(info.unsendable)}
               </Callout>
             )}
             {canSend && (

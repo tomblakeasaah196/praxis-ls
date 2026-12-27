@@ -205,8 +205,26 @@ describe("a transit order that is approved is locked", () => {
     expect(h.calls).toEqual([]);
   });
 
-  it("offers neither the pencil nor the padlock once the client has signed", () => {
-    for (const status of ["SIGNED", "LODGED", "CANCELLED"] as const) {
+  it("opens as its next version once the client has signed, for whoever may take a signature out of force", async () => {
+    const user = userEvent.setup();
+    const edit = vi.fn();
+    const SIGNED = { status: "SIGNED", allowed_transitions: ["LODGED", "CANCELLED"], paper: { signed: true, asked: false, locked: true, version: 1, earlier: [] } } as const;
+    const changed = order(SIGNED as never, MANAGER, {}, edit);
+    expect(offered()).not.toContain("Edit");
+    await user.click(screen.getByRole("button", { name: "Request Unlock" }));
+    const box = await screen.findByRole("dialog", { name: "Unlock This Transit Order" });
+    expect(box).toHaveTextContent("back to draft as version 2, with the same number");
+    await user.type(within(box).getByRole("textbox", { name: /Reason/ }), "The port was wrong");
+    await user.click(within(box).getByRole("button", { name: "Unlock and Edit" }));
+    await waitFor(() => expect(edit).toHaveBeenCalledWith("The port was wrong"));
+    expect(changed).not.toHaveBeenCalled();
+    expect(h.calls).toEqual([]);
+  });
+
+  it("offers no padlock on a signed order to whoever may not approve, nor on one that is over", () => {
+    order({ status: "SIGNED", allowed_transitions: ["LODGED"] }, OPERATIONS);
+    order({ status: "SIGNED", allowed_transitions: [], file_closed: true }, MANAGER);
+    for (const status of ["LODGED", "CANCELLED"] as const) {
       order({ status, allowed_transitions: [] }, MANAGER);
     }
     expect(offered()).not.toContain("Edit");

@@ -216,6 +216,56 @@ d("a transit order is approved, numbered and signed in one move", () => {
     expect(new Date(signed.signed_at).toISOString().slice(0, 10)).toBe(threeDaysAgo);
   });
 
+  /** Owner, 26/12/2026: once the client has signed, no edit, "until we request unlock and probably a new version". */
+  test("signed by the client on paper, it is corrected as version 2, and version 1 keeps their scan", async () => {
+    const order = await draft();
+    const id = order.transit_order_id;
+    await orders.submitForApproval(c, { id, actor: person.ops });
+    await approve(order, PASSWORD);
+    const { ref: number } = await orders.get(c, id);
+    const reason = "The port of loading was wrong";
+    await expect(orders.correct(c, { id, reason, actor: person.boss })).rejects.toMatchObject({ code: "BAD_STATE" });
+    const { doc_id: scan } = await one(
+      `INSERT INTO document_vault (entity_ref, doc_type, storage_path, content_hash, status)
+       VALUES ($1, 'TRANSIT_ORDER_SIGNED', $2, 'scan', 'VERIFIED') RETURNING doc_id`,
+      [ref(order), `documents/scan-${tag}.pdf`],
+    );
+    await orders.sign(c, { id, signatureVaultId: scan, signedByName: "Awa Test", actor: person.ops });
+
+    // Locked for everybody, and the unlocking of an unsigned order does not open it.
+    await expect(orders.update(c, { id, patch: { declared_value: 900 }, actor: person.boss })).rejects.toMatchObject({ code: "LOCKED" });
+    await expect(orders.unlock(c, { id, reason, actor: person.boss })).rejects.toMatchObject({ code: "PAPER_SIGNED" });
+    // Nor does saving the form with a reason, which only asks for `edit`.
+    await expect(orders.update(c, { id, patch: { declared_value: 900 }, unlockReason: reason, actor: person.boss })).rejects.toMatchObject({ code: "PAPER_SIGNED" });
+    await expect(orders.correct(c, { id, reason: "  ", actor: person.boss })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+
+    // One move: a correction that is refused leaves the signed order as it was, both signatures on it.
+    const lines = [{ label: "Pump parts", packages: 3, value_amount: 900 }];
+    await expect(orders.correct(c, { id, reason, patch: { dossier_id: await file() }, lines, actor: person.boss })).rejects.toMatchObject({ code: "LOCKED" });
+    const kept = await orders.get(c, id);
+    expect(kept).toMatchObject({ status: "SIGNED", ref: number, signature_vault_id: scan, signed_by_name: "Awa Test", our_signature: { name: `Boss ${tag}` }, paper: { version: 1, earlier: [] } });
+    expect(Number(kept.declared_value)).toBe(1000);
+
+    const second = await orders.correct(c, { id, reason, patch: { declared_value: 900 }, lines, actor: person.boss });
+    expect(Number(second.declared_value)).toBe(900);
+    // Saved from a page that was open before that: said, and not written over it.
+    await expect(orders.correct(c, { id, reason, patch: { declared_value: 800 }, actor: person.boss })).rejects.toMatchObject({ message: expect.stringMatching(/^Somebody else opened/) });
+    expect(second).toMatchObject({
+      status: "DRAFT", ref: number, approval_state: null, our_signature: null, client_signature: null,
+      signature_vault_id: null, signed_at: null, signed_by_name: null, unlock_reason: reason, unlocked_by_name: `Boss ${tag}`,
+      paper: { version: 2, signed: false, locked: false },
+    });
+    expect(second.paper.earlier).toEqual([expect.objectContaining({ version_no: 1, reason, replaced_by_name: `Boss ${tag}`, doc_id: scan })]);
+
+    // Then approved and signed again like any other, under the same number.
+    await orders.submitForApproval(c, { id, actor: person.ops });
+    await approve(order, PASSWORD);
+    expect(await orders.get(c, id)).toMatchObject({ status: "ISSUED", ref: number, our_signature: { name: `Boss ${tag}` }, paper: { version: 2 } });
+    const story = await paperHistory(c, { prefix: "transit_order", id });
+    expect(story.map((h) => h.what).slice(4, 7)).toEqual(["CHANGED", "NEW_VERSION", "CLIENT_SIGNED"]);
+    expect(story[5]).toMatchObject({ by: `Boss ${tag}`, note: reason });
+  });
+
   /** Owner, 26/12/2026: "We have 1 transit order per file". */
   test("a file has one order, whoever saves first, until it is cancelled", async () => {
     const mine = await file();

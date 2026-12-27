@@ -55,8 +55,8 @@ const FORM: Record<string, RouteFixture> = {
   },
 };
 
-function show(ui: React.ReactElement, routes: Record<string, RouteFixture>) {
-  const actions = { "MOD-30": ["read", "create", "edit"] };
+function show(ui: React.ReactElement, routes: Record<string, RouteFixture>, more: string[] = []) {
+  const actions = { "MOD-30": ["read", "create", "edit", ...more] };
   const access = { modules: ["MOD-30"], groups: [], byGroup: {}, isCeo: false, version: "v", actions } as unknown as NavAccess;
   return renderScreen(
     <ShellContext.Provider value={{ access, ready: true, resolved: true, prefs: EMPTY_SHELL_PREFS, setPrefs: () => {}, grantNotice: null, dismissGrantNotice: () => {} }}>
@@ -65,8 +65,8 @@ function show(ui: React.ReactElement, routes: Record<string, RouteFixture>) {
     { routes: { ...FORM, ...routes } },
   );
 }
-const open = (over: Partial<TransitOrder> = {}, routes: Record<string, RouteFixture> = {}) =>
-  show(<TransitOrderOnDocument id="to-1" onChanged={() => {}} />, { "/transit-orders/to-1": { ...ORDER, ...over }, ...routes });
+const open = (over: Partial<TransitOrder> = {}, routes: Record<string, RouteFixture> = {}, more: string[] = []) =>
+  show(<TransitOrderOnDocument id="to-1" onChanged={() => {}} />, { "/transit-orders/to-1": { ...ORDER, ...over }, ...routes }, more);
 
 beforeEach(() => {
   h.calls.length = 0;
@@ -117,15 +117,47 @@ describe("correcting an approved order", () => {
     await waitFor(() => expect(h.calls[0]).toMatchObject({ method: "PATCH", body: { unlock_reason: "Wrong port" } }));
   });
 
+  it("signed by the client, it becomes its next version when it is saved, not before", async () => {
+    const user = userEvent.setup();
+    open({ status: "SIGNED", allowed_transitions: ["LODGED"], paper: { signed: true, asked: false, locked: true, version: 1, earlier: [] } } as never, {}, ["approve"]);
+    const form = await unlock(user);
+    expect(form).toHaveTextContent("back to draft as version 2, with the same number");
+    expect(h.calls).toEqual([]);
+    await user.click(within(form).getByRole("button", { name: "Save Changes" }));
+    await waitFor(() => expect(h.calls).toHaveLength(1));
+    // Its own address: it takes the client's signature out of force, and asks for another grant than an edit.
+    expect(h.calls[0]).toMatchObject({ path: "/transit-orders/to-1/correct", method: "POST", body: { reason: "The value is wrong", declared_value: 1000 } });
+    expect(h.calls[0].body).not.toHaveProperty("dossier_id");
+    expect(h.calls[0].body).not.toHaveProperty("unlock_reason");
+  });
+
+  it("opens with every other paper under its own name, and sends them all back", async () => {
+    const user = userEvent.setup();
+    const papers = [{ code: "INVOICE" }, { code: "OTHER", note: "Fumigation certificate" }, { code: "OTHER", note: "Certificate of analysis" }];
+    open(
+      { status: "SIGNED", allowed_transitions: ["LODGED"], submitted_docs: papers, paper: { signed: true, asked: false, locked: true, version: 1, earlier: [] } } as never,
+      { "/transit-orders/document-types": [{ code: "INVOICE", label_en: "Invoice", label_fr: "Facture" }, { code: "OTHER", label_en: "Other", label_fr: "Autres" }] },
+      ["approve"],
+    );
+    const form = await unlock(user);
+    expect(within(form).getByRole("textbox", { name: /Name of the Other Document 1/ })).toHaveValue("Fumigation certificate");
+    expect(within(form).getByRole("textbox", { name: /Name of the Other Document 2/ })).toHaveValue("Certificate of analysis");
+    await user.click(within(form).getByRole("button", { name: "Add Another Document" }));
+    await user.type(within(form).getByRole("textbox", { name: /Name of the Other Document 3/ }), "Packing photos");
+    await user.click(within(form).getByRole("button", { name: "Save Changes" }));
+    await waitFor(() => expect(h.calls).toHaveLength(1));
+    expect(h.calls[0]).toMatchObject({ path: "/transit-orders/to-1/correct", body: { submitted_docs: [...papers, { code: "OTHER", note: "Packing photos" }] } });
+  });
+
   it("keeps what was typed when the server refuses", async () => {
     const user = userEvent.setup();
-    h.refuse = new ApiError("LOCKED", "The client has signed this transit order, so it can no longer be changed.", 422);
+    h.refuse = new ApiError("LOCKED", "The client has signed this transit order, so it is locked. Unlock it to correct it as a new version.", 422);
     open();
     const form = await unlock(user);
     const words = within(form).getByRole("textbox", { name: /Special Instructions/ });
     await user.type(words, "Handle with care");
     await user.click(within(form).getByRole("button", { name: "Save Changes" }));
-    expect(await within(form).findByText(/can no longer be changed/)).toBeInTheDocument();
+    expect(await within(form).findByText(/so it is locked/)).toBeInTheDocument();
     expect(words).toHaveValue("Handle with care");
   });
 });

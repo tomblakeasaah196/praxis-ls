@@ -114,6 +114,14 @@ const schemas = {
     unlock_reason: filePaper.unlock.shape.reason.optional(),
   }).superRefine(oneRegime),
 
+  // A signed order is corrected through its own address, not by the PATCH: it
+  // takes the client's signature out of force, and asks for another grant.
+  correct: z.object({
+    ...headFields,
+    lines: z.array(line).optional().nullable(),
+    reason: filePaper.unlock.shape.reason,
+  }).superRefine(oneRegime),
+
   // The old PATCH body. Kept so existing callers and the AI action keep working.
   updateDocs: z.object({ submitted_docs: z.array(submittedDoc) }),
 
@@ -189,6 +197,7 @@ module.exports = {
   transition: mw("transition"),
   approval: mw("approval"),
   unlock: mw("unlock"),
+  correct: mw("correct"),
   send: mw("send"),
   schemas,
 };

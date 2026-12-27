@@ -772,6 +772,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PAPER_IS_DRAFT` | 409 | — |
 | `PAPER_NOT_APPROVED` | 422 | — |
 | `PAPER_NOT_AWAITING` | 409 | — |
+| `PAPER_NOT_ISSUED` | 422 | — |
 | `PAPER_NOT_LOCKED` | 422 | — |
 | `PAPER_NOT_SIGNED_BY_US` | 422 | — |
 | `PAPER_OUT_FOR_SIGNATURE` | — | — |
@@ -888,6 +889,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `QUOTATION_NOT_ACCEPTED` | 409 | — |
 | `QUOTATION_NOT_APPROVED` | 422 | — |
 | `QUOTATION_NOT_AWAITING` | 409 | — |
+| `QUOTATION_NOT_ISSUED` | — | — |
 | `QUOTATION_NO_CLIENT` | — | — |
 | `QUOTATION_NO_LINES` | 422 | — |
 | `QUOTATION_PARTY_MISMATCH` | 422 | — |

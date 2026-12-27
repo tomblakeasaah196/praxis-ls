@@ -16,6 +16,7 @@ const { computeTotals: invoiceTotals } = require("../../../services/accounting/i
 const settings = require("../../security/setting/setting.service");
 const registry = require("../../../services/documents/templates/registry");
 const documentFacts = require("../../../services/documents/templates/document-facts");
+const sendable = require("./template.sendable");
 const { sampleIn } = require("../../../services/documents/templates/sample-language");
 const kit = require("../../../services/documents/templates/kit");
 const pdf = require("../../../services/pdf.service");
@@ -2403,21 +2404,6 @@ async function coverLetter(client, { docType, title, lang, data, entity }) {
   };
 }
 
-/**
- * What can still change, or be refused, is not sent: a payslip whose payroll is
- * not validated (PAY-42), an invoice or a credit note not posted yet, which has
- * no number (E2E-92).
- */
-const UNSENT_WHILE_DRAFT = {
-  PAYSLIP: ["PAYSLIP_NOT_ISSUED", "This payslip is a draft until its payroll is validated. It cannot be sent yet."],
-  FINAL_INVOICE: ["INVOICE_NOT_ISSUED", "This invoice is a draft until it is approved and posted. It cannot be sent yet."],
-  CREDIT_NOTE: ["CREDIT_NOTE_NOT_ISSUED", "This credit note is a draft until it is posted. It cannot be sent yet."],
-};
-function assertSendable(docType, rec) {
-  const unsent = UNSENT_WHILE_DRAFT[docType];
-  if (unsent && rec && rec.data && rec.data.draft) throw new AppError(unsent[0], unsent[1], 422);
-}
-
 /** Send a document to a recipient: render it, attach the PDF (falling back to
  *  inline HTML if the render fails), then vault a PDF copy (best-effort) and
  *  audit. `to` is resolved from the record where possible (e.g. a proposal's
@@ -2425,7 +2411,7 @@ function assertSendable(docType, rec) {
 async function send(client, { docType, entityId, recordId, to, subject, actor = {}, origin = null, language = null }) {
   const tpl = registry.get(docType);
   if (!tpl) throw new AppError("UNKNOWN_DOC", `No template '${docType}'`, 404);
-  if (UNSENT_WHILE_DRAFT[docType] && recordId) assertSendable(docType, await loadRecord(client, docType, recordId));
+  if (recordId) await sendable.assertSendable(client, { docType, recordId, rec: await loadRecord(client, docType, recordId) });
   const recipient = to || (await resolveRecipient(client, docType, recordId));
   if (!recipient) throw new AppError("NO_RECIPIENT", "recipient email 'to' is required", 422);
   const shown = await preview(client, { docType, entityId, recordId, origin, language });
@@ -2514,7 +2500,7 @@ async function composePrefill(client, { docType, recordId, entityId = null, acto
 
   const rec = await loadRecord(client, docType, recordId);
   if (!rec) throw new AppError("NOT_FOUND", `No ${docType} ${recordId}`, 404);
-  assertSendable(docType, rec);
+  await sendable.assertSendable(client, { docType, recordId, rec });
   const data = rec.data;
   const ent = rec.entity_id || entityId;
   const { cfg, entity } = await resolveCfg(client, docType, ent, null, { language, recordLanguage: recordLanguageFor(docType, data), readerLanguage: readerLanguageFor(docType, data), sheetLanguage: sheetLanguageFor(docType, data) });

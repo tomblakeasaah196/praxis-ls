@@ -360,7 +360,7 @@ export const getTransitOrder = (id: string, lang = langParam()) =>
 export type PaperEvent = {
   what:
     | "CREATED" | "CHANGED" | "ASKED_APPROVAL" | "WITHDRAWN" | "APPROVED" | "NOT_APPROVED" | "NUMBERED" | "SIGNED_BY_US"
-    | "UNLOCKED" | "SENT" | "NOT_SENT" | "CLIENT_REFUSED" | "CLIENT_SIGNED" | "DECLARED" | "CANCELLED";
+    | "UNLOCKED" | "NEW_VERSION" | "SENT" | "NOT_SENT" | "CLIENT_REFUSED" | "CLIENT_SIGNED" | "DECLARED" | "CANCELLED";
   by: string | null;
   at: string;
   /** The reason, the number, the address: whatever that act says with it. */
@@ -446,6 +446,10 @@ export const submitTransitOrder = (id: string) =>
   tenant<TransitOrder>(`/transit-orders/${id}/submit-for-approval`, { method: "POST", body: {} });
 export const withdrawTransitOrder = (id: string) =>
   tenant<TransitOrder>(`/transit-orders/${id}/withdraw-approval`, { method: "POST", body: {} });
+
+/** The client has signed it. Saving its correction makes it the next version: a draft again, with its number. */
+export const correctTransitOrder = (id: string, body: TransitOrderInput & { reason: string }) =>
+  tenant<TransitOrder>(`/transit-orders/${id}/correct`, { method: "POST", body });
 export const transitOrderSendDefaults = (id: string) =>
   tenant<PaperSendDefaults>(`/transit-orders/${id}/send-defaults`);
 export const sendTransitOrder = (id: string, body: FilePaperSendInput) =>
