@@ -560,11 +560,12 @@ async function vaultDoc(client, docId) {
 async function billingInvoices(client, clientId) {
   const { rows } = await client.query(
     `SELECT i.invoice_id, i.doc_number, i.status, i.currency, i.total_ttc, i.payment_due_on,
-            ${invoiceDateSql("i")} AS issued_on, i.dossier_id, i.entity_id, d.ref AS dossier_ref,
+            ${invoiceDateSql("i")} AS issued_on, i.dossier_id, i.entity_id, ce.legal_name AS entity_name, d.ref AS dossier_ref,
             ${paidSql("i")} AS allocated, ${creditedSql("i")} AS credited,
             COALESCE(pp.in_review, 0) AS in_review,
             COALESCE(bd.documents_count, 0) AS documents_count
        FROM invoice i
+       LEFT JOIN corporate_entity ce ON ce.entity_id = i.entity_id
        LEFT JOIN dossier_visible d ON d.dossier_id = i.dossier_id
        LEFT JOIN (SELECT pa.invoice_id, SUM(pa.amount) AS in_review
                     FROM payment_proof_allocation pa
@@ -589,7 +590,7 @@ async function billingInvoices(client, clientId) {
 /** Invoices a proof may be allocated to: this client's, issued, not cancelled. */
 async function payableInvoices(client, clientId, invoiceIds) {
   const { rows } = await client.query(
-    `SELECT i.invoice_id, i.currency, i.total_ttc
+    `SELECT i.invoice_id, i.entity_id, i.currency, i.total_ttc
        FROM invoice i
       WHERE i.client_id = $1 AND i.invoice_id = ANY($2::uuid[]) AND i.type = 'FINAL'
         AND i.status IN ('ISSUED_LOCKED','APPROVED_LOCKED','POSTED_LOCKED')`,
@@ -600,7 +601,7 @@ async function payableInvoices(client, clientId, invoiceIds) {
 
 async function invoiceEntity(client, clientId, invoiceId) {
   const { rows } = await client.query(
-    `SELECT i.invoice_id, i.entity_id, i.doc_number, i.type, i.status
+    `SELECT i.invoice_id, i.entity_id, i.currency, i.doc_number, i.type, i.status
        FROM invoice i
       WHERE i.invoice_id = $1 AND i.client_id = $2 AND i.type = 'FINAL'
         AND i.status NOT IN ('DRAFT','SUBMITTED_FOR_VALIDATION','SUBMITTED_FOR_APPROVAL')`,

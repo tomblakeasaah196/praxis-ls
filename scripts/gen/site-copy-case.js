@@ -114,13 +114,13 @@ const CASES = {
       "docs.about", "proof.SUBMITTED", "proof.CONFIRMED", "proof.REJECTED",
     ],
     PROSE: [
-      "overdueAmount", "howToPayHint", "ofTotal", "receiptFile",
+      "overdueAmount", "howToPayHint", "noAccount", "ofTotal", "receiptFile",
       "docs.shared", "docs.downloadOne", "docs.info", "docs.zipName",
     ],
   },
   "portal.chat": {
     LABEL: [
-      "open", "title", "send", "emptyTitle", "team", "thisShipment", "untag",
+      "open", "title", "send", "emptyTitle", "team",
       "general", "shipment", "all", "newAbout", "pickShipment", "noShipments", "you",
       "unread", "earlier", "newMessages", "aboutStage", "removeStage", "attach",
       "aboutQuotation", "removeAbout",
@@ -158,7 +158,7 @@ const CASES = {
   },
   "portal.install": {
     LABEL: [
-      "title", "button", "done", "howLabel", "iosTitle", "inAppChrome",
+      "title", "button", "howLabel", "iosTitle", "inAppChrome",
     ],
     PROSE: [
       "hint", "ios1", "ios2", "ios3", "inAppTitle", "inAppAndroidHint", "inAppIos1",
@@ -206,7 +206,7 @@ const CASES = {
     PROSE: [
       "state.on", "state.off", "state.blocked", "state.unsupported",
       "state.installFirst", "state.unconfigured", "turnedOn", "turnedOff", "testSent",
-      "testNone", "saved", "infoLabel", "info1", "info2", "info3", "blockedHow",
+      "testNone", "infoLabel", "info1", "info2", "info3", "blockedHow",
     ],
   },
   "portal.offer": {

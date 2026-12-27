@@ -284,6 +284,59 @@ function resolvePrimaryAccount(entity, treasuryAccounts = []) {
   return { state: "unset", account: null };
 }
 
+/** A Treasury account as a payer reads it. */
+const accountDetails = (e, t) => ({
+  treasury_account_id: t.treasury_account_id,
+  label: t.label,
+  bank_name: t.bank_name || null,
+  branch: t.branch || null,
+  account_number: t.account_number || null,
+  iban: t.iban || null,
+  swift_bic: t.swift_bic || null,
+  currency: t.currency || null,
+  // PR-10 / A2: holder_name is what Treasury writes (0520);
+  // beneficiary_name (0516) is the legacy spelling some rows still
+  // carry; the legal name is the last resort, as it always was.
+  holder_name: t.holder_name || t.beneficiary_name || e.legal_name || null,
+});
+
+/** Is there a number to pay into? */
+const canBePaidInto = (t) => Boolean(t && String(t.account_number || t.iban || "").trim());
+
+/**
+ * The account a client pays an invoice into, as the client portal shows it
+ * (POR-18). In this order:
+ *
+ *   1. the main account, when it is in the invoice's currency;
+ *   2. another bank account of the company in that currency: one flagged main,
+ *      then the oldest;
+ *   3. the main account, whatever its currency.
+ *
+ * NEVER A CLOSED ACCOUNT, unlike paymentBlock below: a paper still prints a
+ * closed account flagged main, to keep old papers as they were (and it prints
+ * the main account whatever the currency). A client who pays into a closed
+ * account has lost their money for weeks, so here it counts for nothing. Null
+ * when there is no account to pay into, and the client is asked to contact the
+ * team: never another company's account.
+ */
+function accountToPay(entity, treasuryAccounts = [], currency = null) {
+  const e = entity || {};
+  const all = treasuryAccounts || [];
+  if (!all.length) {
+    const [old] = paymentBlock(e, []).accounts;
+    return canBePaidInto(old) ? old : null;
+  }
+  const open = all.filter((t) => t.is_active !== false && canBePaidInto(t));
+  const main = resolvePrimaryAccount(e, open).account;
+  const inCurrency = (t) => Boolean(currency) && String(t.currency || "").trim().toUpperCase() === String(currency).trim().toUpperCase();
+  const age = (t) => Date.parse(t.created_at) || 0;
+  const [other] = open
+    .filter((t) => (t.kind || "BANK") === "BANK" && inCurrency(t))
+    .sort((a, b) => Number(b.is_primary === true) - Number(a.is_primary === true) || age(a) - age(b));
+  const chosen = main && inCurrency(main) ? main : other || main;
+  return chosen ? accountDetails(e, chosen) : null;
+}
+
 /**
  * The payment block.
  *
@@ -305,25 +358,7 @@ function paymentBlock(entity, treasuryAccounts = []) {
   const primary = resolvePrimaryAccount(e, treasuryAccounts);
 
   if (primary.state === "account") {
-    const t = primary.account;
-    return {
-      source: "treasury",
-      primary_state: "account",
-      accounts: [{
-        treasury_account_id: t.treasury_account_id,
-        label: t.label,
-        bank_name: t.bank_name || null,
-        branch: t.branch || null,
-        account_number: t.account_number || null,
-        iban: t.iban || null,
-        swift_bic: t.swift_bic || null,
-        currency: t.currency || null,
-        // PR-10 / A2: holder_name is what Treasury writes (0520);
-        // beneficiary_name (0516) is the legacy spelling some rows still
-        // carry; the legal name is the last resort, as it always was.
-        holder_name: t.holder_name || t.beneficiary_name || e.legal_name || null,
-      }],
-    };
+    return { source: "treasury", primary_state: "account", accounts: [accountDetails(e, primary.account)] };
   }
 
   if (primary.state === "ambiguous" || (treasuryAccounts || []).length > 0) {
@@ -495,7 +530,7 @@ function render({ entity, config, addresses = [], registrations = [], treasuryAc
 }
 
 module.exports = {
-  render, registeredAddress, registeredAddressRow, postalAddressRow, pickNewest, identifierText, identifiers, paymentBlock,
+  render, registeredAddress, registeredAddressRow, postalAddressRow, pickNewest, identifierText, identifiers, paymentBlock, accountToPay,
   resolvePrimaryAccount, addressLine, addressLines, formatAmount, poBox, poBoxLine,
   issuingEstablishment, establishmentLine, DEFAULT_CONFIG,
 };

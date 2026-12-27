@@ -44,8 +44,8 @@ import { LABEL_KEYS } from "./label-keys.generated";
 
 export type LabelCase = "TITLE" | "AS_WRITTEN";
 
-/** The LABEL keys of a section: every one of them, these, or every one but these. */
-type Keys = true | readonly string[] | { readonly not: readonly string[] };
+/** The LABEL keys of a section: every one of them, these, or every one but these. A list is one line of keys with a space between, the shortest way for it to travel. */
+type Keys = true | string | { readonly not: string };
 export type LabelKeys = Readonly<Record<string, Keys>>;
 
 const LABELS = new Map<string, Keys[]>();
@@ -73,7 +73,8 @@ function split(key: string): [string, string] {
 export function isLabelKey(key: string): boolean {
   if (!/^(site|portal)\./.test(key)) return false;
   const [section, rel] = split(key);
-  return (LABELS.get(section) || []).some((keys) => keys === true || ("not" in keys ? !keys.not.includes(rel) : keys.includes(rel)));
+  const has = (list: string) => list.split(" ").includes(rel);
+  return (LABELS.get(section) || []).some((keys) => keys === true || (typeof keys === "string" ? has(keys) : !has(keys.not)));
 }
 
 /** A key that finishes a split headline ("The People Behind" + "the Freight"). */

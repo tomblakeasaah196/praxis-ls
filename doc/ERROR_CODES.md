@@ -752,6 +752,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ODOMETER_BACKWARDS` | 422 | — |
 | `OFFICE_NOT_OFFERED` | — | — |
 | `OLD_SIMULATION` | 409, 422 | — |
+| `ONE_COMPANY` | 422 | — |
 | `OPENING_BALANCE_REASON_REQUIRED` | — | — |
 | `OPS_CODE_TAKEN` | 422 | — |
 | `OPS_CONTEXT_REQUIRED` | 422 | — |

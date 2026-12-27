@@ -358,6 +358,9 @@ export type InvoiceSummary = {
   payment_due_on: string | null;
   days_to_due: number | null;
   currency: string;
+  /** The company that issued it, and that is paid for it (POR-18). */
+  entity_id?: string | null;
+  entity_name?: string | null;
   total: number;
   paid: number;
   /** What credit notes took off it: never called a payment. */
@@ -537,6 +540,11 @@ export type PayTo = {
   currency: string | null;
   holder_name: string | null;
 };
+/**
+ * One of the companies a client owes (POR-18), and the account for each currency
+ * it is owed in. `account` is null where it has none to pay into.
+ */
+export type PayToCompany = { entity_id: string; name: string; accounts: { currencies: string[]; account: PayTo | null }[] };
 export type ProofStatus = "SUBMITTED" | "CONFIRMED" | "REJECTED";
 export type PaymentProof = {
   payment_proof_id: string;
@@ -561,7 +569,7 @@ export type PortalBilling = {
   totals: CurrencyTotal[];
   invoices: InvoiceSummary[];
   proofs: PaymentProof[];
-  how_to_pay: PayTo | null;
+  pay_to: PayToCompany[];
 };
 export const portalBilling = () => portalApi<PortalBilling>("/client/billing");
 

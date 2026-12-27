@@ -143,6 +143,58 @@ describe("resolvePrimaryAccount — one rule, both surfaces", () => {
 
 /* ── A1/A4 — the payment block honours the resolver ───────────────────────── */
 
+/* ── POR-18 — the account a client pays into ──────────────────────────────── */
+
+describe("accountToPay: the account of an invoice's own currency, and never a closed one", () => {
+  const acct = (id, over = {}) => ({
+    treasury_account_id: id, kind: "BANK", label: id, currency: "XAF", account_number: `N-${id}`,
+    is_active: true, is_primary: false, created_at: "2026-01-01T00:00:00Z", ...over,
+  });
+  const main = acct("main", { is_primary: true });
+  const picked = (accounts, currency, entity = ENTITY) => {
+    const a = lh.accountToPay(entity, accounts, currency);
+    return a && a.treasury_account_id;
+  };
+
+  test("the main account, for its own currency", () => {
+    expect(picked([acct("old", { created_at: "2020-01-01T00:00:00Z" }), main], "XAF")).toBe("main");
+  });
+
+  test("an account in the invoice's currency comes before the main one", () => {
+    expect(picked([main, acct("euro", { currency: "EUR" })], "EUR")).toBe("euro");
+    // Several of them: the one flagged main, then the oldest.
+    const late = acct("late", { currency: "EUR", created_at: "2026-05-01T00:00:00Z" });
+    const early = acct("early", { currency: "EUR", created_at: "2026-02-01T00:00:00Z" });
+    expect(picked([main, late, early], "EUR")).toBe("early");
+    expect(picked([main, { ...late, is_primary: true }, early], "EUR")).toBe("late");
+  });
+
+  test("with none in that currency, the main account", () => {
+    expect(picked([main, acct("dollar", { currency: "USD" })], "EUR")).toBe("main");
+  });
+
+  test("a closed account is never shown, even flagged main or named on the letterhead", () => {
+    const closed = { ...main, is_active: false };
+    expect(picked([closed], "XAF")).toBeNull();
+    expect(picked([closed], "XAF", { ...ENTITY, remittance_account_id: "main" })).toBeNull();
+    expect(picked([closed, acct("open")], "XAF")).toBe("open");
+    // The paper keeps its own rule (see resolvePrimaryAccount).
+    expect(lh.paymentBlock(ENTITY, [closed]).accounts).toHaveLength(1);
+  });
+
+  test("an account with no number is not one to pay into, nor is the cash box", () => {
+    expect(picked([acct("blank", { is_primary: true, account_number: " " })], "XAF")).toBeNull();
+    expect(picked([acct("till", { kind: "CASH" })], "XAF")).toBeNull();
+  });
+
+  test("a company with no account at all: its old bank details when it has them, else none", () => {
+    expect(lh.accountToPay({ ...ENTITY, bank_block: { bank_name: "Old bank", account_number: "999" } }, [], "XAF").account_number).toBe("999");
+    expect(lh.accountToPay({ ...ENTITY, bank_block: { bank_name: "Old bank" } }, [], "XAF")).toBeNull();
+    expect(lh.accountToPay({ ...ENTITY, bank_block: null }, [], "XAF")).toBeNull();
+    expect(lh.accountToPay(null, null, "XAF")).toBeNull();
+  });
+});
+
 describe("paymentBlock — the primary account, or nothing", () => {
   test("prints exactly ONE account — the primary — never every flagged account", () => {
     const p = lh.paymentBlock(ENTITY, ACCOUNTS);
