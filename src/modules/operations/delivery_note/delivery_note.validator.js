@@ -100,7 +100,7 @@ schemas.aiIssue = z.object({ delivery_note_id: z.string().guid() });
 schemas.aiDeliver = schemas.deliver.extend({ delivery_note_id: z.string().guid() });
 schemas.aiApproval = z.object({ delivery_note_id: z.string().guid() });
 // A delivery note is signed at the gate, never by email.
-schemas.aiSend = filePaper.send.omit({ sign_online: true, conversation_id: true }).extend({ delivery_note_id: z.string().guid() });
+schemas.aiSend = filePaper.send.omit({ sign_online: true, bcc: true, from_connection_id: true, conversation_id: true }).extend({ delivery_note_id: z.string().guid() });
 
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);
