@@ -43,10 +43,10 @@ async function data(client, id) {
   const ccy = String(to.declared_currency || "XAF").trim() || "XAF";
   const values = rules.computeValues(to, lines);
   const declared = values.declared_value;
-  // Each paper ticked, with the name it was given where it has one ("Other").
-  const ticked = new Map(
-    (Array.isArray(to.submitted_docs) ? to.submitted_docs : []).map((d) => [String(d && d.code ? d.code : d).toUpperCase(), (d && d.note) || null]),
-  );
+  // Each paper ticked, with the name it was given where it has one. "Other" is
+  // there once for each paper named (TO-1).
+  const ticked = (Array.isArray(to.submitted_docs) ? to.submitted_docs : [])
+    .map((d) => ({ code: String(d && d.code ? d.code : d).toUpperCase(), name: (d && d.note) || null }));
   const packages = lines.reduce((n, l) => n + Number(l.packages || 0), 0);
 
   return {
@@ -99,9 +99,12 @@ async function data(client, id) {
       customs_regime_other: to.customs_regime_other || null,
       insurance_type: to.insurance_type || "CLIENT",
       surveyor_party: to.surveyor_party || "CLIENT",
-      documents: rules.SUBMITTED_DOC_TYPES.map((d) => ({
-        code: d.code, label: { fr: d.label_fr, en: d.label_en }, on: ticked.has(d.code), name: ticked.get(d.code) || null,
-      })),
+      documents: rules.SUBMITTED_DOC_TYPES.flatMap((d) => {
+        const named = ticked.filter((x) => x.code === d.code);
+        return (named.length ? named : [null]).map((x) => ({
+          code: d.code, label: { fr: d.label_fr, en: d.label_en }, on: Boolean(x), name: (x && x.name) || null,
+        }));
+      }),
       instructions: to.instructions || null,
 
       declaration_ref: to.declaration_ref || null,

@@ -176,7 +176,39 @@ describe("who may be asked to sign", () => {
     // offer the attributed-override path, which beats refusing to send at all.
     const broken = { query: async () => { throw new Error("relation does not exist"); } };
     const out = await candidates.list(broken, { docType: "TRANSIT_ORDER", entityRef: "transit_order:to-1" });
-    expect(out).toEqual({ counterparty: null, internal: [], can_override: true, max_overrides: 1 });
+    expect(out).toMatchObject({ counterparty: null, internal: [], signed_by_us: false, can_override: true, max_overrides: 1 });
+  });
+
+  /** SIGN-1 and SIGN-2, meeting of 26/12/2026. */
+  describe("the window opens ready to send", () => {
+    const connection = (answers) => ({
+      query: async (sql) => {
+        if (/FROM document_signature/.test(sql)) return { rows: answers.signed ? [{ ok: 1 }] : [] };
+        if (/AS number, ce\.entity_id/.test(sql)) return { rows: [answers.about] };
+        if (/AS party_language/.test(sql)) return { rows: [PARTY] };
+        return { rows: [] };
+      },
+    });
+    const about = { number: "TRO-2027-0001", company: "Example Logistics", entity_id: "e1", language: null, theirs: [] };
+
+    test("it says when our side has signed, on any paper", async () => {
+      for (const docType of ["TRANSIT_ORDER", "DELIVERY_NOTE", "FINAL_INVOICE"]) {
+        const ref = `${docType.toLowerCase()}:1`;
+        expect((await candidates.list(connection({ about, signed: true }), { docType, entityRef: ref })).signed_by_us).toBe(true);
+        expect((await candidates.list(connection({ about }), { docType, entityRef: ref })).signed_by_us).toBe(false);
+      }
+    });
+
+    test("the message names the paper, its number, our company and what is asked, in the language it is sent in", async () => {
+      const out = await candidates.list(connection({ about }), { docType: "TRANSIT_ORDER", entityRef: "transit_order:1" });
+      expect(out.message.language).toBe("fr");
+      expect(out.message.text).toMatch(/^Merci de lire et de signer ce document de Example Logistics : .+ TRO-2027-0001\. Votre signature nous autorise/);
+    });
+
+    test("a paper written in one language keeps it, whoever it goes to", async () => {
+      const out = await candidates.list(connection({ about: { ...about, language: "EN" } }), { docType: "QUOTATION", entityRef: "quotation:1" });
+      expect(out.message).toEqual({ language: "en", text: "Please read and sign this document from Example Logistics: Quotation TRO-2027-0001. If something is not right, reply to this email before you sign." });
+    });
   });
 
   test("the record id is taken from the ref, and a malformed ref resolves nothing", async () => {

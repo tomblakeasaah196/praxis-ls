@@ -22,7 +22,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DateField } from "@/components/ui/date-field";
 import { Dialog } from "@/components/ui/dialog";
 import { FormButtons } from "@/components/ui/form-buttons";
-import { XIcon } from "@/components/ui/icons";
+import { PlusIcon, XIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { Field, Select } from "@/components/ui/modal";
 import { Panel } from "@/components/ui/panel";
@@ -139,7 +139,7 @@ function CargoRow({
   );
 }
 
-/** The one box of the checklist that says nothing until it is named (TRO-06). */
+/** The box of the checklist that says nothing until it is named, for as many papers as there are (TRO-06, TO-1). */
 const OTHER_DOC = "OTHER";
 
 /** A file has one transit order. This one has it: here it is, instead of a form nobody could save. */
@@ -210,7 +210,10 @@ export function TransitForm({
   };
 
   const [docs, setDocs] = React.useState<Set<string>>(() => new Set((row?.submitted_docs || []).map((d) => d.code)));
-  const [otherDoc, setOtherDoc] = React.useState(() => row?.submitted_docs?.find((d) => d.code === OTHER_DOC)?.note ?? "");
+  const [otherDocs, setOtherDocs] = React.useState<string[]>(() => {
+    const named = (row?.submitted_docs || []).filter((d) => d.code === OTHER_DOC).map((d) => d.note ?? "");
+    return named.length ? named : [""];
+  });
   const tickDoc = (code: string, on: boolean) =>
     setDocs((s) => new Set(on ? [...s, code] : [...s].filter((x) => x !== code)));
 
@@ -306,7 +309,10 @@ export function TransitForm({
       surveyor_party: f.surveyor_party,
       departure_date: f.departure_date || null,
       instructions: f.instructions.trim() || null,
-      submitted_docs: [...docs].map((code) => (code === OTHER_DOC && otherDoc.trim() ? { code, note: otherDoc.trim() } : { code })),
+      submitted_docs: [...docs].flatMap((code) => {
+        const names = code === OTHER_DOC ? otherDocs.map((n) => n.trim()).filter(Boolean) : [];
+        return names.length ? names.map((note) => ({ code, note })) : [{ code }];
+      }),
       lines: lines
         .filter((l) => l.label.trim())
         .map((l) => ({
@@ -515,9 +521,42 @@ export function TransitForm({
                   ))}
                 </div>
                 {docs.has(OTHER_DOC) ? (
-                  <Field label={tr("Name of the Other Document")} required className="sm:max-w-sm">
-                    <Input value={otherDoc} maxLength={200} onChange={(e) => setOtherDoc(e.target.value)} placeholder={tr("e.g. Fumigation certificate")} />
-                  </Field>
+                  <div className="space-y-3 sm:max-w-sm">
+                    {otherDocs.map((name, i) => (
+                      <div key={i} className="flex items-start gap-2">
+                        <Field
+                          label={otherDocs.length > 1 ? tv("Name of the Other Document {{n}}", { n: i + 1 }) : tr("Name of the Other Document")}
+                          required
+                          className="min-w-0 flex-1"
+                        >
+                          <Input
+                            value={name}
+                            maxLength={200}
+                            onChange={(e) => setOtherDocs((s) => s.map((x, at) => (at === i ? e.target.value : x)))}
+                            placeholder={tr("e.g. Fumigation certificate")}
+                          />
+                        </Field>
+                        {otherDocs.length > 1 ? (
+                          /* @access:open takes a name out of this form; nothing is written until it is saved */
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="mt-6 shrink-0"
+                            aria-label={tv("Remove document {{n}}", { n: i + 1 })}
+                            onClick={() => setOtherDocs((s) => s.filter((_, at) => at !== i))}
+                          >
+                            <XIcon width={16} height={16} />
+                          </Button>
+                        ) : null}
+                      </div>
+                    ))}
+                    {/* @access:open adds an empty name to this form; nothing is written until it is saved */}
+                    <Button type="button" size="sm" variant="outline" onClick={() => setOtherDocs((s) => [...s, ""])}>
+                      <PlusIcon width={14} height={14} />
+                      {tr("Add Another Document")}
+                    </Button>
+                  </div>
                 ) : null}
                 {f.dossier_id && <DossierDocuments dossierId={f.dossier_id} />}
               </div>

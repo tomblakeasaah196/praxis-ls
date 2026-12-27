@@ -249,7 +249,12 @@ function assertSignedOn(day, { today, issued = null }) {
   return true;
 }
 
-/** Normalise + validate the submitted-document checklist. Throws on unknowns. */
+/**
+ * Normalise + validate the submitted-document checklist. Throws on unknowns.
+ *
+ * A paper of the list is ticked once. "Other" is there once for each paper that
+ * was named (TO-1, 26/12/2026): the same name twice is one paper.
+ */
 function normaliseDocs(docs) {
   if (docs === null || docs === undefined) return [];
   if (!Array.isArray(docs)) throw new AppError("VALIDATION_ERROR", "submitted_docs must be a list", 422);
@@ -265,7 +270,8 @@ function normaliseDocs(docs) {
       });
     }
     const note = raw && typeof raw === "object" && raw.note ? String(raw.note).trim().slice(0, 200) : null;
-    if (!out.some((d) => d.code === code)) out.push(note ? { code, note } : { code });
+    const same = (d) => d.code === code && (code !== "OTHER" || String(d.note || "").toLowerCase() === String(note || "").toLowerCase());
+    if (!out.some(same)) out.push(note ? { code, note } : { code });
   }
   return out;
 }

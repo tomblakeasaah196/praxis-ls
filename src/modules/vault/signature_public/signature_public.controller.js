@@ -67,9 +67,15 @@ const chainMailer = (req, client) => async ({ party, request, token, language })
   });
 };
 
-/** The file this person reads and signs: the one on record. */
+/**
+ * What this person reads: the file on record, which is the one they sign, and
+ * once they have signed, the paper with their signature on it.
+ * `html` is a paper still to be printed; `buffer` a file.
+ */
 const documentOf = (req) => within(req, async (c) => {
   const { request, party } = await service.resolveToken(c, token(req));
+  const signed = await service.signedSheet(c, { request, party, origin: origin(req), env: envOf(req) });
+  if (signed) return { html: signed.html, buffer: signed.pdf, filename: signed.filename, docType: request.doc_type };
   const vaultId = await service.documentFor(c, { request, language: party.language, origin: origin(req), env: envOf(req) });
   if (!vaultId) {
     throw new AppError("NOT_READY", "The document could not be opened. Reply to the email this came with and the team will send it to you.", 409);
@@ -137,9 +143,15 @@ module.exports = {
    * so the signer would be looking at a file that will never match the one the
    * portal verifies (§1.3(e)). A request sent before its document was filed has
    * it made here, once (`documentFor`).
+   *
+   * Afterwards it is the signed paper, not the file they read before signing.
    */
   document: asyncHandler(async (req, res) => {
     const out = await documentOf(req);
+    if (out.html) {
+      await sendPdf(req, res, { html: out.html, filename: out.filename });
+      return;
+    }
     res
       .type("application/pdf")
       .set("Cache-Control", "no-store")
@@ -149,8 +161,8 @@ module.exports = {
 
   /** The same file's pages as pictures, which any phone shows (services/pdf-pictures.js). */
   pages: asyncHandler(async (req, res) => {
-    const { buffer } = await documentOf(req);
-    await sendPictures(req, res, { pdf: buffer });
+    const { html, buffer } = await documentOf(req);
+    await sendPictures(req, res, { html, pdf: buffer });
   }),
 
   /** The copy to print, once this person has chosen to sign on paper. */

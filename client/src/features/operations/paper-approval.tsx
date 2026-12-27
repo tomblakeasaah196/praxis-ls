@@ -12,7 +12,7 @@ import { tr, tv } from "@/lib/i18n";
 import type { PaperKind, PaperTrail } from "@/lib/operations-api";
 import { testSendsNoEmail } from "@/lib/test-mail";
 import { Fact } from "./components";
-import { paperStatus, paperTone } from "./paper-words";
+import { awaitingApproval, paperStatus, paperTone } from "./paper-words";
 
 type Paper = PaperTrail & {
   status: string;
@@ -22,11 +22,11 @@ type Paper = PaperTrail & {
   unlocked_by_name?: string | null;
 };
 
-/** Its state, and for a draft where its approval stands. */
+/** Its state, and for a draft where its approval stands: once sent for approval, that alone. */
 export function PaperPills({ kind, paper }: { kind: PaperKind; paper: Paper }) {
   return (
     <>
-      <Pill tone={paperTone(paper.status)}>{paperStatus(kind, paper.status)}</Pill>
+      {awaitingApproval(paper) ? null : <Pill tone={paperTone(paper.status)}>{paperStatus(kind, paper.status)}</Pill>}
       {paper.status === "DRAFT" && paper.approval_state ? (
         <Pill tone={approvalTone(paper.approval_state)}>{approvalLabel(paper.approval_state)}</Pill>
       ) : null}

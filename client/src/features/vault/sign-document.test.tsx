@@ -123,6 +123,36 @@ describe("a request sent to several people", () => {
  * document. Send used to ask for a link anyway, was refused, and left the
  * window open on an error with a second request one press away.
  */
+/** SIGN-1 and SIGN-2, meeting of 26/12/2026. */
+describe("the window opens ready to send", () => {
+  const TEXT = "Please read and sign this document from Example Co: Transit order TRO-1.";
+  const people = (over = {}) => ({
+    counterparty: { party_id: "c", party_name: "Client Example", party_language: "en", signatories: [{ source: "ON_FILE", source_ref: "client_contact:1", full_name: "Peter Example", party_role: null, email: "peter@example.test", language: "en", is_primary: true }] },
+    internal: [], signed_by_us: true, message: { language: "en", text: TEXT }, can_override: true, max_overrides: 1, ...over,
+  });
+  const open = (over = {}) =>
+    show(<SendForSignatureModal open entityRef={REF} docType="TRANSIT_ORDER" onClose={() => {}} onSent={() => {}} />, undefined, [], { "/signature-requests/candidates": people(over) });
+
+  it("does not ask for our signature on a paper that carries it, and does where it is missing", async () => {
+    open();
+    expect(await screen.findByDisplayValue(TEXT)).toBeInTheDocument();
+    expect(screen.queryByText("Countersign from Your Side")).toBeNull();
+  });
+
+  it("asks for it where it is missing", async () => {
+    open({ signed_by_us: false });
+    expect(await screen.findByText("Countersign from Your Side")).toBeInTheDocument();
+  });
+
+  it("starts with the message written, and Send waits for nothing", async () => {
+    open();
+    expect(await screen.findByRole("textbox", { name: /Message to the Signatories/ })).toHaveValue(TEXT);
+    expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
+    // Praxis AI is not on for this company: nothing says it is missing.
+    expect(screen.queryByRole("button", { name: "Write With AI" })).toBeNull();
+  });
+});
+
 describe("a request where one of ours signs first", () => {
   const people = {
     counterparty: null,
