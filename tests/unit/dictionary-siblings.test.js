@@ -65,6 +65,14 @@ describe("@praxis/shared dictionarySibling", () => {
     expect(sib.presetFor(null, [EXP, DEB])).toBeNull();
   });
 
+  it("presets our own service on a client-billed document when the charge has one (COST-1, COST-2, COST-3)", () => {
+    const SERVICE = { ...DEB, dictionary_item_id: "r021", direction: "REVENUE" };
+    expect(sib.presetFor("billed", [DEB, EXP, SERVICE])).toBe(SERVICE);
+    expect(sib.presetFor("own", [DEB, EXP, SERVICE])).toBe(EXP);
+    // The line already chosen at cost is not questioned: the receipt may be there.
+    expect(sib.mismatch("billed", "DISBURSEMENT", [DEB, EXP, SERVICE])).toBeNull();
+  });
+
   it("flags a mismatch with one sentence and the sibling to switch to", () => {
     const own = sib.mismatch("billed", "EXPENSE", [EXP, DEB]);
     expect(own.to).toBe(DEB);
@@ -77,12 +85,12 @@ describe("@praxis/shared dictionarySibling", () => {
     expect(sib.mismatch(null, "EXPENSE", [EXP, DEB])).toBeNull();
   });
 
-  it("an own cost the client pays for is billed as our service when nothing of it is paid on behalf (QUO-03)", () => {
+  it("an own cost the client pays for is billed as our service when we sell it (QUO-03, COST-1)", () => {
     const SERVICE = { ...DEB, dictionary_item_id: "r021", direction: "REVENUE" };
     const own = sib.mismatch("billed", "EXPENSE", [EXP, SERVICE]);
     expect(own).toMatchObject({ to: SERVICE, to_mode: "service" });
     expect(own.reason.en).toMatch(/bill it as our own service/);
-    expect(sib.mismatch("billed", "EXPENSE", [EXP, DEB, SERVICE]).to).toBe(DEB);
+    expect(sib.mismatch("billed", "EXPENSE", [EXP, DEB, SERVICE]).to).toBe(SERVICE);
   });
 
   it("a retired line is told what is offered today, whichever document it is on (QUO-03)", () => {

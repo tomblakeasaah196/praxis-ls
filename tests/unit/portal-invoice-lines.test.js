@@ -39,6 +39,16 @@ test("the customs lines read as one family line, and the total says what it is m
   ]);
 });
 
+test("a family made up from a charge's name never says how we book it", async () => {
+  jest.spyOn(repo, "clientInvoiceWithLines").mockResolvedValue({
+    invoice: { invoice_id: "i1", doc_number: "FCT-1", status: "ISSUED_LOCKED", currency: "XAF", service_ht: 0, disbursement_total: 200000, vat_total: 0, total_ttc: 200000 },
+    lines: [line("Customs Clearance (Client Account)", 200000, "CUSTOMS", { is_disbursement: true, tax_rate_percent: null, client_heading: "Customs Clearance (Client Account)" })],
+    registry: REGISTRY,
+  });
+  const out = await service.clientInvoice({}, { clientId: "c1", invoiceId: "i1", lang: "en" });
+  expect(out.lines.map((l) => l.label)).toEqual(["Customs Clearance"]);
+});
+
 test("an invoice that is not this client's (or not issued) is a 404", async () => {
   jest.spyOn(repo, "clientInvoiceWithLines").mockResolvedValue(null);
   await expect(service.clientInvoice({}, { clientId: "c1", invoiceId: "other" }))

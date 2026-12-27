@@ -16,6 +16,7 @@
  */
 "use strict";
 
+const { clientLabel } = require("@praxis/shared").dictionarySibling;
 const repo = require("./invoice_bundle.repo");
 const zip = require("../../shared/files/zip");
 const vault = require("../vault/document_vault/document_vault.service");
@@ -70,7 +71,8 @@ function bundleView(bundle) {
     items: bundle.items.map((it) => ({
       doc_id: it.doc_id,
       position: it.position,
-      label: it.label || null,
+      // As the client reads it, never the word for how we book the charge.
+      label: clientLabel(it.label) || null,
       name: nameOf(it),
       ext: extOf(it),
     })),
@@ -206,7 +208,7 @@ async function clientZip(c, { clientId, invoiceId, invoicePdf }) {
     if (total > MAX_BUNDLE_BYTES) {
       throw new AppError("BUNDLE_TOO_LARGE", "These documents are too large to download together. Download them one by one", 413);
     }
-    const label = it.label && it.label !== nameOf(it) ? it.label : null;
+    const label = clientLabel(it.label) && it.label !== nameOf(it) ? clientLabel(it.label) : null;
     entries.push({ name: entryName(entries.length + 1, [label, nameOf(it)], extOf(it)), data: buffer });
   }
   const base = String(pdf.name || "invoice").replace(/\.pdf$/i, "");
