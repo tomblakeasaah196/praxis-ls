@@ -92,7 +92,7 @@ What each status means:
    | **Surveyor Called By** | Who calls the expert if the cargo arrives damaged | Yes |
    | **Cargo** | One line for each kind of goods. **Add Line** adds one | No |
    | **Departure Date** | When the goods leave, `05/01/2027` | No |
-   | **Documents Attached** | Tick what goes with the order. **Other** opens **Name of the Other Document**: write which one | No |
+   | **Documents Attached** | Tick what goes with the order. **Other** opens **Name of the Other Document**: write which one, and the order prints that name | No |
    | **Special Instructions** | Anything the declarant or the driver must know | No |
 
 5. Press **Save Draft**. The order is in the list, without a number yet.

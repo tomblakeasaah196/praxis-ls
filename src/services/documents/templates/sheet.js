@@ -565,9 +565,11 @@ function cutTyped(source, kk, mm, room, pt) {
  * Every choice printed, the chosen ones ticked, `cols` abreast. A form's
  * unticked boxes are part of what is signed: they say what was not asked for.
  *
- * `items` = [{ on, label, write }]. An item with a `write` key takes words of
- * its own after its label ("Other regime: IM5"), or a line to write them on by
- * hand when there are none; it carries no box. `open` is a form nobody has
+ * `items` = [{ on, label, write, name }]. An item with a `write` key takes words
+ * of its own after its label ("Other regime: IM5"), or a line to write them on by
+ * hand when there are none; it carries no box. A ticked item with a `name` says
+ * which one it is ("Other: Fumigation certificate"): in its place when that fits
+ * on one line there, else on a line of the whole width. `open` is a form nobody has
  * filled in yet: its empty boxes print in full ink, to be ticked by hand.
  */
 function ticks(label, items, { cols = 3, open = false } = {}) {
@@ -576,18 +578,32 @@ function ticks(label, items, { cols = 3, open = false } = {}) {
   const T = M.text;
   const K = M.tick;
   const writes = (it) => Object.prototype.hasOwnProperty.call(it, "write");
-  const words = (it, lang) => `${plain(it.label, lang)}${writes(it) ? `${colon(lang)} ${has(it.write) ? it.write : ""}` : ""}`;
-  const rows = [];
-  for (let i = 0; i < list.length; i += cols) rows.push(list.slice(i, i + cols));
+  const named = (it) => Boolean(it.on) && !writes(it) && has(it.name);
+  const words = (it, lang) => `${plain(it.label, lang)}${writes(it) || named(it) ? `${colon(lang)} ${(writes(it) ? it.write : it.name) || ""}` : ""}`;
+  const inner = (kk, width) => width - 2 * PX - 2 * T.padX * kk;
+  const eachMm = (kk, width) => (inner(kk, width) - (cols - 1) * K.gapX * kk) / cols;
+  const wide = (it, kk, width, lang) => named(it) && lines(words(it, lang), { mm: eachMm(kk, width) - K.box * kk, pt: T.pt * kk, bold: true }) > 1;
   return {
     kind: "ticks",
     mm(kk, width, lang) {
-      const each = (width - 2 * PX - 2 * T.padX * kk - (cols - 1) * K.gapX * kk) / cols;
+      const rows = [];
+      let free = 0;
+      for (const it of list) {
+        const whole = wide(it, kk, width, lang);
+        if (whole || !free) {
+          rows.push([]);
+          free = cols;
+        }
+        const mm = (whole ? inner(kk, width) : eachMm(kk, width)) - (writes(it) ? 0 : K.box * kk);
+        rows.at(-1).push(lines(words(it, lang), { mm, pt: T.pt * kk, bold: it.on || has(it.write) }));
+        free = whole ? 0 : free - 1;
+      }
       return frameMm(kk) + (label ? bandMm(label, kk, width, lang) : 0) + 2 * T.padY * kk + (rows.length - 1) * K.gapY * kk
-        + rows.reduce((n, r) => n + Math.max(...r.map((it) => lines(words(it, lang), { mm: each - (writes(it) ? 0 : K.box * kk), pt: T.pt * kk, bold: it.on || has(it.write) }))) * line(T.pt, T.lead) * kk, 0);
+        + rows.reduce((n, r) => n + Math.max(...r), 0) * line(T.pt, T.lead) * kk;
     },
-    html({ lang }) {
+    html({ k: kk, width, lang }) {
       const body = list.map((it) => {
+        if (named(it)) return `<div class="tk on"${wide(it, kk, width, lang) ? ' style="grid-column:1/-1"' : ""}>${k.tick(true)}<span>${word(it.label, lang)}${colon(lang)} ${k.esc(it.name)}</span></div>`;
         if (!writes(it)) return `<div class="tk ${it.on ? "on" : "off"}">${k.tick(Boolean(it.on))}<span>${word(it.label, lang)}</span></div>`;
         return `<div class="tk"><span class="off">${word(it.label, lang)}${colon(lang)}</span>${has(it.write) ? `<b>${k.esc(it.write)}</b>` : `<span class="wr"></span>`}</div>`;
       }).join("");

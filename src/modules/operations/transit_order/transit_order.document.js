@@ -43,8 +43,9 @@ async function data(client, id) {
   const ccy = String(to.declared_currency || "XAF").trim() || "XAF";
   const values = rules.computeValues(to, lines);
   const declared = values.declared_value;
-  const ticked = new Set(
-    (Array.isArray(to.submitted_docs) ? to.submitted_docs : []).map((d) => String(d && d.code ? d.code : d).toUpperCase()),
+  // Each paper ticked, with the name it was given where it has one ("Other").
+  const ticked = new Map(
+    (Array.isArray(to.submitted_docs) ? to.submitted_docs : []).map((d) => [String(d && d.code ? d.code : d).toUpperCase(), (d && d.note) || null]),
   );
   const packages = lines.reduce((n, l) => n + Number(l.packages || 0), 0);
 
@@ -99,7 +100,7 @@ async function data(client, id) {
       insurance_type: to.insurance_type || "CLIENT",
       surveyor_party: to.surveyor_party || "CLIENT",
       documents: rules.SUBMITTED_DOC_TYPES.map((d) => ({
-        code: d.code, label: { fr: d.label_fr, en: d.label_en }, on: ticked.has(d.code),
+        code: d.code, label: { fr: d.label_fr, en: d.label_en }, on: ticked.has(d.code), name: ticked.get(d.code) || null,
       })),
       instructions: to.instructions || null,
 
