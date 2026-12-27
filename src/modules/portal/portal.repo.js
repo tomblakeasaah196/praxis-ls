@@ -498,6 +498,7 @@ async function clientInvoices(client, clientId) {
 async function clientInvoiceWithLines(client, { clientId, invoiceId }) {
   const { CLIENT_HEADING_COLUMNS, clientHeadingJoin } = require("../master/financial_dictionary/client-heading.sql");
   const { saleVatJoin } = require("../../shared/finance/sales-vat");
+  const { LINE_RATE_SQL } = require("../../shared/finance/line-vat");
   const { invoiceDateSql } = require("../../shared/finance/invoice-owed.sql");
   const { rows: [invoice] } = await client.query(
     `SELECT invoice_id, doc_number, ${invoiceDateSql("invoice")} AS issued_on, payment_due_on, status, currency, service_ht, disbursement_total, vat_total, total_ttc, ` +
@@ -510,7 +511,7 @@ async function clientInvoiceWithLines(client, { clientId, invoiceId }) {
   // own code, else the charge's sale rule, so both group the same rows.
   const { rows: lines } = await client.query(
     `SELECT il.label, il.qty, il.unit_price, il.supplier_vat_amount, il.line_ht, il.is_disbursement, il.client_heading,
-            COALESCE(tc.rate_percent, svat.rate_percent) AS tax_rate_percent, ${CLIENT_HEADING_COLUMNS}
+            ${LINE_RATE_SQL} AS tax_rate_percent, ${CLIENT_HEADING_COLUMNS}
        FROM invoice_line il
        LEFT JOIN dictionary_item di ON di.dictionary_item_id = il.dictionary_item_id
        LEFT JOIN tax_code tc ON tc.tax_code_id = il.tax_code_id

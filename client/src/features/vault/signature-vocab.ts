@@ -106,7 +106,7 @@ export const statusTone = (status: unknown): Tone =>
  */
 export const DOC_TYPE_LABEL: Record<string, string> = dict({
   FINAL_INVOICE: "Invoice",
-  PROFORMA_ADVANCE: "Proforma Advance",
+  PROFORMA_ADVANCE: "Advance Receipt",
   QUOTATION: "Quotation",
   PROPOSAL: "Proposal",
   PURCHASE_ORDER: "Purchase Order",

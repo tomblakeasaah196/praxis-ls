@@ -39,6 +39,7 @@
 
 const registry = require("../../src/services/documents/templates/registry");
 const kit = require("../../src/services/documents/templates/kit");
+const paper = require("../helpers/printed-paper");
 const canonical = require("../../src/services/signatures/canonical");
 const rules = require("../../src/modules/costing/costing/costing.rules");
 const {
@@ -53,11 +54,11 @@ const TPL = registry.get("COSTING");
 
 /** The entity as the RENDERER receives it — derived lines, not raw columns. */
 const ENTITY = {
-  legal_name: "SMART LOGISTICS AND SERVICES LTD",
-  address_lines: ["1030, Avenue Douala Manga Bell, Bali", "PO Box 5120, Douala, Cameroun"],
-  identifiers: [{ kind: "RCCM", number: "RC/DLA/2021/B/2060" }, { kind: "NIU", number: "M042116033580Q" }],
+  legal_name: "EXEMPLE LOGISTIQUE SARL",
+  address_lines: ["12 rue de l'Exemple", "PO Box 4521, Douala, Cameroon"],
+  identifiers: [{ kind: "RCCM", number: "RC/DLA/2019/B/1234" }, { kind: "NIU", number: "M0209SBX0001" }],
   city: "Douala",
-  niu: "M042116033580Q",
+  niu: "M0209SBX0001",
 };
 
 const cfgFor = (language, extra = {}) => kit.mergeCfg({}, { language, ...extra });
@@ -196,7 +197,7 @@ describe("the VAT column is an amount and nothing else", () => {
 
   test("the débours sub-total sits inside the totals — at cost, not 'untaxed'", () => {
     const html = render();
-    expect(html).toContain("of which disbursements (at cost)");
+    expect(paper.text(html)).toContain("Subtotal, Before VAT 1 420 000 of which disbursements, at cost: 420 000");
     // The old label claimed débours were untaxed; they are budgeted now.
     expect(html).not.toContain("untaxed");
   });
@@ -204,11 +205,10 @@ describe("the VAT column is an amount and nothing else", () => {
 
 /* ── 3b. One currency per sheet (meeting 5) ───────────────────────────────── */
 
-describe("the sheet has ONE currency: named once, and again only on the total and in words", () => {
-  test("the header names the currency; lines and sub-totals carry bare figures", () => {
+describe("the sheet has ONE currency: named over its columns and on the total", () => {
+  test("the headings name the currency; lines and sub-totals carry bare figures", () => {
     const html = render();
-    // The value is bold, the label is not (owner decision, 28 Sep 2026).
-    expect(html).toContain('<div class="cst-mk">Currency</div><div class="cst-mv">XAF</div>');
+    for (const heading of ["Unit Price (XAF)", "VAT (XAF)", "Amount (XAF)", "Total Estimate, VAT Included (XAF)"]) expect(html).toContain(`>${heading}<`);
     // A line amount, a line unit and the sub-total: no currency beside them.
     expect(html).toContain(">1 000 000<");
     expect(html).toContain(">500 000<");
@@ -216,19 +216,20 @@ describe("the sheet has ONE currency: named once, and again only on the total an
     expect(html).not.toMatch(/1 000 000 XAF|500 000 XAF|1 420 000 XAF/);
   });
 
-  test("the grand total and the amount in words carry it", () => {
+  test("the total is written out, in the currency's own words", () => {
     const html = render();
-    expect(html).toContain("1 631 750 XAF");
-    expect(html).toMatch(/SEVEN HUNDRED FIFTY[^<]*XAF/);
-    // Exactly those two places, plus the header — nowhere else.
-    expect(html.match(/XAF/g)).toHaveLength(3);
+    expect(paper.boxes(html).find((b) => b.label.startsWith("Total Estimate"))).toMatchObject({ value: "1 631 750", words: "ONE MILLION SIX HUNDRED THIRTY-ONE THOUSAND SEVEN HUNDRED FIFTY CFA FRANCS" });
+    expect(html.match(/XAF/g)).toHaveLength(4);
   });
 
-  test("a sheet in another currency prints its one rate to XAF in the header", () => {
-    const html = render({ currency: "EUR", exchange_rate: 655.957 });
-    expect(html).toContain('<div class="cst-mv">EUR</div>');
-    expect(html).toContain("1 EUR = 655,957 XAF");
-    expect(html).toContain("1 631 750 EUR");
+  test("a sheet in another currency prints its one rate to XAF under the total", () => {
+    const eur = { currency: "EUR", exchange_rate: 655.957 };
+    const html = render(eur);
+    expect(html).toContain(">Total Estimate, VAT Included (EUR)<");
+    expect(html).toContain("1 EUR = 655.957 XAF");
+    expect(render(eur, "fr")).toContain("1 EUR = 655,957 XAF");
+    // A sheet in francs has no rate to say.
+    expect(render()).not.toContain("1 XAF =");
   });
 });
 
@@ -272,7 +273,7 @@ describe("the sheet names what it is pricing", () => {
 
   test("the shipment facts print, and an empty one is omitted rather than dashed", () => {
     const html = render();
-    expect(html).toContain("MAEU123456");
+    expect(html).toContain(TPL.sampleData.bl_mawb);
     expect(html).toContain("Antwerp");
     const bare = render({ bl_mawb: null, pol: null, pod: null, eta: null, incoterm: null, carrier: null });
     expect(bare).not.toContain("B/L");
@@ -281,11 +282,18 @@ describe("the sheet names what it is pricing", () => {
   });
 
   test("the counterparty is named — the payload the portal reads", () => {
-    expect(render()).toContain("CIMENCAM SA");
+    expect(paper.box(render(), "Client")).toBe(TPL.sampleData.party.name);
   });
 
-  test("the amount is written out, as every other money document does", () => {
-    expect(render()).toContain("Amount in words");
+  test("a quantity is grouped like the amounts beside it, and a file's own words stay as typed", () => {
+    const facts = { CARGO_WEIGHT: { label: "Weight", value: "54,000 kg" }, CARGO_PACKAGES: { label: "Packages", value: "1,250" }, CARGO_MARKS: { label: "Marks", value: "LOT 12,500 A" } };
+    const html = render({ shipment: { facets: facts, facet_order: Object.keys(facts) } });
+    expect([paper.box(html, "Weight"), paper.box(html, "Packages"), paper.box(html, "Marks")]).toEqual(["54 000 kg", "1 250", "LOT 12,500 A"]);
+  });
+
+  test("an Incoterm frozen with an older form's words prints in today's", () => {
+    const html = render({ incoterm: "DAP", shipment: { facets: { INCOTERM: { label: "Incoterm", value: "DAP \u2014 Delivered At Place" } } } });
+    expect(paper.box(html, "Incoterm")).toBe("DAP (Delivered at Place)");
   });
 });
 
@@ -343,44 +351,41 @@ describe("the seals", () => {
     qrSvg: '<svg id="seal-qr"></svg>',
   });
 
-  const boxes = (html) => html.match(/class="cst-sb( sealed)?"/g) || [];
+  const APPROVED = ["Approved By"];
 
   test("one approver, one box: the approval's seal, and not the submission's (CST-08)", () => {
     const html = render({
       seals: [{ ...SEAL("Accusé de réception"), reasonCode: "ACKNOWLEDGED", signerName: "Awa Preparer" }, { ...SEAL("Approuvé pour expédition"), reasonCode: "APPROVED_DISPATCH" }],
     });
-    expect(boxes(html)).toHaveLength(1);
     // In a costing's own words, not the signature's (E2E-59).
-    expect(html).toContain("Approved by");
+    expect(paper.signers(html).filter((t) => /By$/.test(t))).toEqual(APPROVED);
     expect(html).not.toContain("Accusé de réception");
     // Whoever submitted it is named at the top instead.
-    expect(html).toContain('<div class="cst-mk">Prepared by</div><div class="cst-mv">Awa Preparer</div>');
+    expect(paper.box(html, "Prepared By")).toBe("Awa Preparer");
   });
 
   test("a seal with no reason code (an older row) fills the last box, never one more", () => {
     const html = render({ seals: [SEAL("Approuvé pour expédition")] });
-    expect(boxes(html)).toHaveLength(1);
-    expect(html).toContain("Jean Mbarga");
+    expect(html.match(/class="seal/g)).toHaveLength(1);
+    expect(html).toContain("Jean MBARGA");
   });
 
   test("a validator's seal from before that step was retired still prints", () => {
     const html = render({
       seals: [{ ...SEAL("Examiné et accepté"), reasonCode: "REVIEWED_ACCEPTED" }, { ...SEAL("Approuvé pour expédition"), reasonCode: "APPROVED_DISPATCH" }],
     });
-    expect(boxes(html)).toHaveLength(2);
-    expect(html.indexOf("Checked by")).toBeGreaterThan(-1);
-    expect(html.indexOf("Checked by")).toBeLessThan(html.indexOf("Approved by"));
+    expect(paper.signers(html).filter((t) => /By$/.test(t))).toEqual(["Checked By", "Approved By"]);
   });
 
   test("an unsealed sheet still offers somewhere to sign, and says whose it is", () => {
     // A DRAFT printed for a desk review has nobody to seal it yet, and a page
     // with neither seals nor signature lines cannot be signed at all.
     const html = render({ seals: [] }, "fr");
-    expect(html.match(/class="cst-sbd empty"/g)).toHaveLength(1);
+    expect(html.match(/class="seal-reserve"/g)).toHaveLength(1);
     // In a costing's own words (E2E-59), and whose box it is.
-    expect(html).toContain("Approuvé par");
-    expect(html).toContain("Operations Manager");
-    expect(html).toContain('<div class="cst-mk">Préparé par</div><div class="cst-mv">Jean Mballa</div>');
+    expect(paper.signers(html)).toContain("Approuvé par");
+    expect(html).toContain('<div class="ln">Operations Manager</div>');
+    expect(paper.box(html, "Préparé par")).toBe("Jean Mballa");
   });
 
   test("a line manager's box is named in the sheet's language", () => {
@@ -393,13 +398,24 @@ describe("the seals", () => {
 
   test("a sheet whose projection says nothing of a chain still prints one box, and no empty preparer", () => {
     const html = render({ approvals: undefined, prepared_by: null, seals: [] });
-    expect(boxes(html)).toHaveLength(1);
-    expect(html).not.toContain("Prepared by");
+    expect(paper.signers(html).filter((t) => /By$/.test(t))).toEqual(APPROVED);
+    expect(html).not.toContain("Prepared By");
   });
 
   test("names off the record are escaped", () => {
     const html = render({ prepared_by: "<b>x</b>", approvals: [{ kind: "APPROVE", name: "<i>y</i>", title: "<u>z</u>", at: { en: "03 Sep 2026", fr: "03 sept. 2026" } }] });
     for (const raw of ["<b>x</b>", "<i>y</i>", "<u>z</u>"]) expect(html).not.toContain(raw);
+  });
+
+  test("whoever approved without a seal is named, with their function and the moment", () => {
+    const html = render({ seals: [], approvals: [{ kind: "APPROVE", role: "Finance Manager", name: "Marthe Eyenga", title: "Chief Accountant", at: { en: "03 Sept 2026, 16:47", fr: "03 sept. 2026, 16:47" } }, { kind: "APPROVE", role: "Operations Manager" }] });
+    expect(paper.text(html)).toContain("Approved By Marthe EYENGA Chief accountant 03 Sept 2026, 16:47 Approved By Operations Manager");
+  });
+
+  test("the company's seal and the signer's stamp print when they put them on", () => {
+    const html = render({ seals: [{ ...SEAL("Approuvé pour expédition"), reasonCode: "APPROVED_DISPATCH", companySealB64: "data:image/png;base64,AAAA", nameStampB64: "data:image/png;base64,BBBB" }] });
+    expect(html).toContain('class="cseal" src="data:image/png;base64,AAAA"');
+    expect(html).toContain('class="nstamp" src="data:image/png;base64,BBBB"');
   });
 
   test("one QR a page: the approval's seal, else the sheet's own while it waits", () => {
@@ -428,8 +444,8 @@ describe("the seals", () => {
 describe("the canonical payload", () => {
   const base = {
     number: "CST-1", date: "2026-07-27", status: "APPROVED_LOCKED", dossier_ref: "SBX-1",
-    currency: "XAF", exchange_rate: 1, party: { name: "CIMENCAM SA", lines: [] },
-    carrier: "Maersk", incoterm: "CIF", bl_mawb: "MAEU1", pol: "Antwerp", pod: "Douala", eta: "2026-08-14",
+    currency: "XAF", exchange_rate: 1, party: { name: "Exemple Trading SARL", lines: [] },
+    carrier: "Exemple Line", incoterm: "CIF", bl_mawb: "EXLU1", pol: "Antwerp", pod: "Douala", eta: "2026-08-14",
     lines: [
       { label: "Surestaries", container_type: "40'DRY", qty: 1, unit: 100000, tax: null, is_disbursement: true, upstream_vat: 0, amount: 100000 },
       { label: "Surestaries", container_type: "20'DRY", qty: 1, unit: 60000, tax: null, is_disbursement: true, upstream_vat: 0, amount: 60000 },

@@ -176,7 +176,17 @@ export function TransitOrdersPage() {
       }}
       pagination={{ page: list.page, pageSize: list.pageSize, total: list.total, onPageChange: setPage }}
     >
-      {creating && <TransitForm row={null} onClose={() => setCreating(false)} onSaved={refresh} />}
+      {creating && (
+        <TransitForm
+          row={null}
+          onClose={() => setCreating(false)}
+          onSaved={(saved) => {
+            refresh();
+            // Its next step is on the order, not in this list.
+            openRecord(saved);
+          }}
+        />
+      )}
       {/* Phone only: a desktop `?focus=` was exchanged for the route. */}
       {sheetId && (
         <TransitOrder360Modal

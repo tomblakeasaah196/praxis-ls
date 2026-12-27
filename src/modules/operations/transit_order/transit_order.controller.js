@@ -90,7 +90,7 @@ module.exports = {
   update: asyncHandler(async (req, res) => {
     const b = req.body;
     const data = await req.tenantDb((c) => service.update(c, {
-      id: req.params.id, patch: patchOf(b), lines: b.lines ?? null, actor: actor(req),
+      id: req.params.id, patch: patchOf(b), lines: b.lines ?? null, unlockReason: b.unlock_reason || null, actor: actor(req),
     }));
     res.json({ data });
   }),

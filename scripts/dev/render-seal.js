@@ -19,7 +19,7 @@ const fs = require("fs");
   const qrSvg = await qr.svg(url, { sizeMm: 22 });
 
   const base = {
-    forParty: "SMART LOGISTICS SARL", signedAt: "2026-08-20 14:35 WAT",
+    forParty: "EXEMPLE LOGISTIQUE SARL", signedAt: "2026-08-20 14:35 WAT",
     docRef: "WAYBILL-8842-A",
     contentHash: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     code: "A4B7K92MXQ1P", qrSvg,
@@ -31,7 +31,7 @@ const fs = require("fs");
       signerName: "Jean Mbarga", signerRole: "Commercial Director",
       method: "Verified by email code" }, { language: "en" })],
     ["Tier 2 — Drawn (external counterparty, declared name)", k.sealBlock({ ...base,
-      forParty: "CIMENCAM SA", position: { n: 2, of: 2 }, reason: "Goods received",
+      forParty: "Exemple Trading SARL", position: { n: 2, of: 2 }, reason: "Goods received",
       signerName: "Aïssatou Njoya", signerRole: "Procurement Manager",
       method: "Verified by email code",
       markImageB64: "data:image/svg+xml;base64," + Buffer.from(

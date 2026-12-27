@@ -680,6 +680,7 @@
   "fields": {
     "acceptance": "Acceptation",
     "access_scope": "Ce que la personne voit",
+    "account_amount": "Montant sur le compte",
     "account_code": "Numéro de compte",
     "acquired_on": "Date d'acquisition",
     "acquisition_cost": "Coût d'acquisition",
@@ -1286,6 +1287,7 @@
     "value_amount": "Valeur",
     "vat_amount": "Montant de TVA",
     "vat_percent": "TVA (%)",
+    "vat_reason": "Motif de l'absence de TVA",
     "vat_registered": "Assujettie à la TVA",
     "vat_total": "Total TVA",
     "vault_id": "Document",

@@ -67,7 +67,7 @@ function fakeClient() {
 function stubNote(over = {}) {
   const row = {
     delivery_note_id: DN, dossier_id: DOSSIER, entity_id: ENTITY,
-    status: "DRAFT", doc_number: null, consignee: "CIMENCAM SA",
+    status: "DRAFT", doc_number: null, consignee: "Exemple Trading SARL",
     address: "Zone Industrielle, Douala", delivery_date: null,
     received_by_name: null, ...over,
   };
@@ -87,7 +87,7 @@ beforeEach(() => {
   jest.spyOn(repo, "insertContainer").mockImplementation(async (_c, d) => d);
   jest.spyOn(repo, "insertDN").mockImplementation(async (_c, d) => ({ delivery_note_id: DN, ...d }));
   jest.spyOn(repo, "dossierBrief").mockResolvedValue({
-    dossier_id: DOSSIER, ref: "SBX-2026-0001", entity_id: ENTITY, client_name: "CIMENCAM SA",
+    dossier_id: DOSSIER, ref: "SBX-2026-0001", entity_id: ENTITY, client_name: "Exemple Trading SARL",
   });
 });
 
@@ -146,7 +146,7 @@ describe("legacy — a number is burned once, at issue", () => {
 describe("legacy — the container paste box becomes a pick from the file", () => {
   it("snapshots the file's own number and seal onto the note", async () => {
     jest.spyOn(repo, "unitsOnDossier").mockResolvedValue(new Map([
-      [UNIT_A, { dossier_container_unit_id: UNIT_A, container_no: "TCLU1234567", seal_no: "SL889231", gross_weight_kg: 21000 }],
+      [UNIT_A, { dossier_container_unit_id: UNIT_A, container_no: "EXLU1234567", seal_no: "SL889231", gross_weight_kg: 21000 }],
     ]));
     jest.spyOn(repo, "getFull").mockResolvedValue({ delivery_note_id: DN, status: "DRAFT" });
 
@@ -160,7 +160,7 @@ describe("legacy — the container paste box becomes a pick from the file", () =
     // what was signed for.
     expect(row).toMatchObject({
       dossier_container_unit_id: UNIT_A,
-      container_no: "TCLU1234567",
+      container_no: "EXLU1234567",
       seal_no: "SL889231",
       gross_weight_kg: 21000,
     });
@@ -180,11 +180,11 @@ describe("legacy — the container paste box becomes a pick from the file", () =
 
     await service.create(fakeClient(), {
       dossierId: DOSSIER, lines: [{ label: "x" }],
-      containers: [{ container_no: "tclu999888 " }],
+      containers: [{ container_no: "exlu999888 " }],
     });
 
     const [, row] = repo.insertContainer.mock.calls[0];
-    expect(row.container_no).toBe("TCLU999888");
+    expect(row.container_no).toBe("EXLU999888");
     expect(row.dossier_container_unit_id).toBeNull();
   });
 });
@@ -332,7 +332,7 @@ describe("the printed manifest", () => {
   it("prints ALL containers, however many", () => {
     // Legacy hard-coded 18 slots and silently dropped the rest: data loss on a
     // document whose whole job is to say what was handed over.
-    const many = Array.from({ length: 22 }, (_, i) => ({ container_no: `TCLU${i}` }));
+    const many = Array.from({ length: 22 }, (_, i) => ({ container_no: `EXLU${i}` }));
     const html = render({ containers: many });
     for (const c of many) expect(html).toContain(`>${c.container_no}<`);
   });

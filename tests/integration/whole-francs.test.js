@@ -26,6 +26,7 @@
  */
 
 const { nested } = require("./helpers/nested-transaction");
+const { readPaper, addedUp } = require("../helpers/printed-paper");
 
 const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
 const d = hasDb ? describe : describe.skip;
@@ -224,6 +225,49 @@ d("amounts in whole francs (real Postgres)", () => {
     await receive(clientId, 1018130);
     expect(await balance(own)).toBe(0);
     expect(await owedOn(invoiceId)).toBe(0);
+  }));
+
+  test("charges that come to half a franc: every paper adds up as it is read, and its total is the ledger's", () => isolated(async () => {
+    const registry = require("../../src/services/documents/templates/registry");
+    const kit = require("../../src/services/documents/templates/kit");
+    const { clientId, dossierId } = await newFile();
+    const { tax_code_id: vat } = await one("SELECT tax_code_id FROM posting_rule WHERE dictionary_item_id = $1", [sold]);
+    const port = (label, qty, unit_cost) => ({ dictionary_item_id: passedOn, label, qty, unit_cost, is_disbursement: true, upstream_vat_rate_percent: 19.25 });
+    const fee = (label, unit_cost) => ({ dictionary_item_id: sold, label, qty: 1, unit_cost, is_disbursement: false, tax_code_id: vat });
+    // 125,000 with its 24,062.50 of VAT and the four like it, then our fees with 91,437.50 and 17,326.93.
+    const costing = await svc.costings.createDraft(c, {
+      data: { dossier_id: dossierId, lines: [
+        port("Clearance", 1, 125000), port("Documentation", 1, 45000), port("Port, 20ft", 3, 96500), port("Handling, 20ft", 3, 118750), port("Handling, 40ft", 2, 167300),
+        fee("Agency", 475000), fee("File opening", 90010),
+      ] }, actor,
+    });
+    await c.query("UPDATE costing SET status = 'APPROVED_LOCKED' WHERE costing_id = $1", [costing.costing_id]);
+    const { quotation_id: id } = await svc.quotations.createFromCosting(c, { costingId: costing.costing_id, actor });
+    await svc.quotations.issue(c, { before: await one("SELECT * FROM quotation WHERE quotation_id = $1", [id]), entityId: ENTITY, actor });
+    await svc.quotations.accept(c, { id, actor });
+    const { invoice_id: invoiceId } = await svc.quotations.convert(c, { id, actor });
+    const { posted } = await svc.invoices.submit(c, { invoiceId, entryDate: today, actor });
+    const note = await svc.credits.createDraft(c, { entityId: ENTITY, reversesInvoiceId: invoiceId, actor, lines: [
+      { dictionary_item_id: passedOn, label: "Clearance", amount: 149062.5 }, { dictionary_item_id: passedOn, label: "Documentation", amount: 53662.5 },
+      { dictionary_item_id: sold, label: "Agency", amount: 200 },
+    ] });
+    const credited = await svc.credits.post(c, { creditNoteId: note.invoice_id, entryDate: today, actor });
+    await checkLedger();
+
+    const [billed, back] = [2045569, 202965]; // 1,371,794 + 565,010 + 108,765, and 149,063 + 53,663 + 200 + 39
+    for (const [kind, recordId, total] of [["COSTING", costing.costing_id, billed], ["QUOTATION", id, billed], ["FINAL_INVOICE", invoiceId, billed], ["CREDIT_NOTE", note.invoice_id, back]]) {
+      const { data } = await svc.templates.loadRecord(c, kind, recordId);
+      expect([kind, data.lines.map((l) => l.amount).filter((a) => !Number.isInteger(a))]).toEqual([kind, []]);
+      for (const language of ["en", "fr"]) {
+        const page = readPaper(registry.get(kind).build(data, { ...kit.defaults(), language }, { legal_name: "Example" }, null));
+        expect([kind, language, page.total, addedUp(page)]).toEqual([kind, language, total, { rows: total, parts: total }]);
+        expect([kind, language, page.text.includes(kit.words(total, language, 0))]).toEqual([kind, language, true]);
+      }
+    }
+    const own = await accountOf("client", clientId);
+    const onAccount = async (entryId) => (await legs(entryId)).find(([account]) => account === own);
+    expect([await onAccount(posted.invoice.entry_id), await onAccount(credited.entry.entry_id)]).toEqual([[own, billed, 0], [own, 0, back]]);
+    expect(await balance(own)).toBe(billed - back);
   }));
 
   test("an advance and a credit note typed with cents are recorded whole, and the client still ends at zero", () => isolated(async () => {

@@ -15,7 +15,8 @@ const {
   PDF_FONT_MONO,
   __reset,
 } = require("../../src/services/pdf.fonts");
-const { buildInvoiceHtml } = require("../../src/services/pdf.templates");
+const kit = require("../../src/services/documents/templates/kit");
+const registry = require("../../src/services/documents/templates/registry");
 
 beforeEach(() => __reset());
 
@@ -81,16 +82,11 @@ describe("embedded PDF fonts", () => {
 
 describe("generated documents carry the faces", () => {
   it("puts the @font-face rules in the invoice HTML itself", () => {
-    const html = buildInvoiceHtml({
-      doc_number: "SLAS-2026-0142",
-      entity: "Smart Logistics",
-      client: "ACME",
-      lines: [{ label: "Freight", line_ht: 100 }],
-      totals: { service_ht: 100, disbursement_total: 0, vat_total: 19.25 },
-    });
+    const invoice = registry.get("FINAL_INVOICE");
+    const html = invoice.build(invoice.sampleData, kit.mergeCfg({}, { language: "en" }), { legal_name: "Example Logistics SARL" }, null);
     expect(html).toContain("@font-face");
     expect(html).toContain("data:font/woff2;base64,");
-    expect(html).toContain("font-family:'Noto Sans', sans-serif");
+    expect(html).toMatch(/font-family:\s*'Noto Sans', sans-serif/);
     // The pre-library names must be gone: neither was ever present in the
     // rendering container, and Noto Sans Mono is not one of the fifteen.
     expect(html).not.toContain("Noto Sans Mono");

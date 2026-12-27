@@ -43,7 +43,8 @@ module.exports = {
   // Finance's decision on a declaration (15570).
   confirmClaim: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.confirmClaim(c, {
-      claimId: req.params.claimId, entryDate: req.body.entry_date || null, actor: actor(req), ip: req.ip,
+      claimId: req.params.claimId, entryDate: req.body.entry_date || null, accountAmount: req.body.account_amount ?? null,
+      actor: actor(req), ip: req.ip,
     })) })),
   returnClaim: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.returnClaim(c, {
@@ -72,7 +73,7 @@ module.exports = {
   returnCash: asyncHandler(async (req, res) => {
     const b = req.body;
     const r = await req.tenantDb((c) => service.returnCash(c, {
-      advanceId: req.params.id, amount: b.amount, treasuryAccountId: b.treasury_account_id,
+      advanceId: req.params.id, amount: b.amount, accountAmount: b.account_amount ?? null, treasuryAccountId: b.treasury_account_id,
       entryDate: b.entry_date, memo: b.memo, actor: actor(req), ip: req.ip,
     }));
     res.status(201).json({ data: r });

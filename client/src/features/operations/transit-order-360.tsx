@@ -196,7 +196,8 @@ export function TransitOrder360({
 }) {
   const order = useResource(() => api.getTransitOrder(id), [id, currentLocale()]);
   const [tab, setTab] = useUrlTab<TransitOrder360Tab>(TRANSIT_360_TABS, "details");
-  const [editing, setEditing] = React.useState(false);
+  /** Its form is open; `unlock` is why, when saving it opens an approved order again. */
+  const [editing, setEditing] = React.useState<{ unlock?: string } | null>(null);
   const data = order.data;
 
   // `order.reload` is a stable callback; `order` itself is a fresh object every
@@ -222,7 +223,7 @@ export function TransitOrder360({
   const count: Partial<Record<TransitOrder360Tab, string>> = {
     cargo: data.lines?.length ? String(data.lines.length) : undefined,
   };
-  const actions = <OrderActions order={data} onEdit={() => setEditing(true)} onChanged={refresh} />;
+  const actions = <OrderActions order={data} onEdit={(unlock) => setEditing({ unlock })} onChanged={refresh} />;
 
   return (
     <div className="space-y-5">
@@ -263,7 +264,7 @@ export function TransitOrder360({
       {tab === "cargo" && <CargoTab order={data} />}
       {tab === "documents" && <DocumentsTab order={data} />}
 
-      {editing && <TransitForm row={data} onClose={() => setEditing(false)} onSaved={refresh} />}
+      {editing && <TransitForm row={data} unlock={editing.unlock} onClose={() => setEditing(null)} onSaved={refresh} />}
     </div>
   );
 }

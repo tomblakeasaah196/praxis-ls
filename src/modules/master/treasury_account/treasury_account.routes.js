@@ -6,7 +6,7 @@
 "use strict";
 const express = require("express");
 const { authMiddleware } = require("../../../middleware/auth");
-const { requirePermission } = require("../../../middleware/rbac");
+const { requirePermission, requireAnyPermission } = require("../../../middleware/rbac");
 const controller = require("./treasury_account.controller");
 const validator = require("./treasury_account.validator");
 const { requireTreasuryReader } = require("./treasury_account.access");
@@ -36,6 +36,11 @@ treasuryRouter.get("/:id/360", ...reader, controller.dossier);
 // The ledger lines behind the 360's movement tiles, a page at a time. Same
 // gate as the 360, which already shows the account's recent lines.
 treasuryRouter.get("/:id/lines", ...reader, validator.linesQuery, controller.lines);
+// What an amount is on this account at the day's rate (E2E-95). It says rates
+// and nothing the account holds, so it follows the screens that record money:
+// payment requests, client advances, receipts, loans.
+const records = ["MOD-49", "MOD-50", "MOD-52", "MOD-53"].map((m) => [m, "view"]);
+treasuryRouter.get("/:id/exchange", requireAnyPermission([[MODULE, "view"], ...records]), validator.exchangeQuery, controller.exchange);
 treasuryRouter.post("/", requirePermission(MODULE, "create"), validator.create, controller.create);
 treasuryRouter.patch("/:id", requirePermission(MODULE, "edit"), validator.update, controller.update);
 treasuryRouter.post("/:id/active",  requirePermission(MODULE, "edit"), validator.setActive, controller.setActive);

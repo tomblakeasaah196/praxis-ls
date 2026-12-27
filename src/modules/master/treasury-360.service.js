@@ -19,6 +19,7 @@
  */
 "use strict";
 const { page, TOTAL_COL, splitTotal } = require("../../shared/db/query-helpers");
+const { identityPrefix } = require("../../shared/db/identity-schema");
 // treasury_account.repo is loaded lazily from load() so that the require graph
 // stays a DAG (this file lives in master/, its consumer is treasury_account/
 // two levels down, and pre-loading would circle).
@@ -181,11 +182,12 @@ async function _monthlySeries(client, accountCode) {
   }));
 }
 
-/** The custodian card for petty cash (`u.full_name`, email, phone…). */
+/** The custodian card for petty cash: who holds it, and how to reach them. */
 async function _custodian(client, userId) {
   if (!userId) return null;
   const { rows } = await client.query(
-    "SELECT user_id, full_name, email, phone, is_active FROM app_user WHERE user_id = $1",
+    "SELECT user_id, full_name, email, whatsapp_number AS phone, (status = 'ACTIVE' AND archived_at IS NULL) AS is_active " +
+    `  FROM ${await identityPrefix(client)}app_user WHERE user_id = $1`,
     [userId],
   );
   return rows[0] || null;
@@ -195,7 +197,7 @@ async function _custodian(client, userId) {
 async function _verifier(client, userId) {
   if (!userId) return null;
   const { rows } = await client.query(
-    "SELECT user_id, full_name, email FROM app_user WHERE user_id = $1",
+    `SELECT user_id, full_name, email FROM ${await identityPrefix(client)}app_user WHERE user_id = $1`,
     [userId],
   );
   return rows[0] || null;
@@ -406,8 +408,8 @@ async function positions(client) {
     });
   }
   const { rows: held } = await client.query(
-    "SELECT COALESCE(SUM(CASE WHEN jl.account_code LIKE '581%' THEN jl.debit - jl.credit ELSE 0 END),0)::numeric AS advances, " +
-    "       COALESCE(SUM(CASE WHEN jl.account_code LIKE '585%' THEN jl.debit - jl.credit ELSE 0 END),0)::numeric AS in_transit " +
+    "SELECT COALESCE(SUM(CASE WHEN jl.account_code LIKE '581%' THEN jl.debit_base - jl.credit_base ELSE 0 END),0)::numeric AS advances, " +
+    "       COALESCE(SUM(CASE WHEN jl.account_code LIKE '585%' THEN jl.debit_base - jl.credit_base ELSE 0 END),0)::numeric AS in_transit " +
     "  FROM journal_line jl JOIN journal_entry je ON je.entry_id = jl.entry_id " +
     " WHERE je.status = 'validated' AND (jl.account_code LIKE '581%' OR jl.account_code LIKE '585%')",
   );

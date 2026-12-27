@@ -23,4 +23,30 @@ async function receivingAccount(client, { entityId, code = null, usual }) {
   return code;
 }
 
-module.exports = { receivingAccount };
+/**
+ * The currency one of our accounts is held in, by its record or by its ledger
+ * account (the company's own one first). Francs when it is neither.
+ */
+async function heldIn(client, { id = null, code = null, entityId = null }) {
+  const { rows: [a] } = await client.query(
+    `SELECT currency FROM treasury_account
+      WHERE treasury_account_id = $1::uuid OR ($1::uuid IS NULL AND coa_code = $2)
+      ORDER BY (entity_id = $3::uuid) DESC NULLS LAST, is_active DESC, created_at LIMIT 1`,
+    [id, code, entityId],
+  );
+  return String((a && a.currency) || "XAF").trim();
+}
+
+/** Among these ledger accounts, the banks, tills and mobile money accounts, each with the currency it is kept in. */
+async function currenciesHeld(client, { codes, entityId = null }) {
+  if (!codes.length) return new Map();
+  const { rows } = await client.query(
+    `SELECT DISTINCT ON (coa_code) coa_code, currency FROM treasury_account
+      WHERE coa_code = ANY($1::text[])
+      ORDER BY coa_code, (entity_id = $2::uuid) DESC NULLS LAST, is_active DESC, created_at`,
+    [codes, entityId],
+  );
+  return new Map(rows.map((a) => [String(a.coa_code).trim(), String(a.currency || "XAF").trim()]));
+}
+
+module.exports = { receivingAccount, heldIn, currenciesHeld };

@@ -59,7 +59,7 @@ module.exports = {
   }),
   disburse: asyncHandler(async (req, res) => {
     const b = req.body;
-    const data = await req.tenantDb((c) => service.disburse(c, { id: req.params.id, amount: b.amount === undefined ? null : b.amount, entityId: b.entity_id || null, entryDate: b.entry_date, treasuryAccountId: b.treasury_account_id, holderUserId: b.holder_user_id, memo: b.memo || null, actor: actor(req), ip: req.ip }));
+    const data = await req.tenantDb((c) => service.disburse(c, { id: req.params.id, amount: b.amount === undefined ? null : b.amount, accountAmount: b.account_amount ?? null, entityId: b.entity_id || null, entryDate: b.entry_date, treasuryAccountId: b.treasury_account_id, holderUserId: b.holder_user_id, memo: b.memo || null, actor: actor(req), ip: req.ip }));
     /*
      * The receipt for THIS instalment (12773). The service captured the vault
      * row and sealed it inside the transaction; the bytes are rendered out of

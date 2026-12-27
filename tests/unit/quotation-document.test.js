@@ -20,7 +20,7 @@ const registry = require("../../src/services/documents/templates/registry");
 const doc = require("../../src/services/documents/templates/quotation-document");
 const rules = require("../../src/modules/commercial/quotation/quotation.rules");
 
-const entity = { legal_name: "Smart Logistics SARL", address: "Douala", niu: "M0123" };
+const entity = { legal_name: "Exemple Logistique SARL", address: "Douala", niu: "M0123" };
 const cfg = (language) => ({ language, show: { signature: true } });
 
 const record = (over = {}) => ({
@@ -30,7 +30,7 @@ const record = (over = {}) => ({
   currency: "XAF",
   title: "Sea freight, Douala to N'Djamena",
   version: 2,
-  party: { name: "CIMENCAM SA", lines: ["NIU P0123"] },
+  party: { name: "Exemple Trading SARL", lines: ["NIU P0123"] },
   payment_terms_days: 30,
   lines: [
     { label: "Ocean freight 40ft", qty: 2, unit: 450000, tax: 19.25, tax_rate: 19.25, amount: 900000, client_heading_code: "FREIGHT", client_heading_en: "Freight", client_heading_fr: "Fret", client_heading_sort: 10 },
@@ -193,11 +193,14 @@ const size = (h) => Number([...h.matchAll(/--k:\s*([\d.]+)/g)].pop()[1]);
 describe("what it is for (E2E-70)", () => {
   test("its subject: the title, or the service and route it answers", () => {
     const { subjectOf } = require("../../src/modules/commercial/quotation/quotation.mail");
+    const { subjectInWords } = require("../../src/modules/operations/_shared/file-route");
     const asked = { service: "Air Freight Import", from: "Paris", to: "Douala" };
+    // An email draws the route, the paper says it.
     expect(subjectOf({ title: null, ...asked })).toBe("Air Freight Import, Paris → Douala");
-    expect(subjectOf({ title: "Machines for the plant", ...asked })).toBe("Machines for the plant");
-    const printed = build(seven("en", { title: null, subject: subjectOf(asked) }), "en");
-    expect(printed).toContain("Air Freight Import, Paris → Douala");
+    expect(subjectInWords({ title: null, ...asked }, "en")).toBe("Air Freight Import, Paris to Douala");
+    for (const say of [subjectOf, subjectInWords]) expect(say({ title: "Machines for the plant", ...asked })).toBe("Machines for the plant");
+    const printed = build(seven("en", { title: null, subject: subjectInWords(asked, "en") }), "en");
+    expect(printed).toContain("Air Freight Import, Paris to Douala");
     expect(build(seven("en", { title: null, subject: null }), "en")).not.toContain("Subject");
   });
 });
@@ -217,7 +220,7 @@ describe("one page (owner, 22/12/2026)", () => {
     const h = build(seven("en", stages["signed by us"]), "en");
     const strip = h.slice(h.lastIndexOf('<div class="strip">'));
     const [ours, theirs] = strip.split('<div class="sb"').slice(1);
-    expect(ours).toContain("For Smart Logistics SARL");
+    expect(ours).toContain("For Exemple Logistique SARL");
     expect(ours).toContain("Awa NDIAYE");
     expect(theirs).toContain("For Société Industrielle des Plantations du Littoral SA");
     expect(theirs).toContain("Name, signature, date and stamp");
@@ -278,14 +281,14 @@ describe("what the total is made of", () => {
   const made = (over = {}, language = "en") => doc.totalRows(record(over), cfg(language)).map((r) => [r.label[language], r.amount]);
 
   test("services, their VAT, and what is paid on the client's behalf, adding up to the total", () => {
-    expect(made()).toEqual([["Services, taxed", 1185500], ["VAT 19.25%", 228233.75], ["Paid on your behalf, no VAT", 320000]]);
+    expect(made()).toEqual([["Services, taxed", 1185500], ["VAT 19.25%", 228234], ["Paid on your behalf, no VAT", 320000]]);
     expect(made({}, "fr").map(([label]) => label)).toEqual(["Prestations taxées", expect.stringMatching(/^TVA 19,25\s%$/), "Débours, sans TVA"]);
   });
 
   test("one kind alone needs no split: a subtotal, and its VAT when it has any", () => {
     const { lines } = record();
     const ours = lines.filter((l) => !l.is_disbursement);
-    expect(made({ lines: ours, totals: { service_ht: 1185500, vat_total: 228208.75, total_ttc: 1413708.75 } })).toEqual([["Subtotal", 1185500], ["VAT 19.25%", 228208.75]]);
+    expect(made({ lines: ours, totals: { service_ht: 1185500, vat_total: 228208.75, total_ttc: 1413708.75 } })).toEqual([["Subtotal", 1185500], ["VAT 19.25%", 228209]]);
     expect(made({ lines: [lines[3]], totals: { service_ht: 320000, vat_total: 0, total_ttc: 320000 } })[0]).toEqual(["Subtotal", 320000]);
   });
 
@@ -293,7 +296,7 @@ describe("what the total is made of", () => {
     const lines = record().lines.map((l, i) => (i === 0 ? { ...l, tax: null, tax_rate: 0 } : l));
     const free = lines[0].amount;
     expect(made({ lines, totals: { service_ht: 1505500, vat_total: 54958.75, total_ttc: 1560458.75 } })).toEqual([
-      ["Services, taxed", 1185500 - free], ["Services, no VAT", free], ["VAT 19.25%", 54958.75], ["Paid on your behalf, no VAT", 320000],
+      ["Services, taxed", 1185500 - free], ["Services, no VAT", free], ["VAT 19.25%", 54959], ["Paid on your behalf, no VAT", 320000],
     ]);
   });
 });

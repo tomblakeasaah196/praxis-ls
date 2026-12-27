@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * The document kit's amount-in-words and signatory blocks.
+ * The document kit's figures and amounts in words.
  *
  * WHY THE WORDS TESTS ARE BYTE-LEVEL. The amount in words goes on the PO,
  * supplier invoice and invoice family — OHADA commercial documents a client and
@@ -10,11 +10,6 @@
  * cent/cents rule ("deux cents", "deux cent trois", "deux cent mille"). The
  * legacy (`print-po.php` `numberToWords`) was English-only and always appended
  * "AND 00 CENTS", which is wrong for XAF.
- *
- * WHY THE SIGNER TESTS EXIST. `signerBlock` replaced the one static
- * `cfg.signature.name` with per-document actors (issuer/approver/validated_by/
- * received_by). An empty sign-off must still print its ruled line so the paper
- * stays hand-fillable, and the block must honour the beautify signature toggle.
  */
 
 const k = require("../../src/services/documents/templates/kit");
@@ -97,38 +92,5 @@ describe("money symbol + decimals from cfg.currencies", () => {
 
   test("falls back to the code when no catalogue is passed", () => {
     expect(k.money(1234.56, "USD")).toContain("USD");
-  });
-});
-
-describe("signerBlock", () => {
-  const cfg = { show: { signature: true }, language: "en" };
-
-  test("renders a labelled slot per signer with name · title", () => {
-    const html = k.signerBlock(
-      [
-        { label: { fr: "Validé par", en: "Validated by" }, name: "Alice Ngo", title: "Directrice" },
-        { label: { fr: "Approuvé par", en: "Approved by" }, name: "Paul Biya" },
-      ],
-      cfg,
-    );
-    expect(html).toContain("Validated by");
-    expect(html).not.toContain("Validé par");
-    expect(html).toContain("Alice Ngo · Directrice");
-    expect(html).toContain("Approved by");
-    expect(html).toContain("Paul Biya");
-  });
-
-  test("a signer with no name still prints its ruled line (hand-fillable)", () => {
-    const html = k.signerBlock([{ label: { fr: "Reçu par", en: "Received by" }, name: null }], cfg);
-    expect(html).toContain("Received by");
-    expect(html).toContain('class="ln">');
-  });
-
-  test("honours the signature beautify toggle", () => {
-    expect(k.signerBlock([{ label: "X", name: "Y" }], { show: { signature: false } })).toBe("");
-  });
-
-  test("empty signer list renders nothing", () => {
-    expect(k.signerBlock([], cfg)).toBe("");
   });
 });

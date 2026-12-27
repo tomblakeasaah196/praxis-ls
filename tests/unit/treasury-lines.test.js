@@ -20,11 +20,15 @@ jest.mock("../../src/middleware/auth", () => ({
 }));
 jest.mock("../../src/middleware/rbac", () => {
   const { AppError } = jest.requireActual("../../src/utils/errors");
+  const anyOf = (specs) => (req, _res, next) => {
+    const held = String(req.headers["x-grants"] || "").split(",");
+    return specs.some(([mod, action]) => held.includes(`${mod}:${action}`))
+      ? next()
+      : next(new AppError("PERMISSION_DENIED", `No permission for ${specs.map((s) => s.join(".")).join(" or ")}`, 403));
+  };
   return {
-    requirePermission: (mod, action) => (req, _res, next) =>
-      String(req.headers["x-grants"] || "").split(",").includes(`${mod}:${action}`)
-        ? next()
-        : next(new AppError("PERMISSION_DENIED", `No permission for ${mod}.${action}`, 403)),
+    requirePermission: (mod, action) => anyOf([[mod, action]]),
+    requireAnyPermission: anyOf,
     requireCapability: () => (_req, _res, next) => next(),
     // D4: the wider Treasury read (Treasury edit OR Journals view), from the
     // same header the gate above reads.
@@ -174,5 +178,35 @@ describe("who reads a treasury account's lines (D4)", () => {
     expect(narrow.body.pagination.total).toBe(1);
     const wide = await request(app()).get("/treasury-accounts").set("x-grants", "MOD-09:view,MOD-55:view");
     expect(wide.body.data[0].account_number).toBe("10005-0001");
+  });
+});
+
+/*
+ * E2E-95: what 1,000 euros are on an account in francs. Whoever records money
+ * needs it before they post, and it says nothing of what the account holds.
+ */
+describe("GET /treasury-accounts/:id/exchange", () => {
+  const ask = (grants, qs = "?currency=EUR&amount=1000&on=2026-12-25") =>
+    request(app()).get(`/treasury-accounts/${ACC}/exchange${qs}`).set("x-grants", grants);
+  beforeEach(() => {
+    jest.spyOn(accRepo, "get").mockResolvedValue({ treasury_account_id: ACC, label: "Afriland 521-1", currency: "XAF", opening_balance: "5000000" });
+  });
+
+  test("answers both amounts and the rate, and nothing the account holds", async () => {
+    const res = await ask("MOD-49:view");
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({
+      on: "2026-12-25", amount: 1000, currency: "EUR", rate: 655.957,
+      account_amount: 655957, account_currency: "XAF", account_rate: 1, worth: 655957,
+    });
+  });
+
+  test("is for those who record money, and for the treasury", async () => {
+    for (const mod of ["MOD-09", "MOD-49", "MOD-50", "MOD-52", "MOD-53"]) expect((await ask(`${mod}:view`)).status).toBe(200);
+    expect((await ask("MOD-27:view")).status).toBe(403);
+  });
+
+  test("asks for an amount", async () => {
+    expect((await ask("MOD-49:view", "?currency=EUR")).status).toBe(422);
   });
 });

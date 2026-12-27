@@ -4,7 +4,7 @@
  */
 "use strict";
 const { makeRepo } = require("../../../shared/crud/resource");
-const { page, insertOne } = require("../../../shared/db/query-helpers");
+const { page, appendLine } = require("../../../shared/db/query-helpers");
 
 const base = makeRepo({ table: "grn_inbound", pk: "grn_inbound_id", activeColumn: null, searchColumn: null, orderBy: "created_at DESC",
   // API F-29: explicit allow-list; anything else is refused, not interpolated.
@@ -13,9 +13,9 @@ const base = makeRepo({ table: "grn_inbound", pk: "grn_inbound_id", activeColumn
 
 module.exports = {
   ...base,
-  insertLine: (client, data) => insertOne(client, "grn_line", data),
+  insertLine: (client, data) => appendLine(client, "grn_line", "grn_inbound_id", data),
   listLines: async (client, id) =>
-    (await client.query("SELECT * FROM grn_line WHERE grn_inbound_id = $1 ORDER BY grn_line_id", [id])).rows,
+    (await client.query("SELECT * FROM grn_line WHERE grn_inbound_id = $1 ORDER BY line_no NULLS FIRST, grn_line_id", [id])).rows,
   async list(client, q = {}) {
     const { limit, offset } = page(q);
     const params = [limit, offset];

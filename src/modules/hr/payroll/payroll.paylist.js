@@ -17,6 +17,7 @@ const events = require("./payroll.events");
 const { audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { buildWorkbook, resolveContext } = require("../../../services/spreadsheet");
+const payListDocument = require("../../../services/documents/templates/pay-list-document");
 
 const L = (en, fr) => ({ en, fr });
 const METHOD = {
@@ -35,12 +36,9 @@ const W = {
   holder: L("Account Holder", "Titulaire"),
   net: L("Net Pay", "Net à payer"),
   total: L("Total", "Total"),
-  staff: L("Staff", "Personnel"),
   others: L("Withheld for Others", "Retenu pour des tiers"),
   payee: L("For", "Pour"),
   amount: L("Amount", "Montant"),
-  month: L("Month", "Mois"),
-  people: L("People", "Personnes"),
   missing: L("Not on the employee page", "Absent de la fiche employé"),
 };
 const t = (v, lang) => (v ? v[lang === "fr" ? "fr" : "en"] : "");
@@ -69,7 +67,7 @@ async function payList(client, { id }) {
   const rows = (await repo.payListRows(client, id))
     .filter((r) => Number(r.net_pay) > 0)
     .map(({ bank_block, ...r }) => ({ ...r, net_pay: Number(r.net_pay), ...destination({ ...r, bank_block }) }));
-  const others = posting.payables(await repo.listItems(client, id)).filter((p) => p.key !== "net").map(({ label, amount }) => ({ label, amount }));
+  const others = posting.payables(await repo.listItems(client, id)).filter((p) => p.key !== "net").map(({ key: _key, ...o }) => o);
   const sum = (xs, k) => xs.reduce((n, x) => n + Number(x[k]), 0);
   return {
     payroll_run_id: id, entity_id: run.entity_id, period_code: run.period_code, status: run.status, currency: "XAF",
@@ -121,25 +119,8 @@ async function toPdf(client, list, { language }) {
   const pdf = require("../../../services/pdf.service");
   const { cfg, entity } = await templates.resolveCfg(client, "PAYSLIP", list.entity_id, null, { language });
   cfg.watermark = k.watermarkFor(client, "");
-  const lang = cfg.language === "fr" ? "fr" : "en";
-  const figure = (n) => k.money(n, list.currency, cfg);
-  const cols = ["name", "staff_no", "method", "bank", "account"].map((key) => ({ key, label: W[key] }));
-  const html = [
-    k.standardHead(entity, cfg, {
-      title: W.title,
-      meta: [[W.month, posting.monthLabel(list.period_code, lang)], [W.people, String(list.rows.length)], [W.total, figure(list.total)]],
-    }),
-    k.section(W.staff, k.lineTable(
-      [...cols, { key: "net", label: W.net, num: true }],
-      [...list.rows.map((r) => ({ ...wordsFor(r, lang), net: figure(r.net_pay) })), { name: t(W.total, lang), net: figure(list.total) }], cfg,
-    ), cfg),
-    list.others.length ? k.section(W.others, k.lineTable(
-      [{ key: "payee", label: W.payee }, { key: "amount", label: W.amount, num: true }],
-      [...list.others.map((o) => ({ payee: o.label, amount: figure(o.amount) })), { payee: t(W.total, lang), amount: figure(list.others_total) }], cfg,
-    ), cfg) : "",
-    k.standardFoot(entity, cfg, null),
-  ].join("");
-  return pdf.renderHtml(k.shell(t(W.title, lang), html, cfg));
+  const month = posting.monthLabel(list.period_code, cfg.language === "fr" ? "fr" : "en");
+  return pdf.renderHtml(payListDocument.build({ ...list, month }, cfg, entity));
 }
 
 /** The list as a file. Audited before it is handed over: these are bank details. */

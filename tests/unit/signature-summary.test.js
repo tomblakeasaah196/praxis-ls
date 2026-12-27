@@ -148,6 +148,13 @@ describe("the amendment panel names what changed, and shows values only where it
     expect(out).toEqual([{ field: "lines", label: "Line items", before: null, after: null }]);
   });
 
+  test("the rate of a quotation in another currency is named in words, never written as an amount", () => {
+    const at = (rate) => canonical.canonical("QUOTATION", { ...fixtures.QUOTATION, currency: "EUR", exchange: { rate, fixed: true } });
+    const named = (language) => summary.describeChanges(canonical.diff(at(655.957), at(656)), { currency: "EUR", language });
+    expect(named("en")).toEqual([{ field: "exchange_rate", label: "Exchange rate", before: null, after: null }]);
+    expect(named("fr")).toEqual([{ field: "exchange_rate", label: "Taux de change", before: null, after: null }]);
+  });
+
   test("totals are named, not itemised", () => {
     const out = changes({ totals: { total_ttc: 1 } }, { totals: { total_ttc: 2 } });
     expect(out[0].before).toBeNull();

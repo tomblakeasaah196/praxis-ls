@@ -279,6 +279,8 @@ export type TransitOrder = PaperTrail & {
   allowed_transitions?: TransitStatus[];
   /** Why the Issue button is disabled, in words. */
   issue_blockers?: string[];
+  /** A draft: whether sending it for approval asks anybody. With no chain it is approved at once. */
+  approval_chain?: boolean | null;
 };
 
 export type TransitOrderInput = {
@@ -299,6 +301,8 @@ export type TransitOrderInput = {
   instructions?: string | null;
   submitted_docs?: (string | { code: string; note?: string })[];
   lines?: TransitOrderLine[];
+  /** On an edit of an approved order: why it is opened again. It opens with this save, or not at all. */
+  unlock_reason?: string;
 };
 
 /** The one transit order of a file, as the form names it when the file has it already. */
@@ -419,8 +423,6 @@ export const submitTransitOrder = (id: string) =>
   tenant<TransitOrder>(`/transit-orders/${id}/submit-for-approval`, { method: "POST", body: {} });
 export const withdrawTransitOrder = (id: string) =>
   tenant<TransitOrder>(`/transit-orders/${id}/withdraw-approval`, { method: "POST", body: {} });
-export const unlockTransitOrder = (id: string, reason: string) =>
-  tenant<TransitOrder>(`/transit-orders/${id}/unlock`, { method: "POST", body: { reason } });
 export const transitOrderSendDefaults = (id: string) =>
   tenant<PaperSendDefaults>(`/transit-orders/${id}/send-defaults`);
 export const sendTransitOrder = (id: string, body: FilePaperSendInput) =>
@@ -435,6 +437,7 @@ export const signTransitOrder = (
   body: {
     signature_vault_id?: string;
     signed_by_name?: string;
+    /** The day the client signed, `YYYY-MM-DD`; today when left out. */
     signed_at?: string;
   },
 ) => tenant<TransitOrder>(`/transit-orders/${id}/sign`, { method: "POST", body });
@@ -2098,7 +2101,8 @@ export type DossierOverview = {
     } | null;
   } | null;
   milestones: Record<string, number>;
-  procurement: { po_count: number; po_total?: number | null };
+  /** The orders' total is in francs; those whose currency has no rate are left out of it. */
+  procurement: { po_count: number; po_total?: number | null; unconverted?: { count: number; currencies: string[] } };
   documents: {
     transit_orders: number;
     delivery_notes: number;
