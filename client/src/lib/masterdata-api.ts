@@ -2046,7 +2046,9 @@ export type DictRefKind =
   | "LOAD_MODE"
   | "DOCUMENT_TYPE"
   /** 14130: the families a quotation / invoice prints lines under. */
-  | "CLIENT_HEADING";
+  | "CLIENT_HEADING"
+  /** 15910: the customs regimes, one list for every service. */
+  | "CUSTOMS_REGIME";
 /** `extra` carries the structured facts a consumer computes on rather than
  *  displays — for CONTAINER_TYPE that is `teu` (capacity), `size` (the rate
  *  lookup key) and `family`, so the sized variants of one kind group together.

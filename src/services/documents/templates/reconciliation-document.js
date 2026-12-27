@@ -38,7 +38,7 @@ const statement = p.paper(TITLE, (d, cfg) => {
   ].filter(has).join("\n");
   return [
     s.facts([
-      [L("Client", "Client"), d.party && d.party.name, { span: 2, sub: ((d.party || {}).lines || []).filter(has).join(" · ") }],
+      [L("Client", "Client"), d.party && d.party.name, { span: 2, sub: s.underName((d.party || {}).lines) }],
       [L("Dossier", "File"), d.dossier_ref, { mono: true }],
       [L("Statut", "Status"), d.status_words ? p.pick(d.status_words, cfg) : d.status],
       [L("Objet", "Subject"), d.dossier_title || (d.service ? p.pick(d.service, cfg) : null), { span: 2 }],

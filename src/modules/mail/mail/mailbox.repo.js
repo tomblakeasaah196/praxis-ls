@@ -74,7 +74,7 @@ async function listAll(client, { kind = null, includeArchived = false } = {}) {
 async function listForUser(client, userId) {
   const { rows } = await client.query(
     `SELECT c.email_connection_id, c.email_address, c.display_name, c.provider, c.kind,
-            c.status, c.catalogue_key, c.is_default, c.last_sync_at, c.last_success_at,
+            c.status, c.catalogue_key, c.entity_id, c.is_default, c.last_sync_at, c.last_success_at,
             c.last_error, c.consecutive_failures, c.last_failure_at, c.last_failure_reason,
             cat.label_en AS catalogue_label, cat.label_fr AS catalogue_label_fr,
             CASE WHEN c.kind = 'PERSONAL' THEN 'OWNER' ELSE m.member_role END AS access_role

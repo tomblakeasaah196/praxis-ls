@@ -742,7 +742,14 @@ export function ServiceTypeFieldsTab({
                     </span>
                   </TH>
                   <TH>{tr("Required")}</TH>
-                  <TH>{tr("Client Sees")}</TH>
+                  <TH>
+                    <span className="inline-flex items-center gap-1">
+                      {tr("Client Sees")}
+                      <InfoHint label={tr("About what the client sees")}>
+                        {tr("Once it is filled, the field prints on the client's papers: quotation, invoice, credit note, receipts and delivery note. A few print on some of them only. The main ones also show in the client portal. A paper already issued does not change.")}
+                      </InfoHint>
+                    </span>
+                  </TH>
                   <TH>{tr("Origin")}</TH>
                   {mayEdit && <TH>{tr("Actions")}</TH>}
                 </TR>
@@ -775,7 +782,9 @@ export function ServiceTypeFieldsTab({
           {optionsField && (
             <FieldOptionsDialog
               open
-              editable={editable}
+              // The customs regimes are one list for every service, kept in the dictionary.
+              editable={editable && optionsField.facet_role !== "CUSTOMS_REGIME"}
+              shared={optionsField.facet_role === "CUSTOMS_REGIME"}
               busy={busy}
               fieldKey={optionsField.key}
               fieldLabel={localName(optionsField.label_en, optionsField.label_fr)}

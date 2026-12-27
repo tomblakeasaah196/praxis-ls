@@ -145,6 +145,7 @@ const SHELL_KEYS = {
   kpiPins: "kpi_pins",
   railHintSeen: "rail_hint_seen",
   quotationView: "quotation_view",
+  dismissedNotices: "dismissed_notices",
 };
 
 /**

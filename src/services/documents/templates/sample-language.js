@@ -21,7 +21,7 @@ const WORDS = [
   ["Sea freight", "Fret maritime"],
   ["Sea freight, 40ft container", "Fret maritime, conteneur 40'"],
   ["Sea transit, 40ft container", "Transit maritime, conteneur 40'"],
-  ["Sea freight and clearance, Douala to N'Djamena", "Fret maritime et dédouanement, Douala vers N'Djamena"],
+  ["Sea freight and clearance, Shanghai to N'Djamena", "Fret maritime et dédouanement, Shanghai vers N'Djamena"],
   ["Customs clearance", "Dédouanement"],
   ["Customs disbursement", "Débours de douane"],
   ["Customs disbursement (advance)", "Débours douane (avance)"],

@@ -97,4 +97,40 @@ describe("Send hands over the text on the screen", () => {
     expect(sent()).toContain("Rewritten by the assistant.");
     expect(sent()).not.toContain("My first words.");
   });
+
+  /** MAIL-1: a new email attached to a conversation is one more email in it. */
+  it("in a conversation: its people, its subject, and nobody hidden; taken off, what was there comes back", async () => {
+    const talk = {
+      conversation_id: "t1", subject: "Rates", reply_subject: "Re: Rates", connection_id: "c-1", mailbox: "ops@company.test", with: null,
+      participants: ["ama@client.test", "kofi@client.test"], to: ["ama@client.test"], cc: ["kofi@client.test"], preview: null, last_message_at: "",
+    };
+    const at = (attach: { on: boolean; conversation: typeof talk | null }) => (
+      <Composer connectionId="c-1" initialTo={["other@client.test"]} initialBcc={["file@company.test"]} initialSubject="Our offer" initialBodyText="Good morning" attach={attach} />
+    );
+    const view = render(at({ on: true, conversation: null }));
+    const button = screen.getByRole("button", { name: "Send" });
+    await waitFor(() => expect(button).toBeEnabled());
+    await userEvent.click(button);
+    expect(await screen.findByText("Choose a conversation, or untick the box to send a new email.")).toBeInTheDocument();
+    expect(sendMessage).not.toHaveBeenCalled();
+
+    view.rerender(at({ on: true, conversation: talk }));
+    const subject = screen.getByLabelText("Subject");
+    await waitFor(() => expect(subject).toHaveValue("Re: Rates"));
+    expect(subject).toHaveAttribute("readonly");
+    expect(screen.queryByText("Choose a conversation, or untick the box to send a new email.")).not.toBeInTheDocument();
+
+    view.rerender(at({ on: false, conversation: null }));
+    await waitFor(() => expect(subject).toHaveValue("Our offer"));
+    expect(subject).not.toHaveAttribute("readonly");
+
+    view.rerender(at({ on: true, conversation: talk }));
+    await waitFor(() => expect(subject).toHaveValue("Re: Rates"));
+    await pressSend();
+    expect(sendMessage.mock.calls[0][0]).toMatchObject({
+      connectionId: "c-1", email_thread_id: "t1", reply_to_message_id: null, to: ["ama@client.test"], cc: ["kofi@client.test"], subject: "Re: Rates",
+    });
+    expect((sendMessage.mock.calls[0][0] as { bcc?: string[] }).bcc).toBeUndefined();
+    expect(saveDraft.mock.calls.at(-1)?.[0]).toMatchObject({ email_thread_id: "t1", kind: "NEW", subject: "Re: Rates" });
+  });
 });

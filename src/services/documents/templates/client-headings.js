@@ -29,6 +29,8 @@
  */
 "use strict";
 
+const { clientLabel } = require("@praxis/shared").dictionarySibling;
+
 const OTHER = { key: "OTHER", fr: "Autres Frais", en: "Other Charges", sort: 1000 };
 
 const text = (v) => (v === null || v === undefined ? "" : String(v).trim());
@@ -74,9 +76,13 @@ function resolveHeading(l = {}, registry = []) {
   return { ...OTHER };
 }
 
-/** A {fr, en} pair in the document's one language (never both, LNG-01). */
+/**
+ * A {fr, en} pair in the document's one language (never both, LNG-01), as a
+ * client reads it: a family made up from a charge's name leaves out the word for
+ * how we book it, "(Client Account)".
+ */
 function inLang(pair, lang) {
-  return lang === "fr" ? pair.fr : pair.en;
+  return clientLabel(lang === "fr" ? pair.fr : pair.en);
 }
 
 const amountOf = (l) =>

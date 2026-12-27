@@ -177,6 +177,30 @@ describe("DocumentPage shows the real document", () => {
     expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
   });
 
+  // A cancelled delivery note offered Send here, and the letter opened with its PDF (OPS-10).
+  it("says why a cancelled paper is not sent, where a draft says what it waits for", async () => {
+    getView.mockResolvedValue({ ...INVOICE, doc_type: "DELIVERY_NOTE", status: "CANCELLED", draft: false, unsendable: "A cancelled delivery note cannot be sent to the client." });
+    pdfOf(1);
+    open("DELIVERY_NOTE");
+    const details = await screen.findByRole("complementary", { name: "Document Details" });
+    expect(await within(details).findByText("A cancelled delivery note cannot be sent to the client.")).toBeInTheDocument();
+    expect(within(details).getByText("Cannot Be Sent")).toBeInTheDocument();
+    expect(within(details).queryByText("Draft")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
+    expect(within(details).getByRole("button", { name: "Download" })).toBeInTheDocument();
+  });
+
+  it("sends a draft quotation to its own page, in the server's words", async () => {
+    const words = "This quotation is a draft. Send it from its own page, where it gets its number.";
+    getView.mockResolvedValue({ ...INVOICE, doc_type: "QUOTATION", number: null, status: null, draft: true, unsendable: words });
+    pdfOf(1);
+    open("QUOTATION");
+    const details = await screen.findByRole("complementary", { name: "Document Details" });
+    expect(await within(details).findByText(words)).toBeInTheDocument();
+    expect(within(details).getByText("Draft")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
+  });
+
   it("a contract signed on paper reads as signed on both sides, never 'Not yet'", async () => {
     getView.mockResolvedValue({
       ...CONTRACT,

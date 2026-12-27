@@ -107,6 +107,9 @@ export function DossierWizard({ onClose, onCreated }: { onClose: () => void; onC
   const form = useResource<api.DetailForm | null>(
     () => (serviceTypeId ? api.getDetailForm(serviceTypeId) : Promise.resolve(null)),
     [serviceTypeId, currentLocale()],
+    // A file not created yet follows the latest form (FIL-02): an option added
+    // in another tab is offered as soon as the person comes back to this one.
+    { fresh: true },
   );
   const asked = form.data ?? null;
   const carrier = carrierOf(asked);
@@ -149,6 +152,7 @@ export function DossierWizard({ onClose, onCreated }: { onClose: () => void; onC
   const said = (message: string | null) => (tried && message ? tr(message) : undefined);
 
   function go(to: number) {
+    if (to === 1) form.reload();
     setStep(to);
     setTried(false);
     setError(null);
@@ -162,6 +166,8 @@ export function DossierWizard({ onClose, onCreated }: { onClose: () => void; onC
   }, [step]);
 
   function refuse(err: unknown) {
+    // The service's form may have changed since this window read it.
+    form.reload();
     const fields = refusedFields(err, asked);
     setRefused(fields);
     const keys = Object.keys(fields);

@@ -238,6 +238,25 @@ reaches it.
    documents all print, ticked or not: what was not asked for is part of what the
    client signs. The delivery note always keeps 18 mm for the client's
    reservations, and lists every container.
+3. **The shipment on every client paper** (owner, 26 and 27 December 2026). Quotation,
+   invoice, credit note, advance receipt, payment receipt and delivery note print
+   the costing's own block (`templates/shipment-block.js`), whatever the service: its
+   title is Shipment, Storage, Customs Clearance or Service Details. What it says
+   leaves the header; the file's number stays there.
+   - Every filled field of the service's form, once, in the form's words and order
+     (`operations/shipment_details/shipment_details.paper.js`). A service without a
+     form has a short one for its kind of transport (migration 15867).
+   - The costing prints them all. A client's paper prints those the form shows to the
+     client ("Client Sees", Master Data, Service Types): a company decides there.
+   - A fact that belongs on some papers only is one line of `SOME_PAPERS` in that
+     file, and every paper says which one it is (`paper:`). The driver's name and
+     phone are on the delivery note only, the terms agreed on the quotation only.
+     The value declared to customs is never on a delivery note, which a driver
+     carries. The haulier who works for us is on no client paper.
+   - A quotation made before there is a file reads the request. A receipt for several
+     files has no block.
+   - The facts are frozen when the paper is issued, outside what a signature covers:
+     neither the file, nor the form, nor the switch changes it afterwards.
 
 ### Reports and tax returns
 

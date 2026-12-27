@@ -210,6 +210,21 @@ describe("finding the option list", () => {
   });
 });
 
+describe("what the client sees", () => {
+  // The switch had no word of explanation, and it now decides the client's
+  // papers as well as the portal (15866).
+  it("says beside the column where a field shows once it is filled", async () => {
+    const user = userEvent.setup();
+    renderTab(withSets());
+    await user.click(
+      await screen.findByRole("button", { name: "About what the client sees" }),
+    );
+    // Once in the bubble, once for a screen reader.
+    const said = await screen.findAllByText(/prints on the client's papers: quotation, invoice.*client portal.*already issued does not change/);
+    expect(said.length).toBeGreaterThan(0);
+  });
+});
+
 describe("adding an option", () => {
   it("appends a row and saves the whole list", async () => {
     const user = userEvent.setup();
@@ -643,5 +658,25 @@ describe("FieldOptionsDialog on its own", () => {
     expect(onSave).toHaveBeenCalledWith([
       { value: "TON", label_fr: "kg", label_en: "kg" },
     ]);
+  });
+});
+
+describe("the examples in the boxes (FIL-04)", () => {
+  const show = (fieldKey: string) =>
+    renderScreen(
+      <FieldOptionsDialog open editable fieldKey={fieldKey} fieldLabel="Field" options={[{ value: "", label_fr: "", label_en: "" }]} onClose={vi.fn()} onSave={vi.fn()} />,
+      { routes: {} },
+    );
+
+  it("shows an Incoterm only on an Incoterms field", () => {
+    show("incoterm");
+    expect(screen.getByLabelText("Value")).toHaveAttribute("placeholder", "FOB");
+  });
+
+  it("shows none on any other field", () => {
+    show("weight_unit");
+    for (const label of ["Value", "Label (English)", "Label (French)"]) {
+      expect(screen.getByLabelText(label)).not.toHaveAttribute("placeholder");
+    }
   });
 });

@@ -6,6 +6,8 @@
  * place's id on the paper. Only what the client gave: a fact nobody filled in
  * is left out, never printed as a blank or a dash. Each value comes in English
  * and in French, because the paper and the reader each have their language.
+ *
+ * The papers read the same row as the file it will open (quote_request.paper.js).
  */
 "use strict";
 
@@ -31,21 +33,27 @@ async function load(client, quoteRequestId) {
     `SELECT q.quote_request_id, q.public_ref, q.lead_id, q.client_id, q.entity_id, q.owner_user_id, q.intake_channel,
             q.requester_name, q.requester_company, q.requester_email, q.requester_phone, q.requester_language,
             q.origin_location, q.destination_location, q.collection_location, q.delivery_location,
+            q.origin_place_id, q.destination_place_id, po.name AS origin_place, pd.name AS destination_place,
+            q.warehouse_location, q.warehouse_duration, q.file_details, q.quote_routing,
+            q.estimated_weight, q.package_count, q.volume_cbm,
             q.incoterm, q.cargo_description, q.additional_notes, q.service_category, q.created_at,
             COALESCE(cm.name, l.company_name, q.requester_company) AS company_name,
             COALESCE(st.name_en, st.name_fr) AS service_en, COALESCE(st.name_fr, st.name_en) AS service_fr,
+            q.service_type_id, st.key AS service_key, st.transport_mode AS service_mode, st.enquiry_shape AS service_shape, st.captures_containers,
             ${typed("gross_weight", "q.estimated_weight")} AS weight,
             ${WEIGHT_UNIT} AS weight_unit,
             ${typed("package_count", "q.package_count")} AS packages, q.package_sizes,
             ${typed("volume_cbm", "q.volume_cbm")} AS volume,
             (SELECT count(*)::int FROM quote_request_attachment a WHERE a.quote_request_id = q.quote_request_id) AS attachments,
-            (SELECT COALESCE(jsonb_agg(jsonb_build_object('qty', x.item->>'qty', 'en', dr.name_en, 'fr', dr.name_fr, 'code', dr.code) ORDER BY x.n), '[]'::jsonb)
+            (SELECT COALESCE(jsonb_agg(jsonb_build_object('qty', x.item->>'qty', 'en', dr.name_en, 'fr', dr.name_fr, 'code', dr.code, 'ref_id', dr.ref_id, 'extra', dr.extra) ORDER BY x.n), '[]'::jsonb)
                FROM jsonb_array_elements(CASE WHEN jsonb_typeof(q.containers) = 'array' THEN q.containers ELSE '[]'::jsonb END) WITH ORDINALITY AS x(item, n)
                JOIN dictionary_ref dr ON dr.kind = 'CONTAINER_TYPE' AND dr.ref_id::text = x.item->>'container_type_ref_id') AS containers
        FROM quote_request q
        LEFT JOIN lead l ON l.lead_id = q.lead_id
        LEFT JOIN client_master cm ON cm.client_id = COALESCE(q.client_id, l.client_id)
        LEFT JOIN service_type st ON st.service_type_id = q.service_type_id
+       LEFT JOIN geo_place po ON po.geo_place_id = q.origin_place_id
+       LEFT JOIN geo_place pd ON pd.geo_place_id = q.destination_place_id
       WHERE q.quote_request_id = $1`,
     [quoteRequestId],
   );
@@ -64,10 +72,10 @@ function containersText(list, lang) {
 const LABELS = {
   SERVICE: { en: "Service", fr: "Service" },
   INCOTERM: { en: "Incoterm", fr: "Incoterm" },
-  COLLECTION: { en: "Collected from", fr: "Enlèvement" },
+  COLLECTION: { en: "Collected From", fr: "Enlèvement" },
   ORIGIN: { en: "Origin", fr: "Origine" },
   DESTINATION: { en: "Destination", fr: "Destination" },
-  DELIVERY: { en: "Delivered to", fr: "Livraison" },
+  DELIVERY: { en: "Delivered To", fr: "Livraison" },
   GOODS: { en: "Goods", fr: "Marchandise" },
   WEIGHT: { en: "Weight", fr: "Poids" },
   PACKAGES: { en: "Packages", fr: "Colis" },
@@ -102,19 +110,6 @@ function facts(row, language) {
   return Object.keys(LABELS).filter((role) => v[role]).map((role) => ({ role, label: LABELS[role], value: v[role] }));
 }
 
-/**
- * The same facts in the shape a file's shipment details have (facets by role),
- * so a document that prints a file's shipment prints a request's the same way.
- */
-const FACET = { ORIGIN: "ORIGIN", DESTINATION: "DESTINATION", INCOTERM: "INCOTERM", COLLECTION: "COLLECTION", DELIVERY: "DELIVERY", GOODS: "CARGO_DESC", WEIGHT: "CARGO_WEIGHT", PACKAGES: "CARGO_PACKAGES", VOLUME: "CARGO_VOLUME", CONTAINERS: "CONTAINERS" };
-function shipment(row) {
-  const inLanguage = (lang) => Object.fromEntries(
-    facts(row, lang).filter((f) => FACET[f.role]).map((f) => [FACET[f.role], { label: f.label, value: f.value }]),
-  );
-  const facets = inLanguage("en");
-  return { facets, facets_fr: inLanguage("fr"), facet_order: Object.values(FACET).filter((role) => facets[role]) };
-}
-
 /** "Shanghai, China → Douala, Cameroon"; one end alone when only one is known. */
 const route = (row) => [row.origin_location, row.destination_location].map(text).filter(Boolean).join(" → ");
 
@@ -141,4 +136,4 @@ function taskFacts(row) {
   };
 }
 
-module.exports = { load, facts, values, shipment, route, service, taskFacts, containersText, LABELS };
+module.exports = { load, facts, values, route, service, taskFacts, containersText, LABELS };

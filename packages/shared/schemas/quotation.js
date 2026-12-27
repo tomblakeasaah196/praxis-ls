@@ -346,6 +346,11 @@ const send = z
   .object({
     to: emailAddress,
     cc: z.array(emailAddress).max(10, "At most ten copies.").optional(),
+    bcc: z.array(emailAddress).max(10, "At most ten copies.").optional(),
+    // The mailbox it leaves from (absent: the company's outgoing address), and
+    // the conversation it answers, whose subject it then keeps (MAIL-1).
+    from_connection_id: uuid.nullable().optional(),
+    conversation_id: uuid.nullable().optional(),
     subject: z.string().trim().min(1, "Write a subject.").max(200, "At most 200 characters."),
     message: z.string().trim().max(5000, "At most 5,000 characters.").optional().nullable(),
     output: z.enum(OUTPUTS).optional(),

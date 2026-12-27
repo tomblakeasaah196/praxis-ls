@@ -23,6 +23,7 @@ const { POSTED_STATUSES } = require("../../../shared/finance/invoice-owed.sql");
 const numbering = require("../../../services/documents/numbering.service");
 const { lockForPost } = require("../../../services/documents/lock-document");
 const documents = require("../../../services/documents/document.service");
+const shipmentDetails = require("../../operations/shipment_details/shipment_details.service");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { withMoneyLog } = require("../../../shared/observability/money-log");
@@ -240,6 +241,8 @@ async function postCore(client, { creditNoteId, entryDate, sourceDocRef = null, 
       service_ht: determined.totals.subtotal_ht, disbursement_total: determined.totals.disbursement_total,
       vat_total: determined.totals.tax_total, total_ttc: determined.totals.total,
     });
+    // The shipment it concerns, kept as it stands today like its invoice's (BIL-14).
+    await shipmentDetails.snapshotOnto(client, { table: "invoice", id: creditNoteId, dossierId: cn.dossier_id });
     await documents.capture(client, { entityRef: ref(creditNoteId), docType: "CREDIT_NOTE", status: "VERIFIED" });
     await emitEvent(client, { eventTypeKey: events.POSTED, moduleKey: events.MODULE, entityRef: ref(creditNoteId), actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.POSTED, moduleKey: events.MODULE, entityRef: ref(creditNoteId), after: { doc_number: number, totals: determined.totals }, ip });

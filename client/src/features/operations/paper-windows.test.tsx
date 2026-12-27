@@ -6,7 +6,7 @@ import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { choose } from "@/test/choose";
+import { choose, optionsOf, untilOffered } from "@/test/choose";
 // First of ours: the mock of the api client below is built from it.
 import { apiClientMock, apiError, authContextMock, renderScreen, type RouteFixture } from "@/test/screen-harness";
 import { ShellContext } from "@/app/layout/shell-context";
@@ -36,6 +36,11 @@ import { paperHint, paperTitle } from "./paper-words";
 import { OrderActions } from "./transit-order-actions";
 import { TransitForm } from "./transit-order-form";
 
+const REGIMES = [
+  { ref_id: "r-1", kind: "CUSTOMS_REGIME", code: "IM4", name_fr: "Mise à la consommation", name_en: "Home Use" },
+  { ref_id: "r-2", kind: "CUSTOMS_REGIME", code: "IM9", name_fr: "Autres régimes d'importation", name_en: "Other Import Procedures" },
+  { ref_id: "r-4", kind: "CUSTOMS_REGIME", code: "EX1", name_fr: "Exportation définitive", name_en: "Permanent Export" },
+];
 const OPERATIONS = { "MOD-30": ["read", "create", "edit"], "MOD-32": ["read", "create", "edit"] };
 const MANAGER = { "MOD-30": ["read", "create", "edit", "approve"], "MOD-32": ["read", "create", "edit", "approve"], "MOD-64": ["read", "create", "approve"] };
 const READER = { "MOD-30": ["read"], "MOD-32": ["read"] };
@@ -200,8 +205,26 @@ describe("a transit order that is approved is locked", () => {
     expect(h.calls).toEqual([]);
   });
 
-  it("offers neither the pencil nor the padlock once the client has signed", () => {
-    for (const status of ["SIGNED", "LODGED", "CANCELLED"] as const) {
+  it("opens as its next version once the client has signed, for whoever may take a signature out of force", async () => {
+    const user = userEvent.setup();
+    const edit = vi.fn();
+    const SIGNED = { status: "SIGNED", allowed_transitions: ["LODGED", "CANCELLED"], paper: { signed: true, asked: false, locked: true, version: 1, earlier: [] } } as const;
+    const changed = order(SIGNED as never, MANAGER, {}, edit);
+    expect(offered()).not.toContain("Edit");
+    await user.click(screen.getByRole("button", { name: "Request Unlock" }));
+    const box = await screen.findByRole("dialog", { name: "Unlock This Transit Order" });
+    expect(box).toHaveTextContent("back to draft as version 2, with the same number");
+    await user.type(within(box).getByRole("textbox", { name: /Reason/ }), "The port was wrong");
+    await user.click(within(box).getByRole("button", { name: "Unlock and Edit" }));
+    await waitFor(() => expect(edit).toHaveBeenCalledWith("The port was wrong"));
+    expect(changed).not.toHaveBeenCalled();
+    expect(h.calls).toEqual([]);
+  });
+
+  it("offers no padlock on a signed order to whoever may not approve, nor on one that is over", () => {
+    order({ status: "SIGNED", allowed_transitions: ["LODGED"] }, OPERATIONS);
+    order({ status: "SIGNED", allowed_transitions: [], file_closed: true }, MANAGER);
+    for (const status of ["LODGED", "CANCELLED"] as const) {
       order({ status, allowed_transitions: [] }, MANAGER);
     }
     expect(offered()).not.toContain("Edit");
@@ -380,50 +403,94 @@ describe("Send to Client", () => {
   };
   const routes = { "/transit-orders/to-1/send-defaults": DEFAULTS, "/transit-orders/to-1/send": { ref: "TRO-1", mail: { delivered: true, suppressed: false, reason: null, to: "office@client.example", cc: [], signing: true, sign_before: "2027-01-06" } } };
 
-  /** TRO-07: "so that the order does not start a new one". */
-  it("joins the conversation proposed or found, writes to the contact who is in it, or starts a new one", async () => {
+  const FROM = { mailboxes: [{ id: "00000000-0000-4000-8000-0000000000a1", address: "me@company.example", is_default: true }, { id: "00000000-0000-4000-8000-0000000000a2", address: "info@company.example" }], company: "ops@company.example", selected: null };
+  const talk = (n: number, subject: string, to: string[], cc: string[] = [], box = FROM.mailboxes[1]) => ({
+    conversation_id: `00000000-0000-4000-8000-00000000000${n}`, subject, reply_subject: `Re: ${subject}`, participants: [...to, ...cc], to, cc,
+    connection_id: box.id, mailbox: box.address, with: "Hervé Kamga", preview: "The pumps are on the vessel", last_message_at: "2026-12-24T10:00:00Z",
+  });
+
+  /** MAIL-1: "attach to an existing conversation thread ... your To and Cc already prefills ... we should never change the subject". */
+  it("opens inside the conversation of the file: its mailbox, its people, its subject locked", async () => {
     const user = userEvent.setup();
-    const talk = (n: number, subject: string, participants: string[]) => ({
-      conversation_id: `00000000-0000-4000-8000-00000000000${n}`, subject, participants,
-      mailbox: "info@company.example", with: "Hervé Kamga", preview: "The pumps are on the vessel", last_message_at: "2026-12-24T10:00:00Z",
-    });
-    const about = talk(1, "Arrival of the pumps", ["h.kamga@client.example"]);
-    const other = talk(2, "Invoice question", ["office@client.example"]);
+    const about = talk(1, "Arrival of the pumps", ["h.kamga@client.example"], ["boss@client.example"]);
+    const other = talk(2, "Invoice question", ["someone@client.example"], ["office@client.example"]);
     order({}, OPERATIONS, {
       ...routes,
-      "/transit-orders/to-1/send-defaults": { ...DEFAULTS, to: "office@client.example", conversation: { suggested: about } },
+      "/transit-orders/to-1/send-defaults": { ...DEFAULTS, to: "office@client.example", from: FROM, conversation: { suggested: about } },
       "/transit-orders/to-1/conversations": [about, other],
     });
     await user.click(screen.getByRole("button", { name: "Send to Client" }));
     const box = await screen.findByRole("dialog", { name: "Send Transit Order" });
-    expect(await within(box).findByRole("button", { name: "Conversation" })).toHaveTextContent("Arrival of the pumps");
-    expect(box).toHaveTextContent("A reply from info@company.example, under the same subject.");
-    expect(within(box).queryByRole("textbox", { name: /Subject/ })).toBeNull();
+    expect(await within(box).findByRole("combobox", { name: "From" })).toHaveValue(FROM.mailboxes[1].id);
+    expect(within(box).getByRole("checkbox", { name: "Attach to an Existing Conversation" })).toBeChecked();
+    expect(within(box).getByRole("button", { name: "Conversation" })).toHaveTextContent("Arrival of the pumps");
+    expect(within(box).getByRole("textbox", { name: /^Subject/ })).toHaveValue("Re: Arrival of the pumps");
+    expect(within(box).getByRole("textbox", { name: /^Subject/ })).toHaveAttribute("readonly");
     expect(within(box).getByRole("textbox", { name: /^To/ })).toHaveValue("h.kamga@client.example");
+    expect(box).toHaveTextContent("boss@client.example");
+    expect(within(box).queryByRole("combobox", { name: "Bcc" })).toBeNull();
 
-    // Found by what was written in it: its subject has none of these words.
+    // Found by what was written in it: its subject has none of these words. The
+    // contact who is on it is written to, and the others are copied.
     await user.click(within(box).getByRole("button", { name: "Conversation" }));
     await user.type(await screen.findByRole("combobox", { name: "Conversation" }), "vessel");
     await user.click(await screen.findByRole("option", { name: /Invoice question/ }));
     expect(within(box).getByRole("textbox", { name: /^To/ })).toHaveValue("office@client.example");
     await user.click(within(box).getByRole("button", { name: "Send to Client" }));
     await waitFor(() => expect(h.calls).toHaveLength(1));
-    expect(h.calls[0].body).toMatchObject({ to: "office@client.example", conversation_id: other.conversation_id, sign_online: true });
+    expect(h.calls[0].body).toMatchObject({ to: "office@client.example", cc: ["someone@client.example"], conversation_id: other.conversation_id, from_connection_id: FROM.mailboxes[1].id, sign_online: true });
   });
 
-  it("starts a new one when the one proposed is taken off, and offers none to a sender with no mailbox", async () => {
+  it("another From takes the conversation off and says so; the box unticked is a new email", async () => {
     const user = userEvent.setup();
-    const suggested = { conversation_id: "00000000-0000-4000-8000-000000000001", subject: "Arrival", participants: [], mailbox: "info@company.example", with: null, preview: null, last_message_at: "2026-12-24T10:00:00Z" };
-    const first = order({}, OPERATIONS, { ...routes, "/transit-orders/to-1/send-defaults": { ...DEFAULTS, conversation: { suggested } } });
-    expect(first).not.toHaveBeenCalled();
+    const suggested = talk(1, "Arrival", ["h.kamga@client.example"], ["boss@client.example"]);
+    order({}, OPERATIONS, { ...routes, "/transit-orders/to-1/send-defaults": { ...DEFAULTS, from: FROM, conversation: { suggested } } });
     await user.click(screen.getByRole("button", { name: "Send to Client" }));
     const box = await screen.findByRole("dialog", { name: "Send Transit Order" });
-    await user.click(await within(box).findByRole("button", { name: /Clear.*Conversation|Conversation.*Clear/ }));
-    expect(within(box).getByRole("button", { name: "Conversation" })).toHaveTextContent("New Conversation");
-    expect(within(box).getByRole("textbox", { name: /Subject/ })).toHaveValue("Ordre de transit, dossier F-1");
+    await user.click(await within(box).findByRole("combobox", { name: "From" }));
+    await user.click(await screen.findByRole("option", { name: "me@company.example" }));
+    expect(box).toHaveTextContent("The conversation you chose is in info@company.example, so it was taken off.");
+    expect(within(box).getByRole("button", { name: "Conversation" })).toHaveTextContent("Search This Mailbox");
+    // Ticked with none chosen: it is not sent, and it says what is missing.
+    await user.click(within(box).getByRole("button", { name: "Send to Client" }));
+    expect(box).toHaveTextContent("Choose a conversation, or untick the box to send a new email.");
+    expect(h.calls).toHaveLength(0);
+
+    await user.click(within(box).getByRole("checkbox"));
+    expect(within(box).queryByRole("button", { name: "Conversation" })).toBeNull();
+    expect(within(box).getByRole("textbox", { name: /^Subject/ })).toHaveValue("Ordre de transit, dossier F-1");
+    expect(within(box).getByRole("textbox", { name: /^To/ })).toHaveValue(DEFAULTS.to);
+    await user.type(within(box).getByRole("combobox", { name: "Bcc" }), "file@company.example");
     await user.click(within(box).getByRole("button", { name: "Send to Client" }));
     await waitFor(() => expect(h.calls).toHaveLength(1));
+    expect(h.calls[0].body).toMatchObject({ from_connection_id: FROM.mailboxes[0].id, bcc: ["file@company.example"], cc: DEFAULTS.cc });
     expect(h.calls[0].body).not.toHaveProperty("conversation_id");
+  });
+
+  it("the company's address keeps no conversations: ticking the box moves From to the sender's mailbox, and back", async () => {
+    const user = userEvent.setup();
+    order({}, OPERATIONS, { ...routes, "/transit-orders/to-1/send-defaults": { ...DEFAULTS, from: FROM, conversation: { suggested: null } } });
+    await user.click(screen.getByRole("button", { name: "Send to Client" }));
+    const box = await screen.findByRole("dialog", { name: "Send Transit Order" });
+    const from = await within(box).findByRole("combobox", { name: "From" });
+    expect(from).toHaveTextContent("ops@company.example");
+    await user.click(within(box).getByRole("checkbox"));
+    expect(from).toHaveTextContent("me@company.example");
+    expect(box).toHaveTextContent("so this now leaves from me@company.example.");
+    await user.click(within(box).getByRole("checkbox"));
+    expect(from).toHaveTextContent("ops@company.example");
+    await user.click(within(box).getByRole("button", { name: "Send to Client" }));
+    await waitFor(() => expect(h.calls).toHaveLength(1));
+    expect(h.calls[0].body).not.toHaveProperty("from_connection_id");
+  });
+
+  it("somebody with no mailbox reads the company's address, and is asked nothing", async () => {
+    const user = userEvent.setup();
+    order({}, OPERATIONS, { ...routes, "/transit-orders/to-1/send-defaults": { ...DEFAULTS, from: { mailboxes: [], company: "ops@company.example", selected: null } } });
+    await user.click(screen.getByRole("button", { name: "Send to Client" }));
+    const box = await screen.findByRole("dialog", { name: "Send Transit Order" });
+    expect(await within(box).findByRole("textbox", { name: "From" })).toHaveValue("ops@company.example");
+    expect(within(box).queryByRole("checkbox")).toBeNull();
   });
 
   it("opens in the client's language, and follows the contact who is picked", async () => {
@@ -546,6 +613,7 @@ describe("the transit order form", () => {
       { code: "EUR", name: "Euro", rate_to_xaf: 655.957, rate_as_of_date: "2026-12-23" },
     ],
     "/transit-orders/document-types": [],
+    "/financial-dictionary/refs": REGIMES,
     "/entities": [{ entity_id: "e-1", legal_name: "Acme SARL" }],
     "/operations": [{ dossier_id: "d-1", ref: "F-1", client_name: "Acme" }],
     "/operations/d-1/shipment-details": {
@@ -560,9 +628,9 @@ describe("the transit order form", () => {
     },
     "/transit-orders": { transit_order_id: "to-2" },
   };
-  const open = (dossierId?: string, over: Record<string, RouteFixture> = {}) => {
+  const open = (dossierId?: string, over: Record<string, RouteFixture> = {}, grants: Record<string, string[]> = OPERATIONS) => {
     const onSaved = vi.fn();
-    show(<TransitForm row={null} dossierId={dossierId} onClose={() => {}} onSaved={onSaved} />, OPERATIONS, { ...routes, ...over });
+    show(<TransitForm row={null} dossierId={dossierId} onClose={() => {}} onSaved={onSaved} />, grants, { ...routes, ...over });
     return onSaved;
   };
 
@@ -573,6 +641,30 @@ describe("the transit order form", () => {
     expect(screen.queryByRole("textbox", { name: /Other Regime/ })).toBeNull();
     choose(regime, "Another regime");
     expect(screen.getByRole("textbox", { name: /Other Regime/ })).toBeInTheDocument();
+  });
+
+  /** The company's own list, one for every service, and a missing one added without leaving the order (FIL-01). */
+  it("offers the company's regimes by name, and adds one that is missing", async () => {
+    const user = userEvent.setup();
+    // One path answers both: the list, and the regime it was just given.
+    const added = { ref_id: "r-3", kind: "CUSTOMS_REGIME", code: "IM5", name_fr: "Admission temporaire", name_en: "Temporary Admission" };
+    open("d-1", { "/financial-dictionary/refs": Object.assign([...REGIMES], added) }, { ...OPERATIONS, "MOD-05": ["read", "create"] });
+    const regime = await screen.findByRole("combobox", { name: /Customs Regime/ });
+    await untilOffered(regime, "IM9 (Other Import Procedures)");
+    expect(optionsOf(regime)).toEqual(expect.arrayContaining(["IM4 (Home Use)", "Another regime"]));
+
+    await user.click(screen.getByRole("button", { name: "Add a Customs Regime" }));
+    const box = await screen.findByRole("dialog", { name: "New Customs Regime" });
+    await user.click(within(box).getByRole("button", { name: "Add Regime" }));
+    expect(within(box).getByText("Enter the code customs use.")).toBeInTheDocument();
+    await user.type(within(box).getByRole("textbox", { name: /Code/ }), "im5");
+    await user.type(within(box).getByRole("textbox", { name: /Name \(FR\)/ }), "Admission temporaire");
+    await user.type(within(box).getByRole("textbox", { name: /Name \(EN\)/ }), "Temporary Admission");
+    await user.click(within(box).getByRole("button", { name: "Add Regime" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "New Customs Regime" })).toBeNull());
+    expect(h.calls.find((c) => c.path === "/financial-dictionary/refs")?.body).toEqual({ kind: "CUSTOMS_REGIME", code: "IM5", name_fr: "Admission temporaire", name_en: "Temporary Admission" });
+    expect(regime).toHaveValue("IM5");
   });
 
   /** "Choosing Other must let you write which document it is" (TRO-06). */
@@ -623,6 +715,7 @@ describe("the transit order form", () => {
     expect(screen.getByDisplayValue("02*40'HC")).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: /Direction/ })).toHaveValue("EXPORT");
     expect(await screen.findByText(/1 EUR = 655\.957 XAF/)).toBeInTheDocument();
+    await untilOffered(screen.getByRole("combobox", { name: /Customs Regime/ }), "EX1");
     choose(screen.getByRole("combobox", { name: /Customs Regime/ }), "EX1");
     await user.type(screen.getByRole("textbox", { name: /Declared Value/ }), "1000");
     await user.click(screen.getByRole("button", { name: "Save Draft" }));

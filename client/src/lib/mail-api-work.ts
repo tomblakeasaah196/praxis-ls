@@ -672,3 +672,7 @@ export async function downloadCertifiedCopy(threadId: string, c: CertifiedCopy) 
   const { tenantDownload } = await import("./api-client");
   await tenantDownload(`/mail/threads/${threadId}/certified-copies/${c.email_certified_copy_id}/download`, certifiedCopyFilename(c));
 }
+
+/** Where the conversations a new email can be attached to are read; the records named, "client:…,lead:…", come first. */
+export const conversationsPath = (refs = "") =>
+  refs ? `/mail/conversations?ref=${encodeURIComponent(refs)}` : "/mail/conversations";

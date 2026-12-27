@@ -79,6 +79,15 @@ const TICKETS = [
   },
 ];
 
+const ASKED = {
+  q_ticket_id: null, dossier_id: "d-2", milestone_instance_id: "m-2", milestone_label_en: "Customs release",
+  subject: "Is customs done?", status: "OPEN", created_at: "2026-12-26T09:00:00Z",
+  message: {
+    message_id: "x1", direction: "CLIENT", body: "Is customs done?", created_at: "2026-12-26T09:00:00Z",
+    author: { name: "Ada Buyer", email: "buyer@example.test" }, seen: false, milestone: null, location: null, attachments: [],
+  },
+};
+
 const SERVICE = {
   service_type_id: "s-1", key: "SEA", name_en: "Sea freight", name_fr: "Fret maritime",
   default_duration_days: 20, duration_basis: "WORKING_DAYS", is_active: true, has_active_template: true,
@@ -122,7 +131,8 @@ function shell(access: Partial<NavAccess>, ui: ReactElement) {
         "/milestones/dossier/d-1": CHAIN,
         "/milestones/dossier/d-1/taken-off": [],
         "/milestones/dossier/d-1/commitment": COMMITMENT,
-        "/q-tickets": TICKETS,
+        "/q-tickets/stages/d-2/m-2": { ...ASKED, messages: [ASKED.message], answered_elsewhere: false },
+        "/q-tickets": [...TICKETS, ASKED],
         "/milestones/templates": SERVICE_STAGES,
         "/milestones/system-default/s-1": [],
         "/service-types": [SERVICE],
@@ -217,6 +227,25 @@ describe("Client queries: Log a Query follows the create grant", () => {
     shell({ actions: { "MOD-31": ["create"] } }, <QTickets dossierId="d-1" />);
     await list();
     expect(btn("Log a Query")).toBeInTheDocument();
+  });
+});
+
+/** MIL-3: what a client asked about a stage from the portal is answered by whoever answers queries or the inbox. */
+describe("A client's question on a stage: Send Reply follows the grant", () => {
+  const open = async (actions: NavAccess["actions"]) => {
+    shell({ actions }, <QTickets dossierId="d-1" />);
+    await userEvent.click(await screen.findByRole("button", { name: /Is customs done\?/ }));
+    await screen.findByRole("list", { name: /Client questions on/ });
+  };
+
+  it("is not drawn for a role that can only read", async () => {
+    await open({});
+    expect(btn("Send Reply")).not.toBeInTheDocument();
+  });
+
+  it.each(["MOD-31", "MOD-64C"])("is drawn for %s edit", async (module) => {
+    await open({ [module]: ["edit"] });
+    expect(btn("Send Reply")).toBeInTheDocument();
   });
 });
 

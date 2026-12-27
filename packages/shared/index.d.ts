@@ -478,6 +478,8 @@ export declare namespace compliance {
     connection_id: string;
     to: string[];
     cc: string[];
+    bcc?: string[];
+    conversation_id?: string | null;
     language: "en" | "fr";
     subject?: string;
     intro?: string;
@@ -2389,6 +2391,11 @@ export type QuotationTemplateInput = {
 export type QuotationSendInput = {
   to: string;
   cc?: string[];
+  bcc?: string[];
+  /** The mailbox it leaves from; absent for the company's outgoing address. */
+  from_connection_id?: string | null;
+  /** Send it as a reply in this conversation, under its subject. */
+  conversation_id?: string | null;
   subject: string;
   message?: string | null;
   output?: QuotationOutput;
@@ -2401,6 +2408,9 @@ export type QuotationSendInput = {
 export type FilePaperSendInput = {
   to: string;
   cc?: string[];
+  bcc?: string[];
+  /** The mailbox it leaves from; absent for the company's outgoing address. */
+  from_connection_id?: string | null;
   subject: string;
   message?: string | null;
   language?: "EN" | "FR";

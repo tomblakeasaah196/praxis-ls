@@ -291,6 +291,14 @@ async function answeredFrom(client, actor, conn, input) {
   let parent = messageId ? await threadRepo.replyParent(client, conn.email_connection_id, messageId) : null;
   if (parent || (!messageId && !threadId)) return { parent, threadId };
 
+  // Written as a new email and attached to a conversation (MAIL-1): it answers
+  // the newest message there, or the client's mail program starts a new one.
+  if (!messageId) {
+    const open = actor.user_id ? await threadRepo.headIfVisible(client, actor.user_id, threadId) : null;
+    const newest = open && await threadRepo.newestToAnswer(client, threadId);
+    if (newest) return { parent: await threadRepo.replyParent(client, open.email_connection_id, newest.email_message_id), threadId };
+  }
+
   if (messageId) {
     const seen = actor.user_id ? await threadRepo.messageIfVisible(client, actor.user_id, messageId) : null;
     if (seen) parent = await threadRepo.replyParent(client, seen.email_connection_id, messageId);

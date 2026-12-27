@@ -40,7 +40,7 @@
 --
 --   Seeds run AFTER every tenant migration, on a new workspace and each time
 --   TEST is wiped. A migration that corrects these fields (0667, 0670, 0676,
---   0678, 0679, 12748, 15752) therefore finds nothing to correct there: it runs
+--   0678, 0679, 12748, 15752, 15866) therefore finds nothing to correct there: it runs
 --   first, and the rows appear afterwards. So TEST came back from every wipe
 --   with the first draft of these forms while LIVE had the corrected ones, 22
 --   fields against 34. A migration that changes a field from now on changes
@@ -207,7 +207,11 @@ CREATE TEMP TABLE _stf_field (
   validation  jsonb NOT NULL DEFAULT '{}'::jsonb,
   help_fr     text,
   help_en     text,
-  client_vis  boolean NOT NULL DEFAULT false,
+  -- What the client reads, on the papers they are given and beside the
+  -- milestones in their portal: every fact of the form (15866, BIL-14). None of
+  -- them is a cost, a supplier's price or a note of ours. One that ever is says
+  -- so here, on its own line; a company closes any of them itself ("Client Sees").
+  client_vis  boolean NOT NULL DEFAULT true,
   PRIMARY KEY (profile, key)
 ) ON COMMIT DROP;
 
@@ -330,7 +334,7 @@ INSERT INTO _stf_field (profile, group_code, seq, key, label_fr, label_en, data_
   ('WAREHOUSE','STORAGE',50,'stock_in_date','Date d''entrée','Stock-In Date','DATE',false,'CUSTODY_IN',NULL,'HALF'),
   ('WAREHOUSE','STORAGE',60,'expected_stock_out','Sortie prévue','Expected Stock-Out','DATE',false,'CUSTODY_OUT',NULL,'HALF'),
   ('WAREHOUSE','STORAGE',70,'storage_basis','Base de facturation','Charging Basis','SELECT',false,NULL,NULL,'HALF'),
-  ('WAREHOUSE','STORAGE',80,'free_storage_days','Jours francs','Free Days','INTEGER',false,NULL,NULL,'HALF'),
+  ('WAREHOUSE','STORAGE',80,'free_storage_days','Jours de franchise','Free Days','INTEGER',false,NULL,NULL,'HALF'),
   ('WAREHOUSE','STORAGE',90,'handling_included','Manutention incluse','Handling Included','BOOLEAN',false,NULL,NULL,'HALF'),
   ('WAREHOUSE','GOODS',10,'commodity','Marchandise','Goods','TEXT',true,'CARGO_DESC','commodity','HALF'),
   ('WAREHOUSE','GOODS',20,'commodity_desc','Description détaillée','Detailed Description','TEXTAREA',false,NULL,'commodity_desc','FULL'),
@@ -543,29 +547,17 @@ UPDATE _stf_field SET ref_kind = 'AIRLINE'       WHERE key = 'airline'       AND
 UPDATE _stf_field SET ref_kind = 'TRUCKING,RAIL' WHERE key = 'transporter'   AND data_type = 'RATE_PROVIDER';
 UPDATE _stf_field SET ref_kind = 'RAIL'          WHERE key = 'rail_operator' AND data_type = 'RATE_PROVIDER';
 
+-- Who carries for us is not said to the client: with the name, they can go to
+-- them directly (15866; the owner, 27/12/2026). A company that does say it turns
+-- "Client Sees" on for that field.
+UPDATE _stf_field SET client_vis = false WHERE key IN ('transporter','pickup_transporter','delivery_transporter');
+
 -- Numeric floors. A negative weight or a negative package count is not a typo
 -- worth storing, and the browser is not the place that decision gets made.
 UPDATE _stf_field SET validation = '{"min":0}'::jsonb
  WHERE data_type IN ('NUMBER','INTEGER');
 UPDATE _stf_field SET validation = '{"min":0,"max":3650}'::jsonb
  WHERE key IN ('free_storage_days','notice_period_days');
-
--- What the client sees on the portal beside the milestone chain. Deliberately
--- narrow: a route, a reference, a date and what the goods are. Never a rate
--- basis, never an internal contact, never a customs office.
-UPDATE _stf_field SET client_vis = true WHERE key IN (
-  'bl_number','mawb','hawb','waybill_no','transport_doc_ref',
-  'vessel_name','flight_no','shipping_line','airline','carrier',
-  'rail_operator','train_no','wagon_nos','siding_branch',
-  'pickup_transporter','delivery_transporter','transporter',
-  'pol','pod','origin_airport','dest_airport','entry_port','border_station','entry_terminal',
-  'place_receipt','place_delivery','final_destination',
-  'eta','ata','collection_date','corridor_delivery_eta','estimated_delivery_date',
-  'commodity','package_count','piece_count','gross_weight','weight_unit','volume_cbm',
-  'warehouse_location','bonded_status','stock_in_date','expected_stock_out',
-  'declaration_no','transit_declaration','customs_regime','incoterm',
-  'mandate_start','mandate_end','scope_summary'
-);
 
 -- Help text where a label alone has proven not to be enough.
 UPDATE _stf_field SET
