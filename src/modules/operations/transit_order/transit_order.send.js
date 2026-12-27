@@ -23,6 +23,7 @@ module.exports = paperSend({
   issue: (client, args) => service.issue(client, args),
   read: (client, id) => service.get(client, id),
   data: (client, id) => document.data(client, id),
+  draft: "This transit order is a draft. Send it from its own page, where it gets its number.",
   signature: service.signature,
   unsigned: "Your company has not signed this transit order yet. Sign it first, then send it to the client.",
 });

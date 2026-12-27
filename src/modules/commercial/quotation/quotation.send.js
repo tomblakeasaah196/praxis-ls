@@ -167,6 +167,20 @@ async function conversationsOf(client, { id, q = null, mailbox = null, actor = {
 }
 
 /**
+ * Why a quotation may not leave as a plain email from its document's page, or
+ * null. A draft is sent from its own page: that send needs its approval, numbers
+ * it and mints the client's link.
+ */
+async function refusal(client, id) {
+  const q = await repo.get(client, id);
+  if (!q) return new AppError("NOT_FOUND", "Quotation not found", 404);
+  if (q.status === "DRAFT") {
+    return new AppError("QUOTATION_NOT_ISSUED", "This quotation is a draft. Send it from its own page, where it gets its number.", 422, { status: q.status });
+  }
+  return null;
+}
+
+/**
  * Send. `input` is the shared `quotation.send` shape. `origin` is the request's
  * host (the link falls back to it); `env` decides the watermark and whether
  * the mail engine withholds the message. `mail` is the way to the sender's
@@ -391,4 +405,4 @@ async function expireOverdue(client, { limit = 500 } = {}) {
   return { expired };
 }
 
-module.exports = { subjectWithNumber, defaults, conversations: conversationsOf, send, share, revokeShare, revise, expireOverdue, tokenHash, mintToken, linkUrl, linkBase, followUp, REVISABLE };
+module.exports = { subjectWithNumber, refusal, defaults, conversations: conversationsOf, send, share, revokeShare, revise, expireOverdue, tokenHash, mintToken, linkUrl, linkBase, followUp, REVISABLE };
