@@ -1,6 +1,6 @@
 /**
  * Several records in one purge (PRG-07): the test clients, suppliers and leads
- * an organisation wants gone, ticked into ONE request. One CEO approval, one
+ * an organisation wants gone, or several of its papers, ticked into ONE request. One CEO approval, one
  * password and code, one transaction; each item keeps its own plan, its own
  * section in the preview and its own purge_log line.
  *
@@ -14,6 +14,9 @@
  * blocked or failing item names itself, and the request cannot be sent until
  * it is unticked: the CEO approves exactly the items that would succeed.
  *
+ * NUMBERS are worked out over the whole request, not item by item: the last two
+ * invoices, ticked as two items, are both handed back.
+ *
  * WHOLE OR NOTHING. The run removes the items one after another inside the
  * caller's transaction. A failure in any item throws, the caller rolls the
  * whole transaction back, and nothing at all is removed.
@@ -25,6 +28,7 @@ const { AppError } = require("../../../utils/errors");
 const catalogue = require("./catalogue");
 const planner = require("./plan");
 const executor = require("./execute");
+const numbering = require("./numbers");
 const { TYPES, PARTY_TYPES } = require("./types");
 
 const MAX_ITEMS = 50;
@@ -72,13 +76,13 @@ function label(items) {
  * Plan every item.
  *
  * @param c      a client on the tenant schema, inside a transaction
- * @param sel    { items: [{ type, id, exclude?, include? }], mail: 'delete'|'unlink' }
+ * @param sel    { items: [{ type, id, exclude?, include? }], mail?: 'delete'|'unlink' }
  */
 async function build(c, sel) {
   const items = Array.isArray(sel.items) ? sel.items : [];
   if (!items.length) throw new AppError("PURGE_NO_ITEMS", "Tick at least one record to purge.", 422);
   if (items.length > MAX_ITEMS) throw new AppError("PURGE_TOO_MANY", `A request takes at most ${MAX_ITEMS} records. Send the rest in another request.`, 422);
-  const mail = sel.mail === "unlink" ? "unlink" : "delete";
+  const mail = mailOf(items, sel.mail);
   const cat = await catalogue.load(c);
   const claimed = new Map(); // node key -> the label of the item that removes it
   const planned = [];
@@ -107,7 +111,7 @@ async function build(c, sel) {
     const keep = [];
     for (const u of it.plan.unlink) {
       const other = goneBy.get(u.key);
-      if (other && other !== it.key && u.by === "purge") {
+      if (other && other !== it.key && u.by === "purge" && u.fk) {
         it.plan.detach = [...(it.plan.detach || []), { key: u.key, table: u.table, pk: u.pk, id: u.id, column: u.column }];
       } else if (!(other && other !== it.key)) {
         keep.push(u);
@@ -115,6 +119,10 @@ async function build(c, sel) {
     }
     it.plan.unlink = keep;
   }
+
+  // One count down through every number of the request.
+  const all = await numbering.planNumbers(c, numberedIn(planned), { lock: false });
+  for (const it of planned) planner.setNumbers(it.plan, numbersOf(it, all));
 
   const counts = {};
   const mailCounts = { choice: mail, threads: 0, messages: 0, attachments: 0 };
@@ -145,6 +153,19 @@ async function build(c, sel) {
   return batch;
 }
 
+const numberedIn = (items) => items.flatMap((it) => it.plan.numbered || []);
+/** One item's share of the request's numbers. */
+function numbersOf(it, all) {
+  const mine = new Set((it.plan.numbered || []).map((d) => d.key));
+  return all.filter((n) => mine.has(n.key));
+}
+
+/** The request's one choice for the emails. Unsaid, any client, supplier or lead in it deletes theirs, as before. */
+function mailOf(items, choice) {
+  if (choice === "unlink" || choice === "delete") return choice;
+  return items.some((it) => planner.defaultMail(it.type) === "delete") ? "delete" : "unlink";
+}
+
 /**
  * The whole request run and rolled back, item by item, so each item's answer
  * is its own: "Client X: the database refused …" names the one to untick.
@@ -164,7 +185,7 @@ async function dryRun(c, batch) {
         await executor.run(c, it.plan, {
           purge_id: crypto.randomUUID(), ref: "DRY-RUN", reason: "dry run", item: i,
           actor: { name: "dry run", email: "dry-run@praxisls.invalid" }, approval: {},
-        }, { dryRun: true });
+        }, { dryRun: true, numbers: it.plan.numbers });
         await c.query("RELEASE SAVEPOINT purge_dry_item");
         items.push({ key: it.key, ok: true });
       } catch (err) {
@@ -193,10 +214,12 @@ async function run(c, batch, meta) {
   if (batch.blockers.length) {
     throw new AppError("PURGE_BLOCKED", batch.blockers.map((b) => b.message).join(" "), 409, { blockers: batch.blockers });
   }
+  const numbers = await numbering.planNumbers(c, numberedIn(batch.items), { lock: true });
+  await numbering.apply(c, numbers.updates);
   const lines = [];
   for (const [i, it] of batch.items.entries()) {
     const m = { ...meta, kind: "record", item: i };
-    const out = it.covered_by ? await executor.logCovered(c, it.plan, m, it.covered_by) : await executor.run(c, it.plan, m);
+    const out = it.covered_by ? await executor.logCovered(c, it.plan, m, it.covered_by) : await executor.run(c, it.plan, m, { numbers: numbersOf(it, numbers) });
     lines.push({
       item: i, root_type: it.type, root_id: it.id,
       root_label: it.covered_by ? `${it.label} (removed with ${it.covered_by})` : it.label,
@@ -226,8 +249,8 @@ function isBatch(sel) {
 
 /** One party sent the old way, as a batch of one. */
 function selectionOf(sel) {
-  if (Array.isArray(sel.items)) return { items: sel.items, mail: sel.mail === "unlink" ? "unlink" : "delete" };
-  return { items: [{ type: sel.type, id: sel.id, exclude: sel.exclude || [], include: sel.include || [] }], mail: sel.mail === "unlink" ? "unlink" : "delete" };
+  const items = Array.isArray(sel.items) ? sel.items : [{ type: sel.type, id: sel.id, exclude: sel.exclude || [], include: sel.include || [] }];
+  return { items, mail: mailOf(items, sel.mail) };
 }
 
 module.exports = { build, dryRun, run, isBatch, selectionOf, label, MAX_ITEMS };

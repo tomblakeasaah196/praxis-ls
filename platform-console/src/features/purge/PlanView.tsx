@@ -1,7 +1,7 @@
 /**
  * What a purge would do, drawn from the server's plan: the record and what goes
- * with it, the accounting, the numbers, what stays but loses a link, and what
- * stops it. For a person, the handover per category.
+ * with it, its emails, the accounting, the numbers, what stays but loses a
+ * link, and what stops it. For a person, the handover per category.
  *
  * Read-only unless `onToggle` / `onHandover` are given (New Purge passes them;
  * a request's page does not, because the CEO approved exactly this plan).
@@ -12,8 +12,8 @@
 import type { ReactNode } from "react";
 import { Button, Card, InfoHint, Pill } from "@/components/ui";
 import { Select } from "@/components/ui/select";
-import { Callout, KeyValue } from "@/components/blocks";
-import { mailCountsText, MAIL_LABEL, statusLabel, type AttachedRow, type BatchItem, type Candidate, type Category, type Colleague, type Handover, type Plan, type PlanNode } from "@/lib/purge";
+import { Callout, KeyValue, Segmented } from "@/components/blocks";
+import { mailCountsText, MAIL_LABEL, statusLabel, type AttachedRow, type BatchItem, type Candidate, type Category, type Colleague, type Handover, type MailChoice, type Plan, type PlanNode } from "@/lib/purge";
 
 const VIA_LABEL: Record<string, string> = {
   root: "The Record",
@@ -57,12 +57,15 @@ export function PlanView({
   onToggle,
   onToggleItem,
   onAddItem,
+  onMail,
   onHandover,
   handover,
   colleagues,
 }: {
   plan: Plan;
   onToggle?: (c: Candidate) => void;
+  /** One record: keep its emails, or delete them too. */
+  onMail?: (choice: MailChoice) => void;
   /** Several records: a child or related record of one item (un)ticked. */
   onToggleItem?: (itemKey: string, c: Candidate) => void;
   /** Several records: add the other side of a company (its supplier or client record) as its own record. */
@@ -84,7 +87,7 @@ export function PlanView({
       )}
       {plan.warnings.length > 0 && (
         <Callout tone="warn">
-          <b>The client already has some of this.</b>
+          <b>Somebody outside already has some of this.</b>
           <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
             {plan.warnings.map((w, i) => <li key={i}>{w.message}</li>)}
           </ul>
@@ -98,15 +101,17 @@ export function PlanView({
       {plan.kind === "person" ? (
         <PersonPlan plan={plan} onHandover={onHandover} handover={handover} colleagues={colleagues} />
       ) : (
-        <RecordPlan plan={plan} onToggle={onToggle} />
+        <RecordPlan plan={plan} onToggle={onToggle} onMail={onMail} />
       )}
     </div>
   );
 }
 
-function RecordPlan({ plan, onToggle }: { plan: Plan; onToggle?: (c: Candidate) => void }) {
+function RecordPlan({ plan, onToggle, onMail }: { plan: Plan; onToggle?: (c: Candidate) => void; onMail?: (choice: MailChoice) => void }) {
   const groups = VIA_ORDER.map((via) => [via, plan.nodes.filter((n) => n.via === via)] as const).filter(([, ns]) => ns.length);
   const candidates = plan.candidates || [];
+  const mailText = mailCountsText(plan.mail);
+  const versions = (plan.files || []).filter((f) => f.version_of).length;
   return (
     <>
       {candidates.length > 0 && (
@@ -121,6 +126,18 @@ function RecordPlan({ plan, onToggle }: { plan: Plan; onToggle?: (c: Candidate) 
                 <span className="muted" style={{ fontSize: 12.5 }}>{c.why}</span>
               </label>
             ))}
+          </div>
+        </Card>
+      )}
+      {plan.mail && mailText && (
+        <Card title="Emails" about="Kept, the emails stay in the mailbox with the files people sent, and are no longer linked to anything deleted. A document of ours that was attached to one goes with its record.">
+          <div className="stack" style={{ gap: 10 }}>
+            <div className="dim">{mailText}</div>
+            {onMail ? (
+              <Segmented label="The Emails" value={plan.mail.choice} onChange={onMail} options={(["unlink", "delete"] as const).map((m) => [m, MAIL_LABEL[m]] as const)} />
+            ) : (
+              <div>{MAIL_LABEL[plan.mail.choice]}</div>
+            )}
           </div>
         </Card>
       )}
@@ -139,27 +156,35 @@ function RecordPlan({ plan, onToggle }: { plan: Plan; onToggle?: (c: Candidate) 
               )}
             </div>
           ))}
+          {versions > 0 && <div className="dim">And {versions} earlier {versions === 1 ? "version" : "versions"} of these files.</div>}
         </div>
       </Card>
-      {plan.numbers.length > 0 && (
-        <Card title="Numbers">
-          <div className="stack" style={{ gap: 6 }}>
-            {plan.numbers.map((n) => (
-              <div key={n.key} className="row" style={{ gap: 8, alignItems: "center" }}>
-                <span className="mono">{n.number}</span>
-                <Pill tone={n.outcome === "freed" ? "ok" : "warn"}>{n.outcome === "freed" ? "Freed" : "Gap Recorded"}</Pill>
-                <InfoHint label={n.number}>{n.reason}</InfoHint>
-              </div>
-            ))}
-          </div>
-        </Card>
-      )}
+      <Numbers plan={plan} />
       {plan.unlink.length > 0 && (
         <Card title={`Kept, Link Cleared (${plan.unlink.length})`}>
           <div className="dim">{summariseUnlink(plan.unlink, plan.labels)}</div>
         </Card>
       )}
     </>
+  );
+}
+
+/** Every number of what goes: free for the next one, or a gap for good. */
+function Numbers({ plan }: { plan: Plan }) {
+  if (!plan.numbers.length) return null;
+  return (
+    <Card title="Numbers">
+      <div className="stack" style={{ gap: 6 }}>
+        {plan.numbers.map((n) => (
+          <div key={n.key} className="row" style={{ gap: 8, alignItems: "center" }}>
+            <span className="muted">{n.what}</span>
+            <span className="mono">{n.number}</span>
+            <Pill tone={n.outcome === "freed" ? "ok" : "warn"}>{n.outcome === "freed" ? "Freed" : "Gap Recorded"}</Pill>
+            <InfoHint label={n.number}>{n.reason}</InfoHint>
+          </div>
+        ))}
+      </div>
+    </Card>
   );
 }
 
@@ -183,7 +208,7 @@ function BatchPlan({ plan, onToggleItem, onAddItem }: { plan: Plan; onToggleItem
       )}
       {plan.warnings.length > 0 && (
         <Callout tone="warn">
-          <b>The client already has some of this.</b>
+          <b>Somebody outside already has some of this.</b>
           <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
             {plan.warnings.map((w, i) => <li key={i}>{w.message}</li>)}
           </ul>
@@ -207,6 +232,7 @@ function BatchPlan({ plan, onToggleItem, onAddItem }: { plan: Plan; onToggleItem
           ]}
         />
       </Card>
+      <Numbers plan={plan} />
       {items.map((it) => (
         <ItemSection
           key={it.key}

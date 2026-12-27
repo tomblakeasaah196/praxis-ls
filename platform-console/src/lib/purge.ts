@@ -11,7 +11,10 @@ export type PartyType = "client" | "supplier" | "lead";
 export const PARTY_TYPES: PartyType[] = ["client", "supplier", "lead"];
 export const isParty = (t: PurgeType): t is PartyType => (PARTY_TYPES as PurgeType[]).includes(t);
 
-/** A party's emails: deleted with it (the default), or kept in the mailbox and unlinked. */
+/**
+ * The emails about what goes: deleted with it, or kept in the mailbox and
+ * unlinked. A client, supplier or lead starts on delete, anything else on keep.
+ */
 export type MailChoice = "delete" | "unlink";
 export const MAIL_LABEL: Record<MailChoice, string> = {
   delete: "Delete Their Emails Too",
@@ -38,6 +41,7 @@ export type Plan = {
   kind?: "person" | "batch";
   // Several records (PRG-07)
   items?: BatchItem[];
+  // The emails about what goes, for every kind but a person.
   mail?: MailCounts;
   party?: boolean;
   covered?: boolean;
@@ -48,7 +52,7 @@ export type Plan = {
   nodes: PlanNode[];
   unlink: { key: string; table: string; column: string; what?: string }[];
   journal: { entry_id: string; entry_no?: number | null; date?: string | null }[];
-  files?: { key: string; doc_id: string; name: string; pending: boolean }[];
+  files?: { key: string; doc_id: string; name: string; pending: boolean; version_of?: string }[];
   numbers: NumberOutcome[];
   counts: Record<string, number>;
   total: number;
@@ -70,7 +74,7 @@ export type Handover = Partial<Record<"files" | "tasks" | "clients" | "approvals
 export type PartyItem = { type: PartyType; id: string; exclude?: string[]; include?: string[] };
 /** One record (type and id), or several test parties at once (items and their mail choice). */
 export type Selection =
-  | { type: PurgeType; id: string; exclude?: string[]; include?: string[]; handover?: Handover }
+  | { type: PurgeType; id: string; exclude?: string[]; include?: string[]; handover?: Handover; mail?: MailChoice }
   | { items: PartyItem[]; mail: MailChoice };
 
 export type QuarantinedFile = { doc_id: string; name: string | null; quarantine_key: string | null; outcome: string };
@@ -218,8 +222,9 @@ export type ApprovalView = {
   journal_entries: number;
   numbers: { number: string; outcome: "freed" | "gap" }[];
   warnings: string[];
-  // Several records (PRG-07): one line each, and what happens to their emails.
+  // Several records (PRG-07): one line each.
   items?: string[];
+  // What happens to the emails.
   mail?: MailCounts & { sentence: string };
 };
 

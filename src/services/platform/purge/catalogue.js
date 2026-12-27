@@ -50,25 +50,55 @@ async function load(c) {
         AND t.relnamespace = to_regnamespace(current_schema())`,
   );
 
+  // Links the schema does not declare: a uuid column with no foreign key
+  // (`quotation.lead_id`), a list of them, and a text reference written
+  // "<record>:<uuid>" (`notification.entity_ref`). links.js says what each does.
+  const undeclared = await c.query(
+    `SELECT t.relname AS table_name, a.attname AS col, NOT a.attnotnull AS nullable,
+            CASE format_type(a.atttypid, NULL) WHEN 'uuid' THEN 'uuid' WHEN 'uuid[]' THEN 'uuids' ELSE 'text' END AS kind
+       FROM pg_class t
+       JOIN pg_attribute a ON a.attrelid = t.oid
+      WHERE t.relkind IN ('r', 'p')
+        AND t.relnamespace = to_regnamespace(current_schema())
+        AND a.attnum > 0 AND NOT a.attisdropped
+        AND (format_type(a.atttypid, NULL) IN ('uuid', 'uuid[]')
+             OR (format_type(a.atttypid, NULL) = 'text' AND (a.attname LIKE '%\\_ref' OR a.attname = 'ref_entity')))
+        AND NOT EXISTS (SELECT 1 FROM pg_constraint con
+                         WHERE con.contype = 'f' AND con.conrelid = t.oid AND a.attnum = ANY(con.conkey))
+        AND NOT EXISTS (SELECT 1 FROM pg_index i
+                         WHERE i.indrelid = t.oid AND i.indisprimary AND i.indnatts = 1 AND a.attnum = ANY(i.indkey::int2[]))
+      ORDER BY t.relname, a.attnum`,
+  );
+
   const byParent = new Map();
   for (const fk of fks.rows) {
     if (!byParent.has(fk.parent_table)) byParent.set(fk.parent_table, []);
     byParent.get(fk.parent_table).push(fk);
   }
   const pk = new Map(pks.rows.map((r) => [r.table_name, r.cols.length === 1 ? r.cols[0] : r.cols]));
+  const kept = new Set(appendOnly.rows.map((r) => r.table_name));
+  const loose = new Map();
+  for (const u of undeclared.rows) {
+    if (kept.has(u.table_name)) continue;
+    if (!loose.has(u.table_name)) loose.set(u.table_name, []);
+    loose.get(u.table_name).push({ col: u.col, kind: u.kind, nullable: u.nullable });
+  }
   return {
     referencing: (table) => byParent.get(table) || [],
     pkOf: (table) => pk.get(table) || null,
-    isAppendOnly: (table) => appendOnly.rows.some((r) => r.table_name === table),
+    isAppendOnly: (table) => kept.has(table),
+    /** [[table, [{ col, kind: 'uuid'|'uuids'|'text', nullable }]]] of the tables that can be changed. */
+    undeclared: () => [...loose],
   };
 }
 
 /** A catalogue built from plain arrays, for tests that need no database. */
-function fromArrays({ fks = [], pks = {}, appendOnly = [] }) {
+function fromArrays({ fks = [], pks = {}, appendOnly = [], undeclared = [] }) {
   return {
     referencing: (table) => fks.filter((f) => f.parent_table === table),
     pkOf: (table) => pks[table] || null,
     isAppendOnly: (table) => appendOnly.includes(table),
+    undeclared: () => undeclared,
   };
 }
 

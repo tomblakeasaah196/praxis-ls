@@ -161,7 +161,7 @@ export function ApprovePurge() {
             )}
             {view.warnings.length > 0 && (
               <Callout tone="warn">
-                <b>Already with your client</b>
+                <b>Already sent, received or signed</b>
                 <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
                   {view.warnings.map((w, i) => (
                     <li key={i}>{w}</li>

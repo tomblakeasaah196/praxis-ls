@@ -108,7 +108,7 @@ function types() {
 function planFor(c, sel) {
   if (sel.type === "person") return person.build(c, { id: sel.id, handover: sel.handover || {} });
   if (batch.isBatch(sel)) return batch.build(c, batch.selectionOf(sel));
-  return planner.build(c, { type: sel.type, id: sel.id, exclude: sel.exclude || [], include: sel.include || [] });
+  return planner.build(c, { type: sel.type, id: sel.id, exclude: sel.exclude || [], include: sel.include || [], mail: sel.mail });
 }
 
 function runnerFor(plan) {
@@ -224,7 +224,7 @@ async function createRequest(actorId, { slug, type, id, exclude = [], include = 
   const isBatch = plan.kind === "batch";
   const root = isBatch
     ? { type: "batch", id: plan.items[0].id, label: plan.root.what, selection: batch.selectionOf({ type, id, exclude, include, items, mail: mailChoice }) }
-    : { type, id, label: executor.rootLabel(plan), selection: { exclude, include, handover: plan.handover || undefined } };
+    : { type, id, label: executor.rootLabel(plan), selection: { exclude, include, handover: plan.handover || undefined, mail: plan.mail ? plan.mail.choice : undefined } };
   const token = crypto.randomBytes(32).toString("base64url");
   const expires = new Date(Date.now() + APPROVAL_HOURS * 3600 * 1000);
   const { rows } = await platformDb.query(
@@ -325,9 +325,10 @@ async function approvalView(token) {
     summary: mail.countsText(plan.counts),
     kind: r.kind,
     documents: (plan.kind === "person" ? [] : plan.nodes || []).filter((n) => ["root", "child", "related"].includes(n.via)).map((n) => ({ what: n.what, number: n.number, status: n.status })),
-    // Several records (PRG-07): one section each, and what happens to their emails.
+    // Several records (PRG-07): one section each.
     items: plan.kind === "batch" ? mail.batchItems(plan) : undefined,
-    mail: plan.kind === "batch" ? { ...plan.mail, sentence: mail.mailSentence(plan.mail) } : undefined,
+    // What happens to the emails, for every kind but a person.
+    mail: plan.mail ? { ...plan.mail, sentence: mail.mailSentence(plan.mail, plan.kind === "batch") } : undefined,
     categories: plan.employee
       ? [{ label: "Employee Record", count: 1, outcome: plan.employee.sentences.join(" ") }]
       : (plan.categories || []).map((cat) => ({ label: cat.label, count: cat.count, outcome: cat.outcome })),
@@ -469,7 +470,7 @@ async function run(actorId, purgeId, { password, code, acknowledge_sent: ackSent
   if (!passwordOk) throw new AppError("INVALID_CURRENT_PASSWORD", "That's not your current password.", 403);
   const codeRow = await checkCode(actorId, purgeId, code);
   if (r.plan && Array.isArray(r.plan.warnings) && r.plan.warnings.length && ackSent !== true) {
-    throw new AppError("PURGE_ACK_REQUIRED", "The client already received some of these documents. Confirm you still want to delete them.", 409);
+    throw new AppError("PURGE_ACK_REQUIRED", "Somebody outside already received or signed some of these documents. Confirm you still want to delete them.", 409);
   }
   // The code is spent whatever happens next.
   await platformDb.query("UPDATE platform.purge_code SET used_at = now() WHERE code_id = $1", [codeRow.code_id]);
@@ -487,7 +488,7 @@ async function run(actorId, purgeId, { password, code, acknowledge_sent: ackSent
       const selection = r.selection || {};
       const plan = r.root_type === "batch"
         ? await batch.build(c, selection)
-        : await planFor(c, { type: r.root_type, id: r.root_id, exclude: selection.exclude || [], include: selection.include || [], handover: selection.handover || {} });
+        : await planFor(c, { type: r.root_type, id: r.root_id, exclude: selection.exclude || [], include: selection.include || [], handover: selection.handover || {}, mail: selection.mail });
       if (plan.hash !== r.plan_hash) {
         throw new AppError("PURGE_PLAN_CHANGED", "The records changed since the CEO approved this purge. Cancel it and ask again, so the CEO approves what would really be deleted.", 409);
       }

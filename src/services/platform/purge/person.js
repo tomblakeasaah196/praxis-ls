@@ -53,16 +53,8 @@ const crypto = require("crypto");
 const { AppError } = require("../../../utils/errors");
 const catalogue = require("./catalogue");
 const planner = require("./plan");
-
-// content_hash is a file's fingerprint, not a secret, and is kept.
-const SECRET = /password|secret|token|totp|recovery|(?<!content)_hash$/i;
-
-/** A row as the snapshot keeps it: never a credential. */
-function scrub(row) {
-  const out = {};
-  for (const [k, v] of Object.entries(row || {})) if (!SECRET.test(k)) out[k] = v;
-  return out;
-}
+const labels = require("./labels");
+const { scrub } = require("./execute");
 
 /**
  * Each source: what rows it holds for the person, and what happens to each.
@@ -304,18 +296,6 @@ async function staffNoFate(c, employeeId) {
   return seq ? { number: e.staff_no, kind: "last", key: seq.sequence_key, n } : { number: e.staff_no, kind: "gap" };
 }
 
-/** Links to the employee the schema's foreign keys do not declare. */
-async function looseLinks(c, employeeId) {
-  const out = [];
-  if (await tableExists(c, "scope")) {
-    const { rows } = await c.query("SELECT scope_id, name FROM scope WHERE head_employee_id = $1", [employeeId]);
-    for (const r of rows) {
-      out.push({ key: `scope:${r.scope_id}`, table: "scope", pk: "scope_id", id: r.scope_id, column: "head_employee_id", value: employeeId, refers_to: `employee:${employeeId}`, by: "purge", label: r.name });
-    }
-  }
-  return out;
-}
-
 const TABLE_WORDS = {
   employee_document: "personal papers", hr_contract: "contracts", onboarding_checklist: "onboarding checklists",
   employee_allowance: "allowances", employee_earning: "earnings", hr_device: "registered devices", attendance_reminder: "clock reminders",
@@ -327,7 +307,7 @@ const TABLE_WORDS = {
   leave_request: "leave requests", leave_ledger: "leave entries", salary_advance: "salary advances",
   hr_query: "queries", hr_sanction: "sanctions", fleet_dispatch: "dispatches", fleet_incident: "incidents",
 };
-const wordsFor = (table) => TABLE_WORDS[table] || table.replace(/_/g, " ");
+const wordsFor = (table) => TABLE_WORDS[table] || labels.words(table);
 
 /**
  * The plan for a person with no sign-in: what is attached to the employee
@@ -339,7 +319,6 @@ async function buildEmployeeOnly(c, employee, opts = {}) {
   const history = await historyOf(c, id);
   const mode = history.length ? "terminate" : "delete";
   const engine = await planner.build(c, { type: "employee", id }, { cat });
-  const loose = await looseLinks(c, id);
 
   // Each attached row, by table and what becomes of it.
   const attached = new Map();
@@ -349,11 +328,11 @@ async function buildEmployeeOnly(c, employee, opts = {}) {
   };
   if (mode === "delete") {
     for (const n of engine.nodes) if (n.via !== "root") note(n.table, "goes");
-    for (const u of [...engine.unlink, ...loose]) note(u.table, "link cleared");
+    for (const u of engine.unlink) note(u.table, "link cleared");
   } else {
     // Each kind of thing once: the walk's rows by table. WHY it is kept is the
     // sentence below, which counts only what the person did.
-    for (const u of [...engine.unlink, ...loose]) note(u.table, "kept");
+    for (const u of engine.unlink) note(u.table, "kept");
     for (const n of engine.nodes) if (n.via !== "root") note(n.table, "kept");
   }
   const rows = [...attached.values()].sort((a, b) => a.outcome.localeCompare(b.outcome) || a.what.localeCompare(b.what));
@@ -372,7 +351,7 @@ async function buildEmployeeOnly(c, employee, opts = {}) {
     ];
 
   const blockers = mode === "delete" ? [...engine.blockers] : [];
-  const body = { id, mode, nodes: engine.nodes.map((n) => n.key).sort(), unlink: [...engine.unlink, ...loose].map((u) => `${u.key}|${u.column}`).sort() };
+  const body = { id, mode, engine: engine.hash };
   const counts = mode === "delete" ? { ...engine.counts } : { employee: 1 };
   const plan = {
     kind: "person",
@@ -389,14 +368,17 @@ async function buildEmployeeOnly(c, employee, opts = {}) {
     warnings: [],
     nodes: mode === "delete" ? engine.nodes : [],
     journal: [],
-    numbers: [],
-    unlink: mode === "delete" ? [...engine.unlink, ...loose] : [],
+    // A draft contract had a number of its own.
+    numbers: mode === "delete" ? engine.numbers : [],
+    detach: mode === "delete" ? engine.detach : [],
+    unlink: mode === "delete" ? engine.unlink : [],
     files: mode === "delete" ? engine.files : [],
     counts,
     total: mode === "delete" ? engine.total : 1,
     hash: crypto.createHash("sha256").update(JSON.stringify(body)).digest("hex"),
   };
   Object.defineProperty(plan, "rows", { value: engine.rows, enumerable: false });
+  Object.defineProperty(plan, "numbered", { value: engine.numbered, enumerable: false });
   Object.defineProperty(plan, "items", { value: [], enumerable: false });
   Object.defineProperty(plan, "colleagues", { value: [], enumerable: false });
   return plan;
