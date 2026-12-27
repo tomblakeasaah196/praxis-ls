@@ -19,11 +19,13 @@
 const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
 const d = hasDb ? describe : describe.skip;
 
-const CHARGES = {
-  "#D132": { en: "Customs Clearance", sale: "7061", cost: "6271", costVat: null },
-  "#D015": { en: "Cargo Pick-Up", sale: "7063", cost: "6131", costVat: "TVA_INPUT_TRANSPORT" },
-  "#D073": { en: "Inland Freight", sale: "7061", cost: "6131", costVat: "TVA_INPUT_TRANSPORT" },
-};
+/** The three charges by the number this company's own list gave them, found by their names in beforeAll. */
+const CHARGES = {};
+const NAMED = [
+  { en: "Customs Clearance", sale: "7061", cost: "6271", costVat: null },
+  { en: "Cargo Pick-Up", sale: "7063", cost: "6131", costVat: "TVA_INPUT_TRANSPORT" },
+  { en: "Inland Freight", sale: "7061", cost: "6131", costVat: "TVA_INPUT_TRANSPORT" },
+];
 
 d("our own services (real Postgres)", () => {
   const determination = require("../../src/services/accounting/determination");
@@ -44,6 +46,7 @@ d("our own services (real Postgres)", () => {
         WHERE pr.dictionary_item_id = $1 AND pr.applies_context = $2`,
       [id, context],
     );
+  const numberOf = (name) => Object.keys(CHARGES).find((code) => CHARGES[code].en === name);
   const linksOf = (id) => many("SELECT service_type_id, tier, sort_order FROM service_type_dictionary_item WHERE dictionary_item_id = $1 ORDER BY 1", [id]);
 
   const familyOf = async (name) =>
@@ -66,6 +69,10 @@ d("our own services (real Postgres)", () => {
     pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
     c = await pool.connect();
     await c.query("SET search_path = live, public");
+    for (const x of NAMED) {
+      const { code } = await one("SELECT code::text AS code FROM dictionary_item WHERE direction = 'DISBURSEMENT' AND label_en IN ($1::text, $1::text || ' (Client Account)')", [x.en]);
+      CHARGES[code] = x;
+    }
   });
   afterAll(async () => {
     if (c) c.release();
@@ -121,11 +128,11 @@ d("our own services (real Postgres)", () => {
 
   test("a line the company renamed, retired or gave another account is left alone", async () => {
     await asSeeded();
-    await c.query("UPDATE dictionary_item SET label_en = 'Customs Broker' WHERE code = '#D132'");
-    await c.query("UPDATE dictionary_item SET is_active = false WHERE code = '#D015'");
-    await c.query("UPDATE posting_rule SET credit_account = '7071' WHERE applies_context = 'sale' AND dictionary_item_id = (SELECT dictionary_item_id FROM dictionary_item WHERE code = '#D073')");
+    await c.query("UPDATE dictionary_item SET label_en = 'Customs Broker' WHERE code = $1", [numberOf("Customs Clearance")]);
+    await c.query("UPDATE dictionary_item SET is_active = false WHERE code = $1", [numberOf("Cargo Pick-Up")]);
+    await c.query("UPDATE posting_rule SET credit_account = '7071' WHERE applies_context = 'sale' AND dictionary_item_id = (SELECT dictionary_item_id FROM dictionary_item WHERE code = $1)", [numberOf("Inland Freight")]);
     expect((await run()).filter((r) => ["customs", "pickup", "inland"].includes(r.charge))).toEqual([]);
-    expect(await one("SELECT label_en FROM dictionary_item WHERE code = '#D132'")).toEqual({ label_en: "Customs Broker" });
+    expect(await one("SELECT label_en FROM dictionary_item WHERE code = $1", [numberOf("Customs Clearance")])).toEqual({ label_en: "Customs Broker" });
   });
 
   test("our service is invoiced as revenue with VAT, the line at cost as before", async () => {
