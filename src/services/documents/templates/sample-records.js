@@ -51,6 +51,7 @@ function shipment({ arrived = null, delivery = null } = {}) {
   return {
     service: { en: "Sea Freight Import", fr: "Fret maritime import" },
     about: "SHIPMENT",
+    boxes: 3,
     facts: said.map(([role, key, en, fr]) => ({
       key, role, label: { en: en[0], fr: fr[0] }, value: { en: en[1], fr: fr[1] }, ...(role === "CARGO_WEIGHT" ? { number: true } : {}),
     })),

@@ -35,7 +35,7 @@ test("the customs lines read as one family line, and the total says what it is m
   const out = await service.clientInvoice({}, { clientId: "c1", invoiceId: "i1", lang: "en" });
   expect(out.lines).toEqual([{ label: "Customs Formalities", amount: 500000, tax: null, is_disbursement: false }]);
   expect(out.made_of).toEqual([
-    { label: "Services, taxed", amount: 300000 }, { label: "VAT 19.25%", amount: 57750 }, { label: "Paid on your behalf, no VAT", amount: 200000 },
+    { label: "Services, taxed", amount: 300000 }, { label: "VAT 19.25%", amount: 57750 }, { label: "Disbursement", amount: 200000 },
   ]);
 });
 

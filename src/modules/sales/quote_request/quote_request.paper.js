@@ -96,9 +96,12 @@ function storageOf(form, request, file) {
   return extra;
 }
 
-/** The marks its file will carry (file-marks.js): the containers asked for where the service moves any, else the packages. */
+/** The containers asked for, where the service moves any. */
+const containersOf = (request) => (request.captures_containers === false ? [] : (request.containers || []).filter((c) => c.ref_id));
+
+/** The marks its file will carry (file-marks.js): its containers, else its packages. */
 function marksOf(request, packages) {
-  const boxes = request.captures_containers === false ? [] : (request.containers || []).filter((c) => c.ref_id);
+  const boxes = containersOf(request);
   return marks.marksForFile({
     lines: boxes.map((c) => ({ container_type_ref_id: c.ref_id, qty: c.qty })),
     typesById: new Map(boxes.map((c) => [c.ref_id, { code: c.code, extra: c.extra || {} }])),
@@ -117,6 +120,7 @@ async function read(client, request) {
   const details = require("../../operations/shipment_details/shipment_details.service");
   const { fieldsOf } = require("../../operations/shipment_details/shipment_details.repo");
   const { routeOf } = require("./quote_request.win");
+  const { summariseContainers } = details;
 
   const { write } = await details.openWithWhatIsKnown(client, {
     serviceTypeId: request.service_type_id || null,
@@ -144,7 +148,7 @@ async function read(client, request) {
       name_en: request.service_en || request.service_category, name_fr: request.service_fr || request.service_category,
       transport_mode: request.service_mode || routing.card, enquiry_shape: request.service_shape, key: request.service_key,
     },
-    fields, row, details: held, asked: true,
+    fields, row, details: held, asked: true, boxes: summariseContainers(containersOf(request)).boxes,
     resolved: { carriers: await details.carriersOf(client, form, row, held) },
   });
   const sized = (facts) => withSizes(facts, row.package_count, request.package_sizes);

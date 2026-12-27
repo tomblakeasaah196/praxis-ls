@@ -26,9 +26,15 @@
  * PRICE print the family as one row, also when it mixes amounts paid for the
  * client with our fees (client-headings.js). A family it does not name prints
  * one row. A row is plain: nothing beside its name (owner, 25/12/2026). The
- * numbers come
- * from the lines either way (a PRICE family's lines already carry the typed
- * price, spread by the editor), so the rows always add up to the totals.
+ * numbers come from the lines either way (a PRICE family's lines already carry
+ * the typed price, spread by the editor), so the rows always add up to the
+ * totals.
+ *
+ * A family on one row says how many and at what price too (owner and CEO,
+ * 27/12/2026, QUO-1): the containers of the shipment (`shipment.boxes`), and
+ * the family's amount shared between them. An average of its lines would not
+ * come to its amount. Where the share is not a price the currency can say, or
+ * there is no container, it is one, at the amount.
  *
  * ── WHAT THE TOTAL IS MADE OF ──────────────────────────────────────────────
  *
@@ -128,6 +134,13 @@ function printedParts(data, cfg) {
   return { ...parts, lines: withVat(all, { total: parts.vat, decimals }) || all };
 }
 
+/** A family's quantity and unit price, whose product is always its amount. */
+function sharedBetween(amount, boxes, decimals) {
+  const n = Math.trunc(Number(boxes)) || 0;
+  const units = Math.round(Number(amount) * 10 ** decimals);
+  return n > 1 && units % n === 0 ? { qty: n, unit: units / n / 10 ** decimals } : { qty: 1, unit: amount };
+}
+
 /**
  * The price table's rows, family by family, in the document's family order:
  * `{ kind: "family" | "line" | "group", label, qty, unit, amount, tax, vat,
@@ -161,7 +174,9 @@ function priceRows(data, cfg, { lines, ht } = printedParts(data, cfg)) {
       }
     }
   }
-  const priced = rowsReaching(rows.filter((r) => r.kind !== "family"), ht, decimalsFor(data, cfg));
+  const decimals = decimalsFor(data, cfg);
+  const priced = rowsReaching(rows.filter((r) => r.kind !== "family"), ht, decimals)
+    .map((r) => (r.kind === "group" ? { ...r, ...sharedBetween(r.amount, (data.shipment || {}).boxes, decimals) } : r));
   return rows.map((r) => (r.kind === "family" ? r : priced.shift()));
 }
 
@@ -178,7 +193,7 @@ const unitOf = (ccy, cfg) => (cfg.currencies && cfg.currencies[ccy] && cfg.curre
 
 /**
  * The priced rows and the totals, built once from the record. The currency is
- * named in the headings and on the total, never on every line.
+ * named in the headings and in each box under the table, never on every line.
  */
 function pricing(data, cfg) {
   const ccy = currencyOf(data, cfg);
@@ -187,8 +202,8 @@ function pricing(data, cfg) {
     ? { kind: "group", label: r.label }
     : {
       label: r.label,
-      qty: r.kind === "line" ? qtyText(r.qty, cfg) : "",
-      unit: r.kind === "line" ? s.unitFigure(r.unit, cfg) : "",
+      qty: qtyText(r.qty, cfg),
+      unit: s.unitFigure(r.unit, cfg),
       tax: k.figure(r.vat, ccy, cfg),
       amount: k.figure(r.amount, ccy, cfg),
       indent: r.kind === "line",
@@ -196,22 +211,21 @@ function pricing(data, cfg) {
   return {
     rows,
     ccy,
-    itemised: rows.some((r) => r.qty || r.unit),
     totals: {
-      cells: totalRows(data, cfg, parts).map((r) => [r.label, k.figure(r.amount, ccy, cfg)]),
+      cells: totalRows(data, cfg, parts).map((r) => [s.inCurrency(r.label, unitOf(ccy, cfg)), k.figure(r.amount, ccy, cfg)]),
       total: k.figure(parts.total, ccy, cfg),
       amount: parts.total || 0,
     },
   };
 }
 
-/** The price table: quantity and unit price only when a family shows its lines. */
-function priceTable({ rows, ccy, itemised }, cfg) {
+/** The price table: how many, at what price, its VAT and its amount, on every row. */
+function priceTable({ rows, ccy }, cfg) {
   const inUnit = (label) => s.inCurrency(label, unitOf(ccy, cfg));
   return s.table([
     { key: "label", label: { en: "Description", fr: "Désignation" } },
-    itemised ? { key: "qty", label: { en: "Qty", fr: "Qté" }, num: true } : null,
-    itemised ? { key: "unit", label: inUnit({ en: "Unit Price", fr: "Prix unitaire" }), num: true } : null,
+    { key: "qty", label: { en: "Qty", fr: "Qté" }, num: true },
+    { key: "unit", label: inUnit({ en: "Unit Price", fr: "Prix unitaire" }), num: true },
     { key: "tax", label: inUnit({ en: "VAT", fr: "TVA" }), num: true },
     { key: "amount", label: inUnit({ en: "Amount", fr: "Montant HT" }), num: true },
   ], rows);
@@ -226,11 +240,16 @@ function paymentText(days, cfg) {
     : pick({ en: `${n} days from invoice`, fr: `${n} jours à compter de la facture` }, cfg);
 }
 
-/** How to say yes, and who to talk to, in one row. */
+/**
+ * How to say yes, and who to talk to, in one row. Any of the three will do
+ * (owner and CEO, 27/12/2026, QUO-6). The link is in the email that brings the
+ * paper; whoever prints it for their manager has no link.
+ */
 function acceptBlock(data, cfg) {
-  const how = data.share_open
-    ? { en: "Accept or decline this quotation from the link you received, where you can also download it. Acceptance is signed online.", fr: "Acceptez ou déclinez ce devis depuis le lien reçu, où vous pouvez aussi le télécharger. L'acceptation se signe en ligne." }
-    : { en: "To accept this quotation, sign and return it, or reply to the email it came with.", fr: "Pour accepter ce devis, signez-le et retournez-le, ou répondez au courriel qui l'accompagne." };
+  const how = {
+    en: "To accept, choose what suits you: sign and return this quotation, send us your purchase order, or reply to our email.",
+    fr: "Pour accepter, à votre convenance\u00a0: retournez ce devis signé, envoyez-nous votre bon de commande, ou répondez à notre courriel.",
+  };
   const c = data.contact || {};
   const [who, ...reach] = [c.name, c.email, c.phone].filter(has);
   return s.facts([

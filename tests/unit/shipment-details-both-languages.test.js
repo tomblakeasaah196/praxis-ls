@@ -95,7 +95,7 @@ describe("what a client reads of the file (BIL-14)", () => {
   test("the service in both languages, and only the facts its form opens to clients", async () => {
     const said = await block();
     expect(said).toEqual({
-      service: { en: "Air Freight Import", fr: "Fret Aérien Import" }, about: "SHIPMENT",
+      service: { en: "Air Freight Import", fr: "Fret Aérien Import" }, about: "SHIPMENT", boxes: 0,
       facts: [
         { key: "origin_airport", role: "ORIGIN", label: { en: "Origin airport", fr: "Aéroport de départ" }, value: { en: "Shanghai, China", fr: "Shanghai, China" } },
         { key: "dest_airport", role: "DESTINATION", label: { en: "Destination airport", fr: "Aéroport d'arrivée" }, value: { en: "Douala, Cameroon", fr: "Douala, Cameroon" } },

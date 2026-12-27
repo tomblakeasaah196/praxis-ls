@@ -172,6 +172,8 @@ const ACCOUNTING_FRAMEWORKS = [
   "LOCAL_OTHER",
 ];
 const CONTACT_ROLE_TAGS = [
+  // Printed as "Your Contact" on a quotation nobody follows by name (QUO-4).
+  "SALES",
   "BILLING",
   "OPERATIONS",
   "CUSTOMS",

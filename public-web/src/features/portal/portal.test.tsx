@@ -588,7 +588,7 @@ describe("an invoice's supporting documents", () => {
     made_of: [
       { label: "Services, taxed", amount: 350000 },
       { label: "VAT 19.25%", amount: 100000 },
-      { label: "Paid on your behalf, no VAT", amount: 1400000 },
+      { label: "Disbursement", amount: 1400000 },
     ],
     summary: INVOICE,
     how_to_pay: null,
@@ -639,7 +639,7 @@ describe("an invoice's supporting documents", () => {
     const total = (label: string) => said(getByText(label).parentElement);
     expect(total("Services, taxed")).toBe("Services, taxed350,000 XAF");
     expect(total("VAT 19.25%")).toBe("VAT 19.25%100,000 XAF");
-    expect(total("Paid on your behalf, no VAT")).toBe("Paid on your behalf, no VAT1,400,000 XAF");
+    expect(total("Disbursement")).toBe("Disbursement1,400,000 XAF");
   });
 
   it("says so when the documents are too large to download together", async () => {
@@ -896,7 +896,7 @@ describe("quotations (meeting 6, PR 4)", { timeout: 20000 }, () => {
         made_of: [
           { label: "Services, taxed", amount: 600000 },
           { label: "VAT 19.25%", amount: 100000 },
-          { label: "Paid on your behalf, no VAT", amount: 400000 },
+          { label: "Disbursement", amount: 400000 },
         ],
         rate_note: null,
       },
@@ -1006,7 +1006,7 @@ describe("quotations (meeting 6, PR 4)", { timeout: 20000 }, () => {
     const made = (label: string) => getByText(label).parentElement?.textContent?.replace(/\u00a0/g, " ");
     expect(made("Services, taxed")).toBe("Services, taxed600,000 XAF");
     expect(made("VAT 19.25%")).toBe("VAT 19.25%100,000 XAF");
-    expect(made("Paid on your behalf, no VAT")).toBe("Paid on your behalf, no VAT400,000 XAF");
+    expect(made("Disbursement")).toBe("Disbursement400,000 XAF");
     expect(getAllByText(en.offer.ttc).length).toBeGreaterThan(0);
     fireEvent.click(getByText(en.offer.back));
     await waitFor(() => expect(getByTestId("loc").textContent).toBe("/portal/quotations"));

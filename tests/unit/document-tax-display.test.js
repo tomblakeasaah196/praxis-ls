@@ -69,10 +69,10 @@ describe("an invoice and a credit note", () => {
     .map(([words, sum]) => [words, figure(sum.replace(/\s/g, ""))]);
 
   test.each([
-    ["FINAL_INVOICE", "en", ["Services, taxed", "VAT 19.25%", "Paid on your behalf, no VAT", "Total (XAF)"]],
-    ["FINAL_INVOICE", "fr", ["Prestations taxées", "TVA 19,25 %", "Débours, sans TVA", "Total TTC (XAF)"]],
-    ["CREDIT_NOTE", "en", ["Services, taxed", "VAT 19.25%", "Paid on your behalf, no VAT", "Credit Total (XAF)"]],
-    ["CREDIT_NOTE", "fr", ["Prestations taxées", "TVA 19,25 %", "Débours, sans TVA", "Total avoir TTC (XAF)"]],
+    ["FINAL_INVOICE", "en", ["Services, taxed (XAF)", "VAT 19.25% (XAF)", "Disbursement (XAF)", "Total (XAF)"]],
+    ["FINAL_INVOICE", "fr", ["Prestations taxées (XAF)", "TVA 19,25 % (XAF)", "Débours (XAF)", "Total TTC (XAF)"]],
+    ["CREDIT_NOTE", "en", ["Services, taxed (XAF)", "VAT 19.25% (XAF)", "Disbursement (XAF)", "Credit Total (XAF)"]],
+    ["CREDIT_NOTE", "fr", ["Prestations taxées (XAF)", "TVA 19,25 % (XAF)", "Débours (XAF)", "Total avoir TTC (XAF)"]],
   ])("%s (%s) shows every part of its total", (docType, language, words) => {
     const rows = totals(docType, language, WHOLE);
     expect(rows).toEqual(words.map((w, i) => [w, [10000, 1925, 20000, 31925][i]]));
@@ -85,7 +85,7 @@ describe("an invoice and a credit note", () => {
   });
 
   test("with nothing paid for the client there is no such row", () => {
-    for (const docType of ["FINAL_INVOICE", "CREDIT_NOTE"]) expect(totals(docType, "en", NO_COST).map(([w]) => w)).not.toContain("Paid on your behalf, no VAT");
+    for (const docType of ["FINAL_INVOICE", "CREDIT_NOTE"]) expect(totals(docType, "en", NO_COST).map(([w]) => w)).not.toContain("Disbursement (XAF)");
   });
 
   test.each([["en", "Draft"], ["fr", "Brouillon"]])("without a number it says it is a draft (%s), never a code", (language, word) => {
