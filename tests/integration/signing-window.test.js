@@ -53,6 +53,8 @@ d("The 5-minute signing window (14345)", () => {
     const settled = await signingProof().settle(c, { actor: { user_id: userId }, docType: "COSTING", entityRef: target.ref, doc: target.doc, proof });
     return signatures().signInternal(c, {
       entityRef: target.ref, docType: "COSTING", presetCode: menu.default, actor: { user_id: userId }, doc: target.doc, settled, language: "en",
+      // These costings are only a reference and what they say: there is no record to read again.
+      held: true,
     });
   }
 

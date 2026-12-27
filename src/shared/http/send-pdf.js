@@ -33,12 +33,13 @@ async function whileThere(req, res, work) {
 }
 
 /**
- * @param {{ html: string, filename?: string|null, inline?: boolean, fieldLinks?: boolean }} sheet
+ * @param {{ html?: string|null, pdf?: Buffer|null, filename?: string|null, inline?: boolean, fieldLinks?: boolean }} sheet
+ *   `pdf`: a file on record, sent as it is: a signed paper is never printed again.
  *   `fieldLinks`: print the values a preview can be clicked on as links
  *   (services/pdf.service.js).
  */
-async function sendPdf(req, res, { html, filename = null, inline = true, fieldLinks = false }) {
-  const buffer = await whileThere(req, res, (signal) => renderCached(html, { signal, fieldLinks }));
+async function sendPdf(req, res, { html, pdf = null, filename = null, inline = true, fieldLinks = false }) {
+  const buffer = pdf || await whileThere(req, res, (signal) => renderCached(html, { signal, fieldLinks }));
   if (!buffer) return;
   res.set("Content-Type", "application/pdf");
   res.set("Content-Disposition", contentDisposition(filename, { fallback: "document.pdf", inline }));

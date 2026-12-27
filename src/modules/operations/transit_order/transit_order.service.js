@@ -260,6 +260,9 @@ async function get(client, id, { lang = "en" } = {}) {
     // before it says what will happen.
     approval_chain: to.status === "DRAFT" && !["PENDING", "APPROVED"].includes(to.approval_state)
       ? await approval.asksSomebody(client, to) : null,
+    // Signed or out for signature, and which version it is (SIG-01). Read when
+    // used: the signature engine loads the order back through its template.
+    paper: await require("../../vault/document_signature/signed_paper.service").facts(client, "TRANSIT_ORDER", id, { signedOnPaper: to.signature_vault_id }),
   };
 }
 

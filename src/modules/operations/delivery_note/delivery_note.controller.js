@@ -127,6 +127,13 @@ module.exports = {
       })),
     })),
 
+  correct: asyncHandler(async (req, res) =>
+    res.json({
+      data: await req.tenantDb((c) => service.correct(c, {
+        id: req.params.id, reason: req.body.reason, actor: actor(req),
+      })),
+    })),
+
   transition: asyncHandler(async (req, res) =>
     res.json({
       data: await req.tenantDb((c) => service.transition(c, {

@@ -71,6 +71,8 @@ export const paperHint = (
   if (paper.client_refusal) return tr("The client did not sign it. Correct it and send it again: it keeps its number.");
   if (paper.status === "DRAFT" && paper.unlocked_at) return tr("Opened to be corrected. It keeps its number, and is approved and signed again.");
   if (paper.awaits_our_signature) return tr("Approved. It waits for our signature before it can go to the client.");
+  // Numbered, so it was issued before: Correct This Paper brought it back.
+  if (paper.status === "DRAFT" && paper.ref) return tr("Being corrected. It keeps its number, and is approved and signed again.");
   if (paper.status === "ISSUED" && !paper.sent_at) return tr("Issued, but not sent to the client yet.");
   // A draft has no number to keep.
   if (paper.status === "CANCELLED" && !paper.ref) return tr("Withdrawn before it was issued.");

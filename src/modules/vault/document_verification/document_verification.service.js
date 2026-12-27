@@ -112,9 +112,9 @@ function contentVerdict(sig, liveDoc, lang) {
       }, lang),
     };
   }
-  let now = null;
+  let ok = false;
   try {
-    now = canonical.hash(sig.doc_type, liveDoc, sig.payload_version);
+    ok = canonical.stands(sig, liveDoc);
   } catch (err) {
     logger.warn({ err: err && err.message, doc_type: sig.doc_type }, "portal could not recompute the canonical hash");
     return {
@@ -127,7 +127,6 @@ function contentVerdict(sig, liveDoc, lang) {
       }, lang),
     };
   }
-  const ok = now === sig.content_hash;
   return {
     key: "content",
     state: ok ? "PASS" : "FAIL",
@@ -144,17 +143,24 @@ function contentVerdict(sig, liveDoc, lang) {
   };
 }
 
-function artifactVerdict(sig, vaulted, lang) {
+function artifactVerdict(sig, vaulted, lang, { before = false } = {}) {
   const label = t({ fr: "Fichier", en: "Artifact" }, lang);
-  if (!sig.artifact_hash || !vaulted) {
+  // Only a signed file has a fingerprint to compare (15950): what was stored
+  // before was printed again at each click, and proved nothing.
+  if (!sig.artifact_hash || !vaulted || !vaulted.sealed_at) {
     return {
       key: "artifact",
       state: "UNKNOWN",
       label,
-      message: t({
-        fr: "Aucun fichier n'a encore été archivé pour cette signature.",
-        en: "No file has been archived for this signature yet.",
-      }, lang),
+      message: before
+        ? t({
+          fr: "Ce document a été signé avant la conservation des fichiers signés.",
+          en: "This paper was signed before signed files were kept.",
+        }, lang)
+        : t({
+          fr: "Le fichier signé est archivé dès que la dernière personne a signé.",
+          en: "The signed file is archived once the last person has signed.",
+        }, lang),
     };
   }
   const ok = sig.artifact_hash === vaulted.content_hash;
@@ -376,21 +382,29 @@ async function resolve(client, { code, via = "QR", ip = null, userAgent = null, 
     "We cannot check" and "it changed" are different claims and only one of them
     accuses somebody of something. */ }
 
-  const content = contentVerdict(sig, liveDoc, language);
+  // The paper was corrected since: what the record says now is the version
+  // after, and to compare them would accuse somebody of changing this one.
+  const replaced = Boolean(sig.replaced_at);
+  const content = replaced ? null : contentVerdict(sig, liveDoc, language);
   const vaulted = await repo.vaultedHash(client, sig.document_vault_id).catch(() => null);
-  const artifact = artifactVerdict(sig, vaulted, language);
-
   const revoked = Boolean(sig.revoked_at);
-  const status = revoked ? "REVOKED" : (content.state === "FAIL" ? "AMENDED" : "VALID");
+  // Signed by everybody before signed files were kept (15950): nobody is left to sign it, so nothing is promised.
+  const before = !revoked && await require("../document_signature/signed_paper.service").signedBefore(client, sig)
+    .catch(() => false); // @silent:parse the sentence about the file never costs the reader the page
+  const file = artifactVerdict(sig, vaulted, language, { before });
+  // Out of force with no signed file: none will be filed, so nothing is promised.
+  const artifact = revoked && file.state === "UNKNOWN" ? null : file;
+
+  const status = replaced ? "REPLACED" : revoked ? "REVOKED" : (content.state === "FAIL" ? "AMENDED" : "VALID");
 
   // Q5 = C — stale AND loud. A stranger scanning an amended document is exactly
   // the moment the tenant should hear about it, so the portal raises the same
   // compliance flag an internal read would. Idempotent and advisory-locked
   // inside the signature service; failures there never reach this response.
   let changes = [];
-  if (content.state === "FAIL" && liveDoc) {
+  if (content && content.state === "FAIL" && liveDoc) {
     try {
-      const current = canonical.canonical(sig.doc_type, liveDoc, sig.payload_version);
+      const current = canonical.canonical(sig.doc_type, liveDoc, sig.payload_version, sig.content_payload);
       changes = summary.describeChanges(
         canonical.diff(sig.content_payload || {}, current),
         { currency: (sig.content_payload && sig.content_payload.currency) || "", language },
@@ -439,15 +453,17 @@ async function resolve(client, { code, via = "QR", ip = null, userAgent = null, 
     // document before. Passed in from the controller — the URL's `?e=` is
     // the only sanctioned way this reaches us.
     test_environment: env === "sandbox",
-    verdicts: [content, artifact],
+    verdicts: [content, artifact].filter(Boolean),
+    // Which version took its place, and when: only for a replaced one.
+    replaced: replaced ? { at: sig.replaced_at, by_version: sig.replaced_by_version } : null,
     signature: {
       verify_code: tokens.formatCode(sig.verify_code),
       doc_type: sig.doc_type,
       signed: signerBlock(sig, language),
-      revoked_at: sig.revoked_at,
+      revoked_at: replaced ? null : sig.revoked_at,
       // A disowned signature (14800, "That Wasn't Me") says so in the
       // reader's language rather than in the stored English.
-      revoke_reason: sig.disowned_at ? sigService.disownWords(language) : sig.revoke_reason || null,
+      revoke_reason: sig.disowned_at ? sigService.disownWords(language) : (!replaced && sig.revoke_reason) || null,
       disowned: Boolean(sig.disowned_at),
       // The FIRST 16 hex, labelled — the same fragment the seal prints, so a
       // reader can hold the paper against the screen. §3.12.

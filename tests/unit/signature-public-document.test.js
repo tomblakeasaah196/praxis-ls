@@ -163,7 +163,7 @@ describe("the copy to print", () => {
   const party = { party_id: "p1", language: "fr" };
 
   it("is there only for somebody who chose paper, and is never filed", async () => {
-    const sheet = jest.spyOn(templateSvc, "documentSheet").mockResolvedValue({ html: "<p>x</p>", filename: "x.pdf" });
+    const sheet = jest.spyOn(templateSvc, "drawSheet").mockResolvedValue({ html: "<p>x</p>", filename: "x.pdf" });
     const filed = jest.spyOn(templateSvc, "generate").mockResolvedValue({});
     jest.spyOn(requests, "assertUnamended").mockResolvedValue({});
     jest.spyOn(wet, "openJobForParty").mockResolvedValueOnce(null).mockResolvedValueOnce({ print_job_id: "j1" });

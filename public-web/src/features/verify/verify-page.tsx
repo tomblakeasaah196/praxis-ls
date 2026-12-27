@@ -101,7 +101,9 @@ type SummaryField = { key: string; label: string; value: string };
 
 type Payload = {
   kind?: undefined;
-  status: "VALID" | "AMENDED" | "REVOKED";
+  status: "VALID" | "AMENDED" | "REVOKED" | "REPLACED";
+  /** A corrected paper: the version that took its place, and when. */
+  replaced?: { at: string; by_version: number | null } | null;
   language: Lang;
   /**
    * The code was minted in the tenant's test environment, not live. Set from the
@@ -449,7 +451,9 @@ export function VerifyPage() {
   };
 
   const headline =
-    data?.status === "REVOKED"
+    data?.status === "REPLACED"
+      ? { tone: "warn" as const, title: c("replacedTitle"), body: c("replacedBody") }
+      : data?.status === "REVOKED"
       ? { tone: "bad" as const, title: c("revokedTitle"), body: c("revokedBody") }
       : data?.status === "AMENDED"
         ? { tone: "bad" as const, title: c("amendedTitle"), body: c("amendedBody") }
@@ -514,6 +518,13 @@ export function VerifyPage() {
             </Notice>
 
             <Verdicts verdicts={data.verdicts} />
+
+            {data.replaced && (
+              <dl>
+                <Row label={c("replacedOn")} value={formatWhen(data.replaced.at, lang)} />
+                {data.replaced.by_version ? <Row label={c("replacedBy")} value={`${c("replacedVersion")} ${data.replaced.by_version}`} /> : null}
+              </dl>
+            )}
 
             {data.status === "REVOKED" && data.signature.revoke_reason && (
               <div className="rounded-lg border border-border p-3">

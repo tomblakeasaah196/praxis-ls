@@ -221,6 +221,8 @@ async function get(c, { clientId, quotationId, lang = "en" }) {
  */
 async function pdf(c, { clientId, quotationId, lang = "en", origin = null, env = "live" }) {
   const row = await owned(c, { clientId, quotationId });
+  const signed = await require("../commercial/quotation/quotation.document").signedFile(c, { id: quotationId, origin, env });
+  if (signed) return { buffer: signed.buffer, name: `${row.doc_number || "quotation"}.pdf`, type: "application/pdf" };
   if (row.pdf_vault_id) {
     const { rows } = await c.query("SELECT created_at, storage_path FROM document_vault WHERE doc_id = $1", [row.pdf_vault_id]);
     const kept = rows[0];

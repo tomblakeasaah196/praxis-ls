@@ -1,0 +1,122 @@
+"use strict";
+
+/**
+ * SIG-01: a signed paper is locked, whatever its type. Every service that edits
+ * one asks before it writes, so a type added tomorrow without the question
+ * fails here (`every signable type` below).
+ *
+ * On LIVE a transit order was changed five minutes after both sides had signed
+ * it, and nothing refused.
+ */
+
+const rules = require("../../src/services/signatures/paper-rules");
+const signed = require("../../src/modules/vault/document_signature/signed_paper.service");
+
+const ID = "00000000-0000-4000-8000-000000000001";
+
+/** The door each type is edited through, and one change to what it prints. */
+const DOORS = [
+  ["QUOTATION", "commercial/quotation/quotation.service", "updateDraft", { id: ID, patch: { notes: "x" } }],
+  ["FINAL_INVOICE", "finance/final_invoice/final_invoice.service", "updateDraft", { invoiceId: ID, patch: { due_on: "2026-12-31" } }],
+  ["PURCHASE_ORDER", "procurement/purchase_order/purchase_order.service", "updateDraft", { poId: ID, patch: { remarks: "x" } }],
+  ["COSTING", "costing/costing/costing.service", "updateDraft", { id: ID, patch: { notes: "x" } }],
+  ["CASH_REQUEST", "costing/cash_request/cash_request.service", "updateDraft", { id: ID, patch: { remarks: "x" } }],
+  ["CASH_REQUEST", "costing/cash_request/cash_request.service", "importCostingLines", { id: ID }],
+  ["DELIVERY_NOTE", "operations/delivery_note/delivery_note.service", "update", { id: ID, patch: { address: "x" } }],
+  ["EMPLOYMENT_CONTRACT", "hr/hr_contract/hr_contract.service", "update", { id: ID, patch: { job_title: "x" } }],
+];
+
+/**
+ * A transit order asks its own rule, which knows the approval too: once our side
+ * has approved it, it is unlocked with a reason, and once the client has signed
+ * it, it is corrected (owner decision, 26/12/2026).
+ */
+const OWN_RULE = ["TRANSIT_ORDER"];
+
+/**
+ * No edit of its own reaches what these print: a paid advance and a receipt are
+ * records of money that moved, a payslip belongs to its validated run, an
+ * agreed advance and a sent application leave the states they are edited in.
+ */
+const NEVER_EDITED = ["PROFORMA_ADVANCE", "CASH_PAYMENT_RECEIPT", "PAYSLIP", "SALARY_ADVANCE_AGREEMENT", "ACCOUNT_OPENING"];
+
+/** A company whose every record is a draft somebody has signed, or been asked to. */
+function company({ signed: isSigned, asked, status = "DRAFT" }) {
+  const written = [];
+  return {
+    written,
+    query: async (sql) => {
+      const text = String(sql);
+      if (/^\s*(INSERT|UPDATE|DELETE)\b/i.test(text)) written.push(text.slice(0, 80));
+      if (/SAVEPOINT/.test(text)) throw new Error("no transaction");
+      return { rows: [{ status, signed: isSigned, asked, lines: [], signature_vault_id: null }], rowCount: 1 };
+    },
+  };
+}
+
+test("every signable type is either edited through a door that asks, or never edited", () => {
+  const named = new Set([...DOORS.map(([type]) => type), ...OWN_RULE, ...NEVER_EDITED]);
+  expect([...named].sort()).toEqual([...rules.RULES.keys()].sort());
+});
+
+describe.each(DOORS)("%s: %s %s", (type, file, method, args) => {
+  const service = require(`../../src/modules/${file}`);
+
+  test("signed, it is not changed, and the refusal says what to do instead", async () => {
+    const db = company({ signed: true, asked: false });
+    await expect(service[method](db, { ...args, actor: {} })).rejects.toMatchObject({
+      code: "PAPER_SIGNED", status: 409, message: expect.stringContaining(rules.WAYS[rules.doorOf(type)]),
+    });
+    expect(db.written).toEqual([]);
+  });
+
+  test("out for signature, it is not changed either", async () => {
+    const db = company({ signed: false, asked: true });
+    await expect(service[method](db, { ...args, actor: {} })).rejects.toMatchObject({ code: "PAPER_OUT_FOR_SIGNATURE", status: 409 });
+    expect(db.written).toEqual([]);
+  });
+});
+
+test.each(["ISSUED", "SIGNED"])("a transit order that is %s is not changed, whatever the field", async (status) => {
+  const service = require("../../src/modules/operations/transit_order/transit_order.service");
+  for (const patch of [{ instructions: "x" }, { departure_date: "2027-01-10" }, { submitted_docs: [] }]) {
+    const db = company({ signed: true, asked: false, status });
+    await expect(service.update(db, { id: ID, patch, actor: {} })).rejects.toMatchObject({ code: "LOCKED" });
+    expect(db.written).toEqual([]);
+  }
+});
+
+test("a paper signed by hand, whose record keeps the scan, is as locked as one signed online", async () => {
+  const db = company({ signed: false, asked: false });
+  await expect(signed.assertEditable(db, "DELIVERY_NOTE", ID, { signedOnPaper: "scan" })).rejects.toMatchObject({ code: "PAPER_SIGNED" });
+  await expect(signed.assertEditable(db, "DELIVERY_NOTE", ID, { signedOnPaper: null })).resolves.toBeUndefined();
+});
+
+describe("where a signed paper stands", () => {
+  const sig = (party, over = {}) => ({ party, assurance_level: "AES_OTP", artifact_hash: null, whole: true, ...over });
+  const at = (docType, signatures, over = {}) =>
+    rules.standing(docType, { signatures, asked: false, reached: true, file: null, whole: (s) => s.whole, ...over });
+
+  test("a paper that binds two sides waits for the second", () => {
+    expect(at("TRANSIT_ORDER", [sig("INTERNAL")])).toBe("WAITING");
+    expect(at("TRANSIT_ORDER", [sig("INTERNAL"), sig("EXTERNAL")])).toBe("READY");
+    // Ours alone is all an invoice needs.
+    expect(at("FINAL_INVOICE", [sig("INTERNAL")])).toBe("READY");
+  });
+
+  test("somebody still asked, or a budget still being approved: not yet", () => {
+    expect(at("FINAL_INVOICE", [sig("INTERNAL")], { asked: true })).toBe("WAITING");
+    expect(at("COSTING", [sig("INTERNAL")], { reached: false })).toBe("WAITING");
+  });
+
+  test("signed before this rule: only the script files it", () => {
+    expect(at("FINAL_INVOICE", [sig("INTERNAL", { whole: false, artifact_hash: "h" })])).toBe("OLD");
+  });
+
+  test("filed once the file carries every signature, and not when one more person signs", () => {
+    const file = { doc_id: "d", content_hash: "h", sealed_at: "2026-12-26T10:00:00Z" };
+    const on = { document_vault_id: "d", artifact_hash: "h" };
+    expect(at("FINAL_INVOICE", [sig("INTERNAL", on)], { file })).toBe("FILED");
+    expect(at("FINAL_INVOICE", [sig("INTERNAL", on), sig("INTERNAL")], { file })).toBe("READY");
+  });
+});

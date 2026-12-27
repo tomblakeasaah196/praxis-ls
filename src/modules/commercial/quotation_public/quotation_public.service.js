@@ -194,6 +194,8 @@ async function peek(c, token) {
 /** The document behind the link, as it prints. Not an open and not a download: nothing is recorded. */
 async function sheet(c, { token, language = null }) {
   const row = await resolve(c, token);
+  const signed = await quotationDocument.signedFile(c, { id: row.quotation_id });
+  if (signed) return { html: null, pdf: signed.buffer };
   return quotationDocument.render(c, { id: row.quotation_id, output: row.default_output, language: rules.pickLanguage(row, language) });
 }
 

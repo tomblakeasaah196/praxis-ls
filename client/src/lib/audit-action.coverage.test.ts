@@ -81,7 +81,7 @@ const TEMPLATES: Array<[string, string]> = [
   ["client.converted_from_supplier", "client"],
   ["supplier.converted_from_client", "supplier"],
   // the two papers of an operations file
-  ...each(["transit_order", "delivery_note"], ["submitted", "approval_withdrawn", "approved", "approval_rejected", "sent", "mail_failed"]),
+  ...each(["transit_order", "delivery_note"], ["submitted", "approval_withdrawn", "approved", "approval_rejected", "sent", "mail_failed", "corrected"]),
   // a status, spelled as the action's last word
   ...each(["quotation"], ["sent", "accepted", "rejected", "expired", "converted"]),
   ...each(["cash_request"], ["draft", "submitted", "validated", "approved", "rejected", "partially_disbursed", "disbursed", "justified", "closed", "closed_short"]),
@@ -117,6 +117,7 @@ const PATTERNS = new Set([
   "master/party-lifecycle.service.js",
   "master/party_merge/party_merge.service.js",
   "operations/_shared/paper-approval.js",
+  "operations/_shared/paper-correct.js",
   "operations/_shared/paper-send.js",
   "operations/milestone/milestone.service.js",
   "operations/operations_file/operations_file.service.js",

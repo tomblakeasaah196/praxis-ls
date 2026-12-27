@@ -31,13 +31,15 @@ import * as api from "@/lib/operations-api";
 import { useCan, useCanMove } from "@/lib/route-access";
 import { errMsg } from "@/lib/use-resource";
 import { AskDialog } from "./ask-dialog";
+import { CorrectPaperDialog } from "./correct-paper";
+import { isLocked } from "./paper-version";
 import { PaperSendDialog } from "./paper-send-dialog";
 import { paperWord } from "./paper-words";
 import { SignedCopyField } from "./signed-copy-field";
 import { usePaperApproval } from "./use-paper-approval";
 import { useSignedCopy } from "./use-signed-copy";
 
-type Open = "send" | "deliver" | "cancel" | "countersign" | "request";
+type Open = "send" | "deliver" | "cancel" | "countersign" | "request" | "correct";
 
 export function NoteActions({
   note,
@@ -78,6 +80,10 @@ export function NoteActions({
   const numbered = !draft && status !== "CANCELLED";
   const sent = Boolean(note.sent_at);
   const entityRef = `delivery_note:${id}`;
+  // Signed or out for signature: it is not edited, it is corrected (SIG-01).
+  const locked = isLocked(note.paper);
+  // A draft somebody signed all the same is not edited either: correcting it is the way out.
+  const mayCorrect = (numbered || (draft && Boolean(note.paper?.signed))) && !over && can("approve");
 
   const sendButton = can("create") && (approved || numbered) ? (
     <Button size="sm" disabled={approval.busy} onClick={() => setOpen("send")}>
@@ -134,15 +140,25 @@ export function NoteActions({
         {tr("Ask Several People to Sign")}
       </DropdownItem>
     ) : null,
+    mayCorrect && !locked ? (
+      <DropdownItem key="correct" onSelect={() => setOpen("correct")}>
+        {tr("Correct This Paper")}
+      </DropdownItem>
+    ) : null,
   ].filter(Boolean);
   const cancel = may("CANCELLED") && !pending;
 
   return (
     <div className="flex flex-wrap items-center justify-end gap-2">
       <DocButton docType="DELIVERY_NOTE" id={id} title={note.ref || tr("Delivery Note")} label={tr("View")} />
-      {!pending && !over && (draft || status === "ISSUED") && can("edit") ? (
+      {!pending && !over && !locked && (draft || status === "ISSUED") && can("edit") ? (
         <Button size="sm" variant="outline" onClick={onEdit}>
           {tr("Edit")}
+        </Button>
+      ) : null}
+      {mayCorrect && locked ? (
+        <Button size="sm" variant="outline" onClick={() => setOpen("correct")}>
+          {tr("Correct This Paper")}
         </Button>
       ) : null}
       {next}
@@ -186,6 +202,9 @@ export function NoteActions({
           onDone={onChanged}
           onClose={close}
         />
+      ) : null}
+      {open === "correct" ? (
+        <CorrectPaperDialog paper={note.paper} act={(reason) => api.correctDeliveryNote(id, reason)} onDone={onChanged} onClose={close} />
       ) : null}
       <SignDocumentModal open={open === "countersign"} entityRef={entityRef} docType="DELIVERY_NOTE" onClose={close} onSaved={onChanged} />
       <SendForSignatureModal open={open === "request"} entityRef={entityRef} docType="DELIVERY_NOTE" onClose={close} onSent={onChanged} />

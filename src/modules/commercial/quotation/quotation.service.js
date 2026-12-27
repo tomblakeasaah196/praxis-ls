@@ -343,6 +343,7 @@ async function updateDraft(client, { id, patch = {}, lines = null, actor = {} })
   if (!before) throw new AppError("NOT_FOUND", "Quotation not found", 404);
   if (before.status !== "DRAFT") throw new AppError("LOCKED", "Only a DRAFT quotation can be edited", 422);
   rules.assertEditable(before);
+  await require("../../vault/document_signature/signed_paper.service").assertEditable(client, "QUOTATION", id);
   assertLanguage(patch.language);
   assertOutput(patch.default_output);
   await atomically(client, async () => {
@@ -487,6 +488,10 @@ async function issue(client, { before, entityId = null, actor = {} }) {
       [row.supersedes_id],
     );
     if (old[0]) {
+      // The version before may carry signatures, or be out for one: they show as replaced.
+      await require("../../vault/document_signature/signed_paper.service").end(client, {
+        entityRef: ref(row.supersedes_id), nextRef: ref(row.quotation_id), reason: "A new version was sent.", actor,
+      });
       await audit(client, { actorUserId: actor.user_id || null, action: events.SHARE_REVOKED, moduleKey: events.MODULE, entityRef: ref(row.supersedes_id), after: { superseded_by: row.quotation_id, status: old[0].status } });
     }
   }

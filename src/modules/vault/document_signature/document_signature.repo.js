@@ -20,7 +20,8 @@ const COLS = `signature_id, entity_ref, doc_type, document_vault_id,
   signed_at, ip, user_agent, otp_challenge_id, passkey_credential_id,
   revoked_at, revoked_by, revoke_reason, created_at,
   signing_window_id, window_opened_at,
-  name_stamp_b64, company_seal_b64, company_seal_entity_id, disowned_at`;
+  name_stamp_b64, company_seal_b64, company_seal_entity_id, disowned_at,
+  replaced_at, replaced_by_version`;
 
 function insert(client, data) {
   return insertOne(client, "document_signature", data);
@@ -77,24 +78,28 @@ async function revoke(client, { id, actorUserId, reason }) {
  * this sets the revocation triple, so a printout made before today keeps
  * answering "revoked" on the portal instead of 404ing.
  *
- * Used when a document goes back for amendment (a costing unlock) and when a
- * step is re-signed, so the page never carries two seals for one decision.
+ * Used when a paper is corrected (`replaced`, so the portal says "replaced"
+ * rather than "withdrawn", and `replacedBy`, the version that follows, when one
+ * is counted), when it is withdrawn, and when a step is re-signed, so the page
+ * never carries two seals for one decision.
+ *
+ * Whoever did it may be nobody this schema knows: a LIVE user working in TEST
+ * (resolveActorId). The signature is retired all the same, with nobody named
+ * (15950): skipping it used to leave a client's signature standing on a paper
+ * that had been withdrawn.
  */
-async function supersedeLive(client, { entityRef, signReason = null, actorUserId = null, reason }) {
-  const params = [entityRef, actorUserId, reason];
+async function supersedeLive(client, { entityRef, signReason = null, actorUserId = null, reason, replacedBy = null, replaced = false }) {
+  const params = [entityRef, actorUserId, reason, replacedBy, replaced];
   let where = "entity_ref = $1 AND revoked_at IS NULL";
   if (signReason) {
     params.push(signReason);
-    where += " AND sign_reason = $4";
+    where += " AND sign_reason = $6";
   }
   const { rows } = await client.query(
-    // ck_sig_revocation needs revoked_by whenever revoked_at is set. The actor
-    // can resolve to null in SANDBOX (a LIVE user absent from that schema —
-    // resolveActorId), so it falls back to the seal's own signer rather than
-    // failing the unlock that asked for the supersession.
     `UPDATE document_signature
-        SET revoked_at = now(), revoked_by = COALESCE($2, signer_user_id), revoke_reason = $3
-      WHERE ${where} AND COALESCE($2, signer_user_id) IS NOT NULL
+        SET revoked_at = now(), revoked_by = $2, revoke_reason = $3,
+            replaced_at = CASE WHEN $5::boolean THEN now() END, replaced_by_version = $4::int
+      WHERE ${where}
       RETURNING signature_id`,
     params,
   );
@@ -130,19 +135,6 @@ async function listBySigner(client, { userId, limit = 100, offset = 0 }) {
     [userId, Math.min(Math.max(Number(limit) || 100, 1), 500), Math.max(Number(offset) || 0, 0)],
   );
   return rows;
-}
-
-/** Written back once the document has been rendered and vaulted. */
-async function setArtifact(client, { id, documentVaultId, artifactHash }) {
-  const { rows } = await client.query(
-    `UPDATE document_signature
-        SET document_vault_id = COALESCE($2, document_vault_id),
-            artifact_hash     = COALESCE($3, artifact_hash)
-      WHERE signature_id = $1
-      RETURNING ${COLS}`,
-    [id, documentVaultId, artifactHash],
-  );
-  return rows[0] || null;
 }
 
 /**
@@ -249,7 +241,7 @@ async function pruneScans(client, days) {
 async function stats(client) {
   const { rows } = await client.query(`
     SELECT count(*)::int                                            AS total,
-           count(*) FILTER (WHERE revoked_at IS NOT NULL)::int       AS revoked,
+           count(*) FILTER (WHERE revoked_at IS NOT NULL AND replaced_at IS NULL)::int AS revoked,
            count(*) FILTER (WHERE party = 'INTERNAL')::int           AS internal,
            count(*) FILTER (WHERE party = 'EXTERNAL')::int           AS external,
            count(*) FILTER (WHERE signed_at > now() - interval '30 days')::int AS last_30d
@@ -284,7 +276,7 @@ async function stats(client) {
 }
 
 module.exports = {
-  insert, getById, getByVerifyCode, listByRef, countActive, revoke, supersedeLive, setArtifact, disown, listBySigner,
+  insert, getById, getByVerifyCode, listByRef, countActive, revoke, supersedeLive, disown, listBySigner,
   lockForAmendment, amendmentFlagExists, raiseAmendmentFlag, stats,
   scanSeenFromIp, insertScan, countScansInWindow, listScans, scanSummary, pruneScans,
 };

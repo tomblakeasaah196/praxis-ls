@@ -243,7 +243,7 @@ function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberO
     let attachment;
     try {
       const sheet = await template().documentSheet(client, { docType, recordId: id, origin, language, env });
-      const content = await require("../../../services/pdf-cache").renderCached(sheet.html);
+      const content = await template().sheetPdf(sheet);
       if (!content || !content.length) throw new Error("the PDF came out empty");
       attachment = { filename: sheet.filename, content, contentType: "application/pdf" };
     } catch (err) {

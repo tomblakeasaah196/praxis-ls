@@ -77,6 +77,15 @@ async function draftSheet(c, req, { html = true } = {}) {
   return { row, loaded, html: html ? await renderPreview(c, req, { id: row.hr_contract_id, loaded }) : undefined };
 }
 
+/** The file everybody signed, or null: once there is one, no page is drawn from the record again (SIG-03). */
+async function signedPdf(c, req, row) {
+  if (!row || row.status === "DRAFT") return null;
+  const file = await require("../../vault/document_signature/signed_paper.service").filed(c, {
+    docType: "EMPLOYMENT_CONTRACT", recordId: row.hr_contract_id, origin: origin(req), env: req.env || "live",
+  });
+  return file && file.buffer;
+}
+
 /** A template's unsaved wording on the sample contract. */
 async function templateSheet(c, req, { html = true } = {}) {
   const { kind, language } = kindAndLanguage(req);
@@ -148,9 +157,12 @@ module.exports = {
 
   /** The same contract as its real pages (shared/http/send-pdf.js). */
   minePdf: asyncHandler(async (req, res) => {
-    const own = await req.tenantDb((c) => ownSheet(c, req));
+    const own = await req.tenantDb(async (c) => {
+      const sheet = await ownSheet(c, req);
+      return sheet && { ...sheet, pdf: await signedPdf(c, req, sheet.row) };
+    });
     if (!own) throw new AppError("NOT_FOUND", "No such contract for you", 404);
-    await sendPdf(req, res, { html: own.html, filename: fileName(own.loaded) });
+    await sendPdf(req, res, { html: own.html, pdf: own.pdf, filename: fileName(own.loaded) });
   }),
 
   /** The person signs their own contract (READ_APPROVED). */
@@ -259,9 +271,12 @@ module.exports = {
   /** The same preview as its real pages. The values it can be clicked on are links in it. */
   previewPdf: asyncHandler(async (req, res) => {
     await pay.assertSeesPay(req);
-    const shownNow = await req.tenantDb((c) => draftSheet(c, req));
+    const shownNow = await req.tenantDb(async (c) => {
+      const sheet = await draftSheet(c, req);
+      return sheet && { ...sheet, pdf: await signedPdf(c, req, sheet.row) };
+    });
     if (!shownNow) throw new AppError("NOT_FOUND", "Contract not found", 404);
-    await sendPdf(req, res, { html: shownNow.html, filename: fileName(shownNow.loaded), fieldLinks: true });
+    await sendPdf(req, res, { html: shownNow.html, pdf: shownNow.pdf, filename: fileName(shownNow.loaded), fieldLinks: true });
   }),
 
   /** Deprecated (14830): the review alone, for a bundle from before the preview carried it. */

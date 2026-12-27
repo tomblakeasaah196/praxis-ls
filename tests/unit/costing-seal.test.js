@@ -57,9 +57,12 @@ jest.mock("../../src/config/logger", () => ({
 // The two collaborators the seal reaches. Mocked at the module boundary so the
 // assertions are about the call this module makes, not about the engine's own
 // behaviour — which `signature-*.test.js` already pins.
+jest.mock("../../src/modules/vault/document_signature/signed_paper.service", () => ({
+  end: jest.fn(async () => ({ version: 2, signature_ids: ["old-1", "old-2", "old-3"] })),
+  assertEditable: jest.fn(async () => {}),
+}));
 jest.mock("../../src/modules/vault/document_signature/document_signature.service", () => ({
   signInternal: jest.fn(async () => ({ signature_id: "sig-1" })),
-  supersedeAll: jest.fn(async () => ["old-1", "old-2", "old-3"]),
 }));
 // Validating and approving need the signer's passkey (or emailed code). Settled
 // to AES_PASSKEY here; signing-proof.test.js pins the settling itself.
@@ -72,6 +75,7 @@ jest.mock("../../src/services/signatures/presets", () => ({
 
 const service = require("../../src/modules/costing/costing/costing.service");
 const signatures = require("../../src/modules/vault/document_signature/document_signature.service");
+const signedPaper = require("../../src/modules/vault/document_signature/signed_paper.service");
 const presets = require("../../src/services/signatures/presets");
 const templateSvc = require("../../src/modules/documents/template/template.service");
 const { logger } = require("../../src/config/logger");
@@ -160,7 +164,8 @@ describe("every level is sealed", () => {
     const c = stubClient({ status: "SUBMITTED_FOR_APPROVAL" });
     await service.setStatus(c, { id: ID, to: "REJECT", actor: ACTOR, reason: "Last year's rate." });
     expect(signatures.signInternal).not.toHaveBeenCalled();
-    expect(signatures.supersedeAll).toHaveBeenCalledWith(c, expect.objectContaining({ entityRef: `costing:${ID}` }));
+    // The version they signed ends, with the reason it came back for.
+    expect(signedPaper.end).toHaveBeenCalledWith(c, expect.objectContaining({ entityRef: `costing:${ID}`, reason: "Last year's rate." }));
   });
 
   test("an unauthenticated caller seals nothing rather than signing as nobody", async () => {
@@ -203,19 +208,30 @@ describe("one seal per step, never six", () => {
     expect(signatures.signInternal.mock.calls[0][1].supersedeStep).toBe(true);
   });
 
-  test("UNLOCK retires every live seal on the costing", async () => {
+  test("UNLOCK ends the version that was signed: its seals say replaced, not withdrawn (SIG-01)", async () => {
     const c = stubClient({ status: "UNLOCK_REQUESTED" });
     await service.unlockTransition(c, { id: ID, action: "UNLOCK", actor: ACTOR });
-    expect(signatures.supersedeAll).toHaveBeenCalledTimes(1);
-    const call = signatures.supersedeAll.mock.calls[0][1];
+    expect(signedPaper.end).toHaveBeenCalledTimes(1);
+    const call = signedPaper.end.mock.calls[0][1];
     expect(call.entityRef).toBe(`costing:${ID}`);
     expect(call.reason).toMatch(/unlocked/i);
+    // It was approved, so it counts as a version even if that signature was disowned since.
+    expect(call.approved).toBe(true);
+  });
+
+  test.each([
+    ["edited", (c) => service.updateDraft(c, { id: ID, patch: { remarks: "New rate" }, actor: ACTOR })],
+    ["sent again", (c) => service.setStatus(c, { id: ID, to: "SUBMIT_APPROVAL", actor: ACTOR })],
+  ])("one refused before a rejection returned it to Draft, then %s, ends what was signed (SIG-01)", async (_how, act) => {
+    jest.spyOn(require("../../src/modules/costing/costing/costing.repo"), "otherLive").mockResolvedValue(null);
+    await act(stubClient({ status: "REJECTED" }));
+    expect(signedPaper.end).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ entityRef: `costing:${ID}`, reason: "Sent back to be corrected." }));
   });
 
   test.each(["REQUEST_UNLOCK", "DENY_UNLOCK"])("%s leaves the seals alone", async (action) => {
     const c = stubClient({ status: action === "REQUEST_UNLOCK" ? "APPROVED_LOCKED" : "UNLOCK_REQUESTED" });
     await service.unlockTransition(c, { id: ID, action, reason: "carrier re-priced", actor: ACTOR });
-    expect(signatures.supersedeAll).not.toHaveBeenCalled();
+    expect(signedPaper.end).not.toHaveBeenCalled();
   });
 });
 
