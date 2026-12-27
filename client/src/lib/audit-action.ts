@@ -57,6 +57,7 @@ const SPECIALS_FR: Record<string, string> = {
   "delivery_note.corrected": "Correction d'un bon de livraison, nouvelle version",
   "delivery_note.sent": "Envoi d'un bon de livraison par e-mail",
   "delivery_note.mail_failed": "Échec de l'envoi d'un bon de livraison",
+  "delivery_note.refused": "Refus de signer un bon de livraison, par le client",
   "delivery_note.delivered": "Livraison des marchandises d'un bon de livraison",
   "client.account_opening": "Envoi d'une demande d'ouverture de compte en approbation",
   "client.renumbered": "Nouveau code donné à un client",

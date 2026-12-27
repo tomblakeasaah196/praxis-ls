@@ -42,11 +42,13 @@ const AGAIN = {
  *   from       the states it can be corrected in
  *   refused    { STATE: sentence } for the others, in full so each has its French
  *   again      its own columns that the next version earns again
+ *   signed     (client, row) => has the client signed it though its state does not
+ *              say so yet: one of two of them has, and the other is still asked?
  *   signedOn   (row) => was it signed by hand, on a scan the signatures do not know?
  *   lock, update, read   as in paper-approval
  *   fileOpen   (client, dossierId) => throws once its file is closed
  */
-function paperCorrection({ prefix, name, moduleKey, from, refused, again = {}, signedOn = () => false, lock, update, read, fileOpen }) {
+function paperCorrection({ prefix, name, moduleKey, from, refused, again = {}, signed = async () => false, signedOn = () => false, lock, update, read, fileOpen }) {
   const ref = (id) => `${prefix}:${id}`;
 
   return async function correct(client, { id, reason, actor = {} }) {
@@ -55,7 +57,7 @@ function paperCorrection({ prefix, name, moduleKey, from, refused, again = {}, s
       if (!before) throw new AppError("NOT_FOUND", `${name.charAt(0).toUpperCase() + name.slice(1)} not found`, 404);
       // A signature that reached a draft all the same: it cannot be edited, so it must be possible to correct.
       const signedDraft = before.status === "DRAFT" && (await signedPaper().isSigned(client, ref(id)));
-      if (!from.includes(before.status) && !signedDraft) {
+      if (!from.includes(before.status) && !signedDraft && !(await signed(client, before))) {
         throw new AppError("BAD_STATE", refused[before.status] || "This paper cannot be corrected now.", 422, { status: before.status });
       }
       const why = String(reason || "").trim();

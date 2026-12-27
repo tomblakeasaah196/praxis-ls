@@ -7,7 +7,11 @@
  *
  * A draft is sent for approval on its own chain before it is numbered (owner
  * decision, 23/12/2026): _shared/paper-approval.js, the same for the transit
- * order. Send to Client is _shared/paper-send.js. Every write runs through
+ * order. Its approval numbers it and carries the last approver's signature, it
+ * is locked from then on, and it is opened again with a reason (26/12/2026).
+ * Send to Client is _shared/paper-send.js. The client signs online or on the
+ * driver's copy; either way the note is Delivered, and only then do the
+ * containers left on its file go down. Every write runs through
  * `atomically`, never a raw BEGIN: the send issues a draft inside its own
  * transaction, and an approval and what it does to the note commit together.
  *
@@ -21,14 +25,16 @@ const events = require("./delivery_note.events");
 // Shared with the transit order — one mapping of "which dossier column feeds
 // which document field", so the two cannot drift when a column is added.
 const prefillShared = require("../_shared/dossier-prefill");
+const answer = require("../_shared/paper-answer");
 const { paperApproval } = require("../_shared/paper-approval");
 const { paperCorrection } = require("../_shared/paper-correct");
+const { paperSignature } = require("../_shared/paper-signature");
 const numbering = require("../../../services/documents/numbering.service");
 const documents = require("../../../services/documents/document.service");
 const shipmentDetails = require("../shipment_details/shipment_details.service");
 const { assertOpenFile } = require("../operations_file/operations_file.rules");
 const { appliesTo: comesThroughAPort } = require("../../commercial/extra_charge_simulation/extra_charge_simulation.rules");
-const { todayOf } = require("../../dashboard/workspace/workspace.time");
+const { todayOf, timezoneOf } = require("../../dashboard/workspace/workspace.time");
 const { filePaper } = require("@praxis/shared");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { atomically } = require("../../../shared/db/tx");
@@ -53,6 +59,9 @@ async function cargoOf(client, id) {
   return { lines, containers };
 }
 
+/** Our signature on it: the last approver's, who lets the goods go. */
+const signature = paperSignature({ docType: "DELIVERY_NOTE", prefix: "delivery_note", reason: "APPROVED_DISPATCH" });
+
 /** Send for Approval, Withdraw, and what the chain's answer does (15754). A note has no amount: every step applies. */
 const approval = paperApproval({
   prefix: "delivery_note",
@@ -63,20 +72,39 @@ const approval = paperApproval({
   update: (client, id, fields) => repo.update(client, id, fields),
   read: (client, id) => get(client, id),
   ready: async (client, row) => rules.assertCanIssue(row, await cargoOf(client, row.delivery_note_id)),
+  // Approving it gives it its number and our signature: nobody clicks for either.
+  issue: (client, args) => issue(client, args),
+  signature,
+  // Opened again, it shows the file as it is now. The day it was first issued
+  // stays: it is its place among the file's deliveries, and the driver may have
+  // left with it already.
+  unlocking: {
+    eventKey: events.UNLOCKED,
+    fields: { shipment_details_snapshot: null },
+    signed: rules.LOCKED.signed,
+    open: rules.LOCKED.open,
+  },
 });
 
-/** Correct This Paper: the next version, for both sides to sign again (SIG-01). */
+/**
+ * Correct This Paper: the next version, for both sides to sign again (SIG-01).
+ * It is for a note the client has signed. Until then an approved one is unlocked
+ * (`unlocking`), under the number and the version it has.
+ */
 const correct = paperCorrection({
   prefix: "delivery_note",
   name: "delivery note",
   moduleKey: events.MODULE,
-  from: ["ISSUED", "DELIVERED"],
+  from: ["DELIVERED"],
   refused: {
     DRAFT: "This delivery note is still a draft: change it as it is.",
+    ISSUED: "The client has not signed this delivery note yet. Use Request Unlock to correct it.",
     CANCELLED: "This delivery note was cancelled. Prepare a new one.",
   },
-  // Who received it is what the next version is signed for.
-  again: { received_by_name: null, received_at: null, signature_vault_id: null },
+  // Who received it, and what they noted, is what the next version is signed for.
+  again: { received_by_name: null, received_at: null, signature_vault_id: null, signature_request_id: null, reservations: null },
+  // One of two people on their side has signed: it is no longer unlocked, so it is corrected.
+  signed: async (client, row) => row.status === "ISSUED" && Boolean((await signature.read(client, row.delivery_note_id)).theirs),
   signedOn: (row) => row.signature_vault_id,
   lock: (client, id) => repo.lockDN(client, id),
   update: (client, id, fields) => repo.update(client, id, fields),
@@ -132,11 +160,19 @@ async function replaceLines(client, id, lines) {
  * time and the unit link is kept only for provenance.
  */
 async function replaceContainers(client, { id, dossierId, containers }) {
-  await repo.deleteContainers(client, id);
   const rows = rules.normaliseContainers(containers);
+  const unitIds = rows.map((r) => r.dossier_container_unit_id).filter(Boolean);
+  /*
+   * A note that is corrected has already said its containers left the port. The
+   * ones it keeps left the day they left; one taken off it goes back to the port.
+   */
+  const leftOn = new Map((await repo.listContainers(client, id))
+    .filter((c) => c.left_port_on)
+    .map((c) => [c.dossier_container_unit_id || c.dossier_container_line_id, c.left_port_on]));
+  if (leftOn.size) await repo.backInPort(client, id, { keep: unitIds });
+  await repo.deleteContainers(client, id);
   if (!rows.length) return;
 
-  const unitIds = rows.map((r) => r.dossier_container_unit_id).filter(Boolean);
   const known = await repo.unitsOnDossier(client, dossierId, unitIds);
   /*
    * The re-delivery guard, asked HERE and not trusted from the picker.
@@ -193,6 +229,7 @@ async function replaceContainers(client, { id, dossierId, containers }) {
         seal_no: null,
         gross_weight_kg: null,
         notes: r.notes,
+        ...(leftOn.has(r.dossier_container_line_id) ? { left_port_on: leftOn.get(r.dossier_container_line_id) } : {}),
       });
       continue;
     }
@@ -208,6 +245,7 @@ async function replaceContainers(client, { id, dossierId, containers }) {
       gross_weight_kg: r.gross_weight_kg ?? (unit && unit.gross_weight_kg) ?? null,
       notes: r.notes,
       redelivery_reason: r.redelivery_reason,
+      ...(leftOn.has(r.dossier_container_unit_id) ? { left_port_on: leftOn.get(r.dossier_container_unit_id) } : {}),
     });
   }
 }
@@ -218,14 +256,26 @@ async function get(client, id) {
   const dn = await repo.getFull(client, id);
   if (!dn) return null;
   const { lines, containers } = await cargoOf(client, id);
+  const signed = await signature.read(client, id);
   return {
     ...dn,
+    // Who signed it for us and, when they did it online, for the client.
+    our_signature: signed.ours,
+    client_signature: signed.theirs,
+    // It cannot leave before we have signed it (paper-send).
+    awaits_our_signature: dn.status === "ISSUED" && !signed.ours && (await signature.used(client)),
+    // It is with the client, whichever button asked them.
+    out_for_signature: dn.status === "ISSUED" && !dn.client_refusal ? await signature.asked(client, id) : null,
     lines,
     containers,
     allowed_transitions: filePaper.transitionsOf(dn, rules.NEXT[dn.status]),
     issue_blockers: dn.status === "DRAFT" ? rules.issueBlockers(dn, { lines, containers }) : [],
     // Signed or out for signature, and which version it is (SIG-01).
     paper: await signedPaper().facts(client, "DELIVERY_NOTE", id, { signedOnPaper: dn.signature_vault_id }),
+    // Whether anybody is asked when it is sent for approval, so the question
+    // before it says what will happen.
+    approval_chain: dn.status === "DRAFT" && !["PENDING", "APPROVED"].includes(dn.approval_state)
+      ? await approval.asksSomebody(client, dn) : null,
   };
 }
 
@@ -384,16 +434,23 @@ async function create(client, {
   return get(client, id);
 }
 
-async function update(client, { id, patch = {}, lines = null, containers = null, actor = {} }) {
+/**
+ * Change a draft. An approved note is locked: `unlockReason` opens it again in
+ * the same move, so it is opened by the correction and not by the wish to make
+ * one. Whoever closes the form without saving has changed nothing.
+ */
+async function update(client, { id, patch = {}, lines = null, containers = null, unlockReason = null, actor = {} }) {
   await atomically(client, async () => {
-    const before = await held(client, id);
-    // Signed, or out for signature: nothing on it moves any more (SIG-01).
-    await signedPaper().assertEditable(client, "DELIVERY_NOTE", id, { signedOnPaper: before.signature_vault_id });
-    approval.assertUnlocked(before);
-    rules.assertEditable(before, patch);
-    if ((lines || containers) && !rules.EDITABLE.has(before.status)) {
-      throw new AppError("LOCKED", `Cargo cannot change on a ${before.status} delivery note.`, 422);
+    if (unlockReason) {
+      rules.assertStillLocked(await held(client, id));
+      await approval.open(client, { id, reason: unlockReason, actor });
     }
+    const before = await held(client, id);
+    approval.assertUnlocked(before);
+    rules.assertEditable(before);
+    // A draft somebody signed all the same is not changed either (SIG-01).
+    await signedPaper().assertEditable(client, "DELIVERY_NOTE", id, { signedOnPaper: before.signature_vault_id });
+    rules.assertSameFile(before, patch);
     // The file it ends up on, when the change moves it.
     await approval.assertFileOpen(client, patch.dossier_id !== undefined ? patch.dossier_id : before.dossier_id);
 
@@ -403,9 +460,6 @@ async function update(client, { id, patch = {}, lines = null, containers = null,
       "address", "phone", "delivery_date", "reservations",
     ];
     for (const k of copy) if (patch[k] !== undefined) fields[k] = patch[k];
-    // Any change after approval sends it back for approval.
-    if (Object.keys(fields).length || lines || containers) Object.assign(fields, approval.cleared(before));
-
     const after = Object.keys(fields).length ? await repo.update(client, id, fields) : before;
     if (lines) await replaceLines(client, id, lines);
     if (containers) {
@@ -445,6 +499,10 @@ async function sayTheyLeftThePort(client, { note, number, actor }) {
  * Completeness and the approval are asserted BEFORE `numbering.allocate` so a
  * note that may not go out cannot burn a sequence number on its way to a 422 —
  * the legacy failure that left gaps in the DN series nobody could account for.
+ *
+ * The number carries the year the note is ISSUED, not that of its delivery
+ * (DEL-02): one made in December for January read 2027 before 2027 began. A note
+ * that was opened again to be corrected keeps the number and the day it has.
  */
 async function issue(client, { id, actor = {} }) {
   await atomically(client, async () => {
@@ -454,16 +512,13 @@ async function issue(client, { id, actor = {} }) {
     rules.assertCanIssue(before, await cargoOf(client, id));
     approval.assertApproved(before);
 
-    // A corrected note keeps the number it was signed under.
     const number = before.doc_number || (await numbering.allocate(client, {
-      moduleKey: events.MODULE,
-      entityId: before.entity_id,
-      date: before.delivery_date || new Date().toISOString().slice(0, 10),
+      moduleKey: events.MODULE, entityId: before.entity_id, date: await todayOf(client),
     })).number;
     const after = await repo.update(client, id, {
       status: "ISSUED",
       doc_number: number,
-      issued_at: new Date().toISOString(),
+      issued_at: before.issued_at || new Date().toISOString(),
       issued_by: await resolveActorId(client, actor.user_id),
     });
 
@@ -504,6 +559,10 @@ async function confirmDelivery(client, {
     const before = await held(client, id);
     rules.assertTransition(before.status, "DELIVERED");
     rules.assertCanDeliver({ receivedByName, receivedAt });
+    if (receivedAt && before.issued_at) {
+      const dayOf = await dayIn(client);
+      rules.assertReceivedOn(dayOf(receivedAt), { issued: dayOf(before.issued_at) });
+    }
     const fields = {
       status: "DELIVERED",
       received_by_name: String(receivedByName).trim(),
@@ -528,6 +587,81 @@ async function confirmDelivery(client, {
     });
   });
   return get(client, id);
+}
+
+/** The day of an instant, in the company's own time zone. */
+async function dayIn(client) {
+  const timeZone = await timezoneOf(client);
+  return (at) => new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(at));
+}
+
+/**
+ * ISSUED → DELIVERED, because the client signed it online (DEL-03, 15911).
+ *
+ * Every signature was in and the note still said Issued: the client had received
+ * the goods, and their containers were still on the road. The signature says who
+ * received them and when, so nobody types it. A note confirmed by hand already,
+ * or cancelled since, is left alone.
+ */
+async function deliveredOnline(client, { id, requestId, signedByName = null, signedAt = null }) {
+  return atomically(client, async () => {
+    const before = await repo.lockDN(client, id);
+    if (!before || before.status !== "ISSUED") return null;
+    const at = signedAt ? new Date(signedAt).toISOString() : new Date().toISOString();
+    const after = await repo.update(client, id, {
+      status: "DELIVERED",
+      signature_request_id: requestId,
+      received_by_name: String(signedByName || "").trim() || before.consignee,
+      received_at: at,
+      ...(before.delivery_date ? {} : { delivery_date: (await dayIn(client))(at) }),
+    });
+    await emitEvent(client, {
+      eventTypeKey: events.DELIVERED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: null,
+      payload: { signature_request_id: requestId, online: true },
+    });
+    await audit(client, {
+      actorUserId: null, action: events.DELIVERED, moduleKey: events.MODULE, entityRef: ref(id), before, after,
+    });
+    return after;
+  });
+}
+
+/** The client declined to sign it online: whoever sent it is told, once, with their reason. */
+async function clientRefused(client, { id, requestId, reason = null }) {
+  const note = await repo.getFull(client, id);
+  if (!note || note.status !== "ISSUED") return { skipped: "not waiting for the client" };
+  const told = { entityRef: ref(id), eventKey: events.REFUSED, requestId };
+  if (await repo.refusalTold(client, told)) return { skipped: "told already" };
+  await emitEvent(client, {
+    eventTypeKey: events.REFUSED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: null, priority: "HIGH",
+    payload: { signature_request_id: requestId, reason },
+  });
+  return tellAsked(client, {
+    note, requestId, eventTypeKey: events.REFUSED, priority: "HIGH",
+    title: `${note.client_name || "The client"} refused delivery note ${note.ref}`,
+    body: reason ? `Reason: ${reason}` : null,
+    about: { client: note.client_name, reason },
+  });
+}
+
+/** The client signed it online: the goods are delivered, and whoever asked them knows it. */
+async function clientSigned(client, { id, requestId }) {
+  const note = await repo.getFull(client, id);
+  if (!note || note.status !== "DELIVERED") return { skipped: "not signed" };
+  return tellAsked(client, {
+    note, requestId, eventTypeKey: events.DELIVERED,
+    title: `${note.client_name || "The client"} signed delivery note ${note.ref}`,
+    body: note.reservations ? `They wrote: ${note.reservations}` : `Received by ${note.received_by_name}.`,
+    about: { client: note.client_name, by: note.received_by_name, reason: note.reservations || null },
+  });
+}
+
+/** The client's answer, to whoever asked for it. */
+async function tellAsked(client, { note, requestId, ...said }) {
+  return answer.tell(client, {
+    people: await repo.askedBy(client, { id: note.delivery_note_id, requestId }), requestId, ...said,
+    entityRef: ref(note.delivery_note_id), url: `/operations/delivery-notes/${note.delivery_note_id}`,
+  });
 }
 
 /** Withdraw a note. The number is kept — a gap in the series is a question. */
@@ -570,7 +704,8 @@ async function transition(client, { id, to, reason = null, receivedByName = null
 }
 
 module.exports = {
-  create, update, issue, confirmDelivery, cancel, correct, transition,
+  create, update, issue, confirmDelivery, deliveredOnline, clientRefused, clientSigned, cancel, correct, transition, signature,
+  unlock: approval.unlock,
   submitForApproval: approval.submit, withdrawApproval: approval.withdraw, withdrawApprovalsOnFile: approval.withdrawOnFile,
   get, list, listPaged, summary, availableContainers, progress, allDelivered, prefill,
 };

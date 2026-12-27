@@ -39,6 +39,7 @@ router.get("/progress", requirePermission(MODULE, "view"), controller.progress);
 // not submit.
 router.get("/prefill", requirePermission(MODULE, "create"), controller.prefill);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
+router.get("/:id/history", requirePermission(MODULE, "view"), controller.history);
 
 router.post("/", requirePermission(MODULE, "create"), validator.create, controller.create);
 router.patch("/:id", requirePermission(MODULE, "edit"), validator.update, controller.update);
@@ -48,6 +49,9 @@ router.patch("/:id", requirePermission(MODULE, "edit"), validator.update, contro
 // it out; who APPROVES it is its chain's business (Control, Approval Chains).
 router.post("/:id/submit-for-approval", requirePermission(MODULE, "create"), validator.approval, controller.submitForApproval);
 router.post("/:id/withdraw-approval", requirePermission(MODULE, "create"), validator.approval, controller.withdrawApproval);
+// Approved, it is locked; opening it again is a correction, so it is `edit`. Its
+// new approval is the check on it.
+router.post("/:id/unlock", requirePermission(MODULE, "edit"), validator.unlock, controller.unlock);
 router.get("/:id/send-defaults", requirePermission(MODULE, "create"), controller.sendDefaults);
 router.get("/:id/conversations", requirePermission(MODULE, "create"), controller.conversations);
 router.post("/:id/send", requirePermission(MODULE, "create"), validator.send, controller.send);

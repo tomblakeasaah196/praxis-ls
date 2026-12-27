@@ -40,6 +40,7 @@ register({ eventKey: "delivery_note.created", handlerKey: "delivery_note.created
 // The client declining to sign a paper online: whoever sent it is told, with the reason.
 register(require("./signature-declined-tell-sender"));
 register(require("./transit-order-signed-tell-sender"));
+register(require("./delivery-note-signed-tell-sender"));
 // The goods going out start the delivery, and the client signing for the last of
 // them completes it (15755 re-points the seeded stages); `created` is a draft.
 register({ eventKey: "delivery_note.issued", handlerKey: "delivery_note.issued:advance-milestone", feature: null, run: advanceMilestone.run });

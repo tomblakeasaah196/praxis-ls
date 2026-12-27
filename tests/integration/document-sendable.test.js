@@ -92,7 +92,6 @@ d("one rule decides whether a document may be emailed", () => {
   });
 
   test.each([
-    ["DELIVERY_NOTE", "ISSUED"],
     ["DELIVERY_NOTE", "DELIVERED"],
     ["QUOTATION", "SENT"],
     ["PAYMENT_RECEIPT", "POSTED_LOCKED"],

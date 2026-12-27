@@ -23,9 +23,7 @@ const { AppError } = require("../../../utils/errors");
  * CANCELLED  withdrawn.
  *
  * DELIVERED IS TERMINAL, and that is the point. Once a client has signed for
- * goods, what they signed is a fact — it does not get edited afterwards. A
- * mistake found later is corrected by issuing a new note that references this
- * one, not by rewriting the record of what was accepted at the gate.
+ * goods, what they signed is a fact — it does not get edited afterwards.
  */
 const NEXT = {
   DRAFT: ["ISSUED", "CANCELLED"],
@@ -34,22 +32,14 @@ const NEXT = {
   CANCELLED: [],
 };
 
-/** States in which the header, lines and containers may be edited freely. */
-const EDITABLE = new Set(["DRAFT"]);
-
-/**
- * An ISSUED note has been printed and is travelling with a driver. The delivery
- * address genuinely does get corrected mid-run ("they moved to gate 4"), and a
- * phone number is not part of what anybody signs — so those may still change.
- * The consignee and the cargo may not: those are what the document asserts.
- */
-const POST_ISSUE_EDITABLE_FIELDS = new Set([
-  "address",
-  "phone",
-  "contact_person",
-  "city_zone",
-  "delivery_date",
-]);
+/** What a locked note says to somebody who tries to change it, or to open it again. */
+const LOCKED = {
+  approved: "This delivery note is approved, so it is locked. Unlock it first, and say why.",
+  signed: "The client has signed this delivery note, so it is locked. Use Correct This Paper to make the next version.",
+  open: "This delivery note is not locked: it can be changed as it is.",
+  meanwhile: "Somebody else opened this delivery note in the meantime, so your correction is not saved. Reload the page to see it as it is now, then make your correction.",
+  numbered: "This delivery note has its number, so its file and its company no longer change. For another file, cancel this note and write a new one.",
+};
 
 function assertTransition(from, to) {
   const allowed = NEXT[from];
@@ -131,20 +121,48 @@ function assertCanDeliver({ receivedByName, receivedAt = null, now = Date.now() 
   return true;
 }
 
-function assertEditable(dn, fields = {}) {
-  if (EDITABLE.has(dn.status)) return true;
-  if (dn.status === "CANCELLED" || dn.status === "DELIVERED") {
-    throw new AppError("LOCKED", `A ${dn.status} delivery note cannot be edited.`, 422);
+/**
+ * The day the goods were received is never before the day the note was issued:
+ * the driver leaves with it. Days are `YYYY-MM-DD`, in the company's own time
+ * zone.
+ */
+function assertReceivedOn(day, { issued = null }) {
+  if (!issued || day >= issued) return true;
+  const message = "The goods cannot have been received before the day this note was issued.";
+  throw new AppError("VALIDATION_ERROR", message, 422, { received_at: [message] });
+}
+
+/**
+ * Only a note nobody has approved yet may change, as with the transit order
+ * (owner decision, 26/12/2026). An address corrected while the driver is on the
+ * road is a correction like another: the note is opened again, with a reason,
+ * and the paper the client signs says where the goods really went.
+ */
+function assertEditable(dn) {
+  if (dn.status === "CANCELLED") throw new AppError("LOCKED", `A ${dn.status} delivery note cannot be edited.`, 422);
+  if (dn.status === "DELIVERED") throw new AppError("LOCKED", LOCKED.signed, 422, { status: dn.status });
+  if (dn.status !== "DRAFT" || dn.approval_state === "APPROVED") {
+    throw new AppError("LOCKED", LOCKED.approved, 422, { status: dn.status });
   }
-  const blocked = Object.keys(fields).filter((k) => !POST_ISSUE_EDITABLE_FIELDS.has(k));
-  if (blocked.length) {
-    throw new AppError(
-      "LOCKED",
-      `An ISSUED delivery note is already with the driver; only ${[...POST_ISSUE_EDITABLE_FIELDS].join(", ")} may still change (tried: ${blocked.join(", ")}).`,
-      422,
-      { blocked },
-    );
+  return true;
+}
+
+/** A correction was written on an approved note. Is it still one? A colleague
+ *  may have opened it while the form was filled in. */
+function assertStillLocked(dn) {
+  if (dn.status === "CANCELLED") return assertEditable(dn);
+  if (dn.status === "DRAFT" && !["PENDING", "APPROVED"].includes(dn.approval_state)) {
+    throw new AppError("PAPER_NOT_LOCKED", LOCKED.meanwhile, 422, { status: dn.status });
   }
+  return true;
+}
+
+/** A numbered note stays on its file and its company: a wrong file is a wrong
+ *  note, which is cancelled, and another is written. */
+function assertSameFile(dn, patch = {}) {
+  if (!dn.doc_number) return true;
+  const moved = ["dossier_id", "entity_id"].filter((k) => patch[k] !== undefined && patch[k] !== dn[k]);
+  if (moved.length) throw new AppError("LOCKED", LOCKED.numbered, 422, { fields: moved });
   return true;
 }
 
@@ -391,13 +409,15 @@ module.exports = {
   deliveryProgress,
   deliveryPosition,
   assertRedeliveryExplained,
-  EDITABLE,
-  POST_ISSUE_EDITABLE_FIELDS,
+  LOCKED,
   assertTransition,
   issueBlockers,
   assertCanIssue,
   assertCanDeliver,
+  assertReceivedOn,
   assertEditable,
+  assertStillLocked,
+  assertSameFile,
   normaliseContainers,
   boxType,
 };

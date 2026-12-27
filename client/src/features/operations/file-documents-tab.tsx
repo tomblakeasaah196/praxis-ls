@@ -123,7 +123,7 @@ export function FileDocumentsTab({ d, onChanged }: { d: api.DossierOverview; onC
                   r.consignee,
                   r.city_zone,
                   r.received_at
-                    ? tv("Delivered on {{date}}", { date: dateFmt(r.received_at) })
+                    ? [tv("Delivered on {{date}}", { date: dateFmt(r.received_at) }), r.received_by_name && tv("Received by {{name}}", { name: r.received_by_name })].filter(Boolean).join(" · ")
                     : r.delivery_date && tv("Planned for {{date}}", { date: dateFmt(r.delivery_date) }),
                 ]
                   .filter(Boolean)

@@ -4312,16 +4312,6 @@
       ]
     },
     {
-      "id": "delivery_note_360_signatures",
-      "source": "client/src/features/operations/delivery-note-360.tsx",
-      "value": "signatures",
-      "title": "Signatures",
-      "title_fr": "Signatures",
-      "record_types": [
-        "delivery_note"
-      ]
-    },
-    {
       "id": "lead_360_activity",
       "source": "client/src/features/sales/lead-360.tsx",
       "value": "Activity",

@@ -306,9 +306,11 @@ async function withdraw(client, { entityRef, reason, actor = {} }) {
     await repo.lock(client, entityRef);
     const actorUserId = await resolveActorId(client, actor.user_id);
     const ids = await sigRepo.supersedeLive(client, { entityRef, actorUserId, reason });
-    if (!ids.length) return ids;
+    // Its signed file, and the one a signing link shows, stay as they were read:
+    // what comes next is printed beside them, never over them.
     const row = await repo.fileOf(client, entityRef);
-    if (row && row.sealed_at) await repo.retire(client, row.doc_id);
+    if (row && (row.sealed_at || (await repo.wasSent(client, row.doc_id)))) await repo.retire(client, row.doc_id);
+    if (!ids.length) return ids;
     await emitEvent(client, {
       eventTypeKey: events.REVOKED, moduleKey: events.MODULE, entityRef,
       actorUserId: actor.user_id || null, payload: { signature_ids: ids, reason },

@@ -26,7 +26,7 @@
  * with a human file name, its real size, and a subject and message written for
  * that type in the document's language.
  *
- * A paper with a send of its own (a transit order) brings its own buttons and
+ * A paper with a send of its own (a transit order, a delivery note) brings its own buttons and
  * its two signatures instead (`OWN_ACTIONS`): one send, wherever it is pressed.
  */
 import * as React from "react";
@@ -61,7 +61,6 @@ const SENDABLE = new Set([
   "CREDIT_NOTE",
   "PAYMENT_RECEIPT",
   "PURCHASE_ORDER",
-  "DELIVERY_NOTE",
   "PAYSLIP",
   "DUNNING_LETTER",
   "EXTRA_CHARGES",
@@ -71,6 +70,7 @@ const SENDABLE = new Set([
 /** The papers whose own buttons stand here, as on their page. */
 const OWN_ACTIONS: Record<string, React.LazyExoticComponent<React.ComponentType<{ id: string; onChanged: () => void }>>> = {
   TRANSIT_ORDER: React.lazy(withChunkReload(() => import("@/features/operations/transit-order-on-document"))),
+  DELIVERY_NOTE: React.lazy(withChunkReload(() => import("@/features/operations/delivery-note-on-document"))),
 };
 
 /** What a draft of each kind still waits for. One with no entry says the server's reason, if it gave one. */

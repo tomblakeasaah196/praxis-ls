@@ -1,7 +1,8 @@
 "use strict";
 /**
  * MOD-32 event keys. Seeded in `migrations/tenant/10696_delivery_note_events.sql`
- * and, for its approval and its email, in 15754.
+ * and, for its approval and its email, in 15754,
+ * for its correction and the client's refusal in 15911.
  *
  * DELIVERED is the one worth wiring a milestone to: it is the only key that
  * means goods actually reached the client. `CREATED` means somebody opened a
@@ -17,6 +18,10 @@ module.exports = {
   SENT: "delivery_note.sent",
   MAIL_FAILED: "delivery_note.mail_failed",
   ISSUED: "delivery_note.issued",
+  // An approved note opened again to be corrected, with its reason (15911).
+  UNLOCKED: "delivery_note.unlocked",
+  // The client was asked to sign it online, and said no.
+  REFUSED: "delivery_note.refused",
   // On the FILE's trail: issuing the note gave its containers the day they left.
   LEFT_PORT: "dossier.containers_left_port",
   DELIVERED: "delivery_note.delivered",

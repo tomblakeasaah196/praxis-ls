@@ -956,11 +956,13 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/delivery-notes/:id/conversations` | — |
 | POST | `/api/tenant/delivery-notes/:id/correct` | — |
 | POST | `/api/tenant/delivery-notes/:id/deliver` | — |
+| GET | `/api/tenant/delivery-notes/:id/history` | — |
 | POST | `/api/tenant/delivery-notes/:id/issue` | — |
 | POST | `/api/tenant/delivery-notes/:id/send` | — |
 | GET | `/api/tenant/delivery-notes/:id/send-defaults` | — |
 | POST | `/api/tenant/delivery-notes/:id/submit-for-approval` | — |
 | POST | `/api/tenant/delivery-notes/:id/transition` | — |
+| POST | `/api/tenant/delivery-notes/:id/unlock` | — |
 | POST | `/api/tenant/delivery-notes/:id/withdraw-approval` | — |
 | GET | `/api/tenant/delivery-notes/available-containers` | — |
 | GET | `/api/tenant/delivery-notes/prefill` | — |

@@ -8,9 +8,7 @@
  * A DRAFT is sent for approval on its own chain (migration 15754, the CEO
  * first; edited in Control, Approval Chains). While it waits it is LOCKED, so
  * what is approved is what was read; Withdraw unlocks it. A refusal comes back
- * to the draft with the approver's reason. Once approved it can be issued, by
- * hand or by sending it to the client, and any change to it clears the
- * approval: nobody approved the changed paper.
+ * to the draft with the approver's reason.
  *
  * ── APPROVED, NUMBERED, SIGNED ──────────────────────────────────────────────
  *
@@ -19,8 +17,9 @@
  * `signature` (paper-signature.js) is signed by the last approver in the same
  * move: they confirm it is them, and their name and job title are on the paper
  * before it can leave. Both happen in the transaction of the decision, so there
- * is never an approved paper without its number. The transit order gives both;
- * a paper that gives neither is approved, and issued by hand or by its email.
+ * is never an approved paper without its number. The transit order and the
+ * delivery note give both; a paper that gives neither is approved, and issued by
+ * hand or by its email.
  *
  * ── LOCKED, AND OPENED AGAIN ────────────────────────────────────────────────
  *
@@ -117,12 +116,6 @@ function paperApproval({
       { approval_state: row.approval_state || null },
     );
   }
-
-  /** What a change does to an approval already given: the changed paper is approved again. */
-  const cleared = (row) =>
-    (row && row.status === "DRAFT" && row.approval_state === "APPROVED"
-      ? { approval_state: null, approval_note: null, approval_requested_at: null, approval_decided_at: null }
-      : {});
 
   async function submit(client, { id, actor = {} }) {
     await atomically(client, async () => {
@@ -265,7 +258,7 @@ function paperApproval({
   }
   onApproved.registerReject(prefix, (client, { id, actor }) => rejectedByChain(client, { id, actor: actor || {} }));
 
-  return { submit, withdraw, open, unlock, asksSomebody, withdrawOnFile, approvedByChain, rejectedByChain, assertFileOpen, assertUnlocked, assertApproved, cleared, close };
+  return { submit, withdraw, open, unlock, asksSomebody, withdrawOnFile, approvedByChain, rejectedByChain, assertFileOpen, assertUnlocked, assertApproved, close };
 }
 
 module.exports = { paperApproval };

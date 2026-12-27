@@ -2674,6 +2674,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/delivery-notes/:id/history": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/delivery-notes/:id/send-defaults": {
       "auth": true,
       "rbac": true,
@@ -9876,6 +9882,12 @@
       "tier": "gated"
     },
     "POST /api/tenant/delivery-notes/:id/transition": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/delivery-notes/:id/unlock": {
       "auth": true,
       "rbac": true,
       "validated": false,

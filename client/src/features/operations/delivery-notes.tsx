@@ -184,7 +184,16 @@ export function DeliveryNotesPage() {
       }}
       pagination={{ page: list.page, pageSize: list.pageSize, total: list.total, onPageChange: setPage }}
     >
-      {creating && <DeliveryForm onClose={() => setCreating(false)} onSaved={refresh} />}
+      {creating && (
+        <DeliveryForm
+          onClose={() => setCreating(false)}
+          onSaved={(saved) => {
+            refresh();
+            // Its next step is on the note, not in this list.
+            openRecord(saved);
+          }}
+        />
+      )}
       {/* Phone only: a desktop `?focus=` was exchanged for the route. */}
       {sheetId && (
         <DeliveryNote360Modal

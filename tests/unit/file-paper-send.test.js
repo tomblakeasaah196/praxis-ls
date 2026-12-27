@@ -277,7 +277,9 @@ describe("what the dialog opens on", () => {
     await expect(paper().defaults(client(), { id: ID })).resolves.toMatchObject({ to: "office@client.test", cc: ["copy@client.test"], language: "FR", sign_online: { available: false, reason: "NOT_ALLOWED" } });
   });
 
-  test("a delivery note is signed at the gate: signing online is not mentioned", async () => {
+  test("a delivery note is signed online too, until the goods are signed for", async () => {
+    await expect(paper("DELIVERY_NOTE").defaults(client(), { id: ID, may: true })).resolves.toMatchObject({ sign_online: { available: true, reason: null } });
+    row = { ...row, status: "DELIVERED" };
     await expect(paper("DELIVERY_NOTE").defaults(client(), { id: ID, may: true })).resolves.toMatchObject({ sign_online: null });
   });
 });

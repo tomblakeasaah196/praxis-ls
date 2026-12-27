@@ -21,13 +21,15 @@ const KINDS = {
   approval_withdrawn: ["WITHDRAWN"],
   approved: ["APPROVED"],
   approval_rejected: ["NOT_APPROVED", "note"],
-  issued: ["NUMBERED", "ot_number"],
+  // Each paper has a column of its own for its number.
+  issued: ["NUMBERED", "ot_number", "doc_number"],
   unlocked: ["UNLOCKED", "reason"],
   corrected: ["NEW_VERSION", "reason"],
   sent: ["SENT", "to"],
   mail_failed: ["NOT_SENT", "to"],
   refused: ["CLIENT_REFUSED", "reason"],
   signed: ["CLIENT_SIGNED", "signed_by_name"],
+  delivered: ["CLIENT_SIGNED", "received_by_name"],
   lodged: ["DECLARED", "declaration_ref"],
   cancelled: ["CANCELLED", "cancel_reason"],
 };
@@ -57,8 +59,8 @@ async function paperHistory(client, { prefix, id }) {
     if (action === OUR_SIGNATURE) return [{ what: "SIGNED_BY_US", by, at, note: null }];
     const kind = KINDS[action.slice(prefix.length + 1)];
     if (!kind) return [];
-    const [what, word] = kind;
-    return [{ what, by, at, note: (word && facts && facts[word]) || null }];
+    const [what, ...words] = kind;
+    return [{ what, by, at, note: words.map((word) => facts && facts[word]).find(Boolean) || null }];
   });
 }
 

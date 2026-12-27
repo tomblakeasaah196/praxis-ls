@@ -41,7 +41,7 @@ const PAPERS = {
     path: "/delivery-notes/dn-1/correct",
     draw: (over: object, onChanged: () => void) => (
       <NoteActions
-        note={{ delivery_note_id: "dn-1", dossier_id: "d-1", ref: "DN-1", status: "ISSUED", allowed_transitions: ["DELIVERED", "CANCELLED"], issue_blockers: [], ...over } as unknown as api.DeliveryNote}
+        note={{ delivery_note_id: "dn-1", dossier_id: "d-1", ref: "DN-1", status: "DELIVERED", allowed_transitions: [], issue_blockers: [], ...over } as unknown as api.DeliveryNote}
         onEdit={() => {}}
         onChanged={onChanged}
       />
@@ -58,7 +58,10 @@ function show(ui: React.ReactElement, actions: Record<string, string[]> = MANAGE
     { routes },
   );
 }
-const correct = () => screen.queryByRole("button", { name: "Correct This Paper" });
+async function correct(name: string) {
+  await userEvent.click(screen.getByRole("button", { name }));
+  await userEvent.click(await screen.findByRole("menuitem", { name: "Correct This Paper" }));
+}
 const edit = () => screen.queryByRole("button", { name: "Edit" });
 
 beforeEach(() => {
@@ -66,38 +69,37 @@ beforeEach(() => {
 });
 
 describe.each(Object.entries(PAPERS))("a %s", (_name, p) => {
-  it("has Edit until somebody signs it, and Correct This Paper in its place after", () => {
-    const { unmount } = show(p.draw({ paper: paper() }, () => {}));
-    expect(edit()).not.toBeNull();
-    expect(correct()).toBeNull();
+  it("is unlocked until the client signs it, and corrected as the next version after", async () => {
+    const { unmount } = show(p.draw({ paper: SIGNED, status: "ISSUED" }, () => {}));
+    expect(edit()).toBeNull();
+    expect(screen.getByRole("button", { name: "Request Unlock" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: p.menu }));
+    expect(screen.queryByRole("menuitem", { name: "Correct This Paper" })).toBeNull();
     unmount();
     show(p.draw({ paper: SIGNED }, () => {}));
     expect(edit()).toBeNull();
-    expect(correct()).not.toBeNull();
-  });
-
-  it("is as locked while it is out for signature", () => {
-    show(p.draw({ paper: paper({ asked: true, locked: true }) }, () => {}));
-    expect(edit()).toBeNull();
-    expect(correct()).not.toBeNull();
-  });
-
-  it("offers neither to somebody who may only prepare it", () => {
-    show(p.draw({ paper: SIGNED }, () => {}), OPERATIONS);
-    expect(edit()).toBeNull();
-    expect(correct()).toBeNull();
-  });
-
-  it("can be corrected before anybody signs it too, from its menu", async () => {
-    show(p.draw({ paper: paper() }, () => {}));
+    expect(screen.queryByRole("button", { name: "Request Unlock" })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: p.menu }));
     expect(await screen.findByRole("menuitem", { name: "Correct This Paper" })).toBeInTheDocument();
+  });
+
+  it("a draft somebody signed all the same is corrected, not edited", async () => {
+    show(p.draw({ paper: SIGNED, status: "DRAFT" }, () => {}));
+    expect(edit()).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: p.menu }));
+    expect(await screen.findByRole("menuitem", { name: "Correct This Paper" })).toBeInTheDocument();
+  });
+
+  it("offers it to nobody who may only prepare it", async () => {
+    show(p.draw({ paper: SIGNED }, () => {}), OPERATIONS);
+    await userEvent.click(screen.getByRole("button", { name: p.menu }));
+    expect(screen.queryByRole("menuitem", { name: "Correct This Paper" })).toBeNull();
   });
 
   it("changes nothing when it is cancelled, even with a reason written", async () => {
     const onChanged = vi.fn();
     show(p.draw({ paper: SIGNED }, onChanged), MANAGER, { [p.path]: {} });
-    await userEvent.click(correct() as HTMLElement);
+    await correct(p.menu);
     const box = within(await screen.findByRole("dialog"));
     await userEvent.type(box.getByRole("textbox"), "The port was wrong");
     await userEvent.click(box.getByRole("button", { name: "Cancel" }));
@@ -109,7 +111,7 @@ describe.each(Object.entries(PAPERS))("a %s", (_name, p) => {
   it("says what will happen, wants the reason, and sends it", async () => {
     const onChanged = vi.fn();
     show(p.draw({ paper: SIGNED }, onChanged), MANAGER, { [p.path]: {} });
-    await userEvent.click(correct() as HTMLElement);
+    await correct(p.menu);
     const box = within(await screen.findByRole("dialog"));
     expect(box.getByText(/as version 2, with the same number/)).toBeInTheDocument();
     const go = box.getByRole("button", { name: "Correct This Paper" });

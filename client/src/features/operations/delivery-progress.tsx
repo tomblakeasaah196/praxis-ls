@@ -23,6 +23,7 @@ import { cn } from "@/lib/cn";
 import { num } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import type * as api from "@/lib/operations-api";
+import { containersLeft } from "./containers-left";
 
 const BOX_TONE: Record<string, Tone> = {
   DELIVERED: "ok",
@@ -62,14 +63,10 @@ export function DeliveryProgressPanel({
       title={tr("Delivery Progress")}
       about={tr("All the containers of this file, across its delivery notes. A cancelled note is not counted.")}
       action={
-        // When nothing is left to send but something is on the road, the headline
-        // is what is on the road: "0 still to go" would send a second truck.
         complete ? (
           <Pill tone="ok">{tr("Fully Delivered")}</Pill>
-        ) : outstanding > 0 ? (
-          <Pill tone="warn">{counted("OUTSTANDING", outstanding)}</Pill>
         ) : (
-          <Pill tone="warn">{counted("IN_TRANSIT", inTransit)}</Pill>
+          <Pill tone="warn">{tv("Containers Left: {{n}}", { n: num(containersLeft(data)) })}</Pill>
         )
       }
     >

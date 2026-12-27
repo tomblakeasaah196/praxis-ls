@@ -1,6 +1,7 @@
 /** Delivery-note repository (MOD-32). All SQL lives here. */
 "use strict";
 const { insertOne, appendLine, getById, updateOne, page, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
+const answer = require("../_shared/paper-answer");
 
 /**
  * The list/detail projection.
@@ -14,12 +15,19 @@ const COLUMNS = `dn.*, dn.doc_number AS ref,
          d.ref AS dossier_ref,
          COALESCE(d.status IN ('COMPLETED', 'CANCELLED'), false) AS file_closed,
          c.name AS client_name,
-         s.full_name AS sent_by_name`;
+         s.full_name AS sent_by_name,
+         u.full_name AS unlocked_by_name,
+         ${answer.REFUSAL_COLUMN}`;
 const FROM = `
     FROM delivery_note dn
     LEFT JOIN dossier_visible d ON d.dossier_id = dn.dossier_id
     LEFT JOIN client_master c ON c.client_id = d.client_id
-    LEFT JOIN app_user s ON s.user_id = dn.sent_by`;
+    LEFT JOIN app_user s ON s.user_id = dn.sent_by
+    LEFT JOIN app_user u ON u.user_id = dn.unlocked_by${answer.refusalJoin({
+    // A note keeps the day it was first issued, so one that was opened again since
+    // has a later start: the No they gave before is answered.
+    prefix: "delivery_note", alias: "dn", since: "GREATEST(dn.issued_at, dn.unlocked_at)",
+  })}`;
 
 const insertDN = (client, data) => insertOne(client, "delivery_note", data);
 const getDN = (client, id) => getById(client, "delivery_note", "delivery_note_id", id);
@@ -321,7 +329,7 @@ async function leftPort(client, { noteId, on }) {
        RETURNING u.dossier_container_unit_id AS id
      )
      UPDATE delivery_note_container c SET left_port_on = $2
-      WHERE c.delivery_note_id = $1
+      WHERE c.delivery_note_id = $1 AND c.left_port_on IS NULL
         AND (c.dossier_container_line_id IS NOT NULL OR c.dossier_container_unit_id IN (SELECT id FROM filled))
      RETURNING c.qty`,
     [noteId, on],
@@ -332,18 +340,21 @@ async function leftPort(client, { noteId, on }) {
 /**
  * A cancelled note takes back the day it gave, and nobody else's: not one that
  * was corrected since, and not that of a box another live note still carries.
+ * A note that is corrected takes it back only for the boxes it no longer
+ * carries: `keep` is the others.
  */
-async function backInPort(client, noteId) {
+async function backInPort(client, noteId, { keep = [] } = {}) {
   const { rowCount } = await client.query(
     `UPDATE dossier_container_unit u SET out_of_port_on = NULL, updated_at = now()
        FROM delivery_note_container c
       WHERE c.delivery_note_id = $1 AND u.dossier_container_unit_id = c.dossier_container_unit_id
+        AND NOT (u.dossier_container_unit_id = ANY($2::uuid[]))
         AND c.left_port_on = u.out_of_port_on AND u.returned_on IS NULL
         AND NOT EXISTS (
           SELECT 1 FROM delivery_note_container o JOIN delivery_note n ON n.delivery_note_id = o.delivery_note_id
            WHERE o.dossier_container_unit_id = u.dossier_container_unit_id AND o.delivery_note_id <> $1
              AND n.status IN ('ISSUED', 'DELIVERED'))`,
-    [noteId],
+    [noteId, keep],
   );
   return rowCount;
 }
@@ -591,6 +602,10 @@ async function listPaged(client, q = {}) {
   return splitTotal(rows);
 }
 
+/** Whom to tell of the client's answer, and whether it was told. */
+const askedBy = (client, { id, requestId }) => answer.askedBy(client, { prefix: "delivery_note", id, requestId });
+const { refusalTold } = answer;
+
 async function statusCounts(client, q = {}) {
   const params = [];
   const wh = ["1=1"];
@@ -608,5 +623,5 @@ module.exports = {
   insertContainer, listContainers, deleteContainers,
   containersForDossier, progressForDossier, capturesContainers, serviceOf, leftPort, backInPort, undelivered, deliveredUnits, sequenceOnDossier,
   unitsOnDossier, linesOnDossier,
-  dossierBrief, dossierForPrefill,
+  dossierBrief, dossierForPrefill, askedBy, refusalTold,
 };
