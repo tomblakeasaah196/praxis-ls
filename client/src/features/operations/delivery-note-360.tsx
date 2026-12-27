@@ -45,7 +45,7 @@ import { NoteActions } from "./delivery-note-actions";
 import { DeliveryForm } from "./delivery-note-form";
 import { DeliveryProgressPanel } from "./delivery-progress";
 import { PaperCallouts, PaperPills, SentPanel } from "./paper-approval";
-import { paperHint, paperTitle, paperWord, type NamedPaper } from "./paper-words";
+import { paperHint, paperTitle, type NamedPaper } from "./paper-words";
 import { useDeliveryProgress } from "./use-delivery-progress";
 
 export type DeliveryNote360Tab = "details" | "cargo" | "progress" | "signatures";
@@ -285,7 +285,7 @@ export function DeliveryNote360({
 
   // Names this step for the back-arrow tooltip and the hold-menu. The route can
   // only ever say "Delivery Notes"; this screen knows which one.
-  useTrailTitle(variant === "page" && data ? data.ref || paperWord("DELIVERY_NOTE", "draftTitle") : null);
+  useTrailTitle(variant === "page" && data ? paperTitle("DELIVERY_NOTE", data) : null);
 
   React.useEffect(() => {
     if (data) onRead?.(data);
@@ -315,7 +315,7 @@ export function DeliveryNote360({
     <div className="space-y-5">
       {variant === "page" ? (
         <Record360Header
-          title={data.ref || paperWord("DELIVERY_NOTE", "draftTitle")}
+          title={paperTitle("DELIVERY_NOTE", data)}
           titleClassName={data.ref ? "num" : undefined}
           pills={<PaperPills kind="DELIVERY_NOTE" paper={data} />}
           subtitle={paperHint("DELIVERY_NOTE", data)}
@@ -379,7 +379,7 @@ export function DeliveryNote360({
         value={activeTab}
         onChange={setTab}
         sticky
-        record={{ kind: tr("Delivery note"), name: data.ref || paperWord("DELIVERY_NOTE", "draftTitle") }}
+        record={{ kind: tr("Delivery note"), name: paperTitle("DELIVERY_NOTE", data) }}
         tabs={tabs.map((value) => ({ value, label: tr(TAB_LABEL[value]), count: count[value] }))}
       />
 

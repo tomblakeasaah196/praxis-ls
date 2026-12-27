@@ -106,6 +106,9 @@ describe("the transit order", () => {
   test("a paper of another kind goes by the name it was given (TRO-06)", async () => {
     const { data } = await orders.data(client(row({ submitted_docs: [{ code: "INVOICE" }, { code: "OTHER", note: "Fumigation certificate" }] })), "t1");
     expect(data.documents.filter((d) => d.on).map((d) => [d.code, d.name])).toEqual([["INVOICE", null], ["OTHER", "Fumigation certificate"]]);
+    // As many as were named, each of them printed (TO-1).
+    const several = await orders.data(client(row({ submitted_docs: [{ code: "OTHER", note: "Fumigation certificate" }, { code: "OTHER", note: "Health certificate" }] })), "t1");
+    expect(several.data.documents.filter((d) => d.on).map((d) => d.name)).toEqual(["Fumigation certificate", "Health certificate"]);
     // Kept as a bare code, as an order written before the name was asked for.
     const before = await orders.data(client(row({ submitted_docs: ["INVOICE", "OTHER"] })), "t1");
     expect(before.data.documents.find((d) => d.code === "OTHER")).toMatchObject({ on: true, name: null });

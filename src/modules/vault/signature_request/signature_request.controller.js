@@ -57,7 +57,7 @@ module.exports = {
    */
   candidates: asyncHandler(async (req, res) => {
     const { entity_ref: entityRef, doc_type: docType } = req.validatedQuery;
-    res.json({ data: await req.tenantDb((c) => candidates.list(c, { docType, entityRef })) });
+    res.json({ data: await req.tenantDb((c) => candidates.list(c, { docType, entityRef, tenantName: (req.tenant && req.tenant.name) || "" })) });
   }),
 
   get: asyncHandler(async (req, res) => {

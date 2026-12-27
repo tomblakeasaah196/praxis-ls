@@ -49,7 +49,7 @@ module.exports = {
       schema: validator.schemas.aiUpdate,
       permission: { module: "MOD-30", action: "edit" },
       confirm: true,
-      describe: "Set the attached-documents checklist on a DRAFT transit order (an approved one is locked: unlock it first) (INVOICE, PACKING_LIST, BL_AWB, EXONERATION, CERTIFICATE_OF_ORIGIN, PHYTOSANITARY, INSURANCE_CERTIFICATE, OTHER).",
+      describe: "Set the attached-documents checklist on a DRAFT transit order (an approved one is locked: unlock it first) (INVOICE, PACKING_LIST, BL_AWB, EXONERATION, CERTIFICATE_OF_ORIGIN, PHYTOSANITARY, INSURANCE_CERTIFICATE, OTHER). OTHER may be there several times, each with the name of the document in `note`.",
     },
     {
       key: "submit_transit_order_for_approval",

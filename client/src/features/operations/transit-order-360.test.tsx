@@ -188,10 +188,10 @@ describe("Transit order 360 · the page", () => {
 
   it("names what goes with it, the other paper by the name it was given", async () => {
     renderPage(undefined, {
-      [`/transit-orders/${ID}`]: { ...ORDER, submitted_docs: [{ code: "INVOICE" }, { code: "OTHER", note: "Fumigation certificate" }] },
+      [`/transit-orders/${ID}`]: { ...ORDER, submitted_docs: [{ code: "INVOICE" }, { code: "OTHER", note: "Fumigation certificate" }, { code: "OTHER", note: "Health certificate" }] },
       "/transit-orders/document-types": [{ code: "INVOICE", label_en: "Invoice", label_fr: "Facture" }, { code: "OTHER", label_en: "Other", label_fr: "Autres" }],
     });
-    expect(await screen.findByText("Invoice, Fumigation certificate")).toBeInTheDocument();
+    expect(await screen.findByText("Invoice, Fumigation certificate, Health certificate")).toBeInTheDocument();
   });
 
   it("counts the cargo tab from the lines the response carries", async () => {
