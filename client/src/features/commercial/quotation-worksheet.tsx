@@ -83,7 +83,7 @@ const VIEW_OPTIONS: { value: WorksheetView; label: string }[] = [
 ];
 
 /** A loss reads in the warning colour: it may be meant, and nothing refuses it. */
-const LOSS = "text-warn-ink";
+const LOSS = "text-warn";
 
 export function Worksheet({
   sheet,
@@ -312,7 +312,7 @@ export function Worksheet({
             </section>
           ))
         : null}
-      {taxCodesDegraded && !readOnly ? <p className="text-right text-xs text-warn-ink">{tr("Some VAT codes could not load; the picker is partial.")}</p> : null}
+      {taxCodesDegraded && !readOnly ? <p className="text-right text-xs text-warn">{tr("Some VAT codes could not load; the picker is partial.")}</p> : null}
     </div>
   );
 }

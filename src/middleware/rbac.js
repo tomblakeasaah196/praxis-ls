@@ -209,6 +209,33 @@ function requireCapability(code) {
   };
 }
 
+/**
+ * Whether the caller holds a grant AND an authority: what `requirePermission`
+ * and `requireCapability` decide together, asked without refusing the request.
+ *
+ * For a rule that learns from the record whether it needs them. The reason
+ * saved with an invoice is its editor's to write when more is billed than was
+ * quoted, and an approver's for anything else (E2E-117): only the service,
+ * which compares the lines, knows which. It must then refuse on a no.
+ *
+ * Unlike `readPermissions`, the answer may be relied on: what cannot be read
+ * fails the request.
+ */
+async function holdsAuthority(req, moduleKey, action, capability) {
+  const column = ACTION_COLUMN[action];
+  if (!column) throw new Error(`holdsAuthority: invalid action "${action}"`);
+  if (!req.user) throw new AppError("AUTH_REQUIRED", "Authentication required", 401);
+  if (req.user.is_ceo === true) return true;
+  if (!req.identityDb) {
+    throw new AppError("NO_TENANT_CONTEXT", "tenantContext must run before holdsAuthority", 500);
+  }
+  return req.identityDb(async (client) => {
+    const grants = await identityCache.getGrants(client, { role_ids: req.user.role_ids, module: moduleKey });
+    if (!grants.some((g) => g[column] === true)) return false;
+    const { capabilities, is_line_manager } = await identityCache.getUserCapabilities(client, req.user.user_id);
+    return capability === "LINE_MANAGER" ? is_line_manager : capabilities.includes(capability);
+  });
+}
 
 /**
  * CEO-only guard for destructive/privileged surfaces (e.g. the mail break-glass read).
@@ -371,4 +398,4 @@ async function readPermissions(req, specs = []) {
   }
 }
 
-module.exports = { requirePermission, requireAnyPermission, requireCapability, requireCeo, readPermissions, ACTION_COLUMN };
+module.exports = { requirePermission, requireAnyPermission, requireCapability, holdsAuthority, requireCeo, readPermissions, ACTION_COLUMN };

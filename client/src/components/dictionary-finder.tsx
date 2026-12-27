@@ -44,7 +44,7 @@
  * contradicts the document is flagged with a one-tap switch. The service-type
  * mapping screen maps every row and passes `groupSiblings={false}`.
  */
-import { dictLabel } from "@/lib/dict-label";
+import { dictLabel, itemDescription } from "@/lib/dict-label";
 import * as React from "react";
 import { Popover } from "@/components/ui/popover";
 import { Pill, type Tone } from "@/components/ui/pill";
@@ -403,9 +403,9 @@ export function DictionaryFinder({
                             <Pill tone={badge.tone}>{trc(badge.label, "line")}</Pill>
                           )}
                         </span>
-                        {h.description && (
+                        {itemDescription(h.description) && (
                           <span className="line-clamp-2 text-xs text-muted-foreground">
-                            {h.description}
+                            {itemDescription(h.description)}
                           </span>
                         )}
                       </button>

@@ -67,6 +67,7 @@ import * as api from "@/lib/operations-api";
 import { useCan } from "@/lib/route-access";
 import { useResource } from "@/lib/use-resource";
 import { useUrlTab } from "@/lib/use-url-tab";
+import { budgetWord, signed } from "@/features/costing/budget-words";
 import { MoneyRow, PersonRow } from "./components";
 import { ClosedFile } from "./closed-file";
 import { ContainerEditor } from "./container-editor";
@@ -473,10 +474,10 @@ function MoneyTab({ m }: { m: api.DossierOverview["money"] | undefined }) {
           <MoneyRow
             label={
               m.budget?.variance_percent != null
-                ? tv("Difference ({{percent}}%)", { percent: num(m.budget.variance_percent) })
-                : tr("Difference")
+                ? `${budgetWord(m.budget.variance)} (${percentFmt(Math.abs(m.budget.variance_percent))})`
+                : budgetWord(m.budget?.variance) || tr("Difference")
             }
-            value={money(m.budget?.variance)}
+            value={signed(m.budget?.variance)}
             strong
             toneCls={over ? "font-medium text-[rgb(var(--warn))]" : "font-medium text-foreground"}
           />

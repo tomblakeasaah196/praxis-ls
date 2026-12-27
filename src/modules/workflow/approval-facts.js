@@ -19,18 +19,21 @@
  *   number    the record's own, or the other party's when it has none
  *   who       the client, supplier, payee, holder, cash box or bank account
  *   file      the operations file of an invoice or a bill (E2E-102: "client and
- *             file are shown"), whatever number the paper itself goes by
+ *             file are shown"), whatever number the paper itself goes by. A
+ *             costing made before there is a file is for a quote request, and
+ *             that is what it says (E2E-112)
  *   amount    in `currency`, the record's own, never converted. An invoice's and a
  *             bill's totals are written when they are posted, so one that waits
  *             holds 0: a bill's is what its lines and VAT come to, an invoice's is
- *             left out, and the row's own `amount_xaf` says it
+ *             left out, and the row's own `amount_xaf` says it. A costing whose
+ *             next version waits is worth what that version comes to
  *   on, until the record's own day, or the period it covers
  *   from, to  a transfer goes between two of the company's own accounts
  *
  * No entry adds an amount to a payroll or a salary advance (owner, 23/12/2026:
  * "say what, hide the details"): the month or the person names them.
  */
-const { REGISTRY, SAME } = require("../../shared/notifications/mail/records");
+const { REGISTRY, SAME, ASKED_BY } = require("../../shared/notifications/mail/records");
 const { UUID, guarded } = require("../../shared/notifications/record-label");
 const { billTotalSql } = require("../../shared/finance/invoice-owed.sql");
 
@@ -39,6 +42,7 @@ const day = (col) => `${col}::text`;
 const FACTS = Object.freeze({
   invoice: { kind: "t.type", number: "t.doc_number", who: "c.name", file: "d.ref", amount: "NULLIF(t.total_ttc, 0)", currency: "t.currency", on: day("t.issued_on") },
   supplier_invoice: { number: "COALESCE(t.doc_number, NULLIF(t.supplier_ref, ''))", who: "s.name", file: "d.ref", amount: billTotalSql("t"), currency: "t.currency", on: day("t.invoice_date") },
+  costing: { number: "t.doc_number", who: `COALESCE(NULLIF(c.name, ''), ${ASKED_BY})`, file: "COALESCE(d.ref, q.public_ref)", amount: "COALESCE(v.total_ttc, t.total_ttc)", currency: "t.currency" },
   purchase_order: { number: "t.doc_number", who: "COALESCE(s.name, t.supplier_name)", amount: "t.total_ttc", currency: "t.currency" },
   purchase_request: { number: "t.doc_number", who: "NULLIF(t.department, '')" },
   cash_request: { number: "t.doc_number", who: "NULLIF(t.beneficiary, '')", amount: "t.amount", currency: "t.currency" },

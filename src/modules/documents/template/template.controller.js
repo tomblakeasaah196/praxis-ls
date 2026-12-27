@@ -66,11 +66,11 @@ module.exports = {
   view: asyncHandler(async (req, res) => {
     const { docType, id } = req.params;
     const language = (req.viewQuery && req.viewQuery.language) || null;
-    const data = await req.tenantDb((c) => view.summary(c, { docType, recordId: id, language }));
+    const { message_ids: messageIds, ...data } = await req.tenantDb((c) => view.summary(c, { docType, recordId: id, language }));
     let mail = [];
     try {
       const userId = req.user && req.user.user_id;
-      if (userId) mail = await req.identityDb((c) => view.mailHistory(c, { ref: data.ref, userId }));
+      if (userId) mail = await req.identityDb((c) => view.mailHistory(c, { ref: data.ref, userId, messageIds }));
     } catch (err) {
       /* @silent:storage the history is a convenience beside the document; a
          reader whose mail cannot be read still gets the page and its file. */

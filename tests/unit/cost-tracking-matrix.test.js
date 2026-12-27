@@ -126,7 +126,6 @@ describe("recordCosts — the whole sheet in one transaction", () => {
   }
   const base = {
     dossierId: UUID(1),
-    entityId: UUID(2),
     entryDate: "2026-08-19",
     sourceDocRef: "SHEET-1",
     actor: { user_id: UUID(3) },

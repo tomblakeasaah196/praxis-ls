@@ -44,6 +44,7 @@ import { AccessLink } from "@/components/ui/access-link";
 import { EntityPicker } from "@/components/entity-picker";
 import { ApiError } from "@/lib/api-client";
 import { channelLabel, serviceNameOf } from "@/lib/quote-request-api";
+import { SentBackCallout } from "@/features/costing/sent-back-callout";
 import { askLabel, askTone, isLive, isSentBack, withdrawCostingRequest, type CostingRequest } from "@/lib/costing-request-api";
 import { quotationHref } from "@/lib/quotation-api";
 import { statusLabel as quotationStatusLabel } from "@/features/commercial/quotation-words";
@@ -593,9 +594,9 @@ export function RequestSheet({
             <Callout tone="warn">{tr("This request is won, and its operations file is not open yet.")}</Callout>
           ) : null}
           {ask && isSentBack(ask) ? (
-            <Callout tone="info" title={tv("An approver sent the costing back on {{date}}", { date: dateFmt(ask.costing_sent_back_at) })}>
+            <SentBackCallout ask={ask} tone="info">
               {tr("Operations are correcting it. The price comes to you once it is approved.")}
-            </Callout>
+            </SentBackCallout>
           ) : null}
           {error ? <ErrorState message={error} /> : null}
           <PortsToConfirm request={r} canEdit={can("edit")} onChanged={changed} />

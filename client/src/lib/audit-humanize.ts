@@ -393,7 +393,7 @@ const SPECIALS: Record<string, SpecialText> = {
   "entity.tax_obligation_reminder": { text: "A tax obligation is coming due", kind: "generic" },
   "event_type.approval_needed_set": { text: "You set whether an event needs approval", kind: "update" },
   "final_invoice.billed_at_real_cost": { text: "You billed charges at what they really cost", kind: "money" },
-  "final_invoice.pricing_override": { text: "You overrode the pricing on an invoice", kind: "money", sensitive: true },
+  "final_invoice.pricing_override": { text: "You gave a reason for an invoice that differs from its quotation", kind: "money", sensitive: true },
   "goods_received.sent_to_warehouse": { text: "You sent a goods receipt to the warehouse", kind: "send" },
   "hr_contract.probation_ending": { text: "A probation period is ending", kind: "generic" },
   "inventory.moved": { text: "You moved stock", kind: "update" },

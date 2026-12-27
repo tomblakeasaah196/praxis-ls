@@ -111,6 +111,14 @@ const RE = new RegExp(
 );
 
 /**
+ * A status colour that does not exist. `text-warn-ink` was written in nine places
+ * and Tailwind made nothing of it, so a warning printed in the ordinary grey. Only
+ * `--primary` and `--brand-blue` have an ink: `ok`, `warn` and `bad` are for words
+ * as they are.
+ */
+const NO_SUCH = new RegExp(`\\b(?:${UTILITIES.join("|")})-(?:ok|warn|bad)-ink\\b`, "g");
+
+/**
  * What to use instead. Keyed by the palette family, because the correct
  * replacement is a function of MEANING, not of hue — the point of the token
  * layer is that "this is a success state" and "this is green" stop being the
@@ -140,6 +148,7 @@ const GUIDANCE = {
   zinc: "--muted-foreground / --border / --card",
   neutral: "--muted-foreground / --border / --card",
   stone: "--muted-foreground / --border / --card",
+  "no-such-colour": "text-ok / text-warn / text-bad (there is no ink for these, so the class shows nothing)",
   // The two chart rules (see CHART FILE RULES below): not palette families but
   // the same defect class — colour with no token behind it.
   "chart-hex": "a SERIES tone from components/ui/chart.tsx (var(--primary) & friends)",
@@ -252,6 +261,9 @@ for (const file of allSources) {
         family,
         src: line.trim(),
       });
+    }
+    for (const hit of line.matchAll(NO_SUCH)) {
+      violations.push({ file: rel, line: i + 1, token: hit[0], family: "no-such-colour", src: line.trim() });
     }
   });
 }

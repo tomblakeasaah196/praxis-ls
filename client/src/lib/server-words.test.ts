@@ -104,6 +104,16 @@ describe("in French", () => {
       .toBe("Impossible d'activer ce client pour l'instant. Reste à régler : Kribi Port Permit : scan attendu, Kribi Pass : à fournir, registre du commerce (RCCM) : à fournir, compte bancaire non vérifié.");
   });
 
+  it("says every line of an invoice that differs from its quotation, or leaves them all as they came", () => {
+    const refused = (lines: string, end = "save them with a written reason: whoever approves the invoice reads it") =>
+      said(`These lines do not match the accepted quotation DEMO-QTE-2027-0005: ${lines}. Correct them, or ${end}.`);
+    expect(refused('"THC, 40 ft" is billed for 42, and 40 were quoted; "Handling: port side" is not on the accepted quotation'))
+      .toBe("Ces lignes ne correspondent pas au devis accepté DEMO-QTE-2027-0005 : « THC, 40 ft » : quantité de 42 sur la facture, de 40 au devis ; « Handling: port side » : ligne absente du devis accepté. Corrigez-les, ou enregistrez-les avec un motif écrit : la personne qui approuve la facture le lit.");
+    expect(refused('"line 2" was quoted as a service and is being billed as a pass-through disbursement; "THC" states no price', "ask someone who approves invoices to save them with a reason"))
+      .toBe("Ces lignes ne correspondent pas au devis accepté DEMO-QTE-2027-0005 : ligne 2 : prestation au devis, débours sur la facture ; « THC » : prix non indiqué. Corrigez-les, ou demandez à une personne qui approuve les factures de les enregistrer avec un motif.");
+    expect(refused('"THC" states no price; something nobody translated')).toMatch(/^These lines do not match/);
+  });
+
   it("keeps a word small in a list where the server wrote it small", () => {
     expect(said("This supplier already has purchase orders (1), supplier invoices (2). Deactivate instead."))
       .toBe("Ce fournisseur a déjà : bons de commande (1), factures fournisseurs (2). Désactivez-le plutôt.");
@@ -145,6 +155,14 @@ describe("in French", () => {
       .toBe("« Attestation de conformité fiscale (ACF) » est le même document et figure déjà dans cette liste. Une deuxième ligne le demanderait deux fois.");
     expect(said('"Permis Spécial" is the same paper and is on this list already, deactivated. Activate it instead.'))
       .toBe("« Permis Spécial » est le même document et figure déjà dans cette liste, désactivé. Activez-le plutôt.");
+  });
+
+  it("says why an account cannot be used, whatever the line is called", () => {
+    for (const line of ["Office rent", "Frais de tenue de compte", "Rent of the office for the month"])
+      expect(plain(serverWords(`Line "${line}": account 6055 is not in your chart of accounts. Choose another account.`)))
+        .toBe(`Ligne « ${line} » : le compte 6055 n'est pas dans votre plan comptable. Choisissez un autre compte.`);
+    expect(plain(serverWords("Account 6055 is not in your chart of accounts, so nothing can be recorded on it.")))
+      .toBe("Le compte 6055 n'est pas dans votre plan comptable : rien ne peut y être imputé.");
   });
 
   it("does not look for gaps in a text no sentence is as long as", () => {

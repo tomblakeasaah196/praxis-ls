@@ -2,7 +2,7 @@
 import { daysText, leaveKindLabel, periodText } from "@/features/hr/leave-model";
 import { humanizeRef } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
-import { recordKind, recordLabel, recordLine, type RecordFacts } from "@/lib/record-label";
+import { recordKind, recordLabel, recordLine, whoseRecord, type RecordFacts } from "@/lib/record-label";
 import { subjectOf } from "@/lib/server-words";
 
 export type ApprovalRecord = {
@@ -32,9 +32,10 @@ export function approvalRecord(r: ApprovalRecord): { title: string; sub?: string
     const days = Number(r.leave_days) > 0 ? daysText(r.leave_days) : "";
     return { title: `${kind} · ${r.leave_employee}`, sub: [dates, days].filter(Boolean).join(", ") || undefined };
   }
-  // A master-data change names the record and the change (audit A-05).
-  if (r.subject) return { title: subjectOf(r), sub: r.raised_by_name ? tv("Raised by {{name}}", { name: r.raised_by_name }) : undefined };
   const raised = r.raised_by_name ? tv("Raised by {{name}}", { name: r.raised_by_name }) : undefined;
+  // A master-data change names the record and the change (audit A-05). The next
+  // version of a costing names itself too, and has a client besides (E2E-112).
+  if (r.subject) return { title: subjectOf(r), sub: [whoseRecord(r.entity_facts), raised].filter(Boolean).join(" · ") || undefined };
   if (r.entity_facts) {
     const { title, amount, day } = recordLine(r.entity_ref, r.entity_facts, r.amount_xaf, r.entity_label);
     return { title, sub: [amount, day, raised].filter(Boolean).join(" · ") || undefined };
@@ -50,7 +51,8 @@ export function approvalRecord(r: ApprovalRecord): { title: string; sub?: string
  * (a payroll, a salary advance) names no currency, and nothing is said for it.
  */
 export function approvalLine(r: ApprovalRecord): string {
-  if (r.leave_employee || r.subject || !r.entity_facts) return approvalRecord(r).title;
+  if (r.leave_employee || !r.entity_facts) return approvalRecord(r).title;
+  if (r.subject) return [subjectOf(r), whoseRecord(r.entity_facts)].filter(Boolean).join(" · ");
   const own = r.entity_facts;
   const asked = own.amount === undefined && own.currency === "XAF" && Number(r.amount_xaf) ? { ...own, amount: r.amount_xaf ?? undefined } : own;
   const { title, amount, day } = recordLine(r.entity_ref, asked, null, r.entity_label);

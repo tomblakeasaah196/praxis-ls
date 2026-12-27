@@ -97,7 +97,7 @@ async function gather(client, { id, forClient, lang, whole }) {
   }
   // One language: the client's own when the paper is theirs, else the one the person downloading reads.
   const { cfg, entity } = await require("../../documents/template/template.service")
-    .resolveCfg(client, "FILE_REPORT", file.entity_id, null, { language: (forClient && file.preferred_language) || lang || null });
+    .resolveCfg(client, forClient ? "FILE_REPORT" : "FILE_REPORT_INTERNAL", file.entity_id, null, { language: (forClient && file.preferred_language) || lang || null });
   cfg.watermark = kit.watermarkFor(client, "");
   const fr = cfg.language === "fr";
   const pick = (french, english) => (fr ? french || english : english || french) || null;

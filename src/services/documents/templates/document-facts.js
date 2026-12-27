@@ -82,7 +82,7 @@ function partyName(docType, d = {}) {
   return name ? name.trim() : null;
 }
 
-/** The record's own number, or null on a draft that has none yet (a costing's `number` is then a piece of its id). */
+/** The record's own number, or null on a draft that has none yet (its `number` is then a piece of its id, which its seal covers). */
 function docNumber(d = {}) {
   const n = d && !d.draft && d.number;
   return typeof n === "string" && n.trim() ? n.trim() : null;
@@ -186,7 +186,7 @@ function facts(docType, d = {}, extras = {}) {
         moneyFact("amount", d.amount, ccy), moneyFact("balance", d.balance, ccy)];
       break;
     case "COSTING":
-      out = [fact("client", d.client || party), fact("file", d.dossier_ref), moneyFact("total", t.total_ttc, ccy),
+      out = [fact("client", d.client || party), fact("file", d.dossier_ref), fact("request", d.request_ref), moneyFact("total", t.total_ttc, ccy),
         fact("carrier", d.carrier), fact("arrival", d.eta, "date")];
       break;
     case "REGIE_ADVANCE":

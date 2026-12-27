@@ -1,109 +1,69 @@
 "use strict";
 
 /**
- * §2.7 — releasing the pricing guard is a DECISION, not an edit.
+ * §2.7 — a reason releases the check in front of the client's bill, and that is
+ * no ordinary edit.
  *
- * `pricing_override` lets an invoice bill lines the accepted quotation does not
- * cover. It shipped needing only `edit` — the same grant as fixing a typo — so
- * anyone who could touch a line could release the control standing in front of
- * the client's bill. The route now demands `approve` + APPROVER when, and only
- * when, the field is present.
+ * `pricing_override` lets an invoice bill what the accepted quotation does not
+ * cover. It shipped needing only `edit`, so anyone who could touch a line could
+ * release the control. Now the service weighs it once it has compared the lines
+ * (E2E-117), with the authority of whoever is saving, and it can only do that
+ * when it is told: these are the places that tell it. What it does with the
+ * answer is in tests/integration/quotation-rate-and-vat.test.js.
  */
 
-const {
-  requireFieldPermission,
-} = require("../../src/shared/http/transition-permission");
+const mockHolds = jest.fn();
+jest.mock("../../src/middleware/rbac", () => ({ ...jest.requireActual("../../src/middleware/rbac"), holdsAuthority: (...asked) => mockHolds(...asked) }));
 
-jest.mock("../../src/middleware/rbac", () => {
-  const { AppError } = require("../../src/utils/errors");
-  return {
-    requirePermission: jest.fn((moduleKey, action) => (req, _res, next) => {
-      req.checked = [...(req.checked || []), `${moduleKey}.${action}`];
-      if (req.grants && !req.grants.includes(`${moduleKey}.${action}`)) {
-        return next(new AppError("PERMISSION_DENIED", `No permission for ${moduleKey}.${action}`, 403));
-      }
-      return next();
-    }),
-    requireCapability: jest.fn((code) => (req, _res, next) => {
-      req.checked = [...(req.checked || []), `cap:${code}`];
-      if (req.capabilities && !req.capabilities.includes(code)) {
-        return next(new AppError("CAPABILITY_REQUIRED", `Requires the ${code} authority`, 403));
-      }
-      return next();
-    }),
-  };
-});
+const service = require("../../src/modules/finance/final_invoice/final_invoice.service");
+const controller = require("../../src/modules/finance/final_invoice/final_invoice.controller");
 
-const gate = requireFieldPermission("MOD-51", "pricing_override", "approve", {
-  capability: "APPROVER",
-});
+const REASON = { reason: "Two more boxes, agreed by phone" };
 
-/** Run the middleware and report what it checked and how it ended. */
-function run(body, { grants, capabilities } = {}) {
-  return new Promise((resolve) => {
-    const req = { body, grants, capabilities };
-    gate(req, {}, (err) => resolve({ err: err || null, checked: req.checked || [] }));
-  });
-}
+describe("whoever saves an invoice: may they approve one?", () => {
+  /** Saves through the route's own handler, and answers what the service was told. */
+  async function saving(handler, method, body) {
+    const said = jest.spyOn(service, method).mockResolvedValue({ invoice_id: "x" });
+    const order = [];
+    mockHolds.mockImplementation(async () => { order.push("authority"); return holds; });
+    const req = { body, params: { id: "x" }, user: { user_id: "u" }, tenantDb: async (fn) => { order.push("record"); return fn({}); } };
+    const failed = await new Promise((resolve) => {
+      const res = { status: () => res, json: () => resolve(null) };
+      controller[handler](req, res, resolve);
+    });
+    const told = said.mock.calls.map((c) => c[1]);
+    said.mockRestore();
+    return { failed, told, order, req };
+  }
+  let holds;
 
-describe("requireFieldPermission — presence of a field raises the gate", () => {
-  it("does nothing at all on an ordinary edit", async () => {
-    const r = await run({ lines: [{ amount: 10 }] }, { grants: [], capabilities: [] });
-    expect(r.err).toBeNull();
-    // Not merely allowed — never even consulted. A pricer fixing a typo must
-    // not be asked for an approver's authority.
-    expect(r.checked).toEqual([]);
-  });
-
-  it("is inert for null / undefined, not just a missing key", async () => {
-    for (const body of [{ pricing_override: null }, { pricing_override: undefined }]) {
-      const r = await run(body, { grants: [], capabilities: [] });
-      expect(r.err).toBeNull();
-      expect(r.checked).toEqual([]);
+  it.each([["create", "createDraft"], ["update", "updateDraft"]])("is asked on %s and given to the service, whatever the reason", async (handler, method) => {
+    for (holds of [true, false]) {
+      const { failed, told, order, req } = await saving(handler, method, { lines: [], pricing_override: REASON });
+      expect(failed).toBeNull();
+      expect(told).toEqual([expect.objectContaining({ approves: holds, pricingOverride: REASON })]);
+      expect(mockHolds).toHaveBeenLastCalledWith(req, "MOD-51", "approve", "APPROVER");
+      // Never inside the record's own connection: a request holds one at a time.
+      expect(order).toEqual(["authority", "record"]);
     }
   });
 
-  it("demands approve AND the APPROVER authority when the field is present", async () => {
-    const r = await run(
-      { pricing_override: { reason: "Late storage charge, agreed by phone" } },
-      { grants: ["MOD-51.approve"], capabilities: ["APPROVER"] },
-    );
-    expect(r.err).toBeNull();
-    expect(r.checked).toEqual(["MOD-51.approve", "cap:APPROVER"]);
+  it("is known without a reason too: the refusal says whether they may write one", async () => {
+    holds = true;
+    const { told } = await saving("update", "updateDraft", { lines: [] });
+    expect(told).toEqual([expect.objectContaining({ approves: true, pricingOverride: null })]);
   });
 
-  it("refuses someone holding only edit — the hole being closed", async () => {
-    const r = await run(
-      { pricing_override: { reason: "Late storage charge, agreed by phone" } },
-      { grants: ["MOD-51.edit"], capabilities: ["APPROVER"] },
-    );
-    expect(r.err).toMatchObject({ status: 403, code: "PERMISSION_DENIED" });
-  });
-
-  it("refuses an approver-by-module who lacks the authority overlay", async () => {
-    // Segregation of duties: the module grant is not the same as being the
-    // person who may authorise. Costing applies the same pairing.
-    const r = await run(
-      { pricing_override: { reason: "Late storage charge, agreed by phone" } },
-      { grants: ["MOD-51.approve"], capabilities: [] },
-    );
-    expect(r.err).toMatchObject({ status: 403, code: "CAPABILITY_REQUIRED" });
-  });
-
-  it("does not run the capability check once the permission check failed", async () => {
-    const r = await run(
-      { pricing_override: { reason: "Late storage charge, agreed by phone" } },
-      { grants: [], capabilities: [] },
-    );
-    expect(r.checked).toEqual(["MOD-51.approve"]);
-  });
-
-  it("skips the capability layer when none is configured", async () => {
-    const plain = requireFieldPermission("MOD-51", "pricing_override", "approve");
-    const req = { body: { pricing_override: { reason: "x".repeat(12) } }, grants: ["MOD-51.approve"] };
-    const err = await new Promise((res) => plain(req, {}, res));
-    expect(err).toBeUndefined();
-    expect(req.checked).toEqual(["MOD-51.approve"]);
+  it("saves nothing when it cannot be read", async () => {
+    mockHolds.mockReset();
+    const said = jest.spyOn(service, "updateDraft").mockResolvedValue({});
+    const failed = await new Promise((resolve) => {
+      mockHolds.mockRejectedValue(new Error("no connection"));
+      controller.update({ body: {}, params: { id: "x" }, user: { user_id: "u" }, tenantDb: (fn) => fn({}) }, { json: resolve }, resolve);
+    });
+    expect(failed).toMatchObject({ message: "no connection" });
+    expect(said).not.toHaveBeenCalled();
+    said.mockRestore();
   });
 });
 
@@ -113,8 +73,8 @@ describe("the assistant cannot release the guard (§2.7)", () => {
 
   it("refuses a pricing_override outright rather than forwarding it", async () => {
     // The AI surface carries one flat permission and no capability layer, so
-    // the route's approve+APPROVER pairing cannot be expressed here. Refusing
-    // is the honest answer — not quietly accepting on `edit`.
+    // who is giving the reason cannot be said here. Refusing is the honest
+    // answer — not quietly accepting on `edit`.
     await expect(
       Promise.resolve().then(() =>
         update.service({}, { invoice_id: "x", pricing_override: { reason: "because" } }, {}),

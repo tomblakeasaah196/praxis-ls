@@ -34,6 +34,15 @@ describe("what is read", () => {
     }
   });
 
+  it("names a costing by its client and its file, or by who asked and the request while there is no file (E2E-112)", () => {
+    const sql = facts.buildSql("costing");
+    expect(sql).toMatch(/JOIN dossier_visible d ON d\.dossier_id = t\.dossier_id/);
+    expect(sql).toContain('COALESCE(d.ref, q.public_ref) AS "file"');
+    // The file's client, the client who asked, the company as it was typed, then the prospect.
+    expect(sql.match(/c\.name|qc\.name|q\.requester_company|l\.company_name|l\.contact_name|q\.requester_name/g).slice(0, 6))
+      .toEqual(["c.name", "qc.name", "q.requester_company", "l.company_name", "l.contact_name", "q.requester_name"]);
+  });
+
   it("never takes the 0 an invoice or a bill holds until it is posted for its amount", () => {
     expect(facts.buildSql("invoice")).toContain('NULLIF(t.total_ttc, 0) AS "amount"');
     const bill = facts.buildSql("supplier_invoice");
@@ -42,7 +51,7 @@ describe("what is read", () => {
 
   it("covers the records of money that wait for a decision", () => {
     expect(Object.keys(facts.FACTS)).toEqual(expect.arrayContaining([
-      "invoice", "supplier_invoice", "purchase_order", "purchase_request", "cash_request", "regie_advance",
+      "invoice", "supplier_invoice", "costing", "purchase_order", "purchase_request", "cash_request", "regie_advance",
       "treasury_transfer", "reconciliation", "cash_count", "tax_declaration", "dossier_reconciliation", "payroll_run",
     ]));
   });

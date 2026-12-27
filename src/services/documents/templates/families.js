@@ -16,8 +16,10 @@
  *
  * `npm run check:families` (CI and the push check) fails until a new type has
  * its family here. The family decides which language a real person receives, so
- * it is the owner's answer and not a guess: ask who reads the paper, then add
- * the line. A chat building a new document asks the owner before it adds one.
+ * ask who reads the paper. A client, a supplier or a bank: BUSINESS. Only the
+ * company's own people: INTERNAL. A chat adds such a line itself, and asks the
+ * owner when neither clearly fits, or when the paper is OFFICIAL or STAFF
+ * (owner, 27/12/2026).
  *
  * ── WHY IT IS A FILE OF ITS OWN ────────────────────────────────────────────
  *
@@ -42,6 +44,9 @@ const PAPERS = Object.freeze({
 
   // ── BUSINESS ──────────────────────────────────────────────────────────────
   QUOTATION: "BUSINESS",
+  EXTRA_CHARGES: "BUSINESS",
+  EXTRA_CHARGE_SIMULATION: "BUSINESS",
+  FILE_REPORT: "BUSINESS", // made on demand for the client, filed nowhere
   PROPOSAL: "BUSINESS", // retired; one filed before 14542 still opens
   PROFORMA_ADVANCE: "BUSINESS",
   FINAL_INVOICE: "BUSINESS",
@@ -51,11 +56,13 @@ const PAPERS = Object.freeze({
   PURCHASE_ORDER: "BUSINESS",
   TRANSIT_ORDER: "BUSINESS",
   DELIVERY_NOTE: "BUSINESS",
+  DELIVERY_SUMMARY: "BUSINESS",
   ACCOUNT_OPENING: "BUSINESS",
   BANK_AUTHORISATION: "BUSINESS",
   SIGNATURE_CERTIFICATE: "BUSINESS",
   COMMS_CERTIFIED_EXPORT: "BUSINESS",
   MAIL_CERTIFIED_COPY: "BUSINESS",
+  QUOTATION_ACCEPTANCE_EMAIL: "BUSINESS", // the client's own email, printed under the quotation's language
   CLIENT_CHAT_EXPORT: "BUSINESS", // filed without a type (portal.service)
   COMPANY_PROFILE: "BUSINESS", // the look the policy and legal PDFs print in
 
@@ -76,6 +83,7 @@ const PAPERS = Object.freeze({
   CYCLE_COUNT_SHEET: "INTERNAL",
   SOP_DOCUMENT: "INTERNAL",
   ORG_CHART: "INTERNAL",
+  FILE_REPORT_INTERNAL: "INTERNAL", // the same report with our own notes
   PAY_LIST: "INTERNAL", // printed on the payslip's look, filed nowhere
   trial_balance: "INTERNAL",
   receivables_ageing: "INTERNAL",
@@ -100,6 +108,7 @@ const OWN_WORDS = Object.freeze(new Set(["ai_report", "my_note", "COMPANY_PROFIL
 const BROUGHT_IN = Object.freeze(new Set([
   "ACCOUNT_OPENING_DOCUMENT", "COST_PROOF", "MEETING_TRANSCRIPT", "TRAINING_MINUTES",
   "QUOTE_REQUEST_ATTACHMENT", "PARTNERSHIP_PROFILE", "SUCCESS_STORY_MEDIA", "INSIGHT_MEDIA", "SERVICE_TYPE_MEDIA",
+  "QUOTATION_SIGNED", "CLIENT_PURCHASE_ORDER",
   "PAYROLL_DEDUCTION_EVIDENCE", "LEAVE_EVIDENCE",
   "ENTITY_DOCUMENT", "CLIENT_DOCUMENT", "SUPPLIER_DOCUMENT", "TREASURY_DOCUMENT",
 ]));
@@ -124,6 +133,7 @@ const MAKERS = Object.freeze({
   "src/modules/master/employees/employees.orgchart.js": ["ORG_CHART"],
   "src/modules/master/reconciliation/reconciliation.service.js": ["BANK_RECONCILIATION", "CASH_COUNT_SHEET"],
   "src/modules/master/treasury_account/treasury_account.service.js": ["BANK_AUTHORISATION"],
+  "src/modules/operations/operations_file/operations_file.controller.js": ["FILE_REPORT", "FILE_REPORT_INTERNAL"],
   "src/modules/portal/portal.service.js": ["CLIENT_CHAT_EXPORT"],
   "src/modules/site/site_brand/site_brand.service.js": ["COMPANY_PROFILE"],
   "src/modules/smartcomm/smartcomm.certificate.service.js": ["COMMS_CERTIFIED_EXPORT"],

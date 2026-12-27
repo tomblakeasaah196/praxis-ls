@@ -26,6 +26,7 @@ import userEvent from "@testing-library/user-event";
 import { choose, untilOffered } from "@/test/choose";
 import { Route, Routes, useLocation } from "react-router-dom";
 import { entityRoute } from "@shared";
+import i18n from "@/lib/i18n";
 import { authContextMock, renderScreen } from "@/test/screen-harness";
 
 type Call = { path: string; method: string; body: unknown };
@@ -871,6 +872,29 @@ describe("actions on a quotation", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Send Quotation" }));
     expect(await screen.findByText("TEST does not send emails or client links.")).toBeInTheDocument();
     expect(screen.queryByLabelText("Link")).toBeNull();
+  });
+
+  // The reason came in English on a French screen (E2E-103).
+  it("in French, the reason the email did not go is in French", async () => {
+    await i18n.changeLanguage("fr");
+    try {
+      editorAt(quotation({ approval_state: "APPROVED" }));
+      await screen.findByRole("heading", { name: /QT-2026-001/ });
+      routes.current[`POST /quotations/${ID}/send`] = {
+        quotation: quotation({ status: "SENT" }),
+        link: null,
+        mail: { delivered: false, suppressed: true, reason: "TEST does not send emails or client links.", attached: true, to: "buyer@example.com", cc: [] },
+      };
+      fireEvent.click(screen.getByRole("button", { name: "Envoyer" }));
+      await screen.findByRole("textbox", { name: /^À/ });
+      const dialog = screen.getByRole("dialog");
+      fireEvent.change(within(dialog).getByRole("textbox", { name: /^À/ }), { target: { value: "buyer@example.com" } });
+      fireEvent.click(within(dialog).getByRole("button", { name: "Envoyer le devis" }));
+      expect(await screen.findByText("TEST n'envoie ni e-mails ni liens clients.")).toBeInTheDocument();
+      expect(screen.queryByText(/TEST does not send/)).toBeNull();
+    } finally {
+      await i18n.changeLanguage("en");
+    }
   });
 
   it("a sent quotation is read only: no line editing", async () => {

@@ -176,13 +176,13 @@ const pricers = async (client, row) => (row.assigned_to ? [row.assigned_to] : of
 
 /**
  * The values a request already holds for the file's own columns: its route,
- * weight and cargo, in the same reading a win opens the file with (`routeOf`).
+ * weight and cargo, in the same reading a win opens the file with (`routeFor`).
  * The full description stays the file's detailed description when it says more
  * than the commodity, which is its first line (E2E-17).
  */
-function routeValues(q) {
-  const { routeOf } = require("../../sales/quote_request/quote_request.win");
-  const out = { ...routeOf(q) };
+async function routeValues(client, q) {
+  const { routeFor } = require("../../sales/quote_request/quote_request.win");
+  const out = await routeFor(client, q);
   if (String(q.cargo_description || "").trim() === out.commodity) delete out.commodity_desc;
   return out;
 }
@@ -281,7 +281,7 @@ async function fileForm(client, { quoteRequestId, lang = "en" }) {
   const form = quoteStageForm(await shipmentDetails().formFor(client, request.service_type_id, { lang }), lang);
   const { rows } = await client.query("SELECT * FROM quote_request WHERE quote_request_id = $1", [quoteRequestId]);
   const q = rows[0] || {};
-  const route = routeValues(q);
+  const route = await routeValues(client, q);
   const places = await placeValues(client, q, route);
   const values = {};
   for (const g of form.groups || []) {

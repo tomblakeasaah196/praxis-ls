@@ -248,9 +248,9 @@ function listWords(text: string, joint: RegExp = COMMAS): string | null {
 }
 
 /** "Missing Taxpayer Card, NIU awaiting digital scan": what is still wrong, each a sentence of its own. Null when one has no French. */
-function faultWords(text: string): string | null {
-  const said = text.split(/, (?![^(]*\))/).map(problemWords);
-  return said.every((s) => s !== null) ? said.join(", ") : null;
+function faultWords(text: string, between: RegExp | string = /, (?![^(]*\))/, joint = ", "): string | null {
+  const said = text.split(between).map(problemWords);
+  return said.every((s) => s !== null) ? said.join(joint) : null;
 }
 
 /** "BANK, MOBILE_MONEY, CASH": what a cell of an Excel template takes, in the words of the French template ("BANK_cell"). */
@@ -425,6 +425,8 @@ function filling(text: string, gap: string, first: boolean, alert: boolean): str
   // What went wrong, in a sentence of its own: "The contact could not be added: Email is already used."
   if (gap === "problem") return problemWords(text);
   if (gap === "problems") return faultWords(text);
+  // The lines of an invoice that are not what the client accepted, one after the other.
+  if (gap === "differences") return faultWords(text, "; ", " ; ");
   if (gap === "fields") return NEXT.test(text) ? null : namesOf(text, BEFORE_REST);
   if (gap === "kpis") return NEXT.test(text) ? null : namesOf(text, BEFORE_REST, (name) => french[`${name}_kpi`] ?? null);
   if (gap === "charges") return NEXT.test(text) ? null : namesOf(text, BEFORE_LAST);

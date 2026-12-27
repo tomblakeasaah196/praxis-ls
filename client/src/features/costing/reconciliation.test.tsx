@@ -296,6 +296,25 @@ describe("the sheet", () => {
     expect(within(row).getByRole("button", { name: "2" })).toBeInTheDocument();
   });
 
+  // Customs Clearance had its receipt attached and a dash in this column (E2E-106).
+  it("shows the count on a line that owed no proof, and a dash only where there is none", async () => {
+    const user = userEvent.setup();
+    renderScreen(<ReconciliationPage />, {
+      routes: routes(sheet({
+        lines: [
+          line({ line_id: "rl-1", justification_required: false, document_count: 1 }),
+          line({ line_id: "rl-2", label: "Nothing Attached", justification_required: false, document_count: 0 }),
+        ],
+      })),
+    });
+    await pickFile(user);
+    const withOne = (await screen.findByText("Port Charges")).closest("tr")!;
+    expect(within(withOne).getByRole("button", { name: "1" })).toBeInTheDocument();
+    const without = screen.getByText("Nothing Attached").closest("tr")!;
+    expect(within(without).queryByLabelText(/attach proof/i)).toBeNull();
+    expect(within(without).getAllByText("—").length).toBeGreaterThan(0);
+  });
+
   it("points at the costing instead of offering to add a line (Q11)", async () => {
     const user = userEvent.setup();
     renderScreen(<ReconciliationPage />, { routes: routes(sheet()) });

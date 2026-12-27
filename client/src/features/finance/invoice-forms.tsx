@@ -38,8 +38,11 @@ import {
   blankInvLine,
 } from "./shared";
 import {
-  amountOf, asksReason, atRealCost, codeOf, totalsOf, useInvoiceVat, useRealCosts, vatAmountOf, vatOfHit, vatToSave, type InvoiceLine, type InvoiceVat,
+  amountOf, asksReason, atRealCost, codeOf, totalsOf, useAlreadyBilled, useInvoiceVat, useRealCosts, vatAmountOf, vatOfHit, vatToSave,
+  type InvoiceLine, type InvoiceVat,
 } from "./invoice-lines";
+import { AlreadyBilled } from "./already-billed";
+import { papersNamed } from "./billed-on";
 import { QuotedAndReal } from "./quoted-and-real";
 import { saveTaxNumber, taxNumberError } from "./client-tax-number";
 import { ClientTaxNumberField } from "./client-tax-number-field";
@@ -78,16 +81,27 @@ function lineWithoutCharge(lines: InvoiceLine[]): string | null {
 /** An invoice is in the currency of the books. */
 const CCY = "XAF";
 
-/** One line the accepted quotation does not cover, as the server reports it. */
-type Difference = { line_no?: number; label?: string; code?: string; quoted?: number | string; billed?: number | string; vat_included?: boolean };
-type Refusal = { number: string | null; differences: Difference[]; said: string };
+/** One line the accepted quotation does not cover, as the server reports it. `on`: the other invoices that bill it already. */
+type Difference = {
+  line_no?: number; label?: string; code?: string; quoted?: number | string; billed?: number | string; vat_included?: boolean; on?: fin.BilledOn[];
+};
+type Refusal = { number: string | null; differences: Difference[]; said: string; mayExplain: boolean };
+
+/** What the server said when it refused lines the accepted quotation does not cover. */
+function refusedLines(e: unknown): { doc_number?: string | null; violations: Difference[]; mayExplain: boolean } | null {
+  if (!(e instanceof ApiError) || (e.code !== "NOT_PRICED_BY_QUOTATION" && e.code !== "NO_ACCEPTED_QUOTATION")) return null;
+  const said = (e.fields || {}) as unknown as { doc_number?: string | null; violations?: Difference[]; may_explain?: boolean };
+  return { doc_number: said.doc_number, violations: Array.isArray(said.violations) ? said.violations : [], mayExplain: said.may_explain === true };
+}
 
 const REASON_MIN = 10;
 
 /**
  * An invoice is checked against the quotation its client accepted. The server
  * refuses lines that quotation does not cover; this keeps what it said, and the
- * reason somebody who approves invoices may save them with.
+ * reason they may be saved with. The server also says who may write it: whoever
+ * prepares the invoice, for a larger quantity that somebody will approve, and
+ * only those who approve invoices for anything else (E2E-117).
  */
 function useQuotationCheck() {
   const [refusal, setRefusal] = React.useState<Refusal | null>(null);
@@ -98,10 +112,9 @@ function useQuotationCheck() {
   }, []);
   /** True when the save failed for that, and the callout says why. */
   const takes = React.useCallback((e: unknown) => {
-    if (!(e instanceof ApiError) || (e.code !== "NOT_PRICED_BY_QUOTATION" && e.code !== "NO_ACCEPTED_QUOTATION")) return false;
-    const said = (e.fields || {}) as unknown as { doc_number?: string | null; violations?: Difference[] };
-    setRefusal({ number: said.doc_number || null, differences: Array.isArray(said.violations) ? said.violations : [], said: errMsg(e) });
-    return true;
+    const refused = refusedLines(e);
+    if (refused) setRefusal({ number: refused.doc_number || null, differences: refused.violations, said: errMsg(e), mayExplain: refused.mayExplain });
+    return !!refused;
   }, []);
   const said = reason.trim();
   return {
@@ -124,12 +137,18 @@ function differenceText(d: Difference): string {
       : tv("{{line}}: quoted as a service, billed as a disbursement", { line });
   }
   if (d.code === "QUOTED_ONCE") {
-    return tv("{{line}}: billed on several lines that together pass the quantity quoted ({{count}}). Remove the extra one, or put the whole quantity on one line.", { line, count: num(d.quoted) });
+    return tv("{{line}}: billed on several lines that together pass the quantity quoted ({{count}}). Remove the extra one, or correct the quantities.", { line, count: num(d.quoted) });
+  }
+  if (d.code === "ALREADY_BILLED") {
+    return tv("{{line}}: already billed on {{papers}}, {{amount}} of the {{quoted}} quoted", { line, papers: papersNamed(d.on ?? []), amount: money(d.billed), quoted: money(d.quoted) });
+  }
+  if (d.code === "ABOVE_QUOTED") {
+    return tv("{{line}}: quoted for {{total}}, billed for {{count}}", { line, total: num(d.quoted), count: num(d.billed) });
   }
   return d.code === "NO_PRICE" ? tv("{{line}}: no price", { line }) : tv("{{line}}: not on the quotation", { line });
 }
 
-function OffQuotation({ check, approves }: { check: ReturnType<typeof useQuotationCheck>; approves: boolean }) {
+function OffQuotation({ check }: { check: ReturnType<typeof useQuotationCheck> }) {
   const { refusal, reason, setReason } = check;
   if (!refusal) return null;
   // One in another currency that kept no rate: there is nothing to compare with, and its sentence says whom to ask.
@@ -153,7 +172,7 @@ function OffQuotation({ check, approves }: { check: ReturnType<typeof useQuotati
           ))}
         </ul>
       )}
-      {approves ? (
+      {refusal.mayExplain ? (
         <Field
           label={tr("Reason for the Difference")}
           about={tr("Whoever approves the invoice reads it. At least 10 characters.")}
@@ -184,6 +203,7 @@ function InvoiceLineRows({ lines, setLines, dossierId, invoiceId = null, vat }: 
 }) {
   const decimals = useDecimalsOf()(CCY);
   const costs = useRealCosts(dossierId ?? "", invoiceId);
+  const already = useAlreadyBilled(dossierId ?? "", invoiceId);
   const setLine = (i: number, patch: Partial<InvoiceLine>) =>
     setLines((ls) => ls.map((l, idx) => (idx === i ? editInvLine(l, patch, decimals) : l)));
   /** Its figures change: the amount it was saved with no longer stands. */
@@ -281,8 +301,9 @@ function InvoiceLineRows({ lines, setLines, dossierId, invoiceId = null, vat }: 
                 </span>
               </div>
               {l.is_disbursement && (
-                <QuotedAndReal at={i} lines={lines} costs={costs} decimals={decimals} onBill={(cost) => setFigure(i, atRealCost(l, cost, decimals))} />
+                <QuotedAndReal at={i} lines={lines} costs={costs} already={already} decimals={decimals} onBill={(cost) => setFigure(i, atRealCost(l, cost, decimals))} />
               )}
+              <AlreadyBilled at={i} lines={lines} already={already} costs={costs} decimals={decimals} />
               {vat.ready && asksReason(l, vat) && (
                 <VatReasonField
                   name={l.label || tv("line {{n}}", { n: i + 1 })}
@@ -295,7 +316,7 @@ function InvoiceLineRows({ lines, setLines, dossierId, invoiceId = null, vat }: 
           )}
         </div>
       ))}
-      {vat.degraded && <p className="text-xs text-warn-ink">{tr("Some VAT codes could not load; the picker is partial.")}</p>}
+      {vat.degraded && <p className="text-xs text-warn">{tr("Some VAT codes could not load; the picker is partial.")}</p>}
       {sums.length > 0 && <PostingFigures title={tr("Totals")} totals={totalsOf(sums, vat, decimals)} />}
     </div>
   );
@@ -438,7 +459,7 @@ export function InvoiceDraftForm({
 
         <InvoiceLineRows lines={lines} setLines={setLines} dossierId={dossierId || null} vat={vat} />
 
-        <OffQuotation check={check} approves={can("approve")} />
+        <OffQuotation check={check} />
         {error && <ErrorState message={error} />}
 
         <div className="flex justify-end gap-2 pt-2">
@@ -480,12 +501,15 @@ export function InvoiceSubmitForm({
   /** The client's tax number, typed here because it is not on record. */
   const [niu, setNiu] = React.useState("");
   const [niuRead, setNiuRead] = React.useState(false);
+  /** Billed on another invoice after this window opened: said when it is submitted. */
+  const [billedSince, setBilledSince] = React.useState<Difference[] | null>(null);
 
   React.useEffect(() => {
     if (!invoice) return;
     // Sent back by its approver, it keeps the date it was submitted with.
     setEntryDate(String(invoice.issued_on || "") || fin.today());
     setError(null);
+    setBilledSince(null);
     setNiu("");
     setNiuRead(false);
   }, [invoice]);
@@ -498,7 +522,7 @@ export function InvoiceSubmitForm({
   > | null>(null);
   // Known before anyone is asked to approve it. While the figures load, or when
   // they cannot be read, the server still refuses an incomplete invoice.
-  const needs = stillNeeds(totals, STILL_NEEDS);
+  const needs = stillNeeds(billedSince ? { ...totals, billed_again: billedSince as fin.BilledAgain[] } : totals, STILL_NEEDS);
   const figures = totals?.totals;
   const books = totals?.books ?? null;
   const noTaxNumber = totals?.tax_number_missing ?? null;
@@ -543,7 +567,9 @@ export function InvoiceSubmitForm({
       onSubmitted();
       onClose();
     } catch (e) {
-      setError(chargeRefusal(e));
+      const refused = refusedLines(e);
+      if (refused?.violations.length) setBilledSince(refused.violations);
+      else setError(chargeRefusal(e));
     } finally {
       setBusy(false);
     }
@@ -729,6 +755,8 @@ export function InvoiceEditForm({
     }
   }
 
+  if (!can("edit")) return null;
+
   return (
     <Modal
       open={open}
@@ -771,7 +799,7 @@ export function InvoiceEditForm({
 
           <InvoiceLineRows lines={lines} setLines={setLines} dossierId={dossierId || null} invoiceId={invoiceId} vat={vat} />
 
-          <OffQuotation check={check} approves={can("approve")} />
+          <OffQuotation check={check} />
           {error && <ErrorState message={error} />}
 
           <div className="flex justify-end gap-2 pt-2">

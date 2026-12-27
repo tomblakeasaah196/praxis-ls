@@ -7,32 +7,35 @@
  * cover two boxes in one amount.
  */
 import { Button } from "@/components/ui/button";
-import type { RealCost } from "@/lib/finance-api";
+import type { AlreadyBilled, RealCost } from "@/lib/finance-api";
 import { money } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
-import { amountOf, type InvoiceLine } from "./invoice-lines";
+import { chargeEndingAt, type InvoiceLine } from "./invoice-lines";
 
-export function QuotedAndReal({ at, lines, costs, decimals, onBill }: {
+export function QuotedAndReal({ at, lines, costs, already, decimals, onBill }: {
   at: number;
   lines: InvoiceLine[];
   costs: RealCost[];
+  /** What `<AlreadyBilled>` says under it. */
+  already: AlreadyBilled[];
   decimals: number;
   onBill: (cost: RealCost) => void;
 }) {
   const cost = costs.find((c) => c.dictionary_item_id === lines[at].dictionary_item_id);
-  const same = lines.flatMap((l, i) => (l.dictionary_item_id === lines[at].dictionary_item_id ? [i] : []));
-  if (!cost || same[same.length - 1] !== at) return null;
-  const here = same.reduce((sum, i) => sum + amountOf(lines[i], decimals), 0);
+  const here = cost && chargeEndingAt(lines, at, decimals);
+  if (!here) return null;
+  const known = already.find((b) => b.dictionary_item_id === cost.dictionary_item_id)?.billed ?? 0;
   const said = [
-    same.length > 1 && tv("These {{n}} lines together.", { n: same.length }),
+    here.count > 1 && tv("These {{n}} lines together.", { n: here.count }),
     cost.quoted !== null && tv("Quoted: {{amount}}.", { amount: money(cost.quoted) }),
     cost.recorded > 0 ? tv("Real cost on the file: {{amount}}.", { amount: money(cost.recorded) }) : tr("No cost recorded on the file yet."),
-    cost.billed > 0 && tv("Already on its other invoices: {{amount}}.", { amount: money(cost.billed) }),
+    // The file's invoices all together: more than those of this quotation when the client accepted two.
+    cost.billed > 0 && cost.billed !== known && tv("Already on its other invoices: {{amount}}.", { amount: money(cost.billed) }),
   ].filter(Boolean);
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <span>{said.join(" ")}</span>
-      {same.length === 1 && cost.left > 0 && Math.abs(here - cost.left) > 1 && (
+      {here.count === 1 && cost.left > 0 && Math.abs(here.amount - cost.left) > 1 && (
         // @access:open fills in the line on the screen; saving it asks for the right.
         <Button type="button" size="sm" variant="outline" onClick={() => onBill(cost)}>
           {tr("Bill the Real Cost")}

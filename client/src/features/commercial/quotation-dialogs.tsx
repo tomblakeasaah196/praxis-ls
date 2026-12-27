@@ -182,7 +182,7 @@ function SendForm({
             </Callout>
           ) : (
             <Callout tone="warn" title={tr("The email was not delivered.")}>
-              {done.mail.reason || tr("TEST does not send emails or client links.")}
+              {serverWords(done.mail.reason) || tr("TEST does not send emails or client links.")}
             </Callout>
           )}
           {done.link ? (

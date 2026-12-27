@@ -87,6 +87,18 @@ const report = async (over = {}) => {
   return { ...out, text: words(out.html), asked: c.asked };
 };
 
+/** LAN-01: a company may send its clients English and read its own report in French. */
+test("each version follows the family of whoever reads it", async () => {
+  const { familyOf } = require("../../src/services/documents/templates/families");
+  const askedFor = async (reader) => {
+    templates.resolveCfg.mockClear();
+    await report({ reader });
+    return familyOf(templates.resolveCfg.mock.calls[0][1]);
+  };
+  expect(await askedFor("client")).toBe("BUSINESS");
+  expect(await askedFor("us")).toBe("INTERNAL");
+});
+
 describe("For Us", () => {
   test("holds every milestone with its two dates, its notes, and what the client does not see is marked", async () => {
     const { text, filename } = await report();

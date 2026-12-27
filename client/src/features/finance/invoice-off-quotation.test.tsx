@@ -3,8 +3,8 @@
  *
  * The form used to end in a red sentence with no way on, and it left out,
  * silently, a line Sales had typed without a charge. It now says which lines
- * differ, takes a reason from someone who approves invoices, and asks for the
- * charge a line is missing.
+ * differ, takes a reason from whoever the server says may write it, and asks for
+ * the charge a line is missing.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
@@ -17,7 +17,6 @@ import type { NavAccess } from "@/lib/nav-access";
 
 const CHARGE = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const VAT = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
-const APPROVER = ["view", "edit", "approve"];
 const h = vi.hoisted(() => ({
   save: vi.fn(),
   invoice: {} as Record<string, unknown>,
@@ -52,10 +51,10 @@ async function edit(lines: Record<string, unknown>[], actions = ["view", "edit"]
   return { onSaved, save, user: userEvent.setup() };
 }
 
-async function refuse(violations: Record<string, unknown>[], number: string | null = "QT-0042") {
+async function refuse(violations: Record<string, unknown>[], { number = "QT-0042", mayExplain = false }: { number?: string | null; mayExplain?: boolean } = {}) {
   const { ApiError } = await import("@/lib/api-client");
   h.save.mockRejectedValueOnce(
-    new ApiError(number ? "NOT_PRICED_BY_QUOTATION" : "NO_ACCEPTED_QUOTATION", "refused", 422, { doc_number: number, violations } as never),
+    new ApiError(number ? "NOT_PRICED_BY_QUOTATION" : "NO_ACCEPTED_QUOTATION", "refused", 422, { doc_number: number, violations, may_explain: mayExplain } as never),
   );
 }
 
@@ -111,7 +110,24 @@ describe("Edit Invoice Draft: an invoice that differs from the accepted quotatio
     ]);
   });
 
-  it("sends someone who may not approve to an approver", async () => {
+  it("names the invoices that bill a line already, and a quantity above the one quoted", async () => {
+    const on = { invoice_id: "inv-0", doc_number: "DEMO-INV-2027-0001", status: "POSTED_LOCKED", day: "2027-01-04", amount: 50000 };
+    await refuse([
+      { line_no: 1, label: "File Opening", code: "ALREADY_BILLED", quoted: 50000, billed: 50000, on: [on] },
+      { line_no: 2, label: "Handling", code: "ABOVE_QUOTED", quoted: 40, billed: 42.5 },
+      { line_no: 3, label: "Storage", code: "QUOTED_ONCE", quoted: 3 },
+    ]);
+    const { save, user } = await edit([line()]);
+    await user.click(save);
+    await screen.findByText("This invoice differs from quotation QT-0042, which the client accepted");
+    expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "File Opening: already billed on DEMO-INV-2027-0001, 50,000 XAF of the 50,000 XAF quoted",
+      "Handling: quoted for 40, billed for 42.5",
+      "Storage: billed on several lines that together pass the quantity quoted (3). Remove the extra one, or correct the quantities.",
+    ]);
+  });
+
+  it("sends someone who may not write the reason to an approver", async () => {
     await refuse(violations);
     const { save, user } = await edit([line()]);
     await user.click(save);
@@ -119,30 +135,44 @@ describe("Edit Invoice Draft: an invoice that differs from the accepted quotatio
     expect(screen.queryByRole("textbox", { name: /Reason for the Difference/ })).toBeNull();
   });
 
-  it("takes a reason from an approver, and saves with it", async () => {
-    await refuse(violations);
-    const { save, user, onSaved } = await edit([line()], APPROVER);
+  // The server knows what differs, who is saving and whether anybody will approve it (E2E-117).
+  it("takes the reason from whoever the server says may write it, and saves with it", async () => {
+    await refuse([{ line_no: 1, label: "Handling", code: "ABOVE_QUOTED", quoted: 40, billed: 42 }], { mayExplain: true });
+    const { save, user, onSaved } = await edit([line()]);
     await user.click(save);
-    await user.type(await screen.findByRole("textbox", { name: /Reason for the Difference/ }), "Agreed with the client by phone");
+    await user.type(await screen.findByRole("textbox", { name: /Reason for the Difference/ }), "Two more boxes, agreed by phone");
+    expect(screen.queryByText(/ask someone who approves invoices/)).toBeNull();
     await user.click(save);
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
     expect(h.save.mock.calls[0][1]).not.toHaveProperty("pricing_override");
-    expect(h.save.mock.calls[1][1].pricing_override).toEqual({ reason: "Agreed with the client by phone" });
+    expect(h.save.mock.calls[1][1].pricing_override).toEqual({ reason: "Two more boxes, agreed by phone" });
+  });
+
+  it("stops offering it when the lines are changed to something else than a quantity", async () => {
+    await refuse([{ line_no: 1, label: "File Opening", code: "ABOVE_QUOTED", quoted: 1, billed: 2 }], { mayExplain: true });
+    const { save, user } = await edit([line()]);
+    await user.click(save);
+    await user.type(await screen.findByRole("textbox", { name: /Reason for the Difference/ }), "Two more boxes, agreed by phone");
+    await refuse([violations[0]]);
+    await user.click(save);
+    expect(await screen.findByText(/ask someone who approves invoices/)).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual(["File Opening: quoted at 50,000 XAF, billed at 65,000 XAF"]);
+    expect(screen.queryByRole("textbox", { name: /Reason for the Difference/ })).toBeNull();
   });
 
   it("does not send a reason too short to mean anything", async () => {
-    await refuse(violations);
-    const { save, user } = await edit([line()], APPROVER);
+    await refuse(violations, { mayExplain: true });
+    const { save, user } = await edit([line()]);
     await user.click(save);
     await user.type(await screen.findByRole("textbox", { name: /Reason for the Difference/ }), "ok");
-    await refuse(violations);
+    await refuse(violations, { mayExplain: true });
     await user.click(save);
     await waitFor(() => expect(h.save).toHaveBeenCalledTimes(2));
     expect(h.save.mock.calls[1][1]).not.toHaveProperty("pricing_override");
   });
 
   it("says so when the file has no accepted quotation at all", async () => {
-    await refuse([], null);
+    await refuse([], { number: null });
     const { save, user } = await edit([line()]);
     await user.click(save);
     expect(await screen.findByText("This operations file has no accepted quotation")).toBeInTheDocument();

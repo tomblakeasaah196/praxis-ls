@@ -50,6 +50,7 @@ let requirePermission;
 let requireCapability;
 let requireCeo;
 let requireAnyPermission;
+let holdsAuthority;
 
 const clerk = { user_id: "u-clerk", role_ids: ["r-clerk"], is_ceo: false };
 const ceo = { user_id: "u-ceo", role_ids: ["r-ceo"], is_ceo: true };
@@ -81,6 +82,7 @@ describe("RBAC enforcement (TC-C3)", () => {
       requireCapability,
       requireCeo,
       requireAnyPermission,
+      holdsAuthority,
     } = require("../../src/middleware/rbac"));
   });
 
@@ -267,6 +269,37 @@ describe("RBAC enforcement (TC-C3)", () => {
       );
       expect(req.scope_ids).toBeNull();
       expect(req.permission_scope).toBe("all");
+    });
+  });
+
+  // Both gates in one answer, for a service that refuses once it has read the
+  // record (an invoice's reason, E2E-117). A yes it should not give would be the
+  // hole both gates exist to close.
+  describe("holdsAuthority — the grant and the authority, asked without refusing", () => {
+    const asks = (user) => holdsAuthority(makeReq(user), "MOD-51", "approve", "APPROVER");
+
+    it("needs both: neither the grant nor the authority is enough alone", async () => {
+      expect(await asks(clerk)).toBe(false);
+      MOCK_GRANTS = [{ can_update: true, can_approve: "true" }];
+      MOCK_CAPS = { capabilities: ["APPROVER"], is_line_manager: false };
+      expect(await asks(clerk)).toBe(false);
+      MOCK_GRANTS = [{ can_approve: true }];
+      expect(await asks(clerk)).toBe(true);
+      MOCK_CAPS = { capabilities: ["ISSUER"], is_line_manager: true };
+      expect(await asks(clerk)).toBe(false);
+      expect(await holdsAuthority(makeReq(clerk), "MOD-51", "approve", "LINE_MANAGER")).toBe(true);
+    });
+
+    it("gives the CEO both without a lookup", async () => {
+      expect(await holdsAuthority({ user: ceo }, "MOD-51", "approve", "APPROVER")).toBe(true);
+    });
+
+    it("fails instead of answering when it cannot know", async () => {
+      await expect(holdsAuthority({ identityDb: (fn) => fn({}) }, "MOD-51", "approve", "APPROVER")).rejects.toMatchObject({ code: "AUTH_REQUIRED", status: 401 });
+      await expect(holdsAuthority({ user: clerk }, "MOD-51", "approve", "APPROVER")).rejects.toMatchObject({ code: "NO_TENANT_CONTEXT", status: 500 });
+      await expect(holdsAuthority({ user: clerk, identityDb: async () => { throw new Error("no connection"); } }, "MOD-51", "approve", "APPROVER")).rejects.toThrow("no connection");
+      await expect(asks({ ...clerk, is_ceo: "true" })).resolves.toBe(false);
+      await expect(holdsAuthority(makeReq(clerk), "MOD-51", "frobnicate", "APPROVER")).rejects.toThrow("invalid action");
     });
   });
 

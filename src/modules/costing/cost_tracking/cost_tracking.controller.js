@@ -7,7 +7,7 @@ module.exports = {
   record: asyncHandler(async (req, res) => {
     const b = req.body;
     const r = await req.tenantDb((c) => service.recordCost(c, {
-      dossierId: b.dossier_id, entityId: b.entity_id, dictionaryItemId: b.dictionary_item_id, amount: b.amount,
+      dossierId: b.dossier_id, dictionaryItemId: b.dictionary_item_id, amount: b.amount,
       category: b.category,
       entryDate: b.entry_date, sourceDocRef: b.source_doc_ref, actor: actor(req), ip: req.ip,
     }));
@@ -18,7 +18,7 @@ module.exports = {
   bulk: asyncHandler(async (req, res) => {
     const b = req.body;
     const r = await req.tenantDb((c) => service.recordCosts(c, {
-      dossierId: b.dossier_id, entityId: b.entity_id, entryDate: b.entry_date, sourceDocRef: b.source_doc_ref,
+      dossierId: b.dossier_id, entryDate: b.entry_date, sourceDocRef: b.source_doc_ref,
       lines: b.lines, actor: actor(req), ip: req.ip,
     }));
     res.status(201).json({ data: r });

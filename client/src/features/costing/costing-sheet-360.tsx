@@ -159,7 +159,7 @@ function AmendmentBlock({
       </span>
       {!l.price_missing && (
         <span
-          className={`num micro ${l.delta >= 0 ? "text-warn-ink" : "text-ok-ink"}`}
+          className={`num micro ${l.delta >= 0 ? "text-warn" : "text-ok"}`}
         >
           {l.delta >= 0 ? "+" : ""}
           {money(l.delta, currency)}

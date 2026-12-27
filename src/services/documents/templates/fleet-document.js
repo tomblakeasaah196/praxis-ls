@@ -58,7 +58,7 @@ const workOrder = p.paper(L("Ordre de réparation", "Work Order"), (d, cfg) => {
       { key: "unit", label: inUnit(L("Prix unitaire", "Unit Price")), num: true },
       { key: "total", label: inUnit(L("Montant", "Amount")), num: true },
     ], (d.parts || []).map((l) => ({
-      label: l.label, qty: s.typedFigure(l.qty, 4, cfg), unit: s.unitFigure(l.unit_cost, cfg),
+      label: l.label, qty: s.typedFigure(l.qty, 4, cfg), unit: s.unitFigure(l.unit_cost, cfg, ccy),
       total: k.figure(rounding.sumOf([Number(l.qty) * Number(l.unit_cost)], k.decimalsOf(ccy, cfg)), ccy, cfg),
     }))),
     s.summary([], { label: inUnit(L("Coût total", "Total Cost")), value: k.figure(d.cost, ccy, cfg) }),

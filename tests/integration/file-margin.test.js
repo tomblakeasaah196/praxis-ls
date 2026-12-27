@@ -209,7 +209,7 @@ d("what an operations file made (real Postgres)", () => {
   test("the charge's own page counts what was paid for it, and names the bill", () => isolated(async () => {
     const file = await newFile();
     const bill = await billed(file, [{ dictionary_item_id: port, label: "Port", qty: 1, unit_price: 50000, vat_amount: 9625 }]);
-    await svc.costs.recordCosts(c, { dossierId: file.dossierId, entityId: ENTITY, entryDate: `${today.slice(0, 8)}01`, sourceDocRef: "TICKET 7", lines: [{ dictionary_item_id: port, amount: 1000 }], actor });
+    await svc.costs.recordCosts(c, { dossierId: file.dossierId, entryDate: `${today.slice(0, 8)}01`, sourceDocRef: "TICKET 7", lines: [{ dictionary_item_id: port, amount: 1000 }], actor });
     const spend = await svc.charges.spend(c, port, { from: `${today.slice(0, 8)}01`, to: today });
     expect([spend.totals.actual, spend.totals.actual_count].map(Number)).toEqual([60625, 2]);
     expect(spend.documents.map((r) => [r.doc_number, Number(r.amount), r.doc_date])).toEqual(expect.arrayContaining([[bill.doc_number, 59625, today], ["TICKET 7", 1000, `${today.slice(0, 8)}01`]]));
@@ -217,7 +217,7 @@ d("what an operations file made (real Postgres)", () => {
 
   test("several costs from one paper are recorded together, and kept apart from a machine's key", () => isolated(async () => {
     const file = await newFile();
-    const sheet = { dossierId: file.dossierId, entityId: ENTITY, entryDate: today, sourceDocRef: "RECEIPT 12", actor };
+    const sheet = { dossierId: file.dossierId, entryDate: today, sourceDocRef: "RECEIPT 12", actor };
     await svc.costs.recordCosts(c, { ...sheet, lines: [{ dictionary_item_id: haulage, amount: 12000.4 }, { dictionary_item_id: port, amount: 5000 }, { category: "Parking", amount: 1500 }] });
     // The same paper again: a second page of it is not a duplicate.
     await svc.costs.recordCosts(c, { ...sheet, lines: [{ category: "Parking", amount: 500 }] });

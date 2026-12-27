@@ -110,8 +110,6 @@ const ALLOW_BASE_TABLE = {
     "The file's ref and client of ONE known delivery note, by its id, as it prints.",
   "modules/documents/template/template.service.js":
     "Recipient lookup from a delivery note / transit order id. Neither exists on a draft.",
-  "orchestration/handlers/fuel-log-created-dossier-cost.js":
-    "By dossier_id, from the event payload.",
   "orchestration/handlers/dossier-created-instantiate-milestones.js":
     "By dossier_id. Runs AT promotion, which is the moment milestones are generated.",
   "modules/master/client_master/client_master.discard.repo.js":
