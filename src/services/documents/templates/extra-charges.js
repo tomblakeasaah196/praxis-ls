@@ -175,7 +175,7 @@ const sampleData = {
 
 /** The covering note, to the client. One language, and what waiting costs in the first sentence. */
 const email = {
-  subject: { fr: "Estimation des charges additionnelles[[, dossier {dossier_ref}]]", en: "Extra charges estimate[[, file {dossier_ref}]]" },
+  paper: TITLE,
   body: {
     fr: "Madame, Monsieur,\n\nVeuillez trouver ci-joint notre estimation des charges additionnelles[[ du dossier {dossier_ref}]][[, si les conteneurs sortent du port le {leave_on}]][[, si les derniers conteneurs sortent du port le {last_leave_on}]][[ : {total} TTC]].\n\n"
       + "[[La franchise court jusqu'au {free_until}. ]][[La franchise ne se termine pas le même jour pour tous les conteneurs\u00a0: la première se termine le {first_free_until}. ]]Plus tôt les conteneurs sortent et les vides reviennent, moins ces charges sont élevées. La compagnie maritime et le port facturent les montants exacts.\n\nCordialement,\n{entity_name}",

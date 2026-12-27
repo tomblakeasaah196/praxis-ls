@@ -35,6 +35,7 @@ const accountOpening = require("./account-opening");
 const employmentContract = require("./employment-contract");
 const conversationCertificate = require("./conversation-certificate");
 const documentFacts = require("./document-facts");
+const { paperSubject } = require("@praxis/shared").paperSubjects;
 
 /* ── the six templates ───────────────────────────────────────────────────── */
 const TEMPLATES = {
@@ -108,10 +109,7 @@ const TEMPLATES = {
      * say what to do with the attachment is how that happens.
      */
     email: {
-      subject: {
-        fr: "Bon de livraison {number}[[, dossier {dossier_ref}]]",
-        en: "Delivery note {number}[[, file {dossier_ref}]]",
-      },
+      paper: { fr: "Bon de livraison", en: "Delivery note" },
       body: {
         fr: "Madame, Monsieur,\n\n"
           + "Veuillez trouver ci-joint le bon de livraison {number}[[ relatif au dossier {dossier_ref}]].\n\n"
@@ -134,7 +132,7 @@ const TEMPLATES = {
     docType: "DELIVERY_SUMMARY", title: { fr: "Récapitulatif des livraisons", en: "Delivery summary" }, module: "operations/delivery_note",
     fields: ["containers and seals", "delivery notes", "received by", "reservations"],
     email: {
-      subject: { fr: "Récapitulatif des livraisons, dossier {number}", en: "Delivery summary, file {number}" },
+      paper: { fr: "Récapitulatif des livraisons", en: "Delivery summary" },
       body: {
         fr: "Madame, Monsieur,\n\n"
           + "Tous les conteneurs du dossier {number} vous ont été livrés. Veuillez trouver ci-joint leur récapitulatif : "
@@ -161,10 +159,7 @@ const TEMPLATES = {
      * reading it is deciding whether to action it today or on Monday.
      */
     email: {
-      subject: {
-        fr: "Ordre de transit {number}[[, dossier {dossier_ref}]]: signature requise",
-        en: "Transit order {number}[[, file {dossier_ref}]]: signature required",
-      },
+      paper: { fr: "Ordre de transit", en: "Transit order" }, ask: "SIGN",
       body: {
         fr: "Madame, Monsieur,\n\n"
           + "Veuillez trouver ci-joint l'ordre de transit {number}[[ relatif au dossier {dossier_ref}]].\n\n"
@@ -446,7 +441,7 @@ const EMAIL_TOKENS = (data = {}, entity = {}, language = "fr") => {
  */
 const EMAIL_COPY = {
   FINAL_INVOICE: {
-    subject: { fr: "Facture {number}[[, dossier {dossier_ref}]]", en: "Invoice {number}[[, file {dossier_ref}]]" },
+    paper: { fr: "Facture", en: "Invoice" },
     body: {
       fr: "Madame, Monsieur,\n\nVeuillez trouver ci-joint la facture {number}[[ relative au dossier {dossier_ref}]][[, d'un montant de {total}]][[, payable au plus tard le {due}]].[[ Votre avance de {advance} est déduite : il reste {left} à payer.]]\n\n"
         + "Nous restons à votre disposition pour toute question.\n\nCordialement,\n{entity_name}",
@@ -456,7 +451,7 @@ const EMAIL_COPY = {
   },
   // Money already received: it thanks and says what becomes of it, and never asks for a payment.
   PROFORMA_ADVANCE: {
-    subject: { fr: "Reçu d'avance {number}[[, dossier {dossier_ref}]]", en: "Advance receipt {number}[[, file {dossier_ref}]]" },
+    paper: { fr: "Reçu d'avance", en: "Advance receipt" },
     body: {
       fr: "Madame, Monsieur,\n\nNous vous remercions de votre versement. Veuillez trouver ci-joint le reçu {number}[[ de {amount}]][[, reçu le {date}]].\n\n"
         + "Cette avance sera déduite de votre prochaine facture[[ sur le dossier {dossier_ref}]].\n\nCordialement,\n{entity_name}",
@@ -465,7 +460,7 @@ const EMAIL_COPY = {
     },
   },
   QUOTATION: {
-    subject: { fr: "Devis {number}", en: "Quotation {number}" },
+    paper: { fr: "Devis", en: "Quotation" },
     body: {
       fr: "Madame, Monsieur,\n\nVeuillez trouver ci-joint notre devis {number}[[ d'un montant de {total}]][[, valable jusqu'au {valid_until}]].\n\n"
         + "Nous restons à votre disposition pour toute précision.\n\nCordialement,\n{entity_name}",
@@ -474,21 +469,21 @@ const EMAIL_COPY = {
     },
   },
   CREDIT_NOTE: {
-    subject: { fr: "Avoir {number}", en: "Credit note {number}" },
+    paper: { fr: "Avoir", en: "Credit note" },
     body: {
       fr: "Madame, Monsieur,\n\nVeuillez trouver ci-joint l'avoir {number}[[ d'un montant de {total}]][[, sur la facture {original_ref}]].\n\nCordialement,\n{entity_name}",
       en: "Dear Sir or Madam,\n\nPlease find attached credit note {number}[[ for {total}]][[, against invoice {original_ref}]].\n\nKind regards,\n{entity_name}",
     },
   },
   PAYMENT_RECEIPT: {
-    subject: { fr: "Reçu de paiement {number}", en: "Payment receipt {number}" },
+    paper: { fr: "Reçu de paiement", en: "Payment receipt" },
     body: {
       fr: "Madame, Monsieur,\n\nNous vous remercions de votre règlement. Veuillez trouver ci-joint le reçu {number}[[ de {amount}]][[, reçu le {date}]].\n\nCordialement,\n{entity_name}",
       en: "Dear Sir or Madam,\n\nThank you for your payment. Please find attached receipt {number}[[ for {amount}]][[, received on {date}]].\n\nKind regards,\n{entity_name}",
     },
   },
   PURCHASE_ORDER: {
-    subject: { fr: "Bon de commande {number}", en: "Purchase order {number}" },
+    paper: { fr: "Bon de commande", en: "Purchase order" },
     body: {
       fr: "Madame, Monsieur,\n\nVeuillez trouver ci-joint notre bon de commande {number}[[ d'un montant de {total}]][[, pour une livraison le {delivery_on}]].\n\n"
         + "Merci de nous confirmer sa bonne réception et la date de livraison.\n\nCordialement,\n{entity_name}",
@@ -497,7 +492,7 @@ const EMAIL_COPY = {
     },
   },
   PAYSLIP: {
-    subject: { fr: "Votre bulletin de paie[[ de {period}]]", en: "Your payslip[[ for {period}]]" },
+    paper: { fr: "Bulletin de paie", en: "Payslip" }, named: "period",
     body: {
       fr: "Bonjour[[ {party_name}]],\n\nVeuillez trouver ci-joint votre bulletin de paie[[ de {period}]].\n\n"
         + "Pour toute question, adressez-vous au service des ressources humaines.\n\nCordialement,\n{entity_name}",
@@ -506,7 +501,7 @@ const EMAIL_COPY = {
     },
   },
   DUNNING_LETTER: {
-    subject: { fr: "Relance de paiement[[, {party_name}]]", en: "Payment reminder[[, {party_name}]]" },
+    paper: { fr: "Relance de paiement", en: "Payment reminder" },
     body: {
       fr: "Madame, Monsieur,\n\nVeuillez trouver ci-joint notre relance au sujet des factures restant dues sur votre compte[[, pour un total de {total}]].\n\n"
         + "Si votre règlement est déjà parti, merci de ne pas tenir compte de ce message.\n\nCordialement,\n{entity_name}",
@@ -538,18 +533,22 @@ function fillCopy(text, tokens) {
 /**
  * The subject and body for one document, in one language.
  *
+ * The subject is written by the one builder of them all (LAN-04) in `style`,
+ * the company's choice: an entry only says what the paper is called (`paper`),
+ * what names it when that is not its number (`named`), and what it asks (`ask`).
+ *
  * Returns null for a doc type with no wording of its own — the caller then
  * opens an empty composer, which is honest. Inventing a generic "Please find
  * attached" for a payslip would put our words on a document nobody wrote them
  * for.
  */
-function emailCopy(docType, data = {}, { language = "fr", entity = {} } = {}) {
+function emailCopy(docType, data = {}, { language = "fr", entity = {}, style = null } = {}) {
   const tpl = get(docType);
   const copy = (tpl && (tpl.email || EMAIL_COPY[docType])) || null;
   if (!copy) return null;
   const tokens = EMAIL_TOKENS(data, entity, language);
   return {
-    subject: fillCopy(k.t(copy.subject, language), tokens),
+    subject: paperSubject({ paper: k.t(copy.paper, language), number: tokens[copy.named || "number"], ask: copy.ask, language, style }),
     body: fillCopy(k.t(copy.body, language), tokens),
   };
 }

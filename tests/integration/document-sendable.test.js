@@ -102,4 +102,19 @@ d("one rule decides whether a document may be emailed", () => {
     expect(await templates.send(c, { docType, recordId, to: TO })).toMatchObject({ sent: true, attached: true });
     expect(mockEmails).toEqual([expect.objectContaining({ to: TO })]);
   });
+
+  /** LAN-04: both routes read the style the company picked in Settings, Appearance. */
+  test("the subject is in the company's style, on both routes", async () => {
+    const branding = require("../../src/modules/branding/branding.service");
+    const recordId = await paper.QUOTATION("SENT");
+    const subjects = async (emailSubjectStyle) => {
+      await branding.setBranding(c, { actorId: null, emailSubjectStyle });
+      mockEmails.length = 0;
+      const { subject } = await templates.composePrefill(c, { docType: "QUOTATION", recordId, language: "en" });
+      await templates.send(c, { docType: "QUOTATION", recordId, to: TO, language: "en" });
+      return [subject, mockEmails[0].subject];
+    };
+    expect(await subjects("SLASHES")).toEqual(Array(2).fill("Quotation // QUO-SENDABLE"));
+    expect(await subjects("SENTENCE")).toEqual(Array(2).fill("Quotation QUO-SENDABLE"));
+  });
 });
