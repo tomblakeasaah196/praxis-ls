@@ -400,18 +400,17 @@ const FIRST_PAINT_BUDGET_KB = 132.2;
  * form left the same day (POR-01) and gave 8 of them back, which is why the
  * limit moves by so little. Measured 280.7; two tenths over it.
  *
- * ── 280.9 → 281.2, FOR A WEBSITE IN ONE LANGUAGE (27/12/2026) ────────────────
+ * ── 280.9 → 281.4, FOR PAPERS AND WEBSITES IN ONE LANGUAGE (27/12/2026) ──────
  *
- * LAN-03: where the admin console allows a website one language, the page a
- * printed code opens and the Impressum are in it, and offer no other. That is
- * 0.07 kB, in `verify-page` and `impressum-page`; the list of a document's
- * languages is made on the server instead. The signing page and the account
- * opening form learned the same for papers and had left 37 bytes of room, less
- * than one build differs from the next: a new entry has a new name, written in
- * every chunk, and that alone moves the total by about 0.1 kB. Measured 281.0;
- * two tenths over it.
+ * LAN-01 to LAN-03: where the admin console allows a company one language, the
+ * signing page, the account opening form, the page a printed code opens and the
+ * Impressum are in it, and offer no other. Each learns it in a line or two and
+ * together they weigh about 0.2 kB; no word and no library came with it. The
+ * page of a printed code had just learned to say that a signed paper was
+ * replaced (SIG-01), which had taken the room there was. Measured 281.2 with
+ * all three rows; two tenths over it.
  */
-const DEFERRED_BUDGET_KB = 281.2;
+const DEFERRED_BUDGET_KB = 281.4;
 
 /**
  * What ONE route adds to the first paint: its own lazy chunk, plus everything
