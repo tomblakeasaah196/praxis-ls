@@ -99,6 +99,8 @@ export type ShellPrefs = {
   railHintSeen: boolean | null;
   /** How this user reads a quotation's worksheet: one row a family, or every line. */
   quotationView: WorksheetView | null;
+  /** Keys of the banners this person closed, so they stay closed. */
+  dismissedNotices?: string[] | null;
 };
 
 export const EMPTY_SHELL_PREFS: ShellPrefs = {
@@ -130,6 +132,9 @@ export const fetchShellPrefs = async (): Promise<ShellPrefs> => {
       : null,
     railHintSeen: typeof p.railHintSeen === "boolean" ? p.railHintSeen : null,
     quotationView: p.quotationView === "FAMILY" || p.quotationView === "LINE" ? p.quotationView : null,
+    dismissedNotices: Array.isArray(p.dismissedNotices)
+      ? p.dismissedNotices.filter((k): k is string => typeof k === "string")
+      : null,
   };
 };
 

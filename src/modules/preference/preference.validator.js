@@ -55,6 +55,8 @@ const shell = z.object({
   railHintSeen: z.boolean().nullable().optional(),
   // The quotation worksheet, one row a family or every line (QUO-01).
   quotationView: z.enum(["FAMILY", "LINE"]).nullable().optional(),
+  // Banners this person closed, one key each (the client owns what a key names).
+  dismissedNotices: z.array(z.string().min(1).max(500)).max(50).nullable().optional(),
 });
 
 /** Parse, reject, and strip absent keys — the shape the services rely on. */

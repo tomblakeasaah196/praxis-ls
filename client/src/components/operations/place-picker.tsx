@@ -85,6 +85,10 @@ const DEBOUNCE_MS = 120;
 const LIMIT = 12;
 /** The provider's own floor. Below this, "search worldwide" is not offered. */
 const MIN_PROVIDER_CHARS = 3;
+/** How long the typing rests, with nothing in the catalogue, before the
+ *  worldwide search is asked unprompted. Long, so it is not asked per letter:
+ *  the provider counts every request. */
+const PROVIDER_PAUSE_MS = 900;
 /** At or below this many catalogue hits, offer the worldwide search. Above it,
  *  the catalogue is clearly answering and the button would be noise. */
 const THIN_RESULTS = 3;
@@ -236,6 +240,8 @@ export function PlacePicker({
   const boxRef = React.useRef<HTMLDivElement>(null);
   const listRef = React.useRef<HTMLDivElement>(null);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
+  /** The text the list on screen answers for. */
+  const searchedFor = React.useRef("");
   /** Bumped on every new search so a slow response cannot overwrite a fast one
    *  issued after it — the classic typeahead race. */
   const requestSeq = React.useRef(0);
@@ -282,6 +288,7 @@ export function PlacePicker({
           provider,
         });
         if (seq !== requestSeq.current) return; // a newer search has taken over
+        searchedFor.current = text.trim();
         // Normalised at the boundary rather than trusted. A truncated response, a
         // proxy that returned a bare array, or an older server that predates the
         // `provider` block would otherwise crash the control mid-keystroke — and
@@ -316,13 +323,24 @@ export function PlacePicker({
 
   React.useEffect(() => {
     if (!open) return;
-    // Never a provider call from typing. That is what the button is for.
+    // Never a provider call per keystroke: the catalogue answers typing.
     const handle = setTimeout(
       () => void runSearch(term, { provider: false }),
       DEBOUNCE_MS,
     );
     return () => clearTimeout(handle);
   }, [term, open, runSearch]);
+
+  // Nothing at all in the catalogue: look worldwide without being asked
+  // (FIL-05), so a town abroad is found by its name alone.
+  const nothingLocal = !!result && !result.places.length && !result.has_exact && !result.provider.requested;
+  React.useEffect(() => {
+    const text = term.trim();
+    if (!open || !nothingLocal || stage.kind !== "browsing") return;
+    if (text.length < MIN_PROVIDER_CHARS || searchedFor.current !== text) return;
+    const handle = setTimeout(() => void runSearch(term, { provider: true }), PROVIDER_PAUSE_MS);
+    return () => clearTimeout(handle);
+  }, [term, open, nothingLocal, result, stage.kind, runSearch]);
 
   /**
    * Resolve the stored value to its place, so the badge can tell the truth.

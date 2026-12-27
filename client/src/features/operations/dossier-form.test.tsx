@@ -1,9 +1,10 @@
 /**
- * Edit Operations File: it opens on what the file holds, sends what is on the
- * form, and marks the answer the server refuses.
+ * Edit Operations File: it opens on what the file holds now, sends what was
+ * changed, and marks the answer the server refuses.
  */
+import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { choose } from "@/test/choose";
 import { apiClientMock, apiError, authContextMock, renderScreen, type RouteFixture } from "@/test/screen-harness";
@@ -87,7 +88,7 @@ describe("Edit Operations File", () => {
     expect(h.asked.some((p) => p.startsWith("/service-types/s-1/detail-form") && p.includes("dossier_id=d-1"))).toBe(true);
   });
 
-  it("sends what is on it, a title taken off as nothing rather than not at all", async () => {
+  it("sends what was changed and nothing else, a title taken off as nothing rather than not at all", async () => {
     const user = userEvent.setup();
     open();
     const vessel = await screen.findByRole("textbox", { name: /Vessel/ });
@@ -97,10 +98,35 @@ describe("Edit Operations File", () => {
     await user.click(screen.getByRole("button", { name: "Save Changes" }));
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
     expect(h.calls).toHaveLength(1);
-    expect(h.calls[0]).toMatchObject({
-      path: "/operations/d-1",
-      method: "PATCH",
-      body: { entity_id: "e-1", client_id: "c-1", title: null, details: { commodity: "Cocoa beans", vessel_name: "CMA CGM LOBITO" } },
+    expect(h.calls[0]).toMatchObject({ path: "/operations/d-1", method: "PATCH" });
+    // What was not touched is not sent, so it cannot undo a colleague's save.
+    expect(h.calls[0].body).toEqual({ title: null, details: { vessel_name: "CMA CGM LOBITO" } });
+  });
+
+  it("opens on the values just saved, not on a copy kept from an earlier opening", async () => {
+    const routes = { ...ROUTES };
+    let openAgain = () => {};
+    // The first window stays mounted so the copy it read is still cached, as it
+    // is for a few minutes after closing in the app (the harness drops it at once).
+    function Twice() {
+      const [again, setAgain] = useState(false);
+      openAgain = () => setAgain(true);
+      return (
+        <>
+          <DossierForm row={ROW} onClose={() => {}} onSaved={onSaved} />
+          {again && <DossierForm row={ROW} onClose={() => {}} onSaved={onSaved} />}
+        </>
+      );
+    }
+    renderScreen(<Twice />, { routes });
+    expect(await screen.findByRole("textbox", { name: /Vessel/ })).toHaveValue("MSC ARUSHI");
+    const held = ROUTES["/operations/d-1/shipment-details"] as { groups: ReturnType<typeof group> };
+    routes["/operations/d-1/shipment-details"] = { ...held, groups: group([COMMODITY, { ...VESSEL, value: "CMA CGM LOBITO" }]) };
+    act(openAgain);
+    await waitFor(() => {
+      const boxes = screen.getAllByRole("textbox", { name: /Vessel/, hidden: true });
+      expect(boxes).toHaveLength(2);
+      expect(boxes[1]).toHaveValue("CMA CGM LOBITO");
     });
   });
 

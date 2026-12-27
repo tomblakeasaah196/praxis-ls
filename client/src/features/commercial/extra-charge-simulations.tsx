@@ -27,7 +27,7 @@ import { SectionTabs } from "@/components/ui/section-tabs";
 import { Select } from "@/components/ui/select";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
-import { groupTypes, typeLabel } from "@/lib/container-types";
+import { groupTypes, searchWords, typeLabel } from "@/lib/container-types";
 import {
   NOTHING_TRIED, createSimulation, daysIn, extraChargeRates, fileExtraCharges, numberIn, previewExtraCharges, triesOf, updateSimulation,
   type Question, type Rates, type SavedSimulation, type TryDraft,
@@ -258,7 +258,7 @@ function SimulationWindow({
   const ports = filePort && !listed.some((p) => p.id === filePort.id) ? [...listed, filePort] : listed;
   const zones = zonesOf(rates, ports, draft.port_place_id);
   const options = groupTypes((types.data ?? []).filter((t) => t.is_active !== false)).flatMap(([group, list]) =>
-    list.map((t) => ({ value: t.ref_id, label: typeLabel(t), group })),
+    list.map((t) => ({ value: t.ref_id, label: typeLabel(t), keywords: searchWords(t), group })),
   );
 
   /** Everything the file knows, in the form. What it does not know is left as it was. */

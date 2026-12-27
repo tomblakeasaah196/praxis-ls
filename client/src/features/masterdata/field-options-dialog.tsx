@@ -86,6 +86,9 @@ export function FieldOptionsDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
+  // An example is shown only where it fits the field (FIL-04): an Incoterm under
+  // "Weight Unit" reads as if that were what to type.
+  const incoterms = /incoterm/i.test(fieldKey);
   const wire = toWireOptions(rows);
   const problems = optionProblems(wire);
 
@@ -189,7 +192,7 @@ export function FieldOptionsDialog({
                       className="num"
                       value={row.value}
                       disabled={!editable || busy}
-                      placeholder="FOB"
+                      placeholder={incoterms ? "FOB" : undefined}
                       onChange={(e) =>
                         patch(i, { value: e.target.value.toUpperCase() })
                       }
@@ -206,7 +209,7 @@ export function FieldOptionsDialog({
                       id={`${row._key}-en`}
                       value={row.label_en || ""}
                       disabled={!editable || busy}
-                      placeholder="FOB: Free On Board" // @french:keep the sample for the English label
+                      placeholder={incoterms ? "FOB: Free On Board" : undefined} // @french:keep the sample for the English label
                       onChange={(e) => patch(i, { label_en: e.target.value })}
                     />
                   </div>
@@ -221,7 +224,7 @@ export function FieldOptionsDialog({
                       id={`${row._key}-fr`}
                       value={row.label_fr || ""}
                       disabled={!editable || busy}
-                      placeholder="FOB: Franco à bord" // @french:keep the sample for the French label
+                      placeholder={incoterms ? "FOB: Franco à bord" : undefined} // @french:keep the sample for the French label
                       onChange={(e) => patch(i, { label_fr: e.target.value })}
                     />
                   </div>

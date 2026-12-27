@@ -60,7 +60,7 @@ import type { GeoPlace } from "@/lib/operations-api";
 import { endLabel, portKindOf, type PortKind, type RouteEnd } from "./request-port-labels";
 import { dateFmt } from "@/lib/format";
 import { listDictRefs, type DictRef } from "@/lib/masterdata-api";
-import { typeLabel } from "@/lib/container-types";
+import { searchWords, typeLabel } from "@/lib/container-types";
 import { containersOf, incotermText, type RequestContainer } from "./request-facts";
 
 /**
@@ -700,7 +700,7 @@ function ContainersField({
               {active
                 .filter((t) => t.ref_id === c.container_type_ref_id || !used.has(t.ref_id))
                 .map((t) => (
-                  <option key={t.ref_id} value={t.ref_id}>
+                  <option key={t.ref_id} value={t.ref_id} data-keywords={searchWords(t)}>
                     {typeLabel(t)}
                   </option>
                 ))}

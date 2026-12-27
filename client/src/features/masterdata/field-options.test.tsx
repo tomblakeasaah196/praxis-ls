@@ -645,3 +645,23 @@ describe("FieldOptionsDialog on its own", () => {
     ]);
   });
 });
+
+describe("the examples in the boxes (FIL-04)", () => {
+  const show = (fieldKey: string) =>
+    renderScreen(
+      <FieldOptionsDialog open editable fieldKey={fieldKey} fieldLabel="Field" options={[{ value: "", label_fr: "", label_en: "" }]} onClose={vi.fn()} onSave={vi.fn()} />,
+      { routes: {} },
+    );
+
+  it("shows an Incoterm only on an Incoterms field", () => {
+    show("incoterm");
+    expect(screen.getByLabelText("Value")).toHaveAttribute("placeholder", "FOB");
+  });
+
+  it("shows none on any other field", () => {
+    show("weight_unit");
+    for (const label of ["Value", "Label (English)", "Label (French)"]) {
+      expect(screen.getByLabelText(label)).not.toHaveAttribute("placeholder");
+    }
+  });
+});
