@@ -59,10 +59,17 @@ describe("who can be chosen", () => {
     const c = connection([[/app_user/, [{ user_id: AWA, name: "Awa" }]]]);
     expect(await inCharge.candidates(c, { q: " awa ", limit: "5" })).toEqual([{ user_id: AWA, name: "Awa" }]);
     const [{ sql, params }] = c.asked;
-    expect(params).toEqual(["awa", 5, "MOD-29"]);
+    expect(params).toEqual(["awa", 5, "MOD-29", null]);
     expect(sql).toMatch(/u\.status = 'ACTIVE'/);
     expect(sql).toMatch(/p\.can_read/);
     expect(sql).toMatch(/r\.code = 'CEO'/);
+  });
+
+  it("asks the same of one person before the system names them by itself (OPS-5)", async () => {
+    const c = connection([[/app_user/, [{ user_id: AWA }]]]);
+    await expect(inCharge.canBe(c, AWA)).resolves.toBe(true);
+    expect(c.asked[0].params).toEqual(["", 1, "MOD-29", AWA]);
+    await expect(inCharge.canBe(connection(), AWA)).resolves.toBe(false);
   });
 
   it("never answers with an email address or a login as a column of its own", async () => {

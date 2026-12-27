@@ -13,7 +13,8 @@
  *      and Finance is asked to complete them before the first invoice
  *      (E2E-15, owner 17/12/2026);
  *   3. the operations file opens from the request (its client, service type,
- *      route, cargo, containers and entity), WHATEVER the client typed
+ *      route, cargo, containers and entity), in the charge of whoever priced
+ *      it (OPS-5), WHATEVER the client typed
  *      (E2E-42), and the request points at it. What is left for Operations, a
  *      place to pin or a field to complete, goes in the file's own notice.
  *      A quotation priced on a file already open (an extra charge, a second
@@ -117,6 +118,16 @@ const fileIncoterm = (term) => {
 const fileTitle = (q, companyName) =>
   q.title || [companyName, q.service_category].filter(Boolean).join(" · ") || q.public_ref || "Won request";
 
+/** The commodity, in one line: the first line of the cargo description, cut at a word. */
+const COMMODITY_MAX = 120;
+function commodityOf(description) {
+  const first = String(description || "").split(/\r?\n/).map((l) => l.trim()).find(Boolean) || "";
+  if (first.length <= COMMODITY_MAX) return first;
+  const cut = first.slice(0, COMMODITY_MAX);
+  const at = cut.lastIndexOf(" ");
+  return (at > 40 ? cut.slice(0, at) : cut).trim();
+}
+
 /**
  * The route and cargo the file opens with: everything the request already
  * knows, so nothing is typed twice (§0, "turn a yes into work"). Only what the
@@ -142,8 +153,29 @@ function routeOf(q) {
   }
   if (q.package_count !== null && q.package_count !== undefined) data.package_count = Number(q.package_count);
   if (q.volume_cbm !== null && q.volume_cbm !== undefined) data.volume_cbm = Number(q.volume_cbm);
-  if (q.cargo_description) data.commodity_desc = q.cargo_description;
+  if (q.cargo_description) {
+    data.commodity_desc = q.cargo_description;
+    // Its first line is the file's commodity, so it is typed once (E2E-17, OPS-4).
+    const commodity = commodityOf(q.cargo_description);
+    if (commodity) data.commodity = commodity;
+  }
   return data;
+}
+
+/**
+ * Who the file starts with (OPS-5): the officer who had its costing to price,
+ * else whoever prepared a costing made without that ask, unless it was the
+ * salesperson. Only somebody who can be put in charge of a file, and nobody at
+ * all rather than a guess: Operations then name one, as before.
+ */
+async function firstInCharge(client, request) {
+  const inCharge = require("../../operations/operations_file/operations_file.in_charge");
+  const officer = await costingRequests().officerFor(client, request.quote_request_id);
+  const costing = officer ? null : await costings().preparerForRequest(client, request.quote_request_id);
+  const userId = officer || (costing && costing !== request.owner_user_id ? costing : null);
+  if (!userId || !(await inCharge.canBe(client, userId))) return null;
+  await inCharge.assertCanBe(client, userId);
+  return userId;
 }
 
 /**
@@ -314,6 +346,7 @@ async function win(client, { id, via = "MANUAL", quotationId = null, entityId = 
     } else if (!fileEntity) {
       dossierError = new AppError("ENTITY_REQUIRED", "Say which corporate entity the file belongs to.", 422);
     } else {
+      const inChargeId = await quietly(client, "win_in_charge", "nobody was put in charge of the file", () => firstInCharge(client, request));
       const opened = await step(client, "win_open_file", () =>
         dossierSvc.openForWin(client, {
           data: {
@@ -322,11 +355,14 @@ async function win(client, { id, via = "MANUAL", quotationId = null, entityId = 
             service_type_id: request.service_type_id || null,
             title: fileTitle(request, lead && lead.company_name),
             owner_sales_id: request.owner_user_id || null,
+            ...(inChargeId ? { owner_ops_id: inChargeId } : {}),
             ...routeOf(request),
             // ENG-04: the file fields Sales filled in when costing was
             // requested open the file with them, so nothing is typed twice.
             ...(hasDetails(request.file_details) ? { details: request.file_details } : {}),
           },
+          // What the request says for a question only some forms ask.
+          ifAsked: request.warehouse_location ? { warehouse_location: request.warehouse_location } : {},
           // E2E-46: the boxes the client asked for are the boxes on the file.
           containers: request.containers,
           actor,
@@ -446,4 +482,4 @@ async function openFile(client, { id, entityId = null, actor = {} }) {
   return out;
 }
 
-module.exports = { win, openFile, routeOf, fileTitle, fileIncoterm, alignPlaces, draftSentence };
+module.exports = { win, openFile, routeOf, commodityOf, fileTitle, fileIncoterm, alignPlaces, draftSentence };

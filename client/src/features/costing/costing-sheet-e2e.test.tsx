@@ -6,7 +6,7 @@
  *         arrives as text and was sent on as text.
  * E2E-02  no validator and no Validate step: Submit for Approval puts the
  *         costing into the approval chain, the sheet says whom it waits on and
- *         links to Approvals, and Send to Sales / Create Quotation wait for
+ *         links to Approvals, and Create Quotation waits for
  *         the approval.
  * E2E-07  the supplier's VAT on a disbursement is said in words, the Suggest
  *         dialog says what the lines will carry, and "(PT)" is gone.

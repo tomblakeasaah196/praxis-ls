@@ -859,7 +859,6 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/costing-requests/:id/cancel` | — |
 | GET | `/api/tenant/costing-requests/:id/documents/:docId/download` | — |
 | GET | `/api/tenant/costing-requests/:id/documents/:docId/preview` | — |
-| POST | `/api/tenant/costing-requests/:id/priced` | — |
 | POST | `/api/tenant/costing-requests/:id/remind` | — |
 | POST | `/api/tenant/costing-requests/:id/start` | — |
 | GET | `/api/tenant/costing-requests/file-form` | — |

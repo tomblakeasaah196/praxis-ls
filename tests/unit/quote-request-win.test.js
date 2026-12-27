@@ -43,6 +43,9 @@ const dossierSvc = require("../../src/modules/operations/operations_file/operati
 const leads = require("../../src/modules/sales/lead/lead.service");
 const { notify } = require("../../src/modules/notification/notification.service");
 const { AppError } = require("../../src/utils/errors");
+const costingAsks = require("../../src/modules/costing/costing_request/costing_request.service");
+const costingSheets = require("../../src/modules/costing/costing/costing.service");
+const inCharge = require("../../src/modules/operations/operations_file/operations_file.in_charge");
 const lifecycle = require("../../src/modules/master/party-lifecycle.service");
 const { emitEvent } = require("../../src/shared/events/emit");
 const { win, openFile, routeOf, draftSentence } = require("../../src/modules/sales/quote_request/quote_request.win");
@@ -189,6 +192,45 @@ describe("the win", () => {
       confirmCommitted: true,
     });
     expect(verbs(c).lastIndexOf("COMMIT")).toBeGreaterThan(verbs(c).lastIndexOf("RELEASE"));
+  });
+
+  test("OPS-4: the place of collection, the commodity and the warehouse go on the file", async () => {
+    stored = openRequest({ incoterm: "EXW", collection_location: "Factory gate, Antalya", delivery_location: "Bonanjo, Douala", warehouse_location: "Shed 4", cargo_description: "Ceramic tiles\nOn pallets" });
+    await win(makeClient({ request: stored }), { id: QR, actor: {} });
+    const [, asked] = dossierSvc.openForWin.mock.calls[0];
+    expect(asked.data).toMatchObject({ incoterm: "EXW", place_receipt: "Factory gate, Antalya", place_delivery: "Bonanjo, Douala", commodity: "Ceramic tiles", commodity_desc: "Ceramic tiles\nOn pallets" });
+    expect(asked.ifAsked).toEqual({ warehouse_location: "Shed 4" });
+  });
+
+  describe("OPS-5: the file starts with the operations person who did the costing", () => {
+    const opened = async ({ officer = null, preparer = null, able = true } = {}) => {
+      jest.spyOn(costingAsks, "officerFor").mockResolvedValue(officer);
+      jest.spyOn(costingSheets, "preparerForRequest").mockResolvedValue(preparer);
+      jest.spyOn(inCharge, "canBe").mockResolvedValue(able);
+      jest.spyOn(inCharge, "assertCanBe").mockResolvedValue(undefined);
+      await win(makeClient({ request: openRequest() }), { id: QR, actor: {} });
+      return dossierSvc.openForWin.mock.calls[0][1].data.owner_ops_id;
+    };
+    afterEach(() => jest.restoreAllMocks());
+
+    test("the officer who had it to price, else whoever prepared the costing", async () => {
+      await expect(opened({ officer: "ops1", preparer: "ops2" })).resolves.toBe("ops1");
+      dossierSvc.openForWin.mockClear();
+      await expect(opened({ preparer: "ops2" })).resolves.toBe("ops2");
+    });
+
+    test("nobody, rather than the salesperson, somebody who cannot hold a file, or a guess", async () => {
+      for (const x of [{ preparer: "U1" }, { officer: "gone", able: false }, {}]) {
+        dossierSvc.openForWin.mockClear();
+        await expect(opened(x)).resolves.toBeUndefined();
+      }
+    });
+
+    test("a failure to find them opens the file all the same", async () => {
+      jest.spyOn(costingAsks, "officerFor").mockRejectedValue(new Error("no such table"));
+      const out = await win(makeClient({ request: openRequest() }), { id: QR, actor: {} });
+      expect(out.dossier_id).toBe(FILE);
+    });
   });
 
   test("E2E-46: the boxes, packages and volume the client gave go on the file with everything else", async () => {

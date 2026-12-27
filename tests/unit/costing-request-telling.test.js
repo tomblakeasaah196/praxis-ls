@@ -10,7 +10,7 @@
  */
 
 const mockRepo = {
-  requestFor: jest.fn(), liveForRequest: jest.fn(), insert: jest.fn(), update: jest.fn(), lock: jest.fn(), get: jest.fn(),
+  requestFor: jest.fn(), liveForRequest: jest.fn(), forCosting: jest.fn(), insert: jest.fn(), update: jest.fn(), lock: jest.fn(), get: jest.fn(),
   setFileDetails: jest.fn(), costingLineCount: jest.fn(async () => 3), costingStatus: jest.fn(async () => "APPROVED_LOCKED"),
   insertNotices: jest.fn(), markNotice: jest.fn(), noticesFor: jest.fn(async () => []), lastReminder: jest.fn(async () => null),
   documentsOf: jest.fn(async () => []), hasDocument: jest.fn(async () => false),
@@ -209,6 +209,49 @@ describe("when the costing comes back", () => {
   });
 });
 
+describe("when the costing is approved (COST-5)", () => {
+  const live = {
+    costing_request_id: CR, status: "IN_PROGRESS", costing_id: "c1", quote_request_id: REQUEST.quote_request_id, due_at: "2027-01-05T16:00:00Z",
+    requested_by: "sales", assigned_to: "ops1", watcher_ids: [], note: null,
+  };
+  const approved = (row, actor = "ceo") => {
+    mockRepo.forCosting.mockResolvedValue(row);
+    mockRepo.lock.mockResolvedValue(row);
+    return service.costingApproved(client, { costingId: "c1", actor: { user_id: actor } });
+  };
+
+  it("Sales have it at once: the request is priced, by the officer who had it, and everyone is told", async () => {
+    await approved(live);
+    expect(mockRepo.update).toHaveBeenCalledWith(client, CR, expect.objectContaining({ status: "PRICED", priced_by: "ops1" }));
+    expect(told()).toEqual(["sales", "owner", "ops1"]);
+    expect(messageTo("sales").body).toContain("Create the quotation from the request.");
+  });
+
+  it("approved again after it was reopened, they are told it changed, by a bell of its own", async () => {
+    await approved({ ...live, status: "PRICED", priced_at: "2027-01-03T10:00:00Z" });
+    expect(told()).toEqual(["sales", "owner", "ops1"]);
+    expect(messageTo("sales").body).toContain("The costing changed and was approved again. Check the quotation made from it.");
+    expect(messageTo("sales").body).not.toContain("Create the quotation");
+    expect(mockNotify.mock.calls[0][1].dedupeKey).toContain("row-sales");
+    expect(mockNotify.mock.calls[0][1].about.variant).toBe("again");
+  });
+
+  it("with no salesperson left on the request, everyone who works on Sales requests is told", async () => {
+    mockRepo.requestFor.mockResolvedValue({ ...REQUEST, owner_user_id: null });
+    await approved({ ...live, requested_by: "ops2" });
+    expect(told()).toEqual(["ops2", "sales", "owner", "both", "ops1"]);
+  });
+
+  it("concerns nobody in Sales when no request asked for it, when it was withdrawn, or once the request is settled", async () => {
+    await expect(approved(null)).resolves.toBeNull();
+    await expect(approved({ ...live, status: "CANCELLED" })).resolves.toBeNull();
+    mockRepo.requestFor.mockResolvedValue({ ...REQUEST, stage: "WON" });
+    await expect(approved({ ...live, status: "PRICED" })).resolves.toBeNull();
+    expect(mockNotify).not.toHaveBeenCalled();
+    expect(mockRepo.update).not.toHaveBeenCalled();
+  });
+});
+
 describe("the email somebody may ask for on top", () => {
   const { compose } = require("../../src/shared/notifications/mail/compose");
   const mail = (user, lang = "en") => {
@@ -236,7 +279,7 @@ describe("the email somebody may ask for on top", () => {
     await service.markPriced(client, { id: CR, actor: { user_id: "ops2" } });
     expect(mail("sales").action.label).toBe("Create the Quotation");
     expect(mail("ops1").action.label).toBe("Open the Request");
-    expect(mail("ops1").lead[0]).toBe("Ama priced it. Sales can now send the quotation.");
+    expect(mail("ops1").lead[0]).toBe("Ama approved it. Sales can now send the quotation.");
   });
 
   it("a reminder names who is waiting", async () => {
@@ -276,6 +319,19 @@ describe("Remind", () => {
     mockRepo.lock.mockResolvedValue({ ...row, assigned_to: null });
     await remind();
     expect(told()).toEqual(["ops1", "ops2"]);
+  });
+
+  it("says who was reminded, and tells whoever pressed that they are one of them (REQ-2)", async () => {
+    mockRepo.lock.mockResolvedValue({ ...row, assigned_to: null });
+    await expect(remind("ops1")).resolves.toMatchObject({ reminded_names: ["Name of ops2"], you: true });
+    expect(told()).toEqual(["ops2"]);
+    await expect(remind("sales")).resolves.toMatchObject({ reminded_names: ["Name of ops1", "Name of ops2"], you: false });
+  });
+
+  it("a reminder that could only go to yourself says so, held by you or by a team of one (REQ-2)", async () => {
+    mockTeam.mockReturnValue(["sales"]);
+    mockRepo.lock.mockResolvedValue({ ...row, assigned_to: null });
+    await expect(remind()).rejects.toMatchObject({ code: "NOBODY_TO_REMIND", message: expect.stringContaining("You are the one pricing") });
   });
 
   it("waits four hours between two, and says when the next one can go", async () => {

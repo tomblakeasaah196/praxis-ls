@@ -495,13 +495,17 @@ async function roleNames(client, roleIds) {
   return new Map(rows.map((r) => [String(r.role_id), r.name]));
 }
 
+/** The person behind `preparedBy`, as their login. */
+const preparerOf = (client, costingId) =>
+  require("../../notification/notification.repo").requesterFor(client, "costing:" + costingId);
+
 /**
  * Who prepared a costing nobody has sealed yet: whoever submitted it, else the
  * first person on its record. Once it is submitted its own seal says so, and
  * the sheet reads that first.
  */
 async function preparedBy(client, costingId) {
-  const userId = await require("../../notification/notification.repo").requesterFor(client, "costing:" + costingId);
+  const userId = await preparerOf(client, costingId);
   if (!userId) return null;
   const id = await identityPrefix(client);
   const { rows } = await client.query(
@@ -659,13 +663,11 @@ async function requestForCosting(client, quoteRequestId) {
 
 /** The costing request a sheet answers (ENG-04), newest first, or null. */
 async function costingRequestFor(client, costingId) {
-  const id = await identityPrefix(client);
   const { rows } = await client.query(
     `SELECT cr.costing_request_id, cr.status, cr.due_at, cr.requested_by, cr.assigned_to, cr.priced_at, cr.cancelled_at,
-            u.full_name AS priced_by_name, q.stage AS request_stage
+            q.stage AS request_stage
        FROM costing_request cr
        JOIN quote_request q ON q.quote_request_id = cr.quote_request_id
-       LEFT JOIN ${id}app_user u ON u.user_id = cr.priced_by
       WHERE cr.costing_id = $1 ORDER BY cr.created_at DESC LIMIT 1`,
     [costingId],
   );
@@ -845,7 +847,7 @@ module.exports = {
   // Shared with MOD-76 Budget Reconciliation so the budget and the actual are
   // computed off one definition each (see claimsLateral's header).
   LINE_AMOUNTS, currencyJoin, claimsLateral, CLAIM_SQL, PAID_RATIO_SQL,
-  liveForDossier, otherLive, gateForDossier, pendingApproval, approvalTrail, roleNames, preparedBy, requestForCosting, liveForRequest, costingRequestFor, usersInRole, validatorCandidates, isValidatorCandidate, isSuperAdmin,
+  liveForDossier, otherLive, gateForDossier, pendingApproval, approvalTrail, roleNames, preparedBy, preparerOf, requestForCosting, liveForRequest, costingRequestFor, usersInRole, validatorCandidates, isValidatorCandidate, isSuperAdmin,
   nudgesToday, insertNudge,
   insertSnapshot, latestSnapshot, snapshotCount,
   dossierForCosting, tieredItems, containerTypesOnFile, containerTypesOnRequest, ratesForItems,

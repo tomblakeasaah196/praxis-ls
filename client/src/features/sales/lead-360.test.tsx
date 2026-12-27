@@ -553,8 +553,10 @@ describe("the record's header", () => {
       remind: { last_at: null, last_by: null, from: null },
       ...over,
     });
+    let reminder: Record<string, unknown> = {};
+    beforeEach(() => (reminder = { reminded: 1, reminded_names: ["Ben"], you: false }));
     const show = (item: Record<string, unknown>) => {
-      routes.current = { "/leads/l1/360": { ...DOSSIER, activity: [item] }, "/costing-requests/for-lead/l1": [] };
+      routes.current = { "/leads/l1/360": { ...DOSSIER, activity: [item] }, "/costing-requests/for-lead/l1": [], "/costing-requests/cr1/remind": reminder };
       renderScreen(<LeadRecordView leadId="l1" />);
     };
 
@@ -563,7 +565,21 @@ describe("the record's header", () => {
       expect(await screen.findByText(/^Asked by Ama · Told Ben, Carla, Didi and 2 more on 10 Dec 2026, \d\d:\d\d · SQ-2026-0042$/)).toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "Remind" }));
       await waitFor(() => expect(writes("/costing-requests/cr1/remind")).toHaveLength(1));
-      expect(await screen.findByText("Reminder sent")).toBeInTheDocument();
+      expect(await screen.findByText("Reminder sent to Ben.")).toBeInTheDocument();
+    });
+
+    it("whoever presses and may price it too hears that they get none of their own (REQ-2)", async () => {
+      reminder = { reminded: 1, reminded_names: ["Ben"], you: true };
+      show(line());
+      fireEvent.click(await screen.findByRole("button", { name: "Remind" }));
+      expect(await screen.findByText(/Reminder sent to Ben\. You can price it too/)).toBeInTheDocument();
+    });
+
+    it("a reminder that reached nobody is not announced as sent", async () => {
+      reminder = { reminded: 0, reminded_names: [], you: false };
+      show(line());
+      fireEvent.click(await screen.findByRole("button", { name: "Remind" }));
+      expect(await screen.findByText(/The reminder reached nobody/)).toBeInTheDocument();
     });
 
     it("says when it was last used and from when it works again", async () => {

@@ -9689,12 +9689,6 @@
       "validated": false,
       "tier": "gated"
     },
-    "POST /api/tenant/costing-requests/:id/priced": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
     "POST /api/tenant/costing-requests/:id/remind": {
       "auth": true,
       "rbac": true,

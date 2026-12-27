@@ -49,6 +49,9 @@ jest.mock("../../src/services/signatures/presets", () => ({
 }));
 
 const executor = require("../../src/services/workflow/executor");
+const { runAfterCommit } = require("../../src/shared/db/tx");
+const AFTER = Symbol.for("praxis.tx.after");
+const asks = require("../../src/modules/costing/costing_request/costing_request.service");
 const onApproved = require("../../src/services/workflow/on-approved");
 const signingProof = require("../../src/modules/vault/document_signature/signing-proof.service");
 const templateSvc = require("../../src/modules/documents/template/template.service");
@@ -152,6 +155,18 @@ describe("E2E-02: Submit puts the costing straight into its approval chain", () 
     const c = stubClient({ status: "SUBMITTED_FOR_APPROVAL" });
     await service.setStatus(c, { id: ID, to: "APPROVE", actor: ACTOR, proof: { otp_code: "123456" } });
     expect(signingProof.settle).toHaveBeenCalledTimes(1);
+  });
+
+  test("the approval is what sends the costing to Sales; nothing else does (COST-5)", async () => {
+    const sent = jest.spyOn(asks, "costingApproved").mockResolvedValue(null);
+    await service.setStatus(stubClient(), { id: ID, to: "SUBMIT_APPROVAL", actor: ACTOR });
+    expect(sent).not.toHaveBeenCalled();
+    const c = stubClient({ status: "SUBMITTED_FOR_APPROVAL" });
+    await service.setStatus(c, { id: ID, to: "APPROVE", actor: ACTOR, viaChain: true });
+    expect(sent).not.toHaveBeenCalled(); // the stub answers a savepoint, so a transaction is open
+    await runAfterCommit({ query: () => Promise.reject(new Error("25P01")), [AFTER]: c[AFTER] });
+    expect(sent).toHaveBeenCalledWith(c, { costingId: ID, actor: ACTOR });
+    sent.mockRestore();
   });
 });
 

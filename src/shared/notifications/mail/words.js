@@ -438,11 +438,16 @@ const WORDS = {
   },
   "costing_request.priced": {
     head: [["The costing for {client} is ready", "Le chiffrage pour {client} est prêt"], ["A costing is ready", "Un chiffrage est prêt"]],
-    lead: [["{actor} priced it. You can create the quotation from the request.", "Chiffrage fait par {actor}. Vous pouvez créer le devis depuis la demande."], ["You can create the quotation from the request.", "Vous pouvez créer le devis depuis la demande."]],
+    lead: [["{actor} approved it. You can create the quotation from the request.", "Chiffrage approuvé par {actor}. Vous pouvez créer le devis depuis la demande."], ["You can create the quotation from the request.", "Vous pouvez créer le devis depuis la demande."]],
     go: ["Create the Quotation", "Créer le devis"],
     variants: {
       told: {
-        lead: [["{actor} priced it. Sales can now send the quotation.", "Chiffrage fait par {actor}. Les ventes peuvent envoyer le devis."], ["Sales can now send the quotation.", "Les ventes peuvent envoyer le devis."]],
+        lead: [["{actor} approved it. Sales can now send the quotation.", "Chiffrage approuvé par {actor}. Les ventes peuvent envoyer le devis."], ["Sales can now send the quotation.", "Les ventes peuvent envoyer le devis."]],
+        go: ["Open the Request", "Ouvrir la demande"],
+      },
+      again: {
+        head: [["The costing for {client} changed", "Le chiffrage pour {client} a changé"], ["A costing changed", "Un chiffrage a changé"]],
+        lead: [["{actor} approved it again. Check the quotation made from it.", "Chiffrage de nouveau approuvé par {actor}. Vérifiez le devis établi à partir de celui-ci."], ["It was approved again. Check the quotation made from it.", "Il a de nouveau été approuvé. Vérifiez le devis établi à partir de celui-ci."]],
         go: ["Open the Request", "Ouvrir la demande"],
       },
     },

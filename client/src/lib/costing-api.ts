@@ -183,8 +183,6 @@ export type Costing = {
     status: "OPEN" | "IN_PROGRESS" | "PRICED" | "CANCELLED";
     due_at: string | null;
     priced_at: string | null;
-    /** Who sent the price to Sales. */
-    priced_by_name?: string | null;
     cancelled_at?: string | null;
     request_stage?: string | null;
   } | null;

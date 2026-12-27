@@ -84,6 +84,15 @@ async function liveForRequest(client, quoteRequestId) {
   return rows[0] || null;
 }
 
+/** The ask a costing answers, the latest when it answered more than one. */
+async function forCosting(client, costingId) {
+  const { rows } = await client.query(
+    "SELECT * FROM costing_request WHERE costing_id = $1 ORDER BY created_at DESC LIMIT 1",
+    [costingId],
+  );
+  return rows[0] || null;
+}
+
 /** Every ask on one company's requests, newest first: the lead's record reads them. */
 async function forLead(client, leadId) {
   const { rows } = await client.query(
@@ -177,7 +186,7 @@ async function costingLineCount(client, costingId) {
   return rows[0] ? rows[0].n : 0;
 }
 
-/** A costing's status, read for the Send to Sales gate. */
+/** A costing's status, read before its price goes to Sales. */
 async function costingStatus(client, costingId) {
   const { rows } = await client.query("SELECT status FROM costing WHERE costing_id = $1", [costingId]);
   return rows[0] ? rows[0].status : null;
@@ -279,7 +288,19 @@ async function setFileDetails(client, quoteRequestId, details) {
   );
 }
 
+/** The officer who had the request's costing to price, on the newest ask not withdrawn. */
+async function officerFor(client, quoteRequestId) {
+  const { rows } = await client.query(
+    `SELECT assigned_to FROM costing_request
+      WHERE quote_request_id = $1 AND status <> 'CANCELLED' AND assigned_to IS NOT NULL
+      ORDER BY created_at DESC LIMIT 1`,
+    [quoteRequestId],
+  );
+  return rows[0] ? rows[0].assigned_to : null;
+}
+
 module.exports = {
-  get, lock, liveForRequest, forLead, insert, update, list, kpis, costingLineCount, costingStatus, requestFor, setFileDetails,
+  officerFor,
+  get, lock, liveForRequest, forCosting, forLead, insert, update, list, kpis, costingLineCount, costingStatus, requestFor, setFileDetails,
   insertNotices, markNotice, noticesFor, lastReminder, documentsOf, hasDocument,
 };
