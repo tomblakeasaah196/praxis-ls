@@ -242,6 +242,21 @@ d("extra charges on a costing and a quotation (15872)", () => {
       expect(await seals(costingId)).toEqual([expect.objectContaining({ replaced: true, by: 2 }), expect.objectContaining({ replaced: false, by: null })]);
     });
 
+    it("goes to Sales once approved, as the costing itself did, and never when it is refused", async () => {
+      const { id, costingId } = await approvedFile();
+      const sent = jest.spyOn(costings, "giveToSales").mockResolvedValue(null);
+      try {
+        await papers.updateCosting(c, id, { reason: "First try" }, actor("maker"));
+        await costings.setStatus(c, { id: costingId, to: "REJECT", actor: actor("checker"), reason: "Wait for the shipping line." });
+        await papers.updateCosting(c, id, { reason: "Second try" }, actor("maker"));
+        expect(sent).not.toHaveBeenCalled();
+        await costings.setStatus(c, { id: costingId, to: "APPROVE", actor: actor("checker") });
+        expect(sent.mock.calls).toEqual([[c, { id: costingId, actor: actor("checker") }]]);
+      } finally {
+        sent.mockRestore();
+      }
+    });
+
     it("changes nothing when it is refused, and can be proposed again", async () => {
       const { id, costingId } = await approvedFile();
       const before = await costings.get(c, costingId);

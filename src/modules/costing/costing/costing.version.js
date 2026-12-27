@@ -165,6 +165,8 @@ async function decide(client, { before, version, to, actor = {}, viaChain = fals
 
   await sheet().afterApproval(client, { before, row, actor });
   await sheet().sealTransition(client, { id, to: "APPROVE", doc: await sheet().sealDoc(client, row), actor, settled });
+  // The price Sales quote from is no longer the one they were given.
+  await sheet().giveToSales(client, { id, actor });
   return row;
 }
 

@@ -778,6 +778,14 @@ async function sealTransition(client, { id, to, doc, actor = {}, settled = null 
 }
 
 /**
+ * Approved, it is with Sales: nobody has to send it (COST-5). After the commit,
+ * because telling people posts chat messages; a failure is logged, never thrown.
+ * For the sheet's first approval, and for each next version (costing.version).
+ */
+const giveToSales = (client, { id, actor = {} }) =>
+  afterCommit(client, () => require("../costing_request/costing_request.service").costingApproved(client, { costingId: id, actor }));
+
+/**
  * What follows an approval, of the sheet or of its next version: it is said, the
  * shipment and the lines are frozen as approved, and a settled reconciliation
  * opens again.
@@ -953,11 +961,7 @@ async function setStatus(client, { id, to, actor = {}, viaChain = false, proof =
    */
   await sealTransition(client, { id, to, doc: await sealDoc(client, row), actor, settled });
   await audit(client, { actorUserId: actor.user_id || null, action: events.statusChange(status), moduleKey: events.MODULE, entityRef: "costing:" + id, before, after: row });
-  // Approved, it is with Sales: nobody has to send it (COST-5). After the commit,
-  // because telling people posts chat messages; a failure is logged, never thrown.
-  if (status === "APPROVED_LOCKED") {
-    await afterCommit(client, () => require("../costing_request/costing_request.service").costingApproved(client, { costingId: id, actor }));
-  }
+  if (status === "APPROVED_LOCKED") await giveToSales(client, { id, actor });
   return row;
 }
 
@@ -1487,7 +1491,7 @@ module.exports = {
   createDraft, createForRequest, attachToFile, preparerForRequest, updateDraft, setStatus, unlockTransition, get, budget, signatories,
   list, listPaged, kpis, suggestLines, priceLine, fxRate, gate, nudge,
   /* The parts of a sheet its next version is written with (costing.version). */
-  lineFields, assertNoClaims, replaceLines, persistTotals, afterApproval, endSigned, rejectionReason, sealTransition, sealDoc,
+  lineFields, assertNoClaims, replaceLines, persistTotals, afterApproval, endSigned, giveToSales, rejectionReason, sealTransition, sealDoc,
   validatorCandidates: (client) => repo.validatorCandidates(client),
   /* Exported for the unit tests: the rate a sheet is stamped with. */
   resolveRate,
