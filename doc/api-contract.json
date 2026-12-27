@@ -2692,6 +2692,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/delivery-notes/file-summary": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/delivery-notes/prefill": {
       "auth": true,
       "rbac": true,

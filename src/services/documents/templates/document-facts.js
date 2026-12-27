@@ -34,6 +34,7 @@ const TYPE_WORDS = {
   SUPPLIER_INVOICE: { en: "Supplier invoice", fr: "Facture fournisseur" },
   PURCHASE_REQUEST: { en: "Purchase request", fr: "Demande d'achat" },
   DELIVERY_NOTE: { en: "Delivery note", fr: "Bon de livraison" },
+  DELIVERY_SUMMARY: { en: "Delivery summary", fr: "Récapitulatif des livraisons" },
   TRANSIT_ORDER: { en: "Transit order", fr: "Ordre de transit" },
   CASH_REQUEST: { en: "Cash request", fr: "Demande de décaissement" },
   CASH_PAYMENT_RECEIPT: { en: "Cash payment receipt", fr: "Reçu de décaissement" },
@@ -165,6 +166,9 @@ function facts(docType, d = {}, extras = {}) {
     case "DELIVERY_NOTE":
       out = [fact("consignee", party), fact("file", d.dossier_ref), fact("delivery", d.delivery_date || d.date, "date"),
         fact("received_by", d.received_by_name)];
+      break;
+    case "DELIVERY_SUMMARY":
+      out = [fact("client", party), fact("file", d.number), fact("delivered", `${d.delivered} / ${d.total}`), fact("last_delivery", d.last_on, "date")];
       break;
     case "TRANSIT_ORDER":
       out = [fact("client", d.client || party), fact("file", d.dossier_ref), fact("direction", d.direction, "enum"),

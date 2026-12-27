@@ -127,8 +127,11 @@ export function DocGroup<T>({
   empty,
   render,
   keyOf,
+  lead,
 }: {
   title: string;
+  /** Stands over the rows and holds some of them itself: the list below is then the rest. */
+  lead?: React.ReactNode;
   /** How many there are in all, when the list below may be only the latest. */
   count?: number;
   /** What starts a new one. */
@@ -148,16 +151,17 @@ export function DocGroup<T>({
         </h2>
         {action}
       </div>
+      {lead}
       {rows.length ? (
         <ul className="space-y-1.5">
           {rows.map((r) => (
             <li key={keyOf(r)}>{render(r)}</li>
           ))}
         </ul>
-      ) : (
+      ) : lead ? null : (
         <p className="text-sm text-muted-foreground">{empty}</p>
       )}
-      {total > rows.length && rows.length > 0 && (
+      {!lead && total > rows.length && rows.length > 0 && (
         <p className="micro mt-1.5">{tv("The {{n}} latest are shown.", { n: rows.length })}</p>
       )}
     </section>

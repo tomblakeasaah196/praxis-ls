@@ -608,6 +608,21 @@ export type DeliveryProgress = {
   }[];
 };
 
+/** The file's signed notes in one list, once no container is left (DEL-10). */
+export type FileDeliverySummary = {
+  total: number;
+  delivered: number;
+  notes: {
+    delivery_note_id: string;
+    number: string | null;
+    received_at: string | null;
+    received_by_name: string | null;
+    reservations: string | null;
+    containers: { container_no: string | null; seal_no: string | null; container_type: string | null; qty: number; redelivery_reason: string | null }[];
+    lines: { label: string; qty: number }[];
+  }[];
+};
+
 export type DeliveryNote = PaperTrail & {
   delivery_note_id: string;
   ref?: string | null;
@@ -695,6 +710,9 @@ export const availableContainers = (dossierId: string, excludeNoteId?: string) =
     })}`,
   );
 /** How much of a file has been delivered. Derived from the notes on it. */
+/** Null while a container is left. */
+export const deliverySummary = (dossierId: string) =>
+  tenant<FileDeliverySummary | null>(`/delivery-notes/file-summary?${new URLSearchParams({ dossier_id: dossierId })}`);
 export const deliveryProgress = (dossierId: string) =>
   tenant<DeliveryProgress>(
     `/delivery-notes/progress?${new URLSearchParams({ dossier_id: dossierId })}`,

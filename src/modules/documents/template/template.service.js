@@ -688,6 +688,15 @@ async function records(client, docType) {
       );
       return rows;
     }
+    if (docType === "DELIVERY_SUMMARY") {
+      // The files whose every container is signed for: the only ones that have one.
+      const { rows } = await client.query(
+        "SELECT dn.dossier_id AS id, d.ref AS label FROM delivery_note dn JOIN dossier_visible d ON d.dossier_id = dn.dossier_id " +
+          "GROUP BY dn.dossier_id, d.ref HAVING bool_and(dn.status IN ('DELIVERED', 'CANCELLED')) AND bool_or(dn.status = 'DELIVERED') " +
+          "ORDER BY max(dn.received_at) DESC NULLS LAST LIMIT 25",
+      );
+      return rows;
+    }
     if (docType === "PAYSLIP") {
       const { rows } = await client.query(
         "SELECT i.payroll_run_item_id AS id, COALESCE(e.full_name, LEFT(i.payroll_run_item_id::text, 8)) || ' · ' || r.period_code AS label " +
@@ -1799,6 +1808,8 @@ async function loadRecord(client, docType, recordId, opts = {}) {
   // A file's two papers: their facts, and what a signature covers, live beside
   // their modules.
   if (docType === "DELIVERY_NOTE") return require("../../operations/delivery_note/delivery_note.document").data(client, recordId);
+  // One file's signed notes in one list: its record is the file (DEL-10).
+  if (docType === "DELIVERY_SUMMARY") return require("../../operations/delivery_note/delivery_summary.document").data(client, recordId);
   if (docType === "TRANSIT_ORDER") return require("../../operations/transit_order/transit_order.document").data(client, recordId);
   if (docType === "EXTRA_CHARGES") return require("../../commercial/extra_charge_simulation/extra_charge_simulation.document").ofFile(client, recordId);
   if (docType === "EXTRA_CHARGE_SIMULATION") return require("../../commercial/extra_charge_simulation/extra_charge_simulation.document").ofSimulation(client, recordId);
@@ -1957,6 +1968,7 @@ const RECIPIENT_SQL = {
   // Consignee/carrier aren't emailable masters, so resolve to the dossier's
   // client (the served party); the Send prompt stays editable for a different one.
   DELIVERY_NOTE: "SELECT cm.email FROM delivery_note dn JOIN dossier d ON d.dossier_id = dn.dossier_id JOIN client_master cm ON cm.client_id = d.client_id WHERE dn.delivery_note_id = $1",
+  DELIVERY_SUMMARY: "SELECT cm.email FROM dossier d JOIN client_master cm ON cm.client_id = d.client_id WHERE d.dossier_id = $1",
   TRANSIT_ORDER: "SELECT cm.email FROM transit_order t JOIN dossier d ON d.dossier_id = t.dossier_id JOIN client_master cm ON cm.client_id = d.client_id WHERE t.transit_order_id = $1",
 };
 

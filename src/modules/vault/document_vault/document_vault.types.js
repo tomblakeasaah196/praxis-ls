@@ -73,6 +73,7 @@ const DOC_TYPES = {
   EXTRA_CHARGES:           { label: "Extra charges estimate",  module: "commercial/extra_charge_simulation", moduleKey: "MOD-29" },
   EXTRA_CHARGE_SIMULATION: { label: "Extra-charge simulation", module: "commercial/extra_charge_simulation", moduleKey: "MOD-28" },
   DELIVERY_NOTE:         { label: "Delivery note",            module: "operations/delivery_note",      moduleKey: "MOD-32" },
+  DELIVERY_SUMMARY:      { label: "Delivery summary",         module: "operations/delivery_note",      moduleKey: "MOD-32" },
   TRANSIT_ORDER:         { label: "Transit order",            module: "operations/transit_order",      moduleKey: "MOD-30" },
   CASH_REQUEST:          { label: "Cash request",             module: "costing/cash_request",          moduleKey: "MOD-49" },
   /*

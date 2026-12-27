@@ -20,7 +20,7 @@ const DASHES = /\u2014|\u2013|--/;
 const RECORD_TYPES = Object.values(registry.TEMPLATES).filter((t) => !t.report).map((t) => t.docType);
 /** The types the View page offers Send on (client/src/components/document-view.tsx). */
 const EMAILED = ["EXTRA_CHARGES", "EXTRA_CHARGE_SIMULATION", "FINAL_INVOICE", "PROFORMA_ADVANCE", "QUOTATION", "CREDIT_NOTE", "PAYMENT_RECEIPT",
-  "PURCHASE_ORDER", "DELIVERY_NOTE", "TRANSIT_ORDER", "PAYSLIP", "DUNNING_LETTER"];
+  "PURCHASE_ORDER", "DELIVERY_NOTE", "DELIVERY_SUMMARY", "TRANSIT_ORDER", "PAYSLIP", "DUNNING_LETTER"];
 
 /** A contract as the contract engine hands it to the template. */
 const CONTRACT = {

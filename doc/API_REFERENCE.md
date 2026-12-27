@@ -965,6 +965,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/delivery-notes/:id/unlock` | — |
 | POST | `/api/tenant/delivery-notes/:id/withdraw-approval` | — |
 | GET | `/api/tenant/delivery-notes/available-containers` | — |
+| GET | `/api/tenant/delivery-notes/file-summary` | — |
 | GET | `/api/tenant/delivery-notes/prefill` | — |
 | GET | `/api/tenant/delivery-notes/progress` | — |
 | GET | `/api/tenant/delivery-notes/summary` | — |

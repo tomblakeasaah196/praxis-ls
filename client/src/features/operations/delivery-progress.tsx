@@ -16,6 +16,7 @@
  * operator raising a note can see what is left, the 360 so the person looking
  * at one note can see the file it belongs to.
  */
+import { DocButton } from "@/components/doc-button";
 import { MeterGroup } from "@/components/ui/meter";
 import { Panel } from "@/components/ui/panel";
 import { Pill, type Tone } from "@/components/ui/pill";
@@ -49,7 +50,10 @@ const counted = (state: string, n: number) => `${boxWord(state)}: ${num(n)}`;
 export function DeliveryProgressPanel({
   progress: data,
   highlightNoteRef,
+  fileId,
 }: {
+  /** Its file, where the Delivery Summary may be opened once nothing is left (DEL-10). */
+  fileId?: string | null;
   progress: api.DeliveryProgress | null;
   /** The note being looked at, marked in the box list so "which of these did
    *  THIS note carry" is answered without cross-referencing two lists. */
@@ -64,7 +68,10 @@ export function DeliveryProgressPanel({
       about={tr("All the containers of this file, across its delivery notes. A cancelled note is not counted.")}
       action={
         complete ? (
-          <Pill tone="ok">{tr("Fully Delivered")}</Pill>
+          <span className="flex flex-wrap items-center gap-2">
+            <Pill tone="ok">{tr("Fully Delivered")}</Pill>
+            {fileId ? <DocButton docType="DELIVERY_SUMMARY" id={fileId} label={tr("View Delivery Summary")} /> : null}
+          </span>
         ) : (
           <Pill tone="warn">{tv("Containers Left: {{n}}", { n: num(containersLeft(data)) })}</Pill>
         )

@@ -27,6 +27,7 @@ const orgChartDocument = require("./org-chart-document");
 const quotationDocument = require("./quotation-document");
 const transitOrderDocument = require("./transit-order-document");
 const deliveryNoteDocument = require("./delivery-note-document");
+const deliverySummaryDocument = require("./delivery-summary-document");
 const payslipDocument = require("./payslip");
 const extraCharges = require("./extra-charges");
 const salaryAdvanceAgreement = require("./salary-advance-agreement");
@@ -126,6 +127,28 @@ const TEMPLATES = {
     },
     build: (data, cfg, entity, verify) => deliveryNoteDocument.build(data, cfg, entity, verify),
     sampleData: deliveryNoteDocument.sampleData,
+  },
+
+  /* The file's signed notes in one list, once every container is signed for (delivery-summary-document.js). */
+  DELIVERY_SUMMARY: {
+    docType: "DELIVERY_SUMMARY", title: { fr: "Récapitulatif des livraisons", en: "Delivery summary" }, module: "operations/delivery_note",
+    fields: ["containers and seals", "delivery notes", "received by", "reservations"],
+    email: {
+      subject: { fr: "Récapitulatif des livraisons, dossier {number}", en: "Delivery summary, file {number}" },
+      body: {
+        fr: "Madame, Monsieur,\n\n"
+          + "Tous les conteneurs du dossier {number} vous ont été livrés. Veuillez trouver ci-joint leur récapitulatif : "
+          + "pour chaque conteneur, le bon de livraison, la date de réception et le nom de la personne qui l'a signé.\n\n"
+          + "Aucune signature ne vous est demandée.\n\n"
+          + "Cordialement,\n{entity_name}",
+        en: "Dear Sir or Madam,\n\n"
+          + "All the containers of file {number} have been delivered to you. Please find attached their summary: "
+          + "for each container, its delivery note, the day it was received and who signed for it.\n\n"
+          + "Nothing needs to be signed.\n\n"
+          + "Kind regards,\n{entity_name}",
+      },
+    },
+    build: deliverySummaryDocument.build, sampleData: deliverySummaryDocument.sampleData,
   },
 
   TRANSIT_ORDER: {

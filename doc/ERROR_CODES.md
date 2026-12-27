@@ -256,6 +256,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CONFIRM_RETURN_FIRST` | 422 | — |
 | `CONFLICT` | 409 | — |
 | `CONTAINERS_DISABLED` | — | — |
+| `CONTAINERS_LEFT` | 409 | — |
 | `CONTAINER_ON_NOTE` | 409 | — |
 | `CONTAINER_TYPE_UNKNOWN` | 422 | — |
 | `CONTRACT_INCOMPLETE` | 422 | — |
@@ -668,6 +669,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_CLIENT` | — | — |
 | `NO_COA` | 422 | — |
 | `NO_COMPANY` | — | — |
+| `NO_CONTAINERS_ON_FILE` | — | — |
 | `NO_CONTENT_HASH` | 422 | — |
 | `NO_CONTROL_ACCOUNT` | 500 | — |
 | `NO_COSTING` | 422 | — |

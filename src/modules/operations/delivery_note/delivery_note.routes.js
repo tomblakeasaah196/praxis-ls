@@ -34,6 +34,8 @@ router.get("/summary", requirePermission(MODULE, "view"), controller.summary);
 router.get("/available-containers", requirePermission(MODULE, "view"), controller.availableContainers);
 // How much of a file has been delivered. Static, before `/:id`.
 router.get("/progress", requirePermission(MODULE, "view"), controller.progress);
+// The file's signed notes in one list, once no container is left (DEL-10).
+router.get("/file-summary", requirePermission(MODULE, "view"), controller.fileSummary);
 // A create body prefilled from the file. `create`, not `view`: it is the first
 // step of raising a note, and a read-only grant has no use for a draft it could
 // not submit.

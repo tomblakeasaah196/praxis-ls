@@ -1,6 +1,7 @@
 "use strict";
 const service = require("./delivery_note.service");
 const sending = require("./delivery_note.send");
+const deliverySummary = require("./delivery_summary.document");
 const { sendContext } = require("../_shared/paper-request");
 const { paperHistory } = require("../_shared/paper-history");
 const { pendingApprovalFor } = require("../../workflow/pending-approval");
@@ -57,6 +58,13 @@ module.exports = {
     const dossierId = String(req.query.dossier_id || "");
     if (!dossierId) throw new AppError("VALIDATION_ERROR", "dossier_id is required", 422, { dossier_id: ["required"] });
     res.json({ data: await req.tenantDb((c) => service.progress(c, { dossierId })) });
+  }),
+
+  /** The file's Delivery Summary, or null while a container is left (DEL-10). */
+  fileSummary: asyncHandler(async (req, res) => {
+    const dossierId = String(req.query.dossier_id || "");
+    if (!dossierId) throw new AppError("VALIDATION_ERROR", "dossier_id is required", 422, { dossier_id: ["required"] });
+    res.json({ data: await req.tenantDb((c) => deliverySummary.forFile(c, dossierId)) });
   }),
 
   get: asyncHandler(async (req, res) => {

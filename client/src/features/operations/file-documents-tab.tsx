@@ -15,15 +15,17 @@ import { docTypeLabel } from "@/features/vault/signature-vocab";
 import { dateFmt, money } from "@/lib/format";
 import { localName, tr, tv } from "@/lib/i18n";
 import type * as api from "@/lib/operations-api";
-import { useCan } from "@/lib/route-access";
+import { useCan, useHoldsModule } from "@/lib/route-access";
 import { DELIVERY_NOTES_PATH } from "./delivery-note-360";
 import { DeliveryForm } from "./delivery-note-form";
+import { DeliverySummaryCard } from "./delivery-summary";
 import { DocGroup, DocRow } from "./components";
 import { PaperPills } from "./paper-approval";
 import { directionLabel, paperTitle } from "./paper-words";
 import { tone } from "./shared";
 import { TRANSIT_ORDERS_PATH } from "./transit-order-360";
 import { TransitForm } from "./transit-order-form";
+import { useDeliverySummary } from "./use-delivery-progress";
 import { useFileMoneyAccess } from "./use-file-money-access";
 
 const LINK = "num text-sm font-medium text-primary-ink underline underline-offset-2";
@@ -38,6 +40,7 @@ export function FileDocumentsTab({ d, onChanged }: { d: api.DossierOverview; onC
   const held = useFileMoneyAccess();
   const canOrder = useCan("MOD-30");
   const canDeliver = useCan("MOD-32");
+  const holds = useHoldsModule();
   const [preview, setPreview] = React.useState<VaultPreviewDocument | null>(null);
   const [starting, setStarting] = React.useState<"order" | "note" | null>(null);
   const fileId = d.dossier.dossier_id;
@@ -45,6 +48,9 @@ export function FileDocumentsTab({ d, onChanged }: { d: api.DossierOverview; onC
   const live = d.dossier.status === "OPEN" || d.dossier.status === "IN_PROGRESS";
   // A file has one transit order; a cancelled one no longer counts.
   const ordered = (docs?.transit || []).some((r) => r.status !== "CANCELLED");
+
+  // Every container signed for: the signed notes fold inside one summary (DEL-10).
+  const summary = useDeliverySummary(d.documents.delivery_notes && holds("MOD-32") ? fileId : "").data;
 
   const see = (doc: { doc_id: string; original_name?: string | null }, title: string) => (
     <Button
@@ -105,7 +111,8 @@ export function FileDocumentsTab({ d, onChanged }: { d: api.DossierOverview; onC
             </Button>
           ) : null
         }
-        rows={docs?.delivery || []}
+        lead={summary && <DeliverySummaryCard fileId={fileId} summary={summary} />}
+        rows={(docs?.delivery || []).filter((r) => !summary || r.status !== "DELIVERED")}
         empty={tr("No delivery note on this file yet.")}
         keyOf={(r) => r.delivery_note_id}
         render={(r) => {

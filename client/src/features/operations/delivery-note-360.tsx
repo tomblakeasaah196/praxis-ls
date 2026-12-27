@@ -298,7 +298,7 @@ export function DeliveryNote360({
         (progress.error ? (
           <ErrorState message={progress.error} />
         ) : (
-          <DeliveryProgressPanel progress={p} highlightNoteRef={data.ref || null} />
+          <DeliveryProgressPanel progress={p} highlightNoteRef={data.ref || null} fileId={data.dossier_id} />
         ))}
 
       {editing && <DeliveryForm note={data} unlock={editing.unlock} onClose={() => setEditing(null)} onSaved={refresh} />}

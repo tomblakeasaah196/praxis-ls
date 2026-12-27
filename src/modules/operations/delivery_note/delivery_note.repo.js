@@ -72,6 +72,24 @@ const listContainers = async (client, id) =>
       ORDER BY c.seq, c.created_at`,
     [id],
   )).rows;
+/** The file's signed notes, in the order the client received them (DEL-10). */
+const signedOnDossier = async (client, dossierId) =>
+  (await client.query(
+    `SELECT delivery_note_id, doc_number, received_at, received_by_name, reservations
+       FROM delivery_note
+      WHERE dossier_id = $1 AND status = 'DELIVERED'
+      ORDER BY received_at NULLS LAST, doc_number`,
+    [dossierId],
+  )).rows;
+/** The file its Delivery Summary is about. */
+const fileOfSummary = async (client, dossierId) =>
+  (await client.query(
+    `SELECT d.ref, d.entity_id, cm.name AS client_name
+       FROM dossier_visible d
+       LEFT JOIN client_master cm ON cm.client_id = d.client_id
+      WHERE d.dossier_id = $1`,
+    [dossierId],
+  )).rows[0] || null;
 const deleteContainers = (client, id) =>
   client.query("DELETE FROM delivery_note_container WHERE delivery_note_id = $1", [id]);
 
@@ -620,7 +638,7 @@ async function statusCounts(client, q = {}) {
 module.exports = {
   insertDN, getDN, lockDN, getFull, update, listPaged, statusCounts,
   insertLine, listLines, deleteLines,
-  insertContainer, listContainers, deleteContainers,
+  insertContainer, listContainers, deleteContainers, signedOnDossier, fileOfSummary,
   containersForDossier, progressForDossier, capturesContainers, serviceOf, leftPort, backInPort, undelivered, deliveredUnits, sequenceOnDossier,
   unitsOnDossier, linesOnDossier,
   dossierBrief, dossierForPrefill, askedBy, refusalTold,
