@@ -4,10 +4,17 @@
  * you search the mailbox, so that the order does not start a new one."
  *
  *   find     the latest conversations about a record or with its people, or
- *            what a search finds
+ *            what a search finds; in one mailbox once a sender is chosen
  *   suggested  the one a paper of this file most likely belongs in, or null
- *   open     one of them, for this sender, or a refusal in plain words
- *   send     the paper as a reply in it, now
+ *   open     one of them, or a mailbox for a new email, for this sender, or a
+ *            refusal in plain words
+ *   send     the paper as a reply in it, or as a new email from that mailbox, now
+ *
+ * ── ONE RULE FOR EVERY WINDOW (owner and CEO, 26/12/2026; MAIL-1) ───────────
+ *
+ * From first, then "Attach to an Existing Conversation". So a conversation is
+ * looked for in the mailbox chosen, and what is chosen fills To, Cc and the
+ * subject: the people a Reply All would write to, never our own mailbox.
  *
  * ── WHOSE MAIL ──────────────────────────────────────────────────────────────
  *
@@ -35,6 +42,7 @@
 
 const threadRepo = require("./thread.repo");
 const threads = require("./thread.service");
+const mailboxRepo = require("./mailbox.repo");
 const access = require("./access");
 const mailRepo = require("./mail.repo");
 const outbox = require("./outbox.service");
@@ -45,6 +53,7 @@ const { logger } = require("../../../config/logger");
 // Read when used: the mail service reaches back into the modules that send.
 const mailService = () => require("./mail.service");
 
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const SHOWN = 8;
 const FOUND = 20;
 
@@ -61,29 +70,60 @@ async function maySend(mail, actor, connectionId) {
   }
 }
 
+/** The conversation's own subject, which is what keeps an answer in it. */
+const replySubject = (subject) => (/^\s*re\s*:/i.test(String(subject || "")) ? String(subject).trim() : `Re: ${subject || ""}`.trim());
+
 /** What the picker shows of a conversation: enough to recognise it. */
 const row = (t) => ({
   conversation_id: t.email_thread_id,
   subject: t.subject || null,
+  reply_subject: replySubject(t.subject),
+  connection_id: t.email_connection_id,
   mailbox: t.mailbox_address,
   with: t.last_sender_is_me ? t.last_to_name || null : t.last_sender_name || t.last_from_name || t.last_from || null,
   participants: (t.participants || []).map((a) => String(a).toLowerCase()),
   preview: t.preview || null,
   last_message_at: t.last_message_at,
+  to: t.answer ? t.answer.to : [],
+  cc: t.answer ? t.answer.cc : [],
 });
 
-/** `refs` are the record's own (`client:…`, `dossier:…`), `addresses` its people's. */
-async function find(mail, { actor, refs = [], addresses = [], q = null }) {
+/** Whom an answer goes to: whoever wrote last, or whom we wrote to, and everybody else on it but us. */
+function answerTo(last, mailbox) {
+  const seen = new Set([String(mailbox || "").toLowerCase()]);
+  const fresh = (list) => (list || []).filter((a) => {
+    const key = String(a || "").trim().toLowerCase();
+    if (!key || key === threadRepo.UNKNOWN_SENDER || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  if (!last) return { to: [], cc: [] };
+  const to = fresh(last.direction === "IN" ? [last.from_address] : last.to_address);
+  return { to, cc: fresh([...(last.to_address || []), ...(last.cc_address || [])]) };
+}
+
+/**
+ * `refs` are the record's own (`client:…`, `dossier:…`), `addresses` its people's.
+ * With a mailbox chosen and nothing of this record in it, its latest are offered:
+ * an empty list would read as an empty mailbox.
+ */
+async function find(mail, { actor, refs = [], addresses = [], q = null, connectionId = null }) {
   if (!actor || !actor.user_id) return [];
   const words = String(q || "").trim();
   const people = addresses.map((a) => String(a || "").trim().toLowerCase()).filter(Boolean);
-  if (!words && !refs.length && !people.length) return [];
-  const rows = await threads.toAnswer(mail, actor, { q: words, refs, addresses: people, limit: words ? FOUND : SHOWN * 2 });
+  const about = Boolean(refs.length || people.length);
+  if (connectionId && !(UUID.test(connectionId) && (await maySend(mail, actor, connectionId)))) return [];
+  if (!words && !about && !connectionId) return [];
+  const search = (of) => threads.toAnswer(mail, actor, { ...of, connectionId, limit: words ? FOUND : SHOWN * 2 });
+  let rows = words || about ? await search({ q: words, refs, addresses: people }) : [];
+  if (!words && !rows.length && connectionId) rows = await search({});
   const boxes = new Map();
   for (const t of rows) {
     if (!boxes.has(t.email_connection_id)) boxes.set(t.email_connection_id, await maySend(mail, actor, t.email_connection_id));
   }
-  return rows.filter((t) => boxes.get(t.email_connection_id)).slice(0, words ? FOUND : SHOWN).map(row);
+  const offered = rows.filter((t) => boxes.get(t.email_connection_id)).slice(0, words ? FOUND : SHOWN);
+  const last = new Map((await threadRepo.lastToAnswer(mail, offered.map((t) => t.email_thread_id))).map((m) => [m.email_thread_id, m]));
+  return offered.map((t) => row({ ...t, answer: answerTo(last.get(t.email_thread_id), t.mailbox_address) }));
 }
 
 /**
@@ -98,28 +138,47 @@ async function suggested(mail, { actor, file = null, addresses = [] }) {
   return about.find((c) => c.participants.some((a) => theirs.has(a))) || null;
 }
 
-async function open(mail, { actor, conversationId }) {
+/** A new email from one of our mailboxes: this sender's to send from, today. */
+async function openMailbox(mail, { actor, connectionId }) {
+  const mailbox = await mailboxRepo.getConnection(mail, connectionId);
+  if (!mailbox || mailbox.status === "ARCHIVED") {
+    throw new AppError("MAILBOX_ARCHIVED", "This mailbox is no longer here. Choose another one in From.", 422);
+  }
+  await access.assertCanSend(mail, connectionId, actor.user_id);
+  return { thread: null, parent: null, subject: null, connectionId, mailbox: mailbox.email_address };
+}
+
+/** What the sender chose: a conversation, or only the mailbox. */
+async function open(mail, { actor, conversationId = null, connectionId = null }) {
+  if (!conversationId) return openMailbox(mail, { actor, connectionId });
   const thread = actor && actor.user_id ? await threadRepo.headIfVisible(mail, actor.user_id, conversationId) : null;
   if (!thread) throw gone();
   const parent = await threadRepo.newestToAnswer(mail, thread.email_thread_id);
   if (!parent) throw gone();
+  if (connectionId && connectionId !== thread.email_connection_id) {
+    throw new AppError("CONVERSATION_ELSEWHERE", "This conversation is in another mailbox than the one in From. Choose it again.", 422);
+  }
   await access.assertCanSend(mail, thread.email_connection_id, actor.user_id);
   const mailbox = await mailRepo.getConnection(mail, thread.email_connection_id);
-  return { thread, parent, subject: `Re: ${thread.subject || ""}`.trim(), mailbox: mailbox && mailbox.email_address };
+  return { thread, parent, subject: replySubject(thread.subject), connectionId: thread.email_connection_id, mailbox: mailbox && mailbox.email_address };
 }
 
 /**
  * @param {object} into   what `open` answered
- * @param {object} message { to, cc, html, text, files: [{ filename, content, contentType }] }
+ * @param {object} message { to, cc, bcc, subject, html, text, files: [{ filename, content, contentType }] }
+ *                        `subject` only where there is no conversation to give it
+ * @param {boolean} signed  the sender's signature is added, as on any email they write
  * @param {string|null} entityRef  who the conversation is with, linked when it had nobody
  */
-async function send(mail, { actor, into, message, entityRef = null, sendPoint, env = "live", slug = null }) {
-  const { thread, parent, subject } = into;
+async function send(mail, { actor, into, message, entityRef = null, sendPoint, env = "live", slug = null, signed = false }) {
+  const { thread, parent, connectionId } = into;
+  const threadId = thread ? thread.email_thread_id : null;
+  const subject = into.subject || message.subject;
   // No reply target on the draft: an answer this person has half written to the
   // same email is kept on that key, and this must not write over it.
   const draft = await outbox.saveDraft(mail, actor, {
-    email_connection_id: thread.email_connection_id, email_thread_id: thread.email_thread_id,
-    to_address: [message.to], cc_address: message.cc || [], subject,
+    email_connection_id: connectionId, email_thread_id: threadId,
+    to_address: [message.to], cc_address: message.cc || [], bcc_address: message.bcc || [], subject,
   });
   const clearDraft = () => outbox.discardDraft(mail, actor, draft.email_draft_id).catch((e) => {
     if (e && e.code === "NOT_FOUND") return;
@@ -134,11 +193,11 @@ async function send(mail, { actor, into, message, entityRef = null, sendPoint, e
     }
     const { resolveAdapter, recordOutbound, keepInConversation, explainSendError } = mailService();
     const sent = await outbox.sendNow(mail, actor, {
-      connectionId: thread.email_connection_id,
-      to: message.to, cc: message.cc || [], subject, html: message.html, text: message.text,
-      email_draft_id: draft.email_draft_id, email_thread_id: thread.email_thread_id, reply_to_message_id: parent.email_message_id,
-      // The paper's email closes in the company's name already.
-      no_signature: true,
+      connectionId,
+      to: message.to, cc: message.cc || [], bcc: message.bcc || [], subject, html: message.html, text: message.text,
+      email_draft_id: draft.email_draft_id, email_thread_id: threadId, reply_to_message_id: parent ? parent.email_message_id : null,
+      // A paper's answer closes in the company's name already.
+      no_signature: !signed,
       // A TEST record is not a LIVE one: nothing of it is linked to LIVE mail.
       entity_ref: env === "live" ? entityRef : null,
       environment: env, sendPoint, slug,

@@ -58,6 +58,8 @@ router.post("/:id/accept", requirePermission(MODULE, "approve"), validator.accep
 // Decline with a reason, recorded by staff: the grant the REJECTED step takes.
 router.post("/:id/decline", requirePermission(MODULE, TRANSITION_ACTION.REJECTED), validator.decline, controller.decline);
 // Send (§3.4) is sending your own quotation out: the grant the SENT step takes.
+router.get("/:id/send-defaults", requirePermission(MODULE, TRANSITION_ACTION.SENT), controller.sendDefaults);
+router.get("/:id/conversations", requirePermission(MODULE, TRANSITION_ACTION.SENT), controller.conversations);
 router.post("/:id/send", requirePermission(MODULE, TRANSITION_ACTION.SENT), validator.send, controller.send);
 router.post("/:id/share", requirePermission(MODULE, "edit"), validator.share, controller.share);
 router.post("/:id/share/revoke", requirePermission(MODULE, "edit"), validator.revoke, controller.revokeShare);
