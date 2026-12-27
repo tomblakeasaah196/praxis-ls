@@ -215,6 +215,10 @@ describe("SSDC — one panel, every service type", () => {
 
   it("goes on to where the cargo is delivered, once", () => {
     const TO_THE_DOOR = [...SEA, f({ key: "place_delivery", facet_role: "FINAL_DELIVERY", column_name: "place_delivery", seq: 90 })];
+    const collected = [...TO_THE_DOOR, { ...TO_THE_DOOR[0], service_type_field_id: "f-receipt", key: "place_receipt", column_name: "place_receipt", facet_role: "COLLECTION" }];
+    const from = (place_receipt) => rules.routeLabel(rules.toFacets(collected, { place_receipt, pol: "Shanghai", pod: "Douala" }, {}));
+    expect(from("Suzhou")).toBe("Suzhou → Shanghai → Douala");
+    expect(from("Shanghai")).toBe("Shanghai → Douala");
     const at = (place_delivery) => rules.routeLabel(rules.toFacets(TO_THE_DOOR, { pol: "Shanghai", pod: "Douala", place_delivery }, {}));
     expect(at("Yaoundé")).toBe("Shanghai → Douala → Yaoundé");
     expect(at("Douala")).toBe("Shanghai → Douala");
