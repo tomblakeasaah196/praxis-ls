@@ -2456,6 +2456,8 @@ export type StageAdvanceInput = {
   to: "IN_PROGRESS" | "DONE" | "BLOCKED" | "PENDING";
   evidence_vault_id?: string | null;
   evidence_missing_reason?: string | null;
+  /** The client may open this document from their portal. */
+  show_to_client?: boolean;
   cause_reason_code?: string;
   cause_note?: string;
   /** Completing: the milestone to start with it. */
@@ -2471,7 +2473,7 @@ export declare namespace fileClosing {
   /** Whom the report of a file is for, and the language of whoever downloads it. */
   const report: z.ZodType<{ for: "us" | "client"; lang?: "en" | "fr" }, unknown>;
   const advance: z.ZodType<StageAdvanceInput, unknown>;
-  const stageDocument: z.ZodType<{ evidence_vault_id: string }, unknown>;
+  const stageDocument: z.ZodType<{ evidence_vault_id: string; show_to_client?: boolean }, unknown>;
   /** What can complete a milestone by itself. */
   const STAGE_EVENTS: ReadonlyArray<
     "transit_order.lodged" | "delivery_note.issued" | "delivery_note.delivered" | "invoice.issued" | "dossier.completed"

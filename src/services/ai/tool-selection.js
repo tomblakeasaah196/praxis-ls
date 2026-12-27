@@ -71,7 +71,7 @@ const NAME_REACH = 40;
  * delivery note the conversation is on, not about every tool that sets
  * something. The verbs most tool names begin with.
  */
-const VERBS = new Set(["list", "get", "create", "update", "set", "add", "remove", "delete", "send", "save"]);
+const VERBS = new Set(["list", "get", "create", "update", "set", "add", "remove", "delete", "send", "save", "show"]);
 /** What a tool the question names gains: under the core (100), over anything the conversation's words add up to. */
 const NAMED_BONUS = 50;
 

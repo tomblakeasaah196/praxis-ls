@@ -1536,6 +1536,7 @@
         "delivery_results",
         "dossier_documents_for_milestones",
         "add_milestone_document",
+        "show_milestone_document",
         "dossier_stages_taken_off",
         "note_milestone",
         "set_empty_container_days",

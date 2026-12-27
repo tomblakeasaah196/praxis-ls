@@ -421,6 +421,34 @@ describe("a shipment whose file is closed", () => {
     expect(line.closest("li")).toHaveTextContent("Step 1");
     expect(container.querySelectorAll(".whitespace-pre-line")).toHaveLength(1);
   });
+
+  it("opens and saves the document shown on a step, and offers none on the others", async () => {
+    const shown = { original_name: "declaration.pdf", name_en: "Customs Declaration", name_fr: "Déclaration en douane" };
+    stubApi(true, {
+      "/portal/client/shipments/d1": () => [200, { data: { shipment: { ...CARD, status: "OPEN" }, milestones: STEPS.map((s, i) => ({ ...s, document: i === 0 ? shown : null })), assumptions: [], facts: null, requests: [], documents: [], invoices: [] } }],
+      "/portal/client/tickets": () => [200, { data: [] }],
+      "/portal/client/shipments/d1/stages/m0/document": () => [200, {}],
+    });
+    sessionStorage.setItem("praxis.portal.token", "tok");
+    const saved = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const opened = vi.spyOn(window, "open").mockReturnValue(null);
+    URL.createObjectURL = vi.fn(() => "blob:file");
+    URL.revokeObjectURL = vi.fn();
+    const { findByRole, getAllByRole, getByRole } = await mount("/portal/shipments/d1");
+    const name = await findByRole("button", { name: "Open Customs Declaration" });
+    expect(name.closest("li")).toHaveTextContent("Step 0");
+    expect(getAllByRole("button", { name: /^Open Customs/ })).toHaveLength(1);
+    // A tab is asked for before the wait; refused one, the file is saved instead.
+    fireEvent.click(name);
+    expect(opened).toHaveBeenCalledWith("", "_blank");
+    await waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
+    fireEvent.click(getByRole("button", { name: "Download Customs Declaration" }));
+    await waitFor(() => expect(saved).toHaveBeenCalledTimes(2));
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(calls.filter((c) => c === "GET /portal/client/shipments/d1/stages/m0/document")).toHaveLength(2);
+    saved.mockRestore();
+    opened.mockRestore();
+  });
 });
 
 describe("a colleague given only Billing", () => {
