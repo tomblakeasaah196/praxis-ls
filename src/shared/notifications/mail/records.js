@@ -325,12 +325,13 @@ const REGISTRY = {
   },
   costing: {
     a: ["a costing", "un chiffrage", "le chiffrage"],
-    from: `costing t ${FILE} LEFT JOIN quote_request q ON q.quote_request_id = t.quote_request_id`, pk: "t.costing_id",
-    cols: { ref: "t.doc_number", ...FILE_COLS, total: "t.total_ttc", currency: "t.currency", quote: "q.public_ref", company: "NULLIF(q.requester_company, '')", unlock: short("NULLIF(t.unlock_reason, '')") },
+    // A version waiting beside an approved sheet (15872) is what is being decided.
+    from: `costing t ${FILE} LEFT JOIN quote_request q ON q.quote_request_id = t.quote_request_id LEFT JOIN costing_version v ON v.costing_id = t.costing_id AND v.status = 'PENDING'`, pk: "t.costing_id",
+    cols: { ref: "t.doc_number", ...FILE_COLS, total: "COALESCE(v.total_ttc, t.total_ttc)", next: short("v.reason"), currency: "t.currency", quote: "q.public_ref", company: "NULLIF(q.requester_company, '')", unlock: short("NULLIF(t.unlock_reason, '')") },
     card: (r, k, about) => ({
       reference: r.ref, client: r.client || r.company, amount: k.money(r.total, r.currency),
       hero: amountHero(k.say(["Total", "Total"]), k.money(r.total, r.currency)),
-      facts: [FILE_FACT(r), [["Quote request", "Demande de devis"], r.quote], [["Route", "Trajet"], lane(r)], unlocking(about) && [["Why unlock it", "Motif du déverrouillage"], r.unlock]],
+      facts: [FILE_FACT(r), [["Quote request", "Demande de devis"], r.quote], [["Route", "Trajet"], lane(r)], unlocking(about) && [["Why unlock it", "Motif du déverrouillage"], r.unlock], [["New version", "Nouvelle version"], r.next]],
     }),
   },
   costing_request: {
@@ -830,6 +831,7 @@ const NAMED = {
 const DECISIONS = {
   "Held punch": { a: ["a held clock-in", "un pointage en attente", "le pointage"] },
   "Costing unlock request": { a: ["a request to unlock a costing", "une demande de déverrouillage d'un chiffrage", "le chiffrage"], f: true, go: ["Open the Costing", "Ouvrir le chiffrage"] },
+  "New costing version": { a: ["a new version of a costing", "une nouvelle version d'un chiffrage", "le chiffrage"], f: true, go: ["Open the Costing", "Ouvrir le chiffrage"] },
   "Purchase order unlock request": { a: ["a request to unlock a purchase order", "une demande de déverrouillage d'un bon de commande", "le bon de commande"], f: true, go: ["Open the Purchase Order", "Ouvrir le bon de commande"] },
 };
 

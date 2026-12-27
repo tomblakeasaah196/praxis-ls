@@ -1,5 +1,6 @@
 "use strict";
 const service = require("./extra_charge_simulation.service");
+const papers = require("./extra_charge_simulation.papers");
 const validator = require("./extra_charge_simulation.validator");
 module.exports = {
   entity: "extra_charge_simulation", module_key: "MOD-28", screens: [],
@@ -12,6 +13,8 @@ module.exports = {
     { key: "list_extra_charge_rates", service: (c) => service.rates(c), permission: { module: "MOD-28", action: "view" }, describe: "List the demurrage and detention rates of each shipping line and the storage, yard and plugging rates of each port. status ESTIMATE means the figures are borrowed or not confirmed." },
   ],
   writes: [
+    { key: "update_costing_extra_charges", service: (c, { dossier_id: id, reason }, actor) => papers.updateCosting(c, id, { reason, mayCreate: false }, actor), schema: validator.schemas.updateCostingById, permission: { module: "MOD-46", action: "edit" }, confirm: true, describe: "Put the extra charges a sea import file has today, or on its saved estimated gate-out, on its costing: one disbursement line per charge, at cost. A draft costing is changed directly. An approved one stays in force as it is, and a new version goes for approval: give the reason. Read get_file_extra_charges first and tell the user the amounts. Refused while the costing waits for a decision, or when the file has none yet." },
+    { key: "quote_file_extra_charges", service: (c, { dossier_id: id, quotation_id: q }, actor) => papers.putOnQuotation(c, { dossierId: id, quotationId: q }, actor), schema: validator.schemas.quoteFileById, permission: { module: "MOD-27", action: "edit" }, confirm: true, describe: "Put the extra charges of a sea import file on a DRAFT quotation (quotation_id), one disbursement line per charge at exact cost with the supplier's VAT. Lines of the same charges already there take the new amounts." },
     { key: "save_file_extra_charges", service: (c, { dossier_id: id, ...plan }, actor) => service.saveOnFile(c, id, plan, actor), schema: validator.schemas.saveOnFileById, permission: { module: "MOD-29", action: "edit" }, confirm: true, describe: "Keep on a sea import operations file what its extra charges depend on: leave_on (the estimated gate-out, YYYY-MM-DD), return_days (days the empty needs to come back), free_port_days and free_empty_days (the Free Time the shipping line agreed for this file), and zone (the destination's code, one of the zones get_file_extra_charges gives). Send only what changes; null goes back to the shipping line's own days or to the destination read from the file." },
     { key: "create_extra_charge_simulation", service: service.create, schema: validator.schemas.compute, permission: { module: "MOD-28", action: "create" }, confirm: true, describe: "Work out and save the extra charges of a sea import: the port, the shipping line, the containers by type and quantity, the day they were unloaded and the day they leave the port." },
   ],

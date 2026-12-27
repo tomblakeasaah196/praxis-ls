@@ -128,6 +128,8 @@ export const DOC_TYPE_LABEL: Record<string, string> = dict({
   GOODS_RECEIVED: "Goods Received Note",
   GRN: "Goods Received Note",
   WORK_ORDER: "Work Order",
+  EXTRA_CHARGES: "Extra Charges Estimate",
+  EXTRA_CHARGE_SIMULATION: "Extra-charge Simulation",
   TRIP_SHEET: "Trip Sheet",
   SALARY_ADVANCE_AGREEMENT: "Salary Advance Agreement",
   // What a milestone stage asks for as its proof.

@@ -68,6 +68,38 @@ An estimated gate-out that has gone by is kept but not used: the charges are cou
 **A delivery note gives its containers the day they left the port.** Issuing one fills it where nobody had: the
 note's own date, or today for a delivery still to come. A person corrects it on the file. Cancelling the note
 takes back only what it wrote. Containers without a number have no row to hold a date, so the note's line does.
+Where no container of the file says anything, the day typed on the empty container's stage (`milestone_instance.free_from`,
+15922) is taken for all of them, as an estimate.
+
+## On a costing, a quotation and a PDF
+
+`extra_charge_simulation.papers.js` writes them. One line per charge, at exact cost, with the supplier's VAT beside
+it: the fee for paying first is a service line those papers already have. A discount somebody tried is written
+nowhere. All three read what is SAVED on the file, so the screen offers to save first.
+
+`extra_charge_item` (migration 15872, seed 90999998) says which line of the catalogue each charge is. Writing them
+again changes the amount of the lines already there and never adds a second one.
+
+| The file's costing | What Update Costing does |
+|---|---|
+| None yet, or rejected | Creates a draft with these charges |
+| Draft | Changes the draft |
+| Approved | Leaves it as it is and sends its **next version** for approval, with a reason |
+| Waiting for a decision | Nothing, and says so |
+
+**The next version of an approved costing** (`costing.version.js`, table `costing_version`) is not the unlock. The
+approved sheet stays in force, and money can still be asked against it, until the version is approved. Then its
+lines replace the sheet's, the revision goes up by one, and whoever listens to an approval hears it as usual.
+The signatures of the sheet it replaces end as "replaced" (`signed_paper.end`), and the page says Version 2.
+Rejecting it changes nothing on the sheet. One version waits at a time: a newer one takes its place. Whoever
+proposed it cannot approve it. A line money was already asked against keeps its place, at zero if it has to.
+
+The PDF is `EXTRA_CHARGES` for a file and `EXTRA_CHARGE_SIMULATION` for a saved simulation, with its own email. A
+simulation saved before the present calculation has no detail to print and says so.
+
+Its lines come from each container's own dates (`linesOf` in `extra-charges.js`), never from `charges`, which gives the
+first date and the most days of them all: true of a file, false of most of its containers. Beyond 24 lines they are
+joined by kind of container, and the page says so. It says "free time", never "nothing is billed": plugging has none.
 
 ## The morning warnings
 

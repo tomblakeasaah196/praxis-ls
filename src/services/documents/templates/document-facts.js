@@ -46,6 +46,8 @@ const TYPE_WORDS = {
   WORK_ORDER: { en: "Work order", fr: "Ordre de réparation" },
   CYCLE_COUNT_SHEET: { en: "Count sheet", fr: "Feuille de comptage" },
   DUNNING_LETTER: { en: "Reminder", fr: "Lettre de relance" },
+  EXTRA_CHARGES: { en: "Extra charges estimate", fr: "Estimation des charges additionnelles" },
+  EXTRA_CHARGE_SIMULATION: { en: "Extra charges estimate", fr: "Estimation des charges additionnelles" },
   PAYSLIP: { en: "Payslip", fr: "Bulletin de paie" },
   EMPLOYMENT_CONTRACT: { en: "Contract", fr: "Contrat" },
   SALARY_ADVANCE_AGREEMENT: { en: "Salary advance", fr: "Avance sur salaire" },
@@ -206,6 +208,10 @@ function facts(docType, d = {}, extras = {}) {
       break;
     case "DUNNING_LETTER":
       out = [fact("client", party), fact("issued", d.date, "date"), moneyFact("total", d.total, ccy)];
+      break;
+    case "EXTRA_CHARGES":
+    case "EXTRA_CHARGE_SIMULATION":
+      out = [fact("client", party), fact("file", d.dossier_ref), fact("carrier", d.shipping_line), fact("leaves_port", d.leave_on || d.last_leave_on, "date"), moneyFact("total", t.total_ttc, ccy)];
       break;
     case "PAYSLIP": {
       const s = d.slip || {};

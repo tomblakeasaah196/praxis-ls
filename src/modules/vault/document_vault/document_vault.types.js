@@ -61,6 +61,13 @@ const DOC_TYPES = {
    * `moduleKeyForDocType` does not fall back to MOD-70 for it.
    */
   GOODS_RECEIVED:        { label: "Goods received note",      module: "procurement/goods_received",    moduleKey: "MOD-61" },
+  /*
+   * What a sea import's containers cost when they stay too long, as sent to the
+   * client: a file's, read with the file, and a saved simulation's, read where
+   * simulations are.
+   */
+  EXTRA_CHARGES:           { label: "Extra charges estimate",  module: "commercial/extra_charge_simulation", moduleKey: "MOD-29" },
+  EXTRA_CHARGE_SIMULATION: { label: "Extra-charge simulation", module: "commercial/extra_charge_simulation", moduleKey: "MOD-28" },
   DELIVERY_NOTE:         { label: "Delivery note",            module: "operations/delivery_note",      moduleKey: "MOD-32" },
   TRANSIT_ORDER:         { label: "Transit order",            module: "operations/transit_order",      moduleKey: "MOD-30" },
   CASH_REQUEST:          { label: "Cash request",             module: "costing/cash_request",          moduleKey: "MOD-49" },

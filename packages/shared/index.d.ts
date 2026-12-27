@@ -962,6 +962,14 @@ export declare namespace extraCharge {
   const saveOnFileById: z.ZodType<FilePlan & { dossier_id: string }, unknown>;
   /** POST /extra-charge-simulations and /preview */
   const compute: z.ZodType<Question, unknown>;
+  /** POST /extra-charge-simulations/file/:dossierId/costing */
+  const updateCosting: z.ZodType<{ reason?: string | null }, unknown>;
+  const updateCostingById: z.ZodType<{ dossier_id: string; reason?: string | null }, unknown>;
+  /** POST /extra-charge-simulations/file/:dossierId/quotation */
+  const quoteFile: z.ZodType<{ quotation_id?: string | null }, unknown>;
+  const quoteFileById: z.ZodType<{ dossier_id: string; quotation_id: string }, unknown>;
+  /** POST /extra-charge-simulations/quotation */
+  const quote: z.ZodType<{ quotation_id?: string | null; client_id?: string | null; question: Question }, unknown>;
 }
 
 export declare namespace marks {

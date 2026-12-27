@@ -7,6 +7,7 @@
 import type { extraCharge } from "@shared";
 import { plainAmount } from "@/lib/amount";
 import { tenant } from "@/lib/api-client";
+import { tr, trc } from "@/lib/i18n";
 
 export type Charge = extraCharge.Charge;
 export type LineBody = extraCharge.LineBody;
@@ -16,7 +17,7 @@ export type Question = extraCharge.Question;
 export type FilePlan = extraCharge.FilePlan;
 
 /** Why a figure is an estimate. */
-export type Doubt = "LINE_RATES" | "PORT_RATES" | "ARRIVAL_DATE" | "EXIT_DATE" | "DESTINATION" | "CONTAINER_SIZE";
+export type Doubt = "LINE_RATES" | "PORT_RATES" | "ARRIVAL_DATE" | "EXIT_DATE" | "STAGE_EXIT_DATE" | "DESTINATION" | "NO_DESTINATION" | "CONTAINER_SIZE";
 /** What a file still needs before anything can be worked out. */
 export type Missing = "CONTAINERS" | "PORT" | "ARRIVAL_DATE";
 
@@ -25,6 +26,8 @@ export type ChargeRow = {
   amount: number;
   /** Days billed; null for a charge made once. */
   days: number | null;
+  /** The fewest days a container pays, when they do not all pay the same; `days` is then the most. */
+  least_days?: number;
   /** The first paid day; null while nothing says when. */
   starts_on: string | null;
   is_estimate: boolean;
@@ -151,6 +154,21 @@ export type Rates = {
   ports: PortRates[];
 };
 
+/** What the file's costing would become, before anything is written. */
+export type CostingPreview = {
+  /** A draft is created or changed, or an approved costing takes a new version. WAIT: somebody is deciding it. */
+  how: "CREATE" | "EDIT" | "VERSION" | "WAIT";
+  costing: { costing_id: string; doc_number: string | null; status: string } | null;
+  /** A version is waiting for approval already: this one takes its place. */
+  replaces: boolean;
+  currency: string;
+  leave_on: string;
+  changes: { charge: Charge; label: string; label_fr: string | null; was: number; now: number }[];
+  /** The whole costing before VAT, its other lines included. */
+  was: number;
+  now: number;
+};
+
 const ROOT = "/extra-charge-simulations";
 
 export const previewExtraCharges = (body: Question) => tenant<Estimate>(`${ROOT}/preview`, { method: "POST", body });
@@ -158,6 +176,13 @@ export const fileExtraCharges = (dossierId: string, body: Tries & FilePlan = {})
   tenant<FileEstimate>(`${ROOT}/file/${dossierId}`, { method: "POST", body });
 export const saveFileExtraCharges = (dossierId: string, body: FilePlan) =>
   tenant<FileEstimate>(`${ROOT}/file/${dossierId}`, { method: "PUT", body });
+export const costingPreview = (dossierId: string) => tenant<CostingPreview>(`${ROOT}/file/${dossierId}/costing`);
+export const updateFileCosting = (dossierId: string, reason: string | null) =>
+  tenant<{ how: CostingPreview["how"]; costing_id: string }>(`${ROOT}/file/${dossierId}/costing`, { method: "POST", body: { reason } });
+export const quoteFileExtraCharges = (dossierId: string, body: { quotation_id: string | null }) =>
+  tenant<{ quotation_id: string }>(`${ROOT}/file/${dossierId}/quotation`, { method: "POST", body });
+export const quoteExtraCharges = (body: { quotation_id: string | null; client_id: string | null; question: Question }) =>
+  tenant<{ quotation_id: string }>(`${ROOT}/quotation`, { method: "POST", body });
 export const createSimulation = (body: Question) => tenant<SavedSimulation>(ROOT, { method: "POST", body });
 export const updateSimulation = (id: string, body: Question) => tenant<SavedSimulation>(`${ROOT}/${id}`, { method: "PATCH", body });
 export const extraChargeRates = () => tenant<Rates>(`${ROOT}/rates`);
@@ -166,6 +191,17 @@ export const saveLineRates = (body: extraCharge.Origin & { rate_provider_id: str
 export const savePortRates = (body: extraCharge.Origin & { port_place_id: string; body: PortBody }) =>
   tenant<Rates>(`${ROOT}/rates/port`, { method: "PUT", body });
 
+/** The charges, in the words of the trade. Translated where they are drawn. */
+const CHARGE_LABEL: Record<Charge, string> = {
+  DEMURRAGE: "Demurrage",
+  STORAGE: "Storage",
+  YARD: "Yard Occupancy",
+  PLUGGING: "Reefer Plugging",
+  DETENTION: "Detention",
+};
+/** "Storage" is also a word for disk space here, so this one says which it means. */
+export const chargeLabel = (code: Charge) => (code === "STORAGE" ? trc("Storage", "port") : tr(CHARGE_LABEL[code]));
+
 /* ── What a person types to try something ─────────────────────────────────── */
 
 /** The boxes as they are typed. */
@@ -173,10 +209,10 @@ export type TryDraft = { leave_on: string; return_days: string; discount_percent
 export const NOTHING_TRIED: TryDraft = { leave_on: "", return_days: "", discount_percent: "" };
 
 /** What is typed in a number box, or null while it is empty or not a number. */
-export function numberIn(text: string, max: number): number | null {
+export function numberIn(text: string): number | null {
   const clean = text.replace(/[\s\u00a0\u202f]/g, "").replace(",", ".");
   if (!clean || !/^\d+(\.\d+)?$/.test(clean)) return null;
-  return Math.min(Number(clean), max);
+  return Number(clean);
 }
 
 /** A price: "7,092", "7 092" and "7.092" are all seven thousand and ninety-two. */
@@ -186,14 +222,27 @@ export function priceIn(text: string): number | null {
   return plain === "" || !Number.isFinite(Number(plain)) ? null : Number(plain);
 }
 
-/** The same for a number of days: whole, and a year at most. */
-export function daysIn(text: string): number | null {
-  const n = numberIn(text, 365);
-  return n === null ? null : Math.floor(n);
+const MOST = { days: 365, percent: 100 };
+/**
+ * What is wrong with what is typed in a box of days or of a percentage, or
+ * undefined. An empty box is not wrong. It is said on the box, and nothing is
+ * counted with it: a number changed in silence would be a figure nobody asked for.
+ */
+export function boxProblem(text: string, of: keyof typeof MOST): string | undefined {
+  if (!text.trim()) return undefined;
+  const n = numberIn(text);
+  if (n !== null && n <= MOST[of] && (of === "percent" || Number.isInteger(n))) return undefined;
+  return of === "days" ? tr("Enter a number of days, from 0 to 365.") : tr("Enter a percentage, from 0 to 100.");
 }
+/** What one of those boxes holds. Null while it is empty, or says what is wrong with it. */
+const held = (text: string, of: keyof typeof MOST) => (boxProblem(text, of) ? null : numberIn(text));
+export const daysIn = (text: string) => held(text, "days");
+export const percentIn = (text: string) => held(text, "percent");
+/** Nothing is counted or saved while one of its boxes is wrong. */
+export const triesWrong = (d: TryDraft) => Boolean(boxProblem(d.return_days, "days") || boxProblem(d.discount_percent, "percent"));
 
 export const triesOf = (d: TryDraft): Tries => ({
   leave_on: d.leave_on || null,
   return_days: daysIn(d.return_days),
-  discount_percent: numberIn(d.discount_percent, 100),
+  discount_percent: percentIn(d.discount_percent),
 });

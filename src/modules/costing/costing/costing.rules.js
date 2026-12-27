@@ -437,11 +437,13 @@ function approvalBoxes({ status, unlocked_at: unlockedAt = null, tasks = [], ste
 const RETURNABLE = new Set(["DRAFT", "REJECTED"]);
 const actedAt = (t) => new Date(t.acted_at || t.created_at || 0).getTime();
 const asReturn = (t) => ({ at: t.acted_at || t.created_at || null, by_name: t.acted_by_name || null, reason: t.note || null });
+const byDay = (a, b) => actedAt(a) - actedAt(b);
 /** What was decided on the costing itself, oldest first. Refusing to reopen an
- *  approved costing is not a decision on it: it stays approved. */
+ *  approved costing, or its next version (15872), is not a decision on it: it
+ *  stays approved. */
 const decisionsOn = (tasks) => tasks
-  .filter((t) => (DECIDED.has(t.status) || t.status === "REJECTED") && t.decision_label !== UNLOCK_DECISION)
-  .sort((a, b) => actedAt(a) - actedAt(b));
+  .filter((t) => (DECIDED.has(t.status) || t.status === "REJECTED") && t.decision_label !== UNLOCK_DECISION && !t.of_rejected_version)
+  .sort(byDay);
 
 /**
  * Every time an approver sent this costing back, oldest first: when, who, and
@@ -449,6 +451,9 @@ const decisionsOn = (tasks) => tasks
  * and approved. `tasks` is repo.approvalTrail. Pure.
  */
 const returnsOf = (tasks = []) => decisionsOn(tasks).filter((t) => t.status === "REJECTED").map(asReturn);
+
+/** Every next version an approver refused, for the Trail: the approved sheet went on as it was. Pure. */
+const versionsRejected = (tasks = []) => tasks.filter((t) => t.of_rejected_version && t.status === "REJECTED").sort(byDay).map(asReturn);
 
 /**
  * The return its author has still to answer, or null: the costing is back in
@@ -470,7 +475,7 @@ function approvedBy(tasks = []) {
 }
 
 module.exports = {
-  approvalBoxes, lastRun, returnsOf, sentBack, approvedBy,
+  approvalBoxes, lastRun, returnsOf, versionsRejected, sentBack, approvedBy,
   computeCosting, lineAmounts, lineTtc, summariseBudget, reconcile, toXaf,
   snapshotLines, diffLines, lineKey, planLineWrites, statusWords,
   NUDGE_STAGE, NUDGE_DAILY_LIMIT,

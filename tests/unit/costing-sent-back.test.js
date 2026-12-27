@@ -17,7 +17,7 @@ jest.mock("../../src/middleware/rbac", () => {
 jest.mock("../../src/services/workflow/on-approved", () => ({ register: jest.fn(), registerReject: jest.fn() }));
 
 const { transitionActions } = require("@praxis/shared");
-const { returnsOf, sentBack, approvedBy } = require("../../src/modules/costing/costing/costing.rules");
+const { returnsOf, versionsRejected, sentBack, approvedBy } = require("../../src/modules/costing/costing/costing.rules");
 const { UNLOCK_DECISION } = require("../../src/modules/costing/costing/costing.events");
 const validator = require("../../src/modules/costing/costing/costing.validator");
 const router = require("../../src/modules/costing/costing/costing.routes");
@@ -55,6 +55,15 @@ describe("what the approvers sent back", () => {
 
   test("refusing to reopen an approved costing is not sending it back", () => {
     expect(returnsOf([decision("APPROVED", "16"), decision("REJECTED", "18", { decision_label: UNLOCK_DECISION, note: "Too late." })])).toEqual([]);
+  });
+
+  test("refusing the next version of an approved costing is not sending it back (15872)", () => {
+    const version = no("18", "Wait for the shipping line.");
+    const tasks = [no("12", "Last year's rate."), decision("APPROVED", "16"), { ...version, of_rejected_version: true }];
+    expect(returnsOf(tasks).map((r) => r.reason)).toEqual(["Last year's rate."]);
+    expect(versionsRejected(tasks)).toEqual([{ at: "2026-12-18T09:00:00Z", by_name: "Awa Diallo", reason: "Wait for the shipping line." }]);
+    // Reopened after that, it is a draft nobody sent back.
+    expect(sentBack({ status: "DRAFT" }, tasks)).toBeNull();
   });
 
   test("one refused before this rule is still to answer, even when nobody wrote why", () => {

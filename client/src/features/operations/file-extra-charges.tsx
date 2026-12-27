@@ -19,9 +19,11 @@ import { Select } from "@/components/ui/select";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
+import { useConfirm } from "@/components/ui/use-confirm";
 import { ExtraChargeEstimate } from "@/features/commercial/extra-charge-estimate";
+import { UseTheCharges } from "@/features/commercial/extra-charge-papers";
 import {
-  daysIn, fileExtraCharges, numberIn, saveFileExtraCharges,
+  boxProblem, daysIn, fileExtraCharges, percentIn, saveFileExtraCharges,
   type FileEstimate, type FilePlan, type Missing, type TryDraft,
 } from "@/lib/extra-charges";
 import { dateFmt } from "@/lib/format";
@@ -39,24 +41,31 @@ const NEEDS: Record<Missing, string> = {
   ARRIVAL_DATE: "the day the ship arrives, or the day every container was unloaded",
 };
 
-/** What is typed, before it is saved. */
+/**
+ * What is typed, before it is saved. Only what was changed is held, asked about
+ * and saved: a copy of the rest would put back what somebody else has changed since.
+ */
 type Draft = { zone: string; leave_on: string; return_days: string; free_port_days: string; free_empty_days: string };
 const text = (n: number | null | undefined) => (n === null || n === undefined ? "" : String(n));
 const draftOf = (p: Required<FilePlan>): Draft => ({
   zone: p.zone ?? "", leave_on: p.leave_on ?? "",
   return_days: text(p.return_days), free_port_days: text(p.free_port_days), free_empty_days: text(p.free_empty_days),
 });
-const planOf = (d: Draft): Required<FilePlan> => ({
-  zone: d.zone || null, leave_on: d.leave_on || null,
-  return_days: daysIn(d.return_days), free_port_days: daysIn(d.free_port_days), free_empty_days: daysIn(d.free_empty_days),
-});
+const VALUE: { [K in keyof Draft]: (typed: string) => Required<FilePlan>[K] } = {
+  zone: (v) => v || null, leave_on: (v) => v || null, return_days: daysIn, free_port_days: daysIn, free_empty_days: daysIn,
+};
+const planOf = (d: Partial<Draft>) =>
+  Object.fromEntries((Object.keys(d) as (keyof Draft)[]).map((k) => [k, VALUE[k](d[k] ?? "")])) as FilePlan;
 
 export function FileExtraCharges({
   header,
+  stamp = 0,
   onContainers,
   onChanged,
 }: {
   header: DossierOverview["dossier"];
+  /** Goes up each time the file is changed: its own form is open over this tab. */
+  stamp?: number;
   /** Opens the file's Containers tab. */
   onContainers: () => void;
   onChanged: () => void;
@@ -65,15 +74,18 @@ export function FileExtraCharges({
   const toast = useToast();
   const client = useQueryClient();
   const can = useCan("MOD-29");
-  /** Null until something is changed: the server then says what the file keeps. */
-  const [draft, setDraft] = React.useState<Draft | null>(null);
+  /** Empty until something is changed: the server then says what the file keeps. */
+  const [draft, setDraft] = React.useState<Partial<Draft>>({});
   const [discount, setDiscount] = React.useState("");
   const [saving, setSaving] = React.useState(false);
   const [problem, setProblem] = React.useState<string | null>(null);
+  const [confirm, confirmUi] = useConfirm();
 
   const keyOf = (body: string) => [TENANT_KEY, "file-extra-charges", fileId, body];
-  const bodyOf = (d: Draft | null) => JSON.stringify({ ...(d ? planOf(d) : {}), discount_percent: numberIn(discount, 100) });
+  const bodyOf = (d: Partial<Draft>) => JSON.stringify({ ...planOf(d), discount_percent: percentIn(discount) });
   const now = bodyOf(draft);
+  const planWrong = (["return_days", "free_port_days", "free_empty_days"] as const).some((k) => boxProblem(draft[k] ?? "", "days"));
+  const wrong = planWrong || Boolean(boxProblem(discount, "percent"));
   const settled = useDebounced(now, 300);
   const asked = useQuery({
     queryKey: keyOf(settled),
@@ -83,7 +95,12 @@ export function FileExtraCharges({
     // Its containers and its dates are changed on the other tabs.
     staleTime: 0,
     gcTime: 0,
+    enabled: !wrong,
   });
+  // What is being tried stays: only the file's own answer is asked for again.
+  React.useEffect(() => {
+    if (stamp) void client.invalidateQueries({ queryKey: [TENANT_KEY, "file-extra-charges", fileId] });
+  }, [client, fileId, stamp]);
 
   if (asked.isPending) return <SkeletonTable rows={5} cols={4} />;
   const data: FileEstimate | undefined = asked.data;
@@ -93,34 +110,56 @@ export function FileExtraCharges({
   if (!data.result) return <StillNeeded header={header} missing={data.missing} mayEdit={mayEdit} onContainers={onContainers} onChanged={onChanged} />;
 
   const { file, plan, result } = data;
-  const shown = draft ?? draftOf(plan);
+  const shown = { ...draftOf(plan), ...draft };
+  /** Takes what differs from what is shown: a box says its value again when it is left. */
   const change = (part: Partial<Draft>) => {
+    const changed = Object.entries(part).filter(([k, v]) => v !== shown[k as keyof Draft]);
+    if (!changed.length) return;
     setProblem(null);
-    setDraft({ ...shown, ...part });
+    setDraft({ ...draft, ...Object.fromEntries(changed) });
   };
-  const wanted = planOf(shown);
-  const unsaved = (Object.keys(plan) as (keyof FilePlan)[]).some((k) => wanted[k] !== plan[k]);
-  const busy = now !== settled || asked.isFetching;
+  const wanted = planOf(draft);
+  const unsaved = planWrong || (Object.keys(wanted) as (keyof FilePlan)[]).some((k) => wanted[k] !== plan[k]);
+  const busy = wrong || now !== settled || asked.isFetching;
   const failed = asked.error ? errMsg(asked.error) : null;
   const usual = result.free_time.standard[0];
   const tries: TryDraft = { leave_on: shown.leave_on, return_days: shown.return_days, discount_percent: discount };
 
-  async function save() {
+  /** Kept on the file, and said so. False when it was refused: the reason is on the screen. */
+  async function save(): Promise<boolean> {
     setSaving(true);
     setProblem(null);
     try {
       const { plan: kept } = await saveFileExtraCharges(fileId, wanted);
       // The figures on screen are already those of what was saved. Both questions get
       // the new answer, or the boxes would show the old values until the next one.
-      for (const body of [settled, bodyOf(null)]) client.setQueryData<FileEstimate>(keyOf(body), { ...(data as FileEstimate), plan: kept });
-      setDraft(null);
+      for (const body of [settled, bodyOf({})]) client.setQueryData<FileEstimate>(keyOf(body), { ...(data as FileEstimate), plan: kept });
+      setDraft({});
       toast.success(tr("Saved on the file."));
       onChanged();
+      return true;
     } catch (e) {
       setProblem(errMsg(e));
+      return false;
     } finally {
       setSaving(false);
     }
+  }
+
+  /** The costing, the quotation and the PDF read what the file keeps, so it is saved first. */
+  async function savedFirst(): Promise<boolean> {
+    if (!unsaved) return true;
+    if (!mayEdit) {
+      setProblem(tr("They use what is saved on the file, and changing it is not in your access. Press Undo to go on with what is saved."));
+      return false;
+    }
+    const ok = await confirm({
+      title: tr("Save your changes on the file first?"),
+      body: tr("The costing, the quotation and the PDF use what is saved on the file."),
+      confirmLabel: tr("Save and Continue"),
+      cancelLabel: tr("Go Back"),
+    });
+    return ok ? save() : false;
   }
 
   return (
@@ -131,17 +170,29 @@ export function FileExtraCharges({
           {tv("The estimated gate-out of {{date}} has passed and containers are still in the port. The charges are counted to today.", { date: dateFmt(shown.leave_on) })}
         </Callout>
       )}
+      {confirmUi}
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]">
-        <ExtraChargeEstimate
-          result={result}
-          tries={tries}
-          onTries={(t) => {
-            if (t.discount_percent !== discount) setDiscount(t.discount_percent);
-            else change({ leave_on: t.leave_on, return_days: t.return_days });
-          }}
-          leaveLabel={tr("Estimated Gate-Out")}
-          busy={busy}
-        />
+        <div className="min-w-0 space-y-4">
+          <ExtraChargeEstimate
+            result={result}
+            tries={tries}
+            onTries={(t) => {
+              if (t.discount_percent !== discount) setDiscount(t.discount_percent);
+              else change({ leave_on: t.leave_on, return_days: t.return_days });
+            }}
+            leaveLabel={tr("Estimated Gate-Out")}
+            busy={busy}
+          />
+          {data.editable && (
+            <UseTheCharges
+              of={{ file: header }}
+              pdf={{ docType: "EXTRA_CHARGES", id: async () => ((await savedFirst()) ? fileId : null) }}
+              ready={savedFirst}
+              disabled={busy || Boolean(failed)}
+              onSaved={onChanged}
+            />
+          )}
+        </div>
         <Panel title={tr("What They Depend On")} bodyClassName="space-y-4">
           <dl className="space-y-1.5 text-sm">
             <Fact label={tr("Shipping Line")} value={file.shipping_line || tr("Not chosen yet")} />
@@ -159,18 +210,21 @@ export function FileExtraCharges({
             label={tr("Free Time in Port (Days)")}
             about={tr("Only when the shipping line agreed something else. Left empty, its usual days are used.")}
             aboutLabel={tr("About the free days")}
+            error={boxProblem(shown.free_port_days, "days")}
           >
             <Input inputMode="numeric" className="num" value={shown.free_port_days} placeholder={text(usual?.port)} onChange={(e) => change({ free_port_days: e.target.value })} />
           </Field>
-          <Field label={tr("Free Time for the Empty (Days)")}>
+          <Field label={tr("Free Time for the Empty (Days)")} error={boxProblem(shown.free_empty_days, "days")}>
             <Input inputMode="numeric" className="num" value={shown.free_empty_days} placeholder={text(usual?.empty)} onChange={(e) => change({ free_empty_days: e.target.value })} />
           </Field>
-          {mayEdit && (
+          {(mayEdit || unsaved) && (
             <div className="flex flex-wrap justify-end gap-2">
               {unsaved && (
-                <Button size="sm" variant="ghost" disabled={saving} onClick={() => setDraft(null)}>{tr("Undo")}</Button>
+                <Button size="sm" variant="ghost" disabled={saving} onClick={() => { setDraft({}); setProblem(null); }}>{tr("Undo")}</Button>
               )}
-              <Button size="sm" loading={saving} disabled={!unsaved || busy || Boolean(failed)} onClick={() => void save()}>{tr("Save on the File")}</Button>
+              {mayEdit && (
+                <Button size="sm" loading={saving} disabled={!unsaved || busy || Boolean(failed)} onClick={() => void save()}>{tr("Save on the File")}</Button>
+              )}
             </div>
           )}
         </Panel>

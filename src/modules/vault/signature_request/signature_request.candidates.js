@@ -67,6 +67,13 @@ const COUNTERPARTY_SQL = new Map(Object.entries({
     "SELECT cm.client_id AS party_id, cm.name AS party_name, cm.email AS party_email, cm.preferred_language AS party_language "
     + "FROM delivery_note dn JOIN dossier_visible d ON d.dossier_id = dn.dossier_id "
     + "JOIN client_master cm ON cm.client_id = d.client_id WHERE dn.delivery_note_id = $1",
+  EXTRA_CHARGES:
+    "SELECT cm.client_id AS party_id, cm.name AS party_name, cm.email AS party_email, cm.preferred_language AS party_language "
+    + "FROM dossier_visible d JOIN client_master cm ON cm.client_id = d.client_id WHERE d.dossier_id = $1",
+  EXTRA_CHARGE_SIMULATION:
+    "SELECT cm.client_id AS party_id, cm.name AS party_name, cm.email AS party_email, cm.preferred_language AS party_language "
+    + "FROM extra_charge_simulation s JOIN dossier_visible d ON d.dossier_id = s.dossier_id "
+    + "JOIN client_master cm ON cm.client_id = d.client_id WHERE s.extra_charge_simulation_id = $1",
   FINAL_INVOICE:
     "SELECT cm.client_id AS party_id, cm.name AS party_name, cm.email AS party_email, cm.preferred_language AS party_language "
     + "FROM invoice i JOIN client_master cm ON cm.client_id = i.client_id WHERE i.invoice_id = $1",

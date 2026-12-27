@@ -64,6 +64,8 @@ const SENDABLE = new Set([
   "DELIVERY_NOTE",
   "PAYSLIP",
   "DUNNING_LETTER",
+  "EXTRA_CHARGES",
+  "EXTRA_CHARGE_SIMULATION",
 ]);
 
 /** The papers whose own buttons stand here, as on their page. */
@@ -88,6 +90,7 @@ const RECORD_ROUTE: Record<string, (id: string) => string> = {
   COSTING: (id) => `/costing/costing/${id}`,
   CASH_REQUEST: (id) => `/payments/requests/${id}`,
   QUOTATION: (id) => `/sales/quotations/${id}`,
+  EXTRA_CHARGES: (id) => `/operations/files/${id}?tab=extra-charges`,
 };
 
 /** The side panel's label for each fact key the server sends. */
@@ -119,6 +122,7 @@ const FACT_LABEL: Record<string, string> = {
   conveyance: "Conveyance",
   transport_ref: "Transport Document",
   arrival: "Arrival",
+  leaves_port: "Leaves the Port",
   paid: "Paid",
   balance: "Balance",
   beneficiary: "Beneficiary",

@@ -13,6 +13,16 @@
 
 const { UNLOCK_DECISION } = require("./costing.events");
 
+/**
+ * An approval asked for a next version of the costing that was then refused
+ * (15872). The approved sheet went on as it was, so nobody sent it back.
+ * `t` is the approval_task, `costingId` the costing it was asked on.
+ */
+const ofRejectedVersionSql = (t, costingId) => `EXISTS (
+  SELECT 1 FROM costing_version rv
+   WHERE rv.costing_id = ${costingId} AND rv.status = 'REJECTED'
+     AND ${t}.created_at BETWEEN rv.requested_at AND rv.decided_at)`;
+
 /** `c` is the caller's alias for the costing row. */
 const sentBackAtSql = (c) => `(CASE
   WHEN ${c}.status = 'DRAFT' OR (${c}.status = 'REJECTED' AND NOT EXISTS (
@@ -25,8 +35,9 @@ const sentBackAtSql = (c) => `(CASE
      WHERE sb_task.entity_ref = 'costing:' || ${c}.costing_id
        AND sb_task.status IN ('APPROVED', 'VALIDATED', 'REJECTED')
        AND sb_task.decision_label IS DISTINCT FROM '${UNLOCK_DECISION}'
+       AND NOT ${ofRejectedVersionSql("sb_task", `${c}.costing_id`)}
      ORDER BY sb_task.acted_at DESC NULLS LAST, sb_task.created_at DESC
      LIMIT 1), CASE WHEN ${c}.status = 'REJECTED' THEN ${c}.updated_at END)
   END)`;
 
-module.exports = { sentBackAtSql };
+module.exports = { sentBackAtSql, ofRejectedVersionSql };

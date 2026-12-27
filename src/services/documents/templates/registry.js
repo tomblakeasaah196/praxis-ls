@@ -28,6 +28,7 @@ const quotationDocument = require("./quotation-document");
 const transitOrderDocument = require("./transit-order-document");
 const deliveryNoteDocument = require("./delivery-note-document");
 const payslipDocument = require("./payslip");
+const extraCharges = require("./extra-charges");
 const salaryAdvanceAgreement = require("./salary-advance-agreement");
 const accountOpening = require("./account-opening");
 const employmentContract = require("./employment-contract");
@@ -287,6 +288,9 @@ const TEMPLATES = {
     build: stockDocument.countSheet, sampleData: stockDocument.countSample,
   },
 
+  // A sea import's extra charges, for a file and for a saved simulation (15872).
+  ...extraCharges,
+
   DUNNING_LETTER: {
     docType: "DUNNING_LETTER", title: { fr: "Lettre de relance", en: "Payment reminder" }, module: "finance/smart_receivables", fields: ["tone by ageing"],
     build: letterDocument.reminder, sampleData: letterDocument.reminderSample,
@@ -386,6 +390,11 @@ const EMAIL_TOKENS = (data = {}, entity = {}, language = "fr") => {
     delivery_on: k.dateFmt(data.delivery_on) || "",
     due: k.dateFmt(data.due) || "",
     valid_until: k.dateFmt(data.valid_until) || "",
+    leave_on: k.dateFmt(data.leave_on) || "",
+    free_until: k.dateFmt(data.free_until) || "",
+    // When the containers do not share one date (extra_charge_simulation.document.js).
+    last_leave_on: k.dateFmt(data.last_leave_on) || "",
+    first_free_until: k.dateFmt(data.first_free_until) || "",
     original_ref: data.original_ref || "",
     total: amount(totals.total_ttc ?? data.total),
     amount: amount(data.amount),
