@@ -2,7 +2,7 @@
 /**
  * GENERATED FILE — do not hand-edit.
  * The site copy catalogue: every `site.*` string a tenant may override.
- * 1342 keys in 40 sections.
+ * 1347 keys in 40 sections.
  * Source: public-web/src/lib/i18n-dict.ts
  * Regenerate with: node scripts/gen/gen-site-copy-catalogue.js
  *
@@ -1340,6 +1340,11 @@ exports.SITE_COPY_ENTRIES = [
   ["site.verify.onBehalf","verify","On Behalf","On behalf of","Pour le compte de"],
   ["site.verify.privacy","verify","Privacy","Verifications of this document are logged, including the network address they came from.","Les vérifications de ce document sont enregistrées, y compris l’adresse réseau d’où elles proviennent."],
   ["site.verify.reason","verify","Reason","Reason","Motif"],
+  ["site.verify.replacedBody","verify","Replaced Body","It was genuinely signed, and then corrected. A newer version took its place: ask the issuer of the document for it.","Il a bien été signé, puis corrigé. Une version plus récente l’a remplacé : demandez-la à l’émetteur du document."],
+  ["site.verify.replacedBy","verify","Replaced By","Replaced by","Remplacé par"],
+  ["site.verify.replacedOn","verify","Replaced On","Replaced on","Remplacé le"],
+  ["site.verify.replacedTitle","verify","Replaced Title","This document has been replaced","Ce document a été remplacé"],
+  ["site.verify.replacedVersion","verify","Replaced Version","Version","Version"],
   ["site.verify.revokedBody","verify","Revoked Body","It was genuinely applied, and then withdrawn by the issuer. The document should no longer be treated as signed.","Elle a bien été apposée, puis retirée par l’émetteur. Le document ne doit plus être considéré comme signé."],
   ["site.verify.revokedReasonLabel","verify","Revoked Reason Label","Reason for revocation","Motif de la révocation"],
   ["site.verify.revokedTitle","verify","Revoked Title","This signature has been revoked","Cette signature a été révoquée"],

@@ -15,6 +15,7 @@ jest.mock("../../src/modules/commercial/quotation/quotation.repo", () => ({
 }));
 jest.mock("../../src/modules/commercial/quotation/quotation.document", () => ({
   render: jest.fn(async (_c, { language }) => ({ html: `<p>${language}</p>`, data: {}, language })),
+  signedFile: jest.fn(async () => null),
   fields: jest.fn(async () => ({
     totals: { service_ht: 4197000, vat_total: 87972.5, total_ttc: 4284972.5 },
     party: { name: "Acme Trading", lines: ["12 Rue du Port"] },
@@ -83,5 +84,13 @@ test("a link that opens nothing shows no page either", async () => {
     expect(status).toBe(404);
     expect(body.error.code).toBe("NOT_FOUND");
   }
+  expect(document.render).not.toHaveBeenCalled();
+});
+
+test("a signed one shows its signed file, whatever language is asked for (SIG-03)", async () => {
+  document.signedFile.mockResolvedValueOnce({ buffer: Buffer.from("PDF as it was signed") });
+  const { body, status } = await request(app).get("/public/quotations/good/pages?lang=EN");
+  expect(status).toBe(200);
+  expect(body.data.pages[0].text).toBe("PDF as it was signed");
   expect(document.render).not.toHaveBeenCalled();
 });

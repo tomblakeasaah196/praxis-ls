@@ -25,7 +25,7 @@ const given = (v) => v !== null && v !== undefined && String(v).trim() !== "";
 /** `{ entity_id, data }` of one order, or null when there is none. */
 async function data(client, id) {
   const { rows } = await client.query(
-    `SELECT t.*, d.ref AS dossier_ref, cm.name AS client_name, cm.address AS client_address, cm.city AS client_city, cm.niu AS client_niu
+    `SELECT t.*, d.ref AS dossier_ref, d.client_id, cm.name AS client_name, cm.address AS client_address, cm.city AS client_city, cm.niu AS client_niu
        FROM transit_order t
        LEFT JOIN dossier d ON d.dossier_id = t.dossier_id
        LEFT JOIN client_master cm ON cm.client_id = d.client_id
@@ -62,6 +62,7 @@ async function data(client, id) {
 
       client: to.client_name || null,
       party: { name: to.client_name || "", lines: [] },
+      party_ref: to.client_id,
       client_lines: [[to.client_address, to.client_city].filter(given).join(", "), to.client_niu && `NIU ${to.client_niu}`].filter(given),
       dossier_ref: to.dossier_ref || null,
 

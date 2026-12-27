@@ -94,6 +94,7 @@ type SignatureLine = {
   signed_at?: string | null;
   verify_code?: string | null;
   revoked_at?: string | null;
+  replaced_at?: string | null;
 };
 
 /**
@@ -156,7 +157,7 @@ export function DocumentSignatures({ row }: { row: LibraryRow }) {
               {s.status ? <StatusPill status={statusWord(s.status)} tone={statusTone(s.status)} /> : null}
               <span className="num">{dateTimeFmt(s.signed_at)}</span>
               {s.verify_code ? <span className="num">{s.verify_code}</span> : null}
-              {can("approve") && !s.revoked_at ? (
+              {can("approve") && !s.revoked_at && !s.replaced_at ? (
                 <Button size="sm" variant="ghost" onClick={() => void revoke(s)}>
                   {tr("Revoke")}
                 </Button>
@@ -226,7 +227,7 @@ export function DocumentPanel({
             {tr("Open Record")}
           </Button>
         ) : null}
-        {!mail && !archived && can("create") ? (
+        {!mail && !archived && !row.signed && can("create") ? (
           <Button size="sm" variant="outline" onClick={() => onNewVersion(row)}>
             {tr("Upload New Version")}
           </Button>

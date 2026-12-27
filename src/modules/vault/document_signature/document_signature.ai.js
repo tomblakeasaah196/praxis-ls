@@ -19,7 +19,7 @@ module.exports = {
       key: "list_signatures",
       service: (client, args) => service.listByRef(client, args && args.entity_ref),
       permission: { module: "MOD-64", action: "view" },
-      describe: "List signatures on a document, each with its live status (VALID / AMENDED / REVOKED).",
+      describe: "List signatures on a document, each with its live status (VALID / AMENDED / REVOKED / REPLACED by a corrected version).",
     },
     {
       key: "signature_menu",

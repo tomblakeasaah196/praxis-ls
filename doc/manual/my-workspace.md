@@ -2116,7 +2116,7 @@ document, one confirmation covers your next signatures for five minutes.
 | **Method** | How you confirmed it was you: fingerprint or face, password, or a code by email |
 | **IP Address** | The full internet address it came from. Only you see it in full; others see it masked |
 | **Device** | The device and browser |
-| **Status** | **Valid**, **Revoked** or **Reported Not Mine** |
+| **Status** | **Valid**, **Replaced** (the paper was corrected since, and signed again), **Revoked** or **Reported Not Mine** |
 
 It shows 25 signatures at first. Press **Load More** at the bottom for the next 25.
 

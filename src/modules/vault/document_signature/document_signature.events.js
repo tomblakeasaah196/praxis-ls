@@ -20,6 +20,10 @@ module.exports = {
   WINDOW_OPENED: "document_signature.window.opened",
   WINDOW_SIGNED: "document_signature.window.signed",
   WINDOW_CLOSED: "document_signature.window.closed",
+  // A signed paper's life (15950): its PDF filed for good when the last person
+  // signed, and a correction that makes the next version.
+  FILED: "document_signature.filed",
+  REPLACED: "document_signature.replaced",
   // "That Wasn't Me" (14800): the signer reported they did not sign.
   DISOWNED: "document_signature.disowned",
 };

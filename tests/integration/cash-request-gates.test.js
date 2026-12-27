@@ -63,6 +63,9 @@ d("cash-request budget gates (real Postgres)", () => {
        RETURNING w.workflow_id`,
     )).rows.map((r) => r.workflow_id);
 
+    ids.approver = (await client.query(
+      "INSERT INTO app_user (email, full_name, password_hash, status) VALUES ($1, 'Gates Approver', 'x', 'ACTIVE') RETURNING user_id", [`gates.${Date.now()}@example.test`],
+    )).rows[0].user_id;
     ids.client = (await client.query("INSERT INTO client_master (name) VALUES ($1) RETURNING client_id", ["Gates Test Co"])).rows[0].client_id;
     ids.dossier = (await client.query("INSERT INTO dossier (ref, client_id) VALUES ($1,$2) RETURNING dossier_id", [`GTE-${Date.now()}`, ids.client])).rows[0].dossier_id;
     // Raised as a DRAFT on purpose — the first thing asserted is that a budget
@@ -96,6 +99,7 @@ d("cash-request budget gates (real Postgres)", () => {
       await client.query("DELETE FROM dossier WHERE dossier_id = $1", [ids.dossier]);
       await client.query("DELETE FROM client_master WHERE client_id = $1", [ids.client]);
       await client.query("DELETE FROM approval_task WHERE entity_ref = $1", [`cash_request:${ids.request}`]);
+      await client.query("DELETE FROM paper_version WHERE entity_ref = $1", [`cash_request:${ids.request}`]);
       if (ids.chainsOff && ids.chainsOff.length) {
         await client.query("UPDATE workflow SET is_active = true WHERE workflow_id = ANY($1::uuid[])", [ids.chainsOff]);
       }
@@ -178,8 +182,11 @@ d("cash-request budget gates (real Postgres)", () => {
     await client.query("UPDATE costing_line SET unit_cost = 200000 WHERE costing_line_id = $1", [ids.port]);
     await svc.transition(client, { id: ids.request, to: "SUBMITTED", actor: {} });
     await svc.transition(client, { id: ids.request, to: "VALIDATED", actor: {} });
-    const approved = await svc.transition(client, { id: ids.request, to: "APPROVED", actor: {} });
+    const approved = await svc.transition(client, { id: ids.request, to: "APPROVED", actor: { user_id: ids.approver } });
     expect(approved.status).toBe("APPROVED");
+    // Their own signature is on it. A seal that fails is only logged, so it is asked for here (SIG-01).
+    const { rows } = await client.query("SELECT sign_reason, signer_user_id, assurance_level FROM document_signature WHERE entity_ref = $1 AND revoked_at IS NULL", [`cash_request:${ids.request}`]);
+    expect(rows).toEqual([{ sign_reason: "APPROVED_PAYMENT", signer_user_id: ids.approver, assurance_level: "AES_PASSKEY" }]);
     // The costing had approved_at since 12766 and the request did not, so "when
     // was this approved" was answerable only from the audit ledger.
     expect(approved.approved_at).toBeTruthy();
@@ -205,5 +212,14 @@ d("cash-request budget gates (real Postgres)", () => {
     const port = all.lines.find((l) => l.costing_line_id === ids.port);
     expect(port.committed).toBe(180000);
     expect(port.remaining).toBe(20000);
+  });
+
+  test("approved, then rejected and opened again: what comes next is Version 2 (SIG-01)", async () => {
+    const facts = () => require("../../src/modules/vault/document_signature/signed_paper.service").facts(client, "CASH_REQUEST", ids.request);
+    // Sent back once already, before anybody had approved it: that counted no version.
+    expect(await facts()).toMatchObject({ signed: true, version: 1 });
+    await svc.transition(client, { id: ids.request, to: "REJECTED", reason: "Paid by the client", actor: {} });
+    await svc.transition(client, { id: ids.request, to: "DRAFT", actor: {} });
+    expect(await facts()).toMatchObject({ signed: false, version: 2, earlier: [{ version_no: 1, reason: "Paid by the client" }] });
   });
 });

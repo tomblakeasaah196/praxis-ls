@@ -573,7 +573,7 @@ async function entityForPayment(client, entityId) {
 /** The vaulted PDF of an invoice, when one has been rendered. */
 async function vaultByRef(client, entityRef) {
   const { rows } = await client.query(
-    "SELECT doc_id, storage_path FROM document_vault WHERE entity_ref = $1 AND status <> 'ARCHIVED' ORDER BY updated_at DESC LIMIT 1",
+    "SELECT doc_id, storage_path FROM document_vault WHERE entity_ref = $1 AND status <> 'ARCHIVED' AND replaced_at IS NULL ORDER BY updated_at DESC LIMIT 1",
     [entityRef],
   );
   return rows[0] || null;

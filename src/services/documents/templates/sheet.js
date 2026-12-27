@@ -988,7 +988,8 @@ const HAND_MM = { one: 0.6, many: 2 };
  * One document.
  *
  *   title      { fr, en }, the document's name
- *   number     its reference, or the word that stands for one ("Draft")
+ *   number     its reference, or the word that stands for one ("Draft"). A paper
+ *              corrected after it was signed says its version there (cfg.version)
  *   docTitle   the browser's title, when it is not name and number
  *   blocks     the parts above, in reading order; empty ones may be null
  *   foot       { bank, provenance, verify, signed, initials }: a seal carries the
@@ -1004,10 +1005,11 @@ const HAND_MM = { one: 0.6, many: 2 };
  *              ones are no easier to read than a full one set a little smaller
  *   style      rules of its own, for markup only this document has
  */
-function print({ title, number = "", docTitle = null, blocks, foot = {}, words = {}, floor = READABLE, whole = floor, style = "" }, cfg, entity) {
+function print({ title, number: ref = "", docTitle = null, blocks, foot = {}, words = {}, floor = READABLE, whole = floor, style = "" }, cfg, entity) {
   const lang = cfg.language === "fr" ? "fr" : "en";
   // A document in a third language names itself in one word, already resolved.
   const heading = typeof title === "string" ? L(title, title) : title;
+  const number = ref && cfg.version > 1 ? `${ref} · Version ${cfg.version}` : ref;
   const width = pageWidthMm(cfg);
   const budget = k.fitBudgetMm(cfg);
   const list = (blocks || []).filter(Boolean);

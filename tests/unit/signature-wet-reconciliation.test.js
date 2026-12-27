@@ -69,6 +69,8 @@ function loadWith({ jobStatus = "PRINTED", duplicate = false } = {}) {
   }));
   jest.doMock("../../src/services/signatures/canonical", () => ({
     build: jest.fn().mockReturnValue({ hash: "hash-1", payload: {}, version: 1 }),
+    hash: jest.fn().mockReturnValue("hash-1"),
+    baseVersion: () => 1,
   }));
   jest.doMock("../../src/modules/vault/signature_request/signature_request.service", () => ({
     assertUnamended: jest.fn().mockResolvedValue({}),
@@ -85,11 +87,14 @@ function loadWith({ jobStatus = "PRINTED", duplicate = false } = {}) {
   return { service, repo, sigRepo, requestRepo };
 }
 
+/** An issued paper that nobody corrected since it was printed. */
+const db = { query: async (sql) => ({ rows: /FROM "delivery_note"/.test(sql) ? [{ value: "ISSUED" }] : [] }) };
+
 describe("wet-signature reconciliation behaviour", () => {
   test("all corroborating checks passing writes one WET / INK signature and completes the chain", async () => {
     const { service, repo, sigRepo, requestRepo } = loadWith();
 
-    const out = await service.decodeAndReconcile({}, { ingestId: "ingest-1", actor: { user_id: "user-1" } });
+    const out = await service.decodeAndReconcile(db, { ingestId: "ingest-1", actor: { user_id: "user-1" } });
 
     expect(sigRepo.insert).toHaveBeenCalledTimes(1);
     expect(sigRepo.insert.mock.calls[0][1]).toMatchObject({
@@ -106,12 +111,21 @@ describe("wet-signature reconciliation behaviour", () => {
   test("a duplicate scan goes to review and never moves a terminal job or writes a second signature", async () => {
     const { service, repo, sigRepo } = loadWith({ jobStatus: "RECONCILED", duplicate: true });
 
-    const out = await service.decodeAndReconcile({}, { ingestId: "ingest-1", actor: { user_id: "user-1" } });
+    const out = await service.decodeAndReconcile(db, { ingestId: "ingest-1", actor: { user_id: "user-1" } });
 
     expect(sigRepo.insert).not.toHaveBeenCalled();
     expect(repo.transitionJob).not.toHaveBeenCalled();
     expect(out.match_status).toBe("REVIEW");
     expect(out.match_notes).toContain("PRINT_JOB_NOT_OPEN");
     expect(out.match_notes).toContain("ALREADY_RECONCILED");
+  });
+
+  test("a copy printed before the paper was corrected goes to review, and signs nothing (SIG-01)", async () => {
+    const { service, sigRepo } = loadWith();
+    const corrected = { query: async (sql) => ({ rows: /FROM paper_version/.test(sql) ? [{}] : [] }) };
+    const out = await service.decodeAndReconcile(corrected, { ingestId: "ingest-1", actor: { user_id: "user-1" } });
+    expect(sigRepo.insert).not.toHaveBeenCalled();
+    expect(out.match_status).toBe("REVIEW");
+    expect(out.match_notes).toContain("PAPER_CORRECTED_SINCE");
   });
 });

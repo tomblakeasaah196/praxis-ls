@@ -173,9 +173,34 @@ Under the preview:
 3. Choose the file and press **Upload**.
 
 The new file takes the old one's place in the list. The old one stays under **Versions**. An email's
-attachment and an archived document have no new version.
+attachment, an archived document and a [signed paper](#lib-signed) have no new version.
 
 [Watch: versions and a new version](video:lib1-library@01:44)
+
+### Signed Papers {#lib-signed}
+
+When the last person has signed a paper, such as a transit order, a delivery note or a contract, its PDF is
+filed here by itself. That file never changes. It is the one everybody opens, prints and sends, and the one
+the code printed on the paper is checked against.
+
+A signed paper cannot be edited, and no file can be uploaded in its place. To correct one:
+
+1. Open its record. On the document, **Open Record** takes you there.
+2. On a transit order or a delivery note, press **Correct This Paper**. Whoever may approve that paper can.
+3. Say what is being corrected, and press **Correct This Paper**.
+
+It goes back to draft as version 2, with the same number, and is approved and signed again. The first
+version stays on the record, on the **Signatures** tab, under **Earlier Versions**: **View Signed File**
+opens it. Anybody who scans its code reads that it was replaced, by which version and when.
+
+The other papers keep their own way: a credit note for an invoice, **Revise** for a quotation, **Request
+Unlock** for a costing or a purchase order, an amendment for a contract.
+
+| Message | What it means | What to do |
+|---|---|---|
+| This paper is signed, so it cannot be changed. | Somebody has signed it | The message says which way to correct it |
+| This paper is out for signature, so it cannot be changed. | Somebody has the signing link | Cancel the signing request, or use **Correct This Paper** |
+| This paper is still a draft. | It was sent to be signed too early | Issue it first |
 
 ### Remove Documents {#lib-remove needs="MOD-64 delete or MOD-03 delete or MOD-04 delete or MOD-01 delete or MOD-12 delete"}
 

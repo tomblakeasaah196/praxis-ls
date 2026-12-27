@@ -61,6 +61,7 @@ function makeSignature(over = {}) {
 function makeClient({
   signature = makeSignature(),
   vaultHash = "deadbeef",
+  sealedAt = new Date("2026-03-03T13:36:00Z"),
   settings = {},
   scans = [],
 } = {}) {
@@ -78,7 +79,7 @@ function makeClient({
         return { rows: signature ? [signature] : [] };
       }
       if (/FROM document_vault WHERE doc_id/.test(sql)) {
-        return { rows: vaultHash ? [{ doc_id: params[0], content_hash: vaultHash, version_no: 1, status: "VERIFIED" }] : [] };
+        return { rows: vaultHash ? [{ doc_id: params[0], content_hash: vaultHash, version_no: 1, status: "VERIFIED", sealed_at: sealedAt }] : [] };
       }
       if (/FROM corporate_entity/.test(sql)) {
         return { rows: [{ legal_name: "Smart Logistics SARL", trading_name: null, rccm: "RC/DLA/2019/B/1234", niu: "M0119...", address: "Douala", country_code: "CM" }] };
@@ -211,11 +212,64 @@ describe("the two verdicts, on separate lines", () => {
     expect(out.verdicts.find((v) => v.key === "artifact").state).toBe("FAIL");
   });
 
+  test("SIG-02: a file that was printed again after signing proves nothing, and nothing is claimed for it", async () => {
+    // Every print used to give its own fingerprint to the signatures, so the
+    // two always matched: a changed order still read "the exact file".
+    withLiveDoc(fixtures.FINAL_INVOICE);
+    const out = await service.resolve(makeClient({ sealedAt: null }), { code: CODE, lang: "en" });
+    const artifact = out.verdicts.find((v) => v.key === "artifact");
+    expect(artifact.state).toBe("UNKNOWN");
+    expect(artifact.message).toBe("The signed file is archived once the last person has signed.");
+  });
+
+  test.each([
+    ["en", "This paper was signed before signed files were kept."],
+    ["fr", "Ce document a été signé avant la conservation des fichiers signés."],
+  ])("SIG-02: signed by everybody before signed files were kept, no file is promised (%s)", async (lang, words) => {
+    withLiveDoc(fixtures.FINAL_INVOICE);
+    const before = jest.spyOn(require("../../src/modules/vault/document_signature/signed_paper.service"), "signedBefore").mockResolvedValue(true);
+    const out = await service.resolve(makeClient({ sealedAt: null }), { code: CODE, lang });
+    expect(out.verdicts.find((v) => v.key === "artifact")).toMatchObject({ state: "UNKNOWN", message: words });
+    expect(before).toHaveBeenCalledTimes(1);
+  });
+
   test("a document not yet rendered says so rather than failing", async () => {
     withLiveDoc(fixtures.FINAL_INVOICE);
     const client = makeClient({ signature: makeSignature({ artifact_hash: null }) });
     const out = await service.resolve(client, { code: CODE, lang: "en" });
     expect(out.verdicts.find((v) => v.key === "artifact").state).toBe("UNKNOWN");
+  });
+});
+
+describe("SIG-01 — a corrected paper's signatures show as replaced", () => {
+  const replaced = (over = {}) => makeSignature({
+    replaced_at: new Date("2026-04-02T09:00:00Z"), replaced_by_version: 2,
+    revoked_at: new Date("2026-04-02T09:00:00Z"), revoke_reason: "Wrong port of loading", ...over,
+  });
+
+  test("it says replaced, by which version and when, and never withdrawn", async () => {
+    withLiveDoc({ ...fixtures.FINAL_INVOICE, number: "FCT-2026-9999" });
+    const client = makeClient({ signature: replaced() });
+    const out = await service.resolve(client, { code: CODE, lang: "en" });
+    expect(out.status).toBe("REPLACED");
+    expect(out.replaced).toEqual({ at: new Date("2026-04-02T09:00:00Z"), by_version: 2 });
+    expect(out.signature.revoked_at).toBeNull();
+    expect(out.signature.revoke_reason).toBeNull();
+  });
+
+  test("what the record says now is the next version, so nobody is accused of changing this one", async () => {
+    const alarm = jest.spyOn(sigService, "onAmendmentDetected").mockResolvedValue();
+    withLiveDoc({ ...fixtures.FINAL_INVOICE, number: "FCT-2026-9999" });
+    const out = await service.resolve(makeClient({ signature: replaced() }), { code: CODE, lang: "en" });
+    expect(out.verdicts.map((v) => [v.key, v.state])).toEqual([["artifact", "PASS"]]);
+    expect(out.changes).toEqual([]);
+    expect(alarm).not.toHaveBeenCalled();
+  });
+
+  test("with no signed file on record, none is promised", async () => {
+    withLiveDoc(fixtures.FINAL_INVOICE);
+    const out = await service.resolve(makeClient({ signature: replaced({ artifact_hash: null }) }), { code: CODE, lang: "en" });
+    expect(out.verdicts).toEqual([]);
   });
 });
 

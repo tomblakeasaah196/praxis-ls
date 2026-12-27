@@ -155,13 +155,20 @@ function stateOf(party, request) {
   return ["COMPLETED", "DECLINED", "VOIDED", "EXPIRED"].includes(request.status) ? "CLOSED" : "OPEN";
 }
 
-/** The signature this person already gave, for whoever opens the link again. */
+/**
+ * The signature this person already gave, for whoever opens the link again.
+ * `replaced`: the paper was corrected since (D4), so theirs is on the version before.
+ */
 async function givenBy(client, { party, request }) {
-  const rows = await sigRepo.listByRef(client, request.entity_ref);
-  const row = rows.find((r) => r.signature_request_id === request.request_id && r.signer_email === party.email && !r.revoked_at);
-  return row
-    ? { name: row.signer_name, role: row.signer_role || null, signed_at: row.signed_at, verify_code: tokens.formatCode(row.verify_code) }
-    : null;
+  const rows = (await sigRepo.listByRef(client, request.entity_ref))
+    .filter((r) => r.signature_request_id === request.request_id && r.signer_email === party.email);
+  const row = rows.find((r) => !r.revoked_at);
+  return {
+    replaced: !row && rows.some((r) => r.replaced_at),
+    signed: row
+      ? { name: row.signer_name, role: row.signer_role || null, signed_at: row.signed_at, verify_code: tokens.formatCode(row.verify_code) }
+      : null,
+  };
 }
 
 /** The ways this person can sign, and no other (SIG-06): the tenant's, narrowed to the sender's. */
@@ -196,21 +203,23 @@ async function resolve(client, { token, lang = null, markViewed = true, env = "l
   // language the document itself is written in.
   const language = langOf(lang || party.language || about.language);
 
-  const state = stateOf(party, request);
+  const settled = stateOf(party, request);
+  const { signed, replaced } = settled === "SIGNED" ? await givenBy(client, { party, request }) : { signed: null, replaced: false };
+  const state = replaced ? "AMENDED" : settled;
   const menu = state === "OPEN" ? await waysToSign(client, { party, request, language }) : menuOf();
 
-  // The document AS REQUESTED — from the signature that will be written, which
-  // does not exist yet, so from the live record's canonical payload. This is
-  // the one place a live read is correct: the signer is about to attest to the
-  // CURRENT contents, and `assertUnamended` has just proved they match the
-  // snapshot.
+  // The document AS REQUESTED: the contents kept with the request. One sent
+  // before they were kept is read from the record, and only while it waits to be
+  // signed: afterwards the record may be a later draft, which is nobody's to
+  // read through an old link.
   let asRequested = null;
   try {
-    const liveDoc = await sigService.loadDoc(client, {
-      docType: request.doc_type, entityRef: request.entity_ref,
-    });
-    const payload = canonical.canonical(request.doc_type, liveDoc, request.payload_version);
-    asRequested = summary.summarise(request.doc_type, payload, language);
+    let payload = await repo.requestPayload(client, request.request_id);
+    if (!payload && state === "OPEN") {
+      const liveDoc = await sigService.loadDoc(client, { docType: request.doc_type, entityRef: request.entity_ref });
+      payload = canonical.canonical(request.doc_type, liveDoc, request.payload_version);
+    }
+    asRequested = payload && summary.summarise(request.doc_type, payload, language);
   } catch (err) {
     logger.warn({ err: err && err.message, request_id: request.request_id }, "signing page could not summarise the document");
   }
@@ -249,7 +258,7 @@ async function resolve(client, { token, lang = null, markViewed = true, env = "l
     test_environment: env === "sandbox",
     status: party.status,
     state,
-    signed: state === "SIGNED" ? await givenBy(client, { party, request }) : null,
+    signed,
     request: {
       doc_type: request.doc_type,
       /*
@@ -406,7 +415,9 @@ async function complete(client, opts) {
 
   // RULE 3 — before anything else.
   const liveDoc = await requestService.assertUnamended(client, request);
-  const { payload, hash, version } = canonical.build(request.doc_type, liveDoc);
+  // Everybody a request asks signs the page it was made over.
+  const asked = await repo.requestPayload(client, request.request_id);
+  const { payload, hash, version } = canonical.build(request.doc_type, liveDoc, asked ? request.payload_version : null, asked);
 
   // The card must be one the sender allowed AND one the tenant still offers.
   const menu = await presets.resolveMenu(client, { docType: request.doc_type, language });
@@ -537,6 +548,7 @@ async function complete(client, opts) {
   const advanced = await requestService.advance(client, {
     request, party: settled, sendEmail, language,
   });
+  await require("../document_signature/signed_paper.service").fileSoon(client, request.entity_ref);
 
   /*
    * The certificate, on the final signature (§6.7).
@@ -678,7 +690,8 @@ async function printCopy(client, { request, party, origin = null, env = "live" }
   if (!(await wetRepo.openJobForParty(client, party.party_id))) return null;
   await requestService.assertUnamended(client, request);
   const templateSvc = require("../../documents/template/template.service");
-  return templateSvc.documentSheet(client, {
+  // Drawn, never the file on record: that one has no code to match the sheet back by.
+  return templateSvc.drawSheet(client, {
     docType: request.doc_type, recordId: String(request.entity_ref).split(":").slice(1).join(":"), origin, language: party.language, env,
   });
 }
