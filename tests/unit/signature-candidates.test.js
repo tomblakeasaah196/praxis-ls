@@ -209,6 +209,20 @@ describe("who may be asked to sign", () => {
       const out = await candidates.list(connection({ about: { ...about, language: "EN" } }), { docType: "QUOTATION", entityRef: "quotation:1" });
       expect(out.message).toEqual({ language: "en", text: "Please read and sign this document from Example Logistics: Quotation TRO-2027-0001. If something is not right, reply to this email before you sign." });
     });
+
+    test("where the company allows the paper one language, the message is in it, whoever it goes to (LAN-02)", async () => {
+      const allows = (family, only, answers) => {
+        const db = connection(answers);
+        return { query: async (sql) => (/live\.paper_language/.test(sql) ? { rows: [{ family, languages: [only] }] } : db.query(sql)) };
+      };
+      // The client reads French, the company prints this paper in English only.
+      const order = await candidates.list(allows("BUSINESS", "en", { about }), { docType: "TRANSIT_ORDER", entityRef: "transit_order:1" });
+      expect(order.message.language).toBe("en");
+      expect(order.message.text).toMatch(/^Please read and sign this document from Example Logistics/);
+      // A quotation already written in English keeps it, like its email and its page.
+      const quotation = await candidates.list(allows("BUSINESS", "fr", { about: { ...about, language: "en", written: "en" } }), { docType: "QUOTATION", entityRef: "quotation:1" });
+      expect(quotation.message.language).toBe("en");
+    });
   });
 
   test("the record id is taken from the ref, and a malformed ref resolves nothing", async () => {

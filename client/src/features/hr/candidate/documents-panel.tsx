@@ -37,6 +37,7 @@ import { useUpload } from "@/lib/use-upload";
 import { fileToDataUrl } from "@/lib/image-compress";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { dateFmt, dateTimeFmt } from "@/lib/format";
+import { useFamilyLanguage } from "@/lib/paper-languages";
 import * as api from "@/lib/candidate-api";
 import { FilePreview } from "./file-preview";
 import { COMMON_DOCUMENTS } from "./stages";
@@ -110,7 +111,9 @@ export function RequestDialog({
   const [items, setItems] = React.useState<string[]>([]);
   const [other, setOther] = React.useState("");
   const [due, setDue] = React.useState("");
-  const [language, setLanguage] = React.useState<"en" | "fr">("en");
+  const { only } = useFamilyLanguage("STAFF");
+  const [picked, setLanguage] = React.useState<"en" | "fr">("en");
+  const language = only ?? picked;
   const [message, setMessage] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -184,17 +187,19 @@ export function RequestDialog({
           <Field label={tr("Due By")}>
             <DateField value={due} onChange={setDue} min={new Date().toISOString().slice(0, 10)} />
           </Field>
-          <Field label={canMail ? tr("Email Language") : tr("Language")}>
-            <Segmented
-              label={canMail ? tr("Email Language") : tr("Language")}
-              value={language}
-              onChange={setLanguage}
-              options={[
-                { value: "en", label: "English" },
-                { value: "fr", label: "Français" },
-              ]}
-            />
-          </Field>
+          {!only && (
+            <Field label={canMail ? tr("Email Language") : tr("Language")}>
+              <Segmented
+                label={canMail ? tr("Email Language") : tr("Language")}
+                value={language}
+                onChange={setLanguage}
+                options={[
+                  { value: "en", label: "English" },
+                  { value: "fr", label: "Français" },
+                ]}
+              />
+            </Field>
+          )}
         </div>
         <Field label={tr("Note on the Upload Page")} htmlFor="req-message">
           <Textarea id="req-message" rows={2} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={tr("Scans or clear phone photos are fine.")} />

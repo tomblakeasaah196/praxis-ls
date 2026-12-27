@@ -248,7 +248,9 @@ async function messageFor(client, { docType, entityRef, counterparty, tenantName
   try {
     const about = await mail.senderOf(client, entityRef, tenantName);
     const first = counterparty && (counterparty.signatories.find((s) => s.is_primary) || counterparty.signatories[0]);
-    const known = [about.language, first && first.language, counterparty && counterparty.party_language]
+    // One language allowed for this paper (LAN-02): the message is in it, like the email that carries it.
+    const only = await mail.fixedLanguage(client, { doc_type: docType, entity_ref: entityRef });
+    const known = [only, about.language, first && first.language, counterparty && counterparty.party_language]
       .map((l) => String(l || "").toLowerCase().slice(0, 2)).find((l) => l === "en" || l === "fr");
     const language = known || String(await require("../../documents/template/template.service")
       .documentLanguage(client, docType, { entity_id: about.entityId, data: {} })).toLowerCase().slice(0, 2);

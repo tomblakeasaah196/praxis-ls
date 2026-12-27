@@ -37,6 +37,7 @@ const quotationDoc = require("./quotation.document");
 const finalInvoice = require("../../finance/final_invoice/final_invoice.service");
 const numbering = require("../../../services/documents/numbering.service");
 const documents = require("../../../services/documents/document.service");
+const paperLanguage = require("../../../services/documents/paper-language");
 const shipmentDetails = require("../../operations/shipment_details/shipment_details.service");
 const { paperSignature, REPLACED } = require("../../operations/_shared/paper-signature");
 const { getRule, getSetting } = require("../../../shared/config/settings");
@@ -262,6 +263,9 @@ async function assertSameCompany(client, { requestLeadId, lead }) {
 async function createDraft(client, { data, actor = {} }) {
   assertLanguage(data.language);
   assertOutput(data.default_output);
+  // The one language quotations go out in, where the company has one (LAN-01).
+  const only = await paperLanguage.fixed(client, "QUOTATION");
+  const language = only ? only.toUpperCase() : data.language || rules.DEFAULT_LANGUAGE;
   const id = await atomically(client, async () => {
     const quoteRequestId = await resolveQuoteRequest(client, {
       quoteRequestId: data.quote_request_id || null, opportunityId: data.opportunity_id || null, clientId: data.client_id || null,
@@ -296,14 +300,14 @@ async function createDraft(client, { data, actor = {} }) {
       title: data.title || (request && request.title) || null,
       // English, unless the caller chose French: one click on the editor
       // switches it (ENG-05). Never both (LNG-01).
-      language: data.language || rules.DEFAULT_LANGUAGE,
+      language,
       default_output: data.default_output || "EXTRACT",
       template_id: template ? template.template_id : null,
       version: 1,
       // The worksheet (15590): notes, the standard terms in its language, the
       // party's payment days, each family printed as one total until chosen.
       notes: data.notes || null,
-      terms: data.terms !== undefined ? data.terms || null : termsIn(await readTerms(client), data.language || rules.DEFAULT_LANGUAGE),
+      terms: data.terms !== undefined ? data.terms || null : termsIn(await readTerms(client), language),
       payment_terms_days: data.payment_terms_days !== undefined && data.payment_terms_days !== null
         ? data.payment_terms_days
         : await quotationDoc.paymentDays(client, { client_id: clientId, lead_id: lead ? lead.lead_id : null }),
@@ -349,6 +353,7 @@ async function updateDraft(client, { id, patch = {}, lines = null, actor = {} })
   // Approved and signed, but not sent: a change is allowed, and takes both off below (QUO-7).
   if (!rules.isSettled(before)) await signedPaper.assertEditable(client, "QUOTATION", id);
   assertLanguage(patch.language);
+  if (patch.language && patch.language !== rules.languageOf(before)) await paperLanguage.assertAllowed(client, "QUOTATION", patch.language);
   assertOutput(patch.default_output);
   await atomically(client, async () => {
     const fields = {};

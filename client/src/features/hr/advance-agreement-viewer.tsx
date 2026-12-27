@@ -37,6 +37,7 @@ import { DocumentPreview } from "@/components/document-preview";
 import type { PdfPagesHandle } from "@/components/pdf-pages";
 import { errMsg } from "@/lib/use-resource";
 import * as hrApi from "@/lib/hr-api";
+import { usePaperLanguage } from "@/lib/paper-languages";
 import { openingLanguage } from "./agreement-language";
 
 export function AgreementViewer({
@@ -51,6 +52,7 @@ export function AgreementViewer({
 }) {
   const id = request.salary_advance_request_id;
   const [lang, setLang] = React.useState<hrApi.AgreementLanguage>(() => openingLanguage(request));
+  const { only } = usePaperLanguage("SALARY_ADVANCE_AGREEMENT");
   const pages = React.useRef<PdfPagesHandle>(null);
 
   // One download at a time: the button says it is working, and a second press
@@ -99,15 +101,18 @@ export function AgreementViewer({
     >
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Segmented
-            label={tr("Agreement Language")}
-            value={lang}
-            onChange={setLang}
-            options={[
-              { value: "en", label: tr("English") },
-              { value: "fr", label: tr("French") },
-            ]}
-          />
+          {/* One language for the company's staff papers: no other printing to offer. */}
+          {!only && (
+            <Segmented
+              label={tr("Agreement Language")}
+              value={lang}
+              onChange={setLang}
+              options={[
+                { value: "en", label: tr("English") },
+                { value: "fr", label: tr("French") },
+              ]}
+            />
+          )}
           {signed && <Pill tone="ok">{signed === "fr" ? tr("Signed in French") : tr("Signed in English")}</Pill>}
         </div>
         <DocumentPreview

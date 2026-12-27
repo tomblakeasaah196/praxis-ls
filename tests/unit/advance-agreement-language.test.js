@@ -273,6 +273,40 @@ describe("signing records the language signed", () => {
   });
 });
 
+/* ── One language for the company's staff papers (LAN-01) ──────────────── */
+
+describe("a company that writes its staff papers in English only", () => {
+  const paperLanguage = require("../../src/services/documents/paper-language");
+  const english = { query: jest.fn(async (sql) => ({ rows: /paper_language/.test(sql) ? [{ family: "STAFF", languages: ["en"] }] : [] })) };
+  /** What the renderer would be allowed while it prints. */
+  let allowed;
+  beforeEach(() => {
+    allowed = null;
+    const see = (out) => async (c) => { allowed = await paperLanguage.allowed(c, "SALARY_ADVANCE_AGREEMENT"); return out; };
+    templates.generate.mockImplementation(see({ doc_id: "vault-1", buffer: Buffer.from("%PDF") }));
+    templates.preview.mockImplementation(see({ html: "", language: "fr" }));
+  });
+
+  it("signs a new agreement in English, whatever the employee's screen is in", async () => {
+    await service.signMine(english, { id: "req-1", marks: { signature: { image: "data:image/png;base64,SIG" } }, proof: { otp_code: "1" }, language: "fr", actor: employee });
+    expect(repo.transition).toHaveBeenCalledWith(english, "req-1", expect.objectContaining({ patch: expect.objectContaining({ signed_language: "en" }) }));
+  });
+
+  it("never prints one signed in French again in English over the signed copy", async () => {
+    repo.get.mockResolvedValue(signed("fr"));
+    const out = await service.agreementPdf(english, { id: "req-1", actor: employee, own: true, language: "en" });
+    expect(allowed).toEqual(["fr"]);
+    expect(out).toMatchObject({ language: "fr", signed_language: "fr" });
+    await service.agreementView(english, { id: "req-1", actor: employee, own: true, language: "en" });
+    expect(allowed).toEqual(["fr"]);
+  });
+
+  it("prints one nobody has signed in English", async () => {
+    await service.agreementPdf(english, { id: "req-1", actor: employee, own: true, language: "fr" });
+    expect(allowed).toEqual(["en"]);
+  });
+});
+
 /* ── The routes' validation ───────────────────────────────────────────── */
 
 describe("what the routes accept", () => {

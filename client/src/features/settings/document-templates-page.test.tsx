@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { choose } from "@/test/choose";
 import { MemoryRouter } from "react-router-dom";
@@ -21,6 +21,8 @@ const calls: { path: string; method?: string; body?: Body }[] = [];
 const downloads: { path: string; body: Body }[] = [];
 let mayEdit = true;
 let override: Body | null = null;
+/** What the admin console allows, by document type (LAN-01). */
+let languages: Record<string, string[]> = {};
 const success = vi.fn();
 
 vi.mock("@/lib/api-client", async () => {
@@ -29,6 +31,7 @@ vi.mock("@/lib/api-client", async () => {
     ...actual,
     tenant: vi.fn(async (path: string, opts?: { method?: string; body?: Body }) => {
       calls.push({ path, method: opts?.method, body: opts?.body });
+      if (path === "/document-templates/languages") return { types: languages, families: {} };
       if (path === "/document-templates") {
         return [
           { docType: "FINAL_INVOICE", title: { en: "Invoice" }, module: "finance", fields: [] },
@@ -73,6 +76,7 @@ beforeEach(() => {
   downloads.length = 0;
   mayEdit = true;
   override = null;
+  languages = {};
   success.mockReset();
 });
 
@@ -97,6 +101,17 @@ describe("the Document Templates screen", () => {
     // Tax breakdown and Logo Align printed nothing and are gone (DT-06).
     expect(screen.queryByText(/Tax breakdown/i)).toBeNull();
     expect(screen.queryByText(/Logo Align/i)).toBeNull();
+  });
+
+  it("asks for a language only where the company is allowed two (LAN-01)", async () => {
+    mount();
+    await loaded();
+    expect(screen.getByLabelText("Language")).toBeInTheDocument();
+    cleanup();
+    languages = { FINAL_INVOICE: ["en"] };
+    mount();
+    await loaded();
+    await waitFor(() => expect(screen.queryByLabelText("Language")).toBeNull());
   });
 
   it("names the Margin box, which read as its value (\"16\") to a screen reader", async () => {

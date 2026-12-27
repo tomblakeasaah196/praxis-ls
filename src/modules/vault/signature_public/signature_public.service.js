@@ -123,7 +123,10 @@ async function resolveToken(client, token) {
   const request = await repo.getRequest(client, party.request_id);
   if (!request) throw notFound();
 
-  return { party, request };
+  // One language allowed for this paper (LAN-02): the page, its emails and the
+  // document are in it, and the page offers no other.
+  const only = await mail.fixedLanguage(client, request);
+  return { party: only ? { ...party, language: only } : party, request, only };
 }
 
 /** A settled party gets a plain answer rather than the signing form. */
@@ -200,11 +203,11 @@ const menuOf = (cards = [], first = null) => ({ cards, default: first || null, b
  * with a reason, and a client read it as a page that was broken.
  */
 async function resolve(client, { token, lang = null, markViewed = true, env = "live" }) {
-  const { party, request } = await resolveToken(client, token);
+  const { party, request, only } = await resolveToken(client, token);
   const about = await mail.aboutDocument(client, request.entity_ref);
   // The reader's own choice, else what is held for this signer, else the
   // language the document itself is written in.
-  const language = langOf(lang || party.language || about.language);
+  const language = langOf(only || lang || party.language || about.language);
 
   const settled = stateOf(party, request);
   const { signed, replaced } = settled === "SIGNED" ? await givenBy(client, { party, request }) : { signed: null, replaced: false };
@@ -256,6 +259,8 @@ async function resolve(client, { token, lang = null, markViewed = true, env = "l
 
   return {
     language,
+    // The company allows this paper one language: the page shows no other.
+    language_fixed: Boolean(only),
     company: about.company,
     // The link says it was made in TEST: the page tells the reader so.
     test_environment: env === "sandbox",
@@ -310,7 +315,7 @@ async function resolve(client, { token, lang = null, markViewed = true, env = "l
  * payload and cannot be replayed against another document in the same window.
  */
 async function sendOtp(client, { token, lang = null, tenantName = "" }) {
-  const { party, request } = await resolveToken(client, token);
+  const { party, request, only } = await resolveToken(client, token);
   assertSignable(party, request);
 
   const { code, otp: row, resent } = await otp.issue(repo, client, {
@@ -322,7 +327,7 @@ async function sendOtp(client, { token, lang = null, tenantName = "" }) {
 
   const about = await mail.senderOf(client, request.entity_ref, tenantName);
   const { subject, html, text } = mail.otpEmail({
-    party, request, code, tenantName, language: langOf(lang || party.language || about.language),
+    party, request, code, tenantName, language: langOf(only || lang || party.language || about.language),
     docNumber: about.number, company: about.company, brand: about.brand, theirs: about.theirs,
   });
   await mail.send(client, {
@@ -413,9 +418,8 @@ async function complete(client, opts) {
     fullName = null, partyRole = null, comments = null,
     ip = null, userAgent = null, lang = "fr", sendEmail = null, origin = null,
   } = opts;
-  const language = langOf(lang);
-
-  const { party, request } = await resolveToken(client, token);
+  const { party, request, only } = await resolveToken(client, token);
+  const language = langOf(only || lang);
   assertSignable(party, request);
 
   // RULE 3 — before anything else.
@@ -607,8 +611,8 @@ async function complete(client, opts) {
  * what those parties attested to, and the verification portal keeps saying so.
  */
 async function declineSigning(client, { token, reasonCode, note = null, lang = "fr" }) {
-  const language = langOf(lang);
-  const { party, request } = await resolveToken(client, token);
+  const { party, request, only } = await resolveToken(client, token);
+  const language = langOf(only || lang);
   assertSignable(party, request);
 
   const allowed = await presets.reasons(client, { kind: "DECLINE" });

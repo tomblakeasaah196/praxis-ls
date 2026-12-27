@@ -119,6 +119,8 @@ export type AoView = {
   reference: string;
   status: ApplicationStatus;
   language: AoLang;
+  /** The languages the page is offered in; one when the company writes in one. */
+  languages?: AoLang[];
   revision: number;
   company_name: string;
   supplier_name: string;
@@ -135,7 +137,7 @@ export type AoView = {
   can_download: boolean;
   config: AoConfig | null;
 };
-export type OpenForm = { token: string; name: string; legal_name: string; country_code: string };
+export type OpenForm = { token: string; name: string; legal_name: string; country_code: string; languages?: AoLang[] };
 export type SignCard = { preset_code: "STAMP" | "DRAWN"; label: string; blurb: string | null };
 export type SignStart = { signer: { full_name: string; email_masked: string }; cards: SignCard[] };
 

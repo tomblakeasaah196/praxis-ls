@@ -24,6 +24,7 @@ import { RecipientField } from "@/features/comms/inbox/composer/recipient-field"
 import { useResource, errMsg } from "@/lib/use-resource";
 import { tr, tv } from "@/lib/i18n";
 import { documentTypeName } from "@/lib/names";
+import { useFamilyLanguage } from "@/lib/paper-languages";
 import { serverWords } from "@/lib/server-words";
 import { useCan } from "@/lib/route-access";
 import {
@@ -144,6 +145,8 @@ function RequestForm({
       (fresh.length ? fresh : options.documents).map((d) => d.document_type_id),
     );
   });
+  // With one language allowed the server opens in it, and there is no switch.
+  const { only } = useFamilyLanguage("BUSINESS");
   const [language, setLanguage] = React.useState<Lang>(options.language);
   const [subject, setSubject] = React.useState(
     options.defaults[options.language].subject,
@@ -316,18 +319,20 @@ function RequestForm({
         )}
       </fieldset>
 
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-sm font-medium text-foreground">{tr("Language")}</span>
-        <Segmented
-          label={tr("Email language")}
-          value={language}
-          onChange={switchLanguage}
-          options={[
-            { value: "en", label: "English" },
-            { value: "fr", label: "Français" },
-          ]}
-        />
-      </div>
+      {!only && (
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-sm font-medium text-foreground">{tr("Language")}</span>
+          <Segmented
+            label={tr("Email language")}
+            value={language}
+            onChange={switchLanguage}
+            options={[
+              { value: "en", label: "English" },
+              { value: "fr", label: "Français" },
+            ]}
+          />
+        </div>
+      )}
 
       {joined ? <LockedSubject subject={joined.reply_subject} /> : (
         <Field label={tr("Subject")} error={errors.subject}>

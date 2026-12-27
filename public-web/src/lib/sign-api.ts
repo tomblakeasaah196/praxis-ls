@@ -18,6 +18,8 @@ export type SignWay = {
 
 export type SignPayload = {
   language: SignLang;
+  /** The company writes this paper in one language: the page offers no other (LAN-02). */
+  language_fixed?: boolean;
   company: string | null;
   test_environment: boolean;
   /** Where the link stands. Only OPEN shows a form. */

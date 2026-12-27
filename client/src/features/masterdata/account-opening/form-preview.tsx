@@ -9,6 +9,7 @@ import type { FormLanguage } from "@/lib/client-applications-api";
 import { Field } from "@/components/ui/modal";
 import { Segmented } from "@/components/ui/segmented";
 import { FORM_LANGUAGES } from "@/lib/client-applications-api";
+import { usePaperLanguage } from "@/lib/paper-languages";
 import { CountrySelect } from "./countries";
 import { LANG_LABEL } from "./form-words";
 
@@ -48,7 +49,7 @@ export function FormPreview({
   sepa,
   country,
   onCountry,
-  lang,
+  lang: picked,
   onLang,
 }: {
   layout: AccountOpeningLayout;
@@ -58,6 +59,8 @@ export function FormPreview({
   lang: FormLanguage;
   onLang: (l: FormLanguage) => void;
 }) {
+  const { only } = usePaperLanguage("ACCOUNT_OPENING");
+  const lang = only ?? picked;
   const form = clientApplication.resolveForm(layout, country, { sepa });
   return (
     <div className="space-y-4">
@@ -65,9 +68,11 @@ export function FormPreview({
         <Field label={tr("A Company Registered In")} className="w-64">
           <CountrySelect value={country} onChange={onCountry} />
         </Field>
-        <Field label={tr("Language")}>
-          <Segmented value={lang} onChange={onLang} options={FORM_LANGUAGES.map((l) => ({ value: l, label: LANG_LABEL[l] }))} label={tr("Language")} />
-        </Field>
+        {!only && (
+          <Field label={tr("Language")}>
+            <Segmented value={lang} onChange={onLang} options={FORM_LANGUAGES.map((l) => ({ value: l, label: LANG_LABEL[l] }))} label={tr("Language")} />
+          </Field>
+        )}
       </div>
       <div className="space-y-5 rounded-lg border bg-muted/20 p-4" lang={lang}>
         {standard.STEPS.filter((s) => standard.stepHas(form, s)).map((step) => (

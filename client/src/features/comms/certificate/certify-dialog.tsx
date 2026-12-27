@@ -29,6 +29,7 @@ import {
   type CertificateSource,
   type CertificateSummary,
 } from "@/lib/certificate-api";
+import { usePaperLanguage } from "@/lib/paper-languages";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Dialog } from "@/components/ui/dialog";
@@ -131,7 +132,9 @@ export function CertifyDialog({
     message: null,
   }));
   const [end, setEnd] = React.useState<End>(() => ({ value: toFieldValue(lastAt || new Date()), message: null }));
-  const [language, setLanguage] = React.useState<CertificateLanguage>(i18n.language?.startsWith("fr") ? "fr" : "en");
+  const { only } = usePaperLanguage("COMMS_CERTIFIED_EXPORT");
+  const [picked, setLanguage] = React.useState<CertificateLanguage>(i18n.language?.startsWith("fr") ? "fr" : "en");
+  const language = only ?? picked;
   const [entityId, setEntityId] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -245,19 +248,21 @@ export function CertifyDialog({
           )}
         </section>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field
-            label={tr("Language of the PDF")}
-            about={tr("The headings and notes. Messages stay in the language they were written in.")}
-          >
-            <Select value={language} onChange={(e) => setLanguage(e.target.value as CertificateLanguage)}>
-              {CERTIFICATE_LANGUAGES.map((l) => (
-                <option key={l} value={l}>
-                  {LANGUAGE_NAME[l]}
-                </option>
-              ))}
-            </Select>
-          </Field>
+        <div className="grid gap-4 empty:hidden sm:grid-cols-2">
+          {!only && (
+            <Field
+              label={tr("Language of the PDF")}
+              about={tr("The headings and notes. Messages stay in the language they were written in.")}
+            >
+              <Select value={language} onChange={(e) => setLanguage(e.target.value as CertificateLanguage)}>
+                {CERTIFICATE_LANGUAGES.map((l) => (
+                  <option key={l} value={l}>
+                    {LANGUAGE_NAME[l]}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
           {companies.length > 1 ? (
             <Field label={tr("Letterhead")}>
               <Select value={entityId || companies[0].entity_id} onChange={(e) => setEntityId(e.target.value)}>

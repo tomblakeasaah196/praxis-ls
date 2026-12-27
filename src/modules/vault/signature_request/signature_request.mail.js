@@ -25,6 +25,8 @@ const { OTP } = require("../../../services/signatures/otp");
 const { mailBrand, PRODUCT } = require("../../../services/mail-brand");
 const { systemMailHtml, systemMailText } = require("../../../services/mail-layout");
 const { dateFmt } = require("../../../services/documents/templates/kit");
+const paperLanguage = require("../../../services/documents/paper-language");
+const { asLang } = require("../../mail/signature/language");
 const { formalGreeting, greetingTo } = require("../../../shared/text/greeting");
 
 const t = (pair, lang) => (lang === "en" ? pair.en : pair.fr);
@@ -183,8 +185,8 @@ const personal = (lang) => t({
  * the group. Only the record kinds a counterparty signs by link are known
  * here; anything else answers nothing and the caller keeps what it had.
  */
-const about = (table, key, { number = "x.doc_number", language = "NULL", entity = "x.entity_id", theirs = "NULL" } = {}) =>
-  `SELECT ${number} AS number, ce.entity_id, ${language} AS language, ${theirs} AS theirs,
+const about = (table, key, { number = "x.doc_number", language = "NULL", written = language, entity = "x.entity_id", theirs = "NULL" } = {}) =>
+  `SELECT ${number} AS number, ce.entity_id, ${language} AS language, ${written} AS written, ${theirs} AS theirs,
           COALESCE(NULLIF(ce.trading_name, ''), ce.legal_name) AS company
      FROM ${table} x LEFT JOIN corporate_entity ce ON ce.entity_id = ${entity}
     WHERE x.${key} = $1`;
@@ -195,7 +197,7 @@ const SUPPLIER = "(SELECT ARRAY[sm.name, sm.legal_name, sm.trading_name] FROM su
 /** By the reference a signature is filed under: an invoice and an advance go by their paper's name. */
 const ABOUT = new Map(Object.entries({
   quotation: about("quotation", "quotation_id", { language: "x.language", theirs: `COALESCE(${CLIENT}, (SELECT ARRAY[l.company_name] FROM lead l WHERE l.lead_id = x.lead_id))` }),
-  employment_contract: about("hr_contract", "hr_contract_id", { language: "COALESCE(x.language, ce.default_language)" }),
+  employment_contract: about("hr_contract", "hr_contract_id", { language: "COALESCE(x.language, ce.default_language)", written: "x.language" }),
   delivery_note: about("delivery_note", "delivery_note_id", { theirs: FILE_CLIENT }),
   transit_order: about("transit_order", "transit_order_id", { number: "x.ot_number", theirs: FILE_CLIENT }),
   final_invoice: about("invoice", "invoice_id", { theirs: CLIENT }),
@@ -204,7 +206,7 @@ const ABOUT = new Map(Object.entries({
   }),
   purchase_order: about("purchase_order", "po_id", { theirs: SUPPLIER }),
 }));
-const NOTHING = Object.freeze({ number: null, company: null, entityId: null, language: null, theirs: null });
+const NOTHING = Object.freeze({ number: null, company: null, entityId: null, language: null, written: null, theirs: null });
 async function aboutDocument(client, entityRef) {
   const [kind, id] = String(entityRef || "").split(":");
   const sql = ABOUT.get(kind);
@@ -212,16 +214,32 @@ async function aboutDocument(client, entityRef) {
   try {
     const { rows } = await client.query(sql, [id]);
     const r = rows[0] || {};
-    const language = String(r.language || "").toLowerCase().slice(0, 2);
     return {
       number: r.number || null, company: r.company || null, entityId: r.entity_id || null, theirs: r.theirs || null,
-      language: language === "en" || language === "fr" ? language : null,
+      language: asLang(r.language),
+      // The record's own, without the company's default standing in for it.
+      written: asLang(r.written),
     };
   } catch {
     /* @silent:fallback the email still names the document by its type; a
        lookup that fails must not stop the code being sent. */
     return { ...NOTHING };
   }
+}
+
+/**
+ * The language a request's emails and signing page must be in, when the company
+ * allows its paper one language (LAN-02). Null when it allows both: each signer
+ * is then asked in their own, as always.
+ */
+const fixedLanguage = (client, { doc_type: docType, entity_ref: entityRef }) =>
+  paperLanguage.fixed(client, docType, () => writtenIn(client, docType, entityRef));
+
+/** The language the record itself is written in, for the three kinds that have one. */
+async function writtenIn(client, docType, entityRef) {
+  if (docType !== "ACCOUNT_OPENING") return (await aboutDocument(client, entityRef)).written;
+  const { rows } = await client.query("SELECT language FROM client_application WHERE client_application_id = $1", [String(entityRef).split(":")[1]]);
+  return rows[0] ? rows[0].language : null;
 }
 
 /**
@@ -350,4 +368,4 @@ function reminderEmail({ party, request, url, tenantName, language, nudge, brand
   }, { brand, company: who });
 }
 
-module.exports = { standardMessage, signingLinkEmail, otpEmail, reminderEmail, send, aboutDocument, senderOf, ABOUT_KINDS: [...ABOUT.keys()] };
+module.exports = { standardMessage, signingLinkEmail, otpEmail, reminderEmail, send, aboutDocument, fixedLanguage, senderOf, ABOUT_KINDS: [...ABOUT.keys()] };

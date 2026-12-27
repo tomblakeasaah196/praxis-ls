@@ -408,8 +408,17 @@ const FIRST_PAINT_BUDGET_KB = 132.2;
  * it, only a signed-in client downloads it, and first paint is untouched.
  * The comments a client may write as they sign a delivery note (DEL-05) came the
  * same night: one box on the signing page. Measured 281.5 with both.
+ *
+ * ── 281.6 → 281.9, FOR PAPERS AND WEBSITES IN ONE LANGUAGE (27/12/2026) ──────
+ *
+ * LAN-01 to LAN-03: where the admin console allows a company one language, the
+ * signing page, the account opening form, the page a printed code opens and the
+ * Impressum are in it, and offer no other. Each learns it in a line or two and
+ * together they weigh about 0.2 kB; no word and no library came with it.
+ * Measured 281.7 with all three rows and the milestone's document above; two
+ * tenths over it.
  */
-const DEFERRED_BUDGET_KB = 281.6;
+const DEFERRED_BUDGET_KB = 281.9;
 
 /**
  * What ONE route adds to the first paint: its own lazy chunk, plus everything

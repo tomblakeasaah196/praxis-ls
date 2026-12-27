@@ -507,6 +507,9 @@ const listPlans = () =>
   );
 
 module.exports = {
+  withPlatform,
+  audit,
+  tenantIdOf,
   checkDomainDns,
   addDomain,
   removeDomain,

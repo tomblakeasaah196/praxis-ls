@@ -109,6 +109,11 @@ function requireRecordAccess(req, _res, next) {
   return next();
 }
 
+// ── What each kind of paper may be printed in (LAN-01). ──────────────────────
+// Every screen that offers a language asks this first, whoever is reading: two
+// letters per document type, nothing of any record, so no module's grant.
+router.get("/languages", controller.languages);
+
 // ── Studio: tenant configuration. Settings permission, unchanged. ────────────
 router.get("/", requirePermission(M, "view"), controller.list);
 router.get("/:docType/config", requirePermission(M, "view"), controller.getConfig);

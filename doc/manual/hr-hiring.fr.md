@@ -337,7 +337,8 @@ Le candidat reçoit un lien privé et envoie ses documents sans avoir de compte.
 1. Sur la page du candidat, ouvrez **More actions** et appuyez sur **Request Documents**. ![La demande de documents à un candidat](shot:hiring-documents)
 2. Cochez ce qu'il vous faut. Sous **Anything Else** (« Autre chose »), saisissez ce qui n'est pas dans la
    liste, séparé par des virgules.
-3. Fixez **Due By** (« Date limite ») et la langue de l'e-mail.
+3. Fixez **Due By** (« Date limite ») et la langue de l'e-mail. Elle n'est pas demandée quand les documents
+   du personnel de votre entreprise sont dans une seule langue.
 4. Appuyez sur **Continue to Email** (« Continuer vers l'e-mail »), relisez l'e-mail et envoyez-le.
 
 Si vous ne pouvez pas envoyer d'e-mail, le bouton devient **Create Link** (« Créer le lien »). Appuyez dessus,

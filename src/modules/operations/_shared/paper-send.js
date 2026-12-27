@@ -65,6 +65,7 @@ const { audit, emitEvent, resolveActorId } = require("../../../shared/events/emi
 const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
+const paperLanguage = require("../../../services/documents/paper-language");
 const { signUrl } = require("../../../services/signatures/sign-link");
 const words = require("./paper-mail");
 const { OPEN_REQUEST } = require("./paper-signature");
@@ -168,7 +169,8 @@ function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberO
     }));
     const to = row.sent_to || (contacts[0] && contacts[0].email) || "";
     const theirs = contacts.find((c) => same(c.email, to));
-    const language = (theirs && theirs.language) || upper(await template().documentLanguage(client, docType, printed, null));
+    const only = await paperLanguage.fixed(client, docType);
+    const language = (only && upper(only)) || (theirs && theirs.language) || upper(await template().documentLanguage(client, docType, printed, null));
     const subject = (lang) => words.subjectFor({ docType, status: row.status, number: numberOf(row), dossierRef: row.dossier_ref, language: lang });
     const offer = await signingOffer(client, { id, status: row.status, may });
     return {
@@ -177,7 +179,7 @@ function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberO
       contacts,
       client_name: (who && who.party_name) || row.client_name || null,
       language,
-      languages: ["EN", "FR"],
+      languages: only ? [language] : ["EN", "FR"],
       subject: { EN: subject("en"), FR: subject("fr") },
       // Null once nothing is left to sign, so no screen offers it.
       sign_online: words.awaitsSignature(docType, row.status) ? { available: offer.available, reason: offer.reason } : null,
@@ -231,7 +233,7 @@ function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberO
    * sender may ask for a signature; `mail` and `slug` are for a conversation.
    */
   async function send(client, { id, input, actor = {}, origin = null, env = "live", may = false, mail = null, slug = null }) {
-    let language = input.language ? input.language.toLowerCase() : null;
+    let language = (await paperLanguage.fixed(client, docType)) || (input.language ? input.language.toLowerCase() : null);
     // Asked before anything is made or replaced: a conversation that is no
     // longer theirs costs the client no signing link.
     let into = null;

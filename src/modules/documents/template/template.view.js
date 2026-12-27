@@ -20,6 +20,7 @@ const registry = require("../../../services/documents/templates/registry");
 const documentFacts = require("../../../services/documents/templates/document-facts");
 const { moduleKeyForDocType } = require("../../vault/document_vault/document_vault.types");
 const { owedSql } = require("../../../shared/finance/invoice-owed.sql");
+const paperLanguage = require("../../../services/documents/paper-language");
 const service = require("./template.service");
 const sendable = require("./template.sendable");
 
@@ -230,7 +231,8 @@ async function summary(client, { docType, recordId, language = null }) {
     // A contract, a quotation and an account opening print in the language they
     // were written in, whatever is picked: the page then offers no choice (E2E-118).
     language: lang,
-    language_fixed: !!service.recordLanguageFor(docType, data),
+    // Nor where the company is allowed one language for this family (LAN-01).
+    language_fixed: Boolean(service.recordLanguageFor(docType, data) || (await paperLanguage.fixed(client, docType))),
     party: documentFacts.partyName(docType, data),
     facts: documentFacts.facts(docType, data, extras),
     filename: service.pdfFileName(docType, data, lang),

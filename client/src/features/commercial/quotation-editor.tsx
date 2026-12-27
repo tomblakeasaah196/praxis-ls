@@ -56,6 +56,7 @@ import { useLeaveGuard } from "@/lib/use-leave-guard";
 import { useRevealInvalid } from "@/lib/use-reveal-invalid";
 import { chargeRefusal } from "@/lib/charge-refusal";
 import { errMsg } from "@/lib/use-resource";
+import { usePaperLanguage } from "@/lib/paper-languages";
 import { useSalesTaxCodes } from "@/lib/use-sales-tax-codes";
 import { asksVatReason } from "@/lib/vat";
 import {
@@ -174,6 +175,9 @@ function QuotationEditor({ id }: { id: string }) {
   React.useEffect(() => {
     void load();
   }, [load]);
+
+  // The company's one language for quotations, when it has one (LAN-01).
+  const { only: companyLanguage } = usePaperLanguage("QUOTATION");
 
   // The worksheet is saved by a button, so typed lines are kept in this browser
   // until then, and leaving asks first (E2E-51, the costing sheet's twin).
@@ -441,7 +445,10 @@ function QuotationEditor({ id }: { id: string }) {
     : pending ? tr("The language is fixed while the quotation waits for approval.")
     : tr("Your role can read this quotation but not change its language.");
 
-  const clientLanguage = q.client_language === "FR" || q.client_language === "EN" ? q.client_language : null;
+  // Nothing to pick once it is in the company's one language. A draft begun in
+  // the other keeps the switch, which is how it is moved.
+  const oneLanguage = companyLanguage?.toUpperCase() === language;
+  const clientLanguage = !companyLanguage && (q.client_language === "FR" || q.client_language === "EN") ? q.client_language : null;
 
   const accepted = ["ACCEPTED", "CONVERTED"].includes(status);
   const callouts = (
@@ -630,16 +637,18 @@ function QuotationEditor({ id }: { id: string }) {
             {/* Once sent for approval, that alone, as on a transit order. */}
             {status === "DRAFT" && q.approval_state === "PENDING" ? null : <Pill tone={statusTone(status)}>{statusLabel(status)}</Pill>}
             {status === "DRAFT" && q.approval_state ? <Pill tone={approvalTone(q.approval_state)}>{approvalLabel(q.approval_state)}</Pill> : null}
-            <div className="flex items-center gap-1">
-              {/* Locked, the language it is in stays readable and the other one is greyed. */}
-              <Segmented
-                label={tr("Language")}
-                value={language as QuotationLanguage}
-                options={languageLock ? LANGUAGE_OPTIONS.map((o) => ({ ...o, disabled: o.value !== language })) : LANGUAGE_OPTIONS}
-                onChange={(v) => editable && void save({ language: v })}
-              />
-              {languageLock ? <InfoHint label={tr("About the language")}>{languageLock}</InfoHint> : null}
-            </div>
+            {!oneLanguage && (
+              <div className="flex items-center gap-1">
+                {/* Locked, the language it is in stays readable and the other one is greyed. */}
+                <Segmented
+                  label={tr("Language")}
+                  value={language as QuotationLanguage}
+                  options={languageLock ? LANGUAGE_OPTIONS.map((o) => ({ ...o, disabled: o.value !== language })) : LANGUAGE_OPTIONS}
+                  onChange={(v) => editable && void save({ language: v })}
+                />
+                {languageLock ? <InfoHint label={tr("About the language")}>{languageLock}</InfoHint> : null}
+              </div>
+            )}
             {/* One piece: on a phone the menu never falls to a line of its own. */}
             <div className="flex items-center gap-2">
               {primary}

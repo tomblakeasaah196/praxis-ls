@@ -76,6 +76,14 @@ afterEach(() => {
 });
 
 describe("signing from the link", () => {
+  it("offers no other language where the company writes this paper in one (LAN-02)", async () => {
+    stub({ [`GET ${BASE}`]: [[200, READ({ language: "fr", language_fixed: true })]] });
+    open("/sign/tok123?lang=en");
+    expect(await screen.findByRole("button", { name: L(fr.sendCode) })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "EN" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "FR" })).toBeNull();
+  });
+
   it("shows the paper and who asks, then signs with the emailed code, and no login anywhere", async () => {
     const calls = stub({
       [`GET ${BASE}`]: [[200, READ()], [200, SIGNED]],

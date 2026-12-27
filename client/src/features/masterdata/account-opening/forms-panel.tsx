@@ -29,6 +29,7 @@ import { NewMessageDialog } from "@/features/comms/inbox/composer/new-message";
 import { listDocuments, type SiteDocument } from "@/lib/site-brand-api";
 import { clientApplication } from "@shared";
 import * as api from "@/lib/client-applications-api";
+import { usePaperLanguage } from "@/lib/paper-languages";
 import { EmployeePicker } from "@/components/employee-picker";
 import { XIcon } from "@/components/ui/icons";
 import { FormEditor } from "./form-editor";
@@ -127,9 +128,12 @@ function CompanyFormPanel({
     },
     [onDirty],
   );
-  const [language, setLanguage] = React.useState<api.FormLanguage>(
+  // One language for the company's business papers: nothing to pick (LAN-01).
+  const { only } = usePaperLanguage("ACCOUNT_OPENING");
+  const [picked, setLanguage] = React.useState<api.FormLanguage>(
     (api.FORM_LANGUAGES as string[]).includes(form.default_language || "") ? (form.default_language as api.FormLanguage) : "en",
   );
+  const language = only ?? picked;
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [copied, setCopied] = React.useState(false);
@@ -253,9 +257,11 @@ function CompanyFormPanel({
           )}
 
           <div className="flex flex-wrap items-end gap-3">
-            <Field label={tr("Language")}>
-              <Segmented value={language} onChange={setLanguage} options={langOptions} label={tr("Language")} />
-            </Field>
+            {!only && (
+              <Field label={tr("Language")}>
+                <Segmented value={language} onChange={setLanguage} options={langOptions} label={tr("Language")} />
+              </Field>
+            )}
             <div className="flex flex-wrap gap-2">
               {canShare && form.link_url ? (
                 <Button onClick={share} disabled={busy === "share" || !form.is_enabled}>
@@ -267,12 +273,14 @@ function CompanyFormPanel({
               </Button>
             </div>
           </div>
-          <div className="flex items-center gap-1.5">
-            <p className="micro">{tr("The email and the printed form are in the language picked.")}</p>
-            <InfoHint label={tr("About the language")}>
-              {tr("The company can still switch between English, French and German on the form itself.")}
-            </InfoHint>
-          </div>
+          {!only && (
+            <div className="flex items-center gap-1.5">
+              <p className="micro">{tr("The email and the printed form are in the language picked.")}</p>
+              <InfoHint label={tr("About the language")}>
+                {tr("The company can still switch between English, French and German on the form itself.")}
+              </InfoHint>
+            </div>
+          )}
 
           {canEdit ? (
             <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
@@ -313,7 +321,9 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function FormSettingsEditor({ form, onSaved }: { form: api.CompanyForm; onSaved: () => void }) {
   const toast = useToast();
   const s = form.settings;
-  const [lang, setLang] = React.useState<api.FormLanguage>("en");
+  const { only } = usePaperLanguage("ACCOUNT_OPENING");
+  const [picked, setLang] = React.useState<api.FormLanguage>("en");
+  const lang = only ?? picked;
   const [people, setPeople] = React.useState(form.notify_people || []);
   const [notify, setNotify] = React.useState((s?.notify_emails || []).join(", "));
   const [sepa, setSepa] = React.useState(s?.sepa_creditor_id || "");
@@ -432,7 +442,7 @@ function FormSettingsEditor({ form, onSaved }: { form: api.CompanyForm; onSaved:
       </div>
 
       <div className="space-y-3 border-t pt-4">
-        <Segmented value={lang} onChange={setLang} options={langOptions} label={tr("Wording language")} />
+        {!only && <Segmented value={lang} onChange={setLang} options={langOptions} label={tr("Wording language")} />}
         <Field
           label={tr("Payment Terms Line")}
           about={tr("Shown under the payment terms a company asks for. Emptied, the standard line is used.")}

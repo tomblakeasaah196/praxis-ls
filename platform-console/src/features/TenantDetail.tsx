@@ -11,6 +11,7 @@ import { useToast } from "@/components/Toast";
 import { PasswordField } from "@/components/PasswordField";
 import { passwordNeeds } from "@/lib/password";
 import { ActionMenu, Tabs, type MenuItem } from "@/components/blocks";
+import { LanguagesCard } from "./TenantLanguages";
 
 
 const CAP_TIERS = ["S", "M", "L", "XL"];
@@ -176,6 +177,7 @@ export function TenantDetail() {
           <PlanCard slug={slug} t={t} plans={plans.data || []} onSaved={reloadAll} />
           <CapacityCard slug={slug} db={db} onSaved={reloadAll} />
           <SandboxCard slug={slug} t={t} onSaved={reloadAll} />
+          <LanguagesCard key={slug} slug={slug} onSaved={audit.reload} />
         </div>
       )}
       {tab === "domains" && <DomainsCard slug={slug} t={t} onSaved={reloadAll} />}

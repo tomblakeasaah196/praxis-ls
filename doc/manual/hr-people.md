@@ -399,6 +399,7 @@ that day all the same.
 
 1. Open [People & HR · Contracts](/hr/employees?view=contracts) and press **New Contract**.
 2. Pick the **Employee**, the **Kind** and the **Language**: English, French or your company's default.
+   The language is not asked when your company's staff papers are in one language only.
 3. Check the **Start Date**. For a first contract it comes from their record. Give an **End Date** for a
    fixed term.
 4. For a **Contract Amendment**, pick the **Contract to Amend**. Its terms are copied, so you change only

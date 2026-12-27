@@ -98,7 +98,8 @@ function usePad(wanted: boolean) {
  * ── LANGUAGE ───────────────────────────────────────────────────────────────
  *
  * The reader's own choice (`?lang=`), else the language the server holds for
- * this signer, else the paper's.
+ * this signer, else the paper's. Where the company allows this paper one
+ * language (LAN-02) the server answers in it, and no other is offered.
  */
 export function SignPage() {
   const { t, i18n: current } = useTranslation();
@@ -161,29 +162,31 @@ export function SignPage() {
               )}
             </div>
             <div className="flex items-center gap-2">
-              <div
-                role="group"
-                aria-label={t("site.sign.langSwitch")}
-                className="flex items-center gap-1 rounded-[calc(var(--radius)-2px)] border border-border p-0.5"
-              >
-                {(["en", "fr"] as const).map((l) => (
-                  <button
-                    key={l}
-                    type="button"
-                    aria-pressed={lang === l}
-                    data-on={lang === l}
-                    className="h-8 rounded-[calc(var(--radius)-4px)] px-2.5 text-xs font-semibold data-[on=true]:bg-accent"
-                    onClick={() => {
-                      const next = new URLSearchParams(params);
-                      next.set("lang", l);
-                      setParams(next, { replace: true });
-                      setLang(l);
-                    }}
-                  >
-                    {l.toUpperCase()}
-                  </button>
-                ))}
-              </div>
+              {data?.language_fixed ? null : (
+                <div
+                  role="group"
+                  aria-label={t("site.sign.langSwitch")}
+                  className="flex items-center gap-1 rounded-[calc(var(--radius)-2px)] border border-border p-0.5"
+                >
+                  {(["en", "fr"] as const).map((l) => (
+                    <button
+                      key={l}
+                      type="button"
+                      aria-pressed={lang === l}
+                      data-on={lang === l}
+                      className="h-8 rounded-[calc(var(--radius)-4px)] px-2.5 text-xs font-semibold data-[on=true]:bg-accent"
+                      onClick={() => {
+                        const next = new URLSearchParams(params);
+                        next.set("lang", l);
+                        setParams(next, { replace: true });
+                        setLang(l);
+                      }}
+                    >
+                      {l.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
+              )}
               {data ? (
                 <ButtonLink
                   href={signingPdfUrl(link)}

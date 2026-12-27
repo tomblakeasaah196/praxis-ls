@@ -32,6 +32,7 @@ import { MailIcon } from "@/components/ui/icons";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { useCan, useCanOpenRoute } from "@/lib/route-access";
 import { dateTimeFmt } from "@/lib/format";
+import { useFamilyLanguage } from "@/lib/paper-languages";
 import * as api from "@/lib/candidate-api";
 import * as mail from "@/lib/mail-api";
 
@@ -51,7 +52,9 @@ export function EmailStarter({
 }) {
   const templates = useResource(() => api.listTemplates(), []);
   const [key, setKey] = React.useState(initialKey);
-  const [language, setLanguage] = React.useState<"en" | "fr">("en");
+  const { only } = useFamilyLanguage("STAFF");
+  const [picked, setLanguage] = React.useState<"en" | "fr">("en");
+  const language = only ?? picked;
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   // The request template needs a fresh link, which only "Request Documents"
@@ -103,17 +106,19 @@ export function EmailStarter({
             ))}
           </Select>
         </Field>
-        <Field label={tr("Language")}>
-          <Segmented
-            label={tr("Language")}
-            value={language}
-            onChange={setLanguage}
-            options={[
-              { value: "en", label: "English" },
-              { value: "fr", label: "Français" },
-            ]}
-          />
-        </Field>
+        {!only && (
+          <Field label={tr("Language")}>
+            <Segmented
+              label={tr("Language")}
+              value={language}
+              onChange={setLanguage}
+              options={[
+                { value: "en", label: "English" },
+                { value: "fr", label: "Français" },
+              ]}
+            />
+          </Field>
+        )}
         {error && <ErrorState message={error} />}
       </div>
     </Dialog>
