@@ -142,6 +142,9 @@ Four headline figures sit under the map, chosen for your role. Press one to see 
 1. Press a figure. A window opens with the figures behind it and a table of what it counts.
 2. Press the button at the bottom of the window to open the full list, when you can open it.
 
+What is in another currency is counted in francs, at its rate. A purchase order whose currency has no rate shows
+a dash and is left out of the total.
+
 ### Choose Your Four Figures {#ct-kpi-edit}
 
 1. Press **Edit Tiles** under the figures. **Your KPI Band** opens. ![Choosing your figures](shot:ct-kpi-picker)

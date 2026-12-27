@@ -150,6 +150,9 @@ ce qu'il compte.
    qu'il compte.
 2. Appuyez sur le bouton en bas de la fenêtre pour ouvrir la liste complète, si vous pouvez l'ouvrir.
 
+Ce qui est dans une autre devise est compté en francs, à son taux. Un bon de commande dont la devise n'a pas de
+taux affiche un tiret et n'est pas compté dans le total.
+
 ### Choisir vos quatre indicateurs {#ct-kpi-edit}
 
 1. Appuyez sur **Edit Tiles** (« Modifier les tuiles ») sous les indicateurs. **Your KPI Band** (« Votre

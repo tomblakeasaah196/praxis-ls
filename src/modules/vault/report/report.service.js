@@ -21,12 +21,12 @@ const REPORTS = {
   income_statement: { describe: "OHADA Compte de résultat for a period.", run: (c, p) => statements.compteDeResultat(c, p) },
   balance_sheet: { describe: "OHADA Bilan as of a date.", run: (c, p) => statements.bilan(c, p) },
   trial_balance: { describe: "Trial balance for a period.", run: (c, p) => statements.trialBalance(c, p) },
-  cash_flow: { describe: "TAFIRE cash-flow (operating/investing/financing).", run: (c, p) => statements.cashFlow(c, p) },
+  cash_flow: { describe: "Cash flow statement (operating/investing/financing).", run: (c, p) => statements.cashFlow(c, p) },
   receivables_ageing: { describe: "Customer receivables ageing buckets.", run: (c, p) => receivables.ageing(c, p) },
   receivables_reminders: { describe: "Overdue invoices needing dunning.", run: (c, p) => receivables.reminders(c, p) },
   dossier_360: { describe: "360° view of one dossier (needs dossier_id).", run: (c, p) => dossier.overview(c, p.dossier_id) },
   cash_position: { describe: "Cash balance per treasury (class-5) account.", run: (c, p) => repo.cashPosition(c, p) },
-  procurement_spend: { describe: "PO + posted supplier-invoice spend for a period.", run: (c, p) => repo.procurementSpend(c, p) },
+  procurement_spend: { describe: "PO + posted supplier-invoice spend for a period.", run: async (c, p) => repo.procurementSpend(c, await statements.byDays(c, p)) },
   dossier_margin_portfolio: { describe: "Billed before VAT, actual cost and margin per operations file.", run: (c, p) => repo.dossierMarginPortfolio(c, p) },
 
   // ── G9: group read layer (PRD §13 / Settings §12) ─────────────────────────
@@ -60,11 +60,13 @@ const REPORTS = {
 async function consolidated(client, params, reportKey, combine, sumRows = false) {
   const members = await repo.entityGroup(client, params.entityId);
   if (members.length <= 1) return REPORTS[reportKey].run(client, params);
+  // A month of the books is one company's: the group is read on the days it covers.
+  const asked = await statements.byDays(client, params);
 
   if (sumRows) {
     const perEntity = [];
     for (const m of members) {
-      perEntity.push(await REPORTS[reportKey].run(client, { ...params, entityId: m.entity_id }));
+      perEntity.push(await REPORTS[reportKey].run(client, { ...asked, entityId: m.entity_id }));
     }
     const byCode = new Map();
     let debit = 0;
@@ -92,7 +94,7 @@ async function consolidated(client, params, reportKey, combine, sumRows = false)
 
   let out = null;
   for (const m of members) {
-    const single = await REPORTS[reportKey].run(client, { ...params, entityId: m.entity_id });
+    const single = await REPORTS[reportKey].run(client, { ...asked, entityId: m.entity_id });
     out = out ? combine(out, single) : single;
   }
   return { period: params, members: members.map((m) => m.entity_id), ...out };

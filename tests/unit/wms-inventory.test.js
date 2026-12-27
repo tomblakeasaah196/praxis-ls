@@ -907,6 +907,10 @@ describe("WMS inventory (TC-C7)", () => {
               orders.set(id, next);
               return { rows: [{ ...next }] };
             }
+            if (/^SELECT COALESCE\(MAX\(line_no\), 0\) \+ 1 AS line_no FROM outbound_line WHERE "?outbound_order_id"? = \$1$/i.test(t)) {
+              const own = [...lines.values()].filter((l) => l.outbound_order_id === params[0]);
+              return { rows: [{ line_no: Math.max(0, ...own.map((l) => l.line_no || 0)) + 1 }] };
+            }
             if (/^INSERT INTO outbound_line \(/i.test(t)) {
               const cols = t
                 .match(/\(([^)]*)\) VALUES/)[1]
@@ -1039,6 +1043,10 @@ describe("WMS inventory (TC-C7)", () => {
         });
         expect(line.outbound_order_id).toBe("o-1");
         expect(lines.size).toBe(1);
+
+        // The next one goes after it: the order they were typed in (15860).
+        const next = await outbound.addLine(c, { orderId: "o-1", data: { sku: "T", qty: 1 }, actor: ACTOR });
+        expect([line.line_no, next.line_no]).toEqual([1, 2]);
       }
     });
 

@@ -8,7 +8,7 @@
  */
 "use strict";
 
-const { routeFrom, routeTo } = require("../../src/modules/operations/_shared/file-route");
+const { routeFrom, routeTo, routeInWords, subjectInWords } = require("../../src/modules/operations/_shared/file-route");
 
 const FILE = "11111111-1111-4111-8111-111111111111";
 const FROM = "COALESCE(NULLIF(d.pol, ''), NULLIF(d.place_receipt, ''))";
@@ -25,6 +25,24 @@ describe("the two ends of a file's route", () => {
     expect(routeFrom("d")).toBe(FROM);
     expect(routeTo("d")).toBe(TO);
     expect(routeFrom("x")).toContain("x.place_receipt");
+  });
+});
+
+describe("a paper says its route in words", () => {
+  test("in the paper's language, and nothing hangs when an end is missing", () => {
+    expect(routeInWords("Shanghai", "Douala", "en")).toBe("Shanghai to Douala");
+    expect(routeInWords("Douala", "N'Djamena", "fr")).toBe("Douala vers N'Djamena");
+    expect(routeInWords(null, "Douala", "fr")).toBe("Douala");
+    expect(routeInWords("Shanghai", " ", "en")).toBe("Shanghai");
+    expect(routeInWords(null, null, "en")).toBe("");
+  });
+
+  test("what it is about: the title somebody typed, else the service and its route", () => {
+    const facts = { service: "Fret maritime import", from: "Shanghai", to: "Douala" };
+    expect(subjectInWords(facts, "fr")).toBe("Fret maritime import, Shanghai vers Douala");
+    expect(subjectInWords({ ...facts, title: " Machines pour l'usine " }, "fr")).toBe("Machines pour l'usine");
+    expect(subjectInWords({ ...facts, from: null, to: null }, "fr")).toBe("Fret maritime import");
+    expect(subjectInWords({}, "fr")).toBe("");
   });
 });
 

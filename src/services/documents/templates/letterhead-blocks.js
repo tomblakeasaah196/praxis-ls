@@ -2,15 +2,10 @@
  * THE LETTERHEAD BLOCK MODEL — one definition of what a header and a footer are
  * made of, shared by everything that draws or measures one.
  *
- * WHY THIS FILE EXISTS. Before it, a letterhead was described three times:
- *
- *   · `kit.instrumentHead` / `kit.instrumentFoot` built the printed HTML for
- *     the transit order and the delivery note;
- *   · `kit.letterhead` / `kit.footer` built a DIFFERENT printed header for the
- *     other twenty-odd documents (comma-joined identity line, two hardcoded
- *     identifier labels — correct in exactly one country);
- *   · the entity dossier's Letterhead tab hand-drew a THIRD one in React, which
- *     is the one the tenant actually designs against.
+ * WHY THIS FILE EXISTS. Before it, a letterhead was described three times: once
+ * for the transit order and the delivery note, once for the other twenty-odd
+ * documents, and once more, by hand in React, on the entity dossier's
+ * Letterhead tab, which is the one the tenant actually designs against.
  *
  * Three descriptions of one thing drift, and they had: the dossier preview
  * showed a payment block on documents that never print one, and the toggles it
@@ -78,9 +73,9 @@ const CATALOGUE = [
     label: { fr: "Logo", en: "Logo" },
     hint: { fr: "Le logo de l'entité.", en: "The entity's own mark." },
     source: { tab: "Letterhead", field: "logo" },
-    // The mark is the one block whose height is SET rather than measured — see
-    // `kit.headFixedMm`: an <img> constrained only by max-height contributes no
-    // width to a flex item in Chrome, so it carries an explicit height in mm.
+    // The mark is the one block whose height is SET rather than measured: an
+    // <img> constrained only by max-height contributes no width to a flex item
+    // in Chrome, so it carries an explicit height in mm (see `kit.shellMm`).
     fixed: true,
     derive: (b) => (b.logo_url ? [{ type: "image", src: b.logo_url }] : []),
     fallback: (b) => (b.entity.legal_name ? [{ type: "wordmark", text: b.entity.legal_name }] : []),
@@ -102,7 +97,7 @@ const CATALOGUE = [
     label: { fr: "Forme et capital", en: "Legal form & capital" },
     hint: {
       fr: "« SARL au capital de 10 000 000 XAF » : mention obligatoire dans une grande partie de l'UE.",
-      en: "\"SARL with share capital of 10,000,000 XAF\": a mandatory mention across much of the EU.",
+      en: "\"SARL with share capital of 10 000 000 XAF\": a mandatory mention across much of the EU.",
     },
     // Overview → Incorporation: legal form and share capital are shown there
     // together, which is also the pair this block prints.
@@ -119,8 +114,9 @@ const CATALOGUE = [
     toggle: ["show_registered_address"],
     // The BLOCK shape (street, then PO box + postcode + city + country), not the
     // comma-joined line — `entity-letterhead.service` owns both and this is the
-    // one somebody would write on an envelope.
-    derive: (b) => lines(b.entity.address_lines),
+    // one somebody would write on an envelope. The box is left to its own line
+    // below while that one prints (`office_lines`).
+    derive: (b) => lines(b.office_lines),
     /*
      * The legacy free-text `corporate_entity.address` column, split on the
      * tenant's own line breaks.
@@ -221,9 +217,8 @@ const CATALOGUE = [
     /*
      * DERIVED, never two named columns. The mandatory mentions on a commercial
      * document are jurisdictional: a Cameroonian sheet carries NIU and RCCM, a
-     * French one SIREN and TVA intracommunautaire. `kit.footer` printed two
-     * hardcoded labels, which is correct in exactly one country and this
-     * product is not sold in exactly one country.
+     * French one SIREN and TVA intracommunautaire. Two hardcoded labels are
+     * correct in exactly one country, and this product is not sold in one.
      *
      * TRADE-REGISTER ROWS ONLY (PR-10 / A3): the identifiers come from
      * entity_registration (plus the legacy niu/rccm columns). A VAT number is
@@ -233,7 +228,7 @@ const CATALOGUE = [
      */
     // One line by default (meeting 5: "RCCM: … · NIU: …"); the
     // `identifiers_inline` switch puts each on its own line.
-    derive: (b) => lh.identifierText(b.entity.identifiers || [], b.config.identifiers_inline !== false)
+    derive: (b) => lh.identifierText(b.entity.identifiers || [], b.config.identifiers_inline !== false, b.language)
       .map((t) => ({ type: "text", text: t })),
     /*
      * The legacy `rccm` / `niu` columns, for an entity with no registration
@@ -245,7 +240,7 @@ const CATALOGUE = [
     fallback: (b) => lh.identifierText([
       b.entity.rccm ? { kind: "RCCM", number: clean(b.entity.rccm) } : null,
       b.entity.niu ? { kind: "NIU", number: clean(b.entity.niu) } : null,
-    ].filter(Boolean), b.config.identifiers_inline !== false).map((t) => ({ type: "text", text: t })),
+    ].filter(Boolean), b.config.identifiers_inline !== false, b.language).map((t) => ({ type: "text", text: t })),
   },
   {
     id: "establishment",
@@ -683,13 +678,27 @@ function compose(input = {}, lang) {
   // payment block and the address line are each a non-trivial precedence walk
   // and neither should run per block.
   const poBoxRaw = lh.poBox ? lh.poBox(entity, addresses, config) : (entity.po_box || null);
+  const poBoxLine = lh.poBoxLine(poBoxRaw, language);
+  /*
+   * The box has a line of its own (meeting 5). While that line prints, the
+   * address leaves the box out, or the letterhead says it twice: "BP 5120,
+   * Douala, Cameroun" and, under it, "BP 5120". With the line switched off, the
+   * address says it, so a box on file is never lost.
+   */
+  const boxShown = Boolean(poBoxLine) && !BY_ID.get("po_box").toggle.every((t) => config[t] === false)
+    && ZONES.some((zone) => mergeLayout(zone, input.layout).some((p) => p.id === "po_box" && p.visible));
+  const withoutBox = (l) => (l === poBoxLine ? "" : l.startsWith(`${poBoxLine}, `) ? l.slice(poBoxLine.length + 2) : l);
   const bundle = {
     entity,
     config,
     language,
-    logo_url: input.logo_url || entity.logo_light_ref || null,
+    // Given as null is an answer: the logo is switched off, or could not be read.
+    // The stored address behind it is no picture a page can load, so the name
+    // takes its place.
+    logo_url: input.logo_url === undefined ? entity.logo_light_ref || null : input.logo_url || null,
     address_line: lh.registeredAddress(entity, addresses, config),
-    po_box_line: lh.poBoxLine(poBoxRaw, language),
+    office_lines: boxShown ? entity.address_lines.map(withoutBox).filter(Boolean) : entity.address_lines,
+    po_box_line: poBoxLine,
     establishment_line: lh.establishmentLine(lh.issuingEstablishment(input.establishments || [])),
     payment: lh.paymentBlock(entity, input.treasuryAccounts || []),
     doc: input.doc || {},

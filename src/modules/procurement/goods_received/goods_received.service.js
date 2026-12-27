@@ -100,12 +100,12 @@ async function sendToWarehouse(client, { id, actor = {} }) {
       [po && po.dossier_id ? po.dossier_id : null, grn.po_id, id],
     );
     const inbound = rows[0];
-    for (const l of lines) {
+    for (const [i, l] of lines.entries()) {
       /// eslint-disable-next-line no-await-in-loop
       await client.query(
-        `INSERT INTO grn_line (grn_inbound_id, item, ordered, received, condition)
-         VALUES ($1, $2, $3, $4, $5)`,
-        [inbound.grn_inbound_id, l.label, l.ordered, l.received, l.condition],
+        `INSERT INTO grn_line (grn_inbound_id, item, ordered, received, condition, line_no)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [inbound.grn_inbound_id, l.label, l.ordered, l.received, l.condition, i + 1],
       );
     }
     const updated = await repo.update(client, id, { wms_inbound_id: inbound.grn_inbound_id });

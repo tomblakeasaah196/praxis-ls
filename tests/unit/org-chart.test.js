@@ -8,7 +8,8 @@
  *   · a move on the chart is the ordinary employee edit, so its loop refusal
  *     holds, and moving somebody's manager does not empty their department;
  *   · a department head must be somebody on the staff;
- *   · the PDF prints the same people, with dates day-first.
+ *   · the PDF prints the same people, with dates day-first, each once whatever
+ *     the records say, a department's head first.
  */
 "use strict";
 
@@ -33,6 +34,7 @@ const scopeService = require("../../src/modules/security/scope/scope.service");
 const scopeValidator = require("../../src/modules/security/scope/scope.validator");
 const registry = require("../../src/services/documents/templates/registry");
 const kit = require("../../src/services/documents/templates/kit");
+const paper = require("../helpers/printed-paper");
 
 const DEPTS = [
   { scope_id: "d-hq", code: "HQ", name: "Head Office", parent_scope_id: null, head_employee_id: "p-boss" },
@@ -285,8 +287,12 @@ describe("the PDF", () => {
   const tpl = registry.get("ORG_CHART");
   const chart = { ...orgchart.assemble({ departments: DEPTS, people: PEOPLE }), generated_on: "2026-12-04" };
 
+  const print = (data, language = "en") => tpl.build({ ...chart, ...data }, kit.mergeCfg({}, { language }), { legal_name: "Demo Freight SARL" });
+  /** The rows of the sheet's two tables: who works where, and who reports to whom. */
+  const tables = (html) => html.split('<div class="s-t">').slice(1).map((one) => [...one.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map((m) => paper.text(m[1])));
+
   test("prints every person, the department tree and a day-first date", () => {
-    const html = tpl.build(chart, kit.mergeCfg({}, { language: "en" }), { legal_name: "Smart Logistics" });
+    const html = print();
     for (const p of PEOPLE) expect(html).toContain(p.full_name);
     expect(html).toContain("Head Office");
     expect(html).toContain("Reporting Lines");
@@ -296,9 +302,41 @@ describe("the PDF", () => {
   });
 
   test("in French, the sheet is French", () => {
-    const html = tpl.build(chart, kit.mergeCfg({}, { language: "fr" }), { legal_name: "Smart Logistics" });
+    const html = print({}, "fr");
     expect(html).toContain("Organigramme");
     expect(html).toContain("Liens hiérarchiques");
     expect(html).not.toContain("Reporting Lines");
+  });
+
+  const staff = (list) => list.map((p) => ({ job_title: "Agent", scope_id: "d-ops", reports_to: null, status: "ACTIVE", has_account: true, ...p }));
+
+  test("each department says who heads it and how many work there; its head comes first, then the others by name", () => {
+    const departments = [DEPTS[0], { ...DEPTS[1], head_employee_id: "p-zoe" }];
+    const people = [...PEOPLE.slice(0, 1), ...staff([{ employee_id: "p-abel", full_name: "Abel Biya" }, { employee_id: "p-zoe", full_name: "Zoe Ewane" }, { employee_id: "p-marc", full_name: "Marc Dibango" }])];
+    const [rows] = tables(print({ ...orgchart.assemble({ departments, people }) }));
+    const from = rows.findIndex((r) => r.startsWith("Operations"));
+    expect(rows[from]).toBe("Operations OPS · Head: Zoe Ewane · 3 people");
+    expect(rows.slice(from + 1, from + 4)).toEqual(["Zoe Ewane Agent", "Abel Biya Agent", "Marc Dibango Agent"]);
+    expect(rows[1]).toBe("Head Office HQ · Head: Amina Ndongo · 1 person");
+  });
+
+  test("two people who report to each other are printed once each, and the sheet still comes out", () => {
+    const people = staff([{ employee_id: "p-1", full_name: "Abel Biya", reports_to: "p-2" }, { employee_id: "p-2", full_name: "Zoe Ewane", reports_to: "p-1" }]);
+    const html = print({ departments: DEPTS, people, totals: { people: 2, departments: 2 } });
+    const [, lines] = tables(html);
+    expect(lines.slice(1).sort()).toEqual(["Abel Biya Agent Operations", "Zoe Ewane Agent Operations"]);
+  });
+
+  test("a small company fits one page; a large one repeats its headings and numbers its pages", () => {
+    const crowd = (n) => staff(Array.from({ length: n }, (_, i) => ({ employee_id: `p-${i}`, full_name: `Person Number ${i + 1}`, reports_to: i ? `p-${Math.floor((i - 1) / 6)}` : null })));
+    const sheets = (n) => print({ ...orgchart.assemble({ departments: DEPTS, people: crowd(n) }) }).split('<div class="sheet"').slice(1);
+    expect(sheets(12)).toHaveLength(1);
+    const long = sheets(120);
+    expect(long.length).toBeGreaterThan(1);
+    long.forEach((page, i) => {
+      expect(paper.text(page)).toContain(`Page ${i + 1} / ${long.length}`);
+      expect(page).toContain("<thead>");
+    });
+    expect(long.join("").match(/Person Number 120\b/g)).toHaveLength(2); // once in each table
   });
 });

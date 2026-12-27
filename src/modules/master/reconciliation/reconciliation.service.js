@@ -33,13 +33,15 @@ const rules = require("./reconciliation.rules");
 const mapping = require("./reconciliation.mapping");
 const events = require("./reconciliation.events");
 const statements = require("../../../services/statements");
-const pdf = require("../../../services/pdf.service");
-const templates = require("../../../services/pdf.templates");
 const numbering = require("../../../services/documents/numbering.service");
 const { lockDocument } = require("../../../services/documents/lock-document");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { dayFirst } = require("../../../shared/date/day-first");
+const { atomically } = require("../../../shared/db/tx");
+const { accountFor } = require("../../../shared/config/finance-accounts");
+const fx = require("../../../shared/finance/foreign-currency");
+const journalEntry = require("../../finance/journal_entry/journal_entry.service");
 
 const stRef = (id) => "bank_statement:" + id;
 const reconRef = (id) => "reconciliation:" + id;
@@ -1012,96 +1014,42 @@ async function proposeEntryForLine(client, { statementLineId, offsetAccountCode,
   if (!account) throw new AppError("NOT_FOUND", "Treasury account not found", 404);
 
   const amount = Math.abs(Number(line.amount));
-  const isCredit = Number(line.amount) >= 0;
   // Money out reaches the ledger only through a payment request
   // (BUILD_CONVENTIONS §1.1): a charge the bank took is recorded as a payment
   // after the fact (POST /lines/:id/record-payment, TRX-35), never as a draft
   // that credits the bank.
-  if (!isCredit) {
+  if (Number(line.amount) < 0) {
     throw new AppError("USE_PAYMENT_REQUEST", "Money out is recorded as a payment, not a draft entry. Use Record as Payment on this line", 422);
   }
 
-  let journalId = null;
-  const { rows: journals } = await client.query(
-    "SELECT journal_id FROM journal WHERE entity_id = $1 AND (code = 'BQ' OR code = 'TREASURY' OR code = 'OD') ORDER BY CASE WHEN code = 'BQ' THEN 1 WHEN code = 'TREASURY' THEN 2 ELSE 3 END LIMIT 1",
-    [account.entity_id],
-  );
-  if (journals.length) journalId = journals[0].journal_id;
-  if (!journalId) {
-    const { rows: anyJ } = await client.query("SELECT journal_id FROM journal WHERE entity_id = $1 LIMIT 1", [account.entity_id]);
-    if (anyJ.length) journalId = anyJ[0].journal_id;
-  }
-  if (!journalId) {
-    throw new AppError("NO_JOURNAL", "This entity has no journal to post in.", 422);
-  }
-
-  const entryDate = line.booking_date ? new Date(line.booking_date).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
-  const { rows: periods } = await client.query(
-    "SELECT period_id, status FROM accounting_period WHERE entity_id = $1 AND $2::date BETWEEN start_date AND end_date LIMIT 1",
-    [account.entity_id, entryDate],
-  );
-  if (!periods.length || periods[0].status !== "OPEN") {
-    throw new AppError("NO_OPEN_PERIOD", `No accounting period is open on ${dayFirst(entryDate)}.`, 422);
-  }
-  const periodId = periods[0].period_id;
-
-  const offsetCode = offsetAccountCode || (isCredit ? "771000" : "631000");
-  const entryDesc = description || line.description || (isCredit ? "Bank interest/receipt" : "Bank charge");
-
-  const actorId = await resolveActorId(client, actor && actor.user_id);
-
-  await client.query("BEGIN");
-  try {
-    const { rows: seq } = await client.query(
-      "SELECT COALESCE(MAX(entry_no), 0) + 1 AS next_no FROM journal_entry WHERE journal_id = $1 AND period_id = $2",
-      [journalId, periodId],
-    );
-    const entryNo = seq[0].next_no;
-
-    const { rows: insertedEntries } = await client.query(
-      `INSERT INTO journal_entry
-         (journal_id, entity_id, period_id, entry_no, entry_date, description, source_doc_ref, status, source, created_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'draft', 'SYSTEM_RULE', $8)
-       RETURNING *`,
-      [journalId, account.entity_id, periodId, entryNo, entryDate, entryDesc, line.external_ref || `STMT-${line.statement_id}`, actorId],
-    );
-    const entry = insertedEntries[0];
-
-    // Money in only (see the guard above): Dr this account / Cr the offset.
-    const lines = [
+  const entryDate = new Date(line.booking_date || Date.now()).toISOString().slice(0, 10);
+  // Money nobody has explained yet: sundry income, as a cash box counted over is, until the accountant says.
+  const offsetCode = offsetAccountCode || (await accountFor(client, "cash_surplus"));
+  return atomically(client, async () => {
+    // Dr this account / Cr the offset, in the account's currency at the day's rate.
+    const { lines } = await fx.entryAt(client, [
       { account_code: account.coa_code, debit: amount, credit: 0 },
       { account_code: offsetCode, debit: 0, credit: amount },
-    ];
-
-    let lineNo = 1;
-    for (const l of lines) {
-      await client.query(
-        `INSERT INTO journal_line
-           (entry_id, line_no, account_code, debit, credit, currency)
-         VALUES ($1, $2, $3, $4, $5, $6)`,
-        [entry.entry_id, lineNo++, l.account_code, l.debit, l.credit, account.currency || "XAF"],
-      );
-    }
-
+    ], { currency: account.currency, amount, date: entryDate });
+    const { entry } = await journalEntry.buildAndInsert(client, {
+      journalCode: "BQ", entityId: account.entity_id, entryDate,
+      description: description || line.description || "Bank interest or receipt",
+      sourceDocRef: line.external_ref || `STMT-${line.statement_id}`,
+      source: "SYSTEM_RULE", lines, validate: false, actor,
+    });
     await client.query(
       "UPDATE bank_statement_line SET proposed_entry_id = $1 WHERE statement_line_id = $2",
       [entry.entry_id, statementLineId],
     );
-
     await audit(client, {
       actorUserId: actor && actor.user_id ? actor.user_id : null,
       action: "bank_statement_line.entry_proposed",
       moduleKey: events.MODULE,
       entityRef: "bank_statement_line:" + statementLineId,
-      after: { proposed_entry_id: entry.entry_id, entry_no: entryNo },
+      after: { proposed_entry_id: entry.entry_id, entry_no: entry.entry_no },
     });
-
-    await client.query("COMMIT");
     return { proposed_entry_id: entry.entry_id, entry };
-  } catch (err) {
-    await client.query("ROLLBACK");
-    throw err;
-  }
+  });
 }
 
 /* ══ Cash census — reconciliation where no statement exists ════════════════ */
@@ -1313,7 +1261,6 @@ async function approveCashCount(client, { cashCountId, proposeAdjustment = true,
       shortfallRequestId = cr.cash_request_id;
     }
     if (diff > 0 && proposeAdjustment && !adjustmentEntryId) {
-      const journalEntry = require("../../finance/journal_entry/journal_entry.service");
       const regie = require("../../costing/regie/regie.service");
       // Money in: Dr the box / Cr 758 (income, not treasury).
       const income = accounts.cash_surplus;
@@ -1422,7 +1369,8 @@ async function _userName(client, userId) {
   }
 }
 
-const _d = (v) => (v ? String(v).slice(0, 10) : "");
+/** Loaded when a paper is made: the document engine reads half the application. */
+const papers = () => require("../../documents/template/template.service");
 
 /**
  * Render the etat de rapprochement as a PDF, store it, and capture it in the
@@ -1444,9 +1392,6 @@ async function renderReconciliationDocument(client, { reconciliationId, actor })
   if (!row) throw new AppError("NOT_FOUND", "Reconciliation not found", 404);
 
   const account = await requireAccount(client, row.treasury_account_id);
-  const { rows: ent } = await client.query(
-    "SELECT legal_name FROM corporate_entity WHERE entity_id = $1", [row.entity_id],
-  );
 
   // The working papers behind the totals — the same query the screen uses, so
   // the document and the screen cannot disagree.
@@ -1461,12 +1406,12 @@ async function renderReconciliationDocument(client, { reconciliationId, actor })
   );
 
   const ledgerItem = (l) => ({
-    date: _d(l.entry_date),
+    date: l.entry_date,
     label: [l.journal_code && `${l.journal_code}-${l.entry_no}`, l.description || l.source_doc_ref].filter(Boolean).join(" · "),
     amount: Math.abs(Number(l.debit || 0) - Number(l.credit || 0)),
   });
   const stmtItem = (l) => ({
-    date: _d(l.booking_date),
+    date: l.booking_date,
     label: l.description || l.counterparty || l.external_ref || "",
     amount: Math.abs(Number(l.amount)),
   });
@@ -1483,38 +1428,38 @@ async function renderReconciliationDocument(client, { reconciliationId, actor })
       docNumber = allocated.number;
     }
 
-    const html = templates.buildReconciliationHtml({
-      doc_number: docNumber,
-      entity: ent[0] ? ent[0].legal_name : "",
-      account: `${account.label} (${account.coa_code})`,
-      period: `${_d(row.period_start)} → ${_d(row.period_end)}`,
-      currency: row.currency,
-      status: row.status,
-      prepared_by: await _userName(client, row.prepared_by),
-      approved_by: await _userName(client, row.approved_by),
-      approved_at: _d(row.approved_at),
-      balances: {
-        ledger_balance: row.ledger_balance,
-        deposits_in_transit: row.deposits_in_transit,
-        outstanding_payments: row.outstanding_payments,
-        unrecorded_credits: row.unrecorded_credits,
-        unrecorded_debits: row.unrecorded_debits,
-        statement_balance: row.statement_balance,
-        unexplained_difference: row.unexplained_difference,
+    const stored = await papers().renderPdfFromData(client, {
+      docType: "BANK_RECONCILIATION", entityId: row.entity_id, actor,
+      file: { key: `reconciliation/${reconciliationId}.pdf`, entityRef: reconRef(reconciliationId) },
+      data: {
+        number: docNumber,
+        status: row.status,
+        currency: row.currency,
+        account: account.label,
+        account_code: account.coa_code,
+        period_start: row.period_start,
+        period_end: row.period_end,
+        matched_count: row.matched_count,
+        balances: {
+          ledger_balance: row.ledger_balance,
+          deposits_in_transit: row.deposits_in_transit,
+          outstanding_payments: row.outstanding_payments,
+          unrecorded_credits: row.unrecorded_credits,
+          unrecorded_debits: row.unrecorded_debits,
+          statement_balance: row.statement_balance,
+          unexplained_difference: row.unexplained_difference,
+        },
+        outstanding: {
+          deposits_in_transit: unmatchedLedger.filter((l) => Number(l.debit || 0) > 0).map(ledgerItem),
+          outstanding_payments: unmatchedLedger.filter((l) => Number(l.credit || 0) > 0).map(ledgerItem),
+          unrecorded_credits: outstandingStatement.filter((l) => Number(l.amount) > 0).map(stmtItem),
+          unrecorded_debits: outstandingStatement.filter((l) => Number(l.amount) < 0).map(stmtItem),
+        },
+        prepared_by_name: await _userName(client, row.prepared_by),
+        prepared_at: row.prepared_at,
+        approved_by_name: await _userName(client, row.approved_by),
+        approved_at: row.approved_at,
       },
-      outstanding: {
-        deposits_in_transit: unmatchedLedger.filter((l) => Number(l.debit || 0) > 0).map(ledgerItem),
-        outstanding_payments: unmatchedLedger.filter((l) => Number(l.credit || 0) > 0).map(ledgerItem),
-        unrecorded_credits: outstandingStatement.filter((l) => Number(l.amount) > 0).map(stmtItem),
-        unrecorded_debits: outstandingStatement.filter((l) => Number(l.amount) < 0).map(stmtItem),
-      },
-    });
-
-    const stored = await pdf.renderAndStore(client, {
-      html,
-      key: `reconciliation/${reconciliationId}.pdf`,
-      entityRef: reconRef(reconciliationId),
-      docType: "BANK_RECONCILIATION",
     });
 
     const updated = await repo.updateReconciliation(client, reconciliationId, {
@@ -1556,9 +1501,6 @@ async function renderCashCountDocument(client, { cashCountId, actor }) {
   }
 
   const account = await requireAccount(client, row.treasury_account_id);
-  const { rows: ent } = await client.query(
-    "SELECT legal_name FROM corporate_entity WHERE entity_id = $1", [row.entity_id],
-  );
 
   await client.query("BEGIN");
   try {
@@ -1575,27 +1517,27 @@ async function renderCashCountDocument(client, { cashCountId, actor }) {
       await repo.updateCashCount(client, cashCountId, { doc_number: docNumber });
     }
 
-    const html = templates.buildCashCountHtml({
-      doc_number: docNumber,
-      entity: ent[0] ? ent[0].legal_name : "",
-      account: account.label,
-      counted_on: _d(row.counted_on),
-      currency: row.currency,
-      denominations: Array.isArray(row.denominations) ? row.denominations : [],
-      counted_total: row.counted_total,
-      ledger_balance: row.ledger_balance,
-      difference: row.difference,
-      variance_reason: row.variance_reason,
-      custodian: await _userName(client, row.custodian_user_id),
-      witness: await _userName(client, row.witness_user_id),
-      attested_at: _d(row.attested_at),
-    });
-
-    const stored = await pdf.renderAndStore(client, {
-      html,
-      key: `cash-count/${cashCountId}.pdf`,
-      entityRef: countRef(cashCountId),
-      docType: "CASH_COUNT_SHEET",
+    const stored = await papers().renderPdfFromData(client, {
+      docType: "CASH_COUNT_SHEET", entityId: row.entity_id, actor,
+      file: { key: `cash-count/${cashCountId}.pdf`, entityRef: countRef(cashCountId) },
+      data: {
+        number: docNumber,
+        status: row.status,
+        currency: row.currency,
+        account: account.label,
+        account_code: account.coa_code,
+        counted_on: row.counted_on,
+        attested_at: row.attested_at,
+        denominations: Array.isArray(row.denominations) ? row.denominations : [],
+        counted_total: row.counted_total,
+        ledger_balance: row.ledger_balance,
+        difference: row.difference,
+        variance_reason: row.variance_reason,
+        custodian_name: await _userName(client, row.custodian_user_id),
+        witness_name: await _userName(client, row.witness_user_id),
+        approved_by_name: await _userName(client, row.approved_by),
+        approved_at: row.approved_at,
+      },
     });
 
     await audit(client, {

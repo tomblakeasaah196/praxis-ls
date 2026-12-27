@@ -30,6 +30,7 @@ const pdf = require("../../src/services/pdf.service");
 const kit = require("../../src/services/documents/templates/kit");
 const registry = require("../../src/services/documents/templates/registry");
 const service = require("../../src/modules/documents/template/template.service");
+const canonical = require("../../src/services/signatures/canonical");
 const router = require("../../src/modules/documents/template/template.routes").router;
 const controller = require("../../src/modules/documents/template/template.controller");
 
@@ -175,11 +176,13 @@ describe("DT-02: the Studio grant buys the sample, not real records", () => {
   });
 });
 
+// The record's own query ends at its id; what it reads around it (lines, allocations) goes on to an order.
+const loaded = async (docType, row) => {
+  const c = { query: jest.fn(async (sql) => (/WHERE (\w+\.)?\w+_id = \$1\s*$/.test(String(sql)) ? { rows: [row] } : { rows: [] })) };
+  return service.loadRecord(c, docType, "rec-1");
+};
+
 describe("DT-03: an entity for documents with no entity column", () => {
-  const loaded = async (docType, row) => {
-    const c = { query: jest.fn(async (sql) => (/WHERE (\w+\.)?\w+_id = \$1/.test(String(sql)) && !/_line|_part|allocation a LEFT/.test(String(sql)) ? { rows: [row] } : { rows: [] })) };
-    return service.loadRecord(c, docType, "rec-1");
-  };
   test.each([
     ["REGIE_ADVANCE", { regie_advance_id: "rec-1", entity_id: RECORD_ENTITY, amount: 1 }],
     ["PURCHASE_REQUEST", { pr_id: "rec-1", doc_entity_id: RECORD_ENTITY }],
@@ -193,6 +196,22 @@ describe("DT-03: an entity for documents with no entity column", () => {
     const rec = await loaded(docType, row);
     expect(rec.entity_id).toBe(RECORD_ENTITY);
   });
+});
+
+/** Until 26/12/2026 it printed as a priced line, under the start of its id. */
+test("money received in advance, signed before it became a receipt, still reads as signed", async () => {
+  const id = "7f3a9c1e-0000-4000-8000-000000000001";
+  const row = {
+    advance_id: id, doc_number: "AVN-2026-0007", client_name: "Client Exemple SARL", client_niu: "P0123456789A", client_city: "Douala",
+    file_ref: "SBX-2026-0001", amount: "500000.00", applied_amount: "200000.00", received_on: "2026-07-27", doc_entity_id: RECORD_ENTITY,
+  };
+  const { data } = await loaded("PROFORMA_ADVANCE", row);
+  const before = {
+    number: "7f3a9c1e", date: "2026-07-27", party: { name: "Client Exemple SARL", lines: [] }, currency: null,
+    lines: [{ label: "Acompte / Advance payment", qty: 1, unit: 500000, amount: 500000 }], totals: { service_ht: 500000, vat_total: 0, total_ttc: 500000 },
+  };
+  expect(data.number).toBe("AVN-2026-0007");
+  expect(canonical.hash("PROFORMA_ADVANCE", data, 1)).toBe(canonical.hash("PROFORMA_ADVANCE", before, 1));
 });
 
 describe("DT-05: a timestamp prints the company-time-zone day", () => {
@@ -231,10 +250,16 @@ describe("DT-11: report sheets", () => {
     expect(html).toContain("31/07/2026");
     expect(html).not.toContain("2026-07-31");
   });
-  test("a rate keeps its own text and an amount stays money", () => {
-    expect(registry.kindOf("taux", "38%")).toBe("text");
-    expect(registry.kindOf("commandes", 3)).toBe("count");
-    expect(registry.kindOf("montant", 3)).toBe("money");
+  test("a rate reads as a rate, a count as a count, an amount under a heading that names the currency", () => {
+    const page = (docType, language) => {
+      const tpl = registry.get(docType);
+      return body(tpl.build(tpl.sampleData, kit.mergeCfg({}, { language }), {}, null)).replace(/[\u00a0\u202f]/g, " ");
+    };
+    expect(page("dossier_margin_portfolio", "fr")).toMatch(/Marge \(XAF\)<[\s\S]*>620 000<[\s\S]*>38,56 %</);
+    expect(page("dossier_margin_portfolio", "en")).toContain(">38.56%<");
+    const spend = page("procurement_spend", "en");
+    expect(spend).toMatch(/Amount With VAT \(XAF\)/);
+    expect(spend).not.toMatch(/undefined|NaN|\[object/);
   });
 });
 

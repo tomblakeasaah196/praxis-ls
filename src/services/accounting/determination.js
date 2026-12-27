@@ -62,7 +62,7 @@ function compute({ context, counterpartAccount, currency = "XAF", decimals, reso
 
     if (context === "sale") {
       if (ln.isDisbursement) {
-        if (!ln.creditAccount) throw new AppError("NO_DISBURSEMENT_ACCOUNT", "débours line needs a credit account (e.g. 4731)", 422);
+        if (!ln.creditAccount) throw new AppError("NO_DISBURSEMENT_ACCOUNT", "A disbursement line needs a credit account, for example 4731.", 422);
         push(ln.creditAccount, "credit", ht, { dossierId: ln.dossierId, dictionaryItemId: ln.dictionaryItemId, isDisbursement: true });
         passedOn.push(ht);
       } else {
@@ -156,7 +156,12 @@ function noChargeError(lines) {
 
 /**
  * DB resolve: economic lines -> resolvedLines -> compute(). Each economic line is
- * { dictionary_item_id, amount, label?, is_disbursement?, dossier_id? }.
+ * { dictionary_item_id, amount, label?, is_disbursement?, dossier_id?, tax_code_id? }.
+ *
+ * A line that says its VAT keeps it: `tax_code_id` names the code, null means
+ * none was chosen. One that does not say (undefined) is taxed by its charge's
+ * rule. The paper read the line and the ledger only the rule, so an invoice
+ * agreed at 0 % printed no VAT and booked 19.25 %.
  */
 async function resolve(client, { context, counterpartAccount, entryDate, currency, lines }) {
   const unnamed = withoutCharge(lines);
@@ -173,8 +178,9 @@ async function resolve(client, { context, counterpartAccount, entryDate, currenc
     const isDisbursement = typeof ln.is_disbursement === "boolean" ? ln.is_disbursement : (rule.is_disbursement || (item && item.is_disbursement) || false);
 
     let taxRate = null; let taxDebitAccount = null; let taxCreditAccount = null; let taxCodeId = null;
-    if (rule.tax_code_id && !isDisbursement) {
-      const eff = await effectiveTax(client, rule.tax_code_id, entryDate);
+    const named = ln.tax_code_id === undefined ? rule.tax_code_id : ln.tax_code_id;
+    if (named && !isDisbursement) {
+      const eff = await effectiveTax(client, named, entryDate);
       if (eff) {
         taxRate = eff.rate_percent;
         taxDebitAccount = eff.posts_debit_account;

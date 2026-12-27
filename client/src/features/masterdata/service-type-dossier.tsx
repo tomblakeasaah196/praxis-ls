@@ -60,7 +60,7 @@ import { useUrlTab } from "@/lib/use-url-tab";
 import { useRowAction } from "@/lib/use-action";
 import { DictionaryFinder } from "@/components/dictionary-finder";
 import { Checkbox } from "@/components/ui/checkbox";
-import { money, num, dateFmt } from "@/lib/format";
+import { amount, money, num, dateFmt } from "@/lib/format";
 import * as api from "@/lib/operations-api";
 import { incoterms, serviceScope } from "@shared";
 import { Select } from "@/components/ui/modal";
@@ -684,9 +684,7 @@ function DictionaryTab({
         </Td>
         <Td>{d.shipping_line || "—"}</Td>
         <Td r>
-          {d.default_price != null && d.default_price !== ""
-            ? money(d.default_price)
-            : "—"}
+          {amount(d.default_price, d.currency)}
         </Td>
         <Td>{d.currency || "—"}</Td>
         <Td>{statePill(d)}</Td>
@@ -714,7 +712,7 @@ function DictionaryTab({
           [
             tr("Default Price"),
             d.default_price != null && d.default_price !== ""
-              ? `${money(d.default_price)} ${d.currency || ""}`.trim()
+              ? money(d.default_price, d.currency || undefined)
               : "—",
           ],
         ]}

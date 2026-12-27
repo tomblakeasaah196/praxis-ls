@@ -9,7 +9,7 @@
  */
 
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { OperationsFilePicker } from "@/components/operations/file-picker";
 import { HubTabs, HubCrumb } from "@/components/tabbed-hub";
 import { Button } from "@/components/ui/button";
@@ -437,7 +437,7 @@ function PayForm({
         </div>
         <div className="flex items-center justify-between rounded-lg border bg-muted/30 px-3 py-2 text-sm">
           <span className="muted">Outstanding</span>
-          <span className="num font-semibold">{money(outstanding)}</span>
+          <span className="num font-semibold">{money(outstanding, po.currency || "XAF")}</span>
         </div>
         {error && <ErrorState message={error} />}
         <FormButtons
@@ -531,6 +531,7 @@ export function PurchaseOrdersPage() {
   const [actionError, setActionError] = React.useState<string | null>(null);
   const sname = map(suppliers, "supplier_id", "name");
   const list = rows || [];
+  const unpriced = list.filter((r) => r.total_ttc_xaf === null);
   // `?focus=<po_id>` from the supplier 360's "Open POs" drill-in.
   const { focusId } = useFocusRow(rows);
 
@@ -596,13 +597,13 @@ export function PurchaseOrdersPage() {
       key: "total_ttc",
       label: "Total",
       className: "num text-right",
-      render: (r) => money(r.total_ttc),
+      render: (r) => money(r.total_ttc, r.currency || "XAF"),
     },
     {
       key: "net_payable",
       label: "Net Payable",
       className: "num text-right",
-      render: (r) => (r.net_payable !== null && r.net_payable !== undefined ? money(r.net_payable) : "—"),
+      render: (r) => (r.net_payable !== null && r.net_payable !== undefined ? money(r.net_payable, r.currency || "XAF") : "—"),
     },
     {
       key: "amount_paid",
@@ -610,7 +611,7 @@ export function PurchaseOrdersPage() {
       className: "num text-right",
       render: (r) =>
         r.amount_paid !== null && r.amount_paid !== undefined && Number(r.amount_paid) > 0
-          ? money(r.amount_paid)
+          ? money(r.amount_paid, r.currency || "XAF")
           : "—",
     },
     { key: "due_on", label: "Due", render: (r) => (r.due_on ? dateFmt(r.due_on) : "—") },
@@ -736,8 +737,13 @@ export function PurchaseOrdersPage() {
         <KpiTile
           label="Spend"
           value={money(
-            list.reduce((s, r) => s + (Number(r.total_ttc) || 0), 0),
+            list.reduce((s, r) => s + (Number(r.total_ttc_xaf) || 0), 0),
           )}
+          hint={unpriced.length ? tv("{{n}} document(s) in {{currencies}} have no exchange rate to {{base}} for their date.", {
+            n: unpriced.length,
+            currencies: [...new Set(unpriced.map((r) => r.currency))].join(", "),
+            base: "XAF",
+          }) : undefined}
         />
         <KpiTile
           label="Unlock requests"

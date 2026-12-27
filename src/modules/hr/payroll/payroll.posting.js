@@ -168,7 +168,8 @@ function payables(items = []) {
       // One line per court order, one per kind of standing deduction.
       const key = d.kind === "GARNISHMENT" ? String(d.ref) : `label:${d.label}`;
       const label = d.kind === "GARNISHMENT" ? `Court attachment, ${it.employee_name || "employee"}` : d.label;
-      const row = others.get(key) || { key, label, amount: 0 };
+      // `attachment_of`: whose wages the court attached, for a paper in another language.
+      const row = others.get(key) || { key, label, amount: 0, ...(d.kind === "GARNISHMENT" ? { attachment_of: it.employee_name || null } : {}) };
       row.amount += n(d.amount);
       others.set(key, row);
     }

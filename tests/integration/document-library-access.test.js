@@ -239,6 +239,19 @@ d("Documents library: access follows the record, names come from it", () => {
     expect(ours(await listed(reach({ userId: ids.uploader }))).sort()).toEqual([ids.upload, ids.hrPolicy, ids.policyV2].map(String).sort());
   });
 
+  test("a printed report that states margins opens for its author, and not for a reader whose role hides them", async () => {
+    const margins = await vault("dossier_margin_portfolio", `dossier_margin_portfolio:${Date.now()}`, { by: ids.uploader });
+    const spend = await vault("procurement_spend", `procurement_spend:${Date.now()}`, { by: ids.uploader });
+    const opens = (over, id) => repo().isReadable(c, reach({ userId: ids.stranger, modules: ["MOD-63"], ...over }), id);
+    expect(await opens({}, margins)).toBe(true);
+    expect(await opens({ marginHidden: true }, margins)).toBe(false);
+    expect(await opens({ marginHidden: true, admin: true }, margins)).toBe(false);
+    expect(await opens({ marginHidden: true, userId: ids.uploader }, margins)).toBe(true);
+    // Everything else opens as before, a file nobody gave a type included.
+    expect(await opens({ marginHidden: true }, spend)).toBe(true);
+    expect(await opens({ marginHidden: true, admin: true }, ids.upload)).toBe(true);
+  });
+
   test("⌘K finds a document only for a reader who may open it", async () => {
     const provider = require("../../src/modules/vault/document_vault/document_vault.search");
     const find = async (term, context) =>

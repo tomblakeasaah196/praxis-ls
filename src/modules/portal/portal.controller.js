@@ -64,10 +64,9 @@ module.exports = {
   clientMessages: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.clientMessages(c, { clientId: clientId(req), dossierId: req.query.dossier_id || null })) })),
   sendClientMessage: asyncHandler(async (req, res) => res.status(201).json({ data: await req.tenantDb((c) => service.sendClientMessage(c, { clientId: clientId(req), body: req.body.body, dossierId: req.body.dossier_id || null, authorEmail: (req.portal && req.portal.user && req.portal.user.email) || null })) })),
   exportClientChat: asyncHandler(async (req, res) => {
-    const out = await req.tenantDb((c) => service.exportClientChat(c, { clientId: clientId(req) }));
+    const out = await req.tenantDb((c) => service.exportClientChat(c, { clientId: clientId(req), language: ["en", "fr"].includes(req.query.lang) ? req.query.lang : null }));
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", 'attachment; filename="client-conversation.pdf"');
-    if (out.verify) res.setHeader("X-Praxis-Verify", out.verify);
     res.send(out.buffer);
   }),
   clientQuoteRequests: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.clientQuoteRequests(c, { clientId: clientId(req) })) })),

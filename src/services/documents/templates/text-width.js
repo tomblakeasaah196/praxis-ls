@@ -113,4 +113,65 @@ function lines(text, { mm, pt, ...style }) {
   return s.split(/\r\n?|\n/).reduce((n, para) => n + wrap(para, room, style), 0);
 }
 
-module.exports = { MM_PER_PT, widthEm, widthMm, lines };
+const ENTITY = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": "\"", "&#39;": "'", "&nbsp;": "\u00a0" };
+/** What a tag changes in the words inside it: their weight, and millimetres of its own. */
+const TAGS = [
+  [/^<(b|strong)\b/i, { bold: true, mm: 0 }],
+  [/^<span class="blank/i, { bold: false, mm: 34 }], // a rule to write on by hand (employment-contract.js)
+  [/^<span class="fill/i, { bold: true, mm: 1.6 }],
+];
+
+/** As `lines`, for a paragraph of markup: its bold words are measured in bold, and a `<br>` is a new line. */
+function htmlLines(html, { mm, pt }) {
+  const em = pt * MM_PER_PT;
+  const room = (mm * SAFE) / em;
+  if (!(room > 0)) return 1;
+  const open = [];
+  const bold = () => open.some((x) => x.bold);
+  let count = 1;
+  let used = 0;
+  let glue = 0;
+  let word = 0;
+  const flush = () => {
+    if (!word) return;
+    if (used > 0 && used + glue + word > room) {
+      count += 1;
+      used = 0;
+      glue = 0;
+    }
+    const full = word > room ? Math.ceil(word / room) : 1;
+    count += full - 1;
+    used = full > 1 ? word - (full - 1) * room : used + glue + word;
+    glue = 0;
+    word = 0;
+  };
+  for (const [piece] of String(html || "").matchAll(/<[^>]*>|&[a-z#0-9]+;|[^<&]+|[<&]/gi)) {
+    if (/^<br/i.test(piece)) {
+      flush();
+      count += 1;
+      used = 0;
+      glue = 0;
+    } else if (/^<\//.test(piece)) {
+      open.pop();
+    } else if (/^<[a-z]/i.test(piece)) {
+      const [, style] = TAGS.find(([tag]) => tag.test(piece)) || [null, { bold: false, mm: 0 }];
+      open.push(style);
+      word += style.mm / em;
+    } else {
+      const text = [...(ENTITY[piece] || piece)];
+      text.forEach((ch, i) => {
+        if (/[ \t\r\n]/.test(ch)) {
+          flush();
+          glue = charWidth(" ", bold()) / 1000;
+          return;
+        }
+        word += charWidth(ch, bold()) / 1000;
+        if (ch === "-" && /\p{L}/u.test(text[i + 1] || "")) flush();
+      });
+    }
+  }
+  flush();
+  return count;
+}
+
+module.exports = { MM_PER_PT, widthEm, widthMm, lines, htmlLines };

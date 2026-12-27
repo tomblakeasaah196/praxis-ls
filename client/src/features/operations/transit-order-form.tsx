@@ -6,6 +6,10 @@
  * decides is short: the regime, the direction, the declared value, who carries
  * the insurance and who calls the surveyor. It has no number here: that is given
  * when the order is issued.
+ *
+ * An order that has its number stays on its file and its company: both are shown
+ * and neither can be changed. When it was approved already, `unlock` says why it
+ * is corrected, and saving this form is what opens it again.
  */
 import * as React from "react";
 import { currentLocale, localName, tr, tv } from "@/lib/i18n";
@@ -31,7 +35,7 @@ import * as api from "@/lib/operations-api";
 import { useList, useResource, errMsg } from "@/lib/use-resource";
 import { DossierDocuments } from "./components";
 import { PaperPills } from "./paper-approval";
-import { directionLabel, partyLabel, regimeLabel } from "./paper-words";
+import { correctionEffect, directionLabel, partyLabel, regimeLabel } from "./paper-words";
 import { ShipmentDetailsPanel } from "./shipment-details";
 import { SuggestedMark } from "./suggested-mark";
 import { OTHER_REGIME, regimeBody, regimeChoice, transitOrderSaveBody } from "./transit-order-model";
@@ -165,16 +169,21 @@ function FileHasItsOrder({ order, onOpen }: { order: api.OrderOfFile; onOpen: ()
 export function TransitForm({
   row,
   dossierId,
+  unlock,
   onClose,
   onSaved,
 }: {
   row: api.TransitOrder | null;
   /** The file a new order is for, when it is started from that file. */
   dossierId?: string;
+  /** Why an approved order is corrected. It is opened again by this form's save, not by its opening. */
+  unlock?: string;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (saved: api.TransitOrder) => void;
 }) {
   const isNew = row === null;
+  // The client knows its number: the order stays on that file, for that company.
+  const numbered = Boolean(row?.ref);
 
   const { rows: entities } = useList<Entity>("/entities");
   const { data: docTypes } = useResource(() => api.transitDocTypes(), []);
@@ -269,7 +278,8 @@ export function TransitForm({
         service_direction: body.service_direction || fromFile.service_direction,
         declared_currency: body.declared_currency || fromFile.declared_currency,
       }));
-      setSuggested(new Set(inferred));
+      // Neither the service nor the regime says it: Import is only this form's start.
+      setSuggested(new Set(body.service_direction ? inferred : [...inferred, "service_direction"]));
       setLines(cargoFrom(body.lines));
     } catch (e) {
       if (asked.current === id) setError(errMsg(e));
@@ -310,9 +320,10 @@ export function TransitForm({
         })),
     };
     try {
-      if (isNew) await api.createTransitOrder(body);
-      else await api.updateTransitOrder(row.transit_order_id, transitOrderSaveBody(body, { isNew }));
-      onSaved();
+      const saved = isNew
+        ? await api.createTransitOrder(body)
+        : await api.updateTransitOrder(row.transit_order_id, { ...transitOrderSaveBody(body, { isNew, numbered }), unlock_reason: unlock });
+      onSaved(saved);
       onClose();
     } catch (err) {
       // Somebody gave the file its order while this one was being written.
@@ -340,16 +351,35 @@ export function TransitForm({
           void save();
         }}
       >
+        {unlock ? (
+          <Callout tone="warn" title={tr("Nothing changes until you save your correction.")}>
+            {correctionEffect(Boolean(row?.sent_at || row?.out_for_signature || row?.client_refusal))}
+          </Callout>
+        ) : null}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <OperationsFilePicker
-            label={tr("Operations File")}
-            path="/operations?open=true"
-            required
-            value={f.dossier_id || null}
-            onSelect={(picked) => void pickFile(picked.dossier_id)}
-            onClear={() => void pickFile("")}
-          />
-          {taken ? null : (
+          {numbered ? (
+            <>
+              <Field
+                label={tr("Operations File")}
+                about={tr("An order that has its number stays on its file and its company. For another file, cancel this order and write a new one.")}
+              >
+                <Input readOnly className="bg-muted/40" value={[row?.dossier_ref, row?.client_name].filter(Boolean).join(" · ")} />
+              </Field>
+              <Field label={tr("Issuing Entity")} about={tr("The company whose letterhead the order is printed on.")}>
+                <Input readOnly className="bg-muted/40" value={row?.entity_name || ""} />
+              </Field>
+            </>
+          ) : (
+            <OperationsFilePicker
+              label={tr("Operations File")}
+              path="/operations?open=true"
+              required
+              value={f.dossier_id || null}
+              onSelect={(picked) => void pickFile(picked.dossier_id)}
+              onClear={() => void pickFile("")}
+            />
+          )}
+          {taken || numbered ? null : (
             <Field label={tr("Issuing Entity")} about={tr("The company whose letterhead the order is printed on.")}>
               <Select value={f.entity_id} onChange={(e) => set("entity_id", e.target.value)}>
                 <option value="">{tr("The entity of the file")}</option>

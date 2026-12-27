@@ -31,7 +31,10 @@ async function listAdvances(client, q = {}) {
   if (q.q) { params.push("%" + q.q + "%"); wh.push("c.name ILIKE $" + params.length); }
   const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
   const { rows } = await client.query(
-    `SELECT a.*, ${TOTAL_COL} FROM advance a ` +
+    // What reached an account kept in another currency is said with that currency: its entry's own line has it.
+    "SELECT a.*, CASE WHEN a.account_amount IS NOT NULL THEN (SELECT jl.currency FROM journal_line jl " +
+      "WHERE jl.entry_id = a.entry_id AND jl.debit = a.account_amount AND jl.currency <> 'XAF' LIMIT 1) END AS account_currency, " +
+      `${TOTAL_COL} FROM advance a ` +
       "LEFT JOIN client_master c ON c.client_id = a.client_id " +
       where + " ORDER BY a.created_at DESC LIMIT $1 OFFSET $2",
     params,

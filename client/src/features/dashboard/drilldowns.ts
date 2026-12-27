@@ -1177,8 +1177,8 @@ export function buildCashCollectedDrill(rows: Row[] | null, currency: string): D
   };
 }
 
-/** What is left to pay on an invoice or a supplier's bill, worked out by the server as the tiles are (invoice-owed.sql). */
-const stillOwed = (r: Row) => Number(r.owed) || 0;
+/** What is left to pay on an invoice or a supplier's bill, worked out by the server as the tiles are (invoice-owed.sql): in francs, as the tile. */
+const stillOwed = (r: Row) => Number(r.owed_xaf ?? r.owed) || 0;
 
 /** Payables · past due → supplier invoices past their due date (`/supplier-invoices`). */
 export function buildPayablesDrill(rows: Row[] | null, currency: string): Drill {
@@ -1221,7 +1221,9 @@ export function buildPayablesDrill(rows: Row[] | null, currency: string): Drill 
 /** Cash requests · awaiting → submitted or validated (`/cash-requests`). */
 export function buildCashRequestsDrill(rows: Row[] | null, currency: string): Drill {
   const waiting = (rows || []).filter((r) => ["SUBMITTED", "VALIDATED"].includes(str(r.status)));
-  const total = waiting.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
+  // A request may be in euros: `amount_xaf` is what the tile adds up.
+  const inFrancs = (r: Row) => Number(r.amount_xaf ?? r.amount) || 0;
+  const total = waiting.reduce((sum, r) => sum + inFrancs(r), 0);
   return {
     title: tr("Cash Requests Awaiting a Decision"),
     badge: { tone: "bad", text: tv("{{n}} waiting", { n: waiting.length }) },
@@ -1238,7 +1240,7 @@ export function buildCashRequestsDrill(rows: Row[] | null, currency: string): Dr
         // which desk it sits at is the point of opening this modal.
         str(r.status) === "SUBMITTED" ? tr("Awaiting validation") : tr("Awaiting approval"),
         dateFmt(r.created_at),
-        grouped(Number(r.amount) || 0),
+        grouped(inFrancs(r)),
       ],
     })),
     cta: { label: tr("Open Cash Requests"), to: KPI_ROUTE.cash_requests_awaiting },
@@ -1423,7 +1425,9 @@ export function buildQuoteRequestsDrill(rows: Row[] | null): Drill {
 export function buildPosInFlightDrill(rows: Row[] | null, inFlight: number, currency: string): Drill {
   const ISSUED = ["ISSUED_LOCKED", "APPROVED_LOCKED", "PARTIAL"];
   const issued = (rows || []).filter((r) => ISSUED.includes(str(r.status)));
-  const total = issued.reduce((sum, r) => sum + (Number(r.total_ttc) || 0), 0);
+  // At the rate of each order's day; one whose currency has none is left out (orders-in-francs.js).
+  const inFrancs = (r: Row) => (r.total_ttc_xaf === undefined ? r.total_ttc : r.total_ttc_xaf);
+  const total = issued.reduce((sum, r) => sum + (Number(inFrancs(r)) || 0), 0);
   return {
     title: tr("Purchase Orders Awaiting Receipt"),
     badge: { tone: "warn", text: tv("{{n}} in flight", { n: inFlight }) },
@@ -1438,7 +1442,7 @@ export function buildPosInFlightDrill(rows: Row[] | null, inFlight: number, curr
         str(r.doc_number) || str(r.po_id).slice(0, 8),
         str(r.supplier_name) || "—",
         dateFmt(r.delivery_on ?? r.due_on),
-        grouped(Number(r.total_ttc) || 0),
+        inFrancs(r) === null ? "—" : grouped(Number(inFrancs(r)) || 0),
       ],
     })),
     note:

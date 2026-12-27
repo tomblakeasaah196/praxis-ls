@@ -852,7 +852,7 @@ Three rules a reviewer should reject a placement over:
 | Rule | Why |
 | --- | --- |
 | **The seal goes in the signatory box, not in the margin** | It is the countersignature. A reader looking for who approved the document looks where a signature goes, and a seal anywhere else reads as a watermark. |
-| **One QR per page** | The seal carries the verification block, so a template that places a seal must stop `kit.instrumentFoot`/`kit.footer` printing a second one from the same code. Two QRs for one credential is ~15mm of a one-page document spent on saying the same thing twice. |
+| **One QR per page** | The seal carries the verification block, so a paper that carries a seal prints no second one at its foot from the same code, only where to type it (`sheet.js`, `foot.signed`). Two QRs for one credential is ~15mm of a one-page document spent on saying the same thing twice. |
 | **`{ titled: true }` when the box already names the party** | §3.12 requires a seal to declare whose side it speaks for *because two seals on a page are otherwise indistinguishable*. A signatory box headed "Pour {company}" satisfies that; printing the name again 4mm below it in the same accent caps does not. The position in the chain is kept either way — a box header cannot say "2 of 3". |
 
 **The company seal replaced the fixed stamp image (`14800`).** Templates no longer print
@@ -869,9 +869,9 @@ a plain message before anything is written) and which ticks start ticked. Elsewh
 optional.
 
 **Every signable document reserves its signature box on every copy.** An unsigned copy prints the
-box empty at the height of one seal (`kit.sealsOrReserve`), and `kit.sealsFixedMm` counts it in the
-fit solver's fixed millimetres, with a stamp row for each seal that carries stamps in a narrow box.
-Type shrinks only to its readable minimum.
+box empty at the height of one seal (`kit.sealsOrReserve`), and the sheet's signing block (`sheet.js`
+`sign`) counts it in millimetres that never shrink, with a stamp row for each seal that carries stamps
+in a narrow box. Type shrinks only to its readable minimum.
 
 ### 6.2b Payslips (`14820`)
 
@@ -2270,8 +2270,9 @@ The verification QR from PR-2 stays bottom-**right** in the signature block. The
 visually distinct, in different corners, encoding different things — a reader is never in doubt
 which one to scan, and neither is a decoder.
 
-`kit.printBarcode({ code, svg }, cfg)` renders it. Only on documents whose request carries a
-`PRINT_SIGN` party, and only when `signatures.wet` is on.
+`kit.printBarcode({ code, svg }, cfg)` renders it, from `kit.standardFoot`, at the foot of every page;
+the sheet counts its height (`kit.barcodeMm`) so the paper still fits its page. Only on documents whose
+request carries a `PRINT_SIGN` party, and only when `signatures.wet` is on.
 
 **Reprints.** A reprint mints a **new** `print_job_id` with `reprint_of` set and `reprint_no`
 incremented, and prints "COPY {n}" beside the caption. This is the audit answer to the question that

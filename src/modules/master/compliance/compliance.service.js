@@ -17,7 +17,7 @@ const rules = require("./compliance.rules");
 const clientRepo = require("../client_master/client_master.repo");
 const masterConfig = require("../master_config/master_config.service");
 const partyAccounting = require("../party-accounting.service");
-const { supplierNetSql } = require("../../../shared/finance/invoice-owed.sql");
+const { supplierNetSql, billFrancsSql } = require("../../../shared/finance/invoice-owed.sql");
 const { moneyText } = require("../../../shared/text/figures");
 const { audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
@@ -235,15 +235,15 @@ async function glParity(client, { kind, partyId }) {
     docTotal = Number(rows[0].t) || 0;
   } else {
     const { rows } = await client.query(
-      `SELECT COALESCE(SUM(${supplierNetSql("si")}), 0) AS t FROM supplier_invoice si WHERE si.supplier_id = $1 AND si.status = ANY($2)`,
+      `SELECT COALESCE(SUM(${billFrancsSql(supplierNetSql("si"))}), 0) AS t FROM supplier_invoice si WHERE si.supplier_id = $1 AND si.status = ANY($2)`,
       [partyId, SUPPLIER_INVOICE_POSTED],
     );
     docTotal = Number(rows[0].t) || 0;
   }
 
-  // The posted movement on the aux account, on the side its normal balance sits.
+  // The posted movement on the aux account, on the side its normal balance sits, in francs.
   const { rows: glRows } = await client.query(
-    `SELECT COALESCE(SUM(jl.${c.auxSide}), 0) AS g
+    `SELECT COALESCE(SUM(jl.${c.auxSide}_base), 0) AS g
        FROM journal_line jl JOIN journal_entry je ON je.entry_id = jl.entry_id
       WHERE jl.account_code = ANY($1) AND je.status = 'validated'
         AND COALESCE(je.source_doc_ref, '') NOT LIKE 'cash_request:%'

@@ -439,7 +439,8 @@ actions. What differs is what a supplier needs for you to pay it.
 
 A supplier's page has **Overview**, **Documents**, **Contacts**, **Addresses**, **Banks**,
 **Registrations**, **Owners** and **Financial**. Its figures are **Payables**, **Overdue**, **YTD
-Spend** and **Open POs**, and its **Overview** adds the **AVL Scorecard** and **Supplier Terms**.
+Spend** and **Open POs**, and its **Overview** adds the **AVL Scorecard** and **Supplier Terms**. Press a
+figure to see the bills or the purchase orders behind it, each in its own currency.
 
 [Watch: Suppliers and a supplier's bank](video:mdp1-clients-and-suppliers@09:06)
 

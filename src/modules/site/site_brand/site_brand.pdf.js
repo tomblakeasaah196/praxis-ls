@@ -1,8 +1,9 @@
 "use strict";
 /**
- * A trust document as a designed PDF: the company's letterhead, the title set
- * large, a ruled block of facts (version, effective date, approved by), the
- * body, and the letterhead's own foot.
+ * A trust document as a PDF, on the design every document follows
+ * (services/documents/templates/sheet.js): the company's letterhead, the title,
+ * the facts (version, effective date, approved by), the body, and the
+ * letterhead's own foot. A long one goes on over the page, headed and numbered.
  *
  * ── IT PRINTS THE PUBLISHED COPY, NOTHING ELSE ─────────────────────────────
  *
@@ -19,6 +20,11 @@
  */
 
 const k = require("../../../services/documents/templates/kit");
+const s = require("../../../services/documents/templates/sheet");
+const { htmlParts } = require("../../../services/documents/templates/list-text");
+
+/** Read like a letter: its type gives up to a fifth to stay on one page, and no more. */
+const FLOOR = 0.8;
 
 const SAFE_HREF = /^(https?:|mailto:)/i;
 
@@ -83,31 +89,31 @@ function markdownToHtml(src) {
   return out.join("\n");
 }
 
-const STYLE = (cfg) => `<style>
-  .sd-cover { padding: 22px 0 6px; }
-  .sd-kicker { font-size: 9.5px; text-transform: uppercase; letter-spacing: .16em; margin: 0 0 6px; }
-  .sd-title { font-size: 28px; line-height: 1.12; margin: 0; letter-spacing: -0.015em; }
-  .sd-summary { font-size: 13px; line-height: 1.55; margin: 10px 0 0; max-width: 150mm; }
-  .sd-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin: 16px 0 18px;
-              border-top: 1px solid ${cfg.line || "#E4ECF6"}; border-bottom: 1px solid ${cfg.line || "#E4ECF6"}; }
-  .sd-facts div { padding: 8px 10px 8px 0; }
-  .sd-facts .l { font-size: 9px; text-transform: uppercase; letter-spacing: .12em; }
-  .sd-facts .v { font-size: 11.5px; font-weight: 600; margin-top: 2px; }
-  .sd-body { font-size: 11.5px; line-height: 1.6; }
-  .sd-body h2 { font-size: 14px; margin: 18px 0 4px; break-after: avoid; }
-  .sd-body h3 { font-size: 12.5px; margin: 14px 0 3px; break-after: avoid; }
-  .sd-body h4 { font-size: 11.5px; margin: 12px 0 2px; break-after: avoid; }
-  .sd-body p { margin: 0 0 8px; }
-  .sd-body ul, .sd-body ol { margin: 0 0 8px; padding-left: 18px; }
-  .sd-body li { margin: 0 0 3px; break-inside: avoid; }
-  .sd-body a { color: inherit; }
-</style>`;
-
 const LABELS = {
-  en: { kicker: { POLICY: "Policy", LEGAL: "Legal Notice" }, version: "Version", effective: "Effective", approved: "Approved By" },
-  fr: { kicker: { POLICY: "Politique", LEGAL: "Mention légale" }, version: "Version", effective: "En vigueur le", approved: "Approuvée par" },
-  de: { kicker: { POLICY: "Richtlinie", LEGAL: "Rechtlicher Hinweis" }, version: "Version", effective: "Gültig ab", approved: "Freigegeben durch" },
+  en: { version: "Version", effective: "Effective", approved: "Approved By", page: "Page" },
+  fr: { version: "Version", effective: "En vigueur le", approved: "Approuvée par", page: "Page" },
+  de: { version: "Version", effective: "Gültig ab", approved: "Freigegeben durch", page: "Seite" },
 };
+
+/**
+ * The body in parts a page may be turned between: a paragraph, one item of a
+ * list. A heading is held to what stands under it, so it never ends a page; a
+ * chapter's own heading prints in the company's colour, the ones inside it in ink.
+ */
+function partsOf(body) {
+  const out = [];
+  let over = [];
+  for (const chunk of markdownToHtml(body).split(/(?=<h[234]>)/)) {
+    const [, level, heading, rest] = /^<h([234])>([\s\S]*?)<\/h\1>([\s\S]*)$/.exec(chunk) || [null, null, null, chunk];
+    if (heading) over.push(level === "2" ? `<span class="accent">${heading}</span>` : heading);
+    const parts = htmlParts(rest).map((html) => ({ html }));
+    if (!parts.length) continue;
+    out.push(...parts.map((part, i) => (i === 0 && over.length ? { ...part, head: { html: over.join("<br>") } } : part)));
+    over = [];
+  }
+  // A heading somebody left with nothing under it still prints.
+  return over.length ? [...out, { html: `<b>${over.join("<br>")}</b>`, apart: true }] : out;
+}
 
 /**
  * @param {object} doc   { kind, lang, title, summary, body, version_label, effective_on, approved_by }
@@ -116,27 +122,21 @@ const LABELS = {
  */
 function build(doc, cfg, entity) {
   const L = LABELS[doc.lang] || LABELS.en;
-  const facts = [
-    doc.version_label ? [L.version, doc.version_label] : null,
-    doc.effective_on ? [L.effective, k.dateFmt(doc.effective_on)] : null,
-    doc.approved_by ? [L.approved, doc.approved_by] : null,
-  ].filter(Boolean);
-  const body = [
-    STYLE(cfg),
-    k.standardHead(entity, cfg, {}),
-    `<div class="sd-cover">
-      <p class="sd-kicker accent">${k.esc((L.kicker[doc.kind] || L.kicker.POLICY))}</p>
-      <h1 class="sd-title">${k.esc(doc.title)}</h1>
-      ${doc.summary ? `<p class="sd-summary muted">${inline(doc.summary)}</p>` : ""}
-    </div>`,
-    facts.length
-      ? `<div class="sd-facts">${facts.map(([l, v]) =>
-        `<div><div class="l muted">${k.esc(l)}</div><div class="v">${k.esc(v)}</div></div>`).join("")}</div>`
-      : "",
-    `<div class="sd-body">${markdownToHtml(doc.body)}</div>`,
-    k.standardFoot(entity, cfg, null),
-  ].join("");
-  return k.shell(doc.title, body, cfg);
+  const letter = { pt: s.LETTER, again: false };
+  return s.print({
+    title: doc.title, number: null, docTitle: doc.title,
+    blocks: [
+      s.facts([
+        [L.version, doc.version_label],
+        [L.effective, doc.effective_on ? k.dateFmt(doc.effective_on) : null],
+        [L.approved, doc.approved_by, { span: 2 }],
+      ]),
+      doc.summary ? s.text(null, [{ html: inline(doc.summary) }], letter) : null,
+      s.text(null, partsOf(doc.body), letter),
+    ],
+    foot: {}, words: { page: L.page }, floor: FLOOR,
+    style: ".s-tx a { color: inherit; }",
+  }, cfg, entity);
 }
 
 module.exports = { build, markdownToHtml, inline };
