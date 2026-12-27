@@ -146,7 +146,8 @@ async function setStatus(id, status, actorId) {
   await audit(actorId, rows[0].tenant_id, "support.status_changed", id, { status });
   const notice = STATUS_NOTICE[status];
   if (notice && before[0] && before[0].status !== status) {
-    await notifyRaiser(rows[0], `${notice.body} Ticket: ${rows[0].title}`, { title: notice.title, about: { variant: status }, noEmail: notice.noEmail === true });
+    const { told, problem } = await tellCompany(rows[0], `${notice.body} Ticket: ${rows[0].title}`, { title: notice.title, about: { variant: status }, noEmail: notice.noEmail === true });
+    return { ...rows[0], told, problem };
   }
   return rows[0];
 }
@@ -180,46 +181,87 @@ async function reply(id, { body, isInternal = false, attachmentIds = null, autho
   }
   await audit(actorId, ticket.tenant_id, "support.reply", id, { internal: !!isInternal });
 
-  if (!isInternal) await notifyRaiser(ticket, body, { about: { text: String(body || "").trim().slice(0, 900), textBy: "Praxis" } });
-  return row;
+  if (isInternal) return row;
+  const { told, problem } = await tellCompany(ticket, body, { about: { text: String(body || "").trim().slice(0, 900), textBy: "Praxis" } });
+  return { ...row, told, problem };
+}
+
+/** The roles that look after a company's account: who hears when nobody on the ticket can. */
+const ADMIN_ROLES = ["SUPER_ADMIN", "ADMIN"];
+
+/**
+ * Who hears about a ticket: whoever raised it and whoever of the company wrote on it,
+ * by the address the ticket carries. When none of them is here any more, the people who
+ * look after the company's account: an answer must not wait on a
+ * ticket nobody opens (meeting of 26/12/2026).
+ */
+async function peopleOf(client, ticket) {
+  const { rows: wrote } = await platformDb.query(
+    "SELECT DISTINCT author_label FROM platform.support_ticket_reply WHERE ticket_id = $1 AND author_side = 'TENANT' AND author_label IS NOT NULL",
+    [ticket.ticket_id],
+  );
+  const emails = [...new Set([ticket.raised_by_email, ...wrote.map((r) => r.author_label)].filter(Boolean).map((e) => String(e).trim().toLowerCase()))];
+  if (emails.length) {
+    const { rows } = await client.query(
+      "SELECT user_id, full_name FROM app_user WHERE lower(email::text) = ANY($1::text[]) AND status = 'ACTIVE' ORDER BY full_name",
+      [emails],
+    );
+    if (rows.length) return rows;
+  }
+  const { rows } = await client.query(
+    "SELECT DISTINCT u.user_id, u.full_name FROM app_user u JOIN user_role ur ON ur.user_id = u.user_id JOIN role r ON r.role_id = ur.role_id " +
+      " WHERE u.status = 'ACTIVE' AND r.code::text = ANY($1::text[]) ORDER BY u.full_name",
+    [ADMIN_ROLES],
+  );
+  return rows;
+}
+
+/** An answer that reached nobody is a fault somebody must see, not a line in a log. */
+function reportNotTold(err, ticket) {
+  logger.error({ err, ticket: ticket.ticket_id }, "support answer: not told");
+  require("../../shared/observability/error-reporter").report(err, {
+    origin: "server", route: "platform/support/tell-company", extra: { kind: "support_answer", ticket_id: ticket.ticket_id },
+  });
 }
 
 /**
- * Tell the tenant who raised the ticket that Praxis answered.
+ * Tell the company that Praxis answered.
  *
- * The notification rides the TENANT's own pipeline (modules/notification):
- * the in-app row lands in their bell, email and push each follow that user's
- * answers for Support Tickets (email is on until they turn it off, because they
- * are waiting for this), and the deep link is derived from the
- * `support_ticket:` entity_ref by the shared entity-route table. The lookup is
- * by the email the ticket carries — a tenant may have changed staff since, in
- * which case there is no row and there is nothing to do, which is the right
- * answer for "the person who filed this is no longer here".
+ * The notification rides the TENANT's own pipeline (modules/notification): the in-app
+ * row lands in their bell, email and push each follow that user's answers for Support
+ * Tickets (email is on until they turn it off, because they are waiting for this), and
+ * the link is derived from the `support_ticket:` entity_ref by the shared entity-route
+ * table.
  *
- * NEVER THROWS through to the caller: a reply that fails because the tenant
- * DB is unreachable or the SMTP relay is down would punish the person trying
- * to help. The reply row and the audit are the record; the notification is the
- * courtesy.
+ * NEVER THROWS through to the caller: a reply that fails because the tenant DB is
+ * unreachable or the SMTP relay is down would punish the person trying to help. The
+ * reply row and the audit are the record.
  *
- * It runs AS that company (`requestContext`): the console's own request belongs
- * to none, so an email sent from here had no address to open the ticket at and
- * lost its button, and an open tab was not told until its next check.
+ * AND NEVER FAILS IN SILENCE. It used to: a failure was one warning in the server's log
+ * while the console said "the organisation is being notified", and a company waited for
+ * an answer that was on the ticket. It returns who was told and what stopped it, which
+ * the console shows, and a failure is an error of the Error Center.
+ *
+ * It runs AS that company (`requestContext`): the console's own request belongs to none,
+ * so an email sent from here had no address to open the ticket at and lost its button,
+ * and an open tab was not told until its next check.
+ *
+ * @returns {Promise<{ told: string[], problem: string|null }>} names, and one sentence for the console
  */
-async function notifyRaiser(ticket, body, { title = "Praxis replied to your ticket", about = {}, noEmail = false } = {}) {
-  if (!ticket.raised_by_email) return;
+async function tellCompany(ticket, body, { title = "Praxis replied to your ticket", about = {}, noEmail = false } = {}) {
+  const told = [];
+  const failed = [];
   try {
     const { rows } = await platformDb.query(
       "SELECT tenant_id, slug FROM platform.tenant WHERE tenant_id = $1",
       [ticket.tenant_id],
     );
     const tenant = rows[0];
-    if (!tenant) return;
-
     const registry = require("../tenant/registry.service");
-    const notifications = require("../../modules/notification/notification.service");
-    const meta = await registry.resolveBySlug(tenant.slug);
-    if (!meta) return;
+    const meta = tenant && (await registry.resolveBySlug(tenant.slug));
+    if (!meta) return { told, problem: "This organisation has no active database, so nobody was told." };
 
+    const notifications = require("../../modules/notification/notification.service");
     const excerpt = String(body || "").replace(/\s+/g, " ").trim().slice(0, 200);
     const facts = [
       [["Type", "Type"], { say: KIND_WORDS[ticket.kind] }],
@@ -227,28 +269,35 @@ async function notifyRaiser(ticket, body, { title = "Praxis replied to your tick
     ];
     const asCompany = { tenant: tenant.slug, env: "live", requestId: requestContext.getRequestId() };
     await requestContext.run(asCompany, () => registry.withTenantConnection(meta, "live", async (client) => {
-      const { rows: users } = await client.query(
-        "SELECT user_id, full_name FROM app_user WHERE email = $1 LIMIT 1",
-        [ticket.raised_by_email],
-      );
-      const user = users[0];
-      if (!user) return;
-      await notifications.notify(client, {
-        userId: user.user_id,
-        eventTypeKey: "support.replied",
-        title,
-        body: excerpt,
-        about: { ...about, title: ticket.title, facts },
-        entityRef: `support_ticket:${ticket.ticket_id}`,
-        category: "support",
-        noEmail,
-        url: `/support?ticket=${encodeURIComponent(ticket.ticket_id)}`,
-        ctx: { tenantMeta: meta, env: "live" },
-      });
+      for (const user of await peopleOf(client, ticket)) {
+        const name = user.full_name || "One person";
+        try {
+          await notifications.notify(client, {
+            userId: user.user_id,
+            eventTypeKey: "support.replied",
+            title,
+            body: excerpt,
+            about: { ...about, title: ticket.title, facts },
+            entityRef: `support_ticket:${ticket.ticket_id}`,
+            category: "support",
+            noEmail,
+            url: `/support?ticket=${encodeURIComponent(ticket.ticket_id)}`,
+            ctx: { tenantMeta: meta, env: "live" },
+          });
+          told.push(name);
+        } catch (err) {
+          // One person's failure must not keep the answer from the next.
+          failed.push(name);
+          reportNotTold(err, ticket);
+        }
+      }
     }));
   } catch (err) {
-    logger.warn({ err, ticket: ticket.ticket_id }, "support reply notification skipped");
+    reportNotTold(err, ticket);
+    return { told, problem: "The organisation could not be reached, so nobody was told. The details are in the Error Center." };
   }
+  if (failed.length) return { told, problem: `Not told: ${failed.join(", ")}. The details are in the Error Center.` };
+  return { told, problem: told.length ? null : "Nobody of this organisation could be found to tell." };
 }
 
 /** Store one screenshot against an existing ticket (Praxis side). */

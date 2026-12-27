@@ -113,6 +113,9 @@ jest.mock("../../src/services/platform/db", () => {
       replies.set(row.reply_id, row);
       return { rows: [row] };
     }
+    if (sql.startsWith("SELECT DISTINCT author_label FROM platform.support_ticket_reply")) {
+      return { rows: [...replies.values()].filter((r) => r.ticket_id === params[0] && r.author_side === "TENANT") };
+    }
     if (sql.startsWith("SELECT reply_id, author_side, author_label, body, is_internal, created_at")) {
       // TENANT read: the clause that keeps internal notes off the portal.
       const internal = sql.includes("is_internal = false");
@@ -489,19 +492,55 @@ describe("platform side — the answer, the note, the notification", () => {
     expect(reply.is_internal).toBe(true);
   });
 
-  test("no raiser email means no notification attempt, no error", async () => {
-    const t = seedTicket({ email: null });
-    await platformSvc.reply(t.ticket_id, { body: "fixed", isInternal: false }, "actor_1");
-    expect(registry.resolveBySlug).not.toHaveBeenCalled();
-    expect(notifications.notify).not.toHaveBeenCalled();
+  /** The company's people: `writers` hold the ticket's addresses, `admins` look after its account. */
+  const company = ({ writers = [], admins = [] }) => {
+    registry.resolveBySlug.mockResolvedValue({ tenant_id: TENANT_A, slug: "alpha" });
+    const asked = [];
+    registry.withTenantConnection.mockImplementation(async (_meta, _env, fn) =>
+      fn({ query: jest.fn(async (sql, params) => { asked.push({ sql, params }); return { rows: sql.includes("user_role") ? admins : writers }; }) }));
+    return asked;
+  };
+  const say = (t) => platformSvc.reply(t.ticket_id, { body: "fixed", isInternal: false }, "actor_1");
+  const heard = () => notifications.notify.mock.calls.map(([, n]) => n.userId);
+
+  test("a colleague who wrote on the ticket hears too, and the console is told who did (SUP-1)", async () => {
+    const t = seedTicket({ email: "Ops@Alpha.com" });
+    await tenantSvc.reply(TENANT_A, "boss@alpha.com", t.ticket_id, { body: "Any news?", attachmentIds: [] });
+    const asked = company({ writers: [{ user_id: "u1", full_name: "Ops Person" }, { user_id: "u2", full_name: "The Boss" }] });
+    const out = await say(t);
+    // By address, whatever its capitals, and only people who are still here.
+    expect(asked[0].params[0]).toEqual(expect.arrayContaining(["ops@alpha.com", "boss@alpha.com"]));
+    expect(asked[0].sql).toMatch(/status = 'ACTIVE'/);
+    expect(heard()).toEqual(["u1", "u2"]);
+    expect(out).toMatchObject({ body: "fixed", told: ["Ops Person", "The Boss"], problem: null });
   });
 
-  test("a notification failure never sinks the reply", async () => {
+  test.each([["has left the company", "gone@alpha.com"], ["is not known", null]])(
+    "when the person who asked %s, the company's administrators hear (SUP-1)", async (_why, email) => {
+      const t = seedTicket({ email });
+      company({ admins: [{ user_id: "a1", full_name: "The Admin" }] });
+      const out = await say(t);
+      expect(heard()).toEqual(["a1"]);
+      expect(out.told).toEqual(["The Admin"]);
+    });
+
+  test("a failure never sinks the reply, and is never silent (SUP-1)", async () => {
+    const reporter = require("../../src/shared/observability/error-reporter");
+    const report = jest.spyOn(reporter, "report").mockImplementation(() => {});
     const t = seedTicket();
     registry.resolveBySlug.mockRejectedValue(new Error("platform store down"));
-    const out = await platformSvc.reply(t.ticket_id, { body: "fixed", isInternal: false }, "actor_1");
+    const out = await say(t);
     expect(out.body).toBe("fixed");
     expect(db.__audit).toHaveLength(1);
+    expect(out).toMatchObject({ told: [], problem: expect.stringMatching(/nobody was told/) });
+    expect(report).toHaveBeenCalledTimes(1);
+
+    // One person's failure does not keep the answer from the next.
+    company({ writers: [{ user_id: "u1", full_name: "Ops Person" }, { user_id: "u2", full_name: "The Boss" }] });
+    notifications.notify.mockRejectedValueOnce(new Error("no row"));
+    expect(await say(t)).toMatchObject({ told: ["The Boss"], problem: expect.stringMatching(/Not told: Ops Person/) });
+    expect(report).toHaveBeenCalledTimes(2);
+    report.mockRestore();
   });
 
   test("the console's upload is image-only too", async () => {
