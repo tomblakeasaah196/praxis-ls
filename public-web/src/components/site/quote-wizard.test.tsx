@@ -5,6 +5,7 @@ import { QuoteWizard } from "@/components/site/quote-wizard";
 import { en } from "@/lib/i18n-dict";
 import { en as pkg } from "@/components/quote/package-sizes-copy";
 import { en as steps } from "@/components/quote/quote-steps-copy";
+import { en as portal } from "@/features/portal/portal-copy";
 import { en as ports } from "@/components/ui/port-copy";
 import { forgetIntakeConfig } from "@/components/site/human-check";
 import { forgetStarters } from "@/lib/port-search";
@@ -200,6 +201,16 @@ const sentBody = () => {
   );
   return JSON.parse(String(call?.[1]?.body));
 };
+
+it("never asks a visitor which office should answer: that is the portal's question", async () => {
+  await mount();
+  await stepNeed();
+  await stepRoute();
+  await toContact();
+  expect(screen.queryByRole("group", { name: new RegExp(portal.quote.office.title.slice(0, 12), "i") })).toBeNull();
+  await fillContactAndSend();
+  expect(sentBody()).not.toHaveProperty("office_region");
+});
 
 describe("a step will not advance while it is incomplete", () => {
   it("refuses the first step with nothing chosen", async () => {

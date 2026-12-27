@@ -247,14 +247,14 @@ const CASES = {
   "portal.quote": {
     LABEL: [
       "unnamed", "request", "new", "none", "route.doorToDoor", "route.withCollection",
-      "route.withDelivery", "incoterm",
+      "route.withDelivery", "incoterm", "office.title", "office.team",
       "stage.NEW", "stage.CONTACTED", "stage.MEETING", "stage.QUOTED", "stage.WON",
       "stage.LOST", "detail.title", "detail.loading", "detail.scope",
       "detail.weight", "detail.packages", "detail.volume", "detail.documents", "detail.document", "detail.progress",
       "detail.answer",
     ],
     PROSE: [
-      "sent", "knownHint", "docCount",
+      "sent", "knownHint", "docCount", "office.teamHint",
       "detail.toBeDetermined", "detail.noDocuments", "detail.added",
       "detail.waiting",
     ],

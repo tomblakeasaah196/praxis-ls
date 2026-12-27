@@ -1375,6 +1375,21 @@ export declare namespace paperLanguages {
   function onlyLanguage(value: unknown): Lang | null;
 }
 
+/** Which of a company's offices a client asks for, as a region and never a country (27/12/2026). */
+export type OfficeRegion = "CEMAC" | "EUROPE" | "AFRICA" | "ASIA" | "NORTH_AMERICA" | "SOUTH_AMERICA" | "OCEANIA";
+export declare namespace officeRegion {
+  type Office = { region: OfficeRegion; name_en: string; name_fr: string; entity_id: string };
+  const REGIONS: readonly OfficeRegion[];
+  /** Kept on a request when the client was asked and left it to the team. */
+  const TEAM: "TEAM";
+  const COUNTRIES_IN: Readonly<Record<OfficeRegion, readonly string[]>>;
+  function regionOf(countryCode: string | null | undefined): OfficeRegion | null;
+  /** "European Office", « Bureau européen »; "" for what is not a region. */
+  function nameOf(region: string | null | undefined, lang: string): string;
+  /** One office per region of the active entities given, in the order given. Empty under two regions. */
+  function officesOf(entities: ReadonlyArray<{ entity_id: string; country_code?: string | null }>): Office[];
+}
+
 /** The subject of every email about a paper, in the company's style (LAN-04). */
 export declare namespace paperSubjects {
   type Style = "SLASHES" | "SENTENCE" | "ACTION_FIRST";

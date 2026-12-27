@@ -1514,6 +1514,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/platform/tenants/:slug/languages": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/platform/users": {
       "auth": true,
       "rbac": true,
@@ -2753,6 +2759,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/document-templates/:docType/records": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/document-templates/languages": {
       "auth": true,
       "rbac": false,
       "validated": false,
@@ -14016,6 +14028,12 @@
       "tier": "gated"
     },
     "PUT /api/platform/settings/:section/:key": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PUT /api/platform/tenants/:slug/languages": {
       "auth": true,
       "rbac": true,
       "validated": false,

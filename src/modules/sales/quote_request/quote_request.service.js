@@ -74,6 +74,7 @@ const events = require("./quote_request.events");
 const rules = require("./quote_request.rules");
 const ports = require("./quote_request.ports");
 const answered = require("./quote_request.answers");
+const entities = require("../../master/corporate_entity/corporate_entity.repo");
 const vault = require("../../vault/document_vault/document_vault.service");
 const leadMail = require("../lead/lead.mail");
 const storage = require("../../../services/storage.service");
@@ -366,6 +367,30 @@ async function create(client, { data, actor = {}, options = {} }) {
   });
 }
 
+/** What holds a request under its company, as a person reads it. */
+const HELD_BY = {
+  FILE: "This request has an operations file, so its company can no longer change.",
+  QUOTATION: "This request has a quotation, so its company can no longer change.",
+  COSTING: "This request has a costing, so its company can no longer change.",
+};
+
+/**
+ * Move a request to another of the tenant's companies (27/12/2026): a client who
+ * left the office to the team, or who asked for the wrong one. The costing and
+ * the quotation take the request's company, and with it the VAT, the bank
+ * details and the letterhead, so it may move until one of them, or the
+ * operations file, exists. The reference stays: it was given once, and the
+ * client has it.
+ */
+async function assertCanMoveCompany(client, { id, entityId }) {
+  const heldBy = await repo.companyHeldBy(client, id);
+  if (heldBy) throw new AppError("COMPANY_SETTLED", HELD_BY[heldBy], 422, { entity_id: ["cannot be changed now"] });
+  const company = await entities.get(client, entityId);
+  if (!company || company.is_active === false) {
+    throw new AppError("ENTITY_NOT_ACTIVE", "Choose one of your active companies.", 422, { entity_id: ["not an active company"] });
+  }
+}
+
 async function update(client, { id, patch = {}, actor = {} }) {
   const before = await repo.get(client, id);
   if (!before) throw new AppError("NOT_FOUND", "Quote request not found", 404);
@@ -375,10 +400,14 @@ async function update(client, { id, patch = {}, actor = {} }) {
   await assertCurrency(client, patch.currency);
   const fields = {};
   for (const k of repo.WRITABLE) {
-    // public_ref is allocated once and is history; entity_id decides the
-    // counter that produced it, so neither is patchable after the fact.
+    // public_ref is allocated once and is history. The company has a rule of its own.
     if (k === "public_ref" || k === "entity_id") continue;
     if (patch[k] !== undefined) fields[k] = patch[k];
+  }
+  // A request always has a company, so an empty one is no answer and changes nothing.
+  if (patch.entity_id && patch.entity_id !== before.entity_id) {
+    await assertCanMoveCompany(client, { id, entityId: patch.entity_id });
+    fields.entity_id = patch.entity_id;
   }
   if (fields.containers !== undefined) fields.containers = await cleanContainers(client, fields.containers);
   Object.assign(fields, await ports.endFields(client, patch, before));

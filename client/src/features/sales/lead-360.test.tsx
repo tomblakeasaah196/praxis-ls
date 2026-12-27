@@ -278,6 +278,28 @@ describe("a request leads to the quotation Operations priced", () => {
 
 /* ═══════════════════════════ the stage bar ══════════════════════════════ */
 
+describe("which of our companies answers a request (27/12/2026)", () => {
+  const facts = async (over: Record<string, unknown>) => {
+    routes.current = { "/quote-requests/q1": { ...REQUEST, ...over } };
+    renderScreen(<RequestSheet requestId="q1" leadId="l1" quotations={[]} onClose={() => {}} onChanged={() => {}} />);
+    await screen.findByText("Company");
+    const read = (label: string) => screen.queryByText(label)?.nextElementSibling?.textContent ?? null;
+    return { asked: read("Office Asked For"), company: read("Corporate Entity") };
+  };
+
+  it("says the office the client asked for, and the company the request is under", async () => {
+    expect(await facts({ office_choice: "EUROPE", entity_name: "Atlas Europe 1", several_companies: true })).toEqual({ asked: "European Office", company: "Atlas Europe 1" });
+  });
+
+  it("says so when they left it to the team", async () => {
+    expect(await facts({ office_choice: "TEAM", entity_name: "Atlas 1", several_companies: true })).toEqual({ asked: "Left to the team to choose", company: "Atlas 1" });
+  });
+
+  it("says nothing of an office when nobody was asked, and nothing of the company when there is only one", async () => {
+    expect(await facts({ office_choice: null, entity_name: "Atlas 1", several_companies: false })).toEqual({ asked: null, company: null });
+  });
+});
+
 describe("the stage bar", () => {
   it("moves a working stage on a click", async () => {
     routes.current = { "/quote-requests/q1": REQUEST };

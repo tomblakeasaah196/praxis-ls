@@ -807,6 +807,8 @@ export type PortalQuoteForm = {
   requester: { company: string | null; name: string | null; email: string | null; phone: string | null };
   /** The company wants a sea or air port chosen from the list, never typed (PRT-05). */
   port_must_pick: boolean;
+  /** The offices to choose from, by region. Empty when the company is in one region only: nothing is asked. */
+  offices: { region: string; name_en: string; name_fr: string }[];
 };
 export const portalQuoteForm = () => portalApi<PortalQuoteForm>("/client/quote-form");
 

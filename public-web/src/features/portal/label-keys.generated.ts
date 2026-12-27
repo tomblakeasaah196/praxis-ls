@@ -3,35 +3,38 @@
  * The LABEL keys the client portal renders in Title Case (owner decision D5).
  * Source: scripts/gen/site-copy-case.js — classify a key THERE, then run
  *   node scripts/gen/gen-site-copy-catalogue.js
- * `true` = every key in the section; otherwise the keys below it, `*` for an array index.
+ * `true` = every key in the section; a list = the keys below it; `not` = every key but
+ * these, where that is shorter to download. `*` is an array index.
  */
-export const LABEL_KEYS: Readonly<Record<string, true | readonly string[]>> = {
+import type { LabelKeys } from "@/lib/label-case";
+
+export const LABEL_KEYS: LabelKeys = {
   "portal": ["brandFallback"],
-  "portal.account": ["addName","auto","dark","device","deviceOutTitle","editName","forgetTitle","language","lastSeen","light","nameLabel","nameTitle","portal","preferences","security","signOut","signOutDevice","signOutForget","signOutTitle","theme","thisDevice"],
-  "portal.answer": ["accept","acceptSign","awaitingCount","decline","declineNote","declineTitle","review","sign.aboutTitle","sign.card.DRAWN","sign.card.STAMP","sign.clear","sign.codeLabel","sign.draw","sign.how","sign.name","sign.resend","sign.role","sign.signedBy","sign.step1","sign.step2","sign.submit","sign.verify","validUntil"],
-  "portal.ask": ["aboutStep","aboutThis","addDetail","chatInstead","question","reply","send","short","status.IN_PROGRESS","status.OPEN","status.RESOLVED","title","yourQuestion","yours"],
-  "portal.audit": ["from","loadMore","readOnly","search","system","title","to","until"],
+  "portal.account": { not: ["deviceOut","forgetBody","nameBody","nameSaved"] },
+  "portal.answer": { not: ["acceptBody","sign.about","sign.resent","sign.rolePlaceholder","sign.sending","sign.sentTo"] },
+  "portal.ask": { not: ["quick.faster","quick.needMe","quick.other","quick.when","sent"] },
+  "portal.audit": { not: ["noMatch","none","searchHint"] },
   "portal.auditorChat": ["ask","attachment","formerStaff","searchPeople","title"],
-  "portal.bill": ["account","allClear","creditedAmount","docs.about","docs.all","docs.count","docs.hide","docs.show","docs.title","dueOn","dueWhen","filter","holder","howToPay","iban","inReviewAmount","inReviewCount","invoice","invoices","issued","ivePaid","leftToPay","lines","noPaid","noProofs","nothingDue","paidAmount","pay","proof.CONFIRMED","proof.REJECTED","proof.SUBMITTED","state.CANCELLED","state.DUE","state.IN_REVIEW","state.OVERDUE","state.PAID","state.PART_PAID","swift","tab.open","tab.paid","tab.payments","toPay","total","wasDue"],
-  "portal.chat": ["aboutQuotation","aboutStage","all","attach","deleteVoice","downloadOriginal","earlier","emptyTitle","general","kind.FILE","kind.IMAGE","kind.LOCATION","kind.VOICE","location","locationLabel","newAbout","newMessages","noShipments","open","openMap","pause","photo","photosFiles","pickShipment","play","record","recording","removeAbout","removeStage","send","sendLocation","sendVoice","shipment","takePhoto","team","thisShipment","title","unread","untag","viewPhoto","you"],
-  "portal.common": ["back","calendar","cancel","clear","close","copied","copy","download","next","notNow","pdf","retry","save","seeAll"],
+  "portal.bill": { not: ["docs.downloadOne","docs.info","docs.shared","docs.zipName","howToPayHint","ofTotal","overdueAmount","receiptFile"] },
+  "portal.chat": { not: ["caption","download","emptyHint","generalHint","locating","locationFailed","locationOff","locationPlaceholder","micOff","micUnsupported","placeholder","removeFile","retry","seen","sending","sent","tooMany"] },
+  "portal.common": { not: ["datePlaceholder","loading"] },
   "portal.docs": true,
-  "portal.home": ["glance","greet.afternoon","greet.evening","greet.morning","hello.afternoon","hello.evening","hello.morning","moving","needsYou","onTheMove","shortcuts","toPay","toSend"],
+  "portal.home": { not: ["allClear","noneMoving"] },
   "portal.install": ["button","done","howLabel","inAppChrome","iosTitle","title"],
   "portal.kind": true,
   "portal.mode": true,
-  "portal.nav": ["account","billing","documents","home","messages","quotations","quotes","requests","shipments"],
+  "portal.nav": { not: ["label"] },
   "portal.noAccess": ["title"],
   "portal.notify": ["blockedTitle","email","infoTitle","push","switchLabel","test","thisDevice","title","topic.BILLING","topic.MESSAGES","topic.PROPOSALS","topic.QUOTES","topic.REQUESTS","topic.SHIPMENTS"],
-  "portal.offer": ["acceptTitle","answers","ask","back","declineSend","details","download","file","incoterm","none","onReceipt","paymentTerms","pricing","quotation","request","route","service","status.ACCEPTED","status.CONVERTED","status.EXPIRED","status.REJECTED","status.SENT","switchQuotations","switchRequests","ttc","validUntil"],
-  "portal.passkey": ["label.face","label.finger","label.hello","label.touch","offerTitle.face","offerTitle.finger","offerTitle.hello","offerTitle.touch","turnOn"],
-  "portal.pay": ["amount","chequeNo","day.other","day.today","day.yesterday","how","method.BANK","method.CASH","method.CHEQUE","method.MOBILE_MONEY","note","otherWallet","progress","reference","send","step1","step2","step3","txId","wallet","when","which"],
-  "portal.quote": ["detail.answer","detail.document","detail.documents","detail.loading","detail.packages","detail.progress","detail.scope","detail.title","detail.volume","detail.weight","incoterm","new","none","request","route.doorToDoor","route.withCollection","route.withDelivery","stage.CONTACTED","stage.LOST","stage.MEETING","stage.NEW","stage.QUOTED","stage.WON","unnamed"],
-  "portal.req": ["again","answer","due","fromTeam","replace","replaceTitle","send","sendAnswer","sentBack","status.ACCEPTED","status.CANCELLED","status.OPEN","status.REJECTED","status.SUBMITTED","upload","yourAnswer"],
+  "portal.offer": { not: ["accepted","awaiting","daysAfterInvoice","declined","declinedTitle","noneHint","signAgree","sub"] },
+  "portal.passkey": { not: ["off","offerBody","on.face","on.finger","on.hello","on.touch","thisDevice"] },
+  "portal.pay": { not: ["moreThanPicked","oneCurrency","sent"] },
+  "portal.quote": { not: ["detail.added","detail.noDocuments","detail.toBeDetermined","detail.waiting","docCount","knownHint","office.teamHint","sent"] },
+  "portal.req": { not: ["acceptedHint","reviewHint","sent"] },
   "portal.setPassword": ["badLinkTitle","confirm","cta","new","title"],
-  "portal.share": ["file","more","noShipment","note","other","send","short","title","what","which"],
+  "portal.share": { not: ["sent"] },
   "portal.ship": true,
-  "portal.signin": ["back","bio.face","bio.finger","bio.hello","bio.touch","checkEmail","codeLabel","continue","email","emailMeCode","eyebrow","forgot","hidePassword","keep","openAccount","password","passwordTitle","resend","showPassword","signIn","taglineAccent","taglineMain","title","trackLink","usePassword","welcomeBack","welcomeBackNamed","whatsInside"],
-  "portal.team": ["access","admin","invite","inviteTitle","invited","makeAdmin","name","remove","removeTitle","scope.ALL","scope.BILLING","scope.OPERATIONS","sendInvite","title","you"],
+  "portal.signin": { not: ["accessNote","checking","codeSent","digit","emailPlaceholder","feature.chat","feature.documents","feature.pay","feature.send","feature.team","feature.track","keepHint","notYou","resendIn","resetSent","sub","themeDark","themeLight"] },
+  "portal.team": { not: ["adminHint","inviteSent","nameHint","removeBody","removed","saved","scopeHint.ALL","scopeHint.BILLING","scopeHint.OPERATIONS"] },
   "portal.upload": ["chooseFile","complete","remove","takePhoto"],
 };

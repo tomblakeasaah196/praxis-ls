@@ -9,7 +9,7 @@
  *   - An empty value is empty. A dash a reader has to decode is not a value.
  *   - Containers read as a person counts them: "2 × 40' High Cube".
  */
-import { incoterms, packageSizes } from "@shared";
+import { incoterms, officeRegion, packageSizes } from "@shared";
 import type { PackageSize } from "@praxis/shared/rules/packages";
 import { tr, currentLocale } from "@/lib/i18n";
 import { num } from "@/lib/format";
@@ -25,6 +25,15 @@ export function incotermText(code: string | null | undefined): string {
   const row = incoterms.INCOTERMS.find((i) => i.code === c);
   if (!row) return String(code);
   return `${row.code} (${isFr() ? row.name_fr : row.name_en})`;
+}
+
+/**
+ * The office a client asked for in the portal (16030): "European Office", or that
+ * they left it to us, which is an answer too. "" when nobody asked them.
+ */
+export function officeText(choice: string | null | undefined): string {
+  if (choice === officeRegion.TEAM) return tr("Left to the team to choose");
+  return officeRegion.nameOf(choice, isFr() ? "fr" : "en");
 }
 
 /** One line of the equipment a request asks for (15610). */

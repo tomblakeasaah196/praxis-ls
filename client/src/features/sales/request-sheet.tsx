@@ -20,6 +20,11 @@
  * While Operations price it, Sales can take the ask back, and an approver who
  * sent the price back is said here: there is nothing to ask again.
  *
+ * WHICH OF OUR OFFICES (27/12/2026). A client of the portal may say which office
+ * should answer, by region, or leave it to the team. The sheet says what they
+ * chose and the company the request is under now. Edit moves it to another one
+ * until something is priced.
+ *
  * WON, AND NO FILE (E2E-42). A win opens the operations file whatever the client
  * typed. Two things can still stop it (the client is blocked, or nobody can say
  * which of several companies the file belongs to), so a won request without one
@@ -50,7 +55,7 @@ import { quotationHref } from "@/lib/quotation-api";
 import { statusLabel as quotationStatusLabel } from "@/features/commercial/quotation-words";
 import { listDictRefs, type DictRef } from "@/lib/masterdata-api";
 import { typeLabel } from "@/lib/container-types";
-import { containersOf, containersText, incotermText, packagesText, withUnit } from "./request-facts";
+import { containersOf, containersText, incotermText, officeText, packagesText, withUnit } from "./request-facts";
 import {
   LOST_REASONS,
   OPEN_STAGES,
@@ -497,6 +502,8 @@ export function RequestSheet({
     }
   }
 
+  // Which of our companies answers it is worth saying when there are several, or when the client was asked.
+  const office = officeText(r?.office_choice);
   const service = r ? serviceNameOf({ name_en: r.service_name_en as string, name_fr: r.service_name_fr as string }) || cell(r.service_category) : "";
   const value = r?.estimated_value != null && r.estimated_value !== "" ? money(r.estimated_value, r.currency || "XAF") : "";
   const route = r ? [r.origin_location, r.destination_location].filter(Boolean).join(" → ") : "";
@@ -604,6 +611,8 @@ export function RequestSheet({
           <dl className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
             <Fact label={tr("Company")}>{company?.company_name}</Fact>
             <Contact request={r} />
+            <Fact label={tr("Office Asked For")}>{office}</Fact>
+            <Fact label={tr("Corporate Entity")}>{office || r.several_companies ? r.entity_name : ""}</Fact>
             {r.title ? <Fact label={tr("Title")}>{cell(r.title)}</Fact> : null}
             <Fact label={tr("Service")}>{service}</Fact>
             <Fact label={tr("Incoterm")}>{incotermText(r.incoterm ? String(r.incoterm) : null)}</Fact>

@@ -244,6 +244,7 @@ describeTranslated("the other lists and searches of a translated portal", () => 
       "/portal/client/quote-form": {
         requester: { company: "Acme Trading", name: "Marie Nguema", email: "marie@acme.cm", phone: null },
         port_must_pick: false,
+        offices: [],
         groups: [{
           key: "freight", name_en: "International freight", name_fr: "Fret international", icon: null,
           services: [{ ...AIR, mode: "AIR", card: "AIR", flow: "IMPORT", incoterms: [], enquiry_shape: "ROUTE", quote: { card: "AIR", asks: true, members: [{ ...AIR, flow: "IMPORT", incoterms: ["CPT", "DAP"] }], rules: DEFAULT_RULES } }],

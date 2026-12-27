@@ -83,6 +83,20 @@ async function mainEntityId(client) {
   return main.length === 1 ? main[0].entity_id : null;
 }
 
+/**
+ * The active companies, the one to prefer first: the group's parent, then the
+ * oldest. The order the website and the portal give a request to when nothing
+ * else decides, and the order one is picked in within a region.
+ */
+async function activeInOrder(client) {
+  const { rows } = await client.query(
+    `SELECT entity_id, country_code FROM corporate_entity
+      WHERE is_active IS NOT false
+      ORDER BY is_group_parent DESC NULLS LAST, created_at ASC, entity_id ASC`,
+  );
+  return rows;
+}
+
 async function update(client, id, fields, { allow = WRITABLE } = {}) {
   // PERF S19/S20: was a hand-rolled SET builder, which bypassed the
   // identifier validation and allow-list in query-helpers.
@@ -811,7 +825,7 @@ const deleteLetterheadLine = async (client, id, lineId) => (await client.query(
 module.exports = {
   letterheadLines, addLetterheadLine, updateLetterheadLine, deleteLetterheadLine,
   WRITABLE, LETTERHEAD_WRITABLE,
-  insert, get, getByCode, first, mainEntityId, update, updateInternal, list, listPaged,
+  insert, get, getByCode, first, mainEntityId, activeInOrder, update, updateInternal, list, listPaged,
   parentMap, children, ancestors, collections, usage, treasuryAccounts,
   documentsAndTax, taxObligations, obligations, obligationsDueWithin,
   // Tax obligation generator (PR-05)

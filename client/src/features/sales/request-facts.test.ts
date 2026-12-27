@@ -2,8 +2,9 @@
  * E2E-18 and E2E-31 (end-to-end test of 17/12/2026): one Incoterm spelling,
  * no dash for an empty value, containers counted as a person counts them.
  */
-import { describe, it, expect } from "vitest";
-import { containersOf, containersText, incotermText, withUnit } from "./request-facts";
+import { afterEach, describe, it, expect } from "vitest";
+import i18n from "@/lib/i18n";
+import { containersOf, containersText, incotermText, officeText, withUnit } from "./request-facts";
 
 describe("incotermText", () => {
   it("writes the ICC name in brackets, never after a dash", () => {
@@ -49,5 +50,22 @@ describe("withUnit", () => {
     expect(withUnit("abc", "kg")).toBe("");
     expect(withUnit(1200, "kg").replace(/\D/g, "")).toBe("1200");
     expect(withUnit(1200, "kg").endsWith(" kg")).toBe(true);
+  });
+});
+
+describe("officeText", () => {
+  afterEach(() => i18n.changeLanguage("en"));
+
+  it("names the region, says when it was left to us, and is empty when nobody was asked", () => {
+    expect(officeText("CEMAC")).toBe("CEMAC Office");
+    expect(officeText("TEAM")).toBe("Left to the team to choose");
+    expect(officeText(null)).toBe("");
+    expect(officeText("ATLANTIS")).toBe("");
+  });
+
+  it("reads in French", async () => {
+    await i18n.changeLanguage("fr");
+    expect(officeText("EUROPE")).toBe("Bureau européen");
+    expect(officeText("TEAM")).toBe("Au choix de l'équipe");
   });
 });

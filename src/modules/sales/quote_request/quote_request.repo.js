@@ -105,6 +105,9 @@ function insert(client, data) {
     incoterm_source: blankToNull(data.incoterm_source),
     service_scope: data.service_scope ? JSON.stringify(data.service_scope) : null,
     quote_routing: data.quote_routing ? JSON.stringify(data.quote_routing) : null,
+    // 16030: the office the client asked for in the portal, or TEAM. Never in
+    // WRITABLE: it is what they said; the company that answers is entity_id.
+    office_choice: blankToNull(data.office_choice),
     stage: "NEW",
     title: blankToNull(data.title),
     estimated_value: data.estimated_value ?? null,
@@ -204,18 +207,43 @@ const LIST_COLUMNS = `q.*, st.name_en AS service_name_en, st.name_fr AS service_
  * service, its client and its COMPANY (E2E-45). The request panel on Leads used
  * the company open beside it, so after a reload it named the wrong one in Mark
  * Won; now the request says whose it is.
+ *
+ * And which of OUR companies answers it: its name, whether there is another to
+ * move it to (`several_companies`), and what holds it where it is, if anything
+ * (`company_held_by`, below).
  */
 async function view(client, id) {
   const { rows } = await client.query(
     `SELECT ${LIST_COLUMNS}, ld.client_id AS lead_client_id, ld.merged_into_lead_id AS lead_merged_into,
-            ${placeOf("op")} AS origin_place, ${placeOf("dp")} AS destination_place
+            ${placeOf("op")} AS origin_place, ${placeOf("dp")} AS destination_place,
+            ce.legal_name AS entity_name,
+            (SELECT count(*) > 1 FROM corporate_entity e WHERE e.is_active IS NOT false) AS several_companies,
+            ${heldBy("q")} AS company_held_by
        FROM ${LIST_FROM}
+       LEFT JOIN corporate_entity ce ON ce.entity_id = q.entity_id
        LEFT JOIN geo_place op ON op.geo_place_id = q.origin_place_id
        LEFT JOIN geo_place dp ON dp.geo_place_id = q.destination_place_id
       WHERE q.quote_request_id = $1`,
     [id],
   );
   return withPorts(rows[0]) || null;
+}
+
+/**
+ * What keeps a request under the company it has: its operations file, a
+ * quotation or a costing, each of which carries that company's number, bank
+ * details and letterhead. Null while there is none, and it may still move.
+ */
+const heldBy = (t) => `CASE
+  WHEN ${t}.dossier_id IS NOT NULL THEN 'FILE'
+  WHEN EXISTS (SELECT 1 FROM quotation qu WHERE qu.quote_request_id = ${t}.quote_request_id) THEN 'QUOTATION'
+  WHEN EXISTS (SELECT 1 FROM costing co WHERE co.quote_request_id = ${t}.quote_request_id) THEN 'COSTING'
+  END`;
+
+/** The same, for a write that is about to move it. */
+async function companyHeldBy(client, id) {
+  const { rows } = await client.query(`SELECT ${heldBy("q")} AS held_by FROM ${TABLE} q WHERE q.quote_request_id = $1`, [id]);
+  return rows[0] ? rows[0].held_by : null;
 }
 
 /** The place one end is linked to, as the picker and the request panel show it. */
@@ -613,7 +641,7 @@ async function mailFiles(client, { quoteRequestId, refs = [], attachmentId = nul
 module.exports = {
   withPorts,
   mailFiles,
-  insert, get, view, update, list, listForExport, defaultEntityId,
+  insert, get, view, companyHeldBy, update, list, listForExport, defaultEntityId,
   addAttachment, listAttachments, getAttachment, removeAttachment, demotePrimary,
   attachmentByVault, hasPrimary, refileVault,
   serviceTypeById, quoteServices, clientForLink, clientCandidates,

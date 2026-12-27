@@ -150,6 +150,14 @@ const NEVER_ASK_CODES = ["BANK_DETAILS"];
 const NEVER_ASK_TYPES = ["BANK_RIB"];
 
 /**
+ * The papers of a file the company makes itself, as the customs declarant
+ * (owner, 27/12/2026). The rule stays on the file's own checklist, for the
+ * team; it is never a question to the client. Staff can still ask for one by
+ * hand, on the rare file cleared by somebody else.
+ */
+const OURS_TO_MAKE = ["CUSTOMS_DECLARATION", "EXPORT_DECLARATION"];
+
+/**
  * Materialise what a client owes as RULE requests:
  *
  *   · client-level — ONE list (14260, D2): the union of
@@ -168,7 +176,8 @@ const NEVER_ASK_TYPES = ["BANK_RIB"];
  *
  * skipping anything already satisfied: a VERIFIED client document of the type
  * (not expired), or a VERIFIED vault file of the code. Never bank details
- * (NEVER_ASK). The partial unique indexes make this safe to run on every read.
+ * (NEVER_ASK) nor what the company makes itself (OURS_TO_MAKE). The partial
+ * unique indexes make this safe to run on every read.
  */
 async function syncRuleRequests(client, clientId, { activationTypeIds = [] } = {}) {
   await client.query(
@@ -212,6 +221,7 @@ async function syncRuleRequests(client, clientId, { activationTypeIds = [] } = {
                         OR st.key::text ILIKE '%' || r.scope_value || '%'
                         OR COALESCE(st.territory, '') ILIKE '%' || r.scope_value || '%')))
         WHERE d.client_id = $1 AND d.status IN ('OPEN','IN_PROGRESS')
+          AND r.doc_type_code <> ALL ($5::text[])
      )
      INSERT INTO client_request (client_id, dossier_id, source, kind, doc_type_code, party_document_type_id, status)
      SELECT $1, w.dossier_id, 'RULE', 'DOCUMENT', w.doc_type_code, w.document_type_id, 'OPEN'
@@ -245,7 +255,7 @@ async function syncRuleRequests(client, clientId, { activationTypeIds = [] } = {
            AND o.status IN ('OPEN','SUBMITTED','REJECTED')
       )
      ON CONFLICT DO NOTHING`,
-    [clientId, activationTypeIds, NEVER_ASK_CODES, NEVER_ASK_TYPES],
+    [clientId, activationTypeIds, NEVER_ASK_CODES, NEVER_ASK_TYPES, OURS_TO_MAKE],
   );
 
   // A rule that staff satisfied some other way (filed the BL themselves, or
@@ -275,7 +285,7 @@ async function syncRuleRequests(client, clientId, { activationTypeIds = [] } = {
   );
 
   // A finished shipment no longer needs its paperwork chased — and bank
-  // details are never chased at all, whatever generated the question.
+  // details, or a paper we make ourselves, are never chased at all.
   await client.query(
     `UPDATE client_request w
         SET status = 'CANCELLED'
@@ -284,12 +294,13 @@ async function syncRuleRequests(client, clientId, { activationTypeIds = [] } = {
               AND NOT EXISTS (
                 SELECT 1 FROM dossier_visible d
                  WHERE d.dossier_id = w.dossier_id AND d.status IN ('OPEN','IN_PROGRESS')))
+          OR (w.dossier_id IS NOT NULL AND w.status = 'OPEN' AND w.doc_type_code = ANY ($4::text[]))
           OR (w.dossier_id IS NULL AND w.status = 'OPEN'
               AND (COALESCE(w.doc_type_code, '') = ANY ($2::text[])
                    OR EXISTS (SELECT 1 FROM party_document_type t
                                WHERE t.document_type_id = w.party_document_type_id
                                  AND t.code::text = ANY ($3::text[])))))`,
-    [clientId, NEVER_ASK_CODES, NEVER_ASK_TYPES],
+    [clientId, NEVER_ASK_CODES, NEVER_ASK_TYPES, OURS_TO_MAKE],
   );
 }
 
