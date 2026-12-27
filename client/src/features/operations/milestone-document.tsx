@@ -45,8 +45,10 @@ export function MilestoneDocumentDialog({
   onClose: () => void;
   onDone: () => void;
 }) {
-  // Adding a document is a vault upload: MOD-64 `create`.
-  const mayUpload = useCan("MOD-64")("create");
+  // Adding a document is a vault upload: MOD-64 `create`, or the right to work
+  // on the file it goes to, MOD-29 `edit`.
+  const can = useCan("MOD-64");
+  const mayUpload = can("create") || can("edit", "MOD-29");
   const { dossier_id: fileId, milestone_instance_id: id, required_document: wanted } = milestone;
   const later = milestone.status === "DONE";
   const onFile = useResource(() => api.milestoneDocuments(fileId), [fileId], { fresh: true });
