@@ -62,21 +62,19 @@ const statusWords = (status) => STATUS_WORDS[String(status || "").toUpperCase()]
 /** What a locked order says to somebody who tries to change it, or to open it again. */
 const LOCKED = {
   approved: "This transit order is approved, so it is locked. Unlock it first, and say why.",
-  signed: "The client has signed this transit order, so it can no longer be changed.",
+  signed: "The client has signed this transit order, so it is locked. Unlock it to correct it as a new version.",
   open: "This transit order is not locked: it can be changed as it is.",
   meanwhile: "Somebody else opened this transit order in the meantime, so your correction is not saved. Reload the page to see it as it is now, then make your correction.",
   numbered: "This transit order has its number, so its file and its company no longer change. For another file, cancel this order and write a new one.",
 };
-
-const CUSTOMS_REGIMES = ["IM4", "IM7", "IM8", "EX1", "EX2"];
-/** What each regime means, said beside its code: the client who signs is not a customs clerk. */
-const REGIME_WORDS = {
-  IM4: { fr: "Mise à la consommation", en: "Home use" },
-  IM7: { fr: "Entrepôt douanier", en: "Customs warehouse" },
-  IM8: { fr: "Transit", en: "Transit" },
-  EX1: { fr: "Exportation définitive", en: "Permanent export" },
-  EX2: { fr: "Exportation temporaire", en: "Temporary export" },
+/** Why an order in each of these states is not corrected as a new version. */
+const NOT_CORRECTED = {
+  DRAFT: LOCKED.meanwhile,
+  ISSUED: "The client has not signed this transit order yet. Unlock it: it needs no new version.",
+  LODGED: "Its declaration is lodged with customs, so this transit order can no longer be corrected.",
+  CANCELLED: "This transit order was cancelled. Prepare a new one.",
 };
+
 const INSURANCE_TYPES = ["CLIENT", "COMPANY"];
 const SURVEYOR_PARTIES = ["CLIENT", "COMPANY"];
 const DIRECTIONS = ["IMPORT", "EXPORT"];
@@ -342,8 +340,7 @@ module.exports = {
   STATUS_WORDS,
   statusWords,
   LOCKED,
-  CUSTOMS_REGIMES,
-  REGIME_WORDS,
+  NOT_CORRECTED,
   INSURANCE_TYPES,
   SURVEYOR_PARTIES,
   DIRECTIONS,

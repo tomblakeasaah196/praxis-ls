@@ -10,6 +10,7 @@
  *
  *   the letterhead, the name and the number
  *   where it goes    the consignee, the address and who to ask for there
+ *   the shipment     the voyage they came by (shipment-block.js)
  *   the goods        the cargo, then every container with its seal
  *   the count        what is handed over now, and where that leaves the file
  *   the reservations a space to write in, always
@@ -42,7 +43,8 @@
 
 const k = require("./kit");
 const s = require("./sheet");
-const { CLIENT, BL } = require("./sample-records");
+const { shipmentBlock, GOODS, HANDOVER } = require("./shipment-block");
+const { CLIENT, shipment } = require("./sample-records");
 
 const { L, has } = s;
 const TITLE = L("Bon de livraison", "Delivery Note");
@@ -57,19 +59,31 @@ const pick = (label, cfg) => (cfg.language === "fr" ? label.fr : label.en);
 const count = (n, cfg) => k.figure(n, "XAF", cfg);
 const kilos = (n, cfg) => (has(n) ? `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 3 }).format(Number(n)).replace(",", cfg.language === "fr" ? "," : ".")} KG` : "");
 
-/** Where it goes, and what it belongs to. A fact the note does not hold is left out. */
-function destination(d) {
+/**
+ * The shipment it delivers, without what this sheet says better: where the goods
+ * are handed over, and how many of them. The file's weight and packages are
+ * those of every delivery together, so beside three boxes of twelve they would
+ * mislead. What the goods are is said here when the note lists none.
+ */
+const shipmentOf = (d, cfg) => shipmentBlock(d, cfg, {
+  paper: "DELIVERY_NOTE",
+  without: [...HANDOVER, ...GOODS.filter((fact) => !["CARGO_DESC", "commodity_desc"].includes(fact) || (d.lines || []).some(Boolean))],
+});
+
+/** Where it goes, and what it belongs to. A fact the note does not hold is left out, and so is one the `block` under it says. */
+function destination(d, block) {
   const party = d.party || {};
   const [who, client] = [party.name, d.client_name];
+  const other = has(client) && client !== who;
   return s.facts([
     [L("Livrer à", "Deliver to"), who, { span: 2, sub: [...new Set((party.lines || []).filter(has))].join("\n") }],
     [L("Date de livraison", "Delivery Date"), k.dateFmt(d.delivery_date)],
     [L("Dossier", "File"), d.dossier_ref, { mono: true }],
     // The consignee is often not the client: a warehouse, a site, their own customer.
-    [L("Client", "Client"), has(client) && client !== who ? client : null, { span: 2 }],
+    [L("Client", "Client"), other ? client : null, { span: 2 }],
     [L("Date", "Date"), k.dateFmt(d.issued_date || d.date)],
-    [d.transport_ref_label || L("Titre de transport", "Transport Document"), d.transport_ref, { mono: true }],
-  ]);
+    [d.transport_ref_label || L("Titre de transport", "Transport Document"), block ? null : d.transport_ref, { mono: true }],
+  ], block && !other ? { widths: [4, 3, 3, 0, 2] } : {});
 }
 
 /** The cargo. Without containers its weight is what the consignee checks, so it is on the sheet. */
@@ -184,13 +198,15 @@ function build(data, cfg, entity, verify) {
   // A cancelled note must never be taken for one: across the page, and in words
   // when the page already carries another mark (TEST).
   const sheet = cancelled && !cfg.watermark ? { ...cfg, watermark: pick(CANCELLED, cfg) } : cfg;
+  const block = shipmentOf(d, cfg);
   return s.print({
     title: TITLE,
     number: has(d.number) ? d.number : pick(DRAFT, cfg),
     docTitle: `${pick(TITLE, cfg)} ${has(d.number) ? d.number : ""}`.trim(),
     blocks: [
       cancelled ? s.facts([[L("Statut", "Status"), pick(L("Annulé", "Cancelled"), cfg), { sub: d.cancel_reason }]]) : null,
-      destination(d),
+      destination(d, block),
+      block,
       cargo(d, cfg, containerised),
       containerised ? containers(d, cfg) : null,
       handover(d, cfg, containerised),
@@ -206,7 +222,7 @@ const sampleData = {
   status: "DELIVERED",
   party: { name: CLIENT.name, lines: ["Entrepôt client, Bonabéri", "Douala", "Mme Ngo Bassa, +237 600 000 001"] },
   client_name: CLIENT.name,
-  transport_ref: BL, transport_ref_label: L("Connaissement (BL)", "Bill of Lading"),
+  shipment: shipment({ arrived: "2026-07-22" }),
   containerised: true,
   position: { sequence: 2, of_notes: 3, total: 12, delivered: 5, in_transit: 3, outstanding: 4 },
   lines: [{ label: "Cement bags, 50 kg", marks: "03*40'HC", qty: 1440, gross_weight_kg: 72000 }],

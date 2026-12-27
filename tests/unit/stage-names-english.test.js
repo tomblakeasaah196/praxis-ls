@@ -59,7 +59,7 @@ describe("English stage names (OUT-3)", () => {
     const repo = require("../../src/modules/operations/q_ticket/q_ticket.repo");
     const staff = fakeClient([]);
     await repo.list(staff, {});
-    expect(staff.sql.some((q) => /mi\.label_en AS milestone_label_en/.test(q))).toBe(true);
+    expect(staff.sql.some((q) => /mi\.label_en END AS milestone_label_en/.test(q))).toBe(true);
     const portal = fakeClient([]);
     await repo.listForClient(portal, "c1");
     expect(portal.sql.some((q) => /mi\.label_en AS milestone_label_en/.test(q))).toBe(true);

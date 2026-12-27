@@ -86,7 +86,7 @@ src/services/ai/llm.service.js               chat + function-calling (DeepSeek�
 src/services/ai/chunker.js                   deterministic text splitter (+ content hash)
 src/services/ai/knowledge/documents.js       the shared knowledge base: the listed documents, with no company's name
 src/services/ai/knowledge/entity-cards.js    tenant rows → cards: the eight lookups, each with the right its reader needs
-src/services/ai/knowledge/savepoint.js       one lookup or one card failing inside a transaction does not poison the next
+src/shared/db/savepoint.js                   one lookup or one card failing inside a transaction does not poison the next
 src/services/ai/memory-access.js             is the memory on, and which kinds may this reader be handed
 src/services/ai/ingest.service.js            embed + upsert (tenant | global), changed only; refreshTenantMemory
 src/services/ai/retrieval.service.js         query → exact vector search (tenant ∪ global), cut to the reader; two pools (knowledge / tenant) with separate budgets

@@ -20,7 +20,7 @@ These are the roles a new company starts with. Your company can change them in
 | Role | What it can do with a transit order |
 |---|---|
 | Operations | Write it, change it, send it for approval, send it to the client, record the signed copy and the declaration |
-| CEO | Everything. Approves and signs it, and cancels it |
+| CEO | Everything. Approves and signs it, cancels it, and opens a signed one to correct it |
 | Management, Finance, Fleet, Warehouse | Read it |
 
 Who approves is set in [Control · Approval Chains](/control/approval-chains). A button you cannot use is not
@@ -186,7 +186,7 @@ send it back: the reason you write is shown on the order.
 ## The Client's Signature {#ops-transit-client screen=/operations/transit-orders}
 
 The client signs online, from the email you send, or by hand on the printed order. Both are worth the same:
-the order becomes **Signed** and is locked for good.
+the order becomes **Signed** and is locked. It can still be corrected, as a [new version](#ops-transit-correct).
 
 ### Send an Order to the Client {#ops-transit-send needs="MOD-30 create"}
 
@@ -268,14 +268,21 @@ An approved order is locked, so that nobody changes what was signed. To correct 
 The order keeps its number. Your company's signature is removed, and any link the client holds stops working:
 the corrected order is approved, signed and sent again.
 
-> **Important:** Once the client has signed, the order can no longer be changed. There is no padlock on it.
+Once the client has signed, the same padlock opens the order as a new version. Only somebody who may
+approve orders has it. The steps are the same:
+
+- When you save your correction, the order becomes a draft again, **Version 2**, with the same number. It is approved, sent and signed again by both sides.
+- The version they signed is kept. **Details**, **Earlier Versions** shows who replaced it, when and why, and **View Signed File** opens it.
+
+Once the declaration is recorded, the order can no longer be corrected.
 
 #### Messages You May See
 
 | Message | What it means | What to do |
 |---|---|---|
 | This transit order is approved, so it is locked. Unlock it first, and say why. | Somebody approved it while you had the form open | Press **Request Unlock** |
-| The client has signed this transit order, so it can no longer be changed. | It is signed and final | If it is wrong, [cancel it](#ops-transit-cancel), then write a new one for the file |
+| The client has signed this transit order, so it is locked. Unlock it to correct it as a new version. | The client signed while you had the form open | Press **Request Unlock**, or ask somebody who approves orders |
+| Its declaration is lodged with customs, so this transit order can no longer be corrected. | Customs already have it | Keep the order as it is |
 
 ## The Declaration, and Cancelling {#ops-transit-end screen=/operations/transit-orders}
 

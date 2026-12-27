@@ -48,6 +48,12 @@
  * `mail` is the way to the mailbox, given only to a sender who may use it
  * (paper-request.js); see mail/record-conversations.js.
  *
+ * ── FROM ITS DOCUMENT'S PAGE ─────────────────────────────────────────────
+ *
+ * The page that shows the PDF can email it too, as an ordinary message. It asks
+ * `refusal` first: a cancelled paper is refused in the words used here, and a
+ * draft is sent from its own page only, where sending gives it its number.
+ *
  * ── ONE COPY ────────────────────────────────────────────────────────────────
  *
  * Both papers go out the same way, so the way is written once and each module
@@ -95,16 +101,31 @@ async function externalSigningOn(client) {
  *   issue      (client, { id, actor }) numbers an approved draft, or refuses
  *   read       (client, id) => the paper as its page reads it
  *   data       (client, id) => `{ data }`, what its document prints
+ *   draft      what somebody is told who emails a draft from its document's page:
+ *              a whole sentence, so that it has a whole one in French
  *   signature  paperSignature(), for a paper we sign before it leaves
- *   unsigned   what the sender is told when we have not: a whole sentence, so
- *              that it has a whole one in French
+ *   unsigned   what the sender is told when we have not: a whole sentence too
  */
-function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberOf, lock, update, issue, read, data, signature = null, unsigned = null }) {
+function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberOf, lock, update, issue, read, data, draft, signature = null, unsigned = null }) {
   const ref = (id) => `${prefix}:${id}`;
   const noun = name.charAt(0).toUpperCase() + name.slice(1);
   const notFound = () => new AppError("NOT_FOUND", `${noun} not found`, 404);
   const record = (client, { id, actor, action, after }) =>
     audit(client, { actorUserId: actor.user_id || null, action, moduleKey: events.MODULE, entityRef: ref(id), after });
+
+  const cancelled = (row) => new AppError("BAD_STATE", `A cancelled ${name} cannot be sent to the client.`, 422, { status: row.status });
+  /** An issued paper our own signature is still missing from. */
+  const unsignedByUs = async (client, row, id) =>
+    (signature && row.status === "ISSUED" && (await signature.awaited(client, id)) ? new AppError("PAPER_NOT_SIGNED_BY_US", unsigned, 422, { status: row.status }) : null);
+
+  /** Why this paper may not leave as a plain email, outside `send`, or null. */
+  async function refusal(client, id) {
+    const row = await read(client, id);
+    if (!row) return notFound();
+    if (!sendable.has(row.status)) return cancelled(row);
+    if (row.status === "DRAFT") return new AppError("PAPER_NOT_ISSUED", draft, 422, { status: row.status });
+    return unsignedByUs(client, row, id);
+  }
 
   /** The client on the file and the people we hold there, the main contact first. */
   const people = (client, id) => candidates().counterpartyFor(client, { docType, entityRef: ref(id) });
@@ -226,14 +247,13 @@ function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberO
     const { row, sign } = await atomically(client, async () => {
       let held = await lock(client, id);
       if (!held) throw notFound();
-      if (!sendable.has(held.status)) throw new AppError("BAD_STATE", `A cancelled ${name} cannot be sent to the client.`, 422, { status: held.status });
+      if (!sendable.has(held.status)) throw cancelled(held);
       if (held.status === "DRAFT") {
         await issue(client, { id, actor });
         held = await lock(client, id);
       }
-      if (signature && held.status === "ISSUED" && (await signature.awaited(client, id))) {
-        throw new AppError("PAPER_NOT_SIGNED_BY_US", unsigned, 422);
-      }
+      const missing = await unsignedByUs(client, held, id);
+      if (missing) throw missing;
       if (!language) language = await template().documentLanguage(client, docType, await data(client, id), null);
       return {
         row: held,
@@ -312,7 +332,7 @@ function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberO
     };
   }
 
-  return { defaults, conversations: conversationsOf, send };
+  return { defaults, conversations: conversationsOf, refusal, send };
 }
 
 module.exports = { paperSend };

@@ -251,7 +251,9 @@ router.post("/chat/read", authMiddleware, requirePermission(INBOX, "view"), v.st
 // same grant as replying, because it is the team writing to the client.
 router.get("/chat/messages/:messageId/recipients", authMiddleware, requirePermission(INBOX, "edit"), pc.staffChatRecipients);
 router.post("/chat/messages/:messageId/email", authMiddleware, requirePermission(INBOX, "edit"), body(clientPortal.messageEmail), pc.staffChatEmail);
-router.get("/chat/attachments/:attachmentId", authMiddleware, requirePermission(INBOX, "view"), pc.staffChatAttachment);
+// Whoever works the file reads what was sent about its stages (MOD-31, Client Queries);
+// the controller keeps every other attachment to the inbox.
+router.get("/chat/attachments/:attachmentId", authMiddleware, requireAnyPermission([[INBOX, "view"], ["MOD-31", "view"]]), pc.staffChatAttachment);
 // Print and Authenticate (15800): a client's thread certified as evidence. The
 // team answers clients together, so whoever may open this inbox is in the
 // conversation; the PDF is read back by whoever asked for it.

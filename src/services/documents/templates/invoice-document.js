@@ -8,7 +8,7 @@
  *   who bills         name, address, NIU, RCCM: the letterhead
  *   who is billed     name, address, NIU, RCCM: Bill To
  *   when              the date, and the day it is due
- *   for what          the families of charges, and the shipment they belong to
+ *   for what          the families of charges, and the shipment they belong to (shipment-block.js)
  *   how much          before VAT, the VAT at its rate, the total with it
  *
  * ── WHAT PRINTS AND WHAT IS SIGNED ─────────────────────────────────────────
@@ -30,6 +30,7 @@
 const k = require("./kit");
 const s = require("./sheet");
 const p = require("./priced-document");
+const { shipmentBlock } = require("./shipment-block");
 const { addressOnPaper } = require("./client-address");
 const samples = require("./sample-records");
 
@@ -42,30 +43,38 @@ const nameOf = (d) => (d.party && has(d.party.name) && d.party.name !== "—" ? 
 
 /** Who the paper is for: the name, the address, then the numbers the law asks for. */
 function addressee(label, d, cfg) {
-  const ids = ((d.party || {}).lines || []).filter(has).join(" · ");
+  const ids = s.underName((d.party || {}).lines);
   return [label, nameOf(d), { span: 2, sub: [addressOnPaper(d.party_address, cfg.language), ids].filter(has).join("\n") }];
 }
 
 /** The day it is dated: its own, else the day it was posted (see the loader). */
 const datedOn = (d) => k.dateFmt(d.date || d.posted_on);
 
-/** The shipment it belongs to: the file, and the bill of lading or air waybill, under the name the file's own form gives it. */
-const shipment = (d) => [
+/**
+ * What the header says of the shipment. With the `block` of its facts under it,
+ * the file alone: each is said once. A paper issued before it had one (BIL-14)
+ * says what it always did: the service with its route, and the bill of lading or
+ * air waybill, under the name the file's own form gives it.
+ */
+const subjectOf = (d, cfg, block) => [L("Objet", "Subject"), d.subject && !block ? p.pick(d.subject, cfg) : null, { span: 2 }];
+const fileOf = (d, block) => [
   [L("Dossier", "File"), d.file_ref, { mono: true }],
-  [d.transport_ref_label || L("Titre de transport", "Transport Document"), d.transport_ref, { mono: true }],
+  [d.transport_ref_label || L("Titre de transport", "Transport Document"), block ? null : d.transport_ref, { mono: true }],
 ];
 
 const invoice = p.paper(INVOICE, (d, cfg, entity) => {
   const money = p.priced(d, cfg, { grouped: true });
   const off = p.advanceOf(d, money.ccy, cfg);
+  const block = shipmentBlock(d, cfg, { paper: "FINAL_INVOICE" });
   return [
     s.facts([
       addressee(L("Facturé à", "Bill To"), d, cfg),
       [L("Date", "Date"), datedOn(d)],
       [L("Échéance", "Due"), k.dateFmt(d.due)],
-      [L("Objet", "Subject"), d.subject ? p.pick(d.subject, cfg) : null, { span: 2 }],
-      ...shipment(d),
-    ]),
+      subjectOf(d, cfg, block),
+      ...fileOf(d, block),
+    ], block ? { widths: [5, 2, 2, 0, 3] } : {}),
+    block,
     p.priceTable(money, cfg),
     // What is written out is what was billed, never what an advance leaves to pay.
     p.totalBlock(money.made, money, cfg, { words: p.inWords(d.amount_in_words, d, money.ccy, cfg, "Arrêtée la présente facture à la somme de") }),
@@ -80,14 +89,16 @@ const invoice = p.paper(INVOICE, (d, cfg, entity) => {
 
 const creditNote = p.paper(CREDIT_NOTE, (d, cfg, entity) => {
   const money = p.priced(d, cfg, { grouped: true });
+  const block = shipmentBlock(d, cfg, { paper: "CREDIT_NOTE" });
   return [
     s.facts([
       addressee(L("Client", "Client"), d, cfg),
       [L("Date", "Date"), datedOn(d)],
       [L("Facture d'origine", "Original Invoice"), d.original_ref, { mono: true }],
       [L("Motif", "Reason"), d.reason, { span: 2 }],
-      ...shipment(d),
+      ...fileOf(d, block),
     ]),
+    block,
     p.priceTable(money, cfg),
     p.totalBlock(money.made, money, cfg, {
       label: L("Total avoir TTC", "Credit Total"),
@@ -110,13 +121,10 @@ const LINES = [
   { label: "Débours douane (avance)", qty: 1, unit: 320000, tax: 0, amount: 320000, is_disbursement: true, ...CUSTOMS },
 ];
 const TOTALS = { service_ht: 1080000, disbursement_total: 320000, vat_total: 207900, total_ttc: 1607900 };
-const SHIPMENT = {
-  file_ref: "DOS-2026-0001", transport_ref: "EXMP1234567", transport_ref_label: L("Connaissement (BL)", "Bill of Lading"),
-};
+const SHIPMENT = { file_ref: "DOS-2026-0001", shipment: samples.shipment() };
 
 const invoiceSample = {
-  number: "FCT-2026-0001", date: "2026-07-27", due: "2026-08-26", party: samples.CLIENT, party_address: samples.CLIENT_ADDRESS,
-  subject: L("Fret maritime import, Shanghai vers Douala", "Sea Freight Import, Shanghai to Douala"), ...SHIPMENT,
+  number: "FCT-2026-0001", date: "2026-07-27", due: "2026-08-26", party: samples.CLIENT, party_address: samples.CLIENT_ADDRESS, ...SHIPMENT,
   lines: LINES, totals: TOTALS, advance_received: 500000, amount_in_words: 1607900, currency: "XAF",
 };
 const creditNoteSample = {
@@ -125,4 +133,4 @@ const creditNoteSample = {
   lines: [LINES[0]], totals: { service_ht: 900000, disbursement_total: 0, vat_total: 173250, total_ttc: 1073250 }, amount_in_words: 1073250, currency: "XAF",
 };
 
-module.exports = { invoice, creditNote, invoiceSample, creditNoteSample, LINES, TOTALS, INVOICE, CREDIT_NOTE, addressee, nameOf };
+module.exports = { invoice, creditNote, invoiceSample, creditNoteSample, LINES, TOTALS, INVOICE, CREDIT_NOTE, addressee, nameOf, subjectOf, fileOf };

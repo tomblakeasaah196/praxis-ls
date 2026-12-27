@@ -36,7 +36,9 @@ import { useCanOpenRoute } from "@/lib/route-access";
 import { useResource } from "@/lib/use-resource";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { DossierDocuments, Fact } from "./components";
+import { EarlierVersions } from "./correct-paper";
 import { PaperPills, SentPanel } from "./paper-approval";
+import { versionLine } from "./paper-version";
 import { directionLabel, paperTitle, partyLabel, regimeLabel, type NamedPaper } from "./paper-words";
 import { ShipmentDetailsPanel } from "./shipment-details";
 import { OrderActions } from "./transit-order-actions";
@@ -79,7 +81,7 @@ function DetailsTab({ order, onJump }: { order: api.TransitOrder; onJump: (tab: 
       <Panel title={tr("Instruction")}>
         <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
           <Fact label={tr("Direction")} value={directionLabel(order.service_direction)} />
-          <Fact label={tr("Customs Regime")} value={regimeLabel(order.customs_regime) || order.customs_regime_other} />
+          <Fact label={tr("Customs Regime")} value={regimeLabel(order.customs_regime, order.customs_regime_name_en, order.customs_regime_name_fr) || order.customs_regime_other} />
           <Fact label={tr("Declared Value")} value={declaredValue(order)} />
           <Fact label={tr("In XAF")} value={isForeign(order) && t?.declared_value_xaf != null ? money(t.declared_value_xaf) : null} />
           <Fact label={tr("Departure Date")} value={order.departure_date ? dateFmt(order.departure_date) : null} />
@@ -92,6 +94,7 @@ function DetailsTab({ order, onJump }: { order: api.TransitOrder; onJump: (tab: 
       </Panel>
 
       <SentPanel paper={order} />
+      <EarlierVersions paper={order.paper} />
 
       {order.dossier_id && (
         <ShipmentDetailsPanel
@@ -234,6 +237,7 @@ export function TransitOrder360({
           titleClassName={data.ref ? "num" : undefined}
           pills={<PaperPills kind="TRANSIT_ORDER" paper={data} />}
           meta={[
+            versionLine(data.paper),
             data.client_name,
             data.dossier_ref && tv("File {{ref}}", { ref: data.dossier_ref }),
             data.customs_regime || data.customs_regime_other,

@@ -125,7 +125,7 @@ describeTranslated("the mail page, translated by the browser", () => {
     await waitFor(() => expect(net.sent.filter((p) => p === "/mail/send")).toHaveLength(1));
 
     expectScreenStillUp();
-    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Sending…" })).toBeDisabled();
   }, 30_000);
 
   it("remembers a sender's images", async () => {

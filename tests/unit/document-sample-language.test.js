@@ -18,16 +18,16 @@ const { text } = require("../helpers/printed-paper");
 /** Names, places and references: the same in both languages. */
 const SAME = [
   /^Exemple\b/, /^\d+ rue /, /^Quai \d/, /^RCS /, /@example\.com/, /example\.com/, /^[\w-]+\.pdf$/, /^application\//,
-  /^(Douala|Yaoundé|Antwerp|Shanghai|Kribi|Marseille|France|Finance|Zone A|Africa\/Douala)( \([A-Z]+\))?$/, /, Douala$/,
+  /^(Douala|Yaoundé|N'Djamena|Antwerp|Shanghai|Kribi|Marseille|France|Finance|Zone A|Africa\/Douala)( \([A-Z]+\))?$/, /, Douala$/,
   /^(Jean Mballa|Awa Mbarga|Paul Fotso|Paul Ekwalla|Claire Martin|Aïcha Ndongo|Samuel Ndongo|Paul Ebogo|Brice Tchana|Claire Mbarga|Joseph Nkou)(, Aïcha Ndongo)?$/,
   /^Mme Ngo Bassa, /, /^Afriland First Bank /, /^[0-9a-f]{64}$/, /^[a-z]+(_[a-z]+)*[:.][\w.]+$/, /^d-/, /^req-/, /^REC-/, /^[a-z]+$/,
 ];
 const isWords = (value) => /[A-Za-zÀ-ÿ]{3}/.test(value) && !/^[A-Z0-9_\-/ .:]+$/.test(value);
 
-/** Every text of a record as [path, text], without those that already hold both languages. */
+/** Every text of a record as [path, text], without those that already hold both languages; the key of a shipment's fact is no text. */
 function texts(value, path = "", out = []) {
   if (typeof value === "string") {
-    if (!/\.(fr|en)$|_(fr|en)$/.test(path)) out.push([path, value]);
+    if (!/\.(fr|en)$|_(fr|en)$|\.shipment\.facts\[\d+\]\.key$/.test(path)) out.push([path, value]);
   } else if (Array.isArray(value)) value.forEach((inner, i) => texts(inner, `${path}[${i}]`, out));
   else if (value && typeof value === "object") Object.entries(value).forEach(([key, inner]) => texts(inner, `${path}.${key}`, out));
   return out;

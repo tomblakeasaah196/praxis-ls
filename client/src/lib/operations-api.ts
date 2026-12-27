@@ -219,8 +219,6 @@ export const TRANSIT_STATUSES = [
 ] as const;
 export type TransitStatus = (typeof TRANSIT_STATUSES)[number];
 
-export const CUSTOMS_REGIMES = ["IM4", "IM7", "IM8", "EX1", "EX2"] as const;
-
 export type TransitOrderLine = {
   transit_order_line_id?: string;
   inventory_item_id?: string | null;
@@ -242,7 +240,10 @@ export type TransitOrder = PaperTrail & {
   dossier_id?: string | null;
   entity_id?: string | null;
   status: TransitStatus;
+  /** A code of the company's own list, and the name that list gives it. */
   customs_regime?: string | null;
+  customs_regime_name_en?: string | null;
+  customs_regime_name_fr?: string | null;
   customs_regime_other?: string | null;
   service_direction?: string | null;
   declared_value?: number | null;
@@ -359,7 +360,7 @@ export const getTransitOrder = (id: string, lang = langParam()) =>
 export type PaperEvent = {
   what:
     | "CREATED" | "CHANGED" | "ASKED_APPROVAL" | "WITHDRAWN" | "APPROVED" | "NOT_APPROVED" | "NUMBERED" | "SIGNED_BY_US"
-    | "UNLOCKED" | "SENT" | "NOT_SENT" | "CLIENT_REFUSED" | "CLIENT_SIGNED" | "DECLARED" | "CANCELLED";
+    | "UNLOCKED" | "NEW_VERSION" | "SENT" | "NOT_SENT" | "CLIENT_REFUSED" | "CLIENT_SIGNED" | "DECLARED" | "CANCELLED";
   by: string | null;
   at: string;
   /** The reason, the number, the address: whatever that act says with it. */
@@ -445,6 +446,10 @@ export const submitTransitOrder = (id: string) =>
   tenant<TransitOrder>(`/transit-orders/${id}/submit-for-approval`, { method: "POST", body: {} });
 export const withdrawTransitOrder = (id: string) =>
   tenant<TransitOrder>(`/transit-orders/${id}/withdraw-approval`, { method: "POST", body: {} });
+
+/** The client has signed it. Saving its correction makes it the next version: a draft again, with its number. */
+export const correctTransitOrder = (id: string, body: TransitOrderInput & { reason: string }) =>
+  tenant<TransitOrder>(`/transit-orders/${id}/correct`, { method: "POST", body });
 export const transitOrderSendDefaults = (id: string) =>
   tenant<PaperSendDefaults>(`/transit-orders/${id}/send-defaults`);
 export const sendTransitOrder = (id: string, body: FilePaperSendInput) =>

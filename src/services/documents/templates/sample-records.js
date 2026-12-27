@@ -21,4 +21,40 @@ const COMPANY = "Exemple Logistique SARL";
 const CARRIER = "Exemple Line";
 const BL = "EXLU1234567";
 
-module.exports = { CLIENT, CLIENT_ADDRESS, SUPPLIER, PERSON, COLLEAGUE, COMPANY, CARRIER, BL };
+/** The facts of a sea file, in the order its papers print them: [role, field, [English], [French]], each [label, value]. */
+const SEA = [
+  ["CARRIER", "shipping_line", ["Carrier", CARRIER], ["Transporteur", CARRIER]],
+  ["TRANSPORT_REF", "bl_number", ["Bill of Lading", BL], ["Connaissement (BL)", BL]],
+  ["CONVEYANCE", "vessel_name", ["Vessel / Voyage No", "Exemple Star / 128W"], ["Navire / N° de voyage", "Exemple Star / 128W"]],
+  ["ORIGIN", "pol", ["Port of Loading (POL)", "Shanghai, China"], ["Port de chargement (POL)", "Shanghai, Chine"]],
+  ["DESTINATION", "pod", ["Port of Discharge (POD)", "Douala, Cameroon"], ["Port de déchargement (POD)", "Douala, Cameroun"]],
+  ["ARRIVAL_DATE", "eta", ["ETA", "2026-08-14"], ["ETA", "2026-08-14"]],
+  ["INCOTERM", "incoterm", ["Incoterm", "CIF (Cost, Insurance and Freight)"], ["Incoterm", "CIF (Coût, assurance et fret)"]],
+  ["CARGO_DESC", "commodity", ["Commodity", "Cement bags, 50 kg"], ["Marchandise", "Ciment, sacs de 50 kg"]],
+  ["CARGO_WEIGHT", "gross_weight", ["Weight", "72,000 kg"], ["Poids", "72 000 kg"]],
+  ["CARGO_MARKS", "marks_numbers", ["Marks & Numbers", "03*20'DC"], ["Marques & numéros", "03*20'DC"]],
+];
+
+/**
+ * What a client reads of that file, as the loaders give it (`onPaper` of
+ * operations/shipment_details). `arrived` is the day the ship came in, for the
+ * papers that follow it; `delivery` a place beyond the port.
+ */
+function shipment({ arrived = null, delivery = null } = {}) {
+  const said = SEA.flatMap((row) => {
+    if (row[0] !== "ARRIVAL_DATE") return [row];
+    return [
+      ...(delivery ? [["FINAL_DELIVERY", "place_delivery", ["Delivered To", delivery], ["Livraison", delivery]]] : []),
+      arrived ? [row[0], "ata", ["ATA (Actual Arrival)", arrived], ["ATA (arrivée réelle)", arrived]] : row,
+    ];
+  });
+  return {
+    service: { en: "Sea Freight Import", fr: "Fret maritime import" },
+    about: "SHIPMENT",
+    facts: said.map(([role, key, en, fr]) => ({
+      key, role, label: { en: en[0], fr: fr[0] }, value: { en: en[1], fr: fr[1] }, ...(role === "CARGO_WEIGHT" ? { number: true } : {}),
+    })),
+  };
+}
+
+module.exports = { CLIENT, CLIENT_ADDRESS, SUPPLIER, PERSON, COLLEAGUE, COMPANY, CARRIER, BL, shipment };

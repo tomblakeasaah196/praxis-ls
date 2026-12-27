@@ -86,6 +86,9 @@ export type SelectOption = {
   /** The option in plain words, for search, type-ahead and screen readers, when
    *  `label` is not a string. */
   text?: string;
+  /** More words the search box finds it by, never shown. On an `<option>`
+   *  child, write it as `data-keywords`. */
+  keywords?: string;
   disabled?: boolean;
   /** Secondary line under the label, shown only in the open list, so a one-line
    *  field does not become two when the option is chosen. */
@@ -135,6 +138,7 @@ type OptionElement = React.ReactElement<{
   label?: string;
   disabled?: boolean;
   children?: React.ReactNode;
+  "data-keywords"?: string;
 }>;
 
 /** `<option>` children, read as data. */
@@ -149,7 +153,7 @@ function readOptions(children: React.ReactNode, out: Entry[] = [], group?: strin
     } else if (el.type === "option") {
       const text = textOf(el.props.children).replace(/\s+/g, " ").trim();
       const value = el.props.value === undefined ? text : String(el.props.value);
-      out.push({ value, label: text, text, group, disabled: off || !!el.props.disabled });
+      out.push({ value, label: text, text, keywords: el.props["data-keywords"], group, disabled: off || !!el.props.disabled });
     } else if (import.meta.env.DEV) {
       // Its options would be missing from the list with nothing to say so.
       throw new Error("<Select> reads <option> and <optgroup> children. Call the component that returns them as a function, or pass `options`.");
@@ -361,7 +365,7 @@ function SelectList({
     const words = fold(search).split(/\s+/).filter(Boolean);
     if (!words.length) return entries;
     return entries.filter((o) => {
-      const hay = fold(`${o.text} ${textOf(o.hint)} ${o.group ?? ""}`);
+      const hay = fold(`${o.text} ${textOf(o.hint)} ${o.group ?? ""} ${o.keywords ?? ""}`);
       return words.every((w) => hay.includes(w));
     });
   };

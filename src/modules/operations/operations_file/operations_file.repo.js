@@ -297,9 +297,7 @@ async function overview(client, dossierId) {
   // excluded on the same reasoning `vaultDocuments` excludes them: an archived
   // document is no longer evidence.
   const [vault] = await q("SELECT COUNT(*)::int AS count FROM document_vault WHERE dossier_id = $1 AND status <> 'ARCHIVED' AND trashed_at IS NULL");
-  const [queries] = await q(
-    "SELECT COUNT(*)::int AS count, COUNT(*) FILTER (WHERE status <> 'RESOLVED')::int AS open FROM q_ticket WHERE dossier_id = $1",
-  );
+  const queries = await require("../q_ticket/q_ticket.repo").countOn(client, dossierId);
 
   // People (SoD): who issued/validated/approved on the money documents. Names are
   // joined in the SAME (env) schema — business rows FK app_user per schema, and the

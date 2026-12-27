@@ -22,6 +22,7 @@ const { applyAdvances } = require("../../../services/accounting/invoicing.rules"
 const numbering = require("../../../services/documents/numbering.service");
 const { lockDocument, lockForPost } = require("../../../services/documents/lock-document");
 const documents = require("../../../services/documents/document.service");
+const shipmentDetails = require("../../operations/shipment_details/shipment_details.service");
 const executor = require("../../../services/workflow/executor");
 const onApproved = require("../../../services/workflow/on-approved");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
@@ -537,6 +538,9 @@ async function postCore(client, { invoice, econLines, entryDate, sourceDocRef, a
     service_ht: determined.totals.subtotal_ht, disbursement_total: determined.totals.disbursement_total,
     vat_total: determined.totals.tax_total, total_ttc: determined.totals.total,
   });
+  // The shipment it bills, as it stands today: a reprint after a change of vessel
+  // is the paper the client holds (BIL-14).
+  await shipmentDetails.snapshotOnto(client, { table: "invoice", id: invoice.invoice_id, dossierId: invoice.dossier_id });
   await documents.capture(client, { entityRef: ref(invoice.invoice_id), docType: "FINAL_INVOICE", status: "VERIFIED" });
   await emitEvent(client, { eventTypeKey: events.POSTED, moduleKey: events.MODULE, entityRef: ref(invoice.invoice_id), actorUserId: actor.user_id || null });
   await audit(client, { actorUserId: actor.user_id || null, action: events.POSTED, moduleKey: events.MODULE, entityRef: ref(invoice.invoice_id), after: { doc_number: number, totals: determined.totals, advanceApplied }, ip });

@@ -1553,7 +1553,9 @@
         "get_q_ticket",
         "raise_q_ticket",
         "reply_q_ticket",
-        "resolve_q_ticket"
+        "resolve_q_ticket",
+        "read_stage_questions",
+        "answer_stage_question"
       ],
       "title_fr": "Jalons"
     },

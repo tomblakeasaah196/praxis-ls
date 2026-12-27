@@ -51,11 +51,12 @@ function directionFromRegime(regime) {
 const directionFromService = (territory) =>
   ({ INTERNATIONAL_IMPORT: "IMPORT", INTERNATIONAL_EXPORT: "EXPORT" })[territory] || null;
 
-/** The standard regimes; anything else the file holds is a write-in. */
+/** The company's regimes; anything else the file holds is a write-in. */
 function splitRegime(regime, allowed) {
   const r = String(regime || "").trim().toUpperCase();
   if (!r) return {};
-  return allowed.includes(r) ? { customs_regime: r } : { customs_regime_other: r.slice(0, 60) };
+  const ours = allowed.find((code) => code.toUpperCase() === r);
+  return ours ? { customs_regime: ours } : { customs_regime_other: r.slice(0, 60) };
 }
 
 const num = (v) => {
@@ -124,7 +125,7 @@ function cargoLine(d) {
  *
  * @param dossier the row, as `dossier-prefill.repo` selects it
  * @param entity  the dossier's corporate entity, for the money defaults
- * @param regimes rules.CUSTOMS_REGIMES — passed in so this module does not
+ * @param regimes the codes of the company's customs regimes, passed in so this module does not
  *                depend on the transit-order module it feeds
  */
 function transitOrderFrom(dossier, entity, regimes) {

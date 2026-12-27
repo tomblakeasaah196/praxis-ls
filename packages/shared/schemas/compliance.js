@@ -39,6 +39,9 @@ const documentRequest = z
     connection_id: uuid,
     to: z.array(email).min(1, "Add at least one recipient.").max(10),
     cc: z.array(email).max(10).optional().default([]),
+    bcc: z.array(email).max(10).optional(),
+    // The conversation it is sent in: under its subject, from its mailbox (MAIL-1).
+    conversation_id: uuid.optional().nullable(),
     language: z.enum(LANGUAGES).optional().default("en"),
     subject: blankToUndefined(z.string().trim().max(200)),
     intro: blankToUndefined(z.string().trim().max(4000)),

@@ -134,7 +134,7 @@ export function OperationsFilesPage() {
   const refreshFiles = useRefreshList("/operations");
   const { mayMove, move, busyId, error: moveError, dialog } = useFileMoves(refreshFiles);
 
-  // The form writes every column, so it starts from the file as it is now
+  // The form starts from the file as it is now
   // rather than from a row of this page.
   async function edit(r: api.Dossier) {
     setEditError(null);

@@ -41,7 +41,7 @@ module.exports = {
       schema: validator.schemas.aiCreate,
       permission: { module: "MOD-30", action: "create" },
       confirm: true,
-      describe: "Draft the transit order of an operations file. A file has ONE: it is refused when the file has an order that is not cancelled, so open that one instead. Creates a DRAFT — no number is allocated and nothing is sent until it is issued.",
+      describe: "Draft the transit order of an operations file. A file has ONE: it is refused when the file has an order that is not cancelled, so open that one instead. customs_regime is a code of the company's own list; one that is not in it is refused with the list. Creates a DRAFT — no number is allocated and nothing is sent until it is issued.",
     },
     {
       key: "update_transit_order_docs",

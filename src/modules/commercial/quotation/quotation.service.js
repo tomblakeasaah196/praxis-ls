@@ -38,6 +38,7 @@ const finalInvoice = require("../../finance/final_invoice/final_invoice.service"
 const numbering = require("../../../services/documents/numbering.service");
 const documents = require("../../../services/documents/document.service");
 const paperLanguage = require("../../../services/documents/paper-language");
+const shipmentDetails = require("../../operations/shipment_details/shipment_details.service");
 const { getRule, getSetting } = require("../../../shared/config/settings");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { atomically } = require("../../../shared/db/tx");
@@ -472,6 +473,12 @@ async function issue(client, { before, entityId = null, actor = {} }) {
     if (!before.entity_id) fields.entity_id = eid;
   }
   let row = await repo.update(client, before.quotation_id, fields);
+  // The shipment it prices, as it stands today: what the client is sent goes on
+  // saying it, whatever the file or the request says later (BIL-14).
+  if (before.status === "DRAFT") {
+    const sent = row;
+    await shipmentDetails.snapshotOnto(client, { table: "quotation", id: sent.quotation_id, source: () => quotationDoc.shipmentSource(client, sent) });
+  }
   row = await ensureRequest(client, row, actor);
   await documents.capture(client, { entityRef: ref(row.quotation_id), docType: "QUOTATION", status: "VERIFIED" });
   // Sending a quotation moves the request it answers to Quoted, never
@@ -1006,10 +1013,14 @@ async function attachToFile(client, { quoteRequestId, dossierId }) {
   return moved;
 }
 
-/** Never handed out: the hash of the public token is a credential's fingerprint. */
+/**
+ * Never handed out: the hash of the public token is a credential's fingerprint.
+ * Nor is the shipment it keeps, which only its page reads.
+ */
 function strip(row) {
   if (!row) return row;
   const { share_token_hash: hash, ...rest } = row;
+  delete rest.shipment_details_snapshot;
   return { ...rest, share_active: Boolean(hash) && rules.linkState(row) === "OPEN" };
 }
 

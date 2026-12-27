@@ -253,6 +253,7 @@ describe("shell preferences", () => {
       kpiPins: null,
       railHintSeen: null,
       quotationView: null,
+      dismissedNotices: null,
     });
   });
 
@@ -330,6 +331,7 @@ describe("shell preferences", () => {
       kpiPins: null,
       railHintSeen: true,
       quotationView: null,
+      dismissedNotices: null,
     });
   });
 

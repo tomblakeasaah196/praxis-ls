@@ -16,6 +16,7 @@ const { computeTotals: invoiceTotals } = require("../../../services/accounting/i
 const settings = require("../../security/setting/setting.service");
 const registry = require("../../../services/documents/templates/registry");
 const documentFacts = require("../../../services/documents/templates/document-facts");
+const sendable = require("./template.sendable");
 const { sampleIn } = require("../../../services/documents/templates/sample-language");
 const kit = require("../../../services/documents/templates/kit");
 const pdf = require("../../../services/pdf.service");
@@ -624,18 +625,22 @@ function clientAddress(r) {
 const SHIPMENT_COLUMNS = `d.ref AS file_ref, d.bl_mawb, ${routeFrom("d")} AS route_from, ${routeTo("d")} AS route_to,
               st.name_en AS service_name_en, st.name_fr AS service_name_fr`;
 /**
- * What a client's paper says of the shipment it belongs to: the file, the
- * service and its route in both languages, and the bill of lading or air waybill
- * under the name the file's own form gives it. It prints beside what a signature
- * covers, so none of it goes under a name canonical.js reads.
+ * What a client's paper says of the shipment it belongs to: the file, and the
+ * block of its facts as they stood when it was `issued` (BIL-14). One issued
+ * before it kept them has no block, and says in its header what it always did:
+ * the service and its route in both languages, and the bill of lading or air
+ * waybill under the name the file's own form gives it. It prints beside what a
+ * signature covers, so none of it goes under a name canonical.js reads.
  */
-async function shipmentOf(client, r) {
+async function shipmentOf(client, r, { issued }) {
   if (!r.file_ref) return { file_ref: null };
-  const facts = await require("../../operations/_shared/file-facts").forDocument(client, { dossierId: r.dossier_id, what: "client paper" });
+  const facts = await require("../../operations/_shared/file-facts")
+    .forDocument(client, { snapshot: r.shipment_details_snapshot, dossierId: r.dossier_id, issued, what: "client paper" });
   const said = (service, language) => subjectInWords({ service, from: r.route_from, to: r.route_to }, language);
   const subject = { fr: said(r.service_name_fr || r.service_name_en, "fr"), en: said(r.service_name_en || r.service_name_fr, "en") };
   return {
     file_ref: r.file_ref,
+    shipment: facts.shipment,
     subject: subject.en ? subject : null,
     transport_ref: facts.value("TRANSPORT_REF") || r.bl_mawb || null,
     transport_ref_label: facts.label("TRANSPORT_REF"),
@@ -847,7 +852,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
         party_address: clientAddress(i),
         // Not `dossier_ref`, the name a signature covers: it was never given, so
         // naming the file there would make every signed invoice read as changed.
-        ...(await shipmentOf(client, i)),
+        ...(await shipmentOf(client, i, { issued: Boolean(i.doc_number) })),
         totals,
         // What was billed, whatever an advance leaves to pay.
         amount_in_words: totals.total_ttc > 0 ? totals.total_ttc : null,
@@ -914,11 +919,19 @@ async function loadRecord(client, docType, recordId, opts = {}) {
     if (!r) return null;
     // What the receipt pays: allocations onto invoices, oldest invoice first.
     const al = await client.query(
-      `SELECT a.amount, i.doc_number, a.invoice_id FROM payment_allocation a LEFT JOIN invoice i ON i.invoice_id = a.invoice_id
+      `SELECT a.amount, i.doc_number, a.invoice_id, i.dossier_id, i.shipment_details_snapshot, d.ref AS file_ref
+         FROM payment_allocation a
+         LEFT JOIN invoice i ON i.invoice_id = a.invoice_id
+         LEFT JOIN dossier_visible d ON d.dossier_id = i.dossier_id
         WHERE a.receipt_id = $1 ORDER BY i.issued_on, i.doc_number, a.allocation_id`,
       [recordId],
     );
     const allocations = al.rows.map((a) => ({ label: a.doc_number || idSlice(a.invoice_id), amount: Number(a.amount) }));
+    // The shipment is its invoices': as the first of them kept it, when they all
+    // belong to one file. A payment of several files names its invoices only.
+    const [first] = al.rows;
+    const oneFile = first && first.file_ref && al.rows.every((a) => a.dossier_id === first.dossier_id);
+    const { shipment } = await require("../../operations/_shared/file-facts").forDocument(client, { snapshot: oneFile ? first.shipment_details_snapshot : null });
     return {
       entity_id: r.doc_entity_id || null,
       data: {
@@ -929,6 +942,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
         amount: Number(r.amount), paid: paidIn(r),
         party: { name: r.client_name || "—", lines: clientLines(r) }, party_address: clientAddress(r),
         allocations, invoice_ref: allocations.map((a) => a.label).join(", ") || null,
+        ...(shipment ? { file_ref: first.file_ref, shipment } : {}),
         lines: allocations.length ? allocations.map((a) => ({ label: a.label, amount: a.amount })) : undefined,
         currency: null,
       },
@@ -959,7 +973,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
       data: {
         number: a.doc_number || idSlice(a.advance_id), date: a.received_on || a.created_at,
         party: { name: a.client_name || "—", lines: clientLines(a) }, party_ref: a.client_id, party_address: clientAddress(a),
-        ...(await shipmentOf(client, a)),
+        ...(await shipmentOf(client, a, { issued: true })),
         amount, paid: paidIn(a), currency: null,
         totals: { service_ht: amount, vat_total: 0, total_ttc: amount },
         // As a signature made before 26/12/2026 covers it (canonical.js, v1).
@@ -1535,9 +1549,8 @@ async function loadRecord(client, docType, recordId, opts = {}) {
     // must go on verifying.
     let request = null;
     if (!c.dossier_id && c.quote_request_id) {
-      const requestFacts = require("../../sales/quote_request/quote_request.facts");
-      request = await requestFacts.load(client, c.quote_request_id);
-      if (request && !details) details = requestFacts.shipment(request);
+      request = await require("../../sales/quote_request/quote_request.facts").load(client, c.quote_request_id);
+      if (request && !details) details = await require("../../sales/quote_request/quote_request.paper").shipment(client, request);
     }
     if (!details && c.dossier_id) {
       try {
@@ -2412,21 +2425,6 @@ async function coverLetter(client, { docType, title, lang, data, entity }) {
   };
 }
 
-/**
- * What can still change, or be refused, is not sent: a payslip whose payroll is
- * not validated (PAY-42), an invoice or a credit note not posted yet, which has
- * no number (E2E-92).
- */
-const UNSENT_WHILE_DRAFT = {
-  PAYSLIP: ["PAYSLIP_NOT_ISSUED", "This payslip is a draft until its payroll is validated. It cannot be sent yet."],
-  FINAL_INVOICE: ["INVOICE_NOT_ISSUED", "This invoice is a draft until it is approved and posted. It cannot be sent yet."],
-  CREDIT_NOTE: ["CREDIT_NOTE_NOT_ISSUED", "This credit note is a draft until it is posted. It cannot be sent yet."],
-};
-function assertSendable(docType, rec) {
-  const unsent = UNSENT_WHILE_DRAFT[docType];
-  if (unsent && rec && rec.data && rec.data.draft) throw new AppError(unsent[0], unsent[1], 422);
-}
-
 /** Send a document to a recipient: render it, attach the PDF (falling back to
  *  inline HTML if the render fails), then vault a PDF copy (best-effort) and
  *  audit. `to` is resolved from the record where possible (e.g. a proposal's
@@ -2434,7 +2432,7 @@ function assertSendable(docType, rec) {
 async function send(client, { docType, entityId, recordId, to, subject, actor = {}, origin = null, language = null }) {
   const tpl = registry.get(docType);
   if (!tpl) throw new AppError("UNKNOWN_DOC", `No template '${docType}'`, 404);
-  if (UNSENT_WHILE_DRAFT[docType] && recordId) assertSendable(docType, await loadRecord(client, docType, recordId));
+  if (recordId) await sendable.assertSendable(client, { docType, recordId, rec: await loadRecord(client, docType, recordId) });
   const recipient = to || (await resolveRecipient(client, docType, recordId));
   if (!recipient) throw new AppError("NO_RECIPIENT", "recipient email 'to' is required", 422);
   const shown = await preview(client, { docType, entityId, recordId, origin, language });
@@ -2523,7 +2521,7 @@ async function composePrefill(client, { docType, recordId, entityId = null, acto
 
   const rec = await loadRecord(client, docType, recordId);
   if (!rec) throw new AppError("NOT_FOUND", `No ${docType} ${recordId}`, 404);
-  assertSendable(docType, rec);
+  await sendable.assertSendable(client, { docType, recordId, rec });
   const data = rec.data;
   const ent = rec.entity_id || entityId;
   const { cfg, entity } = await resolveCfg(client, docType, ent, null, { language, recordLanguage: recordLanguageFor(docType, data), readerLanguage: readerLanguageFor(docType, data), sheetLanguage: sheetLanguageFor(docType, data) });

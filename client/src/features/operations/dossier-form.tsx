@@ -39,9 +39,12 @@ import { useNewCarrier } from "./use-new-carrier";
 type Props = { row: api.Dossier; onClose: () => void; onSaved: () => void };
 
 /** Opens once the file's own answers are read: a form drawn before them would
- *  show a filled file as an empty one. */
+ *  show a filled file as an empty one. Read for THIS opening (FIL-03): a copy
+ *  kept from an earlier one holds the values from before the last save, and the
+ *  window takes its values once. */
 export function DossierForm(props: Props) {
-  const held = useResource(() => api.getShipmentDetails(props.row.dossier_id), [props.row.dossier_id, currentLocale()], { fresh: true });
+  const [openedAt] = React.useState(() => performance.now());
+  const held = useResource(() => api.getShipmentDetails(props.row.dossier_id), [props.row.dossier_id, currentLocale(), openedAt], { fresh: true });
   if (held.data && !held.error) return <EditWindow {...props} held={held.data} />;
   return (
     <Dialog open onClose={props.onClose} size="lg" title={tr("Edit Operations File")}>
@@ -89,7 +92,9 @@ function EditWindow({ row, held, onClose, onSaved }: Props & { held: api.Shipmen
     setName(key, name);
   });
 
-  const now = JSON.stringify([entityId, client?.id ?? "", serviceTypeId, title, person?.id ?? "", values]);
+  const state = { entityId, clientId: client?.id ?? "", serviceTypeId, title, inChargeId: person?.id ?? "", values };
+  const [openedState] = React.useState(state);
+  const now = JSON.stringify(state);
   const [opened] = React.useState(now);
   const [close, closeDialog] = useCloseGuard(now !== opened && !busy, onClose);
 
@@ -102,15 +107,15 @@ function EditWindow({ row, held, onClose, onSaved }: Props & { held: api.Shipmen
       focusFirstInvalid(bodyRef.current);
       return;
     }
+    const body = dossierBody(
+      { ...state, values: answersFor(asked, values) },
+      { ...openedState, values: answersFor(asked, openedState.values) },
+    );
+    if (!Object.keys(body).length) return onClose();
     setBusy(true);
     setError(null);
     try {
-      await api.updateDossier(
-        row.dossier_id,
-        dossierBody(row, {
-          entityId, clientId: client?.id ?? "", serviceTypeId, title, inChargeId: person?.id ?? "", values: answersFor(asked, values),
-        }),
-      );
+      await api.updateDossier(row.dossier_id, body);
       onSaved();
       onClose();
     } catch (err) {

@@ -87,7 +87,7 @@ describe("locked", () => {
 
   test("signed by the client: it says so", async () => {
     row.status = "SIGNED";
-    await expect(change({ instructions: "x" })).rejects.toMatchObject({ code: "LOCKED", message: "The client has signed this transit order, so it can no longer be changed." });
+    await expect(change({ instructions: "x" })).rejects.toMatchObject({ code: "LOCKED", message: "The client has signed this transit order, so it is locked. Unlock it to correct it as a new version." });
   });
 });
 

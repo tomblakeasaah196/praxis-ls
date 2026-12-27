@@ -9,7 +9,6 @@ import { compliance } from "@shared";
 import { Dialog } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
-import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -18,12 +17,16 @@ import { Callout } from "@/components/ui/callout";
 import { AccessLink } from "@/components/ui/access-link";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
+import { LockedSubject, SenderFields, Sending } from "@/components/mail/email-sender";
+import { answered, chooseConversation, useSender } from "@/components/mail/use-email-sender";
+import { conversationsPath } from "@/lib/mail-api-work";
 import { RecipientField } from "@/features/comms/inbox/composer/recipient-field";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { tr, tv } from "@/lib/i18n";
 import { documentTypeName } from "@/lib/names";
 import { useFamilyLanguage } from "@/lib/paper-languages";
 import { serverWords } from "@/lib/server-words";
+import { useCan } from "@/lib/route-access";
 import {
   requestOptions,
   sendRequest,
@@ -112,13 +115,29 @@ function RequestForm({
   const primary =
     options.contacts.find((c) => c.is_primary) ?? options.contacts[0];
 
-  const [from, setFrom] = React.useState(
-    () =>
-      (mailboxes.find((m) => m.is_default) ?? mailboxes[0])
-        ?.email_connection_id ?? "",
-  );
   const [to, setTo] = React.useState(primary?.email ?? "");
   const [cc, setCc] = React.useState("");
+  const [bcc, setBcc] = React.useState("");
+  /** What was written before a conversation filled it in. */
+  const before = React.useRef<{ to: string; cc: string; bcc: string } | null>(null);
+  // The conversations are read from the mail module, by somebody who may write there.
+  const mayWrite = useCan("MOD-72")("create");
+  const sender = useSender({
+    choices: {
+      mailboxes: mailboxes.map((m) => ({ id: m.email_connection_id, address: m.email_address, is_default: m.is_default })),
+      company: null,
+      selected: (mailboxes.find((m) => m.is_default) ?? mailboxes[0])?.email_connection_id ?? null,
+    },
+    onConversation: (next) => {
+      const own = before.current ?? { to, cc, bcc };
+      before.current = next ? own : null;
+      const now = next ? answered(next, own, options.contacts.map((c) => c.email)) : own;
+      setTo(now.to);
+      setCc(now.cc);
+      setBcc(now.bcc);
+    },
+  });
+  const joined = sender.conversation;
   const [picked, setPicked] = React.useState<Set<string>>(() => {
     if (onlyTypeId) return new Set([onlyTypeId]);
     const fresh = options.documents.filter((d) => !d.requested);
@@ -160,13 +179,18 @@ function RequestForm({
 
   async function send() {
     setFailure(null);
+    if (sender.unanswered) {
+      setErrors({ conversation_id: chooseConversation() });
+      return;
+    }
     const body = {
       document_type_ids: [...picked],
-      connection_id: from,
+      connection_id: sender.mailbox,
+      ...(joined ? { conversation_id: joined.conversation_id } : split(bcc).length ? { bcc: split(bcc) } : {}),
       to: split(to),
       cc: split(cc),
       language,
-      subject: subject.trim() || undefined,
+      subject: joined ? undefined : subject.trim() || undefined,
       intro: intro.trim() || undefined,
     };
     const parsed = compliance.documentRequest.safeParse(body);
@@ -223,20 +247,13 @@ function RequestForm({
     <div className="space-y-4">
       {failure && <ErrorState message={failure} />}
 
-      <Field label={tr("From")} error={errors.connection_id}>
-        <Select
-          id={`${uid}-from`}
-          value={from}
-          onValueChange={setFrom}
-          options={mailboxes.map((m) => ({
-            value: m.email_connection_id,
-            label: m.display_name
-              ? `${m.display_name} <${m.email_address}>`
-              : m.email_address,
-            text: m.email_address,
-          }))}
-        />
-      </Field>
+      <SenderFields
+        sender={sender}
+        attachable={mayWrite}
+        path={conversationsPath(`${kind}:${partyId}`)}
+        error={errors.conversation_id}
+      />
+      {errors.connection_id && <p className="text-xs text-destructive">{serverWords(errors.connection_id)}</p>}
 
       <div>
         <label htmlFor={`${uid}-to`} className="mb-1.5 block text-sm font-medium text-foreground">
@@ -264,6 +281,12 @@ function RequestForm({
         />
         {errors.cc && <p className="mt-1 text-xs text-destructive">{serverWords(errors.cc)}</p>}
       </div>
+
+      {sender.attach ? null : (
+        <Field label={tr("Bcc")} htmlFor={`${uid}-bcc`} about={tr("Hidden from everyone else on the email.")} error={errors.bcc}>
+          <RecipientField id={`${uid}-bcc`} value={bcc} onChange={setBcc} extra={contactSuggestions} />
+        </Field>
+      )}
 
       <fieldset>
         <legend className="mb-1.5 text-sm font-medium text-foreground">
@@ -311,14 +334,16 @@ function RequestForm({
         </div>
       )}
 
-      <Field label={tr("Subject")} error={errors.subject}>
-        <Input
-          id={`${uid}-subject`}
-          value={subject}
-          onChange={(e) => setSubject(e.target.value)}
-          maxLength={200}
-        />
-      </Field>
+      {joined ? <LockedSubject subject={joined.reply_subject} /> : (
+        <Field label={tr("Subject")} error={errors.subject}>
+          <Input
+            id={`${uid}-subject`}
+            value={subject}
+            onChange={(e) => setSubject(e.target.value)}
+            maxLength={200}
+          />
+        </Field>
+      )}
 
       <Field
         label={tr("Message")}
@@ -333,6 +358,7 @@ function RequestForm({
         />
       </Field>
 
+      <Sending on={sending} />
       <div className="flex justify-end gap-2 pt-1">
         <Button variant="outline" onClick={onClose} disabled={sending}>
           {tr("Cancel")}

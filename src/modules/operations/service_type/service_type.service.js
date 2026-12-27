@@ -17,6 +17,7 @@ const events = require("./service_type.events");
 const { audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const opsRef = require("../../../services/documents/operation-reference");
+const formEvents = require("../service_type_field/service_type_field.events");
 const { assertServiceTypesOnLive } = require("../_shared/live-service-types");
 const { stageDays } = require("../milestone/milestone.rules");
 const { serviceScope, incoterms } = require("@praxis/shared");
@@ -162,6 +163,18 @@ module.exports = {
         () => base.create(client, { ...args, data }),
         args.data.ops_reference_code,
       );
+      // It asks a few facts from its first file on, or its papers would say none
+      // of them (BIL-14). Under Service Types the company makes the form its own.
+      const formId = await repo.giveShortForm(client, row.service_type_id);
+      if (formId) {
+        await audit(client, {
+          actorUserId: (args.actor && args.actor.user_id) || null,
+          action: formEvents.SET_CREATED,
+          moduleKey: formEvents.MODULE,
+          entityRef: "service_type:" + row.service_type_id,
+          after: { version: 1, service_type_field_set_id: formId, cloned_from: null },
+        });
+      }
       // Assigned NOW rather than on the first dossier of this type, so the code
       // is visible on the Service Types screen from the moment the service
       // exists — and inside the same transaction, so a service type never

@@ -22,6 +22,7 @@ const { moduleKeyForDocType } = require("../../vault/document_vault/document_vau
 const { owedSql } = require("../../../shared/finance/invoice-owed.sql");
 const paperLanguage = require("../../../services/documents/paper-language");
 const service = require("./template.service");
+const sendable = require("./template.sendable");
 
 /** The ref every signature, signing link and email of a document is filed under. */
 const refOf = (docType, id) => `${String(docType).toLowerCase()}:${id}`;
@@ -149,6 +150,9 @@ async function summary(client, { docType, recordId, language = null }) {
   const lang = await service.documentLanguage(client, docType, rec, language);
   const ref = refOf(docType, recordId);
 
+  // Why it may not be emailed as it stands: the rule Send and the composer read.
+  const unsent = await sendable.refusal(client, { docType, recordId, rec });
+
   const extras = {};
   if (docType === "FINAL_INVOICE") {
     // Nothing is owed on an invoice that still waits for its approval: no figure, not "0".
@@ -206,7 +210,8 @@ async function summary(client, { docType, recordId, language = null }) {
     status: data.status || null,
     // A payslip of a payroll nobody validated, an invoice not posted yet: printed
     // with a mark, never sent (PAY-42, E2E-92).
-    draft: data.draft === true,
+    draft: data.draft === true || Boolean(unsent && unsent.details && unsent.details.status === "DRAFT"),
+    unsendable: unsent ? unsent.message : null,
     // A contract prints in the language it was drafted in, whatever is picked.
     language: lang,
     // One language allowed for this family of papers (LAN-01): nothing to pick.

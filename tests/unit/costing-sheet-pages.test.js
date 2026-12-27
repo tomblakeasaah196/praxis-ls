@@ -23,6 +23,7 @@
 const registry = require("../../src/services/documents/templates/registry");
 const kit = require("../../src/services/documents/templates/kit");
 const doc = require("../../src/services/documents/templates/costing-document");
+const { shipmentFacts } = require("../../src/services/documents/templates/shipment-block");
 const { READABLE } = require("../../src/services/documents/templates/sheet");
 const paper = require("../helpers/printed-paper");
 const fixture = require("../fixtures/costing-sheet.fixture");
@@ -102,6 +103,10 @@ describe("one language per sheet", () => {
   });
 
   test("a description somebody typed over the Dictionary name prints as typed", () => {
+    // Written before the charge was named "(Client Account)": still its name, printed as it was.
+    const renamed = { en: "Customs Clearance (Client Account)", fr: "Dédouanement (pour compte client)" };
+    expect(doc.lineName({ label: "Customs Clearance", label_i18n: renamed }, "fr")[0]).toBe("Dédouanement");
+    expect(doc.lineName({ label: "Customs Clearance", label_i18n: renamed }, "en")[0]).toBe("Customs Clearance");
     const [name] = doc.lineName({ label: "Clearance, 2 boxes", label_i18n: { en: "Customs Clearance", fr: "Dédouanement" } }, "fr");
     expect(name).toBe("Clearance, 2 boxes");
   });
@@ -193,7 +198,7 @@ describe("the header", () => {
 
 describe("the shipment facts, once each", () => {
   test("carrier, B/L, ETA and incoterm print once, and no date prints in ISO", () => {
-    const facts = doc.shipmentFacts(fixture.costing(1), "en");
+    const facts = shipmentFacts(fixture.costing(1), "en");
     const labels = facts.map(([l]) => (typeof l === "string" ? l : l.en));
     for (const l of ["Carrier", "B/L · AWB", "ETA", "Incoterm"]) {
       expect(labels.filter((x) => x === l)).toHaveLength(1);
@@ -205,7 +210,7 @@ describe("the shipment facts, once each", () => {
   });
 
   test("a facet the file's columns do not cover still prints", () => {
-    const labels = doc.shipmentFacts(fixture.costing(1), "en").map(([l]) => (typeof l === "string" ? l : l.en));
+    const labels = shipmentFacts(fixture.costing(1), "en").map(([l]) => (typeof l === "string" ? l : l.en));
     expect(labels).toEqual(expect.arrayContaining(["Commodity", "Weight", "Customs Regime", "Declaration"]));
   });
 });

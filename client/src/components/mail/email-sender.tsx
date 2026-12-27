@@ -12,7 +12,21 @@ import { RecipientField, type ExtraRecipient } from "@/features/comms/inbox/comp
 import { tr } from "@/lib/i18n";
 import type { RecipientsOf, Sender } from "./use-email-sender";
 
-export function SenderFields({ sender, path, error, disabled }: { sender: Sender; /** Where this window's conversations are read. */ path: string; error?: string; disabled?: boolean }) {
+export function SenderFields({
+  sender,
+  path,
+  error,
+  disabled,
+  attachable = true,
+}: {
+  sender: Sender;
+  /** Where this window's conversations are read. */
+  path: string;
+  error?: string;
+  disabled?: boolean;
+  /** False where the email has its conversation already: a reply kept in Drafts. */
+  attachable?: boolean;
+}) {
   const { choices, mailbox, attach, conversation, note } = sender;
   const options = [
     ...(choices.company || !choices.selected ? [{ id: "", address: choices.company || tr("The company's outgoing address") }] : []),
@@ -36,7 +50,7 @@ export function SenderFields({ sender, path, error, disabled }: { sender: Sender
           </Select>
         )}
       </Field>
-      {joins ? <Checkbox checked={attach} disabled={disabled} onCheckedChange={sender.tick} label={tr("Attach to an Existing Conversation")} /> : null}
+      {joins && attachable ? <Checkbox checked={attach} disabled={disabled} onCheckedChange={sender.tick} label={tr("Attach to an Existing Conversation")} /> : null}
       {note ? (
         <p role="status" className="text-xs text-muted-foreground">
           {note}

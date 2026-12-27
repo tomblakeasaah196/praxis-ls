@@ -23,6 +23,7 @@ const KINDS = {
   approval_rejected: ["NOT_APPROVED", "note"],
   issued: ["NUMBERED", "ot_number"],
   unlocked: ["UNLOCKED", "reason"],
+  corrected: ["NEW_VERSION", "reason"],
   sent: ["SENT", "to"],
   mail_failed: ["NOT_SENT", "to"],
   refused: ["CLIENT_REFUSED", "reason"],
