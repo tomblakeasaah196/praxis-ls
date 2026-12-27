@@ -29,13 +29,14 @@ const {
   assertDocType,
   moduleKeyForDocType,
 } = require("../../src/modules/vault/document_vault/document_vault.types");
+const { box, boxes, signers } = require("../helpers/printed-paper");
 
 const TPL = registry.get("RECONCILIATION_STATEMENT");
 
 const ENTITY = {
-  legal_name: "SMART LOGISTICS AND SERVICES LTD",
-  address_lines: ["1030, Avenue Douala Manga Bell, Bali", "PO Box 5120, Douala, Cameroun"],
-  identifiers: [{ kind: "RCCM", number: "RC/DLA/2021/B/2060" }],
+  legal_name: "EXEMPLE LOGISTIQUE SARL",
+  address_lines: ["1000, Avenue des Exemples, Akwa", "PO Box 1000, Douala, Cameroun"],
+  identifiers: [{ kind: "RCCM", number: "RC/DLA/2019/B/1234" }],
   city: "Douala",
 };
 
@@ -64,7 +65,7 @@ describe("RECONCILIATION_STATEMENT is a registered doc type", () => {
 describe("the reason column", () => {
   test("every moved line carries the sentence that explains it", () => {
     const html = render();
-    expect(html).toContain("Network outage at customs held the container an extra day.");
+    expect(html).toContain("Une panne au bureau de douane a retenu le conteneur un jour de plus.");
     // A line whose reason is absent prints the cell rather than the column
     // collapsing — but nothing invents one either.
     expect(html).not.toMatch(/undefined/);
@@ -78,7 +79,8 @@ describe("the reason column", () => {
     expect(html).toContain("Variance");
     // Signed: under-budget shows the +, over shows the −. An unsigned "88000"
     // does not say from which side of the budget it fell.
-    expect(html).toMatch(/\+\s*88\s*000/);
+    expect(box(html, "Variance")).toBe("+88 000");
+    expect(html).toContain(">-12 000<");
   });
 });
 
@@ -87,8 +89,8 @@ describe("the reason column", () => {
 describe("the proof list", () => {
   test("a proof with a note prints the note; a noteless one the file name — names, not counts", () => {
     const html = render();
-    expect(html).toContain("port-invoice.pdf");
-    expect(html).toContain("customs-receipt.pdf");
+    expect(html).toContain("Proofs: facture-du-port.pdf");
+    expect(html).toContain("Proofs: quittance-de-douane.pdf");
     // And the "proof missing" honesty case: a line the person ticked as
     // justification-required, with money spent and nothing attached, says so.
     const missing = render({
@@ -97,7 +99,7 @@ describe("the proof list", () => {
         actual_ttc: 80000, variance: 80000, variance_reason: null, proofs: [], justification_required: true,
       }],
     });
-    expect(missing).toContain("proof missing");
+    expect(missing).toContain("Proof missing");
   });
 });
 
@@ -117,19 +119,16 @@ describe("dd/mm/yyyy on paper (§6.4)", () => {
 
 describe("prepared / settled (Q6)", () => {
   test("both sign-off slots print, with the dates the acts happened", () => {
-    const html = render({ prepared_at: "2026-07-30", settled_at: "2026-07-31" });
-    expect(html).toContain("Prepared by (Operations)");
-    expect(html).toContain("Settled by (Finance)");
-    expect(html).toContain("Jean Mballa");
-    expect(html).toContain("Alice Ngo");
-    expect(html).toContain("30/07/2026");
+    const html = render({ prepared_by_name: "Prénom Nom", settled_by_name: "Autre Nom", prepared_at: "2026-07-30", settled_at: "2026-07-31" });
+    expect(signers(html).slice(-2)).toEqual(["Prepared By (Operations)", "Settled By (Finance)"]);
+    expect(html).toContain("Prénom Nom, 30/07/2026");
+    expect(html).toContain("Autre Nom, 31/07/2026");
   });
 
-  test("an unsettled sheet prints a ruled line to fill, not blank space", () => {
+  test("an unsettled sheet keeps the box Finance will sign in, and names nobody there", () => {
     const html = render({ settled_by_name: null, settled_at: null, status: "SUBMITTED", status_words: { fr: "À solder", en: "To settle" } });
-    // signerBlock renders every named slot even unfilled — the same ruled
-    // line the delivery-note manifest leaves for a hand.
-    expect(html).toContain("Settled by (Finance)");
+    expect(signers(html).slice(-1)).toEqual(["Settled By (Finance)"]);
+    expect(boxes(html).some((b) => b.label === "Settled On")).toBe(false);
   });
 });
 
@@ -140,11 +139,9 @@ describe("one language per document", () => {
     const fr = render({}, "fr");
     expect(fr).toContain("Rapprochement du dossier");
     expect(fr).toContain("Décaissé");
-    expect(fr).not.toContain(">Disbursed<");
-    // The grade sentences are COMPUTED in the document's language... by the
-    // caller (statementData) — the sample is English-neutral here, but the
-    // template must not add its own English over it.
-    expect(fr).toContain("Préparé par (Opérations)");
-    expect(fr).toContain("Soldé par (Finance)");
+    // The three questions come in both languages: the page prints its own.
+    expect(fr).toContain("Le budget a-t-il été tenu ?");
+    expect(fr).not.toMatch(/Disbursed|execute to plan|handed back|Proofs/);
+    expect(signers(fr).slice(-2)).toEqual(["Préparé par (Opérations)", "Soldé par (Finance)"]);
   });
 });

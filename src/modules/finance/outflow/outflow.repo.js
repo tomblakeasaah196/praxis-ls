@@ -10,6 +10,9 @@
  *
  * An entry undone by a validated reversal is not an outflow, nor is the
  * reversal (the statement's outflow lines follow the same rule).
+ *
+ * Every amount is in francs, as the statement's are: a payment in another
+ * currency for what it was worth the day it left (E2E-95).
  */
 "use strict";
 
@@ -31,14 +34,16 @@ function period(params, { from = null, to = null, entityId = null }) {
 /**
  * Direct payments: every instalment of a request that did not go out as a
  * cash advance (no régie advance on the payment row), with what the report
- * shows of its request. `decimals` is what disbursing split it with
- * (shared/finance/currency-decimals decimalsSettling).
+ * shows of its request. `amount` and `paid_before` are in the request's
+ * currency, which disbursing split with `decimals` (shared/finance/
+ * currency-decimals decimalsSettling); `worth` is its francs.
  */
 async function directPayments(client, q = {}) {
   const params = [];
   const where = period(params, q);
   const { rows } = await client.query(
-    `SELECT p.cash_request_payment_id, p.amount::numeric AS amount, je.entry_date AS paid_on, p.entry_id,
+    `SELECT p.cash_request_payment_id, p.amount::numeric AS amount, COALESCE(p.amount_xaf, p.amount)::numeric AS worth,
+            je.entry_date AS paid_on, p.entry_id,
             je.entity_id, p.treasury_account_id, ta.label AS treasury_account_label,
             c.cash_request_id, c.doc_number, c.source_kind, c.source_id, c.origin, c.beneficiary,
             CASE WHEN c.amount = ROUND(c.amount, cur.decimals) THEN cur.decimals ELSE 2 END::int AS decimals,
@@ -97,7 +102,7 @@ async function advanceLegs(client, q = {}) {
   const params = [];
   const where = period(params, q);
   const { rows } = await client.query(
-    `SELECT jl.line_id, jl.account_code, jl.debit::numeric AS debit, jl.dossier_id, jl.dictionary_item_id,
+    `SELECT jl.line_id, jl.account_code, jl.debit_base::numeric AS debit, jl.dossier_id, jl.dictionary_item_id,
             jl.is_disbursement, di.direction, di.disbursement_vat_transparent,
             rr.kind AS retirement_kind, je.entry_date AS retired_on, rr.memo, rr.regie_advance_id,
             je.entry_id, je.entity_id,
@@ -133,14 +138,14 @@ async function unmatchedOutflows(client, q = {}) {
   const { rows } = await client.query(
     `WITH ce AS (
        SELECT je.entry_id, je.source_doc_ref,
-              SUM(CASE WHEN jl.account_code LIKE '5%' THEN jl.debit - jl.credit ELSE 0 END) AS cash_net,
+              SUM(CASE WHEN jl.account_code LIKE '5%' THEN jl.debit_base - jl.credit_base ELSE 0 END) AS cash_net,
               BOOL_OR(jl.account_code LIKE '2%') AS has2,
               BOOL_OR(jl.account_code LIKE '1%') AS has1,
               BOOL_OR(jl.account_code LIKE '4211%' AND jl.debit > 0) AS aged
          FROM journal_entry je JOIN journal_line jl ON jl.entry_id = je.entry_id
         WHERE ${where}
         GROUP BY je.entry_id, je.source_doc_ref
-       HAVING SUM(CASE WHEN jl.account_code LIKE '5%' THEN jl.debit - jl.credit ELSE 0 END) < 0)
+       HAVING SUM(CASE WHEN jl.account_code LIKE '5%' THEN jl.debit_base - jl.credit_base ELSE 0 END) < 0)
      SELECT CASE WHEN has2 THEN 'investing' WHEN has1 THEN 'financing' ELSE 'operating' END AS section,
             CASE
               WHEN aged AND split_part(COALESCE(source_doc_ref, ''), ':', 1) = 'regie_advance' THEN 'AGED_ADVANCE'
@@ -158,10 +163,11 @@ async function unmatchedOutflows(client, q = {}) {
   return rows.map((r) => ({ ...r, amount: Number(r.amount) }));
 }
 
-/** Approved requests not yet paid in full: what "Disburse" opens. */
+/** Approved requests not yet paid in full: what "Disburse" opens, in francs at the rate each was approved at. */
 async function waitingToBePaid(client) {
   const { rows: [r] } = await client.query(
-    `SELECT COUNT(*)::int AS count, COALESCE(SUM(amount - COALESCE(disbursed_amount, 0)), 0)::numeric AS amount
+    `SELECT COUNT(*)::int AS count,
+            COALESCE(SUM((amount - COALESCE(disbursed_amount, 0)) * CASE WHEN currency = 'XAF' THEN 1 ELSE exchange_rate_to_xaf END), 0)::numeric AS amount
        FROM cash_request WHERE status IN ('APPROVED', 'PARTIALLY_DISBURSED')`,
   );
   return { count: r.count, amount: Number(r.amount) };

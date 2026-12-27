@@ -190,13 +190,13 @@ describe("the printed wet-signature mark, as the box model resolves it", () => {
     // §8.3: the reconciliation mark is bottom-LEFT and the verification QR
     // stays bottom-right, "so a reader is never in doubt which one to scan,
     // and neither is a decoder".
-    const foot = kit.footer(
-      { legal_name: "Praxis Test SARL" },
+    const foot = kit.standardFoot(
+      { niu: "M012" },
       { ...kit.defaults(), wet_print: { code: "0123456789ABCDEFGH", svg: "<svg/>" }, show: { qr: true } },
       { code: "ABCD1234EFGH", url: "https://t.example.cm/v/ABCD1234EFGH", qrSvg: "<svg/>" },
     );
     expect(foot.indexOf("wet-code")).toBeGreaterThan(-1);
-    expect(foot.indexOf("foot-vfy")).toBeGreaterThan(-1);
-    expect(foot.indexOf("wet-code")).toBeLessThan(foot.indexOf("foot-vfy"));
+    expect(foot.indexOf('class="vfy"')).toBeGreaterThan(-1);
+    expect(foot.indexOf("wet-code")).toBeLessThan(foot.indexOf('class="vfy"'));
   });
 });

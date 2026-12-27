@@ -6,6 +6,9 @@
 const { clientHeadingJoin, CLIENT_HEADING_COLUMNS } = require("../../master/financial_dictionary/client-heading.sql");
 const { insertOne, getById, page, TOTAL_COL, splitTotal, updateOne } = require("../../../shared/db/query-helpers");
 const { POSTED_SQL, owedSql, creditedSql, invoiceDateSql } = require("../../../shared/finance/invoice-owed.sql");
+const { saleVatJoin, SALE_VAT_COLUMNS } = require("../../../shared/finance/sales-vat");
+const { netAmountSql } = require("../../../shared/finance/cost-entry-sql");
+const { lineAmountSql } = require("../../../shared/finance/line-money.sql");
 
 const insertInvoice = (client, data) => insertOne(client, "invoice", data);
 const getInvoice = (client, id) => getById(client, "invoice", "invoice_id", id);
@@ -30,11 +33,13 @@ const LINE_SELECT =
   "dr.name_fr AS container_type_fr, dr.extra AS container_type_extra, " +
   // The charge's names in both languages: a screen shows the reader's.
   "di.label_en AS item_label_en, di.label_fr AS item_label_fr, " +
+  // The VAT its charge is sold at: what a line starts with, and at 0 % there no reason is owed (15855).
+  SALE_VAT_COLUMNS + ", " +
   // 14130: the catalogue's family beside the line's own override.
   CLIENT_HEADING_COLUMNS + " " +
   "FROM invoice_line il LEFT JOIN dictionary_ref dr ON dr.ref_id = il.container_type_ref_id " +
   "LEFT JOIN dictionary_item di ON di.dictionary_item_id = il.dictionary_item_id " +
-  clientHeadingJoin("di") + " ";
+  saleVatJoin("di") + " " + clientHeadingJoin("di") + " ";
 async function listLines(client, invoiceId) {
   const { rows } = await client.query(LINE_SELECT + "WHERE il.invoice_id = $1 ORDER BY il.line_no", [invoiceId]);
   return rows;
@@ -119,8 +124,8 @@ async function needsOperationsFile(client, codes) {
  * The days this client has to pay: those of the quotation they accepted for the
  * file, else those on their own record. Null when neither says.
  */
-async function paymentDays(client, { clientId, dossierId }) {
-  const quotation = await acceptedQuotationFor(client, dossierId);
+async function paymentDays(client, { clientId, dossierId, quotationId = null }) {
+  const quotation = await acceptedQuotationFor(client, { dossierId, quotationId });
   if (quotation && quotation.payment_terms_days !== null && quotation.payment_terms_days !== undefined) return Number(quotation.payment_terms_days);
   const { rows } = await client.query("SELECT payment_terms_days FROM client_master WHERE client_id = $1", [clientId || null]);
   const days = rows[0] ? rows[0].payment_terms_days : null;
@@ -153,39 +158,77 @@ async function addAdvanceApplied(client, advanceId, amount) {
 }
 
 /**
- * §2.7 — the priced document behind an invoice: the dossier's accepted
- * quotation, with its lines.
+ * §2.7 — the priced document behind an invoice: the quotation it was made
+ * from, else its operations file's accepted one.
  *
  * ACCEPTED **or** CONVERTED: `accept({convert:true})` moves a quotation
  * straight on to CONVERTED (quotation.service.js), so restricting this to
  * ACCEPTED would make the guard blind on exactly the path that is supposed to
  * be the correct one. Most recent wins — a re-quote supersedes.
  */
-async function acceptedQuotationFor(client, dossierId) {
-  if (!dossierId) return null;
+async function acceptedQuotationFor(client, { dossierId = null, quotationId = null }) {
+  if (!dossierId && !quotationId) return null;
   const { rows } = await client.query(
-    `SELECT quotation_id, doc_number, status, currency, total_ht, total_ttc, payment_terms_days
+    `SELECT quotation_id, doc_number, status, currency, fx_rate, total_ht, total_ttc, payment_terms_days
        FROM quotation
-      WHERE dossier_id = $1 AND status IN ('ACCEPTED','CONVERTED')
-      ORDER BY updated_at DESC, created_at DESC
+      WHERE (quotation_id = $2 OR dossier_id = $1) AND status IN ('ACCEPTED','CONVERTED')
+      ORDER BY (quotation_id = $2) DESC NULLS LAST, updated_at DESC, created_at DESC
       LIMIT 1`,
-    [dossierId],
+    [dossierId, quotationId],
   );
   return rows[0] || null;
 }
 
+/** The operations file a quotation is on, if any. */
+async function quotationFile(client, quotationId) {
+  const { rows } = await client.query("SELECT dossier_id FROM quotation WHERE quotation_id = $1", [quotationId]);
+  return rows[0] ? rows[0].dossier_id : null;
+}
+
 async function quotationLinesFor(client, quotationId) {
   const { rows } = await client.query(
-    `SELECT dictionary_item_id, label, qty, unit_price, supplier_vat_amount, is_disbursement,
-            tax_code_id, container_type_ref_id
+    `SELECT dictionary_item_id, label, qty, unit_price, supplier_vat_amount, is_disbursement, line_ht,
+            tax_code_id, vat_reason, container_type_ref_id
        FROM quotation_line WHERE quotation_id = $1 ORDER BY line_no`,
     [quotationId],
   );
   return rows;
 }
 
+/**
+ * What the file paid for each charge the client pays back, in francs, its
+ * supplier's VAT included, and what the file's invoices already bill of it, one
+ * still in draft included and less what was credited since. `vat` and
+ * `billed_vat` are the supplier's VAT in each, as far as a supplier bill says.
+ *
+ * `itemIds` names the charges asked about; without it, every charge paid for
+ * the client that the file has a cost for. `invoiceId` is the invoice being
+ * written: what it bills is not "already".
+ */
+async function realCosts(client, { dossierId, itemIds = null, invoiceId = null }) {
+  const billed = (amount) =>
+    `COALESCE((SELECT SUM(CASE WHEN i.type = 'CREDIT_NOTE' THEN -${amount} ELSE ${amount} END)
+                 FROM invoice_line il JOIN invoice i ON i.invoice_id = il.invoice_id
+                WHERE i.dossier_id = $1 AND il.dictionary_item_id = charge.id AND i.invoice_id IS DISTINCT FROM $3
+                  AND ((i.type = 'FINAL' AND i.status NOT IN ('CANCELLED', 'REVERSED')) OR (i.type = 'CREDIT_NOTE' AND i.status IN ${POSTED_SQL}))), 0)`;
+  const { rows } = await client.query(
+    `SELECT charge.id AS dictionary_item_id,
+            COALESCE((SELECT ${netAmountSql("ce")} FROM cost_entry ce WHERE ce.dossier_id = $1 AND ce.dictionary_item_id = charge.id), 0) AS recorded,
+            COALESCE((SELECT SUM(ROUND(sl.vat_amount * si.fx_rate, (SELECT decimals FROM currency WHERE code = 'XAF')))
+                        FROM supplier_invoice_line sl JOIN supplier_invoice si ON si.supplier_invoice_id = sl.supplier_invoice_id
+                       WHERE si.dossier_id = $1 AND sl.dictionary_item_id = charge.id AND si.status IN ('POSTED_LOCKED', 'PAID')), 0) AS vat,
+            ${billed(lineAmountSql("il"))} AS billed, ${billed("COALESCE(il.supplier_vat_amount, 0)")} AS billed_vat
+       FROM (SELECT unnest($2::uuid[]) AS id
+             UNION
+             SELECT di.dictionary_item_id FROM cost_entry ce JOIN dictionary_item di ON di.dictionary_item_id = ce.dictionary_item_id
+              WHERE $2::uuid[] IS NULL AND ce.dossier_id = $1 AND di.is_disbursement) charge`,
+    [dossierId, itemIds, invoiceId],
+  );
+  return rows;
+}
+
 module.exports = {
-  insertInvoice, getInvoice, updateInvoice, deleteLines, insertLine, listLines,
+  insertInvoice, getInvoice, updateInvoice, deleteLines, insertLine, listLines, realCosts,
   listInvoices, openAdvances, addAdvanceApplied, needsOperationsFile, paymentDays,
-  acceptedQuotationFor, quotationLinesFor, clientTaxNumber,
+  acceptedQuotationFor, quotationFile, quotationLinesFor, clientTaxNumber,
 };

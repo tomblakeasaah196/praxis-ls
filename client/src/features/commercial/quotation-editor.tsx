@@ -51,9 +51,11 @@ import { useFormDraft } from "@/lib/form-draft";
 import { useFamilyRegistry } from "@/lib/client-families-state";
 import { useDecimalsOf } from "@/lib/use-base-currency";
 import { useLeaveGuard } from "@/lib/use-leave-guard";
+import { useRevealInvalid } from "@/lib/use-reveal-invalid";
 import { chargeRefusal } from "@/lib/charge-refusal";
 import { errMsg } from "@/lib/use-resource";
 import { useSalesTaxCodes } from "@/lib/use-sales-tax-codes";
+import { asksVatReason } from "@/lib/vat";
 import {
   convertQuotation,
   downloadQuotationPdf,
@@ -73,6 +75,7 @@ import {
 import { headingLabel, resolveHeading } from "@/lib/client-headings";
 import { requestHref } from "@/features/sales/old-links";
 import { ImportCostingDialog } from "./quotation-lines";
+import { QuotationRate } from "./quotation-rate";
 import { cleanLines, linesAtCost, partyName, toQLine, useCopy } from "./quotation-model";
 import { DeclineDialog, QuotationPreview, SendDialog, ViewsDialog } from "./quotation-dialogs";
 import { MarginView, Totals, Worksheet } from "./quotation-worksheet";
@@ -127,6 +130,10 @@ function QuotationEditor({ id }: { id: string }) {
   const [dirty, setDirty] = React.useState(false);
   const [tab, setTab] = React.useState<Tab>("worksheet");
   const [dialog, setDialog] = React.useState<DialogKind>(null);
+  /** The families open in the worksheet, and whether the reasons for no VAT were asked for. */
+  const [open, setOpen] = React.useState<ReadonlySet<string>>(new Set());
+  const [reasonsAsked, setReasonsAsked] = React.useState(false);
+  const { formRef: worksheetRef, reveal } = useRevealInvalid<HTMLElement>();
   const [saving, setSaving] = React.useState<"idle" | "saving" | "saved" | "error">("idle");
   const [saveError, setSaveError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
@@ -246,6 +253,15 @@ function QuotationEditor({ id }: { id: string }) {
 
   async function onSubmitForApproval() {
     if (!q) return;
+    // A service without VAT says why (owner, 23/12/2026): the first that does not is shown, wherever it is.
+    const owed = lines.filter((l) => l.label.trim() && asksVatReason(l, tax.codes, q.sales_vat) && !lineMoney.vatReasonGiven(l.vat_reason));
+    if (owed.length > 0) {
+      setTab("worksheet");
+      setOpen((now) => new Set([...now, ...owed.map((l) => resolveHeading(l, registry).key)]));
+      setReasonsAsked(true);
+      reveal();
+      return;
+    }
     // Asked of the lines the server will hold: an empty one at the end is not a charge.
     const kept = cleanLines(lines);
     if (toSave && !(await save(bodyOf(sheet)))) return;
@@ -471,6 +487,11 @@ function QuotationEditor({ id }: { id: string }) {
           {tv("Reason given: {{reason}}", { reason: q.loss_reason })}
         </Callout>
       ) : null}
+      {status === "DRAFT" && q.approval_state && lines.some((l) => l.vat_reason) ? (
+        <Callout tone="warn" title={tr("Sold without VAT.")}>
+          {lines.map((l, i) => (l.vat_reason ? <p key={i}>{tv("{{line}}: {{reason}}", { line: l.label, reason: l.vat_reason })}</p> : null))}
+        </Callout>
+      ) : null}
       {status === "DRAFT" && q.approval_state === "REJECTED" ? (
         <Callout tone="warn" title={tr("Not approved.")}>
           {q.approval_note || tr("The approver gave no reason.")}
@@ -489,7 +510,7 @@ function QuotationEditor({ id }: { id: string }) {
   const worksheet = (
     <div className="space-y-4">
       {/* The prices first: the rest starts filled in, and a first quotation rarely changes it (QUO-06). */}
-      <section className="lux-card space-y-3 p-4" aria-labelledby="q-lines">
+      <section ref={worksheetRef} className="lux-card space-y-3 p-4" aria-labelledby="q-lines">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 id="q-lines" className="text-base font-semibold">{tr("Worksheet")}</h2>
           {editable ? (
@@ -515,8 +536,12 @@ function QuotationEditor({ id }: { id: string }) {
           taxCodes={tax.codes}
           taxCodesDegraded={tax.degraded}
           companyVat={q.sales_vat}
+          open={open}
+          onOpen={setOpen}
+          asked={reasonsAsked}
         />
         <Totals lines={lines} currency={ccy} taxCodes={tax.codes} ownCost={Number(q.own_cost_total) || 0} />
+        <QuotationRate quotation={q} />
       </section>
 
       <section className="lux-card space-y-3 p-4" aria-labelledby="q-details">

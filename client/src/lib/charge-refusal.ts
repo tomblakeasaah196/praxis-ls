@@ -35,6 +35,9 @@ export const pickCharge = ({ line_no: n, label }: { line_no?: number; label?: st
     ? tv("Pick the charge for “{{line}}”, or remove that line.", { line: label })
     : tv("Pick the charge for line {{n}}, or remove that line.", { n: n ?? "" });
 
+/** A service with no VAT that does not say why (`asksVatReason`). */
+export const sayWhyNoVat = ({ label = "" }: { label?: string }) => tv("Say why there is no VAT on “{{label}}”, in at least 10 characters.", { label });
+
 /** What to do about the charges nobody has priced: a costing goes for approval once each has a price. */
 export const typePrices = (charges: { name: string; box?: string | null }[]) =>
   tv("No price yet for {{charges}}. Type it, or 0 if it costs nothing, then submit again.", {
@@ -50,6 +53,7 @@ export const typePrices = (charges: { name: string; box?: string | null }[]) =>
 export function chargeRefusal(e: unknown): string {
   const at = e instanceof ApiError ? (e.fields as unknown as { lines?: Refused[] } | undefined)?.lines : null;
   if (Array.isArray(at) && at.length && (e as ApiError).code === "LINE_NEEDS_CHARGE") return at.map(pickCharge).join(" ");
+  if (Array.isArray(at) && at.length && (e as ApiError).code === "VAT_REASON_REQUIRED") return at.map(sayWhyNoVat).join(" ");
   if (Array.isArray(at) && at.length && (e as ApiError).code === "LINE_NEEDS_PRICE") {
     return typePrices(at.map((l) => ({ name: lineName(l), box: boxName(l) })));
   }

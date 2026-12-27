@@ -92,6 +92,34 @@ function neverBilled(item) {
   return item.is_billable === false;
 }
 
+/** The shortest reason that says something: the same length as every other written reason. */
+const VAT_REASON_MIN = 10;
+
+/**
+ * Whether a line has to say why it carries no VAT (owner, 23/12/2026: "own fees
+ * start at 19.25%, choosing 0% needs a written reason"): a service with a price,
+ * sold with no VAT code or at 0 %, by a company that charges VAT.
+ *
+ * Never a charge paid for the client, which carries none of ours; nor one the
+ * Financial Dictionary itself sells at 0 %, which is the accountant's word and
+ * not a choice made on this paper.
+ *
+ *   rate     the line's own VAT rate in percent, null when it names no code
+ *   ruled    the rate of the charge's own sale rule, null when it names none
+ *   charged  false for a company that charges no VAT at all
+ */
+function needsVatReason(l, { rate = null, ruled = null, charged = true } = {}) {
+  if (!charged || isPassedOn(l) || lineAmount(l, 2) === 0) return false;
+  if (!blank(rate) && num(rate) > 0) return false;
+  return blank(ruled) || num(ruled) !== 0;
+}
+
+/** Whether a reason was really given. */
+const vatReasonGiven = (text) => String(text ?? "").trim().length >= VAT_REASON_MIN;
+
+exports.VAT_REASON_MIN = VAT_REASON_MIN;
+exports.needsVatReason = needsVatReason;
+exports.vatReasonGiven = vatReasonGiven;
 exports.OWN_NATURES = OWN_NATURES;
 exports.supplierVatOf = supplierVatOf;
 exports.lineAmount = lineAmount;

@@ -55,6 +55,8 @@ const ageDue = z.object({
 /** Return unspent cash (TRX-42): how much, and the cash box it goes into. */
 const returnCash = z.object({
   amount: z.number().positive(),
+  // What was counted into the box, in its own currency, when that is not the advance's (E2E-95).
+  account_amount: z.number().positive().optional(),
   treasury_account_id: z.string().guid(),
   entry_date: DATE.optional(),
   memo: z.string().max(2000).optional(),
@@ -133,7 +135,7 @@ const mineClaim = z.discriminatedUnion("kind", [
     memo: z.string().max(2000).optional(),
   }).strict(),
 ]);
-const confirmClaim = z.object({ entry_date: DATE.optional() }).strict();
+const confirmClaim = z.object({ entry_date: DATE.optional(), account_amount: z.number().positive().optional() }).strict();
 const returnClaim = z.object({ reason: z.string().trim().min(1).max(2000) }).strict();
 
 const schemas = {

@@ -188,7 +188,7 @@ describe("the seal and the foot agree, because they share one renderer", () => {
       forParty: "SMART LOGISTICS SARL", signerName: "Jean Mbarga", signedAt: "2026-08-20 14:35 WAT",
       method: "Verified by email code", code: ctx.code, qrSvg: ctx.qrSvg,
     }, { language: "en" });
-    const foot = kit.footer({ legal_name: "Smart Logistics SARL" }, { show: { qr: true }, language: "en" }, ctx);
+    const foot = kit.standardFoot({ niu: "M012" }, { show: { qr: true }, language: "en" }, ctx);
 
     expect(seal).toContain("A4B7-K92M-XQ1P");
     expect(foot).toContain("A4B7-K92M-XQ1P");

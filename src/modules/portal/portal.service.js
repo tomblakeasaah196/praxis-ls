@@ -17,6 +17,9 @@ const events = require("./portal.events");
 const { isGrantUsable, INVITE_DEFAULTS_KEY, normalizeInviteDefaults, resolveClientAdmin } = require("./portal.rules");
 const vault = require("../vault/document_vault/document_vault.service");
 const pdf = require("../../services/pdf.service");
+const kit = require("../../services/documents/templates/kit");
+const { zoneWords } = require("../../shared/date/zone-words");
+const conversationCopy = require("../../services/documents/templates/conversation-copy");
 const quoteRequest = require("../sales/quote_request/quote_request.service");
 const { serviceScope, lineMoney } = require("@praxis/shared");
 const receivables = require("../finance/smart_receivables/smart_receivables.service");
@@ -208,12 +211,11 @@ const staffMessages = (client, { clientId, dossierId }) =>
   repo.clientMessages(client, clientId, { dossierId });
 
 /**
- * The certified PDF of a thread (PRD §11.1). Renders the conversation, stores
- * it in the vault (content hash + QR verification token), and streams the
- * bytes back — the chat export is a document like any other, and the hash
- * proves it has not been edited since.
+ * The client's copy of its conversation (PRD §11.1), on the company's
+ * letterhead and in the reader's language. It is kept in the vault like any
+ * other document, and the bytes are streamed back.
  */
-async function exportClientChat(client, { clientId }) {
+async function exportClientChat(client, { clientId, language = null }) {
   if (!clientId) throw new AppError("CLIENT_REQUIRED", "client_id required", 422);
   const messages = await repo.clientMessages(client, clientId, { limit: 500 });
   // Since 14170 a message can be a photo, a voice note or a pin with no words;
@@ -226,37 +228,46 @@ async function exportClientChat(client, { clientId }) {
     : { rows: [] };
   const filesOf = new Map();
   for (const f of files) filesOf.set(f.message_id, [...(filesOf.get(f.message_id) || []), f]);
-  const rows = messages.map((m) => ({
-    direction: m.direction,
-    author: m.direction === "STAFF" ? (m.author_name || "Account team") : (m.author_email || "Client"),
-    about: m.dossier_ref || null,
-    body: [
-      ...(filesOf.get(m.message_id) || []).map(attachmentLine),
-      m.location_lat !== null && m.location_lat !== undefined
-        ? `[Location: ${m.location_label ? `${m.location_label}, ` : ""}${Number(m.location_lat).toFixed(5)}, ${Number(m.location_lng).toFixed(5)}]`
-        : null,
-      m.body || null,
-    ].filter(Boolean).join("\n"),
-    at: m.created_at,
-  }));
-  const { rows: [who] } = await client.query("SELECT timezone FROM client_master WHERE client_id = $1", [clientId]);
-  const html = chatHtml(rows, (who && who.timezone) || null);
+  const { rows: [who] } = await client.query("SELECT name, timezone FROM client_master WHERE client_id = $1", [clientId]);
+  const { cfg, entity } = await require("../documents/template/template.service").resolveCfg(client, "COMMS_CERTIFIED_EXPORT", null, null, { language });
+  cfg.watermark = kit.watermarkFor(client, "");
+  const zone = (who && who.timezone) || cfg.time_zone;
+  const fr = cfg.language === "fr";
+  const html = conversationCopy.build({
+    client: who && who.name,
+    zone: zoneWords(zone, cfg.language),
+    taken: fr ? `Copie prise dans l'espace client le ${stamp(new Date(), zone)}` : `Taken from the client portal on ${stamp(new Date(), zone)}`,
+    none: fr ? "Aucun message." : "No messages.",
+    messages: messages.map((m) => ({
+      when: stamp(m.created_at, zone),
+      author: m.direction === "STAFF" ? (m.author_name || (fr ? "Notre équipe" : "Our team")) : (m.author_email || "Client"),
+      about: m.dossier_ref || null,
+      text: [
+        ...(filesOf.get(m.message_id) || []).map((f) => attachmentLine(f, fr)),
+        m.location_lat !== null && m.location_lat !== undefined
+          ? `[${fr ? "Position : " : "Location: "}${m.location_label ? `${m.location_label}, ` : ""}${Number(m.location_lat).toFixed(5)}, ${Number(m.location_lng).toFixed(5)}]`
+          : null,
+        m.body || null,
+      ].filter(Boolean).join("\n"),
+    })),
+  }, cfg, entity);
   const entityRef = `client_chat:${clientId}:${Date.now()}`;
   const key = `documents/client-chat/${clientId}-${Date.now()}.pdf`;
   // docType null: no registry type fits a chat export, and capture allows a
   // null type for exactly this case (placeholder/uncategorised captures).
   const out = await pdf.renderAndStore(client, { html, key, entityRef, docType: null });
   const { buffer } = await vault.fetchBytes(client, out.doc_id);
-  return { buffer, verify: out.verify, doc_id: out.doc_id, count: rows.length };
+  return { buffer, doc_id: out.doc_id, count: messages.length };
 }
 
 /** "[Photo: seal.jpg]", "[Voice note, 0:14]", "[File: delivery-order.pdf]". */
-function attachmentLine(f) {
+function attachmentLine(f, fr) {
   if (f.kind === "VOICE") {
     const secs = Math.round((f.duration_ms || 0) / 1000);
-    return `[Voice note${secs ? `, ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}` : ""}]`;
+    return `[${fr ? "Note vocale" : "Voice note"}${secs ? `, ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}` : ""}]`;
   }
-  return `[${f.kind === "IMAGE" ? "Photo" : "File"}${f.file_name ? `: ${f.file_name}` : ""}]`;
+  const kind = f.kind === "IMAGE" ? "Photo" : fr ? "Fichier" : "File";
+  return `[${kind}${f.file_name ? `${fr ? " : " : ": "}${f.file_name}` : ""}]`;
 }
 
 /**
@@ -274,20 +285,6 @@ function stamp(at, tz) {
     // An unknown zone name on the client record: UTC, and say so.
     return `${new Intl.DateTimeFormat("en-GB", { ...opts, timeZone: "UTC" }).format(d).replace(",", "")} UTC`;
   }
-}
-
-function chatHtml(rows, tz = null) {
-  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const items = rows.map((m) =>
-    `<div style="margin:0 0 12px;padding:10px 14px;border-radius:10px;background:${m.direction === "STAFF" ? "#eef2f7" : "#fdf1e3"};border:1px solid #e3e9f2">
-       <div style="font-size:11px;color:#64748b;margin-bottom:4px">${esc(m.author)}${m.about ? ` · ${esc(m.about)}` : ""} · ${esc(stamp(m.at, tz))}</div>
-       <div style="font-size:13px;color:#0b2030;white-space:pre-wrap">${esc(m.body)}</div>
-     </div>`).join("\n");
-  return `<!doctype html><html><head><meta charset="utf-8"><style>@page{size:A4;margin:18mm}body{font-family:Roboto,'Noto Sans',sans-serif;color:#0b2030}h1{font-size:16px;margin:0 0 4px}p.lead{font-size:12px;color:#64748b;margin:0 0 20px}</style></head><body>
-    <h1>Client portal — conversation</h1>
-    <p class="lead">Exported from the client portal. Verified by content hash.</p>
-    ${items || "<p>No messages.</p>"}
-  </body></html>`;
 }
 
 // ── Self-service quoting (PRD §11.1) ─────────────────────────────────────────
@@ -365,6 +362,7 @@ async function clientInvoice(client, { clientId, invoiceId, lang = "fr" }) {
   if (!out) throw new AppError("NOT_FOUND", "No such invoice for this client", 404);
   const { groupLines } = require("../../services/documents/templates/client-headings");
   const { withVat } = require("../../services/documents/templates/vat-amounts");
+  const { partsOf, rowsReaching } = require("../../services/documents/templates/printed-amounts");
   const { madeOf } = require("../../services/documents/templates/client-totals");
   const { decimalsOf } = require("../../services/documents/templates/kit");
   const language = lang === "en" ? "en" : "fr";
@@ -383,9 +381,10 @@ async function clientInvoice(client, { clientId, invoiceId, lang = "fr" }) {
   }));
   const i = out.invoice;
   const decimals = decimalsOf(i.currency);
+  const p = partsOf(lines, { services: i.service_ht, passedOn: i.disbursement_total, vat: i.vat_total, total: i.total_ttc }, decimals);
   const made = madeOf({
-    lines: withVat(lines, { total: i.vat_total, decimals }) || lines,
-    services: i.service_ht, passedOn: i.disbursement_total, vatTotal: i.vat_total, decimals,
+    lines: withVat(lines, { total: p.vat, decimals }) || lines,
+    services: p.services, passedOn: p.passedOn, vatTotal: p.vat, decimals,
   });
   return {
     invoice: {
@@ -394,7 +393,7 @@ async function clientInvoice(client, { clientId, invoiceId, lang = "fr" }) {
       service_ht: Number(i.service_ht), disbursement_total: Number(i.disbursement_total),
       vat_total: Number(i.vat_total), total_ttc: Number(i.total_ttc),
     },
-    lines: groupLines(lines, language, out.registry).map((g) => ({
+    lines: rowsReaching(groupLines(lines, language, out.registry), p.ht, decimals).map((g) => ({
       label: g.label, amount: g.amount, tax: g.tax, is_disbursement: g.is_disbursement,
     })),
     made_of: made.map((r) => ({ label: r.label[language], amount: r.amount })),

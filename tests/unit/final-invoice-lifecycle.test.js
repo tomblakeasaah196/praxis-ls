@@ -29,6 +29,7 @@ jest.mock("../../src/services/documents/numbering.service", () => ({
   allocate: jest
     .fn()
     .mockResolvedValue({ number: "SMLS-INV-2026-0001", seq: 1, year: 2026 }),
+  companyToday: jest.fn().mockResolvedValue("2026-12-15"),
 }));
 jest.mock("../../src/services/documents/document.service", () => ({
   capture: jest.fn().mockResolvedValue({ doc_id: "d1" }),
@@ -128,7 +129,7 @@ function fakeClient(initial, { advances = [], days = null } = {}) {
       if (/^SELECT payment_terms_days FROM client_master/.test(s)) return { rows: [{ payment_terms_days: days }] };
       // The client's tax number: on record (E2E-84 has its own suite).
       if (/^SELECT cm\.client_id, .* AS niu, .* FROM client_master cm JOIN corporate_entity/.test(s)) return { rows: [{ client_id: params[0], niu: "M012345678901X" }] };
-      if (/^SELECT .* FROM quotation WHERE dossier_id/.test(s)) return { rows: [] };
+      if (/^SELECT .* FROM quotation WHERE \(quotation_id = \$2 OR dossier_id = \$1\)/.test(s)) return { rows: [] };
       // Which of the charges are retired: none (shared/finance/retired-charges).
       if (/^SELECT .* FROM dictionary_item di WHERE di.dictionary_item_id = ANY.* AND NOT di.is_active/.test(s)) return { rows: [] };
       // The charges the lines name, as the Financial Dictionary has them.
@@ -147,6 +148,12 @@ function fakeClient(initial, { advances = [], days = null } = {}) {
        * than caught by the catch-all, as the note below asks.
        */
       if (/^SELECT value FROM setting/.test(s)) return { rows: [] };
+      // The VAT of each line (shared/finance/line-vat): the company's standard
+      // rate, no charge with a rule of its own, no line naming a code. Which
+      // one a line keeps is proven in tests/integration/quotation-rate-and-vat.
+      if (/^WITH day AS .* FROM entity_tax_registration/.test(s))
+        return { rows: [{ registrations: 0, registered: 0, regime: null, tax_code_id: "vat", code: "TVA_STD", rate_percent: "19.2500" }] };
+      if (/^SELECT di\.dictionary_item_id, svat\./.test(s) || /FROM tax_code t LEFT JOIN LATERAL/.test(s)) return { rows: [] };
       // An invoice is in francs, which have no cents (E2E-83).
       if (/^SELECT decimals FROM currency WHERE code = \$1$/.test(s)) return { rows: [{ decimals: 0 }] };
 

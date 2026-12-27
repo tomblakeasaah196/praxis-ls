@@ -36,6 +36,7 @@ const d = hasDb ? describe : describe.skip;
 
 const MIGRATIONS = path.resolve(__dirname, "..", "..", "migrations", "tenant");
 const { restoreRetiredSalesShapes } = require("./helpers/retired-sales-shapes");
+const { noBrowser } = require("./helpers/no-browser");
 const sqlOf = (name) => fs.readFileSync(path.join(MIGRATIONS, name), "utf8");
 const uid = () => crypto.randomUUID();
 const tag = () => crypto.randomBytes(3).toString("hex");
@@ -68,7 +69,7 @@ d("Sales lean revamp PR 4: quotations absorb proposals (real Postgres)", () => {
     }
     // No SMTP and no Chrome in CI: the mail is accepted, the PDF is bytes.
     jest.spyOn(require("../../src/services/email.service"), "send").mockResolvedValue({ messageId: "<test@praxis>" });
-    jest.spyOn(require("../../src/services/pdf.service"), "renderHtml").mockResolvedValue(Buffer.from("%PDF-1.4 test"));
+    noBrowser();
     // The tenant offers no digital card: the link's confirmed accept.
     jest.spyOn(require("../../src/services/signatures/presets"), "resolveMenu").mockResolvedValue({ cards: [] });
   });

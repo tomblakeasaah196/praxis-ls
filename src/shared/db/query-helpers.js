@@ -267,8 +267,22 @@ async function listComplete(client, sql, params = [], opts = {}) {
   return { rows };
 }
 
+/**
+ * Add a line to a document, after the ones it has. `line_no` keeps the order the
+ * lines were entered in, which a random key does not (15860). Read them back
+ * `ORDER BY line_no NULLS FIRST, <key>`: a line from before has none, and keeps
+ * the place it was shown in, ahead of any added since.
+ *
+ * @param {string} parent  the column that says which document it belongs to
+ */
+async function appendLine(client, table, parent, data) {
+  const { rows } = await client.query(
+    `SELECT COALESCE(MAX(line_no), 0) + 1 AS line_no FROM ${table} WHERE ${ident(parent)} = $1`, [data[parent]]);
+  return insertOne(client, table, { ...data, line_no: rows[0] ? rows[0].line_no : 1 });
+}
+
 module.exports = {
   jsonbFields,
-  insertOne, updateOne, getById, page, TOTAL_COL, splitTotal, listComplete,
+  insertOne, appendLine, updateOne, getById, page, TOTAL_COL, splitTotal, listComplete,
   ident, assertWritable, IDENT_RE,
 };

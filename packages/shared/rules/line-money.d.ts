@@ -9,6 +9,12 @@ export type MoneyLine = {
   /** The amount the line was saved with; a line being edited has none. */
   line_ht?: unknown;
 };
+/** The shortest reason a line without VAT may give. */
+export declare const VAT_REASON_MIN: number;
+/** True for a service sold without VAT, or at 0 %, that neither its own sale rule nor the company explains. */
+export declare function needsVatReason(l: MoneyLine, vat?: { rate?: unknown; ruled?: unknown; charged?: boolean }): boolean;
+/** True when a reason was really written: at least VAT_REASON_MIN characters. */
+export declare function vatReasonGiven(text: unknown): boolean;
 /** The catalogue's natures that are never billed: EXPENSE and ASSET. */
 export declare const OWN_NATURES: readonly string[];
 /** The supplier's VAT a passed-on charge carries; 0 on a service. `decimals` is the document's currency's. */

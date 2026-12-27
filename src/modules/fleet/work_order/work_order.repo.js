@@ -4,7 +4,7 @@
  */
 "use strict";
 const { makeRepo } = require("../../../shared/crud/resource");
-const { insertOne, page } = require("../../../shared/db/query-helpers");
+const { appendLine, page } = require("../../../shared/db/query-helpers");
 
 const base = makeRepo({ table: "work_order", pk: "work_order_id", activeColumn: null, searchColumn: null, orderBy: "created_at DESC",
   // API F-29: explicit allow-list; anything else is refused, not interpolated.
@@ -32,9 +32,9 @@ module.exports = {
     );
     return rows;
   },
-  addPart: (client, part) => insertOne(client, "work_order_part", part),
+  addPart: (client, part) => appendLine(client, "work_order_part", "work_order_id", part),
   async listParts(client, workOrderId) {
-    const { rows } = await client.query("SELECT * FROM work_order_part WHERE work_order_id = $1", [workOrderId]);
+    const { rows } = await client.query("SELECT * FROM work_order_part WHERE work_order_id = $1 ORDER BY line_no NULLS FIRST, work_order_part_id", [workOrderId]);
     return rows;
   },
 };

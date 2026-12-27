@@ -168,6 +168,23 @@ describe("whose cash paid for what", () => {
   });
 });
 
+describe("a request paid in instalments", () => {
+  const over = (opens, spent, back) => rules.overInstalments({
+    advances: opens.map((open, i) => ({ id: i + 1, open })), spent: new Map(Object.entries(spent)), back,
+  }).map((p) => [p.advance.id, p.receipt, p.returned, p.left]);
+
+  test("closes the oldest first: what was spent, then what came back, and the rest stays open", () => {
+    expect(over([20000, 10000], { a: 12000, b: 10000 }, 3000)).toEqual([[1, 20000, 0, 0], [2, 2000, 3000, 5000]]);
+    expect(over([20000, 10000], { a: 22000 }, 8000)).toEqual([[1, 20000, 0, 0], [2, 2000, 8000, 0]]);
+    expect(over([90.9], { a: 50.55 }, 0)).toEqual([[1, 50.55, 0, 40.35]]);
+  });
+
+  test("asks nothing of an advance that is closed already, or that answered for more than it was", () => {
+    expect(over([0, 10000], { a: 4000 }, 0)).toEqual([[1, 0, 0, 0], [2, 4000, 0, 6000]]);
+    expect(over([-500, 10000], { a: 4000 }, 0)).toEqual([[1, 0, 0, 0], [2, 4000, 0, 6000]]);
+  });
+});
+
 describe("the day the money left", () => {
   test("is the day it was paid, until somebody gives another", () => {
     expect(rules.lineView(row()).spent_on).toBe("2026-09-10");

@@ -189,7 +189,7 @@ describe("the ledger entry", () => {
     const owed = payables([{ gross: slip.gross, net_pay: slip.net_pay, employee_name: "Awa", breakdown: { ...slip, post_tax_deductions: slip.post_tax_deductions.map((d) => ({ ...d, ref: `salary_advance:${d.kind}` })) } }]);
     expect(owed).toEqual([
       { key: "net", label: "Net pay", amount: slip.net_pay },
-      { key: "salary_advance:GARNISHMENT", label: "Court attachment, Awa", amount: 5000 },
+      { key: "salary_advance:GARNISHMENT", label: "Court attachment, Awa", amount: 5000, attachment_of: "Awa" },
     ]);
     expect(owed.reduce((n, l) => n + l.amount, 0)).toBe(by("422")[0].credit);
   });
