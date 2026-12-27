@@ -4,15 +4,51 @@
  */
 import { ApiError, api, apiUpload, session } from "@/lib/api";
 
-export type PurgeType = "dossier" | "costing" | "quotation" | "invoice" | "client" | "supplier" | "lead" | "person";
+/** Every kind of record a purge can remove (types.js on the server). Several of any kind go in one request. */
+export type RecordType =
+  | "quote_request" | "costing" | "quotation" | "invoice" | "contact_enquiry"
+  | "dossier" | "transit_order" | "delivery_note"
+  | "purchase_request" | "purchase_order" | "goods_received_note" | "supplier_invoice"
+  | "cash_request" | "regie_advance" | "treasury_transfer" | "reconciliation" | "cash_count"
+  | "hr_contract" | "salary_advance_request"
+  | "client" | "supplier" | "lead" | "client_application" | "client_document" | "supplier_document" | "entity_document"
+  // Records without a number.
+  | "extra_charge_simulation"
+  | "vacancy" | "job_applicant" | "talent_pool"
+  | "leave_request" | "attendance_day" | "appraisal_cycle" | "training" | "onboarding_checklist"
+  | "meeting" | "task" | "calendar_event"
+  | "vehicle" | "driver_license" | "fleet_dispatch" | "work_order" | "asset" | "office_expense"
+  | "library_document" | "comms_group";
+/** A person is removed alone, with a handover. */
+export type PurgeType = RecordType | "person";
 
-/** Test parties (PRG-07): ticked several at a time into one request. */
+/** How New Purge lists them (a server test compares it with GROUPS in types.js). */
+export const TYPE_GROUPS: { key: string; label: string; types: PurgeType[] }[] = [
+  { key: "sales", label: "Sales", types: ["quote_request", "costing", "quotation", "invoice", "contact_enquiry"] },
+  { key: "operations", label: "Operations", types: ["dossier", "transit_order", "delivery_note", "extra_charge_simulation"] },
+  { key: "buying", label: "Buying", types: ["purchase_request", "purchase_order", "goods_received_note", "supplier_invoice"] },
+  { key: "money", label: "Money", types: ["cash_request", "regie_advance", "treasury_transfer", "reconciliation", "cash_count"] },
+  { key: "people", label: "People", types: ["person", "hr_contract", "salary_advance_request"] },
+  { key: "recruitment", label: "Recruitment", types: ["vacancy", "job_applicant", "talent_pool"] },
+  { key: "time", label: "Time and Training", types: ["leave_request", "attendance_day", "appraisal_cycle", "training", "onboarding_checklist"] },
+  { key: "planner", label: "Meetings and Tasks", types: ["meeting", "task", "calendar_event"] },
+  { key: "fleet", label: "Fleet, Assets and Office", types: ["vehicle", "driver_license", "fleet_dispatch", "work_order", "asset", "office_expense"] },
+  { key: "library", label: "Library and Chat", types: ["library_document", "comms_group"] },
+  { key: "parties", label: "Clients and Suppliers", types: ["client", "supplier", "lead", "client_application", "client_document", "supplier_document", "entity_document"] },
+];
+
+/** Test parties (PRG-07). Their emails are deleted with them unless the admin says otherwise. */
 export type PartyType = "client" | "supplier" | "lead";
 export const PARTY_TYPES: PartyType[] = ["client", "supplier", "lead"];
 export const isParty = (t: PurgeType): t is PartyType => (PARTY_TYPES as PurgeType[]).includes(t);
 
-/** A party's emails: deleted with it (the default), or kept in the mailbox and unlinked. */
+/**
+ * The emails about what goes: deleted with it, or kept in the mailbox and
+ * unlinked. Clients, suppliers and leads start on delete; with any other record
+ * among them, on keep.
+ */
 export type MailChoice = "delete" | "unlink";
+export const defaultMail = (types: PurgeType[]): MailChoice => (types.length > 0 && types.every(isParty) ? "delete" : "unlink");
 export const MAIL_LABEL: Record<MailChoice, string> = {
   delete: "Delete Their Emails Too",
   unlink: "Keep the Emails, Unlink Them",
@@ -31,13 +67,14 @@ export type AttachedRow = { table: string; what: string; outcome: "goes" | "link
 export type Colleague = { user_id: string; full_name: string; email: string };
 
 /** One record of a request of several (PRG-07), with its own plan. */
-export type BatchItem = { key: string; type: PartyType | PurgeType; id: string; label: string; covered_by: string | null; plan: Plan };
+export type BatchItem = { key: string; type: PurgeType; id: string; label: string; covered_by: string | null; plan: Plan };
 export type MailCounts = { choice: MailChoice; threads: number; messages: number; attachments: number };
 
 export type Plan = {
   kind?: "person" | "batch";
   // Several records (PRG-07)
   items?: BatchItem[];
+  // The emails about what goes, for every kind but a person.
   mail?: MailCounts;
   party?: boolean;
   covered?: boolean;
@@ -48,11 +85,13 @@ export type Plan = {
   nodes: PlanNode[];
   unlink: { key: string; table: string; column: string; what?: string }[];
   journal: { entry_id: string; entry_no?: number | null; date?: string | null }[];
-  files?: { key: string; doc_id: string; name: string; pending: boolean }[];
+  files?: { key: string; doc_id: string; name: string; pending: boolean; version_of?: string }[];
   numbers: NumberOutcome[];
   counts: Record<string, number>;
   total: number;
   warnings: Issue[];
+  /** Said, and asked about by nobody: what stays of a chat, who was hired. */
+  notes?: Issue[];
   blockers: Issue[];
   hash: string;
   dry_run?: { ok: boolean; skipped?: boolean; message?: string; total?: number; items?: { key: string; ok: boolean; covered?: boolean; label?: string; message?: string }[] };
@@ -67,11 +106,11 @@ export type Plan = {
 };
 
 export type Handover = Partial<Record<"files" | "tasks" | "clients" | "approvals" | "mailbox" | "documents", string | null>>;
-export type PartyItem = { type: PartyType; id: string; exclude?: string[]; include?: string[] };
-/** One record (type and id), or several test parties at once (items and their mail choice). */
+export type RecordItem = { type: RecordType; id: string; exclude?: string[]; include?: string[] };
+/** One record (type and id), or several at once (items and one choice for their emails). */
 export type Selection =
-  | { type: PurgeType; id: string; exclude?: string[]; include?: string[]; handover?: Handover }
-  | { items: PartyItem[]; mail: MailChoice };
+  | { type: PurgeType; id: string; exclude?: string[]; include?: string[]; handover?: Handover; mail?: MailChoice }
+  | { items: RecordItem[]; mail: MailChoice };
 
 export type QuarantinedFile = { doc_id: string; name: string | null; quarantine_key: string | null; outcome: string };
 
@@ -218,8 +257,13 @@ export type ApprovalView = {
   journal_entries: number;
   numbers: { number: string; outcome: "freed" | "gap" }[];
   warnings: string[];
-  // Several records (PRG-07): one line each, and what happens to their emails.
+  // Money an approved bank reconciliation or cash count had counted.
+  counted?: string[];
+  // What the preview adds without asking anything.
+  notes?: string[];
+  // Several records (PRG-07): one line each.
   items?: string[];
+  // What happens to the emails.
   mail?: MailCounts & { sentence: string };
 };
 
@@ -269,15 +313,59 @@ export const STATUS_TONE: Record<PurgeStatus, "ok" | "warn" | "bad" | "info" | "
   failed: "bad",
 };
 export const TYPE_LABEL: Record<PurgeType, string> = {
-  dossier: "Operation File",
+  quote_request: "Quote Request",
   costing: "Costing",
   quotation: "Quotation",
   invoice: "Invoice",
+  contact_enquiry: "Website Enquiry",
+  dossier: "Operation File",
+  transit_order: "Transit Order",
+  delivery_note: "Delivery Note",
+  purchase_request: "Purchase Request",
+  purchase_order: "Purchase Order",
+  goods_received_note: "Goods Received Note",
+  supplier_invoice: "Supplier Invoice",
+  cash_request: "Payment Request",
+  regie_advance: "Cash Advance",
+  treasury_transfer: "Treasury Transfer",
+  reconciliation: "Bank Reconciliation",
+  cash_count: "Cash Count",
+  person: "Person",
+  hr_contract: "HR Contract",
+  salary_advance_request: "Salary Advance Request",
   client: "Client",
   supplier: "Supplier",
   lead: "Lead",
-  person: "Person",
+  client_application: "Account Opening Application",
+  client_document: "Client Document",
+  supplier_document: "Supplier Document",
+  entity_document: "Company Document",
+  extra_charge_simulation: "Extra Charge Simulation",
+  vacancy: "Vacancy",
+  job_applicant: "Applicant",
+  talent_pool: "Talent Pool Entry",
+  leave_request: "Leave Request",
+  attendance_day: "Attendance Day",
+  appraisal_cycle: "Appraisal Cycle",
+  training: "Training",
+  onboarding_checklist: "Onboarding Checklist",
+  meeting: "Meeting",
+  task: "Task",
+  calendar_event: "Calendar Event",
+  vehicle: "Vehicle",
+  driver_license: "Driving Licence",
+  fleet_dispatch: "Dispatch",
+  work_order: "Work Order",
+  asset: "Asset",
+  office_expense: "Office Expense",
+  library_document: "Library Document",
+  comms_group: "Chat Group",
 };
+
+/** What the preview warns about: what is already outside, and what an approved check already counted. */
+export function warningsOf(plan: Pick<Plan, "warnings">): { outside: Issue[]; counted: Issue[] } {
+  return { outside: plan.warnings.filter((w) => w.code !== "counted"), counted: plan.warnings.filter((w) => w.code === "counted") };
+}
 
 /** "3 email conversations (5 emails, 2 attachments)", or null when there are none. */
 export function mailCountsText(m?: MailCounts | null): string | null {

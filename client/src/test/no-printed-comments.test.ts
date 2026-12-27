@@ -14,6 +14,8 @@ import { describe, expect, it } from "vitest";
 
 function sources(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
+    // `__scaffold_check__` is the trial screen new-screen.test.ts writes and deletes while this may run.
+    if (name.startsWith("__")) continue;
     const p = join(dir, name);
     if (statSync(p).isDirectory()) sources(p, out);
     else if (p.endsWith(".tsx") && !p.endsWith(".test.tsx")) out.push(p);

@@ -49,6 +49,19 @@ describe("purge emails", () => {
     expect(text).not.toMatch(DASHES);
   });
 
+  test("one record's emails: the choice is said to the CEO and in the receipt", () => {
+    const withMail = (choice) => ({ ...plan, mail: { choice, threads: 1, messages: 2, attachments: 0 } });
+    const ask = (p) => mail.approvalRequest({ request, tenant, plan: p, link: "https://console.example/x", consoleUrl: "https://console.example" }).text;
+    expect(ask(withMail("unlink"))).toContain("Its emails are kept: 1 email conversation (2 emails, 0 attachments) stay in the mailbox");
+    expect(ask(withMail("delete"))).toContain("Its emails are deleted too");
+    expect(ask({ ...plan, mail: { choice: "unlink", threads: 0 } })).toContain("No email is linked to it.");
+    const { text } = mail.receipt({
+      request: { ...request, kind: "record", root_type: "costing", plan: withMail("unlink") }, tenant, quarantineUntil: null, consoleUrl: "https://console.example",
+      result: { counts: plan.counts, numbers: [], journal: [], actor_name: "Ada Admin", snapshot_sha256: "b".repeat(64) },
+    });
+    expect(text).toContain("Its emails are kept");
+  });
+
   test("the admin's code email carries the six digits and nothing to click", () => {
     const { text } = mail.code({ request, tenant, user: { full_name: "Ada Admin" }, code: "042917", minutes: 10, consoleUrl: "https://console.example" });
     expect(text).toContain("042917");
@@ -118,7 +131,7 @@ describe("removing a person: the emails and the snapshot", () => {
 });
 
 describe("numbers: only the tail of a series is freed", () => {
-  const client = (seq) => ({ query: jest.fn(async () => ({ rows: [{ year: 2026, seq }] })) });
+  const client = (seq) => ({ query: jest.fn(async () => ({ rows: [{ entity_id: "e", year: 2026, seq }] })) });
   const doc = (n) => ({ key: `invoice:${n}`, what: "Invoice", number: `INV-2026-${String(n).padStart(4, "0")}`, moduleKey: "MOD-51", entityId: "e" });
 
   test("the last number issued is freed and the counter steps back", async () => {

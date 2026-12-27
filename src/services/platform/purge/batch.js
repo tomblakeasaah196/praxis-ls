@@ -1,18 +1,21 @@
 /**
  * Several records in one purge (PRG-07): the test clients, suppliers and leads
- * an organisation wants gone, ticked into ONE request. One CEO approval, one
+ * an organisation wants gone, or several of its papers, ticked into ONE request. One CEO approval, one
  * password and code, one transaction; each item keeps its own plan, its own
  * section in the preview and its own purge_log line.
  *
- * ORDER AND OVERLAP. Items are planned clients first, then suppliers, then
- * leads, then anything else, each from the rows the earlier items do not
- * already remove (`claimed`). A lead that goes with its client is therefore
+ * ORDER AND OVERLAP. Items are planned in the order of types.js, what holds the
+ * others first (a client, then its operation file, then the papers of the
+ * file), each from the rows the earlier items do not already remove (`claimed`). A lead that goes with its client is therefore
  * planned once, under the client, and the lead's own item says "removed with
  * Client …" and still gets its log line. Nothing is planned or removed twice.
  *
  * BLOCKED ITEMS. Every item is checked on its own, with its own dry run. One
  * blocked or failing item names itself, and the request cannot be sent until
  * it is unticked: the CEO approves exactly the items that would succeed.
+ *
+ * NUMBERS are worked out over the whole request, not item by item: the last two
+ * invoices, ticked as two items, are both handed back.
  *
  * WHOLE OR NOTHING. The run removes the items one after another inside the
  * caller's transaction. A failure in any item throws, the caller rolls the
@@ -25,15 +28,14 @@ const { AppError } = require("../../../utils/errors");
 const catalogue = require("./catalogue");
 const planner = require("./plan");
 const executor = require("./execute");
+const numbering = require("./numbers");
+const labels = require("./labels");
 const { TYPES, PARTY_TYPES } = require("./types");
 
 const MAX_ITEMS = 50;
 
 const itemKey = (it) => `${it.type}:${it.id}`;
-const rank = (type) => {
-  const i = PARTY_TYPES.indexOf(type);
-  return i === -1 ? PARTY_TYPES.length : i;
-};
+const rank = (type) => Object.keys(TYPES).indexOf(type);
 
 /** Each item once, in the order they are removed. */
 function normalise(items) {
@@ -48,12 +50,9 @@ function normalise(items) {
   return out.map((it, i) => ({ it, i })).sort((a, b) => rank(a.it.type) - rank(b.it.type) || a.i - b.i).map((x) => x.it);
 }
 
-/** Singular and plural of each type, for "2 clients and 1 supplier". */
-const WORDS = {
-  client: ["client", "clients"], supplier: ["supplier", "suppliers"], lead: ["lead", "leads"],
-  dossier: ["operation file", "operation files"], costing: ["costing", "costings"],
-  quotation: ["quotation", "quotations"], invoice: ["invoice", "invoices"],
-};
+/** "1 client", "2 clients": an invoice is asked for as an invoice, whatever else its table holds. */
+const WORDS = { invoice: ["invoice", "invoices"] };
+const counted = (type, n) => `${n} ${WORDS[type] ? WORDS[type][n === 1 ? 0 : 1] : labels.words((TYPES[type] || {}).table || type, n)}`;
 
 function joinWords(parts) {
   if (parts.length <= 1) return parts.join("");
@@ -65,22 +64,23 @@ function label(items) {
   if (items.length === 1) return items[0].label;
   const by = new Map();
   for (const it of items) by.set(it.type, (by.get(it.type) || 0) + 1);
-  return joinWords([...by].map(([t, n]) => `${n} ${(WORDS[t] || [t, `${t}s`])[n === 1 ? 0 : 1]}`));
+  return joinWords([...by].map(([t, n]) => counted(t, n)));
 }
 
 /**
  * Plan every item.
  *
  * @param c      a client on the tenant schema, inside a transaction
- * @param sel    { items: [{ type, id, exclude?, include? }], mail: 'delete'|'unlink' }
+ * @param sel    { items: [{ type, id, exclude?, include? }], mail?: 'delete'|'unlink' }
  */
 async function build(c, sel) {
   const items = Array.isArray(sel.items) ? sel.items : [];
   if (!items.length) throw new AppError("PURGE_NO_ITEMS", "Tick at least one record to purge.", 422);
   if (items.length > MAX_ITEMS) throw new AppError("PURGE_TOO_MANY", `A request takes at most ${MAX_ITEMS} records. Send the rest in another request.`, 422);
-  const mail = sel.mail === "unlink" ? "unlink" : "delete";
+  const mail = mailOf(items, sel.mail);
   const cat = await catalogue.load(c);
   const claimed = new Map(); // node key -> the label of the item that removes it
+  const asked = new Set(items.filter((it) => TYPES[it.type]).map((it) => `${TYPES[it.type].table}:${it.id}`));
   const planned = [];
   for (const it of normalise(items)) {
     const t = TYPES[it.type];
@@ -88,7 +88,7 @@ async function build(c, sel) {
     const plan = await planner.build(
       c,
       { type: it.type, id: it.id, exclude: it.exclude || [], include: it.include || [], mail },
-      { cat, claimed: new Set(claimed.keys()) },
+      { cat, claimed: new Set(claimed.keys()), asked },
     );
     const name = executor.rootLabel(plan);
     const coveredBy = plan.covered ? claimed.get(plan.root.key) || "another record of this request" : null;
@@ -107,7 +107,7 @@ async function build(c, sel) {
     const keep = [];
     for (const u of it.plan.unlink) {
       const other = goneBy.get(u.key);
-      if (other && other !== it.key && u.by === "purge") {
+      if (other && other !== it.key && u.by === "purge" && u.fk) {
         it.plan.detach = [...(it.plan.detach || []), { key: u.key, table: u.table, pk: u.pk, id: u.id, column: u.column }];
       } else if (!(other && other !== it.key)) {
         keep.push(u);
@@ -116,9 +116,15 @@ async function build(c, sel) {
     it.plan.unlink = keep;
   }
 
+  // One count down through every number of the request.
+  const all = await numbering.planNumbers(c, numberedIn(planned), { lock: false });
+  for (const it of planned) planner.setNumbers(it.plan, numbersOf(it, all));
+
   const counts = {};
   const mailCounts = { choice: mail, threads: 0, messages: 0, attachments: 0 };
-  const tag = (it) => (x) => ({ ...x, item: it.key, item_label: it.label, message: `${it.label}: ${x.message}` });
+  // Said about a record of the list: its name goes first, unless the sentence already names it.
+  const named = (it, text) => text.includes(it.label) || (it.plan.root.number && text.includes(it.plan.root.number));
+  const tag = (it) => (x) => ({ ...x, item: it.key, item_label: it.label, message: named(it, x.message) ? x.message : `${it.label}: ${x.message}` });
   for (const it of planned) {
     for (const [table, n] of Object.entries(it.plan.counts)) counts[table] = (counts[table] || 0) + n;
     if (it.plan.mail) for (const k of ["threads", "messages", "attachments"]) mailCounts[k] += it.plan.mail[k] || 0;
@@ -136,6 +142,7 @@ async function build(c, sel) {
     counts,
     total: planned.reduce((a, it) => a + it.plan.total, 0),
     warnings: planned.flatMap((it) => it.plan.warnings.map(tag(it))),
+    notes: planned.flatMap((it) => it.plan.notes.map(tag(it))),
     labels: Object.assign({}, ...planned.map((it) => it.plan.labels || {})),
     blockers: planned.flatMap((it) => it.plan.blockers.map(tag(it))),
   };
@@ -143,6 +150,19 @@ async function build(c, sel) {
     .update(JSON.stringify({ mail, items: planned.map((it) => [it.key, it.plan.hash]) }))
     .digest("hex");
   return batch;
+}
+
+const numberedIn = (items) => items.flatMap((it) => it.plan.numbered || []);
+/** One item's share of the request's numbers. */
+function numbersOf(it, all) {
+  const mine = new Set((it.plan.numbered || []).map((d) => d.key));
+  return all.filter((n) => mine.has(n.key));
+}
+
+/** The request's one choice for the emails. Unsaid, clients, suppliers and leads delete theirs; with any other record among them, the emails are kept. */
+function mailOf(items, choice) {
+  if (choice === "unlink" || choice === "delete") return choice;
+  return items.every((it) => planner.defaultMail(it.type) === "delete") ? "delete" : "unlink";
 }
 
 /**
@@ -164,7 +184,7 @@ async function dryRun(c, batch) {
         await executor.run(c, it.plan, {
           purge_id: crypto.randomUUID(), ref: "DRY-RUN", reason: "dry run", item: i,
           actor: { name: "dry run", email: "dry-run@praxisls.invalid" }, approval: {},
-        }, { dryRun: true });
+        }, { dryRun: true, numbers: it.plan.numbers });
         await c.query("RELEASE SAVEPOINT purge_dry_item");
         items.push({ key: it.key, ok: true });
       } catch (err) {
@@ -193,10 +213,12 @@ async function run(c, batch, meta) {
   if (batch.blockers.length) {
     throw new AppError("PURGE_BLOCKED", batch.blockers.map((b) => b.message).join(" "), 409, { blockers: batch.blockers });
   }
+  const numbers = await numbering.planNumbers(c, numberedIn(batch.items), { lock: true });
+  await numbering.apply(c, numbers.updates);
   const lines = [];
   for (const [i, it] of batch.items.entries()) {
     const m = { ...meta, kind: "record", item: i };
-    const out = it.covered_by ? await executor.logCovered(c, it.plan, m, it.covered_by) : await executor.run(c, it.plan, m);
+    const out = it.covered_by ? await executor.logCovered(c, it.plan, m, it.covered_by) : await executor.run(c, it.plan, m, { numbers: numbersOf(it, numbers) });
     lines.push({
       item: i, root_type: it.type, root_id: it.id,
       root_label: it.covered_by ? `${it.label} (removed with ${it.covered_by})` : it.label,
@@ -226,8 +248,8 @@ function isBatch(sel) {
 
 /** One party sent the old way, as a batch of one. */
 function selectionOf(sel) {
-  if (Array.isArray(sel.items)) return { items: sel.items, mail: sel.mail === "unlink" ? "unlink" : "delete" };
-  return { items: [{ type: sel.type, id: sel.id, exclude: sel.exclude || [], include: sel.include || [] }], mail: sel.mail === "unlink" ? "unlink" : "delete" };
+  const items = Array.isArray(sel.items) ? sel.items : [{ type: sel.type, id: sel.id, exclude: sel.exclude || [], include: sel.include || [] }];
+  return { items, mail: mailOf(items, sel.mail) };
 }
 
 module.exports = { build, dryRun, run, isBatch, selectionOf, label, MAX_ITEMS };

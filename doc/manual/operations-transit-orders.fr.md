@@ -90,7 +90,7 @@ Ce que signifie chaque statut :
    | **Surveyor Called By** (« Expert désigné par ») | Qui appelle l'expert si la marchandise arrive endommagée | Oui |
    | **Cargo** (« Marchandise ») | Une ligne par type de marchandise. **Add Line** (« Ajouter une ligne ») en ajoute une | Non |
    | **Departure Date** (« Date de départ ») | Le jour où la marchandise part, `05/01/2027` | Non |
-   | **Documents Attached** (« Documents joints ») | Cochez ce qui accompagne l'ordre. **Other** (« Autres ») ouvre **Name of the Other Document** (« Nom de l'autre document ») : écrivez lequel | Non |
+   | **Documents Attached** (« Documents joints ») | Cochez ce qui accompagne l'ordre. **Other** (« Autres ») ouvre **Name of the Other Document** (« Nom de l'autre document ») : écrivez lequel, et l'ordre imprime ce nom | Non |
    | **Special Instructions** (« Instructions particulières ») | Ce que le déclarant ou le chauffeur doit savoir | Non |
 
 5. Appuyez sur **Save Draft** (« Enregistrer le brouillon »). L'ordre est dans la liste, sans numéro pour l'instant.

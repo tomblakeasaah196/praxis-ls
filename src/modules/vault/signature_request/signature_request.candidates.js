@@ -214,18 +214,63 @@ async function internalSignatories(client) {
 }
 
 /**
- * Everyone this document could be sent to, split by side.
- *
- * @returns {Promise<{counterparty: object|null, internal: object[], can_override: boolean}>}
+ * Does the paper carry our signature already? Then the window has nobody of
+ * ours to ask (SIGN-1, 26/12/2026). When it cannot be read, it is offered as
+ * before: asking twice is a smaller fault than not being able to ask.
  */
-async function list(client, { docType, entityRef }) {
-  const [counterparty, internal] = await Promise.all([
+async function signedByUs(client, entityRef) {
+  try {
+    const { rows } = await client.query(
+      "SELECT 1 FROM document_signature s WHERE s.entity_ref = $1 AND s.party = 'INTERNAL' AND s.revoked_at IS NULL LIMIT 1",
+      [entityRef],
+    );
+    return rows.length > 0;
+  } catch (err) {
+    logger.warn({ err: err && err.message, entity_ref: entityRef }, "signature candidates: our own signature could not be looked up");
+    return false;
+  }
+}
+
+/**
+ * The message the window opens with, and its language: the paper's own where it
+ * has one, else that of the person it goes to, which is the language they get
+ * the paper and the email in.
+ */
+async function messageFor(client, { docType, entityRef, counterparty, tenantName }) {
+  const mail = require("./signature_request.mail");
+  try {
+    const about = await mail.senderOf(client, entityRef, tenantName);
+    const first = counterparty && (counterparty.signatories.find((s) => s.is_primary) || counterparty.signatories[0]);
+    // One language allowed for this paper (LAN-02): the message is in it, like the email that carries it.
+    const only = await mail.fixedLanguage(client, { doc_type: docType, entity_ref: entityRef });
+    const known = [only, about.language, first && first.language, counterparty && counterparty.party_language]
+      .map((l) => String(l || "").toLowerCase().slice(0, 2)).find((l) => l === "en" || l === "fr");
+    const language = known || String(await require("../../documents/template/template.service")
+      .documentLanguage(client, docType, { entity_id: about.entityId, data: {} })).toLowerCase().slice(0, 2);
+    return { language, text: mail.standardMessage({ docType, number: about.number, company: about.company, language }) };
+  } catch (err) {
+    logger.warn({ err: err && err.message, entity_ref: entityRef }, "signature candidates: no message could be prepared");
+    return null;
+  }
+}
+
+/**
+ * Everyone this document could be sent to, split by side; whether our side has
+ * signed; and the message it leaves with.
+ *
+ * @returns {Promise<{counterparty: object|null, internal: object[], signed_by_us: boolean, message: { language: string, text: string }|null, can_override: boolean}>}
+ */
+async function list(client, { docType, entityRef, tenantName = "" }) {
+  const [counterparty, internal, signedAlready] = await Promise.all([
     counterpartyFor(client, { docType, entityRef }),
     internalSignatories(client),
+    signedByUs(client, entityRef),
   ]);
   return {
     counterparty,
     internal,
+    signed_by_us: signedAlready,
+    message: await messageFor(client, { docType, entityRef, counterparty, tenantName }),
     // Stated rather than implied, so the screen renders the cap as a rule
     // rather than discovering it as a 422 after the operator has typed.
     can_override: true,

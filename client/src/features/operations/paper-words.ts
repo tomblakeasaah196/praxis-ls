@@ -121,12 +121,16 @@ export const correctionEffect = (out: boolean): string =>
     : tr("The order keeps its number, but our signature is removed: it is approved and signed again.");
 
 /** What a sheet needs of a paper to name itself: its number and its file's. */
-export type NamedPaper = { ref?: string | null; dossier_ref?: string | null };
+export type NamedPaper = { ref?: string | null; dossier_ref?: string | null; status?: string; approval_state?: string | null };
 
-/** What a paper's sheet is called: its number, "Draft" before it has one, and
- *  the plain word while nothing about it has been read yet. */
+/** Sent for approval and not decided yet: nobody reads "Draft" on it any more (meeting of 26/12/2026). */
+export const awaitingApproval = (paper: { status?: string; approval_state?: string | null }): boolean =>
+  (paper.status ?? "DRAFT") === "DRAFT" && paper.approval_state === "PENDING";
+
+/** What a paper is called: its number, "Draft" before it has one, and the plain
+ *  word while it waits for its approver or nothing about it has been read yet. */
 export const paperTitle = (kind: PaperKind, paper?: NamedPaper | null): string =>
-  paper ? paper.ref || paperWord(kind, "draftTitle") : paperWord(kind, "title");
+  paper?.ref || paperWord(kind, paper && !awaitingApproval(paper) ? "draftTitle" : "title");
 
 /** Import or export, in the reader's language. */
 export const directionLabel = (d: string | null | undefined): string => (d === "IMPORT" ? tr("Import") : d === "EXPORT" ? tr("Export") : "");

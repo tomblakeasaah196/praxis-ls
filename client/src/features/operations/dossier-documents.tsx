@@ -56,7 +56,8 @@ export function DossierDocuments({
    *  answers whether everything is attached. */
   attachRef?: React.MutableRefObject<(() => Promise<boolean>) | null>;
 }) {
-  // Attaching is a vault upload, POST /tenant/documents, MOD-64 `create`.
+  // Attaching is a vault upload, POST /tenant/documents: MOD-64 `create`, or the
+  // right to work on the file it goes to, MOD-29 `edit`.
   // A new document type is POST /financial-dictionary/refs, MOD-05 `create`.
   const can = useCan("MOD-64");
   const types = useResource<DictRef[]>(() => listDictRefs("DOCUMENT_TYPE"), []);
@@ -140,7 +141,7 @@ export function DossierDocuments({
 
   return (
     <div className="space-y-3">
-      {can("create") && (
+      {(can("create") || can("edit", "MOD-29")) && (
         <>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-2">
