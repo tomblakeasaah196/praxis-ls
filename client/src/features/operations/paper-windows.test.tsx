@@ -801,10 +801,11 @@ describe("the delivery note form", () => {
   it("adds a number the file does not have to the file, from the note", async () => {
     const user = userEvent.setup();
     const picked = vi.fn();
+    const counted = vi.fn();
     const Host = () => {
       const [boxes, setBoxes] = React.useState<api.DeliveryNoteContainer[]>([]);
       picked(boxes);
-      return <ContainerPicker dossierId="d-1" selected={boxes} onChange={setBoxes} />;
+      return <ContainerPicker dossierId="d-1" selected={boxes} onChange={setBoxes} onAddedToFile={counted} />;
     };
     show(<Host />, { ...OPERATIONS, "MOD-29": ["read", "edit"] }, {
       "/delivery-notes/available-containers": [{ dossier_container_unit_id: "u-1", container_no: "MSKU1234560", container_type_code: "FT40HC", container_type: "40HC" }],
@@ -818,6 +819,8 @@ describe("the delivery note form", () => {
     await user.click(await screen.findByRole("button", { name: "Add to the File" }));
     await waitFor(() => expect(picked).toHaveBeenLastCalledWith([{ dossier_container_unit_id: "u-9" }]));
     expect(h.calls).toEqual([{ path: "/operations/d-1/containers", method: "POST", body: { container_no: "MSKU1234586", container_type_ref_id: "t-40" } }]);
+    // The window counts the file's containers again.
+    expect(counted).toHaveBeenCalledTimes(1);
   });
 
   it("corrects an approved note in one move: the reason goes with the change, and its file does not", async () => {

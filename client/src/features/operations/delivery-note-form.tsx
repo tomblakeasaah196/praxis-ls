@@ -198,7 +198,7 @@ export function DeliveryForm({
 
   /** What the file has already sent: needed here, while the boxes are being
    *  chosen, or the same container goes out twice. */
-  const { data: progress } = useDeliveryProgress(f.dossier_id);
+  const { data: progress, reload: countAgain } = useDeliveryProgress(f.dossier_id);
 
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -407,6 +407,7 @@ export function DeliveryForm({
                   noteId={note?.delivery_note_id}
                   selected={containers}
                   onChange={setContainers}
+                  onAddedToFile={countAgain}
                 />
               </Panel>
             )}

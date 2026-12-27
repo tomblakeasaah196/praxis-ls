@@ -627,7 +627,8 @@ function QuotationEditor({ id }: { id: string }) {
         title={`${q.doc_number || tr("Draft Quotation")}${q.version > 1 ? ` v${q.version}` : ""}`}
         action={
           <div className="flex flex-wrap items-center gap-2">
-            <Pill tone={statusTone(status)}>{statusLabel(status)}</Pill>
+            {/* Once sent for approval, that alone, as on a transit order. */}
+            {status === "DRAFT" && q.approval_state === "PENDING" ? null : <Pill tone={statusTone(status)}>{statusLabel(status)}</Pill>}
             {status === "DRAFT" && q.approval_state ? <Pill tone={approvalTone(q.approval_state)}>{approvalLabel(q.approval_state)}</Pill> : null}
             <div className="flex items-center gap-1">
               {/* Locked, the language it is in stays readable and the other one is greyed. */}
