@@ -579,6 +579,7 @@ const ON_COMPLETE = new Map([
     const theirs = await repo.outsideSignature(client, request.request_id);
     return theirs && require("../../operations/delivery_note/delivery_note.service").deliveredOnline(client, {
       id: recordId, requestId: request.request_id, signedByName: theirs.signer_name, signedAt: theirs.signed_at,
+      reservations: await repo.signerNotes(client, request.request_id),
     });
   }],
 ]);

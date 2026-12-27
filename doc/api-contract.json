@@ -11369,6 +11369,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/operations/:id/containers": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/operations/:id/itinerary/legs": {
       "auth": true,
       "rbac": true,

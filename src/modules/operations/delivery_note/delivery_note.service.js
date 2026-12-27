@@ -603,7 +603,7 @@ async function dayIn(client) {
  * received them and when, so nobody types it. A note confirmed by hand already,
  * or cancelled since, is left alone.
  */
-async function deliveredOnline(client, { id, requestId, signedByName = null, signedAt = null }) {
+async function deliveredOnline(client, { id, requestId, signedByName = null, signedAt = null, reservations = null }) {
   return atomically(client, async () => {
     const before = await repo.lockDN(client, id);
     if (!before || before.status !== "ISSUED") return null;
@@ -613,6 +613,8 @@ async function deliveredOnline(client, { id, requestId, signedByName = null, sig
       signature_request_id: requestId,
       received_by_name: String(signedByName || "").trim() || before.consignee,
       received_at: at,
+      // What they wrote as they signed: on the note before its signed PDF is made.
+      ...(reservations ? { reservations } : {}),
       ...(before.delivery_date ? {} : { delivery_date: (await dayIn(client))(at) }),
     });
     await emitEvent(client, {

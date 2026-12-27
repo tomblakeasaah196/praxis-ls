@@ -1872,6 +1872,7 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/operations/:id/360` | — |
 | GET | `/api/tenant/operations/:id/closing` | — |
 | GET | `/api/tenant/operations/:id/containers` | — |
+| POST | `/api/tenant/operations/:id/containers` | — |
 | PUT | `/api/tenant/operations/:id/containers` | — |
 | GET | `/api/tenant/operations/:id/documents` | — |
 | GET | `/api/tenant/operations/:id/itinerary` | — |

@@ -2625,6 +2625,9 @@ export const getDetailForm = (serviceTypeId: string, dossierId?: string) => {
 };
 export const getDossierContainers = (dossierId: string) =>
   tenant<ContainerBlock>(`/operations/${dossierId}/containers`);
+/** One container more, by its number: the box it now is on the file. */
+export const addDossierContainer = (dossierId: string, body: { container_no: string; container_type_ref_id: string }) =>
+  tenant<{ dossier_container_unit_id: string; container_no: string }>(`/operations/${dossierId}/containers`, { method: "POST", body });
 export const putDossierContainers = (
   dossierId: string,
   lines: ContainerLine[],

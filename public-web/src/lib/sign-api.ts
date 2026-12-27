@@ -31,6 +31,8 @@ export type SignPayload = {
   };
   signer: { full_name: string; party_role: string | null; email_masked: string };
   menu: { cards: SignWay[]; default: string | null };
+  /** The paper prints the signer's comments, so the page asks for them. */
+  takes_comments?: boolean;
   /** They chose to sign on paper, and the signed copy is not back yet. */
   paper?: boolean;
   decline_reasons: { reason_code: string; label: string }[];
@@ -58,6 +60,6 @@ export const checkCode = (l: SignLink, code: string) => post<unknown>(l, "verify
 /** No email in this body, ever: a signer cannot say where their own code goes. */
 export const completeSigning = (
   l: SignLink,
-  body: { preset_code: string; full_name: string; party_role: string; mark_image_b64?: string; mark_source?: "UPLOADED"; lang: SignLang },
+  body: { preset_code: string; full_name: string; party_role: string; comments?: string; mark_image_b64?: string; mark_source?: "UPLOADED"; lang: SignLang },
 ) => post<SignDone>(l, "complete", body);
 export const declineSigning = (l: SignLink, body: { reason_code: string; note?: string; lang: SignLang }) => post<unknown>(l, "decline", body);

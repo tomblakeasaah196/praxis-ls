@@ -394,6 +394,7 @@ function SignFlow({ data, link, lang, onChanged, onPaper, onDecline }: Shared & 
   // A code already sent (the page was opened again): ask for it, do not send another.
   const [sent, setSent] = React.useState(() => Boolean(data.otp && !data.otp.verified_at && new Date(data.otp.expires_at).getTime() > Date.now()));
   const [mark, setMark] = React.useState<{ image: string; picture: boolean } | null>(null);
+  const [comments, setComments] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [note, setNote] = React.useState<string | null>(null);
@@ -429,6 +430,7 @@ function SignFlow({ data, link, lang, onChanged, onPaper, onDecline }: Shared & 
       preset_code: card.preset_code,
       full_name: name.trim(),
       party_role: role.trim(),
+      ...(comments.trim() ? { comments: comments.trim() } : {}),
       ...(drawn && mark ? { mark_image_b64: mark.image, ...(mark.picture ? { mark_source: "UPLOADED" as const } : {}) } : {}),
       lang,
     });
@@ -549,6 +551,9 @@ function SignFlow({ data, link, lang, onChanged, onPaper, onDecline }: Shared & 
               <span className="mt-1 block text-xs text-muted-foreground">{dateFmt(new Date())}</span>
             </div>
           )}
+          {data.takes_comments ? (
+            <Textarea label={t("site.sign.comments")} hint={t("site.sign.commentsHint")} value={comments} onChange={(e) => setComments(e.target.value)} rows={3} maxLength={1000} />
+          ) : null}
           <p className="text-sm text-muted-foreground">{t("site.sign.agree")}</p>
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => void sign()} disabled={busy || (drawn && !mark)} loading={busy}>

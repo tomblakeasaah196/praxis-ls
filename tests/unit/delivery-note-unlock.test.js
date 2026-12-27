@@ -16,6 +16,7 @@ let mockRequests = [];
 jest.mock("../../src/modules/vault/signature_request/signature_request.repo", () => ({
   ...jest.requireActual("../../src/modules/vault/signature_request/signature_request.repo"),
   lockRequest: jest.fn(), nextPendingParty: jest.fn(async () => null), transitionRequest: jest.fn(async () => ({})),
+  signerNotes: jest.fn(async () => "One carton torn"),
   outsideSignature: jest.fn(async () => ({ signer_name: "Awa Ndiaye", signed_at: "2026-12-29T15:30:00.000Z" })),
 }));
 jest.mock("../../src/modules/notification/notification.service", () => ({ notify: jest.fn(async () => ({ sent: true })) }));
@@ -166,7 +167,7 @@ describe("the client signs online", () => {
 
   test("the note is delivered: by whom and when is what they signed", async () => {
     await complete();
-    expect(row).toMatchObject({ status: "DELIVERED", received_by_name: "Awa Ndiaye", received_at: "2026-12-29T15:30:00.000Z", signature_request_id: "r1" });
+    expect(row).toMatchObject({ status: "DELIVERED", received_by_name: "Awa Ndiaye", received_at: "2026-12-29T15:30:00.000Z", signature_request_id: "r1", reservations: "One carton torn" });
     expect(emitEvent).toHaveBeenCalledWith(client, expect.objectContaining({ eventTypeKey: "delivery_note.delivered", payload: { signature_request_id: "r1", online: true } }));
   });
 

@@ -28,6 +28,7 @@ vi.mock("@/lib/api-client", async () => {
 });
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
+import { ContainerPicker } from "./container-picker";
 import { NoteActions } from "./delivery-note-actions";
 import { DeliveryForm } from "./delivery-note-form";
 import { PaperCallouts, PaperPills, SentPanel } from "./paper-approval";
@@ -796,6 +797,29 @@ describe("the transit order form", () => {
 });
 
 describe("the delivery note form", () => {
+  /** DEL-06: no need to leave the note to put a container on the file. */
+  it("adds a number the file does not have to the file, from the note", async () => {
+    const user = userEvent.setup();
+    const picked = vi.fn();
+    const Host = () => {
+      const [boxes, setBoxes] = React.useState<api.DeliveryNoteContainer[]>([]);
+      picked(boxes);
+      return <ContainerPicker dossierId="d-1" selected={boxes} onChange={setBoxes} />;
+    };
+    show(<Host />, { ...OPERATIONS, "MOD-29": ["read", "edit"] }, {
+      "/delivery-notes/available-containers": [{ dossier_container_unit_id: "u-1", container_no: "MSKU1234560", container_type_code: "FT40HC", container_type: "40HC" }],
+      "/financial-dictionary/refs": [{ ref_id: "t-40", kind: "CONTAINER_TYPE", code: "FT40HC", name_en: "40' HC", name_fr: "40' HC" }],
+      "/operations/d-1/containers": { dossier_container_unit_id: "u-9", container_no: "MSKU1234586" },
+    });
+    await user.type(await screen.findByRole("textbox", { name: /Container Not on the File/ }), "msku1234586");
+    await user.click(screen.getByRole("button", { name: "Add" }));
+    expect(picked).toHaveBeenLastCalledWith([{ container_no: "MSKU1234586" }]);
+    // The file has one type of container, so that is what it is.
+    await user.click(await screen.findByRole("button", { name: "Add to the File" }));
+    await waitFor(() => expect(picked).toHaveBeenLastCalledWith([{ dossier_container_unit_id: "u-9" }]));
+    expect(h.calls).toEqual([{ path: "/operations/d-1/containers", method: "POST", body: { container_no: "MSKU1234586", container_type_ref_id: "t-40" } }]);
+  });
+
   it("corrects an approved note in one move: the reason goes with the change, and its file does not", async () => {
     const user = userEvent.setup();
     const row = { ...NOTE, entity_id: "e-1", consignee: "Acme", address: "Gate 3", containers: [], lines: [] } as unknown as api.DeliveryNote;
@@ -830,7 +854,7 @@ describe("the delivery note form", () => {
         inferred: ["consignee"],
         file: { ref: "F-1", title: "Cocoa", client_name: "Acme", service_name_en: "Sea Freight Import", captures_containers: true },
       },
-      "/delivery-notes/containers": [
+      "/delivery-notes/available-containers": [
         { dossier_container_unit_id: "u-1", container_no: "MSKU1234560", seal_no: "SL1", container_type: "40HC" },
       ],
       "/operations": [{ dossier_id: "d-1", ref: "F-1", client_name: "Acme" }],

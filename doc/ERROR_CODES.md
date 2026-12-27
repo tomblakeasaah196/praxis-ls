@@ -248,6 +248,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CODE_RESERVED` | 422 | — |
 | `CODE_TAKEN` | 409 | — |
 | `COLUMN_TAKEN` | 422 | — |
+| `COMMENTS_NOT_KEPT` | 422 | — |
 | `COMMS_LIVE_ONLY` | — | — |
 | `COMPANY_REQUIRED` | 422 | — |
 | `COMPANY_SIGNS_FIRST` | — | — |

@@ -11,7 +11,7 @@ const controller = require("./operations_file.controller");
 const validator = require("./operations_file.validator");
 // `validateX` naming so scripts/check-write-route-validators.js can see it —
 // see the note in service_type.routes.js.
-const { replace: validateContainerLines } = require("../dossier_container/dossier_container.validator");
+const { replace: validateContainerLines, addNumber: validateContainerNumber } = require("../dossier_container/dossier_container.validator");
 const {
   replace: validateItinerary,
   addLeg: validateItineraryLeg,
@@ -65,6 +65,8 @@ router.get("/:id/shipment-details", requirePermission(MODULE, "view"), controlle
  *  patched row by row. */
 router.get("/:id/containers", requirePermission(MODULE, "view"), controller.containers);
 router.put("/:id/containers", requirePermission(MODULE, "edit"), validateContainerLines, controller.replaceContainers);
+// One more, by its number, from the delivery note that names it (DEL-06).
+router.post("/:id/containers", requirePermission(MODULE, "edit"), validateContainerNumber, controller.addContainerNumber);
 router.get("/:id/documents", requirePermission(MODULE, "view"), controller.documents);
 router.post("/", requirePermission(MODULE, "create"), validator.create, controller.create);
 /** The creation wizard. `POST /drafts` opens a DRAFT so documents can be

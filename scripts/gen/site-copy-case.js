@@ -725,11 +725,11 @@ const CASES = {
       "goToSign", "heading", "name", "role", "how", "sendCode", "haveCode", "next",
       "codeLabel", "digit", "checkCode", "resend", "draw", "clear", "picture",
       "pictureOther", "drawInstead", "pictureLabel", "sign", "back", "cancel",
-      "paperGet", "paperTitle", "paperOpen", "paperOnline", "decline", "declineTitle", "declineNote",
+      "paperGet", "paperTitle", "paperOpen", "paperOnline", "decline", "declineTitle", "declineNote", "comments",
       "declineSend", "signedBy", "verify",
     ],
     PROSE: [
-      "pages.page", "pages.loading", "pages.failed", "pages.more", "test", "nameHint",
+      "pages.page", "pages.loading", "pages.failed", "pages.more", "test", "nameHint", "commentsHint",
       "codeGoes", "codeSent", "resent", "padWait", "padFailed", "pictureType", "pictureFailed", "agree",
       "paperHint", "paperBody", "paperChosen", "signed", "signedNote", "declined", "amended", "closed",
       "noWay", "unavailable", "unavailableHint", "failed", "otp.OTP_INVALID",

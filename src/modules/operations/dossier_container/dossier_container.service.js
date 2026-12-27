@@ -183,6 +183,46 @@ async function replace(client, { dossierId, lines, actor = {} }) {
 }
 
 /**
+ * One container more, by its number (DEL-06): somebody writing a delivery note
+ * types a number the file does not have yet, and adds it to the file from there
+ * instead of leaving the note. A number the file already has is given back as it is.
+ *
+ * @returns {Promise<{ dossier_container_unit_id: string, container_no: string }>}
+ */
+async function addNumber(client, { dossierId, containerNo, containerTypeId, actor = {} }) {
+  const file = await assertCaptures(client, dossierId);
+  return atomically(client, async () => {
+    const { rows: [held] } = await client.query("SELECT status FROM dossier WHERE dossier_id = $1 FOR UPDATE", [dossierId]);
+    if (held && isTerminal(held.status)) throw closedFile(held.status);
+
+    const { lines } = await list(client, dossierId);
+    const same = lines.flatMap((l) => l.units || []).find((u) => rules.numberOf(u) === containerNo);
+    if (same) return { dossier_container_unit_id: same.dossier_container_unit_id, container_no: containerNo };
+
+    const place = rules.placeFor(lines, containerTypeId);
+    let lineId = place.line && place.line.dossier_container_line_id;
+    if (!lineId) {
+      await assertRefs(client, [{ container_type_ref_id: containerTypeId }], []);
+      lineId = (await repo.insertLine(client, dossierId, {
+        container_type_ref_id: containerTypeId, qty: 1, seq: (lines.length + 1) * 10,
+      })).dossier_container_line_id;
+    } else if (place.qty !== Number(place.line.qty)) {
+      await repo.updateLine(client, lineId, { qty: place.qty });
+    }
+    const box = place.unit
+      ? await repo.updateUnit(client, place.unit.dossier_container_unit_id, { container_no: containerNo })
+      : await repo.insertUnit(client, dossierId, lineId, { container_no: containerNo });
+    const marksNow = await refreshMarks(client, dossierId);
+    await audit(client, {
+      actorUserId: actor.user_id || null, action: REPLACED, moduleKey: MODULE, entityRef: "dossier:" + dossierId,
+      before: { lines: lines.length },
+      after: { ref: file.ref, added: containerNo, marks_numbers: marksNow, from: "delivery_note" },
+    });
+    return { dossier_container_unit_id: box.dossier_container_unit_id, container_no: containerNo };
+  });
+}
+
+/**
  * The boxes a won request asked for, put on the file it opens (E2E-46).
  *
  * The desk types "3 x 40' HC" on the request, prices them and wins the deal;
@@ -224,4 +264,4 @@ async function addAtOpening(client, { dossierId, lines = [], actor = {} }) {
   return out;
 }
 
-module.exports = { list, replace, addAtOpening, assertCaptures, MODULE, REPLACED };
+module.exports = { list, replace, addNumber, addAtOpening, assertCaptures, MODULE, REPLACED };
