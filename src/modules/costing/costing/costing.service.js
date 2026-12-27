@@ -29,7 +29,7 @@ const decisions = require("../../../services/workflow/decisions");
 const onApproved = require("../../../services/workflow/on-approved");
 const { assertNoPendingChain } = require("../../../services/workflow/pending-guard");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
-const { atomically } = require("../../../shared/db/tx");
+const { atomically, afterCommit } = require("../../../shared/db/tx");
 const { logger } = require("../../../config/logger");
 const { AppError } = require("../../../utils/errors");
 const { companySalesVat } = require("../../../shared/finance/sales-vat");
@@ -536,6 +536,12 @@ async function attachToFile(client, { quoteRequestId, dossierId }) {
   return moved;
 }
 
+/** Whoever prepared the costing a request was priced with, or null. */
+async function preparerForRequest(client, quoteRequestId) {
+  const live = await repo.liveForRequest(client, quoteRequestId);
+  return live ? repo.preparerOf(client, live.costing_id) : null;
+}
+
 async function updateDraft(client, { id, patch = {}, lines = null, actor = {} }) {
   const before = await repo.get(client, id);
   if (!before) throw new AppError("NOT_FOUND", "Costing not found", 404);
@@ -772,6 +778,14 @@ async function sealTransition(client, { id, to, doc, actor = {}, settled = null 
 }
 
 /**
+ * Approved, it is with Sales: nobody has to send it (COST-5). After the commit,
+ * because telling people posts chat messages; a failure is logged, never thrown.
+ * For the sheet's first approval, and for each next version (costing.version).
+ */
+const giveToSales = (client, { id, actor = {} }) =>
+  afterCommit(client, () => require("../costing_request/costing_request.service").costingApproved(client, { costingId: id, actor }));
+
+/**
  * What follows an approval, of the sheet or of its next version: it is said, the
  * shipment and the lines are frozen as approved, and a settled reconciliation
  * opens again.
@@ -947,6 +961,7 @@ async function setStatus(client, { id, to, actor = {}, viaChain = false, proof =
    */
   await sealTransition(client, { id, to, doc: await sealDoc(client, row), actor, settled });
   await audit(client, { actorUserId: actor.user_id || null, action: events.statusChange(status), moduleKey: events.MODULE, entityRef: "costing:" + id, before, after: row });
+  if (status === "APPROVED_LOCKED") await giveToSales(client, { id, actor });
   return row;
 }
 
@@ -1093,7 +1108,7 @@ async function get(client, id, { lang = "en" } = {}) {
   costing.request = !costing.dossier_id && costing.quote_request_id
     ? await repo.requestForCosting(client, costing.quote_request_id)
     : null;
-  // The ask it answers, if any: the editor offers Send to Sales from it.
+  // The ask it answers, if any: the editor says when Sales had the price.
   Object.assign(costing, {
     costing_request: costing.quote_request_id
       ? await repo.costingRequestFor(client, costing.costing_id)
@@ -1473,10 +1488,10 @@ async function nudge(client, { id, actor = {} }) {
 }
 
 module.exports = {
-  createDraft, createForRequest, attachToFile, updateDraft, setStatus, unlockTransition, get, budget, signatories,
+  createDraft, createForRequest, attachToFile, preparerForRequest, updateDraft, setStatus, unlockTransition, get, budget, signatories,
   list, listPaged, kpis, suggestLines, priceLine, fxRate, gate, nudge,
   /* The parts of a sheet its next version is written with (costing.version). */
-  lineFields, assertNoClaims, replaceLines, persistTotals, afterApproval, endSigned, rejectionReason, sealTransition, sealDoc,
+  lineFields, assertNoClaims, replaceLines, persistTotals, afterApproval, endSigned, giveToSales, rejectionReason, sealTransition, sealDoc,
   validatorCandidates: (client) => repo.validatorCandidates(client),
   /* Exported for the unit tests: the rate a sheet is stamped with. */
   resolveRate,

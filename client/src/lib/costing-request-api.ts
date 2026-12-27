@@ -167,10 +167,6 @@ export const assignCostingRequest = (id: string, assignedTo: string | null) =>
 export const startCostingRequest = (id: string) =>
   tenant<CostingRequest & { costing_id: string }>(`/costing-requests/${id}/start`, { method: "POST", body: {} });
 
-/** Send to Sales: the costing is priced; the requester is told. */
-export const sendCostingToSales = (id: string) =>
-  tenant<CostingRequest>(`/costing-requests/${id}/priced`, { method: "POST", body: {} });
-
 /* ── Sales' side (MOD-20) ───────────────────────────────────────────────────── */
 
 export const leadCostingRequests = (leadId: string) =>
@@ -202,7 +198,7 @@ export const withdrawCostingRequest = (id: string) =>
 
 /** Remind whoever has it to price, by bell and by chat (LED-07). Once every few hours per request. */
 export const remindCostingRequest = (id: string) =>
-  tenant<{ costing_request_id: string; reminded: number; reminded_at: string | null; remind_from: string | null }>(
+  tenant<{ costing_request_id: string; reminded: number; reminded_names: string[]; you: boolean; reminded_at: string | null; remind_from: string | null }>(
     `/costing-requests/${id}/remind`,
     { method: "POST", body: {} },
   );

@@ -85,6 +85,20 @@ describe("a file opens with whatever is known (E2E-42)", () => {
     expect(left.to_pin.map((f) => f.key)).toEqual(["place_delivery"]);
   });
 
+  test("what Sales wrote as the goods is the later word than the client's paragraph (OPS-4)", async () => {
+    const fields = [...FORM, field({ key: "goods", data_type: "TEXT", facet_role: "CARGO_DESC", column_name: "commodity", is_required: false })];
+    const { write } = await open({ goods: "Ceramic tiles" }, { pol: "Antwerp", pod: "Douala", commodity: "Tiles and glue", commodity_desc: "Tiles and glue" }, { fields });
+    expect(write).toMatchObject({ commodity: "Ceramic tiles", commodity_desc: "Tiles and glue" });
+  });
+
+  test("the warehouse answers the forms that ask it, and is not reported missing by the others", async () => {
+    const direct = { pol: "Antwerp", pod: "Douala" };
+    const see = (opts) => details.openWithWhatIsKnown(formClient(opts), { serviceTypeId: "st-1", direct, ifAsked: { warehouse_location: "Bonabéri, shed 4" } });
+    const asked = await see({ fields: [...FORM, field({ key: "warehouse_location", data_type: "TEXT", facet_role: null, column_name: null, is_required: false })] });
+    expect(asked.write.details_json).toEqual({ warehouse_location: "Bonabéri, shed 4" });
+    expect((await see()).left.dropped).toEqual([]);
+  });
+
   test("a port linked by its place is known, whatever its text says", async () => {
     const { left } = await open({}, { pol: "pudong", pol_place_id: "gp-1", pod: "Douala" });
     expect(left.to_pin).toEqual([]);

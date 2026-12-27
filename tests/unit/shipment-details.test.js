@@ -215,6 +215,17 @@ describe("SSDC — one panel, every service type", () => {
 
   it("goes on to where the cargo is delivered, once", () => {
     const TO_THE_DOOR = [...SEA, f({ key: "place_delivery", facet_role: "FINAL_DELIVERY", column_name: "place_delivery", seq: 90 })];
+    const collected = [...TO_THE_DOOR, { ...TO_THE_DOOR[0], service_type_field_id: "f-receipt", key: "place_receipt", column_name: "place_receipt", facet_role: "COLLECTION" }];
+    const from = (place_receipt) => rules.routeLabel(rules.toFacets(collected, { place_receipt, pol: "Shanghai", pod: "Douala" }, {}));
+    expect(from("Suzhou")).toBe("Suzhou → Shanghai → Douala");
+    expect(from("Shanghai")).toBe("Shanghai → Douala");
+    // As the end-to-end services ask it: the port of discharge is on the way, the door is the end.
+    const doorToDoor = [...SEA.map((x) => (x.key === "pod" ? { ...x, facet_role: "ROUTE_VIA" } : x)), collected[collected.length - 1], f({ key: "place_delivery", facet_role: "DESTINATION", column_name: "place_delivery", seq: 90 })];
+    const whole = rules.toFacets(doorToDoor, { place_receipt: "Suzhou", pol: "Shanghai", pod: "Douala", place_delivery: "Bonanjo" }, {});
+    expect(rules.routeLabel(whole)).toBe("Suzhou → Shanghai → Douala → Bonanjo");
+    // OPS-4: the tiles and the papers list the facts by this order, and it left the collection out.
+    expect(rules.FACET_ORDER.filter((r) => whole[r]).slice(0, 4)).toEqual(["COLLECTION", "ORIGIN", "ROUTE_VIA", "DESTINATION"]);
+    expect(whole.COLLECTION.label).toBe("Place of Collection");
     const at = (place_delivery) => rules.routeLabel(rules.toFacets(TO_THE_DOOR, { pol: "Shanghai", pod: "Douala", place_delivery }, {}));
     expect(at("Yaoundé")).toBe("Shanghai → Douala → Yaoundé");
     expect(at("Douala")).toBe("Shanghai → Douala");

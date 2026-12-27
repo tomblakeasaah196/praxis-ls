@@ -625,15 +625,18 @@ function reasonLine(line: string): string {
   return [reason && reasonWords(reason), who && inWords(who, true)].filter(Boolean).join(PARTS);
 }
 
-/** The one line the server writes under a note (salesNext, costing_request.notices.js). A note can end with any other text of the app. */
-const UNDER_A_NOTE = "Create the quotation from the request.";
+/** The lines the server writes under a note (salesNext and salesAgain, costing_request.notices.js). A note can end with any other text of the app. */
+const UNDER_A_NOTE = new Set([
+  "Create the quotation from the request.",
+  "The costing changed and was approved again. Check the quotation made from it.",
+]);
 
 /** The lines of an alert. A note takes as many as somebody typed. */
 function linesOf(text: string): string[] {
   const lines = text.split("\n");
   const from = lines.findIndex((line) => line.startsWith("Note: "));
   if (from < 0) return lines;
-  const to = lines[lines.length - 1] === UNDER_A_NOTE ? lines.length - 1 : lines.length;
+  const to = UNDER_A_NOTE.has(lines[lines.length - 1]) ? lines.length - 1 : lines.length;
   return [...lines.slice(0, from), lines.slice(from, to).join("\n"), ...lines.slice(to)];
 }
 

@@ -290,8 +290,12 @@ function CostingLine({ i, request, canEdit, onReminded }: { i: ActivityItem; req
   async function remind() {
     setBusy(true);
     try {
-      await remindCostingRequest(i.ref.id);
-      toast.success(tr("Reminder sent"));
+      const sent = await remindCostingRequest(i.ref.id);
+      const names = namesOf(sent.reminded_names);
+      if (!names) toast.error(tr("The reminder reached nobody. Tell them yourself, or try again in a moment."));
+      // Nobody is rung for their own act: whoever presses may be one of the people it goes to.
+      else if (sent.you) toast.success(tv("Reminder sent to {{names}}. You can price it too: you are not told of your own reminder.", { names }));
+      else toast.success(tv("Reminder sent to {{names}}.", { names }));
       onReminded();
     } catch (e) {
       reportActionError(e);

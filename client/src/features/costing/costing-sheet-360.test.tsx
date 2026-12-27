@@ -144,6 +144,11 @@ const renderSheet = (sheet: RouteFixture = SHEET) =>
   });
 
 describe("the costing worksheet", () => {
+  it("names its currency at the top, the base one too (COST-10)", async () => {
+    renderSheet();
+    expect(await screen.findByText("Currency XAF")).toBeInTheDocument();
+  });
+
   it("names the file from the response alone — a pasted link has only a uuid", async () => {
     renderSheet();
     expect(await screen.findByText("CST-2026-0043")).toBeInTheDocument();

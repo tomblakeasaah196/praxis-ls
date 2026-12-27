@@ -96,12 +96,12 @@ describe("the shipment a costing is priced for, while no operations file exists"
     expect(asked.some((p) => p.startsWith("/costing-requests/cr1?lang=fr"))).toBe(true);
   });
 
-  it("once the price went to Sales, no longer says when it is due, and says who sent it", async () => {
+  it("once the price went to Sales, no longer says when it is due, and says when it went", async () => {
     const sent = { priced_at: "2026-12-26T08:40:00Z", priced_by_name: "Serge Tchoua" };
     open({ status: "APPROVED_LOCKED", correctable: false, costing_request: { ...SHEET.costing_request, status: "PRICED", ...sent } }, { ...ASK, status: "PRICED", ...sent });
     const panel = cardOf(await screen.findByText("Shanghai → Douala"));
     expect(panel.querySelector("time")).toBeNull();
-    expect(screen.getByText("Sent to Sales").closest("dl")).toHaveTextContent(/Serge Tchoua.*26 Dec 2026/);
+    expect(screen.getByText("Sent to Sales").closest("dl")).toHaveTextContent(/Sent to Sales\s*26 Dec 2026/);
   });
 
   it("leaves the sheet usable when the request cannot be read, and can be tried again", async () => {

@@ -94,7 +94,7 @@ import {
   type LineDraft,
 } from "./costing-model";
 import { SuggestDialog } from "./costing-suggest";
-import { sendCostingToSales, stoppedWords } from "@/lib/costing-request-api";
+import { stoppedWords } from "@/lib/costing-request-api";
 import { CreateQuotationButton } from "./create-quotation";
 import { useCan, useCanMove } from "@/lib/route-access";
 import { transitionActions } from "@praxis/shared";
@@ -109,7 +109,7 @@ const TONES: Record<string, Tone> = {
 };
 const tone = (s?: string | null): Tone => TONES[String(s || "")] || "mute";
 
-/** Approved, so Send to Sales and Create Quotation are offered (E2E-02). */
+/** Approved, so Create Quotation is offered (E2E-02). */
 const APPROVED = new Set(["APPROVED_LOCKED", "UNLOCK_REQUESTED"]);
 
 /* ── The amendment block ───────────────────────────────────────────────────── */
@@ -617,14 +617,9 @@ export function CostingSheet360({
   const canSuggest = Boolean(c.dossier_id || request?.service_type_id);
   const ask = c.costing_request || null;
   const stopped = file ? null : stoppedWords(ask);
-  // E2E-02 (owner, 17/12/2026): Send to Sales and Create Quotation appear only
-  // once the costing is APPROVED, never while it waits.
+  // E2E-02 (owner, 17/12/2026): Create Quotation appears only once the costing is
+  // APPROVED, never while it waits. The approval itself sends it to Sales (COST-5).
   const approved = APPROVED.has(c.status);
-  const maySend =
-    ask?.status === "IN_PROGRESS" &&
-    can("edit") &&
-    (lines || []).length > 0 &&
-    approved;
   const personName = (uid?: string | null) => {
     if (!uid) return null;
     const u = (users || []).find((x) => x.user_id === uid);
@@ -650,7 +645,7 @@ export function CostingSheet360({
     ...(c.returns || []).map((r, i) => ({ key: `returned-${i}`, label: tr("Sent Back"), who: r.by_name, at: r.at, reason: r.reason })),
     ...(c.versions_rejected || []).map((r, i) => ({ key: `version-${i}`, label: tr("New Version Rejected"), who: r.by_name, at: r.at, reason: r.reason })),
     { key: "approved", label: tr("Approved"), who: c.approved_by_name || personName(c.approver_id), at: c.approved_at },
-    { key: "sent", label: tr("Sent to Sales"), who: ask?.priced_by_name, at: ask?.priced_at },
+    { key: "sent", label: tr("Sent to Sales"), who: null, at: ask?.priced_at },
   ]
     .filter((s): s is Step => Boolean(s.at))
     .sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
@@ -665,24 +660,6 @@ export function CostingSheet360({
         label={tr("Print / Preview")}
         beforeOpen={beforePreview}
       />
-      {/* ENG-04: the ask from Sales is answered from the sheet it is priced in,
-          once the costing is approved (E2E-02). */}
-      {maySend && (
-        <Button
-          variant="outline"
-          disabled={dirty || (busy && pending !== "send")}
-          loading={pending === "send"}
-          onClick={() =>
-            run("send", async () => {
-              await sendCostingToSales(ask!.costing_request_id);
-              toast.success(tr("Sent to Sales"));
-              refresh();
-            })
-          }
-        >
-          {tr("Send to Sales")}
-        </Button>
-      )}
       {/* Meeting 6, G1: one click to a DRAFT quotation, priced directly, once
           the costing is approved (E2E-02). */}
       {approved && (
@@ -838,8 +815,12 @@ export function CostingSheet360({
           }
         >
           {approval?.in_chain
-            ? tr("It is decided in Approvals. Send to Sales and Create Quotation appear once it is approved.")
-            : tr("Send to Sales and Create Quotation appear once it is approved.")}
+            ? ask
+              ? tr("It is decided in Approvals. Once approved, it goes to Sales by itself and Create Quotation appears.")
+              : tr("It is decided in Approvals. Create Quotation appears once it is approved.")
+            : ask
+              ? tr("Once approved, it goes to Sales by itself and Create Quotation appears.")
+              : tr("Create Quotation appears once it is approved.")}
         </Callout>
       )}
       {c.status === "SUBMITTED_FOR_VALIDATION" && (
@@ -1223,7 +1204,8 @@ export function CostingSheet360({
   const pills = (
     <>
       <Pill tone={stateTone(c, tone)}>{stateLabel(c)}</Pill>
-      {ccy !== "XAF" && <Pill tone="orange">{ccy}</Pill>}
+      {/* The one currency of the sheet, whichever it is (COST-10). */}
+      <Pill tone={ccy !== "XAF" ? "orange" : "mute"}>{`${tr("Currency")} ${ccy}`}</Pill>
     </>
   );
   /** The file or the request it prices, as a way there. */
