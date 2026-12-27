@@ -66,6 +66,7 @@ const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
 const paperLanguage = require("../../../services/documents/paper-language");
+const { mailBrand } = require("../../../services/mail-brand");
 const { signUrl } = require("../../../services/signatures/sign-link");
 const words = require("./paper-mail");
 const { OPEN_REQUEST } = require("./paper-signature");
@@ -171,7 +172,8 @@ function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberO
     const theirs = contacts.find((c) => same(c.email, to));
     const only = await paperLanguage.fixed(client, docType);
     const language = (only && upper(only)) || (theirs && theirs.language) || upper(await template().documentLanguage(client, docType, printed, null));
-    const subject = (lang) => words.subjectFor({ docType, status: row.status, number: numberOf(row), dossierRef: row.dossier_ref, language: lang });
+    const { subjectStyle } = await mailBrand(client);
+    const subject = (lang) => words.subjectFor({ docType, status: row.status, number: numberOf(row), language: lang, style: subjectStyle });
     const offer = await signingOffer(client, { id, status: row.status, may });
     return {
       to,

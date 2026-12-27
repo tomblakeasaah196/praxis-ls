@@ -1,3 +1,4 @@
+import type { paperSubjects } from "@shared";
 import { tenant, tenantWithProgress } from "./api-client";
 
 /** A partner/brand chip shown on the legacy landing hero. */
@@ -41,6 +42,8 @@ export type Branding = {
   fontMono?: string | null;
   radius?: string | null;
   theme?: "dark" | "light" | null;
+  /** How the subject of an email about a paper is written (LAN-04). Null is the default, slashes. */
+  emailSubjectStyle?: paperSubjects.Style | null;
   /** The company's Default Language (Corporate Entities): the sign-in page's. */
   defaultLanguage?: "en" | "fr";
 

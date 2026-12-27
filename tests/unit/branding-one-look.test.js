@@ -257,7 +257,13 @@ describe("D7 and X-01: staff emails wear the company's look", () => {
   test("mailBrand reads the Display Name, primary and an absolute logo", async () => {
     const db = fakeDb({ "appearance.display_name": "Acme Freight", "appearance.primary_color": "#0B1F3A", "appearance.logo_url": "/media/tenant_acme/branding/logo.png" });
     const b = await mailBrand(db, { origin: "https://acme.app.test" });
-    expect(b).toEqual({ name: "Acme Freight", primary: "#0B1F3A", onPrimary: null, logo: "https://acme.app.test/media/tenant_acme/branding/logo.png" });
+    expect(b).toEqual({ name: "Acme Freight", primary: "#0B1F3A", onPrimary: null, logo: "https://acme.app.test/media/tenant_acme/branding/logo.png", subjectStyle: "SLASHES" });
+  });
+
+  test("the style of email subjects is part of the look, and one it does not know is the default (LAN-04)", async () => {
+    const style = async (v) => (await mailBrand(fakeDb({ "appearance.email_subject_style": v }))).subjectStyle;
+    expect(await style("ACTION_FIRST")).toBe("ACTION_FIRST");
+    expect(await style("SHOUTING")).toBe("SLASHES");
   });
 
   test("an unreadable brand sends as the product, never throws", async () => {

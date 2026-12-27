@@ -43,6 +43,12 @@ import {
 // Hoisted above every import below — which is why the screens are imported after.
 vi.mock("@/lib/api-client", async () => apiClientMock());
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
+// The company's look, which the app always gives a screen: the quotation's send
+// window writes its subject in the company's style (LAN-04).
+vi.mock("@/app/branding/branding-context", async () => {
+  const actual = await vi.importActual<typeof import("@/app/branding/branding-context")>("@/app/branding/branding-context");
+  return { ...actual, useBranding: () => ({ branding: {}, ready: true, brandingFailed: false, setBranding: () => {}, reload: async () => {} }) };
+});
 
 import { asked as extraChargeAsked, estimate as extraChargeEstimate, rates as extraChargeRates } from "@/test/extra-charges";
 import { InvoicesPage } from "./finance/invoices";

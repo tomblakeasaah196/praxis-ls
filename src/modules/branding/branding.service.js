@@ -63,6 +63,8 @@ const KEYS = {
   radius: "radius",
   // theme mode
   theme: "brand_theme",
+  // the style of email subjects (LAN-04), one of @praxis/shared paperSubjects
+  emailSubjectStyle: "email_subject_style",
 };
 
 async function getBranding(client) {

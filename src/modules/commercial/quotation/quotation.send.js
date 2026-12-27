@@ -54,6 +54,7 @@ const { atomically } = require("../../../shared/db/tx");
 const { fixRate } = require("../../../shared/finance/quotation-in-francs");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
+const { numberedSubject } = require("@praxis/shared").paperSubjects;
 
 // Read when used: mail reaches back into the modules that send.
 const conversations = () => require("../../mail/mail/record-conversations");
@@ -131,8 +132,8 @@ async function coveringMail(client, q, { message, url, language, attached }) {
   }), { company });
 }
 
-/** The subject names the quotation: its number joins it when not already there (E2E-25). */
-const subjectWithNumber = (subject, number) => (number && !String(subject).includes(number) ? `${subject} (${number})` : subject);
+/** The subject names the quotation: its number joins it when not already there (E2E-25, LAN-04). */
+const subjectWithNumber = (subject, number) => numberedSubject(subject, number, Object.values(require("./quotation.mail").TITLES.QUOTATION));
 
 /** Who a conversation about this quotation would be with: the company, its people and its file. */
 async function about(client, id) {

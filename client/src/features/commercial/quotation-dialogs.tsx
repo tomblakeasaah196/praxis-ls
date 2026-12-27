@@ -7,7 +7,8 @@
  * the editor page as `useConfirm()` calls that name what they do.
  */
 import * as React from "react";
-import { quotation as shared } from "@shared";
+import { paperSubjects, quotation as shared } from "@shared";
+import { useBranding } from "@/app/branding/branding-context";
 import { tr, tv } from "@/lib/i18n";
 import i18n from "i18next";
 import { Button } from "@/components/ui/button";
@@ -53,8 +54,8 @@ type Lang = "EN" | "FR";
  * contact by default), Cc, Bcc, Subject and Message, with the quotation's PDF
  * attached (one document since 17/12/2026). The server issues it, opens the
  * link until the offer lapses, moves the request to Quoted and sets the
- * follow-up. The subject names the company; the server adds the number the send
- * gives a draft (E2E-25). It opens on the company's sales mailbox when this
+ * follow-up. The subject names the quotation; the server adds the number the
+ * send gives a draft (E2E-25). It opens on the company's sales mailbox when this
  * person may send from it (MAIL-2).
  */
 export function SendDialog({ open, ...rest }: { open: boolean; onClose: () => void; q: Quotation; language: Lang; onSent: (r: SendResult) => void }) {
@@ -94,13 +95,11 @@ function SendForm({
   title: string;
   defaults: QuotationSendDefaults;
 }) {
-  const [subject, setSubject] = React.useState(
-    () =>
-      q.sent_subject ||
-      (q.doc_number
-        ? tv("Quotation {{number}} for {{company}}", { number: q.doc_number, company: partyName(q) })
-        : tv("Quotation for {{company}}", { company: partyName(q) })),
-  );
+  const style = useBranding().branding.emailSubjectStyle;
+  /** The paper, its number and what we ask, in the company's style (LAN-04). A draft gets its number on sending. */
+  const subjectIn = (l: Lang) =>
+    paperSubjects.paperSubject({ paper: l === "FR" ? "Devis" : "Quotation", number: q.doc_number, ask: "ANSWER", language: l, style });
+  const [subject, setSubject] = React.useState(() => q.sent_subject || subjectIn(language));
   const [message, setMessage] = React.useState("");
   const [lang, setLang] = React.useState<Lang>(language);
   const [entityId, setEntityId] = React.useState<string | null>(q.entity_id);
@@ -129,6 +128,12 @@ function SendForm({
       live = false;
     };
   }, [asked, setPeople]);
+
+  /** The subject follows the language until somebody writes their own. */
+  function pickLanguage(next: Lang) {
+    if (subject === subjectIn(lang)) setSubject(subjectIn(next));
+    setLang(next);
+  }
 
   const offered = q.languages && q.languages.length ? q.languages : ([q.language || "EN"] as Lang[]);
 
@@ -229,7 +234,7 @@ function SendForm({
           <Textarea rows={5} value={message} onChange={(e) => setMessage(e.target.value)} />
         </Field>
         {offered.length > 1 ? (
-          <Segmented label={tr("PDF language")} value={lang} options={offered.map((l) => ({ value: l, label: l }))} onChange={(v) => setLang(v as Lang)} />
+          <Segmented label={tr("PDF language")} value={lang} options={offered.map((l) => ({ value: l, label: l }))} onChange={(v) => pickLanguage(v as Lang)} />
         ) : null}
         {!q.doc_number && !q.entity_id ? (
           <Field label={tr("Entity")} required error={errors.entity_id}>

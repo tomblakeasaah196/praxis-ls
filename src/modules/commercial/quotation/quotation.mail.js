@@ -29,6 +29,7 @@ const { mailBrand } = require("../../../services/mail-brand");
 const { moneyText, langOf } = require("../../../shared/text/figures");
 const { formalGreeting, opensWithGreeting } = require("../../../shared/text/greeting");
 const { dateFmt } = require("../../../services/documents/templates/kit");
+const { paperSubject } = require("@praxis/shared").paperSubjects;
 
 const has = (v) => v !== null && v !== undefined && String(v).trim() !== "";
 const text = (v) => String(v ?? "").trim();
@@ -75,13 +76,19 @@ function covering({ message, url, language, number, title, service, from, to, to
   };
 }
 
-function acknowledged({ reference, company, language, service, from, to, incoterm, goods, delivery }) {
+/** What the emails call it, for the subject and for the number a draft is given on sending. */
+const TITLES = Object.freeze({ QUOTATION: { en: "Quotation", fr: "Devis" }, REQUEST: { en: "Quotation request", fr: "Demande de devis" } });
+/** Their subjects, named by what they are about; the company's style writes them (LAN-04). */
+const acknowledgedAbout = ({ reference, language }) => ({ paper: TITLES.REQUEST[langOf(language)], number: reference, ask: "RECEIVED", language: langOf(language) });
+const acceptedAbout = ({ number, language }) => ({ paper: TITLES.QUOTATION[langOf(language)], number, ask: "ACCEPTED", language: langOf(language) });
+
+function acknowledged({ reference, company, language, service, from, to, incoterm, goods, delivery, style = null }) {
   const lang = langOf(language);
   const fr = lang === "fr";
   const who = has(company) ? (fr ? ` adressée à ${text(company)}` : ` to ${text(company)}`) : "";
   return {
     lang,
-    subject: withRef(fr ? "Nous avons bien reçu votre demande" : "We received your request", reference),
+    subject: paperSubject({ ...acknowledgedAbout({ reference, language }), style }),
     heading: fr ? "Nous avons bien reçu votre demande" : "We received your request",
     preheader: subjectOf({ service, from, to }),
     lead: [
@@ -106,14 +113,14 @@ function acknowledged({ reference, company, language, service, from, to, incoter
   };
 }
 
-function accepted({ number, language, title, service, from, to, total, vat, currency, signedBy, signedOn, attached = true }) {
+function accepted({ number, language, title, service, from, to, total, vat, currency, signedBy, signedOn, attached = true, style = null }) {
   const lang = langOf(language);
   const fr = lang === "fr";
   const doc = has(number) ? text(number) : (fr ? "votre devis" : "your quotation");
   const signed = [signedBy, has(signedOn) ? dateFmt(signedOn) : ""].filter(has).join(", ");
   return {
     lang,
-    subject: fr ? `${withRef("Devis", number)} accepté : merci` : `${withRef("Quotation", number)} accepted: thank you`,
+    subject: paperSubject({ ...acceptedAbout({ number, language }), style }),
     heading: fr ? "Votre devis est accepté" : "Your quotation is accepted",
     preheader: [doc, subjectOf({ title, service, from, to })].filter(has).join(", "),
     lead: [
@@ -179,4 +186,4 @@ async function requested(client, quoteRequestId, language) {
   return rows[0] || {};
 }
 
-module.exports = { covering, acknowledged, accepted, dressed, companyName, requested, subjectOf, totalText };
+module.exports = { TITLES, covering, acknowledged, acknowledgedAbout, accepted, acceptedAbout, dressed, companyName, requested, subjectOf, totalText };

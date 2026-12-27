@@ -15,6 +15,7 @@ jest.mock("../../src/modules/commercial/quotation/quotation.repo", () => {
 jest.mock("../../src/modules/commercial/quotation/quotation.service", () => ({ get: jest.fn(async () => ({ quotation_id: "q1" })), signature: { read: jest.fn(async () => ({ ours: null })) } }));
 jest.mock("../../src/modules/commercial/quotation/quotation.document", () => ({ asSent: jest.fn(async () => ({})), signedFile: jest.fn(async () => null), render: jest.fn(async () => ({ html: "<p>q</p>" })) }));
 jest.mock("../../src/modules/commercial/quotation/quotation.mail", () => ({
+  TITLES: jest.requireActual("../../src/modules/commercial/quotation/quotation.mail").TITLES,
   companyName: jest.fn(async () => "The Company"), requested: jest.fn(async () => ({})), covering: jest.fn(() => ({})), dressed: jest.fn(async () => ({ html: "<p>Our offer</p>", text: "Our offer" })),
 }));
 jest.mock("../../src/modules/hr/careers/careers.link", () => ({ careersBase: jest.fn(async () => "https://t.example") }));

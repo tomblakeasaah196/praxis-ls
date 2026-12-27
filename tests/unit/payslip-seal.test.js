@@ -159,11 +159,11 @@ describe("the payslip email", () => {
       expect(html.match(/<a /g)).toHaveLength(1);
       expect(html).toContain('href="https://x.test/ack?i=1"');
     }
-    expect(mail.compose({ lang: "fr", name: "Jean", period: "2026-07" }).subject).toBe("Votre bulletin de paie de juillet 2026");
-    expect(mail.compose({ lang: "en", name: "Jean", period: "2026-07" }).subject).toBe("Your payslip for July 2026");
+    expect(mail.compose({ lang: "fr", name: "Jean", period: "2026-07" }).subject).toBe("Bulletin de paie // juillet 2026 // Merci de confirmer la réception");
+    expect(mail.compose({ lang: "en", name: "Jean", period: "2026-07" }).subject).toBe("Payslip // July 2026 // Please confirm receipt");
     // French elides before a vowel: "d'avril", never "de avril".
     for (const [period, month] of [["2026-04", "d'avril"], ["2026-08", "d'août"], ["2026-10", "d'octobre"]]) {
-      expect(mail.compose({ lang: "fr", name: "Jean", period }).subject).toBe(`Votre bulletin de paie ${month} 2026`);
+      expect(mail.compose({ lang: "fr", name: "Jean", period }).text).toContain(`bulletin de paie ${month} 2026`);
     }
   });
 
@@ -188,7 +188,7 @@ describe("the payslip email", () => {
     expect(out).toEqual({ sent: 1, no_email: 0, failed: 0 });
     expect(send).toHaveBeenCalledWith(c, expect.objectContaining({
       to: "jean@x.test", sendPoint: "payslip.sent", entityId: "e-1", entityRef: "payslip:i-1", language: "en",
-      subject: "Your payslip for July 2026",
+      subject: "Payslip // July 2026 // Please confirm receipt",
       attachments: [expect.objectContaining({ contentType: "application/pdf" })],
     }));
     expect(c.queries.some((q) => /SET payslip_emailed_at = now\(\)/.test(q.sql))).toBe(true);
