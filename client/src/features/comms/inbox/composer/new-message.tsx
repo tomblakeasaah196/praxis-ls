@@ -20,11 +20,14 @@
  * new message does not, so somebody has to choose, and the composer should not
  * grow a second identity as a mailbox chooser. This wrapper answers "from
  * where" and hands the composer a decided `connectionId`.
+ *
+ * Since 27/12/2026 it also answers "in which conversation" (MAIL-1): From, then
+ * "Attach to an Existing Conversation", with the same fields as every other
+ * window that writes to somebody outside (components/mail/email-sender.tsx).
  */
 import * as React from "react";
 import { withChunkReload } from "@/lib/chunk-reload";
 import { Dialog } from "@/components/ui/dialog";
-import { Field, Select } from "@/components/ui/modal";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { Callout } from "@/components/ui/callout";
 import { Button } from "@/components/ui/button";
@@ -33,9 +36,13 @@ import { tr, tv } from "@/lib/i18n";
 import { serverWords } from "@/lib/server-words";
 import { dateTimeFmt } from "@/lib/format";
 import * as api from "@/lib/mail-api";
+import { conversationsPath } from "@/lib/mail-api-work";
 import type { ExtraRecipient } from "./recipient-field";
 import { canWriteFrom } from "./can-write-from";
 import { useCan } from "@/lib/route-access";
+import { SenderFields } from "@/components/mail/email-sender";
+import { useSender } from "@/components/mail/use-email-sender";
+import type { MailConversation } from "@/components/conversation-picker";
 
 /** "17:34" today, a date and time otherwise. */
 function whenFailed(iso: string | null | undefined): string {
@@ -101,25 +108,7 @@ const Composer = React.lazy(
   withChunkReload(() => import("./index").then((m) => ({ default: m.Composer }))),
 );
 
-export function NewMessageDialog({
-  open,
-  onClose,
-  onSent,
-  onDiscarded,
-  title,
-  to = [],
-  cc = [],
-  subject = null,
-  subjectPrefix = "",
-  bodyText = null,
-  bodyHtml = null,
-  vaultAttachments = [],
-  recipientExtras = [],
-  entityRef = null,
-  languageNote = null,
-  draft = null,
-  connectionId = null,
-}: {
+type NewMessageProps = {
   open: boolean;
   onClose: () => void;
   onSent?: () => void;
@@ -138,6 +127,8 @@ export function NewMessageDialog({
   recipientExtras?: ExtraRecipient[];
   /** Files the message to a record — the thread then shows on that record. */
   entityRef?: string | null;
+  /** Other records its conversations may be filed under: the client of an invoice, `client:<id>`. */
+  conversationRefs?: string[];
   /**
    * Which language the attachment and the covering note came out in.
    *
@@ -150,10 +141,9 @@ export function NewMessageDialog({
   /**
    * A saved draft to reopen, from the Drafts list.
    *
-   * It carries its own mailbox, so the picker below is skipped rather than
-   * offered: a draft written from billing@ reopening on the personal mailbox,
-   * because that one happens to be the default, would change who the message
-   * comes from without saying so.
+   * It carries its own mailbox, which From opens on: a draft written from
+   * billing@ reopening on the personal mailbox, because that one happens to be
+   * the default, would change who the message comes from without saying so.
    */
   draft?: api.Draft | null;
   /**
@@ -169,32 +159,35 @@ export function NewMessageDialog({
    * the picker below stays offered so the choice can be changed.
    */
   connectionId?: string | null;
-}) {
+};
+
+/** The conversation a kept draft was attached to, as its own row says it. */
+function attachedTo(draft: api.Draft | null | undefined, connected: api.Mailbox[]): MailConversation | null {
+  const box = connected.find((c) => c.email_connection_id === draft?.email_connection_id);
+  if (!draft?.email_thread_id || draft.kind !== "NEW" || !box) return null;
+  const subject = draft.subject || "";
+  return {
+    conversation_id: draft.email_thread_id,
+    subject: subject.replace(/^\s*re\s*:\s*/i, "") || null,
+    reply_subject: subject,
+    connection_id: box.email_connection_id,
+    mailbox: box.email_address,
+    with: null,
+    participants: [],
+    to: draft.to_address,
+    cc: draft.cc_address,
+    preview: null,
+    last_message_at: draft.updated_at || "",
+  };
+}
+
+export function NewMessageDialog(props: NewMessageProps) {
+  const { open, onClose, title, draft } = props;
   // `myMailboxes`, not `listConnections`: the latter is the caller's OWN
   // connections only, so a shared mailbox they had been given could be read in
   // the inbox and never chosen here.
   const conns = useResource(() => api.myMailboxes(), []);
   const connected = (conns.data || []).filter(canWriteFrom);
-  const [connId, setConnId] = React.useState("");
-  const chosen = connected.find((c) => c.email_connection_id === connId) || null;
-
-  React.useEffect(() => {
-    if (connId) return;
-    const usable = (id?: string | null) =>
-      (id && connected.some((c) => c.email_connection_id === id) ? id : "");
-    const preferred =
-      // A reopened draft's own mailbox first — see the `draft` prop.
-      usable(draft?.email_connection_id)
-      // Then where the caller already is: the mailbox open on the screen behind
-      // this dialog. Checked against the connected list, because a mailbox that
-      // has since been disconnected would otherwise seed a composer that cannot
-      // send and a picker showing a value it does not have.
-      || usable(connectionId)
-      || connected.find((c) => c.is_default)?.email_connection_id
-      || connected[0]?.email_connection_id
-      || "";
-    if (preferred) setConnId(preferred);
-  }, [connected, connId, connectionId, draft?.email_connection_id]);
 
   if (!open) return null;
 
@@ -217,59 +210,96 @@ export function NewMessageDialog({
           </Callout>
         )}
 
-        {/* A reopened draft too: it opens on the mailbox it was kept with, and
-            nothing said which one until it had been sent from there. */}
-        {connected.length > 1 && (
-          <Field label={tr("From Mailbox")}>
-            <Select value={connId} onChange={(e) => setConnId(e.target.value)}>
-              {connected.map((c) => (
-                <option key={c.email_connection_id} value={c.email_connection_id}>
-                  {c.email_address}{c.is_default ? ` (${tr("default")})` : ""}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        )}
-
-        {chosen && <SyncWarning mailbox={chosen} onRetried={conns.reload} />}
-
-        {languageNote && (
-          <p className="text-xs text-muted-foreground">{languageNote}</p>
-        )}
-
         {conns.loading && <LoadingRow label={tr("Finding your mailbox…")} />}
 
-        {connId && (
-          <React.Suspense fallback={<LoadingRow label={tr("Opening the composer…")} />}>
-            <div className="rounded-lg border border-border">
-              <Composer
-                // A different draft is a different message: remounting is what
-                // re-seeds the editor, whose instance is built once so a
-                // keystroke never costs the caret.
-                key={draft?.email_draft_id || "new"}
-                connectionId={connId}
-                mailboxKind={chosen?.kind || null}
-                draft={draft}
-                kind={draft?.kind || "NEW"}
-                threadId={draft?.email_thread_id || null}
-                replyToMessageId={draft?.reply_to_message_id || null}
-                initialTo={to}
-                initialCc={cc}
-                initialSubject={subject}
-                subjectPrefix={subjectPrefix}
-                initialBodyText={bodyText}
-                initialBodyHtml={bodyHtml}
-                initialVaultAttachments={vaultAttachments}
-                recipientExtras={recipientExtras}
-                entityRef={entityRef}
-                onClose={onClose}
-                onSent={() => { onSent?.(); onClose(); }}
-                onDiscarded={onDiscarded}
-              />
-            </div>
-          </React.Suspense>
+        {connected.length > 0 && (
+          // A different draft is a different message: remounting is what
+          // re-seeds the editor, whose instance is built once so a keystroke
+          // never costs the caret.
+          <MessageForm key={draft?.email_draft_id || "new"} {...props} connected={connected} onRetried={conns.reload} />
         )}
       </div>
     </Dialog>
+  );
+}
+
+function MessageForm({
+  onClose,
+  onSent,
+  onDiscarded,
+  to = [],
+  cc = [],
+  subject = null,
+  subjectPrefix = "",
+  bodyText = null,
+  bodyHtml = null,
+  vaultAttachments = [],
+  recipientExtras = [],
+  entityRef = null,
+  conversationRefs = [],
+  languageNote = null,
+  draft = null,
+  connectionId = null,
+  connected,
+  onRetried,
+}: NewMessageProps & { connected: api.Mailbox[]; onRetried: () => void }) {
+  const [choices] = React.useState(() => {
+    const usable = (id?: string | null) => (id && connected.some((c) => c.email_connection_id === id) ? id : null);
+    return {
+      company: null,
+      // A reopened draft's own mailbox first (see the `draft` prop), then where
+      // the caller already is: the mailbox open on the screen behind this
+      // dialog. Checked against the connected list, because a mailbox that has
+      // since been disconnected would open a composer that cannot send.
+      selected:
+        usable(draft?.email_connection_id)
+        ?? usable(connectionId)
+        ?? (connected.find((c) => c.is_default) ?? connected[0]).email_connection_id,
+    };
+  });
+  const [kept] = React.useState(() => attachedTo(draft, connected));
+  const sender = useSender({
+    choices: { ...choices, mailboxes: connected.map((c) => ({ id: c.email_connection_id, address: c.email_address, is_default: c.is_default })) },
+    suggested: kept,
+  });
+  const chosen = connected.find((c) => c.email_connection_id === sender.mailbox) || null;
+  // A reply or a forward kept in Drafts is in its conversation already.
+  const isNew = !draft || draft.kind === "NEW";
+  const refs = [entityRef || draft?.entity_ref, ...conversationRefs].filter(Boolean).join(",");
+
+  return (
+    <>
+      <SenderFields sender={sender} attachable={isNew} path={conversationsPath(refs)} />
+
+      {chosen && <SyncWarning mailbox={chosen} onRetried={onRetried} />}
+
+      {languageNote && <p className="text-xs text-muted-foreground">{languageNote}</p>}
+
+      <React.Suspense fallback={<LoadingRow label={tr("Opening the composer…")} />}>
+        <div className="rounded-lg border border-border">
+          <Composer
+            connectionId={sender.mailbox}
+            mailboxKind={chosen?.kind || null}
+            draft={draft}
+            kind={draft?.kind || "NEW"}
+            attach={{ on: sender.attach, conversation: sender.conversation }}
+            threadId={isNew ? null : draft?.email_thread_id || null}
+            replyToMessageId={draft?.reply_to_message_id || null}
+            initialTo={to}
+            initialCc={cc}
+            initialSubject={subject}
+            subjectPrefix={subjectPrefix}
+            initialBodyText={bodyText}
+            initialBodyHtml={bodyHtml}
+            initialVaultAttachments={vaultAttachments}
+            recipientExtras={recipientExtras}
+            entityRef={entityRef}
+            onClose={onClose}
+            onSent={() => { onSent?.(); onClose(); }}
+            onDiscarded={onDiscarded}
+          />
+        </div>
+      </React.Suspense>
+    </>
   );
 }

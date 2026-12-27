@@ -381,6 +381,10 @@ router.delete("/drafts/:id", composer, requirePermission(M, "edit"), c.discardDr
 
 router.get("/outbox", composer, requirePermission(M, "view"), c.outbox);
 
+// The conversations a new email can be attached to, in one mailbox this person
+// may send from. `create`, as sending: it exists only to write into one.
+router.get("/conversations", composer, requirePermission(M, "create"), c.conversations);
+
 // Queues; it does not send. The response says when the message will actually go.
 router.post("/send", composer, requirePermission(M, "create"), v.send, c.send);
 // Undo. Succeeds only while the row is still HELD — the database decides the

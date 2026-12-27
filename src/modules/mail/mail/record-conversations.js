@@ -102,6 +102,9 @@ function answerTo(last, mailbox) {
   return { to, cc: fresh([...(last.to_address || []), ...(last.cc_address || [])]) };
 }
 
+/** The records named in a query, "lead:…,client:…"; anything else in it is left out. */
+const refsOf = (value) => String(value || "").split(",").map((r) => r.trim()).filter((r) => /^[a-z_]{2,40}:[\w-]{1,64}$/.test(r)).slice(0, 5);
+
 /**
  * `refs` are the record's own (`client:…`, `dossier:…`), `addresses` its people's.
  * With a mailbox chosen and nothing of this record in it, its latest are offered:
@@ -212,4 +215,4 @@ async function send(mail, { actor, into, message, entityRef = null, sendPoint, e
   return { suppressed: env !== "live" };
 }
 
-module.exports = { find, suggested, open, send };
+module.exports = { find, suggested, open, send, refsOf };

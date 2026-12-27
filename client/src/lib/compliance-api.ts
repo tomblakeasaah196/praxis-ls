@@ -138,7 +138,7 @@ export const requestOptions = (kind: string, partyId: string) =>
 export const sendRequest = (
   kind: string,
   partyId: string,
-  body: { document_type_ids: string[]; connection_id: string; to: string[]; cc: string[]; language: "en" | "fr"; subject?: string; intro?: string },
+  body: { document_type_ids: string[]; connection_id: string; to: string[]; cc: string[]; bcc?: string[]; conversation_id?: string | null; language: "en" | "fr"; subject?: string; intro?: string },
 ) => post<Queued & { request_id: string; portal_requests: number }>(`/compliance/parties/${kind}/${partyId}/requests`, body);
 export const chase = (requestId: string) => post<Queued>(`/compliance/requests/${requestId}/chase`);
 export const approveReceived = (

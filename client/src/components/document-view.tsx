@@ -599,6 +599,8 @@ export function DocumentPage() {
             note: c.role || compose.counterparty?.party_name || null,
           }))}
           entityRef={`${compose.doc_type.toLowerCase()}:${compose.record_id}`}
+          // Its conversations are filed under the party, a client or a supplier: the id says which.
+          conversationRefs={compose.counterparty ? [`client:${compose.counterparty.party_id}`, `supplier:${compose.counterparty.party_id}`] : []}
           languageNote={languageNote(compose.language)}
         />
       )}

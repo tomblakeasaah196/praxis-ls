@@ -478,6 +478,8 @@ export declare namespace compliance {
     connection_id: string;
     to: string[];
     cc: string[];
+    bcc?: string[];
+    conversation_id?: string | null;
     language: "en" | "fr";
     subject?: string;
     intro?: string;
