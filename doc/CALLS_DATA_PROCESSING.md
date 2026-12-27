@@ -31,6 +31,10 @@ on. Even then, the person being called can choose **Answer without recording**;
 the server records that choice on the call (`comms_call.recording_declined_at`)
 and neither side records.
 
+The company's call settings are the same in LIVE and TEST: calls are real in
+both modes, so the settings service reads and saves them on LIVE whichever mode
+is on screen.
+
 ## Who receives what
 
 | Company | Country | Receives | When |

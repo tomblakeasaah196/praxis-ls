@@ -73,10 +73,13 @@ export function Avatar({
   }
   return (
     <span
-      // --primary-ink for the initials: they are type, and the raw brand orange
-      // fails AA as text (F13). The tinted ground still uses --primary.
+      // The disc is --primary at 14% over the card, and the initials take the
+      // text colour of where they stand: they are type, and the raw brand
+      // colour fails AA as text (F13). `color-mix`, because `bg-primary/10`
+      // compiles to nothing on a core token and left the initials with no disc
+      // at all (FRONTEND_GUIDE, "not local to these rows").
       className={cn(
-        "flex shrink-0 items-center justify-center rounded-full bg-primary/10 font-semibold text-primary-ink",
+        "flex shrink-0 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--primary)_14%,var(--card))] font-semibold",
         size === "sm" ? "h-7 w-7 text-micro" : "h-9 w-9 text-label",
         className,
       )}
