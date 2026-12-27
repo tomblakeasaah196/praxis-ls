@@ -74,6 +74,10 @@ const ALLOW_BASE_TABLE = {
     "Owns the draft lifecycle. `sweepDrafts` enumerates drafts ON PURPOSE — it " +
     "is the one query in the codebase whose job is to find them — and the " +
     "delete is scoped to status = 'DRAFT'. The view would return nothing.",
+  "modules/operations/operations_file/operations_file.report.repo.js":
+    "The head of one KNOWN file's report (`head`, by dossier_id). It needs the " +
+    "closing (15758), and the view's columns stopped at 0671. The query leaves " +
+    "a DRAFT out itself.",
   "modules/operations/operations_file/operations_file.repo.js":
     "`headerJoins(dossierId)` only — what the ids on ONE known file mean (client " +
     "name, service-type names, milestone progress) for the 360's header. It has " +

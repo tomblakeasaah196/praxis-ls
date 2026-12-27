@@ -656,6 +656,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_CARRIER` | 422 | — |
 | `NO_CATEGORY` | 422 | — |
 | `NO_CHANGES` | 400 | — |
+| `NO_CLIENT` | — | — |
 | `NO_COA` | 422 | — |
 | `NO_COMPANY` | — | — |
 | `NO_CONTENT_HASH` | 422 | — |

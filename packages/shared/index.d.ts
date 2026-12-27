@@ -2445,6 +2445,8 @@ export declare namespace fileClosing {
   function isReason(text: unknown): boolean;
   const transition: z.ZodType<FileTransitionInput, unknown>;
   const closing: z.ZodType<{ to: "COMPLETED" | "CANCELLED" }, unknown>;
+  /** Whom the report of a file is for, and the language of whoever downloads it. */
+  const report: z.ZodType<{ for: "us" | "client"; lang?: "en" | "fr" }, unknown>;
   const advance: z.ZodType<StageAdvanceInput, unknown>;
   const stageDocument: z.ZodType<{ evidence_vault_id: string }, unknown>;
   /** What can complete a milestone by itself. */
