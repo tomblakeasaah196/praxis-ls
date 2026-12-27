@@ -55,7 +55,7 @@ export const boxName = (l: {
 
 /** What people call a refrigerated box in either language. Never shown: only
  *  searched, so it is not translated. */
-const REEFER_WORDS = "reefer frigo frigorifique réfrigéré refrigerated";
+const REEFER_WORDS = "reefer frigo frigorifique réfrigéré refrigerated"; // @french:keep search words in both languages
 
 /** The other words a type is found by in a list's search (FIL-08): the
  *  dictionary row's own aliases, and the reefer words for the reefer family. */
