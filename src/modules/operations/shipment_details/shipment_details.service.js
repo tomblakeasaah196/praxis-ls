@@ -755,11 +755,12 @@ async function forDossier(client, dossierId, { lang = "en", clientVisibleOnly = 
  * (`applyValues` checks an edit against that one), so that is the version its
  * form shows. It used to show the published one: once a service's form had been
  * changed, the edit form of every older file asked questions the save then
- * refused as unknown. Another service type is asked its own, published form.
+ * refused as unknown. Another service type is asked its own, published form, and so is a DRAFT.
  */
 async function formFor(client, serviceTypeId, { lang = "en", dossierId = null } = {}) {
   const file = dossierId ? await repo.dossierFor(client, dossierId) : null;
-  const pinned = file && file.service_type_id === serviceTypeId
+  // A DRAFT is not created yet: it is asked the live form (FIL-02).
+  const pinned = file && file.status !== "DRAFT" && file.service_type_id === serviceTypeId
     ? await repo.fieldSetById(client, file.service_type_field_set_id)
     : null;
   const fieldSet = pinned || (await repo.activeFieldSet(client, serviceTypeId));

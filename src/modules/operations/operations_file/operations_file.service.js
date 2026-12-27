@@ -200,10 +200,11 @@ async function foldDetails(client, { data, existing = null, enforceRequired }) {
   } else {
     const { patch } = await details.applyValues(client, {
       serviceTypeId,
-      // On update the file keeps the version it was created under — republishing
-      // a form must not retroactively change what an open file is validated
-      // against. On create there is no pinned version yet, so the live one is used.
-      fieldSetId: existing ? existing.service_type_field_set_id : null,
+      // A created file keeps the version it was opened under: republishing a
+      // form must not change what an open file is validated against. A file not
+      // created yet (none, or a DRAFT) is always checked against the live form,
+      // so an option added while the new-file window is open can be used at once.
+      fieldSetId: existing && existing.status !== "DRAFT" ? existing.service_type_field_set_id : null,
       values: values || {},
       existingDetails: existing ? existing.details_json || {} : {},
       enforceRequired,
