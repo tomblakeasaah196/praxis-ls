@@ -270,6 +270,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `COPY_NOT_READY` | 409 | — |
 | `COPY_NOT_RETRYABLE` | 409 | — |
 | `COPY_NOT_WITHDRAWABLE` | 409 | — |
+| `COPY_OUT_OF_DATE` | 409 | — |
 | `COPY_PORTAL_OFF` | — | — |
 | `COPY_TOO_HEAVY` | 422 | — |
 | `COPY_TOO_LONG` | 422 | — |
@@ -768,10 +769,13 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `OWN_ROLE` | — | — |
 | `PAPER_ALREADY_APPROVED` | 409 | — |
 | `PAPER_AWAITING_APPROVAL` | 409, 422 | — |
+| `PAPER_CHANGED` | 409 | — |
+| `PAPER_IS_DRAFT` | 409 | — |
 | `PAPER_NOT_APPROVED` | 422 | — |
 | `PAPER_NOT_AWAITING` | 409 | — |
 | `PAPER_NOT_LOCKED` | 422 | — |
 | `PAPER_NOT_SIGNED_BY_US` | 422 | — |
+| `PAPER_OUT_FOR_SIGNATURE` | — | — |
 | `PAPER_SIGNED` | 422 | — |
 | `PAPER_SIGNING_UNAVAILABLE` | 422 | — |
 | `PARENT_POSTABLE` | 422 | — |

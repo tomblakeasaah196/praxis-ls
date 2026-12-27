@@ -69,6 +69,7 @@ export const STATUS_LABEL: Record<string, string> = dict({
   VALID: "Valid",
   AMENDED: "Document Changed",
   REVOKED: "Revoked",
+  REPLACED: "Replaced",
   UNKNOWN: "Cannot Check",
 });
 
@@ -90,6 +91,7 @@ const TONES: Record<string, Tone> = Object.assign(Object.create(null) as Record<
   VALID: "ok",
   AMENDED: "bad",
   REVOKED: "bad",
+  REPLACED: "mute",
   UNKNOWN: "mute",
 });
 

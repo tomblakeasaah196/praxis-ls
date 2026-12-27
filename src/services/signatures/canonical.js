@@ -46,6 +46,7 @@
 
 const crypto = require("crypto");
 const { AppError } = require("../../utils/errors");
+const printedFields = require("./printed-fields");
 
 /**
  * Rounding is part of the contract, applied INSIDE the builders. A float that
@@ -673,8 +674,42 @@ const BUILDER_SOURCE_V2 = Object.assign(Object.create(null), {
 });
 const BUILDERS_V2 = new Map(Object.entries(BUILDER_SOURCE_V2));
 
-/** The version a NEW signature of each doc type is made under. Absent means 1. */
-const CURRENT_VERSION = new Map([["EMPLOYMENT_CONTRACT", 2], ["PROFORMA_ADVANCE", 2]]);
+/**
+ * The whole page (26/12/2026, SIG-02): the version after the last one above,
+ * for every type that prints more than its figures and parties. It is that
+ * payload, plus which card the paper names and a digest of everything else the
+ * page prints (printed-fields.js). SALARY_ADVANCE_AGREEMENT prints nothing its
+ * first version does not carry, and PROPOSAL has no page: both stay at 1.
+ */
+const baseVersion = (docType) => (BUILDERS_V2.has(docType) ? 2 : 1);
+const wholeVersion = (docType) => (printedFields.isListed(docType) ? baseVersion(docType) + 1 : null);
+
+/**
+ * `signed` is the payload the signature was made with. What the paper prints
+ * from elsewhere is kept as it was then, and so is the client's card while the
+ * paper still names the same one: neither is a change to the paper. Without it
+ * (a new signature) everything is read as it stands.
+ */
+function whole(docType, doc, version, signed) {
+  const payload = { ...canonical(docType, doc, version - 1), v: version, party_ref: str(doc.party_ref), printed: printedFields.printed(docType, doc) };
+  if (!signed || !signed.printed) return payload;
+  payload.printed.around = signed.printed.around;
+  if (payload.party_ref && payload.party_ref === signed.party_ref) {
+    for (const key of printedFields.cardOf(docType)) {
+      if (key in payload) payload[key] = key === "party" ? party(signed.party) : inOrderOf(payload[key], signed[key]);
+    }
+  }
+  return payload;
+}
+
+/** A stored value with its keys as the builder writes them: jsonb gives them back in an order of its own. */
+const inOrderOf = (built, stored) =>
+  (built && typeof built === "object" && !Array.isArray(built) && stored && typeof stored === "object"
+    ? Object.fromEntries(Object.keys(built).map((k) => [k, stored[k]]))
+    : stored);
+
+/** The version a NEW signature of each doc type is made under. */
+const currentVersion = (docType) => wholeVersion(docType) || baseVersion(docType);
 
 /** Doc types that can be signed at all. */
 const SIGNABLE = Object.freeze([...BUILDERS.keys()]);
@@ -685,11 +720,10 @@ const isSignable = (docType) => typeof docType === "string" && BUILDERS.has(docT
  * Build the canonical payload for a doc type.
  *
  * `version` exists so a signature stored under v1 keeps verifying after a v2
- * is introduced: pass the version from the signature row, not the current one.
- * Today every builder is v1, so the parameter is checked and then unused — that
- * check is what makes adding v2 a local change instead of an audit.
+ * is introduced: pass the version from the signature row, not the current one,
+ * and `signed`, the payload stored beside it (see `whole`).
  */
-function canonical(docType, doc, version = 1) {
+function canonical(docType, doc, version = 1, signed = null) {
   // Map.get, inline — not a property read, and not behind a helper. See the
   // BUILDER_SOURCE docblock for why both of those matter.
   const builder = typeof docType === "string" ? BUILDERS.get(docType) : undefined;
@@ -701,6 +735,7 @@ function canonical(docType, doc, version = 1) {
       { doc_type: docType, signable: SIGNABLE },
     );
   }
+  if (Number(version) === wholeVersion(docType)) return whole(docType, doc || {}, Number(version), signed);
   if (Number(version) === 2) {
     const v2 = BUILDERS_V2.get(docType);
     if (typeof v2 === "function") return v2(doc || {});
@@ -725,26 +760,39 @@ function canonical(docType, doc, version = 1) {
  * would be MORE fragile, not less — it would silently re-order if a key were
  * renamed, changing the digest without changing the source's apparent meaning.
  */
-function hash(docType, doc, version = 1) {
-  return crypto.createHash("sha256").update(JSON.stringify(canonical(docType, doc, version))).digest("hex");
+function hash(docType, doc, version = 1, signed = null) {
+  return crypto.createHash("sha256").update(JSON.stringify(canonical(docType, doc, version, signed))).digest("hex");
 }
 
 /**
  * Both at once: the shape the signing service actually wants.
  *
  * With no version given, a NEW signature is made under the doc type's current
- * version (CURRENT_VERSION), and `version` in the result is the one used, so
+ * version (currentVersion), and `version` in the result is the one used, so
  * the caller stores it on the signature row and every later check recomputes
- * under the same builder.
+ * under the same builder. `signed` is the payload of the request being signed:
+ * everybody it asks signs the same page.
  */
-function build(docType, doc, version) {
-  const v = version === undefined || version === null ? (CURRENT_VERSION.get(docType) || 1) : Number(version);
-  const payload = canonical(docType, doc, v);
+function build(docType, doc, version, signed = null) {
+  const v = version === undefined || version === null ? currentVersion(docType) : Number(version);
+  const payload = canonical(docType, doc, v, signed);
   return {
     payload,
     hash: crypto.createHash("sha256").update(JSON.stringify(payload)).digest("hex"),
     version: v,
   };
+}
+
+/**
+ * Does this record still say what this signature was made on?
+ *
+ * A signature that came back on paper used to be stored as version 1 whatever
+ * the copy was printed under, so an old one goes by the version before this.
+ */
+function stands(sig, doc) {
+  const stored = sig.content_payload || null;
+  const version = (stored && stored.v) || (sig.assurance_level === "WET" ? baseVersion(sig.doc_type) : sig.payload_version);
+  return hash(sig.doc_type, doc, version, stored) === sig.content_hash;
 }
 
 /**
@@ -754,16 +802,25 @@ function build(docType, doc, version) {
  * compared whole, because "line 3 of 7 changed" is not a claim worth making
  * when a line may also have been inserted.
  */
+/** What a payload holds beside the contents: its own version, and the printed copy a hand-signed one came back on. */
+const NOT_CONTENTS = new Set(["v", "type", "print_job_id", "print_code", "reconciliation"]);
+const stable = (v) => JSON.stringify(printedFields.plain(v));
 function diff(before = {}, after = {}) {
   const out = [];
   const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])];
   for (const key of keys) {
-    if (key === "v" || key === "type") continue;
-    const a = JSON.stringify(before[key]);
-    const b = JSON.stringify(after[key]);
-    if (a !== b) out.push({ field: key, before: before[key] ?? null, after: after[key] ?? null });
+    if (NOT_CONTENTS.has(key)) continue;
+    const a = stable(before[key]);
+    const b = stable(after[key]);
+    if (a === b) continue;
+    // Another client is the change; which row it is on file is ours to know.
+    if (key === "party_ref") {
+      if (stable(before.party) === stable(after.party)) out.push({ field: "party", before: null, after: null });
+      continue;
+    }
+    out.push({ field: key, before: before[key] ?? null, after: after[key] ?? null });
   }
   return out;
 }
 
-module.exports = { canonical, hash, build, diff, isSignable, SIGNABLE, BUILDERS };
+module.exports = { canonical, hash, build, stands, diff, baseVersion, currentVersion, isSignable, SIGNABLE, BUILDERS };

@@ -210,3 +210,19 @@ describe("the languages the admin console allows the website (LAN-03)", () => {
     expect(screen.getByRole("button", { name: "English" })).toBeInTheDocument();
   });
 });
+
+describe("a signed paper that was corrected (SIG-01)", () => {
+  const replaced = { ...signed, status: "REPLACED", replaced: { at: "2026-12-26T09:30:00Z", by_version: 2 }, verdicts: [], changes: [] };
+
+  it.each([
+    ["en", "This document has been replaced", /26 December 2026/, "Replaced by", "Signature verified"],
+    ["fr", "Ce document a été remplacé", /26 décembre 2026/, "Remplacé par", "Signature vérifiée"],
+  ] as const)("says it was replaced, by which version and when (%s)", async (lang, title, date, by, valid) => {
+    open(replaced, lang);
+    expect(await screen.findByText(new RegExp(title))).toBeInTheDocument();
+    expect(screen.getByText(date)).toBeInTheDocument();
+    expect(screen.getByText(by).parentElement).toHaveTextContent("Version 2");
+    // Genuinely signed, and no longer in force: never the green answer.
+    expect(screen.queryByText(new RegExp(valid))).toBeNull();
+  });
+});

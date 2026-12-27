@@ -954,6 +954,7 @@ Every mounted route, grouped by path prefix.
 | PATCH | `/api/tenant/delivery-notes/:id` | — |
 | POST | `/api/tenant/delivery-notes/:id/cancel` | — |
 | GET | `/api/tenant/delivery-notes/:id/conversations` | — |
+| POST | `/api/tenant/delivery-notes/:id/correct` | — |
 | POST | `/api/tenant/delivery-notes/:id/deliver` | — |
 | POST | `/api/tenant/delivery-notes/:id/issue` | — |
 | POST | `/api/tenant/delivery-notes/:id/send` | — |

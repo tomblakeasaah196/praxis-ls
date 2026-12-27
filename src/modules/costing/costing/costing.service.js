@@ -150,15 +150,10 @@ async function unlockTransition(client, { id, action, reason = null, actor = {} 
     /*
      * The seals stop speaking for the sheet the moment it is editable again
      * (14190). Left live, the re-approval printed its three seals BESIDE the
-     * first three — six on one page, then nine. Superseded, not deleted: a
-     * copy printed before the unlock still verifies, as revoked.
+     * first three — six on one page, then nine. Kept, not deleted: a copy
+     * printed before the unlock still verifies, as replaced by the next version.
      */
-    const signatures = require("../../vault/document_signature/document_signature.service");
-    await signatures.supersedeAll(client, {
-      entityRef: "costing:" + id,
-      actor,
-      reason: "Superseded: the costing was unlocked for amendment",
-    });
+    await endSigned(client, id, { actor, reason: before.unlock_reason || "Unlocked to be changed.", approved: true });
   }
   await emitEvent(client, {
     eventTypeKey: events.unlockEvent(action),
@@ -400,6 +395,13 @@ async function assertNoLiveCosting(client, dossierId) {
   }
 }
 
+// Read when used: it reads the template service, which reads this module.
+const signedPaper = () => require("../../vault/document_signature/signed_paper.service");
+
+/** Its signatures were given to what is about to change: that version ends, and the next one is signed again. */
+const endSigned = (client, id, { actor = {}, reason = null, approved = false } = {}) =>
+  signedPaper().end(client, { entityRef: "costing:" + id, actor, reason: reason || "Sent back to be corrected.", approved });
+
 /**
  * Whether its author can correct this costing: a draft, which is where a
  * rejection returns it. A costing refused before that rule kept the status
@@ -532,10 +534,12 @@ async function updateDraft(client, { id, patch = {}, lines = null, actor = {} })
   const before = await repo.get(client, id);
   if (!before) throw new AppError("NOT_FOUND", "Costing not found", 404);
   await assertCorrectable(client, before);
+  if (before.status === "DRAFT") await signedPaper().assertEditable(client, "COSTING", id);
   if (patch.validator_id !== undefined) await assertValidator(client, patch.validator_id);
   await client.query("BEGIN");
   try {
     // One refused before a rejection returned it to Draft becomes a draft here.
+    if (before.status === "REJECTED") await endSigned(client, id, { actor });
     const fields = before.status === "DRAFT" ? {} : { status: "DRAFT" };
     // §2.2: margin_percent removed from the patchable set — deprecated column.
     for (const k of ["currency", "remarks"]) if (patch[k] !== undefined) fields[k] = patch[k];
@@ -704,11 +708,8 @@ async function sendBack(client, { before, actor = {}, reason = null, viaChain = 
     // One that waits with no decision open gets one, so the reason has its place.
     if (!viaChain) await decisions.open(client, { entityRef, moduleKey: events.MODULE, label: "Costing approval", notify: false });
     await decisions.settle(client, entityRef, { approved: false, actor, note: reason, notifyRequester: !viaChain });
-    // Required lazily, as in sealTransition.
-    await require("../../vault/document_signature/document_signature.service").supersedeAll(client, {
-      entityRef, actor, reason: "Superseded: the costing was sent back for correction",
-    });
     const last = returnsOf(await repo.approvalTrail(client, id)).pop();
+    await endSigned(client, id, { actor, reason: (last && last.reason) || reason });
     await audit(client, {
       actorUserId: actor.user_id || null, action: events.statusChange("REJECTED"), moduleKey: events.MODULE,
       entityRef, before, after: { ...row, reason: (last && last.reason) || reason },
@@ -771,7 +772,10 @@ async function setStatus(client, { id, to, actor = {}, viaChain = false, proof =
       422,
     );
   }
-  if (SUBMIT.has(to) && before.status === "REJECTED") await assertCorrectable(client, before);
+  if (SUBMIT.has(to) && before.status === "REJECTED") {
+    await assertCorrectable(client, before);
+    await endSigned(client, id, { actor });
+  }
   if (SUBMIT.has(to)) await assertPriced(client, before);
   if (to === "APPROVE" || to === "REJECT") {
     // Decided only while it waits: one sent back is a draft again, and a draft

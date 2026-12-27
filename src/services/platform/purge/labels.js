@@ -286,6 +286,7 @@ const WORDS = {
   approval_task: ["approval", "approvals"],
   approval_token: ["one-time approval link", "one-time approval links"],
   document_signature: ["signature", "signatures"],
+  paper_version: ["earlier version of a paper", "earlier versions of papers"],
   signature_request: ["signature request", "signature requests"],
   signature_party: ["person asked to sign", "people asked to sign"],
   signature_otp: ["signing code", "signing codes"],

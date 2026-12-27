@@ -184,8 +184,10 @@ async function send(client, { id, input, actor = {}, origin = null, env = "live"
   const url = linkUrl(await linkBase(client, origin), token);
   let attachment = null;
   try {
-    const rendered = await document.render(client, { id, output, language, origin, env });
-    const buffer = await require("../../../services/pdf-cache").renderCached(rendered.html);
+    const signed = await document.signedFile(client, { id, origin, env });
+    const buffer = signed
+      ? signed.buffer
+      : await require("../../../services/pdf-cache").renderCached((await document.render(client, { id, output, language, origin, env })).html);
     if (buffer && buffer.length) {
       attachment = { filename: `${row.doc_number || "quotation"}-${language.toLowerCase()}.pdf`, content: buffer, contentType: "application/pdf" };
     }

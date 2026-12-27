@@ -41,6 +41,8 @@ import { useCan, useCanOpenRoute } from "@/lib/route-access";
 import { useResource } from "@/lib/use-resource";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { Fact } from "./components";
+import { EarlierVersions } from "./correct-paper";
+import { versionLine } from "./paper-version";
 import { NoteActions } from "./delivery-note-actions";
 import { DeliveryForm } from "./delivery-note-form";
 import { DeliveryProgressPanel } from "./delivery-progress";
@@ -232,6 +234,7 @@ function SignaturesTab({ note, stamp }: { note: api.DeliveryNote; stamp: number 
       </Panel>
       <SignatureChainOnRecord entityRef={entityRef} title={tr("Out for Signature")} refreshKey={stamp} />
       <SignaturesOnRecord entityRef={entityRef} title={tr("Signatures on This Note")} refreshKey={stamp} />
+      <EarlierVersions paper={note.paper} />
       <VaultPreviewDialog document={preview} onClose={() => setPreview(null)} />
     </div>
   );
@@ -319,7 +322,7 @@ export function DeliveryNote360({
           titleClassName={data.ref ? "num" : undefined}
           pills={<PaperPills kind="DELIVERY_NOTE" paper={data} />}
           subtitle={paperHint("DELIVERY_NOTE", data)}
-          meta={[data.consignee, data.dossier_ref && tv("File {{ref}}", { ref: data.dossier_ref }), whenLine(data)]}
+          meta={[versionLine(data.paper), data.consignee, data.dossier_ref && tv("File {{ref}}", { ref: data.dossier_ref }), whenLine(data)]}
           actions={actions}
         />
       ) : (

@@ -99,43 +99,25 @@ describe("a signed document carries a real QR", () => {
     expect(printed).toContain("smartls.praxisls.com");
   });
 
-  test("the artifact hash is written BACK onto the signature after the render", async () => {
-    // The ordering that makes verification possible: the verify code exists
-    // before the render (so it can be inside the bytes), the artifact hash only
-    // after (so it covers them). Two hashes, two moments, neither circular.
+  test("printing it again gives its signatures nothing: a new print is not what was signed (SIG-02)", async () => {
+    // Every print used to give the signatures the new file's fingerprint, so a
+    // paper changed after it was signed still checked as "the exact file". Only
+    // the signed file names them now, once (signed_paper.service).
     jest.spyOn(sigRepo, "listByRef").mockResolvedValue([SIGNATURE]);
     jest.spyOn(templateSvc, "loadRecord").mockResolvedValue(null);
-    const setArtifact = jest.spyOn(sigRepo, "setArtifact").mockResolvedValue(SIGNATURE);
     const pdf = require("../../src/services/pdf.service");
     jest.spyOn(pdf, "renderAndStore").mockResolvedValue({
       key: "k", public_url: "/u", doc_id: "doc-9", content_hash: "b".repeat(64),
     });
+    const client = makeClient();
+    const query = jest.spyOn(client, "query");
 
-    await templateSvc.generate(makeClient(), {
+    const out = await templateSvc.generate(client, {
       docType: "FINAL_INVOICE", recordId: "inv-1", origin: "https://smartls.praxisls.com", actor: {},
     });
 
-    expect(setArtifact).toHaveBeenCalledWith(expect.anything(), {
-      id: "sig-1", documentVaultId: "doc-9", artifactHash: "b".repeat(64),
-    });
-  });
-
-  test("a write-back failure does not lose the vaulted PDF", async () => {
-    jest.spyOn(sigRepo, "listByRef").mockResolvedValue([SIGNATURE]);
-    jest.spyOn(templateSvc, "loadRecord").mockResolvedValue(null);
-    jest.spyOn(sigRepo, "setArtifact").mockRejectedValue(new Error("db gone"));
-    const pdf = require("../../src/services/pdf.service");
-    jest.spyOn(pdf, "renderAndStore").mockResolvedValue({
-      key: "k", public_url: "/u", doc_id: "doc-9", content_hash: "c".repeat(64),
-    });
-
-    // The document exists and is vaulted by the time the write-back runs. The
-    // consequence of a miss is narrow and self-healing: the portal reports the
-    // artifact verdict as "not recorded" rather than wrongly.
-    const out = await templateSvc.generate(makeClient(), {
-      docType: "FINAL_INVOICE", recordId: "inv-1", origin: "https://smartls.praxisls.com", actor: {},
-    });
     expect(out.doc_id).toBe("doc-9");
+    expect(query.mock.calls.filter(([sql]) => /UPDATE\s+document_signature/i.test(String(sql)))).toEqual([]);
   });
 });
 

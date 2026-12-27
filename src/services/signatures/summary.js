@@ -163,6 +163,8 @@ const CHANGED_FIELD = new Map(Object.entries({
   lines:               { fr: "Lignes",              en: "Line items",       show: false },
   totals:              { fr: "Totaux",              en: "Totals",           show: false },
   employee:            { fr: "Salarié",             en: "Employee",         show: false },
+  // Which of them moved is in the audit log. The page says that one did.
+  printed:             { fr: "Une autre mention de la page", en: "Another detail on the page", show: false },
   gross_salary:        { fr: "Rémunération",        en: "Remuneration",     show: false },
   clauses:             { fr: "Clauses",             en: "Clauses",          show: false },
   reserves:            { fr: "Réserves",            en: "Reserves",         show: false },
