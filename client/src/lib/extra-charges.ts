@@ -7,7 +7,7 @@
 import type { extraCharge } from "@shared";
 import { plainAmount } from "@/lib/amount";
 import { tenant } from "@/lib/api-client";
-import { tr, trc } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 
 export type Charge = extraCharge.Charge;
 export type LineBody = extraCharge.LineBody;
@@ -206,6 +206,25 @@ export const chargeLabel = (code: Charge) => (code === "STORAGE" ? trc("Storage"
 
 /** The boxes as they are typed. */
 export type TryDraft = { leave_on: string; return_days: string; discount_percent: string };
+/** What a card calls each kind of container. */
+export const KIND_LABEL: Record<extraCharge.Kind, string> = { DRY: "Dry", SPECIAL: "Special", REEFER: "Reefer" };
+
+type UsualDays = Estimate["free_time"]["standard"];
+
+/** The shipping line's own days, for a box nobody typed in: "11", or "11 / 2" where two kinds differ. */
+export const usualDays = (standard: UsualDays | undefined, side: "port" | "empty") =>
+  [...new Set((standard ?? []).map((s) => s[side]))].join(" / ");
+
+/** What is behind the ⓘ of the free days, with each kind's own where they differ. */
+export function aboutFreeDays(standard: UsualDays | undefined): string {
+  const said = [tr("Only when the shipping line agreed something else. Left empty, its usual days are used.")];
+  if (standard && standard.some((s) => s.port !== standard[0].port || s.empty !== standard[0].empty)) {
+    said.push(...standard.map((s) => tv("{{kind}}: {{port}} days in port, {{empty}} for the empty.", { kind: tr(KIND_LABEL[s.kind]), port: s.port, empty: s.empty })));
+    said.push(tr("What you type counts for every container."));
+  }
+  return said.join(" ");
+}
+
 export const NOTHING_TRIED: TryDraft = { leave_on: "", return_days: "", discount_percent: "" };
 
 /** What is typed in a number box, or null while it is empty or not a number. */

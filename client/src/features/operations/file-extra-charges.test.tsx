@@ -16,7 +16,7 @@ import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
 import { authContextMock, renderScreen } from "@/test/screen-harness";
 import { estimate } from "@/test/extra-charges";
-import type { CostingPreview, FileEstimate } from "@/lib/extra-charges";
+import { aboutFreeDays, usualDays, type CostingPreview, type FileEstimate } from "@/lib/extra-charges";
 import { money } from "@/lib/format";
 import type { DossierOverview } from "@/lib/operations-api";
 
@@ -133,6 +133,18 @@ describe("the extra charges of a file", () => {
     net.answer = { ...known, result: { ...estimate, charges: estimate.charges.map((c) => (c.code === "DEMURRAGE" ? { ...c, days: 24, least_days: 15 } : c)) } };
     draw();
     expect(await screen.findByRole("cell", { name: "15 to 24" })).toBeVisible();
+  });
+
+  it("show the free days of each kind of container, and say which is which", async () => {
+    const standard = [{ kind: "DRY" as const, port: 11, empty: 4 }, { kind: "REEFER" as const, port: 2, empty: 2 }];
+    net.answer = { ...known, result: { ...estimate, free_time: { ...estimate.free_time, standard } } };
+    draw();
+    expect(await screen.findByLabelText(/^Free Time in Port/)).toHaveAttribute("placeholder", "11 / 2");
+    expect(screen.getByLabelText(/^Free Time for the Empty/)).toHaveAttribute("placeholder", "4 / 2");
+    expect(aboutFreeDays(standard)).toContain("Dry: 11 days in port, 4 for the empty. Reefer: 2 days in port, 2 for the empty.");
+    // Alike, there is nothing to tell apart.
+    expect(usualDays([standard[0], { ...standard[0], kind: "SPECIAL" }], "port")).toBe("11");
+    expect(aboutFreeDays([standard[0]])).not.toContain("Dry");
   });
 
   it("follow the file when it is changed while they are open, and keep what is being tried", async () => {

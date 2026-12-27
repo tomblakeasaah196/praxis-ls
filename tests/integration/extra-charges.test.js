@@ -84,6 +84,8 @@ d("extra charges on a sea import (15870)", () => {
     expect(borrowed.line).toMatchObject({ own: false, is_estimate: true });
     expect(borrowed.estimate).toContain("LINE_RATES");
     expect(borrowed.total).toBe(own.total);
+    // PIL publishes nothing either (15874).
+    expect(await service.estimate(c, ask({ rate_provider_id: lineId("pil") }))).toMatchObject({ line: { own: false, is_estimate: true }, total: own.total });
     // Only what the line bills is in doubt.
     const flagged = borrowed.charges.filter((x) => x.is_estimate).map((x) => x.code);
     expect(flagged).toContain("DEMURRAGE");

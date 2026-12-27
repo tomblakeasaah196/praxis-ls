@@ -29,7 +29,7 @@ import { Select } from "@/components/ui/select";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
-import { numberIn, priceIn, saveLineRates, savePortRates, type LineRates, type PortRates, type Rates } from "@/lib/extra-charges";
+import { KIND_LABEL as KIND, numberIn, priceIn, saveLineRates, savePortRates, type LineRates, type PortRates, type Rates } from "@/lib/extra-charges";
 import { dateFmt, todayISO } from "@/lib/format";
 import { localName, tr, trc, tv } from "@/lib/i18n";
 import { listCurrencies } from "@/lib/masterdata-api";
@@ -261,8 +261,6 @@ function NothingToStartFrom({ name, onClose }: { name: string; onClose: () => vo
 }
 
 /* ── A shipping line's rates ──────────────────────────────────────────────── */
-
-const KIND: Record<extraCharge.Kind, string> = { DRY: "Dry", SPECIAL: "Special", REEFER: "Reefer" };
 
 type LineForm = { rate_provider_id: string; country: string; body: extraCharge.LineBody } & extraCharge.Origin;
 type PortForm = { port_place_id: string; body: extraCharge.PortBody } & extraCharge.Origin;
