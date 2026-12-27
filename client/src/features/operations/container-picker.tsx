@@ -197,12 +197,15 @@ export function ContainerPicker({
   noteId,
   selected,
   onChange,
+  onAddedToFile,
 }: {
   dossierId: string;
   /** The note being edited: its own boxes are not "already out". */
   noteId?: string;
   selected: Box[];
   onChange: (next: Box[]) => void;
+  /** The file has one more container now: whoever counts them counts again. */
+  onAddedToFile?: () => void;
 }) {
   const { data, error, loading, reload } = useResource(() => api.availableContainers(dossierId, noteId), [dossierId, noteId]);
   const [typing, setTyping] = React.useState("");
@@ -260,6 +263,7 @@ export function ContainerPicker({
                 // It is one of the file's own now, and stays ticked.
                 onChange(selected.map((x) => (x === c ? { dossier_container_unit_id: unitId } : x)));
                 reload();
+                onAddedToFile?.();
               }}
               onRemove={() => onChange(selected.filter((x) => x !== c))}
             />
