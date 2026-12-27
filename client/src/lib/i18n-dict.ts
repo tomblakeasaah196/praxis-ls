@@ -11951,6 +11951,7 @@ export const en = {
     "This request has already been disbursed in full": "This request has already been disbursed in full",
     "The first deduction month on this agreement has passed. Decline it and ask the employee to request again.":
       "The first deduction month on this agreement has passed. Decline it and ask the employee to request again.",
+    "The first document stays among the file's documents. Whoever may remove documents can take it out there.": "The first document stays among the file's documents. Whoever may remove documents can take it out there.",
     "Payslips are emailed once the run is marked Paid.": "Payslips are emailed once the run is marked Paid.",
     "No evidence is filed for this deduction": "No evidence is filed for this deduction",
     "The Pay List is ready once the payroll is validated. Until then the figures can change.":
@@ -12235,6 +12236,7 @@ export const en = {
     "No company on their employee record, so no payroll would pay it.": "No company on their employee record, so no payroll would pay it.",
     "Report this signature as not yours?": "Report this signature as not yours?",
     "It is revoked at once and its verification page says so. You are signed out on every device and must set a new password from the link we email you. Your administrators are alerted with the address and device that signed.": "It is revoked at once and its verification page says so. You are signed out on every device and must set a new password from the link we email you. Your administrators are alerted with the address and device that signed.",
+    "It is saved among the file's documents as soon as you choose it.": "It is saved among the file's documents as soon as you choose it.",
     "That Wasn't Me": "That Wasn't Me",
     "Signing History": "Signing History",
     "Every signature you made, with the full address and device it came from. Only you see the full address; everyone else sees it masked.": "Every signature you made, with the full address and device it came from. Only you see the full address; everyone else sees it masked.",
@@ -35179,6 +35181,7 @@ export const fr: Dict = {
     "This request has already been disbursed in full": "Cette demande a déjà été décaissée en totalité",
     "The first deduction month on this agreement has passed. Decline it and ask the employee to request again.":
       "Le premier mois de retenue de cet accord est passé. Refusez-le et demandez à l'employé de refaire sa demande.",
+    "The first document stays among the file's documents. Whoever may remove documents can take it out there.": "Le premier document reste parmi les documents du dossier. Une personne qui peut retirer des documents peut l'y enlever.",
     "Payslips are emailed once the run is marked Paid.":
       "Les bulletins sont envoyés par e-mail une fois la paie marquée Payée.",
     "No evidence is filed for this deduction": "Aucun justificatif n'est classé pour cette retenue",
@@ -35464,6 +35467,7 @@ export const fr: Dict = {
     "No company on their employee record, so no payroll would pay it.": "Aucune société sur sa fiche : aucune paie ne la verserait.",
     "Report this signature as not yours?": "Signaler que cette signature n'est pas la vôtre ?",
     "It is revoked at once and its verification page says so. You are signed out on every device and must set a new password from the link we email you. Your administrators are alerted with the address and device that signed.": "Elle est révoquée immédiatement et sa page de vérification l'indique. Vous êtes déconnecté sur tous vos appareils et devez choisir un nouveau mot de passe depuis le lien envoyé par e-mail. Vos administrateurs sont alertés avec l'adresse et l'appareil qui ont signé.",
+    "It is saved among the file's documents as soon as you choose it.": "Il est enregistré parmi les documents du dossier dès que vous le choisissez.",
     "That Wasn't Me": "Ce n'était pas moi",
     "Signing History": "Historique des signatures",
     "Every signature you made, with the full address and device it came from. Only you see the full address; everyone else sees it masked.": "Chaque signature que vous avez faite, avec l'adresse complète et l'appareil d'origine. Vous seul voyez l'adresse complète ; les autres la voient masquée.",

@@ -22,7 +22,7 @@ export function SignedCopyField({
 }) {
   return (
     <Field label={label} required={required} error={copy.problem || (copy.picked ? undefined : error)} about={about}>
-      <FilePicker accept={SCAN_ACCEPT} hint={tr("PDF or an image · up to 25 MB")} onPick={copy.pick} />
+      <FilePicker accept={SCAN_ACCEPT} hint={tr("PDF or an image · up to 25 MB")} onPick={(files) => void copy.pick(files)} />
       <UploadList className="mt-2" items={copy.items} onRemove={copy.remove} onRetry={copy.retry} />
     </Field>
   );

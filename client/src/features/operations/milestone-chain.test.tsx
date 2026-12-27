@@ -8,6 +8,8 @@ import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harn
 import { ShellContext } from "@/app/layout/shell-context";
 import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
 import { ApiError } from "@/lib/api-client";
+import * as library from "@/lib/document-library-api";
+import * as vault from "@/lib/masterdata-api";
 import * as api from "@/lib/operations-api";
 
 vi.mock("@/lib/api-client", async () => apiClientMock());
@@ -261,6 +263,66 @@ describe("the document a milestone asks for", () => {
     const box = await open(NO_BL, [], { "MOD-31": ["edit"] });
     expect(within(box).queryByRole("radio")).toBeNull();
     expect(within(box).getByRole("textbox", { name: /Why Is It Missing/ })).toBeInTheDocument();
+  });
+});
+
+describe("a document chosen in a milestone's window", () => {
+  const NO_BL = [CHAIN[0], { ...CHAIN[1], document: null }, CHAIN[2]];
+  const scan = (name: string) => new File(["%PDF-1.4"], name, { type: "application/pdf" });
+  const open = async (chain: unknown[], button: string, rights: string[] = ["create"]) => {
+    show(<MilestoneChain dossierId="d-1" />, { "/milestones/dossier/d-1": chain, "/milestones/dossier/d-1/documents": [] }, { "MOD-31": ["edit"], "MOD-64": rights } as never);
+    await userEvent.click(within(await row("Pre-alert")).getByRole("button", { name: button }));
+    return screen.findByRole("dialog");
+  };
+  const choosing = (box: HTMLElement, file: File) => userEvent.upload(box.querySelector('input[type="file"]') as HTMLInputElement, file);
+
+  it("is sent at once, and the milestone completes with it in one press", async () => {
+    let arrive: (sent: { doc_id: string }) => void = () => {};
+    const send = vi.spyOn(vault, "uploadVaultFile").mockImplementation((_file, _data, ctx) => {
+      ctx?.onProgress?.(40);
+      return new Promise((resolve) => { arrive = resolve as never; });
+    });
+    const advance = vi.spyOn(api, "advanceMilestone").mockResolvedValue({} as never);
+    const box = await open(NO_BL, "Complete");
+    const complete = within(box).getByRole("button", { name: "Complete" });
+    await choosing(box, scan("bl.pdf"));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(await within(box).findByText(/40\s*%/)).toBeInTheDocument();
+    expect(complete).toBeDisabled();
+    arrive({ doc_id: "v-7" });
+    await waitFor(() => expect(complete).toBeEnabled());
+    await userEvent.click(complete);
+    await waitFor(() => expect(advance).toHaveBeenCalledWith("m-2", { to: "DONE", evidence_vault_id: "v-7", show_to_client: true, start_next_id: "m-3" }));
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("goes on a milestone completed without it with no other press, a second try included", async () => {
+    const send = vi.spyOn(vault, "uploadVaultFile").mockRejectedValueOnce(new ApiError("OFFLINE", "No connection.", 0)).mockResolvedValue({ doc_id: "v-8" } as never);
+    const add = vi.spyOn(api, "setMilestoneDocument").mockResolvedValue({} as never);
+    const box = await open([{ ...NO_BL[1], status: "DONE" }], "Add the Document");
+    await userEvent.click(within(box).getByRole("checkbox", { name: "Show to the client" }));
+    await choosing(box, scan("late.pdf"));
+    await userEvent.click(await within(box).findByRole("button", { name: /Retry|Try again/i }));
+    await waitFor(() => expect(add).toHaveBeenCalledWith("m-2", "v-8", false));
+    expect(send).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it.each([
+    [["create", "delete"], "comes off the file"],
+    [["create"], "stays there, and the window says so, for a role that removes none"],
+  ])("replaced by another one, %s: it %s", async (rights) => {
+    vi.spyOn(vault, "uploadVaultFile").mockResolvedValueOnce({ doc_id: "v-1" } as never).mockResolvedValue({ doc_id: "v-2" } as never);
+    const removed = vi.spyOn(library, "removeDocuments").mockResolvedValue({ removed: [{ id: "v-1", kind: "library" }], refused: [] });
+    const box = await open(NO_BL, "Complete", rights);
+    await choosing(box, scan("wrong.pdf"));
+    await waitFor(() => expect(within(box).getByRole("button", { name: "Complete" })).toBeEnabled());
+    await choosing(box, scan("right.pdf"));
+    if (rights.includes("delete")) await waitFor(() => expect(removed).toHaveBeenCalledWith(["v-1"]));
+    else {
+      expect(await within(box).findByText(/The first document stays/)).toBeInTheDocument();
+      expect(removed).not.toHaveBeenCalled();
+    }
   });
 });
 
