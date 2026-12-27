@@ -37,7 +37,7 @@ import { useResource } from "@/lib/use-resource";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { DossierDocuments, Fact } from "./components";
 import { PaperPills, SentPanel } from "./paper-approval";
-import { directionLabel, paperTitle, paperWord, partyLabel, regimeLabel, type NamedPaper } from "./paper-words";
+import { directionLabel, paperTitle, partyLabel, regimeLabel, type NamedPaper } from "./paper-words";
 import { ShipmentDetailsPanel } from "./shipment-details";
 import { OrderActions } from "./transit-order-actions";
 import { TransitForm } from "./transit-order-form";
@@ -70,9 +70,10 @@ function DetailsTab({ order, onJump }: { order: api.TransitOrder; onJump: (tab: 
   const canOpen = useCanOpenRoute();
   const t = order.totals;
   const { data: docTypes } = useResource(() => api.transitDocTypes(), []);
-  const ticked = new Map((order.submitted_docs || []).map((d) => [d.code, d.note]));
-  // "Other" by the name it was given (TRO-06).
-  const documents = (docTypes || []).filter((d) => ticked.has(d.code)).map((d) => ticked.get(d.code) || localName(d.label_en, d.label_fr));
+  // "Other" by the name each of them was given (TRO-06, TO-1).
+  const documents = (docTypes || []).flatMap((d) =>
+    (order.submitted_docs || []).filter((x) => x.code === d.code).map((x) => x.note || localName(d.label_en, d.label_fr)),
+  );
   return (
     <div className="space-y-5">
       <Panel title={tr("Instruction")}>
@@ -210,7 +211,7 @@ export function TransitOrder360({
 
   // Names this step for the back-arrow tooltip and the hold-menu. The route can
   // only ever say "Transit Orders"; this screen knows which one.
-  useTrailTitle(variant === "page" && data ? data.ref || paperWord("TRANSIT_ORDER", "draftTitle") : null);
+  useTrailTitle(variant === "page" && data ? paperTitle("TRANSIT_ORDER", data) : null);
 
   React.useEffect(() => {
     if (data) onRead?.(data);
@@ -229,7 +230,7 @@ export function TransitOrder360({
     <div className="space-y-5">
       {variant === "page" ? (
         <Record360Header
-          title={data.ref || paperWord("TRANSIT_ORDER", "draftTitle")}
+          title={paperTitle("TRANSIT_ORDER", data)}
           titleClassName={data.ref ? "num" : undefined}
           pills={<PaperPills kind="TRANSIT_ORDER" paper={data} />}
           meta={[
@@ -256,7 +257,7 @@ export function TransitOrder360({
         value={tab}
         onChange={setTab}
         sticky
-        record={{ kind: tr("Transit order"), name: data.ref || paperWord("TRANSIT_ORDER", "draftTitle") }}
+        record={{ kind: tr("Transit order"), name: paperTitle("TRANSIT_ORDER", data) }}
         tabs={TRANSIT_360_TABS.map((value) => ({ value, label: tr(TAB_LABEL[value]), count: count[value] }))}
       />
 

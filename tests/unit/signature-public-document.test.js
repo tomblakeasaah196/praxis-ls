@@ -6,6 +6,9 @@
  *   PEO-12  "you have signed" and the signature are written together
  */
 
+const mockPrint = jest.fn();
+jest.mock("../../src/services/pdf-cache", () => ({ ...jest.requireActual("../../src/services/pdf-cache"), renderCached: (...args) => mockPrint(...args) }));
+
 const service = require("../../src/modules/vault/signature_public/signature_public.service");
 const repo = require("../../src/modules/vault/signature_request/signature_request.repo");
 const requests = require("../../src/modules/vault/signature_request/signature_request.service");
@@ -155,6 +158,58 @@ describe("what the signing page is given", () => {
 
   it("says when the paper is a test", async () => {
     expect((await read({}, {}, { env: "sandbox" })).test_environment).toBe(true);
+  });
+});
+
+/**
+ * TO-2 (review of 26/12/2026): "Signed. Thank you", and the PDF under it had an
+ * empty box. The link gave the file made for reading before the signature.
+ */
+describe("what somebody who has signed downloads", () => {
+  const sigService = require("../../src/modules/vault/document_signature/document_signature.service");
+  const controller = require("../../src/modules/vault/signature_public/signature_public.controller");
+  const vault = require("../../src/modules/vault/document_vault/document_vault.service");
+  const SIGNED = { party_id: "p1", request_id: "r1", status: "SIGNED", language: "fr" };
+  let drawn;
+
+  beforeEach(() => {
+    jest.spyOn(sigService, "loadDoc").mockResolvedValue({ number: "X" });
+    jest.spyOn(canonical, "hash").mockReturnValue("h");
+    drawn = jest.spyOn(templateSvc, "documentSheet").mockResolvedValue({ html: "<p>with both signatures</p>", filename: "order.pdf" });
+  });
+
+  it.each(["TRANSIT_ORDER", "DELIVERY_NOTE", "EMPLOYMENT_CONTRACT", "QUOTATION"])("is the %s with the signatures on it, whoever else is still to sign", async (doc_type) => {
+    const request = { ...REQUEST, doc_type, entity_ref: "paper:c1", status: "PARTIALLY_SIGNED", document_vault_id: "v0" };
+    await expect(service.signedSheet(connection(), { request, party: SIGNED, env: "sandbox" })).resolves.toEqual({ html: "<p>with both signatures</p>", pdf: null, filename: "order.pdf" });
+    expect(drawn).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ docType: doc_type, recordId: "c1", language: "fr", env: "sandbox" }));
+  });
+
+  it("is the signed file itself, once there is one", async () => {
+    drawn.mockResolvedValue({ html: null, pdf: Buffer.from("signed"), filename: "order.pdf" });
+    const out = await service.signedSheet(connection(), { request: REQUEST, party: SIGNED });
+    expect(out.pdf.toString()).toBe("signed");
+  });
+
+  it("stays the file they were sent before they sign, and when the paper changed since", async () => {
+    await expect(service.signedSheet(connection(), { request: REQUEST, party: { ...SIGNED, status: "VIEWED" } })).resolves.toBeNull();
+    canonical.hash.mockReturnValue("another");
+    await expect(service.signedSheet(connection(), { request: REQUEST, party: SIGNED })).resolves.toBeNull();
+    sigService.loadDoc.mockRejectedValue(new Error("gone"));
+    await expect(service.signedSheet(connection(), { request: REQUEST, party: SIGNED })).resolves.toBeNull();
+    expect(drawn).not.toHaveBeenCalled();
+  });
+
+  it("the link prints it, and does not open the file made before they signed", async () => {
+    jest.spyOn(tokens, "signTokenCandidates").mockReturnValue(["x"]);
+    jest.spyOn(repo, "getPartyByTokenHmac").mockResolvedValue(SIGNED);
+    jest.spyOn(repo, "getRequest").mockResolvedValue({ ...REQUEST, status: "COMPLETED", document_vault_id: "v0" });
+    const old = jest.spyOn(vault, "fetchBytes").mockResolvedValue({ buffer: Buffer.from("before signing") });
+    mockPrint.mockResolvedValue(Buffer.from("signed page"));
+    const res = { set: jest.fn().mockReturnThis(), type: jest.fn().mockReturnThis(), on: jest.fn(), off: jest.fn(), send: jest.fn() };
+    const req = { validatedParams: { token: "t".repeat(40) }, validatedQuery: {}, tenant: { slug: "x" }, tenantDbIn: (_env, fn) => fn(connection()) };
+    await new Promise((done, failed) => { res.send.mockImplementation(done); controller.document(req, res, failed); });
+    expect(res.send.mock.calls[0][0].toString()).toBe("signed page");
+    expect(old).not.toHaveBeenCalled();
   });
 });
 

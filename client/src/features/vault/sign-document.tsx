@@ -40,11 +40,14 @@ import { isGated } from "./shared";
 import { SignatureCardGrid, type SignatureMenu } from "./signature-cards";
 import { CHAIN_LABEL, STATUS_LABEL, statusTone, look } from "./signature-vocab";
 import { sendHint } from "./send-hint";
+import { AssistToolbar } from "@/features/comms/inbox/work/assist";
+import { useMailAi } from "@/features/comms/inbox/use-mail-ai";
+import { SparklesIcon } from "@/components/ui/icons";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Callout } from "@/components/ui/callout";
 import { AccessLink } from "@/components/ui/access-link";
 import { getApplyOptions, type ApplyOptions } from "@/lib/my-signature-api";
-import { useCan } from "@/lib/route-access";
+import { useCan, useCanUseModule } from "@/lib/route-access";
 
 /**
  * Sign as the current user.
@@ -376,6 +379,10 @@ type Candidates = {
     signatories: Candidate[];
   } | null;
   internal: Candidate[];
+  /** Our side has signed: nobody of ours is left to ask. */
+  signed_by_us?: boolean;
+  /** What the email says, ready to leave, in the language of the paper. */
+  message?: { language: string; text: string } | null;
   max_overrides: number;
 };
 /** A party as the request will store it. `override_reason` only ever on an OVERRIDE. */
@@ -389,6 +396,9 @@ type PartyDraft = {
   language?: "fr" | "en";
   override_reason?: string;
 };
+
+/** The most the server keeps of the message. */
+const MESSAGE_MAX = 2000;
 
 const keyOf = (p: PartyDraft) => `${p.source}:${p.source_ref || p.email}`;
 
@@ -465,6 +475,7 @@ export function SendForSignatureModal({
         );
         if (cancelled) return;
         setCands(r);
+        setMessage(r.message?.text ?? "");
         /*
          * Pre-select the counterparty's primary contact, and nobody else.
          *
@@ -643,6 +654,7 @@ export function SendForSignatureModal({
               </Field>
             ) : null}
 
+            {cands?.signed_by_us && cands.counterparty ? null : (
             <Field
               label={tr("Countersign from Your Side")}
               about={tr("Adds one of your own people to the signing chain.")}
@@ -667,6 +679,7 @@ export function SendForSignatureModal({
                   ))}
               </Select>
             </Field>
+            )}
 
             {/* The one hand-entered signatory. Capped, attributed, and it costs
                 a reason — which the certificate prints. */}
@@ -829,12 +842,18 @@ export function SendForSignatureModal({
               about={tr("Appears in the email each signatory receives.")}
             >
               <Textarea
-                rows={2}
+                rows={3}
+                maxLength={MESSAGE_MAX}
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 placeholder={sendHint(docType, fr)}
               />
             </Field>
+            <WriteWithAi
+              text={message}
+              onText={(text) => setMessage(text.slice(0, MESSAGE_MAX))}
+              language={cands?.message?.language}
+            />
 
             <div className="grid gap-2 sm:grid-cols-2">
               <Checkbox
@@ -873,6 +892,25 @@ export function SendForSignatureModal({
         </div>
       </div>
     </Modal>
+  );
+}
+
+/**
+ * The composers' own helper, for whoever has it. The message is written already
+ * and Send never waits for this: it is for somebody who wants it said otherwise.
+ */
+function WriteWithAi({ text, onText, language }: { text: string; onText: (text: string) => void; language?: string }) {
+  const mailAi = useMailAi();
+  const mail = useCanUseModule("MOD-72");
+  const [open, setOpen] = React.useState(false);
+  if (!mailAi || !mail) return null;
+  return (
+    <div className="space-y-2">
+      <Button size="sm" variant="ghost" aria-expanded={open} icon={<SparklesIcon width={16} height={16} />} onClick={() => setOpen((v) => !v)}>
+        {tr("Write With AI")}
+      </Button>
+      {open ? <AssistToolbar getText={() => text} setText={onText} language={language === "en" || language === "fr" ? language : undefined} /> : null}
+    </div>
   );
 }
 

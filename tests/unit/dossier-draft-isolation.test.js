@@ -47,13 +47,25 @@ const ALLOW_BASE_TABLE = {
     "good, and a half-finished draft file is exactly the kind of thing a tenant " +
     "asks to have removed; hiding drafts would make them unpurgeable. Never " +
     "shown to a tenant.",
-  "services/platform/purge/plan.js":
-    "The purge impact tree (PRG-01): the file of ONE known costing or quotation, " +
-    "by dossier_id, so its other documents can be offered. A draft's are too.",
+  "services/platform/purge/papers.js":
+    "The purge console (PRG-09). Says which file a paper to DELETE hangs on, a " +
+    "draft file included, so the admin removes the right one. It reads the file " +
+    "of a paper it already found, and is never shown to a tenant.",
+  "services/platform/purge/everyday.js":
+    "The purge console (PRG-10). As papers.js: names the file a simulation, a " +
+    "task or a dispatch to DELETE hangs on, a draft file included. It never " +
+    "lists files, and is never shown to a tenant.",
+  "services/platform/purge/numbers.js":
+    "The purge's numbers (PRG-02): the company of ONE known costing's file, by " +
+    "dossier_id, so its number is handed back to that company's series.",
   "modules/security/numbering_setting/numbering_setting.renumber.js":
     "Renumbering client codes (NUM-02) keeps a code that an issued costing " +
     "already prints. It joins that costing to its file to know the client; a " +
     "paper sent out counts whatever state its file is in, and no file is listed.",
+  "modules/vault/document_vault/document_vault.repo.js":
+    "Attaching a document (E2E-105): the ONE file the upload names, by " +
+    "dossier_id, to know whose right it asks. The new-file window attaches to " +
+    "its own draft. Nothing of the file is shown.",
   "modules/vault/document_vault/document_vault.library.js":
     "Names ONE known document from the file it is filed against (its client, " +
     "its entity) by dossier_id. A draft's documents are the uploader's and " +

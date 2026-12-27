@@ -165,6 +165,24 @@ describe("a checklist, and a space to write in", () => {
     expect(s.ticks("Attached", [])).toBeNull();
   });
 
+  test("a ticked one says which it is: in its place when that fits, else on a line of the whole width", () => {
+    const four = (name, on = true) => s.ticks("Attached", [{ label: "Invoice" }, { label: "Insurance" }, { label: "Permit" }, { on, label: "Other", name }], { cols: 4 });
+    const long = "Certificate of conformity of the goods, given by the laboratory of the port of loading";
+    expect(four("Permit <b>").html(ctx())).toContain('<div class="tk on"><span class="tick">&#10005;</span><span>Other: Permit &lt;b&gt;</span></div>');
+    expect(four("Permit").html(ctx({ lang: "fr" }))).toContain("Other\u00a0: Permit");
+    expect(four(long).html(ctx())).toContain(`<div class="tk on" style="grid-column:1/-1"><span class="tick">&#10005;</span><span>Other: ${long}</span></div>`);
+    // One line more on the paper, and the sum says so; a longer one takes two.
+    const mm = (name, on) => four(name, on).mm(1, 178, "en");
+    expect(mm("Permit")).toBe(mm(null));
+    const line = mm(long) - mm(null);
+    expect(line).toBeGreaterThan(3);
+    expect(line).toBeLessThan(6);
+    expect(mm(`${long}, ${long}`)).toBeGreaterThan(mm(long));
+    // Not ticked, a name left behind says nothing.
+    expect(four(long, false).html(ctx())).toContain('<div class="tk off"><span class="tick"></span><span>Other</span></div>');
+    expect(mm(long, false)).toBe(mm(null, false));
+  });
+
   test("more choices, or fewer abreast, take more height", () => {
     const mm = (n, cols) => s.ticks("Attached", Array.from({ length: n }, (_, i) => ({ label: `Paper ${i}` })), { cols }).mm(1, 178, "en");
     expect(mm(8, 4)).toBeGreaterThan(mm(4, 4));

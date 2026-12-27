@@ -435,8 +435,40 @@ async function readableOne(client, reach, docId) {
   return rows.length > 0;
 }
 
+/* What an upload says it belongs to (document_vault.filing.js). */
+
+/**
+ * The operations file a document is being attached to: its id and its client,
+ * or null. A draft too: the new-file window attaches to the file it is still
+ * filling in.
+ */
+async function fileToAttachTo(client, dossierId) {
+  const { rows } = await client.query("SELECT dossier_id, client_id FROM dossier WHERE dossier_id = $1", [dossierId]);
+  return rows[0] || null;
+}
+
+/** The papers of a file that have a record of their own, which a signed copy goes on. */
+const FILE_PAPERS = {
+  transit_order: "SELECT 1 FROM transit_order WHERE transit_order_id = $1 AND dossier_id = $2",
+  delivery_note: "SELECT 1 FROM delivery_note WHERE delivery_note_id = $1 AND dossier_id = $2",
+};
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+/** Whether that record is a paper of that file. */
+async function isPaperOfFile(client, { kind, id, dossierId }) {
+  if (!Object.prototype.hasOwnProperty.call(FILE_PAPERS, kind) || !UUID.test(id)) return false;
+  return (await client.query(FILE_PAPERS[kind], [id, dossierId])).rows.length > 0;
+}
+
+/** The code of one entry of the company's list of document types, or null. */
+async function documentTypeCode(client, refId) {
+  const { rows } = await client.query("SELECT code FROM dictionary_ref WHERE ref_id = $1 AND kind = 'DOCUMENT_TYPE'", [refId]);
+  return rows[0] ? rows[0].code : null;
+}
+
 module.exports = {
   getByRef, insert, updateSync, get, list, listPaged, archive,
+  fileToAttachTo, isPaperOfFile, documentTypeCode,
   libraryPage, libraryRows, libraryTiles, versionsOf, updateFiling, isReadable,
   logActivity, activityPage, docActivity, ACTIONS, EXPIRING_DAYS,
 };

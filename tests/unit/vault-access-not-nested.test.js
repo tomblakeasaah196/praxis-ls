@@ -28,6 +28,7 @@ jest.mock("../../src/middleware/auth", () => ({
 }));
 jest.mock("../../src/middleware/rbac", () => ({
   requirePermission: () => (_req, _res, next) => next(),
+  requireAnyPermission: () => (_req, _res, next) => next(),
 }));
 
 const repo = require("../../src/modules/vault/document_vault/document_vault.repo");

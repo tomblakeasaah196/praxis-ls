@@ -639,6 +639,39 @@ async function documentFor(client, { request, language = null, origin = null, en
 }
 
 /**
+ * What somebody who has signed reads and downloads: the paper with their
+ * signature on it, the moment they sign.
+ *
+ * The file on the request was printed for them to read BEFORE they signed, and
+ * the link went on giving that one: the page said "Signed" and the PDF under it
+ * had an empty box (review of 26/12/2026). This is the paper as every other
+ * screen prints it, with everybody who has signed so far.
+ *
+ * Null before they sign, when the file on the request is the one they are asked
+ * to sign; and when the paper no longer says what was signed, because a later
+ * version is nobody's to read through an old link.
+ *
+ * @returns {Promise<{ html: string|null, pdf: Buffer|null, filename: string }|null>}
+ */
+async function signedSheet(client, { request, party, origin = null, env = "live" }) {
+  if (party.status !== "SIGNED") return null;
+  const { doc_type: docType, entity_ref: entityRef } = request;
+  let doc;
+  try {
+    doc = await sigService.loadDoc(client, { docType, entityRef });
+  } catch (err) {
+    logger.warn({ err: err && err.message, request_id: request.request_id }, "a signed paper could not be read for its signer: they get the file they were sent");
+    return null;
+  }
+  if (!doc || canonical.hash(docType, doc, request.payload_version) !== request.content_hash) return null;
+  const templateSvc = require("../../documents/template/template.service");
+  const sheet = await templateSvc.documentSheet(client, {
+    docType, recordId: String(entityRef).split(":").slice(1).join(":"), origin, language: party.language, env,
+  });
+  return { html: sheet.html || null, pdf: sheet.pdf || null, filename: sheet.filename };
+}
+
+/**
  * The copy to print, for somebody who chose to sign on paper: the document as
  * it prints now, with the code that matches the signed sheet back to this
  * request when it returns. Printed for this one reader and kept nowhere, since
@@ -655,7 +688,7 @@ async function printCopy(client, { request, party, origin = null, env = "live" }
 }
 
 module.exports = {
-  resolve, sendOtp, verifyOtp, complete, declineSigning, documentFor, printCopy, stateOf,
+  resolve, sendOtp, verifyOtp, complete, declineSigning, documentFor, signedSheet, printCopy, stateOf,
   resolveToken, assertSignable, langOf,
   cleanUploadedMark,
 };

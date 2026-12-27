@@ -7,10 +7,11 @@
 
 const { z } = require("zod");
 const { AppError } = require("../../../utils/errors");
+const { RECORD_TYPES } = require("../../../services/platform/purge/types");
 
-const TYPE = z.enum(["dossier", "costing", "quotation", "invoice", "client", "supplier", "lead", "person"]);
-/** What a request of several records may hold (PRG-07): test parties and their documents. */
-const ITEM_TYPE = z.enum(["client", "supplier", "lead", "dossier", "costing", "quotation", "invoice"]);
+const TYPE = z.enum([...RECORD_TYPES, "person"]);
+/** What a request of several records may hold (PRG-07): any record. A person is asked for alone. */
+const ITEM_TYPE = z.enum(RECORD_TYPES);
 const SLUG = z.string().trim().min(1).max(64).regex(/^[a-z0-9][a-z0-9-]*$/i);
 /** `<type>:<uuid>` keys of children and related records the admin (un)ticked. */
 const KEYS = z.array(z.string().regex(/^[a-z_]+:[0-9a-fA-F-]{36}$/)).max(500).default([]);
@@ -46,8 +47,9 @@ const ITEM = z.object({ type: ITEM_TYPE, id: z.string().uuid(), exclude: KEYS, i
 
 /**
  * One record (type and id), or several (items, PRG-07), never both. `mail` is
- * the request's choice for a party's emails: delete them too (the default) or
- * keep them, unlinked.
+ * the request's choice for the emails: delete them too, or keep them, unlinked.
+ * Unsaid, a client's, supplier's or lead's are deleted with it and anything
+ * else's are kept (plan.js, defaultMail).
  */
 const selection = {
   type: TYPE.optional(),
@@ -56,7 +58,7 @@ const selection = {
   include: KEYS,
   handover: HANDOVER,
   items: z.array(ITEM).min(1).max(50).optional(),
-  mail: z.enum(["delete", "unlink"]).default("delete"),
+  mail: z.enum(["delete", "unlink"]).optional(),
 };
 
 function oneOrSeveral(v, ctx) {

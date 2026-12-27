@@ -3,10 +3,11 @@
 "use strict";
 const express = require("express");
 const { authMiddleware } = require("../../../middleware/auth");
-const { requirePermission } = require("../../../middleware/rbac");
+const { requirePermission, requireAnyPermission } = require("../../../middleware/rbac");
 const { AppError } = require("../../../utils/errors");
 const controller = require("./document_vault.controller");
 const service = require("./document_vault.service");
+const { filedUnder } = require("./document_vault.filing");
 const validator = require("./document_vault.validator");
 const { singleFile } = require("../../../shared/http/upload.middleware");
 const { deprecate } = require("../../../middleware/api-version");
@@ -68,6 +69,35 @@ function requireDocumentPermission(action) {
   };
 }
 
+/**
+ * Who may attach a document: whoever may work on the record it goes to
+ * (document_vault.filing.js), and the vault's own `create` for anything.
+ *
+ * Asked twice. Before a byte of the file is read, somebody who holds none of
+ * these rights is turned away. Once the body says which record the document is
+ * for, the right on THAT record is the one that counts, so the first question
+ * never decides anything by itself.
+ *
+ * The checks keep this router's own module as their tag. The rights they ask
+ * for belong to other modules, and a route of the vault must not read as one of
+ * theirs: with Operations switched off for a company, its screens would go on
+ * being offered (shared/http/feature-modules.js).
+ */
+const ATTACH = {
+  vault: requirePermission(MODULE, "create"),
+  cost: requireAnyPermission([[MODULE, "create"], ["MOD-76", "edit"]]),
+  file: requireAnyPermission([[MODULE, "create"], ["MOD-29", "edit"]]),
+};
+const mayAttachSomething = requireAnyPermission([[MODULE, "create"], ["MOD-76", "edit"], ["MOD-29", "edit"]]);
+const ofTheVault = (check) => Object.assign(check, { moduleKey: MODULE });
+const attachingRbacCheck = ofTheVault(function attachingRbacCheck(req, res, next) {
+  return mayAttachSomething(req, res, next);
+});
+const recordRbacCheck = ofTheVault(async function recordRbacCheck(req, res, next) {
+  const under = await req.tenantDb((c) => filedUnder(c, req.body));
+  return ATTACH[under](req, res, next);
+});
+
 router.get("/", requirePermission(MODULE, "view"), controller.list);
 router.get("/tiles", requirePermission(MODULE, "view"), controller.tiles);
 // Who opened, downloaded, uploaded or archived what: the vault administrators,
@@ -86,7 +116,7 @@ router.get("/:id/preview", requirePermission(MODULE, "view"), requireDocumentPer
 // `singleFile` must run BEFORE the validator: multipart bodies are parsed by
 // multer, and until it has run req.body is empty for those requests. It is a
 // no-op for a JSON request, so the legacy base64 transport is untouched.
-router.post("/", requirePermission(MODULE, "create"), singleFile("file"), validator.create, controller.create);
+router.post("/", attachingRbacCheck, singleFile("file"), validator.create, recordRbacCheck, controller.create);
 // Archiving a file asks the same of the person as changing it: they must be
 // able to reach it through its record, not only hold the vault's delete grant.
 // Remove (10/12/2026): Archive is gone; every removal goes to the Trash. The

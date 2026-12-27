@@ -33,6 +33,7 @@ jest.mock("../../src/middleware/auth", () => ({
 // the per-record check behind it that this file is about.
 jest.mock("../../src/middleware/rbac", () => ({
   requirePermission: () => (_req, _res, next) => next(),
+  requireAnyPermission: () => (_req, _res, next) => next(),
 }));
 
 const storage = require("../../src/services/storage.service");

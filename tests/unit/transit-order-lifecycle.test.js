@@ -408,6 +408,12 @@ describe("submitted documents", () => {
   it("de-duplicates", () => {
     expect(rules.normaliseDocs(["INVOICE", "INVOICE"])).toEqual([{ code: "INVOICE" }]);
   });
+
+  it("keeps every other document that was named, and each name once (TO-1)", () => {
+    const other = (note) => ({ code: "OTHER", note });
+    expect(rules.normaliseDocs([other("Fumigation certificate"), other("Health certificate"), other("fumigation certificate ")]))
+      .toEqual([other("Fumigation certificate"), other("Health certificate")]);
+  });
 });
 
 /* ── declared value ──────────────────────────────────────────────────────── */

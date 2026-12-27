@@ -78,7 +78,8 @@ describe("the icon of a button", () => {
     });
 
     it("no button of the app loses its icon", async () => {
-      const files = readdirSync("src", { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".tsx") && !f.includes(".test."));
+      // `__scaffold_check__` is the trial screen new-screen.test.ts writes and deletes while this may run.
+      const files = readdirSync("src", { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".tsx") && !f.includes(".test.") && !f.includes("__scaffold_check__"));
       const labels = new Set<string>();
       for (const f of files)
         for (const [button] of readFileSync(join("src", f), "utf8").matchAll(/<Button\b[\s\S]*?<\/Button>/g))

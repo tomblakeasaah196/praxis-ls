@@ -274,6 +274,22 @@ describe("the document comes out in ONE language", () => {
       .toEqual(rules.SUBMITTED_DOC_TYPES.map((d) => d.code));
   });
 
+  test.each([
+    ["fr", "Autre\u00a0: ", "Certificat de conformité des marchandises, établi par le laboratoire du port de chargement et visé par la douane du pays d'origine, avec la liste des lots contrôlés avant leur mise en conteneur"],
+    ["en", "Other: ", "Certificate of conformity of the goods, given by the laboratory of the port of loading and stamped by the customs of the country of origin, with the list of the lots checked before they were loaded"],
+  ])("%s: \"Other\" prints the name it was given, however long, still on one page (TRO-06)", (language, label, name) => {
+    const documents = TPL.sampleData.documents.map((x) => (x.code === "OTHER" ? { ...x, on: true, name } : x));
+    for (const patch of [{ documents }, { documents, seals: [SEAL], lines: lines(12) }]) {
+      const html = TPL.build(dataWith(patch), cfgFor(language), ENTITY, VERIFY);
+      expect(body(html)).toContain(`${label}${kit.esc(name)}</span>`);
+      expect(pages(html)).toBe(1);
+      expect(scale(html)).toBeGreaterThan(0.7);
+    }
+    // Ticked without a name, as an order approved before it was asked for.
+    const unnamed = TPL.sampleData.documents.map((x) => (x.code === "OTHER" ? { ...x, on: true } : x));
+    expect(body(TPL.build(dataWith({ documents: unnamed }), cfgFor(language), ENTITY, VERIFY))).toContain(`<span>${language === "fr" ? "Autres" : "Other"}</span>`);
+  });
+
   test("a legacy 'bilingual' setting prints English alone: no document carries both (LNG-01)", () => {
     const html = body(TPL.build(dataWith(), cfgFor("bilingual"), ENTITY, VERIFY));
     expect(html).toContain("Transit Order");

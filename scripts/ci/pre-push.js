@@ -17,8 +17,9 @@
  * Only the gates for the areas the branch changed against origin/main, from the
  * SAME mapping CI uses (scripts/ci/areas.js) and the SAME gate list as
  * `npm run ci` (scripts/ci-local.js), with the slow ones in a fast form: jest
- * and vitest on the related tests, `tsc` instead of a full build. Typically one
- * to three minutes. The image build, the databases and the full test suites
+ * and vitest on the related tests and on those that read the changed files as
+ * text, `tsc` instead of a full build. The lints run first. Typically one to
+ * three minutes. The image build, the databases and the full test suites
  * stay with CI.
  *
  * ── THE ESCAPE HATCH ───────────────────────────────────────────────────────
@@ -141,9 +142,13 @@ function main() {
   const list = [...files];
   const areas = areasFor(list);
   const ctx = { files: list, areas };
+  // The lints first: under a minute each, and one new warning over the limit used to stop a
+  // push only after the twenty minutes of tests that ran before it.
+  const first = (g) => (g.name.startsWith("Lint") ? 0 : 1);
   const wanted = GATES.filter((g) => touches(g, areas))
     .map((g) => forHook(g, ctx))
-    .filter(Boolean);
+    .filter(Boolean)
+    .sort((a, b) => first(a) - first(b));
 
   // What cannot run HERE is skipped, each with one line saying why and how to
   // make it run. CI runs it on the pull request either way.

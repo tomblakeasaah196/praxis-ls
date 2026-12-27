@@ -119,6 +119,8 @@ export function OrderActions({
   const sent = Boolean(order.sent_at);
   // The client has it, by our email or by a request to sign of its own.
   const out = sent || Boolean(order.out_for_signature);
+  // Nothing more is asked of them: what leaves now is their copy (SIGN-4).
+  const signedByClient = status === "SIGNED" || status === "LODGED";
   const entityRef = `transit_order:${id}`;
   const refusal = order.client_refusal;
   // Locked once approved, until the client has signed: then it stays as it is.
@@ -187,7 +189,7 @@ export function OrderActions({
     </DropdownItem>
   );
   const items = [
-    maySend && (out || refusal || status !== "ISSUED") ? item(out ? tr("Send Again") : tr("Send to Client"), () => setOpen("send")) : null,
+    maySend && (out || refusal || status !== "ISSUED") ? item(signedByClient ? tr("Send the Signed Copy") : out ? tr("Send Again") : tr("Send to Client"), () => setOpen("send")) : null,
     onPaper && !paperIsNext ? item(tr("Client Signed on Paper"), () => setOpen("signed")) : null,
     status === "ISSUED" && !unsigned && canSign("create") ? item(tr("Send for Signature"), () => setOpen("request")) : null,
     myTurn && can("create") ? item(tr("Withdraw"), () => void approval.onWithdraw()) : null,
