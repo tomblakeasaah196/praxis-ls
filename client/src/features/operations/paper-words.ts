@@ -6,7 +6,7 @@
  * right in English and wrong in French, so each paper has its own.
  */
 import type { Tone } from "@/components/ui/pill";
-import { tr, tv } from "@/lib/i18n";
+import { localName, tr, tv } from "@/lib/i18n";
 import type { PaperKind } from "@/lib/operations-api";
 
 /**
@@ -137,17 +137,10 @@ export const paperTitle = (kind: PaperKind, paper?: NamedPaper | null): string =
 /** Import or export, in the reader's language. */
 export const directionLabel = (d: string | null | undefined): string => (d === "IMPORT" ? tr("Import") : d === "EXPORT" ? tr("Export") : "");
 
-/** The customs regimes, named as the order prints them. */
-const REGIME_NAME: Record<string, string> = {
-  IM4: "Home Use",
-  IM7: "Customs Warehouse",
-  IM8: "Transit",
-  EX1: "Permanent Export",
-  EX2: "Temporary Export",
-};
-export const regimeLabel = (code: string | null | undefined): string => {
-  const name = REGIME_NAME[String(code || "")];
-  return name ? `${code} (${tr(name)})` : String(code || "");
+/** A customs regime as a person reads it, "IM4 (Home Use)", named as the company's own list names it. */
+export const regimeLabel = (code: string | null | undefined, nameEn?: string | null, nameFr?: string | null): string => {
+  const name = localName(nameEn, nameFr);
+  return code && name ? `${code} (${name})` : String(code || "");
 };
 
 /** Who carries the insurance, who calls the surveyor: the client or us. */

@@ -219,8 +219,6 @@ export const TRANSIT_STATUSES = [
 ] as const;
 export type TransitStatus = (typeof TRANSIT_STATUSES)[number];
 
-export const CUSTOMS_REGIMES = ["IM4", "IM7", "IM8", "EX1", "EX2"] as const;
-
 export type TransitOrderLine = {
   transit_order_line_id?: string;
   inventory_item_id?: string | null;
@@ -242,7 +240,10 @@ export type TransitOrder = PaperTrail & {
   dossier_id?: string | null;
   entity_id?: string | null;
   status: TransitStatus;
+  /** A code of the company's own list, and the name that list gives it. */
   customs_regime?: string | null;
+  customs_regime_name_en?: string | null;
+  customs_regime_name_fr?: string | null;
   customs_regime_other?: string | null;
   service_direction?: string | null;
   declared_value?: number | null;

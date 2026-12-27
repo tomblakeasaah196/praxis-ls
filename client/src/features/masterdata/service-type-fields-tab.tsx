@@ -775,7 +775,9 @@ export function ServiceTypeFieldsTab({
           {optionsField && (
             <FieldOptionsDialog
               open
-              editable={editable}
+              // The customs regimes are one list for every service, kept in the dictionary.
+              editable={editable && optionsField.facet_role !== "CUSTOMS_REGIME"}
+              shared={optionsField.facet_role === "CUSTOMS_REGIME"}
               busy={busy}
               fieldKey={optionsField.key}
               fieldLabel={localName(optionsField.label_en, optionsField.label_fr)}

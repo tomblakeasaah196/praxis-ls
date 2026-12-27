@@ -33,6 +33,8 @@ import type {
   DetailForm,
 } from "@/lib/operations-api";
 import { CarrierSelect } from "./carrier-select";
+import { fromOption } from "./customs-regime-choices";
+import { CustomsRegimeSelect } from "./customs-regime-select";
 import { carrierKinds } from "./carrier-words";
 import { fileMarks, type FileEquipment } from "./file-marks";
 
@@ -303,6 +305,18 @@ function Control({
         />
       );
     case "SELECT":
+      // The company's own list, one for every service: a missing one is added here.
+      if (field.facet_role === "CUSTOMS_REGIME")
+        return (
+          <CustomsRegimeSelect
+            choices={(field.options || []).map(fromOption)}
+            value={asString(value)}
+            onChange={(code) => onChange(code || null)}
+            blank={blankChoice(field)}
+            aria-label={field.label}
+            {...aria}
+          />
+        );
       return (
         <Select
           value={asString(value)}

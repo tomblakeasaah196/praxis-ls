@@ -60,6 +60,7 @@ export function FieldOptionsDialog({
   fieldKey,
   options,
   editable,
+  shared = false,
   busy,
 }: {
   open: boolean;
@@ -71,6 +72,8 @@ export function FieldOptionsDialog({
   options: FieldOption[];
   /** False on a published version — the dialog becomes a read-only list. */
   editable: boolean;
+  /** One list for every service, kept in the Financial Dictionary: only shown here. */
+  shared?: boolean;
   busy?: boolean;
 }) {
   const [rows, setRows] = React.useState<DraftOption[]>(() => toDraft(options));
@@ -112,7 +115,9 @@ export function FieldOptionsDialog({
       size="lg"
       title={tv("Options: {{fieldLabel}}", { fieldLabel })}
       description={
-        editable
+        shared
+          ? tr("One list for every service. Add to it in Financial Dictionary, Settings, Customs Regimes.")
+          : editable
           ? tr("The value is stored on every file and printed on every document. The labels are what people read.")
           : tr("This version is live, so the list is read-only. Create a new version to change it.")
       }

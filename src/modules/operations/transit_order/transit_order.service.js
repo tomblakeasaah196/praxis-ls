@@ -61,6 +61,7 @@ const rules = require("./transit_order.rules");
 // and two copies of "which dossier column feeds which document field" would
 // drift the first time a column was added.
 const prefillShared = require("../_shared/dossier-prefill");
+const customsRegimes = require("../_shared/customs-regimes");
 const { paperApproval } = require("../_shared/paper-approval");
 const { paperSignature } = require("../_shared/paper-signature");
 const numbering = require("../../../services/documents/numbering.service");
@@ -286,7 +287,7 @@ const prefill = async (client, { dossier_id }) => {
   if (!d) throw new AppError("NOT_FOUND", "Operations file not found", 404);
   return {
     // The entity's money defaults ride on the same row from the join.
-    ...prefillShared.transitOrderFrom(d, { default_currency: d.default_currency }, rules.CUSTOMS_REGIMES),
+    ...prefillShared.transitOrderFrom(d, { default_currency: d.default_currency }, customsRegimes.codes(await customsRegimes.list(client))),
     // A file has one order, so the form says it before anything is typed.
     existing: await repo.liveForDossier(client, dossier_id),
   };
@@ -366,6 +367,8 @@ async function create(client, {
 } = {}) {
   let entity = entityId;
   let brief = null;
+  const regimes = await customsRegimes.list(client);
+  customsRegimes.assertOffered(regimes, customsRegime);
   if (dossierId) {
     brief = await repo.dossierBrief(client, dossierId);
     if (!brief) throw new AppError("NOT_FOUND", "Operations file not found", 404);
@@ -376,7 +379,7 @@ async function create(client, {
     // The file's own regime is the default — retyping a value the file already
     // holds is how the two come to disagree.
     if (!customsRegime && !customsRegimeOther && brief.customs_regime
-        && rules.CUSTOMS_REGIMES.includes(brief.customs_regime)) {
+        && customsRegimes.codes(regimes).includes(brief.customs_regime)) {
       customsRegime = brief.customs_regime;
     }
   }
@@ -457,6 +460,10 @@ async function update(client, { id, patch = {}, lines = null, unlockReason = nul
       "surveyor_party", "departure_date", "instructions",
     ];
     for (const k of copy) if (patch[k] !== undefined) fields[k] = patch[k];
+    // One the order already has stays, even when it is no longer offered.
+    if (fields.customs_regime && fields.customs_regime !== before.customs_regime) {
+      customsRegimes.assertOffered(await customsRegimes.list(client), fields.customs_regime);
+    }
     // The regime is stated one way or the other, never both (chk_..._regime_stated).
     if (fields.customs_regime) fields.customs_regime_other = null;
     if (fields.customs_regime_other) fields.customs_regime = null;

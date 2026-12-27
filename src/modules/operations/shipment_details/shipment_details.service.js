@@ -786,7 +786,7 @@ async function formFor(client, serviceTypeId, { lang = "en", dossierId = null } 
         help: lang === "fr" ? f.help_text_fr : f.help_text_en || f.help_text_fr,
         placeholder: f.placeholder,
         data_type: f.data_type,
-        options: rules.optionsOf(f),
+        options: rules.offeredOptions(f),
         ref_kind: f.ref_kind,
         validation: f.validation_json,
         default_value: f.default_value,

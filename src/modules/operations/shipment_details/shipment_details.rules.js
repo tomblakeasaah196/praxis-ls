@@ -167,6 +167,12 @@ function optionsOf(field) {
   );
 }
 
+/** What a form offers: a choice put away since still reads on the files that have it. */
+const offeredOptions = (field) => {
+  const all = optionsOf(field);
+  return Array.isArray(all) ? all.filter((o) => !o.retired) : all;
+};
+
 /** How a weight's unit is written; the column holds KG, TON or LB (0660). */
 const WEIGHT_UNIT = { KG: "kg", TON: "t", LB: "lb" };
 
@@ -381,6 +387,7 @@ module.exports = {
   rawValue,
   displayValue,
   optionsOf,
+  offeredOptions,
   WEIGHT_UNIT,
   toGroups,
   toFacets,
