@@ -367,14 +367,40 @@ const revise = z.object({}).strict();
 /** A share link minted by hand (Copy Link), valid until the offer lapses at the latest. */
 const share = z.object({ expires_on: isoDate.nullable().optional() }).strict();
 
-/** Record Acceptance by staff (§3.4): who at the client said yes, optionally convert. */
-const recordAcceptance = z
-  .object({
-    convert: z.boolean().optional(),
-    by_name: z.string().trim().max(200).nullable().optional(),
-    by_email: emailAddress.nullable().optional(),
-  })
-  .strict();
+/** How a client accepts away from the link: an email, the copy they signed, their own order (QUO-8). */
+const ACCEPTANCE_WAYS = ["EMAIL", "SIGNED_COPY", "PURCHASE_ORDER"];
+
+const acceptanceFields = {
+  how: z.enum(ACCEPTANCE_WAYS, { message: "Say how the client accepted." }),
+  /** The email chosen, for EMAIL. */
+  message_id: uuid.nullable().optional(),
+  /** The file uploaded, for the other two. */
+  document_id: uuid.nullable().optional(),
+  order_number: z.string().trim().max(80, "At most 80 characters.").nullable().optional(),
+  convert: z.boolean().optional(),
+  by_name: z.string().trim().max(200).nullable().optional(),
+  by_email: emailAddress.nullable().optional(),
+};
+
+/** The proof is required: an acceptance opens a file and cannot be undone. */
+function hasItsProof(v, ctx) {
+  const missing = (path, message) => ctx.addIssue({ code: "custom", path: [path], message });
+  if (v.how === "EMAIL" && !v.message_id) missing("message_id", "Choose the email where the client accepted.");
+  if (v.how === "SIGNED_COPY" && !v.document_id) missing("document_id", "Upload the signed copy.");
+  if (v.how === "PURCHASE_ORDER") {
+    if (!v.document_id) missing("document_id", "Upload the client's purchase order.");
+    if (!v.order_number) missing("order_number", "Enter the number of the purchase order.");
+  }
+}
+
+/** Record Acceptance by staff (§3.4, QUO-8): how, its proof, who at the client said yes, optionally convert. */
+const recordAcceptance = z.object(acceptanceFields).strict().superRefine(hasItsProof);
+
+/** The same for the assistant, which names the quotation and cannot read an email for its proof. */
+const aiRecordAcceptance = z
+  .object({ ...acceptanceFields, message_id: z.undefined().optional(), quotation_id: uuid })
+  .strict()
+  .superRefine(hasItsProof);
 
 /** On the link: who is accepting, before the emailed code (§3.4 "The link"). */
 const linkAcceptStart = z
@@ -413,7 +439,7 @@ module.exports = {
   COSTING_QUOTABLE, familyOrder, fromCosting, targetMargin, commercialSettings, commercialSettingsStored, decline,
   SECTION_KEYS, EXTRACT_SECTIONS, TEXT_SECTIONS, TEMPLATE_TEXT_SECTIONS, ALWAYS_ON, LANGUAGES, DEFAULT_LANGUAGE, OUTPUTS, MAX_STORIES,
   section, sections, documentFields, templateSection, templateSections, template, templatePatch,
-  send, revise, share, recordAcceptance, linkAcceptStart, linkAcceptComplete, linkAcceptConfirm, draftSections,
+  send, revise, share, ACCEPTANCE_WAYS, recordAcceptance, aiRecordAcceptance, linkAcceptStart, linkAcceptComplete, linkAcceptConfirm, draftSections,
   FAMILY_MODES, DEFAULT_FAMILY_MODE, APPROVAL_STATES, MAX_NOTES, familyBilling, familyPrices, termsSettings,
   FAMILY_PRICE_REFUSALS, shareFamilyPrice, holdFamilyPrices,
   marginOf, figuresOf, needsLossReason, LOSS_REASON_MIN, submitForApproval,

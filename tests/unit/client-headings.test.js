@@ -94,8 +94,8 @@ describe("the printed quotation and invoice are grouped; their data is not", () 
   });
 
   test.each([
-    ["en", ["Services, taxed", "VAT 19.25%", "Paid on your behalf, no VAT"]],
-    ["fr", ["Prestations taxées", "TVA 19,25 %", "Débours, sans TVA"]],
+    ["en", ["Services, taxed (XAF)", "VAT 19.25% (XAF)", "Disbursement (XAF)"]],
+    ["fr", ["Prestations taxées (XAF)", "TVA 19,25 % (XAF)", "Débours (XAF)"]],
   ])("the two papers say the same of the total, in %s", (language, labels) => {
     for (const docType of ["QUOTATION", "FINAL_INVOICE"]) {
       const out = html(docType, language);

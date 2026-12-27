@@ -7,11 +7,14 @@
  * lines and no prices, only which request it answers and when it lapses
  * (`@praxis/shared` quotation.fromCosting).
  */
-import { download, tenant, tenantBlobPost, tenantPaged } from "./api-client";
+import type { PaperSignature } from "@/lib/operations-api";
+import { download, tenant, tenantBlobPost, tenantPaged, uploadFile } from "./api-client";
 import type { MailConversation } from "@/components/conversation-picker";
 import type { FromChoices } from "@/components/mail/use-email-sender";
 import type { CompanyVat } from "./vat";
 import type {
+  QuotationAcceptanceInput,
+  QuotationAcceptanceWay,
   QuotationFromCosting,
   QuotationApprovalState,
   QuotationFamilyMode,
@@ -277,6 +280,11 @@ export type Quotation = QuotationListRow & {
   answered_via: string | null;
   answered_by_name: string | null;
   answered_by_email: string | null;
+  /** How the client accepted and what proves it (QUO-8). Null online, and before it was asked. */
+  acceptance_how?: QuotationAcceptanceWay | null;
+  acceptance_document_id?: string | null;
+  acceptance_order_number?: string | null;
+  acceptance_email?: { email_message_id: string; subject: string | null; from: string; received_at: string } | null;
   decline_reason: string | null;
   /** The worksheet (owner, 17/12/2026). */
   notes: string | null;
@@ -295,6 +303,11 @@ export type Quotation = QuotationListRow & {
   loss_reason: string | null;
   approval_requested_at: string | null;
   approval_decided_at: string | null;
+  /** Who signed it for us, given when it was approved (QUO-7), and for the client when they did it online. */
+  our_signature?: PaperSignature | null;
+  client_signature?: PaperSignature | null;
+  /** Approved, and it cannot leave before somebody signs it for us. */
+  awaits_our_signature?: boolean;
   lines: QuotationLine[];
   sections: QuotationSection[];
   quote_request: { quote_request_id: string; public_ref: string | null; stage: string; title: string | null; lead_id: string | null } | null;
@@ -380,7 +393,26 @@ export const submitQuotationForApproval = (id: string, lossReason: string | null
   post<Quotation>(`${at(id)}/submit-for-approval`, lossReason ? { loss_reason: lossReason } : {});
 export const withdrawQuotationApproval = (id: string) => post<Quotation>(`${at(id)}/withdraw-approval`, {});
 
-export const recordAcceptance = (id: string, body: { by_name?: string | null; by_email?: string | null; convert?: boolean } = {}) =>
+/** One email the client sent, as Record Acceptance finds it. */
+export type AcceptanceEmail = {
+  email_message_id: string;
+  subject: string | null;
+  from_name: string | null;
+  from_address: string;
+  received_at: string;
+  /** Our mailbox it was received in. */
+  mailbox: string;
+  preview: string | null;
+};
+export const acceptanceEmailsPath = (id: string) => `${at(id)}/acceptance-emails`;
+/** The copy they signed, or their order: kept on the quotation, and named when the acceptance is recorded. */
+export const uploadAcceptanceFile = (
+  id: string,
+  how: "SIGNED_COPY" | "PURCHASE_ORDER",
+  file: File,
+  ctx?: { onProgress?: (percent: number) => void; signal?: AbortSignal },
+) => uploadFile<{ doc_id: string }>(`/tenant${at(id)}/acceptance-file`, file, { fields: { how }, ...ctx });
+export const recordAcceptance = (id: string, body: QuotationAcceptanceInput) =>
   post<{ quotation: Quotation; invoice_id: string | null }>(`${at(id)}/accept`, body);
 export const declineQuotation = (id: string, body: { reason_code: string; note?: string | null }) =>
   post<Quotation>(`${at(id)}/decline`, body);

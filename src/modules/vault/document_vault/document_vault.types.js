@@ -37,6 +37,10 @@ const DOC_TYPES = {
   CREDIT_NOTE:           { label: "Credit note",              module: "finance/credit_note",           moduleKey: "MOD-51" },
   PAYMENT_RECEIPT:       { label: "Payment receipt",          module: "finance/smart_receivables",     moduleKey: "MOD-52" },
   QUOTATION:             { label: "Quotation",                module: "commercial/quotation",          moduleKey: "MOD-27" },
+  // What proves the client accepted it (QUO-8), read with the quotation.
+  QUOTATION_ACCEPTANCE_EMAIL: { label: "Acceptance email",    module: "commercial/quotation",          moduleKey: "MOD-27" },
+  QUOTATION_SIGNED:      { label: "Signed quotation",         module: "commercial/quotation",          moduleKey: "MOD-27" },
+  CLIENT_PURCHASE_ORDER: { label: "Client's purchase order",  module: "commercial/quotation",          moduleKey: "MOD-27" },
   /*
    * The Account Opening Form B2B (15620): the answers a company signed to
    * become a client, and the papers it sent with them. Read under Clients.

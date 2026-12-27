@@ -106,6 +106,57 @@ d("an accepted quotation knows its client and its file (real Postgres)", () => {
     return canonical.hash("QUOTATION", (await template.loadRecord(c, "QUOTATION", id)).data);
   }
 
+  test("what proves the yes is a document of the quotation, then of the file it opens (QUO-8)", async () => {
+    const acceptance = require("../../src/modules/commercial/quotation/quotation.acceptance");
+    const { quotation_id: id } = await draft(await prospect(`Proof ${tag()}`));
+    await send(id);
+    const scan = (doc_type, of = id) => one(
+      "INSERT INTO document_vault (doc_type, entity_ref, storage_path, content_hash, status, original_name) VALUES ($1, $2, $3, $4, 'VERIFIED', 'order.pdf') RETURNING doc_id",
+      [doc_type, `quotation:${of}`, `test/vault/doc_${uid()}.pdf`, tag()],
+    );
+    const elsewhere = await scan("CLIENT_PURCHASE_ORDER", uid());
+    const input = (doc) => ({ how: "PURCHASE_ORDER", document_id: doc.doc_id, order_number: "PO-77" });
+    await expect(acceptance.record(c, { id, input: input(elsewhere), actor })).rejects.toMatchObject({ code: "ACCEPTANCE_PROOF_MISSING" });
+
+    const order = await scan("CLIENT_PURCHASE_ORDER");
+    await acceptance.record(c, { id, input: input(order), actor });
+    await handler.run(c, { entity_ref: `quotation:${id}`, actor_user_id: null });
+    const after = await row(id);
+    expect(after).toMatchObject({ status: "ACCEPTED", acceptance_how: "PURCHASE_ORDER", acceptance_document_id: order.doc_id, acceptance_order_number: "PO-77" });
+    expect(after.dossier_id).toBeTruthy();
+    expect((await one("SELECT dossier_id FROM document_vault WHERE doc_id = $1", [order.doc_id])).dossier_id).toBe(after.dossier_id);
+  });
+
+  test("the email that holds their yes is found among what this person may read", async () => {
+    const acceptance = require("../../src/modules/commercial/quotation/quotation.acceptance");
+    const from = `${tag()}@prospect.test`;
+    const word = `agreed${tag()}`;
+    const at = new Date();
+    const { email_connection_id: box } = await one(
+      "INSERT INTO email_connection (provider, kind, email_address, owner_user_id, status) VALUES ('imap_smtp', 'PERSONAL', $1, $2, 'CONNECTED') RETURNING email_connection_id",
+      [`sales-${tag()}@company.test`, OWNER],
+    );
+    const { email_thread_id: thread } = await one(
+      `INSERT INTO email_thread (email_connection_id, thread_key, subject, participants, first_message_at, last_message_at, message_count, visibility)
+       VALUES ($1, $2, 'Your quotation', $3::citext[], $4, $4, 2, 'PRIVATE') RETURNING email_thread_id`,
+      [box, uid(), [from], at],
+    );
+    const say = (direction, by, words) => one(
+      `INSERT INTO email_message (email_thread_id, email_connection_id, external_message_id, message_id_header, direction, folder, from_address, to_address, subject, body_text, body_preview, received_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, ARRAY['x@company.test']::citext[], 'Your quotation', $8, $8, $9) RETURNING email_message_id`,
+      [thread, box, uid(), `<${uid()}@test>`, direction, direction === "IN" ? "INBOX" : "SENT", by, words, at],
+    );
+    await say("OUT", "sales@company.test", `Have you ${word}?`);
+    const yes = await say("IN", from, `We have ${word}.`);
+
+    const ids = async (opts) => (await acceptance.emails(c, { actor, refs: [], addresses: [], ...opts })).map((m) => m.email_message_id);
+    expect(await ids({ addresses: [from] })).toEqual([yes.email_message_id]);
+    expect(await ids({ q: word })).toEqual([yes.email_message_id]);
+    expect(await ids({ q: word, actor: { user_id: uid() } })).toEqual([]);
+    expect(await acceptance.readEmail(c, { actor, messageId: yes.email_message_id })).toMatchObject({ from_address: from, body_text: `We have ${word}.` });
+    await expect(acceptance.readEmail(c, { actor: { user_id: uid() }, messageId: yes.email_message_id })).rejects.toMatchObject({ code: "EMAIL_GONE" });
+  });
+
   test("15730: rows from before it keep what they print, and learn their client and their file", async () => {
     const t = tag();
     const [CLIENT, PROSPECT, OF_CLIENT, REQUEST, DRAFT, SENT, ACCEPTED, DIRECT] = Array.from({ length: 8 }, uid);

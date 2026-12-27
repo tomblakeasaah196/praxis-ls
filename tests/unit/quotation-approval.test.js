@@ -44,6 +44,10 @@ jest.mock("../../src/shared/events/emit", () => ({
   emitEvent: jest.fn(async () => {}),
   resolveActorId: jest.fn(async (_c, id) => id),
 }));
+jest.mock("../../src/services/documents/numbering.service", () => ({
+  ...jest.requireActual("../../src/services/documents/numbering.service"),
+  allocate: jest.fn(async () => ({ number: "QTE-2026-0042" })),
+}));
 let mockStart = { autoApproved: false };
 jest.mock("../../src/services/workflow/executor", () => ({
   start: jest.fn(async () => mockStart),
@@ -58,7 +62,7 @@ const onApproved = require("../../src/services/workflow/on-approved");
 
 const ID = "00000000-0000-4000-8000-000000000042";
 const ACTOR = { user_id: "00000000-0000-4000-8000-000000000009" };
-const draft = (over = {}) => ({ quotation_id: ID, status: "DRAFT", client_id: "c1", lead_id: null, currency: "XAF", total_ttc: "1193000", approval_state: null, ...over });
+const draft = (over = {}) => ({ quotation_id: ID, status: "DRAFT", entity_id: "e1", client_id: "c1", lead_id: null, currency: "XAF", total_ttc: "1193000", approval_state: null, ...over });
 /** Answers with the charges given, all of them still offered, and with the VAT code the lines name. */
 const db = (rows = []) => ({
   query: jest.fn(async (sql) => {
@@ -104,16 +108,18 @@ describe("Send for Approval", () => {
     expect(executor.start.mock.calls[0][1].amountXaf).toBe(983936);
   });
 
-  test("a currency with no rate on file goes without an amount, which every step reads", async () => {
+  /** Approving it fixes the rate of its invoice (QUO-7): asked of the person who can do something about it. */
+  test("a currency with no rate on file is refused, and nobody is asked to approve it", async () => {
     mockRow = draft({ currency: "USD", total_ttc: "1500" });
-    await quotation.submitForApproval(db(), { id: ID, actor: ACTOR });
-    expect(executor.start.mock.calls[0][1].amountXaf).toBeNull();
+    await expect(quotation.submitForApproval(db(), { id: ID, actor: ACTOR })).rejects.toMatchObject({ code: "FX_RATE_MISSING", status: 422 });
+    expect(executor.start).not.toHaveBeenCalled();
+    expect(mockUpdates).toHaveLength(0);
   });
 
   test("no chain applies: approved as it stands", async () => {
     mockStart = { autoApproved: true };
     const out = await quotation.submitForApproval(db(), { id: ID, actor: ACTOR });
-    expect(out.approval_state).toBe("APPROVED");
+    expect(out).toMatchObject({ approval_state: "APPROVED", doc_number: "QTE-2026-0042" });
   });
 
   test.each([

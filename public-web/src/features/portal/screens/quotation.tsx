@@ -283,7 +283,7 @@ function Fact({ label, value, mono }: { label: string; value: string | null | un
 /** One printed row: a family's amount, or its name and then its lines. */
 function Line({ line, currency }: { line: QuotationLine; currency: string }) {
   if (line.kind === "family") return <li className="pt-4 pb-1.5 text-sm font-bold text-foreground">{line.label}</li>;
-  const each = line.kind === "line" && line.qty !== null && line.qty !== 1 && line.unit_price !== null;
+  const each = line.qty !== null && line.qty !== 1 && line.unit_price !== null;
   return (
     <li className={cn("flex items-start justify-between gap-4 py-2.5", line.kind === "line" && "pl-3")}>
       <span className="min-w-0 text-sm text-foreground">

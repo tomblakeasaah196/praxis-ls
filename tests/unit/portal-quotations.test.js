@@ -184,7 +184,7 @@ describe("cards and the offer page", () => {
     expect(out.quotation).toMatchObject({ incoterm: "CIF", payment_terms_days: 15, totals: { ht: 900000, vat: 86625, ttc: 986625 } });
     // What the total is made of, as on the PDF.
     expect(out.quotation.totals.made_of).toEqual([
-      { label: "Services, taxed", amount: 450000 }, { label: "VAT 19.25%", amount: 86625 }, { label: "Paid on your behalf, no VAT", amount: 450000 },
+      { label: "Services, taxed", amount: 450000 }, { label: "VAT 19.25%", amount: 86625 }, { label: "Disbursement", amount: 450000 },
     ]);
     expect(out.signing).toMatchObject({ available: true });
     expect(out.decline_reasons).toEqual([{ reason_code: "PRICE", label: "The price" }]);
@@ -196,7 +196,7 @@ describe("cards and the offer page", () => {
     mockBilling = { CUSTOMS: "LINES", TRANSPORT: "TOTAL" };
     const out = await service.get(client, { clientId: "c1", quotationId: ID });
     expect(out.quotation.lines).toEqual([
-      { kind: "group", label: "Transport", qty: null, unit_price: null, amount: 200000, vat_rate: 19.25, is_disbursement: false },
+      { kind: "group", label: "Transport", qty: 1, unit_price: 200000, amount: 200000, vat_rate: 19.25, is_disbursement: false },
       { kind: "family", label: "Customs Formalities", qty: null, unit_price: null, amount: null, vat_rate: null, is_disbursement: false },
       { kind: "line", label: "Customs duties", qty: 1, unit_price: 450000, amount: 450000, vat_rate: null, is_disbursement: true },
       { kind: "line", label: "Clearance fee", qty: 2, unit_price: 125000, amount: 250000, vat_rate: 19.25, is_disbursement: false },

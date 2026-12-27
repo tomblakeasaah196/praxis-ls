@@ -5640,6 +5640,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/quotations/:id/acceptance-emails": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/quotations/:id/conversations": {
       "auth": true,
       "rbac": true,
@@ -12174,6 +12180,12 @@
       "tier": "gated"
     },
     "POST /api/tenant/quotations/:id/accept": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/quotations/:id/acceptance-file": {
       "auth": true,
       "rbac": true,
       "validated": false,

@@ -2284,6 +2284,8 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/quotations/:id` | — |
 | PATCH | `/api/tenant/quotations/:id` | — |
 | POST | `/api/tenant/quotations/:id/accept` | — |
+| GET | `/api/tenant/quotations/:id/acceptance-emails` | — |
+| POST | `/api/tenant/quotations/:id/acceptance-file` | — |
 | GET | `/api/tenant/quotations/:id/conversations` | — |
 | POST | `/api/tenant/quotations/:id/convert` | — |
 | POST | `/api/tenant/quotations/:id/decline` | — |

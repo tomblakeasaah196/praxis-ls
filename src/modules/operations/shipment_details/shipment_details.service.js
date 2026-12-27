@@ -709,7 +709,7 @@ async function forDossier(client, dossierId, { lang = "en", clientVisibleOnly = 
   const printed = bothLanguages
     ? onPaper({
       service: { ...dossier, key: dossier.service_type_key, name_en: dossier.service_name_en, name_fr: dossier.service_name_fr },
-      fields: form, row: dossier, details, resolved,
+      fields: form, row: dossier, details, resolved, boxes: summariseContainers(containers).boxes,
     })
     : null;
 
@@ -779,13 +779,15 @@ async function carriersOf(client, fields, row, details) {
  *               that its form never asks
  *   for_client  what a client is given: the service, and the facts its own form
  *               opens to clients. It is the switch of their portal: a company
- *               that wants a fact off its papers, or on them, turns it there
+ *               that wants a fact off its papers, or on them, turns it there.
+ *               `boxes`, its containers, is never a fact of its own: it is the
+ *               quantity of a price given for the whole shipment (QUO-1)
  *
  * `row` is the file, or what a request would open one with (`asked`). What that
  * request says which the form never asks is the client's own word, and theirs to
  * read. Pure.
  */
-function onPaper({ service, fields, row, details, resolved = {}, asked = false }) {
+function onPaper({ service, fields, row, details, resolved = {}, asked = false, boxes = 0 }) {
   const said = (of, general) => paper.factsOf(of, row, details, { form: fields, resolved, general });
   const facts = said(fields, true);
   const about = paper.aboutOf(service, fields, facts);
@@ -795,6 +797,7 @@ function onPaper({ service, fields, row, details, resolved = {}, asked = false }
     for_client: {
       service: { en: service.name_en || service.name_fr || null, fr: service.name_fr || service.name_en || null },
       about,
+      boxes,
       facts: paper.onSomePapers(said(fields.filter((f) => f.is_client_visible), asked)),
     },
   };

@@ -119,8 +119,8 @@ describe("a receipt", () => {
 
 describe("an invoice after an advance", () => {
   test.each([
-    ["en", ["Advance Received", "-50 000"], ["Left to Pay (XAF)", "271 095"]],
-    ["fr", ["Avance reçue", "-50 000"], ["Reste à payer (XAF)", "271 095"]],
+    ["en", ["Advance Received (XAF)", "-50 000"], ["Left to Pay (XAF)", "271 095"]],
+    ["fr", ["Avance reçue (XAF)", "-50 000"], ["Reste à payer (XAF)", "271 095"]],
   ])("says what was deducted and what is left, under the total (%s)", (language, taken, left) => {
     const all = summary(page("FINAL_INVOICE", language, { ...BILLED, advance_received: 50000 }));
     expect(all.slice(-3)).toEqual([[language === "en" ? "Total (XAF)" : "Total TTC (XAF)", "321 095"], taken, left]);
@@ -195,15 +195,15 @@ describe("a supplier's bill", () => {
   };
 
   test.each([
-    ["en", [["Subtotal", "150 000"], ["VAT", "28 875"], ["Total (XAF)", "178 875"], ["Tax Withheld", "-3 300"], ["Amount to Pay (XAF)", "175 575"]]],
-    ["fr", [["Total HT", "150 000"], ["TVA", "28 875"], ["Total TTC (XAF)", "178 875"], ["Retenue à la source", "-3 300"], ["Net à payer (XAF)", "175 575"]]],
+    ["en", [["Subtotal (XAF)", "150 000"], ["VAT (XAF)", "28 875"], ["Total (XAF)", "178 875"], ["Tax Withheld (XAF)", "-3 300"], ["Amount to Pay (XAF)", "175 575"]]],
+    ["fr", [["Total HT (XAF)", "150 000"], ["TVA (XAF)", "28 875"], ["Total TTC (XAF)", "178 875"], ["Retenue à la source (XAF)", "-3 300"], ["Net à payer (XAF)", "175 575"]]],
   ])("reads in the order it is paid (%s)", (language, expected) => {
     expect(summary(page("SUPPLIER_INVOICE", language, BILL))).toEqual(expected);
   });
 
   test("with nothing withheld it ends at its total", () => {
     const totals = { ...BILL.totals, wht_total: 0, net_payable: 178875 };
-    expect(summary(page("SUPPLIER_INVOICE", "en", { ...BILL, totals })).map(([w]) => w)).toEqual(["Subtotal", "VAT", "Total (XAF)"]);
+    expect(summary(page("SUPPLIER_INVOICE", "en", { ...BILL, totals })).map(([w]) => w)).toEqual(["Subtotal (XAF)", "VAT (XAF)", "Total (XAF)"]);
     expect(facts("SUPPLIER_INVOICE", { ...BILL, totals }).map((f) => f.key)).not.toContain("net_payable");
     expect(facts("SUPPLIER_INVOICE", BILL)).toContainEqual({ key: "net_payable", value: 175575, kind: "money", currency: "XAF" });
   });
