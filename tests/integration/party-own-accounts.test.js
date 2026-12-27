@@ -282,7 +282,7 @@ d("each party's own account (real Postgres)", () => {
     // Each company numbers its own papers, under its own prefix.
     const { entity_id: id } = await one("INSERT INTO corporate_entity (code, legal_name, doc_prefix) VALUES ($1, $2, $3) RETURNING entity_id", [`SIS${tag}`, `Sister ${tag}`, `S${tag.slice(-4)}`]);
     await c.query(
-      "INSERT INTO accounting_period (entity_id, code, starts_on, ends_on, status) SELECT $1, code, starts_on, ends_on, status FROM accounting_period WHERE entity_id = $2 AND $3::date BETWEEN starts_on AND ends_on",
+      "INSERT INTO accounting_period (entity_id, code, starts_on, ends_on, status) SELECT $1, code, starts_on, ends_on, status FROM accounting_period WHERE entity_id = $2 AND $3::date BETWEEN starts_on AND ends_on ON CONFLICT (entity_id, code) DO NOTHING",
       [id, ENTITY, today],
     );
     return id;
