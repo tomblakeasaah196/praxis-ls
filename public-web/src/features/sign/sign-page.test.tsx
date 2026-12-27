@@ -109,6 +109,27 @@ describe("signing from the link", () => {
     ]);
   });
 
+  /** DEL-05: the paper has a space for them, so the page has one too. */
+  it("takes the comments of a paper that prints them, and asks for none on another", async () => {
+    const signing = (over: Record<string, unknown>) => stub({
+      [`GET ${BASE}`]: [[200, READ({ otp: { expires_at: "2099-01-01T00:00:00Z", resends_remaining: 3, verified_at: "2026-12-26T09:00:00Z" }, ...over })], [200, SIGNED]],
+      [`POST ${BASE}/complete`]: [[201, { signed: true }]],
+    });
+    const calls = signing({ takes_comments: true });
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: L(en.next) }));
+    fireEvent.change(await screen.findByLabelText(L(en.comments)), { target: { value: " One carton torn " } });
+    fireEvent.click(screen.getByRole("button", { name: L(en.sign) }));
+    expect(await screen.findByText(en.signed)).toBeTruthy();
+    expect(calls.find((c) => c.path.endsWith("/complete"))?.body).toMatchObject({ comments: "One carton torn" });
+    cleanup();
+    signing({});
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: L(en.next) }));
+    await screen.findByRole("button", { name: L(en.sign) });
+    expect(screen.queryByLabelText(L(en.comments))).toBeNull();
+  });
+
   it("offers a choice only when there is one, and never a way that is not available", async () => {
     stub({ [`GET ${BASE}`]: [[200, READ({ menu: { cards: [STAMP, DRAWN], default: "DRAWN" } })]] });
     open();

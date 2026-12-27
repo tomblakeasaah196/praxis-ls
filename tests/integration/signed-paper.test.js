@@ -118,22 +118,25 @@ d("a signed paper (SIG-01, 02, 03)", () => {
     expect(await codeOf(signed.assertIssued(c, TYPE, id, {}))).toBe("PAPER_IS_DRAFT");
   });
 
-  test("signed, no field of it changes, not even the ones an issued note still lets change", async () => {
+  test("signed, no field of it changes: an issued note is opened first, and one the client signed is corrected", async () => {
     const id = await issued();
-    await notes.update(c, { id, patch: { address: "Gate 5" }, actor: user });
-    await sign(id, "INTERNAL");
-    expect(await codeOf(notes.update(c, { id, patch: { address: "Gate 6" }, actor: user }))).toBe("PAPER_SIGNED");
-    expect((await notes.get(c, id)).address).toBe("Gate 5");
+    expect(await codeOf(notes.update(c, { id, patch: { address: "Gate 5" }, actor: user }))).toBe("LOCKED");
+    await both(id);
+    expect(await codeOf(notes.update(c, { id, patch: { address: "Gate 6" }, actor: user }))).toBe("LOCKED");
+    expect(await codeOf(notes.unlock(c, { id, reason: "Wrong gate", actor: user }))).toBe("PAPER_SIGNED");
+    expect((await notes.get(c, id)).address).toBe("Gate 4");
   });
 
-  test("out for signature, it is locked too, and Correct This Paper cancels the request", async () => {
+  test("out for signature, it is locked too, and unlocking it cancels the request", async () => {
     const id = await issued();
     const { request_id: request } = await one(
       `INSERT INTO signature_request (entity_ref, doc_type, payload_version, content_hash, allowed_presets, status, expires_at, created_by)
        VALUES ($1, $2, 2, 'h', ARRAY['STAMP'], 'SENT', now() + interval '7 days', $3) RETURNING request_id`, [refOf(id), TYPE, user.user_id],
     );
-    expect(await codeOf(notes.update(c, { id, patch: { address: "Gate 6" }, actor: user }))).toBe("PAPER_OUT_FOR_SIGNATURE");
-    const after = await notes.correct(c, { id, reason: "Wrong gate", actor: user });
+    expect(await codeOf(notes.update(c, { id, patch: { address: "Gate 6" }, actor: user }))).toBe("LOCKED");
+    // The client has not signed: it is unlocked, not corrected as a new version.
+    expect(await codeOf(notes.correct(c, { id, reason: "Wrong gate", actor: user }))).toBe("BAD_STATE");
+    const after = await notes.unlock(c, { id, reason: "Wrong gate", actor: user });
     expect(after.status).toBe("DRAFT");
     // Nobody had signed: there is no version to replace.
     expect(after.paper).toMatchObject({ version: 1, locked: false, earlier: [] });
@@ -344,7 +347,7 @@ d("a signed paper (SIG-01, 02, 03)", () => {
       const link = await asked(id);
       const before = await link.open();
       expect(before).toMatchObject({ state: "OPEN", page: expect.any(String) });
-      await notes.correct(c, { id, reason: "Wrong gate", actor: user });
+      await notes.unlock(c, { id, reason: "Wrong gate", actor: user });
       await notes.update(c, { id, patch: { address: "Not for them yet" }, actor: user });
       await templates.generate(c, { docType: TYPE, recordId: id, actor: user });
       expect(await link.open()).toEqual({ state: "CLOSED", mine: null, page: before.page });
@@ -386,7 +389,7 @@ d("a signed paper (SIG-01, 02, 03)", () => {
 
   test("a signature that reached a draft all the same is not a dead end: the draft is corrected", async () => {
     const id = await issued();
-    await notes.correct(c, { id, reason: "Wrong gate", actor: user });
+    await notes.unlock(c, { id, reason: "Wrong gate", actor: user });
     await sign(id, "INTERNAL");
     expect(await codeOf(notes.update(c, { id, patch: { address: "Gate 9" }, actor: user }))).toBe("PAPER_SIGNED");
     expect((await notes.correct(c, { id, reason: "Signed by mistake", actor: user })).paper).toMatchObject({ signed: false, locked: false });
@@ -425,7 +428,7 @@ d("a signed paper (SIG-01, 02, 03)", () => {
     test("is refused once the paper was corrected, and the draft stays free", async () => {
       const id = await issued();
       const [printJobId, ingestId] = [await printed(id), await scanned()];
-      await sign(id, "INTERNAL");
+      await both(id);
       await notes.correct(c, { id, reason: "Wrong gate", actor: user });
       expect(await codeOf(wet.bind(c, { ingestId, printJobId, actor: user }))).toBe("COPY_OUT_OF_DATE");
       expect((await notes.get(c, id)).paper).toMatchObject({ signed: false, version: 2 });

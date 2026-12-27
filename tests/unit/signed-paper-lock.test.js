@@ -92,6 +92,31 @@ test("a paper signed by hand, whose record keeps the scan, is as locked as one s
   await expect(signed.assertEditable(db, "DELIVERY_NOTE", ID, { signedOnPaper: null })).resolves.toBeUndefined();
 });
 
+/*
+ * An approved paper unlocked while its link was out: the next print took the
+ * place of the file the link shows, so the client's old link opened the draft.
+ */
+test("the file a signing link shows is never printed over, signed or not", async () => {
+  const signedPaper = require("../../src/modules/vault/document_signature/signed_paper.service");
+  const held = require("../../src/modules/vault/document_signature/signed_paper.repo");
+  const sigs = require("../../src/modules/vault/document_signature/document_signature.repo");
+  const spies = [
+    jest.spyOn(held, "lock").mockResolvedValue(), jest.spyOn(held, "fileOf").mockResolvedValue({ doc_id: "doc-1", sealed_at: null }),
+    jest.spyOn(sigs, "supersedeLive").mockResolvedValue([]),
+  ];
+  const sent = jest.spyOn(held, "wasSent").mockResolvedValue(true);
+  const retire = jest.spyOn(held, "retire").mockResolvedValue();
+  const client = { query: jest.fn(async () => ({ rows: [] })) };
+  await signedPaper.withdraw(client, { entityRef: "delivery_note:1", reason: "x", actor: {} });
+  expect(retire).toHaveBeenCalledWith(client, "doc-1");
+
+  retire.mockClear();
+  sent.mockResolvedValue(false);
+  await signedPaper.withdraw(client, { entityRef: "delivery_note:1", reason: "x", actor: {} });
+  expect(retire).not.toHaveBeenCalled();
+  for (const s of [...spies, sent, retire]) s.mockRestore();
+});
+
 describe("where a signed paper stands", () => {
   const sig = (party, over = {}) => ({ party, assurance_level: "AES_OTP", artifact_hash: null, whole: true, ...over });
   const at = (docType, signatures, over = {}) =>

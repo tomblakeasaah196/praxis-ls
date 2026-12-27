@@ -179,8 +179,7 @@ function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberO
       language,
       languages: ["EN", "FR"],
       subject: { EN: subject("en"), FR: subject("fr") },
-      // Null where a signature is never asked for by email (a delivery note is
-      // signed at the gate), so no screen offers it.
+      // Null once nothing is left to sign, so no screen offers it.
       sign_online: words.awaitsSignature(docType, row.status) ? { available: offer.available, reason: offer.reason } : null,
       from: await sendFrom().choices(client, { mail, actor, sendPoint, entityId: row.entity_id || null }),
       // Null for a sender with no mailbox here: the window offers no conversation.

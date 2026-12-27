@@ -114,6 +114,7 @@ export const DOC_TYPE_LABEL: Record<string, string> = dict({
   PURCHASE_ORDER: "Purchase Order",
   PURCHASE_REQUEST: "Purchase Request",
   DELIVERY_NOTE: "Delivery Note",
+  DELIVERY_SUMMARY: "Delivery Summary",
   TRANSIT_ORDER: "Transit Order",
   TRANSIT_ORDER_SIGNED: "Signed Transit Order",
   QUOTATION_SIGNED: "Signed Quotation",

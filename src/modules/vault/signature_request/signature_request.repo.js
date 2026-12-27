@@ -336,6 +336,21 @@ async function outsideSignature(client, requestId) {
   return rows[0] || null;
 }
 
+/**
+ * What the outside signers wrote as they signed (15912): the words of the one
+ * who wrote, or each with their name when several did.
+ */
+async function signerNotes(client, requestId) {
+  const { rows } = await client.query(
+    `SELECT full_name, signer_note FROM signature_party
+      WHERE request_id = $1 AND status = 'SIGNED' AND signer_note IS NOT NULL
+      ORDER BY sequence_no`,
+    [requestId],
+  );
+  if (rows.length < 2) return rows[0] ? rows[0].signer_note : null;
+  return rows.map((r) => `${r.full_name}: ${r.signer_note}`).join("\n");
+}
+
 /** The ledger trail for a request, for §6.7 item 5. */
 async function ledgerForRequest(client, entityRef) {
   const { rows } = await client.query(
@@ -354,5 +369,5 @@ module.exports = {
   insertParty, listParties, getParty, getPartyByTokenHmac, nextPendingParty, updateParty,
   settleParty, partiesDueReminder,
   insertOtp, latestOtp, bumpOtpAttempt, resendOtp, setOtpCooldown, markOtpVerified,
-  otpsForRequest, outsideSignature, awaitedFromUs, ourSignatures, ledgerForRequest,
+  otpsForRequest, outsideSignature, signerNotes, awaitedFromUs, ourSignatures, ledgerForRequest,
 };

@@ -118,6 +118,7 @@ module.exports = {
       markSource: b.mark_source || "DRAWN",
       fullName: b.full_name || null,
       partyRole: b.party_role === undefined ? null : b.party_role,
+      comments: b.comments || null,
       lang: lang(req),
       origin: origin(req),
       // The next party's link, when the chain advances on this signature.

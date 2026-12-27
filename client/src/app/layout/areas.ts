@@ -548,6 +548,7 @@ const DOCUMENT_HOME: Record<string, string> = {
   PURCHASE_ORDER: "/procurement",
   PURCHASE_REQUEST: "/procurement",
   DELIVERY_NOTE: "/operations",
+  DELIVERY_SUMMARY: "/operations",
   TRANSIT_ORDER: "/operations",
   GOODS_RECEIVED: "/wms",
   GRN: "/wms",

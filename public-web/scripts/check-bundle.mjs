@@ -399,8 +399,17 @@ const FIRST_PAINT_BUDGET_KB = 132.2;
  * paint is under its own limit. It costs about 10 kB; the portal's own quote
  * form left the same day (POR-01) and gave 8 of them back, which is why the
  * limit moves by so little. Measured 280.7; two tenths over it.
+ *
+ * ── 280.9 → 281.6, FOR A MILESTONE'S DOCUMENT IN THE PORTAL (27/12/2026) ─────
+ *
+ * A client opens or saves the document the team put on a step of their
+ * shipment (MIL-2). It is one row on that step, and the few lines that open a
+ * file in a tab, or save it where a phone refuses the tab. No library came with
+ * it, only a signed-in client downloads it, and first paint is untouched.
+ * The comments a client may write as they sign a delivery note (DEL-05) came the
+ * same night: one box on the signing page. Measured 281.5 with both.
  */
-const DEFERRED_BUDGET_KB = 280.9;
+const DEFERRED_BUDGET_KB = 281.6;
 
 /**
  * What ONE route adds to the first paint: its own lazy chunk, plus everything

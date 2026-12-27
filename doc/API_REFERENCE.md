@@ -955,13 +955,16 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/delivery-notes/:id/conversations` | — |
 | POST | `/api/tenant/delivery-notes/:id/correct` | — |
 | POST | `/api/tenant/delivery-notes/:id/deliver` | — |
+| GET | `/api/tenant/delivery-notes/:id/history` | — |
 | POST | `/api/tenant/delivery-notes/:id/issue` | — |
 | POST | `/api/tenant/delivery-notes/:id/send` | — |
 | GET | `/api/tenant/delivery-notes/:id/send-defaults` | — |
 | POST | `/api/tenant/delivery-notes/:id/submit-for-approval` | — |
 | POST | `/api/tenant/delivery-notes/:id/transition` | — |
+| POST | `/api/tenant/delivery-notes/:id/unlock` | — |
 | POST | `/api/tenant/delivery-notes/:id/withdraw-approval` | — |
 | GET | `/api/tenant/delivery-notes/available-containers` | — |
+| GET | `/api/tenant/delivery-notes/file-summary` | — |
 | GET | `/api/tenant/delivery-notes/prefill` | — |
 | GET | `/api/tenant/delivery-notes/progress` | — |
 | GET | `/api/tenant/delivery-notes/summary` | — |
@@ -1869,6 +1872,7 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/operations/:id/360` | — |
 | GET | `/api/tenant/operations/:id/closing` | — |
 | GET | `/api/tenant/operations/:id/containers` | — |
+| POST | `/api/tenant/operations/:id/containers` | — |
 | PUT | `/api/tenant/operations/:id/containers` | — |
 | GET | `/api/tenant/operations/:id/documents` | — |
 | GET | `/api/tenant/operations/:id/itinerary` | — |

@@ -573,6 +573,15 @@ const ON_COMPLETE = new Map([
       id: recordId, requestId: request.request_id, signedByName: theirs.signer_name, signedAt: theirs.signed_at,
     });
   }],
+  // The client signed for the goods online, so the note is delivered (15911), and
+  // the containers left on its file go down.
+  ["DELIVERY_NOTE", async (client, recordId, _actor, request) => {
+    const theirs = await repo.outsideSignature(client, request.request_id);
+    return theirs && require("../../operations/delivery_note/delivery_note.service").deliveredOnline(client, {
+      id: recordId, requestId: request.request_id, signedByName: theirs.signer_name, signedAt: theirs.signed_at,
+      reservations: await repo.signerNotes(client, request.request_id),
+    });
+  }],
 ]);
 
 async function onChainComplete(client, request, actor = {}) {

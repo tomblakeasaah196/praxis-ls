@@ -10,6 +10,7 @@
 
 const TELL = {
   transit_order: (client, args) => require("../../modules/operations/transit_order/transit_order.service").clientRefused(client, args),
+  delivery_note: (client, args) => require("../../modules/operations/delivery_note/delivery_note.service").clientRefused(client, args),
 };
 
 module.exports = {

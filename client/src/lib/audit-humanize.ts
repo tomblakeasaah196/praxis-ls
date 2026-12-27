@@ -451,6 +451,7 @@ const SPECIALS: Record<string, SpecialText> = {
   "delivery_note.corrected": { text: "You corrected a delivery note, as a new version", kind: "update" },
   "delivery_note.sent": { text: "You emailed a delivery note", kind: "send" },
   "delivery_note.mail_failed": { text: "A delivery note email could not be sent", kind: "generic" },
+  "delivery_note.refused": { text: "A client declined to sign a delivery note", kind: "reject" },
   "delivery_note.delivered": { text: "You recorded the delivery of a delivery note's goods", kind: "approve" },
   "advance.aged_unjustified": { text: "An advance has gone unjustified for too long", kind: "generic" },
   "appraisal.self_rated": { text: "You completed a self-assessment for an appraisal", kind: "update" },

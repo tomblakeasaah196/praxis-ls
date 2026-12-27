@@ -4,7 +4,7 @@
  */
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { choose, optionsOf, untilOffered } from "@/test/choose";
 // First of ours: the mock of the api client below is built from it.
@@ -28,6 +28,7 @@ vi.mock("@/lib/api-client", async () => {
 });
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
+import { ContainerPicker } from "./container-picker";
 import { NoteActions } from "./delivery-note-actions";
 import { DeliveryForm } from "./delivery-note-form";
 import { PaperCallouts, PaperPills, SentPanel } from "./paper-approval";
@@ -79,9 +80,9 @@ const order = (over: Partial<api.TransitOrder> = {}, actions = OPERATIONS as Rec
   show(<OrderActions order={{ ...ORDER, ...over }} onEdit={onEdit} onChanged={onChanged} />, actions, routes);
   return onChanged;
 };
-const note = (over: Partial<api.DeliveryNote> = {}, actions = OPERATIONS as Record<string, string[]>, routes = {}) => {
+const note = (over: Partial<api.DeliveryNote> = {}, actions = OPERATIONS as Record<string, string[]>, routes = {}, onEdit: (unlock?: string) => void = () => {}) => {
   const onChanged = vi.fn();
-  show(<NoteActions note={{ ...NOTE, ...over }} onEdit={() => {}} onChanged={onChanged} />, actions, routes);
+  show(<NoteActions note={{ ...NOTE, ...over }} onEdit={onEdit} onChanged={onChanged} />, actions, routes);
   return onChanged;
 };
 const offered = () => screen.getAllByRole("button").map((b) => b.getAttribute("aria-label") || b.textContent);
@@ -277,7 +278,7 @@ describe("on a file that is closed", () => {
 
   it("does not ask for the approval of a note it will never send", () => {
     note({ status: "DRAFT", file_closed: true, allowed_transitions: ["CANCELLED"] });
-    expect(offered()).toEqual(["View"]);
+    expect(offered()).toEqual(["View", "Delivery note actions"]);
   });
 
   it("still takes the signature of what had gone out, and changes nothing else on it", async () => {
@@ -370,10 +371,75 @@ describe("cancelling a paper", () => {
   });
 });
 
+/** DEL-01: the same buttons in the same places as a transit order. */
+describe("what a delivery note offers", () => {
+  const SENT = { sent_at: "2026-12-26T10:00:00Z" };
+
+  it("a draft goes for approval, or asks for what it is missing", async () => {
+    const edit = vi.fn();
+    note({ status: "DRAFT", approval_state: null, allowed_transitions: ["ISSUED", "CANCELLED"] });
+    expect(offered()).toEqual(["Send for Approval", "View", "Edit", "Delivery note actions"]);
+    cleanup();
+    note({ status: "DRAFT", approval_state: null, issue_blockers: ["containers"] as never }, OPERATIONS, {}, edit);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Complete the Note" }));
+    expect(edit).toHaveBeenCalledWith();
+  });
+
+  it("is locked while it waits; whoever may decide does it here", () => {
+    note({ status: "DRAFT", approval_state: "PENDING", allowed_transitions: ["ISSUED", "CANCELLED"] });
+    expect(offered()).toEqual(["Withdraw", "View", "Delivery note actions"]);
+    cleanup();
+    note({ status: "DRAFT", approval_state: "PENDING", approval: { approval_task_id: "t1", waits_for: null, may_decide: true, can_override: false } });
+    expect(offered()).toEqual(["Approve", "Reject", "View", "Delivery note actions"]);
+  });
+
+  it("approved, it goes to the client; sent, the delivery is what comes next", async () => {
+    note();
+    expect(offered()).toEqual(["Send to Client", "View", "Request Unlock", "Delivery note actions"]);
+    expect(await menu("Delivery note actions")).toContain("Confirm Delivery");
+    cleanup();
+    note(SENT);
+    expect(offered()).toEqual(["Confirm Delivery", "View", "Request Unlock", "Delivery note actions"]);
+    expect(await menu("Delivery note actions")).toEqual(expect.arrayContaining(["Send Again", "Print", "History"]));
+  });
+
+  it("does not go out before we have signed it", async () => {
+    note({ awaits_our_signature: true });
+    expect(offered()).not.toContain("Send to Client");
+    expect(await menu("Delivery note actions")).not.toContain("Send to Client");
+  });
+
+  it("delivered, nothing on it is opened again: what is sent is the signed copy", async () => {
+    note({ status: "DELIVERED", allowed_transitions: [], ...SENT });
+    expect(offered()).toEqual(["View", "Delivery note actions"]);
+    expect(await menu("Delivery note actions")).toEqual(["Send the Signed Copy", "Print", "History"]);
+  });
+
+  it("asks why before it opens an approved one, and changes nothing by itself", async () => {
+    const user = userEvent.setup();
+    const edit = vi.fn();
+    note(SENT, OPERATIONS, {}, edit);
+    await user.click(screen.getByRole("button", { name: "Request Unlock" }));
+    const box = await screen.findByRole("dialog", { name: "Unlock This Delivery Note" });
+    expect(box).toHaveTextContent("Nothing changes until you save your correction. The note keeps its number, but the client's link stops working");
+    await user.type(within(box).getByRole("textbox", { name: /Reason/ }), "They moved to gate 4");
+    await user.click(within(box).getByRole("button", { name: "Unlock and Edit" }));
+    await waitFor(() => expect(edit).toHaveBeenCalledWith("They moved to gate 4"));
+    expect(h.calls).toEqual([]);
+  });
+
+  it("refused by the client, correcting it is the step, with their reason", async () => {
+    const edit = vi.fn();
+    note({ ...SENT, client_refusal: { reason: "One box is missing", name: "Awa Ndiaye", at: "2026-12-26" } }, OPERATIONS, {}, edit);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Correct the Note" }));
+    expect(edit).toHaveBeenCalledWith("One box is missing");
+  });
+});
+
 describe("confirming a delivery", () => {
   it("never suggests who received the goods, and sends who, when and what they noted", async () => {
     const user = userEvent.setup();
-    note({ contact_person: "Hervé Kamga" } as never);
+    note({ contact_person: "Hervé Kamga", sent_at: "2026-12-26T10:00:00Z" } as never);
     await user.click(screen.getByRole("button", { name: "Confirm Delivery" }));
     const box = await screen.findByRole("dialog", { name: "Confirm Delivery" });
     expect(within(box).getByRole("textbox", { name: /Received By/ })).toHaveValue("");
@@ -731,6 +797,47 @@ describe("the transit order form", () => {
 });
 
 describe("the delivery note form", () => {
+  /** DEL-06: no need to leave the note to put a container on the file. */
+  it("adds a number the file does not have to the file, from the note", async () => {
+    const user = userEvent.setup();
+    const picked = vi.fn();
+    const Host = () => {
+      const [boxes, setBoxes] = React.useState<api.DeliveryNoteContainer[]>([]);
+      picked(boxes);
+      return <ContainerPicker dossierId="d-1" selected={boxes} onChange={setBoxes} />;
+    };
+    show(<Host />, { ...OPERATIONS, "MOD-29": ["read", "edit"] }, {
+      "/delivery-notes/available-containers": [{ dossier_container_unit_id: "u-1", container_no: "MSKU1234560", container_type_code: "FT40HC", container_type: "40HC" }],
+      "/financial-dictionary/refs": [{ ref_id: "t-40", kind: "CONTAINER_TYPE", code: "FT40HC", name_en: "40' HC", name_fr: "40' HC" }],
+      "/operations/d-1/containers": { dossier_container_unit_id: "u-9", container_no: "MSKU1234586" },
+    });
+    await user.type(await screen.findByRole("textbox", { name: /Container Not on the File/ }), "msku1234586");
+    await user.click(screen.getByRole("button", { name: "Add" }));
+    expect(picked).toHaveBeenLastCalledWith([{ container_no: "MSKU1234586" }]);
+    // The file has one type of container, so that is what it is.
+    await user.click(await screen.findByRole("button", { name: "Add to the File" }));
+    await waitFor(() => expect(picked).toHaveBeenLastCalledWith([{ dossier_container_unit_id: "u-9" }]));
+    expect(h.calls).toEqual([{ path: "/operations/d-1/containers", method: "POST", body: { container_no: "MSKU1234586", container_type_ref_id: "t-40" } }]);
+  });
+
+  it("corrects an approved note in one move: the reason goes with the change, and its file does not", async () => {
+    const user = userEvent.setup();
+    const row = { ...NOTE, entity_id: "e-1", consignee: "Acme", address: "Gate 3", containers: [], lines: [] } as unknown as api.DeliveryNote;
+    show(<DeliveryForm note={row} unlock="They moved" onClose={() => {}} onSaved={() => {}} />, OPERATIONS, {
+      "/delivery-notes/prefill": { body: {}, inferred: [], file: { ref: "F-1", captures_containers: false, captures_cargo: true } },
+      "/operations": [{ dossier_id: "d-1", ref: "F-1", client_name: "Acme" }],
+      "/delivery-notes/dn-1": row,
+    });
+    expect(screen.getByRole("dialog", { name: "Edit DN-1" })).toHaveTextContent("Nothing changes until you save your correction.");
+    const address = screen.getByDisplayValue("Gate 3");
+    await user.clear(address);
+    await user.type(address, "Gate 4");
+    await user.click(screen.getByRole("button", { name: /^Save/ }));
+    await waitFor(() => expect(h.calls).toHaveLength(1));
+    expect(h.calls[0]).toMatchObject({ path: "/delivery-notes/dn-1", method: "PATCH", body: { unlock_reason: "They moved", address: "Gate 4", consignee: "Acme" } });
+    expect(h.calls[0].body.dossier_id).toBeUndefined();
+  });
+
   it("is filled from the file, and names its boxes by the file's own", async () => {
     const user = userEvent.setup();
     const onSaved = vi.fn();
@@ -747,7 +854,7 @@ describe("the delivery note form", () => {
         inferred: ["consignee"],
         file: { ref: "F-1", title: "Cocoa", client_name: "Acme", service_name_en: "Sea Freight Import", captures_containers: true },
       },
-      "/delivery-notes/containers": [
+      "/delivery-notes/available-containers": [
         { dossier_container_unit_id: "u-1", container_no: "MSKU1234560", seal_no: "SL1", container_type: "40HC" },
       ],
       "/operations": [{ dossier_id: "d-1", ref: "F-1", client_name: "Acme" }],

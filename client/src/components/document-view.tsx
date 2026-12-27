@@ -26,7 +26,7 @@
  * with a human file name, its real size, and a subject and message written for
  * that type in the document's language.
  *
- * A paper with a send of its own (a transit order) brings its own buttons and
+ * A paper with a send of its own (a transit order, a delivery note) brings its own buttons and
  * its two signatures instead (`OWN_ACTIONS`): one send, wherever it is pressed.
  */
 import * as React from "react";
@@ -61,8 +61,8 @@ const SENDABLE = new Set([
   "CREDIT_NOTE",
   "PAYMENT_RECEIPT",
   "PURCHASE_ORDER",
-  "DELIVERY_NOTE",
   "PAYSLIP",
+  "DELIVERY_SUMMARY",
   "DUNNING_LETTER",
   "EXTRA_CHARGES",
   "EXTRA_CHARGE_SIMULATION",
@@ -71,6 +71,7 @@ const SENDABLE = new Set([
 /** The papers whose own buttons stand here, as on their page. */
 const OWN_ACTIONS: Record<string, React.LazyExoticComponent<React.ComponentType<{ id: string; onChanged: () => void }>>> = {
   TRANSIT_ORDER: React.lazy(withChunkReload(() => import("@/features/operations/transit-order-on-document"))),
+  DELIVERY_NOTE: React.lazy(withChunkReload(() => import("@/features/operations/delivery-note-on-document"))),
 };
 
 /** What a draft of each kind still waits for. One with no entry says the server's reason, if it gave one. */
@@ -87,6 +88,7 @@ const RECORD_ROUTE: Record<string, (id: string) => string> = {
   EMPLOYMENT_CONTRACT: (id) => `/hr/contracts/${id}`,
   TRANSIT_ORDER: (id) => `/operations/transit-orders/${id}`,
   DELIVERY_NOTE: (id) => `/operations/delivery-notes/${id}`,
+  DELIVERY_SUMMARY: (id) => `/operations/files/${id}`,
   COSTING: (id) => `/costing/costing/${id}`,
   CASH_REQUEST: (id) => `/payments/requests/${id}`,
   QUOTATION: (id) => `/sales/quotations/${id}`,
@@ -116,6 +118,8 @@ const FACT_LABEL: Record<string, string> = {
   order: "Order",
   requested_by: "Requested By",
   department: "Department",
+  delivered: "Containers Delivered",
+  last_delivery: "Last Delivery",
   consignee: "Consignee",
   received_by: "Received By",
   direction: "Direction",

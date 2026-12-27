@@ -58,7 +58,7 @@ const PAPERS = [
   ["delivery note", {
     service: notes, repo: noteRepo, lock: "lockDN", prefix: "delivery_note", chain: "delivery_note.submitted", amount: null,
     change: { phone: "+237 600" }, incomplete: { address: null },
-    approved: { status: "DRAFT", approval_state: "APPROVED" },
+    approved: { status: "ISSUED", doc_number: "TRO-2026-0019", approval_state: "APPROVED" },
     row: { delivery_note_id: ID, status: "DRAFT", entity_id: "e1", dossier_id: "d1", consignee: "A client", address: "Zone Bassa, Douala" },
   }],
 ];
@@ -135,18 +135,12 @@ describe.each(PAPERS)("%s", (name, paper) => {
     await expect(service.withdrawApproval(client(), { id: ID, actor: ACTOR })).rejects.toMatchObject({ code: "PAPER_NOT_AWAITING" });
   });
 
-  // A transit order is locked once approved (26/12/2026) and opened again with a
-  // reason: transit-order-unlock.test.js. A delivery note still changes freely.
-  test("a change after approval asks for approval again, or is refused", async () => {
+  // Locked once approved (26/12/2026), and opened again with a reason:
+  // transit-order-unlock.test.js, delivery-note-unlock.test.js.
+  test("a change after approval is refused, and the approval stays", async () => {
     row.approval_state = "APPROVED";
-    const change = service.update(client(), { id: ID, patch: paper.change, actor: ACTOR });
-    if (service.unlock) {
-      await expect(change).rejects.toMatchObject({ code: "LOCKED" });
-      expect(row.approval_state).toBe("APPROVED");
-      return;
-    }
-    await change;
-    expect(row.approval_state).toBeNull();
+    await expect(service.update(client(), { id: ID, patch: paper.change, actor: ACTOR })).rejects.toMatchObject({ code: "LOCKED" });
+    expect(row.approval_state).toBe("APPROVED");
   });
 
   test("saving nothing keeps the approval", async () => {
@@ -160,7 +154,7 @@ describe.each(PAPERS)("%s", (name, paper) => {
     expect(onApproved.isAtomic(`${paper.prefix}:${ID}`)).toBe(true);
     await onApproved.dispatch(client(), `${paper.prefix}:${ID}`, ACTOR);
     expect(row).toMatchObject(paper.approved);
-    expect(numbering.allocate).toHaveBeenCalledTimes(paper.approved.status === "ISSUED" ? 1 : 0);
+    expect(numbering.allocate).toHaveBeenCalledTimes(1);
     row = { ...row, status: "DRAFT", approval_state: "PENDING" };
     await onApproved.dispatchReject(client([{ note: "The consignee is wrong." }]), `${paper.prefix}:${ID}`, ACTOR);
     expect(row).toMatchObject({ status: "DRAFT", approval_state: "REJECTED", approval_note: "The consignee is wrong." });

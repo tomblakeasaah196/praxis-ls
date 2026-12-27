@@ -160,8 +160,31 @@ export type PaperVersions = {
 /* ── The papers of a file: approval, then the client (15754) ── */
 /** A transit order or a delivery note: drafted, approved, sent to the client. */
 export type PaperKind = "TRANSIT_ORDER" | "DELIVERY_NOTE";
+/** What both papers say of their two signatures, and of being locked (detail read). */
+export type PaperSigning = {
+  /** Set when the client signed online rather than on paper. */
+  signature_request_id?: string | null;
+  /** Who signed it for us: the last approver, or whoever signed it since. */
+  our_signature?: PaperSignature | null;
+  /** Who signed it for the client, when they did it online. */
+  client_signature?: PaperSignature | null;
+  /** Approved, and it cannot go to the client before we have signed it. */
+  awaits_our_signature?: boolean;
+  /** Asked to sign and not answered yet: whom, and since when. */
+  out_for_signature?: { names: string; at: string } | null;
+  /** While it waits for approval: whose turn it is, and whether that is the reader. */
+  approval?: { approval_task_id: string; waits_for: string | null; may_decide: boolean; can_override: boolean } | null;
+  /** The client was asked to sign it online, and said no. */
+  client_refusal?: { reason: string | null; name: string | null; at: string } | null;
+  /** Opened again to be corrected: when, why, and by whom. */
+  unlocked_at?: string | null;
+  unlock_reason?: string | null;
+  unlocked_by_name?: string | null;
+  /** A draft: whether sending it for approval asks anybody. With no chain it is approved at once. */
+  approval_chain?: boolean | null;
+};
 /** Where a paper stands between its draft and the client. */
-export type PaperTrail = {
+export type PaperTrail = PaperSigning & {
   /** Null until it is sent for approval, and again after any change. */
   approval_state?: ApprovalState | null;
   /** The approver's reason, when it was refused. */
@@ -183,7 +206,7 @@ export type PaperSendDefaults = {
   language: PaperLanguage;
   languages: PaperLanguage[];
   subject: Record<PaperLanguage, string>;
-  /** Null for a paper that is signed on the spot, such as a delivery note. */
+  /** Null once nothing is left to sign. */
   sign_online: { available: boolean; reason: "SETTLED" | "OFF" | "NOT_ALLOWED" | "UNDER_WAY" | null } | null;
   /** The addresses this person may send from, and the one the window opens on. */
   from: FromChoices;
@@ -258,8 +281,6 @@ export type TransitOrder = PaperTrail & {
   signed_at?: string | null;
   signed_by_name?: string | null;
   signature_vault_id?: string | null;
-  /** Set when the client signed online rather than on paper. */
-  signature_request_id?: string | null;
   lodged_at?: string | null;
   declaration_ref?: string | null;
   cancelled_at?: string | null;
@@ -281,29 +302,11 @@ export type TransitOrder = PaperTrail & {
   shipment_details?: ShipmentDetails | null;
   /** Whether the facts shown are the frozen copy or the live file. */
   shipment_details_source?: "SNAPSHOT" | "LIVE" | null;
-  /** Who signed it for us: the last approver, or whoever signed it since. */
-  our_signature?: PaperSignature | null;
-  /** Who signed it for the client, when they did it online. */
-  client_signature?: PaperSignature | null;
-  /** Approved, and it cannot go to the client before we have signed it. */
-  awaits_our_signature?: boolean;
-  /** Asked to sign and not answered yet: whom, and since when. */
-  out_for_signature?: { names: string; at: string } | null;
-  /** While it waits for approval: whose turn it is, and whether that is the reader. */
-  approval?: { approval_task_id: string; waits_for: string | null; may_decide: boolean; can_override: boolean } | null;
-  /** The client was asked to sign it online, and said no. */
-  client_refusal?: { reason: string | null; name: string | null; at: string } | null;
-  /** Opened again to be corrected: when, why, and by whom. */
-  unlocked_at?: string | null;
-  unlock_reason?: string | null;
-  unlocked_by_name?: string | null;
   /** What the server would actually accept — the buttons bind to this. */
   allowed_transitions?: TransitStatus[];
   paper?: PaperVersions;
   /** Why the Issue button is disabled, in words. */
   issue_blockers?: string[];
-  /** A draft: whether sending it for approval asks anybody. With no chain it is approved at once. */
-  approval_chain?: boolean | null;
 };
 
 export type TransitOrderInput = {
@@ -605,6 +608,21 @@ export type DeliveryProgress = {
   }[];
 };
 
+/** The file's signed notes in one list, once no container is left (DEL-10). */
+export type FileDeliverySummary = {
+  total: number;
+  delivered: number;
+  notes: {
+    delivery_note_id: string;
+    number: string | null;
+    received_at: string | null;
+    received_by_name: string | null;
+    reservations: string | null;
+    containers: { container_no: string | null; seal_no: string | null; container_type: string | null; qty: number; redelivery_reason: string | null }[];
+    lines: { label: string; qty: number }[];
+  }[];
+};
+
 export type DeliveryNote = PaperTrail & {
   delivery_note_id: string;
   ref?: string | null;
@@ -622,6 +640,8 @@ export type DeliveryNote = PaperTrail & {
   /** When the goods arrived — NOT `created_at`, which is when the note was raised. */
   delivery_date?: string | null;
   status: DeliveryStatus;
+  /** The day it was first issued: a correction does not change it. */
+  issued_at?: string | null;
   /** Who signed for the goods. The point of the whole document. */
   received_by_name?: string | null;
   received_at?: string | null;
@@ -690,6 +710,9 @@ export const availableContainers = (dossierId: string, excludeNoteId?: string) =
     })}`,
   );
 /** How much of a file has been delivered. Derived from the notes on it. */
+/** Null while a container is left. */
+export const deliverySummary = (dossierId: string) =>
+  tenant<FileDeliverySummary | null>(`/delivery-notes/file-summary?${new URLSearchParams({ dossier_id: dossierId })}`);
 export const deliveryProgress = (dossierId: string) =>
   tenant<DeliveryProgress>(
     `/delivery-notes/progress?${new URLSearchParams({ dossier_id: dossierId })}`,
@@ -719,8 +742,9 @@ export const deliveryNotePrefill = (dossierId: string) =>
 
 export const createDeliveryNote = (body: DeliveryNoteInput) =>
   tenant<DeliveryNote>("/delivery-notes", { method: "POST", body });
-export const updateDeliveryNote = (id: string, body: Partial<DeliveryNoteInput>) =>
+export const updateDeliveryNote = (id: string, body: Partial<DeliveryNoteInput> & { unlock_reason?: string }) =>
   tenant<DeliveryNote>(`/delivery-notes/${id}`, { method: "PATCH", body });
+export const deliveryNoteHistory = (id: string) => tenant<PaperEvent[]>(`/delivery-notes/${id}/history`);
 export const submitDeliveryNote = (id: string) =>
   tenant<DeliveryNote>(`/delivery-notes/${id}/submit-for-approval`, { method: "POST", body: {} });
 export const withdrawDeliveryNote = (id: string) =>
@@ -2619,6 +2643,9 @@ export const getDetailForm = (serviceTypeId: string, dossierId?: string) => {
 };
 export const getDossierContainers = (dossierId: string) =>
   tenant<ContainerBlock>(`/operations/${dossierId}/containers`);
+/** One container more, by its number: the box it now is on the file. */
+export const addDossierContainer = (dossierId: string, body: { container_no: string; container_type_ref_id: string }) =>
+  tenant<{ dossier_container_unit_id: string; container_no: string }>(`/operations/${dossierId}/containers`, { method: "POST", body });
 export const putDossierContainers = (
   dossierId: string,
   lines: ContainerLine[],

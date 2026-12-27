@@ -883,6 +883,8 @@ export declare namespace containerNumber {
 export declare namespace fileContainers {
   /** PUT /operations/:id/containers: the file's whole list. */
   const replace: z.ZodType<{ lines: unknown[] }, unknown>;
+  /** POST /operations/:id/containers: one more, by its number. */
+  const addNumber: z.ZodType<{ container_no: string; container_type_ref_id: string }, unknown>;
   /** What is wrong with the list as a whole, each with the box it belongs to. */
   function problems(
     lines: ReadonlyArray<{ qty?: number | string | null; units?: ReadonlyArray<{ container_no?: string | null }> | null }>,

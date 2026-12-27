@@ -2674,6 +2674,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/delivery-notes/:id/history": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/delivery-notes/:id/send-defaults": {
       "auth": true,
       "rbac": true,
@@ -2681,6 +2687,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/delivery-notes/available-containers": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/delivery-notes/file-summary": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -9875,6 +9887,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/delivery-notes/:id/unlock": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/delivery-notes/:id/withdraw-approval": {
       "auth": true,
       "rbac": true,
@@ -11346,6 +11364,12 @@
       "tier": "gated"
     },
     "POST /api/tenant/operations/": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/operations/:id/containers": {
       "auth": true,
       "rbac": true,
       "validated": false,

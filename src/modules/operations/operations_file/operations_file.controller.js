@@ -72,4 +72,11 @@ module.exports = {
     res.json({ data: await req.tenantDb((c) => service.listDocuments(c, req.params.id)) })),
   replaceContainers: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => containers.replace(c, { dossierId: req.params.id, lines: req.body.lines, actor: actor(req) })) })),
+
+  addContainerNumber: asyncHandler(async (req, res) =>
+    res.status(201).json({
+      data: await req.tenantDb((c) => containers.addNumber(c, {
+        dossierId: req.params.id, containerNo: req.body.container_no, containerTypeId: req.body.container_type_ref_id, actor: actor(req),
+      })),
+    })),
 };

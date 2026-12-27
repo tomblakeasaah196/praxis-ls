@@ -34,11 +34,14 @@ router.get("/summary", requirePermission(MODULE, "view"), controller.summary);
 router.get("/available-containers", requirePermission(MODULE, "view"), controller.availableContainers);
 // How much of a file has been delivered. Static, before `/:id`.
 router.get("/progress", requirePermission(MODULE, "view"), controller.progress);
+// The file's signed notes in one list, once no container is left (DEL-10).
+router.get("/file-summary", requirePermission(MODULE, "view"), controller.fileSummary);
 // A create body prefilled from the file. `create`, not `view`: it is the first
 // step of raising a note, and a read-only grant has no use for a draft it could
 // not submit.
 router.get("/prefill", requirePermission(MODULE, "create"), controller.prefill);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
+router.get("/:id/history", requirePermission(MODULE, "view"), controller.history);
 
 router.post("/", requirePermission(MODULE, "create"), validator.create, controller.create);
 router.patch("/:id", requirePermission(MODULE, "edit"), validator.update, controller.update);
@@ -48,6 +51,9 @@ router.patch("/:id", requirePermission(MODULE, "edit"), validator.update, contro
 // it out; who APPROVES it is its chain's business (Control, Approval Chains).
 router.post("/:id/submit-for-approval", requirePermission(MODULE, "create"), validator.approval, controller.submitForApproval);
 router.post("/:id/withdraw-approval", requirePermission(MODULE, "create"), validator.approval, controller.withdrawApproval);
+// Approved, it is locked; opening it again is a correction, so it is `edit`. Its
+// new approval is the check on it.
+router.post("/:id/unlock", requirePermission(MODULE, "edit"), validator.unlock, controller.unlock);
 router.get("/:id/send-defaults", requirePermission(MODULE, "create"), controller.sendDefaults);
 router.get("/:id/conversations", requirePermission(MODULE, "create"), controller.conversations);
 router.post("/:id/send", requirePermission(MODULE, "create"), validator.send, controller.send);

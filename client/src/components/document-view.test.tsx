@@ -177,13 +177,14 @@ describe("DocumentPage shows the real document", () => {
     expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
   });
 
-  // A cancelled delivery note offered Send here, and the letter opened with its PDF (OPS-10).
+  // A cancelled paper offered Send here, and the letter opened with its PDF (OPS-10).
+  // Transit orders and delivery notes bring their own buttons, which say it themselves.
   it("says why a cancelled paper is not sent, where a draft says what it waits for", async () => {
-    getView.mockResolvedValue({ ...INVOICE, doc_type: "DELIVERY_NOTE", status: "CANCELLED", draft: false, unsendable: "A cancelled delivery note cannot be sent to the client." });
+    getView.mockResolvedValue({ ...INVOICE, doc_type: "PURCHASE_ORDER", status: "CANCELLED", draft: false, unsendable: "A cancelled purchase order cannot be sent to the client." });
     pdfOf(1);
-    open("DELIVERY_NOTE");
+    open("PURCHASE_ORDER");
     const details = await screen.findByRole("complementary", { name: "Document Details" });
-    expect(await within(details).findByText("A cancelled delivery note cannot be sent to the client.")).toBeInTheDocument();
+    expect(await within(details).findByText("A cancelled purchase order cannot be sent to the client.")).toBeInTheDocument();
     expect(within(details).getByText("Cannot Be Sent")).toBeInTheDocument();
     expect(within(details).queryByText("Draft")).toBeNull();
     expect(screen.queryByRole("button", { name: "Send" })).toBeNull();

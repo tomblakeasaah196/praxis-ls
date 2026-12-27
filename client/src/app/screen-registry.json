@@ -1597,6 +1597,7 @@
         "submit_delivery_note_for_approval",
         "withdraw_delivery_note_approval",
         "issue_delivery_note",
+        "unlock_delivery_note",
         "send_delivery_note",
         "confirm_delivery"
       ],
@@ -4306,16 +4307,6 @@
       "value": "progress",
       "title": "Progress",
       "title_fr": "Progression",
-      "record_types": [
-        "delivery_note"
-      ]
-    },
-    {
-      "id": "delivery_note_360_signatures",
-      "source": "client/src/features/operations/delivery-note-360.tsx",
-      "value": "signatures",
-      "title": "Signatures",
-      "title_fr": "Signatures",
       "record_types": [
         "delivery_note"
       ]
