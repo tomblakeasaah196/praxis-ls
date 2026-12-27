@@ -80,17 +80,42 @@ async function shipmentCard(client, clientId, dossierId) {
   return rows[0] || null;
 }
 
+/** A stage's document `v`, only where somebody ticked "Show to the client" (15971), and
+ *  while it still counts on that very file: put in the bin or refused, it is gone here. */
+const SHOWN_DOCUMENT =
+  `v.doc_id = mi.evidence_vault_id AND mi.document_shown_to_client AND v.dossier_id = mi.dossier_id
+     AND v.trashed_at IS NULL AND v.status IN ('VERIFIED', 'PENDING')`;
+
 /** The milestone ids the chain query does not return — a question raised about
- *  a stage is filed against its instance, so the ops team sees WHICH step. */
+ *  a stage is filed against its instance, so the ops team sees WHICH step —
+ *  with what the client reads of the stage's document. */
 async function stageIds(client, dossierId) {
   const { rows } = await client.query(
-    `SELECT milestone_instance_id, code, stage_seq
-       FROM milestone_instance
-      WHERE dossier_id = $1 AND is_client_visible
-      ORDER BY stage_seq`,
+    `SELECT mi.milestone_instance_id, mi.code, mi.stage_seq,
+            CASE WHEN v.doc_id IS NOT NULL
+                 THEN jsonb_build_object('original_name', v.original_name, 'name_en', t.name_en, 'name_fr', t.name_fr)
+            END AS document
+       FROM milestone_instance mi
+       LEFT JOIN document_vault v ON ${SHOWN_DOCUMENT}
+       LEFT JOIN dictionary_ref t ON t.ref_id = v.doc_type_ref_id
+      WHERE mi.dossier_id = $1 AND mi.is_client_visible
+      ORDER BY mi.stage_seq`,
     [dossierId],
   );
   return rows;
+}
+
+/** The document of one stage of one of this client's files, if they may open it. */
+async function stageDocument(client, { clientId, dossierId, stageId }) {
+  const { rows } = await client.query(
+    `SELECT v.doc_id, v.original_name
+       FROM milestone_instance mi
+       JOIN dossier_visible d ON d.dossier_id = mi.dossier_id AND d.client_id = $1
+       JOIN document_vault v ON ${SHOWN_DOCUMENT}
+      WHERE mi.dossier_id = $2 AND mi.milestone_instance_id = $3 AND mi.is_client_visible`,
+    [clientId, dossierId, stageId],
+  );
+  return rows[0] || null;
 }
 
 /* ── what we are waiting for (client_request, 14150) ────────────────────── */
@@ -741,7 +766,7 @@ async function countAdmins(client, clientId) {
 
 module.exports = {
   clientIdentity,
-  shipments, shipmentCard, stageIds,
+  shipments, shipmentCard, stageIds, stageDocument,
   syncRuleRequests, clientRequests, clientRequest, insertRequest, submitRequest,
   clientDocumentType, clientDocumentTypeByCode, openRequestTypes, linkClientDocument, documentsOnFile, openRequestsByType, NEVER_ASK_CODES, NEVER_ASK_TYPES,
   staffRequests, requestById, reviewRequest, setVaultReview, archiveVaultDoc,

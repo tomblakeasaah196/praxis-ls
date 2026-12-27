@@ -1739,6 +1739,7 @@ Every mounted route, grouped by path prefix.
 |---|---|---|
 | POST | `/api/tenant/milestones/:id/advance` | — |
 | PUT | `/api/tenant/milestones/:id/document` | — |
+| PUT | `/api/tenant/milestones/:id/document/shown` | — |
 | PUT | `/api/tenant/milestones/:id/free-days` | — |
 | PUT | `/api/tenant/milestones/:id/note` | — |
 | PUT | `/api/tenant/milestones/:id/place` | — |
@@ -2097,6 +2098,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/portal/client/requests/:id/upload` | — |
 | GET | `/api/tenant/portal/client/shipments` | — |
 | GET | `/api/tenant/portal/client/shipments/:id` | — |
+| GET | `/api/tenant/portal/client/shipments/:id/stages/:stageId/document` | — |
 | GET | `/api/tenant/portal/client/team` | — |
 | POST | `/api/tenant/portal/client/team` | — |
 | POST | `/api/tenant/portal/client/team/:id` | — |

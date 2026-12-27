@@ -31,6 +31,7 @@ const chat = require("./portal_chat.service");
 const quotations = require("./portal_quotation.service");
 const portal = require("./portal.service");
 const vault = require("../vault/document_vault/document_vault.service");
+const { contentTypeForPath } = require("../vault/document_vault/document_vault.mime");
 const shipmentDetails = require("../operations/shipment_details/shipment_details.service");
 const letterhead = require("../master/entity-letterhead.service");
 const receivables = require("../finance/smart_receivables/smart_receivables.service");
@@ -335,12 +336,16 @@ async function shipment(c, { clientId, dossierId, scope = "ALL", lang = "en" }) 
   if (!card) throw notFound("That shipment");
   const chain = await portal.clientChain(c, { clientId, dossierId });
   const ids = await repo.stageIds(c, dossierId);
-  const idOf = new Map(ids.map((s) => [`${s.code}|${Number(s.stage_seq)}`, s.milestone_instance_id]));
-  const milestones = chain.milestones.map((m) => ({
-    ...m,
-    label: pick(lang, m.label_en, m.label),
-    milestone_instance_id: idOf.get(`${m.code}|${Number(m.stage_seq)}`) || null,
-  }));
+  const stageOf = new Map(ids.map((s) => [`${s.code}|${Number(s.stage_seq)}`, s]));
+  const milestones = chain.milestones.map((m) => {
+    const stage = stageOf.get(`${m.code}|${Number(m.stage_seq)}`) || {};
+    return {
+      ...m,
+      label: pick(lang, m.label_en, m.label),
+      milestone_instance_id: stage.milestone_instance_id || null,
+      document: stage.document || null,
+    };
+  });
 
   await syncRequests(c, clientId);
   const asks = (await repo.clientRequests(c, clientId)).map(requestView).filter((r) => r.dossier_id === dossierId);
@@ -359,6 +364,15 @@ async function shipment(c, { clientId, dossierId, scope = "ALL", lang = "en" }) 
     documents,
     invoices,
   };
+}
+
+/** The document of a stage, for the client it was shown to. Any other stage, file or
+ *  client gets the same answer as a document that does not exist. */
+async function stageDocument(c, { clientId, dossierId, stageId }) {
+  const shown = await repo.stageDocument(c, { clientId, dossierId, stageId });
+  if (!shown) throw notFound("That file");
+  const { doc, buffer } = await vault.fetchBytes(c, shown.doc_id);
+  return { buffer, name: shown.original_name || "document", type: contentTypeForPath(doc.storage_path) };
 }
 
 /* ── requests: what we are waiting for ─────────────────────────────────── */
@@ -1022,7 +1036,7 @@ async function proofFile(c, { proofId, clientId = null }) {
 
 module.exports = {
   modeOf, invoiceView, totalsByCurrency, shipmentCard,
-  clientIdentity, home, shipments, shipment,
+  clientIdentity, home, shipments, shipment, stageDocument,
   requests, uploadForRequest, answerRequest, shareDocument, requestFile, documentTypes,
   billing, invoice, invoicePdf, submitProof, proofFile, howToPay,
   team, addTeamMember, updateTeamMember, removeTeamMember,

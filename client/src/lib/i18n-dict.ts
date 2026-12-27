@@ -9108,6 +9108,7 @@ export const en = {
     "Tell them what is wrong so they can fix it.": "Tell them what is wrong so they can fix it.",
     "The client did not name an invoice, so no receipt is drafted — allocate it from Receivables.": "The client did not name an invoice, so no receipt is drafted — allocate it from Receivables.",
     "The client did not sign it. Correct it and send it again: it keeps its number.": "The client did not sign it. Correct it and send it again: it keeps its number.",
+    "The client does not see this stage, so its document cannot be shown to them.": "The client does not see this stage, so its document cannot be shown to them.",
     "The client does not see this stage, so its note cannot be shown to them.": "The client does not see this stage, so its note cannot be shown to them.",
     "The client gets the PDF, and a button to view it and sign online. They confirm with a code sent to this address.": "The client gets the PDF, and a button to view it and sign online. They confirm with a code sent to this address.",
     "The client has accepted no quotation for this file.": "The client has accepted no quotation for this file.",
@@ -11975,6 +11976,7 @@ export const en = {
     "This request has already been disbursed in full": "This request has already been disbursed in full",
     "The first deduction month on this agreement has passed. Decline it and ask the employee to request again.":
       "The first deduction month on this agreement has passed. Decline it and ask the employee to request again.",
+    "The first document stays among the file's documents. Whoever may remove documents can take it out there.": "The first document stays among the file's documents. Whoever may remove documents can take it out there.",
     "Payslips are emailed once the run is marked Paid.": "Payslips are emailed once the run is marked Paid.",
     "No evidence is filed for this deduction": "No evidence is filed for this deduction",
     "The Pay List is ready once the payroll is validated. Until then the figures can change.":
@@ -12259,6 +12261,7 @@ export const en = {
     "No company on their employee record, so no payroll would pay it.": "No company on their employee record, so no payroll would pay it.",
     "Report this signature as not yours?": "Report this signature as not yours?",
     "It is revoked at once and its verification page says so. You are signed out on every device and must set a new password from the link we email you. Your administrators are alerted with the address and device that signed.": "It is revoked at once and its verification page says so. You are signed out on every device and must set a new password from the link we email you. Your administrators are alerted with the address and device that signed.",
+    "It is saved among the file's documents as soon as you choose it.": "It is saved among the file's documents as soon as you choose it.",
     "That Wasn't Me": "That Wasn't Me",
     "Signing History": "Signing History",
     "Every signature you made, with the full address and device it came from. Only you see the full address; everyone else sees it masked.": "Every signature you made, with the full address and device it came from. Only you see the full address; everyone else sees it masked.",
@@ -21633,6 +21636,7 @@ export const en = {
     "This milestone asks for a document that is not on the file. Add it, or say why it is missing.": "This milestone asks for a document that is not on the file. Add it, or say why it is missing.",
     "This milestone cannot go from \"{{from}}\" to \"{{to}}\"": "This milestone cannot go from \"{{from}}\" to \"{{to}}\"",
     "This milestone completes itself when the file is completed.": "This milestone completes itself when the file is completed.",
+    "This milestone has no document to show. Add it first.": "This milestone has no document to show. Add it first.",
     "This recording is too long. Record at most five minutes at a time.": "This recording is too long. Record at most five minutes at a time.",
     "A template cannot exceed {{n}} stages": "A template cannot exceed {{n}} stages",
     "The line to link to was not found": "The line to link to was not found",
@@ -32385,6 +32389,7 @@ export const fr: Dict = {
     "Tell them what is wrong so they can fix it.": "Dites-leur ce qui ne va pas, pour qu'ils puissent le corriger.",
     "The client did not name an invoice, so no receipt is drafted — allocate it from Receivables.": "Le client n'a indiqué aucune facture : aucun reçu n'est préparé. Affectez le paiement depuis « Factures », vue « Balance âgée ».",
     "The client did not sign it. Correct it and send it again: it keeps its number.": "Le client ne l'a pas signé. Corrigez-le et renvoyez-le : il garde son numéro.",
+    "The client does not see this stage, so its document cannot be shown to them.": "Le client ne voit pas cette étape, son document ne peut donc pas lui être montré.",
     "The client does not see this stage, so its note cannot be shown to them.": "Le client ne voit pas cette étape, sa note ne peut donc pas lui être montrée.",
     "The client gets the PDF, and a button to view it and sign online. They confirm with a code sent to this address.": "Le client reçoit le PDF et un bouton pour le voir et le signer en ligne. Il confirme avec un code envoyé à cette adresse.",
     "The client has accepted no quotation for this file.": "Le client n'a accepté aucun devis pour ce dossier.",
@@ -35248,6 +35253,7 @@ export const fr: Dict = {
     "This request has already been disbursed in full": "Cette demande a déjà été décaissée en totalité",
     "The first deduction month on this agreement has passed. Decline it and ask the employee to request again.":
       "Le premier mois de retenue de cet accord est passé. Refusez-le et demandez à l'employé de refaire sa demande.",
+    "The first document stays among the file's documents. Whoever may remove documents can take it out there.": "Le premier document reste parmi les documents du dossier. Une personne qui peut retirer des documents peut l'y enlever.",
     "Payslips are emailed once the run is marked Paid.":
       "Les bulletins sont envoyés par e-mail une fois la paie marquée Payée.",
     "No evidence is filed for this deduction": "Aucun justificatif n'est classé pour cette retenue",
@@ -35533,6 +35539,7 @@ export const fr: Dict = {
     "No company on their employee record, so no payroll would pay it.": "Aucune société sur sa fiche : aucune paie ne la verserait.",
     "Report this signature as not yours?": "Signaler que cette signature n'est pas la vôtre ?",
     "It is revoked at once and its verification page says so. You are signed out on every device and must set a new password from the link we email you. Your administrators are alerted with the address and device that signed.": "Elle est révoquée immédiatement et sa page de vérification l'indique. Vous êtes déconnecté sur tous vos appareils et devez choisir un nouveau mot de passe depuis le lien envoyé par e-mail. Vos administrateurs sont alertés avec l'adresse et l'appareil qui ont signé.",
+    "It is saved among the file's documents as soon as you choose it.": "Il est enregistré parmi les documents du dossier dès que vous le choisissez.",
     "That Wasn't Me": "Ce n'était pas moi",
     "Signing History": "Historique des signatures",
     "Every signature you made, with the full address and device it came from. Only you see the full address; everyone else sees it masked.": "Chaque signature que vous avez faite, avec l'adresse complète et l'appareil d'origine. Vous seul voyez l'adresse complète ; les autres la voient masquée.",
@@ -44906,6 +44913,7 @@ export const fr: Dict = {
     "This milestone asks for a document that is not on the file. Add it, or say why it is missing.": "Ce jalon demande un document qui n'est pas dans le dossier. Ajoutez-le, ou indiquez pourquoi il manque.",
     "This milestone cannot go from \"{{from}}\" to \"{{to}}\"": "Ce jalon ne peut pas passer de « {{from}} » à « {{to}} »",
     "This milestone completes itself when the file is completed.": "Ce jalon se termine de lui-même quand le dossier est terminé.",
+    "This milestone has no document to show. Add it first.": "Ce jalon n'a pas de document à montrer. Ajoutez-le d'abord.",
     "This recording is too long. Record at most five minutes at a time.": "Cet enregistrement est trop long. Enregistrez cinq minutes au maximum à la fois.",
     "A template cannot exceed {{n}} stages": "Un modèle ne peut pas compter plus de {{n}} étapes",
     "The line to link to was not found": "La ligne à relier est introuvable",

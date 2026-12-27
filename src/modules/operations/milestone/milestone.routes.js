@@ -54,6 +54,7 @@ router.post("/:id/advance", requirePermission(MODULE, "edit"), validator.advance
 // The document a milestone was completed without, once it arrives. Its own route
 // because the milestone does not move, and it stays open on a closed file.
 router.put("/:id/document", requirePermission(MODULE, "edit"), validator.stageDocument, controller.addDocument);
+router.put("/:id/document/shown", requirePermission(MODULE, "edit"), validator.documentShown, controller.showDocument);
 // The stage's one note, the team's unless it is shown to the client (15921).
 router.put("/:id/note", requirePermission(MODULE, "edit"), validator.stageNote, controller.saveNote);
 // The days agreed with the shipping line for an empty container (15922).

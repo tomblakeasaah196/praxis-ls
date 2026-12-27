@@ -49,6 +49,8 @@ const advance = z.object({
   to: z.enum(["IN_PROGRESS", "DONE", "BLOCKED", "PENDING"]),
   evidence_vault_id: z.string().guid().optional().nullable(),
   evidence_missing_reason: reason.optional().nullable(),
+  // The client may open this document from their portal. Nothing said, they may not.
+  show_to_client: z.boolean().optional(),
   // Force majeure. Recorded alongside the measured variance, never instead of
   // it, so an excused delay is still a delay in the numbers.
   cause_reason_code: z.string().max(64).optional(),
@@ -58,7 +60,7 @@ const advance = z.object({
   start_next_id: z.string().guid().optional().nullable(),
 });
 
-const stageDocument = z.object({ evidence_vault_id: z.string().guid() }).strict();
+const stageDocument = z.object({ evidence_vault_id: z.string().guid(), show_to_client: z.boolean().optional() }).strict();
 
 const STAGE_EVENTS = Object.freeze([
   "transit_order.lodged",

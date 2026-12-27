@@ -6,6 +6,10 @@
  *
  * The same window adds it afterwards to a milestone completed without it, on a
  * closed file too: a late document is still worth having.
+ *
+ * A document is sent the moment it is chosen, with its progress (meeting of
+ * 26/12/2026, MIL-1). Added afterwards, it goes straight on the milestone and the
+ * window closes; the milestone still to complete keeps its one button.
  */
 import * as React from "react";
 import { fileClosing } from "@shared";
@@ -18,10 +22,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { dateFmt, num } from "@/lib/format";
 import { localName, tr, tv } from "@/lib/i18n";
 import * as api from "@/lib/operations-api";
+import { removeDocuments } from "@/lib/document-library-api";
 import { useCan } from "@/lib/route-access";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { SCAN_ACCEPT } from "@/lib/vault-file";
 import { proofName, stageName } from "./milestone-words";
+import { ShowToClient } from "./milestone-dialogs";
 import { StartNext } from "./start-next";
 import { useSignedCopy } from "./use-signed-copy";
 
@@ -58,7 +64,10 @@ export function MilestoneDocumentDialog({
     docTypeRefId: wanted?.ref_id,
     entityRef: `dossier:${fileId}`,
     dossierId: fileId,
+    atOnce: true,
+    onSent: (docId) => later && void confirm(docId),
   });
+  const [stays, setStays] = React.useState(false);
 
   const ways: { value: Way; label: string }[] = [
     ...(mayUpload ? [{ value: "add" as const, label: tr("Add It") }] : []),
@@ -70,27 +79,51 @@ export function MilestoneDocumentDialog({
   const [docId, setDocId] = React.useState("");
   const [reason, setReason] = React.useState("");
   const [left, setLeft] = React.useState(false);
+  const [shown, setShown] = React.useState(true);
   const [start, setStart] = React.useState(true);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
   const document = localName(wanted?.name_en, wanted?.name_fr) || proofName(wanted?.code);
+  // Asked with a document only, and never on a stage the client does not see.
+  const toClient = milestone.is_client_visible === true && shown;
   const why = reason.trim();
   const said = fileClosing.isReason(why);
   const ready = way === "add" ? copy.ready : way === "pick" ? Boolean(docId) : way === "none" ? said : false;
 
-  async function confirm() {
+  // Before the document when choosing it is all there is to do.
+  const showBox = milestone.is_client_visible && way && way !== "none" && <ShowToClient checked={shown} onChange={setShown} />;
+
+  /** The wrong one: out of the file again, for whoever may remove a document. */
+  async function takeBack() {
+    const sent = copy.sentId;
+    if (!sent) return;
+    try {
+      const out = can("delete") ? await removeDocuments([sent]) : null;
+      setStays(!out?.removed.length);
+    } catch {
+      setStays(true);
+    }
+  }
+
+  /** What is on the file stays there, and the milestone says so. */
+  function leave() {
+    if (copy.sentId) onDone();
+    onClose();
+  }
+
+  async function confirm(sent?: string) {
     setBusy(true);
     setError(null);
     try {
-      const chosen = way === "add" ? await copy.send() : way === "pick" ? docId : null;
+      const chosen = sent ?? (way === "add" ? await copy.send() : way === "pick" ? docId : null);
       // The file's own card says why it was not sent.
       if (way !== "none" && !chosen) return;
-      if (later) await api.setMilestoneDocument(id, chosen as string);
+      if (later) await api.setMilestoneDocument(id, chosen as string, toClient);
       else
         await api.advanceMilestone(id, {
           to: "DONE",
-          ...(chosen ? { evidence_vault_id: chosen } : { evidence_missing_reason: why }),
+          ...(chosen ? { evidence_vault_id: chosen, show_to_client: toClient } : { evidence_missing_reason: why }),
           ...(next && start ? { start_next_id: next.milestone_instance_id } : {}),
         });
       onDone();
@@ -107,7 +140,7 @@ export function MilestoneDocumentDialog({
       open
       busy={busy}
       dismissible={!copy.picked && !why}
-      onClose={onClose}
+      onClose={leave}
       title={
         later
           ? tv("Add the Document of {{stage}}", { stage: stageName(milestone) })
@@ -125,10 +158,35 @@ export function MilestoneDocumentDialog({
           </p>
           {ways.length > 1 && way && <Segmented label={tr("The document")} value={way} options={ways} onChange={setAsked} />}
           {!way && <p className="text-sm text-muted-foreground">{tr("There is no document on this file to choose, and your role does not add any.")}</p>}
+          {later && showBox}
           {way === "add" && (
-            <Field label={document} required error={copy.problem || undefined}>
-              <FilePicker accept={SCAN_ACCEPT} hint={tr("PDF or an image · up to 25 MB")} onPick={copy.pick} />
-              <UploadList className="mt-2" items={copy.items} onRemove={copy.remove} onRetry={copy.retry} />
+            <Field
+              label={document}
+              about={tr("It is saved among the file's documents as soon as you choose it.")}
+              required
+              error={copy.problem || undefined}
+            >
+              <FilePicker
+                accept={SCAN_ACCEPT}
+                hint={tr("PDF or an image · up to 25 MB")}
+                onPick={(files) => {
+                  if (copy.pick(files)) void takeBack();
+                }}
+              />
+              <UploadList
+                className="mt-2"
+                items={copy.items}
+                onRemove={(item) => {
+                  void takeBack();
+                  copy.remove(item);
+                }}
+                onRetry={copy.retry}
+              />
+              {stays && (
+                <p role="status" className="micro mt-1">
+                  {tr("The first document stays among the file's documents. Whoever may remove documents can take it out there.")}
+                </p>
+              )}
             </Field>
           )}
           {way === "pick" && (
@@ -160,6 +218,7 @@ export function MilestoneDocumentDialog({
               />
             </Field>
           )}
+          {!later && showBox}
           {next && <StartNext next={next} checked={start} onChange={setStart} />}
           {onFile.error && <ErrorState message={onFile.error} />}
           {error && <ErrorState message={error} />}
