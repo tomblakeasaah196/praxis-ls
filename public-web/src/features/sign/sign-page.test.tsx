@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { SignPage } from "@/features/sign/sign-page";
 import { en, fr } from "@/features/sign/sign-copy";
 import { setLang } from "@/lib/i18n";
+import { __resetSiteSwitches, setSiteSwitches } from "@/lib/site-switches";
 
 const pad = vi.hoisted(() => ({ load: null as null | ((real: () => Promise<unknown>) => Promise<unknown>) }));
 vi.mock("@/features/sign/load-pad", async (original) => {
@@ -76,6 +77,17 @@ afterEach(() => {
 });
 
 describe("signing from the link", () => {
+  it("speaks the paper's language on a website held to the other one (LAN-03)", async () => {
+    setSiteSwitches({ languages: ["fr"], languages_allowed: ["fr"] });
+    stub({ [`GET ${BASE}`]: [[200, READ({ language: "en", language_fixed: true })]] });
+    open();
+    expect(await screen.findByRole("button", { name: L(en.sendCode) })).toBeTruthy();
+    // The website's answer landing later does not take the page with it.
+    act(() => setSiteSwitches({ languages: ["fr"], languages_allowed: ["fr"], top_rail: true }));
+    expect(await screen.findByRole("button", { name: L(en.sendCode) })).toBeTruthy();
+    __resetSiteSwitches();
+  });
+
   it("offers no other language where the company writes this paper in one (LAN-02)", async () => {
     stub({ [`GET ${BASE}`]: [[200, READ({ language: "fr", language_fixed: true })]] });
     open("/sign/tok123?lang=en");
