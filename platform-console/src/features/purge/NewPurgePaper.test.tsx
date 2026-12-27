@@ -59,9 +59,9 @@ async function pickFile() {
     </MemoryRouter>,
   );
   choose(await screen.findByRole("combobox"), "acme");
-  await user.click(screen.getByRole("button", { name: "Operation File" }));
+  await user.click(screen.getByRole("button", { name: "Operations" }));
   await user.click(screen.getByRole("button", { name: "Search" }));
-  await user.click(await screen.findByRole("button", { name: "Choose" }));
+  await user.click(await screen.findByRole("button", { name: "Add" }));
   await screen.findByRole("group", { name: "The Emails" });
   return user;
 }

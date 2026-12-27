@@ -1,6 +1,8 @@
 /**
  * The record types a purge can start from (PRG-01), and how each one is found,
- * named and related to the rest.
+ * named and related to the rest. The operation file, its costings, quotations
+ * and invoices, and the parties are here; every other numbered paper is in
+ * papers.js, in the same shape.
  *
  * A type says three things and nothing more:
  *
@@ -23,43 +25,12 @@
  */
 "use strict";
 
-const LIMIT = 25;
+const { PAPERS, dateFilter, LIMIT } = require("./papers");
 
 /** `invoice` rows carry three documents; the label says which. */
 const INVOICE_KIND = { FINAL: "Invoice", PROFORMA: "Proforma", CREDIT_NOTE: "Credit Note" };
 
-function dateFilter(col, q, params) {
-  const out = [];
-  if (q.from) {
-    params.push(q.from);
-    out.push(`${col} >= $${params.length}::date`);
-  }
-  if (q.to) {
-    params.push(q.to);
-    out.push(`${col} < ($${params.length}::date + 1)`);
-  }
-  return out;
-}
-
-async function idsOf(c, sql, id) {
-  const { rows } = await c.query(sql, [id]);
-  return rows.map((r) => r.id);
-}
-
-/** A paper that is only ever part of another record: named, and followed to its own children. */
-function paper(table, pk, label, describe, children) {
-  return {
-    hidden: true,
-    table,
-    pk,
-    label,
-    describe: (r) => ({ number: r.doc_number, status: r.status, date: r.created_at, amount: r.total_ttc, currency: r.currency, ...(describe ? describe(r) : {}) }),
-    children: children || (async () => []),
-    related: async () => [],
-  };
-}
-
-const TYPES = {
+const RECORDS = {
   /**
    * The root of a person who has no sign-in (person.js). Never offered to the
    * console and never accepted from it: `hidden`. It exists so the same walk
@@ -142,20 +113,6 @@ const TYPES = {
     },
   },
 
-  // The papers of an operation file that go with it. `hidden`: not a record a
-  // purge can start from yet.
-  transit_order: paper("transit_order", "transit_order_id", "Transit Order", (r) => ({ number: r.ot_number })),
-  delivery_note: paper("delivery_note", "delivery_note_id", "Delivery Note"),
-  purchase_order: paper("purchase_order", "po_id", "Purchase Order", null, async (c, row) => [
-    ...(await idsOf(c, "SELECT grn_id AS id FROM goods_received_note WHERE po_id = $1 ORDER BY created_at", row.po_id)).map((id) => ({ type: "goods_received_note", id })),
-    ...(await idsOf(c, "SELECT supplier_invoice_id AS id FROM supplier_invoice WHERE po_id = $1 ORDER BY created_at", row.po_id)).map((id) => ({ type: "supplier_invoice", id })),
-  ]),
-  goods_received_note: paper("goods_received_note", "grn_id", "Goods Received Note"),
-  supplier_invoice: paper("supplier_invoice", "supplier_invoice_id", "Supplier Invoice", null, async (c, row) =>
-    (await idsOf(c, "SELECT cash_request_id AS id FROM cash_request WHERE source_kind = 'SUPPLIER_INVOICE' AND source_id = $1 ORDER BY created_at", row.supplier_invoice_id))
-      .map((id) => ({ type: "cash_request", id }))),
-  cash_request: paper("cash_request", "cash_request_id", "Payment Request", (r) => ({ number: r.doc_number, amount: r.amount, currency: r.currency })),
-
   costing: {
     table: "costing",
     pk: "costing_id",
@@ -166,13 +123,16 @@ const TYPES = {
       const where = [];
       if (q.text) {
         params.push(`%${q.text}%`);
-        where.push(`(co.doc_number ILIKE $1 OR d.ref ILIKE $1 OR d.title ILIKE $1)`);
+        where.push(`(co.doc_number ILIKE $1 OR d.ref ILIKE $1 OR d.title ILIKE $1 OR qr.public_ref ILIKE $1)`);
       }
       where.push(...dateFilter("co.created_at", q, params));
       const { rows } = await c.query(
-        `SELECT co.costing_id AS id, co.doc_number AS number, d.ref AS file_ref, co.status, co.total_ttc AS amount,
+        // One priced for a quote request has no operation file until the request is won.
+        `SELECT co.costing_id AS id, co.doc_number AS number, COALESCE(d.ref, qr.public_ref) AS file_ref, co.status, co.total_ttc AS amount,
                 co.currency, co.created_at
-           FROM costing co JOIN dossier d ON d.dossier_id = co.dossier_id
+           FROM costing co
+           LEFT JOIN dossier d ON d.dossier_id = co.dossier_id
+           LEFT JOIN quote_request qr ON qr.quote_request_id = co.quote_request_id
           ${where.length ? "WHERE " + where.join(" AND ") : ""}
           ORDER BY co.created_at DESC LIMIT ${LIMIT}`,
         params,
@@ -415,7 +375,30 @@ function partyName(r) {
   return r.legal_name || r.name || r.trading_name || r.ref || null;
 }
 
-/** The party types, in the order a request removes them: a lead under a client goes with the client. */
+/** The party types: always planned as a request of several (batch.js), and their emails go with them unless the admin says otherwise. */
 const PARTY_TYPES = ["client", "supplier", "lead"];
 
-module.exports = { TYPES, typeOf, INVOICE_KIND, LIMIT, PARTY_TYPES };
+const { client, supplier, lead, dossier, costing, quotation, invoice, ...hidden } = RECORDS;
+const { quote_request, ...papers } = PAPERS;
+
+/**
+ * Every type, in the order a request of several removes them: what holds the
+ * others first, so a paper that goes with its client, its operation file or its
+ * order is planned once, under it, and its own line says so (batch.js).
+ */
+const TYPES = { ...hidden, client, supplier, lead, dossier, quote_request, costing, quotation, invoice, ...papers };
+
+/** How the console lists them. "person" is the one kind that is not a record (person.js). */
+const GROUPS = [
+  ["sales", "Sales", ["quote_request", "costing", "quotation", "invoice", "contact_enquiry"]],
+  ["operations", "Operations", ["dossier", "transit_order", "delivery_note"]],
+  ["buying", "Buying", ["purchase_request", "purchase_order", "goods_received_note", "supplier_invoice"]],
+  ["money", "Money", ["cash_request", "regie_advance", "treasury_transfer", "reconciliation", "cash_count"]],
+  ["people", "People", ["person", "hr_contract", "salary_advance_request"]],
+  ["parties", "Clients and Suppliers", ["client", "supplier", "lead", "client_application", "client_document", "supplier_document", "entity_document"]],
+];
+
+/** The types a request may name: every one but the hidden root of a person with no sign-in. */
+const RECORD_TYPES = Object.keys(TYPES).filter((k) => !TYPES[k].hidden);
+
+module.exports = { TYPES, typeOf, INVOICE_KIND, LIMIT, PARTY_TYPES, RECORD_TYPES, GROUPS };

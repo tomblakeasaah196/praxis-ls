@@ -170,6 +170,17 @@ export function ApprovePurge() {
               </Callout>
             )}
 
+            {(view.counted || []).length > 0 && (
+              <Callout tone="warn">
+                <b>Already counted in an approved check</b>
+                <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
+                  {(view.counted || []).map((w, i) => (
+                    <li key={i}>{w}</li>
+                  ))}
+                </ul>
+              </Callout>
+            )}
+
             {done ? (
               <Callout tone={done === "approved" ? "ok" : "info"}>
                 {done === "approved"

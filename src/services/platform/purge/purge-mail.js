@@ -35,6 +35,8 @@ const NAMED = new Set([
   "client_master", "supplier_master", "lead", "client_contact", "supplier_contact", "email_thread",
   "email_message", "meeting", "quote_request", "transit_order", "delivery_note", "purchase_order",
   "goods_received_note", "supplier_invoice", "cash_request", "hr_contract", "document_signature",
+  "purchase_request", "regie_advance", "treasury_transfer", "reconciliation", "cash_count", "salary_advance_request",
+  "client_application", "client_document", "supplier_document", "entity_document", "contact_enquiry",
 ]);
 
 /** "3 quotations, 2 invoices and credit notes, 14 more records". */
@@ -52,6 +54,14 @@ function countsText(counts) {
 
 /** Papers somebody outside holds: a client's, or a supplier's. */
 const ALREADY_OUT = "Already Sent, Received or Signed";
+/** Money an approved bank reconciliation or cash count had in its balance (money.js, counted). */
+const ALREADY_COUNTED = "Already Counted";
+
+/** What the CEO should know before saying yes: what is already out, and what an approved check already counted. */
+function warnings(plan) {
+  const of = (yes) => plan.warnings.filter((w) => (w.code === "counted") === yes).map((w) => w.message);
+  return [{ title: ALREADY_OUT, items: of(false) }, { title: ALREADY_COUNTED, items: of(true) }].filter((x) => x.items.length);
+}
 
 function nodeItems(plan, limit = 12) {
   const docs = plan.nodes.filter((n) => n.phase === "doc" && (n.via === "root" || n.via === "child" || n.via === "related"));
@@ -101,7 +111,7 @@ function batchApprovalRequest({ request, tenant, plan, link, consoleUrl }) {
   const freed = plan.numbers.filter((x) => x.outcome === "freed").map((x) => `${x.number} becomes free and is reused by the next document.`);
   const gaps = plan.numbers.filter((x) => x.outcome === "gap").map((x) => `${x.number} stays unused; the gap is recorded.`);
   if (freed.length || gaps.length) sections.push({ title: "Numbers", items: [...freed, ...gaps] });
-  if (plan.warnings.length) sections.push({ title: ALREADY_OUT, items: plan.warnings.map((w) => w.message) });
+  sections.push(...warnings(plan));
   return alertMail.render({
     tone: "urgent",
     label: "Your Approval",
@@ -146,7 +156,7 @@ function approvalRequest({ request, tenant, plan, link, consoleUrl }) {
   const freed = plan.numbers.filter((n) => n.outcome === "freed").map((n) => `${n.number} becomes free and is reused by the next document.`);
   const gaps = plan.numbers.filter((n) => n.outcome === "gap").map((n) => `${n.number} stays unused; the gap is recorded.`);
   if (freed.length || gaps.length) sections.push({ title: "Numbers", items: [...freed, ...gaps] });
-  if (plan.warnings.length) sections.push({ title: ALREADY_OUT, items: plan.warnings.map((w) => w.message) });
+  sections.push(...warnings(plan));
   return alertMail.render({
     tone: "urgent",
     label: "Your Approval",

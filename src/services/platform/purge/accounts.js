@@ -5,8 +5,8 @@
  *
  * An entry belongs to a paper that carries its id (`entry_id`) or that it names
  * as its source. An invoice's entry is the sale itself. Any other paper's entry
- * that touches a cash or bank account is money that moved, and a purge never
- * undoes money: it refuses, and says which paper.
+ * that touches a cash or bank account is money that moved: money.js decides,
+ * once the whole tree is known, whether it left or only went round.
  */
 "use strict";
 
@@ -28,23 +28,13 @@ async function entriesOf(c, h, fresh) {
     `SELECT * FROM journal_entry WHERE entry_id = ANY($1::uuid[]) OR ${REF_ID("source_doc_ref")} = ANY($2::text[]) ORDER BY created_at`,
     [[...carried.keys()], docs.map((n) => n.id)],
   );
-  const found = [];
   for (const e of rows) {
     // A cost of the file carries the entry of the payment that made it. When
     // that payment's paper stays, so does its entry.
     const source = links.idIn(e.source_doc_ref);
     if (source && !h.gone(source) && (await h.files.filedElsewhere(e.source_doc_ref)) === true) continue;
     const parent = carried.get(e.entry_id) || h.ownerOf(links.idIn(e.source_doc_ref));
-    const node = h.addNode("journal_entry", "entry_id", e, { via: "journal", phase: "journal", parent });
-    if (node) found.push(node);
-  }
-  const others = found.filter((n) => (h.nodes.get(n.parent) || {}).table !== "invoice");
-  if (others.length) {
-    const { rows: money } = await c.query("SELECT DISTINCT entry_id FROM journal_line WHERE entry_id = ANY($1::uuid[]) AND account_code LIKE '5%'", [others.map((n) => n.id)]);
-    for (const m of money) {
-      const n = others.find((x) => x.id === m.entry_id);
-      h.block("paid", `${h.nameOf(n.parent)} moved money: journal entry #${n.row.entry_no} touches a cash or bank account. ${h.undo(n.parent)}`, { node: n.parent });
-    }
+    h.addNode("journal_entry", "entry_id", e, { via: "journal", phase: "journal", parent });
   }
 
   // The customer advance an invoice consumed when it was posted is money

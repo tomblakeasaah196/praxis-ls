@@ -5,7 +5,7 @@ an organisation's LIVE records, or a person, on the organisation CEO's written
 approval. It replaces the tenant app's God Mode (CFG-04, Q3). TEST never needs
 it: TEST is wiped whole from the organisation's page.
 
-Tracker rows PRG-01 to PRG-08. Decisions: `doc/CONFIGURE_REVIEW_ENGINEERING_GUIDE.md`
+Tracker rows PRG-01 to PRG-09. Decisions: `doc/CONFIGURE_REVIEW_ENGINEERING_GUIDE.md`
 §3.5 and the owner's answers of 10/12/2026 and 26/12/2026.
 
 ## Who
@@ -18,8 +18,9 @@ Tracker rows PRG-01 to PRG-08. Decisions: `doc/CONFIGURE_REVIEW_ENGINEERING_GUID
 
 ## The five steps
 
-1. **Find it.** New Purge: organisation, record type (Operation File, Costing,
-   Quotation, Invoice, Person), search by number, name or date range.
+1. **Find it.** New Purge: organisation, group and record type (see Every
+   numbered paper below), search by number, name or date range. Records of any
+   kind are **added** to one request; a person is chosen alone.
 2. **See what happens.** The server builds the plan and runs it once inside a
    transaction it rolls back (the dry run), so "this would succeed" is the
    database's answer, not the screen's.
@@ -47,7 +48,8 @@ Tracker rows PRG-01 to PRG-08. Decisions: `doc/CONFIGURE_REVIEW_ENGINEERING_GUID
    ask again. Housekeeping rows the app writes by itself (a bell, a reminder, an
    AI card; `PASSING` in `links.js`) are removed but are not part of the hash,
    so they never send a request back. When somebody outside already has one of
-   the documents, the admin must also tick that they still want them deleted.
+   the documents, or an approved bank reconciliation or cash count had counted
+   the money, the admin must also tick that they still want them deleted.
 
 ## What always stops a purge
 
@@ -55,12 +57,21 @@ Tracker rows PRG-01 to PRG-08. Decisions: `doc/CONFIGURE_REVIEW_ENGINEERING_GUID
   applied customer advance.
 - Money that left on a payment request, a supplier invoice or a purchase order
   (a payment row, an amount paid, a paid status), or an entry of theirs that
-  touches a cash or bank account. The preview names the paper.
+  touches a cash or bank account (`money.js`). The preview names the paper. Money
+  that only went round is not money that left: see Money that went round below.
+- An entry matched to a line of a bank statement, until the match is undone in
+  the app.
 - A transit order lodged with customs.
 - A goods received note whose goods moved in the warehouse: stock movements are
   kept for good. Before that, its warehouse entry goes with it.
 - A delivery note while the issued invoice of its operation file stays, and a
   purchase order while a goods received note or supplier invoice made on it stays.
+  The same for a purchase request and its order, a quote request and the
+  quotation made for it, and an account opening application and the client it
+  opened.
+- An approved bank reconciliation or cash count.
+- A contract, once a payroll of a month it covers was run for its person.
+- A salary advance that was paid, or that a payslip already takes back.
 - A journal entry in a period that is not OPEN. Reopen the period, or post a
   reversal instead.
 - Removing the only active CEO.
@@ -140,7 +151,74 @@ secure links, and what Praxis AI remembers.
 
 After a purge, the record's id is found only in the tables that refuse deletion
 (audit trail, event log, purge log, chat history, stock movements) and nowhere
-else; `tests/integration/purge-papers.test.js` searches every table for it.
+else; `tests/integration/purge-papers.test.js` and `purge-numbered.test.js` search
+every table for it.
+
+## Every numbered paper (PRG-09)
+
+A purge can start from any record that has a number, in the groups the console
+shows (`GROUPS` in `types.js`; `tests/unit/purge-kinds.test.js` compares them
+with the console's own list):
+
+| Group | Kinds |
+| --- | --- |
+| Sales | Quote Request, Costing, Quotation, Invoice, Website Enquiry |
+| Operations | Operation File, Transit Order, Delivery Note |
+| Buying | Purchase Request, Purchase Order, Goods Received Note, Supplier Invoice |
+| Money | Payment Request, Cash Advance, Treasury Transfer, Bank Reconciliation, Cash Count |
+| People | Person, HR Contract, Salary Advance Request |
+| Clients and Suppliers | Client, Supplier, Lead, Account Opening Application, Client Document, Supplier Document, Company Document |
+
+`papers.js` says how each is found and what goes with it. What it leaves behind,
+its files, its emails and its number follow the rules above, with nothing
+written per kind. A website enquiry carries a random reference, so it has no
+number to hand back.
+
+**What is ticked with it, and can be unticked:**
+
+- quote request: the costings and quotations made for it. The operation file it
+  opened is offered, unticked;
+- purchase request: its orders, and theirs their goods received notes and
+  supplier invoices;
+- contract: its amendments;
+- treasury transfer: the payment requests for its bank fee and for what was
+  missing on arrival;
+- cash advance: the payment request it was handed out on, and the other way
+  round;
+- salary advance request: the payment request its approval made. The advance
+  itself goes with it.
+
+**Several kinds, one approval.** The list holds any of them together. One paper
+alone is shown in full; several are shown one section each, planned in the order
+of `TYPES` so that what holds the others comes first. A rule that wants two
+papers gone together (a quotation and its quote request) reads the whole list,
+whatever the order they were added in.
+
+### Money that went round
+
+- A **treasury transfer** moves money between two of our own accounts, so it and
+  its entries can go while their period is open. Its bank fee did leave: once
+  paid, that payment request refuses, and unticked it stays and the transfer goes.
+- A **cash advance** returned in full **as cash** goes with the payment request it
+  was handed out on, both or neither. A receipt or a write-off is not cash back:
+  the preview asks for the return to be recorded first.
+- **An approved bank reconciliation or cash count stays.** When money it counted
+  goes, the preview, the CEO's email and the approval page say so under
+  **Already Counted**, and the admin confirms once more. Money that went out and
+  came back before the count changes nothing in it, and nothing is said.
+
+### What a purge does not undo
+
+A purge removes papers; it does not run the app backwards. What a paper changed
+on a record that stays is left as it is: the terms an amendment changed on its
+contract, the earlier contract a renewal ended, a purchase request still marked
+Ordered after its order went, a bank statement line left without its suggested
+match. Correct those on screen.
+
+A contract is refused from its payroll months alone, because the payroll does not
+record which contract it was run on: any month between its first and last day
+counts. Drafts and letters (an offer, a certificate, a notice) pay nobody and are
+never refused for it.
 
 ## Removing a person (PRG-03)
 
@@ -233,9 +311,11 @@ before an organisation went live. Owner's decisions of 10/12/2026:
   `labels`. A refusal from the database names the record and what still points
   at it; the raw answer stays in the error's details.
 - **Overlap.** Records are planned clients first, then suppliers, then leads,
-  each from what the earlier ones do not already remove. A lead added with its
+  then the papers, each from what the earlier ones do not already remove. A lead added with its
   client is removed once, with the client, and its own log line says so.
-- **Emails, one choice per request.** **Delete Their Emails Too** (default):
+- **Emails, one choice per request.** **Delete Their Emails Too** (default when
+  the list holds only clients, suppliers and leads; with any other record in it
+  the emails are kept unless asked):
   the email threads bound to any record of the tree (`email_thread.entity_ref`
   or `converted_entity_ref`), or whose attachments the Library filed under the
   party, go with their messages, attachments and files, and so does Praxis's own
@@ -282,18 +362,18 @@ CEO with a copy to every active Root Admin.
 
 | Piece | Where |
 | --- | --- |
-| Plan for a record | `src/services/platform/purge/plan.js`, `types.js`, `catalogue.js` |
+| Plan for a record | `src/services/platform/purge/plan.js`, `types.js`, `papers.js`, `catalogue.js` |
 | Plan and run for a person | `src/services/platform/purge/person.js` |
 | Links no foreign key declares, and the rows behind them | `src/services/platform/purge/links.js`, `traces.js` |
 | Numbers and their counters | `src/services/platform/purge/numbers.js` |
 | Accounting entries | `src/services/platform/purge/accounts.js` |
 | Files and their earlier versions | `src/services/platform/purge/files.js` |
 | Emails | `src/services/platform/purge/mail-plan.js` |
-| What refuses, what warns | `src/services/platform/purge/rules.js`, `signals.js` |
+| What refuses, what warns | `src/services/platform/purge/rules.js`, `money.js`, `signals.js` |
 | Run for a record | `src/services/platform/purge/execute.js` |
 | Several records in one request (PRG-07) | `src/services/platform/purge/batch.js` |
 | What each table is called | `src/services/platform/purge/labels.js` |
 | Flow, approval, code, quarantine, sweep | `src/services/platform/purge/purge.service.js` |
 | API | `src/modules/platform/purge/` (`/api/platform/purge/*`, public `/api/platform/purge-approval/:token`) |
 | Screens | `platform-console/src/features/purge/` |
-| Tests | `tests/integration/purge-engine.test.js`, `tests/integration/purge-console.test.js`, `tests/integration/purge-parties.test.js`, `tests/integration/purge-papers.test.js`, `tests/unit/purge-console.test.js` |
+| Tests | `tests/integration/purge-engine.test.js`, `tests/integration/purge-console.test.js`, `tests/integration/purge-parties.test.js`, `tests/integration/purge-papers.test.js`, `tests/integration/purge-numbered.test.js`, `tests/unit/purge-console.test.js`, `tests/unit/purge-kinds.test.js` |

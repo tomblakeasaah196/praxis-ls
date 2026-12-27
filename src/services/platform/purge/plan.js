@@ -32,14 +32,15 @@
  *   - money received: a receipt, an allocation, a payment proof, or a customer
  *     advance tied to anything in the tree (answered 10/12/2026: always refuse;
  *     reverse or unallocate the payment on screen first);
- *   - money that already left on a paper, a declaration lodged with customs, a
- *     paper another one still rests on (rules.js);
+ *   - money that already left on a paper (money.js), a declaration lodged with
+ *     customs, a paper another one still rests on (rules.js);
  *   - a journal entry in a closed or frozen period;
  *   - a row of an append-only table pointing into the tree;
  *   - a tree larger than MAX_ROWS rows (ask for it in pieces).
  *
  * WHAT IT WARNS ABOUT: a document somebody outside already has (emailed,
- * shared by link, visible on the portal, signed, received), and that its number
+ * shared by link, visible on the portal, signed, received), money an approved
+ * bank reconciliation or cash count had counted (money.js), and that its number
  * will be used again (signals.js). The console asks again before Run.
  *
  * The plan carries a HASH of what it would remove. The CEO approves a plan;
@@ -59,6 +60,7 @@ const { fileRules, storedFiles } = require("./files");
 const accounts = require("./accounts");
 const signals = require("./signals");
 const rules = require("./rules");
+const money = require("./money");
 const { planMail } = require("./mail-plan");
 const { numberOf, numbered, planNumbers } = require("./numbers");
 
@@ -150,6 +152,8 @@ function labelFor(table, row) {
  * @param opts.cat      a catalogue (tests); loaded from pg_catalog otherwise
  * @param opts.claimed  keys an earlier item of the same request already removes:
  *                      not walked again, not unlinked (batch.js)
+ * @param opts.asked    keys of every record the same request asks for: a rule
+ *                      that wants two papers gone together finds the other here
  */
 async function build(c, input, opts = {}) {
   const t = typeOf(input.type);
@@ -179,7 +183,7 @@ async function build(c, input, opts = {}) {
     return plan;
   }
 
-  const h = planState({ cat, claimed, exclude, rootKey, owned: new Set([...links.OWNED, ...(t.owned || []), ...(party ? PARTY_OWNED : [])]) });
+  const h = planState({ cat, claimed, asked: opts.asked || new Set(), exclude, rootKey, owned: new Set([...links.OWNED, ...(t.owned || []), ...(party ? PARTY_OWNED : [])]) });
   h.files = fileRules(c, h, { mailChoice, party });
   const { nodes, unlink } = h;
 
@@ -211,7 +215,7 @@ async function build(c, input, opts = {}) {
 
   for (const k of [...unlink.keys()]) if (nodes.has(unlink.get(k).key)) unlink.delete(k);
 
-  await rules.refuse(c, h);
+  await rules.refuse(c, h, { party });
   const journal = party ? [] : await accounts.listed(c, h);
   // Parties: what makes it more than test data refuses it, in plain words.
   if (party) await partyChecks(c, h);
@@ -224,6 +228,8 @@ async function build(c, input, opts = {}) {
     if (n.phase !== "doc" || (party && n.table === "invoice")) continue;
     for (const s of await signals.received(c, h, n)) warnings.push({ code: "sent", node: n.key, message: s });
   }
+
+  for (const s of await money.counted(c, h)) warnings.push({ code: "counted", message: s });
 
   // Numbers: freed when the purged number is the last one issued in its series.
   const docs = await numbered(c, nodes.values());
@@ -286,7 +292,7 @@ function setNumbers(plan, numbers) {
  * The plan being built, and what every rule may do to it: add a row that goes,
  * clear a link on a row that stays, refuse the whole purge.
  */
-function planState({ cat, claimed, exclude, rootKey, owned }) {
+function planState({ cat, claimed, asked, exclude, rootKey, owned }) {
   const nodes = new Map(); // key -> node, in discovery order
   const byId = new Map(); // a row's uuid -> its key
   const claimedIds = new Map([...claimed].map((k) => [k.slice(k.indexOf(":") + 1), k]));
@@ -301,7 +307,9 @@ function planState({ cat, claimed, exclude, rootKey, owned }) {
     words: labels.words,
     /** This request already removes that row, in this item or an earlier one. */
     taken: (k) => nodes.has(k) || claimed.has(k),
-    /** The same, from the row's id alone. */
+    /** Removed by this request, by any of its items, even one planned after this one. */
+    going: (k) => nodes.has(k) || claimed.has(k) || asked.has(k),
+    /** `taken`, from the row's id alone. */
     gone: (id) => byId.has(id) || claimedIds.has(id),
     excluded: (k) => exclude.has(k),
     ownerOf: (id) => byId.get(id) || claimedIds.get(id) || rootKey,
@@ -361,7 +369,7 @@ async function choose(c, h, { type, t, root, include }) {
       const row = await rowOf(c, kt.table, kt.pk, kid.id);
       if (!row) continue;
       const ticked = !h.excluded(k);
-      offer({ key: k, type: kid.type, role: "child", ticked, why: `part of ${pt.label.toLowerCase()}`, parent: parentKey, ...labelFor(kt.table, row) });
+      offer({ key: k, type: kid.type, role: "child", ticked, why: `part of ${labels.words(pt.table, 1)}`, parent: parentKey, ...labelFor(kt.table, row) });
       if (!ticked) continue;
       h.addNode(kt.table, kt.pk, row, { via: "child", phase: "doc", parent: parentKey });
       if (depth < 3) await children(kid.type, row, k, depth + 1);

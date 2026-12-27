@@ -20,7 +20,8 @@ function dmy(value) {
 /** The papers somebody outside may hold, and who that is. */
 const HOLDER = {
   invoice: "client", quotation: "client", costing: "client", transit_order: "client", delivery_note: "client",
-  purchase_order: "supplier",
+  purchase_order: "supplier", quote_request: "client", client_application: "client",
+  hr_contract: "employee", salary_advance_request: "employee", contact_enquiry: "person who wrote",
 };
 
 /** Statuses of an invoice the client has not been given. */
@@ -86,7 +87,8 @@ async function received(c, h, n) {
   // Signed online by somebody outside, or signed or received on paper.
   const signatures = known.signed.get(n.id) || [];
   for (const s of signatures) out.push(`${name} was signed${by(s.signer_name)}${on(s.signed_at)}.`);
-  if (!signatures.length && n.row.signed_at) out.push(`${name} was signed${by(n.row.signed_by_name)}${on(n.row.signed_at)}.`);
+  const signed = n.row.signed_at || n.row.signed_on;
+  if (!signatures.length && signed) out.push(`${name} was signed${by(n.row.signed_by_name || n.row.signatory_name || n.row.employee_name)}${on(signed)}.`);
   if (n.row.received_at) out.push(`${name} was received${by(n.row.received_by_name)}${on(n.row.received_at)}.`);
   return out;
 }

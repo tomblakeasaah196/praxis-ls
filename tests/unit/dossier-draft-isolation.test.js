@@ -47,6 +47,10 @@ const ALLOW_BASE_TABLE = {
     "good, and a half-finished draft file is exactly the kind of thing a tenant " +
     "asks to have removed; hiding drafts would make them unpurgeable. Never " +
     "shown to a tenant.",
+  "services/platform/purge/papers.js":
+    "The purge console (PRG-09). Says which file a paper to DELETE hangs on, a " +
+    "draft file included, so the admin removes the right one. It reads the file " +
+    "of a paper it already found, and is never shown to a tenant.",
   "services/platform/purge/numbers.js":
     "The purge's numbers (PRG-02): the company of ONE known costing's file, by " +
     "dossier_id, so its number is handed back to that company's series.",

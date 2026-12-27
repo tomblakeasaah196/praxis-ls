@@ -25,18 +25,20 @@ const catalogue = require("./catalogue");
 const links = require("./links");
 const { REF_ID } = require("./traces");
 
-/** A column that holds a Library document though no foreign key says so. */
-const FILE_COLUMN = /(vault|doc)_id$/;
+/** A column that holds a Library document, or a list of them, though no foreign key says so. */
+const FILE_COLUMN = /(vault|doc)_ids?$/;
 /** Rows that merely carry a file: they never stop it from going. */
 const CARRIERS = new Set(["email_attachment", "email_send_log", "media_attachment", "document_activity", "document_vault", "secure_link"]);
 /** A party's own papers are what somebody sent us as often as what we made. */
 const PARTY_REFS = new Set(["client", "supplier", "lead"]);
+/** A client's, supplier's or company's document, and the party its file may be filed under instead of under it. */
+const PARTY_PAPER = { client_document: "client_id", supplier_document: "supplier_id", entity_document: "entity_id" };
 
 function fileRules(c, h, { mailChoice, party }) {
-  const pointers = [];
-  for (const fk of h.cat.referencing("document_vault")) pointers.push([fk.child_table, fk.child_col]);
+  const pointers = []; // [table, column, is it a list]
+  for (const fk of h.cat.referencing("document_vault")) pointers.push([fk.child_table, fk.child_col, false]);
   for (const [table, cols] of h.cat.undeclared()) {
-    for (const l of cols) if (l.kind === "uuid" && FILE_COLUMN.test(l.col)) pointers.push([table, l.col]);
+    for (const l of cols) if (["uuid", "uuids"].includes(l.kind) && FILE_COLUMN.test(l.col)) pointers.push([table, l.col, l.kind === "uuids"]);
   }
   const columnsOf = new Map();
   for (const [t, col] of pointers) columnsOf.set(t, [...(columnsOf.get(t) || []), col]);
@@ -70,14 +72,21 @@ function fileRules(c, h, { mailChoice, party }) {
 
   /** Is this file pointed at by a row that stays? */
   async function pointedAt(docId) {
-    for (const [table, col] of pointers) {
+    for (const [table, col, list] of pointers) {
       if (CARRIERS.has(table)) continue;
       const pk = h.cat.pkOf(table);
       if (!pk) continue;
-      const { rows } = await c.query(`SELECT * FROM ${catalogue.ident(table)} WHERE ${catalogue.ident(col)} = $1 LIMIT 50`, [docId]);
+      const { rows } = await c.query(`SELECT * FROM ${catalogue.ident(table)} WHERE ${list ? `$1 = ANY(${catalogue.ident(col)})` : `${catalogue.ident(col)} = $1`} LIMIT 50`, [docId]);
       if (rows.some((r) => !h.taken(h.key(table, catalogue.idOf(pk, r))))) return true;
     }
     return false;
+  }
+
+  /** Is it the file of this client's (supplier's, company's) document, filed under the client itself? */
+  function ofItsPaper(f, k) {
+    const n = h.nodes.get(k);
+    const link = n && PARTY_PAPER[n.table];
+    return !!link && links.idIn(f.entity_ref) === n.row[link];
   }
 
   /** The Library rows of these records, added to the plan. */
@@ -85,7 +94,9 @@ function fileRules(c, h, { mailChoice, party }) {
     const owners = fresh.filter((n) => n.table !== "document_vault");
     if (!owners.length) return;
     const pointed = new Map(); // doc id -> the row that points at it
-    for (const n of owners) for (const col of columnsOf.get(n.table) || []) if (n.row[col] && !pointed.has(n.row[col])) pointed.set(n.row[col], n.key);
+    for (const n of owners) {
+      for (const col of columnsOf.get(n.table) || []) for (const id of [n.row[col]].flat()) if (id && !pointed.has(id)) pointed.set(id, n.key);
+    }
     const { rows } = await c.query(
       `SELECT * FROM document_vault
         WHERE ${REF_ID("entity_ref")} = ANY($1::text[]) OR dossier_id = ANY($2::uuid[]) OR doc_id = ANY($3::uuid[])
@@ -103,7 +114,7 @@ function fileRules(c, h, { mailChoice, party }) {
         continue;
       }
       if (!own) {
-        const elsewhere = await filedElsewhere(f.entity_ref);
+        const elsewhere = ofItsPaper(f, pointed.get(f.doc_id)) ? false : await filedElsewhere(f.entity_ref);
         if (elsewhere === true) continue;
         const ofTheFile = f.dossier_id && h.gone(f.dossier_id);
         if (!ofTheFile && (elsewhere === null || (await pointedAt(f.doc_id)))) continue;

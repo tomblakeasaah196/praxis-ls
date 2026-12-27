@@ -166,7 +166,7 @@ const WORDS = {
   employee_document_request: ["request for a personal paper", "requests for personal papers"],
   employee_earning: ["earning", "earnings"],
   employee_suspension: ["suspension", "suspensions"],
-  hr_contract: ["employment contract", "employment contracts"],
+  hr_contract: ["HR contract", "HR contracts"],
   hr_device: ["registered device", "registered devices"],
   hr_query: ["query to an employee", "queries to employees"],
   hr_sanction: ["sanction", "sanctions"],

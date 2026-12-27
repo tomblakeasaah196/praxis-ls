@@ -43,7 +43,7 @@ const executor = require("./execute");
 const person = require("./person");
 const batch = require("./batch");
 const mail = require("./purge-mail");
-const { TYPES } = require("./types");
+const { TYPES, GROUPS } = require("./types");
 
 const APPROVAL_HOURS = 72;
 const CODE_MINUTES = 10;
@@ -94,11 +94,11 @@ async function withLive(meta, fn) {
 
 /* ── 1. find and preview ─────────────────────────────────────────────────── */
 
+/** The kinds of record the console offers, in its groups. */
 function types() {
-  return [
-    ...Object.entries(TYPES).filter(([, t]) => !t.hidden).map(([key, t]) => ({ key, label: t.label, kind: "record", party: !!t.party })),
-    { key: "person", label: "Person", kind: "person", categories: person.CATEGORIES },
-  ];
+  return GROUPS.flatMap(([group, groupLabel, keys]) => keys.map((key) => (key === "person"
+    ? { key, label: "Person", kind: "person", group, group_label: groupLabel, categories: person.CATEGORIES }
+    : { key, label: TYPES[key].label, kind: "record", group, group_label: groupLabel, party: !!TYPES[key].party })));
 }
 
 /**
@@ -334,7 +334,8 @@ async function approvalView(token) {
       : (plan.categories || []).map((cat) => ({ label: cat.label, count: cat.count, outcome: cat.outcome })),
     journal_entries: (plan.journal || []).length,
     numbers: (plan.numbers || []).map((n) => ({ number: n.number, outcome: n.outcome })),
-    warnings: (plan.warnings || []).map((w) => w.message),
+    warnings: (plan.warnings || []).filter((w) => w.code !== "counted").map((w) => w.message),
+    counted: (plan.warnings || []).filter((w) => w.code === "counted").map((w) => w.message),
   };
 }
 
@@ -470,7 +471,7 @@ async function run(actorId, purgeId, { password, code, acknowledge_sent: ackSent
   if (!passwordOk) throw new AppError("INVALID_CURRENT_PASSWORD", "That's not your current password.", 403);
   const codeRow = await checkCode(actorId, purgeId, code);
   if (r.plan && Array.isArray(r.plan.warnings) && r.plan.warnings.length && ackSent !== true) {
-    throw new AppError("PURGE_ACK_REQUIRED", "Somebody outside already received or signed some of these documents. Confirm you still want to delete them.", 409);
+    throw new AppError("PURGE_ACK_REQUIRED", "Somebody outside already has some of these or an approved check already counted them. Confirm you still want them deleted.", 409);
   }
   // The code is spent whatever happens next.
   await platformDb.query("UPDATE platform.purge_code SET used_at = now() WHERE code_id = $1", [codeRow.code_id]);
