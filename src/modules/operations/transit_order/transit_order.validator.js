@@ -52,7 +52,8 @@ const refused = (message) =>
 const headFields = {
   entity_id: uuid.optional().nullable(),
   dossier_id: uuid.optional().nullable(),
-  customs_regime: z.enum(rules.CUSTOMS_REGIMES).optional().nullable(),
+  // One of the company's own list, which the service checks (FIL-01).
+  customs_regime: z.string().trim().max(64).optional().nullable(),
   customs_regime_other: z.string().trim().max(60).optional().nullable(),
   service_direction: z.enum(rules.DIRECTIONS).optional().nullable(),
   declared_value: z.number().nonnegative().optional().nullable(),
@@ -113,6 +114,14 @@ const schemas = {
     unlock_reason: filePaper.unlock.shape.reason.optional(),
   }).superRefine(oneRegime),
 
+  // A signed order is corrected through its own address, not by the PATCH: it
+  // takes the client's signature out of force, and asks for another grant.
+  correct: z.object({
+    ...headFields,
+    lines: z.array(line).optional().nullable(),
+    reason: filePaper.unlock.shape.reason,
+  }).superRefine(oneRegime),
+
   // The old PATCH body. Kept so existing callers and the AI action keep working.
   updateDocs: z.object({ submitted_docs: z.array(submittedDoc) }),
 
@@ -164,7 +173,7 @@ const schemas = {
   aiApproval: z.object({ transit_order_id: uuid }),
   aiUnlock: filePaper.unlock.extend({ transit_order_id: uuid }),
   // Asking for a signature online is the page's: its link belongs to one host.
-  aiSend: filePaper.send.omit({ sign_online: true, conversation_id: true }).extend({ transit_order_id: uuid }),
+  aiSend: filePaper.send.omit({ sign_online: true, bcc: true, from_connection_id: true, conversation_id: true }).extend({ transit_order_id: uuid }),
   aiLodge: z.object({
     transit_order_id: uuid,
     declaration_ref: z.string().trim().min(1).max(80),
@@ -188,6 +197,7 @@ module.exports = {
   transition: mw("transition"),
   approval: mw("approval"),
   unlock: mw("unlock"),
+  correct: mw("correct"),
   send: mw("send"),
   schemas,
 };

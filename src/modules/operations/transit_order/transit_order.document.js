@@ -18,6 +18,7 @@
 "use strict";
 
 const rules = require("./transit_order.rules");
+const customsRegimes = require("../_shared/customs-regimes");
 const fileFacts = require("../_shared/file-facts");
 
 const given = (v) => v !== null && v !== undefined && String(v).trim() !== "";
@@ -38,6 +39,7 @@ async function data(client, id) {
     "SELECT * FROM transit_order_line WHERE transit_order_id = $1 ORDER BY line_no NULLS LAST, transit_order_line_id",
     [id],
   );
+  const regimes = await customsRegimes.list(client);
   const file = await fileFacts.forDocument(client, { snapshot: to.shipment_details_snapshot, dossierId: to.dossier_id, what: "transit order" });
 
   const ccy = String(to.declared_currency || "XAF").trim() || "XAF";
@@ -96,7 +98,7 @@ async function data(client, id) {
       // Only when it says something the declared value does not.
       declared_value_xaf: ccy === "XAF" ? null : values.declared_value_xaf,
 
-      regimes: rules.CUSTOMS_REGIMES.map((code) => ({ code, label: rules.REGIME_WORDS[code], on: to.customs_regime === code })),
+      regimes: customsRegimes.forPrint(regimes, to.customs_regime),
       customs_regime_other: to.customs_regime_other || null,
       insurance_type: to.insurance_type || "CLIENT",
       surveyor_party: to.surveyor_party || "CLIENT",

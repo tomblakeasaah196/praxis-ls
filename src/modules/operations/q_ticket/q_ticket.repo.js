@@ -6,13 +6,15 @@ const insert = (client, data) => insertOne(client, "q_ticket", data);
 const get = (client, id) => getById(client, "q_ticket", "q_ticket_id", id);
 
 /** A ticket with its file and its stage in both languages (OUT-3): the screen
- *  picks the reader's. */
+ *  picks the reader's. A stage taken off the file since keeps its name (15920). */
 const NAMED =
-  "SELECT t.*, d.ref AS dossier_ref, mi.label AS milestone_label, mi.label_en AS milestone_label_en, " +
+  "SELECT t.*, d.ref AS dossier_ref, COALESCE(mi.label, o.label) AS milestone_label, " +
+  "       CASE WHEN mi.milestone_instance_id IS NULL THEN o.label_en ELSE mi.label_en END AS milestone_label_en, " +
   "       COALESCE(mi.code, t.milestone_code) AS milestone_code " +
   "  FROM q_ticket t " +
   "  LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id " +
-  "  LEFT JOIN milestone_instance mi ON mi.milestone_instance_id = t.milestone_instance_id ";
+  "  LEFT JOIN milestone_instance mi ON mi.milestone_instance_id = t.milestone_instance_id " +
+  "  LEFT JOIN milestone_taken_off o ON o.dossier_id = t.dossier_id AND o.links->'q_ticket' ? t.q_ticket_id::text ";
 
 /** `?include_resolved=false` is a string, and a string is true. */
 const wantsResolved = (q) => q.include_resolved === true || q.include_resolved === "true";
@@ -39,6 +41,59 @@ async function list(client, q = {}) {
     params,
   );
   return rows;
+}
+
+/**
+ * What a client asked about a stage from the portal (meeting of 26/12/2026). The
+ * portal sends it as a message of the shipment's conversation that names the stage,
+ * so it is read there and never copied: one row for each stage somebody asked about,
+ * with the client's last words on it. A stage taken off the file, or gone with an
+ * earlier list of stages, keeps its questions.
+ *
+ * ANSWERED means the team has written in that shipment's conversation since, whether
+ * or not it named the stage: the client reads one conversation, and the Client Inbox
+ * calls it answered by the same rule.
+ */
+async function stageQuestions(client, { dossierId = null, milestoneId = null, answered = true } = {}) {
+  const { rows } = await client.query(
+    `SELECT q.*
+       FROM (
+         SELECT DISTINCT ON (m.dossier_id, m.milestone_instance_id)
+                m.dossier_id, m.milestone_instance_id, m.client_id, m.message_id, m.body, m.created_at,
+                m.author_email AS raised_by_email, d.ref AS dossier_ref,
+                COALESCE(mi.label, o.label) AS milestone_label,
+                CASE WHEN mi.milestone_instance_id IS NULL THEN o.label_en ELSE mi.label_en END AS milestone_label_en,
+                COALESCE(mi.code, o.code) AS milestone_code,
+                mi.milestone_instance_id IS NULL AS stage_off,
+                EXISTS (SELECT 1 FROM client_message s
+                         WHERE s.client_id = m.client_id AND s.dossier_id = m.dossier_id
+                           AND s.direction = 'STAFF' AND s.created_at >= m.created_at) AS answered
+           FROM client_message m
+           JOIN dossier_visible d ON d.dossier_id = m.dossier_id AND d.client_id = m.client_id
+           LEFT JOIN milestone_instance mi ON mi.milestone_instance_id = m.milestone_instance_id
+           LEFT JOIN milestone_taken_off o ON o.milestone_instance_id = m.milestone_instance_id
+          WHERE m.direction = 'CLIENT' AND m.milestone_instance_id IS NOT NULL
+            AND ($1::uuid IS NULL OR m.dossier_id = $1::uuid)
+            AND ($2::uuid IS NULL OR m.milestone_instance_id = $2::uuid)
+          ORDER BY m.dossier_id, m.milestone_instance_id, m.created_at DESC
+       ) q
+      WHERE $3::boolean OR NOT q.answered
+      ORDER BY q.answered, q.created_at DESC
+      LIMIT 200`,
+    [dossierId, milestoneId, answered],
+  );
+  return rows;
+}
+
+/** How many queries a file has, and how many still wait for us: both kinds together. */
+async function countOn(client, dossierId) {
+  const { rows } = await client.query(
+    "SELECT COUNT(*)::int AS count, COUNT(*) FILTER (WHERE status <> 'RESOLVED')::int AS open FROM q_ticket WHERE dossier_id = $1",
+    [dossierId],
+  );
+  const asked = await stageQuestions(client, { dossierId });
+  const { count, open } = rows[0] || { count: 0, open: 0 };
+  return { count: count + asked.length, open: open + asked.filter((a) => !a.answered).length };
 }
 
 /** One ticket as a person reads it: with its file and the stage it is about. */
@@ -108,4 +163,4 @@ async function dossierBelongsTo(client, { dossierId, clientId }) {
   return rows.length > 0;
 }
 
-module.exports = { insert, get, getNamed, list, replies, peopleOn, clientOf, insertReply, setStatus, listForClient, dossierBelongsTo };
+module.exports = { insert, get, getNamed, list, stageQuestions, countOn, replies, peopleOn, clientOf, insertReply, setStatus, listForClient, dossierBelongsTo };

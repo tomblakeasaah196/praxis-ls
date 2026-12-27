@@ -105,6 +105,24 @@ d("a paper sent inside a conversation", () => {
     expect(await conversations.find(c, { actor: person.other, q: `arrival ${tag}` })).toEqual([]);
   });
 
+  test("with a mailbox chosen, only that one's; and what is chosen says who an answer goes to", async () => {
+    const second = await mailbox(person.ops.user_id, `sales.${tag}@company.test`);
+    const there = await talk(second, `Rates ${tag}`);
+    await c.query("UPDATE email_message SET to_address = ARRAY[$2, $3]::citext[], cc_address = ARRAY[$4]::citext[] WHERE email_thread_id = $1",
+      [there, `sales.${tag}@company.test`, `colleague.${tag}@client.test`, `boss.${tag}@client.test`]);
+    const ids = async (over) => (await conversations.find(c, { actor: person.ops, ...over })).map((o) => o.conversation_id);
+    expect(await ids({ connectionId: second, addresses: [AMA] })).toEqual([there]);
+    expect(await ids({ connectionId: box.mine, q: `rates ${tag}` })).toEqual([]);
+    // Nothing of this record in it: its latest, not an empty list.
+    expect(await ids({ connectionId: second, refs: [`client:${crypto.randomUUID()}`] })).toEqual([there]);
+    expect(await ids({ connectionId: box.theirs })).toEqual([]);
+    expect(await ids({ connectionId: "not one" })).toEqual([]);
+    const [found] = await conversations.find(c, { actor: person.ops, connectionId: second });
+    expect(found).toMatchObject({ connection_id: second, reply_subject: `Re: Rates ${tag}`, to: [AMA], cc: [`colleague.${tag}@client.test`, `boss.${tag}@client.test`] });
+    await expect(conversations.open(c, { actor: person.ops, conversationId: there, connectionId: box.mine })).rejects.toMatchObject({ code: "CONVERSATION_ELSEWHERE" });
+    await expect(conversations.open(c, { actor: person.ops, connectionId: box.theirs })).rejects.toMatchObject({ code: "MAILBOX_FORBIDDEN" });
+  });
+
   test("proposes the one about this file that the client is on, never the carrier's", async () => {
     expect(await conversations.suggested(c, { actor: person.ops, file: FILE, addresses: [AMA] })).toMatchObject({ conversation_id: thread.file });
     expect(await conversations.suggested(c, { actor: person.ops, file: `dossier:${crypto.randomUUID()}`, addresses: [AMA] })).toBeNull();
@@ -158,5 +176,15 @@ d("a paper sent inside a conversation", () => {
     // The next real answer still names what the client wrote.
     await reply(thread.file);
     expect(left[0]).toMatchObject({ subject: `Re: Arrival of the pumps ${tag}`, inReplyTo: `<${thread.file}@client.test>` });
+  });
+
+  test("a new email from a chosen mailbox: its own subject, its files, no conversation to answer", async () => {
+    left.length = 0;
+    const into = await conversations.open(c, { actor: person.ops, connectionId: box.mine });
+    await conversations.send(c, { actor: person.ops, into, message: { ...paper(), subject: `Transit order TRO-9 ${tag}`, bcc: [`file.${tag}@company.test`] }, sendPoint: "transit_order.sent" });
+    expect(left[0]).toMatchObject({ subject: `Transit order TRO-9 ${tag}`, bcc: [`file.${tag}@company.test`], attachments: [expect.objectContaining({ filename: "Transit order TRO-1.pdf" })] });
+    expect(left[0].inReplyTo || null).toBeNull();
+    const kept = await one("SELECT t.subject, m.has_attachment FROM email_message m JOIN email_thread t USING (email_thread_id) WHERE m.subject = $1", [`Transit order TRO-9 ${tag}`]);
+    expect(kept).toEqual({ subject: `Transit order TRO-9 ${tag}`, has_attachment: true });
   });
 });

@@ -29,9 +29,11 @@
 
 const repo = require("./shipment_details.repo");
 const rules = require("./shipment_details.rules");
+const paper = require("./shipment_details.paper");
 const geoPlace = require("../geo_place/geo_place.service");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
+const { guarded } = require("../../../shared/db/savepoint");
 
 /**
  * The formats a field definition may require, BY NAME.
@@ -662,7 +664,8 @@ function summariseContainers(lines) {
  *
  * `bothLanguages` adds the French facts beside the English ones, for a reader
  * who may switch language, or a copy that is frozen and printed later: a second
- * wording of the same rows, never a second read.
+ * wording of the same rows, never a second read. With them goes what the papers
+ * print of the file (`onPaper`).
  */
 async function forDossier(client, dossierId, { lang = "en", clientVisibleOnly = false, bothLanguages = false } = {}) {
   const dossier = await repo.dossierFor(client, dossierId);
@@ -674,11 +677,11 @@ async function forDossier(client, dossierId, { lang = "en", clientVisibleOnly = 
     (await repo.fieldSetById(client, dossier.service_type_field_set_id)) ||
     (await repo.activeFieldSet(client, dossier.service_type_id));
 
-  let fields = fieldSet ? await repo.fieldsOf(client, fieldSet.service_type_field_set_id) : [];
-  if (clientVisibleOnly) fields = fields.filter((f) => f.is_client_visible);
+  const form = fieldSet ? await repo.fieldsOf(client, fieldSet.service_type_field_set_id) : [];
+  const fields = clientVisibleOnly ? form.filter((f) => f.is_client_visible) : form;
 
   const details = dossier.details_json || {};
-  const resolved = { rate_provider_name: dossier.rate_provider_name };
+  const resolved = { carriers: await carriersOf(client, form, dossier, details) };
   const facetsIn = (l) => rules.toFacets(fields, dossier, details, { lang: l, resolved });
   const facets = facetsIn(lang);
 
@@ -703,6 +706,12 @@ async function forDossier(client, dossierId, { lang = "en", clientVisibleOnly = 
   const groups = groupsIn(lang);
 
   const containers = dossier.captures_containers ? await repo.containersFor(client, dossierId) : [];
+  const printed = bothLanguages
+    ? onPaper({
+      service: { ...dossier, key: dossier.service_type_key, name_en: dossier.service_name_en, name_fr: dossier.service_name_fr },
+      fields: form, row: dossier, details, resolved,
+    })
+    : null;
 
   return {
     dossier: {
@@ -731,7 +740,7 @@ async function forDossier(client, dossierId, { lang = "en", clientVisibleOnly = 
       }
       : null,
     facets,
-    facet_order: rules.FACET_ORDER.filter((r) => facets[r]),
+    facet_order: rules.shownFacets(facets),
     route_label: rules.routeLabel(facets),
     groups,
     containers: {
@@ -741,7 +750,53 @@ async function forDossier(client, dossierId, { lang = "en", clientVisibleOnly = 
       summary: summariseContainers(containers),
     },
     completeness: rules.completeness(fields, dossier, details),
-    ...(bothLanguages ? { facets_fr: facetsIn("fr"), groups_fr: groupsIn("fr"), service_type_name_fr: dossier.service_name_fr || null } : {}),
+    ...(printed ? {
+      facets_fr: facetsIn("fr"), groups_fr: groupsIn("fr"), service_type_name_fr: dossier.service_name_fr || null,
+      // A service without a form opens nothing to clients: its papers have no
+      // block, and keep the header they always had.
+      for_client: fieldSet ? printed.for_client : null,
+      ...(clientVisibleOnly ? {} : { about: printed.about, facts: printed.facts }),
+    } : {}),
+  };
+}
+
+/** Each carrier of the form by its own id. The file's own name is already read with it. */
+async function carriersOf(client, fields, row, details) {
+  const known = new Map(row.rate_provider_name ? [[String(row.rate_provider_id), row.rate_provider_name]] : []);
+  const others = fields.filter((f) => f.data_type === "RATE_PROVIDER")
+    .map((f) => String(rules.rawValue(f, row, details) ?? ""))
+    .filter((id) => UUID_RE.test(id) && !known.has(id));
+  if (others.length) for (const [id, name] of await repo.carrierNames(client, [...new Set(others)])) known.set(id, name);
+  return known;
+}
+
+/**
+ * What the papers say of the shipment (BIL-14), in both languages and in the
+ * order they print it (shipment_details.paper.js):
+ *
+ *   about       what the block is about, which is its title
+ *   facts       everything, for our own costing sheet, with what the file holds
+ *               that its form never asks
+ *   for_client  what a client is given: the service, and the facts its own form
+ *               opens to clients. It is the switch of their portal: a company
+ *               that wants a fact off its papers, or on them, turns it there
+ *
+ * `row` is the file, or what a request would open one with (`asked`). What that
+ * request says which the form never asks is the client's own word, and theirs to
+ * read. Pure.
+ */
+function onPaper({ service, fields, row, details, resolved = {}, asked = false }) {
+  const said = (of, general) => paper.factsOf(of, row, details, { form: fields, resolved, general });
+  const facts = said(fields, true);
+  const about = paper.aboutOf(service, fields, facts);
+  return {
+    about,
+    facts,
+    for_client: {
+      service: { en: service.name_en || service.name_fr || null, fr: service.name_fr || service.name_en || null },
+      about,
+      facts: paper.onSomePapers(said(fields.filter((f) => f.is_client_visible), asked)),
+    },
   };
 }
 
@@ -755,11 +810,12 @@ async function forDossier(client, dossierId, { lang = "en", clientVisibleOnly = 
  * (`applyValues` checks an edit against that one), so that is the version its
  * form shows. It used to show the published one: once a service's form had been
  * changed, the edit form of every older file asked questions the save then
- * refused as unknown. Another service type is asked its own, published form.
+ * refused as unknown. Another service type is asked its own, published form, and so is a DRAFT.
  */
 async function formFor(client, serviceTypeId, { lang = "en", dossierId = null } = {}) {
   const file = dossierId ? await repo.dossierFor(client, dossierId) : null;
-  const pinned = file && file.service_type_id === serviceTypeId
+  // A DRAFT is not created yet: it is asked the live form (FIL-02).
+  const pinned = file && file.status !== "DRAFT" && file.service_type_id === serviceTypeId
     ? await repo.fieldSetById(client, file.service_type_field_set_id)
     : null;
   const fieldSet = pinned || (await repo.activeFieldSet(client, serviceTypeId));
@@ -786,7 +842,7 @@ async function formFor(client, serviceTypeId, { lang = "en", dossierId = null } 
         help: lang === "fr" ? f.help_text_fr : f.help_text_en || f.help_text_fr,
         placeholder: f.placeholder,
         data_type: f.data_type,
-        options: rules.optionsOf(f),
+        options: rules.offeredOptions(f),
         ref_kind: f.ref_kind,
         validation: f.validation_json,
         default_value: f.default_value,
@@ -823,15 +879,26 @@ async function formFor(client, serviceTypeId, { lang = "en", dossierId = null } 
  * document that FAILED TO BE APPROVED because its details could not be
  * snapshotted would be a worse outcome than one whose snapshot is NULL — and
  * NULL is already a supported state (every pre-0661 document has one, and the
- * readers fall back to the live projection). So this never throws.
+ * readers fall back to the live projection). So this never throws, and inside
+ * a transaction it undoes no more than itself.
+ *
+ * WHAT IS KEPT. The papers of the operation (costing, transit order, delivery
+ * note) keep everything the file says. Those that bill keep the part a client
+ * reads (`onPaper`), as the service's form opened it that day: a later change
+ * of the form changes no paper that is out. A paper that may have no file yet
+ * gives `source`, which answers `{ dossierId }` or `{ details }`, a projection
+ * already read: a quotation's request. It is asked in here, so that it too can
+ * fail without stopping the paper.
  *
  * `table` is code-provided, never request-provided: it is validated against the
- * five documents 0661 actually added the column to, so it can never become an
+ * documents that carry the column (0661, 15865), so it can never become an
  * identifier from a payload.
  */
+const BILLING = new Set(["quotation", "invoice", "advance"]);
+
 /**
- * The five documents 0661 added the column to, each as a COMPLETE statement
- * rather than a table name to interpolate.
+ * The documents that carry the column (0661, and 15865 for the advance), each as
+ * a COMPLETE statement rather than a table name to interpolate.
  *
  * Written this way on purpose. A `UPDATE ${table} SET … WHERE ${pk} = $1` is
  * safe here — `table` is code-provided and checked against this map — but it is
@@ -855,26 +922,31 @@ const SNAPSHOT_SQL = {
     "UPDATE transit_order SET shipment_details_snapshot = $2 WHERE transit_order_id = $1 AND shipment_details_snapshot IS NULL RETURNING transit_order_id",
   delivery_note:
     "UPDATE delivery_note SET shipment_details_snapshot = $2 WHERE delivery_note_id = $1 AND shipment_details_snapshot IS NULL RETURNING delivery_note_id",
+  advance:
+    "UPDATE advance SET shipment_details_snapshot = $2 WHERE advance_id = $1 AND shipment_details_snapshot IS NULL RETURNING advance_id",
 };
 
-async function snapshotOnto(client, { table, id, dossierId }) {
+async function snapshotOnto(client, { table, id, dossierId = null, source = null }) {
   const sql = Object.prototype.hasOwnProperty.call(SNAPSHOT_SQL, table) ? SNAPSHOT_SQL[table] : null;
   if (!sql) throw new AppError("BAD_SNAPSHOT_TARGET", `${table} does not carry a shipment-details snapshot`, 500);
-  if (!dossierId || !id) return null;
+  if (!id || !(dossierId || source)) return null;
   try {
-    // The French facts ride alongside, so a document printed or read in French
-    // from the frozen snapshot does not fall back to English words (a costing's
-    // default is English; French stays selectable at print time).
-    const projection = await forDossier(client, dossierId, { bothLanguages: true });
-    const { rows } = await client.query(sql, [
-      id,
-      JSON.stringify({ ...projection, snapshot_at: new Date().toISOString() }),
-    ]);
-    return rows[0] || null;
+    return await guarded(client, async () => {
+      const from = source ? await source() : { dossierId };
+      if (!from.details && !from.dossierId) return null;
+      // The French facts ride alongside, so a document printed or read in French
+      // from the frozen snapshot does not fall back to English words (a costing's
+      // default is English; French stays selectable at print time).
+      const projection = from.details || (await forDossier(client, from.dossierId, { bothLanguages: true }));
+      const kept = BILLING.has(table) ? { for_client: projection.for_client } : projection;
+      if (BILLING.has(table) && !kept.for_client) return null;
+      const { rows } = await client.query(sql, [id, JSON.stringify({ ...kept, snapshot_at: new Date().toISOString() })]);
+      return rows[0] || null;
+    });
   } catch (err) {
     logger.warn({ err, table, id }, "[operations] shipment-details snapshot skipped (document locked regardless)");
     return null;
   }
 }
 
-module.exports = { applyValues, answerFor, applyNewService, openWithWhatIsKnown, leftOn, partition, coerce, forDossier, formFor, summariseContainers, snapshotOnto, SNAPSHOT_SQL };
+module.exports = { applyValues, answerFor, applyNewService, openWithWhatIsKnown, leftOn, partition, coerce, forDossier, carriersOf, onPaper, formFor, summariseContainers, snapshotOnto, SNAPSHOT_SQL };

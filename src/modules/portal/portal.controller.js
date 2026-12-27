@@ -115,9 +115,9 @@ module.exports = {
   staffOnboarding: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.clientOnboarding(c, { clientId: req.query.client_id })) })),
   staffToggleOnboarding: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.toggleOnboardingStep(c, { clientId: req.params.clientId, stepKey: req.params.stepKey, actor: actor(req) })) })),
   clientDocumentDownload: asyncHandler(async (req, res) => {
-    const { doc, buffer } = await req.tenantDb((c) => service.clientDocumentDownload(c, { clientId: clientId(req), docId: req.params.id }));
+    const { doc, buffer, type } = await req.tenantDb((c) => service.clientDocumentDownload(c, { clientId: clientId(req), docId: req.params.id }));
     const name = doc.original_name || `${doc.doc_type_code || doc.doc_type || "document"}.pdf`;
-    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Type", type);
     res.setHeader("Content-Disposition", `attachment; filename="${name.replace(/[^\w.-]+/g, "_")}"`);
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.send(buffer);

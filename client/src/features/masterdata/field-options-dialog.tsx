@@ -60,6 +60,7 @@ export function FieldOptionsDialog({
   fieldKey,
   options,
   editable,
+  shared = false,
   busy,
 }: {
   open: boolean;
@@ -71,6 +72,8 @@ export function FieldOptionsDialog({
   options: FieldOption[];
   /** False on a published version — the dialog becomes a read-only list. */
   editable: boolean;
+  /** One list for every service, kept in the Financial Dictionary: only shown here. */
+  shared?: boolean;
   busy?: boolean;
 }) {
   const [rows, setRows] = React.useState<DraftOption[]>(() => toDraft(options));
@@ -83,6 +86,9 @@ export function FieldOptionsDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
+  // An example is shown only where it fits the field (FIL-04): an Incoterm under
+  // "Weight Unit" reads as if that were what to type.
+  const incoterms = /incoterm/i.test(fieldKey);
   const wire = toWireOptions(rows);
   const problems = optionProblems(wire);
 
@@ -112,7 +118,9 @@ export function FieldOptionsDialog({
       size="lg"
       title={tv("Options: {{fieldLabel}}", { fieldLabel })}
       description={
-        editable
+        shared
+          ? tr("One list for every service. Add to it in Financial Dictionary, Settings, Customs Regimes.")
+          : editable
           ? tr("The value is stored on every file and printed on every document. The labels are what people read.")
           : tr("This version is live, so the list is read-only. Create a new version to change it.")
       }
@@ -184,7 +192,7 @@ export function FieldOptionsDialog({
                       className="num"
                       value={row.value}
                       disabled={!editable || busy}
-                      placeholder="FOB"
+                      placeholder={incoterms ? "FOB" : undefined}
                       onChange={(e) =>
                         patch(i, { value: e.target.value.toUpperCase() })
                       }
@@ -201,7 +209,7 @@ export function FieldOptionsDialog({
                       id={`${row._key}-en`}
                       value={row.label_en || ""}
                       disabled={!editable || busy}
-                      placeholder="FOB: Free On Board" // @french:keep the sample for the English label
+                      placeholder={incoterms ? "FOB: Free On Board" : undefined} // @french:keep the sample for the English label
                       onChange={(e) => patch(i, { label_en: e.target.value })}
                     />
                   </div>
@@ -216,7 +224,7 @@ export function FieldOptionsDialog({
                       id={`${row._key}-fr`}
                       value={row.label_fr || ""}
                       disabled={!editable || busy}
-                      placeholder="FOB: Franco à bord" // @french:keep the sample for the French label
+                      placeholder={incoterms ? "FOB: Franco à bord" : undefined} // @french:keep the sample for the French label
                       onChange={(e) => patch(i, { label_fr: e.target.value })}
                     />
                   </div>

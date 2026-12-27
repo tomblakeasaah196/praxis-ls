@@ -85,6 +85,7 @@ export function RecipientField({
   extra = [],
   placeholder,
   disabled,
+  search = true,
 }: {
   id: string;
   value: string;
@@ -92,6 +93,8 @@ export function RecipientField({
   extra?: ExtraRecipient[];
   placeholder?: string;
   disabled?: boolean;
+  /** False for somebody without Mail, whom the address books would refuse. */
+  search?: boolean;
 }) {
   const [results, setResults] = React.useState<api.Recipient[]>([]);
   const [open, setOpen] = React.useState(false);
@@ -169,7 +172,7 @@ export function RecipientField({
   };
 
   React.useEffect(() => {
-    if (disabled || term.trim().length < 2) {
+    if (disabled || !search || term.trim().length < 2) {
       setResults([]);
       return undefined;
     }
@@ -182,7 +185,7 @@ export function RecipientField({
         .catch(() => { if (live) setResults([]); });
     }, 200);
     return () => { live = false; clearTimeout(t); };
-  }, [term, disabled]);
+  }, [term, disabled, search]);
 
   const needle = term.trim().toLowerCase();
 

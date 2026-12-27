@@ -641,6 +641,17 @@ describe("answering from another mailbox (MAI-14)", () => {
     expect(frozen().email_thread_id).toBeNull();
   });
 
+  /** MAIL-1: a new email attached to a conversation has no message it replies to, and must still land in it for the client. */
+  test("a new email attached to a conversation answers its newest message", async () => {
+    threadRepo.headIfVisible.mockResolvedValue({ email_thread_id: "thr-info", email_connection_id: "conn-1" });
+    threadRepo.newestToAnswer.mockResolvedValueOnce({ email_message_id: MSG });
+    threadRepo.replyParent.mockResolvedValue(PARENT);
+    await outbox.send(db, ME, { ...BASE, email_thread_id: "thr-info" });
+    expect(threadRepo.replyParent).toHaveBeenCalledWith(db, "conn-1", MSG);
+    expect(frozen().payload.inReplyTo).toBe("<ask-1@client.test>");
+    expect(frozen().email_thread_id).toBe("thr-info");
+  });
+
   test("a reply from the mailbox itself asks nothing more", async () => {
     threadRepo.replyParent.mockResolvedValue(PARENT);
     await answer();

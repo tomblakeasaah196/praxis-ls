@@ -73,6 +73,8 @@ import { useRecipientHealth } from "../work/use-recipient-health";
 import { SchedulePicker } from "../work/schedule";
 import { schedulePayload, type ScheduleChoice } from "../work/schedule-payload";
 import { newIdempotencyKey, rememberSend, forgetSend } from "./offline-queue";
+import { answered, chooseConversation } from "@/components/mail/use-email-sender";
+import type { MailConversation } from "@/components/conversation-picker";
 import { useConfirm } from "@/components/ui/use-confirm";
 
 /** PR-2..PR-5 register into these rather than editing the markup. */
@@ -95,6 +97,13 @@ export type ComposerProps = {
   threadId?: string | null;
   replyToMessageId?: string | null;
   kind?: api.Draft["kind"];
+  /**
+   * "Attach to an Existing Conversation", as the window around it stands
+   * (MAIL-1): ticked or not, and the conversation chosen. One chosen fills To
+   * and Cc and lends its subject, which is then locked; taken off, what was
+   * there comes back.
+   */
+  attach?: { on: boolean; conversation: MailConversation | null };
   /**
    * A saved draft to reopen, rather than a set of initial values.
    *
@@ -176,13 +185,16 @@ export type ComposerProps = {
  */
 const splitAddresses = parseAddresses;
 
+const NOT_ATTACHED = { on: false, conversation: null };
+
 export function Composer({
   connectionId,
   mailboxes = [],
   mailboxKind = null,
-  threadId = null,
+  threadId: ownThread = null,
   replyToMessageId = null,
   kind = "NEW",
+  attach: attached = NOT_ATTACHED,
   draft = null,
   initialTo = [],
   initialCc = [],
@@ -205,6 +217,8 @@ export function Composer({
   // Sending, now or later, is POST /mail/send: `create` on MOD-72. Every way
   // in (Compose, Reply) asks already; this asks again where Send is drawn.
   const can = useCan("MOD-72");
+  const joined = attached.conversation;
+  const threadId = joined?.conversation_id ?? ownThread;
   /* Seeded from the caller's decision and then owned here — but re-seeded when
    * the CALLER decides differently, which is the whole of `use-from-mailbox`.
    * A reopened draft is no exception: `new-message.tsx` starts it on its own
@@ -222,6 +236,8 @@ export function Composer({
    * be added by putting them in Cc, where the counterparty sees them. */
   const [bcc, setBcc] = React.useState<string>((draft?.bcc_address || initialBcc).join(", "));
   const [showBcc, setShowBcc] = React.useState((draft?.bcc_address || initialBcc).length > 0);
+  // Nobody is hidden from a conversation: its people are in To and Cc.
+  const hidden = showBcc && !attached.on;
   const [subject, setSubject] = React.useState(draft?.subject || initialSubject || subjectPrefix);
   // The number alone is not yet a subject: the assistant may still write one
   // after it, and the check for a missing subject still speaks up.
@@ -234,6 +250,7 @@ export function Composer({
   const [tray, setTray] = React.useState<api.AttachmentTray | null>(null);
   const [warnings, setWarnings] = React.useState<string[]>([]);
   const [busy, setBusy] = React.useState(false);
+  const [sending, setSending] = React.useState(false);
   const [confirm, confirmDialog] = useConfirm();
   const [error, setError] = React.useState<string | null>(null);
   const [savedAt, setSavedAt] = React.useState<string | null>(null);
@@ -431,6 +448,30 @@ export function Composer({
     dirtyRef.current[key] = value;
     touch();
   };
+
+  /* A conversation was chosen, or taken off, in the window around this one. */
+  const before = React.useRef<{ to: string; cc: string; bcc: string; subject: string } | null>(joined ? { to: "", cc: "", bcc: "", subject: "" } : null);
+  const joinedNow = React.useRef(joined);
+  React.useEffect(() => {
+    if (joinedNow.current === joined) return;
+    joinedNow.current = joined;
+    const own = before.current ?? { to, cc, bcc, subject };
+    before.current = joined ? own : null;
+    const next = joined ? { ...answered(joined, own, initialTo), subject: joined.reply_subject } : own;
+    setTo(next.to);
+    setCc(next.cc);
+    setBcc(next.bcc);
+    setSubject(next.subject);
+    // People can be added to a conversation in Cc, so the row is there to use.
+    if (joined || next.cc) setShowCc(true);
+    setError(null);
+    Object.assign(dirtyRef.current, {
+      email_thread_id: joined?.conversation_id ?? null,
+      to_address: splitAddresses(next.to), cc_address: splitAddresses(next.cc), bcc_address: splitAddresses(next.bcc),
+      subject: next.subject,
+    });
+    touch();
+  }, [joined, to, cc, bcc, subject, initialTo, touch]);
 
   /**
    * The autosaved draft agrees with what the send will actually use.
@@ -737,6 +778,7 @@ export function Composer({
   async function send() {
     setError(null);
     const recipients = splitAddresses(to);
+    if (attached.on && !joined) { setError(chooseConversation()); return; }
     if (!recipients.length) { setError(tr("Add at least one recipient.")); return; }
 
     /* Said here, in the composer, rather than by the server twenty milliseconds
@@ -747,7 +789,7 @@ export function Composer({
     const rows: [string, string[]][] = [
       [tr("To"), recipients],
       [tr("Cc"), showCc ? splitAddresses(cc) : []],
-      [tr("Bcc"), showBcc ? splitAddresses(bcc) : []],
+      [tr("Bcc"), hidden ? splitAddresses(bcc) : []],
     ];
     for (const [label, list] of rows) {
       const bad = list.filter((a) => !isAddress(a));
@@ -763,6 +805,7 @@ export function Composer({
     }
 
     setBusy(true);
+    setSending(true);
     // Minted ONCE per message: a replay, a retry and a second tab all carry this
     // and collapse into one queued row server-side.
     const key = newIdempotencyKey();
@@ -770,7 +813,7 @@ export function Composer({
       connectionId: from,
       to: recipients,
       cc: showCc ? splitAddresses(cc) : undefined,
-      bcc: showBcc ? splitAddresses(bcc) : undefined,
+      bcc: hidden ? splitAddresses(bcc) : undefined,
       subject: subject || null,
       // What is on the screen, read now. A copy kept while typing was empty for a
       // text the app prepared or a draft reopened, and older than a text the
@@ -813,6 +856,7 @@ export function Composer({
         setError((err as { message?: string })?.message || tr("That message could not be sent."));
       }
     } finally {
+      setSending(false);
       setBusy(false);
     }
   }
@@ -945,7 +989,7 @@ export function Composer({
                 {tr("Cc")}
               </button>
             )}
-            {!showBcc && (
+            {!showBcc && !attached.on && (
               <button
                 type="button"
                 onClick={() => setShowBcc(true)}
@@ -984,7 +1028,7 @@ export function Composer({
             />
           </div>
         )}
-        {showBcc && (
+        {hidden && (
           <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
             <label htmlFor="composer-bcc" className="text-xs text-muted-foreground sm:w-10 sm:shrink-0">{tr("Bcc")}</label>
             <RecipientField
@@ -1007,8 +1051,10 @@ export function Composer({
             <Input
               id="composer-subject"
               value={subject}
+              readOnly={Boolean(joined)}
+              title={joined ? tr("It is the conversation's own. Another subject would start a new conversation.") : undefined}
               onChange={(e) => setField("subject", e.target.value, (() => setSubject(e.target.value)) as never)}
-              className={cn("h-8", subjectByAi && "pr-8")}
+              className={cn("h-8", subjectByAi && "pr-8", joined && "bg-muted/40")}
             />
             {/* The assistant wrote this subject and nobody has touched it since.
                 A SIBLING of the input, not inside the label: an image's name
@@ -1164,7 +1210,7 @@ export function Composer({
             getRecipients={() => splitAddresses(to)}
             voiceOpen={voiceOpen}
             subjectFill={{
-              canFill: () => !subject.trim() || prefixOnly || (aiSubject !== null && subject === aiSubject),
+              canFill: () => !joined && (!subject.trim() || prefixOnly || (aiSubject !== null && subject === aiSubject)),
               fill: (written) => {
                 const s = subjectPrefix && !written.startsWith(subjectPrefix.trim()) ? `${subjectPrefix}${written}` : written;
                 setAiSubject(s);
@@ -1238,7 +1284,7 @@ export function Composer({
         <AttachButton onFiles={attach} disabled={busy} />
         {can("create") && (
         <SplitButton
-          label={schedule.kind === "NOW" ? tr("Send") : tr("Schedule")}
+          label={sending ? tr("Sending…") : schedule.kind === "NOW" ? tr("Send") : tr("Schedule")}
           icon={<SendIcon width={16} height={16} />}
           onClick={send}
           disabled={!canSend}

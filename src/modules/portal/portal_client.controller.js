@@ -17,9 +17,11 @@ const authService = require("../portal_auth/portal_auth.service");
 const authController = require("../portal_auth/portal_auth.controller");
 const admin = require("./portal_admin.service");
 const portal = require("./portal.service");
+const { portalNames, nameAuthors } = require("./portal_names");
 const { certificateHandlers } = require("../smartcomm/smartcomm.certificate.controller");
 const { readUpload } = require("../../shared/http/upload.middleware");
 const { asyncHandler, AppError } = require("../../utils/errors");
+const { readPermissions } = require("../../middleware/rbac");
 const { logger } = require("../../config/logger");
 
 const clientId = (req) => {
@@ -83,33 +85,6 @@ async function peopleWithLogins(req, grants) {
       invite_expires_at: (inv && !inv.used_at && inv.expires_at) || null,
     };
   });
-}
-
-/**
- * Who at the client did it. A message, a file sent for a request and a proof of
- * payment carry the person's login id or email (business data); the NAME is on
- * the login, in the identity schema, so it is read apart and joined here — the
- * way `peopleWithLogins` joins a grant to its login. A name staff corrected
- * later shows on everything that person already sent.
- *
- * `refs` are `{ id, email }`; the result looks one up, or answers null.
- */
-async function portalNames(req, refs) {
-  const ids = refs.map((r) => r && r.id).filter(Boolean);
-  const emails = refs.map((r) => r && r.email).filter(Boolean);
-  if (!ids.length && !emails.length) return () => null;
-  const { byId, byEmail } = await req.identityDb((c) => authService.namesFor(c, { ids, emails }));
-  return (r) =>
-    (r && r.id && byId.get(r.id)) || (r && r.email && byEmail.get(String(r.email).toLowerCase())) || null;
-}
-
-/** Name the colleague who wrote each client message (`author.name`). */
-async function nameAuthors(req, messages) {
-  const list = (messages || []).filter((m) => m && m.direction === "CLIENT" && m.author);
-  const ref = (m) => ({ id: m.author.portal_user_id, email: m.author.email });
-  const lookup = await portalNames(req, list.map(ref));
-  for (const m of list) m.author.name = m.author.name || lookup(ref(m));
-  return messages;
 }
 
 /**
@@ -608,8 +583,9 @@ module.exports = {
     res.json({ data: await req.tenantDb((c) => chat.staffRead(c, { clientId: req.body.client_id, thread: req.body.thread || "general", actor: staff(req) })) });
   }),
   staffChatAttachment: asyncHandler(async (req, res) => {
+    const [inbox] = await readPermissions(req, [[chat.INBOX_MODULE, "view"]]);
     sendAttachment(res, await req.tenantDb((c) =>
-      chat.staffAttachment(c, { attachmentId: uuidOf(req.params.attachmentId, "attachmentId"), size: req.query.size === "preview" ? "preview" : null })));
+      chat.staffAttachment(c, { attachmentId: uuidOf(req.params.attachmentId, "attachmentId"), size: req.query.size === "preview" ? "preview" : null, onStagesOnly: !inbox })));
   }),
   staffInvoiceBundle: asyncHandler(async (req, res) => {
     res.json({ data: await req.tenantDb((c) => bundles.staffView(c, { invoiceId: req.params.invoiceId })) });

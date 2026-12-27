@@ -18,6 +18,7 @@ const partyAccounting = require("../../master/party-accounting.service");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const numbering = require("../../../services/documents/numbering.service");
 const documents = require("../../../services/documents/document.service");
+const shipmentDetails = require("../../operations/shipment_details/shipment_details.service");
 const { AppError } = require("../../../utils/errors");
 const { accountFor, financeAccounts } = require("../../../shared/config/finance-accounts");
 const { receivingAccount, heldIn } = require("../../../shared/finance/treasury-account");
@@ -79,6 +80,8 @@ async function recordPayment(client, opts) {
     // DN-04: the advance keeps the number it took (uq_advance_doc_number).
     const { number } = await numbering.allocate(client, { moduleKey: events.MODULE, entityId, date: entryDate });
     const advance = await repo.insertAdvance(client, { client_id: clientId, dossier_id: dossierId, amount, account_amount: fx.isBase(held) ? null : money.account_amount, received_on: entryDate, entry_id: entry.entry_id, doc_number: number });
+    // The shipment it was given for, as it stands today (BIL-14).
+    await shipmentDetails.snapshotOnto(client, { table: "advance", id: advance.advance_id, dossierId });
     await documents.capture(client, { entityRef: "advance:" + advance.advance_id, docType: "PROFORMA_ADVANCE", status: "VERIFIED" });
     await emitEvent(client, { eventTypeKey: events.PAID, moduleKey: events.MODULE, entityRef: "advance:" + advance.advance_id, actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.PAID, moduleKey: events.MODULE, entityRef: "advance:" + advance.advance_id, after: advance, ip });

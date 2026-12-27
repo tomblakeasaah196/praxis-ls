@@ -40,6 +40,8 @@ const COLUMNS = `t.*,
          COALESCE(d.status IN ('COMPLETED', 'CANCELLED'), false) AS file_closed,
          c.name      AS client_name,
          e.legal_name AS entity_name,
+         g.name_fr   AS customs_regime_name_fr,
+         g.name_en   AS customs_regime_name_en,
          s.full_name AS sent_by_name,
          u.full_name AS unlocked_by_name,
          CASE WHEN n.at IS NULL THEN NULL
@@ -65,6 +67,7 @@ const FROM = `
     LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id
     LEFT JOIN client_master   c ON c.client_id  = d.client_id
     LEFT JOIN corporate_entity e ON e.entity_id = t.entity_id
+    LEFT JOIN dictionary_ref  g ON g.kind = 'CUSTOMS_REGIME' AND g.code = t.customs_regime
     LEFT JOIN app_user        s ON s.user_id    = t.sent_by
     LEFT JOIN app_user        u ON u.user_id    = t.unlocked_by${REFUSAL}`;
 

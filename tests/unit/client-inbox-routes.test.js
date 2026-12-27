@@ -54,9 +54,24 @@ describe("the team's side of the client chat", () => {
     ["get", "/chat/messages", "view"],
     ["post", "/chat/messages", "edit"],
     ["post", "/chat/read", "view"],
-    ["get", "/chat/attachments/:attachmentId", "view"],
   ])("%s %s needs the Client inbox (%s)", (method, path, action) => {
     expect(gateOn(portal, method, path)).toEqual([["MOD-64C", action]]);
+  });
+
+  it("opens an attachment to the inbox, and one sent about a stage to whoever works the file (MIL-3)", async () => {
+    expect(gateOn(portal, "get", "/chat/attachments/:attachmentId")).toEqual([["MOD-64C", "view"], ["MOD-31", "view"]]);
+    // The second grant opens a stage's attachments only: the controller says so to the service.
+    const chat = require("../../src/modules/portal/portal_chat.service");
+    const spy = jest.spyOn(chat, "staffAttachment").mockRejectedValue(new Error("stop"));
+    const controller = require("../../src/modules/portal/portal_client.controller");
+    const open = async (can_view) => {
+      jest.spyOn(require("../../src/shared/cache/identity-cache"), "getGrants").mockImplementation(async () => [{ can_read: can_view, can_view }]);
+      const req = { user: { role_ids: [1] }, params: { attachmentId: "11111111-1111-4111-8111-111111111111" }, query: {}, identityDb: (fn) => fn({}), tenantDb: (fn) => fn({}) };
+      await new Promise((done) => controller.staffChatAttachment(req, {}, done));
+      return spy.mock.calls.at(-1)[1].onStagesOnly;
+    };
+    expect(await open(true)).toBe(false);
+    expect(await open(false)).toBe(true);
   });
 
   it("leaves the rest of client support where it was", () => {

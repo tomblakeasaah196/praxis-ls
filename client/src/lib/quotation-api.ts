@@ -8,6 +8,8 @@
  * (`@praxis/shared` quotation.fromCosting).
  */
 import { download, tenant, tenantBlobPost, tenantPaged } from "./api-client";
+import type { MailConversation } from "@/components/conversation-picker";
+import type { FromChoices } from "@/components/mail/use-email-sender";
 import type { CompanyVat } from "./vat";
 import type {
   QuotationFromCosting,
@@ -357,8 +359,16 @@ export type SendResult = {
   quotation: Quotation;
   /** Null in TEST, which sends no email and hands out no client link. */
   link: { url: string; expires_at: string | null } | null;
-  mail: { delivered: boolean; suppressed: boolean; reason: string | null; attached: boolean; to: string; cc: string[] };
+  mail: { delivered: boolean; suppressed: boolean; reason: string | null; attached: boolean; to: string; cc: string[]; from: string | null; conversation: { subject: string } | null };
 };
+/** What the Send window opens on. */
+export type QuotationSendDefaults = {
+  contacts: { name: string; email: string }[];
+  from: FromChoices;
+  /** Null for a sender with no mailbox; `suggested` is the one about its operations file. */
+  conversation: { suggested: MailConversation | null } | null;
+};
+export const quotationSendDefaults = (id: string) => tenant<QuotationSendDefaults>(`${at(id)}/send-defaults`);
 export const sendQuotation = (id: string, body: QuotationSendInput) => post<SendResult>(`${at(id)}/send`, body);
 
 export const shareQuotation = (id: string) =>

@@ -26,7 +26,7 @@ const reminder = p.paper(L("Lettre de relance", "Payment Reminder"), (d, cfg, en
   const inUnit = (label) => s.inCurrency(label, p.unitOf(ccy, cfg));
   return [
     s.facts([
-      [L("À l'attention de", "To"), d.client, { span: 3, sub: (d.client_lines || []).filter(has).join(" · ") }],
+      [L("À l'attention de", "To"), d.client, { span: 3, sub: s.underName(d.client_lines) }],
       [L("Date", "Date"), k.dateFmt(d.date)],
     ]),
     s.text(null, [{ typed: d.body }], { pt: s.LETTER }),

@@ -22,6 +22,14 @@
  * arrived. In the TEST environment the engine withholds the mail and the
  * answer says `delivered: false`, never that it was delivered.
  *
+ * ── FROM WHICH ADDRESS, IN WHICH CONVERSATION (MAIL-1, MAIL-2) ──────────────
+ *
+ * The sender chooses the mailbox it leaves from; the window opens on the
+ * company's sales mailbox when they may send from it. It may answer a
+ * conversation of that mailbox: then it is a reply, under that conversation's
+ * subject (mail/record-conversations.js). With no mailbox chosen it leaves from
+ * the company's outgoing address, as before.
+ *
  * ── THE LINK ───────────────────────────────────────────────────────────────
  *
  * 32 random bytes, shown once (in the mail, or to staff on Copy Link) and
@@ -46,6 +54,9 @@ const { atomically } = require("../../../shared/db/tx");
 const { fixRate } = require("../../../shared/finance/quotation-in-francs");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
+
+// Read when used: mail reaches back into the modules that send.
+const conversations = () => require("../../mail/mail/record-conversations");
 
 const ref = (id) => "quotation:" + id;
 const service = () => require("./quotation.service");
@@ -123,12 +134,59 @@ async function coveringMail(client, q, { message, url, language, attached }) {
 /** The subject names the quotation: its number joins it when not already there (E2E-25). */
 const subjectWithNumber = (subject, number) => (number && !String(subject).includes(number) ? `${subject} (${number})` : subject);
 
+/** Who a conversation about this quotation would be with: the company, its people and its file. */
+async function about(client, id) {
+  const q = await repo.get(client, id);
+  if (!q) throw new AppError("NOT_FOUND", "Quotation not found", 404);
+  const who = await require("../../vault/signature_request/signature_request.candidates").counterpartyFor(client, { docType: "QUOTATION", entityRef: ref(id) });
+  const contacts = ((who && who.signatories) || []).map((c) => ({ name: c.full_name, email: c.email }));
+  return {
+    q, contacts,
+    refs: [q.client_id && `client:${q.client_id}`, q.lead_id && `lead:${q.lead_id}`, q.dossier_id && `dossier:${q.dossier_id}`].filter(Boolean),
+    addresses: contacts.map((c) => c.email),
+  };
+}
+
+/** What the Send window opens on: the From list, the company's people, and the conversation about this very file. */
+async function defaults(client, { id, actor = {}, mail = null }) {
+  const { q, contacts, addresses } = await about(client, id);
+  return {
+    contacts,
+    from: await require("../../mail/mail/send-from").choices(client, { mail, actor, sendPoint: "quotation.sent", entityId: q.entity_id || null, prefer: "SALES" }),
+    conversation: mail ? {
+      suggested: q.dossier_id ? await mail((m) => conversations().suggested(m, { actor, file: `dossier:${q.dossier_id}`, addresses })) : null,
+    } : null,
+  };
+}
+
+/** The conversations of a mailbox it can be sent in: the company's latest, or what a search finds. */
+async function conversationsOf(client, { id, q = null, mailbox = null, actor = {}, mail = null }) {
+  const { refs, addresses } = await about(client, id);
+  if (!mail) return [];
+  return mail((m) => conversations().find(m, { actor, q, connectionId: mailbox, refs, addresses }));
+}
+
+/**
+ * Why a quotation may not leave as a plain email from its document's page, or
+ * null. A draft is sent from its own page: that send needs its approval, numbers
+ * it and mints the client's link.
+ */
+async function refusal(client, id) {
+  const q = await repo.get(client, id);
+  if (!q) return new AppError("NOT_FOUND", "Quotation not found", 404);
+  if (q.status === "DRAFT") {
+    return new AppError("QUOTATION_NOT_ISSUED", "This quotation is a draft. Send it from its own page, where it gets its number.", 422, { status: q.status });
+  }
+  return null;
+}
+
 /**
  * Send. `input` is the shared `quotation.send` shape. `origin` is the request's
  * host (the link falls back to it); `env` decides the watermark and whether
- * the mail engine withholds the message.
+ * the mail engine withholds the message. `mail` is the way to the sender's
+ * mailboxes, null when they may not write from one; `slug` goes with it.
  */
-async function send(client, { id, input, actor = {}, origin = null, env = "live" }) {
+async function send(client, { id, input, actor = {}, origin = null, env = "live", mail = null, slug = null }) {
   const before = await repo.get(client, id);
   if (!before) throw new AppError("NOT_FOUND", "Quotation not found", 404);
   if (!["DRAFT", "SENT"].includes(before.status)) {
@@ -141,6 +199,14 @@ async function send(client, { id, input, actor = {}, origin = null, env = "live"
   const language = rules.pickLanguage(before, input.language);
   const firstSend = before.status === "DRAFT";
   if (firstSend) rules.assertApprovedToSend(before);
+  // Asked before the quotation is numbered: a mailbox or a conversation that is
+  // no longer theirs leaves the quotation as it was.
+  let into = null;
+  if (input.conversation_id || input.from_connection_id) {
+    if (!mail) throw new AppError("FORBIDDEN", "You cannot send from this company's mailboxes. Send a new email instead.", 403);
+    into = await mail((m) => conversations().open(m, { actor, conversationId: input.conversation_id || null, connectionId: input.from_connection_id || null }));
+  }
+  const bcc = input.bcc && input.bcc.length ? input.bcc : null;
 
   const { token, row } = await atomically(client, async () => {
     if (!firstSend && before.valid_until && rules.isoDay(before.valid_until) < today()) {
@@ -149,7 +215,8 @@ async function send(client, { id, input, actor = {}, origin = null, env = "live"
     let q = firstSend ? await service().issue(client, { before, entityId: input.entity_id || null, actor }) : before;
     // The subject names the quotation (E2E-25): a draft has no number until
     // this send gives it one, so the number joins the subject here.
-    const subject = subjectWithNumber(input.subject, q.doc_number);
+    // An answer keeps the conversation's: another subject starts a new one.
+    const subject = into && into.thread ? into.subject : subjectWithNumber(input.subject, q.doc_number);
     q = await repo.update(client, id, {
       default_output: output,
       sent_to: input.to,
@@ -172,7 +239,7 @@ async function send(client, { id, input, actor = {}, origin = null, env = "live"
     if (input.follow_up !== false) await followUp(client, minted.row, actor);
     await audit(client, {
       actorUserId: actor.user_id || null, action: firstSend ? events.SENT : events.MAILED, moduleKey: events.MODULE, entityRef: ref(id),
-      after: { to: input.to, cc: input.cc || [], subject, output, language, share_expires_at: minted.row.share_expires_at },
+      after: { to: input.to, cc: input.cc || [], ...(bcc ? { bcc } : {}), ...(into ? { from: into.mailbox } : {}), ...(into && into.thread ? { conversation_id: input.conversation_id } : {}), subject, output, language, share_expires_at: minted.row.share_expires_at },
     });
     return minted;
   });
@@ -199,10 +266,16 @@ async function send(client, { id, input, actor = {}, origin = null, env = "live"
   let info;
   try {
     const body = await coveringMail(client, row, { message: input.message, url, language, attached: Boolean(attachment) });
-    info = await emailSvc.send(client, {
+    const subject = row.sent_subject || input.subject;
+    info = into ? await mail((m) => conversations().send(m, {
+      actor, into, env, slug, sendPoint: "quotation.sent", signed: true,
+      message: { to: input.to, cc: input.cc || [], bcc, subject, html: body.html, text: body.text, files: attachment ? [attachment] : [] },
+      entityRef: row.client_id ? `client:${row.client_id}` : row.lead_id ? `lead:${row.lead_id}` : null,
+    })) : await emailSvc.send(client, {
       to: input.to,
       cc: input.cc && input.cc.length ? input.cc : null,
-      subject: row.sent_subject || input.subject,
+      bcc,
+      subject,
       html: body.html,
       text: body.text,
       attachments: attachment ? [attachment] : null,
@@ -217,9 +290,11 @@ async function send(client, { id, input, actor = {}, origin = null, env = "live"
     });
   } catch (err) {
     await audit(client, { actorUserId: actor.user_id || null, action: events.MAIL_FAILED, moduleKey: events.MODULE, entityRef: ref(id), after: { to: input.to, error: err && err.message } });
+    // A mailbox says why in words of its own ("has reached its daily send limit").
+    const plain = into && err instanceof AppError && err.status < 500 ? err.message : null;
     throw new AppError(
       "QUOTATION_MAIL_FAILED",
-      "The quotation is sent and its link is open, but the email could not be delivered. Send it again.",
+      plain || "The quotation is sent and its link is open, but the email could not be delivered. Send it again.",
       502,
       { quotation_id: id, status: "SENT", reason: err && err.message ? String(err.message).slice(0, 300) : null },
     );
@@ -235,6 +310,8 @@ async function send(client, { id, input, actor = {}, origin = null, env = "live"
       delivered: !suppressed, suppressed,
       reason: suppressed ? (isTest ? "TEST does not send emails or client links." : info.reason || null) : null,
       attached: Boolean(attachment), to: input.to, cc: input.cc || [],
+      from: into ? into.mailbox || null : null,
+      conversation: into && into.thread ? { subject: into.subject } : null,
     },
   };
 }
@@ -328,4 +405,4 @@ async function expireOverdue(client, { limit = 500 } = {}) {
   return { expired };
 }
 
-module.exports = { subjectWithNumber, send, share, revokeShare, revise, expireOverdue, tokenHash, mintToken, linkUrl, linkBase, followUp, REVISABLE };
+module.exports = { subjectWithNumber, refusal, defaults, conversations: conversationsOf, send, share, revokeShare, revise, expireOverdue, tokenHash, mintToken, linkUrl, linkBase, followUp, REVISABLE };

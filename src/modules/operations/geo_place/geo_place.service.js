@@ -214,7 +214,8 @@ async function insertDistinct(client, place, { suffixes }) {
  *
  * CACHE FIRST, ALWAYS. The local catalogue answers every keystroke. The provider
  * is consulted only when the caller asks (`provider: true` — the picker's
- * "search worldwide" action) AND the catalogue has no exact answer, which is the
+ * "search worldwide" action, or the picker itself once typing rests with nothing
+ * in the catalogue, FIL-05) AND the catalogue has no exact answer, which is the
  * rule that keeps a global search from spending a request on "douala".
  *
  * Returns the provider's typed status alongside the results, never a bare empty

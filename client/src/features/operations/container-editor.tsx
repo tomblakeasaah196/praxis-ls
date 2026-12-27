@@ -35,7 +35,7 @@ import { Field, Select } from "@/components/ui/modal";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
-import { groupTypes, teuOf, typeLabel } from "@/lib/container-types";
+import { groupTypes, searchWords, teuOf, typeLabel } from "@/lib/container-types";
 import { focusFirstInvalid } from "@/lib/focus-first-invalid";
 import { num } from "@/lib/format";
 import { localName, tr, tv } from "@/lib/i18n";
@@ -214,7 +214,7 @@ function EditorWindow({
                       {groupTypes(offered(r)).map(([family, list]) => (
                         <optgroup key={family} label={family}>
                           {list.map((t) => (
-                            <option key={t.ref_id} value={t.ref_id}>
+                            <option key={t.ref_id} value={t.ref_id} data-keywords={searchWords(t)}>
                               {typeLabel(t)}
                             </option>
                           ))}

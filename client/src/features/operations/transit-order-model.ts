@@ -12,8 +12,8 @@
  */
 import type * as api from "@/lib/operations-api";
 
-/** The form's answer when the regime is not one of the five the order prints. */
-export const OTHER_REGIME = "OTHER";
+/** The form's answer when the regime is not in the company's list; never a code of it. */
+export const OTHER_REGIME = "(other)";
 
 /** What the Customs Regime field shows: a regime, "another one", or not answered yet. */
 export const regimeChoice = (o: { customs_regime?: string | null; customs_regime_other?: string | null } | null) =>

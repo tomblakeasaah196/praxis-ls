@@ -53,6 +53,18 @@ export const boxName = (l: {
   container_type_code?: string | null;
 }) => localName(l.container_type_en, l.container_type_fr) || l.container_type_code || "";
 
+/** What people call a refrigerated box in either language. Never shown: only
+ *  searched, so it is not translated. */
+const REEFER_WORDS = "reefer frigo frigorifique réfrigéré refrigerated"; // @french:keep search words in both languages
+
+/** The other words a type is found by in a list's search (FIL-08): the
+ *  dictionary row's own aliases, and the reefer words for the reefer family. */
+export const searchWords = (t: Pick<DictRef, "code" | "extra">) =>
+  [
+    ...(t.extra?.aliases ?? []),
+    t.extra?.family === "REEFER" || t.code === "REEFER" ? REEFER_WORDS : "",
+  ].join(" ").trim();
+
 /** TEU for one type, 0 when the registry row never got one. Callers total on
  *  this, which is exactly why the API refuses to create a type without it. */
 export const teuOf = (t?: DictRef | null) => Number(t?.extra?.teu) || 0;

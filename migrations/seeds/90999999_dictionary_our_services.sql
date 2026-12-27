@@ -1,0 +1,37 @@
+-- ============================================================================
+-- SEED (per tenant schema): 90999999 customs clearance, inland freight and cargo
+-- pick-up start as our own services (COST-1, COST-2, COST-3), and the family
+-- Origin Charges prints first (COST-8). Owner decision, 27/12/2026.
+--
+-- The work is done by dictionary_our_services() (migration 15935), which says
+-- what it adds and what it leaves alone.
+--
+-- EVERY COMPANY. A seed runs once on a new company, after its dictionary is
+-- seeded, and once on each company already at work. There it touches only the
+-- lines still exactly as they were seeded, and the seeded line keeps its rules,
+-- so nothing already written changes.
+--
+-- On a new company 90999996 has already made Inland Freight our own service, with
+-- its own cost, and retired the line paid on behalf: the function leaves it so.
+-- What a shipping line forces on the client there is Transportation (Client
+-- Account), which 9082 describes for exactly that.
+--
+-- IDEMPOTENT: the function finds its own lines and adds nothing twice.
+-- ============================================================================
+
+SELECT * FROM dictionary_our_services();
+
+-- ============================================================================
+-- VERIFY: our service, our own cost and the line at cost, and the family first
+--   SELECT code, label_en, direction, is_active FROM dictionary_item
+--    WHERE label_en ~ '^(Customs Clearance|Cargo Pick-Up|Inland Freight)' ORDER BY label_en;
+--   SELECT code, sort_order FROM dictionary_ref WHERE kind = 'CLIENT_HEADING' ORDER BY sort_order;
+--
+-- DOWN (while no document names the new lines; retire them otherwise)
+--   -- DELETE FROM dictionary_item WHERE direction IN ('REVENUE', 'EXPENSE') AND label_en IN
+--   --   ('Customs Clearance', 'Customs Clearance (Own Cost)', 'Cargo Pick-Up', 'Cargo Pick-Up (Own Cost)',
+--   --    'Inland Freight', 'Inland Freight (Own Cost)');
+--   -- UPDATE dictionary_item SET label_en = replace(label_en, ' (Client Account)', ''),
+--   --        label_fr = replace(label_fr, ' (pour compte client)', '')
+--   --  WHERE label_en IN ('Customs Clearance (Client Account)', 'Cargo Pick-Up (Client Account)', 'Inland Freight (Client Account)');
+-- ============================================================================

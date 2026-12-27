@@ -13,6 +13,7 @@ const body = require("./body.service");
 const syncNow = require("./sync-now");
 const imageTrust = require("./image-trust.service");
 const remoteImages = require("./remote-image.service");
+const recordConversations = require("./record-conversations");
 const { cpanelPreset, zohoPreset } = require("./autodiscover");
 const msOAuth = require("./providers/microsoftOAuth");
 const googleOAuth = require("./providers/googleOAuth");
@@ -275,6 +276,13 @@ module.exports = {
   // Requeues the row that failed, payload and all — see outbox.service.retry.
   retrySend: asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => outbox.retry(c, actor(req), req.params.id)) })),
   outbox: asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => outbox.listQueued(c, actor(req), req.query)) })),
+
+  /** What "Attach to an Existing Conversation" lists: the mailbox in From, the record's own first (MAIL-1). */
+  conversations: asyncHandler(async (req, res) => res.json({
+    data: await req.identityDb((c) => recordConversations.find(c, {
+      actor: actor(req), q: req.query.q || null, connectionId: req.query.mailbox || null, refs: recordConversations.refsOf(req.query.ref),
+    })),
+  })),
 
   // ── PR-1B: drafts ──
   // Scoped to the AUTHOR, never to the mailbox. Access to a shared mailbox is

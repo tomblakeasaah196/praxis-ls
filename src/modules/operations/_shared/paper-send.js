@@ -38,13 +38,21 @@
  * who must be on file, because the certificate prints where the address came
  * from. A chain somebody else is already part of is left alone.
  *
- * ── IN A CONVERSATION ───────────────────────────────────────────────────────
+ * ── FROM WHICH ADDRESS, IN WHICH CONVERSATION ──────────────────────────────
  *
- * The email may join a conversation already open with the client (TRO-07): then
- * it leaves from that conversation's mailbox, as a reply, under its subject.
+ * The sender chooses the mailbox it leaves from (MAIL-1); with none chosen it
+ * leaves from the company's outgoing address, as it does for a sender who has
+ * no mailbox. It may join a conversation of that mailbox already open with the
+ * client (TRO-07): then it is a reply, under that conversation's subject.
  * Everything else is the same: the same words, the same PDF, the same button.
  * `mail` is the way to the mailbox, given only to a sender who may use it
  * (paper-request.js); see mail/record-conversations.js.
+ *
+ * ── FROM ITS DOCUMENT'S PAGE ─────────────────────────────────────────────
+ *
+ * The page that shows the PDF can email it too, as an ordinary message. It asks
+ * `refusal` first: a cancelled paper is refused in the words used here, and a
+ * draft is sent from its own page only, where sending gives it its number.
  *
  * ── ONE COPY ────────────────────────────────────────────────────────────────
  *
@@ -68,6 +76,7 @@ const template = () => require("../../documents/template/template.service");
 const signing = () => require("../../vault/signature_request/signature_request.service");
 const candidates = () => require("../../vault/signature_request/signature_request.candidates");
 const conversations = () => require("../../mail/mail/record-conversations");
+const sendFrom = () => require("../../mail/mail/send-from");
 
 const upper = (language) => (String(language || "").toLowerCase().startsWith("fr") ? "FR" : "EN");
 const same = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
@@ -91,16 +100,31 @@ async function externalSigningOn(client) {
  *   issue      (client, { id, actor }) numbers an approved draft, or refuses
  *   read       (client, id) => the paper as its page reads it
  *   data       (client, id) => `{ data }`, what its document prints
+ *   draft      what somebody is told who emails a draft from its document's page:
+ *              a whole sentence, so that it has a whole one in French
  *   signature  paperSignature(), for a paper we sign before it leaves
- *   unsigned   what the sender is told when we have not: a whole sentence, so
- *              that it has a whole one in French
+ *   unsigned   what the sender is told when we have not: a whole sentence too
  */
-function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberOf, lock, update, issue, read, data, signature = null, unsigned = null }) {
+function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberOf, lock, update, issue, read, data, draft, signature = null, unsigned = null }) {
   const ref = (id) => `${prefix}:${id}`;
   const noun = name.charAt(0).toUpperCase() + name.slice(1);
   const notFound = () => new AppError("NOT_FOUND", `${noun} not found`, 404);
   const record = (client, { id, actor, action, after }) =>
     audit(client, { actorUserId: actor.user_id || null, action, moduleKey: events.MODULE, entityRef: ref(id), after });
+
+  const cancelled = (row) => new AppError("BAD_STATE", `A cancelled ${name} cannot be sent to the client.`, 422, { status: row.status });
+  /** An issued paper our own signature is still missing from. */
+  const unsignedByUs = async (client, row, id) =>
+    (signature && row.status === "ISSUED" && (await signature.awaited(client, id)) ? new AppError("PAPER_NOT_SIGNED_BY_US", unsigned, 422, { status: row.status }) : null);
+
+  /** Why this paper may not leave as a plain email, outside `send`, or null. */
+  async function refusal(client, id) {
+    const row = await read(client, id);
+    if (!row) return notFound();
+    if (!sendable.has(row.status)) return cancelled(row);
+    if (row.status === "DRAFT") return new AppError("PAPER_NOT_ISSUED", draft, 422, { status: row.status });
+    return unsignedByUs(client, row, id);
+  }
 
   /** The client on the file and the people we hold there, the main contact first. */
   const people = (client, id) => candidates().counterpartyFor(client, { docType, entityRef: ref(id) });
@@ -111,13 +135,13 @@ function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberO
     addresses: ((who && who.signatories) || []).map((c) => c.email),
   });
 
-  /** The conversations this paper can be sent in: the client's latest, or what a search finds. */
-  async function conversationsOf(client, { id, q = null, actor = {}, mail = null }) {
+  /** The conversations of a mailbox this paper can be sent in: the client's latest, or what a search finds. */
+  async function conversationsOf(client, { id, q = null, mailbox = null, actor = {}, mail = null }) {
     const row = await read(client, id);
     if (!row) throw notFound();
     if (!mail) return [];
     const whose = about(row, await people(client, id));
-    return mail((m) => conversations().find(m, { actor, q, ...whose }));
+    return mail((m) => conversations().find(m, { actor, q, connectionId: mailbox, ...whose }));
   }
 
   /**
@@ -160,6 +184,7 @@ function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberO
       // Null where a signature is never asked for by email (a delivery note is
       // signed at the gate), so no screen offers it.
       sign_online: words.awaitsSignature(docType, row.status) ? { available: offer.available, reason: offer.reason } : null,
+      from: await sendFrom().choices(client, { mail, actor, sendPoint, entityId: row.entity_id || null }),
       // Null for a sender with no mailbox here: the window offers no conversation.
       conversation: mail ? {
         suggested: await mail((m) => conversations().suggested(m, {
@@ -213,21 +238,20 @@ function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberO
     // Asked before anything is made or replaced: a conversation that is no
     // longer theirs costs the client no signing link.
     let into = null;
-    if (input.conversation_id) {
+    if (input.conversation_id || input.from_connection_id) {
       if (!mail) throw new AppError("FORBIDDEN", "You cannot send from this company's mailboxes. Send a new email instead.", 403);
-      into = await mail((m) => conversations().open(m, { actor, conversationId: input.conversation_id }));
+      into = await mail((m) => conversations().open(m, { actor, conversationId: input.conversation_id || null, connectionId: input.from_connection_id || null }));
     }
     const { row, sign } = await atomically(client, async () => {
       let held = await lock(client, id);
       if (!held) throw notFound();
-      if (!sendable.has(held.status)) throw new AppError("BAD_STATE", `A cancelled ${name} cannot be sent to the client.`, 422, { status: held.status });
+      if (!sendable.has(held.status)) throw cancelled(held);
       if (held.status === "DRAFT") {
         await issue(client, { id, actor });
         held = await lock(client, id);
       }
-      if (signature && held.status === "ISSUED" && (await signature.awaited(client, id))) {
-        throw new AppError("PAPER_NOT_SIGNED_BY_US", unsigned, 422);
-      }
+      const missing = await unsignedByUs(client, held, id);
+      if (missing) throw missing;
       if (!language) language = await template().documentLanguage(client, docType, await data(client, id), null);
       return {
         row: held,
@@ -253,19 +277,20 @@ function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberO
     }
 
     const { data: printed } = await data(client, id);
-    const subject = into ? into.subject : words.numbered(input.subject, numberOf(row), docType);
+    const subject = into && into.thread ? into.subject : words.numbered(input.subject, numberOf(row), docType);
     const cc = input.cc && input.cc.length ? input.cc : null;
+    const bcc = input.bcc && input.bcc.length ? input.bcc : null;
     let info;
     try {
       const company = await require("../../commercial/quotation/quotation.mail").companyName(client, row.entity_id);
       const body = await words.dressed(client, words.covering({ docType, data: printed, language, message: input.message, sign }), { company });
       const who = into ? await people(client, id) : null;
       info = into ? await mail((m) => conversations().send(m, {
-        actor, into, env, slug, sendPoint,
-        message: { to: input.to, cc, html: body.html, text: body.text, files: [attachment] },
+        actor, into, env, slug, sendPoint, signed: !into.thread,
+        message: { to: input.to, cc, bcc, subject, html: body.html, text: body.text, files: [attachment] },
         entityRef: who && who.party_id ? `client:${who.party_id}` : null,
       })) : await require("../../../services/email.service").send(client, {
-        to: input.to, cc, subject, html: body.html, text: body.text, attachments: [attachment],
+        to: input.to, cc, bcc, subject, html: body.html, text: body.text, attachments: [attachment],
         purpose: "DOCUMENTS", moduleKey: events.MODULE, entityRef: ref(id),
         // A tenant who routes its operations papers from their own address is
         // obeyed, per corporate entity where one is bound.
@@ -287,7 +312,7 @@ function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberO
         eventTypeKey: events.SENT, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null,
         payload: { language, signature_request_id: sign ? sign.requestId : null },
       });
-      await record(client, { id, actor, action: events.SENT, after: { to: input.to, cc: cc || [], subject, language, sign_online: Boolean(sign), ...(into ? { conversation_id: input.conversation_id } : {}) } });
+      await record(client, { id, actor, action: events.SENT, after: { to: input.to, cc: cc || [], ...(bcc ? { bcc } : {}), subject, language, sign_online: Boolean(sign), ...(into ? { from: into.mailbox } : {}), ...(into && into.thread ? { conversation_id: input.conversation_id } : {}) } });
     });
 
     // TEST sends no email and hands out no client link: said in plain words,
@@ -299,12 +324,13 @@ function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberO
         delivered: !withheld, suppressed: withheld,
         reason: withheld ? "TEST does not send emails or client links." : null,
         to: input.to, cc: cc || [], signing: Boolean(sign), sign_before: sign ? sign.until : null,
-        conversation: into ? { subject, mailbox: into.mailbox || null } : null,
+        from: into ? into.mailbox || null : null,
+        conversation: into && into.thread ? { subject, mailbox: into.mailbox || null } : null,
       },
     };
   }
 
-  return { defaults, conversations: conversationsOf, send };
+  return { defaults, conversations: conversationsOf, refusal, send };
 }
 
 module.exports = { paperSend };

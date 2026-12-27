@@ -4,7 +4,7 @@
  *
  * The wrapper answers "from where": it fetches the mailboxes the caller can
  * work (their own and the shared ones they were given), refuses to compose with
- * none it can send from, hides the chooser when there is only one mailbox, and
+ * none it can send from, names the only mailbox when there is one, and
  * preselects the default when there are several. The
  * Master Composer it hands the decision to is stubbed here — its own suite
  * lives in composer.test.tsx, and TipTap does not mount in jsdom anyway.
@@ -32,6 +32,8 @@ vi.mock("@/features/comms/inbox/composer/index", () => ({
     onSent?: () => void;
     onDiscarded?: () => void;
     onClose?: () => void;
+    threadId?: string | null;
+    attach?: { on: boolean; conversation: { conversation_id: string } | null };
   }) => (
     <div
       data-testid="composer"
@@ -39,6 +41,8 @@ vi.mock("@/features/comms/inbox/composer/index", () => ({
       data-kind={props.kind ?? ""}
       data-to={(props.initialTo ?? []).join(",")}
       data-entity={props.entityRef ?? ""}
+      data-thread={props.threadId ?? ""}
+      data-attach={props.attach?.on ? props.attach.conversation?.conversation_id ?? "none" : "off"}
     >
       <button type="button" onClick={() => props.onSent?.()}>probe send</button>
       <button type="button" onClick={() => { props.onDiscarded?.(); props.onClose?.(); }}>probe discard</button>
@@ -80,7 +84,9 @@ describe("NewMessageDialog", () => {
     const composer = await screen.findByTestId("composer");
     expect(composer).toHaveAttribute("data-connection-id", "c1");
     expect(composer).toHaveAttribute("data-kind", "NEW");
-    expect(screen.queryByLabelText("From Mailbox")).not.toBeInTheDocument();
+    // Named, and nothing to choose.
+    expect(screen.getByLabelText("From")).toHaveValue("ops@company.cm");
+    expect(screen.getByLabelText("From")).toHaveAttribute("readonly");
   });
 
   it("WITH TWO CONNECTIONS it shows the chooser and picks the default first", async () => {
@@ -92,10 +98,10 @@ describe("NewMessageDialog", () => {
         ],
       },
     });
-    const chooser = await screen.findByLabelText("From Mailbox");
+    const chooser = await screen.findByLabelText("From");
     expect(optionsOf(chooser)).toEqual([
       "ops@company.cm",
-      "ada@company.cm (default)",
+      "ada@company.cm",
     ]);
     expect(chooser).toHaveAttribute("value", "c2");
     // …and the composer opens on that default, not on an undecided state.
@@ -120,7 +126,7 @@ describe("NewMessageDialog", () => {
     );
     const composer = await screen.findByTestId("composer");
     expect(composer).toHaveAttribute("data-connection-id", "c1");
-    expect((await screen.findByLabelText("From Mailbox") as HTMLButtonElement).value).toBe("c1");
+    expect((await screen.findByLabelText("From") as HTMLButtonElement).value).toBe("c1");
   });
 
   it("a preference that is not connected falls back rather than seeding a dead mailbox", async () => {
@@ -180,8 +186,8 @@ describe("NewMessageDialog", () => {
       },
     );
     expect(await screen.findByTestId("composer")).toHaveAttribute("data-connection-id", "c2");
-    expect(screen.getByLabelText("From Mailbox")).toHaveTextContent("hr@company.cm");
-    await choose(screen.getByLabelText("From Mailbox"), /ada@company\.cm/);
+    expect(screen.getByLabelText("From")).toHaveTextContent("hr@company.cm");
+    await choose(screen.getByLabelText("From"), /ada@company\.cm/);
     expect(screen.getByTestId("composer")).toHaveAttribute("data-connection-id", "c1");
   });
 
@@ -195,7 +201,7 @@ describe("NewMessageDialog", () => {
         ],
       },
     });
-    const picker = await screen.findByLabelText("From Mailbox");
+    const picker = await screen.findByLabelText("From");
     const options = optionsOf(picker);
     expect(options.some((t) => t.startsWith("billing@company.cm"))).toBe(true);
     expect(options.some((t) => t.startsWith("board@company.cm"))).toBe(false);
@@ -243,5 +249,44 @@ describe("NewMessageDialog", () => {
     expect(onSent).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "probe send" }));
     expect(onSent).toHaveBeenCalledTimes(1);
+  });
+
+  /** Owner and CEO, 26/12/2026: From, then "Attach to an Existing Conversation" (MAIL-1). */
+  describe("attached to an existing conversation", () => {
+    const TWO = [conn("c1", "ops@company.cm", { is_default: true }), conn("c2", "sales@company.cm", { kind: "SHARED", access_role: "AGENT" })];
+    const talk = {
+      conversation_id: "t1", subject: "Rates for three pumps", reply_subject: "Re: Rates for three pumps", connection_id: "c1", mailbox: "ops@company.cm",
+      with: "Ama", participants: ["ama@client.test"], to: ["ama@client.test"], cc: [], preview: null, last_message_at: "2026-12-20T09:00:00Z",
+    };
+
+    it("finds it in the mailbox of From, this record's first, and another From takes it off", async () => {
+      const asked: string[] = [];
+      renderScreen(<NewMessageDialog open onClose={() => {}} entityRef="lead:l1" conversationRefs={["client:k1"]} />, {
+        routes: { [MINE]: TWO, "/mail/conversations": (path: string) => { asked.push(path); return [talk]; } },
+      });
+      const composer = await screen.findByTestId("composer");
+      expect(composer).toHaveAttribute("data-attach", "off");
+      await userEvent.click(screen.getByRole("checkbox", { name: "Attach to an Existing Conversation" }));
+      expect(composer).toHaveAttribute("data-attach", "none");
+      await userEvent.click(screen.getByLabelText(/^Conversation/));
+      await userEvent.click(await screen.findByText("Rates for three pumps"));
+      expect(composer).toHaveAttribute("data-attach", "t1");
+      expect(asked[0]).toContain("ref=lead%3Al1%2Cclient%3Ak1&mailbox=c1");
+
+      await choose(screen.getByLabelText("From"), /sales@company\.cm/);
+      expect(screen.getByTestId("composer")).toHaveAttribute("data-attach", "none");
+      expect(screen.getByText(/is in ops@company\.cm, so it was taken off/)).toBeInTheDocument();
+    });
+
+    it("a draft kept in one opens on it; a kept reply is not asked", async () => {
+      const kept = { email_draft_id: "d1", email_connection_id: "c1", email_thread_id: "t1", to_address: ["ama@client.test"], cc_address: [], bcc_address: [], subject: "Re: Rates for three pumps" };
+      const first = renderScreen(<NewMessageDialog open onClose={() => {}} draft={{ ...kept, kind: "NEW" } as never} />, { routes: { [MINE]: TWO } });
+      expect(await screen.findByTestId("composer")).toHaveAttribute("data-attach", "t1");
+      expect(screen.getByRole("checkbox", { name: "Attach to an Existing Conversation" })).toBeChecked();
+      first.unmount();
+      renderScreen(<NewMessageDialog open onClose={() => {}} draft={{ ...kept, kind: "REPLY" } as never} />, { routes: { [MINE]: TWO } });
+      expect(await screen.findByTestId("composer")).toHaveAttribute("data-thread", "t1");
+      expect(screen.queryByRole("checkbox", { name: "Attach to an Existing Conversation" })).not.toBeInTheDocument();
+    });
   });
 });

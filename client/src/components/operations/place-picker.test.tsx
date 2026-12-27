@@ -28,6 +28,7 @@ import {
 vi.mock("@/lib/api-client", async () => apiClientMock());
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
+import * as api from "@/lib/operations-api";
 import { PlacePicker } from "./place-picker";
 import { forgetStarterPlaces } from "@/lib/operations-api";
 import type {
@@ -155,21 +156,29 @@ describe("it will not accept free text", () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 
-  it("typing never asks the provider — only the button does", async () => {
+  it("asks worldwide by itself once the typing rests and the catalogue has nothing", async () => {
     const user = userEvent.setup();
-    const calls: string[] = [];
+    const asked = vi.spyOn(api, "searchGeoPlaces");
     withCatalogue([]);
-    const { container } = renderPicker();
-    void container;
+    renderPicker();
     const input = await open(user);
-    await user.type(input, "zone industrielle bassa");
-    await waitFor(() =>
-      expect(
-        screen.getByRole("button", { name: /search worldwide/i }),
-      ).toBeInTheDocument(),
-    );
-    // No provider request was needed to reach that state: the button IS the ask.
-    expect(calls).toEqual([]);
+    await user.type(input, "Porto Novo");
+    await waitFor(() => expect(asked.mock.calls.filter(([p]) => p.provider)).toHaveLength(1), { timeout: 3000 });
+    // Once, for the whole name: not once a letter, and no country typed.
+    expect(asked.mock.calls.filter(([p]) => p.provider)[0][0]).toMatchObject({ q: "Porto Novo", country: undefined });
+    asked.mockRestore();
+  });
+
+  it("does not ask worldwide by itself when the catalogue has something", async () => {
+    const user = userEvent.setup();
+    const asked = vi.spyOn(api, "searchGeoPlaces");
+    withCatalogue([DOUALA]);
+    renderPicker();
+    await user.type(await open(user), "doua");
+    await screen.findByRole("button", { name: /search worldwide/i });
+    await new Promise((r) => setTimeout(r, 1200));
+    expect(asked.mock.calls.filter(([p]) => p.provider)).toEqual([]);
+    asked.mockRestore();
   });
 });
 

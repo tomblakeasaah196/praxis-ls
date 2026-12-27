@@ -18,7 +18,7 @@ Voici les rôles avec lesquels une nouvelle entreprise commence. Votre entrepris
 | Rôle | Ce qu'il peut faire d'un ordre de transit |
 |---|---|
 | Operations | Le rédiger, le modifier, l'envoyer pour approbation, l'envoyer au client, enregistrer la copie signée et la déclaration |
-| CEO | Tout. L'approuve et le signe, et l'annule |
+| CEO | Tout. L'approuve et le signe, l'annule, et rouvre un ordre signé pour le corriger |
 | Management, Finance, Fleet, Warehouse | Le lire |
 
 La personne qui approuve se choisit dans [Control · Approval Chains](/control/approval-chains). Un bouton que vous ne pouvez pas utiliser n'est pas
@@ -184,7 +184,7 @@ le renvoyer : le motif que vous écrivez est affiché sur l'ordre.
 ## La signature du client {#ops-transit-client screen=/operations/transit-orders}
 
 Le client signe en ligne, depuis l'e-mail que vous envoyez, ou à la main sur l'ordre imprimé. Les deux ont la même valeur :
-l'ordre devient **Signed** (« Signé ») et reste verrouillé.
+l'ordre devient **Signed** (« Signé ») et reste verrouillé. Il peut encore être corrigé, dans une [nouvelle version](#ops-transit-correct).
 
 ### Envoyer un ordre au client {#ops-transit-send needs="MOD-30 create"}
 
@@ -266,14 +266,21 @@ Un ordre approuvé est verrouillé, pour que personne ne change ce qui a été s
 L'ordre garde son numéro. La signature de votre entreprise est retirée, et tout lien reçu par le client cesse de fonctionner :
 l'ordre corrigé est approuvé, signé et envoyé de nouveau.
 
-> **Important:** Une fois que le client a signé, l'ordre ne peut plus être modifié. Il ne porte plus de cadenas.
+Une fois que le client a signé, le même cadenas rouvre l'ordre dans une nouvelle version. Seul quelqu'un qui peut
+approuver les ordres le voit. Les étapes sont les mêmes :
+
+- Quand vous enregistrez votre correction, l'ordre redevient un brouillon, **Version 2**, avec le même numéro. Il est approuvé, envoyé et signé à nouveau par les deux parties.
+- La version signée est conservée. **Details** (« Détails »), **Earlier Versions** (« Versions précédentes ») montre qui l'a remplacée, quand et pourquoi, et **View Signed File** (« Voir le fichier signé ») l'ouvre.
+
+Une fois la déclaration enregistrée, l'ordre ne peut plus être corrigé.
 
 #### Messages You May See
 
 | Message | Ce que cela signifie | Que faire |
 |---|---|---|
 | This transit order is approved, so it is locked. Unlock it first, and say why. « Cet ordre de transit est approuvé, donc verrouillé. Déverrouillez-le d'abord, en disant pourquoi. » | Quelqu'un l'a approuvé pendant que votre formulaire était ouvert | Appuyez sur **Request Unlock** |
-| The client has signed this transit order, so it can no longer be changed. « Le client a signé cet ordre de transit : il ne peut plus être modifié. » | Il est signé et définitif | S'il est faux, [annulez-le](#ops-transit-cancel), puis rédigez-en un nouveau pour le dossier |
+| The client has signed this transit order, so it is locked. Unlock it to correct it as a new version. « Le client a signé cet ordre de transit : il est verrouillé. Déverrouillez-le pour le corriger dans une nouvelle version. » | Le client a signé pendant que votre formulaire était ouvert | Appuyez sur **Request Unlock**, ou demandez à quelqu'un qui approuve les ordres |
+| Its declaration is lodged with customs, so this transit order can no longer be corrected. « Sa déclaration est déposée en douane : cet ordre de transit ne peut plus être corrigé. » | La douane l'a déjà | Gardez l'ordre tel qu'il est |
 
 ## La déclaration, et l'annulation {#ops-transit-end screen=/operations/transit-orders}
 

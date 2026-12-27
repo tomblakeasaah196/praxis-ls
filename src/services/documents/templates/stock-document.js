@@ -28,7 +28,7 @@ const received = (d, cfg) => s.table([
 
 const goodsReceived = p.paper(L("Bon de réception", "Goods Received Note"), (d, cfg) => [
   s.facts([
-    [L("Fournisseur", "Supplier"), said(d.supplier), { span: 2, sub: (d.supplier_lines || []).filter(has).join(" · ") }],
+    [L("Fournisseur", "Supplier"), said(d.supplier), { span: 2, sub: s.underName(d.supplier_lines) }],
     [L("Date", "Date"), k.dateFmt(d.date)],
     [L("Bon de commande", "Purchase Order"), d.po_ref, { mono: true }],
     [L("Facture fournisseur", "Supplier Invoice"), d.supplier_invoice_ref, { mono: true, span: 2 }],

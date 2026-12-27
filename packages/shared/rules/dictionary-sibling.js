@@ -110,13 +110,18 @@ function orderSiblings(siblings) {
  * The sibling a context presets. `context` is "billed" (the document bills a
  * client — a costing on a client's file, a quotation, an invoice) or
  * "own" (a purchase on our own account — PO, supplier invoice, office
- * expense). Falls back through the modes a group may hold: a billed context
- * with no débours row takes our own service; an own context with no own-cost
- * row takes the deposit. Null when nothing fits or there is no context.
+ * expense).
+ *
+ * A billed context takes our own service when the charge has one: a cost is a
+ * disbursement only with a receipt in the client's name, and that is known
+ * when the receipt is there, not when the charge is chosen (COST-1 to COST-3,
+ * 27/12/2026). A charge we never sell takes the débours row. An own context
+ * with no own-cost row takes the deposit. Null when nothing fits or there is
+ * no context.
  */
 function presetFor(context, siblings) {
   const byMode = new Map((siblings || []).map((s) => [modeOf(s.direction), s]));
-  const order = context === "billed" ? ["billed", "service"] : context === "own" ? ["own", "deposit"] : [];
+  const order = context === "billed" ? ["service", "billed"] : context === "own" ? ["own", "deposit"] : [];
   for (const m of order) if (byMode.has(m)) return byMode.get(m);
   return null;
 }
@@ -125,8 +130,8 @@ function presetFor(context, siblings) {
  * The guard (F2): a sibling that contradicts its context, flagged before a
  * save with one sentence and the sibling a one-tap switch moves to.
  *
- *   own-cost row on a client-billed document → switch to the débours row, or
- *                                              to our own service without one
+ *   own-cost row on a client-billed document → switch to our own service, or
+ *                                              to the débours row without one
  *   débours row on an internal cost          → switch to the own-cost row
  *   a row the company has retired            → switch to what it offers today
  *

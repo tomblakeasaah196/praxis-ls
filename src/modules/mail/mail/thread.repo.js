@@ -1623,6 +1623,17 @@ const newestToAnswer = (client, threadId) =>
     [threadId],
   ).then((r) => r.rows[0] || null);
 
+/** The message each of these conversations would be answered on: who wrote it, and to whom. */
+const lastToAnswer = (client, threadIds) =>
+  (threadIds.length ? client.query(
+    `SELECT DISTINCT ON (m.email_thread_id) m.email_thread_id, m.direction, m.from_address::text AS from_address,
+            m.to_address::text[] AS to_address, m.cc_address::text[] AS cc_address
+       FROM email_message m
+      WHERE m.email_thread_id = ANY($1::uuid[]) AND ${READABLE}
+      ORDER BY m.email_thread_id, COALESCE(m.external_message_id LIKE 'sandbox-sink:%', false), m.received_at DESC`,
+    [threadIds],
+  ).then((r) => r.rows) : Promise.resolve([]));
+
 /** Message → its thread → the same predicate. */
 const messageIfVisible = (client, userId, messageId) =>
   client.query(
@@ -1757,6 +1768,6 @@ module.exports = {
   conversationCandidates, replyParent, resortSnapshot, applyResort, countConversations,
   streamRules, knownParty, timelineByEntity, linkedThreads, linkedThread, linkedAttachment, firstWrittenTo,
   unknownSenderBatch, setRecoveredSender, partyNameOf,
-  headIfVisible, newestToAnswer, messageIfVisible, attachmentIfVisible, filterVisibleThreadIds,
+  headIfVisible, newestToAnswer, lastToAnswer, UNKNOWN_SENDER, messageIfVisible, attachmentIfVisible, filterVisibleThreadIds,
   archivedMessageIds, deleteThreadMessages, messagesInFolder,
 };

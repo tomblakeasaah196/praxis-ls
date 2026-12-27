@@ -50,9 +50,13 @@ jest.mock("../../src/modules/vault/signature_request/signature_request.service",
 jest.mock("../../src/modules/mail/mail/record-conversations", () => ({
   find: jest.fn(async () => []),
   suggested: jest.fn(async () => null),
-  open: jest.fn(async () => ({ thread: {}, parent: {}, subject: "Re: Arrival of the pumps", mailbox: "info@company.test" })),
+  open: jest.fn(async (_m, { conversationId }) => (conversationId
+    ? { thread: {}, parent: {}, subject: "Re: Arrival of the pumps", mailbox: "info@company.test" }
+    : { thread: null, parent: null, subject: null, mailbox: "info@company.test" })),
   send: jest.fn(async () => { mockCalls.push("reply"); return { suppressed: false }; }),
 }));
+
+jest.mock("../../src/modules/mail/mail/send-from", () => ({ choices: jest.fn(async () => ({ mailboxes: [], company: "ops@company.test", selected: null })) }));
 
 const { paperSend } = require("../../src/modules/operations/_shared/paper-send");
 const { emitEvent } = require("../../src/shared/events/emit");
@@ -242,6 +246,17 @@ describe("in a conversation already open with the client", () => {
     expect(said.message.text).toContain("TRO-1");
     expect(updates[0]).toMatchObject({ sent_to: "ama@client.test", sent_subject: "Re: Arrival of the pumps" });
     expect(out.mail).toMatchObject({ delivered: true, conversation: { subject: "Re: Arrival of the pumps", mailbox: "info@company.test" } });
+  });
+
+  /** MAIL-1: "below From mailbox we would put a checkbox ... if the person doesn't check that box, then the person can send a new mail". */
+  test("a mailbox chosen with no conversation: a new email from it, numbered in its subject, signed, with its hidden copies", async () => {
+    const box2 = "00000000-0000-4000-8000-0000000000a2";
+    const out = await send({ conversation_id: null, from_connection_id: box2, bcc: ["file@company.test"] });
+    expect(conversations.open).toHaveBeenCalledWith(box, { actor: ACTOR, conversationId: null, connectionId: box2 });
+    expect(email.send).not.toHaveBeenCalled();
+    expect(conversations.send.mock.calls[0][1]).toMatchObject({ signed: true, message: { subject: "Transit order TRO-1, file F-1: signature required", bcc: ["file@company.test"] } });
+    expect(updates[0].sent_subject).toBe("Transit order TRO-1, file F-1: signature required");
+    expect(out.mail).toMatchObject({ delivered: true, from: "info@company.test", conversation: null });
   });
 
   test("one that is no longer theirs is refused before anything is numbered or any link replaced", async () => {

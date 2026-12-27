@@ -52,6 +52,8 @@ router.post("/:id/withdraw-approval", requirePermission(MODULE, "create"), valid
 // Opened again to be corrected (26/12/2026). `edit`: it is what lets it be changed, and
 // it is approved again before it can leave.
 router.post("/:id/unlock", requirePermission(MODULE, "edit"), validator.unlock, controller.unlock);
+// It takes the client's signature out of force: `approve`, as cancelling is.
+router.post("/:id/correct", requirePermission(MODULE, "approve"), validator.correct, controller.correct);
 router.get("/:id/send-defaults", requirePermission(MODULE, "create"), controller.sendDefaults);
 router.get("/:id/conversations", requirePermission(MODULE, "create"), controller.conversations);
 router.post("/:id/send", requirePermission(MODULE, "create"), validator.send, controller.send);

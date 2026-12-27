@@ -224,6 +224,22 @@ describe("SSDC — one panel, every service type", () => {
     expect(rules.routeLabel(rules.toFacets(via, { pol: "Shanghai", pod: "Douala", place_delivery: "Douala" }, {}))).toBe("Shanghai → Douala");
   });
 
+  it("shows where the goods are collected and delivered, when that is a place of its own", () => {
+    const DOOR = [
+      f({ key: "place_receipt", facet_role: "COLLECTION", column_name: "place_receipt", seq: 5 }), ...SEA,
+      f({ key: "place_delivery", facet_role: "FINAL_DELIVERY", column_name: "place_delivery", seq: 90 }),
+    ];
+    const shown = (file) => {
+      const facets = rules.toFacets(DOOR, { pol: "Marseille", pod: "Douala", ...file }, {});
+      return rules.shownFacets(facets).map((role) => `${facets[role].label}: ${facets[role].value}`);
+    };
+    expect(shown({ place_receipt: "Lyon", place_delivery: "Ngaoundéré" }))
+      .toEqual(["Place of Collection: Lyon", "Origin: Marseille", "Destination: Douala", "Delivered To: Ngaoundéré"]);
+    // The port itself is not said twice, however it was typed, and nor is the start of a journey back.
+    const ends = ["Origin: Marseille", "Destination: Douala"];
+    expect([shown({ place_receipt: " marseille ", place_delivery: "DOUALA" }), shown({ place_delivery: "Marseille" }), shown({})]).toEqual([ends, ends, ends]);
+  });
+
   it("appends the unit to a weight, because 12500 alone is not a weight", () => {
     const sea = rules.toFacets(
       SEA,
@@ -262,7 +278,7 @@ describe("SSDC — a warehousing file carries no freight vocabulary", () => {
 
   it("orders facets canonically and lists only the ones that exist", () => {
     const facets = rules.toFacets(WAREHOUSE, dossier, details);
-    const order = rules.FACET_ORDER.filter((r) => facets[r]);
+    const order = rules.shownFacets(facets);
     expect(order).toEqual(["CUSTODY_LOCATION", "CUSTODY_STATUS"]);
   });
 });

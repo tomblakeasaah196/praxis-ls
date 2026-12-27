@@ -113,6 +113,15 @@ module.exports = {
   withdrawApproval: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.withdrawApproval(c, { id: req.params.id, actor: actor(req) })) })),
 
+  /** Correct a signed order: its next version, saved with what is corrected on it. */
+  correct: asyncHandler(async (req, res) => {
+    const b = req.body;
+    const data = await req.tenantDb((c) => service.correct(c, {
+      id: req.params.id, reason: b.reason, patch: patchOf(b), lines: b.lines ?? null, actor: actor(req),
+    }));
+    res.json({ data });
+  }),
+
   unlock: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.unlock(c, { id: req.params.id, reason: req.body.reason, actor: actor(req) })) })),
 
@@ -122,10 +131,10 @@ module.exports = {
     res.json({ data: await req.tenantDb((c) => sending.defaults(c, { id: req.params.id, ...how })) });
   }),
 
-  /** The conversations with the client it can be sent in: the latest, or what `q` finds. */
+  /** The conversations of a `mailbox` it can be sent in: the client's latest, or what `q` finds. */
   conversations: asyncHandler(async (req, res) => {
     const how = await sendContext(req);
-    res.json({ data: await req.tenantDb((c) => sending.conversations(c, { id: req.params.id, q: req.query.q, ...how })) });
+    res.json({ data: await req.tenantDb((c) => sending.conversations(c, { id: req.params.id, q: req.query.q, mailbox: req.query.mailbox || null, ...how })) });
   }),
 
   send: asyncHandler(async (req, res) => {
