@@ -13,7 +13,7 @@
  * Forward asks each colleague in the language picked on their row.
  */
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
 
@@ -131,7 +131,8 @@ describe("SurveyModal", () => {
     expect(screen.queryByRole("button", { name: "Send My Answers" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Change My Answers" })).not.toBeInTheDocument();
     const five = screen.getByRole("radio", { name: "5 of 5" });
-    expect(five).toHaveAttribute("aria-checked", "true");
+    // The questions show one moment before the answers are filled in.
+    await waitFor(() => expect(five).toHaveAttribute("aria-checked", "true"));
     expect(five).toBeDisabled();
   });
 
