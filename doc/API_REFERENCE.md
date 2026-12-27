@@ -1538,6 +1538,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/mail/connections/:id/test` | — |
 | GET | `/api/tenant/mail/context` | — |
 | GET | `/api/tenant/mail/context/:tab` | — |
+| GET | `/api/tenant/mail/conversations` | — |
 | GET | `/api/tenant/mail/cpanel-preset` | — |
 | GET | `/api/tenant/mail/drafts` | — |
 | POST | `/api/tenant/mail/drafts` | — |
@@ -2279,6 +2280,7 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/quotations/:id` | — |
 | PATCH | `/api/tenant/quotations/:id` | — |
 | POST | `/api/tenant/quotations/:id/accept` | — |
+| GET | `/api/tenant/quotations/:id/conversations` | — |
 | POST | `/api/tenant/quotations/:id/convert` | — |
 | POST | `/api/tenant/quotations/:id/decline` | — |
 | POST | `/api/tenant/quotations/:id/draft-sections` | — |
@@ -2287,6 +2289,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/quotations/:id/preview` | — |
 | POST | `/api/tenant/quotations/:id/revise` | — |
 | POST | `/api/tenant/quotations/:id/send` | — |
+| GET | `/api/tenant/quotations/:id/send-defaults` | — |
 | POST | `/api/tenant/quotations/:id/share` | — |
 | POST | `/api/tenant/quotations/:id/share/revoke` | — |
 | POST | `/api/tenant/quotations/:id/submit-for-approval` | — |
