@@ -17,14 +17,23 @@ import { errMsg } from "@/lib/use-resource";
 import { useCloseGuard } from "@/lib/use-close-guard";
 import * as api from "@/lib/operations-api";
 import { AskDialog } from "./ask-dialog";
-import { stageName } from "./milestone-words";
+import { documentName, stageName } from "./milestone-words";
 import { StartNext } from "./start-next";
 
 type Milestone = api.MilestoneInstance;
 type StageWindow = { milestone: Milestone; onClose: () => void; onDone: () => void };
 
-/** Completing a stage that waits for nothing: only what comes next is asked. */
+/** Whether the client reads it from their portal: the same box for a note and for a document. */
+export function ShowToClient({ checked, onChange }: { checked: boolean; onChange: (shown: boolean) => void }) {
+  return <Checkbox checked={checked} onCheckedChange={onChange} label={tr("Show to the client")} />;
+}
+
+/** Completing a stage that waits for nothing: what comes next is asked, and whether
+ *  the client reads the document it is completed with. */
 export function CompleteDialog({ milestone, next, onClose, onDone }: StageWindow & { next: Milestone | null }) {
+  const paper = milestone.document;
+  const asksShown = api.documentToShow(milestone);
+  const [shown, setShown] = React.useState(paper?.linked ? !!milestone.document_shown_to_client : true);
   const [start, setStart] = React.useState(true);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -35,6 +44,7 @@ export function CompleteDialog({ milestone, next, onClose, onDone }: StageWindow
     try {
       await api.advanceMilestone(milestone.milestone_instance_id, {
         to: "DONE",
+        ...(paper && asksShown ? { evidence_vault_id: paper.doc_id, show_to_client: shown } : {}),
         ...(next && start ? { start_next_id: next.milestone_instance_id } : {}),
       });
       onDone();
@@ -56,6 +66,12 @@ export function CompleteDialog({ milestone, next, onClose, onDone }: StageWindow
       onConfirm={() => void confirm()}
       body={
         <div className="space-y-4">
+          {paper && asksShown && (
+            <>
+              <p className="break-words text-sm text-foreground">{tv("Document: {{name}}", { name: documentName(paper) })}</p>
+              <ShowToClient checked={shown} onChange={setShown} />
+            </>
+          )}
           {next && <StartNext next={next} checked={start} onChange={setStart} />}
           {error && <ErrorState message={error} />}
         </div>
@@ -135,7 +151,7 @@ export function NoteDialog({ milestone: m, onClose, onDone }: StageWindow) {
           />
         </Field>
         {/* The client does not see this stage, so there is nowhere to show it. */}
-        {(m.is_client_visible || shown) && <Checkbox checked={shown} onCheckedChange={setShown} label={tr("Show to the client")} />}
+        {(m.is_client_visible || shown) && <ShowToClient checked={shown} onChange={setShown} />}
         {error && <ErrorState message={error} />}
         <FormButtons busy={busy} onCancel={close} saveLabel={tr("Save Note")} />
       </form>

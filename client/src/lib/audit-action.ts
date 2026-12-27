@@ -517,6 +517,7 @@ const SPECIALS_FR: Record<string, string> = {
   "media_reconciliation.unlinked_scan_swept": "Nettoyage d'un scan rattaché à aucun document",
   "milestone.committed_date_changed": "Modification de la date promise d'un dossier",
   "milestone.document_added": "Ajout d'un document à un jalon",
+  "milestone.document_shown": "Choix de montrer ou non au client le document d'un jalon",
   "milestone.note_saved": "Note sur une étape d'un dossier",
   "milestone.public_details_updated": "Modification des informations publiques d'un jalon",
   "milestone.stage_edited": "Modification d'une étape d'un dossier",

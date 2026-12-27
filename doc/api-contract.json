@@ -5118,6 +5118,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/portal/client/shipments/:id/stages/:stageId/document": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/portal/client/team": {
       "auth": true,
       "rbac": true,
@@ -14268,6 +14274,12 @@
       "tier": "gated"
     },
     "PUT /api/tenant/milestones/:id/document": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PUT /api/tenant/milestones/:id/document/shown": {
       "auth": true,
       "rbac": true,
       "validated": false,

@@ -673,6 +673,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_COUNTERPART` | 422 | — |
 | `NO_CUSTODIAN` | 422 | — |
 | `NO_DISBURSEMENT_ACCOUNT` | — | — |
+| `NO_DOCUMENT` | 422 | — |
 | `NO_DOCUMENT_LOADER` | — | — |
 | `NO_DOC_TYPE` | 422 | — |
 | `NO_DOSSIER` | 422 | — |

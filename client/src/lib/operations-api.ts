@@ -1593,6 +1593,8 @@ export type MilestoneInstance = {
   required_document?: { code: string; ref_id: string | null; name_en: string | null; name_fr: string | null } | null;
   /** The one it has: given to it, or already on the file under that type. */
   document?: StageDocument | null;
+  /** The client may open the document given to it from their portal, while they see the stage. */
+  document_shown_to_client?: boolean;
   /** Why it was completed without its document. */
   evidence_missing_reason?: string | null;
   /** The event that completes it by itself. */
@@ -1760,8 +1762,11 @@ export const milestoneDocuments = (dossierId: string) =>
   tenant<StageDocument[]>(`/milestones/dossier/${dossierId}/documents`);
 
 /** The document a stage was completed without, added afterwards. */
-export const setMilestoneDocument = (id: string, docId: string) =>
-  tenant<MilestoneInstance>(`/milestones/${id}/document`, { method: "PUT", body: { evidence_vault_id: docId } });
+export const setMilestoneDocument = (id: string, docId: string, shown: boolean) =>
+  tenant<MilestoneInstance>(`/milestones/${id}/document`, { method: "PUT", body: { evidence_vault_id: docId, show_to_client: shown } });
+/** Lets the client open a stage's document from their portal, or stops it. */
+export const showMilestoneDocument = (id: string, shown: boolean) =>
+  tenant<MilestoneInstance>(`/milestones/${id}/document/shown`, { method: "PUT", body: { show_to_client: shown } });
 
 /**
  * The committed delivery date of a file, with everything the Change Date box
@@ -1864,6 +1869,9 @@ export function startsNext(chain: MilestoneInstance[], m: MilestoneInstance): Mi
   return next.is_anchor && part(next) !== part(m) ? null : next;
 }
 
+/** Completing it takes a document the client could read: whether they do is asked. */
+export const documentToShow = (m: MilestoneInstance) => Boolean(m.document && m.is_client_visible);
+
 /**
  * Move a milestone to a new status.
  *
@@ -1874,14 +1882,14 @@ export function startsNext(chain: MilestoneInstance[], m: MilestoneInstance): Mi
  */
 export const advanceMilestone = (
   id: string,
-  body: { to: MilestoneStatus; evidence_vault_id?: string; evidence_missing_reason?: string; start_next_id?: string },
+  body: { to: MilestoneStatus; evidence_vault_id?: string; show_to_client?: boolean; evidence_missing_reason?: string; start_next_id?: string },
 ) =>
   tenant<MilestoneInstance>(`/milestones/${id}/advance`, {
     method: "POST",
     body: {
       to: body.to,
       ...(body.evidence_vault_id
-        ? { evidence_vault_id: body.evidence_vault_id }
+        ? { evidence_vault_id: body.evidence_vault_id, show_to_client: body.show_to_client === true }
         : {}),
       ...(body.evidence_missing_reason ? { evidence_missing_reason: body.evidence_missing_reason } : {}),
       ...(body.start_next_id ? { start_next_id: body.start_next_id } : {}),

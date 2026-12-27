@@ -22,6 +22,7 @@ import { useCan } from "@/lib/route-access";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { SCAN_ACCEPT } from "@/lib/vault-file";
 import { proofName, stageName } from "./milestone-words";
+import { ShowToClient } from "./milestone-dialogs";
 import { StartNext } from "./start-next";
 import { useSignedCopy } from "./use-signed-copy";
 
@@ -70,11 +71,14 @@ export function MilestoneDocumentDialog({
   const [docId, setDocId] = React.useState("");
   const [reason, setReason] = React.useState("");
   const [left, setLeft] = React.useState(false);
+  const [shown, setShown] = React.useState(true);
   const [start, setStart] = React.useState(true);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
   const document = localName(wanted?.name_en, wanted?.name_fr) || proofName(wanted?.code);
+  // Asked with a document only, and never on a stage the client does not see.
+  const toClient = milestone.is_client_visible && shown;
   const why = reason.trim();
   const said = fileClosing.isReason(why);
   const ready = way === "add" ? copy.ready : way === "pick" ? Boolean(docId) : way === "none" ? said : false;
@@ -86,11 +90,11 @@ export function MilestoneDocumentDialog({
       const chosen = way === "add" ? await copy.send() : way === "pick" ? docId : null;
       // The file's own card says why it was not sent.
       if (way !== "none" && !chosen) return;
-      if (later) await api.setMilestoneDocument(id, chosen as string);
+      if (later) await api.setMilestoneDocument(id, chosen as string, toClient);
       else
         await api.advanceMilestone(id, {
           to: "DONE",
-          ...(chosen ? { evidence_vault_id: chosen } : { evidence_missing_reason: why }),
+          ...(chosen ? { evidence_vault_id: chosen, show_to_client: toClient } : { evidence_missing_reason: why }),
           ...(next && start ? { start_next_id: next.milestone_instance_id } : {}),
         });
       onDone();
@@ -160,6 +164,7 @@ export function MilestoneDocumentDialog({
               />
             </Field>
           )}
+          {milestone.is_client_visible && way && way !== "none" && <ShowToClient checked={shown} onChange={setShown} />}
           {next && <StartNext next={next} checked={start} onChange={setStart} />}
           {onFile.error && <ErrorState message={onFile.error} />}
           {error && <ErrorState message={error} />}

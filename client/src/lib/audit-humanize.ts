@@ -102,6 +102,7 @@ const SPECIALS: Record<string, SpecialText> = {
   "milestone.instantiated": { text: "You set up an operations file's milestones", kind: "create" },
   "milestone.stage_inserted": { text: "You added a stage to an operations file", kind: "create" },
   "milestone.stage_edited": { text: "You changed a stage of an operations file", kind: "update" },
+  "milestone.document_shown": { text: "You chose whether the client sees a stage's document", kind: "update" },
   "milestone.stage_moved": { text: "You moved a stage of an operations file", kind: "update" },
   "milestone.stage_taken_off": { text: "You took a stage off an operations file", kind: "delete" },
   "milestone.free_days_saved": { text: "You changed the days agreed for an empty container", kind: "update" },

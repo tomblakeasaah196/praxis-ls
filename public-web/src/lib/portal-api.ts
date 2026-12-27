@@ -176,7 +176,11 @@ export async function portalBlob(path: string): Promise<Blob> {
 
 /** Bytes to a Save-As, with the session. A pop-up-free anchor click. */
 export async function portalDownload(path: string, filename: string): Promise<void> {
-  const url = URL.createObjectURL(await portalBlob(path));
+  saveBlob(await portalBlob(path), filename);
+}
+
+function saveBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
   a.download = filename;
@@ -184,6 +188,31 @@ export async function portalDownload(path: string, filename: string): Promise<vo
   a.click();
   a.remove();
   URL.revokeObjectURL(url);
+}
+
+/** What a browser shows by itself; anything else is saved, never run in this page. */
+const SHOWN_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
+
+/** Opens a file in a new tab, or saves it where a tab cannot be opened or show it.
+ *  The tab is asked for at once: after the wait, a phone would refuse it. */
+export async function portalOpen(path: string, filename: string): Promise<void> {
+  const tab = window.open("", "_blank");
+  try {
+    const blob = await portalBlob(path);
+    if (tab && !tab.closed && SHOWN_TYPES.includes(blob.type.split(";")[0])) {
+      const url = URL.createObjectURL(blob);
+      tab.opener = null;
+      tab.location.replace(url);
+      // Long enough for the tab to have read it.
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      return;
+    }
+    tab?.close();
+    saveBlob(blob, filename);
+  } catch (e) {
+    tab?.close();
+    throw e;
+  }
 }
 
 // ── Sign-in ─────────────────────────────────────────────────────────────────
@@ -382,6 +411,8 @@ export type Milestone = {
   stage_seq?: number;
   /** The team's note on this stage, once they chose to show it to the client. */
   progress_note?: string | null;
+  /** The stage's document, once the team chose to show it to the client. */
+  document?: { original_name?: string | null; name_en?: string | null; name_fr?: string | null } | null;
   milestone_instance_id: string | null;
 };
 export type Facet = { value: string; label?: string };
@@ -458,6 +489,13 @@ export type PortalDocument = {
   name_fr: string | null;
   doc_type_code: string | null;
 };
+/** The document shown on a stage of a shipment: read in a tab, or saved. */
+export const portalStageDocument = (dossierId: string, stageId: string, filename: string, save: boolean) =>
+  (save ? portalDownload : portalOpen)(
+    `/client/shipments/${encodeURIComponent(dossierId)}/stages/${encodeURIComponent(stageId)}/document`,
+    filename,
+  );
+
 export const portalDocuments = () => portalApi<PortalDocument[]>("/client/documents");
 export const portalDocumentDownload = (id: string, filename: string) =>
   portalDownload(`/client/documents/${encodeURIComponent(id)}/download`, filename);

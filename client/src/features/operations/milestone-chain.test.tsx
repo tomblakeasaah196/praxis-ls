@@ -176,16 +176,16 @@ describe("starting the next one", () => {
     expect(within(box).getByRole("checkbox", { name: "Start the next one: Delivery" })).toBeChecked();
     expect(advance).not.toHaveBeenCalled();
     await userEvent.click(within(box).getByRole("button", { name: "Complete" }));
-    await waitFor(() => expect(advance).toHaveBeenCalledWith("m-2", { to: "DONE", start_next_id: "m-3" }));
+    await waitFor(() => expect(advance).toHaveBeenCalledWith("m-2", { to: "DONE", evidence_vault_id: "v-1", show_to_client: true, start_next_id: "m-3" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("may be refused, and then nothing starts", async () => {
     const advance = await complete();
     const box = await screen.findByRole("dialog", { name: "Complete Pre-alert?" });
-    await userEvent.click(within(box).getByRole("checkbox"));
+    await userEvent.click(within(box).getByRole("checkbox", { name: /^Start the next one/ }));
     await userEvent.click(within(box).getByRole("button", { name: "Complete" }));
-    await waitFor(() => expect(advance).toHaveBeenCalledWith("m-2", { to: "DONE" }));
+    await waitFor(() => expect(advance).toHaveBeenCalledWith("m-2", { to: "DONE", evidence_vault_id: "v-1", show_to_client: true }));
   });
 
   it("keeps the window and says why when it cannot be completed", async () => {
@@ -196,11 +196,13 @@ describe("starting the next one", () => {
     expect(await within(box).findByText("Not now.")).toBeInTheDocument();
   });
 
+  // It waits for no document, so there is none to show to the client either.
+  const FREE = { ...CHAIN[1], required_document: null, document: null };
   it.each([
-    ["the next one was started already", [CHAIN[0], CHAIN[1], stage("m-3", "Delivery", { status: "IN_PROGRESS" })]],
-    ["only closing the file can complete what is left", [CHAIN[0], CHAIN[1], stage("m-3", "File closed", { auto_advance_on_event: "dossier.completed" })]],
-    ["the next part waits for an event of its own", [CHAIN[0], CHAIN[1], stage("m-3", "Release order", { chain_segment: "OUTBOUND", is_anchor: true })]],
-    ["it is the last one", [CHAIN[0], CHAIN[1]]],
+    ["the next one was started already", [CHAIN[0], FREE, stage("m-3", "Delivery", { status: "IN_PROGRESS" })]],
+    ["only closing the file can complete what is left", [CHAIN[0], FREE, stage("m-3", "File closed", { auto_advance_on_event: "dossier.completed" })]],
+    ["the next part waits for an event of its own", [CHAIN[0], FREE, stage("m-3", "Release order", { chain_segment: "OUTBOUND", is_anchor: true })]],
+    ["it is the last one", [CHAIN[0], FREE]],
   ])("is not asked when %s: one press completes it", async (_why, chain) => {
     const advance = await complete(chain);
     await waitFor(() => expect(advance).toHaveBeenCalledWith("m-2", { to: "DONE" }));
@@ -239,7 +241,7 @@ describe("the document a milestone asks for", () => {
     expect(within(box).getByRole("button", { name: "Complete" })).toBeDisabled();
     choose(within(box).getByLabelText(/Document on the File/), "v-9");
     await userEvent.click(within(box).getByRole("button", { name: "Complete" }));
-    await waitFor(() => expect(advance).toHaveBeenCalledWith("m-2", { to: "DONE", evidence_vault_id: "v-9", start_next_id: "m-3" }));
+    await waitFor(() => expect(advance).toHaveBeenCalledWith("m-2", { to: "DONE", evidence_vault_id: "v-9", show_to_client: true, start_next_id: "m-3" }));
   });
 
   it("or a reason, and a real one", async () => {
@@ -292,7 +294,7 @@ describe("the end of the chain", () => {
     const box = await screen.findByRole("dialog", { name: "Add the Document of Survey" });
     choose(await within(box).findByLabelText(/Document on the File/), "v-9");
     await userEvent.click(within(box).getByRole("button", { name: "Add the Document" }));
-    await waitFor(() => expect(add).toHaveBeenCalledWith("m-5", "v-9"));
+    await waitFor(() => expect(add).toHaveBeenCalledWith("m-5", "v-9", true));
   });
 });
 
@@ -515,6 +517,46 @@ describe("the note of a stage", () => {
     await userEvent.click(within(await row("Delivery")).getByRole("button", { name: "Note" }));
     const box = await screen.findByRole("dialog", { name: "Note on Delivery" });
     expect(within(box).queryByRole("checkbox")).toBeNull();
+  });
+});
+
+describe("showing a stage's document to the client", () => {
+  const held = { ...CHAIN[1], document: { ...(CHAIN[1] as unknown as api.MilestoneInstance).document, linked: true } };
+  const tick = (box: HTMLElement) => within(box).getByRole("checkbox", { name: "Show to the client" });
+
+  it("is ticked when it is completed with one, even as the last stage, and can be unticked", async () => {
+    const advance = vi.spyOn(api, "advanceMilestone").mockResolvedValue({} as never);
+    show(<MilestoneChain dossierId="d-1" />, { "/milestones/dossier/d-1": [CHAIN[0], CHAIN[1]] });
+    await userEvent.click(within(await row("Pre-alert")).getByRole("button", { name: "Complete" }));
+    const box = await screen.findByRole("dialog", { name: "Complete Pre-alert?" });
+    expect(within(box).getByText("Document: bl-4411.pdf")).toBeInTheDocument();
+    expect(tick(box)).toBeChecked();
+    await userEvent.click(tick(box));
+    await userEvent.click(within(box).getByRole("button", { name: "Complete" }));
+    await waitFor(() => expect(advance).toHaveBeenCalledWith("m-2", { to: "DONE", evidence_vault_id: "v-1", show_to_client: false }));
+  });
+
+  it("is never offered on a stage the client does not see", async () => {
+    const advance = vi.spyOn(api, "advanceMilestone").mockResolvedValue({} as never);
+    show(<MilestoneChain dossierId="d-1" />, { "/milestones/dossier/d-1": [{ ...held, is_client_visible: false }] });
+    expect(within(await row("Pre-alert")).queryByRole("checkbox")).toBeNull();
+    await userEvent.click(within(await row("Pre-alert")).getByRole("button", { name: "Complete" }));
+    await waitFor(() => expect(advance).toHaveBeenCalledWith("m-2", { to: "DONE" }));
+  });
+
+  it("stays off for one already there until somebody ticks it, on a closed file too", async () => {
+    const shown = vi.spyOn(api, "showMilestoneDocument").mockResolvedValue({} as never);
+    show(<MilestoneChain dossierId="d-1" closed />, { "/milestones/dossier/d-1": [{ ...held, status: "DONE" }] });
+    const box = tick(await row("Pre-alert"));
+    expect(box).not.toBeChecked();
+    await userEvent.click(box);
+    await waitFor(() => expect(shown).toHaveBeenCalledWith("m-2", true));
+  });
+
+  it("is only for whoever works the file", async () => {
+    show(<MilestoneChain dossierId="d-1" />, { "/milestones/dossier/d-1": [held] }, { "MOD-31": ["view"] } as never);
+    expect(within(await row("Pre-alert")).getByRole("button", { name: "Document: bl-4411.pdf" })).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).toBeNull();
   });
 });
 
