@@ -119,7 +119,7 @@ describe("the email each sent document goes out under", () => {
 
   test("a payslip greets its employee and names the month in the reader's language", () => {
     const data = registry.get("PAYSLIP").sampleData;
-    expect(registry.emailCopy("PAYSLIP", data, { language: "fr" }).subject).toBe("Votre bulletin de paie de juillet 2026");
+    expect(registry.emailCopy("PAYSLIP", data, { language: "fr" }).subject).toBe("Bulletin de paie // juillet 2026");
     expect(registry.emailCopy("PAYSLIP", data, { language: "en" }).body).toMatch(/^Hello Jean Mballa,/);
   });
 });

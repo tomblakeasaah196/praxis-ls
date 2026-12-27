@@ -6,7 +6,7 @@
  * settings store under section "document_template", key "<docType>:<entity|default>".
  */
 "use strict";
-const { lineMoney, paperLanguages, rounding: { round, percentOf, sumOf } } = require("@praxis/shared");
+const { lineMoney, paperLanguages, paperSubjects: { paperSubject }, rounding: { round, percentOf, sumOf } } = require("@praxis/shared");
 const { clientHeadingJoin, CLIENT_HEADING_COLUMNS } = require("../../master/financial_dictionary/client-heading.sql");
 const { saleVatJoin } = require("../../../shared/finance/sales-vat");
 const { LINE_RATE_SQL } = require("../../../shared/finance/line-vat");
@@ -2425,9 +2425,10 @@ async function noteHtml(client, { note, lang }) {
  */
 async function coverLetter(client, { docType, title, lang, data, entity }) {
   const fr = lang === "fr";
-  const copy = registry.emailCopy(docType, data, { language: lang, entity })
-    || { subject: [title, documentFacts.docNumber(data)].filter(Boolean).join(" "), body: fr ? "Bonjour,\n\nVous trouverez le document ci-joint." : "Hello,\n\nPlease find the document attached." };
   const look = await mailBrand(client);
+  const style = look.subjectStyle;
+  const copy = registry.emailCopy(docType, data, { language: lang, entity, style })
+    || { subject: paperSubject({ paper: title, number: documentFacts.docNumber(data), language: lang, style }), body: fr ? "Bonjour,\n\nVous trouverez le document ci-joint." : "Hello,\n\nPlease find the document attached." };
   const mail = {
     lang,
     heading: title,
@@ -2549,7 +2550,8 @@ async function composePrefill(client, { docType, recordId, entityId = null, acto
   // missing — by which time it has gone.
   const artifact = await generate(client, { docType, entityId: ent, recordId, actor, origin, language });
 
-  const copy = registry.emailCopy(docType, data, { language: cfg.language, entity }) || { subject: "", body: "" };
+  const { subjectStyle: style } = await mailBrand(client);
+  const copy = registry.emailCopy(docType, data, { language: cfg.language, entity, style }) || { subject: "", body: "" };
 
   let counterparty = null;
   try {

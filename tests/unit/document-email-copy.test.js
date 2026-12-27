@@ -51,7 +51,7 @@ describe("the email a document goes out under", () => {
     // only "please find attached" is how neither comes back.
     expect(copy("TRANSIT_ORDER", TO, "fr").body).toMatch(/signé et cacheté/);
     expect(copy("TRANSIT_ORDER", TO, "fr").body).toMatch(/dédouanement/);
-    expect(copy("TRANSIT_ORDER", TO, "en").subject).toMatch(/signature required/);
+    expect(copy("TRANSIT_ORDER", TO, "en").subject).toMatch(/Signature required/);
     expect(copy("DELIVERY_NOTE", DN, "fr").body).toMatch(/réserves/);
     expect(copy("DELIVERY_NOTE", DN, "en").body).toMatch(/reservations/);
   });
@@ -59,7 +59,7 @@ describe("the email a document goes out under", () => {
   test("a document with no file reference does not trail off into one", () => {
     // `[[ … ]]` drops the whole segment when a token inside it is empty.
     const c = copy("DELIVERY_NOTE", { number: "DN-1" }, "fr");
-    expect(c.subject).toBe("Bon de livraison DN-1");
+    expect(c.subject).toBe("Bon de livraison // DN-1");
     expect(c.body).toContain("le bon de livraison DN-1.");
     expect(c.body).not.toContain("dossier");
     expect(c.body).not.toMatch(/\s\./);
@@ -94,7 +94,7 @@ describe("the email a document goes out under", () => {
   test("both doc types carry both languages, and neither is a slash pair", () => {
     for (const docType of ["TRANSIT_ORDER", "DELIVERY_NOTE"]) {
       const { email } = registry.get(docType);
-      for (const part of [email.subject, email.body]) {
+      for (const part of [email.paper, email.body]) {
         expect(part.fr).toBeTruthy();
         expect(part.en).toBeTruthy();
         expect(part.fr).not.toBe(part.en);
@@ -102,6 +102,32 @@ describe("the email a document goes out under", () => {
         expect(part.fr).not.toContain(" / ");
       }
     }
+  });
+
+  /** LAN-04: one builder, in the style the company picked. No file and no name in it. */
+  test.each([
+    ["FINAL_INVOICE", { number: "INV-1", file_ref: "F-1" }, "Invoice", "Facture", "INV-1"],
+    ["PROFORMA_ADVANCE", { number: "ADV-1", dossier_ref: "F-1" }, "Advance receipt", "Reçu d'avance", "ADV-1"],
+    ["CREDIT_NOTE", { number: "CN-1" }, "Credit note", "Avoir", "CN-1"],
+    ["PAYMENT_RECEIPT", { number: "REC-1" }, "Payment receipt", "Reçu de paiement", "REC-1"],
+    ["PURCHASE_ORDER", { number: "PO-1" }, "Purchase order", "Bon de commande", "PO-1"],
+    ["EXTRA_CHARGES", { number: "F-1", dossier_ref: "F-1" }, "Extra charges estimate", "Estimation des charges additionnelles", "F-1"],
+    ["DELIVERY_SUMMARY", { number: "F-1" }, "Delivery summary", "Récapitulatif des livraisons", "F-1"],
+  ])("%s: its name and its number, in each style", (docType, data, en, fr, number) => {
+    const subject = (language, style) => registry.emailCopy(docType, { client: "Client Exemple SA", ...data }, { language, style }).subject;
+    expect(subject("en")).toBe(`${en} // ${number}`);
+    expect(subject("fr", "SLASHES")).toBe(`${fr} // ${number}`);
+    expect(subject("en", "SENTENCE")).toBe(`${en} ${number}`);
+    expect(subject("fr", "ACTION_FIRST")).toBe(`${fr} ${number}`);
+  });
+
+  test("what a paper asks is written in the style too, and one with no number is named alone", () => {
+    const transit = (style) => registry.emailCopy("TRANSIT_ORDER", TO, { language: "en", style }).subject;
+    expect(transit("SLASHES")).toBe("Transit order // DEMO-TRO-2026-0019 // Signature required");
+    expect(transit("SENTENCE")).toBe("Transit order DEMO-TRO-2026-0019: signature required");
+    expect(transit("ACTION_FIRST")).toBe("[Signature required] Transit order DEMO-TRO-2026-0019");
+    expect(copy("DUNNING_LETTER", { client: "Client Exemple SA" }, "en").subject).toBe("Payment reminder");
+    expect(copy("EXTRA_CHARGE_SIMULATION", { client: "Client Exemple SA" }, "fr").subject).toBe("Estimation des charges additionnelles");
   });
 
   test("the entity's own name signs the message", () => {

@@ -178,10 +178,10 @@ describe("the operations file, and the total in words", () => {
     expect(hash(said)).toBe(hash({ file_ref: null, amount_in_words: null }));
   });
 
-  test("the email and the side panel name the file too", () => {
+  test("the side panel names the file too, and the email's subject the invoice alone (LAN-04)", () => {
     const { sampleData } = registry.get("FINAL_INVOICE");
     const { subject } = registry.emailCopy("FINAL_INVOICE", { ...sampleData, ...BILLED, ...said }, { language: "en", entity: ENTITY });
-    expect(subject).toBe("Invoice FCT-2026-0001, file DEMO-2026-0044");
+    expect(subject).toBe("Invoice // FCT-2026-0001");
     for (const docType of ["FINAL_INVOICE", "CREDIT_NOTE"]) {
       expect(facts(docType, { ...registry.get(docType).sampleData, ...said })).toContainEqual({ key: "file", value: "DEMO-2026-0044", kind: "text" });
     }
