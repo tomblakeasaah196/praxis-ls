@@ -18,6 +18,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Callout } from "@/components/ui/callout";
 import { Segmented } from "@/components/ui/segmented";
+import { Recipients, Sending, SenderFields } from "@/components/mail/email-sender";
+import { chooseConversation, useRecipients, useSender } from "@/components/mail/use-email-sender";
+import { SkeletonTable } from "@/components/ui/skeleton";
 import { EntityPicker } from "@/components/entity-picker";
 import { DocumentPreview } from "@/components/document-preview";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
@@ -30,9 +33,11 @@ import {
   declineQuotation,
   declineReasons,
   previewUnsavedQuotation,
+  quotationSendDefaults,
   quotationViews,
   sendQuotation,
   type Quotation,
+  type QuotationSendDefaults,
   type SendResult,
   type UnsavedQuotation,
 } from "@/lib/quotation-api";
@@ -44,81 +49,103 @@ import { serverWords } from "@/lib/server-words";
 type Lang = "EN" | "FR";
 
 /**
- * Send (§3.4): To (the company's contact by default), Cc, Subject and Message,
- * with the quotation's PDF attached (one document since 17/12/2026). The
- * server issues it, opens the link until the offer lapses, moves the request
- * to Quoted and sets the follow-up. The subject names the quotation; the server
- * adds the number the send gives a draft (E2E-25).
+ * Send (§3.4): from which mailbox and in which conversation, To (the company's
+ * contact by default), Cc, Bcc, Subject and Message, with the quotation's PDF
+ * attached (one document since 17/12/2026). The server issues it, opens the
+ * link until the offer lapses, moves the request to Quoted and sets the
+ * follow-up. The subject names the quotation; the server adds the number the
+ * send gives a draft (E2E-25). It opens on the company's sales mailbox when this
+ * person may send from it (MAIL-2).
  */
-export function SendDialog({
-  open,
+export function SendDialog({ open, ...rest }: { open: boolean; onClose: () => void; q: Quotation; language: Lang; onSent: (r: SendResult) => void }) {
+  return open ? <SendWindow {...rest} /> : null;
+}
+
+const sendTitle = (q: Quotation) => (q.status === "SENT" ? tr("Send Again") : tr("Send Quotation"));
+
+/** The addresses it can leave from are read first: every field below depends on them. */
+function SendWindow(props: { onClose: () => void; q: Quotation; language: Lang; onSent: (r: SendResult) => void }) {
+  const { q, onClose } = props;
+  // The quotation as it was when the window opened: the send refreshes `q`, and
+  // the result the sender is reading must stay.
+  const [title] = React.useState(() => sendTitle(q));
+  const defaults = useResource(() => quotationSendDefaults(q.quotation_id), [q.quotation_id], { fresh: true });
+  if (!defaults.data)
+    return (
+      <Dialog open onClose={onClose} size="lg" title={title}>
+        {defaults.error ? <ErrorState message={defaults.error} /> : <SkeletonTable rows={4} cols={2} />}
+      </Dialog>
+    );
+  return <SendForm {...props} title={title} defaults={defaults.data} />;
+}
+
+function SendForm({
   onClose,
   q,
   language,
   onSent,
+  title,
+  defaults,
 }: {
-  open: boolean;
   onClose: () => void;
   q: Quotation;
   language: Lang;
   onSent: (r: SendResult) => void;
+  title: string;
+  defaults: QuotationSendDefaults;
 }) {
-  const [to, setTo] = React.useState("");
-  const [cc, setCc] = React.useState("");
-  const [subject, setSubject] = React.useState("");
+  const style = useBranding().branding.emailSubjectStyle;
+  /** The paper, its number and what we ask, in the company's style (LAN-04). A draft gets its number on sending. */
+  const subjectIn = (l: Lang) =>
+    paperSubjects.paperSubject({ paper: l === "FR" ? "Devis" : "Quotation", number: q.doc_number, ask: "ANSWER", language: l, style });
+  const [subject, setSubject] = React.useState(() => q.sent_subject || subjectIn(language));
   const [message, setMessage] = React.useState("");
   const [lang, setLang] = React.useState<Lang>(language);
-  const [entityId, setEntityId] = React.useState<string | null>(null);
+  const [entityId, setEntityId] = React.useState<string | null>(q.entity_id);
   const [followUp, setFollowUp] = React.useState(true);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [busy, setBusy] = React.useState(false);
   const [done, setDone] = React.useState<SendResult | null>(null);
   const copy = useCopy();
-  const style = useBranding().branding.emailSubjectStyle;
-  /** The paper, its number and what we ask, in the company's style (LAN-04). A draft gets its number on sending. */
-  const suggested = (l: Lang) =>
-    paperSubjects.paperSubject({ paper: l === "FR" ? "Devis" : "Quotation", number: q.doc_number, ask: "ANSWER", language: l, style });
+  const choices = defaults.from;
+  const suggested = defaults.conversation?.suggested ?? null;
+  const opening = choices.mailboxes.some((m) => m.id === suggested?.connection_id) ? suggested : null;
+  const people = useRecipients({ to: q.sent_to || "", cc: q.sent_cc || [], prefer: defaults.contacts.map((c) => c.email), conversation: opening });
+  const sender = useSender({ choices, suggested: opening, onConversation: people.onConversation });
 
+  // The company's contact by default: the row's own email.
+  const setPeople = people.set;
+  const leadId = q.sent_to || opening ? null : q.lead?.lead_id;
+  const [asked] = React.useState(leadId);
   React.useEffect(() => {
-    if (!open) return;
-    setLang(language);
-    setCc((q.sent_cc || []).join(", "));
-    setSubject(q.sent_subject || suggested(language));
-    setMessage("");
-    setEntityId(q.entity_id);
-    setFollowUp(true);
-    setErrors({});
-    setDone(null);
-    setTo(q.sent_to || "");
-    // The company's contact by default: the row's own email.
-    if (!q.sent_to && q.lead?.lead_id) {
-      let live = true;
-      tenant<{ email?: string | null }>(`/leads/${encodeURIComponent(q.lead.lead_id)}`)
-        .then((l) => live && l?.email && setTo((t) => t || String(l.email)))
-        .catch(() => live && setErrors((er) => ({ ...er, to: tr("The company's email could not be read. Type it.") })));
-      return () => {
-        live = false;
-      };
-    }
-    return undefined;
-    // Reset when the dialog OPENS only: the send refreshes `q`, and resetting on
-    // that would wipe the result the sender is reading.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+    if (!asked) return undefined;
+    let live = true;
+    tenant<{ email?: string | null }>(`/leads/${encodeURIComponent(asked)}`)
+      .then((l) => live && l?.email && setPeople((now) => (now.to ? {} : { to: String(l.email) })))
+      .catch(() => live && setErrors((er) => ({ ...er, to: tr("The company's email could not be read. Type it.") })));
+    return () => {
+      live = false;
+    };
+  }, [asked, setPeople]);
 
   /** The subject follows the language until somebody writes their own. */
   function pickLanguage(next: Lang) {
-    if (subject === suggested(lang)) setSubject(suggested(next));
+    if (subject === subjectIn(lang)) setSubject(subjectIn(next));
     setLang(next);
   }
 
   const offered = q.languages && q.languages.length ? q.languages : ([q.language || "EN"] as Lang[]);
 
   async function send() {
+    if (sender.unanswered) {
+      setErrors({ conversation_id: chooseConversation() });
+      return;
+    }
     const body = {
-      to: to.trim(),
-      cc: cc.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean),
-      subject: subject.trim(),
+      ...people.addresses(),
+      subject: subject.trim() || (sender.conversation?.reply_subject ?? ""),
+      ...(sender.mailboxId ? { from_connection_id: sender.mailboxId } : {}),
+      ...(sender.conversation ? { conversation_id: sender.conversation.conversation_id } : {}),
       message: message.trim() || null,
       language: lang,
       entity_id: entityId,
@@ -127,7 +154,7 @@ export function SendDialog({
     const parsed = shared.send.safeParse(body);
     if (!parsed.success) {
       const errs: Record<string, string> = {};
-      for (const i of parsed.error.issues) errs[String(i.path[0] ?? "form")] ||= i.message;
+      for (const i of parsed.error.issues) errs[String(i.path[0] ?? "form")] ||= serverWords(i.message);
       setErrors(errs);
       return;
     }
@@ -150,11 +177,12 @@ export function SendDialog({
 
   if (done) {
     return (
-      <Dialog open={open} onClose={onClose} title={done.mail.delivered ? tr("Quotation Sent") : tr("Marked as Sent")} footer={<Button onClick={onClose}>{tr("Done")}</Button>}>
+      <Dialog open onClose={onClose} title={done.mail.delivered ? tr("Quotation Sent") : tr("Marked as Sent")} footer={<Button onClick={onClose}>{tr("Done")}</Button>}>
         <div className="space-y-3">
           {done.mail.delivered ? (
             <Callout tone="ok" title={tv("Sent to {{to}}.", { to: done.mail.to })}>
               {done.mail.attached ? tr("The PDF is attached.") : tr("The PDF could not be attached; the link opens the same document.")}
+              {done.mail.conversation ? ` ${tv("It is in the conversation {{subject}}.", { subject: done.mail.conversation.subject })}` : null}
             </Callout>
           ) : (
             <Callout tone="warn" title={tr("The email was not delivered.")}>
@@ -181,10 +209,11 @@ export function SendDialog({
 
   return (
     <Dialog
-      open={open}
+      open
       onClose={onClose}
+      dismissible={!busy}
       size="lg"
-      title={q.status === "SENT" ? tr("Send Again") : tr("Send Quotation")}
+      title={title}
       description={tr("The PDF is attached and the email carries a link to read, download, accept or decline it.")}
       footer={
         <>
@@ -192,21 +221,14 @@ export function SendDialog({
             {tr("Cancel")}
           </Button>
           <Button onClick={() => void send()} loading={busy}>
-            {tr("Send Quotation")}
+            {busy ? tr("Sending…") : tr("Send Quotation")}
           </Button>
         </>
       }
     >
       <div className="space-y-3">
-        <Field label={tr("To")} required error={errors.to}>
-          <Input type="email" value={to} onChange={(e) => setTo(e.target.value)} autoComplete="off" />
-        </Field>
-        <Field label={tr("Cc")} error={errors.cc}>
-          <Input value={cc} onChange={(e) => setCc(e.target.value)} placeholder="name@example.com, …" autoComplete="off" />
-        </Field>
-        <Field label={tr("Subject")} required error={errors.subject}>
-          <Input value={subject} onChange={(e) => setSubject(e.target.value)} />
-        </Field>
+        <SenderFields sender={sender} path={`/quotations/${encodeURIComponent(q.quotation_id)}/conversations`} error={errors.conversation_id} disabled={busy} />
+        <Recipients sender={sender} people={people} extra={defaults.contacts} subject={subject} onSubject={setSubject} errors={errors} />
         <Field label={tr("Message")} error={errors.message}>
           <Textarea rows={5} value={message} onChange={(e) => setMessage(e.target.value)} />
         </Field>
@@ -220,6 +242,7 @@ export function SendDialog({
         ) : null}
         <Checkbox checked={followUp} onCheckedChange={setFollowUp} label={tr("Follow Up in Three Working Days")} />
         {errors.form ? <ErrorState message={errors.form} /> : null}
+        <Sending on={busy} />
       </div>
     </Dialog>
   );

@@ -38,10 +38,12 @@
  * who must be on file, because the certificate prints where the address came
  * from. A chain somebody else is already part of is left alone.
  *
- * ── IN A CONVERSATION ───────────────────────────────────────────────────────
+ * ── FROM WHICH ADDRESS, IN WHICH CONVERSATION ──────────────────────────────
  *
- * The email may join a conversation already open with the client (TRO-07): then
- * it leaves from that conversation's mailbox, as a reply, under its subject.
+ * The sender chooses the mailbox it leaves from (MAIL-1); with none chosen it
+ * leaves from the company's outgoing address, as it does for a sender who has
+ * no mailbox. It may join a conversation of that mailbox already open with the
+ * client (TRO-07): then it is a reply, under that conversation's subject.
  * Everything else is the same: the same words, the same PDF, the same button.
  * `mail` is the way to the mailbox, given only to a sender who may use it
  * (paper-request.js); see mail/record-conversations.js.
@@ -69,6 +71,7 @@ const template = () => require("../../documents/template/template.service");
 const signing = () => require("../../vault/signature_request/signature_request.service");
 const candidates = () => require("../../vault/signature_request/signature_request.candidates");
 const conversations = () => require("../../mail/mail/record-conversations");
+const sendFrom = () => require("../../mail/mail/send-from");
 
 const upper = (language) => (String(language || "").toLowerCase().startsWith("fr") ? "FR" : "EN");
 const same = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
@@ -112,13 +115,13 @@ function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberO
     addresses: ((who && who.signatories) || []).map((c) => c.email),
   });
 
-  /** The conversations this paper can be sent in: the client's latest, or what a search finds. */
-  async function conversationsOf(client, { id, q = null, actor = {}, mail = null }) {
+  /** The conversations of a mailbox this paper can be sent in: the client's latest, or what a search finds. */
+  async function conversationsOf(client, { id, q = null, mailbox = null, actor = {}, mail = null }) {
     const row = await read(client, id);
     if (!row) throw notFound();
     if (!mail) return [];
     const whose = about(row, await people(client, id));
-    return mail((m) => conversations().find(m, { actor, q, ...whose }));
+    return mail((m) => conversations().find(m, { actor, q, connectionId: mailbox, ...whose }));
   }
 
   /**
@@ -162,6 +165,7 @@ function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberO
       // Null where a signature is never asked for by email (a delivery note is
       // signed at the gate), so no screen offers it.
       sign_online: words.awaitsSignature(docType, row.status) ? { available: offer.available, reason: offer.reason } : null,
+      from: await sendFrom().choices(client, { mail, actor, sendPoint, entityId: row.entity_id || null }),
       // Null for a sender with no mailbox here: the window offers no conversation.
       conversation: mail ? {
         suggested: await mail((m) => conversations().suggested(m, {
@@ -215,9 +219,9 @@ function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberO
     // Asked before anything is made or replaced: a conversation that is no
     // longer theirs costs the client no signing link.
     let into = null;
-    if (input.conversation_id) {
+    if (input.conversation_id || input.from_connection_id) {
       if (!mail) throw new AppError("FORBIDDEN", "You cannot send from this company's mailboxes. Send a new email instead.", 403);
-      into = await mail((m) => conversations().open(m, { actor, conversationId: input.conversation_id }));
+      into = await mail((m) => conversations().open(m, { actor, conversationId: input.conversation_id || null, connectionId: input.from_connection_id || null }));
     }
     const { row, sign } = await atomically(client, async () => {
       let held = await lock(client, id);
@@ -255,19 +259,20 @@ function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberO
     }
 
     const { data: printed } = await data(client, id);
-    const subject = into ? into.subject : words.numbered(input.subject, numberOf(row), docType);
+    const subject = into && into.thread ? into.subject : words.numbered(input.subject, numberOf(row), docType);
     const cc = input.cc && input.cc.length ? input.cc : null;
+    const bcc = input.bcc && input.bcc.length ? input.bcc : null;
     let info;
     try {
       const company = await require("../../commercial/quotation/quotation.mail").companyName(client, row.entity_id);
       const body = await words.dressed(client, words.covering({ docType, data: printed, language, message: input.message, sign }), { company });
       const who = into ? await people(client, id) : null;
       info = into ? await mail((m) => conversations().send(m, {
-        actor, into, env, slug, sendPoint,
-        message: { to: input.to, cc, html: body.html, text: body.text, files: [attachment] },
+        actor, into, env, slug, sendPoint, signed: !into.thread,
+        message: { to: input.to, cc, bcc, subject, html: body.html, text: body.text, files: [attachment] },
         entityRef: who && who.party_id ? `client:${who.party_id}` : null,
       })) : await require("../../../services/email.service").send(client, {
-        to: input.to, cc, subject, html: body.html, text: body.text, attachments: [attachment],
+        to: input.to, cc, bcc, subject, html: body.html, text: body.text, attachments: [attachment],
         purpose: "DOCUMENTS", moduleKey: events.MODULE, entityRef: ref(id),
         // A tenant who routes its operations papers from their own address is
         // obeyed, per corporate entity where one is bound.
@@ -289,7 +294,7 @@ function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberO
         eventTypeKey: events.SENT, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null,
         payload: { language, signature_request_id: sign ? sign.requestId : null },
       });
-      await record(client, { id, actor, action: events.SENT, after: { to: input.to, cc: cc || [], subject, language, sign_online: Boolean(sign), ...(into ? { conversation_id: input.conversation_id } : {}) } });
+      await record(client, { id, actor, action: events.SENT, after: { to: input.to, cc: cc || [], ...(bcc ? { bcc } : {}), subject, language, sign_online: Boolean(sign), ...(into ? { from: into.mailbox } : {}), ...(into && into.thread ? { conversation_id: input.conversation_id } : {}) } });
     });
 
     // TEST sends no email and hands out no client link: said in plain words,
@@ -301,7 +306,8 @@ function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberO
         delivered: !withheld, suppressed: withheld,
         reason: withheld ? "TEST does not send emails or client links." : null,
         to: input.to, cc: cc || [], signing: Boolean(sign), sign_before: sign ? sign.until : null,
-        conversation: into ? { subject, mailbox: into.mailbox || null } : null,
+        from: into ? into.mailbox || null : null,
+        conversation: into && into.thread ? { subject, mailbox: into.mailbox || null } : null,
       },
     };
   }

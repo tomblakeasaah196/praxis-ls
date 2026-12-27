@@ -7,8 +7,10 @@
  *   APPROVAL_STATES  where a DRAFT stands with its chain; null = not asked yet
  *   send             the Send to Client dialog, the same for both papers;
  *                    `sign_online` asks the client to sign a transit order from
- *                    the email itself; `conversation_id` sends it as a reply in
- *                    a conversation already open with the client
+ *                    the email itself; `from_connection_id` is the mailbox it
+ *                    leaves from (absent: the company's outgoing address), and
+ *                    `conversation_id` sends it as a reply in a conversation
+ *                    already open with the client
  *   unlock           why an approved paper is opened again to be corrected
  *   transitionsOf    what may happen next to a paper: a draft is only issued
  *                    once it is approved, and never once its file is closed, so
@@ -24,10 +26,12 @@ const send = z
   .object({
     to: emailAddress,
     cc: z.array(emailAddress).max(10, "At most ten copies.").optional(),
+    bcc: z.array(emailAddress).max(10, "At most ten copies.").optional(),
     subject: z.string().trim().min(1, "Write a subject.").max(200, "At most 200 characters."),
     message: z.string().trim().max(5000, "At most 5,000 characters.").optional().nullable(),
     language: z.enum(["EN", "FR"]).optional(),
     sign_online: z.boolean().optional(),
+    from_connection_id: z.string().guid().optional().nullable(),
     conversation_id: z.string().guid().optional().nullable(),
   })
   .strict();

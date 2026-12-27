@@ -39,7 +39,8 @@ const schemas = {
   aiTransition: z.object({ quotation_id: z.string().guid(), to: z.enum(["SENT", "REJECTED", "EXPIRED"]), entity_id: z.string().guid().optional().nullable() }),
   aiAccept: shared.recordAcceptance.extend({ quotation_id: z.string().guid() }),
   aiConvert: z.object({ quotation_id: z.string().guid() }),
-  aiSend: shared.send.extend({ quotation_id: z.string().guid() }),
+  // The assistant writes to one address from the company's own: it chooses neither a mailbox nor a conversation.
+  aiSend: shared.send.omit({ bcc: true, from_connection_id: true, conversation_id: true }).extend({ quotation_id: z.string().guid() }),
   aiRevise: z.object({ quotation_id: z.string().guid() }),
   aiDecline: shared.decline.extend({ quotation_id: z.string().guid() }),
   aiDraftSections: shared.draftSections.extend({ quotation_id: z.string().guid() }),
