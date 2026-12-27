@@ -165,21 +165,50 @@ function planEverything() {
  */
 function testsReading(root, folders) {
   if (!folders.length) return [];
-  const fs = require("fs");
-  const path = require("path");
   const seg = folders.map((d) => d.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
   const re = new RegExp(`["'\`/\\\\](${seg})["'\`/\\\\]`);
+  return testFiles(root, "tests", (text) => re.test(text));
+}
+
+/**
+ * The backend tests that read SOURCE files as text and are concerned by the files a
+ * branch changed: those that scan folders, and those that name a changed file. They
+ * check the code as written (who calls what, which wording stands where), so they import
+ * nothing of it and `--findRelatedTests` cannot find them. Three branches passed the hook
+ * and failed on GitHub on 26 Dec 2026 for that reason.
+ */
+function testsReadingSources(root, files) {
+  const names = files
+    .filter((f) => /^(src|scripts|packages|migrations|ops-server)\//.test(f))
+    .map((f) => f.split("/").pop());
+  if (!names.length) return [];
+  return testFiles(root, "tests", (text) => {
+    if (/\breaddirSync\b/.test(text)) return true;
+    return /\breadFileSync\b/.test(text) && names.some((n) => text.includes(n) || text.includes(n.replace(/\.[cm]?js$/, "\"")));
+  });
+}
+
+/** A frontend app's tests that read its files as text, relative to the app: same reason. */
+function appTestsReadingSources(root, app) {
+  const reads = /\b(readFileSync|readdirSync)\b|import\.meta\.glob/;
+  return testFiles(root, `${app}/src`, (text) => reads.test(text)).map((f) => f.slice(app.length + 1));
+}
+
+/** Every test file under `dir` whose text passes `keep`, relative to the root, sorted. */
+function testFiles(root, dir, keep) {
+  const fs = require("fs");
+  const path = require("path");
   const out = [];
-  const walk = (dir) => {
-    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-      const p = path.join(dir, e.name);
+  const walk = (d) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const p = path.join(d, e.name);
       if (e.isDirectory()) walk(p);
-      else if (e.name.endsWith(".test.js") && re.test(fs.readFileSync(p, "utf8"))) {
+      else if (/\.test\.[jt]sx?$/.test(e.name) && keep(fs.readFileSync(p, "utf8"))) {
         out.push(path.relative(root, p).replace(/\\/g, "/"));
       }
     }
   };
-  walk(path.join(root, "tests"));
+  walk(path.join(root, dir));
   return out.sort();
 }
 
@@ -195,7 +224,7 @@ function docsTests(root) {
   return [...new Set(rootMd)].filter((f) => fs.existsSync(path.join(root, f))).sort();
 }
 
-module.exports = { RULES, JOBS, areasOf, areasFor, plan, planEverything, docsTests, testsReading, FRONTEND_APPS, APP_AREA };
+module.exports = { RULES, JOBS, areasOf, areasFor, plan, planEverything, docsTests, testsReading, testsReadingSources, appTestsReadingSources, FRONTEND_APPS, APP_AREA };
 
 // ── CLI ───────────────────────────────────────────────────────────────────
 
