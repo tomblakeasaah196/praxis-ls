@@ -19,11 +19,9 @@
 -- Only the copies: 15941 wrote them all in one instant, the first of this kind in
 -- the table, and an answer given since carries its own later time. Copies that say
 -- yes stay, so the instant can still be read if this runs again.
---
--- DESTRUCTIVE: forgets the "no" that 15941 copied from Mail & Messages. The answers
--- themselves, for Mail & Messages, are not touched.
 -- ============================================================================
 
+-- DESTRUCTIVE: forgets the "no" 15941 copied; what was said about Mail & Messages stays.
 DELETE FROM notification_preference p
  WHERE p.category = 'support'
    AND NOT p.enabled
