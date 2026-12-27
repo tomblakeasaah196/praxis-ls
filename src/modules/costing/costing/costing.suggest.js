@@ -35,6 +35,8 @@ const { pickRate } = require("../../master/expense_rate/expense_rate.rules");
 const currencySvc = require("../../master/currency/currency.service");
 const { dictionarySibling } = require("@praxis/shared");
 const requestScope = require("../../sales/quote_request/quote_request.scope");
+const geoPlace = require("../../operations/geo_place/geo_place.service");
+const { inJourneyOrder } = require("./costing.order");
 const { kilogrammes } = require("../../operations/_shared/dossier-prefill");
 const salesVat = require("../../../shared/finance/sales-vat");
 const { AppError } = require("../../../utils/errors");
@@ -274,6 +276,21 @@ const typeNames = (row) => ({
 });
 
 /**
+ * Is the delivery outside the port's country (COST-7)? Read from the places in
+ * the catalogue. An address is not in it, its town is: "Bonanjo, Douala" is read
+ * piece by piece. Null when a country cannot be told, or nobody named a delivery.
+ */
+async function deliveredAbroad(client, file) {
+  if (!file.port_name || !file.delivery_name) return null;
+  const pieces = (name) => [name, ...String(name).split(",")].map((v) => String(v).trim()).filter(Boolean);
+  const [port, door] = [pieces(file.port_name), pieces(file.delivery_name)];
+  const known = await geoPlace.resolveVerified(client, [...port, ...door]);
+  const countryOf = (names) => names.map((n) => known.get(n)).find((p) => p && p.country)?.country || null;
+  const [from, to] = [countryOf(port), countryOf(door)];
+  return from && to ? from !== to : null;
+}
+
+/**
  * Build the proposal.
  *
  * @returns { file, tier, bands: [{ tier, lines }], counts, defaults }
@@ -362,7 +379,10 @@ async function build(client, { dossierId, quoteRequestId = null, tier = "FULL", 
     items.push({ ...chosen, tier: it.tier, sort_order: it.sort_order, siblings: ordered });
   }
 
-  const rateRows = await repo.ratesForItems(client, items.map((i) => i.dictionary_item_id));
+  // COST-6: the order of the journey, for the list on screen and for the sheet.
+  const offered = inJourneyOrder(items, requestScope.directionOf(file));
+
+  const rateRows = await repo.ratesForItems(client, offered.map((i) => i.dictionary_item_id));
 
   const bands = new Map(TIERS.map((t) => [t, []]));
   // Into the sheet's currency when the caller names one — see toSheetCurrency.
@@ -370,9 +390,15 @@ async function build(client, { dossierId, quoteRequestId = null, tier = "FULL", 
   const inSheet = (priced) => toSheetCurrency(client, priced, sheet && { ...sheet, date }, fx);
 
   // Over the whole offer at once: one line per part of the work, never two.
-  const places = requestScope.placeCharges(items, scoped);
+  // COST-7: then the lines only a delivery outside the port's country has.
+  const places = requestScope.placeDestination(
+    offered,
+    requestScope.placeCharges(offered, scoped),
+    await deliveredAbroad(client, file),
+    { transitService: file.service_territory === "TRANSIT_HINTERLAND" },
+  );
 
-  for (const [at, item] of items.entries()) {
+  for (const [at, item] of offered.entries()) {
     const rows = rateRows.get(item.dictionary_item_id) || [];
     const place = places[at];
     const placeTier = place.tier;
@@ -398,7 +424,7 @@ async function build(client, { dossierId, quoteRequestId = null, tier = "FULL", 
       disbursement_vat_transparent: isDisbursement && item.disbursement_vat_transparent !== false,
       ...vatColumns(vat),
       tier: placeTier,
-      sort_order: item.sort_order,
+      sort_order: at + 1,
       // E2E-20: why the charge was moved in or out of the core list, if it was.
       scope_moved: place.moved,
       scope_note_en: note ? note.en : null,

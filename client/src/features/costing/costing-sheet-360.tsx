@@ -1204,7 +1204,8 @@ export function CostingSheet360({
   const pills = (
     <>
       <Pill tone={stateTone(c, tone)}>{stateLabel(c)}</Pill>
-      {ccy !== "XAF" && <Pill tone="orange">{ccy}</Pill>}
+      {/* The one currency of the sheet, whichever it is (COST-10). */}
+      <Pill tone={ccy !== "XAF" ? "orange" : "mute"}>{`${tr("Currency")} ${ccy}`}</Pill>
     </>
   );
   /** The file or the request it prices, as a way there. */

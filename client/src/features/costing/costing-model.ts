@@ -156,6 +156,14 @@ export const lineVat = (l: LineDraft, decimals: number): number =>
  *  is not a clean rate. Client-only — the server reads the rate and amount. */
 export type VatMode = "RATE" | "AMOUNT";
 
+/** The line at `from` goes to `to`; the lines between shift by one (COST-4). Past either end is that end. */
+export function moveTo<T>(rows: T[], from: number, to: number): T[] {
+  const at = Math.min(Math.max(to, 0), rows.length - 1);
+  const next = [...rows];
+  next.splice(at, 0, ...next.splice(from, 1));
+  return next;
+}
+
 /** One line as the worksheet holds it while being edited. */
 export type LineDraft = {
   dictionary_item_id?: string;

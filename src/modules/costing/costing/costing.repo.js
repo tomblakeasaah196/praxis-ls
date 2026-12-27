@@ -650,6 +650,9 @@ async function requestForCosting(client, quoteRequestId) {
             -- E2E-20: the scope the request carries, so Suggest Charges ticks
             -- only the work the request asks for (quote_request.scope.js).
             q.incoterm, q.trade_direction, q.service_scope, q.collection_location, q.delivery_location,
+            -- COST-7: is the delivery outside the port's country?
+            COALESCE(NULLIF(q.file_details->>'pod', ''), q.destination_location) AS port_name,
+            COALESCE(NULLIF(q.file_details->>'place_delivery', ''), q.delivery_location) AS delivery_name,
             st.territory AS service_territory
        FROM quote_request q
        LEFT JOIN lead l ON l.lead_id = q.lead_id
@@ -696,7 +699,8 @@ async function dossierForCosting(client, dossierId) {
             -- E2E-20: the scope the file's request carried, when a won request
             -- opened it; the file's own Incoterm otherwise.
             COALESCE(d.incoterm, q.incoterm) AS incoterm, q.trade_direction, q.service_scope,
-            q.collection_location, q.delivery_location, st.territory AS service_territory
+            q.collection_location, q.delivery_location, st.territory AS service_territory,
+            NULLIF(d.pod, '') AS port_name, COALESCE(NULLIF(d.place_delivery, ''), q.delivery_location) AS delivery_name
        FROM dossier_visible d
        LEFT JOIN client_master cm ON cm.client_id = d.client_id
        LEFT JOIN service_type st ON st.service_type_id = d.service_type_id
