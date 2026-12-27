@@ -164,6 +164,17 @@ describe("record 360 · on a desktop", () => {
   beforeEach(() => stubViewport(true));
   afterEach(() => vi.unstubAllGlobals());
 
+  it("opens at the top, however far down the page before it was", async () => {
+    const main = document.createElement("main");
+    main.id = "main-content";
+    document.body.append(main);
+    main.scrollTop = 640;
+    renderApp("/things/r-1", []);
+    expect(await screen.findByRole("heading", { name: "SBX-CST-0002" })).toBeInTheDocument();
+    expect(main.scrollTop).toBe(0);
+    main.remove();
+  });
+
   it("still exchanges ?focus= for the route, so old deep links land", async () => {
     const log: string[] = [];
     renderApp("/things?focus=r-1", log);

@@ -101,7 +101,7 @@ describe("what a transit order offers", () => {
     order({ status: "DRAFT", approval_state: null, issue_blockers: ["customs regime"] as never }, OPERATIONS, {}, edit);
     expect(offered()).not.toContain("Send for Approval");
     await userEvent.setup().click(screen.getByRole("button", { name: "Complete the Order" }));
-    expect(edit).toHaveBeenCalledTimes(1);
+    expect(edit).toHaveBeenCalledWith();
   });
 
   it("is locked while it waits, and can be withdrawn", () => {
@@ -182,21 +182,10 @@ describe("a transit order that is approved is locked", () => {
     expect(go).toBeDisabled();
     await user.type(within(box).getByRole("textbox", { name: /Reason/ }), " The value is wrong ");
     await user.click(go);
-    await waitFor(() => expect(edit).toHaveBeenCalledTimes(1));
-    expect(changed).toHaveBeenCalled();
-    expect(h.calls).toEqual([{ path: "/transit-orders/to-1/unlock", method: "POST", body: { reason: "The value is wrong" } }]);
-  });
-
-  it("does not open the form when the server refuses", async () => {
-    const user = userEvent.setup();
-    const edit = vi.fn();
-    order({}, OPERATIONS, { "/transit-orders/to-1/unlock": apiError(422, "The client has signed this transit order, so it can no longer be changed.") }, edit);
-    await user.click(screen.getByRole("button", { name: "Request Unlock" }));
-    const box = await screen.findByRole("dialog", { name: "Unlock This Transit Order" });
-    await user.type(within(box).getByRole("textbox", { name: /Reason/ }), "The value is wrong");
-    await user.click(within(box).getByRole("button", { name: "Unlock and Edit" }));
-    expect(await within(box).findByText(/can no longer be changed/)).toBeInTheDocument();
-    expect(edit).not.toHaveBeenCalled();
+    // The form takes the reason along: saving it is what opens the order.
+    await waitFor(() => expect(edit).toHaveBeenCalledWith("The value is wrong"));
+    expect(changed).not.toHaveBeenCalled();
+    expect(h.calls).toEqual([]);
   });
 
   it("offers neither the pencil nor the padlock once the client has signed", () => {
@@ -222,8 +211,8 @@ describe("a client who refuses to sign", () => {
     order(REFUSED, OPERATIONS, {}, edit);
     expect(offered()).toEqual(["Correct the Order", "View", "Transit order actions"]);
     await user.click(screen.getByRole("button", { name: "Correct the Order" }));
-    await waitFor(() => expect(edit).toHaveBeenCalledTimes(1));
-    expect(h.calls).toEqual([{ path: "/transit-orders/to-1/unlock", method: "POST", body: { reason: "The declared value is wrong" } }]);
+    expect(edit).toHaveBeenCalledWith("The declared value is wrong");
+    expect(h.calls).toEqual([]);
   });
 
   it("keeps sending it again and the signature on paper in the menu", async () => {

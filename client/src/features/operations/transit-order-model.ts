@@ -7,8 +7,8 @@
  * the entity picked earlier. An edit now sends `null`, and the server looks the
  * file's entity up again.
  *
- * Only a draft is saved here: an approved order is locked, and is opened again
- * with a reason before its form is.
+ * An order that has its number stays on its file and its company, so neither is
+ * sent: the form shows them, and the server refuses to change them.
  */
 import type * as api from "@/lib/operations-api";
 
@@ -27,9 +27,12 @@ export const regimeBody = (choice: string, other: string) => ({
 
 export function transitOrderSaveBody(
   body: api.TransitOrderInput,
-  { isNew }: { isNew: boolean },
+  { isNew, numbered = false }: { isNew: boolean; numbered?: boolean },
 ): api.TransitOrderInput {
-  return isNew ? body : { ...body, entity_id: body.entity_id || null };
+  if (isNew) return body;
+  if (!numbered) return { ...body, entity_id: body.entity_id || null };
+  const { entity_id: _entity, dossier_id: _file, ...rest } = body;
+  return rest;
 }
 
 /** The lines do not add up to what is declared. */

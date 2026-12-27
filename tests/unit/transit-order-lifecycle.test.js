@@ -82,7 +82,7 @@ beforeEach(() => {
   mockAllocate.mockResolvedValue({ number: "SLAS-TRO-2026-0019" });
   mockForDossier.mockResolvedValue({ facets: {} });
   jest.spyOn(repo, "getFull").mockImplementation(async (_c, id) => ({ ...ORDER, transit_order_id: id }));
-  jest.spyOn(repo, "listLines").mockResolvedValue([]);
+  jest.spyOn(repo, "listLines").mockResolvedValue([{ label: "Pump parts", packages: 1 }]);
 });
 afterEach(() => jest.restoreAllMocks());
 
@@ -712,9 +712,18 @@ describe('an edit back to "From the file" re-reads the file\'s entity', () => {
 /** "Choosing Other must let you write which document it is" (TRO-06). */
 describe("the other document on the checklist", () => {
   const complete = { entity_id: "e", dossier_id: "d", customs_regime: "IM4", service_direction: "IMPORT", declared_value: 1 };
+  const cargo = [{ label: "Pump parts" }];
+
+  /** An order with nothing on it was approved, signed and lodged (review, 26/12/2026). */
+  test("an order is not complete without its cargo", () => {
+    const needed = ["at least one cargo line with a description"];
+    expect(rules.issueBlockers(complete, cargo)).toEqual([]);
+    for (const lines of [[], undefined, null, [{ label: "  " }]]) expect(rules.issueBlockers(complete, lines)).toEqual(needed);
+    expect(() => rules.assertCanIssue(complete, [])).toThrow(/cargo line/);
+  });
 
   test("an order is not complete until it is named", () => {
-    const blockers = (submitted_docs) => rules.issueBlockers({ ...complete, submitted_docs });
+    const blockers = (submitted_docs) => rules.issueBlockers({ ...complete, submitted_docs }, cargo);
     expect(blockers([{ code: "INVOICE" }, { code: "OTHER" }])).toEqual(["name of the other document"]);
     expect(blockers([{ code: "OTHER", note: "  " }])).toEqual(["name of the other document"]);
     expect(blockers([{ code: "OTHER", note: "Fumigation certificate" }])).toEqual([]);
