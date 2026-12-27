@@ -413,10 +413,12 @@ async function publicDocument(client, { key, lang = "en" }) {
   const langs = doc.published.langs || {};
   const l = pickLang(langs, lang);
   if (!l) throw new AppError("NOT_FOUND", "Document not found", 404);
+  // On a site allowed one language (LAN-03), that one, and German, which the law asks of two pages.
+  const only = await require("../site_settings/site_switches").onlyLanguage(client);
   return {
     key: doc.doc_key,
     kind: doc.kind,
-    languages: Object.keys(langs),
+    languages: Object.keys(langs).filter((x) => !only || [only, "de", l].includes(x)),
     published_at: doc.published_at,
     ...oneLanguage(doc, doc.published, l),
   };
