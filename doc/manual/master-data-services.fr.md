@@ -26,7 +26,7 @@ nouvelle entreprise ; votre administrateur peut les modifier dans [Control · Ro
 | Super Admin | Voir, ajouter, modifier, archiver | Voir, ajouter, modifier, désactiver | Voir, définir, importer, tenir les transporteurs |
 | Accountant | Voir | Voir, ajouter, modifier, désactiver | Voir, définir, importer, tenir les transporteurs |
 | Finance | Voir | Voir, ajouter, modifier | Voir, définir, importer, tenir les transporteurs |
-| Operations | Voir, et publier une chaîne de jalons | Voir | Voir |
+| Operations | Voir, et modifier les jalons | Voir | Voir |
 | Sales, Management (« Comité de direction ») et les autres rôles | Voir | Voir | Voir |
 | CEO | Tout | Tout | Tout |
 
@@ -35,9 +35,9 @@ registre voit la liste et chaque page, sans **New Service Type** (« Nouveau typ
 (« Nouvelle ligne »), **Edit** (« Modifier ») ni **Import** (« Importer »), et une cellule de tarif
 affiche son montant sans rien ouvrir.
 
-La chaîne de jalons d'un type de service appartient à Operations : publier une nouvelle version relève du
-droit sur les jalons, pas de celui sur les types de service, si bien qu'un responsable des opérations tient
-les chaînes sans modifier les services eux-mêmes.
+Les jalons d'un service appartiennent à Operations : les modifier relève du droit sur les jalons, pas de celui
+sur les types de service, si bien qu'un responsable des opérations tient les étapes sans modifier les services
+eux-mêmes.
 
 ## Types de service {#mds-service-types screen=/master/service-types}
 
@@ -63,13 +63,12 @@ Les pastilles à côté du nom indiquent si le service est **Active** (« Actif 
 service **System** (« Système ») livré avec le produit, et son territoire, par exemple **International
 Import** (« Import international »).
 
-La ligne de préparation indique ce dont dispose un service : une chaîne de jalons active, au moins une ligne
-du catalogue, un premier dossier, une première facture définitive. Un service sans chaîne affiche
-**No milestone template** (« Aucun modèle de jalons ») à la place, avec **Publish First Template**
-(« Publier le premier modèle ») pour la personne qui peut en publier un. Une fois la chaîne en place, elle
-indique **Ready** (« Prêt ») et coche le reste au fur et à mesure.
+La ligne de préparation indique ce dont dispose un service : des jalons, au moins une ligne du catalogue, un
+premier dossier, une première facture définitive. Un service sans étapes affiche **No Milestones**
+(« Aucun jalon ») à la place, avec **Add the Stages** (« Ajouter les étapes ») pour la personne qui peut les
+ajouter. Une fois les étapes en place, elle indique **Ready** (« Prêt ») et coche le reste au fur et à mesure.
 
-Les chiffres en dessous sont les dossiers du service (et combien sont encore en cours), sa chaîne de jalons,
+Les chiffres en dessous sont les dossiers du service (et combien sont encore en cours), son nombre d'étapes,
 les lignes du catalogue avec lesquelles il est vendu et ce qu'il a facturé,
 dans la devise de base de votre entreprise. Appuyez sur un chiffre pour ouvrir l'onglet correspondant.
 
@@ -98,9 +97,9 @@ un service pour ouvrir sa page, puis sur retour pour revenir à la liste.
 
 3. Appuyez sur **Save** (« Enregistrer »).
 
-Un nouveau service n'a encore ni chaîne de jalons ni lignes du catalogue : sa ligne de préparation
-indique donc **No milestone template** (« Aucun modèle de jalons »). Donnez-lui les deux avant l'ouverture
-du premier dossier ([Publier une chaîne de jalons](#mds-st-chain), [L'onglet Dictionary](#mds-st-dictionary)).
+Un nouveau service n'a encore ni étapes ni lignes du catalogue : sa ligne de préparation indique donc
+**No Milestones** (« Aucun jalon »). Donnez-lui les deux avant l'ouverture du premier dossier
+([Modifier les jalons d'un service](#mds-st-chain), [L'onglet Dictionary](#mds-st-dictionary)).
 
 ### Modifier, archiver ou restaurer un type de service {#mds-st-edit needs="MOD-79 edit"}
 
@@ -136,21 +135,20 @@ Un service **System** (« Système ») ne peut pas être archivé : il est livr�
 
 ## L'onglet Milestones {#mds-st-milestones screen=/master/service-types?tab=Milestones}
 
-L'onglet Milestones montre la chaîne d'étapes avec laquelle démarre chaque nouveau dossier de ce service :
-le code de chaque étape, ses noms en français et en anglais, son poids dans l'avancement du dossier, son
-responsable et le nombre de jours après l'ouverture du dossier au bout duquel elle est due.
+L'onglet Milestones montre, dans l'ordre, les étapes avec lesquelles démarre chaque nouveau dossier de ce
+service : le nom de chacune, sa part du temps, le nombre de jours que cela représente à peu près et son
+responsable.
 
-![La chaîne de jalons d'un service](shot:mds-st-milestones)
+![Les jalons d'un service](shot:mds-st-milestones)
 
 | Élément | Ce qu'il montre |
 |---|---|
-| Les étapes | La chaîne de la version en vigueur, dans l'ordre |
-| **Publish New Version** (« Publier une nouvelle version ») | Ouvre l'éditeur de chaîne ([Publier une chaîne de jalons](#mds-st-chain)) |
+| Les étapes | Ce avec quoi démarre le prochain dossier |
+| **Edit** (« Modifier ») et les trois points | Modifient une étape, la déplacent, en ajoutent une à côté ou la retirent ([Modifier les jalons d'un service](#mds-st-chain)) |
 | **Scheduling Policy** (« Politique de planification ») | La politique propre à ce service : ce que deviennent les dates quand une étape finit en avance ou en retard, et combien de temps avant sa date une étape s'affiche **Due Soon** (« Échéance proche ») |
-| **Open in Milestones** (« Ouvrir dans Jalons ») | Ouvre la même chaîne dans [Operations · Milestones](/operations/milestones) |
 
-En LIVE, les noms d'une étape peuvent être corrigés sur place : appuyez sur le nom, saisissez le nouveau
-nom, puis appuyez sur `Enter`.
+La même liste se trouve dans [Operations · Milestones](/operations/milestones), sous **Every Service**
+(« Chaque service »).
 
 Dans un dossier, chaque étape dit où elle en est :
 
@@ -189,30 +187,23 @@ Chaque personne choisit si ces messages lui parviennent aussi par e-mail : la li
 (« Dossiers et échéances ») dans
 [Choisir comment les notifications vous parviennent](#ws-notifications-preferences).
 
-### Publier une chaîne de jalons {#mds-st-chain needs="MOD-31 create"}
+### Modifier les jalons d'un service {#mds-st-chain needs="MOD-31 create"}
 
 1. En LIVE, ouvrez l'onglet **Milestones** (« Jalons ») du service.
-2. Appuyez sur **Publish New Version** (« Publier une nouvelle version »). L'éditeur s'ouvre sur la chaîne
-   en vigueur.
-   ![L'éditeur de chaîne de jalons](shot:mds-st-chain)
-3. Modifiez les étapes : leurs noms, leur poids, leur responsable, leur ordre (les flèches), ou retirez-en
-   une avec **Remove** (« Retirer »). Appuyez sur **Show details for** (« Afficher le détail de ») une
-   étape pour voir sa durée minimale, son segment, le document qu'elle demande et ce qui la termine toute
-   seule.
-4. Pour repartir de la chaîne livrée avec le produit, appuyez sur **Restore the Default** (« Restaurer la
-   chaîne par défaut ») et confirmez.
-5. Appuyez sur **Publish New Version**.
+2. Appuyez sur **Edit** (« Modifier ») sur une étape, modifiez-la et appuyez sur **Save Changes**
+   (« Enregistrer les modifications »). Les trois points à côté la déplacent, ajoutent une étape avant ou après
+   elle, ou la retirent.
+   ![Modifier une étape d'un service](shot:mds-st-chain)
 
-Une chaîne compte entre 3 et 15 étapes, et les poids de chaque segment totalisent 100. Les dossiers déjà
-ouverts gardent les étapes qu'ils ont reçues ; la nouvelle version est celle avec laquelle démarre le
-prochain dossier. **Milestone Owners…** (« Responsables des jalons… ») tient la liste des responsables
-qu'une étape peut avoir, par exemple la douane ou la compagnie maritime.
+Il n'y a rien à publier : chaque modification est enregistrée aussitôt, et le prochain dossier démarre avec
+elle. Les dossiers déjà ouverts gardent les étapes qu'ils ont reçues. Les parts totalisent toujours 100 %, car
+les autres étapes s'adaptent. Toute la fenêtre, avec ses règles, est expliquée dans
+[Les étapes d'un service](#ms-services).
 
-Le segment d'une étape est la partie de la chaîne à laquelle elle appartient. La plupart des services n'en
-ont qu'un, **Main** (« Principal »). Deux sortes de services en ont plusieurs, parce qu'ils ne se terminent
-pas à une date de livraison :
+Un service compte entre 1 et 15 étapes. La plupart ont une seule liste, **Main** (« Principal »). Deux sortes
+de services ont plusieurs parties, parce qu'ils ne se terminent pas à une date de livraison :
 
-| Service | Ses segments | Quand ses étapes sont attendues |
+| Service | Ses parties | Quand ses étapes sont attendues |
 |---|---|---|
 | Entreposage | **Inbound** (« Entrées »), **Steady (Cadence)** (« Régime courant (cadence) »), **Outbound** (« Sorties ») | Les entrées comptent depuis l'ouverture du dossier. Les sorties n'ont pas de date tant que l'ordre de sortie n'est pas terminé, puis comptent à partir de lui |
 | Un accord compté en mois, comme la représentation commerciale | **Mandate** (« Mandat »), **Steady (Cadence)**, **Renewal** (« Renouvellement ») | Le mandat compte depuis l'ouverture du dossier. Le renouvellement se décide le jour où l'accord se termine |
@@ -220,34 +211,20 @@ pas à une date de livraison :
 Les étapes **Steady (Cadence)** reviennent chaque jour, semaine, mois, trimestre ou année : elles n'ont pas
 de date et ne sont jamais en retard.
 
-Deux détails d'une étape décident de la façon dont un dossier avance :
-
-| Détail | Ce qu'il fait |
-|---|---|
-| **Required Document** (« Document exigé ») | L'étape se termine avec ce document, ou avec la raison de son absence. Un document de ce type déjà au dossier est repris tout seul |
-| **Completed Automatically When** (« Terminée automatiquement quand ») | Ce qui termine l'étape toute seule : une déclaration en douane enregistrée, un bon de livraison émis, toutes les marchandises livrées, la facture définitive émise ou le dossier terminé. **Never: somebody completes it** (« Jamais : une personne la termine ») la laisse à une personne |
-
 Une étape qui se termine quand le dossier est terminé ne se termine pas à la main : elle se clôt avec le
 dossier.
 
-Si des dossiers de ce service ont été ouverts avant qu'il ait une chaîne, la page propose de leur donner
-celle-ci : appuyez sur le bouton qui se termine par **Open Files Without a Chain** (« dossiers ouverts sans
-chaîne »), qui les compte, et confirmez. Les dossiers terminés et annulés sont laissés tels quels, et un
-dossier qui a déjà une chaîne n'est pas modifié.
+Si des dossiers de ce service ont été ouverts avant qu'il ait des étapes, la page dit combien. Appuyez sur
+**Give the Milestones** (« Donner les jalons ») et confirmez. Les dossiers terminés et annulés sont laissés tels
+quels, et un dossier qui a déjà des jalons n'est pas touché.
 
 #### Messages que vous pouvez voir
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| A chain needs at least 3 stages. (« Une chaîne doit compter au moins 3 étapes. ») | La chaîne est trop courte | Ajoutez une étape |
-| A chain cannot have more than 15 stages. (« Une chaîne ne peut pas compter plus de 15 étapes. ») | La chaîne est trop longue | Retirez une étape |
-| The segment must be one of MAIN, INBOUND, MANDATE, STEADY, OUTBOUND, RENEWAL (« Le segment doit être l'un de ceux-ci : MAIN, INBOUND, MANDATE, STEADY, OUTBOUND, RENEWAL ») | Le segment d'une étape n'est pas dans la liste | Choisissez un segment dans la liste |
-| Every stage needs a French name. (« Chaque étape a besoin d'un nom français. ») | Une étape n'a pas de nom en français | Saisissez son nom en français |
-| This service type has no published milestone chain yet (« Ce type de service n'a pas encore de chaîne de jalons publiée ») | Vous avez appuyé sur Apply avant qu'une chaîne soit publiée | Publiez d'abord une chaîne |
-| Service types are the same in Live and Test, and are changed in Live. Switch to Live to make changes. (« Les types de service sont les mêmes en Live et en Test, et se modifient en Live. Passez en Live pour faire des modifications. ») | Vous êtes en TEST, où une chaîne se lit seulement | Passez en LIVE et publiez-la là : TEST suit tout seul |
-
-[Vidéo : la chaîne de jalons d'un service](video:mds1-services-costs-rates@01:18)
-[Vidéo : l'éditeur de chaîne de jalons](video:mds1-services-costs-rates@01:31)
+| A service keeps at least one stage. (« Un service garde au moins une étape. ») | Vous avez voulu retirer la dernière | Ajoutez d'abord une autre étape |
+| This service has no stages yet. Add them first. (« Ce service n'a pas encore d'étapes. Ajoutez-les d'abord. ») | Vous avez appuyé sur **Give the Milestones** et quelqu'un vient de retirer les étapes | Ajoutez les étapes, puis appuyez de nouveau |
+| Service types are the same in Live and Test, and are changed in Live. Switch to Live to make changes. (« Les types de service sont les mêmes en Live et en Test, et se modifient en Live. Passez en Live pour faire des modifications. ») | Vous êtes en TEST, où les étapes se lisent seulement | Passez en LIVE et modifiez-les là : TEST suit tout seul |
 
 ## L'onglet Details {#mds-st-details screen=/master/service-types?tab=Details}
 
@@ -630,8 +607,8 @@ tarif clôt le précédent la veille de son début. Une rangée sans devise pren
 ```
 
 ```legend mds-st-milestones
-1: Publie une nouvelle version de la chaîne
-2: La même chaîne dans Operations
+1: Modifie cette étape
+2: La déplace, en ajoute une à côté ou la retire
 ```
 
 ```legend mds-st-late
@@ -640,8 +617,8 @@ tarif clôt le précédent la veille de son début. Une rangée sans devise pren
 ```
 
 ```legend mds-st-chain
-1: Les responsables possibles d'une étape
-2: Retire une étape de la chaîne
+1: Les autres étapes s'y adaptent
+2: Le prochain dossier démarre avec
 ```
 
 ```legend mds-st-dictionary

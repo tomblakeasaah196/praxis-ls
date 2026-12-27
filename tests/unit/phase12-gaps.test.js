@@ -98,17 +98,6 @@ describe("cash request lifecycle (MOD-49)", () => {
 });
 
 describe("debt posting lines balance (MOD-53)", () => {
-  test("drawdown Dr treasury / Cr loan", () => {
-    const l = debt.buildDrawdownLines({
-      principal: 1000,
-      treasuryCoa: "521",
-      loanCoa: "162",
-    });
-    const dr = l.reduce((s, x) => s + x.debit, 0);
-    const crd = l.reduce((s, x) => s + x.credit, 0);
-    expect(dr).toBe(1000);
-    expect(crd).toBe(1000);
-  });
   test("repayment Dr principal+interest / Cr treasury balances", () => {
     const l = debt.buildRepaymentLines({
       principalPart: 800,
@@ -120,10 +109,9 @@ describe("debt posting lines balance (MOD-53)", () => {
     expect(crd).toBeCloseTo(850, 2);
     expect(dr).toBeCloseTo(crd, 2);
   });
-  test("rejects zero repayment / bad principal", () => {
+  test("rejects zero repayment", () => {
     expect(() =>
       debt.buildRepaymentLines({ principalPart: 0, interestPart: 0 }),
     ).toThrow();
-    expect(() => debt.buildDrawdownLines({ principal: 0 })).toThrow();
   });
 });

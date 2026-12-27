@@ -3,10 +3,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import i18n from "i18next";
 import "@/lib/i18n";
 import type { MilestoneInstance } from "@/lib/operations-api";
-import { advanceLabel, dayGap, forecastLine, neighbours, shareBeside, stageCode, whenLine, workingTime } from "./milestone-words";
+import { advanceLabel, dayGap, forecastLine, neighbours, plusDays, proofName, shareBeside, stageCode, wayBackLine, whenLine, workingTime } from "./milestone-words";
 
 afterEach(async () => {
   await i18n.changeLanguage("en");
+});
+
+describe("a document the company's own list does not name", () => {
+  it("keeps the capitals of a short name", () => {
+    expect(["MAWB", "HAWB", "BAE", "EUR1", "NIU", "SIGNED_CMR"].map(proofName)).toEqual(["MAWB", "HAWB", "BAE", "EUR1", "NIU", "Signed CMR"]);
+    expect(["POD", "AWB", "IMPORT_PERMIT"].map(proofName)).toEqual(["Proof of Delivery", "Air Waybill", "Import Permit"]);
+    expect(proofName(null)).toBe("");
+  });
 });
 
 describe("dates", () => {
@@ -64,6 +72,31 @@ describe("the one date of a stage", () => {
 
   it("claims nothing about work a closed file never did", () => {
     expect(at({ health: "DELAYED" }, true)).toEqual({ text: "Not Done", late: false });
+  });
+});
+
+describe("an empty container on its way back", () => {
+  const back = (way_back: MilestoneInstance["way_back"], more: Partial<MilestoneInstance> = {}) =>
+    ({ milestone_instance_id: "m", dossier_id: "d", status: "PENDING", health: "OK", planned_due: "2027-01-13", forecast_due: "2027-01-13", way_back, ...more }) as MilestoneInstance;
+  const typed = { days: 10, left_on: "2027-01-03", abroad: true, last_free_day: "2027-01-13" };
+
+  it("shows the shipping line's own last day, not an estimate", () => {
+    expect(whenLine(back(typed)).text).toBe("Last free day 13 Jan 2027");
+    expect(whenLine(back({ ...typed, left_on: null, last_free_day: null })).text).toBe("Estimated 13 Jan 2027");
+    expect(whenLine(back({ days: null, left_on: null, abroad: true, last_free_day: null }, { planned_due: null, forecast_due: null })).text).toBe("No date yet");
+  });
+
+  it("says what the days count from, or that there is no deadline", () => {
+    expect(wayBackLine(back(typed))).toBe("10 days free since it left the port on 03 Jan 2027");
+    expect(wayBackLine(back({ ...typed, days: 1, left_on: null }))).toBe("1 day free from the day it leaves the port");
+    expect(wayBackLine(back({ ...typed, days: null }))).toMatch(/^No deadline until/);
+    expect(wayBackLine(back({ ...typed, days: null, abroad: false }))).toMatch(/^Expected right after the delivery/);
+    expect(wayBackLine(back(null))).toBeNull();
+  });
+
+  it("counts the days of the calendar", () => {
+    expect(plusDays("2027-01-30", 3)).toBe("2027-02-02");
+    expect(plusDays("2027-01-03T00:00:00.000Z", 0)).toBe("2027-01-03");
   });
 });
 

@@ -22,10 +22,9 @@
  */
 "use strict";
 
-const { vatRows, rateOf, rateText } = require("./vat-amounts");
+const { vatRows, amountOf, rateOf, rateText } = require("./vat-amounts");
 
 const has = (v) => v !== undefined && v !== null && String(v).trim() !== "";
-const amountOf = (l) => (has(l.amount) ? Number(l.amount) : Number(l.qty || 1) * Number(l.unit || 0));
 const isPassedOn = (l) => Boolean(l) && l.is_disbursement === true;
 
 const SUBTOTAL = { en: "Subtotal", fr: "Total HT" };

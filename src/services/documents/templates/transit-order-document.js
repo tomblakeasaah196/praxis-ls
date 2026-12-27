@@ -42,6 +42,7 @@
 
 const k = require("./kit");
 const s = require("./sheet");
+const { CLIENT, BL } = require("./sample-records");
 
 const { L, has } = s;
 const TITLE = L("Ordre de transit", "Transit Order");
@@ -73,11 +74,15 @@ function shipment(d, cfg) {
   ]);
 }
 
-/** The cargo. The declared currency is named in the heading, never on every line. */
+/**
+ * The cargo, one line of the page for each. The clerk reads the HS codes down
+ * their column. The declared currency is named in the heading, never on every line.
+ */
 function cargo(d, cfg, ccy) {
-  const rows = (d.lines || []).filter(Boolean).map((l) => ({
+  const lines = (d.lines || []).filter(Boolean);
+  const rows = lines.map((l) => ({
     label: l.label,
-    note: has(l.hs_code) ? `${pick(L("Code SH", "HS Code"), cfg)} ${l.hs_code}` : null,
+    hs: l.hs_code || "",
     marks: l.marks || "",
     packages: l.packages,
     weight: l.weight || "",
@@ -85,6 +90,7 @@ function cargo(d, cfg, ccy) {
   }));
   return s.table([
     { key: "label", label: L("Désignation de la marchandise", "Cargo Description"), weight: 2.4 },
+    ...(lines.some((l) => has(l.hs_code)) ? [{ key: "hs", label: L("Code SH", "HS Code"), code: true, ink: true }] : []),
     { key: "marks", label: L("Marques et numéros", "Marks and Numbers"), weight: 1.2 },
     { key: "packages", label: L("Colis", "Packages"), num: true },
     { key: "weight", label: L("Poids", "Weight"), num: true },
@@ -107,7 +113,7 @@ function totals(d, cfg, ccy) {
     label: s.inCurrency(L("Valeur déclarée", "Declared Value"), unitOf(ccy, cfg)),
     value: k.figure(amount, ccy, cfg),
     words: cfg.show && cfg.show.words === false ? null : s.amountInWords(amount, ccy, cfg, entry ? entry.decimals : null),
-    note: has(d.declared_value_xaf) ? `${pick(L("Contre-valeur", "Equivalent"), cfg)}: ${s.fig(k.figure(d.declared_value_xaf, "XAF", cfg))} ${unitOf("XAF", cfg)}` : null,
+    note: has(d.declared_value_xaf) ? `${pick(L("Contre-valeur", "Equivalent"), cfg)}${s.colon(cfg.language)} ${s.fig(k.figure(d.declared_value_xaf, "XAF", cfg))} ${unitOf("XAF", cfg)}` : null,
   });
 }
 
@@ -171,7 +177,11 @@ function build(data, cfg, entity, verify) {
   const d = data || {};
   const ccy = String(d.currency || cfg.base_currency || "XAF").toUpperCase();
   const co = entity.legal_name || pick(L("nous", "us"), cfg);
-  const cancelled = String(d.status || "").toUpperCase() === "CANCELLED";
+  const status = String(d.status || "").toUpperCase();
+  const cancelled = status === "CANCELLED";
+  // Opened again to be corrected, an order keeps the number the client was told
+  // and is approved no longer: unsaid, it would read as the one they hold.
+  const number = [has(d.number) ? d.number : null, status === "DRAFT" || !has(d.number) ? pick(DRAFT, cfg) : null].filter(has).join(" · ");
   // A seal carries the QR (one per page, §3.12a), so the foot then prints none.
   const signed = Array.isArray(d.seals) && d.seals.length > 0;
   // A cancelled order must never be taken for one: across the page, and in
@@ -179,7 +189,7 @@ function build(data, cfg, entity, verify) {
   const sheet = cancelled && !cfg.watermark ? { ...cfg, watermark: pick(CANCELLED, cfg) } : cfg;
   return s.print({
     title: TITLE,
-    number: has(d.number) ? d.number : pick(DRAFT, cfg),
+    number,
     docTitle: `${pick(TITLE, cfg)} ${has(d.number) ? d.number : ""}`.trim(),
     blocks: [
       cancelled ? s.facts([[L("Statut", "Status"), pick(L("Annulé", "Cancelled"), cfg), { sub: d.cancel_reason }]]) : null,
@@ -199,19 +209,19 @@ function build(data, cfg, entity, verify) {
     foot: {
       // What the document IS, said once, at the end.
       provenance: L("Autorisation de transit", "Transit authorisation"),
-      verify: signed ? null : verify,
+      verify, signed,
     },
   }, sheet, entity);
 }
 
 const sampleData = {
   number: "TRO-2026-0019", date: "2026-07-27", direction: "IMPORT", status: "ISSUED",
-  client: "CIMENCAM SA",
-  party: { name: "CIMENCAM SA", lines: [] },
-  client_lines: ["Bonabéri, Douala", "NIU P012345678"],
+  client: CLIENT.name,
+  party: { name: CLIENT.name, lines: [] },
+  client_lines: ["Bonabéri, Douala", CLIENT.lines[0]],
   dossier_ref: "SFI-2026-0044",
-  conveyance: "MSC ARUSHI / 128W", conveyance_label: L("Navire / Voyage", "Vessel / Voyage"),
-  transport_ref: "MEDUDL4471820", transport_ref_label: L("Connaissement (BL)", "Bill of Lading"),
+  conveyance: "Exemple Star / 128W", conveyance_label: L("Navire / Voyage", "Vessel / Voyage"),
+  transport_ref: BL, transport_ref_label: L("Connaissement (BL)", "Bill of Lading"),
   origin: "Antwerp (BEANR)", destination: "Douala (CMDLA)",
   arrival_date: "2026-07-24", departure_date: "2026-07-28",
   place_of_delivery: "Entrepôt client, Bonabéri, Douala",

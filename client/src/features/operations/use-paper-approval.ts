@@ -20,6 +20,7 @@ export function usePaperApproval({
   submit,
   withdraw,
   issue,
+  asks = true,
   onDone,
 }: {
   kind: PaperKind;
@@ -27,6 +28,8 @@ export function usePaperApproval({
   submit: (id: string) => Promise<Paper>;
   withdraw: (id: string) => Promise<Paper>;
   issue: (id: string) => Promise<Paper>;
+  /** Whether a chain applies. Without one nobody is asked: it is approved at once, and the question says so. */
+  asks?: boolean | null;
   onDone: () => void;
 }) {
   const toast = useToast();
@@ -53,7 +56,11 @@ export function usePaperApproval({
     /** Render it once on the page: the questions open in it. */
     dialog,
     async onSubmit() {
-      const ok = await confirm({
+      const ok = await confirm(asks === false ? {
+        title: paperWord(kind, "issueTitle"),
+        body: tr("No approval chain applies to this order: it is approved at once, gets its number and is locked. Your company then signs it before it goes to the client."),
+        confirmLabel: paperWord(kind, "issueLabel"),
+      } : {
         title: paperWord(kind, "submitTitle"),
         body: tr("It goes to the approval chain and is locked while it waits. Once approved, you can send it to the client."),
         confirmLabel: tr("Send for Approval"),

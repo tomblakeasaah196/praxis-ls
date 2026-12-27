@@ -371,8 +371,12 @@ export type Milestone = {
   code: string;
   label: string;
   label_en?: string | null;
-  planned_due?: string | null;
-  forecast_due?: string | null;
+  /** The stage that carries the delivery date. */
+  is_delivery?: boolean;
+  /** The delivery date somebody entered on the file, on that stage only. */
+  promised_on?: string | null;
+  /** The date the app expects, only where the company shows it to its clients. */
+  estimated_on?: string | null;
   status: string;
   completed_at?: string | null;
   stage_seq?: number;
@@ -896,8 +900,9 @@ export type QuotationLine = {
 export type QuotationDetail = {
   quotation: QuotationCard & {
     payment_terms_days: number | null;
-    /** `made_of`: what the total adds up from, as the PDF prints it, in the reader's language. */
-    totals: { ht: number; vat: number; ttc: number; made_of: { label: string; amount: number }[] };
+    /** `made_of`: what the total adds up from, as the PDF prints it, in the reader's language.
+     *  `rate_note`: the rate of its invoice, on a quotation in another currency than francs. */
+    totals: { ht: number; vat: number; ttc: number; made_of: { label: string; amount: number }[]; rate_note?: string | null };
     /** The price table's rows exactly as the PDF prints them. */
     lines: QuotationLine[];
     decline_reason: string | null;

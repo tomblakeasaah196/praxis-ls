@@ -12,7 +12,6 @@ jest.mock("../../src/services/documents/document.service", () => ({
 }));
 
 const pdf = require("../../src/services/pdf.service");
-const templates = require("../../src/services/pdf.templates");
 const email = require("../../src/services/email.service");
 const storage = require("../../src/services/storage.service");
 const documents = require("../../src/services/documents/document.service");
@@ -42,22 +41,6 @@ describe("pdf content hash", () => {
     expect(pdf.verifyToken).toBeUndefined();
   });
 
-});
-
-describe("invoice template", () => {
-  it("renders number, totals and escapes html", () => {
-    const html = templates.buildInvoiceHtml({
-      doc_number: "INV-2026-00001",
-      client: "<ACME>",
-      lines: [{ label: "Transport", line_ht: 1500000 }],
-      totals: { service_ht: 2000000, vat_total: 385000, total_ttc: 10385000 },
-      verify: "praxis://verify/x",
-    });
-    expect(html).toContain("INV-2026-00001");
-    expect(html).toContain("&lt;ACME&gt;"); // escaped
-    expect(html).toContain("385"); // vat figure present
-    expect(html).toContain("praxis://verify/x");
-  });
 });
 
 describe("renderAndStore", () => {

@@ -104,6 +104,9 @@ const SPECIALS: Record<string, SpecialText> = {
   "milestone.stage_edited": { text: "You changed a stage of an operations file", kind: "update" },
   "milestone.stage_moved": { text: "You moved a stage of an operations file", kind: "update" },
   "milestone.stage_taken_off": { text: "You took a stage off an operations file", kind: "delete" },
+  "milestone.free_days_saved": { text: "You changed the days agreed for an empty container", kind: "update" },
+  "milestone.empty_due": { text: "An empty container is due back", kind: "generic" },
+  "milestone.service_stages_saved": { text: "You changed the milestones of a service", kind: "update" },
   "milestone.stage_put_back": { text: "You put a stage back on an operations file", kind: "create" },
   // ── auth ──────────────────────────────────────────────────────────────
   // `auth.token_refreshed` is deliberately absent — the emit was removed on
@@ -388,6 +391,7 @@ const SPECIALS: Record<string, SpecialText> = {
   "entity.tax_obligation_overdue": { text: "A tax obligation is overdue", kind: "generic" },
   "entity.tax_obligation_reminder": { text: "A tax obligation is coming due", kind: "generic" },
   "event_type.approval_needed_set": { text: "You set whether an event needs approval", kind: "update" },
+  "final_invoice.billed_at_real_cost": { text: "You billed charges at what they really cost", kind: "money" },
   "final_invoice.pricing_override": { text: "You overrode the pricing on an invoice", kind: "money", sensitive: true },
   "goods_received.sent_to_warehouse": { text: "You sent a goods receipt to the warehouse", kind: "send" },
   "hr_contract.probation_ending": { text: "A probation period is ending", kind: "generic" },
@@ -654,7 +658,7 @@ const SPECIALS: Record<string, SpecialText> = {
   "entity_address.created": { text: "You added an address to a corporate entity", kind: "create" },
   "inbound.qa_changed": { text: "You changed the quality check of an inbound shipment", kind: "update" },
   "meeting.discovery_prompt_changed": { text: "You changed a client discovery question", kind: "update" },
-  "milestone.committed_date_changed": { text: "You changed an operations file's committed delivery date", kind: "update" },
+  "milestone.committed_date_changed": { text: "You changed an operations file's promised delivery date", kind: "update" },
   "milestone.stage_renamed": { text: "You renamed a stage of a milestone template", kind: "update" },
   "numbering.scheme.updated": { text: "You updated a document numbering scheme", kind: "update" },
   "numbering.start.set": { text: "You set the first number of a document numbering scheme", kind: "update" },

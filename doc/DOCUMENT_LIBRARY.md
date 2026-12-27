@@ -116,6 +116,12 @@ A register row is created first and the file names it (`<table>:<id>`); if linki
 fails, the attachment outbox links it. The Document Type is the register's own list, or the
 `DOCUMENT_TYPE` dictionary for the library (**+** adds one, MOD-05 `create`).
 
+Outside the library, whoever may work on an operations file may attach to it without any vault
+grant (`document_vault.filing.js`): its own papers with MOD-29 `edit`, the proof of what it cost
+(`COST_PROOF`) with MOD-76 `edit`. The upload may then say nothing beyond that file: another
+client, another record, an area, a title, a version or a document another module issues asks for
+MOD-64 `create`, which attaches anything.
+
 ## 8. Versions
 
 **Upload New Version** files one file with `replaces_doc_id`. It takes the place, type, title,

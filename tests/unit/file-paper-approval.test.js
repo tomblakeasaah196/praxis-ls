@@ -20,10 +20,14 @@ jest.mock("../../src/shared/events/emit", () => ({
   emitEvent: jest.fn(async () => {}),
   resolveActorId: jest.fn(async (_c, id) => id),
 }));
+let mockChain = null;
 let mockStart = { autoApproved: false };
 jest.mock("../../src/services/workflow/executor", () => ({
   start: jest.fn(async () => mockStart),
   closeForEntity: jest.fn(async () => 1),
+  workflowFor: jest.fn(async () => mockChain),
+  stepsOf: jest.fn(async () => [{ step_seq: 1, min_amount_xaf: 1000 }]),
+  applicableSteps: (steps, amount) => steps.filter((s) => amount === null || amount >= s.min_amount_xaf),
 }));
 jest.mock("../../src/modules/operations/shipment_details/shipment_details.service", () => ({
   snapshotOnto: jest.fn(), forDossier: jest.fn(async () => ({ facets: {} })),
@@ -170,10 +174,26 @@ describe.each(PAPERS)("%s", (name, paper) => {
   });
 });
 
+/** The question before Send for Approval says what will happen (review, 26/12/2026). */
+test("a draft order says whether sending it for approval asks anybody", async () => {
+  const says = async (over = {}, chain = { workflow_id: "w1" }) => {
+    mockChain = chain;
+    jest.spyOn(orderRepo, "getFull").mockResolvedValue({ ...PAPERS[0][1].row, declared_currency: "XAF", declared_fx_to_xaf: 1, declared_value: 5000, approval_state: null, ...over });
+    jest.spyOn(orderRepo, "listLines").mockResolvedValue([]);
+    return (await orders.get({ query: jest.fn(async () => ({ rows: [] })) }, ID)).approval_chain;
+  };
+  expect(await says()).toBe(true);
+  expect(await says({ declared_value: 10 })).toBe(false);
+  expect(await says({}, null)).toBe(false);
+  expect(await says({ approval_state: "PENDING" })).toBeNull();
+  expect(await says({ status: "ISSUED" })).toBeNull();
+  jest.restoreAllMocks();
+});
+
 test("a value in a currency with no rate on file has no amount, so every step of the chain applies", async () => {
   jest.spyOn(orderRepo, "lockTO").mockResolvedValue({ ...PAPERS[0][1].row, declared_currency: "USD", declared_fx_to_xaf: 1 });
   jest.spyOn(orderRepo, "getFull").mockResolvedValue({ ...PAPERS[0][1].row });
-  jest.spyOn(orderRepo, "listLines").mockResolvedValue([]);
+  jest.spyOn(orderRepo, "listLines").mockResolvedValue([{ label: "Pump parts", packages: 1 }]);
   jest.spyOn(orderRepo, "update").mockResolvedValue({});
   await orders.submitForApproval({ query: jest.fn(async () => ({ rows: [] })) }, { id: ID, actor: ACTOR });
   expect(executor.start).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ amountXaf: null }));

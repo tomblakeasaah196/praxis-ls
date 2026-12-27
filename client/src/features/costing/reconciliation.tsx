@@ -50,6 +50,7 @@ import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { Select } from "@/components/ui/select";
 import { useResource, errMsg } from "@/lib/use-resource";
+import { useDebounced } from "@/lib/use-debounced";
 import { cell, dateFmt, money } from "@/lib/format";
 import { lineName } from "@/lib/dict-label";
 import { serverWords } from "@/lib/server-words";
@@ -60,8 +61,8 @@ import * as api from "@/lib/costing-api";
 import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
 
 /** Signed money, sign carrying the verdict: positive is under budget. */
-const signed = (n: number | null | undefined) =>
-  n === null || n === undefined ? "—" : `${n > 0 ? "+" : ""}${money(n)}`;
+const signed = (n: number | null | undefined, currency: string) =>
+  n === null || n === undefined ? "—" : `${n > 0 ? "+" : ""}${money(n, currency)}`;
 
 const statusTone = (s: api.ReconStatus): Tone =>
   s === "SETTLED" ? "ok" : s === "SUBMITTED" ? "warn" : "mute";
@@ -93,12 +94,14 @@ const PROOF_MAX_BYTES = 15 * 1024 * 1024;
 function LineModal({
   dossierId,
   line,
+  currency,
   editable,
   onClose,
   onChanged,
 }: {
   dossierId: string;
   line: api.ReconLine;
+  currency: string;
   editable: boolean;
   onClose: () => void;
   onChanged: (sheet: api.ReconSheet) => void;
@@ -185,11 +188,11 @@ function LineModal({
     <Modal open size="lg" onClose={onClose} title={budgetLineName(line)} description={tr("What this line allowed, what was paid out on it, and the documents that prove it.")}>
       <div className="space-y-5">
         <KpiRow stack>
-          <KpiTile label={tr("Budget")} value={money(line.budget_ttc)} hint={tr("VAT included")} />
-          <KpiTile label={tr("Disbursed")} value={money(line.disbursed)} hint={tr("Cash paid out")} />
+          <KpiTile label={tr("Budget")} value={money(line.budget_ttc, currency)} hint={tr("VAT included")} />
+          <KpiTile label={tr("Disbursed")} value={money(line.disbursed, currency)} hint={tr("Cash paid out")} />
           <KpiTile
             label={tr("Actual")}
-            value={money(line.actual_ttc)}
+            value={money(line.actual_ttc, currency)}
             hint={
               line.actual_source === "DERIVED"
                 ? line.actual_ttc > 0 && cashSpent(line, line.actual_ttc) === 0
@@ -204,7 +207,7 @@ function LineModal({
           />
           <KpiTile
             label={tr("To Account For")}
-            value={money(owed(line.outstanding))}
+            value={money(owed(line.outstanding), currency)}
             tone={line.outstanding > 0 ? "warn" : "accent"}
           />
         </KpiRow>
@@ -212,7 +215,7 @@ function LineModal({
         {line.over_budget && (
           <Callout tone={line.reason_missing ? "bad" : "warn"}>
             <p>
-              {tv("{{amount}} over the budget.", { amount: money(-line.variance) })}{" "}
+              {tv("{{amount}} over the budget.", { amount: money(-line.variance, currency) })}{" "}
               {line.variance_reason
                 ? cell(line.variance_reason)
                 : line.reason_required
@@ -333,12 +336,14 @@ function LineModal({
 function ReasonModal({
   dossierId,
   lines,
+  currency,
   seed,
   onClose,
   onChanged,
 }: {
   dossierId: string;
   lines: api.ReconLine[];
+  currency: string;
   seed: api.ReconLine;
   onClose: () => void;
   onChanged: (sheet: api.ReconSheet) => void;
@@ -391,7 +396,7 @@ function ReasonModal({
                     label={
                       <span className="flex items-center gap-2">
                         <span className="text-foreground">{budgetLineName(l)}</span>
-                        <span className="micro">{signed(l.variance)}</span>
+                        <span className="micro">{signed(l.variance, currency)}</span>
                       </span>
                     }
                   />
@@ -419,6 +424,7 @@ function ReasonModal({
 function LineRow({
   line,
   editable,
+  currency,
   decimals,
   draft,
   onDraft,
@@ -429,6 +435,7 @@ function LineRow({
 }: {
   line: api.ReconLine;
   editable: boolean;
+  currency: string;
   decimals: number;
   draft: string | undefined;
   onDraft: (v: string) => void;
@@ -465,8 +472,8 @@ function LineRow({
             .join(" · ")}
         </span>
       </td>
-      <td className="num hidden whitespace-nowrap py-2 pr-3 text-right tabular-nums text-muted-foreground sm:table-cell">{money(line.budget_ttc)}</td>
-      <td className="num hidden whitespace-nowrap py-2 pr-3 text-right tabular-nums text-muted-foreground sm:table-cell">{money(line.disbursed)}</td>
+      <td className="num hidden whitespace-nowrap py-2 pr-3 text-right tabular-nums text-muted-foreground sm:table-cell">{money(line.budget_ttc, currency)}</td>
+      <td className="num hidden whitespace-nowrap py-2 pr-3 text-right tabular-nums text-muted-foreground sm:table-cell">{money(line.disbursed, currency)}</td>
       <td className="py-2 pr-3 text-right">
         {editable ? (
           <AmountInput
@@ -478,7 +485,7 @@ function LineRow({
             aria-label={tv("Actual spent on {{line}}", { line: named })}
           />
         ) : (
-          <span className="num whitespace-nowrap tabular-nums">{money(line.actual_ttc)}</span>
+          <span className="num whitespace-nowrap tabular-nums">{money(line.actual_ttc, currency)}</span>
         )}
         {can("edit") && unconfirmed && draft === undefined && (
           <button
@@ -494,7 +501,7 @@ function LineRow({
       <td
         className={`num whitespace-nowrap py-2 pr-3 text-right tabular-nums ${variance < 0 ? "text-[rgb(var(--bad))]" : "text-foreground"}`}
       >
-        {signed(variance)}
+        {signed(variance, currency)}
       </td>
       <td className="py-2 pr-3 text-center">
         {line.justification_required ? (
@@ -625,7 +632,8 @@ function FileSheet() {
   const [local, setLocal] = React.useState<api.ReconSheet | null>(null);
   React.useEffect(() => { setLocal(sheet.data ?? null); }, [sheet.data]);
   const s = local;
-  const decimals = useDecimalsOf()(s?.currency || "XAF");
+  const currency = s?.currency || "XAF";
+  const decimals = useDecimalsOf()(currency);
   const apply = React.useCallback((next: api.ReconSheet) => setLocal(next), []);
 
   // Q16 — "live" is the form re-footing as you type, plus a refetch when the
@@ -694,6 +702,12 @@ function FileSheet() {
       setBusy(false);
     }
   }
+
+  /** A window says why its own step was refused, and never an older refusal. */
+  const openAfresh = (setOpen: (open: boolean) => void) => {
+    setActionError(null);
+    setOpen(true);
+  };
 
   async function commitLine(line: api.ReconLine) {
     const draft = drafts[line.costing_line_id];
@@ -806,7 +820,7 @@ function FileSheet() {
             about={tr("Budget is the approved costing. Actual is what was really spent. To Account For is cash paid out that was neither spent nor handed back.")}
             subtitle={
               s.status === "SETTLED"
-                ? tv("Settled on {{date}}. {{amount}} handed back.", { date: dateFmt(s.settled_at), amount: money(s.returned_total) })
+                ? tv("Settled on {{date}}. {{amount}} handed back.", { date: dateFmt(s.settled_at), amount: money(s.returned_total, currency) })
                 : tr("Prepared by Operations, settled by Finance.")
             }
             action={
@@ -848,10 +862,10 @@ function FileSheet() {
                 )}
                 {s.status === "SUBMITTED" && can("validate") && (
                   <>
-                    <Button loading={busy} onClick={() => setSettleOpen(true)}>
+                    <Button loading={busy} onClick={() => openAfresh(setSettleOpen)}>
                       {tr("Settle")}
                     </Button>
-                    <Button variant="outline" disabled={busy} onClick={() => setRejectOpen(true)}>
+                    <Button variant="outline" disabled={busy} onClick={() => openAfresh(setRejectOpen)}>
                       {tr("Send Back")}
                     </Button>
                   </>
@@ -870,17 +884,17 @@ function FileSheet() {
               </Callout>
             )}
             <KpiRow stack>
-              <KpiTile label={tr("Budget")} value={money(live.budget)} />
-              <KpiTile label={tr("Disbursed")} value={money(live.disbursed)} />
-              <KpiTile label={tr("Actual")} value={money(live.actual)} />
+              <KpiTile label={tr("Budget")} value={money(live.budget, currency)} />
+              <KpiTile label={tr("Disbursed")} value={money(live.disbursed, currency)} />
+              <KpiTile label={tr("Actual")} value={money(live.actual, currency)} />
               <KpiTile
                 label={tr("Variance")}
-                value={signed(live.variance)}
+                value={signed(live.variance, currency)}
                 tone={live.variance < 0 ? "warn" : "accent"}
               />
               <KpiTile
                 label={tr("To Account For")}
-                value={money(live.outstanding)}
+                value={money(live.outstanding, currency)}
                 tone={live.outstanding > 0 ? "warn" : "accent"}
               />
             </KpiRow>
@@ -900,7 +914,7 @@ function FileSheet() {
                 disbursed={live.disbursed}
                 actual={live.actual}
                 labels={{ budget: tr("Budget"), disbursed: tr("Disbursed"), actual: tr("Actual") }}
-                values={{ budget: money(live.budget), disbursed: money(live.disbursed), actual: money(live.actual) }}
+                values={{ budget: money(live.budget, currency), disbursed: money(live.disbursed, currency), actual: money(live.actual, currency) }}
               />
             </div>
 
@@ -911,6 +925,7 @@ function FileSheet() {
               <GradesStrip
                 grades={s.grades}
                 totals={s.totals}
+                currency={currency}
               />
             </div>
           </Panel>
@@ -1051,6 +1066,7 @@ function FileSheet() {
                       key={l.costing_line_id}
                       line={l}
                       editable={editable}
+                      currency={currency}
                       decimals={decimals}
                       draft={drafts[l.costing_line_id]}
                       onDraft={(v) => setDrafts((d) => ({ ...d, [l.costing_line_id]: v }))}
@@ -1064,10 +1080,10 @@ function FileSheet() {
                 <tfoot>
                   <tr className="border-t border-border font-medium">
                     <td className="py-2 pr-3">{tr("Total")}</td>
-                    <td className="num hidden whitespace-nowrap py-2 pr-3 text-right tabular-nums sm:table-cell">{money(live.budget)}</td>
-                    <td className="num hidden whitespace-nowrap py-2 pr-3 text-right tabular-nums sm:table-cell">{money(live.disbursed)}</td>
-                    <td className="num whitespace-nowrap py-2 pr-3 text-right tabular-nums">{money(live.actual)}</td>
-                    <td className="num whitespace-nowrap py-2 pr-3 text-right tabular-nums">{signed(live.variance)}</td>
+                    <td className="num hidden whitespace-nowrap py-2 pr-3 text-right tabular-nums sm:table-cell">{money(live.budget, currency)}</td>
+                    <td className="num hidden whitespace-nowrap py-2 pr-3 text-right tabular-nums sm:table-cell">{money(live.disbursed, currency)}</td>
+                    <td className="num whitespace-nowrap py-2 pr-3 text-right tabular-nums">{money(live.actual, currency)}</td>
+                    <td className="num whitespace-nowrap py-2 pr-3 text-right tabular-nums">{signed(live.variance, currency)}</td>
                     <td colSpan={2} />
                   </tr>
                 </tfoot>
@@ -1092,6 +1108,7 @@ function FileSheet() {
         <LineModal
           dossierId={dossierId}
           line={current}
+          currency={currency}
           editable={editable}
           onClose={() => setOpenLine(null)}
           onChanged={apply}
@@ -1101,6 +1118,7 @@ function FileSheet() {
         <ReasonModal
           dossierId={dossierId}
           lines={lines}
+          currency={currency}
           seed={reasonSeed}
           onClose={() => setReasonLine(null)}
           onChanged={apply}
@@ -1109,6 +1127,7 @@ function FileSheet() {
       {rejectOpen && (
         <SendBackModal
           busy={busy}
+          refused={actionError}
           onClose={() => setRejectOpen(false)}
           onSend={async (reason) => {
             if (await run(() => api.rejectReconciliation(dossierId, reason))) setRejectOpen(false);
@@ -1117,9 +1136,12 @@ function FileSheet() {
       )}
       {settleOpen && s && (
         <SettleModal
+          dossierId={dossierId}
           lines={lines}
+          currency={currency}
           decimals={decimals}
           busy={busy}
+          refused={actionError}
           onClose={() => setSettleOpen(false)}
           onSettle={async (returned) => {
             if (await run(() => api.settleReconciliation(dossierId, returned))) {
@@ -1339,10 +1361,12 @@ function SendStatementModal({
 
 function SendBackModal({
   busy,
+  refused,
   onClose,
   onSend,
 }: {
   busy: boolean;
+  refused: string | null;
   onClose: () => void;
   onSend: (reason: string) => void;
 }) {
@@ -1360,6 +1384,7 @@ function SendBackModal({
         <Field label={tr("Reason")} required>
           <Textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} />
         </Field>
+        {refused && <ErrorState message={refused} />}
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="outline" onClick={onClose} disabled={busy}>
             {tr("Cancel")}
@@ -1380,18 +1405,25 @@ function SendBackModal({
  *
  * Seeded with each line's outstanding amount, because that is the answer when
  * the holder hands back everything they did not spend — which is the normal
- * case and should not need retyping.
+ * case and should not need retyping. When less comes back the file can still be
+ * settled, and the window says who then has how much left to account for.
  */
 function SettleModal({
+  dossierId,
   lines,
+  currency,
   decimals,
   busy,
+  refused,
   onClose,
   onSettle,
 }: {
+  dossierId: string;
   lines: api.ReconLine[];
+  currency: string;
   decimals: number;
   busy: boolean;
+  refused: string | null;
   onClose: () => void;
   onSettle: (returned: Record<string, number>) => void;
 }) {
@@ -1408,7 +1440,13 @@ function SettleModal({
       }),
     );
   });
-  const total = Object.values(returned).reduce((s, v) => s + Number(v || 0), 0);
+  const figures = Object.fromEntries(Object.entries(returned).map(([k, v]) => [k, Number(v || 0)]));
+  const total = Object.values(figures).reduce((s, v) => s + v, 0);
+  const asked = useDebounced(JSON.stringify(figures), 300);
+  const preview = useResource(() => api.previewSettlement(dossierId, JSON.parse(asked)), [dossierId, asked]);
+  // The last answer stays until the next one is in: the window would jump at every figure typed.
+  const owedRef = React.useRef(preview.data);
+  owedRef.current = preview.data ?? owedRef.current;
   // POST /reconciliation/:id/settle is Finance's `validate` on MOD-76.
   const can = useCan("MOD-76");
 
@@ -1436,7 +1474,7 @@ function SettleModal({
                   <tr key={l.costing_line_id} className="border-b border-border/60 last:border-0">
                     <td className="py-2 pr-3 text-foreground">{budgetLineName(l)}</td>
                     <td className="num py-2 pr-3 text-right tabular-nums text-muted-foreground">
-                      {money(l.outstanding)}
+                      {money(l.outstanding, currency)}
                     </td>
                     <td className="py-2 text-right">
                       <AmountInput
@@ -1454,7 +1492,7 @@ function SettleModal({
                 <tr className="font-medium">
                   <td className="py-2 pr-3">{tr("Total Handed Back")}</td>
                   <td />
-                  <td className="num py-2 text-right tabular-nums">{money(total)}</td>
+                  <td className="num py-2 text-right tabular-nums">{money(total, currency)}</td>
                 </tr>
               </tfoot>
             </table>
@@ -1464,19 +1502,16 @@ function SettleModal({
             {tr("All the cash paid out on this file is accounted for. Nothing to hand back.")}
           </Callout>
         )}
+        {preview.error && <ErrorState message={preview.error} />}
+        {!preview.error && owedRef.current && <StillOwed left={owedRef.current} />}
+        {refused && <ErrorState message={refused} />}
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="outline" onClick={onClose} disabled={busy}>
             {tr("Cancel")}
           </Button>
           {can("validate") && (
             <Button
-              onClick={() =>
-                onSettle(
-                  Object.fromEntries(
-                    Object.entries(returned).map(([k, v]) => [k, Number(v || 0)]),
-                  ),
-                )
-              }
+              onClick={() => onSettle(figures)}
               loading={busy}
             >
               {tr("Settle")}
@@ -1485,5 +1520,36 @@ function SettleModal({
         </div>
       </div>
     </Modal>
+  );
+}
+
+/** Who still answers for what, said before the file is settled: it does not wait for them. */
+function StillOwed({ left }: { left: api.SettlementPreview }) {
+  if (!left.held.length && !(left.unheld > 0)) return null;
+  return (
+    <Callout tone="warn" title={tr("Still to Account For")}>
+      <ul className="list-disc pl-5">
+        {left.held.map((h) => {
+          const said = { name: h.holder_name || "", amount: money(h.amount, left.currency), record: h.cash_request_ref || "" };
+          return (
+            <li key={`${h.cash_request_id}:${h.holder_user_id}`}>
+              {h.holder_name
+                ? tv("{{name}} still has {{amount}} to account for, on payment request {{record}}.", said)
+                : tv("{{amount}} is still to account for on payment request {{record}}.", said)}
+            </li>
+          );
+        })}
+        {left.unheld > 0 && (
+          <li>
+            {tv("{{amount}} was paid without a cash advance, so nobody is held to it. Check what was spent before you settle.", {
+              amount: money(left.unheld, left.currency),
+            })}
+          </li>
+        )}
+      </ul>
+      {left.held.length > 0 && (
+        <p className="mt-2">{tr("You can settle the file now. This cash stays open on the advance until it is justified or handed back.")}</p>
+      )}
+    </Callout>
   );
 }

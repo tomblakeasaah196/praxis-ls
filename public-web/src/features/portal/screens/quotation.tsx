@@ -220,6 +220,7 @@ export function QuotationPage() {
           ))}
           <Total label={t("portal.offer.ttc")} value={money(q.totals.ttc, q.currency)} strong />
         </dl>
+        {q.totals.rate_note ? <p className="mt-3 text-sm text-muted-foreground">{q.totals.rate_note}</p> : null}
       </section>
 
       {open ? (

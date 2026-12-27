@@ -211,14 +211,14 @@ describe("the seal and the foot render ONE verification block", () => {
   test("footer ignores a non-object verify argument rather than printing it", () => {
     const k = require("../../src/services/documents/templates/kit");
     const cfg = { show: { qr: true }, language: "en" };
-    const legacy = k.footer({ legal_name: "X" }, cfg, "some://legacy/string");
+    const legacy = k.standardFoot({ niu: "M012" }, cfg, "some://legacy/string");
     expect(legacy).not.toContain("some:");
     expect(legacy).not.toContain("legacy");
   });
 
   test("footer prints the QR and the grouped code when given a real context", () => {
     const k = require("../../src/services/documents/templates/kit");
-    const out = k.footer({ legal_name: "X" }, { show: { qr: true }, language: "en" }, {
+    const out = k.standardFoot({ niu: "M012" }, { show: { qr: true }, language: "en" }, {
       url: "https://smartls.praxisls.com/v/A4B7K92MXQ1P",
       code: "A4B7K92MXQ1P",
       qrSvg: "<svg id=\"qr\"></svg>",
@@ -232,8 +232,8 @@ describe("the seal and the foot render ONE verification block", () => {
     // Honest: there is nothing to verify, and a symbol resolving to a 404
     // teaches readers the tenant's QRs do not work.
     const k = require("../../src/services/documents/templates/kit");
-    const out = k.footer({ legal_name: "X" }, { show: { qr: true }, language: "en" }, null);
+    const out = k.standardFoot({ niu: "M012" }, { show: { qr: true }, language: "en" }, null);
     expect(out).not.toContain("svg");
-    expect(out).toContain("X");
+    expect(out).toContain("M012");
   });
 });

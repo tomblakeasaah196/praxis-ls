@@ -341,6 +341,38 @@ describe("home", () => {
   });
 });
 
+describe("the dates of a shipment (owner, 26/12/2026: no date until somebody enters one)", () => {
+  const CARD = {
+    dossier_id: "d1", ref: "ATL-1", title: null, status: "IN_PROGRESS", mode: "SEA", service: "Sea import", origin: null, destination: null, arrival: null, arrived: false,
+    transport_ref: null, conveyance: null, progress: { done: 1, total: 3, percent: 33 }, current_step: "Discharged", current_status: "IN_PROGRESS", next_due: null, last_update: null, created_at: "2026-09-01T10:00:00Z", open_requests: 0,
+  };
+  const step = (code: string, over = {}) => ({ code, label: code, status: "PENDING", milestone_instance_id: code, ...over });
+  const lines = async (discharged = {}, delivery = {}) => {
+    const milestones = [step("Arrived", { status: "DONE", completed_at: "2027-01-05T10:00:00Z" }), step("Discharged", discharged), step("Delivery", { is_delivery: true, ...delivery })];
+    stubApi(true, {
+      "/portal/client/shipments/d1": () => [200, { data: { shipment: CARD, milestones, assumptions: [], facts: null, requests: [], documents: [], invoices: [] } }],
+      "/portal/client/tickets": () => [200, { data: [] }],
+    });
+    sessionStorage.setItem("praxis.portal.token", "tok");
+    const { findByText, container } = await mount("/portal/shipments/d1");
+    await findByText("Delivery");
+    return [...container.querySelectorAll(".pt-step")].map((li) => [...li.querySelectorAll("p")].slice(1).map((p) => p.textContent).join(" "));
+  };
+
+  it("the delivery is to be confirmed, then promised; the other steps promise nothing", async () => {
+    expect(await lines()).toEqual(["05 Jan 2027", "", en.ship.dateToConfirm]);
+  });
+
+  it("is promised once somebody has entered the date", async () => {
+    expect(await lines({}, { promised_on: "2027-01-15" })).toEqual(["05 Jan 2027", "", "Promised for 15 Jan 2027"]);
+  });
+
+  it("a company that shows its estimates has them marked so, and a step on hold says both", async () => {
+    expect(await lines({ status: "BLOCKED", estimated_on: "2027-01-07" }, { estimated_on: "2027-01-15" }))
+      .toEqual(["05 Jan 2027", `${en.ship.onHold} Estimated 07 Jan 2027`, "Estimated 15 Jan 2027"]);
+  });
+});
+
 describe("a shipment whose file is closed", () => {
   const CARD = {
     dossier_id: "d1", ref: "ATL-1", title: null, status: "COMPLETED", mode: "SEA", service: "Sea import", origin: null, destination: null, arrival: null, arrived: false,
@@ -866,6 +898,7 @@ describe("quotations (meeting 6, PR 4)", { timeout: 20000 }, () => {
           { label: "VAT 19.25%", amount: 100000 },
           { label: "Paid on your behalf, no VAT", amount: 400000 },
         ],
+        rate_note: null,
       },
       // The price table's rows exactly as the PDF prints them.
       lines: [
@@ -977,6 +1010,15 @@ describe("quotations (meeting 6, PR 4)", { timeout: 20000 }, () => {
     expect(getAllByText(en.offer.ttc).length).toBeGreaterThan(0);
     fireEvent.click(getByText(en.offer.back));
     await waitFor(() => expect(getByTestId("loc").textContent).toBe("/portal/quotations"));
+  });
+
+  it("in another currency, says under the total at which rate the invoice will be made", async () => {
+    const note = "1 EUR = 655.957 XAF. Your invoice will be in XAF, at this rate.";
+    const euros = { ...DETAIL.quotation, currency: "EUR", totals: { ...DETAIL.quotation.totals, rate_note: note } };
+    stubApi(true, offerRoutes({ [`/portal/client/quotations/${Q}`]: () => [200, { data: { ...DETAIL, quotation: euros } }] }));
+    sessionStorage.setItem("praxis.portal.token", "tok");
+    const { findByText } = await mount(`/portal/quotations/${Q}`);
+    await findByText(note);
   });
 
   it("accepts by signing — the code, then the stamp — against the quotation's own endpoints", async () => {

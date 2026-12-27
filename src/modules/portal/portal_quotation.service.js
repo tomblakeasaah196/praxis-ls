@@ -29,7 +29,7 @@ const quotationService = require("../commercial/quotation/quotation.service");
 const quotationEvents = require("../commercial/quotation/quotation.events");
 const notificationRepo = require("../notification/notification.repo");
 const vault = require("../vault/document_vault/document_vault.service");
-const { priceRows, totalRows } = require("../../services/documents/templates/quotation-document");
+const { priceRows, totalRows, rateNote } = require("../../services/documents/templates/quotation-document");
 const { signingKit, declineReasons, chosenReason, langOf } = require("./portal_signing");
 const { routeFrom, routeTo } = require("../operations/_shared/file-route");
 const { audit } = require("../../shared/events/emit");
@@ -162,12 +162,13 @@ async function pendingCount(c, { clientId }) {
  * and `totalRows`, the functions the printer calls, so the page and the
  * download cannot disagree. A family set to Show Lines comes as its name
  * (`kind: "family"`, no amount) and then its lines; any other family as one
- * amount. `made_of` is what the total adds up from.
+ * amount. `made_of` is what the total adds up from, and `rate_note` the
+ * sentence it prints on the rate of its invoice, in another currency (E2E-74).
  */
 async function printedLines(c, quotationId, lang) {
   const template = require("../documents/template/template.service");
   const rec = await template.loadRecord(c, DOC_TYPE, quotationId);
-  if (!rec) return { lines: [], made_of: [], payment_terms_days: null };
+  if (!rec) return { lines: [], made_of: [], rate_note: null, payment_terms_days: null };
   const language = langOf(lang);
   return {
     lines: priceRows(rec.data, { language }).map((r) => ({
@@ -175,6 +176,7 @@ async function printedLines(c, quotationId, lang) {
       vat_rate: r.tax ?? null, is_disbursement: r.is_disbursement === true,
     })),
     made_of: totalRows(rec.data, { language }).map((r) => ({ label: r.label[language], amount: r.amount })),
+    rate_note: rateNote(rec.data, { language }),
     // The quotation's own, which the PDF prints: a client's account may have
     // other terms, or have been given them since.
     payment_terms_days: rec.data.payment_terms_days ?? null,
@@ -201,7 +203,7 @@ async function get(c, { clientId, quotationId, lang = "en" }) {
     quotation: {
       ...card,
       payment_terms_days: printed.payment_terms_days,
-      totals: { ht: Number(row.total_ht || 0), vat, ttc: Number(row.total_ttc || 0), made_of: printed.made_of },
+      totals: { ht: Number(row.total_ht || 0), vat, ttc: Number(row.total_ttc || 0), made_of: printed.made_of, rate_note: printed.rate_note },
       lines: printed.lines,
       decline_reason: row.status === "REJECTED" ? row.decline_reason || null : null,
       answered_at: row.answered_at || null,

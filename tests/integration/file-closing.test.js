@@ -80,7 +80,7 @@ d("closing a file follows its milestones (15758)", () => {
       "INSERT INTO service_type (key, name_fr, name_en, captures_containers) VALUES ($1, 'Essai', 'Trial', false) RETURNING service_type_id", [`CLOSE_${tag}`],
     )).service_type_id;
     const step = (code, extra = {}) => ({ code, label_fr: code, label_en: code, weight: 25, ...extra });
-    await milestones.publishTemplate(c, {
+    await milestones.saveStages(c, {
       serviceTypeId: serviceId,
       stages: [
         step("PRE_ALERT"),
@@ -350,7 +350,7 @@ d("closing a file follows its milestones (15758)", () => {
       id = (await openFile("papers")).dossier_id;
       await complete(id, "PRE_ALERT");
       const order = async (on) => (await orders.create(c, {
-        dossierId: on, customsRegime: "IM4", serviceDirection: "IMPORT", declaredValue: 1000, actor: person.ops,
+        dossierId: on, customsRegime: "IM4", serviceDirection: "IMPORT", declaredValue: 1000, lines: [{ label: "Crates", packages: 2 }], actor: person.ops,
       })).transit_order_id;
       paper.waiting = await order(id);
       await orders.submitForApproval(c, { id: paper.waiting, actor: person.ops });
@@ -389,7 +389,7 @@ d("closing a file follows its milestones (15758)", () => {
       const file = (await openFile("same moment")).dossier_id;
       await complete(file, "PRE_ALERT");
       const { transit_order_id: order } = await orders.create(c, {
-        dossierId: file, customsRegime: "IM4", serviceDirection: "IMPORT", declaredValue: 1000, actor: person.ops,
+        dossierId: file, customsRegime: "IM4", serviceDirection: "IMPORT", declaredValue: 1000, lines: [{ label: "Crates", packages: 2 }], actor: person.ops,
       });
       await c.query("UPDATE transit_order SET approval_state = 'APPROVED' WHERE transit_order_id = $1", [order]);
       const boss = await pool.connect();

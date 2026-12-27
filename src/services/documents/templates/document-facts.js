@@ -26,7 +26,7 @@ const num = (v) => (has(v) && Number.isFinite(Number(v)) ? Number(v) : null);
 /** The short word a file name starts with, per type and language. */
 const TYPE_WORDS = {
   FINAL_INVOICE: { en: "Invoice", fr: "Facture" },
-  PROFORMA_ADVANCE: { en: "Proforma", fr: "Facture proforma" },
+  PROFORMA_ADVANCE: { en: "Advance receipt", fr: "Reçu d'avance" },
   QUOTATION: { en: "Quotation", fr: "Devis" },
   CREDIT_NOTE: { en: "Credit note", fr: "Avoir" },
   PAYMENT_RECEIPT: { en: "Receipt", fr: "Reçu" },
@@ -36,7 +36,7 @@ const TYPE_WORDS = {
   DELIVERY_NOTE: { en: "Delivery note", fr: "Bon de livraison" },
   TRANSIT_ORDER: { en: "Transit order", fr: "Ordre de transit" },
   CASH_REQUEST: { en: "Cash request", fr: "Demande de décaissement" },
-  CASH_PAYMENT_RECEIPT: { en: "Payment receipt", fr: "Reçu de décaissement" },
+  CASH_PAYMENT_RECEIPT: { en: "Cash payment receipt", fr: "Reçu de décaissement" },
   COSTING: { en: "Costing", fr: "Chiffrage" },
   REGIE_ADVANCE: { en: "Cash advance", fr: "Avance à justifier" },
   SOP_DOCUMENT: { en: "Procedure", fr: "Procédure" },
@@ -79,9 +79,9 @@ function partyName(docType, d = {}) {
   return name ? name.trim() : null;
 }
 
-/** The record's own number, or null on a draft that has none yet. */
+/** The record's own number, or null on a draft that has none yet (a costing's `number` is then a piece of its id). */
 function docNumber(d = {}) {
-  const n = d && d.number;
+  const n = d && !d.draft && d.number;
   return typeof n === "string" && n.trim() ? n.trim() : null;
 }
 
@@ -129,24 +129,24 @@ function facts(docType, d = {}, extras = {}) {
   let out;
   switch (docType) {
     case "FINAL_INVOICE":
-      out = [fact("client", party), fact("file", d.dossier_ref), fact("issued", d.date, "date"), fact("due", d.due, "date"),
-        moneyFact("total", t.total_ttc, ccy), moneyFact("owed", extras.owed, ccy), fact("off_quotation", extras.off_quotation)];
+      out = [fact("client", party), fact("file", d.file_ref), fact("issued", d.date, "date"), fact("due", d.due, "date"),
+        moneyFact("total", t.total_ttc, ccy), moneyFact("owed", extras.owed, ccy), fact("off_quotation", extras.off_quotation),
+        ...(extras.without_vat || []).map((l, i) => fact(`without_vat_${i + 1}`, l.reason, "text", { label: { en: `No VAT on ${l.label_en}`, fr: `${l.label_fr}, sans TVA` } }))];
       break;
     case "PROFORMA_ADVANCE":
-      out = [fact("client", party), fact("issued", d.date, "date"), fact("valid_until", d.valid_until, "date"),
-        moneyFact("total", t.total_ttc, ccy), fact("advance", d.advance_pct, "percent")];
+      out = [fact("client", party), fact("file", d.file_ref), fact("received", d.date, "date"), moneyFact("amount", d.amount, ccy)];
       break;
     case "QUOTATION":
       out = [fact("client", party), fact("issued", d.date, "date"), fact("valid_until", d.valid_until, "date"),
         moneyFact("total", t.total_ttc, ccy)];
       break;
     case "CREDIT_NOTE":
-      out = [fact("client", party), fact("issued", d.date, "date"), fact("original", d.original_ref),
+      out = [fact("client", party), fact("file", d.file_ref), fact("issued", d.date, "date"), fact("original", d.original_ref),
         moneyFact("total", t.total_ttc, ccy), fact("reason", d.reason)];
       break;
     case "PAYMENT_RECEIPT":
       out = [fact("client", party), fact("received", d.date, "date"), moneyFact("amount", d.amount, ccy),
-        fact("method", d.method), fact("invoice", d.invoice_ref)];
+        fact("method", d.method, "enum"), fact("invoice", d.invoice_ref)];
       break;
     case "PURCHASE_ORDER":
       out = [fact("supplier", party), fact("issued", d.date, "date"), fact("delivery", d.delivery_on, "date"),
@@ -184,19 +184,19 @@ function facts(docType, d = {}, extras = {}) {
         fact("carrier", d.carrier), fact("arrival", d.eta, "date")];
       break;
     case "REGIE_ADVANCE":
-      out = [fact("holder", party), fact("issued", d.date, "date"), moneyFact("amount", d.amount, ccy), fact("purpose", d.purpose)];
+      out = [fact("holder", party), fact("file", d.dossier_ref), fact("issued", d.date, "date"), moneyFact("amount", d.amount, ccy), moneyFact("balance", d.left, ccy), fact("purpose", d.purpose)];
       break;
     case "SOP_DOCUMENT":
-      out = [fact("scope", d.scope), fact("version", d.version), fact("effective", d.effective_on, "date"), fact("review", d.review_on, "date")];
+      out = [fact("scope", d.scope, "enum"), fact("version", d.version), fact("effective", d.effective_on, "date"), fact("review", d.review_on, "date")];
       break;
     case "GRN":
-      out = [fact("supplier", d.supplier), fact("order", d.po_ref), fact("received", d.date, "date"), fact("quality", d.qa_status)];
+      out = [fact("supplier", d.supplier), fact("order", d.po_ref), fact("location", d.location), fact("received", d.date, "date"), fact("quality", d.qa_status, "enum")];
       break;
     case "GOODS_RECEIVED":
       out = [fact("supplier", d.supplier), fact("order", d.po_ref), fact("received", d.date, "date"), fact("received_by", d.received_by_name)];
       break;
     case "TRIP_SHEET":
-      out = [fact("vehicle", d.vehicle), fact("driver", d.driver), fact("issued", d.date, "date"), fact("distance", num(d.distance), "km")];
+      out = [fact("vehicle", d.vehicle), fact("driver", d.driver), fact("file", d.file_ref), fact("issued", d.date, "date"), fact("distance", num(d.distance), "km")];
       break;
     case "WORK_ORDER":
       out = [fact("vehicle", d.vehicle), fact("issued", d.date, "date"), moneyFact("cost", d.cost, ccy)];

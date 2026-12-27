@@ -69,6 +69,12 @@ describe("chatCallLabel: a call, from the reader's side", () => {
     expect(chatCallLabel(c("NO_ANSWER", "me"), "me")).toMatchObject({ text: "Voice call, no answer", missed: false });
   });
 
+  it("is in progress once somebody has answered, and ringing until then", () => {
+    expect(chatCallLabel(c("RINGING"), "me")).toMatchObject({ text: "Voice call, ringing", missed: false });
+    expect(chatCallLabel(c("RINGING", "me"), "me")).toMatchObject({ text: "Voice call, ringing", missed: false });
+    expect(chatCallLabel(c("IN_CALL"), "me").text).toBe("Voice call in progress");
+  });
+
   it("a declined call is a choice, not a missed one", () => {
     expect(chatCallLabel(c("DECLINED"), "me")).toMatchObject({ text: "Declined voice call", missed: false });
     expect(chatCallLabel(c("DECLINED", "me"), "me")).toMatchObject({ text: "Voice call declined", missed: false });

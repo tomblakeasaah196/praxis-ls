@@ -1,6 +1,6 @@
 /**
- * Dev tool: render the costing sheet for a sweep of line counts and check the
- * PDF's page count against the rule in `costing-pages.paginate`.
+ * Dev tool: print the costing for a sweep of line counts, and check that the PDF
+ * has the pages the sheet worked out, and one page up to 17 lines.
  *
  * The rule is a promise to a tenant ("up to 17 lines on one page"), and the
  * only honest test of a page count is a real PDF from real Chromium. CI has no
@@ -15,7 +15,7 @@
  * LONG (the worst case: longest real descriptions, a
  * two-line pricer remark, every shipment facet, a four-line client block).
  *
- * Exits 1 if any case lands on a different number of pages than the rule.
+ * Exits 1 if any case prints on a different number of pages than it decided.
  */
 "use strict";
 
@@ -27,9 +27,11 @@ const fs = require("node:fs");
 const SRC = path.join(__dirname, "..", "..", "src");
 const registry = require(path.join(SRC, "services/documents/templates/registry.js"));
 const kit = require(path.join(SRC, "services/documents/templates/kit.js"));
-const pages = require(path.join(SRC, "services/documents/templates/costing-pages.js"));
 const qr = require(path.join(SRC, "services/signatures/qr.js"));
 const fixture = require(path.join(__dirname, "..", "..", "tests", "fixtures", "costing-sheet.fixture.js"));
+
+/** What the owner was promised: this many lines on one page (28 Sep 2026). */
+const ONE_PAGE_LINES = 17;
 
 const b64 = (svg) => "data:image/svg+xml;base64," + Buffer.from(svg).toString("base64");
 const LOGO = b64('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 120"><rect width="300" height="120" fill="#1B57A6"/></svg>');
@@ -66,13 +68,15 @@ async function main() {
       const data = fixture.costing(n, { long: Boolean(process.env.LONG), seals: !process.env.NO_SEAL, steps: Number(process.env.STEPS) || 1, qrSvg, language });
       // A sheet nobody has approved carries the page's own QR in its foot.
       const verify = process.env.NO_SEAL ? { url, code: "TFQB5KV05XY2", qrSvg } : null;
-      await page.setContent(tpl.build(data, cfg, fixture.ENTITY, verify), { waitUntil: "load" });
+      const html = tpl.build(data, cfg, fixture.ENTITY, verify);
+      await page.setContent(html, { waitUntil: "load" });
       const buf = Buffer.from(await page.pdf({ format: "A4", printBackground: true }));
       const got = pageCount(buf);
-      const want = pages.paginate(n).length;
-      if (got !== want) bad += 1;
+      const decided = html.split('<div class="sheet"').length - 1;
+      const want = n <= ONE_PAGE_LINES ? 1 : decided;
+      if (got !== want || decided !== want) bad += 1;
       if (out) fs.writeFileSync(path.join(out, `costing-${language}-${n}.pdf`), buf);
-      console.log(`lines=${String(n).padStart(3)}  split=${JSON.stringify(pages.paginate(n)).padEnd(16)} pages=${got}  ${got === want ? "ok" : `*** EXPECTED ${want}`}`);
+      console.log(`lines=${String(n).padStart(3)}  size=${(/--k:([\d.]+)/.exec(html) || [])[1].padEnd(5)}  decided=${decided}  printed=${got}  ${got === want && decided === want ? "ok" : `*** EXPECTED ${want}`}`);
     }
   } finally {
     await browser.close();

@@ -317,11 +317,10 @@ router.get("/calls/capabilities", callView, c.callCapabilities);
 // CA-01: the company's call settings, readable by everyone who may use calls.
 // Settings → Calls read them through `/settings`, which is MOD-70's, so most
 // roles saw the shipped defaults presented as their company's. Writes stay on
-// `/settings` under MOD-70 edit.
+// `/settings` under MOD-70 edit, which keeps them on LIVE in both modes.
 router.get("/calls/company-settings", callView, c.callCompanySettings);
 // Which design the call screen has, for everyone in the company (owner,
-// 26/12/2026). Its own write, not `/settings`: calls are LIVE in both modes,
-// and `/settings` saves to the mode on screen, where no call would read it.
+// 26/12/2026). Its own write, so a design this version does not know is refused.
 router.put("/calls/screen", requirePermission("MOD-70", "edit"), v.callScreen, c.setCallScreen);
 // PR-6 (audit G3): a settings admin erases one person's call records.
 router.post("/calls/erase-user", requirePermission("MOD-70", "edit"), v.callEraseUser, c.eraseUserCallRecords);

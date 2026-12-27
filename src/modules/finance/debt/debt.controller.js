@@ -14,7 +14,7 @@ module.exports = {
   }),
   drawdown: asyncHandler(async (req, res) => {
     const b = req.body;
-    const data = await req.tenantDb((c) => service.drawdown(c, { id: req.params.id, entityId: b.entity_id, entryDate: b.entry_date, sourceDocRef: b.source_doc_ref, treasuryCoa: b.treasury_coa, actor: actor(req), ip: req.ip }));
+    const data = await req.tenantDb((c) => service.drawdown(c, { id: req.params.id, entityId: b.entity_id, entryDate: b.entry_date, sourceDocRef: b.source_doc_ref, treasuryCoa: b.treasury_coa, accountAmount: b.account_amount, actor: actor(req), ip: req.ip }));
     res.json({ data });
   }),
   update: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.updateEngagement(c, { id: req.params.id, patch: req.body, actor: actor(req) })) })),

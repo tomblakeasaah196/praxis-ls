@@ -105,9 +105,12 @@ const schemas = {
     ),
   }).superRefine(oneRegime),
 
+  // `unlock_reason` opens an approved order again with the correction it is
+  // for, in one move. A draft needs none.
   update: z.object({
     ...headFields,
     lines: z.array(line).optional().nullable(),
+    unlock_reason: filePaper.unlock.shape.reason.optional(),
   }).superRefine(oneRegime),
 
   // The old PATCH body. Kept so existing callers and the AI action keep working.
@@ -118,7 +121,8 @@ const schemas = {
   sign: z.object({
     signature_vault_id: uuid.optional().nullable(),
     signed_by_name: z.string().trim().max(160).optional().nullable(),
-    signed_at: z.string().optional().nullable(),
+    // The day the client signed, not the day the copy was filed.
+    signed_at: z.iso.date("must be a date (YYYY-MM-DD)").optional().nullable(),
   }),
 
   lodge: z.object({

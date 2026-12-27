@@ -6,8 +6,8 @@
  * every collection below, and tabs unpack them:
  *
  *   Overview        — readiness checklist + inline-edit for the display name.
- *   Milestones      — every template version with stages inlined; publish new
- *                     version reuses the same form used by the create screen.
+ *   Milestones      — the stages its new files open with, changed right there
+ *                     (operations/service-stages.tsx), and how they are scheduled.
  *   Dictionary      — the TIER MATRIX. Every dictionary line scoped to this
  *                     service with an inline Basic/Advanced/Full control, a
  *                     search to add another, and a cumulative count of what
@@ -42,11 +42,10 @@ import {
   dictionaryCategoryLabel,
   durationLabel,
   fileStatusLabel,
-  segmentLabel,
   territoryLabel,
 } from "./service-type-labels";
-import { stageShare } from "./chain-days";
 import { stageLabel } from "@/lib/stage-name";
+import { ServiceStages } from "@/features/operations/service-stages";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
@@ -56,13 +55,12 @@ import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { SectionTabs } from "@/components/ui/section-tabs";
 import { InlineEdit } from "@/components/ui/inline-edit";
 import { useToast } from "@/components/ui/toast";
-import { useMilestoneOwners } from "@/lib/milestone-owners";
 import { useResource } from "@/lib/use-resource";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { useRowAction } from "@/lib/use-action";
 import { DictionaryFinder } from "@/components/dictionary-finder";
 import { Checkbox } from "@/components/ui/checkbox";
-import { money, num, percentFmt, dateFmt } from "@/lib/format";
+import { amount, money, num, dateFmt } from "@/lib/format";
 import * as api from "@/lib/operations-api";
 import { incoterms, serviceScope } from "@shared";
 import { Select } from "@/components/ui/modal";
@@ -147,9 +145,8 @@ function DeepLink({
 
 /* ── Tabs ────────────────────────────────────────────────────────────────── */
 
-// "Details" sits directly after Milestones: the two are the same kind of
-// per-service-type definition (a versioned template with one live version),
-// and a manager setting up a service works through them together.
+// "Details" sits directly after Milestones: both say what a new file of this
+// service starts with, and a manager setting one up works through them together.
 //
 // "Website" is the ninth tab (guide §3.1) and is appended only when the
 // tenant's `website` feature is on — see `useWebsiteFeature` below. The base
@@ -166,6 +163,8 @@ const BASE_TABS = [
 ] as const;
 type BaseTab = (typeof BASE_TABS)[number];
 type Tab = BaseTab | "Website";
+/** The tabs that read the Milestones module. */
+const STAGE_TABS: readonly Tab[] = ["Milestones", "Assumptions"];
 
 /**
  * Is the tenant website package switched on?
@@ -221,69 +220,51 @@ const CATEGORY_TONE: Record<string, "ok" | "warn" | "mute" | "blue" | "bad"> = {
   other: "mute",
 };
 
-/** The live version's stages in the editor's shape, so "Publish New Version"
- *  starts from the chain the company has, not the shipped one (ST-01). */
-function activeStages(
-  templates: api.ServiceTypeDossier["templates"],
-): api.MilestoneStage[] | undefined {
-  const live = templates.find((t) => t.is_active);
-  if (!live || !live.stages.length) return undefined;
-  return live.stages.map((s) => ({
-    ...s,
-    stage_seq: Number(s.stage_seq),
-    is_anchor: s.is_anchor ?? undefined,
-    is_target_lock: s.is_target_lock ?? undefined,
-    is_client_visible: s.is_client_visible ?? undefined,
-    is_optional: s.is_optional ?? undefined,
-    is_system: s.is_system ?? undefined,
-  }));
-}
+/** How many stages a new file of this service opens with. */
+const stageCount = (d: api.ServiceTypeDossier) =>
+  d.templates.find((t) => t.is_active)?.stages.length ?? 0;
 
 /* ── Readiness banner ─────────────────────────────────────────────────────── */
 
 function ReadinessBanner({
   readiness,
-  onPublishTemplate,
-  canPublish,
+  onAddStages,
+  canAdd,
 }: {
   readiness: api.ServiceTypeDossier["readiness"];
-  onPublishTemplate: () => void;
-  /** POST /milestones/templates is MOD-31 create; the banner still says what is missing without it. */
-  canPublish: boolean;
+  onAddStages: () => void;
+  /** Changing the stages is MOD-31 create; the banner still says what is missing without it. */
+  canAdd: boolean;
 }) {
   // The trap the list screen was built to make visible (0310_operations.sql:7):
-  // a service type without an active template silently ships dossiers with no
-  // milestone chain. If that's the case, this is the loudest thing on the page.
+  // a service without stages silently opens files with no milestones. If that's
+  // the case, this is the loudest thing on the page.
   if (!readiness.has_active_template) {
     return (
       <div className="rounded-lg border border-warn/40 bg-warn-fill/10 px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2 text-sm text-foreground">
-            <Pill tone="warn">{tr("No milestone template")}</Pill>
+            <Pill tone="warn">{tr("No Milestones")}</Pill>
             <span className="text-muted-foreground">
-              {tr(
-                "New files of this service type ship with no milestone chain until a template is published.",
-              )}
+              {tr("New files of this service open without milestones.")}
             </span>
           </div>
-          {canPublish && (
-            <Button size="sm" onClick={onPublishTemplate}>
-              {tr("Publish First Template")}
+          {canAdd && (
+            <Button size="sm" onClick={onAddStages}>
+              {tr("Add the Stages")}
             </Button>
           )}
         </div>
       </div>
     );
   }
-  // Once the template exists, downgrade to a light checklist so the page reads
+  // Once it has stages, downgrade to a light checklist so the page reads
   // green rather than screaming — the sub-items still show what's still to do.
   // @prose:keep checklist lines are statements that are true or not yet, read beside a tick, not names
   const items: { ok: boolean; label: string }[] = [
     {
       ok: readiness.has_active_template,
-      label: tv("Active milestone template v{{version}}", {
-        version: readiness.active_template_version ?? "",
-      }),
+      label: tr("New files open with milestones"),
     },
     {
       ok: readiness.has_dictionary_line,
@@ -327,27 +308,25 @@ function ReadinessBanner({
   );
 }
 
-/* ── Files opened before the chain (D6) ───────────────────────────────────── */
+/* ── Files opened before the stages (D6) ──────────────────────────────────── */
 
 /**
- * "Apply to N open files without a chain" (D6, ST-05).
+ * "Give them to N open files" (D6, ST-05).
  *
- * A file takes its chain when it is opened, so files opened before the service
- * had one never got it, and nothing gave it to them later. Once a chain exists,
- * this offers it to them. The count is the server's (`stats.files_without_chain`:
+ * A file takes its stages when it is opened, so files opened before the service
+ * had any never got them, and nothing gave them later. Once there are stages,
+ * this offers them. The count is the server's (`stats.files_without_chain`:
  * open and in-progress files only, completed and cancelled ones left alone) and
- * the button is drawn only for a role that may publish a chain (MOD-31 create),
+ * the button is drawn only for a role that may change the stages (MOD-31 create),
  * the grant the route asks.
  */
 function ApplyChainOffer({
   serviceTypeId,
   count,
-  version,
   onApplied,
 }: {
   serviceTypeId: string;
   count: number;
-  version: number | null;
   onApplied: () => void;
 }) {
   const toast = useToast();
@@ -357,13 +336,12 @@ function ApplyChainOffer({
     const ok = await confirm({
       title:
         count === 1
-          ? tr("Apply the chain to 1 open file?")
-          : tv("Apply the chain to {{count}} open files?", { count }),
-      body: tv(
-        "Each file gets the stages of version {{version}}, scheduled from the day it was opened. Completed and cancelled files are left alone, and a file that already has a chain is not touched.",
-        { version: version ?? "" },
+          ? tr("Give the milestones to 1 open file?")
+          : tv("Give the milestones to {{count}} open files?", { count }),
+      body: tr(
+        "Each file gets the stages of this service, counted from the day it was opened. Completed and cancelled files are left alone, and a file that already has milestones is not touched.",
       ),
-      confirmLabel: tr("Apply Chain"),
+      confirmLabel: tr("Give the Milestones"),
     });
     if (!ok) return;
     setBusy(true);
@@ -372,7 +350,7 @@ function ApplyChainOffer({
       if (out.failed.length) {
         toast.error(
           tv(
-            "The chain was applied to {{applied}} files. These could not take it: {{refs}}",
+            "{{applied}} files now have their milestones. These could not take them: {{refs}}",
             {
               applied: out.applied,
               refs: out.failed.map((f) => f.ref).join(", "),
@@ -382,8 +360,8 @@ function ApplyChainOffer({
       } else {
         toast.success(
           out.applied === 1
-            ? tr("The chain was applied to 1 file")
-            : tv("The chain was applied to {{count}} files", {
+            ? tr("1 file now has its milestones")
+            : tv("{{count}} files now have their milestones", {
                 count: out.applied,
               }),
         );
@@ -399,16 +377,13 @@ function ApplyChainOffer({
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warn/40 bg-warn-fill/10 px-4 py-3 text-sm">
       <span className="text-foreground">
         {count === 1
-          ? tr("1 open file of this service has no milestone chain.")
-          : tv(
-              "{{count}} open files of this service have no milestone chain.",
-              { count },
-            )}
+          ? tr("1 open file of this service has no milestones.")
+          : tv("{{count}} open files of this service have no milestones.", {
+              count,
+            })}
       </span>
       <Button size="sm" loading={busy} onClick={() => void apply()}>
-        {count === 1
-          ? tr("Apply to 1 Open File Without a Chain")
-          : tv("Apply to {{count}} Open Files Without a Chain", { count })}
+        {tr("Give the Milestones")}
       </Button>
       {confirmDialog}
     </div>
@@ -505,292 +480,29 @@ function Header({
 
 /* ── Milestones tab ─────────────────────────────────────────────────────── */
 
-/**
- * Weight totals per chain segment, the same invariant the editor gates publishing
- * on (service-type-template-form.segmentTotals). Shown here READ-ONLY so an
- * unbalanced published version — one that silently shortens every forecast on the
- * service — is visible without opening the editor to find out.
- */
-function segmentTotals(stages: api.ServiceTypeTemplateStage[]) {
-  const out = new Map<string, number>();
-  for (const s of stages) {
-    const seg = s.chain_segment || "MAIN";
-    out.set(seg, (out.get(seg) || 0) + (Number(s.weight) || 0));
-  }
-  return [...out.entries()];
-}
-const segmentOk = (seg: string, total: number) =>
-  seg === "STEADY" ? total === 0 : total === 100;
-
+/** The stages say WHAT happens; the policy says how the schedule behaves when
+ *  reality does not cooperate. They belong together. */
 function MilestonesTab({
   svc,
-  templates,
-  onPublish,
   onEditPolicy,
-  onRenamed,
+  onChanged,
 }: {
   svc: api.ServiceType;
-  templates: api.ServiceTypeDossier["templates"];
-  onPublish: () => void;
   onEditPolicy: () => void;
-  /** Re-read the dossier after a stage is renamed in place. */
-  onRenamed: () => void;
+  onChanged: () => void;
 }) {
-  const navigate = useNavigate();
-  const canOpen = useCanOpenRoute();
-  // Templates are the Milestones module (milestone.routes.js, MOD-31): publish is
-  // `create`, a stage rename is `edit`. The scheduling policy is a Settings value
-  // (PUT /settings/operations/milestone_policy), which is MOD-70 edit.
-  const canMilestone = useCan("MOD-31");
-  // The chain itself is changed on LIVE only (OPS-01); the policy is a setting,
-  // and TEST keeps its own.
-  const canChain = useLiveOnly(canMilestone);
-  const mayPublish = canChain("create");
-  const mayRename = canChain("edit");
-  const mayPolicy = canMilestone("edit", "MOD-70");
-  const mayOpenMilestones = canOpen("/operations/milestones");
-  const owners = useMilestoneOwners();
-  const toast = useToast();
-  /**
-   * Correct a stage's wording on the ACTIVE version without republishing the
-   * chain (meeting 7, 01:35:55: "I think I have to make such a way that you can
-   * even edit the names directly like you pick a particular line and you edit
-   * it"). Labels only — a weight or an owner changes the schedule of files already
-   * open, which is what publishing a version exists to control, so those stay in
-   * the editor. The toast says how many open files the correction reached, because
-   * "did this fix the one on my screen?" is the next question.
-   */
-  const rename = async (
-    stageId: string,
-    body: { label_fr?: string; label_en?: string | null },
-  ) => {
-    const out = await api.renameMilestoneStage(stageId, body);
-    const n = out.open_instances_updated ?? 0;
-    toast.success(
-      n === 0
-        ? tr("Renamed")
-        : n === 1
-          ? tr("Renamed, and updated 1 open file")
-          : tv("Renamed, and updated {{count}} open files", { count: n }),
-    );
-    onRenamed();
-  };
+  // The policy is a setting (PUT /settings/operations/milestone_policy): MOD-70 edit.
+  const mayPolicy = useCan("MOD-70")("edit");
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        {(mayOpenMilestones || mayPolicy || mayPublish) && (
-          <div className="flex flex-wrap items-center gap-2">
-            {mayOpenMilestones && (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => navigate("/operations/milestones")}
-              >
-                {tr("Open in Milestones")}
-              </Button>
-            )}
-            {/* The stages say WHAT happens; the policy says how the schedule
-                behaves when reality does not cooperate. They belong together. */}
-            {mayPolicy && (
-              <Button size="sm" variant="outline" onClick={onEditPolicy}>
-                {tr("Scheduling Policy")}
-              </Button>
-            )}
-            {mayPublish && (
-              <>
-                <Button size="sm" onClick={onPublish}>
-                  {templates.some((t) => t.is_active)
-                    ? tr("Publish New Version")
-                    : tr("Publish First Template")}
-                </Button>
-                {/* Was a printed line beside the buttons (ST-17). */}
-                <InfoHint label={tr("About publishing a version")}>
-                  {tr(
-                    "A new version applies to files opened after it. Files already open keep the stages they were given.",
-                  )}
-                </InfoHint>
-              </>
-            )}
-          </div>
-        )}
-      </div>
-      {templates.length === 0 ? (
-        <div className="rounded-lg border px-3 py-6 text-center micro">
-          {tr(
-            "No template versions yet. Publish one to give this service a milestone chain.",
-          )}
+      {mayPolicy && (
+        <div className="flex justify-end">
+          <Button size="sm" variant="outline" onClick={onEditPolicy}>
+            {tr("Scheduling Policy")}
+          </Button>
         </div>
-      ) : (
-        templates.map((t) => {
-          const totals = segmentTotals(t.stages);
-          return (
-            <div key={t.milestone_template_id} className="rounded-lg border">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/40 px-3 py-2">
-                <div className="flex flex-wrap items-center gap-2 text-sm">
-                  <span className="font-medium text-foreground">
-                    {tv("Version {{version}}", { version: t.version })}
-                  </span>
-                  {t.is_active ? (
-                    <Pill tone="ok">{tr("Active")}</Pill>
-                  ) : (
-                    <Pill tone="mute">{tr("Superseded")}</Pill>
-                  )}
-                  <span className="micro">
-                    {t.stages.length === 1
-                      ? tr("1 Stage")
-                      : tv("{{count}} Stages", { count: t.stages.length })}
-                  </span>
-                  {/* The one invariant a published chain can silently violate. */}
-                  {totals.map(([seg, total]) => (
-                    <Pill key={seg} tone={segmentOk(seg, total) ? "ok" : "bad"}>
-                      {seg === "MAIN" ? "" : `${segmentLabel(seg)} `}
-                      {total}
-                      {seg === "STEADY" ? "" : " / 100"}
-                    </Pill>
-                  ))}
-                </div>
-                <span className="micro">
-                  {tv("Published {{date}}", { date: dateFmt(t.created_at) })}
-                </span>
-              </div>
-              {t.stages.length === 0 ? (
-                <div className="px-3 py-4 micro">
-                  {tr("No stages on this version.")}
-                </div>
-              ) : (
-                <ResponsiveList
-                  items={t.stages}
-                  className="p-2"
-                  renderItem={(s) => (
-                    <RecordCard
-                      title={
-                        <span>
-                          <span className="num mr-1.5 text-muted-foreground">
-                            {s.stage_seq}
-                          </span>
-                          {stageLabel(s.label_fr, s.label_en) || s.code}
-                        </span>
-                      }
-                      subtitle={<span className="font-mono">{s.code}</span>}
-                      meta={[
-                        [tr("Label (FR)"), s.label_fr],
-                        [tr("Label (EN)"), s.label_en || "—"],
-                        [tr("Weight"), percentFmt(s.weight ?? 0)],
-                        [tr("Owner"), owners.label(s.owner_tier)],
-                        [
-                          tr("Offset (Days)"),
-                          String(s.default_offset_days ?? 0),
-                        ],
-                      ]}
-                    >
-                      {t.is_active && s.stage_id && mayRename ? (
-                        <div className="mt-2 space-y-1">
-                          <InlineEdit
-                            label={tv("{{code}} French label", {
-                              code: s.code,
-                            })}
-                            value={s.label_fr}
-                            required
-                            onSave={(next) =>
-                              rename(s.stage_id as string, { label_fr: next })
-                            }
-                          />
-                          <InlineEdit
-                            label={tv("{{code}} English label", {
-                              code: s.code,
-                            })}
-                            value={s.label_en || ""}
-                            placeholder={tr("Add the English name")}
-                            onSave={(next) =>
-                              rename(s.stage_id as string, {
-                                label_en: next.trim() || null,
-                              })
-                            }
-                          />
-                        </div>
-                      ) : null}
-                    </RecordCard>
-                  )}
-                >
-                  <MiniTable
-                    empty={false}
-                    head={
-                      <>
-                        <Th>{tr("Seq")}</Th>
-                        <Th>{tr("Code")}</Th>
-                        <Th>{tr("Label (FR)")}</Th>
-                        <Th>{tr("Label (EN)")}</Th>
-                        {/* The two columns the meeting was actually about and this
-                          table did not show: what share of the file's time a stage
-                          gets, and who we are waiting on for it. */}
-                        <Th r>{tr("Weight")}</Th>
-                        <Th>{tr("Owner")}</Th>
-                        <Th r>{tr("Offset (Days)")}</Th>
-                      </>
-                    }
-                  >
-                    {t.stages.map((s) => (
-                      <tr key={s.stage_id}>
-                        <Td>{s.stage_seq}</Td>
-                        <Td>
-                          <span className="font-mono text-xs">{s.code}</span>
-                        </Td>
-                        {/* Editable in place on the ACTIVE version only: a
-                          superseded version's wording is history. */}
-                        <Td>
-                          {t.is_active && s.stage_id && mayRename ? (
-                            <InlineEdit
-                              label={tv("{{code}} French label", {
-                                code: s.code,
-                              })}
-                              value={s.label_fr}
-                              required
-                              onSave={(next) =>
-                                rename(s.stage_id as string, { label_fr: next })
-                              }
-                            />
-                          ) : (
-                            s.label_fr
-                          )}
-                        </Td>
-                        <Td>
-                          {t.is_active && s.stage_id && mayRename ? (
-                            <InlineEdit
-                              label={tv("{{code}} English label", {
-                                code: s.code,
-                              })}
-                              value={s.label_en || ""}
-                              placeholder={tr("Add the English name")}
-                              onSave={(next) =>
-                                rename(s.stage_id as string, {
-                                  label_en: next.trim() || null,
-                                })
-                              }
-                            />
-                          ) : (
-                            s.label_en || "—"
-                          )}
-                        </Td>
-                        <Td r>
-                          {percentFmt(s.weight ?? 0)}
-                          {stageShare(svc, t.stages, s) && (
-                            <span className="micro text-muted-foreground">
-                              {" "}
-                              ≈{stageShare(svc, t.stages, s)}
-                            </span>
-                          )}
-                        </Td>
-                        <Td>{owners.label(s.owner_tier)}</Td>
-                        <Td r>{s.default_offset_days}</Td>
-                      </tr>
-                    ))}
-                  </MiniTable>
-                </ResponsiveList>
-              )}
-            </div>
-          );
-        })
       )}
+      <ServiceStages service={svc} onChanged={onChanged} />
     </div>
   );
 }
@@ -972,9 +684,7 @@ function DictionaryTab({
         </Td>
         <Td>{d.shipping_line || "—"}</Td>
         <Td r>
-          {d.default_price != null && d.default_price !== ""
-            ? money(d.default_price)
-            : "—"}
+          {amount(d.default_price, d.currency)}
         </Td>
         <Td>{d.currency || "—"}</Td>
         <Td>{statePill(d)}</Td>
@@ -1002,7 +712,7 @@ function DictionaryTab({
           [
             tr("Default Price"),
             d.default_price != null && d.default_price !== ""
-              ? `${money(d.default_price)} ${d.currency || ""}`.trim()
+              ? money(d.default_price, d.currency || undefined)
               : "—",
           ],
         ]}
@@ -1456,10 +1166,7 @@ function OverviewTab({
         </h3>
         <div className="grid grid-cols-2 gap-2">
           <Stat label={tr("Files Total")} value={num(d.stats.dossiers_total)} />
-          <Stat
-            label={tr("Template Versions")}
-            value={num(d.stats.template_versions)}
-          />
+          <Stat label={tr("Milestones")} value={num(stageCount(d))} />
           <Stat
             label={tr("Dictionary Lines")}
             value={num(d.stats.dictionary_items)}
@@ -1490,10 +1197,10 @@ function AutomationTab({ st }: { st: api.ServiceType }) {
   }[] = [
     {
       term: tr("New Files"),
-      value: tr("Start with the active milestone chain"),
+      value: tr("Open with the milestones of this service"),
       aboutLabel: tr("About new files"),
       about: tr(
-        "The active chain is stamped onto each new file of this service type. A file keeps the chain it was given when a new version is published.",
+        "Each new file takes the stages this service has on that day. A file already open keeps its own when they change here.",
       ),
     },
     {
@@ -1516,7 +1223,7 @@ function AutomationTab({ st }: { st: api.ServiceType }) {
       ),
       aboutLabel: tr("About permissions on service types"),
       about: tr(
-        "Service types have their own permission, given per role, separate from operations files. Publishing a milestone chain is the Milestones permission.",
+        "Service types have their own permission, given per role, separate from operations files. Changing its stages is the Milestones permission.",
       ),
     },
   ];
@@ -1553,15 +1260,11 @@ function AutomationTab({ st }: { st: api.ServiceType }) {
 export function ServiceTypeDossier({
   serviceTypeId,
   onEdit,
-  onPublishTemplate,
   onEditPolicy,
   onChanged,
 }: {
   serviceTypeId: string;
   onEdit: () => void;
-  /** Opens the chain editor, seeded with the live version's stages when there
-   *  is one (ST-01). */
-  onPublishTemplate: (initial?: api.MilestoneStage[]) => void;
   /** Opens the scheduling / SLA policy for THIS service type (⚙ on the tab). */
   onEditPolicy: () => void;
   onChanged?: () => void;
@@ -1573,30 +1276,30 @@ export function ServiceTypeDossier({
   // service_type.routes.js: every write is MOD-79 `edit` except the archive
   // (DELETE), which is `delete`. The Website tab is the website's permission
   // (MOD-80 Website since D1, 15/12/2026).
-  // Publishing a template is MOD-31, asked below.
-  // The service, its form and its chain are changed on LIVE only (OPS-01). Its
-  // website page, and giving the chain to files already open, are not.
+  // Its stages are MOD-31, asked below.
+  // The service, its form and its stages are changed on LIVE only (OPS-01). Its
+  // website page, and giving the stages to files already open, are not.
   const can = useCan("MOD-79");
   const canOnLive = useLiveOnly(can);
   const mayEdit = canOnLive("edit");
   const mayEditWebsite = can("edit", "MOD-80");
-  const mayPublishTemplate = canOnLive("create", "MOD-31");
+  const mayAddStages = canOnLive("create", "MOD-31");
   const mayApplyChain = can("create", "MOD-31");
   // Each tab on the grant its own reads ask (ST-07): the Website tab reads
-  // MOD-80 and Assumptions reads MOD-31, so offering either without its view
-  // opened a tab on a refusal.
+  // MOD-80, Milestones and Assumptions read MOD-31, so offering one without its
+  // view opened a tab on a refusal.
   const holds = useHoldsModule();
   const mayViewWebsite = holds("MOD-80");
-  const mayViewAssumptions = holds("MOD-31");
+  const mayViewStages = holds("MOD-31");
   const base = useBaseCurrency();
   const [confirm, confirmDialog] = useConfirm();
   const websiteOn = useWebsiteFeature();
   const tabs = React.useMemo<Tab[]>(
     () => [
-      ...BASE_TABS.filter((t) => t !== "Assumptions" || mayViewAssumptions),
+      ...BASE_TABS.filter((t) => mayViewStages || !STAGE_TABS.includes(t)),
       ...(websiteOn && mayViewWebsite ? (["Website"] as const) : []),
     ],
-    [websiteOn, mayViewWebsite, mayViewAssumptions],
+    [websiteOn, mayViewWebsite, mayViewStages],
   );
   // `?tab=` (use-url-tab), not local state: the tab survives a reload and a
   // link can land on it — same house pattern as entity-360. "Overview" is the
@@ -1629,8 +1332,8 @@ export function ServiceTypeDossier({
   React.useEffect(() => {
     if (tab === "Website" && (websiteOn === false || !mayViewWebsite))
       setTab("Overview");
-    if (tab === "Assumptions" && !mayViewAssumptions) setTab("Overview");
-  }, [tab, websiteOn, mayViewWebsite, mayViewAssumptions, setTab]);
+    if (!mayViewStages && STAGE_TABS.includes(tab)) setTab("Overview");
+  }, [tab, websiteOn, mayViewWebsite, mayViewStages, setTab]);
 
   const reload = () => {
     dossier.reload();
@@ -1716,10 +1419,6 @@ export function ServiceTypeDossier({
     }
   }
 
-  const templateHint = d.readiness.has_active_template
-    ? `v${d.readiness.active_template_version}`
-    : undefined;
-
   return (
     <div className="space-y-4">
       <Header
@@ -1735,8 +1434,8 @@ export function ServiceTypeDossier({
 
       <ReadinessBanner
         readiness={d.readiness}
-        onPublishTemplate={() => onPublishTemplate(activeStages(d.templates))}
-        canPublish={mayPublishTemplate}
+        onAddStages={() => setTab("Milestones")}
+        canAdd={mayAddStages}
       />
 
       {mayApplyChain &&
@@ -1746,7 +1445,6 @@ export function ServiceTypeDossier({
           <ApplyChainOffer
             serviceTypeId={serviceTypeId}
             count={d.stats.files_without_chain ?? 0}
-            version={d.readiness.active_template_version}
             onApplied={reload}
           />
         )}
@@ -1766,11 +1464,10 @@ export function ServiceTypeDossier({
           onClick={() => setTab("Files")}
         />
         <KpiTile
-          label={tr("Template")}
-          value={d.readiness.has_active_template ? tr("Active") : tr("None")}
-          hint={templateHint}
-          tone={d.readiness.has_active_template ? "ok" : "warn"}
-          onClick={() => setTab("Milestones")}
+          label={tr("Milestones")}
+          value={num(stageCount(d))}
+          tone={stageCount(d) ? "ok" : "warn"}
+          onClick={mayViewStages ? () => setTab("Milestones") : undefined}
         />
         <KpiTile
           label={tr("Dictionary")}
@@ -1821,16 +1518,14 @@ export function ServiceTypeDossier({
           canEdit={mayEdit}
         />
       )}
-      {tab === "Milestones" && (
+      {tab === "Milestones" && mayViewStages && (
         <MilestonesTab
           svc={st}
-          templates={d.templates}
-          onPublish={() => onPublishTemplate(activeStages(d.templates))}
           onEditPolicy={onEditPolicy}
-          onRenamed={reload}
+          onChanged={reload}
         />
       )}
-      {/* The chain says WHEN; the register says what those dates depend on.
+      {/* The stages say WHEN; the register says what those dates depend on.
           Adjacent tabs because a client reads them together. */}
       {tab === "Details" && (
         <ServiceTypeFieldsTab
@@ -1844,7 +1539,7 @@ export function ServiceTypeDossier({
           onChanged={reload}
         />
       )}
-      {tab === "Assumptions" && mayViewAssumptions && (
+      {tab === "Assumptions" && mayViewStages && (
         <ServiceTypeAssumptions serviceTypeId={serviceTypeId} />
       )}
       {tab === "Dictionary" && (
