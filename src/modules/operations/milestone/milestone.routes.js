@@ -9,18 +9,9 @@ const MODULE = "MOD-31";
 const router = express.Router();
 router.use(authMiddleware);
 router.get("/templates", requirePermission(MODULE, "view"), controller.listTemplates);
-router.post("/templates", requirePermission(MODULE, "create"), validator.publishTemplate, controller.publishTemplate);
-/* Re-activate a superseded version (10708b). `approve`, not `edit`: it
- * decides what every FUTURE dossier of that service type opens with — the
- * same authority as publishing. Declared before `/:id/...` so the path is not
- * read as a milestone-instance id. */
-router.post("/templates/:templateId/activate", requirePermission(MODULE, "approve"), controller.activateTemplate);
-/* Correct a stage's wording on a PUBLISHED version without republishing the
- * chain (meeting 7, 01:35:55 / 01:55:13). `edit`, not `approve`: a label carries
- * no schedule, so this is not the "what does every future file open with"
- * authority that publishing and activating are. Declared before `/:id/...` so
- * the path is not read as a milestone-instance id. */
-router.patch("/templates/stages/:stageId", requirePermission(MODULE, "edit"), validator.renameStage, controller.renameStage);
+// The stages a service opens its files with. `create`, the grant this always asked:
+// `edit` is what working on one file asks, and this decides for every file to come.
+router.put("/services/:serviceTypeId/stages", requirePermission(MODULE, "create"), validator.saveStages, controller.saveStages);
 router.post("/instantiate", requirePermission(MODULE, "create"), validator.instantiate, controller.instantiate);
 // The same chain onto every open file of a service that has none (D6): the files
 // opened before the service had a chain. `create`, the grant that publishes one.
@@ -34,6 +25,13 @@ router.get("/dossier/:dossierId/documents", requirePermission(MODULE, "view"), c
 // Insert a stage into a LIVE chain (between two existing ones) and re-forecast
 // what follows — the "a problem arises before the next milestone" case.
 router.post("/dossier/:dossierId/stages", requirePermission(MODULE, "edit"), validator.addStage, controller.addStage);
+// One file's own stages (15920): what was taken off it, and moving, changing,
+// taking off or putting back one. `edit`, as adding one is.
+router.get("/dossier/:dossierId/taken-off", requirePermission(MODULE, "view"), controller.takenOff);
+router.put("/:id/place", requirePermission(MODULE, "edit"), validator.moveStage, controller.moveStage);
+router.patch("/:id/stage", requirePermission(MODULE, "edit"), validator.editStage, controller.editStage);
+router.post("/:id/take-off", requirePermission(MODULE, "edit"), validator.takeStageOff, controller.takeStageOff);
+router.post("/:id/put-back", requirePermission(MODULE, "edit"), controller.putStageBack);
 // Force a re-baseline: used after a promised date changes, and by the SLA scan.
 router.post("/dossier/:dossierId/recalculate", requirePermission(MODULE, "edit"), validator.recalculate, controller.recalculate);
 // The committed delivery date: the strip's read, and the Change Date box's write.
@@ -45,6 +43,8 @@ router.put("/dossier/:dossierId/committed-date", requirePermission(MODULE, "edit
 // "restore the default" action.
 // "Who is costing us time" — attribution rolled up by owner tier.
 router.get("/attribution", requirePermission(MODULE, "view"), controller.attribution);
+// Promised against delivered, and the time each stage takes.
+router.get("/results", requirePermission(MODULE, "view"), controller.results);
 router.get("/system-default/:serviceTypeId", requirePermission(MODULE, "view"), controller.systemDefault);
 router.get("/assumptions/:serviceTypeId", requirePermission(MODULE, "view"), controller.assumptions);
 // The published register is part of what a client was promised, so writing it
@@ -54,6 +54,10 @@ router.post("/:id/advance", requirePermission(MODULE, "edit"), validator.advance
 // The document a milestone was completed without, once it arrives. Its own route
 // because the milestone does not move, and it stays open on a closed file.
 router.put("/:id/document", requirePermission(MODULE, "edit"), validator.stageDocument, controller.addDocument);
+// The stage's one note, the team's unless it is shown to the client (15921).
+router.put("/:id/note", requirePermission(MODULE, "edit"), validator.stageNote, controller.saveNote);
+// The days agreed with the shipping line for an empty container (15922).
+router.put("/:id/free-days", requirePermission(MODULE, "edit"), validator.freeDays, controller.saveFreeDays);
 router.patch("/:id/public-details", requirePermission(MODULE, "edit"), validator.publicDetails, controller.updatePublicDetails);
 // Un-completing is not an ordinary transition (frozen DONE is what makes
 // variance measurable), so it has its own route, permission and reason.

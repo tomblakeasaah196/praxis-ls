@@ -510,9 +510,10 @@ describe("portal auth (TC-C10)", () => {
       expect(err.code).toBe("BAD_CREDENTIALS");
     });
 
-    it("writes to the client formally, and says we", async () => {
+    it("greets formally whoever has no first name to go by, and says we", async () => {
       mockLanguage = "en";
-      await invite();
+      mockUsers[0].full_name = null;
+      await invite("invitee@acme.example", "INVITEE IVY");
       await svc.requestReset(client, { email: "client@acme.example" });
       expect(mockCalls.mail).toHaveLength(2);
       for (const { html, text } of mockCalls.mail) {
@@ -524,6 +525,17 @@ describe("portal auth (TC-C10)", () => {
       expect(mockCalls.mail[0].text).toContain("We have given you access to our client portal");
     });
 
+    it("greets by the first name of whoever has one, in the invitation and the reset (POR-06)", async () => {
+      mockLanguage = "en";
+      await svc.inviteUser(client, { email: "invitee@acme.example", fullName: "Peter Ndi" });
+      await svc.requestReset(client, { email: "invitee@acme.example" });
+      expect(mockCalls.mail).toHaveLength(2);
+      for (const { html, text } of mockCalls.mail) {
+        expect(text).toContain("Dear Peter,");
+        expect(html).toContain("Dear Peter,");
+      }
+    });
+
     it("writes in the reader's language: the page they asked from, then the one they are written to in", async () => {
       mockLanguage = "en";
       await svc.requestReset(client, { email: "client@acme.example", language: "fr" });
@@ -533,7 +545,7 @@ describe("portal auth (TC-C10)", () => {
       mockLanguage = null;
       await svc.requestReset(client, { email: "client@acme.example" });
       expect(mockCalls.mail.map((m) => m.language)).toEqual(["fr", "en", "en", "fr"]);
-      expect(mockCalls.mail[0].text).toContain("Madame, Monsieur,");
+      expect(mockCalls.mail[0].text).toContain("Bonjour Ada,");
       expect(mockCalls.mail[0].subject).toBe("Réinitialisez le mot de passe de votre portail");
     });
 

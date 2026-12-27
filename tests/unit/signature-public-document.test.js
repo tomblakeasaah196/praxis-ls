@@ -98,3 +98,79 @@ describe("signing", () => {
     expect(advanced).not.toHaveBeenCalled();
   });
 });
+
+/**
+ * SIG-04 and SIG-06 (year-end review, 26/12/2026): the page the link opens
+ * says where the paper stands, and offers only the ways to sign that work.
+ */
+describe("what the signing page is given", () => {
+  const TOKEN = "t".repeat(32);
+  const PARTY = { party_id: "p1", request_id: "r1", status: "VIEWED", full_name: "Ama Example", email: "ama@example.test", language: "en", allowed_presets: null };
+  const card = (preset_code) => ({ preset_code, label: preset_code });
+  const MENU = { cards: [card("STAMP"), card("DRAWN")], blocked: [{ preset_code: "PRINT_SIGN", reason: "FEATURE_OFF" }], default: "STAMP" };
+
+  const read = (party = {}, request = {}, extra = {}) => {
+    jest.spyOn(tokens, "signTokenCandidates").mockReturnValue(["h"]);
+    jest.spyOn(repo, "getPartyByTokenHmac").mockResolvedValue({ ...PARTY, ...party });
+    jest.spyOn(repo, "getRequest").mockResolvedValue({ ...REQUEST, allowed_presets: ["STAMP", "DRAWN", "PRINT_SIGN"], ...request });
+    jest.spyOn(repo, "latestOtp").mockResolvedValue(null);
+    jest.spyOn(require("../../src/modules/vault/signature_request/signature_request.mail"), "aboutDocument").mockResolvedValue({ company: "Example Co", number: "TRO-1", language: "en" });
+    jest.spyOn(require("../../src/modules/vault/document_signature/document_signature.service"), "loadDoc").mockRejectedValue(new Error("not read here"));
+    jest.spyOn(presets, "resolveMenu").mockResolvedValue(MENU);
+    jest.spyOn(presets, "reasons").mockResolvedValue([]);
+    return service.resolve(connection(), { token: TOKEN, ...extra });
+  };
+
+  it("offers the ways that work, and does not name the others", async () => {
+    const out = await read();
+    // `blocked` is there and empty: a page a browser kept from before counts it.
+    expect(out.menu).toEqual({ cards: [card("STAMP"), card("DRAWN")], default: "STAMP", blocked: [] });
+    expect(JSON.stringify(out)).not.toMatch(/PRINT_SIGN|FEATURE_OFF/);
+    expect(out).toMatchObject({ state: "OPEN", signed: null, test_environment: false, request: { doc_number: "TRO-1" } });
+  });
+
+  it("starts on a way the sender allowed, also when the company's usual one is not", async () => {
+    const out = await read({ allowed_presets: ["DRAWN"] });
+    expect(out.menu).toEqual({ cards: [card("DRAWN")], default: "DRAWN", blocked: [] });
+  });
+
+  it("says who signed, when, and the code to check it, to somebody who opens the link again", async () => {
+    const mine = { signature_request_id: "r1", signer_email: PARTY.email, signer_name: "Ama Example", signer_role: "Buyer", signed_at: "2026-12-26T09:00:00Z", verify_code: "A4B7K92MXQ1P", revoked_at: null };
+    jest.spyOn(sigRepo, "listByRef").mockResolvedValue([{ ...mine, signer_email: "other@example.test", signer_name: "Other" }, mine]);
+    const out = await read({ status: "SIGNED" }, { status: "COMPLETED" });
+    expect(out.state).toBe("SIGNED");
+    expect(out.signed).toEqual({ name: "Ama Example", role: "Buyer", signed_at: mine.signed_at, verify_code: tokens.formatCode(mine.verify_code) });
+    expect(out.menu.cards).toEqual([]);
+  });
+
+  it.each([
+    [{ status: "DECLINED" }, { status: "DECLINED" }, "DECLINED"],
+    [{}, { status: "AMENDED" }, "AMENDED"],
+    [{}, { status: "VOIDED" }, "CLOSED"],
+    [{}, { status: "EXPIRED" }, "CLOSED"],
+    [{}, { status: "PARTIALLY_SIGNED" }, "OPEN"],
+  ])("%j on %j reads %s", async (party, request, state) => {
+    expect((await read(party, request)).state).toBe(state);
+  });
+
+  it("says when the paper is a test", async () => {
+    expect((await read({}, {}, { env: "sandbox" })).test_environment).toBe(true);
+  });
+});
+
+describe("the copy to print", () => {
+  const wet = require("../../src/modules/vault/signature_wet/signature_wet.repo");
+  const party = { party_id: "p1", language: "fr" };
+
+  it("is there only for somebody who chose paper, and is never filed", async () => {
+    const sheet = jest.spyOn(templateSvc, "documentSheet").mockResolvedValue({ html: "<p>x</p>", filename: "x.pdf" });
+    const filed = jest.spyOn(templateSvc, "generate").mockResolvedValue({});
+    jest.spyOn(requests, "assertUnamended").mockResolvedValue({});
+    jest.spyOn(wet, "openJobForParty").mockResolvedValueOnce(null).mockResolvedValueOnce({ print_job_id: "j1" });
+    await expect(service.printCopy(connection(), { request: REQUEST, party })).resolves.toBeNull();
+    expect(sheet).not.toHaveBeenCalled();
+    await expect(service.printCopy(connection(), { request: REQUEST, party, env: "sandbox" })).resolves.toMatchObject({ filename: "x.pdf" });
+    expect(sheet).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ docType: "EMPLOYMENT_CONTRACT", recordId: "c1", language: "fr", env: "sandbox" }));
+    expect(filed).not.toHaveBeenCalled();
+  });
+});

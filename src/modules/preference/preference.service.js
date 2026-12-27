@@ -298,19 +298,27 @@ async function setLanguage(client, { userId, language }) {
 
 const MAIL_SECTION = "mail";
 
-/** The mail screen's choices: { arrange: { INBOX: { sort, dir }, … } | null }. */
+/**
+ * The mail screen's choices:
+ *   arrange  { INBOX: { sort, dir }, … } | null, the order of each folder;
+ *   folded   { <mailbox id>: true | false } | null, which mailboxes this person
+ *            folded or opened in the left column (MLB-03). One they never touched
+ *            is not in it: the screen opens their own and folds the others.
+ */
+const MAIL_KEYS = ["arrange", "folded"];
+
 async function getMail(client, userId) {
   const rows = await repo.getSection(client, userId, MAIL_SECTION);
-  const row = rows.find((r) => r.key === "arrange");
-  return { arrange: (row && row.value) || null };
+  const saved = (key) => rows.find((r) => r.key === key)?.value || null;
+  return Object.fromEntries(MAIL_KEYS.map((key) => [key, saved(key)]));
 }
 
-/** Folders are merged, so arranging Sent never forgets how the Inbox was. Null clears them all. */
-async function setMail(client, { userId, arrange }) {
-  if (arrange === null) await repo.remove(client, userId, MAIL_SECTION, "arrange");
-  else if (arrange) {
-    const now = await getMail(client, userId);
-    await repo.upsert(client, userId, MAIL_SECTION, "arrange", { ...(now.arrange || {}), ...arrange });
+/** Entries are merged, so arranging Sent never forgets how the Inbox was. Null clears them all. */
+async function setMail(client, { userId, ...change }) {
+  const now = await getMail(client, userId);
+  for (const key of MAIL_KEYS) {
+    if (change[key] === null) await repo.remove(client, userId, MAIL_SECTION, key);
+    else if (change[key]) await repo.upsert(client, userId, MAIL_SECTION, key, { ...(now[key] || {}), ...change[key] });
   }
   return getMail(client, userId);
 }

@@ -30,7 +30,9 @@
  *     (a 26s Ken Burns, a 0.7-0.9s rise) stays.
  *   - **Motion that carries meaning.** The Control Tower's lane dashes are a
  *     marching-ants stroke on a shipping route: the animation IS the direction
- *     of travel. An infinite loop is legitimate when it is data.
+ *     of travel. An infinite loop is legitimate when it is data. The call
+ *     screen's `.call-ring-*` is the same: it moves while the phone rings, and
+ *     is taken out of the page the moment somebody answers.
  *
  * IT ALSO ASSERTS THE REDUCED-MOTION UMBRELLA. A budget is not a substitute for
  * honouring the platform preference, and the global kill in index.css is one
@@ -111,6 +113,10 @@ const EXEMPT = [
   [
     /^\.splash/,
     "boot splash — the door, not the workstation: shown once per session before any work, and it is the surface a tenant designs in Settings › App & PWA",
+  ],
+  [
+    /^\.call-ring-/,
+    "a phone that is ringing: the motion IS the state, and it exists only until the call is answered",
   ],
 ];
 

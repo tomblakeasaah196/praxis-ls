@@ -740,6 +740,32 @@ JOIN service_type_field_set fs
 JOIN _stf_group g ON g.profile = e.profile AND g.code = e.group_code
 ON CONFLICT (service_type_field_set_id, key) DO NOTHING;
 
+-- ── Free Time, on the forms a shipping line's free days belong to (15871) ──
+-- The same two rows as migration 15871, which ran before this company had forms.
+INSERT INTO service_type_field (
+  service_type_field_set_id, group_code, group_label_fr, group_label_en, group_seq,
+  seq, key, label_fr, label_en, help_text_fr, help_text_en,
+  data_type, validation_json, is_required, is_client_visible, is_system, width)
+SELECT
+  a.service_type_field_set_id, a.group_code, a.group_label_fr, a.group_label_en, a.group_seq,
+  a.seq + v.step, v.key, v.label_fr, v.label_en, v.help_fr, v.help_en,
+  'INTEGER', '{"min":0,"max":365}'::jsonb, false, false, true, 'HALF'
+  FROM service_type_field a
+  JOIN service_type_field_set fs ON fs.service_type_field_set_id = a.service_type_field_set_id
+  JOIN service_type st ON st.service_type_id = fs.service_type_id
+ CROSS JOIN (VALUES
+    (1, 'free_time_port_days', 'Franchise au port (jours)', 'Free Time in Port (Days)',
+     'Les jours gratuits accordés par la compagnie maritime, comptés depuis le déchargement. Vide : ceux de son tarif.',
+     'The free days the shipping line agreed, counted from unloading. Empty: those of its tariff.'),
+    (2, 'free_time_empty_days', 'Franchise du vide (jours)', 'Free Time for the Empty (Days)',
+     'Les jours gratuits pour rendre le conteneur vide, comptés depuis sa sortie du port. Vide : ceux du tarif de la compagnie maritime.',
+     'The free days to bring the empty container back, counted from the day it leaves the port. Empty: those of the shipping line''s tariff.')
+  ) AS v(step, key, label_fr, label_en, help_fr, help_en)
+ WHERE a.column_name = 'ata'
+   AND ((st.transport_mode = 'SEA' AND st.territory <> 'INTERNATIONAL_EXPORT')
+        OR (st.transport_mode = 'ROAD' AND st.territory = 'TRANSIT_HINTERLAND'))
+ON CONFLICT (service_type_field_set_id, key) DO NOTHING;
+
 -- ── Equipment capture, per service type ─────────────────────────────────────
 -- On where boxes are the unit of work. Off for air (ULDs are the airline's
 -- equipment, not ours), off for representation, and off for warehousing — a

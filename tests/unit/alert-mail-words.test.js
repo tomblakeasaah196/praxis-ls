@@ -27,6 +27,7 @@ const CHOSEN = {
   "src/modules/hr/hr_sanction/hr_sanction.service.js: event": ["hr_sanction.created", "hr_sanction.lifted", "hr_sanction.ended"],
   "src/modules/hr/hr_sanction/hr_sanction.service.js: key": ["hr_sanction.approved", "hr_sanction.rejected"],
   "src/modules/mail/mail/mail-notify.service.js: row.is_new_thread": ["email.thread.created", "email.thread.replied"],
+  "src/modules/commercial/extra_charge_simulation/extra_charge_simulation.warnings.js: paid": ["extra_charges.started", "extra_charges.free_time_ending"],
   "src/modules/operations/milestone/milestone.late.js: promise": ["milestone.sla_breach_forecast", "milestone.overdue"],
   "src/shared/notifications/notify-note.js: key": ["record_note.added", "record_note.mentioned"],
   "src/services/workflow/notify-approvals.js: reminder": ["approval.reminder", "approval.pending"],

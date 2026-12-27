@@ -9,6 +9,8 @@
  *   - under the total, "Services" is what class 7 was credited, the VAT what
  *     4432 was, and "Paid on your behalf" what 4731 was, to the franc;
  *   - the client portal says the very same as the printed invoice;
+ *   - a credit note names the family its charge had on the invoice, and both
+ *     papers say their operations file and their total in words;
  *   - in English and in French.
  *
  * Everything runs in one transaction that is rolled back. Runs only with
@@ -16,6 +18,7 @@
  */
 
 const { nested } = require("./helpers/nested-transaction");
+const { boxes } = require("../helpers/printed-paper");
 
 const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
 const d = hasDb ? describe : describe.skip;
@@ -61,13 +64,28 @@ d("one line per family, and the split is the ledger's", () => {
     return id;
   }
 
-  /** The cells of every table row of a printed page, and of the quotation's strip of totals, as a person reads them. */
+  /** The cells of every table row of a printed page, and its boxes (the totals are boxes), as a person reads them. */
   const words = (cell) => cell.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
   const rowsOf = (html) => [
     ...html.split("<tr").slice(1).map((r) => (r.split("</tr>")[0].match(/<td[^>]*>[\s\S]*?<\/td>/g) || []).map(words)),
-    ...[...html.matchAll(/<div class="k">([\s\S]*?)<\/div><div class="v"[^>]*>([\s\S]*?)<\/div>/g)].map((m) => [words(m[1]), words(m[2])]),
+    ...boxes(html).map((b) => [b.label, b.value]),
   ];
   const figure = (text) => Number(String(text).replace(/[^\d,.-]/g, "").replace(",", "."));
+
+  /** 10,000 of our fee given back, once for the whole suite. */
+  let note;
+  async function creditNote() {
+    if (!note) {
+      const credits = require("../../src/modules/finance/credit_note/credit_note.service");
+      const { dictionary_item_id: fee } = await one("SELECT dictionary_item_id FROM invoice_line WHERE invoice_id = $1 AND label = 'Clearance Fee' ORDER BY line_no LIMIT 1", [invoiceId]);
+      const { invoice_id: credited } = await credits.createDraft(c, {
+        entityId: ENTITY, clientId, reversesInvoiceId: invoiceId, reason: "Agreed reduction",
+        lines: [{ dictionary_item_id: fee, label: "Clearance Fee", amount: 10000 }], actor,
+      });
+      note = { credited };
+    }
+    return note;
+  }
 
   /** A paper as printed: its family rows, and what its total is made of. */
   async function paper(docType, id, language) {
@@ -164,6 +182,25 @@ d("one line per family, and the split is the ledger's", () => {
     expect(made.taxed + made.free + made.vat + made.passed).toBe(-ledger.client);
     // And the quotation promised the same.
     expect((await paper("QUOTATION", quotationId, language)).made).toEqual(made);
+  });
+
+  test.each([["en", "Customs Formalities", "ELEVEN THOUSAND NINE HUNDRED TWENTY-FIVE"], ["fr", "Formalités Douanières", "ONZE MILLE NEUF CENT VINGT-CINQ"]])(
+    "a credit note reads like the invoice it corrects (%s)", async (language, family, inWords) => {
+      const { credited } = await creditNote();
+      const { rows, html } = await paper("CREDIT_NOTE", credited, language);
+      // The fee was moved to this family on the invoice: its catalogue heading is another.
+      expect(rows.find((r) => r[0] === family).slice(-2).map(figure)).toEqual([1925, 10000]);
+      expect(words(html)).toContain(`F-${tag}`);
+      expect(words(html).toUpperCase()).toContain(inWords);
+      expect(html).not.toContain("Clearance Fee");
+    });
+
+  test("the invoice names its file and writes what was billed, outside its signature", async () => {
+    const { data } = await templates.loadRecord(c, "FINAL_INVOICE", invoiceId);
+    expect(data).toMatchObject({ file_ref: `F-${tag}`, amount_in_words: -ledger.client });
+    expect(data.dossier_ref).toBeUndefined();
+    const { hash } = require("../../src/services/signatures/canonical");
+    expect(hash("FINAL_INVOICE", data)).toBe(hash("FINAL_INVOICE", { ...data, file_ref: null, amount_in_words: null }));
   });
 
   test("the client portal lists the same rows and the same split", async () => {

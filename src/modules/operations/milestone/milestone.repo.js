@@ -2,6 +2,7 @@
 "use strict";
 const { insertOne, getById, page, updateOne } = require("../../../shared/db/query-helpers");
 const { identityPrefix } = require("../../../shared/db/identity-schema");
+const returns = require("./milestone.returns");
 
 function insertTemplate(client, data) { return insertOne(client, "milestone_template", data); }
 function insertStage(client, data) { return insertOne(client, "milestone_template_stage", data); }
@@ -34,7 +35,16 @@ async function stages(client, templateId) {
 async function deactivateOthers(client, serviceTypeId, keepId) {
   await client.query("UPDATE milestone_template SET is_active = false WHERE service_type_id = $1 AND milestone_template_id <> $2", [serviceTypeId, keepId]);
 }
-const getTemplate = (client, id) => getById(client, "milestone_template", "milestone_template_id", id);
+/** One change at a time to a service's stages; a file can still be opened meanwhile. */
+async function lockService(client, serviceTypeId) {
+  const { rows } = await client.query("SELECT 1 FROM service_type WHERE service_type_id = $1 FOR NO KEY UPDATE", [serviceTypeId]);
+  return rows.length > 0;
+}
+/** The whole list, written again. Nothing points at a stage of a service: a file has its own. */
+async function replaceStages(client, templateId, stageRows) {
+  await client.query("DELETE FROM milestone_template_stage WHERE milestone_template_id = $1", [templateId]);
+  for (const s of stageRows) await insertStage(client, { milestone_template_id: templateId, ...s });
+}
 
 function insertInstance(client, data) { return insertOne(client, "milestone_instance", data); }
 const getInstance = (client, id) => getById(client, "milestone_instance", "milestone_instance_id", id);
@@ -131,21 +141,20 @@ async function documentTypes(client, codes) {
  *  key; a client's question is kept on the file and lets go of its step. */
 async function dropChain(client, dossierId) {
   await client.query("UPDATE q_ticket SET milestone_instance_id = NULL WHERE dossier_id = $1 AND milestone_instance_id IS NOT NULL", [dossierId]);
+  await client.query("DELETE FROM milestone_taken_off WHERE dossier_id = $1", [dossierId]);
   const { rowCount } = await client.query("DELETE FROM milestone_instance WHERE dossier_id = $1", [dossierId]);
   return rowCount;
 }
 /**
- * The published templates, with what a reader needs to understand them: the
- * service type they seed, how many stages they carry, and the stages
- * themselves in chain order (10708). A stage list without its stages is a
- * number nobody can act on — the register's whole point is that a template
- * states, stage by stage, what the company promised a client.
+ * The stages each service opens its files with: the one list in use, in order,
+ * with the names of its service. A list that was changed away from is not one of
+ * them; the audit log has what it said.
  */
 async function listTemplates(client, q = {}) {
   const { limit, offset } = page(q);
-  const params = [limit, offset]; const wh = [];
+  const params = [limit, offset]; const wh = ["t.is_active"];
   if (q.service_type_id) { params.push(q.service_type_id); wh.push(`t.service_type_id = $${params.length}`); }
-  const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
+  const where = "WHERE " + wh.join(" AND ");
   // `service_type` carries no `code`/`name`: 0310 named them `key` and
   // `name_fr`/`name_en`, and nothing since has added the shorter pair. The
   // aliases stay — the client reads service_type_code/_name — only the source
@@ -165,7 +174,7 @@ async function listTemplates(client, q = {}) {
        FROM milestone_template t
        LEFT JOIN service_type st ON st.service_type_id = t.service_type_id
        ${where}
-      ORDER BY t.is_active DESC, t.created_at DESC
+      ORDER BY t.created_at DESC
       LIMIT $1 OFFSET $2`,
     params,
   );
@@ -191,6 +200,37 @@ async function scheduleContext(client, dossierId) {
     [dossierId],
   );
   return rows[0] || null;
+}
+
+/** What a file says of its empty containers: when the first one still out left the
+ *  port, and the countries it is delivered in and worked from. */
+const FREE_DAYS = "d.details_json->>'free_time_empty_days'";
+async function returnFacts(client, dossierId) {
+  const { rows } = await client.query(
+    "SELECT (SELECT min(u.out_of_port_on)::text FROM dossier_container_unit u " +
+      "         WHERE u.dossier_id = d.dossier_id AND u.returned_on IS NULL) AS left_on, " +
+      "       COALESCE((SELECT g.country FROM dossier_itinerary_leg l JOIN geo_place g ON g.geo_place_id = l.destination_place_id " +
+      "                  WHERE l.dossier_id = d.dossier_id ORDER BY l.seq DESC LIMIT 1), pod.country) AS delivery_country, " +
+      "       e.country_code AS home_country, " +
+      `       CASE WHEN ${FREE_DAYS} ~ '^[0-9]{1,3}$' THEN (${FREE_DAYS})::int END AS free_days ` +
+      "  FROM dossier_visible d " +
+      "  LEFT JOIN geo_place pod ON pod.geo_place_id = d.pod_place_id " +
+      "  LEFT JOIN corporate_entity e ON e.entity_id = d.entity_id " +
+      " WHERE d.dossier_id = $1",
+    [dossierId],
+  );
+  return rows[0] || null;
+}
+
+/** The days agreed on this file. None is the key taken off, never a zero. */
+async function setFreeDays(client, dossierId, days) {
+  await client.query(
+    "UPDATE dossier SET updated_at = now(), " +
+      "       details_json = CASE WHEN $2::int IS NULL THEN COALESCE(details_json, '{}'::jsonb) - 'free_time_empty_days' " +
+      "                           ELSE COALESCE(details_json, '{}'::jsonb) || jsonb_build_object('free_time_empty_days', $2::int) END " +
+      " WHERE dossier_id = $1",
+    [dossierId, days],
+  );
 }
 
 /**
@@ -339,6 +379,41 @@ async function attributionByStage(client, { from = null, to = null, serviceTypeI
   return rows;
 }
 
+/**
+ * The files whose promise or stages have something to say since `from`: one stage
+ * completed, or a promised day gone by. Newest first.
+ */
+async function resultFiles(client, { from = null, limit }) {
+  const { rows } = await client.query(
+    "SELECT d.dossier_id, d.ref, d.status, d.entity_id, d.service_type_id, d.created_at, d.promised_delivery_date, " +
+      "       COALESCE(c.name, c.legal_name) AS client_name, st.name_fr AS service_fr, st.name_en AS service_en, " +
+      "       (SELECT COALESCE(m.old_date, m.new_date) FROM milestone_commitment_change m " +
+      "         WHERE m.dossier_id = d.dossier_id ORDER BY m.occurred_at LIMIT 1) AS first_promised, " +
+      "       (SELECT count(*)::int FROM milestone_commitment_change m " +
+      "         WHERE m.dossier_id = d.dossier_id AND m.old_date IS NOT NULL AND m.old_date <> m.new_date) AS moves " +
+      "  FROM dossier_visible d " +
+      "  LEFT JOIN client_master c ON c.client_id = d.client_id " +
+      "  LEFT JOIN service_type st ON st.service_type_id = d.service_type_id " +
+      " WHERE d.status <> 'CANCELLED' " +
+      "   AND (EXISTS (SELECT 1 FROM milestone_instance mi WHERE mi.dossier_id = d.dossier_id " +
+      "                 AND mi.status = 'DONE' AND ($1::date IS NULL OR mi.completed_at >= $1::date)) " +
+      "        OR (d.status <> 'COMPLETED' AND d.promised_delivery_date < CURRENT_DATE)) " +
+      " ORDER BY d.created_at DESC LIMIT $2",
+    [from, limit],
+  );
+  return rows;
+}
+
+/** The stages of those files, in order. */
+async function resultStages(client, dossierIds) {
+  const { rows } = await client.query(
+    "SELECT dossier_id, stage_seq, code, label, label_en, weight, chain_segment, cadence, is_target_lock, status, completed_at, baseline_due " +
+      "  FROM milestone_instance WHERE dossier_id = ANY($1::uuid[]) ORDER BY dossier_id, stage_seq",
+    [dossierIds],
+  );
+  return rows;
+}
+
 function logRebaseline(client, data) { return insertOne(client, "milestone_rebaseline_log", data); }
 
 /**
@@ -357,64 +432,92 @@ async function openInstances(client, { limit = 5000 } = {}) {
   return rows;
 }
 
-/** Next free sub-sequence between two stages, for an inserted ad-hoc milestone. */
-async function seqBetween(client, dossierId, afterSeq) {
+/* ── Taking a stage off one file, and putting it back (15920) ───────────── */
+
+/** What points at a stage and lets go of it, to be given back with it. */
+const STAGE_LINKS = [
+  ["q_ticket", "q_ticket_id"],
+  ["dossier_itinerary_leg", "itinerary_leg_id"],
+  ["milestone_rebaseline_log", "milestone_rebaseline_log_id"],
+];
+
+/** Moves a stage's row out of the chain, whole, with what pointed at it. */
+async function takeStageOff(client, instanceId, { reason, by, byName }) {
+  const links = {};
+  for (const [table, key] of STAGE_LINKS) {
+    const { rows } = await client.query(
+      `UPDATE ${table} SET milestone_instance_id = NULL WHERE milestone_instance_id = $1 RETURNING ${key} AS id`, [instanceId],
+    );
+    if (rows.length) links[table] = rows.map((r) => r.id);
+  }
+  const tasks = await client.query("DELETE FROM task_milestone WHERE milestone_instance_id = $1 RETURNING task_id", [instanceId]);
+  if (tasks.rows.length) links.task = tasks.rows.map((r) => r.task_id);
   const { rows } = await client.query(
-    "SELECT MIN(stage_seq) AS next FROM milestone_instance WHERE dossier_id = $1 AND stage_seq > $2",
-    [dossierId, afterSeq],
+    "INSERT INTO milestone_taken_off (milestone_instance_id, dossier_id, code, label, label_en, stage, links, reason, taken_off_by, taken_off_by_name) " +
+      "SELECT mi.milestone_instance_id, mi.dossier_id, mi.code, mi.label, mi.label_en, to_jsonb(mi), $2::jsonb, $3, $4, $5 " +
+      "  FROM milestone_instance mi WHERE mi.milestone_instance_id = $1 RETURNING *",
+    [instanceId, JSON.stringify(links), reason, by, byName],
   );
-  const next = rows[0] && rows[0].next;
-  // numeric(10,4) is what makes an insert between two stages possible without
-  // renumbering the chain (0310_operations.sql:59).
-  return next === null || next === undefined ? Number(afterSeq) + 1 : (Number(afterSeq) + Number(next)) / 2;
+  await client.query("DELETE FROM milestone_instance WHERE milestone_instance_id = $1", [instanceId]);
+  return rows[0];
 }
 
-/** One template stage, with the template it belongs to and that template's state. */
-async function stageWithTemplate(client, stageId) {
+/** The stages off a file, the last one first. */
+async function takenOff(client, dossierId) {
   const { rows } = await client.query(
-    "SELECT s.*, t.milestone_template_id, t.service_type_id, t.version, t.is_active" +
-      "   FROM milestone_template_stage s" +
-      "   JOIN milestone_template t ON t.milestone_template_id = s.milestone_template_id" +
-      "  WHERE s.stage_id = $1",
-    [stageId],
+    "SELECT milestone_instance_id, dossier_id, code, label AS label_fr, label_en, reason, taken_off_at, taken_off_by_name " +
+      "  FROM milestone_taken_off WHERE dossier_id = $1 ORDER BY taken_off_at DESC, milestone_instance_id",
+    [dossierId],
   );
-  return rows[0] || null;
+  return rows;
 }
+const getTakenOff = (client, id) => getById(client, "milestone_taken_off", "milestone_instance_id", id);
 
-const updateStage = (client, stageId, fields) =>
-  updateOne(client, "milestone_template_stage", "stage_id", stageId, fields, "*", null);
+/** Moves it back as it was, `changes` apart. A task or a leg gone meanwhile stays gone,
+ *  and one given to another stage stays with it. */
+async function putStageBack(client, off, changes) {
+  const row = await insertOne(client, "milestone_instance", { ...off.stage, ...changes });
+  const links = off.links || {};
+  for (const [table, key] of STAGE_LINKS) {
+    if (links[table]) {
+      await client.query(
+        `UPDATE ${table} SET milestone_instance_id = $1 WHERE ${key} = ANY($2::uuid[]) AND milestone_instance_id IS NULL`,
+        [off.milestone_instance_id, links[table]],
+      );
+    }
+  }
+  if (links.task) {
+    await client.query(
+      "INSERT INTO task_milestone (task_id, milestone_instance_id) SELECT task_id, $1 FROM task WHERE task_id = ANY($2::uuid[]) AND dossier_id = $3 ON CONFLICT DO NOTHING",
+      [off.milestone_instance_id, links.task, off.dossier_id],
+    );
+  }
+  await client.query("DELETE FROM milestone_taken_off WHERE milestone_instance_id = $1", [off.milestone_instance_id]);
+  return row;
+}
 
 /**
- * Carry a corrected stage LABEL onto the open instances stamped from it.
+ * Carry a corrected stage NAME onto the files already open.
  *
- * Matched on (service type, stage code) rather than on a stage_id, because an
- * instance snapshots its stage and keeps no pointer back to the row it came from
- * (`instantiate` — deliberately, so a chain in flight cannot move underneath the
- * file). DONE stages are left alone: what a completed stage was CALLED when it
- * was signed off is part of the record.
+ * Matched on (service type, stage code), because a file has its own copy of the
+ * stage and keeps no pointer back. Only where the stage still has the name it was
+ * given: one somebody renamed on the file itself keeps theirs, and so does a DONE
+ * one, whose name when it was signed off is part of the record.
  *
- * `label` is milestone_instance's column; `label_fr` is the alias the client
- * reads (see listByDossier).
- *
- * Reads `dossier_visible`, not `dossier` (0671): this enumerates, so a DRAFT —
- * half-finished wizard state, on nobody's chain screen — is out of scope. A draft
- * promoted after a rename keeps the old wording on that one stage, which is the
- * right trade against an UPDATE that sweeps wizard state.
+ * `label` is milestone_instance's column for the French name. Reads
+ * `dossier_visible`, not `dossier` (0671): a draft is on nobody's screen.
  */
-async function renameOpenInstances(client, { serviceTypeId, code, labelFr, labelEn }) {
-  const sets = [];
-  const params = [serviceTypeId, code];
-  if (labelFr !== undefined) { params.push(labelFr); sets.push(`label = $${params.length}`); }
-  if (labelEn !== undefined) { params.push(labelEn); sets.push(`label_en = $${params.length}`); }
-  if (!sets.length) return 0;
+async function renameOpenInstances(client, { serviceTypeId, code, was, now }) {
   const { rowCount } = await client.query(
-    `UPDATE milestone_instance mi SET ${sets.join(", ")}
+    `UPDATE milestone_instance mi SET label = $3, label_en = $4
        FROM dossier_visible d
       WHERE d.dossier_id = mi.dossier_id
         AND d.service_type_id = $1
         AND mi.code = $2
-        AND mi.status <> 'DONE'`,
-    params,
+        AND mi.status <> 'DONE'
+        AND mi.label = $5
+        AND (mi.label_en IS NULL OR mi.label_en = $6)`,
+    [serviceTypeId, code, now.label_fr, now.label_en || null, was.label_fr, was.label_en],
   );
   return rowCount;
 }
@@ -542,6 +645,35 @@ async function untoldReleases(client) {
   );
   return rows;
 }
+/**
+ * The empty containers whose last free day is one of these many days away, and that
+ * nobody was reminded of today. The day is `planned_due`, which the scan has just
+ * worked out: with days typed and the container out of the port, it is that day.
+ */
+async function returnsDue(client, { today, before }) {
+  const { rows } = await client.query(
+    "SELECT mi.milestone_instance_id, mi.dossier_id, mi.planned_due::text AS last_day, " +
+      "       d.ref, COALESCE(c.name, c.legal_name) AS client_name, CASE WHEN u.status = 'ACTIVE' THEN d.owner_ops_id END AS in_charge " +
+      "  FROM milestone_instance mi " +
+      "  JOIN dossier_visible d ON d.dossier_id = mi.dossier_id AND d.status NOT IN ('COMPLETED', 'CANCELLED') " +
+      "  LEFT JOIN client_master c ON c.client_id = d.client_id " +
+      "  LEFT JOIN app_user u ON u.user_id = d.owner_ops_id " +
+      "  LEFT JOIN LATERAL (SELECT count(*) AS boxes, count(*) FILTER (WHERE x.returned_on IS NULL) AS still_out, " +
+      "                            bool_or(x.returned_on IS NULL AND x.out_of_port_on IS NOT NULL) AS dated " +
+      "                       FROM dossier_container_unit x WHERE x.dossier_id = mi.dossier_id) box ON true " +
+      ` WHERE mi.status <> 'DONE' AND ${FREE_DAYS} ~ '^[0-9]{1,3}$' AND mi.code ~ $3 AND NOT mi.is_target_lock ` +
+      "   AND mi.planned_due - $1::date = ANY($2::int[]) AND mi.reminded_on IS DISTINCT FROM $1::date " +
+      "   AND (box.boxes = 0 OR box.still_out > 0) " +
+      "   AND (mi.free_from IS NOT NULL OR box.dated " +
+      "        OR EXISTS (SELECT 1 FROM milestone_instance e WHERE e.dossier_id = mi.dossier_id AND e.code ~ $4 AND e.status = 'DONE' AND e.completed_at IS NOT NULL)) " +
+      " ORDER BY mi.planned_due, d.ref",
+    [today, before, returns.RETURN.source, returns.EXIT.source],
+  );
+  return rows;
+}
+async function markReminded(client, { stages: ids, today }) {
+  if (ids.length) await client.query("UPDATE milestone_instance SET reminded_on = $2 WHERE milestone_instance_id = ANY($1::uuid[])", [ids, today]);
+}
 /** Finished, or not late any more: late again one day, it is news again. */
 async function forgetTold(client) {
   await client.query(
@@ -555,13 +687,13 @@ async function markTold(client, { stages = [], releases = [] }) {
 }
 
 module.exports = {
-  rolesWithPeople, lateStages, untoldReleases, forgetTold, markTold,
+  rolesWithPeople, returnsDue, markReminded, lateStages, untoldReleases, forgetTold, markTold,
   commitmentContext, clientContacts, insertCommitmentChange, commitmentHistory, setPromisedDate,
-  insertTemplate, insertStage, updateTemplate, nextVersion, activeTemplate, stages, usualDuration, deactivateOthers, getTemplate,
-  stageWithTemplate, updateStage, renameOpenInstances,
+  insertTemplate, updateTemplate, nextVersion, activeTemplate, stages, usualDuration, deactivateOthers, lockService, replaceStages,
+  renameOpenInstances,
   insertInstance, getInstance, updateInstance, listByDossier, existingInstances, chainHasMoved, dropChain, filesWithoutChain, listTemplates,
   lockFile, startFile, fileDocuments, documentTypes,
-  scheduleContext, workingCalendar, assumptions, replaceAssumptions, logRebaseline, openInstances, seqBetween,
-  attributionSummary, attributionByStage,
+  scheduleContext, returnFacts, setFreeDays, workingCalendar, assumptions, replaceAssumptions, logRebaseline, openInstances, takeStageOff, takenOff, getTakenOff, putStageBack,
+  attributionSummary, attributionByStage, resultFiles, resultStages,
   systemDefaultStages,
 };

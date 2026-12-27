@@ -439,7 +439,8 @@ actions. What differs is what a supplier needs for you to pay it.
 
 A supplier's page has **Overview**, **Documents**, **Contacts**, **Addresses**, **Banks**,
 **Registrations**, **Owners** and **Financial**. Its figures are **Payables**, **Overdue**, **YTD
-Spend** and **Open POs**, and its **Overview** adds the **AVL Scorecard** and **Supplier Terms**.
+Spend** and **Open POs**, and its **Overview** adds the **AVL Scorecard** and **Supplier Terms**. Press a
+figure to see the bills or the purchase orders behind it, each in its own currency.
 
 [Watch: Suppliers and a supplier's bank](video:mdp1-clients-and-suppliers@09:06)
 
@@ -596,6 +597,7 @@ client until it is filed.
 |---|---|---|
 | Nothing on this application is waiting for a decision. | It was decided, sent back or not signed yet | Close it and refresh **To Review** |
 | You raised this item. Confirm that you are deciding it as CEO. | You started the request yourself | Confirm as CEO, or leave it to another approver |
+| Emails not sent | An email about this application could not leave | Press **Send Again** (needs change rights on Clients) |
 | This workspace has no public website address yet, so the form has no link to send | The website is not set up | Print the blank form, or set up the website |
 
 ## Import Clients or Suppliers {#mdp-import screen=/master/clients/import needs="MOD-03 create, MOD-03 edit"}
@@ -686,7 +688,7 @@ Their details print on every invoice and document they issue.
 
 | Tab | What it holds |
 |---|---|
-| **Overview** | Its profile, incorporation, the defaults other modules carry over (currency, payroll country, language, fiscal year, prefixes, VAT) and what its letterhead prints |
+| **Overview** | Its profile, incorporation, the defaults other modules carry over (currency, payroll country, language, fiscal year, prefixes, VAT) and what its letterhead prints, with **Use the Main Logo** when it has a logo of its own ([Which Logo Prints](#set-appearance-printed)) |
 | **Identity & Registrations** | Its tax and trade numbers, one row per country, with **Add Registration** |
 | **Documents** | Its statutes, tax clearances, licences and insurance, with **Add Document**. Tick documents to share them by email or download them together |
 | **Tax & Jurisdiction** | Its tax registrations and its **Filing Calendar** ([Its Filing Calendar](#mdp-filing)) |

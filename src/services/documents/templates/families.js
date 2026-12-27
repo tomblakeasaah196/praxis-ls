@@ -113,7 +113,6 @@ const MAKERS = Object.freeze({
   "src/jobs/handlers/pdf-render.js": [],
   "src/modules/documents/template/template.service.js": [],
   "src/modules/vault/report/report.controller.js": [],
-  "src/services/documents/templates/registry.js": [],
   "src/services/documents/templates/sheet.js": [],
   "src/services/pdf-cache.js": [],
   "src/services/pdf.service.js": [],
@@ -126,20 +125,14 @@ const MAKERS = Object.freeze({
   "src/modules/master/reconciliation/reconciliation.service.js": ["BANK_RECONCILIATION", "CASH_COUNT_SHEET"],
   "src/modules/master/treasury_account/treasury_account.service.js": ["BANK_AUTHORISATION"],
   "src/modules/portal/portal.service.js": ["CLIENT_CHAT_EXPORT"],
-  "src/modules/site/site_brand/site_brand.pdf.js": ["COMPANY_PROFILE"],
   "src/modules/site/site_brand/site_brand.service.js": ["COMPANY_PROFILE"],
   "src/modules/smartcomm/smartcomm.certificate.service.js": ["COMMS_CERTIFIED_EXPORT"],
   "src/modules/vault/signature_request/signature_request.service.js": ["SIGNATURE_CERTIFICATE"],
-  "src/services/documents/templates/account-opening.js": ["ACCOUNT_OPENING"],
   "src/services/documents/templates/ai-report.js": ["ai_report"],
   "src/services/documents/templates/conversation-certificate.js": ["COMMS_CERTIFIED_EXPORT"],
-  "src/services/documents/templates/costing-document.js": ["COSTING"],
-  "src/services/documents/templates/employment-contract.js": ["EMPLOYMENT_CONTRACT"],
   "src/services/documents/templates/mail-copy.js": ["MAIL_CERTIFIED_COPY"],
   "src/services/documents/templates/note.js": ["my_note"],
-  "src/services/documents/templates/org-chart-document.js": ["ORG_CHART"],
   "src/services/documents/templates/payslip.js": ["PAYSLIP"],
-  "src/services/documents/templates/salary-advance-agreement.js": ["SALARY_ADVANCE_AGREEMENT"],
 });
 
 /** The family of a document type, or null for a file that is not our paper. */

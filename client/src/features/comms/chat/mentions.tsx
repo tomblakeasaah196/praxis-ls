@@ -20,6 +20,7 @@
 import * as React from "react";
 import { tr, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
+import { Avatar } from "@/components/ui/avatar";
 import { MentionContext, everyoneMention, type MentionContextValue, type MentionOption } from "./mention-model";
 
 export type { MentionContextValue, MentionOption, MentionPerson } from "./mention-model";
@@ -27,9 +28,6 @@ export type { MentionContextValue, MentionOption, MentionPerson } from "./mentio
 export function MentionProvider({ value, children }: { value: MentionContextValue; children: React.ReactNode }) {
   return <MentionContext.Provider value={value}>{children}</MentionContext.Provider>;
 }
-
-const initialsOf = (name: string) =>
-  name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase() || "").join("") || "?";
 
 /**
  * The list the composer shows above the box while a name is being typed.
@@ -87,18 +85,11 @@ export function MentionPicker({
               i === active ? "bg-accent text-accent-foreground" : "hover:bg-accent/60",
             )}
           >
-            <span
-              aria-hidden
-              className="grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded-full bg-primary/15 text-[11px] font-semibold text-primary-ink"
-            >
-              {o.kind === "all" ? (
-                "@"
-              ) : o.person.avatar_ref ? (
-                <img src={o.person.avatar_ref} alt="" className="h-full w-full object-cover" />
-              ) : (
-                initialsOf(o.person.name)
-              )}
-            </span>
+            <Avatar
+              name={o.kind === "all" ? "@" : o.person.name}
+              src={o.kind === "all" ? null : o.person.avatar_ref}
+              size="sm"
+            />
             <span className="min-w-0 flex-1 truncate font-medium">{label}</span>
             {o.kind === "all" && (
               <span className="shrink-0 text-xs text-muted-foreground">{tr("Everyone in this conversation")}</span>

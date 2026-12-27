@@ -22,6 +22,7 @@
  * the preview honest — it runs the same function the renderer will.
  */
 "use strict";
+const { printedLogo } = require("@praxis/shared");
 
 /** Blank-safe join: drops nulls, empties and whitespace-only parts. */
 const join = (parts, sep = " · ") =>
@@ -29,16 +30,19 @@ const join = (parts, sep = " · ") =>
 
 const pick = (lang, fr, en) => (lang === "fr" ? fr || en : en || fr) || null;
 
-/** How each letterhead language groups thousands: 10,000,000, 10 000 000, 10.000.000. */
-const GROUPING = { en: "en-US", fr: "fr-FR", de: "de-DE" };
-
-/** A number as a plain grouped string, as the letterhead's language writes it. Currency formatting belongs to the client. */
+/**
+ * A number as the paper under the letterhead writes its own (kit.js): thousands
+ * parted by a space, with the decimal mark of the language. A German one has
+ * its dots: 10 000 000, 10.000.000. Currency formatting belongs to the client.
+ */
 function formatAmount(v, language = "en") {
   if (v === null || v === undefined || v === "") return null;
   const n = Number(v);
   if (!Number.isFinite(n)) return null;
+  if (language === "de") return n.toLocaleString("de-DE", { maximumFractionDigits: 2 });
   // The no-break space every font has, as on the payslip; not the narrow one Node writes.
-  return n.toLocaleString(GROUPING[language] || GROUPING.en, { maximumFractionDigits: 2 }).replace(/\u202f/g, "\u00a0");
+  const spaced = n.toLocaleString("fr-FR", { maximumFractionDigits: 2 }).replace(/\u202f/g, "\u00a0");
+  return language === "fr" ? spaced : spaced.replace(",", ".");
 }
 
 /**
@@ -89,7 +93,7 @@ function addressLines(entity, addresses = [], { countryName = null, language = "
     : null;
   return [
     join([a.line1, a.line2], ", "),
-    join([a.po_box, join([a.postal_code, a.city], " "), a.region, country], ", "),
+    join([poBoxLine(a.po_box, language), join([a.postal_code, a.city], " "), a.region, country], ", "),
   ].filter(Boolean);
 }
 
@@ -384,9 +388,9 @@ function poBoxLine(box, language = "en") {
 /**
  * The identifiers as printed lines: ONE line, "RCCM: RC/DLA/2020/B/1234 · NIU:
  * M012345678901A", when `inline` (the meeting-5 default), else one
- * "RCCM RC/DLA/…" line per identifier.
+ * "RCCM RC/DLA/…" line per identifier. French puts a space before its colon.
  */
-function identifierText(ids = [], inline = true) {
+function identifierText(ids = [], inline = true, language = "en") {
   if (!ids.length) return [];
   // A number typed with its kind ("HRB 746268") is not prefixed again: the
   // footer read "HRB: HRB 746268" (QA 18/12/2026).
@@ -396,7 +400,8 @@ function identifierText(ids = [], inline = true) {
     return number.startsWith(i.kind) && /^[^\p{L}\p{N}]/u.test(number.slice(i.kind.length));
   };
   const court = (i) => (i.authority ? `, ${i.authority}` : "");
-  if (inline) return [ids.map((i) => `${typed(i) ? i.number : `${i.kind}: ${i.number}`}${court(i)}`).join(" · ")];
+  const colon = language === "fr" ? "\u00a0:" : ":";
+  if (inline) return [ids.map((i) => `${typed(i) ? i.number : `${i.kind}${colon} ${i.number}`}${court(i)}`).join(" · ")];
   return ids.map((i) => `${typed(i) ? i.number : `${i.kind} ${i.number}`}${court(i)}`);
 }
 
@@ -409,9 +414,10 @@ function identifierText(ids = [], inline = true) {
  * @param {object[]} [input.registrations]   entity_registration rows
  * @param {object[]} [input.treasuryAccounts] treasury_account rows
  * @param {object[]} [input.establishments]  entity_establishment rows
+ * @param {string}   [input.mainLogo]        Appearance's logo, printed when the entity has none (LAN-05)
  * @param {string}   [lang]                  'fr' | 'en'; defaults to the entity's
  */
-function render({ entity, config, addresses = [], registrations = [], treasuryAccounts = [], establishments = [] }, lang) {
+function render({ entity, config, addresses = [], registrations = [], treasuryAccounts = [], establishments = [], mainLogo = null }, lang) {
   const e = entity || {};
   const c = { ...DEFAULT_CONFIG, ...(config || {}) };
   const language = lang || e.default_language || "en";
@@ -441,7 +447,7 @@ function render({ entity, config, addresses = [], registrations = [], treasuryAc
     : null;
 
   const identifierLine = c.show_registrations
-    ? identifierText(ids, c.identifiers_inline !== false).join(" · ")
+    ? identifierText(ids, c.identifiers_inline !== false, language).join(" · ")
     : null;
 
   return {
@@ -451,7 +457,7 @@ function render({ entity, config, addresses = [], registrations = [], treasuryAc
     brand_color: c.brand_color || null,
     accent_color: c.accent_color || null,
     header: {
-      logo: e.logo_light_ref || null,
+      logo: printedLogo.printedLogo(e, mainLogo).logo,
       logo_dark: e.logo_dark_ref || null,
       company_line: companyLine || null,
       trading_name: e.trading_name || null,

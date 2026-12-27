@@ -1,5 +1,5 @@
 /**
- * The left rail: the mailbox picker and the folders. Nothing else.
+ * The left rail: the mailboxes and their folders. Nothing else.
  *
  * ── ONE FLAT LIST ───────────────────────────────────────────────────────────
  *
@@ -13,6 +13,18 @@
  * and With Attachments are filters: they live behind the one Filter control above the
  * conversation list (`thread-filter.tsx`) and narrow whatever folder is open.
  * Labels were removed from Mail altogether (owner, 09/12/2026, audit M7).
+ *
+ * ── SEVERAL MAILBOXES: A GROUP EACH, AND ALL UNREAD (MLB-03, MLB-04) ─────────
+ *
+ * Year-end review, 25 Dec 2026. The mailbox was chosen in a dropdown, so what
+ * was waiting in the other ones could not be seen without going there. Now
+ * every mailbox a person may open is on the column with its unread count,
+ * folded or not, and All Unread above them is one list of what is unread in
+ * all of them. One mailbox: neither, because there is nothing to choose. The
+ * phone keeps its dropdowns, with All Unread as the first choice.
+ *
+ * All Unread is a place and not a filter: it is the only list that belongs to
+ * no mailbox, and it holds the Inboxes only, mail from people.
  *
  * ── WHY NOTICES IS A ROW AND NOT A FILTER ───────────────────────────────────
  *
@@ -45,18 +57,23 @@
  * the message.
  */
 import * as React from "react";
-import { IndexRow } from "@/components/ui/index-row";
+import { ChevronIcon } from "@/components/ui/icons";
+import { INDEX_ROW_OPEN, IndexRow } from "@/components/ui/index-row";
 import { Pill } from "@/components/ui/pill";
-import { Field, Select } from "@/components/ui/modal";
+import { Select } from "@/components/ui/modal";
+import { cn } from "@/lib/cn";
 import { tr, trc, tv } from "@/lib/i18n";
 import { serverWords } from "@/lib/server-words";
-import type { Folder, MailFolder, MailStream, Mailbox } from "@/lib/mail-api";
+import type { Folder, MailFolder, MailStream, Mailbox, MailboxUnread, UnreadMail } from "@/lib/mail-api";
+import { useMailboxRail } from "./mailbox-rail";
 
 /** What the Filter control narrows a folder to; its five choices are Outlook's. */
 export type ThreadView = "UNREAD" | "STARRED" | "MENTIONED" | "ATTACHMENT";
 
 export type RailSelection = {
   connectionId?: string;
+  /** All Unread: what is unread in every mailbox at once, so no mailbox is asked for. */
+  all?: boolean;
   folder: MailFolder;
   stream?: MailStream;
   /**
@@ -96,6 +113,12 @@ function folderLabel(f: Folder): string {
   return canonical ? tr(canonical) : (f.display_name ?? f.provider_path);
 }
 
+/** How much is unread. Past 999 the number itself says nothing more. */
+function Count({ n }: { n?: number }) {
+  if (!n || n < 1) return null;
+  return <span className="num shrink-0 text-xs tabular-nums">{n > 999 ? "999+" : n}</span>;
+}
+
 function RailButton({
   active,
   onClick,
@@ -114,9 +137,7 @@ function RailButton({
     // open folder was only bold, and in dark mode barely that.
     <IndexRow selected={active} onClick={onClick} className="items-center justify-between gap-2 py-1.5">
       <span className="truncate">{children}</span>
-      {count !== undefined && count > 0 && (
-        <span className="num shrink-0 text-xs tabular-nums">{count}</span>
-      )}
+      <Count n={count} />
     </IndexRow>
   );
 }
@@ -132,75 +153,40 @@ type Place = {
   patch: Partial<RailSelection>;
 };
 
-export function FolderRail({
-  mailboxes,
-  folders,
-  selection,
-  onChange,
-  humanUnread,
-  systemUnread,
-  outboxWaiting = 0,
-  compact = false,
-}: {
-  mailboxes: Mailbox[];
-  folders: Folder[];
-  selection: RailSelection;
-  onChange: (next: RailSelection) => void;
-  humanUnread: number;
-  systemUnread: number;
-  /** Messages in the Outbox that have not gone yet. */
-  outboxWaiting?: number;
-  /**
-   * The phone layout: the mailbox and the folder as two dropdowns on ONE row
-   * instead of a column of eight rows. On a phone the rail stacked above the
-   * list, and the first conversation started three quarters of the way down
-   * the screen (tenant review, 27 Nov 2026). Same places, same counts, same
-   * `go()`: only the drawing changes.
-   */
-  compact?: boolean;
-}) {
-  /** A rail row is a place: going to one drops the filter and the other list. */
-  const go = (patch: Partial<RailSelection>) =>
-    onChange({
-      ...selection,
-      stream: undefined,
-      pending: undefined,
-      view: undefined,
-      ...patch,
-    });
+type Counts = { human: number; system: number; outboxWaiting: number };
 
+/** The places of one mailbox. `here`: is the open list one of this mailbox's? */
+function placesOf(folders: Folder[], counts: Counts, selection: RailSelection, here: boolean): Place[] {
   const canonical = FOLDER_ORDER.map((key) =>
     folders.find((f) => f.canonical === key),
   ).filter((f): f is Folder => Boolean(f));
-  const synced = folders.some((f) => f.canonical);
-  const inFolder = !selection.pending;
-
-  const places: Place[] = [
+  const inFolder = here && !selection.pending;
+  return [
     {
       key: "INBOX:HUMAN",
       label: tr("Inbox"),
-      count: humanUnread,
+      count: counts.human,
       active: inFolder && selection.folder === "INBOX" && selection.stream !== "SYSTEM",
       patch: { folder: "INBOX", stream: "HUMAN" },
     },
     {
       key: "INBOX:SYSTEM",
       label: tr("Notices"),
-      count: systemUnread,
+      count: counts.system,
       active: inFolder && selection.folder === "INBOX" && selection.stream === "SYSTEM",
       patch: { folder: "INBOX", stream: "SYSTEM" },
     },
     {
       key: "pending:DRAFTS",
       label: tr("Drafts"),
-      active: selection.pending === "DRAFTS",
+      active: here && selection.pending === "DRAFTS",
       patch: { pending: "DRAFTS" },
     },
     {
       key: "pending:OUTBOX",
       label: tr("Outbox"),
-      count: outboxWaiting,
-      active: selection.pending === "OUTBOX",
+      count: counts.outboxWaiting,
+      active: here && selection.pending === "OUTBOX",
       patch: { pending: "OUTBOX" },
     },
     ...canonical.map((f) => ({
@@ -211,14 +197,13 @@ export function FolderRail({
       patch: { folder: f.canonical as MailFolder },
     })),
   ];
+}
 
-  const mailboxValue = selection.connectionId ?? mailboxes[0]?.email_connection_id;
-  const pickMailbox = (connectionId: string) =>
-    go({ connectionId, folder: "INBOX", stream: "HUMAN" });
-
-  const notes = (
+/** What a mailbox's folders have to say for themselves, under them. */
+function FolderNotes({ folders, known }: { folders: Folder[]; known: boolean }) {
+  return (
     <>
-      {!synced && mailboxes.length > 0 && (
+      {known && !folders.some((f) => f.canonical) && (
         // Not an error. Gated on knowing WHICH mailbox, because "this mailbox
         // has no folders" is a claim, and for the half-second before the
         // mailbox list arrives there is no mailbox to make it about.
@@ -246,9 +231,175 @@ export function FolderRail({
       )}
     </>
   );
+}
+
+/** An open mailbox's own rows. Mounted when it is opened, which is when its folders are asked for. */
+function OpenMailbox({
+  id,
+  connectionId,
+  unread,
+  selection,
+  here,
+  onGo,
+  turn,
+}: {
+  id: string;
+  connectionId: string;
+  unread: MailboxUnread;
+  selection: RailSelection;
+  here: boolean;
+  onGo: (patch: Partial<RailSelection>) => void;
+  turn: number;
+}) {
+  const own = useMailboxRail(connectionId, turn);
+  const counts = { human: unread.HUMAN, system: unread.SYSTEM, outboxWaiting: own.outboxWaiting };
+  return (
+    <div id={id} className="space-y-0.5 pb-2 pl-3">
+      {placesOf(own.folders, counts, selection, here).map((p) => (
+        <RailButton key={p.key} active={p.active} onClick={() => onGo(p.patch)} count={p.count}>
+          {p.label}
+        </RailButton>
+      ))}
+      {own.error ? (
+        <p className="px-2.5 pt-2 text-xs text-muted-foreground">{own.error}</p>
+      ) : (
+        <FolderNotes folders={own.folders} known={own.known} />
+      )}
+    </div>
+  );
+}
+
+/** One mailbox: its address, how much is unread in it, and its folders when it is open. */
+function MailboxGroup({
+  mailbox,
+  unread,
+  selection,
+  folded,
+  onFold,
+  onGo,
+  turn,
+}: {
+  mailbox: Mailbox;
+  unread: MailboxUnread;
+  selection: RailSelection;
+  folded: boolean;
+  onFold: (folded: boolean) => void;
+  onGo: (patch: Partial<RailSelection>) => void;
+  turn: number;
+}) {
+  const id = React.useId();
+  const address = mailbox.email_address;
+  const here = !selection.all && selection.connectionId === mailbox.email_connection_id;
+  return (
+    <div>
+      <button
+        type="button"
+        aria-expanded={!folded}
+        aria-controls={folded ? undefined : id}
+        aria-label={unread.HUMAN > 0 ? tv("{{label}}, {{n}} unread", { label: address, n: unread.HUMAN }) : address}
+        title={address}
+        onClick={() => onFold(!folded)}
+        className={cn(
+          "flex w-full items-center gap-1.5 rounded-md py-1.5 pl-1.5 pr-3 text-left text-sm transition-colors",
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          unread.HUMAN > 0 ? "font-semibold" : "font-medium",
+          // Folded over the list that is open: the address says where the reader is.
+          folded && here ? INDEX_ROW_OPEN : "hover:bg-muted",
+        )}
+      >
+        <ChevronIcon
+          width={14}
+          height={14}
+          aria-hidden
+          className={cn("shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none", folded && "-rotate-90")}
+        />
+        <span className="min-w-0 flex-1 truncate">{address}</span>
+        <Count n={unread.HUMAN} />
+      </button>
+      {!folded && (
+        <OpenMailbox
+          id={id}
+          connectionId={mailbox.email_connection_id}
+          unread={unread}
+          selection={selection}
+          here={here}
+          onGo={onGo}
+          turn={turn}
+        />
+      )}
+    </div>
+  );
+}
+
+/** The phone's word for All Unread in the list of mailboxes. */
+const ALL_UNREAD = "ALL_UNREAD";
+const NOTHING: MailboxUnread = { HUMAN: 0, SYSTEM: 0 };
+
+export function FolderRail({
+  mailboxes,
+  folders,
+  foldersKnown = true,
+  selection,
+  onChange,
+  humanUnread,
+  systemUnread,
+  outboxWaiting = 0,
+  unread = null,
+  isFolded = () => false,
+  onFold = () => {},
+  turn = 0,
+  waiting = false,
+  compact = false,
+}: {
+  mailboxes: Mailbox[];
+  /** The folders of the mailbox on screen: the phone's, or a person's only one. */
+  folders: Folder[];
+  /** Have they been read yet? Until then nothing is said about them. */
+  foldersKnown?: boolean;
+  selection: RailSelection;
+  onChange: (next: RailSelection) => void;
+  humanUnread: number;
+  systemUnread: number;
+  /** Messages in the Outbox that have not gone yet. */
+  outboxWaiting?: number;
+  /** What is unread in every mailbox, from one request. Asked for only when there are two or more. */
+  unread?: UnreadMail | null;
+  isFolded?: (connectionId: string) => boolean;
+  onFold?: (connectionId: string, folded: boolean) => void;
+  /** Moves on when what the open mailboxes show may have changed. */
+  turn?: number;
+  /** The mailboxes are still being read: one or several is not known, so nothing is drawn that would be swapped. */
+  waiting?: boolean;
+  /**
+   * The phone layout: the mailbox and the folder as two dropdowns on ONE row
+   * instead of a column of eight rows. On a phone the rail stacked above the
+   * list, and the first conversation started three quarters of the way down
+   * the screen (tenant review, 27 Nov 2026). Same places, same counts, same
+   * `go()`: only the drawing changes.
+   */
+  compact?: boolean;
+}) {
+  /** A rail row is a place: going to one drops the filter and the other list. */
+  const go = (patch: Partial<RailSelection>) =>
+    onChange({
+      ...selection,
+      all: undefined,
+      stream: undefined,
+      pending: undefined,
+      view: undefined,
+      ...patch,
+    });
+  const goAllUnread = () => go({ all: true, folder: "INBOX", stream: "HUMAN" });
+
+  const counts = { human: humanUnread, system: systemUnread, outboxWaiting };
+  const places = placesOf(folders, counts, selection, !selection.all);
+  const notes = <FolderNotes folders={folders} known={foldersKnown && mailboxes.length > 0} />;
+
+  if (waiting) return <nav aria-label={tr("Mail folders")} aria-busy="true" />;
 
   if (compact) {
     const current = places.find((p) => p.active) ?? places[0];
+    const mailboxValue = selection.connectionId ?? mailboxes[0]?.email_connection_id;
     return (
       <nav aria-label={tr("Mail folders")}>
         <div className="flex items-center gap-2">
@@ -257,9 +408,16 @@ export function FolderRail({
             <Select
               aria-label={tr("Mailbox")}
               className="min-w-0 flex-1 truncate"
-              value={mailboxValue}
-              onChange={(e) => pickMailbox(e.target.value)}
+              value={selection.all ? ALL_UNREAD : mailboxValue}
+              onChange={(e) =>
+                e.target.value === ALL_UNREAD
+                  ? goAllUnread()
+                  : go({ connectionId: e.target.value, folder: "INBOX", stream: "HUMAN" })
+              }
             >
+              <option value={ALL_UNREAD}>
+                {unread?.all ? `${tr("All Unread")} · ${unread.all}` : tr("All Unread")}
+              </option>
               {mailboxes.map((m) => (
                 <option key={m.email_connection_id} value={m.email_connection_id}>
                   {m.email_address}
@@ -267,47 +425,58 @@ export function FolderRail({
               ))}
             </Select>
           )}
-          <Select
-            aria-label={tr("Folder")}
-            className="min-w-0 flex-1"
-            value={current.key}
-            onChange={(e) => {
-              const next = places.find((p) => p.key === e.target.value);
-              if (next) go(next.patch);
-            }}
-          >
-            {places.map((p) => (
-              <option key={p.key} value={p.key}>
-                {p.count ? `${p.label} · ${p.count}` : p.label}
-              </option>
-            ))}
-          </Select>
+          {/* All Unread is one list, not a mailbox with folders in it. */}
+          {!selection.all && (
+            <Select
+              aria-label={tr("Folder")}
+              className="min-w-0 flex-1"
+              value={current.key}
+              onChange={(e) => {
+                const next = places.find((p) => p.key === e.target.value);
+                if (next) go(next.patch);
+              }}
+            >
+              {places.map((p) => (
+                <option key={p.key} value={p.key}>
+                  {p.count ? `${p.label} · ${p.count}` : p.label}
+                </option>
+              ))}
+            </Select>
+          )}
         </div>
-        {notes}
+        {!selection.all && notes}
+      </nav>
+    );
+  }
+
+  /* TWO MAILBOXES OR MORE (MLB-03): every one of them, each a group that folds,
+   * with All Unread above them (MLB-04). There is no mailbox to choose first. */
+  if (mailboxes.length > 1) {
+    return (
+      <nav aria-label={tr("Mail folders")} className="space-y-0.5">
+        <div className="pb-2">
+          <RailButton active={Boolean(selection.all)} onClick={goAllUnread} count={unread?.all}>
+            {tr("All Unread")}
+          </RailButton>
+        </div>
+        {mailboxes.map((m) => (
+          <MailboxGroup
+            key={m.email_connection_id}
+            mailbox={m}
+            unread={unread?.mailboxes?.[m.email_connection_id] ?? NOTHING}
+            selection={selection}
+            folded={isFolded(m.email_connection_id)}
+            onFold={(folded) => onFold(m.email_connection_id, folded)}
+            onGo={(patch) => go({ connectionId: m.email_connection_id, ...patch })}
+            turn={turn}
+          />
+        ))}
       </nav>
     );
   }
 
   return (
     <nav aria-label={tr("Mail folders")} className="space-y-0.5">
-      {/* A person with one mailbox should not be asked to choose it, but the
-          rail is still SCOPED to that mailbox whether or not the picker is
-          drawn. There is no "all my mailboxes" option, because there is no such
-          rail to draw: folders and their counts belong to one connection. */}
-      {mailboxes.length > 1 && (
-        <div className="pb-2">
-          <Field label={tr("Mailbox")}>
-            <Select value={mailboxValue} onChange={(e) => pickMailbox(e.target.value)}>
-              {mailboxes.map((m) => (
-                <option key={m.email_connection_id} value={m.email_connection_id}>
-                  {m.email_address}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        </div>
-      )}
-
       {places.map((p) => (
         <RailButton key={p.key} active={p.active} onClick={() => go(p.patch)} count={p.count}>
           {p.label}

@@ -1,18 +1,14 @@
 /**
  * What the transit-order form sends on a save.
  *
- * Two rules the server enforces, mirrored here so a save does not fail:
+ * "From the file" is a blank Issuing Entity. On a new order the server fills a
+ * blank from the operations file. On an edit a blank used to be dropped, which
+ * the PATCH reads as "leave it alone", so switching back to "From the file" kept
+ * the entity picked earlier. An edit now sends `null`, and the server looks the
+ * file's entity up again.
  *
- * 1. "From the file" is a blank Issuing Entity. On a new order the server fills
- *    a blank from the operations file. On an edit a blank used to be dropped,
- *    which the PATCH reads as "leave it alone", so switching back to "From the
- *    file" kept the entity picked earlier. An edit now sends `null`, and the
- *    server looks the file's entity up again.
- *
- * 2. Once issued, only the departure date, the instructions and the document
- *    checklist may change (`POST_ISSUE_EDITABLE_FIELDS` in
- *    transit_order.rules). The form sent every field, so the server refused
- *    the whole save with LOCKED whatever had been edited.
+ * An order that has its number stays on its file and its company, so neither is
+ * sent: the form shows them, and the server refuses to change them.
  */
 import type * as api from "@/lib/operations-api";
 
@@ -29,23 +25,24 @@ export const regimeBody = (choice: string, other: string) => ({
   customs_regime_other: choice === OTHER_REGIME ? other.trim() || null : null,
 });
 
-/** Mirrors POST_ISSUE_EDITABLE_FIELDS in transit_order.rules. */
-export const POST_ISSUE_FIELDS = [
-  "departure_date",
-  "instructions",
-  "submitted_docs",
-] as const;
-
 export function transitOrderSaveBody(
   body: api.TransitOrderInput,
-  { isNew, locked }: { isNew: boolean; locked: boolean },
+  { isNew, numbered = false }: { isNew: boolean; numbered?: boolean },
 ): api.TransitOrderInput {
   if (isNew) return body;
-  if (locked) {
-    const out: Record<string, unknown> = {};
-    const src = body as Record<string, unknown>;
-    for (const k of POST_ISSUE_FIELDS) if (src[k] !== undefined) out[k] = src[k];
-    return out as api.TransitOrderInput;
-  }
-  return { ...body, entity_id: body.entity_id || null };
+  if (!numbered) return { ...body, entity_id: body.entity_id || null };
+  const { entity_id: _entity, dossier_id: _file, ...rest } = body;
+  return rest;
+}
+
+/** The lines do not add up to what is declared. */
+export const cargoMismatch = (o: Pick<api.TransitOrder, "totals">) => Boolean(o.totals && !o.totals.reconciles);
+
+/** The step an order is at, of the four its page shows. A cancelled one is on none. */
+export function orderStep(o: Pick<api.TransitOrder, "status" | "approval_state" | "awaits_our_signature">): "PREPARE" | "APPROVE" | "SEND" | "SIGNED" | null {
+  if (o.status === "CANCELLED") return null;
+  if (o.status === "SIGNED" || o.status === "LODGED") return "SIGNED";
+  // Approving signs it for us. One that could not be signed then is still there.
+  if (o.status === "ISSUED") return o.awaits_our_signature ? "APPROVE" : "SEND";
+  return o.approval_state === "PENDING" || o.approval_state === "APPROVED" ? "APPROVE" : "PREPARE";
 }

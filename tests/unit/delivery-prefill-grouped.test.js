@@ -148,14 +148,30 @@ describe("the direction a file gives its transit order", () => {
     return [body.service_direction, inferred.includes("service_direction")];
   };
 
-  it("is read from the customs regime first, then from the service, and always marked as assumed", () => {
+  it("is read from the customs regime first, then from the service", () => {
+    expect(direction({ customs_regime: "EX1", service_territory: "INTERNATIONAL_IMPORT" })[0]).toBe("EXPORT");
+    expect(direction({ customs_regime: null, service_territory: "INTERNATIONAL_EXPORT" })[0]).toBe("EXPORT");
+  });
+
+  it("is marked as assumed only where the service does not say the same", () => {
     expect(direction({ customs_regime: "EX1", service_territory: "INTERNATIONAL_IMPORT" })).toEqual(["EXPORT", true]);
-    expect(direction({ customs_regime: null, service_territory: "INTERNATIONAL_EXPORT" })).toEqual(["EXPORT", true]);
-    expect(direction({ customs_regime: null, service_territory: "INTERNATIONAL_IMPORT" })).toEqual(["IMPORT", true]);
+    expect(direction({ customs_regime: "IM8", service_territory: "DOMESTIC" })).toEqual(["IMPORT", true]);
+    expect(direction({ customs_regime: "IM4", service_territory: "INTERNATIONAL_IMPORT" })).toEqual(["IMPORT", false]);
+    expect(direction({ customs_regime: null, service_territory: "INTERNATIONAL_IMPORT" })).toEqual(["IMPORT", false]);
   });
 
   it("is left to the person where neither says", () => {
     expect(direction({ customs_regime: null, service_territory: "DOMESTIC" })).toEqual([undefined, false]);
+  });
+});
+
+describe("the weight a file gives its transit order", () => {
+  it("is written as the order prints it", () => {
+    const weight = (gross_weight, weight_unit) => prefill.cargoLine({ commodity: "Cement", gross_weight, weight_unit }).weight;
+    expect(weight("254866", "KG")).toBe("254 866 KG");
+    expect(weight(2.4, "TON")).toBe("2,4 TON");
+    expect(weight(900, null)).toBe("900");
+    expect(prefill.cargoLine({ commodity: "Cement", gross_weight: null })).not.toHaveProperty("weight");
   });
 });
 

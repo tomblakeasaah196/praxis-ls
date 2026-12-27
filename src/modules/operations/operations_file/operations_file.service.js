@@ -503,6 +503,8 @@ async function rescheduleOnTargetChange(client, { before, after, actor }) {
         dossierId: after.dossier_id,
         date: new Date(after.promised_delivery_date).toISOString().slice(0, 10),
         source: "FILE_FORM",
+        // Until now the app had only its own date, and nobody was given that one.
+        first: !before.promised_delivery_date,
         actor,
       });
       return;
@@ -653,6 +655,7 @@ async function transition(client, { id, to, reason = null, mayApprove = false, a
 
 const round2 = (n) => Math.round(n * 100) / 100;
 const { reconcile } = require("../../costing/costing/costing.rules");
+const { appliesTo: hasExtraCharges } = require("../../commercial/extra_charge_simulation/extra_charge_simulation.rules");
 
 const person = (id, name) => (id ? { user_id: id, name: name || null } : null);
 
@@ -771,6 +774,8 @@ async function overview(client, id) {
       captures_containers: head.captures_containers === true,
       container_detail_mode: head.container_detail_mode || null,
       container_boxes: head.container_boxes || 0,
+      // Demurrage, storage and detention are counted for this file (15871).
+      extra_charges: hasExtraCharges(head),
       rate_provider_name: head.rate_provider_name || null,
       milestone_total: head.milestone_total || 0,
       milestone_done: head.milestone_done || 0,
@@ -803,7 +808,7 @@ async function overview(client, id) {
     money,
     people,
     milestones: milestoneCounts,
-    procurement: { po_count: agg.procurement.po_count, po_total: Number(agg.procurement.po_total || 0) },
+    procurement: { po_count: agg.procurement.count, po_total: agg.procurement.total, unconverted: agg.procurement.unconverted },
     documents: {
       transit_orders: agg.transit.count,
       delivery_notes: agg.delivery.count,

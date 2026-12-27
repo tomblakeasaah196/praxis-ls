@@ -38,6 +38,7 @@ router.get("/currencies", requirePermission(MODULE, "view"), controller.currenci
 // the file — a read-only grant has no use for a draft it could not submit.
 router.get("/prefill", requirePermission(MODULE, "create"), controller.prefill);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
+router.get("/:id/history", requirePermission(MODULE, "view"), controller.history);
 
 router.post("/", requirePermission(MODULE, "create"), validator.create, controller.create);
 router.patch("/:id", requirePermission(MODULE, "edit"), validator.update, controller.update);
@@ -48,7 +49,11 @@ router.patch("/:id/documents", requirePermission(MODULE, "edit"), validator.upda
 // it out; who APPROVES it is its chain's business (Control, Approval Chains).
 router.post("/:id/submit-for-approval", requirePermission(MODULE, "create"), validator.approval, controller.submitForApproval);
 router.post("/:id/withdraw-approval", requirePermission(MODULE, "create"), validator.approval, controller.withdrawApproval);
+// Opened again to be corrected (26/12/2026). `edit`: it is what lets it be changed, and
+// it is approved again before it can leave.
+router.post("/:id/unlock", requirePermission(MODULE, "edit"), validator.unlock, controller.unlock);
 router.get("/:id/send-defaults", requirePermission(MODULE, "create"), controller.sendDefaults);
+router.get("/:id/conversations", requirePermission(MODULE, "create"), controller.conversations);
 router.post("/:id/send", requirePermission(MODULE, "create"), validator.send, controller.send);
 
 // Named transitions — the shape each one actually needs, validated by name.

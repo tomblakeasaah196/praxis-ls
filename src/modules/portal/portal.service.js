@@ -17,12 +17,11 @@ const events = require("./portal.events");
 const { isGrantUsable, INVITE_DEFAULTS_KEY, normalizeInviteDefaults, resolveClientAdmin } = require("./portal.rules");
 const vault = require("../vault/document_vault/document_vault.service");
 const pdf = require("../../services/pdf.service");
+const kit = require("../../services/documents/templates/kit");
+const { zoneWords } = require("../../shared/date/zone-words");
+const conversationCopy = require("../../services/documents/templates/conversation-copy");
 const quoteRequest = require("../sales/quote_request/quote_request.service");
-const quoteRequestRepo = require("../sales/quote_request/quote_request.repo");
-const requestPorts = require("../sales/quote_request/quote_request.ports");
-const { serviceScope, incoterms, quotePorts, lineMoney } = require("@praxis/shared");
-const portalPlaces = require("./portal_places.service");
-const geoPlaceRepo = require("../operations/geo_place/geo_place.repo");
+const { serviceScope, lineMoney } = require("@praxis/shared");
 const receivables = require("../finance/smart_receivables/smart_receivables.service");
 const milestone = require("../operations/milestone/milestone.service");
 const qTicket = require("../operations/q_ticket/q_ticket.service");
@@ -78,6 +77,25 @@ async function revokeAccess(client, { id, actor = {} }) {
   return { revoked: true };
 }
 const listAccess = (client, q) => repo.listAccess(client, q);
+
+/**
+ * Staff correct an auditor's address or last day (POR-04). A new address moves
+ * the access, as it does for a client's person: the old one is out at once.
+ */
+async function updateAuditor(client, { id, email = null, expiresAt = null, actor = {} }) {
+  const before = await repo.auditorGrant(client, id);
+  if (!before) throw new AppError("NOT_FOUND", "Active grant not found", 404);
+  const from = String(before.subject_email).toLowerCase();
+  const to = String(email || "").trim().toLowerCase();
+  const moves = Boolean(to) && to !== from;
+  if (moves && await repo.activeFor(client, to, "AUDITOR")) {
+    throw new AppError("ALREADY_HAS_ACCESS", "This person is already an auditor. Edit their own row.", 409);
+  }
+  const row = await repo.updateAuditorGrant(client, id, { email: moves ? to : null, expiresAt: expiresAt ? auditorEnd(expiresAt) : null });
+  if (!row) throw new AppError("NOT_FOUND", "Active grant not found", 404);
+  await audit(client, { actorUserId: actor.user_id || null, action: "portal.auditor_changed", moduleKey: events.MODULE, entityRef: "portal_access:" + id, before, after: row });
+  return { ...row, moved_from: moves ? from : null };
+}
 
 /** Staff adjust what a client-team member may see, or whether they are its admin. */
 async function setTeamRole(client, { id, accessScope, isClientAdmin, actor = {} }) {
@@ -193,12 +211,11 @@ const staffMessages = (client, { clientId, dossierId }) =>
   repo.clientMessages(client, clientId, { dossierId });
 
 /**
- * The certified PDF of a thread (PRD §11.1). Renders the conversation, stores
- * it in the vault (content hash + QR verification token), and streams the
- * bytes back — the chat export is a document like any other, and the hash
- * proves it has not been edited since.
+ * The client's copy of its conversation (PRD §11.1), on the company's
+ * letterhead and in the reader's language. It is kept in the vault like any
+ * other document, and the bytes are streamed back.
  */
-async function exportClientChat(client, { clientId }) {
+async function exportClientChat(client, { clientId, language = null }) {
   if (!clientId) throw new AppError("CLIENT_REQUIRED", "client_id required", 422);
   const messages = await repo.clientMessages(client, clientId, { limit: 500 });
   // Since 14170 a message can be a photo, a voice note or a pin with no words;
@@ -211,37 +228,46 @@ async function exportClientChat(client, { clientId }) {
     : { rows: [] };
   const filesOf = new Map();
   for (const f of files) filesOf.set(f.message_id, [...(filesOf.get(f.message_id) || []), f]);
-  const rows = messages.map((m) => ({
-    direction: m.direction,
-    author: m.direction === "STAFF" ? (m.author_name || "Account team") : (m.author_email || "Client"),
-    about: m.dossier_ref || null,
-    body: [
-      ...(filesOf.get(m.message_id) || []).map(attachmentLine),
-      m.location_lat !== null && m.location_lat !== undefined
-        ? `[Location: ${m.location_label ? `${m.location_label}, ` : ""}${Number(m.location_lat).toFixed(5)}, ${Number(m.location_lng).toFixed(5)}]`
-        : null,
-      m.body || null,
-    ].filter(Boolean).join("\n"),
-    at: m.created_at,
-  }));
-  const { rows: [who] } = await client.query("SELECT timezone FROM client_master WHERE client_id = $1", [clientId]);
-  const html = chatHtml(rows, (who && who.timezone) || null);
+  const { rows: [who] } = await client.query("SELECT name, timezone FROM client_master WHERE client_id = $1", [clientId]);
+  const { cfg, entity } = await require("../documents/template/template.service").resolveCfg(client, "COMMS_CERTIFIED_EXPORT", null, null, { language });
+  cfg.watermark = kit.watermarkFor(client, "");
+  const zone = (who && who.timezone) || cfg.time_zone;
+  const fr = cfg.language === "fr";
+  const html = conversationCopy.build({
+    client: who && who.name,
+    zone: zoneWords(zone, cfg.language),
+    taken: fr ? `Copie prise dans l'espace client le ${stamp(new Date(), zone)}` : `Taken from the client portal on ${stamp(new Date(), zone)}`,
+    none: fr ? "Aucun message." : "No messages.",
+    messages: messages.map((m) => ({
+      when: stamp(m.created_at, zone),
+      author: m.direction === "STAFF" ? (m.author_name || (fr ? "Notre équipe" : "Our team")) : (m.author_email || "Client"),
+      about: m.dossier_ref || null,
+      text: [
+        ...(filesOf.get(m.message_id) || []).map((f) => attachmentLine(f, fr)),
+        m.location_lat !== null && m.location_lat !== undefined
+          ? `[${fr ? "Position : " : "Location: "}${m.location_label ? `${m.location_label}, ` : ""}${Number(m.location_lat).toFixed(5)}, ${Number(m.location_lng).toFixed(5)}]`
+          : null,
+        m.body || null,
+      ].filter(Boolean).join("\n"),
+    })),
+  }, cfg, entity);
   const entityRef = `client_chat:${clientId}:${Date.now()}`;
   const key = `documents/client-chat/${clientId}-${Date.now()}.pdf`;
   // docType null: no registry type fits a chat export, and capture allows a
   // null type for exactly this case (placeholder/uncategorised captures).
   const out = await pdf.renderAndStore(client, { html, key, entityRef, docType: null });
   const { buffer } = await vault.fetchBytes(client, out.doc_id);
-  return { buffer, verify: out.verify, doc_id: out.doc_id, count: rows.length };
+  return { buffer, doc_id: out.doc_id, count: messages.length };
 }
 
 /** "[Photo: seal.jpg]", "[Voice note, 0:14]", "[File: delivery-order.pdf]". */
-function attachmentLine(f) {
+function attachmentLine(f, fr) {
   if (f.kind === "VOICE") {
     const secs = Math.round((f.duration_ms || 0) / 1000);
-    return `[Voice note${secs ? `, ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}` : ""}]`;
+    return `[${fr ? "Note vocale" : "Voice note"}${secs ? `, ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}` : ""}]`;
   }
-  return `[${f.kind === "IMAGE" ? "Photo" : "File"}${f.file_name ? `: ${f.file_name}` : ""}]`;
+  const kind = f.kind === "IMAGE" ? "Photo" : fr ? "Fichier" : "File";
+  return `[${kind}${f.file_name ? `${fr ? " : " : ": "}${f.file_name}` : ""}]`;
 }
 
 /**
@@ -261,42 +287,13 @@ function stamp(at, tz) {
   }
 }
 
-function chatHtml(rows, tz = null) {
-  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const items = rows.map((m) =>
-    `<div style="margin:0 0 12px;padding:10px 14px;border-radius:10px;background:${m.direction === "STAFF" ? "#eef2f7" : "#fdf1e3"};border:1px solid #e3e9f2">
-       <div style="font-size:11px;color:#64748b;margin-bottom:4px">${esc(m.author)}${m.about ? ` · ${esc(m.about)}` : ""} · ${esc(stamp(m.at, tz))}</div>
-       <div style="font-size:13px;color:#0b2030;white-space:pre-wrap">${esc(m.body)}</div>
-     </div>`).join("\n");
-  return `<!doctype html><html><head><meta charset="utf-8"><style>@page{size:A4;margin:18mm}body{font-family:Roboto,'Noto Sans',sans-serif;color:#0b2030}h1{font-size:16px;margin:0 0 4px}p.lead{font-size:12px;color:#64748b;margin:0 0 20px}</style></head><body>
-    <h1>Client portal — conversation</h1>
-    <p class="lead">Exported from the client portal. Verified by content hash.</p>
-    ${items || "<p>No messages.</p>"}
-  </body></html>`;
-}
-
 // ── Self-service quoting (PRD §11.1) ─────────────────────────────────────────
 
-/**
- * The client's quote requests, each end carrying the place behind it.
- *
- * The place ids are swapped for the places themselves (one lookup for the
- * whole list), so "Same as last time" can put back what they PICKED — kind,
- * code and all — rather than only the words, and re-send it as a pick the
- * server will accept as theirs (portal_places.resolvePick).
- */
+/** The client's quote requests, newest first. Asking for one is portal_quote_form.service. */
 async function clientQuoteRequests(client, { clientId }) {
   const rows = await repo.clientQuoteRequests(client, clientId);
-  const ends = ["origin", "destination", "collection", "delivery"];
-  const ids = [...new Set(rows.flatMap((r) => ends.map((e) => r[`${e}_place_id`])).filter(Boolean))];
-  const found = ids.length ? await geoPlaceRepo.findByIds(client, ids) : [];
-  const byId = new Map(found.map((p) => [p.geo_place_id, portalPlaces.toPlace(p)]));
   return rows.map((r) => {
     const out = { ...r };
-    for (const e of ends) {
-      out[`${e}_place`] = byId.get(r[`${e}_place_id`]) || null;
-      delete out[`${e}_place_id`];
-    }
     // The service the request named, the way the wizard draws it — the list
     // shows its icon and name from this, never by parsing words (meeting 6,
     // item 2.1: it used to regex "Sea freight · Import" back into a mode).
@@ -313,71 +310,6 @@ async function clientQuoteRequests(client, { clientId }) {
     return out;
   });
 }
-
-/**
- * A signed-in client asks for a price (meeting 6, PR 2). The request is filed
- * against their client record with intake_channel PORTAL, in the same intake
- * queue as the website's and the desk's, and it now says:
- *
- *   · WHICH service — the service type the wizard's card and flow led to,
- *     resolved to an ACTIVE one (the portal offers every active service, not
- *     only the published ones: an existing client may need one the tenant does
- *     not market);
- *   · WHO asked — the signed-in person, by name and address, with the client's
- *     name as the company (it used to copy the COMPANY's record into both, and
- *     the desk's list read "—");
- *   · WITH WHAT — at least one document the client uploaded first (staged),
- *     linked in the creating transaction once each is checked to be theirs.
- *
- * The client's account manager becomes the owner (quoteRequest.create's
- * client link). Up to four places come with a route service — each one PICKED
- * is resolved to a verified place before the transaction opens (a worldwide
- * pick is a provider call); each one TYPED travels as text.
- */
-async function createClientQuote(client, { clientId, data, user = {} }) {
-  if (!clientId) throw new AppError("CLIENT_REQUIRED", "client_id required", 422);
-  const st = await quoteRequest.resolveService(client, data.service_type_id);
-  const shape = st.enquiry_shape || "ROUTE";
-  const missing = {};
-  if (shape === "ROUTE") {
-    if (!String(data.origin_location || "").trim() && !data.origin_place) missing.origin_location = ["where it starts"];
-    if (!String(data.destination_location || "").trim() && !data.destination_place) missing.destination_location = ["where it goes"];
-  }
-  if (shape === "STORAGE" && !String(data.warehouse_location || "").trim()) missing.warehouse_location = ["where it is stored"];
-  if (Object.keys(missing).length) throw new AppError("VALIDATION_ERROR", "Say where the goods go", 422, missing);
-
-  if (shape === "ROUTE") await requestPorts.assertPicked(client, { kind: quotePorts.kindOfCard(st.transport_mode), data });
-  const places = shape === "ROUTE" ? await portalPlaces.resolveQuotePlaces(client, { clientId, data }) : {};
-  const row = await quoteRequest.create(client, {
-    data: {
-      ...data,
-      ...places,
-      // The picks are not columns; resolveQuotePlaces has turned them into the
-      // place ids above, and a stray object must not reach the row builder.
-      origin_place: undefined,
-      destination_place: undefined,
-      collection_place: undefined,
-      delivery_place: undefined,
-      documents: undefined,
-      // `quote_request.incoterm` is NOT NULL (0683). "Not sure" is an answer
-      // for sales to follow up (TBD); a service with no route has none (N/A).
-      incoterm: shape === "ROUTE" ? data.incoterm || incoterms.NOT_SURE : incoterms.NOT_APPLICABLE,
-      client_id: clientId,
-      intake_channel: "PORTAL",
-      requester_name: user.full_name || user.email || null,
-      requester_email: user.email || null,
-    },
-    actor: {},
-    options: {
-      requireDirection: true,
-      documents: { docs: data.documents, fromRef: quoteRequestRepo.STAGED_REF, clientId },
-    },
-  });
-  return row;
-}
-
-/** The services the portal's quote wizard offers: every ACTIVE one, with its card, flow and Incoterms. */
-const clientQuoteServices = (client) => quoteRequest.quoteServices(client, { publishedOnly: false });
 
 /**
  * One request as its client reads it: scope, documents, where it stands (its
@@ -406,11 +338,10 @@ async function clientView(client, { clientId }) {
  * are not a client's business, and that flag is set per stage in the template
  * editor rather than guessed at here.
  *
- * The three-date model collapses to ONE date for a client: the COMMITMENT they
- * were given. Our internal forecast is shown only if the tenant has explicitly
- * turned that on (`showForecastToClient`), because a forecast that moves twice
- * a week reads as a schedule nobody is in control of — a tenant should choose
- * that deliberately.
+ * The client reads the delivery date one of us entered, and no other date to
+ * come. The dates the app expects are added only if the company turned them on
+ * (`showForecastToClient`): one that moves twice a week reads as a schedule
+ * nobody is in control of.
  *
  * The published assumptions come back alongside, so the dates and the
  * conditions they rest on are read together. That is the whole point of
@@ -431,6 +362,7 @@ async function clientInvoice(client, { clientId, invoiceId, lang = "fr" }) {
   if (!out) throw new AppError("NOT_FOUND", "No such invoice for this client", 404);
   const { groupLines } = require("../../services/documents/templates/client-headings");
   const { withVat } = require("../../services/documents/templates/vat-amounts");
+  const { partsOf, rowsReaching } = require("../../services/documents/templates/printed-amounts");
   const { madeOf } = require("../../services/documents/templates/client-totals");
   const { decimalsOf } = require("../../services/documents/templates/kit");
   const language = lang === "en" ? "en" : "fr";
@@ -449,9 +381,10 @@ async function clientInvoice(client, { clientId, invoiceId, lang = "fr" }) {
   }));
   const i = out.invoice;
   const decimals = decimalsOf(i.currency);
+  const p = partsOf(lines, { services: i.service_ht, passedOn: i.disbursement_total, vat: i.vat_total, total: i.total_ttc }, decimals);
   const made = madeOf({
-    lines: withVat(lines, { total: i.vat_total, decimals }) || lines,
-    services: i.service_ht, passedOn: i.disbursement_total, vatTotal: i.vat_total, decimals,
+    lines: withVat(lines, { total: p.vat, decimals }) || lines,
+    services: p.services, passedOn: p.passedOn, vatTotal: p.vat, decimals,
   });
   return {
     invoice: {
@@ -460,7 +393,7 @@ async function clientInvoice(client, { clientId, invoiceId, lang = "fr" }) {
       service_ht: Number(i.service_ht), disbursement_total: Number(i.disbursement_total),
       vat_total: Number(i.vat_total), total_ttc: Number(i.total_ttc),
     },
-    lines: groupLines(lines, language, out.registry).map((g) => ({
+    lines: rowsReaching(groupLines(lines, language, out.registry), p.ht, decimals).map((g) => ({
       label: g.label, amount: g.amount, tax: g.tax, is_disbursement: g.is_disbursement,
     })),
     made_of: made.map((r) => ({ label: r.label[language], amount: r.amount })),
@@ -492,11 +425,11 @@ const clientReplyTicket = (client, { clientId, ticketId, body }) =>
   qTicket.reply(client, { ticketId, body, fromClient: true, clientId });
 
 module.exports = {
-  PORTALS, grantAccess, revokeAccess, listAccess, checkAccess, portalsOn, setTeamRole,
+  PORTALS, grantAccess, revokeAccess, updateAuditor, listAccess, checkAccess, portalsOn, setTeamRole,
   clientView, clientChain, clientInvoice,
   clientTickets, clientRaiseTicket, clientTicketDetail, clientReplyTicket,
   clientDocuments, clientDocumentDownload,
   clientOnboarding, toggleOnboardingStep,
   clientMessages, sendClientMessage, staffSendMessage, staffMessages, exportClientChat,
-  clientQuoteRequests, createClientQuote, clientQuoteServices, clientQuoteRequest,
+  clientQuoteRequests, clientQuoteRequest,
 };

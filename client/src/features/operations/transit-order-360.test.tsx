@@ -8,9 +8,9 @@
  *      resolves without a list row in hand;
  *   2. the tab is in the URL, so a colleague can be sent to the Cargo tab of one
  *      order — a `useState` tab passes every click-driven test and fails this;
- *   3. the cargo reconciliation is visible as a TONE and a hint, not only as a
- *      callout three scrolls down, because "the lines do not add up to the
- *      declared value" is the single defect this screen exists to catch;
+ *   3. what somebody has to know is above the tabs and nothing else is: the step
+ *      the order is at, one sentence, a cargo that does not add up, the two
+ *      signatures (TRO-01);
  *   4. the phone gets the sheet and the desktop gets the route, in both
  *      directions.
  *
@@ -125,9 +125,9 @@ const routes = {
   "/operations": [{ dossier_id: "d-1", ref: "SBX-2026-0001", status: "OPEN" }],
 };
 
-const renderPage = (path = `/operations/transit-orders/${ID}`) =>
+const renderPage = (path = `/operations/transit-orders/${ID}`, more: Record<string, unknown> = {}) =>
   renderScreen(<TransitOrder360Page />, {
-    routes,
+    routes: { ...routes, ...more },
     path,
     pattern: "/operations/transit-orders/:orderId",
   });
@@ -161,49 +161,37 @@ describe("Transit order 360 · the page", () => {
     renderPage(`/operations/transit-orders/${ID}?tab=cargo`);
 
     expect(await screen.findByText("Cement clinker")).toBeInTheDocument();
-    // Scoped to the strip: the KPI band on this screen also carries a button
-    // whose name starts with "Cargo" (it drills into that tab).
+    // Scoped to the strip: the Related cards also carry one named "Cargo".
     expect(
       within(screen.getByRole("navigation", { name: "Transit order sections" }))
         .getByRole("button", { name: /^Cargo/ }),
     ).toHaveAttribute("aria-current", "page");
   });
 
-  it("says on the tile that the cargo does not reconcile", async () => {
+  it("says where the order stands: its step, one sentence, and both signatures", async () => {
     renderPage();
-
-    // The callout is on the Cargo tab, one click away. The KPI strip is on
-    // every tab — so the discrepancy is visible before anyone goes looking.
-    const tile = await screen.findByRole("button", {
-      name: /Cargo total: open the Cargo tab/,
-    });
-    expect(tile).toHaveTextContent("Does not match the declared value");
+    expect(await screen.findByText("Send and Sign")).toHaveAttribute("aria-current", "step");
+    expect(screen.getAllByText("Issued, but not sent to the client yet.")).toHaveLength(1);
+    expect(screen.getByRole("heading", { name: "Signatures" })).toBeInTheDocument();
   });
 
-  it("drills from a KPI tile into the tab that explains the figure", async () => {
+  it("says that the cargo does not add up, whatever tab is open, and opens it", async () => {
     const user = userEvent.setup();
     renderPage();
-
-    await user.click(
-      await screen.findByRole("button", {
-        name: /Cargo total: open the Cargo tab/,
-      }),
-    );
-
-    // The Cargo tab opened, and the reconciliation is stated in full on it.
+    expect(await screen.findByText("The cargo does not match the declared value.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "View Cargo" }));
     expect(await screen.findByText("Cement clinker")).toBeInTheDocument();
-    expect(screen.getByText("The cargo does not match the declared value.")).toBeInTheDocument();
+    // Said once: the tab does not say it again, and offers no way to where one is.
+    expect(screen.getAllByText("The cargo does not match the declared value.")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "View Cargo" })).toBeNull();
   });
 
-  it("offers the XAF conversion only because this order is in EUR", async () => {
-    renderPage();
-    // A tile repeating the number beside it teaches operators to ignore tiles,
-    // so it exists only when the declared currency is not the reporting one.
-    expect(
-      await screen.findByRole("button", {
-        name: /Declared value in XAF: open the Details tab/,
-      }),
-    ).toBeInTheDocument();
+  it("names what goes with it, the other paper by the name it was given", async () => {
+    renderPage(undefined, {
+      [`/transit-orders/${ID}`]: { ...ORDER, submitted_docs: [{ code: "INVOICE" }, { code: "OTHER", note: "Fumigation certificate" }] },
+      "/transit-orders/document-types": [{ code: "INVOICE", label_en: "Invoice", label_fr: "Facture" }, { code: "OTHER", label_en: "Other", label_fr: "Autres" }],
+    });
+    expect(await screen.findByText("Invoice, Fumigation certificate")).toBeInTheDocument();
   });
 
   it("counts the cargo tab from the lines the response carries", async () => {

@@ -28,6 +28,7 @@ import { pageShell } from "@/lib/layout";
 import { tr, trc } from "@/lib/i18n";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { money, num, dateFmt } from "@/lib/format";
+import { heldTotal } from "@/lib/held-total";
 import { Button } from "@/components/ui/button";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { Modal } from "@/components/ui/modal";
@@ -158,7 +159,7 @@ function CashAdvances() {
   const list = useResource(() => api.myRegie(), []);
   const [open, setOpen] = React.useState<string | null>(null);
   const rows = list.data || [];
-  const owed = rows.reduce((s, r) => s + n(r.open_balance), 0);
+  const owed = heldTotal(rows);
 
   const columns: Column<api.RegieWatch>[] = [
     {
@@ -181,7 +182,7 @@ function CashAdvances() {
       {rows.length > 0 && (
         <KpiRow>
           <KpiTile label={tr("Open Advances")} value={num(rows.length)} />
-          <KpiTile label={tr("To Justify")} value={money(owed)} tone={owed > 0 ? "warn" : undefined} />
+          <KpiTile label={tr("To Justify")} value={money(owed.amount, owed.currency)} tone={owed.amount > 0 ? "warn" : undefined} />
         </KpiRow>
       )}
       <DataList

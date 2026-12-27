@@ -93,7 +93,6 @@ const schemas = {
   create: z.object({
     ...headFields,
     lines: z.array(line).optional(),
-    allow_duplicate: z.boolean().optional(),
     /*
      * A draft has no date of its own to set. `created_at` records when it was
      * raised, and `issue({ date })` picks the date the NUMBER is allocated
@@ -106,9 +105,12 @@ const schemas = {
     ),
   }).superRefine(oneRegime),
 
+  // `unlock_reason` opens an approved order again with the correction it is
+  // for, in one move. A draft needs none.
   update: z.object({
     ...headFields,
     lines: z.array(line).optional().nullable(),
+    unlock_reason: filePaper.unlock.shape.reason.optional(),
   }).superRefine(oneRegime),
 
   // The old PATCH body. Kept so existing callers and the AI action keep working.
@@ -119,7 +121,8 @@ const schemas = {
   sign: z.object({
     signature_vault_id: uuid.optional().nullable(),
     signed_by_name: z.string().trim().max(160).optional().nullable(),
-    signed_at: z.string().optional().nullable(),
+    // The day the client signed, not the day the copy was filed.
+    signed_at: z.iso.date("must be a date (YYYY-MM-DD)").optional().nullable(),
   }),
 
   lodge: z.object({
@@ -131,6 +134,7 @@ const schemas = {
 
   // Send for Approval, Withdraw and Send to Client: the rules both papers share.
   approval: filePaper.approval,
+  unlock: filePaper.unlock,
   send: filePaper.send,
 
   /**
@@ -155,12 +159,12 @@ const schemas = {
   aiCreate: z.object({
     ...headFields,
     lines: z.array(line).optional(),
-    allow_duplicate: z.boolean().optional(),
   }).superRefine(oneRegime),
   aiIssue: z.object({ transit_order_id: uuid, date: isoDate.optional() }),
   aiApproval: z.object({ transit_order_id: uuid }),
+  aiUnlock: filePaper.unlock.extend({ transit_order_id: uuid }),
   // Asking for a signature online is the page's: its link belongs to one host.
-  aiSend: filePaper.send.omit({ sign_online: true }).extend({ transit_order_id: uuid }),
+  aiSend: filePaper.send.omit({ sign_online: true, conversation_id: true }).extend({ transit_order_id: uuid }),
   aiLodge: z.object({
     transit_order_id: uuid,
     declaration_ref: z.string().trim().min(1).max(80),
@@ -183,6 +187,7 @@ module.exports = {
   cancel: mw("cancel"),
   transition: mw("transition"),
   approval: mw("approval"),
+  unlock: mw("unlock"),
   send: mw("send"),
   schemas,
 };

@@ -65,7 +65,7 @@ the sign-off column.
 | R5 | Android, closed app: tap **Answer** on the push. The app opens on the call and the media connects. | — | PENDING | — | — |
 | R6 | **Expired push**: let a ring expire, then tap the stale notification. The app must show *"That call has already ended"* with a **Call again** button — never a ring for a call that is over. Tapping it dials. | PENDING | PENDING | PENDING | PENDING |
 | R7 | Ring the same user on **two signed-in devices** at once. Both ring (seeing the ring on one does not silence the other — PR-4, A12). **Answer** on one; the other stops within ~2 s and says *"Answered on another device"*. | PENDING | PENDING | PENDING | PENDING |
-| R8 | **iOS, closed app — documented as-is**: force-quit, then call. Expect NO ring on that device (a force-quit iOS PWA cannot be woken). The caller must see the honest offline sentence on their overlay rather than ringing into silence. Write down exactly what appeared. | PENDING | — | — | — |
+| R8 | **iOS, closed app — documented as-is**: force-quit, then call. Expect NO ring on that device (a force-quit iOS PWA cannot be woken). The caller must see when the person was last seen (or "Not online right now") on their call screen rather than ringing into silence. Write down exactly what appeared. | PENDING | — | — | — |
 
 ---
 
@@ -137,11 +137,11 @@ before running S5–S8.
 
 | # | Script | A | B | C | D |
 | --- | --- | --- | --- | --- | --- |
-| S1 | Desktop, working in any screen: a call arrives. The ring card is **top-right**, solid, and the page behind it is still usable (scroll, type). It shows the name, avatar, "ringing 0:0x" counting up, and large Decline / Answer. | — | — | PENDING | PENDING |
+| S1 | Desktop, working in any screen: a call arrives. The ring card is **top-right**, solid, and the page behind it is still usable (scroll, type). It shows the name, the photo, movement while it rings (still with reduced motion on), and large Decline / Answer, in the design chosen in Settings → Calls → Call Screen. | — | — | PENDING | PENDING |
 | S2 | Phone: the ring card is **top-centre**; **Full screen** turns it into a solid full-screen ring; **Smaller** returns it. | PENDING | PENDING | — | — |
 | S3 | Have the caller's conversation open when the call arrives: a ring strip sits at the top of the thread and **no** card appears — one Answer button on screen. Answer: the strip becomes the live strip (name, clock, mute, End call). | PENDING | PENDING | PENDING | PENDING |
 | S4 | In a call, **Minimise**, then navigate to three other screens: the docked bar follows (name, clock, mute, open conversation, End call), and tapping it opens the full call screen again. | PENDING | PENDING | PENDING | PENDING |
-| S5 | Recording on: the ring says the call **will be recorded and summarised** and names the companies that process it. Answer: a red dot and "recorded" show on both sides. | PENDING | PENDING | PENDING | PENDING |
+| S5 | Recording on: the ring says **Will be recorded**, with what that means behind the ⓘ, and names no company. Answer: a red dot and "Recorded" show on both sides. | PENDING | PENDING | PENDING | PENDING |
 | S6 | Recording on: callee taps **Answer without recording**. Both sides talk normally; neither shows the red dot; after hang-up there is no transcript and no summary draft, and the call record says it was not recorded. | PENDING | PENDING | PENDING | PENDING |
 | S7 | After a recorded call, in the pinned summary draft: edit a key point, remove a follow-up, change a due date (it reads dd/mm/yyyy). **Discard** asks first in the app's own red dialog. | PENDING | PENDING | PENDING | PENDING |
 | S8 | Force a transcription failure (remove the vendor keys on the test server): the pinned draft and the call page both say the call **could not be transcribed**, not a blank summary. | PENDING | PENDING | PENDING | PENDING |

@@ -6,14 +6,17 @@
  * settings store under section "document_template", key "<docType>:<entity|default>".
  */
 "use strict";
-const { lineMoney, paperLanguages, rounding: { round, percentOf } } = require("@praxis/shared");
+const { lineMoney, paperLanguages, rounding: { round, percentOf, sumOf } } = require("@praxis/shared");
 const { clientHeadingJoin, CLIENT_HEADING_COLUMNS } = require("../../master/financial_dictionary/client-heading.sql");
 const { saleVatJoin } = require("../../../shared/finance/sales-vat");
+const { LINE_RATE_SQL } = require("../../../shared/finance/line-vat");
 const { decimalsOf, decimalsSettling } = require("../../../shared/finance/currency-decimals");
+const { routeFrom, routeTo, subjectInWords } = require("../../operations/_shared/file-route");
 const { computeTotals: invoiceTotals } = require("../../../services/accounting/invoicing.rules");
 const settings = require("../../security/setting/setting.service");
 const registry = require("../../../services/documents/templates/registry");
 const documentFacts = require("../../../services/documents/templates/document-facts");
+const { sampleIn } = require("../../../services/documents/templates/sample-language");
 const kit = require("../../../services/documents/templates/kit");
 const pdf = require("../../../services/pdf.service");
 const { renderCached } = require("../../../services/pdf-cache");
@@ -445,12 +448,8 @@ async function resolveCfg(client, docType, entityId, override, { language = null
   // Currency catalogue + the entity's default currency, so templates render the
   // symbol ("FCFA") and correct decimals, and fall back to the entity's base
   // currency (not a hardcoded XAF) when a document has no currency column.
-  const currencies = await currencyCatalog(client);
-  cfg.currencies = currencies;
-  const base = (entity.default_currency || "").trim() || "XAF";
-  cfg.base_currency = base;
-  const b = currencies[base];
-  entity.default_currency_decimals = b ? b.decimals : kit.isoDecimals(base);
+  cfg.currencies = await currencyCatalog(client);
+  cfg.base_currency = (entity.default_currency || "").trim() || "XAF";
   // The company's time zone, so a timestamp prints the day it was there (DT-05).
   cfg.time_zone = await companyTimeZone(client);
 
@@ -597,25 +596,62 @@ const SIMPLE = {
 };
 const clientLines = (r) => [r.client_niu && `NIU ${r.client_niu}`, r.client_rccm && `RCCM ${r.client_rccm}`].filter(Boolean);
 /**
+ * A client's printed address, in a query that names it `cm`: its primary active
+ * row, billing and registered ahead of the rest, with its PO box (13841). A
+ * client with no row keeps the address typed on its own record.
+ */
+const CLIENT_ADDRESS_COLUMNS = `cm.address AS client_address, cm.city AS client_city, cm.country_code AS client_country,
+              ca.line1 AS ca_line1, ca.city AS ca_city, ca.po_box AS ca_po_box, ca.country_code AS ca_country`;
+const CLIENT_ADDRESS_JOIN = `LEFT JOIN LATERAL (
+           SELECT a.line1, a.city, a.po_box, a.country_code
+             FROM client_address a
+            WHERE a.client_id = cm.client_id AND a.is_active
+            ORDER BY a.is_primary DESC, (a.type IN ('BILLING','REGISTERED')) DESC, a.created_at
+            LIMIT 1
+         ) ca ON true`;
+function clientAddress(r) {
+  const country = r.ca_country || r.client_country || null;
+  return {
+    address: [r.ca_line1 || r.client_address, r.ca_city || r.client_city].filter(Boolean).join(", ") || null,
+    // A pair, so the sheet names the country in its own language: never "CM".
+    country: country ? { en: countryName(country, "en") || country, fr: countryName(country, "fr") || country } : null,
+    po_box: r.ca_po_box || null,
+  };
+}
+/** What `shipmentOf` reads, in a query that names the operations file `d` and its service `st`. */
+const SHIPMENT_COLUMNS = `d.ref AS file_ref, d.bl_mawb, ${routeFrom("d")} AS route_from, ${routeTo("d")} AS route_to,
+              st.name_en AS service_name_en, st.name_fr AS service_name_fr`;
+/**
+ * What a client's paper says of the shipment it belongs to: the file, the
+ * service and its route in both languages, and the bill of lading or air waybill
+ * under the name the file's own form gives it. It prints beside what a signature
+ * covers, so none of it goes under a name canonical.js reads.
+ */
+async function shipmentOf(client, r) {
+  if (!r.file_ref) return { file_ref: null };
+  const facts = await require("../../operations/_shared/file-facts").forDocument(client, { dossierId: r.dossier_id, what: "client paper" });
+  const said = (service, language) => subjectInWords({ service, from: r.route_from, to: r.route_to }, language);
+  const subject = { fr: said(r.service_name_fr || r.service_name_en, "fr"), en: said(r.service_name_en || r.service_name_fr, "en") };
+  return {
+    file_ref: r.file_ref,
+    subject: subject.en ? subject : null,
+    transport_ref: facts.value("TRANSPORT_REF") || r.bl_mawb || null,
+    transport_ref_label: facts.label("TRANSPORT_REF"),
+  };
+}
+/**
  * The costing's client block, as rows the template lays out. Every row is
  * optional and a missing one is dropped rather than printed as a dash.
  * Language-neutral on purpose: labels are the template's, values are data.
  */
 function costingClientBlock(r) {
-  const street = r.ca_line1 || r.client_address || null;
-  const city = r.ca_city || r.client_city || null;
-  const country = r.ca_country || r.client_country || null;
-  const place = [street, city].filter(Boolean).join(", ");
   const phone = r.client_phone || r.attn_phone || null;
   const email = r.client_email || r.attn_email || null;
   return {
     code: r.client_code || null,
     niu: r.client_niu || null,
     rccm: r.client_rccm || null,
-    address: place || null,
-    // A pair, so the sheet names the country in its own language: never "CM".
-    country: country ? { en: countryName(country, "en") || country, fr: countryName(country, "fr") || country } : null,
-    po_box: r.ca_po_box || null,
+    ...clientAddress(r),
     phone,
     email,
     attn: r.attn_name ? [r.attn_name, r.attn_title].filter(Boolean).join(" · ") : null,
@@ -630,7 +666,17 @@ function costingRequestClient(r) {
     attn: r.requester_name && r.requester_name !== r.company_name ? r.requester_name : null,
   };
 }
-const RECEIPT_METHOD = { BANK: "Virement / Bank transfer", CASH: "Espèces / Cash", MOBILE_MONEY: "Mobile money", CHEQUE: "Chèque / Cheque" };
+const RECEIPT_METHOD = {
+  BANK: { fr: "Virement bancaire", en: "Bank Transfer" }, CASH: { fr: "Espèces", en: "Cash" },
+  MOBILE_MONEY: { fr: "Mobile money", en: "Mobile Money" }, CHEQUE: { fr: "Chèque", en: "Cheque" },
+};
+/** What a payment recorded without a number of its own has always printed: the start of its id. */
+const idSlice = (id) => String(id).slice(0, 8);
+/** Where something stands in the warehouse, from its zone down to its bin. */
+const SLOT = (alias) => `NULLIF(concat_ws(' · ', ${["zone", "aisle", "rack", "bin"].map((c) => `NULLIF(${alias}.${c}, '')`).join(", ")}), '')`;
+/** What was paid in the currency of the account it reached, on one that is not kept in francs (15850). */
+const paidIn = (r) => (Number(r.account_amount) > 0 && r.account_currency && r.account_currency !== "XAF"
+  ? { amount: Number(r.account_amount), currency: r.account_currency } : null);
 
 async function records(client, docType) {
   // Defensive: a missing/renamed table (or a schema behind on migrations) must
@@ -737,11 +783,17 @@ async function loadRecord(client, docType, recordId, opts = {}) {
   }
   if (INVOICE_TYPE[docType]) {
     const { rows } = await client.query(
-      "SELECT i.*, cm.name AS client_name, cm.niu AS client_niu, cm.rccm AS client_rccm, " +
-        "COALESCE(je.entry_date, CURRENT_DATE)::text AS taxed_on, je.entry_date AS posted_on, orig.doc_number AS original_number " +
-        "FROM invoice i LEFT JOIN client_master cm ON cm.client_id = i.client_id " +
-        "LEFT JOIN invoice orig ON orig.invoice_id = i.reverses_invoice_id " +
-        "LEFT JOIN journal_entry je ON je.entry_id = i.entry_id WHERE i.invoice_id = $1",
+      `SELECT i.*, cm.name AS client_name, cm.niu AS client_niu, cm.rccm AS client_rccm, ${CLIENT_ADDRESS_COLUMNS},
+              COALESCE(je.entry_date, CURRENT_DATE)::text AS taxed_on, je.entry_date AS posted_on, orig.doc_number AS original_number,
+              orig.family_order AS original_family_order, ${SHIPMENT_COLUMNS}
+         FROM invoice i
+         LEFT JOIN client_master cm ON cm.client_id = i.client_id
+         ${CLIENT_ADDRESS_JOIN}
+         LEFT JOIN invoice orig ON orig.invoice_id = i.reverses_invoice_id
+         LEFT JOIN dossier_visible d ON d.dossier_id = i.dossier_id
+         LEFT JOIN service_type st ON st.service_type_id = d.service_type_id
+         LEFT JOIN journal_entry je ON je.entry_id = i.entry_id
+        WHERE i.invoice_id = $1`,
       [recordId],
     );
     const i = rows[0];
@@ -749,10 +801,10 @@ async function loadRecord(client, docType, recordId, opts = {}) {
     // The catalogue's client heading rides beside each line (14130) so the
     // printed invoice can group by family. Grouping happens at render time
     // (templates/client-headings.js) — these lines stay the signed detail.
-    // A line that names no tax code is taxed by its charge's own sale rule, in
-    // force on the day it was posted: that is what the ledger charges.
+    // A line that says nothing of its VAT is taxed by its charge's own sale rule,
+    // in force on the day it was posted: that is what the ledger charges.
     const lr = await client.query(
-      `SELECT il.*, COALESCE(tc.rate_percent, svat.rate_percent) AS tax_rate_percent, di.label_en AS dictionary_label_en, di.label_fr AS dictionary_label_fr,
+      `SELECT il.*, ${LINE_RATE_SQL} AS tax_rate_percent, di.label_en AS dictionary_label_en, di.label_fr AS dictionary_label_fr,
               dr.code AS container_type_code, dr.name_en AS container_type_en, dr.name_fr AS container_type_fr, ${CLIENT_HEADING_COLUMNS}
          FROM invoice_line il
          LEFT JOIN dictionary_item di ON di.dictionary_item_id = il.dictionary_item_id
@@ -763,6 +815,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
         WHERE il.invoice_id = $1 ORDER BY il.line_no`,
       [recordId, i.taxed_on],
     );
+    const totals = totalsOfInvoice(i, lr.rows, await decimalsOf(client, i.currency));
     return {
       entity_id: i.entity_id,
       data: {
@@ -780,13 +833,22 @@ async function loadRecord(client, docType, recordId, opts = {}) {
         // true rate the printed VAT is worked out from.
         lines: lr.rows.map((l) => ({ label: l.label, qty: Number(l.qty), unit: lineMoney.unitBilled(l, l.line_ht), tax: l.is_disbursement ? null : 19.25, tax_rate: lineTaxRate(l), amount: Number(l.line_ht), dictionary_label_en: l.dictionary_label_en || null, dictionary_label_fr: l.dictionary_label_fr || null, container: boxOf(l), ...headingFields(l) })),
         client_headings: await clientHeadingRegistry(client),
-        // G2: the family order the client accepted on the quotation. Render
-        // only — canonical.js hashes `lines`, so the order never moves a hash.
-        family_order: Array.isArray(i.family_order) ? i.family_order : null,
+        // G2: the family order the client accepted on the quotation; a credit
+        // note's is its invoice's. Render only — canonical.js hashes `lines`, so
+        // the order never moves a hash.
+        family_order: [i.family_order, i.original_family_order].find(Array.isArray) || null,
         // Beside the totals, which a signature covers: the advance deducted when
         // it was posted, so the paper says what is left to pay (INV-08).
         advance_received: Number(i.advance_applied) || 0,
-        totals: totalsOfInvoice(i, lr.rows, await decimalsOf(client, i.currency)),
+        // The client's address (CGI 2022, art. 150), beside `party`: a signature
+        // covers that one, and it was signed without an address.
+        party_address: clientAddress(i),
+        // Not `dossier_ref`, the name a signature covers: it was never given, so
+        // naming the file there would make every signed invoice read as changed.
+        ...(await shipmentOf(client, i)),
+        totals,
+        // What was billed, whatever an advance leaves to pay.
+        amount_in_words: totals.total_ttc > 0 ? totals.total_ttc : null,
         currency: i.currency,
       },
     };
@@ -836,26 +898,33 @@ async function loadRecord(client, docType, recordId, opts = {}) {
   if (docType === "PAYMENT_RECEIPT") {
     // The entity (DT-03): the account the money landed in, else the invoice it pays.
     const { rows } = await client.query(
-      `SELECT r.*, cm.name AS client_name,
+      `SELECT r.*, cm.name AS client_name, cm.niu AS client_niu, cm.rccm AS client_rccm, ${CLIENT_ADDRESS_COLUMNS},
+              ta.currency AS account_currency,
               COALESCE(ta.entity_id, (SELECT i.entity_id FROM payment_allocation a JOIN invoice i ON i.invoice_id = a.invoice_id
                                        WHERE a.receipt_id = r.receipt_id AND i.entity_id IS NOT NULL ORDER BY a.allocation_id LIMIT 1)) AS doc_entity_id
          FROM payment_receipt r
          LEFT JOIN client_master cm ON cm.client_id = r.client_id
+         ${CLIENT_ADDRESS_JOIN}
          LEFT JOIN treasury_account ta ON ta.treasury_account_id = r.treasury_account_id
         WHERE r.receipt_id = $1`, [recordId]);
     const r = rows[0];
     if (!r) return null;
-    // What the receipt pays: allocations onto invoices.
+    // What the receipt pays: allocations onto invoices, oldest invoice first.
     const al = await client.query(
-      "SELECT a.amount, i.doc_number, i.invoice_id FROM payment_allocation a LEFT JOIN invoice i ON i.invoice_id = a.invoice_id WHERE a.receipt_id = $1 ORDER BY a.allocation_id",
+      `SELECT a.amount, i.doc_number, a.invoice_id FROM payment_allocation a LEFT JOIN invoice i ON i.invoice_id = a.invoice_id
+        WHERE a.receipt_id = $1 ORDER BY i.issued_on, i.doc_number, a.allocation_id`,
       [recordId],
     );
-    const allocations = al.rows.map((a) => ({ label: a.doc_number || (a.invoice_id ? `Facture ${String(a.invoice_id).slice(0, 8)}` : "Imputation"), amount: Number(a.amount) }));
+    const allocations = al.rows.map((a) => ({ label: a.doc_number || idSlice(a.invoice_id), amount: Number(a.amount) }));
     return {
       entity_id: r.doc_entity_id || null,
       data: {
-        number: String(r.receipt_id).slice(0, 8), date: r.received_on || r.created_at, method: RECEIPT_METHOD[r.method] || r.method,
-        amount: Number(r.amount), party: { name: r.client_name || "—", lines: [] },
+        // Numbered when it is posted. One posted before receipts kept their
+        // number (DN-04) prints the start of its id, as it always did.
+        number: r.doc_number || (r.status === "DRAFT" ? null : idSlice(r.receipt_id)), draft: r.status === "DRAFT",
+        date: r.received_on || r.created_at, method: r.method, method_words: RECEIPT_METHOD[r.method] || null,
+        amount: Number(r.amount), paid: paidIn(r),
+        party: { name: r.client_name || "—", lines: clientLines(r) }, party_address: clientAddress(r),
         allocations, invoice_ref: allocations.map((a) => a.label).join(", ") || null,
         lines: allocations.length ? allocations.map((a) => ({ label: a.label, amount: a.amount })) : undefined,
         currency: null,
@@ -864,19 +933,34 @@ async function loadRecord(client, docType, recordId, opts = {}) {
   }
 
   if (docType === "PROFORMA_ADVANCE") {
-    const { rows } = await client.query("SELECT a.*, cm.name AS client_name, d.entity_id AS doc_entity_id FROM advance a LEFT JOIN client_master cm ON cm.client_id = a.client_id LEFT JOIN dossier d ON d.dossier_id = a.dossier_id WHERE a.advance_id = $1", [recordId]);
+    const { rows } = await client.query(
+      `SELECT a.*, cm.name AS client_name, cm.niu AS client_niu, cm.rccm AS client_rccm, ${CLIENT_ADDRESS_COLUMNS}, ${SHIPMENT_COLUMNS},
+              COALESCE(je.entity_id, d.entity_id) AS doc_entity_id, ta.currency AS account_currency
+         FROM advance a
+         LEFT JOIN client_master cm ON cm.client_id = a.client_id
+         ${CLIENT_ADDRESS_JOIN}
+         LEFT JOIN dossier_visible d ON d.dossier_id = a.dossier_id
+         LEFT JOIN service_type st ON st.service_type_id = d.service_type_id
+         LEFT JOIN journal_entry je ON je.entry_id = a.entry_id
+         -- The account it reached is on its entry, not on the advance.
+         LEFT JOIN LATERAL (
+           SELECT t.currency FROM journal_line jl JOIN treasury_account t ON t.coa_code = jl.account_code AND t.entity_id = je.entity_id
+            WHERE jl.entry_id = a.entry_id AND jl.debit > 0 ORDER BY jl.line_no LIMIT 1
+         ) ta ON true
+        WHERE a.advance_id = $1`, [recordId]);
     const a = rows[0];
     if (!a) return null;
     const amount = Number(a.amount);
-    const applied = Number(a.applied_amount || 0);
     return {
       entity_id: a.doc_entity_id || null,
       data: {
-        number: String(a.advance_id).slice(0, 8), date: a.received_on || a.created_at,
-        party: { name: a.client_name || "—", lines: [] },
-        lines: [{ label: "Acompte / Advance payment", qty: 1, unit: amount, amount }],
+        number: a.doc_number || idSlice(a.advance_id), date: a.received_on || a.created_at,
+        party: { name: a.client_name || "—", lines: clientLines(a) }, party_address: clientAddress(a),
+        ...(await shipmentOf(client, a)),
+        amount, paid: paidIn(a), currency: null,
         totals: { service_ht: amount, vat_total: 0, total_ttc: amount },
-        applied, currency: null,
+        // As a signature made before 26/12/2026 covers it (canonical.js, v1).
+        signed_before: { number: idSlice(a.advance_id), party: { name: a.client_name || "—", lines: [] }, lines: [{ label: "Acompte / Advance payment", qty: 1, unit: amount, amount }] },
       },
     };
   }
@@ -961,7 +1045,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
       `SELECT poi.*, tc.rate_percent AS vat_rate
          FROM purchase_order_item poi
          LEFT JOIN tax_code tc ON tc.tax_code_id = poi.tax_code_id
-        WHERE poi.po_id = $1 ORDER BY poi.po_item_id`,
+        WHERE poi.po_id = $1 ORDER BY poi.line_no NULLS FIRST, poi.po_item_id`,
       [recordId],
     );
     const decimals = await decimalsSettling(client, po.currency, po.total_ttc);
@@ -1005,7 +1089,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
     );
     const pr = rows[0];
     if (!pr) return null;
-    const lr = await client.query("SELECT label, qty, unit_price FROM purchase_request_line WHERE pr_id = $1 ORDER BY purchase_request_line_id", [recordId]);
+    const lr = await client.query("SELECT label, qty, unit_price FROM purchase_request_line WHERE pr_id = $1 ORDER BY line_no NULLS FIRST, purchase_request_line_id", [recordId]);
     const decimals = await decimalsOf(client, null);
     const lines = lr.rows.map((l) => ({ label: l.label, qty: Number(l.qty), unit: Number(l.unit_price), amount: round(Number(l.qty) * Number(l.unit_price), decimals) }));
     const total = lines.reduce((s2, l) => s2 + l.amount, 0);
@@ -1181,7 +1265,8 @@ async function loadRecord(client, docType, recordId, opts = {}) {
       // An overhead request has no file and falls back to the tenant default.
       entity_id: cr.entity_id || null,
       data: {
-        number: cr.doc_number || String(cr.cash_request_id).slice(0, 8), date: cr.created_at, status: cr.status,
+        // Numbered when it is submitted: until then the page says Draft, not a piece of its id.
+        number: cr.doc_number || idSlice(cr.cash_request_id), draft: !cr.doc_number && cr.status === "DRAFT", date: cr.created_at, status: cr.status,
         // A PAIR, never a pre-joined bilingual string — the costing's lesson:
         // a projection that joins the two halves leaves `cfg.language` nothing
         // to decide, and an enum must never reach a person.
@@ -1283,16 +1368,16 @@ async function loadRecord(client, docType, recordId, opts = {}) {
      * Where this instalment sits in the request: everything paid UP TO AND
      * INCLUDING it, and what was still outstanding after it.
      *
-     * `paid_on, cash_request_payment_id` as the ordering, not `paid_on` alone:
-     * two instalments released on one day would otherwise order arbitrarily,
-     * and the two receipts could both claim to be the second — with two
-     * different balances, both sealed.
+     * The order of `cash_request.repo.listPayments`, not `paid_on` alone: two
+     * instalments released on one day would otherwise order arbitrarily, and
+     * the second could take the number and the balance of a receipt already
+     * handed over.
      */
     const { rows: siblings } = await client.query(
       `SELECT cash_request_payment_id, amount
          FROM cash_request_payment
         WHERE cash_request_id = $1
-        ORDER BY paid_on, cash_request_payment_id`,
+        ORDER BY paid_on, created_at, cash_request_payment_id`,
       [p.cash_request_id],
     );
     let paidToDate = 0;
@@ -1390,9 +1475,8 @@ async function loadRecord(client, docType, recordId, opts = {}) {
       `SELECT c.*,
               d.ref AS dossier_ref, d.entity_id, d.bl_mawb, d.pol, d.pod, d.eta, d.incoterm,
               cm.name AS client_name, cm.niu AS client_niu, cm.rccm AS client_rccm,
-              cm.ref AS client_code, cm.address AS client_address, cm.city AS client_city,
-              cm.country_code AS client_country, cm.phone AS client_phone, cm.email AS client_email,
-              ca.line1 AS ca_line1, ca.city AS ca_city, ca.po_box AS ca_po_box, ca.country_code AS ca_country,
+              cm.ref AS client_code, ${CLIENT_ADDRESS_COLUMNS},
+              cm.phone AS client_phone, cm.email AS client_email,
               cc.name AS attn_name, cc.title AS attn_title, cc.phone AS attn_phone, cc.email AS attn_email,
               st.name_en AS service_name_en, st.name_fr AS service_name_fr,
               rp.name AS rate_provider_name,
@@ -1404,15 +1488,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
          LEFT JOIN currency cur ON cur.code = c.currency
          LEFT JOIN dossier d ON d.dossier_id = c.dossier_id
          LEFT JOIN client_master cm ON cm.client_id = d.client_id
-         -- The client's printed address: the primary active row, billing and
-         -- registered ahead of the rest; its PO box comes with it (13841).
-         LEFT JOIN LATERAL (
-           SELECT a.line1, a.city, a.po_box, a.country_code
-             FROM client_address a
-            WHERE a.client_id = cm.client_id AND a.is_active
-            ORDER BY a.is_primary DESC, (a.type IN ('BILLING','REGISTERED')) DESC, a.created_at
-            LIMIT 1
-         ) ca ON true
+         ${CLIENT_ADDRESS_JOIN}
          -- "Attn:" — the client's primary active contact.
          LEFT JOIN LATERAL (
            SELECT k.name, k.title, k.phone, k.email
@@ -1588,6 +1664,8 @@ async function loadRecord(client, docType, recordId, opts = {}) {
           container: boxOf(l),
           qty: Number(l.qty),
           unit: Number(l.unit_cost),
+          // Nobody has priced it yet (15842): the paper says so in the place of a 0.
+          ...(l.price_missing ? { price_missing: true } : {}),
           tax: l.is_disbursement ? null : (l.tax_rate_percent !== null && l.tax_rate_percent !== undefined ? Number(l.tax_rate_percent) : null),
           is_disbursement: l.is_disbursement === true,
           // 12768: the supplier's VAT on a débours, now budgeted into the sheet's
@@ -1609,23 +1687,59 @@ async function loadRecord(client, docType, recordId, opts = {}) {
   }
 
   if (docType === "REGIE_ADVANCE") {
-    const { rows } = await client.query("SELECT * FROM regie_advance WHERE regie_advance_id = $1", [recordId]);
+    // One payment of a cash request made to somebody who accounts for it: the
+    // request, the file and the account come from that payment.
+    const { rows } = await client.query(
+      `SELECT ra.*, (ra.issued_on + ra.policy_window_days) AS due_on,
+              COALESCE(e.signatory_name, u.full_name) AS holder_name, e.staff_no, e.job_title,
+              cr.doc_number AS request_number, p.memo, d.ref AS dossier_ref, d.entity_id AS file_entity_id,
+              ta.label AS treasury_account_name
+         FROM regie_advance ra
+         LEFT JOIN app_user u ON u.user_id = ra.holder_user_id
+         LEFT JOIN employee e ON e.employee_id = u.employee_id
+         LEFT JOIN cash_request_payment p ON p.regie_advance_id = ra.regie_advance_id
+         LEFT JOIN cash_request cr ON cr.cash_request_id = p.cash_request_id
+         LEFT JOIN dossier_visible d ON d.dossier_id = cr.dossier_id
+         LEFT JOIN treasury_account ta ON ta.treasury_account_id = p.treasury_account_id
+        WHERE ra.regie_advance_id = $1`,
+      [recordId],
+    );
     const ra = rows[0];
     if (!ra) return null;
-    return { entity_id: ra.entity_id || null, data: { number: String(ra.regie_advance_id).slice(0, 8), date: ra.issued_on || ra.created_at, status: ra.state, amount: Number(ra.amount), party: { name: "—", lines: [] }, currency: null } };
+    const [amount, justified, returned] = [ra.amount, ra.justified_amount, ra.returned_amount].map((v) => Number(v) || 0);
+    return {
+      entity_id: ra.entity_id || ra.file_entity_id || null,
+      data: {
+        number: ra.doc_number || idSlice(ra.regie_advance_id), date: ra.issued_on || ra.created_at, due_on: ra.due_on, status: ra.state,
+        amount, justified, returned, left: Math.max(sumOf([amount, -justified, -returned], 2), 0), currency: ra.currency || null,
+        party: { name: ra.holder_name || "—", lines: [ra.staff_no, ra.job_title].filter(Boolean) },
+        dossier_ref: ra.dossier_ref || null, request_number: ra.request_number || null, treasury_account: ra.treasury_account_name || null, purpose: ra.memo || null,
+      },
+    };
   }
 
   if (docType === "WORK_ORDER") {
     const { rows } = await client.query(
-      "SELECT wo.*, v.registration, COALESCE(d.entity_id, v.entity_id) AS doc_entity_id FROM work_order wo LEFT JOIN vehicle v ON v.vehicle_id = wo.vehicle_id LEFT JOIN dossier d ON d.dossier_id = wo.dossier_id WHERE wo.work_order_id = $1",
+      `SELECT wo.*, v.registration, eq.label AS equipment, COALESCE(d.entity_id, v.entity_id) AS doc_entity_id
+         FROM work_order wo
+         LEFT JOIN vehicle v ON v.vehicle_id = wo.vehicle_id
+         LEFT JOIN wms_equipment eq ON eq.wms_equipment_id = wo.wms_equipment_id
+         LEFT JOIN dossier d ON d.dossier_id = wo.dossier_id
+        WHERE wo.work_order_id = $1`,
       [recordId],
     );
     const wo = rows[0];
     if (!wo) return null;
-    const lr = await client.query("SELECT * FROM work_order_part WHERE work_order_id = $1 ORDER BY work_order_part_id", [recordId]);
+    const lr = await client.query("SELECT * FROM work_order_part WHERE work_order_id = $1 ORDER BY line_no NULLS FIRST, work_order_part_id", [recordId]);
     const parts = lr.rows.map((p) => ({ label: p.label, qty: Number(p.qty), unit_cost: Number(p.unit_cost) }));
     const cost = wo.cost !== null && wo.cost !== undefined ? Number(wo.cost) : parts.reduce((s2, p) => s2 + p.qty * p.unit_cost, 0);
-    return { entity_id: wo.doc_entity_id || null, data: { number: String(wo.work_order_id).slice(0, 8), date: wo.opened_on || wo.created_at, status: wo.status, vehicle: wo.registration || "—", description: wo.description, parts, cost, currency: null } };
+    return {
+      entity_id: wo.doc_entity_id || null,
+      data: {
+        number: idSlice(wo.work_order_id), date: wo.opened_on || wo.created_at, closed_on: wo.closed_on, kind: wo.kind, status: wo.status,
+        vehicle: wo.registration || wo.equipment || "—", description: wo.description, parts, cost, currency: null,
+      },
+    };
   }
 
   if (docType === "SOP_DOCUMENT") {
@@ -1677,11 +1791,33 @@ async function loadRecord(client, docType, recordId, opts = {}) {
   if (docType === "TRANSIT_ORDER") return require("../../operations/transit_order/transit_order.document").data(client, recordId);
 
   if (docType === "GRN") {
-    const { rows } = await client.query("SELECT g.*, d.entity_id AS doc_entity_id FROM grn_inbound g LEFT JOIN dossier d ON d.dossier_id = g.dossier_id WHERE g.grn_inbound_id = $1", [recordId]);
+    // The order and the supplier come from the receipt procurement made, when
+    // the goods came in on one.
+    const { rows } = await client.query(
+      `SELECT g.*, d.entity_id AS doc_entity_id, f.ref AS file_ref, c.name AS client_name,
+              po.doc_number AS po_number, sm.name AS supplier_name, r.note, ${SLOT("wl")} AS location
+         FROM grn_inbound g
+         LEFT JOIN dossier d ON d.dossier_id = g.dossier_id
+         LEFT JOIN dossier_visible f ON f.dossier_id = g.dossier_id
+         LEFT JOIN client_master c ON c.client_id = f.client_id
+         LEFT JOIN goods_received_note r ON r.grn_id = g.source_grn_id
+         LEFT JOIN purchase_order po ON po.po_id = COALESCE(g.po_id, r.po_id)
+         LEFT JOIN supplier_master sm ON sm.supplier_id = po.supplier_id
+         LEFT JOIN warehouse_location wl ON wl.location_id = g.putaway_location
+        WHERE g.grn_inbound_id = $1`,
+      [recordId],
+    );
     const g = rows[0];
     if (!g) return null;
-    const lr = await client.query("SELECT item, ordered, received, condition FROM grn_line WHERE grn_inbound_id = $1 ORDER BY grn_line_id", [recordId]);
-    return { entity_id: g.doc_entity_id || null, data: { number: String(g.grn_inbound_id).slice(0, 8), date: g.created_at, po_ref: g.dossier_id ? String(g.dossier_id).slice(0, 8) : null, qa_status: g.qa_status, supplier: "—", lines: lr.rows.map((l) => ({ item: l.item, ordered: String(Number(l.ordered)), received: String(Number(l.received)), condition: l.condition || "" })), currency: null } };
+    const lr = await client.query("SELECT item, ordered, received, condition FROM grn_line WHERE grn_inbound_id = $1 ORDER BY line_no NULLS FIRST, grn_line_id", [recordId]);
+    return {
+      entity_id: g.doc_entity_id || null,
+      data: {
+        number: idSlice(g.grn_inbound_id), date: g.created_at, po_ref: g.po_number || null, file_ref: g.file_ref || null, client: g.client_name || null,
+        qa_status: g.qa_status, supplier: g.supplier_name || null, location: g.location || null, note: g.note || null,
+        lines: lr.rows.map((l) => ({ item: l.item, ordered: Number(l.ordered), received: Number(l.received), condition: l.condition || "" })), currency: null,
+      },
+    };
   }
 
   if (docType === "GOODS_RECEIVED") {
@@ -1700,7 +1836,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
     );
     const g = rows[0];
     if (!g) return null;
-    const lr = await client.query("SELECT * FROM goods_received_line WHERE grn_id = $1 ORDER BY grn_line_id", [recordId]);
+    const lr = await client.query("SELECT * FROM goods_received_line WHERE grn_id = $1 ORDER BY line_no NULLS FIRST, grn_line_id", [recordId]);
     return {
       entity_id: g.entity_id || null,
       data: {
@@ -1713,14 +1849,22 @@ async function loadRecord(client, docType, recordId, opts = {}) {
         note: g.note,
         received_by_name: g.received_by_name || null,
         received_by_title: g.received_by_title || null,
-        lines: lr.rows.map((l) => ({ item: l.label, ordered: String(Number(l.ordered)), received: String(Number(l.received)), condition: l.condition || "" })),
+        lines: lr.rows.map((l) => ({ item: l.label, ordered: Number(l.ordered), received: Number(l.received), condition: l.condition || "" })),
         currency: g.po_currency || "XAF",
       },
     };
   }
 
   if (docType === "CYCLE_COUNT_SHEET") {
-    const { rows } = await client.query("SELECT cc.*, e.entity_id AS doc_entity_id FROM cycle_count cc LEFT JOIN app_user u ON u.user_id = cc.counted_by LEFT JOIN employee e ON e.employee_id = u.employee_id WHERE cc.cycle_count_id = $1", [recordId]);
+    const { rows } = await client.query(
+      `SELECT cc.*, e.entity_id AS doc_entity_id, COALESCE(e.signatory_name, u.full_name) AS counted_by_name, ${SLOT("wl")} AS location
+         FROM cycle_count cc
+         LEFT JOIN app_user u ON u.user_id = cc.counted_by
+         LEFT JOIN employee e ON e.employee_id = u.employee_id
+         LEFT JOIN warehouse_location wl ON wl.location_id = cc.location_id
+        WHERE cc.cycle_count_id = $1`,
+      [recordId],
+    );
     const cc = rows[0];
     if (!cc) return null;
     const raw = cc.discrepancy;
@@ -1737,20 +1881,35 @@ async function loadRecord(client, docType, recordId, opts = {}) {
       expected: String(l.expected ?? ""), counted: String(l.counted ?? ""),
       variance: String(l.variance ?? (Number(l.counted || 0) - Number(l.expected || 0))),
     }));
-    const locRow = cc.location_id ? await client.query("SELECT zone FROM warehouse_location WHERE location_id = $1", [cc.location_id]).then((x) => x.rows[0]).catch(() => null) : null;
-    const location = (locRow && locRow.zone) || (cc.location_id ? String(cc.location_id).slice(0, 8) : "—");
-    return { entity_id: cc.doc_entity_id || null, data: { number: String(cc.cycle_count_id).slice(0, 8), date: cc.created_at, location, lines, currency: null } };
+    return { entity_id: cc.doc_entity_id || null, data: { number: String(cc.cycle_count_id).slice(0, 8), date: cc.created_at, location: cc.location || "—", counted_by: cc.counted_by_name || null, lines, currency: null } };
   }
 
   if (docType === "TRIP_SHEET") {
     const { rows } = await client.query(
-      "SELECT d.*, v.registration, e.full_name AS driver_name, COALESCE(dos.entity_id, v.entity_id, e.entity_id) AS doc_entity_id FROM fleet_dispatch d LEFT JOIN vehicle v ON v.vehicle_id = d.vehicle_id LEFT JOIN employee e ON e.employee_id = d.driver_employee_id LEFT JOIN dossier dos ON dos.dossier_id = d.dossier_id WHERE d.fleet_dispatch_id = $1",
+      `SELECT d.*, v.registration, COALESCE(e.signatory_name, e.full_name) AS driver_name, COALESCE(dos.entity_id, v.entity_id, e.entity_id) AS doc_entity_id,
+              f.ref AS file_ref, c.name AS client_name, ${routeFrom("f")} AS route_from, ${routeTo("f")} AS route_to
+         FROM fleet_dispatch d
+         LEFT JOIN vehicle v ON v.vehicle_id = d.vehicle_id
+         LEFT JOIN employee e ON e.employee_id = d.driver_employee_id
+         LEFT JOIN dossier dos ON dos.dossier_id = d.dossier_id
+         LEFT JOIN dossier_visible f ON f.dossier_id = d.dossier_id
+         LEFT JOIN client_master c ON c.client_id = f.client_id
+        WHERE d.fleet_dispatch_id = $1`,
       [recordId],
     );
     const d = rows[0];
     if (!d) return null;
-    const dist = d.odometer_out !== null && d.odometer_in !== null && d.odometer_out !== undefined && d.odometer_in !== undefined ? Number(d.odometer_in) - Number(d.odometer_out) : null;
-    return { entity_id: d.doc_entity_id || null, data: { number: String(d.fleet_dispatch_id).slice(0, 8), date: d.check_out_at || d.created_at, vehicle: d.registration || "—", driver: d.driver_name || "—", origin: "", destination: "", odometer_out: d.odometer_out, odometer_in: d.odometer_in, distance: dist, currency: null } };
+    const read = (v) => (v === null || v === undefined ? null : Number(v));
+    const [out, back] = [read(d.odometer_out), read(d.odometer_in)];
+    return {
+      entity_id: d.doc_entity_id || null,
+      data: {
+        number: idSlice(d.fleet_dispatch_id), date: d.check_out_at || d.created_at, returned_on: d.check_in_at,
+        vehicle: d.registration || "—", driver: d.driver_name || "—", client: d.client_name || null, file_ref: d.file_ref || null,
+        origin: d.route_from || null, destination: d.route_to || null,
+        odometer_out: out, odometer_in: back, distance: out === null || back === null ? null : back - out, currency: null,
+      },
+    };
   }
 
   if (docType === "PAYSLIP") {
@@ -1982,7 +2141,10 @@ async function preview(client, { docType, entityId, recordId, config, origin = n
       signedRef = `${docType.toLowerCase()}:${recordId}`;
     }
   }
-  const { cfg, entity } = await resolveCfg(client, docType, ent, config, { language, recordLanguage: recordLanguageFor(docType, data), readerLanguage: readerLanguageFor(docType, data), sheetLanguage: sheetLanguageFor(docType, data) });
+  // A sample has no language of its own: it is read in the preview's.
+  const example = data === tpl.sampleData;
+  const { cfg, entity } = await resolveCfg(client, docType, ent, config, { language, recordLanguage: example ? null : recordLanguageFor(docType, data), readerLanguage: readerLanguageFor(docType, data), sheetLanguage: sheetLanguageFor(docType, data) });
+  if (example) data = sampleIn(data, cfg.language, entity.legal_name);
   // G2, as `documentSheet` below: a TEST record is marked TEST SANDBOX when it prints,
   // so its preview is too.
   if (real) cfg.watermark = kit.watermarkFor(client, cfg.watermark);
@@ -2043,11 +2205,12 @@ async function documentSheet(client, { docType, entityId, recordId, origin = nul
   // A record that does not load is an error, never a sample stored under its
   // ref (DT-09).
   if (recordId && !rec) throw new AppError("NOT_FOUND", `No ${docType} ${recordId}`, 404);
-  const data = rec ? rec.data : tpl.sampleData;
+  let data = rec ? rec.data : tpl.sampleData;
   // The record's own entity first (DT-01): the stored copy, and the signatures'
   // artifact hash written from it, must be of the document as issued.
   const ent = (rec && rec.entity_id) || entityId;
-  const { cfg, entity } = await resolveCfg(client, docType, ent, null, { language, recordLanguage: recordLanguageFor(docType, data), readerLanguage: readerLanguageFor(docType, data), sheetLanguage: sheetLanguageFor(docType, data) });
+  const { cfg, entity } = await resolveCfg(client, docType, ent, null, { language, recordLanguage: rec ? recordLanguageFor(docType, data) : null, readerLanguage: readerLanguageFor(docType, data), sheetLanguage: sheetLanguageFor(docType, data) });
+  if (!rec) data = sampleIn(data, cfg.language, entity.legal_name);
   const entityRef = `${docType.toLowerCase()}:${recordId || "adhoc"}`;
   // G2 — sandbox renders are watermarked TEST SANDBOX regardless of config.
   cfg.watermark = rec ? kit.watermarkFor(client, cfg.watermark) : SAMPLE_MARK;
@@ -2153,14 +2316,16 @@ async function recordArtifact(client, signatures, out) {
 
 /** Render a branded PDF from already-computed data (reports / tax filings, which
  *  are parameterized rather than record-based). Resolves the doc's config +
- *  entity, builds via the registry, and vaults the PDF. */
-async function renderPdfFromData(client, { docType, data, entityId, actor }) {
+ *  entity, builds via the registry, and vaults the PDF.
+ *  `file` = { key, entityRef }: a paper whose own module worked it out from a
+ *  record of its own (a bank reconciliation) is filed under that record, and a
+ *  second print replaces the first instead of standing beside it. */
+async function renderPdfFromData(client, { docType, data, entityId, actor, file = null }) {
   const tpl = registry.get(docType);
   if (!tpl) throw new AppError("UNKNOWN_DOC", `No template '${docType}'`, 404);
   const { cfg, entity } = await resolveCfg(client, docType, entityId);
   const stamp = Date.now();
-  const entityRef = `${docType.toLowerCase()}:${stamp}`;
-  const key = `documents/${docType}/${stamp}.pdf`;
+  const { entityRef, key } = file || { entityRef: `${docType.toLowerCase()}:${stamp}`, key: `documents/${docType}/${stamp}.pdf` };
   // G2 — sandbox renders are watermarked TEST SANDBOX regardless of config.
   cfg.watermark = kit.watermarkFor(client, cfg.watermark);
   // No verification block: this path renders from computed data under a
@@ -2208,12 +2373,12 @@ async function noteHtml(client, { note, lang }) {
 async function coverLetter(client, { docType, title, lang, data, entity }) {
   const fr = lang === "fr";
   const copy = registry.emailCopy(docType, data, { language: lang, entity })
-    || { subject: [title, data.number].filter(Boolean).join(" "), body: fr ? "Bonjour,\n\nVous trouverez le document ci-joint." : "Hello,\n\nPlease find the document attached." };
+    || { subject: [title, documentFacts.docNumber(data)].filter(Boolean).join(" "), body: fr ? "Bonjour,\n\nVous trouverez le document ci-joint." : "Hello,\n\nPlease find the document attached." };
   const look = await mailBrand(client);
   const mail = {
     lang,
     heading: title,
-    reference: data.number || "",
+    reference: documentFacts.docNumber(data) || "",
     preheader: copy.subject,
     lead: String(copy.body).split(/\n{2,}/).filter((p) => p.trim()),
   };

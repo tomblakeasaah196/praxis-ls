@@ -110,7 +110,7 @@ export function PendingChangesCard({
   return (
     <section
       aria-labelledby="pending-approval-title"
-      className="rounded-xl border border-warn/40 bg-warn-fill/40 p-4"
+      className="rounded-xl border border-warn/40 bg-warn-fill/10 p-4"
     >
       <h4
         id="pending-approval-title"

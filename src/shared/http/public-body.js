@@ -82,6 +82,7 @@ const PAGE_PATTERNS = [
 /** Unprefixed routes the router answers on every host. */
 const ABSOLUTE_PATTERNS = [
   /^\/v\/[^/]+\/?$/,
+  /^\/sign\/[^/]+\/?$/,
   /^\/portal(\/.*)?$/,
   /^\/kaizen\/?$/,
   /^\/kaizen\/[^/]+\/?$/,

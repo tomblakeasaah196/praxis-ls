@@ -210,7 +210,43 @@ async function fileFacts(client, dossierId) {
   return rows[0] || null;
 }
 
-/** The container lines of a file, each with the boxes listed on it. */
+/** One save at a time on one file. */
+const lockFile = (client, dossierId) => client.query("SELECT 1 FROM dossier WHERE dossier_id = $1 FOR UPDATE", [dossierId]);
+
+/** What somebody saved for the file's extra charges (15871), or null. */
+async function filePlan(client, dossierId) {
+  const { rows } = await client.query("SELECT zone_code, leave_on, return_days FROM dossier_extra_charge WHERE dossier_id = $1", [dossierId]);
+  return rows[0] || null;
+}
+
+async function saveFilePlan(client, dossierId, { zone_code: zone, leave_on: leaveOn, return_days: returnDays, updated_by: by }) {
+  await client.query(
+    `INSERT INTO dossier_extra_charge (dossier_id, zone_code, leave_on, return_days, updated_by)
+     VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (dossier_id) DO UPDATE
+       SET zone_code = EXCLUDED.zone_code, leave_on = EXCLUDED.leave_on, return_days = EXCLUDED.return_days,
+           updated_by = EXCLUDED.updated_by, updated_at = now()`,
+    [dossierId, zone, leaveOn, returnDays, by],
+  );
+}
+
+/** Which of these fields the file's own form asks for. */
+async function fieldsOnForm(client, dossierId, keys) {
+  const { rows } = await client.query(
+    `SELECT f.key FROM dossier d
+       JOIN service_type_field_set s ON s.service_type_id = d.service_type_id
+        AND (s.service_type_field_set_id = d.service_type_field_set_id OR (d.service_type_field_set_id IS NULL AND s.is_active))
+       JOIN service_type_field f ON f.service_type_field_set_id = s.service_type_field_set_id
+      WHERE d.dossier_id = $1 AND f.key = ANY($2::text[]) AND f.is_active`,
+    [dossierId, keys],
+  );
+  return rows.map((r) => r.key);
+}
+
+/**
+ * The container lines of a file: the boxes listed on each, and how many of the
+ * others a delivery note has taken out of the port, by day (15871).
+ */
 async function fileContainers(client, dossierId) {
   const { rows } = await client.query(
     `SELECT l.dossier_container_line_id, l.qty, l.container_type_ref_id, ct.code, ct.name_en, ct.name_fr, ct.extra,
@@ -218,7 +254,13 @@ async function fileContainers(client, dossierId) {
                         'id', u.dossier_container_unit_id, 'container_no', u.container_no,
                         'discharged_on', u.discharged_on, 'out_of_port_on', u.out_of_port_on, 'returned_on', u.returned_on)
                       ORDER BY u.container_no NULLS LAST, u.created_at)
-                        FROM dossier_container_unit u WHERE u.dossier_container_line_id = l.dossier_container_line_id), '[]'::jsonb) AS units
+                        FROM dossier_container_unit u WHERE u.dossier_container_line_id = l.dossier_container_line_id), '[]'::jsonb) AS units,
+            COALESCE((SELECT jsonb_agg(jsonb_build_object('qty', g.qty, 'left_port_on', g.left_port_on) ORDER BY g.left_port_on)
+                        FROM (SELECT c.left_port_on, sum(c.qty)::int AS qty
+                                FROM delivery_note_container c JOIN delivery_note n ON n.delivery_note_id = c.delivery_note_id
+                               WHERE c.dossier_container_line_id = l.dossier_container_line_id
+                                 AND n.status IN ('ISSUED', 'DELIVERED') AND c.left_port_on IS NOT NULL
+                               GROUP BY c.left_port_on) g), '[]'::jsonb) AS taken_out
        FROM dossier_container_line l JOIN dictionary_ref ct ON ct.ref_id = l.container_type_ref_id
       WHERE l.dossier_id = $1 ORDER BY l.seq, l.created_at`,
     [dossierId],
@@ -226,8 +268,39 @@ async function fileContainers(client, dossierId) {
   return rows;
 }
 
+/* ── The morning warnings (15873) ─────────────────────────────────────────── */
+
+/** Every open file with containers: its service, who is in charge, and what people were last told. */
+async function openFiles(client) {
+  const { rows } = await client.query(
+    `SELECT d.dossier_id, d.ref, COALESCE(c.name, c.legal_name) AS client_name,
+            st.captures_containers, st.transport_mode, st.territory,
+            d.owner_ops_id, u.status = 'ACTIVE' AS in_charge_active,
+            COALESCE(NULLIF(e.full_name, ''), NULLIF(u.full_name, ''), u.email::text) AS in_charge_name,
+            x.told_step
+       FROM dossier_visible d
+       JOIN service_type st ON st.service_type_id = d.service_type_id AND st.captures_containers
+       LEFT JOIN client_master c ON c.client_id = d.client_id
+       LEFT JOIN app_user u ON u.user_id = d.owner_ops_id
+       LEFT JOIN employee e ON e.employee_id = u.employee_id
+       LEFT JOIN dossier_extra_charge x ON x.dossier_id = d.dossier_id
+      WHERE d.status NOT IN ('COMPLETED', 'CANCELLED')
+        AND EXISTS (SELECT 1 FROM dossier_container_line l WHERE l.dossier_id = d.dossier_id)
+      ORDER BY d.ref`,
+  );
+  return rows;
+}
+
+/** What people now know about a file: SOON, PAID, or null when it is neither. */
+const markTold = (client, dossierId, step) =>
+  client.query(
+    `INSERT INTO dossier_extra_charge (dossier_id, told_step, told_at) VALUES ($1, $2, now())
+     ON CONFLICT (dossier_id) DO UPDATE SET told_step = EXCLUDED.told_step, told_at = EXCLUDED.told_at`,
+    [dossierId, step],
+  );
+
 module.exports = {
   insertSim, getSim, listSims, updateSim,
   lineCardOn, portCardOn, fallbackOn, cardsOn, cardsAfter, insertCard, zones, shippingLines, shippingLine, port, portsInUse,
-  containerTypes, holidays, fileFacts, fileContainers,
+  containerTypes, holidays, fileFacts, fileContainers, lockFile, filePlan, saveFilePlan, fieldsOnForm, openFiles, markTold,
 };

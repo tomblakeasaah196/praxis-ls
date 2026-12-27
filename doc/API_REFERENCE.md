@@ -675,6 +675,7 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/client-applications/:id` | — |
 | POST | `/api/tenant/client-applications/:id/approve` | — |
 | GET | `/api/tenant/client-applications/:id/documents/:documentId` | — |
+| POST | `/api/tenant/client-applications/:id/emails` | — |
 | GET | `/api/tenant/client-applications/:id/pdf` | — |
 | POST | `/api/tenant/client-applications/:id/reject` | — |
 | POST | `/api/tenant/client-applications/:id/return` | — |
@@ -836,6 +837,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/costing/reconciliations/:dossierId/reasons` | — |
 | POST | `/api/tenant/costing/reconciliations/:dossierId/reject` | — |
 | POST | `/api/tenant/costing/reconciliations/:dossierId/settle` | — |
+| POST | `/api/tenant/costing/reconciliations/:dossierId/settle/preview` | — |
 | GET | `/api/tenant/costing/reconciliations/:dossierId/statement` | — |
 | POST | `/api/tenant/costing/reconciliations/:dossierId/statement/send` | — |
 | POST | `/api/tenant/costing/reconciliations/:dossierId/submit` | — |
@@ -951,6 +953,7 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/delivery-notes/:id` | — |
 | PATCH | `/api/tenant/delivery-notes/:id` | — |
 | POST | `/api/tenant/delivery-notes/:id/cancel` | — |
+| GET | `/api/tenant/delivery-notes/:id/conversations` | — |
 | POST | `/api/tenant/delivery-notes/:id/deliver` | — |
 | POST | `/api/tenant/delivery-notes/:id/issue` | — |
 | POST | `/api/tenant/delivery-notes/:id/send` | — |
@@ -1185,6 +1188,7 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/extra-charge-simulations/:id` | — |
 | PATCH | `/api/tenant/extra-charge-simulations/:id` | — |
 | POST | `/api/tenant/extra-charge-simulations/file/:dossierId` | — |
+| PUT | `/api/tenant/extra-charge-simulations/file/:dossierId` | — |
 | POST | `/api/tenant/extra-charge-simulations/preview` | — |
 | GET | `/api/tenant/extra-charge-simulations/rates` | — |
 | PUT | `/api/tenant/extra-charge-simulations/rates/line` | — |
@@ -1210,6 +1214,8 @@ Every mounted route, grouped by path prefix.
 | PATCH | `/api/tenant/final-invoices/:id` | — |
 | POST | `/api/tenant/final-invoices/:id/submit` | — |
 | GET | `/api/tenant/final-invoices/:id/totals` | — |
+| GET | `/api/tenant/final-invoices/real-costs` | — |
+| GET | `/api/tenant/final-invoices/sales-vat` | — |
 
 ### `tenant/financial-dictionary`
 
@@ -1660,6 +1666,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/mail/threads/:id/suggestions/:sid/reject` | — |
 | PATCH | `/api/tenant/mail/threads/:id/visibility` | — |
 | POST | `/api/tenant/mail/threads/bulk` | — |
+| GET | `/api/tenant/mail/unread` | — |
 | GET | `/api/tenant/mail/verified-domains` | — |
 | POST | `/api/tenant/mail/verified-domains` | — |
 | DELETE | `/api/tenant/mail/verified-domains/:id` | — |
@@ -1724,8 +1731,14 @@ Every mounted route, grouped by path prefix.
 |---|---|---|
 | POST | `/api/tenant/milestones/:id/advance` | — |
 | PUT | `/api/tenant/milestones/:id/document` | — |
+| PUT | `/api/tenant/milestones/:id/free-days` | — |
+| PUT | `/api/tenant/milestones/:id/note` | — |
+| PUT | `/api/tenant/milestones/:id/place` | — |
 | PATCH | `/api/tenant/milestones/:id/public-details` | — |
+| POST | `/api/tenant/milestones/:id/put-back` | — |
 | POST | `/api/tenant/milestones/:id/reopen` | — |
+| PATCH | `/api/tenant/milestones/:id/stage` | — |
+| POST | `/api/tenant/milestones/:id/take-off` | — |
 | GET | `/api/tenant/milestones/alert-roles` | — |
 | POST | `/api/tenant/milestones/apply-to-open-files` | — |
 | GET | `/api/tenant/milestones/assumptions/:serviceTypeId` | — |
@@ -1737,12 +1750,12 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/milestones/dossier/:dossierId/documents` | — |
 | POST | `/api/tenant/milestones/dossier/:dossierId/recalculate` | — |
 | POST | `/api/tenant/milestones/dossier/:dossierId/stages` | — |
+| GET | `/api/tenant/milestones/dossier/:dossierId/taken-off` | — |
 | POST | `/api/tenant/milestones/instantiate` | — |
+| GET | `/api/tenant/milestones/results` | — |
+| PUT | `/api/tenant/milestones/services/:serviceTypeId/stages` | — |
 | GET | `/api/tenant/milestones/system-default/:serviceTypeId` | — |
 | GET | `/api/tenant/milestones/templates` | — |
-| POST | `/api/tenant/milestones/templates` | — |
-| POST | `/api/tenant/milestones/templates/:templateId/activate` | — |
-| PATCH | `/api/tenant/milestones/templates/stages/:stageId` | — |
 
 ### `tenant/my-notes`
 
@@ -2050,7 +2063,6 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/portal/client/onboarding` | — |
 | POST | `/api/tenant/portal/client/payment-proofs` | — |
 | GET | `/api/tenant/portal/client/payment-proofs/:id/file` | — |
-| GET | `/api/tenant/portal/client/places` | — |
 | POST | `/api/tenant/portal/client/push/subscribe` | — |
 | POST | `/api/tenant/portal/client/push/test` | — |
 | POST | `/api/tenant/portal/client/push/unsubscribe` | — |
@@ -2062,14 +2074,13 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/portal/client/quotations/:id/sign` | — |
 | POST | `/api/tenant/portal/client/quotations/:id/sign/complete` | — |
 | POST | `/api/tenant/portal/client/quotations/:id/sign/resend` | — |
+| GET | `/api/tenant/portal/client/quote-form` | — |
 | GET | `/api/tenant/portal/client/quote-requests` | — |
 | POST | `/api/tenant/portal/client/quote-requests` | — |
 | GET | `/api/tenant/portal/client/quote-requests/:id` | — |
 | POST | `/api/tenant/portal/client/quote-requests/:id/documents` | — |
 | GET | `/api/tenant/portal/client/quote-requests/:id/documents/:attachmentId` | — |
 | POST | `/api/tenant/portal/client/quote-requests/documents` | — |
-| POST | `/api/tenant/portal/client/quote-requests/fill` | — |
-| GET | `/api/tenant/portal/client/quote-services` | — |
 | GET | `/api/tenant/portal/client/requests` | — |
 | POST | `/api/tenant/portal/client/requests/:id/answer` | — |
 | GET | `/api/tenant/portal/client/requests/:id/file` | — |
@@ -2123,6 +2134,7 @@ Every mounted route, grouped by path prefix.
 |---|---|---|
 | GET | `/api/tenant/portals/access` | — |
 | POST | `/api/tenant/portals/access` | — |
+| POST | `/api/tenant/portals/access/:id/auditor` | — |
 | GET | `/api/tenant/portals/access/:id/conversations` | — |
 | GET | `/api/tenant/portals/access/:id/conversations/:groupId/files/:attachmentId` | — |
 | GET | `/api/tenant/portals/access/:id/conversations/:groupId/messages` | — |
@@ -2194,6 +2206,8 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/public/sign/:token/decline` | — |
 | GET | `/api/tenant/public/sign/:token/document` | — |
 | POST | `/api/tenant/public/sign/:token/otp` | — |
+| GET | `/api/tenant/public/sign/:token/pages` | — |
+| GET | `/api/tenant/public/sign/:token/print` | — |
 | POST | `/api/tenant/public/sign/:token/verify` | — |
 | GET | `/api/tenant/public/site/about` | — |
 | GET | `/api/tenant/public/site/announcements` | — |
@@ -2640,6 +2654,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/smartcomm/calls/erase-user` | — |
 | GET | `/api/tenant/smartcomm/calls/processing` | — |
 | GET | `/api/tenant/smartcomm/calls/ringing` | — |
+| PUT | `/api/tenant/smartcomm/calls/screen` | — |
 | POST | `/api/tenant/smartcomm/calls/test-ring` | — |
 | GET | `/api/tenant/smartcomm/certificates/:id/file` | — |
 | GET | `/api/tenant/smartcomm/channels` | — |
@@ -2948,7 +2963,9 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/transit-orders/:id` | — |
 | PATCH | `/api/tenant/transit-orders/:id` | — |
 | POST | `/api/tenant/transit-orders/:id/cancel` | — |
+| GET | `/api/tenant/transit-orders/:id/conversations` | — |
 | PATCH | `/api/tenant/transit-orders/:id/documents` | — |
+| GET | `/api/tenant/transit-orders/:id/history` | — |
 | POST | `/api/tenant/transit-orders/:id/issue` | — |
 | POST | `/api/tenant/transit-orders/:id/lodge` | — |
 | POST | `/api/tenant/transit-orders/:id/send` | — |
@@ -2956,6 +2973,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/transit-orders/:id/sign` | — |
 | POST | `/api/tenant/transit-orders/:id/submit-for-approval` | — |
 | POST | `/api/tenant/transit-orders/:id/transition` | — |
+| POST | `/api/tenant/transit-orders/:id/unlock` | — |
 | POST | `/api/tenant/transit-orders/:id/withdraw-approval` | — |
 | GET | `/api/tenant/transit-orders/currencies` | — |
 | GET | `/api/tenant/transit-orders/document-types` | — |
@@ -2980,6 +2998,7 @@ Every mounted route, grouped by path prefix.
 | DELETE | `/api/tenant/treasury-accounts/:id/documents/:docId` | — |
 | POST | `/api/tenant/treasury-accounts/:id/documents/:docId/scan` | — |
 | POST | `/api/tenant/treasury-accounts/:id/documents/:docId/verify` | — |
+| GET | `/api/tenant/treasury-accounts/:id/exchange` | — |
 | GET | `/api/tenant/treasury-accounts/:id/lines` | — |
 | POST | `/api/tenant/treasury-accounts/:id/primary` | — |
 | POST | `/api/tenant/treasury-accounts/:id/reverse-entry` | — |

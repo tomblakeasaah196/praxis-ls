@@ -17,6 +17,7 @@ const { entityRoute, notificationInterrupt, notificationEmailDefault } = require
 const realtime = require("../../realtime");
 const requestContext = require("../../config/request-context");
 const { AppError } = require("../../utils/errors");
+const { inTransaction, afterCommit } = require("../../shared/db/tx");
 
 const { timezoneOf, zonedWallClockToUtc } = require("../dashboard/workspace/workspace.time");
 
@@ -560,11 +561,18 @@ function resolveDestination({ url, entityRef }) {
  * written. The poll stays exactly as it is: it is now the RECONCILER for a tab
  * that was asleep or a socket that was down, rather than the only path.
  *
+ * It leaves once the caller's transaction has committed. The tab that hears it
+ * re-reads its page at once, and nothing tells it to look again: heard from
+ * inside the transaction, an approval re-read the order as it was before the
+ * approval, and it stayed so (TRO-03, 26/12/2026). A transaction that is rolled
+ * back announces nothing. One opened with a raw BEGIN is not seen here, and is
+ * announced at once as before.
+ *
  * Best-effort and never awaited into the caller's transaction. In the worker
  * it goes out through the Redis emitter (realtime/index.js). A missed live event
- * costs latency; the notification itself is already committed.
+ * costs latency; the notification itself is saved.
  */
-function announce(recipients, notification, inserted) {
+function announce(client, recipients, notification, inserted) {
   try {
     const slug = requestContext.getTenant();
     // The row lives in this env's schema, so only this env's tabs hear it.
@@ -578,9 +586,10 @@ function announce(recipients, notification, inserted) {
       ? (userId, payload) => realtime.publishToCommsUser(slug, userId, "notification:new", payload)
       : (userId, payload) => realtime.publishToUser(slug, env, userId, "notification:new", payload);
     const byUser = new Map(recipients.map((r) => [r.userId, r]));
-    for (const row of inserted) {
+    // Addressed now, while the tenant and the mode are the caller's own.
+    const letters = inserted.map((row) => {
       const r = byUser.get(row.user_id);
-      send(row.user_id, {
+      return [row.user_id, {
         notification_id: row.notification_id,
         // Both languages: the tab says it in the one its screen is in.
         title: notification.title,
@@ -600,8 +609,11 @@ function announce(recipients, notification, inserted) {
         // not hear the other's tone.
         interrupt: r ? r.interrupt === true : false,
         created_at: new Date().toISOString(),
-      });
-    }
+      }];
+    });
+    const tell = () => letters.forEach((l) => send(...l));
+    if (inTransaction(client)) afterCommit(client, tell);
+    else tell();
   } catch {
     /* @silent:teardown — the socket layer is an enrichment on a committed row. */
   }
@@ -744,6 +756,7 @@ async function notifyMany(client, userIds, {
   // including anyone filtered out of `recipients` for having no outbound
   // channel — their screen is still a screen.
   announce(
+    client,
     inAppUsers.map((u) => ({ userId: u, interrupt: wantsInterrupt(u) })),
     notification,
     inserted,
@@ -910,7 +923,7 @@ async function notify(client, {
     })),
   };
 
-  if (inApp) announce(recipients, notification, [{ notification_id: inApp.notification_id, user_id: userId }]);
+  if (inApp) announce(client, recipients, notification, [{ notification_id: inApp.notification_id, user_id: userId }]);
 
   // `inAppOnly`: the bell, the badge and the open tab's live update, nothing
   // that reaches a phone or an inbox. An approval's intermediate step tells its

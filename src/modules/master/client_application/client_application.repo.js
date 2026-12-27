@@ -2,6 +2,7 @@
 "use strict";
 const { paperOf } = require("@praxis/shared/rules/same-paper");
 const { insertOne, updateOne, jsonbFields } = require("../../../shared/db/query-helpers");
+const { isSamePaper } = require("../party_document_type/party_document_type.twins");
 
 const FORM_JSON = ["declaration_eu", "declaration_other", "payment_note", "layout"];
 const APP_JSON = ["answers", "possible_matches", "form_snapshot"];
@@ -187,11 +188,18 @@ async function documentTypeId(client, code) {
   return own ? own.document_type_id : null;
 }
 
-/** An entry of the company's document list, when it is still in use. */
+/**
+ * An entry of the company's document list, when it is still in use; else the
+ * one in use that is the same paper. An application is filed on the form it was
+ * filled on, and that form may name a line switched off since for its twin.
+ */
 async function activeTypeId(client, id) {
   if (!id) return null;
-  const { rows } = await client.query("SELECT document_type_id FROM party_document_type WHERE document_type_id = $1 AND is_active", [id]);
-  return rows[0] ? rows[0].document_type_id : null;
+  const { rows } = await client.query("SELECT document_type_id, name, is_active FROM party_document_type WHERE document_type_id = $1", [id]);
+  if (!rows[0]) return null;
+  if (rows[0].is_active) return rows[0].document_type_id;
+  const twin = (await documentTypes(client)).find((t) => isSamePaper(t, rows[0]));
+  return twin ? twin.document_type_id : null;
 }
 
 /** The documents a client may be asked for, for the form's editor: the company's own list. */

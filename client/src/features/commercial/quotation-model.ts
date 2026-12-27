@@ -26,6 +26,9 @@ export type QLine = Partial<SupplierVat> & {
   cost_from_costing?: boolean;
   is_disbursement: boolean;
   tax_code_id: string | null;
+  /** Why this service has no VAT, for its approver (`asksVatReason`). */
+  vat_reason?: string | null;
+  sale_tax_rate_percent?: number | string | null;
   container_type_ref_id?: string | null;
   /** The container it was priced for, in words: "40' HC". Shown, not saved. */
   container?: string;
@@ -101,6 +104,8 @@ export function toQLine(l: Partial<QuotationLine> & { label?: string | null }, d
     cost_from_costing: l.cost_from_costing === true,
     is_disbursement: l.is_disbursement === true,
     tax_code_id: str(l.tax_code_id),
+    vat_reason: str(l.vat_reason),
+    sale_tax_rate_percent: l.sale_tax_rate_percent ?? null,
     container_type_ref_id: str(l.container_type_ref_id),
     container: boxName(l),
     client_heading: str(l.client_heading),
@@ -124,6 +129,8 @@ export function cleanLines(lines: QLine[]) {
       is_disbursement: l.is_disbursement,
       supplier_vat_amount: l.is_disbursement ? supplierVatToSave(l) : null,
       tax_code_id: l.is_disbursement ? null : l.tax_code_id || null,
+      // One left on a line that carries VAT again is dropped by the server.
+      vat_reason: l.is_disbursement ? null : l.vat_reason?.trim() || null,
       container_type_ref_id: l.container_type_ref_id || null,
       client_heading: l.client_heading || null,
     }));

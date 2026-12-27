@@ -335,7 +335,9 @@ export function Composer({
       if (!editor) return;
       // A blank line is a paragraph and a single newline a line break, so the
       // document holds what the editor shows and the server sends (Q-06).
-      editor.commands.setContent(textToParagraphs(text));
+      // `true` tells the editor's own listeners, as typing does. Without it the
+      // draft kept the text from before this one (MLB-02).
+      editor.commands.setContent(textToParagraphs(text), true);
       editor.commands.focus("end");
     },
     [editor],
@@ -770,7 +772,10 @@ export function Composer({
       cc: showCc ? splitAddresses(cc) : undefined,
       bcc: showBcc ? splitAddresses(bcc) : undefined,
       subject: subject || null,
-      body_json: docRef.current,
+      // What is on the screen, read now. A copy kept while typing was empty for a
+      // text the app prepared or a draft reopened, and older than a text the
+      // assistant rewrote: refused, or sent with the words from before (MLB-02).
+      body_json: editor ? editor.getJSON() : docRef.current,
       email_draft_id: draftId,
       email_thread_id: threadId,
       reply_to_message_id: replyToMessageId,

@@ -8,6 +8,7 @@
  */
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import i18n from "@/lib/i18n";
 import { AppErrorBoundary } from "@/app/error-boundary";
@@ -17,6 +18,7 @@ import { en as site } from "@/lib/i18n-dict";
 import { describeTranslated, translatePage } from "@/test/page-translator";
 import { PortalApp } from "./portal-app";
 import { en } from "./portal-copy";
+import { DEFAULT_RULES } from "@praxis/shared/rules/quote-engine";
 
 type Answer = unknown | Promise<never>;
 /** A request that never answers: the button stays busy, which is the state that crashed. */
@@ -222,36 +224,39 @@ describeTranslated("the other lists and searches of a translated portal", () => 
     expect(screen.getByText("PRX-2")).toBeInTheDocument();
   }, 20_000);
 
-  it("searches for an airport as the client types", async () => {
+  it("asks for a quote: the terms, then an airport searched for as the client types", async () => {
     const CAN = {
-      geo_place_id: "00000000-0000-4000-8000-000000000002", name: "Guangzhou Baiyun", country: "CN", region: "Guangdong", kind: "AIRPORT",
-      unlocode: null, formatted: "CAN · Guangzhou Baiyun International Airport", latitude: 23.4, longitude: 113.3,
+      geo_place_id: "00000000-0000-4000-8000-000000000002", name: "Guangzhou Baiyun", official_name: null, city: "Guangzhou", country: "CN", kind: "AIRPORT",
+      unlocode: "CNCAN", iata: "CAN", icao: null, other_names: [], traffic_rank: 90,
     };
-    await openPortal("/portal/quotes?new=1", {
+    const AIR = { service_type_id: "s-air", name_en: "Air Freight Import", name_fr: "Fret Aérien Import" };
+    await openPortal("/portal/requests?new=1", {
       "/portal/client/quote-requests": [],
-      "/portal/client/quote-services": [
-        { service_type_id: "s-air", name_en: "Air Freight", name_fr: "Fret Aérien", card: "AIR", flow: "IMPORT", enquiry_shape: "ROUTE", incoterms: [] },
-        { service_type_id: "s-wh", name_en: "Warehousing", name_fr: "Entreposage", card: "STORAGE", flow: "INLAND", enquiry_shape: "STORAGE", incoterms: [] },
-      ],
-      "/portal/client/places": (url: URL) => ({
-        places: url.searchParams.get("q") ? [CAN] : [], recent: [], popular: [], has_exact: false,
-        provider: { requested: false, status: "NOT_REQUESTED", results: [] },
-      }),
+      "/portal/client/quote-form": {
+        requester: { company: "Acme Trading", name: "Marie Nguema", email: "marie@acme.cm", phone: null },
+        port_must_pick: false,
+        groups: [{
+          key: "freight", name_en: "International freight", name_fr: "Fret international", icon: null,
+          services: [{ ...AIR, mode: "AIR", card: "AIR", flow: "IMPORT", incoterms: [], enquiry_shape: "ROUTE", quote: { card: "AIR", asks: true, members: [{ ...AIR, flow: "IMPORT", incoterms: ["CPT", "DAP"] }], rules: DEFAULT_RULES } }],
+        }],
+      },
+      "/public/places/starter": [CAN],
+      "/public/places": (url: URL) => ({ status: "OK", results: (url.searchParams.get("q") || "").startsWith("guang") ? [CAN] : [] }),
     });
-    fireEvent.click(await screen.findByRole("radio", { name: site.site.quote.modeAIR }, SLOW));
-    const flow = screen.queryByRole("radio", { name: steps.flowIMPORT });
-    if (flow) fireEvent.click(flow);
-    await press(en.common.next);
-    await press(en.quote.route.aol);
-    const search = await screen.findByRole("combobox", { name: en.quote.route.aol }, SLOW);
-    fireEvent.change(search, { target: { value: "guang" } });
-    // The part that matched is emphasised, so the name is in two pieces.
-    await waitFor(() => expect(document.querySelector("mark")).toHaveTextContent("Guang"), SLOW);
+    await userEvent.click(await screen.findByText("Air Freight Import", undefined, SLOW));
+    await screen.findByRole("heading", { name: steps.stepTerms }, SLOW);
     translatePage();
-    // "guangdong" is the region: the same airport, with nothing in its name to emphasise.
-    fireEvent.change(search, { target: { value: "guangdong" } });
-    await waitFor(() => expect(document.querySelector("mark")).toBeNull(), SLOW);
+    fireEvent.click(await screen.findByRole("radio", { name: /^Yes/ }, SLOW));
+    fireEvent.click(await screen.findByRole("radio", { name: /^CPT/ }, SLOW));
+    await press(site.site.quote.next);
+    const search = await screen.findByLabelText(new RegExp(`^${site.site.quote.originAirport}`), undefined, SLOW);
+    act(() => search.focus());
+    fireEvent.change(search, { target: { value: "guang" } });
+    await screen.findByRole("option", { name: /Guangzhou Baiyun/ }, SLOW);
+    translatePage();
+    fireEvent.change(search, { target: { value: "guangzhou" } });
+    fireEvent.pointerDown(await screen.findByRole("option", { name: /Guangzhou Baiyun/ }, SLOW));
+    await waitFor(() => expect(search).toHaveValue("Guangzhou Baiyun"), SLOW);
     expectScreenStillUp();
-    expect(screen.getByRole("option", { name: /Guangzhou Baiyun/ })).toHaveTextContent("Guangzhou Baiyun");
   }, 20_000);
 });

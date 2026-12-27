@@ -3,7 +3,7 @@
  * the two defects these pin.
  */
 import { describe, it, expect } from "vitest";
-import { OTHER_REGIME, regimeBody, regimeChoice, transitOrderSaveBody } from "./transit-order-model";
+import { OTHER_REGIME, orderStep, regimeBody, regimeChoice, transitOrderSaveBody } from "./transit-order-model";
 
 const BODY = {
   entity_id: undefined,
@@ -14,6 +14,22 @@ const BODY = {
   instructions: "Handle with care",
   submitted_docs: ["INVOICE"],
 };
+
+describe("the step an order is at", () => {
+  it.each([
+    ["PREPARE", { status: "DRAFT", approval_state: null }],
+    ["PREPARE", { status: "DRAFT", approval_state: "REJECTED" }],
+    ["APPROVE", { status: "DRAFT", approval_state: "PENDING" }],
+    // Approved, and nobody could sign it for us as they approved.
+    ["APPROVE", { status: "ISSUED", awaits_our_signature: true }],
+    ["SEND", { status: "ISSUED" }],
+    ["SIGNED", { status: "SIGNED" }],
+    ["SIGNED", { status: "LODGED" }],
+    [null, { status: "CANCELLED" }],
+  ])("is %s", (step, order) => {
+    expect(orderStep(order as never)).toBe(step);
+  });
+});
 
 describe("the customs regime", () => {
   it("is not answered on a new order, rather than answered with another regime", () => {
@@ -35,7 +51,7 @@ describe("the customs regime", () => {
 
 describe("transitOrderSaveBody", () => {
   it('sends null for "From the file" on a draft edit, so the server re-reads it', () => {
-    const out = transitOrderSaveBody(BODY, { isNew: false, locked: false });
+    const out = transitOrderSaveBody(BODY, { isNew: false });
     expect(out.entity_id).toBeNull();
     expect(out.customs_regime).toBe("IM4");
   });
@@ -43,26 +59,21 @@ describe("transitOrderSaveBody", () => {
   it("keeps a picked entity", () => {
     const out = transitOrderSaveBody(
       { ...BODY, entity_id: "e-1" },
-      { isNew: false, locked: false },
+      { isNew: false },
     );
     expect(out.entity_id).toBe("e-1");
   });
 
-  it("leaves a new order's blank to the server's create default", () => {
-    expect(
-      transitOrderSaveBody(BODY, { isNew: true, locked: false }).entity_id,
-    ).toBeUndefined();
+  it("sends neither the file nor the company of an order that has its number", () => {
+    const out = transitOrderSaveBody({ ...BODY, entity_id: "e-1", dossier_id: "d-1" }, { isNew: false, numbered: true });
+    expect(out).not.toHaveProperty("entity_id");
+    expect(out).not.toHaveProperty("dossier_id");
+    expect(out.customs_regime).toBe("IM4");
   });
 
-  it("sends only the three fields an issued order still accepts", () => {
-    const out = transitOrderSaveBody(
-      { ...BODY, entity_id: "e-1" },
-      { isNew: false, locked: true },
-    );
-    expect(out).toEqual({
-      departure_date: "2026-08-01",
-      instructions: "Handle with care",
-      submitted_docs: ["INVOICE"],
-    });
+  it("leaves a new order's blank to the server's create default", () => {
+    expect(
+      transitOrderSaveBody(BODY, { isNew: true }).entity_id,
+    ).toBeUndefined();
   });
 });

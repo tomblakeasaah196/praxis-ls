@@ -20,6 +20,12 @@
  * is why it is settled before the number exists and the signature is written
  * after it does.
  *
+ * ── WHEN THE PAPER IS OPENED AGAIN ──────────────────────────────────────────
+ *
+ * `withdraw` takes our signature off and closes the link the client was sent: a
+ * signature speaks for the paper it was put on, and that paper is changing. A
+ * copy printed before then verifies as replaced, never as a broken link.
+ *
  * ── WHEN THE SIGNATURE CANNOT BE WRITTEN ────────────────────────────────────
  *
  * The approval stands and the paper says it still waits for our signature: an
@@ -43,12 +49,17 @@ const { logger } = require("../../../config/logger");
 const engine = () => require("../../vault/document_signature/document_signature.service");
 const proofs = () => require("../../vault/document_signature/signing-proof.service");
 const presets = () => require("../../../services/signatures/presets");
+const requests = () => require("../../vault/signature_request/signature_request.service");
 const { isolated } = require("../../hr/payroll/payslip.seal");
 
-/** The reason printed on the signature: approving is why it is there. */
-const REASON = "APPROVED_DISPATCH";
 /** The one way of signing that is not a signature on screen. */
 const ON_PAPER = "PRINT_SIGN";
+
+/** What a signature taken back says to whoever verifies an old copy. The reason
+ *  the paper was opened again is ours, and is not said there. */
+const REPLACED = "The document was corrected after it was signed. A new version replaces it.";
+/** A signing request that can still be answered, or that a change left behind. */
+const OPEN_REQUEST = new Set(["DRAFT", "SENT", "PARTIALLY_SIGNED", "AMENDED"]);
 
 /** What a page shows of one signature. */
 const shown = (s) => (s ? { name: s.signer_name, title: s.signer_role || null, signed_at: s.signed_at } : null);
@@ -57,8 +68,12 @@ const shown = (s) => (s ? { name: s.signer_name, title: s.signer_role || null, s
  * @param {object} paper
  *   docType  "TRANSIT_ORDER"
  *   prefix   the entity_ref prefix, `transit_order`
+ *   reason   why we sign it, printed on the signature: a code of the company's
+ *            own list of reasons (Vault, 10772). A delivery note is approved
+ *            for dispatch, a transit order is reviewed and accepted. A company
+ *            that switched that reason off prints none.
  */
-function paperSignature({ docType, prefix }) {
+function paperSignature({ docType, prefix, reason }) {
   const ref = (id) => `${prefix}:${id}`;
 
   /** The ways this company signs this paper on screen, the usual one first. */
@@ -91,6 +106,20 @@ function paperSignature({ docType, prefix }) {
     };
   }
 
+  /** The client was asked to sign and has not answered: whom, and since when. */
+  async function asked(client, id) {
+    const { rows } = await client.query(
+      `SELECT string_agg(p.full_name, ', ' ORDER BY p.sequence_no) AS names, r.created_at AS at
+         FROM signature_request r
+         JOIN signature_party p ON p.request_id = r.request_id AND p.party_kind = 'COUNTERPARTY'
+        WHERE r.entity_ref = $1 AND r.status = ANY($2)
+        GROUP BY r.request_id, r.created_at
+        ORDER BY r.created_at DESC LIMIT 1`,
+      [ref(id), [...OPEN_REQUEST].filter((s) => s !== "DRAFT")],
+    );
+    return rows[0] || null;
+  }
+
   /** Is our signature still missing, in a company that signs this paper? */
   const awaited = async (client, id) => !(await read(client, id)).ours && used(client);
 
@@ -119,7 +148,7 @@ function paperSignature({ docType, prefix }) {
           docType,
           // Their own image, on the card that draws one.
           presetCode: drawn && cards.includes("DRAWN") ? "DRAWN" : cards[0],
-          signReason: reasons.some((r) => r.reason_code === REASON) ? REASON : null,
+          signReason: reasons.some((r) => r.reason_code === reason) ? reason : null,
           actor,
           settled,
           marks,
@@ -136,7 +165,15 @@ function paperSignature({ docType, prefix }) {
     }
   }
 
-  return { awaited, confirm, read, seal, used };
+  /** The paper is opened again: our signature and the client's link stop speaking for it. */
+  async function withdraw(client, { id, actor = {} }) {
+    await engine().supersedeAll(client, { entityRef: ref(id), actor, reason: REPLACED });
+    for (const r of await requests().list(client, { entityRef: ref(id) })) {
+      if (OPEN_REQUEST.has(r.status)) await requests().voidRequest(client, { id: r.request_id, reason: REPLACED, actor });
+    }
+  }
+
+  return { asked, awaited, confirm, read, seal, used, withdraw };
 }
 
-module.exports = { paperSignature, REASON };
+module.exports = { paperSignature, OPEN_REQUEST };

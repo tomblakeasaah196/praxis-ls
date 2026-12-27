@@ -77,9 +77,33 @@ describe("buildPayablesDrill", () => {
     );
     expect(d.rows.map((r) => r.cells[0])).toEqual(["BIG", "SMALL"]);
   });
+
+  it("adds a bill in euros in francs, as the tile does", () => {
+    const d = buildPayablesDrill(
+      [
+        { supplier_invoice_id: "e", doc_number: "EUROS", status: "POSTED_LOCKED", currency: "EUR", owed: 100, owed_xaf: 65596, due_on: iso(3) },
+        { supplier_invoice_id: "f", doc_number: "FRANCS", status: "POSTED_LOCKED", currency: "XAF", owed: 900, owed_xaf: 900, due_on: iso(3) },
+      ],
+      "XAF",
+    );
+    expect(d.meta[1].value).toBe(grouped(66496));
+    expect(d.rows.map((r) => [r.cells[0], r.cells[3]])).toEqual([["EUROS", grouped(65596)], ["FRANCS", grouped(900)]]);
+  });
 });
 
 describe("buildCashRequestsDrill", () => {
+  it("adds a request in euros in francs", () => {
+    const d = buildCashRequestsDrill(
+      [
+        { cash_request_id: "1", doc_number: "CR-1", status: "SUBMITTED", currency: "EUR", amount: 3200, amount_xaf: 2099062, created_at: iso(1) },
+        { cash_request_id: "2", doc_number: "CR-2", status: "SUBMITTED", currency: "XAF", amount: 938, amount_xaf: 938, created_at: iso(1) },
+      ],
+      "XAF",
+    );
+    expect(d.meta[1].value).toBe(grouped(2100000));
+    expect(d.rows[0].cells[3]).toBe(grouped(2099062));
+  });
+
   it("names which desk each request sits at, and ignores everything past approval", () => {
     const d = buildCashRequestsDrill(
       [
@@ -182,6 +206,19 @@ describe("buildQuoteRequestsDrill", () => {
 });
 
 describe("buildPosInFlightDrill", () => {
+  it("adds orders in francs, and leaves out one whose currency has no rate", () => {
+    const d = buildPosInFlightDrill(
+      [
+        { po_id: "p1", doc_number: "PO-1", status: "ISSUED_LOCKED", currency: "EUR", total_ttc: 3200, total_ttc_xaf: 2099062, delivery_on: null },
+        { po_id: "p2", doc_number: "PO-2", status: "ISSUED_LOCKED", currency: "NGN", total_ttc: 5000, total_ttc_xaf: null, delivery_on: null },
+      ],
+      2,
+      "XAF",
+    );
+    expect(d.meta[1].value).toBe(grouped(2099062));
+    expect(d.rows.map((r) => r.cells[3])).toEqual([grouped(2099062), "—"]);
+  });
+
   it("shows the TILE's in-flight count and flags that the table is a wider scan", () => {
     const d = buildPosInFlightDrill(
       [

@@ -455,7 +455,7 @@ function PageCard({ def }: { def: WebsitePageDef }) {
       action={
         storesPage(def) && loaded ? (
           <div className="flex items-center gap-2">
-            <Pill tone={live ? "ok" : "mute"}>{live ? tr("Published") : tr("Draft")}</Pill>
+            <Pill tone={live ? "ok" : "mute"}>{live ? tr("Published") : tr("Standard Page")}</Pill>
             {editable && (
               <Button variant="outline" onClick={() => void publish(!live)} disabled={busy}>
                 {live ? tr("Unpublish") : tr("Publish")}

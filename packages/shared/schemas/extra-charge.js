@@ -136,8 +136,25 @@ const tries = {
   discount_percent: z.number().min(0, "Enter a percentage, from 0 to 100.").max(100, "Enter a percentage, from 0 to 100.").nullable().optional(),
 };
 
-/** On an operations file: everything else is read from the file. */
-const tryOnFile = z.object({ ...tries });
+/**
+ * What a file keeps about its extra charges. Null is an answer: the destination
+ * is read from the file's own words, the free days are the shipping line's.
+ */
+const plan = {
+  zone: code.nullable().optional(),
+  leave_on: date.nullable().optional(),
+  return_days: days.nullable().optional(),
+  free_port_days: days.nullable().optional(),
+  free_empty_days: days.nullable().optional(),
+};
+
+/** Tried on an operations file, and nothing is changed. What is not sent is what the file keeps. */
+const tryOnFile = z.object({ ...tries, ...plan });
+
+/** Kept on it. What is not sent stays as it is. */
+const saveOnFile = z.object(plan);
+/** The same with the file it is about, for a caller with no address to name it in. */
+const saveOnFileById = saveOnFile.extend({ dossier_id: id });
 
 /** Without a file: the simulator in Sales & CRM. */
 const compute = z.object({
@@ -167,6 +184,8 @@ exports.portBody = portBody;
 exports.saveLine = saveLine;
 exports.savePort = savePort;
 exports.tryOnFile = tryOnFile;
+exports.saveOnFile = saveOnFile;
+exports.saveOnFileById = saveOnFileById;
 exports.compute = compute;
 exports.ofFile = ofFile;
 exports.ofSimulation = ofSimulation;

@@ -62,10 +62,11 @@ type StageRow = {
   total_hours: number;
 };
 
-const getAttribution = () => tenant<{ by_tier: TierRow[]; by_stage: StageRow[] }>("/milestones/attribution");
+const getAttribution = (from: string | null) =>
+  tenant<{ by_tier: TierRow[]; by_stage: StageRow[] }>(`/milestones/attribution${from ? `?from=${from}` : ""}`);
 
-export function MilestoneAttribution() {
-  const data = useResource(() => getAttribution(), []);
+export function MilestoneAttribution({ from = null }: { from?: string | null }) {
+  const data = useResource(() => getAttribution(from), [from]);
   // The registry, for an owner the join could not resolve (a deleted row).
   const owners = useMilestoneOwners();
   const ownerName = (r: TierRow | StageRow) =>

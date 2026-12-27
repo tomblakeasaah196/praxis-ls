@@ -105,6 +105,25 @@ describe("onOutcome", () => {
     );
   });
 
+  test("a record that comes back as a draft says what to do with it, and one that ends there does not", async () => {
+    repo.requesterFor.mockResolvedValue("req");
+    const refused = async (entityRef, note = null) => {
+      service.notify.mockClear();
+      await na.onOutcome(client, { entityRef, approved: false, actorUserId: "appr", note });
+      const { body, about } = service.notify.mock.calls[0][1];
+      return { body, variant: about.variant };
+    };
+    expect(await refused("costing:c-1", "The haulage is last year's")).toEqual({
+      body: "Your costing c-1 was rejected. Reason: The haulage is last year's. Correct it and submit it again.", variant: "again",
+    });
+    // The reason ends as its writer ended it, and a refusal without one still says it.
+    expect((await refused("invoice:i-1", "Wrong client!")).body).toMatch(/Reason: Wrong client! Correct it and submit it again\.$/);
+    expect((await refused("quotation:q-1")).body).toBe("Your quotation q-1 was rejected. Correct it and submit it again.");
+    expect(await refused("purchase_request:p-1", "Not this month")).toEqual({
+      body: "Your purchase request p-1 was rejected. Reason: Not this month", variant: undefined,
+    });
+  });
+
   test("tells whoever asked this time too: a colleague corrected it and submitted it again", async () => {
     repo.requesterFor.mockResolvedValue("first");
     const told = () => service.notify.mock.calls.map((call) => call[1].userId);

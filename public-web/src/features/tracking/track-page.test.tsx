@@ -48,6 +48,7 @@ const RESULT: TrackingResult = {
       public_state: "COMPLETED",
       is_complete: true,
       is_current: false,
+      is_delivery: false,
       due_date: null,
       completed_at: "2026-03-01T10:00:00.000Z",
       location: "Shanghai",
@@ -60,6 +61,7 @@ const RESULT: TrackingResult = {
       public_state: "COMPLETED",
       is_complete: true,
       is_current: false,
+      is_delivery: false,
       due_date: null,
       completed_at: "2026-03-03T10:00:00.000Z",
       location: "Douala",
@@ -72,7 +74,8 @@ const RESULT: TrackingResult = {
       public_state: "CURRENT",
       is_complete: false,
       is_current: true,
-      due_date: "2026-03-05T00:00:00.000Z",
+      is_delivery: false,
+      due_date: null,
       completed_at: null,
       location: null,
       stage_reference: null,
@@ -84,7 +87,8 @@ const RESULT: TrackingResult = {
       public_state: "UPCOMING",
       is_complete: false,
       is_current: false,
-      due_date: null,
+      is_delivery: true,
+      due_date: "2026-03-05",
       completed_at: null,
       location: null,
       stage_reference: null,
@@ -200,7 +204,7 @@ describe("a reference that resolves", () => {
      *
      * This was `document.querySelector("time")` and it stopped meaning what it
      * said the moment §8.1's verdict plate added a second `<time>` above it for
-     * the scheduled date. It kept passing for a while by accident of ordering,
+     * the promised date. It kept passing for a while by accident of ordering,
      * which is the failure mode a positional locator always has: it asserts
      * "some time element" while reading as "the last-update time".
      */
@@ -468,21 +472,19 @@ describe("the answer comes before the record (§8.1)", () => {
     ).toBeTruthy();
   });
 
-  it("states a scheduled date only where the desk entered one", async () => {
-    // The fixture's one outstanding due date is the CURRENT stage's, 2026-03-05.
+  it("says the delivery date somebody entered, as a promise", async () => {
     await mount("?ref=SBL-OPS-2026-0142");
-    const label = await screen.findByText(en.site.trackPage.scheduled);
+    const label = await screen.findByText(en.site.trackPage.promised);
     const when = label.parentElement?.querySelector("time");
-    expect(when).toHaveAttribute("dateTime", "2026-03-05T00:00:00.000Z");
+    expect(when).toHaveAttribute("dateTime", "2026-03-05");
+    expect(screen.queryByText(en.site.trackPage.dateToConfirm)).toBeNull();
   });
 
-  it("INVENTS NO ETA when the desk has scheduled nothing", async () => {
+  it("INVENTS NO DATE while nobody has entered one, and says it is to be confirmed", async () => {
     /*
-     * The N12 case, and the reason this page states a scheduled date rather
-     * than an "estimated arrival". There is no feed behind this page: strip the
-     * due dates and there is nothing to derive an arrival from, so the page
-     * must say so rather than computing one from transit averages or from the
-     * remaining stage count.
+     * The N12 case, and the owner's own words (26/12/2026): "No Date until we
+     * enter one. No fake promises." There is no feed behind this page either:
+     * without the delivery date there is nothing to derive an arrival from.
      */
     vi.stubGlobal(
       "fetch",
@@ -498,7 +500,9 @@ describe("the answer comes before the record (§8.1)", () => {
     expect(
       await screen.findByText(en.site.trackPage.noSchedule),
     ).toBeInTheDocument();
-    expect(screen.queryByText(en.site.trackPage.scheduled)).toBeNull();
+    expect(screen.queryByText(en.site.trackPage.promised)).toBeNull();
+    // On the delivery alone: no other stage owes the visitor a date.
+    expect(screen.getAllByText(en.site.trackPage.dateToConfirm)).toHaveLength(1);
   });
 });
 

@@ -145,7 +145,13 @@ describe("moving the target date re-plans the chain", () => {
     );
     // This is the case the new field creates: files that have never had one.
     expect(mockMoveCommitment).toHaveBeenCalledTimes(1);
-    expect(mockMoveCommitment.mock.calls[0][1].date).toBe("2026-09-25");
+    // A first promise, so the history does not say it moved from a date nobody was given.
+    expect(mockMoveCommitment.mock.calls[0][1]).toMatchObject({ date: "2026-09-25", first: true });
+  });
+
+  test("changing a promise already given is a move from it, not a first one", async () => {
+    await update({ promised_delivery_date: "2026-09-25" });
+    expect(mockMoveCommitment.mock.calls[0][1].first).toBe(false);
   });
 
   test("clearing it re-plans only: there is no new date to pin the stage to", async () => {

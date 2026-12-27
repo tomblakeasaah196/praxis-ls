@@ -44,7 +44,6 @@ export const en = {
   errHinterland: "Say whether it goes into or out of the hinterland.",
   incotermNotSure: "Not sure",
   docsWhy: "With your commercial invoice the team prices faster and more accurately.",
-  docsRequired: "Add at least one document to send the request.",
   docsOptional: "Optional: you can send the request without one.",
   docsKind: "What are you adding?",
   docCOMMERCIAL_INVOICE: "Commercial Invoice",
@@ -65,7 +64,7 @@ export const en = {
   docsTooMany: "That is as many documents as one request can take. Send more once it is filed.",
   docsTotalTooBig: "Together the documents are too large. Send the most important ones first.",
   docsUnreadable: "That file could not be read. Try another copy of it.",
-  errDocs: "Add at least one document. A commercial invoice is best.",
+  errDocsFailed: "One document did not go up. Try it again, or remove it.",
   // The hint under the cargo's description, per card (E2E-58); a sea request's is the dictionary's.
   cargoHintAIR: "What the goods are, and anything dangerous, fragile or perishable about them.",
   // What counts as project cargo in an aircraft (LED-11); by sea, rail and road it is the dictionary's container.
@@ -74,6 +73,7 @@ export const en = {
   // The Your Terms step (website services, PR 3); its questions are in quote-engine-copy.ts.
   stepTerms: "Your Terms",
   stepHintTerms: "A few plain questions decide the right service and the Incoterm.",
+  stepHintStorage: "Where to keep the goods, and for how long.",
   engineDirectionIMPORTHint: "The goods are coming to you.",
   engineDirectionEXPORTHint: "The goods are leaving you.",
   engineKnowsNOHint: "Answer a few short questions instead.",
@@ -110,7 +110,6 @@ export const fr = {
   errHinterland: "Indiquez si la marchandise va vers l’hinterland ou en vient.",
   incotermNotSure: "Je ne sais pas",
   docsWhy: "Avec votre facture commerciale, l’équipe chiffre plus vite et plus juste.",
-  docsRequired: "Ajoutez au moins un document pour envoyer la demande.",
   docsOptional: "Facultatif : vous pouvez envoyer la demande sans document.",
   docsKind: "Que joignez-vous ?",
   docCOMMERCIAL_INVOICE: "Facture commerciale",
@@ -131,7 +130,7 @@ export const fr = {
   docsTooMany: "C’est le maximum pour une demande. Envoyez les autres une fois la demande enregistrée.",
   docsTotalTooBig: "Ensemble, les documents sont trop volumineux. Envoyez d’abord les plus importants.",
   docsUnreadable: "Ce fichier n’a pas pu être lu. Essayez une autre copie.",
-  errDocs: "Ajoutez au moins un document, de préférence la facture commerciale.",
+  errDocsFailed: "Un document n’est pas parti. Réessayez, ou retirez-le.",
   // The hint under the cargo's description, per card (E2E-58); a sea request's is the dictionary's.
   cargoHintAIR: "La nature de la marchandise, et tout ce qu’elle a de dangereux, de fragile ou de périssable.",
   projectCargoHintAIR: "Surdimensionné, très lourd, ou tout ce qui n’entre pas dans une soute d’avion standard.",
@@ -139,6 +138,7 @@ export const fr = {
   // The Your Terms step (website services, PR 3); its questions are in quote-engine-copy.ts.
   stepTerms: "Vos conditions",
   stepHintTerms: "Quelques questions simples déterminent le bon service et l’Incoterm.",
+  stepHintStorage: "Où garder la marchandise, et pour combien de temps.",
   engineDirectionIMPORTHint: "La marchandise vient vers vous.",
   engineDirectionEXPORTHint: "La marchandise part de chez vous.",
   engineKnowsNOHint: "Répondez plutôt à quelques questions courtes.",

@@ -17,6 +17,7 @@ vi.mock("@/lib/api-client", async () => {
 vi.mock("@/app/auth/auth-context", () => ({ useAuth: () => ({ user: { email: "a@b.test" } }) }));
 
 import { ToastProvider } from "@/components/ui/toast";
+import * as openInApp from "@/lib/open-in-app";
 import { ApprovalsPage } from "./approvals";
 
 const ROWS = [
@@ -204,6 +205,16 @@ describe("Approvals: deciding", () => {
     result = { advanced: true, step_seq: 2 };
     await user.click((await screen.findAllByRole("button", { name: "Approve" }))[0]);
     expect(await screen.findByText("Your answer is recorded. The next person in the chain decides now.")).toBeInTheDocument();
+  });
+
+  // DEL-04: its own page kept the copy from before the decision for half a minute.
+  it("has the record that was decided read again, wherever it is on screen", async () => {
+    const { default: userEvent } = await import("@testing-library/user-event");
+    const again = vi.spyOn(openInApp, "invalidateMatching");
+    tenant.mockImplementation(async (path: string) => (path.endsWith("/act") ? { completed: true, approved: true, entityRef: "transit_order:to-1" } : ROWS));
+    view("/approvals");
+    await userEvent.setup().click((await screen.findAllByRole("button", { name: "Approve" }))[0]);
+    await vi.waitFor(() => expect(again).toHaveBeenCalledWith(expect.anything(), ["to-1"]));
   });
 });
 

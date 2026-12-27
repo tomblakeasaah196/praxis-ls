@@ -18,7 +18,7 @@ const events = require("./credit_note.events");
 const journalEntry = require("../journal_entry/journal_entry.service");
 const determination = require("../../../services/accounting/determination");
 const partyAccounting = require("../../master/party-accounting.service");
-const { assertPostable, missingToPost, CLIENT_HEADING } = require("../final_invoice/final_invoice.service");
+const { assertPostable, missingToPost, econLinesFrom, CLIENT_HEADING } = require("../final_invoice/final_invoice.service");
 const { POSTED_STATUSES } = require("../../../shared/finance/invoice-owed.sql");
 const numbering = require("../../../services/documents/numbering.service");
 const { lockForPost } = require("../../../services/documents/lock-document");
@@ -28,6 +28,7 @@ const { AppError } = require("../../../utils/errors");
 const { withMoneyLog } = require("../../../shared/observability/money-log");
 const { catalogueItems, withNature, naturesOf } = require("../../../shared/finance/billed-charges");
 const { decimalsOf } = require("../../../shared/finance/currency-decimals");
+const { vatOn } = require("../../../shared/finance/line-vat");
 const { moneyText } = require("../../../shared/text/figures");
 
 const ref = (id) => "invoice:" + id;
@@ -35,12 +36,18 @@ const ref = (id) => "invoice:" + id;
 /**
  * A credit takes back what was billed, so each line has the nature its invoice
  * gave that charge; on a note against no invoice, the Financial Dictionary's.
+ * It stands in the family it had there too: a charge moved to another heading on
+ * the invoice reads the same on the note that corrects it. And it gives back the
+ * VAT that charge carried there, none when there was none.
  */
 async function replaceLines(client, note, asked, { reversesInvoiceId = null } = {}) {
   const invoiceId = note.invoice_id;
   const decimals = await decimalsOf(client, note.currency);
-  const billed = naturesOf(reversesInvoiceId ? await repo.listLines(client, reversesInvoiceId) : []);
-  const lines = withNature(asked, await catalogueItems(client, asked), (l) => billed.get(String(l.dictionary_item_id)));
+  const original = reversesInvoiceId ? await repo.listLines(client, reversesInvoiceId) : [];
+  const billed = naturesOf(original);
+  const asBilled = (l) => original.find((o) => o.dictionary_item_id && String(o.dictionary_item_id) === String(l.dictionary_item_id));
+  const known = withNature(asked, await catalogueItems(client, asked), (l) => billed.get(String(l.dictionary_item_id)));
+  const lines = (await vatOn(client, [...known, ...original], { entityId: note.entity_id })).said(known, { follows: original });
   await repo.deleteLines(client, invoiceId);
   for (let i = 0; i < lines.length; i += 1) {
     const ln = lines[i];
@@ -48,14 +55,18 @@ async function replaceLines(client, note, asked, { reversesInvoiceId = null } = 
     await repo.insertLine(client, {
       invoice_id: invoiceId, dictionary_item_id: ln.dictionary_item_id || null,
       label: ln.label || "Line", qty: 1, unit_price: amount, is_disbursement: ln.is_disbursement === true,
-      container_type_ref_id: ln.container_type_ref_id || null,
+      tax_code_id: ln.tax_code_id, vat_reason: ln.vat_reason,
+      container_type_ref_id: ln.container_type_ref_id || null, client_heading: (asBilled(ln) || {}).client_heading || null,
       line_ht: amount, line_no: i + 1,
     });
   }
 }
 
-const econLinesFrom = (lineRows, dossierId) =>
-  lineRows.map((l) => ({ dictionary_item_id: l.dictionary_item_id, label: l.label, amount: Number(l.line_ht), is_disbursement: l.is_disbursement, dossier_id: dossierId }));
+/** Its stored lines, each saying its VAT as it stands on the day the note is posted. */
+async function linesOn(client, note, onDate) {
+  const saved = await repo.listLines(client, note.invoice_id);
+  return { saved, lines: (await vatOn(client, saved, { entityId: note.entity_id, onDate })).said(saved) };
+}
 
 /**
  * Whose credit note this is, and for which operations file. One raised against
@@ -156,8 +167,8 @@ async function assertWithinInvoice(client, { invoiceId, total }) {
 async function previewTotals(client, { creditNoteId, entryDate = null }) {
   const cn = await repo.getInvoice(client, creditNoteId);
   if (!cn || cn.type !== "CREDIT_NOTE") throw new AppError("NOT_FOUND", "Credit note not found", 404);
-  const econLines = econLinesFrom(await repo.listLines(client, creditNoteId), cn.dossier_id);
   const at = entryDate || (await numbering.companyToday(client, cn.entity_id));
+  const econLines = econLinesFrom((await linesOn(client, cn, at)).lines, cn.dossier_id);
   const unnamed = determination.withoutCharge(econLines);
   const determined = econLines.length && !unnamed.length
     ? await determination.resolve(client, { context: "sale", counterpartAccount: CLIENT_HEADING, entryDate: at, lines: econLines })
@@ -190,17 +201,22 @@ async function postCore(client, { creditNoteId, entryDate, sourceDocRef = null, 
   const cn = await repo.getInvoice(client, creditNoteId);
   if (!cn || cn.type !== "CREDIT_NOTE") throw new AppError("NOT_FOUND", "Credit note not found", 404);
   if (cn.status !== "DRAFT") throw new AppError("BAD_STATE", "Only a DRAFT credit note can be posted (was " + cn.status + ")", 422);
-  const lineRows = await repo.listLines(client, creditNoteId);
+  // The company's day, not UTC's (DN-06).
+  const date = entryDate || (await numbering.companyToday(client, cn.entity_id));
+  const { saved, lines: lineRows } = await linesOn(client, cn, date);
   if (lineRows.length === 0) throw new AppError("NO_LINES", "Credit note has no lines", 422);
   const econLines = econLinesFrom(lineRows, cn.dossier_id);
   const original = cn.reverses_invoice_id ? await repo.getInvoice(client, cn.reverses_invoice_id) : null;
-  // The company's day, not UTC's (DN-06).
-  const date = entryDate || (await numbering.companyToday(client, cn.entity_id));
 
   await client.query("BEGIN");
   try {
     // DN-05: a second post of the same draft waits here, then is refused.
     await lockForPost(client, "invoice", creditNoteId, ["DRAFT"], "This credit note has already been posted.");
+    // Kept on the line, so the paper prints the VAT the ledger takes back.
+    for (const [i, l] of lineRows.entries()) {
+      if (l.tax_code_id === saved[i].tax_code_id && l.vat_reason === saved[i].vat_reason) continue;
+      await repo.updateLine(client, l.invoice_line_id, { tax_code_id: l.tax_code_id, vat_reason: l.vat_reason });
+    }
     await assertPostable(client, cn, [], "credit note");
     const clientAccount = await partyAccounting.settlingAccount(client, { kind: "client", partyId: cn.client_id, entryId: original ? original.entry_id : null });
     const determined = await determination.resolve(client, { context: "sale", counterpartAccount: clientAccount, entryDate: date, lines: econLines });

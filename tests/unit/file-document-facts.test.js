@@ -15,7 +15,7 @@ const mockContainerised = jest.fn();
 jest.mock("../../src/modules/operations/delivery_note/delivery_note.repo", () => ({
   listLines: jest.fn(async () => [{ label: "Cartons", qty: "120", gross_weight_kg: "2400", marks: "120*PKG" }]),
   listContainers: jest.fn(async () => [
-    { container_no: "TCLU1234567", seal_no: "SL1", type_code: "FT40HC", type_extra: { marks_token: "40'HC" }, qty: null, gross_weight_kg: "0.000", redelivery_reason: null },
+    { container_no: "EXLU1234567", seal_no: "SL1", type_code: "FT40HC", type_extra: { marks_token: "40'HC" }, qty: null, gross_weight_kg: "0.000", redelivery_reason: null },
     { container_no: null, seal_no: null, type_code: "FT20", type_extra: { size: "20" }, qty: 2, gross_weight_kg: null, redelivery_reason: null },
   ]),
   progressForDossier: (...a) => mockProgress(...a),
@@ -32,8 +32,8 @@ const canonical = require("../../src/services/signatures/canonical");
 
 const facet = (value, ...labels) => ({ value, parts: labels.map((label, i) => ({ key: `k${i}`, label, value })) });
 const SEA = {
-  facets: { CONVEYANCE: facet("MSC ARUSHI / 128W", "Vessel", "Voyage No"), TRANSPORT_REF: facet("MEDU1", "Bill of Lading"), ORIGIN: facet("Antwerp"), DESTINATION: facet("Douala") },
-  facets_fr: { CONVEYANCE: facet("MSC ARUSHI / 128W", "Navire", "Voyage"), TRANSPORT_REF: facet("MEDU1", "Connaissement (BL)") },
+  facets: { CONVEYANCE: facet("Exemple Star / 128W", "Vessel", "Voyage No"), TRANSPORT_REF: facet("EXLBL1", "Bill of Lading"), ORIGIN: facet("Antwerp"), DESTINATION: facet("Douala") },
+  facets_fr: { CONVEYANCE: facet("Exemple Star / 128W", "Navire", "Voyage"), TRANSPORT_REF: facet("EXLBL1", "Connaissement (BL)") },
 };
 
 beforeEach(() => {
@@ -58,7 +58,7 @@ describe("the facts of the file, with their own names", () => {
 
   test("an issued paper prints what it froze; the file is not read", async () => {
     const f = await facts.forDocument({}, { snapshot: SEA, dossierId: "d1" });
-    expect(f.value("CONVEYANCE")).toBe("MSC ARUSHI / 128W");
+    expect(f.value("CONVEYANCE")).toBe("Exemple Star / 128W");
     expect(shipment.forDossier).not.toHaveBeenCalled();
   });
 
@@ -80,7 +80,7 @@ describe("the transit order", () => {
   const row = (over = {}) => ({
     transit_order_id: "t1", dossier_id: "d1", ot_number: "OT-2026-0001", status: "ISSUED", created_at: "2026-07-20", issued_at: "2026-07-27",
     customs_regime: "IM4", declared_currency: "EUR", declared_fx_to_xaf: "655.957", declared_value: "47250", submitted_docs: ["INVOICE"],
-    shipment_details_snapshot: SEA, client_name: "CIMENCAM SA", client_address: "Bonabéri", client_city: "Douala", client_niu: "P0123", dossier_ref: "SFI-1", ...over,
+    shipment_details_snapshot: SEA, client_name: "Exemple Trading SARL", client_address: "Bonabéri", client_city: "Douala", client_niu: "P0123", dossier_ref: "SFI-1", ...over,
   });
   const lines = [
     { label: "Cement", packages: "960", weight: "48 000 KG", value_amount: "28500", hs_code: "2523.29", marks: null },
@@ -91,8 +91,8 @@ describe("the transit order", () => {
   test("prints the file's own words, the totals and every choice", async () => {
     const { data } = await orders.data(client(row()), "t1");
     expect(data).toMatchObject({
-      number: "OT-2026-0001", date: "2026-07-27", conveyance: "MSC ARUSHI / 128W", conveyance_label: { en: "Vessel / Voyage No", fr: "Navire / Voyage" },
-      transport_ref: "MEDU1", packages_total: 960, declared_value: 47250, currency: "EUR",
+      number: "OT-2026-0001", date: "2026-07-27", conveyance: "Exemple Star / 128W", conveyance_label: { en: "Vessel / Voyage No", fr: "Navire / Voyage" },
+      transport_ref: "EXLBL1", packages_total: 960, declared_value: 47250, currency: "EUR",
       client_lines: ["Bonabéri, Douala", "NIU P0123"],
     });
     expect(data.gross_weight.replace(/\s/g, " ")).toBe("50 400 KG");
@@ -115,8 +115,8 @@ describe("the transit order", () => {
     const other = await orders.data(client(row({ client_address: "Moved to Bali", client_niu: "P9999" })), "t1");
     const hash = (d) => JSON.stringify(canonical.build("TRANSIT_ORDER", d));
     expect(hash(other.data)).toBe(hash(data));
-    expect(data.party).toEqual({ name: "CIMENCAM SA", lines: [] });
-    expect(data.vehicle).toBe("MSC ARUSHI / 128W");
+    expect(data.party).toEqual({ name: "Exemple Trading SARL", lines: [] });
+    expect(data.vehicle).toBe("Exemple Star / 128W");
   });
 
   test("no order, no document", async () => {
@@ -127,7 +127,7 @@ describe("the transit order", () => {
 describe("the delivery note", () => {
   const row = (over = {}) => ({
     delivery_note_id: "n1", dossier_id: "d1", doc_number: "BL-2026-0001", status: "ISSUED", created_at: "2026-07-20", issued_at: "2026-07-27", delivery_date: "2026-07-28",
-    consignee: "Site de Bonabéri", client_name: "CIMENCAM SA", address: "Zone industrielle", city_zone: "Douala", contact_person: "Mme Ngo", phone: "+237 6",
+    consignee: "Site de Bonabéri", client_name: "Exemple Trading SARL", address: "Zone industrielle", city_zone: "Douala", contact_person: "Mme Ngo", phone: "+237 6",
     reservations: "One carton wet", shipment_details_snapshot: SEA, dossier_ref: "SFI-1", ...over,
   });
   const client = (r) => ({ query: async () => ({ rows: r ? [r] : [] }) });
@@ -137,11 +137,11 @@ describe("the delivery note", () => {
     expect(data).toMatchObject({
       number: "BL-2026-0001", issued_date: "2026-07-27", containerised: true,
       party: { name: "Site de Bonabéri", lines: ["Zone industrielle", "Douala", "Mme Ngo", "+237 6"] },
-      client_name: "CIMENCAM SA", transport_ref: "MEDU1", transport_ref_label: { en: "Bill of Lading", fr: "Connaissement (BL)" },
+      client_name: "Exemple Trading SARL", transport_ref: "EXLBL1", transport_ref_label: { en: "Bill of Lading", fr: "Connaissement (BL)" },
       lines: [{ label: "Cartons", qty: 120, gross_weight_kg: 2400, marks: "120*PKG" }],
       // The type as Marks & Numbers says it, and no weight nobody took.
       containers: [
-        { container_no: "TCLU1234567", container_type: "40'HC", qty: 1, gross_weight_kg: null },
+        { container_no: "EXLU1234567", container_type: "40'HC", qty: 1, gross_weight_kg: null },
         { container_no: null, container_type: "20'DC", qty: 2, gross_weight_kg: null },
       ],
     });

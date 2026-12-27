@@ -46,10 +46,14 @@ export function Figure({ label, value, less, strong }: { label: string; value: n
   );
 }
 
-export function PostingFigures({ totals, children }: { totals: NonNullable<InvoiceTotals["totals"]>; children?: React.ReactNode }) {
+export function PostingFigures({ title = tr("Before posting"), totals, children }: {
+  title?: string;
+  totals: NonNullable<InvoiceTotals["totals"]>;
+  children?: React.ReactNode;
+}) {
   return (
     <div className="rounded-lg border border-border bg-card/40 p-3 text-sm">
-      <div className="micro mb-2 uppercase tracking-wide">{tr("Before posting")}</div>
+      <div className="micro mb-2 uppercase tracking-wide">{title}</div>
       <div className="grid grid-cols-2 gap-y-1">
         <Figure label={tr("Services (HT)")} value={totals.subtotal_ht} />
         <Figure label={tr("Disbursements")} value={totals.disbursement_total} />

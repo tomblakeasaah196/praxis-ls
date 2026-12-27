@@ -14,9 +14,10 @@
  */
 
 const mockEmit = jest.fn();
+const mockAudit = jest.fn();
 jest.mock("../../src/shared/events/emit", () => ({
   emitEvent: (...a) => mockEmit(...a),
-  audit: jest.fn(),
+  audit: (...a) => mockAudit(...a),
   resolveActorId: jest.fn(async (_c, id) => id || null),
 }));
 
@@ -63,7 +64,7 @@ beforeEach(() => {
   db("lockFile", () => file);
   db("startFile", () => null);
   db("logRebaseline", () => ({}));
-  db("listByDossier", () => rows.map((r) => ({ ...r })));
+  db("listByDossier", () => rows.map((r) => ({ ...r })).sort((a, b) => a.stage_seq - b.stage_seq));
   db("getInstance", (id) => ({ ...byCode(id) }));
   db("updateInstance", (id, fields) => Object.assign(byCode(id), fields));
   db("insertInstance", (data) => {
@@ -148,7 +149,8 @@ describe.each(SERVICES)("%s", (svc) => {
     await openFile(svc, "2027-01-05T09:00:00Z");
     const { said, moved } = await live(-1);
     expect(said.filter((h) => !["OK", "DUE"].includes(h))).toEqual([]);
-    expect(moved).toEqual([]);
+    // The empty container alone follows the day the goods really arrived.
+    expect(moved.filter((m) => !m.startsWith("EMPTY_RE"))).toEqual([]);
   });
 
   it("opens On Plan, with its first steps Due Soon and nothing at risk", async () => {
@@ -317,7 +319,6 @@ describe("an agreement of a year", () => {
 describe("a milestone added by hand", () => {
   const addAfter = async (code, more = {}, svc = "WAREHOUSING", given = {}) => {
     await openFile(svc, "2027-01-05T09:00:00Z", given);
-    jest.spyOn(repo, "seqBetween").mockImplementation(async (_c, _d, after) => after + 0.5);
     await service.addStage(client, { ...D, afterSeq: byCode(code).stage_seq, code: "EXTRA", label: "Extra", ...more });
     return byCode("EXTRA");
   };
@@ -360,9 +361,199 @@ describe("a milestone added by hand", () => {
   it("is refused a share that leaves the others nothing, and changes nothing", async () => {
     await openFile("INLAND_TRANSPORTATION", "2027-01-05T09:00:00Z");
     const before = rows.map((r) => r.weight);
-    jest.spyOn(repo, "seqBetween").mockResolvedValue(1.5);
     await expect(service.addStage(client, { ...D, afterSeq: 1, code: "EXTRA", label: "Extra", weight: 100 })).rejects.toMatchObject({ code: "SHARE_TOO_LARGE" });
     expect(rows.map((r) => r.weight)).toEqual(before);
+  });
+});
+
+describe("one file's own stages", () => {
+  const PROMISE = { promised_delivery_date: "2027-02-15" };
+  const order = () => [...rows].sort((a, b) => a.stage_seq - b.stage_seq).map((r) => r.code);
+  const total = (part = "MAIN") => rows.filter((r) => r.chain_segment === part).reduce((sum, r) => sum + r.weight, 0);
+  const id = (code) => ({ instanceId: code });
+  let off;
+
+  beforeEach(async () => {
+    off = [];
+    jest.spyOn(repo, "takeStageOff").mockImplementation(async (_c, code, { reason, by, byName }) => {
+      const stage = byCode(code);
+      rows = rows.filter((r) => r !== stage);
+      off.push({ milestone_instance_id: code, dossier_id: "d-1", code, label: stage.label, label_en: stage.label_en, stage, reason, taken_off_by: by, taken_off_by_name: byName });
+      return off.at(-1);
+    });
+    jest.spyOn(repo, "getTakenOff").mockImplementation(async (_c, code) => off.find((o) => o.code === code) || null);
+    jest.spyOn(repo, "putStageBack").mockImplementation(async (_c, o, changes) => {
+      off = off.filter((x) => x !== o);
+      rows.push({ ...o.stage, ...changes });
+      return rows.at(-1);
+    });
+    await openFile("SEA_FREIGHT_IMPORT", "2027-01-05T09:00:00Z", PROMISE);
+  });
+
+  /** Whatever was done: 100 in all, the promise kept, dates in the order of the list, nothing late. */
+  afterEach(() => {
+    const list = order().map(byCode);
+    expect(total()).toBe(100);
+    expect(list.every((r) => r.weight >= 1)).toBe(true);
+    expect(lock().planned_due).toBe("2027-02-15");
+    expect(list.map((r) => r.planned_due)).toEqual(list.map((r) => r.planned_due).sort());
+    expect(rows.filter((r) => LATE.includes(r.health))).toEqual([]);
+  });
+
+  it("a stage taken off gives its time to the others, and the reason is kept", async () => {
+    const [had, first] = [byCode("INSPECTION").weight, dates()];
+    const out = await service.takeStageOff(client, { ...id("INSPECTION"), reason: "  Customs did not ask for it ", actor: { user_id: "u-1", display_name: "A. Colleague" } });
+    expect(out).toMatchObject({ code: "INSPECTION", reason: "Customs did not ask for it" });
+    expect(off[0]).toMatchObject({ taken_off_by: "u-1", taken_off_by_name: "A. Colleague" });
+    expect(order()).not.toContain("INSPECTION");
+    // Put back, it is where it was, with its share and its day.
+    await service.putStageBack(client, id("INSPECTION"));
+    expect(byCode("INSPECTION").weight).toBe(had);
+    expect(off).toEqual([]);
+    expect(order()).toEqual(template("SEA_FREIGHT_IMPORT").map((s) => s.code));
+    const moved = Object.entries(dates()).filter(([code, day]) => Math.abs(Date.parse(day) - Date.parse(first[code])) > 2 * DAY);
+    expect(moved).toEqual([]);
+  });
+
+  it("all that can go may go, one at a time, and come back in any order", async () => {
+    const taken = order().filter((code) => code !== lock().code);
+    for (const code of taken) {
+      await service.takeStageOff(client, { ...id(code), reason: "Not on this file" });
+      expect(total()).toBe(100);
+    }
+    expect(order()).toEqual([lock().code]);
+    for (const code of [...taken].reverse()) await service.putStageBack(client, id(code));
+    expect(order()).toEqual(template("SEA_FREIGHT_IMPORT").map((s) => s.code));
+  });
+
+  it("keeps what is done, and the stage that carries the promise", async () => {
+    await done(byCode("PRE_ALERT"), new Date("2027-01-05T14:00:00Z"));
+    const before = order();
+    const refuse = (code, reason) => service.takeStageOff(client, { ...id(code), reason });
+    await expect(refuse("PRE_ALERT", "Not needed")).rejects.toMatchObject({ code: "STAGE_DONE" });
+    await expect(refuse(lock().code, "Not needed")).rejects.toMatchObject({ code: "STAGE_HOLDS_PROMISE" });
+    await expect(refuse("INSPECTION", "  ")).rejects.toMatchObject({ code: "REASON_REQUIRED" });
+    await expect(service.putStageBack(client, id("INSPECTION"))).rejects.toMatchObject({ code: "NOT_FOUND" });
+    file.status = "COMPLETED";
+    await expect(refuse("INSPECTION", "Not needed")).rejects.toMatchObject({ code: "LOCKED" });
+    expect(order()).toEqual(before);
+  });
+
+  it("moves up, down and first, and the dates follow the new order", async () => {
+    await service.moveStage(client, { ...id("DUTIES_PAID"), afterId: "DOCS_VERIFIED" });
+    expect(order().slice(0, 3)).toEqual(["PRE_ALERT", "DOCS_VERIFIED", "DUTIES_PAID"]);
+    await service.moveStage(client, { ...id("DUTIES_PAID"), afterId: null });
+    expect(order()[0]).toBe("DUTIES_PAID");
+    // After the delivery as well, if that is how the file goes.
+    await service.moveStage(client, { ...id("DUTIES_PAID"), afterId: lock().code });
+    expect(order().indexOf("DUTIES_PAID")).toBe(order().indexOf(lock().code) + 1);
+    await expect(service.moveStage(client, { ...id("DUTIES_PAID"), afterId: "ELSEWHERE" })).rejects.toMatchObject({ code: "NOT_ON_FILE" });
+  });
+
+  it("never runs out of room between two stages", async () => {
+    // Half of half of half: the fourteenth move used to round onto its neighbour.
+    for (let i = 0; i < 40; i += 1) {
+      const [, second, third] = order();
+      await service.moveStage(client, { ...id(third), afterId: order()[0] });
+      expect(order().slice(1, 3)).toEqual([third, second]);
+      const seqs = rows.map((r) => Math.round(r.stage_seq * 10000));
+      expect(new Set(seqs).size).toBe(rows.length);
+    }
+  });
+
+  it("a share changed on one file is given up by the others in proportion", async () => {
+    const before = Object.fromEntries(rows.map((r) => [r.code, r.weight]));
+    await service.editStage(client, { ...id("VESSEL_ARRIVED"), changes: { weight: 50, label: "Navire au port" } });
+    expect(byCode("VESSEL_ARRIVED")).toMatchObject({ weight: 50, label: "Navire au port" });
+    expect(byCode("DELIVERY").weight).toBeLessThan(before.DELIVERY);
+    await expect(service.editStage(client, { ...id("VESSEL_ARRIVED"), changes: { weight: 100 } })).rejects.toMatchObject({ code: "SHARE_TOO_LARGE" });
+  });
+
+  it("a new name moves no date", async () => {
+    const before = dates();
+    jest.setSystemTime(new Date("2027-01-05T16:00:00Z"));
+    await service.editStage(client, { ...id("INSPECTION"), changes: { label: "Visite", weight: byCode("INSPECTION").weight } });
+    expect(dates()).toEqual(before);
+  });
+});
+
+describe("the days agreed with the shipping line", () => {
+  const BACK = { instanceId: "EMPTY_RETURN" };
+  /** The file as the database gives it, with the one number the days are kept in. */
+  const arrive = (facts) => {
+    const file = { free_days: null, ...facts };
+    jest.spyOn(repo, "returnFacts").mockImplementation(async () => ({ ...file }));
+    jest.spyOn(repo, "setFreeDays").mockImplementation(async (_c, _file, days) => { file.free_days = days; });
+  };
+  const abroad = { left_on: null, delivery_country: "AA", home_country: "BB" };
+
+  it("inside the country it follows the delivery; abroad it waits for the days", async () => {
+    await openFile("SEA_FREIGHT_IMPORT", "2027-01-04T09:00:00Z", { promised_delivery_date: "2027-02-15" });
+    expect(byCode("EMPTY_RETURN").planned_due).toBe("2027-02-16");
+    arrive(abroad);
+    await service.recalculate(client, D);
+    expect([byCode("EMPTY_RETURN").planned_due, byCode("FILE_CLOSED").planned_due]).toEqual([null, null]);
+    expect(rows.filter((r) => LATE.includes(r.health))).toEqual([]);
+  });
+
+  it("typed on the file, they count from the port and are kept in the history", async () => {
+    await openFile("SEA_FREIGHT_IMPORT", "2027-01-04T09:00:00Z", { promised_delivery_date: "2027-02-15" });
+    arrive({ ...abroad, left_on: "2027-02-10" });
+    const row = await service.saveFreeDays(client, { ...BACK, days: 10, actor: { user_id: "u-1" } });
+    expect(row.planned_due).toBe("2027-02-20");
+    expect(repo.setFreeDays).toHaveBeenCalledWith(client, "d-1", 10);
+    expect(mockAudit.mock.calls.at(-1)[1]).toMatchObject({ action: "milestone.free_days_saved", before: { free_days: null }, after: { free_days: 10 } });
+    // The person knows better than the container list.
+    expect((await service.saveFreeDays(client, { ...BACK, days: 10, leftOn: "2027-02-12" })).planned_due).toBe("2027-02-22");
+    const shown = (await service.chain(client, "d-1")).find((s) => s.code === "EMPTY_RETURN");
+    expect(shown.way_back).toEqual({ days: 10, left_on: "2027-02-12", abroad: true, last_free_day: "2027-02-22" });
+    // Taken away, there is no deadline again.
+    expect((await service.saveFreeDays(client, { ...BACK, days: null, leftOn: null })).planned_due).toBeNull();
+  });
+
+  it("no other stage takes them", async () => {
+    await openFile("SEA_FREIGHT_IMPORT", "2027-01-04T09:00:00Z");
+    await expect(service.saveFreeDays(client, { instanceId: "DUTIES_PAID", days: 5 })).rejects.toMatchObject({ code: "NOT_A_CONTAINER_RETURN" });
+  });
+});
+
+describe("the note of a stage", () => {
+  const said = () => mockAudit.mock.calls.map(([, a]) => a).filter((a) => a.action === "milestone.note_saved").at(-1);
+
+  beforeEach(() => openFile("SEA_FREIGHT_IMPORT", "2027-01-04T09:00:00Z"));
+
+  it("is the team's, until somebody shows it to the client, and again once they take it back", async () => {
+    const seen = rows.find((r) => r.is_client_visible);
+    const id = seen.milestone_instance_id;
+    await service.saveNote(client, { instanceId: id, note: "  Terminal closed.  ", actor: { user_id: "u-1" } });
+    expect([seen.team_note, seen.public_progress_note]).toEqual(["Terminal closed.", null]);
+    await service.saveNote(client, { instanceId: id, note: "Terminal closed.", showToClient: true });
+    expect([seen.team_note, seen.public_progress_note]).toEqual([null, "Terminal closed."]);
+    expect(said()).toMatchObject({ before: { shown_to_client: false }, after: { note: "Terminal closed.", shown_to_client: true } });
+    await service.saveNote(client, { instanceId: id, note: "Terminal closed." });
+    expect([seen.team_note, seen.public_progress_note]).toEqual(["Terminal closed.", null]);
+    await service.saveNote(client, { instanceId: id, note: " " });
+    expect([seen.team_note, seen.public_progress_note]).toEqual([null, null]);
+  });
+
+  it("is not shown on a stage the client does not see", async () => {
+    const hidden = Object.assign(rows[0], { is_client_visible: false });
+    await expect(service.saveNote(client, { instanceId: hidden.milestone_instance_id, note: "Call again", showToClient: true }))
+      .rejects.toMatchObject({ code: "STAGE_NOT_SHOWN" });
+    expect(hidden.public_progress_note || null).toBeNull();
+  });
+});
+
+describe("the parts of a file that is two pieces of work", () => {
+  it("a stage stays in its part, where its share counts", async () => {
+    await openFile("WAREHOUSING", "2027-01-05T09:00:00Z");
+    const part = (name) => rows.filter((r) => r.chain_segment === name).map((r) => r.code);
+    const [inbound, steady] = [part("INBOUND"), part("STEADY")];
+    await expect(service.moveStage(client, { instanceId: inbound[0], afterId: part("OUTBOUND")[0] })).rejects.toMatchObject({ code: "OTHER_PART" });
+    await service.moveStage(client, { instanceId: inbound[0], afterId: inbound.at(-1) });
+    expect(byCode(inbound[0]).chain_segment).toBe("INBOUND");
+    // Work that repeats has no share to change.
+    await expect(service.editStage(client, { instanceId: steady[0], changes: { weight: 10 } })).rejects.toMatchObject({ code: "NO_SHARE" });
   });
 });
 
@@ -415,15 +606,15 @@ describe("a promise that was missed", () => {
   });
 });
 
-describe("a file whose empty return was left behind by an older version", () => {
-  it("is put right when a person asks for the dates again, not by the scanner", async () => {
+describe("a file whose last dates were left behind by an older version", () => {
+  it("its empty return is put right by the next scan, the others when a person asks", async () => {
     // The delivery had been moved from the 15th to the 5th, and what comes after it had not.
     await openFile("SEA_FREIGHT_IMPORT", "2026-12-21T09:00:00Z", { promised_delivery_date: "2027-01-05" });
-    Object.assign(byCode("EMPTY_RETURN"), { planned_due: "2027-01-19", due_date: "2027-01-19" });
+    for (const code of ["EMPTY_RETURN", "FILE_CLOSED"]) Object.assign(byCode(code), { planned_due: "2027-01-19", due_date: "2027-01-19" });
     await service.recalculate(client, D);
-    expect(byCode("EMPTY_RETURN").planned_due).toBe("2027-01-19");
+    expect([byCode("EMPTY_RETURN").planned_due, byCode("FILE_CLOSED").planned_due]).toEqual(["2027-01-06", "2027-01-19"]);
     await service.recalculate(client, { ...D, trigger: "MANUAL", replan: "SHARES" });
-    expect(byCode("EMPTY_RETURN").planned_due > "2027-01-05" && byCode("EMPTY_RETURN").planned_due < "2027-01-12").toBe(true);
+    expect(byCode("FILE_CLOSED").planned_due > "2027-01-05" && byCode("FILE_CLOSED").planned_due < "2027-01-12").toBe(true);
     expect(lock().planned_due).toBe("2027-01-05");
   });
 });

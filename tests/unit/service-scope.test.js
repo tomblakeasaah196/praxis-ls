@@ -226,16 +226,14 @@ describe("the shared quote-request rules", () => {
     expect(tbd.data.incoterm).toBe("TBD");
   });
 
-  test("the portal requires at least one document and a service type", () => {
+  test("the portal takes the website's form: a service it must have, a document it may (POR-01)", () => {
     const docs = [{ doc_id: "6b0a1f2e-1c1d-4b8e-9d55-0a0b0c0d0e0f", document_kind: "COMMERCIAL_INVOICE" }];
-    const base = {
-      service_type_id: "6b0a1f2e-1c1d-4b8e-9d55-0a0b0c0d0e0f",
-      cargo_description: "Two pallets of spare parts",
-      incoterm: "TBD",
-    };
-    expect(quoteRequest.portalCreate.safeParse({ ...base, documents: [] }).success).toBe(false);
+    const base = { website_service_id: "6b0a1f2e-1c1d-4b8e-9d55-0a0b0c0d0e0f", cargo_description: "Two pallets of spare parts" };
+    expect(quoteRequest.portalCreate.safeParse(base).success).toBe(true);
     expect(quoteRequest.portalCreate.safeParse({ ...base, documents: docs }).success).toBe(true);
-    expect(quoteRequest.portalCreate.safeParse({ ...base, service_type_id: undefined, documents: docs }).success).toBe(false);
+    expect(quoteRequest.portalCreate.safeParse({ ...base, website_service_id: undefined, documents: docs }).success).toBe(false);
+    // A company with no active service yet takes the service in words.
+    expect(quoteRequest.portalCreate.safeParse({ service_category: "Moving house" }).success).toBe(true);
   });
 
   test("the intake channels include the portal and email", () => {

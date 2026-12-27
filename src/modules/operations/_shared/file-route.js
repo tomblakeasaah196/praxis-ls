@@ -18,4 +18,14 @@ const routeFrom = (alias) => end(alias, "pol", "place_receipt");
 /** Where it ends. */
 const routeTo = (alias) => end(alias, "pod", "place_delivery");
 
-module.exports = { routeFrom, routeTo };
+const has = (v) => v !== null && v !== undefined && String(v).trim() !== "";
+
+/** A route as a paper says it: "Shanghai to Douala", "Shanghai vers Douala". A screen and an email draw an arrow. */
+const routeInWords = (from, to, language) => [from, to].filter(has).join(language === "fr" ? " vers " : " to ");
+
+/** What a paper is about: the title somebody typed, else the service and its route. */
+const subjectInWords = ({ title, service, from, to }, language) => (has(title)
+  ? String(title).trim()
+  : [service, routeInWords(from, to, language)].filter(has).join(", "));
+
+module.exports = { routeFrom, routeTo, routeInWords, subjectInWords };

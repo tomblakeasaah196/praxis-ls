@@ -70,6 +70,7 @@ const shipmentRules = require("../shipment_details/shipment_details.rules");
 const files = require("../operations_file/operations_file.service");
 const { assertOpenFile } = require("../operations_file/operations_file.rules");
 const currency = require("../../master/currency/currency.service");
+const { timezoneOf, zonedWallClockToUtc } = require("../../dashboard/workspace/workspace.time");
 const { filePaper } = require("@praxis/shared");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { atomically } = require("../../../shared/db/tx");
@@ -79,6 +80,20 @@ const { logger } = require("../../../config/logger");
 const ref = (id) => "transit_order:" + id;
 const today = () => new Date().toISOString().slice(0, 10);
 
+/** A file has one transit order: refused, with the one it has, when another is put on it. */
+async function assertOnlyOrder(client, { dossierId, fileRef = null, except = null }) {
+  await repo.holdDossier(client, dossierId);
+  const existing = await repo.liveForDossier(client, dossierId, { except });
+  if (!existing) return;
+  const file = fileRef || (await repo.dossierBrief(client, dossierId))?.ref || "";
+  throw new AppError(
+    "DUPLICATE_ORDER",
+    `File ${file} already has its transit order (${existing.ot_number || "a draft"}). A file has one: open that one.`,
+    409,
+    { existing },
+  );
+}
+
 /** The order, held for the change about to be made to it. */
 async function held(client, id) {
   const row = await repo.lockTO(client, id);
@@ -86,8 +101,9 @@ async function held(client, id) {
   return row;
 }
 
-/** Our signature on it: the last approver's (26/12/2026). */
-const signature = paperSignature({ docType: "TRANSIT_ORDER", prefix: "transit_order" });
+/** Our signature on it: the last approver's (26/12/2026). The order dispatches
+ *  nothing: it is the client's instruction, which we accept. */
+const signature = paperSignature({ docType: "TRANSIT_ORDER", prefix: "transit_order", reason: "REVIEWED_ACCEPTED" });
 
 /** Send for Approval, Withdraw, and what the chain's answer does (15754). */
 const approval = paperApproval({
@@ -98,13 +114,20 @@ const approval = paperApproval({
   lock: (client, id) => repo.lockTO(client, id),
   update: (client, id, fields) => repo.update(client, id, fields),
   read: (client, id) => get(client, id),
-  ready: (_client, row) => rules.assertCanIssue(row),
+  ready: async (client, row) => rules.assertCanIssue(row, await repo.listLines(client, row.transit_order_id)),
   // What the chain's thresholds read. A currency with no rate on file has no
   // amount in XAF, and then every step of the chain applies.
   amount: (row) => rules.computeValues(row).declared_value_xaf,
   // Approving it gives it its number and our signature: nobody clicks for either.
   issue: (client, args) => issue(client, args),
   signature,
+  // Opened again, it shows the file as it is now, not as it was when it was issued.
+  unlocking: {
+    eventKey: events.UNLOCKED,
+    fields: { issued_at: null, issued_by: null, shipment_details_snapshot: null },
+    signed: rules.LOCKED.signed,
+    open: rules.LOCKED.open,
+  },
 });
 
 /* ── declared-value FX ────────────────────────────────────────────────────── */
@@ -223,6 +246,8 @@ async function get(client, id, { lang = "en" } = {}) {
     client_signature: signed.theirs,
     // It cannot leave before we have signed it (paper-send).
     awaits_our_signature: to.status === "ISSUED" && !signed.ours && (await signature.used(client)),
+    // It is with the client, whichever button asked them (TRO-05: one email, not two).
+    out_for_signature: to.status === "ISSUED" && !to.client_refusal ? await signature.asked(client, id) : null,
     lines,
     totals: rules.computeValues(to, lines),
     shipment_details: details,
@@ -230,7 +255,11 @@ async function get(client, id, { lang = "en" } = {}) {
     // What the UI may offer, decided by the same table the service enforces —
     // so a button can never exist for a transition the API would refuse.
     allowed_transitions: filePaper.transitionsOf(to, rules.NEXT[to.status]),
-    issue_blockers: to.status === "DRAFT" ? rules.issueBlockers(to) : [],
+    issue_blockers: to.status === "DRAFT" ? rules.issueBlockers(to, lines) : [],
+    // Whether anybody is asked when it is sent for approval, so the question
+    // before it says what will happen.
+    approval_chain: to.status === "DRAFT" && !["PENDING", "APPROVED"].includes(to.approval_state)
+      ? await approval.asksSomebody(client, to) : null,
   };
 }
 
@@ -243,7 +272,7 @@ async function get(client, id, { lang = "en" } = {}) {
  * disagree with the file it was raised from — and the document that disagrees is
  * the one lodged with customs.
  *
- * Returns `{ body, inferred, from }`: `body` is shaped exactly like the create
+ * Returns `{ body, inferred, from, existing }`: `body` is shaped exactly like the create
  * payload so the form can spread it, `from` names what was copied, and
  * `inferred` names the one value that was DERIVED rather than read (the
  * direction, from the regime or the service) so the UI can mark it.
@@ -252,8 +281,12 @@ async function get(client, id, { lang = "en" } = {}) {
 const prefill = async (client, { dossier_id }) => {
   const d = await repo.dossierForPrefill(client, dossier_id);
   if (!d) throw new AppError("NOT_FOUND", "Operations file not found", 404);
-  // The entity's money defaults ride on the same row from the join.
-  return prefillShared.transitOrderFrom(d, { default_currency: d.default_currency }, rules.CUSTOMS_REGIMES);
+  return {
+    // The entity's money defaults ride on the same row from the join.
+    ...prefillShared.transitOrderFrom(d, { default_currency: d.default_currency }, rules.CUSTOMS_REGIMES),
+    // A file has one order, so the form says it before anything is typed.
+    existing: await repo.liveForDossier(client, dossier_id),
+  };
 };
 
 const listPaged = (client, q) => repo.listPaged(client, q);
@@ -319,17 +352,14 @@ async function replaceLines(client, transitOrderId, lines) {
  * order printed on the wrong letterhead is a real error, and the file already
  * knows the answer.
  *
- * DUPLICATE GUARD. A dossier with a live order already is the overwhelmingly
- * common way a second one gets raised by mistake (two ops on the same file). It
- * is not forbidden — consolidations legitimately need several — but it is
- * reported unless the caller says `allow_duplicate`, because an accidental
- * second order means a second number quoted to customs.
+ * ONE ORDER PER FILE (owner decision, 26/12/2026): the client authorises the
+ * declaration of a file once. A cancelled order no longer counts.
  */
 async function create(client, {
   entityId = null, dossierId = null, customsRegime = null, customsRegimeOther = null,
   serviceDirection = null, declaredValue = null, declaredCurrency = "XAF",
   insuranceType = "CLIENT", surveyorParty = "CLIENT", departureDate = null, instructions = null,
-  submittedDocs = [], lines = [], allowDuplicate = false, actor = {},
+  submittedDocs = [], lines = [], actor = {},
 } = {}) {
   let entity = entityId;
   let brief = null;
@@ -340,17 +370,6 @@ async function create(client, {
     // still be signed, lodged or cancelled.
     assertOpenFile(brief.status);
     if (!entity) entity = brief.entity_id;
-    if (!allowDuplicate) {
-      const live = await repo.liveForDossier(client, dossierId);
-      if (live.length) {
-        throw new AppError(
-          "DUPLICATE_ORDER",
-          `File ${brief.ref} already has a transit order (${live.map((o) => o.ot_number || "draft").join(", ")}). Re-send that one, or pass allow_duplicate to raise a second.`,
-          409,
-          { existing: live },
-        );
-      }
-    }
     // The file's own regime is the default — retyping a value the file already
     // holds is how the two come to disagree.
     if (!customsRegime && !customsRegimeOther && brief.customs_regime
@@ -366,6 +385,7 @@ async function create(client, {
   const fx = await fxToXaf(client, declaredCurrencyCode);
 
   const id = await atomically(client, async () => {
+    if (dossierId) await assertOnlyOrder(client, { dossierId, fileRef: brief.ref });
     const to = await repo.insertTO(client, {
       entity_id: entity,
       dossier_id: dossierId,
@@ -395,18 +415,21 @@ async function create(client, {
   return get(client, id);
 }
 
-/** Patch a draft (or the three still-mutable fields of an issued order). */
-async function update(client, { id, patch = {}, lines = null, actor = {} }) {
+/**
+ * Change a draft. An approved order is locked: `unlockReason` opens it again in
+ * the same move, so it is opened by the correction and not by the wish to make
+ * one. Whoever closes the form without saving has changed nothing.
+ */
+async function update(client, { id, patch = {}, lines = null, unlockReason = null, actor = {} }) {
   await atomically(client, async () => {
+    if (unlockReason) {
+      rules.assertStillLocked(await held(client, id));
+      await approval.open(client, { id, reason: unlockReason, actor });
+    }
     const before = await held(client, id);
     approval.assertUnlocked(before);
-    rules.assertEditable(before, patch);
-    if (lines && !rules.EDITABLE.has(before.status)) {
-      throw new AppError("LOCKED", `Cargo lines cannot change on a ${before.status} transit order.`, 422);
-    }
+    rules.assertEditable(before);
 
-    // The file it ends up on, when the change moves it.
-    await approval.assertFileOpen(client, patch.dossier_id !== undefined ? patch.dossier_id : before.dossier_id);
     // `entity_id: null` is "From the file" on an edit: the same default create
     // applies to a blank, looked up again. Before this a blank was dropped, so
     // switching back to "From the file" kept whatever entity was picked earlier.
@@ -415,6 +438,13 @@ async function update(client, { id, patch = {}, lines = null, actor = {} }) {
       const dossierId = patch.dossier_id !== undefined ? patch.dossier_id : before.dossier_id;
       const brief = dossierId ? await repo.dossierBrief(client, dossierId) : null;
       patch = { ...patch, entity_id: brief ? brief.entity_id || null : null };
+    }
+    rules.assertSameFile(before, patch);
+
+    // The file it ends up on, when the change moves it.
+    await approval.assertFileOpen(client, patch.dossier_id !== undefined ? patch.dossier_id : before.dossier_id);
+    if (patch.dossier_id && patch.dossier_id !== before.dossier_id) {
+      await assertOnlyOrder(client, { dossierId: patch.dossier_id, except: id });
     }
 
     const fields = {};
@@ -435,8 +465,6 @@ async function update(client, { id, patch = {}, lines = null, actor = {} }) {
     if (patch.submitted_docs !== undefined) {
       fields.submitted_docs = JSON.stringify(rules.normaliseDocs(patch.submitted_docs));
     }
-    // Any change after approval sends it back for approval.
-    if (Object.keys(fields).length || lines) Object.assign(fields, approval.cleared(before));
 
     const after = Object.keys(fields).length ? await repo.update(client, id, fields) : before;
     if (lines) await replaceLines(client, id, lines);
@@ -473,7 +501,7 @@ async function issue(client, { id, date = null, actor = {} }) {
     const before = await held(client, id);
     rules.assertTransition(before.status, "ISSUED");
     await approval.assertFileOpen(client, before.dossier_id);
-    rules.assertCanIssue(before);
+    rules.assertCanIssue(before, await repo.listLines(client, id));
     approval.assertApproved(before);
     const number = before.ot_number || (await numbering.allocate(client, {
       moduleKey: events.MODULE, entityId: before.entity_id, date: date || null,
@@ -506,7 +534,24 @@ async function issue(client, { id, date = null, actor = {} }) {
   return get(client, id);
 }
 
-/** ISSUED → SIGNED. The scan is the point; a status without one proves nothing. */
+/**
+ * When the client signed on paper, from the day somebody read on it. Today is
+ * now; an earlier day is its noon, so that it reads as that day everywhere.
+ */
+async function signedOnPaperAt(client, day, issuedAt) {
+  const now = new Date();
+  if (!day) return now.toISOString();
+  const timeZone = await timezoneOf(client);
+  const dayOf = (at) => new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(at));
+  const thisDay = dayOf(now);
+  rules.assertSignedOn(day, { today: thisDay, issued: issuedAt ? dayOf(issuedAt) : null });
+  if (day === thisDay) return now.toISOString();
+  const [year, month, date] = day.split("-").map(Number);
+  return new Date(zonedWallClockToUtc({ year, month, day: date, hour: 12 }, timeZone)).toISOString();
+}
+
+/** ISSUED → SIGNED. The scan is the point; a status without one proves nothing.
+ *  `signedAt` is the day the client signed, `YYYY-MM-DD`; today when nobody says. */
 async function sign(client, { id, signatureVaultId = null, signedByName = null, signedAt = null, actor = {} }) {
   await atomically(client, async () => {
     const before = await held(client, id);
@@ -518,7 +563,7 @@ async function sign(client, { id, signatureVaultId = null, signedByName = null, 
       status: "SIGNED",
       signature_vault_id: signatureVaultId || before.signature_vault_id,
       signed_by_name: signedByName || before.signed_by_name,
-      signed_at: signedAt || new Date().toISOString(),
+      signed_at: await signedOnPaperAt(client, signedAt, before.issued_at),
     });
     await emitEvent(client, {
       eventTypeKey: events.SIGNED, moduleKey: events.MODULE, entityRef: ref(id),
@@ -559,6 +604,55 @@ async function signedOnline(client, { id, requestId, signedByName = null, signed
     });
     return after;
   });
+}
+
+/**
+ * The client declined to sign it online. The order is still the one they were
+ * sent, and its page shows their No and their reason (the repository reads
+ * both); this tells whoever sent it, so it is corrected today and not found
+ * next week. Told once, however often the event is handed over.
+ */
+async function clientRefused(client, { id, requestId, reason = null }) {
+  const order = await repo.getFull(client, id);
+  if (!order || order.status !== "ISSUED") return { skipped: "not waiting for the client" };
+  const told = { entityRef: ref(id), eventKey: events.REFUSED, requestId };
+  if (await repo.refusalTold(client, told)) return { skipped: "told already" };
+  await emitEvent(client, {
+    eventTypeKey: events.REFUSED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: null, priority: "HIGH",
+    payload: { signature_request_id: requestId, reason },
+  });
+  return tellAsked(client, {
+    order, requestId, eventTypeKey: events.REFUSED, priority: "HIGH",
+    title: `${order.client_name || "The client"} refused transit order ${order.ref}`,
+    body: reason ? `Reason: ${reason}` : null,
+    about: { client: order.client_name, reason },
+  });
+}
+
+/** The client signed it online: whoever asked them may record the declaration. */
+async function clientSigned(client, { id, requestId }) {
+  const order = await repo.getFull(client, id);
+  if (!order || order.status !== "SIGNED") return { skipped: "not signed" };
+  return tellAsked(client, {
+    order, requestId, eventTypeKey: events.SIGNED,
+    title: `${order.client_name || "The client"} signed transit order ${order.ref}`,
+    body: "It is signed by both sides. The declaration can be recorded.",
+    about: { client: order.client_name },
+  });
+}
+
+/** The client's answer, to whoever asked for it. Their open page reads itself again. */
+async function tellAsked(client, { order, requestId, ...said }) {
+  const { notify } = require("../../notification/notification.service");
+  const people = await repo.askedBy(client, { id: order.transit_order_id, requestId });
+  for (const userId of people) {
+    await notify(client, {
+      userId, ...said, entityRef: ref(order.transit_order_id), url: `/operations/transit-orders/${order.transit_order_id}`,
+      dedupeKey: `${said.eventTypeKey}:${requestId}:${userId}`,
+      ctx: { env: client && client[Symbol.for("praxis.conn.env")] === "sandbox" ? "sandbox" : "live" },
+    });
+  }
+  return { told: people.length };
 }
 
 /** SIGNED → LODGED, carrying the declaration reference the chain reports on. */
@@ -640,7 +734,8 @@ async function transition(client, { id, to, actor = {}, ...rest }) {
 }
 
 module.exports = {
-  create, update, updateDocs, issue, sign, signedOnline, lodge, cancel, transition, signature,
+  create, update, updateDocs, issue, sign, signedOnline, clientRefused, clientSigned, lodge, cancel, transition, signature,
+  unlock: approval.unlock,
   submitForApproval: approval.submit, withdrawApproval: approval.withdraw, withdrawApprovalsOnFile: approval.withdrawOnFile,
   get, list, listPaged, summary, docTypes, currencies: currenciesForOrder, prefill,
   /* Exported for the unit tests: the rate an order is stamped with. */

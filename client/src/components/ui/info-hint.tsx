@@ -66,6 +66,7 @@ export function InfoHint({
   iconSize = 14,
   textId,
   hiddenText = true,
+  panelClassName,
 }: {
   /** The explanation. One or two short sentences. Keep interactive content out:
    *  a hover-opened panel is awkward to click into, and a user who needs to act
@@ -97,6 +98,9 @@ export function InfoHint({
    * twice (and `getByText` would find two of it).
    */
   hiddenText?: boolean;
+  /** For an icon on something that floats above windows (a call): the panel's
+   *  own layer, which would otherwise open underneath it. */
+  panelClassName?: string;
 }) {
   const [open, setOpen] = React.useState(false);
   /* Opened by click or keyboard rather than by hover. A pointer leaving the
@@ -206,6 +210,7 @@ export function InfoHint({
             className={cn(
               "z-50 max-w-[18rem] animate-fade-in rounded-lg border bg-popover px-3 py-2",
               "text-sm leading-snug text-popover-foreground shadow-[var(--shadow-l)]",
+              panelClassName,
             )}
           >
             {children}

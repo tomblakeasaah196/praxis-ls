@@ -13,6 +13,10 @@
  * sandbox schema for a channel that only existed in live, got 403 every 8
  * seconds, and 1,091 refused requests piled up in two days.
  *
+ * The company's call settings (recording, noise filter, relay, call screen) are
+ * LIVE's too: the settings service reads and writes them there in both modes,
+ * because a value saved in TEST is one no call would ever read.
+ *
  * What still follows the chip, on purpose:
  *   - a record card inside a message (an invoice, a file, a client) is looked
  *     up in the reader's environment, because the record is business data.

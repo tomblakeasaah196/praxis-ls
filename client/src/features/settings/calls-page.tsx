@@ -24,8 +24,16 @@
  * for the caller, anything else posts a complete one by itself, PPL-12), so
  * every save writes the merged value: a PUT replaces
  * the whole value, and saving the audio days alone used to drop the other two.
- * "How calls are processed" names the outside companies that receive call
- * data, read from the server's configured vendors rather than written here.
+ * "How calls are processed" says whether call data leaves Praxis. The outside
+ * companies are named to a settings administrator only, by the server and from
+ * its configured vendors (owner, 26/12/2026): everyone else is told that there
+ * are some and who can say which.
+ *
+ * THE CALL SCREEN (call-screen-panel.tsx) is the company's choice of design.
+ *
+ * LIVE AND TEST SHOW THE SAME COMPANY SETTINGS (owner, 26/12/2026). A call is
+ * real in both modes and reads LIVE, so the server reads and saves these on
+ * LIVE whichever mode is on screen. Saving in TEST used to change nothing.
  *
  * The person's own call preferences (do not disturb, quiet hours, hide my
  * last seen) and a settings admin's audited erasure of one person's call
@@ -44,6 +52,7 @@ import * as React from "react";
 import { pageShell } from "@/lib/layout";
 import { tr, tv } from "@/lib/i18n";
 import { putSetting } from "@/lib/mail-api";
+import { tokenStore } from "@/lib/token-store";
 import { errMsg } from "@/lib/use-resource";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
@@ -74,6 +83,8 @@ import {
   type CallProcessor,
 } from "@/lib/smartcomm-api";
 import { DeviceRingCard } from "./device-ring-card";
+import { CallScreenPanel } from "./call-screen-panel";
+import { noteCallScreen } from "@/features/comms/call/call-capabilities";
 import { TestCalls } from "@/features/comms/call/test-calls";
 
 type TenantCallSettings = {
@@ -158,6 +169,19 @@ function ProcessorList({ title, rows }: { title: string; rows: CallProcessor[] }
       </ul>
     </div>
   );
+}
+
+/** Whether call data leaves Praxis. The list under it is an administrator's. */
+function processingLine(p: CallProcessing): string {
+  if (p.named && p.outside_services) {
+    return p.recording_enabled
+      ? tr("Recording is on. These outside companies receive call data:")
+      : tr("Recording is off, so no call audio leaves Praxis. If it is turned on, these outside companies receive call data:");
+  }
+  if (!p.recording_enabled) return tr("Recording is off, so no call audio leaves Praxis.");
+  return p.outside_services
+    ? tr("Recording is on. Calls are transcribed and summarised by outside services your company uses. A settings administrator can tell you which.")
+    : tr("Recording is on.");
 }
 
 const userText = (u: Row) => String(u.full_name ?? u.name ?? u.email ?? u.user_id ?? "");
@@ -376,6 +400,17 @@ export function CallsPage() {
         </div>
       ) : null}
 
+      {/* The banner above this page says changes in TEST do not reach live work.
+          Here they do (the settings service keeps these on LIVE), so whoever can
+          change them is told before they do. */}
+      {caps?.settings_admin && tokenStore.getEnv() === "sandbox" && (
+        <div className="mb-3">
+          <Callout tone="info" title={tr("Same in Test and Live.")}>
+            {tr("Calls are real in both modes, so the company settings here apply to real calls.")}
+          </Callout>
+        </div>
+      )}
+
       <DeviceRingCard />
 
       {/* The end-to-end call test, for whoever holds the Test right on Smart
@@ -387,6 +422,15 @@ export function CallsPage() {
           <TestCalls />
         </div>
       )}
+
+      <CallScreenPanel
+        design={caps?.call_screen ?? null}
+        locked={busy || !caps?.settings_admin}
+        onSaved={(design) => {
+          setCaps((c) => (c ? { ...c, call_screen: design } : c));
+          noteCallScreen(design);
+        }}
+      />
 
       <Panel
         title={tr("Yard Noise Filter")}
@@ -566,15 +610,11 @@ export function CallsPage() {
           <ErrorState message={processingError} />
         ) : processing ? (
           <div className="space-y-3">
-            <p className="text-sm text-muted-foreground">
-              {processing.recording_enabled
-                ? tr("Recording is on. These outside companies receive call data:")
-                : tr("Recording is off, so no call audio leaves Praxis. If it is turned on, these outside companies receive call data:")}
-            </p>
+            <p className="text-sm text-muted-foreground">{processingLine(processing)}</p>
             <ProcessorList title={tr("Transcription (the call's audio)")} rows={processing.transcription} />
             <ProcessorList title={tr("Summary (the transcript)")} rows={processing.summary} />
             <ProcessorList title={tr("Network")} rows={processing.network} />
-            {processing.transcription.length === 0 && processing.summary.length === 0 && (
+            {!processing.outside_services && (
               <p className="text-sm">{tr("No transcription or summary provider is configured, so calls are not transcribed.")}</p>
             )}
           </div>

@@ -24,9 +24,7 @@ const WRITES = {
   "form: change a field": (c) => fields.updateField(c, { serviceTypeId: ID, fieldSetId: ID, fieldId: ID, patch: { label_fr: "X" } }),
   "form: remove a field": (c) => fields.removeField(c, { serviceTypeId: ID, fieldSetId: ID, fieldId: ID }),
   "containers: configure": (c) => fields.configureContainers(c, { serviceTypeId: ID, capturesContainers: true }),
-  "chain: publish": (c) => milestones.publishTemplate(c, { serviceTypeId: ID, stages }),
-  "chain: go back to a version": (c) => milestones.activateTemplate(c, { id: ID }),
-  "chain: rename a stage": (c) => milestones.renameStage(c, { stageId: ID, labelFr: "X" }),
+  "stages: save": (c) => milestones.saveStages(c, { serviceTypeId: ID, stages }),
   "chain: assumptions": (c) => milestones.saveAssumptions(c, { serviceTypeId: ID, assumptions: [] }),
 };
 

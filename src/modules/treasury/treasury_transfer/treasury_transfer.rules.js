@@ -25,6 +25,8 @@
 "use strict";
 
 const { treasuryTransfer, rounding: { round } } = require("@praxis/shared");
+const { valued } = require("../../../shared/finance/foreign-currency");
+const { moneyText } = require("../../../shared/text/figures");
 const { AppError } = require("../../../utils/errors");
 
 /** A sum or a difference of amounts already rounded to their currency: this only drops the binary dust. */
@@ -65,19 +67,6 @@ function resolveAmounts({ amount, currency, targetCurrency, targetAmount = null,
   throw new AppError("RATE_REQUIRED", `The accounts hold ${currency} and ${targetCurrency}. Give the amount that arrives, or the rate agreed with the bank.`, 422);
 }
 
-/**
- * What an account's own amount is worth in the base currency, rounded to what
- * that has, and the rate that gives exactly it: the ledger works a line's base
- * value out from its rate, and both sides of the entry must meet.
- */
-function valued(amount, rateToBase, decimals) {
-  const own = Number(amount);
-  const rate = Number(rateToBase || 1);
-  if (rate === 1) return { own, base: own, rate };
-  const base = round(own * rate, decimals);
-  return { own, base, rate: round8(base / own) };
-}
-
 /** The send entry: Dr 585 at the base value / Cr the source in its own currency. `decimals` are the base's. */
 function sendLegs({ amount, sourceCoa, currency, rateToBase, transitCoa = "585", decimals }) {
   const { own, base, rate } = valued(amount, rateToBase, decimals);
@@ -108,12 +97,12 @@ function receiveLegs({ targetAmount, targetCoa, targetCurrency, rateToBase, tran
  * What the source must hold, in its own currency: the amount and the fee,
  * which both leave it (§7.2 Checks, at approval and at send).
  */
-function assertFunds({ balance, amount, fee = 0, label = "The source account" }) {
+function assertFunds({ balance, amount, fee = 0, label = "The source account", currency = "XAF" }) {
   const need = round2(Number(amount) + Number(fee || 0));
   if (need > round2(balance) + 0.005) {
     throw new AppError(
       "INSUFFICIENT_FUNDS",
-      `${label} holds ${round2(balance)}. It cannot send ${need}. Move money into it first, or send less.`,
+      `${label} holds ${moneyText(balance, currency)}. It cannot send ${moneyText(need, currency)}. Move money into it first, or send less.`,
       422,
       { balance: round2(balance), amount: need },
     );
