@@ -3802,6 +3802,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/mail/conversations": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/mail/cpanel-preset": {
       "auth": true,
       "rbac": true,
@@ -5628,6 +5634,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/quotations/:id/conversations": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/quotations/:id/pdf": {
       "auth": true,
       "rbac": true,
@@ -5635,6 +5647,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/quotations/:id/preview": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/quotations/:id/send-defaults": {
       "auth": true,
       "rbac": true,
       "validated": false,
