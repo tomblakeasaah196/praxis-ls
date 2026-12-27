@@ -657,7 +657,10 @@ describe("the transit order form", () => {
     const box = await screen.findByRole("dialog", { name: "New Customs Regime" });
     await user.click(within(box).getByRole("button", { name: "Add Regime" }));
     expect(within(box).getByText("Enter the code customs use.")).toBeInTheDocument();
-    await user.type(within(box).getByRole("textbox", { name: /Code/ }), "im5");
+    // A refused save puts the cursor on the first empty field, one moment later.
+    const code = within(box).getByRole("textbox", { name: /Code/ });
+    await waitFor(() => expect(code).toHaveFocus());
+    await user.type(code, "im5");
     await user.type(within(box).getByRole("textbox", { name: /Name \(FR\)/ }), "Admission temporaire");
     await user.type(within(box).getByRole("textbox", { name: /Name \(EN\)/ }), "Temporary Admission");
     await user.click(within(box).getByRole("button", { name: "Add Regime" }));
