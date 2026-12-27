@@ -242,6 +242,24 @@ d("an accepted quotation knows its client and its file (real Postgres)", () => {
     expect((await one("SELECT count(*)::int AS n FROM dossier WHERE client_id = $1", [after.client_id])).n).toBe(1);
   });
 
+  test("a corridor ends where the client said, on Request Costing's form and on the file: its port of entry is not known yet", async () => {
+    const lead = await prospect(`Corridor ${tag()}`);
+    const service = await one("SELECT service_type_id FROM service_type WHERE key = 'HINTERLAND_TRANSIT'");
+    const request = uid();
+    await c.query(
+      "INSERT INTO quote_request (quote_request_id, lead_id, stage, service_type_id, origin_location, destination_location) VALUES ($1, $2, 'NEW', $3, 'Douala', 'N''Djamena')",
+      [request, lead.lead_id, service.service_type_id],
+    );
+    const { form, values } = await require("../../src/modules/costing/costing_request/costing_request.service").fileForm(c, { quoteRequestId: request });
+    const asked = Object.fromEntries(form.groups.flatMap((g) => g.fields).map((f) => [f.column_name, values[f.key]]));
+    expect([asked.pol, asked.pod, asked.place_delivery]).toEqual(["Douala", undefined, "N'Djamena"]);
+
+    const { quotation_id: id } = await draft(lead, { quote_request_id: request });
+    await send(id);
+    const { dossier_id: file } = await won(id);
+    expect(await one("SELECT pol, pod, place_delivery FROM dossier WHERE dossier_id = $1", [file])).toEqual({ pol: "Douala", pod: null, place_delivery: "N'Djamena" });
+  });
+
   test("sent again after a correction, it is addressed as corrected", async () => {
     const lead = await prospect(`Limbe ${tag()}`);
     const q = await draft(lead);
