@@ -20,6 +20,7 @@
 import * as React from "react";
 import { quoteRequest, emailDomain } from "@shared";
 import { tr } from "@/lib/i18n";
+import { serverWords } from "@/lib/server-words";
 import { ApiError, tenant, tenantWithProgress } from "@/lib/api-client";
 import { FilePicker } from "@/components/ui/image-upload";
 import { UploadProgress } from "@/components/ui/upload-progress";
@@ -237,8 +238,9 @@ export function QuoteRequestForm({
   const [error, setError] = React.useState<string | null>(null);
   const [errors, setErrors] = React.useState<Record<string, string[] | undefined>>({});
   const [match, setMatch] = React.useState<ClientMatch | null>(null);
-  // Which of our companies the request is for. Asked only when the server cannot
-  // tell: several of them, none the main one, and a lead that names none (E2E-68).
+  // Which of our companies the request is for. On a new one, asked only when the
+  // server cannot tell: several of them, none the main one, and a lead that names
+  // none (E2E-68). On an edit, shown whenever there are several (27/12/2026).
   const [entityId, setEntityId] = React.useState<string | null>(null);
   const [asksEntity, setAsksEntity] = React.useState(false);
   const body = React.useRef<HTMLDivElement>(null);
@@ -288,8 +290,8 @@ export function QuoteRequestForm({
     setError(null);
     setErrors({});
     setMatch(null);
-    setEntityId(null);
-    setAsksEntity(false);
+    setEntityId(editing?.entity_id ? String(editing.entity_id) : null);
+    setAsksEntity(Boolean(editing?.several_companies));
   });
 
   const list = services.data || [];
@@ -303,6 +305,8 @@ export function QuoteRequestForm({
   );
   // A request converted or closed keeps the client it had (shared rule).
   const relinkable = quoteRequest.canRelink(editing ? String(editing.stage || "") : "NEW");
+  // Priced, quoted or open as a file, it carries that company's number and letterhead: it stays.
+  const companyHeld = Boolean(editing?.company_held_by);
 
   /**
    * The client a requester's address belongs to (owner decision Q5): an exact
@@ -384,7 +388,7 @@ export function QuoteRequestForm({
       estimated_value: value.trim() === "" ? (editing?.estimated_value != null ? null : undefined) : Number(value),
       currency: value.trim() === "" ? undefined : currency.trim() || undefined,
       ...(!editing && initial?.lead_id ? { lead_id: initial.lead_id } : {}),
-      ...(!editing && entityId ? { entity_id: entityId } : {}),
+      ...(entityId && entityId !== (editing?.entity_id || null) ? { entity_id: entityId } : {}),
     };
     // On an edit, a box the desk emptied is sent as null, or the PATCH would
     // keep the old value (see clear-emptied.ts).
@@ -411,7 +415,8 @@ export function QuoteRequestForm({
     } catch (e) {
       if (e instanceof ApiError && e.fields && "entity_id" in (e.fields as Record<string, unknown>)) {
         setAsksEntity(true);
-        setErrors({ entity_id: [tr("Choose the Corporate Entity this company deals with.")] });
+        // On an edit the server says why it may not move; on a new one the question itself is the answer.
+        setErrors({ entity_id: [editing ? serverWords(e.message) : tr("Choose the Corporate Entity this company deals with.")] });
       } else {
         setError(errMsg(e));
       }
@@ -450,18 +455,26 @@ export function QuoteRequestForm({
             <Field
               label={tr("Corporate Entity")}
               required
-              about={tr("Your company that deals with this one. Its name and letterhead go on the quotation.")}
+              about={
+                companyHeld
+                  ? tr("This request already has a costing, a quotation or an operations file, so its company no longer changes.")
+                  : tr("Your company that deals with this one. Its name and letterhead go on the quotation.")
+              }
               {...at("entity_id")}
             >
-              <EntityPicker
-                value={entityId}
-                onChange={(id) => {
-                  setEntityId(id);
-                  setErrors({});
-                }}
-                label={tr("Corporate Entity")}
-                allowEmpty={false}
-              />
+              {companyHeld ? (
+                <Input value={String(editing?.entity_name || "")} readOnly disabled aria-label={tr("Corporate Entity")} />
+              ) : (
+                <EntityPicker
+                  value={entityId}
+                  onChange={(id) => {
+                    setEntityId(id);
+                    setErrors({});
+                  }}
+                  label={tr("Corporate Entity")}
+                  allowEmpty={false}
+                />
+              )}
             </Field>
           </div>
         ) : null}

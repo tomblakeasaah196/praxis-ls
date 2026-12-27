@@ -326,6 +326,8 @@ Every mounted route, grouped by path prefix.
 | DELETE | `/api/platform/tenants/:slug/features/:featureKey` | — |
 | PATCH | `/api/platform/tenants/:slug/features/:featureKey` | — |
 | POST | `/api/platform/tenants/:slug/go-live` | — |
+| GET | `/api/platform/tenants/:slug/languages` | — |
+| PUT | `/api/platform/tenants/:slug/languages` | — |
 | POST | `/api/platform/tenants/:slug/migrate` | — |
 | PATCH | `/api/platform/tenants/:slug/plan` | — |
 | POST | `/api/platform/tenants/:slug/resume` | — |
@@ -995,6 +997,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/document-templates/:docType/preview` | — |
 | GET | `/api/tenant/document-templates/:docType/records` | — |
 | POST | `/api/tenant/document-templates/:docType/studio-pdf` | — |
+| GET | `/api/tenant/document-templates/languages` | — |
 
 ### `tenant/documents`
 

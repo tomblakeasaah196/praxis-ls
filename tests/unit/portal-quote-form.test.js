@@ -13,6 +13,8 @@
  *   4. It is filed by the same door as a website request: the engine decides the
  *      service, the Incoterm and the scope, and the team and client are told by
  *      quote_request.create.
+ *   5. WHICH OFFICE answers is asked, by region, only of a company with active
+ *      companies in several; left empty, the request goes where it always went.
  */
 jest.mock("../../src/modules/sales/quote_request/quote_request.service", () => ({ create: jest.fn(), resolveEntityId: jest.fn() }));
 jest.mock("../../src/modules/operations/service_type_web/service_type_web.repo", () => ({
@@ -52,13 +54,13 @@ const TYPES = {
   [AGENT]: type({ service_type_id: AGENT, name_en: "Business Representation", name_fr: "Représentation", transport_mode: "OTHER", territory: null, enquiry_shape: "NONE", incoterms: [], service_key: "BUSINESS_REPRESENTATION" }),
 };
 
-/** A database that knows no published website service, one place, one entity. */
-const db = () => {
+/** A database that knows no published website service, one place, and one entity unless told otherwise. */
+const db = (companies = [{ entity_id: ENTITY, code: "MAIN" }]) => {
   const c = {
     calls: [],
     query: jest.fn(async (sql, params) => {
       c.calls.push({ sql, params });
-      if (/FROM corporate_entity/.test(sql)) return { rows: [{ entity_id: ENTITY, code: "MAIN" }] };
+      if (/FROM corporate_entity/.test(sql)) return { rows: companies };
       if (/FROM geo_place/.test(sql)) return { rows: params && params.includes(PLACE) ? [{ geo_place_id: PLACE, kind: "SEAPORT" }] : [] };
       return { rows: [] };
     }),
@@ -225,6 +227,78 @@ describe("every active service can be asked for", () => {
   test("a company with no active service yet takes it in words", async () => {
     await send({ service_category: "Moving house", origin_location: "Kribi", destination_location: "Douala" });
     expect(filed().data).toMatchObject({ client_id: CLIENT, service_category: "Moving house", incoterm: "TBD" });
+  });
+});
+
+describe("which office answers (owner decision, 27/12/2026)", () => {
+  // As the database gives them: the group's parent first, then the oldest.
+  const COMPANIES = [
+    { entity_id: ENTITY, country_code: "CM" },
+    { entity_id: OTHER, country_code: "FR" },
+    { entity_id: STORE, country_code: "DE" },
+  ];
+  const ask = (data, companies = COMPANIES) => quoteForm.send(db(companies), { clientId: CLIENT, data, user, language: "en" });
+  const refused = async (companies, region) => {
+    await expect(ask({ ...seaBody, office_region: region }, companies)).rejects.toMatchObject({
+      code: "OFFICE_NOT_OFFERED", status: 422, details: { office_region: expect.anything() },
+    });
+    expect(quoteRequestService.create).not.toHaveBeenCalled();
+  };
+
+  test("the form offers one per region, by the region's name and nothing else", async () => {
+    const { offices } = await quoteForm.form(db(COMPANIES), { clientId: CLIENT, user });
+    expect(offices).toEqual([
+      { region: "CEMAC", name_en: "CEMAC Office", name_fr: "Bureau CEMAC" },
+      { region: "EUROPE", name_en: "European Office", name_fr: "Bureau européen" },
+    ]);
+  });
+
+  test("the form asks nothing when every company is in one region", async () => {
+    for (const companies of [[{ entity_id: ENTITY, country_code: "CM" }], [{ entity_id: ENTITY, country_code: "CM" }, { entity_id: OTHER, country_code: "GA" }]]) {
+      expect((await quoteForm.form(db(companies), { clientId: CLIENT, user })).offices).toEqual([]);
+    }
+  });
+
+  test("only an active company is an office, the group's parent before the oldest", async () => {
+    const c = db(COMPANIES);
+    await quoteForm.form(c, { clientId: CLIENT, user });
+    const { sql } = c.calls.find((x) => /country_code FROM corporate_entity/.test(x.sql));
+    expect(sql).toMatch(/WHERE is_active IS NOT false/);
+    expect(sql).toMatch(/ORDER BY is_group_parent DESC NULLS LAST, created_at ASC/);
+  });
+
+  test("a region chosen files the request under the first company of it, and keeps what was said", async () => {
+    await ask({ ...seaBody, office_region: "EUROPE" });
+    expect(filed().data).toMatchObject({ entity_id: OTHER, office_choice: "EUROPE" });
+    expect(filed().data.office_region).toBeUndefined();
+  });
+
+  test("left empty, the team decides: the company is today's, and the request says so", async () => {
+    await ask(seaBody);
+    expect(filed().data).toMatchObject({ entity_id: ENTITY, office_choice: "TEAM" });
+  });
+
+  test("a client who was not asked is not said to have left it to us", async () => {
+    await send(seaBody);
+    expect(filed().data).toMatchObject({ entity_id: ENTITY, office_choice: null });
+  });
+
+  test("a region with no active company of ours is refused, not answered by another", () => refused(COMPANIES, "ASIA"));
+
+  test("a region is refused when there is no choice to make", () => refused([{ entity_id: ENTITY, country_code: "CM" }], "CEMAC"));
+
+  test("a body names a region, and nothing that is not one", () => {
+    const parse = (office_region) => quoteRequest.portalCreate.safeParse({ ...seaBody, office_region }).success;
+    expect(parse("EUROPE")).toBe(true);
+    for (const wrong of ["TEAM", "FR", "France", "", OTHER]) expect(parse(wrong)).toBe(false);
+  });
+
+  test("the website's form does not ask, and staff cannot write what a client said", () => {
+    expect(quoteRequest.publicQuote.safeParse({ incoterm: "FOB" }).success).toBe(true);
+    expect(quoteRequest.publicQuote.safeParse({ incoterm: "FOB", office_region: "EUROPE" }).success).toBe(false);
+    expect(quoteRequest.staffUpdate.parse({ office_choice: "EUROPE" })).toEqual({});
+    expect(quoteRequest.staffCreate.parse({ office_choice: "EUROPE" })).toEqual({});
+    expect(jest.requireActual("../../src/modules/sales/quote_request/quote_request.repo").WRITABLE).not.toContain("office_choice");
   });
 });
 

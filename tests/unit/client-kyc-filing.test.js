@@ -247,7 +247,7 @@ describe("what the portal asks a client for (D2)", () => {
     expect(mockRepo.syncRuleRequests).toHaveBeenCalledWith(c, "cl-1", { activationTypeIds: ["pt-rccm", "pt-acf"] });
   });
 
-  it("never bank details: the sync passes both the code and the client document type it must skip", async () => {
+  it("never bank details, nor what the company makes itself: the sync passes the codes and the client document type it must skip", async () => {
     jest.resetModules();
     const sql = [];
     jest.isolateModules(() => {
@@ -260,8 +260,10 @@ describe("what the portal asks a client for (D2)", () => {
     });
     await new Promise((r) => setImmediate(r));
     const insert = sql.find((q) => /INSERT INTO client_request/.test(q.text));
-    expect(insert.params).toEqual(["cl-1", ["pt-rccm"], ["BANK_DETAILS"], ["BANK_RIB"]]);
+    // The declarations are the customs declarant's, us (owner, 27/12/2026).
+    const ours = ["CUSTOMS_DECLARATION", "EXPORT_DECLARATION"];
+    expect(insert.params).toEqual(["cl-1", ["pt-rccm"], ["BANK_DETAILS"], ["BANK_RIB"], ours]);
     const cancel = sql.find((q) => /SET status = 'CANCELLED'/.test(q.text));
-    expect(cancel.params).toEqual(["cl-1", ["BANK_DETAILS"], ["BANK_RIB"]]);
+    expect(cancel.params).toEqual(["cl-1", ["BANK_DETAILS"], ["BANK_RIB"], ours]);
   });
 });

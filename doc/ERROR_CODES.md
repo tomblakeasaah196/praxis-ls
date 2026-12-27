@@ -251,6 +251,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `COMMENTS_NOT_KEPT` | 422 | — |
 | `COMMS_LIVE_ONLY` | — | — |
 | `COMPANY_REQUIRED` | 422 | — |
+| `COMPANY_SETTLED` | 422 | — |
 | `COMPANY_SIGNS_FIRST` | — | — |
 | `COMPLIANCE_BLOCKED` | 409 | — |
 | `CONFIRM_RETURN_FIRST` | 422 | — |
@@ -368,6 +369,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ENTITLEMENT_CHECK_UNAVAILABLE` | — | — |
 | `ENTITLEMENT_EXCEEDED` | — | — |
 | `ENTITY_MISMATCH` | 422 | — |
+| `ENTITY_NOT_ACTIVE` | 422 | — |
 | `ENTITY_NOT_IN_IDENTITY_SCHEMA` | — | — |
 | `ENTITY_REQUIRED` | 422 | — |
 | `ENTRY_NOT_ON_ACCOUNT` | 400 | — |
@@ -748,6 +750,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `OAUTH_PROBE_FAILED` | 502 | — |
 | `OAUTH_REDIRECT_MISCONFIGURED` | — | — |
 | `ODOMETER_BACKWARDS` | 422 | — |
+| `OFFICE_NOT_OFFERED` | — | — |
 | `OLD_SIMULATION` | 409, 422 | — |
 | `OPENING_BALANCE_REASON_REQUIRED` | — | — |
 | `OPS_CODE_TAKEN` | 422 | — |

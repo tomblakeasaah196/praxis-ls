@@ -33,6 +33,7 @@ const service = require("../../src/modules/sales/quote_request/quote_request.ser
 const rules = require("../../src/modules/sales/quote_request/quote_request.rules");
 const numbering = require("../../src/services/documents/numbering.service");
 const { atomically } = require("../../src/shared/db/tx");
+const { audit } = require("../../src/shared/events/emit");
 
 const QR = "11111111-1111-4111-8111-111111111111";
 const ENTITY = "22222222-2222-4222-8222-222222222222";
@@ -353,12 +354,70 @@ describe("the request's record", () => {
       .rejects.toMatchObject({ code: "LOCKED" });
   });
 
-  test("the reference and the entity are not patchable after allocation", async () => {
+  test("the reference is not patchable after allocation", async () => {
     repo.get.mockResolvedValue({ quote_request_id: QR, stage: "NEW" });
-    await service.update(client, { id: QR, patch: { public_ref: "SQ-9999", entity_id: ENTITY, incoterm: "CIF" }, actor: {} });
+    await service.update(client, { id: QR, patch: { public_ref: "SQ-9999", incoterm: "CIF" }, actor: {} });
     const fields = repo.update.mock.calls[0][2];
     expect(fields).not.toHaveProperty("public_ref");
-    expect(fields).not.toHaveProperty("entity_id");
     expect(fields.incoterm).toBe("CIF");
+  });
+});
+
+/* ── 7. Which of our companies answers it (owner decision, 27/12/2026). ───── */
+
+describe("the company a request is under", () => {
+  const SECOND = "33333333-3333-4333-8333-333333333333";
+  const move = (patch, before = {}) => {
+    repo.get.mockResolvedValue({ quote_request_id: QR, stage: "NEW", public_ref: "SQ-1", entity_id: ENTITY, ...before });
+    return service.update(client, { id: QR, patch, actor: { user_id: null } });
+  };
+  /** The company the picker named, as the database has it. */
+  const company = (row) => {
+    const base = client.query.getMockImplementation();
+    client.query.mockImplementation(async (sql, params) => (/corporate_entity/i.test(sql) ? { rows: row ? [row] : [] } : base(sql, params)));
+  };
+  const written = () => repo.update.mock.calls[0][2];
+
+  test("moves to another active company while nothing is priced, and keeps its reference", async () => {
+    repo.companyHeldBy.mockResolvedValue(null);
+    company({ entity_id: SECOND, is_active: true });
+    await move({ entity_id: SECOND, public_ref: "SQ-9999" });
+    expect(written()).toEqual({ entity_id: SECOND });
+    expect(audit).toHaveBeenCalledWith(client, expect.objectContaining({
+      before: expect.objectContaining({ entity_id: ENTITY }), after: expect.objectContaining({ entity_id: SECOND }),
+    }));
+  });
+
+  test.each([
+    ["FILE", /operations file/],
+    ["QUOTATION", /quotation/],
+    ["COSTING", /costing/],
+  ])("stays once it has a %s, and says why", async (heldBy, why) => {
+    repo.companyHeldBy.mockResolvedValue(heldBy);
+    company({ entity_id: SECOND, is_active: true });
+    await expect(move({ entity_id: SECOND, incoterm: "CIF" })).rejects.toMatchObject({ code: "COMPANY_SETTLED", status: 422, message: expect.stringMatching(why) });
+    expect(repo.update).not.toHaveBeenCalled();
+  });
+
+  test("a company that is closed, or not one of ours, is refused", async () => {
+    repo.companyHeldBy.mockResolvedValue(null);
+    company({ entity_id: SECOND, is_active: false });
+    await expect(move({ entity_id: SECOND })).rejects.toMatchObject({ code: "ENTITY_NOT_ACTIVE" });
+    company(null);
+    await expect(move({ entity_id: SECOND })).rejects.toMatchObject({ code: "ENTITY_NOT_ACTIVE" });
+    expect(repo.update).not.toHaveBeenCalled();
+  });
+
+  test("the same company, or none, is not a move: the rest of the edit is saved even when it is priced", async () => {
+    repo.companyHeldBy.mockResolvedValue("COSTING");
+    await move({ entity_id: ENTITY, incoterm: "CIF" });
+    expect(written()).toEqual({ incoterm: "CIF" });
+    repo.update.mockClear();
+    await move({ entity_id: null, incoterm: "FOB" });
+    expect(written()).toEqual({ incoterm: "FOB" });
+  });
+
+  test("a won or lost request keeps the company it had", async () => {
+    await expect(move({ entity_id: SECOND }, { stage: "WON" })).rejects.toMatchObject({ code: "LOCKED" });
   });
 });

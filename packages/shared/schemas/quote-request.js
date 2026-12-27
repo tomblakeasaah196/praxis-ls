@@ -30,6 +30,7 @@
 const { z } = require("zod");
 const { HINTERLAND_DIRECTIONS } = require("../rules/service-scope");
 const packages = require("../rules/packages");
+const { REGIONS } = require("../rules/office-region");
 
 /**
  * The deal's stage (14511, owner decision D3). Fixed, never configurable: New,
@@ -455,6 +456,10 @@ const portalCreate = z.object({
   project_cargo_flag: z.boolean().optional(),
   cargo_description: z.string().max(5000).optional(),
   additional_notes: z.string().max(5000).optional(),
+  // Which of the company's offices should answer, as a region (27/12/2026).
+  // Left out: the team decides. The server refuses one it did not offer, and
+  // turns the rest into a company itself; a company id is still refused above.
+  office_region: z.enum(REGIONS).optional(),
   // Encouraged, never required, as on the website.
   documents: z.array(portalDocument).max(PORTAL_DOCUMENTS_MAX).optional(),
 }).strict().superRefine((v, ctx) => {

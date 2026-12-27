@@ -204,6 +204,7 @@ export const en = {
     BAD_FILE: "This file can’t be read. Send a PDF, JPG or PNG.",
     FILE_TOO_LARGE: "This file is too large.",
     REQUEST_CLOSED: "This request is already closed.",
+    OFFICE_NOT_OFFERED: "That office can’t be chosen any more. Choose another, or let the team decide.",
     ALREADY_ANSWERED: "This has already been answered.",
     BAD_AMOUNT: "Enter the amount you paid.",
     BAD_DATE: "The payment date can’t be in the future.",
@@ -564,6 +565,12 @@ export const en = {
     sent: "Request sent. We’ll come back with a price.",
     // Under the company, name and email the form does not ask for (POR-01).
     knownHint: "From your account. There is nothing to type again.",
+    // Which office answers: asked only when there are offices in several regions.
+    office: {
+      title: "Which office should answer you?",
+      team: "Let the team decide",
+      teamHint: "We choose the office best placed for this request.",
+    },
     // A request's STAGE, in the client's words (lean revamp §4.2).
     stage: {
       NEW: "Received",
@@ -979,6 +986,7 @@ export const fr = {
     BAD_FILE: "Ce fichier est illisible. Envoyez un PDF, un JPG ou un PNG.",
     FILE_TOO_LARGE: "Ce fichier est trop volumineux.",
     REQUEST_CLOSED: "Cette demande est déjà close.",
+    OFFICE_NOT_OFFERED: "Ce bureau n’est plus proposé. Choisissez-en un autre, ou laissez l’équipe choisir.",
     ALREADY_ANSWERED: "Une réponse a déjà été donnée.",
     BAD_AMOUNT: "Saisissez le montant payé.",
     BAD_DATE: "La date du paiement ne peut pas être dans le futur.",
@@ -1337,6 +1345,11 @@ export const fr = {
     incoterm: "Incoterm",
     sent: "Demande envoyée. Nous revenons vers vous avec un prix.",
     knownHint: "Repris de votre compte. Vous n’avez rien à ressaisir.",
+    office: {
+      title: "Quel bureau doit vous répondre ?",
+      team: "Laisser l’équipe choisir",
+      teamHint: "Nous choisissons le bureau le mieux placé pour cette demande.",
+    },
     stage: {
       NEW: "Reçue",
       CONTACTED: "En cours d’étude",

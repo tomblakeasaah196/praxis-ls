@@ -48,6 +48,7 @@ const coverage = require("./rules/coverage");
 const siteLanguages = require("./rules/site-languages");
 const paperLanguages = require("./rules/paper-languages");
 const paperSubjects = require("./rules/paper-subject");
+const officeRegion = require("./rules/office-region");
 const pwaDesign = require("./pwa-design");
 const countries = require("./data/countries");
 const currencies = require("./data/currencies");
@@ -290,6 +291,9 @@ exports.serviceScope = serviceScope;
 exports.quoteEngine = quoteEngine;
 exports.placeSearch = placeSearch;
 exports.quotePorts = quotePorts;
+// Which office a client of the portal asks for, as a region (27/12/2026): the
+// API offers and refuses by it, and the request panel names the choice.
+exports.officeRegion = officeRegion;
 // Which part of an email says who the sender works for — and the public
 // webmail domains where it says nothing. The API matches a requester to a
 // client with it; the quote-request form explains why it did not suggest one.

@@ -176,7 +176,8 @@ const OURS_TO_MAKE = ["CUSTOMS_DECLARATION", "EXPORT_DECLARATION"];
  *
  * skipping anything already satisfied: a VERIFIED client document of the type
  * (not expired), or a VERIFIED vault file of the code. Never bank details
- * (NEVER_ASK) nor what the company makes itself (OURS_TO_MAKE). The partial unique indexes make this safe to run on every read.
+ * (NEVER_ASK) nor what the company makes itself (OURS_TO_MAKE). The partial
+ * unique indexes make this safe to run on every read.
  */
 async function syncRuleRequests(client, clientId, { activationTypeIds = [] } = {}) {
   await client.query(

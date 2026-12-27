@@ -172,4 +172,52 @@ d("Client KYC through the portal: asked, sent, accepted, filed, visible", () => 
       await c.query("DELETE FROM dossier WHERE dossier_id = ANY($1::uuid[])", [files.map((f) => f.id)]);
     }
   });
+
+  // Owner, 27/12/2026: the company declares to customs itself, so it never asks its client for the declaration.
+  test("the declarations the company makes itself are never asked of the client, unless a person asks", async () => {
+    const OURS = ["CUSTOMS_DECLARATION", "EXPORT_DECLARATION"];
+    const files = {};
+    const byHand = async (dossierId, code, source) =>
+      (await one(
+        "INSERT INTO client_request (client_id, dossier_id, source, kind, doc_type_code, status) VALUES ($1, $2, $3, 'DOCUMENT', $4, 'OPEN') RETURNING client_request_id",
+        [clientId, dossierId, source, code],
+      )).client_request_id;
+    const statusOf = async (id) => (await one("SELECT status FROM client_request WHERE client_request_id = $1", [id])).status;
+    try {
+      for (const key of ["SEA_FREIGHT_IMPORT", "SEA_FREIGHT_EXPORT"]) {
+        const service = await one("SELECT service_type_id FROM service_type WHERE key = $1", [key]);
+        files[key] = (await one(
+          "INSERT INTO dossier (ref, client_id, service_type_id, status) VALUES ($1, $2, $3, 'OPEN') RETURNING dossier_id",
+          [`DEC-${key}-${Date.now()}`, clientId, service.service_type_id],
+        )).dossier_id;
+      }
+      // The rule is still there, for the team's own checklist: it is the asking that stops.
+      const { rows: rules } = await c.query(
+        "SELECT DISTINCT doc_type_code FROM document_requirement WHERE applies_to = 'DOSSIER' AND is_active AND is_mandatory AND doc_type_code = ANY($1::text[]) ORDER BY 1", [OURS],
+      );
+      expect(rules.map((r) => r.doc_type_code)).toEqual(OURS);
+
+      // Asked by the rule before this was decided, and asked by one of the team.
+      const old = await byHand(files.SEA_FREIGHT_IMPORT, "CUSTOMS_DECLARATION", "RULE");
+      const asked = await byHand(files.SEA_FREIGHT_EXPORT, "EXPORT_DECLARATION", "STAFF");
+
+      const requests = await svc.requests(c, { clientId });
+      const openOn = (key) => requests.filter((r) => r.dossier_id === files[key] && r.status === "OPEN");
+      expect(openOn("SEA_FREIGHT_IMPORT").map((r) => r.doc_type_code)).toContain("BL_AWB");
+      expect(openOn("SEA_FREIGHT_IMPORT").filter((r) => OURS.includes(r.doc_type_code))).toEqual([]);
+      expect(openOn("SEA_FREIGHT_EXPORT").filter((r) => OURS.includes(r.doc_type_code)).map((r) => r.client_request_id)).toEqual([asked]);
+      expect(await statusOf(old)).toBe("CANCELLED");
+      expect(await statusOf(asked)).toBe("OPEN");
+
+      // And the next read does not ask again.
+      await svc.requests(c, { clientId });
+      const { rows: now } = await c.query(
+        "SELECT client_request_id FROM client_request WHERE dossier_id = ANY($1::uuid[]) AND doc_type_code = ANY($2::text[]) AND status = 'OPEN'", [Object.values(files), OURS],
+      );
+      expect(now.map((r) => r.client_request_id)).toEqual([asked]);
+    } finally {
+      await c.query("DELETE FROM client_request WHERE dossier_id = ANY($1::uuid[])", [Object.values(files)]);
+      await c.query("DELETE FROM dossier WHERE dossier_id = ANY($1::uuid[])", [Object.values(files)]);
+    }
+  });
 });

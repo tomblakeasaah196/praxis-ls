@@ -281,6 +281,13 @@ export type RequestRow = Record<string, unknown> & {
   client_name?: string | null;
   requester_company?: string | null;
   dossier_id?: string | null;
+  /** Which of our companies answers it, and what already holds it there. */
+  entity_id?: string | null;
+  entity_name?: string | null;
+  several_companies?: boolean;
+  company_held_by?: "FILE" | "QUOTATION" | "COSTING" | null;
+  /** The office the client asked for in the portal: a region, or TEAM (16030). */
+  office_choice?: string | null;
 };
 
 /** What a win did, and what it could not do yet (quote_request.win.js). */

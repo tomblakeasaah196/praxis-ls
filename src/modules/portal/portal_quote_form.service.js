@@ -14,6 +14,11 @@
  *          the one line a client may correct.
  *   WHAT   every ACTIVE service. The website sells what the tenant markets; an
  *          existing client may need one it does not.
+ *   WHERE  which of the company's offices should answer, by region, when it has
+ *          active companies in more than one (owner decision, 27/12/2026). Asked
+ *          of a signed-in client only, never on the website, and never
+ *          answered with a company, a town or a country. Left to the team, the
+ *          request goes where every request went before.
  */
 "use strict";
 
@@ -25,8 +30,9 @@ const requestPorts = require("../sales/quote_request/quote_request.ports");
 const webRepo = require("../operations/service_type_web/service_type_web.repo");
 const websiteService = require("../operations/service_type_web/website-service");
 const { groupServices } = require("../operations/service_type_web_public/service_type_web_public.service");
+const entities = require("../master/corporate_entity/corporate_entity.repo");
 const repo = require("./portal.repo");
-const { incoterms, quotePorts } = require("@praxis/shared");
+const { incoterms, officeRegion, quotePorts } = require("@praxis/shared");
 const { atomically } = require("../../shared/db/tx");
 const { AppError } = require("../../utils/errors");
 
@@ -62,13 +68,38 @@ async function offered(client) {
   }));
 }
 
+/** The offices a client may choose from: none when the company is in one region only. */
+const offices = async (client) => officeRegion.officesOf(await entities.activeInOrder(client));
+
 async function form(client, { clientId, user = {} }) {
   requireClient(clientId);
   return {
     groups: await services(client),
     requester: await requesterOf(client, { clientId, user }),
     port_must_pick: await portMustBePicked(client),
+    // The region and its name. Which company that is stays with us.
+    offices: (await offices(client)).map(({ region, name_en, name_fr }) => ({ region, name_en, name_fr })),
   };
+}
+
+/**
+ * The company a request goes to, and what the client said about it: the region
+ * they chose, TEAM when they were asked and left it to us, null when they were
+ * not asked. A region is only ever one the form offers now: a company closed
+ * since the page was opened is said, not replaced by another in silence.
+ */
+async function officeFor(client, region) {
+  const offered = await offices(client);
+  if (region) {
+    const office = offered.find((o) => o.region === region);
+    if (!office) {
+      throw new AppError("OFFICE_NOT_OFFERED", "That office cannot be chosen any more. Choose another one, or let the team decide.", 422, {
+        office_region: ["not an office on offer"],
+      });
+    }
+    return { entity_id: office.entity_id, office_choice: region };
+  }
+  return { entity_id: await intake.websiteEntityId(client, {}), office_choice: offered.length ? officeRegion.TEAM : null };
 }
 
 /** The ends the form asked for and the body does not carry. */
@@ -91,6 +122,7 @@ async function send(client, { clientId, data, user = {}, language = null }) {
   const shape = routed ? routed.asked.enquiry_shape : data.warehouse_location ? "STORAGE" : "ROUTE";
   const missing = missingEnds(shape, data);
   if (Object.keys(missing).length) throw new AppError("VALIDATION_ERROR", "Say where the goods go", 422, missing);
+  const office = await officeFor(client, data.office_region);
 
   // Both before the transaction opens: a worldwide pick is a provider call. A
   // pick that does not resolve costs the pin, never the request.
@@ -103,7 +135,6 @@ async function send(client, { clientId, data, user = {}, language = null }) {
   const destinationPlaceId = await pin("destination", portKind);
   const deliveryPlaceId = await pin("delivery");
   const who = await requesterOf(client, { clientId, user });
-  const entityId = await intake.websiteEntityId(client, {});
 
   return atomically(client, async () => {
     const row = await quoteRequest.create(client, {
@@ -120,7 +151,8 @@ async function send(client, { clientId, data, user = {}, language = null }) {
         delivery_place: undefined,
         quote_answers: undefined,
         documents: undefined,
-        entity_id: entityId,
+        office_region: undefined,
+        ...office,
         client_id: clientId,
         intake_channel: "PORTAL",
         requester_name: who.name,

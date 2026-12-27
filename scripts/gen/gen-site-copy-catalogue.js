@@ -603,7 +603,22 @@ function labelSets() {
       (into[section] = into[section] || []).push(rel);
     }
   }
+  for (const map of [site, portal, ...Object.values(features)]) for (const section of Object.keys(map)) map[section] = shorter(section, map[section]);
   return { site, portal, features };
+}
+
+/**
+ * A section as whichever is shorter to download: the keys that are LABELs, or
+ * "all but these", its PROSE. Every key of a section is one or the other
+ * (check:i18n fails on one that is neither), so the two say the same thing, and
+ * public-web/src/lib/label-case.test.ts holds the browser's answer to it for
+ * every key in the list.
+ */
+function shorter(section, keys) {
+  if (keys === true) return true;
+  const label = [...keys].sort();
+  const not = [...CASE.CASES[section].PROSE].sort();
+  return JSON.stringify({ not }).length < JSON.stringify(label).length ? { not } : label;
 }
 
 function renderLabels(map, where) {
@@ -614,13 +629,16 @@ function renderLabels(map, where) {
     ` * The LABEL keys ${where} renders in Title Case (owner decision D5).`,
     " * Source: scripts/gen/site-copy-case.js — classify a key THERE, then run",
     " *   node scripts/gen/gen-site-copy-catalogue.js",
-    " * `true` = every key in the section; otherwise the keys below it, `*` for an array index.",
+    " * `true` = every key in the section; a list = the keys below it; `not` = every key but",
+    " * these, where that is shorter to download. `*` is an array index.",
     " */",
-    "export const LABEL_KEYS: Readonly<Record<string, true | readonly string[]>> = {",
+    'import type { LabelKeys } from "@/lib/label-case";',
+    "",
+    "export const LABEL_KEYS: LabelKeys = {",
   ];
   for (const k of sorted) {
     const v = map[k];
-    lines.push(v === true ? `  ${JSON.stringify(k)}: true,` : `  ${JSON.stringify(k)}: ${JSON.stringify(v.sort())},`);
+    lines.push(`  ${JSON.stringify(k)}: ${Array.isArray(v) || v === true ? JSON.stringify(v) : `{ not: ${JSON.stringify(v.not)} }`},`);
   }
   lines.push("};", "");
   return lines.join("\n");

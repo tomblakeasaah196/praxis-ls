@@ -50,6 +50,7 @@ const service = (id: string, name: string, card: string, flow: string, over: Rec
 const FORM = {
   requester: { company: "Acme Trading", name: "Marie Nguema", email: "marie@acme.cm", phone: "+237 600 000 001" },
   port_must_pick: false,
+  offices: [] as { region: string; name_en: string; name_fr: string }[],
   groups: [
     {
       key: "freight", name_en: "International freight", name_fr: "Fret international", icon: null,
@@ -302,6 +303,99 @@ describe("what can be asked for", { timeout: 30_000 }, () => {
     press(q.next);
     await waitFor(() => expect(field(q.originPort)).toHaveAttribute("aria-invalid", "true"));
     expect(screen.getByRole("heading", { name: rx(q.stepRoute) })).toBeInTheDocument();
+  });
+});
+
+/** What GET /portal/client/quote-form sends for a company with offices in two regions. */
+const TWO_OFFICES = {
+  ...FORM,
+  offices: [
+    { region: "CEMAC", name_en: "CEMAC Office", name_fr: "Bureau CEMAC" },
+    { region: "EUROPE", name_en: "European Office", name_fr: "Bureau européen" },
+  ],
+};
+
+describe("which office answers (27/12/2026)", { timeout: 30_000 }, () => {
+  const question = () => screen.queryByRole("group", { name: rx(en.quote.office.title) });
+  const sendIt = async () => {
+    press(q.submit);
+    await waitFor(() => expect(sent).toHaveLength(1), SLOW);
+    return sent[0].body;
+  };
+
+  it("is not asked of a client whose company is in one region only", async () => {
+    await open();
+    await toContact();
+    expect(question()).toBeNull();
+    expect(await sendIt()).not.toHaveProperty("office_region");
+  });
+
+  it("is left to the team unless the client says so, and nothing is sent for it", async () => {
+    form = TWO_OFFICES;
+    await open();
+    await toContact();
+    const choices = within(question()!).getAllByRole("radio");
+    expect(choices).toHaveLength(3);
+    expect(choices[0]).toBeChecked();
+    expect(within(question()!).getByRole("radio", { name: rx(en.quote.office.team) })).toBe(choices[0]);
+    expect(await sendIt()).not.toHaveProperty("office_region");
+  });
+
+  it("sends the region chosen, and never which company that is", async () => {
+    form = TWO_OFFICES;
+    await open();
+    await toContact();
+    await choose("European Office");
+    expect(screen.getByRole("radio", { name: rx("European Office") })).toBeChecked();
+    expect(screen.getByRole("radio", { name: rx(en.quote.office.team) })).not.toBeChecked();
+    const body = await sendIt();
+    expect(body.office_region).toBe("EUROPE");
+    expect(body).not.toHaveProperty("entity_id");
+  });
+
+  it("can be given back to the team", async () => {
+    form = TWO_OFFICES;
+    await open();
+    await toContact();
+    await choose("CEMAC Office");
+    await choose(en.quote.office.team);
+    expect(await sendIt()).not.toHaveProperty("office_region");
+  });
+
+  it("forgets a kept answer that is no longer on offer", async () => {
+    form = TWO_OFFICES;
+    const first = await open();
+    await toContact();
+    await choose("European Office");
+    first.unmount();
+    form = { ...TWO_OFFICES, offices: [TWO_OFFICES.offices[0], { region: "ASIA", name_en: "Asian Office", name_fr: "Bureau asiatique" }] };
+    await open();
+    if (!screen.queryByRole("heading", { name: rx(q.stepContact) })) await toContact();
+    expect(screen.getByRole("radio", { name: rx(en.quote.office.team) })).toBeChecked();
+    expect(await sendIt()).not.toHaveProperty("office_region");
+  });
+
+  it("says so in the reader's words when the office closed meanwhile, and keeps the form", async () => {
+    form = TWO_OFFICES;
+    sendAnswer = [422, { error: { code: "OFFICE_NOT_OFFERED", message: "boom" } }];
+    await open();
+    await toContact();
+    await choose("European Office");
+    press(q.submit);
+    expect(await screen.findByText(en.err.OFFICE_NOT_OFFERED, undefined, SLOW)).toBeInTheDocument();
+    expect(question()).toBeInTheDocument();
+  });
+
+  it("reads in French", async () => {
+    form = TWO_OFFICES;
+    await open();
+    await toContact();
+    await act(async () => {
+      await i18n.changeLanguage("fr");
+    });
+    const asked = within(await screen.findByRole("group", { name: rx(fr.quote.office.title) }, SLOW));
+    expect(asked.getByRole("radio", { name: rx("Bureau européen") })).toBeInTheDocument();
+    expect(asked.getByRole("radio", { name: rx(fr.quote.office.team) })).toBeChecked();
   });
 });
 

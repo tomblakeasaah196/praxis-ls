@@ -44,26 +44,20 @@ import { LABEL_KEYS } from "./label-keys.generated";
 
 export type LabelCase = "TITLE" | "AS_WRITTEN";
 
-/** Section → every key in it (`true`) or the LABEL keys below it. */
-const LABELS = new Map<string, true | Set<string>>();
+/** The LABEL keys of a section: every one of them, these, or every one but these. */
+type Keys = true | readonly string[] | { readonly not: readonly string[] };
+export type LabelKeys = Readonly<Record<string, Keys>>;
+
+const LABELS = new Map<string, Keys[]>();
 
 /**
  * Add a set of LABEL keys. The website's are registered here; the portal's
  * ride the portal chunk and are registered by `portal-i18n.ts`, so a visitor
- * who never signs in never downloads them.
+ * who never signs in never downloads them. A section registered twice is a
+ * LABEL wherever either says so.
  */
-export function registerLabelKeys(map: Readonly<Record<string, true | readonly string[]>>): void {
-  for (const [section, keys] of Object.entries(map)) {
-    if (keys === true) {
-      LABELS.set(section, true);
-      continue;
-    }
-    const have = LABELS.get(section);
-    if (have === true) continue;
-    const set = have || new Set<string>();
-    for (const k of keys) set.add(k);
-    LABELS.set(section, set);
-  }
+export function registerLabelKeys(map: LabelKeys): void {
+  for (const [section, keys] of Object.entries(map)) LABELS.set(section, [...(LABELS.get(section) || []), keys]);
 }
 registerLabelKeys(LABEL_KEYS);
 
@@ -79,8 +73,7 @@ function split(key: string): [string, string] {
 export function isLabelKey(key: string): boolean {
   if (!/^(site|portal)\./.test(key)) return false;
   const [section, rel] = split(key);
-  const entry = LABELS.get(section);
-  return entry === true || (!!entry && entry.has(rel));
+  return (LABELS.get(section) || []).some((keys) => keys === true || ("not" in keys ? !keys.not.includes(rel) : keys.includes(rel)));
 }
 
 /** A key that finishes a split headline ("The People Behind" + "the Freight"). */

@@ -9,6 +9,10 @@
  * first. The server reads who the client is off the sign-in and refuses a body
  * that says otherwise (portal_quote_form.service.js).
  *
+ * It also asks which OFFICE should answer, by region, when the company has offices
+ * in several (owner decision, 27/12/2026). Leaving it to the team is the first
+ * choice and the one already made. The website never asks.
+ *
  * It is a page of its own (`?new=1`), not a sheet: six questions on a phone need
  * the whole screen, and the back button leaves it. What was typed is kept until
  * it is sent.
@@ -40,6 +44,7 @@ import {
 import { getLang } from "@/lib/i18n";
 import { serviceName, type QuoteCard } from "@/lib/quote-scope";
 import type { QuoteDoor } from "@/components/site/quote-wizard";
+import { SelectCard } from "@/components/ui/select-card";
 import { usePortal } from "../lib/portal-context";
 import { usePageChrome, PageHeader } from "../shell/portal-shell";
 import { Pill, IconDisc, SkeletonCards, EmptyState, ErrorCard, useLoad, useToast, errorText, type Load, RouteLine } from "../ui/kit";
@@ -143,6 +148,12 @@ function NewQuote({ onBack, onSent }: { onBack: () => void; onSent: () => void }
     phone: data.requester.phone || "",
     documents: { maxFiles: DOCS_MAX, maxBytes: DOC_MAX_BYTES, stage: portalStageQuoteDocument },
     mustPickPort: data.port_must_pick,
+    office: data.offices.length
+      ? {
+          regions: data.offices.map((o) => o.region),
+          ask: (region, onChange) => <OfficeChoice offices={data.offices} value={region} onChange={onChange} />,
+        }
+      : undefined,
     send: async (body) => ({ reference: (await portalCreateQuote(body, getLang())).public_ref }),
     errorText,
     onSent,
@@ -191,6 +202,24 @@ function Requester({ who }: { who: PortalQuoteForm["requester"] }) {
       </dl>
       <p className="mt-3 text-sm text-muted-foreground">{t("portal.quote.knownHint")}</p>
     </section>
+  );
+}
+
+/** Which office should answer. The first choice, already made, is to leave it to the team. */
+function OfficeChoice({ offices, value, onChange }: { offices: PortalQuoteForm["offices"]; value: string; onChange: (region: string) => void }) {
+  const { t } = useTranslation();
+  const fr = getLang() === "fr";
+  const card = (region: string, title: string, description = "") => (
+    <SelectCard key={region} name="quote-office" value={region} checked={value === region} onChange={onChange} title={title} description={description} />
+  );
+  return (
+    <fieldset>
+      <legend className="field-label">{t("portal.quote.office.title")}</legend>
+      <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {card("", t("portal.quote.office.team"), t("portal.quote.office.teamHint"))}
+        {offices.map((o) => card(o.region, fr ? o.name_fr : o.name_en))}
+      </div>
+    </fieldset>
   );
 }
 

@@ -167,6 +167,12 @@ export type QuoteDoor = {
   documents: { maxFiles: number; maxBytes: number; stage: StageDocument };
   /** Must a sea or air request choose its ports from the list (PRT-05)? */
   mustPickPort: boolean;
+  /**
+   * Which of the company's offices should answer, when there is a choice to make
+   * (27/12/2026). The door draws the question, so the website, which never asks
+   * it, does not download it. "" is "let the team decide".
+   */
+  office?: { regions: string[]; ask: (region: string, onChange: (region: string) => void) => React.ReactNode };
   send: (body: object) => Promise<{ reference: string | null }>;
   errorText: (e: unknown) => string;
   /** Sent: the page behind the form shows the request. */
@@ -200,6 +206,8 @@ type Draft = ServicePick & {
   requester_company: string;
   requester_email: string;
   requester_phone: string;
+  /** Asked in the portal only; "" leaves it to the team. */
+  office_region: string;
 };
 
 const EMPTY: Draft = {
@@ -223,6 +231,7 @@ const EMPTY: Draft = {
   requester_company: "",
   requester_email: "",
   requester_phone: "",
+  office_region: "",
 };
 
 /** Which pair of route labels a card asks for — a port for sea, an airport for air, a place otherwise. */
@@ -370,6 +379,8 @@ export function QuoteWizard({
       // class D, best-effort: typed ports are fine then, and the server has the last word.
       .catch(() => undefined);
   }, [portKind, askMustPick]);
+  // An office kept in a draft and no longer offered is the team's to decide again.
+  const officeRegion = door?.office?.regions.includes(f.office_region) ? f.office_region : "";
   /* No movement to describe, so no step to describe it in. */
   const noRoute = shape === "NONE";
   // Air freight is priced on weight and volume, so it asks for the packages (E2E-19).
@@ -513,6 +524,7 @@ export function QuoteWizard({
             requester_email: f.requester_email.trim(),
           }),
       requester_phone: f.requester_phone.trim() || undefined,
+      ...(officeRegion ? { office_region: officeRegion } : {}),
       ...(chosenWeb
         ? {
             website_service_id: chosenWeb.service_type_id,
@@ -858,6 +870,7 @@ export function QuoteWizard({
         {stepKey === "contact" && (
           <div className="space-y-4">
             {door?.requester}
+            {door?.office?.ask(officeRegion, (region) => set("office_region", region))}
             <div className="grid gap-4 sm:grid-cols-2">
               {door ? null : (
               <>

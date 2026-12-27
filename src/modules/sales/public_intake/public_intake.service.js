@@ -6,6 +6,7 @@ const enquiryRepo = require("../inbound_intake/inbound_intake.repo");
 const reference = require("../inbound_intake/inbound_intake.reference");
 const attachments = require("./attachments");
 const geoPlace = require("../../operations/geo_place/geo_place.service");
+const entities = require("../../master/corporate_entity/corporate_entity.repo");
 const vault = require("../../vault/document_vault/document_vault.service");
 const websiteService = require("../../operations/service_type_web/website-service");
 const { quoteRequest, quotePorts } = require("@praxis/shared");
@@ -262,14 +263,9 @@ async function websiteEntityId(client, data) {
     return await quote.resolveEntityId(client, { data });
   } catch (e) {
     if (!(e instanceof AppError) || e.code !== "ENTITY_REQUIRED") throw e;
-    const { rows } = await client.query(
-      `SELECT entity_id FROM corporate_entity
-        WHERE is_active IS NOT false
-        ORDER BY is_group_parent DESC NULLS LAST, created_at ASC, entity_id ASC
-        LIMIT 1`,
-    );
-    if (!rows[0]) throw e;
-    return rows[0].entity_id;
+    const [preferred] = await entities.activeInOrder(client);
+    if (!preferred) throw e;
+    return preferred.entity_id;
   }
 }
 
