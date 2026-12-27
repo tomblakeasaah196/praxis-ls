@@ -2,7 +2,7 @@
 /**
  * GENERATED FILE — do not hand-edit.
  * The site copy catalogue: every `site.*` string a tenant may override.
- * 1341 keys in 40 sections.
+ * 1342 keys in 40 sections.
  * Source: public-web/src/lib/i18n-dict.ts
  * Regenerate with: node scripts/gen/gen-site-copy-catalogue.js
  *
@@ -1218,6 +1218,7 @@ exports.SITE_COPY_ENTRIES = [
   ["site.trackPage.askDesk","trackPage","Ask Desk","Ask the desk","Contacter le bureau"],
   ["site.trackPage.closed","trackPage","Closed","All visible stages are complete","Toutes les étapes visibles sont terminées"],
   ["site.trackPage.current","trackPage","Current","Current stage","Étape en cours"],
+  ["site.trackPage.dateToConfirm","trackPage","Date To Confirm","Date to be confirmed","Date à confirmer"],
   ["site.trackPage.destination","trackPage","Destination","Destination","Destination"],
   ["site.trackPage.failedTitle","trackPage","Failed Title","The lookup did not go through","La recherche n’a pas abouti"],
   ["site.trackPage.finished","trackPage","Finished","Nothing more is planned on this shipment.","Plus rien n’est prévu sur cet envoi."],
@@ -1234,7 +1235,7 @@ exports.SITE_COPY_ENTRIES = [
   ["site.trackPage.openPortal","trackPage","Open Portal","Open the client portal","Ouvrir le portail client"],
   ["site.trackPage.origin","trackPage","Origin","Origin","Origine"],
   ["site.trackPage.progress","trackPage","Progress","Progress","Avancement"],
-  ["site.trackPage.scheduled","trackPage","Scheduled","Scheduled","Prévu"],
+  ["site.trackPage.promised","trackPage","Promised","Delivery promised for","Livraison promise pour le"],
   ["site.trackPage.service","trackPage","Service","Service","Service"],
   ["site.trackPage.sub","trackPage","Sub","Enter the exact file reference shown on your shipment documents.","Saisissez la référence exacte indiquée sur vos documents d’expédition."],
   ["site.trackPage.theAnswer","trackPage","The Answer","Where this shipment is","Où se trouve cet envoi"],

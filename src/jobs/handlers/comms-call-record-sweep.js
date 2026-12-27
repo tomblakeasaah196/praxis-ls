@@ -24,14 +24,19 @@ module.exports = async function commsCallRecordSweep(job) {
     throw new Error("comms-call-record-sweep requires a live or sandbox tenant");
   }
 
+  // PR-3: the window is the TENANT's (setting comms.call_recording, seeded by
+  // 14020 at D7's 30 days). Read here rather than at boot so a tenant that
+  // shortens its window sees the change on the next daily tick, and clamped by
+  // callSettings so a typo (900 days, or 0) cannot turn a retention sweep into
+  // either a no-op or an accidental purge. Always LIVE's, for the calls TEST
+  // still holds from before 08/12/2026 too: it is the only one anybody can set.
+  const windows = kind === "retain"
+    ? await registry.withTenantConnection(tenantMeta, "live", (c) => callService.settingsFor(c))
+    : null;
+
   return registry.withTenantConnection(tenantMeta, env, async (c) => {
-    if (kind === "retain") {
-      // PR-3: the window is the TENANT's (setting comms.call_recording, seeded
-      // by 14020 at D7's 30 days). Read here rather than at boot so a tenant
-      // that shortens its window sees the change on the next daily tick, and
-      // clamped by callSettings so a typo (900 days, or 0) cannot turn a
-      // retention sweep into either a no-op or an accidental purge.
-      const { recording_retention_days: days, transcript_retention_days: textDays } = await callService.settingsFor(c);
+    if (windows) {
+      const { recording_retention_days: days, transcript_retention_days: textDays } = windows;
       const result = await pipeline.purgeExpiredAudio(c, { days });
       logger.info({ ...result, days, env, tenant: tenantMeta.slug }, "call audio retention applied");
       // PR-6 (audit G3): the tenant's text window, when it has chosen one.

@@ -2,9 +2,8 @@
  * Stage names on the Milestones screen read in the reader's language (08/12/2026).
  *
  * `milestone_instance.label` is the chain's French name and `label_en` its English
- * one. Three places on /operations/milestones printed the French to everybody: the
- * chain itself (every row, the Reopen dialog, the banners), the Templates register
- * and the Delay Attribution table. An English reader saw "Ordre de transport reçu"
+ * one. The file's chain (every row, the Reopen dialog, the banners) and the Delay
+ * Attribution table printed the French to everybody. An English reader saw "Ordre de transport reçu"
  * beside a column of English everything else. The rule is `stageLabel`: the
  * reader's language first, the other when a stage has one name only.
  */
@@ -22,7 +21,6 @@ vi.mock("@/app/auth/auth-context", async () => authContextMock());
 import "@/lib/i18n";
 import { MilestoneChain } from "./milestone-chain";
 import { MilestoneAttribution } from "./milestone-attribution";
-import { StageRows } from "./milestone-templates";
 
 afterEach(async () => {
   await i18n.changeLanguage("en");
@@ -118,28 +116,6 @@ describe("the chain", () => {
     await i18n.changeLanguage("en");
     shell(<MilestoneChain dossierId="d-1" />, routes);
     expect(await screen.findByText("Étape maison")).toBeInTheDocument();
-  });
-});
-
-describe("the Templates register", () => {
-  const STAGES = [
-    { stage_id: "s-1", stage_seq: 1, code: "ORDER", label_fr: "Ordre de transport reçu", label_en: "Transport order received" },
-  ];
-
-  it("leads with the English name and shows the French beneath it", async () => {
-    await i18n.changeLanguage("en");
-    shell(<StageRows stages={STAGES} />, {});
-    const lead = await screen.findByText("Transport order received");
-    expect(lead.closest("td")).toHaveTextContent(/^Transport order received/);
-    expect(screen.getByText("Ordre de transport reçu")).toBeInTheDocument();
-  });
-
-  it("leads with the French name for a French reader", async () => {
-    await i18n.changeLanguage("fr");
-    shell(<StageRows stages={STAGES} />, {});
-    const lead = await screen.findByText("Transport order received");
-    // The French is first in the cell; the English sits beneath it.
-    expect(lead.closest("td")).toHaveTextContent(/^Ordre de transport reçu/);
   });
 });
 

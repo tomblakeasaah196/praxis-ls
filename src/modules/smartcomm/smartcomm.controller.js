@@ -457,10 +457,9 @@ module.exports = {
     res.json({ data: await commsDb(req, (c) => calls.processingDisclosure(c, { named: settingsAdmin === true })) });
   }),
   setCallScreen: A((c, req) => calls.setCallScreen(c, { design: req.body.design, actor: actor(req) })),
-  // CA-01: the company's stored call settings, on the current environment
-  // (the sweep and the settings screen both read per environment).
-  callCompanySettings: asyncHandler(async (req, res) =>
-    res.json({ data: await req.tenantDb((c) => calls.companySettings(c)) })),
+  // CA-01: the company's stored call settings, the ones calls read: LIVE's,
+  // whichever mode is on screen (setting.service.js keeps their writes there).
+  callCompanySettings: A((c) => calls.companySettings(c)),
   callCapabilities: asyncHandler(async (req, res) => {
     const [canDial, settingsAdmin, canTest] = await require("../../middleware/rbac").readPermissions(req, [
       ["MOD-64V", "create"], ["MOD-70", "edit"], ["MOD-64V", "test"],

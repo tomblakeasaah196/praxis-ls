@@ -503,6 +503,8 @@ async function rescheduleOnTargetChange(client, { before, after, actor }) {
         dossierId: after.dossier_id,
         date: new Date(after.promised_delivery_date).toISOString().slice(0, 10),
         source: "FILE_FORM",
+        // Until now the app had only its own date, and nobody was given that one.
+        first: !before.promised_delivery_date,
         actor,
       });
       return;

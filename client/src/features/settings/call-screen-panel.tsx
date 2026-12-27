@@ -8,7 +8,7 @@
  * They stand still until pointed at: two phones ringing on a settings page
  * would be decoration (index.css, `.call-still`).
  *
- * Unlike the switches below it, this one is saved for real calls whichever of
+ * Like the company switches below it, it is saved for real calls whichever of
  * LIVE and TEST is on the screen: a call never belongs to a mode.
  */
 import * as React from "react";
