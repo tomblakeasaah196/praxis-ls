@@ -9,6 +9,7 @@
 "use strict";
 
 const { routeFrom, routeTo } = require("../operations/_shared/file-route");
+const { NAMED_BY } = require("./portal_client.repo");
 
 /* ── settings ──────────────────────────────────────────────────────────── */
 
@@ -253,7 +254,8 @@ async function requests(client, { clientId, ids }) {
             COALESCE(dt.name_en, pt.name) AS doc_type_en, COALESCE(dt.name_fr, pt.name) AS doc_type_fr
        FROM client_request r
        LEFT JOIN dossier_visible d ON d.dossier_id = r.dossier_id
-       LEFT JOIN dictionary_ref dt ON dt.kind = 'DOCUMENT_TYPE' AND dt.code::text = r.doc_type_code
+       LEFT JOIN service_type st ON st.service_type_id = d.service_type_id
+       LEFT JOIN dictionary_ref dt ON dt.kind = 'DOCUMENT_TYPE' AND dt.code::text = ${NAMED_BY}
        -- A request keyed to a client document type with no dictionary twin
        -- (14260) is named by the type itself.
        LEFT JOIN party_document_type pt ON pt.document_type_id = r.party_document_type_id

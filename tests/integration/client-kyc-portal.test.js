@@ -143,4 +143,33 @@ d("Client KYC through the portal: asked, sent, accepted, filed, visible", () => 
     // Nothing is asked twice: the RCCM is on file, so no new request opens.
     expect(await openCodes()).not.toContain("BUSINESS_LICENSE");
   });
+
+  // The registry has no "BL_AWB", the one code an import file asks for: the client read the
+  // code itself on the portal, and "a question" in the email.
+  test("an import file asks for the Bill of Lading, an air one for the Air Waybill, on the portal and in the email", async () => {
+    const { requests: mailed } = require("../../src/modules/portal/portal_notify.repo");
+    const { requestById } = require("../../src/modules/portal/portal_client.repo");
+    const files = [];
+    try {
+      for (const [key, code] of [["SEA_FREIGHT_IMPORT", "BL"], ["AIR_FREIGHT_IMPORT", "MAWB"]]) {
+        const service = await one("SELECT service_type_id FROM service_type WHERE key = $1", [key]);
+        const file = await one(
+          "INSERT INTO dossier (ref, client_id, service_type_id, status) VALUES ($1, $2, $3, 'OPEN') RETURNING dossier_id",
+          [`BLN-${key}-${Date.now()}`, clientId, service.service_type_id],
+        );
+        files.push({ id: file.dossier_id, named: await one("SELECT name_en, name_fr FROM dictionary_ref WHERE kind = 'DOCUMENT_TYPE' AND code = $1", [code]) });
+      }
+      const asked = (await svc.requests(c, { clientId })).filter((r) => r.doc_type_code === "BL_AWB");
+      for (const f of files) {
+        const r = asked.find((x) => x.dossier_id === f.id);
+        expect([r.doc_type_en, r.doc_type_fr]).toEqual([f.named.name_en, f.named.name_fr]);
+        const [m] = await mailed(c, { clientId, ids: [r.client_request_id] });
+        expect([m.doc_type_en, m.doc_type_fr]).toEqual([f.named.name_en, f.named.name_fr]);
+        expect((await requestById(c, r.client_request_id)).doc_type_en).toBe(f.named.name_en);
+      }
+    } finally {
+      await c.query("DELETE FROM client_request WHERE dossier_id = ANY($1::uuid[])", [files.map((f) => f.id)]);
+      await c.query("DELETE FROM dossier WHERE dossier_id = ANY($1::uuid[])", [files.map((f) => f.id)]);
+    }
+  });
 });
