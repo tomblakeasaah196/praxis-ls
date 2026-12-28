@@ -154,7 +154,7 @@ async function insertLeaf(client, { code, parent, labelFr, labelEn, entityId }) 
     parent_code: parent.code,
     label_fr: labelFr,
     label_en: labelEn,
-    class: 4,
+    class: parent.class,
     normal_balance: parent.normal_balance,
     requires_analytic: parent.requires_analytic,
     is_postable: true,
@@ -162,6 +162,17 @@ async function insertLeaf(client, { code, parent, labelFr, labelEn, entityId }) 
     is_active: true,
     entity_id: entityId || null,
   });
+}
+
+/**
+ * A new account of someone's own under a heading, the next code of its
+ * sequence: a client's under 4111, a lender's under 162.
+ */
+async function openAccountUnder(client, { heading, labelFr, labelEn, entityId = null }) {
+  const parent = await lockHeading(client, heading);
+  const code = nextAuxCode(heading, await maxChildCode(client, heading));
+  await insertLeaf(client, { code, parent, labelFr, labelEn, entityId });
+  return code;
 }
 
 /**
@@ -176,11 +187,9 @@ async function allocateAux(client, { kind, partyId }) {
   if (!party) throw new AppError("NOT_FOUND", `${kind} not found`, 404);
   if (party.coa_aux_account) return { code: party.coa_aux_account, created: false };
 
-  const parent = await lockHeading(client, cfg.parent);
-  const code = nextAuxCode(cfg.parent, await maxChildCode(client, cfg.parent));
   const name = labelName(party, partyId);
-  await insertLeaf(client, {
-    code, parent, labelFr: `${cfg.labelFr} ${name}`, labelEn: `${cfg.labelEn} ${name}`, entityId: party.entity_id,
+  const code = await openAccountUnder(client, {
+    heading: cfg.parent, labelFr: `${cfg.labelFr} ${name}`, labelEn: `${cfg.labelEn} ${name}`, entityId: party.entity_id,
   });
   await client.query(
     `UPDATE ${cfg.table} SET coa_aux_account = $1, updated_at = now() WHERE ${cfg.pk} = $2`,
@@ -325,6 +334,7 @@ module.exports = {
   nextAuxCode,
   mirrorCodeFor,
   chooseMirrorCode,
+  openAccountUnder,
   allocateAux,
   ensureMirror,
   deactivateAux,

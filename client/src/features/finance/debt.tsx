@@ -9,8 +9,9 @@
  * been repaid; "Request Payment" asks for the next instalment by default.
  */
 import { pageShell } from "@/lib/layout";
-import { menuName, tr } from "@/lib/i18n";
+import { menuName, tr, tv } from "@/lib/i18n";
 import * as React from "react";
+import { loan as rules } from "@praxis/shared";
 import * as costingApi from "@/lib/costing-api";
 import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
@@ -43,6 +44,18 @@ const tone = (s?: string | null): Tone =>
   TONES[String(s || "").toUpperCase()] || "mute";
 const LENDERS = ["BANK", "THIRD_PARTY", "DIRECTOR"];
 
+/**
+ * What these terms cost, before anything is saved: equal monthly payments, as
+ * the schedule shows them once the loan is recorded, from the same arithmetic.
+ */
+function totalToRepay(f: { principal: string; interest_rate: string; started_on: string; due_on: string }) {
+  const plan = rules.schedule(
+    { principal: Number(f.principal), rate: Number(f.interest_rate) || 0, start: f.started_on || null, end: f.due_on || null },
+    { decimals: 0 },
+  );
+  return plan.lines.length ? plan : null;
+}
+
 /* ── create / edit engagement ── */
 function DebtForm({
   row,
@@ -65,6 +78,7 @@ function DebtForm({
     due_on: row?.due_on ?? "",
   });
   const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
+  const plan = totalToRepay(f);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   async function submit(e: React.FormEvent) {
@@ -172,6 +186,15 @@ function DebtForm({
             />
           </Field>
         </div>
+        {plan && (
+          <Callout tone="info" title={tv("Total to repay: {{amount}}", { amount: money(plan.total, row?.currency || "XAF") })}>
+            {tv("Interest: {{interest}}. First payment: {{payment}} on {{date}}.", {
+              interest: money(plan.interest, row?.currency || "XAF"),
+              payment: money(plan.lines[0].payment, row?.currency || "XAF"),
+              date: dateFmt(plan.lines[0].due_on),
+            })}
+          </Callout>
+        )}
         {error && <ErrorState message={error} />}
         <FormButtons
           busy={busy}

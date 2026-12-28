@@ -33,11 +33,14 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ABOVE_OWN_ACCESS` | — | — |
 | `ACCEPTANCE_PROOF_MISSING` | 422 | — |
 | `ACCEPT_FIELDS_REQUIRED` | 422 | — |
+| `ACCOUNT_CLOSED` | 422 | — |
 | `ACCOUNT_CURRENCY` | — | — |
 | `ACCOUNT_CURRENCY_LOCKED` | — | — |
 | `ACCOUNT_INACTIVE` | 422 | — |
+| `ACCOUNT_IS_A_HEADING` | — | — |
 | `ACCOUNT_MANAGER_INACTIVE` | 422 | — |
 | `ACCOUNT_MISMATCH` | 422 | — |
+| `ACCOUNT_MISSING` | 422 | — |
 | `ACCOUNT_NOT_CASH_CAPABLE` | 422 | — |
 | `ACCOUNT_NOT_POSTABLE` | 422 | — |
 | `ACCOUNT_OF_ONE_PARTY` | — | — |
@@ -808,6 +811,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PARENT_POSTABLE` | 422 | — |
 | `PARTICIPANT_FORBIDDEN` | 403 | — |
 | `PARTY_GONE` | — | — |
+| `PARTY_NOT_FOUND` | 404 | — |
 | `PART_AUDIO_DELETED` | 409 | — |
 | `PART_COUNT_TOO_LOW` | 409 | — |
 | `PART_NOT_DECLARED` | 409 | — |
