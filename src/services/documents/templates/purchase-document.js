@@ -96,6 +96,7 @@ const supplierInvoice = p.paper(BILL, (d, cfg, entity) => {
       [L("Facturé à", "Billed To"), entity.legal_name, { span: 2 }],
       [L("N° du fournisseur", "Supplier's Number"), d.supplier_ref, { mono: true }],
       [L("Bon de commande", "Purchase Order"), d.po_ref, { mono: true }],
+      [L("Sans bon de commande", "No Purchase Order"), d.no_po ? p.pick(d.no_po, cfg) : null],
     ]),
     p.priceTable(money, cfg),
     ...totals(d, money, cfg, [[L("Retenue à la source", "Tax Withheld"), t.wht_total]], { left: t.net_payable, label: L("Net à payer", "Amount to Pay") }),

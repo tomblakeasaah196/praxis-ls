@@ -10,13 +10,16 @@
  * one that names its purchase order with the order and what was received (three
  * ways, within a tolerance set in the settings), then asks for the same approval.
  * All SQL is in the repo.
+ *
+ * A bill rests on its purchase order, or on the reason it has none with the day
+ * it is due (D12, BIL-06): asked by `restsOn` whenever one is entered or corrected.
  */
 "use strict";
 
-const { rounding: { round } } = require("@praxis/shared");
+const { rounding: { round, percentOf } } = require("@praxis/shared");
 const repo = require("./supplier_invoice.repo");
 const events = require("./supplier_invoice.events");
-const { matchThreeWay, lineHt, vatByLine, billVat, buildPostingLines, payState, netPayable } = require("./supplier_invoice.rules");
+const { matchThreeWay, restsOn, assertOrderFits, BILLABLE_ORDERS, lineHt, vatByLine, billVat, buildPostingLines, payState, netPayable } = require("./supplier_invoice.rules");
 const grnService = require("../goods_received/goods_received.service");
 const journalEntry = require("../../finance/journal_entry/journal_entry.service");
 const partyAccounting = require("../../master/party-accounting.service");
@@ -92,16 +95,53 @@ async function assertFileNamed(client, { dossierId, lines, then }) {
   );
 }
 
-async function createDraft(client, { entityId, supplierId = null, poId = null, grnId = null, dossierId = null, supplierRef = null, currency = "XAF", vatTotal = null, whtTotal = 0, invoiceDate = null, dueOn = null, lines: asked = [], actor = {} }) {
+/** The approved orders a bill can be entered on, for the form that asks for one first. */
+const ordersToBill = (client, q = {}) => repo.ordersToBill(client, { statuses: BILLABLE_ORDERS, q: q.q, limit: q.limit });
+
+/**
+ * One of them with its lines as the bill's own: each charge with the account it
+ * is booked on and the VAT it deducts, at the quantity and price ordered.
+ */
+async function orderToBill(client, poId) {
+  const order = await repo.orderFacts(client, poId);
+  if (!order || !BILLABLE_ORDERS.includes(order.status)) throw new AppError("NOT_FOUND", "Purchase order not found", 404);
+  const decimals = await decimalsOf(client, order.currency);
+  const lines = [];
+  for (const it of await repo.orderItems(client, poId)) {
+    const at = it.dictionary_item_id ? await repo.chargeBooking(client, it.dictionary_item_id) : null;
+    lines.push({
+      ...it, container_type_ref_id: null,
+      vat_amount: percentOf(lineHt(it, decimals), at && at.vat_rate_percent, decimals),
+      expense_account: at ? at.expense_account : null, account_label_en: at ? at.account_label_en : null,
+      account_label_fr: at ? at.account_label_fr : null, requires_analytic: at ? at.requires_analytic : null,
+    });
+  }
+  return { ...order, lines };
+}
+
+/**
+ * What the bill rests on, checked: its order fits it, or its reason is said. The
+ * columns to store. `was`, the bill as it stood: an order it already had, for the
+ * same supplier, company and currency, is not asked again (it may be reopened
+ * meanwhile).
+ */
+async function basisOf(client, bill, was = {}) {
+  const kept = ["po_id", "supplier_id", "entity_id", "currency"].every((k) => bill[k] === was[k]);
+  if (bill.po_id && !kept) assertOrderFits(await repo.orderFacts(client, bill.po_id), bill);
+  return restsOn(bill);
+}
+
+async function createDraft(client, { entityId, supplierId = null, poId = null, noPoReason = null, noPoNote = null, grnId = null, dossierId = null, supplierRef = null, currency = "XAF", vatTotal = null, whtTotal = 0, invoiceDate = null, dueOn = null, lines: asked = [], actor = {} }) {
   await client.query("BEGIN");
   try {
     await assertSupplierUsable(client, supplierId, { required: true, lock: true, notBlocked: true });
+    const basis = await basisOf(client, { entity_id: entityId, supplier_id: supplierId, currency, po_id: poId, no_po_reason: noPoReason, no_po_note: noPoNote, due_on: dueOn });
     const lines = await withAccounts(client, asked);
     await assertFileNamed(client, { dossierId, lines, then: "Choose the file, then save again." });
     const decimals = await decimalsOf(client, currency);
     // What it is worth until it is posted, when the entry's own rate replaces it.
     const rate = (await fx.rateOrNull(client, currency, invoiceDate || undefined)) ?? 1;
-    const si = await repo.insertSI(client, { entity_id: entityId, supplier_id: supplierId, po_id: poId, grn_id: grnId, dossier_id: dossierId, supplier_ref: supplierRef, currency, fx_rate: rate, vat_total: billVat(lines, vatTotal, decimals), wht_total: round(whtTotal, decimals), invoice_date: invoiceDate, due_on: dueOn, status: "DRAFT" });
+    const si = await repo.insertSI(client, { entity_id: entityId, supplier_id: supplierId, ...basis, grn_id: grnId, dossier_id: dossierId, supplier_ref: supplierRef, currency, fx_rate: rate, vat_total: billVat(lines, vatTotal, decimals), wht_total: round(whtTotal, decimals), invoice_date: invoiceDate, due_on: dueOn, status: "DRAFT" });
     if (lines.length) await replaceLines(client, si.supplier_invoice_id, lines, decimals);
     await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: ref(si.supplier_invoice_id), after: si });
     await client.query("COMMIT");
@@ -130,15 +170,19 @@ async function updateDraft(client, { supplierInvoiceId, patch = {}, lines: asked
     }
     const next = { ...si, ...patch };
     await assertSupplierUsable(client, next.supplier_id, { required: true, lock: true, notBlocked: next.supplier_id !== si.supplier_id });
+    const basis = await basisOf(client, next, si);
     const lines = asked ? await withAccounts(client, asked) : await repo.listLines(client, supplierInvoiceId);
     await assertFileNamed(client, { dossierId: next.dossier_id, lines, then: "Choose the file, then save again." });
-    const decimals = await decimalsOf(client, si.currency);
+    const decimals = await decimalsOf(client, next.currency);
     const byLine = lines.some((l) => l.vat_amount !== null && l.vat_amount !== undefined);
     const updated = await repo.update(client, supplierInvoiceId, {
       ...patch,
+      ...basis,
       status: "DRAFT",
       vat_total: billVat(lines, patch.vat_total ?? (byLine ? null : si.vat_total), decimals),
       wht_total: round(next.wht_total, decimals),
+      // What it is worth until it is posted, in the currency of the order it was moved to.
+      ...(next.currency === si.currency ? {} : { fx_rate: (await fx.rateOrNull(client, next.currency, next.invoice_date || undefined)) ?? 1 }),
       // The day chosen for its entry went with the date it had.
       entry_on: next.invoice_date === si.invoice_date ? si.entry_on : null,
     });
@@ -190,8 +234,10 @@ async function computeMatch(client, si, lineRows) {
   const poLines = si.po_id ? await repo.poLineQty(client, si.po_id) : [];
   const prTotal = po && po.pr_id ? await repo.prTotal(client, po.pr_id) : null;
   return matchThreeWay({
+    poTotalHt: po ? po.total_ht : null,
     poTotal: (po && po.total_ttc) || 0,
     invoiceTotalHt: invoiceHt,
+    invoiceVat: si.vat_total,
     grnExists,
     tolerancePercent: tolerance,
     prTotal,
@@ -442,6 +488,7 @@ async function get(client, id) {
   const vats = vatByLine(lines, si.vat_total, await decimalsOf(client, si.currency));
   si.lines = lines.map((l, i) => ({ ...l, vat_amount: vats[i] }));
   si.payments = await repo.listPayments(client, id);
+  si.order = si.po_id ? await repo.orderFacts(client, si.po_id, id) : null;
   return si;
 }
 
@@ -464,4 +511,4 @@ onApproved.register("supplier_invoice", (client, { id, actor }) =>
   post(client, { supplierInvoiceId: id, sourceDocRef: "approval:" + id, actor: actor || {}, viaChain: true }), { atomic: true });
 onApproved.registerReject("supplier_invoice", (client, { id, actor }) => sentBack(client, { id, actor: actor || {} }));
 
-module.exports = { createDraft, updateDraft, match, submit, post, recordPayment, reverse, get, list, chargeBooking };
+module.exports = { ordersToBill, orderToBill, createDraft, updateDraft, match, submit, post, recordPayment, reverse, get, list, chargeBooking };

@@ -582,6 +582,10 @@ Dr  4452 État, TVA récupérable sur achats ............ amount_HT × 19.25%   
 
 Line by line, the VAT goes on the account named by the charge's own purchase rule (4453 for transport), and on 4452 only when it names none (`src/shared/finance/input-vat.js`).
 
+**What it rests on** (D12, BIL-06). A bill names its approved purchase order, or says why it has none: rent, a shipping line or carrier on credit, water, electricity, telephone or internet, or another reason in words (`packages/shared/rules/bill-without-order.js`). Without an order it also gives its due date: it is a debt to pay later. The order must be this supplier's and this company's, in the bill's currency. A small cost paid at once is not a bill: it is a payment request with its receipt.
+
+**Set against its order before VAT** (BIL-07). The order's total before VAT with the bill's lines before VAT, the order's earlier bills counted, so a bill equal to its order matches whether or not it has VAT. An order that kept only its total with VAT is compared with VAT on both sides. Nothing in the entry above changes.
+
 **When it posts** (INV-04). With an approval chain on supplier invoices, its last approval posts it, on the day chosen when it was sent for approval. Without one, **Post** does. The day proposed is the date on the bill, or the first day of an open month when its own is closed.
 
 Payment:

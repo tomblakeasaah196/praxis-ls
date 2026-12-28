@@ -61,7 +61,7 @@ d("a supplier's invoice and its approval (real Postgres)", () => {
   /** Office supplies: 100,000 and 19,250 of VAT unless said otherwise. */
   async function draft({ day = DAY, amount = 100000, vat = 19250 } = {}) {
     const bill = await bills.createDraft(c, {
-      entityId: ENTITY, supplierId: supplier, supplierRef: `F-${tag}`, invoiceDate: day, actor: maker,
+      entityId: ENTITY, supplierId: supplier, supplierRef: `F-${tag}`, invoiceDate: day, dueOn: REOPENS, noPoReason: "OTHER", noPoNote: "Bought at the counter", actor: maker,
       lines: [{ label: "Paper", unit_price: amount, vat_amount: vat, expense_account: "6051" }],
     });
     return bill.supplier_invoice_id;

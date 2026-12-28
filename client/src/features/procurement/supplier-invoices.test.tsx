@@ -7,6 +7,9 @@
  *
  * Picking the charge now says the rest: the account it is booked on, whether it
  * needs a file, and the VAT it deducts, which each charge has an account for.
+ *
+ * And the form asks first for the purchase order the bill is for, or why there
+ * is none (BIL-06).
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
@@ -46,6 +49,11 @@ const CHARGES = [
   { dictionary_item_id: HAULAGE, code: "#E023", label_en: "Road Haulage", label_fr: "Transport routier", direction: "EXPENSE", is_disbursement: false, is_active: true, siblings: [] },
   { dictionary_item_id: PORT, code: "#D096", label_en: "Port Charges", label_fr: "Frais portuaires", direction: "DISBURSEMENT", is_disbursement: true, is_active: true, siblings: [] },
 ];
+const ORDER = {
+  po_id: "44444444-4444-4444-8444-444444444444", ref: "DEMO-PO-2026-0003", status: "APPROVED_LOCKED", entity_id: "ent-1", supplier_id: "sup-1", supplier_name: "Example Haulage",
+  dossier_id: "file-1", file_ref: "DEMO-SFI-2026-0007", currency: "XAF", total_ht: "300000.00", total_vat: "57750.00", total_ttc: "357750.00", due_on: null, ordered_on: "2026-12-01", billed_ht: "0",
+};
+const orderSearches: string[] = [];
 const searches: string[] = [];
 const ROUTES: Record<string, RouteFixture> = {
   "/financial-dictionary/search": (path: string) => {
@@ -61,6 +69,17 @@ const ROUTES: Record<string, RouteFixture> = {
     dictionary_item_id: PORT, expense_account: "4731", account_label_en: "Paid for clients", account_label_fr: "Débours clients",
     requires_analytic: true, vat_rate_percent: null,
   },
+  "/supplier-invoices/orders": (path: string) => {
+    orderSearches.push(path);
+    return [ORDER];
+  },
+  [`/supplier-invoices/orders/${ORDER.po_id}`]: {
+    ...ORDER,
+    lines: [{
+      dictionary_item_id: HAULAGE, label: "Road Haulage", qty: "2.0000", unit_price: "150000.00", vat_amount: 57750, tax_code_id: null, container_type_ref_id: null,
+      expense_account: "6131", account_label_en: "Third-party road transport", account_label_fr: "Transport routier tiers", requires_analytic: true,
+    }],
+  },
   "/tax-jurisdictions": [{ jurisdiction_id: "cm", country_code: "CM" }],
   "/tax-jurisdictions/cm/codes": [{ tax_code_id: "std", code: "TVA_STD", kind: "VAT", rate_percent: "19.25", applies_to: "sales" }],
   "/entities": [{ entity_id: "ent-1", legal_name: "Demo Freight SARL", code: "DEMO" }],
@@ -74,8 +93,8 @@ const ROUTES: Record<string, RouteFixture> = {
     return ACCOUNTS.filter((a) => `${a.code} ${a.label_en}`.toLowerCase().includes(typed.toLowerCase()));
   },
   "/supplier-invoices": [
-    { supplier_invoice_id: "aaaaaaaa-1", ref: null, supplier_ref: "FT-9", supplier_id: "sup-1", status: "DRAFT", invoice_date: "2026-12-10", amount_ttc: 0, draft_ttc: 357750, owed: null, approval: { waiting: false, by_chain: false, refused_because: null } },
-    { supplier_invoice_id: "bbbbbbbb-2", ref: "DEMO-SIN-2026-0002", supplier_id: "sup-1", status: "POSTED_LOCKED", amount_ttc: 119250, owed: 113750, owed_xaf: 113750 },
+    { supplier_invoice_id: "aaaaaaaa-1", ref: null, supplier_ref: "FT-9", supplier_id: "sup-1", status: "DRAFT", invoice_date: "2026-12-10", order_ref: "DEMO-PO-2026-0009", amount_ttc: 0, draft_ttc: 357750, owed: null, approval: { waiting: false, by_chain: false, refused_because: null } },
+    { supplier_invoice_id: "bbbbbbbb-2", ref: "DEMO-SIN-2026-0002", supplier_id: "sup-1", status: "POSTED_LOCKED", no_po_reason: "RENT", due_on: "2027-01-05", amount_ttc: 119250, owed: 113750, owed_xaf: 113750 },
     { supplier_invoice_id: "cccccccc-3", ref: "DEMO-SIN-2026-0001", supplier_id: "sup-1", status: "PAID", amount_ttc: 50000, amount_paid: 50000, owed: 0, owed_xaf: 0 },
   ],
 };
@@ -90,6 +109,7 @@ const show = (actions = ["view", "create", "edit", "approve"], routes: Record<st
 
 beforeEach(() => {
   searches.length = 0;
+  orderSearches.length = 0;
   h.create.mockReset().mockResolvedValue({ supplier_invoice_id: "new" });
   for (const call of [h.update, h.submit, h.post, h.reverse]) call.mockReset().mockResolvedValue({});
 });
@@ -102,6 +122,15 @@ describe("the list", () => {
     expect(row).toHaveTextContent(/357,750 XAF/);
     expect(document.body).not.toHaveTextContent(/aaaaaaaa/);
     expect(document.body).not.toHaveTextContent(/POSTED_LOCKED|Posted locked/);
+  });
+
+  it("says which order a bill is for, or why it has none, and shows what is owed with its due date", async () => {
+    show();
+    expect((await screen.findAllByText("FT-9"))[0].closest("tr")).toHaveTextContent("DEMO-PO-2026-0009");
+    const rent = screen.getAllByText("DEMO-SIN-2026-0002")[0].closest("tr") as HTMLElement;
+    expect(rent).toHaveTextContent("Rent");
+    expect(rent).toHaveTextContent(/113,750 XAF/);
+    expect(rent).toHaveTextContent("05 Jan 2027");
   });
 
   it("counts as still to pay only what is posted and not paid, less the tax withheld", async () => {
@@ -213,7 +242,7 @@ describe("a bill and its approval", () => {
     show(undefined, {
       ...list(refused, { entry_on: "2027-01-01" }),
       "/supplier-invoices/dddddddd-4": {
-        ...BILL, entity_id: "ent-1", dossier_id: "file-1", due_on: "2027-01-09", currency: "XAF", wht_total: "1000.00",
+        ...BILL, entity_id: "ent-1", dossier_id: "file-1", no_po_reason: "OTHER", no_po_note: "Ordered by phone", due_on: "2027-01-09", currency: "XAF", wht_total: "1000.00",
         lines: [
           { ...line, label: "Haulage", qty: "3.0000", unit_price: "20000.00", vat_amount: "11550", dictionary_item_id: HAULAGE, container_type_ref_id: CONTAINER, expense_account: "6131", account_label_en: "Third-party road transport", requires_analytic: true },
           { ...line, label: "Paper", unit_price: "90000.00", vat_amount: "17325" },
@@ -234,7 +263,7 @@ describe("a bill and its approval", () => {
     await user.click(form.getByRole("button", { name: "Save Changes" }));
     await waitFor(() => expect(h.update).toHaveBeenCalledTimes(1));
     expect(h.update.mock.calls[0]).toEqual(["dddddddd-4", expect.objectContaining({
-      entity_id: "ent-1", supplier_id: "sup-1", dossier_id: "file-1", supplier_ref: "FT-10", invoice_date: "2026-12-10", due_on: "2027-01-09", wht_total: 1000,
+      entity_id: "ent-1", supplier_id: "sup-1", po_id: null, no_po_reason: "OTHER", no_po_note: "Ordered by phone", dossier_id: "file-1", supplier_ref: "FT-10", invoice_date: "2026-12-10", due_on: "2027-01-09", wht_total: 1000,
       lines: [
         expect.objectContaining({ dictionary_item_id: HAULAGE, qty: 3, unit_price: 20000, vat_amount: 11550, container_type_ref_id: CONTAINER, expense_account: "6131" }),
         expect.objectContaining({ label: "Paper", unit_price: 80000, vat_amount: 15400, expense_account: "6051" }),
@@ -252,11 +281,104 @@ describe("a bill and its approval", () => {
   });
 });
 
+const openNew = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(await screen.findByRole("button", { name: "New Invoice" }));
+  return within(await screen.findByRole("dialog"));
+};
+const saved = async (user: ReturnType<typeof userEvent.setup>, form: ReturnType<typeof within>) => {
+  await waitFor(() => expect(form.getByRole("button", { name: "Create Draft" })).toBeEnabled());
+  await user.click(form.getByRole("button", { name: "Create Draft" }));
+  await waitFor(() => expect(h.create).toHaveBeenCalledTimes(1));
+  return h.create.mock.calls[0][0];
+};
+
+/** BIL-06: the server took a purchase order, and no screen ever asked for one. */
+describe("a bill and its purchase order", () => {
+  const pickOrder = async (user: ReturnType<typeof userEvent.setup>, form: ReturnType<typeof within>) => {
+    await user.click(form.getByRole("button", { name: "Purchase Order" }));
+    await user.click(await screen.findByRole("option", { name: /DEMO-PO-2026-0003/ }));
+    await waitFor(() => expect(form.getByRole("button", { name: "Purchase Order" })).toHaveTextContent("DEMO-PO-2026-0003 · Example Haulage"));
+  };
+
+  it("the order fills the supplier, the file and the lines, and the bill is saved on it", async () => {
+    const user = userEvent.setup();
+    show();
+    const form = await openNew(user);
+    await pickOrder(user, form);
+    expect(orderSearches.length).toBeGreaterThan(0);
+    const supplier = form.getByRole("combobox", { name: /^Supplier(?! VAT)/ });
+    await waitFor(() => expect(supplier).toHaveTextContent("Example Haulage"));
+    expect(supplier).toBeDisabled();
+    // Compared before VAT, as the server does.
+    expect(form.getByText("Order DEMO-PO-2026-0003, before VAT").parentElement).toHaveTextContent(/300,000/);
+    expect(form.getByText("Same as the order")).toBeInTheDocument();
+    expect(await saved(user, form)).toMatchObject({
+      po_id: ORDER.po_id, no_po_reason: null, supplier_id: "sup-1", dossier_id: "file-1", currency: "XAF",
+      // Two at 150,000, as ordered: the quantity is what the match compares.
+      lines: [{ dictionary_item_id: HAULAGE, qty: 2, unit_price: 150000, vat_amount: 57750, expense_account: "6131" }],
+    });
+  });
+
+  it("says how far the bill is from its order, with what was billed on it already", async () => {
+    const user = userEvent.setup();
+    show(undefined, { [`/supplier-invoices/orders/${ORDER.po_id}`]: { ...(ROUTES[`/supplier-invoices/orders/${ORDER.po_id}`] as object), billed_ht: "100000.00" } });
+    const form = await openNew(user);
+    await pickOrder(user, form);
+    expect(form.getByText("Billed on it already").parentElement).toHaveTextContent(/100,000/);
+    expect(form.getByText(/^100,000.* more than the order$/)).toBeInTheDocument();
+    const before = form.getByRole("textbox", { name: "Before VAT" });
+    await user.clear(before);
+    await user.type(before, "150000");
+    expect(form.getByText(/^50,000.* left to bill on the order$/)).toBeInTheDocument();
+  });
+
+  it("without one it cannot be saved until it says why and when it is due", async () => {
+    const user = userEvent.setup();
+    show();
+    const form = await openNew(user);
+    const supplier = form.getByRole("combobox", { name: /^Supplier(?! VAT)/ });
+    await untilOffered(supplier, "Example Haulage");
+    choose(supplier, "Example Haulage");
+    await user.click(form.getByRole("button", { name: "Not in the list: write it" }));
+    await user.type(form.getByRole("textbox", { name: "What is billed, line 1" }), "January");
+    await user.click(form.getByRole("button", { name: "Account" }));
+    await user.type(await screen.findByRole("combobox", { name: "Account" }), "office");
+    await user.click(await screen.findByRole("option", { name: /office/i }));
+    await user.type(form.getByRole("textbox", { name: "Before VAT" }), "500000");
+    const save = form.getByRole("button", { name: "Create Draft" });
+    expect(save).toBeDisabled();
+
+    await user.click(form.getByRole("button", { name: "This invoice has no purchase order" }));
+    expect(form.queryByRole("button", { name: "Purchase Order" })).toBeNull();
+    const why = form.getByRole("combobox", { name: /^Why There Is No Order/ });
+    choose(why, "Another reason");
+    await user.type(form.getByRole("textbox", { name: /^Due On/ }), "05012027");
+    // Another reason is said in words.
+    expect(save).toBeDisabled();
+    await user.type(form.getByRole("textbox", { name: /^The Reason/ }), "Ordered by phone");
+    expect(save).toBeEnabled();
+    choose(why, "Rent");
+    expect(await saved(user, form)).toMatchObject({ po_id: null, no_po_reason: "RENT", due_on: "2027-01-05" });
+  });
+
+  it("an order chosen after the lines were typed does not replace them, and sets the currency", async () => {
+    const user = userEvent.setup();
+    show(undefined, { [`/supplier-invoices/orders/${ORDER.po_id}`]: { ...(ROUTES[`/supplier-invoices/orders/${ORDER.po_id}`] as object), currency: "EUR" } });
+    const form = await openNew(user);
+    await user.type(form.getByRole("textbox", { name: "Before VAT" }), "280000");
+    await pickOrder(user, form);
+    expect(form.getByRole("textbox", { name: "Before VAT" })).toHaveValue("280,000");
+    expect(form.getByText(/^20,000.*EUR left to bill on the order$/)).toBeInTheDocument();
+  });
+});
+
 describe("entering a bill", () => {
   async function start(user: ReturnType<typeof userEvent.setup>) {
     show();
-    await user.click(await screen.findByRole("button", { name: "New Invoice" }));
-    const form = within(await screen.findByRole("dialog"));
+    const form = await openNew(user);
+    await user.click(form.getByRole("button", { name: "This invoice has no purchase order" }));
+    choose(form.getByRole("combobox", { name: /^Why There Is No Order/ }), "Shipping line or carrier on credit");
+    await user.type(form.getByRole("textbox", { name: /^Due On/ }), "31012027");
     const supplier = form.getByRole("combobox", { name: /^Supplier(?! VAT)/ });
     await untilOffered(supplier, "Example Haulage");
     expect(() => choose(supplier, "Not Checked Yet")).toThrow();

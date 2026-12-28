@@ -30,6 +30,7 @@ import type { Supplier } from "@/lib/masterdata-api";
 import * as api from "@/lib/procurement-api";
 import { map, shell, tone } from "./shared";
 import { BillFigures } from "./bill-figures";
+import { noOrderReason } from "./bill-order-reason";
 import { EditSupplierInvoice, SupplierInvoiceForm } from "./supplier-invoice-form";
 import { useCan } from "@/lib/route-access";
 import { statusWords } from "@/lib/status-words";
@@ -245,7 +246,16 @@ export function SupplierInvoicesPage() {
     {
       key: "supplier_id",
       label: tr("Supplier"),
-      render: (r) => (r.supplier_id ? sname[r.supplier_id] || "—" : "—"),
+      render: (r) => {
+        // What it rests on: its order, or why it has none.
+        const on = r.order_ref || noOrderReason(r.no_po_reason, r.no_po_note);
+        return (
+          <>
+            {r.supplier_id ? sname[r.supplier_id] || "—" : "—"}
+            {on && <span className="micro block">{on}</span>}
+          </>
+        );
+      },
     },
     { key: "invoice_date", label: tr("Date"), render: (r) => dateFmt(r.invoice_date) },
     {

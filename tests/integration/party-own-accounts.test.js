@@ -521,7 +521,7 @@ d("each party's own account (real Postgres)", () => {
     /** 100,000 with 19,250 of VAT, 5,500 of it withheld for the tax authority: they are paid 113,750. */
     async function bill(supplierId) {
       const draft = await bills.createDraft(c, {
-        entityId: ENTITY, supplierId, supplierRef: `B-${tag}`, vatTotal: 19250, whtTotal: 5500, dueOn: plusDays(-5), actor,
+        entityId: ENTITY, supplierId, supplierRef: `B-${tag}`, vatTotal: 19250, whtTotal: 5500, dueOn: plusDays(-5), noPoReason: "RENT", actor,
         lines: [{ label: "Fuel", qty: 1, unit_price: 100000, expense_account: "6051" }],
       });
       const out = await bills.post(c, { supplierInvoiceId: draft.supplier_invoice_id, entryDate: today, actor });
@@ -554,7 +554,7 @@ d("each party's own account (real Postgres)", () => {
     test("a bill on an account followed file by file is asked for its file when it is entered, and posts with it", () => isolated(async () => {
       const supplier = await newSupplier("Haulier");
       const enter = (dossierId) => bills.createDraft(c, {
-        entityId: ENTITY, supplierId: supplier, dossierId, vatTotal: 57750, actor,
+        entityId: ENTITY, supplierId: supplier, dossierId, vatTotal: 57750, noPoReason: "CARRIER_CREDIT", dueOn: today, actor,
         lines: [{ label: "Road transport", qty: 2, unit_price: 150000, expense_account: "6131" }],
       });
       await expect(enter(null)).rejects.toMatchObject({ code: "DOSSIER_REQUIRED", message: expect.stringContaining("account 6131") });
@@ -574,7 +574,7 @@ d("each party's own account (real Postgres)", () => {
     test("a bill in euros that waits comes to its lines and VAT, in euros and cents, wherever it is read", () => isolated(async () => {
       const supplier = await newSupplier("Abroad");
       const ref = `EUR-${tag}`;
-      const enter = (lines, vatTotal) => bills.createDraft(c, { entityId: ENTITY, supplierId: supplier, supplierRef: ref, currency: "EUR", vatTotal, lines, actor });
+      const enter = (lines, vatTotal) => bills.createDraft(c, { entityId: ENTITY, supplierId: supplier, supplierRef: ref, currency: "EUR", vatTotal, noPoReason: "RENT", dueOn: today, lines, actor });
       // 1.5 x 33.35 is 50.025: a line is rounded to the cents of its own currency, never to the franc.
       const { supplier_invoice_id: id } = await enter([
         { label: "Spare parts", qty: 1.5, unit_price: 33.35, expense_account: "6051" },
@@ -608,7 +608,7 @@ d("each party's own account (real Postgres)", () => {
         { dictionary_item_id: paper, label: "Paper", qty: 2, unit_price: 50000, vat_amount: 19250 },
         { dictionary_item_id: port, label: "Port", qty: 1, unit_price: 200000, vat_amount: 38500 },
       ];
-      const draft = await bills.createDraft(c, { entityId: ENTITY, supplierId: supplier, dossierId: file, whtTotal: 5500, lines, actor });
+      const draft = await bills.createDraft(c, { entityId: ENTITY, supplierId: supplier, dossierId: file, whtTotal: 5500, noPoReason: "CARRIER_CREDIT", dueOn: today, lines, actor });
       expect(Number(draft.vat_total)).toBe(115500);
       expect(draft.lines.map((l) => l.expense_account).sort()).toEqual(["4731", "6051", "6131"]);
       const { supplier_invoice: si } = await bills.post(c, { supplierInvoiceId: draft.supplier_invoice_id, entryDate: today, actor });

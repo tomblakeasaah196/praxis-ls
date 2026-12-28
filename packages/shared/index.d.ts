@@ -1518,6 +1518,16 @@ export declare namespace dictionarySibling {
   ): { to: T; to_mode: SiblingMode; reason: { en: string; fr: string } } | null;
 }
 
+/** Why a supplier's bill has no purchase order (BIL-06). See rules/bill-without-order.js. */
+export declare namespace billWithoutOrder {
+  type Reason = { readonly code: string; readonly en: string; readonly fr: string };
+  const OTHER: "OTHER";
+  const REASONS: readonly Reason[];
+  const CODES: readonly string[];
+  /** The reason in one language: the words somebody wrote, else the name of the code. */
+  function said(reason: string | null | undefined, note: string | null | undefined, lang: string): string | null;
+}
+
 /**
  * Which grant a lifecycle transition asks for, by TARGET state. The routes
  * mount these maps and the screens read them, so the button a role is offered

@@ -12,6 +12,10 @@ router.use(authMiddleware);
 router.get("/", requirePermission(MODULE, "view"), controller.list);
 // How a charge is booked on a bill: its account and its VAT, for the bill's form.
 router.get("/charges/:id", requirePermission(MODULE, "view"), controller.chargeBooking);
+// The approved orders a bill is entered on, and one with its lines (BIL-06).
+// Under this module's own grant: whoever enters bills may not open Purchase Orders.
+router.get("/orders", requirePermission(MODULE, "view"), controller.ordersToBill);
+router.get("/orders/:id", requirePermission(MODULE, "view"), controller.orderToBill);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
 router.post("/", requirePermission(MODULE, "create"), validator.create, controller.create);
 router.patch("/:id", requirePermission(MODULE, "edit"), validator.update, controller.update);

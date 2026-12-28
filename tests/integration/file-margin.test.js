@@ -90,7 +90,7 @@ d("what an operations file made (real Postgres)", () => {
        VALUES ($1, $1, $2, 'ACTIVE', 'VERIFIED', 'APPROVED') RETURNING supplier_id`,
       [`Example Supplies ${tag}${Math.random()}`, ENTITY],
     );
-    const draft = await svc.bills.createDraft(c, { entityId: ENTITY, supplierId, dossierId: file.dossierId, lines, actor });
+    const draft = await svc.bills.createDraft(c, { entityId: ENTITY, supplierId, dossierId: file.dossierId, noPoReason: "CARRIER_CREDIT", dueOn: today, lines, actor });
     const { supplier_invoice: bill } = await svc.bills.post(c, { supplierInvoiceId: draft.supplier_invoice_id, entryDate: today, actor });
     const event = { entity_ref: `supplier_invoice:${bill.supplier_invoice_id}` };
     await svc.costsIn.run(c, event);

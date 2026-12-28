@@ -1684,6 +1684,7 @@
       "actions": [
         "list_supplier_invoices",
         "get_supplier_invoice",
+        "list_orders_to_bill",
         "draft_supplier_invoice",
         "update_supplier_invoice",
         "submit_supplier_invoice",
