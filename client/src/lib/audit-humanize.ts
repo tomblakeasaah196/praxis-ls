@@ -392,6 +392,8 @@ const SPECIALS: Record<string, SpecialText> = {
   "debt.table_changed": { text: "You entered the bank's repayment table on a loan", kind: "update" },
   "debt.files_changed": { text: "You changed the files that share a loan", kind: "update" },
   "debt.reminders_changed": { text: "You changed the reminders of a loan", kind: "update" },
+  "debt.reminder": { text: "A reminder of a loan payment was sent", kind: "send" },
+  "debt.interest_not_booked": { text: "The interest of a loan could not be recorded", kind: "update" },
   "debt.party_updated": { text: "You changed a lender or borrower", kind: "update" },
   "document_signature.disowned.lockout": { text: "Signing was locked after a signature was disowned", kind: "security", sensitive: true },
   "document_signature.next_link": { text: "The next signing link was ready to send", kind: "update" },

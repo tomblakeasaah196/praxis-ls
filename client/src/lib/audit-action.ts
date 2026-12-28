@@ -505,6 +505,8 @@ const SPECIALS_FR: Record<string, string> = {
   "debt.table_changed": "Saisie du tableau d'amortissement de la banque",
   "debt.files_changed": "Modification des dossiers financés par un emprunt",
   "debt.reminders_changed": "Modification des rappels d'un emprunt ou d'un prêt",
+  "debt.reminder": "Envoi du rappel d'une échéance d'emprunt ou de prêt",
+  "debt.interest_not_booked": "Alerte : intérêts d'un emprunt ou d'un prêt non enregistrés",
   "debt.party_updated": "Modification d'un prêteur ou d'un emprunteur",
   "debt.payment_asked": "Demande de paiement pour un emprunt",
   "debt.repayment_recorded": "Saisie d'un remboursement à approuver",
