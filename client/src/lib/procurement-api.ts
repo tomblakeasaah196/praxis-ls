@@ -104,8 +104,18 @@ export type PurchaseOrder = {
   bank_block?: BankBlock;
   items?: PoItem[];
   payments?: { payment_id: string; amount: number; paid_on: string; note?: string | null }[];
+  /** On the list and on one order, from its payment requests and its bills' (BIL-08). */
+  money?: OrderMoney;
   status: string;
   created_at?: string;
+};
+export type OrderMoney = {
+  requested: number;
+  paid: number;
+  /** Still to pay the supplier. */
+  left: number;
+  /** What a payment request on the order may still ask for. */
+  to_request: number;
 };
 export type BankBlock = {
   bank?: string | null;
@@ -162,15 +172,7 @@ export const transitionPO = (
     method: "POST",
     body: { to, ...extra },
   });
-// 10721: pay a PO directly (legacy po_mark_paid) and the unlock loop.
-export const payPurchaseOrder = (
-  id: string,
-  body: { amount?: number; paid_on?: string; treasury_account_id?: string; note?: string },
-) =>
-  tenant<{ purchase_order: PurchaseOrder; amount_paid: number; status: string; outstanding: number }>(
-    `/purchase-orders/${id}/pay`,
-    { method: "POST", body },
-  );
+// 10721: the unlock loop. An order is paid by a payment request (costing-api requestPayment).
 export const unlockPurchaseOrder = (
   id: string,
   body: { action: "REQUEST_UNLOCK" | "UNLOCK" | "DENY_UNLOCK"; reason?: string },

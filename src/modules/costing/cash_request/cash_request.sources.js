@@ -19,11 +19,14 @@
  *   booked          for a debt in another currency: what the books hold of it,
  *                   in that currency and in francs, and what is paid already.
  *                   Paying it closes that account at those francs (E2E-95)
+ *   beforeAsked     what the source settles on its own first: a bill takes the
+ *                   money already paid on its purchase order (BIL-08)
  *   onPaid          what disbursing an instalment does to the source: a
  *                   supplier invoice gains its payment row and becomes PAID, a
  *                   payroll run becomes DISBURSED, a loan records its repayment,
- *                   a tax return becomes PAID. NEVER a posting: the request
- *                   already posted, and the source only records the fact.
+ *                   a tax return becomes PAID. NEVER a posting of the money:
+ *                   the request already posted it, and the source only records
+ *                   the fact. (An order hands its advance to its bills.)
  *
  * Accounts come from ('finance','accounts') through `accountFor`, with the
  * seeded chart's leaves as fallbacks, so a tenant that numbers its chart
@@ -38,6 +41,8 @@ const fx = require("../../../shared/finance/foreign-currency");
 const { accountFor } = require("../../../shared/config/finance-accounts");
 const partyAccounting = require("../../master/party-accounting.service");
 const { netPayable } = require("../../procurement/supplier_invoice/supplier_invoice.rules");
+const { PAYABLE } = require("../../procurement/purchase_order/purchase_order.rules");
+const orderMoney = require("../../procurement/order-money");
 const { audit, emitEvent, resolveActorId } = require("../../../shared/events/emit");
 const { moneyText } = require("../../../shared/text/figures");
 
@@ -122,8 +127,13 @@ const SUPPLIER_INVOICE = {
       // Less the tax withheld, which is paid to the tax authority instead.
       total: netPayable(si),
       paid_outside: round2(legacy.paid),
+      asked_elsewhere: await orderMoney.comingFromOrder(client, { poId: si.po_id, supplierInvoiceId: id }),
       lines: [{ label: "Supplier invoice " + ref, settle_account: await partyAccounting.accountOnEntry(client, { kind: "supplier", entryId: si.entry_id }) }],
     };
+  },
+  async beforeAsked(client, { sourceId, actor }) {
+    const si = await one(client, "SELECT po_id FROM supplier_invoice WHERE supplier_invoice_id = $1", [sourceId]);
+    if (si && si.po_id) await require("../../procurement/supplier_invoice/supplier_invoice.service").takeOrderPayments(client, { poId: si.po_id, actor });
   },
   async settles(client, id) {
     const si = await one(client, "SELECT supplier_id, entry_id FROM supplier_invoice WHERE supplier_invoice_id = $1", [id]);
@@ -142,6 +152,59 @@ const SUPPLIER_INVOICE = {
     const supplierInvoice = require("../../procurement/supplier_invoice/supplier_invoice.service");
     await supplierInvoice.recordPayment(client, {
       supplierInvoiceId: sourceId, amount, paidOn, entryId: entry.entry_id, treasuryAccountId,
+      note: "Payment request " + (cr.doc_number || cr.cash_request_id), actor,
+    });
+  },
+};
+
+/* ── Purchase order (Procurement, MOD-60) ───────────────────────────────────── */
+const PURCHASE_ORDER = {
+  module: "MOD-60",
+  action: "edit",
+  label: "Purchase order",
+  /**
+   * An order is paid before its bill: an advance to the supplier (4091, KB §B.9),
+   * which the bill takes off what it owes. So once its bills come to the whole
+   * order, their own payment is what is asked.
+   */
+  async describe(client, id) {
+    const po = await one(client,
+      `SELECT po.*, COALESCE(po.supplier_name, s.trading_name, s.name, s.legal_name) AS payee, s.coa_advance_account
+         FROM purchase_order po LEFT JOIN supplier_master s ON s.supplier_id = po.supplier_id
+        WHERE po.po_id = $1`, [id]);
+    if (!po) throw new AppError("NOT_FOUND", "Purchase order not found", 404);
+    if (po.status === "CLOSED") throw new AppError("BAD_STATE", "This purchase order is closed, so nothing more is paid on it", 422);
+    if (![...PAYABLE, "PAID"].includes(po.status)) {
+      throw new AppError("BAD_STATE", "Approve the purchase order before asking for its payment", 422);
+    }
+    const money = (await orderMoney.moneyOf(client, [id])).get(id);
+    if (!(money.total > 0)) throw new AppError("BAD_AMOUNT", "This purchase order has no amount to pay", 422);
+    if (money.billed_apart > 0 && !(money.to_request > 0)) {
+      throw new AppError("ORDER_BILLED", "The supplier's invoice is already in the books for this purchase order. Ask for the payment of that invoice", 409);
+    }
+    const label = "Purchase order " + (po.doc_number || String(id).slice(0, 8));
+    return {
+      entity_id: po.entity_id,
+      dossier_id: po.dossier_id || null,
+      currency: po.currency || "XAF",
+      beneficiary: po.payee || null,
+      label,
+      total: money.total,
+      // Recorded on the order before payment requests: it still counts.
+      paid_outside: money.unbooked,
+      asked_elsewhere: money.billed_apart,
+      // Theirs, or the general one until it is paid (`settles`).
+      lines: [{ label, settle_account: po.coa_advance_account || partyAccounting.PARTY.supplier.mirrors.ADVANCE }],
+    };
+  },
+  async settles(client, id) {
+    const po = await one(client, "SELECT supplier_id FROM purchase_order WHERE po_id = $1", [id]);
+    return po ? partyAccounting.advanceAccount(client, { kind: "supplier", partyId: po.supplier_id }) : null;
+  },
+  async onPaid(client, { sourceId, amount, paidOn, entry, treasuryAccountId, cr, actor }) {
+    const purchaseOrder = require("../../procurement/purchase_order/purchase_order.service");
+    await purchaseOrder.recordPayment(client, {
+      poId: sourceId, amount, paidOn, entryId: entry.entry_id, treasuryAccountId,
       note: "Payment request " + (cr.doc_number || cr.cash_request_id), actor,
     });
   },
@@ -386,7 +449,7 @@ const TREASURY_TRANSFER = { module: "MOD-82", action: "edit", label: "Treasury t
 const CASH_COUNT = { module: "MOD-83", action: "approve", label: "Cash count" };
 
 const SOURCES = {
-  SUPPLIER_INVOICE, PAYROLL, SALARY_ADVANCE, LOAN_REPAYMENT, TAX, CLIENT_REFUND, ASSET_PURCHASE, BANK_CHARGE,
+  SUPPLIER_INVOICE, PURCHASE_ORDER, PAYROLL, SALARY_ADVANCE, LOAN_REPAYMENT, TAX, CLIENT_REFUND, ASSET_PURCHASE, BANK_CHARGE,
   TREASURY_TRANSFER, CASH_COUNT,
 };
 

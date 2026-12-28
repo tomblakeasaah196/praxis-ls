@@ -35,6 +35,9 @@ const UNLOCK_FLOW = {
   DENY_UNLOCK: { from: "UNLOCK_REQUESTED", to: "APPROVED_LOCKED" },
 };
 
+/** An order money can be asked for: approved, and not yet paid in full or closed. */
+const PAYABLE = ["APPROVED_LOCKED", "PARTIAL", "RECEIVED"];
+
 /**
  * The status a PO is in once `paid` of `requested` has been paid — DERIVED,
  * never set by hand (same rule as cash_request.disbursementState and
@@ -99,4 +102,4 @@ function dueOn(deliveryOn, payDays) {
   return d.toISOString().slice(0, 10);
 }
 
-module.exports = { NEXT, assertTransition, computeTotals, netPayable, dueOn, UNLOCK_FLOW, poPayState };
+module.exports = { NEXT, assertTransition, computeTotals, netPayable, dueOn, UNLOCK_FLOW, PAYABLE, poPayState };
