@@ -35,6 +35,7 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { usePrompt } from "@/components/ui/use-prompt";
 import { useToast } from "@/components/ui/toast";
 import { useCan, useCanUseModule } from "@/lib/route-access";
+import { RecordDeposit } from "@/features/finance/record-deposit";
 import {
   ClientOnboarding,
   ClientPortalPeople,
@@ -96,6 +97,7 @@ export type StaffProof = {
   paid_on: string;
   reference: string | null;
   note: string | null;
+  dossier_id: string | null;
   dossier_ref: string | null;
   status: "SUBMITTED" | "CONFIRMED" | "REJECTED";
   review_note: string | null;
@@ -451,6 +453,9 @@ export function PaymentProofQueue({ clientId, compact = false, onChanged }: { cl
   const can = useCan("MOD-52");
   const { rows, error, loading, reload } = useList<StaffProof>(path);
   const [confirming, setConfirming] = React.useState<StaffProof | null>(null);
+  /** One that names no invoice is a deposit: Finance records it from here, already filled (BIL-01). */
+  const [recording, setRecording] = React.useState<StaffProof | null>(null);
+  const isDeposit = (p: StaffProof) => !p.allocations.length && can("create", "MOD-50");
   const [busy, setBusy] = React.useState<string | null>(null);
   const [prompt, promptDialog] = usePrompt();
   const toast = useToast();
@@ -539,8 +544,13 @@ export function PaymentProofQueue({ clientId, compact = false, onChanged }: { cl
                     {tr("Reject")}
                   </Button>
                 ) : null}
+                {p.status === "SUBMITTED" && can("create") && isDeposit(p) ? (
+                  <Button size="sm" onClick={() => setRecording(p)}>
+                    {tr("Record as a Deposit")}
+                  </Button>
+                ) : null}
                 {p.status === "SUBMITTED" && can("create") ? (
-                  <Button size="sm" loading={busy === p.payment_proof_id} onClick={() => setConfirming(p)}>
+                  <Button size="sm" variant={isDeposit(p) ? "outline" : undefined} loading={busy === p.payment_proof_id} onClick={() => setConfirming(p)}>
                     {tr("Confirm")}
                   </Button>
                 ) : null}
@@ -553,6 +563,16 @@ export function PaymentProofQueue({ clientId, compact = false, onChanged }: { cl
         proof={confirming}
         onClose={() => setConfirming(null)}
         onDone={() => {
+          reload();
+          onChanged?.();
+        }}
+      />
+      <RecordDeposit
+        open={!!recording}
+        claim={recording}
+        onClose={() => setRecording(null)}
+        onPaid={() => {
+          toast.success(tr("Recorded and confirmed."));
           reload();
           onChanged?.();
         }}

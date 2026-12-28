@@ -33,6 +33,8 @@ const { AppError } = require("../../../utils/errors");
  */
 const DOC_TYPES = {
   FINAL_INVOICE:         { label: "Final invoice",            module: "finance/final_invoice",         moduleKey: "MOD-51" },
+  // Finance and Sales both ask for a deposit (owner, 28/12/2026), so both read the paper.
+  DEPOSIT_INVOICE:       { label: "Deposit invoice",          module: "finance/deposit_invoice",       moduleKey: "MOD-50", alsoRead: ["MOD-27"] },
   PROFORMA_ADVANCE:      { label: "Advance receipt",          module: "finance/proforma",              moduleKey: "MOD-50" },
   CREDIT_NOTE:           { label: "Credit note",              module: "finance/credit_note",           moduleKey: "MOD-51" },
   PAYMENT_RECEIPT:       { label: "Payment receipt",          module: "finance/smart_receivables",     moduleKey: "MOD-52" },
@@ -424,6 +426,9 @@ const signableDocTypes = () => Object.keys(SIGNATURE_CEILING);
 const moduleKeyForDocType = (docType) =>
   (isDocType(docType) && DOC_TYPES[docType].moduleKey) || "MOD-70";
 
+/** The others whose grant opens it as well: a deposit invoice is Finance's and Sales'. */
+const alsoReadDocType = (docType) => (isDocType(docType) && DOC_TYPES[docType].alsoRead) || [];
+
 const isDocType = (docType) => Object.prototype.hasOwnProperty.call(DOC_TYPES, docType);
 
 /**
@@ -458,6 +463,6 @@ const COST_PROOF_MAX_BYTES = 15 * 1024 * 1024;
 
 module.exports = {
   COST_PROOF_TYPES, COST_PROOF_MAX_BYTES,
-  DOC_TYPES, isDocType, assertDocType, moduleKeyForDocType,
+  DOC_TYPES, isDocType, assertDocType, moduleKeyForDocType, alsoReadDocType,
   SIGNATURE_CEILING, signaturePolicyFor, signableDocTypes,
 };

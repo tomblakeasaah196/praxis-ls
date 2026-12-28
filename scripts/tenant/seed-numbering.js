@@ -47,6 +47,7 @@ const SCHEMES = {
   "MOD-32":    { code: "DN",   label: "Delivery note" },
   "MOD-27":    { code: "QUO",  label: "Quotation" },
   "MOD-50":    { code: "PRF",  label: "Proforma / customer advance" },
+  "MOD-50-DI": { code: "DI",   label: "Deposit invoice (own sequence, shares MOD-50 perms)" },
   "MOD-51":    { code: "INV",  label: "Final invoice" },
   "MOD-51-CN": { code: "CN",   label: "Credit note (own sequence, shares MOD-51 perms)" },
   "MOD-52":    { code: "RCT",  label: "Payment receipt" },

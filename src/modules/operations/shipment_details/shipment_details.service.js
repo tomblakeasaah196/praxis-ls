@@ -909,7 +909,7 @@ async function formFor(client, serviceTypeId, { lang = "en", dossierId = null } 
  * documents that carry the column (0661, 15865), so it can never become an
  * identifier from a payload.
  */
-const BILLING = new Set(["quotation", "invoice", "advance"]);
+const BILLING = new Set(["quotation", "invoice", "advance", "deposit_invoice"]);
 
 /**
  * The documents that carry the column (0661, and 15865 for the advance), each as
@@ -939,6 +939,8 @@ const SNAPSHOT_SQL = {
     "UPDATE delivery_note SET shipment_details_snapshot = $2 WHERE delivery_note_id = $1 AND shipment_details_snapshot IS NULL RETURNING delivery_note_id",
   advance:
     "UPDATE advance SET shipment_details_snapshot = $2 WHERE advance_id = $1 AND shipment_details_snapshot IS NULL RETURNING advance_id",
+  deposit_invoice:
+    "UPDATE deposit_invoice SET shipment_details_snapshot = $2 WHERE deposit_invoice_id = $1 AND shipment_details_snapshot IS NULL RETURNING deposit_invoice_id",
 };
 
 async function snapshotOnto(client, { table, id, dossierId = null, source = null }) {

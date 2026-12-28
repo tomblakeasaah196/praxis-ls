@@ -58,12 +58,47 @@ async function coverFor(client, { entityId, clientId, dossierId, amount, onDate,
   const quotation = await invoices.acceptedQuotationFor(client, { dossierId });
   if (!quotation) throw refused("QUOTATION_REQUIRED", QUOTATION_NEEDED);
   if (forUpdate) await repo.holdQuotation(client, quotation.quotation_id);
+  return shareOf(client, { quotation, entityId, clientId, dossierId, amount, onDate });
+}
+
+/** What `amount` pays for on its quotation, after what was billed, what is held and what was `asked` for before it. */
+async function shareOf(client, { quotation, entityId, clientId, dossierId, amount, onDate, asked = [] }) {
   const decimals = await decimalsOf(client);
+  const held = await repo.heldOn(client, { clientId, dossierId, entityId });
+  for (const { amount: whole, received, disbursement, service } of asked) {
+    // What came on it already is held; what is still to come pays for the rest of its own share, disbursements first.
+    const toServices = Math.max(round(service - Math.max(received - disbursement, 0), decimals), 0);
+    held.service = round(held.service + toServices, decimals);
+    held.rest = round(held.rest + whole - received - toServices, decimals);
+  }
   return coverOf(amount, {
     quoted: await quotedOn(client, quotation, onDate, decimals),
     billed: await repo.billedOn(client, { dossierId, entityId }),
-    held: await repo.heldOn(client, { clientId, dossierId, entityId }),
+    held,
   }, decimals);
+}
+
+/**
+ * What a deposit asked for will pay for, whether or not the company counts VAT
+ * on its deposits (`counted` says which): what its paper says before the money.
+ * `asked` is what other deposits on the file still wait for. A company that
+ * counts it is refused what `coverFor` would refuse when the money comes. For
+ * any other this is a line on a paper, so a file that cannot say it (no
+ * accepted quotation, no rate) has none: null.
+ */
+async function foreseen(client, { entityId, clientId, dossierId, amount, onDate, asked = [] }) {
+  const counted = await repo.countsDepositVat(client, entityId);
+  const quotation = await invoices.acceptedQuotationFor(client, { dossierId });
+  if (!quotation) {
+    if (counted) throw refused("QUOTATION_REQUIRED", QUOTATION_NEEDED);
+    return null;
+  }
+  try {
+    return { ...(await shareOf(client, { quotation, entityId, clientId, dossierId, amount, onDate, asked })), counted };
+  } catch (err) {
+    if (counted || !(err instanceof AppError)) throw err;
+    return null;
+  }
 }
 
 /** The lines that put a deposit on the client's account and its VAT on the State's. */
@@ -96,4 +131,4 @@ async function declaredIn(client, { advances, allocations }) {
   return { total: round(total, decimals), of };
 }
 
-module.exports = { coverFor, creditLines, declaredIn };
+module.exports = { coverFor, foreseen, creditLines, declaredIn };

@@ -160,6 +160,7 @@ const WORDS = {
   payment_allocation: ["payment set against an invoice", "payments set against invoices"],
   payment_proof: ["payment proof", "payment proofs"],
   payment_proof_allocation: ["payment proof naming an invoice", "payment proofs naming invoices"],
+  deposit_invoice: ["deposit invoice", "deposit invoices"],
   advance: ["customer advance", "customer advances"],
   invoice_advance: ["customer advance taken off an invoice", "customer advances taken off invoices"],
   treasury_transfer: ["treasury transfer", "treasury transfers"],

@@ -79,7 +79,8 @@ const MODULE_TOKENS = {
   "MOD-30": "TRO", // transit order
   "MOD-32": "DN", //  delivery note
   "MOD-27": "QTE", // quotation
-  "MOD-50": "PRO", // proforma / advance
+  "MOD-50": "PRO", // the receipt of a deposit (once "proforma / advance")
+  "MOD-50-DI": "DI", // deposit invoice (its own series, MOD-50's grants)
   "MOD-51": "INV", // final invoice
   "MOD-51-CN": "CN", // credit note (its own series, MOD-51's grants)
   "MOD-52": "REC", // receipt
@@ -128,8 +129,10 @@ const NOT_CONFIGURABLE = new Set(["MOD-29"]);
 
 // KYC documents can belong to a party that has not yet been linked to one of
 // the tenant's corporate entities. With no company there is no Document
-// Prefix, so these lead instead of the generic "DOC".
+// Prefix, so these lead instead of the generic "DOC". A deposit invoice starts
+// at three digits, SLAS-DI-2026-001, as the owner wrote it (28/12/2026).
 const MODULE_DEFAULT_SCHEMES = {
+  "MOD-50-DI": { padding: 3 },
   "MOD-01-DOC": { prefix: "ENT" },
   "MOD-03-DOC": { prefix: "CLI" },
   "MOD-04-DOC": { prefix: "SUP" },
@@ -191,7 +194,7 @@ function foldStored(moduleKey, stored) {
 function tenantScheme(moduleKey, stored) {
   return {
     code: tokenFor(moduleKey),
-    padding: DEFAULTS.padding,
+    padding: MODULE_DEFAULT_SCHEMES[keyOf(moduleKey)]?.padding || DEFAULTS.padding,
     reset: DEFAULTS.reset,
     separator: DEFAULTS.separator,
     year_digits: DEFAULTS.year_digits,

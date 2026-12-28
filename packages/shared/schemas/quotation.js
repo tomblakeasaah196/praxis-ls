@@ -419,6 +419,15 @@ function hasItsFigure(v, ctx) {
 const askDeposit = z.object(depositFields).strict().superRefine(hasItsFigure);
 const aiAskDeposit = z.object({ ...depositFields, quotation_id: uuid }).strict().superRefine(hasItsFigure);
 
+/** Billing, Pro Formas: its search and its page. */
+const proFormasQuery = z.object({
+  q: z.string().trim().max(120).optional(),
+  client_id: uuid.optional(),
+  dossier_id: uuid.optional(),
+  limit: z.coerce.number().int().positive().optional(),
+  offset: z.coerce.number().int().nonnegative().optional(),
+});
+
 /** On the link: who is accepting, before the emailed code (§3.4 "The link"). */
 const linkAcceptStart = z
   .object({
@@ -456,7 +465,7 @@ module.exports = {
   COSTING_QUOTABLE, familyOrder, fromCosting, targetMargin, commercialSettings, commercialSettingsStored, decline,
   SECTION_KEYS, EXTRACT_SECTIONS, TEXT_SECTIONS, TEMPLATE_TEXT_SECTIONS, ALWAYS_ON, LANGUAGES, DEFAULT_LANGUAGE, OUTPUTS, MAX_STORIES,
   section, sections, documentFields, templateSection, templateSections, template, templatePatch,
-  send, revise, share, ACCEPTANCE_WAYS, recordAcceptance, aiRecordAcceptance, askDeposit, aiAskDeposit, linkAcceptStart, linkAcceptComplete, linkAcceptConfirm, draftSections,
+  send, revise, share, ACCEPTANCE_WAYS, recordAcceptance, aiRecordAcceptance, askDeposit, aiAskDeposit, proFormasQuery, linkAcceptStart, linkAcceptComplete, linkAcceptConfirm, draftSections,
   FAMILY_MODES, DEFAULT_FAMILY_MODE, APPROVAL_STATES, MAX_NOTES, familyBilling, familyPrices, termsSettings,
   FAMILY_PRICE_REFUSALS, shareFamilyPrice, holdFamilyPrices,
   marginOf, figuresOf, needsLossReason, LOSS_REASON_MIN, submitForApproval,

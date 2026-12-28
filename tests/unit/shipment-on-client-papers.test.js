@@ -22,7 +22,7 @@ const { shipmentFacts } = require("../../src/services/documents/templates/shipme
 const { sampleIn } = require("../../src/services/documents/templates/sample-language");
 const paper = require("../helpers/printed-paper");
 
-const PAPERS = ["QUOTATION", "FINAL_INVOICE", "CREDIT_NOTE", "PROFORMA_ADVANCE", "PAYMENT_RECEIPT", "DELIVERY_NOTE"];
+const PAPERS = ["QUOTATION", "FINAL_INVOICE", "CREDIT_NOTE", "DEPOSIT_INVOICE", "PROFORMA_ADVANCE", "PAYMENT_RECEIPT", "DELIVERY_NOTE"];
 const LANGUAGES = ["en", "fr"];
 const company = { legal_name: "Example Transit", address: "Douala" };
 const page = (type, language = "en", over = {}) => registry.get(type)

@@ -326,6 +326,8 @@ export type Quotation = QuotationListRow & {
   /** In another currency, the francs one unit is worth on its invoice: today's on a draft, the
    *  one it was sent with after. Null in francs, and when no rate is on file. */
   exchange?: { rate: number; fixed: boolean } | null;
+  /** The operations file it is for, once there is one. */
+  dossier_id?: string | null;
   /** What its pro forma asks the client to pay now (BIL-01). Null until the client has accepted. */
   deposit_asked?: DepositAsked | null;
   updated_at: string | null;

@@ -1,0 +1,312 @@
+/**
+ * Deposits asked for and received (BIL-01): Billing › Proformas & Deposits, the
+ * two windows it opens, and what a client says they paid on their portal.
+ *
+ * What each test guards: Finance and Sales both ask for a deposit, Finance alone
+ * records the money; what is already known is never asked again; and the money
+ * always names the deposit invoice it pays.
+ */
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { axe } from "jest-axe";
+import * as React from "react";
+import { choose, optionsOf, untilOffered, valuesOf } from "@/test/choose";
+import { fixtures, renderScreen, type RouteFixture } from "@/test/screen-harness";
+import { ShellContext } from "@/app/layout/shell-context";
+import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
+import type { NavAccess } from "@/lib/nav-access";
+import type { DepositRow } from "@/lib/deposit-invoice-api";
+import { ProformasPage } from "./proformas";
+import DepositInvoiceOnDocument from "./deposit-invoice-on-document";
+import { PaymentProofQueue } from "@/features/portal/client-portal-staff";
+
+const id = (n: string) => `${n.repeat(8)}-${n.repeat(4)}-4${n.repeat(3)}-8${n.repeat(3)}-${n.repeat(12)}`;
+const ENTITY = id("a");
+const CLIENT = id("b");
+const FILE = id("c");
+const QUOTE = id("d");
+const DI = id("e");
+const OLD = id("9");
+const PAID_ON = id("8");
+const BANK = id("f");
+const MOMO = id("7");
+const PROOF = id("6");
+
+const h = vi.hoisted(() => ({ issue: vi.fn(), cancel: vi.fn(), pay: vi.fn(), go: vi.fn() }));
+
+vi.mock("@/lib/api-client", async () => (await import("@/test/screen-harness")).apiClientMock());
+vi.mock("@/app/auth/auth-context", async () => (await import("@/test/screen-harness")).authContextMock());
+vi.mock("@/lib/deposit-invoice-api", async (original) => ({
+  ...(await original<Record<string, unknown>>()),
+  issueDepositInvoice: h.issue,
+  cancelDepositInvoice: h.cancel,
+}));
+vi.mock("@/lib/finance-api", async (original) => ({ ...(await original<Record<string, unknown>>()), payAdvance: h.pay }));
+vi.mock("react-router-dom", async (original) => ({ ...(await original<Record<string, unknown>>()), useNavigate: () => h.go }));
+
+const row = (over: Partial<DepositRow>): DepositRow => ({
+  kind: "DEPOSIT_INVOICE", id: DI, doc_number: "DEMO-DI-2026-001", client_id: CLIENT, client_name: "Example Trading", dossier_id: FILE,
+  dossier_ref: "DEMO-SFI-2026-0007", quotation_id: QUOTE, amount: 5000000, received: 0, applied: 0, vat_amount: 0, issued_on: "2026-12-20",
+  received_on: null, advance_ids: [], status: "UNPAID", cancel_reason: null, ...over,
+});
+const older = row({ kind: "ADVANCE", id: OLD, doc_number: "DEMO-PRO-2026-00004", amount: 300000, received: 300000, applied: 100000, status: "PAID", advance_ids: [OLD], issued_on: "2026-11-02" });
+
+const file = { dossier_id: FILE, ref: "DEMO-SFI-2026-0007", client_id: CLIENT, client_name: "Example Trading", entity_id: ENTITY };
+const invoice = {
+  deposit_invoice_id: DI, doc_number: "DEMO-DI-2026-001", entity_id: ENTITY, client_id: CLIENT, client_name: "Example Trading",
+  dossier_id: FILE, dossier_ref: "DEMO-SFI-2026-0007", amount: 5000000, received: 0, status: "UNPAID", payments: [],
+};
+const ROUTES: Record<string, RouteFixture> = {
+  "/entities": [{ entity_id: ENTITY, legal_name: "Demo Freight SARL", code: "DEMO" }],
+  "/clients": [{ client_id: CLIENT, name: "Example Trading", code: "EX" }],
+  "/treasury-accounts": [
+    { treasury_account_id: BANK, entity_id: ENTITY, label: "Main bank", kind: "BANK", currency: "XAF", coa_code: "5211", is_primary: true, is_active: true },
+    { treasury_account_id: MOMO, entity_id: ENTITY, label: "Mobile money", kind: "MOMO", currency: "XAF", coa_code: "5521", is_primary: false, is_active: true },
+  ],
+  "/operations": [file],
+  [`/operations/${FILE}`]: file,
+  "/deposit-invoices": [row({}), older],
+  "/deposit-invoices/totals": { unpaid_count: 1, unpaid_amount: 5000000, held_amount: 200000 },
+  "/deposit-invoices/covers": { counted: false, disbursement: 4000000, service: 1000000, vat: 0, beyond: 0 },
+  [`/deposit-invoices/${DI}`]: invoice,
+  "/proformas/deposit-cover": { counted: false },
+  "/quotations/pro-formas": [
+    {
+      quotation_id: QUOTE, doc_number: "DEMO-QT-2026-0031", client_name: "Example Trading", dossier_id: FILE, dossier_ref: "DEMO-SFI-2026-0007", currency: "XAF",
+      total_ttc: 10385000, answered_at: "2026-12-18T09:00:00Z", deposit_asked: { basis: "PERCENT", percent: 50, amount: 5192500 }, deposit_invoices: [],
+    },
+    {
+      quotation_id: id("5"), doc_number: "DEMO-QT-2026-0032", client_name: "Example Trading", dossier_id: null, dossier_ref: null, currency: "XAF",
+      total_ttc: 200000, answered_at: "2026-12-19T09:00:00Z", deposit_asked: { basis: "TBD", percent: null, amount: null }, deposit_invoices: [],
+    },
+  ],
+  "/portal/payment-proofs": [
+    {
+      payment_proof_id: PROOF, client_id: CLIENT, client_name: "Example Trading", dossier_id: FILE, amount: 5000000, currency: "XAF", method: "MOBILE_MONEY",
+      provider: "MTN", paid_on: "2026-12-22", reference: "MM-4471", note: null, review_note: null, status: "SUBMITTED", has_file: false, allocations: [],
+      submitted_by_name: null, submitted_by_email: null,
+    },
+  ],
+};
+
+const allowed = (modules: Record<string, string[]>) =>
+  ({ modules: Object.keys(modules), groups: [], byGroup: {}, isCeo: false, version: "v", actions: modules }) as unknown as NavAccess;
+const ALL = ["view", "create", "edit", "approve"];
+const FINANCE = allowed({ "MOD-50": ALL, "MOD-52": ALL, "MOD-88": ALL });
+const SALES = allowed({ "MOD-27": ALL });
+
+const show = (ui: React.ReactElement, access: NavAccess, routes = ROUTES, path = "/billing/proformas") =>
+  renderScreen(
+    <ShellContext.Provider value={{ access, ready: true, resolved: true, prefs: EMPTY_SHELL_PREFS, setPrefs: () => {}, grantNotice: null, dismissGrantNotice: () => {} }}>
+      {ui}
+    </ShellContext.Provider>,
+    { routes, path },
+  );
+const dialog = () => screen.findByRole("dialog");
+/** The list is drawn as a table and as phone cards; a test reads the table. */
+const rowOf = async (words: string) => (await within(await screen.findByRole("table")).findByText(words)).closest("tr") as HTMLElement;
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  fixtures.current = { routes: ROUTES };
+  h.issue.mockResolvedValue({ deposit_invoice_id: DI, doc_number: "DEMO-DI-2026-001" });
+  h.cancel.mockResolvedValue({});
+  h.pay.mockResolvedValue({});
+});
+
+describe("the register of deposits", () => {
+  it("lists what was asked for and what was received before there were deposit invoices, with what is still held", async () => {
+    const { container } = show(<ProformasPage />, FINANCE);
+    const asked = await rowOf("DEMO-DI-2026-001");
+    expect(asked).toHaveTextContent("Unpaid");
+    const before = await rowOf("DEMO-PRO-2026-00004");
+    expect(before).toHaveTextContent("Paid");
+    expect(before).toHaveTextContent(/200[,\s]000/);
+    expect(within(before).queryByRole("button", { name: "Record Money" })).toBeNull();
+    expect(screen.getByText("1 deposit invoice")).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("offers Finance the money, and Sales the asking only", async () => {
+    const finance = show(<ProformasPage />, FINANCE);
+    await rowOf("DEMO-DI-2026-001");
+    expect(screen.getByRole("button", { name: "Record a Deposit Received" })).toBeInTheDocument();
+    expect(within(await rowOf("DEMO-DI-2026-001")).getByRole("button", { name: "Record Money" })).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Proformas and deposits view" })).toBeNull();
+    finance.unmount();
+
+    show(<ProformasPage />, SALES);
+    await rowOf("DEMO-DI-2026-001");
+    expect(screen.getByRole("button", { name: "Ask for a Deposit" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Record a Deposit Received" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Record Money" })).toBeNull();
+    expect(screen.getByText("Pro Formas")).toBeInTheDocument();
+  });
+
+  it("sends its filter and the row a link names to the server", async () => {
+    const list = vi.fn((_path: string) => [row({})]);
+    show(<ProformasPage />, FINANCE, { ...ROUTES, "/deposit-invoices": list }, `/billing/proformas?focus=${DI}`);
+    await rowOf("DEMO-DI-2026-001");
+    expect(list.mock.calls.some(([p]) => p.includes(`focus=${DI}`))).toBe(true);
+    choose(screen.getByRole("combobox", { name: "Status" }), "UNPAID");
+    await waitFor(() => expect(list.mock.calls.some(([p]) => p.includes("status=UNPAID"))).toBe(true));
+  });
+});
+
+describe("the pro formas", () => {
+  it("lists every accepted quotation with what it asks for, and asks for a deposit only where there is a file", async () => {
+    const { container } = show(<ProformasPage />, SALES, ROUTES, "/billing/proformas?view=pro-formas");
+    const one = await rowOf("DEMO-QT-2026-0031");
+    expect(one).toHaveTextContent(/5[,\s]192[,\s]500/);
+    const two = await rowOf("DEMO-QT-2026-0032");
+    expect(two).toHaveTextContent("To be discussed");
+    expect(two).toHaveTextContent("No file yet");
+    expect(within(two).queryByRole("button", { name: "Ask for a Deposit" })).toBeNull();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("starts the window with the file and the figure the pro forma asks for", async () => {
+    const user = userEvent.setup();
+    show(<ProformasPage />, SALES, { ...ROUTES, "/deposit-invoices": [] }, "/billing/proformas?view=pro-formas");
+    const one = await rowOf("DEMO-QT-2026-0031");
+    await user.click(within(one).getByRole("button", { name: "Ask for a Deposit" }));
+    const box = await dialog();
+    expect(within(box).getByLabelText(/^Amount \(XAF\)/)).toHaveValue("5,192,500");
+    expect(await within(box).findByText("Services (TTC)")).toBeInTheDocument();
+
+    await user.click(within(box).getByRole("button", { name: "Make the Deposit Invoice" }));
+    await waitFor(() => expect(h.issue).toHaveBeenCalledTimes(1));
+    expect(h.issue.mock.calls[0][0]).toMatchObject({ dossier_id: FILE, quotation_id: QUOTE, entity_id: null, amount: 5192500 });
+    // It opens the paper, where it is read and sent.
+    expect(h.go).toHaveBeenCalledWith(`/documents/DEPOSIT_INVOICE/${DI}`);
+  });
+});
+
+describe("asking for a deposit", () => {
+  it("says what is missing instead of sending it", async () => {
+    const user = userEvent.setup();
+    show(<ProformasPage />, SALES);
+    await rowOf("DEMO-DI-2026-001");
+    await user.click(screen.getByRole("button", { name: "Ask for a Deposit" }));
+    const box = await dialog();
+    await user.click(within(box).getByRole("button", { name: "Make the Deposit Invoice" }));
+    expect(await within(box).findByText("Enter the amount to ask for.")).toBeInTheDocument();
+    expect(h.issue).not.toHaveBeenCalled();
+  });
+
+  it("says a deposit of the file is not paid yet, before a second is asked for", async () => {
+    const user = userEvent.setup();
+    show(<ProformasPage />, SALES, ROUTES, "/billing/proformas?view=pro-formas");
+    const one = await rowOf("DEMO-QT-2026-0031");
+    await user.click(within(one).getByRole("button", { name: "Ask for a Deposit" }));
+    const box = await dialog();
+    expect(await within(box).findByText("This file has a deposit that is not paid yet")).toBeInTheDocument();
+    expect(within(box).getByText("DEMO-DI-2026-001")).toBeInTheDocument();
+  });
+
+  it("asks for the company only when the file names none", async () => {
+    const user = userEvent.setup();
+    const nameless = { ...file, entity_id: null };
+    const routes = {
+      ...ROUTES, "/deposit-invoices": [], "/operations": [nameless], [`/operations/${FILE}`]: nameless,
+      "/entities": [{ entity_id: ENTITY, legal_name: "Demo Freight SARL", code: "DEMO" }, { entity_id: id("4"), legal_name: "Demo Transit SARL", code: "DEMT" }],
+    };
+    show(<ProformasPage />, SALES, routes, "/billing/proformas?view=pro-formas");
+    const one = await rowOf("DEMO-QT-2026-0031");
+    await user.click(within(one).getByRole("button", { name: "Ask for a Deposit" }));
+    const box = await dialog();
+    const company = await within(box).findByRole("combobox", { name: /^Entity/ });
+    await user.click(within(box).getByRole("button", { name: "Make the Deposit Invoice" }));
+    expect(await within(box).findByText("Choose the company.")).toBeInTheDocument();
+    expect(h.issue).not.toHaveBeenCalled();
+    await untilOffered(company, ENTITY);
+    choose(company, ENTITY);
+    await user.click(within(box).getByRole("button", { name: "Make the Deposit Invoice" }));
+    await waitFor(() => expect(h.issue).toHaveBeenCalledTimes(1));
+    expect(h.issue.mock.calls[0][0]).toMatchObject({ entity_id: ENTITY });
+  });
+});
+
+describe("the money", () => {
+  it("opened from a deposit invoice, it knows the file, the client, the company and what is left", async () => {
+    const user = userEvent.setup();
+    const part = row({ received: 2000000, status: "PART_PAID" });
+    show(<ProformasPage />, FINANCE, { ...ROUTES, "/deposit-invoices": [part], [`/deposit-invoices/${DI}`]: { ...invoice, received: 2000000, status: "PART_PAID" } });
+    await user.click(within(await rowOf("DEMO-DI-2026-001")).getByRole("button", { name: "Record Money" }));
+    const box = await dialog();
+    await waitFor(() => expect(within(box).getByLabelText(/^Amount/)).toHaveValue("3,000,000"));
+    expect(within(box).getByText(/3[,\s]000[,\s]000.* is left to receive on it\./)).toBeInTheDocument();
+    await user.type(within(box).getByLabelText(/^Source Document Ref/), "VIR-0092");
+    await user.click(within(box).getByRole("button", { name: "Record a Deposit Received" }));
+    await waitFor(() => expect(h.pay).toHaveBeenCalledTimes(1));
+    expect(h.pay.mock.calls[0][0]).toMatchObject({
+      entity_id: ENTITY, client_id: CLIENT, dossier_id: FILE, deposit_invoice_id: DI, amount: 3000000, treasury_coa: "5211", source_doc_ref: "VIR-0092",
+    });
+    expect(h.pay.mock.calls[0][0]).not.toHaveProperty("payment_proof_id");
+  });
+
+  it("may be for a new deposit invoice, made for what came", async () => {
+    const user = userEvent.setup();
+    show(<ProformasPage />, FINANCE);
+    await user.click(within(await rowOf("DEMO-DI-2026-001")).getByRole("button", { name: "Record Money" }));
+    const box = await dialog();
+    const which = await within(box).findByRole("combobox", { name: /^Deposit Invoice/ });
+    await untilOffered(which, DI);
+    expect(valuesOf(which)).toEqual(["", DI]);
+    expect(optionsOf(which)[0]).toBe("A new one, made now");
+    choose(which, "");
+    await waitFor(() => expect(within(box).getByLabelText(/^Amount/)).toHaveValue(""));
+    await user.type(within(box).getByLabelText(/^Amount/), "750000");
+    await user.type(within(box).getByLabelText(/^Source Document Ref/), "VIR-0093");
+    await user.click(within(box).getByRole("button", { name: "Record a Deposit Received" }));
+    await waitFor(() => expect(h.pay).toHaveBeenCalledTimes(1));
+    expect(h.pay.mock.calls[0][0]).toMatchObject({ amount: 750000 });
+    expect(h.pay.mock.calls[0][0]).not.toHaveProperty("deposit_invoice_id");
+  });
+});
+
+describe("on the deposit invoice's own page", () => {
+  it("records the money, or cancels one nobody paid with a reason", async () => {
+    const user = userEvent.setup();
+    const changed = vi.fn();
+    show(<DepositInvoiceOnDocument id={DI} onChanged={changed} />, FINANCE);
+    expect(await screen.findByRole("button", { name: "Record a Deposit Received" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cancel the Deposit Invoice" }));
+    const box = await dialog();
+    await user.click(within(box).getByRole("button", { name: "Cancel the Deposit Invoice" }));
+    expect(h.cancel).not.toHaveBeenCalled();
+    await user.type(within(box).getByRole("textbox"), "The client chose another date.");
+    await user.click(within(box).getByRole("button", { name: "Cancel the Deposit Invoice" }));
+    await waitFor(() => expect(h.cancel).toHaveBeenCalledWith(DI, "The client chose another date."));
+    await waitFor(() => expect(changed).toHaveBeenCalled());
+  });
+
+  it("offers neither once it is paid, and links its receipt", async () => {
+    const paid = { ...invoice, received: 5000000, status: "PAID", payments: [{ advance_id: PAID_ON, number: "DEMO-PRO-2026-00009", received_on: "2026-12-22", amount: 5000000 }] };
+    show(<DepositInvoiceOnDocument id={DI} onChanged={() => {}} />, FINANCE, { ...ROUTES, [`/deposit-invoices/${DI}`]: paid });
+    expect(await screen.findByText("Receipt DEMO-PRO-2026-00009")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Record a Deposit Received" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cancel the Deposit Invoice" })).toBeNull();
+  });
+});
+
+describe("what a client says they paid", () => {
+  it("opens the window filled with it, and recording it confirms it", async () => {
+    const user = userEvent.setup();
+    show(<PaymentProofQueue />, allowed({ "MOD-50": ALL, "MOD-52": ALL, "MOD-88": ALL, "MOD-81": ALL }));
+    await user.click(await screen.findByRole("button", { name: "Record as a Deposit" }));
+    const box = await dialog();
+    expect(await within(box).findByText("What the client says they paid")).toBeInTheDocument();
+    await waitFor(() => expect(within(box).getByLabelText(/^Amount/)).toHaveValue("5,000,000"));
+    expect(within(box).getByLabelText(/^Source Document Ref/)).toHaveValue("MM-4471");
+    // The account is one of the kind they paid with, not the company's main bank.
+    await waitFor(() => expect(within(box).getByRole("combobox", { name: /^Treasury Account/ })).toHaveTextContent("Mobile money"));
+    await waitFor(() => expect(within(box).getByRole("combobox", { name: /^Deposit Invoice/ })).toHaveTextContent("DEMO-DI-2026-001"));
+    await user.click(within(box).getByRole("button", { name: "Record a Deposit Received" }));
+    await waitFor(() => expect(h.pay).toHaveBeenCalledTimes(1));
+    expect(h.pay.mock.calls[0][0]).toMatchObject({
+      payment_proof_id: PROOF, deposit_invoice_id: DI, client_id: CLIENT, dossier_id: FILE, amount: 5000000, treasury_coa: "5521", entry_date: "2026-12-22", source_doc_ref: "MM-4471",
+    });
+  });
+});

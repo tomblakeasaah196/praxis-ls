@@ -64,7 +64,7 @@ describe("the button opens the record, not the list", () => {
       }
     })(client);
     expect(reads).toEqual(expect.arrayContaining([
-      "invoices.tsx", "proformas.tsx", "purchase-orders.tsx", "supplier-invoices.tsx", "employee-360.tsx", "vehicle.tsx", "client-360.tsx", "suppliers.tsx", "service-types.tsx",
+      "invoices.tsx", "deposit-invoice-list.tsx", "purchase-orders.tsx", "supplier-invoices.tsx", "employee-360.tsx", "vehicle.tsx", "client-360.tsx", "suppliers.tsx", "service-types.tsx",
     ]));
   });
 });

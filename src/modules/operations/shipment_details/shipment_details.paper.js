@@ -76,7 +76,7 @@ const SOME_PAPERS = [
   { keys: ["storage_basis", "free_storage_days", "retainer_basis", "notice_period_days", "renewal_terms"], on: ["QUOTATION"] },
   // For safety: the driver carries the delivery note, and it never says what the
   // load is worth.
-  { keys: ["declared_value", "declared_currency"], on: ["QUOTATION", "FINAL_INVOICE", "CREDIT_NOTE", "PROFORMA_ADVANCE", "PAYMENT_RECEIPT"] },
+  { keys: ["declared_value", "declared_currency"], on: ["QUOTATION", "FINAL_INVOICE", "CREDIT_NOTE", "DEPOSIT_INVOICE", "PROFORMA_ADVANCE", "PAYMENT_RECEIPT"] },
 ];
 const onSomePapers = (facts) => facts.map((fact) => {
   const only = SOME_PAPERS.find((group) => group.keys.includes(fact.key));

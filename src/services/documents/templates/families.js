@@ -49,6 +49,7 @@ const PAPERS = Object.freeze({
   EXTRA_CHARGE_SIMULATION: "BUSINESS",
   FILE_REPORT: "BUSINESS", // made on demand for the client, filed nowhere
   PROPOSAL: "BUSINESS", // retired; one filed before 14542 still opens
+  DEPOSIT_INVOICE: "BUSINESS", // asks a client for a deposit, before the money
   PROFORMA_ADVANCE: "BUSINESS",
   FINAL_INVOICE: "BUSINESS",
   INVOICE_PACKAGE: "BUSINESS", // the list of an invoice's bills, and the file the client is sent

@@ -1,0 +1,119 @@
+/**
+ * Deposit invoices (BIL-01): all SQL on `deposit_invoice`.
+ *
+ * What was received on one is the sum of the deposits recorded on it, never a
+ * column: the money is in `advance`, and two figures for it could disagree.
+ */
+"use strict";
+
+const { insertOne, updateOne, page, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
+
+const insert = (client, data) => insertOne(client, "deposit_invoice", data);
+const update = (client, id, fields) => updateOne(client, "deposit_invoice", "deposit_invoice_id", id, fields);
+
+/** Where it stands, from what was asked and what came: one reading for the list, the page and the paper. */
+const STATUS_SQL = `CASE WHEN di.cancelled_at IS NOT NULL THEN 'CANCELLED' WHEN p.received >= di.amount THEN 'PAID'
+                         WHEN p.received > 0 THEN 'PART_PAID' ELSE 'UNPAID' END`;
+const PAID_JOIN = `LEFT JOIN LATERAL (
+           SELECT COALESCE(SUM(a.amount), 0) AS received, COALESCE(SUM(a.applied_amount), 0) AS applied,
+                  COALESCE(SUM(a.vat_amount), 0) AS vat_amount, MAX(a.received_on) AS received_on,
+                  COALESCE(array_agg(a.advance_id ORDER BY a.received_on, a.created_at) FILTER (WHERE a.advance_id IS NOT NULL), '{}') AS advance_ids
+             FROM advance a WHERE a.deposit_invoice_id = di.deposit_invoice_id
+         ) p ON true`;
+
+const COLUMNS = `di.deposit_invoice_id, di.doc_number, di.entity_id, di.client_id, di.dossier_id, di.quotation_id, di.amount::float AS amount,
+       di.disbursement_amount::float AS disbursement_amount, di.service_amount::float AS service_amount, di.vat_counted, di.issued_on, di.created_at,
+       di.cancelled_at, di.cancel_reason, p.received::float AS received, p.applied::float AS applied, p.vat_amount::float AS vat_amount,
+       p.received_on, p.advance_ids, ${STATUS_SQL} AS status`;
+
+/** One, with what came on it. `forUpdate` holds it while money is recorded or it is cancelled. */
+async function get(client, id, { forUpdate = false } = {}) {
+  if (forUpdate) await client.query("SELECT 1 FROM deposit_invoice WHERE deposit_invoice_id = $1 FOR UPDATE", [id]);
+  const { rows } = await client.query(
+    `SELECT ${COLUMNS}, c.name AS client_name, d.ref AS dossier_ref, q.doc_number AS quotation_number
+       FROM deposit_invoice di ${PAID_JOIN}
+       LEFT JOIN client_master c ON c.client_id = di.client_id
+       LEFT JOIN dossier_visible d ON d.dossier_id = di.dossier_id
+       LEFT JOIN quotation q ON q.quotation_id = di.quotation_id
+      WHERE di.deposit_invoice_id = $1`, [id]);
+  return rows[0] || null;
+}
+
+/** The money recorded on one, oldest first, as its paper lists it. */
+async function paymentsOn(client, id) {
+  const { rows } = await client.query(
+    `SELECT a.advance_id, a.doc_number AS number, a.received_on, a.amount::float AS amount, a.vat_amount::float AS vat,
+            a.disbursement_amount::float AS disbursement, a.service_amount::float AS service
+       FROM advance a WHERE a.deposit_invoice_id = $1 ORDER BY a.received_on, a.created_at, a.doc_number`, [id]);
+  return rows;
+}
+
+/**
+ * What the deposits already asked for on a file, and not paid yet, will cover:
+ * the next one starts where they stop. A part payment took its share already,
+ * so only what is left of each counts, disbursements first.
+ */
+async function askedOn(client, { dossierId, entityId }) {
+  const { rows } = await client.query(
+    `SELECT di.amount::float AS amount, COALESCE(di.disbursement_amount, 0)::float AS disbursement, COALESCE(di.service_amount, 0)::float AS service, p.received::float AS received
+       FROM deposit_invoice di ${PAID_JOIN}
+      WHERE di.dossier_id = $1 AND di.entity_id = $2 AND di.cancelled_at IS NULL AND p.received < di.amount`, [dossierId, entityId]);
+  return rows;
+}
+
+/**
+ * The register: every deposit invoice, and every deposit recorded before there
+ * were any, which keeps its own number and was paid when it was recorded.
+ */
+const REGISTER = `(
+    SELECT 'DEPOSIT_INVOICE' AS kind, di.deposit_invoice_id AS id, di.doc_number, di.client_id, di.dossier_id, di.quotation_id,
+           di.amount, di.issued_on, di.created_at, p.received, p.applied, p.vat_amount, p.received_on, p.advance_ids, ${STATUS_SQL} AS status, di.cancel_reason
+      FROM deposit_invoice di ${PAID_JOIN}
+    UNION ALL
+    SELECT 'ADVANCE', a.advance_id, a.doc_number, a.client_id, a.dossier_id, NULL,
+           a.amount, a.received_on, a.created_at, a.amount, a.applied_amount, a.vat_amount, a.received_on, ARRAY[a.advance_id], 'PAID', NULL
+      FROM advance a WHERE a.deposit_invoice_id IS NULL
+  ) r
+  LEFT JOIN client_master c ON c.client_id = r.client_id
+  LEFT JOIN dossier_visible d ON d.dossier_id = r.dossier_id`;
+
+function filters(q, params) {
+  const wh = [];
+  for (const key of ["client_id", "dossier_id", "quotation_id", "status"]) {
+    if (q[key]) { params.push(q[key]); wh.push(`r.${key} = $${params.length}`); }
+  }
+  if (q.q) {
+    params.push(`%${q.q}%`);
+    wh.push(`(c.name ILIKE $${params.length} OR r.doc_number ILIKE $${params.length} OR d.ref ILIKE $${params.length})`);
+  }
+  return wh.length ? `WHERE ${wh.join(" AND ")}` : "";
+}
+
+async function list(client, q = {}) {
+  const { limit, offset } = page(q);
+  const params = [limit, offset];
+  const where = filters(q, params);
+  let first = "";
+  if (q.focus) {
+    params.push(q.focus);
+    first = `(r.id = $${params.length} OR $${params.length} = ANY(r.advance_ids)) DESC, `;
+  }
+  const { rows } = await client.query(
+    `SELECT r.kind, r.id, r.doc_number, r.client_id, r.dossier_id, r.quotation_id, r.amount::float AS amount, r.issued_on, r.created_at,
+            r.received::float AS received, r.applied::float AS applied, r.vat_amount::float AS vat_amount, r.received_on, r.advance_ids,
+            r.status, r.cancel_reason, c.name AS client_name, d.ref AS dossier_ref, ${TOTAL_COL}
+       FROM ${REGISTER} ${where} ORDER BY ${first}r.created_at DESC, r.doc_number DESC LIMIT $1 OFFSET $2`, params);
+  return splitTotal(rows);
+}
+
+/** What is still to come, and what is held for invoices to deduct, whatever page is open. */
+async function totals(client) {
+  const { rows } = await client.query(
+    `SELECT COUNT(*) FILTER (WHERE r.status IN ('UNPAID','PART_PAID'))::int AS unpaid_count,
+            COALESCE(SUM(r.amount - r.received) FILTER (WHERE r.status IN ('UNPAID','PART_PAID')), 0)::float AS unpaid_amount,
+            COALESCE(SUM(r.received - r.applied), 0)::float AS held_amount
+       FROM ${REGISTER}`);
+  return rows[0];
+}
+
+module.exports = { insert, update, get, paymentsOn, askedOn, list, totals };

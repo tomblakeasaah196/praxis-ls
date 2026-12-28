@@ -38,6 +38,9 @@ const UNSENT_WHILE_DRAFT = {
 /** Why it may not be sent, as the error Send answers with, or null. `rec` is the loaded record. */
 async function refusal(client, { docType, recordId, rec }) {
   if (OWN_SEND[docType]) return OWN_SEND[docType]().refusal(client, recordId);
+  if (docType === "DEPOSIT_INVOICE" && rec && rec.data && rec.data.cancelled) {
+    return new AppError("DEPOSIT_CANCELLED", "This deposit invoice was cancelled, so it cannot be sent.", 422, { status: "CANCELLED" });
+  }
   const unsent = UNSENT_WHILE_DRAFT[docType];
   return unsent && rec && rec.data && rec.data.draft ? new AppError(unsent[0], unsent[1], 422, { status: "DRAFT" }) : null;
 }

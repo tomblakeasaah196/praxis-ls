@@ -388,6 +388,16 @@ const REGISTRY = {
       facts: [[["Client", "Client"], r.client], [["Date", "Date"], k.day(r.on, { year: "always" })], [["Payment due", "Paiement dû le"], k.day(r.due)], [["File", "Dossier"], r.file]],
     }),
   },
+  deposit_invoice: {
+    a: ["a deposit invoice", "une facture d'acompte", "la facture d'acompte"], f: true,
+    from: `deposit_invoice t ${CLIENT} LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id`, pk: "t.deposit_invoice_id",
+    cols: { ref: "t.doc_number", client: "c.name", amount: "t.amount", on: isoDay("t.issued_on"), file: "d.ref" },
+    card: (r, k) => ({
+      reference: r.ref, client: r.client, amount: k.money(r.amount, "XAF"),
+      hero: amountHero(k.say(["Deposit invoice", "Facture d'acompte"]), k.money(r.amount, "XAF")),
+      facts: [[["Client", "Client"], r.client], [["Date", "Date"], k.day(r.on, { year: "always" })], [["File", "Dossier"], r.file]],
+    }),
+  },
   // The bills that support one, by the invoice's own id (16041).
   invoice_package: {
     a: ["an invoice package", "un dossier de justificatifs", "le dossier de justificatifs"],

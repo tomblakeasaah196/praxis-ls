@@ -18,7 +18,7 @@ const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
 const registry = require("../../../services/documents/templates/registry");
 const documentFacts = require("../../../services/documents/templates/document-facts");
-const { moduleKeyForDocType } = require("../../vault/document_vault/document_vault.types");
+const { moduleKeyForDocType, alsoReadDocType } = require("../../vault/document_vault/document_vault.types");
 const { owedSql } = require("../../../shared/finance/invoice-owed.sql");
 const paperLanguage = require("../../../services/documents/paper-language");
 const service = require("./template.service");
@@ -257,6 +257,7 @@ async function summary(client, { docType, recordId, language = null }) {
     filename: service.pdfFileName(docType, data, lang),
     signed_copy_id: data.signed_vault_id || null,
     module_key: moduleKeyForDocType(docType),
+    also_module_keys: alsoReadDocType(docType),
     signing,
     history,
     // For `mailHistory` to look up what came back; the route takes them out.

@@ -240,7 +240,7 @@ describe("what the client reads, and what we do", () => {
 });
 
 describe("on which papers", () => {
-  const PAPERS = ["QUOTATION", "FINAL_INVOICE", "CREDIT_NOTE", "PROFORMA_ADVANCE", "PAYMENT_RECEIPT", "DELIVERY_NOTE"];
+  const PAPERS = ["QUOTATION", "FINAL_INVOICE", "CREDIT_NOTE", "DEPOSIT_INVOICE", "PROFORMA_ADVANCE", "PAYMENT_RECEIPT", "DELIVERY_NOTE"];
   /** The names each paper prints of a service whose every box is filled, as its company starts: `{ QUOTATION: [...], ... }`. */
   const onEach = (service) => {
     const fields = FORMS[service];

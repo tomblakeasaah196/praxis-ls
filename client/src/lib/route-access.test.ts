@@ -187,7 +187,7 @@ describe("the four Finance screens are gated by their own module", () => {
     ["/accounting/journals", "MOD-55"],
     ["/billing/invoices?view=ageing", "MOD-52"],
     ["/accounting/chart-of-accounts", "MOD-06"],
-    ["/billing/proformas", "MOD-50"],
+    ["/billing/proformas?view=pro-formas", "MOD-27"],
   ])("%s is %s", (route, module) => {
     expect(gatingModulesForPath(route)).toEqual([module]);
   });
@@ -201,7 +201,13 @@ describe("the four Finance screens are gated by their own module", () => {
     expect(canOpenRoute(user(["MOD-51"]), "/billing/invoices")).toBe(true);
   });
 
-
+  // Finance and Sales both ask clients for deposits (owner, 28/12/2026): the
+  // page opens for either, and a pro forma is the quotation's own paper.
+  it("opens Proformas & Deposits for Finance and for Sales, and its Pro Formas view for quotations alone", () => {
+    expect(gatingModulesForPath("/billing/proformas")).toEqual(["MOD-50", "MOD-27"]);
+    expect(canOpenRoute(user(["MOD-52"]), "/billing/proformas")).toBe(false);
+    expect(canOpenRoute(user(["MOD-50"]), "/billing/proformas?view=pro-formas")).toBe(false);
+  });
 
   it("a Journal Entries grant opens Journals, and a Financial Dictionary grant does not", () => {
     expect(canOpenRoute(user(["MOD-55"]), "/accounting/journals")).toBe(true);

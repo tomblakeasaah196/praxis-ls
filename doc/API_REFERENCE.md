@@ -971,6 +971,17 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/delivery-notes/progress` | — |
 | GET | `/api/tenant/delivery-notes/summary` | — |
 
+### `tenant/deposit-invoices`
+
+| Method | Path | Body validated |
+|---|---|---|
+| GET | `/api/tenant/deposit-invoices/` | — |
+| POST | `/api/tenant/deposit-invoices/` | — |
+| GET | `/api/tenant/deposit-invoices/:id` | — |
+| POST | `/api/tenant/deposit-invoices/:id/cancel` | — |
+| GET | `/api/tenant/deposit-invoices/covers` | — |
+| GET | `/api/tenant/deposit-invoices/totals` | — |
+
 ### `tenant/dispatch`
 
 | Method | Path | Body validated |
@@ -2364,6 +2375,7 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/quotations/from-costing/:costingId` | — |
 | POST | `/api/tenant/quotations/from-costing/:costingId` | — |
 | GET | `/api/tenant/quotations/margins` | — |
+| GET | `/api/tenant/quotations/pro-formas` | — |
 | GET | `/api/tenant/quotations/settings` | — |
 | PUT | `/api/tenant/quotations/settings` | — |
 | GET | `/api/tenant/quotations/templates` | — |

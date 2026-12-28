@@ -2,7 +2,7 @@
 "use strict";
 
 /** The owner's words (24/12/2026): what to do, not only what is wrong. */
-const FILE_NEEDED = "Choose the client's file. If there is none yet, open it first.";
+const { depositInvoice: { FILE_NEEDED } } = require("@praxis/shared");
 
 /** What a deposit pays for is read on the quotation the client accepted, when its VAT is counted (BIL-03). */
 const QUOTATION_NEEDED = "This file has no accepted quotation, so the VAT in the deposit cannot be counted. Record that the client accepted the quotation, then record the deposit.";

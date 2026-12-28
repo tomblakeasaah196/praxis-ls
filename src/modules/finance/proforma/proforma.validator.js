@@ -2,7 +2,7 @@
 const { z } = require("zod");
 const { AppError } = require("../../../utils/errors");
 const { FILE_NEEDED } = require("./proforma.rules");
-const pay = z.object({
+const payment = z.object({
   entity_id: z.string().guid(),
   // Whose advance it is: it is held on that client's own account.
   client_id: z.string().guid(),
@@ -15,7 +15,15 @@ const pay = z.object({
   treasury_coa: z.string().optional(),
   entry_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   source_doc_ref: z.string().min(1),
-}).refine((v) => v.amount !== undefined || v.account_amount !== undefined, { message: "Enter the amount received.", path: ["amount"] });
+  // The deposit invoice it pays (BIL-01). Without one, one is made for it.
+  deposit_invoice_id: z.string().guid().nullish(),
+  // The payment the client said they made on their portal, confirmed by this.
+  payment_proof_id: z.string().guid().nullish(),
+});
+const withAmount = (schema) => schema.refine((v) => v.amount !== undefined || v.account_amount !== undefined, { message: "Enter the amount received.", path: ["amount"] });
+const pay = withAmount(payment);
+// Confirming a client's own payment is done on the screen, where its proof is read.
+const aiPay = withAmount(payment.omit({ payment_proof_id: true }));
 /** What a deposit would pay for, before it is recorded (BIL-03). In francs. */
 const cover = z.object({
   entity_id: z.string().guid(),
@@ -24,7 +32,7 @@ const cover = z.object({
   amount: z.coerce.number().positive(),
   entry_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
 });
-const schemas = { pay, cover };
+const schemas = { pay, aiPay, cover };
 const mw = (k, from = "body") => (req, _res, next) => {
   const p = schemas[k].safeParse(req[from]);
   if (!p.success) return next(new AppError("VALIDATION_ERROR", from === "query" ? "Invalid query" : "Invalid body", 422, p.error.flatten().fieldErrors));

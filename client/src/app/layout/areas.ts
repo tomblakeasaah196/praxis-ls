@@ -534,6 +534,7 @@ const DOCUMENT_HOME: Record<string, string> = {
   TRAINING_MINUTES: "/hr",
   FINAL_INVOICE: "/billing",
   PROFORMA_ADVANCE: "/billing",
+  DEPOSIT_INVOICE: "/billing",
   CREDIT_NOTE: "/billing",
   PAYMENT_RECEIPT: "/billing",
   DUNNING_LETTER: "/billing",

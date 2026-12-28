@@ -27,7 +27,9 @@ d("the deposits a final invoice takes off (real Postgres)", () => {
   beforeAll(async () => ({ c, svc } = await bench.open()), 60000);
   afterAll(bench.close);
 
-  const deposit = async (file, amount) => one("SELECT * FROM advance WHERE advance_id = $1", [await bench.advanced(file, amount)]);
+  // Each under the number of the deposit invoice it was paid on (deposit-invoices.test.js).
+  const deposit = async (file, amount) =>
+    one("SELECT a.advance_id, di.doc_number FROM advance a JOIN deposit_invoice di ON di.deposit_invoice_id = a.deposit_invoice_id WHERE a.advance_id = $1", [await bench.advanced(file, amount)]);
   const draft = (file, amount) => bench.draftInvoice(file, { unit_price: amount });
   const post = async (id) => {
     await svc.invoices.submit(c, { invoiceId: await explained(c, id), entryDate: today, actor });

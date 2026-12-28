@@ -643,6 +643,15 @@ async function setProofReceipt(client, proofId, receiptId) {
   await client.query("UPDATE payment_proof SET receipt_id = $2 WHERE payment_proof_id = $1", [proofId, receiptId]);
 }
 
+/** Confirmed by recording the deposit it was for (15978). Null when it is not this client's, or was reviewed already. */
+async function confirmProofWithDeposit(client, { proofId, clientId, advanceId, reviewedBy }) {
+  const { rows } = await client.query(
+    `UPDATE payment_proof SET status = 'CONFIRMED', advance_id = $3, reviewed_by = $4, reviewed_at = now()
+      WHERE payment_proof_id = $1 AND client_id = $2 AND status = 'SUBMITTED'
+      RETURNING payment_proof_id, client_id, amount, currency, doc_id`, [proofId, clientId, advanceId, reviewedBy || null]);
+  return rows[0] || null;
+}
+
 /** Undo a confirmation whose receipt could not be drafted, so it can be retried. */
 async function reopenProof(client, proofId) {
   await client.query(
@@ -789,6 +798,6 @@ module.exports = {
   documentType, documentTypes, ownsDossier, vaultDoc,
   billingInvoices, payableInvoices, invoiceEntity, entityForPayment, vaultByRef,
   insertProof, insertProofAllocations, clientProofs, staffProofs, proofById, reviewProof,
-  setProofReceipt, reopenProof,
+  setProofReceipt, confirmProofWithDeposit, reopenProof,
   teamGrants, activeClientGrantFor, insertTeamGrant, updateTeamGrant, removeTeamGrant, countAdmins,
 };

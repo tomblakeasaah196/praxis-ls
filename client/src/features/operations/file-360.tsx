@@ -58,6 +58,8 @@ import { EmptyState, ErrorState } from "@/components/ui/states";
 // A status is never shown raw (FRONTEND_GUIDE §5). The module that owns it says
 // how it is said out loud, so these maps are read rather than copied.
 import { statusLabel } from "@/features/costing/costing-model";
+import { DepositInvoiceDialog } from "@/features/finance/deposit-invoice-dialog";
+import { useDepositRights } from "@/features/finance/deposit-views";
 import { invoiceStatus } from "@/features/finance/shared";
 import { fileStatusLabel } from "@/features/masterdata/service-type-labels";
 import { stageName } from "@/features/workspace/labels";
@@ -603,6 +605,8 @@ function FileActions({
   const next = nextMove(header);
   const busy = busyId !== null;
   const form = useFileEdit(header, onChanged);
+  const deposits = useDepositRights();
+  const [asking, setAsking] = React.useState(false);
 
   return (
     <div className="flex flex-col items-stretch gap-2 sm:items-end">
@@ -616,6 +620,11 @@ function FileActions({
         {onExtraCharges && (
           <Button size="sm" variant="outline" onClick={onExtraCharges}>
             {tr("Extra Charges")}
+          </Button>
+        )}
+        {deposits.ask && header.client_id && !isClosed(header.status) && (
+          <Button size="sm" variant="outline" onClick={() => setAsking(true)}>
+            {tr("Ask for a Deposit")}
           </Button>
         )}
         {can("edit") && !isClosed(header.status) && (
@@ -637,6 +646,7 @@ function FileActions({
       {(error || form.error) && <ErrorState message={(error || form.error) as string} />}
       {form.form}
       {dialog}
+      <DepositInvoiceDialog open={asking} start={{ dossierId: header.dossier_id }} onClose={() => setAsking(false)} />
     </div>
   );
 }

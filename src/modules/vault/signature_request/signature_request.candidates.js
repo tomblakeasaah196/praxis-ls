@@ -87,6 +87,9 @@ const COUNTERPARTY_SQL = new Map(Object.entries({
   FINAL_INVOICE:
     "SELECT cm.client_id AS party_id, cm.name AS party_name, cm.email AS party_email, cm.preferred_language AS party_language "
     + "FROM invoice i JOIN client_master cm ON cm.client_id = i.client_id WHERE i.invoice_id = $1",
+  DEPOSIT_INVOICE:
+    "SELECT cm.client_id AS party_id, cm.name AS party_name, cm.email AS party_email, cm.preferred_language AS party_language "
+    + "FROM deposit_invoice di JOIN client_master cm ON cm.client_id = di.client_id WHERE di.deposit_invoice_id = $1",
   PROFORMA_ADVANCE:
     "SELECT cm.client_id AS party_id, cm.name AS party_name, cm.email AS party_email, cm.preferred_language AS party_language "
     + "FROM advance a JOIN client_master cm ON cm.client_id = a.client_id WHERE a.advance_id = $1",
