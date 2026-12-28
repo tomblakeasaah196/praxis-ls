@@ -552,11 +552,6 @@ const WORDS = {
     lead: [["Money was spent and its receipt is not in yet. Add it so the file can be settled.", "Une dépense n'a pas encore son justificatif. Ajoutez-le pour que le dossier puisse être soldé."]],
     go: ["Add the Receipt", "Ajouter le justificatif"],
   },
-  "reconciliation.settlement_due": {
-    head: [["Reconcile file {file} before its invoice goes out", "Rapprochez le dossier {file} avant l'envoi de sa facture"], ["Reconcile a file before its invoice goes out", "Rapprochez un dossier avant l'envoi de sa facture"]],
-    lead: [["The final invoice is drafted, and the real costs of the file are not settled yet.", "La facture définitive est préparée, mais les coûts réels du dossier ne sont pas encore soldés."]],
-    go: ["Open the Reconciliation", "Ouvrir le rapprochement"],
-  },
   "receipt.posted": {
     head: [["{client} paid {amount}", "{client} a payé {amount}"], ["A payment came in: {amount}", "Un paiement est arrivé\u00a0: {amount}"], ["A payment came in", "Un paiement est arrivé"]],
     lead: [["Recorded by {actor}.", "Enregistré par {actor}."], ["It is recorded.", "Il est enregistré."]],

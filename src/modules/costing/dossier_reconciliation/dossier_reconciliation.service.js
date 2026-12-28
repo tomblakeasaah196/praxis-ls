@@ -1045,53 +1045,32 @@ async function timeline(client, { dossierId }) {
   };
 }
 
+/** What is still to be done before the file can be invoiced, by where its sheet stands. */
+const BEFORE_INVOICE = {
+  OPEN: "This file's reconciliation is not settled yet. Operations sends it to Finance, and Finance settles it. Then the invoice can be made.",
+  SUBMITTED: "This file's reconciliation is with Finance and is not settled yet. Once Finance settles it, the invoice can be made.",
+};
+
 /**
- * THE INVOICE GATE (Q18, owner decision: WARN by default).
+ * THE INVOICE GATE: no final invoice on a file whose reconciliation is not
+ * settled (owner decision, 28/12/2026: "never"). An invoice bills what the file
+ * really cost, with the supplier bills behind it, so it is made once both are
+ * checked.
  *
- * One setting, two behaviours, both reading the same key the admin page
- * edits — finance / reconciliation / block_final_invoice (seeded false):
- *   · `true` — settled-or-nothing: drafting a final invoice against an
- *     unreconciled file fails with RECONCILIATION_UNSETTLED, naming the
- *     status in plain words.
- *   · anything else — the draft goes through, but loudly: an event notifies
- *     the people who CAN settle (the MOD-76 `validate` audience) and the
- *     audit line is stamped, so "the warning was silent" is never a finding
- *     an auditor can make.
+ * It used to warn and let the invoice through, unless a company had turned a
+ * setting on (Q18, `block_final_invoice`). There is no setting any more: the
+ * value companies still hold is read by nothing.
  */
-async function invoiceGateFor(client, { dossierId, actor = {}, once = true }) {
+async function invoiceGateFor(client, { dossierId }) {
+  const status = await invoiceStanding(client, { dossierId });
+  if (status === "SETTLED") return { status };
+  throw new AppError("RECONCILIATION_UNSETTLED", BEFORE_INVOICE[status] || BEFORE_INVOICE.OPEN, 422, { status, dossier_id: dossierId });
+}
+
+/** Where the file's sheet stands: OPEN, SUBMITTED or SETTLED. A file nobody has started to reconcile is OPEN. */
+async function invoiceStanding(client, { dossierId }) {
   const header = await repo.forDossier(client, dossierId);
-  const status = header ? header.status : "OPEN";
-  if (status === "SETTLED") return { gated: false, status, warned: false };
-  const setting = await getSetting(client, "finance", "reconciliation", null);
-  if (setting && setting.block_final_invoice === true) {
-    throw new AppError(
-      "RECONCILIATION_UNSETTLED",
-      "This file's reconciliation is not settled yet. It must be settled before the final invoice is issued. The rule can be turned off in the Finance settings.",
-      422,
-      { status, setting: "finance.reconciliation.block_final_invoice" },
-    );
-  }
-  // WARN. The audit stamps every passage; the notification fires at the
-  // act of drafting (invoice === null at the caller) — a per-edit warning on
-  // every lines patch would teach people to ignore exactly the person the
-  // owner wants to read it (Q18).
-  // A file nobody has started to reconcile has no reconciliation yet: the notice
-  // is about the file.
-  const entityRef = header ? ref(header.reconciliation_id) : `dossier:${dossierId}`;
-  await audit(client, {
-    actorUserId: actor.user_id || null, action: events.SETTLEMENT_DUE, moduleKey: MODULE,
-    entityRef,
-    after: { status, gated: "warn" },
-  });
-  if (once) {
-    await emitEvent(client, {
-      eventTypeKey: events.SETTLEMENT_DUE, moduleKey: MODULE,
-      actorUserId: actor.user_id || null,
-      entityRef,
-      payload: { dossier_id: dossierId, status },
-    });
-  }
-  return { gated: "warned", status, warned: once };
+  return header ? header.status : "OPEN";
 }
 
 /**
@@ -1155,6 +1134,6 @@ module.exports = {
   patchLine, applyReason, attachDocument, detachDocument,
   submit, reject, settlePreview, settle, reopen,
   receiptsOwed,
-  timeline, variance, invoiceGateFor,
+  timeline, variance, invoiceGateFor, invoiceStanding,
   mapUnaccounted, unaccountedEntryFor,
 };
