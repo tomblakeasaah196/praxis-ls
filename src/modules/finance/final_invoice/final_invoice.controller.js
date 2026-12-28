@@ -1,5 +1,6 @@
 "use strict";
 const service = require("./final_invoice.service");
+const files = require("./final_invoice.by-file");
 const { MODULE } = require("./final_invoice.events");
 const { holdsAuthority } = require("../../../middleware/rbac");
 const { asyncHandler, AppError } = require("../../../utils/errors");
@@ -15,6 +16,10 @@ const approves = (req) => holdsAuthority(req, MODULE, "approve", "APPROVER");
 module.exports = {
   list: asyncHandler(async (req, res) =>
     sendPaged(res, await req.tenantDb((c) => service.listPaged(c, req.query)))),
+  byFile: asyncHandler(async (req, res) =>
+    sendPaged(res, await req.tenantDb((c) => files.listPaged(c, req.validQuery)))),
+  byFileTotals: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => files.totals(c, req.validQuery)) })),
   get: asyncHandler(async (req, res) => {
     const row = await req.tenantDb((c) => service.get(c, req.params.id));
     if (!row) throw new AppError("NOT_FOUND", "Invoice not found", 404);

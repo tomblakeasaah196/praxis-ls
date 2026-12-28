@@ -114,6 +114,20 @@ const submit = z.object({
   source_doc_ref: requiredText("Document reference").optional(),
 });
 
+/** What the list by file can be narrowed to: left to pay, no invoice yet, paid beyond what is billed. */
+const FILES_SHOWN = Object.freeze(["left", "not_billed", "paid_ahead"]);
+
+/** The filters of what each file was billed, received and has left. */
+const byFile = z.object({
+  q: z.string().trim().max(120).optional(),
+  show: z.enum(FILES_SHOWN).optional(),
+  client_id: uuid.optional(),
+  dossier_id: uuid.optional(),
+  limit: z.coerce.number().int().positive().optional(),
+  offset: z.coerce.number().int().nonnegative().optional(),
+  page: z.coerce.number().int().positive().optional(),
+});
+
 // AI-facing variants: the same payloads with the invoice identified in the body
 // rather than the path, for the tool-calling surface.
 const aiUpdate = updateDraft.extend({ invoice_id: uuid });
@@ -136,3 +150,5 @@ exports.updateDraft = updateDraft;
 exports.submit = submit;
 exports.aiUpdate = aiUpdate;
 exports.aiSubmit = aiSubmit;
+exports.FILES_SHOWN = FILES_SHOWN;
+exports.byFile = byFile;

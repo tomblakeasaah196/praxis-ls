@@ -1,12 +1,12 @@
 /**
- * The All Invoices · Ageing switch, drawn under the Billing tab bar on both
- * views. The views, their modules and the URL binding are in invoice-views.ts.
+ * The All Invoices · By File · Ageing switch, drawn under the Billing tab bar
+ * on each view. The views, their modules and the URL binding are in invoice-views.ts.
  */
 import { Segmented } from "@/components/ui/segmented";
 import { tr } from "@/lib/i18n";
 import { useInvoiceView } from "./invoice-views";
 
-/** Nothing when the reader may open only one of the two views. */
+/** Nothing when the reader may open only one view. */
 export function InvoiceViews() {
   const [value, onChange, options] = useInvoiceView();
   if (options.length < 2) return null;
