@@ -1496,6 +1496,8 @@ export declare const rounding: typeof import("./rules/rounding");
 export declare const lineMoney: typeof import("./rules/line-money");
 /** Loans and bank credits: their kinds, their interest and their repayment table. See rules/loan.js. */
 export declare const loan: typeof import("./rules/loan");
+/** What is sent to record a loan, to say its money came, to repay it and to be reminded of it. See schemas/financing.js. */
+export declare const financing: typeof import("./schemas/financing");
 
 export declare namespace dictionarySibling {
   const MODE_BY_DIRECTION: Readonly<Record<string, SiblingMode>>;

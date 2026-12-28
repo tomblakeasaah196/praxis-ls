@@ -1265,10 +1265,22 @@ Every mounted route, grouped by path prefix.
 |---|---|---|
 | GET | `/api/tenant/financing/` | — |
 | POST | `/api/tenant/financing/` | — |
-| DELETE | `/api/tenant/financing/:id` | — |
 | GET | `/api/tenant/financing/:id` | — |
 | PATCH | `/api/tenant/financing/:id` | — |
-| POST | `/api/tenant/financing/:id/drawdown` | — |
+| PUT | `/api/tenant/financing/:id` | — |
+| POST | `/api/tenant/financing/:id/approve` | — |
+| POST | `/api/tenant/financing/:id/cancel` | — |
+| POST | `/api/tenant/financing/:id/close` | — |
+| PUT | `/api/tenant/financing/:id/files` | — |
+| GET | `/api/tenant/financing/:id/history` | — |
+| POST | `/api/tenant/financing/:id/receive` | — |
+| POST | `/api/tenant/financing/:id/reject` | — |
+| PUT | `/api/tenant/financing/:id/reminders` | — |
+| PUT | `/api/tenant/financing/:id/schedule` | — |
+| POST | `/api/tenant/financing/:id/undo-receive` | — |
+| GET | `/api/tenant/financing/choices` | — |
+| GET | `/api/tenant/financing/parties` | — |
+| PATCH | `/api/tenant/financing/parties/:id` | — |
 | GET | `/api/tenant/financing/summary` | — |
 
 ### `tenant/fuel`

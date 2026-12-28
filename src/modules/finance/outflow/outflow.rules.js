@@ -92,6 +92,8 @@ function deriveFamily(r = {}) {
   if (kind === "LOAN_REPAYMENT" || acct.startsWith("1")) {
     return { family: "FINANCING", sub_family: acct.startsWith("67") ? "INTEREST" : "PRINCIPAL", basis: kind === "LOAN_REPAYMENT" ? "Loan instalment" : "Settles a class 1 account" };
   }
+  // Money we lend, whoever borrows it: an investment, as SYSCOHADA's cash flow has it.
+  if (kind === "LOAN_ADVANCE") return { family: "INVESTING", sub_family: "OTHER", basis: "Loan granted" };
   if (kind === "ASSET_PURCHASE" || acct.startsWith("2")) {
     return { family: "INVESTING", sub_family: investingSub(acct), basis: kind === "ASSET_PURCHASE" ? "Asset purchase" : "Settles an asset account" };
   }

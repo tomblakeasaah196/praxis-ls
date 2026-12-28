@@ -1,15 +1,24 @@
 "use strict";
 const service = require("./debt.service");
 const validator = require("./debt.validator");
+
+/**
+ * Loans and bank credits (MOD-53). The AI reads them and records one, which
+ * only sends it for approval. Approving, saying the money came in and repaying
+ * move real money: they stay a person's act on the screen.
+ */
+const VIEW = { module: "MOD-53", action: "view" };
 module.exports = {
-  entity: "debt_engagement", ai_writes: false, module_key: "MOD-53", screens: [],
+  entity: "debt_engagement",
+  module_key: "MOD-53",
+  screens: [],
   reads: [
-    { key: "list_debt", service: service.list, permission: { module: "MOD-53", action: "view" }, describe: "List debt engagements." },
-    { key: "get_debt", service: service.get, permission: { module: "MOD-53", action: "view" }, describe: "Get a debt engagement with repayments, outstanding principal and its monthly repayment schedule (each instalment PAID, OVERDUE or DUE)." },
-    { key: "financing_summary", service: (c) => service.summary(c), permission: { module: "MOD-53", action: "view" }, describe: "Financing's KPIs in the base currency: we_owe (principal left on active loans), owed_to_us (loans the company granted, from the ledger's 27), awaiting_approval (loan repayments asked for and not yet approved: count, amount), next_instalment (the earliest unpaid one across active loans, with lender, date, amount and whether it is overdue)." },
+    { key: "list_debt", service: (c, p) => service.list(c, p || {}), permission: VIEW, describe: "Loans and bank credits, borrowed and lent. Filters: view (open, to-approve, running, closed, all), status (PENDING, APPROVED, ACTIVE, SETTLED, REJECTED, CANCELLED), direction (BORROWED, LENT), facility (TERM_LOAN, BRIDGE_LOAN, SPOT_LOAN, CUSTOMS_ADVANCE, INVOICE_ADVANCE, CREDIT_LINE, OVERDRAFT, DISCOUNT, LEASE, GUARANTEE, OTHER_CREDIT, PRIVATE_LOAN), dossier_id (the loans an operations file used), party_id, q (number, name, the bank's reference). Each row has who lends or borrows, the amount, what is still owed (owed: principal, interest, total) and the next payment." },
+    { key: "get_debt", service: (c, p) => service.get(c, p.debt_id || p.id || p), permission: VIEW, describe: "One loan by debt_id: its terms, its fees, its repayment table (schedule: each line PAID, ASKED, LATE or DUE), what is owed, what came in and what it truly costs a year (figures), the files that used it, who is reminded and when." },
+    { key: "financing_summary", service: (c) => service.summary(c), permission: VIEW, describe: "Financing's figures in the base currency: we_owe (what is left on the loans we took), owed_to_us (what is left on the loans we granted), guaranteed (what banks guarantee for us), awaiting_approval (loans and loan payments waiting for a yes: count, amount), next_payment (the earliest one we owe) and next_receipt (the earliest one owed to us)." },
+    { key: "list_debt_choices", service: (c) => service.choices(c), permission: VIEW, describe: "What recording a loan needs: our accounts that hold money, the credit lines that run with what is left to draw, who lends or borrows, and the people who can be reminded." },
   ],
   writes: [
-    { key: "create_debt", service: (c, p, actor) => service.createEngagement(c, { entityId: p.entity_id, dossierId: p.dossier_id, lenderKind: p.lender_kind, lenderName: p.lender_name, principal: p.principal, currency: p.currency, interestRate: p.interest_rate, coaCode: p.coa_code, startedOn: p.started_on, dueOn: p.due_on, actor }), schema: validator.schemas.create, permission: { module: "MOD-53", action: "create" }, confirm: true, describe: "Record a loan/financing engagement." },
-    { key: "drawdown_debt", service: (c, p, actor) => service.drawdown(c, { id: p.debt_id, entityId: p.entity_id, entryDate: p.entry_date, sourceDocRef: p.source_doc_ref, treasuryCoa: p.treasury_coa, accountAmount: p.account_amount, actor }), schema: validator.schemas.aiDrawdown, permission: { module: "MOD-53", action: "approve" }, confirm: true, describe: "Post a loan drawdown (by debt id): Dr treasury / Cr 162." },
+    { key: "create_debt", service: (c, p, actor) => service.create(c, { data: p, actor }), schema: validator.schemas.create, permission: { module: "MOD-53", action: "create" }, confirm: true, describe: "Record a loan or a bank credit, which sends it for approval; no money moves. Needs entity_id, facility, party_id (or party: kind and name), principal, interest_method and interest_rate with rate_period (MONTH or YEAR), started_on, due_on, plan, and remind (user_ids and reminders: at least one person and one reminder; 7, 3 and 1 days before each payment unless the person says otherwise)." },
   ],
 };

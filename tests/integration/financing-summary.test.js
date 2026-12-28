@@ -1,10 +1,12 @@
 "use strict";
 
 /**
- * Treasury › Financing (Transact restructure §7.4) against a real ledger: the
- * four KPIs and the schedule. One transaction rolled back at the end, the
+ * Treasury › Financing (Transact restructure §7.4, BIL-11) against a real
+ * ledger: its figures and the repayment table. One transaction rolled back at the end, the
  * services' BEGIN/COMMIT as savepoints (see treasury-transfer.test.js).
  */
+
+const bankLoan = require("./helpers/bank-loan");
 
 const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
 const d = hasDb ? describe : describe.skip;
@@ -34,6 +36,7 @@ d("financing KPIs and schedule (real Postgres)", () => {
   let debt;
   let requests;
   let journal;
+  let bank;
   const entityId = process.env.TEST_ENTITY_ID;
   const today = new Date().toISOString().slice(0, 10);
   const actor = {};
@@ -51,6 +54,10 @@ d("financing KPIs and schedule (real Postgres)", () => {
       `UPDATE workflow w SET is_active = false FROM event_type et
         WHERE et.event_type_id = w.event_type_id AND et.key LIKE 'disbursal.%'`,
     );
+    const { treasury_category_id: categoryId } = (await raw.query("SELECT treasury_category_id FROM treasury_category WHERE code = 'BANK'")).rows[0];
+    bank = await require("../../src/modules/master/treasury_account/treasury_account.service").create(client, {
+      entityId, categoryId, actor, label: "Financing test bank", currency: "XAF", opening_balance: 0,
+    });
     // Start from no loans, inside this transaction only.
     await raw.query("DELETE FROM debt_engagement");
     actor.user_id = (await raw.query(
@@ -67,21 +74,20 @@ d("financing KPIs and schedule (real Postgres)", () => {
     if (pool) await pool.end();
   });
 
-  test("with no loans, every KPI is zero and there is no next instalment", async () => {
-    const s = await debt.summary(client);
-    expect(s).toMatchObject({ we_owe: 0, awaiting_approval: { count: 0, amount: 0 }, next_instalment: null, active_count: 0 });
+  test("with no loans, every KPI is zero and there is no next payment", async () => {
+    expect(await debt.summary(client)).toMatchObject({
+      we_owe: 0, owed_to_us: 0, guaranteed: 0, awaiting_approval: { count: 0, amount: 0 }, next_payment: null, next_receipt: null, active_count: 0, lent_count: 0, unconverted: [],
+    });
   });
 
-  test("we owe the principal left, the request waits for approval, the next instalment is the first unpaid", async () => {
+  test("we owe the principal left, the request waits for approval, the next payment is the first unpaid", async () => {
     const start = new Date(Date.now() - 45 * 864e5).toISOString().slice(0, 10);
     const end = new Date(Date.now() + 320 * 864e5).toISOString().slice(0, 10);
-    const eng = await debt.createEngagement(client, {
-      entityId, lenderKind: "BANK", lenderName: "Financing test bank", principal: 1200000,
-      interestRate: 12, startedOn: start, dueOn: end, actor,
-    });
+    await raw.query("INSERT INTO accounting_period (entity_id, code, starts_on, ends_on, status) VALUES ($1, $2, date_trunc('month', $3::date)::date, (date_trunc('month', $3::date) + interval '1 month - 1 day')::date, 'OPEN') ON CONFLICT DO NOTHING", [entityId, start.slice(0, 7), start]);
+    const eng = await bankLoan(client, { entityId, into: bank, principal: 1200000, interest_rate: 12, on: start, due_on: end });
     const before = await debt.summary(client);
-    expect(before.we_owe).toBe(1200000);
-    expect(before.next_instalment).toMatchObject({ debt_engagement_id: eng.debt_engagement_id, overdue: true });
+    expect(before).toMatchObject({ we_owe: 1200000, active_count: 1 });
+    expect(before.next_payment).toMatchObject({ debt_engagement_id: eng.debt_engagement_id, late: true });
 
     const cr = await requests.requestPayment(client, {
       sourceKind: "LOAN_REPAYMENT", sourceId: eng.debt_engagement_id, principalPart: 100000, interestPart: 12000, actor,
@@ -93,23 +99,29 @@ d("financing KPIs and schedule (real Postgres)", () => {
 
     const full = await debt.get(client, eng.debt_engagement_id);
     expect(full.schedule.length).toBeGreaterThan(9);
-    expect(full.schedule[0].status).toBe("OVERDUE");
-    expect(full.schedule.at(-1)).toMatchObject({ due_on: end, balance_after: 0 });
+    expect(full.schedule[0].status).toBe("LATE");
+    expect(full.schedule.at(-1).due_on).toBe(end);
+    expect(full.schedule.reduce((a, l) => a + l.principal, 0)).toBe(1200000);
 
     // A repayment recorded (as a disbursed request records it) moves both.
     await debt.recordRepayment(client, { id: eng.debt_engagement_id, principalPart: full.schedule[0].principal, interestPart: full.schedule[0].interest, paidOn: today, actor });
     const after = await debt.summary(client);
     expect(after.we_owe).toBe(Math.round((1200000 - full.schedule[0].principal) * 100) / 100);
-    expect(after.next_instalment.due_on).toBe(full.schedule[1].due_on);
+    expect(after.next_payment.due_on).toBe(full.schedule[1].due_on);
   });
 
-  test("what is owed to us is the ledger's 27, not a stored figure", async () => {
+  test("what is owed to us is the loans we granted: a deposit paid is not one of them", async () => {
     const before = (await debt.summary(client)).owed_to_us;
     await journal.buildAndInsert(client, {
-      journalCode: "OD", entityId, entryDate: today, description: "Loan to staff (test)", sourceDocRef: "test:financing-summary",
-      lines: [{ account_code: "275", debit: 50000, credit: 0 }, { account_code: "162", debit: 0, credit: 50000 }],
+      journalCode: "OD", entityId, entryDate: today, description: "Deposit on the office (test)", sourceDocRef: "test:financing-summary",
+      lines: [{ account_code: "275", debit: 50000, credit: 0 }, { account_code: "4621", debit: 0, credit: 50000 }],
       validate: true, actor,
     });
-    expect((await debt.summary(client)).owed_to_us).toBe(before + 50000);
+    expect((await debt.summary(client)).owed_to_us).toBe(before);
+    await raw.query(
+      "INSERT INTO debt_engagement (entity_id, direction, facility, lender_kind, lender_name, principal, currency, status, started_on) VALUES ($1, 'LENT', 'PRIVATE_LOAN', 'OTHER', 'Example Borrower', 50000, 'XAF', 'ACTIVE', $2)",
+      [entityId, today],
+    );
+    expect(await debt.summary(client)).toMatchObject({ owed_to_us: before + 50000, lent_count: 1 });
   });
 });

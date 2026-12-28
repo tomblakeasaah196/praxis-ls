@@ -292,7 +292,8 @@ const LOAN_REPAYMENT = {
   perRequest: true,
   async describe(client, id, { principalPart = 0, interestPart = 0, asked = null } = {}) {
     const eng = await one(client, "SELECT * FROM debt_engagement WHERE debt_engagement_id = $1", [id]);
-    if (!eng) throw new AppError("NOT_FOUND", "Debt engagement not found", 404);
+    if (!eng) throw new AppError("NOT_FOUND", "Loan not found", 404);
+    if (eng.direction === "LENT") throw new AppError("BAD_STATE", "A loan we granted is repaid to us, so it asks for no payment", 422);
     if (eng.status !== "ACTIVE") throw new AppError("NOT_ACTIVE", "Only an active loan can be repaid", 422);
     if (!(Number(principalPart || 0) + Number(interestPart || 0) > 0)) {
       throw new AppError("BAD_AMOUNT", "Say how much of this instalment is principal and how much is interest", 422);
@@ -337,12 +338,41 @@ const LOAN_REPAYMENT = {
     const { paid } = await one(client, "SELECT COALESCE(SUM(principal_part), 0) AS paid FROM debt_repayment WHERE debt_engagement_id = $1", [id]);
     return { ...on, paid: Number(paid), account_code: code };
   },
-  async onPaid(client, { sourceId, shares, paidOn, entry, actor }) {
+  async onPaid(client, { sourceId, shares, paidOn, entry, cr, treasuryAccountId, actor }) {
     const debt = require("../../finance/debt/debt.service");
     const part = (label) => round2(shares.filter((s) => s.line.label === label).reduce((a, s) => a + s.amount, 0));
     await debt.recordRepayment(client, {
       id: sourceId, principalPart: part("Principal"), interestPart: part("Interest"),
-      paidOn, entryId: entry.entry_id, actor,
+      paidOn, entryId: entry.entry_id, cashRequestId: cr.cash_request_id, treasuryAccountId, actor,
+    });
+  },
+};
+
+/* ── A loan we grant (Financing, MOD-53): its money leaves here ──────────────── */
+const LOAN_ADVANCE = {
+  module: "MOD-53",
+  action: "edit",
+  label: "Loan granted",
+  async describe(client, id) {
+    const debt = require("../../finance/debt/debt.service");
+    const loan = await one(client, "SELECT * FROM debt_engagement WHERE debt_engagement_id = $1", [id]);
+    if (!loan) throw new AppError("NOT_FOUND", "Loan not found", 404);
+    if (loan.direction !== "LENT" || !["APPROVED", "ACTIVE"].includes(loan.status)) {
+      throw new AppError("BAD_STATE", "Approve the loan before asking for its payment", 422);
+    }
+    const name = [loan.doc_number, loan.lender_name].filter(Boolean).join(" ");
+    return {
+      entity_id: loan.entity_id, dossier_id: null, currency: loan.currency, beneficiary: loan.lender_name,
+      label: "Loan granted " + name,
+      // Less the fee we keep back, which the borrower owes and never receives.
+      total: await debt.toPayOut(client, loan),
+      paid_outside: 0,
+      lines: [{ label: "Loan granted " + name, settle_account: loan.coa_code }],
+    };
+  },
+  async onPaid(client, { sourceId, paidOn, entry, fullyPaid, treasuryAccountId, actor }) {
+    await require("../../finance/debt/debt.service").paidOut(client, {
+      id: sourceId, paidOn, entry, fullyPaid, treasuryAccountId, actor,
     });
   },
 };
@@ -449,7 +479,7 @@ const TREASURY_TRANSFER = { module: "MOD-82", action: "edit", label: "Treasury t
 const CASH_COUNT = { module: "MOD-83", action: "approve", label: "Cash count" };
 
 const SOURCES = {
-  SUPPLIER_INVOICE, PURCHASE_ORDER, PAYROLL, SALARY_ADVANCE, LOAN_REPAYMENT, TAX, CLIENT_REFUND, ASSET_PURCHASE, BANK_CHARGE,
+  SUPPLIER_INVOICE, PURCHASE_ORDER, PAYROLL, SALARY_ADVANCE, LOAN_REPAYMENT, LOAN_ADVANCE, TAX, CLIENT_REFUND, ASSET_PURCHASE, BANK_CHARGE,
   TREASURY_TRANSFER, CASH_COUNT,
 };
 

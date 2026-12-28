@@ -2,7 +2,6 @@
 const ta = require("../../src/modules/master/treasury_account/treasury_account.rules");
 const er = require("../../src/modules/master/expense_rate/expense_rate.rules");
 const cr = require("../../src/modules/costing/cash_request/cash_request.rules");
-const debt = require("../../src/modules/finance/debt/debt.rules");
 
 describe("treasury account rules (MOD-09)", () => {
   test("requires class-5 cash account", () => {
@@ -97,11 +96,12 @@ describe("cash request lifecycle (MOD-49)", () => {
   });
 });
 
-describe("debt posting lines balance (MOD-53)", () => {
-  test("repayment Dr principal+interest / Cr treasury balances", () => {
-    const l = debt.buildRepaymentLines({
-      principalPart: 800,
-      interestPart: 50,
+describe("a loan's repayment (MOD-53)", () => {
+  const { SOURCES } = require("../../src/modules/costing/cash_request/cash_request.sources");
+  test("Dr principal + interest / Cr treasury balances", () => {
+    const l = cr.directPaymentLines({
+      lines: [{ label: "Principal", budget_amount: 800 }, { label: "Interest", budget_amount: 50 }],
+      accounts: ["162", "671"], pay: 850, creditAccount: "521001", decimals: 0,
     });
     const dr = l.reduce((s, x) => s + x.debit, 0);
     const crd = l.reduce((s, x) => s + x.credit, 0);
@@ -109,9 +109,8 @@ describe("debt posting lines balance (MOD-53)", () => {
     expect(crd).toBeCloseTo(850, 2);
     expect(dr).toBeCloseTo(crd, 2);
   });
-  test("rejects zero repayment", () => {
-    expect(() =>
-      debt.buildRepaymentLines({ principalPart: 0, interestPart: 0 }),
-    ).toThrow();
+  test("rejects zero repayment", async () => {
+    const client = { query: async () => ({ rows: [{ direction: "BORROWED", status: "ACTIVE", principal: 1000, currency: "XAF" }] }) };
+    await expect(SOURCES.LOAN_REPAYMENT.describe(client, "l1", { principalPart: 0, interestPart: 0 })).rejects.toMatchObject({ code: "BAD_AMOUNT", status: 422 });
   });
 });

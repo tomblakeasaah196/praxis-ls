@@ -6,6 +6,7 @@
     "add_itinerary_leg": "ajouter un tronçon à l'itinéraire",
     "add_meeting_note": "ajouter une note de réunion",
     "add_milestone_document": "joindre un document à un jalon",
+    "request_payment_loan_advance": "demander le décaissement d'un prêt accordé",
     "show_milestone_document": "montrer au client le document d'un jalon",
     "add_milestone_stage": "ajouter un jalon à un dossier",
     "add_onboarding_item": "ajouter un élément à une liste d'intégration",
@@ -56,7 +57,7 @@
     "create_contract": "créer un contrat",
     "create_costing": "créer un chiffrage",
     "create_cycle_count": "créer un comptage",
-    "create_debt": "enregistrer un emprunt",
+    "create_debt": "enregistrer un emprunt ou un prêt, à approuver",
     "create_delivery_note": "créer un bon de livraison",
     "create_dictionary_item": "créer une ligne du catalogue",
     "create_dispatch": "affecter un véhicule",
@@ -119,7 +120,6 @@
     "draft_receipt": "préparer un reçu",
     "draft_supplier_invoice": "préparer une facture fournisseur",
     "draft_treasury_transfer": "préparer un virement interne",
-    "drawdown_debt": "enregistrer un tirage sur un emprunt",
     "drop_prepared_warning": "abandonner un avertissement préparé",
     "edit_milestone_stage": "modifier un jalon d'un dossier",
     "email_client_message": "envoyer un message à un client par e-mail",
@@ -438,6 +438,7 @@
     "cycle counts": "comptages",
     "dashboard tiles": "blocs du tableau de bord",
     "debt": "emprunts",
+    "debt choices": "comptes, prêteurs et personnes pour un emprunt",
     "delivery note": "bon de livraison",
     "delivery note summary": "résumé des bons de livraison",
     "delivery notes": "bons de livraison",
@@ -729,6 +730,8 @@
     "avatar_ref": "Photo",
     "away": "Loin d'un site de travail",
     "bank_block": "Coordonnées bancaires",
+    "bank_debits": "Prélevé par la banque",
+    "bank_reference": "Référence du contrat",
     "base": "Devise de base",
     "base_date": "Date de départ du calcul",
     "bl_mawb": "N° de BL ou de LTA",
@@ -788,12 +791,14 @@
     "costing_id": "Chiffrage",
     "costing_line_id": "Ligne du chiffrage",
     "counted_by": "Compté par",
+    "counterpart_account": "Compte de contrepartie",
     "countersigned_by_name": "Contresigné par",
     "country_code": "Pays",
     "cover_vault_id": "Image de couverture",
     "create_asset.method": "Méthode d'amortissement",
     "create_calendar_event.entity_id": "Fiche concernée",
     "create_calendar_event.reminders.scope": "S'applique à",
+    "create_debt.fees.basis": "Mode de calcul",
     "create_dictionary_item.direction": "Nature",
     "create_expense_rate.rate": "Tarif",
     "create_extra_charge_simulation.arrived_on": "Déchargé le",
@@ -821,6 +826,7 @@
     "cv_vault_id": "CV (document)",
     "cycle_count_id": "Comptage",
     "date_of_birth": "Date de naissance",
+    "day_basis": "Calcul du temps",
     "days_off_site": "Jours à distance",
     "days_on_site": "Jours sur site",
     "debt_id": "Emprunt",
@@ -851,6 +857,7 @@
     "document_vault_id": "Document",
     "dossier_container_line_id": "Ligne de conteneurs du dossier",
     "dossier_container_unit_id": "Conteneur du dossier",
+    "down_payment": "Premier versement",
     "draft_language": "Langue du brouillon",
     "draft_receipt.method": "Mode de paiement",
     "driver_employee_id": "Chauffeur",
@@ -858,6 +865,7 @@
     "due_at": "Échéance",
     "due_days": "Délai (jours)",
     "duration_minutes": "Durée (minutes)",
+    "early_fee_percent": "Frais de remboursement anticipé (%)",
     "early_reason": "Motif de l'anticipation",
     "effective_date": "Date d'effet",
     "effective_on": "Date d'effet",
@@ -899,6 +907,7 @@
     "expires_in_days": "Expire dans (jours)",
     "external_name": "Nom de l'invité externe",
     "facilitator_employee_id": "Animateur",
+    "facility": "Type de crédit",
     "far_days": "Écart maximal (jours)",
     "father_name": "Nom du père",
     "fee_amount": "Frais",
@@ -920,11 +929,13 @@
     "fuel_log_id": "Plein de carburant",
     "fx_rate": "Taux de change",
     "gate_out": "Sortie du terminal",
+    "grace_months": "Mois de différé",
     "grn_id": "Réception de marchandises",
     "grn_inbound_id": "Entrée en entrepôt",
     "gross_salary": "Salaire brut",
     "gross_weight_kg": "Poids brut (kg)",
     "guarantee_amount": "Montant de la garantie",
+    "guarantee_kind": "Type de garantie",
     "guardrail_override_reason": "Motif pour envoyer malgré l'alerte",
     "half_day_end": "Demi-journée le dernier jour",
     "half_day_start": "Demi-journée le premier jour",
@@ -950,9 +961,11 @@
     "incorporation_date": "Date d'immatriculation",
     "incorporation_place": "Lieu d'immatriculation",
     "instalment_amount": "Montant de chaque retenue",
+    "instalment_fee": "Frais à chaque échéance",
     "instalments": "Nombre de retenues",
     "instructions": "Instructions",
     "insurance_type": "Assurance prise par",
+    "interest_method": "Calcul des intérêts",
     "interest_rate": "Taux d'intérêt",
     "inventory_item_id": "Article en stock",
     "is_active": "Actif",
@@ -1083,11 +1096,13 @@
     "party_kind": "Qualité du signataire",
     "party_role": "Fonction du signataire",
     "pay_days": "Délai de paiement (jours)",
+    "payment_every": "Périodicité",
     "payment_means": "Mode de paiement",
     "payment_proof_id": "Preuve de paiement",
     "payment_terms_days": "Délai de paiement (jours)",
     "payroll_run_item_id": "Bulletin de paie",
     "pdf_vault_id": "PDF signé",
+    "penalty_rate": "Pénalité de retard (% par an)",
     "period_code": "Période",
     "periodicity": "Périodicité",
     "phone_desk": "Téléphone fixe",
@@ -1128,6 +1143,7 @@
     "quoted_text": "Message cité",
     "raise_q_ticket.raised_by": "Signalé par",
     "rate_percent": "Taux (%)",
+    "rate_period": "Taux par mois ou par an",
     "rate_provider_id": "Prestataire",
     "rating": "Note",
     "rccm": "RCCM",
@@ -1166,6 +1182,7 @@
     "requires_justification": "Exige un justificatif",
     "residence_address": "Adresse du domicile",
     "residence_city": "Ville du domicile",
+    "residual_amount": "Valeur résiduelle",
     "residual_value": "Valeur résiduelle",
     "reverses_invoice_id": "Facture annulée",
     "review_on": "À revoir le",
@@ -1191,6 +1208,7 @@
     "scheme": "Numérotation",
     "seal_no": "N° de plomb",
     "section_key": "Section",
+    "securities": "Garanties données",
     "sendPoint": "Boîte d'expédition",
     "send_delivery_note.to": "À",
     "send_in_recipient_morning": "Envoyer le matin chez le destinataire",
@@ -1409,6 +1427,26 @@
       "Confirmation": "Confirmation d'embauche",
       "Termination": "Fin de contrat"
     },
+    "create_debt.fees.basis": {
+      "Unused": "Part non utilisée"
+    },
+    "create_debt.fees.every": {
+      "Half Year": "Tous les 6 mois"
+    },
+    "create_debt.fees.kind": {
+      "Arrangement": "Frais de dossier",
+      "Commitment": "Commission d'engagement",
+      "Guarantee": "Commission de caution"
+    },
+    "create_debt.fees.taken": {
+      "Apart": "Payés à part"
+    },
+    "create_debt.plan": {
+      "Equal": "Échéances constantes",
+      "Interest Only": "Intérêts seuls, capital à la fin",
+      "One Payment": "Une seule échéance",
+      "Free": "Remboursement libre"
+    },
     "create_dispatch.status": {
       "Assigned": "Attribuée",
       "Out": "En sortie",
@@ -1463,6 +1501,10 @@
       "Ex1": "EX1 (Exportation définitive)",
       "Ex2": "EX2 (Exportation temporaire)"
     },
+    "day_basis": {
+      "360": "Par jour, année de 360 jours",
+      "365": "Par jour, année de 365 jours"
+    },
     "decide_leave.status": {
       "Approved": "Approuvée",
       "Rejected": "Rejetée"
@@ -1515,6 +1557,26 @@
       "Pickup": "Enlèvement",
       "Review": "Revue"
     },
+    "facility": {
+      "Term Loan": "Crédit amortissable",
+      "Bridge Loan": "Crédit relais",
+      "Spot Loan": "Crédit spot",
+      "Customs Advance": "Avance pour droits de douane",
+      "Invoice Advance": "Avance sur facture",
+      "Credit Line": "Ligne de crédit",
+      "Overdraft": "Découvert autorisé",
+      "Lease": "Crédit-bail",
+      "Guarantee": "Caution bancaire",
+      "Other Credit": "Autre crédit bancaire",
+      "Private Loan": "Prêt privé"
+    },
+    "guarantee_kind": {
+      "Customs Credit": "Crédit d'enlèvement",
+      "Temporary Admission": "Admission temporaire",
+      "Tender": "Caution de soumission",
+      "Performance": "Bonne exécution",
+      "Retention": "Retenue de garantie"
+    },
     "hinterland_direction": {
       "Into": "Vers l'hinterland",
       "Out Of": "Depuis l'hinterland"
@@ -1522,6 +1584,11 @@
     "insurance_type": {
       "Client": "Le client",
       "Company": "La société"
+    },
+    "interest_method": {
+      "Simple": "Intérêts simples",
+      "Compound": "Intérêts composés",
+      "Upfront": "Retenus d'avance"
     },
     "lang": {
       "Fr": "Français",
@@ -1574,6 +1641,9 @@
     "output": {
       "Full": "Complète",
       "Extract": "Extrait"
+    },
+    "payment_every": {
+      "Half Year": "Tous les 6 mois"
     },
     "periodicity": {
       "One Off": "Ponctuel"
@@ -1671,7 +1741,8 @@
       "Tax": "Impôts et taxes",
       "Loan Repayment": "Remboursement d'emprunt",
       "Client Refund": "Remboursement au client",
-      "Asset Purchase": "Achat d'immobilisation"
+      "Asset Purchase": "Achat d'immobilisation",
+      "Loan Advance": "Prêt accordé"
     },
     "state": {
       "Qa Hold": "Bloqué au contrôle qualité"

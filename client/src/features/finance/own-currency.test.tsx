@@ -17,7 +17,7 @@ import { CashRequest360 } from "@/features/costing/cash-request-360";
 import { CashRequestsPage } from "@/features/costing/pages";
 import { PurchaseOrdersPage } from "@/features/procurement/purchase-orders";
 import { SupplierInvoicesPage } from "@/features/procurement/supplier-invoices";
-import { DebtPage } from "./debt";
+import { LoansPage } from "./financing/loans";
 import { MyRequestsPage } from "@/features/workspace/my-requests";
 
 const shown = async (ui: React.ReactElement, path: string, routes: Record<string, unknown>, says: string[]) => {
@@ -70,10 +70,13 @@ describe("a record in euros", () => {
     }, ["3,200.00 EUR", "200.00 EUR", "3,000.00 EUR", "1,967,871 XAF"]));
 
   it("is in euros on the list of loans", () =>
-    shown(<DebtPage />, "/treasury/financing", {
-      "/financing/summary": { we_owe: 2099062, owed_to_us: 0, active_count: 1, awaiting_approval: { count: 0, amount: 0 }, next_instalment: null, unconverted: [] },
-      "/financing": [{ debt_engagement_id: "d-1", lender_name: "Example Bank", status: "ACTIVE", currency: "EUR", principal: 3200 }],
-    }, ["3,200.00 EUR"]));
+    shown(<LoansPage />, "/treasury/financing", {
+      "/financing/summary": { we_owe: 2030187, owed_to_us: 0, guaranteed: 0, active_count: 1, lent_count: 0, awaiting_approval: { count: 0, amount: 0 }, next_payment: null, next_receipt: null, unconverted: [] },
+      "/financing": [{
+        debt_engagement_id: "d-1", party_name: "Example Bank", direction: "BORROWED", facility: "TERM_LOAN", interest_method: "NONE", status: "ACTIVE", currency: "EUR",
+        principal: 3200, owed: { principal: 3095, interest: 0, total: 3095 }, next: { no: 3, due_on: "2026-01-15", payment: 105, status: "LATE" },
+      }],
+    }, ["3,200.00 EUR", "3,095.00 EUR", "105.00 EUR", "2,030,187 XAF"]));
 
   it("is in francs, at the rate it was paid out at, when a person holds cash in two currencies", () =>
     shown(<MyRequestsPage />, "/workspace/my-requests?view=advances", {

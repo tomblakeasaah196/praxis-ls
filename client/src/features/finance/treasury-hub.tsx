@@ -11,7 +11,7 @@ import { hubTabs } from "@/app/layout/areas";
 import { TreasuryAccountsBoard } from "./treasury-accounts-board";
 import { TreasuryTransfersPage } from "./treasury-transfers";
 import { TreasuryReconciliationPage } from "./treasury-reconciliation";
-import { DebtPage } from "./debt";
+import { LoansPage } from "./financing/loans";
 
 export function TreasuryHub() {
   return (
@@ -22,7 +22,7 @@ export function TreasuryHub() {
         accounts: TreasuryAccountsBoard,
         transfers: TreasuryTransfersPage,
         reconciliation: TreasuryReconciliationPage,
-        financing: DebtPage,
+        financing: LoansPage,
       })}
     />
   );

@@ -16,7 +16,7 @@ const dossier = require("../../src/modules/operations/operations_file/operations
 const po = require("../../src/modules/procurement/purchase_order/purchase_order.validator").schemas;
 
 const cases = [
-  ["financing", debt.update, ["lender_name", "interest_rate", "started_on", "due_on"]],
+  ["financing", debt.details, ["purpose", "bank_reference", "beneficiary", "securities", "notes", "penalty_rate", "early_fee_percent"]],
   ["delivery note", deliveryNote.update, ["consignee", "city_zone", "contact_person", "address", "phone", "delivery_date"]],
   ["operations file", dossier.update, ["client_id"]],
   ["purchase order", po.update, ["supplier_id", "dossier_id", "delivery_on", "delivery_location", "terms", "remarks"]],
