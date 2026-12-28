@@ -344,6 +344,32 @@ describe("money received", () => {
     await waitFor(() => expect(h.payAdvance).toHaveBeenCalledWith(expect.objectContaining({ client_id: CLIENT, dossier_id: FILE, amount: 60000 })));
   });
 
+  /** BIL-03: the disbursements first, then the services with their VAT. */
+  it.each([
+    ["what the deposit covers is said before it is recorded", { counted: true, disbursement: 8000000, service: 1000000, vat: 161426, beyond: 0 }],
+    ["nothing is said for a company that does not count VAT on its deposits", { counted: false }],
+  ])("%s", async (_what, answer) => {
+    const { ProformasPage } = await import("./proformas");
+    const user = userEvent.setup();
+    const asked: string[] = [];
+    show(<ProformasPage />, { ...ROUTES, "/proformas/deposit-cover": (path: string) => { asked.push(path); return answer; } });
+    await user.click(await screen.findByRole("button", { name: "Record Advance" }));
+    const form = within(await screen.findByRole("dialog"));
+    await user.click(form.getByRole("combobox", { name: /operations file/i }));
+    await user.click(await screen.findByRole("option", { name: /DEMO-SFI-2026-0007/ }));
+    await user.type(form.getByRole("textbox", { name: /amount/i }), "9000000");
+    await waitFor(() => expect(asked.at(-1)).toContain("amount=9000000"));
+    expect(asked.at(-1)).toContain(`dossier_id=${FILE}`);
+    if (!answer.counted) {
+      expect(form.queryByText("Disbursements")).toBeNull();
+      return;
+    }
+    expect((await form.findByText("Disbursements")).nextElementSibling).toHaveTextContent(/8[,\s]000[,\s]000/);
+    expect(form.getByText("Services (HT)").nextElementSibling).toHaveTextContent(/838[,\s]574/);
+    expect(form.getByText("VAT").nextElementSibling).toHaveTextContent(/161[,\s]426/);
+    expect(form.queryByText("Beyond the quotation")).toBeNull();
+  });
+
   it("an advance goes into one of the company's own bank, cash or mobile money accounts, its main one unless another is chosen", async () => {
     const { ProformasPage } = await import("./proformas");
     const user = userEvent.setup();

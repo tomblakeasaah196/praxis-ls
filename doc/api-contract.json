@@ -5370,6 +5370,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/proformas/deposit-cover": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/public/account-opening/:token": {
       "auth": false,
       "rbac": false,

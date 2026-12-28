@@ -16,11 +16,19 @@ const pay = z.object({
   entry_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   source_doc_ref: z.string().min(1),
 }).refine((v) => v.amount !== undefined || v.account_amount !== undefined, { message: "Enter the amount received.", path: ["amount"] });
-const schemas = { pay };
-const mw = (k) => (req, _res, next) => {
-  const p = schemas[k].safeParse(req.body);
-  if (!p.success) return next(new AppError("VALIDATION_ERROR", "Invalid body", 422, p.error.flatten().fieldErrors));
-  req.body = p.data;
+/** What a deposit would pay for, before it is recorded (BIL-03). In francs. */
+const cover = z.object({
+  entity_id: z.string().guid(),
+  client_id: z.string().guid(),
+  dossier_id: z.string({ error: FILE_NEEDED }).guid(FILE_NEEDED),
+  amount: z.coerce.number().positive(),
+  entry_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
+const schemas = { pay, cover };
+const mw = (k, from = "body") => (req, _res, next) => {
+  const p = schemas[k].safeParse(req[from]);
+  if (!p.success) return next(new AppError("VALIDATION_ERROR", from === "query" ? "Invalid query" : "Invalid body", 422, p.error.flatten().fieldErrors));
+  req[from] = p.data;
   return next();
 };
-module.exports = { pay: mw("pay"), schemas };
+module.exports = { pay: mw("pay"), cover: mw("cover", "query"), schemas };

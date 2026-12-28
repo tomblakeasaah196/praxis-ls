@@ -2191,6 +2191,7 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/proformas/` | — |
 | GET | `/api/tenant/proformas/advances` | — |
 | GET | `/api/tenant/proformas/advances/:id` | — |
+| GET | `/api/tenant/proformas/deposit-cover` | — |
 | POST | `/api/tenant/proformas/pay` | — |
 
 ### `tenant/public`

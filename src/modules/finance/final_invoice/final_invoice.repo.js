@@ -104,7 +104,7 @@ async function listInvoices(client, q = {}) {
 async function openAdvances(client, { clientId, dossierId, entityId, forUpdate = false }) {
   if (!clientId || !dossierId || !entityId) return [];
   const { rows } = await client.query(
-    "SELECT a.advance_id, a.amount, a.applied_amount, a.entry_id FROM advance a " +
+    "SELECT a.advance_id, a.amount, a.applied_amount, a.entry_id, a.service_amount, a.service_applied, a.vat_amount FROM advance a " +
       "WHERE a.amount > a.applied_amount AND a.client_id = $1 AND a.dossier_id = $2 " +
       "AND COALESCE((SELECT je.entity_id FROM journal_entry je WHERE je.entry_id = a.entry_id), " +
       "(SELECT d.entity_id FROM dossier_visible d WHERE d.dossier_id = a.dossier_id)) = $3 " +
@@ -153,8 +153,8 @@ async function clientTaxNumber(client, { clientId, entityId }) {
   );
   return rows[0] || null;
 }
-async function addAdvanceApplied(client, advanceId, amount) {
-  await client.query("UPDATE advance SET applied_amount = applied_amount + $2 WHERE advance_id = $1", [advanceId, amount]);
+async function addAdvanceApplied(client, advanceId, amount, service = 0) {
+  await client.query("UPDATE advance SET applied_amount = applied_amount + $2, service_applied = service_applied + $3 WHERE advance_id = $1", [advanceId, amount, service]);
 }
 
 /**

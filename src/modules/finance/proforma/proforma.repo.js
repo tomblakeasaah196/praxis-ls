@@ -3,6 +3,7 @@
  */
 "use strict";
 const { insertOne, getById, page, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
+const { netBilledSql } = require("../../../shared/finance/invoice-owed.sql");
 
 const insertAdvance = (client, data) => insertOne(client, "advance", data);
 const getAdvance = (client, id) => getById(client, "advance", "advance_id", id);
@@ -11,6 +12,46 @@ const getAdvance = (client, id) => getById(client, "advance", "advance_id", id);
 async function fileFor(client, dossierId) {
   const { rows } = await client.query("SELECT dossier_id, ref, client_id, entity_id FROM dossier_visible WHERE dossier_id = $1", [dossierId]);
   return rows[0] || null;
+}
+
+/** Whether this company counts VAT on the deposits it receives (15975). */
+async function countsDepositVat(client, entityId) {
+  const { rows } = await client.query("SELECT deposit_vat FROM corporate_entity WHERE entity_id = $1", [entityId]);
+  return rows.length > 0 && rows[0].deposit_vat === true;
+}
+
+const holdQuotation = (client, quotationId) => client.query("SELECT 1 FROM quotation WHERE quotation_id = $1 FOR UPDATE", [quotationId]);
+
+/** What the file's posted invoices charge, less what was credited since: its disbursements, and its services with their VAT. */
+async function billedOn(client, { dossierId, entityId }) {
+  const { rows } = await client.query(
+    `SELECT ${netBilledSql("i", "disbursement_total")} AS disbursement, ${netBilledSql("i", "service_ht")} + ${netBilledSql("i", "vat_total")} AS service
+       FROM invoice i WHERE i.dossier_id = $1 AND i.entity_id = $2`,
+    [dossierId, entityId],
+  );
+  return { disbursement: Math.max(Number(rows[0].disbursement), 0), service: Math.max(Number(rows[0].service), 0) };
+}
+
+/** What no invoice has taken off yet of the file's deposits: the part that pays for services, and the rest. */
+async function heldOn(client, { clientId, dossierId, entityId }) {
+  const { rows } = await client.query(
+    `SELECT COALESCE(SUM(a.service_amount - a.service_applied), 0) AS service,
+            COALESCE(SUM(a.amount - a.applied_amount - a.service_amount + a.service_applied), 0) AS rest
+       FROM advance a LEFT JOIN journal_entry je ON je.entry_id = a.entry_id
+      WHERE a.client_id = $1 AND a.dossier_id = $2 AND COALESCE(je.entity_id, $3) = $3`,
+    [clientId, dossierId, entityId],
+  );
+  return { service: Number(rows[0].service), rest: Number(rows[0].rest) };
+}
+
+/** The VAT a deposit's own entry declared, by account and code. */
+async function vatOnEntry(client, entryId) {
+  const { rows } = await client.query(
+    `SELECT account_code, tax_code_id, SUM(credit) AS amount FROM journal_line
+      WHERE entry_id = $1 AND tax_code_id IS NOT NULL AND credit > 0 GROUP BY 1, 2 ORDER BY 1, 2`,
+    [entryId],
+  );
+  return rows;
 }
 
 /**
@@ -54,4 +95,7 @@ async function listProformas(client, q = {}) {
   return splitTotal(rows);
 }
 
-module.exports = { insertAdvance, getAdvance, fileFor, listAdvances, listProformas };
+module.exports = {
+  insertAdvance, getAdvance, fileFor, countsDepositVat, holdQuotation, billedOn, heldOn, vatOnEntry,
+  listAdvances, listProformas,
+};

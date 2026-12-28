@@ -11,6 +11,7 @@ const router = express.Router();
 router.use(authMiddleware);
 router.get("/", requirePermission(MODULE, "view"), controller.proformas);
 router.get("/advances", requirePermission(MODULE, "view"), controller.list);
+router.get("/deposit-cover", requirePermission(MODULE, "view"), validator.cover, controller.cover);
 router.get("/advances/:id", requirePermission(MODULE, "view"), controller.get);
 router.post("/pay", requirePermission(MODULE, "create"), validator.pay, controller.pay);
 

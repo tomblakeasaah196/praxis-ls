@@ -1293,6 +1293,7 @@
       "purpose": "Proformas and the deposits clients pay against them: a deposit posts to 4191 (customer advances), not revenue. Was Proforma & Advances (Transact restructure D11).",
       "actions": [
         "get_advance",
+        "get_deposit_cover",
         "record_proforma_payment"
       ],
       "title_fr": "Avances clients",
