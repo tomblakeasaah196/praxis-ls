@@ -343,14 +343,14 @@ function sheetLanguageFor(docType, data) {
  * A quotation is written in its one language too: its notes and terms are typed
  * in it (`quotation.language`). Printed without a language named, a French one
  * reached its signer on an English sheet and replaced the stored French copy
- * (22/12/2026).
+ * (22/12/2026). Its pro forma carries the same lines, so the same language.
  */
 function recordLanguageFor(docType, data) {
   // An account opening application prints in the language it was signed in
   // (15620); its sheet carries its own German words, the kit only English and
   // French, so German reaches the kit as English and the sheet speaks German.
   if (docType === "ACCOUNT_OPENING") return data && data.language === "fr" ? "fr" : (data && data.language ? "en" : null);
-  if (docType !== "EMPLOYMENT_CONTRACT" && docType !== "QUOTATION") return null;
+  if (docType !== "EMPLOYMENT_CONTRACT" && docType !== "QUOTATION" && docType !== "PRO_FORMA") return null;
   return (data && data.language) || null;
 }
 
@@ -706,6 +706,13 @@ async function records(client, docType) {
       );
       return rows;
     }
+    if (docType === "PRO_FORMA") {
+      // The accepted ones: no other quotation has one.
+      const { rows } = await client.query(
+        "SELECT quotation_id AS id, doc_number AS label FROM quotation WHERE status IN ('ACCEPTED', 'CONVERTED') ORDER BY answered_at DESC NULLS LAST LIMIT 25",
+      );
+      return rows;
+    }
     if (docType === "PAYSLIP") {
       const { rows } = await client.query(
         "SELECT i.payroll_run_item_id AS id, COALESCE(e.full_name, LEFT(i.payroll_run_item_id::text, 8)) || ' · ' || r.period_code AS label " +
@@ -917,6 +924,19 @@ async function loadRecord(client, docType, recordId, opts = {}) {
         ...(await quotationDoc.extras(client, q, opts.variant || {})),
       },
     };
+  }
+
+  if (docType === "PRO_FORMA") {
+    const offer = await loadRecord(client, "QUOTATION", recordId, opts);
+    if (!offer) return null;
+    // Who pays, as they are today: accepting made a client of the prospect the quotation was written to.
+    const { rows } = await client.query(
+      `SELECT cm.name, cm.niu AS client_niu, cm.rccm AS client_rccm, ${CLIENT_ADDRESS_COLUMNS}
+         FROM quotation q JOIN client_master cm ON cm.client_id = q.client_id ${CLIENT_ADDRESS_JOIN}
+        WHERE q.quotation_id = $1`, [recordId]);
+    const payer = rows[0] ? { party: { name: rows[0].name, lines: clientLines(rows[0]) }, party_address: clientAddress(rows[0]) } : {};
+    const own = await require("../../commercial/quotation/quotation.pro-forma").paper(client, recordId);
+    return { entity_id: offer.entity_id, data: { ...offer.data, ...payer, ...own } };
   }
 
   if (docType === "PAYMENT_RECEIPT") {
@@ -1971,13 +1991,16 @@ async function loadRecord(client, docType, recordId, opts = {}) {
   return null;
 }
 
+// A prospect's quotation names a company row and no client: it goes to that company's address.
+const QUOTED_TO_SQL = "SELECT CASE WHEN q.client_id IS NULL THEN l.email ELSE cm.email END AS email FROM quotation q LEFT JOIN client_master cm ON cm.client_id = q.client_id LEFT JOIN lead l ON l.lead_id = q.lead_id WHERE q.quotation_id = $1";
+
 // Each sendable docType → the SQL that yields its recipient email from the
 // party master (client/supplier/employee) or a CRM lead. $1 is the record id.
 const RECIPIENT_SQL = {
   FINAL_INVOICE: "SELECT cm.email FROM invoice i JOIN client_master cm ON cm.client_id = i.client_id WHERE i.invoice_id = $1",
   CREDIT_NOTE: "SELECT cm.email FROM invoice i JOIN client_master cm ON cm.client_id = i.client_id WHERE i.invoice_id = $1",
-  // A prospect's quotation names a company row and no client: it goes to that company's address.
-  QUOTATION: "SELECT CASE WHEN q.client_id IS NULL THEN l.email ELSE cm.email END AS email FROM quotation q LEFT JOIN client_master cm ON cm.client_id = q.client_id LEFT JOIN lead l ON l.lead_id = q.lead_id WHERE q.quotation_id = $1",
+  QUOTATION: QUOTED_TO_SQL,
+  PRO_FORMA: QUOTED_TO_SQL,
   PAYMENT_RECEIPT: "SELECT cm.email FROM payment_receipt r JOIN client_master cm ON cm.client_id = r.client_id WHERE r.receipt_id = $1",
   PROFORMA_ADVANCE: "SELECT cm.email FROM advance a JOIN client_master cm ON cm.client_id = a.client_id WHERE a.advance_id = $1",
   EXTRA_CHARGES: "SELECT cm.email FROM dossier d JOIN client_master cm ON cm.client_id = d.client_id WHERE d.dossier_id = $1",

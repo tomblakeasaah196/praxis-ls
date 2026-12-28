@@ -29,6 +29,7 @@ const TYPE_WORDS = {
   INVOICE_PACKAGE: { en: "Invoice and bills", fr: "Facture et justificatifs" },
   PROFORMA_ADVANCE: { en: "Advance receipt", fr: "Reçu d'avance" },
   QUOTATION: { en: "Quotation", fr: "Devis" },
+  PRO_FORMA: { en: "Pro forma invoice", fr: "Facture pro forma" },
   CREDIT_NOTE: { en: "Credit note", fr: "Avoir" },
   PAYMENT_RECEIPT: { en: "Receipt", fr: "Reçu" },
   PURCHASE_ORDER: { en: "Purchase order", fr: "Bon de commande" },
@@ -143,6 +144,10 @@ function facts(docType, d = {}, extras = {}) {
     case "QUOTATION":
       out = [fact("client", party), fact("issued", d.date, "date"), fact("valid_until", d.valid_until, "date"),
         moneyFact("total", t.total_ttc, ccy)];
+      break;
+    case "PRO_FORMA":
+      out = [fact("client", party), fact("file", d.file_ref), fact("issued", d.date, "date"), moneyFact("total", t.total_ttc, ccy),
+        moneyFact("deposit", (d.deposit || {}).amount, ccy)];
       break;
     case "CREDIT_NOTE":
       out = [fact("client", party), fact("file", d.file_ref), fact("issued", d.date, "date"), fact("original", d.original_ref),

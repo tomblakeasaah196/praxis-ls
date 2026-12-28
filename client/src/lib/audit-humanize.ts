@@ -434,6 +434,7 @@ const SPECIALS: Record<string, SpecialText> = {
   "report.schedule.ran": { text: "A scheduled report ran", kind: "send" },
   "signature.cache.invalidated": { text: "The signature cache was cleared", kind: "update" },
   "site.document_withdrawn": { text: "You withdrew a document from the website", kind: "delete" },
+  "quotation.deposit_asked": { text: "You set the deposit a pro forma asks for", kind: "update" },
   "quotation.approval_withdrawn": { text: "You withdrew a quotation from approval", kind: "update" },
   "client.account_opening": { text: "You sent an account opening application for approval", kind: "update" },
   // The form itself, and the two reminders: neither happened to a client.

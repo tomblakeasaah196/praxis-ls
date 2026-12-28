@@ -50,6 +50,10 @@ vi.mock("@/features/operations/transit-order-on-document", () => ({
   default: (p: { id: string; onChanged: () => void }) => <button onClick={p.onChanged}>{`Own buttons of ${p.id}`}</button>,
 }));
 
+vi.mock("@/features/commercial/pro-forma-on-document", () => ({
+  default: (p: { id: string; onChanged: () => void }) => <button onClick={p.onChanged}>{`Deposit of ${p.id}`}</button>,
+}));
+
 import { DocumentPage } from "./document-view";
 
 const page = { getViewport: ({ scale }: { scale: number }) => ({ width: 595 * scale, height: 842 * scale }), render: () => ({ promise: Promise.resolve(), cancel: vi.fn() }) };
@@ -131,6 +135,25 @@ describe("a paper with a send of its own", () => {
     await userEvent.setup().click(own);
     await waitFor(() => expect(getPdf).toHaveBeenCalledTimes(2));
     expect(getView).toHaveBeenCalledTimes(2);
+  });
+});
+
+// The accepted quotation as a paper to pay on (BIL-01): its deposit is changed beside it, and Send is this page's.
+describe("a pro forma", () => {
+  it("is sent from here, shows what is asked, and is drawn again when the deposit changes", async () => {
+    getView.mockResolvedValue({
+      ...INVOICE, doc_type: "PRO_FORMA", title: { en: "Pro forma invoice", fr: "Facture pro forma" }, number: "QUO-2027-0007", module_key: "MOD-27", status: null, language_fixed: true,
+      facts: [{ key: "deposit", value: 5192500, kind: "money", currency: "XAF" }],
+    });
+    pdfOf(1);
+    open("PRO_FORMA");
+    expect(await screen.findByRole("heading", { name: "Pro Forma Invoice QUO-2027-0007" })).toBeInTheDocument();
+    const details = screen.getByRole("complementary", { name: "Document Details" });
+    expect(within(details).getByText("To Pay Now")).toBeInTheDocument();
+    expect(within(details).getByRole("button", { name: "Send" })).toBeInTheDocument();
+    expect(within(details).getByRole("link", { name: "Open Record" })).toHaveAttribute("href", "/sales/quotations/abc");
+    await userEvent.click(await within(details).findByRole("button", { name: "Deposit of abc" }));
+    await waitFor(() => expect(getPdf).toHaveBeenCalledTimes(2));
   });
 });
 

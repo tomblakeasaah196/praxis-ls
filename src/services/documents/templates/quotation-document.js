@@ -231,6 +231,17 @@ function priceTable({ rows, ccy }, cfg) {
   ], rows);
 }
 
+/** The total with what it is made of beside it, in words, and the rate it is invoiced at when it is not in francs. */
+function totalBlock({ ccy, totals }, data, cfg) {
+  const decimals = cfg.currencies && cfg.currencies[ccy] ? cfg.currencies[ccy].decimals : null;
+  return s.summary(totals.cells, {
+    label: s.inCurrency({ en: "Total", fr: "Total TTC" }, unitOf(ccy, cfg)),
+    value: totals.total,
+    words: cfg.show && cfg.show.words === false ? null : s.amountInWords(totals.amount, ccy, cfg, decimals),
+    note: rateNote(data, cfg),
+  });
+}
+
 /** The payment days, in words. */
 function paymentText(days, cfg) {
   if (days === null || days === undefined) return null;
@@ -285,8 +296,6 @@ function build(data, cfg, entity, verify) {
   const d = data || {};
   const party = d.party || {};
   const price = pricing(d, cfg);
-  const { totals } = price;
-  const decimals = cfg.currencies && cfg.currencies[price.ccy] ? cfg.currencies[price.ccy].decimals : null;
   // A seal carries the QR (one per page, §3.12a), so the foot then prints none.
   const signed = Array.isArray(d.seals) && d.seals.length > 0;
   // The shipment it prices has its own block, so a subject made of the service
@@ -309,12 +318,7 @@ function build(data, cfg, entity, verify) {
       ], has(subject) ? {} : { widths: [4, 2, 3, 0, 3, 12] }),
       block,
       priceTable(price, cfg),
-      s.summary(totals.cells, {
-        label: s.inCurrency({ en: "Total", fr: "Total TTC" }, unitOf(price.ccy, cfg)),
-        value: totals.total,
-        words: cfg.show && cfg.show.words === false ? null : s.amountInWords(totals.amount, price.ccy, cfg, decimals),
-        note: rateNote(d, cfg),
-      }),
+      totalBlock(price, d, cfg),
       s.pair([
         cfg.show && cfg.show.notes === false ? null : s.text(SECTION_TITLE.notes, [{ typed: d.notes }]),
         s.text(SECTION_TITLE.terms, [{ typed: d.terms }]),
@@ -340,4 +344,4 @@ const sampleData = {
   contact: { name: "Sales Desk", email: "sales@example.com", phone: null },
 };
 
-module.exports = { build, pricing, priceRows, totalRows, rateNote, lineName, sampleData, TITLE, SECTION_TITLE };
+module.exports = { build, pricing, priceTable, totalBlock, paymentText, priceRows, totalRows, rateNote, lineName, sampleData, TITLE, SECTION_TITLE };

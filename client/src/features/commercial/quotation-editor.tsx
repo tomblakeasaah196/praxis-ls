@@ -63,6 +63,7 @@ import {
   convertQuotation,
   downloadQuotationPdf,
   getQuotation,
+  proFormaHref,
   quotationHref,
   reviseQuotation,
   revokeQuotationLink,
@@ -82,13 +83,14 @@ import { ImportCostingDialog } from "./quotation-lines";
 import { QuotationRate } from "./quotation-rate";
 import { cleanLines, linesAtCost, partyName, toQLine, useCopy } from "./quotation-model";
 import { Accepted, AcceptDialog } from "./accept-dialog";
+import { ProFormaDialog } from "./pro-forma-dialog";
 import { DeclineDialog, QuotationPreview, SendDialog, ViewsDialog } from "./quotation-dialogs";
 import { MarginView, Totals, Worksheet } from "./quotation-worksheet";
 import { importLines, type Sheet } from "./quotation-worksheet-model";
 import { LANGUAGE_OPTIONS, approvalLabel, approvalTone, statusLabel, statusTone } from "./quotation-words";
 
 type Lang = "EN" | "FR";
-type DialogKind = null | "send" | "sign" | "accept" | "decline" | "views" | "import";
+type DialogKind = null | "send" | "sign" | "accept" | "pro-forma" | "decline" | "views" | "import";
 type Tab = "worksheet" | "margin" | "preview";
 
 /** A long quotation is document-sized; the shared cap would drop its rescue copy. */
@@ -380,6 +382,7 @@ function QuotationEditor({ id }: { id: string }) {
 
   const answerable = status === "SENT" && !superseded;
   const approved = q.approval_state === "APPROVED";
+  const accepted = ["ACCEPTED", "CONVERTED"].includes(status);
   let primary: React.ReactNode = null;
   if (status === "DRAFT" && !superseded) {
     if (pending && can("edit")) {
@@ -411,6 +414,13 @@ function QuotationEditor({ id }: { id: string }) {
     primary = (
       <Button size="sm" disabled={busy} onClick={() => setDialog("send")}>
         {tr("Send Again")}
+      </Button>
+    );
+  } else if (accepted) {
+    // The paper to pay on (BIL-01). The deposit is asked for once, then changed beside the paper.
+    primary = (
+      <Button size="sm" disabled={busy} onClick={() => (can("edit") && !q.deposit_asked?.basis ? setDialog("pro-forma") : navigate(proFormaHref(id)))}>
+        {tr("Pro Forma")}
       </Button>
     );
   }
@@ -450,7 +460,6 @@ function QuotationEditor({ id }: { id: string }) {
   const oneLanguage = companyLanguage?.toUpperCase() === language;
   const clientLanguage = !companyLanguage && (q.client_language === "FR" || q.client_language === "EN") ? q.client_language : null;
 
-  const accepted = ["ACCEPTED", "CONVERTED"].includes(status);
   const callouts = (
     <>
       {editable && !approved && clientLanguage && clientLanguage !== language ? (
@@ -743,6 +752,7 @@ function QuotationEditor({ id }: { id: string }) {
           void load();
         }}
       />
+      <ProFormaDialog open={dialog === "pro-forma"} onClose={() => setDialog(null)} q={q} opens onSaved={() => navigate(proFormaHref(id))} />
       <DeclineDialog
         open={dialog === "decline"}
         onClose={() => setDialog(null)}

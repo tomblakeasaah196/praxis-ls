@@ -513,6 +513,8 @@ Dr  521  Banque .................................. gross received
 
 An advance names its operations file (owner, 24/12/2026): an invoice deducts the advances of its own file, received by the same company of the group.
 
+**The pro forma makes no entry** (BIL-01, D9). It is the accepted quotation printed as a paper to pay on: the same lines, total and number, an open account in its currency, and the deposit asked for (a percentage, an amount, all the disbursements, the full total, or to be discussed), chosen on the quotation with **Pro Forma**. Nothing is booked, and no VAT is declared, until the money arrives and the entry above is made. It says that the money pays the disbursements first, then the services, which is the order the VAT below is counted in.
+
 **The VAT in a deposit** (BIL-03, D10). VAT on a service is due when the price, a deposit or an advance is received; a disbursement repaid at its exact amount has none. So a deposit pays the disbursements of its file first, then the services with their VAT, and that VAT is booked the day the money arrives. A company does this once **VAT on Deposits** is turned on in its record (`corporate_entity.deposit_vat`, 15975). It starts **off**, and then the entry is the one above, to the franc:
 
 ```
