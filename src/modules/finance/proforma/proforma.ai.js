@@ -5,10 +5,17 @@ module.exports = {
   entity: "advance",
   module_key: "MOD-50",
   screens: [],
-  reads: [{ key: "get_advance", service: service.get, permission: { module: "MOD-50", action: "view" }, describe: "Get a customer advance by id." }],
+  reads: [
+    { key: "get_advance", service: service.get, permission: { module: "MOD-50", action: "view" }, describe: "Get a customer advance by id. disbursement_amount, service_amount (its VAT included) and vat_amount say what it pays for, when its company counts VAT on its deposits." },
+    {
+      key: "get_deposit_cover", schema: validator.schemas.cover, permission: { module: "MOD-50", action: "view" },
+      service: (c, p) => service.preview(c, { entityId: p.entity_id, clientId: p.client_id, dossierId: p.dossier_id, amount: p.amount, entryDate: p.entry_date }),
+      describe: "What a deposit of that amount, in francs, would pay for on an operations file, before it is recorded: the disbursements still to bill first, then the services with their VAT. counted is false for a company that does not count VAT on its deposits.",
+    },
+  ],
   writes: [{
     key: "record_proforma_payment", service: (c, p, actor) => service.recordPayment(c, { entityId: p.entity_id, clientId: p.client_id, dossierId: p.dossier_id, amount: p.amount, accountAmount: p.account_amount, treasuryCoa: p.treasury_coa, entryDate: p.entry_date, sourceDocRef: p.source_doc_ref, actor }), schema: validator.schemas.pay,
     permission: { module: "MOD-50", action: "create" }, confirm: true,
-    describe: "Record a customer advance paid on a proforma (Dr treasury / Cr the client's own advance account under 4191). client_id and dossier_id are required: the operations file must be that client's, in the same company of the group, because an invoice deducts only the advances of its own file. When the client has no file yet, it is opened first. KB §8.1.",
+    describe: "Record a customer advance paid on a proforma (Dr treasury / Cr the client's own advance account under 4191). client_id and dossier_id are required: the operations file must be that client's, in the same company of the group, because an invoice deducts only the advances of its own file. When the client has no file yet, it is opened first. When the company counts VAT on its deposits (VAT on Deposits on the company record), the VAT of the services it pays for is booked to 4432 the same day, and the file needs an accepted quotation. KB §8.1.",
   }],
 };

@@ -90,6 +90,11 @@ export type PayAdvanceInput = {
 export const payAdvance = (body: PayAdvanceInput) =>
   tenant("/proformas/pay", { method: "POST", body });
 
+/** What a deposit pays for on its file, when its company counts VAT on its deposits. In francs. */
+export type DepositCover =
+  | { counted: false }
+  | { counted: true; disbursement: number; /** Its VAT included. */ service: number; vat: number; /** More than the file's quotation. */ beyond: number };
+
 /** What a company charges on a line whose charge names no VAT. */
 export const getSalesVat = (entityId: string) =>
   tenant<CompanyVat>(`/final-invoices/sales-vat?entity_id=${encodeURIComponent(entityId)}`);
@@ -795,6 +800,8 @@ export type InvoiceTotals = {
   } | null;
   /** What posting will deduct of the client's advances on its file. */
   advance_applied: number;
+  /** The VAT in it, declared when the money arrived (0 when none was counted). */
+  advance_vat?: number;
   /** What is then left to pay. */
   net_due: number;
   line_count: number;

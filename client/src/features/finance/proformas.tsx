@@ -15,13 +15,16 @@ import { useFocusRow } from "@/lib/use-focus-row";
 import { tenant, ApiError } from "@/lib/api-client";
 import { dateFmt, money as moneyFmt } from "@/lib/format";
 import { useDecimalsOf } from "@/lib/use-base-currency";
-import { errMsg, useList } from "@/lib/use-resource";
+import { errMsg, useList, useResource } from "@/lib/use-resource";
+import { useDebounced } from "@/lib/use-debounced";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { DateField } from "@/components/ui/date-field";
 import { ErrorState } from "@/components/ui/states";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
+import { InfoHint } from "@/components/ui/info-hint";
 import { DocButton } from "@/components/doc-button";
 import { Input } from "@/components/ui/input";
 import { AmountInput } from "@/components/amount-input";
@@ -30,6 +33,7 @@ import { useExchange } from "@/lib/use-exchange";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import * as fin from "@/lib/finance-api";
 import { useOptions, optionLabel, withChosen } from "./shared";
+import { Figure } from "./before-posting";
 import { useCan } from "@/lib/route-access";
 
 const NO_FILE = { id: "", clientId: "", entityId: "" };
@@ -42,6 +46,44 @@ const filesOf = (clientId: string, entityId: string) => {
   const query = of.toString();
   return `/operations${query ? `?${query}` : ""}`;
 };
+
+/**
+ * What the deposit pays for, said before it is recorded: nothing for a company
+ * that does not count VAT on its deposits. The server works it out, as it will
+ * when it books it.
+ */
+function DepositCovers({ entityId, clientId, dossierId, amount, on }: {
+  entityId: string;
+  clientId: string;
+  dossierId: string;
+  /** In francs. */
+  amount: number;
+  on: string;
+}) {
+  const ask = new URLSearchParams({ entity_id: entityId, client_id: clientId, dossier_id: dossierId, amount: String(amount), entry_date: on });
+  const wanted = entityId && clientId && dossierId && amount > 0 && on ? `/proformas/deposit-cover?${ask}` : "";
+  const path = useDebounced(wanted, 300);
+  const { data, error } = useResource<fin.DepositCover | null>(() => (path ? tenant<fin.DepositCover>(path) : Promise.resolve(null)), [path]);
+  if (!wanted || path !== wanted) return null;
+  if (error) return <Callout tone="warn">{error}</Callout>;
+  if (!data?.counted) return null;
+  return (
+    <div className="rounded-lg border border-border bg-card/40 p-3 text-sm">
+      <div className="mb-2 flex items-center gap-1.5">
+        <span className="micro uppercase tracking-wide">{tr("What This Deposit Covers")}</span>
+        <InfoHint label={tr("What This Deposit Covers")}>
+          {tr("The disbursements still to bill on the file first, without VAT, then our services with their VAT. That VAT is booked the day the money arrives and taken off the final invoice.")}
+        </InfoHint>
+      </div>
+      <div className="grid grid-cols-2 gap-y-1">
+        <Figure label={tr("Disbursements")} value={data.disbursement} />
+        <Figure label={tr("Services (HT)")} value={data.service - data.vat} />
+        <Figure label={tr("VAT")} value={data.vat} />
+        {data.beyond > 0 && <Figure label={tr("Beyond the quotation")} value={data.beyond} />}
+      </div>
+    </div>
+  );
+}
 
 function AdvancePaymentForm({
   open,
@@ -245,6 +287,14 @@ function AdvancePaymentForm({
           </Field>
         </div>
 
+        <DepositCovers
+          entityId={entityId}
+          clientId={clientId}
+          dossierId={file.id}
+          amount={exchange.crosses ? Number(counted) || exchange.data?.amount || 0 : amt}
+          on={entryDate}
+        />
+
         {error && <ErrorState message={error} />}
 
         <div className="flex justify-end gap-2 pt-2">
@@ -362,6 +412,9 @@ export const ProformasPage = () => {
           {moneyFmt(Number(r.amount ?? 0))}
           {r.account_amount != null && (
             <span className="micro block">{moneyFmt(Number(r.account_amount), str(r, "account_currency"))}</span>
+          )}
+          {Number(r.vat_amount) > 0 && (
+            <span className="micro block">{tv("VAT {{amount}}", { amount: moneyFmt(Number(r.vat_amount)) })}</span>
           )}
         </>
       ),

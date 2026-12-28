@@ -307,6 +307,8 @@ export type Entity = {
   payroll_country?: string | null;
   numbering_reset?: "NEVER" | "ANNUAL" | "MONTHLY" | null;
   vat_registered?: boolean | null;
+  /** Whether it counts VAT on the deposits it receives. */
+  deposit_vat?: boolean;
   parent_entity_id?: string | null;
   relationship_type?: EntityRelationship | null;
   ownership_percent?: number | string | null;

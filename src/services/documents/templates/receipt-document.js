@@ -10,7 +10,9 @@
  * It used to print as a "Proforma invoice" with a line and a total, under an
  * email asking for the payment that had just been made. It says what it is now:
  * received, from whom, when, how much, for which shipment. The next invoice of
- * the file deducts it and says so (INV-08).
+ * the file deducts it and says so (INV-08). When its company counts VAT on its
+ * deposits it says what the money covers, in the order it is shared: the
+ * disbursements first, then the services and their VAT (BIL-03).
  *
  * ── IT STAYS WHAT WAS GIVEN ────────────────────────────────────────────────
  *
@@ -73,6 +75,18 @@ const paymentReceipt = p.paper(PAYMENT, (d, cfg, entity) => {
   ];
 }, { stamp: (d) => (d.draft ? null : PAID) });
 
+/** What the money covers, beside the amount (BIL-03): nothing on one whose company does not count VAT on its deposits. */
+const covered = (c) => (c ? [
+  [L("Débours", "Disbursements"), c.disbursement],
+  [L("Services hors TVA", "Services Before VAT"), c.service_ht],
+  [L("TVA", "VAT"), c.vat],
+  [L("Au-delà du devis", "Beyond the Quotation"), c.beyond],
+].filter(([, amount], i) => i < 3 || amount > 0) : []);
+const ORDER = L(
+  "L'avance couvre d'abord les débours, sans TVA, puis nos services avec leur TVA.",
+  "The advance covers disbursements first, without VAT, then our services with their VAT.",
+);
+
 const advanceReceipt = p.paper(ADVANCE, (d, cfg, entity) => {
   const block = shipmentBlock(d, cfg, { paper: "PROFORMA_ADVANCE" });
   return [
@@ -84,7 +98,8 @@ const advanceReceipt = p.paper(ADVANCE, (d, cfg, entity) => {
       ...fileOf(d, block),
     ], block ? { widths: [5, 2, 2, 0, 3] } : {}),
     block,
-    received(L("Avance reçue", "Advance Received"), [], d, cfg),
+    received(L("Avance reçue", "Advance Received"), covered(d.covers), d, cfg),
+    d.covers ? s.text(L("Ce que l'avance couvre", "What the Advance Covers"), [{ text: p.pick(ORDER, cfg) }]) : null,
     p.signatures(d, cfg, entity, { them: nameOf(d) }),
   ];
 });

@@ -495,6 +495,8 @@ const masterShape = {
   // No numbering_reset (audit DN-11, 15/12/2026): it was stored and never read.
   // Settings › Document Numbering decides each document type's reset.
   vat_registered: z.boolean().optional().nullable(),
+  // Whether it counts VAT on the deposits it receives (15975). Off until turned on.
+  deposit_vat: z.boolean().optional(),
 
   parent_entity_id: nullableUuid,
   relationship_type: z.enum(RELATIONSHIP_TYPES).optional().nullable(),

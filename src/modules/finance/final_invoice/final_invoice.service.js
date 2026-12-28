@@ -36,6 +36,7 @@ const { assertOffered } = require("../../../shared/finance/retired-charges");
 const { decimalsOf } = require("../../../shared/finance/currency-decimals");
 const { linesInFrancs } = require("../../../shared/finance/quotation-in-francs");
 const { vatOn, codeSaid, asChosen, reasonRequired } = require("../../../shared/finance/line-vat");
+const depositVat = require("../proforma/deposit-vat");
 
 const ref = (id) => "invoice:" + id;
 
@@ -560,16 +561,18 @@ const taxNumberMissing = async (client, inv) =>
   missingTaxNumber(await repo.clientTaxNumber(client, { clientId: inv.client_id, entityId: inv.entity_id }));
 
 /**
- * What this invoice deducts of the client's advances, up to `total`. ONE rule
+ * What this invoice deducts of the client's advances, up to its total. ONE rule
  * for the preview and for the posting, so what the screen shows is what is
  * deducted: the preview used to show everything the client had left with us,
- * more than the invoice itself at times.
+ * more than the invoice itself at times. `declared` is the VAT in it that was
+ * declared when the money arrived (BIL-03, proforma/deposit-vat.js).
  */
-async function advancesFor(client, invoice, total, { forUpdate = false } = {}) {
+async function advancesFor(client, invoice, totals, { forUpdate = false } = {}) {
   const open = await repo.openAdvances(client, {
     clientId: invoice.client_id, dossierId: invoice.dossier_id, entityId: invoice.entity_id, forUpdate,
   });
-  return { open, ...applyAdvances(total, open) };
+  const deducted = applyAdvances(totals.total, open, { disbursement: totals.disbursement_total });
+  return { ...deducted, open, declared: await depositVat.declaredIn(client, { advances: open, allocations: deducted.allocations }) };
 }
 
 /** Post to GL + number + capture. Assumes an OPEN transaction. */
@@ -592,28 +595,31 @@ async function postCore(client, { invoice, econLines, entryDate, sourceDocRef, a
   });
   const { number } = await numbering.allocate(client, { moduleKey: events.MODULE, entityId: invoice.entity_id, date: entryDate });
 
-  const { open: advances, ...advanceApplied } = await advancesFor(client, invoice, determined.totals.total, { forUpdate: true });
+  const { open: advances, declared, ...advanceApplied } = await advancesFor(client, invoice, determined.totals, { forUpdate: true });
   if (advanceApplied.applied_total > 0) {
-    // Each advance leaves the account its own entry put it on, so the client's
-    // advance account closes with it.
+    // Each advance leaves the accounts its own entry put it on, so the client's
+    // advance account closes with it, and the VAT already declared on it is
+    // taken off the VAT this invoice charges.
     const left = new Map();
     for (const alloc of advanceApplied.allocations) {
       const { entry_id: entryId } = advances.find((a) => a.advance_id === alloc.advance_id);
       const account = await partyAccounting.settlingAccount(client, { kind: "client", partyId: invoice.client_id, entryId, mirror: "ADVANCE" });
-      left.set(account, round((left.get(account) || 0) + alloc.amount, 2));
+      const vats = declared.of.get(alloc.advance_id) || [];
+      left.set(account, round((left.get(account) || 0) + alloc.amount - vats.reduce((n, v) => n + v.amount, 0), 2));
     }
     await journalEntry.buildAndInsert(client, {
       journalCode: "OD", entityId: invoice.entity_id, entryDate,
       description: "Apply customer advance to invoice", sourceDocRef, source: "SYSTEM_RULE",
       lines: [
-        ...[...left].map(([account, amount]) => ({ account_code: account, debit: amount, credit: 0, dossier_id: invoice.dossier_id })),
+        ...[...left].filter(([, amount]) => amount > 0).map(([account, amount]) => ({ account_code: account, debit: amount, credit: 0, dossier_id: invoice.dossier_id })),
+        ...[...declared.of.values()].flat().map((v) => ({ account_code: v.account_code, debit: v.amount, credit: 0, tax_code_id: v.tax_code_id })),
         { account_code: clientAccount, debit: 0, credit: advanceApplied.applied_total, dossier_id: invoice.dossier_id },
       ],
       validate: true, actor, ip,
     });
     for (const alloc of advanceApplied.allocations) {
        
-      await repo.addAdvanceApplied(client, alloc.advance_id, alloc.amount);
+      await repo.addAdvanceApplied(client, alloc.advance_id, alloc.amount, alloc.service_amount);
     }
   }
 
@@ -622,7 +628,7 @@ async function postCore(client, { invoice, econLines, entryDate, sourceDocRef, a
   // anything prints or signs it (15770, E2E-78, 15972).
   const updated = await repo.updateInvoice(client, invoice.invoice_id, {
     status: "POSTED_LOCKED", doc_number: number, entry_id: saleEntry.entry.entry_id,
-    issued_on: entryDate, payment_due_on: await dueOn(client, invoice, entryDate), advance_applied: advanceApplied.applied_total,
+    issued_on: entryDate, payment_due_on: await dueOn(client, invoice, entryDate), advance_applied: advanceApplied.applied_total, advance_vat: declared.total,
     pay_to_account: await accountToPay.keptOnPaper(client, { entityId: invoice.entity_id, currency: invoice.currency }),
     service_ht: determined.totals.subtotal_ht, disbursement_total: determined.totals.disbursement_total,
     vat_total: determined.totals.tax_total, total_ttc: determined.totals.total,
@@ -730,9 +736,9 @@ async function previewTotals(client, { invoiceId, entryDate = null }) {
   const determined = econLines.length && !unnamed.length
     ? await determination.resolve(client, { context: "sale", counterpartAccount: CLIENT_HEADING, entryDate: at, lines: econLines })
     : { lines: [], totals: { subtotal_ht: 0, disbursement_total: 0, tax_total: 0, total: 0 } };
-  const deducted = await advancesFor(client, inv, determined.totals.total);
+  const deducted = await advancesFor(client, inv, determined.totals);
   return {
-    totals: unnamed.length ? null : determined.totals, advance_applied: deducted.applied_total, net_due: deducted.net_due,
+    totals: unnamed.length ? null : determined.totals, advance_applied: deducted.applied_total, advance_vat: deducted.declared.total, net_due: deducted.net_due,
     line_count: lineRows.length, missing: await missingToPost(client, inv, determined.lines), unnamed, vat_reasons: reasonsOwed,
     by_price: matched.flatMap((m, i) => (m.by_price ? [{ line_no: i + 1, label: lineRows[i].label, quoted_as: m.quoted.label }] : [])),
     billed_again: (await billedAgain(client, inv, lineRows)).violations,
