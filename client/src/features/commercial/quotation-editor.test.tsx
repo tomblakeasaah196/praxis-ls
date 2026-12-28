@@ -823,6 +823,32 @@ describe("actions on a quotation", () => {
     await waitFor(() => expect(writes("/share/revoke")).toHaveLength(1));
   });
 
+  // An accepted quotation did not print as a pro forma: staff wrote one elsewhere (BIL-01).
+  describe("Pro Forma, once the client has accepted", () => {
+    const asked = (basis: string | null) => ({ basis, percent: null, amount: basis === "TOTAL" ? 1_192_500 : null, left: basis === "TOTAL" ? 0 : null, disbursements: 200_000, services: 992_500 });
+    const at = () => screen.queryByTestId("where")?.textContent;
+
+    it("is offered whichever way it was accepted, and asks for the deposit the first time", async () => {
+      routes.current[`PUT /quotations/${ID}/deposit`] = quotation({ status: "ACCEPTED", deposit_asked: asked("TO_DISCUSS") });
+      editorAt(quotation({ status: "ACCEPTED", deposit_asked: asked(null) }));
+      await userEvent.click(await screen.findByRole("button", { name: "Pro Forma" }));
+      const dialog = await screen.findByRole("dialog", { name: "Deposit to Ask" });
+      await userEvent.click(within(dialog).getByRole("button", { name: "Save and Open the Pro Forma" }));
+      await waitFor(() => expect(at()).toBe(`/documents/PRO_FORMA/${ID}`));
+      expect(calls.find((c) => c.method === "PUT")).toMatchObject({ path: `/quotations/${ID}/deposit`, body: { basis: "TO_DISCUSS", value: null } });
+    });
+
+    it("opens the paper straight away once a deposit is asked, and is not there before the client accepts", async () => {
+      const { unmount } = editorAt(quotation({ status: "CONVERTED", deposit_asked: asked("TOTAL") }));
+      await userEvent.click(await screen.findByRole("button", { name: "Pro Forma" }));
+      await waitFor(() => expect(at()).toBe(`/documents/PRO_FORMA/${ID}`));
+      unmount();
+      editorAt(quotation({ status: "SENT", deposit_asked: null }));
+      await screen.findByRole("button", { name: "Send Again" });
+      expect(screen.queryByRole("button", { name: "Pro Forma" })).toBeNull();
+    });
+  });
+
   describe("Record Acceptance asks how the client accepted, and for its proof (QUO-8)", () => {
     const DOC = "44444444-4444-4444-8444-444444444444";
     const record = (dialog: HTMLElement) => fireEvent.click(within(dialog).getByRole("button", { name: "Record Acceptance" }));

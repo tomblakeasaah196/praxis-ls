@@ -13,6 +13,8 @@ import type { MailConversation } from "@/components/conversation-picker";
 import type { FromChoices } from "@/components/mail/use-email-sender";
 import type { CompanyVat } from "./vat";
 import type {
+  DepositAsked,
+  DepositBasis,
   QuotationAcceptanceInput,
   QuotationAcceptanceWay,
   QuotationFromCosting,
@@ -324,11 +326,13 @@ export type Quotation = QuotationListRow & {
   /** In another currency, the francs one unit is worth on its invoice: today's on a draft, the
    *  one it was sent with after. Null in francs, and when no rate is on file. */
   exchange?: { rate: number; fixed: boolean } | null;
+  /** What its pro forma asks the client to pay now (BIL-01). Null until the client has accepted. */
+  deposit_asked?: DepositAsked | null;
   updated_at: string | null;
 };
 
 const at = (id: string) => `/quotations/${encodeURIComponent(id)}`;
-const post = <T,>(path: string, body: unknown, method: "POST" | "PATCH" = "POST") => tenant<T>(path, { method, body });
+const post = <T,>(path: string, body: unknown, method: "POST" | "PATCH" | "PUT" = "POST") => tenant<T>(path, { method, body });
 
 export const getQuotation = (id: string) => tenant<Quotation>(at(id));
 
@@ -417,6 +421,10 @@ export const recordAcceptance = (id: string, body: QuotationAcceptanceInput) =>
 export const declineQuotation = (id: string, body: { reason_code: string; note?: string | null }) =>
   post<Quotation>(`${at(id)}/decline`, body);
 export const transitionQuotation = (id: string, to: "SENT" | "REJECTED" | "EXPIRED") => post<Quotation>(`${at(id)}/transition`, { to });
+/** The deposit its pro forma asks for. It books nothing and sends nothing. */
+export const askDeposit = (id: string, body: { basis: DepositBasis; value: number | null }) => post<Quotation>(`${at(id)}/deposit`, body, "PUT");
+/** The pro forma, on the page that shows, prints and sends it. */
+export const proFormaHref = (id: string) => `/documents/PRO_FORMA/${encodeURIComponent(id)}`;
 export const convertQuotation = (id: string) => post<{ quotation: Quotation; invoice_id: string }>(`${at(id)}/convert`, {});
 
 export type DeclineReason = { reason_code: string; label_en: string; label_fr: string };

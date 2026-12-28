@@ -22,6 +22,7 @@ const { z } = require("zod");
 const { uuid, isoDate } = require("./common");
 const { lineAmount, lineCost } = require("../rules/line-money");
 const { round, sumOf } = require("../rules/rounding");
+const { BASES: DEPOSIT_BASES } = require("../rules/deposit-asked");
 
 /**
  * Approved (end-to-end test 17/12/2026, E2E-02: the validator step is gone and
@@ -402,6 +403,22 @@ const aiRecordAcceptance = z
   .strict()
   .superRefine(hasItsProof);
 
+const depositFields = {
+  basis: z.enum(DEPOSIT_BASES, { message: "Choose the deposit to ask for." }),
+  value: z.number().nullable().optional(),
+};
+
+/** Only a percentage and an amount have a figure, and each has its own bounds. */
+function hasItsFigure(v, ctx) {
+  const refuse = (message) => ctx.addIssue({ code: "custom", path: ["value"], message });
+  if (v.basis === "PERCENT" && !(v.value >= 1 && v.value <= 100)) refuse("Enter a percentage from 1 to 100.");
+  if (v.basis === "AMOUNT" && !(v.value > 0)) refuse("Enter the amount of the deposit.");
+}
+
+/** What a pro forma asks for (BIL-01, rules/deposit-asked.js). */
+const askDeposit = z.object(depositFields).strict().superRefine(hasItsFigure);
+const aiAskDeposit = z.object({ ...depositFields, quotation_id: uuid }).strict().superRefine(hasItsFigure);
+
 /** On the link: who is accepting, before the emailed code (§3.4 "The link"). */
 const linkAcceptStart = z
   .object({
@@ -439,7 +456,7 @@ module.exports = {
   COSTING_QUOTABLE, familyOrder, fromCosting, targetMargin, commercialSettings, commercialSettingsStored, decline,
   SECTION_KEYS, EXTRACT_SECTIONS, TEXT_SECTIONS, TEMPLATE_TEXT_SECTIONS, ALWAYS_ON, LANGUAGES, DEFAULT_LANGUAGE, OUTPUTS, MAX_STORIES,
   section, sections, documentFields, templateSection, templateSections, template, templatePatch,
-  send, revise, share, ACCEPTANCE_WAYS, recordAcceptance, aiRecordAcceptance, linkAcceptStart, linkAcceptComplete, linkAcceptConfirm, draftSections,
+  send, revise, share, ACCEPTANCE_WAYS, recordAcceptance, aiRecordAcceptance, askDeposit, aiAskDeposit, linkAcceptStart, linkAcceptComplete, linkAcceptConfirm, draftSections,
   FAMILY_MODES, DEFAULT_FAMILY_MODE, APPROVAL_STATES, MAX_NOTES, familyBilling, familyPrices, termsSettings,
   FAMILY_PRICE_REFUSALS, shareFamilyPrice, holdFamilyPrices,
   marginOf, figuresOf, needsLossReason, LOSS_REASON_MIN, submitForApproval,

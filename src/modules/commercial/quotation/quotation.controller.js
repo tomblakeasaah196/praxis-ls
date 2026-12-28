@@ -3,6 +3,7 @@ const service = require("./quotation.service");
 const sending = require("./quotation.send");
 const templates = require("./quotation.templates");
 const document = require("./quotation.document");
+const proForma = require("./quotation.pro-forma");
 const acceptance = require("./quotation.acceptance");
 const generator = require("./quotation.generator");
 const repo = require("./quotation.repo");
@@ -86,6 +87,10 @@ module.exports = {
     const doc = await req.tenantDb((c) => acceptance.keep(c, { id: req.params.id, how: req.body.how, file: readUpload(req), slug: slugOf(req), actor: actor(req) }));
     res.status(201).json({ data: { doc_id: doc.doc_id } });
   }),
+  /** What its pro forma asks for (BIL-01). */
+  askDeposit: asyncHandler(async (req, res) => res.json({
+    data: await req.tenantDb((c) => proForma.ask(c, { id: req.params.id, basis: req.body.basis, value: req.body.value ?? null, actor: actor(req) })),
+  })),
   convert: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.convert(c, { id: req.params.id, actor: actor(req) })) })),
   fromCostingPreview: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.fromCostingPreview(c, { costingId: req.params.costingId })) })),
   fromCosting: asyncHandler(async (req, res) => res.status(201).json({

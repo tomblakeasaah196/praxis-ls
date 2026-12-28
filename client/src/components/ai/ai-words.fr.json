@@ -210,6 +210,7 @@
     "review_client_request": "examiner une réponse d'un client",
     "review_employee_document": "vérifier un document d'un employé",
     "review_held_punch": "valider ou refuser un pointage en attente",
+    "ask_quotation_deposit": "choisir l'acompte demandé sur la facture pro forma d'un devis",
     "revise_quotation": "créer une nouvelle version d'un devis",
     "revoke_compliance_waiver": "retirer une dispense de conformité",
     "run_compliance_check": "lancer le contrôle de conformité",
@@ -719,6 +720,7 @@
     "as_of_date": "À la date du",
     "assigned_to": "Attribué à",
     "ata": "Arrivée réelle",
+    "ask_quotation_deposit.basis": "Acompte demandé",
     "attachment_kind": "Type de pièce jointe",
     "attendance_id": "Pointage",
     "audience": "Tâches de qui",
@@ -1347,6 +1349,13 @@
     "approver_kind": {
       "Role": "Un rôle",
       "Line Manager": "Le responsable hiérarchique"
+    },
+    "ask_quotation_deposit.basis": {
+      "Percent": "Un pourcentage du total",
+      "Amount": "Un montant",
+      "Disbursements": "Tous les débours",
+      "Total": "La totalité du prix",
+      "To Discuss": "À convenir"
     },
     "attachment_kind": {
       "Vault": "Document",

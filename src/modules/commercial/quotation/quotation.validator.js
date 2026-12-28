@@ -23,6 +23,9 @@ const schemas = {
   accept: shared.recordAcceptance,
   // Its proof, when that is a file: which of the two it is rides with it.
   acceptanceFile: z.object({ how: z.enum(["SIGNED_COPY", "PURCHASE_ORDER"]) }),
+  // The deposit its pro forma asks for (BIL-01).
+  askDeposit: shared.askDeposit,
+  aiAskDeposit: shared.aiAskDeposit,
   // ACCEPTED → invoice draft takes nothing from the body: the lines are the
   // quotation's own. Strict, so a stray key is refused rather than ignored.
   convert: z.object({}).strict(),
@@ -84,7 +87,7 @@ const renderQuery = (req, _res, next) => {
   return next();
 };
 module.exports = {
-  create: mw("create"), update: mw("update"), unsavedPreview: mw("unsavedPreview"), transition: mw("transition"), accept: mw("accept"), acceptanceFile: mw("acceptanceFile"), convert: mw("convert"), fromCosting: mw("fromCosting"),
+  create: mw("create"), update: mw("update"), unsavedPreview: mw("unsavedPreview"), transition: mw("transition"), accept: mw("accept"), acceptanceFile: mw("acceptanceFile"), askDeposit: mw("askDeposit"), convert: mw("convert"), fromCosting: mw("fromCosting"),
   send: mw("send"), decline: mw("decline"), share: mw("share"), revise: mw("revise"), revoke: mw("revoke"), draftSections: mw("draftSections"),
   template: mw("template"), templatePatch: mw("templatePatch"), settings: mw("settings"), approval: mw("approval"), submitForApproval: mw("submitForApproval"), costingParam, renderQuery, marginsQuery, schemas,
 };

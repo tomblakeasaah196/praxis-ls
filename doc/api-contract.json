@@ -14555,6 +14555,12 @@
       "validated": false,
       "tier": "public"
     },
+    "PUT /api/tenant/quotations/:id/deposit": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "PUT /api/tenant/quotations/settings": {
       "auth": true,
       "rbac": true,

@@ -1804,6 +1804,7 @@
         "preview_quotation_from_costing",
         "draft_quotation_from_costing",
         "convert_quotation",
+        "ask_quotation_deposit",
         "update_quotation_text",
         "submit_quotation_for_approval",
         "withdraw_quotation_approval",
@@ -1876,7 +1877,7 @@
       "route": "/sales/quotations/:quotationId",
       "area": "sales",
       "module_key": "MOD-27",
-      "purpose": "One quotation on one page, two tabs. Worksheet: the lines grouped by family with cost, price and margin on each, each family shown as its lines, one total or one price, the notes and terms (bullets and numbers print as typed), the payment days and the language. Margin: the projected margin by family, large totals and a chart that moves as prices are typed. Send for Approval, Withdraw, then Send once approved; the preview, Revise, copy or revoke the link, the views, Record Acceptance and decline with a reason. Its reads and writes are declared on Quotations.",
+      "purpose": "One quotation on one page, two tabs. Worksheet: the lines grouped by family with cost, price and margin on each, each family shown as its lines, one total or one price, the notes and terms (bullets and numbers print as typed), the payment days and the language. Margin: the projected margin by family, large totals and a chart that moves as prices are typed. Send for Approval, Withdraw, then Send once approved; the preview, Revise, copy or revoke the link, the views, Record Acceptance and decline with a reason. Once accepted, Pro Forma: the deposit to ask for (a percentage, an amount, all the disbursements, the full total or to be discussed), then the paper to view, print or send. Its reads and writes are declared on Quotations.",
       "actions": [],
       "title_fr": "Devis",
       "synonyms": [
@@ -1885,7 +1886,11 @@
         "worksheet",
         "feuille de calcul",
         "projected margin",
-        "marge prévisionnelle"
+        "marge prévisionnelle",
+        "pro forma",
+        "facture pro forma",
+        "deposit to ask",
+        "acompte"
       ]
     },
     {

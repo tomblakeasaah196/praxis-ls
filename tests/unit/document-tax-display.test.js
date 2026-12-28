@@ -39,7 +39,7 @@ describe("every document that has a VAT column", () => {
   const withColumn = Object.values(registry.TEMPLATES).filter((tpl) => vatColumn(print(tpl, "en"))).map((tpl) => tpl.docType).sort();
 
   test("are these; a purchase request and an advance, which record no VAT, have none", () => {
-    expect(withColumn).toEqual(["COSTING", "CREDIT_NOTE", "EXTRA_CHARGES", "EXTRA_CHARGE_SIMULATION", "FINAL_INVOICE", "PURCHASE_ORDER", "QUOTATION", "SUPPLIER_INVOICE"]);
+    expect(withColumn).toEqual(["COSTING", "CREDIT_NOTE", "EXTRA_CHARGES", "EXTRA_CHARGE_SIMULATION", "FINAL_INVOICE", "PRO_FORMA", "PURCHASE_ORDER", "QUOTATION", "SUPPLIER_INVOICE"]);
     for (const docType of ["PURCHASE_REQUEST", "PROFORMA_ADVANCE"]) expect([docType, /VAT/.test(readAll(print(registry.get(docType), "en")))]).toEqual([docType, false]);
   });
 

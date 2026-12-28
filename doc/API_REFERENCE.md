@@ -2320,6 +2320,7 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/quotations/:id/conversations` | — |
 | POST | `/api/tenant/quotations/:id/convert` | — |
 | POST | `/api/tenant/quotations/:id/decline` | — |
+| PUT | `/api/tenant/quotations/:id/deposit` | — |
 | POST | `/api/tenant/quotations/:id/draft-sections` | — |
 | GET | `/api/tenant/quotations/:id/pdf` | — |
 | GET | `/api/tenant/quotations/:id/preview` | — |
