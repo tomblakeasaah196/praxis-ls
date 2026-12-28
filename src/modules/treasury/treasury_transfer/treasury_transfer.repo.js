@@ -8,6 +8,7 @@
 
 const { insertOne, updateOne } = require("../../../shared/db/query-helpers");
 const { identityPrefix } = require("../../../shared/db/identity-schema");
+const { overdraftLimit } = require("../../../shared/finance/overdraft-limit");
 
 const TABLE = "treasury_transfer";
 const PK = "treasury_transfer_id";
@@ -132,7 +133,7 @@ async function account(client, id) {
       [a.coa_code],
     )
     : { rows: [{ posted: 0 }] };
-  return { ...a, balance: Math.round((Number(a.opening_balance || 0) + Number((b && b.posted) || 0)) * 100) / 100 };
+  return { ...a, overdraft_limit: await overdraftLimit(client, id), balance: Math.round((Number(a.opening_balance || 0) + Number((b && b.posted) || 0)) * 100) / 100 };
 }
 
 /** The base value 585 holds for this transfer: what its send entry debited. */

@@ -23,7 +23,7 @@ import { EmptyState, ErrorState } from "@/components/ui/states";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
 import * as api from "@/lib/financing-api";
-import { dateFmt, dateTimeFmt, money, percentFmt } from "@/lib/format";
+import { dateFmt, dateTimeFmt, money, num, percentFmt } from "@/lib/format";
 import { menuName, tn, tr, trc, tv } from "@/lib/i18n";
 import { useCan } from "@/lib/route-access";
 import { errMsg, useResource } from "@/lib/use-resource";
@@ -110,6 +110,7 @@ function Band({ loan }: { loan: api.LoanDetail }) {
         <KpiTile label={takes(loan) === "GUARANTEE" ? tr("Guaranteed") : tr("Limit")} value={money(loan.principal, ccy)} />
         {line && <KpiTile label={tr("Drawn")} value={money(loan.drawn ?? 0, ccy)} />}
         {line && <KpiTile label={tr("Left to Draw")} value={money(loan.available ?? 0, ccy)} tone={(loan.available ?? 0) > 0 ? "ok" : "warn"} />}
+        {loan.overdraft && <KpiTile label={tr("On the Account Now")} value={money(loan.overdraft.balance, ccy)} tone={loan.overdraft.over > 0 ? "bad" : loan.overdraft.balance < 0 ? "warn" : "ok"} hint={loan.overdraft.balance < 0 ? tr("by our books, below zero") : tr("by our books")} />}
         {loan.due_on && <KpiTile label={tr("Ends On")} value={dateFmt(loan.due_on)} />}
       </KpiRow>
     );
@@ -171,7 +172,7 @@ function TermsTab({ loan }: { loan: api.LoanDetail }) {
         {loan.notes ? <p className="mt-3 whitespace-pre-line text-sm text-muted-foreground">{loan.notes}</p> : null}
       </Panel>
       {(f && f.cost + f.a_month > 0) || loan.fees.length ? (
-        <Panel title={tr("What It Costs")}>
+        <Panel title={isLent(loan) ? tr("What It Brings In") : tr("What It Costs")}>
           <Facts
             rows={[
               f && f.interest > 0 && [tr("Interest"), money(f.interest, ccy)],
@@ -242,6 +243,33 @@ function MoneyTab({ loan }: { loan: api.LoanDetail }) {
                 {r.link ? <AccessLink to={r.link} whenDenied="text" className="micro block text-primary-ink hover:underline">{r.to || tr("Payment Request")}</AccessLink> : null}
               </TD>
               <TD className="num text-right">{money(r.amount, loan.currency)}</TD>
+            </TR>
+          ))}
+        </TBody>
+      </Table>
+    </Panel>
+  );
+}
+
+/** What going below zero has cost, by our books: the figure to hold against the bank's statement. */
+function OverdraftPanel({ loan }: { loan: api.LoanDetail }) {
+  const o = loan.overdraft;
+  if (!o) return null;
+  const ccy = loan.currency;
+  return (
+    <Panel title={tr("Below Zero, Month by Month")} about={tr("Counted from what our books hold at the end of each day. The bank takes this interest itself; compare its figure with this one. Nothing is recorded from here.")}>
+      {o.over > 0 ? <Callout tone="bad" className="mb-3">{tv("The account is {{amount}} past the limit the bank agreed.", { amount: money(o.over, ccy) })}</Callout> : null}
+      <Table>
+        <THead>
+          <TR><TH>{tr("Month")}</TH><TH className="text-right">{tr("Days Below Zero")}</TH><TH className="text-right">{tr("Lowest Point")}</TH><TH className="text-right">{tr("Interest, Our Estimate")}</TH></TR>
+        </THead>
+        <TBody>
+          {o.months.map((m) => (
+            <TR key={m.from}>
+              <TD className="whitespace-nowrap">{tv("{{from}} to {{to}}", { from: dateFmt(m.from), to: dateFmt(m.to) })}</TD>
+              <TD className="num text-right">{num(m.days)}</TD>
+              <TD className="num text-right">{money(m.deepest > 0 ? -m.deepest : 0, ccy)}</TD>
+              <TD className="num text-right">{money(m.interest, ccy)}</TD>
             </TR>
           ))}
         </TBody>
@@ -449,6 +477,7 @@ export function Loan360({ id, variant, onChanged, onRead }: { id: string; varian
       {active === "terms" && (
         <div className="space-y-4">
           {takes(loan) === "LINE" && <DrawingsPanel loan={loan} />}
+          {takes(loan) === "OVERDRAFT" && <OverdraftPanel loan={loan} />}
           <TermsTab loan={loan} />
         </div>
       )}

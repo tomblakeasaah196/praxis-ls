@@ -19,7 +19,7 @@ import { errMsg } from "@/lib/use-resource";
 import { DetailsDialog, FilesDialog, RateDialog, ReceiveDialog, RemindersDialog, TableDialog } from "./loan-dialogs";
 import { LoanForm } from "./loan-form";
 import { PaidBackDialog, PenaltyDialog, RepayDialog, SettleDialog } from "./loan-repay";
-import { isLent, isMoney, takes } from "./loan-words";
+import { isLent, isMoney, tableWords, takes } from "./loan-words";
 
 export type LoanWindow = "correct" | "receive" | "table" | "files" | "reminders" | "details" | "repay" | "rate" | "paid_back" | "settle" | "penalty";
 
@@ -113,7 +113,7 @@ export function LoanActions({
   const live = ["PENDING", "APPROVED", "ACTIVE"].includes(status);
   const items = [
     waits && can("edit") && (mine || !myTurn) ? item(tr("Correct the Loan"), () => setOpen("correct")) : null,
-    money && live && can("edit") ? item(tr("Enter the Bank's Table"), () => setOpen("table")) : null,
+    money && live && can("edit") ? item(tableWords(loan).enter, () => setOpen("table")) : null,
     // A loan that follows a table takes the lender's new one instead.
     status === "ACTIVE" && money && loan.interest_on === "BALANCE" && ["SIMPLE", "COMPOUND"].includes(loan.interest_method) && can("approve") ? item(tr("Change the Rate"), () => setOpen("rate")) : null,
     status === "ACTIVE" && money && can("edit") ? item(tr("Settle Without Money"), () => setOpen("settle")) : null,

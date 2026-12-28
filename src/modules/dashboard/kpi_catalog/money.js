@@ -103,7 +103,9 @@ const ENTRIES = [
     id: "payables_overdue",
     domain: "money",
     unit: "money",
-    module: "MOD-53",
+    // Payables' own module: it was gated on Financing, and opened it, while it
+    // adds up supplier invoices.
+    module: "MOD-61",
     sourceRelation: "supplier_invoice",
     status: "live",
     labelKey: "dash.payablesOverdue",
@@ -111,7 +113,22 @@ const ENTRIES = [
     badgeKey: "dash.payablesOverdueBadge",
     tone: "warn",
     icon: "overdue",
-    drillTo: "/treasury/financing",
+    drillTo: "/payments/payables",
+    sensitive_field: null,
+  },
+  {
+    id: "loans_due",
+    domain: "money",
+    unit: "money",
+    module: "MOD-53",
+    sourceRelation: "debt_engagement",
+    status: "live",
+    labelKey: "dash.loansDue",
+    hintKey: "dash.loansDueHint",
+    badgeKey: null,
+    tone: "warn",
+    icon: "overdue",
+    drillTo: "/treasury/financing?tab=due",
     sensitive_field: null,
   },
   {
@@ -244,6 +261,16 @@ async function values(client, { num, count, ratio }) {
       "WHERE status IN ('MATCHED','POSTED_LOCKED') " +
       "AND due_on IS NOT NULL AND due_on < CURRENT_DATE",
   );
+  try {
+    // Financing owns what a loan still has to pay; a second reading of it here
+    // would one day disagree with its Due Soon list. Loaded here for the same
+    // reason as the receivables above.
+    const agenda = require("../../finance/debt/debt.agenda");
+    out.loans_due = (await agenda.within(client, { days: 30, accounts: false })).to_pay;
+  } catch {
+    // Financing may be off, or its tables not there yet: no tile, never a zero.
+    out.loans_due = null;
+  }
   out.cash_requests_awaiting = await count(
     client,
     // Awaiting a HUMAN: SUBMITTED waits on a validator, VALIDATED waits on an

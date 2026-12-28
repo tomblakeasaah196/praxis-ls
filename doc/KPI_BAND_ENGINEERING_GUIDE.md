@@ -154,7 +154,7 @@ Module keys below are real (`grep const MODULE` across `src/modules/*`).
 Status: `now` = computed and rendered today; `free` = already computed
 server-side, rendering is all it needs; `new` = one guarded query to add.
 The entry count is the v1 promise (D4): **31 tiles — 4 live today, 6 free,
-21 new.**
+21 new** (32 since the loans of BIL-11).
 
 ### 5.1 Money — Finance / Treasury / Costing
 
@@ -164,7 +164,8 @@ The entry count is the v1 promise (D4): **31 tiles — 4 live today, 6 free,
 | `receivables_overdue` | Receivables · past due| Créances clients · échues | MOD-52        | `/receivables/overdue` total (today's)                   | now    |
 | `proformas_open`      | Proformas · open      | Pro-formas en cours       | MOD-50        | `invoice` PROFORMA count (already in `kpis()`)           | free   |
 | `cash_collected`      | Cash collected · MTD  | Encaissements du mois     | MOD-52        | `payment_receipt` sum in period                          | new    |
-| `payables_overdue`    | Payables · past due   | Dettes fournisseurs · échues | MOD-53     | supplier invoices past due (`supplier_invoice`)          | new    |
+| `payables_overdue`    | Payables · past due   | Dettes fournisseurs · échues | MOD-61     | supplier invoices past due (`supplier_invoice`)          | new    |
+| `loans_due`           | Loan payments · 30 days | Échéances d'emprunts · 30 jours | MOD-53 | Financing's own Due Soon list (`debt.agenda`), late ones included; added with BIL-11 | new |
 | `journals_unposted`   | Journals · unposted   | Écritures non comptabilisées | MOD-55    | `journal_entry` draft count (already computed)           | free   |
 | `cash_requests_awaiting` | Cash requests · awaiting | Demandes de décaissement | MOD-49        | `cash_request` pending approval                          | new    |
 | `margin_closed`       | Margin · closed files | Marge · dossiers clôturés | MOD-46        | costing results on closed dossiers; `sensitive_field: dossier.margin` | new|

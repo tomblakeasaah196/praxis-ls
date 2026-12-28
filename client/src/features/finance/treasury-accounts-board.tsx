@@ -64,6 +64,12 @@ function AccountCard({ a }: { a: api.AccountPosition }) {
             <span className="text-[rgb(var(--warn))]">{tr("Never")}</span>
           )}
         </dd>
+        {Number(a.overdraft_limit || 0) > 0 && (
+          <>
+            <dt className="text-muted-foreground">{tr("Overdraft Agreed")}</dt>
+            <dd className="num text-right">{money(a.overdraft_limit || 0, a.currency)}</dd>
+          </>
+        )}
         {a.reconciled_gap !== null && (
           <>
             <dt className="text-muted-foreground">{tr("Gap at That Date")}</dt>

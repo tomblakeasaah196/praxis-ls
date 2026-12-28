@@ -20,7 +20,7 @@ import { tr, tv } from "@/lib/i18n";
 import { useResource } from "@/lib/use-resource";
 import { errorsOf, lineInput, lineRow, reminderRow, remindInput, withoutLeavers, type FileRow, type LineRow } from "./loan-form-model";
 import { FilesEditor, RemindersEditor, TableEditor } from "./loan-parts";
-import { feeName, isMoney, takes } from "./loan-words";
+import { feeName, isMoney, tableWords, takes } from "./loan-words";
 import { useSend, type LoanDialogProps } from "./use-send";
 
 /* ── The money came in ───────────────────────────────────────────────────── */
@@ -122,6 +122,7 @@ export function ReceiveDialog({ loan, onClose, onDone }: LoanDialogProps) {
 /* ── The bank's table ────────────────────────────────────────────────────── */
 
 export function TableDialog({ loan, onClose, onDone }: LoanDialogProps) {
+  const words = tableWords(loan);
   const { busy, error, send } = useSend({ onClose, onDone });
   // What was paid, or is being paid, stays as it is: only what comes after is entered.
   const isFixed = (l: api.ScheduleLine) => l.status === "PAID" || l.status === "ASKED" || l.paid > 0;
@@ -133,14 +134,14 @@ export function TableDialog({ loan, onClose, onDone }: LoanDialogProps) {
   const parsed = financing.table.safeParse({ lines: rows.map(lineInput) });
   const errors = tried ? errorsOf(parsed) : {};
   return (
-    <Modal open onClose={onClose} size="xl" title={tr("The Bank's Own Table")} description={tr("It wins over ours. Each line keeps what our arithmetic gives, so a difference is seen.")}>
+    <Modal open onClose={onClose} size="xl" title={words.title} description={tr("It wins over ours. Each line keeps what our arithmetic gives, so a difference is seen.")}>
       <form
         className="space-y-4"
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
           setTried(true);
-          if (parsed.success) void send(() => api.saveTable(loan.debt_engagement_id, parsed.data.lines), tr("The loan follows the bank's table."));
+          if (parsed.success) void send(() => api.saveTable(loan.debt_engagement_id, parsed.data.lines), words.followed);
         }}
       >
         {fixed.length > 0 && <Callout tone="info">{tr("The lines already paid or asked for stay as they are. Enter only the others.")}</Callout>}

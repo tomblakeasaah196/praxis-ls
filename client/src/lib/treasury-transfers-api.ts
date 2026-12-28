@@ -87,6 +87,8 @@ export type TransferAccount = {
   kind: string;
   currency: string;
   balance: number;
+  /** How far below zero its bank lets it go. */
+  overdraft_limit?: number;
   float_limit: number | null;
   is_primary: boolean;
 };

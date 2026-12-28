@@ -18,6 +18,7 @@ import { approvalLine } from "@/features/governance/approval-words";
 import { runStatus } from "@/features/hr/payroll-shared";
 import { SEVERITY_LABEL, severityTone } from "@/features/vault/compliance-severity";
 import { dateFmt, friendlyModule, percentFmt, timeFmt } from "@/lib/format";
+import type { Agenda } from "@/lib/financing-api";
 import { localName, tn, tr, trc, tv } from "@/lib/i18n";
 import { stageLabel as leadStage } from "@/lib/lead-api";
 import { monthYear } from "@/lib/months";
@@ -40,7 +41,7 @@ export type Drill = {
   /** Stated basis when the table ranks a sample rather than the whole set. */
   note?: string;
   cta: { label: string; to: string };
-  empty: { title: string; hint: string };
+  empty: { title: string; hint?: string };
 };
 
 /**
@@ -78,7 +79,8 @@ export const KPI_ROUTE: Record<string, string> = {
   warehouse_occupancy: "/wms",
   // Money and Sales & Procurement (PR-3).
   cash_collected: "/billing/invoices?view=ageing",
-  payables_overdue: "/treasury/financing",
+  payables_overdue: "/payments/payables",
+  loans_due: "/treasury/financing?tab=due",
   cash_requests_awaiting: "/payments/requests",
   margin_closed: "/sales/margins",
   dso: "/billing/invoices?view=ageing",
@@ -1215,6 +1217,36 @@ export function buildPayablesDrill(rows: Row[] | null, currency: string): Drill 
       title: tr("Nothing past due"),
       hint: tr("Every supplier invoice is either settled or not yet at its due date."),
     },
+  };
+}
+
+/**
+ * Loan payments, 30 days → Financing's own Due Soon list. The tile and the
+ * list read the same agenda, so the total here is the one it answers with.
+ */
+export function buildLoansDueDrill(agenda: Agenda | null, currency: string): Drill {
+  const ours = (agenda?.rows || []).filter((r) => r.direction !== "LENT");
+  const late = ours.filter((r) => r.late).length;
+  const total = agenda?.to_pay ?? 0;
+  return {
+    title: tr("Loan Payments in the Next 30 Days"),
+    badge: { tone: late ? "bad" : "warn", text: `${grouped(total)} ${currency}` },
+    meta: [
+      { label: tr("Payments"), value: String(ours.length) },
+      { label: tr("Already Late"), value: String(late) },
+    ],
+    columns: [{ label: trc("Loan", "record") }, { label: tr("Due") }, { label: tr("Status") }, { label: currency, align: "right" }],
+    rows: ours.slice(0, 8).map((r) => ({
+      key: [r.debt_engagement_id, r.kind, r.no ?? r.fee_kind ?? "", r.due_on].join(":"),
+      cells: [
+        [r.party_name, r.doc_number].filter(Boolean).join(", ") || trc("Loan", "record"),
+        dateFmt(r.due_on),
+        r.late ? tr("Late") : r.status === "ASKED" ? tr("Payment Asked") : tr("To Come"),
+        r.in_francs === null ? `${grouped(r.amount)} ${r.currency}` : grouped(r.in_francs),
+      ],
+    })),
+    cta: { label: tr("Open Financing"), to: KPI_ROUTE.loans_due },
+    empty: { title: tr("No loan payment due in the next 30 days.") },
   };
 }
 

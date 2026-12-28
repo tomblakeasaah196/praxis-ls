@@ -1289,7 +1289,10 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/financing/:id/requests/:requestId/bank-took` | — |
 | PUT | `/api/tenant/financing/:id/schedule` | — |
 | POST | `/api/tenant/financing/:id/undo-receive` | — |
+| GET | `/api/tenant/financing/accounts` | — |
+| PUT | `/api/tenant/financing/accounts` | — |
 | GET | `/api/tenant/financing/choices` | — |
+| GET | `/api/tenant/financing/due` | — |
 | GET | `/api/tenant/financing/parties` | — |
 | PATCH | `/api/tenant/financing/parties/:id` | — |
 | GET | `/api/tenant/financing/summary` | — |

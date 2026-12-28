@@ -12,9 +12,10 @@
  * post every supplier's invoice to that supplier.
  */
 
-/** Every account that belongs to ONE client or supplier (party-accounting). */
+/** Every account that belongs to ONE client, supplier, lender or borrower (party-accounting, debt.accounts). */
 const PARTY_OWN_ACCOUNTS = `SELECT unnest(ARRAY[coa_aux_account, coa_advance_account]) AS code FROM client_master
-       UNION SELECT unnest(ARRAY[coa_aux_account, coa_advance_account, coa_wht_account]) FROM supplier_master`;
+       UNION SELECT unnest(ARRAY[coa_aux_account, coa_advance_account, coa_wht_account]) FROM supplier_master
+       UNION SELECT coa_code FROM debt_party_account`;
 
 /** `coa` is one party's own account. A statutory account never is, even when an
  *  old party row names 4191 itself as its advances account. */
@@ -25,4 +26,7 @@ const partyOwnSql = (coa) =>
 const ruleAccountSql = (coa, control) =>
   `(${coa}.code = ANY(${control}::text[]) OR (${coa}.is_postable = true AND NOT ${partyOwnSql(coa)}))`;
 
-module.exports = { partyOwnSql, ruleAccountSql };
+/** `coa` may add up accounts of its own, as a loan's heading does: any open account but one party's. */
+const headingAccountSql = (coa) => `(NOT ${partyOwnSql(coa)})`;
+
+module.exports = { partyOwnSql, ruleAccountSql, headingAccountSql };

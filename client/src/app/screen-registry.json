@@ -1138,8 +1138,8 @@
       "route": "/treasury/financing",
       "area": "treasury",
       "module_key": "MOD-53",
-      "purpose": "Every loan and bank credit (BIL-11): what the company owes, what it is owed, what waits for approval and the next payment due. Bank loans, customs and invoice advances, credit lines, overdrafts, guarantees, leases, discounted bills, loans from directors, partners, group companies and tontines, and loans granted. A new one shows its total to repay, its true yearly cost and what reaches the account before it is sent for approval.",
-      "actions": ["list_debt", "financing_summary", "list_debt_choices", "create_debt"],
+      "purpose": "Every loan and bank credit (BIL-11): what the company owes, what it is owed, what waits for approval and the next payment due. Bank loans, customs and invoice advances, credit lines, overdrafts, guarantees, leases, discounted bills, loans from directors, partners, group companies and tontines, and loans granted. A new one shows its total to repay, its true yearly cost and what reaches the account before it is sent for approval. Due Soon lists every payment and fee of the next weeks, and Loan Accounts sets the accounts loans are booked on.",
+      "actions": ["list_debt", "financing_summary", "list_debt_choices", "create_debt", "list_loan_payments_due"],
       "title_fr": "Emprunts et prêts",
       "synonyms": ["financement", "loan", "credit line", "overdraft", "guarantee", "leasing", "crédit", "prêt", "découvert", "caution", "crédit-bail", "avance sur facture", "escompte", "échéance"]
     },
@@ -4777,6 +4777,15 @@
       "value": "open",
       "title": "Loans: Open",
       "title_fr": "Emprunts et prêts : non clôturés",
+      "record_types": ["debt_engagement"],
+      "module_key": "MOD-53"
+    },
+    {
+      "id": "financing_due",
+      "source": "client/src/features/finance/financing/loans.tsx",
+      "value": "due",
+      "title": "Loans: Due Soon",
+      "title_fr": "Emprunts et prêts : échéances proches",
       "record_types": ["debt_engagement"],
       "module_key": "MOD-53"
     },

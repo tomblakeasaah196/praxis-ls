@@ -5,7 +5,7 @@
  * THE ONE-LINE RULE OF THIS DIRECTORY (doc/KPI_BAND_ENGINEERING_GUIDE.md §4):
  * a tile inherits rights, it never grants them. Every number here is a
  * read-aggregate over a module the caller can already open, so the band can
- * reach 31 tiles without adding one row of authority — and revoking a module
+ * reach 32 tiles without adding one row of authority — and revoking a module
  * silently retires its tiles from pickers, bands and role configs, because
  * eligibility is COMPUTED at read time, never stored.
  *
