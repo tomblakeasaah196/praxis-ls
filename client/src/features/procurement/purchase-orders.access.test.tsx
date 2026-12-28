@@ -2,8 +2,9 @@
  * A ROW OFFERS ONLY THE MOVES THIS ROLE MAY MAKE.
  *
  * A purchase order's status route asks for a different grant per target state:
- * issuing is `edit`, approving is `approve`, paying is `approve`, and asking
- * for an unlock is `edit` while granting one is `approve`. The list drew every
+ * issuing is `edit`, approving is `approve`, asking for its payment is `edit`
+ * (BIL-08: paying is the payment request's own decision), and asking for an
+ * unlock is `edit` while granting one is `approve`. The list drew every
  * button for every role, so a clerk was shown Approve and a read-only role was
  * shown Edit (access audit, 17 Nov 2026).
  *
@@ -26,7 +27,9 @@ import { PurchaseOrdersPage } from "./purchase-orders";
 const ORDERS = [
   { po_id: "po-draft", ref: "PO-DRAFT", status: "DRAFT", total_ttc: 100, currency: "XAF" },
   { po_id: "po-issued", ref: "PO-ISSUED", status: "ISSUED_LOCKED", total_ttc: 100, currency: "XAF" },
-  { po_id: "po-approved", ref: "PO-APPROVED", status: "APPROVED_LOCKED", total_ttc: 100, currency: "XAF" },
+  { po_id: "po-approved", ref: "PO-APPROVED", status: "APPROVED_LOCKED", total_ttc: 100, currency: "XAF", money: { requested: 40, paid: 25, left: 75, to_request: 60 } },
+  // Its bill asks for the rest, so the order has nothing to ask for.
+  { po_id: "po-billed", ref: "PO-BILLED", status: "PARTIAL", total_ttc: 100, currency: "XAF", money: { requested: 100, paid: 25, left: 75, to_request: 0 } },
   { po_id: "po-asked", ref: "PO-ASKED", status: "UNLOCK_REQUESTED", total_ttc: 100, currency: "XAF" },
 ];
 
@@ -72,7 +75,7 @@ describe("Purchase orders: row actions follow the grant each move needs", () => 
     expect(await buttonsOn("PO-DRAFT")).not.toEqual(expect.arrayContaining(["Edit"]));
     expect(await buttonsOn("PO-DRAFT")).not.toEqual(expect.arrayContaining(["Issue"]));
     expect(await buttonsOn("PO-ISSUED")).not.toEqual(expect.arrayContaining(["Approve"]));
-    expect(await buttonsOn("PO-APPROVED")).not.toEqual(expect.arrayContaining(["Record payment"]));
+    expect(await buttonsOn("PO-APPROVED")).not.toEqual(expect.arrayContaining(["Request Payment"]));
     expect(await buttonsOn("PO-APPROVED")).not.toEqual(expect.arrayContaining(["Request unlock"]));
     expect(await buttonsOn("PO-ASKED")).not.toEqual(expect.arrayContaining(["Unlock"]));
   });
@@ -80,10 +83,9 @@ describe("Purchase orders: row actions follow the grant each move needs", () => 
   it("A CLERK WITH `edit` MAY ISSUE AND ASK, AND IS NOT SHOWN THE DECISIONS", async () => {
     open(["edit"]);
     expect(await buttonsOn("PO-DRAFT")).toEqual(expect.arrayContaining(["Edit", "Issue"]));
-    expect(await buttonsOn("PO-APPROVED")).toEqual(expect.arrayContaining(["Request unlock"]));
-    // The decisions: approving, paying, and granting or refusing an unlock.
+    expect(await buttonsOn("PO-APPROVED")).toEqual(expect.arrayContaining(["Request Payment", "Request unlock"]));
+    // The decisions: approving, and granting or refusing an unlock.
     expect(await buttonsOn("PO-ISSUED")).not.toEqual(expect.arrayContaining(["Approve"]));
-    expect(await buttonsOn("PO-APPROVED")).not.toEqual(expect.arrayContaining(["Record payment"]));
     expect(await buttonsOn("PO-ASKED")).not.toEqual(expect.arrayContaining(["Unlock"]));
     expect(await buttonsOn("PO-ASKED")).not.toEqual(expect.arrayContaining(["Deny"]));
   });
@@ -91,10 +93,10 @@ describe("Purchase orders: row actions follow the grant each move needs", () => 
   it("an approver without `edit` decides, and is not shown the clerk's moves", async () => {
     open(["approve"]);
     expect(await buttonsOn("PO-ISSUED")).toEqual(expect.arrayContaining(["Approve"]));
-    expect(await buttonsOn("PO-APPROVED")).toEqual(expect.arrayContaining(["Record payment"]));
     expect(await buttonsOn("PO-ASKED")).toEqual(expect.arrayContaining(["Unlock", "Deny"]));
     expect(await buttonsOn("PO-DRAFT")).not.toEqual(expect.arrayContaining(["Issue"]));
     expect(await buttonsOn("PO-APPROVED")).not.toEqual(expect.arrayContaining(["Request unlock"]));
+    expect(await buttonsOn("PO-APPROVED")).not.toEqual(expect.arrayContaining(["Request Payment"]));
   });
 
   it("the CEO is offered everything", async () => {
@@ -109,7 +111,7 @@ describe("Purchase orders: row actions follow the grant each move needs", () => 
     expect(await buttonsOn("PO-DRAFT")).toEqual(expect.arrayContaining(["Edit", "Issue"]));
     expect(await buttonsOn("PO-ISSUED")).toEqual(expect.arrayContaining(["Approve"]));
     expect(await buttonsOn("PO-APPROVED")).toEqual(
-      expect.arrayContaining(["Record payment", "Request unlock"]),
+      expect.arrayContaining(["Request Payment", "Request unlock"]),
     );
   });
 });

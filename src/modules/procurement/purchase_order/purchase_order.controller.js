@@ -39,11 +39,6 @@ module.exports = {
     }
     res.json({ data });
   }),
-  pay: asyncHandler(async (req, res) => {
-    const b = req.body;
-    const data = await req.tenantDb((c) => service.pay(c, { poId: req.params.id, amount: b.amount === undefined ? null : b.amount, paidOn: b.paid_on, treasuryAccountId: b.treasury_account_id, note: b.note, actor: actor(req) }));
-    res.json({ data });
-  }),
   unlock: asyncHandler(async (req, res) => {
     const b = req.body;
     const data = await req.tenantDb((c) => service.unlockTransition(c, { poId: req.params.id, action: b.action, reason: b.reason, actor: actor(req) }));

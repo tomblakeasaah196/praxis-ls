@@ -1472,7 +1472,7 @@ export const listPayingAccounts = () =>
 
 /** What may raise a payment request from its own screen (TRX-33). */
 export type PaymentSourceKind =
-  | "SUPPLIER_INVOICE" | "PAYROLL" | "SALARY_ADVANCE" | "LOAN_REPAYMENT"
+  | "SUPPLIER_INVOICE" | "PURCHASE_ORDER" | "PAYROLL" | "SALARY_ADVANCE" | "LOAN_REPAYMENT"
   | "TAX" | "CLIENT_REFUND" | "ASSET_PURCHASE";
 
 /**

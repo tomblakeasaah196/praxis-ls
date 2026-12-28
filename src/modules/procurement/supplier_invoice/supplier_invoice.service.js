@@ -19,8 +19,10 @@
 const { rounding: { round, percentOf } } = require("@praxis/shared");
 const repo = require("./supplier_invoice.repo");
 const events = require("./supplier_invoice.events");
+const orderMoney = require("../order-money");
 const { matchThreeWay, restsOn, assertOrderFits, BILLABLE_ORDERS, lineHt, vatByLine, billVat, buildPostingLines, payState, netPayable } = require("./supplier_invoice.rules");
 const grnService = require("../goods_received/goods_received.service");
+const orders = require("../purchase_order/purchase_order.repo");
 const journalEntry = require("../../finance/journal_entry/journal_entry.service");
 const partyAccounting = require("../../master/party-accounting.service");
 const numbering = require("../../../services/documents/numbering.service");
@@ -336,6 +338,9 @@ async function assertNoChainDecides(client, si, { total, day }) {
 const post = (client, opts) => atomically(client, () => postCore(client, opts));
 
 async function postCore(client, { supplierInvoiceId, entryDate: chosen = null, sourceDocRef, actor = {}, ip = null, viaChain = false }) {
+  // Its order first, as a payment of that order does, so the two never wait on each other.
+  const asked = await repo.getSI(client, supplierInvoiceId);
+  if (asked && asked.po_id) await orders.lockPO(client, asked.po_id);
   // DN-05: posted twice at once, it took two numbers and made two entries.
   const si = await lockForPost(client, "supplier_invoice", supplierInvoiceId, DRAFTS, ALREADY_POSTED);
   // Posting IS the approval outcome here, so posting directly while a chain is
@@ -362,7 +367,8 @@ async function postCore(client, { supplierInvoiceId, entryDate: chosen = null, s
   // (by the chain already, when one decided it).
   await decisions.settle(client, ref(supplierInvoiceId), { approved: true, actor, notifyRequester: !viaChain });
   await audit(client, { actorUserId: actor.user_id || null, action: events.POSTED, moduleKey: events.MODULE, entityRef: ref(supplierInvoiceId), after: { doc_number: number, entry_id: entry.entry_id, totals: built } });
-  return { supplier_invoice: updated, entry, doc_number: number, totals: built };
+  const taken = si.po_id ? await takeOrderPayments(client, { poId: si.po_id, actor, ip }) : 0;
+  return { supplier_invoice: taken ? await repo.getSI(client, supplierInvoiceId) : updated, entry, doc_number: number, totals: built };
 }
 
 /**
@@ -393,7 +399,7 @@ async function sentBack(client, { id, actor = {} }) {
  * Inside the caller's transaction: the request's disbursement and this row
  * commit together or not at all.
  */
-async function recordPayment(client, { supplierInvoiceId, amount, paidOn, entryId, treasuryAccountId = null, note = null, actor = {} }) {
+async function recordPayment(client, { supplierInvoiceId, amount, paidOn, entryId, treasuryAccountId = null, poPaymentId = null, note = null, actor = {} }) {
   const si = await repo.getSI(client, supplierInvoiceId);
   if (!si) throw new AppError("NOT_FOUND", "Supplier invoice not found", 404);
   if (si.status !== "POSTED_LOCKED") {
@@ -411,6 +417,7 @@ async function recordPayment(client, { supplierInvoiceId, amount, paidOn, entryI
     amount: payAmt,
     paid_on: paidOn,
     entry_id: entryId,
+    po_payment_id: poPaymentId,
     note,
     created_by: await resolveActorId(client, actor.user_id),
   });
@@ -421,6 +428,69 @@ async function recordPayment(client, { supplierInvoiceId, amount, paidOn, entryI
   await emitEvent(client, { eventTypeKey: "supplier_invoice.paid", moduleKey: events.MODULE, entityRef: ref(supplierInvoiceId), actorUserId: actor.user_id || null, payload: { amount: payAmt, amount_paid: paidNow, status: nextStatus } });
   await audit(client, { actorUserId: actor.user_id || null, action: "supplier_invoice.paid", moduleKey: events.MODULE, entityRef: ref(supplierInvoiceId), after: { amount: payAmt, amount_paid: paidNow, status: nextStatus, entry_id: entryId } });
   return { supplier_invoice: updated, payment, amount_paid: paidNow, status: nextStatus, outstanding: Math.round((due - paidNow) * 100) / 100 };
+}
+
+/**
+ * The money already paid on an order goes to the bills posted on it, oldest
+ * first (BIL-08): Dr the supplier's own account / Cr the advance the order's
+ * payment request put on their 4091. The expense was booked once by the bill,
+ * and the money once by the request; this closes the one against the other.
+ *
+ * Runs when a bill is posted and when the order is paid, whichever comes second,
+ * and before a bill asks for its own payment. One entry for each part, so a
+ * reversed bill gives its part back to the order (`reverse` undoes it like any
+ * other payment of the bill). Each side leaves the books at the francs it was
+ * booked at, and the difference is an exchange gain or loss (E2E-95).
+ *
+ * Answers how many parts were taken.
+ */
+async function takeOrderPayments(client, { poId, actor = {}, ip = null }) {
+  const bills = await orderMoney.billsWithRoom(client, poId, { lock: true });
+  if (!bills.length) return 0;
+  let parts = 0;
+  for (const p of await orderMoney.paymentsWaiting(client, poId)) {
+    for (const b of bills) {
+      const amount = Math.round(Math.min(p.amount - p.taken, b.room) * 100) / 100;
+      if (!(amount > 0)) continue;
+      // The later of the two days: neither had happened before it.
+      const day = b.entry_date > p.paid_on ? b.entry_date : p.paid_on;
+      const { entry } = await journalEntry.buildAndInsert(client, {
+        journalCode: "OD", entityId: b.entity_id, entryDate: day,
+        description: `Supplier invoice ${b.doc_number}: paid in advance on its purchase order`,
+        sourceDocRef: ref(b.supplier_invoice_id), source: "SYSTEM_RULE",
+        lines: await advanceTaken(client, { bill: b, payment: p, amount }), validate: true, actor, ip,
+      });
+      await recordPayment(client, {
+        supplierInvoiceId: b.supplier_invoice_id, amount, paidOn: day, entryId: entry.entry_id, poPaymentId: p.payment_id,
+        note: "Paid in advance on its purchase order", actor,
+      });
+      p.taken += amount;
+      b.room -= amount;
+      b.paid += amount;
+      parts += 1;
+    }
+  }
+  return parts;
+}
+
+/** The two sides of that entry, each worth what it was booked at. */
+async function advanceTaken(client, { bill, payment, amount }) {
+  const side = (entryId, mirror) => partyAccounting.settlingAccount(client, { kind: "supplier", partyId: bill.supplier_id, entryId, mirror });
+  const owed = await side(bill.entry_id);
+  const advance = await side(payment.entry_id, "ADVANCE");
+  const lines = [{ account_code: owed, debit: amount, credit: 0 }, { account_code: advance, debit: 0, credit: amount }];
+  if (fx.isBase(bill.currency)) return lines;
+  const decimals = await decimalsOf(client, fx.BASE);
+  const francs = async (entryId, accountCode, before) => {
+    const on = await fx.bookedOn(client, { entryId, accountCode });
+    return on && fx.closing(on, { before, now: amount, decimals });
+  };
+  const given = await francs(payment.entry_id, advance, payment.taken);
+  const due = (await francs(bill.entry_id, owed, bill.paid)) ?? given;
+  return fx.withDifference([
+    fx.worth(lines[0], { currency: bill.currency, base: due }),
+    fx.worth(lines[1], { currency: bill.currency, base: given ?? due }),
+  ], await financeAccounts(client));
 }
 
 /**
@@ -511,4 +581,4 @@ onApproved.register("supplier_invoice", (client, { id, actor }) =>
   post(client, { supplierInvoiceId: id, sourceDocRef: "approval:" + id, actor: actor || {}, viaChain: true }), { atomic: true });
 onApproved.registerReject("supplier_invoice", (client, { id, actor }) => sentBack(client, { id, actor: actor || {} }));
 
-module.exports = { ordersToBill, orderToBill, createDraft, updateDraft, match, submit, post, recordPayment, reverse, get, list, chargeBooking };
+module.exports = { ordersToBill, orderToBill, createDraft, updateDraft, match, submit, post, recordPayment, takeOrderPayments, reverse, get, list, chargeBooking };

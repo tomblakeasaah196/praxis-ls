@@ -6692,6 +6692,18 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/supplier-invoices/orders": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/supplier-invoices/orders/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/supplier-types/": {
       "auth": true,
       "rbac": true,
@@ -12138,12 +12150,6 @@
       "tier": "public"
     },
     "POST /api/tenant/purchase-orders/": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "POST /api/tenant/purchase-orders/:id/pay": {
       "auth": true,
       "rbac": true,
       "validated": false,

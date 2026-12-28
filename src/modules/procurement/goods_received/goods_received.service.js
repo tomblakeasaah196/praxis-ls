@@ -40,7 +40,8 @@ async function replaceLines(client, grnId, lines) {
 async function record(client, { poId, receivedBy = null, supplierInvoiceRef = null, entityId = null, date = null, lines = [], note = null, actor = {} }) {
   const po = await repo.poStatus(client, poId);
   if (!po) throw new AppError("NOT_FOUND", "Purchase order not found", 404);
-  if (!["APPROVED_LOCKED", "RECEIVED"].includes(po.status)) {
+  // Paid in part or in full before the delivery, it is still delivered.
+  if (!["APPROVED_LOCKED", "PARTIAL", "RECEIVED", "PAID"].includes(po.status)) {
     throw new AppError("PO_NOT_RECEIVABLE", "PO must be APPROVED_LOCKED before goods can be received (is " + po.status + ")", 422);
   }
   await client.query("BEGIN");
@@ -54,7 +55,7 @@ async function record(client, { poId, receivedBy = null, supplierInvoiceRef = nu
       const { number } = await numbering.allocate(client, { moduleKey: events.NUMBERING_KEY, entityId: effEntity, date: date || null });
       await repo.update(client, grn.grn_id, { doc_number: number, entity_id: effEntity });
     }
-    if (po.status === "APPROVED_LOCKED") await poService.transition(client, { poId, to: "RECEIVED", entityId, date, actor });
+    if (["APPROVED_LOCKED", "PARTIAL"].includes(po.status)) await poService.transition(client, { poId, to: "RECEIVED", entityId, date, actor });
     // Captured under its own doc type so the vault row, the template and the
     // RBAC gate all agree (document_vault.types asserts the code).
     await documents.capture(client, { entityRef: ref(grn.grn_id), docType: "GOODS_RECEIVED", status: "VERIFIED" });

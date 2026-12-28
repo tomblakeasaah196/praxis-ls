@@ -25,7 +25,20 @@ describe("cash request two-step approval (10721)", () => {
   });
 });
 
-describe("PO direct payment (10721, legacy po_mark_paid)", () => {
+describe("what an order's payments make of it (10721, BIL-08)", () => {
+  test("NOTHING MARKS AN ORDER PAID BUT ITS PAID REQUEST: no route, no status change, no assistant", () => {
+    const { router: routes } = require("../../src/modules/procurement/purchase_order/purchase_order.routes");
+    const paths = routes.stack.filter((l) => l.route).map((l) => l.route.path);
+    expect(paths).toContain("/:id/transition");
+    expect(paths.filter((p) => /pay/i.test(p))).toEqual([]);
+    const { schemas } = require("../../src/modules/procurement/purchase_order/purchase_order.validator");
+    expect(["PAID", "PARTIAL"].map((to) => schemas.transition.safeParse({ to }).success)).toEqual([false, false]);
+    expect(schemas.transition.safeParse({ to: "APPROVED_LOCKED" }).success).toBe(true);
+    const ai = require("../../src/modules/procurement/purchase_order/purchase_order.ai");
+    expect(ai.writes.map((w) => w.key).filter((k) => /pay/.test(k))).toEqual([]);
+    const requests = require("../../src/modules/costing/cash_request/cash_request.ai");
+    expect(requests.writes.map((w) => w.key)).toContain("request_payment_purchase_order");
+  });
   test("poPayState derives PARTIAL then PAID from the money, not a decision", () => {
     expect(poRules.poPayState("APPROVED_LOCKED", 1000, 0)).toBe("APPROVED_LOCKED");
     expect(poRules.poPayState("APPROVED_LOCKED", 1000, 400)).toBe("PARTIAL");

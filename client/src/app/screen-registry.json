@@ -1425,6 +1425,7 @@
         "disburse_cash_request",
         "set_cash_advance",
         "request_payment_supplier_invoice",
+        "request_payment_purchase_order",
         "request_payment_payroll",
         "request_payment_salary_advance",
         "request_payment_loan_repayment",
@@ -1652,7 +1653,6 @@
         "draft_purchase_order",
         "update_purchase_order",
         "transition_purchase_order",
-        "pay_purchase_order",
         "unlock_purchase_order"
       ],
       "title_fr": "Bons de commande",

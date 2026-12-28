@@ -48,6 +48,7 @@ const { inputVatAccounts } = require("../../../shared/finance/input-vat");
 const { decimalsOf, decimalsSettling } = require("../../../shared/finance/currency-decimals");
 const fx = require("../../../shared/finance/foreign-currency");
 const { moneyText } = require("../../../shared/text/figures");
+const { atomically } = require("../../../shared/db/tx");
 const rules = require("./cash_request.rules");
 const sources = require("./cash_request.sources");
 const journalEntry = require("../../finance/journal_entry/journal_entry.service");
@@ -1793,7 +1794,8 @@ async function acknowledgeReceipt(client, { id, paymentId, ackKind = "IN_APP", r
  * approved and disbursed like any other.
  *
  * The amount defaults to the balance: what the source owes, less what was
- * paid before requests existed, less what other requests already ask for. A
+ * paid before requests existed, less what other requests already ask for (on
+ * the source, or on the order a bill came on). A
  * DRAFT already raised for the source is reused rather than doubled. Each
  * line carries the account a direct payment settles (§2.2), so the
  * disbursement needs nobody to choose an account but the paying one.
@@ -1802,6 +1804,7 @@ async function requestPayment(client, { sourceKind, sourceId, amount = null, pri
   const kind = rules.assertSourceKind(sourceKind);
   const src = sources.sourceFor(kind);
   if (!sourceId) throw new AppError("SOURCE_REQUIRED", "Say which record the payment is for", 422);
+  if (src.beforeAsked) await atomically(client, () => src.beforeAsked(client, { sourceId, actor }));
   const asked = await repo.askedForSource(client, kind, sourceId);
   const d = await src.describe(client, sourceId, { amount, principalPart, interestPart, asked });
 
@@ -1811,7 +1814,8 @@ async function requestPayment(client, { sourceKind, sourceId, amount = null, pri
     lines = d.lines;
     total = round2(d.total);
   } else {
-    const left = round2(Number(d.total) - Number(d.paid_outside || 0) - asked.asked);
+    // `asked_elsewhere`: an order and its bills never ask for the same money twice (BIL-08).
+    const left = round2(Number(d.total) - Number(d.paid_outside || 0) - Number(d.asked_elsewhere || 0) - asked.asked);
     if (!(left > 0)) {
       throw new AppError("NOTHING_LEFT_TO_REQUEST", `${d.label} is already paid, or a payment request already asks for all of it`, 409, { asked: asked.asked });
     }
