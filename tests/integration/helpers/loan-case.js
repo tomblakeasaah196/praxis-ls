@@ -11,7 +11,7 @@ const approvalChain = require("./approval-chain");
 const PASS = { assurance: "AES_PASSKEY", otpChallengeId: null, passkeyCredentialId: "integration-test" };
 
 module.exports = function loanCase() {
-  const t = { ENTITY: null, today: "2026-12-20" };
+  const t = { ENTITY: null, today: "2026-02-15" };
   let pool;
   const tag = `${Date.now()}`.slice(-7) + Math.floor(Math.random() * 1000);
   const one = async (sql, params = []) => (await t.c.query(sql, params)).rows[0];
@@ -51,6 +51,7 @@ module.exports = function loanCase() {
       entityId: t.ENTITY, categoryId: await category(code), actor: t.clerk, label: `${label} ${tag}`, currency, opening_balance: opening, opening_date: "2026-01-01",
       ...(code === "BANK" ? {} : { float_limit: 100000000, custodian_user_id: t.boss.user_id }),
     });
+    t.openAccount = account;
     t.bank = await account("BANK", "Bank in francs", "XAF", 50000000);
     t.euros = await account("BANK", "Bank in euros", "EUR", 100000);
   }
@@ -73,7 +74,7 @@ module.exports = function loanCase() {
   /** Each test leaves nothing behind for the next, and every entry it made balances. */
   const isolated = (fn) => async () => {
     await t.raw.query("SAVEPOINT one_case");
-    t.today = "2026-12-20";
+    t.today = "2026-02-15"; // before the first month of a loan of 31 January is over
     try {
       await fn();
       await checkLedger();
@@ -134,5 +135,5 @@ module.exports = function loanCase() {
     return t.requests.disburse(t.c, { id, entryDate: on, treasuryAccountId: from.treasury_account_id, actor: t.boss });
   };
 
-  return Object.assign(t, { one, tag, setUp, tearDown, isolated, refused, legs, holds, checkLedger, form, record, approved, received, running, approveRequest, payRequest, ...chain });
+  return Object.assign(t, { one, tag, account: (...a) => t.openAccount(...a), setUp, tearDown, isolated, refused, legs, holds, checkLedger, form, record, approved, received, running, approveRequest, payRequest, ...chain });
 };

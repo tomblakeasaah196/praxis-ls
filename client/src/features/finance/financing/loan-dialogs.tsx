@@ -1,7 +1,7 @@
 /**
  * The windows opened from a loan's page: its money came in, the bank's own
- * table, the files that used it, its reminders, its details, a repayment asked
- * for, and the end of a line or a guarantee.
+ * table, a new rate, the files that used it, its reminders and its details.
+ * What is repaid on it is in `loan-repay.tsx`.
  */
 import * as React from "react";
 import { financing, loan as rules } from "@praxis/shared";
@@ -14,43 +14,18 @@ import { Input } from "@/components/ui/input";
 import { Field, Modal, Select } from "@/components/ui/modal";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { Textarea } from "@/components/ui/textarea";
-import { useToast } from "@/components/ui/toast";
-import * as costingApi from "@/lib/costing-api";
 import * as api from "@/lib/financing-api";
-import { dateFmt, money, todayISO } from "@/lib/format";
+import { money, todayISO } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
-import { useResource, errMsg } from "@/lib/use-resource";
+import { useResource } from "@/lib/use-resource";
 import { errorsOf, lineInput, lineRow, reminderRow, remindInput, withoutLeavers, type FileRow, type LineRow } from "./loan-form-model";
 import { FilesEditor, RemindersEditor, TableEditor } from "./loan-parts";
 import { feeName, isMoney, takes } from "./loan-words";
-
-type Props = { loan: api.LoanDetail; onClose: () => void; onDone: () => void };
-
-/** Send one thing, say it was done, close. Whatever is refused stays in the window. */
-function useSend({ onClose, onDone }: Pick<Props, "onClose" | "onDone">) {
-  const toast = useToast();
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-  const send = async (run: () => Promise<unknown>, done: string) => {
-    setBusy(true);
-    setError(null);
-    try {
-      await run();
-      toast.success(done);
-      onDone();
-      onClose();
-    } catch (err) {
-      setError(errMsg(err));
-    } finally {
-      setBusy(false);
-    }
-  };
-  return { busy, error, send };
-}
+import { useSend, type LoanDialogProps } from "./use-send";
 
 /* ── The money came in ───────────────────────────────────────────────────── */
 
-export function ReceiveDialog({ loan, onClose, onDone }: Props) {
+export function ReceiveDialog({ loan, onClose, onDone }: LoanDialogProps) {
   const { busy, error, send } = useSend({ onClose, onDone });
   const choices = useResource(() => api.financingChoices(), []);
   const lease = takes(loan) === "LEASE";
@@ -146,11 +121,12 @@ export function ReceiveDialog({ loan, onClose, onDone }: Props) {
 
 /* ── The bank's table ────────────────────────────────────────────────────── */
 
-export function TableDialog({ loan, onClose, onDone }: Props) {
+export function TableDialog({ loan, onClose, onDone }: LoanDialogProps) {
   const { busy, error, send } = useSend({ onClose, onDone });
   // What was paid, or is being paid, stays as it is: only what comes after is entered.
-  const open = loan.schedule.filter((l) => l.status === "LATE" || l.status === "DUE");
-  const fixed = loan.schedule.filter((l) => l.status === "PAID" || l.status === "ASKED");
+  const isFixed = (l: api.ScheduleLine) => l.status === "PAID" || l.status === "ASKED" || l.paid > 0;
+  const open = loan.schedule.filter((l) => !isFixed(l));
+  const fixed = loan.schedule.filter(isFixed);
   const left = Math.round((Number(loan.principal) - fixed.reduce((a, l) => a + l.principal, 0)) * 100) / 100;
   const [rows, setRows] = React.useState<LineRow[]>(() => open.map(lineRow));
   const [tried, setTried] = React.useState(false);
@@ -167,7 +143,7 @@ export function TableDialog({ loan, onClose, onDone }: Props) {
           if (parsed.success) void send(() => api.saveTable(loan.debt_engagement_id, parsed.data.lines), tr("The loan follows the bank's table."));
         }}
       >
-        {fixed.length > 0 && <Callout tone="info">{tv("The lines already paid or asked for stay as they are. Enter only those after {{date}}.", { date: dateFmt(fixed[fixed.length - 1].due_on) })}</Callout>}
+        {fixed.length > 0 && <Callout tone="info">{tr("The lines already paid or asked for stay as they are. Enter only the others.")}</Callout>}
         <TableEditor rows={rows} onChange={setRows} errors={errors} currency={loan.currency} decimals={loan.decimals} toRepay={left} ours={open.map(lineRow)} />
         {error && <ErrorState message={error} />}
         <FormButtons busy={busy} disabled={!rows.length} onCancel={onClose} saveLabel={tr("Follow This Table")} />
@@ -176,9 +152,48 @@ export function TableDialog({ loan, onClose, onDone }: Props) {
   );
 }
 
+/* ── The rate changes ────────────────────────────────────────────────────── */
+
+export function RateDialog({ loan, onClose, onDone }: LoanDialogProps) {
+  const { busy, error, send } = useSend({ onClose, onDone });
+  const [on, setOn] = React.useState(todayISO());
+  const [rate, setRate] = React.useState("");
+  const [note, setNote] = React.useState("");
+  const [tried, setTried] = React.useState(false);
+  const parsed = financing.rateChange.safeParse({ from_on: on, rate: rate === "" ? undefined : Number(rate), note });
+  const errors = tried ? errorsOf(parsed) : {};
+  return (
+    <Modal open onClose={onClose} title={tr("Change the Rate")} description={tr("The old rate holds until that day. Nothing already recorded is changed.")}>
+      <form
+        className="space-y-4"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          setTried(true);
+          if (parsed.success) void send(() => api.changeRate(loan.debt_engagement_id, parsed.data), tr("The new rate is saved."));
+        }}
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label={tr("From")} required about={tr("A day already past is put right by one correction, dated today.")} error={errors.from_on && tr(errors.from_on)}>
+            <DateField value={on} min={rules.dayOf(loan.received_on) || undefined} onChange={setOn} />
+          </Field>
+          <Field label={loan.rate_period === "MONTH" ? tr("New Rate (% a Month)") : tr("New Rate (% a Year)")} required error={errors.rate && tr(errors.rate)}>
+            <AmountInput measure value={rate} onChange={setRate} className="num text-right" />
+          </Field>
+          <Field label={tr("Why")} className="sm:col-span-2">
+            <Input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+          </Field>
+        </div>
+        {error && <ErrorState message={error} />}
+        <FormButtons busy={busy} onCancel={onClose} saveLabel={tr("Change the Rate")} />
+      </form>
+    </Modal>
+  );
+}
+
 /* ── The files ───────────────────────────────────────────────────────────── */
 
-export function FilesDialog({ loan, onClose, onDone }: Props) {
+export function FilesDialog({ loan, onClose, onDone }: LoanDialogProps) {
   const { busy, error, send } = useSend({ onClose, onDone });
   const [rows, setRows] = React.useState<FileRow[]>(() => loan.files.map((f) => ({ dossier_id: f.dossier_id, amount_used: String(Number(f.amount_used)) })));
   const [tried, setTried] = React.useState(false);
@@ -207,7 +222,7 @@ export function FilesDialog({ loan, onClose, onDone }: Props) {
 
 /* ── The reminders ───────────────────────────────────────────────────────── */
 
-export function RemindersDialog({ loan, onClose, onDone }: Props) {
+export function RemindersDialog({ loan, onClose, onDone }: LoanDialogProps) {
   const { busy, error, send } = useSend({ onClose, onDone });
   const choices = useResource(() => api.financingChoices(), []);
   const [people, setPeople] = React.useState(() => loan.people.map((p) => p.user_id));
@@ -249,7 +264,7 @@ export function RemindersDialog({ loan, onClose, onDone }: Props) {
 
 /* ── What can still change once it runs ──────────────────────────────────── */
 
-export function DetailsDialog({ loan, onClose, onDone }: Props) {
+export function DetailsDialog({ loan, onClose, onDone }: LoanDialogProps) {
   const { busy, error, send } = useSend({ onClose, onDone });
   const [f, setF] = React.useState({
     purpose: loan.purpose || "", bank_reference: loan.bank_reference || "", beneficiary: loan.beneficiary || "", securities: loan.securities || "",
@@ -307,43 +322,6 @@ export function DetailsDialog({ loan, onClose, onDone }: Props) {
         )}
         {error && <ErrorState message={error} />}
         <FormButtons busy={busy} onCancel={onClose} saveLabel={tr("Save Details")} />
-      </form>
-    </Modal>
-  );
-}
-
-/* ── Asking for a repayment ──────────────────────────────────────────────── */
-
-export function RepayDialog({ loan, onClose, onDone }: Props) {
-  const { busy, error, send } = useSend({ onClose, onDone });
-  const next = loan.next ? loan.schedule.find((l) => l.no === loan.next?.no) || null : null;
-  const [principal, setPrincipal] = React.useState(next ? String(next.principal) : "");
-  const [interest, setInterest] = React.useState(next && next.interest > 0 ? String(next.interest) : "");
-  const p = Number(principal) || 0;
-  const i = Number(interest) || 0;
-  return (
-    <Modal open onClose={onClose} title={tr("Ask for a Repayment")} description={tr("A payment request goes for approval. The repayment is recorded when it is paid.")}>
-      <form
-        className="space-y-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void send(
-            () => costingApi.requestPayment({ source_kind: "LOAN_REPAYMENT", source_id: loan.debt_engagement_id, principal_part: p, interest_part: i }),
-            tr("The payment request is sent for approval."),
-          );
-        }}
-      >
-        {next && <p className="micro">{tv("Payment {{n}}, due on {{date}}: {{amount}}.", { n: next.no, date: dateFmt(next.due_on), amount: money(next.payment, loan.currency) })}</p>}
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tv("Principal ({{currency}})", { currency: loan.currency })}>
-            <AmountInput value={principal} decimals={loan.decimals} onChange={setPrincipal} className="num text-right" />
-          </Field>
-          <Field label={tv("Interest ({{currency}})", { currency: loan.currency })}>
-            <AmountInput value={interest} decimals={loan.decimals} onChange={setInterest} className="num text-right" />
-          </Field>
-        </div>
-        {error && <ErrorState message={error} />}
-        <FormButtons busy={busy} disabled={!(p + i > 0)} onCancel={onClose} saveLabel={tr("Ask for the Payment")} />
       </form>
     </Modal>
   );

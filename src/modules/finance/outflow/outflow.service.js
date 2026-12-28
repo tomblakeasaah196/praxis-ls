@@ -131,7 +131,7 @@ async function reconciliation(client, q = {}) {
   const p = periodOf(q);
   const rows = await rowsFor(client, p);
   const statement = await statements.cashFlowOutflows(client, p);
-  const unmatched = await repo.unmatchedOutflows(client, p);
+  const unmatched = [...(await repo.unmatchedOutflows(client, p)), ...rules.loansPlacedElsewhere(rows, await repo.loanPaymentsPlaced(client, p))];
   return { period: { from: p.from, to: p.to }, sections: rules.reconcile(rows, statement, unmatched) };
 }
 

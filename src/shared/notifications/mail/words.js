@@ -527,6 +527,64 @@ const WORDS = {
     head: [["A cash request of {amount} was refused", "Une demande de décaissement de {amount} est refusée"], ["A cash request was refused", "Une demande de décaissement est refusée"]],
     lead: [["{actor} gave this reason.", "{actor} en donne la raison.", "reason"], ["Refused by {actor}.", "Refusée par {actor}."], ["Open it to read why.", "Ouvrez la demande pour en lire la raison."]],
   },
+  /* ── loans: what is due, to the people picked for each one ──────────────── */
+  "debt.reminder": {
+    head: [["{amount} to {person} is due on {due}", "{amount} à payer à {person} le {due}"], ["A loan payment is due soon", "Une échéance de prêt approche"]],
+    lead: [["Time left to pay it: {days}.", "Temps restant pour la payer\u00a0: {days}."], ["Make sure it is paid on time.", "Veillez à ce qu'elle soit payée à temps."]],
+    also: [["The account that pays it is short by {state}. Put the money in before that day.", "Il manque {state} sur le compte qui la paie. Approvisionnez-le avant ce jour."]],
+    go: ["Open the Loan", "Ouvrir le prêt"],
+    unit: [["payment", "payments"], ["échéance", "échéances"]],
+    variants: {
+      today: {
+        head: [["{amount} to {person} is due today", "{amount} à payer à {person} aujourd'hui"], ["A loan payment is due today", "Une échéance de prêt tombe aujourd'hui"]],
+        lead: [["Make sure it is paid today.", "Veillez à ce qu'elle soit payée aujourd'hui."]],
+        also: [["The account that pays it is short by {state}.", "Il manque {state} sur le compte qui la paie."]],
+      },
+      late: {
+        head: [["{amount} to {person} is late since {due}", "{amount} à payer à {person}, en retard depuis le {due}"], ["A loan payment is late", "Une échéance de prêt est en retard"]],
+        lead: [["Pay it, or call the lender. Lateness costs money and trust.", "Payez-la, ou appelez le prêteur. Un retard coûte de l'argent et de la confiance."]],
+        also: [["The account that pays it is short by {state}.", "Il manque {state} sur le compte qui la paie."]],
+      },
+      late_many: {
+        head: [["{n} to {person} are late, {amount} in all", "{n} à payer à {person} sont en retard, {amount} en tout"], ["Loan payments are late", "Des échéances de prêt sont en retard"]],
+        lead: [["The oldest was due on {due}. Pay them, or call the lender.", "La plus ancienne date du {due}. Payez-les, ou appelez le prêteur."], ["Pay them, or call the lender.", "Payez-les, ou appelez le prêteur."]],
+        also: [["The account that pays them is short by {state}.", "Il manque {state} sur le compte qui les paie."]],
+      },
+      lent_before: {
+        head: [["{person} owes us {amount} on {due}", "{person} nous doit {amount} le {due}"], ["A payment is owed to us soon", "Un remboursement nous est bientôt dû"]],
+        lead: [["Time left: {days}. Remind them in time.", "Temps restant\u00a0: {days}. Rappelez-le à temps."], ["Remind them in time.", "Rappelez-le à temps."]],
+      },
+      lent_today: {
+        head: [["{person} owes us {amount} today", "{person} nous doit {amount} aujourd'hui"], ["A payment is owed to us today", "Un remboursement nous est dû aujourd'hui"]],
+        lead: [["Check that the money comes in, and record it.", "Vérifiez que l'argent arrive, et enregistrez-le."]],
+      },
+      lent_late: {
+        head: [["{person} owes us {amount} since {due}", "{person} nous doit {amount} depuis le {due}"], ["A payment owed to us is late", "Un remboursement qui nous est dû est en retard"]],
+        lead: [["Ask for it, or record it if the money came in.", "Réclamez-le, ou enregistrez-le si l'argent est arrivé."]],
+      },
+      lent_late_many: {
+        head: [["{n} from {person} are late, {amount} in all", "{n} dues par {person} sont en retard, {amount} en tout"], ["Payments owed to us are late", "Des remboursements qui nous sont dus sont en retard"]],
+        lead: [["The oldest was due on {due}.", "La plus ancienne date du {due}."], ["Ask for them, or record them if the money came in.", "Réclamez-les, ou enregistrez-les si l'argent est arrivé."]],
+      },
+      ends: {
+        head: [["{reference} with {person} ends on {due}", "{reference} avec {person} prend fin le {due}"], ["A bank commitment ends soon", "Un engagement bancaire prend bientôt fin"]],
+        lead: [["Time left: {days}. Renew it, or get ready to do without it.", "Temps restant\u00a0: {days}. Renouvelez-le, ou préparez-vous à vous en passer."], ["Renew it, or get ready to do without it.", "Renouvelez-le, ou préparez-vous à vous en passer."]],
+      },
+      ended: {
+        head: [["{reference} with {person} ended on {due}", "{reference} avec {person} a pris fin le {due}"], ["A bank commitment has ended", "Un engagement bancaire a pris fin"]],
+        lead: [["Renew it, or close it in Praxis if it was given back.", "Renouvelez-le, ou clôturez-le dans Praxis s'il a été rendu."]],
+      },
+      date: {
+        head: [["Reminder about {reference}, {person}", "Rappel sur {reference}, {person}"], ["A reminder about a loan", "Un rappel sur un prêt"]],
+        lead: [["You were picked to be reminded of it today.", "Vous avez été choisi pour ce rappel d'aujourd'hui."]],
+      },
+    },
+  },
+  "debt.interest_not_booked": {
+    head: [["The interest of {reference} could not be recorded", "Les intérêts de {reference} n'ont pas pu être enregistrés"], ["The interest of a loan could not be recorded", "Les intérêts d'un prêt n'ont pas pu être enregistrés"]],
+    lead: [["Record it from the loan's page, which says what stopped it.", "Enregistrez-les depuis la page du prêt, qui dit ce qui l'a empêché."]],
+    go: ["Open the Loan", "Ouvrir le prêt"],
+  },
   "reconciliation.submitted": {
     head: [["The reconciliation of file {file} is ready to settle", "Le rapprochement du dossier {file} est à solder"], ["A file reconciliation is ready to settle", "Un rapprochement de dossier est à solder"]],
     lead: [["{by} prepared it. Finance can now settle it.", "Préparé par {by}. La finance peut maintenant le solder."], ["Finance can now settle it.", "La finance peut maintenant le solder."]],

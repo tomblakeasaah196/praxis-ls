@@ -53,9 +53,17 @@ describe("the repayment table", () => {
   });
 
   test("a repayment that names its line pays it, and a loan that is closed has nothing left", () => {
-    const rows = table(SHORT).map((l, k) => ({ ...l, debt_repayment_id: k === 1 ? "p1" : null }));
+    const rows = table(SHORT).map((l, k) => ({ ...l, ...(k === 1 ? { debt_repayment_id: "p1", paid_here: l.principal + l.interest, principal_here: l.principal } : {}) }));
     expect(read(SHORT, { today: "2026-02-01", rows }).map((l) => l.status)).toEqual(["DUE", "PAID", "DUE"]);
     expect(new Set(read({ ...SHORT, status: "SETTLED" }, { today: "2027-01-01" }).map((l) => l.status))).toEqual(new Set(["PAID"]));
+  });
+
+  test("a line paid in part says what is left, and one whose interest was less than forecast is paid", () => {
+    const paid = (over) => read(SHORT, { today: "2026-02-01", rows: table(SHORT).map((l, k) => ({ ...l, ...(k ? {} : { debt_repayment_id: "p1", ...over }) })) })[0];
+    const [first] = table(SHORT);
+    const whole = first.principal + first.interest;
+    expect(paid({ paid_here: 100, principal_here: 0 })).toMatchObject({ status: "DUE", paid: 100, left: whole - 100 });
+    expect(paid({ paid_here: first.principal, principal_here: first.principal })).toMatchObject({ status: "PAID", left: 0 });
   });
 
   test("the bank's own lines win, each keeping what ours gives", () => {

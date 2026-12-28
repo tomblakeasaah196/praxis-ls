@@ -237,6 +237,9 @@ const PROCESSORS = [
   { name: "employee-papers-scheduler", concurrency: 1, handler: require("./handlers/employee-papers-scheduler") },
   { name: "library-trash-purge", concurrency: 1, handler: require("./handlers/library-trash-purge") },
   { name: "library-trash-purge-scheduler", concurrency: 1, handler: require("./handlers/library-trash-purge-scheduler") },
+  // Each loan's interest on its day of the month, then its reminders (MOD-53, 16100).
+  { name: "loan-day", concurrency: 1, handler: require("./handlers/loan-day") },
+  { name: "loan-day-scheduler", concurrency: 1, handler: require("./handlers/loan-day-scheduler") },
   // Tax obligation generation + reminders (MOD-01, PR-05, 13970). concurrency 1
   // is load-bearing rather than tidy: generation inserts under
   // `ux_tax_calendar_generation_key` and the reminder sweep reads then writes
@@ -1061,6 +1064,16 @@ async function scheduleRecurring() {
       removeOnFail: 50,
     });
     logger.info({ pattern: regieCron, tz: config.FX_SYNC_TZ || "UTC" }, "regie aging scheduler registered");
+  }
+
+  // Loans (MOD-53): the month's interest, then the reminders, several times a day.
+  if (!config.LOAN_DAY_CRON) {
+    logger.info("loans: interest and reminders disabled (LOAN_DAY_CRON empty)");
+  } else {
+    await enqueue("loan-day-scheduler", "tick", {}, {
+      repeat: { pattern: config.LOAN_DAY_CRON, tz: config.FX_SYNC_TZ || "UTC" }, removeOnComplete: true, removeOnFail: 50,
+    });
+    logger.info({ pattern: config.LOAN_DAY_CRON, tz: config.FX_SYNC_TZ || "UTC" }, "loans: interest and reminders scheduled");
   }
 
   /*

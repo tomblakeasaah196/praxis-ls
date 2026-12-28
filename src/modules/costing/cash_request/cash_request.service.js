@@ -1234,6 +1234,7 @@ async function disburseWithin(client, { id, amount = null, accountAmount = null,
   let entry = null;
   let regieAdvanceId = null;
   let shares = [];
+  let prepared = null;
   const lines = await repo.listLines(client, id);
 
   if (cr.is_cash_advance) {
@@ -1249,14 +1250,16 @@ async function disburseWithin(client, { id, amount = null, accountAmount = null,
     const { accounts, disbursementAccount } = await settleAccounts(client, lines, cr);
     const vatAccounts = await inputVatAccounts(client, lines, { onDate: date });
     const src = cr.source_id ? sources.SOURCES[cr.source_kind] : null;
+    const { shares: shareOf } = rules.paymentShares(lines, { before: alreadyPaid, pay, decimals });
+    shares = lines.map((line, i) => ({ line, amount: round2(shareOf[i] || 0) }));
+    // What the source must write first (a loan's interest up to that day).
+    if (src && src.beforePaid) prepared = await src.beforePaid(client, { sourceId: cr.source_id, shares, paidOn: date, cr, actor });
     const legs = rules.directPaymentLines({
       lines, accounts, before: alreadyPaid, pay, creditAccount: acct.coa_code, dossierId: cr.dossier_id || null,
       vatAccounts, disbursementAccount, decimals, money,
       booked: !fx.isBase(cr.currency) && src && src.booked ? await src.booked(client, cr.source_id) : null,
       fxAccounts: await financeAccounts(client),
     });
-    const { shares: shareOf } = rules.paymentShares(lines, { before: alreadyPaid, pay, decimals });
-    shares = lines.map((line, i) => ({ line, amount: round2(shareOf[i] || 0) }));
     if (!unposted) ({ entry } = await journalEntry.buildAndInsert(client, {
       // The treasury journal, as the régie issue uses (finance.regie.journals).
       journalCode: (await regie.policy(client)).journals.issue, entityId: postingEntity, entryDate: date,
@@ -1298,7 +1301,7 @@ async function disburseWithin(client, { id, amount = null, accountAmount = null,
     const { total } = await sourceTotal(client, cr);
     await src.onPaid(client, {
       sourceId: cr.source_id, amount: pay, paidOn: date, entry, treasuryAccountId: acct.treasury_account_id,
-      cr: updated, shares, actor,
+      cr: updated, shares, prepared, actor,
       fullyPaid: total === null ? nextStatus === "DISBURSED" : paidForSource + 0.005 >= total,
     });
     await sources.noteOnSource(client, { kind: cr.source_kind, sourceId: cr.source_id, cr: updated, amount: pay, actor });
@@ -1800,13 +1803,13 @@ async function acknowledgeReceipt(client, { id, paymentId, ackKind = "IN_APP", r
  * line carries the account a direct payment settles (§2.2), so the
  * disbursement needs nobody to choose an account but the paying one.
  */
-async function requestPayment(client, { sourceKind, sourceId, amount = null, principalPart = null, interestPart = null, actor = {}, inTransaction = false }) {
+async function requestPayment(client, { sourceKind, sourceId, amount = null, principalPart = null, interestPart = null, part = null, actor = {}, inTransaction = false }) {
   const kind = rules.assertSourceKind(sourceKind);
   const src = sources.sourceFor(kind);
   if (!sourceId) throw new AppError("SOURCE_REQUIRED", "Say which record the payment is for", 422);
   if (src.beforeAsked) await atomically(client, () => src.beforeAsked(client, { sourceId, actor }));
   const asked = await repo.askedForSource(client, kind, sourceId);
-  const d = await src.describe(client, sourceId, { amount, principalPart, interestPart, asked });
+  const d = await src.describe(client, sourceId, { amount, principalPart, interestPart, part, asked });
 
   let lines;
   let total;
@@ -1830,9 +1833,9 @@ async function requestPayment(client, { sourceKind, sourceId, amount = null, pri
   // stand or fall together (an approved salary advance, PAY-06).
   if (!inTransaction) await client.query("BEGIN");
   try {
-    if (asked.draft_id) {
+    if (asked.draft_id && !d.per_request) {
       // A draft already raised for this source and never submitted: submit it
-      // rather than raise a second.
+      // rather than raise a second. (Not another instalment's.)
       await transition(client, { id: asked.draft_id, to: "SUBMITTED", entityId: d.entity_id, actor, inTransaction: true });
       if (!inTransaction) await client.query("COMMIT");
       return get(client, asked.draft_id);

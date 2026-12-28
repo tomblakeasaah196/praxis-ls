@@ -13,11 +13,12 @@ import { DateField } from "@/components/ui/date-field";
 import { PlusIcon, TrashIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { Field, Select } from "@/components/ui/modal";
+import { SearchSelect } from "@/components/ui/search-select";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { Tooltip } from "@/components/ui/tooltip";
 import { usePrompt } from "@/components/ui/use-prompt";
 import { money } from "@/lib/format";
-import { tr, tv } from "@/lib/i18n";
+import { localName, tr, tv } from "@/lib/i18n";
 import type * as api from "@/lib/financing-api";
 import { newFee, readPasted, type Errors, type FeeRow, type FileRow, type LineRow, type ReminderRow } from "./loan-form-model";
 import { EVERY_WORDS, feeName, reminderLine } from "./loan-words";
@@ -25,6 +26,27 @@ import { EVERY_WORDS, feeName, reminderLine } from "./loan-words";
 /** A message under a group of rows, for what no single box can say. */
 export function GroupError({ children }: { children?: string }) {
   return children ? <p role="alert" className="text-sm text-destructive">{tr(children)}</p> : null;
+}
+
+type AccountRow = { code: string; name: string; name_fr?: string | null };
+const accountName = (r: Record<string, unknown>) => {
+  const a = r as unknown as AccountRow;
+  return `${a.code} · ${localName(a.name, a.name_fr)}`;
+};
+
+/** An account of the chart that takes entries. `only` keeps to one class. */
+export function AccountSelect({ value, onSelect, only }: { value: string; onSelect: (code: string) => void; only?: string }) {
+  return (
+    <SearchSelect
+      path={`/chart-of-accounts?purpose=rule${only ? `&class=${only}` : ""}`}
+      value={value || null}
+      label={tr("Account")}
+      placeholder={tr("Search account…")}
+      getKey={(r) => String(r.code)}
+      getLabel={accountName}
+      onSelect={(r) => onSelect(String(r.code))}
+    />
+  );
 }
 
 const said = (errors: Errors, key: string) => (errors[key] ? tr(errors[key]) : undefined);

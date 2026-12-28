@@ -559,7 +559,7 @@ export type OutflowReconciliation = {
     section: "operating" | "investing" | "financing";
     outflows: number;
     statement: number;
-    explained: Array<{ reason: "AGED_ADVANCE" | "TRANSFER" | "OUTSIDE_REQUESTS"; amount: number; entries: number }>;
+    explained: Array<{ reason: "AGED_ADVANCE" | "TRANSFER" | "OUTSIDE_REQUESTS" | "LOANS"; amount: number; entries: number }>;
     unexplained: number;
   }>;
 };

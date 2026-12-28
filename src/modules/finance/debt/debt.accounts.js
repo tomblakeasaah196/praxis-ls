@@ -14,6 +14,7 @@
 
 const { loan: rules } = require("@praxis/shared");
 const { accountFor } = require("../../../shared/config/finance-accounts");
+const repo = require("./debt.repo");
 const partyAccounting = require("../../master/party-accounting.service");
 const { AppError } = require("../../../utils/errors");
 
@@ -65,4 +66,18 @@ async function partyAccount(client, { partyId, direction, facility }) {
   return code;
 }
 
-module.exports = { usable, usableRole, partyAccount };
+/** Our account the money comes into, or leaves: this company's, open, and in the books. */
+async function ourAccount(client, { id, entityId, field = "treasury_account_id" }) {
+  const a = await repo.treasuryAccount(client, id);
+  if (!a || a.is_active === false || a.entity_id !== entityId) {
+    const said = "Choose the bank, cash or mobile money account that received the money, among those of this company.";
+    throw new AppError("VALIDATION_ERROR", said, 422, { [field]: [said] });
+  }
+  if (!a.coa_code) {
+    const said = `${a.label} has no ledger account. Set one in Master Data first.`;
+    throw new AppError("NO_LEDGER_ACCOUNT", said, 422, { [field]: [said] });
+  }
+  return a;
+}
+
+module.exports = { usable, usableRole, partyAccount, ourAccount };

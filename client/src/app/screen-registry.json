@@ -1149,8 +1149,8 @@
       "route": "/treasury/financing/:loanId",
       "area": "treasury",
       "module_key": "MOD-53",
-      "purpose": "One loan or bank credit: what is still owed, its terms and its cost, the repayment table, the money that moved, the files that used it, who is reminded and when, and its history. Its approver approves or rejects it here, and the money received is recorded here.",
-      "actions": ["get_debt"],
+      "purpose": "One loan or bank credit: what is still owed, its terms and its cost, the repayment table, the money that moved, the files that used it, who is reminded and when, and its history. Its approver approves or rejects it here, and the money received is recorded here. Its repayments are asked for here, and confirmed when the bank took them itself.",
+      "actions": ["get_debt", "get_loan_repayment_proposal", "ask_loan_repayment"],
       "title_fr": "Emprunt ou prêt"
     },
     {

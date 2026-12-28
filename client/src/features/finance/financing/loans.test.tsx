@@ -8,6 +8,7 @@
 import * as React from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
 import { ShellContext } from "@/app/layout/shell-context";
@@ -36,7 +37,15 @@ const saysIt = (text: string) => screen.findAllByText((_, el) => el?.childElemen
 
 const line = (no: number, due_on: string, status: api.LineStatus) => ({
   debt_schedule_line_id: `l-${no}`, no, due_on, principal: 100000, interest: 3000, fees: 0, payment: 103000, our_principal: 100000, our_interest: 3000,
-  status, paid_on: null, cash_request_id: null, request_number: null,
+  status, paid_on: null, cash_request_id: null, request_number: null, paid: 0, left: 103000, to_pay: 103000, late: status === "LATE",
+});
+const request = (over: Record<string, unknown> = {}) => ({
+  cash_request_id: ID(6), doc_number: "DEC-2026-0004", status: "SUBMITTED", currency: "XAF", amount: 103000, disbursed_amount: 0, source_kind: "LOAN_REPAYMENT",
+  line_no: 1, fee_kind: null, fee_label: null, ...over,
+});
+const received = (over: Record<string, unknown> = {}) => ({
+  debt_repayment_id: ID(4), amount: "50000", principal_part: "0", interest_part: "0", fee_part: "0", paid_on: "2026-02-15", status: "PENDING", note: null,
+  treasury_account_label: "Main Account", counterpart_account: null, created_by: ID(7), created_by_name: "Clerk", ...over,
 });
 const loan = (over: Record<string, unknown> = {}) => ({
   debt_engagement_id: ID(9), doc_number: "EMP-2026-0001", status: "ACTIVE", direction: "BORROWED", facility: "TERM_LOAN", origin: "NEW", entity_id: ID(1),
@@ -46,11 +55,11 @@ const loan = (over: Record<string, unknown> = {}) => ({
   due_on: "2026-04-15", plan: "PRINCIPAL", payment_every: "MONTH", first_payment_on: null, grace_months: 0, down_payment: 0, residual_amount: 0, instalment_fee: 0,
   bank_debits: false, purpose: null, bank_reference: null, guarantee_kind: null, beneficiary: null, securities: null, notes: null, schedule_source: "OURS",
   received_on: "2026-01-15", closed_on: null, decision_note: null, owed: { principal: 300000, interest: 3000, total: 303000 },
-  next: { no: 1, due_on: "2026-02-15", payment: 103000, status: "DUE" }, created_by: ID(7), created_by_name: "Clerk", decided_by_name: null, decided_at: null, submitted_at: null,
+  next: { no: 1, due_on: "2026-02-15", payment: 103000, status: "DUE", late: false }, created_by: ID(7), created_by_name: "Clerk", decided_by_name: null, decided_at: null, submitted_at: null,
   drawdown_entry_id: ID(8), decimals: 0, fees: [], schedule: [line(1, "2026-02-15", "DUE"), line(2, "2026-03-15", "DUE"), line(3, "2026-04-15", "DUE")],
   figures: { received: 300000, fees_kept: 0, fees_apart: 0, interest_upfront: 0, to_repay: 309000, interest: 9000, instalment_fees: 0, cost: 9000, yearly_cost: 12.68 },
   files: [], people: [{ user_id: ID(3), name: "Finance Officer", active: true }], reminders: [{ debt_reminder_id: "r1", timing: "BEFORE", days_before: 7, remind_on: null, note: null, user_ids: null }],
-  charges: [], repayments: [], approval: null, ...over,
+  charges: [], repayments: [], approval: null, interest_on: "TABLE", rates: [], rate_now: 12, interest_missing: null, cover: null, next_reminder: null, reminders_sent: [], requests: [], fees_due: [], penalty: null, ...over,
 });
 const summary = {
   we_owe: 303000, owed_to_us: 0, guaranteed: 0, awaiting_approval: { count: 1, amount: 500000 }, next_receipt: null, active_count: 1, lent_count: 0, unconverted: [],
@@ -128,6 +137,132 @@ describe("one loan", () => {
     page({ status: "PENDING", received_on: null, drawdown_entry_id: null, next: null, approval: { approval_task_id: "t", waits_for: "CEO", may_decide: true, can_override: false } });
     expect(await screen.findByRole("button", { name: "Approve" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Reject" })).toBeEnabled();
+  });
+});
+
+describe("a loan that runs", () => {
+  const byDays = { interest_on: "BALANCE", schedule: [] };
+
+  it("warns when the account that pays holds too little", async () => {
+    const { container } = page({ cover: { short: 40000, needed: 103000, currency: "XAF", account: "Main Account" } });
+    expect((await saysIt("Main Account needs 40,000")).length).toBe(1);
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("records the interest that could not enter the books by itself", async () => {
+    page({ interest_missing: { months: 1, amount: 3000, since: "2026-02-15" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Record the Interest" }));
+    await waitFor(() => expect(calls).toEqual([[`POST /financing/${ID(9)}/interest`, undefined]]));
+  });
+
+  it("offers a new rate only on a loan that follows no table", async () => {
+    page();
+    await screen.findByRole("heading", { name: /Example Bank/ });
+    await userEvent.click(screen.getByRole("button", { name: "Loan Actions" }));
+    expect(screen.queryByRole("menuitem", { name: "Change the Rate" })).toBeNull();
+  });
+
+  it("sends the new rate and its first day", async () => {
+    page(byDays);
+    await userEvent.click(await screen.findByRole("button", { name: "Loan Actions" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Change the Rate" }));
+    const box = await screen.findByRole("dialog");
+    await userEvent.type(within(box).getByLabelText(/New Rate/), "13.5");
+    await userEvent.click(within(box).getByRole("button", { name: "Change the Rate" }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]).toEqual([`POST /financing/${ID(9)}/rate`, expect.objectContaining({ rate: 13.5, from_on: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) })]);
+  });
+
+  it("says the rate it bears today, and each change", async () => {
+    page({ ...byDays, rate_now: 13.5, rates: [{ debt_rate_change_id: "c1", from_on: "2026-03-01", rate: "13.5000", note: "Bank letter" }] });
+    expect((await saysIt("13.5% per year, simple")).length).toBeGreaterThan(0);
+    expect((await saysIt("13.5%, Bank letter")).length).toBe(1);
+  });
+
+  it("shows who was reminded, and what each file has carried", async () => {
+    const files = [{ dossier_id: ID(6), dossier_ref: "DOS-1", client_name: "Client", amount_used: 150000, cost: 1500 }];
+    const { unmount } = page({ files }, undefined, `/treasury/financing/${ID(9)}?tab=files`);
+    expect((await saysIt("1,500")).length).toBe(1);
+    unmount();
+    const sent = { next_reminder: { on: "2026-03-08", kind: "BEFORE", due_on: "2026-03-15" }, reminders_sent: [{ reminder_key: "BEFORE:2026-02-15:7", sent_to: 2, sent_at: "2026-02-08T06:15:00Z" }] };
+    page(sent, undefined, `/treasury/financing/${ID(9)}?tab=reminders`);
+    expect((await saysIt("7 days before 15 Feb 2026")).length).toBe(1);
+    expect((await saysIt("Next one on 08 Mar 2026")).length).toBe(1);
+  });
+});
+
+describe("paying it back", () => {
+  const PAYMENTS = `/treasury/financing/${ID(9)}?tab=payments`;
+  const lines = (over: Record<string, unknown> = {}) => [{ ...line(1, "2026-02-15", "LATE"), ...over }, line(2, "2026-03-15", "DUE"), line(3, "2026-04-15", "DUE")];
+  const sent = () => calls.filter(([where]) => !where.startsWith("GET"));
+  const proposal = { principal: 100000, interest: 3000, fees: 0, amount: 103000, total: 103000, closes: false, on: "2026-02-15", currency: "XAF" };
+  const pageWith = (over: Record<string, unknown>, routes: Record<string, unknown> = {}, actions = ["read", "create", "edit", "approve"]) =>
+    show(<Loan360Page />, { actions, path: PAYMENTS, pattern: "/treasury/financing/:loanId", routes: { [`/financing/${ID(9)}`]: loan(over), [`/financing/${ID(9)}/proposal`]: proposal, ...routes } });
+
+  it("asks for a late payment, with its interest and principal shown first", async () => {
+    pageWith({ schedule: lines() });
+    // The late one and the next one can be asked for, not the one after.
+    const ask = await screen.findAllByRole("button", { name: "Ask for Payment" });
+    expect(ask).toHaveLength(2);
+    await userEvent.click(ask[0]);
+    const box = await screen.findByRole("dialog");
+    expect((await within(box).findByText("To Pay")).parentElement?.textContent).toContain("103,000");
+    expect(await axe(box)).toHaveNoViolations();
+    await userEvent.click(within(box).getByRole("button", { name: "Ask for the Payment" }));
+    await waitFor(() => expect(sent()).toEqual([[`POST /financing/${ID(9)}/ask`, { line_id: "l-1" }]]));
+  });
+
+  it("shows the request that waits, and lets nobody say the bank took it before it is approved", async () => {
+    pageWith({ schedule: lines({ status: "ASKED", cash_request_id: ID(6), request_number: "DEC-2026-0004" }), requests: [request()], bank_debits: true });
+    expect((await saysIt("DEC-2026-0004")).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: "The Bank Took It" })).toBeNull();
+  });
+
+  it("gives the borrower's money an answer from somebody else than who recorded it", async () => {
+    pageWith({ direction: "LENT", party_kind: "RELATED", facility: "PRIVATE_LOAN", interest_on: "BALANCE", repayments: [received()] });
+    await userEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    await waitFor(() => expect(sent()).toEqual([[`POST /financing/${ID(9)}/repayments/${ID(4)}/approve`, undefined]]));
+  });
+
+  it("gives no answer to a reader who may not approve", async () => {
+    pageWith({ direction: "LENT", party_kind: "RELATED", facility: "PRIVATE_LOAN", interest_on: "BALANCE", repayments: [received()] }, {}, ["read"]);
+    expect((await saysIt("Waiting for approval.")).length).toBe(1);
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+  });
+
+  it("asks for a fee paid on its own", async () => {
+    pageWith({ fees_due: [{ debt_fee_id: ID(4), kind: "INSURANCE", label: null, due_on: "2026-02-20", amount: 180000, status: "DUE", debt_charge_id: null, cash_request_id: null, request_number: null, request_status: null }], schedule: [] });
+    await userEvent.click(await screen.findByRole("button", { name: "Ask for Payment" }));
+    const box = await screen.findByRole("dialog");
+    await userEvent.click(within(box).getByRole("button", { name: "Ask for the Payment" }));
+    await waitFor(() => expect(sent()).toEqual([[`POST /financing/${ID(9)}/ask-fee`, { debt_fee_id: ID(4), due_on: "2026-02-20", amount: 180000 }]]));
+  });
+
+  it("asks for the bank's new table once more than was due was paid", async () => {
+    pageWith({ schedule: lines({ our_principal: null, our_interest: null }) });
+    expect((await saysIt("The payments to come were worked out again.")).length).toBe(1);
+  });
+
+  it("settles a debt without money only with an account and a reason", async () => {
+    page({ interest_on: "BALANCE", schedule: [] });
+    await userEvent.click(await screen.findByRole("button", { name: "Loan Actions" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Settle Without Money" }));
+    const box = await screen.findByRole("dialog");
+    await userEvent.click(within(box).getByRole("button", { name: "Send for Approval" }));
+    expect(await within(box).findByText("Choose the account.")).toBeInTheDocument();
+    expect(within(box).getByText("Say why.")).toBeInTheDocument();
+    expect(sent()).toEqual([]);
+  });
+
+  it("records a penalty at the rate agreed", async () => {
+    page({ penalty: { amount: 1700, days: 12, lines: 1 } });
+    await userEvent.click(await screen.findByRole("button", { name: "Loan Actions" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Add a Penalty" }));
+    const box = await screen.findByRole("dialog");
+    expect(within(box).getByText("By the rate agreed, 12 days late.")).toBeInTheDocument();
+    await userEvent.click(within(box).getByRole("button", { name: "Add the Penalty" }));
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    expect(sent()[0]).toEqual([`POST /financing/${ID(9)}/penalty`, expect.objectContaining({ kind: "PENALTY", amount: 1700 })]);
   });
 });
 

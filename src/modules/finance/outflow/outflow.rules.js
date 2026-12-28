@@ -51,6 +51,9 @@ const RENT_UTILITY_CATEGORIES = ["RENT", "UTILITIES"];
  */
 const RENT_UTILITY_ACCOUNTS = ["6221", "6282", "6052"];
 
+/** What a loan's repayment request calls its lines (debt.request.js): the interest is owed on the lender's account too, so its account cannot tell. */
+const LOAN_COST_LINES = ["Interest", "Fees"];
+
 const starts = (acct, prefixes) => prefixes.some((p) => acct.startsWith(p));
 
 /** An administrative line's sub-family, from its account or the old category. */
@@ -90,7 +93,7 @@ function deriveFamily(r = {}) {
 
   if (r.kind === "WRITE_OFF") return { family: "ADMINISTRATIVE", sub_family: "WRITTEN_OFF", basis: "Cash advance written off" };
   if (kind === "LOAN_REPAYMENT" || acct.startsWith("1")) {
-    return { family: "FINANCING", sub_family: acct.startsWith("67") ? "INTEREST" : "PRINCIPAL", basis: kind === "LOAN_REPAYMENT" ? "Loan instalment" : "Settles a class 1 account" };
+    return { family: "FINANCING", sub_family: starts(acct, ["67", "631"]) || (kind === "LOAN_REPAYMENT" && LOAN_COST_LINES.includes(r.description)) ? "INTEREST" : "PRINCIPAL", basis: kind === "LOAN_REPAYMENT" ? "Loan instalment" : "Settles a class 1 account" };
   }
   // Money we lend, whoever borrows it: an investment, as SYSCOHADA's cash flow has it.
   if (kind === "LOAN_ADVANCE") return { family: "INVESTING", sub_family: "OTHER", basis: "Loan granted" };
@@ -324,6 +327,24 @@ function reconcile(rows = [], statement = {}, unmatched = []) {
   });
 }
 
+/**
+ * Loan payments the statement places elsewhere. A director's loan sits in class
+ * 4, a group company's too, and a bank's short credit in class 5 where paying it
+ * back moves nothing the statement calls cash. `placed` is what the statement
+ * made of each of those entries: { entry_id, section, amount }. Returned as
+ * explanations, one per section, none where both agree. Pure.
+ */
+function loansPlacedElsewhere(rows = [], placed = []) {
+  const by = { operating: 0, investing: 0, financing: 0 };
+  const entries = new Set(placed.map((p) => p.entry_id));
+  for (const p of placed) by[p.section] = round2(by[p.section] + Number(p.amount || 0));
+  for (const r of rows) {
+    const s = STATEMENT_SECTION[r.derived_family || r.family];
+    if (s && entries.has(r.entry_id)) by[s] = round2(by[s] - r.amount);
+  }
+  return Object.entries(by).filter(([, amount]) => amount !== 0).map(([section, amount]) => ({ section, reason: "LOANS", amount, entries: entries.size }));
+}
+
 /** A row in words for its family and sub-family, in the reader's language. */
 function words(row, lang = "en") {
   const f = FAMILY_LABEL[row.family];
@@ -333,6 +354,6 @@ function words(row, lang = "en") {
 
 module.exports = {
   ORIGINS, lineKey, isLineKey, deriveFamily, isRecoverable, passedThroughVat,
-  rowsFromPayments, rowsFromLegs, classify, summarise, reconcile, words,
+  rowsFromPayments, rowsFromLegs, classify, summarise, reconcile, loansPlacedElsewhere, words,
   STATEMENT_SECTION, administrativeSub, investingSub,
 };

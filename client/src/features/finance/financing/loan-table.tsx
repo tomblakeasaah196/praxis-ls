@@ -1,4 +1,5 @@
 /** A repayment table to read: each payment, what it is made of, and where it stands. */
+import type * as React from "react";
 import { AccessLink } from "@/components/ui/access-link";
 import { Pill } from "@/components/ui/pill";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
@@ -10,7 +11,7 @@ import { LINE_TONES, LINE_WORDS } from "./loan-words";
 type Line = {
   no: number; due_on: string; principal: number; interest: number; fees: number;
   status?: api.LineStatus; paid_on?: string | null; our_principal?: number | null; our_interest?: number | null;
-  cash_request_id?: string | null; request_number?: string | null;
+  cash_request_id?: string | null; request_number?: string | null; paid?: number; to_pay?: number; late?: boolean;
 };
 const cents = (n: number) => Math.round(n * 100) / 100;
 
@@ -20,15 +21,18 @@ function gapOf(l: Line) {
   return cents(l.principal + l.interest - l.our_principal - l.our_interest);
 }
 
-export function ScheduleTable({
+export function ScheduleTable<L extends Line>({
   lines,
   currency,
   compare = false,
+  action,
 }: {
-  lines: Line[];
+  lines: L[];
   currency: string;
   /** Show how the bank's lines differ from ours. */
   compare?: boolean;
+  /** What a reader can do with a line, at its end. */
+  action?: (line: L) => React.ReactNode;
 }) {
   const standing = lines.some((l) => l.status);
   const fees = lines.some((l) => l.fees > 0);
@@ -47,6 +51,7 @@ export function ScheduleTable({
             {fees && <TH className="text-right">{tr("Fees")}</TH>}
             {gaps && <TH className="text-right">{tr("Gap With Ours")}</TH>}
             {standing && <TH>{tr("Status")}</TH>}
+            {action && <TH />}
           </TR>
         </THead>
         <TBody>
@@ -63,15 +68,17 @@ export function ScheduleTable({
                 {gaps && <TD className="num text-right text-muted-foreground">{gap === 0 ? tr("None") : `${gap > 0 ? "+" : ""}${money(gap, currency)}`}</TD>}
                 {standing && (
                   <TD className="whitespace-nowrap">
-                    {l.status && <Pill tone={LINE_TONES[l.status]}>{tr(LINE_WORDS[l.status])}</Pill>}
+                    {l.status && <Pill tone={l.late ? "bad" : LINE_TONES[l.status]}>{tr(LINE_WORDS[l.status])}</Pill>}
+                    {l.status !== "PAID" && l.paid && l.to_pay ? <span className="micro ml-2">{tv("{{amount}} left", { amount: money(l.to_pay, currency) })}</span> : null}
                     {l.status === "PAID" && l.paid_on ? <span className="micro ml-2">{dateFmt(l.paid_on)}</span> : null}
                     {l.status === "ASKED" && l.cash_request_id ? (
-                      <AccessLink to={`/payments/requests/${l.cash_request_id}`} className="micro ml-2 text-primary-ink hover:underline">
+                      <AccessLink to={`/payments/requests/${l.cash_request_id}`} whenDenied="text" className="micro ml-2 text-primary-ink hover:underline">
                         {l.request_number || tv("Payment {{n}}", { n: l.no })}
                       </AccessLink>
                     ) : null}
                   </TD>
                 )}
+                {action && <TD className="whitespace-nowrap py-1 text-right">{action(l)}</TD>}
               </TR>
             );
           })}
@@ -84,6 +91,7 @@ export function ScheduleTable({
             {fees && <TD className="num text-right font-medium">{money(sum("fees"), currency)}</TD>}
             {gaps && <TD />}
             {standing && <TD />}
+            {action && <TD />}
           </TR>
         </TBody>
       </Table>

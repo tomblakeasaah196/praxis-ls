@@ -4,9 +4,10 @@
  *   view     read the list, a loan, who lends and who borrows
  *   create   record a loan, which sends it for approval
  *   edit     correct one nobody approved, cancel it; its details, files,
- *            reminders and the bank's table once it runs
+ *            reminders and the bank's table once it runs; ask for a payment,
+ *            record money a borrower paid back
  *   approve  approve or refuse (never one you recorded), say the money came in
- *            or take that back, close a credit line
+ *            or take that back, a penalty, close a credit line
  *
  * Money never leaves from here (15530, TRX-34): a repayment, a loan we grant
  * and a fee paid apart are payment requests, approved in Payments.
@@ -15,7 +16,7 @@
 "use strict";
 const express = require("express");
 const { authMiddleware } = require("../../../middleware/auth");
-const { requirePermission } = require("../../../middleware/rbac");
+const { requirePermission, requireCapability } = require("../../../middleware/rbac");
 const controller = require("./debt.controller");
 const validator = require("./debt.validator");
 
@@ -41,6 +42,18 @@ router.post("/:id/approve", requirePermission(MODULE, "approve"), controller.app
 router.post("/:id/reject", requirePermission(MODULE, "approve"), validator.reason, controller.reject);
 router.post("/:id/receive", requirePermission(MODULE, "approve"), validator.receive, controller.receive);
 router.post("/:id/undo-receive", requirePermission(MODULE, "approve"), validator.reason, controller.undoReceive);
+router.post("/:id/interest", requirePermission(MODULE, "edit"), controller.interest);
+router.post("/:id/rate", requirePermission(MODULE, "approve"), validator.rate, controller.rate);
+router.get("/:id/proposal", requirePermission(MODULE, "view"), validator.proposal, controller.proposal);
+router.post("/:id/ask", requirePermission(MODULE, "edit"), validator.repay, controller.ask);
+router.post("/:id/ask-fee", requirePermission(MODULE, "edit"), validator.askFee, controller.askFee);
+// Paying is the Payments module's act, wherever it is said from: its grant and its capability (cash_request.routes).
+router.post("/:id/requests/:requestId/bank-took", requirePermission("MOD-49", "disburse"), requireCapability("APPROVER"), validator.bankTook, controller.bankTook);
+router.post("/:id/repayments", requirePermission(MODULE, "edit"), validator.repaymentReceived, controller.repaid);
+router.post("/:id/repayments/:repaymentId/approve", requirePermission(MODULE, "approve"), controller.approveRepaid);
+router.post("/:id/repayments/:repaymentId/reject", requirePermission(MODULE, "approve"), validator.reason, controller.rejectRepaid);
+router.post("/:id/repayments/:repaymentId/withdraw", requirePermission(MODULE, "edit"), controller.withdrawRepaid);
+router.post("/:id/penalty", requirePermission(MODULE, "approve"), validator.charge, controller.penalty);
 router.post("/:id/close", requirePermission(MODULE, "approve"), validator.close, controller.close);
 
 module.exports = { basePath: "/financing", feature: "finance.debt", router };
