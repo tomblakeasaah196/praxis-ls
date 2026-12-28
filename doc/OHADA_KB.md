@@ -537,6 +537,8 @@ Dr  4111 Clients – <client> .......................... service_TTC + disbursem
 
 A credit note against it never takes the total credited above the invoice's own total, earlier credit notes included.
 
+It asks to be paid into an open account of the company that bills, in its own currency first, never a closed one: the account the client portal names (`accountToPay`, `entity-letterhead.service.js`). It keeps that account from the day it is issued.
+
 An invoice carries both parties' tax number (CGI 2022, art. 150). For a client in the country with none on record, the Submit window says so and offers to add it there; it never refuses.
 
 **The VAT is the one the client accepted** (owner, 23/12/2026). The entry reads each line's own VAT, brought from the quotation, and Finance may correct it before posting. Our own services start at the standard rate. One with no VAT, or at 0%, says why in writing, for its approver; nothing is asked where the dictionary itself sells the charge at 0%, nor of a company that charges no VAT (`src/shared/finance/line-vat.js`).

@@ -148,15 +148,16 @@ function advanceOf(d, ccy, cfg) {
 }
 
 /**
- * Where to pay: the company's main account as Treasury Accounts keep it, the
- * one its letterhead shows. Null when none is chosen, when the account has no
- * number to pay into yet, or when either the letterhead or this document's
- * settings switch the bank details off.
+ * Where to pay: the account the client portal names too, open and in the
+ * paper's own currency first (entity-letterhead.accountToPay), or the one an
+ * issued paper kept (`pay_to`). Null when the company has none to pay into, or
+ * when either the letterhead or this document's settings switch the bank
+ * details off.
  */
 function bankDetails(data, cfg, entity) {
   if ((cfg.show && cfg.show.bank === false) || (entity.letterhead_row || {}).show_bank_block === false) return null;
   const accounts = (entity.letterhead_sources || {}).treasuryAccounts || [];
-  const [a] = letterhead.paymentBlock(entity, accounts).accounts || [];
+  const a = letterhead.accountOnPaper(entity, accounts, { currency: currencyOf(data, cfg), payTo: data.pay_to });
   if (!a || !(has(a.account_number) || has(a.iban))) return null;
   return s.facts([
     [L("Banque", "Bank"), a.bank_name, { sub: a.branch }],

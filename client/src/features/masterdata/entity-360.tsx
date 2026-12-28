@@ -4886,7 +4886,7 @@ function LetterheadTab({
 
         <Section
           title={tr("Payment Block")}
-          description={tr("The primary account: the ONE account this entity's documents print. Accounts themselves live in Treasury.")}
+          description={tr("Invoices print an open account in their own currency. The one chosen here comes first in its currency, and is used when there is none in the invoice's currency. Accounts themselves live in Treasury.")}
         >
           {p.payment_block.source === "bank_block_legacy" && (
             <Callout tone="warn" title={tr("Still using the old bank block")}>
@@ -4896,8 +4896,8 @@ function LetterheadTab({
           {p.payment_block.source === "no_primary" && (
             <Callout tone="warn" title={tr("No primary account selected")}>
               {remittance
-                ? tr("No payment block prints until Treasury has one primary account for this entity: the selected remittance account is inactive or ambiguous.")
-                : tr("No payment block prints until Treasury has one primary account for this entity.")}
+                ? tr("The account chosen here is closed, or Treasury has several primary accounts for this entity. Invoices print another open account in their own currency, when there is one.")
+                : tr("Treasury has no single primary account for this entity. Invoices print an open account in their own currency, when there is one.")}
               {canTreasury && (
                 <>
                   {" "}

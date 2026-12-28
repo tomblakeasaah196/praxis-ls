@@ -18,6 +18,7 @@ const {
 } = require("./final_invoice.rules");
 const { getRule } = require("../../../shared/config/settings");
 const journalEntry = require("../journal_entry/journal_entry.service");
+const accountToPay = require("../../master/account-to-pay");
 const partyAccounting = require("../../master/party-accounting.service");
 const determination = require("../../../services/accounting/determination");
 const { applyAdvances } = require("../../../services/accounting/invoicing.rules");
@@ -616,12 +617,13 @@ async function postCore(client, { invoice, econLines, entryDate, sourceDocRef, a
     }
   }
 
-  // Its date, when it is due and the advance deducted are written with its
-  // number, in the update that locks it, before anything prints or signs it
-  // (15770, E2E-78).
+  // Its date, when it is due, the advance deducted and the account it asks to be
+  // paid into are written with its number, in the update that locks it, before
+  // anything prints or signs it (15770, E2E-78, 15972).
   const updated = await repo.updateInvoice(client, invoice.invoice_id, {
     status: "POSTED_LOCKED", doc_number: number, entry_id: saleEntry.entry.entry_id,
     issued_on: entryDate, payment_due_on: await dueOn(client, invoice, entryDate), advance_applied: advanceApplied.applied_total,
+    pay_to_account: await accountToPay.keptOnPaper(client, { entityId: invoice.entity_id, currency: invoice.currency }),
     service_ht: determined.totals.subtotal_ht, disbursement_total: determined.totals.disbursement_total,
     vat_total: determined.totals.tax_total, total_ttc: determined.totals.total,
   });
