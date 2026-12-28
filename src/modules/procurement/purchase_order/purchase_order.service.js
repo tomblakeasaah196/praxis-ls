@@ -1,14 +1,16 @@
 /**
  * Purchase order (MOD-60, KB §8.5) — created from an approved PR or standalone.
  * Lifecycle: createDraft → updateDraft → issue (number+lock+capture) → approve →
- * receive (a GRN records receipt) → close. Numbered + captured on issue.
+ * receive (a GRN records receipt) → close. Numbered + captured on issue. It is
+ * paid by a payment request, never from here (BIL-08, `recordPayment`).
  * All SQL is in the repo.
  */
 "use strict";
 
 const repo = require("./purchase_order.repo");
+const orderMoney = require("../order-money");
 const events = require("./purchase_order.events");
-const { assertTransition, computeTotals, netPayable, dueOn, UNLOCK_FLOW, poPayState } = require("./purchase_order.rules");
+const { assertTransition, computeTotals, netPayable, dueOn, UNLOCK_FLOW, PAYABLE, poPayState } = require("./purchase_order.rules");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const numbering = require("../../../services/documents/numbering.service");
 const documents = require("../../../services/documents/document.service");
@@ -17,7 +19,6 @@ const decisions = require("../../../services/workflow/decisions");
 const onApproved = require("../../../services/workflow/on-approved");
 const { assertNoPendingChain } = require("../../../services/workflow/pending-guard");
 const compliance = require("../../master/compliance/compliance.service");
-const { rounding: { round } } = require("@praxis/shared");
 const { decimalsOf, decimalsSettling } = require("../../../shared/finance/currency-decimals");
 const fx = require("../../../shared/finance/foreign-currency");
 const { AppError } = require("../../../utils/errors");
@@ -166,7 +167,10 @@ async function transition(client, { poId, to, entityId = null, date = null, acto
     // told the requester): nothing about it waits any more.
     if (to === "APPROVED_LOCKED") await decisions.settle(client, ref(poId), { approved: true, actor, notifyRequester: !viaChain });
     // Cancelled while waiting: its approval is withdrawn, not left on the list.
-    if (to === "CANCELLED") await decisions.cancel(client, ref(poId), "Closed because the purchase order was cancelled.");
+    if (to === "CANCELLED") {
+      await decisions.cancel(client, ref(poId), "Closed because the purchase order was cancelled.");
+      await withdrawRequests(client, poId, "Closed because the purchase order was cancelled.", actor);
+    }
     await emitEvent(client, { eventTypeKey: events.transition(to), moduleKey: events.MODULE, entityRef: ref(poId), actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.transition(to), moduleKey: events.MODULE, entityRef: ref(poId), after: updated });
     await client.query("COMMIT");
@@ -194,57 +198,42 @@ async function transition(client, { poId, to, entityId = null, date = null, acto
 // condition stays visible.
 
 /**
- * Pay a PO directly — the legacy po_mark_paid story (10721), for cash/direct
- * purchases that never raise a supplier invoice.
+ * Money paid on an order by an approved payment request (BIL-08), called by that
+ * request inside its transaction (cash_request.sources `onPaid`), and by nothing
+ * else: no screen, no route and no assistant marks an order paid.
  *
- * DELIBERATELY NO GL POST. Money paid straight on a PO is tracked here
- * (purchase_order_payment + amount_paid, derived from the children); when the
- * purchase goes through the supplier-invoice path instead, THAT is where the
- * accounting happens (Dr 6xx + 4452 / Cr 4011, then /pay Dr 4011 / Cr
- * treasury). Posting twice would book the same outflow twice. For the same
- * reason the supplier payables/overdue cache reflects supplier invoices only —
- * a direct PO payment is expense tracking, not an accounts-payable balance.
+ * The request booked the money as an advance to the supplier (4091). Here the
+ * order keeps the fact, with that entry, and its status is worked out from what
+ * was paid. The bills already posted on it take what they can straight away.
  *
- * `amount` is optional and defaults to the whole outstanding balance, so the
- * ordinary full payment is a one-argument call. The status is DERIVED by
- * poPayState from the recomputed Σ of the payment rows — never set by hand.
+ * A payment recorded before this has no entry. It still counts on the order.
  */
-async function pay(client, { poId, amount = null, paidOn = null, treasuryAccountId = null, note = null, actor = {} }) {
-  const po = await repo.getPO(client, poId);
+async function recordPayment(client, { poId, amount, paidOn, entryId, treasuryAccountId = null, note = null, actor = {}, ip = null }) {
+  const po = await repo.lockPO(client, poId);
   if (!po) throw new AppError("NOT_FOUND", "Purchase order not found", 404);
-  if (!["APPROVED_LOCKED", "PARTIAL", "RECEIVED"].includes(po.status)) {
-    throw new AppError("BAD_STATE", `A ${po.status} purchase order cannot be paid`, 422);
+  if (![...PAYABLE, "CLOSED"].includes(po.status)) {
+    throw new AppError("ORDER_REOPENING", "Somebody asked to reopen this purchase order. Unlock it or refuse, before paying it.", 422);
   }
-  const requested = Number(po.net_payable ?? po.total_ttc ?? 0);
-  if (!(requested > 0)) throw new AppError("BAD_AMOUNT", "This purchase order has no payable amount", 422);
-  const paidSoFar = await repo.paymentsTotal(client, poId);
-  const outstanding = Math.round((requested - paidSoFar) * 100) / 100;
-  if (!(outstanding > 0)) throw new AppError("FULLY_PAID", "This purchase order is already paid in full", 422);
-  const payAmt = amount === null || amount === undefined ? outstanding : round(amount, await decimalsSettling(client, po.currency, outstanding));
-  if (!(payAmt > 0)) throw new AppError("BAD_AMOUNT", "payment amount must be > 0", 422);
-  const next = poPayState(po.status, requested, paidSoFar + payAmt);
-  if (next !== po.status) assertTransition(po.status, next);
-
-  await client.query("BEGIN");
-  try {
-    await repo.insertPayment(client, {
-      po_id: poId,
-      amount: payAmt,
-      paid_on: paidOn || new Date().toISOString().slice(0, 10),
-      treasury_account_id: treasuryAccountId,
-      note,
-      created_by: await resolveActorId(client, actor.user_id),
-    });
-    const paidNow = await repo.paymentsTotal(client, poId);
-    const fields = { amount_paid: paidNow };
-    if (next !== po.status) { fields.status = next; fields.paid_on = paidOn || new Date().toISOString().slice(0, 10); fields.paid_by = await resolveActorId(client, actor.user_id); }
-    const updated = await repo.update(client, poId, fields);
-    await emitEvent(client, { eventTypeKey: events.PAID, moduleKey: events.MODULE, entityRef: ref(poId), actorUserId: actor.user_id || null, payload: { amount: payAmt, amount_paid: paidNow, status: next } });
-    await audit(client, { actorUserId: actor.user_id || null, action: events.PAID, moduleKey: events.MODULE, entityRef: ref(poId), after: { amount: payAmt, amount_paid: paidNow, status: next } });
-    await client.query("COMMIT");
-    return { purchase_order: updated, amount_paid: paidNow, status: next, outstanding: Math.round((requested - paidNow) * 100) / 100 };
-  } catch (err) { await client.query("ROLLBACK"); throw err; }
+  const by = await resolveActorId(client, actor.user_id);
+  await repo.insertPayment(client, { po_id: poId, amount, paid_on: paidOn, treasury_account_id: treasuryAccountId, entry_id: entryId, note, created_by: by });
+  const money = (await orderMoney.moneyOf(client, [poId])).get(poId);
+  // What its bills paid counts for how far it is; what is paid on it never goes past its own total.
+  const reached = money.paid_here > money.total ? money.paid_here : Math.min(money.total, money.paid);
+  const status = po.status === "CLOSED" ? "CLOSED" : poPayState(po.status, money.total, reached);
+  if (status !== po.status) assertTransition(po.status, status);
+  const updated = await repo.update(client, poId, {
+    amount_paid: money.paid_here,
+    ...(status === po.status ? {} : { status, paid_on: paidOn, paid_by: by }),
+  });
+  await emitEvent(client, { eventTypeKey: events.PAID, moduleKey: events.MODULE, entityRef: ref(poId), actorUserId: actor.user_id || null, payload: { amount, amount_paid: money.paid_here, status } });
+  await audit(client, { actorUserId: actor.user_id || null, action: events.PAID, moduleKey: events.MODULE, entityRef: ref(poId), after: { amount, amount_paid: money.paid_here, status, entry_id: entryId } });
+  await require("../supplier_invoice/supplier_invoice.service").takeOrderPayments(client, { poId, actor, ip });
+  return updated;
 }
+
+/** What it was asked to pay goes with it: a request that paid nothing is refused, with the reason. */
+const withdrawRequests = (client, poId, reason, actor) => require("../../costing/cash_request/cash_request.service")
+  .withdrawForSource(client, { sourceKind: "PURCHASE_ORDER", sourceId: poId, reason, actor });
 
 /**
  * REQUEST_UNLOCK / UNLOCK / DENY_UNLOCK — the way out of APPROVED_LOCKED,
@@ -310,6 +299,8 @@ async function unlockTransition(client, { poId, action, reason = null, actor = {
     }
     // Editable again, so what was signed is the version before (SIG-01).
     if (action === "UNLOCK") {
+      // Its amounts can change now, so what was asked at the old ones is asked again.
+      await withdrawRequests(client, poId, "Closed because the purchase order was reopened to be changed.", actor);
       await require("../../vault/document_signature/signed_paper.service").end(client, {
         entityRef: ref(poId), reason: po.unlock_reason || "Unlocked to be changed.", actor,
       });
@@ -322,15 +313,17 @@ async function unlockTransition(client, { poId, action, reason = null, actor = {
 }
 
 async function get(client, id) {
-  const po = await repo.getPO(client, id);
-  if (!po) return null;
+  const found = await repo.getPO(client, id);
+  if (!found) return null;
+  const [po] = await orderMoney.withMoney(client, [found]);
   po.items = await repo.listItems(client, id);
   po.payments = await repo.listPayments(client, id);
   return po;
 }
-const list = (client, q) => repo.listPO(client, q);
+/** Each with what it was asked, paid, and still is to be (`money`). */
+const list = async (client, q) => orderMoney.withMoney(client, await repo.listPO(client, q));
 
 // A cleared approval chain approves+locks the issued PO (BUILD_CONVENTIONS §2/§5).
 onApproved.register("purchase_order", (client, { id, actor }) => transition(client, { poId: id, to: "APPROVED_LOCKED", actor: actor || {}, viaChain: true }));
 
-module.exports = { createDraft, updateDraft, transition, pay, unlockTransition, get, list, assertSupplierUsable };
+module.exports = { createDraft, updateDraft, transition, recordPayment, unlockTransition, get, list, assertSupplierUsable };

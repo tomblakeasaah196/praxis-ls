@@ -56,8 +56,22 @@ const FALLBACK = {
   // one party has its account, and every entry names that party's own
   // (master/party-accounting.service, E2E-77). The three roles are still in the
   // settings row seed 9095 writes; nothing reads them.
+  // Loans (BIL-11). The headings: each lender and borrower has its own account
+  // under one (finance/debt/debt.accounts). Which kind of credit takes which is
+  // @praxis/shared rules/loan.
   loan: "162", // Emprunts auprès des établissements de crédit
+  loan_short: "561", // Crédits de trésorerie: a bank credit of a few months
+  loan_discount: "565", // Escompte: a client's bill the bank paid early
+  lease: "173", // Crédit-bail mobilier
+  loan_director: "4621", // Associés, comptes courants
+  loan_group: "466", // Groupe, comptes courants: borrowed or lent
+  loan_other: "168", // Autres emprunts: a savings group, a person
+  loan_given: "271", // Prêts et créances: what is owed to us
+  // What a loan costs, and what one we granted brings in.
   loan_interest: "671", // Intérêts des emprunts (made postable by seed 9095)
+  lease_interest: "672", // Intérêts dans loyers de location-acquisition
+  discount_interest: "675", // Escomptes des effets de commerce
+  loan_income: "771", // Intérêts de prêts et créances diverses
   fx_loss: "676", // Pertes de change
   // Treasury (15550, Transact restructure §7.2 and §7.3).
   fx_gain: "776", // Gains de change

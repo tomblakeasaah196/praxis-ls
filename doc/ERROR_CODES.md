@@ -33,11 +33,14 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ABOVE_OWN_ACCESS` | — | — |
 | `ACCEPTANCE_PROOF_MISSING` | 422 | — |
 | `ACCEPT_FIELDS_REQUIRED` | 422 | — |
+| `ACCOUNT_CLOSED` | 422 | — |
 | `ACCOUNT_CURRENCY` | — | — |
 | `ACCOUNT_CURRENCY_LOCKED` | — | — |
 | `ACCOUNT_INACTIVE` | 422 | — |
+| `ACCOUNT_IS_A_HEADING` | — | — |
 | `ACCOUNT_MANAGER_INACTIVE` | 422 | — |
 | `ACCOUNT_MISMATCH` | 422 | — |
+| `ACCOUNT_MISSING` | 422 | — |
 | `ACCOUNT_NOT_CASH_CAPABLE` | 422 | — |
 | `ACCOUNT_NOT_POSTABLE` | 422 | — |
 | `ACCOUNT_OF_ONE_PARTY` | — | — |
@@ -394,7 +397,6 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `FORBIDDEN` | 403 | `PERMISSION_DENIED` |
 | `FORM_CHANGED` | 409 | — |
 | `FULLY_DISBURSED` | 422 | — |
-| `FULLY_PAID` | 422 | — |
 | `FX_RATE_MISSING` | 422 | — |
 | `GENERATION_UNAVAILABLE` | 502 | — |
 | `GENERATION_WINDOW_TOO_LARGE` | 500 | — |
@@ -760,6 +762,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `OPS_CONTEXT_REQUIRED` | 422 | — |
 | `OPS_MARKER_EXHAUSTED` | 500 | — |
 | `OPS_MARKER_TARGET_GONE` | 422 | — |
+| `ORDER_BILLED` | 409 | — |
 | `ORDER_LOCKED` | 422 | — |
 | `ORDER_NOT_APPROVED` | — | — |
 | `ORDER_NOT_FOUND` | 422 | — |
@@ -767,6 +770,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ORDER_OTHER_COMPANY` | — | — |
 | `ORDER_OTHER_CURRENCY` | 422 | — |
 | `ORDER_OTHER_SUPPLIER` | 422 | — |
+| `ORDER_REOPENING` | — | — |
 | `ORIGINAL_GONE` | 410 | — |
 | `ORIGIN_MISMATCH` | 400 | — |
 | `OTHER_COMPANY` | 409 | — |
@@ -814,6 +818,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PARENT_POSTABLE` | 422 | — |
 | `PARTICIPANT_FORBIDDEN` | 403 | — |
 | `PARTY_GONE` | — | — |
+| `PARTY_NOT_FOUND` | 404 | — |
 | `PART_AUDIO_DELETED` | 409 | — |
 | `PART_COUNT_TOO_LOW` | 409 | — |
 | `PART_NOT_DECLARED` | 409 | — |

@@ -3,9 +3,9 @@
  *
  * Split out of `features/procurement/pages.tsx` in Phase 4 (audit F7).
  * 10720/10721: the form carries the legacy Finance & Treasury header (currency,
- * delivery, payment terms, bank/MoMo, WHT, advance), drafts are editable, POs
- * can be paid directly (legacy po_mark_paid) and unlocked back to DRAFT
- * (mirroring the costing unlock loop).
+ * delivery, payment terms, bank/MoMo, WHT, advance), drafts are editable, and
+ * POs unlock back to DRAFT (mirroring the costing unlock loop). One is paid by a
+ * payment request (BIL-08): each row says what was requested, paid and is left.
  */
 
 import * as React from "react";
@@ -30,10 +30,15 @@ import { RowActions } from "@/components/ui/row-actions";
 import { money, num, dateFmt, todayISO } from "@/lib/format";
 import type { Entity, Supplier } from "@/lib/masterdata-api";
 import * as api from "@/lib/procurement-api";
+import { requestPayment } from "@/lib/costing-api";
+import { useToast } from "@/components/ui/toast";
 import { map, shell, tone } from "./shared";
 import { purchaseOrderPatch } from "./purchase-order-model";
 import { useCan } from "@/lib/route-access";
 import { transitionActions } from "@praxis/shared";
+
+/** The orders money can be asked for, as the server has them (purchase_order.rules PAYABLE). */
+const PAYABLE = ["APPROVED_LOCKED", "PARTIAL", "RECEIVED"];
 
 const EMPTY_FORM = {
   supplier_id: "",
@@ -365,39 +370,45 @@ function PoForm({
   );
 }
 
-/** Pay a PO directly (legacy po_mark_paid) — no GL post; that's the supplier
- *  invoice's job when one exists. */
-function PayForm({
+const Figure = ({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) => (
+  <div className="flex items-baseline justify-between gap-3">
+    <dt className="micro">{label}</dt>
+    <dd className={strong ? "num font-semibold" : "num"}>{value}</dd>
+  </div>
+);
+
+/**
+ * Ask for an order's payment before its bill (BIL-08). It arrives filled with
+ * what is left to ask, and pays nothing: Finance approve the request and pay it,
+ * as they do a supplier's bill, and only then is the order paid.
+ */
+function RequestPaymentForm({
   po,
+  supplier,
   onClose,
   onSaved,
 }: {
   po: api.PurchaseOrder;
+  supplier: string;
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const requested = Number(po.net_payable ?? po.total_ttc ?? 0);
-  const paid = Number(po.amount_paid || 0);
-  const outstanding = Math.round((requested - paid) * 100) / 100;
-  const [f, setF] = React.useState({
-    amount: outstanding > 0 ? String(outstanding) : "",
-    paid_on: todayISO(),
-    note: "",
-  });
-  const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
+  const toast = useToast();
+  const ccy = po.currency || "XAF";
+  const { requested = 0, paid = 0, left = 0, to_request: most = 0 } = po.money ?? {};
+  const [amount, setAmount] = React.useState(String(most));
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const asked = Number(amount);
+  const over = asked > most;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      await api.payPurchaseOrder(po.po_id, {
-        amount: f.amount.trim() === "" ? undefined : Number(f.amount),
-        paid_on: f.paid_on || undefined,
-        note: f.note || undefined,
-      });
+      const cr = await requestPayment({ source_kind: "PURCHASE_ORDER", source_id: po.po_id, amount: asked });
+      toast.success(tv("Payment request {{ref}} sent to Finance", { ref: cr.doc_number || cr.ref || "" }));
       onSaved();
       onClose();
     } catch (err) {
@@ -407,44 +418,35 @@ function PayForm({
     }
   }
   return (
-    <Modal
-      open
-      onClose={onClose}
-      title="Record payment"
-      description={`Pay ${po.ref || po.po_id.slice(0, 8)} directly — tracked on the PO; a supplier invoice is the accounting path.`}
-    >
+    <Modal open onClose={onClose} title={tr("Request Payment")} description={[po.ref, supplier].filter(Boolean).join(" · ")}>
       <form className="space-y-4" onSubmit={submit}>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tr("Amount")}>
-            <Input
-              type="number"
-              min={0}
-              step="0.01"
-              className="num"
-              value={f.amount}
-              onChange={(e) => set("amount", e.target.value)}
-            />
-          </Field>
-          <Field label={tr("Paid On")}>
-            <DateField
-              value={f.paid_on}
-              onChange={(iso) => set("paid_on", iso)}
-            />
-          </Field>
-          <Field label={tr("Note")} className="sm:col-span-2">
-            <Input value={f.note} onChange={(e) => set("note", e.target.value)} />
-          </Field>
-        </div>
-        <div className="flex items-center justify-between rounded-lg border bg-muted/30 px-3 py-2 text-sm">
-          <span className="muted">Outstanding</span>
-          <span className="num font-semibold">{money(outstanding, po.currency || "XAF")}</span>
-        </div>
+        <dl className="space-y-1.5 rounded-lg border bg-muted/30 px-3 py-2 text-sm">
+          <Figure label={tr("Order Total")} value={money(po.net_payable ?? po.total_ttc, ccy)} />
+          <Figure label={tr("Requested")} value={money(requested, ccy)} />
+          <Figure label={tr("Paid")} value={money(paid, ccy)} />
+          <Figure label={tr("Left to Pay")} value={money(left, ccy)} strong />
+        </dl>
+        <Field
+          label={tr("Amount")}
+          required
+          about={tr("Paid before its invoice, this is an advance to the supplier. The invoice takes it off what it owes, so nothing is paid twice.")}
+          error={over ? tv("At most {{amount}} can still be requested on this order.", { amount: money(most, ccy) }) : undefined}
+        >
+          <Input
+            type="number"
+            min={0}
+            step="any"
+            className="num"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+          />
+        </Field>
         {error && <ErrorState message={error} />}
         <FormButtons
           busy={busy}
-          disabled={busy}
+          disabled={busy || over || !(asked > 0)}
           onCancel={onClose}
-          saveLabel="Record payment"
+          saveLabel={tr("Request Payment")}
         />
       </form>
     </Modal>
@@ -605,15 +607,12 @@ export function PurchaseOrdersPage() {
       className: "num text-right",
       render: (r) => (r.net_payable !== null && r.net_payable !== undefined ? money(r.net_payable, r.currency || "XAF") : "—"),
     },
-    {
-      key: "amount_paid",
-      label: "Paid",
+    ...([["requested", "Requested"], ["paid", "Paid"], ["left", "Left to Pay"]] as const).map(([key, label]): Column<api.PurchaseOrder> => ({
+      key,
+      label,
       className: "num text-right",
-      render: (r) =>
-        r.amount_paid !== null && r.amount_paid !== undefined && Number(r.amount_paid) > 0
-          ? money(r.amount_paid, r.currency || "XAF")
-          : "—",
-    },
+      render: (r) => (r.money && r.money[key] > 0 ? money(r.money[key], r.currency || "XAF") : "—"),
+    })),
     { key: "due_on", label: "Due", render: (r) => (r.due_on ? dateFmt(r.due_on) : "—") },
     {
       key: "status",
@@ -660,36 +659,15 @@ export function PurchaseOrdersPage() {
               Approve
             </Button>
           )}
-          {r.status === "APPROVED_LOCKED" && (
-            <>
-              {/* Paying moves money out of the treasury: the route asks `approve`. */}
-              {can("approve") && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setPaying(r)}
-                >
-                  Record payment
-                </Button>
-              )}
-              {mayUnlock("REQUEST_UNLOCK") && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => setUnlocking(r)}
-                >
-                  Request unlock
-                </Button>
-              )}
-            </>
+          {/* Asking pays nothing, so it takes the grant the server asks of any request. */}
+          {PAYABLE.includes(r.status) && can("edit") && Number(r.money?.to_request) > 0 && (
+            <Button size="sm" variant="outline" onClick={() => setPaying(r)}>
+              {tr("Request Payment")}
+            </Button>
           )}
-          {["PARTIAL", "RECEIVED"].includes(r.status) && can("approve") && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setPaying(r)}
-            >
-              Record payment
+          {r.status === "APPROVED_LOCKED" && mayUnlock("REQUEST_UNLOCK") && (
+            <Button size="sm" variant="ghost" onClick={() => setUnlocking(r)}>
+              Request unlock
             </Button>
           )}
           {r.status === "UNLOCK_REQUESTED" && mayUnlock("UNLOCK") && (
@@ -776,7 +754,12 @@ export function PurchaseOrdersPage() {
         />
       )}
       {paying && (
-        <PayForm po={paying} onClose={() => setPaying(null)} onSaved={reload} />
+        <RequestPaymentForm
+          po={paying}
+          supplier={(paying.supplier_id && sname[paying.supplier_id]) || ""}
+          onClose={() => setPaying(null)}
+          onSaved={reload}
+        />
       )}
       {unlocking && (
         <UnlockRequestForm

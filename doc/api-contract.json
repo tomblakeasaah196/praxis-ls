@@ -12251,12 +12251,6 @@
       "validated": false,
       "tier": "gated"
     },
-    "POST /api/tenant/purchase-orders/:id/pay": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
     "POST /api/tenant/purchase-orders/:id/transition": {
       "auth": true,
       "rbac": true,

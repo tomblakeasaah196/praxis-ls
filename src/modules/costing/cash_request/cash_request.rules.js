@@ -359,7 +359,7 @@ const statusWords = (status) => STATUS_WORDS[String(status || "").toUpperCase()]
 
 /** What can ask for money (TRX-30). Held here, not in a CHECK (13791). */
 const SOURCE_KINDS = [
-  "MANUAL_OPS", "MANUAL_ADMIN", "SUPPLIER_INVOICE", "PAYROLL", "SALARY_ADVANCE",
+  "MANUAL_OPS", "MANUAL_ADMIN", "SUPPLIER_INVOICE", "PURCHASE_ORDER", "PAYROLL", "SALARY_ADVANCE",
   "LOAN_REPAYMENT", "TAX", "CLIENT_REFUND", "ASSET_PURCHASE", "BANK_CHARGE",
   // What a treasury finds it has lost (15550): the bank's fee on a transfer or
   // a shortfall counted when it arrives (TREASURY_TRANSFER), and a cash box

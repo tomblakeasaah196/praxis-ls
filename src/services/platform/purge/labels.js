@@ -166,6 +166,7 @@ const WORDS = {
   cash_count: ["cash count", "cash counts"],
   bank_statement_line: ["bank statement line", "bank statement lines"],
   debt_engagement: ["loan", "loans"],
+  debt_file_share: ["file's share of a loan", "files' shares of a loan"],
   tax_declaration: ["tax declaration", "tax declarations"],
   tax_calendar: ["tax date", "tax dates"],
 
