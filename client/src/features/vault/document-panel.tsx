@@ -14,7 +14,7 @@ import { useCan, useCanOpenRoute } from "@/lib/route-access";
 import { errMsg, useList, useListPaged, useResource } from "@/lib/use-resource";
 import { tenant } from "@/lib/api-client";
 import { usePrompt } from "@/components/ui/use-prompt";
-import { downloadVaultDoc } from "@/lib/vault-file";
+import { downloadOriginalDoc, downloadVaultDoc } from "@/lib/vault-file";
 import {
   ACTIVITY_LABEL,
   statusWord,
@@ -25,6 +25,7 @@ import {
   type ActivityRow,
   type LibraryRow,
 } from "@/lib/document-library-api";
+import { useToast } from "@/components/ui/toast";
 import { Pagination } from "@/components/ui/pagination";
 import { Button } from "@/components/ui/button";
 import { StatusPill, statusTone, Pill } from "@/components/ui/pill";
@@ -204,6 +205,8 @@ export function DocumentPanel({
   const mail = row.category === "mail";
   const name = rowName(row, tr("Document"));
   const recordPath = row.record_url ? row.record_url.split("?")[0] : null;
+  const toast = useToast();
+  const saveOriginal = () => downloadOriginalDoc(row.doc_id, row.download_name).catch((e) => toast.error(errMsg(e)));
 
   return (
     <div className="space-y-4">
@@ -251,6 +254,13 @@ export function DocumentPanel({
         <Detail label={tr("Added By")}>{row.uploaded_by_name}</Detail>
         <Detail label={tr("Expiry Date")}>{row.expires ? dateFmt(row.expires) : null}</Detail>
         <Detail label={tr("Tags")}>{row.tags && row.tags.length ? row.tags.join(", ") : null}</Detail>
+        <Detail label={tr("Original File")}>
+          {row.original_until ? (
+            <Button size="sm" variant="ghost" onClick={() => void saveOriginal()}>
+              {tv("Download, kept until {{date}}", { date: dateFmt(row.original_until) })}
+            </Button>
+          ) : null}
+        </Detail>
         <Detail label={tr("Version")}>{row.version_no ? String(row.version_no) : null}</Detail>
       </dl>
 

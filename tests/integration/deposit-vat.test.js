@@ -16,6 +16,7 @@
 
 const { clientPapers } = require("./helpers/client-papers");
 const { box, summary } = require("../helpers/printed-paper");
+const { explained } = require("./helpers/settled-file");
 
 const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
 const d = hasDb ? describe : describe.skip;
@@ -69,7 +70,7 @@ d("the VAT in a client's deposit (real Postgres)", () => {
       entityId: ENTITY, clientId: file.clientId, dossierId: file.dossierId, quotationId: file.quotationId, lines: lines || (await chargesOf()), actor,
       override: { reason: "The amounts really paid for this file" },
     });
-    await svc.invoices.submit(c, { invoiceId: id, entryDate: today, actor });
+    await svc.invoices.submit(c, { invoiceId: await explained(c, id), entryDate: today, actor });
     return one("SELECT * FROM invoice WHERE invoice_id = $1", [id]);
   }
 

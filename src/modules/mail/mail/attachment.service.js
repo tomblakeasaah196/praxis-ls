@@ -92,6 +92,7 @@ async function upload(client, actor, input = {}, { source = "upload" } = {}) {
     originalName: filename,
     maxBytes: outbox.ATTACH_MAX_BYTES,
     sniff: true,
+    exact: true, // the reader receives the file its sender chose
     actor,
   });
 

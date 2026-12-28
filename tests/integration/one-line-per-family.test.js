@@ -18,6 +18,7 @@
  */
 
 const { nested } = require("./helpers/nested-transaction");
+const { settled, explained } = require("./helpers/settled-file");
 const { boxes } = require("../helpers/printed-paper");
 
 const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
@@ -123,6 +124,7 @@ d("one line per family, and the split is the ledger's", () => {
       [`Example Imports ${tag}`, `C-${tag}`],
     ));
     const { dossier_id: dossierId } = await one("INSERT INTO dossier (ref, entity_id, client_id, status) VALUES ($1,$2,$3,'OPEN') RETURNING dossier_id", [`F-${tag}`, ENTITY, clientId]);
+    await settled(c, dossierId);
     const line = (id, label, qty, price, extra) => ({ dictionary_item_id: id, label, qty, unit_price: price, unit_cost: price, ...extra });
     const customs = { client_heading: "CUSTOMS_FORMALITIES" };
     const q = await quotations.createDraft(c, {
@@ -142,7 +144,7 @@ d("one line per family, and the split is the ledger's", () => {
     await quotations.issue(c, { before: await one("SELECT * FROM quotation WHERE quotation_id = $1", [quotationId]), entityId: ENTITY, actor });
     await quotations.accept(c, { id: quotationId, actor });
     ({ invoice_id: invoiceId } = await quotations.convert(c, { id: quotationId, actor }));
-    const { posted } = await invoices.submit(c, { invoiceId, entryDate: today, actor });
+    const { posted } = await invoices.submit(c, { invoiceId: await explained(c, invoiceId), entryDate: today, actor });
     const { rows } = await c.query(
       `SELECT CASE WHEN account_code LIKE '7%' THEN 'services' WHEN account_code LIKE '443%' THEN 'vat' WHEN account_code = '4731' THEN 'passed' ELSE 'client' END AS part,
               SUM(credit - debit)::numeric AS amount FROM journal_line WHERE entry_id = $1 GROUP BY 1`,

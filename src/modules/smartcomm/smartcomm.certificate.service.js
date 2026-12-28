@@ -390,7 +390,7 @@ async function issue({ db, sourceFor, body, actor = {}, slug, origin, env = "liv
   const name = fileName(number, language);
   const row = await db((client) => atomically(client, async () => {
     const doc = await vault.createDocument(client, {
-      entityRef: REF + id, docType: DOC_TYPE, slug, actor, originalName: name, maxBytes: MAX_PDF_BYTES,
+      entityRef: REF + id, docType: DOC_TYPE, slug, actor, originalName: name, maxBytes: MAX_PDF_BYTES, exact: true,
       file: { buffer, mimetype: "application/pdf", originalname: name },
     });
     // The public check compares a file with this fingerprint, so what the

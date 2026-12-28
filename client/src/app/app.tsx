@@ -295,6 +295,10 @@ const BillingHub = lazyNamed(
   () => import("@/features/finance/billing-hub"),
   "BillingHub",
 );
+const SupportingBillsPage = lazyNamed(
+  () => import("@/features/finance/supporting-bills"),
+  "SupportingBillsPage",
+);
 const PaymentsHub = lazyNamed(
   () => import("@/features/finance/payments-hub"),
   "PaymentsHub",
@@ -738,6 +742,9 @@ export function App() {
               <Route path="finance" element={<KeepQueryRedirect to="/billing/invoices" />} />
               <Route path="finance/:section/*" element={<FinanceMovedRedirect />} />
               <Route path="billing" element={<BillingHub />} />
+              {/* The second side of a final invoice (BIL-05): declared before
+                  `billing/:section`. */}
+              <Route path="billing/supporting-bills/:id" element={<SupportingBillsPage />} />
               <Route path="billing/:section" element={<BillingHub />} />
               {/* A payment request's worksheet, as the cash request's was:
                   declared before `payments/:section`. */}

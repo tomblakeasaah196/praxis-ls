@@ -370,6 +370,10 @@ module.exports = {
         invoicePdf: () => service.invoicePdf(c, { clientId: clientId(req), invoiceId: req.params.invoiceId, lang: langOf(req), origin: `${req.protocol}://${req.get("host")}`, env: req.env || "live" }),
       })));
   }),
+  // The one PDF they were sent: the invoice, the list of its bills, and the bills.
+  invoicePackage: asyncHandler(async (req, res) => {
+    sendFile(res, await req.tenantDb((c) => bundles.clientPackage(c, { clientId: clientId(req), invoiceId: req.params.invoiceId })));
+  }),
   invoiceDocument: asyncHandler(async (req, res) => {
     sendFile(res, await req.tenantDb((c) => bundles.clientFile(c, { clientId: clientId(req), invoiceId: req.params.invoiceId, docId: req.params.docId })));
   }),
@@ -597,8 +601,9 @@ module.exports = {
   staffInvoiceBundle: asyncHandler(async (req, res) => {
     res.json({ data: await req.tenantDb((c) => bundles.staffView(c, { invoiceId: req.params.invoiceId })) });
   }),
-  staffPublishBundle: asyncHandler(async (req, res) => {
-    res.json({ data: await req.tenantDb((c) => bundles.publish(c, { invoiceId: req.params.invoiceId, docIds: req.body.doc_ids, actor: staff(req) })) });
+  /** Retired: the documents of an invoice reach its client with the approved package, never by themselves. */
+  staffPublishBundle: asyncHandler(async () => {
+    throw new AppError("SENT_AS_A_PACKAGE", "An invoice and its bills are now sent together, once approved. Reload this page, then open Supporting Bills on the invoice.", 410);
   }),
   staffWithdrawBundle: asyncHandler(async (req, res) => {
     res.json({ data: await req.tenantDb((c) => bundles.withdraw(c, { invoiceId: req.params.invoiceId, actor: staff(req) })) });

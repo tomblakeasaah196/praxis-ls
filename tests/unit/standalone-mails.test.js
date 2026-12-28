@@ -25,6 +25,7 @@ const NOT_THE_LETTERHEAD = {
 const DRAWN_BY = {
   "modules/commercial/quotation/quotation.send.js": "modules/commercial/quotation/quotation.mail.js",
   "modules/commercial/quotation_public/client-mail.js": "modules/commercial/quotation/quotation.mail.js",
+  "modules/finance/invoice_package/invoice_package.send.js": "modules/operations/_shared/paper-mail.js",
   "modules/notification/notification.service.js": "modules/notification/notification.mail.js",
   "modules/operations/_shared/paper-send.js": "modules/operations/_shared/paper-mail.js",
   "modules/vault/document_signature/signing-proof.service.js": "modules/vault/signature_request/signature_request.mail.js",

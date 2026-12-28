@@ -771,6 +771,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ORDER_OTHER_CURRENCY` | 422 | — |
 | `ORDER_OTHER_SUPPLIER` | 422 | — |
 | `ORDER_REOPENING` | — | — |
+| `ORIGINAL_GONE` | 410 | — |
 | `ORIGIN_MISMATCH` | 400 | — |
 | `OTHER_COMPANY` | 409 | — |
 | `OTHER_PART` | 422 | — |
@@ -797,6 +798,11 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `OWN_EMPLOYMENT` | 422 | — |
 | `OWN_RECORD` | 403 | — |
 | `OWN_ROLE` | — | — |
+| `PACKAGE_BUSY` | 503 | — |
+| `PACKAGE_FILE_UNREADABLE` | 422 | — |
+| `PACKAGE_MAIL_FAILED` | — | — |
+| `PACKAGE_TOO_HEAVY_TO_EMAIL` | — | — |
+| `PACKAGE_TOO_LARGE` | — | — |
 | `PAPER_ALREADY_APPROVED` | 409 | — |
 | `PAPER_AWAITING_APPROVAL` | 409, 422 | — |
 | `PAPER_CHANGED` | 409 | — |
@@ -1039,6 +1045,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SENDER_NOT_ACTIVE` | — | — |
 | `SENDER_NOT_AUTHORIZED` | 422 | — |
 | `SEND_RATE_LIMIT` | 429 | — |
+| `SENT_AS_A_PACKAGE` | — | — |
 | `SERIES_STARTED` | — | — |
 | `SERVER_MISCONFIGURED` | 503 | — |
 | `SERVICE_PAUSED` | 424 | — |
@@ -1049,6 +1056,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SESSION_EXPIRED` | 401 | — |
 | `SESSION_REVOKED` | 401 | — |
 | `SETUP_REQUIRED` | 400 | — |
+| `SHARED_DOCUMENT_MISSING` | — | — |
 | `SHARED_MAILBOX_NOT_PRIVATE` | — | — |
 | `SHARE_TOO_LARGE` | 422 | — |
 | `SHIFT_DONE_TODAY` | 409 | — |
@@ -1097,6 +1105,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SUPPLIER_NOT_DRAFT` | 409 | — |
 | `SUPPLIER_NOT_VERIFIED` | — | — |
 | `SUPPLIER_REQUIRED` | 422 | — |
+| `SUPPORTING_BILLS_INCOMPLETE` | 422 | — |
 | `SURVEY_CLOSED` | 409 | — |
 | `SURVEY_INVALID` | 422 | — |
 | `SURVEY_NOT_SENT` | 409 | — |

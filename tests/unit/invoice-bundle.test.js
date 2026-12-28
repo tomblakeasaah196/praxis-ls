@@ -3,10 +3,11 @@
 /**
  * 14160 — a final invoice's supporting documents, shared with the client.
  *
- *   1. Before the first publication, the documents a cash request marked as
- *      owing a receipt are suggested; afterwards, what finance actually shared.
- *   2. Only documents from THIS invoice's file can be shared through it, and
- *      only once the invoice is issued.
+ *   1. What can be shared is the invoice's own supporting bills, as its package
+ *      has them (finance/invoice_package). Before the first publication the
+ *      ticked ones are suggested; afterwards, what finance actually shared.
+ *   2. Only those documents can be shared through it, and only once the
+ *      invoice is issued.
  *   3. The client's copy is in the file's order, numbered, and "download all"
  *      is one ZIP holding the invoice and every shared document.
  *   4. A document not in the client's bundle is not downloadable by them.
@@ -24,8 +25,15 @@ jest.mock("../../src/modules/portal/invoice_bundle.repo", () => new Proxy({}, {
   },
 }));
 jest.mock("../../src/modules/vault/document_vault/document_vault.service", () => ({
-  fetchBytes: async (c, id) => ({ doc: {}, buffer: mockBytes[id] || Buffer.from("?") }),
+  fetchBytes: async (c, id) => {
+    if (id === mockGone) throw new Error("no such object");
+    return { doc: id === "pkg" ? { original_name: "FAC-2026-1182.pdf" } : {}, buffer: mockBytes[id] || Buffer.from("?") };
+  },
 }));
+// The invoice's supporting bills: the one list both the package and the portal use.
+let mockBills;
+let mockGone = null;
+jest.mock("../../src/modules/finance/invoice_package/invoice_package.service", () => ({ documentsOf: async () => mockBills }));
 jest.mock("../../src/shared/events/emit", () => ({
   emitEvent: async (c, e) => {
     mockEvents.push(e);
@@ -47,21 +55,27 @@ const CANDIDATES = [
 ];
 
 let bundle;
+let sharedWith = null;
 
 beforeEach(() => {
   mockEvents = [];
   mockAudits = [];
   bundle = null;
+  mockBills = CANDIDATES;
+  mockGone = null;
   client.query.mockClear();
   mockRepo = {
     invoice: async () => ({ invoice_id: "i1", doc_number: "FAC-2026-1182", client_id: "c1", dossier_id: "f1", status: "ISSUED_LOCKED", currency: "XAF", total_ttc: "1850000" }),
-    candidates: async () => CANDIDATES,
     bundleFor: async () => bundle,
     clientBundle: async (_c, { clientId }) => (clientId === "c1" ? bundle : null),
-    upsertBundle: async (c, row) => ({ bundle_id: "b1", ...row }),
+    upsertBundle: async (c, row) => {
+      sharedWith = row.packageDocId;
+      return { bundle_id: "b1", ...row };
+    },
     replaceItems: async (c, bundleId, items) => {
       bundle = {
         bundle_id: bundleId,
+        package_doc_id: sharedWith,
         published_at: "2026-09-28T10:00:00Z",
         items: items.map((it) => ({ ...CANDIDATES.find((x) => x.doc_id === it.doc_id), ...it })),
       };
@@ -75,7 +89,7 @@ beforeEach(() => {
 });
 
 describe("what finance is offered", () => {
-  it("suggests the documents owed as receipts before anything is shared", async () => {
+  it("suggests the ticked bills before anything is shared", async () => {
     const v = await service.staffView(client, { invoiceId: "i1" });
     expect(v.published).toBeNull();
     expect(v.candidates.map((x) => [x.doc_id, x.in_bundle])).toEqual([
@@ -108,7 +122,7 @@ describe("publishing", () => {
   });
 
   it("names a document after its charge as the client reads it, not as we book it", async () => {
-    mockRepo.candidates = async () => [{ ...CANDIDATES[0], line_label: "Customs Clearance (Client Account)" }];
+    mockBills = [{ ...CANDIDATES[0], line_label: "Customs Clearance (Client Account)" }];
     const v = await service.publish(client, { invoiceId: "i1", docIds: ["d1"], actor: { user_id: "u1" } });
     expect(v.published.items.map((i) => i.label)).toEqual(["Customs Clearance"]);
     const out = await service.clientZip(client, { clientId: "c1", invoiceId: "i1", invoicePdf: async () => ({ buffer: Buffer.from("%PDF"), name: "F.pdf" }) });
@@ -168,5 +182,23 @@ describe("the client's side", () => {
     const one = await service.clientFile(client, { clientId: "c1", invoiceId: "i1", docId: "d1" });
     expect(one.name).toBe("pad-receipt.pdf");
     await expect(service.clientFile(client, { clientId: "c1", invoiceId: "i1", docId: "d3" })).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  it("gives the client the PDF they were sent, and only to them", async () => {
+    await service.publish(client, { invoiceId: "i1", docIds: ["d1"] });
+    expect((await service.clientView(client, { clientId: "c1", invoiceId: "i1" })).has_package).toBe(false);
+    await expect(service.clientPackage(client, { clientId: "c1", invoiceId: "i1" })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await service.publish(client, { invoiceId: "i1", docIds: ["d1"], packageDocId: "pkg" });
+    expect((await service.clientView(client, { clientId: "c1", invoiceId: "i1" })).has_package).toBe(true);
+    expect((await service.clientPackage(client, { clientId: "c1", invoiceId: "i1" })).name).toBe("FAC-2026-1182.pdf");
+    await expect(service.clientPackage(client, { clientId: "someone-else", invoiceId: "i1" })).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  it("names a shared document it can no longer open, and leaves none out in silence", async () => {
+    await service.publish(client, { invoiceId: "i1", docIds: ["d1", "d2"] });
+    mockGone = "d2";
+    await expect(
+      service.clientZip(client, { clientId: "c1", invoiceId: "i1", invoicePdf: async () => ({ buffer: Buffer.from("x"), name: "x.pdf" }) }),
+    ).rejects.toMatchObject({ code: "SHARED_DOCUMENT_MISSING", message: expect.stringContaining("Maersk demurrage.pdf") });
   });
 });

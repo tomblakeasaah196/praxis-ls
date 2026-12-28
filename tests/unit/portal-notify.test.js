@@ -271,7 +271,7 @@ const MARIE = { email: "marie@acme.cm", scope: "ALL", granted_at: "2026-01-01", 
 const PAUL = { email: "paul@acme.cm", scope: "OPERATIONS", granted_at: "2026-01-01", portal_user_id: "pu-2", devices: 2, language: "fr" };
 const FIN = { email: "fin@acme.cm", scope: "BILLING", granted_at: "2026-01-01", portal_user_id: "pu-3", devices: 1, language: "en" };
 
-function deliveryDb({ people, waiting, unread = {}, told = false, claim = () => 1 }) {
+function deliveryDb({ people, waiting, unread = {}, told = false, claim = () => 1, emailed = [] }) {
   const marked = [];
   const released = [];
   Object.assign(mockDb, {
@@ -292,6 +292,7 @@ function deliveryDb({ people, waiting, unread = {}, told = false, claim = () => 
     stages: async () => [],
     manuallySent: async () => new Set(),
     quoteRequests: async () => [],
+    emailedPackages: async () => new Map(emailed.map(([invoiceId, ...readers]) => [invoiceId, new Set(readers)])),
   });
   return { marked, released };
 }
@@ -431,6 +432,29 @@ describe("everything else, batched", () => {
     expect(marked).toEqual([["push", [11, 12]], ["email", [11, 12]]]);
   });
 
+  test("whoever the invoice and its bills were just emailed to is not emailed about them again; phones and the others are", async () => {
+    const shared = [rows[1]];
+    deliveryDb({ people: [MARIE, FIN], waiting: { push: shared, email: shared } });
+    const asked = [];
+    mockDb.emailedPackages = async (_c, ids) => {
+      asked.push(ids);
+      return new Map([[INV, new Set(["marie@acme.cm"])]]);
+    };
+    await notify.deliver(null, { tenant: TENANT, clientId: CLIENT, topic: "BILLING", thread: null, stage: "both" });
+    expect(asked).toEqual([[INV]]);
+    expect(mockEmails.map((m) => m.to)).toEqual(["fin@acme.cm"]);
+    expect(mockPushes.map((p) => p.portal_user_id).sort()).toEqual(["pu-1", "pu-3"]);
+  });
+
+  test("the rest of a batch still reaches whoever was emailed the package", async () => {
+    deliveryDb({ people: [MARIE], waiting: { email: rows } });
+    mockDb.emailedPackages = async () => new Map([[INV, new Set(["marie@acme.cm"])]]);
+    await notify.deliver(null, { tenant: TENANT, clientId: CLIENT, topic: "BILLING", thread: null, stage: "email" });
+    expect(mockEmails).toHaveLength(1);
+    expect(mockEmails[0].subject).toBe("Your invoice FA-2026-0012");
+    expect(mockEmails[0].text).not.toContain("Supporting documents");
+  });
+
   /** The one email a batch about one thing sends, in this person's language. */
   async function emailFor(topic, event, ref, db, person = MARIE) {
     deliveryDb({ people: [person], waiting: { email: [{ outbox_id: 40, event_key: event, item_ref: ref }] } });
@@ -546,6 +570,14 @@ describe("everything else, batched", () => {
     await notify.deliver(null, { tenant: TENANT, clientId: CLIENT, topic: "BILLING", thread: null, stage: "both" });
     expect(mockEmails).toEqual([]);
     expect(mockPushes).toHaveLength(1);
+  });
+
+  test("whoever was just emailed the invoice with its bills is not emailed that it is shared; the others are, and every phone hears", async () => {
+    const shared = [rows[1]];
+    deliveryDb({ people: [MARIE, FIN], waiting: { push: shared, email: shared }, emailed: [[INV, "marie@acme.cm"]] });
+    await notify.deliver(null, { tenant: TENANT, clientId: CLIENT, topic: "BILLING", thread: null, stage: "both" });
+    expect(mockEmails.map((m) => m.to)).toEqual(["fin@acme.cm"]);
+    expect(mockPushes).toHaveLength(2);
   });
 
   test("a person already told (a retried job) is not told again", async () => {

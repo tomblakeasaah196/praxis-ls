@@ -16,6 +16,7 @@ const events = require("./document_vault.events");
 const { assertDocType, moduleKeyForDocType } = require("./document_vault.types");
 const storage = require("../../../services/storage.service");
 const imagePipeline = require("../../../services/image-pipeline.service");
+const originals = require("./document_vault.originals");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { parseDataUrl } = require("../../../utils/data-url");
@@ -418,6 +419,9 @@ async function createDocument(client, opts) {
     status = "VERIFIED",
     // 14980 — filed on the library: see the migration for each.
     title = null, area = null, tags = null, expiresOn = null, replacesDocId = null, versionNo = null,
+    // A file whose very bytes are the evidence (an email as it was received, a
+    // certificate a fingerprint is printed on) is never made lighter.
+    exact = false,
     slug, actor = {},
   } = opts;
   if (status !== "VERIFIED" && status !== "PENDING") {
@@ -477,8 +481,9 @@ async function createDocument(client, opts) {
   //
   // The 'document' profile downscales an oversized scan and re-encodes at high
   // quality but applies NO tonal correction: a vault document has to keep
-  // matching the paper it came from. PDFs and other non-rasters pass straight
-  // through. See image-pipeline.service.js.
+  // matching the paper it came from. See image-pipeline.service.js. A PDF of
+  // heavy scans is made lighter the same way, and at the same moment, for the
+  // same reason (document_vault.originals.js). Everything else passes through.
   const processed = await imagePipeline.processImage(
     {
       buffer,
@@ -487,15 +492,18 @@ async function createDocument(client, opts) {
     },
     { profile: "document" },
   );
-  const storedBuffer = processed.master.buffer;
+  const lighter = exact ? null : await originals.lighterOf(buffer, contentType);
+  const storedBuffer = lighter || processed.master.buffer;
   const storedType = processed.master.mime_type || contentType;
   const ext = EXT[storedType] || EXT[contentType] || "bin";
   const contentHash = crypto.createHash("sha256").update(storedBuffer).digest("hex");
   const key = `tenant_${await folderSlug(client, slug)}/vault/doc_${crypto.randomBytes(8).toString("hex")}.${ext}`;
-  await storage.put(storedBuffer, { key, contentType: storedType });
+  await storage.put(storedBuffer, { key, contentType: storedType, ...(maxBytes > MAX_BYTES ? { maxBytes } : {}) });
   await imagePipeline.putDerivatives(key, processed.derivatives);
+  const kept = lighter ? await originals.keep(buffer, { key, contentType }) : null;
   const row = await repo.insert(client, {
     entity_ref: entityRef, doc_type: docType, storage_path: key, content_hash: contentHash,
+    ...(kept || {}),
     file_context: fileContext, folder_ref: folderRef, dossier_id: dossierId, status,
     // 0669: the typed filing. `doc_type` (text) stays populated from the
     // registry code so every existing reader keeps working.

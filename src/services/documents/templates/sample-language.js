@@ -145,6 +145,8 @@ const WORDS = [
   ["I, the undersigned Jean Mballa, after having read and understood the entire content of this contract, hereby accept employment with the <strong>Company</strong>, subject to all the terms set out above.",
     "Je soussigné Jean Mballa, après avoir lu et compris l'intégralité du présent contrat, déclare accepter l'emploi proposé par la <strong>Société</strong> aux conditions ci-dessus."],
   ["3 December 2026", "3 décembre 2026"],
+  ["The terminal calls it \"THC import\".", "Le terminal l'appelle « THC import »."],
+  ["The port counter gives no receipt for this amount.", "Le guichet du port ne délivre pas de reçu pour ce montant."],
 ];
 
 /** The zone a moment ends with, which each language writes its own way: "10:14:02 GMT+1", "10:14:02 UTC+1". */

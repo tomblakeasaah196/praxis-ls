@@ -597,12 +597,17 @@ export type PortalInvoiceDetail = {
 };
 export type InvoiceDocuments = {
   published_at: string;
+  /** The one PDF they were emailed is here as well: the invoice, the list of its bills, and the bills. */
+  has_package?: boolean;
   items: { doc_id: string; position: number; label: string | null; name: string; ext: string }[];
 };
 export const portalInvoice = (invoiceId: string, lang: string) =>
   portalApi<PortalInvoiceDetail>(`/client/invoice/${encodeURIComponent(invoiceId)}?${langQ(lang)}`);
 export const portalInvoicePdf = (invoiceId: string, filename: string, lang: string) =>
   portalDownload(`/client/invoice/${encodeURIComponent(invoiceId)}/pdf?${langQ(lang)}`, filename);
+/** The one PDF they were sent, exactly as it was. */
+export const portalInvoicePackage = (invoiceId: string, filename: string) =>
+  portalDownload(`/client/invoice/${encodeURIComponent(invoiceId)}/documents/package`, filename);
 /** The invoice and every shared document, numbered, as one ZIP. */
 export const portalInvoiceDocumentsZip = (invoiceId: string, filename: string, lang: string) =>
   portalDownload(`/client/invoice/${encodeURIComponent(invoiceId)}/documents/zip?${langQ(lang)}`, filename);

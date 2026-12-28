@@ -147,6 +147,7 @@ async function namedRows(client, ids) {
     `SELECT dv.doc_id, dv.doc_type, dv.entity_ref, dv.status, dv.version_no, dv.created_at, dv.updated_at,
             dv.original_name, dv.uploaded_by, dv.storage_path, dv.client_id, dv.dossier_id, dv.content_hash,
             dv.title, dv.tags, dv.expires_on, dv.replaces_doc_id, dv.doc_type_ref_id,
+            dv.original_until, dv.original_bytes,
             ${library.SIGNED} AS signed, NOT ${library.CURRENT} AS replaced,
             ${c.type_label} AS type_label, ${c.type_label_fr} AS type_label_fr,
             -- A document in the Trash has lost its record (DOC-15): its number and

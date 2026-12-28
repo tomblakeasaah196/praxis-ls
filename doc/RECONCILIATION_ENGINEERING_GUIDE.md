@@ -235,6 +235,7 @@ VALUES ('finance', 'reconciliation',
         '{"overspend_allowance_amount": 1000, "overspend_allowance_percent": 2,
           "block_final_invoice": false}'::jsonb)
 ON CONFLICT (section, key) DO NOTHING;
+-- `block_final_invoice` is read by nothing since 28/12/2026: see §4.4.1.
 
 -- ── 8. Columns the TTC decision retires (Q4) ───────────────────────────────
 -- budget_ht / actual_ht held HT and the grid is now TTC end to end. Left in
@@ -395,6 +396,20 @@ This is the transaction that makes the module load-bearing. In one `BEGIN`:
 7. **Record the settlement.** One `dossier_reconciliation_settlement` row at the current `revision`,
    with the four totals and the generated statement's `doc_id`.
 8. **Tell the MD.** `dossier_reconciliation.settled` notification — FYI, not an approval (Q6, Q18).
+
+#### 4.4.1 No final invoice before the sheet is settled (owner, 28/12/2026)
+
+Q18 let the final invoice through with a warning, unless a company turned `block_final_invoice` on.
+The owner closed that: "we never even have an invoice until we have completely covered reconciliation".
+`invoiceGateFor` now refuses (`RECONCILIATION_UNSETTLED`, 422) to draft, change or submit a final
+invoice while the file's sheet is not `SETTLED`, for every company and with no setting. A quotation
+turned into an invoice waits for it too. `GET /invoice-packages/file-ready?dossier_id=` says it before
+anybody types a line. An invoice with no file behind it has no sheet to wait for.
+
+The bills on the sheet are then the invoice's supporting bills (BIL-05, `src/modules/finance/invoice_package`).
+A document may carry its own `amount` (16041), asked as it is attached, so a line with several bills can
+be checked one by one. A bill Finance adds on the invoice goes on the sheet's line too (`fileEvidence`):
+the one thing that still joins a settled sheet, and it changes no figure.
 
 ### 4.5 The one HT number
 

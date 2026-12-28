@@ -10,6 +10,7 @@
  */
 import * as React from "react";
 import { filePaper, type FilePaperSendInput } from "@shared";
+import { ContactPicks } from "@/components/mail/contact-picks";
 import { Recipients, Sending, SenderFields } from "@/components/mail/email-sender";
 import { chooseConversation, NO_CHOICE, useRecipients, useSender } from "@/components/mail/use-email-sender";
 import { Button } from "@/components/ui/button";
@@ -20,7 +21,6 @@ import { Segmented } from "@/components/ui/segmented";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/states";
 import { Textarea } from "@/components/ui/textarea";
-import { cn } from "@/lib/cn";
 import { dateFmt } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import type { PaperKind, PaperLanguage, PaperMail, PaperSendDefaults } from "@/lib/operations-api";
@@ -193,31 +193,14 @@ function SendForm({
           </Callout>
         ) : null}
         <SenderFields sender={sender} path={conversations} error={errors.conversation_id} disabled={busy} />
-        {defaults.contacts.length > 1 ? (
-          <div role="group" aria-label={tr("Contacts on File")} className="flex flex-wrap gap-2">
-            {defaults.contacts.map((c) => {
-              const on = c === contact;
-              return (
-                <button
-                  key={c.email}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => {
-                    people.set({ to: c.email });
-                    if (defaults.languages.includes(c.language)) speak(c.language);
-                  }}
-                  className={cn(
-                    "min-h-9 rounded-md border px-3 py-1.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    on ? "border-primary bg-primary/10 text-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground",
-                  )}
-                >
-                  {c.name}
-                  {c.role ? ` · ${c.role}` : ""}
-                </button>
-              );
-            })}
-          </div>
-        ) : null}
+        <ContactPicks
+          contacts={defaults.contacts}
+          chosen={contact}
+          onPick={(c) => {
+            people.set({ to: c.email });
+            if (defaults.languages.includes(c.language)) speak(c.language);
+          }}
+        />
         <Recipients sender={sender} people={people} extra={defaults.contacts} subject={subject} onSubject={setSubject} errors={errors} />
         <Field label={tr("Message")} about={tr("Optional. It is added to the standard text of the email.")} error={errors.message}>
           <Textarea rows={4} value={message} onChange={(e) => setMessage(e.target.value)} />

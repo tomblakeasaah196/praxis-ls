@@ -387,6 +387,16 @@ const REGISTRY = {
       facts: [[["Client", "Client"], r.client], [["Date", "Date"], k.day(r.on, { year: "always" })], [["Payment due", "Paiement dû le"], k.day(r.due)], [["File", "Dossier"], r.file]],
     }),
   },
+  // The bills that support one, by the invoice's own id (16041).
+  invoice_package: {
+    a: ["an invoice package", "un dossier de justificatifs", "le dossier de justificatifs"],
+    from: `invoice t ${CLIENT} LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id`, pk: "t.invoice_id",
+    cols: { ref: "t.doc_number", client: "c.name", total: "t.total_ttc", currency: "t.currency", on: isoDay("t.issued_on"), file: "d.ref" },
+    card: (r, k) => ({
+      reference: r.ref, client: r.client, amount: k.money(r.total, r.currency),
+      facts: [[["Invoice", "Facture"], r.ref], [["Client", "Client"], r.client], [["Invoice total", "Total de la facture"], k.money(r.total, r.currency)], [["Date", "Date"], k.day(r.on, { year: "always" })], [["File", "Dossier"], r.file]],
+    }),
+  },
   payment_receipt: {
     a: ["a payment", "un paiement", "le paiement"],
     from: `payment_receipt t ${CLIENT} LEFT JOIN treasury_account ta ON ta.treasury_account_id = t.treasury_account_id`, pk: "t.receipt_id",

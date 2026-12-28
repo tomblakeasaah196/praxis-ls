@@ -190,6 +190,7 @@ async function ingest(client, opts) {
     maxBytes: 25 * 1024 * 1024,
     allowedTypes: UPLOAD_TYPES,
     sniff: true,
+    exact: true, // its printed code is read from the scan next
     slug,
     actor,
   });

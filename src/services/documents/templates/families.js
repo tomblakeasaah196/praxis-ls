@@ -50,6 +50,7 @@ const PAPERS = Object.freeze({
   PROPOSAL: "BUSINESS", // retired; one filed before 14542 still opens
   PROFORMA_ADVANCE: "BUSINESS",
   FINAL_INVOICE: "BUSINESS",
+  INVOICE_PACKAGE: "BUSINESS", // the list of an invoice's bills, and the file the client is sent
   CREDIT_NOTE: "BUSINESS",
   PAYMENT_RECEIPT: "BUSINESS",
   DUNNING_LETTER: "BUSINESS",
@@ -127,6 +128,7 @@ const MAKERS = Object.freeze({
   "src/services/pdf.service.js": [],
   "src/services/print-browser.js": [],
   "src/modules/costing/dossier_reconciliation/dossier_reconciliation.statement.js": ["RECONCILIATION_STATEMENT"],
+  "src/modules/finance/invoice_package/invoice_package.pdf.js": ["INVOICE_PACKAGE"],
   "src/modules/hr/payroll/payroll.paylist.js": ["PAY_LIST"],
   "src/modules/mail/certified_copy/print.js": ["MAIL_CERTIFIED_COPY"],
   "src/modules/master/client_application/client_application.service.js": ["ACCOUNT_OPENING"],

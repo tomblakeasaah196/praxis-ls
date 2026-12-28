@@ -43,6 +43,15 @@ jest.mock("../../src/modules/master/party-accounting.service", () => ({
   ownAccount: jest.fn().mockResolvedValue("41110007"),
   settlingAccount: jest.fn().mockResolvedValue("41910007"),
 }));
+// Its reconciliation settled and its bills complete: both are proven on a real
+// database (tests/integration/invoice-package.test.js).
+jest.mock("../../src/modules/costing/dossier_reconciliation/dossier_reconciliation.service", () => ({
+  invoiceGateFor: jest.fn().mockResolvedValue({ status: "SETTLED" }),
+}));
+jest.mock("../../src/modules/finance/invoice_package/invoice_package.service", () => ({
+  assertReady: jest.fn().mockResolvedValue(),
+  submitWithInvoice: jest.fn().mockResolvedValue(),
+}));
 jest.mock("../../src/shared/events/emit", () => ({
   resolveActorId: async (c, id) => id || null,
   emitEvent: jest.fn().mockResolvedValue(),
@@ -234,6 +243,19 @@ describe("final invoice lifecycle", () => {
     );
     expect(r.posted.doc_number).toBe("SMLS-INV-2026-0001");
     expect(r.invoice.status).toBe("POSTED_LOCKED");
+  });
+
+  it("asks for the file's reconciliation and the supporting bills before anything else is written", async () => {
+    const gate = require("../../src/modules/costing/dossier_reconciliation/dossier_reconciliation.service").invoiceGateFor;
+    const bills = require("../../src/modules/finance/invoice_package/invoice_package.service");
+    for (const refusing of [gate, bills.assertReady, bills.submitWithInvoice]) {
+      const c = fakeClient({ ...DRAFT });
+      refusing.mockRejectedValueOnce(Object.assign(new Error("not yet"), { code: "NOT_YET" }));
+      await expect(service.submit(c, { invoiceId: "inv1", entryDate: "2026-12-15", actor: {} })).rejects.toMatchObject({ code: "NOT_YET" });
+    }
+    expect(gate).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ dossierId: "f1" }));
+    expect(executor.start).not.toHaveBeenCalled();
+    expect(numbering.allocate).not.toHaveBeenCalled();
   });
 
   it("posts to the client's own account, and is dated and due with the number it takes (E2E-77, E2E-78)", async () => {

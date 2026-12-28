@@ -122,6 +122,22 @@ grant (`document_vault.filing.js`): its own papers with MOD-29 `edit`, the proof
 client, another record, an area, a title, a version or a document another module issues asks for
 MOD-64 `create`, which attaches anything.
 
+### Lighter PDFs
+
+A PDF of 400 KB or more is made lighter as it is saved, when it is mostly photographs or scans:
+its pictures come down to 200 dots per inch, which still prints and reads like the original.
+Text, tables and drawings are never touched, and the page count is checked before the lighter
+copy is kept (`src/services/pdf-lighter.js`, run off the main thread by `pdf-work.js`).
+
+- The file as it was sent is kept beside it for **30 days** (`document_vault.originals.js`), and
+  the document's panel offers it under **Original File** until that day. The nightly trash job
+  deletes it after that.
+- Left exactly as they are: a signed PDF, one with a password or files inside it, one that would
+  save less than a sixth, and one that cannot be read safely. So are the files whose own bytes are
+  the evidence: received emails' attachments, the ones a person puts on an email, signed scans and
+  certificates (`exact: true`).
+- If making it lighter fails or takes more than 25 seconds, the original is what is saved.
+
 ## 8. Versions
 
 **Upload New Version** files one file with `replaces_doc_id`. It takes the place, type, title,

@@ -1421,6 +1421,27 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/inventory/:id/movements` | — |
 | POST | `/api/tenant/inventory/:id/state` | — |
 
+### `tenant/invoice-packages`
+
+| Method | Path | Body validated |
+|---|---|---|
+| GET | `/api/tenant/invoice-packages/:id` | — |
+| POST | `/api/tenant/invoice-packages/:id/bills` | — |
+| DELETE | `/api/tenant/invoice-packages/:id/bills/:docId` | — |
+| PATCH | `/api/tenant/invoice-packages/:id/bills/:docId` | — |
+| POST | `/api/tenant/invoice-packages/:id/bills/upload` | — |
+| GET | `/api/tenant/invoice-packages/:id/check` | — |
+| GET | `/api/tenant/invoice-packages/:id/conversations` | — |
+| GET | `/api/tenant/invoice-packages/:id/documents` | — |
+| GET | `/api/tenant/invoice-packages/:id/pdf` | — |
+| PUT | `/api/tenant/invoice-packages/:id/reasons` | — |
+| GET | `/api/tenant/invoice-packages/:id/send` | — |
+| POST | `/api/tenant/invoice-packages/:id/send` | — |
+| GET | `/api/tenant/invoice-packages/:id/sent/:sendId` | — |
+| POST | `/api/tenant/invoice-packages/:id/submit` | — |
+| POST | `/api/tenant/invoice-packages/:id/withdraw` | — |
+| GET | `/api/tenant/invoice-packages/file-ready` | — |
+
 ### `tenant/journal-entries`
 
 | Method | Path | Body validated |
@@ -2068,6 +2089,7 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/portal/client/invoice/:invoiceId` | — |
 | GET | `/api/tenant/portal/client/invoice/:invoiceId/documents` | — |
 | GET | `/api/tenant/portal/client/invoice/:invoiceId/documents/:docId` | — |
+| GET | `/api/tenant/portal/client/invoice/:invoiceId/documents/package` | — |
 | GET | `/api/tenant/portal/client/invoice/:invoiceId/documents/zip` | — |
 | GET | `/api/tenant/portal/client/invoice/:invoiceId/pdf` | — |
 | GET | `/api/tenant/portal/client/messages` | — |
@@ -2121,7 +2143,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/portal/clients/:clientId/people/:id/invite` | — |
 | POST | `/api/tenant/portal/clients/:clientId/people/:id/revoke` | — |
 | GET | `/api/tenant/portal/invoice-bundles/:invoiceId` | — |
-| POST | `/api/tenant/portal/invoice-bundles/:invoiceId` | — |
+| POST | `/api/tenant/portal/invoice-bundles/:invoiceId` | yes |
 | POST | `/api/tenant/portal/invoice-bundles/:invoiceId/withdraw` | — |
 | GET | `/api/tenant/portal/me` | — |
 | POST | `/api/tenant/portal/me/profile` | — |
@@ -2169,6 +2191,7 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/proformas/` | — |
 | GET | `/api/tenant/proformas/advances` | — |
 | GET | `/api/tenant/proformas/advances/:id` | — |
+| GET | `/api/tenant/proformas/deposit-cover` | — |
 | POST | `/api/tenant/proformas/pay` | — |
 
 ### `tenant/public`

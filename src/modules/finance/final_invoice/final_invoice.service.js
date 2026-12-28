@@ -30,6 +30,8 @@ const executor = require("../../../services/workflow/executor");
 const onApproved = require("../../../services/workflow/on-approved");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
+// Read when used: the package reads the invoice's paper, which reads this module.
+const supportingBills = () => require("../invoice_package/invoice_package.service");
 const { withMoneyLog } = require("../../../shared/observability/money-log");
 const { catalogueItems, withNature, naturesOf, assertBilled } = require("../../../shared/finance/billed-charges");
 const { assertOffered } = require("../../../shared/finance/retired-charges");
@@ -210,19 +212,13 @@ const AS_QUOTED = { reason: null, trail: null };
  * refusing the copy.
  */
 async function assertPricedSource(client, {
-  invoice, entityId, dossierId, quotationId = null, lines, override = null, approves = false, asAccepted = false, actor = {},
+  invoice, entityId, dossierId, quotationId = null, lines, override = null, approves = false, asAccepted = false,
 }) {
   const dossier = dossierId || (invoice && invoice.dossier_id) || null;
-  /* MOD-76/Q18, owner decision (warn by default, guide's default): before
-   * any pricing question is asked, the file's reconciliation gate. Runs even
-   * under FREE pricing — the gate asks "is this file settled", not "how is
-   * it priced" — and only when there IS a dossier: an invoice with no file
-   * behind it has no reconciliation to obey. `once` distinguishes the act
-   * of drafting (invoice === null — warn loudly, notify the validators)
-   * from later line edits (audit only, so Finance is not pinged per saved
-   * typo). When block_final_invoice is on this THROWS 422 instead (same
-   * throw shape as the pricing failures below). */
-  if (dossier) await reconciliation.invoiceGateFor(client, { dossierId: dossier, actor, once: !invoice });
+  // Before any question of price: no invoice on a file whose reconciliation is
+  // not settled (owner, 28/12/2026). Under FREE pricing too. An invoice with no
+  // file behind it has no reconciliation to wait for.
+  if (dossier) await reconciliation.invoiceGateFor(client, { dossierId: dossier });
 
   const policy = await pricingPolicy(client);
   if (policy.mode === "FREE" || !Array.isArray(lines) || !lines.length) return AS_QUOTED;
@@ -436,7 +432,7 @@ async function createDraftCore(client, opts) {
   // behind. The quotation-conversion path passes lines lifted straight off the
   // quotation (`asAccepted`), so it reconciles against itself and sails through.
   const { lines } = await checkedLines(client, { entityId, dossierId, quotationId, lines: asked, had: [] });
-  const priced = await assertPricedSource(client, { invoice: null, entityId, dossierId, quotationId, lines, override: pricingOverride, approves, asAccepted, actor });
+  const priced = await assertPricedSource(client, { invoice: null, entityId, dossierId, quotationId, lines, override: pricingOverride, approves, asAccepted });
   const invoice = await repo.insertInvoice(client, {
     entity_id: entityId, client_id: clientId, dossier_id: dossierId, quotation_id: quotationId, type: "FINAL",
     status: "DRAFT", issued_by: await resolveActorId(client, actor.user_id),
@@ -485,8 +481,10 @@ async function updateDraft(client, { invoiceId, patch = {}, lines: asked = null,
     ? await checkedLines(client, { entityId: inv.entity_id, dossierId, quotationId, lines: asked, had: await repo.listLines(client, invoiceId) })
     : { lines: null };
   const priced = Array.isArray(lines)
-    ? await assertPricedSource(client, { invoice: inv, entityId: inv.entity_id, dossierId, quotationId, lines, override: pricingOverride, approves, actor })
+    ? await assertPricedSource(client, { invoice: inv, entityId: inv.entity_id, dossierId, quotationId, lines, override: pricingOverride, approves })
     : null;
+  // Moved to another file with its lines as they are: that file is asked too.
+  if (!priced && patch.dossier_id && patch.dossier_id !== inv.dossier_id) await reconciliation.invoiceGateFor(client, { dossierId: patch.dossier_id });
   await client.query("BEGIN");
   try {
     const fields = { quotation_id: quotationId };
@@ -510,13 +508,20 @@ async function updateDraft(client, { invoiceId, patch = {}, lines: asked = null,
  * and it is the day of its entry, its number and its due date (E2E-88). It used
  * to be the day of the approval, so an invoice dated for the new year was
  * refused by a month that did not exist, after its approver had said yes.
+ *
+ * Its supporting bills go with it (BIL-05, owner, 28/12/2026: "we dont submit
+ * invoices without supporting documents"): what the client pays back is proved
+ * to the franc, or somebody wrote why it cannot be, before anybody is asked to
+ * approve. Whoever approves the invoice approves both.
  */
-async function submit(client, { invoiceId, entryDate, sourceDocRef = ref(invoiceId), actor = {}, ip = null }) {
+async function submit(client, { invoiceId, entryDate, sourceDocRef = ref(invoiceId), slug = null, actor = {}, ip = null }) {
   const inv = await repo.getInvoice(client, invoiceId);
   if (!inv) throw new AppError("NOT_FOUND", "Invoice not found", 404);
   if (inv.status !== "DRAFT") throw new AppError("BAD_STATE", "Only a DRAFT invoice can be submitted", 422);
   const saved = await repo.listLines(client, invoiceId);
   if (saved.length === 0) throw new AppError("NO_LINES", "Invoice has no lines", 422);
+  // Its sheet may have been opened again since the draft was saved.
+  if (inv.dossier_id) await reconciliation.invoiceGateFor(client, { dossierId: inv.dossier_id });
   // Again: a draft can wait while the dictionary changes, and one saved before
   // its charges said what they are can hold a disbursement as a service (E2E-89).
   const { lines: lineRows, reasonsOwed } = await checkedLines(client, {
@@ -531,6 +536,8 @@ async function submit(client, { invoiceId, entryDate, sourceDocRef = ref(invoice
   }
   await journalEntry.openPeriodFor(client, { entityId: inv.entity_id, entryDate });
   const noTaxNumber = await taxNumberMissing(client, inv);
+  // Each bill is opened here, before a transaction is held.
+  await supportingBills().assertReady(client, { invoiceId, slug });
 
   await client.query("BEGIN");
   try {
@@ -541,6 +548,7 @@ async function submit(client, { invoiceId, entryDate, sourceDocRef = ref(invoice
     const determined = await determination.resolve(client, { context: "sale", counterpartAccount: CLIENT_HEADING, entryDate, lines: econLines });
     await assertPostable(client, inv, determined.lines);
     if (reasonsOwed.length) throw reasonRequired(reasonsOwed);
+    await supportingBills().submitWithInvoice(client, { invoiceId, actor });
     const started = await executor.start(client, { eventTypeKey: events.ISSUED, entityRef: ref(invoiceId), amountXaf: determined.totals.total, actorUserId: actor.user_id || null });
     await emitEvent(client, { eventTypeKey: events.ISSUED, moduleKey: events.MODULE, entityRef: ref(invoiceId), actorUserId: actor.user_id || null });
     let posted = null;

@@ -20,6 +20,7 @@
  */
 
 const { nested } = require("./helpers/nested-transaction");
+const { settled, explained } = require("./helpers/settled-file");
 
 const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
 const d = hasDb ? describe : describe.skip;
@@ -103,6 +104,7 @@ d("the price typed for a family (real Postgres)", () => {
       [`Example Imports ${n}`, `C-${n}`],
     );
     const { dossier_id: dossierId } = await one("INSERT INTO dossier (ref, entity_id, client_id, status) VALUES ($1,$2,$3,'OPEN') RETURNING dossier_id", [`F-${n}`, ENTITY, clientId]);
+    await settled(c, dossierId);
     return quotations.createDraft(c, {
       data: { entity_id: ENTITY, client_id: clientId, dossier_id: dossierId, currency: "XAF", lines: LINES(), ...PRICED, family_prices: { [KEY]: PRICE }, ...over }, actor,
     });
@@ -182,7 +184,7 @@ d("the price typed for a family (real Postgres)", () => {
     const changed = await undone(() => invoices.updateDraft(c, { invoiceId, lines: fewer, actor }));
     expect(amounts(changed)[2]).toBe(Math.round(100 * Number(kilo.unit_price)));
 
-    const { posted } = await invoices.submit(c, { invoiceId, entryDate: today, actor });
+    const { posted } = await invoices.submit(c, { invoiceId: await explained(c, invoiceId), entryDate: today, actor });
     await c.query("SET CONSTRAINTS ALL IMMEDIATE");
     await c.query("SET CONSTRAINTS ALL DEFERRED");
     expect(Number(posted.invoice.total_ttc)).toBe(total);

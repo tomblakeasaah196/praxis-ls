@@ -859,6 +859,23 @@ async function messageFor(c, { person, topic, thread, batch, lang, ctx, clientId
 }
 
 /**
+ * The rows that would tell somebody by email what an email has just brought
+ * them. Sending an invoice with its supporting bills emails the client and
+ * shares the same documents here (BIL-05): whoever received it is not written
+ * to again a minute later. Everybody else, and every phone, still hears.
+ */
+async function hadByEmail(c, rows) {
+  const shared = rows.filter((r) => r.event_key === "invoice_bundle.published");
+  if (!shared.length) return null;
+  const idOf = (r) => String(r.item_ref).split(":")[1];
+  const sent = await repo.emailedPackages(c, [...new Set(shared.map(idOf))]);
+  return (r, email) => {
+    const readers = r.event_key === "invoice_bundle.published" ? sent.get(idOf(r)) : null;
+    return Boolean(readers && readers.has(String(email).trim().toLowerCase()));
+  };
+}
+
+/**
  * Send what is waiting for one client, topic (and conversation), on the
  * channels of this stage. Throws after trying everybody when a send failed,
  * so the job is retried; what did go out is claimed and is not repeated.
@@ -884,13 +901,16 @@ async function deliver(c, { tenant, clientId, topic, thread = null, stage }) {
     // email channel with the rest of its batch, but never written into one.
     const told = channel === "email" ? rows.filter((r) => !PUSH_ONLY.has(r.event_key)) : rows;
     const batch = await resolve(c, { clientId, topic, rows: told });
+    const hadIt = channel === "email" ? await hadByEmail(c, told) : null;
     if (people.length) ctx = ctx || (await context(c, tenant));
 
     for (const person of people) {
       if (isOff(person, channel, topic)) continue;
       if (channel === "push" && !Number(person.devices)) continue;
       const lang = languageOf(person, profile, only);
-      const msg = await messageFor(c, { person, topic, thread, batch, lang, ctx, clientId, channel });
+      const news = hadIt ? told.filter((r) => !hadIt(r, person.email)) : told;
+      const theirs = news.length === told.length ? batch : await resolve(c, { clientId, topic, rows: news });
+      const msg = await messageFor(c, { person, topic, thread, batch: theirs, lang, ctx, clientId, channel });
       if (!msg) continue;
       const scopeKey = `${channel}:${topic}:${thread || "-"}`;
       if (channel === "email" && topic === "MESSAGES" &&

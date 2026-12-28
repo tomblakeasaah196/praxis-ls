@@ -50,6 +50,7 @@
 
 const repo = require("./attachment_outbox.repo");
 const variants = require("./attachment_variants");
+const { hasOriginal, originalKey } = require("./document_vault.originals");
 const imagePipeline = require("../../../services/image-pipeline.service");
 const storage = require("../../../services/storage.service");
 const { audit, resolveActorId } = require("../../../shared/events/emit");
@@ -233,6 +234,8 @@ async function annotateUnlinkedScans(client, ownerTable, rows) {
  *   · the pipeline derivatives — `<master>.<variant>.<format>` for the two
  *     variants the document profile writes, derived the same way the writer
  *     derived them (imagePipeline.derivativeKey);
+ *   · the PDF a lighter copy was made from, while it is kept
+ *     (document_vault.originals.js);
  *   · the site ladder — both what the attempt RECORDED (exact) and the full
  *     candidate ladder (for the crash window between writing the last
  *     derivative and recording it).
@@ -247,6 +250,7 @@ function byteKeysFor(storagePath, recordedVariantKeys) {
       keys.add(imagePipeline.derivativeKey(storagePath, variant, format));
     }
   }
+  if (hasOriginal(storagePath)) keys.add(originalKey(storagePath));
   for (const width of variants.VARIANT_WIDTHS) {
     for (const format of variants.VARIANT_FORMATS) {
       keys.add(variants.variantKey(storagePath, width, format));

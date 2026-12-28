@@ -99,6 +99,7 @@ const SHIPPED_CHAINS = new Set([
   "Quotation",
   "Supplier change approval",
   "Supplier invoice",
+  "Supporting Bills",
   "Transit Order",
   "Treasury account change approval",
 ]);

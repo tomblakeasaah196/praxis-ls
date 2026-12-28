@@ -1749,6 +1749,7 @@ async function storeMailFile(client, { inboundId, content, contentType, filename
     originalName: filename,
     clientId: party && party.kind === "client" ? party.id : null,
     supplierId: party && party.kind === "supplier" ? party.id : null,
+    exact: true, // an email is kept as it was received
     actor: { user_id: null },
   });
   return doc.doc_id;
