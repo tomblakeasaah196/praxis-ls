@@ -18,6 +18,9 @@ const { AppError } = require("../utils/errors");
 const IDLE_MS = 60 * 1000;
 /** An upload is waiting: past this, the file is kept as it came. */
 const LIGHTEN_MS = 25 * 1000;
+const MEASURE_MS = 30 * 1000;
+/** Twenty scans of a few megabytes each take seconds; a hundred megabytes, most of a minute. */
+const JOIN_MS = 120 * 1000;
 
 /** The thread in use: { worker, jobs, idle }. */
 let held = null;
@@ -45,8 +48,8 @@ function start() {
   return h;
 }
 
-/** One task, done in the thread. */
-function run(task, input, { within }) {
+/** One task, done in the thread. `moved`: memory handed over to it instead of copied. */
+function run(task, input, { within, moved = [] }) {
   if (!held) held = start();
   const h = held;
   clearTimeout(h.idle);
@@ -55,7 +58,7 @@ function run(task, input, { within }) {
   const job = new Promise((resolve, reject) => {
     h.jobs.set(id, { resolve, reject });
     timer = setTimeout(() => stop(h, new AppError("PDF_TIMEOUT", "This document took too long to prepare. Try again in a minute.", 503)), within);
-    h.worker.postMessage({ id, task, input });
+    h.worker.postMessage({ id, task, input }, moved);
   });
   return job.finally(() => {
     clearTimeout(timer);
@@ -88,7 +91,29 @@ async function lighter(pdf) {
   }
 }
 
+const bytes = (b) => Uint8Array.from(b);
+
+/**
+ * How many pages a file makes. Throws with `code` PROTECTED or UNREADABLE for one
+ * that cannot be put in a package.
+ *
+ * @param {Buffer} file
+ * @param {"pdf" | "image"} kind
+ */
+async function pagesIn(file, kind) {
+  const copy = bytes(file);
+  return (await run("measure", { file: copy, kind }, { within: MEASURE_MS, moved: [copy.buffer] })).pages;
+}
+
+/** One PDF of several papers (pdf-join.js), with the page each starts on. */
+async function joined({ title, author, language, parts }) {
+  const copies = parts.map((p) => bytes(p.file));
+  const input = { title, author, language, parts: parts.map((p, i) => ({ ...p, file: copies[i] })) };
+  const out = await run("join", input, { within: JOIN_MS, moved: copies.map((c) => c.buffer) });
+  return { pages: out.pages, starts: out.starts, pdf: Buffer.from(out.pdf.buffer, out.pdf.byteOffset, out.pdf.byteLength) };
+}
+
 /** Stop the thread now, for a process (or a test) that is ending. */
 const close = () => { if (held) stop(held); };
 
-module.exports = { run, lighter, close };
+module.exports = { run, lighter, pagesIn, joined, close };

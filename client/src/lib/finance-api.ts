@@ -109,6 +109,10 @@ export type RealCost = {
 export const listRealCosts = (dossierId: string, invoiceId?: string | null) =>
   tenant<RealCost[]>(`/final-invoices/real-costs?dossier_id=${encodeURIComponent(dossierId)}${invoiceId ? `&invoice_id=${encodeURIComponent(invoiceId)}` : ""}`);
 
+/** Whether a file can be invoiced: `why_not` is null once its reconciliation is settled. */
+export type FileReady = { status: string; why_not: string | null };
+export const fileReadyToInvoice = (dossierId: string) => tenant<FileReady>(`/invoice-packages/file-ready?dossier_id=${encodeURIComponent(dossierId)}`);
+
 /** An invoice of the file that bills something already, credit notes deducted. It has no number until it is approved. */
 export type BilledOn = { invoice_id: string; doc_number: string | null; status: string; day: string | null; amount: number };
 /** What the file's other invoices bill of a charge already, one still in draft

@@ -110,7 +110,7 @@ const CASES = {
       "allClear", "noPaid", "noProofs", "invoice", "invoices", "dueWhen", "wasDue",
       "state.DUE", "state.OVERDUE", "state.PART_PAID", "state.PAID",
       "state.IN_REVIEW", "state.CANCELLED", "leftToPay", "total", "paidAmount", "creditedAmount",
-      "inReviewAmount", "issued", "dueOn", "lines", "docs.title", "docs.count", "docs.all", "docs.show", "docs.hide",
+      "inReviewAmount", "issued", "dueOn", "lines", "docs.title", "docs.count", "docs.onePdf", "docs.all", "docs.show", "docs.hide",
       "docs.about", "proof.SUBMITTED", "proof.CONFIRMED", "proof.REJECTED",
     ],
     PROSE: [

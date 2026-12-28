@@ -295,7 +295,6 @@
     "client/src/features/portal/client-kyc.tsx": 1,
     "client/src/features/portal/client-portal-people.tsx": 1,
     "client/src/features/portal/client-portal-staff.tsx": 1,
-    "client/src/features/portal/invoice-bundle-modal.tsx": 1,
     "client/src/features/procurement/goods-received.tsx": 1,
     "client/src/features/procurement/purchase-orders.tsx": 3,
     "client/src/features/procurement/supplier-invoices.tsx": 2,

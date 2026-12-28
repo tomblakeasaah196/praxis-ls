@@ -32,10 +32,6 @@ const schemas = {
     payment_proof_id: z.string().guid(),
     treasury_account_id: z.string().guid().optional().nullable(),
   }),
-  aiPublishBundle: z.object({
-    invoice_id: z.string().guid(),
-    doc_ids: z.array(z.string().guid()).max(200),
-  }),
   aiWithdrawBundle: z.object({ invoice_id: z.string().guid() }),
   // A reply to a client in their portal chat (14170): General, or one shipment's thread.
   aiChatReply: z.object({

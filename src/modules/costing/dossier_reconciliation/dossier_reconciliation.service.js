@@ -489,7 +489,7 @@ async function unaccountedEntryFor(client, { dossierId, costEntryId }) {
  * is uploaded through the vault first (so it is hashed, typed and findable from
  * the file's 360), and this records that it proves THIS line.
  */
-async function attachDocument(client, { dossierId, costingLineId, docId, note = null, actor = {}, ip = null }) {
+async function attachDocument(client, { dossierId, costingLineId, docId, note = null, amount = null, actor = {}, ip = null }) {
   const header = await ensureOpen(client, { dossierId, actor });
   assertEditable(header);
   if (!(await repo.costingLineOnDossier(client, { dossierId, costingLineId }))) {
@@ -508,7 +508,7 @@ async function attachDocument(client, { dossierId, costingLineId, docId, note = 
         actorUserId: actor.user_id || null,
       });
     }
-    await repo.attachDocument(client, { lineId: line.line_id, docId, note, actorUserId: actor.user_id || null });
+    await repo.attachDocument(client, { lineId: line.line_id, docId, note, amount, actorUserId: actor.user_id || null });
     await proofObligations.clearForBudgetLine(client, costingLineId);
     await emitEvent(client, {
       eventTypeKey: events.PROOF_ATTACHED, moduleKey: MODULE,
@@ -1062,15 +1062,20 @@ const BEFORE_INVOICE = {
  * value companies still hold is read by nothing.
  */
 async function invoiceGateFor(client, { dossierId }) {
-  const status = await invoiceStanding(client, { dossierId });
-  if (status === "SETTLED") return { status };
-  throw new AppError("RECONCILIATION_UNSETTLED", BEFORE_INVOICE[status] || BEFORE_INVOICE.OPEN, 422, { status, dossier_id: dossierId });
+  const { status, why_not: why } = await invoiceStanding(client, { dossierId });
+  if (why) throw new AppError("RECONCILIATION_UNSETTLED", why, 422, { status, dossier_id: dossierId });
+  return { status };
 }
 
-/** Where the file's sheet stands: OPEN, SUBMITTED or SETTLED. A file nobody has started to reconcile is OPEN. */
+/**
+ * Where the file's sheet stands (OPEN, SUBMITTED or SETTLED), and why it cannot
+ * be invoiced yet: null once it can. A file nobody has started to reconcile is
+ * OPEN. The New Draft window asks it before anybody types a line.
+ */
 async function invoiceStanding(client, { dossierId }) {
   const header = await repo.forDossier(client, dossierId);
-  return header ? header.status : "OPEN";
+  const status = header ? header.status : "OPEN";
+  return { status, why_not: status === "SETTLED" ? null : BEFORE_INVOICE[status] || BEFORE_INVOICE.OPEN };
 }
 
 /**
@@ -1129,8 +1134,58 @@ async function receiptsOwed(client, { userId = null } = {}) {
   return { count: items.length, total_ttc: rules.round2(items.reduce((s, r) => s + r.claimed_ttc, 0)), items };
 }
 
+/**
+ * A bill Finance brought in on an invoice, put on the line of the sheet it
+ * proves, so that Operations finds it where they look (BIL-05, owner,
+ * 28/12/2026: "upload here directly so ops sees everything clearly").
+ *
+ * The invoice comes after the sheet is settled, so this is the one thing that
+ * still joins a settled sheet. It is evidence and changes no figure: a line
+ * keeps its amount, its reason and its day, and one nobody had recorded stays
+ * at what it was paid. `itemId` is the charge; of its lines, the first without
+ * a document.
+ *
+ * `amount` is in francs, as the invoice is. Answers the line, or null when the
+ * sheet has none for this charge: the document is then on the file alone.
+ */
+async function fileEvidence(client, { dossierId, itemId, docId, note = null, amount = null, actor = {}, ip = null }) {
+  const sheet = await sheetFor(client, { dossierId });
+  const theirs = sheet.reconciliation_id ? sheet.lines.filter((l) => l.dictionary_item_id === itemId) : [];
+  const line = theirs.find((l) => !l.documents.length) || theirs[0];
+  if (!line) return null;
+  const by = await resolveActorId(client, actor.user_id);
+  const held = line.line_id ? line : await repo.upsertLine(client, {
+    reconciliationId: sheet.reconciliation_id, costingLineId: line.costing_line_id, actorUserId: by,
+    fields: { actual_ttc: null, actual_source: null, spent_on: null, variance_reason: null, reason_group_id: null, returned_amount: null },
+  });
+  const rate = Number(sheet.exchange_rate_to_xaf) || 1;
+  await repo.attachDocument(client, {
+    lineId: held.line_id, docId, note, actorUserId: by,
+    amount: amount === null ? null : Math.round((amount / rate) * 100) / 100,
+  });
+  await proofObligations.clearForBudgetLine(client, line.costing_line_id);
+  await audit(client, {
+    actorUserId: actor.user_id || null, action: events.PROOF_ATTACHED, moduleKey: MODULE,
+    entityRef: ref(sheet.reconciliation_id), after: { costing_line_id: line.costing_line_id, doc_id: docId, from_invoice: true }, ip,
+  });
+  return line;
+}
+
+/** The same bill taken off again, by who brought it in on the invoice: off every line of the file it was put on. */
+async function dropEvidence(client, { dossierId, docId, actor = {}, ip = null }) {
+  const header = await repo.forDossier(client, dossierId);
+  if (!header) return;
+  for (const d of (await repo.documentsFor(client, header.reconciliation_id)).filter((x) => x.doc_id === docId)) {
+    await repo.detachDocument(client, { lineId: d.line_id, docId });
+    await audit(client, {
+      actorUserId: actor.user_id || null, action: events.PROOF_ATTACHED, moduleKey: MODULE,
+      entityRef: ref(header.reconciliation_id), before: { costing_line_id: d.costing_line_id, doc_id: docId, from_invoice: true }, ip,
+    });
+  }
+}
+
 module.exports = {
-  sheetFor, get,
+  sheetFor, get, fileEvidence, dropEvidence,
   patchLine, applyReason, attachDocument, detachDocument,
   submit, reject, settlePreview, settle, reopen,
   receiptsOwed,

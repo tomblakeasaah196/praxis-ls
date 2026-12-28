@@ -487,13 +487,14 @@ export const en = {
       title: "Supporting documents",
       count: "Supporting documents: {{count}}",
       shared: "Shared {{when}}",
+      onePdf: "Download as one PDF",
       all: "Download all (.zip)",
       show: "See the files",
       hide: "Hide the files",
       downloadOne: "Download {{name}}",
       about: "About these documents",
       info:
-        "The receipts behind the amounts paid on your behalf. The ZIP holds the invoice and every document, numbered in the order of its lines.",
+        "The receipts behind the amounts paid on your behalf, in the order of the invoice's lines. One PDF holds the invoice and all of them; the ZIP holds the same as separate files.",
       zipName: "documents",
     },
     proof: {
@@ -1268,13 +1269,14 @@ export const fr = {
       title: "Justificatifs",
       count: "Justificatifs : {{count}}",
       shared: "Partagés {{when}}",
+      onePdf: "Télécharger en un seul PDF",
       all: "Tout télécharger (.zip)",
       show: "Voir les fichiers",
       hide: "Masquer les fichiers",
       downloadOne: "Télécharger {{name}}",
       about: "À propos de ces justificatifs",
       info:
-        "Les reçus des sommes payées pour votre compte. Le ZIP contient la facture et chaque justificatif, numérotés dans l’ordre de ses lignes.",
+        "Les reçus des sommes payées pour votre compte, dans l’ordre des lignes de la facture. Le PDF unique contient la facture et tous les justificatifs ; le ZIP contient les mêmes en fichiers séparés.",
       zipName: "justificatifs",
     },
     proof: {

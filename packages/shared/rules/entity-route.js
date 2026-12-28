@@ -83,6 +83,8 @@ const DETAIL = {
   delivery_note: { prefix: "/operations/delivery-notes/" },
   costing: { prefix: "/costing/costing/" },
   cash_request: { prefix: "/payments/requests/" },
+  // The supporting bills of an invoice (16041), by the invoice they are of.
+  invoice_package: { prefix: "/billing/supporting-bills/" },
   corporate_entity: { prefix: "/master/corporate-entities/" },
   treasury_account: { prefix: "/master/treasury-accounts/" },
   // A candidate's own page (14760): an @mention, a booked interview and a

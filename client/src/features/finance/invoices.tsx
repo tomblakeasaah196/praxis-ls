@@ -14,6 +14,7 @@ import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { InvoiceViews } from "./invoice-view-switch";
 import { invoiceStatus } from "./shared";
+import { supportingBillsPath } from "./supporting-bills-words";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { Pill } from "@/components/ui/pill";
 import { Button } from "@/components/ui/button";
@@ -23,7 +24,6 @@ import {
   InvoiceSubmitForm,
   InvoiceEditForm,
 } from "./invoice-forms";
-import { InvoiceBundleModal } from "@/features/portal/invoice-bundle-modal";
 import { useCan } from "@/lib/route-access";
 
 function invField(r: Record<string, unknown>, keys: string[]): unknown {
@@ -44,7 +44,6 @@ export function InvoicesPage() {
     unknown
   > | null>(null);
   const [editId, setEditId] = React.useState<string | null>(null);
-  const [shareId, setShareId] = React.useState<string | null>(null);
   const [clientName, setClientName] = React.useState<Record<string, string>>(
     {},
   );
@@ -195,15 +194,14 @@ export function InvoicesPage() {
               </Button>
             </>
           )}
-          {/* Only a posted invoice can be shared, and only a posted one has a sum still to pay. */}
-          {r.owed !== null && r.owed !== undefined && String(invField(r, ["type"]) ?? "FINAL").toUpperCase() === "FINAL" && (
+          {String(invField(r, ["type"]) ?? "FINAL").toUpperCase() === "FINAL" && (
             <Button
               size="sm"
               variant="outline"
-              onClick={() => setShareId(String(invField(r, ["invoice_id", "id"]) ?? ""))}
-              title={tr("Send the invoice and its supporting documents to the client's portal")}
+              onClick={() => navigate(supportingBillsPath(String(invField(r, ["invoice_id", "id"]) ?? "")))}
+              title={tr("Check the bills behind the invoice, and send it to the client")}
             >
-              {tr("Share with Client")}
+              {tr("Supporting Bills")}
             </Button>
           )}
           <Button
@@ -269,7 +267,6 @@ export function InvoicesPage() {
         onClose={() => setEditId(null)}
         onSaved={reload}
       />
-      <InvoiceBundleModal invoiceId={shareId} onClose={() => setShareId(null)} />
     </section>
   );
 }

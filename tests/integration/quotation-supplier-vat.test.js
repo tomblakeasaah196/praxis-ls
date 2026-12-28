@@ -31,6 +31,7 @@
 const fs = require("fs");
 const path = require("path");
 const { nested } = require("./helpers/nested-transaction");
+const { settled, explained } = require("./helpers/settled-file");
 
 const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
 const d = hasDb ? describe : describe.skip;
@@ -97,6 +98,7 @@ d("supplier VAT from the costing to the ledger (real Postgres)", () => {
       "INSERT INTO dossier (ref, entity_id, client_id, status) VALUES ($1,$2,$3,'OPEN') RETURNING dossier_id",
       [`F-${n}`, ENTITY, clientId],
     );
+    await settled(c, dossierId);
     return { clientId, dossierId };
   }
 
@@ -289,7 +291,7 @@ d("supplier VAT from the costing to the ledger (real Postgres)", () => {
     const draft = await invoices.get(c, invoiceId);
     expect(draft.lines.map((l) => [l.label, Number(l.line_ht), l.is_disbursement])).toEqual([["Agency Fees", 250000, false], ["Port Charges", 5300663, true], ["Handling", 2981250, true]]);
 
-    const { posted } = await invoices.submit(c, { invoiceId, entryDate: today, actor });
+    const { posted } = await invoices.submit(c, { invoiceId: await explained(c, invoiceId), entryDate: today, actor });
     await c.query("SET CONSTRAINTS ALL IMMEDIATE");
     await c.query("SET CONSTRAINTS ALL DEFERRED");
     expect(Number(posted.invoice.total_ttc)).toBe(8580038);
@@ -327,7 +329,7 @@ d("supplier VAT from the costing to the ledger (real Postgres)", () => {
   test("a credit note takes each charge back as it was billed", () => isolated(async () => {
     const { clientId, dossierId } = await newFile();
     const inv = await invoices.createDraft(c, { entityId: ENTITY, clientId, dossierId, lines: [{ dictionary_item_id: port, label: "Port Charges", qty: 2, unit_price: 20000, supplier_vat_amount: 7700 }], actor });
-    await invoices.submit(c, { invoiceId: inv.invoice_id, entryDate: today, actor });
+    await invoices.submit(c, { invoiceId: await explained(c, inv.invoice_id), entryDate: today, actor });
     const line = { dictionary_item_id: port, label: "Port Charges", amount: 47700, is_disbursement: false };
     // Called a service, it would have taken back a VAT the client was never charged.
     const note = await creditNotes.createDraft(c, { entityId: ENTITY, reversesInvoiceId: inv.invoice_id, lines: [line], actor });

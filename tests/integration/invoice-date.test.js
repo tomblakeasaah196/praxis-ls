@@ -23,6 +23,7 @@
 
 const { nested } = require("./helpers/nested-transaction");
 const approvalChain = require("./helpers/approval-chain");
+const { settled, explained } = require("./helpers/settled-file");
 
 const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
 const d = hasDb ? describe : describe.skip;
@@ -112,6 +113,7 @@ d("the day chosen for an invoice (real Postgres)", () => {
       "INSERT INTO dossier (ref, entity_id, client_id, status) VALUES ($1,$2,$3,'OPEN') RETURNING dossier_id",
       [`FI-${name.slice(0, 3)}-${tag}`, ENTITY, id],
     );
+    await settled(c, file);
     await c.query(
       "INSERT INTO milestone_instance (dossier_id, stage_seq, code, label, auto_advance_on_event) VALUES ($1, 9, 'FILE_CLOSED', 'Final invoice and file closed', 'invoice.issued')",
       [file],
@@ -180,7 +182,7 @@ d("the day chosen for an invoice (real Postgres)", () => {
     const { invoice_id: id } = await draftFor(client);
     const ref = `invoice:${id}`;
 
-    const sent = await invoices.submit(c, { invoiceId: id, entryDate: CHOSEN, actor: maker });
+    const sent = await invoices.submit(c, { invoiceId: await explained(c, id), entryDate: CHOSEN, actor: maker });
     expect(sent.posted).toBeNull();
     expect(sent.invoice).toMatchObject({ status: "SUBMITTED_FOR_APPROVAL", issued_on: CHOSEN, doc_number: null, entry_id: null });
     // It has no number yet, so its approver reads who it is for, and on which file.
@@ -194,7 +196,7 @@ d("the day chosen for an invoice (real Postgres)", () => {
     await dispatch(ref);
     expect(await step(client)).toBe("PENDING");
 
-    await invoices.submit(c, { invoiceId: id, entryDate: CHOSEN, actor: maker });
+    await invoices.submit(c, { invoiceId: await explained(c, id), entryDate: CHOSEN, actor: maker });
     await answer(ref, "approve");
     await c.query("SET CONSTRAINTS ALL IMMEDIATE");
     const posted = await invoices.get(c, id);
@@ -208,7 +210,7 @@ d("the day chosen for an invoice (real Postgres)", () => {
   test("a day the books cannot take is refused at Submit, before anybody is asked to approve", () => isolated(async () => {
     await chainOn("invoice.issued");
     const { invoice_id: id } = await draftFor(await newClient("Early"));
-    const submit = (entryDate) => invoices.submit(c, { invoiceId: id, entryDate, actor: maker });
+    const submit = async (entryDate) => invoices.submit(c, { invoiceId: await explained(c, id), entryDate, actor: maker });
 
     await expect(submit(CLOSED)).rejects.toMatchObject({
       code: "PERIOD_NOT_OPEN", status: 422, details: { books: { day: CLOSED, reason: "CLOSED", first_open: REOPENS } },
@@ -235,7 +237,7 @@ d("the day chosen for an invoice (real Postgres)", () => {
     // What a draft saved before that rule still holds.
     await c.query("UPDATE invoice_line SET is_disbursement = false WHERE invoice_id = $1", [id]);
     expect(await invoices.previewTotals(c, { invoiceId: id, entryDate: CHOSEN })).toMatchObject({ totals: { disbursement_total: 40000, subtotal_ht: 0, tax_total: 0 } });
-    const { posted } = await invoices.submit(c, { invoiceId: id, entryDate: CHOSEN, actor: maker });
+    const { posted } = await invoices.submit(c, { invoiceId: await explained(c, id), entryDate: CHOSEN, actor: maker });
     expect(await stored()).toMatchObject({ is_disbursement: true });
     expect((await legs(posted.invoice.entry_id)).slice(1)).toEqual([["4731", 0, 40000]]);
   }));
@@ -297,7 +299,7 @@ d("the day chosen for an invoice (real Postgres)", () => {
   test("an invoice still to be approved prints as a draft and is sent to nobody (INV-03)", () => isolated(async () => {
     await chainOn("invoice.issued");
     const { invoice_id: id } = await draftFor(await newClient("Unsent"));
-    await invoices.submit(c, { invoiceId: id, entryDate: CHOSEN, actor: maker });
+    await invoices.submit(c, { invoiceId: await explained(c, id), entryDate: CHOSEN, actor: maker });
     const { data } = await templates.loadRecord(c, "FINAL_INVOICE", id);
     expect(data).toMatchObject({ number: null, draft: true, date: CHOSEN });
     // Its page asks for no payment: "Still Owed 0" would read as paid.

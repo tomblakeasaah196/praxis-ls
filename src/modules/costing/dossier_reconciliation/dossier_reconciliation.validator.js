@@ -44,6 +44,9 @@ const schemas = {
   attachDocument: z.object({
     doc_id: UUID,
     note: z.string().trim().max(500).optional(),
+    // What this document proves of the line, in the currency of the sheet: asked
+    // when a line has several, so an invoice can be checked bill by bill (BIL-05).
+    amount: MONEY.nullish(),
   }),
 
   submit: z.object({ note: z.string().trim().max(2000).optional() }),

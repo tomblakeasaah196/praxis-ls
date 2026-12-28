@@ -113,6 +113,25 @@ function sentRows(links, sends) {
   ];
 }
 
+/**
+ * The times an invoice left with its supporting bills (BIL-05). Each send is
+ * kept with the invoice, whichever way it went; the log adds the ones that did
+ * not leave, and the ids a returned email is recognised by.
+ */
+async function packageSends(client, invoiceId) {
+  const logged = await systemSends(client, `invoice_package:${invoiceId}`);
+  const { rows } = await client.query(
+    `SELECT sent_to AS to_address, CASE WHEN withheld THEN 'SUPPRESSED' ELSE 'SENT' END AS status, sent_at AS at
+       FROM invoice_package_send
+      WHERE invoice_id = $1
+      ORDER BY sent_at DESC
+      LIMIT 10`,
+    [invoiceId],
+  );
+  const known = (r) => logged.some((l) => same(l.to_address, r.to_address) && Math.abs(moment(l.at) - moment(r.at)) < AROUND_MS);
+  return [...logged, ...rows.filter((r) => !known(r))];
+}
+
 const PERSON_REASONS = new Set(["READ_APPROVED", "ACKNOWLEDGED", "ACCEPTED"]);
 const isPerson = (s) => PERSON_REASONS.has(s.sign_reason) || s.party === "EXTERNAL";
 
@@ -183,7 +202,7 @@ async function summary(client, { docType, recordId, language = null }) {
 
   const sigs = await signatures(client, ref);
   const links = await signingLinks(client, ref);
-  const sends = await systemSends(client, ref);
+  const sends = [...await systemSends(client, ref), ...(docType === "FINAL_INVOICE" ? await packageSends(client, recordId) : [])];
 
   let signing = null;
   if (docType === "EMPLOYMENT_CONTRACT") {

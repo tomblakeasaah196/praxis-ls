@@ -2505,6 +2505,24 @@ export declare namespace filePaper {
   ): S[];
 }
 
+/** The supporting bills of a final invoice (schemas/invoice-package.js). */
+export type InvoiceBillInput = { dictionary_item_id: string; doc_id: string; amount?: number | null; note?: string | null };
+export type InvoiceBillUploadInput = { dictionary_item_id: string; amount?: number | null; note?: string | null };
+export type InvoiceBillChange = { dictionary_item_id: string; included?: boolean; amount?: number | null; note?: string | null };
+export type InvoiceBillReasonInput = { dictionary_item_id: string; reason: string | null };
+export type InvoicePackageSendInput = Omit<FilePaperSendInput, "sign_online">;
+export declare namespace invoicePackage {
+  /** The shortest reason that says something to the person who approves it. */
+  const REASON_MIN: number;
+  const addBill: z.ZodType<InvoiceBillInput, unknown>;
+  const uploadBill: z.ZodType<InvoiceBillUploadInput, unknown>;
+  const changeBill: z.ZodType<InvoiceBillChange, unknown>;
+  const removeBill: z.ZodType<{ dictionary_item_id: string }, unknown>;
+  const giveReason: z.ZodType<InvoiceBillReasonInput, unknown>;
+  const send: z.ZodType<InvoicePackageSendInput, unknown>;
+  const nothing: z.ZodTypeAny;
+}
+
 /** Who else hears of a late milestone, beside the person in charge (rules/late-milestones.js). */
 export declare namespace lateMilestones {
   /** The role codes ticked until a company says otherwise. */

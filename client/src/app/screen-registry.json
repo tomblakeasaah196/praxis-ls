@@ -1096,12 +1096,25 @@
         "get_final_invoice",
         "draft_final_invoice",
         "update_final_invoice",
-        "submit_final_invoice",
-        "get_invoice_client_documents",
-        "publish_invoice_documents",
-        "withdraw_invoice_documents"
+        "submit_final_invoice"
       ],
       "title_fr": "Factures"
+    },
+    {
+      "id": "fin_supporting_bills",
+      "title": "Supporting Bills",
+      "title_fr": "Justificatifs de la facture",
+      "route": "/billing/supporting-bills/:id",
+      "area": "billing",
+      "module_key": "MOD-51",
+      "purpose": "The bills behind one final invoice (BIL-05): each charge the client pays back with the documents that prove it, their amounts and notes, what does not agree yet, and the reason when there is no bill. The invoice is submitted once everything agrees; its approver reads both. A person then sends the approved package, one PDF by email and on the client's portal, and the exact file sent is kept.",
+      "actions": [
+        "get_invoice_supporting_bills",
+        "explain_invoice_charge_without_bill",
+        "submit_invoice_supporting_bills",
+        "get_invoice_client_documents",
+        "withdraw_invoice_documents"
+      ]
     },
     {
       "id": "fin_credit_notes",

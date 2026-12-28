@@ -498,7 +498,7 @@ async function createDocument(client, opts) {
   const ext = EXT[storedType] || EXT[contentType] || "bin";
   const contentHash = crypto.createHash("sha256").update(storedBuffer).digest("hex");
   const key = `tenant_${await folderSlug(client, slug)}/vault/doc_${crypto.randomBytes(8).toString("hex")}.${ext}`;
-  await storage.put(storedBuffer, { key, contentType: storedType });
+  await storage.put(storedBuffer, { key, contentType: storedType, ...(maxBytes > MAX_BYTES ? { maxBytes } : {}) });
   await imagePipeline.putDerivatives(key, processed.derivatives);
   const kept = lighter ? await originals.keep(buffer, { key, contentType }) : null;
   const row = await repo.insert(client, {

@@ -115,9 +115,11 @@ describe("the send-point registry describes the code", () => {
   });
 
   test("a mere mention of the key does not satisfy the gate", () => {
-    // Guarding the guard: `invoice.issued` is a real registry row that nothing
-    // sends yet, and it appears in prose in sendpoint.service's header.
-    expect(passes("invoice.issued")).toBe(false);
+    // Guarding the guard: `dossier.milestone` is a real registry row that
+    // nothing sends yet, and the same words name an event of the milestones.
+    expect(ROWS.get("dossier.milestone")).toBe(false);
+    expect(allSrc).toContain("dossier.milestone");
+    expect(passes("dossier.milestone")).toBe(false);
   });
 
   test("auth.otp does not claim a sender the product does not have", () => {

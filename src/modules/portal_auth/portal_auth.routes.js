@@ -114,6 +114,7 @@ router.get("/client/invoice/:invoiceId/pdf", portalAuth("CLIENT"), BILL, pc.invo
 // `zip` is declared before `:docId` so it is never read as a document id.
 router.get("/client/invoice/:invoiceId/documents", portalAuth("CLIENT"), BILL, pc.invoiceDocuments);
 router.get("/client/invoice/:invoiceId/documents/zip", portalAuth("CLIENT"), BILL, pc.invoiceDocumentsZip);
+router.get("/client/invoice/:invoiceId/documents/package", portalAuth("CLIENT"), BILL, pc.invoicePackage);
 router.get("/client/invoice/:invoiceId/documents/:docId", portalAuth("CLIENT"), BILL, pc.invoiceDocument);
 router.get("/client/home", portalAuth("CLIENT"), pc.home);
 router.get("/client/shipments", portalAuth("CLIENT"), OPS, pc.shipments);
@@ -322,10 +323,10 @@ router.post("/settings/invite-defaults", authMiddleware, PORTAL_CLIENT, CP("edit
 router.post("/settings/onboarding-steps", authMiddleware, PORTAL_CLIENT, CP("edit"), v.onboardingStepCreate, pc.createOnboardingStep);
 router.post("/settings/onboarding-steps/:stepKey", authMiddleware, PORTAL_CLIENT, CP("edit"), v.onboardingStepUpdate, pc.updateOnboardingStep);
 router.post("/settings/onboarding-steps/:stepKey/move", authMiddleware, PORTAL_CLIENT, CP("edit"), v.onboardingStepMove, pc.moveOnboardingStep);
-// Finance: share a final invoice's supporting documents with the client in one
-// act (14160). MOD-51 is final invoices — the same grant that issues one.
+// Finance: a final invoice's supporting documents on the client's portal (14160).
+// They are shared by sending the package (`/invoice-packages/:id/send`), once it
+// is approved: here they are read, and withdrawn. MOD-51 is final invoices.
 router.get("/invoice-bundles/:invoiceId", authMiddleware, PORTAL_CLIENT, requirePermission("MOD-51", "view"), pc.staffInvoiceBundle);
-router.post("/invoice-bundles/:invoiceId", authMiddleware, PORTAL_CLIENT, requirePermission("MOD-51", "edit"), v.staffPublishBundle, pc.staffPublishBundle);
 router.post("/invoice-bundles/:invoiceId/withdraw", authMiddleware, PORTAL_CLIENT, requirePermission("MOD-51", "edit"), v.empty, pc.staffWithdrawBundle);
 
 module.exports = { basePath: "/portal", feature: null, router };

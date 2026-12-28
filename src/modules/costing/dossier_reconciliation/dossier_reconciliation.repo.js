@@ -515,13 +515,13 @@ async function applyReasonToLines(client, { reconciliationId, costingLineIds, re
  * one day, the second covers two, and both belong. ON CONFLICT DO NOTHING so
  * attaching the same document twice is a no-op rather than a 23505.
  */
-async function attachDocument(client, { lineId, docId, note, actorUserId }) {
+async function attachDocument(client, { lineId, docId, note, amount = null, actorUserId }) {
   const { rows } = await client.query(
-    `INSERT INTO dossier_reconciliation_document (line_id, doc_id, note, uploaded_by)
-     VALUES ($1, $2, $3, $4)
+    `INSERT INTO dossier_reconciliation_document (line_id, doc_id, note, amount, uploaded_by)
+     VALUES ($1, $2, $3, $4, $5)
      ON CONFLICT (line_id, doc_id) DO NOTHING
      RETURNING *`,
-    [lineId, docId, note || null, actorUserId],
+    [lineId, docId, note || null, amount, actorUserId],
   );
   return rows[0] || null;
 }
@@ -538,7 +538,7 @@ async function detachDocument(client, { lineId, docId }) {
 
 async function documentsFor(client, reconciliationId) {
   const { rows } = await client.query(
-    `SELECT d.recon_document_id, d.line_id, d.doc_id, d.note, d.uploaded_by, d.uploaded_at,
+    `SELECT d.recon_document_id, d.line_id, d.doc_id, d.note, d.amount, d.uploaded_by, d.uploaded_at,
             rl.costing_line_id,
             v.doc_type, v.original_name, v.storage_path, v.status AS doc_status, v.content_hash,
             u.full_name AS uploaded_by_name

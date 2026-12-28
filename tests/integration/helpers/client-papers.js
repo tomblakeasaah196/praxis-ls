@@ -15,6 +15,7 @@
 
 const { nested } = require("./nested-transaction");
 const { noBrowser } = require("./no-browser");
+const { settled, explained } = require("./settled-file");
 const paper = require("../../helpers/printed-paper");
 
 const today = new Date().toISOString().slice(0, 10);
@@ -64,6 +65,8 @@ function clientPapers() {
       `INSERT INTO dossier (${cols.join(", ")}) VALUES (${cols.map((_, i) => `$${i + 1}`).join(", ")}) RETURNING dossier_id`,
       cols.map((k) => (k === "details_json" ? JSON.stringify(row[k]) : row[k])),
     );
+    // A file is invoiced once its reconciliation is settled.
+    await settled(c, dossierId);
     return { clientId: owner, dossierId, ref: row.ref };
   }
 
@@ -75,7 +78,7 @@ function clientPapers() {
   }
   const draftInvoice = async (file, over) => (await svc.invoices.createDraft(c, { entityId: ENTITY, clientId: file.clientId, dossierId: file.dossierId, lines: [line(over)], actor })).invoice_id;
   async function invoiced(file, over) {
-    const id = await draftInvoice(file, over);
+    const id = await explained(c, await draftInvoice(file, over));
     await svc.invoices.submit(c, { invoiceId: id, entryDate: today, actor });
     return id;
   }

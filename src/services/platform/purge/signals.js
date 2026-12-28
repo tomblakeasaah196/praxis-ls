@@ -81,6 +81,8 @@ async function received(c, h, n) {
     if (n.row.type === "FINAL" && !UNISSUED.includes(n.row.status)) out.push(`${name} is visible to the client on their portal.`);
     const { rows } = await c.query("SELECT count(*)::int AS n FROM invoice_client_bundle WHERE invoice_id = $1 AND published_at IS NOT NULL", [n.id]);
     if (rows[0].n) out.push(`${name} was shared with the client in a document bundle.`);
+    const { rows: sent } = await c.query("SELECT sent_to, sent_at FROM invoice_package_send WHERE invoice_id = $1 AND NOT withheld ORDER BY sent_at DESC LIMIT 1", [n.id]);
+    if (sent[0]) out.push(`${name} was sent to the client with its supporting bills (${sent[0].sent_to})${on(sent[0].sent_at)}.`);
   }
   const known = await outside(c, h);
   if (n.row.sent_at) out.push(`${name} was sent to the ${holder}${n.row.sent_to ? ` (${n.row.sent_to})` : ""}${on(n.row.sent_at)}.`);

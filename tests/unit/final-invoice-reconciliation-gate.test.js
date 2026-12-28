@@ -53,3 +53,11 @@ it.each([false, true, "true", undefined])("a company's old setting (%s) opens no
   await expect(gate({ status: "SUBMITTED", setting })).rejects.toMatchObject({ code: "RECONCILIATION_UNSETTLED" });
   await expect(gate({ status: "SETTLED", setting })).resolves.toEqual({ status: "SETTLED" });
 });
+
+it("the draft form is told before anybody types a line, in the words the refusal uses", async () => {
+  const standing = (facts) => service.invoiceStanding(fakeClient(facts), { dossierId: DOSSIER });
+  const waiting = await standing({ status: "SUBMITTED" });
+  expect(waiting).toEqual({ status: "SUBMITTED", why_not: expect.stringContaining("is with Finance") });
+  await expect(gate({ status: "SUBMITTED" })).rejects.toMatchObject({ message: waiting.why_not });
+  expect(await standing({ status: "SETTLED" })).toEqual({ status: "SETTLED", why_not: null });
+});

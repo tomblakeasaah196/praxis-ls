@@ -8,6 +8,8 @@ const { parentPort } = require("worker_threads");
 
 const TASKS = {
   lighten: ({ pdf }) => require("./pdf-lighter").lighten(pdf),
+  measure: (input) => require("./pdf-join").measure(input),
+  join: (input) => require("./pdf-join").join(input),
 };
 
 /** The memory of the finished file goes back with it, instead of a copy. */

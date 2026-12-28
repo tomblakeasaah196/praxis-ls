@@ -59,6 +59,8 @@ import { useDecimalsOf } from "@/lib/use-base-currency";
 import { uploadVaultFile } from "@/lib/masterdata-api";
 import { listColleagues } from "@/lib/smartcomm-api";
 import * as api from "@/lib/costing-api";
+import { roundedAmount } from "@/lib/amount";
+import { PROOF_ACCEPT, PROOF_MAX_BYTES } from "@/lib/cost-proof";
 import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
 
 const statusTone = (s: api.ReconStatus): Tone =>
@@ -73,12 +75,6 @@ const cashSpent = (line: api.ReconLine, actual: number) => Math.max(0, actual - 
 /** Where the sheet stands, in words: "Submitted" does not say to whom. */
 const statusName = (s: api.ReconStatus) =>
   s === "SETTLED" ? trc("Settled", "reconciliation") : s === "SUBMITTED" ? tr("With Finance") : trc("Open", "state");
-
-/** What a cost proof may be (Q8) — whatever the supplier actually sent. The
- *  server sniffs the bytes; this is the courtesy that stops a slow upload of
- *  something that was never going to be accepted. */
-const PROOF_ACCEPT = ".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx";
-const PROOF_MAX_BYTES = 15 * 1024 * 1024;
 
 /* ══════════════════════════ The line modal (Q5) ═══════════════════════════ */
 
@@ -109,6 +105,9 @@ function LineModal({
   const [error, setError] = React.useState<string | null>(null);
   const [spentOn, setSpentOn] = React.useState(line.spent_on || "");
   const [note, setNote] = React.useState("");
+  /** What each picked file proves, by its place in the list. Read as it is sent. */
+  const [amounts, setAmounts] = React.useState<Record<string, string>>({});
+  const decimals = useDecimalsOf()(currency);
   const [preview, setPreview] = React.useState<VaultPreviewDocument | null>(null);
 
   /**
@@ -123,20 +122,24 @@ function LineModal({
     multiple: true,
     maxBytes: PROOF_MAX_BYTES,
     autoStart: false,
-    send: async (file, ctx) =>
-      uploadVaultFile(
+    send: async (file, ctx) => {
+      const { doc_id } = await uploadVaultFile(
         file,
         { dossier_id: dossierId, doc_type: "COST_PROOF", original_name: file.name },
         { onProgress: ctx.onProgress, signal: ctx.signal },
-      ),
+      );
+      const typed = roundedAmount(amounts[ctx.id] ?? "", decimals).trim();
+      return { doc_id, amount: typed === "" ? null : Number(typed) };
+    },
     onAllComplete: async (docs) => {
       try {
         let sheet: api.ReconSheet | null = null;
         for (const d of docs) {
-          sheet = await api.attachReconDocument(dossierId, line.costing_line_id, d.doc_id, note || undefined);
+          sheet = await api.attachReconDocument(dossierId, line.costing_line_id, d.doc_id, note || undefined, d.amount);
         }
         upload.reset();
         setNote("");
+        setAmounts({});
         if (sheet) onChanged(sheet);
         toast.success(tr("Proof attached"));
       } catch (e) {
@@ -266,7 +269,7 @@ function LineModal({
                       {d.note || d.original_name || tr("Supporting document")}
                     </span>
                     <span className="micro">
-                      {cell(d.uploaded_by_name ?? "")} · {dateFmt(d.uploaded_at)}
+                      {[d.amount === null || d.amount === undefined ? null : money(d.amount, currency), cell(d.uploaded_by_name ?? ""), dateFmt(d.uploaded_at)].filter(Boolean).join(" · ")}
                     </span>
                   </button>
                   {editable && (
@@ -298,6 +301,21 @@ function LineModal({
               <UploadList items={upload.items} onRemove={upload.remove} onRetry={upload.retry} />
               {upload.items.length > 0 && (
                 <>
+                  {upload.items.map((item) => (
+                    <Field
+                      key={item.id}
+                      label={upload.items.length > 1 ? tv("Amount on {{file}}", { file: item.file.name }) : tr("Amount on the Document")}
+                      hint={upload.items.length > 1 ? undefined : tr("Leave it empty when this document alone covers the line.")}
+                      className="sm:max-w-xs"
+                    >
+                      <AmountInput
+                        className="num text-right"
+                        value={amounts[item.id] ?? ""}
+                        onChange={(typed) => setAmounts((all) => ({ ...all, [item.id]: typed }))}
+                        decimals={decimals}
+                      />
+                    </Field>
+                  ))}
                   <Field label={tr("What This Document Is")} hint={tr("Optional. For example: demurrage, days 1 and 2.")}>
                     <Input value={note} onChange={(e) => setNote(e.target.value)} />
                   </Field>
