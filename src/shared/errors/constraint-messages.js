@@ -26,6 +26,7 @@ const MESSAGES = {
   tax_code_check: [NOT_BEFORE, "effective_to"],
   chk_expense_rate_window: [NOT_BEFORE, "effective_to"],
   chk_advance_applied_within_amount: [TOO_MUCH, "applied_amount"],
+  invoice_advance_check: ["The VAT cannot be more than the deposit it is part of.", "vat_amount"],
   chk_regie_advance_consumed_within_amount: ["What was justified and returned cannot be more than the advance.", "justified_amount"],
   entity_establishment_check: ["The closing date cannot be before the opening date.", "closed_on"],
   entity_person_check: [NOT_BEFORE, "effective_to"],

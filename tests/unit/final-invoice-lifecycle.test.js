@@ -71,7 +71,7 @@ const service = require("../../src/modules/finance/final_invoice/final_invoice.s
 // Minimal stateful fake client around a single invoice + its lines.
 // `advances` are the client's open ones, `days` what the client has to pay.
 function fakeClient(initial, { advances = [], days = null, accounts = [] } = {}) {
-  const st = { invoice: initial || null, lines: [], applied: [] };
+  const st = { invoice: initial || null, lines: [], applied: [], kept: [] };
   return {
     st,
     query: async (sql, params = []) => {
@@ -134,6 +134,11 @@ function fakeClient(initial, { advances = [], days = null, accounts = [] } = {})
       if (/^SELECT \* FROM treasury_account WHERE entity_id = \$1/.test(s)) return { rows: accounts };
       if (/^UPDATE advance SET applied_amount/.test(s)) {
         st.applied.push([params[0], params[1]]);
+        return { rows: [] };
+      }
+      // Each deposit taken off stays beside the invoice, which lists it (BIL-02).
+      if (/^INSERT INTO invoice_advance \(invoice_id, advance_id, amount, vat_amount\)/.test(s)) {
+        st.kept.push(params);
         return { rows: [] };
       }
       // Sales accounts are followed file by file (0640 assert_line_valid).
@@ -291,6 +296,7 @@ describe("final invoice lifecycle", () => {
       { account_code: "41110007", debit: 0, credit: 200000, dossier_id: "f1" },
     ]);
     expect(c.st.applied).toEqual([["a1", 200000]]);
+    expect(c.st.kept).toEqual([["inv1", "a1", 200000, 0]]);
     expect(r.invoice.advance_applied).toBe(200000);
   });
 
