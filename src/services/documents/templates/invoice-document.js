@@ -62,6 +62,35 @@ const fileOf = (d, block) => [
   [d.transport_ref_label || L("Titre de transport", "Transport Document"), block ? null : d.transport_ref, { mono: true }],
 ];
 
+/**
+ * What comes off the invoice. The VAT in it, declared when the money arrived, is
+ * said apart (BIL-03). An invoice posted before it kept its deposits says
+ * "Advance Received", as it always did.
+ */
+const offsOf = (off) => {
+  if (off.vat > 0) {
+    const before = off.deposits ? L("Acomptes reçus hors TVA", "Deposits Received Before VAT") : L("Avance reçue hors TVA", "Advance Received Before VAT");
+    return [[before, off.advance - off.vat], [L("TVA déjà déclarée", "VAT Already Declared"), off.vat]];
+  }
+  return [[off.deposits ? L("Acomptes reçus", "Deposits Received") : L("Avance reçue", "Advance Received"), off.advance]];
+};
+
+/** Each deposit taken off, with the number it was given and what this invoice took of it (BIL-02). */
+function depositList(d, off, money, cfg) {
+  if (!off || !off.deposits) return null;
+  const inUnit = (label) => s.inCurrency(label, p.unitOf(money.ccy, cfg));
+  const figure = (v) => k.figure(v, money.ccy, cfg);
+  return s.table([
+    { key: "number", label: L("Numéro d'acompte", "Deposit Number") },
+    { key: "received", label: L("Reçu le", "Received On"), code: true, ink: true },
+    off.vat > 0 ? { key: "before", label: inUnit(L("Hors TVA", "Before VAT")), num: true } : null,
+    off.vat > 0 ? { key: "vat", label: inUnit(L("TVA déjà déclarée", "VAT Already Declared")), num: true } : null,
+    { key: "amount", label: inUnit(L("Montant", "Amount")), num: true },
+  ], off.deposits.map((r) => ({
+    number: r.number || "", received: k.dateFmt(r.received_on), before: figure(r.amount - r.vat), vat: figure(r.vat), amount: figure(r.amount),
+  })), { label: L("Acomptes déduits", "Deposits Taken Off"), grow: false });
+}
+
 const invoice = p.paper(INVOICE, (d, cfg, entity) => {
   const money = p.priced(d, cfg, { grouped: true });
   const off = p.advanceOf(d, money.ccy, cfg);
@@ -80,10 +109,8 @@ const invoice = p.paper(INVOICE, (d, cfg, entity) => {
     p.totalBlock(money.made, money, cfg, { words: p.inWords(d.amount_in_words, d, money.ccy, cfg, "Arrêtée la présente facture à la somme de") }),
     // The advance deducted when it was posted (INV-08). Money received since is
     // not here: the paper stays what was issued, the client's statement follows it.
-    // Its VAT, declared when the money arrived, is said apart (BIL-03).
-    off ? p.leftBlock(off.vat > 0
-      ? [[L("Avance reçue hors TVA", "Advance Received Before VAT"), off.advance - off.vat], [L("TVA déjà déclarée", "VAT Already Declared"), off.vat]]
-      : [[L("Avance reçue", "Advance Received"), off.advance]], off.left, money, cfg, { label: L("Reste à payer", "Left to Pay"), under: money.made.length }) : null,
+    depositList(d, off, money, cfg),
+    off ? p.leftBlock(offsOf(off), off.left, money, cfg, { label: L("Reste à payer", "Left to Pay"), under: money.made.length }) : null,
     p.bankDetails(d, cfg, entity),
     p.wordsBlock(d, cfg),
     p.signatures(d, cfg, entity, { them: nameOf(d) }),
@@ -128,7 +155,9 @@ const SHIPMENT = { file_ref: "DOS-2026-0001", shipment: samples.shipment() };
 
 const invoiceSample = {
   number: "FCT-2026-0001", date: "2026-07-27", due: "2026-08-26", party: samples.CLIENT, party_address: samples.CLIENT_ADDRESS, ...SHIPMENT,
-  lines: LINES, totals: TOTALS, advance_received: 500000, amount_in_words: 1607900, currency: "XAF",
+  lines: LINES, totals: TOTALS, advance_received: 500000,
+  deposits: [{ number: "ACP-2026-0007", received_on: "2026-07-06", amount: 300000, vat: 0 }, { number: "ACP-2026-0011", received_on: "2026-07-20", amount: 200000, vat: 0 }],
+  amount_in_words: 1607900, currency: "XAF",
 };
 const creditNoteSample = {
   number: "AVR-2026-0003", date: "2026-07-27", original_ref: "FCT-2026-0001", reason: "Remise commerciale",

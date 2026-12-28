@@ -142,10 +142,16 @@ function leftBlock(offs, left, p, cfg, { label, words = null, under = 0 }) {
  * to pay: `{ advance, left, vat }`, or null without one. Each figure as it
  * prints, so the total less the advance is what is left. `vat` is the part of
  * the advance declared as VAT when the money arrived (BIL-03), 0 without one.
+ * `deposits` is each one in it, null when the paper has none to list or they do
+ * not add up to what is taken off: a list never says another figure than the total.
  */
 function advanceOf(d, ccy, cfg) {
-  const [total, advance, vat] = [(d.totals || {}).total_ttc, d.advance_received, d.advance_vat || 0].map((v) => rounding.round(v, k.decimalsOf(ccy, cfg)));
-  return advance > 0 ? { advance, left: Math.max(total - advance, 0), vat } : null;
+  const decimals = k.decimalsOf(ccy, cfg);
+  const [total, advance, vat] = [(d.totals || {}).total_ttc, d.advance_received, d.advance_vat || 0].map((v) => rounding.round(v, decimals));
+  if (!(advance > 0)) return null;
+  const list = (d.deposits || []).map((r) => ({ ...r, amount: rounding.round(r.amount, decimals), vat: rounding.round(r.vat || 0, decimals) }));
+  const adds = list.length > 0 && rounding.sumOf(list.map((r) => r.amount), decimals) === advance && rounding.sumOf(list.map((r) => r.vat), decimals) === vat;
+  return { advance, left: Math.max(total - advance, 0), vat, deposits: adds ? list : null };
 }
 
 /**

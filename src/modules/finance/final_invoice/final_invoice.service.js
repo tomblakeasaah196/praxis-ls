@@ -573,14 +573,21 @@ const taxNumberMissing = async (client, inv) =>
  * for the preview and for the posting, so what the screen shows is what is
  * deducted: the preview used to show everything the client had left with us,
  * more than the invoice itself at times. `declared` is the VAT in it that was
- * declared when the money arrived (BIL-03, proforma/deposit-vat.js).
+ * declared when the money arrived (BIL-03, proforma/deposit-vat.js), and
+ * `deposits` each one it takes, with its number, for the paper to list (BIL-02).
  */
 async function advancesFor(client, invoice, totals, { forUpdate = false } = {}) {
   const open = await repo.openAdvances(client, {
     clientId: invoice.client_id, dossierId: invoice.dossier_id, entityId: invoice.entity_id, forUpdate,
   });
   const deducted = applyAdvances(totals.total, open, { disbursement: totals.disbursement_total });
-  return { ...deducted, open, declared: await depositVat.declaredIn(client, { advances: open, allocations: deducted.allocations }) };
+  const declared = await depositVat.declaredIn(client, { advances: open, allocations: deducted.allocations });
+  const deposits = deducted.allocations.map((alloc) => {
+    const of = open.find((a) => a.advance_id === alloc.advance_id);
+    const vat = (declared.of.get(alloc.advance_id) || []).reduce((n, v) => n + v.amount, 0);
+    return { advance_id: alloc.advance_id, number: of.doc_number, received_on: of.received_on, amount: alloc.amount, vat: round(vat, 2) };
+  });
+  return { ...deducted, open, declared, deposits };
 }
 
 /** Post to GL + number + capture. Assumes an OPEN transaction. */
@@ -603,7 +610,7 @@ async function postCore(client, { invoice, econLines, entryDate, sourceDocRef, a
   });
   const { number } = await numbering.allocate(client, { moduleKey: events.MODULE, entityId: invoice.entity_id, date: entryDate });
 
-  const { open: advances, declared, ...advanceApplied } = await advancesFor(client, invoice, determined.totals, { forUpdate: true });
+  const { open: advances, declared, deposits, ...advanceApplied } = await advancesFor(client, invoice, determined.totals, { forUpdate: true });
   if (advanceApplied.applied_total > 0) {
     // Each advance leaves the accounts its own entry put it on, so the client's
     // advance account closes with it, and the VAT already declared on it is
@@ -625,9 +632,8 @@ async function postCore(client, { invoice, econLines, entryDate, sourceDocRef, a
       ],
       validate: true, actor, ip,
     });
-    for (const alloc of advanceApplied.allocations) {
-       
-      await repo.addAdvanceApplied(client, alloc.advance_id, alloc.amount, alloc.service_amount);
+    for (const [i, alloc] of advanceApplied.allocations.entries()) {
+      await repo.takeAdvance(client, { invoiceId: invoice.invoice_id, advanceId: alloc.advance_id, amount: alloc.amount, service: alloc.service_amount, vat: deposits[i].vat });
     }
   }
 
@@ -747,6 +753,7 @@ async function previewTotals(client, { invoiceId, entryDate = null }) {
   const deducted = await advancesFor(client, inv, determined.totals);
   return {
     totals: unnamed.length ? null : determined.totals, advance_applied: deducted.applied_total, advance_vat: deducted.declared.total, net_due: deducted.net_due,
+    deposits: deducted.deposits,
     line_count: lineRows.length, missing: await missingToPost(client, inv, determined.lines), unnamed, vat_reasons: reasonsOwed,
     by_price: matched.flatMap((m, i) => (m.by_price ? [{ line_no: i + 1, label: lineRows[i].label, quoted_as: m.quoted.label }] : [])),
     billed_again: (await billedAgain(client, inv, lineRows)).violations,

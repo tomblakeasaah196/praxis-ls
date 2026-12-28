@@ -45,7 +45,7 @@ const WORDS = "a figure the payload carries, in words";
 const PRINTED = new Map(Object.entries({
   FINAL_INVOICE: {
     card: ["party"],
-    own: ["posted_on", "advance_received", "advance_vat", "family_order", { lines: ["is_disbursement"] }],
+    own: ["posted_on", "advance_received", "advance_vat", "deposits", "family_order", { lines: ["is_disbursement"] }],
     around: [...CLIENT_PAPER, "client_headings", { lines: CATALOGUE }],
     covered: { amount_in_words: WORDS },
   },
@@ -154,11 +154,11 @@ const PRINTED = new Map(Object.entries({
 }));
 
 /**
- * Printed only since 15975, on a paper whose company counts VAT on its deposits.
- * Digested when the paper has it, so a signature made before still reads as it
- * did, and one made since says when the VAT on its paper has moved.
+ * Printed only since 15975, on a paper whose company counts VAT on its deposits,
+ * and since 15977, on an invoice that lists the deposits it takes off. Digested when the paper has it, so a signature made before still reads as it
+ * did, and one made since says when they have moved on its paper.
  */
-const WHEN_GIVEN = new Set(["advance_vat", "covers"]);
+const WHEN_GIVEN = new Set(["advance_vat", "covers", "deposits"]);
 
 /** A value as it is digested: nothing is "", a figure keeps six decimals, a moment is its ISO form. */
 function plain(v) {

@@ -69,7 +69,7 @@ const { dmy } = signals;
 const MAX_ROWS = 5000;
 
 /** Money received. A purge never removes it (answered 10/12/2026). */
-const PAYMENT_TABLES = new Set(["payment_receipt", "payment_allocation", "payment_proof", "payment_proof_allocation", "advance"]);
+const PAYMENT_TABLES = new Set(["payment_receipt", "payment_allocation", "payment_proof", "payment_proof_allocation", "advance", "invoice_advance"]);
 
 const PAYMENT_LABEL = {
   payment_receipt: "a payment receipt",
@@ -77,6 +77,7 @@ const PAYMENT_LABEL = {
   payment_proof: "a payment proof sent by the client",
   payment_proof_allocation: "a payment proof naming an invoice",
   advance: "a customer advance (money received on a proforma)",
+  invoice_advance: "a customer advance taken off an invoice",
 };
 
 /**
