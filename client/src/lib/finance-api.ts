@@ -707,6 +707,8 @@ export type InvoiceTotals = {
   } | null;
   /** What posting will deduct of the client's advances on its file. */
   advance_applied: number;
+  /** Each deposit in it, by its number, and what this invoice takes of it. */
+  deposits?: { advance_id: string; number: string | null; received_on: string; amount: number; vat: number }[];
   /** The VAT in it, declared when the money arrived (0 when none was counted). */
   advance_vat?: number;
   /** What is then left to pay. */

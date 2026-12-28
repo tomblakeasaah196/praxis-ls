@@ -184,6 +184,16 @@ d("purge engine (real Postgres)", () => {
     });
   });
 
+  test("a client's deposit taken off the invoice stops the purge (15977)", async () => {
+    await inTx(async (c) => {
+      const f = await fixture(c);
+      const { rows: [deposit] } = await c.query("INSERT INTO advance (client_id, amount, applied_amount, received_on) SELECT client_id, 1000, 1000, $2 FROM invoice WHERE invoice_id = $1 RETURNING advance_id", [f.invoice.invoice_id, today]);
+      await c.query("INSERT INTO invoice_advance (invoice_id, advance_id, amount) VALUES ($1, $2, 1000)", [f.invoice.invoice_id, deposit.advance_id]);
+      const p = await plan.build(c, { type: "invoice", id: f.invoice.invoice_id });
+      expect(p.blockers.find((b) => b.code === "payment").message).toContain("a customer advance taken off an invoice");
+    });
+  });
+
   test("a journal entry in a closed period stops the purge", async () => {
     await inTx(async (c) => {
       const f = await fixture(c);

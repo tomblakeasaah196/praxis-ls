@@ -124,12 +124,15 @@ test("a transit order's marks, value and instructions are part of what was signe
   expect(now({ status_words: { en: "Lodged", fr: "Déposé" }, declaration_ref: "D 123", lodged_date: "2026-12-28" })).toBe(hash);
 });
 
-/** Printed only when a company counts VAT on its deposits (BIL-03): a paper signed before says nothing of it. */
+/** Printed only since a company counts VAT on its deposits (BIL-03) and an invoice lists them (BIL-02): a paper signed before says nothing of it. */
 describe.each([
   ["PROFORMA_ADVANCE", { covers: { disbursement: 400000, service_ht: 83857, vat: 16143, beyond: 0 } }, { covers: { disbursement: 300000, service_ht: 167715, vat: 32285, beyond: 0 } }],
   ["FINAL_INVOICE", { advance_vat: 16143 }, { advance_vat: 32285 }],
-])("the VAT in a deposit, on a %s", (type, given, moved) => {
+  // The deposits it takes off, listed since 15977 (BIL-02).
+  ["FINAL_INVOICE", { deposits: [{ number: "PRO-1", received_on: "2026-07-01", amount: 500000, vat: 0 }] }, { deposits: [{ number: "PRO-2", received_on: "2026-07-01", amount: 500000, vat: 0 }] }],
+])("what is said of a deposit, on a %s", (type, given, moved) => {
   const doc = { ...sampleOf(type), party_ref: "client-1" };
+  for (const name of Object.keys(given)) delete doc[name];
 
   test("a signature on a paper without it is the one it always was", () => {
     const { payload } = canonical.build(type, doc);

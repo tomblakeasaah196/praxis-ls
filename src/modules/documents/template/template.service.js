@@ -840,6 +840,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
       [recordId, i.taxed_on],
     );
     const totals = totalsOfInvoice(i, lr.rows, await decimalsOf(client, i.currency));
+    const deposits = await require("../../finance/final_invoice/final_invoice.repo").depositsOn(client, i.invoice_id);
     return {
       entity_id: i.entity_id,
       data: {
@@ -866,6 +867,8 @@ async function loadRecord(client, docType, recordId, opts = {}) {
         advance_received: Number(i.advance_applied) || 0,
         // The VAT in it, declared when the money arrived (BIL-03).
         ...(Number(i.advance_vat) > 0 ? { advance_vat: Number(i.advance_vat) } : {}),
+        // Each deposit in it, by its number (BIL-02).
+        ...(deposits.length ? { deposits } : {}),
         // The client's address (CGI 2022, art. 150), beside `party`: a signature
         // covers that one, and it was signed without an address.
         party_address: clientAddress(i),

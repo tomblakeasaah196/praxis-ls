@@ -308,6 +308,17 @@ describe("an invoice whose client paid in advance", () => {
     expect((await screen.findByText("Advance to deduct")).nextElementSibling).toHaveTextContent(/−100[,\s]000/);
     expect(screen.getByText("Still to Pay").nextElementSibling).toHaveTextContent(/19[,\s]250/);
   });
+
+  // The figure alone did not say which payments were counted (BIL-02).
+  it("names each deposit it takes off, as the paper will", async () => {
+    const deposit = (number: string | null, amount: number) => ({ advance_id: `adv-${amount}`, number, received_on: "2027-01-05", amount, vat: 0 });
+    h.totals = { ...h.totals, advance_applied: 100000, net_due: 19250, deposits: [deposit("PRO-2027-0001", 60000), deposit(null, 40000)] };
+    const { InvoiceSubmitForm } = await import("./invoice-forms");
+    show(<InvoiceSubmitForm invoice={{ invoice_id: INVOICE, status: "DRAFT" }} onClose={() => {}} onSubmitted={() => {}} onEdit={() => {}} />);
+    expect((await screen.findByText("Deposit PRO-2027-0001")).nextElementSibling).toHaveTextContent(/−60[,\s]000/);
+    expect(screen.getByText(/^Deposit of 05 Jan/).nextElementSibling).toHaveTextContent(/−40[,\s]000/);
+    expect(screen.queryByText("Advance to deduct")).toBeNull();
+  });
 });
 
 describe("money received", () => {

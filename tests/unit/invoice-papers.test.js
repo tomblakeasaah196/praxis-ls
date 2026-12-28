@@ -171,6 +171,40 @@ describe("an invoice after an advance", () => {
   });
 });
 
+/** The invoice took the money off in one figure and named no deposit: the client could not tell which were counted (BIL-02). */
+describe("each deposit an invoice takes off", () => {
+  const TWO = [{ number: "PRO-2026-0007", received_on: "2026-07-01", amount: 30000, vat: 0 }, { number: "PRO-2026-0009", received_on: "2026-07-15", amount: 20000, vat: 0 }];
+  const drawn = (language, deposits, over = {}) => page("FINAL_INVOICE", language, { ...BILLED, advance_received: 50000, deposits, ...over });
+  /** The list, a row an entry, as it is read. */
+  const listed = (html) => {
+    const block = html.split("<table").find((t) => /Deposit Number|Numéro d'acompte/.test(t.replace(/&#39;/g, "'")));
+    return block ? [...block.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map(([, r]) => [...r.matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/g)].map((m) => text(m[1]))) : null;
+  };
+
+  test("is listed with its number, its day and its amount, then the balance", () => {
+    expect(listed(drawn("en", TWO))).toEqual([
+      ["Deposit Number", "Received On", "Amount (XAF)"], ["PRO-2026-0007", "01/07/2026", "30 000"], ["PRO-2026-0009", "15/07/2026", "20 000"]]);
+    expect(listed(drawn("fr", TWO))[0]).toEqual(["Numéro d'acompte", "Reçu le", "Montant (XAF)"]);
+    expect(summary(drawn("en", TWO)).slice(-3)).toEqual([["Total (XAF)", "321 095"], ["Deposits Received (XAF)", "-50 000"], ["Left to Pay (XAF)", "271 095"]]);
+    expect(summary(drawn("fr", TWO)).slice(-2)).toEqual([["Acomptes reçus (XAF)", "-50 000"], ["Reste à payer (XAF)", "271 095"]]);
+  });
+
+  test("says the VAT already declared on each, and the list adds up to what is taken off", () => {
+    const html = drawn("en", [{ ...TWO[0], vat: 0 }, { ...TWO[1], vat: 3229 }], { advance_vat: 3229 });
+    expect(listed(html)).toEqual([
+      ["Deposit Number", "Received On", "Before VAT (XAF)", "VAT Already Declared (XAF)", "Amount (XAF)"],
+      ["PRO-2026-0007", "01/07/2026", "30 000", "0", "30 000"], ["PRO-2026-0009", "15/07/2026", "16 771", "3 229", "20 000"]]);
+    expect(summary(html).slice(-3)).toEqual([["Deposits Received Before VAT (XAF)", "-46 771"], ["VAT Already Declared (XAF)", "-3 229"], ["Left to Pay (XAF)", "271 095"]]);
+  });
+
+  test("an invoice posted before keeps its one line, and a list that does not add up is not printed", () => {
+    const before = drawn("en", undefined);
+    expect(listed(before)).toBeNull();
+    expect(summary(before).slice(-2)).toEqual([["Advance Received (XAF)", "-50 000"], ["Left to Pay (XAF)", "271 095"]]);
+    expect(drawn("en", [TWO[0]])).toBe(before);
+  });
+});
+
 describe("the operations file, and the total in words", () => {
   const said = { file_ref: "DEMO-2026-0044", amount_in_words: 321095 };
 

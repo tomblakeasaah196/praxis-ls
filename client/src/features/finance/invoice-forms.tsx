@@ -8,7 +8,7 @@ import { OperationsFilePicker } from "@/components/operations/file-picker";
 import { tr, tv } from "@/lib/i18n";
 import { boxName } from "@/lib/container-types";
 import { lineName } from "@/lib/dict-label";
-import { amount, money, num } from "@/lib/format";
+import { amount, money, num, dateFmt } from "@/lib/format";
 import { ApiError } from "@/lib/api-client";
 import { errMsg } from "@/lib/use-resource";
 import { BooksDayNotice } from "@/components/books-day";
@@ -637,7 +637,14 @@ export function InvoiceSubmitForm({
           <PostingFigures totals={figures}>
             {totals.advance_applied > 0 && (
               <>
-                <Figure label={tr("Advance to deduct")} value={totals.advance_applied} less />
+                {/* Each deposit it takes off, as its paper will list them (BIL-02). */}
+                {totals.deposits?.length ? (
+                  totals.deposits.map((d) => (
+                    <Figure key={d.advance_id} label={d.number ? tv("Deposit {{number}}", { number: d.number }) : tv("Deposit of {{date}}", { date: dateFmt(d.received_on) })} value={d.amount} less />
+                  ))
+                ) : (
+                  <Figure label={tr("Advance to deduct")} value={totals.advance_applied} less />
+                )}
                 {!!totals.advance_vat && <Figure label={tr("Of which VAT already declared")} value={totals.advance_vat} />}
                 <Figure label={tr("Still to Pay")} value={totals.net_due} strong />
               </>

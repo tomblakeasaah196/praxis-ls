@@ -198,7 +198,7 @@ d("the VAT in a client's deposit (real Postgres)", () => {
       expect(await sheet("PROFORMA_ADVANCE", advance.advance_id, "fr")).toContain("Débours");
       expect(receipt).toContain("covers disbursements first");
       const billed = await sheet("FINAL_INVOICE", invoice.invoice_id, "en");
-      expect(summary(billed).slice(-3)).toEqual([["Advance Received Before VAT (FCFA)", "-8 838 574"], ["VAT Already Declared (FCFA)", "-161 426"], ["Left to Pay (FCFA)", "1 385 000"]]);
+      expect(summary(billed).slice(-3)).toEqual([["Deposits Received Before VAT (FCFA)", "-8 838 574"], ["VAT Already Declared (FCFA)", "-161 426"], ["Left to Pay (FCFA)", "1 385 000"]]);
     }));
   });
 

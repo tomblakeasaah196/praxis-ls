@@ -574,6 +574,8 @@ Dr  4191 Clients, avances et acomptes reçus .......... advance_applied
     Cr  4111 Clients – <client> ...................... advance_applied
 ```
 
+**The invoice lists its deposits** (BIL-02, D9). Each one it takes off prints with its number, the day it was received and the part of it this invoice took, then what is left to pay. They are kept in `invoice_advance` (15977) when the invoice is posted, and add up to `advance_applied`. A deposit larger than its invoice goes on to the next invoice of the file. An invoice posted before 15977 keeps its one line, Advance Received.
+
 When VAT was counted on the deposit (§8.1), the invoice still books its whole sale and its whole VAT, and the deposit leaves both accounts it was put on, so the month of the invoice declares only what was not declared yet:
 
 ```
@@ -582,7 +584,7 @@ Dr  4432 TVA facturée sur prestations ................ VAT already declared on 
     Cr  4111 Clients – <client> ...................... advance_applied
 ```
 
-The part of a deposit that paid for services comes off the services of an invoice first, and the rest off its disbursements, so an invoice of disbursements alone takes no VAT off. The invoice prints the two apart: Advance Received Before VAT, VAT Already Declared. A credit note reverses the invoice's whole VAT; the client's money is then owed to them on 4111.
+The part of a deposit that paid for services comes off the services of an invoice first, and the rest off its disbursements, so an invoice of disbursements alone takes no VAT off. The invoice prints the two apart: Deposits Received Before VAT, VAT Already Declared. A credit note reverses the invoice's whole VAT; the client's money is then owed to them on 4111.
 
 ### 8.4 Refacturation (subcontract in own name, NOT débours) — §6.5
 
