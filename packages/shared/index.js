@@ -190,6 +190,10 @@ exports.packageSizes = packageSizes;
 // posts, and one of them rounding another way is one franc nobody can explain.
 exports.rounding = rounding;
 exports.lineMoney = lineMoney;
+// Loans and bank credits (BIL-11): what each kind is, its interest and its
+// repayment table. Shared because the total to repay a person reads before
+// saving is the one the books will hold.
+exports.loan = require("./rules/loan");
 // "Where it operates" (meeting 6, 3.5): what a complete coverage row is, and
 // which stored rows name a place in another country (Libreville under GB).
 // Shared because the Story tab blocks the save with the same answer the API

@@ -1494,6 +1494,8 @@ export declare const packageSizes: typeof import("./rules/packages");
 /** What a line of a quotation or an invoice bills, and what it costs us. */
 export declare const rounding: typeof import("./rules/rounding");
 export declare const lineMoney: typeof import("./rules/line-money");
+/** Loans and bank credits: their kinds, their interest and their repayment table. See rules/loan.js. */
+export declare const loan: typeof import("./rules/loan");
 
 export declare namespace dictionarySibling {
   const MODE_BY_DIRECTION: Readonly<Record<string, SiblingMode>>;
