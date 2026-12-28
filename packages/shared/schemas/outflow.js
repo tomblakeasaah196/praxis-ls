@@ -48,7 +48,7 @@ const SUB_FAMILY_LABEL = {
   VEHICLES: { en: "Vehicles", fr: "Véhicules" },
   BUILDINGS: { en: "Buildings", fr: "Bâtiments" },
   PRINCIPAL: { en: "Principal", fr: "Capital" },
-  INTEREST: { en: "Interest", fr: "Intérêts" },
+  INTEREST: { en: "Interest and Fees", fr: "Intérêts et frais" },
   DIVIDENDS: { en: "Dividends", fr: "Dividendes" },
 };
 

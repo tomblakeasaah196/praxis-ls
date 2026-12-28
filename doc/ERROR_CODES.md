@@ -58,6 +58,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ALREADY_ACKNOWLEDGED` | 409 | — |
 | `ALREADY_ACTED` | 409, 422 | — |
 | `ALREADY_ARCHIVED` | 409 | — |
+| `ALREADY_ASKED` | 409 | — |
 | `ALREADY_CLAIMED` | 409 | — |
 | `ALREADY_CLIENT` | 409 | — |
 | `ALREADY_CLOCKED_IN` | 409 | — |
@@ -393,6 +394,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `FILE_TYPE_NOT_ALLOWED` | — | — |
 | `FIXED_PARITY` | 422 | — |
 | `FLAG_CLOSED` | 409 | — |
+| `FOLLOWS_A_TABLE` | 409 | — |
 | `FORBIDDEN` | 403 | `PERMISSION_DENIED` |
 | `FORM_CHANGED` | 409 | — |
 | `FULLY_DISBURSED` | 422 | — |
@@ -587,7 +589,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOTHING_TO_SCORE` | 422 | — |
 | `NOTHING_TO_SUMMARISE` | 422 | — |
 | `NOTHING_TO_UNDO` | 409 | — |
-| `NOT_ACTIVE` | 422 | — |
+| `NOT_ACTIVE` | 409, 422 | — |
 | `NOT_AGED` | 422 | — |
 | `NOT_AN_ANNOUNCEMENT` | 422 | — |
 | `NOT_AN_OFFICER` | — | — |
@@ -786,6 +788,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `OVERRIDE_REASON_REQUIRED` | 422 | — |
 | `OVERRIDE_REQUIRED` | 422 | — |
 | `OVER_ALLOCATED` | 422 | — |
+| `OVER_APPROVED` | 422 | — |
 | `OVER_BUDGET` | — | — |
 | `OVER_BUDGET_REASON_REQUIRED` | — | — |
 | `OVER_CLAIMED` | — | — |

@@ -197,6 +197,20 @@ describe("when each month's interest enters the books", () => {
   });
 });
 
+describe("what several months cost in one payment", () => {
+  const spot = { principal: 8000000, rate: 10, rate_period: "YEAR", interest_method: "SIMPLE", plan: "ONE_PAYMENT", start: "2026-10-05", end: "2027-01-05" };
+
+  test("a bank rounds the payment once: three months at 10 % of 8 000 000 are 200 000", () => {
+    const { lines } = loan.schedule({ ...spot, round_once: true }, { decimals: 0 });
+    expect(lines.map((l) => l.interest)).toEqual([200000]);
+    expect(loan.interestCalendar({ ...spot, round_once: true }, lines, { decimals: 0 }).map((m) => m.amount)).toEqual([66667, 66666, 66667]);
+  });
+  test("a private loan rounds each month, as each enters the books", () => {
+    expect(loan.schedule(spot, { decimals: 0 }).interest).toBe(200001);
+    expect(loan.interestDue(spot, { to: "2027-01-05", decimals: 0 }).map((m) => m.amount)).toEqual([66667, 66667, 66667]);
+  });
+});
+
 describe("the interest borne on what was really owed", () => {
   const private2 = { principal: 2000000, rate: 2, rate_period: "MONTH", interest_method: "SIMPLE", day_basis: "MONTH", start: "2026-01-31" };
   const due = (terms, o) => loan.interestDue(terms, { decimals: 0, ...o }).map((r) => [r.on, r.amount]);

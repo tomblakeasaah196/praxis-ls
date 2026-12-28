@@ -20,23 +20,21 @@ import { DateField } from "@/components/ui/date-field";
 import { FormButtons } from "@/components/ui/form-buttons";
 import { Input } from "@/components/ui/input";
 import { Field, Modal, Select } from "@/components/ui/modal";
-import { SearchSelect } from "@/components/ui/search-select";
 import { Segmented } from "@/components/ui/segmented";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { Textarea } from "@/components/ui/textarea";
 import { dateFmt, money, percentFmt, todayISO } from "@/lib/format";
-import { localName, tn, tr, tv } from "@/lib/i18n";
+import { tn, tr, tv } from "@/lib/i18n";
 import * as api from "@/lib/financing-api";
 import { useBaseCurrency, useDecimalsOf } from "@/lib/use-base-currency";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { ScheduleTable } from "./loan-table";
-import { FeesEditor, FilesEditor, RemindersEditor, TableEditor } from "./loan-parts";
+import { AccountSelect, FeesEditor, FilesEditor, RemindersEditor, TableEditor } from "./loan-parts";
 import {
   check, draftOf, emptyDraft, endAfter, lineRow, monthsBetween, NEW_PARTY, preview, withCredit, withoutLeavers, type LoanDraft,
 } from "./loan-form-model";
 import { creditName, EVERY_WORDS, partyKindName, PLAN_WORDS, said, takes } from "./loan-words";
 
-type AccountRow = { code: string; name: string; name_fr?: string | null };
 
 /** A group of boxes with its name. */
 function Part({ title, children }: { title: string; children: React.ReactNode }) {
@@ -64,10 +62,6 @@ function MoreOf({ title, open, onOpen, summary, children }: { title: string; ope
 
 const TWO = "grid gap-4 sm:grid-cols-2";
 const BANK_CREDITS = (Object.keys(rules.FACILITIES) as LoanFacility[]).filter((k) => rules.FACILITIES[k].bank);
-const accountName = (r: Record<string, unknown>) => {
-  const a = r as unknown as AccountRow;
-  return `${a.code} · ${localName(a.name, a.name_fr)}`;
-};
 
 export function LoanForm({
   loan,
@@ -284,15 +278,7 @@ export function LoanForm({
                       ? tr("What is leased enters the books as a fixed asset, against what is owed to the lessor.")
                       : tr("The other side of the opening entry: an opening balance or a retained earnings account. Ask your accountant.")}
                   >
-                    <SearchSelect
-                      path={`/chart-of-accounts?purpose=rule${use === "LEASE" ? "&class=2" : ""}`}
-                      value={d.counterpart_account || null}
-                      label={tr("Account")}
-                      placeholder={tr("Search account…")}
-                      getKey={(r) => String(r.code)}
-                      getLabel={accountName}
-                      onSelect={(r) => patch({ counterpart_account: String(r.code) })}
-                    />
+                    <AccountSelect only={use === "LEASE" ? "2" : undefined} value={d.counterpart_account} onSelect={(counterpart_account) => patch({ counterpart_account })} />
                   </Field>
                 )}
                 {use === "GUARANTEE" && (

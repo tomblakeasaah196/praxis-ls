@@ -168,7 +168,11 @@ const termsOf = (l) => ({
   day_basis: l.day_basis, plan: l.plan, every: l.payment_every, start: loan.dayOf(l.received_on || l.started_on), end: loan.dayOf(l.due_on),
   first_payment_on: loan.dayOf(l.first_payment_on), grace_months: Number(l.grace_months) || 0, down_payment: Number(l.down_payment) || 0,
   residual: Number(l.residual_amount) || 0, instalment_fee: Number(l.instalment_fee) || 0,
+  round_once: l.interest_on ? l.interest_on === "TABLE" : loan.facility(l.facility).bank && l.direction !== "LENT",
 });
+
+/** Money of its own is owed on it: a loan, a discount, a lease. Not a line, an overdraft or a guarantee. */
+const isMoney = (l) => ["LOAN", "DISCOUNT", "LEASE"].includes(loan.facility(l.facility).takes);
 
 /**
  * What a loan brings in and what it takes out, worked out from its terms, its
@@ -182,8 +186,8 @@ const termsOf = (l) => ({
  *   a_month       a month's interest while nothing is repaid, for a loan without a table
  */
 function figures(l, { fees = [], lines = [], limit = null, decimals = 0 } = {}) {
-  const takes = loan.facility(l.facility).takes;
-  if (!["LOAN", "DISCOUNT", "LEASE"].includes(takes)) return null;
+  const { takes } = loan.facility(l.facility);
+  if (!isMoney(l)) return null;
   const clean = (n) => Math.round(Number(n || 0) * 100) / 100;
   const principal = Number(l.principal) || 0;
   const terms = termsOf(l);
@@ -246,6 +250,7 @@ function problems(l) {
     if (!l.beneficiary) no("beneficiary", "Say who the guarantee is given to.");
   }
 
+  if (lent && (l.fees || []).some((x) => x.taken === "APART")) no("fees", "The fee of a loan we grant is kept back from its money.");
   const kept = (l.fees || []).filter((x) => x.taken === "WITHHELD");
   if (kept.length && (l.origin === "OPENING" || !["LOAN", "DISCOUNT"].includes(f.takes))) no("fees", "No money comes in here for a fee to be kept back from. Say it is paid on its own.");
   else if (kept.length && l.principal > 0 && kept.reduce((a, x) => a + loan.feeAmount(x, { principal: l.principal, decimals: 2 }), 0) >= l.principal) no("fees", "The fees kept back must be less than the loan.");
@@ -289,29 +294,51 @@ const table = z.object({ lines: z.array(scheduleLine).min(1, "Enter at least one
 const files = z.object({ files: list(fileShare, 100) }).strict();
 const rateChange = z.object({ from_on: isoDate, rate: percent, note: text(500) }).strict();
 
-/**
- * A repayment. With `line_id` it is that instalment of the table, whole.
- * Without, it is an amount: the interest owed first, then the principal.
- */
-const repay = z.object({
-  line_id: blank(uuid),
-  amount: blank(positiveAmount),
-  fees: orZero(notNegative),
-}).strict().refine((r) => r.line_id || r.amount, { message: "Enter the amount.", path: ["amount"] });
+const yes = z.preprocess((v) => (v === "true" ? true : v === undefined || v === null || v === "" || v === "false" ? false : v), z.boolean());
 
-/** Money a borrower paid back to us. It waits for approval. */
+/**
+ * A payment to ask for: an instalment of the table (`line_id`), everything that
+ * is left, or an amount, which pays the interest owed first and then the
+ * principal. `fees` left out are the table's own. `on` is the day it will be
+ * paid, when everything is repaid later than today.
+ */
+const repayOf = (more) => z.object({
+  ...more,
+  line_id: blank(uuid),
+  everything: yes,
+  amount: blank(positiveAmount),
+  fees: blank(notNegative),
+  on: blank(isoDate),
+}).strict()
+  .refine((r) => r.line_id || r.everything || r.amount, { message: "Enter the amount.", path: ["amount"] })
+  .refine((r) => !(r.everything && (r.line_id || r.amount)), { message: "Everything is an amount of its own.", path: ["everything"] });
+const repay = repayOf({});
+/** The same, asked for by the assistant, which names the loan in what it sends. */
+const aiRepay = repayOf({ debt_id: uuid });
+
+/** One payment of a fee paid apart, at another amount when the bank asks for one. */
+const askFee = z.object({ debt_fee_id: uuid, due_on: isoDate, amount: blank(positiveAmount) }).strict();
+
+/**
+ * Money a borrower paid back to us, on one of our accounts; or a debt that ends
+ * without money, set against an account of the chart. It waits for approval.
+ */
 const repaymentReceived = z.object({
   amount: positiveAmount,
   paid_on: isoDate,
-  treasury_account_id: uuid,
+  treasury_account_id: blank(uuid),
+  account_amount: blank(positiveAmount),
+  counterpart_account: text(20),
   note: text(500),
-}).strict();
+}).strict()
+  .refine((r) => Boolean(r.treasury_account_id) !== Boolean(r.counterpart_account), { message: "Choose the account.", path: ["treasury_account_id"] })
+  .refine((r) => !r.counterpart_account || r.note, { message: "Say why.", path: ["note"] });
 
-/** The bank took an instalment by itself: approved already, a person confirms the day and the account. */
-const bankTook = z.object({ paid_on: isoDate, treasury_account_id: uuid, amount: blank(positiveAmount) }).strict();
+/** The bank took a payment by itself: approved already, a person confirms the day, the account and how much. */
+const bankTook = z.object({ paid_on: isoDate, treasury_account_id: uuid, amount: blank(positiveAmount), account_amount: blank(positiveAmount) }).strict();
 
-/** What the bank asks besides the table: a penalty for paying late, a correction it made. */
-const charge = z.object({ kind: z.enum(["PENALTY"]), amount: positiveAmount, charged_on: isoDate, note: text(500) }).strict();
+/** What paying late cost, added to what is owed. */
+const charge = z.object({ kind: z.enum(["PENALTY"]).default("PENALTY"), amount: positiveAmount, charged_on: isoDate, note: text(500) }).strict();
 
 const listQuery = z.object({
   view: z.enum(Object.keys(VIEWS)).optional(),
@@ -363,6 +390,7 @@ exports.figures = figures;
 exports.problems = problems;
 exports.startingTerms = startingTerms;
 exports.interestOn = interestOn;
+exports.isMoney = isMoney;
 exports.party = party;
 exports.partyUpdate = partyUpdate;
 exports.create = create;
@@ -376,6 +404,8 @@ exports.files = files;
 exports.reminders = reminders;
 exports.rateChange = rateChange;
 exports.repay = repay;
+exports.aiRepay = aiRepay;
+exports.askFee = askFee;
 exports.repaymentReceived = repaymentReceived;
 exports.bankTook = bankTook;
 exports.charge = charge;

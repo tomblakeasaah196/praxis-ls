@@ -5,16 +5,16 @@
  *
  * A cost taken back is a cost_entry with a POSITIVE amount: a line settled
  * lower (`reconciliation_reversal`), a supplier bill reversed
- * (`procurement_reversal`). Every "net actual spend" read must SUBTRACT those
+ * (`procurement_reversal`), a loan's interest taken back (`financing_reversal`). Every "net actual spend" read must SUBTRACT those
  * rows, or a file whose actual was corrected from 100k to 80k reports 120k.
  * `netAmountSql` is the one definition; these tests pin it and pin that two
  * representative consumers use the signed form.
  */
 
-const { netAmountSql, signedAmountSql, REVERSAL_CATEGORY, BILL_REVERSAL_CATEGORY } = require("../../src/shared/finance/cost-entry-sql");
+const { netAmountSql, signedAmountSql, REVERSAL_CATEGORY, BILL_REVERSAL_CATEGORY, FINANCING_REVERSAL_CATEGORY } = require("../../src/shared/finance/cost-entry-sql");
 
 const SIGNED = (p) =>
-  new RegExp(`WHEN ${p}category IN \\('${REVERSAL_CATEGORY}', '${BILL_REVERSAL_CATEGORY}'\\) THEN -${p}amount ELSE ${p}amount END`);
+  new RegExp(`WHEN ${p}category IN \\('${REVERSAL_CATEGORY}', '${BILL_REVERSAL_CATEGORY}', '${FINANCING_REVERSAL_CATEGORY}'\\) THEN -${p}amount ELSE ${p}amount END`);
 
 function sqlCapturingClient(rows = []) {
   const seen = [];
@@ -37,6 +37,7 @@ describe("netAmountSql", () => {
   test("the categories are the strings settle() and the reversed bill stamp", () => {
     expect(REVERSAL_CATEGORY).toBe("reconciliation_reversal");
     expect(BILL_REVERSAL_CATEGORY).toBe("procurement_reversal");
+    expect(FINANCING_REVERSAL_CATEGORY).toBe("financing_reversal");
   });
 });
 

@@ -1,6 +1,7 @@
 "use strict";
 const service = require("./debt.service");
 const { pendingApprovalFor } = require("../../workflow/pending-approval");
+const { enqueueDocument } = require("../../../services/documents/generate");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 
 const actor = (req) => req.user || { user_id: null };
@@ -41,6 +42,30 @@ module.exports = {
   undoReceive: one((c, req) => service.undoReceive(c, { id: req.params.id, note: req.body.note, actor: actor(req) })),
   close: one((c, req) => service.close(c, { id: req.params.id, data: req.body, actor: actor(req) })),
   table: one((c, req) => service.followBankTable(c, { id: req.params.id, lines: req.body.lines, actor: actor(req) })),
+  interest: one((c, req) => service.recordInterest(c, { id: req.params.id, actor: actor(req) })),
+  rate: one((c, req) => service.changeRate(c, { id: req.params.id, data: req.body, actor: actor(req) })),
+  proposal: asyncHandler(async (req, res) => {
+    const q = req.validQuery;
+    const data = await req.tenantDb((c) => service.proposal(c, { id: req.params.id, lineId: q.line_id, everything: q.everything, amount: q.amount, on: q.on }));
+    if (!data) throw new AppError("NOT_FOUND", "Loan not found", 404);
+    res.json({ data });
+  }),
+  ask: one((c, req) => service.ask(c, { id: req.params.id, data: req.body, actor: actor(req) })),
+  askFee: one((c, req) => service.askFee(c, { id: req.params.id, data: req.body, actor: actor(req) })),
+  bankTook: asyncHandler(async (req, res) => {
+    const { loan, payment } = await req.tenantDb((c) => service.bankTook(c, { id: req.params.id, requestId: req.params.requestId, data: req.body, actor: actor(req) }));
+    // Its receipt and its voucher are drawn as for any payment (cash_request.controller disburse).
+    if (payment) {
+      enqueueDocument({ tenantMeta: req.tenant, env: req.env, docType: "CASH_PAYMENT_RECEIPT", recordId: payment.cash_request_payment_id });
+      enqueueDocument({ tenantMeta: req.tenant, env: req.env, docType: "CASH_REQUEST", recordId: req.params.requestId });
+    }
+    res.json({ data: loan });
+  }),
+  repaid: one((c, req) => service.recordRepaid(c, { id: req.params.id, data: req.body, actor: actor(req) })),
+  approveRepaid: one((c, req) => service.approveRepaid(c, { id: req.params.id, repaymentId: req.params.repaymentId, actor: actor(req) })),
+  rejectRepaid: one((c, req) => service.rejectRepaid(c, { id: req.params.id, repaymentId: req.params.repaymentId, note: req.body.note, actor: actor(req) })),
+  withdrawRepaid: one((c, req) => service.withdrawRepaid(c, { id: req.params.id, repaymentId: req.params.repaymentId, actor: actor(req) })),
+  penalty: one((c, req) => service.addPenalty(c, { id: req.params.id, data: req.body, actor: actor(req) })),
   files: one((c, req) => service.setFiles(c, { id: req.params.id, files: req.body.files, actor: actor(req) })),
   reminders: one((c, req) => service.setReminders(c, { id: req.params.id, data: req.body, actor: actor(req) })),
 };

@@ -14,6 +14,8 @@ const RECORDED_BY = new Map<string, string>([
   ["procurement_reversal", "Supplier Invoice Reversed"],
   ["reconciliation", "Budget Reconciliation"],
   ["reconciliation_reversal", "Budget Reconciliation Reopened"],
+  ["financing", "Loan Interest and Fees"],
+  ["financing_reversal", "Loan Interest and Fees Taken Back"],
   ["fuel", "Fuel"],
   ["handling", "Warehouse Handling"],
   ["maintenance", "Vehicle Maintenance"],

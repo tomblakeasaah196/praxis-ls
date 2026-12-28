@@ -24,7 +24,7 @@ export const feeName = (kind?: string | null, label?: string | null) => label ||
 export const isLent = (l: { direction?: string | null }) => l.direction === "LENT";
 export const takes = (l: { facility?: string | null }) => rules.facility(l.facility).takes;
 /** Its principal is money, or a thing, that is owed until it is repaid. */
-export const isMoney = (l: { facility?: string | null }) => ["LOAN", "DISCOUNT", "LEASE"].includes(takes(l));
+export const isMoney = (l: { facility?: string | null }) => financing.isMoney(l);
 
 export const STATUS_WORDS: Record<api.FinancingStatus, string> = {
   PENDING: "Waiting Approval",
@@ -37,6 +37,11 @@ export const STATUS_WORDS: Record<api.FinancingStatus, string> = {
 export const STATUS_TONES: Record<api.FinancingStatus, Tone> = {
   PENDING: "warn", APPROVED: "blue", ACTIVE: "ok", SETTLED: "mute", REJECTED: "bad", CANCELLED: "mute",
 };
+
+/** A payment request that is not paid yet, and not refused. */
+export const OPEN_REQUESTS = ["DRAFT", "SUBMITTED", "VALIDATED", "APPROVED", "PARTIALLY_DISBURSED"];
+/** What a payment request still has to pay. */
+export const leftOn = (r: api.LoanRequest) => Math.round((Number(r.amount) - Number(r.disbursed_amount || 0)) * 100) / 100;
 
 export const LINE_WORDS: Record<api.LineStatus, string> = { PAID: "Paid", ASKED: "Payment Asked", LATE: "Late", DUE: "To Come" };
 export const LINE_TONES: Record<api.LineStatus, Tone> = { PAID: "ok", ASKED: "blue", LATE: "bad", DUE: "mute" };
@@ -58,6 +63,17 @@ export function rateLine(l: { interest_method?: string | null; interest_rate?: u
   if (l.interest_method === "COMPOUND") return tv("{{rate}}, compound", { rate: per });
   if (l.interest_method === "UPFRONT") return tv("{{rate}}, kept at once", { rate: per });
   return tv("{{rate}}, simple", { rate: per });
+}
+
+/** A reminder already sent, by the key it was claimed under (debt.reminders.js): "7 days before the payment of 30/06/2026". */
+export function sentLine(key: string) {
+  const [kind, day, n] = key.split(":");
+  const date = dateFmt(day);
+  if (kind === "BEFORE") return tn(Number(n), "{{n}} day before {{date}}", "{{n}} days before {{date}}", { date });
+  if (kind === "ON") return tv("On the day, {{date}}", { date });
+  if (kind === "LATE") return tr("A payment is late");
+  if (kind === "INTEREST") return tr("The month's interest could not be recorded");
+  return tv("The reminder of {{date}}", { date });
 }
 
 /** When a reminder goes out: "7 days before each payment". */

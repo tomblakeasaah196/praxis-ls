@@ -48,6 +48,8 @@ d("financing KPIs and schedule (real Postgres)", () => {
     await raw.query("BEGIN");
     client = nested(raw);
     debt = require("../../src/modules/finance/debt/debt.service");
+    jest.spyOn(require("../../src/modules/vault/document_signature/signing-proof.service"), "settle")
+      .mockResolvedValue({ assurance: "AES_PASSKEY", otpChallengeId: null, passkeyCredentialId: "integration-test" });
     requests = require("../../src/modules/costing/cash_request/cash_request.service");
     journal = require("../../src/modules/finance/journal_entry/journal_entry.service");
     await raw.query(
@@ -103,8 +105,12 @@ d("financing KPIs and schedule (real Postgres)", () => {
     expect(full.schedule.at(-1).due_on).toBe(end);
     expect(full.schedule.reduce((a, l) => a + l.principal, 0)).toBe(1200000);
 
-    // A repayment recorded (as a disbursed request records it) moves both.
-    await debt.recordRepayment(client, { id: eng.debt_engagement_id, principalPart: full.schedule[0].principal, interestPart: full.schedule[0].interest, paidOn: today, actor });
+    // That request refused, the first payment is asked for and paid: it moves both.
+    await requests.transition(client, { id: cr.cash_request_id, to: "REJECTED", reason: "Asked again below", actor });
+    const { requests: [asked] } = await debt.ask(client, { id: eng.debt_engagement_id, data: { line_id: full.schedule[0].debt_schedule_line_id }, actor });
+    await requests.transition(client, { id: asked.cash_request_id, to: "VALIDATED", actor });
+    await requests.transition(client, { id: asked.cash_request_id, to: "APPROVED", actor });
+    await requests.disburse(client, { id: asked.cash_request_id, entryDate: today, treasuryAccountId: bank.treasury_account_id, actor });
     const after = await debt.summary(client);
     expect(after.we_owe).toBe(Math.round((1200000 - full.schedule[0].principal) * 100) / 100);
     expect(after.next_payment.due_on).toBe(full.schedule[1].due_on);

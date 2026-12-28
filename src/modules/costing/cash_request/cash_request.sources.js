@@ -21,6 +21,9 @@
  *                   Paying it closes that account at those francs (E2E-95)
  *   beforeAsked     what the source settles on its own first: a bill takes the
  *                   money already paid on its purchase order (BIL-08)
+ *   beforePaid      what the source must write in the books before the payment
+ *                   does: a loan's interest up to that day. Its answer reaches
+ *                   onPaid as `prepared`
  *   onPaid          what disbursing an instalment does to the source: a
  *                   supplier invoice gains its payment row and becomes PAID, a
  *                   payroll run becomes DISBURSED, a loan records its repayment,
@@ -290,63 +293,76 @@ const LOAN_REPAYMENT = {
   // Each instalment is its own request: "paid in full" is that request's own
   // amount, never the whole loan.
   perRequest: true,
-  async describe(client, id, { principalPart = 0, interestPart = 0, asked = null } = {}) {
+  /**
+   * `part` says what of the loan is asked: an instalment, an amount, or all of
+   * it (debt.request). Its interest is owed on the lender's own account, month
+   * after month, so that is what paying it settles, like the principal.
+   */
+  async describe(client, id, { amount = null, principalPart = 0, interestPart = 0, asked = null, part = null } = {}) {
     const eng = await one(client, "SELECT * FROM debt_engagement WHERE debt_engagement_id = $1", [id]);
     if (!eng) throw new AppError("NOT_FOUND", "Loan not found", 404);
     if (eng.direction === "LENT") throw new AppError("BAD_STATE", "A loan we granted is repaid to us, so it asks for no payment", 422);
     if (eng.status !== "ACTIVE") throw new AppError("NOT_ACTIVE", "Only an active loan can be repaid", 422);
-    if (!(Number(principalPart || 0) + Number(interestPart || 0) > 0)) {
-      throw new AppError("BAD_AMOUNT", "Say how much of this instalment is principal and how much is interest", 422);
-    }
-    const repaid = await one(client, "SELECT COALESCE(SUM(principal_part), 0) AS p FROM debt_repayment WHERE debt_engagement_id = $1", [id]);
-    // Principal already asked for but not yet repaid: a request's Principal line.
-    const pending = asked ? round2(asked.principal_pending || 0) : 0;
-    const left = round2(Number(eng.principal) - Number(repaid.p) - pending);
-    const principal = round(principalPart, await decimalsSettling(client, eng.currency, left));
-    const interest = round(interestPart, await decimalsOf(client, eng.currency));
-    if (principal > left + 0.005) {
-      throw new AppError(
-        "OVER_PRINCIPAL",
-        left > 0 ? `Only ${moneyText(left, eng.currency)} of the principal is left to repay` : "All of the principal is already repaid, or already asked for",
-        422,
-        { principal_left: Math.max(0, left) },
-      );
-    }
-    const lines = [];
-    if (principal > 0) lines.push({ label: "Principal", budget_amount: principal, settle_account: eng.coa_code || await account(client, "loan", "162") });
-    if (interest > 0) lines.push({ label: "Interest", budget_amount: interest, settle_account: await account(client, "loan_interest", "671") });
+    const typed = round2(Number(amount || 0) || Number(principalPart || 0) + Number(interestPart || 0));
+    if (!part && !(typed > 0)) throw new AppError("BAD_AMOUNT", "Enter the amount to repay", 422);
+    const of = eng.drawdown_entry_id
+      ? await loanRequests().repaymentLines(client, eng, part || { amount: typed })
+      : await asTyped(client, eng, { principalPart, interestPart, asked });
     return {
       entity_id: eng.entity_id,
       dossier_id: eng.dossier_id || null,
       currency: eng.currency || "XAF",
       beneficiary: eng.lender_name || eng.lender_kind,
-      label: "Loan repayment " + (eng.lender_name || eng.lender_kind),
+      label: of.label,
       // An instalment is its own request: the loan is not a single debt to
       // "request in full", so the amount is exactly what was asked.
-      total: round2(principal + interest),
+      total: of.total,
       paid_outside: 0,
       per_request: true,
-      lines,
+      lines: of.lines,
     };
   },
   async booked(client, id) {
-    const eng = await one(client, "SELECT coa_code, drawdown_entry_id FROM debt_engagement WHERE debt_engagement_id = $1", [id]);
-    if (!eng || !eng.drawdown_entry_id) return null; // its money came in outside the app: nothing here to close
-    const code = eng.coa_code || await account(client, "loan", "162");
-    const on = await fx.bookedOn(client, { entryId: eng.drawdown_entry_id, accountCode: code });
-    if (!on) return null;
-    const { paid } = await one(client, "SELECT COALESCE(SUM(principal_part), 0) AS paid FROM debt_repayment WHERE debt_engagement_id = $1", [id]);
-    return { ...on, paid: Number(paid), account_code: code };
+    const loans = require("../../finance/debt/debt.repo");
+    return require("../../finance/debt/debt.repayment").held(client, await loans.get(client, id));
   },
-  async onPaid(client, { sourceId, shares, paidOn, entry, cr, treasuryAccountId, actor }) {
-    const debt = require("../../finance/debt/debt.service");
+  async beforePaid(client, { sourceId, shares, paidOn, cr, actor }) {
+    return loanRequests().beforePaid(client, { id: sourceId, cashRequestId: cr.cash_request_id, amount: toLender(shares), on: paidOn, actor });
+  },
+  async onPaid(client, { sourceId, shares, paidOn, entry, cr, treasuryAccountId, prepared, actor }) {
     const part = (label) => round2(shares.filter((s) => s.line.label === label).reduce((a, s) => a + s.amount, 0));
-    await debt.recordRepayment(client, {
-      id: sourceId, principalPart: part("Principal"), interestPart: part("Interest"),
-      paidOn, entryId: entry.entry_id, cashRequestId: cr.cash_request_id, treasuryAccountId, actor,
+    await loanRequests().repaid(client, {
+      id: sourceId, plan: prepared, principal: part("Principal"), interest: part("Interest"), fees: part("Fees"),
+      on: paidOn, entryId: entry.entry_id, cashRequestId: cr.cash_request_id, treasuryAccountId, actor,
     });
   },
 };
+
+const loanRequests = () => require("../../finance/debt/debt.request");
+/** What of a payment goes to the lender: all but the fees. */
+const toLender = (shares) => round2(shares.filter((s) => s.line.label !== "Fees").reduce((a, s) => a + s.amount, 0));
+
+/** A loan whose money is not in the books: its two parts as they were typed, the interest a cost of that day. */
+async function asTyped(client, eng, { principalPart, interestPart, asked }) {
+  const repaid = await one(client, "SELECT COALESCE(SUM(principal_part), 0) AS p FROM debt_repayment WHERE debt_engagement_id = $1 AND status = 'POSTED'", [eng.debt_engagement_id]);
+  // Principal already asked for but not yet repaid: a request's Principal line.
+  const pending = asked ? round2(asked.principal_pending || 0) : 0;
+  const left = round2(Number(eng.principal) - Number(repaid.p) - pending);
+  const principal = round(principalPart, await decimalsSettling(client, eng.currency, left));
+  const interest = round(interestPart, await decimalsOf(client, eng.currency));
+  if (principal > left + 0.005) {
+    throw new AppError(
+      "OVER_PRINCIPAL",
+      left > 0 ? `Only ${moneyText(left, eng.currency)} of the principal is left to repay` : "All of the principal is already repaid, or already asked for",
+      422,
+      { principal_left: Math.max(0, left) },
+    );
+  }
+  const lines = [];
+  if (principal > 0) lines.push({ label: "Principal", budget_amount: principal, settle_account: eng.coa_code || await account(client, "loan", "162") });
+  if (interest > 0) lines.push({ label: "Interest", budget_amount: interest, settle_account: await account(client, "loan_interest", "671") });
+  return { total: round2(principal + interest), lines, label: "Loan repayment " + (eng.lender_name || eng.lender_kind) };
+}
 
 /* ── A loan we grant (Financing, MOD-53): its money leaves here ──────────────── */
 const LOAN_ADVANCE = {
@@ -374,6 +390,24 @@ const LOAN_ADVANCE = {
     await require("../../finance/debt/debt.service").paidOut(client, {
       id: sourceId, paidOn, entry, fullyPaid, treasuryAccountId, actor,
     });
+  },
+};
+
+/* ── A fee of a loan, paid apart from it (Financing, MOD-53) ─────────────────── */
+const LOAN_FEE = {
+  module: "MOD-53",
+  action: "edit",
+  label: "Loan fee",
+  perRequest: true,
+  async describe(client, id, { part = null } = {}) {
+    const loan = await one(client, "SELECT * FROM debt_engagement WHERE debt_engagement_id = $1", [id]);
+    if (!loan) throw new AppError("NOT_FOUND", "Loan not found", 404);
+    if (!part) throw new AppError("BAD_STATE", "Ask for a fee from the loan's own page", 422);
+    const of = await loanRequests().feeLine(client, loan, part);
+    return { entity_id: loan.entity_id, dossier_id: null, currency: loan.currency, beneficiary: loan.lender_name, label: of.label, total: of.total, paid_outside: 0, per_request: true, lines: of.lines };
+  },
+  async onPaid(client, { sourceId, paidOn, entry, cr, fullyPaid, actor }) {
+    if (fullyPaid) await loanRequests().feePaid(client, { id: sourceId, cashRequestId: cr.cash_request_id, on: paidOn, entryId: entry.entry_id, actor });
   },
 };
 
@@ -479,7 +513,7 @@ const TREASURY_TRANSFER = { module: "MOD-82", action: "edit", label: "Treasury t
 const CASH_COUNT = { module: "MOD-83", action: "approve", label: "Cash count" };
 
 const SOURCES = {
-  SUPPLIER_INVOICE, PURCHASE_ORDER, PAYROLL, SALARY_ADVANCE, LOAN_REPAYMENT, LOAN_ADVANCE, TAX, CLIENT_REFUND, ASSET_PURCHASE, BANK_CHARGE,
+  SUPPLIER_INVOICE, PURCHASE_ORDER, PAYROLL, SALARY_ADVANCE, LOAN_REPAYMENT, LOAN_ADVANCE, LOAN_FEE, TAX, CLIENT_REFUND, ASSET_PURCHASE, BANK_CHARGE,
   TREASURY_TRANSFER, CASH_COUNT,
 };
 

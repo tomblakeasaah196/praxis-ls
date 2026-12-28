@@ -13,7 +13,18 @@ module.exports = {
   DRAWDOWN: "debt.drawdown",
   UNDONE: "debt.drawdown_undone",
   REPAID: "debt.repaid",
+  // Money a borrower paid back, or a debt settled without money: recorded by one, approved by another.
+  BACK: "debt.repayment_recorded",
+  BACK_REFUSED: "debt.repayment_refused",
+  ASKED: "debt.payment_asked",
+  PENALTY: "debt.penalty_charged",
   SETTLED: "debt.settled",
+  // By itself, on the loan's day of the month; and a rate that changes from a day on.
+  INTEREST: "debt.interest_charged",
+  RATE: "debt.rate_changed",
+  // To the people picked for the loan (debt.reminders.js).
+  REMINDER: "debt.reminder",
+  NOT_BOOKED: "debt.interest_not_booked",
   TABLE: "debt.table_changed",
   FILES: "debt.files_changed",
   REMINDERS: "debt.reminders_changed",
