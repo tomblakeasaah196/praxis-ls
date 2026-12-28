@@ -23,6 +23,7 @@ import {
   portalInvoice,
   portalInvoicePdf,
   portalInvoiceDocumentsZip,
+  portalInvoicePackage,
   portalInvoiceDocument,
   portalSubmitProof,
   portalProofFile,
@@ -553,7 +554,7 @@ function SupportingDocs({ inv, docs }: { inv: InvoiceSummary; docs: InvoiceDocum
       setBusy(null);
     }
   }
-  const zipName = `${inv.doc_number || t("portal.bill.invoice")}-${t("portal.bill.docs.zipName")}.zip`;
+  const named = `${inv.doc_number || t("portal.bill.invoice")}-${t("portal.bill.docs.zipName")}`;
 
   return (
     <section className="mt-5 rounded-[18px] border border-[var(--pt-line)] bg-[var(--pt-surface)] p-4" aria-label={t("portal.bill.docs.title")}>
@@ -582,10 +583,23 @@ function SupportingDocs({ inv, docs }: { inv: InvoiceSummary; docs: InvoiceDocum
         </InfoButton>
       </div>
 
+      {docs.has_package ? (
+        <button
+          type="button"
+          className="pt-btn pt-btn-soft pt-btn-block mt-3"
+          onClick={() => void run("pdf", () => portalInvoicePackage(inv.invoice_id, `${named}.pdf`))}
+          disabled={busy === "pdf"}
+        >
+          <Busy busy={busy === "pdf"}>
+            <DownloadIcon size={20} />
+          </Busy>
+          {t("portal.bill.docs.onePdf")}
+        </button>
+      ) : null}
       <button
         type="button"
-        className="pt-btn pt-btn-soft pt-btn-block mt-3"
-        onClick={() => void run("zip", () => portalInvoiceDocumentsZip(inv.invoice_id, zipName, lang))}
+        className={cn("pt-btn pt-btn-soft pt-btn-block", docs.has_package ? "mt-2" : "mt-3")}
+        onClick={() => void run("zip", () => portalInvoiceDocumentsZip(inv.invoice_id, `${named}.zip`, lang))}
         disabled={busy === "zip"}
       >
         <Busy busy={busy === "zip"}>

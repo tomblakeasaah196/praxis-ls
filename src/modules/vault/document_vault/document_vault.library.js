@@ -421,6 +421,7 @@ const SIGNED = `(EXISTS (SELECT 1 FROM signature_request sr WHERE sr.document_va
  */
 const LEGAL_ACCOUNTING = new Set([
   "invoice", "final_invoice", "credit_note", "advance", "proforma_advance", "payment_receipt", "supplier_invoice",
+  "invoice_package", "INVOICE_PACKAGE",
   "cash_payment_receipt", "regie_advance", "reconciliation", "reconciliation_statement", "cash_count",
   "FINAL_INVOICE", "PROFORMA_ADVANCE", "CREDIT_NOTE", "PAYMENT_RECEIPT", "SUPPLIER_INVOICE", "CASH_PAYMENT_RECEIPT",
   "RECONCILIATION_STATEMENT", "BANK_RECONCILIATION", "CASH_COUNT_SHEET", "REGIE_ADVANCE", "COST_PROOF",

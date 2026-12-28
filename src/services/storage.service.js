@@ -212,7 +212,9 @@ function partName(n) {
 }
 
 const local = {
-  async put(input, { key, contentType }) {
+  // `maxBytes`: a file this app put together itself, from pieces that were each
+  // checked on their way in, may be larger than what anybody can send it.
+  async put(input, { key, contentType, maxBytes = MAX_BYTES }) {
     // The buffer is network-supplied (uploads, PDF renders). The KEY is the
     // attacker-controlled half and is fully validated below; the BYTES are
     // bounded here so a hostile upload can never grow a file on disk without
@@ -230,8 +232,8 @@ const local = {
     }
     // Size is checked on the NORMALISED buffer, so a typed array cannot arrive
     // by a route that skips the cap.
-    if (buffer.length > MAX_BYTES) {
-      throw new AppError("STORAGE_LIMIT", `File exceeds the ${MAX_BYTES} byte storage limit`, 413);
+    if (buffer.length > maxBytes) {
+      throw new AppError("STORAGE_LIMIT", `File exceeds the ${maxBytes} byte storage limit`, 413);
     }
     const finalKey = assertSafeKey(key || crypto.randomBytes(16).toString("hex"));
     const filePath = localPath(finalKey);

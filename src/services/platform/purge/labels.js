@@ -91,6 +91,10 @@ const WORDS = {
   extra_charge_simulation: ["extra charge simulation", "extra charge simulations"],
   extra_charge_item: ["extra charge of the financial dictionary", "extra charges of the financial dictionary"],
   invoice_line: ["invoice line", "invoice lines"],
+  invoice_bill: ["supporting bill of an invoice", "supporting bills of an invoice"],
+  invoice_bill_reason: ["reason for a missing bill", "reasons for missing bills"],
+  invoice_package: ["invoice package", "invoice packages"],
+  invoice_package_send: ["invoice package sent to a client", "invoice packages sent to a client"],
   invoice_client_bundle: ["invoice bundle", "invoice bundles"],
   invoice_client_bundle_item: ["invoice bundle item", "invoice bundle items"],
 

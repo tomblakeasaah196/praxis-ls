@@ -26,6 +26,7 @@ const num = (v) => (has(v) && Number.isFinite(Number(v)) ? Number(v) : null);
 /** The short word a file name starts with, per type and language. */
 const TYPE_WORDS = {
   FINAL_INVOICE: { en: "Invoice", fr: "Facture" },
+  INVOICE_PACKAGE: { en: "Invoice and bills", fr: "Facture et justificatifs" },
   PROFORMA_ADVANCE: { en: "Advance receipt", fr: "Reçu d'avance" },
   QUOTATION: { en: "Quotation", fr: "Devis" },
   CREDIT_NOTE: { en: "Credit note", fr: "Avoir" },

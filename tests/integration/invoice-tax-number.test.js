@@ -11,6 +11,7 @@
  */
 
 const { nested } = require("./helpers/nested-transaction");
+const { settled } = require("./helpers/settled-file");
 
 const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
 const d = hasDb ? describe : describe.skip;
@@ -43,6 +44,7 @@ d("an invoice for a client with no tax number (real Postgres)", () => {
       "INSERT INTO dossier (ref, client_id, entity_id) VALUES ($1, $2, $3) RETURNING dossier_id",
       [`TAX-${tag}-${Math.random()}`.slice(0, 24), clientId, ENTITY],
     );
+    await settled(c, dossierId);
     const draft = await invoices.createDraft(c, {
       entityId: ENTITY, clientId, dossierId, lines: [{ dictionary_item_id: service, label: "File Opening", qty: 1, unit_price: 100000 }], actor: boss,
     });

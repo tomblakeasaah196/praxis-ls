@@ -246,7 +246,6 @@ const schemas = {
   onboardingStepMove: z.object({ direction: z.enum(["up", "down"]) }).strict(),
   // An invoice's supporting documents, shared with the client (14160). The
   // service refuses any id that is not on the invoice's own file.
-  staffPublishBundle: z.object({ doc_ids: z.array(z.string().guid()).max(200) }),
   staffRejectProof: z.object({ note: z.string().trim().min(1).max(1000) }),
   // A portal message — the body is the only thing the caller supplies.
   message: z.object({ body: z.string().trim().min(1).max(4000), dossier_id: z.string().guid().optional() }),
@@ -353,7 +352,6 @@ module.exports = {
   paymentProof: mw("paymentProof"), teamInvite: mw("teamInvite"), teamUpdate: mw("teamUpdate"),
   staffCreateRequest: mw("staffCreateRequest"),
   staffConfirmProof: mw("staffConfirmProof"), staffRejectProof: mw("staffRejectProof"),
-  staffPublishBundle: mw("staffPublishBundle"),
   staffPersonAdd: mw("staffPersonAdd"), staffPersonUpdate: mw("staffPersonUpdate"), profile: mw("profile"),
   inviteDefaults: mw("inviteDefaults"), onboardingStepCreate: mw("onboardingStepCreate"),
   onboardingStepUpdate: mw("onboardingStepUpdate"), onboardingStepMove: mw("onboardingStepMove"),

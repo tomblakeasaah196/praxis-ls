@@ -452,7 +452,19 @@ async function claimManual(client, { clientId, email, messageId, requestKey, sen
   return rows[0] ? rows[0].sent_id : null;
 }
 
+/** Who has just received each invoice with its bills by email: the last one sent, `{ invoice_id: Set(email) }`. */
+async function emailedPackages(client, invoiceIds) {
+  if (!invoiceIds.length) return new Map();
+  const { rows } = await client.query(
+    `SELECT DISTINCT ON (invoice_id) invoice_id, sent_to, sent_cc FROM invoice_package_send
+      WHERE invoice_id = ANY($1::uuid[]) AND NOT withheld ORDER BY invoice_id, sent_at DESC`,
+    [invoiceIds],
+  );
+  return new Map(rows.map((r) => [r.invoice_id, new Set([r.sent_to, ...(r.sent_cc || [])].map((e) => String(e).trim().toLowerCase()))]));
+}
+
 module.exports = {
+  emailedPackages,
   quoteRequests, manuallySent, reachList, messageOutbox, threadEmails, threadCursors, teamMessage, claimManual,
   setting, saveSetting, rememberLanguage,
   saveDevice, deleteDevice, countDevices,

@@ -30,6 +30,7 @@
 const { nested } = require("./helpers/nested-transaction");
 const { noBrowser } = require("./helpers/no-browser");
 const approvalChain = require("./helpers/approval-chain");
+const { settled, explained } = require("./helpers/settled-file");
 
 const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
 const d = hasDb ? describe : describe.skip;
@@ -97,6 +98,7 @@ d("a quotation and the invoice made from it (real Postgres)", () => {
       [`Example Imports ${n}`, `C-${n}`],
     );
     const { dossier_id: dossierId } = await one("INSERT INTO dossier (ref, entity_id, client_id, status) VALUES ($1,$2,$3,'OPEN') RETURNING dossier_id", [`F-${n}`, ENTITY, clientId]);
+    await settled(c, dossierId);
     return { clientId, dossierId };
   }
   const clearing = (price, extra = {}) => ({ dictionary_item_id: fee, label: "Clearance", qty: 1, unit_price: price, unit_cost: 0, tax_code_id: std, ...extra });
@@ -173,7 +175,7 @@ d("a quotation and the invoice made from it (real Postgres)", () => {
       expect(Number(lines[2].supplier_vat_amount)).toBe(Math.round(192.58 * 655.957));
 
       // Its VAT is worked out on those francs, and the entry holds the same.
-      const { posted } = await invoices.submit(c, { invoiceId, entryDate: day(0), actor });
+      const { posted } = await invoices.submit(c, { invoiceId: await explained(c, invoiceId), entryDate: day(0), actor });
       const services = Number(lines[0].line_ht) + Number(lines[1].line_ht);
       const vat = Math.round(Number(lines[0].line_ht) * 0.1925) + Math.round(Number(lines[1].line_ht) * 0.1925);
       expect(posted.totals).toMatchObject({ subtotal_ht: services, tax_total: vat, total: sum(lines) + vat });
@@ -336,7 +338,7 @@ d("a quotation and the invoice made from it (real Postgres)", () => {
     const ofQuote = async (id) => (await one("SELECT array_agg(jsonb_build_object('code', tax_code_id, 'reason', vat_reason) ORDER BY line_no) AS said FROM quotation_line WHERE quotation_id = $1", [id])).said;
     const ofInvoice = async (id) => (await linesOf(id)).map((l) => ({ code: l.tax_code_id, reason: l.vat_reason }));
     const totalsOf = (invoiceId) => invoices.previewTotals(c, { invoiceId, entryDate: day(0) });
-    const submit = (invoiceId) => invoices.submit(c, { invoiceId, entryDate: day(0), actor });
+    const submit = async (invoiceId) => invoices.submit(c, { invoiceId: await explained(c, invoiceId), entryDate: day(0), actor });
     /** What the entry credits to VAT accounts. */
     const vatBooked = async (entryId) => Number((await one("SELECT COALESCE(sum(credit) - sum(debit), 0) AS vat FROM journal_line WHERE entry_id = $1 AND account_code LIKE '443%'", [entryId])).vat);
     const paper = async (docType, id) => {
@@ -521,7 +523,7 @@ d("a quotation and the invoice made from it (real Postgres)", () => {
       expect(made).toMatchObject({ pricing_override_reason: null });
       expect(made.lines.map((l) => [Number(l.line_ht), l.is_disbursement])).toEqual([[100000, false], [59625, true]]);
       expect(await audited()).toEqual([{ entity_ref: `invoice:${made.invoice_id}`, after_json: expect.objectContaining({ quotation_id: q.id, charges: [expect.objectContaining({ dictionary_item_id: port })] }) }]);
-      const { posted } = await invoices.submit(c, { invoiceId: made.invoice_id, entryDate: day(0), actor });
+      const { posted } = await invoices.submit(c, { invoiceId: await explained(c, made.invoice_id), entryDate: day(0), actor });
       expect(posted.totals).toMatchObject({ subtotal_ht: 100000, disbursement_total: 59625, tax_total: 19250, total: 178875 });
     }));
 
@@ -591,7 +593,7 @@ d("a quotation and the invoice made from it (real Postgres)", () => {
 
     describe("the file's other invoices", () => {
       const AGAIN = { code: "NOT_PRICED_BY_QUOTATION", details: { violations: [expect.objectContaining({ code: "ALREADY_BILLED" })] } };
-      const submit = (id) => invoices.submit(c, { invoiceId: id, entryDate: day(0), actor });
+      const submit = async (id) => invoices.submit(c, { invoiceId: await explained(c, id), entryDate: day(0), actor });
       const againOn = async (id) => (await invoices.previewTotals(c, { invoiceId: id, entryDate: day(0) })).billed_again;
       const known = (on, invoiceId = null) => invoices.alreadyBilled(c, { dossierId: on.dossierId, invoiceId });
 
@@ -713,7 +715,7 @@ d("a quotation and the invoice made from it (real Postgres)", () => {
       const WRITTEN = { pricing_override_reason: SAID.pricingOverride.reason };
       const ISSUED = "invoice.issued";
       const NOT_THEIRS = { code: "NOT_PRICED_BY_QUOTATION", details: { may_explain: false } };
-      const submit = (id) => invoices.submit(c, { invoiceId: id, entryDate: day(0), actor });
+      const submit = async (id) => invoices.submit(c, { invoiceId: await explained(c, id), entryDate: day(0), actor });
       const trailOf = async (id) => (await c.query("SELECT after_json FROM immutable_ledger WHERE entity_ref = $1 AND action = 'final_invoice.pricing_override' ORDER BY ledger_id", [`invoice:${id}`])).rows.map((r) => r.after_json);
       const forty = () => accepted([clearing(1000, { qty: 40 })]);
 

@@ -59,6 +59,9 @@ export type LibraryRow = {
   extension: string;
   content_type: string;
   download_name: string;
+  /** The heavy PDF this lighter copy was made from is kept until then; null once it is gone, or never was. */
+  original_until?: string | null;
+  original_bytes?: string | number | null;
   record_url: string | null;
   title: string | null;
   tags: string[] | null;

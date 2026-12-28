@@ -111,6 +111,7 @@ const REF_NUMBER = Object.freeze({
   invoice: INVOICE_NAME,
   final_invoice: INVOICE_NAME,
   credit_note: INVOICE_NAME,
+  invoice_package: INVOICE_NAME,
   // A quotation is numbered when it is first sent, so one waiting for approval
   // has no number yet: "Draft quotation for <company>" (E2E-24).
   quotation: {

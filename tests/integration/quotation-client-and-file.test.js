@@ -24,6 +24,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { noBrowser } = require("./helpers/no-browser");
+const { settled } = require("./helpers/settled-file");
 
 const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
 const d = hasDb ? describe : describe.skip;
@@ -167,6 +168,7 @@ d("an accepted quotation knows its client and its file (real Postgres)", () => {
       await c.query(lead, [PROSPECT, `Prospect ${t}`, `p-${t}@prospect.test`, ENTITY, null]);
       await c.query(lead, [OF_CLIENT, `Baobab ${t}`, `b-${t}@client.test`, ENTITY, CLIENT]);
       const file = await one("INSERT INTO dossier (dossier_id, entity_id, client_id, ref) VALUES ($1, $2, $3, $4) RETURNING dossier_id", [uid(), ENTITY, CLIENT, `F-${t}`]);
+      await settled(c, file.dossier_id);
       await c.query("INSERT INTO quote_request (quote_request_id, lead_id, stage, dossier_id) VALUES ($1, $2, 'WON', $3)", [REQUEST, OF_CLIENT, file.dossier_id]);
       const q = "INSERT INTO quotation (quotation_id, entity_id, lead_id, client_id, quote_request_id, status, updated_at) VALUES ($1, $2, $3, $4, $5, $6, now() - interval '40 days')";
       await c.query(q, [DRAFT, ENTITY, PROSPECT, null, null, "DRAFT"]);
@@ -294,6 +296,9 @@ d("an accepted quotation knows its client and its file (real Postgres)", () => {
       await quotations.accept(c, { id: q.quotation_id, actor });
       expect((await row(q.quotation_id)).client_id).toBeNull();
 
+      // The win makes the file. Its reconciliation has to be settled before it is billed.
+      await expect(quotations.convert(c, { id: q.quotation_id, actor })).rejects.toMatchObject({ code: "RECONCILIATION_UNSETTLED", status: 422 });
+      await settled(c, (await row(q.quotation_id)).dossier_id);
       const { invoice_id: invoiceId } = await quotations.convert(c, { id: q.quotation_id, actor });
       const made = await row(q.quotation_id);
       const invoice = await one("SELECT client_id, dossier_id, status, currency FROM invoice WHERE invoice_id = $1", [invoiceId]);

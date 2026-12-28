@@ -766,6 +766,8 @@ export type ReconDocument = {
   /** The file's own name, when it was uploaded from a device. */
   original_name?: string | null;
   note?: string | null;
+  /** What it proves of the line, in the sheet's currency. Null when nobody typed it. */
+  amount?: number | string | null;
   doc_type?: string | null;
   doc_status?: string | null;
   uploaded_by?: string | null;
@@ -934,10 +936,12 @@ export const attachReconDocument = (
   costingLineId: string,
   docId: string,
   note?: string,
+  /** What this document proves of the line, in the sheet's currency. */
+  amount?: number | null,
 ) =>
   tenant<ReconSheet>(`${RECON}/${dossierId}/lines/${costingLineId}/documents`, {
     method: "POST",
-    body: { doc_id: docId, note },
+    body: { doc_id: docId, note, amount },
   });
 
 export const detachReconDocument = (

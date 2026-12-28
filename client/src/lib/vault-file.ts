@@ -102,7 +102,16 @@ export async function openVaultDoc(id: string): Promise<void> {
  * says. Used wherever the button says "Download", e.g. the document viewer.
  */
 export async function downloadVaultDoc(id: string, filename: string, base?: string): Promise<void> {
-  const blob = await fetchVaultDoc(id, "download", base);
+  saveBlob(await fetchVaultDoc(id, "download", base), filename);
+}
+
+/** The heavy PDF behind a lighter one, for the 30 days it is kept (document_vault.originals.js). */
+export async function downloadOriginalDoc(id: string, filename: string): Promise<void> {
+  saveBlob(await fetchVaultDoc(id, "original"), filename);
+}
+
+/** Save As, for bytes already here. */
+export function saveBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -184,7 +193,7 @@ export async function fetchVaultPreview(id: string, base?: string): Promise<Vaul
  */
 export async function fetchVaultDoc(
   id: string,
-  as: "open" | "download" = "open",
+  as: "open" | "download" | "original" = "open",
   base?: string,
 ): Promise<Blob> {
   const token = tokenStore.getAccess();

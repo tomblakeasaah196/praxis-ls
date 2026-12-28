@@ -83,6 +83,14 @@ const REGISTRY = {
     draft: "'for ' || NULLIF(c.name, '')",
     party: "CASE WHEN t.doc_number IS NULL THEN d.ref ELSE c.name END",
   },
+  // The bills that support one, by the invoice's own id (16041).
+  invoice_package: {
+    noun: "Invoice package",
+    from: "invoice t LEFT JOIN client_master c ON c.client_id = t.client_id",
+    pk: "t.invoice_id",
+    label: "t.doc_number",
+    party: "c.name",
+  },
   payment_receipt: {
     noun: "Payment",
     from: "payment_receipt t LEFT JOIN client_master c ON c.client_id = t.client_id",

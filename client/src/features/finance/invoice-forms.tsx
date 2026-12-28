@@ -25,6 +25,7 @@ import { VatReasonField } from "@/components/vat-reason";
 import { chargeRefusal, pickCharge } from "@/lib/charge-refusal";
 import * as fin from "@/lib/finance-api";
 import type { InvoiceLineInput } from "@/lib/finance-api";
+import type { PackageBlocker } from "@/lib/invoice-package-api";
 import { NO_SUPPLIER_VAT, storedSupplierVat, supplierVatToSave } from "@/lib/supplier-vat";
 import { useDecimalsOf } from "@/lib/use-base-currency";
 import { vatChoices } from "@/lib/vat";
@@ -43,6 +44,8 @@ import {
 } from "./invoice-lines";
 import { AlreadyBilled } from "./already-billed";
 import { papersNamed } from "./billed-on";
+import { BillsNotReady, FileNotReady, LineBills } from "./invoice-bills";
+import { billsRefused, useFileNotReady, useInvoiceBills } from "./invoice-bills-data";
 import { QuotedAndReal } from "./quoted-and-real";
 import { saveTaxNumber, taxNumberError } from "./client-tax-number";
 import { ClientTaxNumberField } from "./client-tax-number-field";
@@ -203,6 +206,8 @@ function InvoiceLineRows({ lines, setLines, dossierId, invoiceId = null, vat }: 
 }) {
   const decimals = useDecimalsOf()(CCY);
   const costs = useRealCosts(dossierId ?? "", invoiceId);
+  // A draft that is saved has its bills beside its lines.
+  const bills = useInvoiceBills(invoiceId);
   const already = useAlreadyBilled(dossierId ?? "", invoiceId);
   const setLine = (i: number, patch: Partial<InvoiceLine>) =>
     setLines((ls) => ls.map((l, idx) => (idx === i ? editInvLine(l, patch, decimals) : l)));
@@ -303,6 +308,7 @@ function InvoiceLineRows({ lines, setLines, dossierId, invoiceId = null, vat }: 
               {l.is_disbursement && (
                 <QuotedAndReal at={i} lines={lines} costs={costs} already={already} decimals={decimals} onBill={(cost) => setFigure(i, atRealCost(l, cost, decimals))} />
               )}
+              {l.is_disbursement && <LineBills at={i} lines={lines} pack={bills.pack} decimals={decimals} onPack={bills.setPack} />}
               <AlreadyBilled at={i} lines={lines} already={already} costs={costs} decimals={decimals} />
               {vat.ready && asksReason(l, vat) && (
                 <VatReasonField
@@ -378,7 +384,8 @@ export function InvoiceDraftForm({
     clear();
   }, [open, clear]);
 
-  const canSubmit = !!entityId && !busy;
+  const notReady = useFileNotReady(open ? dossierId : "");
+  const canSubmit = !!entityId && !notReady && !busy;
 
   async function submit() {
     const missing = lineWithoutCharge(lines);
@@ -457,6 +464,7 @@ export function InvoiceDraftForm({
           />
         </div>
 
+        <FileNotReady dossierId={dossierId} why={notReady} />
         <InvoiceLineRows lines={lines} setLines={setLines} dossierId={dossierId || null} vat={vat} />
 
         <OffQuotation check={check} />
@@ -503,6 +511,8 @@ export function InvoiceSubmitForm({
   const [niuRead, setNiuRead] = React.useState(false);
   /** Billed on another invoice after this window opened: said when it is submitted. */
   const [billedSince, setBilledSince] = React.useState<Difference[] | null>(null);
+  /** What opening each bill found as it was submitted: a damaged file, a password. */
+  const [refusedBills, setRefusedBills] = React.useState<PackageBlocker[] | null>(null);
 
   React.useEffect(() => {
     if (!invoice) return;
@@ -510,6 +520,7 @@ export function InvoiceSubmitForm({
     setEntryDate(String(invoice.issued_on || "") || fin.today());
     setError(null);
     setBilledSince(null);
+    setRefusedBills(null);
     setNiu("");
     setNiuRead(false);
   }, [invoice]);
@@ -527,7 +538,9 @@ export function InvoiceSubmitForm({
   const books = totals?.books ?? null;
   const noTaxNumber = totals?.tax_number_missing ?? null;
   const niuError = noTaxNumber && taxNumberError(noTaxNumber, niu);
-  const canSubmit = !!id && !!entryDate && needs.length === 0 && !books && !busy;
+  const { pack } = useInvoiceBills(id || null);
+  const billsLack = refusedBills ?? pack?.blockers ?? [];
+  const canSubmit = !!id && !!entryDate && needs.length === 0 && billsLack.length === 0 && !books && !busy;
   React.useEffect(() => {
     if (!id) {
       setTotals(null);
@@ -568,7 +581,9 @@ export function InvoiceSubmitForm({
       onClose();
     } catch (e) {
       const refused = refusedLines(e);
+      const bills = billsRefused(e);
       if (refused?.violations.length) setBilledSince(refused.violations);
+      else if (bills) setRefusedBills(bills);
       else setError(chargeRefusal(e));
     } finally {
       setBusy(false);
@@ -582,7 +597,7 @@ export function InvoiceSubmitForm({
       open={!!invoice}
       onClose={onClose}
       title={tr("Submit Invoice")}
-      description={tr("Once approved, the invoice is numbered and posted, and the advances paid on its file are deducted.")}
+      description={tr("Its supporting bills go to the approver with it. Once approved, the invoice is numbered and posted, and the advances paid on its file are deducted.")}
     >
       <div className="space-y-4">
         <Field
@@ -598,6 +613,7 @@ export function InvoiceSubmitForm({
         </Field>
         {books && <BooksDayNotice books={books} onUse={setEntryDate} />}
         <NotReady title={tr("This invoice is not ready to submit")} needs={needs} onEdit={() => onEdit(id)} />
+        <BillsNotReady invoiceId={id} blockers={billsLack} />
         {noTaxNumber && (
           <ClientTaxNumberField
             missing={noTaxNumber}

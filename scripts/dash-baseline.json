@@ -66,7 +66,6 @@
   "client/src/features/portal/client-portal-people.tsx": 6,
   "client/src/features/portal/client-portal-settings.tsx": 3,
   "client/src/features/portal/client-portal-staff.tsx": 5,
-  "client/src/features/portal/invoice-bundle-modal.tsx": 3,
   "client/src/features/portal/use-review-request.tsx": 2,
   "client/src/features/procurement/goods-received.tsx": 1,
   "client/src/features/procurement/purchase-orders.tsx": 1,

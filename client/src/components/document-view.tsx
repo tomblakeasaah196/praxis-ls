@@ -74,6 +74,9 @@ const OWN_ACTIONS: Record<string, React.LazyExoticComponent<React.ComponentType<
   DELIVERY_NOTE: React.lazy(withChunkReload(() => import("@/features/operations/delivery-note-on-document"))),
 };
 
+/** A final invoice has a second side: the bills behind it. */
+const InvoiceTabs = React.lazy(withChunkReload(() => import("@/features/finance/invoice-tabs").then((m) => ({ default: m.InvoiceTabs }))));
+
 /** What a draft of each kind still waits for. One with no entry says the server's reason, if it gave one. */
 const DRAFT_WAITS: Record<string, string> = {
   PAYSLIP: "It can be sent once its payroll is validated.",
@@ -458,6 +461,14 @@ export function DocumentPage() {
           <LangPick value={lang ?? info.language} onChange={setLang} />
         )}
       </header>
+
+      {docType === "FINAL_INVOICE" && (
+        <React.Suspense fallback={null}>
+          <div className="mb-4">
+            <InvoiceTabs invoiceId={id} value="invoice" />
+          </div>
+        </React.Suspense>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0">

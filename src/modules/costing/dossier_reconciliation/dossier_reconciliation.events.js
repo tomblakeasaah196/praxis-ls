@@ -17,10 +17,6 @@ module.exports = {
   // person, with the vault id of what was attached. Answers "was it sent" in
   // the audit without opening Smart Comms.
   STATEMENT_SENT: "reconciliation.statement_sent",
-  // Q18, wire warn-default: someone drafted a final invoice against a file
-  // whose conversation is still open. An event — not a log line — because the
-  // whole point of the warning is that it can be counted.
-  SETTLEMENT_DUE: "reconciliation.settlement_due",
   // §8.1, owner decision (17/09/2026, option B): an unaccounted spend entry
   // was mapped to a budget line. An audit action, deliberately not on the
   // notification allowlist — the mapping IS the fix, and there is nobody to

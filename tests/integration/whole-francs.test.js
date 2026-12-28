@@ -27,6 +27,7 @@
 
 const { nested } = require("./helpers/nested-transaction");
 const bankLoan = require("./helpers/bank-loan");
+const { settled, explained } = require("./helpers/settled-file");
 const { readPaper, addedUp } = require("../helpers/printed-paper");
 
 const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
@@ -113,6 +114,7 @@ d("amounts in whole francs (real Postgres)", () => {
       [`Example Imports ${n}`, `C-${n}`],
     );
     const { dossier_id: dossierId } = await one("INSERT INTO dossier (ref, entity_id, client_id, status) VALUES ($1,$2,$3,'OPEN') RETURNING dossier_id", [`F-${n}`, ENTITY, clientId]);
+    await settled(c, dossierId);
     return { clientId, dossierId };
   }
   async function newSupplier() {
@@ -132,7 +134,7 @@ d("amounts in whole francs (real Postgres)", () => {
   }
   async function invoiced(file, lines) {
     const draft = await svc.invoices.createDraft(c, { entityId: ENTITY, clientId: file.clientId, dossierId: file.dossierId, lines, actor });
-    const { posted } = await svc.invoices.submit(c, { invoiceId: draft.invoice_id, entryDate: today, actor });
+    const { posted } = await svc.invoices.submit(c, { invoiceId: await explained(c, draft.invoice_id), entryDate: today, actor });
     await checkLedger();
     return posted.invoice;
   }
@@ -211,7 +213,7 @@ d("amounts in whole francs (real Postgres)", () => {
     const { invoice_id: invoiceId } = await svc.quotations.convert(c, { id, actor });
     const shown = await svc.invoices.previewTotals(c, { invoiceId, entryDate: today });
     expect(shown.totals).toEqual({ subtotal_ht: 476000, disbursement_total: 450499, tax_total: 91631, total: 1018130 });
-    const { posted } = await svc.invoices.submit(c, { invoiceId, entryDate: today, actor });
+    const { posted } = await svc.invoices.submit(c, { invoiceId: await explained(c, invoiceId), entryDate: today, actor });
     await checkLedger();
     expect(Number(posted.invoice.total_ttc)).toBe(1018130);
     const own = await accountOf("client", clientId);
@@ -247,7 +249,7 @@ d("amounts in whole francs (real Postgres)", () => {
     await svc.quotations.issue(c, { before: await one("SELECT * FROM quotation WHERE quotation_id = $1", [id]), entityId: ENTITY, actor });
     await svc.quotations.accept(c, { id, actor });
     const { invoice_id: invoiceId } = await svc.quotations.convert(c, { id, actor });
-    const { posted } = await svc.invoices.submit(c, { invoiceId, entryDate: today, actor });
+    const { posted } = await svc.invoices.submit(c, { invoiceId: await explained(c, invoiceId), entryDate: today, actor });
     const note = await svc.credits.createDraft(c, { entityId: ENTITY, reversesInvoiceId: invoiceId, actor, lines: [
       { dictionary_item_id: passedOn, label: "Clearance", amount: 149062.5 }, { dictionary_item_id: passedOn, label: "Documentation", amount: 53662.5 },
       { dictionary_item_id: sold, label: "Agency", amount: 200 },

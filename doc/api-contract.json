@@ -446,6 +446,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "DELETE /api/tenant/invoice-packages/:id/bills/:docId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "DELETE /api/tenant/leave/:id": {
       "auth": true,
       "rbac": true,
@@ -3592,6 +3598,54 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/invoice-packages/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/invoice-packages/:id/check": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/invoice-packages/:id/conversations": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/invoice-packages/:id/documents": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/invoice-packages/:id/pdf": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/invoice-packages/:id/send": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/invoice-packages/:id/sent/:sendId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/invoice-packages/file-ready": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/journal-entries/": {
       "auth": true,
       "rbac": true,
@@ -5047,6 +5101,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/portal/client/invoice/:invoiceId/documents/:docId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/portal/client/invoice/:invoiceId/documents/package": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -7889,6 +7949,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "PATCH /api/tenant/invoice-packages/:id/bills/:docId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "PATCH /api/tenant/leads/:id": {
       "auth": true,
       "rbac": true,
@@ -10685,6 +10751,36 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/invoice-packages/:id/bills": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/invoice-packages/:id/bills/upload": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/invoice-packages/:id/send": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/invoice-packages/:id/submit": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/invoice-packages/:id/withdraw": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/journal-entries/": {
       "auth": true,
       "rbac": true,
@@ -11978,7 +12074,7 @@
     "POST /api/tenant/portal/invoice-bundles/:invoiceId": {
       "auth": true,
       "rbac": true,
-      "validated": false,
+      "validated": true,
       "tier": "gated"
     },
     "POST /api/tenant/portal/invoice-bundles/:invoiceId/withdraw": {
@@ -14298,6 +14394,12 @@
       "tier": "gated"
     },
     "PUT /api/tenant/insights/:id/gallery": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PUT /api/tenant/invoice-packages/:id/reasons": {
       "auth": true,
       "rbac": true,
       "validated": false,

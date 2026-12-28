@@ -657,6 +657,24 @@ describe("an invoice's supporting documents", () => {
     getByText("Maersk demurrage");
   });
 
+  it("offers the one PDF they were emailed, when that is how it was sent", async () => {
+    const routes = billing([200, { ok: true }]);
+    const sent = { ...DETAIL, documents: { ...DETAIL.documents, has_package: true } };
+    stubApi(true, {
+      ...routes,
+      "/portal/client/invoice/i1": () => [200, { data: sent }] as [number, Json],
+      "/portal/client/invoice/i1/documents/package": () => [200, { ok: true }] as [number, Json],
+    });
+    sessionStorage.setItem("praxis.portal.token", "tok");
+    const { findByText, getByText, getByRole } = await mount("/portal/billing");
+    fireEvent.click(getByText("FAC-2026-1182"));
+    await findByText(en.bill.docs.title);
+    fireEvent.click(getByRole("button", { name: en.bill.docs.onePdf }));
+    await waitFor(() => expect(calls).toContain("GET /portal/client/invoice/i1/documents/package"));
+    // The separate files stay one tap away.
+    getByRole("button", { name: en.bill.docs.all });
+  });
+
   it("reads as the printed invoice does: one row to a family, and what the total is made of", async () => {
     stubApi(true, billing([200, { ok: true }]));
     sessionStorage.setItem("praxis.portal.token", "tok");

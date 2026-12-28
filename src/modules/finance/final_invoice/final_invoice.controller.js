@@ -49,7 +49,7 @@ module.exports = {
   submit: asyncHandler(async (req, res) => {
     const b = req.body;
     const data = await req.tenantDb((c) => service.submit(c, {
-      invoiceId: req.params.id, entryDate: b.entry_date, sourceDocRef: b.source_doc_ref, actor: actor(req), ip: req.ip,
+      invoiceId: req.params.id, entryDate: b.entry_date, sourceDocRef: b.source_doc_ref, slug: (req.tenant && req.tenant.slug) || null, actor: actor(req), ip: req.ip,
     }));
     // On the issue transition, auto-render the branded invoice PDF into the vault
     // (fire-and-forget; the other captured docTypes wire the same one line).

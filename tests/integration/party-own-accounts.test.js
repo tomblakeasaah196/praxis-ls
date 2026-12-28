@@ -23,6 +23,7 @@
  */
 
 const { nested } = require("./helpers/nested-transaction");
+const { settled, explained } = require("./helpers/settled-file");
 
 const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
 const d = hasDb ? describe : describe.skip;
@@ -135,7 +136,7 @@ d("each party's own account (real Postgres)", () => {
       "INSERT INTO dossier (ref, entity_id, client_id, status) VALUES ($1,$2,$3,'OPEN') RETURNING dossier_id",
       [`F-${name.slice(0, 3)}-${tag}`, ENTITY, row.client_id],
     );
-    return { id: row.client_id, file: file.dossier_id };
+    return { id: row.client_id, file: await settled(c, file.dossier_id) };
   }
 
   /** An invoice of 100,000 of our own (19,250 of VAT) and `paid` spent for the client, posted. */
@@ -147,7 +148,7 @@ d("each party's own account (real Postgres)", () => {
         ...(paid ? [{ dictionary_item_id: paidForClient, qty: 1, unit_price: paid, is_disbursement: true }] : []),
       ],
     });
-    const { posted } = await invoices.submit(c, { invoiceId: draft.invoice_id, entryDate, actor });
+    const { posted } = await invoices.submit(c, { invoiceId: await explained(c, draft.invoice_id), entryDate, actor });
     await checkLedger();
     return posted.invoice;
   }
@@ -325,7 +326,7 @@ d("each party's own account (real Postgres)", () => {
     });
     const shown = await invoices.previewTotals(c, { invoiceId: draft.invoice_id, entryDate: today });
     expect(shown).toMatchObject({ advance_applied: 119250, net_due: 0 });
-    const { posted } = await invoices.submit(c, { invoiceId: draft.invoice_id, entryDate: today, actor });
+    const { posted } = await invoices.submit(c, { invoiceId: await explained(c, draft.invoice_id), entryDate: today, actor });
     await checkLedger();
     expect(Number(posted.invoice.advance_applied)).toBe(shown.advance_applied);
 
@@ -625,7 +626,7 @@ d("each party's own account (real Postgres)", () => {
         entityId: ENTITY, clientId, dossierId: file, actor,
         lines: [{ dictionary_item_id: port, qty: 1, unit_price: 200000, supplier_vat_amount: 38500, is_disbursement: true }],
       });
-      await invoices.submit(c, { invoiceId: billed.invoice_id, entryDate: today, actor });
+      await invoices.submit(c, { invoiceId: await explained(c, billed.invoice_id), entryDate: today, actor });
       await checkLedger();
       const { left } = await one("SELECT COALESCE(SUM(debit - credit), 0) AS left FROM journal_line WHERE dossier_id = $1 AND account_code = '4731'", [file]);
       expect(Number(left)).toBe(0);
@@ -704,7 +705,7 @@ d("each party's own account (real Postgres)", () => {
       entityId: ENTITY, actor, lines: [{ dictionary_item_id: service, qty: 1, unit_price: 1000 }], ...over,
     })).invoice_id;
     const missing = async (id) => (await invoices.previewTotals(c, { invoiceId: id, entryDate: today })).missing;
-    const submit = (id) => invoices.submit(c, { invoiceId: id, entryDate: today, actor });
+    const submit = async (id) => invoices.submit(c, { invoiceId: await explained(c, id), entryDate: today, actor });
 
     const empty = await draft({});
     expect(await missing(empty)).toEqual(["client_id", "dossier_id"]);

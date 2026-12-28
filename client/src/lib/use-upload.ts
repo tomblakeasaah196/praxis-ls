@@ -98,7 +98,8 @@ export type UseUploadOptions<T> = {
   /** Performs the actual request. Must report progress and honour the signal. */
   send: (
     file: File,
-    ctx: { onProgress: (percent: number) => void; signal: AbortSignal },
+    /** `id` is the item's, for what a form asks beside each file. */
+    ctx: { id: string; onProgress: (percent: number) => void; signal: AbortSignal },
   ) => Promise<T>;
   /** Called once every item has reached "success". */
   onAllComplete?: (results: T[]) => void;
@@ -199,6 +200,7 @@ export function useUpload<T = unknown>({
           errorCause: null,
         });
         const result = await sendRef.current(toSend, {
+          id: item.id,
           onProgress: (percent) =>
             patch(item.id, {
               percent: Math.max(0, Math.min(99, Math.round(percent))),

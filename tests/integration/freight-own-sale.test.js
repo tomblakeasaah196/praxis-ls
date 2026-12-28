@@ -23,6 +23,7 @@
 const fs = require("fs");
 const path = require("path");
 const { nested } = require("./helpers/nested-transaction");
+const { settled } = require("./helpers/settled-file");
 
 const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
 const d = hasDb ? describe : describe.skip;
@@ -74,7 +75,9 @@ d("freight is our own sale (real Postgres)", () => {
 
   async function dossier() {
     const client = await one("INSERT INTO client_master (name) VALUES ('Freight Test Co') RETURNING client_id");
-    return one("INSERT INTO dossier (ref, client_id) VALUES ($1, $2) RETURNING dossier_id, client_id", [`FOS-${Date.now()}-${Math.random()}`.slice(0, 24), client.client_id]);
+    const file = await one("INSERT INTO dossier (ref, client_id) VALUES ($1, $2) RETURNING dossier_id, client_id", [`FOS-${Date.now()}-${Math.random()}`.slice(0, 24), client.client_id]);
+    await settled(c, file.dossier_id);
+    return file;
   }
   const refused = (work) => work.then(() => null, (e) => e);
 

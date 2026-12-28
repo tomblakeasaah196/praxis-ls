@@ -11,6 +11,7 @@
 const k = require("./kit");
 const { advanceOf } = require("./priced-document");
 const invoiceDocument = require("./invoice-document");
+const invoiceBillsDocument = require("./invoice-bills-document");
 const receiptDocument = require("./receipt-document");
 const purchaseDocument = require("./purchase-document");
 const cashDocument = require("./cash-document");
@@ -47,6 +48,13 @@ const TEMPLATES = {
   FINAL_INVOICE: {
     docType: "FINAL_INVOICE", title: { fr: "Facture", en: "Invoice" }, module: "finance/final_invoice", fields: ["payment terms", "PAID watermark"],
     build: invoiceDocument.invoice, sampleData: invoiceDocument.invoiceSample,
+  },
+
+  /** The page between an invoice and its bills in the package a client is sent (BIL-05; invoice-bills-document.js). */
+  INVOICE_PACKAGE: {
+    docType: "INVOICE_PACKAGE", title: { fr: "Justificatifs de la facture", en: "Supporting bills" }, module: "finance/invoice_package",
+    fields: ["bills per charge", "page numbers", "notes", "reason without a bill"],
+    build: invoiceBillsDocument.build, sampleData: invoiceBillsDocument.sampleData,
   },
 
   /** What a client is given for money paid before the invoice (MOD-50). */

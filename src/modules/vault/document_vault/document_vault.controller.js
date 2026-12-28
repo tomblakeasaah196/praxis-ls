@@ -6,6 +6,7 @@ const repo = require("./document_vault.repo");
 const library = require("./document_vault.library");
 const trash = require("./document_vault.trash");
 const preview = require("./document_vault.preview");
+const originals = require("./document_vault.originals");
 const { DOC_TYPES, COST_PROOF_TYPES, COST_PROOF_MAX_BYTES } = require("./document_vault.types");
 const outbox = require("./attachment_outbox.service");
 const { asyncHandler, AppError } = require("../../../utils/errors");
@@ -252,9 +253,14 @@ module.exports = {
   }),
   // Saved under the name the library shows ("Final Invoice FAC-2026-0142 ·
   // Dangote Cement.pdf"), with the extension of what is actually stored.
+  // `?as=original` is the heavy PDF behind a lighter one, for the 30 days it is
+  // kept (document_vault.originals.js).
   download: asyncHandler(async (req, res) => {
+    const heavy = req.query.as === "original";
     const { doc, buffer, named } = await req.tenantDb(async (c) => {
-      const out = await service.fetchBytes(c, req.params.id);
+      const out = heavy
+        ? { doc: await service.get(c, req.params.id), buffer: await originals.fetchOriginal(c, req.params.id) }
+        : await service.fetchBytes(c, req.params.id);
       return { ...out, named: await service.namedDocument(c, req.params.id) };
     });
     const meta = fileMeta(doc);
@@ -267,7 +273,7 @@ module.exports = {
     // file is sent and on its own, so a log that fails never costs the file.
     try {
       await req.tenantDb((c) =>
-        service.recordAccess(c, { docId: req.params.id, userId: req.user && req.user.user_id, action: req.query.as === "download" ? "DOWNLOADED" : "OPENED" }));
+        service.recordAccess(c, { docId: req.params.id, userId: req.user && req.user.user_id, action: ["download", "original"].includes(req.query.as) ? "DOWNLOADED" : "OPENED" }));
     } catch (err) {
       logger.warn({ err, doc_id: req.params.id }, "[document_vault] access not recorded");
     }

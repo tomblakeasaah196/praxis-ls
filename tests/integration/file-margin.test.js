@@ -25,6 +25,7 @@
 
 const { nested } = require("./helpers/nested-transaction");
 const { noBrowser } = require("./helpers/no-browser");
+const { settled: settleFile, explained } = require("./helpers/settled-file");
 
 const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
 const d = hasDb ? describe : describe.skip;
@@ -80,6 +81,7 @@ d("what an operations file made (real Postgres)", () => {
       [`Example Imports ${n}`, `C-${n}`],
     );
     const { dossier_id: dossierId } = await one("INSERT INTO dossier (ref, entity_id, client_id, status) VALUES ($1,$2,$3,$4) RETURNING dossier_id", [`F-${n}`, ENTITY, clientId, status]);
+    await settleFile(c, dossierId);
     return { clientId, dossierId, ref: `F-${n}` };
   }
 
@@ -98,7 +100,7 @@ d("what an operations file made (real Postgres)", () => {
   }
   async function invoiced(file, lines) {
     const draft = await svc.invoices.createDraft(c, { entityId: ENTITY, clientId: file.clientId, dossierId: file.dossierId, lines, actor });
-    const { posted } = await svc.invoices.submit(c, { invoiceId: draft.invoice_id, entryDate: today, actor });
+    const { posted } = await svc.invoices.submit(c, { invoiceId: await explained(c, draft.invoice_id), entryDate: today, actor });
     return posted.invoice;
   }
 
@@ -235,6 +237,8 @@ d("what an operations file made (real Postgres)", () => {
     });
     await c.query("UPDATE costing SET status = 'APPROVED_LOCKED' WHERE costing_id = $1", [costing.costing_id]);
     const step = { dossierId: file.dossierId, actor };
+    // Every other file here is settled so that it can be billed; this one is filled first.
+    await c.query("UPDATE dossier_reconciliation SET status = 'OPEN', settled_at = NULL WHERE dossier_id = $1", [file.dossierId]);
     const [own, passed] = (await svc.sheet.sheetFor(c, step)).lines;
     expect([own.budget_ttc, passed.budget_ttc]).toEqual([30000, 59625]);
 
