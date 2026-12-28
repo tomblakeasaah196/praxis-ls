@@ -20,7 +20,7 @@ const d = hasDb ? describe : describe.skip;
 
 d("the pro forma of an accepted quotation (real Postgres)", () => {
   const bench = clientPapers();
-  const { ENTITY, actor, tag, templates, isolated, one, newFile, quote, send, page } = bench;
+  const { actor, tag, templates, isolated, one, newFile, quote, send, page } = bench;
   const proForma = require("../../src/modules/commercial/quotation/quotation.pro-forma");
   const view = require("../../src/modules/documents/template/template.view");
   let c;

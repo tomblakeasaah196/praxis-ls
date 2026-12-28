@@ -9,7 +9,7 @@
  */
 "use strict";
 
-const { depositAsked, lineMoney } = require("@praxis/shared");
+const { depositAsked } = require("@praxis/shared");
 const repo = require("./quotation.repo");
 const events = require("./quotation.events");
 const { audit } = require("../../../shared/events/emit");
