@@ -35,7 +35,7 @@ const NAMED = new Set([
   "client_master", "supplier_master", "lead", "client_contact", "supplier_contact", "email_thread",
   "email_message", "meeting", "quote_request", "transit_order", "delivery_note", "purchase_order",
   "goods_received_note", "supplier_invoice", "cash_request", "hr_contract", "document_signature",
-  "purchase_request", "regie_advance", "treasury_transfer", "reconciliation", "cash_count", "salary_advance_request",
+  "purchase_request", "regie_advance", "treasury_transfer", "debt_engagement", "reconciliation", "cash_count", "salary_advance_request",
   "client_application", "client_document", "supplier_document", "entity_document", "contact_enquiry",
   "extra_charge_simulation", "task", "calendar_event", "vacancy", "job_applicant", "talent_pool", "leave_request",
   "attendance_day", "appraisal_cycle", "training", "onboarding_checklist", "vehicle", "driver_license", "fleet_dispatch",

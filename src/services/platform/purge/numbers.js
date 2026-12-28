@@ -59,6 +59,7 @@ const NUMBERED = {
   regie_advance: { col: "doc_number", series: "MOD-49" },
   salary_advance_request: { col: "doc_number", series: "MOD-17-ADV" },
   treasury_transfer: { col: "doc_number", series: "MOD-82" },
+  debt_engagement: { col: "doc_number", series: "MOD-53" },
   reconciliation: { col: "doc_number", series: "MOD-09" },
   cash_count: { col: "doc_number", series: "MOD-09" },
   client_document: { col: "document_number", series: "MOD-03-DOC", entity: false, party: "client" },

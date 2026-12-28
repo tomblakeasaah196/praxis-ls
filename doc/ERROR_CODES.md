@@ -67,7 +67,6 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ALREADY_DELIVERED` | — | — |
 | `ALREADY_DISOWNED` | 409 | — |
 | `ALREADY_DISPOSED` | 422 | — |
-| `ALREADY_DRAWN` | — | — |
 | `ALREADY_EXISTS` | 409 | — |
 | `ALREADY_HAS_ACCESS` | 409 | — |
 | `ALREADY_INSTANTIATED` | 409 | — |
@@ -157,7 +156,6 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BAD_PARENT` | 422, 500 | — |
 | `BAD_PARTY_KIND` | 422 | — |
 | `BAD_PORTAL` | 422 | — |
-| `BAD_PRINCIPAL` | 422 | — |
 | `BAD_PROOF_METHOD` | 500 | — |
 | `BAD_PWA_VALUE` | 422 | — |
 | `BAD_RATE` | 422 | — |
@@ -182,6 +180,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BAD_STORAGE_BUFFER` | 400 | — |
 | `BAD_STORAGE_KEY` | 400 | — |
 | `BAD_STORAGE_PART` | 400 | — |
+| `BAD_TABLE` | 422 | — |
 | `BAD_TARGET` | 422 | — |
 | `BAD_TEMPLATE` | 422 | — |
 | `BAD_TEXT_SIZE` | — | — |
@@ -411,7 +410,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `GUARDRAIL_BLOCKED` | 422 | — |
 | `GUARDRAIL_REASON_TOO_SHORT` | 422 | — |
 | `HARD_BLOCKED` | 409 | — |
-| `HAS_ACTIVITY` | 409 | — |
+| `HAS_ACTIVITY` | — | — |
 | `HAS_SUBSIDIARIES` | 409 | — |
 | `HELP_FILE_REFUSED` | 422 | — |
 | `HELP_FILE_TOO_LARGE` | 413 | — |
@@ -575,6 +574,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOTHING_DUE` | 422 | — |
 | `NOTHING_LEFT_TO_REQUEST` | — | — |
 | `NOTHING_OUTSTANDING` | 409 | — |
+| `NOTHING_RECEIVED` | 422 | — |
 | `NOTHING_REQUESTED` | 409 | — |
 | `NOTHING_TO_BILL` | — | — |
 | `NOTHING_TO_CONFIRM` | 409 | — |
@@ -796,6 +796,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `OVER_REQUESTED` | — | — |
 | `OVER_RETIRED` | 422 | — |
 | `OVER_SPENT` | — | — |
+| `OVER_THE_LINE` | — | — |
 | `OWN_EMPLOYMENT` | 422 | — |
 | `OWN_RECORD` | 403 | — |
 | `OWN_ROLE` | — | — |
@@ -1093,6 +1094,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `STATEMENT_DOES_NOT_FOOT` | 409 | — |
 | `STEPUP_REQUIRED` | 403 | — |
 | `STEP_EXISTS` | 409 | — |
+| `STILL_DRAWN` | — | — |
 | `STORAGE_FOLDER_UNKNOWN` | 500 | — |
 | `STORAGE_LIMIT` | 413 | — |
 | `STORY_NOT_PUBLISHED` | 422 | — |
@@ -1210,5 +1212,4 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `WRONG_AUDIENCE` | 401 | — |
 | `WRONG_HOST` | — | — |
 | `ZERO_LINE` | 422 | — |
-| `ZERO_REPAYMENT` | 422 | — |
 

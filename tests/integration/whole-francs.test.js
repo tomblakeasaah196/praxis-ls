@@ -26,6 +26,7 @@
  */
 
 const { nested } = require("./helpers/nested-transaction");
+const bankLoan = require("./helpers/bank-loan");
 const { settled, explained } = require("./helpers/settled-file");
 const { readPaper, addedUp } = require("../helpers/printed-paper");
 
@@ -334,9 +335,8 @@ d("amounts in whole francs (real Postgres)", () => {
   }));
 
   test("a loan is drawn, repaid by thirds, one of them in two payments, and settled", () => isolated(async () => {
-    const loan = await svc.loans.createEngagement(c, { entityId: ENTITY, lenderKind: "BANK", lenderName: "Example Bank", principal: 1000000.4, interestRate: 7.5, startedOn: today, actor });
+    const loan = await bankLoan(c, { entityId: ENTITY, principal: 1000000.4, interest_rate: 7.5, into: bank, on: today });
     expect(Number(loan.principal)).toBe(1000000);
-    await svc.loans.drawdown(c, { id: loan.debt_engagement_id, entryDate: today, treasuryCoa: bank.coa_code, actor });
     const ask = (principalPart) => svc.requests.requestPayment(c, { sourceKind: "LOAN_REPAYMENT", sourceId: loan.debt_engagement_id, principalPart, interestPart: 6249.99, actor });
     const entries = [];
     for (const [principalPart, parts] of [[333333.33], [333333.33, [100001, undefined]], [333334]]) {

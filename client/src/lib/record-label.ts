@@ -5,6 +5,7 @@
  * one that has no number yet by what it is for, in English ("Draft transit
  * order for Probe SARL, SLAS-OPS-2026-0001"): workspace.repo REF_NUMBER.
  */
+import { loan } from "@praxis/shared";
 import { dateFmt, money } from "./format";
 import { screenLang, tr, trc, tv } from "./i18n";
 
@@ -67,6 +68,13 @@ const INVOICE_KIND: Record<string, string> = { CREDIT_NOTE: "Credit note", PROFO
 // @prose:keep the start of a line, as above
 const FULL_KIND: Record<string, string> = { reconciliation: "Bank reconciliation" };
 
+/** A loan is named by its kind of credit ("Customs duty advance"), so the reader knows which one waits. */
+function creditKind(type: string, kind?: string): string {
+  if (type !== "debt_engagement" || !kind) return "";
+  const said = loan.facility(kind);
+  return screenLang() === "fr" ? said.fr : said.en.charAt(0) + said.en.slice(1).toLowerCase();
+}
+
 /**
  * What a money record is called while it waits (INV-05): what it is, its number
  * once it has one, whose it is, then how much and of what day. An invoice is
@@ -88,7 +96,7 @@ export function recordLine(
 ): { title: string; amount: string; day: string } {
   const type = String(ref || "").split(":")[0];
   const named = INVOICE_KIND[facts.kind || ""] || FULL_KIND[type];
-  const what = [named ? tr(named) : recordKind(ref), facts.number].filter(Boolean).join(" ");
+  const what = [creditKind(type, facts.kind) || (named ? tr(named) : recordKind(ref)), facts.number].filter(Boolean).join(" ");
   const who = facts.who || [facts.from, facts.to].filter(Boolean).join(" → ");
   const beside = amountShown !== null && amountShown !== undefined && amountShown !== "";
   const said = beside && (facts.currency || "XAF") === "XAF" && Number(amountShown) === Number(facts.amount);

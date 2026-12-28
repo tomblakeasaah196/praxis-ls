@@ -202,6 +202,20 @@ const PAPERS = {
       ["cash_request", "SELECT cash_request_id AS id FROM cash_request WHERE source_kind = 'TREASURY_TRANSFER' AND source_id = $1 ORDER BY created_at"]),
   }),
 
+  debt_engagement: paper({
+    table: "debt_engagement", pk: "debt_engagement_id", label: "Loan or Bank Credit",
+    describe: (r) => ({ amount: r.principal }),
+    find: {
+      from: "debt_engagement x LEFT JOIN debt_party p ON p.debt_party_id = x.party_id",
+      number: "x.doc_number",
+      words: ["x.doc_number", "x.lender_name", "p.name", "x.bank_reference", "x.purpose"],
+      more: "x.purpose AS title, x.status, x.principal AS amount, x.currency, COALESCE(p.name, x.lender_name) AS party",
+    },
+    // What it asked for: its repayments, a loan we grant, a fee paid apart.
+    children: kids("debt_engagement_id",
+      ["cash_request", "SELECT cash_request_id AS id FROM cash_request WHERE source_kind IN ('LOAN_REPAYMENT', 'LOAN_ADVANCE', 'LOAN_FEE') AND source_id = $1 ORDER BY created_at"]),
+  }),
+
   reconciliation: paper({
     table: "reconciliation", pk: "reconciliation_id", label: "Bank Reconciliation",
     find: {

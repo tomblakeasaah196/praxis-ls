@@ -83,7 +83,7 @@ const MODULE_TOKENS = {
   "MOD-51": "INV", // final invoice
   "MOD-51-CN": "CN", // credit note (its own series, MOD-51's grants)
   "MOD-52": "REC", // receipt
-  "MOD-53": "DEB", // debt
+  "MOD-53": "LOAN", // loans and bank credits
   "MOD-55": "JE", //  journal entry
   "MOD-09": "BR", //  bank reconciliation and cash count sheet
   "MOD-82": "TRF", // treasury transfer (15550)
