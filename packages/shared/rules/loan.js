@@ -521,10 +521,10 @@ function trueYearlyCost(flows) {
   return Math.round(((low + high) / 2) * 10000) / 100;
 }
 
-/** The interest on an overdraft: each stretch below zero, for its days. `stretches`: [{ from, to, balance }]. */
+/** The interest on an overdraft: each stretch below zero, for its days, at its own `rate` when it has one. `stretches`: [{ from, to, balance, rate? }]. */
 function overdraftInterest(stretches, { rate, rate_period: period, day_basis: basis = "360", decimals }) {
   const raw = stretches.reduce((a, s) => a + rawInterest(
-    { rate, rate_period: period, day_basis: basis === "365" ? "365" : "360" },
+    { rate: s.rate ?? rate, rate_period: period, day_basis: basis === "365" ? "365" : "360" },
     { base: Math.max(0, -num(s.balance)), from: s.from, to: s.to, anchor: s.from },
   ), 0);
   return round(raw, decimals);

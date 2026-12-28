@@ -115,7 +115,7 @@ export declare function moneyReceived(principal: number, keptBack: readonly numb
 /** Percent a year, everything paid counted. Money received is above zero, money paid below. */
 export declare function trueYearlyCost(flows: readonly { on: string | Date; amount: number }[]): number | null;
 export declare function overdraftInterest(
-  stretches: readonly { from: string; to: string; balance: number }[],
+  stretches: readonly { from: string; to: string; balance: number; rate?: number }[],
   o: { rate: number; rate_period?: string; day_basis?: string; decimals: number },
 ): number;
 export declare function latePenalty(o: { amount: number; rate: number; days: number; decimals: number }): number;

@@ -34,17 +34,21 @@ const accountName = (r: Record<string, unknown>) => {
   return `${a.code} · ${localName(a.name, a.name_fr)}`;
 };
 
-/** An account of the chart that takes entries. `only` keeps to one class. */
-export function AccountSelect({ value, onSelect, only }: { value: string; onSelect: (code: string) => void; only?: string }) {
+/** An account of the chart that takes entries, or with `heading` one that may add up others. `only` keeps to one class, `starts` to codes that begin so. `name` is what to show for a value nobody picked here. */
+export function AccountSelect({ value, name, onSelect, only, heading, starts }: { value: string; name?: string; onSelect: (code: string) => void; only?: string; heading?: boolean; starts?: ReadonlyArray<string> }) {
+  const [picked, setPicked] = React.useState<{ code: string; name: string } | null>(null);
   return (
     <SearchSelect
-      path={`/chart-of-accounts?purpose=rule${only ? `&class=${only}` : ""}`}
-      value={value || null}
+      path={`/chart-of-accounts?purpose=${heading ? "heading" : "rule"}${only ? `&class=${only}` : ""}${starts ? `&starts=${starts.join(",")}` : ""}`}
+      value={(picked?.code === value ? picked.name : name || value) || null}
       label={tr("Account")}
       placeholder={tr("Search account…")}
       getKey={(r) => String(r.code)}
       getLabel={accountName}
-      onSelect={(r) => onSelect(String(r.code))}
+      onSelect={(r) => {
+        setPicked({ code: String(r.code), name: accountName(r) });
+        onSelect(String(r.code));
+      }}
     />
   );
 }

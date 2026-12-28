@@ -20,6 +20,7 @@
 "use strict";
 const { page, TOTAL_COL, splitTotal } = require("../../shared/db/query-helpers");
 const { identityPrefix } = require("../../shared/db/identity-schema");
+const { overdraftLimits } = require("../../shared/finance/overdraft-limit");
 // treasury_account.repo is loaded lazily from load() so that the require graph
 // stays a DAG (this file lives in master/, its consumer is treasury_account/
 // two levels down, and pre-loading would circle).
@@ -381,6 +382,7 @@ async function positions(client) {
   const { mtd, ytd } = periodStarts();
   // What each account has on its way out and in (Treasury transfers, 15550).
   const transit = await require("../treasury/treasury_transfer/treasury_transfer.repo").inTransitByAccount(client);
+  const overdrafts = await overdraftLimits(client);
   const out = [];
   for (const a of accounts) {
     const b = a.coa_code ? await _balances(client, a.coa_code, mtd, ytd) : null;
@@ -399,6 +401,7 @@ async function positions(client) {
       is_primary: a.is_primary === true,
       float_limit: a.float_limit === null || a.float_limit === undefined ? null : Number(a.float_limit),
       balance: Number(a.opening_balance || 0) + posted,
+      overdraft_limit: overdrafts.get(a.treasury_account_id) || 0,
       in_transit_out: (transit.get(a.treasury_account_id) || { out: 0 }).out,
       in_transit_in: (transit.get(a.treasury_account_id) || { in: 0 }).in,
       last_reconciled_on: byCount ? a.counted_on : a.reconciled_on || null,

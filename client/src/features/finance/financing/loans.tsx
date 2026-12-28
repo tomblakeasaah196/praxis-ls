@@ -30,32 +30,37 @@ import { useBaseCurrency } from "@/lib/use-base-currency";
 import { useListPaged, useRefresh, useResource } from "@/lib/use-resource";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { Loan360Modal } from "./loan-360";
+import { LoanAccountsDialog } from "./loan-accounts";
+import { LoanAgenda } from "./loan-agenda";
 import { LoanForm } from "./loan-form";
 import { creditName, FINANCING_PATH, isLent, isMoney, rateLine, STATUS_TONES, STATUS_WORDS } from "./loan-words";
 
-const VIEW_TABS = ["open", "to-approve", "running", "closed", "all"] as const;
-const VIEW_WORDS: Record<api.FinancingView, string> = {
-  open: "Open", "to-approve": "To Approve", running: "Running", closed: "Closed", all: "All",
+type View = api.FinancingView | "due";
+const VIEW_TABS = ["open", "due", "to-approve", "running", "closed", "all"] as const;
+const VIEW_WORDS: Record<View, string> = {
+  open: "Open", due: "Due Soon", "to-approve": "To Approve", running: "Running", closed: "Closed", all: "All",
 };
 
 const idOf = (l: api.Loan) => l.debt_engagement_id;
 
 export function LoansPage() {
   const can = useCan("MOD-53");
+  const mayChooseAccounts = useCan("MOD-70")("edit");
   const toast = useToast();
   const navigate = useNavigate();
   const base = useBaseCurrency();
-  const [view, setView] = useUrlTab<api.FinancingView>(VIEW_TABS, "open");
+  const [view, setView] = useUrlTab<View>(VIEW_TABS, "open");
   const [direction, setDirection] = React.useState("");
   const [facility, setFacility] = React.useState("");
   const [q, setQ] = React.useState("");
   const search = useDebounced(q.trim(), 300);
   const [page, setPage] = React.useState(0);
   const [creating, setCreating] = React.useState(false);
+  const [accounts, setAccounts] = React.useState(false);
   React.useEffect(() => setPage(0), [view, direction, facility, search]);
 
   const summary = useResource(() => api.financingSummary(), []);
-  const list = useListPaged<api.Loan>("/financing", { page, view, direction, facility, q: search });
+  const list = useListPaged<api.Loan>(view === "due" ? null : "/financing", { page, view, direction, facility, q: search });
   const refresh = useRefresh();
   const { openRecord, sheetId, sheetRecord, closeSheet } = useRecordOpener(FINANCING_PATH, list.rows, idOf);
 
@@ -116,15 +121,44 @@ export function LoansPage() {
     />
   );
   const add = can("create") ? <Button onClick={() => setCreating(true)}>{tr("New Loan")}</Button> : undefined;
+  const shell = {
+    eyebrow: <HubCrumb area="Treasury" to="/treasury" />,
+    title: menuName("Financing"),
+    description: tr("Loans, bank credits, guarantees and leases: what is owed, to whom, and when it is due."),
+    action: (
+      <div className="flex flex-wrap gap-2">
+        {mayChooseAccounts ? <Button variant="outline" onClick={() => setAccounts(true)}>{tr("Loan Accounts")}</Button> : null}
+        {add}
+      </div>
+    ),
+    tabs: <HubTabs />,
+  };
+  const views = <Segmented<View> label={tr("Loans shown")} value={view} onChange={setView} options={VIEW_TABS.map((v) => ({ value: v, label: v === "open" ? trc("Open", "loans") : tr(VIEW_WORDS[v]) }))} />;
+  const windows = (
+    <>
+      {accounts && <LoanAccountsDialog onClose={() => setAccounts(false)} />}
+      {creating && (
+        <LoanForm
+          loan={null}
+          onClose={() => setCreating(false)}
+          onSaved={(l) => {
+            setCreating(false);
+            toast.success(tr("Sent for approval."));
+            refresh();
+            openRecord(l);
+          }}
+        />
+      )}
+      {/* Phone only: a desktop `?focus=` was exchanged for the route. */}
+      {sheetId && <Loan360Modal key={sheetId} id={sheetId} row={sheetRecord} onClose={closeSheet} onChanged={refresh} />}
+    </>
+  );
   const filtered = Boolean(search || direction || facility) || view !== "open";
 
+  if (view === "due") return <><LoanAgenda shell={shell} views={views} />{windows}</>;
   return (
     <ListPage<api.Loan>
-      eyebrow={<HubCrumb area="Treasury" to="/treasury" />}
-      title={menuName("Financing")}
-      description={tr("Loans, bank credits, guarantees and leases: what is owed, to whom, and when it is due.")}
-      action={add}
-      tabs={<HubTabs />}
+      {...shell}
       kpis={
         <>
           <KpiRow>
@@ -148,7 +182,7 @@ export function LoansPage() {
       }
       toolbar={
         <div className="flex w-full flex-wrap items-center gap-2">
-          <Segmented<api.FinancingView> label={tr("Loans shown")} value={view} onChange={setView} options={VIEW_TABS.map((v) => ({ value: v, label: v === "open" ? trc("Open", "loans") : tr(VIEW_WORDS[v]) }))} />
+          {views}
           <Input
             type="search"
             value={q}
@@ -194,20 +228,7 @@ export function LoansPage() {
       }}
       pagination={{ page: list.page, pageSize: list.pageSize, total: list.total, onPageChange: setPage }}
     >
-      {creating && (
-        <LoanForm
-          loan={null}
-          onClose={() => setCreating(false)}
-          onSaved={(l) => {
-            setCreating(false);
-            toast.success(tr("Sent for approval."));
-            refresh();
-            openRecord(l);
-          }}
-        />
-      )}
-      {/* Phone only: a desktop `?focus=` was exchanged for the route. */}
-      {sheetId && <Loan360Modal key={sheetId} id={sheetId} row={sheetRecord} onClose={closeSheet} onChanged={refresh} />}
+      {windows}
     </ListPage>
   );
 }

@@ -453,6 +453,26 @@ async function balanceOf(client, treasuryAccountId) {
   return r ? Number(r.balance) : 0;
 }
 
+/** What an account held at the end of each day from `from` to `to`, by the books: [{ on, balance }]. */
+async function dailyBalances(client, treasuryAccountId, { from, to }) {
+  const { rows } = await client.query(
+    `WITH acct AS (SELECT coa_code, COALESCE(opening_balance, 0) AS opening FROM treasury_account WHERE treasury_account_id = $1),
+          moved AS (SELECT je.entry_date AS on_day, SUM(jl.debit - jl.credit) AS net
+                      FROM journal_line jl JOIN journal_entry je ON je.entry_id = jl.entry_id
+                     WHERE jl.account_code = (SELECT coa_code FROM acct) AND je.status = 'validated' AND je.entry_date <= $3::date
+                     GROUP BY je.entry_date)
+     SELECT to_char(d.on_day, 'YYYY-MM-DD') AS on_day,
+            (SELECT opening FROM acct) + COALESCE((SELECT SUM(m.net) FROM moved m WHERE m.on_day <= d.on_day), 0) AS balance
+       FROM generate_series($2::date, $3::date, interval '1 day') AS d(on_day) ORDER BY d.on_day`, [treasuryAccountId, from, to]);
+  return rows.map((r) => ({ on: r.on_day, balance: Number(r.balance) }));
+}
+
+/** These accounts of the chart, whatever they are. */
+async function accountsNamed(client, codes) {
+  const { rows } = await client.query("SELECT code, label_fr, label_en, is_active, is_postable FROM chart_of_accounts WHERE code = ANY($1::text[])", [codes]);
+  return rows;
+}
+
 /** The loans that run and are paid from one of our accounts. */
 async function paidFrom(client, treasuryAccountId) {
   const { rows } = await client.query(
@@ -499,7 +519,7 @@ module.exports = {
   get, getForUpdate, insert, update, list, inStatus, namesOf,
   insertParty, updateParty, getParty, partyNamed, listParties,
   setFees, setFiles, setReminders, setPeople, setLines, replaceLinesBut, insertLine, updateLine, renumber, fees, lines, files, reminders, people, rateChanges, setRate,
-  running, charges, insertCharge, dropCharges, dropMonths, costsOf, fileCosts, claimReminder, remindersSent, balanceOf, paidFrom, repayments, insertRepayment,
+  running, charges, insertCharge, dropCharges, dropMonths, costsOf, fileCosts, claimReminder, remindersSent, balanceOf, dailyBalances, accountsNamed, paidFrom, repayments, insertRepayment,
   updateRepayment, repaymentForUpdate, pendingRepayments, requests, onAccount, updateCharge, feePayments,
   drawnOn, drawings, treasuryAccount, treasuryAccounts, peopleToRemind, filesNamed, activePeople, hasMoved, history, lastRejectionNote, requestsAwaitingApproval,
 };

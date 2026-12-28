@@ -5,7 +5,7 @@
  * against, because the band's cardinal sin is the two-place lie: the launcher
  * and the editor disagreeing about what "pinned to the tower" means, the
  * server and the client disagreeing about which tiles exist. The same failure
- * at 31 tiles × 5 domains is why entries are validated (see index.js's
+ * at 32 tiles × 5 domains is why entries are validated (see index.js's
  * self-check) rather than trusted.
  *
  * WHY A "module" ON EVERY ENTRY IS NOT DECORATION. Access is rows (0110 —

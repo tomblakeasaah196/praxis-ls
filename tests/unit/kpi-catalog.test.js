@@ -29,8 +29,8 @@ const {
 const { MAX_BAND_TILES: SHARED_MAX } = require("../../src/modules/dashboard/kpi_catalog/shared");
 
 describe("catalog structure", () => {
-  it("holds the v1 promise: 31 entries across the five domains", () => {
-    expect(CATALOG).toHaveLength(31);
+  it("holds the v1 promise, and the loans of BIL-11: 32 entries across the five domains", () => {
+    expect(CATALOG).toHaveLength(32);
     expect(new Set(CATALOG.map((e) => e.domain))).toEqual(new Set(DOMAINS));
     expect(DOMAINS).toEqual([
       "money",
@@ -74,12 +74,14 @@ describe("catalog structure", () => {
       "pos_in_flight",
       "purchase_requests",
     ];
+    // What loans and bank credits take in the next 30 days (BIL-11).
+    const LOANS = ["loans_due"];
     // An EXACT set, not a containment: a tile going live is a product decision,
     // and the assertion that catches an accidental flip is the one that fails
-    // when the set grows. With PR-2/3/4 all landed these 30 are the whole live
-    // catalog — 31 entries less `stock_value`, which has no cost column to sum.
-    expect([...LIVE_IDS].sort()).toEqual([...PR1, ...PR2, ...PR3, ...PR4].sort());
-    expect(LIVE_IDS).toHaveLength(30);
+    // when the set grows. These 31 are the whole live
+    // catalog — 32 entries less `stock_value`, which has no cost column to sum.
+    expect([...LIVE_IDS].sort()).toEqual([...PR1, ...PR2, ...PR3, ...PR4, ...LOANS].sort());
+    expect(LIVE_IDS).toHaveLength(31);
     expect(LIVE_IDS).not.toContain("stock_value");
     expect(LIVE_IDS.length).toBeLessThanOrEqual(32);
   });

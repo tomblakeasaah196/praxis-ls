@@ -46,6 +46,12 @@ export const leftOn = (r: api.LoanRequest) => Math.round((Number(r.amount) - Num
 export const LINE_WORDS: Record<api.LineStatus, string> = { PAID: "Paid", ASKED: "Payment Asked", LATE: "Late", DUE: "To Come" };
 export const LINE_TONES: Record<api.LineStatus, Tone> = { PAID: "ok", ASKED: "blue", LATE: "bad", DUE: "mute" };
 
+/** What falls due, on the Due Soon list: "Payment 3", a fee by its name, or the whole loan. */
+export function agendaName(r: Pick<api.AgendaRow, "kind" | "no" | "fee_kind" | "fee_label">) {
+  if (r.kind === "FEE") return feeName(r.fee_kind, r.fee_label);
+  return r.kind === "WHOLE" ? tr("The Whole Loan") : tv("Payment {{n}}", { n: r.no ?? "" });
+}
+
 export const PLAN_WORDS: Record<LoanPlan, string> = {
   EQUAL: "Equal Payments",
   PRINCIPAL: "Equal Principal, Less Each Time",
@@ -82,4 +88,11 @@ export function reminderLine(r: Pick<api.FinancingReminder, "timing" | "days_bef
   if (r.timing === "ON") return tr("On the day of each payment");
   if (r.timing === "LATE") return tr("Every day while a payment is late");
   return tv("On {{date}}", { date: dateFmt(r.remind_on) });
+}
+
+/** What a loan's own repayment table is called: a bank's, or the one agreed with anybody else. */
+export function tableWords(loan: { party_kind?: string | null }) {
+  return loan.party_kind === "BANK"
+    ? { enter: tr("Enter the Bank's Table"), title: tr("The Bank's Own Table"), own: tr("The bank's own"), followed: tr("The loan follows the bank's table."), again: tr("More than was due was paid. Ask the bank for its new table, then enter it here.") }
+    : { enter: tr("Enter the Agreed Table"), title: tr("The Agreed Table"), own: tr("As agreed with them"), followed: tr("The loan follows this table."), again: tr("More than was due was paid. Agree on the new table with them, then enter it here.") };
 }

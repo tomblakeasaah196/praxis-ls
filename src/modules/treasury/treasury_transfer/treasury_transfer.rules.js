@@ -96,10 +96,11 @@ function receiveLegs({ targetAmount, targetCoa, targetCurrency, rateToBase, tran
 /**
  * What the source must hold, in its own currency: the amount and the fee,
  * which both leave it (§7.2 Checks, at approval and at send).
+ * `overdraft` is how far below zero its bank lets it go (overdraft-limit).
  */
-function assertFunds({ balance, amount, fee = 0, label = "The source account", currency = "XAF" }) {
+function assertFunds({ balance, overdraft = 0, amount, fee = 0, label = "The source account", currency = "XAF" }) {
   const need = round2(Number(amount) + Number(fee || 0));
-  if (need > round2(balance) + 0.005) {
+  if (need > round2(balance) + Number(overdraft || 0) + 0.005) {
     throw new AppError(
       "INSUFFICIENT_FUNDS",
       `${label} holds ${moneyText(balance, currency)}. It cannot send ${moneyText(need, currency)}. Move money into it first, or send less.`,

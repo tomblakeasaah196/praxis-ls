@@ -340,6 +340,36 @@ const bankTook = z.object({ paid_on: isoDate, treasury_account_id: uuid, amount:
 /** What paying late cost, added to what is owed. */
 const charge = z.object({ kind: z.enum(["PENALTY"]).default("PENALTY"), amount: positiveAmount, charged_on: isoDate, note: text(500) }).strict();
 
+/** Every payment due in the coming days, late ones included. */
+const AGENDA_DAYS = Object.freeze([30, 60, 90, 180]);
+const agendaQuery = z.object({ days: z.coerce.number().int().min(1).max(366).default(30) }).passthrough();
+
+/**
+ * The accounts loans are booked on, by role (settings finance.accounts). A
+ * HEADING adds up its lenders, each with an account of its own under it; a COST
+ * account takes the entries itself. `starts`: how its code may begin.
+ */
+const OWED = Object.freeze(["16", "17", "18", "45", "46", "47", "56"]);
+const LENT_TO = Object.freeze(["26", "27", "45", "46", "47"]);
+const ACCOUNT_ROLES = Object.freeze({
+  loan: { sort: "HEADING", starts: OWED, en: "Bank Loans", fr: "Emprunts bancaires" },
+  loan_short: { sort: "HEADING", starts: OWED, en: "Short Bank Credits", fr: "Crédits bancaires à court terme" },
+  loan_discount: { sort: "HEADING", starts: OWED, en: "Discounted Bills", fr: "Effets escomptés" },
+  lease: { sort: "HEADING", starts: OWED, en: "Leases", fr: "Crédit-bail" },
+  loan_director: { sort: "HEADING", starts: OWED, en: "Loans From Directors and Shareholders", fr: "Prêts des dirigeants et associés" },
+  loan_group: { sort: "HEADING", starts: OWED, en: "Companies of the Group", fr: "Sociétés du groupe" },
+  loan_other: { sort: "HEADING", starts: OWED, en: "Savings Groups and Other Lenders", fr: "Tontines et autres prêteurs" },
+  loan_given: { sort: "HEADING", starts: LENT_TO, en: "Loans Granted", fr: "Prêts accordés" },
+  loan_interest: { sort: "COST", starts: Object.freeze(["6"]), en: "Interest on Loans", fr: "Intérêts des emprunts" },
+  lease_interest: { sort: "COST", starts: Object.freeze(["6"]), en: "Interest in Lease Payments", fr: "Intérêts des loyers de crédit-bail" },
+  discount_interest: { sort: "COST", starts: Object.freeze(["6"]), en: "Interest on Discounted Bills", fr: "Intérêts d’escompte" },
+  bank_charges: { sort: "COST", starts: Object.freeze(["6"]), en: "Loan Fees and Bank Charges", fr: "Frais de crédit et frais bancaires" },
+  loan_income: { sort: "COST", starts: Object.freeze(["7"]), en: "Interest We Receive", fr: "Intérêts reçus" },
+});
+const code = z.string().trim().min(1).max(20);
+const accountsChosen = z.object(Object.fromEntries(Object.keys(ACCOUNT_ROLES).map((r) => [r, code]))).partial().strict()
+  .refine((a) => Object.keys(a).length > 0, "Choose at least one account.");
+
 const listQuery = z.object({
   view: z.enum(Object.keys(VIEWS)).optional(),
   status: z.enum(STATUSES).optional(),
@@ -410,3 +440,7 @@ exports.repaymentReceived = repaymentReceived;
 exports.bankTook = bankTook;
 exports.charge = charge;
 exports.listQuery = listQuery;
+exports.AGENDA_DAYS = AGENDA_DAYS;
+exports.agendaQuery = agendaQuery;
+exports.ACCOUNT_ROLES = ACCOUNT_ROLES;
+exports.accountsChosen = accountsChosen;

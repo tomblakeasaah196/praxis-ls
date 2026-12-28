@@ -18,6 +18,7 @@
 import * as React from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { tenant } from "@/lib/api-client";
+import { loanAgenda } from "@/lib/financing-api";
 import { tenantKey } from "@/lib/query-client";
 import { errMsg, useList, useListPaged } from "@/lib/use-resource";
 import { screenLang } from "@/lib/i18n";
@@ -39,6 +40,7 @@ import {
   buildCashRequestsDrill,
   buildDsoDrill,
   buildMarginDrill,
+  buildLoansDueDrill,
   buildPayablesDrill,
   buildPipelineWonDrill,
   buildPosInFlightDrill,
@@ -419,6 +421,11 @@ export function useKpiDrilldown(
   // permission message rather than an empty table that reads as "all clear".
   const receipts = useListPaged<Row>(is("cash_collected") ? "/receivables" : null, { pageSize: REVENUE_SCAN, month: "current" });
   const payables = useListPaged<Row>(is("payables_overdue") ? "/supplier-invoices" : null, { pageSize: REVENUE_SCAN });
+  const loansDue = useQuery({
+    queryKey: tenantKey("/financing/due?days=30"),
+    queryFn: () => loanAgenda(30),
+    enabled: is("loans_due"),
+  });
   const cashRequests = useListPaged<Row>(is("cash_requests_awaiting") ? "/cash-requests" : null, { pageSize: REVENUE_SCAN });
   const closedMargins = useListPaged<Row>(is("margin_closed") ? "/quotations" : null, { pageSize: REVENUE_SCAN, closed_file: "1", figures: "1" });
   const dsoInvoices = useListPaged<Row>(is("dso") ? "/final-invoices" : null, { pageSize: REVENUE_SCAN });
@@ -703,6 +710,11 @@ export function useKpiDrilldown(
         if (payables.loading) return { drill: null, loading: true, error: null };
         return { drill: buildPayablesDrill(payables.rows, currency), loading: false, error: null };
       }
+      case "loans_due": {
+        if (loansDue.error) return { drill: null, loading: false, error: errMsg(loansDue.error) };
+        if (!loansDue.data) return { drill: null, loading: true, error: null };
+        return { drill: buildLoansDueDrill(loansDue.data, currency), loading: false, error: null };
+      }
       case "cash_requests_awaiting": {
         if (cashRequests.error) return { drill: null, loading: false, error: cashRequests.error };
         if (cashRequests.loading) return { drill: null, loading: true, error: null };
@@ -823,6 +835,7 @@ export function useKpiDrilldown(
     // PR-3
     receipts.rows, receipts.error, receipts.loading,
     payables.rows, payables.error, payables.loading,
+    loansDue.data, loansDue.error,
     cashRequests.rows, cashRequests.error, cashRequests.loading,
     closedMargins.rows, closedMargins.error, closedMargins.loading,
     dsoInvoices.rows, dsoInvoices.error, dsoInvoices.loading,

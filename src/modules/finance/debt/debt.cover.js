@@ -1,25 +1,18 @@
 /**
  * Is there enough on the account that pays a loan (BIL-11)?
  *
- * What the account holds by the books, against every loan payment it has to
- * make by that day, not this one alone: two instalments of the same week can
- * each be covered and the two together not.
+ * What the account holds by the books, and the overdraft agreed on it, against
+ * every loan payment and fee it has to make by that day, not this one alone:
+ * two instalments of the same week can each be covered and the two together not.
  */
 "use strict";
 
-const { financing } = require("@praxis/shared");
 const repo = require("./debt.repo");
-const tables = require("./debt.table");
+const { owedBy } = require("./debt.due");
 const fx = require("../../../shared/finance/foreign-currency");
+const { overdraftLimit } = require("../../../shared/finance/overdraft-limit");
 
 const clean = (n) => Math.round(Number(n || 0) * 100) / 100;
-
-/** What a loan still has to pay by a day, in its own currency. */
-async function owedBy(client, loan, { by, today }) {
-  if (!financing.isMoney(loan)) return 0;
-  const lines = tables.standing(await repo.lines(client, loan.debt_engagement_id), { loan, today });
-  return clean(lines.filter((l) => l.status !== "PAID" && l.due_on <= by).reduce((a, l) => a + l.to_pay, 0));
-}
 
 /**
  * What is missing on the account that pays `loan` for its payments up to `by`:
@@ -39,7 +32,7 @@ async function cover(client, loan, { by, today }) {
     if (rate === null || (other.currency !== account.currency && !(own > 0))) return null;
     needed = clean(needed + (other.currency === account.currency ? amount : (amount * rate) / own));
   }
-  const balance = await repo.balanceOf(client, account.treasury_account_id);
+  const balance = await repo.balanceOf(client, account.treasury_account_id) + await overdraftLimit(client, account.treasury_account_id, by);
   return { short: Math.max(0, clean(needed - balance)), currency: account.currency, needed, account: account.label };
 }
 

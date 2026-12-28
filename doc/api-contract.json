@@ -3340,7 +3340,19 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/financing/accounts": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/financing/choices": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/financing/due": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -14448,6 +14460,12 @@
       "tier": "gated"
     },
     "PUT /api/tenant/financing/:id/schedule": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PUT /api/tenant/financing/accounts": {
       "auth": true,
       "rbac": true,
       "validated": false,

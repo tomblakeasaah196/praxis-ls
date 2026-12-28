@@ -155,7 +155,7 @@ function TransferForm({
   // The same rules the API applies (packages/shared): one check, two places.
   const parsed = treasuryTransfer.create.safeParse(draft);
   const needsRate = crossCurrency && f.target_amount === "" && f.exchange_rate === "";
-  const short = source ? n(f.amount) + n(f.fee_amount) > n(source.balance) : false;
+  const short = source ? n(f.amount) + n(f.fee_amount) > n(source.balance) + n(source.overdraft_limit) : false;
   const overFloat =
     target && target.float_limit !== null && target.float_limit !== undefined
       ? n(target.balance) + (crossCurrency ? n(f.target_amount) : n(f.amount)) > n(target.float_limit)

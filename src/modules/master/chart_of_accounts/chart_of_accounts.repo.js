@@ -1,7 +1,7 @@
 /** Chart of Accounts repository (MOD-06). All chart_of_accounts SQL lives here. */
 "use strict";
 const { insertOne, getById, page, updateOne, listComplete } = require("../../../shared/db/query-helpers");
-const { ruleAccountSql } = require("./rule-accounts.sql");
+const { ruleAccountSql, headingAccountSql } = require("./rule-accounts.sql");
 
 const insert = (client, data) => insertOne(client, "chart_of_accounts", data);
 const get = (client, code) => getById(client, "chart_of_accounts", "code", code);
@@ -55,6 +55,9 @@ async function list(client, q = {}) {
     params.push(q.control_accounts || []);
     wh.push(ruleAccountSql("chart_of_accounts", "$" + params.length) + " AND is_active IS DISTINCT FROM false");
   }
+  // The headings a lender's own account may open under, for the loan accounts.
+  if (q.purpose === "heading") wh.push(headingAccountSql("chart_of_accounts") + " AND is_active IS DISTINCT FROM false");
+  if (q.starts) { params.push(String(q.starts).split(",").filter((s) => /^[0-9]{1,8}$/.test(s)).map((s) => s + "%")); wh.push("code LIKE ANY($" + params.length + "::text[])"); }
   const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
   if (!paged) {
     const { rows } = await listComplete(client, "SELECT * FROM chart_of_accounts " + where + " ORDER BY code", params, { label: "The chart of accounts" });

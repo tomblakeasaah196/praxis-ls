@@ -1468,6 +1468,8 @@ export type PayingAccount = {
   currency?: string | null;
   coa_code: string;
   balance: number;
+  /** How far below zero its bank lets it go (Financing). */
+  overdraft_limit?: number;
   float_limit?: number | null;
   is_primary?: boolean;
 };

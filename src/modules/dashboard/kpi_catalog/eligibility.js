@@ -24,7 +24,7 @@
 const { CATALOG } = require("./index");
 
 /** The distinct module keys and field keys the catalog references. One query's
- *  worth of parameters, computed once at load — 31 tiles, a handful of reads. */
+ *  worth of parameters, computed once at load — 32 tiles, a handful of reads. */
 const MODULES = [...new Set(CATALOG.map((e) => e.module))];
 const FIELD_KEYS = [...new Set(CATALOG.map((e) => e.sensitive_field).filter(Boolean))];
 

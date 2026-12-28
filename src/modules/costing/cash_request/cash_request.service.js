@@ -47,6 +47,7 @@ const { accountFor, financeAccounts } = require("../../../shared/config/finance-
 const { inputVatAccounts } = require("../../../shared/finance/input-vat");
 const { decimalsOf, decimalsSettling } = require("../../../shared/finance/currency-decimals");
 const fx = require("../../../shared/finance/foreign-currency");
+const { overdraftLimit } = require("../../../shared/finance/overdraft-limit");
 const { moneyText } = require("../../../shared/text/figures");
 const { atomically } = require("../../../shared/db/tx");
 const rules = require("./cash_request.rules");
@@ -1220,7 +1221,9 @@ async function disburseWithin(client, { id, amount = null, accountAmount = null,
   // (PAY-08). The account's balance starts with the books, so it is not
   // weighed either.
   const unposted = await beforeBooks(client, { cr, entityId: entityId || acct.entity_id, date: entryDate });
-  if (!afterTheFact && !unposted && money.account_amount > acct.balance + 0.005) {
+  // An overdraft the bank agreed counts as money it can pay with (BIL-11).
+  const enough = (limit) => money.account_amount <= acct.balance + limit + 0.005;
+  if (!afterTheFact && !unposted && !enough(0) && !enough(await overdraftLimit(client, acct.treasury_account_id, date))) {
     throw new AppError(
       "INSUFFICIENT_FUNDS",
       `${acct.label} holds ${moneyText(acct.balance, acct.currency)}. It cannot pay ${moneyText(money.account_amount, acct.currency)}. Pick another account, or move money into this one first.`,
@@ -2069,7 +2072,7 @@ async function payingAccounts(client) {
     .filter((a) => a.coa_code)
     .map((a) => ({
       treasury_account_id: a.treasury_account_id, label: a.label, kind: a.kind, currency: a.currency,
-      coa_code: a.coa_code, balance: a.balance, float_limit: a.float_limit, is_primary: a.is_primary,
+      coa_code: a.coa_code, balance: a.balance, overdraft_limit: a.overdraft_limit, float_limit: a.float_limit, is_primary: a.is_primary,
     }));
 }
 

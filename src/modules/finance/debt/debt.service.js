@@ -44,6 +44,9 @@ const reminders = require("./debt.reminders");
 const requests = require("./debt.request");
 const receipts = require("./debt.receipt");
 const { cover } = require("./debt.cover");
+const agenda = require("./debt.agenda");
+const overdraft = require("./debt.overdraft");
+const headings = require("./debt.headings");
 const fx = require("../../../shared/finance/foreign-currency");
 const journalEntry = require("../journal_entry/journal_entry.service");
 const numbering = require("../../../services/documents/numbering.service");
@@ -574,6 +577,7 @@ async function get(client, id) {
     charges: await repo.charges(client, id), repayments: await repo.repayments(client, id),
     requests: await repo.requests(client, id), fees_due: await requests.feesDue(client, loan, { today, decimals }),
     penalty: latePenalty(loan, lines, { today, decimals }),
+    ...(takes(loan) === "OVERDRAFT" && ["ACTIVE", "SETTLED"].includes(loan.status) ? { overdraft: await overdraft.standing(client, loan, { rates, today, decimals }) } : {}),
     ...(isLine ? { drawn, available: clean(Number(loan.principal) - drawn), drawings: (await repo.drawings(client, id)).map((d) => ({ ...d, owed: owedOn(d) })) } : {}),
   };
 }
@@ -736,4 +740,5 @@ module.exports = {
   create, revise, updateDetails, approve, reject, cancel, receive, undoReceive, paidOut, toPayOut, close,
   followBankTable, setFiles, setReminders, recordInterest, changeRate, get, history, list, summary, choices, parties, updateParty, owedOn, isMoney,
   proposal, ask, askFee, bankTook, recordRepaid, approveRepaid, rejectRepaid, withdrawRepaid, addPenalty,
+  agenda: agenda.within, accountsUsed: headings.list, chooseAccounts: headings.choose,
 };

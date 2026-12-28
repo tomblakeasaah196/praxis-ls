@@ -147,5 +147,14 @@ export declare const askFee: z.ZodType<FinancingAskFee, unknown>;
 export declare const repaymentReceived: z.ZodType<FinancingRepaid, unknown>;
 export declare const bankTook: z.ZodType<FinancingBankTook, unknown>;
 export declare const charge: z.ZodType<FinancingPenalty, unknown>;
+export type FinancingAccountRole =
+  | "loan" | "loan_short" | "loan_discount" | "lease" | "loan_director" | "loan_group" | "loan_other" | "loan_given"
+  | "loan_interest" | "lease_interest" | "discount_interest" | "bank_charges" | "loan_income";
+/** The accounts loans are booked on, by role: how each code may begin, and whether it adds up its lenders or takes the entries itself. */
+export declare const ACCOUNT_ROLES: Readonly<Record<FinancingAccountRole, Named & { sort: "HEADING" | "COST"; starts: ReadonlyArray<string> }>>;
+export declare const accountsChosen: z.ZodType<Partial<Record<FinancingAccountRole, string>>, unknown>;
+/** How far ahead the payments due may be shown, in days. */
+export declare const AGENDA_DAYS: ReadonlyArray<number>;
 // Read by the API only.
+export declare const agendaQuery: z.ZodTypeAny;
 export declare const listQuery: z.ZodTypeAny;

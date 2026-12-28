@@ -146,13 +146,13 @@ async function feeAmount(client, loan, fee, { dueOn, decimals }) {
 }
 
 /** Each payment of the fees paid apart, past and next, and where it stands: PAID, ASKED, LATE or DUE. */
-async function feesDue(client, loan, { today: day, decimals }) {
+async function feesDue(client, loan, { today: day, to = day, decimals }) {
   const fees = (await repo.fees(client, loan.debt_engagement_id)).filter((f) => f.taken === "APART");
   if (!fees.length || loan.direction === "LENT" || !["ACTIVE", "SETTLED"].includes(loan.status)) return [];
   const known = new Map((await repo.feePayments(client, loan.debt_engagement_id)).map((c) => [`${c.debt_fee_id}:${c.charged_on}`, c]));
   const out = [];
   for (const f of fees) {
-    for (const dueOn of feeDays(f, loan, { to: day })) {
+    for (const dueOn of feeDays(f, loan, { to })) {
       const there = known.get(`${f.debt_fee_id}:${dueOn}`) || null;
       if (!there && loan.status === "SETTLED") continue;
       const asked = there && alive(there.request_status) ? there : null;
