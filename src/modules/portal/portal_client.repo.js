@@ -13,6 +13,7 @@
  * table: a DRAFT the wizard is still filling in is not a client's shipment.
  */
 "use strict";
+const { entityForPayment } = require("../master/account-to-pay");
 const { paidSql, creditedSql, invoiceDateSql } = require("../../shared/finance/invoice-owed.sql");
 
 const { routeFrom, routeTo } = require("../operations/_shared/file-route");
@@ -608,15 +609,6 @@ async function invoiceEntity(client, clientId, invoiceId) {
     [invoiceId, clientId],
   );
   return rows[0] || null;
-}
-
-/** The entity row and its treasury accounts, for the payment block. */
-async function entityForPayment(client, entityId) {
-  const [entity, accounts] = await Promise.all([
-    client.query("SELECT * FROM corporate_entity WHERE entity_id = $1", [entityId]).then((r) => r.rows[0] || null),
-    client.query("SELECT * FROM treasury_account WHERE entity_id = $1", [entityId]).then((r) => r.rows),
-  ]);
-  return { entity, accounts };
 }
 
 /** The vaulted PDF of an invoice, when one has been rendered. */

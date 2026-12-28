@@ -305,19 +305,18 @@ const canBePaidInto = (t) => Boolean(t && String(t.account_number || t.iban || "
 
 /**
  * The account a client pays an invoice into, as the client portal shows it
- * (POR-18). In this order:
+ * (POR-18) and as our papers print it (accountOnPaper below). In this order:
  *
  *   1. the main account, when it is in the invoice's currency;
  *   2. another bank account of the company in that currency: one flagged main,
  *      then the oldest;
  *   3. the main account, whatever its currency.
  *
- * NEVER A CLOSED ACCOUNT, unlike paymentBlock below: a paper still prints a
- * closed account flagged main, to keep old papers as they were (and it prints
- * the main account whatever the currency). A client who pays into a closed
- * account has lost their money for weeks, so here it counts for nothing. Null
- * when there is no account to pay into, and the client is asked to contact the
- * team: never another company's account.
+ * NEVER A CLOSED ACCOUNT, unlike paymentBlock below. A client who pays into a
+ * closed account has lost their money for weeks, so here it counts for nothing.
+ * Null when there is no account to pay into: the portal then asks the client to
+ * contact the team, and a paper prints no bank details. Never another company's
+ * account.
  */
 function accountToPay(entity, treasuryAccounts = [], currency = null) {
   const e = entity || {};
@@ -385,6 +384,21 @@ function paymentBlock(entity, treasuryAccounts = []) {
     // it into Treasury rather than leaving it invisible forever.
     ? { source: "bank_block_legacy", primary_state: "unset", accounts: [legacy] }
     : { source: "none", primary_state: "unset", accounts: [] };
+}
+
+/**
+ * The account a paper prints: `accountToPay`, of the paper's own currency.
+ *
+ * `payTo` is what an issued paper says of itself, so opening or closing an
+ * account never changes one a client holds:
+ *   { account }       what it kept the day it was issued (15972), null for none
+ *   { before: true }  issued before papers kept it: read as it always was, the
+ *                     main account whatever the currency, closed or not
+ */
+function accountOnPaper(entity, treasuryAccounts = [], { currency = null, payTo = null } = {}) {
+  if (payTo && payTo.before) return paymentBlock(entity, treasuryAccounts).accounts[0] || null;
+  if (payTo) return payTo.account || null;
+  return accountToPay(entity, treasuryAccounts, currency);
 }
 
 const DEFAULT_CONFIG = {
@@ -530,7 +544,7 @@ function render({ entity, config, addresses = [], registrations = [], treasuryAc
 }
 
 module.exports = {
-  render, registeredAddress, registeredAddressRow, postalAddressRow, pickNewest, identifierText, identifiers, paymentBlock, accountToPay,
+  render, registeredAddress, registeredAddressRow, postalAddressRow, pickNewest, identifierText, identifiers, paymentBlock, accountToPay, accountOnPaper,
   resolvePrimaryAccount, addressLine, addressLines, formatAmount, poBox, poBoxLine,
   issuingEstablishment, establishmentLine, DEFAULT_CONFIG,
 };

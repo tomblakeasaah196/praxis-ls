@@ -864,6 +864,10 @@ async function loadRecord(client, docType, recordId, opts = {}) {
         // naming the file there would make every signed invoice read as changed.
         ...(await shipmentOf(client, i, { issued: Boolean(i.doc_number) })),
         totals,
+        // The account it prints: the one it kept when it was issued, or, issued
+        // before invoices kept it, the one it always printed. None on a draft,
+        // which prints the company's account of today. No signature covers it.
+        ...(docType === "FINAL_INVOICE" && i.doc_number ? { pay_to: i.pay_to_account || { before: true } } : {}),
         // What was billed, whatever an advance leaves to pay.
         amount_in_words: totals.total_ttc > 0 ? totals.total_ttc : null,
         currency: i.currency,

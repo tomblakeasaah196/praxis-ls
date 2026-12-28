@@ -61,7 +61,7 @@ const service = require("../../src/modules/finance/final_invoice/final_invoice.s
 
 // Minimal stateful fake client around a single invoice + its lines.
 // `advances` are the client's open ones, `days` what the client has to pay.
-function fakeClient(initial, { advances = [], days = null } = {}) {
+function fakeClient(initial, { advances = [], days = null, accounts = [] } = {}) {
   const st = { invoice: initial || null, lines: [], applied: [] };
   return {
     st,
@@ -119,6 +119,10 @@ function fakeClient(initial, { advances = [], days = null } = {}) {
         return { rows: [st.invoice] };
       }
       if (/FROM advance a WHERE/.test(s)) return { rows: advances };
+      // The company that bills and its accounts: which one an invoice keeps is
+      // proven in tests/integration/invoice-bank-account.test.js.
+      if (/^SELECT \* FROM corporate_entity WHERE entity_id = \$1/.test(s)) return { rows: [{ entity_id: params[0], legal_name: "Tenant SARL" }] };
+      if (/^SELECT \* FROM treasury_account WHERE entity_id = \$1/.test(s)) return { rows: accounts };
       if (/^UPDATE advance SET applied_amount/.test(s)) {
         st.applied.push([params[0], params[1]]);
         return { rows: [] };
@@ -240,6 +244,13 @@ describe("final invoice lifecycle", () => {
     // The invoice is the document its entry was made from, unless another is named.
     expect(journalEntry.buildAndInsert).toHaveBeenCalledWith(c, expect.objectContaining({ sourceDocRef: "invoice:inv1" }));
     expect(r.invoice).toMatchObject({ issued_on: "2026-12-15", payment_due_on: "2027-01-14", advance_applied: 0 });
+  });
+
+  it("keeps the account it asks to be paid into, or that there was none", async () => {
+    const accounts = [{ treasury_account_id: "t1", kind: "BANK", currency: "XAF", bank_name: "Example Bank", account_number: "1", is_active: true, is_primary: true }];
+    const kept = async (over) => (await service.submit(fakeClient({ ...DRAFT }, over), { invoiceId: "inv1", entryDate: "2026-12-15", actor: {} })).invoice.pay_to_account;
+    expect(await kept({ accounts })).toEqual({ account: expect.objectContaining({ bank_name: "Example Bank", account_number: "1" }) });
+    expect(await kept({ accounts: [{ ...accounts[0], is_active: false }] })).toEqual({ account: null });
   });
 
   it("leaves the due date empty when nobody agreed one", async () => {

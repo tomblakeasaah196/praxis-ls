@@ -65,7 +65,7 @@ describe("who is billed, for what, and where to pay", () => {
   const ACCOUNT = { treasury_account_id: "a", is_primary: true, is_active: true, status: "ACTIVE", kind: "BANK", currency: "XAF", bank_name: "Example Bank", holder_name: "Tenant SARL", account_number: "10005 00001 00000000000 00" };
   const company = (accounts, row = {}) => ({ entity: { ...ENTITY, letterhead_row: row, letterhead_sources: { treasuryAccounts: accounts } } });
 
-  test("the company's main account, with the reference to quote", () => {
+  test("the company's account, with the reference to quote", () => {
     const html = page("FINAL_INVOICE", "en", {}, company([ACCOUNT]));
     expect(box(html, "Bank")).toBe("Example Bank");
     expect(box(html, "Account Number")).toBe("10005 00001 00000000000 00");
@@ -73,17 +73,40 @@ describe("who is billed, for what, and where to pay", () => {
     expect(box(page("FINAL_INVOICE", "fr", {}, company([ACCOUNT])), "Référence à rappeler")).toBe("FCT-2026-0001");
   });
 
-  test("no account when the letterhead or this document's settings switch it off, or when none is the main one", () => {
+  test("no account when the letterhead or this document's settings switch it off, or when none can be paid into", () => {
     for (const where of [
       company([ACCOUNT], { show_bank_block: false }),
       { ...company([ACCOUNT]), cfg: { show: { ...kit.defaults().show, bank: false } } },
-      company([{ ...ACCOUNT, is_primary: false }, { ...ACCOUNT, treasury_account_id: "b", is_primary: false }]),
+      company([{ ...ACCOUNT, is_active: false }]),
+      company([{ ...ACCOUNT, kind: "CASH", is_primary: false }]),
     ]) expect(box(page("FINAL_INVOICE", "en", {}, where), "Account Number")).toBeUndefined();
     // A bank's name alone tells a client nothing: no block until the account has a number.
     expect(box(page("FINAL_INVOICE", "en", {}, company([{ ...ACCOUNT, account_number: null }])), "Bank")).toBeUndefined();
     expect(box(page("FINAL_INVOICE", "en", {}, company([{ ...ACCOUNT, account_number: null, iban: "CM21 0000 0000 0000" }])), "Bank")).toBe("Example Bank");
     // A credit note is money we owe: nobody pays into our account for it.
     expect(box(page("CREDIT_NOTE", "en", {}, company([ACCOUNT])), "Account Number")).toBeUndefined();
+  });
+
+  /* The invoice named the main account whatever its currency, and a closed one too. The client portal never did. */
+  const EURO = { ...ACCOUNT, treasury_account_id: "e", is_primary: false, currency: "EUR", bank_name: "Euro Bank", account_number: "EUR-1", iban: "FR76 0000" };
+  const bankOn = (docType, over, accounts) => box(page(docType, "en", over, company(accounts)), "Bank");
+
+  test.each(["FINAL_INVOICE", "DUNNING_LETTER"])("%s: an open account in its own currency, never a closed one", (docType) => {
+    expect(bankOn(docType, { currency: "XAF" }, [ACCOUNT, EURO])).toBe("Example Bank");
+    expect(bankOn(docType, { currency: "EUR" }, [ACCOUNT, EURO])).toBe("Euro Bank");
+    const closed = { ...ACCOUNT, is_active: false };
+    const other = { ...ACCOUNT, treasury_account_id: "b", is_primary: false, bank_name: "Second Bank" };
+    expect(bankOn(docType, { currency: "XAF" }, [closed, other])).toBe("Second Bank");
+    expect(bankOn(docType, { currency: "XAF" }, [closed])).toBeUndefined();
+  });
+
+  test("an invoice already issued keeps the account it printed", () => {
+    const now = [{ ...ACCOUNT, is_active: false }, { ...ACCOUNT, treasury_account_id: "b", bank_name: "New Bank" }];
+    // With the account it kept, whatever became of the company's accounts since; or with none.
+    expect(bankOn("FINAL_INVOICE", { pay_to: { account: { bank_name: "Bank of That Day", account_number: "1" } } }, now)).toBe("Bank of That Day");
+    expect(bankOn("FINAL_INVOICE", { pay_to: { account: null } }, now)).toBeUndefined();
+    // Issued before invoices kept it: read as it always was, the main account, closed or not.
+    expect(bankOn("FINAL_INVOICE", { currency: "EUR", pay_to: { before: true } }, [{ ...ACCOUNT, is_active: false }, EURO])).toBe("Example Bank");
   });
 });
 
