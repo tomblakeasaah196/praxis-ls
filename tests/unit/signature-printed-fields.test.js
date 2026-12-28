@@ -123,3 +123,24 @@ test("a transit order's marks, value and instructions are part of what was signe
   // Lodging it with customs, after both have signed, is the order going on.
   expect(now({ status_words: { en: "Lodged", fr: "Déposé" }, declaration_ref: "D 123", lodged_date: "2026-12-28" })).toBe(hash);
 });
+
+/** Printed only when a company counts VAT on its deposits (BIL-03): a paper signed before says nothing of it. */
+describe.each([
+  ["PROFORMA_ADVANCE", { covers: { disbursement: 400000, service_ht: 83857, vat: 16143, beyond: 0 } }, { covers: { disbursement: 300000, service_ht: 167715, vat: 32285, beyond: 0 } }],
+  ["FINAL_INVOICE", { advance_vat: 16143 }, { advance_vat: 32285 }],
+])("the VAT in a deposit, on a %s", (type, given, moved) => {
+  const doc = { ...sampleOf(type), party_ref: "client-1" };
+
+  test("a signature on a paper without it is the one it always was", () => {
+    const { payload } = canonical.build(type, doc);
+    for (const name of Object.keys(given)) expect(payload.printed.own).not.toHaveProperty(name);
+  });
+
+  test("on a paper with it, the figures are part of what was signed", () => {
+    const { hash, version, payload } = canonical.build(type, { ...doc, ...given });
+    expect(pageOf(type, { ...doc, ...given })).not.toBe(pageOf(type, doc));
+    expect(canonical.hash(type, { ...doc, ...given }, version, payload)).toBe(hash);
+    expect(canonical.hash(type, { ...doc, ...moved }, version, payload)).not.toBe(hash);
+    expect(canonical.hash(type, doc, version, payload)).not.toBe(hash);
+  });
+});

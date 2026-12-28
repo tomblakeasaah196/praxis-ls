@@ -622,6 +622,7 @@ export function InvoiceSubmitForm({
             {totals.advance_applied > 0 && (
               <>
                 <Figure label={tr("Advance to deduct")} value={totals.advance_applied} less />
+                {!!totals.advance_vat && <Figure label={tr("Of which VAT already declared")} value={totals.advance_vat} />}
                 <Figure label={tr("Still to Pay")} value={totals.net_due} strong />
               </>
             )}

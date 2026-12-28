@@ -61,6 +61,7 @@ export const EMPTY_VALUES: EntityFormValues = {
   default_tax_jurisdiction_id: "",
   payroll_country: "",
   vat_registered: "",
+  deposit_vat: "false",
   parent_entity_id: "",
   relationship_type: "",
   registration_status: "",
@@ -134,6 +135,7 @@ export function entityFormBody(v: EntityFormValues): Record<string, unknown> {
     // dossier renders the difference (`—` against "No").
     vat_registered:
       v.vat_registered === "" ? null : v.vat_registered === "true",
+    deposit_vat: v.deposit_vat === "true",
 
     parent_entity_id: v.parent_entity_id || null,
     relationship_type: (v.relationship_type ||

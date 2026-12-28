@@ -851,6 +851,18 @@ function EntityForm({
               <option value="false">{tr("No")}</option>
             </Select>
           </Field>
+          <Field
+            label={tr("VAT on Deposits")}
+            about={tr("A client's deposit pays the disbursements of its file first, then the services with their VAT. That VAT is booked the day the money arrives and taken off the final invoice. Turn it on once your accountant has confirmed it.")}
+          >
+            <Select
+              value={v.deposit_vat}
+              onChange={(e) => set("deposit_vat", e.target.value)}
+            >
+              <option value="false">{tr("No")}</option>
+              <option value="true">{tr("Yes")}</option>
+            </Select>
+          </Field>
         </Fieldset>
 
         <Fieldset

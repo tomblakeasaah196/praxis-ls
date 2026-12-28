@@ -80,7 +80,10 @@ const invoice = p.paper(INVOICE, (d, cfg, entity) => {
     p.totalBlock(money.made, money, cfg, { words: p.inWords(d.amount_in_words, d, money.ccy, cfg, "Arrêtée la présente facture à la somme de") }),
     // The advance deducted when it was posted (INV-08). Money received since is
     // not here: the paper stays what was issued, the client's statement follows it.
-    off ? p.leftBlock([[L("Avance reçue", "Advance Received"), off.advance]], off.left, money, cfg, { label: L("Reste à payer", "Left to Pay"), under: money.made.length }) : null,
+    // Its VAT, declared when the money arrived, is said apart (BIL-03).
+    off ? p.leftBlock(off.vat > 0
+      ? [[L("Avance reçue hors TVA", "Advance Received Before VAT"), off.advance - off.vat], [L("TVA déjà déclarée", "VAT Already Declared"), off.vat]]
+      : [[L("Avance reçue", "Advance Received"), off.advance]], off.left, money, cfg, { label: L("Reste à payer", "Left to Pay"), under: money.made.length }) : null,
     p.bankDetails(d, cfg, entity),
     p.wordsBlock(d, cfg),
     p.signatures(d, cfg, entity, { them: nameOf(d) }),

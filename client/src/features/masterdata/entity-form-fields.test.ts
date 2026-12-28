@@ -70,6 +70,12 @@ describe("valuesFrom · dates", () => {
     expect(v.vat_registered).toBe("true");
   });
 
+  it("counts no VAT on deposits until somebody turns it on", () => {
+    expect(entityFormBody(EMPTY_VALUES).deposit_vat).toBe(false);
+    expect(entityFormBody(valuesFrom(row({ deposit_vat: false }))).deposit_vat).toBe(false);
+    expect(entityFormBody(valuesFrom(row({ deposit_vat: true }))).deposit_vat).toBe(true);
+  });
+
   it("covers every key the form declares, so no control is left uncontrolled", () => {
     const v = valuesFrom(row({}));
     for (const k of Object.keys(EMPTY_VALUES))
