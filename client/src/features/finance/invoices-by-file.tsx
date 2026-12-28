@@ -114,10 +114,10 @@ export function InvoicesByFile() {
       error={list.error || totals.error}
       loading={list.loading}
       rowKey={(r) => r.dossier_id}
-      empty={{ title: tr("No file has money on it yet"), hint: tr("A file is listed here once a client accepts its quotation, pays a deposit or is invoiced.") }}
+      empty={{ title: tr("No file has money on it yet"), hint: tr("Listed once its quotation is accepted, a deposit is paid or it is billed.") }}
       filtered={Boolean(search || show)}
       emptyFiltered={{
-        title: tr("No files match"),
+        title: tr("No Matching Files"),
         action: (
           <Button
             variant="outline"
