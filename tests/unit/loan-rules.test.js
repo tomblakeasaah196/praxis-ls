@@ -290,6 +290,14 @@ describe("fees and the true cost", () => {
     // 12 % on 360 days: 6 000 000 × 10 days and 3 000 000 × 11 days
     expect(loan.overdraftInterest(days, { rate: 12, rate_period: "YEAR", ...FRANCS })).toBe(31000);
   });
+  test("an overdraft whose rate changed bears each day at its own rate", () => {
+    const days = [
+      { from: "2026-03-01", to: "2026-03-11", balance: -3600000, rate: 10 },
+      { from: "2026-03-11", to: "2026-03-21", balance: -3600000, rate: 12 },
+    ];
+    // On 360 days: 10 days at 10 % is 10 000, 10 days at 12 % is 12 000
+    expect(loan.overdraftInterest(days, { rate: 10, rate_period: "YEAR", ...FRANCS })).toBe(22000);
+  });
   test("paying ten days late at 14 % a year", () => {
     expect(loan.latePenalty({ amount: 900000, rate: 14, days: 10, ...FRANCS })).toBe(3500);
   });

@@ -37,6 +37,8 @@ const DOC_TYPES = {
   CREDIT_NOTE:           { label: "Credit note",              module: "finance/credit_note",           moduleKey: "MOD-51" },
   PAYMENT_RECEIPT:       { label: "Payment receipt",          module: "finance/smart_receivables",     moduleKey: "MOD-52" },
   QUOTATION:             { label: "Quotation",                module: "commercial/quotation",          moduleKey: "MOD-27" },
+  // The accepted quotation, for the client to pay on (BIL-01).
+  PRO_FORMA:             { label: "Pro forma invoice",        module: "commercial/quotation",          moduleKey: "MOD-27" },
   // What proves the client accepted it (QUO-8), read with the quotation.
   QUOTATION_ACCEPTANCE_EMAIL: { label: "Acceptance email",    module: "commercial/quotation",          moduleKey: "MOD-27" },
   QUOTATION_SIGNED:      { label: "Signed quotation",         module: "commercial/quotation",          moduleKey: "MOD-27" },

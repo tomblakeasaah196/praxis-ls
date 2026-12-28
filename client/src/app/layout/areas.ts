@@ -542,6 +542,7 @@ const DOCUMENT_HOME: Record<string, string> = {
   REGIE_ADVANCE: "/payments",
   SUPPLIER_INVOICE: "/payments",
   QUOTATION: "/sales",
+  PRO_FORMA: "/sales",
   EXTRA_CHARGE_SIMULATION: "/sales",
   EXTRA_CHARGES: "/operations",
   COSTING: "/costing",

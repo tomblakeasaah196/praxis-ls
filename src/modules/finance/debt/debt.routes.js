@@ -26,6 +26,10 @@ router.use(authMiddleware);
 
 router.get("/", requirePermission(MODULE, "view"), validator.listQuery, controller.list);
 router.get("/summary", requirePermission(MODULE, "view"), controller.summary);
+router.get("/due", requirePermission(MODULE, "view"), validator.agendaQuery, controller.agenda);
+router.get("/accounts", requirePermission(MODULE, "view"), controller.accountsUsed);
+// They are settings, so choosing them keeps the grant of Settings.
+router.put("/accounts", requirePermission("MOD-70", "edit"), validator.accountsChosen, controller.chooseAccounts);
 router.get("/choices", requirePermission(MODULE, "view"), controller.choices);
 router.get("/parties", requirePermission(MODULE, "view"), controller.parties);
 router.patch("/parties/:id", requirePermission(MODULE, "edit"), validator.partyUpdate, controller.updateParty);

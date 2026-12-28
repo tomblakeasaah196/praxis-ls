@@ -27,6 +27,8 @@ const schemas = {
   bankTook: financing.bankTook,
   charge: financing.charge,
   listQuery: financing.listQuery,
+  agendaQuery: financing.agendaQuery,
+  accountsChosen: financing.accountsChosen,
 };
 
 const mw = (k) => (req, _res, next) => {
@@ -48,5 +50,5 @@ module.exports = {
   create: mw("create"), details: mw("details"), reason: mw("reason"), receive: mw("receive"), close: mw("close"),
   table: mw("table"), rate: mw("rate"), files: mw("files"), reminders: mw("reminders"), partyUpdate: mw("partyUpdate"),
   repay: mw("repay"), askFee: mw("askFee"), repaymentReceived: mw("repaymentReceived"), bankTook: mw("bankTook"), charge: mw("charge"),
-  proposal: qw("repay"), listQuery: qw("listQuery"), schemas,
+  proposal: qw("repay"), listQuery: qw("listQuery"), agendaQuery: qw("agendaQuery"), accountsChosen: mw("accountsChosen"), schemas,
 };

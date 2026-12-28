@@ -65,6 +65,15 @@ const PANELS: Record<string, () => Drill> = {
   "payroll, settled": () => d.buildPayrollDrill(rows({ status: "DISBURSED" }), null, "XAF"),
   attrition: () => d.buildAttritionDrill(rows({ status: "TERMINATED" }, { status: "SUSPENDED" })),
   collected: () => d.buildCashCollectedDrill(rows({ method: "BANK" }, { method: "CASH" }, { method: "MOBILE_MONEY" }, { method: "CHEQUE" }), "XAF"),
+  "loan payments": () =>
+    d.buildLoansDueDrill({
+      rows: rows(
+        { party_name: null, doc_number: null, direction: "BORROWED", kind: "PAYMENT", no: 1, late: true, status: "LATE", currency: "EUR", in_francs: null },
+        { party_name: "N1", direction: "BORROWED", kind: "PAYMENT", no: 2, late: false, status: "ASKED", currency: "XAF", in_francs: 10 },
+        { party_name: "N1", direction: "BORROWED", kind: "FEE", late: false, status: "DUE", currency: "XAF", in_francs: 10 },
+      ),
+      to_pay: 20,
+    } as never, "XAF"),
   payables: () => d.buildPayablesDrill(rows({ status: "APPROVED" }), "XAF"),
   "cash requests": () => d.buildCashRequestsDrill(rows({ status: "SUBMITTED" }, { status: "VALIDATED" }), "XAF"),
   margin: () => d.buildMarginDrill(rows({}), 12, 1),
@@ -91,7 +100,7 @@ const words = (p: Drill): string[] => [
 
 /** Words French spells as English does. */
 const SAME = new Set(
-  "Client Clients Date Document Dossier Documents ETA Maintenance Mobile Module Proforma Proformas Route Terminal Type Utilisation XAF money port".split(" "),
+  "Client Clients Date Document Dossier Documents ETA EUR Maintenance Mobile Module Proforma Proformas Route Terminal Type Utilisation XAF money port".split(" "),
 );
 const read = (s: string) => s.replace(/\S*\d\S*/g, " ").match(/\p{L}{2,}/gu) ?? [];
 

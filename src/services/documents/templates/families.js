@@ -44,6 +44,7 @@ const PAPERS = Object.freeze({
 
   // ── BUSINESS ──────────────────────────────────────────────────────────────
   QUOTATION: "BUSINESS",
+  PRO_FORMA: "BUSINESS", // the accepted quotation, for the client to pay on
   EXTRA_CHARGES: "BUSINESS",
   EXTRA_CHARGE_SIMULATION: "BUSINESS",
   FILE_REPORT: "BUSINESS", // made on demand for the client, filed nowhere

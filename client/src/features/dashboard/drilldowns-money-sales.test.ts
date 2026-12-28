@@ -16,6 +16,7 @@ import {
   buildCashRequestsDrill,
   buildDsoDrill,
   buildMarginDrill,
+  buildLoansDueDrill,
   buildPayablesDrill,
   buildPipelineWonDrill,
   buildPosInFlightDrill,
@@ -45,6 +46,22 @@ describe("buildCashCollectedDrill", () => {
     const d = buildCashCollectedDrill([], "XAF");
     expect(d.rows).toHaveLength(0);
     expect(d.empty.title).toMatch(/Nothing collected/i);
+  });
+});
+
+describe("buildLoansDueDrill", () => {
+  const row = {
+    kind: "PAYMENT" as const, no: 3, due_on: iso(4).slice(0, 10), amount: 1000, late: true, status: "ASKED" as const, cash_request_id: null, request_number: null,
+    debt_engagement_id: "l1", doc_number: "EMP-1", party_name: "Example Bank", direction: "BORROWED" as const, facility: "TERM_LOAN", currency: "EUR", in_francs: 655957, treasury_account_label: null,
+  };
+  const agenda = { days: 30, to_pay: 655957, late: 655957, to_receive: 90000, late_to_us: 0, short: [], unconverted: [], rows: [row, { ...row, debt_engagement_id: "l2", direction: "LENT" as const }] };
+
+  it("says what we pay, in francs, and leaves out what is owed to us", () => {
+    const d = buildLoansDueDrill(agenda, "XAF");
+    expect(d.badge).toEqual({ tone: "bad", text: `${grouped(655957)} XAF` });
+    expect(d.rows).toHaveLength(1);
+    expect(d.rows[0].cells).toEqual(["Example Bank, EMP-1", expect.any(String), "Late", grouped(655957)]);
+    expect(d.cta?.to).toBe("/treasury/financing?tab=due");
   });
 });
 

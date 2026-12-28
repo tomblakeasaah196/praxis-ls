@@ -202,7 +202,7 @@ async function approve(client, { id, actor = {}, viaChain = false }) {
     rules.assertMove(t.status, "APPROVED");
     assertChecker(t, actor);
     const source = await usableAccount(client, t.source_account_id, "source");
-    rules.assertFunds({ balance: source.balance, amount: t.amount, fee: t.fee_amount, label: source.label, currency: source.currency });
+    rules.assertFunds({ balance: source.balance, overdraft: source.overdraft_limit, amount: t.amount, fee: t.fee_amount, label: source.label, currency: source.currency });
     const updated = await repo.update(client, id, {
       status: "APPROVED", approved_by: await resolveActorId(client, actor.user_id), approved_at: new Date().toISOString(),
     });
@@ -278,7 +278,7 @@ async function cancel(client, { id, reason = null, actor = {} }) {
 async function sendWithin(client, t, { sentOn, actor }) {
   rules.assertMove(t.status, "IN_TRANSIT");
   const source = await usableAccount(client, t.source_account_id, "source");
-  rules.assertFunds({ balance: source.balance, amount: t.amount, fee: t.fee_amount, label: source.label, currency: source.currency });
+  rules.assertFunds({ balance: source.balance, overdraft: source.overdraft_limit, amount: t.amount, fee: t.fee_amount, label: source.label, currency: source.currency });
   const accts = await financeAccounts(client);
   const rate = await rateToBase(client, t.currency, sentOn);
   const { entry } = await journalEntry.buildAndInsert(client, {
@@ -430,7 +430,7 @@ async function accounts(client) {
   const board = await treasury360.positions(client);
   return board.accounts.filter((a) => a.coa_code).map((a) => ({
     treasury_account_id: a.treasury_account_id, label: a.label, kind: a.kind, currency: a.currency,
-    balance: a.balance, float_limit: a.float_limit, is_primary: a.is_primary,
+    balance: a.balance, overdraft_limit: a.overdraft_limit, float_limit: a.float_limit, is_primary: a.is_primary,
   }));
 }
 

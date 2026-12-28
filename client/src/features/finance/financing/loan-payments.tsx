@@ -24,7 +24,7 @@ import { statusWords } from "@/lib/status-words";
 import { errMsg } from "@/lib/use-resource";
 import { BankTookDialog, FeeDialog, RepayDialog } from "./loan-repay";
 import { ScheduleTable } from "./loan-table";
-import { feeName, isLent, isMoney, leftOn, LINE_TONES, LINE_WORDS, OPEN_REQUESTS } from "./loan-words";
+import { feeName, isLent, isMoney, leftOn, LINE_TONES, LINE_WORDS, OPEN_REQUESTS, tableWords } from "./loan-words";
 
 type Open = { line: api.ScheduleLine } | { fee: api.FeeDue } | { took: api.LoanRequest };
 
@@ -151,6 +151,7 @@ export function PaymentsTab({ loan, onEnter, onChanged }: { loan: api.LoanDetail
   const props = { loan, onClose: () => setOpen(null), onDone: onChanged };
   const running = loan.status === "ACTIVE" && !isLent(loan) && can("edit");
   const bank = loan.schedule_source === "BANK";
+  const words = tableWords(loan);
   // Every late payment can be asked for, and the next one to come.
   const next = loan.schedule.find((l) => l.status === "DUE");
   const askable = (l: api.ScheduleLine) => l.status === "LATE" || l === next;
@@ -161,14 +162,14 @@ export function PaymentsTab({ loan, onEnter, onChanged }: { loan: api.LoanDetail
       <Waiting loan={loan} onTook={(took) => setOpen({ took })} onChanged={onChanged} />
       {lowered && (
         <Callout tone="info" title={tr("The payments to come were worked out again.")}>
-          {tr("More than was due was paid. Ask the bank for its new table, then enter it here.")}
+          {words.again}
         </Callout>
       )}
       {loan.schedule.length ? (
         <Panel
           title={tr("Repayment Table")}
-          subtitle={bank ? tr("The bank's own") : tr("Worked out from the terms")}
-          action={onEnter ? <Button size="sm" variant="outline" onClick={onEnter}>{bank ? tr("Correct the Table") : tr("Enter the Bank's Table")}</Button> : undefined}
+          subtitle={bank ? words.own : tr("Worked out from the terms")}
+          action={onEnter ? <Button size="sm" variant="outline" onClick={onEnter}>{bank ? tr("Correct the Table") : words.enter}</Button> : undefined}
         >
           <ScheduleTable
             lines={loan.schedule}
@@ -181,7 +182,7 @@ export function PaymentsTab({ loan, onEnter, onChanged }: { loan: api.LoanDetail
         <EmptyState
           title={loan.plan === "FREE" ? tr("Repaid when it suits both sides") : tr("No repayment table")}
           hint={tr("When the lender gives a table, enter it here and it is followed.")}
-          action={onEnter ? <Button variant="outline" onClick={onEnter}>{tr("Enter the Bank's Table")}</Button> : undefined}
+          action={onEnter ? <Button variant="outline" onClick={onEnter}>{words.enter}</Button> : undefined}
         />
       ) : null}
       <FeesPanel loan={loan} onAsk={running ? (fee) => setOpen({ fee }) : undefined} />

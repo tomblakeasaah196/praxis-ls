@@ -1,14 +1,14 @@
 /** Financing (MOD-53): loans and bank credits, borrowed and lent. */
 import type { LoanFacility, LoanPartyKind } from "@praxis/shared/rules/loan";
 import type {
-  FinancingAskFee, FinancingBankTook, FinancingDetails, FinancingFeeBasis, FinancingFeeEvery, FinancingFeeKind, FinancingFeeTaken, FinancingFigures, FinancingFile,
+  FinancingAccountRole, FinancingAskFee, FinancingBankTook, FinancingDetails, FinancingFeeBasis, FinancingFeeEvery, FinancingFeeKind, FinancingFeeTaken, FinancingFigures, FinancingFile,
   FinancingInput, FinancingLine, FinancingReceipt, FinancingPenalty, FinancingReminder, FinancingReminders, FinancingRepaid,
   FinancingRepay, FinancingStatus, FinancingView,
 } from "@praxis/shared/schemas/financing";
 import { tenant, tenantPaged } from "@/lib/api-client";
 
 export type {
-  FinancingFeeBasis, FinancingFeeEvery, FinancingFeeKind, FinancingFeeTaken, FinancingInput, FinancingLine, FinancingReminder,
+  FinancingAccountRole, FinancingFeeBasis, FinancingFeeEvery, FinancingFeeKind, FinancingFeeTaken, FinancingInput, FinancingLine, FinancingReminder,
   FinancingStatus, FinancingView, LoanFacility, LoanPartyKind,
 };
 
@@ -124,6 +124,8 @@ export type LoanDetail = Loan & {
   drawn?: number;
   available?: number;
   drawings?: LoanDrawing[];
+  /** An overdraft, by our books: this month and the two before. `over` is what goes past its limit today. */
+  overdraft?: { balance: number; over: number; months: { from: string; to: string; days: number; deepest: number; interest: number }[] } | null;
   approval: { approval_task_id: string; waits_for: string | null; may_decide: boolean; can_override: boolean } | null;
 };
 
@@ -142,6 +144,22 @@ export type FinancingSummary = {
   /** Currencies with no rate today: their loans are left out. */
   unconverted: string[];
 };
+
+/** One payment or fee that falls due, on any loan. `in_francs` is null in a currency with no rate today. */
+export type AgendaRow = {
+  kind: "PAYMENT" | "WHOLE" | "FEE"; no: number | null; fee_kind?: FinancingFeeKind; fee_label?: string | null;
+  due_on: string; amount: number; late: boolean; status: LineStatus; cash_request_id: string | null; request_number: string | null;
+  debt_engagement_id: string; doc_number: string | null; party_name: string | null; direction: "BORROWED" | "LENT"; facility: string;
+  currency: string; in_francs: number | null; treasury_account_label: string | null;
+};
+export type Agenda = {
+  days: number; rows: AgendaRow[]; to_pay: number; late: number; to_receive: number; late_to_us: number;
+  /** Our accounts that do not hold what their loans take by then. */
+  short: { account: string; short: number; needed: number; currency: string }[];
+  unconverted: string[];
+};
+/** An account loans are booked on, and what is wrong with it. */
+export type LoanAccount = { role: FinancingAccountRole; sort: "HEADING" | "COST"; code: string; label_fr: string | null; label_en: string | null; problem: string | null };
 
 export type LenderOrBorrower = { debt_party_id: string; kind: LoanPartyKind; name: string; open_loans: number };
 export type OurAccount = {
@@ -169,6 +187,9 @@ export function listLoans(filter: LoanFilter) {
 }
 export const financingSummary = () => tenant<FinancingSummary>("/financing/summary");
 export const financingChoices = () => tenant<Choices>("/financing/choices");
+export const loanAgenda = (days: number) => tenant<Agenda>(`/financing/due?days=${days}`);
+export const loanAccounts = () => tenant<LoanAccount[]>("/financing/accounts");
+export const chooseLoanAccounts = (body: Partial<Record<FinancingAccountRole, string>>) => tenant<LoanAccount[]>("/financing/accounts", { method: "PUT", body });
 export const getLoan = (id: string) => tenant<LoanDetail>(`/financing/${id}`);
 export const loanHistory = (id: string) => tenant<LoanEvent[]>(`/financing/${id}/history`);
 

@@ -34,6 +34,7 @@ const familyPrice = require("./quotation.family-price");
 const { assertTransition, computeTotals, normaliseFamilyOrder, COSTING_QUOTABLE, assertLanguage, assertOutput, assertParty, marginSettingOf } = rules;
 const quotationSections = require("./quotation.sections");
 const quotationDoc = require("./quotation.document");
+const proForma = require("./quotation.pro-forma");
 const finalInvoice = require("../../finance/final_invoice/final_invoice.service");
 const numbering = require("../../../services/documents/numbering.service");
 const documents = require("../../../services/documents/document.service");
@@ -1117,6 +1118,8 @@ async function get(client, id) {
   q.sales_vat = q.status === "DRAFT" ? await companySalesVat(client, { entityId: q.entity_id || null }) : null;
   // The rate its invoice is worked out with, in another currency: today's until it is sent (E2E-74).
   q.exchange = await inFrancs.rateSaid(client, q);
+  // What its pro forma asks for, once the client has accepted (BIL-01).
+  q.deposit_asked = proForma.isAccepted(q) ? await proForma.asked(client, q, lines) : null;
   return q;
 }
 const list = async (client, q) => (await repo.list(client, q)).rows.map(strip);

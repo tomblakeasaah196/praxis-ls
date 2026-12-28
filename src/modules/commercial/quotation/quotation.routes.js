@@ -75,6 +75,9 @@ router.post("/:id/withdraw-approval", requirePermission(MODULE, "edit"), validat
 // Revise makes a new quotation (version + 1), so it takes `create`.
 router.post("/:id/revise", requirePermission(MODULE, "create"), validator.revise, controller.revise);
 router.post("/:id/draft-sections", requirePermission(MODULE, "edit"), validator.draftSections, controller.draftSections);
+// What the pro forma of an accepted quotation asks for (BIL-01). It books nothing
+// and sends nothing: Sales preparing the paper, so `edit`.
+router.put("/:id/deposit", requirePermission(MODULE, "edit"), validator.askDeposit, controller.askDeposit);
 // ACCEPTED → a final-invoice DRAFT (meeting 6, G4). A client accepting in the
 // portal never converts; this is the team's step afterwards. `edit`, the grant
 // the CONVERTED transition already takes above.

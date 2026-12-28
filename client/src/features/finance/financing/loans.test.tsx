@@ -74,12 +74,12 @@ const base = {
   "/entities": [{ entity_id: ID(1), name: "Our Company" }], "/currencies": [{ code: "XAF", name: "CFA franc", decimals: 0, is_base: true, is_active: true }],
 };
 
-function show(ui: React.ReactElement, { actions = [] as string[], routes = {} as Record<string, unknown>, path = "/treasury/financing", pattern = "" } = {}) {
+function show(ui: React.ReactElement, { actions = [] as string[], settings = false, routes = {} as Record<string, unknown>, path = "/treasury/financing", pattern = "" } = {}) {
   calls.length = 0;
   return renderScreen(
     <ShellContext.Provider
       value={{
-        access: { modules: ["MOD-53"], actions: { "MOD-53": actions }, groups: [], byGroup: {}, isCeo: false, version: "v" }, ready: true, resolved: true,
+        access: { modules: ["MOD-53", ...(settings ? ["MOD-70"] : [])], actions: { "MOD-53": actions, ...(settings ? { "MOD-70": ["read", "edit"] } : {}) }, groups: [], byGroup: {}, isCeo: false, version: "v" }, ready: true, resolved: true,
         prefs: EMPTY_SHELL_PREFS, setPrefs: () => {}, grantNotice: null, dismissGrantNotice: () => {},
       }}
     >
@@ -109,6 +109,64 @@ describe("the list of loans", () => {
     show(<LoansPage />, { actions: ["read"] });
     await saysIt("303,000");
     expect(screen.queryByRole("button", { name: "New Loan" })).toBeNull();
+  });
+});
+
+describe("what is due soon", () => {
+  const row = (over: Record<string, unknown> = {}) => ({
+    kind: "PAYMENT", no: 3, due_on: "2026-02-15", amount: 103000, late: true, status: "ASKED", cash_request_id: ID(6), request_number: "DEC-2026-0004",
+    debt_engagement_id: ID(9), doc_number: "EMP-2026-0001", party_name: "Example Bank", direction: "BORROWED", facility: "TERM_LOAN", currency: "XAF", in_francs: 103000, treasury_account_label: "Main Account", ...over,
+  });
+  const agenda = {
+    days: 30, to_pay: 128000, late: 103000, to_receive: 0, late_to_us: 0, unconverted: [], short: [{ account: "Main Account", short: 28000, needed: 128000, currency: "XAF" }],
+    rows: [row(), row({ kind: "FEE", no: null, fee_kind: "INSURANCE", fee_label: null, due_on: "2099-01-31", amount: 25000, late: false, status: "DUE", cash_request_id: null, request_number: null, in_francs: 25000 })],
+  };
+
+  it("lists every payment and fee, the late one with its request, and the account that is short", async () => {
+    const { container } = show(<LoansPage />, { actions: ["read"], path: "/treasury/financing?tab=due", routes: { "/financing/due": agenda } });
+    expect((await screen.findAllByText("Payment 3")).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Insurance").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("DEC-2026-0004").length).toBeGreaterThan(0);
+    expect((await saysIt("Main Account needs 28,000")).length).toBe(1);
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe("the accounts loans are booked on", () => {
+  const account = (role: string, sort: string, code: string, problem: string | null = null) => ({ role, sort, code, label_fr: code, label_en: code, problem });
+
+  it("are offered to whoever may change Settings, what is wrong with one said beside it, and only what changed is sent", async () => {
+    const user = userEvent.setup();
+    show(<LoansPage />, {
+      actions: ["read"], settings: true,
+      routes: {
+        "/financing/accounts": [account("loan", "HEADING", "162"), account("loan_interest", "COST", "671", "This account is closed.")],
+        "/chart-of-accounts": [{ code: "168", name: "Other loans", name_fr: "Autres emprunts" }],
+      },
+    });
+    await user.click(await screen.findByRole("button", { name: "Loan Accounts" }));
+    const box = await screen.findByRole("dialog");
+    expect(await within(box).findByText("Bank Loans")).toBeTruthy();
+    expect(within(box).getByText("This account is closed.")).toBeTruthy();
+    expect((within(box).getByRole("button", { name: "Save Accounts" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("are not offered to anyone else", async () => {
+    show(<LoansPage />, { actions: ["read", "create", "edit", "approve"] });
+    await saysIt("303,000");
+    expect(screen.queryByRole("button", { name: "Loan Accounts" })).toBeNull();
+  });
+});
+
+describe("an overdraft", () => {
+  it("shows what the account holds, how long it was below zero, and what that costs", async () => {
+    page({
+      facility: "OVERDRAFT", plan: "FREE", schedule: [], next: null, figures: null, principal: "1000000",
+      overdraft: { balance: -1500000, over: 500000, months: [{ from: "2026-03-01", to: "2026-03-05", days: 5, deepest: 1500000, interest: 2500 }] },
+    });
+    expect((await saysIt("500,000")).length).toBeGreaterThan(0);
+    expect((await saysIt("Below Zero, Month by Month")).length).toBeGreaterThan(0);
+    expect((await saysIt("2,500")).length).toBeGreaterThan(0);
   });
 });
 

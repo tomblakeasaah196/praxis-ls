@@ -172,6 +172,8 @@ export type AccountPosition = {
   is_primary: boolean;
   float_limit: number | null;
   balance: number;
+  /** The overdraft its bank agreed (Financing), 0 without one. */
+  overdraft_limit?: number;
   /** The latest approved reconciliation, or a cash box's latest attested count. */
   last_reconciled_on: string | null;
   /** The gap left at that date; null when never reconciled. */

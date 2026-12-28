@@ -26,6 +26,7 @@ const certificateDocument = require("./certificate-document");
 const costingDocument = require("./costing-document");
 const orgChartDocument = require("./org-chart-document");
 const quotationDocument = require("./quotation-document");
+const proFormaDocument = require("./pro-forma-document");
 const transitOrderDocument = require("./transit-order-document");
 const deliveryNoteDocument = require("./delivery-note-document");
 const deliverySummaryDocument = require("./delivery-summary-document");
@@ -73,6 +74,13 @@ const TEMPLATES = {
     // the terms. One row per family (14130, QUO-02).
     build: (data, cfg, entity, verify) => quotationDocument.build(data, cfg, entity, verify),
     sampleData: quotationDocument.sampleData,
+  },
+
+  /** The accepted quotation as a paper to pay on: its lines and its number, the deposit asked, the account (BIL-01). */
+  PRO_FORMA: {
+    docType: "PRO_FORMA", title: { fr: "Facture pro forma", en: "Pro forma invoice" }, module: "commercial/quotation",
+    fields: ["the quotation's lines", "deposit to pay now", "bank details", "notes"],
+    build: proFormaDocument.build, sampleData: proFormaDocument.sampleData,
   },
 
   CREDIT_NOTE: {
@@ -424,6 +432,8 @@ const EMAIL_TOKENS = (data = {}, entity = {}, language = "fr") => {
     original_ref: data.original_ref || "",
     total: amount(totals.total_ttc ?? data.total),
     amount: amount(data.amount),
+    // What a pro forma asks for; nothing while it is to be discussed.
+    deposit: amount(data.deposit && data.deposit.amount),
     // Only when an advance was deducted: what is left to pay is then not the total.
     ...(off ? { advance: amount(off.advance), left: amount(off.left) } : {}),
     period: monthText(data.period_code, language) || (data.period_from && data.period_to ? `${k.dateFmt(data.period_from)} ${language === "fr" ? "au" : "to"} ${k.dateFmt(data.period_to)}` : ""),
@@ -474,6 +484,16 @@ const EMAIL_COPY = {
         + "Nous restons à votre disposition pour toute précision.\n\nCordialement,\n{entity_name}",
       en: "Dear Sir or Madam,\n\nPlease find attached our quotation {number}[[ for {total}]][[, valid until {valid_until}]].\n\n"
         + "We are happy to answer any question.\n\nKind regards,\n{entity_name}",
+    },
+  },
+  // The client has said yes: it thanks, and says what to pay now when that is agreed.
+  PRO_FORMA: {
+    paper: { fr: "Facture pro forma", en: "Pro forma invoice" },
+    body: {
+      fr: "Madame, Monsieur,\n\nNous vous remercions d'avoir accepté notre devis. Veuillez trouver ci-joint la facture pro forma {number}[[ d'un montant de {total}]].[[ Le montant à payer maintenant est de {deposit}.]]\n\n"
+        + "Nous restons à votre disposition pour toute question.\n\nCordialement,\n{entity_name}",
+      en: "Dear Sir or Madam,\n\nThank you for accepting our quotation. Please find attached pro forma invoice {number}[[ for {total}]].[[ The amount to pay now is {deposit}.]]\n\n"
+        + "Please let us know if you have any question.\n\nKind regards,\n{entity_name}",
     },
   },
   CREDIT_NOTE: {

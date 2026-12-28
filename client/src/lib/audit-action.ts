@@ -44,6 +44,7 @@ export function auditActionEn(row: Row): string {
 // ── French ───────────────────────────────────────────────────────────────
 
 const SPECIALS_FR: Record<string, string> = {
+  "quotation.deposit_asked": "Choix de l'acompte demandé sur une facture pro forma",
   "quotation.approval_withdrawn": "Retrait d'un devis de l'approbation",
   "transit_order.submitted": "Envoi d'un ordre de transit en approbation",
   "transit_order.approval_rejected": "Refus d'un ordre de transit",

@@ -21,6 +21,9 @@ module.exports = {
     res.json({ data: rows, meta: { total, limit, offset, has_more: offset + rows.length < total } });
   }),
   summary: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.summary(c)) })),
+  agenda: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.agenda(c, { days: req.validQuery.days })) })),
+  accountsUsed: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.accountsUsed(c)) })),
+  chooseAccounts: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.chooseAccounts(c, { data: req.body, actor: actor(req) })) })),
   choices: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.choices(c)) })),
   parties: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.parties(c)) })),
   updateParty: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.updateParty(c, { id: req.params.id, patch: req.body, actor: actor(req) })) })),

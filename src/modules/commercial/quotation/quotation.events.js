@@ -11,7 +11,8 @@ module.exports = {
   REVISED: "quotation.revised",
   EXPIRED: "quotation.expired",
   SHARE_REVOKED: "quotation.share_revoked",
-  // Audit actions only (not events): the link minted, the mail sent.
+  // Audit actions only (not events): the deposit its pro forma asks for, the link minted, the mail sent.
+  DEPOSIT_ASKED: "quotation.deposit_asked",
   SHARED: "quotation.shared",
   MAILED: "quotation.mailed",
   MAIL_FAILED: "quotation.mail_failed",

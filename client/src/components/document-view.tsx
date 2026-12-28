@@ -27,7 +27,8 @@
  * that type in the document's language.
  *
  * A paper with a send of its own (a transit order, a delivery note) brings its own buttons and
- * its two signatures instead (`OWN_ACTIONS`): one send, wherever it is pressed.
+ * its two signatures instead (`OWN_ACTIONS`): one send, wherever it is pressed. A pro forma
+ * brings the deposit it asks for, and keeps the Send above.
  */
 import * as React from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -58,6 +59,7 @@ const SENDABLE = new Set([
   "FINAL_INVOICE",
   "PROFORMA_ADVANCE",
   "QUOTATION",
+  "PRO_FORMA",
   "CREDIT_NOTE",
   "PAYMENT_RECEIPT",
   "PURCHASE_ORDER",
@@ -72,6 +74,7 @@ const SENDABLE = new Set([
 const OWN_ACTIONS: Record<string, React.LazyExoticComponent<React.ComponentType<{ id: string; onChanged: () => void }>>> = {
   TRANSIT_ORDER: React.lazy(withChunkReload(() => import("@/features/operations/transit-order-on-document"))),
   DELIVERY_NOTE: React.lazy(withChunkReload(() => import("@/features/operations/delivery-note-on-document"))),
+  PRO_FORMA: React.lazy(withChunkReload(() => import("@/features/commercial/pro-forma-on-document"))),
 };
 
 /** A final invoice has a second side: the bills behind it. */
@@ -97,6 +100,7 @@ const RECORD_ROUTE: Record<string, (id: string) => string> = {
   COSTING: (id) => `/costing/costing/${id}`,
   CASH_REQUEST: (id) => `/payments/requests/${id}`,
   QUOTATION: (id) => `/sales/quotations/${id}`,
+  PRO_FORMA: (id) => `/sales/quotations/${id}`,
   EXTRA_CHARGES: (id) => `/operations/files/${id}?tab=extra-charges`,
 };
 
@@ -109,6 +113,7 @@ const FACT_LABEL: Record<string, string> = {
   total: "Total",
   owed: "Still Owed",
   valid_until: "Valid Until",
+  deposit: "To Pay Now",
   advance: "Advance",
   original: "Original Invoice",
   off_quotation: "Difference from the Quotation",

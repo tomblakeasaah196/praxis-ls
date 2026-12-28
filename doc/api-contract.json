@@ -3340,7 +3340,19 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/financing/accounts": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/financing/choices": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/financing/due": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -14453,6 +14465,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "PUT /api/tenant/financing/accounts": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "PUT /api/tenant/hr/discipline/exemptions/:employeeId": {
       "auth": true,
       "rbac": true,
@@ -14692,6 +14710,12 @@
       "rbac": false,
       "validated": false,
       "tier": "public"
+    },
+    "PUT /api/tenant/quotations/:id/deposit": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
     },
     "PUT /api/tenant/quotations/settings": {
       "auth": true,

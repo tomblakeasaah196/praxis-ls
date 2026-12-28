@@ -158,7 +158,7 @@ export function DisburseForm({
     ? exchange.data && Number(f.account_amount || exchange.data.account_amount)
     : amount;
   const balance = account ? Number(account.balance || 0) : null;
-  const short = balance != null && leaving != null && leaving > balance;
+  const short = balance != null && leaving != null && leaving > balance + Number(account?.overdraft_limit || 0);
   const after = balance != null && leaving != null ? Math.round((balance - leaving) * 100) / 100 : null;
   const overFloat = !!account && account.float_limit != null && Number(account.float_limit) > 0 && (leaving ?? 0) > Number(account.float_limit);
 
@@ -278,7 +278,9 @@ export function DisburseForm({
         </div>
         {account && !short && after != null && (
           <p className="text-sm text-muted-foreground" data-testid="balance-after">
-            {tv("Balance after payment: {{amount}}", { amount: money(after, account.currency) })}
+            {after < 0
+              ? tv("Balance after payment: {{amount}}, inside the overdraft of {{limit}} the bank agreed", { amount: money(after, account.currency), limit: money(Number(account.overdraft_limit || 0), account.currency) })
+              : tv("Balance after payment: {{amount}}", { amount: money(after, account.currency) })}
           </p>
         )}
         {short && (

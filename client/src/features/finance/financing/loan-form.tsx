@@ -204,7 +204,7 @@ export function LoanForm({
                 <Checkbox
                   checked={d.opening}
                   onCheckedChange={(on) => patch({ opening: on, treasury_account_id: "", counterpart_account: "", fees: on ? d.fees.map((f) => ({ ...f, taken: "APART" })) : d.fees })}
-                  label={tr("It Was Running Before Praxis")}
+                  label={tr("It Was Already Running")}
                   about={tr("Only what is still owed is recorded. The money came in long ago, so no bank account moves.")}
                 />
               )}

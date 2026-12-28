@@ -1522,6 +1522,29 @@ export declare namespace dictionarySibling {
   ): { to: T; to_mode: SiblingMode; reason: { en: string; fr: string } } | null;
 }
 
+/** The deposit a pro forma asks for (BIL-01). See rules/deposit-asked.js. */
+export type DepositBasis = "PERCENT" | "AMOUNT" | "DISBURSEMENTS" | "TOTAL" | "TO_DISCUSS";
+export type DepositAsked = {
+  basis: DepositBasis | null;
+  percent: number | null;
+  /** What is asked and what it leaves for the final invoice. Null when it is to be discussed, or nobody chose. */
+  amount: number | null;
+  left: number | null;
+  disbursements: number;
+  services: number;
+};
+export declare namespace depositAsked {
+  const BASES: readonly DepositBasis[];
+  /** The two that need a figure beside them. */
+  const TYPED: readonly DepositBasis[];
+  const NO_DISBURSEMENTS: string;
+  const OVER_TOTAL: string;
+  function disbursementsOf(lines: readonly object[], decimals: number): number;
+  function askedOn(input: { basis?: DepositBasis | null; value?: number | null; total: unknown; lines: readonly object[] }, decimals: number): DepositAsked;
+  /** Why this quotation cannot be asked for that, or null. */
+  function refusal(asked: DepositAsked): string | null;
+}
+
 /** Why a supplier's bill has no purchase order (BIL-06). See rules/bill-without-order.js. */
 export declare namespace billWithoutOrder {
   type Reason = { readonly code: string; readonly en: string; readonly fr: string };
@@ -2388,6 +2411,9 @@ export declare namespace quotation {
   const ACCEPTANCE_WAYS: ReadonlyArray<QuotationAcceptanceWay>;
   const recordAcceptance: z.ZodType<QuotationAcceptanceInput, unknown>;
   const aiRecordAcceptance: z.ZodTypeAny;
+  /** What a pro forma asks for: a basis, and its figure for a percentage or an amount. */
+  const askDeposit: z.ZodType<{ basis: DepositBasis; value?: number | null }, unknown>;
+  const aiAskDeposit: z.ZodTypeAny;
   const linkAcceptStart: z.ZodType<{ full_name: string; role?: string | null }, unknown>;
   const linkAcceptComplete: z.ZodType<{ code: string; preset_code: "STAMP" | "DRAWN"; full_name: string; role?: string | null; mark_image_b64?: string | null }, unknown>;
   const linkAcceptConfirm: z.ZodType<{ full_name: string; role?: string | null }, unknown>;

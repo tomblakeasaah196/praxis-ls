@@ -83,6 +83,11 @@ describe("checks", () => {
     expect(code(() => rules.assertFunds({ balance: 1000, amount: 990, fee: 10 }))).toBeNull();
     expect(code(() => rules.assertFunds({ balance: 1000, amount: 995, fee: 10 }))).toBe("INSUFFICIENT_FUNDS");
   });
+  test("an agreed overdraft is used down to its limit, and no further", () => {
+    expect(code(() => rules.assertFunds({ balance: 1000, overdraft: 5000, amount: 6000 }))).toBeNull();
+    expect(code(() => rules.assertFunds({ balance: -4000, overdraft: 5000, amount: 1000 }))).toBeNull();
+    expect(code(() => rules.assertFunds({ balance: -4000, overdraft: 5000, amount: 1001 }))).toBe("INSUFFICIENT_FUNDS");
+  });
   test("a cash box over its float warns, never refuses", () => {
     expect(rules.floatWarning({ floatLimit: null, balance: 0, incoming: 1e9 })).toBeNull();
     expect(rules.floatWarning({ floatLimit: 500000, balance: 400000, incoming: 100000 })).toBeNull();

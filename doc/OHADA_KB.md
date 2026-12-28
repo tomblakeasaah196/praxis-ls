@@ -513,6 +513,8 @@ Dr  521  Banque .................................. gross received
 
 An advance names its operations file (owner, 24/12/2026): an invoice deducts the advances of its own file, received by the same company of the group.
 
+**The pro forma makes no entry** (BIL-01, D9). It is the accepted quotation printed as a paper to pay on: the same lines, total and number, an open account in its currency, and the deposit asked for (a percentage, an amount, all the disbursements, the full total, or to be discussed), chosen on the quotation with **Pro Forma**. Nothing is booked, and no VAT is declared, until the money arrives and the entry above is made. It says that the money pays the disbursements first, then the services, which is the order the VAT below is counted in.
+
 **The VAT in a deposit** (BIL-03, D10). VAT on a service is due when the price, a deposit or an advance is received; a disbursement repaid at its exact amount has none. So a deposit pays the disbursements of its file first, then the services with their VAT, and that VAT is booked the day the money arrives. A company does this once **VAT on Deposits** is turned on in its record (`corporate_entity.deposit_vat`, 15975). It starts **off**, and then the entry is the one above, to the franc:
 
 ```
@@ -797,6 +799,51 @@ Dr  676   Pertes de change ..........................  20,000
 ```
 
 The year-end re-translation (478/479) is not built.
+
+### 8.14 bis Loans and bank credits (MOD-53, BIL-11)
+
+**Which account.** Each lender and each borrower has an account of its own, opened under a heading the first time it is needed, so its balance is what is owed to that person and closes at zero with the loan. The headings are settings (`finance.accounts`, chosen on Treasury › Financing › Loan Accounts), never fixed in code. They start as:
+
+| What it is | Heading |
+| --- | --- |
+| A bank's loan of more than a year, and any other bank credit | 162 |
+| A bank's credit of a few months: spot, bridge, customs duty advance, invoice advance, a drawing on a credit line | 561 |
+| A client's bill the bank paid early | 565 |
+| A lease | 173 |
+| A director's or a shareholder's loan | 4621 |
+| A company of the group, borrowed or lent | 466 |
+| A savings group or another lender | 168 |
+| A loan we granted | 271 |
+
+A guarantee, a credit line and an overdraft bring no money in by themselves, so they make no entry: a drawing on a line is a loan of its own, and an overdraft is the bank account below zero.
+
+```
+The money comes in: the bank kept a fee of 360,000 from a loan of 12,000,000
+Dr  5211  Banque ................................ 11,640,000
+Dr  631   Frais bancaires .......................    360,000
+    Cr  1620001  the lender's own account ....... 12,000,000
+
+Each month, on the loan's day (the 31st is the last day of a shorter month)
+Dr  671   Intérêts des emprunts .................     40,000
+    Cr  46210001  the lender's own account ......     40,000
+
+A repayment, by an approved payment request: the interest owed first, then the principal
+Dr  46210001  the lender's own account ..........    100,000   (80,000 interest, 20,000 principal)
+    Cr  5211  Banque ............................    100,000
+
+A loan we granted: the interest it earns, then what the borrower pays back
+Dr  2710001  the borrower's own account .........     40,000
+    Cr  771   Intérêts de prêts .................     40,000
+Dr  5211  Banque ................................    100,000
+    Cr  2710001  the borrower's own account .....    100,000
+```
+
+1. **Simple interest** is the rate on the principal still owed; **compound** adds the unpaid interest to what the next month bears. 2% a month on 2,000,000 with 80,000 unpaid is 40,000; 1.5% compound on 300,000 with 4,500 unpaid is 4,568.
+2. A bank's loan follows the bank's own table, line by line; every other loan follows what is still owed on the day.
+3. A month that is closed takes no entry: its interest is dated the first day of the next open one, and the loan says so. A difference found later is put right by one correction, never by changing an entry.
+4. A lease's interest is 672 and a discounted bill's is 675. A penalty for paying late is added to what is owed; a fee paid on its own is 631.
+5. The interest and the fees of a loan are shared between the files that used it, by how much each one used, as a "Financing cost" line of the file. No client is billed for it. What no file used stays a cost of the company.
+6. An overdraft's interest is taken by the bank itself. The app says what it should come to, from each day's balance below zero (balance × rate ÷ 360), and posts nothing.
 
 ### 8.15 Bad debt — MOD-52
 
@@ -1541,7 +1588,7 @@ _Appendices A–C follow: (A) the complete 4-digit SYSCOHADA chart of accounts f
 **52 — BANQUES** ★★ — **521 Banques locales** ★★ _(one sub-account per bank account — MOD-09)_ · 522 Banques autres États CEMAC/UEMOA · 523 Banques autres États zone franc · 524 Banques hors zone franc · 526 Banques, intérêts courus
 **53 — ÉTABLISSEMENTS FINANCIERS ET ASSIMILÉS** — 531 Chèques postaux (CCP) · 532 Trésor · 533 Sociétés de gestion et d'intermédiation · **538 Autres organismes financiers** → _recommended home for Mobile Money sub-accounts, e.g. 5381 MTN MoMo, 5382 Orange Money_ ★
 **54 — INSTRUMENTS DE TRÉSORERIE** — 541 Options de taux d'intérêt · 542 Options de change · 543 Marchés à terme · 545 Avoirs d'or/métaux précieux · 548 Autres
-**56 — BANQUES, CRÉDITS DE TRÉSORERIE ET D'ESCOMPTE** — 561 Crédits de trésorerie · 564 Escompte de crédits ordinaires · 565 de crédits de campagne · 566 Banques, découverts _(overdraft — credit balance)_
+**56 — BANQUES, CRÉDITS DE TRÉSORERIE ET D'ESCOMPTE** — 561 Crédits de trésorerie ★ _(a bank's credit of a few months)_ · 564 Escompte de crédits de campagne · 565 Escompte de crédits ordinaires ★ _(a client's bill the bank paid early)_ · 566 Crédits de trésorerie, intérêts courus. An overdraft is no account of its own: it is the credit balance of the bank's own 521 account
 **57 — CAISSE** ★★ — **571 Caisse siège social** ★★ · 572 Caisse succursale A · 573 Caisse succursale B
 **58 — RÉGIES D'AVANCES, ACCRÉDITIFS ET VIREMENTS INTERNES** — 581 Régies d'avances · 582 Accréditifs · **585 Virements de fonds** ★ _(route every own-account transfer through here — §8.16)_ · 588 Autres
 **59 — DÉPRÉCIATIONS ET PROVISIONS POUR RISQUES À COURT TERME** _(contra, balance **C**)_ — 590/591 dépréciations des titres de placement · 592 des valeurs à encaisser · 599 risques provisionnés à caractère financier
@@ -1775,7 +1822,7 @@ For MOD-56/57/58/59. These are the SYSCOHADA rubrics and the account ranges that
 | Dettes fiscales et sociales                                 | 43, 44-credit              |
 | Autres dettes                                               | 46, 47-credit              |
 | **Total passif circulant**                                  | Σ above                    |
-| Banques (escompte, trésorerie, découverts)                  | 564/565, 561, 566          |
+| Banques (escompte, trésorerie, découverts)                  | 564/565, 561, 566, and 521 in credit |
 | **Total trésorerie-passif**                                 | Σ                          |
 | Écart de conversion-Passif                                  | 479                        |
 | **TOTAL PASSIF**                                            | Σ (must equal TOTAL ACTIF) |
