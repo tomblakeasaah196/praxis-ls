@@ -28,7 +28,7 @@
 -- ── DATA ────────────────────────────────────────────────────────────────────
 -- None of a company's own. LIVE gets the chain when it has a CEO role and none
 -- on the event yet; a NEW company has no role while the migrations run, so seed
--- 90999993 calls the same function after. TEST takes LIVE's chains (WF-07).
+-- 909999992 calls the same function after. TEST takes LIVE's chains (WF-07).
 --
 -- Rerunnable: every DDL is guarded, every data step checks before it writes.
 -- ============================================================================

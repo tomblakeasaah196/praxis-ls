@@ -327,6 +327,15 @@ router.post("/settings/onboarding-steps/:stepKey/move", authMiddleware, PORTAL_C
 // They are shared by sending the package (`/invoice-packages/:id/send`), once it
 // is approved: here they are read, and withdrawn. MOD-51 is final invoices.
 router.get("/invoice-bundles/:invoiceId", authMiddleware, PORTAL_CLIENT, requirePermission("MOD-51", "view"), pc.staffInvoiceBundle);
+// It used to share them at once. A tab still running an older bundle is told
+// where to go, never served: nothing reaches a client before it is approved.
+const bundleSunset = deprecate({
+  sunset: "2027-03-31",
+  replacement: "/api/tenant/invoice-packages/:id/send",
+  // @french:keep a response header for whoever maintains the app; the refusal below is what a person reads
+  reason: "The bills of an invoice are sent as one package, once approved.",
+});
+router.post("/invoice-bundles/:invoiceId", authMiddleware, PORTAL_CLIENT, requirePermission("MOD-51", "edit"), bundleSunset, v.empty, pc.staffPublishBundle);
 router.post("/invoice-bundles/:invoiceId/withdraw", authMiddleware, PORTAL_CLIENT, requirePermission("MOD-51", "edit"), v.empty, pc.staffWithdrawBundle);
 
 module.exports = { basePath: "/portal", feature: null, router };

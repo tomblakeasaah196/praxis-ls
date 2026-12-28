@@ -1040,6 +1040,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SENDER_NOT_ACTIVE` | — | — |
 | `SENDER_NOT_AUTHORIZED` | 422 | — |
 | `SEND_RATE_LIMIT` | 429 | — |
+| `SENT_AS_A_PACKAGE` | — | — |
 | `SERIES_STARTED` | — | — |
 | `SERVER_MISCONFIGURED` | 503 | — |
 | `SERVICE_PAUSED` | 424 | — |

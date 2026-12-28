@@ -25,7 +25,7 @@
 
 const { nested } = require("./helpers/nested-transaction");
 const { noBrowser } = require("./helpers/no-browser");
-const { settled, explained } = require("./helpers/settled-file");
+const { settled: settleFile, explained } = require("./helpers/settled-file");
 
 const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
 const d = hasDb ? describe : describe.skip;
@@ -81,7 +81,7 @@ d("what an operations file made (real Postgres)", () => {
       [`Example Imports ${n}`, `C-${n}`],
     );
     const { dossier_id: dossierId } = await one("INSERT INTO dossier (ref, entity_id, client_id, status) VALUES ($1,$2,$3,$4) RETURNING dossier_id", [`F-${n}`, ENTITY, clientId, status]);
-    await settled(c, dossierId);
+    await settleFile(c, dossierId);
     return { clientId, dossierId, ref: `F-${n}` };
   }
 
