@@ -520,6 +520,25 @@ const REGISTRY = {
       };
     },
   },
+  debt_repayment: {
+    a: ["a loan repayment", "un remboursement de prêt", "le remboursement de prêt"],
+    from:
+      "debt_repayment t JOIN debt_engagement l ON l.debt_engagement_id = t.debt_engagement_id LEFT JOIN debt_party p ON p.debt_party_id = l.party_id " +
+      "LEFT JOIN treasury_account ta ON ta.treasury_account_id = t.treasury_account_id LEFT JOIN app_user u ON u.user_id = t.created_by",
+    pk: "t.debt_repayment_id",
+    cols: {
+      ref: "l.doc_number", amount: "t.amount", currency: "l.currency", party: "COALESCE(p.name, l.lender_name)", on: isoDay("t.paid_on"),
+      account: "ta.label", against: "t.counterpart_account", note: short("NULLIF(t.note, '')"), by: "u.full_name",
+    },
+    card: (r, k) => ({
+      reference: r.ref, who: r.party, by: r.by, amount: k.money(r.amount, r.currency),
+      hero: amountHero(k.say(["Amount", "Montant"]), k.money(r.amount, r.currency)),
+      facts: [
+        [["Lender or borrower", "Prêteur ou emprunteur"], r.party], [["Loan", "Prêt"], r.ref], [["Date", "Date"], k.day(r.on)],
+        [["Received on", "Reçu sur"], r.account], [["Settled against account", "Soldé contre le compte"], r.against], [["Why", "Motif"], r.note], [["Recorded by", "Saisi par"], r.by],
+      ],
+    }),
+  },
   cash_count: {
     a: ["a cash count", "un comptage de caisse", "le comptage de caisse"],
     from: "cash_count t LEFT JOIN treasury_account s ON s.treasury_account_id = t.treasury_account_id LEFT JOIN app_user u ON u.user_id = t.counted_by",

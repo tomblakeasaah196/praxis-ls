@@ -3334,6 +3334,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/financing/:id/proposal": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/financing/choices": {
       "auth": true,
       "rbac": true,
@@ -10487,6 +10493,18 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/financing/:id/ask": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/financing/:id/ask-fee": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/financing/:id/cancel": {
       "auth": true,
       "rbac": true,
@@ -10499,6 +10517,24 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/financing/:id/interest": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/financing/:id/penalty": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/financing/:id/rate": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/financing/:id/receive": {
       "auth": true,
       "rbac": true,
@@ -10506,6 +10542,36 @@
       "tier": "gated"
     },
     "POST /api/tenant/financing/:id/reject": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/financing/:id/repayments": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/financing/:id/repayments/:repaymentId/approve": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/financing/:id/repayments/:repaymentId/reject": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/financing/:id/repayments/:repaymentId/withdraw": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/financing/:id/requests/:requestId/bank-took": {
       "auth": true,
       "rbac": true,
       "validated": false,

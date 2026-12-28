@@ -67,6 +67,7 @@ const REASON_LABEL: Record<string, string> = {
   AGED_ADVANCE: "Cash Advances Moved to Staff Receivables",
   TRANSFER: "Transfers Between Accounts",
   OUTSIDE_REQUESTS: "Paid Outside Payment Requests",
+  LOANS: "Loans the Statement Places Elsewhere",
 };
 
 const yearStartISO = (iso: string) => iso.slice(0, 4) + "-01-01";

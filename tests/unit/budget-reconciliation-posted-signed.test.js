@@ -34,7 +34,7 @@ function sqlCapturingClient() {
   };
 }
 
-const SIGNED = /WHEN ce\.category IN \('reconciliation_reversal', 'procurement_reversal'\) THEN -ce\.amount/g;
+const SIGNED = /WHEN ce\.category IN \('reconciliation_reversal', 'procurement_reversal', 'financing_reversal'\) THEN -ce\.amount/g;
 
 describe("posted / posted_ttc subtract what was taken back", () => {
   test("gridFor signs BOTH posted and posted_ttc", async () => {

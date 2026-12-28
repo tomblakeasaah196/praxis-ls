@@ -107,6 +107,8 @@ export type FinancingFigures = {
   /** A month's interest while nothing is repaid, for a loan without a table. */
   a_month: number;
 };
+/** Money of its own is owed on it: a loan, a discount, a lease. Not a line, an overdraft or a guarantee. */
+export declare function isMoney(loan: { facility?: string | null }): boolean;
 /** What a loan brings in and takes out. Null for a line, an overdraft or a guarantee. */
 export declare function figures(
   loan: object,
@@ -134,9 +136,16 @@ export declare const table: z.ZodType<{ lines: FinancingLine[] }, unknown>;
 export declare const files: z.ZodType<{ files: FinancingFile[] }, unknown>;
 export declare const reminders: z.ZodType<FinancingReminders, unknown>;
 export declare const rateChange: z.ZodType<{ from_on: string; rate: number; note?: string | null }, unknown>;
-export declare const repay: z.ZodType<{ line_id?: string | null; amount?: number | null; fees?: number }, unknown>;
-export declare const repaymentReceived: z.ZodType<{ amount: number; paid_on: string; treasury_account_id: string; note?: string | null }, unknown>;
-export declare const bankTook: z.ZodType<{ paid_on: string; treasury_account_id: string; amount?: number | null }, unknown>;
-export declare const charge: z.ZodType<{ kind: "PENALTY"; amount: number; charged_on: string; note?: string | null }, unknown>;
+export type FinancingRepay = { line_id?: string | null; everything?: boolean; amount?: number | null; fees?: number | null; on?: string | null };
+export type FinancingAskFee = { debt_fee_id: string; due_on: string; amount?: number | null };
+export type FinancingRepaid = { amount: number; paid_on: string; treasury_account_id?: string | null; account_amount?: number | null; counterpart_account?: string | null; note?: string | null };
+export type FinancingBankTook = { paid_on: string; treasury_account_id: string; amount?: number | null; account_amount?: number | null };
+export type FinancingPenalty = { kind?: "PENALTY"; amount: number; charged_on: string; note?: string | null };
+export declare const repay: z.ZodType<FinancingRepay, unknown>;
+export declare const aiRepay: z.ZodType<FinancingRepay & { debt_id: string }, unknown>;
+export declare const askFee: z.ZodType<FinancingAskFee, unknown>;
+export declare const repaymentReceived: z.ZodType<FinancingRepaid, unknown>;
+export declare const bankTook: z.ZodType<FinancingBankTook, unknown>;
+export declare const charge: z.ZodType<FinancingPenalty, unknown>;
 // Read by the API only.
 export declare const listQuery: z.ZodTypeAny;

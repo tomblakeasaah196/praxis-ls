@@ -192,6 +192,22 @@ d("Outflows (real Postgres)", () => {
     expect(rows.every((r) => r.family === "FINANCING")).toBe(true);
   }));
 
+  test("a director's loan repaid: its interest is told apart, and the statement, which places it elsewhere, is explained", () => isolated(async () => {
+    const loan = (await client.query(
+      "INSERT INTO debt_engagement (entity_id, lender_kind, lender_name, principal, coa_code) VALUES ($1,'BANK','A director',1000000,'4621') RETURNING debt_engagement_id",
+      [entityId],
+    )).rows[0].debt_engagement_id;
+    const cr = await svc.requestPayment(client, { sourceKind: "LOAN_REPAYMENT", sourceId: loan, principalPart: 200000, interestPart: 15000, actor });
+    await approve(cr.cash_request_id);
+    const before = await outflows.reconciliation(client, q);
+    await pay(cr.cash_request_id);
+    const after = await outflows.reconciliation(client, q);
+    const moved = (key) => after.sections.map((s, i) => round2(s[key] - before.sections[i][key]));
+    expect(moved("outflows")).toEqual([0, 0, 215000]);
+    expect(moved("statement")).toEqual([215000, 0, 0]);
+    expect(moved("unexplained")).toEqual([0, 0, 0]);
+  }));
+
   test("a cash advance paid out is not an outflow; its receipt is, on the receipt date", () => isolated(async () => {
     const { id } = await advance(100000);
     expect(await rowsOf(id)).toHaveLength(0);

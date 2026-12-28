@@ -36,6 +36,8 @@ describe("deriveFamily (§6.2)", () => {
     ["software", { source_kind: "ASSET_PURCHASE", account_code: "213" }, ["INVESTING", "OTHER"]],
     ["a loan's principal", { source_kind: "LOAN_REPAYMENT", account_code: "162" }, ["FINANCING", "PRINCIPAL"]],
     ["a loan's interest (§10.8)", { source_kind: "LOAN_REPAYMENT", account_code: "671" }, ["FINANCING", "INTEREST"]],
+    ["the interest owed on the lender's own account", { source_kind: "LOAN_REPAYMENT", account_code: "1621", description: "Interest" }, ["FINANCING", "INTEREST"]],
+    ["the fee paid with an instalment", { source_kind: "LOAN_REPAYMENT", account_code: "6318", description: "Fees" }, ["FINANCING", "INTEREST"]],
     ["a credit note refunded", { source_kind: "CLIENT_REFUND", account_code: "4111" }, ["OPERATING", "CLIENT_REFUND"]],
   ])("%s", (_name, row, want) => {
     expect(fam(row)).toEqual(want);

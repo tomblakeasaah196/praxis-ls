@@ -1,8 +1,9 @@
 /** Financing (MOD-53): loans and bank credits, borrowed and lent. */
 import type { LoanFacility, LoanPartyKind } from "@praxis/shared/rules/loan";
 import type {
-  FinancingDetails, FinancingFeeBasis, FinancingFeeEvery, FinancingFeeKind, FinancingFeeTaken, FinancingFigures, FinancingFile,
-  FinancingInput, FinancingLine, FinancingReceipt, FinancingReminder, FinancingReminders, FinancingStatus, FinancingView,
+  FinancingAskFee, FinancingBankTook, FinancingDetails, FinancingFeeBasis, FinancingFeeEvery, FinancingFeeKind, FinancingFeeTaken, FinancingFigures, FinancingFile,
+  FinancingInput, FinancingLine, FinancingReceipt, FinancingPenalty, FinancingReminder, FinancingReminders, FinancingRepaid,
+  FinancingRepay, FinancingStatus, FinancingView,
 } from "@praxis/shared/schemas/financing";
 import { tenant, tenantPaged } from "@/lib/api-client";
 
@@ -16,7 +17,7 @@ type Amount = number | string;
 /** What is left on a loan. Nothing before its money moved. */
 export type Owed = { principal: number; interest: number; total: number };
 export type LineStatus = "PAID" | "ASKED" | "LATE" | "DUE";
-export type NextPayment = { no: number; due_on: string; payment: number; status: LineStatus };
+export type NextPayment = { no: number; due_on: string; payment: number; status: LineStatus; late: boolean };
 
 export type Loan = Omit<FinancingInput, "principal" | "fees" | "lines" | "files" | "remind" | "party"> & {
   debt_engagement_id: string;
@@ -47,6 +48,12 @@ export type ScheduleLine = FinancingLine & {
   our_principal: number | null;
   our_interest: number | null;
   status: LineStatus;
+  paid: number;
+  left: number;
+  /** What is left, its fees included. */
+  to_pay: number;
+  /** Past its day and not paid, whether it was asked for or not. */
+  late: boolean;
   paid_on: string | null;
   cash_request_id: string | null;
   request_number: string | null;
@@ -61,9 +68,25 @@ export type LoanCharge = {
   booked_on: string | null; fee_kind: FinancingFeeKind | null; fee_label: string | null; entry_id: string | null; entry_no: Amount | null;
 };
 export type LoanRepayment = {
-  debt_repayment_id: string; amount: Amount; principal_part: Amount; interest_part: Amount; paid_on: string;
-  treasury_account_label: string | null; cash_request_id: string | null; request_number: string | null; line_no: number | null; status: string;
+  debt_repayment_id: string; amount: Amount; principal_part: Amount; interest_part: Amount; fee_part: Amount; paid_on: string;
+  treasury_account_label: string | null; cash_request_id: string | null; request_number: string | null; line_no: number | null;
+  /** PENDING: recorded, and waiting for somebody else's approval. */
+  status: "PENDING" | "POSTED" | "REJECTED";
+  /** What it was settled against, when no money moved. */
+  counterpart_account: string | null; note: string | null; decision_note: string | null; created_by: string | null; created_by_name: string | null;
 };
+/** A payment request raised for a loan: an instalment, an amount, or a fee. */
+export type LoanRequest = {
+  cash_request_id: string; doc_number: string | null; source_kind: "LOAN_REPAYMENT" | "LOAN_ADVANCE" | "LOAN_FEE"; status: string;
+  amount: Amount; disbursed_amount: Amount | null; currency: string; line_no: number | null; fee_kind: FinancingFeeKind | null; fee_label: string | null;
+};
+/** One payment of a fee paid on its own. */
+export type FeeDue = {
+  debt_fee_id: string; kind: FinancingFeeKind; label: string | null; due_on: string; amount: number; status: LineStatus;
+  cash_request_id: string | null; request_number: string | null;
+};
+/** What a payment would be, worked out by the server before it is asked for. */
+export type Proposal = { principal: number; interest: number; fees: number; amount: number; total: number; closes: boolean; on: string; currency: string };
 export type LoanDrawing = Pick<Loan, "debt_engagement_id" | "doc_number" | "status" | "principal" | "currency" | "started_on" | "due_on" | "owed">;
 
 export type LoanDetail = Loan & {
@@ -77,11 +100,26 @@ export type LoanDetail = Loan & {
   fees: LoanFee[];
   schedule: ScheduleLine[];
   figures: FinancingFigures | null;
-  files: (FinancingFile & { dossier_ref: string | null; client_name: string | null })[];
+  /** `cost`: the interest and fees each file has carried so far, in francs. */
+  files: (FinancingFile & { dossier_ref: string | null; client_name: string | null; cost: number })[];
+  interest_on: "TABLE" | "BALANCE";
+  /** The rate today, and each change since the loan started. */
+  rate_now: number | null;
+  rates: { debt_rate_change_id: string; from_on: string; rate: Amount; note: string | null }[];
+  /** Months of interest that could not enter the books by themselves. */
+  interest_missing: { months: number; amount: number; since: string } | null;
+  /** Whether the account that pays holds enough for what is due by the next payment. */
+  cover: { short: number; needed: number; currency: string; account: string } | null;
+  next_reminder: { on: string; kind: string; due_on: string | null } | null;
+  reminders_sent: { reminder_key: string; sent_to: number; sent_at: string }[];
   people: { user_id: string; name: string | null; active: boolean }[];
   reminders: (FinancingReminder & { debt_reminder_id: string })[];
   charges: LoanCharge[];
   repayments: LoanRepayment[];
+  requests: LoanRequest[];
+  fees_due: FeeDue[];
+  /** What paying late comes to by the rate agreed, when a payment is late. */
+  penalty: { amount: number; days: number; lines: number } | null;
   /** A credit line: what its drawings owe, and what is left to draw. */
   drawn?: number;
   available?: number;
@@ -142,6 +180,30 @@ export const receiveLoan = (id: string, body: FinancingReceipt) => tenant<LoanDe
 export const undoReceiveLoan = (id: string, note: string) => tenant<LoanDetail>(`/financing/${id}/undo-receive`, { method: "POST", body: { note } });
 export const closeLoan = (id: string, body: { closed_on: string; note?: string | null }) =>
   tenant<LoanDetail>(`/financing/${id}/close`, { method: "POST", body });
+/** Record now the interest that could not enter the books by itself. */
+export const recordInterest = (id: string) => tenant<LoanDetail>(`/financing/${id}/interest`, { method: "POST" });
+export const changeRate = (id: string, body: { from_on: string; rate: number; note?: string | null }) =>
+  tenant<LoanDetail>(`/financing/${id}/rate`, { method: "POST", body });
 export const saveTable = (id: string, lines: FinancingLine[]) => tenant<LoanDetail>(`/financing/${id}/schedule`, { method: "PUT", body: { lines } });
 export const saveFiles = (id: string, files: FinancingFile[]) => tenant<LoanDetail>(`/financing/${id}/files`, { method: "PUT", body: { files } });
 export const saveReminders = (id: string, body: FinancingReminders) => tenant<LoanDetail>(`/financing/${id}/reminders`, { method: "PUT", body });
+
+/* ── Repaying ────────────────────────────────────────────────────────────── */
+
+export function repaymentProposal(id: string, what: FinancingRepay) {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(what)) if (v !== undefined && v !== null && v !== false) p.set(k, String(v));
+  return tenant<Proposal>(`/financing/${id}/proposal?${p.toString()}`);
+}
+export const askRepayment = (id: string, body: FinancingRepay) => tenant<LoanDetail>(`/financing/${id}/ask`, { method: "POST", body });
+export const askFee = (id: string, body: FinancingAskFee) => tenant<LoanDetail>(`/financing/${id}/ask-fee`, { method: "POST", body });
+/** An approved request the bank paid by itself. */
+export const bankTook = (id: string, requestId: string, body: FinancingBankTook) =>
+  tenant<LoanDetail>(`/financing/${id}/requests/${requestId}/bank-took`, { method: "POST", body });
+/** Money a borrower paid back, or a debt that ends without money: it waits for approval. */
+export const recordRepaid = (id: string, body: FinancingRepaid) => tenant<LoanDetail>(`/financing/${id}/repayments`, { method: "POST", body });
+export const approveRepaid = (id: string, repaymentId: string) => tenant<LoanDetail>(`/financing/${id}/repayments/${repaymentId}/approve`, { method: "POST" });
+export const rejectRepaid = (id: string, repaymentId: string, note: string) =>
+  tenant<LoanDetail>(`/financing/${id}/repayments/${repaymentId}/reject`, { method: "POST", body: { note } });
+export const withdrawRepaid = (id: string, repaymentId: string) => tenant<LoanDetail>(`/financing/${id}/repayments/${repaymentId}/withdraw`, { method: "POST" });
+export const addPenalty = (id: string, body: FinancingPenalty) => tenant<LoanDetail>(`/financing/${id}/penalty`, { method: "POST", body });
