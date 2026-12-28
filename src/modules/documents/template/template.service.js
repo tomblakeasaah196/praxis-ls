@@ -6,7 +6,7 @@
  * settings store under section "document_template", key "<docType>:<entity|default>".
  */
 "use strict";
-const { lineMoney, paperLanguages, paperSubjects: { paperSubject }, rounding: { round, percentOf, sumOf } } = require("@praxis/shared");
+const { billWithoutOrder, lineMoney, paperLanguages, paperSubjects: { paperSubject }, rounding: { round, percentOf, sumOf } } = require("@praxis/shared");
 const { clientHeadingJoin, CLIENT_HEADING_COLUMNS } = require("../../master/financial_dictionary/client-heading.sql");
 const { saleVatJoin } = require("../../../shared/finance/sales-vat");
 const { LINE_RATE_SQL } = require("../../../shared/finance/line-vat");
@@ -1034,6 +1034,8 @@ async function loadRecord(client, docType, recordId, opts = {}) {
       data: {
         number: si.doc_number || null, draft: !si.doc_number, date: si.invoice_date || si.created_at, status: si.status, supplier_ref: si.supplier_ref,
         due: si.due_on, po_ref: si.po_doc_number,
+        // A bill with no order says why (15973), to whoever approves it from its paper.
+        no_po: si.no_po_reason ? { fr: billWithoutOrder.said(si.no_po_reason, si.no_po_note, "fr"), en: billWithoutOrder.said(si.no_po_reason, si.no_po_note, "en") } : null,
         party: { name: si.supplier_name || "—", lines: [si.supplier_address, si.supplier_city, si.supplier_niu && `NIU ${si.supplier_niu}`].filter(Boolean) },
         lines: lr.rows.map((l, i) => ({ label: l.label, qty: Number(l.qty), unit: Number(l.unit_price), amount: billRules.lineHt(l, decimals), vat_amount: vats[i], ...(coded ? { tax_rate: lineTaxRate(l) } : {}) })),
         totals: { service_ht: Number(si.amount_ht), vat_total: Number(si.vat_total), wht_total: Number(si.wht_total), total_ttc: ttc, net_payable: toPay },

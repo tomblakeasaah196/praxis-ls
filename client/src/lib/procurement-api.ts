@@ -262,9 +262,38 @@ export type BillApproval = {
   /** Why it last came back. */
   refused_because: string | null;
 };
+/** An approved purchase order a bill can be entered on. */
+export type OrderToBill = {
+  po_id: string;
+  ref: string | null;
+  status: string;
+  entity_id: string | null;
+  supplier_id: string | null;
+  supplier_name: string | null;
+  dossier_id: string | null;
+  file_ref: string | null;
+  currency: string;
+  /** Before VAT: what a bill is set against. */
+  total_ht: number | string | null;
+  total_vat: number | string | null;
+  total_ttc: number | string | null;
+  due_on: string | null;
+  ordered_on: string | null;
+  /** What its other bills come to before VAT. */
+  billed_ht: number | string;
+};
+/** With its lines, each on the account its charge is booked on. */
+export const orderToBill = (id: string) =>
+  tenant<OrderToBill & { lines: StoredBillLine[] }>(`/supplier-invoices/orders/${id}`);
 export type SupplierInvoice = {
   supplier_invoice_id: string;
   ref?: string | null;
+  po_id?: string | null;
+  /** The number of its purchase order. */
+  order_ref?: string | null;
+  /** Why it has no purchase order: a code of `billWithoutOrder`, and the words of the last one. */
+  no_po_reason?: string | null;
+  no_po_note?: string | null;
   supplier_id?: string | null;
   dossier_id?: string | null;
   /** The supplier's own number for it. */
@@ -309,12 +338,16 @@ export type StoredSupplierInvoice = SupplierInvoice & {
   entity_id: string;
   currency: string;
   wht_total: number | string;
+  order?: OrderToBill | null;
   lines: StoredBillLine[];
 };
 export type SupplierInvoiceInput = {
   entity_id: string;
   supplier_id?: string;
-  po_id?: string;
+  /** Its purchase order, or why it has none, with `due_on`. */
+  po_id?: string | null;
+  no_po_reason?: string | null;
+  no_po_note?: string | null;
   grn_id?: string;
   dossier_id?: string;
   supplier_ref?: string;

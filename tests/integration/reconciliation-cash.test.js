@@ -126,7 +126,7 @@ d("settling the cash of an operations file (real Postgres)", () => {
       [`Example Supplies ${tag}${Math.random()}`, ENTITY],
     );
     const draft = await svc.bills.createDraft(c, {
-      entityId: ENTITY, supplierId, dossierId: file.dossierId, actor,
+      entityId: ENTITY, supplierId, dossierId: file.dossierId, noPoReason: "CARRIER_CREDIT", dueOn: today, actor,
       lines: [{ dictionary_item_id: port, label: "Port", qty: 1, unit_price: 50000, vat_amount: 9625 }],
     });
     const { supplier_invoice: bill } = await svc.bills.post(c, { supplierInvoiceId: draft.supplier_invoice_id, entryDate: today, actor });

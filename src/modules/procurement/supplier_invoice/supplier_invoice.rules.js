@@ -7,7 +7,7 @@
  */
 "use strict";
 
-const { rounding: { round } } = require("@praxis/shared");
+const { rounding: { round }, billWithoutOrder } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
 /** A sum or a difference of amounts already rounded to their currency: this only drops the binary dust. */
 const round2 = (n) => Math.round(n * 100) / 100;
@@ -18,15 +18,21 @@ const lineHt = (l, decimals) => round(Number(l.unit_price || 0) * Number(l.qty |
 const pct = (a, b) => (b > 0 ? round2((Math.abs(a - b) / b) * 100) : (a > 0 ? 100 : 0));
 
 /**
- * matchThreeWay({ poTotal, invoiceTotalHt, grnExists, tolerancePercent,
- *                 prTotal, poLines, grnLines, invoiceLines, poCurrency,
- *                 invoiceCurrency }).
+ * matchThreeWay({ poTotalHt, poTotal, invoiceTotalHt, invoiceVat, grnExists,
+ *                 tolerancePercent, prTotal, poLines, grnLines, invoiceLines,
+ *                 poCurrency, invoiceCurrency }).
+ *
+ * The order and the bill are compared on the same basis: before VAT
+ * (`poTotalHt`). An order entered before that total was kept has only its total
+ * with VAT (`poTotal`), and is compared with the bill's total with VAT. The
+ * order used to be counted with VAT and the bill without, so no bill with VAT
+ * ever equalled its own order (BIL-07).
  *
  * The amount check is the original two-way match. The rest make it a real
  * PR↔PO↔GRN↔invoice reconciliation (analysis doc §6.6):
  *
  *   · PR vs PO — when the request's estimated total is known, it must agree
- *     with the PO within tolerance (both are HT line sums).
+ *     with the PO within tolerance (the request is estimated before VAT).
  *   · quantities — per dictionary item: Σ GRN received must not exceed PO
  *     ordered (a receipt over the order), and the invoiced qty must not exceed
  *     Σ received (billing for goods that never arrived).
@@ -34,15 +40,16 @@ const pct = (a, b) => (b > 0 ? round2((Math.abs(a - b) / b) * 100) : (a > 0 ? 10
  *     currencies must be equal (or the PO must have none, defaulting XAF).
  */
 function matchThreeWay({
-  poTotal, invoiceTotalHt, grnExists, tolerancePercent = 0,
+  poTotalHt = null, poTotal, invoiceTotalHt, invoiceVat = 0, grnExists, tolerancePercent = 0,
   prTotal = null, poLines = [], grnLines = [], invoiceLines = [],
   poCurrency = null, invoiceCurrency = null,
 }) {
   const reasons = [];
   if (!grnExists) reasons.push("no goods-received note for this PO");
 
-  const po = cents(poTotal);
-  const inv = cents(invoiceTotalHt);
+  const beforeVat = has(poTotalHt);
+  const po = cents(beforeVat ? poTotalHt : poTotal);
+  const inv = cents(invoiceTotalHt) + (beforeVat ? 0 : cents(invoiceVat));
   const variancePct = pct(inv, po);
   if (variancePct > Number(tolerancePercent)) reasons.push(`amount variance ${variancePct}% exceeds tolerance ${tolerancePercent}%`);
 
@@ -86,10 +93,65 @@ function matchThreeWay({
   return {
     matched: reasons.length === 0,
     variance_percent: variancePct,
+    /** What both amounts are: before VAT, or with it for an order that kept no other total. */
+    basis: beforeVat ? "BEFORE_VAT" : "WITH_VAT",
     po_total: round2(po / 100),
-    invoice_total_ht: round2(inv / 100),
+    invoice_total: round2(inv / 100),
+    invoice_total_ht: round2(cents(invoiceTotalHt) / 100),
     reasons,
   };
+}
+
+/**
+ * What a bill rests on (D12): its purchase order, or the reason it has none and
+ * the day it is to be paid. A cost with no order that is paid at once is a
+ * payment request, so a bill without one is always a debt with a due date.
+ * Returns the columns to store: a bill with its order keeps no reason.
+ */
+function restsOn({ po_id: poId, no_po_reason: reason, no_po_note: note, due_on: dueOn }) {
+  if (poId) return { po_id: poId, no_po_reason: null, no_po_note: null };
+  const said = String(note || "").trim() || null;
+  if (!reason) {
+    throw new AppError("ORDER_OR_REASON", "Choose the purchase order of this bill, or say why it has none.", 422, { no_po_reason: ["required"] });
+  }
+  if (!billWithoutOrder.CODES.includes(reason)) {
+    throw new AppError("BAD_REASON", "Choose one of the reasons a bill can have no purchase order.", 422, { no_po_reason: ["invalid"] });
+  }
+  if (reason === billWithoutOrder.OTHER && !said) {
+    throw new AppError("REASON_NEEDED", "Say in a few words why this bill has no purchase order.", 422, { no_po_note: ["required"] });
+  }
+  if (!dueOn) {
+    throw new AppError("DUE_DATE_NEEDED", "A bill without a purchase order needs the day it is due.", 422, { due_on: ["required"] });
+  }
+  return { po_id: null, no_po_reason: reason, no_po_note: reason === billWithoutOrder.OTHER ? said : null };
+}
+
+/**
+ * The statuses a purchase order can be billed in: approved, and whatever comes
+ * after. One paid or closed already still receives its bill.
+ */
+const BILLABLE_ORDERS = ["APPROVED_LOCKED", "PARTIAL", "RECEIVED", "PAID", "CLOSED"];
+
+/**
+ * The order named on a bill is approved, and was given by that company to that
+ * supplier, in the currency of the bill: two amounts in two currencies could be
+ * neither compared nor paid off one another.
+ */
+function assertOrderFits(order, { supplier_id: supplierId, entity_id: entityId, currency }) {
+  if (!order) throw new AppError("ORDER_NOT_FOUND", "This purchase order does not exist.", 422, { po_id: ["invalid"] });
+  const name = order.ref || "The order";
+  if (!BILLABLE_ORDERS.includes(order.status)) {
+    throw new AppError("ORDER_NOT_APPROVED", `${name} is not approved, so no bill can be entered on it yet.`, 422, { po_id: ["invalid"] });
+  }
+  if (order.supplier_id && order.supplier_id !== supplierId) {
+    throw new AppError("ORDER_OTHER_SUPPLIER", `${name} was given to another supplier. Choose the order of this supplier.`, 422, { po_id: ["invalid"] });
+  }
+  if (order.entity_id && order.entity_id !== entityId) {
+    throw new AppError("ORDER_OTHER_COMPANY", `${name} was given by another of your companies. Choose that company, or another order.`, 422, { po_id: ["invalid"] });
+  }
+  if ((order.currency || "XAF") !== (currency || "XAF")) {
+    throw new AppError("ORDER_OTHER_CURRENCY", `${name} is in ${order.currency || "XAF"}. Enter this bill in the same currency.`, 422, { currency: ["invalid"] });
+  }
 }
 
 /**
@@ -193,4 +255,4 @@ function buildPostingLines({ lines, vatTotal = 0, whtTotal = 0, dossierId = null
   return { lines: legs, totals: { amount_ht: ht, vat_total: vat, wht_total: wht, amount_ttc: round2(ht + vat) } };
 }
 
-module.exports = { matchThreeWay, lineHt, vatByLine, billVat, buildPostingLines, payState, netPayable };
+module.exports = { matchThreeWay, restsOn, assertOrderFits, BILLABLE_ORDERS, lineHt, vatByLine, billVat, buildPostingLines, payState, netPayable };

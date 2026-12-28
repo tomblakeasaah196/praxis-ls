@@ -79,6 +79,7 @@ const lateMilestones = require("./rules/late-milestones");
 const search = require("./schemas/search");
 const websiteMessages = require("./schemas/website-messages");
 const transitionActions = require("./rules/transition-actions");
+const billWithoutOrder = require("./rules/bill-without-order");
 const hrDiscipline = require("./schemas/hr-discipline");
 const employeeLeaving = require("./schemas/employee-leaving");
 const help = require("./schemas/help");
@@ -353,6 +354,9 @@ exports.websiteMessages = websiteMessages;
 // Which grant a status change asks for, by target state: mounted by the routes
 // and read by the screens, so a button and its route cannot disagree.
 exports.transitionActions = transitionActions;
+// Why a supplier's bill has no purchase order (BIL-06): the reasons the form
+// offers, and the ones the API accepts.
+exports.billWithoutOrder = billWithoutOrder;
 // HR discipline (tracker I-07): the sanction types offered, which ones wait for
 // the CEO, the default answer deadline and the case stage. Shared because the
 // Discipline tab says "needs approval" on exactly the sanctions the API holds.

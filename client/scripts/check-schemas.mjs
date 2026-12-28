@@ -211,6 +211,12 @@ const ALLOW_LOCAL_SCHEMA = {
     + "familyOrder — the costing sheet and the quotation form send exactly what "
     + "the API accepts. The quotation's own create/update/transition shapes have "
     + "never been shared and are still declared here.",
+  "src/modules/procurement/supplier_invoice/supplier_invoice.validator.js":
+    "Partly migrated (BIL-06). Why a bill has no purchase order is "
+    + "`@praxis/shared` billWithoutOrder.CODES: the form offers exactly the list "
+    + "the API accepts. The bill's own shape (its lines, VAT, dates) has never "
+    + "been shared and is still declared here. Remove this entry when it moves "
+    + "into packages/shared.",
   "src/modules/costing/costing/costing.validator.js":
     "Partly migrated (meeting 6, PR 4). The costing's family order is "
     + "`@praxis/shared` quotation.familyOrder, the definition the quotation uses "

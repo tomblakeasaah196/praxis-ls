@@ -30,13 +30,61 @@ async function update(client, id, fields) {
   if (!Object.keys(fields).length) return getSI(client, id);
   return updateOne(client, "supplier_invoice", "supplier_invoice_id", id, fields, "*", null, { touch: "updated_at" });
 }
-/** The PO facts the match needs: TTC total, currency and its originating PR. */
+/** The PO facts the match needs: its totals before VAT and with it, its currency and its originating PR. */
 async function poFacts(client, poId) {
   const { rows } = await client.query(
-    "SELECT total_ttc, currency, pr_id FROM purchase_order WHERE po_id = $1",
+    "SELECT total_ht, total_ttc, currency, pr_id FROM purchase_order WHERE po_id = $1",
     [poId],
   );
   return rows[0] || null;
+}
+
+/* ── The order a bill is entered on (BIL-06) ─────────────────────────────── */
+/**
+ * An order as the bill's form reads it, with what its other bills come to
+ * before VAT: a posted one by its total, one that waits by its lines. $1 is the
+ * bill being corrected, which is not another one.
+ */
+const ORDER_SELECT = `
+  SELECT po.po_id, po.doc_number AS ref, po.status, po.entity_id, po.supplier_id, COALESCE(po.supplier_name, s.name) AS supplier_name,
+         po.dossier_id, f.ref AS file_ref, po.currency, po.total_ht, po.total_vat, po.total_ttc, po.due_on,
+         po.created_at::date::text AS ordered_on,
+         COALESCE((
+           SELECT SUM(CASE WHEN bi.status IN ('DRAFT','MATCHED') THEN COALESCE((
+                    SELECT SUM(ROUND(bl.qty * bl.unit_price, bc.decimals))
+                      FROM supplier_invoice_line bl JOIN currency bc ON bc.code = bi.currency
+                     WHERE bl.supplier_invoice_id = bi.supplier_invoice_id), 0) ELSE bi.amount_ht END)
+             FROM supplier_invoice bi
+            WHERE bi.po_id = po.po_id AND bi.status <> 'REVERSED' AND bi.supplier_invoice_id IS DISTINCT FROM $1::uuid), 0) AS billed_ht
+    FROM purchase_order po
+    LEFT JOIN supplier_master s ON s.supplier_id = po.supplier_id
+    LEFT JOIN dossier_visible f ON f.dossier_id = po.dossier_id`;
+
+async function orderFacts(client, poId, exceptBill = null) {
+  const { rows } = await client.query(`${ORDER_SELECT} WHERE po.po_id = $2`, [exceptBill, poId]);
+  return rows[0] || null;
+}
+
+/** The orders in one of `statuses`, those with something left to bill first. `q` reads the number, the supplier and the file. */
+async function ordersToBill(client, { statuses, q = null, limit = 20 }) {
+  const { rows } = await client.query(
+    `SELECT * FROM (${ORDER_SELECT}
+       WHERE po.status = ANY($2)
+         AND ($3::text IS NULL OR strpos(search_fold(concat_ws(' ', po.doc_number, po.supplier_name, s.name, f.ref)), search_fold($3)) > 0)) o
+      ORDER BY (o.billed_ht > 0 AND o.billed_ht >= COALESCE(o.total_ht, o.total_ttc, 0)), o.ordered_on DESC, o.ref DESC
+      LIMIT $4`,
+    [null, statuses, String(q || "").trim() || null, Math.min(Math.max(Number(limit) || 20, 1), 100)],
+  );
+  return rows;
+}
+
+/** The lines of an order, as they were written. */
+async function orderItems(client, poId) {
+  const { rows } = await client.query(
+    "SELECT dictionary_item_id, label, qty, unit_price, tax_code_id FROM purchase_order_item WHERE po_id = $1 ORDER BY line_no NULLS FIRST, po_item_id",
+    [poId],
+  );
+  return rows;
 }
 async function grnCountForPO(client, poId) {
   const { rows } = await client.query("SELECT COUNT(*)::int AS n FROM goods_received_note WHERE po_id = $1", [poId]);
@@ -173,6 +221,7 @@ async function listSI(client, q = {}) {
   if (q.supplier_id) { params.push(q.supplier_id); wh.push("supplier_id = $" + params.length); }
   const { rows } = await client.query(
     `SELECT si.*, si.doc_number AS ref,
+            (SELECT po.doc_number FROM purchase_order po WHERE po.po_id = si.po_id) AS order_ref,
             CASE WHEN si.status IN ('POSTED_LOCKED','PAID') THEN ${supplierOwedSql("si")} END AS owed,
             CASE WHEN si.status IN ('POSTED_LOCKED','PAID') THEN ${billFrancsSql(supplierOwedSql("si"))} END AS owed_xaf,
             CASE WHEN si.status IN ('DRAFT','MATCHED') THEN COALESCE(si.vat_total, 0) + COALESCE((
@@ -183,4 +232,4 @@ async function listSI(client, q = {}) {
   );
   return rows;
 }
-module.exports = { insertSI, getSI, insertLine, deleteLines, listLines, update, poFacts, grnCountForPO, poLineQty, prTotal, insertPayment, listPayments, paymentsTotal, refreshSupplierCache, accountsNeedingFile, chargeBooking, approvalsOf, listSI };
+module.exports = { insertSI, getSI, insertLine, deleteLines, listLines, update, poFacts, orderFacts, ordersToBill, orderItems, grnCountForPO, poLineQty, prTotal, insertPayment, listPayments, paymentsTotal, refreshSupplierCache, accountsNeedingFile, chargeBooking, approvalsOf, listSI };

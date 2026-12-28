@@ -1,7 +1,8 @@
 /**
  * Entering a supplier's bill, or correcting one that is not in the books yet:
- * who billed, on which operations file, for what, and what is really paid them
- * once the tax kept back is taken off.
+ * on which purchase order or why there is none, who billed, on which operations
+ * file, for what, and what is really paid them once the tax kept back is taken
+ * off.
  */
 import * as React from "react";
 import { rounding } from "@shared";
@@ -28,6 +29,8 @@ import { rateOf } from "@/lib/vat";
 import type { Entity, Supplier } from "@/lib/masterdata-api";
 import * as api from "@/lib/procurement-api";
 import { BillFigures } from "./bill-figures";
+import { AgainstOrder, BillOrder } from "./bill-order";
+import { reasonSaid } from "./bill-order-reason";
 
 type BillLine = {
   /** The charge bought. Empty when the bill names something the dictionary does not have. */
@@ -96,7 +99,7 @@ const priceOf = ({ was, amount }: BillLine, decimals: number) =>
     ? { qty: Number(was.qty), unit_price: Number(was.unit_price) }
     : { unit_price: Number(amount) };
 
-/** A bill is entered in the currency of the books. */
+/** A bill is entered in the currency of the books, or of its order. */
 const CCY = "XAF";
 
 /** Costs first: a deposit, an asset or money advanced for a client is one click away. */
@@ -218,16 +221,21 @@ export function SupplierInvoiceForm({ stored, sentBack, onClose, onSaved }: {
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const ccy = stored?.currency ?? CCY;
+  const [ccy, setCcy] = React.useState(stored?.currency ?? CCY);
+  const [order, setOrder] = React.useState<api.OrderToBill | null>(stored?.order ?? null);
+  const [without, setWithout] = React.useState(!!stored?.no_po_reason);
+  const [noOrder, setNoOrder] = React.useState({ reason: stored?.no_po_reason ?? "", note: stored?.no_po_note ?? "" });
   const { rows: entities } = useList<Entity>("/entities");
   const { rows: suppliers } = useList<Supplier>("/suppliers?limit=200");
   // One entered while its supplier was approved still says who billed it.
   const usableSuppliers = (suppliers || []).filter(
     (s) =>
       s.supplier_id === stored?.supplier_id ||
+      s.supplier_id === order?.supplier_id ||
       (s.registration_status === "ACTIVE" && s.verification_status === "VERIFIED" && s.avl_status === "APPROVED"),
   );
-  const decimals = useDecimalsOf()(ccy);
+  const decimalsOf = useDecimalsOf();
+  const decimals = decimalsOf(ccy);
   const [f, setF] = React.useState(() => ({
     entity_id: stored?.entity_id ?? "",
     supplier_id: stored?.supplier_id ?? "",
@@ -245,9 +253,44 @@ export function SupplierInvoiceForm({ stored, sentBack, onClose, onSaved }: {
   const [lines, setLines] = React.useState<BillLine[]>(() =>
     stored?.lines.length ? stored.lines.map((l) => readBack(l, decimals)) : [blankLine()],
   );
-  const setLine = (i: number, p: Partial<BillLine>) =>
+  // Lines the order brought and nobody touched are replaced with the next one's; typed ones never are.
+  const [asOrdered, setAsOrdered] = React.useState(false);
+  const setLine = (i: number, p: Partial<BillLine>) => {
+    setAsOrdered(false);
     setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...p } : l)));
+  };
   const { codes, degraded } = useSalesTaxCodes();
+
+  /** The order fills what it says: who it was given to, by which company, on which file, and its lines. */
+  async function pickOrder(id: string) {
+    setError(null);
+    try {
+      const { lines: ordered, ...picked } = await api.orderToBill(id);
+      setOrder(picked);
+      setF((s) => ({
+        ...s,
+        entity_id: picked.entity_id ?? s.entity_id,
+        supplier_id: picked.supplier_id ?? s.supplier_id,
+        dossier_id: picked.dossier_id ?? s.dossier_id,
+        due_on: s.due_on || picked.due_on || "",
+      }));
+      // Its invoice is in the currency it was ordered in.
+      setCcy(picked.currency);
+      if (asOrdered || !lines.some(started)) {
+        setLines(ordered.length ? ordered.map((l) => readBack(l, decimalsOf(picked.currency))) : [blankLine()]);
+        setAsOrdered(true);
+      }
+    } catch (e) {
+      setError(errMsg(e));
+    }
+  }
+  function leaveOrder() {
+    setOrder(null);
+    setCcy(CCY);
+    if (!asOrdered) return;
+    setLines([blankLine()]);
+    setAsOrdered(false);
+  }
 
   /** The charge fills the rest of its line: the account it is booked on and its VAT. */
   async function pickCharge(i: number, charge: string, label: string) {
@@ -269,8 +312,10 @@ export function SupplierInvoiceForm({ stored, sentBack, onClose, onSaved }: {
   const vat = sum(billed.map((l) => supplierVatToSave(l) ?? 0));
   const withheld = rounding.round(f.withheld, decimals);
   const toPay = beforeVat + vat - withheld;
+  // A bill with no order is a debt to pay later: it says why, and when.
+  const restsOnSomething = without ? reasonSaid(noOrder) && !!f.due_on : !!order;
   const ready =
-    !!entityId && !!f.supplier_id && !!f.invoice_date && billed.length > 0 && billed.every(complete) && toPay > 0 && (!needsFile || !!f.dossier_id);
+    restsOnSomething && !!entityId && !!f.supplier_id && !!f.invoice_date && billed.length > 0 && billed.every(complete) && toPay > 0 && (!needsFile || !!f.dossier_id);
 
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -283,6 +328,10 @@ export function SupplierInvoiceForm({ stored, sentBack, onClose, onSaved }: {
     const said = {
       entity_id: entityId,
       supplier_id: f.supplier_id,
+      po_id: without ? null : order?.po_id ?? null,
+      no_po_reason: without ? noOrder.reason : null,
+      no_po_note: without ? noOrder.note.trim() || null : null,
+      currency: ccy,
       invoice_date: f.invoice_date,
       wht_total: withheld,
       lines: billed.map((l) => ({
@@ -334,9 +383,21 @@ export function SupplierInvoiceForm({ stored, sentBack, onClose, onSaved }: {
             {sentBack}
           </Callout>
         )}
+        <BillOrder
+          order={order}
+          without={without}
+          noOrder={noOrder}
+          onOrder={pickOrder}
+          onClear={leaveOrder}
+          onWithout={(next) => {
+            setWithout(next);
+            if (next) leaveOrder();
+          }}
+          onNoOrder={setNoOrder}
+        />
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={tr("Entity")} required>
-            <Select value={entityId} onChange={(e) => set("entity_id", e.target.value)}>
+            <Select value={entityId} disabled={!!order?.entity_id} onChange={(e) => set("entity_id", e.target.value)}>
               <option value="">{tr("Select entity…")}</option>
               {(entities || []).map((en) => (
                 <option key={en.entity_id} value={en.entity_id}>
@@ -350,7 +411,7 @@ export function SupplierInvoiceForm({ stored, sentBack, onClose, onSaved }: {
             about={tr("Only suppliers who are active, verified and approved are listed.")}
             required
           >
-            <Select value={f.supplier_id} onChange={(e) => set("supplier_id", e.target.value)}>
+            <Select value={f.supplier_id} disabled={!!order?.supplier_id} onChange={(e) => set("supplier_id", e.target.value)}>
               <option value="">{tr("Select supplier…")}</option>
               {usableSuppliers.map((s) => (
                 <option key={s.supplier_id} value={s.supplier_id}>
@@ -380,7 +441,7 @@ export function SupplierInvoiceForm({ stored, sentBack, onClose, onSaved }: {
           >
             <DateField value={f.invoice_date} onChange={(iso) => set("invoice_date", iso)} />
           </Field>
-          <Field label={tr("Due On")}>
+          <Field label={tr("Due On")} required={without}>
             <DateField value={f.due_on} onChange={(iso) => set("due_on", iso)} />
           </Field>
         </div>
@@ -388,7 +449,15 @@ export function SupplierInvoiceForm({ stored, sentBack, onClose, onSaved }: {
         <div>
           <div className="mb-2 flex items-center justify-between">
             <span className="text-sm font-medium text-foreground">{tr("Lines")}</span>
-            <Button type="button" size="sm" variant="outline" onClick={() => setLines((l) => [...l, blankLine()])}>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setAsOrdered(false);
+                setLines((l) => [...l, blankLine()]);
+              }}
+            >
               {tr("Add Line")}
             </Button>
           </div>
@@ -425,7 +494,10 @@ export function SupplierInvoiceForm({ stored, sentBack, onClose, onSaved }: {
                   className="mt-7"
                   aria-label={tr("Remove Line")}
                   disabled={lines.length === 1}
-                  onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}
+                  onClick={() => {
+                    setAsOrdered(false);
+                    setLines((ls) => ls.filter((_, j) => j !== i));
+                  }}
                 >
                   ✕
                 </Button>
@@ -460,6 +532,7 @@ export function SupplierInvoiceForm({ stored, sentBack, onClose, onSaved }: {
         {beforeVat > 0 && (
           <BillFigures beforeVat={beforeVat} vat={vat} withheld={withheld} currency={ccy} />
         )}
+        {order && !without && beforeVat > 0 && <AgainstOrder order={order} beforeVat={beforeVat} currency={ccy} />}
         {error && <ErrorState message={error} />}
         <FormButtons busy={busy} disabled={!ready || busy} onCancel={onClose} saveLabel={stored ? tr("Save Changes") : tr("Create Draft")} />
       </form>

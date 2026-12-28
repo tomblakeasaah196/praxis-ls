@@ -290,7 +290,7 @@ d("amounts in whole francs (real Postgres)", () => {
   test("a supplier's bill is whole with its VAT and the tax withheld, and its payment closes the supplier's account", () => isolated(async () => {
     const supplierId = await newSupplier();
     const draft = await svc.bills.createDraft(c, {
-      entityId: ENTITY, supplierId, whtTotal: 5.5, actor,
+      entityId: ENTITY, supplierId, whtTotal: 5.5, noPoReason: "UTILITIES", dueOn: today, actor,
       lines: [{ dictionary_item_id: paper, label: "Stationery", qty: 3, unit_price: 333.33, vat_amount: 192.5 }, { dictionary_item_id: paper, label: "Printing", qty: 1, unit_price: 1000.5, vat_amount: 192.6 }],
     });
     const { supplier_invoice: bill } = await svc.bills.post(c, { supplierInvoiceId: draft.supplier_invoice_id, entryDate: today, actor });

@@ -72,6 +72,7 @@ const registry = {
   draft_supplier_invoice: async ({ client, user, payload }) => {
     const r = await supplierInvoice.createDraft(client, {
       entityId: payload.entity_id, supplierId: payload.supplier_id || null, poId: payload.po_id || null,
+      noPoReason: payload.no_po_reason || null, noPoNote: payload.no_po_note || null, invoiceDate: payload.invoice_date || null,
       grnId: payload.grn_id || null, dossierId: payload.dossier_id || null, supplierRef: payload.supplier_ref || null,
       currency: payload.currency || "XAF", vatTotal: payload.vat_total || 0, whtTotal: payload.wht_total || 0,
       dueOn: payload.due_on || null, lines: payload.lines || [], actor: user,

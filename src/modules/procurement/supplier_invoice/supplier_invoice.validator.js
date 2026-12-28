@@ -1,5 +1,6 @@
 "use strict";
 const { z } = require("zod");
+const { billWithoutOrder } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
 // `vat_amount` is the VAT printed on that line; `vat_total` their sum, or the one
 // VAT of a bill that does not say it by line. A line that names its charge may
@@ -7,15 +8,18 @@ const { AppError } = require("../../../utils/errors");
 const line = z.object({ dictionary_item_id: z.string().guid().optional().nullable(), label: z.string().optional(), qty: z.number().positive().optional(), unit_price: z.number().nonnegative(), vat_amount: z.number().nonnegative().nullish(), tax_code_id: z.string().guid().optional().nullable(), container_type_ref_id: z.string().guid().nullish(), expense_account: z.string().min(1).nullish() })
   .refine((l) => l.expense_account || l.dictionary_item_id, { path: ["expense_account"], message: "Choose the charge, or the account it is recorded on." });
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+/** Its purchase order, or why it has none: one of the two is asked by the service, with the day it is due (BIL-06). */
+const basis = { po_id: z.string().guid().nullish(), no_po_reason: z.enum(billWithoutOrder.CODES).nullish(), no_po_note: z.string().trim().max(200).nullish() };
 /** What a draft may change. Left out, it stays; null clears it. */
 const changes = {
+  ...basis, currency: z.string().length(3).optional(),
   entity_id: z.string().guid().optional(), supplier_id: z.string().guid().optional(), dossier_id: z.string().guid().nullish(), supplier_ref: z.string().nullish(),
   vat_total: z.number().nonnegative().optional(), wht_total: z.number().nonnegative().optional(),
   invoice_date: day.optional(), due_on: day.nullish(), lines: z.array(line).min(1).optional(),
 };
 const schemas = {
   create: z.object({
-    entity_id: z.string().guid(), supplier_id: z.string().guid().optional().nullable(), po_id: z.string().guid().optional().nullable(), grn_id: z.string().guid().optional().nullable(),
+    entity_id: z.string().guid(), supplier_id: z.string().guid().optional().nullable(), ...basis, grn_id: z.string().guid().optional().nullable(),
     dossier_id: z.string().guid().optional().nullable(), supplier_ref: z.string().optional(), currency: z.string().length(3).optional(),
     vat_total: z.number().nonnegative().optional(), wht_total: z.number().nonnegative().optional(),
     // The date on the supplier's invoice: the day its approval posts it on (15805).

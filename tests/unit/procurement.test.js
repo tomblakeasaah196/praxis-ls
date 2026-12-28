@@ -88,6 +88,28 @@ describe("supplier invoice three-way match", () => {
     expect(r.variance_percent).toBe(10);
     expect(r.matched).toBe(false);
   });
+  test("an order known before VAT is compared before VAT, whatever VAT each of them carries (BIL-07)", () => {
+    const order = { poTotalHt: 1000000, poTotal: 1192500, grnExists: true };
+    // The bill of that order, and the same bill from a supplier who charges none.
+    for (const invoiceVat of [192500, 0]) {
+      expect(si.matchThreeWay({ ...order, invoiceTotalHt: 1000000, invoiceVat })).toMatchObject({
+        matched: true, variance_percent: 0, reasons: [], basis: "BEFORE_VAT", po_total: 1000000, invoice_total: 1000000,
+      });
+    }
+    // Billed 192,500 too much and without VAT, it came to the same as the order with its VAT.
+    const over = si.matchThreeWay({ ...order, invoiceTotalHt: 1192500, invoiceVat: 0 });
+    expect(over).toMatchObject({ matched: false, variance_percent: 19.25 });
+  });
+  test("an order that only kept its total with VAT is compared with the bill's total with VAT", () => {
+    const order = { poTotalHt: null, poTotal: 1192500, grnExists: true };
+    expect(si.matchThreeWay({ ...order, invoiceTotalHt: 1000000, invoiceVat: 192500 })).toMatchObject({ matched: true, basis: "WITH_VAT", po_total: 1192500, invoice_total: 1192500 });
+    expect(si.matchThreeWay({ ...order, invoiceTotalHt: 1000000, invoiceVat: 0 }).matched).toBe(false);
+  });
+  test("the request behind the order was estimated before VAT, so it is compared with the order before VAT", () => {
+    const order = { poTotalHt: 1000000, poTotal: 1192500, grnExists: true, invoiceTotalHt: 1000000, invoiceVat: 192500 };
+    expect(si.matchThreeWay({ ...order, prTotal: 1000000 }).matched).toBe(true);
+    expect(si.matchThreeWay({ ...order, prTotal: 1192500 }).reasons.join()).toMatch(/purchase-request total/);
+  });
   test("old-style calls still work — no PR/qty/currency inputs", () => {
     const r = si.matchThreeWay({ poTotal: 1000, invoiceTotalHt: 1000, grnExists: true });
     expect(r.matched).toBe(true);

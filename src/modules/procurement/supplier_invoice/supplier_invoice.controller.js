@@ -11,10 +11,12 @@ module.exports = {
     res.json({ data: row });
   }),
   chargeBooking: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.chargeBooking(c, req.params.id)) })),
+  ordersToBill: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.ordersToBill(c, req.query)) })),
+  orderToBill: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.orderToBill(c, req.params.id)) })),
   create: asyncHandler(async (req, res) => {
     const b = req.body;
     const data = await req.tenantDb((c) => service.createDraft(c, {
-      entityId: b.entity_id, supplierId: b.supplier_id, poId: b.po_id, grnId: b.grn_id, dossierId: b.dossier_id,
+      entityId: b.entity_id, supplierId: b.supplier_id, poId: b.po_id, noPoReason: b.no_po_reason, noPoNote: b.no_po_note, grnId: b.grn_id, dossierId: b.dossier_id,
       supplierRef: b.supplier_ref, currency: b.currency, vatTotal: b.vat_total, whtTotal: b.wht_total, invoiceDate: b.invoice_date, dueOn: b.due_on, lines: b.lines || [], actor: actor(req),
     }));
     res.status(201).json({ data });

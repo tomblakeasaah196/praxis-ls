@@ -558,6 +558,7 @@
     "onboarding checklist": "liste d'intégration",
     "onboarding checklists": "listes d'intégration",
     "onboarding templates": "modèles d'intégration",
+    "orders to bill": "commandes à facturer",
     "outbound": "sorties d'entrepôt",
     "outbound lines": "lignes des sorties d'entrepôt",
     "outflows": "sorties de fonds",
@@ -1039,6 +1040,8 @@
     "near_days": "Écart idéal (jours)",
     "niu": "NIU",
     "no_niu": "Sans NIU",
+    "no_po_note": "Raison en toutes lettres",
+    "no_po_reason": "Raison sans bon de commande",
     "normal_balance": "Sens du solde",
     "not_offered": "Ce que la société ne fait pas",
     "notice_days": "Préavis (jours)",
@@ -1552,6 +1555,10 @@
       "Pack": "Emballage",
       "Adjust": "Ajustement",
       "Count": "Comptage"
+    },
+    "no_po_reason": {
+      "Carrier Credit": "Transporteur à crédit",
+      "Rent": "Loyer"
     },
     "normal_balance": {
       "D": "Débiteur",

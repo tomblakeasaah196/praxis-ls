@@ -127,7 +127,7 @@ d("money in another currency (real Postgres)", () => {
   async function billed({ currency, amount, on, withheld = 0 }) {
     const supplierId = await newSupplier();
     const { supplier_invoice_id: id } = await svc.bills.createDraft(c, {
-      entityId: ENTITY, supplierId, currency, invoiceDate: on, whtTotal: withheld, actor,
+      entityId: ENTITY, supplierId, currency, invoiceDate: on, dueOn: on, noPoReason: "RENT", whtTotal: withheld, actor,
       lines: [{ label: "Office rent", unit_price: amount, expense_account: "6221" }],
     });
     await svc.bills.post(c, { supplierInvoiceId: id, entryDate: on, actor });

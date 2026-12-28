@@ -158,6 +158,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BAD_PROOF_METHOD` | 500 | — |
 | `BAD_PWA_VALUE` | 422 | — |
 | `BAD_RATE` | 422 | — |
+| `BAD_REASON` | 422 | — |
 | `BAD_REFERENCE` | 422 | — |
 | `BAD_REPLACEMENT` | 422 | — |
 | `BAD_REQUEST` | 400 | — |
@@ -325,6 +326,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `DOSSIER_REQUIRED` | 422 | — |
 | `DRAFT_UNAVAILABLE` | — | — |
 | `DRIVER_LICENCE_REQUIRED` | 422 | — |
+| `DUE_DATE_NEEDED` | 422 | — |
 | `DUPLICATE` | 409 | — |
 | `DUPLICATE_CODE` | 409 | — |
 | `DUPLICATE_DOSSIER` | 422 | — |
@@ -759,6 +761,12 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `OPS_MARKER_EXHAUSTED` | 500 | — |
 | `OPS_MARKER_TARGET_GONE` | 422 | — |
 | `ORDER_LOCKED` | 422 | — |
+| `ORDER_NOT_APPROVED` | — | — |
+| `ORDER_NOT_FOUND` | 422 | — |
+| `ORDER_OR_REASON` | — | — |
+| `ORDER_OTHER_COMPANY` | — | — |
+| `ORDER_OTHER_CURRENCY` | 422 | — |
+| `ORDER_OTHER_SUPPLIER` | 422 | — |
 | `ORIGIN_MISMATCH` | 400 | — |
 | `OTHER_COMPANY` | 409 | — |
 | `OTHER_PART` | 422 | — |
@@ -928,6 +936,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `RATE_REQUIRED` | — | — |
 | `RATE_STARTED` | — | — |
 | `RATINGS_MISSING` | 422 | — |
+| `REASON_NEEDED` | 422 | — |
 | `REASON_NEEDS_APPROVER` | — | — |
 | `REASON_REQUIRED` | 422 | — |
 | `REAUTH_REQUIRED` | 403 | — |
