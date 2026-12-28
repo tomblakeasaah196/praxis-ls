@@ -1125,16 +1125,20 @@
       "route": "/treasury/financing",
       "area": "treasury",
       "module_key": "MOD-53",
-      "purpose": "Loans from banks, directors and third parties (Transact restructure §7.4): engagements, drawdowns, and repayments asked for as payment requests. Four KPIs above the list: what the company owes, what is owed to it (the ledger's 27), repayments waiting for approval and the next instalment; each loan's monthly repayment schedule, computed from its terms and what is repaid.",
-      "actions": [
-        "list_debt",
-        "get_debt",
-        "financing_summary",
-        "create_debt",
-        "drawdown_debt"
-      ],
+      "purpose": "Every loan and bank credit (BIL-11): what the company owes, what it is owed, what waits for approval and the next payment due. Bank loans, customs and invoice advances, credit lines, overdrafts, guarantees, leases, discounted bills, loans from directors, partners, group companies and tontines, and loans granted. A new one shows its total to repay, its true yearly cost and what reaches the account before it is sent for approval.",
+      "actions": ["list_debt", "financing_summary", "list_debt_choices", "create_debt"],
       "title_fr": "Emprunts et prêts",
-      "synonyms": ["financement"]
+      "synonyms": ["financement", "loan", "credit line", "overdraft", "guarantee", "leasing", "crédit", "prêt", "découvert", "caution", "crédit-bail", "avance sur facture", "escompte", "échéance"]
+    },
+    {
+      "id": "fin_financing_loan",
+      "title": "Loan",
+      "route": "/treasury/financing/:loanId",
+      "area": "treasury",
+      "module_key": "MOD-53",
+      "purpose": "One loan or bank credit: what is still owed, its terms and its cost, the repayment table, the money that moved, the files that used it, who is reminded and when, and its history. Its approver approves or rejects it here, and the money received is recorded here.",
+      "actions": ["get_debt"],
+      "title_fr": "Emprunt ou prêt"
     },
     {
       "id": "treasury_transfers",
@@ -1428,6 +1432,7 @@
         "request_payment_payroll",
         "request_payment_salary_advance",
         "request_payment_loan_repayment",
+        "request_payment_loan_advance",
         "request_payment_tax",
         "request_payment_client_refund",
         "request_payment_asset_purchase",
@@ -4751,6 +4756,105 @@
       "title": "My HR: Sanctions",
       "title_fr": "Mon dossier RH : sanctions",
       "record_types": []
+    },
+    {
+      "id": "financing_open",
+      "source": "client/src/features/finance/financing/loans.tsx",
+      "value": "open",
+      "title": "Loans: Open",
+      "title_fr": "Emprunts et prêts : non clôturés",
+      "record_types": ["debt_engagement"],
+      "module_key": "MOD-53"
+    },
+    {
+      "id": "financing_to_approve",
+      "source": "client/src/features/finance/financing/loans.tsx",
+      "value": "to-approve",
+      "title": "Loans: To Approve",
+      "title_fr": "Emprunts et prêts : à approuver",
+      "record_types": ["debt_engagement"],
+      "module_key": "MOD-53"
+    },
+    {
+      "id": "financing_running",
+      "source": "client/src/features/finance/financing/loans.tsx",
+      "value": "running",
+      "title": "Loans: Running",
+      "title_fr": "Emprunts et prêts : en cours",
+      "record_types": ["debt_engagement"],
+      "module_key": "MOD-53"
+    },
+    {
+      "id": "financing_closed",
+      "source": "client/src/features/finance/financing/loans.tsx",
+      "value": "closed",
+      "title": "Loans: Closed",
+      "title_fr": "Emprunts et prêts : clôturés",
+      "record_types": ["debt_engagement"],
+      "module_key": "MOD-53"
+    },
+    {
+      "id": "financing_all",
+      "source": "client/src/features/finance/financing/loans.tsx",
+      "value": "all",
+      "title": "Loans: All",
+      "title_fr": "Emprunts et prêts : tous",
+      "record_types": ["debt_engagement"],
+      "module_key": "MOD-53"
+    },
+    {
+      "id": "loan_terms",
+      "source": "client/src/features/finance/financing/loan-360.tsx",
+      "value": "terms",
+      "title": "Loan: Terms",
+      "title_fr": "Emprunt : conditions",
+      "record_types": ["debt_engagement"],
+      "module_key": "MOD-53"
+    },
+    {
+      "id": "loan_payments",
+      "source": "client/src/features/finance/financing/loan-360.tsx",
+      "value": "payments",
+      "title": "Loan: Repayment Table",
+      "title_fr": "Emprunt : tableau d'amortissement",
+      "record_types": ["debt_engagement"],
+      "module_key": "MOD-53"
+    },
+    {
+      "id": "loan_money",
+      "source": "client/src/features/finance/financing/loan-360.tsx",
+      "value": "money",
+      "title": "Loan: Money Moved",
+      "title_fr": "Emprunt : mouvements",
+      "record_types": ["debt_engagement"],
+      "module_key": "MOD-53"
+    },
+    {
+      "id": "loan_files",
+      "source": "client/src/features/finance/financing/loan-360.tsx",
+      "value": "files",
+      "title": "Loan: Files",
+      "title_fr": "Emprunt : dossiers",
+      "record_types": ["debt_engagement"],
+      "module_key": "MOD-53"
+    },
+    {
+      "id": "loan_reminders",
+      "source": "client/src/features/finance/financing/loan-360.tsx",
+      "value": "reminders",
+      "title": "Loan: Reminders",
+      "title_fr": "Emprunt : rappels",
+      "record_types": ["debt_engagement"],
+      "module_key": "MOD-53"
+    },
+    {
+      "id": "loan_history",
+      "source": "client/src/features/finance/financing/loan-360.tsx",
+      "value": "history",
+      "title": "Loan: History",
+      "title_fr": "Emprunt : historique",
+      "record_types": ["debt_engagement"],
+      "module_key": "MOD-53"
     }
   ]
 }

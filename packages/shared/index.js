@@ -194,6 +194,9 @@ exports.lineMoney = lineMoney;
 // repayment table. Shared because the total to repay a person reads before
 // saving is the one the books will hold.
 exports.loan = require("./rules/loan");
+// A loan as it is recorded, received and followed: the Financing form and the API
+// parse with the same shapes.
+exports.financing = require("./schemas/financing");
 // "Where it operates" (meeting 6, 3.5): what a complete coverage row is, and
 // which stored rows name a place in another country (Libreville under GB).
 // Shared because the Story tab blocks the save with the same answer the API

@@ -105,6 +105,8 @@ const DETAIL = {
   // count on Reconciliation with its sheet open.
   treasury_transfer: { path: "/treasury/transfers", query: "focus" },
   cash_count: { path: "/treasury/reconciliation", query: "count" },
+  // A loan or a bank credit (BIL-11) has a page of its own.
+  debt_engagement: { prefix: "/treasury/financing/" },
   // Same shape: the Support & Feedback list (features/support/support-page.tsx)
   // reads `?ticket=` as its initial selection. The ticket row has no path of
   // its own — the thread is a modal on the list, like the mail inbox.

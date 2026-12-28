@@ -22,6 +22,7 @@
  */
 
 const { nested } = require("./helpers/nested-transaction");
+const bankLoan = require("./helpers/bank-loan");
 const approvalChain = require("./helpers/approval-chain");
 
 const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
@@ -42,7 +43,6 @@ d("the day chosen for an invoice (real Postgres)", () => {
   let invoices;
   let bills;
   let advances;
-  let loans;
   let handlers;
   let templates;
   let labels;
@@ -137,7 +137,6 @@ d("the day chosen for an invoice (real Postgres)", () => {
     invoices = require("../../src/modules/finance/final_invoice/final_invoice.service");
     bills = require("../../src/modules/procurement/supplier_invoice/supplier_invoice.service");
     advances = require("../../src/modules/finance/proforma/proforma.service");
-    loans = require("../../src/modules/finance/debt/debt.service");
     templates = require("../../src/modules/documents/template/template.service");
     labels = require("../../src/shared/notifications/record-label");
     require("../../src/orchestration/handlers");
@@ -284,14 +283,16 @@ d("the day chosen for an invoice (real Postgres)", () => {
     const { entry } = await advance(bank.coa_code);
     expect(await legs(entry.entry_id)).toContainEqual([bank.coa_code, 60000, 0]);
 
-    const loan = await loans.createEngagement(c, { entityId: ENTITY, lenderKind: "BANK", principal: 900000, actor: maker });
-    const draw = (treasuryCoa) => loans.drawdown(c, { id: loan.debt_engagement_id, entryDate: CHOSEN, treasuryCoa, actor: maker });
-    await expect(draw("7061")).rejects.toMatchObject(refused);
-    expect(await legs((await draw(bank.coa_code)).entry.entry_id)).toContainEqual([bank.coa_code, 900000, 0]);
+    // A loan names one of the company's accounts, never a ledger account.
+    const borrow = (into) => bankLoan(c, { entityId: ENTITY, principal: 900000, into, on: CHOSEN });
+    const unknown = { status: 422, details: { treasury_account_id: [expect.any(String)] } };
+    await expect(borrow({ treasury_account_id: "00000000-0000-4000-8000-000000007061" })).rejects.toMatchObject(unknown);
+    expect(await legs((await borrow(bank)).drawdown_entry_id)).toContainEqual([bank.coa_code, 900000, 0]);
 
     // An account the company no longer uses receives nothing.
     await c.query("UPDATE treasury_account SET is_active = false WHERE treasury_account_id = $1", [bank.treasury_account_id]);
     await expect(advance(bank.coa_code)).rejects.toMatchObject(refused);
+    await expect(borrow(bank)).rejects.toMatchObject(unknown);
   }));
 
   test("an invoice still to be approved prints as a draft and is sent to nobody (INV-03)", () => isolated(async () => {

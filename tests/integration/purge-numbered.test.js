@@ -156,6 +156,20 @@ d("purge of any numbered paper (real Postgres)", () => {
       }),
       done: { status: "APPROVED" },
     },
+    debt_engagement: {
+      number: (c) => next(c, "MOD-53"),
+      make: async (c, number) => insert(c, "debt_engagement", {
+        doc_number: number, entity_id: entityId, lender_name: "Testing Bank", principal: 1000000, currency: "XAF",
+        party_id: (await insert(c, "debt_party", { kind: "BANK", name: `Testing Bank ${uniq()}` })).debt_party_id,
+      }),
+      done: { status: "APPROVED" },
+      rows: async (c, row) => {
+        const id = { debt_engagement_id: row.debt_engagement_id };
+        await insert(c, "debt_schedule_line", { ...id, line_no: 1, due_on: today, principal: 1000000 });
+        await insert(c, "debt_reminder", { ...id, timing: "BEFORE", days_before: 7 });
+        await insert(c, "debt_reminder_person", { ...id, user_id: (await paper.staff(c)).user_id });
+      },
+    },
     reconciliation: {
       number: (c) => next(c, "MOD-09"),
       make: async (c, number) => insert(c, "reconciliation", {

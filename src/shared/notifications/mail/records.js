@@ -39,6 +39,7 @@
 
 const { parseRef, guarded, UUID } = require("../record-label");
 const { text, has } = require("./format");
+const { loan: loanRules } = require("@praxis/shared");
 
 /* ── column expressions ───────────────────────────────────────────────────── */
 
@@ -477,6 +478,37 @@ const REGISTRY = {
       hero: amountHero(k.say(["Amount", "Montant"]), k.money(r.amount, r.currency)),
       facts: [[["From", "De"], r.source], [["To", "Vers"], r.target], [["For", "Pour"], r.purpose], [["Planned for", "Prévu le"], k.day(r.on)], [["Asked by", "Demandé par"], r.by]],
     }),
+  },
+  debt_engagement: {
+    a: ["a loan or bank credit", "un prêt ou crédit bancaire", "le prêt ou crédit bancaire"],
+    from:
+      "debt_engagement t LEFT JOIN debt_party p ON p.debt_party_id = t.party_id " +
+      "LEFT JOIN corporate_entity ce ON ce.entity_id = t.entity_id LEFT JOIN app_user u ON u.user_id = t.created_by",
+    pk: "t.debt_engagement_id",
+    cols: {
+      ref: "t.doc_number", amount: "t.principal", currency: "t.currency", facility: "t.facility", direction: "t.direction",
+      party: "COALESCE(p.name, t.lender_name)", company: "ce.legal_name", purpose: short("NULLIF(t.purpose, '')"),
+      rate: "t.interest_rate", per: "t.rate_period", method: "t.interest_method", from_on: isoDay("t.started_on"), until: isoDay("t.due_on"), by: "u.full_name",
+    },
+    card: (r, k) => {
+      const kind = loanRules.facility(r.facility);
+      const lent = r.direction === "LENT";
+      const yearly = r.per !== "MONTH";
+      return {
+        reference: r.ref, who: r.party, by: r.by, amount: k.money(r.amount, r.currency),
+        hero: amountHero(k.say(["Amount", "Montant"]), k.money(r.amount, r.currency)),
+        facts: [
+          [["Kind", "Nature"], k.say([kind.en, kind.fr])],
+          [lent ? ["Lent to", "Prêté à"] : ["From", "Auprès de"], r.party],
+          [["Company", "Société"], r.company],
+          [["Interest", "Intérêts"], r.method === "NONE" || !Number(r.rate) ? "" : k.say(yearly ? [`${Number(r.rate)}% a year`, `${Number(r.rate)} % par an`] : [`${Number(r.rate)}% a month`, `${Number(r.rate)} % par mois`])],
+          [["Starts on", "Débute le"], k.day(r.from_on)],
+          [["Ends on", "Se termine le"], k.day(r.until)],
+          [["For", "Pour"], r.purpose],
+          [["Asked by", "Demandé par"], r.by],
+        ],
+      };
+    },
   },
   cash_count: {
     a: ["a cash count", "un comptage de caisse", "le comptage de caisse"],

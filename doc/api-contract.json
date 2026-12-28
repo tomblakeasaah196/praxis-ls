@@ -392,12 +392,6 @@
       "validated": false,
       "tier": "gated"
     },
-    "DELETE /api/tenant/financing/:id": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
     "DELETE /api/tenant/fuel/:id": {
       "auth": true,
       "rbac": true,
@@ -3323,6 +3317,24 @@
       "tier": "gated"
     },
     "GET /api/tenant/financing/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/financing/:id/history": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/financing/choices": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/financing/parties": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -6692,6 +6704,18 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/supplier-invoices/orders": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/supplier-invoices/orders/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/supplier-types/": {
       "auth": true,
       "rbac": true,
@@ -7794,6 +7818,12 @@
       "tier": "gated"
     },
     "PATCH /api/tenant/financing/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PATCH /api/tenant/financing/parties/:id": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -10379,7 +10409,37 @@
       "validated": false,
       "tier": "gated"
     },
-    "POST /api/tenant/financing/:id/drawdown": {
+    "POST /api/tenant/financing/:id/approve": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/financing/:id/cancel": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/financing/:id/close": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/financing/:id/receive": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/financing/:id/reject": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/financing/:id/undo-receive": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -14202,6 +14262,30 @@
       "tier": "gated"
     },
     "PUT /api/tenant/extra-charge-simulations/rates/port": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PUT /api/tenant/financing/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PUT /api/tenant/financing/:id/files": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PUT /api/tenant/financing/:id/reminders": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PUT /api/tenant/financing/:id/schedule": {
       "auth": true,
       "rbac": true,
       "validated": false,

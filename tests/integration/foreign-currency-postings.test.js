@@ -20,6 +20,7 @@
  */
 
 const { nested } = require("./helpers/nested-transaction");
+const bankLoan = require("./helpers/bank-loan");
 const approvalChain = require("./helpers/approval-chain");
 
 const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
@@ -297,19 +298,21 @@ d("money in another currency (real Postgres)", () => {
   }));
 
   test("a loan in dollars is owed at its day's rate, comes into the books once, and is paid back at those francs", () => isolated(async () => {
-    const { debt_engagement_id: id } = await svc.loans.createEngagement(c, { entityId: ENTITY, lenderKind: "BANK", lenderName: "Example Bank", principal: 10000, currency: "USD", actor });
-    const { entry } = await svc.loans.drawdown(c, { id, entryDate: JAN, treasuryCoa: francs.coa_code, actor });
-    expect(await legs(entry.entry_id)).toEqual([[francs.coa_code, 6000000, "XAF", 6000000], ["162", -10000, "USD", -6000000]]);
-    await refused(() => svc.loans.drawdown(c, { id, entryDate: FEB, treasuryCoa: francs.coa_code, actor }), { code: "ALREADY_DRAWN" });
+    const { debt_engagement_id: id, drawdown_entry_id: drawn, coa_code: lender } = await bankLoan(c, { entityId: ENTITY, principal: 10000, currency: "USD", into: francs, on: JAN });
+    // The bank has an account of its own under 162.
+    expect(lender).toMatch(/^162\d+$/);
+    expect(await legs(drawn)).toEqual([[francs.coa_code, 6000000, "XAF", 6000000], [lender, -10000, "USD", -6000000]]);
+    await refused(() => svc.loans.receive(c, { id, actor: checker, data: { received_on: FEB, treasury_account_id: francs.treasury_account_id } }), { code: "BAD_STATE", message: "This loan is already running." });
 
-    const before = await holds("162");
+    const before = await holds(lender);
     const out = await pay(await requestFor("LOAN_REPAYMENT", id, { principalPart: 10000, interestPart: 100 }), { from: francs, on: FEB });
     // The capital leaves at 600, the interest is this month's cost at 620.
     expect(await legs(out.entry_id)).toEqual([
-      ["162", 10000, "USD", 6000000], ["671", 100, "USD", 62000], [francs.coa_code, -6262000, "XAF", -6262000], ["676", 200000, "XAF", 200000],
+      [lender, 10000, "USD", 6000000], ["671", 100, "USD", 62000], [francs.coa_code, -6262000, "XAF", -6262000], ["676", 200000, "XAF", 200000],
     ]);
-    const after = await holds("162");
+    const after = await holds(lender);
     expect([after[0] - before[0], after[1] - before[1]]).toEqual([10000, 6000000]);
+    expect(after).toEqual([0, 0]);
   }));
 
   /* ── cash in somebody's hands ─────────────────────────────────────────── */
@@ -421,8 +424,7 @@ d("money in another currency (real Postgres)", () => {
       ...none, message: "There is no NGN rate for 10/01/2043. Add it in Master Data › Currencies first.", details: { currency: "NGN", date: JAN },
     });
 
-    const loan = await svc.loans.createEngagement(c, { entityId: ENTITY, lenderKind: "BANK", principal: 1000, currency: "NGN", actor });
-    await refused(() => svc.loans.drawdown(c, { id: loan.debt_engagement_id, entryDate: JAN, treasuryCoa: francs.coa_code, actor }), none);
+    await refused(() => bankLoan(c, { entityId: ENTITY, principal: 1000, currency: "NGN", into: francs, on: JAN }), none);
 
     const { treasury_category_id: categoryId } = await one("SELECT treasury_category_id FROM treasury_category WHERE code = 'BANK'");
     const naira = await svc.treasury.create(c, { entityId: ENTITY, categoryId, actor, label: `Bank in naira ${tag}`, currency: "NGN", opening_balance: 0, opening_date: "2043-01-01" });

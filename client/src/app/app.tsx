@@ -384,6 +384,10 @@ const CostingHub = lazyNamed(
   () => import("@/features/costing/hub"),
   "CostingHub",
 );
+const Loan360Page = lazyNamed(
+  () => import("@/features/finance/financing/loan-360"),
+  "Loan360Page",
+);
 const CashRequest360Page = lazyNamed(
   () => import("@/features/costing/cash-request-360"),
   "CashRequest360Page",
@@ -756,6 +760,9 @@ export function App() {
               <Route path="accounting/:section" element={<AccountingHub />} />
               <Route path="treasury" element={<TreasuryHub />} />
               <Route path="treasury/:section" element={<TreasuryHub />} />
+              {/* A loan has an address of its own, to send to whoever approves
+                  it, pays it or is reminded of it. */}
+              <Route path="treasury/financing/:loanId" element={<Loan360Page />} />
               {/* Control: one hub, deep-linkable tabs (CFG-01, 10/12/2026). The
                   three areas it replaced redirect, tab by tab (VAULT_MOVED,
                   GOVERNANCE_MOVED, AI_CONTROL_MOVED). */}

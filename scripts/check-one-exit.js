@@ -43,10 +43,8 @@ const ALLOW = {
     "retirement lines: Dr 57x / Cr 581 is a move inside class 5",
   "src/modules/costing/dossier_reconciliation/dossier_reconciliation.service.js":
     "a file's unspent cash returned to the box that paid it: Dr 57x / Cr 581, inside class 5",
-  "src/modules/finance/debt/debt.service.js":
-    "drawdown is money IN (Dr bank / Cr 162); a repayment is a payment request",
-  "src/modules/finance/debt/debt.rules.js":
-    "drawdown lines, money IN",
+  "src/modules/finance/debt/debt.entries.js":
+    "a loan received is money IN (Dr bank / Cr the lender's own account, 16x or 56x); a repayment and a loan granted are payment requests",
   "src/modules/finance/proforma/proforma.service.js":
     "a client paying a proforma is money IN (Dr bank / Cr 4191)",
   "src/modules/finance/smart_receivables/smart_receivables.service.js":
