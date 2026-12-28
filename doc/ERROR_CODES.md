@@ -396,7 +396,6 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `FORBIDDEN` | 403 | `PERMISSION_DENIED` |
 | `FORM_CHANGED` | 409 | — |
 | `FULLY_DISBURSED` | 422 | — |
-| `FULLY_PAID` | 422 | — |
 | `FX_RATE_MISSING` | 422 | — |
 | `GENERATION_UNAVAILABLE` | 502 | — |
 | `GENERATION_WINDOW_TOO_LARGE` | 500 | — |
@@ -763,6 +762,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `OPS_CONTEXT_REQUIRED` | 422 | — |
 | `OPS_MARKER_EXHAUSTED` | 500 | — |
 | `OPS_MARKER_TARGET_GONE` | 422 | — |
+| `ORDER_BILLED` | 409 | — |
 | `ORDER_LOCKED` | 422 | — |
 | `ORDER_NOT_APPROVED` | — | — |
 | `ORDER_NOT_FOUND` | 422 | — |
@@ -770,6 +770,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ORDER_OTHER_COMPANY` | — | — |
 | `ORDER_OTHER_CURRENCY` | 422 | — |
 | `ORDER_OTHER_SUPPLIER` | 422 | — |
+| `ORDER_REOPENING` | — | — |
 | `ORIGIN_MISMATCH` | 400 | — |
 | `OTHER_COMPANY` | 409 | — |
 | `OTHER_PART` | 422 | — |

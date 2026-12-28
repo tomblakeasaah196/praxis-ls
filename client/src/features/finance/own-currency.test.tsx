@@ -51,13 +51,13 @@ describe("a record in euros", () => {
     expect(rows).toEqual([["300.00", "286.20"], ["200.00132,000 XAF", "86.20"]]);
   });
 
-  it("is in euros on the list of purchase orders, with what is paid of it", () =>
+  it("is in euros on the list of purchase orders, with what is requested, paid and left of it", () =>
     shown(<PurchaseOrdersPage />, "/procurement/purchase-orders", {
       "/purchase-orders": [
-        { po_id: "po-1", ref: "PO-1", status: "ISSUED_LOCKED", currency: "EUR", total_ttc: 3200, total_ttc_xaf: 2099062, net_payable: 3100, amount_paid: 50 },
+        { po_id: "po-1", ref: "PO-1", status: "ISSUED_LOCKED", currency: "EUR", total_ttc: 3200, total_ttc_xaf: 2099062, net_payable: 3100, money: { requested: 1000, paid: 50, left: 3050, to_request: 2100 } },
         { po_id: "po-2", ref: "PO-2", status: "ISSUED_LOCKED", currency: "XAF", total_ttc: 900000, total_ttc_xaf: 900000, net_payable: 900000 },
       ],
-    }, ["3,200.00 EUR", "3,100.00 EUR", "50.00 EUR", "2,999,062 XAF"]));
+    }, ["3,200.00 EUR", "3,100.00 EUR", "1,000.00 EUR", "50.00 EUR", "3,050.00 EUR", "2,999,062 XAF"]));
 
   it("names the orders its total leaves out, when their currency has no rate", () =>
     shown(<PurchaseOrdersPage />, "/procurement/purchase-orders", {

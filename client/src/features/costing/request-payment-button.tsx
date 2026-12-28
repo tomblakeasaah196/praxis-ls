@@ -3,7 +3,7 @@
  * pay (TRX-33).
  *
  * Money leaves a tenant only through an approved payment request
- * (BUILD_CONVENTIONS §1.1). A supplier invoice, a payroll run, a salary
+ * (BUILD_CONVENTIONS §1.1). A supplier invoice, a purchase order, a payroll run, a salary
  * advance, a loan, a tax return, a client refund or an asset no longer posts
  * its own payment: one click raises (or reuses) the request for what the
  * source still owes and submits it to Finance, who choose the paying account
@@ -25,6 +25,7 @@ import * as api from "@/lib/costing-api";
 /** The grant each source asks, mirroring cash_request.sources.js. */
 const SOURCE_GRANT: Record<api.PaymentSourceKind, [string, GrantAction]> = {
   SUPPLIER_INVOICE: ["MOD-61", "edit"],
+  PURCHASE_ORDER: ["MOD-60", "edit"],
   PAYROLL: ["MOD-17", "approve"],
   SALARY_ADVANCE: ["MOD-17", "approve"],
   LOAN_REPAYMENT: ["MOD-53", "edit"],

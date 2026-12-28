@@ -12,6 +12,12 @@ module.exports = {
     if (!row) throw new AppError("NOT_FOUND", "Advance not found", 404);
     res.json({ data: row });
   }),
+  cover: asyncHandler(async (req, res) => {
+    const q = req.query;
+    res.json({ data: await req.tenantDb((c) => service.preview(c, {
+      entityId: q.entity_id, clientId: q.client_id, dossierId: q.dossier_id, amount: q.amount, entryDate: q.entry_date,
+    })) });
+  }),
   pay: asyncHandler(async (req, res) => {
     const b = req.body;
     const result = await req.tenantDb((c) => service.recordPayment(c, {

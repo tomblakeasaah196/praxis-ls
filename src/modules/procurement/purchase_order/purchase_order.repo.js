@@ -6,6 +6,11 @@ const { eachInFrancs } = require("../../../shared/finance/orders-in-francs");
 
 const insertPO = (client, data) => insertOne(client, "purchase_order", data);
 const getPO = (client, id) => getById(client, "purchase_order", "po_id", id);
+/** Held until the caller commits: two payments, or a payment and a bill, never read the same balance. */
+async function lockPO(client, id) {
+  const { rows } = await client.query("SELECT * FROM purchase_order WHERE po_id = $1 FOR UPDATE", [id]);
+  return rows[0] || null;
+}
 const insertItem = (client, data) => appendLine(client, "purchase_order_item", "po_id", data);
 
 async function deleteItems(client, poId) { await client.query("DELETE FROM purchase_order_item WHERE po_id = $1", [poId]); }
@@ -65,7 +70,7 @@ async function supplierSnapshot(client, supplierId) {
     : { name: null, niu: null, address: null, city: null };
 }
 
-/* ── PO payments (10721, legacy po_mark_paid) ────────────────────────────── */
+/* ── What was paid on it: by its payment requests, or recorded before them (15974) ── */
 const insertPayment = (client, data) => insertOne(client, "purchase_order_payment", data);
 async function listPayments(client, poId) {
   const { rows } = await client.query(
@@ -73,14 +78,6 @@ async function listPayments(client, poId) {
     [poId],
   );
   return rows;
-}
-/** Σ of the payment children — the source of truth for amount_paid. */
-async function paymentsTotal(client, poId) {
-  const { rows } = await client.query(
-    "SELECT COALESCE(SUM(amount), 0) AS total FROM purchase_order_payment WHERE po_id = $1",
-    [poId],
-  );
-  return Number(rows[0].total);
 }
 /** Has a supplier invoice against this PO reached the ledger? (unlock guard) */
 async function postedInvoiceForPO(client, poId) {
@@ -91,4 +88,4 @@ async function postedInvoiceForPO(client, poId) {
   return rows[0] || null;
 }
 
-module.exports = { insertPO, getPO, insertItem, deleteItems, listItems, update, listPO, taxRateForItems, supplierSnapshot, insertPayment, listPayments, paymentsTotal, postedInvoiceForPO };
+module.exports = { insertPO, getPO, insertItem, deleteItems, listItems, update, listPO, taxRateForItems, supplierSnapshot, lockPO, insertPayment, listPayments, postedInvoiceForPO };

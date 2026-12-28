@@ -48,7 +48,7 @@ const context = {
 };
 
 /** The kinds a source's own "Request payment" may raise (TRX-33). */
-const REQUESTABLE = ["SUPPLIER_INVOICE", "PAYROLL", "SALARY_ADVANCE", "LOAN_REPAYMENT", "LOAN_ADVANCE", "TAX", "CLIENT_REFUND", "ASSET_PURCHASE"];
+const REQUESTABLE = ["SUPPLIER_INVOICE", "PURCHASE_ORDER", "PAYROLL", "SALARY_ADVANCE", "LOAN_REPAYMENT", "LOAN_ADVANCE", "TAX", "CLIENT_REFUND", "ASSET_PURCHASE"];
 const requestPayment = z.object({
   source_kind: z.enum(REQUESTABLE),
   source_id: z.string().guid(),

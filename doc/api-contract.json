@@ -5322,6 +5322,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/proformas/deposit-cover": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/public/account-opening/:token": {
       "auth": false,
       "rbac": false,
@@ -12198,12 +12204,6 @@
       "tier": "public"
     },
     "POST /api/tenant/purchase-orders/": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "POST /api/tenant/purchase-orders/:id/pay": {
       "auth": true,
       "rbac": true,
       "validated": false,

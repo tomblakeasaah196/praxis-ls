@@ -161,7 +161,8 @@ const PAPERS = {
     },
     children: kids("po_id",
       ["goods_received_note", "SELECT grn_id AS id FROM goods_received_note WHERE po_id = $1 ORDER BY created_at"],
-      ["supplier_invoice", "SELECT supplier_invoice_id AS id FROM supplier_invoice WHERE po_id = $1 ORDER BY created_at"]),
+      ["supplier_invoice", "SELECT supplier_invoice_id AS id FROM supplier_invoice WHERE po_id = $1 ORDER BY created_at"],
+      ["cash_request", "SELECT cash_request_id AS id FROM cash_request WHERE source_kind = 'PURCHASE_ORDER' AND source_id = $1 ORDER BY created_at"]),
   }),
 
   goods_received_note: paper({

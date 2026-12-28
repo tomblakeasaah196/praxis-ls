@@ -1284,6 +1284,7 @@
       "purpose": "Proformas and the deposits clients pay against them: a deposit posts to 4191 (customer advances), not revenue. Was Proforma & Advances (Transact restructure D11).",
       "actions": [
         "get_advance",
+        "get_deposit_cover",
         "record_proforma_payment"
       ],
       "title_fr": "Avances clients",
@@ -1429,6 +1430,7 @@
         "disburse_cash_request",
         "set_cash_advance",
         "request_payment_supplier_invoice",
+        "request_payment_purchase_order",
         "request_payment_payroll",
         "request_payment_salary_advance",
         "request_payment_loan_repayment",
@@ -1657,7 +1659,6 @@
         "draft_purchase_order",
         "update_purchase_order",
         "transition_purchase_order",
-        "pay_purchase_order",
         "unlock_purchase_order"
       ],
       "title_fr": "Bons de commande",

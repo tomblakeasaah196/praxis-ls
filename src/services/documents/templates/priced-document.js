@@ -139,12 +139,13 @@ function leftBlock(offs, left, p, cfg, { label, words = null, under = 0 }) {
 
 /**
  * The client's advance deducted when the invoice was posted, and what it leaves
- * to pay: `{ advance, left }`, or null without one. Each figure as it prints, so
- * the total less the advance is what is left.
+ * to pay: `{ advance, left, vat }`, or null without one. Each figure as it
+ * prints, so the total less the advance is what is left. `vat` is the part of
+ * the advance declared as VAT when the money arrived (BIL-03), 0 without one.
  */
 function advanceOf(d, ccy, cfg) {
-  const [total, advance] = [(d.totals || {}).total_ttc, d.advance_received].map((v) => rounding.round(v, k.decimalsOf(ccy, cfg)));
-  return advance > 0 ? { advance, left: Math.max(total - advance, 0) } : null;
+  const [total, advance, vat] = [(d.totals || {}).total_ttc, d.advance_received, d.advance_vat || 0].map((v) => rounding.round(v, k.decimalsOf(ccy, cfg)));
+  return advance > 0 ? { advance, left: Math.max(total - advance, 0), vat } : null;
 }
 
 /**

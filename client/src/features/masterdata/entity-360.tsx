@@ -2197,6 +2197,9 @@ export function EntityDossier({
                     ? tr("Yes")
                     : tr("No")}
               </Detail>
+              <Detail label={tr("VAT on Deposits")}>
+                {e.deposit_vat ? tr("Yes") : tr("No")}
+              </Detail>
             </dl>
           </Section>
 

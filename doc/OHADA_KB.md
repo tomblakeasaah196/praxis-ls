@@ -513,6 +513,24 @@ Dr  521  Banque .................................. gross received
 
 An advance names its operations file (owner, 24/12/2026): an invoice deducts the advances of its own file, received by the same company of the group.
 
+**The VAT in a deposit** (BIL-03, D10). VAT on a service is due when the price, a deposit or an advance is received; a disbursement repaid at its exact amount has none. So a deposit pays the disbursements of its file first, then the services with their VAT, and that VAT is booked the day the money arrives. A company does this once **VAT on Deposits** is turned on in its record (`corporate_entity.deposit_vat`, 15975). It starts **off**, and then the entry is the one above, to the franc:
+
+```
+Dr  521 Banque (or 571/578) ........................ gross received
+    Cr  4191 Clients, avances et acomptes reçus ..... gross received less the VAT
+    Cr  4432 TVA facturée sur prestations ........... VAT of the services it pays for
+```
+
+For a quotation of 8,000,000 of disbursements, 2,000,000 of services and 385,000 of VAT:
+
+| Received | Pays for | Cr 4191 | Cr 4432 |
+|---|---|---|---|
+| 5,192,500 | disbursements only | 5,192,500 | 0 |
+| 9,000,000 | 8,000,000 of disbursements, then 1,000,000 of services, VAT included | 8,838,574 | 161,426 |
+| 10,385,000 | everything | 10,000,000 | 385,000 |
+
+What it pays for is read on the accepted quotation of the file, less what the file's posted invoices already charge and what earlier deposits still hold. So a file with no accepted quotation is refused. Beyond the quotation, a deposit pays for nothing yet and no VAT is counted on it. The VAT is the services part times 19.25 / 119.25, and the parts of two deposits always add up to the quotation's VAT. The advance keeps its three figures (`disbursement_amount`, `service_amount`, `vat_amount`), its receipt prints them, and they stay whatever the setting says later.
+
 ### 8.2 Disbursement paid on client's behalf (débours) — MOD-49
 
 ```
@@ -554,6 +572,16 @@ Dr  4191 Clients, avances et acomptes reçus .......... advance_applied
     Cr  4111 Clients – <client> ...................... advance_applied
 ```
 
+When VAT was counted on the deposit (§8.1), the invoice still books its whole sale and its whole VAT, and the deposit leaves both accounts it was put on, so the month of the invoice declares only what was not declared yet:
+
+```
+Dr  4191 Clients, avances et acomptes reçus .......... advance_applied less its VAT
+Dr  4432 TVA facturée sur prestations ................ VAT already declared on it
+    Cr  4111 Clients – <client> ...................... advance_applied
+```
+
+The part of a deposit that paid for services comes off the services of an invoice first, and the rest off its disbursements, so an invoice of disbursements alone takes no VAT off. The invoice prints the two apart: Advance Received Before VAT, VAT Already Declared. A credit note reverses the invoice's whole VAT; the client's money is then owed to them on 4111.
+
 ### 8.4 Refacturation (subcontract in own name, NOT débours) — §6.5
 
 Cost:
@@ -594,6 +622,24 @@ Payment:
 Dr  4011 Fournisseurs ................................ amount_TTC
     Cr  521 Banque .................................. amount_TTC
 ```
+
+**An order paid before its bill** (BIL-08). Only an approved payment request pays an order, as it does a bill. The money is an advance to that supplier, on their own 4091 account:
+
+```
+Dr  4091 Fournisseurs, avances et acomptes versés .... amount paid
+    Cr  521 Banque .................................. amount paid
+```
+
+The bill is then booked in full, as above, and takes the advance off what it owes. The same entry is made when the order is paid after its bill was posted:
+
+```
+Dr  4011 Fournisseurs ................................ what the order paid, up to the bill
+    Cr  4091 Fournisseurs, avances et acomptes versés  the same
+```
+
+So the expense and its VAT are booked once, by the bill, and the money once, by the request. An advance goes to the order's bills in the order they were posted, dated on the later of the two days, and a reversed bill gives its part back to the order. In another currency each side leaves at the francs it was booked at, and the difference is on 676 or 776.
+
+An order and its bills never ask for the same money twice: what one asked for is taken off what the other may ask for (`src/modules/procurement/order-money.js`). A payment recorded on an order before this has no entry in the books. It still counts on the order, and its bill does not ask for it again.
 
 ### 8.6 Client payment received against an invoice (no advance) — MOD-52
 

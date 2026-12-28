@@ -22,9 +22,7 @@ router.patch("/:id", requirePermission(MODULE, "edit"), validator.update, contro
 const TRANSITION_ACTION = transitionActions.purchaseOrderTransition;
 
 router.post("/:id/transition", validator.transition, requireTransitionPermission(MODULE, TRANSITION_ACTION), controller.transition);
-// Paying a PO directly moves money out of the treasury — an approval-grade
-// act, same gate the SI posting uses.
-router.post("/:id/pay", requirePermission(MODULE, "approve"), validator.pay, controller.pay);
+// No route pays an order (BIL-08): POST /cash-requests/from-source asks for it.
 // The unlock loop (10721) — mirror of costing.routes.js: asking is the
 // issuer's own act (`edit`), granting/refusing is a decision (`approve` +
 // APPROVER capability; CEO bypasses).

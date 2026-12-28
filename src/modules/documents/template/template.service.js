@@ -857,6 +857,8 @@ async function loadRecord(client, docType, recordId, opts = {}) {
         // Beside the totals, which a signature covers: the advance deducted when
         // it was posted, so the paper says what is left to pay (INV-08).
         advance_received: Number(i.advance_applied) || 0,
+        // The VAT in it, declared when the money arrived (BIL-03).
+        ...(Number(i.advance_vat) > 0 ? { advance_vat: Number(i.advance_vat) } : {}),
         // The client's address (CGI 2022, art. 150), beside `party`: a signature
         // covers that one, and it was signed without an address.
         party_address: clientAddress(i),
@@ -989,6 +991,10 @@ async function loadRecord(client, docType, recordId, opts = {}) {
         party: { name: a.client_name || "—", lines: clientLines(a) }, party_ref: a.client_id, party_address: clientAddress(a),
         ...(await shipmentOf(client, a, { issued: true })),
         amount, paid: paidIn(a), currency: null,
+        ...(Number(a.disbursement_amount) + Number(a.service_amount) > 0 ? { covers: {
+          disbursement: Number(a.disbursement_amount), service_ht: Number(a.service_amount) - Number(a.vat_amount), vat: Number(a.vat_amount),
+          beyond: amount - Number(a.disbursement_amount) - Number(a.service_amount),
+        } } : {}),
         totals: { service_ht: amount, vat_total: 0, total_ttc: amount },
         // As a signature made before 26/12/2026 covers it (canonical.js, v1).
         signed_before: { number: idSlice(a.advance_id), party: { name: a.client_name || "—", lines: [] }, lines: [{ label: "Acompte / Advance payment", qty: 1, unit: amount, amount }] },

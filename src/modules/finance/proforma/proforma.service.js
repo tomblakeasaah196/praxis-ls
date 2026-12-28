@@ -7,6 +7,9 @@
  * AN ADVANCE NAMES ITS FILE (E2E-79, owner's decision of 24/12/2026). An invoice
  * deducts the advances of its own file, so one recorded without a file was
  * deducted from nothing: the client paid it, then was asked for the full amount.
+ *
+ * ITS VAT (BIL-03, deposit-vat.js). A company that counts it books the VAT of the
+ * services the money pays for on the State's account, and the rest as above.
  */
 "use strict";
 
@@ -25,6 +28,7 @@ const { receivingAccount, heldIn } = require("../../../shared/finance/treasury-a
 const fx = require("../../../shared/finance/foreign-currency");
 const { decimalsOf } = require("../../../shared/finance/currency-decimals");
 const { FILE_NEEDED } = require("./proforma.rules");
+const depositVat = require("./deposit-vat");
 
 const refused = (code, message) => new AppError(code, message, 422, { dossier_id: [message] });
 const nothingPaid = () => new AppError("BAD_AMOUNT", "The amount must be more than zero", 422);
@@ -68,18 +72,19 @@ async function recordPayment(client, opts) {
     // shadowed it, and the journal line read it before it existed (a
     // ReferenceError on every advance, found with DN-04).
     const advanceCoa = await partyAccounting.advanceAccount(client, { kind: "client", partyId: clientId });
+    const cover = await depositVat.coverFor(client, { entityId, clientId, dossierId, amount, onDate: entryDate, forUpdate: true });
     const { entry } = await journalEntry.buildAndInsert(client, {
       journalCode: "BQ", entityId, entryDate,
       description: "Customer advance received (proforma)", sourceDocRef, source: "SYSTEM_RULE",
       lines: fx.movement({
-        lines: [{ account_code: advanceCoa, debit: 0, credit: amount, dossier_id: dossierId }],
+        lines: depositVat.creditLines(cover, { amount, advanceCoa, dossierId }),
         money, accountCode: treasury, into: true, tags: { dossier_id: dossierId }, accounts: await financeAccounts(client),
       }),
       validate: true, actor, ip,
     });
     // DN-04: the advance keeps the number it took (uq_advance_doc_number).
     const { number } = await numbering.allocate(client, { moduleKey: events.MODULE, entityId, date: entryDate });
-    const advance = await repo.insertAdvance(client, { client_id: clientId, dossier_id: dossierId, amount, account_amount: fx.isBase(held) ? null : money.account_amount, received_on: entryDate, entry_id: entry.entry_id, doc_number: number });
+    const advance = await repo.insertAdvance(client, { client_id: clientId, dossier_id: dossierId, amount, account_amount: fx.isBase(held) ? null : money.account_amount, received_on: entryDate, entry_id: entry.entry_id, doc_number: number, ...(cover ? { disbursement_amount: cover.disbursement, service_amount: cover.service, vat_amount: cover.vat } : {}) });
     // The shipment it was given for, as it stands today (BIL-14).
     await shipmentDetails.snapshotOnto(client, { table: "advance", id: advance.advance_id, dossierId });
     await documents.capture(client, { entityRef: "advance:" + advance.advance_id, docType: "PROFORMA_ADVANCE", status: "VERIFIED" });
@@ -93,6 +98,19 @@ async function recordPayment(client, opts) {
   }
 }
 
+/**
+ * What a deposit would pay for, before it is recorded: { counted: false } for a
+ * company that does not count VAT on its deposits, else its disbursements, its
+ * services with their VAT, that VAT, and what is beyond the file's quotation.
+ */
+async function preview(client, { entityId, clientId, dossierId, amount, entryDate }) {
+  await assertFile(client, { dossierId, clientId, entityId });
+  const cover = await depositVat.coverFor(client, { entityId, clientId, dossierId, amount: round(amount, await decimalsOf(client)), onDate: entryDate });
+  if (!cover) return { counted: false };
+  const { disbursement, service, vat, beyond } = cover;
+  return { counted: true, disbursement, service, vat, beyond };
+}
+
 const get = (client, id) => repo.getAdvance(client, id);
 /** One page of advances plus the filter total, for `X-Total-Count`. */
 const listPaged = (client, q) => repo.listAdvances(client, q);
@@ -102,4 +120,4 @@ const list = async (client, q) => (await repo.listAdvances(client, q)).rows;
 
 const listProformas = (client, q) => repo.listProformas(client, q);
 
-module.exports = { recordPayment, get, list, listPaged, listProformas };
+module.exports = { recordPayment, preview, get, list, listPaged, listProformas };

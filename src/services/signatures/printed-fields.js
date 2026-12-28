@@ -45,14 +45,14 @@ const WORDS = "a figure the payload carries, in words";
 const PRINTED = new Map(Object.entries({
   FINAL_INVOICE: {
     card: ["party"],
-    own: ["posted_on", "advance_received", "family_order", { lines: ["is_disbursement"] }],
+    own: ["posted_on", "advance_received", "advance_vat", "family_order", { lines: ["is_disbursement"] }],
     around: [...CLIENT_PAPER, "client_headings", { lines: CATALOGUE }],
     covered: { amount_in_words: WORDS },
   },
 
   PROFORMA_ADVANCE: {
     card: ["party"],
-    own: ["paid"],
+    own: ["paid", "covers"],
     around: CLIENT_PAPER,
     covered: {},
   },
@@ -153,6 +153,13 @@ const PRINTED = new Map(Object.entries({
   },
 }));
 
+/**
+ * Printed only since 15975, on a paper whose company counts VAT on its deposits.
+ * Digested when the paper has it, so a signature made before still reads as it
+ * did, and one made since says when the VAT on its paper has moved.
+ */
+const WHEN_GIVEN = new Set(["advance_vat", "covers"]);
+
 /** A value as it is digested: nothing is "", a figure keeps six decimals, a moment is its ISO form. */
 function plain(v) {
   if (v === null || v === undefined || v === "") return "";
@@ -175,6 +182,7 @@ const only = (v, names) => {
 function read(list, data) {
   const out = {};
   for (const entry of list) {
+    if (WHEN_GIVEN.has(entry) && data[entry] === undefined) continue;
     if (typeof entry === "string") out[entry] = data[entry];
     else for (const [name, names] of Object.entries(entry)) out[name] = only(data[name], names);
   }

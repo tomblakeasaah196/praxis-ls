@@ -59,7 +59,8 @@ async function directPayments(client, q = {}) {
        LEFT JOIN treasury_account ta ON ta.treasury_account_id = p.treasury_account_id
        -- A supplier invoice for a file's purchase order is the file's spend (§6.2).
        LEFT JOIN supplier_invoice si ON c.source_kind = 'SUPPLIER_INVOICE' AND si.supplier_invoice_id = c.source_id
-       LEFT JOIN purchase_order po ON po.po_id = si.po_id
+       -- An order paid before its bill is, too: the bill that follows moves no money for it.
+       LEFT JOIN purchase_order po ON po.po_id = COALESCE(si.po_id, CASE WHEN c.source_kind = 'PURCHASE_ORDER' THEN c.source_id END)
        LEFT JOIN dossier_visible d ON d.dossier_id = COALESCE(c.dossier_id, si.dossier_id, po.dossier_id)
        LEFT JOIN office_expense oe ON c.origin = 'LEGACY_OFFICE_EXPENSE' AND oe.cash_request_id = c.cash_request_id
       WHERE p.regie_advance_id IS NULL AND ${where}
