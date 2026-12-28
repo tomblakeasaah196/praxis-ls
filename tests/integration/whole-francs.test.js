@@ -335,22 +335,27 @@ d("amounts in whole francs (real Postgres)", () => {
   }));
 
   test("a loan is drawn, repaid by thirds, one of them in two payments, and settled", () => isolated(async () => {
-    const loan = await bankLoan(c, { entityId: ENTITY, principal: 1000000.4, interest_rate: 7.5, into: bank, on: today });
+    // Forty days ago, so it owes one month of interest: 7.5% a year of 1,000,000.
+    const on = new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10);
+    await c.query("INSERT INTO accounting_period (entity_id, code, starts_on, ends_on, status) VALUES ($1, $2, date_trunc('month', $3::date)::date, (date_trunc('month', $3::date) + interval '1 month - 1 day')::date, 'OPEN') ON CONFLICT DO NOTHING", [ENTITY, on.slice(0, 7), on]);
+    const loan = await bankLoan(c, { entityId: ENTITY, principal: 1000000.4, interest_rate: 7.5, into: bank, on });
     expect(Number(loan.principal)).toBe(1000000);
-    const ask = (principalPart) => svc.requests.requestPayment(c, { sourceKind: "LOAN_REPAYMENT", sourceId: loan.debt_engagement_id, principalPart, interestPart: 6249.99, actor });
+    const ask = (principalPart, interestPart = 0) => svc.requests.requestPayment(c, { sourceKind: "LOAN_REPAYMENT", sourceId: loan.debt_engagement_id, principalPart, interestPart, actor });
     const entries = [];
-    for (const [principalPart, parts] of [[333333.33], [333333.33, [100001, undefined]], [333334]]) {
-      const cr = await ask(principalPart);
+    for (const [principalPart, interestPart, parts] of [[333333.33, 6249.99], [333333.33, 0, [100001, undefined]], [333334]]) {
+      const cr = await ask(principalPart, interestPart);
       // What is asked for is spoken for: nobody can ask for it a second time.
       if (principalPart === 333334) await expect(ask(1)).rejects.toMatchObject({ code: "OVER_PRINCIPAL", details: { principal_left: 0 } });
       entries.push(...await paid(cr, parts));
     }
     const repaid = await one("SELECT SUM(principal_part)::numeric AS p, SUM(interest_part)::numeric AS i FROM debt_repayment WHERE debt_engagement_id = $1", [loan.debt_engagement_id]);
-    expect([Number(repaid.p), Number(repaid.i)]).toEqual([1000000, 18750]);
-    const booked = (await Promise.all(entries.map(legs))).flat();
+    expect([Number(repaid.p), Number(repaid.i)]).toEqual([1000000, 6250]);
+    const done = await svc.loans.get(c, loan.debt_engagement_id);
+    expect(done.status).toBe("SETTLED");
+    const booked = (await Promise.all([...done.charges.map((l) => l.entry_id), ...entries].map(legs))).flat();
     const debit = (code) => booked.filter(([a]) => a.startsWith(code)).reduce((n, [, amount]) => n + amount, 0);
-    expect([debit("16"), debit("67")]).toEqual([1000000, 18750]);
-    expect((await svc.loans.get(c, loan.debt_engagement_id)).status).toBe("SETTLED");
+    // The interest is a cost once, when it falls due; paying it settles the bank's account, like the principal.
+    expect([debit("16"), debit("67")]).toEqual([1006250, 6250]);
   }));
 
   /** Three open months of the test's own, so the day it runs changes nothing. */

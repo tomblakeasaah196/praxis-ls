@@ -34,6 +34,8 @@ export type LoanTerms = {
   residual?: number | null;
   down_payment?: number | null;
   instalment_fee?: number | null;
+  /** A bank's credit: what one payment asks is rounded once, not each month of it. */
+  round_once?: boolean;
 };
 
 export type LoanLine = {

@@ -2,6 +2,7 @@
   "actions": {
     "accept_quotation": "enregistrer l'acceptation d'un devis",
     "act_approval": "répondre à une demande d'approbation",
+    "ask_loan_repayment": "demander le remboursement d'un emprunt",
     "add_applicant": "ajouter un candidat",
     "add_itinerary_leg": "ajouter un tronçon à l'itinéraire",
     "add_meeting_note": "ajouter une note de réunion",
@@ -192,7 +193,6 @@
     "request_employee_documents": "demander des documents à un employé",
     "request_payment_asset_purchase": "demander le paiement d'une immobilisation",
     "request_payment_client_refund": "demander le remboursement d'un client",
-    "request_payment_loan_repayment": "demander le paiement d'une échéance d'emprunt",
     "request_payment_payroll": "demander le paiement de la paie",
     "request_payment_purchase_order": "demander le paiement d'un bon de commande",
     "request_payment_salary_advance": "demander le paiement d'une avance sur salaire",
@@ -355,6 +355,7 @@
     "write_off_regie_advance": "passer une avance en perte"
   },
   "reads": {
+    "loan repayment proposal": "le remboursement d'un emprunt, avant de le demander",
     "account": "compte comptable",
     "account opening application": "demande d'ouverture de compte",
     "account opening applications": "demandes d'ouverture de compte",

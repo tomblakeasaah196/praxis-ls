@@ -7,11 +7,13 @@
  *
  * A cost taken back is written as a row of its own with a POSITIVE `amount`:
  * chk_cost_entry_amount_nonneg (0497) forbids a negative. The category says it
- * is a credit. Two things write one:
+ * is a credit. Three things write one:
  *
  *   reconciliation_reversal   Budget Reconciliation (MOD-76) settles a line
  *                             lower than what the file already carries
  *   procurement_reversal      a posted supplier bill is reversed (MOD-61)
+ *   financing_reversal        a loan's interest or fee is taken back, or a file
+ *                             used less of the loan than was said (MOD-53)
  *
  * Every read that means "net actual spend" therefore has to SUBTRACT those rows.
  * An unsigned `SUM(amount)` reads a correction DOWN as spend UP: a file whose
@@ -38,7 +40,10 @@ const SETTLED_CATEGORY = "reconciliation";
 const REVERSAL_CATEGORY = "reconciliation_reversal";
 /** What `supplier-invoice-reversed-cost-entry` stamps on a bill taken back. */
 const BILL_REVERSAL_CATEGORY = "procurement_reversal";
-const CREDITS_SQL = [REVERSAL_CATEGORY, BILL_REVERSAL_CATEGORY].map((c) => `'${c}'`).join(", ");
+/** The interest and the fees of a loan, on the files that used its money, and what takes them back (debt.costs.js). */
+const FINANCING_CATEGORY = "financing";
+const FINANCING_REVERSAL_CATEGORY = "financing_reversal";
+const CREDITS_SQL = [REVERSAL_CATEGORY, BILL_REVERSAL_CATEGORY, FINANCING_REVERSAL_CATEGORY].map((c) => `'${c}'`).join(", ");
 
 /**
  * One row's amount, below zero when it takes a cost back. `alias` is the table
@@ -79,14 +84,16 @@ const paperOnSheetSql = (costingLineId) =>
 /**
  * True for a cost that still needs its paper: none on the cost itself (a supplier
  * bill is its own), none on its line of the file's reconciliation. What takes a
- * cost back is not a cost to prove.
+ * cost back is not a cost to prove, nor is a file's part of a loan's interest:
+ * its paper is the loan's.
  */
 const costNeedsPaperSql = (alias) =>
-  `(${alias}.proof_vault_id IS NULL AND COALESCE(${alias}.category, '') NOT IN (${CREDITS_SQL}) ` +
+  `(${alias}.proof_vault_id IS NULL AND COALESCE(${alias}.category, '') NOT IN (${CREDITS_SQL}, '${FINANCING_CATEGORY}') ` +
   `AND NOT ${paperOnSheetSql(`${alias}.costing_line_id`)})`;
 
 module.exports = {
   signedAmountSql, netAmountSql, SETTLED_CATEGORY, REVERSAL_CATEGORY, BILL_REVERSAL_CATEGORY,
+  FINANCING_CATEGORY, FINANCING_REVERSAL_CATEGORY,
   paperOnSheetSql, costNeedsPaperSql,
   COST_ORIGIN_COLUMNS, COST_ORIGIN_JOIN,
 };

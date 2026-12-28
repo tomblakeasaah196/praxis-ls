@@ -21,20 +21,21 @@ import { SectionTabs } from "@/components/ui/section-tabs";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
+import { useToast } from "@/components/ui/toast";
 import * as api from "@/lib/financing-api";
 import { dateFmt, dateTimeFmt, money, percentFmt } from "@/lib/format";
 import { menuName, tn, tr, trc, tv } from "@/lib/i18n";
 import { useCan } from "@/lib/route-access";
-import { useResource } from "@/lib/use-resource";
+import { errMsg, useResource } from "@/lib/use-resource";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { LoanActions, type LoanWindow } from "./loan-actions";
-import { ScheduleTable } from "./loan-table";
-import { creditName, EVERY_WORDS, feeName, FINANCING_PATH, isLent, isMoney, loanTitle, partyKindName, PLAN_WORDS, rateLine, reminderLine, said, STATUS_TONES, STATUS_WORDS, takes } from "./loan-words";
+import { PaymentsTab } from "./loan-payments";
+import { creditName, EVERY_WORDS, feeName, FINANCING_PATH, isLent, isMoney, loanTitle, partyKindName, PLAN_WORDS, rateLine, reminderLine, said, sentLine, STATUS_TONES, STATUS_WORDS, takes } from "./loan-words";
 
 const LOAN_TABS = ["terms", "payments", "money", "files", "reminders", "history"] as const;
 type LoanTab = (typeof LOAN_TABS)[number];
 const TAB_WORDS: Record<LoanTab, string> = {
-  terms: "Terms", payments: "Repayment Table", money: "Money Moved", files: "Files", reminders: "Reminders", history: "History",
+  terms: "Terms", payments: "Repayments", money: "Money Moved", files: "Files", reminders: "Reminders", history: "History",
 };
 
 /** Facts as two columns of label and value. */
@@ -65,9 +66,9 @@ function Standing({ loan }: { loan: api.LoanDetail }) {
     if (takes(loan) === "LEASE") return <Callout tone="info">{tr("Approved. Record the day it is handed over: the lease runs from it.")}</Callout>;
     return <Callout tone="info">{tr("Approved. Record the day the money reaches the account: interest runs from it.")}</Callout>;
   }
-  const late = loan.schedule.filter((l) => l.status === "LATE");
+  const late = loan.schedule.filter((l) => l.late);
   if (loan.status === "ACTIVE" && late.length) {
-    const facts = { n: late.length, amount: money(late.reduce((a, l) => a + l.payment, 0), loan.currency), date: dateFmt(late[0].due_on) };
+    const facts = { n: late.length, amount: money(late.reduce((a, l) => a + l.to_pay, 0), loan.currency), date: dateFmt(late[0].due_on) };
     return (
       <Callout tone="bad" title={lent ? tr("They are late.") : tn(late.length, "A payment is late.", "{{n}} payments are late.")}>
         {late.length === 1 ? tv("{{amount}} was due on {{date}}.", facts) : tv("{{amount}} in all, the first due on {{date}}.", facts)}
@@ -75,6 +76,27 @@ function Standing({ loan }: { loan: api.LoanDetail }) {
     );
   }
   return null;
+}
+
+/** What needs a hand: an account that will not cover the next payment, months of interest that could not be recorded. */
+function Warnings({ loan, onRecord, busy }: { loan: api.LoanDetail; onRecord?: () => void; busy: boolean }) {
+  const { cover, interest_missing: missing, next } = loan;
+  return (
+    <>
+      {cover && cover.short > 0 && next ? (
+        <Callout tone="warn" title={tr("The account that pays it is short.")}>
+          {tv("{{account}} needs {{amount}} more for the loan payments due by {{date}}.", { account: cover.account, amount: money(cover.short, cover.currency), date: dateFmt(next.due_on) })}
+        </Callout>
+      ) : null}
+      {missing ? (
+        <Callout tone="warn" title={tr("Some interest is not in the books yet.")}>
+          <span className="block">{tv("{{amount}} since {{date}}. Recording it now says what stopped it.", { amount: money(missing.amount, loan.currency), date: dateFmt(missing.since) })}</span>
+          {/* @access:open given only to a reader who may edit Financing (Loan360) */}
+          {onRecord ? <Button size="sm" variant="outline" className="mt-2" loading={busy} onClick={onRecord}>{tr("Record the Interest")}</Button> : null}
+        </Callout>
+      ) : null}
+    </>
+  );
 }
 
 function Band({ loan }: { loan: api.LoanDetail }) {
@@ -96,7 +118,7 @@ function Band({ loan }: { loan: api.LoanDetail }) {
     <KpiRow stack>
       {["ACTIVE", "SETTLED"].includes(loan.status) && <KpiTile label={lent ? tr("Still Owed to Us") : tr("Still Owed")} value={money(loan.owed.total, ccy)} hint={loan.owed.interest > 0 ? tv("of which {{amount}} interest", { amount: money(loan.owed.interest, ccy) }) : undefined} />}
       <KpiTile label={lent ? tr("Amount Lent") : tr("Amount Borrowed")} value={money(loan.principal, ccy)} />
-      {loan.next && <KpiTile label={tr("Next Payment")} value={money(loan.next.payment, ccy)} hint={dateFmt(loan.next.due_on)} tone={loan.next.status === "LATE" ? "bad" : "accent"} />}
+      {loan.next && <KpiTile label={tr("Next Payment")} value={money(loan.next.payment, ccy)} hint={dateFmt(loan.next.due_on)} tone={loan.next.late ? "bad" : "accent"} />}
       {f && f.to_repay > 0 && <KpiTile label={lent ? tr("Total We Get Back") : tr("Total to Repay")} value={money(f.to_repay, ccy)} />}
       {f && f.a_month > 0 && <KpiTile label={tr("Interest a Month")} value={money(f.a_month, ccy)} />}
       {f && f.yearly_cost !== null && !lent && <KpiTile label={tr("True Cost a Year")} value={percentFmt(f.yearly_cost, { decimals: 2 })} />}
@@ -110,6 +132,9 @@ function feeText(f: api.LoanFee, ccy: string) {
   return `${worth}, ${how}`;
 }
 
+/** Its rate today, which may not be the one it started with. */
+const rateNow = (loan: api.LoanDetail) => rateLine({ ...loan, interest_rate: loan.rate_now ?? loan.interest_rate });
+
 function TermsTab({ loan }: { loan: api.LoanDetail }) {
   const ccy = loan.currency;
   const f = loan.figures;
@@ -120,9 +145,11 @@ function TermsTab({ loan }: { loan: api.LoanDetail }) {
       <Panel title={tr("Terms")}>
         <Facts
           rows={[
-            [lent ? tr("Borrower") : tr("Lender"), party],
+            [lent ? tr("Borrower") : takes(loan) === "GUARANTEE" ? tr("Bank") : tr("Lender"), party],
             [tr("Company"), loan.entity_name],
-            takes(loan) !== "GUARANTEE" && [tr("Interest"), rateLine(loan)],
+            takes(loan) !== "GUARANTEE" && [tr("Interest"), rateNow(loan)],
+            loan.rates.length > 0 && [tr("Rate at the Start"), percentFmt(Number(loan.interest_rate))],
+            ...loan.rates.map((r): [string, React.ReactNode] => [tv("Rate From {{date}}", { date: dateFmt(r.from_on) }), [percentFmt(Number(r.rate)), r.note].filter(Boolean).join(", ")]),
             loan.day_basis !== "MONTH" && [tr("Time Is Counted"), loan.day_basis === "360" ? tr("By Day, Year of 360 Days") : tr("By Day, Year of 365 Days")],
             isMoney(loan) && [tr("Repaid In"), [tr(PLAN_WORDS[loan.plan]), ["ONE_PAYMENT", "FREE"].includes(loan.plan) ? "" : tr(EVERY_WORDS[loan.payment_every]).toLowerCase()].filter(Boolean).join(", ")],
             [loan.origin === "OPENING" ? tr("Balance As Of") : tr("Starts On"), dateFmt(loan.received_on || loan.started_on)],
@@ -161,28 +188,6 @@ function TermsTab({ loan }: { loan: api.LoanDetail }) {
   );
 }
 
-function PaymentsTab({ loan, onEnter }: { loan: api.LoanDetail; onEnter?: () => void }) {
-  if (!loan.schedule.length) {
-    return (
-      <EmptyState
-        title={loan.plan === "FREE" ? tr("Repaid when it suits both sides") : tr("No repayment table")}
-        hint={tr("When the lender gives a table, enter it here and it is followed.")}
-        action={onEnter ? <Button variant="outline" onClick={onEnter}>{tr("Enter the Bank's Table")}</Button> : undefined}
-      />
-    );
-  }
-  const bank = loan.schedule_source === "BANK";
-  return (
-    <Panel
-      title={tr("Repayment Table")}
-      subtitle={bank ? tr("The bank's own") : tr("Worked out from the terms")}
-      action={onEnter ? <Button size="sm" variant="outline" onClick={onEnter}>{bank ? tr("Correct the Table") : tr("Enter the Bank's Table")}</Button> : undefined}
-    >
-      <ScheduleTable lines={loan.schedule} currency={loan.currency} compare={bank} />
-    </Panel>
-  );
-}
-
 const CHARGE_WORDS: Record<api.LoanCharge["kind"], string> = { INTEREST: "Interest", FEE: "Fee", PENALTY: "Penalty", CORRECTION: "Correction" };
 
 type Moved = { key: string; on: string; what: string; note?: string; amount: number; to?: string; link?: string };
@@ -196,10 +201,17 @@ function movements(loan: api.LoanDetail): Moved[] {
       note: loan.treasury_account_label || undefined,
     });
   }
-  for (const c of loan.charges) out.push({ key: c.debt_charge_id, on: c.charged_on, amount: Number(c.amount), what: c.kind === "FEE" ? feeName(c.fee_kind, c.fee_label) : tr(CHARGE_WORDS[c.kind]) });
-  for (const r of loan.repayments) {
+  // A fee waits for its payment before it is one.
+  for (const c of loan.charges.filter((x) => x.entry_id)) {
+    const fee = c.kind === "FEE";
     out.push({
-      key: r.debt_repayment_id, on: r.paid_on, amount: -Number(r.amount), what: tr("Repayment"),
+      key: c.debt_charge_id, on: (fee && c.booked_on) || c.charged_on, amount: Number(c.amount), what: fee && c.fee_kind ? feeName(c.fee_kind, c.fee_label) : tr(CHARGE_WORDS[c.kind]),
+      note: !fee && c.booked_on && c.booked_on !== c.charged_on ? tv("Its month was closed: in the books on {{date}}", { date: dateFmt(c.booked_on) }) : undefined,
+    });
+  }
+  for (const r of loan.repayments.filter((x) => x.status === "POSTED")) {
+    out.push({
+      key: r.debt_repayment_id, on: r.paid_on, amount: -Number(r.amount), what: r.counterpart_account ? tr("Settled Without Money") : tr("Repayment"),
       note: tv("{{principal}} principal, {{interest}} interest", { principal: money(r.principal_part, loan.currency), interest: money(r.interest_part, loan.currency) }),
       link: r.cash_request_id ? `/payments/requests/${r.cash_request_id}` : undefined, to: r.request_number || undefined,
     });
@@ -227,7 +239,7 @@ function MoneyTab({ loan }: { loan: api.LoanDetail }) {
               <TD>
                 <span className="text-foreground">{r.what}</span>
                 {r.note ? <span className="micro block">{r.note}</span> : null}
-                {r.link ? <AccessLink to={r.link} className="micro block text-primary-ink hover:underline">{r.to || tr("Payment Request")}</AccessLink> : null}
+                {r.link ? <AccessLink to={r.link} whenDenied="text" className="micro block text-primary-ink hover:underline">{r.to || tr("Payment Request")}</AccessLink> : null}
               </TD>
               <TD className="num text-right">{money(r.amount, loan.currency)}</TD>
             </TR>
@@ -272,17 +284,19 @@ function FilesTab({ loan, onChange }: { loan: api.LoanDetail; onChange?: () => v
   if (!loan.files.length) return <EmptyState title={tr("No file uses it")} hint={tr("Its interest and fees stay a company cost.")} action={button} />;
   const used = loan.files.reduce((a, f) => a + Number(f.amount_used), 0);
   const left = Number(loan.principal) - used;
+  const carried = loan.files.some((f) => f.cost > 0);
   return (
     <Panel title={tr("Files That Use It")} action={button}>
       <Table>
-        <THead><TR><TH>{tr("File")}</TH><TH>{tr("Client")}</TH><TH className="text-right">{tr("Amount Used")}</TH><TH className="text-right">{tr("Part of the Loan")}</TH></TR></THead>
+        <THead><TR><TH>{tr("File")}</TH><TH>{tr("Client")}</TH><TH className="text-right">{tr("Amount Used")}</TH><TH className="text-right">{tr("Part of the Loan")}</TH>{carried ? <TH className="text-right">{tr("Interest and Fees So Far")}</TH> : null}</TR></THead>
         <TBody>
           {loan.files.map((f) => (
             <TR key={f.dossier_id}>
-              <TD><AccessLink to={`/operations/files/${f.dossier_id}`} className="text-primary-ink hover:underline">{f.dossier_ref || tr("File")}</AccessLink></TD>
+              <TD className="whitespace-nowrap"><AccessLink to={`/operations/files/${f.dossier_id}`} whenDenied="text" className="text-primary-ink hover:underline">{f.dossier_ref || tr("File")}</AccessLink></TD>
               <TD>{f.client_name || ""}</TD>
               <TD className="num text-right">{money(f.amount_used, loan.currency)}</TD>
               <TD className="num text-right">{percentFmt((Number(f.amount_used) / Number(loan.principal)) * 100, { decimals: 1 })}</TD>
+              {carried ? <TD className="num text-right">{money(f.cost)}</TD> : null}
             </TR>
           ))}
           {left > 0.004 && (
@@ -290,6 +304,7 @@ function FilesTab({ loan, onChange }: { loan: api.LoanDetail; onChange?: () => v
               <TD colSpan={2} className="text-muted-foreground">{tr("Company Cost")}</TD>
               <TD className="num text-right">{money(left, loan.currency)}</TD>
               <TD className="num text-right">{percentFmt((left / Number(loan.principal)) * 100, { decimals: 1 })}</TD>
+              {carried ? <TD /> : null}
             </TR>
           )}
         </TBody>
@@ -319,6 +334,20 @@ function RemindersTab({ loan, onChange }: { loan: api.LoanDetail; onChange?: () 
             ))}
           </ul>
         </div>
+        {loan.next_reminder ? <p className="text-muted-foreground">{tv("Next one on {{date}}.", { date: dateFmt(loan.next_reminder.on) })}</p> : null}
+        {loan.reminders_sent.length > 0 && (
+          <div>
+            <h3 className="micro mb-1">{tr("Already Sent")}</h3>
+            <ul className="space-y-1">
+              {loan.reminders_sent.map((s) => (
+                <li key={s.reminder_key} className="flex flex-wrap items-baseline justify-between gap-x-4">
+                  <span>{sentLine(s.reminder_key)}</span>
+                  <span className="micro">{[tn(s.sent_to, "{{n}} person", "{{n}} people"), dateTimeFmt(s.sent_at)].join(", ")}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
     </Panel>
   );
@@ -326,7 +355,8 @@ function RemindersTab({ loan, onChange }: { loan: api.LoanDetail; onChange?: () 
 
 const EVENT_WORDS: Record<string, string> = {
   "debt.created": "Recorded", "debt.updated": "Changed", "debt.engaged": "Sent for approval", "debt.approved": "Approved", "debt.rejected": "Not approved",
-  "debt.cancelled": "Cancelled", "debt.drawdown": "Money recorded", "debt.drawdown_undone": "Money taken back", "debt.repaid": "Repaid", "debt.settled": "Closed",
+  "debt.cancelled": "Cancelled", "debt.drawdown": "Money recorded", "debt.drawdown_undone": "Money taken back", "debt.repaid": "Repaid", "debt.settled": "Closed", "debt.interest_charged": "Interest recorded",
+  "debt.payment_asked": "Payment asked for", "debt.repayment_recorded": "Repayment recorded, waiting for approval", "debt.repayment_refused": "Repayment refused", "debt.penalty_charged": "Penalty added", "debt.rate_changed": "Rate changed",
   "debt.table_changed": "The bank's table entered", "debt.files_changed": "Files changed", "debt.reminders_changed": "Reminders changed",
 };
 
@@ -343,7 +373,7 @@ function HistoryTab({ id }: { id: string }) {
           <li key={i} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-2 text-sm">
             <span className="min-w-0">
               <span className="font-medium text-foreground">{tr(EVENT_WORDS[h.action])}</span>
-              {h.note && ["debt.rejected", "debt.cancelled"].includes(h.action) ? <span className="block text-muted-foreground">{h.note}</span> : null}
+              {h.note && ["debt.rejected", "debt.cancelled", "debt.repayment_refused", "debt.penalty_charged"].includes(h.action) ? <span className="block text-muted-foreground">{h.note}</span> : null}
             </span>
             <span className="micro">{[h.by, dateTimeFmt(h.at)].filter(Boolean).join(", ")}</span>
           </li>
@@ -360,6 +390,8 @@ export function Loan360({ id, variant, onChanged, onRead }: { id: string; varian
   const [open, setOpen] = React.useState<LoanWindow | null>(null);
   const can = useCan("MOD-53");
   const { data: loan, reload } = res;
+  const toast = useToast();
+  const [recording, setRecording] = React.useState(false);
   const refresh = React.useCallback(() => {
     reload();
     onChanged?.();
@@ -369,12 +401,26 @@ export function Loan360({ id, variant, onChanged, onRead }: { id: string; varian
     if (loan) onRead?.(loan);
   }, [loan, onRead]);
 
+  async function record() {
+    setRecording(true);
+    try {
+      await api.recordInterest(id);
+      toast.success(tr("The interest is in the books."));
+    } catch (e) {
+      toast.error(errMsg(e));
+    } finally {
+      setRecording(false);
+      refresh();
+    }
+  }
+
   if (res.loading && !loan) return <SkeletonTable rows={5} cols={4} />;
   if (res.error) return <ErrorState message={res.error} />;
   if (!loan) return <EmptyState title={tr("This loan no longer exists.")} />;
 
   const live = ["PENDING", "APPROVED", "ACTIVE"].includes(loan.status) && can("edit");
-  const tabs = LOAN_TABS.filter((t) => isMoney(loan) || !["payments", "files"].includes(t));
+  // Money we lend costs us nothing, so no file carries it.
+  const tabs = LOAN_TABS.filter((t) => (t === "payments" ? isMoney(loan) || loan.fees_due.length > 0 : t === "files" ? !isLent(loan) : true));
   const active: LoanTab = tabs.includes(tab) ? tab : "terms";
   const actions = <LoanActions loan={loan} open={open} setOpen={setOpen} onChanged={refresh} />;
   const pill = <Pill tone={STATUS_TONES[loan.status]}>{tr(STATUS_WORDS[loan.status])}</Pill>;
@@ -382,7 +428,7 @@ export function Loan360({ id, variant, onChanged, onRead }: { id: string; varian
   return (
     <div className="space-y-5">
       {variant === "page" ? (
-        <Record360Header title={loanTitle(loan)} pills={<>{pill}<Pill tone="mute">{kind}</Pill></>} meta={[rateLine(loan), loan.entity_name]} subtitle={loan.purpose || undefined} actions={actions} />
+        <Record360Header title={loanTitle(loan)} pills={<>{pill}<Pill tone="mute">{kind}</Pill></>} meta={[rateNow(loan), loan.entity_name]} subtitle={loan.purpose || undefined} actions={actions} />
       ) : (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">{pill}<Pill tone="mute">{kind}</Pill></div>
@@ -390,6 +436,7 @@ export function Loan360({ id, variant, onChanged, onRead }: { id: string; varian
         </div>
       )}
       <Standing loan={loan} />
+      <Warnings loan={loan} busy={recording} onRecord={can("edit") ? () => void record() : undefined} />
       <Band loan={loan} />
       <SectionTabs
         label={tr("Loan sections")}
@@ -397,7 +444,7 @@ export function Loan360({ id, variant, onChanged, onRead }: { id: string; varian
         onChange={setTab}
         sticky
         record={{ kind: trc("Loan", "record"), name: loanTitle(loan) }}
-        tabs={tabs.map((value) => ({ value, label: tr(TAB_WORDS[value]), count: value === "payments" && loan.schedule.length ? String(loan.schedule.length) : value === "files" && loan.files.length ? String(loan.files.length) : undefined }))}
+        tabs={tabs.map((value) => ({ value, label: value === "payments" && !isMoney(loan) ? tr("Fees") : tr(TAB_WORDS[value]), count: value === "payments" && loan.schedule.length ? String(loan.schedule.length) : value === "files" && loan.files.length ? String(loan.files.length) : undefined }))}
       />
       {active === "terms" && (
         <div className="space-y-4">
@@ -405,7 +452,7 @@ export function Loan360({ id, variant, onChanged, onRead }: { id: string; varian
           <TermsTab loan={loan} />
         </div>
       )}
-      {active === "payments" && <PaymentsTab loan={loan} onEnter={live ? () => setOpen("table") : undefined} />}
+      {active === "payments" && <PaymentsTab loan={loan} onChanged={refresh} onEnter={live && isMoney(loan) ? () => setOpen("table") : undefined} />}
       {active === "money" && <MoneyTab loan={loan} />}
       {active === "files" && <FilesTab loan={loan} onChange={live ? () => setOpen("files") : undefined} />}
       {active === "reminders" && <RemindersTab loan={loan} onChange={live ? () => setOpen("reminders") : undefined} />}

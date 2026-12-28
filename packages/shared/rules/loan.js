@@ -209,7 +209,8 @@ function monthDays(anchor, from, to) {
  */
 function accrue(terms, { principal, unpaid = 0, from, to, anchor = from, decimals }) {
   if (terms.interest_method === "NONE" || terms.interest_method === "UPFRONT" || !(num(terms.rate) > 0)) return [];
-  const byDay = terms.day_basis === "360" || terms.day_basis === "365";
+  // A bank rounds what one payment asks, not each month of it: 200,000 for three months, never 200,001.
+  const once = terms.round_once || terms.day_basis === "360" || terms.day_basis === "365";
   const compound = terms.interest_method === "COMPOUND";
   let owed = num(unpaid);
   let running = 0;
@@ -220,7 +221,7 @@ function accrue(terms, { principal, unpaid = 0, from, to, anchor = from, decimal
     const raw = rawInterest(terms, { base, from: since, to: on, anchor });
     since = on;
     let amount;
-    if (byDay && !compound) {
+    if (once && !compound) {
       running += raw;
       const upTo = round(running, decimals);
       amount = clean(upTo - given);

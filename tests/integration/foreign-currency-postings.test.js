@@ -298,21 +298,22 @@ d("money in another currency (real Postgres)", () => {
   }));
 
   test("a loan in dollars is owed at its day's rate, comes into the books once, and is paid back at those francs", () => isolated(async () => {
-    const { debt_engagement_id: id, drawdown_entry_id: drawn, coa_code: lender } = await bankLoan(c, { entityId: ENTITY, principal: 10000, currency: "USD", into: francs, on: JAN });
+    const { debt_engagement_id: id, drawdown_entry_id: drawn, coa_code: lender } = await bankLoan(c, { entityId: ENTITY, principal: 10000, currency: "USD", interest_rate: 12, into: francs, on: JAN });
     // The bank has an account of its own under 162.
     expect(lender).toMatch(/^162\d+$/);
     expect(await legs(drawn)).toEqual([[francs.coa_code, 6000000, "XAF", 6000000], [lender, -10000, "USD", -6000000]]);
     await refused(() => svc.loans.receive(c, { id, actor: checker, data: { received_on: FEB, treasury_account_id: francs.treasury_account_id } }), { code: "BAD_STATE", message: "This loan is already running." });
 
-    const before = await holds(lender);
-    const out = await pay(await requestFor("LOAN_REPAYMENT", id, { principalPart: 10000, interestPart: 100 }), { from: francs, on: FEB });
-    // The capital leaves at 600, the interest is this month's cost at 620.
-    expect(await legs(out.entry_id)).toEqual([
-      [lender, 10000, "USD", 6000000], ["671", 100, "USD", 62000], [francs.coa_code, -6262000, "XAF", -6262000], ["676", 200000, "XAF", 200000],
-    ]);
-    const after = await holds(lender);
-    expect([after[0] - before[0], after[1] - before[1]]).toEqual([10000, 6000000]);
-    expect(after).toEqual([0, 0]);
+    expect(await holds(lender)).toEqual([-10000, -6000000]);
+    const day = jest.spyOn(require("../../src/services/documents/numbering.service"), "companyToday").mockResolvedValue(FEB);
+    const out = await pay(await requestFor("LOAN_REPAYMENT", id, { principalPart: 10000, interestPart: 100 }), { from: francs, on: FEB }).finally(() => day.mockRestore());
+    // The month's interest is a cost at 620, owed to the bank like the capital, which came in at 600.
+    const { charges: [month] } = await svc.loans.get(c, id);
+    expect(await legs(month.entry_id)).toEqual([["671", 100, "USD", 62000], [lender, -100, "USD", -62000]]);
+    const paid = await legs(out.entry_id);
+    expect(paid.filter(([code]) => code === lender).reduce((a, l) => [a[0] + l[1], a[1] + l[3]], [0, 0])).toEqual([10100, 6062000]);
+    expect(paid.slice(-2)).toEqual([[francs.coa_code, -6262000, "XAF", -6262000], ["676", 200000, "XAF", 200000]]);
+    expect(await holds(lender)).toEqual([0, 0]);
   }));
 
   /* ── cash in somebody's hands ─────────────────────────────────────────── */

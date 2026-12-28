@@ -64,9 +64,9 @@ export type RecordFacts = {
 /** The three papers kept as invoices. An invoice for approval is "Invoice", as its screen says. */
 // @prose:keep the start of a line, before a number and a name, worded as recordKind words every other kind
 const INVOICE_KIND: Record<string, string> = { CREDIT_NOTE: "Credit note", PROFORMA: "Proforma invoice" };
-/** Kept as "reconciliation", which alone does not say of what. */
+/** Kept under a name that alone does not say of what. */
 // @prose:keep the start of a line, as above
-const FULL_KIND: Record<string, string> = { reconciliation: "Bank reconciliation" };
+const FULL_KIND: Record<string, string> = { reconciliation: "Bank reconciliation", debt_repayment: "Loan repayment" };
 
 /** A loan is named by its kind of credit ("Customs duty advance"), so the reader knows which one waits. */
 function creditKind(type: string, kind?: string): string {

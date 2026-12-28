@@ -10,6 +10,7 @@
 
 const { insertOne, updateOne } = require("../../../shared/db/query-helpers");
 const { identityPrefix } = require("../../../shared/db/identity-schema");
+const { netAmountSql } = require("../../../shared/finance/cost-entry-sql");
 
 const TABLE = "debt_engagement";
 const PK = "debt_engagement_id";
@@ -151,10 +152,19 @@ const setPeople = (client, id, userIds) => replaceAll(client, "debt_reminder_per
 const setLines = (client, id, rows) => replaceAll(client, "debt_schedule_line", id, rows);
 
 /** The lines still to come, replaced; those kept stay as they are. */
-async function replaceLinesAfter(client, id, keptIds, rows) {
+async function replaceLinesBut(client, id, keptIds, rows) {
   await client.query("DELETE FROM debt_schedule_line WHERE debt_engagement_id = $1 AND NOT (debt_schedule_line_id = ANY($2::uuid[]))", [id, keptIds]);
   for (const r of rows) await insertOne(client, "debt_schedule_line", { debt_engagement_id: id, ...r });
 }
+
+const LINE_WRITABLE = ["debt_engagement_id", "line_no", "due_on", "principal", "interest", "fees", "our_principal", "our_interest", "cash_request_id"];
+const insertLine = (client, row) => insertOne(client, "debt_schedule_line", row, "*", LINE_WRITABLE);
+const updateLine = (client, id, patch) => updateOne(client, "debt_schedule_line", "debt_schedule_line_id", id, patch, "*", LINE_WRITABLE);
+/** Number the lines again, in the order of their dates. */
+const renumber = (client, id) => client.query(
+  `UPDATE debt_schedule_line l SET line_no = n.no
+     FROM (SELECT debt_schedule_line_id, row_number() OVER (ORDER BY due_on, line_no) AS no FROM debt_schedule_line WHERE debt_engagement_id = $1) n
+    WHERE n.debt_schedule_line_id = l.debt_schedule_line_id AND l.line_no <> n.no`, [id]);
 
 async function fees(client, id) {
   const { rows } = await client.query("SELECT * FROM debt_fee WHERE debt_engagement_id = $1 ORDER BY created_at, debt_fee_id", [id]);
@@ -165,12 +175,13 @@ async function fees(client, id) {
 async function lines(client, id) {
   const { rows } = await client.query(
     `SELECT l.*, to_char(l.due_on, 'YYYY-MM-DD') AS due_on,
-            to_char(r.paid_on, 'YYYY-MM-DD') AS paid_on, r.debt_repayment_id,
+            to_char(done.paid_on, 'YYYY-MM-DD') AS paid_on, done.debt_repayment_id, done.paid_here, done.principal_here, done.fees_here,
             cr.doc_number AS request_number, cr.status AS request_status
        FROM debt_schedule_line l
-       LEFT JOIN LATERAL (SELECT paid_on, debt_repayment_id FROM debt_repayment r
-                           WHERE r.debt_schedule_line_id = l.debt_schedule_line_id AND r.status = 'POSTED'
-                           ORDER BY paid_on DESC LIMIT 1) r ON true
+       LEFT JOIN LATERAL (SELECT MAX(r.paid_on) AS paid_on, (array_agg(r.debt_repayment_id ORDER BY r.paid_on DESC, r.created_at DESC))[1] AS debt_repayment_id,
+                                 SUM(r.principal_part + r.interest_part) AS paid_here, SUM(r.principal_part) AS principal_here, SUM(r.fee_part) AS fees_here
+                            FROM debt_repayment r
+                           WHERE r.debt_schedule_line_id = l.debt_schedule_line_id AND r.status = 'POSTED') done ON true
        LEFT JOIN cash_request cr ON cr.cash_request_id = l.cash_request_id
       WHERE l.debt_engagement_id = $1 ORDER BY l.line_no`, [id]);
   return rows;
@@ -208,15 +219,28 @@ async function charges(client, id) {
        FROM debt_charge c
        LEFT JOIN debt_fee f ON f.debt_fee_id = c.debt_fee_id
        LEFT JOIN journal_entry je ON je.entry_id = c.entry_id
-      WHERE c.debt_engagement_id = $1 ORDER BY c.charged_on, c.created_at, f.created_at, c.debt_charge_id`, [id]);
+      WHERE c.debt_engagement_id = $1 ORDER BY c.charged_on, c.created_at, c.kind = 'CORRECTION', f.created_at, c.debt_charge_id`, [id]);
   return rows;
 }
 const insertCharge = (client, data) => insertOne(client, "debt_charge", data);
+/** Each payment of a fee paid apart, with the request that pays it. */
+async function feePayments(client, id) {
+  const { rows } = await client.query(
+    `SELECT c.debt_charge_id, c.debt_fee_id, to_char(c.charged_on, 'YYYY-MM-DD') AS charged_on, c.amount, c.entry_id, c.cash_request_id,
+            f.kind AS fee_kind, f.label AS fee_label, cr.doc_number AS request_number, cr.status AS request_status
+       FROM debt_charge c JOIN debt_fee f ON f.debt_fee_id = c.debt_fee_id
+       LEFT JOIN cash_request cr ON cr.cash_request_id = c.cash_request_id
+      WHERE c.debt_engagement_id = $1 AND f.taken = 'APART' ORDER BY c.charged_on`, [id]);
+  return rows;
+}
+const updateCharge = (client, id, patch) => updateOne(client, "debt_charge", "debt_charge_id", id, patch);
 
 async function repayments(client, id) {
   const { rows } = await client.query(
-    `SELECT r.*, to_char(r.paid_on, 'YYYY-MM-DD') AS paid_on, ta.label AS treasury_account_label, cr.doc_number AS request_number, l.line_no
+    `SELECT r.*, to_char(r.paid_on, 'YYYY-MM-DD') AS paid_on, ta.label AS treasury_account_label, cr.doc_number AS request_number, l.line_no,
+            by_user.full_name AS created_by_name
        FROM debt_repayment r
+       LEFT JOIN app_user by_user ON by_user.user_id = r.created_by
        LEFT JOIN treasury_account ta ON ta.treasury_account_id = r.treasury_account_id
        LEFT JOIN cash_request cr ON cr.cash_request_id = r.cash_request_id
        LEFT JOIN debt_schedule_line l ON l.debt_schedule_line_id = r.debt_schedule_line_id
@@ -224,11 +248,79 @@ async function repayments(client, id) {
   return rows;
 }
 const insertRepayment = (client, data) => insertOne(client, "debt_repayment", data);
+const updateRepayment = (client, id, patch) => updateOne(client, "debt_repayment", "debt_repayment_id", id, patch);
+async function repaymentForUpdate(client, id) {
+  const { rows } = await client.query("SELECT *, to_char(paid_on, 'YYYY-MM-DD') AS paid_on FROM debt_repayment WHERE debt_repayment_id = $1 FOR UPDATE", [id]);
+  return rows[0] || null;
+}
+
+/** A request that can still pay: asked, or approved and not paid in full. */
+const OPEN_REQUEST = "cr.status NOT IN ('REJECTED', 'DISBURSED', 'CLOSED_SHORT', 'JUSTIFIED')";
+
+/**
+ * What is asked for and not paid yet: { principal, interest, count }. A request
+ * paid in part counts for the rest, and money a borrower paid back counts from
+ * the day it is recorded, though it waits for approval.
+ */
+async function pendingRepayments(client, id) {
+  const { rows } = await client.query(
+    `SELECT cr.cash_request_id,
+            COALESCE((SELECT SUM(l.budget_amount) FROM cash_request_line l WHERE l.cash_request_id = cr.cash_request_id AND l.label = 'Interest'), 0) AS interest,
+            COALESCE((SELECT SUM(l.budget_amount) FROM cash_request_line l WHERE l.cash_request_id = cr.cash_request_id AND l.label <> 'Fees'), 0) AS asked,
+            COALESCE((SELECT SUM(r.interest_part) FROM debt_repayment r WHERE r.cash_request_id = cr.cash_request_id AND r.status = 'POSTED'), 0) AS interest_paid,
+            COALESCE((SELECT SUM(r.principal_part + r.interest_part) FROM debt_repayment r WHERE r.cash_request_id = cr.cash_request_id AND r.status = 'POSTED'), 0) AS paid
+       FROM cash_request cr WHERE cr.source_kind = 'LOAN_REPAYMENT' AND cr.source_id = $1 AND ${OPEN_REQUEST}
+     UNION ALL
+     SELECT NULL, 0, r.amount, 0, 0 FROM debt_repayment r WHERE r.debt_engagement_id = $1 AND r.status = 'PENDING'`, [id]);
+  const hundredths = (n) => Math.round(Number(n) * 100) / 100;
+  return rows.reduce((a, r) => {
+    const left = Math.max(0, hundredths(Number(r.asked) - Number(r.paid)));
+    const interest = Math.min(left, Math.max(0, hundredths(Number(r.interest) - Number(r.interest_paid))));
+    return { interest: hundredths(a.interest + interest), principal: hundredths(a.principal + left - interest), count: a.count + 1 };
+  }, { interest: 0, principal: 0, count: 0 });
+}
+
+/** Every payment request a loan raised, newest first. */
+async function requests(client, id) {
+  const { rows } = await client.query(
+    `SELECT cr.cash_request_id, cr.doc_number, cr.source_kind, cr.status, cr.amount, cr.disbursed_amount, cr.currency, cr.created_at,
+            l.debt_schedule_line_id, l.line_no, c.debt_charge_id, f.label AS fee_label, f.kind AS fee_kind
+       FROM cash_request cr
+       LEFT JOIN debt_schedule_line l ON l.cash_request_id = cr.cash_request_id
+       LEFT JOIN debt_charge c ON c.cash_request_id = cr.cash_request_id AND cr.source_kind = 'LOAN_FEE'
+       LEFT JOIN debt_fee f ON f.debt_fee_id = c.debt_fee_id
+      WHERE cr.source_kind IN ('LOAN_REPAYMENT', 'LOAN_ADVANCE', 'LOAN_FEE') AND cr.source_id = $1 ORDER BY cr.created_at DESC, cr.doc_number DESC NULLS LAST`, [id]);
+  return rows;
+}
+
+/**
+ * What the books hold of a loan on its lender's or borrower's own account, in
+ * its currency and in francs: every entry that touched it, once each.
+ */
+async function onAccount(client, loan) {
+  const { rows: [r] } = await client.query(
+    `SELECT COALESCE(SUM(jl.credit - jl.debit), 0) AS own, COALESCE(SUM(jl.credit_base - jl.debit_base), 0) AS base
+       FROM journal_line jl
+      WHERE jl.account_code = $2 AND jl.entry_id IN (
+        SELECT drawdown_entry_id FROM debt_engagement WHERE debt_engagement_id = $1 AND drawdown_entry_id IS NOT NULL
+        UNION SELECT entry_id FROM debt_charge WHERE debt_engagement_id = $1 AND entry_id IS NOT NULL
+        UNION SELECT entry_id FROM debt_repayment WHERE debt_engagement_id = $1 AND entry_id IS NOT NULL)`, [loan.debt_engagement_id, loan.coa_code]);
+  const side = loan.direction === "LENT" ? -1 : 1;
+  return { own: side * Number(r.own), base: side * Number(r.base) };
+}
 
 async function rateChanges(client, id) {
   const { rows } = await client.query(
     "SELECT debt_rate_change_id, to_char(from_on, 'YYYY-MM-DD') AS from_on, rate, note FROM debt_rate_change WHERE debt_engagement_id = $1 ORDER BY from_on", [id]);
   return rows;
+}
+
+/** The rate from a day on; said twice for one day, the last one holds. */
+async function setRate(client, id, { from_on: from, rate, note = null, created_by: by = null }) {
+  await client.query(
+    `INSERT INTO debt_rate_change (debt_engagement_id, from_on, rate, note, created_by) VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (debt_engagement_id, from_on) DO UPDATE SET rate = EXCLUDED.rate, note = EXCLUDED.note, created_by = EXCLUDED.created_by`,
+    [id, from, rate, note, by]);
 }
 
 /* ── Credit lines ────────────────────────────────────────────────────────── */
@@ -290,15 +382,82 @@ async function activePeople(client, ids) {
   return new Set(rows.map((r) => r.user_id));
 }
 
-/** Has anything happened since the money came in? Then its entry stays. */
+/** Has anybody done anything since the money came in? Then its entry stays. The interest it bore by itself goes back with it. */
 async function hasMoved(client, id) {
   const { rows: [r] } = await client.query(
     `SELECT EXISTS (SELECT 1 FROM debt_repayment WHERE debt_engagement_id = $1 AND status <> 'REJECTED')
          OR EXISTS (SELECT 1 FROM debt_charge c JOIN debt_engagement e USING (debt_engagement_id)
-                     WHERE c.debt_engagement_id = $1 AND (c.entry_id IS NULL OR c.entry_id <> e.drawdown_entry_id))
+                     WHERE c.debt_engagement_id = $1 AND NOT (c.owed AND c.kind IN ('INTEREST', 'CORRECTION'))
+                       AND (c.entry_id IS NULL OR c.entry_id <> e.drawdown_entry_id))
          OR EXISTS (SELECT 1 FROM debt_schedule_line l JOIN cash_request cr ON cr.cash_request_id = l.cash_request_id
                      WHERE l.debt_engagement_id = $1 AND cr.status <> 'REJECTED') AS moved`, [id]);
   return r.moved === true;
+}
+
+/** Every loan whose money moved and is not repaid yet, oldest first. */
+async function running(client) {
+  const { rows } = await client.query("SELECT debt_engagement_id FROM debt_engagement WHERE status = 'ACTIVE' ORDER BY received_on NULLS LAST, created_at");
+  return rows.map((r) => r.debt_engagement_id);
+}
+
+/** Forget every month's interest: their entries are being reversed. */
+async function dropMonths(client, id) {
+  await client.query("DELETE FROM debt_charge WHERE debt_engagement_id = $1 AND owed AND kind IN ('INTEREST', 'CORRECTION')", [id]);
+}
+
+/* ── What it costs the files ─────────────────────────────────────────────── */
+
+/** What each charge already put on each file, net: [{ debt_charge_id, dossier_id, amount, n, costing_line_id }]. */
+async function costsOf(client, chargeIds) {
+  if (!chargeIds.length) return [];
+  const { rows } = await client.query(
+    `SELECT split_part(ce.source_ref, ':', 2)::uuid AS debt_charge_id, ce.dossier_id, ${netAmountSql("ce")} AS amount, COUNT(*)::int AS n,
+            (array_agg(ce.costing_line_id ORDER BY ce.created_at DESC) FILTER (WHERE ce.costing_line_id IS NOT NULL))[1] AS costing_line_id
+       FROM cost_entry ce
+      WHERE ce.source_ref LIKE ANY(SELECT 'debt_charge:' || c || ':%' FROM unnest($1::text[]) c)
+      GROUP BY 1, 2`, [chargeIds]);
+  return rows;
+}
+
+/** What each file has carried of a loan's interest and fees, in francs. */
+async function fileCosts(client, id) {
+  const { rows } = await client.query("SELECT debt_charge_id FROM debt_charge WHERE debt_engagement_id = $1 AND entry_id IS NOT NULL", [id]);
+  const out = new Map();
+  for (const c of await costsOf(client, rows.map((r) => r.debt_charge_id))) out.set(c.dossier_id, (out.get(c.dossier_id) || 0) + Number(c.amount));
+  return out;
+}
+
+/* ── Reminders sent ──────────────────────────────────────────────────────── */
+
+/** Say a reminder is being sent. False when it was sent already: the caller then stays silent. */
+async function claimReminder(client, id, key, sentTo) {
+  const { rowCount } = await client.query(
+    "INSERT INTO debt_reminder_sent (debt_engagement_id, reminder_key, sent_to) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING", [id, key, sentTo]);
+  return rowCount === 1;
+}
+
+async function remindersSent(client, id) {
+  const { rows } = await client.query("SELECT reminder_key, sent_to, sent_at FROM debt_reminder_sent WHERE debt_engagement_id = $1 AND sent_to > 0 ORDER BY sent_at DESC LIMIT 100", [id]);
+  return rows;
+}
+
+/* ── The account that pays ───────────────────────────────────────────────── */
+
+/** What an account of ours holds today, in its own currency: what it opened with and every validated entry since, as its own page says it. */
+async function balanceOf(client, treasuryAccountId) {
+  const { rows: [r] } = await client.query(
+    `SELECT COALESCE(t.opening_balance, 0) + COALESCE((
+              SELECT SUM(jl.debit - jl.credit) FROM journal_line jl JOIN journal_entry je ON je.entry_id = jl.entry_id
+               WHERE jl.account_code = t.coa_code AND je.status = 'validated'), 0) AS balance
+       FROM treasury_account t WHERE t.treasury_account_id = $1`, [treasuryAccountId]);
+  return r ? Number(r.balance) : 0;
+}
+
+/** The loans that run and are paid from one of our accounts. */
+async function paidFrom(client, treasuryAccountId) {
+  const { rows } = await client.query(
+    `SELECT ${COLUMNS} FROM ${FROM} WHERE e.status = 'ACTIVE' AND e.direction = 'BORROWED' AND e.treasury_account_id = $1`, [treasuryAccountId]);
+  return rows;
 }
 
 /** Forget the fees and the interest one entry charged: it is being reversed. */
@@ -339,7 +498,8 @@ async function requestsAwaitingApproval(client) {
 module.exports = {
   get, getForUpdate, insert, update, list, inStatus, namesOf,
   insertParty, updateParty, getParty, partyNamed, listParties,
-  setFees, setFiles, setReminders, setPeople, setLines, replaceLinesAfter, fees, lines, files, reminders, people, rateChanges,
-  charges, insertCharge, dropCharges, repayments, insertRepayment,
+  setFees, setFiles, setReminders, setPeople, setLines, replaceLinesBut, insertLine, updateLine, renumber, fees, lines, files, reminders, people, rateChanges, setRate,
+  running, charges, insertCharge, dropCharges, dropMonths, costsOf, fileCosts, claimReminder, remindersSent, balanceOf, paidFrom, repayments, insertRepayment,
+  updateRepayment, repaymentForUpdate, pendingRepayments, requests, onAccount, updateCharge, feePayments,
   drawnOn, drawings, treasuryAccount, treasuryAccounts, peopleToRemind, filesNamed, activePeople, hasMoved, history, lastRejectionNote, requestsAwaitingApproval,
 };

@@ -690,6 +690,15 @@ const Schema = z.object({
    */
   TAX_OBLIGATION_CRON: z.string().default("0 5 * * *"),
   /*
+   * Loans (MOD-53): the interest of the month on each loan's day, and the
+   * reminders of what is due. Four times a day rather than once, because a
+   * payment nobody was reminded of is the one thing this module must not let
+   * happen: a server that was down at 06:15 still speaks at 10:15. Interest is
+   * recorded once a day of the month and a reminder claimed once, so the other
+   * passes add nothing. Empty disables both.
+   */
+  LOAN_DAY_CRON: z.string().default("15 6,10,14,18 * * *"),
+  /*
    * Signing reminders (SIGNATURE_ENGINEERING_GUIDE §6.8). Hourly at :20 —
    * clear of the report tick at :05, because both fan out one job per tenant
    * and a shared minute would double the burst for no benefit.

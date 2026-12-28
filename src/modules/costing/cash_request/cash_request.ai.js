@@ -5,20 +5,21 @@ const { SOURCES } = require("./cash_request.sources");
 
 /*
  * "Request payment" for each kind a source can ask for (TRX-33), each under the
- * SOURCE's grant, exactly as POST /cash-requests/from-source gates it. One
+ * SOURCE's grant, exactly as POST /cash-requests/from-source gates it. A loan's
+ * repayment has an action of its own (debt.ai's ask_loan_repayment). One
  * action per kind rather than one with a kind field, because the AI's
  * permission is fixed per action and must match the route's.
  */
-const requestWrites = validator.REQUESTABLE.map((kind) => ({
+const requestWrites = validator.REQUESTABLE.filter((kind) => kind !== "LOAN_REPAYMENT").map((kind) => ({
   key: "request_payment_" + kind.toLowerCase(),
   service: (c, p, actor) => service.requestPayment(c, {
     sourceKind: kind, sourceId: p.source_id, amount: p.amount ?? null,
-    principalPart: p.principal_part ?? null, interestPart: p.interest_part ?? null, actor,
+    actor,
   }),
   schema: validator.schemas.aiRequestPayment,
   permission: { module: SOURCES[kind].module, action: SOURCES[kind].action },
   confirm: true,
-  describe: `Raise a payment request for a ${SOURCES[kind].label.toLowerCase()} (source_id), for what it still owes unless an amount is given${kind === "LOAN_REPAYMENT" ? "; give principal_part and interest_part" : ""}. It is submitted for validation and approval; nothing is paid until it is disbursed.`,
+  describe: `Raise a payment request for a ${SOURCES[kind].label.toLowerCase()} (source_id), for what it still owes unless an amount is given. It is submitted for validation and approval; nothing is paid until it is disbursed.`,
 }));
 module.exports = {
   entity: "cash_request", module_key: "MOD-49", screens: [],

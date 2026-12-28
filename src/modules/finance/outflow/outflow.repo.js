@@ -164,6 +164,24 @@ async function unmatchedOutflows(client, q = {}) {
   return rows.map((r) => ({ ...r, amount: Number(r.amount) }));
 }
 
+/** Where the statement puts the entries that paid a loan, and for how much: nothing when the money stayed inside class 5. */
+async function loanPaymentsPlaced(client, q = {}) {
+  const params = [];
+  const where = period(params, q);
+  const { rows } = await client.query(
+    `SELECT je.entry_id,
+            CASE WHEN BOOL_OR(jl.account_code LIKE '2%') THEN 'investing' WHEN BOOL_OR(jl.account_code LIKE '1%') THEN 'financing' ELSE 'operating' END AS section,
+            GREATEST(-SUM(CASE WHEN jl.account_code LIKE '5%' THEN jl.debit_base - jl.credit_base ELSE 0 END), 0)::numeric AS amount
+       FROM journal_entry je JOIN journal_line jl ON jl.entry_id = je.entry_id
+      WHERE ${where}
+        AND je.entry_id IN (SELECT p.entry_id FROM cash_request_payment p JOIN cash_request c ON c.cash_request_id = p.cash_request_id
+                             WHERE p.regie_advance_id IS NULL AND c.source_kind IN ('LOAN_REPAYMENT', 'LOAN_ADVANCE', 'LOAN_FEE'))
+      GROUP BY je.entry_id`,
+    params,
+  );
+  return rows.map((r) => ({ ...r, amount: Number(r.amount) }));
+}
+
 /** Approved requests not yet paid in full: what "Disburse" opens, in francs at the rate each was approved at. */
 async function waitingToBePaid(client) {
   const { rows: [r] } = await client.query(
@@ -214,6 +232,6 @@ async function lineExists(client, key) {
 }
 
 module.exports = {
-  directPayments, linesOf, advanceLegs, unmatchedOutflows, waitingToBePaid,
+  directPayments, linesOf, advanceLegs, unmatchedOutflows, loanPaymentsPlaced, waitingToBePaid,
   overrides, getOverride, upsertOverride, deleteOverride, lineExists,
 };

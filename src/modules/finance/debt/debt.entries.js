@@ -5,8 +5,14 @@
  *              bank kept back / Cr the lender, for the whole loan
  *   handedOver a lease: Dr the thing / Cr the lessor
  *   opening    a loan from before: Dr the account its balance sits on / Cr the lender
+ *   interest   a month's interest: Dr interest / Cr the lender, or, on a loan we
+ *              grant, Dr the borrower / Cr income
  *   feeKept    a loan we grant, its fee kept back: Dr the borrower / Cr income.
  *              The money itself left by its payment request
+ *   paidBack   a borrower repays: Dr our account / Cr the borrower
+ *   setAgainst a debt that ends without money: the lender or the borrower
+ *              against an account a person names
+ *   penalty    what paying late cost: as a month's interest
  *
  * Money never leaves from here: that is a payment request's alone
  * (BUILD_CONVENTIONS §1.1). Every account is checked before it is used, and an
@@ -92,4 +98,58 @@ const feeKept = async (client, { loan, partyAccount, on, amount, actor }) => pla
   description: `Fee kept back on the loan to ${loan.lender_name}${numbered(loan)}`,
 });
 
-module.exports = { ref, bookingDay, received, handedOver, opening, feeKept, plain, write };
+/**
+ * Money a borrower paid back, on our account: he owes that much less, at the
+ * francs his debt was booked at. `francs` is null when it is in francs.
+ */
+async function paidBack(client, { loan, treasury, on, amount, francs, accountAmount = null, actor }) {
+  const money = await fx.exchange(client, { amount, currency: loan.currency, accountCurrency: treasury.currency, accountAmount, date: on });
+  return write(client, {
+    loan, on, journal: await treasuryJournal(client), actor, description: `Repaid by ${loan.lender_name}${numbered(loan)}`,
+    lines: fx.movement({
+      lines: [{ account_code: await accounts.usable(client, loan.coa_code), debit: 0, credit: amount }],
+      francs: [francs === null ? money.asked : francs], money, accountCode: treasury.coa_code, into: true, accounts: await financeAccounts(client),
+    }),
+  });
+}
+
+/** A debt that ends without money: its account against the one a person named, both at the francs it was booked at. */
+async function setAgainst(client, { loan, account, on, amount, francs, actor }) {
+  const own = await accounts.usable(client, loan.coa_code);
+  const other = await accounts.usable(client, account);
+  const [debit, credit] = loan.direction === "LENT" ? [other, own] : [own, other];
+  const total = francs === null ? await fx.inFrancs(client, amount, loan.currency, on) : francs;
+  const side = (l) => fx.worth(l, { currency: loan.currency, base: total });
+  return write(client, {
+    loan, on, actor, description: `Settled without money, ${loan.lender_name}${numbered(loan)}`,
+    lines: [side({ account_code: debit, debit: amount, credit: 0 }), side({ account_code: credit, debit: 0, credit: amount })],
+  });
+}
+
+/** What paying late cost, added to what is owed. */
+const penalty = async (client, { loan, on, amount, actor }) => {
+  const lent = loan.direction === "LENT";
+  const cost = await accounts.usableRole(client, lent ? "loan_income" : rules.facility(loan.facility).interest);
+  const own = await accounts.usable(client, loan.coa_code);
+  return plain(client, {
+    loan, on, amount, actor, debit: lent ? own : cost, credit: lent ? cost : own,
+    description: `Penalty for paying late on the loan ${lent ? "to" : "from"} ${loan.lender_name}${numbered(loan)}`,
+  });
+};
+
+const dayText = (iso) => iso.split("-").reverse().join("/");
+
+/** A month's interest added to what is owed; or a correction of it, which below zero takes some back. */
+async function monthInterest(client, { loan, on, forDay, amount, corrects = false, actor }) {
+  const lent = loan.direction === "LENT";
+  const cost = await accounts.usableRole(client, lent ? "loan_income" : rules.facility(loan.facility).interest);
+  const own = await accounts.usable(client, loan.coa_code);
+  const [debit, credit] = lent === amount > 0 ? [own, cost] : [cost, own];
+  const what = corrects ? "Interest corrected on" : `Interest to ${dayText(forDay)} on`;
+  return plain(client, {
+    loan, on, debit, credit, amount: Math.abs(amount), actor,
+    description: `${what} the loan ${lent ? "to" : "from"} ${loan.lender_name}${numbered(loan)}`,
+  });
+}
+
+module.exports = { ref, bookingDay, received, handedOver, opening, monthInterest, feeKept, paidBack, setAgainst, penalty };

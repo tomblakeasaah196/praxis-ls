@@ -16,11 +16,12 @@ import { todayISO } from "@/lib/format";
 import { tr } from "@/lib/i18n";
 import { useCan } from "@/lib/route-access";
 import { errMsg } from "@/lib/use-resource";
-import { DetailsDialog, FilesDialog, ReceiveDialog, RemindersDialog, RepayDialog, TableDialog } from "./loan-dialogs";
+import { DetailsDialog, FilesDialog, RateDialog, ReceiveDialog, RemindersDialog, TableDialog } from "./loan-dialogs";
 import { LoanForm } from "./loan-form";
+import { PaidBackDialog, PenaltyDialog, RepayDialog, SettleDialog } from "./loan-repay";
 import { isLent, isMoney, takes } from "./loan-words";
 
-export type LoanWindow = "correct" | "receive" | "table" | "files" | "reminders" | "details" | "repay";
+export type LoanWindow = "correct" | "receive" | "table" | "files" | "reminders" | "details" | "repay" | "rate" | "paid_back" | "settle" | "penalty";
 
 const said = (v: string) => (v.trim().length >= 3 ? null : tr("Say why."));
 
@@ -75,7 +76,7 @@ export function LoanActions({
   async function takeBack() {
     const note = await prompt({
       title: tr("Take Back What Was Recorded"), label: tr("Reason"),
-      description: tr("The entry that brought the money in is reversed, and the loan waits for its money again."), multiline: true,
+      description: tr("The entry that brought the money in is reversed, with any interest since. The loan waits for its money again."), multiline: true,
       confirmLabel: tr("Reverse the Entry"), cancelLabel: tr("Keep It"), validate: said,
     });
     if (note) void run("undo", () => api.undoReceiveLoan(id, note.trim()), tr("Taken back. The loan waits for its money again."));
@@ -104,6 +105,8 @@ export function LoanActions({
     next = <Button size="sm" onClick={() => setOpen("receive")}>{takes(loan) === "LEASE" ? tr("Record the Handover") : tr("Record the Money Received")}</Button>;
   } else if (status === "ACTIVE" && money && !lent && can("edit")) {
     next = <Button size="sm" onClick={() => setOpen("repay")}>{tr("Ask for a Repayment")}</Button>;
+  } else if (status === "ACTIVE" && money && lent && can("edit")) {
+    next = <Button size="sm" onClick={() => setOpen("paid_back")}>{tr("Record Money Received")}</Button>;
   }
 
   const item = (label: string, onSelect: () => void) => <DropdownItem key={label} onSelect={onSelect}>{label}</DropdownItem>;
@@ -111,7 +114,11 @@ export function LoanActions({
   const items = [
     waits && can("edit") && (mine || !myTurn) ? item(tr("Correct the Loan"), () => setOpen("correct")) : null,
     money && live && can("edit") ? item(tr("Enter the Bank's Table"), () => setOpen("table")) : null,
-    live && can("edit") ? item(tr("Files That Use It"), () => setOpen("files")) : null,
+    // A loan that follows a table takes the lender's new one instead.
+    status === "ACTIVE" && money && loan.interest_on === "BALANCE" && ["SIMPLE", "COMPOUND"].includes(loan.interest_method) && can("approve") ? item(tr("Change the Rate"), () => setOpen("rate")) : null,
+    status === "ACTIVE" && money && can("edit") ? item(tr("Settle Without Money"), () => setOpen("settle")) : null,
+    status === "ACTIVE" && money && can("approve") ? item(tr("Add a Penalty"), () => setOpen("penalty")) : null,
+    live && !lent && can("edit") ? item(tr("Files That Use It"), () => setOpen("files")) : null,
     status !== "CANCELLED" && can("edit") ? item(tr("Reminders"), () => setOpen("reminders")) : null,
     status !== "CANCELLED" && can("edit") ? item(tr("Loan Details"), () => setOpen("details")) : null,
     status === "ACTIVE" && !money && can("approve") ? item(takes(loan) === "GUARANTEE" ? tr("Release the Guarantee") : tr("Close This Credit"), () => void end()) : null,
@@ -148,10 +155,14 @@ export function LoanActions({
       )}
       {open === "receive" && <ReceiveDialog {...windowProps} />}
       {open === "table" && <TableDialog {...windowProps} />}
+      {open === "rate" && <RateDialog {...windowProps} />}
       {open === "files" && <FilesDialog {...windowProps} />}
       {open === "reminders" && <RemindersDialog {...windowProps} />}
       {open === "details" && <DetailsDialog {...windowProps} />}
       {open === "repay" && <RepayDialog {...windowProps} />}
+      {open === "paid_back" && <PaidBackDialog {...windowProps} />}
+      {open === "settle" && <SettleDialog {...windowProps} />}
+      {open === "penalty" && <PenaltyDialog {...windowProps} />}
     </div>
   );
 }

@@ -95,8 +95,8 @@ export function LoansPage() {
       render: (l) =>
         l.next ? (
           <span className="block">
-            <span className={l.next.status === "LATE" ? "num font-medium text-destructive" : "num"}>{money(l.next.payment, l.currency)}</span>
-            <span className="micro block">{l.next.status === "LATE" ? tv("late since {{date}}", { date: dateFmt(l.next.due_on) }) : dateFmt(l.next.due_on)}</span>
+            <span className={l.next.late ? "num font-medium text-destructive" : "num"}>{money(l.next.payment, l.currency)}</span>
+            <span className="micro block">{l.next.late ? tv("late since {{date}}", { date: dateFmt(l.next.due_on) }) : dateFmt(l.next.due_on)}</span>
           </span>
         ) : (
           ""
