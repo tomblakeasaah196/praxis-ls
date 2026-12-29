@@ -34,7 +34,7 @@ import { dateDmy } from "@/lib/format";
 import * as api from "@/lib/smartcomm-api";
 import type { CallCard, CallTranscriptView } from "@/lib/smartcomm-api";
 import { provenanceLabel } from "./call-provenance";
-import { TranscriptConversation } from "./transcript-conversation";
+import { RecordingStartedAt, TranscriptConversation } from "./transcript-conversation";
 import { callDuration, callStartedAt, isConversation } from "./call-labels";
 
 /** The attributed transcript, opened on demand. */
@@ -78,6 +78,7 @@ function TranscriptPanel({ callId, onClose }: { callId: string; onClose: () => v
       )}
       {view && (
         <div className="mt-1 space-y-2">
+          <RecordingStartedAt view={view} className="text-xs" />
           {isConversation(view) ? (
             <TranscriptConversation turns={view.turns || []} compact />
           ) : (

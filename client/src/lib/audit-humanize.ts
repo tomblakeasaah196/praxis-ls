@@ -511,6 +511,7 @@ const SPECIALS: Record<string, SpecialText> = {
   "comms.call_ended": { text: "A call ended", kind: "generic" },
   "comms.call_records_erased": { text: "You erased call records", kind: "delete", sensitive: true },
   "comms.call_started": { text: "You started a call", kind: "create" },
+  "comms.call_recording_on": { text: "You turned on recording during a call", kind: "update" },
   "comms.call_summary_drafted": { text: "A call summary was drafted", kind: "create" },
   "comms.call_transcribed": { text: "A call was transcribed", kind: "update" },
   "comms.call_transcription_failed": { text: "A call transcription failed", kind: "generic" },

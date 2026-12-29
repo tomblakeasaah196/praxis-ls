@@ -27,7 +27,7 @@ const { logger } = require("../../config/logger");
 const clock = require("./smartcomm.call.clock");
 const presence = require("./smartcomm.presence");
 const signals = require("./smartcomm.call.signals");
-const { CALL_SCREENS } = require("./smartcomm.call.vocab");
+const { CALL_SCREENS, APP_LEVELS } = require("./smartcomm.call.vocab");
 
 const cref = (id) => "comms_call:" + id;
 
@@ -100,10 +100,13 @@ async function recordingEnabled(client) {
   }
 }
 
-/** Is THIS call being recorded: the tenant's switches, and not declined by
- *  the callee when answering (audit G5). */
+/**
+ * Is THIS call being recorded: the tenant's switches, and the caller's choice
+ * (G0; owner, 29/12/2026). A call dialled before 16510 has no choice on it and
+ * follows the old rule: recorded, unless the person called refused then.
+ */
 async function recordingForCall(client, call) {
-  if (call && call.recording_declined_at) return false;
+  if (call && (call.recording_declined_at || call.recording_on === false)) return false;
   return recordingEnabled(client);
 }
 
@@ -290,8 +293,11 @@ async function calleeIsBusy(client, { groupId, callerId, calleeId, tenantMeta, e
  * channel's other member, resolved server-side: the client names a channel,
  * never a person, so there is no id to get wrong and no way to dial a user
  * who is not in the conversation.
+ *
+ * `record` is the caller's choice, on unless they say otherwise; `app` is how
+ * new their page is (0: it did not say).
  */
-async function createCall(client, { groupId, actor, tenantMeta = null, env = "live" }) {
+async function createCall(client, { groupId, actor, tenantMeta = null, env = "live", record = true, app = 0 }) {
   await assertMember(client, groupId, actor.user_id);
   const partner = await repo.directPartner(client, { groupId, userId: actor.user_id });
   if (!partner) {
@@ -327,6 +333,10 @@ async function createCall(client, { groupId, actor, tenantMeta = null, env = "li
     throw await calleeIsBusy(client, { groupId, callerId: actor.user_id, calleeId: partner.user_id, tenantMeta, env });
   }
 
+  // Stored as it will be: a call of a company that does not record is a call
+  // that is not recorded, whatever the tick said.
+  const available = await recordingEnabled(client);
+  const recording = available && record !== false;
   // The relay token is written with the row, so the dial response can mint
   // a credential even if the callee declines before it is sent (audit C2).
   const { newCallToken } = require("./smartcomm.turn.service");
@@ -335,6 +345,8 @@ async function createCall(client, { groupId, actor, tenantMeta = null, env = "li
     callerId: actor.user_id,
     calleeId: partner.user_id,
     turnToken: newCallToken(),
+    recordingOn: recording,
+    callerApp: app,
   });
   if (!call) {
     // Lost the race: one of the two just took a call between the check and
@@ -363,16 +375,14 @@ async function createCall(client, { groupId, actor, tenantMeta = null, env = "li
   // instead of being looked up client-side (where a failed lookup would read
   // as "someone" ringing).
   const callerName = await fullName(client, actor.user_id);
-  const recording = await recordingEnabled(client);
   const settings = await callSettings(client);
   const ringPayload = {
     call_id: call.call_id,
     group_id: call.group_id,
     from: { user_id: actor.user_id, name: callerName },
     ring_timeout_s: RING_TIMEOUT_S,
-    // The callee's consent banner depends on this arriving WITH the ring: a
-    // banner that appears a second into the call is a banner that was not there
-    // when the call started.
+    // The person called reads whether the call is recorded BEFORE answering, so
+    // it arrives with the ring. A change of mind follows as `call:recording`.
     recording_enabled: recording,
     // PR-3: the ring is also where the tenant's noise-filter default arrives,
     // for the same reason — an engine that starts unfiltered and is told about
@@ -406,14 +416,39 @@ async function createCall(client, { groupId, actor, tenantMeta = null, env = "li
     ice: await iceFor(client, call, settings),
     call_key: keyFor(call, actor.user_id, tenantMeta),
     recording_enabled: recording,
+    // Whether there is a choice to make at all: the caller's tick shows only then.
+    recording_available: available,
     noise_suppression: settings.noise_suppression,
   };
 }
 
-/** The callee answers. Must happen while the call is still RINGING — the
- *  five-second grace in the guide is the UI's, not the row's: a ring that
- *  timed out is NO_ANSWER and cannot be answered after. */
-async function acceptCall(client, { id, actor, tenantMeta = null, env = "live", record = true }) {
+/**
+ * What a page opened before 16510 is told when it answers a recorded call and
+ * asks for it not to be. Such a page prints the server's sentence as it
+ * comes and cannot hold the French of one written after it, so it is sent in
+ * the reader's language.
+ */
+const CALL_IS_RECORDED = Object.freeze({
+  en: "Calls here are recorded. Reload into the new version, then press Answer.",
+  fr: "Les appels sont enregistrés ici. Rechargez la nouvelle version, puis appuyez sur Répondre.",
+});
+async function callIsRecorded(client, userId) {
+  const { appLanguage } = require("../../shared/notifications/mail/language");
+  const lang = await appLanguage(client, userId);
+  return new AppError("CALL_IS_RECORDED", CALL_IS_RECORDED[lang] || CALL_IS_RECORDED.en, 409);
+}
+
+/**
+ * The callee answers. Must happen while the call is still RINGING — the
+ * five-second grace in the guide is the UI's, not the row's: a ring that
+ * timed out is NO_ANSWER and cannot be answered after.
+ *
+ * Whether the call is recorded is the caller's choice alone (owner,
+ * 29/12/2026). `record: false` can only come from a page opened before that:
+ * its reader believes nothing will be recorded, so a call that IS recorded is
+ * refused rather than answered and recorded behind their back.
+ */
+async function acceptCall(client, { id, actor, tenantMeta = null, env = "live", record = true, app = 0 }) {
   const call = await repo.findCall(client, id);
   if (!call || (call.caller_id !== actor.user_id && call.callee_id !== actor.user_id)) {
     throw new AppError("NOT_FOUND", "Call not found", 404);
@@ -421,19 +456,22 @@ async function acceptCall(client, { id, actor, tenantMeta = null, env = "live", 
   if (call.caller_id === actor.user_id) {
     throw new AppError("BAD_ROLE", "The caller cannot answer their own call", 422);
   }
-  // "Answer without recording" (PR-6, audit G5): the callee's choice is on
-  // the row, so the pipeline refuses this call's parts and neither end arms.
-  const fields = { connected_at: new Date().toISOString() };
-  if (record === false) {
-    fields.recording_declined_at = fields.connected_at;
-    fields.recording_declined_by = actor.user_id;
+  const refusesRecording = record === false;
+  if (refusesRecording && call.status === "RINGING" && await recordingForCall(client, call)) {
+    throw await callIsRecorded(client, actor.user_id);
   }
   const updated = await repo.transition(client, {
     callId: id,
     fromStatus: "RINGING",
     status: "IN_CALL",
-    fields,
+    fields: { connected_at: new Date().toISOString(), callee_app: app },
+    ...(refusesRecording ? { recordingAsRead: call.recording_on ?? null } : {}),
   });
+  if (!updated && refusesRecording) {
+    // The caller ticked it again between the read and the answer: look afresh.
+    const now = await repo.findCall(client, id);
+    if (now && now.status === "RINGING") return acceptCall(client, { id, actor, tenantMeta, env, record, app });
+  }
   if (!updated) {
     throw new AppError("CALL_MOVED_ON", "This call has already ended", 409);
   }
@@ -462,6 +500,81 @@ async function acceptCall(client, { id, actor, tenantMeta = null, env = "live", 
     recording_enabled: recording,
     noise_suppression: settings.noise_suppression,
   };
+}
+
+/**
+ * POST /calls/:id/record: the caller decides whether this call is recorded
+ * (G0; owner, 29/12/2026).
+ *
+ * While it rings, both ways: nothing is recorded before the answer. During the
+ * call only on, and it stays on: once people have been told they are recorded,
+ * a switch back would leave them guessing what was kept. Turned on during the
+ * call, `recording_on_at` is where the transcript starts.
+ *
+ * Both people's screens are told (`call:recording`), and while it rings so is a
+ * notification already on a locked phone, which can be answered from there.
+ */
+async function setRecording(client, { id, actor, on, tenantMeta = null, env = "live" }) {
+  const call = await repo.findCall(client, id);
+  if (!call || (call.caller_id !== actor.user_id && call.callee_id !== actor.user_id)) {
+    throw new AppError("NOT_FOUND", "Call not found", 404);
+  }
+  if (call.caller_id !== actor.user_id) {
+    throw new AppError("NOT_CALLER", "Only the caller decides whether this call is recorded.", 403);
+  }
+  if (call.status !== "RINGING" && call.status !== "IN_CALL") {
+    throw new AppError("CALL_MOVED_ON", "This call has already ended", 409);
+  }
+  const during = call.status === "IN_CALL";
+  const already = await recordingForCall(client, call);
+  if (already === on) return recordingAnswer(call, on);
+  if (!on && during) {
+    throw new AppError("RECORDING_STAYS_ON", "Recording cannot be stopped during a call.", 409);
+  }
+  if (on && !(await recordingEnabled(client))) throw recordingOff();
+  if (on && during && Number(call.callee_app || 0) < APP_LEVELS.recordingChoice) {
+    // Their page would show nothing and record nothing.
+    const name = (await fullName(client, call.callee_id)) || "The other person";
+    throw new AppError("OTHER_APP_OLD", `${name} has an old version open. Ask them to press Reload, then try again.`, 409);
+  }
+
+  const at = during ? new Date().toISOString() : null;
+  const updated = await repo.setRecordingOn(client, {
+    callId: id, fromStatus: call.status, on, at, by: during ? actor.user_id : null,
+  });
+  // Answered, or ended, between the read and the write: the rules are now the
+  // other ones, so the request is looked at again.
+  if (!updated) return setRecording(client, { id, actor, on, tenantMeta, env });
+
+  if (during) {
+    const actorId = await resolveActorId(client, actor.user_id);
+    await emitEvent(client, {
+      eventTypeKey: events.CALL_RECORDING_ON, moduleKey: events.MODULE, entityRef: cref(id), actorUserId: actorId,
+    });
+    await audit(client, {
+      actorUserId: actorId, action: events.CALL_RECORDING_ON, moduleKey: events.MODULE, entityRef: cref(id), before: call, after: updated,
+    });
+  }
+  const payload = { call_id: id, on, at: updated.recording_on_at || null, by: { user_id: actor.user_id } };
+  rtToUser(call.caller_id, "call:recording", payload, { env });
+  rtToUser(call.callee_id, "call:recording", payload, { env });
+  if (!during) void enqueueRingRecording({ callId: id, tenantMeta, env });
+  logger.info({ callId: id, on, during }, "call: the caller set the recording");
+  return recordingAnswer(updated, on);
+}
+
+/** What a page reads of a call's recording: is it on, and since when if it was
+ *  turned on during the call. */
+const recordingAnswer = (call, on) => ({
+  call_id: call.call_id, recording_enabled: on, recording_on_at: on ? call.recording_on_at || null : null,
+});
+
+/** The refusal while the company's own switch is off, the same wherever it is
+ *  met (the caller's button, a part that arrives). */
+function recordingOff() {
+  return new AppError("RECORDING_OFF", "Call recording is switched off for this company", 409, {
+    user_message: "Call recording is switched off for your company.",
+  });
 }
 
 /** The callee refuses. A hang-up from the CALLEE while still RINGING is the
@@ -784,15 +897,25 @@ async function livenessVerdict(call, { tenantSlug, env }, now = Date.now()) {
  * answers the liveness sweep, and the 30-minute cap still ends the call
  * whatever any client claims. A beat for a call that is not in progress, or
  * from somebody who is not in it, is the same 404 as everything else here.
+ *
+ * The answer also says whether the call is recorded (G0): a page that was
+ * locked, or whose live connection was away, when the caller turned it on never
+ * heard `call:recording`, and must neither stay silent about it nor leave its
+ * side out. `app` is how new the page is; one that does not say changes nothing.
  */
-async function recordMediaBeat(client, { id, actor, tenantMeta = null, env = "live" }) {
+async function recordMediaBeat(client, { id, actor, tenantMeta = null, env = "live", app = null }) {
   const call = await repo.findCall(client, id);
   if (!call || (call.caller_id !== actor.user_id && call.callee_id !== actor.user_id)) {
     throw new AppError("NOT_FOUND", "Call not found", 404);
   }
   if (call.status !== "IN_CALL") return { recorded: false, status: call.status };
+  const side = call.caller_id === actor.user_id ? "caller" : "callee";
+  if (Number.isInteger(app) && Number(call[`${side}_app`] || 0) !== app) {
+    await repo.setCallApp(client, { callId: id, side, app });
+  }
+  const said = { status: call.status, ...recordingAnswer(call, await recordingForCall(client, call)) };
   const slug = (tenantMeta && tenantMeta.slug) || requestContext.getTenant();
-  if (!slug) return { recorded: false, status: call.status };
+  if (!slug) return { recorded: false, ...said };
   try {
     await presence.markMediaAlive(require("../../config/redis").getClient(), {
       slug, env, userId: actor.user_id, callId: call.call_id,
@@ -802,9 +925,9 @@ async function recordMediaBeat(client, { id, actor, tenantMeta = null, env = "li
     // caller: a Redis blip costs this call a longer liveness window, nothing
     // that the client can or should do anything about.
     logger.debug({ err, callId: id }, "call: media beat not recorded");
-    return { recorded: false, status: call.status };
+    return { recorded: false, ...said };
   }
-  return { recorded: true, status: call.status };
+  return { recorded: true, ...said };
 }
 
 async function endDisconnected(client, call, { tenantSlug, tenantMeta, env }) {
@@ -940,6 +1063,21 @@ async function enqueueRingPush({ callId, tenantMeta, env = "live", alert = 0 }) 
   }
 }
 
+/**
+ * Queue the ring notification again after the caller changed the recording
+ * while it rings, so a locked phone never says the wrong thing (G0). One job
+ * per change: the last one to run reads the row as it then is. Never throws.
+ */
+async function enqueueRingRecording({ callId, tenantMeta, env = "live" }) {
+  if (!callId || !tenantMeta) return null;
+  try {
+    return await enqueueRingJob("recording", { callId, tenantMeta, env }, { jobId: `callringrec-${callId}-${Date.now()}` });
+  } catch (err) {
+    logger.warn({ err, callId }, "call: could not queue the ring's new recording text");
+    return null;
+  }
+}
+
 /** Queue the cancel push for a ring that ended. Never throws. */
 async function enqueueRingCancel({ callId, outcome, tenantMeta, env = "live" }) {
   if (!callId || !tenantMeta) return null;
@@ -990,19 +1128,53 @@ async function ringPush(client, { callId, alert = 0, tenantSlug = null, tenantMe
   if (alert < RING_MAX_REALERTS && left * 1000 > RING_REALERT_MS) {
     void enqueueRingPush({ callId, tenantMeta, env, alert: alert + 1 });
   }
+  // The row as it was claimed: the caller may have changed the recording since
+  // the read above.
+  const result = await sendRing(client, claimed, { left, alert });
+  logger.info(
+    { callId: call.call_id, alert, tenantSlug: tenantSlug || null, env, sent: result && result.sent, reason: result && result.reason },
+    "call: ring pushed",
+  );
+  return { pushed: true, alert, delivery: result };
+}
 
+/**
+ * The caller changed the recording while it rings (the job's body): the
+ * notification on the callee's devices is replaced under its own tag, without
+ * ringing again. Nothing to replace when no ring push went out yet: the first
+ * one reads the row and is right already.
+ */
+async function ringRecording(client, { callId, tenantSlug = null }) {
+  const call = await repo.findCall(client, callId);
+  if (!call) return { pushed: false, reason: "call not found" };
+  if (call.status !== "RINGING") return { pushed: false, reason: "no longer ringing" };
+  if (!call.ring_push_sent_at) return { pushed: false, reason: "no ring was pushed" };
+  const left = ringSecondsLeft(call);
+  if (left <= 0) return { pushed: false, reason: "ring window over" };
+  const result = await sendRing(client, call, { left, alert: Math.max(0, Number(call.ring_alerts || 1) - 1), again: false });
+  logger.info({ callId, tenantSlug: tenantSlug || null, sent: result && result.sent }, "call: ring's recording text replaced");
+  return { pushed: true, delivery: result };
+}
+
+/**
+ * One ring notification to every device of the callee. It says whether the call
+ * is recorded, because it can be answered from the lock screen (G0). `again`:
+ * alert the person anew; false replaces the text in silence.
+ */
+async function sendRing(client, call, { left, alert, again = true }) {
   const callerName = await fullName(client, call.caller_id);
+  const recording = await recordingForCall(client, call);
   const expiresAt = new Date(new Date(call.started_at).getTime() + RING_TIMEOUT_S * 1000).toISOString();
   const push = require("../../shared/push/push.service");
   // English here like every server string; the service worker renders the
   // body and actions in the device's language. The title is the caller.
-  const result = await push.sendToUser(client, {
+  return push.sendToUser(client, {
     user_id: call.callee_id,
     title: callerName || "Praxis LS",
-    body: "Incoming call",
+    body: `Incoming call. ${recording ? "This call is recorded." : "This call is not recorded."}`,
     url: `/comms?ring=${call.call_id}`,
     tag: `call:${call.call_id}`,
-    renotify: true,
+    renotify: again,
     requireInteraction: true,
     vibrate: [...RING_VIBRATE],
     urgency: "high",
@@ -1021,13 +1193,9 @@ async function ringPush(client, { callId, alert = 0, tenantSlug = null, tenantMe
       caller_name: callerName,
       expires_at: expiresAt,
       alert,
+      recording,
     },
   });
-  logger.info(
-    { callId: call.call_id, alert, tenantSlug: tenantSlug || null, env, sent: result && result.sent, reason: result && result.reason },
-    "call: ring pushed",
-  );
-  return { pushed: true, alert, delivery: result };
 }
 
 const CANCEL_TITLES = Object.freeze({
@@ -1080,15 +1248,18 @@ async function ringCancel(client, { callId, outcome = "ended", tenantSlug = null
 async function listRinging(client, actor) {
   const rows = await repo.listRingingForUser(client, { userId: actor.user_id, windowS: RING_TIMEOUT_S });
   if (!rows.length) return [];
-  const recording = await recordingEnabled(client);
   const settings = await callSettings(client);
-  return rows.map((r) => ({
-    ...publicCall(r),
-    caller_name: r.caller_name || null,
-    ring_seconds_left: Number(r.ring_seconds_left) || 0,
-    recording_enabled: recording,
-    noise_suppression: settings.noise_suppression,
-  }));
+  const out = [];
+  for (const r of rows) {
+    out.push({
+      ...publicCall(r),
+      caller_name: r.caller_name || null,
+      ring_seconds_left: Number(r.ring_seconds_left) || 0,
+      recording_enabled: await recordingForCall(client, r),
+      noise_suppression: settings.noise_suppression,
+    });
+  }
+  return out;
 }
 
 /**
@@ -1103,6 +1274,7 @@ async function currentCall(client, actor) {
     ...publicCall(call),
     side: call.caller_id === actor.user_id ? "caller" : "callee",
     since: call.connected_at || call.started_at,
+    recording_enabled: await recordingForCall(client, call),
   };
 }
 
@@ -1267,10 +1439,14 @@ async function listCalls(client, actor) {
   return (await repo.listCallsForUser(client, actor.user_id)).map(publicCall);
 }
 
-/** What a page holding only the call's key is told: how the call stands. */
-function heldCallState(call) {
+/** What a page holding only the call's key is told: how the call stands, and
+ *  whether it is recorded. */
+async function heldCallState(client, call) {
   const { call_id: id, status, end_reason: reason, connected_at: connectedAt, ended_at: endedAt, duration_seconds: seconds } = call;
-  return { call_id: id, status, end_reason: reason, connected_at: connectedAt, ended_at: endedAt, duration_seconds: seconds };
+  return {
+    call_id: id, status, end_reason: reason, connected_at: connectedAt, ended_at: endedAt, duration_seconds: seconds,
+    ...recordingAnswer(call, await recordingForCall(client, call)),
+  };
 }
 
 async function getCall(client, { id, actor }) {
@@ -1290,8 +1466,8 @@ async function getCall(client, { id, actor }) {
     [id],
   );
   if (!rows[0]) throw new AppError("NOT_FOUND", "Call not found", 404);
-  // Every call row a client reads carries the recording switch, so a screen
-  // opened mid-call (or a reload) knows whether to show the consent banner.
+  // Every call row a client reads says whether the call is recorded, so a screen
+  // opened mid-call (or a reload) says it too.
   return { ...publicCall(rows[0]), recording_enabled: await recordingForCall(client, rows[0]) };
 }
 
@@ -1326,6 +1502,8 @@ module.exports = {
   // The one recording-flag helper (audit B14): the pipeline reads it too.
   recordingEnabled,
   recordingForCall,
+  recordingOff,
+  setRecording,
   processingDisclosure,
   callScreen,
   setCallScreen,
@@ -1335,8 +1513,10 @@ module.exports = {
   companySettings,
   ackRing,
   ringPush,
+  ringRecording,
   ringCancel,
   enqueueRingPush,
+  enqueueRingRecording,
   enqueueRingCancel,
   listRinging,
   testRing,

@@ -4,19 +4,22 @@
  * While the caller's conversation is open, this strip at the top of the thread
  * replaces the ring card, so there is only ever one Answer button; once
  * answered it becomes the live-call strip (name, clock, mute, open the call,
- * hang up, and a line when the other side's microphone is muted), and the
- * docked bar steps aside. "Open the call" shows the full
- * call screen (quality, noise filter, the recording notice); while it is open
+ * hang up, whether the call is recorded and the caller's own control for it,
+ * and a line when the other side's microphone is muted), and the docked bar
+ * steps aside. "Open the call" shows the full
+ * call screen (quality, noise filter, the sound); while it is open
  * the strip steps aside in turn, so End call is never on screen twice
  * (call-view.ts). It sits in the thread's layout flow.
  */
 import * as React from "react";
-import { tr, trc, tv } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { PhoneIcon, PhoneDownIcon, MicIcon, MicOffIcon, ExpandIcon } from "@/components/ui/icons";
-import { useCall, answer, decline, hangup, setMuted } from "./call-session";
-import { AnswerProblem, CalledMeanwhileLine, KeepScreenOnNote, PeerMutedLine, RecordingNotice } from "./call-parts";
-import { fmtClock, ringingFor, RING_WINDOW_S } from "./call-time";
+import { useCall, answer, chooseRecording, decline, hangup, setMuted } from "./call-session";
+import {
+  AnswerProblem, CalledMeanwhileLine, KeepScreenOnNote, PeerMutedLine, RecordingChoice, RecordingNotice,
+} from "./call-parts";
+import { fmtClock, ringingFor, RING_WINDOW_S, showsRecordingNotice } from "./call-time";
 import { useCallView, setCallView, stripOnScreen } from "./call-view";
 
 /** The strip for `groupId`'s call, or nothing when no call is on it. */
@@ -50,14 +53,9 @@ export function ThreadCallStrip({ groupId }: { groupId: string | null | undefine
           <Button variant="confirm" size="sm" onClick={() => void answer()} icon={<PhoneIcon width={14} height={14} />}>
             {tr("Answer")}
           </Button>
-          {call.recordingEnabled && (
-            <Button variant="outline" size="sm" onClick={() => void answer({ record: false })} icon={null}>
-              {tr("Answer Without Recording")}
-            </Button>
-          )}
         </div>
         <AnswerProblem text={call.answerError} />
-        {call.recordingEnabled && <RecordingNotice future />}
+        <RecordingNotice recorded={call.recordingEnabled} />
       </section>
     );
   }
@@ -74,11 +72,6 @@ export function ThreadCallStrip({ groupId }: { groupId: string | null | undefine
       className="flex flex-col border-b border-border bg-card px-4 py-2"
     >
       <div className="flex items-center gap-2">
-        {call.recordingEnabled && (
-          <span className="inline-block h-2 w-2 flex-none rounded-full bg-destructive" title={trc("Recorded", "call")}>
-            <span className="sr-only">{trc("Recorded", "call")}</span>
-          </span>
-        )}
         <p className="min-w-0 flex-1 truncate text-sm">
           <span className="font-semibold">{who}</span>{" "}
           <span className="font-mono tabular-nums text-muted-foreground">{status}</span>
@@ -97,6 +90,18 @@ export function ThreadCallStrip({ groupId }: { groupId: string | null | undefine
           {tr("End Call")}
         </Button>
       </div>
+      {showsRecordingNotice(call.phase, call.recordingChoice) && (
+        <RecordingNotice recorded={call.recordingEnabled} started={call.recordingStarted} />
+      )}
+      <RecordingChoice
+        phase={call.phase}
+        choice={call.recordingChoice}
+        recorded={call.recordingEnabled}
+        busy={call.recordingBusy}
+        problem={call.recordingProblem}
+        onChoose={(on) => void chooseRecording(on)}
+        className="mt-1"
+      />
       {/* Under the row, in the flow: the other side's microphone. The name is
           on the row above, so the short form is enough. */}
       <PeerMutedLine muted={call.peerMuted === true && call.phase === "in_call"} />

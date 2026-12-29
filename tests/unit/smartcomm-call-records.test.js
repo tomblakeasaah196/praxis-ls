@@ -547,6 +547,63 @@ describe("helpers", () => {
       .toBe("Aucun enregistrement du côté de Bruno.");
   });
 
+  /* Turned on during the call (G0): the transcript starts there, and what came
+     before is not missing. */
+  describe("a recording turned on at 04:10", () => {
+    const connected = "2026-12-29T10:00:00.000Z";
+    const late = (over = {}) => endedCall({
+      connected_at: connected, ended_at: "2026-12-29T10:09:10.000Z", duration_seconds: 550,
+      recording_on: true, recording_on_at: "2026-12-29T10:04:10.000Z", caller_parts_declared: 2, callee_parts_declared: 2, ...over,
+    });
+    const parts = [
+      part("caller", 1, { transcript_status: "OK", duration_seconds: 120 }),
+      part("caller", 2, { transcript_status: "OK", duration_seconds: 60 }),
+      part("callee", 1, { transcript_status: "OK", duration_seconds: 120 }),
+      part("callee", 2, { transcript_status: "OK", duration_seconds: 60 }),
+    ];
+    const names = { caller: "Awa Diallo", callee: "Bruno Kamga" };
+
+    test("no gap before it, and nothing is missing", () => {
+      expect(pipeline.recordingStartS(late())).toBe(250);
+      expect(pipeline.recordingStartS(endedCall())).toBe(0);
+      expect(pipeline.transcriptGaps({ call: late(), parts })).toEqual([]);
+      const verdict = pipeline.assess({ call: late(), parts, names });
+      expect(verdict).toMatchObject({ certified: true, state: "CERTIFIED", gaps: [], failures: [] });
+      expect(verdict.note("en")).toBe("");
+    });
+
+    test("a gap after it is told in the call's own minutes", () => {
+      const holed = parts.map((p) => (p.side === "caller" && p.part_index === 2 ? { ...p, transcript_status: "FAILED" } : p));
+      expect(pipeline.transcriptGaps({ call: late(), parts: holed })).toEqual([{ side: "caller", from_s: 370, to_s: 430, parts: [2] }]);
+      expect(pipeline.assess({ call: late(), parts: holed, names }).note("en")).toBe("Not transcribed: 06:10–07:10 (Awa Diallo).");
+    });
+
+    test("the transcript opens with when it started, and each turn carries the call's own time", () => {
+      const rows = [
+        { side: "caller", part_index: 1, text: "we agree", language: "en", provider: "groq", certified: true, segments: [{ start: 2, end: 4, text: "we agree" }] },
+        { side: "callee", part_index: 2, text: "on Monday", language: "en", provider: "groq", certified: true, segments: [{ start: 5, end: 7, text: "on Monday" }] },
+      ];
+      const built = pipeline.buildAttributedTranscript({ rows, names, gaps: [], parts, startS: 250 });
+      expect(built.text.startsWith("Recording started at 04:10\n\nCaller (Awa Diallo):")).toBe(true);
+      expect(built.turns.map((t) => [t.side, t.at_s])).toEqual([["caller", 252], ["callee", 375]]);
+      // On from the answer: no such line, and the clock starts at zero.
+      expect(pipeline.buildAttributedTranscript({ rows, names, gaps: [], parts }).text).not.toMatch(/Recording started/);
+    });
+
+    test("the model is told, so it cannot take the silence before for the call", () => {
+      const at = (startS) => pipeline.summaryPrompt({ transcript: "x", meta: { language: "en", startS } }).user;
+      expect(at(250)).toMatch(/Recording started at 04:10/);
+      expect(at(0)).not.toMatch(/Recording started/);
+    });
+
+    test("the transcript read says when, for the page to show", async () => {
+      mockStore.current.calls.set(CALL, late());
+      expect((await pipeline.getTranscript(client(), { callId: CALL, actor: caller })).recording_started_s).toBe(250);
+      mockStore.current.calls.set(CALL, endedCall());
+      expect((await pipeline.getTranscript(client(), { callId: CALL, actor: caller })).recording_started_s).toBeNull();
+    });
+  });
+
   test("A2: finalise is ready only when both sides declared and every declared part has a result", () => {
     const parts = [
       part("caller", 1, { transcript_status: "OK" }),
@@ -1795,17 +1852,26 @@ describe("reads", () => {
 
 /* ── PR-6: consent, quiet hours, text retention and erasure ─────────────── */
 
-describe("answer without recording and the tenant's switch (audit G1, G5)", () => {
+describe("a call its caller does not record, and the tenant's switch (G0, audit G1)", () => {
   const upload = (over = {}, c = client()) => pipeline.registerPart(c, {
     callId: CALL, actor: caller, side: "caller", partIndex: 1, partCount: 1, durationMs: 118_400,
     file: { buffer: WEBM, mimetype: "audio/webm" }, slug: "acme", tenantMeta, env: "live", ...over,
   });
 
-  test("a part of a call answered without recording is refused, and nothing is stored", async () => {
-    mockStore.current.calls.set(CALL, endedCall({ status: "IN_CALL", ended_at: null, recording_declined_at: new Date().toISOString() }));
-    await expect(upload()).rejects.toMatchObject({ code: "RECORDING_DECLINED", status: 409 });
+  // Not recorded by the caller's choice, or (before 16510) by the person called.
+  const UNRECORDED = [["not ticked", { recording_on: false }], ["refused before 16510", { recording_declined_at: new Date().toISOString() }]];
+
+  test.each(UNRECORDED)("a part is refused, and nothing is stored: %s", async (_why, over) => {
+    mockStore.current.calls.set(CALL, endedCall({ status: "IN_CALL", ended_at: null, ...over }));
+    await expect(upload()).rejects.toMatchObject({ code: "CALL_NOT_RECORDED", status: 409, message: "This call is not recorded." });
     expect(storage.put).not.toHaveBeenCalled();
     expect(mockStore.current.parts).toHaveLength(0);
+  });
+
+  test("a part of a call its caller records is stored", async () => {
+    mockStore.current.calls.set(CALL, endedCall({ status: "IN_CALL", ended_at: null, recording_on: true }));
+    await upload();
+    expect(storage.put).toHaveBeenCalledTimes(1);
   });
 
   test("with the tenant's own switch off, a part is refused", async () => {
@@ -1814,16 +1880,16 @@ describe("answer without recording and the tenant's switch (audit G1, G5)", () =
     expect(storage.put).not.toHaveBeenCalled();
   });
 
-  test("finalise marks a declined call NO_RECORDING and drafts nothing", async () => {
-    mockStore.current.calls.set(CALL, endedCall({ recording_declined_at: new Date().toISOString() }));
+  test.each(UNRECORDED)("finalise marks it NO_RECORDING and drafts nothing: %s", async (_why, over) => {
+    mockStore.current.calls.set(CALL, endedCall(over));
     const out = await pipeline.finaliseCall({ withDb: db().withDb, callId: CALL, tenantMeta, env: "live", origin: "upload", deadline: true });
-    expect(out).toEqual({ skipped: "no_recording", reason: "declined" });
+    expect(out).toEqual({ skipped: "no_recording", reason: "not_recorded" });
     expect(mockStore.current.calls.get(CALL).transcription_state).toBe("NO_RECORDING");
     expect(llm.chat).not.toHaveBeenCalled();
   });
 
-  test("the summary read says not recorded for a declined call", async () => {
-    mockStore.current.calls.set(CALL, endedCall({ recording_declined_at: new Date().toISOString() }));
+  test.each(UNRECORDED)("the summary read says not recorded: %s", async (_why, over) => {
+    mockStore.current.calls.set(CALL, endedCall(over));
     const out = await pipeline.getSummary(client(), { callId: CALL, actor: caller });
     expect(out.recording_enabled).toBe(false);
   });

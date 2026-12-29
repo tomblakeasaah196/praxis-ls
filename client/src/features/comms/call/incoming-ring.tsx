@@ -4,9 +4,9 @@
  * A solid card, never a layer over the app: top-right on a desktop, so the
  * screen the person is working on stays usable, and top-centre on a phone,
  * where it can open to a full solid screen. It says who is calling and whether
- * the call will be recorded, in the design the company chose (call-stage.tsx),
- * and offers Decline, Answer and (when the call would be recorded) Answer
- * without recording.
+ * the call is recorded, in the design the company chose (call-stage.tsx), and
+ * offers Decline and Answer. The caller decides about the recording (G0): the
+ * line changes here if they change their mind while it rings.
  *
  * The 60-second window is the server's (the ring's own clock job ends the
  * row). In the caller's own conversation the thread's banner replaces this
@@ -28,10 +28,9 @@ type Props = {
   photo?: string | null;
   /** The person being called, for the design that shows both. */
   me: Person;
-  /** Would this call be recorded if answered normally (the ring payload). */
+  /** Is this call recorded: the caller's choice, as it stands now. */
   recordingEnabled?: boolean;
   onAccept: () => void;
-  onAcceptWithoutRecording?: () => void;
   onDecline: () => void;
   /** Why the last press on Answer did not take; the phone goes on ringing. */
   problem?: string | null;
@@ -42,7 +41,7 @@ type Props = {
 
 export function IncomingRing({
   design, name, photo, me, recordingEnabled = false,
-  onAccept, onAcceptWithoutRecording, onDecline, problem = null, soundBlocked = false, onEnableSound,
+  onAccept, onDecline, problem = null, soundBlocked = false, onEnableSound,
 }: Props) {
   const [full, setFull] = React.useState(false);
   const who = name || tr("Someone");
@@ -65,7 +64,7 @@ export function IncomingRing({
     >
       <div className={cn("flex flex-col", full && "flex-1 md:flex-none")}>
         <div className="flex min-h-8 items-center justify-between gap-3">
-          {recordingEnabled ? <RecordingNotice future /> : <span />}
+          <RecordingNotice recorded={recordingEnabled} />
           <Button
             variant="ghost"
             size="icon"
@@ -97,11 +96,6 @@ export function IncomingRing({
         <CallKey design={design} tone="end" wide icon={<PhoneDownIcon width={18} height={18} />} label={tr("Decline")} onClick={onDecline} />
         <CallKey design={design} tone="answer" wide icon={<PhoneIcon width={18} height={18} />} label={tr("Answer")} onClick={onAccept} />
       </div>
-      {recordingEnabled && onAcceptWithoutRecording && (
-        <Button variant="ghost" size="sm" onClick={onAcceptWithoutRecording} icon={null} className="-my-1 text-muted-foreground">
-          {tr("Answer Without Recording")}
-        </Button>
-      )}
     </section>
   );
 }

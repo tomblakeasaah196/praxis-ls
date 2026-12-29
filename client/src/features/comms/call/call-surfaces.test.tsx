@@ -3,7 +3,7 @@
  *
  * Solid surfaces that never block the app on a desktop, token colours, banners
  * in the flow, a static timer name, a recording notice that names no company,
- * Answer without recording, and a docked bar with its own controls. Each
+ * the caller's own recording control, and a docked bar with its own. Each
  * screen is also run through axe, in both of the company's designs.
  */
 import type * as React from "react";
@@ -33,7 +33,7 @@ function expectSolid(el: HTMLElement) {
 
 describe("the incoming call card", () => {
   const ring = (over = {}) => {
-    const h = { onAccept: vi.fn(), onAcceptWithoutRecording: vi.fn(), onDecline: vi.fn() };
+    const h = { onAccept: vi.fn(), onDecline: vi.fn() };
     const view = render(<IncomingRing design="route" me={ME} name="Aïcha Ndongo" recordingEnabled {...h} {...over} />);
     return { ...h, view };
   };
@@ -48,11 +48,11 @@ describe("the incoming call card", () => {
     expectSolid(card);
   });
 
-  it.each(DESIGNS)("%s: names the caller and says the call will be recorded, with the rest behind the ⓘ (F6, G2)", async (design) => {
+  it.each(DESIGNS)("%s: names the caller and says the call is recorded, with the rest behind the ⓘ (F6, G2)", async (design) => {
     const { view } = ring({ design });
     expect(screen.getByRole("alertdialog", { name: "Aïcha Ndongo" })).toBeInTheDocument();
     expect(screen.getByText("Incoming voice call")).toBeInTheDocument();
-    expect(screen.getByText("Will be recorded").closest("[role='status']")).not.toBeNull();
+    expect(screen.getByText("This call is recorded.").closest("[role='status']")).not.toBeNull();
     expect(view.container.textContent).not.toMatch(VENDORS);
     // Off the card, and still told to a screen reader without opening it.
     const inView = () => screen.queryAllByText(/turned into a transcript and a summary/).filter((el) => !el.closest(".sr-only"));
@@ -75,20 +75,23 @@ describe("the incoming call card", () => {
     expect(view.container.querySelector(".call-ring-line")!.className).toMatch(/-scale-x-100/);
   });
 
-  it("offers Answer without recording when the call would be recorded (G5)", async () => {
+  it("offers Answer and Decline, and nothing about the recording: the caller decides (G0)", async () => {
     const h = ring();
-    await userEvent.click(screen.getByRole("button", { name: "Answer Without Recording" }));
-    expect(h.onAcceptWithoutRecording).toHaveBeenCalled();
+    const offered = screen.getAllByRole("button").map((b) => b.getAttribute("aria-label") || b.textContent);
+    expect(offered).toEqual(["About Recording", "Full Screen", "Decline", "Answer"]);
     await userEvent.click(screen.getByRole("button", { name: "Answer" }));
     expect(h.onAccept).toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Decline" }));
     expect(h.onDecline).toHaveBeenCalled();
   });
 
-  it("says nothing about recording, and offers no such choice, when nothing is recorded", () => {
-    ring({ recordingEnabled: false });
-    expect(screen.queryByText(/recorded/)).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Answer Without Recording" })).not.toBeInTheDocument();
+  it("says that a call is not recorded too, and changes the line in place when the caller changes it (G0)", () => {
+    const { view } = ring({ recordingEnabled: false });
+    const line = screen.getByText("This call is not recorded.").closest("[role='status']");
+    expect(line).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "About Recording" })).not.toBeInTheDocument();
+    view.rerender(<IncomingRing design="route" me={ME} name="Aïcha Ndongo" recordingEnabled onAccept={() => {}} onDecline={() => {}} />);
+    expect(screen.getByText("This call is recorded.").closest("[role='status']")).toBe(line);
   });
 
   it("uses the destructive and ok token pairs, with no pulsing (F2, F9)", () => {
@@ -146,8 +149,64 @@ describe("the call screen", () => {
     expect(view.container.innerHTML).not.toMatch(/absolute top-/);
     expect(screen.getByText("1 minute left")).toBeInTheDocument();
     expect(screen.getByText(/could not be uploaded/)).toBeInTheDocument();
-    expect(screen.getByText("Recorded")).toBeInTheDocument();
+    expect(screen.getByText("This call is recorded.")).toBeInTheDocument();
     expect(view.container.textContent).not.toMatch(VENDORS);
+  });
+
+  /* The caller's own control (G0). */
+  describe("whether it is recorded", () => {
+    const tick = () => screen.queryByRole("checkbox", { name: "Record This Call" });
+    const button = () => screen.queryByRole("button", { name: "Record This Call" });
+
+    it.each(DESIGNS)("%s: while it rings the caller has the tick, and presses it both ways", async (design) => {
+      const onChooseRecording = vi.fn();
+      const { view } = screenFor({ design, phase: "outgoing", recordingChoice: true, onChooseRecording });
+      expect(tick()).toBeChecked();
+      // The tick says it: no second line saying the same.
+      expect(screen.queryByText("This call is recorded.")).not.toBeInTheDocument();
+      await userEvent.click(tick()!);
+      expect(onChooseRecording).toHaveBeenLastCalledWith(false);
+      view.unmount();
+      screenFor({ design, phase: "outgoing", recordingChoice: true, recordingEnabled: false, onChooseRecording });
+      expect(tick()).not.toBeChecked();
+      await userEvent.click(tick()!);
+      expect(onChooseRecording).toHaveBeenLastCalledWith(true);
+    });
+
+    it.each(DESIGNS)("%s: in a call that is not recorded the caller can turn it on, and passes axe", async (design) => {
+      const onChooseRecording = vi.fn();
+      const { view } = screenFor({ design, recordingEnabled: false, recordingChoice: true, onChooseRecording });
+      expect(screen.getByText("This call is not recorded.")).toBeInTheDocument();
+      await userEvent.click(button()!);
+      expect(onChooseRecording).toHaveBeenCalledWith(true);
+      expect(await axe(view.container)).toHaveNoViolations();
+    });
+
+    it("once it records, nothing offers to stop it", () => {
+      const { view } = screenFor({ recordingChoice: true, recordingStarted: true });
+      expect(screen.getByText("Recording started").closest("[role='status']")).not.toBeNull();
+      expect(tick()).toBeNull();
+      expect(button()).toBeNull();
+      expect(view.container.innerHTML).not.toMatch(/stop/i);
+    });
+
+    it("the person called reads it and is offered nothing", () => {
+      screenFor({ recordingEnabled: false });
+      expect(screen.getByText("This call is not recorded.")).toBeInTheDocument();
+      expect(button()).toBeNull();
+    });
+
+    it("says why it did not take, beside the button", () => {
+      const words = "Aïcha has an old version open. Ask them to press Reload, then try again.";
+      screenFor({ recordingEnabled: false, recordingChoice: true, recordingProblem: words });
+      expect(screen.getByText(words)).toBeInTheDocument();
+      expect(button()).toBeEnabled();
+    });
+
+    it("says nothing before the server has answered the dial: nobody knows yet", () => {
+      screenFor({ phase: "dialing", recordingEnabled: false });
+      expect(screen.queryByText(/recorded/)).not.toBeInTheDocument();
+    });
   });
 
   it("names its timer once, not every second (F9)", () => {

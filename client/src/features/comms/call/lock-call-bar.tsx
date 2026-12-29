@@ -6,8 +6,9 @@
  * of its own here, with the time, Mute and End Call. It works by the key to this
  * one call (call-session.ts `held`), never by the session that was just ended.
  *
- * NO NAME. Whoever stands at a locked screen is told that a call is on, and
- * nothing about whom it is with.
+ * NO NAME. Whoever stands at a locked screen is told that a call is on and
+ * whether it is recorded, and nothing about whom it is with. Turning the
+ * recording on needs the session, so it waits for the unlock.
  */
 import * as React from "react";
 import { tr } from "@/lib/i18n";
@@ -16,7 +17,7 @@ import { PhoneDownIcon, MicIcon, MicOffIcon } from "@/components/ui/icons";
 import { endCallInAnyTab } from "@/lib/live-call";
 import { useCall, hangup, setMuted } from "./call-session";
 import { fmtClock } from "./call-time";
-import { KeepScreenOnNote } from "./call-parts";
+import { KeepScreenOnNote, RecordingNotice } from "./call-parts";
 
 /** The dark ground of the lock screen, whatever the theme. */
 const CARD = "call-ground flex w-full max-w-sm flex-col rounded-2xl border border-border bg-background px-3 py-2 text-foreground shadow-[var(--shadow-l)]";
@@ -44,6 +45,7 @@ export function LockCallBar() {
           {tr("End Call")}
         </Button>
       </div>
+      {call.phase !== "dialing" && <RecordingNotice recorded={call.recordingEnabled} started={call.recordingStarted} />}
       <KeepScreenOnNote className="mt-2" />
     </section>
   );

@@ -31,7 +31,7 @@ import {
 } from "./call-labels";
 import { CallBackButton } from "./call-back-button";
 import { CallStatePill } from "./call-state-pill";
-import { TranscriptConversation } from "./transcript-conversation";
+import { RecordingStartedAt, TranscriptConversation } from "./transcript-conversation";
 
 export const CALLS_PATH = "/comms/calls";
 
@@ -122,6 +122,7 @@ function TranscriptSection({ callId, onCall }: { callId: string; onCall: boolean
     >
       {open && error && <ScreenError message={error} what={tr("Transcript")} onRetry={load} />}
       {open && !error && !view && <LoadingRow />}
+      {open && view && <RecordingStartedAt view={view} className="mb-3 text-sm" />}
       {open && view && <div className="mb-3"><MissingMinutes callId={callId} view={view} onCall={onCall} onRerun={load} /></div>}
       {open && view && (
         view.sides.every((s) => !s.parts.length) ? (
@@ -236,9 +237,7 @@ export function CallRecord({ callId, variant }: { callId: string; variant: "page
           <p className="text-sm text-muted-foreground">{notConnected}</p>
         ) : !recorded ? (
           <p className="text-sm text-muted-foreground">
-            {call.recording_declined_at
-              ? tr("This call was answered without recording, so there is no summary.")
-              : tr("This call was not recorded, so there is no summary.")}
+            {tr("This call was not recorded, so there is no summary.")}
           </p>
         ) : failedWithoutDraft ? (
           <p className="text-sm text-muted-foreground">

@@ -41,8 +41,9 @@ module.exports = {
     // Not tools: the ringing read (GET /calls/ringing) and the test ring are
     // this device's plumbing (PR-4), with nothing for an assistant to act on.
     // Nor are PR-6's capability and processing reads (what the screen may
-    // offer, which vendors are configured) or accept's `record: false`: the
-    // assistant does not answer calls. The admin erasure (POST
+    // offer, which vendors are configured) or the caller's recording choice
+    // (POST /calls/:id/record): the assistant neither makes nor answers calls,
+    // so it has no say in whether one is recorded. The admin erasure (POST
     // /calls/erase-user) is deliberately NOT a write here — an irreversible,
     // audited deletion is a person's decision on the settings screen. The
     // company's call screen (PUT /calls/screen) is chosen there too, by looking

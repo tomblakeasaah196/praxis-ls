@@ -162,18 +162,32 @@ function finaliseReady(call, parts, now = Date.now()) {
 }
 
 /**
+ * How many seconds into the call its recording started: 0 when it was on from
+ * the answer, else the moment the caller turned it on (`recording_on_at`, G0).
+ * Every time below is counted in the CALL's seconds, so what was said at 04:12
+ * reads 04:12 whenever the recording started.
+ */
+function recordingStartS(call) {
+  if (!call || !call.recording_on_at || !call.connected_at) return 0;
+  const s = (Date.parse(call.recording_on_at) - Date.parse(call.connected_at)) / 1000;
+  return Number.isFinite(s) && s > 0 ? Math.round(s) : 0;
+}
+
+/**
  * The stretches of each side with no certified words, in seconds from the
- * start of that side's recording. A part that failed, never settled or never
- * arrived is a gap; adjacent gaps merge.
+ * start of the call. A part that failed, never settled or never arrived is a
+ * gap; adjacent gaps merge. What came before the recording was turned on is not
+ * one: nobody was recording, so nothing is missing.
  */
 function transcriptGaps({ call, parts }) {
   const gaps = [];
+  const from = recordingStartS(call);
   for (const side of SIDES) {
     const mine = parts.filter((p) => p.side === side);
     const declared = call[`${side}_parts_declared`];
     const highest = mine.reduce((m, p) => Math.max(m, Number(p.part_index)), 0);
     const count = Math.max(Number(declared) || 0, highest);
-    let offset = 0;
+    let offset = from;
     let open = null;
     for (let i = 1; i <= count; i += 1) {
       const p = mine.find((x) => Number(x.part_index) === i);
@@ -222,9 +236,10 @@ function gapNote({ gaps, unrecorded = [], names = {}, language = "en" }) {
 
 /**
  * The attributed transcript (guide §4.2): `Caller:` then `Callee:`, each part
- * labelled with its detected language, and each gap marked where it falls.
+ * labelled with its detected language, and each gap marked where it falls. It
+ * opens with when the recording started, where that was during the call.
  */
-function buildAttributedTranscript({ rows, names = {}, gaps = [], parts = [] }) {
+function buildAttributedTranscript({ rows, names = {}, gaps = [], parts = [], startS = 0 }) {
   const sides = SIDES.map((side) => {
     const mine = rows
       .filter((r) => r.side === side)
@@ -253,27 +268,29 @@ function buildAttributedTranscript({ rows, names = {}, gaps = [], parts = [] }) 
       text: lines.length ? lines.map((l) => l.text).join("\n") : null,
     };
   });
-  const text = sides
+  const said = sides
     .filter((s) => s.parts.length)
     .map((s) => `${s.label}${s.name ? ` (${s.name})` : ""}:\n${s.text}`)
     .join("\n\n");
-  return { sides, text, ...buildTurns({ rows, parts, names, gaps }) };
+  const text = said && startS ? `Recording started at ${clock(startS)}\n\n${said}` : said;
+  return { sides, text, ...buildTurns({ rows, parts, names, gaps, startS }) };
 }
 
 /** A pause this long inside one person's speech starts a new turn. */
 const TURN_PAUSE_SECONDS = 6;
 
 /**
- * Seconds from the start of a side's recording to the start of each of its
- * parts: the recorded durations of the parts before it, or the nominal length
- * for one that never arrived. Keyed `side:part_index`.
+ * Seconds from the start of the call to the start of each side's parts: when
+ * the recording started (`startS`), then the recorded durations of the parts
+ * before it, or the nominal length for one that never arrived. Keyed
+ * `side:part_index`.
  */
-function partOffsets(parts = []) {
+function partOffsets(parts = [], startS = 0) {
   const at = new Map();
   for (const side of SIDES) {
     const mine = parts.filter((p) => p.side === side);
     const highest = mine.reduce((m, p) => Math.max(m, Number(p.part_index)), 0);
-    let offset = 0;
+    let offset = startS;
     for (let i = 1; i <= highest; i += 1) {
       at.set(`${side}:${i}`, offset);
       const p = mine.find((x) => Number(x.part_index) === i);
@@ -309,8 +326,9 @@ function safeParse(text) {
  * know nothing of each other; what joins them is time. A part starts a known
  * number of seconds into its side (`partOffsets`), and the speech service
  * says how far into the part each sentence was said (`segments`, 14570). Both
- * sides start recording when the media connects, so the two clocks are one to
- * within about a second, which is enough to say who spoke after whom.
+ * sides start recording when the media connects, or when the caller turns the
+ * recording on (`startS`), so the two clocks are one to within about a second,
+ * which is enough to say who spoke after whom.
  *
  * Sentences are laid on that one clock and gathered into turns: a turn runs
  * until the other person speaks, or the same person pauses for more than
@@ -327,14 +345,14 @@ function safeParse(text) {
  * A stretch with no transcript is a turn of its own (`gap: true`), where it
  * falls, so a missing answer reads as missing rather than as silence.
  */
-function buildTurns({ rows = [], parts = [], names = {}, gaps = [] }) {
-  const offsets = partOffsets(parts);
+function buildTurns({ rows = [], parts = [], names = {}, gaps = [], startS = 0 }) {
+  const offsets = partOffsets(parts, startS);
   const pieces = [];
   let timed = false;
   for (const r of rows) {
     const index = Number(r.part_index);
     const key = `${r.side}:${index}`;
-    const base = offsets.has(key) ? offsets.get(key) : (index - 1) * PART_NOMINAL_SECONDS;
+    const base = offsets.has(key) ? offsets.get(key) : startS + (index - 1) * PART_NOMINAL_SECONDS;
     const segments = usableSegments(r);
     if (segments.length) {
       timed = true;
@@ -435,6 +453,7 @@ function summaryPrompt({ transcript, meta }) {
     `Call: ${meta.callerName || "Caller"} (caller) ↔ ${meta.calleeName || "Callee"} (callee)`,
     meta.durationSeconds ? `Duration: ${Math.round(meta.durationSeconds / 60)} minutes` : null,
     `Draft language: ${languageName}`,
+    meta.startS ? `Recording started at ${clock(meta.startS)}: what was said before that was not recorded, and is not known` : null,
     meta.missing ? `Missing from the transcript: ${meta.missing}` : null,
   ].filter(Boolean);
 
@@ -474,7 +493,7 @@ function recordingEnabled(client) {
   return require("./smartcomm.call.service").recordingEnabled(client);
 }
 
-/** This call's: the tenant's switches, and not declined by the callee (G5). */
+/** This call's: the tenant's switches, and the caller's choice (G0). */
 function recordingForCall(client, call) {
   return require("./smartcomm.call.service").recordingForCall(client, call);
 }
@@ -574,6 +593,12 @@ function assertRecordingWindow(call, now = Date.now()) {
 }
 
 /**
+ * Was this call chosen not to be recorded, whatever the company's switch says:
+ * by its caller, or (before 16510) by the person called?
+ */
+const chosenUnrecorded = (call) => call.recording_on === false || !!call.recording_declined_at;
+
+/**
  * One recorded part. The row is written before the bytes are stored, both in
  * one transaction, so a refused row leaves no object behind (audit B11).
  * A part that already has a result is acknowledged and left alone.
@@ -587,18 +612,13 @@ async function registerPart(client, {
     throw new AppError("NOT_YOUR_SIDE", "You can only upload your own side of a call", 403);
   }
   assertRecordingWindow(call);
-  // PR-6: nothing is stored for a call the callee answered without
-  // recording, or while the tenant's own switch is off (G1, G5).
-  if (call.recording_declined_at) {
-    throw new AppError("RECORDING_DECLINED", "This call was answered without recording", 409, {
-      user_message: "This call is not being recorded.",
-    });
+  // Nothing is stored for a call its caller does not record, or while the
+  // tenant's own switch is off (G0, G1): a page that sends a part anyway is
+  // refused here, whatever it believes.
+  if (chosenUnrecorded(call)) {
+    throw new AppError("CALL_NOT_RECORDED", "This call is not recorded.", 409);
   }
-  if (!(await recordingEnabled(client))) {
-    throw new AppError("RECORDING_OFF", "Call recording is switched off for this company", 409, {
-      user_message: "Call recording is switched off for your company.",
-    });
-  }
+  if (!(await recordingEnabled(client))) throw require("./smartcomm.call.service").recordingOff();
   if (!file || !Buffer.isBuffer(file.buffer) || file.buffer.length === 0) {
     throw new AppError("NO_FILE", "No audio in this upload", 400);
   }
@@ -828,9 +848,9 @@ async function transcribePartJob({ withDb, callId, side, partIndex, tenantMeta =
     if (part.transcript_status !== "PENDING") return { skipped: "settled", status: part.transcript_status };
     const call = await repo.findCall(c, callId);
     if (!call) return { skipped: "missing" };
-    if (call.recording_declined_at || !(await recordingEnabled(c))) {
-      await failPart(c, part, call.recording_declined_at
-        ? "the call was answered without recording"
+    if (chosenUnrecorded(call) || !(await recordingEnabled(c))) {
+      await failPart(c, part, chosenUnrecorded(call)
+        ? "this call is not recorded"
         : "recording is switched off for this company");
       return { skipped: "recording_off", settled: true };
     }
@@ -997,7 +1017,7 @@ async function finaliseCall({
         && Date.now() - Date.parse(call.transcription_updated_at) < STALE_MINUTES * 60_000) {
       return { skipped: "in_flight" };
     }
-    if (call.recording_declined_at) return markNoRecording(c, callId, "declined");
+    if (chosenUnrecorded(call)) return markNoRecording(c, callId, "not_recorded");
     if (!(await recordingEnabled(c))) return markNoRecording(c, callId, "recording_off");
     let parts = await repo.listRecordingParts(c, callId);
     if (!finaliseReady(call, parts)) {
@@ -1213,7 +1233,8 @@ async function raiseOpsAlert({ call, failures, tenantMeta, env = "live" }) {
 async function draftSummary({ call, names, rows, parts, language, verdict, diagnostics = null }) {
   const v = verdict || assess({ call, parts, names });
   const note = v.note(language);
-  const transcript = buildAttributedTranscript({ rows, names, gaps: v.gaps });
+  const startS = recordingStartS(call);
+  const transcript = buildAttributedTranscript({ rows, names, gaps: v.gaps, startS });
   // No words, no summary: asking the model anyway is how "(no words were
   // captured)" became a confident summary of a call (audit A5).
   if (!rows.length) {
@@ -1235,6 +1256,7 @@ async function draftSummary({ call, names, rows, parts, language, verdict, diagn
       callerName: names.caller,
       calleeName: names.callee,
       durationSeconds: call.duration_seconds,
+      startS,
       missing: gapNote({ gaps: v.gaps, unrecorded: v.unrecorded, names, language: "en" }) || null,
     },
   });
@@ -1487,6 +1509,7 @@ async function getTranscript(client, { callId, actor }) {
     names: { caller: names.caller, callee: names.callee },
     gaps: recording.gaps,
     parts,
+    startS: recordingStartS(call),
   });
   const anyFlagged = rows.some((r) => r.certified !== true);
   return {
@@ -1510,6 +1533,8 @@ async function getTranscript(client, { callId, actor }) {
     })),
     recording: recording.parts,
     gaps: recording.gaps,
+    // Seconds into the call, when the recording was turned on during it (G0).
+    recording_started_s: recordingStartS(call) || null,
   };
 }
 
@@ -2011,6 +2036,7 @@ module.exports = {
   sniffContainer,
   partKey,
   finaliseReady,
+  recordingStartS,
   transcriptGaps,
   gapNote,
   buildAttributedTranscript,

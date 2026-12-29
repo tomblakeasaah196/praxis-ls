@@ -37,6 +37,11 @@ const CALL_SCREENS = ["route", "portrait"];
  *  on LIVE only, so the settings service keeps them there in both modes. */
 const CALL_SETTING_KEYS = ["call_recording", "call_noise_suppression", "call_privacy", "call_screen"];
 
+/** How new an open page is, as each app says it with its dial, its answer and
+ *  its beats (`app`); a page that says nothing is 0. `recordingChoice` is the
+ *  first that shows and obeys recording turned on during a call (16510). */
+const APP_LEVELS = Object.freeze({ recordingChoice: 1 });
+
 /** Certified rows come from a provider that heard the stored audio, and only those. */
 function isValidTranscriptRow({ provider, certified }) {
   if (!TRANSCRIPT_PROVIDERS.includes(provider)) return false;
@@ -52,5 +57,6 @@ module.exports = {
   PART_MAX_SECONDS,
   CALL_SCREENS,
   CALL_SETTING_KEYS,
+  APP_LEVELS,
   isValidTranscriptRow,
 };

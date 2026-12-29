@@ -46,6 +46,8 @@ async function erpAllow(req) {
  * handlers for them. `ENV_A` is for the few reads and writes that are about the
  * environment itself and so follow the chip: Comms Setup's provider settings.
  */
+/** How new the caller's open page is; 0 for one that does not say (16510). */
+const pageApp = (req) => (req.body && Number.isInteger(req.body.app) ? req.body.app : 0);
 const A = (fn) => asyncHandler(async (req, res) => res.json({ data: await commsDb(req, (c) => fn(c, req)) }));
 const C = (fn) => asyncHandler(async (req, res) => res.status(201).json({ data: await commsDb(req, (c) => fn(c, req)) }));
 const ENV_A = (fn) => asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => fn(c, req)) }));
@@ -423,10 +425,16 @@ module.exports = {
   // the handlers stay thin.
   createCall: C((c, req) => calls.createCall(c, {
     groupId: req.body.group_id, actor: actor(req), tenantMeta: req.tenant, env: COMMS_ENV,
+    record: req.body.record !== false, app: pageApp(req),
   })),
   acceptCall: A((c, req) => calls.acceptCall(c, {
     id: req.params.id, actor: actor(req), tenantMeta: req.tenant, env: COMMS_ENV,
-    record: !(req.body && req.body.record === false),
+    // Only a page opened before 16510 sends this; it is refused where it matters.
+    record: !(req.body && req.body.record === false), app: pageApp(req),
+  })),
+  // The caller decides whether the call is recorded (G0).
+  recordCall: A((c, req) => calls.setRecording(c, {
+    id: req.params.id, actor: actor(req), on: req.body.on, tenantMeta: req.tenant, env: COMMS_ENV,
   })),
   declineCall: A((c, req) => calls.declineCall(c, {
     id: req.params.id, actor: actor(req), tenantMeta: req.tenant, env: COMMS_ENV,
@@ -455,11 +463,12 @@ module.exports = {
   // FN-2: "my audio is still up", over HTTP because the socket may not be.
   callAlive: A((c, req) => calls.recordMediaBeat(c, {
     id: req.params.id, actor: actor(req), tenantMeta: req.tenant, env: COMMS_ENV,
+    app: req.body && req.body.app !== undefined ? req.body.app : null,
   })),
   listCalls: A((c, req) => calls.listCalls(c, actor(req))),
   currentCall: A((c, req) => calls.currentCall(c, actor(req))),
   // By the call's own key (smartcomm.call.key.js), which has just read the row.
-  heldCall: (req, res) => res.json({ data: calls.heldCallState(req.heldCall) }),
+  heldCall: A((c, req) => calls.heldCallState(c, req.heldCall)),
   // The outside companies are named to whoever administers settings; everyone
   // else is told that outside services do it (owner, 26/12/2026).
   callProcessing: asyncHandler(async (req, res) => {

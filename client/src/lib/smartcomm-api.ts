@@ -868,6 +868,12 @@ export type Call = {
    *  False means: no recorder arms, no consent banner shows, because nothing is
    *  being recorded. Absent on the ring payload an older server sends. */
   recording_enabled?: boolean;
+  /** May the caller choose: does the company record at all (G0)? On the dial's
+   *  answer only, so only the caller's device ever has it. */
+  recording_available?: boolean;
+  /** When the caller turned the recording on during the call; empty when it was
+   *  on from the answer (G0). */
+  recording_on_at?: string | null;
   /** The tenant's RNNoise default (PR-3, §4.4). False means this tenant has
    *  switched the yard filter off for everyone; the per-user preference can
    *  still override it either way. Absent on a ring payload from an older
@@ -877,8 +883,6 @@ export type Call = {
   transcription_state?: CallTranscriptState | null;
   /** The summary's status, when the call has one (list and detail reads). */
   draft_status?: CallSummaryDraft["draft_status"] | null;
-  /** The callee answered without recording (PR-6, audit G5). */
-  recording_declined_at?: string | null;
 };
 
 /** What this person's app may offer (PR-6, audit F10). */
@@ -933,21 +937,29 @@ export type CallErasure = { user_id: string; calls: number; audio_parts: number;
 export const eraseUserCallRecords = (userId: string) =>
   tenant<CallErasure>(`/smartcomm/calls/erase-user`, { method: "POST", body: { user_id: userId } });
 
+/**
+ * How new this page is (smartcomm.call.vocab APP_LEVELS on the server), said at
+ * the dial, at the answer and with every beat. The server does not turn the
+ * recording on towards a page that would not hear of it.
+ */
+const CALL_APP = 1;
+
 /** Dial on a DIRECT channel. The partner is resolved server-side; `ice` is
  *  the dialer's config for the engine to start collecting candidates. */
 /** What dial and accept answer with: the row, this side's ICE config, and the
  *  key to this one call (below). */
 export type StartedCall = Call & { ice: IceConfig; call_key?: string | null };
 export const dialCall = (groupId: string) =>
-  tenant<StartedCall>(`/smartcomm/calls`, { method: "POST", body: { group_id: groupId } });
+  tenant<StartedCall>(`/smartcomm/calls`, { method: "POST", body: { group_id: groupId, app: CALL_APP } });
 /** Accept carries the acceptor's own ICE config — the callee's engine starts
  *  at answer time and needs TURN creds in the same response. */
-export const acceptCall = (id: string, opts: { record?: boolean } = {}) =>
-  tenant<StartedCall>(`/smartcomm/calls/${id}/accept`, {
-    method: "POST",
-    // `record: false` answers without recording (PR-6, audit G5).
-    ...(opts.record === false ? { body: { record: false } } : {}),
-  });
+export const acceptCall = (id: string) =>
+  tenant<StartedCall>(`/smartcomm/calls/${id}/accept`, { method: "POST", body: { app: CALL_APP } });
+/** What the server says about this call's recording. */
+export type CallRecordingState = { recording_enabled?: boolean; recording_on_at?: string | null };
+/** The caller's choice (G0): both ways while it rings, only on during the call. */
+export const setCallRecording = (id: string, on: boolean) =>
+  tenant<CallRecordingState & { call_id: string }>(`/smartcomm/calls/${id}/record`, { method: "POST", body: { on } });
 export const declineCall = (id: string) =>
   tenant<Call>(`/smartcomm/calls/${id}/decline`, { method: "POST" });
 
@@ -975,11 +987,12 @@ export const getCurrentCall = () => tenant<CurrentCall | null>(`/smartcomm/calls
  * server judges a call by, so it goes over HTTP and not over the live
  * connection, which may be the very thing that is down (a corridor 4G handover,
  * a tab in the background, a server that went away). The answer says how the
- * call stands: one that is over there is ended here.
+ * call stands: one that is over there is ended here, and a recording that was
+ * turned on while this page could not be told is told here.
  */
 export const reportCallAlive = (id: string, key?: string | null) =>
-  tenant<{ recorded: boolean; status: CallStatus }>(key ? `${HELD}/alive` : `/smartcomm/calls/${id}/alive`, {
-    method: "POST", ...(key ? byKey(key) : {}),
+  tenant<{ recorded: boolean; status: CallStatus } & CallRecordingState>(key ? `${HELD}/alive` : `/smartcomm/calls/${id}/alive`, {
+    method: "POST", body: { app: CALL_APP }, ...(key ? byKey(key) : {}),
   });
 /** The hang-up route, shared with the keep-alive `fetch` a closing page sends
  *  (call-session.ts), so the two can never point at different URLs (audit A10). */
@@ -1142,6 +1155,8 @@ export type CallTranscriptView = {
     purged: boolean;
   }[];
   gaps?: CallTranscriptGap[];
+  /** Seconds into the call, when the recording was turned on during it (G0). */
+  recording_started_s?: number | null;
 };
 
 /** The card a chat reader sees for a posted call summary. Resolved on every

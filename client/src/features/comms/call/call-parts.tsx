@@ -4,36 +4,82 @@
  * control and the noise filter's honest status. Solid, token-coloured, in the
  * layout flow (F1, F2, F3).
  */
-import { tr, trc, tv } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { MicOffIcon, PhoneIcon } from "@/components/ui/icons";
+import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
+import { Checkbox } from "@/components/ui/checkbox";
 import { InfoHint } from "@/components/ui/info-hint";
 import { Field } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import { Segmented } from "@/components/ui/segmented";
 import type { QualitySample } from "./call-engine";
 import type { AudioState, PhoneRoute } from "./audio-route";
+import type { Phase } from "./call-session";
 import { useKeepScreenOnNote } from "./call-awake";
 
+/** A filled red dot while the call is recorded, an empty one while it is not. */
+function RecordingDot({ on }: { on: boolean }) {
+  return <span aria-hidden className={cn("inline-block h-2 w-2 flex-none rounded-full", on ? "bg-destructive" : "border border-current")} />;
+}
+
 /**
- * That the call is recorded, in as few words as say it (decision row 5; F6;
- * owner, 26/12/2026). Everyone on a call must be told, and everyone is: the
- * line is always there and is announced. What is done with the recording is
- * behind the ⓘ, and which companies do it is on Settings → Calls, for the
- * people who administer it. `future` is the ring's version: the call WILL be
- * recorded if answered normally.
+ * Whether the call is recorded, on every surface a call has and to everyone on
+ * it (G0; owner, 29/12/2026): before the answer and during the whole call. It is
+ * said both ways, so that no line at all never has to be read as an answer. The
+ * line is announced, and again when it changes. What is done with the recording
+ * is behind the ⓘ; which companies do it is on Settings → Calls. `started` is
+ * the moment after it was turned on during the call.
  */
-export function RecordingNotice({ future = false }: { future?: boolean }) {
+export function RecordingNotice({ recorded, started = false, className }: { recorded: boolean; started?: boolean; className?: string }) {
   return (
-    <div className="flex min-w-0 items-center gap-1.5 text-label text-muted-foreground">
+    <div className={cn("flex min-w-0 items-center gap-1.5 text-label text-muted-foreground", className)} data-call-recorded={recorded ? "true" : "false"}>
       <p role="status" className="flex min-w-0 items-center gap-1.5">
-        <span aria-hidden className="inline-block h-2 w-2 flex-none rounded-full bg-destructive" />
-        {future ? tr("Will be recorded") : trc("Recorded", "call")}
+        <RecordingDot on={recorded} />
+        <span className="min-w-0">
+          {!recorded ? tr("This call is not recorded.") : started ? tr("Recording started") : tr("This call is recorded.")}
+        </span>
       </p>
-      <InfoHint label={tr("About Recording")} panelClassName="z-[80]">
-        {tr("You are both told. The recording is turned into a transcript and a summary, with outside services your company uses.")}
-      </InfoHint>
+      {recorded && (
+        <InfoHint label={tr("About Recording")} panelClassName="z-[80]">
+          {tr("You are both told. The recording is turned into a transcript and a summary, with outside services your company uses.")}
+        </InfoHint>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The caller's own control (G0): a tick while it rings, both ways, and during
+ * the call a button that turns the recording on. There is no way to turn it off,
+ * so once it records nothing is offered. Only the caller of a call their company
+ * can record ever has `choice`.
+ */
+export function RecordingChoice({
+  phase, choice, recorded, busy = false, problem = null, onChoose, className,
+}: {
+  phase: Phase;
+  choice: boolean;
+  recorded: boolean;
+  busy?: boolean;
+  problem?: string | null;
+  onChoose: (on: boolean) => void;
+  className?: string;
+}) {
+  if (!choice) return null;
+  const tick = phase === "outgoing";
+  const button = phase === "in_call" && !recorded;
+  if (!tick && !button && !problem) return null;
+  return (
+    <div className={cn("flex flex-col items-start gap-2", className)} data-call-record-choice={tick ? "tick" : button ? "button" : "none"}>
+      {tick && <Checkbox checked={recorded} onCheckedChange={onChoose} label={tr("Record This Call")} className="[&_label]:py-1" />}
+      {button && (
+        <Button variant="outline" size="sm" loading={busy} onClick={() => onChoose(true)} icon={<RecordingDot on />}>
+          {tr("Record This Call")}
+        </Button>
+      )}
+      {problem && <Callout tone="bad" className="self-stretch text-left">{problem}</Callout>}
     </div>
   );
 }

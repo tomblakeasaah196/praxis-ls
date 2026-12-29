@@ -166,6 +166,7 @@ const SPECIALS_FR: Record<string, string> = {
   "comms.call_summary_sent": "Envoi d'un résumé d'appel",
   "comms.call_transcription_failed": "Échec de la transcription d'un appel",
   "comms.call_started": "Début d'un appel",
+  "comms.call_recording_on": "Enregistrement démarré pendant un appel",
   "comms.call_ended": "Fin d'un appel",
   "comms.call_closed": "Appel non abouti",
   "comms.call_records_erased": "Effacement des enregistrements d'un appel",

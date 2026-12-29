@@ -7,7 +7,7 @@
  * server skip the one tier that might have reached the person.
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { presentRing, parseCallLink, parseSummaryLink, ringTag, ringUrl } from "./ring-surface";
+import { presentRing, updateRingNotification, parseCallLink, parseSummaryLink, ringTag, ringUrl } from "./ring-surface";
 
 const RING = { callId: "8f2f5a1e-3c22-4a53-9a2b-6e0f2c9d1a44", peerName: "Ada" };
 
@@ -35,6 +35,29 @@ describe("presentRing", () => {
     expect(options.tag).toBe(ringTag(RING.callId));
     expect(options.requireInteraction).toBe(true);
     expect((options.actions || []).map((a) => a.action)).toEqual(["accept", "decline"]);
+  });
+
+  // The phone can be answered from this notification, so it says it too (G0).
+  it.each([[true, "This call is recorded."], [false, "This call is not recorded."]])("says whether the call is recorded: %s", async (recordingEnabled, words) => {
+    const showNotification = vi.fn(async (_t: string, _o: NotificationOptions) => {});
+    vi.stubGlobal("navigator", { serviceWorker: { ready: Promise.resolve({ showNotification }) } });
+    await presentRing({ ...RING, recordingEnabled }, { pageVisible: () => false });
+    expect(showNotification.mock.calls[0][1].body).toBe(words);
+  });
+
+  it("a change of mind changes the one that is out, without a second alert, and brings none back", async () => {
+    const showNotification = vi.fn(async (_t: string, _o: NotificationOptions & { renotify?: boolean; vibrate?: number[] }) => {});
+    let out = [{}];
+    const reg = { showNotification, getNotifications: vi.fn(async () => out) };
+    vi.stubGlobal("navigator", { serviceWorker: { ready: Promise.resolve(reg), getRegistrations: async () => [reg] } });
+    await updateRingNotification({ ...RING, recordingEnabled: false });
+    expect(reg.getNotifications).toHaveBeenCalledWith({ tag: ringTag(RING.callId) });
+    const [, options] = showNotification.mock.calls[0];
+    expect(options).toMatchObject({ body: "This call is not recorded.", tag: ringTag(RING.callId), renotify: false });
+    expect(options.vibrate).toBeUndefined();
+    out = [];
+    await updateRingNotification({ ...RING, recordingEnabled: true });
+    expect(showNotification).toHaveBeenCalledTimes(1);
   });
 
   it("a hidden tab that cannot show anything returns null — and therefore must not ack", async () => {

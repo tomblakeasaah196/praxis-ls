@@ -62,12 +62,14 @@ function applyBadge(count) {
 const CALL_STRINGS = {
   en: {
     body: "Incoming call", accept: "Answer", decline: "Decline",
+    recorded: "This call is recorded.", notRecorded: "This call is not recorded.",
     answered: "Answered on another device", answeredHere: "Call answered",
     missed: "Missed call", ended: "Call ended",
     colon: ": ", test: "Test ring", testBody: "This device can ring for calls.",
   },
   fr: {
     body: "Appel entrant", accept: "Répondre", decline: "Refuser",
+    recorded: "Cet appel est enregistré.", notRecorded: "Cet appel n'est pas enregistré.",
     answered: "Appel pris sur un autre appareil", answeredHere: "Appel pris",
     missed: "Appel manqué", ended: "Appel terminé",
     colon: "\u00a0: ", test: "Sonnerie de test", testBody: "Cet appareil peut sonner pour les appels.",
@@ -178,12 +180,16 @@ async function handleCallRing(data, words) {
   const actions = Array.isArray(data.actions) && data.actions.length
     ? data.actions.slice(0, 2).map((a) => (words[a.action] ? { ...a, title: words[a.action] } : a))
     : [{ action: "accept", title: words.accept }, { action: "decline", title: words.decline }];
+  // The caller changed whether the call is recorded while it rings: the words
+  // change under the same tag, and the phone does not buzz for it.
+  const quiet = data.renotify === false;
+  const said = typeof d.recording === "boolean" ? `${words.body}. ${d.recording ? words.recorded : words.notRecorded}` : words.body;
   return self.registration.showNotification(data.title || words.body, {
-    body: words.body,
+    body: said,
     tag,
-    renotify: true,
+    renotify: !quiet,
     requireInteraction: true,
-    vibrate: Array.isArray(data.vibrate) && data.vibrate.length ? data.vibrate : RING_VIBRATE,
+    vibrate: quiet ? undefined : Array.isArray(data.vibrate) && data.vibrate.length ? data.vibrate : RING_VIBRATE,
     timestamp,
     actions,
     data: { url: data.url || `/comms?ring=${d.call_id}`, ...d, kind: "call_ring" },
