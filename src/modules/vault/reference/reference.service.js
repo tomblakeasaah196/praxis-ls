@@ -48,6 +48,13 @@ async function get(c, scope, id, { editor }) {
   return engine.get(db, id, { editor: scope === "own" && editor });
 }
 
+/** The words and chapters of a file this person may open, from its own shelf. */
+async function textOf(c, scope, fileId, { editor }) {
+  const { engine, db } = shelfOf(scope, c);
+  await engine.bytesOf(db, fileId, { editor: scope === "own" && editor });
+  return { pages: () => engine.repo.pages(db, fileId), chapters: () => engine.repo.chapters(db, fileId) };
+}
+
 const fileOf = (c, scope, fileId, { editor }) => {
   const { engine, db } = shelfOf(scope, c);
   return engine.bytesOf(db, fileId, { editor: scope === "own" && editor });
@@ -212,4 +219,4 @@ async function leaveLibrary(c, ctx, doc) {
   await own.repo.setMovedFrom(c, doc.document_id, null);
 }
 
-module.exports = { MODULE, list, get, fileOf, writes, removed, remove, restore, destroy, tidy, fromDocument, queueReading, included, own };
+module.exports = { MODULE, list, get, fileOf, textOf, writes, removed, remove, restore, destroy, tidy, fromDocument, queueReading, included, own };

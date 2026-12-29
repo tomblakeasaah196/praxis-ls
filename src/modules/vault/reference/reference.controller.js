@@ -14,6 +14,7 @@ const library = require("../document_vault/document_vault.library");
 const vault = require("../document_vault/document_vault.service");
 const service = require("./reference.service");
 const platform = require("./reference.platform");
+const places = require("./reference.reading");
 
 /** "Customs Code, 2019 (FR).pdf": what the file is saved as, in its own language. */
 function downloadName({ language, title_en: en, title_fr: fr, label }) {
@@ -50,6 +51,23 @@ const file = asyncHandler(async (req, res) => {
   await sendFile(req, res, await req.tenantDb((c) => service.fileOf(c, req.params.scope, req.params.fileId, { editor })));
 });
 
+/** What the reader needs before the first page: the table of contents, and the page this person stopped at. */
+const reading = asyncHandler(async (req, res) => {
+  const { shelf, itemId } = req.params;
+  const editor = shelf === "own" && (await mayAdd(req));
+  res.json({ data: await req.tenantDb((c) => places.open(c, { userId: req.user.user_id, shelf, itemId, editor })) });
+});
+const stoppedAt = asyncHandler(async (req, res) => {
+  const { shelf, itemId } = req.params;
+  await req.tenantDb((c) => places.stop(c, { userId: req.user.user_id, shelf, itemId, page: req.body.page }));
+  res.json({ data: { page: req.body.page } });
+});
+const find = asyncHandler(async (req, res) => {
+  const { scope, fileId } = req.params;
+  const editor = scope === "own" && (await mayAdd(req));
+  res.json({ data: { pages: await req.tenantDb((c) => places.find(c, { scope, fileId, q: req.query.q, editor })) } });
+});
+
 /** One of the company's own documents, changed: `args` picks what the write needs from the request. */
 const write = (name, args, status = 200) =>
   asyncHandler(async (req, res) => {
@@ -82,6 +100,6 @@ const staffGet = asyncHandler(async (req, res) => res.json({ data: await platfor
 const staffFile = asyncHandler(async (req, res) => sendFile(req, res, await platform.fileOf(req.params.fileId)));
 
 module.exports = {
-  downloadName, list, get, file, write, removed, fromDocument, staff, staffList, staffGet, staffFile,
+  downloadName, list, get, file, reading, stoppedAt, find, write, removed, fromDocument, staff, staffList, staffGet, staffFile,
   remove: onTrash(service.remove), restore: onTrash(service.restore), destroy: onTrash(service.destroy),
 };

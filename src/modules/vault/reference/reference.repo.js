@@ -164,6 +164,18 @@ function repoFor(scope) {
     );
   }
 
+  /** The words of a file, page by page. */
+  async function pages(db, id) {
+    const { rows } = await db.query(`SELECT page, words FROM ${t("page")} WHERE file_id = $1 ORDER BY page`, [id]);
+    return rows;
+  }
+
+  /** Its own table of contents. */
+  async function chapters(db, id) {
+    const { rows } = await db.query(`SELECT chapters FROM ${t("file")} WHERE file_id = $1`, [id]);
+    return rows[0] ? rows[0].chapters : [];
+  }
+
   /** Files whose words were never read: a worker that was away, or stopped half way. */
   async function unread(db, minutes) {
     const { rows } = await db.query(
@@ -251,7 +263,7 @@ function repoFor(scope) {
 
   return {
     documents, one, createDocument, changeDocument, lock, createEdition, edition, changeEdition, deleteEdition, replaceOthers, publishEdition,
-    unpublishEdition, createFile, file, changeFile, deleteFiles, goLive, saveWords, unread, createUpload, upload, recordPiece, takeUpload,
+    unpublishEdition, createFile, file, changeFile, deleteFiles, goLive, saveWords, pages, chapters, unread, createUpload, upload, recordPiece, takeUpload,
     staleUploads, uploadsOf, deleteDocument,
     ...(own ? { setRemoved, removedBefore, setMovedFrom, nameInFrench, madeFrom } : {}),
   };
