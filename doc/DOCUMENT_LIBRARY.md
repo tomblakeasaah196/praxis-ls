@@ -202,7 +202,12 @@ platform's database, the second in the company's, and no route writes to the fir
 | | Reads and downloads | Adds, replaces, removes | Deletes for good |
 | --- | --- | --- | --- |
 | Included | everyone who can sign in, in every company | console, `reference.write` | console, unpublished only |
-| Added by Us | everyone who can sign in, in that company | Library `create` | Library `delete`, from the Trash |
+| Added by Us | everyone who can sign in, in that company | Library `create`: adds, and changes or removes what they added; Library `approve`: anybody's | Library `delete`, from the Trash |
+
+Every role may add (MOD-64 `create`), and what one person adds is read by the whole company, so a colleague
+cannot take it away. The server refuses it (`onlyTheirs`), and each document tells the screen `can_change`,
+so the buttons are not drawn either. Restoring from the Trash follows the same rule. A document whose
+author is no longer known is an approver's to change.
 
 No Library right is needed to read, so the tab is ungated and everyone has the Library in their menu.
 
@@ -249,6 +254,47 @@ from **Full Screen** on every PDF of the Library, where the small view stays as 
   then costs about 0.6 MB. The stored file is never changed. A file with no map opens all the same, with
   more to fetch.
 - A connection that drops says so, with Try Again, and the pages come back by themselves when it returns.
+
+### Reading aloud
+
+**Listen**, in the reader's bar, reads from the top of the page and goes on to the next until it is stopped or
+the text ends. Over selected words, it reads only those. Code: `use-listen.ts` and `read-aloud.ts` in
+`client/src/components/reader/`, `client/src/components/ai/speech.ts` for the voice.
+
+- **The voice is the device's own**: free, with no server of ours asked. Some voices of Chrome and Edge send the words to their maker.
+  Only an Included text, a public law, may be read by one, and only when the device has no other for that language (`publicWords`,
+  given by Learning alone). A contract, a payslip, a CV or a company's own Learning document is read by a voice installed on the
+  device or not at all, and the person is told why. Without `publicWords` the reader keeps the words in.
+- **Each page is read in its own language**, from its own words; a page in both, sentence by sentence. A page too short to tell is
+  read in the file's language, the one whoever added it can correct.
+- **By sentences**, cut as Praxis AI cuts them (`packages/shared/text/sentences.js`), each lit on the page as it is said. The page
+  follows the voice as long as the reader has its last words in sight; whoever goes elsewhere is left there.
+- **What every page repeats is not read**: the running head, the foot, the page number.
+- **A scan** is read from the words we read on it. A page without any is passed over; after five in a row it stops and says so.
+- **Pause** remembers the sentence and says it again from its start: the browsers' own pause does not hold on a phone.
+- Closing the reader or changing the language of the text stops it. So does Listen on an answer of Praxis AI, and the other way round.
+
+### Chapters
+
+The PDF's own list is used when it has one. Most official PDFs have none, so the list is made from the
+headings printed in the text (`src/modules/vault/reference/reference.headings.js`; owner's tracker, APP-34).
+
+- **What is listed.** Livre, Titre, Chapitre, Section and their kin, in French and English, in their order and
+  level. The words are the text's own. When the name stands on the next line it is joined.
+- **What is left out.** The text's own table of contents, what the head of each page repeats, and a heading
+  named in a sentence ("au titre du chapitre 3"). In an English law, "Section 12" is an article.
+- **On a scan** a Roman I is read as a bar or a small l ("CHAPTER ||", "PART il"): it is put right when it can
+  be a number. A stamp over a heading gives the heading without its name. A table of contents that lost its
+  dots is known by its titles, which stand on other pages too.
+- **A doubtful list is none.** Headings follow one another: I, II, III. A level that mostly does not is left
+  out; when the rest does not either, or fewer than three are found, the reader says there is no list.
+- **When.** As the words are read; for a scan, once its last page is. A text read by an earlier release gets
+  its list as the worker starts (a company's own: the same night). Nothing is uploaded or published again.
+  A change of the rules moves `VERSION`, and every text is looked at again.
+- **Praxis AI** names the chapter a sentence stands in from the same list.
+
+Measured on 29/12/2026 on the 20 official texts: two have a list of their own, twelve get one (customs code 195
+headings, tax code 777 in French and 671 in English), and six are scans, which get theirs once read.
 
 ### My Notes beside the page
 
@@ -308,6 +354,28 @@ A question in French or English opens the right page and shows the sentence that
   nothing of them is sent anywhere, and they are still found by their words.
 - **Hard to read, never quoted.** A page marked `unsure` is opened and not quoted, and so is a sentence that
   holds one `doubtful` word (Scans, below).
+
+### Ask to Read
+
+A manager asks people to read a text, or some of its pages, by a date (owner, 29/12/2026). Server:
+`reference.asks.js`; tables `reading_request` and `reading_request_person` (tenant 16370).
+
+- **Who may ask whom.** Whoever may create in Training & SOPs (MOD-18), and the CEO, ask anybody. A line manager and the
+  head of a department ask the people under them, however deep, and nobody else. It is worked out from the
+  records at each ask. The button shows only to somebody who has someone to ask.
+- **Each person gets a task** in My Workspace, in their own language, with a reminder the day before. It opens
+  the text at the first page asked for, with a line over it that says who asked and by when, and Mark as Read.
+  What is still to read is also at the top of Learning. A late one is chased like any other task.
+- **Read** is `read_at` on the person, never the task, which can be deleted. The two move together: Mark as
+  Read finishes the task, and a task ticked off by the person themselves marks the text as read. Somebody else
+  moving it on the board says nothing of what they read.
+- **The manager** sees who has read it beside the text and under Who Has Read, may stop asking, and gets one
+  bell when everybody has. Whoever may ask anybody sees every ask.
+- **Pages belong to one file**, so to one language. The whole text opens in the reader's own.
+- **A new edition asks nobody by itself.** Publish has a tick and a date, for a company's own and in the
+  console for an Included text. Ticked, everybody who had to read an earlier edition is asked to read the new one, whole,
+  by whoever asked them, once each. For an Included text the job `reference-ask-again` does it in every
+  company, and the nightly tidy does what it missed.
 
 ### Scans
 

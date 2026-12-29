@@ -33,6 +33,7 @@ const { repoFor } = require("./reference.repo");
 const languages = require("./reference.language");
 const scans = require("./reference.scan");
 const learning = require("./reference.learn");
+const contents = require("./reference.headings");
 
 /** Each piece is 5 MiB: S3 refuses a smaller one, and every proxy in front of us lets it by. */
 const PIECE_BYTES = 5 * 1024 * 1024;
@@ -111,10 +112,14 @@ const UNSAID = new Set(["storage_key", "edition_id", "created_at", "created_by",
 /** A file as a screen reads it. */
 const fileView = (f) => ({ ...Object.fromEntries(Object.entries(f).filter(([k]) => !UNSAID.has(k))), scan: scanView(f) });
 
-/** A document as `scope` and this reader see it; null when there is nothing on the shelf for them. */
-function view(doc, scope, { editor = false } = {}) {
+/**
+ * A document as `scope` and this reader see it; null when there is nothing on the
+ * shelf for them. `mayChange(addedBy)`: whether what that person added is theirs to
+ * change; an editor who was let through to change it needs no asking.
+ */
+function view(doc, scope, { editor = false, mayChange = () => true } = {}) {
   if (!doc) return null;
-  const { editions, moved_from_doc_id: moved, ...facts } = doc;
+  const { editions, moved_from_doc_id: moved, created_by: addedBy, ...facts } = doc;
   const shown = (e) => {
     if (!e) return null;
     return { ...e, document_id: undefined, files: e.files.filter((f) => editor || f.live).map(fileView) };
@@ -124,6 +129,7 @@ function view(doc, scope, { editor = false } = {}) {
   return {
     ...facts,
     scope,
+    can_change: scope === "own" && editor && mayChange(addedBy),
     edition: shown(edition),
     draft: editor ? shown(editions.find((e) => e.state === "draft")) : null,
     earlier: editions.filter((e) => e.state === "replaced").map(shown),
@@ -419,6 +425,7 @@ function engineFor(scope) {
     await withDb((db) => tx(db, async (c) => {
       await repo.saveWords(c, fileId, { state: "ready", language, pages: words.length, chapters: read.chapters, words, map });
       await learning.cut(c, repo, f, null, words);
+      await contents.keepList(c, repo, fileId);
       if (language === "fr" && repo.nameInFrench) await repo.nameInFrench(c, fileId);
     }));
     return { state: "ready", language, pages: words.length, scan };
@@ -441,11 +448,15 @@ function engineFor(scope) {
     return { cut, ...(await learning.learn(withDb, repo, { fileId })) };
   };
 
-  /** Uploads nobody finished, the ids of files whose words nobody read, and the scans with pages left. */
+  /**
+   * Uploads nobody finished, the ids of files whose words nobody read, and the scans
+   * with pages left. A text read by an earlier release gets its chapters and its passages.
+   */
   async function tidy(db) {
     const stale = await repo.staleUploads(db, UPLOAD_HOURS);
     await abortUploads(db, stale);
     await learning.cutWaiting((fn) => fn(db), repo, tx);
+    await contents.listWaiting((fn) => fn(db), repo, tx);
     return { uploads: stale.length, unread: await repo.unread(db, 10), scans: await repo.scansLeft(db) };
   }
 

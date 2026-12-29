@@ -25,6 +25,9 @@ const FACTS = {
   PAYMENT: { party: "Towers Test Import" },
   DOCUMENT: { party: "Towers Test Import" },
   ANSWER: { party: "Towers Test Import" },
+  READ_AGAIN: { document: "Code des douanes" },
+  READ_PAGES: { document: "Code des douanes, titre II", pages: "12-15" },
+  READ: { document: "Code des douanes" },
 };
 const on = (key) => titlesOn(TITLES[key].on, { event: Boolean(TITLES[key].event) });
 

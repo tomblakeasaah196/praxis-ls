@@ -107,7 +107,8 @@ const MOVE_LABEL = { INBOX: "Move to Inbox", SPAM: "Move to Spam", TRASH: "Move 
 
 /** PR-0 origin tag → what to actually show a person. */
 function originNote(m: Message): string | null {
-  if (m.direction !== "OUT") return null;
+  // A draft is in Drafts and was never sent (MAI-33): it says nothing here.
+  if (m.direction !== "OUT" || m.folder === "DRAFTS") return null;
   const via = String(m.sent_via || "").toUpperCase();
   if (!via || via === "PRAXIS") return null;
   return tr("Sent from another device");

@@ -67,6 +67,18 @@ describe("Library Trash", () => {
     expect(screen.queryByRole("button", { name: "Delete for Good" })).toBeNull();
   });
 
+  it("offers Restore on a removed Learning document only to who may change it", async () => {
+    granted.add("MOD-64:create");
+    const gone = (id: string, name: string, can: boolean) => ({
+      document_id: id, scope: "own", title_en: name, title_fr: null, topic: "customs", region: "CM", edition: null, draft: null, earlier: [],
+      removed_at: removed, removed_by_name: "Ada Mbeki", days_left: 30, can_change: can,
+    });
+    renderScreen(<TrashPage />, { routes: { ...routes, "/reference/own/removed": [gone("d-1", "Port Guide", true), gone("d-2", "Yard Guide", false)] } });
+    await screen.findAllByText("Port Guide");
+    expect(within(rowOf("Port Guide") as HTMLElement).queryByRole("button", { name: "Restore" })).not.toBeNull();
+    expect(within(rowOf("Yard Guide") as HTMLElement).queryByRole("button", { name: "Restore" })).toBeNull();
+  });
+
   it("shows the days each document has left", async () => {
     granted.add("MOD-03:delete");
     renderScreen(<TrashPage />, { routes });

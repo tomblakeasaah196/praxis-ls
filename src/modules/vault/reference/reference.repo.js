@@ -9,7 +9,7 @@
  */
 "use strict";
 
-const DOC_COLS = "document_id, title_en, title_fr, topic, region, created_at, updated_at";
+const DOC_COLS = "document_id, title_en, title_fr, topic, region, created_by, created_at, updated_at";
 const OWN_COLS = "removed_at, removed_by_name, moved_from_doc_id";
 const FILE_COLS = `file_id, edition_id, live, file_name, bytes, pages, language, language_found, source_name, source_url,
   right_to_share, permission_note, words_state, storage_key, created_by, created_at,
@@ -67,6 +67,20 @@ function repoFor(scope) {
     return rows[0].document_id;
   }
 
+  /** Who added the document an address is about, by whichever of its parts it names: undefined when there is none. */
+  async function addedBy(db, { documentId = null, editionId = null, fileId = null, uploadId = null }) {
+    const { rows } = await db.query(
+      `SELECT d.created_by FROM ${t("document")} d
+        WHERE d.document_id = $1::uuid OR EXISTS (
+          SELECT 1 FROM ${t("edition")} e WHERE e.document_id = d.document_id
+             AND (e.edition_id = $2::uuid
+                  OR e.edition_id = (SELECT f.edition_id FROM ${t("file")} f WHERE f.file_id = $3::uuid)
+                  OR e.edition_id = (SELECT u.edition_id FROM ${t("upload")} u WHERE u.upload_id = $4::uuid)))`,
+      [documentId, editionId, fileId, uploadId],
+    );
+    return rows[0]?.created_by;
+  }
+
   async function changeDocument(db, id, change) {
     const { sql, values } = assignments(change, ["title_en", "title_fr", "topic", "region"], 2);
     if (sql.length) await db.query(`UPDATE ${t("document")} SET ${sql.join(", ")}, updated_at = now() WHERE document_id = $1`, [id, ...values]);
@@ -119,6 +133,9 @@ function repoFor(scope) {
       [id, actorId || null],
     );
 
+  /** Ours alone: whether whoever had to read the edition before is asked to read this one, and by when. */
+  const setAskAgain = (db, id, by) => db.query(`UPDATE ${t("edition")} SET ask_again_by = $2 WHERE edition_id = $1`, [id, by]);
+  const askAgainBy = async (db, id) => (await db.query(`SELECT ask_again_by FROM ${t("edition")} WHERE edition_id = $1`, [id])).rows[0]?.ask_again_by || null;
   const unpublishEdition = (db, id) =>
     db.query(`UPDATE ${t("edition")} SET state = 'draft', published_at = NULL, published_by = NULL, updated_at = now() WHERE edition_id = $1`, [id]);
 
@@ -274,10 +291,26 @@ function repoFor(scope) {
     return rows[0] ? rows[0].page_map : null;
   }
 
-  /** Its own table of contents. */
+  /** The chapters of a text: the headings printed in it where its PDF has no list that serves (reference.headings.js). */
+  const CHAPTERS = "CASE WHEN jsonb_array_length(f.headings) > 0 THEN f.headings ELSE f.chapters END AS chapters";
   async function chapters(db, id) {
-    const { rows } = await db.query(`SELECT chapters FROM ${t("file")} WHERE file_id = $1`, [id]);
+    const { rows } = await db.query(`SELECT ${CHAPTERS} FROM ${t("file")} f WHERE f.file_id = $1`, [id]);
     return rows[0] ? rows[0].chapters : [];
+  }
+  /** Its PDF's own list alone, and whether most of its pages were read from pictures. */
+  async function outline(db, id) {
+    const { rows } = await db.query(`SELECT chapters AS outline, COALESCE(scan_total, 0) * 2 > pages AS scan FROM ${t("file")} WHERE file_id = $1`, [id]);
+    return rows[0] || { outline: [], scan: false };
+  }
+  const saveHeadings = (db, id, list, version) => db.query(`UPDATE ${t("file")} SET headings = $2::jsonb, headings_v = $3 WHERE file_id = $1`, [id, JSON.stringify(list), version]);
+
+  /** Files whose words are read and whose printed headings were not looked at by these rules. */
+  async function unlisted(db, version) {
+    const { rows } = await db.query(
+      `SELECT file_id FROM ${t("file")} WHERE headings_v <> $1 AND words_state = 'ready' AND scan_state <> 'reading' ORDER BY live DESC, created_at LIMIT 50`,
+      [version],
+    );
+    return rows.map((r) => r.file_id);
   }
 
   /** Files whose words were never read, or read before we looked for scans: a worker that was away, or stopped half way. */
@@ -291,8 +324,15 @@ function repoFor(scope) {
 
   /* ── what a question is compared with (reference.passages.js) ── */
 
+  /** Hold a file until the transaction ends: two jobs that cut it at once take turns. Its way of cutting, or null when it is gone. */
+  async function holdFile(db, id) {
+    const { rows } = await db.query(`SELECT passages_v FROM ${t("file")} WHERE file_id = $1 FOR UPDATE`, [id]);
+    return rows[0] ? rows[0].passages_v : null;
+  }
+
   /** The passages of a page, in place of those it had; `page` null is every page of the file. */
   async function savePassages(db, id, page, list) {
+    await holdFile(db, id);
     await db.query(`DELETE FROM ${t("passage")} WHERE file_id = $1 AND ($2::int IS NULL OR page = $2)`, [id, page]);
     if (list.length) {
       await db.query(
@@ -359,7 +399,7 @@ function repoFor(scope) {
     const params = [within, articles, vector, model, limit];
     const words = queries.map((q, i) => `(p.terms @@ $${params.push(q)}::tsquery)::int * $${params.push(weights[i])}::float8`).join(" + ") || "0";
     const { rows } = await db.query(
-      `SELECT x.*, tsvector_to_array(p.terms) AS terms, w.words, w.unsure, w.places, f.language, f.chapters, d.document_id, d.title_en, d.title_fr, e.label
+      `SELECT x.*, tsvector_to_array(p.terms) AS terms, w.words, w.unsure, w.places, f.language, d.document_id, d.title_en, d.title_fr, e.label
          FROM (
            SELECT * FROM (
              SELECT p.file_id, p.page, p.part, p.start_at, p.end_at, COALESCE(p.terms @@ $2::tsquery, false) AS head,
@@ -450,9 +490,9 @@ function repoFor(scope) {
   }
 
   return {
-    documents, one, createDocument, changeDocument, lock, createEdition, edition, changeEdition, deleteEdition, replaceOthers, publishEdition,
-    unpublishEdition, createFile, file, changeFile, deleteFiles, goLive, saveWords, pages, pageMap, chapters, unread, nextPicture, savePicture, pageLanguages, languageSeen, finishScan, setScan, scansLeft, places,
-    savePassages, cutBy, uncut, unlearnt, learn, having, nearest, createUpload, upload, recordPiece, takeUpload,
+    documents, one, createDocument, addedBy, changeDocument, lock, createEdition, edition, changeEdition, deleteEdition, replaceOthers, publishEdition,
+    unpublishEdition, ...(own ? {} : { setAskAgain, askAgainBy }), createFile, file, changeFile, deleteFiles, goLive, saveWords, pages, pageMap, chapters, outline, saveHeadings, unlisted, unread, nextPicture, savePicture, pageLanguages, languageSeen, finishScan, setScan, scansLeft, places,
+    holdFile, savePassages, cutBy, uncut, unlearnt, learn, having, nearest, createUpload, upload, recordPiece, takeUpload,
     staleUploads, uploadsOf, deleteDocument,
     ...(own ? { setRemoved, removedBefore, setMovedFrom, nameInFrench, madeFrom } : {}),
   };

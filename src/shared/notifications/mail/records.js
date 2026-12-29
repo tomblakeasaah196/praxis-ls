@@ -974,6 +974,13 @@ const REGISTRY = {
     cols: { en: "COALESCE(t.title_en, t.title_fr)", fr: "COALESCE(t.title_fr, t.title_en)" },
     card: (r, k) => ({ title: k.lang === "fr" ? r.fr : r.en, facts: [[["Document", "Document"], k.lang === "fr" ? r.fr : r.en]] }),
   },
+  // Somebody was asked to read a text of Learning.
+  reading_request: {
+    a: ["a request to read", "une demande de lecture", "la demande de lecture"], f: true,
+    from: "reading_request t", pk: "t.request_id",
+    cols: { en: "COALESCE(t.title_en, t.title_fr)", fr: "COALESCE(t.title_fr, t.title_en)", due: isoDay("t.due_on") },
+    card: (r, k) => ({ title: k.lang === "fr" ? r.fr : r.en, facts: [[["Document", "Document"], k.lang === "fr" ? r.fr : r.en], [["To read by", "À lire avant le"], k.day(r.due)]] }),
+  },
   email_thread: {
     a: ["an email conversation", "une conversation", "la conversation"], f: true,
     from: "email_thread t", pk: "t.email_thread_id",

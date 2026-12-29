@@ -41,6 +41,12 @@ const ASK_EVERY_MS = 2500;
 /** And one whose pages are, which takes minutes. */
 const SCAN_EVERY_MS = 8000;
 
+/** The day this many days from now, as the server reads one. */
+function isoDay(n: number): string {
+  const d = new Date(Date.now() + n * 86_400_000);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 const FILTERS: ReadonlyArray<readonly ["all" | ReferenceState, string]> = [
   ["all", "All"],
   ["published", "Published"],
@@ -265,6 +271,9 @@ function DocumentPanel({ first, shelf, writable, onClose }: { first: ReferenceDo
   const { toast, fail } = useToast();
   const [doc, setDoc] = useState(first);
   const [publishing, setPublishing] = useState(false);
+  // Whoever had to read the edition it replaces, in any company, is asked again only if this is ticked.
+  const [again, setAgain] = useState(false);
+  const [againBy, setAgainBy] = useState(() => isoDay(7));
   const [removing, setRemoving] = useState<ReferenceFile | null>(null);
   const ed = working(doc);
   const reading = Boolean(ed?.files.some((f) => f.words_state === "reading"));
@@ -317,7 +326,7 @@ function DocumentPanel({ first, shelf, writable, onClose }: { first: ReferenceDo
   const publish = async () => {
     setPublishing(true);
     try {
-      await referenceLibrary.publish(ed.edition_id);
+      await referenceLibrary.publish(ed.edition_id, replaces && again ? againBy : null);
       toast(replaces ? "Published. Every company now reads the new edition." : "Published. Every company can read it now.");
       onClose();
     } catch (e) {
@@ -418,6 +427,19 @@ function DocumentPanel({ first, shelf, writable, onClose }: { first: ReferenceDo
           )}
           {writable && replaces && doc.missing.length === 0 && (
             <Callout tone="warn">Publishing replaces {editionName(doc.edition) || "the published edition"} for every company at once. It stays under Earlier Editions.</Callout>
+          )}
+          {writable && replaces && (
+            <div className="stack" style={{ gap: 10 }}>
+              <label style={{ display: "flex", gap: 10, alignItems: "flex-start", cursor: "pointer" }}>
+                <input type="checkbox" style={{ width: 16, height: 16, flex: "0 0 auto", margin: "2px 0 0" }} checked={again} onChange={(e) => setAgain(e.target.checked)} />
+                <span>Ask everyone who had to read it, in every company, to read the new edition</span>
+              </label>
+              {again && (
+                <Field label="To Read By" hint="Each of them gets a task for this day. Leave it unticked for a small correction.">
+                  <DateField aria-label="To Read By" value={againBy} min={isoDay(0)} onChange={(iso) => iso && setAgainBy(iso)} />
+                </Field>
+              )}
+            </div>
           )}
         </div>
       </fieldset>

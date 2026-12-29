@@ -210,7 +210,9 @@ async function recordBounce(client, { message }) {
 
   const original = dsn.original_message_id_header
     ? await client.query(
-      `SELECT email_message_id FROM email_message WHERE message_id_header = $1 LIMIT 1`,
+      // Under any of the ids it was filed under, and the row people see (16420).
+      `SELECT email_message_id FROM email_message
+        WHERE email_thread_id IS NOT NULL AND (message_id_header = $1 OR alt_message_ids @> ARRAY[$1::text]) LIMIT 1`,
       [dsn.original_message_id_header],
     ).then((r) => r.rows[0] || null)
     : null;

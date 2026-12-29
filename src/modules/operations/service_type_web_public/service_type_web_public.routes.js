@@ -31,6 +31,7 @@
 
 const express = require("express");
 const { makeLimiter } = require("../../../shared/http/rate-limit");
+const { publicReader } = require("../../../middleware/public-reader");
 const { AppError, asyncHandler } = require("../../../utils/errors");
 const storage = require("../../../services/storage.service");
 const { publishedMonth } = require("../../../shared/date/published-month");
@@ -41,6 +42,8 @@ const grouping = require("./service_type_web_public.service");
 const websiteService = require("../service_type_web/website-service");
 
 const router = express.Router();
+// Nobody is signed in here: the company wall is told so (ACC-09).
+router.use(publicReader);
 const limit = makeLimiter({ name: "services-public", max: 120, windowMs: 15 * 60 * 1000 });
 /**
  * Images get their own budget, and a large one.

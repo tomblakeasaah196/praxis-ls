@@ -31,6 +31,7 @@ const entitlement = require("../../../services/platform/entitlement.service");
 const axios = require("axios");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
+const { SYSTEM } = require("../../../shared/db/viewer");
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -61,7 +62,7 @@ async function onLedger(client, fn) {
     logger.warn({ err, tenantId }, "ai ledger: live connection unavailable, metering in the sandbox schema");
   }
   if (!meta) return fn(client);
-  return registry.withTenantConnection(meta, "live", fn);
+  return registry.withTenantConnection(meta, "live", fn, { viewer: SYSTEM });
 }
 
 /**

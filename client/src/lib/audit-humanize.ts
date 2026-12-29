@@ -416,6 +416,8 @@ const SPECIALS: Record<string, SpecialText> = {
   "reference.removed": { text: "You moved a Learning document to the Trash", kind: "delete" },
   "reference.restored": { text: "You restored a Learning document", kind: "update" },
   "reference.deleted_for_good": { text: "You deleted a Learning document for good", kind: "delete" },
+  "reference.asked_to_read": { text: "You asked people to read a Learning document", kind: "create" },
+  "reference.stopped_asking": { text: "You stopped asking people to read a Learning document", kind: "update" },
   "entity.document_expiring": { text: "A corporate entity's document is about to expire", kind: "generic" },
   "entity.tax_obligation_overdue": { text: "A tax obligation is overdue", kind: "generic" },
   "entity.tax_obligation_reminder": { text: "A tax obligation is coming due", kind: "generic" },
