@@ -55,6 +55,11 @@ const heldLimiter = makeLimiter({ name: "call-held", max: 60, windowMs: MINUTE, 
 heldCall.get("/", callKeyAuth, heldLimiter, c.heldCall);
 heldCall.post("/alive", callKeyAuth, aliveLimiter, c.callAlive);
 heldCall.post("/hangup", callKeyAuth, v.callHangup, c.hangupCall);
+// A locked phone loses its microphone too, and a locked page can be refreshed.
+heldCall.post("/hold", callKeyAuth, heldLimiter, v.callHold, c.holdCall);
+heldCall.post("/resume", callKeyAuth, heldLimiter, c.resumeCall);
+heldCall.post("/view", callKeyAuth, heldLimiter, v.callView, c.callView);
+heldCall.post("/rejoin", callKeyAuth, heldLimiter, v.callRejoin, c.rejoinCall);
 heldCall.post("/fail", callKeyAuth, v.callFailed, c.callFailed);
 heldCall.post("/recording", callKeyAuth, requireFeature("call_recording"), singleFile("file"), v.callRecording, c.uploadCallRecording);
 heldCall.post("/recording/complete", callKeyAuth, requireFeature("call_recording"), v.callRecordingComplete, c.completeCallRecording);
@@ -301,6 +306,9 @@ const regenerateLimiter = makeLimiter({
   // as the same id; the key must too, or each spelling gets its own budget.
   keyGenerator: (req) => `regen:${(req.tenant && req.tenant.slug) || "-"}:${String(req.params.id).toLowerCase().replace(/[^0-9a-f]/g, "")}`,
 });
+// A person going in and out of a call: far more than anybody needs, far less
+// than a loop would send.
+const holdLimiter = makeLimiter({ name: "call-hold", max: 60, windowMs: MINUTE, keyGenerator: byUser("hold") });
 const CALLS = "MOD-64V";
 const callView = requirePermission(CALLS, "view");
 const callCreate = requirePermission(CALLS, "create");
@@ -355,6 +363,13 @@ router.post("/calls/:id/fail", callView, callsOn, v.callFailed, c.callFailed);
 // FN-2. Deliberately NOT a socket event: this is what a browser sends when
 // its socket is the thing that died.
 router.post("/calls/:id/alive", callView, callsOn, aliveLimiter, c.callAlive);
+// Coming back after a refresh or on another device, on hold, and going from one
+// call to the other (owner, 29/12/2026). `view`, like every transition above.
+router.post("/calls/:id/rejoin", callView, callsOn, holdLimiter, v.callRejoin, c.rejoinCall);
+router.post("/calls/:id/hold", callView, callsOn, holdLimiter, v.callHold, c.holdCall);
+router.post("/calls/:id/resume", callView, callsOn, holdLimiter, c.resumeCall);
+router.post("/calls/:id/switch", callView, callsOn, holdLimiter, c.switchCall);
+router.post("/calls/:id/view", callView, callsOn, holdLimiter, v.callView, c.callView);
 router.get("/calls", callView, callsOn, c.listCalls);
 router.get("/calls/:id", callView, callsOn, c.getCall);
 // A refreshed TURN credential mid-call (the one minted at dial expires with

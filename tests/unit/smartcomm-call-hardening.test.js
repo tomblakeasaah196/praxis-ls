@@ -89,6 +89,7 @@ function makeDb({ call = null, settings = {}, members = [], partner = { user_id:
       if (/FROM comms_group g\s+JOIN comms_member m/.test(sql)) {
         return { rows: partner ? [partner] : [] };
       }
+      if (/count\(\*\) FILTER \(WHERE status = 'IN_CALL'\)/.test(sql)) return { rows: [{ in_call: 0, ringing: 0, waiting: 0 }] };
       if (/WHERE \(caller_id = \$1 OR callee_id = \$1\) AND status IN/.test(sql)) return { rows: [] };
       if (/INSERT INTO comms_call/.test(sql)) {
         state.call = {

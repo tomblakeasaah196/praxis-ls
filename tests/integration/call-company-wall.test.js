@@ -5,8 +5,8 @@
  * A call is only shown to somebody who may see both people on it. A CEO is seen
  * by both companies, so their call with one company is hidden from the other,
  * and a caller from the other side cannot read that the CEO is on it. They must
- * still be told, and the CEO must still find the missed call: the database's
- * own "one live call per person" is what knows.
+ * still be told, and the CEO must still find the missed call: what the CEO is on
+ * is counted by the system, which says how many and never with whom.
  *
  * And the key to one call: a connection nobody was named on finds no call, so
  * the key names the person it was signed for.
@@ -49,10 +49,22 @@ d("calls with the company wall on", () => {
     await ensureRole(su);
     w = await world(su, `K${Date.now().toString(36)}`);
     await turn(su, true, { inTransaction: true });
-    ({ as } = reader(su));
+    // The connection knows its reader, as one checked out for a request does.
+    const VIEWER = Symbol.for("praxis.conn.viewer");
+    const person = reader(su).as;
+    as = async (viewer, fn) => {
+      db[VIEWER] = viewer ? viewer.user : null;
+      try {
+        return await person(viewer, fn);
+      } finally {
+        db[VIEWER] = null;
+      }
+    };
     let n = 0;
     db = {
       query: async (...args) => {
+        // The code's own question whether a transaction is open.
+        if (/^(SAVEPOINT|RELEASE)/.test(args[0])) return su.query(...args);
         const point = `one_statement_${(n += 1)}`;
         await su.query(`SAVEPOINT ${point}`);
         try {
@@ -85,28 +97,54 @@ d("calls with the company wall on", () => {
     return rows[0].call_id;
   }
 
-  test("a caller is told the CEO is on another call, though that call is hidden from them", async () => {
+  test("a caller waits for the CEO, whose call is hidden from them, and is told of nobody", async () => {
     const hidden = await onCall(w.sam, w.ceo);
     const groupId = await direct(w.ann, w.ceo);
     expect(await as(w.ann, () => repo.findCall(db, hidden))).toBeNull();
+    const events = () => mockRings.map(([, userId, event]) => [userId, event]);
 
     mockRings.length = 0;
-    const refusal = await requestContext.run({ tenant: "walltest" }, () =>
-      as(w.ann, () => calls.createCall(db, { groupId, actor: { user_id: w.ann.user } }).catch((e) => e)));
-    expect(refusal.code).toBe("CALLEE_BUSY");
-
-    // The CEO has it as a missed call, and nobody's phone rang.
-    const [missed] = await as(w.ceo, async () => (await db.query("SELECT * FROM comms_call WHERE group_id = $1", [groupId])).rows);
-    expect(missed).toMatchObject({ caller_id: w.ann.user, callee_id: w.ceo.user, status: "BUSY", end_reason: "busy" });
-    expect(mockRings.map(([, userId, event]) => [userId, event])).toEqual([[w.ceo.user, "call:busy"], [w.ann.user, "call:busy"]]);
+    const call = await requestContext.run({ tenant: "walltest" }, () =>
+      as(w.ann, () => calls.createCall(db, { groupId, actor: { user_id: w.ann.user } })));
+    expect(call).toMatchObject({ status: "RINGING", waiting: true });
+    expect(events()).toEqual([[w.ceo.user, "call:waiting"], [w.ann.user, "call:ringing_sent"]]);
     // What she was told names nobody of the other company.
-    expect(JSON.stringify([refusal.message, mockRings])).not.toMatch(new RegExp(`${w.sam.name}|${w.sam.user}|${hidden}`));
+    expect(JSON.stringify([call, mockRings])).not.toMatch(new RegExp(`${w.sam.name}|${w.sam.user}|${hidden}`));
+
+    // The next one cannot wait as well: busy, and the CEO has it as a missed call.
+    mockRings.length = 0;
+    const theirs = await direct(w.abe, w.ceo);
+    const refusal = await requestContext.run({ tenant: "walltest" }, () =>
+      as(w.abe, () => calls.createCall(db, { groupId: theirs, actor: { user_id: w.abe.user } }).catch((e) => e)));
+    expect(refusal.code).toBe("CALLEE_BUSY");
+    const [missed] = await as(w.ceo, async () => (await db.query("SELECT * FROM comms_call WHERE group_id = $1", [theirs])).rows);
+    expect(missed).toMatchObject({ caller_id: w.abe.user, callee_id: w.ceo.user, status: "BUSY", end_reason: "busy" });
+    expect(events()).toEqual([[w.ceo.user, "call:busy"], [w.abe.user, "call:busy"]]);
+
+    // Sam, who sees neither of them, ends the hidden call: hers rings now.
+    mockRings.length = 0;
+    await requestContext.run({ tenant: "walltest" }, () =>
+      as(w.sam, () => calls.hangup(db, { id: hidden, actor: { user_id: w.sam.user } })));
+    expect(events()).toEqual(expect.arrayContaining([[w.ceo.user, "call:ringing"], [w.ann.user, "call:rings"]]));
+    expect(mockRings.find(([, , event]) => event === "call:ringing")[3]).toMatchObject({ call_id: call.call_id, from: { name: w.ann.name } });
+    await as(w.ann, () => calls.hangup(db, { id: call.call_id, actor: { user_id: w.ann.user } }));
+  });
+
+  test("a second call on hold is refused though the first one is hidden from whoever asks", async () => {
+    const hidden = await onCall(w.sam, w.ceo);
+    await su.query("UPDATE live.comms_call SET callee_away_since = now() WHERE call_id = $1", [hidden]);
+    const mine = await onCall(w.ann, w.ceo);
+    const refusal = await requestContext.run({ tenant: "walltest" }, () =>
+      as(w.ann, () => calls.hold(db, { id: mine, actor: { user_id: w.ann.user } }).catch((e) => e)));
+    expect(refusal.code).toBe("CALL_CANNOT_HOLD");
+    await su.query("UPDATE live.comms_call SET status = 'ENDED' WHERE call_id = ANY($1)", [[hidden, mine]]);
+    expect(JSON.stringify([refusal.message, refusal])).not.toMatch(new RegExp(`${w.sam.name}|${w.sam.user}|${hidden}`));
   });
 
   test("a call is found only by a connection somebody was named on, so the key names its person", async () => {
     const mine = await onCall(w.ann, w.abe);
     expect(await as(null, () => repo.findCall(db, mine))).toBeNull();
     expect(await as(w.ann, () => repo.findCall(db, mine))).toMatchObject({ call_id: mine });
-    expect(await as(w.ann, () => repo.currentCallForUser(db, w.ann.user))).toMatchObject({ call_id: mine, callee_name: w.abe.name });
+    expect(await as(w.ann, () => repo.openCallsForUser(db, w.ann.user))).toMatchObject([{ call_id: mine, callee_name: w.abe.name }]);
   });
 });

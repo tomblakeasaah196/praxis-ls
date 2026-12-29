@@ -6,6 +6,10 @@
  *   cap       at answer + 30 min  → ENDED(max_duration) if still in a call;
  *   liveness  from the answer on, each time the newest media beat would run
  *             out → ENDED(disconnected) once nobody is on the call.
+ *   hold      five minutes after a hold began → ENDED(hold_timeout) if the
+ *             call is still on it;
+ *   view      four seconds after a phone's page left the screen → on hold, if
+ *             it has not said that its microphone works.
  * JobIds are per call, so a retried dial or a second look queues nothing
  * twice. The queue carries only these, so a transcription backlog
  * cannot delay a ring timeout.
@@ -99,6 +103,22 @@ function scheduleLiveness({ callId, tenantMeta, env, atMs }) {
   });
 }
 
+/** The end of a hold, at `atMs`. A second hold on the same call has its own. */
+function scheduleHoldEnd({ callId, tenantMeta, env, atMs }) {
+  const due = atMs + GRACE_MS;
+  return schedule("hold", {
+    callId, tenantMeta, env, delayMs: due - Date.now(), jobId: `callclock-hold-${callId}-${Math.ceil(due / 1000)}`,
+  });
+}
+
+/** Has the page that left the screen said anything by `atMs`? */
+function scheduleViewCheck({ callId, tenantMeta, env, userId, atMs }) {
+  return schedule("view", {
+    callId, tenantMeta, env, delayMs: atMs - Date.now(),
+    jobId: `callclock-view-${callId}-${userId}-${Math.ceil(atMs / 1000)}`, extra: { userId },
+  });
+}
+
 module.exports = {
   QUEUE,
   ACTIVE_TENANTS_KEY,
@@ -110,4 +130,6 @@ module.exports = {
   scheduleRingDeadline,
   scheduleCap,
   scheduleLiveness,
+  scheduleHoldEnd,
+  scheduleViewCheck,
 };

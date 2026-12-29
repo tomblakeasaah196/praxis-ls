@@ -68,6 +68,7 @@ const callKeyRoom = (slug, callId, userId) => `t:${slug}:call:${callId}:u:${user
 const CALL_KEY_EVENTS = new Set([
   "call:offer", "call:answer", "call:ice", "call:ready", "call:rejoin", "call:mute",
   "call:accepted", "call:ended", "call:declined", "call:cancelled", "call:no_answer",
+  "call:hold", "call:view", "call:moved",
 ]);
 
 /** Chat and Calls live here, whatever the socket's own env (see above). */

@@ -177,7 +177,14 @@ const schemas = {
   }).strict(),
   // PR-6 (audit G5): `record: false` answers without recording. Absent means
   // record as the tenant has it; a client from before PR-6 sends no body.
-  callAccept: z.object({ record: z.boolean().optional() }).strict(),
+  // `hold`: put the call I am on on hold first (owner, 29/12/2026).
+  callAccept: z.object({ record: z.boolean().optional(), hold: z.boolean().optional() }).strict(),
+  // The page that takes the call up, so the others of this person let go.
+  callRejoin: z.object({ device: z.string().min(1).max(64) }).strict(),
+  // Whose device lost its microphone: mine, or the other person's, whose page
+  // left the screen and has gone silent.
+  callHold: z.object({ of: z.enum(["me", "them"]).optional() }).strict(),
+  callView: z.object({ out: z.boolean(), mic: z.boolean().optional() }).strict(),
   // PR-6 (audit G3): whose call records to erase.
   callEraseUser: z.object({ user_id: z.string().guid() }).strict(),
   // The design of the call screen, one for the whole company.
@@ -227,6 +234,9 @@ const schemas = {
     // A part is cut at 120 s; 125 s allows for a throttled background timer
     // and matches the repo's bound (audit B11).
     duration_ms: z.coerce.number().int().min(0).max(125_000).optional(),
+    // Where the part begins, from the answer. Absent from a page older than
+    // 16510: its parts are laid end to end, as they always were.
+    started_ms: z.coerce.number().int().min(0).max(3_600_000).optional(),
     language: z.enum(["en", "fr"]).optional(),
   }).passthrough(),
   /** A side has finished recording: how many parts it made (audit A2). Zero
@@ -259,4 +269,4 @@ const schemas = {
   callSummaryRegenerate: z.object({ language: z.enum(["en", "fr"]) }).strict(),
 };
 const mw = (k) => (req, _res, next) => { const p = schemas[k].safeParse(req.body); if (!p.success) return next(new AppError("VALIDATION_ERROR", "Some of the details are not valid.", 422, p.error.flatten().fieldErrors)); req.body = p.data; return next(); };
-module.exports = { transcribe: mw("transcribe"), callRecording: mw("callRecording"), callRecordingComplete: mw("callRecordingComplete"), callSummarySend: mw("callSummarySend"), callSummaryRegenerate: mw("callSummaryRegenerate"), linkPreview: mw("linkPreview"), scheduled: mw("scheduled"), reschedule: mw("reschedule"), mediaUpload: mw("mediaUpload"), promote: mw("promote"), channel: mw("channel"), member: mw("member"), memberRole: mw("memberRole"), rename: mw("rename"), message: mw("message"), cleanUp: mw("cleanUp"), editMessage: mw("editMessage"), react: mw("react"), draft: mw("draft"), quickReply: mw("quickReply"), flag: mw("flag"), emailTest: mw("emailTest"), emailDnsCheck: mw("emailDnsCheck"), emailTestSend: mw("emailTestSend"), quickReplyPatch: mw("quickReplyPatch"), whatsappConfig: mw("whatsappConfig"), emailConfig: mw("emailConfig"), callCreate: mw("callCreate"), callHangup: mw("callHangup"), callFailed: mw("callFailed"), callAccept: mw("callAccept"), callEraseUser: mw("callEraseUser"), callScreen: mw("callScreen"), callTestRing: mw("callTestRing"), diagStart: mw("diagStart"), diagSignal: mw("diagSignal"), diagRing: mw("diagRing"), diagStep: mw("diagStep"), diagPart: mw("diagPart"), schemas };
+module.exports = { transcribe: mw("transcribe"), callRecording: mw("callRecording"), callRecordingComplete: mw("callRecordingComplete"), callSummarySend: mw("callSummarySend"), callSummaryRegenerate: mw("callSummaryRegenerate"), linkPreview: mw("linkPreview"), scheduled: mw("scheduled"), reschedule: mw("reschedule"), mediaUpload: mw("mediaUpload"), promote: mw("promote"), channel: mw("channel"), member: mw("member"), memberRole: mw("memberRole"), rename: mw("rename"), message: mw("message"), cleanUp: mw("cleanUp"), editMessage: mw("editMessage"), react: mw("react"), draft: mw("draft"), quickReply: mw("quickReply"), flag: mw("flag"), emailTest: mw("emailTest"), emailDnsCheck: mw("emailDnsCheck"), emailTestSend: mw("emailTestSend"), quickReplyPatch: mw("quickReplyPatch"), whatsappConfig: mw("whatsappConfig"), emailConfig: mw("emailConfig"), callCreate: mw("callCreate"), callHangup: mw("callHangup"), callFailed: mw("callFailed"), callAccept: mw("callAccept"), callRejoin: mw("callRejoin"), callHold: mw("callHold"), callView: mw("callView"), callEraseUser: mw("callEraseUser"), callScreen: mw("callScreen"), callTestRing: mw("callTestRing"), diagStart: mw("diagStart"), diagSignal: mw("diagSignal"), diagRing: mw("diagRing"), diagStep: mw("diagStep"), diagPart: mw("diagPart"), schemas };
