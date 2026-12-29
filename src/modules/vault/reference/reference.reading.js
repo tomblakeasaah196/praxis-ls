@@ -8,6 +8,7 @@
  */
 const { findWords } = require("@praxis/shared");
 const service = require("./reference.service");
+const { unzip } = require("./reference.scan");
 
 async function placeOf(c, { userId, shelf, itemId }) {
   const { rows } = await c.query("SELECT page FROM reading_place WHERE user_id = $1 AND shelf = $2 AND item_id = $3", [userId, shelf, itemId]);
@@ -39,4 +40,10 @@ async function pageMap(c, { scope, fileId, editor }) {
   return text.pageMap();
 }
 
-module.exports = { open, stop, find, pageMap };
+/** The words of a page of a scan with their places, for the reader to lay over the picture. Null: the page has its own. */
+async function wordsOn(c, { scope, fileId, page, editor }) {
+  const text = await service.textOf(c, scope, fileId, { editor });
+  return unzip(await text.places(page));
+}
+
+module.exports = { open, stop, find, pageMap, wordsOn };

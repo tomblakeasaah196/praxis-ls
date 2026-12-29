@@ -224,8 +224,8 @@ Editions, marked Replaced, and is out of the list and of the search.
 draft is published.
 
 **Files** go up in pieces of 5 MB, up to 50 MB; the rest of the Library stops at 25 MB. Their words are read page by page in the
-background to find the language. A PDF whose pages are pictures has no words: the person chooses its
-language, and its pages are not searched yet.
+background to find the language. A page that is a picture is read next (Scans, below); its language is
+found from its first pages, or chosen before.
 
 ### The reader
 
@@ -241,7 +241,7 @@ from **Full Screen** on every PDF of the Library, where the small view stays as 
   `/library/documents?focus=<document>&page=<n>`.
 - **Search** ignores capitals and accents (`packages/shared/rules/find-words.js`). In Learning the server
   holds the words and answers which pages have them; for another PDF the browser reads its pages one by
-  one. Both count the same way. A scan says it is one, never Not Found.
+  one. Both count the same way. A scan that is not read says it is one, never Not Found.
 - **Only the pages being read are fetched**, in pieces of 256 KB. A PDF lists its pages in a tree spread
   over the file, and a browser walks that tree, so page 1 of a 45 MB text used to fetch all 45 MB. When a
   file's words are read, the server also writes its **page map** (`src/services/pdf-map.js`): the same
@@ -249,6 +249,40 @@ from **Full Screen** on every PDF of the Library, where the small view stays as 
   then costs about 0.6 MB. The stored file is never changed. A file with no map opens all the same, with
   more to fetch.
 - A connection that drops says so, with Try Again, and the pages come back by themselves when it returns.
+
+### Scans
+
+A scan becomes searchable by itself, on our own server, for free. Nobody is asked anything.
+
+- **Which pages.** When a file's words are read, a page with fewer than 25 characters of its own and a
+  picture on it is marked for reading (`src/services/pdf-words.js`). A page's own words are always
+  better, so in a mixed file only the pages without any are read. An empty page is left alone.
+- **How** (`src/services/scan-page.js`). The page is drawn as a picture and read by `tesseract`, in French
+  and English, which comes with the worker's image. One page at a time, one thread, lowest priority. A
+  job reads five pages and asks for the next, so two scans take turns.
+- **Each page is saved as it is read**, so a release or a restart goes on from the next one.
+- **The time left** is the pages left at the pace of the last ones, waits included. It is never a fixed
+  number: nothing is promised before the first page is done.
+- **Skip** stops it. The file still opens and is read as before, and Make It Searchable goes on from
+  where it stopped.
+- **A page is judged by what was missed.** How sure the program says it is means nothing under a stamp:
+  whole words are missing and the rest are "89% sure". So a page is judged by its share of doubtful words
+  and by the ink of its lines that no word covers. When either is high, the picture is cleaned and read
+  again, and the better of the two readings is kept word by word.
+- **Praxis AI reads a page only when both tries failed.** It writes a mark where it cannot read a word,
+  never a guess, and its answer is refused when it is not about the page we saw. An Included text is read
+  once, on our account. A company's own counts in its AI budget (`learning.scan`); at the limit the page
+  is only marked.
+- **What stays unsure is marked.** A page (`reference_page.unsure`): `words` when a search may miss some,
+  `figures` when Praxis AI read other numbers than we did. It may open such a page and never quotes it. And
+  each doubtful word by itself, in `places`: only a sentence that holds one is not quoted, so one unclear
+  digit does not take a whole page away.
+- **The file is never rewritten.** What a person reads is the original page. The words are kept beside it
+  with their places (`reference_page.places`), and the reader lays them unseen over the picture, to
+  select, to copy, and to light up when found.
+
+Measured on 29/12/2026 on official scans, on a busy laptop: 9 to 24 seconds a page, 1 to 9% of words
+doubtful, no page bad enough for Praxis AI. No screen says OCR: it says searchable.
 
 Rules: `packages/shared/rules/reference.js`. Server: `src/modules/vault/reference/`. Tests:
 `tests/integration/reference-library.test.js`.

@@ -15,9 +15,7 @@ const MIN_WORDS = 5;
 const PAGE_SHARE = 0.35;
 /** A file is in both when its lesser language fills this share of its called pages. */
 const FILE_SHARE = 0.15;
-/** A page with less text than this is a picture of a page. */
-const SCAN_CHARS = 25;
-/** A file with this share of such pages is a scan. */
+/** A file with this share of pages that are pictures is a scan. */
 const SCAN_SHARE = 0.6;
 
 function ofPage(words) {
@@ -40,6 +38,6 @@ function ofFile(pageLanguages) {
   return fr >= en ? "fr" : "en";
 }
 
-const isScan = (pages) => pages.length > 0 && pages.filter((w) => w.replace(/\s/g, "").length < SCAN_CHARS).length / pages.length >= SCAN_SHARE;
+const isScan = (pictures, pages) => pages > 0 && pictures / pages >= SCAN_SHARE;
 
 module.exports = { ofPage, ofFile, isScan };

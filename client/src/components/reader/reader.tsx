@@ -34,7 +34,7 @@ import { ChevronIcon, MoonIcon, MoreIcon, PlusIcon, SearchIcon, SunIcon, XIcon }
 import { MoreMenu } from "@/components/ui/more-menu";
 import { useToast } from "@/components/ui/toast";
 import { MenuIcon } from "@/app/layout/nav-icons";
-import { Desk, type DeskHandle } from "./desk";
+import { Desk, type DeskHandle, type ScanWords } from "./desk";
 import { useFind, type Search } from "./use-find";
 import { chapterAt, outlineOf } from "./words";
 import { reportFailure } from "@/lib/fault-capture";
@@ -58,6 +58,8 @@ export type ReaderProps = {
   search?: Search;
   /** Why the words cannot be looked for yet. */
   noSearch?: string | null;
+  /** The words read on the pages that are pictures. The same function for as long as the text is. */
+  scanWords?: ScanWords;
   onDownload: () => void;
   /** The address of a page of this text. */
   linkTo?: (page: number) => string;
@@ -369,6 +371,7 @@ export function Reader(props: ReaderProps) {
                   night={night}
                   query={find.query}
                   match={find.match}
+                  scanWords={props.scanWords}
                   onPage={setPage}
                   onScale={setScale}
                 />

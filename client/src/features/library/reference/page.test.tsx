@@ -8,7 +8,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
 import { renderScreen } from "@/test/screen-harness";
-import type { ReferenceDocument, ReferenceEdition, ReferenceFile } from "@/lib/reference-api";
+import { referenceApi, type ReferenceDocument, type ReferenceEdition, type ReferenceFile } from "@/lib/reference-api";
 
 vi.mock("@/lib/api-client", async () => {
   const { apiClientMock } = await import("@/test/screen-harness");
@@ -33,7 +33,7 @@ import { ReferencePage } from "./page";
 
 const file = (over: Partial<ReferenceFile> = {}): ReferenceFile => ({
   file_id: "f-fr", live: true, file_name: "code.pdf", bytes: 2048, pages: 210, language: "fr", language_found: "fr",
-  source_name: "Official Gazette", source_url: null, right_to_share: "official", permission_note: null, words_state: "ready", ...over,
+  source_name: "Official Gazette", source_url: null, right_to_share: "official", permission_note: null, words_state: "ready", scan: null, ...over,
 });
 const edition = (over: Partial<ReferenceEdition> = {}): ReferenceEdition => ({
   edition_id: "e-1", label: "2019", text_date: "2019-04-08", state: "published", published_at: "2026-12-29T08:00:00Z", replaced_at: null, files: [file()], ...over,
@@ -86,6 +86,49 @@ describe("full screen", () => {
     open([both], {}, "/library/learning?focus=d-1&read=f-gone&page=3");
     expect(await screen.findByText(/no longer in Learning/)).toBeInTheDocument();
     expect(reader).not.toHaveBeenCalled();
+  });
+});
+
+describe("a scan being made searchable", () => {
+  const scan = (over: Record<string, unknown> = {}) =>
+    file({ words_state: "scan", pages: 100, scan: { state: "reading", total: 100, done: 2, hard: 0, left_ms: 10 * 60_000, ...over } } as Partial<ReferenceFile>);
+  const own = (f: ReferenceFile) => doc({ document_id: "d-3", scope: "own", edition: null, draft: edition({ state: "draft", files: [{ ...f, live: false }] }) });
+
+  it("tells whoever added it how long it takes, that they may leave, and lets them skip it", async () => {
+    granted.add("MOD-64:create");
+    open([own(scan())], {}, "/library/learning?focus=d-3&edit=1");
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByText("This is a scan of 100 pages. Making it searchable takes about 10 minutes. You can leave this page. We will notify you when it is ready.")).toBeInTheDocument();
+    expect(dialog.getByRole("progressbar", { name: "Making It Searchable" })).toHaveAttribute("aria-valuenow", "2");
+    const skip = vi.spyOn(referenceApi, "setScan").mockResolvedValue(own(scan({ state: "skipped" })));
+    await userEvent.click(dialog.getByRole("button", { name: "Skip" }));
+    expect(skip).toHaveBeenCalledWith("f-fr", false);
+    expect(await dialog.findByRole("button", { name: "Make It Searchable" })).toBeInTheDocument();
+    skip.mockRestore();
+  });
+
+  it("says what is left once it is under way", async () => {
+    granted.add("MOD-64:create");
+    open([own(scan({ done: 60, left_ms: 4 * 60_000 }))], {}, "/library/learning?focus=d-3&edit=1");
+    expect(await screen.findByText(/Making it searchable: about 4 minutes left\./)).toBeInTheDocument();
+  });
+
+  it("promises no time before the first page is done, and says which pages were hard to read", async () => {
+    granted.add("MOD-64:create");
+    const { unmount } = open([own(scan({ done: 0, left_ms: null }))], {}, "/library/learning?focus=d-3&edit=1");
+    expect(await screen.findByText(/shows after the first page/)).toBeInTheDocument();
+    unmount();
+    open([own({ ...scan({ state: "ready", hard: 3 }), words_state: "ready" })], {}, "/library/learning?focus=d-3&edit=1");
+    expect(await screen.findByText("3 pages of this scan were hard to read. A search may miss words on them.")).toBeInTheDocument();
+  });
+
+  it("opens for everybody meanwhile, and says search is on its way", async () => {
+    open([doc({ edition: edition({ files: [scan()] }) })]);
+    expect(await screen.findByText("Search Being Prepared")).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: "Read" }));
+    await screen.findByRole("region", { name: "Reader" });
+    expect(reader.mock.lastCall![0].noSearch).toBe("Search is being prepared, about 10 minutes left. You can read in the meantime.");
+    expect(reader.mock.lastCall![0].scanWords).toBeTypeOf("function");
   });
 });
 

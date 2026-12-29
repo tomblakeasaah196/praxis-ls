@@ -902,6 +902,8 @@ export type ReferenceFile = {
   right_to_share: "official" | "permission" | null;
   permission_note: string | null;
   words_state: "reading" | "ready" | "scan" | "locked" | "failed";
+  /** The reading of the pages that are pictures; null when there is none. `left_ms`: null until the first is done. */
+  scan: { state: "reading" | "ready" | "skipped" | "failed"; total: number; done: number; hard: number; left_ms: number | null } | null;
 };
 export type ReferenceEdition = {
   edition_id: string;
@@ -951,6 +953,8 @@ export const referenceLibrary = {
   changeFile: (id: string, body: ReferenceFileFacts) => api<ReferenceDocument>(`${rl}/files/${id}`, { method: "PATCH", body }),
   removeFile: (id: string) => api<ReferenceDocument>(`${rl}/files/${id}`, { method: "DELETE" }),
   readAgain: (id: string) => api<ReferenceDocument>(`${rl}/files/${id}/read`, { method: "POST" }),
+  /** Skip the reading of a scan, or have it made searchable after all. */
+  setScan: (id: string, on: boolean) => api<ReferenceDocument>(`${rl}/files/${id}/scan`, { method: "POST", body: { on } }),
 
   /** One PDF into an edition: opened, sent in pieces, then checked and filed by the server. */
   async uploadFile(editionId: string, file: File, ctx: SendContext) {

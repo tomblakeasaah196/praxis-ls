@@ -31,6 +31,7 @@ const storage = require("../../../services/storage.service");
 const pdfWork = require("../../../services/pdf-work");
 const { repoFor } = require("./reference.repo");
 const languages = require("./reference.language");
+const scans = require("./reference.scan");
 
 /** Each piece is 5 MiB: S3 refuses a smaller one, and every proxy in front of us lets it by. */
 const PIECE_BYTES = 5 * 1024 * 1024;
@@ -94,10 +95,20 @@ async function tx(db, fn) {
   }
 }
 
-/** A file as a screen reads it: where it is kept is never said. */
-function fileView({ storage_key: _key, edition_id: _edition, created_at: _at, ...f }) {
-  return f;
+/**
+ * How far the reading of a scan is, for a screen; null when the file has no page
+ * to read. `left_ms` is worked out from the pages left and what one takes at the
+ * moment: null until the first is done, never a guess.
+ */
+function scanView({ scan_state: state, scan_total: total, scan_done: done, scan_hard: hard, scan_ms: ms }) {
+  if (!state || state === "none") return null;
+  return { state, total, done, hard, left_ms: state === "reading" && ms ? (total - done) * ms : null };
 }
+
+/** Ours alone: where a file is kept, who added it, and how its scan is counted. */
+const UNSAID = new Set(["storage_key", "edition_id", "created_at", "created_by", "scan_state", "scan_total", "scan_done", "scan_hard", "scan_ms", "scan_page_at", "scan_for"]);
+/** A file as a screen reads it. */
+const fileView = (f) => ({ ...Object.fromEntries(Object.entries(f).filter(([k]) => !UNSAID.has(k))), scan: scanView(f) });
 
 /** A document as `scope` and this reader see it; null when there is nothing on the shelf for them. */
 function view(doc, scope, { editor = false } = {}) {
@@ -299,6 +310,18 @@ function engineFor(scope) {
     return edited(db, f.document_id);
   }
 
+  /** Skip the reading of a scan, or have it read after all. */
+  async function setScan(db, fileId, { on }, { actorId, queueScan }) {
+    const f = await openFile(db, fileId);
+    if (on && ["skipped", "failed"].includes(f.scan_state)) {
+      await repo.setScan(db, fileId, "reading", actorId);
+      await queueScan(fileId, f.scan_done);
+    } else if (!on && f.scan_state === "reading") {
+      await repo.setScan(db, fileId, "skipped");
+    }
+    return edited(db, f.document_id);
+  }
+
   /** The bytes of a file for this reader: `{ key, size, type, name }`. */
   async function bytesOf(db, fileId, { editor = false } = {}) {
     const f = await openFile(db, fileId);
@@ -381,29 +404,42 @@ function engineFor(scope) {
       return { state: locked ? "locked" : "failed" };
     }
     const map = read.map ? zlib.gzipSync(read.map) : null;
-    if (languages.isScan(read.pages)) {
-      await withDb((db) => repo.saveWords(db, fileId, { state: "scan", pages: read.pages.length, chapters: read.chapters, map }));
-      return { state: "scan", pages: read.pages.length };
+    const pictures = new Set(read.pictures);
+    const words = read.pages.map((text, i) => ({ page: i + 1, language: languages.ofPage(text), words: text, picture: pictures.has(i + 1) }));
+    const scan = pictures.size > 0;
+    if (languages.isScan(pictures.size, read.pages.length)) {
+      await withDb((db) => tx(db, (c) => repo.saveWords(c, fileId, { state: "scan", pages: words.length, chapters: read.chapters, words, map })));
+      return { state: "scan", pages: words.length, scan };
     }
-    const words = read.pages.map((text, i) => ({ page: i + 1, language: languages.ofPage(text), words: text }));
     const language = languages.ofFile(words.map((w) => w.language));
     await withDb((db) => tx(db, async (c) => {
       await repo.saveWords(c, fileId, { state: "ready", language, pages: words.length, chapters: read.chapters, words, map });
       if (language === "fr" && repo.nameInFrench) await repo.nameInFrench(c, fileId);
     }));
-    return { state: "ready", language, pages: words.length };
+    return { state: "ready", language, pages: words.length, scan };
   }
 
-  /** Uploads nobody finished, and the ids of files whose words nobody read. */
+  /** The next few pages of a scan (reference.scan.js). `ask`, `done` and `stopping` are the caller's. */
+  const readScan = (withDb, fileId, { ask, done, stopping }) =>
+    scans.readPages({
+      repo, tx, withDb, fileId, ask, stopping,
+      fetchPdf: (f) => storage.get(f.storage_key),
+      done: async (db, f) => {
+        if (f.language === "fr" && repo.nameInFrench) await repo.nameInFrench(db, fileId);
+        await done(db, f);
+      },
+    });
+
+  /** Uploads nobody finished, the ids of files whose words nobody read, and the scans with pages left. */
   async function tidy(db) {
     const stale = await repo.staleUploads(db, UPLOAD_HOURS);
     await abortUploads(db, stale);
-    return { uploads: stale.length, unread: await repo.unread(db, 10) };
+    return { uploads: stale.length, unread: await repo.unread(db, 10), scans: await repo.scansLeft(db) };
   }
 
   return {
     scope, repo, list, get, create, change, newEdition, changeEdition, dropDraft, startUpload, putPiece, finishUpload, addFile, changeFile, removeFile,
-    readAgain, bytesOf, publish, unpublish, destroy, readWords, tidy,
+    readAgain, setScan, bytesOf, publish, unpublish, destroy, readWords, readScan, tidy,
   };
 }
 

@@ -52,7 +52,7 @@ async function get(c, scope, id, { editor }) {
 async function textOf(c, scope, fileId, { editor }) {
   const { engine, db } = shelfOf(scope, c);
   await engine.bytesOf(db, fileId, { editor: scope === "own" && editor });
-  return { pages: () => engine.repo.pages(db, fileId), chapters: () => engine.repo.chapters(db, fileId), pageMap: () => engine.repo.pageMap(db, fileId) };
+  return { pages: () => engine.repo.pages(db, fileId), chapters: () => engine.repo.chapters(db, fileId), pageMap: () => engine.repo.pageMap(db, fileId), places: (page) => engine.repo.places(db, fileId, page) };
 }
 
 const fileOf = (c, scope, fileId, { editor }) => {
@@ -66,6 +66,7 @@ function placeOf(ctx) {
     folder: `tenant_${ctx.tenant.slug}/reference`,
     actorId: ctx.actor.user_id || null,
     queueReading: (fileId) => queueReading("own", fileId, { tenantMeta: ctx.tenant, env: ctx.env }),
+    queueScan: (fileId, done) => queueScan("own", fileId, done, { tenantMeta: ctx.tenant, env: ctx.env }),
   };
 }
 
@@ -80,6 +81,33 @@ async function queueReading(scope, fileId, where = {}) {
     // taxonomy: degraded-optional: the file is kept; its words are read by the next tidy.
     logger.warn({ err, fileId }, "[reference] the reading of a file was not queued");
   }
+}
+
+/**
+ * Have the next pages of a scan read. One job for each page it starts at, so a
+ * second ask for the same is the same job, and the next is never taken for this one.
+ */
+async function queueScan(scope, fileId, from, where = {}) {
+  await enqueue("reference-scan", "pages", { scope, fileId, ...where }, {
+    jobId: `reference-scan-${fileId}-${from}`, attempts: 5, backoff: { type: "exponential", delay: 60000 }, removeOnComplete: true, removeOnFail: true,
+  });
+}
+
+/** A scan of the company's own is ready: whoever added it, or asked for it again, is told. */
+async function tellScanned(c, file) {
+  if (!file.scan_for) return;
+  const names = { en: file.title_en || file.title_fr, fr: file.title_fr || file.title_en };
+  const { notify } = require("../../notification/notification.service");
+  await notify(c, {
+    userId: file.scan_for,
+    eventTypeKey: "reference.scan_ready",
+    title: "Your scan can be searched",
+    body: names.en,
+    fr: { title: "Votre scan est prêt pour la recherche", body: names.fr },
+    entityRef: `reference:${file.document_id}`,
+    url: `/library/learning?focus=${file.document_id}`,
+    dedupeKey: `reference-scan:${file.file_id}:${file.scan_total}`,
+  });
 }
 
 const note = (c, ctx, action, doc, extra = {}) =>
@@ -117,6 +145,7 @@ const writes = {
     return doc;
   },
   readAgain: (c, ctx, id) => own.readAgain(c, id, placeOf(ctx)),
+  setScan: (c, ctx, id, wish) => own.setScan(c, id, wish, placeOf(ctx)),
   publish: async (c, ctx, editionId) => {
     const doc = await own.publish(c, editionId, ctx.actor.user_id);
     await note(c, ctx, "published", doc, { edition: doc.edition.label, replaced: doc.earlier.length });
@@ -168,8 +197,9 @@ async function tidy(c, where) {
     await destroy(c, { actor: {} }, id);
     deleted += 1;
   }
-  const { uploads, unread } = await own.tidy(c);
+  const { uploads, unread, scans } = await own.tidy(c);
   for (const fileId of unread) await queueReading("own", fileId, where);
+  for (const f of scans) await queueScan("own", f.file_id, f.scan_done, where);
   return { reference_deleted: deleted, reference_uploads: uploads };
 }
 
@@ -219,4 +249,4 @@ async function leaveLibrary(c, ctx, doc) {
   await own.repo.setMovedFrom(c, doc.document_id, null);
 }
 
-module.exports = { MODULE, list, get, fileOf, textOf, writes, removed, remove, restore, destroy, tidy, fromDocument, queueReading, included, own };
+module.exports = { MODULE, list, get, fileOf, textOf, writes, removed, remove, restore, destroy, tidy, fromDocument, queueReading, queueScan, tellScanned, included, own };

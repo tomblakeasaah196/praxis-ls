@@ -8,10 +8,10 @@ const { reference: shared } = require("@praxis/shared");
 const countries = require("@praxis/shared/data/countries");
 const platformDb = require("../../../services/platform/db");
 const { AppError } = require("../../../utils/errors");
-const { included, queueReading } = require("./reference.service");
+const { included, queueReading, queueScan } = require("./reference.service");
 
 const FOLDER = "reference-library";
-const place = (actor) => ({ folder: FOLDER, actorId: actor.platform_user_id, queueReading: (fileId) => queueReading("included", fileId) });
+const place = (actor) => ({ folder: FOLDER, actorId: actor.platform_user_id, queueReading: (fileId) => queueReading("included", fileId), queueScan: (fileId, done) => queueScan("included", fileId, done) });
 
 async function note(actor, action, doc, payload = {}) {
   await platformDb.query("INSERT INTO platform.platform_audit (actor_id, tenant_id, action, entity_ref, payload) VALUES ($1,NULL,$2,$3,$4)", [
@@ -44,7 +44,20 @@ const noted = (action, fn, facts = () => ({})) => async (actor, ...args) => {
 };
 const db = platformDb;
 
+/** A scan every company reads is ready: whoever added it here is told, in the console's bell and on their phone. */
+async function tellScanned(_db, file) {
+  if (!file.scan_for) return;
+  const hard = file.scan_hard ? ` ${file.scan_hard === 1 ? "1 page was" : `${file.scan_hard} pages were`} hard to read: a search may miss words there.` : "";
+  await require("../../../services/platform/notifications.service").create({
+    toUserId: file.scan_for,
+    title: "Your scan can be searched",
+    body: `${file.title_en || file.title_fr}.${hard}`,
+    metadata: { reference: file.document_id },
+  });
+}
+
 module.exports = {
+  tellScanned,
   list: async () => ({ ...CHOICES, documents: (await included.list(db, { editor: true })).map(told) }),
   get: telling((id) => included.get(db, id, { editor: true })),
   fileOf: (fileId) => included.bytesOf(db, fileId, { editor: true }),
@@ -63,6 +76,7 @@ module.exports = {
   changeFile: telling((_actor, id, details) => included.changeFile(db, id, details)),
   removeFile: noted("file_removed", (_actor, id) => included.removeFile(db, id)),
   readAgain: telling((actor, id) => included.readAgain(db, id, place(actor))),
+  setScan: telling((actor, id, wish) => included.setScan(db, id, wish, place(actor))),
   publish: noted("published", (actor, id) => included.publish(db, id, actor.platform_user_id), (doc) => ({ edition: doc.edition.label, earlier: doc.earlier.length })),
   unpublish: noted("unpublished", (_actor, id) => included.unpublish(db, id)),
   /** For good, and only once no company can read it. */
@@ -74,8 +88,9 @@ module.exports = {
     return { deleted: true, document_id: id };
   },
   tidy: async () => {
-    const { uploads, unread } = await included.tidy(db);
+    const { uploads, unread, scans } = await included.tidy(db);
     for (const fileId of unread) await queueReading("included", fileId);
-    return { uploads, unread: unread.length };
+    for (const f of scans) await queueScan("included", f.file_id, f.scan_done);
+    return { uploads, unread: unread.length + scans.length };
   },
 };

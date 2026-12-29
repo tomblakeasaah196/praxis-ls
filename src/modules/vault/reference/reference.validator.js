@@ -19,6 +19,7 @@ module.exports = {
   id: params(z.object({ documentId: uuid }).strict()),
   inScope: params(z.object({ scope, documentId: uuid }).strict()),
   fileInScope: params(z.object({ scope, fileId: uuid }).strict()),
+  pageInFile: params(z.object({ scope, fileId: uuid, page: z.coerce.number().int().min(1).max(20000) }).strict()),
   // `vault`: any PDF of the Library, which the same reader opens.
   reading: params(z.object({ shelf: z.enum(["included", "own", "vault"]), itemId: uuid }).strict()),
   stoppedAt: body(z.object({ page: z.number().int().min(1).max(20000) }).strict()),
@@ -33,6 +34,7 @@ module.exports = {
   edition: body(shared.edition),
   startUpload: body(shared.startUpload),
   file: body(shared.file),
+  scan: body(shared.scan),
   fromDocument: body(shared.fromDocument),
   pieceBody,
 };

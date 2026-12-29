@@ -41,9 +41,27 @@ async function chaptersOf(doc) {
   return out;
 }
 
+/** A page with fewer characters than this has no text of its own: a picture of one, or an empty page. */
+const HARDLY = 25;
+/** Letters drawn as shapes make hundreds of these on a page; a frame or a table, a few dozen. */
+const SHAPES = 200;
+/** Pages looked at before the rest are taken to be like them: a scan is pictures from cover to cover. */
+const LOOKED = 40;
+
+const hardly = (words) => words.replace(/\s/g, "").length < HARDLY;
+
+/** Whether something is drawn on a page that could be read: an image, or letters drawn as shapes. */
+async function drawn(page) {
+  const { OPS } = pdfjs;
+  const { fnArray } = await page.getOperatorList();
+  const images = new Set([OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintImageMaskXObject, OPS.paintImageMaskXObjectGroup, OPS.paintInlineImageXObjectGroup, OPS.paintImageXObjectRepeat, OPS.paintImageMaskXObjectRepeat, OPS.paintSolidColorImageMask]);
+  return fnArray.some((op) => images.has(op)) || fnArray.filter((op) => op === OPS.constructPath).length > SHAPES;
+}
+
 /**
  * @param {{ pdf: Uint8Array }} input
- * @returns {Promise<{ pages: string[], chapters: { title: string, page: number, depth: number }[], map: Buffer|null }>}
+ * @returns {Promise<{ pages: string[], pictures: number[], chapters: { title: string, page: number, depth: number }[], map: Buffer|null }>}
+ *   `pictures`: the numbers of the pages with no text of their own and something on them.
  *   Throws with `code` PROTECTED for a file that asks for a password.
  */
 async function read({ pdf }) {
@@ -60,12 +78,20 @@ async function read({ pdf }) {
   }
   try {
     const pages = [];
+    const pictures = [];
+    let looked = 0;
     for (let n = 1; n <= doc.numPages; n += 1) {
       const page = await doc.getPage(n);
-      pages.push(wordsOf((await page.getTextContent()).items));
+      const words = wordsOf((await page.getTextContent()).items);
+      pages.push(words);
+      if (hardly(words)) {
+        const alike = looked >= LOOKED && pictures.length === looked;
+        if (alike || (await drawn(page))) pictures.push(n);
+        if (!alike) looked += 1;
+      }
       page.cleanup();
     }
-    return { pages, chapters: await chaptersOf(doc), map };
+    return { pages, pictures, chapters: await chaptersOf(doc), map };
   } finally {
     await doc.destroy();
   }

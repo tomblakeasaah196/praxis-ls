@@ -27,6 +27,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { useToast } from "@/components/ui/toast";
 import { Reader } from "@/components/reader/reader";
 import { scanWords } from "@/components/reader/use-find";
+import { preparing, useTimeLeft } from "./scan-time";
 
 /** Included with the app, or added by this company. */
 export function ScopePill({ scope }: { scope: ReferenceDocument["scope"] }) {
@@ -64,10 +65,10 @@ function LanguageSwitch({ files, value, onChange }: { files: readonly ReferenceF
 }
 
 /** Why the words of a file cannot be looked for yet, or null when they can. */
-function noSearch(file: ReferenceFile): string | null {
+function noSearch(file: ReferenceFile, left: number | null): string | null {
   if (file.words_state === "ready") return null;
   if (file.words_state === "reading") return tr("Search is being prepared. You can read in the meantime.");
-  return file.words_state === "scan" ? scanWords() : tr("The words of this file could not be read, so it cannot be searched.");
+  return file.words_state === "scan" ? preparing(file, left) || scanWords() : tr("The words of this file could not be read, so it cannot be searched.");
 }
 
 /** Where a file of a document stands: the edition holding it, the published one first. */
@@ -92,6 +93,9 @@ export function ReadText({ doc, fileId, page, onFile, onClose }: {
   const { scope } = doc;
   const at = fileIn(doc, fileId);
   const source = React.useMemo(() => (at ? readingApi.pieces(scope, at.file) : null), [scope, at?.file.file_id, at?.file.bytes]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pictures = Boolean(at?.file.scan);
+  const words = React.useMemo(() => (pictures ? readingApi.scanWords(scope, fileId) : undefined), [pictures, scope, fileId]);
+  const left = useTimeLeft(at?.file.scan ?? null);
   if (!at || !source) return null;
   const { edition, file } = at;
   const files = edition.files.filter((f) => f.live || edition.state === "draft");
@@ -111,7 +115,8 @@ export function ReadText({ doc, fileId, page, onFile, onClose }: {
       place={{ shelf: scope, id: file.file_id }}
       page={page}
       search={(q, signal) => readingApi.find(scope, file.file_id, q, signal)}
-      noSearch={noSearch(file)}
+      noSearch={noSearch(file, left)}
+      scanWords={words}
       onDownload={() => void referenceApi.download(doc, edition, file).catch((e) => toast.error(errMsg(e)))}
       linkTo={(n) => `/library/learning?focus=${doc.document_id}&read=${file.file_id}&page=${n}`}
       onClose={onClose}
@@ -133,6 +138,8 @@ export function ReferencePanel({ doc, onRead, actions }: {
   const file = rules.fileFor(live, lang);
   // The two files say where each comes from; the one shown is the one named.
   const source = file?.source_name;
+  const left = useTimeLeft(file?.scan ?? null);
+  const soon = file ? preparing(file, left) : null;
 
   return (
     <div className="space-y-4">
@@ -159,6 +166,7 @@ export function ReferencePanel({ doc, onRead, actions }: {
           <LanguageSwitch files={live} value={lang} onChange={setLang} />
         </div>
       ) : null}
+      {soon && <p className="text-sm text-muted-foreground">{soon}</p>}
       {actions}
 
       {edition ? (

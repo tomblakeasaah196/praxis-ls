@@ -28,6 +28,8 @@ export const WORDS: Record<ReferenceFile["words_state"], { label: string; tone: 
   locked: { label: "Needs a Password", tone: "bad" },
   failed: { label: "Words Not Read", tone: "bad" },
 };
+/** A scan while its pages are read. */
+export const MAKING_SEARCHABLE: { label: string; tone: Tone } = { label: "Making It Searchable", tone: "info" };
 
 export type ReferenceState = "published" | "changes" | "draft";
 export const STATES: Record<ReferenceState, { label: string; tone: Tone }> = {

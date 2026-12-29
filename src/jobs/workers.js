@@ -166,6 +166,9 @@ const PROCESSORS = [
   // The Learning library: the words of a PDF, read once after its upload. One
   // at a time: a code of laws is thirty megabytes in memory while it is read.
   { name: "reference-words", concurrency: 1, handler: require("./handlers/reference-words") },
+  // The pages of a scan, read so it can be searched: a few a job, the next job after it. One at a
+  // time and at low priority: it runs in the server's spare time, for minutes.
+  { name: "reference-scan", concurrency: 1, handler: require("./handlers/reference-scan") },
   { name: "reference-tidy", concurrency: 1, handler: require("./handlers/reference-tidy") },
   // Purge console (PRG-01 to PRG-04): quarantined files destroyed after 30 days, stale Approve links expired.
   { name: "purge-sweep", concurrency: 1, handler: require("./handlers/purge-sweep") },
