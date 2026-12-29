@@ -5,6 +5,8 @@
  * rule the server uses for the Learning texts, so both count alike.
  */
 import { findWords } from "@shared";
+import { whichLanguage } from "@praxis/shared/text/which-language";
+import { screenLang } from "@/lib/i18n";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { Chapter, ScanWord } from "@/lib/reading-api";
 
@@ -70,7 +72,8 @@ export function layWords(over: HTMLElement, words: readonly ScanWord[], width: n
     span.style.cssText = `left:${w.x / 100}%;top:${w.y / 100}%;font:${size}px/1 sans-serif;transform:scaleX(${((w.w / 1e4) * width) / ((widthOf(w.text) * size) / 100)})`;
     return span;
   });
-  over.replaceChildren(...spans);
+  // A line ends in a `br`, as pdf.js ends one: words selected over two lines are not one word.
+  over.replaceChildren(...spans.flatMap((span, i) => (runs[i].hasEOL ? [span, document.createElement("br")] : [span])));
   return { runs, spans };
 }
 
@@ -93,6 +96,51 @@ export function boxesOf(over: HTMLElement, spans: readonly HTMLElement[], runs: 
     }
     return boxes;
   });
+}
+
+/** Words that keep the hyphen they are written with when it falls at the end of a line. */
+const HYPHENED = /(?:^|[^\p{L}])(?:peut|ci|là|au|sous|non|vice|celui|celle|ceux|celles|lui|elle|eux|elles|soi|après|avant|mi|semi|demi|plus|moins|non|self|co|pre|sub|cross|third|long|short)$/iu;
+const MAX_TAKEN = 2000;
+
+/** Words as they are said: the lines of the page run on, and one cut at the end of a line is whole again. */
+export function asSaid(text: string): string {
+  const whole = text.replace(/[\u00ad\u2010-]\s*\n\s*(?=\p{Ll})/gu, (_, at: number) => (HYPHENED.test(text.slice(Math.max(0, at - 12), at)) ? "-" : ""));
+  const said = whole.replace(/\s+/g, " ").trim();
+  return said.length > MAX_TAKEN ? `${said.slice(0, MAX_TAKEN - 1).trimEnd()}…` : said;
+}
+
+/** Between the quotation marks of the language they are in, unless they were selected with their own. */
+export function quoted(text: string): string {
+  if (/^[“«"]/.test(text) && /[”»"]$/.test(text)) return text;
+  return (whichLanguage(text) ?? screenLang()) === "fr" ? `«\u00a0${text}\u00a0»` : `“${text}”`;
+}
+
+/** The words selected on the pages inside `el`: what they say, the page they start on, and where they stand on the screen. */
+export function selectedIn(el: HTMLElement): { text: string; page: number; x: number; top: number; bottom: number } | null {
+  const s = document.getSelection();
+  if (!s || s.isCollapsed || !s.rangeCount) return null;
+  const range = s.getRangeAt(0);
+  if (!el.contains(range.startContainer) || !el.contains(range.endContainer)) return null;
+  let text = "";
+  let page = 0;
+  // Read word by word, not with `toString`: every run of a page is a box of its own, and would be a line of its own.
+  const top = range.commonAncestorContainer;
+  const walk = document.createTreeWalker(top.nodeType === 3 && top.parentElement ? top.parentElement : top);
+  for (let n: Node | null = walk.currentNode; n; n = walk.nextNode()) {
+    const layer = range.intersectsNode(n) && (n instanceof Element ? n : n.parentElement)?.closest("[data-words]");
+    if (!layer) continue;
+    if (n.nodeName === "BR") text += "\n";
+    if (n.nodeType !== 3) continue;
+    const words = n.nodeValue ?? "";
+    const own = words.slice(n === range.startContainer ? range.startOffset : 0, n === range.endContainer ? range.endOffset : words.length);
+    if (own.trim()) page ||= Number(layer.closest("[data-page]")?.getAttribute("data-page"));
+    text += own;
+  }
+  const said = asSaid(text);
+  if (!said || !page) return null;
+  const rects = [...range.getClientRects()].filter((r) => r.width > 0);
+  const last = rects[rects.length - 1] ?? range.getBoundingClientRect();
+  return { text: said, page, x: last.left + last.width / 2, top: Math.min(last.top, ...rects.map((r) => r.top)), bottom: Math.max(last.bottom, ...rects.map((r) => r.bottom)) };
 }
 
 type Entry = { title: string; dest: string | unknown[] | null; items: Entry[] };

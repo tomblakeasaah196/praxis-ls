@@ -2195,7 +2195,11 @@ export type NoteLine = {
   done: boolean;
   /** The task the line became. */
   task: string | null;
+  /** The document the line was taken from. */
+  from: NoteFrom | null;
 };
+/** A sentence's document: its name that day, the page, and the way back to it when it has one. */
+export type NoteFrom = { name: string; page: number; to?: string };
 /** What a note is about: "dossier:<id>", and the name it had when it was linked. */
 export type NoteLink = { ref: string; label: string };
 export type NoteStarredLine = { n: number; text: string; done: boolean };
@@ -2213,6 +2217,7 @@ export declare namespace myNote {
   const MAX_TEXT: number;
   const PAGE: number;
   function cleanDoc(doc: unknown): NoteDoc;
+  function cleanFrom(from: unknown): NoteFrom | null;
   function linesOf(doc: unknown): NoteLine[];
   function digest(note: { title?: string | null; doc: unknown }): NoteDigest;
   function isBlank(note: { title?: string | null; doc: unknown }): boolean;

@@ -11,8 +11,9 @@
  * sessionStorage, so it survives a reload of the tab and not the next sign-in.
  */
 import * as React from "react";
+import type { NoteFrom } from "@shared";
 import type { Around } from "@/lib/notes-api";
-import { isBlankNote, leave, openSession, sessionOf, startNote } from "./note-sessions";
+import { addQuote, isBlankNote, leave, openSession, sessionOf, startNote } from "./note-sessions";
 
 export const NOTES_ROUTE = "/workspace/notes";
 /** How long the note that was left is still the one being written. */
@@ -28,11 +29,15 @@ export type NotesState = {
   pane: "list" | "note";
   /** Moves when the cursor should go into the note. */
   focus: number;
+  /** Shown beside the page being read (notes-beside.tsx): the window stands aside. */
+  beside: boolean;
+  /** Moves when the window has to be laid over something opened after it. */
+  layer: number;
 };
 
 const OPEN_KEY = "praxis.notes.open";
 const LAST_KEY = "praxis.notes.last";
-const CLOSED: NotesState = { open: false, key: null, view: "notes", pane: "note", focus: 0 };
+const CLOSED: NotesState = { open: false, key: null, view: "notes", pane: "note", focus: 0, beside: false, layer: 0 };
 
 let state: NotesState = CLOSED;
 const subs = new Set<() => void>();
@@ -121,6 +126,44 @@ export function showList(): void {
   // Emptied of everything: it goes, and a blank one takes its place.
   else if (s.rev > 0) show(startNote(), { pane: "list" });
 }
+/** Over whatever was opened since. */
+export const raiseNotes = () => set({ layer: state.layer + 1 });
+
+/* ── a sentence from the document being read ─────────────────────────────── */
+
+/** The reader has room for My Notes beside its page, or has left. */
+export function besideThePage(beside: boolean): void {
+  if (state.beside !== beside) set({ beside });
+}
+
+/**
+ * Put a sentence in the note being written. `show`: open My Notes on it, the
+ * cursor under the sentence. False when that note is being put in order.
+ */
+export async function noteDown(quote: { text: string; from: NoteFrom }, { show: open }: { show: boolean }): Promise<boolean> {
+  if (!state.open) readyToWrite();
+  const was = sessionOf(state.key);
+  if (was?.tidying) return false;
+  // The note that was left cannot be opened just now, or was deleted: the sentence starts its own.
+  if (!was || !(await addQuote(was.key, quote))) {
+    show(startNote());
+    await addQuote(state.key as string, quote);
+  }
+  markWriting();
+  if (open || state.open) set({ open: true, view: "notes", pane: "note", focus: state.focus + 1 });
+  return true;
+}
+
+let turn: ((to: string) => boolean) | null = null;
+/** The text on screen turns to its own pages: a line of a note that leads to one of them does not open it again. */
+export function turnsPages(fn: (to: string) => boolean): () => void {
+  turn = fn;
+  return () => {
+    if (turn === fn) turn = null;
+  };
+}
+export const turnTo = (to: string): boolean => turn?.(to) ?? false;
+
 export const showView = (view: NotesView) => set({ view });
 /** The note on screen was deleted: the list, and a blank note beside it. */
 export function noteGone(): void {
@@ -143,7 +186,7 @@ export function restoreNotes(): void {
 /** Signed out: nothing is held. */
 export function resetNotes(): void {
   set({ open: false });
-  state = CLOSED;
+  state = { ...CLOSED, beside: state.beside };
   nearby = null;
   subs.forEach((fn) => fn());
 }

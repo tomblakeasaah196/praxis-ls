@@ -350,7 +350,8 @@ const Page = React.memo(function Page({ doc, n, top, width, height, night, query
       {/* The page's own words, over it and unseen: to select, copy and read aloud. */}
       <div
         ref={over}
-        className="absolute inset-0 overflow-hidden leading-none [&_:is(span,br)]:absolute [&_:is(span,br)]:origin-top-left [&_:is(span,br)]:cursor-text [&_:is(span,br)]:whitespace-pre [&_:is(span,br)]:text-transparent [&_::selection]:bg-primary/25"
+        data-words=""
+        className="absolute inset-0 overflow-hidden leading-none [&_:is(span,br)]:absolute [&_:is(span,br)]:origin-top-left [&_:is(span,br)]:cursor-text [&_:is(span,br)]:whitespace-pre [&_:is(span,br)]:text-transparent"
       />
     </div>
   );

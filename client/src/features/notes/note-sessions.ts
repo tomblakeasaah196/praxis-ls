@@ -21,7 +21,7 @@
  */
 import * as React from "react";
 import type { InfiniteData } from "@tanstack/react-query";
-import { myNote, type NoteDoc, type NoteLink } from "@shared";
+import { myNote, type NoteDoc, type NoteFrom, type NoteLink } from "@shared";
 import { ApiError } from "@/lib/api-client";
 import { onReconnect } from "@/lib/connection";
 import { reportFailure } from "@/lib/fault-capture";
@@ -382,6 +382,36 @@ export function addLines(key: string, lines: string[]): void {
   if (!s || s.load !== "ready") return;
   const before = myNote.linesOf(s.doc).length ? (s.doc.content ?? []) : [];
   put(key, { doc: { type: "doc", content: [...before, ...lines.map((text) => ({ type: "paragraph", content: [{ type: "text", text }] }))] } });
+}
+
+/** Once the note is here to be written in. False when it could not be opened. */
+function whenReady(key: string): Promise<boolean> {
+  return new Promise((done) => {
+    const look = () => {
+      const s = sessions.get(key);
+      if (s?.load === "loading") return;
+      subs.delete(look);
+      done(s?.load === "ready");
+    };
+    subs.add(look);
+    look();
+  });
+}
+
+/**
+ * A sentence taken from a document, under everything else, with an empty line
+ * after it for what the person makes of it. A note begun with one is named after
+ * the document. False when the note cannot be written in.
+ */
+export async function addQuote(key: string, { text, from }: { text: string; from: NoteFrom }): Promise<boolean> {
+  if (!(await whenReady(key))) return false;
+  const s = sessions.get(key);
+  if (!s || s.tidying) return false;
+  const lines = [...(s.doc.content ?? [])] as { type?: string; content?: unknown[] }[];
+  while (lines.length && lines[lines.length - 1].type === "paragraph" && !lines[lines.length - 1].content?.length) lines.pop();
+  const doc = { type: "doc" as const, content: [...lines, { type: "paragraph", attrs: { from }, content: [{ type: "text", text }] }, { type: "paragraph" }] };
+  put(key, myNote.isBlank(s) ? { title: from.name, doc } : { doc });
+  return true;
 }
 
 /** About one more thing, or one less. */

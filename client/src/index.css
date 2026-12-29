@@ -3524,6 +3524,16 @@ button.chat-mention:focus-visible {
   app-region: drag;
 }
 
+/* Words selected on a page: a tint over the picture of them, which stays readable
+   under it. A line's end is selected too, and has no place of its own. */
+.reader [data-words] ::selection {
+  background: color-mix(in srgb, var(--primary) 32%, transparent);
+  color: transparent;
+}
+.reader [data-words] br::selection {
+  background: transparent;
+}
+
 /* How far into the text a phone's reader is: what is read in the accent, the
    rest as quiet as a line. The browser's own track turns near-black under an
    orange accent on a white bar. */

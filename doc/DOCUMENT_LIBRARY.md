@@ -250,6 +250,24 @@ from **Full Screen** on every PDF of the Library, where the small view stays as 
   more to fetch.
 - A connection that drops says so, with Try Again, and the pages come back by themselves when it returns.
 
+### My Notes beside the page
+
+- **Where it stands.** From 1024 pixels wide, My Notes is a panel beside the page, in full screen too
+  (`client/src/features/notes/notes-beside.tsx`), and its window stands aside. Narrower, it is its own window
+  over the page, and on a phone the whole screen. It is always the same My Notes: the same note, open or
+  closed as it was.
+- **Add to My Notes.** Words selected on a page go under the note being written (the one left within the last
+  30 minutes, or a new one named after the document), between quotation marks of their language. A word cut at
+  the end of a line is whole again. It works on a scan too, with the words we read there.
+- **The way back.** The line keeps the document's name, the page and the address (`from` on the paragraph,
+  `cleanFrom` in `packages/shared/schemas/my-note.js`), and says "Customs Code, page 46" under it. A press
+  turns the open text to that page, or opens it from any screen. Only an address of the Library is kept. A
+  replaced edition still opens, marked Replaced: a note stays on the page it was written on.
+- **In TEST** the line keeps the name and the page, with nothing to press: there is one notebook, and a
+  document of TEST is not in LIVE.
+- **Tidy Up never touches such a line.** It is what is printed, so it stays word for word. The PDF of the
+  note, Send Note, the notes search and Praxis AI all say where it comes from.
+
 ### Scans
 
 A scan becomes searchable by itself, on our own server, for free. Nobody is asked anything.

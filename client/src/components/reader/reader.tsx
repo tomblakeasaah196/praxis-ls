@@ -13,13 +13,19 @@
  * and an iPhone has no other full screen. It opens over whatever opened it, a
  * page or a window, and gives the focus back.
  *
- * On a phone its tools are where the thumb is: the pages and the chapters at
- * the foot, the search behind its own button.
+ * On a phone its tools are where the thumb is: the pages, the chapters and My
+ * Notes at the foot, the search behind its own button.
+ *
+ * MY NOTES stands beside the page where there is room, and is its own window or
+ * the whole screen where there is not. Words selected on a page go into the note
+ * being written, with the document and the page; a press on that line comes back
+ * here.
  */
 import * as React from "react";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { fromNotice } from "@/lib/overlay";
 import { cn } from "@/lib/cn";
+import { useImmersive } from "@/lib/immersive";
 import { percentFmt } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
@@ -32,12 +38,19 @@ import { Callout } from "@/components/ui/callout";
 import { DropdownItem, DropdownMenu } from "@/components/ui/dropdown-menu";
 import { ChevronIcon, MoonIcon, MoreIcon, PlusIcon, SearchIcon, SunIcon, XIcon } from "@/components/ui/icons";
 import { MoreMenu } from "@/components/ui/more-menu";
+import { NotesIcon } from "@/components/quick-actions";
+import { withChunkReload } from "@/lib/chunk-reload";
+import { besideThePage, closeNotes, getNotesState, noteDown, openNotes, raiseNotes, toggleNotes, turnsPages, useNotes } from "@/features/notes/notes-store";
+import { inLive } from "@/features/notes/on-screen";
 import { useToast } from "@/components/ui/toast";
 import { MenuIcon } from "@/app/layout/nav-icons";
 import { Desk, type DeskHandle, type ScanWords } from "./desk";
+import { TakeSentence } from "./take-sentence";
 import { useFind, type Search } from "./use-find";
-import { chapterAt, outlineOf } from "./words";
+import { chapterAt, outlineOf, quoted } from "./words";
 import { reportFailure } from "@/lib/fault-capture";
+
+const NotesBeside = React.lazy(withChunkReload(() => import("@/features/notes/notes-beside")));
 
 export type ReaderProps = {
   /** The document, and under it its edition. */
@@ -109,6 +122,8 @@ export function Reader(props: ReaderProps) {
   // On a tablet the search needs the room: the zoom goes behind More, as on a phone.
   const roomy = useMediaQuery("(min-width: 1280px)", true);
   const toast = useToast();
+  // The app's own bars and its round button are away on a phone: closing My Notes put them back over the page.
+  useImmersive(!wide);
   const [night, setNight] = React.useState(nightAtFirst);
   const [zoom, setZoom] = React.useState<number | null>(null);
   const [scale, setScale] = React.useState(1);
@@ -117,6 +132,7 @@ export function Reader(props: ReaderProps) {
   const [typed, setTyped] = React.useState("");
 
   const desk = React.useRef<DeskHandle>(null);
+  const pages = React.useRef<HTMLDivElement>(null);
   const box = React.useRef<HTMLInputElement>(null);
   const opener = React.useRef(document.activeElement as HTMLElement | null);
   // Another language is another file at the same page.
@@ -127,6 +143,7 @@ export function Reader(props: ReaderProps) {
   const here = chapterAt(chapters, page);
 
   const goTo = (n: number) => desk.current?.goTo(n);
+  const notes = useMyNotes({ wide, roomy, linkTo, goTo, title, makeRoom: () => setChaptersOpen(false) });
   const openSearch = () => {
     setSearching(true);
     requestAnimationFrame(() => {
@@ -251,7 +268,15 @@ export function Reader(props: ReaderProps) {
           onPointerDownOutside={(e) => fromNotice(e) && e.preventDefault()}
           onInteractOutside={(e) => fromNotice(e) && e.preventDefault()}
           onEscapeKeyDown={(e) => {
-            // Escape leaves what it is in first: the search, then the reader.
+            // Escape leaves what it is in first: My Notes, the search, then the reader.
+            const from = e.target instanceof Element ? e.target : null;
+            if (from?.closest("[data-notes-beside]")) {
+              e.preventDefault();
+              if (from instanceof HTMLInputElement && from.type === "search" && from.value) return;
+              closeNotes();
+              desk.current?.focus();
+              return;
+            }
             if (document.activeElement !== box.current && !searching) return;
             e.preventDefault();
             closeSearch();
@@ -302,6 +327,9 @@ export function Reader(props: ReaderProps) {
                     </button>
                   </>
                 )}
+                <button type="button" className={tool} aria-pressed={notes.open} onClick={notes.toggle} aria-label={tr("My Notes")} title={tr("My Notes")}>
+                  <NotesIcon width={17} height={17} />
+                </button>
                 <button type="button" className={tool} aria-pressed={night} onClick={toggleNight} aria-label={tr("Dark Pages")} title={tr("Dark Pages")}>
                   {night ? <SunIcon width={17} height={17} /> : <MoonIcon width={17} height={17} />}
                 </button>
@@ -358,7 +386,8 @@ export function Reader(props: ReaderProps) {
                 }}
               />
             )}
-            <div className="min-w-0 flex-1">
+            <div ref={pages} className="relative min-w-0 flex-1">
+              {doc && <TakeSentence within={pages} onNote={(words, on) => void notes.take(words, on)} />}
               {doc && first ? (
                 <Desk
                   key={id}
@@ -384,6 +413,11 @@ export function Reader(props: ReaderProps) {
                 </div>
               )}
             </div>
+            {wide && notes.open && (
+              <React.Suspense fallback={<div aria-hidden className="w-[22rem] shrink-0 border-l bg-card xl:w-[25rem]" />}>
+                <NotesBeside />
+              </React.Suspense>
+            )}
           </div>
 
           {!wide && (
@@ -405,6 +439,10 @@ export function Reader(props: ReaderProps) {
               </div>
               <div className="flex items-center justify-around">
                 {chaptersButton(true)}
+                <button type="button" className={footTool} onClick={notes.toggle}>
+                  <NotesIcon width={20} height={20} />
+                  <span>{tr("My Notes")}</span>
+                </button>
                 <DropdownMenu
                   label={tr("More")}
                   align="end"
@@ -424,6 +462,50 @@ export function Reader(props: ReaderProps) {
       </RadixDialog.Portal>
     </RadixDialog.Root>
   );
+}
+
+/** My Notes, from the page being read: beside it with the room, over it without. */
+function useMyNotes({ wide, roomy, linkTo, goTo, title, makeRoom }: Pick<ReaderProps, "linkTo" | "title"> & {
+  wide: boolean;
+  roomy: boolean;
+  goTo: (page: number) => void;
+  /** The chapters go: a narrow screen has no room for both and the page. */
+  makeRoom: () => void;
+}) {
+  const { open } = useNotes();
+  const toast = useToast();
+  React.useEffect(() => {
+    besideThePage(wide);
+    // Open already, and now under this: it comes back over it.
+    if (!wide && getNotesState().open) raiseNotes();
+  }, [wide]);
+  React.useEffect(() => () => besideThePage(false), []);
+
+  const now = React.useRef({ linkTo, goTo, makeRoom });
+  now.current = { linkTo, goTo, makeRoom };
+  // A line of a note that leads to this text turns to its page, and does not open it again.
+  React.useEffect(
+    () =>
+      turnsPages((to) => {
+        const page = Number(/[?&]page=(\d+)$/.exec(to)?.[1]);
+        if (!page || now.current.linkTo?.(page) !== to) return false;
+        now.current.goTo(page);
+        return true;
+      }),
+    [],
+  );
+  React.useEffect(() => {
+    if (open && wide && !roomy) now.current.makeRoom();
+  }, [open, wide, roomy]);
+
+  const take = async (words: string, page: number) => {
+    // One notebook for both sides, and a document of TEST is not there in LIVE: no way back to it.
+    const to = inLive() ? linkTo?.(page) : undefined;
+    const done = await noteDown({ text: quoted(words), from: { name: title, page, to } }, { show: wide });
+    if (!done) toast.info(tr("Your note is being put in order. Add the sentence in a moment."));
+    else if (!wide) toast.info(tr("Added to My Notes."), { open: { label: tr("Open"), onOpen: openNotes } });
+  };
+  return { open, toggle: toggleNotes, take };
 }
 
 /** "46 of 212": the page being read, and the way to any other. */

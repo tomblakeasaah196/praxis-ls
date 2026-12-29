@@ -18,20 +18,21 @@ import Placeholder from "@tiptap/extension-placeholder";
 import TaskItem from "@tiptap/extension-task-item";
 import TaskList from "@tiptap/extension-task-list";
 import Underline from "@tiptap/extension-underline";
-import type { NoteDoc } from "@shared";
+import type { NoteDoc, NoteFrom } from "@shared";
 import { cn } from "@/lib/cn";
 import { tr, trc, tv } from "@/lib/i18n";
 import { BoldIcon, BulletsIcon, HeadingIcon, HighlightIcon, StarIcon, TickBoxIcon } from "./note-icons";
 import { takeWords } from "./note-speech";
 import { NoteTools, TidyBar } from "./note-tools";
-import { useTaskLines } from "./task-lines";
+import { QuoteLine } from "./quote-line";
+import { useOpenFrom, useTaskLines } from "./task-lines";
 import { StarLine, isStarred } from "./star-line";
 import { TaskLine } from "./task-line";
 import { ToolButton } from "./tool-button";
 import type { NoteSession } from "./note-sessions";
 import "./notes.css";
 
-const extensions = () => [
+const extensions = (openFrom: (from: NoteFrom) => void) => [
   StarterKit.configure({ heading: { levels: [2] }, blockquote: false, code: false, codeBlock: false, horizontalRule: false }),
   Underline,
   Highlight,
@@ -44,6 +45,7 @@ const extensions = () => [
   Placeholder.configure({ placeholder: () => tr("Start writing") }),
   StarLine,
   TaskLine,
+  QuoteLine.configure({ open: openFrom }),
 ];
 
 const MARKS: { key: string; label: () => string; Icon: (p: { filled?: boolean }) => React.JSX.Element; on: (e: Editor) => boolean; run: (e: Editor) => void }[] = [
@@ -116,8 +118,11 @@ export default function NoteEditor({
 }) {
   const change = React.useRef(onChange);
   change.current = onChange;
+  const open = useOpenFrom();
+  const openFrom = React.useRef(open);
+  openFrom.current = open;
   const editor = useEditor({
-    extensions: extensions(),
+    extensions: extensions((from) => openFrom.current(from)),
     content: session.doc as JSONContent,
     editorProps: {
       attributes: { class: "note-doc text-base md:text-[15px]", role: "textbox", "aria-multiline": "true", "aria-label": tr("Note") },

@@ -1,6 +1,6 @@
 /** The full-screen reader (reader.tsx): the page it opens at, what it offers, and what it says. */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
 import { renderScreen } from "@/test/screen-harness";
@@ -16,7 +16,10 @@ vi.mock("@/lib/api-client", async () => {
 const { wrote } = vi.hoisted(() => ({ wrote: [] as [string, unknown][] }));
 const { openPdf, outline } = vi.hoisted(() => ({ openPdf: vi.fn(), outline: vi.fn() }));
 vi.mock("@/lib/pdf-source", () => ({ openPdf }));
+vi.mock("@/app/auth/auth-context", async () => (await import("@/test/screen-harness")).authContextMock());
+import { resetNotes, turnTo } from "@/features/notes/notes-store";
 import { Reader, type ReaderProps } from "./reader";
+import { asSaid, quoted, selectedIn } from "./words";
 
 const WORDS = ["Customs duty is due.", "Nothing here.", "The duty, and the DUTY again."];
 const pdfOf = (words: string[], painted = false) => ({
@@ -200,5 +203,64 @@ describe("around the text", () => {
     await screen.findByText("of 3");
     const dialog = screen.getByRole("dialog", { name: "Customs Code" });
     expect(await axe(dialog)).toHaveNoViolations();
+  });
+});
+
+describe("My Notes beside the page", () => {
+  const page = (html: string) => {
+    const el = document.createElement("div");
+    el.innerHTML = html;
+    document.body.append(el);
+    return el;
+  };
+  const select = (from: Node, a: number, to: Node, b: number) => document.getSelection()!.setBaseAndExtent(from, a, to, b);
+  Range.prototype.getClientRects ??= () => [] as never;
+  Range.prototype.getBoundingClientRect ??= () => ({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }) as never;
+
+  it("reads what is selected as it is said: lines run on, cut words are whole, and the page it starts on", () => {
+    const el = page('<div data-page="4"><p>not words</p><div data-words><span>The decla-</span><br><span>ration of </span><span>goods</span><br><span>is due</span></div></div><div data-page="5"><div data-words><span>next page</span></div></div>');
+    const spans = [...el.querySelectorAll("span")].map((x) => x.firstChild!);
+    select(spans[0], 4, spans[3], 2);
+    expect(selectedIn(el)).toMatchObject({ text: "declaration of goods is", page: 4 });
+    select(spans[3], 0, spans[4], 4);
+    expect(selectedIn(el)).toMatchObject({ page: 4 });
+    select(el.querySelector("p")!.firstChild!, 0, el.querySelector("p")!.firstChild!, 3);
+    expect(selectedIn(el)).toBeNull();
+    document.getSelection()!.removeAllRanges();
+    el.remove();
+  });
+
+  it("keeps the hyphen a word is written with, and quotes in the language of the sentence", () => {
+    expect(asSaid("il peut-\nêtre déposé, sous-\ntraitant, la marchan-\ndise")).toBe("il peut-être déposé, sous-traitant, la marchandise");
+    expect(quoted("La déclaration est déposée dans le délai fixé par la douane.")).toBe("«\u00a0La déclaration est déposée dans le délai fixé par la douane.\u00a0»");
+    expect(quoted("The declaration shall be lodged with the customs office.")).toBe("“The declaration shall be lodged with the customs office.”");
+    expect(quoted("“Already”")).toBe("“Already”");
+  });
+
+  afterEach(resetNotes);
+
+  it("opens and closes with its button, and Escape in it leaves the text open", async () => {
+    const p = props();
+    show(p, { ...kept(null), "/my-notes?view=notes": { notes: [], starred: [], next: null }, "/my-notes": { notes: [], starred: [], next: null } } as never);
+    await screen.findByText("of 3");
+    const button = screen.getByRole("button", { name: "My Notes" });
+    expect(button).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(button);
+    const panel = await screen.findByRole("complementary", { name: "My Notes" }, { timeout: 20_000 });
+    await userEvent.click(within(panel).getByRole("textbox", { name: "Title" }));
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("complementary", { name: "My Notes" })).toBeNull());
+    expect(p.onClose).not.toHaveBeenCalled();
+  }, 30_000);
+
+  it("turns to the page of a line that leads to this text", async () => {
+    const linkTo = (n: number) => `/library/documents?focus=x&page=${n}`;
+    const { unmount } = show(props({ linkTo }));
+    await screen.findByText("of 3");
+    act(() => void expect(turnTo(linkTo(3))).toBe(true));
+    await onPage(3);
+    expect(turnTo("/library/documents?focus=y&page=2")).toBe(false);
+    unmount();
+    expect(turnTo(linkTo(1))).toBe(false);
   });
 });

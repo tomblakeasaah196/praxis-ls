@@ -23,3 +23,7 @@ it("gives the starred lines alone, with nothing of the rest", () => {
   expect(plainText(doc, { onlyStarred: true })).toBe("2. Gate 7\n☐ Pay the port");
   expect(hasStarred({ type: "doc", content: [p("One")] })).toBe(false);
 });
+
+it("says where a sentence was taken from", () => {
+  expect(plainText({ type: "doc", content: [p("The sentence", { from: { name: "Customs Code", page: 46 } })] })).toBe("The sentence (Customs Code, page 46)");
+});
