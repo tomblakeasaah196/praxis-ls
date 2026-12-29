@@ -345,6 +345,8 @@ async function companyWallReachesTheCopy() {
   const { dumpLogin } = require("../../src/services/platform/dump-login");
   const cli = m.client(TENANT_DB, { superuser: true });
   await cli.connect();
+  // As the app connects: the triggers on a company look for their tables here.
+  await cli.query("SET search_path = live, public");
   const flip = async (state) => {
     await cli.query("INSERT INTO live.feature_state (feature_key, state, source) VALUES ('company_wall', $1, 'override') ON CONFLICT (feature_key) DO UPDATE SET state = EXCLUDED.state", [state]);
     const out = await wall.apply(cli);
