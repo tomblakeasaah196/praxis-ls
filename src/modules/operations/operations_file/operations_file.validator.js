@@ -46,7 +46,7 @@ const create = z.object({
 const update = create.partial();
 // Moving a file along, and why when something is left open: one rule with the
 // window that closes it (15758).
-const { transition, closing, report } = fileClosing;
+const { transition, closing, report, supporting } = fileClosing;
 // Promotion takes the same body as create — the wizard sends what it gathered
 // across all three steps, and `entity_id` may have been set at draft time.
 const promote = create.partial();
@@ -70,4 +70,5 @@ const address = (schema) => (req, _res, next) => {
 };
 const closingQuery = address(closing);
 const reportQuery = address(report);
-module.exports = { create: mw("create"), update: mw("update"), transition: mw("transition"), closingQuery, reportQuery, promote: mw("promote"), schemas };
+const supportingQuery = address(supporting);
+module.exports = { create: mw("create"), update: mw("update"), transition: mw("transition"), closingQuery, reportQuery, supportingQuery, promote: mw("promote"), schemas };

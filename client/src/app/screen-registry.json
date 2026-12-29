@@ -1551,6 +1551,7 @@
         "update_dossier",
         "transition_dossier",
         "dossier_closing_check",
+        "dossier_supporting_documents",
         "get_dossier_itinerary",
         "add_itinerary_leg",
         "list_geo_places",
@@ -4316,6 +4317,22 @@
       "title_fr": "Documents",
       "record_types": [
         "file"
+      ]
+    },
+    {
+      "id": "file_360_supporting_documents",
+      "source": "client/src/features/operations/file-360.tsx",
+      "value": "supporting-documents",
+      "title": "Supporting Documents",
+      "title_fr": "Pièces justificatives",
+      "record_types": [
+        "file"
+      ],
+      "synonyms": [
+        "receipts",
+        "proof of cost",
+        "reçus",
+        "justificatifs"
       ]
     },
     {

@@ -223,6 +223,27 @@ describe("Operations File 360 · the page", () => {
     ).toBeInTheDocument();
   });
 
+  it("gives the proofs of its costs a tab of their own, counted, for whoever reads its money (BIL-04)", async () => {
+    fixtures.current = {};
+    renderScreen(<OperationFile360Page />, {
+      routes: {
+        ...routes,
+        [`/operations/${ID}/360`]: { ...OVERVIEW, documents: { ...OVERVIEW.documents, supporting: 7 } },
+        [`/operations/${ID}/supporting-documents`]: {
+          count: 1,
+          closed_to_reader: 0,
+          groups: [{ label: "Port Dues", documents: [{ doc_id: "p-1", name: "Port receipt", source: "SHEET", can_open: true }] }],
+        },
+      },
+      path: `/operations/files/${ID}?tab=supporting-documents`,
+      pattern: "/operations/files/:fileId",
+    });
+    expect(await screen.findByRole("button", { name: /^Supporting Documents\s*7$/ })).toHaveAttribute("aria-current", "page");
+    expect(await screen.findByText("Port receipt")).toBeInTheDocument();
+    // The Documents tab beside it keeps its own count.
+    expect(screen.getByRole("button", { name: /^Documents\s*24$/ })).toBeInTheDocument();
+  });
+
   it("shows a Containers tab, gated on equipment and badged with the box count", async () => {
     const overview = {
       ...OVERVIEW,

@@ -46,6 +46,11 @@ router.get("/:id/closing", requirePermission(MODULE, "view"), validator.closingQ
 /** The file's whole story as one PDF (OPS-3). It prints the team's notes on the
  *  milestones and the client's questions, so it asks for the right to read those too. */
 router.get("/:id/report", requirePermission(MODULE, "view"), requirePermission("MOD-31", "view"), validator.reportQuery, controller.report);
+/** The proofs of the file's costs, and all of them in one ZIP (BIL-04): for whoever
+ *  reads the file and at least one of the modules its money comes from. */
+const readsTheCosts = requireAnyPermission([["MOD-46", "view"], ["MOD-47", "view"], ["MOD-49", "view"]]);
+router.get("/:id/supporting-documents", requirePermission(MODULE, "view"), readsTheCosts, controller.supportingDocuments);
+router.get("/:id/supporting-documents/download", requirePermission(MODULE, "view"), readsTheCosts, validator.supportingQuery, controller.supportingDownload);
 router.get("/:id/itinerary", requirePermission(MODULE, "view"), controller.itinerary);
 router.put("/:id/itinerary", requirePermission(MODULE, "edit"), validateItinerary, controller.replaceItinerary);
 /** One leg at a time, before or after the file's base route. The base itself is

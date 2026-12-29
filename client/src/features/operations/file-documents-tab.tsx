@@ -1,6 +1,7 @@
 /**
  * Everything written about a file, in one list: its own papers first, then what
- * other modules made for it, then what is attached.
+ * other modules made for it, then what is attached. The proofs of its costs have
+ * a tab of their own (file-supporting-documents.tsx).
  */
 import * as React from "react";
 import { DocButton } from "@/components/doc-button";
@@ -267,69 +268,11 @@ export function FileDocumentsTab({ d, onChanged }: { d: api.DossierOverview; onC
         }}
       />
 
-      {(held.costing || held.tracking || held.cash) && <SupportingDocuments rows={docs?.supportingDocs || []} see={see} />}
-
       <VaultPreviewDialog document={preview} onClose={() => setPreview(null)} />
       {starting === "order" && (
         <TransitForm row={null} dossierId={fileId} onClose={() => setStarting(null)} onSaved={onChanged} />
       )}
       {starting === "note" && <DeliveryForm dossierId={fileId} onClose={() => setStarting(null)} onSaved={onChanged} />}
     </div>
-  );
-}
-
-type Proof = NonNullable<NonNullable<api.DossierOverview["document_rows"]>["supportingDocs"]>[number];
-
-/**
- * What proves what was spent, budget line by budget line (MOD-76 Q8, the
- * owner's own name for it). The same scans are among the attached documents:
- * that list says what lives on the file, this one says what each line has to
- * show for itself.
- */
-function SupportingDocuments({
-  rows,
-  see,
-}: {
-  rows: Proof[];
-  see: (doc: { doc_id: string; original_name?: string | null }, title: string) => React.ReactNode;
-}) {
-  const lines = new Map<string, Proof[]>();
-  for (const r of rows) {
-    const line = r.line_label || tr("Not on a budget line");
-    lines.set(line, [...(lines.get(line) || []), r]);
-  }
-  return (
-    <section>
-      <h2 className="mb-2 text-sm font-semibold text-foreground">
-        {tr("Supporting Documents")}
-        {rows.length > 0 && <span className="num ml-1.5 font-normal text-muted-foreground">{rows.length}</span>}
-      </h2>
-      {rows.length ? (
-        <div className="space-y-3">
-          {[...lines.entries()].map(([line, proofs]) => (
-            <div key={line}>
-              <h3 className="micro">{line}</h3>
-              <ul className="mt-1 space-y-1.5">
-                {proofs.map((r) => {
-                  const title = r.note || r.original_name || typeName(r);
-                  return (
-                    <li key={r.recon_document_id}>
-                      <DocRow label={<span className="min-w-0 break-words text-sm text-foreground">{title}</span>}>
-                        {r.uploaded_by_name && <span className="micro">{r.uploaded_by_name}</span>}
-                        {see(r, title)}
-                      </DocRow>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          {tr("Receipts attached on the reconciliation sheet are listed here, line by line.")}
-        </p>
-      )}
-    </section>
   );
 }

@@ -242,6 +242,18 @@ async function mayRead(docClient, reach, docId, user) {
   return Boolean(reach && (await repo.isReadable(docClient, reach, docId)));
 }
 
+/** Which of these documents this reader may read: `mayRead` for a whole list, as a Set of ids. */
+async function readableAmong(docClient, reach, docIds, user) {
+  if (!user || !docIds.length) return new Set();
+  if (user.is_ceo) {
+    const docs = await repo.refsOf(docClient, docIds);
+    const open = docs.filter((doc) => !library.isPrivate(doc)).map((doc) => doc.doc_id);
+    const rest = docs.filter((doc) => library.isPrivate(doc)).map((doc) => doc.doc_id);
+    return new Set([...open, ...(reach && rest.length ? await repo.readableAmong(docClient, reach, rest) : [])]);
+  }
+  return new Set(reach ? await repo.readableAmong(docClient, reach, docIds) : []);
+}
+
 async function assertDocumentReach(docClient, reach, docId, user) {
   if (!user) throw new AppError("AUTH_REQUIRED", "Authentication required", 401);
   const doc = await repo.get(docClient, docId);
@@ -536,4 +548,4 @@ async function archiveDocument(client, { id, actor = {} }) {
 }
 
 module.exports = { capture, fetchBytes, getByRef, get, list, listPaged, listLibrary, withRemovable, getLibraryRow, namedDocument, shapeLibraryRow, libraryTiles, versionsOf, newVersionOf,
-  recordAccess, activityPage, docActivity, assertDocumentAccess, readerReach, assertDocumentReach, mayRead, createDocument, archiveDocument, resolveStatus, hasBytes, sniffContentType };
+  recordAccess, activityPage, docActivity, assertDocumentAccess, readerReach, assertDocumentReach, mayRead, readableAmong, createDocument, archiveDocument, resolveStatus, hasBytes, sniffContentType };

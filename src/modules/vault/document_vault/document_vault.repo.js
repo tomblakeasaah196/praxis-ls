@@ -455,6 +455,24 @@ async function readableOne(client, reach, docId) {
   return rows.length > 0;
 }
 
+/** Whose each of these documents is, for a rule that asks only that. */
+async function refsOf(client, docIds) {
+  return (await client.query("SELECT doc_id, entity_ref FROM document_vault WHERE doc_id = ANY($1::uuid[])", [docIds])).rows;
+}
+
+/** Those of these documents this reader may open: the same rule, asked once for a whole list. */
+function readableAmong(client, reach, docIds) {
+  return withoutJit(client, async () => {
+    const params = [docIds];
+    const cond = library.readable(reach, params);
+    const { rows } = await client.query(
+      `SELECT dv.doc_id FROM document_vault dv ${library.REF_JOIN} WHERE dv.doc_id = ANY($1::uuid[]) AND ${cond}`,
+      params,
+    );
+    return rows.map((r) => r.doc_id);
+  });
+}
+
 /* What an upload says it belongs to (document_vault.filing.js). */
 
 /**
@@ -489,6 +507,6 @@ async function documentTypeCode(client, refId) {
 module.exports = {
   DRAWN_HERE, getByRef, replacedByRef, insert, updateSync, get, list, listPaged, archive,
   fileToAttachTo, isPaperOfFile, documentTypeCode,
-  libraryPage, libraryRows, libraryTiles, versionsOf, updateFiling, isReadable,
+  libraryPage, libraryRows, libraryTiles, versionsOf, updateFiling, isReadable, readableAmong, refsOf,
   logActivity, activityPage, docActivity, ACTIONS, EXPIRING_DAYS,
 };

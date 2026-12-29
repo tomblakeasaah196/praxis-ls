@@ -4,6 +4,8 @@ const validator = require("./operations_file.validator");
 const itinerary = require("../itinerary/itinerary.service");
 const itineraryValidator = require("../itinerary/itinerary.validator");
 const { MONEY_MODULES } = require("./operations_file.closing");
+const supporting = require("./operations_file.supporting");
+const { AppError } = require("../../../utils/errors");
 const { z } = require("zod");
 
 /** What closing a file would close it over, cut to what this person may read. */
@@ -16,6 +18,18 @@ async function closingCheck(client, payload, user) {
   return service.closingCheck(client, { id: payload.dossier_id, to, mayApprove: await may("MOD-29:approve"), readable });
 }
 
+/** The proofs of a file's costs, for whoever reads one of the modules its money comes from, as on its tab. */
+async function supportingDocuments(client, payload, user) {
+  const { allows } = require("../../../services/ai/action-authz");
+  const { readerReach } = require("../../vault/document_vault/document_vault.service");
+  for (const m of ["MOD-46", "MOD-47", "MOD-49"]) {
+    if (await allows(client, user, { action_key: "dossier_supporting_documents", required_permission: `${m}:view` })) {
+      return supporting.list(client, { id: payload.dossier_id, user, reach: await readerReach(client, user) });
+    }
+  }
+  throw new AppError("PERMISSION_DENIED", "Reading a file's supporting documents needs access to costings, cost tracking or payment requests.", 403);
+}
+
 module.exports = {
   entity: "dossier", module_key: "MOD-29", screens: [],
   reads: [
@@ -24,6 +38,7 @@ module.exports = {
     // `get_` so the registrar passes the dossier id through as a scalar.
     { key: "get_dossier_itinerary", service: (c, id) => itinerary.list(c, id), permission: { module: "MOD-29", action: "view" }, describe: "Get an operations file's itinerary by dossier id: its base route (source TEMPLATE, derived from the file's places) and any legs added before or after it (source MANUAL)." },
     { key: "dossier_closing_check", service: closingCheck, permission: { module: "MOD-29", action: "view" }, describe: "What is still open on an operations file before it is completed or cancelled: its unfinished milestones, the documents they ask for that are missing, its transit orders, delivery notes and money that are not settled, and how many tasks and events would close with it. needs_reason says a reason is required, may_close whether this person may close it. Payload: dossier_id, and to (COMPLETED or CANCELLED). Read it before transition_dossier." },
+    { key: "dossier_supporting_documents", service: supportingDocuments, permission: { module: "MOD-29", action: "view" }, describe: "The documents that prove what was spent on an operations file, cost line by cost line: where each came from (SHEET reconciliation, REQUEST payment request, ADVANCE cash advance, COST cost tracking, INVOICE a bill added on an invoice), its paper number, who added it and when. The last group, with no label, is on no budget line. can_open is false for a document this person may not open. They are downloaded together from the file's Supporting Documents tab. Payload: dossier_id." },
   ],
   writes: [
     { key: "open_dossier", service: service.create, schema: validator.schemas.create, permission: { module: "MOD-29", action: "create" }, confirm: true, describe: "Open a new operations file." },
