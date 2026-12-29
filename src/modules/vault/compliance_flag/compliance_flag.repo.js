@@ -372,7 +372,7 @@ async function listWaivers(client, { limit = 50, offset = 0, hideStaff = false }
             t.name AS document_name, u.full_name AS waived_by_name, ${TOTAL_COL}
        FROM compliance_waiver w
        LEFT JOIN party_document_type t ON t.document_type_id = w.document_type_id
-       LEFT JOIN app_user u ON u.user_id = w.waived_by
+       LEFT JOIN person_seen u ON u.user_id = w.waived_by
       WHERE w.revoked_at IS NULL${hideStaff ? " AND w.rule_key NOT LIKE 'staff.%'" : ""}
       ORDER BY w.waived_at DESC
       LIMIT $1 OFFSET $2`,

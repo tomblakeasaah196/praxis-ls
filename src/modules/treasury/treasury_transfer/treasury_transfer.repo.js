@@ -52,7 +52,7 @@ async function withNames(client, rows) {
   if (!ids.size) return rows;
   const id = await identityPrefix(client);
   const { rows: users } = await client.query(
-    `SELECT user_id, full_name, email FROM ${id}app_user WHERE user_id = ANY($1::uuid[])`,
+    `SELECT user_id, full_name, email FROM ${id}person_seen WHERE user_id = ANY($1::uuid[])`,
     [[...ids]],
   );
   const name = new Map(users.map((u) => [u.user_id, u.full_name || u.email || null]));

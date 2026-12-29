@@ -362,7 +362,7 @@ async function clientMessages(client, clientId, { dossierId = null, limit = 200 
     `SELECT * FROM (
        SELECT m.*, u.full_name AS author_name, d.ref AS dossier_ref
          FROM client_message m
-         LEFT JOIN app_user u ON u.user_id = m.author_user_id
+         LEFT JOIN person_seen u ON u.user_id = m.author_user_id
          LEFT JOIN dossier_visible d ON d.dossier_id = m.dossier_id
         WHERE ${wh} ORDER BY m.created_at DESC LIMIT $2
      ) latest ORDER BY latest.created_at ASC`,

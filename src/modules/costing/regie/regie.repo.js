@@ -100,8 +100,8 @@ async function listClaims(client, advanceId) {
   const { rows } = await client.query(
     `SELECT c.*, s.full_name AS submitted_by_name, d.full_name AS decided_by_name
        FROM regie_claim c
-       LEFT JOIN app_user s ON s.user_id = c.submitted_by
-       LEFT JOIN app_user d ON d.user_id = c.decided_by
+       LEFT JOIN person_seen s ON s.user_id = c.submitted_by
+       LEFT JOIN person_seen d ON d.user_id = c.decided_by
       WHERE c.regie_advance_id = $1
       ORDER BY c.submitted_at DESC`,
     [advanceId],

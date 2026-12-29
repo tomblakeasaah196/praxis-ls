@@ -355,7 +355,7 @@ async function signerNotes(client, requestId) {
 async function ledgerForRequest(client, entityRef) {
   const { rows } = await client.query(
     `SELECT action, actor_name_snapshot, entity_ref, created_at, request_id, after_json
-       FROM immutable_ledger
+       FROM ledger_seen
       WHERE entity_ref = $1 AND action LIKE 'document_signature.%'
       ORDER BY created_at
       LIMIT 500`,

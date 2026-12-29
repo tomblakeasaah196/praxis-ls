@@ -61,7 +61,7 @@ async function proofs(client, dossierId) {
        LEFT JOIN costing_line cl ON cl.costing_line_id = p.costing_line_id
        LEFT JOIN dictionary_item item ON item.dictionary_item_id = p.dictionary_item_id
        LEFT JOIN dictionary_ref kind ON kind.ref_id = v.doc_type_ref_id
-       LEFT JOIN app_user u ON u.user_id = COALESCE(p.added_by, v.uploaded_by)
+       LEFT JOIN person_seen u ON u.user_id = COALESCE(p.added_by, v.uploaded_by)
       ORDER BY p.rank, COALESCE(p.added_at, v.created_at), v.doc_id`,
     [dossierId],
   );

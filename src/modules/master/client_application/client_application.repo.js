@@ -3,6 +3,7 @@
 const { paperOf } = require("@praxis/shared/rules/same-paper");
 const { insertOne, updateOne, jsonbFields } = require("../../../shared/db/query-helpers");
 const { isSamePaper } = require("../party_document_type/party_document_type.twins");
+const { acrossTheWall } = require("../../../shared/db/viewer");
 
 const FORM_JSON = ["declaration_eu", "declaration_other", "payment_note", "layout"];
 const APP_JSON = ["answers", "possible_matches", "form_snapshot"];
@@ -305,7 +306,7 @@ async function people(client, userIds) {
   const id = await identityPrefix(client);
   const { rows } = await client.query(
     `SELECT u.user_id, u.email, u.status, COALESCE(e.full_name, NULLIF(u.full_name, ''), u.email) AS name, e.job_title
-       FROM ${id}app_user u LEFT JOIN employee e ON e.employee_id = u.employee_id
+       FROM ${id}app_user u LEFT JOIN staff_seen e ON e.employee_id = u.employee_id
       WHERE u.user_id = ANY($1::uuid[])`,
     [ids],
   );
@@ -316,7 +317,7 @@ async function people(client, userIds) {
 }
 
 /** Who stands behind a signing request: whoever last set the form up, else a CEO. */
-async function senderFor(client, entityId) {
+const senderFor = acrossTheWall(async (client, entityId) => {
   const { rows } = await client.query(
     `SELECT u.user_id
        FROM client_application_form f
@@ -327,7 +328,7 @@ async function senderFor(client, entityId) {
   if (rows[0]) return rows[0].user_id;
   const [ceo] = await require("../../notification/notification.repo").roleCodeRecipients(client, ["CEO"]);
   return ceo || null;
-}
+});
 
 module.exports = {
   form, formByToken, insertForm, updateForm, companies,

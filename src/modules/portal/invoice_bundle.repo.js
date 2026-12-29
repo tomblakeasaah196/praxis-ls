@@ -25,7 +25,7 @@ async function bundleFor(client, invoiceId) {
   const { rows: [bundle] } = await client.query(
     `SELECT b.*, u.full_name AS published_by_name
        FROM invoice_client_bundle b
-       LEFT JOIN app_user u ON u.user_id = b.published_by
+       LEFT JOIN person_seen u ON u.user_id = b.published_by
       WHERE b.invoice_id = $1`,
     [invoiceId],
   );

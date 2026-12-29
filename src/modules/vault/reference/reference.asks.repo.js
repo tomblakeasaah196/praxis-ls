@@ -73,7 +73,7 @@ async function stillReading(c, { shelf, document_id: doc, file_id: file, page_fr
 async function toRead(c, userId) {
   const { rows } = await c.query(
     `SELECT r.request_id, r.shelf, r.document_id, r.file_id, r.page_from, r.page_to, r.due_on, r.note, r.again, b.full_name AS asked_by_name
-       FROM reading_request_person p JOIN reading_request r USING (request_id) LEFT JOIN app_user b ON b.user_id = r.asked_by
+       FROM reading_request_person p JOIN reading_request r USING (request_id) LEFT JOIN person_seen b ON b.user_id = r.asked_by
       WHERE p.user_id = $1 AND p.read_at IS NULL AND r.stopped_at IS NULL AND r.replaced_at IS NULL
       ORDER BY r.due_on, r.created_at`,
     [userId],
@@ -90,12 +90,12 @@ async function asked(c, { id = null, by = null, shelf = null, documentId = null 
     `SELECT r.request_id, r.shelf, r.document_id, r.file_id, r.page_from, r.page_to, r.title_en, r.title_fr, r.due_on, r.note, r.again,
             r.created_at, r.replaced_at, r.asked_by, b.full_name AS asked_by_name, w.people
        FROM reading_request r
-       LEFT JOIN app_user b ON b.user_id = r.asked_by
+       LEFT JOIN person_seen b ON b.user_id = r.asked_by
        JOIN LATERAL (
          SELECT jsonb_agg(jsonb_build_object('user_id', p.user_id, 'name', COALESCE(e.full_name, u.full_name), 'read_at', p.read_at)
                           ORDER BY p.read_at NULLS FIRST, COALESCE(e.full_name, u.full_name)) AS people
            FROM reading_request_person p
-           LEFT JOIN app_user u ON u.user_id = p.user_id LEFT JOIN employee e ON e.employee_id = u.employee_id
+           LEFT JOIN person_seen u ON u.user_id = p.user_id LEFT JOIN staff_seen e ON e.employee_id = u.employee_id
           -- Somebody who left before reading it is no longer waited for.
           WHERE p.request_id = r.request_id AND (p.read_at IS NOT NULL OR u.status = 'ACTIVE')
        ) w ON w.people IS NOT NULL

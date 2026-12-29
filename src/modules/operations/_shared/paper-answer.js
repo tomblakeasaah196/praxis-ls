@@ -41,7 +41,7 @@ const askedBy = async (client, { prefix, id, requestId }) =>
 /** Has this refusal been told already? An event may be handed over twice. */
 const refusalTold = async (client, { entityRef, eventKey, requestId }) =>
   Boolean((await client.query(
-    "SELECT 1 FROM event_log WHERE event_type_key = $1 AND entity_ref = $2 AND payload->>'signature_request_id' = $3 LIMIT 1",
+    "SELECT 1 FROM event_seen WHERE event_type_key = $1 AND entity_ref = $2 AND payload->>'signature_request_id' = $3 LIMIT 1",
     [eventKey, entityRef, requestId],
   )).rows[0]);
 

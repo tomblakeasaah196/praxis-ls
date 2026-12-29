@@ -10,7 +10,9 @@
 "use strict";
 
 const DOC_COLS = "document_id, title_en, title_fr, topic, region, created_at, updated_at";
-const OWN_COLS = "removed_at, removed_by_name, moved_from_doc_id";
+// The name kept when it was removed, unless its owner is behind the company wall for this reader.
+const OWN_COLS = `removed_at, moved_from_doc_id,
+  COALESCE((SELECT p.full_name FROM person_seen p WHERE p.user_id = removed_by AND p.behind_wall), removed_by_name) AS removed_by_name`;
 const FILE_COLS = `file_id, edition_id, live, file_name, bytes, pages, language, language_found, source_name, source_url,
   right_to_share, permission_note, words_state, storage_key, created_by, created_at,
   scan_state, scan_total, scan_done, scan_hard, scan_ms, scan_page_at, scan_for`;

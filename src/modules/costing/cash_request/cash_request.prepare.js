@@ -16,9 +16,10 @@
 const repo = require("./cash_request.repo");
 const events = require("./cash_request.events");
 const { audit } = require("../../../shared/events/emit");
+const { acrossTheWall } = require("../../../shared/db/viewer");
 
 /** Who sent the record for approval, else who first entered it (`enteredAs`, its audit action). */
-async function whoPrepared(client, entityRef, enteredAs) {
+const whoPrepared = acrossTheWall(async (client, entityRef, enteredAs) => {
   const { rows } = await client.query(
     `SELECT COALESCE(
               (SELECT requested_by FROM approval_task
@@ -28,7 +29,7 @@ async function whoPrepared(client, entityRef, enteredAs) {
     [entityRef, enteredAs],
   );
   return rows[0] ? rows[0].who : null;
-}
+});
 
 /**
  * Raise the request for what the source still owes.

@@ -41,7 +41,7 @@ async function candidates(c, { q = "", limit = 20, userId = null } = {}) {
   const { rows } = await c.query(
     `SELECT u.user_id, ${name} AS name, e.job_title, e.department
        FROM ${id}app_user u
-       LEFT JOIN ${id}employee e ON e.employee_id = u.employee_id
+       LEFT JOIN ${id}staff_seen e ON e.employee_id = u.employee_id
       WHERE u.status = 'ACTIVE'
         AND EXISTS (SELECT 1 FROM ${id}user_role ur
                       JOIN ${id}role r ON r.role_id = ur.role_id

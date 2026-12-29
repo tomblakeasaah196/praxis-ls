@@ -97,7 +97,7 @@ const MILESTONE_COLS =
  */
 const IN_CHARGE_COLS = `${nameSql("io", "ie")} AS in_charge_name, (io.status = 'ACTIVE') AS in_charge_active, `;
 const IN_CHARGE_JOIN =
-  "LEFT JOIN app_user io ON io.user_id = d.owner_ops_id LEFT JOIN employee ie ON ie.employee_id = io.employee_id ";
+  "LEFT JOIN person_seen io ON io.user_id = d.owner_ops_id LEFT JOIN staff_seen ie ON ie.employee_id = io.employee_id ";
 
 /** An open file with a milestone past its day, or a promise it can no longer
  *  keep: what the Late filter shows and what a late alert opens. */
@@ -319,9 +319,9 @@ async function overview(client, dossierId) {
       "ud.user_id AS validated_by_id, ud.full_name AS validated_by_name, " +
       "ua.user_id AS approver_id, ua.full_name AS approver_name " +
       "FROM costing c " +
-      "LEFT JOIN app_user uv ON uv.user_id = c.validator_id " +
-      "LEFT JOIN app_user ud ON ud.user_id = c.validated_by " +
-      "LEFT JOIN app_user ua ON ua.user_id = c.approver_id " +
+      "LEFT JOIN person_seen uv ON uv.user_id = c.validator_id " +
+      "LEFT JOIN person_seen ud ON ud.user_id = c.validated_by " +
+      "LEFT JOIN person_seen ua ON ua.user_id = c.approver_id " +
       "WHERE c.dossier_id = $1 AND c.status <> 'REJECTED' " +
       "ORDER BY (c.status = 'APPROVED_LOCKED') DESC, c.updated_at DESC LIMIT 1",
   );
@@ -331,9 +331,9 @@ async function overview(client, dossierId) {
       "uv.user_id AS validator_id, uv.full_name AS validator_name, " +
       "ua.user_id AS approver_id, ua.full_name AS approver_name " +
       "FROM invoice i " +
-      "LEFT JOIN app_user ui ON ui.user_id = i.issued_by " +
-      "LEFT JOIN app_user uv ON uv.user_id = i.validated_by " +
-      "LEFT JOIN app_user ua ON ua.user_id = i.approved_by " +
+      "LEFT JOIN person_seen ui ON ui.user_id = i.issued_by " +
+      "LEFT JOIN person_seen uv ON uv.user_id = i.validated_by " +
+      "LEFT JOIN person_seen ua ON ua.user_id = i.approved_by " +
       "WHERE i.dossier_id = $1 AND i.type = 'FINAL' " +
       "ORDER BY (i.status IN ('POSTED_LOCKED','APPROVED_LOCKED','ISSUED_LOCKED')) DESC, i.updated_at DESC LIMIT 1",
   );

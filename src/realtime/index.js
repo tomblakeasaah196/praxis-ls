@@ -249,7 +249,10 @@ function initSocket(httpServer) {
         // Channels are live in both modes: membership is checked there and the
         // room is the live one, so a socket opened in TEST is in the same room
         // as its colleagues in LIVE.
-        const member = await registry.withTenantConnection(tenant, COMMS_ENV, (c) => repo.findMember(c, groupId, userId), { viewer: userId });
+        const member = await registry.withTenantConnection(tenant, COMMS_ENV, async (c) => {
+          await hearOnly(socket, c);
+          return repo.findMember(c, groupId, userId);
+        }, { viewer: userId });
         if (!member) return typeof ack === "function" && ack({ ok: false, error: "NOT_A_MEMBER" });
         socket.join(room(tenantSlug, COMMS_ENV, groupId));
         return typeof ack === "function" && ack({ ok: true });
@@ -266,7 +269,7 @@ function initSocket(httpServer) {
 
     // Ephemeral typing indicator — broadcast to others in the room, not persisted.
     socket.on("channel:typing", (groupId) =>
-      socket.to(room(tenantSlug, COMMS_ENV, groupId)).emit("channel:typing", { group_id: groupId, user_id: userId }),
+      socket.to(room(tenantSlug, COMMS_ENV, groupId)).except(deafRoom(tenantSlug, userId)).emit("channel:typing", { group_id: groupId, user_id: userId }),
     );
 
     attachCallSignals(socket);
@@ -579,7 +582,11 @@ function attachMailBridge(attempt = 0) {
   subscriber.on("message", (channel, message) => {
     if (channel !== CHANNEL || !io) return;
     try {
-      const { slug, env, payload } = JSON.parse(message);
+      const { slug, env, payload, wall } = JSON.parse(message);
+      if (wall) {
+        rehear(slug).catch((err) => logger.warn({ err }, "realtime: who hears whom could not be read again"));
+        return;
+      }
       // Every replica receives the bus message and re-emits it, so each must
       // reach only its OWN sockets (io.local): through the redis adapter,
       // `io.to` sent one duplicate `mail:new` per replica (calls audit N2).
@@ -593,11 +600,75 @@ function attachMailBridge(attempt = 0) {
   logger.info("[mail-bus] realtime bridge attached");
 }
 
-/** Emit an event to everyone subscribed to a channel in one env. No-op if
- *  not initialised or without a valid env. */
-function publish(tenantSlug, env, groupId, event, payload) {
+/**
+ * The company wall, in a conversation both companies are in (ACC-09).
+ *
+ * What is sent there goes to one room, and some of its members may not see
+ * whoever sent it. So a socket also sits in one room per login its person may
+ * NOT see, and an event leaves out the rooms of everybody it names: its sender,
+ * the author of the words it quotes, the people who reacted. Somebody left out
+ * is not told live; their next read brings what they may see.
+ */
+const deafRoom = (tenantSlug, userId) => `${tenantSlug}:deaf:${userId}`;
+
+/** Put the socket in the rooms of the people hidden from it. Throws when that cannot be known. */
+async function hearOnly(socket, client) {
+  const { tenantSlug, userId } = socket.data;
+  const { rows } = await client.query("SELECT live.company_wall_strangers($1) AS ids", [userId]);
+  const want = new Set((rows[0].ids || []).map((id) => deafRoom(tenantSlug, id)));
+  for (const r of [...socket.rooms]) if (r.startsWith(deafRoom(tenantSlug, "")) && !want.has(r)) socket.leave(r);
+  if (want.size) socket.join([...want]);
+}
+
+/** Everybody an event names, from its own ids, however deep. */
+function named(value, out = new Set()) {
+  if (Array.isArray(value)) value.forEach((v) => named(v, out));
+  else if (value && typeof value === "object" && !(value instanceof Date)) {
+    for (const [k, v] of Object.entries(value)) {
+      if (typeof v === "string" && /(^|_)user_ids?$|_by$/.test(k)) out.add(v);
+      else if (Array.isArray(v) && /(^|_)(user_ids|users)$/.test(k) && v.every((id) => typeof id === "string")) v.forEach((id) => out.add(id));
+      else named(v, out);
+    }
+  }
+  return out;
+}
+
+/**
+ * The switch, a role or somebody's company changed: who hears whom is asked
+ * again for every open app of the tenant. A conversation they can no longer see
+ * is left. Every replica hears of it on the bus (mail-bus.js), from the worker too.
+ */
+async function rehear(tenantSlug) {
+  const repo = require("../modules/smartcomm/smartcomm.repo");
+  const { rooms } = io.of("/").adapter;
+  const here = [...ENVS].flatMap((env) => [...(rooms.get(mailRoom(tenantSlug, env)) || [])]);
+  for (const id of here) {
+    const socket = io.of("/").sockets.get(id);
+    if (!socket) continue;
+    const prefix = room(tenantSlug, COMMS_ENV, "");
+    const open = [...socket.rooms].filter((r) => r.startsWith(prefix));
+    if (!open.length) continue;
+    try {
+      await registry.withTenantConnection(socket.data.tenant, COMMS_ENV, async (c) => {
+        await hearOnly(socket, c);
+        for (const r of open) if (!(await repo.findMember(c, r.slice(prefix.length), socket.data.userId))) socket.leave(r);
+      }, { viewer: socket.data.userId });
+    } catch (err) {
+      // Not knowing is not hearing: it joins again, and asks again, when it reconnects.
+      logger.warn({ err }, "realtime: who hears whom could not be read again; the app is asked to reconnect");
+      socket.disconnect(true);
+    }
+  }
+}
+
+/** Emit an event to everyone subscribed to a channel in one env, but those who
+ *  may not see somebody it names, or `by`. No-op if not initialised or without
+ *  a valid env. */
+function publish(tenantSlug, env, groupId, event, payload, by = null) {
   if (!io || !tenantSlug || !groupId || !ENVS.has(env)) return;
-  io.to(room(tenantSlug, env, groupId)).emit(event, payload);
+  const deaf = [...named([payload, { by_user_id: by || undefined }])].map((id) => deafRoom(tenantSlug, id));
+  const to = io.to(room(tenantSlug, env, groupId));
+  (deaf.length ? to.except(deaf) : to).emit(event, payload);
 }
 
 /**
@@ -652,6 +723,8 @@ function publishToCommsUser(tenantSlug, userId, event, payload) {
 module.exports = {
   initSocket,
   publish,
+  rehear,
+  hearOnly,
   publishToUser,
   publishToCommsUser,
   COMMS_ENV,
