@@ -1,6 +1,6 @@
 /**
- * What can be done with the words just selected on a page: Add to My Notes, and
- * the four colours of a highlight. A press on a highlight brings the same back,
+ * What can be done with the words just selected on a page: Add to My Notes, Listen,
+ * and the four colours of a highlight. A press on a highlight brings the same back,
  * to change its colour or to remove it.
  *
  * It stands under the selection, or above it at the foot of the screen, once the
@@ -12,7 +12,7 @@ import { cn } from "@/lib/cn";
 import { tr } from "@/lib/i18n";
 import { NotesIcon } from "@/components/quick-actions";
 import { Button } from "@/components/ui/button";
-import { TrashIcon } from "@/components/ui/icons";
+import { SpeakerIcon, TrashIcon } from "@/components/ui/icons";
 import type { Colour, Highlight } from "@/lib/reading-api";
 import { ColourDots } from "./highlight-list";
 import { highlightAt } from "./highlights";
@@ -51,10 +51,12 @@ export const TakeSentence = React.forwardRef<TakeHandle, {
   within: React.RefObject<HTMLElement>;
   highlights: readonly Highlight[];
   onNote: (text: string, page: number) => void;
+  /** None: this browser has no voice. */
+  onListen?: (text: string, page: number) => void;
   /** None: this text keeps no highlights. */
   onColour?: (taken: Selected, colour: Colour, mark?: Highlight) => void;
   onRemove: (mark: Highlight) => void;
-}>(function TakeSentence({ within, highlights, onNote, onColour, onRemove }, ref) {
+}>(function TakeSentence({ within, highlights, onNote, onListen, onColour, onRemove }, ref) {
   const [taken, setTaken] = React.useState<Taken | null>(null);
   const [at, setAt] = React.useState<{ left: number; top: number } | null>(null);
   const bar = React.useRef<HTMLDivElement>(null);
@@ -172,6 +174,20 @@ export const TakeSentence = React.forwardRef<TakeHandle, {
         {/* With the bin beside it too, a phone has room for its picture alone. */}
         <span className={cn(taken.mark && "max-sm:sr-only")}>{tr("Add to My Notes")}</span>
       </Button>
+      {onListen && (
+        <button
+          type="button"
+          aria-label={tr("Listen")}
+          title={tr("Listen")}
+          onClick={() => {
+            onListen(taken.text, taken.page);
+            done();
+          }}
+          className="grid h-9 w-9 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
+        >
+          <SpeakerIcon width={18} height={18} />
+        </button>
+      )}
       {onColour && taken.areas.length > 0 && (
         <ColourDots
           value={taken.mark?.colour}

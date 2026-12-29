@@ -138,6 +138,7 @@ d("the Learning library", () => {
     ({ own, included } = service);
 
     mockGrants.uploader = { "MOD-64": [{ can_read: true, can_create: true, can_update: true }] };
+    mockGrants.approver = { "MOD-64": [{ can_read: true, can_create: true, can_update: true, can_approve: true }] };
     mockGrants.keeper = { "MOD-64": [{ can_read: true, can_create: true, can_update: true, can_delete: true }] };
     files.fr = await pdf([FRENCH.repeat(3), FRENCH.repeat(3)]);
     files.en = await pdf([ENGLISH.repeat(3), ENGLISH.repeat(3)]);
@@ -244,6 +245,55 @@ d("the Learning library", () => {
       ];
       for (const r of refused) expect((await r).status).toBe(403);
       expect(await titles(anyone)).toContain("Port Safety Rules");
+    });
+
+    it("lets a person change what they added, and only an approver what a colleague added", async () => {
+      const COLLEAGUE = "00000000-0000-4000-8000-0000000000bb";
+      const mine = as("uploader");
+      const colleague = as("uploader", { userId: COLLEAGUE });
+      const approver = as("approver", { userId: COLLEAGUE });
+      const doc = await published(mine, "Yard Rules");
+      const id = doc.document_id;
+      const fileId = doc.edition.files[0].file_id;
+      const { edition_id: draft } = (await mine.post(`/reference/own/${id}/editions`).expect(201)).body.data.draft;
+      const { upload_id: up } = (await mine.post(`/reference/own/editions/${draft}/files`).send({ name: "x.pdf", bytes: 10 }).expect(201)).body.data;
+      const refused = [
+        colleague.patch(`/reference/own/${id}`).send({ topic: "labour" }),
+        colleague.post(`/reference/own/${id}/editions`),
+        colleague.post(`/reference/own/${id}/unpublish`),
+        colleague.delete(`/reference/own/${id}`),
+        colleague.patch(`/reference/own/editions/${draft}`).send({ label: "2" }),
+        colleague.delete(`/reference/own/editions/${draft}`),
+        colleague.post(`/reference/own/editions/${draft}/publish`),
+        colleague.post(`/reference/own/editions/${draft}/files`).send({ name: "x.pdf", bytes: 10 }),
+        colleague.put(`/reference/own/uploads/${up}/pieces/1`).set("Content-Type", "application/octet-stream").send(Buffer.alloc(10)),
+        colleague.post(`/reference/own/uploads/${up}/finish`),
+        colleague.patch(`/reference/own/files/${fileId}`).send(SOURCE),
+        colleague.delete(`/reference/own/files/${fileId}`),
+        colleague.post(`/reference/own/files/${fileId}/read`),
+        colleague.post(`/reference/own/files/${fileId}/scan`).send({ on: true }),
+      ];
+      for (const r of refused) {
+        const res = await r;
+        expect([res.req.path, res.status]).toEqual([res.req.path, 403]);
+      }
+      // The screen is told the same, on the shelf and on the document.
+      const can = async (api) => (await api.get(`/reference/own/${id}`).expect(200)).body.data.can_change;
+      expect([await can(mine), await can(colleague), await can(approver), await can(as(null))]).toEqual([true, false, true, false]);
+      const listed = (await colleague.get("/reference").expect(200)).body.data.documents.find((one) => one.document_id === id);
+      expect(listed.can_change).toBe(false);
+      expect(listed).not.toHaveProperty("created_by");
+
+      await colleague.post("/reference/own").send({ title_en: "The Colleague's Own", topic: "customs", region: "CM" }).expect(201);
+      await approver.delete(`/reference/own/editions/${draft}`).expect(200);
+      await approver.patch(`/reference/own/${id}`).send({ topic: "labour" }).expect(200);
+      await approver.delete(`/reference/own/${id}`).expect(200);
+      const inTrash = async (api) => (await api.get("/reference/own/removed").expect(200)).body.data.find((one) => one.document_id === id).can_change;
+      expect([await inTrash(colleague), await inTrash(approver)]).toEqual([false, true]);
+      expect((await colleague.post(`/reference/own/${id}/restore`)).status).toBe(403);
+      await approver.post(`/reference/own/${id}/restore`).expect(200);
+      await mine.delete(`/reference/own/${id}`).expect(200);
+      expect((await mine.patch("/reference/own/00000000-0000-4000-8000-00000000dead").send({ topic: "labour" })).status).toBe(404);
     });
 
     it("opens a text at the page each person left, and finds the words on its pages", async () => {

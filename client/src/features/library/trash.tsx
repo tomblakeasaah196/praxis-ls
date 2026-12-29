@@ -59,9 +59,9 @@ const useRemoved = (canAdd: boolean) => useResource(() => (canAdd ? referenceApi
 /**
  * The company's own reference documents that were removed (doc §12). A list of
  * their own: they are not on the Library's documents table, they are a handful,
- * and whoever may add one may put one back. Nothing to show, nothing drawn.
+ * and whoever may change one may put it back. Nothing to show, nothing drawn.
  */
-function RemovedReferences({ list, canAdd, canPurge }: { list: ReturnType<typeof useRemoved>; canAdd: boolean; canPurge: boolean }) {
+function RemovedReferences({ list, canPurge }: { list: ReturnType<typeof useRemoved>; canPurge: boolean }) {
   const [confirm, confirmDialog] = useConfirm();
   const [busy, setBusy] = React.useState<string | null>(null);
   const toast = useToast();
@@ -106,7 +106,7 @@ function RemovedReferences({ list, canAdd, canPurge }: { list: ReturnType<typeof
       label: "",
       render: (d) => (
         <div className="flex justify-end gap-2 whitespace-nowrap">
-          {canAdd && (
+          {d.can_change && (
             <Button
               size="sm" variant="outline" loading={busy === d.document_id} disabled={!!busy}
               onClick={() => void act(d, () => referenceApi.restore(d.document_id), tv("{{name}} is back in Learning.", { name: nameOf(d) }))}
@@ -259,7 +259,7 @@ export function TrashPage() {
       />
       <HubTabs />
       {confirmDialog}
-      <RemovedReferences list={removed} canAdd={canAdd} canPurge={canPurge} />
+      <RemovedReferences list={removed} canPurge={canPurge} />
 
       <div className="mb-3 flex justify-end">
         <Input
