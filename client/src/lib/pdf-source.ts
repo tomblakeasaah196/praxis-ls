@@ -11,6 +11,7 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import { ApiError, isNetworkError } from "@/lib/api-client";
 import { readBlob } from "@/lib/pdf-print";
 import { loadPdfjs } from "@/lib/pdfjs";
+import { reportFailure } from "@/lib/fault-capture";
 
 export type PdfSource =
   | { kind: "blob"; blob: Blob }
@@ -45,7 +46,11 @@ export async function openPdf(source: PdfSource, onLost: (lost: Lost | null) => 
   const stop = new AbortController();
   signal.addEventListener("abort", () => stop.abort(), { once: true });
   let waiting: [number, number][] = [];
-  const map = await source.map(stop.signal).catch(() => null /* @silent:optional it opens without one, with more of the file to fetch */);
+  const map = await source.map(stop.signal).catch((e) => {
+    // It opens without one, with more of the file to fetch.
+    if (!stop.signal.aborted) reportFailure(e, { where: "reader page map" });
+    return null;
+  });
   const length = source.bytes + (map?.length ?? 0);
   /** The file, and the map right after it. */
   const read = async (from: number, to: number) => {

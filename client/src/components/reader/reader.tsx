@@ -37,6 +37,7 @@ import { MenuIcon } from "@/app/layout/nav-icons";
 import { Desk, type DeskHandle } from "./desk";
 import { useFind, type Search } from "./use-find";
 import { chapterAt, outlineOf } from "./words";
+import { reportFailure } from "@/lib/fault-capture";
 
 export type ReaderProps = {
   /** The document, and under it its edition. */
@@ -91,6 +92,12 @@ const STOPPED_MS = 1500;
 
 const tool = "grid h-9 min-w-9 shrink-0 place-items-center rounded-md px-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-40 aria-pressed:bg-accent aria-pressed:text-primary-ink";
 
+/** The text reads on without it: it opens at its first page, or where they last stopped. We are told. */
+const missed = (e: unknown, where: string) => {
+  reportFailure(e, { where });
+  return null;
+};
+
 /** At the foot of a phone: the picture, and its name under it. */
 const footTool = "flex min-h-11 flex-col items-center justify-center gap-0.5 px-3 text-xs text-muted-foreground";
 
@@ -130,6 +137,10 @@ export function Reader(props: ReaderProps) {
     setSearching(false);
     desk.current?.focus();
   };
+  // Once the pages are there, the keys move them, unless the person went elsewhere meanwhile.
+  React.useEffect(() => {
+    if (doc && document.activeElement?.classList.contains("reader")) desk.current?.focus();
+  }, [doc]);
   const toggleNight = () => {
     keepNight(!night);
     setNight(!night);
@@ -230,7 +241,11 @@ export function Reader(props: ReaderProps) {
       <RadixDialog.Portal>
         <RadixDialog.Content
           aria-describedby={undefined}
-          onOpenAutoFocus={(e) => e.preventDefault()}
+          // The keyboard is the reader's from the start: arrows and Page Down read on, Ctrl+F searches.
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            (e.currentTarget as HTMLElement).focus();
+          }}
           onPointerDownOutside={(e) => fromNotice(e) && e.preventDefault()}
           onInteractOutside={(e) => fromNotice(e) && e.preventDefault()}
           onEscapeKeyDown={(e) => {
@@ -270,7 +285,7 @@ export function Reader(props: ReaderProps) {
                   <ChevronIcon width={16} height={16} />
                 </button>
               </div>
-              <div className="flex shrink-0 items-center justify-end gap-1 xl:flex-1">
+              <div className="flex shrink-0 items-center justify-end gap-1">
                 {searchBox}
                 {roomy && (
                   <>
@@ -505,7 +520,7 @@ function useText({ source, id, place, page: asked }: ReaderProps) {
     const timer = window.setTimeout(() => setLate(true), LATE_MS);
     (async () => {
       const { source: from, place: at, asked: exact } = now.current;
-      const kept = at ? readingApi.open(at).catch(() => null /* @silent:optional the text opens at its first page, its chapters from the file */) : null;
+      const kept = at ? readingApi.open(at).catch((e) => missed(e, "reader place")) : null;
       mine = await openPdf(from, (l) => !stop.signal.aborted && setLost(l), stop.signal);
       if (stop.signal.aborted) return mine.close();
       const { doc } = mine;
@@ -540,7 +555,7 @@ function useText({ source, id, place, page: asked }: ReaderProps) {
     const save = () => {
       if (!at || saved === pageRef.current) return;
       saved = pageRef.current;
-      readingApi.stop(at, saved).catch(() => { /* @silent:optional next time opens at the last place that was kept */ });
+      readingApi.stop(at, saved).catch((e) => missed(e, "reader stop"));
     };
     const leave = () => document.visibilityState === "hidden" && save();
     document.addEventListener("visibilitychange", leave);

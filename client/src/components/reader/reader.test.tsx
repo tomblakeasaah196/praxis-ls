@@ -156,6 +156,14 @@ describe("around the text", () => {
     expect(p.onClose).toHaveBeenCalledOnce();
   });
 
+  it("has the keyboard as soon as it opens, for the pages and for Ctrl+F", async () => {
+    show(props());
+    await screen.findByText("of 3");
+    await waitFor(() => expect(screen.getByRole("region", { name: "Customs Code" })).toHaveFocus());
+    await userEvent.keyboard("{Control>}f{/Control}");
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Search in this text" })).toHaveFocus());
+  });
+
   it("keeps dark pages for next time", async () => {
     const { unmount } = show(props());
     await userEvent.click(await screen.findByRole("button", { name: "Dark Pages" }));
