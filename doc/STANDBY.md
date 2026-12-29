@@ -69,6 +69,13 @@ every table and write nothing but the heartbeat. Nothing new listens on the
 internet on either server. The main server has the same arrangement towards the
 ops server (port 5433) for the way back.
 
+**The company wall.** A database can hold row rules that hide one company's people from
+another (`doc/COMPANY_WALL.md`). `praxis_replicator` must be past them on BOTH servers
+(`BYPASSRLS`), or a table's first copy would arrive without its rows. The agent copies that
+right with the other rights of each login every 5 minutes, says so in its status when it is
+missing while rules are awake, and refuses the way back without it. The app's own logins
+never have it.
+
 **What the main server keeps for the copy.** A replication slot per database holds
 the changes the copy has not confirmed yet. If the copy stops for long,
 `max_slot_wal_keep_size=3GB` caps what the main server keeps: past that the slot
@@ -188,7 +195,9 @@ sudo docker exec praxis-standby-agent node agent.js resync <db>     # rebuild on
   an identical schema (pg_dump of each), identical database access rules and
   equal row counts on every table. Then the nightly sandbox reset (TEST dropped
   and rebuilt in one transaction) must reach the copy the same way, and taking
-  over must leave every sequence exactly past its column. First run, 4 Dec 2026:
+  over must leave every sequence exactly past its column. Last, with the company wall
+  on, the agent rebuilds the main server from the copy and hands back, and every walled
+  table must hold the rows it left with. First run, 4 Dec 2026:
   968 migration files in 41 s, 839 tables, schema identical (26,684 lines).
 - `tests/unit/standby-sql-split.test.js`: the split loses nothing on every
   migration in the repository; quotes, comments and dollar bodies.
