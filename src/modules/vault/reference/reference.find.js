@@ -136,7 +136,8 @@ function quoted(p) {
   return words.length <= LONGEST ? words : `${words.slice(0, LONGEST).replace(/\s+\S*$/, "")}…`;
 }
 
-const chapterAt = (chapters, page) => (chapters || []).filter((c) => c.page <= page).pop()?.title || null;
+/** The chapter a place on a page is in. A heading printed further down the page (`at`) is not it yet. */
+const chapterAt = (chapters, page, at) => (chapters || []).filter((c) => c.page < page || (c.page === page && (c.at ?? 0) <= at)).pop()?.title || null;
 
 /** The question's meaning, or null: the words then answer alone. */
 async function meaningOf(question) {
@@ -176,12 +177,15 @@ async function findPages(withDb, { question, lang = "en", within = null }) {
 
   const byMeaning = found.filter((p) => p.said < SAID && !p.head && !p.unsure);
   if (vector && byMeaning.length) await sentencesByMeaning(byMeaning, vector);
+  // Of the pages offered alone: the list of a tax code is long, and a question looks at many pages.
+  const chaptersOf = (p) => (p.scope === "own" ? withDb((c) => own.repo.chapters(c, p.file_id)) : included.repo.chapters(platformDb, p.file_id));
+  const chapters = new Map(await Promise.all(found.map(async (p) => [p, await chaptersOf(p)])));
   return found.map((p) => {
     const sentence = quoted(p);
     const at = { document_id: p.document_id, file_id: p.file_id, page: p.page };
     return {
       ...at, scope: p.scope, title_en: p.title_en, title_fr: p.title_fr, edition: p.label, language: p.language,
-      chapter: chapterAt(p.chapters, p.page), sentence, link: shared.pageLink(at), shown: shared.pageLink({ ...at, words: sentence }),
+      chapter: chapterAt(chapters.get(p), p.page, p.start_at + (p.sentence ? p.sentence.start : 0)), sentence, link: shared.pageLink(at), shown: shared.pageLink({ ...at, words: sentence }),
     };
   });
 }

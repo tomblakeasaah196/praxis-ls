@@ -80,7 +80,7 @@ const seen = (text, over = {}) => ({
   bad: false, cleanFirst: false, picture: async () => Buffer.from("picture"), ...over,
 });
 
-/** A PDF with one page per text, each page a chapter. A page of a scan is a picture: a Buffer. */
+/** A PDF with one page per text, each page a chapter (`listed: false`: it lists none). A page of a scan is a picture: a Buffer. */
 function pdf(texts, options = {}) {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: "A4", ...options });
@@ -88,7 +88,7 @@ function pdf(texts, options = {}) {
     doc.on("data", (x) => parts.push(x)).on("end", () => resolve(Buffer.concat(parts))).on("error", reject);
     texts.forEach((t, i) => {
       if (i) doc.addPage();
-      doc.outline.addItem(`Chapter ${i + 1}`);
+      if (options.listed !== false) doc.outline.addItem(`Chapter ${i + 1}`);
       if (Buffer.isBuffer(t)) doc.image(t, 0, 0, { width: 595 });
       else doc.fontSize(12).text(t || " ");
     });
@@ -470,6 +470,58 @@ d("the Learning library", () => {
       expect(chapters).toEqual([{ title: "Chapter 1", page: 1, depth: 0 }, { title: "Chapter 2", page: 2, depth: 0 }]);
     });
 
+    describe("the chapters of a text whose PDF lists none", () => {
+      const law = (n) => `CHAPITRE ${["I", "II", "III"][n]}\nTITRE NUMÉRO ${["UN", "DEUX", "TROIS"][n]}\n${FRENCH.repeat(3)}`;
+      const LISTED = ["CHAPITRE I. TITRE NUMÉRO UN", "CHAPITRE II. TITRE NUMÉRO DEUX", "CHAPITRE III. TITRE NUMÉRO TROIS"].map((title, i) => ({ title, page: i + 1, depth: 0, at: 0 }));
+      const kept = async (id) => (await companyA.query("SELECT headings, headings_v AS v FROM reference_file WHERE file_id = $1", [id])).rows[0];
+      const shown = async (id) => (await as(null).get(`/reference/reading/own/${id}`).expect(200)).body.data.chapters;
+
+      async function shelved(title, bytes, read = async () => {}) {
+        const api = as("uploader");
+        let doc = (await api.post("/reference/own").send({ title_en: title, topic: "customs", region: "CM" }).expect(201)).body.data;
+        doc = (await upload(api, doc.draft.edition_id, bytes)).body.data;
+        await readQueued(own, companyA);
+        const { file_id: id } = doc.draft.files[0];
+        await read(id);
+        await api.patch(`/reference/own/files/${id}`).send({ ...SOURCE, language: "fr" }).expect(200);
+        await api.post(`/reference/own/editions/${doc.draft.edition_id}/publish`).expect(200);
+        return id;
+      }
+
+      it("are the headings printed in it, for everyone who reads", async () => {
+        const id = await shelved("Printed Headings", await pdf([law(0), law(1), law(2)], { listed: false }));
+        expect(await shown(id)).toEqual(LISTED);
+      });
+
+      it("come by themselves to a text read before this release, with nothing uploaded again", async () => {
+        const id = await shelved("Read Before", await pdf([law(0), law(1), law(2)], { listed: false }));
+        await companyA.query("UPDATE reference_file SET headings = '[]', headings_v = 0 WHERE file_id = $1", [id]);
+        expect(await shown(id)).toEqual([]);
+        await own.tidy(companyA);
+        expect(await shown(id)).toEqual(LISTED);
+        expect(mockQueued).toEqual([]);
+      });
+
+      it("come to a scan once its pages are read", async () => {
+        const picture = await require("sharp")({ create: { width: 600, height: 840, channels: 3, background: "#ddd" } }).png().toBuffer();
+        const id = await shelved("Scanned Law", await pdf([picture, picture, picture], { listed: false }), async (file) => {
+          mockPage.mockReset().mockImplementation(async ({ n }) => ({ ...seen("x"), words: law(n - 1).trim().split("\n").flatMap((l, line) => l.trim().split(" ").map((text, i) => ({ text, x: i * 10, y: line * 30, w: 9, h: 20, line, para: "1", sure: 95 }))) }));
+          await own.tidy(companyA);
+          expect((await kept(file)).v).toBe(0); // still being read: not looked at half way
+          await own.readScan((fn) => fn(companyA), file, { ask: async () => null, done: async () => {}, stopping: () => false });
+        });
+        expect(await shown(id)).toEqual(LISTED);
+      });
+
+      it("are the PDF's own when it lists them, and none when what is printed cannot be trusted", async () => {
+        const listed = await shelved("Own List", await pdf([law(0), law(1), law(2)]));
+        expect((await shown(listed)).map((c) => c.title)).toEqual(["Chapter 1", "Chapter 2", "Chapter 3"]);
+        const doubtful = await shelved("Doubtful List", await pdf([law(2), law(0), law(2)], { listed: false }));
+        expect(await shown(doubtful)).toEqual([]);
+        expect((await kept(doubtful)).v).toBeGreaterThan(0); // looked at once, and not again at each start
+      });
+    });
+
     it("keeps the language a person chose, and refuses two files in the same one", async () => {
       const api = as("uploader");
       let doc = (await api.post("/reference/own").send({ title_en: "Corrected", topic: "customs", region: "CM" }).expect(201)).body.data;
@@ -663,6 +715,16 @@ d("the Learning library", () => {
       expect((await ask("article 28 of the labour code"))[0]).toMatchObject({ page: 1, language: "en", sentence: expect.stringMatching(/^Section 28\./) });
       expect(await ask("Que mange-t-on à midi aujourd'hui ?")).toEqual([]);
       expect((await as(null).post("/reference/ask").send({ question: "x" })).status).toBe(422);
+    });
+
+    it("names the chapter the sentence stands in, never the next one printed further down its page", async () => {
+      files.headedFr = await pdf(["TITRE I\nDU TRAVAIL\nLe présent code est applicable dans les entreprises.", `TITRE II\nDES CONGÉS\n${LEAVE}\nTITRE III\nDES SALAIRES\nLe salaire est payé au travailleur dans les délais fixés.`], { listed: false });
+      const { edition, document_id: id } = await published(api(), "Headed Code", ["headedFr"]);
+      // Somebody else: a person asks twenty questions a minute, and these tests ask that many.
+      const who = as(null, { userId: "00000000-0000-4000-8000-0000000000bb" });
+      const [answer] = await ask("congé de maternité", { who, within: edition.files[0].file_id });
+      expect(answer).toMatchObject({ page: 2, sentence: LEAVE, chapter: "TITRE II. DES CONGÉS" });
+      await api().delete(`/reference/own/${id}`).expect(200);
     });
 
     it("answers from a text that exists in one language only, whatever the question is written in", async () => {
