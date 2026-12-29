@@ -792,7 +792,7 @@ function EntityForm({
             </Select>
           </Field>
           {/* No Numbering Resets here (audit DN-11): it was stored and never
-              read. Settings › Document Numbering decides, per document type. */}
+              read. Settings › Numbering & Signatures decides, per document type. */}
         </Fieldset>
 
         <Fieldset

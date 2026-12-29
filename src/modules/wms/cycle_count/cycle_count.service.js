@@ -9,8 +9,41 @@ const repo = require("./cycle_count.repo");
 const events = require("./cycle_count.events");
 const { summariseDiscrepancy } = require("./cycle_count.rules");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
+const { atomically } = require("../../../shared/db/tx");
+const recordNumber = require("../../../services/documents/record-number");
 
 const ref = (id) => "cycle_count:" + id;
+
+/** The count, with its number (SIG-08), in one transaction. */
+async function record(client, { data, actor = {} }) {
+  const payload = { ...data };
+  // DATA 2.4: counted_by is REFERENCES app_user(user_id). Identity is pinned
+  // to the LIVE schema while this write goes to whichever schema the request
+  // selected, so a valid live user id raises 23503 beside sandbox data. Same
+  // guard emit.js applies to its own actor columns.
+  if (actor.user_id && !payload.counted_by) {
+    payload.counted_by = await resolveActorId(client, actor.user_id);
+  }
+  // discrepancy is a jsonb column: an array/object must be sent as JSON text,
+  // otherwise node-pg serialises a JS array as a Postgres array literal ("{…}")
+  // and the jsonb cast fails (22P02). summariseDiscrepancy reads it back fine.
+  if (payload.discrepancy !== null && payload.discrepancy !== undefined && typeof payload.discrepancy !== "string") {
+    payload.discrepancy = JSON.stringify(payload.discrepancy);
+  }
+  payload.doc_number = await recordNumber.take(client, { moduleKey: events.MODULE, userId: payload.counted_by });
+  const row = await repo.insert(client, payload);
+  const summary = summariseDiscrepancy(row.discrepancy);
+  await emitEvent(client, { eventTypeKey: events.CREATED, moduleKey: events.MODULE, entityRef: ref(row.cycle_count_id), actorUserId: actor.user_id || null });
+  if (summary.has_discrepancy) {
+    await emitEvent(client, {
+      eventTypeKey: events.DISCREPANCY_FOUND, moduleKey: events.MODULE,
+      entityRef: "warehouse_location:" + row.location_id, actorUserId: actor.user_id || null,
+      payload: { cycle_count_id: row.cycle_count_id, ...summary },
+    });
+  }
+  await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: ref(row.cycle_count_id), after: row });
+  return { ...row, discrepancy_summary: summary };
+}
 
 module.exports = {
   __entityMeta: { entity: "cycle_count", table: "cycle_count", pk: "cycle_count_id", activeColumn: null },
@@ -28,34 +61,7 @@ module.exports = {
     return row ? { ...row, discrepancy_summary: summariseDiscrepancy(row.discrepancy) } : null;
   },
 
-  async create(client, { data, actor = {} }) {
-    const payload = { ...data };
-    // DATA 2.4: counted_by is REFERENCES app_user(user_id). Identity is pinned
-    // to the LIVE schema while this write goes to whichever schema the request
-    // selected, so a valid live user id raises 23503 beside sandbox data. Same
-    // guard emit.js applies to its own actor columns.
-    if (actor.user_id && !payload.counted_by) {
-      payload.counted_by = await resolveActorId(client, actor.user_id);
-    }
-    // discrepancy is a jsonb column: an array/object must be sent as JSON text,
-    // otherwise node-pg serialises a JS array as a Postgres array literal ("{…}")
-    // and the jsonb cast fails (22P02). summariseDiscrepancy reads it back fine.
-    if (payload.discrepancy !== null && payload.discrepancy !== undefined && typeof payload.discrepancy !== "string") {
-      payload.discrepancy = JSON.stringify(payload.discrepancy);
-    }
-    const row = await repo.insert(client, payload);
-    const summary = summariseDiscrepancy(row.discrepancy);
-    await emitEvent(client, { eventTypeKey: events.CREATED, moduleKey: events.MODULE, entityRef: ref(row.cycle_count_id), actorUserId: actor.user_id || null });
-    if (summary.has_discrepancy) {
-      await emitEvent(client, {
-        eventTypeKey: events.DISCREPANCY_FOUND, moduleKey: events.MODULE,
-        entityRef: "warehouse_location:" + row.location_id, actorUserId: actor.user_id || null,
-        payload: { cycle_count_id: row.cycle_count_id, ...summary },
-      });
-    }
-    await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: ref(row.cycle_count_id), after: row });
-    return { ...row, discrepancy_summary: summary };
-  },
+  create: (client, args) => atomically(client, () => record(client, args)),
 
   async update(client, { id, patch, actor = {} }) {
     const before = await repo.findById(client, id);

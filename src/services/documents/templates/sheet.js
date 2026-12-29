@@ -664,7 +664,7 @@ const STAMP_ROW_MM = 21.2;
 const SEAL_WIDE_MM = 56;
 
 /**
- * One box per party: `boxes` = [{ title, seals, says, hint, name, reserve, image, decided }].
+ * One box per party: `boxes` = [{ title, seals, says, hint, name, reserve, image, decided, side }].
  *
  * The space is reserved whether or not anybody has signed, so signing never
  * moves the page (the payslip's rule). `reserve` is the height an unsigned box
@@ -676,9 +676,13 @@ const SEAL_WIDE_MM = 56;
  *
  * The boxes share the width evenly, except where that leaves a seal too little
  * to be read in: with four or five people to sign, a name needs less than a QR.
+ *
+ * `side` is "theirs" on the box of a client, a supplier or an employee; every
+ * other box is ours. `show` = { ours, theirs } is what the company chose to
+ * print (Settings, Numbering & Signatures; `cfg.boxes`).
  */
-function sign(boxes, { ratio = null } = {}) {
-  const list = (boxes || []).filter(Boolean);
+function sign(boxes, { ratio = null, show = null } = {}) {
+  const list = (boxes || []).filter((b) => b && (!show || show[b.side || "ours"] !== false));
   if (!list.length) return null;
   const G = M.sign;
   const sealsOf = (b) => (Array.isArray(b.seals) ? b.seals.filter(Boolean) : []);

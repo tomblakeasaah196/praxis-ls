@@ -48,7 +48,7 @@ vi.mock("./appearance-page", () => ({ AppearancePage: () => stub("Appearance") }
 vi.mock("./login-editor", () => ({ LoginEditor: () => stub("Login Screen") }));
 vi.mock("./pwa-page", () => ({ PwaPage: () => stub("App & PWA") }));
 vi.mock("./website-pages", () => ({ WebsitePagesPage: () => stub("Website Pages") }));
-vi.mock("./numbering", () => ({ NumberingPage: () => stub("Document Numbering") }));
+vi.mock("./numbering", () => ({ NumberingPage: () => stub("Numbering & Signatures") }));
 vi.mock("./document-templates-page", () => ({ TemplateStudioPage: () => stub("Document Templates") }));
 vi.mock("./calls-page", () => ({ CallsPage: () => stub("Calls") }));
 vi.mock("./catalogue-page", () => ({ ModuleCataloguePage: () => stub("Module Catalogue") }));
@@ -150,7 +150,7 @@ describe("Settings & Admin is eight tabs, and offers only the ones you can open"
     "Login Screen",
     "App & PWA",
     "Website Pages",
-    "Document Numbering",
+    "Numbering & Signatures",
     "Document Templates",
     "Calls",
     "Module Catalogue",

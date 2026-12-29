@@ -283,8 +283,8 @@ function signatures(data, cfg, entity) {
   const box = (title, list, name) => ({ title, seals: list, hint: list.length ? null : hint, name: list.length ? null : name });
   return s.sign([
     box({ en: `For ${entity.legal_name || "Us"}`, fr: `Pour ${entity.legal_name || "nous"}` }, seals.filter((sig) => !theirs(sig)), [own.name, own.title].filter(has).join(", ")),
-    box(has(client) ? { en: `For ${client}`, fr: `Pour ${client}` } : { en: "For the Client", fr: "Pour le client" }, seals.filter(theirs), null),
-  ]);
+    { ...box(has(client) ? { en: `For ${client}`, fr: `Pour ${client}` } : { en: "For the Client", fr: "Pour le client" }, seals.filter(theirs), null), side: "theirs" },
+  ], { show: cfg.boxes });
 }
 
 /**

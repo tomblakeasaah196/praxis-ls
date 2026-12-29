@@ -465,7 +465,6 @@ export function TemplateStudioPage() {
                   ["notes", "Notes"],
                   ["bank", "Bank Details"],
                   ["terms", "Terms & Conditions"],
-                  ["signature", "Signature Block"],
                   ["qr", "Verify QR Line"],
                 ] as const
               ).map(([key, text]) => (
@@ -478,6 +477,10 @@ export function TemplateStudioPage() {
                 />
               ))}
             </div>
+            {/* Its own tick was here until SIG-08: one choice per box, for every paper, in one place. */}
+            <p className="mt-2 text-sm">
+              <AccessLink to="/settings/numbering?tab=signatures">{tr("Choose the Signature Boxes")}</AccessLink>
+            </p>
           </div>
 
           <div>

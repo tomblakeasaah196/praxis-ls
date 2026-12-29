@@ -430,7 +430,7 @@ export const AREAS: Area[] = [
       { key: "login", label: "Login Screen" },
       { key: "pwa", label: "App & PWA" },
       { key: "website", label: "Website Pages" },
-      { key: "numbering", label: "Document Numbering" },
+      { key: "numbering", label: "Numbering & Signatures" },
       { key: "document-templates", label: "Document Templates" },
       { key: "calls", label: "Calls" },
       { key: "catalogue", label: "Module Catalogue" },

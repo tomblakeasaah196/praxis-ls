@@ -7,7 +7,7 @@
  * thumb. The report was a phone's (24/12/2026): the list of a native select is
  * the system's, in none of the tenant's colours.
  *
- * Document Type on Document Numbering is the subject: grouped, long enough for a
+ * Document Type on Numbering & Signatures is the subject: grouped, long enough for a
  * search box, and it changes what the page shows.
  */
 import { test, expect, devices, type Locator } from "@playwright/test";
@@ -28,14 +28,14 @@ async function expectAttached(field: Locator, list: Locator, windowHeight: numbe
 }
 
 test("no screen draws the browser's own select", async ({ page }) => {
-  await openScreen(page, "/settings/numbering", /Document Numbering/i);
+  await openScreen(page, "/settings/numbering", /Numbering & Signatures/i);
   await expect(page.getByRole("combobox", { name: NAME })).toBeVisible();
   await expect(page.locator("select")).toHaveCount(0);
 });
 
 test("on a computer: a dropdown under its field, inside the window, that finds as you type", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
-  await openScreen(page, "/settings/numbering", /Document Numbering/i);
+  await openScreen(page, "/settings/numbering", /Numbering & Signatures/i);
   const field = page.getByRole("combobox", { name: NAME });
   await field.click();
   const list = page.getByRole("listbox", { name: NAME });
@@ -56,7 +56,7 @@ test.describe("on a phone", () => {
   test.use(PHONE);
 
   test("the same dropdown, with rows for a thumb and no keyboard over it", async ({ page }) => {
-    await openScreen(page, "/settings/numbering", /Document Numbering/i);
+    await openScreen(page, "/settings/numbering", /Numbering & Signatures/i);
     // Under a finger the page behind an open list is held still and hidden from
     // assistive technology, the field with it: it is still there to be measured.
     const field = page.getByRole("combobox", { name: NAME, includeHidden: true });

@@ -1,5 +1,6 @@
 /**
- * Settings: document numbering, per document type.
+ * Settings: Numbering & Signatures. How each document is numbered, and which
+ * signature boxes it prints (signature-boxes.tsx, SIG-08, 29/12/2026).
  *
  * Split out of `features/settings/config-pages.tsx` in Phase 4 (audit F7). The
  * preview matters more than it looks: a numbering scheme is effectively
@@ -45,7 +46,11 @@ import { Input } from "@/components/ui/input";
 import { Field, Select } from "@/components/ui/modal";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { usePrompt } from "@/components/ui/use-prompt";
+import { SectionTabs } from "@/components/ui/section-tabs";
+import { useUrlTab } from "@/lib/use-url-tab";
 import { RenumberDialog } from "./numbering-renumber";
+import { SeriesBoxes, SignatureBoxesList } from "./signature-boxes";
+import { useSignatureBoxes } from "./use-signature-boxes";
 
 type Reset = "yearly" | "never";
 
@@ -496,8 +501,12 @@ const DOC_NUMBER_MODULES: {
       { key: "MOD-62", label: "Purchase Request" },
       { key: "MOD-61", label: "Supplier Invoice" },
       { key: "MOD-33", label: "Goods Received Note" },
+      { key: "MOD-33-WH", label: "Warehouse Receipt" },
       { key: "MOD-30", label: "Transit Order" },
       { key: "MOD-32", label: "Delivery Note" },
+      { key: "MOD-38", label: "Stock Count Sheet" },
+      { key: "MOD-42", label: "Trip Sheet" },
+      { key: "MOD-41", label: "Work Order" },
       { key: "MOD-49", label: "Cash Request / Régie Advance" },
       { key: "MOD-09", label: "Bank Reconciliation and Cash Count" },
       { key: "MOD-82", label: "Treasury Transfer" },
@@ -510,6 +519,7 @@ const DOC_NUMBER_MODULES: {
     items: [
       { key: "MOD-12", label: "HR Contract" },
       { key: "MOD-17-ADV", label: "Salary Advance Agreement" },
+      { key: "MOD-16", label: "Procedure" },
     ],
   },
   {
@@ -533,7 +543,11 @@ const DOC_MODULE_LABEL: Record<string, string> = Object.fromEntries(
   DOC_NUMBER_MODULES.flatMap((g) => g.items.map((it) => [it.key, it.label])),
 );
 
+const TABS = ["numbers", "signatures"] as const;
+
 export function NumberingPage() {
+  const [tab, setTab] = useUrlTab(TABS, "numbers");
+  const boxes = useSignatureBoxes();
   const [selected, setSelected] = React.useState<string>(
     DOC_NUMBER_MODULES[0].items[0].key,
   );
@@ -542,14 +556,28 @@ export function NumberingPage() {
     <section className={pageShell.wide}>
       <PageHeader
         eyebrow={<HubCrumb area={tr("Settings & Admin")} to="/settings" />}
-        title={tr("Document Numbering")}
-        description={tr("How each document type is numbered: the company's Document Prefix, then the code, the year and the counter.")}
+        title={tr("Numbering & Signatures")}
+        description={tr("How each document is numbered, and which signature boxes it prints.")}
       />
       {/* The Settings tab strip on a phone, where the ribbon has none. */}
       <HubTabs />
+      <SectionTabs
+        className="mb-4"
+        label={tr("Numbering & Signatures")}
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { value: "numbers", label: tr("Numbers") },
+          { value: "signatures", label: tr("Signatures") },
+        ]}
+      />
 
+      {tab === "signatures" ? <SignatureBoxesList boxes={boxes} /> : (
       <div className="space-y-4">
-        <Field label={tr("Document Type")}>
+        <Field
+          label={tr("Document Type")}
+          about={tr("How each document type is numbered: the company's Document Prefix, then the code, the year and the counter.")}
+        >
           <Select
             value={selected}
             onChange={(e) => setSelected(e.target.value)}
@@ -571,7 +599,9 @@ export function NumberingPage() {
           label={trc(DOC_MODULE_LABEL[selected] || selected, "numbering")}
           labelOf={(k) => trc(DOC_MODULE_LABEL[k] || k, "numbering")}
         />
+        <SeriesBoxes series={selected} boxes={boxes} />
       </div>
+      )}
     </section>
   );
 }

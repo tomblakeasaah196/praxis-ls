@@ -84,7 +84,7 @@ const DOMAIN_TO_CATEGORY = {
   // security & access
   auth: "security", permission: "security", role: "security", field_visibility: "security",
   capability: "security", app_user: "security", audit_ledger: "security", session: "security",
-  scope: "security", setting: "security", iam: "security", godmode: "security", numbering_setting: "security",
+  scope: "security", setting: "security", iam: "security", godmode: "security", numbering_setting: "security", signature_box: "security",
 
   // approvals: the chain itself, and salary advances
   approval: "approvals", workflow: "approvals", advance: "approvals",

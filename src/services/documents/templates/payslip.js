@@ -75,7 +75,8 @@ const HEIGHT_MM = {
 // `seal` and `stampedSeal` are both the measured seal (kit.SEAL_MM) since the
 // drawn signature got its fixed 14mm: the company seal beside it (27mm) is no
 // longer the taller of the two.
-const FIXED_MM = { seal: k.SEAL_MM, stampedSeal: k.SEAL_MM, stampRow: 21, rowRule: 0.15, blockRules: 0.5 };
+// `code` is the QR at the foot, for a slip whose company prints no box of its own.
+const FIXED_MM = { seal: k.SEAL_MM, stampedSeal: k.SEAL_MM, stampRow: 21, rowRule: 0.15, blockRules: 0.5, code: 27 };
 
 /* How many characters a line holds, for the wrap estimate (measured). */
 const PER_LINE = { facts4: 28, label: 44, why: 50, words: 34 };
@@ -368,7 +369,7 @@ const PAYSLIP = {
   HEIGHT_MM,
   FIXED_MM,
   payRows,
-  build: (d, given, entity, _verify) => {
+  build: (d, given, entity, verify) => {
     const lang = given.language === "fr" ? "fr" : "en";
     // Not validated: the figures can still change, and the page says so (PAY-42).
     const cfg = d.draft ? { ...given, watermark: given.watermark || (lang === "fr" ? "BROUILLON" : "DRAFT") } : given;
@@ -459,7 +460,11 @@ const PAYSLIP = {
       ? issued.reduce((mm, x) => mm + (x.companySealB64 || x.nameStampB64 ? F.stampedSeal : F.seal), 0)
       : F.seal;
     const receivedMm = received.reduce((mm, x) => mm + F.seal + (x.companySealB64 || x.nameStampB64 ? F.stampRow : 0), 0);
-    const signMm = Math.max(issuedMm, receivedMm);
+    // What the company chose to print (Settings, Numbering & Signatures).
+    const box = { ours: true, theirs: true, ...(cfg.boxes || {}) };
+    const signMm = Math.max(box.ours ? issuedMm : 0, box.theirs ? receivedMm : 0) || (box.theirs ? F.seal : 0);
+    // The page carries one QR: on the employer's seal, else at the foot.
+    const code = box.ours || !(verify && verify.code) ? null : verify;
 
     // ── The fit, solved from what is about to print ──────────────────────
     const shell = k.shellMm(entity, cfg);
@@ -480,7 +485,7 @@ const PAYSLIP = {
       + tableMm
       + H.summary + linesOf(words, PER_LINE.words) * H.wordsLine
       + (ytd || side ? H.lower : 0)
-      + H.signHead
+      + (box.ours || box.theirs ? H.signHead : 0)
       + H.foot + shell.foot;
     /*
      * Hairlines do not scale: a 0.15mm rule is 0.15mm at every k. Forty rows
@@ -488,7 +493,7 @@ const PAYSLIP = {
      * spilled the heaviest payslip by two millimetres onto a second sheet.
      */
     const ruled = 9; // period, employer, employee, table, summary, two lower blocks, signatures, foot
-    const fixedMm = shell.fixed + signMm
+    const fixedMm = shell.fixed + signMm + (code ? F.code : 0)
       + rows.length * FIXED_MM.rowRule + ruled * FIXED_MM.blockRules;
     const cfgFit = { ...cfg, fit: k.fitScale(scalingMm, k.fitBudgetMm(cfg), fixedMm) };
 
@@ -528,17 +533,18 @@ const PAYSLIP = {
       : "";
 
     const company = entity.legal_name || "";
-    const signatures = `<div class="ps-sign">` + k.signStrip([
-      {
+    const strip = k.signStrip([
+      box.ours && {
         title: { fr: `Pour ${k.esc(company)}`, en: `For ${k.esc(company)}` },
         html: k.sealsOrReserve(issued, cfgFit, { titled: true, reserveMm: F.seal }),
       },
-      {
+      box.theirs && {
         // Empty until the employee confirms receipt: no line, no placeholder.
         title: { fr: "Reçu par le salarié", en: "Received by the employee" },
         html: received.map((x) => k.sealBlock(x, cfgFit, { titled: true, narrow: true })).join(""),
       },
-    ], cfgFit) + `</div>`;
+    ], cfgFit);
+    const signatures = strip && `<div class="ps-sign">${strip}</div>`;
 
     const body = `<div class="sheet" style="${vars(cfg)}">${STYLE}`
       + k.standardHead(entity, cfgFit)
@@ -548,8 +554,7 @@ const PAYSLIP = {
       + summary
       + lower
       + signatures
-      // No QR in the foot: the employer's seal carries the page's one.
-      + k.standardFoot(entity, cfgFit, null, {
+      + k.standardFoot(entity, cfgFit, code, {
         pageLabel: `${t(L("Page", "Page"))} 1 / 1`,
         provenance: cfa
           ? t(L("Montants en francs CFA", "Amounts in CFA francs"))

@@ -217,7 +217,7 @@ function build(data, cfg, entity, verify) {
         { typed: data.remarks },
       ]),
       s.text(L("Modifié depuis l'approbation", "Changed Since Approval"), [{ text: amended(data.amendment, (v) => s.fig(figure(v)), lang) }]),
-      s.sign(boxes),
+      s.sign(boxes, { show: cfg.boxes }),
     ],
     // One QR a page: the approval's seal, else the sheet's own.
     foot: { verify, signed: boxes.some((b) => b.seals) },

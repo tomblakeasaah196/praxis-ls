@@ -3,6 +3,8 @@ const { rounding } = require("@praxis/shared");
 const { makeService } = require("../../../shared/crud/resource");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
+const { atomically } = require("../../../shared/db/tx");
+const recordNumber = require("../../../services/documents/record-number");
 const { decimalsOf } = require("../../../shared/finance/currency-decimals");
 const repo = require("./work_order.repo");
 const events = require("./work_order.events");
@@ -20,6 +22,13 @@ const base = makeService({ repo, moduleKey: events.MODULE, entity: "work_order",
 
 module.exports = {
   ...base,
+
+  /** With its number, taken for the company of its file or its vehicle (SIG-08). */
+  create: (client, { data, actor }) => atomically(client, async () => base.create(client, {
+    data: { ...data, doc_number: await recordNumber.take(client, { moduleKey: events.MODULE, dossierId: data.dossier_id, vehicleId: data.vehicle_id }) },
+    actor,
+  })),
+
   async setStatus(client, { id, status, actor }) {
     const before = await repo.findById(client, id);
     if (!before) return null;

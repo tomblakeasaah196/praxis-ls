@@ -200,7 +200,7 @@ const cashReceipt = p.paper(RECEIPT, (d, cfg) => {
     s.text(L("Objet", "Purpose"), [{ typed: d.memo }]),
     p.signers([
       [L("Décaissé par", "Disbursed By"), d.paid_by_name, d.paid_by_title, sealed("DISBURSED")],
-      [L("Reçu par", "Received By"), nameOf(d), null, sealed("CASH_RECEIVED")],
+      p.outside([L("Reçu par", "Received By"), nameOf(d), null, sealed("CASH_RECEIVED")]),
     ], cfg, { seals: d.seals, signable: true }),
   ];
 });
@@ -224,7 +224,7 @@ const cashAdvance = p.paper(ADVANCE, (d, cfg) => {
       [L("Rendu", "Handed Back"), k.figure(d.returned, ccy, cfg)],
     ], { label: inUnit(L("Reste à justifier", "Still to Account For")), value: k.figure(d.left, ccy, cfg) }) : null,
     s.text(L("Objet", "Purpose"), [{ typed: d.purpose }]),
-    p.signers([[L("Remise par", "Given By")], [L("Reçue par", "Received By"), nameOf(d)]], cfg, { seals: d.seals }),
+    p.signers([[L("Remise par", "Given By")], p.outside([L("Reçue par", "Received By"), nameOf(d)])], cfg, { seals: d.seals }),
   ];
 });
 

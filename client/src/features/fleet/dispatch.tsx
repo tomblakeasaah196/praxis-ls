@@ -236,6 +236,11 @@ export function DispatchPage() {
 
   const cols: Column<api.Dispatch>[] = [
     {
+      key: "doc_number",
+      label: tr("Number"),
+      render: (d) => <span className="num font-medium text-foreground">{d.doc_number || d.fleet_dispatch_id.slice(0, 8)}</span>,
+    },
+    {
       key: "veh",
       label: "Vehicle",
       render: (d) => (
@@ -303,7 +308,7 @@ export function DispatchPage() {
             <DocButton
               docType="TRIP_SHEET"
               id={d.fleet_dispatch_id}
-              title={`Trip sheet ${d.registration || d.fleet_dispatch_id.slice(0, 8)}`}
+              title={`Trip sheet ${d.doc_number || d.registration || d.fleet_dispatch_id.slice(0, 8)}`}
               label={tr("View")}
             />
             <TransitionButtons

@@ -1551,6 +1551,31 @@ export declare namespace depositAsked {
   function refusal(asked: DepositAsked): string | null;
 }
 
+/** What every paper prints to be signed, and the number it goes by (SIG-08). See rules/paper-boxes.js. */
+export declare namespace paperBoxes {
+  type Side = "ours" | "theirs";
+  type Paper = {
+    readonly type: string;
+    readonly group: string;
+    readonly boxes: readonly Side[];
+    /** Its boxes always print. */
+    readonly locked?: true;
+    /** The numbering series it takes its number from. */
+    readonly series?: string;
+    /** It prints another paper's number, or the number of the record it reports on. */
+    readonly follows?: string;
+    /** Their box is not on the paper until they sign it. */
+    readonly onceSigned?: true;
+  };
+  const GROUPS: readonly string[];
+  const PAPERS: readonly Paper[];
+  function paperOf(type: string): Paper | null;
+  /** Which boxes print: every one, unless the company took it off a paper that lets it. */
+  function shown(type: string, saved?: { ours?: boolean; theirs?: boolean } | null): Record<Side, boolean>;
+  const put: z.ZodType<{ ours?: boolean; theirs?: boolean }>;
+  const aiPut: z.ZodType<{ doc_type: string; ours?: boolean; theirs?: boolean }>;
+}
+
 /** Why a supplier's bill has no purchase order (BIL-06). See rules/bill-without-order.js. */
 export declare namespace billWithoutOrder {
   type Reason = { readonly code: string; readonly en: string; readonly fr: string };

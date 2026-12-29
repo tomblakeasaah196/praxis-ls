@@ -203,6 +203,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BONUS_OFF` | 409 | — |
 | `BONUS_PAID` | — | — |
 | `BONUS_RULE_INCOMPLETE` | 422 | — |
+| `BOXES_ALWAYS_PRINT` | — | — |
 | `BRANDING_READ_SLOW` | 500 | — |
 | `BREACHED_PASSWORD` | 422 | — |
 | `BUDGET_EXHAUSTED` | 422 | — |
@@ -745,6 +746,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_SLUG` | 422 | — |
 | `NO_STAGES` | 422 | — |
 | `NO_STANDING_OVERRIDE` | 409 | — |
+| `NO_SUCH_BOX` | 422 | — |
 | `NO_SUMMARY` | 404 | — |
 | `NO_TEMPLATE` | 422 | — |
 | `NO_TENANT` | 500 | — |
