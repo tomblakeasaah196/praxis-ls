@@ -435,7 +435,7 @@ delivery note in step 11.
 
 **Containers — their own section**
 
-This service type sets `captures_containers = true` (GROUPED), so the file has a
+This service type sets `captures_containers = true`, so the file has a
 container section. Do not type the box into *Detailed description*: that field
 is for cargo, and the section below is what the rest of the system reads.
 

@@ -405,7 +405,7 @@ export function DossierWizard({ onClose, onCreated }: { onClose: () => void; onC
           {step === 2 && draft && (
             <div className="space-y-5">
               {asked?.containers?.enabled ? (
-                <WizardEquipment dossierId={draft.id} mode={asked.containers.mode || "GROUPED"} onLines={setBoxes} />
+                <WizardEquipment dossierId={draft.id} onLines={setBoxes} />
               ) : (
                 <p className="text-sm text-muted-foreground">
                   {chosen ? tr("This service does not track containers.") : null}

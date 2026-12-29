@@ -54,7 +54,6 @@ function fakeClient({
     key: "SEA_FREIGHT_IMPORT",
     name_fr: "Fret Maritime Import",
     captures_containers: false,
-    container_detail_mode: "GROUPED",
   },
   columnTaken = null,
 } = {}) {
@@ -75,7 +74,6 @@ function fakeClient({
               service_type_id: ST,
               key: "SEA_FREIGHT_IMPORT",
               captures_containers: true,
-              container_detail_mode: "PER_BOX",
             },
           ],
         };
@@ -392,34 +390,18 @@ describe("a set belongs to exactly one service type", () => {
 });
 
 describe("equipment capture is configured on the service type", () => {
-  it("sets both switches and leaves the other alone when only one is sent", async () => {
+  it("says whether files of the service carry containers, and nothing else", async () => {
     const c = fakeClient();
-    const out = await service.configureContainers(c, {
-      serviceTypeId: ST,
-      capturesContainers: true,
-      detailMode: "PER_BOX",
-    });
-    expect(out).toEqual(
-      expect.objectContaining({
-        captures_containers: true,
-        container_detail_mode: "PER_BOX",
-      }),
-    );
-    const [sql, params] = c.queries.find(([s]) =>
-      /UPDATE service_type/.test(s),
-    );
-    // COALESCE, so an absent switch keeps its stored value rather than nulling it.
-    expect(sql).toMatch(/COALESCE\(\$2, captures_containers\)/);
-    expect(params).toEqual([ST, true, "PER_BOX"]);
+    const out = await service.configureContainers(c, { serviceTypeId: ST, capturesContainers: true });
+    expect(out).toEqual(expect.objectContaining({ captures_containers: true }));
+    const [sql, params] = c.queries.find(([s]) => /UPDATE service_type/.test(s));
+    expect(sql).not.toMatch(/container_detail_mode/);
+    expect(params).toEqual([ST, true]);
   });
 
-  it("passes null for a switch the caller did not send", async () => {
-    const c = fakeClient();
-    await service.configureContainers(c, {
-      serviceTypeId: ST,
-      capturesContainers: false,
-    });
-    const [, params] = c.queries.find(([s]) => /UPDATE service_type/.test(s));
-    expect(params).toEqual([ST, false, null]);
+  it("no longer takes a level of detail that could hide the container numbers", () => {
+    const { schemas } = require("../../src/modules/operations/service_type_field/service_type_field.validator");
+    expect(schemas.containers.safeParse({ container_detail_mode: "GROUPED" }).success).toBe(false);
+    expect(schemas.containers.parse({ captures_containers: true, container_detail_mode: "GROUPED" })).toEqual({ captures_containers: true });
   });
 });

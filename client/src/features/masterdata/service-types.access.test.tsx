@@ -146,7 +146,6 @@ const DOSSIER_360 = {
   money: { planned: [], billed: [], actual_total: 0, masked: true },
   containers: {
     captures_containers: true,
-    container_detail_mode: "GROUPED" as const,
   },
 };
 

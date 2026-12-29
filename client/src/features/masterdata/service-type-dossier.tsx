@@ -1530,12 +1530,7 @@ export function ServiceTypeDossier({
       {tab === "Details" && (
         <ServiceTypeFieldsTab
           serviceTypeId={serviceTypeId}
-          containers={
-            d.containers || {
-              captures_containers: false,
-              container_detail_mode: "GROUPED",
-            }
-          }
+          captures={d.containers?.captures_containers === true}
           onChanged={reload}
         />
       )}

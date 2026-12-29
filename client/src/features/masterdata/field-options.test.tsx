@@ -150,10 +150,7 @@ function renderTab(routes: Record<string, unknown>) {
   return renderScreen(
     <ServiceTypeFieldsTab
       serviceTypeId="st1"
-      containers={{
-        captures_containers: false,
-        container_detail_mode: "GROUPED",
-      }}
+      captures={false}
     />,
     { routes },
   );

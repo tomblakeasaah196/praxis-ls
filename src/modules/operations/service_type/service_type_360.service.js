@@ -149,10 +149,7 @@ async function dossier(c, serviceTypeId, { canSeeFinancials: canSee = false } = 
     field_set: activeFieldSet ? { ...activeFieldSet, fields } : null,
     // The equipment toggle lives on the service type row itself; lifted out so
     // the Fields tab can render it without digging into `service_type`.
-    containers: {
-      captures_containers: row.captures_containers === true,
-      container_detail_mode: row.container_detail_mode || "GROUPED",
-    },
+    containers: { captures_containers: row.captures_containers === true },
     dictionary_items: dictionary.scoped,
     dictionary_items_generic: dictionary.generic,
     dossiers,

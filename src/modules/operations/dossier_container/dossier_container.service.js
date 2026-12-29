@@ -39,7 +39,7 @@ const REPLACED = "dossier.containers_replaced";
  *  mandate and the panel would have nowhere to show them. */
 async function assertCaptures(client, dossierId) {
   const { rows } = await client.query(
-    `SELECT d.dossier_id, d.ref, st.captures_containers, st.container_detail_mode, st.key AS service_key
+    `SELECT d.dossier_id, d.ref, st.captures_containers, st.key AS service_key
        FROM dossier d LEFT JOIN service_type st ON st.service_type_id = d.service_type_id
       WHERE d.dossier_id = $1`,
     [dossierId],
@@ -58,7 +58,7 @@ async function assertCaptures(client, dossierId) {
 
 async function list(client, dossierId) {
   const { rows } = await client.query(
-    "SELECT captures_containers, container_detail_mode FROM service_type st JOIN dossier d ON d.service_type_id = st.service_type_id WHERE d.dossier_id = $1",
+    "SELECT captures_containers FROM service_type st JOIN dossier d ON d.service_type_id = st.service_type_id WHERE d.dossier_id = $1",
     [dossierId],
   );
   const cfg = rows[0] || {};
@@ -66,7 +66,6 @@ async function list(client, dossierId) {
   const lines = held.length ? rules.withNotes(held, await repo.onLiveNotes(client, dossierId)) : held;
   return {
     enabled: cfg.captures_containers === true,
-    mode: cfg.container_detail_mode || "GROUPED",
     lines,
   };
 }

@@ -757,7 +757,6 @@ async function forDossier(client, dossierId, { lang = "en", clientVisibleOnly = 
     groups,
     containers: {
       enabled: dossier.captures_containers === true,
-      mode: dossier.container_detail_mode || "GROUPED",
       lines: containers,
       summary: summariseContainers(containers),
     },
@@ -838,7 +837,7 @@ async function formFor(client, serviceTypeId, { lang = "en", dossierId = null } 
 
   const fields = await repo.fieldsOf(client, fieldSet.service_type_field_set_id, { activeOnly: true });
   const { rows } = await client.query(
-    "SELECT captures_containers, container_detail_mode, carrier_required_at_create FROM service_type WHERE service_type_id = $1",
+    "SELECT captures_containers, carrier_required_at_create FROM service_type WHERE service_type_id = $1",
     [serviceTypeId],
   );
   const st = rows[0] || {};
@@ -873,7 +872,6 @@ async function formFor(client, serviceTypeId, { lang = "en", dossierId = null } 
     })),
     containers: {
       enabled: st.captures_containers === true,
-      mode: st.container_detail_mode || "GROUPED",
     },
     // Whether the wizard demands the carrier before a file can open (15060).
     // Only false turns it off: a row from before the column reads as required.

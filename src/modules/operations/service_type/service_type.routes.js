@@ -254,8 +254,8 @@ router.delete(
     res.json({ data });
   }),
 );
-/** Equipment capture: whether files of this type carry containers at all, and
- *  whether they are counted by type or identified box by box. */
+/** Equipment capture: whether files of this type carry containers at all. One
+ *  that does always has a place for each container's number. */
 router.put(
   "/:id/containers",
   requirePermission(MODULE, "edit"),
@@ -264,7 +264,6 @@ router.put(
     const data = await req.tenantDb((c) => fieldService.configureContainers(c, {
       serviceTypeId: req.params.id,
       capturesContainers: req.body.captures_containers,
-      detailMode: req.body.container_detail_mode,
       actor: req.user || {},
     }));
     res.json({ data });

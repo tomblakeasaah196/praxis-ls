@@ -34,10 +34,9 @@ vi.mock("./container-editor", () => ({
 import { WizardEquipment } from "./wizard-equipment";
 import { containerHeadline } from "./container-headline";
 
-const EMPTY = { enabled: true, mode: "PER_BOX", lines: [] };
+const EMPTY = { enabled: true, lines: [] };
 const SAVED = {
   enabled: true,
-  mode: "PER_BOX",
   lines: [
     {
       container_type_ref_id: "t-40hc",
@@ -63,7 +62,7 @@ const renderIt = () =>
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <WizardEquipment dossierId="d-1" mode="PER_BOX" />
+      <WizardEquipment dossierId="d-1" />
     </QueryClientProvider>,
   );
 
@@ -79,7 +78,6 @@ describe("containerHeadline", () => {
     expect(
       containerHeadline({
         enabled: true,
-        mode: "GROUPED",
         lines: [{ container_type_ref_id: "a", container_type_en: "20' Dry", qty: 1 }],
       } as never),
     ).toBe("1 container: 1 × 20' Dry");

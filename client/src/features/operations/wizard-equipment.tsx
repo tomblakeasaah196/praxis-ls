@@ -24,11 +24,9 @@ import { useCan } from "@/lib/route-access";
 
 export function WizardEquipment({
   dossierId,
-  mode,
   onLines,
 }: {
   dossierId: string;
-  mode: "GROUPED" | "PER_BOX";
   /** The containers now on the draft, for the marks shown on the step before. */
   onLines?: (lines: api.ContainerLine[]) => void;
 }) {
@@ -86,7 +84,6 @@ export function WizardEquipment({
       {open && (
         <ContainerEditor
           dossierId={dossierId}
-          mode={mode}
           onClose={() => setOpen(false)}
           onSaved={() => saved.reload()}
         />

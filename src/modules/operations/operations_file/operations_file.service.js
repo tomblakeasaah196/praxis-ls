@@ -773,7 +773,6 @@ async function overview(client, id) {
       // tab without a second fetch: the tab exists only for service types that
       // carry boxes, and the box count feeds its badge.
       captures_containers: head.captures_containers === true,
-      container_detail_mode: head.container_detail_mode || null,
       container_boxes: head.container_boxes || 0,
       // Demurrage, storage and detention are counted for this file (15871).
       extra_charges: hasExtraCharges(head),

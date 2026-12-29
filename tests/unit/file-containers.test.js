@@ -121,7 +121,7 @@ function fakeClient({ status = "OPEN", notes = [], held = FILE, retired = [] } =
       if (/FROM delivery_note_container c\s+JOIN delivery_note n/.test(sql)) return { rows: notes };
       if (/SELECT status FROM dossier/.test(sql)) return { rows: [{ status }] };
       if (/FROM dictionary_ref/.test(sql)) return { rows: params[1].filter((id) => !retired.includes(id)).map((ref_id) => ({ ref_id })) };
-      if (/captures_containers/.test(sql)) return { rows: [{ dossier_id: "d1", ref: "F-1", captures_containers: true, container_detail_mode: "PER_BOX" }] };
+      if (/captures_containers/.test(sql)) return { rows: [{ dossier_id: "d1", ref: "F-1", captures_containers: true }] };
       return { rows: [] };
     },
   };

@@ -9,15 +9,16 @@
  *
  * TWO LEVELS OF DETAIL, and the file never waits for the second.
  *
- *   GROUPED  how many of each type. This is what is known at booking, and it is
- *            enough for anything charged per type or per TEU.
- *   PER_BOX  additionally the container numbers, seals and dates, which are what
- *            make anything charged per container per day exact rather than
- *            estimated. They arrive with the Bill of Lading, days later, so they
- *            are never required to save.
+ *   the counts   how many of each type. This is what is known at booking, and it
+ *                is enough for anything charged per type or per TEU.
+ *   the numbers  each container's number, seal and dates: what a delivery note
+ *                picks from, and what makes a charge per container per day exact.
+ *                They arrive with the Bill of Lading, days later, so they are
+ *                never required to save.
  *
- * Which one a file offers is a per-service-type setting (Service Types, Details
- * tab), not a choice made here.
+ * Both are ALWAYS offered (owner, 29/12/2026). A setting on the service type used
+ * to be able to hide the numbers, and a file of seventeen boxes then had nowhere
+ * to write them.
  *
  * WHOLE-LIST SAVE. The window PUTs every line at once, each line and box with the
  * id it came with, so a box stays the same box and keeps the delivery notes that
@@ -52,7 +53,6 @@ import {
 
 type Props = {
   dossierId: string;
-  mode: "GROUPED" | "PER_BOX";
   onClose: () => void;
   onSaved?: () => void;
 };
@@ -90,7 +90,6 @@ export function ContainerEditor(props: Props) {
 
 function EditorWindow({
   dossierId,
-  mode,
   lines,
   types,
   modes,
@@ -246,50 +245,48 @@ function EditorWindow({
                   </Field>
                 </div>
 
-                {mode === "PER_BOX" ? (
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                        <span>
-                          {tv("Container numbers: {{n}} of {{total}}", {
-                            n: r.units.filter((u) => u.container_no.trim()).length,
-                            total: Number(r.qty) || 0,
-                          })}
-                        </span>
-                        <InfoHint label={tr("About container numbers")}>
-                          {tr("Add them when you have them: the file does not wait for them. Paste a list of numbers into one box to fill several at once.")}
-                        </InfoHint>
-                      </div>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        data-box={`${r.key}.add`}
-                        onClick={() => {
-                          const box = blankBox();
-                          next.current = box.key;
-                          setLine(r.key, (l) => withRoom({ ...l, units: [...l.units, box] }));
-                        }}
-                      >
-                        {tr("Add Container Number")}
-                      </Button>
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                      <span>
+                        {tv("Container numbers: {{n}} of {{total}}", {
+                          n: r.units.filter((u) => u.container_no.trim()).length,
+                          total: Number(r.qty) || 0,
+                        })}
+                      </span>
+                      <InfoHint label={tr("About container numbers")}>
+                        {tr("Add them when you have them: the file does not wait for them. Paste a list of numbers into one box to fill several at once.")}
+                      </InfoHint>
                     </div>
-                    {r.units.map((u, ux) => (
-                      <ContainerBox
-                        key={u.key}
-                        box={u}
-                        n={ux + 1}
-                        errors={errors}
-                        onChange={(patch) => setBox(r.key, u.key, patch)}
-                        onPasteNumbers={(numbers) => setLine(r.key, (l) => pasteInto(l, u.key, numbers))}
-                        onRemove={() => {
-                          next.current = `${r.key}.add`;
-                          setLine(r.key, (l) => ({ ...l, units: l.units.filter((x) => x.key !== u.key) }));
-                        }}
-                      />
-                    ))}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      data-box={`${r.key}.add`}
+                      onClick={() => {
+                        const box = blankBox();
+                        next.current = box.key;
+                        setLine(r.key, (l) => withRoom({ ...l, units: [...l.units, box] }));
+                      }}
+                    >
+                      {tr("Add Container Number")}
+                    </Button>
                   </div>
-                ) : null}
+                  {r.units.map((u, ux) => (
+                    <ContainerBox
+                      key={u.key}
+                      box={u}
+                      n={ux + 1}
+                      errors={errors}
+                      onChange={(patch) => setBox(r.key, u.key, patch)}
+                      onPasteNumbers={(numbers) => setLine(r.key, (l) => pasteInto(l, u.key, numbers))}
+                      onRemove={() => {
+                        next.current = `${r.key}.add`;
+                        setLine(r.key, (l) => ({ ...l, units: l.units.filter((x) => x.key !== u.key) }));
+                      }}
+                    />
+                  ))}
+                </div>
 
                 {locked ? (
                   <p className="micro text-muted-foreground">

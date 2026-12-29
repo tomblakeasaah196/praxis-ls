@@ -244,7 +244,7 @@ describe("the costing worksheet", () => {
           },
           route_label: "Marseille, France → Douala, Cameroun",
           groups: [],
-          containers: { enabled: false, mode: "GROUPED", lines: [], summary: { total: 0, teu: 0, by_type: [] } },
+          containers: { enabled: false, lines: [], summary: { total: 0, teu: 0, by_type: [] } },
           completeness: { total: 3, filled: 3, percent: 100, required_total: 0, required_filled: 0, missing_required: [], is_complete: true },
         },
       };

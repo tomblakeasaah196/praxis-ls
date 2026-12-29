@@ -42,94 +42,21 @@ import { useLiveOnly } from "./service-types-live";
 /* ── The equipment toggle ──────────────────────────────────────────────────── */
 
 /**
- * One radio, with its consequence spelled out beside it.
+ * Does a file of this service carry containers? Explained in full, because getting
+ * it wrong is invisible until somebody opens a file and finds either a container
+ * table on a warehousing job or no way to record the boxes on a sea one.
  *
- * The label carries the SHORT name as its accessible text and the explanation
- * rides on `aria-describedby`, so a screen reader announces "Counts by type"
- * and then the trade-off — rather than one run-on string, or (worse) a control
- * whose only text is nested too deep for anything to associate with it.
- */
-/**
- * One of the two container-detail choices.
- *
- * `body` is the CONSEQUENCE in one line, because that is the whole decision:
- * estimated charges or exact ones. `about` is the paragraph that used to be
- * printed under the title, which ran to forty words of small uppercase and was
- * read by nobody choosing between two radio buttons.
- *
- * Both stay on `aria-describedby`: a screen-reader user hears the trade-off in
- * full without having to find an icon they cannot see.
- */
-function ModeChoice({
-  id,
-  checked,
-  disabled,
-  onSelect,
-  title,
-  body,
-  about,
-  aboutLabel,
-}: {
-  id: string;
-  checked: boolean;
-  disabled?: boolean;
-  onSelect: () => void;
-  title: string;
-  body: string;
-  about: string;
-  aboutLabel: string;
-}) {
-  return (
-    <div className="flex items-start gap-3 rounded-md border border-border p-3">
-      <input
-        type="radio"
-        id={id}
-        name="container-mode"
-        className="mt-1"
-        checked={checked}
-        disabled={disabled}
-        aria-describedby={`${id}-body ${id}-about`}
-        onChange={onSelect}
-      />
-      <div className="min-w-0">
-        <span className="flex items-center gap-1.5">
-          <label
-            htmlFor={id}
-            className="block cursor-pointer text-sm font-medium text-foreground"
-          >
-            {title}
-          </label>
-          <span id={`${id}-about`} className="sr-only">
-            {about}
-          </span>
-          <InfoHint label={aboutLabel} textId={`${id}-about`}>
-            {about}
-          </InfoHint>
-        </span>
-        <p id={`${id}-body`} className="hint">
-          {body}
-        </p>
-      </div>
-    </div>
-  );
-}
-
-/**
- * Both switches are explained in full, because neither is guessable from its
- * name and getting one wrong is invisible until somebody opens a file and finds
- * either a container table on a warehousing job or no way to record the boxes
- * on a sea one.
+ * One switch and no level of detail under it (owner, 29/12/2026): "Counts by type"
+ * hid the container numbers, so a service that moves containers always has them.
  */
 function ContainerCapture({
   serviceTypeId,
   captures,
-  mode,
   onSaved,
   canEdit,
 }: {
   serviceTypeId: string;
   captures: boolean;
-  mode: "GROUPED" | "PER_BOX";
   onSaved: () => void;
   /** PUT /service-types/:id/containers is MOD-79 edit. Without it the card shows the setting and cannot change it. */
   canEdit: boolean;
@@ -137,14 +64,11 @@ function ContainerCapture({
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
-  async function set(body: {
-    captures_containers?: boolean;
-    container_detail_mode?: "GROUPED" | "PER_BOX";
-  }) {
+  async function set(captures_containers: boolean) {
     setBusy(true);
     setError(null);
     try {
-      await api.configureServiceTypeContainers(serviceTypeId, body);
+      await api.configureServiceTypeContainers(serviceTypeId, { captures_containers });
       onSaved();
     } catch (e) {
       setError(errMsg(e));
@@ -177,48 +101,13 @@ function ContainerCapture({
         <Checkbox
           checked={captures}
           disabled={busy || !canEdit}
-          onCheckedChange={(c: boolean) =>
-            set({ captures_containers: c === true })
-          }
+          onCheckedChange={(c: boolean) => set(c === true)}
           label={tr("This service moves containers")}
         />
         <InfoHint label={tr("About moving containers")}>
-          {tr("On: the file carries its boxes, and every costing, quotation and document can read them. Off: no container table appears at all, which is right for air freight, representation mandates and most storage jobs.")}
+          {tr("On: the file carries its boxes, with a place for each container number, and every costing, quotation and document can read them. Off: no container table appears at all, which is right for air freight, representation mandates and most storage jobs.")}
         </InfoHint>
       </span>
-
-      {captures && (
-        <div className="space-y-2 border-t border-border pt-3">
-          <p className="text-sm font-medium text-foreground">
-            {tr("How much detail per container?")}
-          </p>
-          {/* Spelled out rather than labelled "Grouped / Per box", because the
-              consequence (whether per-container charges are exact or estimated)
-              is the actual decision being made, and the label alone does not
-              convey it. The one line under each title IS that consequence; the
-              worked example and the reasoning sit behind the ⓘ. */}
-          <ModeChoice
-            id="container-mode-grouped"
-            checked={mode === "GROUPED"}
-            disabled={busy || !canEdit}
-            onSelect={() => set({ container_detail_mode: "GROUPED" })}
-            title={tr("Counts by type")}
-            body={tr("Fastest to enter. Per-box charges are estimated.")}
-            about={tr("Record “3 × 40' HC, 2 × 20' Flat Rack”. Enough for anything charged per container type or per TEU. Charges that depend on each box's own dates, like demurrage and detention, can only be estimated across the group.")}
-            aboutLabel={tr("About counts by type")}
-          />
-          <ModeChoice
-            id="container-mode-per-box"
-            checked={mode === "PER_BOX"}
-            disabled={busy || !canEdit}
-            onSelect={() => set({ container_detail_mode: "PER_BOX" })}
-            title={tr("Counts by type, plus each container individually")}
-            body={tr("More to type. Per-box charges are exact.")}
-            about={tr("The same counts, and additionally each box's number, seal and dates. Never required to open a file: the numbers are filled in when the Bill of Lading arrives.")}
-            aboutLabel={tr("About per-container detail")}
-          />
-        </div>
-      )}
 
       {error && <ErrorState message={error} />}
     </div>
@@ -511,14 +400,12 @@ function FieldCard(props: FieldRowProps) {
 
 export function ServiceTypeFieldsTab({
   serviceTypeId,
-  containers,
+  captures,
   onChanged,
 }: {
   serviceTypeId: string;
-  containers: {
-    captures_containers: boolean;
-    container_detail_mode: "GROUPED" | "PER_BOX";
-  };
+  /** Does this service move containers? */
+  captures: boolean;
   onChanged?: () => void;
 }) {
   const sets = useResource<api.ServiceTypeFieldSet[]>(
@@ -629,8 +516,7 @@ export function ServiceTypeFieldsTab({
     <div className="space-y-5">
       <ContainerCapture
         serviceTypeId={serviceTypeId}
-        captures={containers.captures_containers}
-        mode={containers.container_detail_mode}
+        captures={captures}
         onSaved={() => onChanged?.()}
         canEdit={mayEdit}
       />
