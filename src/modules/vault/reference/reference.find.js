@@ -45,6 +45,16 @@ const SAID = 0.34;
 
 const query = (forms) => forms.map((f) => `(${f.split("&").map((t) => `'${t}'`).join(" & ")})`).join(" | ");
 
+/** The chapters a place on a page is in, the widest first. A heading printed further down the page (`at`) is not one yet. */
+function chaptersAt(chapters, page, at) {
+  const open = [];
+  for (const c of chapters) {
+    if (c.page > page || (c.page === page && (c.at ?? 0) > at)) break;
+    open.splice(c.depth || 0, open.length, c.title);
+  }
+  return open.filter(Boolean);
+}
+
 /** The best passages of one shelf. */
 async function onShelf(engine, db, scope, { asked, vector, model, within }) {
   const queries = asked.words.map(query);
@@ -56,8 +66,10 @@ async function onShelf(engine, db, scope, { asked, vector, model, within }) {
     queries, weights: weights.map((w) => w / sum), articles: asked.articles.length ? query(asked.articles) : null,
     vector: vector ? `[${vector.join(",")}]` : null, model: vector ? model : null, within, limit: LOOKED_AT,
   });
+  const chapters = new Map();
+  for (const { file_id: id } of rows) if (!chapters.has(id)) chapters.set(id, await engine.repo.chapters(db, id));
   const list = rows.map((r) => ({
-    ...r, scope, text: r.words.slice(r.start_at, r.end_at), terms: new Set(r.terms), title: termsOf(`${r.title_en || ""} ${r.title_fr || ""}`, null),
+    ...r, scope, chapters: chapters.get(r.file_id), under: termsOf(chaptersAt(chapters.get(r.file_id), r.page, r.start_at).join(" "), null), text: r.words.slice(r.start_at, r.end_at), terms: new Set(r.terms), title: termsOf(`${r.title_en || ""} ${r.title_fr || ""}`, null),
   }));
   return rank(list, asked, weights);
 }
@@ -152,9 +164,6 @@ function quoted(p) {
   return words.length <= LONGEST ? words : `${words.slice(0, LONGEST).replace(/\s+\S*$/, "")}…`;
 }
 
-/** The chapter a place on a page is in. A heading printed further down the page (`at`) is not it yet. */
-const chapterAt = (chapters, page, at) => (chapters || []).filter((c) => c.page < page || (c.page === page && (c.at ?? 0) <= at)).pop()?.title || null;
-
 /** The question's meaning, or null: the words then answer alone. */
 async function meaningOf(question) {
   const model = await embeddings.currentModel(null);
@@ -193,15 +202,12 @@ async function findPages(withDb, { question, lang = "en", within = null }) {
 
   const byMeaning = found.filter((p) => p.said < SAID && !p.head && !p.unsure);
   if (vector && byMeaning.length) await sentencesByMeaning(byMeaning, vector);
-  // Of the pages offered alone: the list of a tax code is long, and a question looks at many pages.
-  const chaptersOf = (p) => (p.scope === "own" ? withDb((c) => own.repo.chapters(c, p.file_id)) : included.repo.chapters(platformDb, p.file_id));
-  const chapters = new Map(await Promise.all(found.map(async (p) => [p, await chaptersOf(p)])));
   return found.map((p) => {
     const sentence = quoted(p);
     const at = { document_id: p.document_id, file_id: p.file_id, page: p.page };
     return {
       ...at, scope: p.scope, title_en: p.title_en, title_fr: p.title_fr, edition: p.label, language: p.language,
-      chapter: chapterAt(chapters.get(p), p.page, p.start_at + (p.sentence ? p.sentence.start : 0)), sentence, check_figures: unquoted(p) === "figures", link: shared.pageLink(at), shown: shared.pageLink({ ...at, words: sentence }),
+      chapter: chaptersAt(p.chapters, p.page, p.start_at + (p.sentence ? p.sentence.start : 0)).pop() || null, sentence, check_figures: unquoted(p) === "figures", link: shared.pageLink(at), shown: shared.pageLink({ ...at, words: sentence }),
     };
   });
 }

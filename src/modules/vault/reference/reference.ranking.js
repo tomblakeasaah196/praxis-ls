@@ -10,6 +10,8 @@
  *             answer, words spread over a page are chance
  *   meaning   how near the passage is to the question, across languages
  *   article   the passage where the article the question names begins
+ *   chapter   what its chapter is called says what it is about: under "Société à
+ *             responsabilité limitée" an article says "la société" alone
  *   figure    asked how long or how much, a sentence with a figure: "forty hours"
  *             says a duration without the word
  *
@@ -27,8 +29,10 @@ const ENOUGH_MEANING = Number(process.env.LEARNING_MEANING_MIN_SIMILARITY || 0.3
 const FAR = 0.2;
 const NEAR = 0.65;
 const NUMBER_WORDS = "une?|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|douze|quinze|vingt|trente|quarante|soixante|cent|one|two|three|four|five|seven|eight|nine|ten|twelve|fifteen|twenty|thirty|forty|sixty|hundred";
-const UNITS = "%|p\\.\\s?100|jours?|mois|ans?\\b|ann[ée]es?|heures?|semaines?|francs?|f\\s?cfa|days?|months?|years?|hours?|weeks?|per\\s?cent|pour\\s?cent|kg|kilo";
-const FIGURE = new RegExp(`(?:\\d|\\b(?:${NUMBER_WORDS}))\\s*\\)?\\s*(?:clear\\s+|working\\s+)?(?:${UNITS})`, "i");
+const UNITS = "%|millions?|milliards?|p\\.\\s?100|jours?|mois|ans?\\b|ann[ée]es?|heures?|semaines?|francs?|f\\s?cfa|days?|months?|years?|hours?|weeks?|per\\s?cent|pour\\s?cent|kg|kilo";
+const FIGURE = new RegExp(`(?:\\d|\\b(?:${NUMBER_WORDS}))\\s*\\)?\\s*(?:clear\\s+|working\\s+|de\\s+)?(?:${UNITS})`, "i");
+/** "The rates are fixed as follows:": the figure is in the lines after it, this near. */
+const FOLLOWS = 250;
 
 /** What a word of the question is still worth in a document whose name says it. */
 const NAMED = 0.2;
@@ -50,7 +54,7 @@ function bestSentence(p, asked, weights, more) {
   for (const s of p.head && !more ? all.slice(from, from + 1) : all.slice(from)) {
     const words = p.text.slice(s.start, s.end);
     const terms = termsOf(words, p.language);
-    const figure = asked.amount && FIGURE.test(words);
+    const figure = asked.amount && FIGURE.test(/:$/.test(words) ? words + p.text.slice(s.end, s.end + FOLLOWS) : words);
     const of = share(asked, weights, (t) => terms.has(t), figure);
     const value = of + (figure ? 0.15 : 0);
     if (!best || value > best.value + 0.001) best = { start: s.start + articleAt(words), end: s.end, share: of, value, figure };
@@ -62,13 +66,13 @@ function bestSentence(p, asked, weights, more) {
  * The passages that answer, best first, each with `score`, `sentence` and how
  * sure the sentence is (`said`: the share of the question it holds).
  *
- * @param {{ text, language, terms: Set, title: Set, head: boolean, similarity: number|null }[]} list
+ * @param {{ text, language, terms: Set, title: Set, under?: Set, head: boolean, similarity: number|null }[]} list
  */
 function rank(list, asked, weights) {
   return list
     .map((p) => {
       const worth = weights.map((w, i) => (says(asked.words[i], (t) => p.title.has(t)) ? w * NAMED : w));
-      const words = share(asked, worth, (t) => p.terms.has(t) || p.title.has(t), asked.amount && FIGURE.test(p.text));
+      const words = share(asked, worth, (t) => p.terms.has(t) || p.title.has(t) || Boolean(p.under?.has(t)), asked.amount && FIGURE.test(p.text));
       const more = asked.words.some((forms, i) => worth[i] === weights[i]);
       const s = bestSentence(p, asked, worth, more);
       const said = 0.65 * words + 0.35 * (s ? s.share : 0);

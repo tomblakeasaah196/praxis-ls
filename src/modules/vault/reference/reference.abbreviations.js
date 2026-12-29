@@ -27,8 +27,8 @@ const KNOWN = [
 ];
 
 const said = (text) => words(text).filter((w) => !LITTLE.has(w) && w.length > 1);
-const all = (text, cut) => [...new Set(said(text).map(cut))].join("&");
-const alone = (words, flags) => new RegExp(`(?<![\\p{L}\\p{N}])(?:${words})(?![\\p{L}\\p{N}])`, flags);
+const all = (name, cut) => [...new Set(said(name).map(cut))].join("&");
+const alone = (what, flags) => new RegExp(`(?<![\\p{L}\\p{N}])(?:${what})(?![\\p{L}\\p{N}])`, flags);
 /** A name as people type it: with its accents or without, one or several, "value-added tax". */
 const typed = (name) => alone(name.split(/[\s'-]+/).map((w) => `${w.replace(/[aàâ]/g, "[aàâ]").replace(/[eéè]/g, "[eéè]").replace(/[oô]/g, "[oô]")}s?`).join("[\\s'’-]+"), "giu");
 
