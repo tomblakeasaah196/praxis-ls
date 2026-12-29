@@ -29,27 +29,35 @@ async function countsDepositVat(client, entityId) {
   return rows.length > 0 && rows[0].deposit_vat === true;
 }
 
-const holdQuotation = (client, quotationId) => client.query("SELECT 1 FROM quotation WHERE quotation_id = $1 FOR UPDATE", [quotationId]);
-
-/** What the file's posted invoices charge, less what was credited since: its disbursements, and its services with their VAT. */
+/**
+ * What the file's posted invoices charge, less what was credited since: its
+ * disbursements, and its services with their VAT. One row for each invoice, with
+ * the quotation it was made from and when it was written.
+ */
 async function billedOn(client, { dossierId, entityId }) {
   const { rows } = await client.query(
-    `SELECT ${netBilledSql("i", "disbursement_total")} AS disbursement, ${netBilledSql("i", "service_ht")} + ${netBilledSql("i", "vat_total")} AS service
-       FROM invoice i WHERE i.dossier_id = $1 AND i.entity_id = $2`,
+    `SELECT b.quotation_id, b.created_at AS at, ${netBilledSql("i", "disbursement_total")}::float AS disbursement,
+            (${netBilledSql("i", "service_ht")} + ${netBilledSql("i", "vat_total")})::float AS service
+       FROM invoice i JOIN invoice b ON b.invoice_id = COALESCE(i.reverses_invoice_id, i.invoice_id)
+      WHERE i.dossier_id = $1 AND i.entity_id = $2 GROUP BY b.invoice_id`,
     [dossierId, entityId],
   );
-  return { disbursement: Math.max(Number(rows[0].disbursement), 0), service: Math.max(Number(rows[0].service), 0) };
+  return rows;
 }
 
-/** What is still held of the file's deposits (deposits.sql): the part that pays for services, and the rest. */
+/**
+ * What is still held of each of the file's deposits (deposits.sql): the part that
+ * pays for services, and the rest, with the quotation it was asked on.
+ */
 async function heldOn(client, { clientId, dossierId, entityId }) {
   const { rows } = await client.query(
-    `SELECT COALESCE(SUM(${serviceLeftSql("a")}), 0) AS service, COALESCE(SUM(${leftSql("a")} - ${serviceLeftSql("a")}), 0) AS rest
+    `SELECT di.quotation_id, a.created_at AS at, ${serviceLeftSql("a")}::float AS service, (${leftSql("a")} - ${serviceLeftSql("a")})::float AS rest
        FROM advance a LEFT JOIN journal_entry je ON je.entry_id = a.entry_id
+       LEFT JOIN deposit_invoice di ON di.deposit_invoice_id = a.deposit_invoice_id
       WHERE a.client_id = $1 AND a.dossier_id = $2 AND COALESCE(je.entity_id, $3) = $3`,
     [clientId, dossierId, entityId],
   );
-  return { service: Number(rows[0].service), rest: Number(rows[0].rest) };
+  return rows;
 }
 
 /** The VAT a deposit's own entry declared, by account and code. */
@@ -184,7 +192,7 @@ async function listProformas(client, q = {}) {
 }
 
 module.exports = {
-  insertAdvance, getAdvance, fileFor, holdFile, countsDepositVat, holdQuotation, billedOn, heldOn, vatOnEntry,
+  insertAdvance, getAdvance, fileFor, holdFile, countsDepositVat, billedOn, heldOn, vatOnEntry,
   advanceOfEntry, depositInFull, invoicesOwing, takenOn, settledBeyond, advancesOf, insertMove, refundServices,
   listAdvances, listProformas,
 };

@@ -89,6 +89,8 @@ export type PayAdvanceInput = {
   treasury_coa?: string;
   entry_date: string;
   source_doc_ref: string;
+  /** How much of it pays disbursements, on a file with no accepted quotation. In francs. */
+  disbursement_part?: number;
   /** Somebody checked that more came than the deposit invoice still asks for. */
   accept_over?: boolean;
 };

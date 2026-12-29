@@ -195,6 +195,17 @@ async function acceptedQuotationFor(client, { dossierId = null, quotationId = nu
   return rows[0] || null;
 }
 
+/** Every quotation the client accepted on a file, the last one first, as the reading above orders them. */
+async function acceptedQuotations(client, dossierId) {
+  const { rows } = await client.query(
+    `SELECT quotation_id, doc_number, currency, fx_rate, answered_at FROM quotation
+      WHERE dossier_id = $1 AND status IN ('ACCEPTED','CONVERTED')
+      ORDER BY answered_at DESC NULLS LAST, updated_at DESC, created_at DESC`,
+    [dossierId],
+  );
+  return rows;
+}
+
 /** The operations file a quotation is on, if any. */
 async function quotationFile(client, quotationId) {
   const { rows } = await client.query("SELECT dossier_id FROM quotation WHERE quotation_id = $1", [quotationId]);
@@ -302,5 +313,5 @@ async function explainedByEditor(client, invoiceId) {
 module.exports = {
   insertInvoice, getInvoice, updateInvoice, deleteLines, insertLine, listLines, realCosts, otherInvoices,
   listInvoices, openAdvances, takeAdvance, depositsOn, needsOperationsFile, paymentDays,
-  acceptedQuotationFor, quotationFile, quotationLinesFor, clientTaxNumber, explainedByEditor,
+  acceptedQuotationFor, acceptedQuotations, quotationFile, quotationLinesFor, clientTaxNumber, explainedByEditor,
 };
