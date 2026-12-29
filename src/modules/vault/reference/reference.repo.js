@@ -294,8 +294,15 @@ function repoFor(scope) {
 
   /* ── what a question is compared with (reference.passages.js) ── */
 
+  /** Hold a file until the transaction ends: two jobs that cut it at once take turns. Its way of cutting, or null when it is gone. */
+  async function holdFile(db, id) {
+    const { rows } = await db.query(`SELECT passages_v FROM ${t("file")} WHERE file_id = $1 FOR UPDATE`, [id]);
+    return rows[0] ? rows[0].passages_v : null;
+  }
+
   /** The passages of a page, in place of those it had; `page` null is every page of the file. */
   async function savePassages(db, id, page, list) {
+    await holdFile(db, id);
     await db.query(`DELETE FROM ${t("passage")} WHERE file_id = $1 AND ($2::int IS NULL OR page = $2)`, [id, page]);
     if (list.length) {
       await db.query(
@@ -455,7 +462,7 @@ function repoFor(scope) {
   return {
     documents, one, createDocument, changeDocument, lock, createEdition, edition, changeEdition, deleteEdition, replaceOthers, publishEdition,
     unpublishEdition, ...(own ? {} : { setAskAgain, askAgainBy }), createFile, file, changeFile, deleteFiles, goLive, saveWords, pages, pageMap, chapters, unread, nextPicture, savePicture, pageLanguages, languageSeen, finishScan, setScan, scansLeft, places,
-    savePassages, cutBy, uncut, unlearnt, learn, having, nearest, createUpload, upload, recordPiece, takeUpload,
+    holdFile, savePassages, cutBy, uncut, unlearnt, learn, having, nearest, createUpload, upload, recordPiece, takeUpload,
     staleUploads, uploadsOf, deleteDocument,
     ...(own ? { setRemoved, removedBefore, setMovedFrom, nameInFrench, madeFrom } : {}),
   };
