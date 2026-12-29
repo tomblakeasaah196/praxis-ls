@@ -97,7 +97,7 @@ export function CompanyWallCard({ slug, onSaved }: { slug: string; onSaved: () =
           onConfirm={() => turn(asking)}
           body={asking === "on" ? (
             <>
-              <p style={{ marginTop: 0 }}>From this moment each person below sees only their own company and the CEOs. A name from the other company on a shared record is replaced by the company&rsquo;s name.</p>
+              <p style={{ margin: "0 0 14px" }}>From this moment each person below sees only their own company and the CEOs. A name from the other company on a shared record is replaced by the company&rsquo;s name.</p>
               <Sides wall={wall} />
             </>
           ) : "The people of every company in this organisation see each other again at once: names, chats and, for those with the right, staff records and pay."}

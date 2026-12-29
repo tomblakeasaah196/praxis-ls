@@ -183,10 +183,10 @@ export function TenantDetail() {
       )}
       {tab === "domains" && <DomainsCard slug={slug} t={t} onSaved={reloadAll} />}
       {tab === "features" && (
-        <>
+        <div className="stack">
           <CompanyWallCard key={slug} slug={slug} onSaved={() => { features.reload(); audit.reload(); }} />
           <FeaturesCard slug={slug} state={features} />
-        </>
+        </div>
       )}
       {tab === "activity" && <AuditCard state={audit} />}
 
