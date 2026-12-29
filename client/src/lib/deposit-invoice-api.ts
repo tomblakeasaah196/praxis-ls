@@ -23,6 +23,10 @@ export type DepositRow = {
   received: number;
   /** What final invoices took off already. */
   applied: number;
+  /** What was given back to the client. */
+  refunded: number;
+  /** Each deposit on it that can still be given back, with what is left of it. */
+  refundable: { advance_id: string; number: string | null; left: number }[];
   vat_amount: number;
   issued_on: string | null;
   received_on: string | null;

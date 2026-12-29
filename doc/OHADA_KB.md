@@ -586,7 +586,26 @@ Dr  4432 TVA facturée sur prestations ................ VAT already declared on 
     Cr  4111 Clients – <client> ...................... advance_applied
 ```
 
-The part of a deposit that paid for services comes off the services of an invoice first, and the rest off its disbursements, so an invoice of disbursements alone takes no VAT off. The invoice prints the two apart: Deposits Received Before VAT, VAT Already Declared. A credit note reverses the invoice's whole VAT; the client's money is then owed to them on 4111.
+The part of a deposit that paid for services comes off the services of an invoice first, and the rest off its disbursements, so an invoice of disbursements alone takes no VAT off. The invoice prints the two apart: Deposits Received Before VAT, VAT Already Declared. A credit note reverses the invoice's whole VAT; what the invoice no longer needs of the client's deposits goes back to them (below), with the VAT declared the day each arrived.
+
+**A deposit moves after its invoice** (INV-29 to INV-31, 16300). Three things move it, and each posts the entry above, or the same one the other way round, in OD:
+
+- received after the invoice, it is used that day on the file's posted invoices that still owe money, the oldest first;
+- reversed, because the bank took it back, it comes off every invoice that used it, on the day of the reversal, and they ask for that money again. The file's other deposits then take its place. Its deposit invoice waits for its money again;
+- its invoice credited, what that invoice was paid beyond what it now asks goes back to 4191, on the day of the credit note, and the next invoice of the file deducts it.
+
+Each move is kept in `invoice_advance_move` and in `invoice.advance_since`, which count in what the invoice still owes. The invoice's paper does not change: it is what the client was sent, and their statement follows the account.
+
+**A deposit nobody needs is given back** by a payment request (`DEPOSIT_REFUND`), for what no invoice used. Until the request is paid or refused, no invoice takes that part. The VAT declared on the part that paid for services comes off with it:
+
+```
+Dr  4191 Clients, avances et acomptes reçus .......... amount given back
+    Cr  521  Banque ................................... amount given back
+Dr  4432 TVA facturée sur prestations ................ VAT already declared on it, if any
+    Cr  4191 Clients, avances et acomptes reçus ...... the same
+```
+
+A credit note is refunded (`CLIENT_REFUND`) only for what the client paid beyond their invoices, and what it gave back to a deposit is refunded from that deposit.
 
 ### 8.4 Refacturation (subcontract in own name, NOT débours) — §6.5
 

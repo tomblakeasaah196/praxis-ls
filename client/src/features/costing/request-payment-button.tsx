@@ -31,6 +31,7 @@ const SOURCE_GRANT: Record<api.PaymentSourceKind, [string, GrantAction]> = {
   LOAN_REPAYMENT: ["MOD-53", "edit"],
   TAX: ["MOD-07", "edit"],
   CLIENT_REFUND: ["MOD-51", "edit"],
+  DEPOSIT_REFUND: ["MOD-50", "edit"],
   ASSET_PURCHASE: ["MOD-54", "edit"],
 };
 

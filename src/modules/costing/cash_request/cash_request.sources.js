@@ -24,6 +24,8 @@
  *   beforePaid      what the source must write in the books before the payment
  *                   does: a loan's interest up to that day. Its answer reaches
  *                   onPaid as `prepared`
+ *   onReleased      a request was refused, or closed before it was all paid:
+ *                   what it kept aside is free again (a client's deposit)
  *   onPaid          what disbursing an instalment does to the source: a
  *                   supplier invoice gains its payment row and becomes PAID, a
  *                   payroll run becomes DISBURSED, a loan records its repayment,
@@ -447,6 +449,37 @@ const TAX = {
   },
 };
 
+/* ── A client's deposit given back (Billing, MOD-50, INV-29) ─────────────────── */
+const DEPOSIT_REFUND = {
+  module: "MOD-50",
+  action: "edit",
+  label: "Deposit refund",
+  chainOf: "CLIENT_REFUND",
+  async describe(client, id) {
+    const deposit = await depositMoves().refundable(client, id);
+    const label = "Refund of deposit " + (deposit.number || "");
+    return {
+      entity_id: deposit.entity_id,
+      currency: "XAF",
+      beneficiary: deposit.client_name || null,
+      label,
+      // Less what invoices used: that part is theirs no more.
+      total: round2(Number(deposit.amount) - Number(deposit.applied_amount)),
+      paid_outside: 0,
+      lines: [{ label, settle_account: await partyAccounting.accountOnEntry(client, { kind: "client", entryId: deposit.entry_id, mirror: "ADVANCE" }) }],
+    };
+  },
+  async settles(client, id) {
+    const a = await one(client, "SELECT client_id, entry_id FROM advance WHERE advance_id = $1", [id]);
+    return a ? partyAccounting.settlingAccount(client, { kind: "client", partyId: a.client_id, entryId: a.entry_id, mirror: "ADVANCE" }) : null;
+  },
+  beforePaid: (client, { sourceId }) => depositMoves().beforeRefund(client, sourceId),
+  onPaid: (client, { amount, paidOn, prepared, actor }) => depositMoves().refundPaid(client, { deposit: prepared, amount, onDate: paidOn, actor }),
+  onReleased: (client, { sourceId, actor }) => depositMoves().refundReleased(client, { id: sourceId, actor }),
+};
+const depositMoves = () => require("../../finance/proforma/deposit-moves");
+const creditNotes = () => require("../../finance/credit_note/credit_note.repo");
+
 /* ── Client refund against a credit note (Billing, MOD-51) ──────────────────── */
 const CLIENT_REFUND = {
   module: "MOD-51",
@@ -459,12 +492,19 @@ const CLIENT_REFUND = {
         WHERE i.invoice_id = $1 AND i.type = 'CREDIT_NOTE'`, [id]);
     if (!cn) throw new AppError("NOT_FOUND", "Credit note not found", 404);
     if (cn.status !== "POSTED_LOCKED") throw new AppError("BAD_STATE", "Post the credit note before refunding it", 422);
+    // Only what the client paid beyond their invoices: a note on an invoice they
+    // have not paid lowers what they owe, and what it gave back to a deposit is
+    // refunded from that deposit.
+    const { asked, left, to_deposits: toDeposits } = (await creditNotes().refundableOn(client, [id])).get(id);
     return {
       entity_id: cn.entity_id,
       currency: cn.currency || "XAF",
       beneficiary: cn.client_name || null,
       label: "Refund of credit note " + (cn.doc_number || ""),
-      total: round2(cn.total_ttc),
+      total: round2(asked + left),
+      nothing_left: asked > 0 ? null : toDeposits > 0
+        ? new AppError("REFUND_THE_DEPOSIT", `This credit note gave ${moneyText(toDeposits)} back to the client's deposits. Refund them from Billing, Proformas & Deposits.`, 409)
+        : new AppError("NOTHING_OVERPAID", "The client has paid nothing beyond their invoices, so this credit note has nothing to refund: it lowers what they owe.", 409),
       paid_outside: 0,
       // The credit note left the client in credit on their own account; the
       // refund clears it there.
@@ -513,7 +553,7 @@ const TREASURY_TRANSFER = { module: "MOD-82", action: "edit", label: "Treasury t
 const CASH_COUNT = { module: "MOD-83", action: "approve", label: "Cash count" };
 
 const SOURCES = {
-  SUPPLIER_INVOICE, PURCHASE_ORDER, PAYROLL, SALARY_ADVANCE, LOAN_REPAYMENT, LOAN_ADVANCE, LOAN_FEE, TAX, CLIENT_REFUND, ASSET_PURCHASE, BANK_CHARGE,
+  SUPPLIER_INVOICE, PURCHASE_ORDER, PAYROLL, SALARY_ADVANCE, LOAN_REPAYMENT, LOAN_ADVANCE, LOAN_FEE, TAX, CLIENT_REFUND, DEPOSIT_REFUND, ASSET_PURCHASE, BANK_CHARGE,
   TREASURY_TRANSFER, CASH_COUNT,
 };
 

@@ -146,7 +146,7 @@ d("the VAT in a client's deposit (real Postgres)", () => {
       expect(await books(file)).toEqual({ advance: 0, owes: FEES + VAT - 1000000 });
     }));
 
-    test("a credit note for the whole invoice leaves no VAT declared, and what the client paid is owed back", isolated(async () => {
+    test("a credit note for the whole invoice gives the deposit back as it came, with the VAT declared the day it arrived (INV-30)", isolated(async () => {
       await counting(true);
       const file = await acceptedFile();
       const { declared } = await declaredBy(async () => {
@@ -158,8 +158,8 @@ d("the VAT in a client's deposit (real Postgres)", () => {
         });
         await svc.credits.post(c, { creditNoteId: note.invoice_id, entryDate: today, actor });
       });
-      expect(declared).toBe(0);
-      expect(await books(file)).toEqual({ advance: 0, owes: -9000000 });
+      expect(declared).toBe(161426);
+      expect(await books(file)).toEqual({ advance: 9000000 - 161426, owes: 0 });
     }));
 
     test("beyond the quotation no VAT is counted; the client's money stays on their account", isolated(async () => {

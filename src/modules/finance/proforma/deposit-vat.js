@@ -16,7 +16,7 @@
 const { lineMoney, rounding: { round, percentOf } } = require("@praxis/shared");
 const repo = require("./proforma.repo");
 const invoices = require("../final_invoice/final_invoice.repo");
-const { coverOf, vatBetween } = require("../../../services/accounting/invoicing.rules");
+const { coverOf, vatBetween, serviceGone } = require("../../../services/accounting/invoicing.rules");
 const { effectiveTax } = require("../../../services/accounting/determination");
 const { linesInFrancs } = require("../../../shared/finance/quotation-in-francs");
 const { decimalsOf } = require("../../../shared/finance/currency-decimals");
@@ -110,7 +110,8 @@ const creditLines = (cover, { amount, advanceCoa, dossierId }) => [
 /**
  * The VAT already declared in what an invoice takes off its deposits, on the
  * accounts and under the codes each deposit was booked with. `advances` are the
- * open ones and `allocations` what is taken of each (invoicing.rules.applyAdvances).
+ * open ones and `allocations` what is taken of each (invoicing.rules.applyAdvances),
+ * below zero for what goes back to a deposit (deposit-moves.js).
  * Returns { total, of: Map(advance_id -> [{ account_code, tax_code_id, amount }]) }.
  */
 async function declaredIn(client, { advances, allocations }) {
@@ -120,12 +121,12 @@ async function declaredIn(client, { advances, allocations }) {
   for (const { advance_id: id, service_amount: taken } of allocations) {
     const advance = advances.find((a) => a.advance_id === id);
     if (!taken || !(Number(advance.vat_amount) > 0)) continue;
-    const from = Number(advance.service_applied);
+    const from = serviceGone(advance);
     const vats = (await repo.vatOnEntry(client, advance.entry_id)).map((v) => ({
       account_code: v.account_code, tax_code_id: v.tax_code_id,
       amount: vatBetween({ vat: Number(v.amount), whole: Number(advance.service_amount), from, to: from + taken }, decimals),
     }));
-    of.set(id, vats.filter((v) => v.amount > 0));
+    of.set(id, vats.filter((v) => v.amount !== 0));
     total += vats.reduce((n, v) => n + v.amount, 0);
   }
   return { total: round(total, decimals), of };

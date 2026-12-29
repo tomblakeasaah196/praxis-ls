@@ -128,6 +128,8 @@ function fakeClient(initial, { advances = [], days = null, accounts = [] } = {})
         return { rows: [st.invoice] };
       }
       if (/FROM advance a WHERE/.test(s)) return { rows: advances };
+      // The file is held while its deposits are taken (deposits-follow-the-money).
+      if (/^SELECT 1 FROM dossier_visible WHERE dossier_id = \$1 FOR NO KEY UPDATE/.test(s)) return { rows: [{}] };
       // The company that bills and its accounts: which one an invoice keeps is
       // proven in tests/integration/invoice-bank-account.test.js.
       if (/^SELECT \* FROM corporate_entity WHERE entity_id = \$1/.test(s)) return { rows: [{ entity_id: params[0], legal_name: "Tenant SARL" }] };
@@ -137,7 +139,7 @@ function fakeClient(initial, { advances = [], days = null, accounts = [] } = {})
         return { rows: [] };
       }
       // Each deposit taken off stays beside the invoice, which lists it (BIL-02).
-      if (/^INSERT INTO invoice_advance \(invoice_id, advance_id, amount, vat_amount\)/.test(s)) {
+      if (/^INSERT INTO invoice_advance \(invoice_id, advance_id, amount, service_amount, vat_amount\)/.test(s)) {
         st.kept.push(params);
         return { rows: [] };
       }
@@ -296,7 +298,7 @@ describe("final invoice lifecycle", () => {
       { account_code: "41110007", debit: 0, credit: 200000, dossier_id: "f1" },
     ]);
     expect(c.st.applied).toEqual([["a1", 200000]]);
-    expect(c.st.kept).toEqual([["inv1", "a1", 200000, 0]]);
+    expect(c.st.kept).toEqual([["inv1", "a1", 200000, 0, 0]]);
     expect(r.invoice.advance_applied).toBe(200000);
   });
 

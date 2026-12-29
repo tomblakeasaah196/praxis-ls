@@ -19,6 +19,8 @@ const payment = z.object({
   deposit_invoice_id: z.string().guid().nullish(),
   // The payment the client said they made on their portal, confirmed by this.
   payment_proof_id: z.string().guid().nullish(),
+  // More came than that deposit invoice still asks for, and it was checked (INV-36).
+  accept_over: z.boolean().optional(),
 });
 const withAmount = (schema) => schema.refine((v) => v.amount !== undefined || v.account_amount !== undefined, { message: "Enter the amount received.", path: ["amount"] });
 const pay = withAmount(payment);

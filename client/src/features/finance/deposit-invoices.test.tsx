@@ -15,6 +15,7 @@ import { choose, optionsOf, untilOffered, valuesOf } from "@/test/choose";
 import { fixtures, renderScreen, type RouteFixture } from "@/test/screen-harness";
 import { ShellContext } from "@/app/layout/shell-context";
 import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
+import { ApiError } from "@/lib/api-client";
 import type { NavAccess } from "@/lib/nav-access";
 import type { DepositRow } from "@/lib/deposit-invoice-api";
 import { ProformasPage } from "./proformas";
@@ -33,7 +34,7 @@ const BANK = id("f");
 const MOMO = id("7");
 const PROOF = id("6");
 
-const h = vi.hoisted(() => ({ issue: vi.fn(), cancel: vi.fn(), pay: vi.fn(), go: vi.fn() }));
+const h = vi.hoisted(() => ({ issue: vi.fn(), cancel: vi.fn(), pay: vi.fn(), refund: vi.fn(), go: vi.fn() }));
 
 vi.mock("@/lib/api-client", async () => (await import("@/test/screen-harness")).apiClientMock());
 vi.mock("@/app/auth/auth-context", async () => (await import("@/test/screen-harness")).authContextMock());
@@ -43,11 +44,12 @@ vi.mock("@/lib/deposit-invoice-api", async (original) => ({
   cancelDepositInvoice: h.cancel,
 }));
 vi.mock("@/lib/finance-api", async (original) => ({ ...(await original<Record<string, unknown>>()), payAdvance: h.pay }));
+vi.mock("@/lib/costing-api", async (original) => ({ ...(await original<Record<string, unknown>>()), requestPayment: h.refund }));
 vi.mock("react-router-dom", async (original) => ({ ...(await original<Record<string, unknown>>()), useNavigate: () => h.go }));
 
 const row = (over: Partial<DepositRow>): DepositRow => ({
   kind: "DEPOSIT_INVOICE", id: DI, doc_number: "DEMO-DI-2026-001", client_id: CLIENT, client_name: "Example Trading", dossier_id: FILE,
-  dossier_ref: "DEMO-SFI-2026-0007", quotation_id: QUOTE, amount: 5000000, received: 0, applied: 0, vat_amount: 0, issued_on: "2026-12-20",
+  dossier_ref: "DEMO-SFI-2026-0007", quotation_id: QUOTE, amount: 5000000, received: 0, applied: 0, refunded: 0, refundable: [], vat_amount: 0, issued_on: "2026-12-20",
   received_on: null, advance_ids: [], status: "UNPAID", cancel_reason: null, ...over,
 });
 const older = row({ kind: "ADVANCE", id: OLD, doc_number: "DEMO-PRO-2026-00004", amount: 300000, received: 300000, applied: 100000, status: "PAID", advance_ids: [OLD], issued_on: "2026-11-02" });
@@ -263,6 +265,79 @@ describe("the money", () => {
     await waitFor(() => expect(h.pay).toHaveBeenCalledTimes(1));
     expect(h.pay.mock.calls[0][0]).toMatchObject({ amount: 750000 });
     expect(h.pay.mock.calls[0][0]).not.toHaveProperty("deposit_invoice_id");
+  });
+});
+
+describe("more than the deposit invoice asks for (INV-36)", () => {
+  const over = () => new ApiError("DEPOSIT_ABOVE_ASKED", "refused", 409, { doc_number: "DEMO-DI-2026-001", asked: 5000000, left: 5000000, amount: 10385000, over: 5385000 } as never);
+  const recording = async (user: ReturnType<typeof userEvent.setup>) => {
+    show(<ProformasPage />, FINANCE);
+    await user.click(within(await rowOf("DEMO-DI-2026-001")).getByRole("button", { name: "Record Money" }));
+    const box = await dialog();
+    await waitFor(() => expect(within(box).getByLabelText(/^Amount/)).toHaveValue("5,000,000"));
+    await user.clear(within(box).getByLabelText(/^Amount/));
+    await user.type(within(box).getByLabelText(/^Amount/), "10385000");
+    await user.type(within(box).getByLabelText(/^Source Document Ref/), "VIR-0094");
+    await user.click(within(box).getByRole("button", { name: "Record a Deposit Received" }));
+  };
+
+  it("says how much is over and asks, and records it once somebody says yes", async () => {
+    const user = userEvent.setup();
+    h.pay.mockRejectedValueOnce(over());
+    await recording(user);
+    expect(await screen.findByText(/^Record 5[,\s]385[,\s]000 .*more than it asks for\?$/)).toBeInTheDocument();
+    expect(h.pay).toHaveBeenCalledTimes(1);
+    expect(h.pay.mock.calls[0][0]).not.toHaveProperty("accept_over");
+    await user.click(screen.getByRole("button", { name: "Record It All" }));
+    await waitFor(() => expect(h.pay).toHaveBeenCalledTimes(2));
+    expect(h.pay.mock.calls[1][0]).toMatchObject({ amount: 10385000, accept_over: true });
+  });
+
+  it("records nothing when the amount was wrong, and keeps the window open", async () => {
+    const user = userEvent.setup();
+    h.pay.mockRejectedValueOnce(over());
+    await recording(user);
+    await user.click(await screen.findByRole("button", { name: "Change the Amount" }));
+    expect(h.pay).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText(/^Amount/)).toHaveValue("10,385,000");
+    expect(screen.getByRole("button", { name: "Record a Deposit Received" })).toBeEnabled();
+  });
+
+  it("says which invoice took it off when it came after the invoice (INV-31)", async () => {
+    const user = userEvent.setup();
+    h.pay.mockResolvedValue({ used: [{ invoice_id: id("4"), doc_number: "DEMO-INV-2026-0007", amount: 9000000 }] });
+    await recording(user);
+    expect(await screen.findByText(/^9[,\s]000[,\s]000 .*was taken off invoice DEMO-INV-2026-0007\.$/)).toBeInTheDocument();
+  });
+});
+
+describe("a deposit given back (INV-29)", () => {
+  const unused = row({ received: 5000000, applied: 3000000, status: "PAID", advance_ids: [PAID_ON], refundable: [{ advance_id: PAID_ON, number: "DEMO-PRO-2026-00009", left: 2000000 }] });
+
+  it("asks Finance for what no invoice used, and never for more", async () => {
+    const user = userEvent.setup();
+    h.refund.mockResolvedValue({ doc_number: "DEMO-PR-2026-0003" });
+    show(<ProformasPage />, FINANCE, { ...ROUTES, "/deposit-invoices": [unused] });
+    await user.click(within(await rowOf("DEMO-DI-2026-001")).getByRole("button", { name: "Refund" }));
+    const box = await dialog();
+    const amount = within(box).getByLabelText(/^Amount/);
+    expect(amount).toHaveValue("2,000,000");
+    expect(await axe(box)).toHaveNoViolations();
+    await user.clear(amount);
+    await user.type(amount, "2500000");
+    await user.click(within(box).getByRole("button", { name: "Request Refund" }));
+    expect(await within(box).findByText(/^Only 2[,\s]000[,\s]000.* is left of this deposit\.$/)).toBeInTheDocument();
+    expect(h.refund).not.toHaveBeenCalled();
+    await user.clear(amount);
+    await user.type(amount, "2000000");
+    await user.click(within(box).getByRole("button", { name: "Request Refund" }));
+    await waitFor(() => expect(h.refund).toHaveBeenCalledWith({ source_kind: "DEPOSIT_REFUND", source_id: PAID_ON, amount: 2000000 }));
+  });
+
+  it("is offered to Finance only, and only where something is left", async () => {
+    show(<ProformasPage />, SALES, { ...ROUTES, "/deposit-invoices": [unused, row({ id: id("3"), doc_number: "DEMO-DI-2026-002" })] });
+    await rowOf("DEMO-DI-2026-001");
+    expect(screen.queryByRole("button", { name: "Refund" })).toBeNull();
   });
 });
 
