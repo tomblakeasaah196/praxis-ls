@@ -6,7 +6,7 @@
  */
 import { findWords } from "@shared";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import type { Chapter } from "@/lib/reading-api";
+import type { Chapter, ScanWord } from "@/lib/reading-api";
 
 export type Run = { str?: string; hasEOL?: boolean };
 /** In shares of the page (0 to 1), so a zoom moves nothing. `nth` counts the matches of the page from 0. */
@@ -37,6 +37,41 @@ export async function wordsOn(doc: PDFDocumentProxy, n: number): Promise<string>
   const { text } = join((await page.getTextContent()).items as Run[]);
   pages.set(n, text);
   return text;
+}
+
+/** A page with fewer characters than this has no text of its own (the server's rule, services/pdf-words.js). */
+const HARDLY = 25;
+export const isPicture = (runs: readonly Run[]): boolean => join(runs).text.replace(/\s/g, "").length < HARDLY;
+
+let ruler: CanvasRenderingContext2D | null | undefined;
+/** How wide a word is at 100 pixels, in the letters the layer is set in. */
+function widthOf(text: string): number {
+  if (ruler === undefined) ruler = document.createElement("canvas").getContext("2d");
+  if (!ruler) return text.length * 50;
+  ruler.font = "100px sans-serif";
+  return ruler.measureText(text).width || 1;
+}
+
+/**
+ * The words read on a scan, laid unseen over its picture, each stretched to the
+ * place it is printed at: to select, to copy, and to light up when found. The
+ * spaces and line ends are the server's, so both count the same matches.
+ */
+export function layWords(over: HTMLElement, words: readonly ScanWord[], width: number, height: number): { runs: Run[]; spans: HTMLElement[] } {
+  const runs: Run[] = [];
+  const spans = words.map((w, i) => {
+    const next = words[i + 1];
+    const ends = !next || next.line !== w.line;
+    const str = ends ? w.text : `${w.text} `;
+    runs.push({ str, hasEOL: ends });
+    const span = document.createElement("span");
+    span.textContent = str;
+    const size = (w.h / 1e4) * height;
+    span.style.cssText = `left:${w.x / 100}%;top:${w.y / 100}%;font:${size}px/1 sans-serif;transform:scaleX(${((w.w / 1e4) * width) / ((widthOf(w.text) * size) / 100)})`;
+    return span;
+  });
+  over.replaceChildren(...spans);
+  return { runs, spans };
 }
 
 /** Where each match stands on the page: `spans[i]` holds the words of `runs[i]`. */

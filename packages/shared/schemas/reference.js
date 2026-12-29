@@ -48,6 +48,9 @@ const file = z
   })
   .strict();
 
+/** Whether a scan is read, so it can be searched: false is Skip. */
+const scan = z.object({ on: z.boolean() }).strict();
+
 const fromDocument = z.object({ doc_id: z.string().guid() }).strict();
 
 // Named exports: see common.js.
@@ -56,5 +59,6 @@ exports.change = change;
 exports.edition = edition;
 exports.startUpload = startUpload;
 exports.file = file;
+exports.scan = scan;
 exports.fromDocument = fromDocument;
 for (const [name, value] of Object.entries(rules)) exports[name] = value;

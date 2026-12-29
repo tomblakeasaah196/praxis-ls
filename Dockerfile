@@ -232,6 +232,11 @@ ENTRYPOINT ["/sbin/tini", "--"]
 CMD ["node", "src/server.js"]
 
 FROM base AS worker
+# tesseract, with its French and English: it reads the pages of a scanned text in
+# Learning, so the text can be searched (src/services/scan-page.js, owner,
+# 29/12/2026). It is free, it weighs 24 MB, and the page never leaves this
+# server. WORKER ONLY: nothing reads a page while somebody waits for an answer.
+RUN apk add --no-cache tesseract-ocr tesseract-ocr-data-fra tesseract-ocr-data-eng
 COPY --chown=node:node --from=deps /app/node_modules ./node_modules
 COPY --chown=node:node . .
 ENV NODE_ENV=production

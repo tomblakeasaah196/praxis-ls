@@ -2,8 +2,18 @@
 export type ReferenceLanguage = "fr" | "en" | "both";
 export type ReferenceRight = "official" | "permission";
 export type ReferenceScope = "included" | "own";
-/** `scan`: the pages are pictures, so there are no words to read. */
+/** `scan`: the pages are pictures, with no words until they are read (see `ReferenceScan`). */
 export type ReferenceWords = "reading" | "ready" | "scan" | "locked" | "failed";
+/** The reading of the pages that are pictures, in the background, so they can be searched. */
+export type ReferenceScan = {
+  state: "reading" | "ready" | "skipped" | "failed";
+  total: number;
+  done: number;
+  /** Pages where a search may miss words. */
+  hard: number;
+  /** From the pages left and what one takes now; null until the first is done. */
+  left_ms: number | null;
+};
 export type ReferenceMissing =
   | "label" | "text_date" | "file" | "reading" | "locked" | "language" | "source" | "right" | "permission" | "both_alone" | "twice";
 
@@ -20,6 +30,8 @@ export type ReferenceFile = {
   right_to_share: ReferenceRight | null;
   permission_note: string | null;
   words_state: ReferenceWords;
+  /** Null when no page of it is a picture. */
+  scan: ReferenceScan | null;
 };
 export type ReferenceEdition = {
   edition_id: string;

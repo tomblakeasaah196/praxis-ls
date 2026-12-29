@@ -11,6 +11,8 @@ import type { PdfSource } from "@/lib/pdf-source";
 
 export type Chapter = { title: string; page: number; depth: number };
 export type FoundOn = { page: number; count: number };
+/** A word read on a page of a scan, and its place in ten-thousandths of the page. */
+export type ScanWord = { text: string; x: number; y: number; w: number; h: number; line: number };
 /** `vault`: a PDF of the Library's Documents. */
 export type ReadingItem = { shelf: ReferenceScope | "vault"; id: string };
 
@@ -21,6 +23,17 @@ export const readingApi = {
   stop: (item: ReadingItem, page: number) => tenant(at(item), { method: "PUT", body: { page } }),
   find: async (scope: ReferenceScope, fileId: string, q: string, signal: AbortSignal) =>
     (await tenant<{ pages: FoundOn[] }>(`/reference/${scope}/files/${fileId}/find?q=${encodeURIComponent(q.slice(0, findWords.MAX_QUERY))}`, { signal })).pages,
+  /** The words of the pages that are pictures, one page at a time, each asked for once. Null: the page has its own, or is not read yet. */
+  scanWords: (scope: ReferenceScope, fileId: string) => {
+    const known = new Map<number, readonly ScanWord[]>();
+    return async (page: number) => {
+      const had = known.get(page);
+      if (had) return had;
+      const { words } = await tenant<{ words: ScanWord[] | null }>(`/reference/${scope}/files/${fileId}/pages/${page}/words`);
+      if (words) known.set(page, words);
+      return words;
+    };
+  },
   /** A Learning file, read a few pages at a time. */
   pieces: (scope: ReferenceScope, f: Pick<ReferenceFile, "file_id" | "bytes">): PdfSource => ({
     kind: "pieces",

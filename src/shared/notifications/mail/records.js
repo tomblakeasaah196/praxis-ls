@@ -945,6 +945,13 @@ const REGISTRY = {
     cols: { title: "COALESCE(NULLIF(t.title, ''), t.original_name, t.doc_type)", party: "COALESCE(c.name, s.name)", ends: isoDay("t.expires_on"), file: "d.ref" },
     card: (r, k) => ({ title: r.title, client: r.party, facts: [[["Document", "Document"], r.title], [["Belongs to", "Rattaché à"], r.party], [["Expires", "Expire le"], k.day(r.ends, { year: "always" })], [["File", "Dossier"], r.file]] }),
   },
+  // One of the company's own documents in Learning: its name in the reader's language.
+  reference: {
+    a: ["a document", "un document", "le document"],
+    from: "reference_document t", pk: "t.document_id",
+    cols: { en: "COALESCE(t.title_en, t.title_fr)", fr: "COALESCE(t.title_fr, t.title_en)" },
+    card: (r, k) => ({ title: k.lang === "fr" ? r.fr : r.en, facts: [[["Document", "Document"], k.lang === "fr" ? r.fr : r.en]] }),
+  },
   email_thread: {
     a: ["an email conversation", "une conversation", "la conversation"], f: true,
     from: "email_thread t", pk: "t.email_thread_id",

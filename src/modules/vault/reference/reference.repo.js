@@ -11,7 +11,8 @@
 const DOC_COLS = "document_id, title_en, title_fr, topic, region, created_at, updated_at";
 const OWN_COLS = "removed_at, removed_by_name, moved_from_doc_id";
 const FILE_COLS = `file_id, edition_id, live, file_name, bytes, pages, language, language_found, source_name, source_url,
-  right_to_share, permission_note, words_state, storage_key, created_at`;
+  right_to_share, permission_note, words_state, storage_key, created_by, created_at,
+  scan_state, scan_total, scan_done, scan_hard, scan_ms, scan_page_at, scan_for`;
 
 /** `SET a = $2, b = $3` for the known columns a change carries. */
 function assignments(change, allowed, from) {
@@ -146,22 +147,114 @@ function repoFor(scope) {
 
   const goLive = (db, ids) => db.query(`UPDATE ${t("file")} SET live = true, updated_at = now() WHERE file_id = ANY($1::uuid[])`, [ids]);
 
-  /** What was read in a file. A language a person already chose is kept. */
+  /**
+   * What was read in a file. A language a person already chose is kept. A page of
+   * `words` with `picture` has none yet: the worker reads those next (reference.scan.js).
+   */
   async function saveWords(db, id, { state, language = null, pages: count = null, chapters: contents = [], words = [], map = null }) {
+    const pictures = words.filter((w) => w.picture).length;
     await db.query(
       `UPDATE ${t("file")}
           SET words_state = $2, words_at = now(), language_found = $3, language = COALESCE(language, $3), pages = COALESCE($4, pages),
-              chapters = $5::jsonb, page_map = $6, updated_at = now()
+              chapters = $5::jsonb, page_map = $6, scan_state = $7, scan_total = $8, scan_done = 0, scan_hard = 0, scan_ms = NULL, scan_page_at = NULL,
+              scan_for = COALESCE(scan_for, created_by), updated_at = now()
         WHERE file_id = $1`,
-      [id, state, language, count, JSON.stringify(contents), map],
+      [id, state, language, count, JSON.stringify(contents), map, pictures ? "reading" : "none", pictures],
     );
     await db.query(`DELETE FROM ${t("page")} WHERE file_id = $1`, [id]);
     if (!words.length) return;
     await db.query(
-      `INSERT INTO ${t("page")} (file_id, page, language, words)
-       SELECT $1, x.page, x.language, x.words FROM jsonb_to_recordset($2::jsonb) AS x(page int, language text, words text)`,
+      `INSERT INTO ${t("page")} (file_id, page, language, words, origin)
+       SELECT $1, x.page, x.language, x.words, CASE WHEN x.picture THEN 'picture' ELSE 'file' END
+         FROM jsonb_to_recordset($2::jsonb) AS x(page int, language text, words text, picture boolean)`,
       [id, JSON.stringify(words)],
     );
+  }
+
+  /* ── the pages of a scan ── */
+
+  /** The first page still to be read: `{ page, words }`, the words being the little the file says of it. */
+  async function nextPicture(db, id) {
+    const { rows } = await db.query(`SELECT page, words FROM ${t("page")} WHERE file_id = $1 AND origin = 'picture' ORDER BY page LIMIT 1`, [id]);
+    return rows[0] || null;
+  }
+
+  /** Pages read far apart (the worker was away, a night between two) say nothing of what a page takes. */
+  const GAP = "interval '10 minutes'";
+
+  /**
+   * One page, read. Null when it no longer counts: skipped meanwhile, or read by
+   * another. What a page takes is a moving mean of the time between two of them,
+   * so a busy server or a second scan shows in the time left.
+   */
+  async function savePicture(db, id, page, p) {
+    const { rowCount } = await db.query(
+      `UPDATE ${t("page")} SET words = $3, language = $4, origin = $5, unsure = $6, places = $7
+        WHERE file_id = $1 AND page = $2 AND origin = 'picture'
+          AND EXISTS (SELECT 1 FROM ${t("file")} WHERE file_id = $1 AND scan_state = 'reading')`,
+      [id, page, p.text, p.language, p.origin, p.unsure, p.places],
+    );
+    if (!rowCount) return null;
+    const { rows } = await db.query(
+      `UPDATE ${t("file")}
+          SET scan_done = scan_done + 1, scan_hard = scan_hard + $2::int, scan_page_at = now(),
+              scan_ms = CASE
+                WHEN scan_page_at IS NULL OR now() - scan_page_at > ${GAP} THEN COALESCE(scan_ms, $3::int)
+                ELSE COALESCE(scan_ms, $3::int) * 0.85 + extract(epoch FROM now() - scan_page_at) * 150
+              END
+        WHERE file_id = $1 RETURNING language, scan_done`,
+      [id, p.unsure === "words" ? 1 : 0, Math.max(1, Math.round(p.took))],
+    );
+    return rows[0];
+  }
+
+  /** Each page's language, in order; null for one that could not be called. */
+  async function pageLanguages(db, id) {
+    const { rows } = await db.query(`SELECT language FROM ${t("page")} WHERE file_id = $1 AND origin <> 'picture' ORDER BY page`, [id]);
+    return rows.map((r) => r.language);
+  }
+
+  /** The language of a scan, once a few of its pages say it: nobody has to choose it. */
+  const languageSeen = (db, id, language) =>
+    db.query(`UPDATE ${t("file")} SET language = $2, language_found = $2, updated_at = now() WHERE file_id = $1 AND language IS NULL`, [id, language]);
+
+  /**
+   * Every page is read. The whole text has the last word on its language, unless a
+   * person corrected it, or people already read the file as what it says. Null when another job finished it first.
+   */
+  async function finishScan(db, id, language) {
+    const { rows } = await db.query(
+      `UPDATE ${t("file")}
+          SET scan_state = 'ready', words_state = 'ready', words_at = now(), updated_at = now(),
+              language = CASE WHEN $2::text IS NOT NULL AND NOT live AND (language IS NULL OR language = language_found) THEN $2 ELSE language END,
+              language_found = COALESCE($2, language_found)
+        WHERE file_id = $1 AND scan_state = 'reading' RETURNING scan_total, scan_hard, language`,
+      [id, language],
+    );
+    return rows[0] || null;
+  }
+
+  /** Stop reading a scan, or go on with it. `forWhom` is told when it is done. */
+  const setScan = (db, id, state, forWhom = null) =>
+    db.query(
+      `UPDATE ${t("file")} SET scan_state = $2, scan_page_at = NULL, scan_for = COALESCE($3::uuid, scan_for), updated_at = now() WHERE file_id = $1`,
+      [id, state, forWhom],
+    );
+
+  /** Scans with pages left to read: the job that read them was lost. */
+  async function scansLeft(db) {
+    const { rows } = await db.query(
+      `SELECT f.file_id, f.scan_done FROM ${t("file")} f
+         ${own ? `JOIN ${t("edition")} e USING (edition_id) JOIN ${t("document")} d ON d.document_id = e.document_id AND d.removed_at IS NULL` : ""}
+        WHERE f.scan_state = 'reading' ORDER BY f.created_at LIMIT 50`,
+    );
+    return rows;
+  }
+
+  /** The words of one page with their places, zipped; null for a page that has its own. */
+  async function places(db, id, page) {
+    const { rows } = await db.query(`SELECT places FROM ${t("page")} WHERE file_id = $1 AND page = $2`, [id, page]);
+    return rows[0] ? rows[0].places : null;
   }
 
   /** The words of a file, page by page. */
@@ -182,10 +275,10 @@ function repoFor(scope) {
     return rows[0] ? rows[0].chapters : [];
   }
 
-  /** Files whose words were never read: a worker that was away, or stopped half way. */
+  /** Files whose words were never read, or read before we looked for scans: a worker that was away, or stopped half way. */
   async function unread(db, minutes) {
     const { rows } = await db.query(
-      `SELECT file_id FROM ${t("file")} WHERE words_state = 'reading' AND created_at < now() - make_interval(mins => $1) ORDER BY created_at LIMIT 50`,
+      `SELECT file_id FROM ${t("file")} WHERE (words_state = 'reading' OR (words_state IN ('ready', 'scan') AND scan_state IS NULL)) AND created_at < now() - make_interval(mins => $1) ORDER BY created_at LIMIT 50`,
       [minutes],
     );
     return rows.map((r) => r.file_id);
@@ -269,7 +362,7 @@ function repoFor(scope) {
 
   return {
     documents, one, createDocument, changeDocument, lock, createEdition, edition, changeEdition, deleteEdition, replaceOthers, publishEdition,
-    unpublishEdition, createFile, file, changeFile, deleteFiles, goLive, saveWords, pages, pageMap, chapters, unread, createUpload, upload, recordPiece, takeUpload,
+    unpublishEdition, createFile, file, changeFile, deleteFiles, goLive, saveWords, pages, pageMap, chapters, unread, nextPicture, savePicture, pageLanguages, languageSeen, finishScan, setScan, scansLeft, places, createUpload, upload, recordPiece, takeUpload,
     staleUploads, uploadsOf, deleteDocument,
     ...(own ? { setRemoved, removedBefore, setMovedFrom, nameInFrench, madeFrom } : {}),
   };

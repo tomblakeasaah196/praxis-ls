@@ -35,6 +35,10 @@ import { useToast } from "@/components/ui/toast";
 import { AddReferenceDialog, EditReferenceDialog } from "./editor";
 import { fileIn, ReadText, ReferencePanel, ScopePill } from "./reader";
 
+/** How often the list is asked for while a scan in it is read. */
+const PREPARING_EVERY_MS = 20_000;
+const filesOf = (d: ReferenceDocument) => (d.edition || d.draft)?.files ?? [];
+
 type Whose = "all" | "included" | "own";
 
 /** Everything a reader may type to find it, in both languages. */
@@ -55,6 +59,14 @@ export function ReferencePage() {
   const [params, setParams] = useSearchParams();
   const shelf = useResource(() => referenceApi.list(), []);
   const documents = shelf.data?.documents;
+  // While a scan is read, the time left and "ready" come by themselves.
+  const preparingAny = Boolean(documents?.some((d) => filesOf(d).some((f) => f.scan?.state === "reading")));
+  const { reload } = shelf;
+  React.useEffect(() => {
+    if (!preparingAny) return;
+    const t = setInterval(reload, PREPARING_EVERY_MS);
+    return () => clearInterval(t);
+  }, [preparingAny, reload]);
 
   const [q, setQ] = React.useState("");
   const [topic, setTopic] = React.useState("");
@@ -288,6 +300,7 @@ export function ReferencePage() {
                         <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                           <span>{[regionName(d.region), editionName(d.edition || d.draft)].filter(Boolean).join(" · ")}</span>
                           <ScopePill scope={d.scope} />
+                          {filesOf(d).some((f) => f.words_state === "scan" && f.scan?.state === "reading") && <Pill><span>{tr("Search Being Prepared")}</span></Pill>}
                           {canAdd && waits(d) && <Pill tone="warn"><span>{d.edition ? tr("Not Published Yet") : tr("Draft")}</span></Pill>}
                         </span>
                       </IndexRow>

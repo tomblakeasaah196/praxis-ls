@@ -132,7 +132,7 @@ const DOMAIN_TO_CATEGORY = {
   success_story: "sales",
 
   // compliance & documents
-  compliance_flag: "compliance", compliance: "compliance", document: "compliance", document_vault: "compliance", vault: "compliance",
+  compliance_flag: "compliance", compliance: "compliance", document: "compliance", document_vault: "compliance", vault: "compliance", reference: "compliance",
   /*
    * DOCUMENT signatures — somebody attesting to an invoice — not the mail
    * programme's `signature.*`, which is the sign-off block on an outgoing

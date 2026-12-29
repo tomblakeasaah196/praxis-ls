@@ -40,6 +40,7 @@ const ARGS = {
   changeFile: (req) => [req.params.fileId, req.body],
   removeFile: (req) => [req.params.fileId],
   readAgain: (req) => [req.params.fileId],
+  setScan: (req) => [req.params.fileId, req.body],
 };
 
 /** The writes both shelves have, on `r`, each behind `may` and answered by `handler(name, args, status)`. */
@@ -55,6 +56,7 @@ function mountWrites(r, base, may, handler) {
   r.patch(`${base}/files/:fileId`, may, v.fileId, v.file, h("changeFile"));
   r.delete(`${base}/files/:fileId`, may, v.fileId, h("removeFile"));
   r.post(`${base}/files/:fileId/read`, may, v.fileId, h("readAgain"));
+  r.post(`${base}/files/:fileId/scan`, may, v.fileId, v.scan, h("setScan"));
   r.patch(`${base}/:documentId`, may, v.id, v.change, h("change"));
   r.post(`${base}/:documentId/editions`, may, v.id, h("newEdition", 201));
   r.post(`${base}/:documentId/unpublish`, may, v.id, h("unpublish"));
@@ -67,6 +69,7 @@ router.get("/", c.list);
 router.get("/own/removed", mayAdd, c.removed);
 router.get("/:scope/files/:fileId", v.fileInScope, v.asWhat, c.file);
 router.get("/:scope/files/:fileId/map", v.fileInScope, c.pageMap);
+router.get("/:scope/files/:fileId/pages/:page/words", v.pageInFile, c.wordsOn);
 router.get("/:scope/files/:fileId/find", v.fileInScope, v.words, c.find);
 // Where the reader stopped, theirs alone: one row per person, keyed on the caller.
 router.get("/reading/:shelf/:itemId", v.reading, c.reading);

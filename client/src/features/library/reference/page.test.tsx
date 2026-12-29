@@ -33,7 +33,7 @@ import { ReferencePage } from "./page";
 
 const file = (over: Partial<ReferenceFile> = {}): ReferenceFile => ({
   file_id: "f-fr", live: true, file_name: "code.pdf", bytes: 2048, pages: 210, language: "fr", language_found: "fr",
-  source_name: "Official Gazette", source_url: null, right_to_share: "official", permission_note: null, words_state: "ready", ...over,
+  source_name: "Official Gazette", source_url: null, right_to_share: "official", permission_note: null, words_state: "ready", scan: null, ...over,
 });
 const edition = (over: Partial<ReferenceEdition> = {}): ReferenceEdition => ({
   edition_id: "e-1", label: "2019", text_date: "2019-04-08", state: "published", published_at: "2026-12-29T08:00:00Z", replaced_at: null, files: [file()], ...over,

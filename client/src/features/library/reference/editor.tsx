@@ -41,11 +41,14 @@ import { Select } from "@/components/ui/select";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
 import { reportFailure } from "@/lib/fault-capture";
+import { ScanNote } from "./scan";
 
 const MB = 1024 * 1024;
 const MAX_MB = Math.round(rules.MAX_BYTES / MB);
 /** How often a file whose words are being read is asked about. */
 const ASK_EVERY_MS = 2500;
+/** And one whose pages are, which takes minutes. */
+const SCAN_EVERY_MS = 8000;
 
 const topicOptions = () => rules.TOPICS.map((t) => ({ value: t.key, label: topicName(t.key) }));
 const regionOptions = () => [
@@ -69,8 +72,8 @@ const needs = (m: ReferenceMissing): string =>
     permission: "",
   })[m];
 
-const wordsOf = (state: ReferenceFile["words_state"]): { label: string; tone: Tone } =>
-  ({
+const wordsOf = ({ words_state: state, scan }: ReferenceFile): { label: string; tone: Tone } =>
+  scan?.state === "reading" ? { label: tr("Making It Searchable"), tone: "blue" } : ({
     reading: { label: tr("Reading Its Words"), tone: "blue" as const },
     ready: { label: tr("Words Read"), tone: "ok" as const },
     scan: { label: tr("Scan"), tone: "warn" as const },
@@ -130,16 +133,17 @@ function KeptInput({ value, onKeep, ...rest }: { value: string | null; onKeep: (
   return <Input {...rest} value={text} onChange={(e) => setText(e.target.value)} onBlur={() => text.trim() !== (value || "") && onKeep(text)} />;
 }
 
-function FileCard({ file: f, notYet, onChange, onReadAgain, onRemove }: {
+function FileCard({ file: f, notYet, onChange, onReadAgain, onScan, onRemove }: {
   file: ReferenceFile;
   /** Added to what people already read: they get it at the next Publish. */
   notYet: boolean;
   onChange: (facts: Parameters<typeof referenceApi.changeFile>[1]) => void;
   onReadAgain: () => void;
+  onScan: (on: boolean) => void;
   onRemove: () => void;
 }) {
   const canAdd = useCan("MOD-64")("create");
-  const words = wordsOf(f.words_state);
+  const words = wordsOf(f);
   const found = f.language && f.language === f.language_found;
   return (
     <div className="space-y-3 rounded-lg border p-3">
@@ -155,9 +159,10 @@ function FileCard({ file: f, notYet, onChange, onReadAgain, onRemove }: {
           <Pill tone={words.tone}><span>{words.label}</span></Pill>
         </div>
       </div>
+      <ScanNote file={f} onSet={onScan} />
       {!f.language && (f.words_state === "scan" || f.words_state === "ready") && (
         <p className="text-xs text-muted-foreground">
-          {f.words_state === "scan" ? tn(f.pages ?? 1, "This is a scan of 1 page, so its language cannot be read. Choose it.", "This is a scan of {{n}} pages, so its language cannot be read. Choose it.") : tr("Its language could not be told from its words. Choose it.")}
+          {f.scan?.state === "reading" ? tr("Its language is found as its first pages are read. You can also choose it now.") : tr("Its language could not be told from its words. Choose it.")}
         </p>
       )}
       <div className="grid gap-3 sm:grid-cols-2">
@@ -199,6 +204,7 @@ export function EditReferenceDialog({ first, onClose, onPublished }: { first: Re
   const [publishing, setPublishing] = React.useState(false);
   const ed = working(doc);
   const reading = Boolean(ed?.files.some((f) => f.words_state === "reading"));
+  const scanning = Boolean(ed?.files.some((f) => f.scan?.state === "reading"));
 
   /** Send a change and show the document as the server now has it. */
   const keep = async (send: Promise<ReferenceDocument>) => {
@@ -212,12 +218,12 @@ export function EditReferenceDialog({ first, onClose, onPublished }: { first: Re
 
   const id = first.document_id;
   React.useEffect(() => {
-    if (!reading) return;
+    if (!reading && !scanning) return;
     const t = setInterval(() => {
       referenceApi.get("own", id).then(setDoc).catch((e) => reportFailure(e, { where: "learning words" })); // asked again in a moment
-    }, ASK_EVERY_MS);
+    }, reading ? ASK_EVERY_MS : SCAN_EVERY_MS);
     return () => clearInterval(t);
-  }, [reading, id]);
+  }, [reading, scanning, id]);
 
   const upload = useUpload<ReferenceDocument>({
     multiple: true,
@@ -321,6 +327,7 @@ export function EditReferenceDialog({ first, onClose, onPublished }: { first: Re
               notYet={!f.live && ed.state === "published"}
               onChange={(facts) => void keep(referenceApi.changeFile(f.file_id, facts))}
               onReadAgain={() => void keep(referenceApi.readAgain(f.file_id))}
+              onScan={(on) => void keep(referenceApi.setScan(f.file_id, on))}
               onRemove={() => void removeFile(f)}
             />
           ))}

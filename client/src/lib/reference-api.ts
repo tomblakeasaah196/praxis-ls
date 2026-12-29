@@ -55,6 +55,8 @@ export const referenceApi = {
   changeFile: (id: string, body: { language?: ReferenceLanguage; source_name?: string | null; source_url?: string | null }) => patch(`/own/files/${id}`, body),
   removeFile: (id: string) => tenant<ReferenceDocument>(`${at}/own/files/${id}`, { method: "DELETE" }),
   readAgain: (id: string) => post(`/own/files/${id}/read`),
+  /** Skip the reading of a scan, or have it made searchable after all. */
+  setScan: (id: string, on: boolean) => post(`/own/files/${id}/scan`, { on }),
   /** To the Trash, for 30 days. */
   remove: (id: string) => tenant(`${at}/own/${id}`, { method: "DELETE" }),
   removed: () => tenant<RemovedReference[]>(`${at}/own/removed`),

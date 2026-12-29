@@ -78,6 +78,12 @@ const pageMap = asyncHandler(async (req, res) => {
   res.set({ "Content-Type": "application/octet-stream", "Content-Encoding": "gzip", "Cache-Control": "private, max-age=3600" }).send(map);
 });
 
+const wordsOn = asyncHandler(async (req, res) => {
+  const { scope, fileId, page } = req.params;
+  const editor = scope === "own" && (await mayAdd(req));
+  res.set("Cache-Control", "private, max-age=300").json({ data: { words: await req.tenantDb((c) => places.wordsOn(c, { scope, fileId, page: Number(page), editor })) } });
+});
+
 /** One of the company's own documents, changed: `args` picks what the write needs from the request. */
 const write = (name, args, status = 200) =>
   asyncHandler(async (req, res) => {
@@ -110,6 +116,6 @@ const staffGet = asyncHandler(async (req, res) => res.json({ data: await platfor
 const staffFile = asyncHandler(async (req, res) => sendFile(req, res, await platform.fileOf(req.params.fileId)));
 
 module.exports = {
-  downloadName, list, get, file, reading, stoppedAt, find, pageMap, write, removed, fromDocument, staff, staffList, staffGet, staffFile,
+  downloadName, list, get, file, reading, stoppedAt, find, pageMap, wordsOn, write, removed, fromDocument, staff, staffList, staffGet, staffFile,
   remove: onTrash(service.remove), restore: onTrash(service.restore), destroy: onTrash(service.destroy),
 };

@@ -994,6 +994,11 @@ const WORDS = {
     go: ["Open the Note", "Ouvrir la note"],
     private: true,
   },
+  "reference.scan_ready": {
+    head: [["{title} can be searched", "La recherche est prête dans {title}"], ["Your scan can be searched", "Votre scan est prêt pour la recherche"]],
+    lead: [["Every page of the scan is read. Its words are now found from Learning and inside the document.", "Toutes les pages du scan sont lues. Ses mots se trouvent maintenant depuis Apprendre et dans le document."]],
+    go: ["Open the Document", "Ouvrir le document"],
+  },
   "calendar_event.participant_invited": {
     head: [["You are invited: {title}", "Invitation\u00a0: {title}"], ["You are invited to an event", "Vous avez une invitation"]],
     lead: [["{actor} invites you. Say whether you are coming.", "Invitation {de actor}. Dites si vous venez."], ["Say whether you are coming.", "Dites si vous venez."]],

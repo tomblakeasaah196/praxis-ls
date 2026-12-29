@@ -18,7 +18,9 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import { loadPdfjs } from "@/lib/pdfjs";
 import { cn } from "@/lib/cn";
 import { tr, tv } from "@/lib/i18n";
-import { boxesOf, type Box, type Run } from "./words";
+import type { ScanWord } from "@/lib/reading-api";
+import { reportFailure } from "@/lib/fault-capture";
+import { boxesOf, isPicture, layWords, type Box, type Run } from "./words";
 
 /** pdf.js draws 1 point as 1 CSS pixel; a printed page at 100% is 96/72 of that. */
 export const ACTUAL = 96 / 72;
@@ -31,6 +33,8 @@ const sharpness = (w: number) => Math.min(3000 / w, Math.max(window.devicePixelR
 
 type Size = { w: number; h: number };
 export type Match = { page: number; nth: number };
+/** The words of a page that is a picture, or null when it has none to give. */
+export type ScanWords = (page: number) => Promise<readonly ScanWord[] | null>;
 export type DeskHandle = { goTo: (page: number) => void; focus: () => void };
 
 export type DeskProps = {
@@ -44,12 +48,13 @@ export type DeskProps = {
   night: boolean;
   query: string;
   match: Match | null;
+  scanWords?: ScanWords;
   onPage: (page: number) => void;
   /** The scale in use, 1 being the printed size. */
   onScale: (scale: number) => void;
 };
 
-export const Desk = React.forwardRef<DeskHandle, DeskProps>(function Desk({ doc, first, title, startAt, zoom, night, query, match, onPage, onScale }, ref) {
+export const Desk = React.forwardRef<DeskHandle, DeskProps>(function Desk({ doc, first, title, startAt, zoom, night, query, match, scanWords, onPage, onScale }, ref) {
   const desk = React.useRef<HTMLDivElement>(null);
   const [box, setBox] = React.useState({ w: 0, h: 0 });
   const [sizes, setSizes] = React.useState<ReadonlyMap<number, Size>>(() => new Map([[1, first]]));
@@ -194,6 +199,7 @@ export const Desk = React.forwardRef<DeskHandle, DeskProps>(function Desk({ doc,
         query={query}
         lit={match?.page === n ? match.nth : null}
         label={`${title}, ${tv("Page {{n}} of {{total}}", { n, total })}`}
+        scanWords={scanWords}
         onSize={onSize}
         onBoxes={onBoxes}
       />,
@@ -232,11 +238,12 @@ type PageProps = {
   /** Which match of this page is the one being looked at. */
   lit: number | null;
   label: string;
+  scanWords?: ScanWords;
   onSize: (n: number, s: Size) => void;
   onBoxes: (n: number, boxes: readonly Box[]) => void;
 };
 
-const Page = React.memo(function Page({ doc, n, top, width, height, night, query, lit, label, onSize, onBoxes }: PageProps) {
+const Page = React.memo(function Page({ doc, n, top, width, height, night, query, lit, label, scanWords, onSize, onBoxes }: PageProps) {
   const canvas = React.useRef<HTMLCanvasElement>(null);
   const over = React.useRef<HTMLDivElement>(null);
   const [painted, setPainted] = React.useState(false);
@@ -275,6 +282,12 @@ const Page = React.memo(function Page({ doc, n, top, width, height, night, query
         if (!live || !layer) return;
         layer.replaceChildren();
         layer.style.setProperty("--scale-factor", String(width / w));
+        const read = scanWords && isPicture(content.items.filter((i) => "str" in i) as Run[]) ? await scanWords(n).catch((e) => void reportFailure(e, { where: "reader scan words" })) : null;
+        if (!live) return;
+        if (read) {
+          setWords(layWords(layer, read, width, height));
+          return;
+        }
         const text = new TextLayer({ textContentSource: content, container: layer, viewport: page.getViewport({ scale: width / w }) });
         await text.render();
         // One span for each run of words; marked content carries none.
@@ -289,7 +302,7 @@ const Page = React.memo(function Page({ doc, n, top, width, height, night, query
       window.clearTimeout(timer);
       task?.cancel();
     };
-  }, [doc, n, width, height, onSize]);
+  }, [doc, n, width, height, scanWords, onSize]);
 
   // The browser keeps a canvas that left the page for a while: a phone runs out.
   React.useEffect(() => {

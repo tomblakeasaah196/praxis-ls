@@ -20,7 +20,7 @@ const api = vi.mocked(referenceLibrary);
 
 const file = (over: Partial<ReferenceFile> = {}): ReferenceFile => ({
   file_id: "f1", live: false, file_name: "Code.pdf", bytes: 3 * 1024 * 1024, pages: 212, language: "fr", language_found: "fr",
-  source_name: "Official Bulletin", source_url: null, right_to_share: "official", permission_note: null, words_state: "ready", ...over,
+  source_name: "Official Bulletin", source_url: null, right_to_share: "official", permission_note: null, words_state: "ready", scan: null, ...over,
 });
 const doc = (over: Partial<ReferenceDocument> = {}): ReferenceDocument => ({
   document_id: "d1", title_en: "Customs Code", title_fr: "Code des douanes", topic: "customs", region: "CEMAC",

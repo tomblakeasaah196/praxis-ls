@@ -26,17 +26,20 @@ import {
 import { useAsync } from "@/lib/useAsync";
 import { useUpload } from "@/lib/use-upload";
 import { fuzzyMatches } from "@/lib/fuzzy-match";
-import { LANGUAGE_LABEL, NEEDS, STATES, WORDS, editionName, languagesOf, nameOf, publishable, size, stateOf, working, type ReferenceState } from "@/lib/reference";
+import { LANGUAGE_LABEL, MAKING_SEARCHABLE, NEEDS, STATES, WORDS, editionName, languagesOf, nameOf, publishable, size, stateOf, working, type ReferenceState } from "@/lib/reference";
 import { Button, ConfirmModal, Empty, Field, Loading, Modal, PageHeader, Pill } from "@/components/ui";
 import { Callout, Segmented } from "@/components/blocks";
 import { FilePicker, UploadList } from "@/components/ui/file-upload";
 import { Select } from "@/components/ui/select";
 import { DateField } from "@/components/DateField";
 import { useToast } from "@/components/Toast";
+import { ReferenceScan } from "./ReferenceScan";
 
 const MB = 1024 * 1024;
 /** How often a file whose words are being read is asked about. */
 const ASK_EVERY_MS = 2500;
+/** And one whose pages are, which takes minutes. */
+const SCAN_EVERY_MS = 8000;
 
 const FILTERS: ReadonlyArray<readonly ["all" | ReferenceState, string]> = [
   ["all", "All"],
@@ -265,6 +268,7 @@ function DocumentPanel({ first, shelf, writable, onClose }: { first: ReferenceDo
   const [removing, setRemoving] = useState<ReferenceFile | null>(null);
   const ed = working(doc);
   const reading = Boolean(ed?.files.some((f) => f.words_state === "reading"));
+  const scanning = Boolean(ed?.files.some((f) => f.scan?.state === "reading"));
 
   /** Send a change and show the document as the server now has it. */
   const keep = useCallback(
@@ -281,13 +285,13 @@ function DocumentPanel({ first, shelf, writable, onClose }: { first: ReferenceDo
   );
 
   useEffect(() => {
-    if (!reading) return;
+    if (!reading && !scanning) return;
     const t = setInterval(() => {
       // @silent:poll asked again in a moment; a real failure shows on the next action.
       referenceLibrary.get(first.document_id).then(setDoc).catch(() => undefined);
-    }, ASK_EVERY_MS);
+    }, reading ? ASK_EVERY_MS : SCAN_EVERY_MS);
     return () => clearInterval(t);
-  }, [reading, first.document_id]);
+  }, [reading, scanning, first.document_id]);
 
   const upload = useUpload<ReferenceDocument>({
     multiple: true,
@@ -373,6 +377,7 @@ function DocumentPanel({ first, shelf, writable, onClose }: { first: ReferenceDo
                 waits={!f.live && ed.state === "published"}
                 onChange={(facts) => keep(referenceLibrary.changeFile(f.file_id, facts))}
                 onReadAgain={() => keep(referenceLibrary.readAgain(f.file_id))}
+                onScan={(on) => keep(referenceLibrary.setScan(f.file_id, on))}
                 onRemove={() => setRemoving(f)}
               />
             ))}
@@ -430,18 +435,19 @@ function DocumentPanel({ first, shelf, writable, onClose }: { first: ReferenceDo
   );
 }
 
-function FileCard({ file: f, writable, waits, onChange, onReadAgain, onRemove }: {
+function FileCard({ file: f, writable, waits, onChange, onReadAgain, onScan, onRemove }: {
   file: ReferenceFile;
   writable: boolean;
   /** Added to a published edition: people read it from the next Publish. */
   waits: boolean;
   onChange: (facts: ReferenceFileFacts) => void;
   onReadAgain: () => void;
+  onScan: (on: boolean) => void;
   onRemove: () => void;
 }) {
   const { fail } = useToast();
   const [opening, setOpening] = useState(false);
-  const words = WORDS[f.words_state];
+  const words = f.scan?.state === "reading" ? MAKING_SEARCHABLE : WORDS[f.words_state];
   const view = async () => {
     // Opened now, on the click: a window opened after the file arrives is blocked as a pop-up.
     const tab = window.open("", "_blank");
@@ -473,6 +479,7 @@ function FileCard({ file: f, writable, waits, onChange, onReadAgain, onRemove }:
           <Pill tone={words.tone}>{words.label}</Pill>
         </div>
       </div>
+      <ReferenceScan file={f} writable={writable} onSet={onScan} />
       <div className="form-grid">
         <Field label="Language" hint="Read from the file's own words. Correct it if it is wrong.">
           <Select
