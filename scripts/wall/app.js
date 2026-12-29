@@ -144,7 +144,7 @@ async function start({ socket = false } = {}) {
 }
 
 /** One request, answered as { status, headers, body: Buffer, ms }. Never throws. */
-function ask({ port, agent, host, method = "GET", path: url, token, body, headers = {}, timeout = 30000 }) {
+function ask({ port, agent, host, method = "GET", path: url, token, body, headers = {}, timeout = 30000, hangUpAfter = 0 }) {
   return new Promise((resolve) => {
     const at = Date.now();
     const data = body === undefined ? null : Buffer.from(JSON.stringify(body));
@@ -170,6 +170,7 @@ function ask({ port, agent, host, method = "GET", path: url, token, body, header
     req.on("error", (err) => resolve({ status: 0, headers: {}, body: Buffer.from(String(err.message)), ms: Date.now() - at, failed: true }));
     if (data) req.write(data);
     req.end();
+    if (hangUpAfter) setTimeout(() => req.destroy(new Error("hung up")), hangUpAfter);
   });
 }
 

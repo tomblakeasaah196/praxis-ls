@@ -25,4 +25,10 @@ const JOBS_NOT_RUN = [
   { name: /^(sandbox-wipe|purge-sweep|backup-run|backup|health-collect|monitoring|platform-|standby|error-maintenance|turn-secret-sync|help-index|help-video-purge|reference-learn|comms-call-canary)/, why: "looks after the server or wipes TEST; writes to nobody of a company" },
 ];
 
-module.exports = { NOT_A_COLLEAGUE, NOT_WRITTEN, JOBS_NOT_RUN };
+/** Pages that rightly close with the wall on, though their address names no person. */
+const OF_A_PERSON = [
+  { path: /^\/api\/tenant\/(invoice-packages\/:id\/sent\/:sendId|portal\/chat\/attachments\/:attachmentId)$/, why: "every invented paper is filed under a staff record, these two included; a real one is filed under its invoice or its client" },
+  { path: /^\/api\/tenant\/leave\/quote$/, why: "asked about a staff record of company A" },
+];
+
+module.exports = { OF_A_PERSON, NOT_A_COLLEAGUE, NOT_WRITTEN, JOBS_NOT_RUN };

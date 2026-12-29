@@ -70,6 +70,12 @@ async function copyToTest(c, tables) {
     }
   }
   await c.query("SET LOCAL session_replication_role = origin");
+  // The numbering of TEST goes on after the rows just put there.
+  const { rows: counted } = await c.query(
+    `SELECT t.relname AS tab, a.attname AS col, pg_get_serial_sequence(format('%I.%I', 'sandbox', t.relname), a.attname) AS seq
+       FROM pg_attribute a JOIN pg_class t ON t.oid = a.attrelid
+      WHERE t.relnamespace = 'sandbox'::regnamespace AND t.relkind = 'r' AND a.attnum > 0 AND NOT a.attisdropped`);
+  for (const r of counted.filter((x) => x.seq)) await c.query(`SELECT setval($1, GREATEST((SELECT max("${r.col}") FROM sandbox."${r.tab}"), 1))`, [r.seq]);
 }
 
 /** Everything the check knows of a filled database, to use it again without filling it (WALL_REUSE=1). */

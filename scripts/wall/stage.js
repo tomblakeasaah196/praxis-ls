@@ -69,10 +69,10 @@ function recallWorld(world) {
 }
 
 /** A copy of a world for one part, with the wall on or off. */
-async function take(world, part, { wall = false } = {}) {
+async function take(world, part, { wall = false, pool } = {}) {
   const { copyOf, dbNameOf } = require("./databases");
   const slug = `${BASE_SLUG}-${world}`;
-  const db = await copyOf({ slug, dbName: dbNameOf(slug) }, `t-${part}`);
+  const db = await copyOf({ slug, dbName: dbNameOf(slug) }, `t-${part}`, { pool });
   await setWall(db, wall);
   return db;
 }

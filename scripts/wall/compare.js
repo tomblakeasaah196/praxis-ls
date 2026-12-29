@@ -16,6 +16,19 @@ function parting(x, y) {
   return { was: cut(x), is: cut(y) };
 }
 
+/** What one text holds more often than the other: { gone, came }, as `name:value` pieces. */
+function pieces(x, y) {
+  const count = (s) => {
+    const m = new Map();
+    for (const [k] of s.matchAll(/"[^"]{1,60}":(?:"[^"]*"|-?[\d.]+|true|false|null)|>[^<>]{1,80}</g)) m.set(k, (m.get(k) || 0) + 1);
+    return m;
+  };
+  const [p, q] = [count(x), count(y)];
+  if (p.size === 0 && q.size === 0 && x !== y) return { gone: [x.slice(0, 80)], came: [y.slice(0, 80)] };
+  const more = (one, two) => [...one].filter(([k, n]) => n > (two.get(k) || 0)).map(([k]) => k);
+  return { gone: more(p, q), came: more(q, p) };
+}
+
 /**
  * `left` is right by construction. Returns the addresses where `right` says
  * something else, and those whose own answer moves from one minute to the next.
@@ -32,6 +45,8 @@ async function compare({ app, left, right, tokensLeft, tokensRight, readers, fou
   const words = async (db, tokens, j) => {
     const res = await app.ask({ host: db.host, path: j.url, token: tokens[j.reader.key], headers });
     out.asked += 1;
+    // A picture has no words, and is drawn anew each time.
+    if (/^image\/(?!svg)/.test(res.headers["content-type"] || "")) return `${res.status} a picture`;
     const { text } = await textOf({ ...res, headers: {} });
     return still({ status: res.status, body: Buffer.from(text) }, [left.host, right.host, left.slug, right.slug], known);
   };
@@ -46,7 +61,10 @@ async function compare({ app, left, right, tokensLeft, tokensRight, readers, fou
     const [p, q] = [x, again].map(sorted);
     if (p !== q) { out.moving.push({ ...at, ...parting(x, again) }); return; }
     if (sorted(x) === sorted(y)) return;
-    out.differ.push({ ...at, ...parting(x, y) });
+    // The same rows in another order: they were written in the same moment.
+    const what = pieces(x, y);
+    if (!what.gone.length && !what.came.length) return;
+    out.differ.push({ ...at, url: j.url, ...parting(x, y), ...what });
   });
   return out;
 }
@@ -54,4 +72,4 @@ async function compare({ app, left, right, tokensLeft, tokensRight, readers, fou
 /** Rows written in the same second come in any order: the order alone is no difference. */
 const sorted = (s) => s.split(/(?<=[}\],\n])/).sort().join("");
 
-module.exports = { compare, parting };
+module.exports = { compare, parting, pieces };

@@ -71,9 +71,10 @@ async function ensureBase() {
 
 /**
  * A copy of `from`, as an organisation of its own: its own address, the same
- * limited role. Replaces an earlier copy of the same name.
+ * limited role. Replaces an earlier copy of the same name. `pool`: how many
+ * connections all its readers share.
  */
-async function copyOf(from, name) {
+async function copyOf(from, name, { pool = 6 } = {}) {
   const slug = `${BASE_SLUG}-${name}`;
   const dbName = dbNameOf(slug);
   assertOurs(dbName);
@@ -99,8 +100,8 @@ async function copyOf(from, name) {
     await c.query("DELETE FROM platform.tenant_database WHERE tenant_id = $1", [id]);
     await c.query(
       `INSERT INTO platform.tenant_database (tenant_id, db_host, db_port, db_name, app_role, secret_ref, pool_max)
-       VALUES ($1, $2, $3, $4, $5, $6, 6)`,
-      [id, config.TENANT_DB_HOST_DEFAULT, config.TENANT_DB_PORT_DEFAULT, dbName, role, `vault:tenant/${BASE_SLUG}/db-password`],
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [id, config.TENANT_DB_HOST_DEFAULT, config.TENANT_DB_PORT_DEFAULT, dbName, role, `vault:tenant/${BASE_SLUG}/db-password`, pool],
     );
     await c.query(
       `INSERT INTO platform.subdomain (tenant_id, host) VALUES ($1, $2) ON CONFLICT (host) DO UPDATE SET tenant_id = EXCLUDED.tenant_id`,
