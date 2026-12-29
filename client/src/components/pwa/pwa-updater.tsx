@@ -29,6 +29,7 @@ import {
   watchRegistration,
 } from "@/lib/pwa-update";
 import { tr } from "@/lib/i18n";
+import { useOnCall } from "@/lib/use-on-call";
 
 export function PwaUpdater() {
   // Tenant-authored copy (Settings › App & PWA › Offline & updates), falling
@@ -109,8 +110,10 @@ export function PwaUpdater() {
   // and this button run the identical code path; two implementations of a
   // service-worker handover is two sets of the bugs that comment describes.
   const applying = useApplyingUpdate();
+  // Not during a call (owner, 29/12/2026): the notice waits until it is over.
+  const onCall = useOnCall();
 
-  if (!updateReady && !offlineReady) return null;
+  if (onCall || (!updateReady && !offlineReady)) return null;
 
   return (
     <div data-transient="" className="fixed inset-x-0 top-3 z-[70] flex justify-center px-3">

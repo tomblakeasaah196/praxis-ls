@@ -104,8 +104,8 @@ device where the quirks live.
 | # | Script | A |
 | --- | --- | --- |
 | Q1 | Dial, and **force-quit the app while the mic permission prompt is still on screen**. Reopen the app and dial again. The mic prompt appears and the call connects — no silent, permanent loss of capture (WebKit bug 252465). | PENDING |
-| Q2 | Start a call, let it run past the screen-sleep timeout. Since PR-4 (audit E13) a call holds **no screen wake lock** (a screen kept on against the cheek taps Mute and Hang up), so the screen sleeps. **The call must still be alive after waking**, both sides still hearing. Record the iOS version. If it died, say so on the PR: the plan is then to bring the lock back with a "controls locked" state. | PENDING |
-| Q3 | *(Withdrawn in PR-4: the "keep your screen on during calls" hint this row described was never built, and E13 removes the screen lock it would have explained. Q2 covers the screen-off case.)* | — |
+| Q2 | Start a call, put the phone down and do not touch it for longer than its screen-sleep time. Since 29/12/2026 a call holds the screen on (field note FN-6): the screen stays lit, turns **black with the time and a slider** after 8 seconds, and **both sides still hear each other**. Press the black screen with a palm: nothing happens. Slide: the controls are back. Record the iOS version. | PENDING |
+| Q3 | Turn on Low Power Mode (some versions then refuse the lock) and start a call. Either the screen stays on as in Q2, or the call says once *"Keep the screen on during this call. When it goes dark, this phone stops the microphone."* Write down which. | PENDING |
 
 ---
 
@@ -192,6 +192,28 @@ only proof that a phone actually moves the sound.
 | O1 | **Desktop with two output devices** (speakers and a headset): a **Sound Output** chooser shows, on System Default. Pick the headset: the voice moves to it and the call does not drop. Pick the speakers: it moves back. | — | — | PENDING | PENDING |
 | O2 | Desktop with ONE output device: no chooser. Desktop Safari (no `setSinkId`): no chooser, whatever is plugged in. | — | — | PENDING | PENDING |
 | O3 | Desktop: choose the headset, then unplug it mid-call. The voice comes back on the system default and the chooser shows System Default. | — | — | PENDING | PENDING |
+
+---
+
+## 5f. The repairs of 29/12/2026 (field notes FN-5 and FN-6)
+
+What only a real phone can show. Everything around these rows is tested with a
+real socket server, a real database or a real browser; how a phone treats its
+microphone, its screen and its networks is not something a test runner can see.
+The owner runs these. V3, V4, V6 and V7 describe what happens after PR 1 of this
+work; PR 2 (automatic return and hold) changes them, and they are run again then.
+
+| # | Script | A | B |
+| --- | --- | --- | --- |
+| V1 | On a call, **leave the screen alone for 2 minutes** while the other person talks and listens. The screen stays on, black with the time and a slider after 8 s. Both sides hear each other all the way, and the slider brings the controls back. | PENDING | PENDING |
+| V2 | On a call, hold the phone **against the cheek** for a minute, moving it about. No mute, no hang-up. | PENDING | PENDING |
+| V3 | On a call, go to **another app for 30 s**, talking all the time, and come back. The call is still on. Write down whether the other person heard you meanwhile (the phone decides), and that they hear you again once you are back. | PENDING | PENDING |
+| V4 | On a call, **answer a phone call** (or a WhatsApp call), talk for 20 s, end it, and come back to Praxis. Write down what each side heard, and whether your microphone came back by itself. | PENDING | PENDING |
+| V5 | On a call, **lock Praxis** (your menu → Lock screen). You both keep talking. The lock screen shows the time, Mute and End Call, and **no name**. Mute works. End Call ends it for both. | PENDING | PENDING |
+| V6 | On a call, go **from Wi-Fi to mobile data** (turn Wi-Fi off). Write down how long the sound was gone, and whether the call came back or ended. Do it once from the side that called and once from the side that was called. | PENDING | PENDING |
+| V7 | On a call, **refresh the page** (B: pull down or the browser menu; A: close the app and open it again). After PR 1 the call ends for both people, neither is left "already on a call", and both have Call Back. | PENDING | PENDING |
+| V8 | Refuse the microphone when Answer asks for it. **The ring stays**, with the reason. Allow it in the settings and press Answer again: the call connects. | PENDING | PENDING |
+| V9 | While on a call, have a third person ring you. Nothing rings, your call shows *"<name> called"*, they read that you are on another call, and afterwards it is a missed call with Call Back. | PENDING | PENDING |
 
 ---
 

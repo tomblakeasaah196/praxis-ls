@@ -449,7 +449,7 @@ module.exports = {
       );
     }
     return calls.reportFailure(c, {
-      id: req.params.id, actor: actor(req), tenantMeta: req.tenant, env: COMMS_ENV,
+      id: req.params.id, actor: actor(req), stage: clip(b.stage, 40), tenantMeta: req.tenant, env: COMMS_ENV,
     });
   }),
   // FN-2: "my audio is still up", over HTTP because the socket may not be.
@@ -457,6 +457,9 @@ module.exports = {
     id: req.params.id, actor: actor(req), tenantMeta: req.tenant, env: COMMS_ENV,
   })),
   listCalls: A((c, req) => calls.listCalls(c, actor(req))),
+  currentCall: A((c, req) => calls.currentCall(c, actor(req))),
+  // By the call's own key (smartcomm.call.key.js), which has just read the row.
+  heldCall: (req, res) => res.json({ data: calls.heldCallState(req.heldCall) }),
   // The outside companies are named to whoever administers settings; everyone
   // else is told that outside services do it (owner, 26/12/2026).
   callProcessing: asyncHandler(async (req, res) => {

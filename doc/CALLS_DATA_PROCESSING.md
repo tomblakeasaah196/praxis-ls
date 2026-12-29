@@ -31,6 +31,16 @@ on. Even then, the person being called can choose **Answer without recording**;
 the server records that choice on the call (`comms_call.recording_declined_at`)
 and neither side records.
 
+**What is said on mute is not recorded.** While a person is muted their part of
+the recording holds silence (since 29/12/2026; recordings made before that are
+left as they are).
+
+**A call goes on when Praxis is locked, and so does its recording.** The session
+ends with the lock. Until the recording has come up the page holds a signed key
+for this one call, which opens nothing else and stops working when the recording
+is in, 10 minutes after the call at the latest, or when the account is switched
+off. The lock screen says that a call is on and never with whom.
+
 The company's call settings are the same in LIVE and TEST: calls are real in
 both modes, so the settings service reads and saves them on LIVE whichever mode
 is on screen.

@@ -114,6 +114,7 @@ export class CallRecorder {
   private armed = false;
   private stopped = false;
   private retargets = 0;
+  private muted = false;
 
   constructor(opts: {
     callId: string;
@@ -129,6 +130,21 @@ export class CallRecorder {
 
   private now(): number {
     return this.deps.now ? this.deps.now() : Date.now();
+  }
+
+  /**
+   * Mute, for the recording (owner, 29/12/2026). The call's Mute disables its
+   * own track; this recorder records a clone, which went on hearing the room.
+   * The clone is disabled with it, so the recording holds silence for that time
+   * and its length stays in step with the call.
+   */
+  setMuted(muted: boolean): void {
+    this.muted = muted;
+    this.followMute();
+  }
+
+  private followMute(): void {
+    if (this.ownTrack) this.ownTrack.enabled = !this.muted;
   }
 
   /** Parts that could not be kept. */
@@ -156,6 +172,7 @@ export class CallRecorder {
     const source = await recordingStream(stream);
     this.stream = source.stream;
     this.ownTrack = source.own;
+    this.followMute();
     if (this.stopped) {
       this.ownTrack?.stop();
       return;
@@ -216,6 +233,8 @@ export class CallRecorder {
     const oldTrack = this.ownTrack;
     const oldStream = this.stream;
     this.stream = source.stream;
+    // Before the new recorder starts: not a word of a muted room in it.
+    if (source.own) source.own.enabled = !this.muted;
     let next: Segment;
     try {
       next = this.startSegment();
@@ -228,6 +247,7 @@ export class CallRecorder {
     }
     this.retargets += 1;
     this.ownTrack = source.own;
+    this.followMute();
     this.current = next;
     if (this.timer) clearTimeout(this.timer);
     this.schedule();
