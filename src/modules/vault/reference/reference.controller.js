@@ -1,4 +1,3 @@
-// ai:none: Praxis AI learns these texts in its own update (it finds the page and shows the sentence, never explains the law); until then it is given no way to list or read them.
 "use strict";
 /**
  * The Learning library over HTTP: a company's readers and those who may add
@@ -6,7 +5,7 @@
  * (/api/platform/reference-library). See reference.routes.js for who may call
  * what; every decision about a document is the engine's.
  */
-const { asyncHandler } = require("../../../utils/errors");
+const { AppError, asyncHandler } = require("../../../utils/errors");
 const { sendPart } = require("../../../shared/http/send-range");
 const { contentDisposition } = require("../../../shared/http/content-disposition");
 const identityCache = require("../../../shared/cache/identity-cache");
@@ -15,6 +14,9 @@ const vault = require("../document_vault/document_vault.service");
 const service = require("./reference.service");
 const platform = require("./reference.platform");
 const places = require("./reference.reading");
+const { findPages } = require("./reference.find");
+const governance = require("../../ai/governance/governance.service");
+const { appLanguage } = require("../../../shared/notifications/mail/language");
 
 /** "Customs Code, 2019 (FR).pdf": what the file is saved as, in its own language. */
 function downloadName({ language, title_en: en, title_fr: fr, label }) {
@@ -51,7 +53,7 @@ const file = asyncHandler(async (req, res) => {
   await sendFile(req, res, await req.tenantDb((c) => service.fileOf(c, req.params.scope, req.params.fileId, { editor })));
 });
 
-/** What the reader needs before the first page: the table of contents, and the page this person stopped at. */
+/** What the reader needs before the first page: the table of contents, the page this person stopped at, and what they highlighted. */
 const reading = asyncHandler(async (req, res) => {
   const { shelf, itemId } = req.params;
   const editor = shelf === "own" && (await mayAdd(req));
@@ -62,10 +64,33 @@ const stoppedAt = asyncHandler(async (req, res) => {
   await req.tenantDb((c) => places.stop(c, { userId: req.user.user_id, shelf, itemId, page: req.body.page }));
   res.json({ data: { page: req.body.page } });
 });
+const addHighlight = asyncHandler(async (req, res) => {
+  const { shelf, itemId } = req.params;
+  const editor = shelf === "own" && (await mayAdd(req));
+  res.status(201).json({ data: await req.tenantDb((c) => places.highlight(c, { userId: req.user.user_id, shelf, itemId, editor, ...req.body })) });
+});
+const recolour = asyncHandler(async (req, res) => {
+  res.json({ data: await req.tenantDb((c) => places.recolour(c, { userId: req.user.user_id, id: req.params.highlightId, colour: req.body.colour })) });
+});
+const removeHighlight = asyncHandler(async (req, res) => {
+  await req.tenantDb((c) => places.unhighlight(c, { userId: req.user.user_id, id: req.params.highlightId }));
+  res.json({ data: { removed: true } });
+});
 const find = asyncHandler(async (req, res) => {
   const { scope, fileId } = req.params;
   const editor = scope === "own" && (await mayAdd(req));
   res.json({ data: { pages: await req.tenantDb((c) => places.find(c, { scope, fileId, q: req.query.q, editor })) } });
+});
+
+/** Praxis AI finds the page, for somebody who asked in a note. In the assistant it is `find_in_learning` (reference.ai.js). */
+const ask = asyncHandler(async (req, res) => {
+  const lang = await req.tenantDb(async (c) => {
+    const gate = await governance.canUseFeature(c, { featureKey: "learning.ask" });
+    if (gate.budget_used_up) throw new AppError("AI_BUDGET_USED_UP", "This month's AI budget is used up. You can still search the text yourself.", 403);
+    if (!gate.allowed) throw new AppError("AI_UNAVAILABLE", "Praxis AI is not switched on for your company. You can still search the text yourself.", 403);
+    return appLanguage(c, req.user.user_id);
+  });
+  res.json({ data: { pages: await findPages((fn) => req.tenantDb(fn), { ...req.body, lang }) } });
 });
 
 /** What the reader puts after the file it reads in pieces, to find any page of it at once. 204: it has none. */
@@ -116,6 +141,6 @@ const staffGet = asyncHandler(async (req, res) => res.json({ data: await platfor
 const staffFile = asyncHandler(async (req, res) => sendFile(req, res, await platform.fileOf(req.params.fileId)));
 
 module.exports = {
-  downloadName, list, get, file, reading, stoppedAt, find, pageMap, wordsOn, write, removed, fromDocument, staff, staffList, staffGet, staffFile,
+  downloadName, list, get, file, reading, stoppedAt, addHighlight, recolour, removeHighlight, find, ask, pageMap, wordsOn, write, removed, fromDocument, staff, staffList, staffGet, staffFile,
   remove: onTrash(service.remove), restore: onTrash(service.restore), destroy: onTrash(service.destroy),
 };

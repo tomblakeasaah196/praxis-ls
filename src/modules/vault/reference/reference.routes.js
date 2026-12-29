@@ -18,6 +18,7 @@ const express = require("express");
 const { authMiddleware } = require("../../../middleware/auth");
 const { requirePermission } = require("../../../middleware/rbac");
 const { requireCap } = require("../../../middleware/platform-auth");
+const { makeLimiter } = require("../../../shared/http/rate-limit");
 const c = require("./reference.controller");
 const v = require("./reference.validator");
 const { PIECE_BYTES } = require("./reference.engine");
@@ -74,6 +75,12 @@ router.get("/:scope/files/:fileId/find", v.fileInScope, v.words, c.find);
 // Where the reader stopped, theirs alone: one row per person, keyed on the caller.
 router.get("/reading/:shelf/:itemId", v.reading, c.reading);
 router.put("/reading/:shelf/:itemId", v.reading, v.stoppedAt, c.stoppedAt);
+// Their coloured highlights, theirs alone in the same way.
+router.post("/reading/:shelf/:itemId/highlights", v.reading, v.highlight, c.addHighlight);
+router.patch("/reading/highlights/:highlightId", v.highlightId, v.recolour, c.recolour);
+router.delete("/reading/highlights/:highlightId", v.highlightId, c.removeHighlight);
+// Which page answers a question. It reads what they may all read, so a sign-in is enough; each one costs a vendor call.
+router.post("/ask", makeLimiter({ name: "learning-ask", max: 20, windowMs: 60000, keyGenerator: (req) => `learning-ask:${req.tenant.slug}:${req.user.user_id}` }), v.ask, c.ask);
 router.get("/:scope/:documentId", v.inScope, c.get);
 router.post("/own/from-document", mayAdd, v.fromDocument, c.fromDocument);
 mountWrites(router, "/own", mayAdd, c.write);

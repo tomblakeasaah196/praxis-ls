@@ -102,18 +102,20 @@ export function ReferencePage() {
   // The text being read is in the address too: Back leaves it, and a link opens one exact page.
   const text = useRecordParam(documents?.flatMap((d) => [d.edition, ...d.earlier, d.draft].flatMap((e) => e?.files ?? [])), (f) => f.file_id, { param: "read" });
   const reading = text.id ? documents?.find((d) => fileIn(d, text.id as string)) : null;
-  const [linked, setLinked] = React.useState<{ file: string; page: number } | null>(null);
+  const [linked, setLinked] = React.useState<{ file: string; page: number; words: string | null } | null>(null);
   const page = params.get("page");
+  const find = params.get("find");
   React.useEffect(() => {
     // Taken out of the address once used: a reload comes back to where the reader stopped.
     if (page === null || !documents) return;
-    setLinked(text.id && Number(page) >= 1 ? { file: text.id, page: Number(page) } : null);
+    setLinked(text.id && Number(page) >= 1 ? { file: text.id, page: Number(page), words: find } : null);
     setParams((prev) => {
       const p = new URLSearchParams(prev);
       p.delete("page");
+      p.delete("find");
       return p;
     }, { replace: true });
-  }, [page, documents, text.id, setParams]);
+  }, [page, find, documents, text.id, setParams]);
 
   // Move to Learning (the Library's Documents) lands here with its new draft open.
   const wantsEdit = params.get("edit") === "1";
@@ -319,6 +321,7 @@ export function ReferencePage() {
           doc={reading}
           fileId={text.id}
           page={linked?.file === text.id ? linked.page : null}
+          words={linked?.file === text.id ? linked.words : null}
           onFile={(id) => text.preselect(fileIn(reading, id)!.file)}
           onClose={() => {
             setLinked(null);

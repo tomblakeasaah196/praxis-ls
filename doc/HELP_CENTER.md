@@ -435,7 +435,8 @@ whatever is left. Two branches that both hold a picture: keep main's.
   overlays) counts for a screen of the same feature, as before, and not for others. A window the frame opens
   only when something in it is pressed is marked where it is imported,
   `import(/* @guide:pressed */ "…")`, and left out: the task form that My Notes opens is in no other
-  screen's picture.
+  screen's picture. Shared code marks its own so too: My Notes beside a document is not counted for the page
+  the document was opened from.
 - **The spec's `sources:`**, as written.
 
 **When the gate is not sure, it counts more, never less.** If the walk meets an import whose file

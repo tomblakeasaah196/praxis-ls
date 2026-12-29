@@ -102,3 +102,36 @@ describe("moving about", () => {
     expect(sessionStorage.getItem("praxis.notes.open")).toBeNull();
   });
 });
+
+describe("a sentence from the document being read", () => {
+  const quote = { text: "The sentence", from: { name: "Customs Code", page: 46 } };
+
+  it("goes in the note being written, and is waiting there when My Notes is opened", async () => {
+    N.openNotes();
+    type("First point");
+    const { id } = now();
+    N.closeNotes();
+    expect(await N.noteDown(quote, { show: false })).toBe(true);
+    expect(N.getNotesState().open).toBe(false);
+    N.openNotes();
+    expect(now().id).toBe(id);
+    expect(JSON.stringify(now().doc)).toMatch(/First point.*The sentence/);
+  });
+
+  it("opens My Notes on it where there is room, and starts its own note when the last one was deleted", async () => {
+    const { getNote } = await import("@/lib/notes-api");
+    const { ApiError } = await import("@/lib/api-client");
+    vi.mocked(getNote).mockRejectedValueOnce(new ApiError("NOTE_NOT_FOUND", "", 404));
+    N.openNote("gone");
+    await N.noteDown(quote, { show: true });
+    expect(N.getNotesState().open).toBe(true);
+    expect(now()).toMatchObject({ load: "ready", title: "Customs Code" });
+  });
+
+  it("turns the page of the text on screen, and only of that one", () => {
+    const stopTurning = N.turnsPages((to) => to === "/here");
+    expect([N.turnTo("/here"), N.turnTo("/there")]).toEqual([true, false]);
+    stopTurning();
+    expect(N.turnTo("/here")).toBe(false);
+  });
+});

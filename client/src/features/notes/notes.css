@@ -202,3 +202,49 @@
 .note-doc .note-task[data-tone="bad"]::before {
   background: rgb(var(--bad-fill));
 }
+
+/* A sentence taken from a document, and under it the page it is on (quote-line.ts). */
+.note-doc [data-from] {
+  margin: 6px 0;
+  padding: 8px 10px 8px 12px;
+  border-left: 3px solid var(--primary);
+  border-radius: 0 6px 6px 0;
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
+}
+.note-doc .note-from {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 2px;
+  border-radius: 4px;
+  color: var(--muted-foreground);
+  font-size: 0.86em;
+  font-weight: 600;
+  text-align: left;
+  user-select: none;
+}
+/* What the editor puts after anything that is not text: here, an empty line under it. */
+.note-doc .note-from ~ :is(.ProseMirror-separator, .ProseMirror-trailingBreak) {
+  display: none !important; /* the editor's own says inline !important */
+}
+.note-doc button.note-from {
+  color: var(--primary-ink);
+  cursor: pointer;
+}
+.note-doc button.note-from:hover,
+.note-doc button.note-from:focus-visible {
+  text-decoration: underline;
+}
+@media (pointer: coarse) {
+  .note-doc button.note-from {
+    min-height: 36px;
+  }
+}
+
+/* Under a line that asks something: Ask Praxis AI, and what it found (ask-praxis.tsx). */
+.note-doc .note-ask {
+  margin: 2px 0 8px;
+  padding: 0 6px;
+  line-height: 1.5;
+  user-select: none;
+}

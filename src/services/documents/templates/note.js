@@ -3,7 +3,8 @@
 /**
  * One person's note from My Notes, on the company's letterhead (owner decision,
  * 25/12/2026). It reads as the note does on screen: headings, points, ticked
- * and unticked boxes, starred lines on their tint with a star in the margin.
+ * and unticked boxes, starred lines on their tint with a star in the margin,
+ * and a sentence taken from a document with its name and page under it.
  *
  * It carries no number, no seal and no signature: it is what somebody wrote
  * down, and it says who and when. The note prints in the words it was written
@@ -26,6 +27,9 @@ const WORDS = {
   of: L("of", "sur"),
 };
 
+/** What a line was taken from, under it. */
+const source = (from, w) => (from ? `<span class="src">${k.esc(from.name)} · ${w(WORDS.page).toLowerCase()} ${from.page}</span>` : "");
+
 const MARK = { bold: "b", italic: "i", underline: "u", strike: "s", highlight: "mark" };
 
 function inline(nodes) {
@@ -42,15 +46,16 @@ const STAR = '<svg class="st" viewBox="0 0 24 24" aria-hidden="true"><path d="M1
 const BOX = (done) =>
   `<svg class="bx" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/>${done ? '<path d="M7.5 12.3l3.1 3.1 6-6.6"/>' : ""}</svg>`;
 
-function block(n) {
+function block(n, w) {
   if (n.type === "paragraph" || n.type === "heading") {
     const tag = n.type === "heading" ? "h2" : "p";
-    const starred = n.attrs && n.attrs.starred;
-    return `<${tag}${starred ? ' class="on"' : ""}>${starred ? STAR : ""}${inline(n.content) || "&nbsp;"}</${tag}>`;
+    const { starred, from } = n.attrs || {};
+    const is = [starred && "on", from && "quote"].filter(Boolean).join(" ");
+    return `<${tag}${is ? ` class="${is}"` : ""}>${starred ? STAR : ""}${inline(n.content) || "&nbsp;"}${source(from, w)}</${tag}>`;
   }
   const items = (n.content || []).map((i) => {
     const done = i.attrs && i.attrs.checked === true;
-    const inside = (i.content || []).map(block).join("");
+    const inside = (i.content || []).map((x) => block(x, w)).join("");
     return n.type === "taskList" ? `<li class="${done ? "done" : ""}">${BOX(done)}<div>${inside}</div></li>` : `<li>${inside}</li>`;
   }).join("");
   if (n.type === "orderedList") return `<ol>${items}</ol>`;
@@ -77,6 +82,8 @@ function style(cfg, fonts) {
     .nt .done > div > p:first-child { color: ${c.muted}; text-decoration: line-through; }
     .nt .on { background: ${c.accent}14; border-radius: 1mm; box-shadow: 0 0 0 0.7mm ${c.accent}14; }
     .nt .st { position: absolute; left: 0; width: 4mm; height: 4mm; margin-top: 0.8mm; fill: ${c.accent}; }
+    .nt .quote { border-left: 0.8mm solid ${c.accent}; padding: 0.6mm 0 0.6mm 3mm; }
+    .nt .src { display: block; margin-top: 0.6mm; font-size: 9pt; color: ${ink}; }
     .nt mark { background: ${c.accent}33; color: inherit; }
     .nt a { color: ${ink}; }
   </style>`;
@@ -109,7 +116,7 @@ function toHtml(note, cfg = {}, entity = {}, fonts = {}) {
     `<meta name="praxis-page-footer" content="${k.esc(foot(cfg, w))}">`,
     style(cfg, fonts),
     k.standardHead(entity, cfg, { title: L(title, title), meta }),
-    `<div class="nt">${(note.doc.content || []).map(block).join("")}</div>`,
+    `<div class="nt">${(note.doc.content || []).map((n) => block(n, w)).join("")}</div>`,
   ].join("");
   return k.shell(title, body, cfg);
 }

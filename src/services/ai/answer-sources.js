@@ -185,6 +185,11 @@ function buildSources(reads) {
       help.push(...r.result.notes.slice(0, 3).map((n) => ({ label: String(n.title).slice(0, 60), href: n.link, kind: "record" })));
       continue;
     }
+    // Pages of the Learning texts: each opens at its page, the sentence lit on it.
+    if (r.actionKey === "find_in_learning" && r.result && Array.isArray(r.result.pages)) {
+      help.push(...r.result.pages.map((p) => ({ label: pageLabel(p), href: p._shown || p.link, kind: "record" })));
+      continue;
+    }
     const screen = screenFor(r.actionKey);
     if (!screen) continue;
 
@@ -214,9 +219,9 @@ function buildSources(reads) {
       kind: rows === null ? "report" : "record",
     });
   }
-  // The Help Center's sections and moments, and the person's own notes: each its
-  // own chip, opening the guide at its step, the player at its second or that
-  // note. Already cut to this person by the read itself (help.ai.js,
+  // The Help Center's sections and moments, the person's own notes and the pages
+  // of Learning: each its own chip, opening the guide at its step, the player at
+  // its second, that note or that page. Already cut to this person by the read itself (help.ai.js,
   // notes.ai.js), so nothing here can cite what they may not open.
   const seen = new Set(out.map((x) => x.href));
   for (const h of help) {
@@ -226,6 +231,9 @@ function buildSources(reads) {
   }
   return out;
 }
+
+/** "Customs Code, 2019 · p. 52", the page kept whatever the name is cut to: "p." is said in both languages. */
+const pageLabel = (p) => `${String(p.document).slice(0, 48)} · p. ${p.page}`;
 
 /** search_help's result as chips: at most three sections and two moments, the best first. */
 function helpSources(result) {

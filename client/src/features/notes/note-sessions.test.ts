@@ -344,3 +344,27 @@ it("sets a reminder on the note the server has, and shows it", async () => {
   expect(api.saveNote).toHaveBeenCalledTimes(1);
   expect(S.sessionOf(k)!.remindAt).toBe("2026-12-28T08:00");
 });
+
+describe("a sentence taken from a document", () => {
+  const from = { name: "Customs Code", page: 46 };
+  const lines = (k: string) => (S.sessionOf(k)!.doc.content as { attrs?: unknown; content?: { text: string }[] }[]).map((l) => [l.content?.[0]?.text ?? "", l.attrs ? "from" : ""]);
+
+  it("starts a note named after the document, and goes under the words of one already written", async () => {
+    const k = S.startNote();
+    expect(await S.addQuote(k, { text: "One", from })).toBe(true);
+    expect(S.sessionOf(k)!.title).toBe("Customs Code");
+    expect(lines(k)).toEqual([["One", "from"], ["", ""]]);
+    S.write(k, { title: "Mine" });
+    await S.addQuote(k, { text: "Two", from });
+    expect(S.sessionOf(k)!.title).toBe("Mine");
+    expect(lines(k)).toEqual([["One", "from"], ["Two", "from"], ["", ""]]);
+  });
+
+  it("waits for a note that is still opening, and says when it cannot be written in", async () => {
+    server.set("n1", { rev: 1, title: "", doc: doc("Left earlier"), is_starred: false });
+    const k = S.openSession("n1");
+    expect(await S.addQuote(k, { text: "One", from })).toBe(true);
+    expect(lines(k).map((l) => l[0])).toEqual(["Left earlier", "One", ""]);
+    expect(await S.addQuote(S.openSession("gone"), { text: "One", from })).toBe(false);
+  });
+});

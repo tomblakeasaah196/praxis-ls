@@ -21,6 +21,7 @@ const { logger } = require("../../../config/logger");
 const scanPage = require("../../../services/scan-page");
 const scanWords = require("../../../services/scan-words");
 const languages = require("./reference.language");
+const learning = require("./reference.learn");
 
 /** Pages a job reads before the next scan has its turn: the file is fetched once for them. */
 const PAGES_A_JOB = 5;
@@ -117,6 +118,7 @@ async function readPages({ repo, tx, withDb, fileId, fetchPdf, ask, done, stoppi
     remember(fileId, page.cleanFirst);
     await withDb((db) => tx(db, async (c) => {
       const kept = await repo.savePicture(c, fileId, next.page, { ...page, took: Date.now() - began });
+      if (kept) await learning.cut(c, repo, file, next.page, [{ page: next.page, words: page.text, language: page.language }]);
       if (!kept || kept.language) return;
       const called = (await repo.pageLanguages(c, fileId)).filter(Boolean);
       if (called.length >= ENOUGH_PAGES) await repo.languageSeen(c, fileId, languages.ofFile(called));

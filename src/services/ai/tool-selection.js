@@ -92,6 +92,8 @@ const CORE_TOOLS = new Set([
   "search_help",
   // Their own notes: "what did we agree with the transporter?" names no module at all.
   "search_my_notes",
+  // Learning: "how long can a trial period last?" names no law and no screen.
+  "find_in_learning",
   "create_client", "open_dossier", "list_dossiers", "list_clients", "list_leads",
   "list_quote_requests", "list_quotations", "list_final_invoices", "receivables_ageing", "get_trial_balance",
   "list_suppliers", "list_purchase_orders", "list_employees", "list_vehicles", "list_inventory", "list_costings",

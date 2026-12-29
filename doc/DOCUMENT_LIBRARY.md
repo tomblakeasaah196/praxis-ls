@@ -250,13 +250,74 @@ from **Full Screen** on every PDF of the Library, where the small view stays as 
   more to fetch.
 - A connection that drops says so, with Try Again, and the pages come back by themselves when it returns.
 
+### My Notes beside the page
+
+- **Where it stands.** From 1024 pixels wide, My Notes is a panel beside the page, in full screen too
+  (`client/src/features/notes/notes-beside.tsx`), and its window stands aside. Narrower, it is its own window
+  over the page, and on a phone the whole screen. It is always the same My Notes: the same note, open or
+  closed as it was.
+- **Add to My Notes.** Words selected on a page go under the note being written (the one left within the last
+  30 minutes, or a new one named after the document), between quotation marks of their language. A word cut at
+  the end of a line is whole again. It works on a scan too, with the words we read there.
+- **The way back.** The line keeps the document's name, the page and the address (`from` on the paragraph,
+  `cleanFrom` in `packages/shared/schemas/my-note.js`), and says "Customs Code, page 46" under it. A press
+  turns the open text to that page, or opens it from any screen. Only an address of the Library is kept. A
+  replaced edition still opens, marked Replaced: a note stays on the page it was written on.
+- **In TEST** the line keeps the name and the page, with nothing to press: there is one notebook, and a
+  document of TEST is not in LIVE.
+- **Tidy Up never touches such a line.** It is what is printed, so it stays word for word. The PDF of the
+  note, Send Note, the notes search and Praxis AI all say where it comes from.
+
+### Highlights
+
+- **Four colours**, beside Add to My Notes when words are selected. A press on a highlight brings the same bar
+  back, to change its colour or remove it (with Undo). They are listed in the Highlights tab beside Chapters.
+- **Seen by one person.** Every statement on `reading_highlight` (tenant 16350) is keyed on the caller, in
+  `reference.reading.js`. No role sees somebody else's. LIVE and TEST have their own.
+- **Kept by place, not by words**: the page and a box for each line, in ten-thousandths of the page. A file
+  never changes (another edition is another file), so they never move, on a scan too. A new edition starts
+  without any; the old one keeps its own.
+- One that covers others takes their place. A text deleted for good takes its highlights and reading places
+  with it (`reference.forget.js`), for Learning and for the Library's Trash.
+
+### Praxis AI finds the page
+
+A question in French or English opens the right page and shows the sentence that is on it (owner,
+29/12/2026). **It finds and it does not explain.** The sentence is cut out of the page word for word
+(`reference.find.js`); no model writes any of it, so a law cannot be misquoted.
+
+- **Where it is asked.** A line of a note that ends with a question mark has an Ask Praxis AI button under it
+  (`client/src/features/notes/ask-praxis.tsx`), and the assistant has the tool `find_in_learning`
+  (`reference.ai.js`), whose answer comes with the rule to quote, to link and to add nothing. From a note,
+  the text being read is asked first, and the others only when it says nothing. The answer is drawn beside the
+  note and never kept in it.
+- **What opens** is the page with the sentence lit on it: `&find=<words>` after the page in the address
+  (`pageLink` in `packages/shared/rules/reference.js`), which the reader looks for as if it had been typed.
+- **Passages.** When a page's words are read, they are cut into passages of a few sentences
+  (`reference.passages.js`), one per article where the text has articles; a list of contents gives none.
+  They are kept in `reference_passage` (platform 0157, tenant 16360): the place of the words, the terms they
+  are found by, and their meaning once it is learnt. Not in `ai_source`: the re-index of a deploy removes
+  from there what is not a document of the release, and would make it forget.
+- **By words always, by meaning when it can** (`reference.ranking.js`). Words need no vendor. Meaning is what
+  finds a French page for an English question. "Article 45" is found by its number, and asked how long or how
+  much, a sentence with a figure comes first. When nothing answers well enough, it says so.
+- **What is searched is what is on the shelf**: published files. Before a new edition replaces another its
+  passages are ready, and the old one's are deleted in the same step as Publish. `reference-learn` (at boot,
+  then every fifteen minutes) learns the Included texts on our account, once for every company. A company's
+  own are learnt with its AI memory (`ai-memory-refresh`), and only when `ai.vectorization` is on: off,
+  nothing of them is sent anywhere, and they are still found by their words.
+- **Hard to read, never quoted.** A page marked `unsure` is opened and not quoted, and so is a sentence that
+  holds one `doubtful` word (Scans, below).
+
 ### Scans
 
 A scan becomes searchable by itself, on our own server, for free. Nobody is asked anything.
 
 - **Which pages.** When a file's words are read, a page with fewer than 25 characters of its own and a
-  picture on it is marked for reading (`src/services/pdf-words.js`). A page's own words are always
-  better, so in a mixed file only the pages without any are read. An empty page is left alone.
+  picture on it is marked for reading (`src/services/pdf-words.js`). So is one with under 200 characters
+  and pictures over half of it: some laws are published as a photo of each page under a typed heading. A
+  page's own words are always better, so in a mixed file only those pages are read. An empty page is left
+  alone. What a release learns to read is looked for as it starts, then every six hours.
 - **How** (`src/services/scan-page.js`). The page is drawn as a picture and read by `tesseract`, in French
   and English, which comes with the worker's image. One page at a time, one thread, lowest priority. A
   job reads five pages and asks for the next, so two scans take turns.

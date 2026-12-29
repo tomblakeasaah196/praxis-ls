@@ -11,9 +11,11 @@ const { logger } = require("../../../config/logger");
 const { audit } = require("../../../shared/events/emit");
 const platformDb = require("../../../services/platform/db");
 const { enqueue } = require("../../../jobs/queue-producer");
+const { isVectorizationOn } = require("../../../services/ai/memory-access");
 const vault = require("../document_vault/document_vault.service");
 const trash = require("../document_vault/document_vault.trash");
 const { engineFor } = require("./reference.engine");
+const { forgetReading } = require("./reference.forget");
 
 const MODULE = "MOD-64";
 const included = engineFor("included");
@@ -91,6 +93,15 @@ async function queueScan(scope, fileId, from, where = {}) {
   await enqueue("reference-scan", "pages", { scope, fileId, ...where }, {
     jobId: `reference-scan-${fileId}-${from}`, attempts: 5, backoff: { type: "exponential", delay: 60000 }, removeOnComplete: true, removeOnFail: true,
   });
+}
+
+/**
+ * Praxis AI learns the company's own texts, where the company keeps an AI memory:
+ * switched off, nothing of them is sent, and they are found by their words alone.
+ */
+async function learnOwn(withDb, options) {
+  if (!(await withDb((c) => isVectorizationOn(c)))) return { skipped: "ai.vectorization off" };
+  return own.learn(withDb, options);
 }
 
 /** A scan of the company's own is ready: whoever added it, or asked for it again, is told. */
@@ -184,8 +195,10 @@ async function restore(c, ctx, id) {
 
 /** Delete for good, from the Trash only. */
 async function destroy(c, ctx, id) {
-  if (!(await own.repo.one(c, id, { removed: true }))) throw new AppError("REFERENCE_NOT_FOUND", "That document is not in the Trash.", 404);
+  const doc = await own.repo.one(c, id, { removed: true });
+  if (!doc) throw new AppError("REFERENCE_NOT_FOUND", "That document is not in the Trash.", 404);
   const out = await own.destroy(c, id);
+  await forgetReading(c, "own", doc.editions.flatMap((e) => e.files).map((f) => f.file_id));
   await note(c, ctx, "deleted_for_good", { document_id: id, title_en: out.title });
   return { deleted: true, document_id: id };
 }
@@ -249,4 +262,4 @@ async function leaveLibrary(c, ctx, doc) {
   await own.repo.setMovedFrom(c, doc.document_id, null);
 }
 
-module.exports = { MODULE, list, get, fileOf, textOf, writes, removed, remove, restore, destroy, tidy, fromDocument, queueReading, queueScan, tellScanned, included, own };
+module.exports = { MODULE, list, get, fileOf, textOf, writes, removed, remove, restore, destroy, tidy, fromDocument, queueReading, queueScan, learnOwn, tellScanned, included, own };

@@ -32,6 +32,7 @@ const pdfWork = require("../../../services/pdf-work");
 const { repoFor } = require("./reference.repo");
 const languages = require("./reference.language");
 const scans = require("./reference.scan");
+const learning = require("./reference.learn");
 
 /** Each piece is 5 MiB: S3 refuses a smaller one, and every proxy in front of us lets it by. */
 const PIECE_BYTES = 5 * 1024 * 1024;
@@ -408,12 +409,16 @@ function engineFor(scope) {
     const words = read.pages.map((text, i) => ({ page: i + 1, language: languages.ofPage(text), words: text, picture: pictures.has(i + 1) }));
     const scan = pictures.size > 0;
     if (languages.isScan(pictures.size, read.pages.length)) {
-      await withDb((db) => tx(db, (c) => repo.saveWords(c, fileId, { state: "scan", pages: words.length, chapters: read.chapters, words, map })));
+      await withDb((db) => tx(db, async (c) => {
+        await repo.saveWords(c, fileId, { state: "scan", pages: words.length, chapters: read.chapters, words, map });
+        await learning.cut(c, repo, f, null, words);
+      }));
       return { state: "scan", pages: words.length, scan };
     }
     const language = languages.ofFile(words.map((w) => w.language));
     await withDb((db) => tx(db, async (c) => {
       await repo.saveWords(c, fileId, { state: "ready", language, pages: words.length, chapters: read.chapters, words, map });
+      await learning.cut(c, repo, f, null, words);
       if (language === "fr" && repo.nameInFrench) await repo.nameInFrench(c, fileId);
     }));
     return { state: "ready", language, pages: words.length, scan };
@@ -430,16 +435,23 @@ function engineFor(scope) {
       },
     });
 
+  /** Have the passages of its texts understood: of one file just read, or whatever is waiting. */
+  const learn = async (withDb, { fileId } = {}) => {
+    const cut = fileId ? 0 : await learning.cutWaiting(withDb, repo, tx);
+    return { cut, ...(await learning.learn(withDb, repo, { fileId })) };
+  };
+
   /** Uploads nobody finished, the ids of files whose words nobody read, and the scans with pages left. */
   async function tidy(db) {
     const stale = await repo.staleUploads(db, UPLOAD_HOURS);
     await abortUploads(db, stale);
+    await learning.cutWaiting((fn) => fn(db), repo, tx);
     return { uploads: stale.length, unread: await repo.unread(db, 10), scans: await repo.scansLeft(db) };
   }
 
   return {
     scope, repo, list, get, create, change, newEdition, changeEdition, dropDraft, startUpload, putPiece, finishUpload, addFile, changeFile, removeFile,
-    readAgain, setScan, bytesOf, publish, unpublish, destroy, readWords, readScan, tidy,
+    readAgain, setScan, bytesOf, publish, unpublish, destroy, readWords, readScan, learn, tidy,
   };
 }
 

@@ -36,6 +36,7 @@ const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
 const { audit } = require("../../../shared/events/emit");
 const library = require("./document_vault.library");
+const { forgetReading } = require("../reference/reference.forget");
 
 /** How long a file stays in the Trash before the purge deletes it for good. */
 const TRASH_DAYS = 30;
@@ -319,6 +320,7 @@ async function destroy(c, { id, actor = {} }) {
     // document_activity keeps its lines: its doc_id is a plain column, and
     // who opened a file stays history after the file is gone.
     await c.query("DELETE FROM document_vault WHERE doc_id = $1", [id]);
+    await forgetReading(c, "vault", [id]);
     await audit(c, {
       actorUserId: actor.user_id || null, action: "document_vault.deleted_for_good",
       moduleKey: "MOD-64", entityRef: `document_vault:${id}`, before: { doc_id: id, entity_ref: doc.entity_ref, trash_payload: payload },

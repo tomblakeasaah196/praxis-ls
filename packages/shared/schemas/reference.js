@@ -53,6 +53,28 @@ const scan = z.object({ on: z.boolean() }).strict();
 
 const fromDocument = z.object({ doc_id: z.string().guid() }).strict();
 
+const colour = z.enum(rules.COLOURS);
+const pageNo = z.number().int().min(1).max(20000);
+const share = z.number().int().min(0).max(10000);
+
+/** Words marked in a text by one person: what they say, and [page, left, top, width, height] of each line, in ten-thousandths of the page. */
+const highlight = z
+  .object({
+    highlight_id: z.string().guid(),
+    page: pageNo,
+    colour,
+    words: z.string().trim().min(1).max(rules.HIGHLIGHT_WORDS),
+    areas: z.array(z.tuple([pageNo, share, share, share, share])).min(1).max(rules.HIGHLIGHT_AREAS),
+    /** Theirs that this one covers: they go as it comes. */
+    replaces: z.array(z.string().guid()).max(100).default([]),
+  })
+  .strict();
+
+const recolour = z.object({ colour }).strict();
+
+/** A question for Praxis AI: which page answers it? `within`: the text being read, asked first. */
+const ask = z.object({ question: text(300).min(2), within: z.string().guid().optional() }).strict();
+
 // Named exports: see common.js.
 exports.create = create;
 exports.change = change;
@@ -61,4 +83,7 @@ exports.startUpload = startUpload;
 exports.file = file;
 exports.scan = scan;
 exports.fromDocument = fromDocument;
+exports.highlight = highlight;
+exports.recolour = recolour;
+exports.ask = ask;
 for (const [name, value] of Object.entries(rules)) exports[name] = value;

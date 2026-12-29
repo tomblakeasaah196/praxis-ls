@@ -66,6 +66,10 @@ export const BLOCS: readonly ({ code: string } & Words)[];
 export const LANGUAGES: readonly ReferenceLanguage[];
 export const RIGHTS: readonly ReferenceRight[];
 export const MAX_BYTES: number;
+/** The colours of a highlight, and the most words and lines one may have. */
+export const COLOURS: readonly ["yellow", "green", "blue", "pink"];
+export const HIGHLIGHT_WORDS: number;
+export const HIGHLIGHT_AREAS: number;
 export function topicName(key: string, lang: string): string;
 export function regionName(code: string, lang: string): string;
 
@@ -73,6 +77,7 @@ export function isRegion(code: string): boolean;
 export function missing(edition: Pick<ReferenceEdition, "label" | "text_date" | "files">, options?: { ours?: boolean }): ReferenceMissing[];
 export function languagesOf(files: readonly ReferenceFile[] | null | undefined): ("fr" | "en")[];
 export function fileFor(files: readonly ReferenceFile[] | null | undefined, lang: string): ReferenceFile | null;
+export function pageLink(at: { document_id: string; file_id: string; page: number; words?: string | null }): string;
 export function mayMove(row: {
   content_type?: string | null; category?: string | null; remove_kind?: string | null; doc_type?: string | null; status?: string | null;
   ref_id?: string | null; dossier_id?: string | null; client_ref?: string | null; supplier_ref?: string | null; subject_employee?: string | null;

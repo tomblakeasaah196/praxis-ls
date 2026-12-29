@@ -37,6 +37,8 @@ A query embeds once and searches **tenant corpus ∪ global corpus**. The tenant
 
    Why so few: this file once carried 36 lookups. Run against a real company for the first time on 23/12/2026, 26 of them named a table or a column that does not exist, and the first failure stopped the rest, so no company had a card. A status or a total in a card is also stale the moment the record moves, and a card has no per-record rights. The lookups live in `src/services/ai/knowledge/entity-cards.js`; table and column names are taken from the migrations, cited beside each one, and checked twice (§6).
 
+5. **The texts of Learning** (laws and regulations) are in neither corpus. They have their own passages, found by `find_in_learning`, which opens a page and quotes it and never explains it: [DOCUMENT_LIBRARY §12](DOCUMENT_LIBRARY.md). A re-index does not touch them.
+
 ## 3. Vectors vs function-calling (the division of labour)
 
 - **Vectors (recall):** semantic "what/where/which" over the docs and the company's cards. Fuzzy, cross-referenced, good for grounding.
