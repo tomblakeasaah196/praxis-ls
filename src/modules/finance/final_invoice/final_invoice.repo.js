@@ -7,6 +7,7 @@ const { clientHeadingJoin, CLIENT_HEADING_COLUMNS } = require("../../master/fina
 const { insertOne, getById, page, TOTAL_COL, splitTotal, updateOne } = require("../../../shared/db/query-helpers");
 const { POSTED_SQL, owedSql, creditedSql, invoiceDateSql } = require("../../../shared/finance/invoice-owed.sql");
 const { saleVatJoin, SALE_VAT_COLUMNS } = require("../../../shared/finance/sales-vat");
+const { refundAskedSql, leftSql } = require("../../../shared/finance/deposits.sql");
 const { netAmountSql } = require("../../../shared/finance/cost-entry-sql");
 const { lineAmountSql } = require("../../../shared/finance/line-money.sql");
 
@@ -92,11 +93,12 @@ async function listInvoices(client, q = {}) {
 
 /**
  * The advances an invoice may deduct, oldest first: money this client paid this
- * company of the group for this very file, not used up yet. Another company's
- * would settle a debt with money it never received; one with no client or no
- * file is nobody's to deduct (E2E-79). Each comes with the entry that recorded
- * it: its account is the one the advance leaves (E2E-77), and its company the
- * one that holds the money.
+ * company of the group for this very file, less what invoices used, what was
+ * given back, and any the bank took back (shared/finance/deposits.sql). Another
+ * company's would settle a debt with money it never received; one with no client
+ * or no file is nobody's to deduct (E2E-79). Each comes with the entry that
+ * recorded it: its account is the one the advance leaves (E2E-77), and its
+ * company the one that holds the money.
  *
  * `forUpdate` holds the rows while an invoice is posted, so two invoices posted
  * at the same moment cannot both spend the same advance.
@@ -105,8 +107,8 @@ async function openAdvances(client, { clientId, dossierId, entityId, forUpdate =
   if (!clientId || !dossierId || !entityId) return [];
   const { rows } = await client.query(
     "SELECT a.advance_id, COALESCE((SELECT di.doc_number FROM deposit_invoice di WHERE di.deposit_invoice_id = a.deposit_invoice_id), a.doc_number) AS doc_number, " +
-      "a.received_on, a.amount, a.applied_amount, a.entry_id, a.service_amount, a.service_applied, a.vat_amount FROM advance a " +
-      "WHERE a.amount > a.applied_amount AND a.client_id = $1 AND a.dossier_id = $2 " +
+      `a.received_on, a.amount, a.applied_amount, ${refundAskedSql("a")} AS refunded, a.entry_id, a.service_amount, a.service_applied, a.service_refunded, a.vat_amount FROM advance a ` +
+      `WHERE ${leftSql("a")} > 0 AND a.client_id = $1 AND a.dossier_id = $2 ` +
       "AND COALESCE((SELECT je.entity_id FROM journal_entry je WHERE je.entry_id = a.entry_id), " +
       "(SELECT d.entity_id FROM dossier_visible d WHERE d.dossier_id = a.dossier_id)) = $3 " +
       "ORDER BY a.received_on ASC, a.created_at ASC, a.doc_number ASC" + (forUpdate ? " FOR UPDATE" : ""),
@@ -157,7 +159,7 @@ async function clientTaxNumber(client, { clientId, entityId }) {
 /** What an invoice takes of a deposit: off what is left of it, and kept beside the invoice, which lists it (BIL-02). */
 async function takeAdvance(client, { invoiceId, advanceId, amount, service = 0, vat = 0 }) {
   await client.query("UPDATE advance SET applied_amount = applied_amount + $2, service_applied = service_applied + $3 WHERE advance_id = $1", [advanceId, amount, service]);
-  await client.query("INSERT INTO invoice_advance (invoice_id, advance_id, amount, vat_amount) VALUES ($1, $2, $3, $4)", [invoiceId, advanceId, amount, vat]);
+  await client.query("INSERT INTO invoice_advance (invoice_id, advance_id, amount, service_amount, vat_amount) VALUES ($1, $2, $3, $4, $5)", [invoiceId, advanceId, amount, service, vat]);
 }
 /** The deposits an invoice took off, as its paper lists them, each under the number of the deposit invoice it was paid on. None on one posted before they were kept (15977). */
 async function depositsOn(client, invoiceId) {

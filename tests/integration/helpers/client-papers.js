@@ -147,7 +147,7 @@ function clientPapers() {
       `INSERT INTO posting_rule (dictionary_item_id, applies_context, debit_account, credit_account, tax_code_id, is_disbursement)
        SELECT $1, 'sale', '4111', '7061', (SELECT tc.tax_code_id FROM tax_code tc JOIN tax_jurisdiction j ON j.jurisdiction_id = tc.jurisdiction_id
          WHERE j.country_code = 'CM' AND tc.code = 'TVA_STD' AND tc.effective_to IS NULL), false`, [fee]);
-    return { c, svc, fee, carrier };
+    return { c, svc, fee, carrier, bank };
   }
 
   async function close() {

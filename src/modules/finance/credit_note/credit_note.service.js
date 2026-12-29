@@ -19,6 +19,8 @@ const journalEntry = require("../journal_entry/journal_entry.service");
 const determination = require("../../../services/accounting/determination");
 const partyAccounting = require("../../master/party-accounting.service");
 const { assertPostable, missingToPost, econLinesFrom, CLIENT_HEADING } = require("../final_invoice/final_invoice.service");
+const depositMoves = require("../proforma/deposit-moves");
+const { holdFile } = require("../proforma/proforma.repo");
 const { POSTED_STATUSES } = require("../../../shared/finance/invoice-owed.sql");
 const numbering = require("../../../services/documents/numbering.service");
 const { lockForPost } = require("../../../services/documents/lock-document");
@@ -213,6 +215,8 @@ async function postCore(client, { creditNoteId, entryDate, sourceDocRef = null, 
   try {
     // DN-05: a second post of the same draft waits here, then is refused.
     await lockForPost(client, "invoice", creditNoteId, ["DRAFT"], "This credit note has already been posted.");
+    // Held before its invoice, as everything that moves a deposit does (deposit-moves).
+    if (cn.dossier_id) await holdFile(client, cn.dossier_id);
     // Kept on the line, so the paper prints the VAT the ledger takes back.
     for (const [i, l] of lineRows.entries()) {
       if (l.tax_code_id === saved[i].tax_code_id && l.vat_reason === saved[i].vat_reason) continue;
@@ -241,6 +245,9 @@ async function postCore(client, { creditNoteId, entryDate, sourceDocRef = null, 
       service_ht: determined.totals.subtotal_ht, disbursement_total: determined.totals.disbursement_total,
       vat_total: determined.totals.tax_total, total_ttc: determined.totals.total,
     });
+    // What the invoice no longer needs of the client's deposits goes back to them,
+    // so the invoice made again deducts it (INV-30).
+    if (original) await depositMoves.invoiceCredited(client, { creditNote: updated, disbursement: Number(determined.totals.disbursement_total), onDate: date, actor, ip });
     // The shipment it concerns, kept as it stands today like its invoice's (BIL-14).
     await shipmentDetails.snapshotOnto(client, { table: "invoice", id: creditNoteId, dossierId: cn.dossier_id });
     await documents.capture(client, { entityRef: ref(creditNoteId), docType: "CREDIT_NOTE", status: "VERIFIED" });

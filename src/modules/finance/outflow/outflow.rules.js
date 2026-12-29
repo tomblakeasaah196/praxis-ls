@@ -105,6 +105,7 @@ function deriveFamily(r = {}) {
   if (kind === "TAX") return { family: "ADMINISTRATIVE", sub_family: "TAXES", basis: "Tax return" };
   if (kind === "BANK_CHARGE") return { family: "ADMINISTRATIVE", sub_family: "BANK_CHARGES", basis: "Bank charge" };
   if (kind === "CLIENT_REFUND") return { family: "OPERATING", sub_family: "CLIENT_REFUND", basis: "Credit note refunded" };
+  if (kind === "DEPOSIT_REFUND") return { family: "OPERATING", sub_family: "CLIENT_REFUND", basis: "Client deposit given back" };
   // A treasury transfer (#939) raises a request after the fact for what the
   // move cost: the bank's fee (631), or cash a custodian counted short (658),
   // which is money lost, as a written-off advance is.

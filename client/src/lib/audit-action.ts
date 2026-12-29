@@ -419,6 +419,8 @@ const SPECIALS_FR: Record<string, string> = {
   "proforma.paid": "Paiement d'une facture proforma",
   "deposit_invoice.issued": "Émission d'une facture d'acompte",
   "deposit_invoice.cancelled": "Annulation d'une facture d'acompte",
+  "deposit.used_on_invoice": "Acompte déduit d'une facture déjà émise",
+  "deposit.taken_off_invoice": "Acompte retiré d'une facture",
   "service_type_field_set.created": "Création du formulaire d'un type de service",
   "service_type_field_set.published": "Publication du formulaire d'un type de service",
   "document_signature.requested": "Demande de signature d'un document",
