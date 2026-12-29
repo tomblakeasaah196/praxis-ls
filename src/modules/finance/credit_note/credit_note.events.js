@@ -6,5 +6,7 @@ module.exports = {
   MODULE: "MOD-51",
   NUMBER_KEY: "MOD-51-CN",
   DRAFTED: "credit_note.drafted",
+  SUBMITTED: "credit_note.submitted",
+  REJECTED: "credit_note.rejected",
   POSTED: "credit_note.posted",
 };

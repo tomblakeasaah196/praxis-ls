@@ -230,6 +230,56 @@ describe("asking for a deposit", () => {
   });
 });
 
+describe("a file with no accepted quotation, for a company that counts VAT on its deposits (INV-44)", () => {
+  /** As the server answers: refused until somebody says what pays disbursements. */
+  const reading = vi.fn((path: string) => {
+    const said = new URLSearchParams(path.split("?")[1]).get("disbursement_part");
+    if (said === null) throw new ApiError("QUOTATION_REQUIRED", "This file has no accepted quotation to read the VAT of this deposit on.", 422);
+    return { counted: true, disbursement: Number(said), service: 1292500 - Number(said), vat: 192500, beyond: 0 };
+  });
+  const PART = /^Part for Disbursements \(XAF\)/;
+  beforeEach(() => {
+    reading.mockClear();
+  });
+
+  it("asks what part pays disbursements before the deposit invoice is made", async () => {
+    const user = userEvent.setup();
+    show(<ProformasPage />, SALES, { ...ROUTES, "/deposit-invoices": [], "/deposit-invoices/covers": reading }, "/billing/proformas?view=pro-formas");
+    await user.click(within(await rowOf("DEMO-QT-2026-0031")).getByRole("button", { name: "Ask for a Deposit" }));
+    const box = await dialog();
+    const part = await within(box).findByLabelText(PART);
+    await user.click(within(box).getByRole("button", { name: "Make the Deposit Invoice" }));
+    expect(await within(box).findByText("Say how much of it pays disbursements, or 0.")).toBeInTheDocument();
+    expect(h.issue).not.toHaveBeenCalled();
+    await user.type(part, "100000");
+    expect((await within(box).findByText("Disbursements")).nextElementSibling).toHaveTextContent(/100[,\s]000/);
+    expect(await axe(box)).toHaveNoViolations();
+    await user.click(within(box).getByRole("button", { name: "Make the Deposit Invoice" }));
+    await waitFor(() => expect(h.issue).toHaveBeenCalledTimes(1));
+    expect(h.issue.mock.calls[0][0]).toMatchObject({ dossier_id: FILE, disbursement_part: 100000 });
+    // The quotation it is asked on is read first, not the file's last one.
+    expect(reading.mock.calls.every(([path]) => path.includes(`quotation_id=${QUOTE}`))).toBe(true);
+  });
+
+  it("asks it when the money is recorded, and 0 is an answer", async () => {
+    const user = userEvent.setup();
+    show(<ProformasPage />, FINANCE, { ...ROUTES, "/proformas/deposit-cover": reading });
+    await user.click(within(await rowOf("DEMO-DI-2026-001")).getByRole("button", { name: "Record Money" }));
+    const box = await dialog();
+    const part = await within(box).findByLabelText(PART);
+    await user.type(within(box).getByLabelText(/^Source Document Ref/), "VIR-0095");
+    const save = within(box).getByRole("button", { name: "Record a Deposit Received" });
+    expect(save).toBeDisabled();
+    await user.type(part, "0");
+    expect((await within(box).findByText("VAT")).nextElementSibling).toHaveTextContent(/192[,\s]500/);
+    await user.click(save);
+    await waitFor(() => expect(h.pay).toHaveBeenCalledTimes(1));
+    expect(h.pay.mock.calls[0][0]).toMatchObject({ deposit_invoice_id: DI, disbursement_part: 0 });
+    // The paper the money comes on is read: its own part is paid first.
+    expect(reading.mock.calls.every(([path]) => path.includes(`deposit_invoice_id=${DI}`))).toBe(true);
+  });
+});
+
 describe("the money", () => {
   it("opened from a deposit invoice, it knows the file, the client, the company and what is left", async () => {
     const user = userEvent.setup();

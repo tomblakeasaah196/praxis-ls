@@ -1140,6 +1140,7 @@
         "get_credit_note",
         "draft_credit_note",
         "update_credit_note",
+        "submit_credit_note",
         "post_credit_note"
       ],
       "title_fr": "Avoirs"
