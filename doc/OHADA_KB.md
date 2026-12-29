@@ -533,7 +533,13 @@ For a quotation of 8,000,000 of disbursements, 2,000,000 of services and 385,000
 | 9,000,000 | 8,000,000 of disbursements, then 1,000,000 of services, VAT included | 8,838,574 | 161,426 |
 | 10,385,000 | everything | 10,000,000 | 385,000 |
 
-What it pays for is read on the accepted quotation of the file, less what the file's posted invoices already charge and what earlier deposits still hold. So a file with no accepted quotation is refused. Beyond the quotation, a deposit pays for nothing yet and no VAT is counted on it. The VAT is the services part times 19.25 / 119.25, and the parts of two deposits always add up to the quotation's VAT. The advance keeps its three figures (`disbursement_amount`, `service_amount`, `vat_amount`), its receipt prints them, and they stay whatever the setting says later.
+What it pays for is read on the accepted quotation of the file, less what its posted invoices already charge and what earlier deposits still hold. Beyond the quotation, a deposit pays for nothing yet and no VAT is counted on it.
+
+- **Several accepted quotations on a file** (INV-44): a deposit pays for the one its deposit invoice was asked on (the last one accepted when it names none), then for the file's others, oldest first. Each quotation keeps its own count of what was billed and what is held.
+- **Paid in another order than they were asked**: money on a deposit invoice pays first for the part that invoice says it covers. A deposit asked for the services pays for the services, with their VAT, even when it arrives before the one asked for the disbursements. When other money paid for that part since, it pays for what is left.
+- **No accepted quotation** (storage, small works): nothing is guessed. Whoever asks for the deposit, or records it, says what part pays disbursements (`disbursement_part`, 0 when there is none). The rest is our services, at the VAT rate of the company on that day. A deposit invoice asked this way is paid by what it says. Without that part the deposit is refused.
+
+The VAT is the services part times 19.25 / 119.25, and the parts of two deposits always add up to the quotation's VAT. The advance keeps its three figures (`disbursement_amount`, `service_amount`, `vat_amount`), its receipt prints them, and they stay whatever the setting says later.
 
 ### 8.2 Disbursement paid on client's behalf (débours) — MOD-49
 
@@ -1760,7 +1766,9 @@ Reverse when released. Any bank/insurer **fee** for issuing the guarantee is a r
 
 ### B.4 Credit note / avoir issued to a client (billing correction)
 
-Correct by a **negative/contra** entry (Art. 20 — never edit the original):
+Correct by a **negative/contra** entry (Art. 20 — never edit the original).
+
+It is booked **when it is approved**, dated the day it carries (SIG-08, 29/12/2026). While it waits it has no number, no entry and takes nothing off what the client owes, and a refusal leaves nothing to reverse. A company that switches its chain off posts it by hand:
 
 ```
 Dr  706  Services vendus ......................... amount_HT

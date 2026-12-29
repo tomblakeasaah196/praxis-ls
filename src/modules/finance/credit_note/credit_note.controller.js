@@ -21,6 +21,10 @@ module.exports = {
     const b = req.body;
     res.json({ data: await req.tenantDb((c) => service.updateDraft(c, { creditNoteId: req.params.id, patch: b, lines: b.lines || null, actor: actor(req) })) });
   }),
+  submit: asyncHandler(async (req, res) => {
+    const b = req.body || {};
+    res.json({ data: await req.tenantDb((c) => service.submit(c, { creditNoteId: req.params.id, entryDate: b.entry_date, actor: actor(req), ip: req.ip })) });
+  }),
   post: asyncHandler(async (req, res) => {
     const b = req.body || {};
     res.json({ data: await req.tenantDb((c) => service.post(c, { creditNoteId: req.params.id, entryDate: b.entry_date, sourceDocRef: b.source_doc_ref, actor: actor(req) })) });

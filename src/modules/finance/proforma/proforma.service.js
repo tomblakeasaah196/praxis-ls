@@ -62,11 +62,14 @@ async function assertFile(client, { dossierId, clientId, entityId }) {
  * confirms. `acceptOver`: more than that deposit invoice asks for was received,
  * and whoever records it said so (INV-36).
  *
+ * `disbursementPart` says how much of it pays disbursements, on a file with no
+ * accepted quotation to read it on (INV-44).
+ *
  * `used` is what it settled at once on the file's invoices already posted.
  */
 async function recordPayment(client, opts) {
   const {
-    entityId, clientId = null, dossierId = null, depositInvoiceId = null, proofId = null,
+    entityId, clientId = null, dossierId = null, depositInvoiceId = null, proofId = null, disbursementPart = null,
     treasuryCoa = null, accountAmount = null, acceptOver = false,
     entryDate, sourceDocRef, actor = {}, ip = null,
   } = opts;
@@ -88,7 +91,9 @@ async function recordPayment(client, opts) {
     // ReferenceError on every advance, found with DN-04).
     await repo.holdFile(client, dossierId);
     const advanceCoa = await partyAccounting.advanceAccount(client, { kind: "client", partyId: clientId });
-    const cover = await depositVat.coverFor(client, { entityId, clientId, dossierId, amount, onDate: entryDate, forUpdate: true });
+    const cover = await depositVat.coverFor(client, {
+      entityId, clientId, dossierId, amount, onDate: entryDate, disbursementPart, ...(await depositInvoices.askedFor(client, depositInvoiceId)),
+    });
     const deposit = await depositInvoices.forMoney(client, { id: depositInvoiceId, entityId, clientId, dossierId, amount, cover, onDate: entryDate, acceptOver, actor });
     const { entry } = await journalEntry.buildAndInsert(client, {
       journalCode: "BQ", entityId, entryDate,
@@ -122,11 +127,14 @@ async function recordPayment(client, opts) {
 /**
  * What a deposit would pay for, before it is recorded: { counted: false } for a
  * company that does not count VAT on its deposits, else its disbursements, its
- * services with their VAT, that VAT, and what is beyond the file's quotation.
+ * services with their VAT, that VAT, and what is beyond the file's quotations.
  */
-async function preview(client, { entityId, clientId, dossierId, amount, entryDate }) {
+async function preview(client, { entityId, clientId, dossierId, amount, entryDate, depositInvoiceId = null, disbursementPart = null }) {
   await assertFile(client, { dossierId, clientId, entityId });
-  const cover = await depositVat.coverFor(client, { entityId, clientId, dossierId, amount: round(amount, await decimalsOf(client)), onDate: entryDate });
+  const cover = await depositVat.coverFor(client, {
+    entityId, clientId, dossierId, amount: round(amount, await decimalsOf(client)), onDate: entryDate, disbursementPart,
+    ...(await depositInvoices.askedFor(client, depositInvoiceId)),
+  });
   if (!cover) return { counted: false };
   const { disbursement, service, vat, beyond } = cover;
   return { counted: true, disbursement, service, vat, beyond };

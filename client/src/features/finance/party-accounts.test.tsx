@@ -29,6 +29,7 @@ const OTHER_ENTITY = id("7");
 const h = vi.hoisted(() => ({
   createCreditNote: vi.fn(),
   postCreditNote: vi.fn(),
+  submitCreditNote: vi.fn(),
   submitInvoice: vi.fn(),
   payAdvance: vi.fn(),
   createReceipt: vi.fn(),
@@ -37,6 +38,8 @@ const h = vi.hoisted(() => ({
   totals: {} as Record<string, unknown>,
   /** What is left to credit on the invoice a note takes back. */
   credit: null as Record<string, unknown> | null,
+  /** Whether the company asks somebody to approve one. */
+  asks: true,
   /** The days the books cannot take. */
   closed: {} as Record<string, unknown>,
   /** Why the figures cannot be read, when they cannot. */
@@ -49,6 +52,7 @@ vi.mock("@/lib/finance-api", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   createCreditNote: h.createCreditNote,
   postCreditNote: h.postCreditNote,
+  submitCreditNote: h.submitCreditNote,
   submitInvoice: h.submitInvoice,
   payAdvance: h.payAdvance,
   createReceipt: h.createReceipt,
@@ -58,7 +62,7 @@ vi.mock("@/lib/finance-api", async (importOriginal) => ({
     if (h.refusal) throw h.refusal;
     return { ...h.totals, books: h.closed[day] ?? null };
   },
-  getCreditNoteTotals: async (_id: string, day: string) => ({ ...h.totals, unnamed: [], books: h.closed[day] ?? null, credit: h.credit }),
+  getCreditNoteTotals: async (_id: string, day: string) => ({ ...h.totals, unnamed: [], needs_approval: h.asks, books: h.closed[day] ?? null, credit: h.credit }),
 }));
 
 const access = {
@@ -95,9 +99,10 @@ const show = (ui: React.ReactElement, routes: Record<string, RouteFixture> = ROU
 beforeEach(() => {
   vi.clearAllMocks();
   fixtures.current = { routes: ROUTES };
-  for (const fn of [h.createCreditNote, h.postCreditNote, h.submitInvoice, h.payAdvance, h.createReceipt, h.postReceipt, h.allocateReceipt]) fn.mockResolvedValue({});
+  for (const fn of [h.createCreditNote, h.postCreditNote, h.submitCreditNote, h.submitInvoice, h.payAdvance, h.createReceipt, h.postReceipt, h.allocateReceipt]) fn.mockResolvedValue({});
   h.closed = {};
   h.credit = null;
+  h.asks = true;
   h.refusal = null;
   h.totals = { totals: { subtotal_ht: 100000, disbursement_total: 0, tax_total: 19250, total: 119250 }, advance_applied: 0, net_due: 119250, line_count: 1, missing: [] };
 });
@@ -181,22 +186,30 @@ describe("a credit note", () => {
   });
 
   /** E2E-100: it was posted blind, without its totals nor a word about a closed month. */
-  describe("to post", () => {
-    const open = async () => {
-      const { CreditNotePostForm } = await import("./credit-note-forms");
+  describe("to submit", () => {
+    const open = async (label = "Submit for Approval") => {
+      const { CreditNoteSubmitForm } = await import("./credit-note-forms");
       const onEdit = vi.fn();
-      show(<CreditNotePostForm creditNote={{ invoice_id: NOTE, entity_id: ENTITY, status: "DRAFT" }} onClose={() => {}} onPosted={() => {}} onEdit={onEdit} />);
-      return { onEdit, user: userEvent.setup(), post: screen.getByRole("button", { name: "Post Credit Note" }) };
+      show(<CreditNoteSubmitForm creditNote={{ invoice_id: NOTE, entity_id: ENTITY, status: "DRAFT" }} onClose={() => {}} onSubmitted={() => {}} onEdit={onEdit} />);
+      return { onEdit, user: userEvent.setup(), post: await screen.findByRole("button", { name: label }) };
     };
 
-    it("shows what it comes to and what its invoice has left to credit, then posts it under its own id", async () => {
+    it("is posted at once in a company that asks nobody to approve one", async () => {
+      h.asks = false;
+      const { user, post } = await open("Post Credit Note");
+      await user.click(post);
+      await waitFor(() => expect(h.postCreditNote).toHaveBeenCalledWith(NOTE, { entry_date: expect.any(String) }));
+      expect(h.submitCreditNote).not.toHaveBeenCalled();
+    });
+
+    it("shows what it comes to and what its invoice has left to credit, then goes for approval under its own id", async () => {
       h.credit = { number: "DEMO-INV-2026-0012", currency: "XAF", total: 119250, open: 159250, above: false };
       const { user, post } = await open();
       expect((await screen.findByText("Total TTC")).nextElementSibling).toHaveTextContent(/119[,\s]250/);
       expect(screen.getByText("VAT").nextElementSibling).toHaveTextContent(/19[,\s]250/);
       expect(screen.getByText("Left to credit on DEMO-INV-2026-0012").nextElementSibling).toHaveTextContent(/159[,\s]250/);
       await user.click(post);
-      await waitFor(() => expect(h.postCreditNote).toHaveBeenCalledWith(NOTE, { entry_date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) }));
+      await waitFor(() => expect(h.submitCreditNote).toHaveBeenCalledWith(NOTE, { entry_date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) }));
     });
 
     it("says it takes back more than its invoice has left, and opens the draft", async () => {
@@ -221,7 +234,7 @@ describe("a credit note", () => {
       await user.click(screen.getByRole("button", { name: "Use 01/01/2027" }));
       await waitFor(() => expect(post).toBeEnabled());
       await user.click(post);
-      await waitFor(() => expect(h.postCreditNote).toHaveBeenCalledWith(NOTE, { entry_date: "2027-01-01" }));
+      await waitFor(() => expect(h.submitCreditNote).toHaveBeenCalledWith(NOTE, { entry_date: "2027-01-01" }));
     });
   });
 });

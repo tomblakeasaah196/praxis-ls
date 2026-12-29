@@ -19,6 +19,8 @@ const payment = z.object({
   deposit_invoice_id: z.string().guid().nullish(),
   // The payment the client said they made on their portal, confirmed by this.
   payment_proof_id: z.string().guid().nullish(),
+  // How much of it pays disbursements, on a file with no accepted quotation (INV-44). In francs.
+  disbursement_part: z.number().nonnegative().optional(),
   // More came than that deposit invoice still asks for, and it was checked (INV-36).
   accept_over: z.boolean().optional(),
 });
@@ -33,6 +35,8 @@ const cover = z.object({
   dossier_id: z.string({ error: FILE_NEEDED }).guid(FILE_NEEDED),
   amount: z.coerce.number().positive(),
   entry_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  deposit_invoice_id: z.string().guid().optional(),
+  disbursement_part: z.coerce.number().nonnegative().optional(),
 });
 const schemas = { pay, aiPay, cover };
 const mw = (k, from = "body") => (req, _res, next) => {

@@ -225,4 +225,4 @@ for (const docType of PAPERS.keys()) {
   onApproved.register(docType.toLowerCase(), async () => ({ paper: docType }), { atomic: true });
 }
 
-module.exports = { PAPERS, isUnapproved, standing, mayBeSigned, ask, askAgain, assertChangeable, changes, onto, refusal };
+module.exports = { PAPERS, lastTask, isUnapproved, standing, mayBeSigned, ask, askAgain, assertChangeable, changes, onto, refusal };

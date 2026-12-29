@@ -31,7 +31,7 @@ const OWN_SEND = {
 const UNSENT_WHILE_DRAFT = {
   PAYSLIP: ["PAYSLIP_NOT_ISSUED", "This payslip is a draft until its payroll is validated. It cannot be sent yet."],
   FINAL_INVOICE: ["INVOICE_NOT_ISSUED", "This invoice is a draft until it is approved and posted. It cannot be sent yet."],
-  CREDIT_NOTE: ["CREDIT_NOTE_NOT_ISSUED", "This credit note is a draft until it is posted. It cannot be sent yet."],
+  CREDIT_NOTE: ["CREDIT_NOTE_NOT_ISSUED", "This credit note is a draft until it is approved and posted. It cannot be sent yet."],
   PAYMENT_RECEIPT: ["RECEIPT_NOT_ISSUED", "This receipt is a draft until it is posted. It cannot be sent yet."],
   PURCHASE_ORDER: ["ORDER_NOT_ISSUED", "This purchase order is a draft until it is issued. It cannot be sent yet."],
 };

@@ -89,6 +89,8 @@ export type PayAdvanceInput = {
   treasury_coa?: string;
   entry_date: string;
   source_doc_ref: string;
+  /** How much of it pays disbursements, on a file with no accepted quotation. In francs. */
+  disbursement_part?: number;
   /** Somebody checked that more came than the deposit invoice still asks for. */
   accept_over?: boolean;
 };
@@ -385,11 +387,16 @@ export const updateCreditNote = (
 
 /** What posting a draft credit note would write, and why it cannot be posted yet. */
 export type CreditNoteTotals = Pick<InvoiceTotals, "totals" | "line_count" | "missing" | "unnamed" | "books"> & {
+  /** It goes to its approver. False in a company that asks nobody: whoever approves invoices posts it. */
+  needs_approval: boolean;
   /** What is left to credit on its invoice; null for a note against none. */
   credit: { number: string | null; currency: string; total: number; open: number; above: boolean } | null;
 };
 export const getCreditNoteTotals = (id: string, entryDate?: string) =>
   tenant<CreditNoteTotals>(`/credit-notes/${id}/totals${entryDate ? `?entry_date=${entryDate}` : ""}`);
+
+export const submitCreditNote = (id: string, body: { entry_date?: string }) =>
+  tenant<{ credit_note: CreditNote }>(`/credit-notes/${id}/submit`, { method: "POST", body });
 
 export const postCreditNote = (
   id: string,

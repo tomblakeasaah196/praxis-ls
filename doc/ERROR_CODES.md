@@ -113,6 +113,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `AUDITOR_CHAT_LIMITED` | — | — |
 | `AUDITOR_CONVERSATION` | 422 | — |
 | `AUTH_REQUIRED` | 401 | — |
+| `AWAITING_APPROVAL` | 409 | — |
 | `BACKUP_KEY_NOT_SET` | 503 | — |
 | `BAD_ACTION` | 422 | — |
 | `BAD_AMOUNT` | 422 | `INVALID_AMOUNT` |
@@ -570,9 +571,11 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `MS_REDIRECT_MISMATCH` | 502 | — |
 | `NAME_FROM_EMPLOYEE` | — | — |
 | `NAME_REQUIRED` | 422 | — |
+| `NEEDS_APPROVAL` | 409 | — |
 | `NEEDS_MAPPING` | 409 | — |
 | `NEGATIVE_STOCK` | 422 | — |
 | `NEXT_STEP_REQUIRED` | — | — |
+| `NOBODY_APPROVES` | — | — |
 | `NOBODY_CAN_PRICE` | 422 | — |
 | `NOBODY_TO_REMIND` | — | — |
 | `NOTE_BLANK` | 422 | — |

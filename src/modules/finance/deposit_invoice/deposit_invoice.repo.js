@@ -69,7 +69,7 @@ async function paymentsOn(client, id) {
  */
 async function askedOn(client, { dossierId, entityId }) {
   const { rows } = await client.query(
-    `SELECT di.amount::float AS amount, COALESCE(di.disbursement_amount, 0)::float AS disbursement, COALESCE(di.service_amount, 0)::float AS service, p.received::float AS received
+    `SELECT di.quotation_id, di.created_at AS at, di.amount::float AS amount, COALESCE(di.disbursement_amount, 0)::float AS disbursement, COALESCE(di.service_amount, 0)::float AS service, p.received::float AS received
        FROM deposit_invoice di ${PAID_JOIN}
       WHERE di.dossier_id = $1 AND di.entity_id = $2 AND di.cancelled_at IS NULL AND p.received < di.amount`, [dossierId, entityId]);
   return rows;
