@@ -22,6 +22,7 @@ const scanPage = require("../../../services/scan-page");
 const scanWords = require("../../../services/scan-words");
 const languages = require("./reference.language");
 const learning = require("./reference.learn");
+const contents = require("./reference.headings");
 
 /** Pages a job reads before the next scan has its turn: the file is fetched once for them. */
 const PAGES_A_JOB = 5;
@@ -94,7 +95,9 @@ async function readPages({ repo, tx, withDb, fileId, fetchPdf, ask, done, stoppi
     if (!next) {
       const finished = await withDb((db) => tx(db, async (c) => {
         const found = languages.ofFile(await repo.pageLanguages(c, fileId));
-        return repo.finishScan(c, fileId, found);
+        const ended = await repo.finishScan(c, fileId, found);
+        if (ended) await contents.keepList(c, repo, fileId);
+        return ended;
       }));
       if (finished) await withDb((db) => done(db, { ...file, ...finished }));
       return { more: false, read };

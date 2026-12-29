@@ -38,11 +38,18 @@ async function cut(db, repo, file, page, read) {
   if (page === null) await repo.cutBy(db, fileId, VERSION);
 }
 
-/** Files read before this release, or cut another way. */
+/**
+ * Files read before this release, or cut another way. Two jobs ask for it at boot,
+ * so each file is held before its pages are read, and one that was cut meanwhile
+ * is left: cut again, it would lose what was learnt of it.
+ */
 async function cutWaiting(withDb, repo, tx) {
   const ids = await withDb((db) => repo.uncut(db, VERSION));
   for (const id of ids) {
-    await withDb((db) => tx(db, async (c) => cut(c, repo, { file_id: id }, null, await repo.pages(c, id))));
+    await withDb((db) => tx(db, async (c) => {
+      const way = await repo.holdFile(c, id);
+      if (way !== null && way !== VERSION) await cut(c, repo, { file_id: id }, null, await repo.pages(c, id));
+    }));
   }
   return ids.length;
 }
