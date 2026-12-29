@@ -22,7 +22,11 @@ const compliance = require("../../master/compliance/compliance.service");
 const { decimalsOf, decimalsSettling } = require("../../../shared/finance/currency-decimals");
 const fx = require("../../../shared/finance/foreign-currency");
 const { AppError } = require("../../../utils/errors");
+const { atomically } = require("../../../shared/db/tx");
 const { assertSupplierUsable } = require("../supplier-eligibility");
+
+// Read when used: the signature engine loads the order back through its template.
+const approverSigns = () => require("../../vault/document_signature/approver-signs");
 
 const ref = (id) => "purchase_order:" + id;
 
@@ -109,7 +113,7 @@ async function updateDraft(client, { poId, items = null, patch = {}, actor: _act
   } catch (err) { await client.query("ROLLBACK"); throw err; }
 }
 
-async function transition(client, { poId, to, entityId = null, date = null, actor = {}, viaChain = false }) {
+async function transition(client, { poId, to, entityId = null, date = null, actor = {}, viaChain = false, proof = null, marks = null }) {
   const po = await repo.getPO(client, poId);
   if (!po) throw new AppError("NOT_FOUND", "Purchase order not found", 404);
   assertTransition(po.status, to);
@@ -119,8 +123,10 @@ async function transition(client, { poId, to, entityId = null, date = null, acto
   if (to === "APPROVED_LOCKED") {
     await assertNoPendingChain(client, ref(poId), { viaChain, what: "purchase order" });
   }
-  await client.query("BEGIN");
-  try {
+  const signed = to === "APPROVED_LOCKED" && !viaChain;
+  return atomically(client, async () => {
+    // Approved on the order itself, with no chain: the same person signs it.
+    const signing = signed ? await approverSigns().confirm(client, ref(poId), { actor, proof, marks }) : null;
     // A draft may have been created before verification was revoked. Re-check
     // under a row lock at issue time, before allocating a number or capturing.
     if (to === "ISSUED_LOCKED") await assertSupplierUsable(client, po.supplier_id, { required: true, lock: true });
@@ -173,9 +179,9 @@ async function transition(client, { poId, to, entityId = null, date = null, acto
     }
     await emitEvent(client, { eventTypeKey: events.transition(to), moduleKey: events.MODULE, entityRef: ref(poId), actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.transition(to), moduleKey: events.MODULE, entityRef: ref(poId), after: updated });
-    await client.query("COMMIT");
-    return updated;
-  } catch (err) { await client.query("ROLLBACK"); throw err; }
+    const sealed = await approverSigns().seal(client, ref(poId), { actor, signing });
+    return sealed === undefined ? updated : { ...updated, signed: sealed };
+  });
 }
 
 // ── On W8 (autoApproved), and why nothing auto-finalises here ────────────────
@@ -324,6 +330,7 @@ async function get(client, id) {
 const list = async (client, q) => orderMoney.withMoney(client, await repo.listPO(client, q));
 
 // A cleared approval chain approves+locks the issued PO (BUILD_CONVENTIONS §2/§5).
-onApproved.register("purchase_order", (client, { id, actor }) => transition(client, { poId: id, to: "APPROVED_LOCKED", actor: actor || {}, viaChain: true }));
+// In one transaction with the decision: its last approver signs it (approver-signs.js).
+onApproved.register("purchase_order", (client, { id, actor }) => transition(client, { poId: id, to: "APPROVED_LOCKED", actor: actor || {}, viaChain: true }), { atomic: true });
 
 module.exports = { createDraft, updateDraft, transition, recordPayment, unlockTransition, get, list, assertSupplierUsable };

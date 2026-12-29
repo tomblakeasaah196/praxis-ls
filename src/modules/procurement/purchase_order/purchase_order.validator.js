@@ -1,6 +1,7 @@
 "use strict";
 const { z } = require("zod");
 const { AppError } = require("../../../utils/errors");
+const { signingProofSchema } = require("../../vault/document_signature/signing-proof.schema");
 const d = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable();
 const item = z.object({
   dictionary_item_id: z.string().guid().optional().nullable(),
@@ -39,7 +40,8 @@ const header = {
 const schemas = {
   create: z.object({ pr_id: z.string().guid().optional().nullable(), supplier_id: z.string().guid().optional().nullable(), dossier_id: z.string().guid().optional().nullable(), expense_category: z.enum(["OPERATIONS", "OVERHEAD"]).optional(), items: z.array(item).optional(), ...header }),
   update: z.object({ supplier_id: z.string().guid().optional().nullable(), dossier_id: z.string().guid().optional().nullable(), expense_category: z.enum(["OPERATIONS", "OVERHEAD"]).optional(), items: z.array(item).optional(), ...header }),
-  transition: z.object({ to: z.enum(["ISSUED_LOCKED", "APPROVED_LOCKED", "RECEIVED", "CLOSED", "CANCELLED"]), entity_id: z.string().guid().optional().nullable(), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }),
+  // `proof`: who is approving, confirmed. The assistant never holds one, so aiTransition has none.
+  transition: z.object({ to: z.enum(["ISSUED_LOCKED", "APPROVED_LOCKED", "RECEIVED", "CLOSED", "CANCELLED"]), entity_id: z.string().guid().optional().nullable(), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), proof: signingProofSchema.optional() }),
   // The unlock loop (10721) — gated on `action`, mirroring costing 10718.
   unlock: z.object({ action: z.enum(["REQUEST_UNLOCK", "UNLOCK", "DENY_UNLOCK"]), reason: z.string().optional().nullable() }),
   // AI-facing: purchase_order_id in the payload → list_purchase_orders picker.

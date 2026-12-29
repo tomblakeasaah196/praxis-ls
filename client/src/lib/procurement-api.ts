@@ -3,6 +3,7 @@
  * (GRN), supplier invoices. Routes mirror src/modules/procurement/*.
  */
 import { tenant } from "./api-client";
+import type { SigningProof } from "./signing-proof";
 
 /* ── Purchase requests(/purchase-requests) ── */
 // `scope_id` is the department reference (0490); `department` is the display
@@ -166,7 +167,8 @@ export const updatePurchaseOrder = (id: string, body: PurchaseOrderPatch) =>
 export const transitionPO = (
   id: string,
   to: "ISSUED_LOCKED" | "APPROVED_LOCKED" | "RECEIVED" | "CLOSED" | "CANCELLED",
-  extra: { entity_id?: string; date?: string } = {},
+  // Approving signs the order: `proof` is who confirms it.
+  extra: { entity_id?: string; date?: string; proof?: SigningProof } = {},
 ) =>
   tenant<PurchaseOrder>(`/purchase-orders/${id}/transition`, {
     method: "POST",

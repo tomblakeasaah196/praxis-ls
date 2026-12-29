@@ -200,6 +200,21 @@ const BUILDER_SOURCE = Object.assign(Object.create(null), {
     totals: totals(d.totals),
   }),
 
+  /** What somebody inside asks the company to buy, how much it should cost, and why. */
+  PURCHASE_REQUEST: (d) => ({
+    v: 1,
+    type: "PURCHASE_REQUEST",
+    number: str(d.number),
+    // A moment as its ISO form: its words change with the server's clock.
+    date: d.date instanceof Date ? d.date.toISOString() : str(d.date),
+    currency: str(d.currency || "XAF"),
+    party: party(d.party),
+    department: str(d.department),
+    lines: priceLines(d.lines),
+    reason: str(d.reason),
+    total: money(d.totals && d.totals.total_ttc),
+  }),
+
   /**
    * What was handed over. The counterparty's signature certifies the goods and
    * the reserves they noted — not a price, which is why there is no ladder here.

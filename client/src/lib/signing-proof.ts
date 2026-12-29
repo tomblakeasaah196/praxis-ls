@@ -3,7 +3,7 @@
  * document. Server: src/modules/vault/document_signature/signing-proof.service.
  * The UI that asks for it is `useSigningProof()` (components/signing).
  */
-import { tenant } from "@/lib/api-client";
+import { ApiError, tenant } from "@/lib/api-client";
 
 /** What a signing route takes as `proof`. */
 export type SigningProof =
@@ -17,6 +17,36 @@ export type SigningProof =
   | { window: true };
 
 export type SigningTarget = { entityRef: string; docType: string };
+
+/** The paper a decision would sign, when the server refused it to ask who is signing (SIGNING_PROOF_REQUIRED). */
+export function paperToSign(e: unknown): SigningTarget | null {
+  if (!(e instanceof ApiError) || e.code !== "SIGNING_PROOF_REQUIRED") return null;
+  const d = (e.details || {}) as { doc_type?: string; entity_ref?: string };
+  return d.doc_type && d.entity_ref ? { docType: d.doc_type, entityRef: d.entity_ref } : null;
+}
+
+/**
+ * Send a decision that may sign a paper. Only the server knows whether it does:
+ * it answers with the paper, the person confirms it is them, and the decision is
+ * sent again. `null`: they backed out, and nothing was decided.
+ */
+export async function sendSigning<T>(
+  send: (proof?: SigningProof) => Promise<T>,
+  confirmSign: (target: SigningTarget, opts?: { fresh?: boolean }) => Promise<SigningProof | null>,
+): Promise<{ done: T; proof: SigningProof | null } | null> {
+  let proof: SigningProof | null = null;
+  for (;;) {
+    try {
+      return { done: await send(proof || undefined), proof };
+    } catch (e) {
+      const paper = paperToSign(e);
+      // The five minutes ran out between the two: ask afresh, once.
+      if (!paper || (proof && !("window" in proof))) throw e;
+      proof = await confirmSign(paper, { fresh: Boolean(proof) });
+      if (!proof) return null;
+    }
+  }
+}
 
 export const proofOptions = (t: SigningTarget) =>
   tenant<{ has_passkey: boolean; options: Record<string, unknown> | null }>(

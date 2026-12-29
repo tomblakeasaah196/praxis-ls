@@ -16,6 +16,17 @@ async function setDocNumber(client, id, docNumber) {
   const { rows } = await client.query("UPDATE purchase_request SET doc_number = $2 WHERE pr_id = $1 RETURNING *", [id, docNumber]);
   return rows[0] || null;
 }
+/** The company a request is for: its requester's, else the main one. */
+async function companyOf(client, id) {
+  const { rows } = await client.query(
+    `SELECT e.entity_id FROM purchase_request pr
+       JOIN app_user u ON u.user_id = pr.requested_by
+       JOIN employee e ON e.employee_id = u.employee_id
+      WHERE pr.pr_id = $1`,
+    [id],
+  );
+  return (rows[0] && rows[0].entity_id) || require("../../master/corporate_entity/corporate_entity.repo").mainEntityId(client);
+}
 /**
  * `scopeIds` is the caller's scope closure (their organigramme nodes plus
  * everything beneath), or null when they have no assignment at all — in which
@@ -62,4 +73,4 @@ async function listMine(client, userId, q = {}) {
   );
   return rows;
 }
-module.exports = { insertPR, getPR, setStatus, setDocNumber, listPR, listMine, insertLine, listLines };
+module.exports = { insertPR, getPR, setStatus, setDocNumber, companyOf, listPR, listMine, insertLine, listLines };

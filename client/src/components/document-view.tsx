@@ -71,6 +71,9 @@ const SENDABLE = new Set([
   "EXTRA_CHARGE_SIMULATION",
 ]);
 
+/** Sign, on an approved paper nobody signed: `to_sign`. */
+const SignApproved = React.lazy(withChunkReload(() => import("@/features/vault/sign-approved")));
+
 /** The papers whose own buttons stand here, as on their page. */
 const OWN_ACTIONS: Record<string, React.LazyExoticComponent<React.ComponentType<{ id: string; onChanged: () => void }>>> = {
   TRANSIT_ORDER: React.lazy(withChunkReload(() => import("@/features/operations/transit-order-on-document"))),
@@ -532,13 +535,18 @@ export function DocumentPage() {
                 )}
               </div>
             )}
+            {info?.to_sign && (
+              <React.Suspense fallback={null}>
+                <SignApproved docType={docType} entityRef={info.ref} onSigned={reread} />
+              </React.Suspense>
+            )}
             {(info?.draft || info?.unsendable) && !OwnActions && (
               <Callout tone="info" title={info.draft ? tr("Draft") : tr("Cannot Be Sent")}>
                 {info.draft && docType in DRAFT_WAITS ? tr(DRAFT_WAITS[docType]) : info.unsendable && tr(info.unsendable)}
               </Callout>
             )}
             {canSend && (
-              <Button icon={<SendIcon width={16} height={16} />} loading={busy === "send"} disabled={!!busy || !info} onClick={() => void send()}>
+              <Button variant={info.to_sign ? "outline" : undefined} icon={<SendIcon width={16} height={16} />} loading={busy === "send"} disabled={!!busy || !info} onClick={() => void send()}>
                 {tr("Send")}
               </Button>
             )}

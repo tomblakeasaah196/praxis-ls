@@ -840,6 +840,28 @@ cannot type.
 | Company seal, name stamp | snapshotted on the row when applied (`company_seal_b64`, `name_stamp_b64`) |
 | QR, code | `verify_code` — one credential, two renderings |
 
+### 3.12.1 Whoever approves last signs (SIG-08)
+
+The last approver of a paper signs it, under their fingerprint, their password or a code: approving
+and signing are one press, and nobody signs in a second place afterwards. The first approvers of a
+longer chain sign nothing.
+
+- `document_signature/approver-signs.js` holds the papers this is true of, by the prefix of their
+  approval. `workflow.service.actApproval` asks it for the proof before the decision, and puts the
+  signature on once the decision has been applied, in one transaction with it: every prefix it holds
+  is registered `{ atomic: true }` (`tests/unit/approver-signs.test.js`).
+- A quotation and a transit order do more than sign when they are approved, so they keep their own
+  handlers (`onApproved.registerLast`).
+- Approved with no chain on, the button on the record asks for the same proof.
+- Approved before this, or a signature that could not be put on: the document's page offers **Sign**
+  (`to_sign`, `template.view.js`) to whoever holds `approve` on MOD-64.
+- A company that does not sign a paper in the app (Settings, Signatures) approves it as before, and it
+  prints no code.
+
+A new paper joins with: a builder in `canonical.js`, its entry in `printed-fields.js`, `paper-rules.js`,
+`summary.js` and `document_vault.types.js`, its policy row in a migration, a box that `approves`, and
+its line in `PAPERS`.
+
 ### 3.12a Placing the seal on a template
 
 `kit.sealBlock` renders one signature. `services/signatures/seal-view.js` turns stored rows into what

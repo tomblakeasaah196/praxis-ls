@@ -88,10 +88,20 @@ function costingStatus(status, lang) {
 const count = (v) => String(Array.isArray(v) ? v.length : 0);
 const partyName = (p) => str(p && p.name) || "—";
 const dash = (v) => (str(v).trim() || "—");
-/** A stored day ("2027-01-04") the way a person reads it, in both languages: 04/01/2027. */
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/**
+ * A stored day ("2027-01-04") the way a person reads it, in both languages: 04/01/2027.
+ *
+ * A quotation and an order are dated by the moment they were made, and their
+ * payload holds that moment as JavaScript writes it ("Mon Jan 04 2027 08:31:23
+ * GMT+0000 ..."). It is what was signed, so it stays; the page reads its day.
+ */
 const day = (v) => {
-  const m = /^(\d{4})-(\d{2})-(\d{2})(?:$|T)/.exec(str(v).trim());
-  return m ? `${m[3]}/${m[2]}/${m[1]}` : dash(v);
+  const said = str(v).trim();
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:$|T)/.exec(said);
+  if (m) return `${m[3]}/${m[2]}/${m[1]}`;
+  const [, month, date, year] = /^[A-Z][a-z]{2} ([A-Z][a-z]{2}) (\d{2}) (\d{4}) /.exec(said) || [];
+  return MONTHS.includes(month) ? `${date}/${String(MONTHS.indexOf(month) + 1).padStart(2, "0")}/${year}` : dash(v);
 };
 
 /** A summary row. `label` is bilingual; the service picks a side on the way out. */
@@ -168,6 +178,10 @@ const CHANGED_FIELD = new Map(Object.entries({
   employee:            { fr: "Salarié",             en: "Employee",         show: false },
   // Which of them moved is in the audit log. The page says that one did.
   printed:             { fr: "Une autre mention de la page", en: "Another detail on the page", show: false },
+  // The purchase request's own keys. Why it is asked for is named only.
+  department:          { fr: "Service",             en: "Department",       show: false },
+  reason:              { fr: "Motif",               en: "Reason",           show: false },
+  total:               { fr: "Total",               en: "Total",            show: true },
   gross_salary:        { fr: "Rémunération",        en: "Remuneration",     show: false },
   clauses:             { fr: "Clauses",             en: "Clauses",          show: false },
   reserves:            { fr: "Réserves",            en: "Reserves",         show: false },
@@ -273,6 +287,17 @@ const RESOLVERS = new Map(Object.entries({
       f("party", "Fournisseur", "Supplier", partyName(p.party)),
       f("date", "Date", "Date", day(p.date)),
       f("total_ttc", "Total TTC", "Total incl. tax", money(p.totals && p.totals.total_ttc, p.currency)),
+    ],
+  }),
+
+  // Who asked and what for stay inside: the total is what the paper's holder checks.
+  PURCHASE_REQUEST: (p) => ({
+    title: { fr: "Demande d'achat", en: "Purchase request" },
+    fields: [
+      f("number", "Numéro", "Reference", dash(p.number)),
+      f("date", "Date", "Date", day(p.date)),
+      f("line_count", "Articles", "Items", count(p.lines)),
+      f("total", "Total estimé", "Estimated total", money(p.total, p.currency)),
     ],
   }),
 

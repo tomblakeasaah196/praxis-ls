@@ -15,6 +15,7 @@ const M = events.MODULE;
 
 const executor = require("../../services/workflow/executor");
 const onApproved = require("../../services/workflow/on-approved");
+const approverSigns = require("../vault/document_signature/approver-signs");
 const { atomically } = require("../../shared/db/tx");
 const { logger } = require("../../config/logger");
 const { ROLE_DECIDES } = require("./approval-permission");
@@ -368,14 +369,18 @@ module.exports = {
       const result = await executor.act(client, {
         ...opts,
         beforeCleared: async (entityRef) => {
-          const settled = await onApproved.confirmLast(client, entityRef, { actor: opts.actor || {}, proof });
-          if (settled) signing = { settled, marks };
+          const asked = { actor: opts.actor || {}, proof };
+          const settled = await onApproved.confirmLast(client, entityRef, asked);
+          signing = settled ? { settled, marks } : await approverSigns.confirm(client, entityRef, { ...asked, marks });
         },
       });
       if (result.completed && result.entityRef) {
         result.dispatch = result.approved
           ? await onApproved.dispatch(client, result.entityRef, opts.actor || {}, { signing })
           : await onApproved.dispatchReject(client, result.entityRef, opts.actor || {});
+        // A paper that signs nothing by itself is signed once it is approved.
+        const signed = result.approved ? await approverSigns.seal(client, result.entityRef, { actor: opts.actor || {}, signing }) : undefined;
+        if (signed !== undefined) result.dispatch = { ...result.dispatch, result: { ...result.dispatch.result, signed } };
       }
       return result;
     };

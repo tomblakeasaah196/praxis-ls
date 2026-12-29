@@ -4,6 +4,7 @@ const service = require("./purchase_request.service");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { withDepartment } = require("../../../shared/rbac/department-scope");
 const { enqueueDocument } = require("../../../services/documents/generate");
+const signingProof = require("../../vault/document_signature/signing-proof.service");
 const actor = (req) => req.user || { user_id: null };
 const me = (req) => (req.user && req.user.user_id) || null;
 module.exports = {
@@ -35,7 +36,9 @@ module.exports = {
   }),
   transition: asyncHandler(async (req, res) => {
     const b = req.body;
-    const data = await req.tenantDb((c) => service.transition(c, { id: req.params.id, to: b.to, entityId: b.entity_id, date: b.date, actor: actor(req) }));
+    // Approving signs: the approver's confirmation and their own signature, read from who is signed in.
+    const signing = await signingProof.withMarks(req);
+    const data = await req.tenantDb((c) => service.transition(c, { id: req.params.id, to: b.to, entityId: b.entity_id, date: b.date, actor: actor(req), ...signing }));
     // Submitting numbers + captures the request — mint its PDF then too.
     if (data && b.to === "SUBMITTED") {
       enqueueDocument({ tenantMeta: req.tenant, env: req.env, docType: "PURCHASE_REQUEST", recordId: req.params.id });

@@ -26,7 +26,7 @@ import { tr } from "@/lib/i18n";
 import { ApiError, tenant } from "@/lib/api-client";
 import { invalidateMatching } from "@/lib/open-in-app";
 import { useSigningProof } from "@/components/signing/use-signing-proof";
-import type { SigningProof, SigningTarget } from "@/lib/signing-proof";
+import { paperToSign, type SigningProof } from "@/lib/signing-proof";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { usePrompt } from "@/components/ui/use-prompt";
@@ -53,13 +53,6 @@ const OVERRIDE_BUTTON: Record<DecideAction, string> = {
 
 /** What came back: more steps to come, or cleared and, for some papers, signed. */
 type Decided = { advanced?: boolean; entityRef?: string | null; dispatch?: { result?: { signed?: boolean } | null } } | null;
-
-/** The paper this decision signs, when the server asks who is signing it. */
-function toSign(e: unknown): SigningTarget | null {
-  if (!(e instanceof ApiError) || e.code !== "SIGNING_PROOF_REQUIRED") return null;
-  const d = (e.details || {}) as { doc_type?: string; entity_ref?: string };
-  return d.doc_type && d.entity_ref ? { docType: d.doc_type, entityRef: d.entity_ref } : null;
-}
 
 export function useDecideApproval(): [
   (task: DecidableTask, action: DecideAction) => Promise<boolean>,
@@ -115,7 +108,7 @@ export function useDecideApproval(): [
           });
           break;
         } catch (e) {
-          const paper = toSign(e);
+          const paper = paperToSign(e);
           if (!override && e instanceof ApiError && e.code === "CEO_OVERRIDE_CONFIRM") {
             if (!(await askOverride(action))) return false;
             override = true;

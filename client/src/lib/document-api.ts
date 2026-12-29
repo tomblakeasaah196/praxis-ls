@@ -65,6 +65,8 @@ export type DocView = {
   facts: DocFact[];
   filename: string;
   signed_copy_id: string | null;
+  /** Approved, and nobody has signed it for the company yet. */
+  to_sign?: boolean;
   module_key: string;
   /** The other modules whose people have this paper too, e.g. Sales with a deposit invoice. */
   also_module_keys?: string[];
