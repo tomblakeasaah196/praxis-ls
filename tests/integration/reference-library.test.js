@@ -41,7 +41,11 @@ jest.mock("../../src/shared/cache/identity-cache", () => ({
   getUserScopeClosure: jest.fn(async () => []),
   getMaskedFieldKeys: jest.fn(async () => []),
 }));
-jest.mock("../../src/jobs/queue-producer", () => ({ enqueue: jest.fn(async (name, _job, data) => void mockQueued.push({ name, data })) }));
+const mockHurried = [];
+jest.mock("../../src/jobs/queue-producer", () => ({
+  enqueue: jest.fn(async (name, _job, data, options) => void mockQueued.push({ name, data, options })),
+  getQueue: () => ({ getJob: async (id) => ({ changePriority: async ({ priority }) => void mockHurried.push([id, priority]) }) }),
+}));
 
 // Reading a picture is tests/unit/scan-words and the measures in the doc; here, what is done with it.
 const mockPage = jest.fn();
@@ -598,6 +602,35 @@ d("the Learning library", () => {
       expect(refused.body.error.code).toBe("REFERENCE_FILE_LOCKED");
     });
 
+    it("reads the scans people already read before the drafts, and says how long from the last ones", async () => {
+      const api = as("uploader");
+      for (const [db, name] of [[companyA, "reference_file"], [platformClient, "platform.reference_file"]]) await db.query(`UPDATE ${name} SET scan_ms = NULL`);
+      let doc = (await api.post("/reference/own").send({ title_en: "Waiting Gazette", topic: "customs", region: "CM" }).expect(201)).body.data;
+      doc = (await upload(api, doc.draft.edition_id, files.scan)).body.data;
+      await readQueued(own, companyA);
+      const { file_id: id } = doc.draft.files[0];
+      const left = async () => (await api.get(`/reference/own/${doc.document_id}`)).body.data[doc.edition ? "edition" : "draft"].files[0].scan.left_ms;
+      expect(await left()).toBeNull(); // nothing was ever measured here
+      const measured = (ms) => companyA.query("UPDATE reference_file SET scan_ms = $2, scan_page_at = now() WHERE file_id = (SELECT file_id FROM reference_file WHERE file_id <> $1 LIMIT 1)", [id, ms]);
+      await measured(30000);
+      expect(await left()).toBe(60000);
+
+      const queued = async () => {
+        mockQueued.length = 0;
+        await api.post(`/reference/own/files/${id}/scan`).send({ on: false }).expect(200);
+        await api.post(`/reference/own/files/${id}/scan`).send({ on: true }).expect(200);
+        return mockQueued.map((q) => [q.name, q.options.jobId, q.options.priority]);
+      };
+      const job = `reference-scan-${id}-0`;
+      expect(await queued()).toEqual([["reference-scan", job, 10]]);
+      await api.patch(`/reference/own/files/${id}`).send({ language: "fr", ...SOURCE }).expect(200);
+      doc = (await api.post(`/reference/own/editions/${doc.draft.edition_id}/publish`).expect(200)).body.data;
+      expect(mockHurried).toEqual([[job, 0]]); // it was waiting as a draft
+      expect(await queued()).toEqual([["reference-scan", job, undefined]]);
+      expect(await own.readScan((fn) => fn(companyA), id, { ask: async () => null, done: async () => {}, stopping: () => true })).toMatchObject({ more: true, live: true });
+      mockQueued.length = 0;
+    });
+
     it("reads a scan page by page: it opens at once, and is searched when it is done", async () => {
       const api = as("uploader");
       let doc = (await api.post("/reference/own").send({ title_en: "Old Gazette", topic: "customs", region: "CM" }).expect(201)).body.data;
@@ -605,7 +638,7 @@ d("the Learning library", () => {
       await readQueued(own, companyA);
       const id = doc.draft.files[0].file_id;
       const file = async () => (await api.get(`/reference/own/${doc.document_id}`)).body.data.draft.files[0];
-      expect(await file()).toMatchObject({ words_state: "scan", scan: { state: "reading", total: 2, done: 0, left_ms: null } });
+      expect(await file()).toMatchObject({ words_state: "scan", scan: { state: "reading", total: 2, done: 0 } });
       const told = jest.spyOn(require("../../src/modules/notification/notification.service"), "notify").mockResolvedValue(undefined);
       const read = (stopping) => own.readScan((fn) => fn(companyA), id, { ask: async () => null, done: service.tellScanned, stopping });
 

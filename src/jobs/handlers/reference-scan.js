@@ -4,8 +4,9 @@
  * reference-words' own: { scope, fileId } or, for a company's document,
  * { scope: "own", fileId, tenantMeta, env }.
  *
- * One queue, one job at a time: a scan is read in the spare time of the server,
- * and several take turns, a few pages each. Storage or a database that does not
+ * One queue, one job at a time (SCAN_PAGES_AT_ONCE in workers.js): a scan is read in
+ * the spare time of the server, and several take turns, a few pages each, those people
+ * already read before the drafts. Storage or a database that does not
  * answer fails the job, which tries again; every page read so far is kept.
  */
 "use strict";
@@ -27,7 +28,7 @@ module.exports = async function referenceScan(job) {
     done: ours ? platform.tellScanned : service.tellScanned,
     stopping: stopping.isStopping,
   });
-  if (out.more) await service.queueScan(scope, fileId, out.from, ours ? {} : { tenantMeta, env });
+  if (out.more) await service.queueScan(scope, fileId, { from: out.from, live: out.live }, ours ? {} : { tenantMeta, env });
   else await (ours ? service.included.learn : service.learnOwn)(withDb, { fileId });
   return out;
 };
