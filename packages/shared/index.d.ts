@@ -1652,6 +1652,33 @@ export declare namespace billWithoutOrder {
   function said(reason: string | null | undefined, note: string | null | undefined, lang: string): string | null;
 }
 
+/** Why a purchase order has no purchase request (BIL-13). See rules/order-without-request.js. */
+export declare namespace orderWithoutRequest {
+  type Reason = { readonly code: string; readonly en: string; readonly fr: string };
+  const OTHER: "OTHER";
+  const REASONS: readonly Reason[];
+  const CODES: readonly string[];
+  /** The reason in one language: the words somebody wrote, else the name of the code. */
+  function said(reason: string | null | undefined, note: string | null | undefined, lang: string): string | null;
+}
+
+/** Purchase orders: writing one, moving it along, reopening it. See schemas/purchase-order.js. */
+export declare namespace purchaseOrder {
+  /** The longest reason somebody writes when an order has no request. */
+  const NOTE_MAX: number;
+  /** The longest reason for closing an order with what arrived. */
+  const REASON_MAX: number;
+  /** Where a person moves an order. */
+  const TO: readonly string[];
+  const create: z.ZodTypeAny;
+  const update: z.ZodTypeAny;
+  const transition: z.ZodTypeAny;
+  const unlock: z.ZodTypeAny;
+  const aiUpdate: z.ZodTypeAny;
+  const aiTransition: z.ZodTypeAny;
+  const aiUnlock: z.ZodTypeAny;
+}
+
 /**
  * Which grant a lifecycle transition asks for, by TARGET state. The routes
  * mount these maps and the screens read them, so the button a role is offered

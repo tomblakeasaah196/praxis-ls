@@ -500,6 +500,7 @@ const SPECIALS: Record<string, SpecialText> = {
   "calendar_event.participant_responded": { text: "A participant responded to a calendar event", kind: "update" },
   "cash_request.partially_disbursed": { text: "You paid out part of a cash request", kind: "money" },
   "payment_request.source_paid": { text: "You paid a record through a payment request", kind: "money" },
+  "cash_request.prepared": { text: "You prepared a payment request by approving what it pays", kind: "money" },
   "cash_request.cash_advance_set": { text: "You changed whether a payment request is a cash advance", kind: "money" },
   // Outflows (TRX-50): a label on the report, never the ledger.
   "outflow.reclassified": { text: "You moved an outflow to another family", kind: "money" },

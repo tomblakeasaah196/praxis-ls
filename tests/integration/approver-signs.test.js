@@ -59,7 +59,7 @@ d("the last approver signs what they approve (real Postgres)", () => {
   afterAll(bench.close);
 
   const issued = async () => {
-    const po = await orders.createDraft(c, { supplierId: supplier, currency: "XAF", items: [{ label: "Tyres", qty: 2, unit_price: 50000 }], actor: person.ops });
+    const po = await orders.createDraft(c, { supplierId: supplier, currency: "XAF", noRequestReason: "URGENT", items: [{ label: "Tyres", qty: 2, unit_price: 50000 }], actor: person.ops });
     await orders.transition(c, { poId: po.po_id, to: "ISSUED_LOCKED", entityId: ENTITY, date: today, actor: person.ops });
     return po.po_id;
   };

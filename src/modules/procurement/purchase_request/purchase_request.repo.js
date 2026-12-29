@@ -4,6 +4,7 @@ const { insertOne, appendLine, getById, page } = require("../../../shared/db/que
 
 const insertPR = (client, data) => insertOne(client, "purchase_request", data);
 const getPR = (client, id) => getById(client, "purchase_request", "pr_id", id);
+const lockPR = async (client, id) => (await client.query("SELECT * FROM purchase_request WHERE pr_id = $1 FOR UPDATE", [id])).rows[0] || null;
 const insertLine = (client, data) => appendLine(client, "purchase_request_line", "pr_id", data);
 const listLines = async (client, prId) =>
   (await client.query("SELECT * FROM purchase_request_line WHERE pr_id = $1 ORDER BY line_no NULLS FIRST, purchase_request_line_id", [prId])).rows;
@@ -51,6 +52,20 @@ async function listPR(client, q = {}, scopeIds = null) {
   );
   return rows;
 }
+/** The approved ones, the latest first: `id` for one of them, `q` reads the number, the reason, the department and the items. */
+async function listToOrder(client, { id = null, q = null, limit = null } = {}, scopeIds = null) {
+  const { rows } = await client.query(
+    `SELECT pr.pr_id, pr.doc_number AS ref, pr.department, pr.justification, pr.created_at::date::text AS asked_on, u.full_name AS asked_by
+       FROM purchase_request pr LEFT JOIN app_user u ON u.user_id = pr.requested_by
+      WHERE pr.status = 'APPROVED' AND ($1::uuid IS NULL OR pr.pr_id = $1)
+        AND ($2::uuid[] IS NULL OR pr.scope_id IS NULL OR pr.scope_id = ANY($2))
+        AND ($3::text IS NULL OR strpos(search_fold(concat_ws(' ', pr.doc_number, pr.justification, pr.department, u.full_name,
+              (SELECT string_agg(l.label, ' ') FROM purchase_request_line l WHERE l.pr_id = pr.pr_id))), search_fold($3)) > 0)
+      ORDER BY pr.created_at DESC LIMIT $4`,
+    [id, scopeIds, String(q || "").trim() || null, Math.min(Math.max(Number(limit) || 20, 1), 100)],
+  );
+  return rows;
+}
 /**
  * My purchase requests (TRX-72): the requests the person signed in raised,
  * newest first, each with its total so the list says what was asked for.
@@ -73,4 +88,4 @@ async function listMine(client, userId, q = {}) {
   );
   return rows;
 }
-module.exports = { insertPR, getPR, setStatus, setDocNumber, companyOf, listPR, listMine, insertLine, listLines };
+module.exports = { insertPR, getPR, lockPR, listToOrder, setStatus, setDocNumber, companyOf, listPR, listMine, insertLine, listLines };

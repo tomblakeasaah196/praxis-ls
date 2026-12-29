@@ -1,6 +1,7 @@
 /**
  * Purchase request (MOD-62) — the requisition that precedes a PO.
- * Lifecycle: createDraft → submit → approve/reject → (PO creation marks ORDERED).
+ * Lifecycle: createDraft → submit → approve/reject → ORDERED, once its orders
+ * cover all of it (BIL-13, `followOrders`). One request can give several orders.
  * Numbered + captured on submit. All SQL is in the repo.
  */
 "use strict";
@@ -16,6 +17,7 @@ const onApproved = require("../../../services/workflow/on-approved");
 const { assertNoPendingChain } = require("../../../services/workflow/pending-guard");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { atomically } = require("../../../shared/db/tx");
+const { ordersOf } = require("../order-goods");
 const { AppError } = require("../../../utils/errors");
 
 const ref = (id) => "purchase_request:" + id;
@@ -94,11 +96,55 @@ async function transition(client, { id, to, entityId = null, date = null, actor 
   });
 }
 
-const get = (client, id) => repo.getPR(client, id);
+/* ── The orders it gives (BIL-13) ─────────────────────────────────────────── */
+
+/** An order is made from an approved request. Locked, so two orders made at once each see the other. */
+async function assertOrderable(client, id) {
+  const pr = await repo.lockPR(client, id);
+  if (!pr) throw new AppError("NOT_FOUND", "Purchase request not found", 404, { pr_id: ["invalid"] });
+  if (pr.status === "ORDERED") throw new AppError("REQUEST_ORDERED", "Everything on this purchase request is already ordered.", 422, { pr_id: ["invalid"] });
+  if (pr.status !== "APPROVED") throw new AppError("REQUEST_NOT_APPROVED", "This purchase request is not approved, so nothing can be ordered from it yet.", 422, { pr_id: ["invalid"] });
+}
+
+/**
+ * One of its orders was made, changed or cancelled: it is Ordered once they
+ * cover all of it, and goes back to Approved when something is left to order
+ * again. Called by the order, inside its transaction.
+ */
+async function followOrders(client, id, { actor = {} } = {}) {
+  const pr = await repo.lockPR(client, id);
+  if (!pr || !["APPROVED", "ORDERED"].includes(pr.status)) return;
+  const { state } = (await ordersOf(client, [id])).get(id);
+  if (state === "ALL" && pr.status === "APPROVED") await transition(client, { id, to: "ORDERED", actor });
+  if (state !== "ALL" && pr.status === "ORDERED") {
+    const after = await repo.setStatus(client, id, "APPROVED");
+    await audit(client, { actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(id), before: pr, after });
+  }
+}
+
+/** Each with the orders it gave and how much of it they cover (`order_state`). */
+async function withOrders(client, rows) {
+  const by = await ordersOf(client, rows.map((r) => r.pr_id));
+  return rows.map((r) => ({ ...r, orders: by.get(r.pr_id)?.orders ?? [], order_state: by.get(r.pr_id)?.state ?? "NONE" }));
+}
+
+/** The approved requests with something left to order, each with its lines and what is left of them, for the form that makes an order. */
+async function toOrder(client, { id = null, q = null, limit = null } = {}, scopeIds = null) {
+  const rows = await repo.listToOrder(client, { id, q, limit }, scopeIds);
+  const by = await ordersOf(client, rows.map((r) => r.pr_id));
+  return rows.map((r) => ({ ...r, lines: by.get(r.pr_id).lines, order_state: by.get(r.pr_id).state }));
+}
+
+async function get(client, id) {
+  const pr = await repo.getPR(client, id);
+  if (!pr) return null;
+  const { state, orders, lines } = (await ordersOf(client, [id])).get(id);
+  return { ...pr, lines, orders, order_state: state };
+}
 // scopeIds threads the caller's organigramme closure through to the repo, which
 // narrows the list to their part of the company (audit finding A2). Null =
 // unrestricted, which is every caller with no scope assignment.
-const list = (client, q, scopeIds = null) => repo.listPR(client, q, scopeIds);
+const list = async (client, q, scopeIds = null) => withOrders(client, await repo.listPR(client, q, scopeIds));
 
 // A cleared approval chain approves the request (BUILD_CONVENTIONS §2/§5), and a
 // rejected one rejects it — so the central Approvals inbox and the procurement
@@ -126,11 +172,12 @@ async function ownPR(client, userId, id) {
   return pr;
 }
 
-const listMine = async (client, userId, q = {}) => (userId ? repo.listMine(client, userId, q) : []);
+const listMine = async (client, userId, q = {}) => (userId ? withOrders(client, await repo.listMine(client, userId, q)) : []);
 
 async function getMine(client, userId, id) {
   const pr = await ownPR(client, userId, id);
-  return { ...pr, ref: pr.doc_number || null, lines: await repo.listLines(client, id) };
+  const [shown] = await withOrders(client, [pr]);
+  return { ...shown, ref: pr.doc_number || null, lines: await repo.listLines(client, id) };
 }
 
 function createMine(client, { department = null, scopeId = null, justification = null, lines = [], actor = {} }) {
@@ -144,4 +191,4 @@ async function submitMine(client, { id, entityId = null, date = null, actor = {}
   return transition(client, { id, to: "SUBMITTED", entityId, date, actor });
 }
 
-module.exports = { createDraft, transition, get, list, listMine, getMine, createMine, submitMine, ownPR };
+module.exports = { createDraft, transition, assertOrderable, followOrders, toOrder, get, list, listMine, getMine, createMine, submitMine, ownPR };

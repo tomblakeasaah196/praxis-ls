@@ -690,7 +690,11 @@ So the expense and its VAT are booked once, by the bill, and the money once, by 
 
 An order and its bills never ask for the same money twice: what one asked for is taken off what the other may ask for (`src/modules/procurement/order-money.js`). A payment recorded on an order before this has no entry in the books. It still counts on the order, and its bill does not ask for it again. The same goes for the advance written on the order itself as already paid.
 
+**A bill asks for its own payment** (BIL-09). Its last approval, or Post where no chain decides, raises a payment request for what the bill still owes, in the name of whoever entered it. The request waits for approval with the bill's due date; it books nothing until it is paid. One bill raises one: a request made by hand counts, one that Finance refused is not raised again by itself, and nothing is asked when the order already paid the bill. Reversing the bill refuses its unpaid request, and closes what is left of one paid in part (`src/orchestration/handlers/supplier-invoice-posted-payment-request.js`).
+
 The order stands where its money stands, whichever door it left by (INV-41): partly paid, then paid, or closed when it was also delivered. A paid bill that is reversed puts it back.
+
+**An order received in parts** (BIL-13). Goods can arrive before or after the money, and in several deliveries. A receipt says what arrived and books nothing: the expense is the bill's. The order is Received once every line has fully arrived, and closes when it is paid too, whichever came first. More than was ordered is refused. An order nobody will deliver the rest of is closed with what arrived and a reason: it can no longer be received or asked for, its unpaid payment requests are withdrawn, and what is still owed is paid on its bill (`src/modules/procurement/order-goods.js`).
 
 ### 8.6 Client payment received against an invoice (no advance) — MOD-52
 

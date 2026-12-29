@@ -670,6 +670,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/cash-requests/:id/justify` | — |
 | POST | `/api/tenant/cash-requests/:id/payments/:paymentId/receipt` | — |
 | POST | `/api/tenant/cash-requests/:id/transition` | — |
+| GET | `/api/tenant/cash-requests/asked-bills` | — |
 | POST | `/api/tenant/cash-requests/from-source` | — |
 | GET | `/api/tenant/cash-requests/kpis` | — |
 | GET | `/api/tenant/cash-requests/paying-accounts` | — |
@@ -2350,6 +2351,8 @@ Every mounted route, grouped by path prefix.
 | PATCH | `/api/tenant/purchase-orders/:id` | — |
 | POST | `/api/tenant/purchase-orders/:id/transition` | — |
 | POST | `/api/tenant/purchase-orders/:id/unlock` | — |
+| GET | `/api/tenant/purchase-orders/requests` | — |
+| GET | `/api/tenant/purchase-orders/requests/:id` | — |
 
 ### `tenant/purchase-requests`
 
@@ -2503,6 +2506,8 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/reference/` | — |
 | GET | `/api/tenant/reference/:scope/:documentId` | — |
 | GET | `/api/tenant/reference/:scope/files/:fileId` | — |
+| GET | `/api/tenant/reference/:scope/files/:fileId/find` | — |
+| GET | `/api/tenant/reference/:scope/files/:fileId/map` | — |
 | POST | `/api/tenant/reference/own/` | — |
 | DELETE | `/api/tenant/reference/own/:documentId` | — |
 | PATCH | `/api/tenant/reference/own/:documentId` | — |
@@ -2521,6 +2526,8 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/reference/own/removed` | — |
 | POST | `/api/tenant/reference/own/uploads/:uploadId/finish` | — |
 | PUT | `/api/tenant/reference/own/uploads/:uploadId/pieces/:n` | — |
+| GET | `/api/tenant/reference/reading/:shelf/:itemId` | — |
+| PUT | `/api/tenant/reference/reading/:shelf/:itemId` | — |
 
 ### `tenant/regie`
 

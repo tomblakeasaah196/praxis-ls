@@ -873,6 +873,39 @@ async function assertFundable(client, cr, { stage, overBudgetReason = null } = {
   return { ledger, breaches };
 }
 
+/** Nobody else asks for this money until the transaction ends (INV-59). A bill and its order are held as one. */
+const holdMoneyOf = async (client, { kind, src, sourceId }) =>
+  repo.holdSource(client, (src.sharedWith && (await src.sharedWith(client, sourceId))) || { kind, id: sourceId });
+
+/** The sources a request is raised for as a whole: a bill, a payroll, an order. */
+const ASKED_AS_A_WHOLE = ["SUPPLIER_INVOICE", "PAYROLL", "PURCHASE_ORDER"];
+
+/**
+ * A refused request opens again only while its source still owes that money and
+ * nobody else asks for it (BIL-09): Request Payment may have raised another one
+ * since, or the bill been reversed. Read once nobody else is asking.
+ */
+async function assertStillOwed(client, cr) {
+  if (!cr.source_id || !ASKED_AS_A_WHOLE.includes(cr.source_kind)) return;
+  const src = sources.SOURCES[cr.source_kind];
+  await holdMoneyOf(client, { kind: cr.source_kind, src, sourceId: cr.source_id });
+  const asked = await repo.askedForSource(client, cr.source_kind, cr.source_id);
+  let owed = 0;
+  let others = asked.asked;
+  try {
+    const d = await src.describe(client, cr.source_id, { asked });
+    owed = round2(Number(d.total) - Number(d.paid_outside || 0));
+    others = round2(others + Number(d.asked_elsewhere || 0));
+  } catch (err) {
+    // Reversed, cancelled: the source itself says it owes nothing.
+    if (!(err instanceof AppError) || err.status >= 500) throw err;
+  }
+  if (Number(cr.amount) <= round2(owed - others) + 0.005) return;
+  throw new AppError("NOTHING_LEFT_TO_REQUEST", owed > 0 && others > 0
+    ? "Another payment request already asks for this, so this one cannot be opened again"
+    : "What this request pays for is no longer owed, so it cannot be opened again", 409);
+}
+
 async function transition(client, { id, to, entityId = null, date = null, reason = null, overBudgetReason = null, actor = {}, viaChain = false, proof = null, inTransaction = false }) {
   const cr = await repo.getCR(client, id);
   if (!cr) throw new AppError("NOT_FOUND", "Cash request not found", 404);
@@ -954,6 +987,7 @@ async function transition(client, { id, to, entityId = null, date = null, reason
       fields.approved_at = null;
     }
     if (to === "DRAFT") {
+      await assertStillOwed(client, cr);
       // Reopening a rejected request (12771). The rejection stamp STAYS — it is
       // why the request is back on the requester's desk — but the over-budget
       // account does not, because the next submission makes its own case.
@@ -1719,7 +1753,7 @@ async function attachReceipt(client, { id, file, slug, actor = {} }) {
  * the same shape as the régie module's write-off — automating "we are not
  * paying the rest" would be a machine deciding about money.
  */
-async function closeBalance(client, { id, reason = null, actor = {} }) {
+async function closeBalance(client, { id, reason = null, actor = {}, inTransaction = false }) {
   if (!String(reason || "").trim()) {
     throw new AppError("REASON_REQUIRED", "Say why the balance of this request is not being paid: it releases budget back to the file", 422);
   }
@@ -1727,7 +1761,7 @@ async function closeBalance(client, { id, reason = null, actor = {} }) {
   if (!peek) throw new AppError("NOT_FOUND", "Cash request not found", 404);
   assertTransition(peek.status, "CLOSED_SHORT");
 
-  await client.query("BEGIN");
+  if (!inTransaction) await client.query("BEGIN");
   try {
     // Same lock as `disburse`: an instalment landing between the read and the
     // write would leave `settled_amount` describing a smaller payment than the
@@ -1754,9 +1788,9 @@ async function closeBalance(client, { id, reason = null, actor = {} }) {
     await sourceReleased(client, updated, actor);
     await emitEvent(client, { eventTypeKey: events.CLOSED_SHORT, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.CLOSED_SHORT, moduleKey: events.MODULE, entityRef: ref(id), before: cr, after: { ...updated, paid, released } });
-    await client.query("COMMIT");
+    if (!inTransaction) await client.query("COMMIT");
     return { ...updated, paid, released_to_budget: released };
-  } catch (err) { await client.query("ROLLBACK"); throw err; }
+  } catch (err) { if (!inTransaction) await client.query("ROLLBACK"); throw err; }
 }
 
 /**
@@ -1834,21 +1868,26 @@ async function acknowledgeReceipt(client, { id, paymentId, ackKind = "IN_APP", r
  * reads what the first has asked for. `inTransaction`: the caller's own decision
  * raises the request, and the two stand or fall together (an approved salary
  * advance, PAY-06).
+ *
+ * `requestedBy`: whose request it is, when that is not who acts (a bill or a
+ * payroll that prepares its own, cash_request.prepare).
  */
 async function requestPayment(client, { sourceKind, sourceId, inTransaction = false, ...asked }) {
   const kind = rules.assertSourceKind(sourceKind);
   const src = sources.sourceFor(kind);
   if (!sourceId) throw new AppError("SOURCE_REQUIRED", "Say which record the payment is for", 422);
   const raise = async () => {
-    await repo.holdSource(client, (src.sharedWith && (await src.sharedWith(client, sourceId))) || { kind, id: sourceId });
+    await holdMoneyOf(client, { kind, src, sourceId });
     return raiseRequest(client, { kind, src, sourceId, ...asked });
   };
   return inTransaction ? raise() : atomically(client, raise);
 }
 
 /** What `requestPayment` does once nobody else is asking for the same money, inside its transaction. */
-async function raiseRequest(client, { kind, src, sourceId, amount = null, principalPart = null, interestPart = null, part = null, actor = {} }) {
+async function raiseRequest(client, { kind, src, sourceId, amount = null, principalPart = null, interestPart = null, part = null, requestedBy = null, actor = {} }) {
   if (src.beforeAsked) await atomically(client, () => src.beforeAsked(client, { sourceId, actor }));
+  // The request is theirs: `requestedBy` when it was prepared for them.
+  const asker = requestedBy ? { user_id: requestedBy } : actor;
   const asked = await repo.askedForSource(client, kind, sourceId, { lessReversed: !!src.onReversed });
   const d = await src.describe(client, sourceId, { amount, principalPart, interestPart, part, asked });
 
@@ -1873,7 +1912,7 @@ async function raiseRequest(client, { kind, src, sourceId, amount = null, princi
   if (asked.draft_id && !d.per_request) {
     // A draft already raised for this source and never submitted: submit it
     // rather than raise a second. (Not another instalment's.)
-    await transition(client, { id: asked.draft_id, to: "SUBMITTED", entityId: d.entity_id, actor, inTransaction: true });
+    await transition(client, { id: asked.draft_id, to: "SUBMITTED", entityId: d.entity_id, actor: asker, inTransaction: true });
     return get(client, asked.draft_id);
   }
   const cr = await createDraft(client, {
@@ -1885,10 +1924,10 @@ async function raiseRequest(client, { kind, src, sourceId, amount = null, princi
     dossierId: null,
     lines: lines.map((l) => ({ label: l.label, budget_amount: l.budget_amount, settle_account: l.settle_account })),
     sourceKind: kind, sourceId, isCashAdvance: false,
-    requestedBy: actor.user_id || null,
-    actor, inTransaction: true,
+    requestedBy: asker.user_id || null,
+    actor: asker, inTransaction: true,
   });
-  await transition(client, { id: cr.cash_request_id, to: "SUBMITTED", entityId: d.entity_id, actor, inTransaction: true });
+  await transition(client, { id: cr.cash_request_id, to: "SUBMITTED", entityId: d.entity_id, actor: asker, inTransaction: true });
   return get(client, cr.cash_request_id);
 }
 
@@ -1942,17 +1981,23 @@ async function stateForSource(client, { sourceKind, sourceId }) {
  * The source no longer owes this (a payroll cancelled, a deduction recorded by
  * mistake): its requests that paid nothing are rejected with the reason, and
  * their approvals close. Refused as soon as any of it was paid, because the
- * money is gone and the source must say so instead. Inside the caller's
- * transaction.
+ * money is gone and the source must say so instead; `closePaid` closes what is
+ * left of it, for a source that is taken back all the same (a supplier's bill
+ * reversed). Inside the caller's transaction.
  */
-async function withdrawForSource(client, { sourceKind, sourceId, reason, actor = {} }) {
+async function withdrawForSource(client, { sourceKind, sourceId, reason, closePaid = false, actor = {} }) {
   const kind = rules.assertSourceKind(sourceKind);
   const requests = await repo.requestsForSource(client, kind, sourceId);
   const paid = requests.find((r) => Number(r.disbursed_amount) > 0);
-  if (paid) {
+  if (paid && !closePaid) {
     throw new AppError("ALREADY_PAID", `Payment request ${paid.doc_number || ""} has already paid ${Number(paid.disbursed_amount).toLocaleString("fr-FR")}. This can no longer be cancelled.`.replace("  ", " "), 409, { cash_request_id: paid.cash_request_id });
   }
   for (const r of requests) {
+    if (Number(r.disbursed_amount) > 0) {
+      // Paid in part: what is left of it is no longer owed. Paid in full: there is nothing to withdraw.
+      if (r.status === "PARTIALLY_DISBURSED") await closeBalance(client, { id: r.cash_request_id, reason, actor, inTransaction: true });
+      continue;
+    }
     await decisions.cancel(client, ref(r.cash_request_id), reason);
     // A draft was never sent to anybody; it goes the same way, by the same door.
     if (r.status === "DRAFT") await transition(client, { id: r.cash_request_id, to: "SUBMITTED", actor, inTransaction: true });
@@ -2116,6 +2161,7 @@ async function get(client, id) {
   cr.totals = computeTotals(cr.lines, await decimalsSettling(client, cr.currency, cr.amount));
   cr.budget_control = await budgetControlFor(client, cr);
   // What asked for this money, in words the screen can link (TRX-30).
+  cr.due_on = await repo.dueOf(client, id);
   const src = cr.source_kind && sources.SOURCES[cr.source_kind];
   cr.source = src ? { kind: cr.source_kind, id: cr.source_id || null, label: src.label } : null;
   return cr;
@@ -2195,7 +2241,7 @@ module.exports = {
   createDraft, updateDraft, transition, disburse, disburseWithin, justify, importCostingLines,
   submitJustification, confirmJustification, returnJustification, attachReceipt, assertLinesOnCosting,
   closeBalance, acknowledgeReceipt, get, list, kpis,
-  requestPayment, stateForSource, withdrawForSource, entryReversed, recordAfterTheFact, recordLoss, setCashAdvance, payingAccounts,
+  requestPayment, stateForSource, withdrawForSource, entryReversed, askedBills: repo.askedBills, recordAfterTheFact, recordLoss, setCashAdvance, payingAccounts,
   /*
    * Exported for the unit tests, not for callers — every writer of lines
    * already goes through `replaceLines`, which applies it.

@@ -35,6 +35,9 @@ router.get("/kpis", requirePermission(MODULE, "view"), controller.kpis);
 // Whoever may disburse must see what they pay from, so `disburse`, not the
 // Treasury reader grant.
 router.get("/paying-accounts", requirePermission(MODULE, "disburse"), controller.payingAccounts);
+// Which supplier invoices have a payment request waiting (BIL-09): read by whoever
+// reads the bills, so it asks their grant and not this module's.
+router.get("/asked-bills", requirePermission(SOURCES.SUPPLIER_INVOICE.module, "view"), controller.askedBills);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
 router.post("/", requirePermission(MODULE, "create"), validator.create, controller.create);
 /*

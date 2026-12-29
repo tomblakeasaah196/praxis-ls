@@ -45,6 +45,12 @@ paid, inside the disbursement's transaction) and offers a one-click "Request
 Payment" that calls `cash_request.requestPayment`. Finance chooses the paying
 account at Disburse, and that account's own `coa_code` is the one credited.
 
+A record whose approval is enough to ask raises its request then, with
+`cash_request.prepare` (BIL-09): a supplier invoice when it is posted, a payroll
+when it is validated. The request is in the name of whoever prepared the record,
+because the person who asks for money never approves it, and it is approved and
+paid by people like any other. "Request Payment" stays for what is left to ask.
+
 **How a payment posts** (Transact restructure guide §2.2):
 
 | Event | Posting |

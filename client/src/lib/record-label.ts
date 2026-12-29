@@ -5,7 +5,7 @@
  * one that has no number yet by what it is for, in English ("Draft transit
  * order for Probe SARL, SLAS-OPS-2026-0001"): workspace.repo REF_NUMBER.
  */
-import { loan } from "@praxis/shared";
+import { loan, orderWithoutRequest } from "@praxis/shared";
 import { dateFmt, money } from "./format";
 import { screenLang, tr, trc, tv } from "./i18n";
 
@@ -70,8 +70,14 @@ export type RecordFacts = {
   currency?: string;
   on?: string;
   until?: string;
+  /** The day a payment request has to be paid by. */
+  due?: string;
   from?: string;
   to?: string;
+  /** The purchase request an order comes from, or why it has none (order-without-request.js). */
+  request?: string;
+  no_request?: string;
+  no_request_note?: string;
 };
 
 /** The three papers kept as invoices. An invoice for approval is "Invoice", as its screen says. */
@@ -89,6 +95,13 @@ function creditKind(type: string, kind?: string): string {
   if (type !== "debt_engagement" || !kind) return "";
   const said = loan.facility(kind);
   return screenLang() === "fr" ? said.fr : said.en.charAt(0) + said.en.slice(1).toLowerCase();
+}
+
+/** What an order comes from, said to whoever approves it: ", PR-2026-0004", or why nobody approved the need first. */
+function orderOrigin({ request, no_request: reason, no_request_note: note }: RecordFacts): string {
+  if (request) return `, ${request}`;
+  const said = orderWithoutRequest.said(reason, note, screenLang());
+  return said ? `, ${tv("no request: {{reason}}", { reason: said })}` : "";
 }
 
 /**
@@ -119,11 +132,11 @@ export function recordLine(
   const given = label && saysItsKind(label) ? recordLabel(label) : "";
   const name = given || [what, who].filter(Boolean).join(" · ");
   const file = facts.file && !name.includes(facts.file) ? `${given || who ? ", " : " · "}${facts.file}` : "";
-  const [on, until] = [facts.on, facts.until].map((d) => (d ? dateFmt(d) : ""));
+  const [on, until, due] = [facts.on, facts.until, facts.due].map((d) => (d ? dateFmt(d) : ""));
   return {
-    title: name + file,
+    title: name + file + orderOrigin(facts),
     amount: facts.amount === undefined || said ? "" : money(facts.amount, facts.currency),
-    day: on && until && on !== until ? tv("{{from}} to {{to}}", { from: on, to: until }) : on || until,
+    day: on && until && on !== until ? tv("{{from}} to {{to}}", { from: on, to: until }) : on || until || (due && tv("Due {{date}}", { date: due })),
   };
 }
 

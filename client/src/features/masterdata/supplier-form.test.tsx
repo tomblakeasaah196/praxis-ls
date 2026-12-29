@@ -198,6 +198,8 @@ describe("New Supplier", () => {
     expect(await screen.findByText("Enter the contact's name, or empty the email and the phone.", {}, SLOW)).toBeInTheDocument();
     expect(email).toHaveAccessibleDescription("Enter a valid email address.");
     expect(phone).toHaveAccessibleDescription("Enter a phone number in international format, e.g. +237690000000.");
+    // The form is long and the button at its foot: the first mistake comes to the person.
+    await waitFor(() => expect(screen.getByLabelText(/^Contact Name/)).toHaveFocus());
     expect(sent).toHaveLength(0);
 
     await user.type(screen.getByLabelText(/^Contact Name/), "Jean Fotso");

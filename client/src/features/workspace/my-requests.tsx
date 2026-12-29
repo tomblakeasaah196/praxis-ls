@@ -47,7 +47,7 @@ import { CashRequest360Modal } from "@/features/costing/cash-request-360";
 import { statusLabel, statusTone } from "@/features/costing/cash-request-model";
 import { RegieDetail, WindowPill } from "@/features/costing/regie-detail";
 import { PrForm } from "@/features/procurement/purchase-requests";
-import { prStatusLabel } from "@/features/procurement/purchase-request-model";
+import { prStanding } from "@/features/procurement/purchase-request-model";
 
 /* ── the tabs ─────────────────────────────────────────────────────────────── */
 
@@ -261,7 +261,7 @@ function PurchaseDetail({
       ) : (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-2">
-            <Pill tone={prTone(pr.status)}>{prStatusLabel(pr.status)}</Pill>
+            <Pill tone={prTone(pr.status)}>{prStanding(pr)}</Pill>
             {pr.department && <span className="text-sm text-muted-foreground">{pr.department}</span>}
           </div>
           {pr.justification && <p className="text-sm text-foreground">{pr.justification}</p>}
@@ -332,7 +332,7 @@ function PurchaseRequests() {
     {
       key: "status",
       label: tr("Status"),
-      render: (r) => <Pill tone={prTone(r.status)}>{prStatusLabel(r.status)}</Pill>,
+      render: (r) => <Pill tone={prTone(r.status)}>{prStanding(r)}</Pill>,
     },
     { key: "created", label: tr("Raised"), render: (r) => dateFmt(r.created_at) },
   ];

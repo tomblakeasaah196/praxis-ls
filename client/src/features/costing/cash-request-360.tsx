@@ -52,6 +52,7 @@ import { useDecimalsOf } from "@/lib/use-base-currency";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { amount, money, num, dateFmt, todayISO } from "@/lib/format";
 import { tr, trc, trx, tv } from "@/lib/i18n";
+import { serverWords } from "@/lib/server-words";
 import * as api from "@/lib/costing-api";
 import { CashLineGrid, CashTotalsFooter } from "./cash-request-lines";
 import { JustifyForm, WaitingStepActions } from "./cash-request-actions";
@@ -802,12 +803,12 @@ export function CashRequest360({
       {/* Why the request came back, and what to fix. */}
       {cr.rejection_reason && cr.status !== "REJECTED" && (
         <Callout tone="warn" title={tr("This was rejected once")}>
-          {cr.rejection_reason}
+          {serverWords(cr.rejection_reason)}
         </Callout>
       )}
       {cr.status === "REJECTED" && cr.rejection_reason && (
         <Callout tone="bad" title={trc("Rejected", "request")}>
-          {cr.rejection_reason}
+          {serverWords(cr.rejection_reason)}
           {cr.rejected_at ? ` · ${dateFmt(cr.rejected_at)}` : ""}
         </Callout>
       )}
@@ -944,6 +945,12 @@ export function CashRequest360({
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="micro">{tr("Raised From")}</span>
                   <span className="text-sm text-foreground">{tr(cr.source.label)}</span>
+                </div>
+              )}
+              {cr.due_on && (
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="micro">{tr("Due Date")}</span>
+                  <span className="num text-sm text-foreground">{dateFmt(cr.due_on)}</span>
                 </div>
               )}
               <div className="flex items-baseline justify-between gap-3">

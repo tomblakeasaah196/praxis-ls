@@ -1082,6 +1082,8 @@
     "no_niu": "Sans NIU",
     "no_po_note": "Raison en toutes lettres",
     "no_po_reason": "Raison sans bon de commande",
+    "no_request_note": "Motif en toutes lettres",
+    "no_request_reason": "Raison sans demande d'achat",
     "normal_balance": "Sens du solde",
     "not_offered": "Ce que la société ne fait pas",
     "notice_days": "Préavis (jours)",
@@ -1662,6 +1664,9 @@
       "Pack": "Emballage",
       "Adjust": "Ajustement",
       "Count": "Comptage"
+    },
+    "no_request_reason": {
+      "For A File": "Pour un dossier"
     },
     "no_po_reason": {
       "Carrier Credit": "Transporteur à crédit",

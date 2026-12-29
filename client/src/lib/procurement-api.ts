@@ -17,7 +17,12 @@ export type PurchaseRequest = {
   justification?: string | null;
   status: string;
   created_at?: string;
+  /** The purchase orders made from it, and how much of it they cover (BIL-13). */
+  orders?: { po_id: string; ref: string | null; status: string }[];
+  order_state?: CoverState;
 };
+/** How much of one paper another covers: what was ordered of a request, what arrived of an order. */
+export type CoverState = "NONE" | "PART" | "ALL";
 export type PurchaseRequestInput = {
   requested_by?: string;
   scope_id?: string;
@@ -43,6 +48,19 @@ export const transitionPR = (
     method: "POST",
     body: { to, ...extra },
   });
+
+/** An approved request with something left to order, as the order's form reads it. */
+export type RequestToOrder = {
+  pr_id: string;
+  ref: string | null;
+  department: string | null;
+  justification: string | null;
+  asked_on: string | null;
+  asked_by: string | null;
+  order_state: CoverState;
+  lines: { dictionary_item_id: string | null; label: string | null; qty: number; unit_price: number; ordered: number; to_order: number }[];
+};
+export const requestToOrder = (id: string) => tenant<RequestToOrder>(`/purchase-orders/requests/${id}`);
 
 /*
  * My Workspace › My Requests › Purchase (TRX-70): the person's own purchase
@@ -108,6 +126,15 @@ export type PurchaseOrder = {
   payments?: { payment_id: string; amount: number; paid_on: string; note?: string | null }[];
   /** On the list and on one order, from its payment requests and its bills' (BIL-08). */
   money?: OrderMoney;
+  /** What arrived of it, from its receipts (BIL-13). */
+  receipt?: OrderReceipt;
+  /** The purchase request it comes from, or why it has none. */
+  pr_id?: string | null;
+  request_ref?: string | null;
+  no_request_reason?: string | null;
+  no_request_note?: string | null;
+  /** Why it was closed with what had arrived. */
+  closed_reason?: string | null;
   status: string;
   created_at?: string;
 };
@@ -119,6 +146,10 @@ export type OrderMoney = {
   /** What a payment request on the order may still ask for. */
   to_request: number;
 };
+export type OrderReceipt = {
+  state: CoverState;
+  items: { dictionary_item_id?: string | null; label: string | null; ordered: number; received: number; to_come: number }[];
+};
 export type BankBlock = {
   bank?: string | null;
   account_number?: string | null;
@@ -127,7 +158,9 @@ export type BankBlock = {
   momo_number?: string | null;
 };
 export type PurchaseOrderInput = {
-  pr_id?: string;
+  pr_id?: string | null;
+  no_request_reason?: string | null;
+  no_request_note?: string | null;
   supplier_id?: string;
   dossier_id?: string;
   expense_category?: "OPERATIONS" | "OVERHEAD";
@@ -167,9 +200,9 @@ export const updatePurchaseOrder = (id: string, body: PurchaseOrderPatch) =>
   });
 export const transitionPO = (
   id: string,
-  to: "ISSUED_LOCKED" | "APPROVED_LOCKED" | "RECEIVED" | "CLOSED" | "CANCELLED",
-  // Approving signs the order: `proof` is who confirms it.
-  extra: { entity_id?: string; date?: string; proof?: SigningProof } = {},
+  to: "ISSUED_LOCKED" | "APPROVED_LOCKED" | "CLOSED" | "CANCELLED",
+  // Approving signs the order: `proof` is who confirms it. Closing it says why (`reason`).
+  extra: { entity_id?: string; date?: string; reason?: string; proof?: SigningProof } = {},
 ) =>
   tenant<PurchaseOrder>(`/purchase-orders/${id}/transition`, {
     method: "POST",

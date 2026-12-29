@@ -311,7 +311,7 @@ d("amounts in whole francs (real Postgres)", () => {
   test("an order is worked out again when its currency or what is taken off it changes: euros keep their cents", () => isolated(async () => {
     const supplierId = await newSupplier();
     const totalsOf = (po) => [po.total_ht, po.total_vat, po.total_ttc, po.net_payable].map(Number);
-    const po = await svc.orders.createDraft(c, { supplierId, currency: "XAF", items: [{ dictionary_item_id: paper, label: "Stationery", qty: 3, unit_price: 333.33 }], actor });
+    const po = await svc.orders.createDraft(c, { supplierId, currency: "XAF", noRequestReason: "URGENT", items: [{ dictionary_item_id: paper, label: "Stationery", qty: 3, unit_price: 333.33 }], actor });
     expect(totalsOf(po)).toEqual([1000, 193, 1193, 1193]);
     const less = await svc.orders.updateDraft(c, { poId: po.po_id, patch: { air_rate: 5.5 }, actor });
     expect(totalsOf(less)).toEqual([1000, 193, 1193, 1138]);

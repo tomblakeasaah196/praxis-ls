@@ -12,11 +12,15 @@ const MODULE = "MOD-60";
 const router = express.Router();
 router.use(authMiddleware);
 router.get("/", requirePermission(MODULE, "view"), controller.list);
+// Static, before `/:id`: the approved purchase requests an order can be made
+// from, for whoever may make one (they may not see Purchase Requests itself).
+router.get("/requests", requirePermission(MODULE, "create"), controller.requests);
+router.get("/requests/:id", requirePermission(MODULE, "create"), controller.request);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
 router.post("/", requirePermission(MODULE, "create"), validator.create, controller.create);
 router.patch("/:id", requirePermission(MODULE, "edit"), validator.update, controller.update);
-// Issuing, receiving, closing and cancelling a PO are procurement's own work;
-// only APPROVED_LOCKED is a decision. See shared/http/transition-permission.js.
+// Issuing, closing and cancelling a PO are procurement's own work; only
+// APPROVED_LOCKED is a decision. It is received by its goods receipts (BIL-13). See shared/http/transition-permission.js.
 // The map lives in @praxis/shared so the screen offers exactly the buttons
 // this route accepts (rules/transition-actions.js).
 const TRANSITION_ACTION = transitionActions.purchaseOrderTransition;

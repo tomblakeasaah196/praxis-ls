@@ -121,9 +121,9 @@ function actionsFor(status: string): Act[] {
         { key: "reject", label: tr("Reject"), kind: "status", to: "REJECTED", variant: "outline" },
         { key: "validate", label: tr("Validate and Post"), kind: "status", to: "VALIDATED" },
       ];
-    // VALIDATED → DISBURSED is not a button any more (TRX-33): the run asks
-    // Finance to pay it, and it turns Paid when that payment request is
-    // disbursed (BUILD_CONVENTIONS §1.1).
+    // VALIDATED → DISBURSED is not a button any more (TRX-33): validating asks
+    // Finance to pay the run (BIL-09), and it turns Paid when that payment
+    // request is disbursed (BUILD_CONVENTIONS §1.1).
     default:
       return [];
   }
@@ -759,6 +759,7 @@ export function RunView({
                 : tv("This posts the payroll journal for {{amount}} to the ledger.", { amount: francs(summary?.totals.employer_cost) })}
             </p>
             <p>{tr("It also settles this month's deduction instalments. Until the money goes out, somebody who approves payroll can still cancel it.")}</p>
+            <p>{tr("Its payment request is prepared, and waits for approval.")}</p>
             <p>{tr("Every payslip is sealed in your name.")}</p>
             {seals && !hasSeal && (
               <p className="text-warn">
@@ -811,6 +812,12 @@ export function RunView({
           );
         } else if (sealing && sealing.sealed > 0) {
           toast.success(sealing.sealed === 1 ? tr("1 payslip sealed") : tv("{{n}} payslips sealed", { n: sealing.sealed }));
+        }
+        // Validating asks Finance for the money in the same step (BIL-09).
+        if (out.payment?.error) {
+          toast.error(tv("Validated, but its payment is not requested yet: {{reason}}", { reason: tr(out.payment.error) }));
+        } else if (out.payment) {
+          toast.success(tv("Payment request {{number}} is waiting for approval", { number: out.payment.doc_number || "" }));
         }
         if (a.to === "DISBURSED") {
           if (testSendsNoEmail()) toast.info(testNoEmailDone());

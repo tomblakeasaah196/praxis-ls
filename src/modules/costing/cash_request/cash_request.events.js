@@ -16,6 +16,9 @@ module.exports = {
   // there is no decision here to route or approve.
   RECEIPT_ACKNOWLEDGED: "cash_request.receipt_acknowledged",
   JUSTIFIED: "cash_request.justified",
+  // BIL-09 — a bill or a payroll prepared it when it was approved. Audit only:
+  // the request is submitted like any other, in the name of who prepared the record.
+  PREPARED: "cash_request.prepared",
   // 15570 — the requester submits what they spent, with receipts, and Finance
   // confirms it (which is the JUSTIFIED above) or sends it back. Audit only.
   JUSTIFICATION_SUBMITTED: "cash_request.justification_submitted",

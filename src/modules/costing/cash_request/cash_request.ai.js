@@ -10,6 +10,10 @@ const { SOURCES } = require("./cash_request.sources");
  * action per kind rather than one with a kind field, because the AI's
  * permission is fixed per action and must match the route's.
  */
+const PREPARES_ITSELF = {
+  SUPPLIER_INVOICE: " A supplier invoice raises its own when it is approved, so use this only for what is left to ask, or after a refusal.",
+  PAYROLL: " A payroll raises its own when it is validated, so use this only for what is left to ask, or after a refusal.",
+};
 const requestWrites = validator.REQUESTABLE.filter((kind) => kind !== "LOAN_REPAYMENT").map((kind) => ({
   key: "request_payment_" + kind.toLowerCase(),
   service: (c, p, actor) => service.requestPayment(c, {
@@ -19,7 +23,7 @@ const requestWrites = validator.REQUESTABLE.filter((kind) => kind !== "LOAN_REPA
   schema: validator.schemas.aiRequestPayment,
   permission: { module: SOURCES[kind].module, action: SOURCES[kind].action },
   confirm: true,
-  describe: `Raise a payment request for a ${SOURCES[kind].label.toLowerCase()} (source_id), for what it still owes unless an amount is given. It is submitted for validation and approval; nothing is paid until it is disbursed.`,
+  describe: `Raise a payment request for a ${SOURCES[kind].label.toLowerCase()} (source_id), for what it still owes unless an amount is given. It is submitted for validation and approval; nothing is paid until it is disbursed.${PREPARES_ITSELF[kind] || ""}`,
 }));
 module.exports = {
   entity: "cash_request", module_key: "MOD-49", screens: [],

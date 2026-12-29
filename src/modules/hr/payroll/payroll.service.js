@@ -33,6 +33,7 @@ const payslipSeal = require("./payslip.seal");
 const { logger } = require("../../../config/logger");
 const payrollRates = require("../../../services/accounting/payroll-rates");
 const journal = require("../../finance/journal_entry/journal_entry.service");
+const { prepareRequest } = require("../../costing/cash_request/cash_request.prepare");
 const executor = require("../../../services/workflow/executor");
 const decisions = require("../../../services/workflow/decisions");
 const onApproved = require("../../../services/workflow/on-approved");
@@ -286,7 +287,28 @@ async function moveStatus(client, { id, status, actor = {}, viaChain = false, ma
   }
   await emitEvent(client, { eventTypeKey: events.STATUS_CHANGED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null, payload: { from: before.status, to: status } });
   await audit(client, { actorUserId: actor.user_id || null, action: events.STATUS_CHANGED, moduleKey: events.MODULE, entityRef: ref(id), before, after: row });
-  return sealing ? { ...row, sealing } : row;
+  return sealing ? { ...row, sealing, payment: await askFinance(client, id, actor) } : row;
+}
+
+/**
+ * A validated payroll asks Finance for its money in the same step (BIL-09),
+ * waiting for approval like any request. One that cannot be raised (no numbering
+ * for payment requests, say) does not undo the validation: the answer says why,
+ * the run reads Not Asked Yet and Request Payment is beside it. Null when there
+ * is nothing to ask.
+ */
+async function askFinance(client, id, actor) {
+  try {
+    const made = await payslipSeal.isolated(client, () => prepareRequest(client, {
+      sourceKind: "PAYROLL", sourceId: id, entityRef: ref(id),
+      enteredAs: events.RUN_CREATED, actor, inTransaction: true,
+    }));
+    return made && { ...made, error: null };
+  } catch (err) {
+    if (err && err.code === "NOTHING_LEFT_TO_REQUEST") return null;
+    logger.error({ err, payroll_run_id: id }, "payroll validated, but its payment request could not be raised");
+    return { cash_request_id: null, doc_number: null, status: null, error: err instanceof AppError ? err.message : "The payment request could not be raised." };
+  }
 }
 
 /**

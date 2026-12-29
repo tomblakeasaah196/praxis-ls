@@ -40,6 +40,7 @@ import { sentForApproval } from "./pending-changes";
 import { FormSection } from "./form-section";
 import { Pill } from "@/components/ui/pill";
 import { useReadAgain, useResource, errMsg } from "@/lib/use-resource";
+import { useRevealInvalid } from "@/lib/use-reveal-invalid";
 import { enumLabel, labelOf } from "@/lib/format";
 import * as api from "@/lib/masterdata-api";
 import { supplierCategoryName } from "@/lib/names";
@@ -127,6 +128,7 @@ export function SupplierForm({
   const [error, setError] = React.useState<string | null>(null);
   /** Required-field messages, by field key, said at each box (F-01). */
   const [local, setLocal] = React.useState<Record<string, string>>({});
+  const { formRef, reveal } = useRevealInvalid<HTMLFormElement>();
 
   // #28: the registry the category picker offers. Loaded here (not globally):
   // the list is tiny and the form is the only consumer on this screen.
@@ -245,9 +247,13 @@ export function SupplierForm({
     setError(null);
     if (!v.legal_name.trim()) {
       setLocal((prev) => ({ ...prev, legal_name: requiredMessage("legal_name") }));
+      reveal();
       return;
     }
-    if (!checkRequired()) return;
+    if (!checkRequired()) {
+      reveal();
+      return;
+    }
     setBusy(true);
     const body = bodyOf();
     try {
@@ -319,7 +325,7 @@ export function SupplierForm({
       title={isNew ? tr("New Supplier") : tr("Edit Supplier")}
       description={tr("Vendor master: country, registrations, payment method and withholding.")}
     >
-      <form className="space-y-4" onSubmit={submit} noValidate>
+      <form ref={formRef} className="space-y-4" onSubmit={submit} noValidate>
         <div className="grid gap-4 sm:grid-cols-2">
           {/* Identity: country first, it decides the registration IDs. */}
           <Field label={tr("Country")} required className="sm:col-span-2">
