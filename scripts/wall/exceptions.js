@@ -46,7 +46,7 @@ const OF_A_PERSON = [
  */
 const ACCEPTED = [
   { route: /^\/api\/tenant\/portal\/onboarding$/, kind: /^answered 500/, why: "falls over for everybody, wall or no wall: its Warning header holds a character a header may not. Reported on 29/12/2026; take this line out with the repair" },
-  { route: /^(\/api\/tenant\/insights(\/:id)?|Praxis AI: list_insight_articles)$/, kind: /^name$/, why: "the author printed under an article of the public website: whoever opens the site reads it" },
+  { route: /^(\/api\/tenant\/insights(\/:id)?|Praxis AI: list_insight_articles)$/, kind: /^name( \(|$)/, why: "the author printed under an article of the public website: whoever opens the site reads it" },
   { route: /^POST \/api\/tenant\/(employees|contracts|attendance|appraisals)$/, kind: /^a form that worked no longer does/, why: "sent without saying which person or which company: with the wall on, such a record belongs to nobody and is not taken. The same form naming a colleague is tried too, and must work" },
 ];
 

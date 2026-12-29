@@ -129,7 +129,9 @@ async function firstDay({ app, db, ledger, found, tokens }) {
   // Their own page, their papers, their time.
   await step("their profile", n.key, "GET", "/employees/mine", undefined, ["PERMISSION_DENIED"]);
   await step("clocks in", n.key, "POST", "/attendance/clock-in", { latitude: 4.05, longitude: 9.7, accuracy: 10 }, ["PERMISSION_DENIED"]);
-  await learned("asks for leave", n.key, "POST", "/leave/mine", { starts_on: "2027-03-01", ends_on: "2027-03-02" });
+  // Not annual leave: that one waits a year, for everybody.
+  const kind = await withAdmin(db.dbName, async (c) => (await c.query("SELECT leave_type_id FROM live.leave_type WHERE code !~* 'annual' AND requires_document IS NOT TRUE ORDER BY code LIMIT 1")).rows[0]);
+  await learned("asks for leave", n.key, "POST", "/leave/mine", { leave_type_id: kind && kind.leave_type_id, starts_on: "2027-03-01", ends_on: "2027-03-02" });
   await step("the CEO finds them", "ceoA", "GET", `/employees/${n.employee_id}`);
   await step("their own HR finds them", "superB", "GET", `/employees/${n.employee_id}`);
 

@@ -74,7 +74,8 @@ function recallWorld(world) {
 async function take(world, part, { wall = false, pool } = {}) {
   const { copyOf, dbNameOf } = require("./databases");
   const slug = `${BASE_SLUG}-${world}`;
-  const db = await copyOf({ slug, dbName: dbNameOf(slug) }, `t-${part}`, { pool });
+  // A name of a database and of a site: no capitals.
+  const db = await copyOf({ slug, dbName: dbNameOf(slug) }, `t-${part.toLowerCase()}`, { pool });
   await setWall(db, wall);
   if (wall && !(await rules(db)).length) throw new Error("wall check: the switch is on and no table has a rule. There is no company wall in this code, or it does not wake up.");
   return db;
