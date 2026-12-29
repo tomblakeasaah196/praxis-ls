@@ -31,6 +31,7 @@
  */
 import {
   AREAS,
+  FOR_EVERYONE,
   areaRoute,
   homePath,
   sectionOffered,
@@ -175,6 +176,26 @@ export function buildRibbon(access: NavAccess): RibbonFamily[] {
   }
   const rank = new Map(access.groups.map((g, i) => [g, i]));
 
+  // Within an area, everything readable shows, including a section whose own
+  // module sits under a different verb (the Tax center), and one that is ungated
+  // or unregistered (null / undefined). Hiding a screen because somebody forgot a
+  // registry entry is the worse failure of the two.
+  const readable = (area: Area) =>
+    area.sections.filter((s) => {
+      const route = sectionRoute(area, s);
+      const mod = moduleForRoute(route);
+      return (!mod || verbOf.has(mod)) && sectionOffered(access, route);
+    });
+  // An area that lands on one of its tabs lands on the first one this person
+  // has when that tab is not theirs: Library opens on Documents, and on
+  // Reference for the many who hold no Library module.
+  const placed = (area: Area): RibbonArea => {
+    const sections = readable(area);
+    const routes = sections.map((s) => sectionRoute(area, s));
+    const landsOnATab = area.sections.some((s) => sectionRoute(area, s) === area.to);
+    return landsOnATab && routes.length > 0 && !routes.includes(areaRoute(area)) ? { area: { ...area, to: routes[0] }, sections } : { area, sections };
+  };
+
   const families = new Map<string, RibbonArea[]>();
   for (const area of AREAS) {
     // Which verbs this area's visible modules vote for — one vote per MODULE,
@@ -189,13 +210,14 @@ export function buildRibbon(access: NavAccess): RibbonFamily[] {
       if (verb) votes.set(verb, (votes.get(verb) ?? 0) + 1);
     }
     // An area open to everyone (the Help Center) has nothing to vote with and
-    // says where it sits instead. It is offered only when that family is in
-    // this person's catalogue at all, so it never opens a family on its own.
+    // says where it sits instead. It is offered only when that family is in this
+    // person's catalogue at all, so it never opens a family on its own; the
+    // Library, where everyone has Reference, then goes under their first one.
     if (votes.size === 0) {
-      if (!area.family || !rank.has(area.family)) continue;
-      const list = families.get(area.family) ?? [];
-      list.push({ area, sections: area.sections });
-      families.set(area.family, list);
+      if (!area.family) continue;
+      const home = rank.has(area.family) ? area.family : (FOR_EVERYONE.has(area.key) && access.groups[0]);
+      if (!home) continue;
+      families.set(home, [...(families.get(home) ?? []), placed(area)]);
       continue;
     }
 
@@ -219,18 +241,8 @@ export function buildRibbon(access: NavAccess): RibbonFamily[] {
     // Configure keeps the vote's answer rather than losing the area.
     if (area.family && rank.has(area.family)) family = area.family;
 
-    // Within the area, everything readable shows — including a section whose
-    // own module sits under a different verb (the Tax center), and one that is
-    // ungated or unregistered (null / undefined). Hiding a screen because
-    // somebody forgot a registry entry is the worse failure of the two.
-    const sections = area.sections.filter((s) => {
-      const route = sectionRoute(area, s);
-      const mod = moduleForRoute(route);
-      return (!mod || verbOf.has(mod)) && sectionOffered(access, route);
-    });
-
     const list = families.get(family) ?? [];
-    list.push({ area, sections });
+    list.push(placed(area));
     families.set(family, list);
   }
 

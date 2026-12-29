@@ -38,22 +38,23 @@ const UPLOAD_HOURS = 24;
 
 const notFound = () => new AppError("REFERENCE_NOT_FOUND", "That document was not found.", 404);
 
-/** What stands before Publish, in words (the screens say the same beside the box it is about). */
+/** What stands before Publish, one thing at a time (the screens list them all beside the button). */
 const NEEDED = {
-  label: "the edition",
-  text_date: "the date of the text",
-  file: "a PDF file",
-  language: "the language of each file",
-  source: "where each file comes from",
-  right: "our right to share each file",
-  permission: "who gave the written permission",
+  label: "Write the edition before publishing.",
+  text_date: "Give the date of the text before publishing.",
+  file: "Add a PDF file before publishing.",
+  language: "Choose the language of each file before publishing.",
+  source: "Say where each file comes from before publishing.",
+  right: "Say why each file may be shared before publishing.",
+  permission: "Write who gave the permission before publishing.",
 };
 
 function refusal(missing) {
   if (missing.includes("reading")) return new AppError("REFERENCE_STILL_READING", "The words of a file are still being read. Try again in a minute.", 409);
+  if (missing.includes("locked")) return new AppError("REFERENCE_FILE_LOCKED", "A file opens only with a password, so nobody could read it. Remove it and upload a copy without a password.", 409);
   if (missing.includes("twice")) return new AppError("REFERENCE_LANGUAGE_TWICE", "Two files are in the same language. Correct one of them, or remove it.", 409);
   if (missing.includes("both_alone")) return new AppError("REFERENCE_LANGUAGE_TWICE", "One file holds both languages, so a second file is one too many. Remove one of them.", 409);
-  return new AppError("REFERENCE_NOT_READY", `Before publishing, add ${missing.map((m) => NEEDED[m]).filter(Boolean).join(", ")}.`, 422);
+  return new AppError("REFERENCE_NOT_READY", NEEDED[missing[0]], 422);
 }
 
 const pathOf = (row) => row.storage_key;
@@ -178,7 +179,7 @@ function engineFor(scope) {
   /** Give up an edition being prepared. With nothing else to the document, the document goes with it. */
   async function dropDraft(db, editionId) {
     const ed = await openEdition(db, editionId);
-    if (ed.state !== "draft") throw new AppError("REFERENCE_PUBLISHED", "This edition is published. Take it off the shelf first.", 409);
+    if (ed.state !== "draft") throw new AppError("REFERENCE_PUBLISHED", "This edition is published. Unpublish it first.", 409);
     const doc = await repo.one(db, ed.document_id);
     const only = doc.editions.length === 1;
     if (only) return { ...(await destroy(db, ed.document_id)), document_id: ed.document_id };
@@ -282,7 +283,7 @@ function engineFor(scope) {
     if (f.live && ed.state === "published") {
       const { files } = (await repo.one(db, f.document_id)).editions.find((e) => e.edition_id === f.edition_id);
       if (files.filter((x) => x.live).length === 1) {
-        throw new AppError("REFERENCE_LAST_FILE", "This is the only file people can read. Take the document off the shelf, or add another file first.", 409);
+        throw new AppError("REFERENCE_LAST_FILE", "This is the only file people can read. Unpublish the document, or add another file first.", 409);
       }
     }
     await repo.deleteFiles(db, [fileId]);

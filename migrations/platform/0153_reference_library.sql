@@ -1,5 +1,5 @@
 -- ============================================================================
--- PLATFORM DB: 0153 The Reference library, ours (doc/DOCUMENT_LIBRARY.md §11)
+-- PLATFORM DB: 0153 The Reference library, ours (doc/DOCUMENT_LIBRARY.md §12)
 -- ============================================================================
 --
 -- Official texts (customs codes, OHADA acts, tax and labour codes) that every

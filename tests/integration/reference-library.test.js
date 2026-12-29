@@ -1,6 +1,6 @@
 "use strict";
 /**
- * The Reference library (doc/DOCUMENT_LIBRARY.md §11), through its routes, on the
+ * The Reference library (doc/DOCUMENT_LIBRARY.md §12), through its routes, on the
  * real tables of a company and of the platform.
  *
  *   - someone with no Library right reads every document and adds, changes and
@@ -394,8 +394,10 @@ d("the Reference library", () => {
       doc = (await upload(api, doc.draft.edition_id, files.fr)).body.data;
       await readQueued(included, platformClient);
       const fileId = doc.draft.files[0].file_id;
-      expect(require("@praxis/shared").reference.missing({ ...doc.draft, files: [{ ...doc.draft.files[0], words_state: "ready", language: "fr" }] }, { ours: true }))
-        .toEqual(["label", "text_date", "source", "right"]);
+      const shelf = (await api.get("/reference/own")).body.data;
+      expect(shelf.documents.find((x) => x.document_id === doc.document_id).missing).toEqual(["label", "text_date", "source", "right"]);
+      expect(shelf.topics).toContainEqual({ key: "customs", name: "Customs" });
+      expect(shelf.regions).toEqual(expect.arrayContaining([expect.objectContaining({ code: "OHADA" }), expect.objectContaining({ code: "CM", name: "Cameroon" })]));
       expect((await api.post(`/reference/own/editions/${doc.draft.edition_id}/publish`)).body.error.code).toBe("REFERENCE_NOT_READY");
       await api.patch(`/reference/own/editions/${doc.draft.edition_id}`).send({ label: "2017", text_date: "2017-01-26" }).expect(200);
       await api.patch(`/reference/own/files/${fileId}`).send({ ...SOURCE, right_to_share: "official", source_url: "https://www.ohada.org/" }).expect(200);
@@ -417,7 +419,7 @@ d("the Reference library", () => {
       expect(await titles(as(null))).not.toContain("Uniform Act Test");
       expect((await as(null).get(`/reference/included/files/${fileId}`)).status).toBe(404);
       await api.delete(`/reference/own/${doc.document_id}`).expect(200);
-      expect(await platform.list()).not.toContainEqual(expect.objectContaining({ title_en: "Uniform Act Test" }));
+      expect((await platform.list()).documents).not.toContainEqual(expect.objectContaining({ title_en: "Uniform Act Test" }));
     });
 
     it("leaves a company its own when they cannot be read", async () => {

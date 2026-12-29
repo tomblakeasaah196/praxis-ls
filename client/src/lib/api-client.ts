@@ -90,6 +90,8 @@ type Opts = Omit<RequestInit, "body"> & {
 function isMultipart(body: unknown): body is FormData {
   return typeof FormData !== "undefined" && body instanceof FormData;
 }
+/** One piece of a large file, sent as the bytes it is (`tenantUploadPieces`). */
+const isPiece = (body: unknown): body is Blob => typeof Blob !== "undefined" && body instanceof Blob;
 
 let refreshing: Promise<boolean> | null = null;
 
@@ -598,7 +600,8 @@ export async function apiWithProgress<T = unknown>(
     xhr.open(method, `/api${path}`);
     const h = new Headers(headers);
     // Multipart sets its own Content-Type, boundary included — see isMultipart.
-    if (body !== undefined && !multipart) h.set("Content-Type", "application/json");
+    if (isPiece(body)) h.set("Content-Type", "application/octet-stream");
+    else if (body !== undefined && !multipart) h.set("Content-Type", "application/json");
     h.set("X-Praxis-Env", tokenStore.getEnv());
     if (auth) {
       const t = tokenStore.getAccess();
@@ -749,8 +752,8 @@ export async function apiWithProgress<T = unknown>(
     xhr.send(
       body === undefined
         ? undefined
-        : multipart
-          ? (body as FormData)
+        : multipart || isPiece(body)
+          ? (body as FormData | Blob)
           : JSON.stringify(body),
     );
   }).finally(() => {

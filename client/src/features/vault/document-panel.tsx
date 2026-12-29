@@ -14,6 +14,8 @@ import { useCan, useCanOpenRoute } from "@/lib/route-access";
 import { errMsg, useList, useListPaged, useResource } from "@/lib/use-resource";
 import { tenant } from "@/lib/api-client";
 import { usePrompt } from "@/components/ui/use-prompt";
+import { reference } from "@shared";
+import { referenceApi } from "@/lib/reference-api";
 import { downloadOriginalDoc, downloadVaultDoc } from "@/lib/vault-file";
 import {
   ACTIVITY_LABEL,
@@ -208,6 +210,19 @@ export function DocumentPanel({
   const toast = useToast();
   const saveOriginal = () => downloadOriginalDoc(row.doc_id, row.download_name).catch((e) => toast.error(errMsg(e)));
 
+  // Copied there as a draft: nothing leaves Documents until it is published (reference.service fromDocument).
+  const [moving, setMoving] = React.useState(false);
+  const moveToReference = async () => {
+    setMoving(true);
+    try {
+      const made = await referenceApi.fromDocument(row.doc_id);
+      navigate(`/library/reference?focus=${encodeURIComponent(made.document_id)}&edit=1`);
+    } catch (e) {
+      toast.error(errMsg(e));
+      setMoving(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       <div className="space-y-1">
@@ -233,6 +248,11 @@ export function DocumentPanel({
         {!mail && !archived && !row.signed && can("create") ? (
           <Button size="sm" variant="outline" onClick={() => onNewVersion(row)}>
             {tr("Upload New Version")}
+          </Button>
+        ) : null}
+        {canRemove && can("create") && reference.mayMove(row) ? (
+          <Button size="sm" variant="outline" loading={moving} onClick={() => void moveToReference()}>
+            {tr("Move to Reference")}
           </Button>
         ) : null}
         {canRemove ? (

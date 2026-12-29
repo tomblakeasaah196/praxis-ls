@@ -188,3 +188,43 @@ a reminder is HIGH. The Compliance notification category carries them.
 | 1 | Access follows the record (list, open, download, ⌘K, AI read); names; areas; Mail Attachments apart; download names | Done |
 | 2 | Library screen: KPI tiles (All, Added This Month, Pending Review, Signed), area chips, one search, More Filters (type, Belongs To, Mine, date added, status, format), side panel with preview, details, versions and Open Record; guided upload (title, Document Type with + Add, Belongs To, expiry, tags, several files, Upload New Version). A file for a corporate entity, client, supplier or employee goes through that record's register, with its expiry and reminders | Done |
 | 3 | Document activity (opens, downloads), Recent, Activity view for MOD-64 `edit` and per document; Expiring Soon tile, Expired status and 60/30/7/day reminders, for library files and the four registers | Done |
+
+## 12. Reference
+
+The official texts people work by: laws, regulations, the rules of a region. They have a tab of
+their own, Library, Reference, sorted by topic (owner, 29/12/2026).
+
+**Two shelves, one tab.** *Included* texts are the same for every company; our own staff add them in
+the platform console, Reference Library. *Added by Us* are a company's own. The first live in the
+platform's database, the second in the company's, and no route writes to the first from a company.
+
+| | Reads and downloads | Adds, replaces, removes | Deletes for good |
+| --- | --- | --- | --- |
+| Included | everyone who can sign in, in every company | console, `reference.write` | console, unpublished only |
+| Added by Us | everyone who can sign in, in that company | Library `create` | Library `delete`, from the Trash |
+
+No Library right is needed to read, so the tab is ungated and everyone has the Library in their menu.
+
+**A document** has a name (English, French or both), a topic and a region. **An edition** is one version
+of its text; one is published and at most one more is being prepared. **A file** is a PDF of an edition,
+in French, in English, or both in one file. It opens in the reader's language; a text that exists in one
+language says French Only or English Only, and is never translated by us.
+
+**Publishing.** A file is not published without its language and where it comes from, nor while its words
+are being read, nor if it needs a password. An included text also needs its edition, its date, and why we
+may share it: only the official text of a law, a regulation or a court, or its official translation,
+unless we hold a written permission. The table refuses a live file with no source too.
+
+**A new edition** replaces the old one in the same moment for everyone. The old one is kept under Earlier
+Editions, marked Replaced, and is out of the list and of the search.
+
+**Move to Reference** copies a PDF of the Library that belongs to nobody (`mayMove` in
+`packages/shared/rules/reference.js`) into a draft. It leaves Documents, for the Trash, only when the
+draft is published.
+
+**Files** go up in pieces of 5 MB, up to 50 MB (100 MB for ours). Their words are read page by page in the
+background to find the language. A PDF whose pages are pictures has no words: the person chooses its
+language, and its pages are not searched yet.
+
+Rules: `packages/shared/rules/reference.js`. Server: `src/modules/vault/reference/`. Tests:
+`tests/integration/reference-library.test.js`.

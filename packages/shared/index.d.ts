@@ -3149,3 +3149,6 @@ export declare namespace shipmentStart {
 
 /** The Reference library: topics, regions, and what an edition needs before it is published. See schemas/reference.js. */
 export declare const reference: typeof import("./schemas/reference");
+export type {
+  ReferenceDocument, ReferenceEdition, ReferenceFile, ReferenceLanguage, ReferenceMissing, ReferenceScope,
+} from "./rules/reference";

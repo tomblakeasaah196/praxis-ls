@@ -5,7 +5,7 @@ export type ReferenceScope = "included" | "own";
 /** `scan`: the pages are pictures, so there are no words to read. */
 export type ReferenceWords = "reading" | "ready" | "scan" | "locked" | "failed";
 export type ReferenceMissing =
-  | "label" | "text_date" | "file" | "reading" | "language" | "source" | "right" | "permission" | "both_alone" | "twice";
+  | "label" | "text_date" | "file" | "reading" | "locked" | "language" | "source" | "right" | "permission" | "both_alone" | "twice";
 
 export type ReferenceFile = {
   file_id: string;
@@ -42,6 +42,8 @@ export type ReferenceDocument = {
   /** Being prepared. Only for whoever may add documents. */
   draft: ReferenceEdition | null;
   earlier: ReferenceEdition[];
+  /** The Library document it was started from, until it is published. Editors only. */
+  moved_from_doc_id?: string;
   removed_at?: string | null;
   removed_by_name?: string | null;
 };

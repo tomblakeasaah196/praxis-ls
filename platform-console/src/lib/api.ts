@@ -834,6 +834,23 @@ async function apiPiece<T = unknown>(path: string, piece: Blob, signal?: AbortSi
   }
 }
 
+type SendContext = { onProgress: (percent: number) => void; signal: AbortSignal };
+
+/**
+ * A whole file, piece after piece. One at a time: R2 wants every piece but the
+ * last the same size, and order keeps it simple. The bar follows the bytes as
+ * they leave, not only the pieces the server has taken.
+ */
+async function sendPieces(file: File, up: { piece_bytes: number; piece_count: number }, pathOf: (n: number) => string, ctx: SendContext) {
+  let done = 0;
+  for (let n = 1; n <= up.piece_count; n += 1) {
+    const piece = file.slice((n - 1) * up.piece_bytes, Math.min(file.size, n * up.piece_bytes));
+    await apiPiece(pathOf(n), piece, ctx.signal, (bytes) => ctx.onProgress(((done + bytes) / file.size) * 100));
+    done += piece.size;
+    ctx.onProgress((done / file.size) * 100);
+  }
+}
+
 const hv = (slug: string) => `/help-videos/${encodeURIComponent(slug)}`;
 
 export const helpVideos = {
@@ -856,23 +873,101 @@ export const helpVideos = {
     revisionId: string,
     kind: HelpVideoFileKind,
     file: File,
-    ctx: { onProgress: (percent: number) => void; signal: AbortSignal },
+    ctx: SendContext,
   ) {
     const up = await api<HelpUpload>(`${hv(slug)}/revisions/${revisionId}/uploads`, {
       method: "POST",
       body: { kind, bytes: file.size, name: file.name },
     });
-    let done = 0;
-    for (let n = 1; n <= up.piece_count; n += 1) {
-      const piece = file.slice((n - 1) * up.piece_bytes, Math.min(file.size, n * up.piece_bytes));
-      // Pieces go one at a time: R2 wants every piece but the last the same size, and order keeps it simple.
-      // The bar follows the bytes as they leave, not only the pieces the server has taken.
-      await apiPiece(`${hv(slug)}/uploads/${up.upload_id}/pieces/${n}`, piece, ctx.signal, (bytes) =>
-        ctx.onProgress(((done + bytes) / file.size) * 100),
-      );
-      done += piece.size;
-      ctx.onProgress((done / file.size) * 100);
-    }
+    await sendPieces(file, up, (n) => `${hv(slug)}/uploads/${up.upload_id}/pieces/${n}`, ctx);
     return api<{ kind: HelpVideoFileKind; bytes: number; duration?: number }>(`${hv(slug)}/uploads/${up.upload_id}/finish`, { method: "POST" });
+  },
+};
+
+/* Reference Library: the official texts every company reads (doc/DOCUMENT_LIBRARY.md §12). */
+
+export type ReferenceLanguage = "fr" | "en" | "both";
+export type ReferenceFile = {
+  file_id: string;
+  /** People read it now; one that is not live waits for Publish. */
+  live: boolean;
+  file_name: string;
+  bytes: number;
+  pages: number | null;
+  language: ReferenceLanguage | null;
+  /** The language its own words are in, as the app read them. */
+  language_found: ReferenceLanguage | null;
+  source_name: string | null;
+  source_url: string | null;
+  right_to_share: "official" | "permission" | null;
+  permission_note: string | null;
+  words_state: "reading" | "ready" | "scan" | "locked" | "failed";
+};
+export type ReferenceEdition = {
+  edition_id: string;
+  label: string | null;
+  text_date: string | null;
+  state: "draft" | "published" | "replaced";
+  files: ReferenceFile[];
+};
+export type ReferenceMissing = "label" | "text_date" | "file" | "reading" | "locked" | "language" | "source" | "right" | "permission" | "both_alone" | "twice";
+export type ReferenceDocument = {
+  document_id: string;
+  title_en: string | null;
+  title_fr: string | null;
+  topic: string;
+  region: string;
+  /** What every company reads, or null when nothing is published. */
+  edition: ReferenceEdition | null;
+  /** The next edition, being prepared. */
+  draft: ReferenceEdition | null;
+  earlier: ReferenceEdition[];
+  /** What still stands before Publish, worked out by the server. */
+  missing: ReferenceMissing[];
+};
+export type ReferenceShelf = {
+  documents: ReferenceDocument[];
+  topics: { key: string; name: string }[];
+  regions: { code: string; name: string; group: string }[];
+  max_bytes: number;
+};
+export type ReferenceDetails = Pick<ReferenceDocument, "title_en" | "title_fr" | "topic" | "region">;
+export type ReferenceFileFacts = Partial<Pick<ReferenceFile, "source_name" | "source_url" | "right_to_share" | "permission_note"> & { language: ReferenceLanguage }>;
+
+const rl = "/reference-library";
+export const referenceLibrary = {
+  list: () => api<ReferenceShelf>(rl),
+  get: (id: string) => api<ReferenceDocument>(`${rl}/${id}`),
+  create: (body: ReferenceDetails) => api<ReferenceDocument>(`${rl}/`, { method: "POST", body }),
+  change: (id: string, body: Partial<ReferenceDetails>) => api<ReferenceDocument>(`${rl}/${id}`, { method: "PATCH", body }),
+  newEdition: (id: string) => api<ReferenceDocument>(`${rl}/${id}/editions`, { method: "POST" }),
+  unpublish: (id: string) => api<ReferenceDocument>(`${rl}/${id}/unpublish`, { method: "POST" }),
+  remove: (id: string) => api<{ deleted: true }>(`${rl}/${id}`, { method: "DELETE" }),
+  changeEdition: (id: string, body: { label?: string | null; text_date?: string | null }) =>
+    api<ReferenceDocument>(`${rl}/editions/${id}`, { method: "PATCH", body }),
+  /** Give up an edition being prepared; a document with nothing else goes with it (`deleted`). */
+  dropDraft: (id: string) => api<{ deleted?: boolean }>(`${rl}/editions/${id}`, { method: "DELETE" }),
+  publish: (id: string) => api<ReferenceDocument>(`${rl}/editions/${id}/publish`, { method: "POST" }),
+  changeFile: (id: string, body: ReferenceFileFacts) => api<ReferenceDocument>(`${rl}/files/${id}`, { method: "PATCH", body }),
+  removeFile: (id: string) => api<ReferenceDocument>(`${rl}/files/${id}`, { method: "DELETE" }),
+  readAgain: (id: string) => api<ReferenceDocument>(`${rl}/files/${id}/read`, { method: "POST" }),
+
+  /** One PDF into an edition: opened, sent in pieces, then checked and filed by the server. */
+  async uploadFile(editionId: string, file: File, ctx: SendContext) {
+    const up = await api<{ upload_id: string; piece_bytes: number; piece_count: number }>(`${rl}/editions/${editionId}/files`, {
+      method: "POST",
+      body: { name: file.name, bytes: file.size },
+    });
+    await sendPieces(file, up, (n) => `${rl}/uploads/${up.upload_id}/pieces/${n}`, ctx);
+    return api<ReferenceDocument>(`${rl}/uploads/${up.upload_id}/finish`, { method: "POST" });
+  },
+
+  /** The PDF as an address this window can open. The caller lets go of it. */
+  async fileUrl(id: string): Promise<string> {
+    const headers: Record<string, string> = { Accept: "application/pdf" };
+    if (session.token) headers["Authorization"] = "Bearer " + session.token;
+    const res = await fetch(session.base + `${rl}/files/${id}?as=download`, { headers });
+    if (!res.ok) throw new ApiError(`Could not open that file (${res.status})`);
+    return URL.createObjectURL(await res.blob());
   },
 };

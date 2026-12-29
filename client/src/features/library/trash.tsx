@@ -14,7 +14,7 @@ import * as React from "react";
 import { pageShell } from "@/lib/layout";
 import { tn, tr, trc, tv } from "@/lib/i18n";
 import { dateFmt } from "@/lib/format";
-import { errMsg, useListPaged } from "@/lib/use-resource";
+import { errMsg, useListPaged, useResource } from "@/lib/use-resource";
 import { useDebounced } from "@/lib/use-debounced";
 import { useCan } from "@/lib/route-access";
 import {
@@ -23,12 +23,14 @@ import {
   rowName,
   type LibraryRow,
 } from "@/lib/document-library-api";
+import { nameOf, referenceApi, topicName, type RemovedReference } from "@/lib/reference-api";
 import { DataList, PageHeader, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Pill } from "@/components/ui/pill";
 import { Pagination } from "@/components/ui/pagination";
+import { ErrorState } from "@/components/ui/states";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
 
@@ -47,6 +49,85 @@ export function daysLeft(r: Pick<LibraryRow, "trashed_at" | "trash_days_left">, 
   return Math.max(0, TRASH_DAYS - Math.floor((now - new Date(r.trashed_at).getTime()) / 86400000));
 }
 
+const DaysLeft = ({ left }: { left: number }) => (
+  <Pill tone={left <= 3 ? "bad" : left <= 7 ? "warn" : "mute"}>{left === 0 ? tr("Today") : tn(left, "{{n}} day", "{{n}} days")}</Pill>
+);
+
+/**
+ * The company's own reference documents that were removed (doc §12). A list of
+ * their own: they are not on the Library's documents table, they are a handful,
+ * and whoever may add one may put one back. Nothing to show, nothing drawn.
+ */
+function RemovedReferences({ canPurge }: { canPurge: boolean }) {
+  const [confirm, confirmDialog] = useConfirm();
+  const [busy, setBusy] = React.useState<string | null>(null);
+  const toast = useToast();
+  const list = useResource(() => referenceApi.removed(), []);
+  if (list.error) return <ErrorState message={list.error} />;
+  if (!list.data?.length) return null;
+
+  const act = async (d: RemovedReference, work: () => Promise<unknown>, said: string) => {
+    setBusy(d.document_id);
+    try {
+      await work();
+      toast.success(said);
+      list.reload();
+    } catch (e) {
+      toast.error(errMsg(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+  const deleteForGood = async (d: RemovedReference) => {
+    const agreed = await confirm({
+      title: tr("Delete this document for good?"),
+      body: (
+        <div className="space-y-2">
+          <p>{nameOf(d)}</p>
+          <p>{tr("All its editions and files are deleted now. It cannot be restored afterwards.")}</p>
+        </div>
+      ),
+      confirmLabel: tr("Delete for Good"),
+      destructive: true,
+    });
+    if (agreed) await act(d, () => referenceApi.deleteForGood(d.document_id), tv("{{name}} is deleted for good.", { name: nameOf(d) }));
+  };
+
+  const columns: Column<RemovedReference>[] = [
+    { key: "name", label: tr("Document"), render: (d) => <span className="font-medium text-foreground">{nameOf(d)}</span> },
+    { key: "topic", label: tr("Topic"), render: (d) => topicName(d.topic) },
+    { key: "removed_by_name", label: tr("Removed By"), render: (d) => d.removed_by_name || tr("Someone") },
+    { key: "removed_at", label: tr("Removed"), render: (d) => <span className="num">{dateFmt(d.removed_at)}</span> },
+    { key: "days", label: tr("Days Left"), render: (d) => <DaysLeft left={daysLeft({ trashed_at: d.removed_at, trash_days_left: d.days_left })} /> },
+    {
+      key: "_a",
+      label: "",
+      render: (d) => (
+        <div className="flex justify-end gap-2 whitespace-nowrap">
+          <Button
+            size="sm" variant="outline" loading={busy === d.document_id} disabled={!!busy}
+            onClick={() => void act(d, () => referenceApi.restore(d.document_id), tv("{{name}} is back in Reference.", { name: nameOf(d) }))}
+          >
+            {tr("Restore")}
+          </Button>
+          {canPurge && (
+            <Button size="sm" variant="ghost" className="shrink-0" disabled={!!busy} onClick={() => void deleteForGood(d)}>
+              {tr("Delete for Good")}
+            </Button>
+          )}
+        </div>
+      ),
+    },
+  ];
+  return (
+    <section className="mb-6 space-y-2">
+      <h2 className="text-sm font-semibold">{tr("Reference Documents")}</h2>
+      <DataList columns={columns} rows={list.data} error={null} loading={false} rowKey={(d) => d.document_id} />
+      {confirmDialog}
+    </section>
+  );
+}
+
 export function TrashPage() {
   const [q, setQ] = React.useState("");
   const search = useDebounced(q, 300);
@@ -61,6 +142,7 @@ export function TrashPage() {
   // A staff paper comes here too, removed on its employee or in the Library (audit D6).
   const canStaff = useCan("MOD-12")("delete");
   const canPurge = useCan("MOD-64")("delete");
+  const canAdd = useCan("MOD-64")("create");
 
   React.useEffect(() => setPage(0), [search]);
 
@@ -138,14 +220,7 @@ export function TrashPage() {
     {
       key: "days",
       label: tr("Days Left"),
-      render: (r) => {
-        const left = daysLeft(r);
-        return (
-          <Pill tone={left <= 3 ? "bad" : left <= 7 ? "warn" : "mute"}>
-            {left === 0 ? tr("Today") : tn(left, "{{n}} day", "{{n}} days")}
-          </Pill>
-        );
-      },
+      render: (r) => <DaysLeft left={daysLeft(r)} />,
     },
     {
       key: "_a",
@@ -178,6 +253,7 @@ export function TrashPage() {
       />
       <HubTabs />
       {confirmDialog}
+      {canAdd && <RemovedReferences canPurge={canPurge} />}
 
       <div className="mb-3 flex justify-end">
         <Input

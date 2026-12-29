@@ -254,6 +254,22 @@ describe("an area lands under exactly one verb", () => {
     expect(out.map((f) => f.key)).toEqual(["fulfill"]);
   });
 
+  /**
+   * EVERYONE READS REFERENCE (owner, 29/12/2026), and most people hold no Library
+   * module. They find Library with that one tab, opening on it, under Configure
+   * or, without any Configure, under the first verb they have.
+   */
+  it("gives Library to somebody with no Library module, with Reference alone", () => {
+    const library = (byGroup: Record<string, string[]>) => {
+      const family = buildRibbon(grant(byGroup)).find((f) => f.areas.some((a) => a.area.key === "library"))!;
+      const { area, sections } = family.areas.find((a) => a.area.key === "library")!;
+      return { family: family.key, to: area.to, sections: sections.map((x) => x.key) };
+    };
+    expect(library({ configure: ["MOD-01"] })).toEqual({ family: "configure", to: "/library/reference", sections: ["reference"] });
+    expect(library({ fulfill: ["MOD-29"] })).toEqual({ family: "fulfill", to: "/library/reference", sections: ["reference"] });
+    expect(library({ configure: ["MOD-64"] })).toMatchObject({ to: "/library/documents" });
+  });
+
   it("returns nothing for a user with nothing", () => {
     expect(buildRibbon(grant({}))).toEqual([]);
   });

@@ -14,8 +14,8 @@
  *   fileFor      the file a reader is given for their language
  *   mayMove      which Library documents can become reference documents
  *
- * No zod here: the platform console reads this file and has none of its own.
- * What may be SENT is schemas/reference.js, which hands these on too.
+ * No zod here, so a screen that only reads carries none. What may be SENT is
+ * schemas/reference.js, which hands these on too.
  */
 const countries = require("../data/countries");
 
@@ -78,6 +78,8 @@ function missing(ed, { ours = false } = {}) {
   if (ours && !ed.text_date) out.push("text_date");
   if (!files.length) out.push("file");
   if (files.some((f) => f.words_state === "reading")) out.push("reading");
+  // A file that asks for a password is one nobody could open.
+  if (files.some((f) => f.words_state === "locked")) out.push("locked");
   if (files.some((f) => !f.language)) out.push("language");
   if (files.some((f) => !f.source_name)) out.push("source");
   if (ours && files.some((f) => !f.right_to_share)) out.push("right");
