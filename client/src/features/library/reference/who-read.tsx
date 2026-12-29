@@ -111,7 +111,7 @@ export function AskedList({ about, focus = null, empty, onChange }: {
 export function WhoReadDialog({ focus, onChange, onClose }: { focus: string | null; onChange: () => void; onClose: () => void }) {
   return (
     <Dialog open onClose={onClose} placement="right" size="lg" title={tr("Who Has Read")}>
-      <AskedList focus={focus} onChange={onChange} empty={<EmptyState title={tr("Nothing asked yet")} hint={tr("Open a text and press Ask to Read. Everyone you ask gets a task, and their answers come here.")} />} />
+      <AskedList focus={focus} onChange={onChange} empty={<EmptyState title={tr("Nothing asked yet")} hint={tr("Open a text and press Ask to Read. Who has read it shows here.")} />} />
     </Dialog>
   );
 }
