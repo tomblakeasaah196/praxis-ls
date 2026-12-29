@@ -157,6 +157,7 @@ const SPECIALS_FR: Record<string, string> = {
   "calendar_event.participant_responded": "Réponse d'un participant à un événement",
   "cash_request.partially_disbursed": "Paiement partiel d'une demande de décaissement",
   "payment_request.source_paid": "Paiement d'un document par une demande de décaissement",
+  "cash_request.prepared": "Préparation d'une demande de décaissement à l'approbation de ce qu'elle paie",
   "cash_request.cash_advance_set": "Changement du caractère d'avance d'une demande de décaissement",
   "outflow.reclassified": "Reclassement d'une sortie de fonds dans une autre famille",
   "client.bank_revealed": "Affichage des coordonnées bancaires d'un client",

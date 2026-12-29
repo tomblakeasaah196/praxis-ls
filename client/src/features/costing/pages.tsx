@@ -1428,6 +1428,8 @@ export function CashRequestsPage() {
       className: "num text-right",
       render: (r) => money(r.total_budget, r.currency || "XAF"),
     },
+    // What is urgent, for whoever decides (BIL-09). Empty for a request a person typed.
+    { key: "due_on", label: tr("Due"), render: (r) => dateFmt(r.due_on) },
     {
       key: "status",
       label: tr("Status"),

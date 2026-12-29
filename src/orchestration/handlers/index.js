@@ -29,6 +29,8 @@ register({ eventKey: "dossier.updated", handlerKey: "dossier.updated:instantiate
 // the invoice it opened was an empty shell nobody had asked for.
 register(require("./supplier-invoice-posted-cost-entry"));      // supplier_invoice.posted → one dossier cost_entry per line (links existing GL entry)
 register(require("./supplier-invoice-reversed-cost-entry"));    // supplier_invoice.reversed → those costs taken back
+register(require("./supplier-invoice-posted-payment-request"));   // supplier_invoice.posted → its payment request, waiting for approval (BIL-09)
+register(require("./supplier-invoice-reversed-payment-request")); // supplier_invoice.reversed → what it had asked for and not paid is withdrawn
 register(require("./fuel-log-created-dossier-cost"));            // fuel_log.created → dossier cost (recordCost, settings-gated)
 
 // ── Operations lifecycle ──
@@ -87,6 +89,8 @@ register(require("./user-deactivated-drop-push"));
 for (const handler of require("./invalidate-mail-context").handlers) register(handler);
 
 // ── Resolved decisions — intentionally NOT auto-wired (not pending) ──
+//  Payroll run → its payment request is raised by the validation itself, in the same
+//    transaction (payroll.service, BIL-09), so the run's page shows it at once.
 //  Payroll run → GL-only (company-wide 661/664). Dossier labour is DRIVER TIME,
 //    attributed per-job from fleet_dispatch above (PRD §6.7/§1093) — a blanket
 //    split off the payroll run would be an accounting fiction.

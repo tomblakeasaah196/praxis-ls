@@ -1309,6 +1309,8 @@ export type CashRequest = {
   is_cash_advance?: boolean;
   treasury_account_id?: string | null;
   paid_after_the_fact?: boolean;
+  /** The day it has to be paid by, read from what asked for it: a bill's due date, a loan instalment's (BIL-09). */
+  due_on?: string | null;
   created_at?: string;
   /**
    * The step of its approval chain that waits: the answer goes to that step
@@ -1513,6 +1515,17 @@ export const requestPayment = (body: {
   interest_part?: number;
 }) =>
   tenant<CashRequest>("/cash-requests/from-source", { method: "POST", body });
+
+/** A supplier invoice whose payment is asked for and not made yet: its newest request, and what nobody asked for (BIL-09). */
+export type AskedBill = {
+  source_id: string;
+  cash_request_id: string;
+  doc_number: string | null;
+  status: string;
+  left: number;
+};
+/** Every one of them, read once for a whole list of bills. */
+export const ASKED_BILLS_PATH = "/cash-requests/asked-bills";
 
 /** Finance may change whether a request is a cash advance until it is approved (TRX-31). */
 export const setCashAdvance = (id: string, is_cash_advance: boolean) =>

@@ -98,6 +98,27 @@ describe("a payroll that is no longer right", () => {
   });
 });
 
+describe("validating a payroll", () => {
+  const validated = async (payment: unknown) => {
+    // Nobody on it, so nothing asks for the validator's fingerprint.
+    open("APPROVED", { items: [] }, { [`/payroll/${RUN}/status`]: { payroll_run_id: RUN, status: "VALIDATED", sealing: { sealed: 1, failed: 0 }, payment } });
+    fireEvent.click(await screen.findByRole("button", { name: "Validate and Post" }));
+    const ask = await screen.findByRole("dialog");
+    expect(within(ask).getByText("Its payment request is prepared, and waits for approval.")).toBeInTheDocument();
+    fireEvent.click(within(ask).getByRole("button", { name: "Validate and Post" }));
+  };
+
+  it("says which payment request it raised, waiting for approval (BIL-09)", async () => {
+    await validated({ cash_request_id: "cr-1", doc_number: "CR-0007", status: "SUBMITTED", error: null });
+    expect(await screen.findByText("Payment request CR-0007 is waiting for approval")).toBeInTheDocument();
+  });
+
+  it("says why when it could not be raised", async () => {
+    await validated({ cash_request_id: null, doc_number: null, status: null, error: "Payment requests have no numbering yet" });
+    expect(await screen.findByText("Validated, but its payment is not requested yet: Payment requests have no numbering yet")).toBeInTheDocument();
+  });
+});
+
 describe("a validated payroll nobody was paid for", () => {
   const payment = { total: 390000, asked: 200000, paid: 0, left: 190000, requests: [{ cash_request_id: "cr-1", doc_number: "CR-0007", status: "SUBMITTED", amount: 200000 }] };
 

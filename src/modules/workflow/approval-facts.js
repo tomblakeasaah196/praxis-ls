@@ -40,6 +40,7 @@
 const { REGISTRY, SAME, ASKED_BY, SLOT } = require("../../shared/notifications/mail/records");
 const { UUID, guarded } = require("../../shared/notifications/record-label");
 const { billTotalSql } = require("../../shared/finance/invoice-owed.sql");
+const { requestDueSql } = require("../../shared/finance/request-due.sql");
 
 const day = (col) => `${col}::text`;
 
@@ -53,7 +54,8 @@ const FACTS = Object.freeze({
   costing: { number: "t.doc_number", who: `COALESCE(NULLIF(c.name, ''), ${ASKED_BY})`, file: "COALESCE(d.ref, q.public_ref)", amount: "COALESCE(v.total_ttc, t.total_ttc)", currency: "t.currency" },
   purchase_order: { number: "t.doc_number", who: "COALESCE(s.name, t.supplier_name)", amount: "t.total_ttc", currency: "t.currency", request: "(SELECT pr.doc_number FROM purchase_request pr WHERE pr.pr_id = t.pr_id)", no_request: "t.no_request_reason", no_request_note: "t.no_request_note" },
   purchase_request: { number: "t.doc_number", who: "NULLIF(t.department, '')" },
-  cash_request: { number: "t.doc_number", who: "NULLIF(t.beneficiary, '')", amount: "t.amount", currency: "t.currency" },
+  // `due`: the day what asked for it has to be paid by, so its approver sees what is urgent (BIL-09).
+  cash_request: { number: "t.doc_number", who: "NULLIF(t.beneficiary, '')", amount: "t.amount", currency: "t.currency", due: requestDueSql("t") },
   regie_advance: { number: "t.doc_number", who: "u.full_name", amount: "t.amount", currency: "t.currency", on: day("t.issued_on") },
   treasury_transfer: { number: "t.doc_number", from: "s.label", to: "g.label", amount: "t.amount", currency: "t.currency", on: day("t.planned_on") },
   debt_engagement: { kind: "t.facility", number: "t.doc_number", who: "COALESCE(p.name, t.lender_name)", amount: "t.principal", currency: "t.currency", on: day("t.started_on") },
