@@ -513,6 +513,8 @@ const schemas = {
       message: "undo_seconds must be 0, 5, 10, 20 or 30",
     }).optional(),
     idempotency_key: z.string().trim().max(200).nullable().optional(),
+    // The sender's answer to a warning about the outside draft it continues.
+    send_anyway: z.boolean().optional(),
 
     // Scheduled send (§9.3). Two shapes, and deliberately no third:
     //   send_at                   — an instant the operator chose
@@ -574,6 +576,13 @@ const schemas = {
     filename: z.string().trim().max(255).nullable().optional(),
     disposition: z.enum(["attachment", "inline"]).optional(),
   }).strict(),
+
+  /* A draft written outside Praxis, finished here (MAI-33). `anyway` and
+     `send_anyway` are the person's answer to a warning: a colleague has it open
+     or has sent it, or it was saved again since. `fresh` drops their own copy
+     and takes the mailbox's newest save. */
+  continueServerDraft: z.object({ anyway: z.boolean().optional(), fresh: z.boolean().optional() }).strict().default({}),
+  retrySend: z.object({ send_anyway: z.boolean().optional() }).strict().default({}),
 
   // Exactly one target. Enforced here as well as in the service so the API says
   // no before a half-formed binding reaches the database.
@@ -650,7 +659,7 @@ module.exports = {
   folderEmpty: mw("folderEmpty"),
   threadStream: mw("threadStream"),
   imageTrust: mw("imageTrust"),
-  draft: mw("draft"), send: mw("send"),
+  draft: mw("draft"), send: mw("send"), retrySend: mw("retrySend"), continueServerDraft: mw("continueServerDraft"),
   attachmentUpload, attachmentFromVault: mw("attachmentFromVault"),
   runCommand: mw("runCommand"),
   schemas,

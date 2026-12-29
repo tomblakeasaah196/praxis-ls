@@ -102,6 +102,19 @@ const EmailProvider = {
   //     folders at once.
   //   translateIds(ids) → Map(old → new). The provider's stored ids were a kind
   //     that changes; see migration 14420.
+  //   listDrafts(folderPath, { has }) → { complete, drafts: [{ externalMessageId,
+  //     draftRef, version, message }] }. The whole Drafts folder as it is now,
+  //     because a mail program saves a draft by replacing it and `fetchSince`
+  //     reports only what is new. `complete: false` means the list may have a
+  //     hole in it, and nothing may be read as gone. `message` is null for a
+  //     save `has(externalMessageId, version)` says is already stored, or one
+  //     left for the next sync. The engine then reads this INSTEAD of
+  //     `fetchSince` for the Drafts folder.
+  //   getDraft({ externalMessageId, draftRef }, { folderPath }) → the message
+  //     with its files, plus `version` and `filesMissing`; null when it is gone.
+  //   trashDraft({ externalMessageId, draftRef, version }, { folderPath,
+  //     trashPath }) → "TRASHED" | "MISSING". Only the save it was given: a
+  //     draft changed since is left alone.
   //   listConversationIds(folderPath, nextLink?) → { rows: [[id, conversationId,
   //     receivedAt]], nextLink }. For the one-time conversation pass (14430).
   // `opts.folderPath` is the provider folder the message was synced from. Only

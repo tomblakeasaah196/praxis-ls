@@ -13,11 +13,12 @@
  *
  *   DRAFTS   The composer autosaves every 1.5 seconds. Close it — deliberately,
  *            or by navigating away, or because a tab crashed — and the draft is
- *            still on the server, with its attachments, and there is no way
- *            back to it. Not a hidden way; none. The "Drafts" entry in the
- *            folder rail lists the IMAP DRAFTS folder, which by Q11 ("no
- *            provider draft sync") is exactly where our drafts are NOT. So the
- *            one place a person looks is the one place guaranteed to be empty.
+ *            still on the server, with its attachments, and there was no way
+ *            back to it. Not a hidden way; none.
+ *
+ *            Since 29/12/2026 the list also holds the drafts of the mailbox
+ *            itself, written in Outlook or on a phone (`server-drafts.tsx`):
+ *            one folder called Drafts, with every draft in it.
  *
  *   OUTBOX   Worse, because the product promises it. Schedule a message for
  *            Tuesday and the composer says, in as many words, "You can cancel
@@ -60,49 +61,10 @@ import { useCan } from "@/lib/route-access";
 import { SmtpErrorGuide } from "@/components/mail/smtp-guide";
 import { useConfirm } from "@/components/ui/use-confirm";
 import * as api from "@/lib/mail-api";
-
-/** A draft or a queued send, drawn the same way. */
-function Row({
-  title,
-  who,
-  when,
-  meta,
-  tone,
-  actions,
-  onOpen,
-}: {
-  title: string;
-  who: string;
-  when: string;
-  meta?: React.ReactNode;
-  tone?: React.ReactNode;
-  actions: React.ReactNode;
-  onOpen?: () => void;
-}) {
-  return (
-    <li className="flex items-start gap-2 border-b border-border px-3 py-2.5">
-      <div className="min-w-0 flex-1">
-        {onOpen ? (
-          <button type="button" onClick={onOpen} className="block w-full min-w-0 text-left">
-            <span className="block truncate text-sm font-medium">{title}</span>
-            <span className="num block truncate text-xs text-muted-foreground">{who}</span>
-          </button>
-        ) : (
-          <>
-            <span className="block truncate text-sm font-medium">{title}</span>
-            <span className="num block truncate text-xs text-muted-foreground">{who}</span>
-          </>
-        )}
-        <div className="mt-1 flex flex-wrap items-center gap-1.5">
-          <span className="num text-xs text-muted-foreground">{when}</span>
-          {tone}
-        </div>
-        {meta}
-      </div>
-      <div className="flex shrink-0 items-center gap-1.5">{actions}</div>
-    </li>
-  );
-}
+import { PendingRow } from "./pending-row";
+import { stays, writtenIn } from "./begun-outside";
+import { ServerDraftRow } from "./server-drafts";
+import { useContinueDraft, type OpenDraft } from "./use-continue-draft";
 
 /* ── Drafts ───────────────────────────────────────────────────────────────── */
 
@@ -111,20 +73,33 @@ function Row({
  * with the SAME `email_draft_id` and its next autosave updates the row it came
  * from. Passing an id and re-fetching would work too; passing the row means the
  * composer cannot open on a draft that has since been discarded in another tab.
+ *
+ * Two kinds in one list, newest first: the reader's own Praxis drafts, and the
+ * drafts of the mailbox that were written outside Praxis. One of those already
+ * being finished here is the Praxis draft, and is not listed twice.
  */
 export function DraftList({
   onOpen,
+  connectionId,
   belongs = () => true,
 }: {
-  onOpen: (draft: api.Draft) => void;
+  onOpen: OpenDraft;
+  /** The mailbox on screen: its drafts written outside Praxis are listed too. */
+  connectionId?: string;
   /** Is it a draft of the mailbox on screen? With several mailboxes each has its own Drafts row. */
   belongs?: (draft: api.Draft) => boolean;
 }) {
   // Discarding is DELETE /mail/drafts/:id, MOD-72 `edit`.
   const can = useCan("MOD-72");
   const drafts = useResource(() => api.listDrafts(), []);
+  const outside = useResource(() => api.listServerDrafts({ status: "LIVE", connectionId }), [connectionId]);
+  const continuing = useContinueDraft(onOpen, outside.reload);
   const [busy, setBusy] = React.useState<string | null>(null);
   const [confirm, confirmDialog] = useConfirm();
+
+  /* One begun in Outlook comes back with the pictures in its text, and says
+     whether Outlook saved it again since. */
+  const open = (d: api.Draft) => (d.continues ? continuing.go(d.continues.email_server_draft_id) : onOpen(d));
 
   async function discard(d: api.Draft) {
     const to = (d.to_address || []).join(", ");
@@ -141,6 +116,7 @@ export function DraftList({
           </div>
           <p className="text-sm text-muted-foreground">
             {tr("It is deleted, along with anything attached to it. This cannot be undone.")}
+            {d.continues ? ` ${stays(d.continues)}` : null}
           </p>
         </div>
       ),
@@ -154,6 +130,7 @@ export function DraftList({
     try {
       await api.discardDraft(d.email_draft_id);
       drafts.reload();
+      if (d.continues) outside.reload();
     } catch (err) {
       reportActionError(err);
     } finally {
@@ -162,37 +139,59 @@ export function DraftList({
   }
 
   if (drafts.error) return <ErrorState message={drafts.error} />;
-  const rows = (drafts.data || []).filter(belongs);
+  const rows = [
+    ...(drafts.data || []).filter(belongs).map((own) => ({ at: own.updated_at || "", own, theirs: null })),
+    ...(outside.data || []).map((theirs) => ({ at: theirs.saved_at || "", own: null, theirs })),
+  ].sort((a, b) => Date.parse(b.at || "0") - Date.parse(a.at || "0"));
+  const loading = drafts.loading || outside.loading;
 
   return (
     <div className="flex min-h-0 flex-col">
       {confirmDialog}
+      {continuing.dialog}
       <div className="border-b border-border px-3 py-2">
         <span className="num text-xs text-muted-foreground">
           {tn(rows.length, "{{n}} draft", "{{n}} drafts")}
         </span>
       </div>
+      {continuing.note && (
+        <p role="status" className="border-b border-border bg-muted px-3 py-2 text-xs">{continuing.note}</p>
+      )}
+      {/* The reader's own drafts are still listed under it. */}
+      {outside.error && <ErrorState message={outside.error} />}
       <ul className="min-h-0 flex-1 overflow-y-auto">
-        {drafts.loading && <LoadingRow label={tr("Loading drafts…")} />}
-        {!drafts.loading && rows.length === 0 && (
+        {loading && <LoadingRow label={tr("Loading drafts…")} />}
+        {!loading && rows.length === 0 && (
           <li className="p-4">
             <EmptyState
               title={tr("No drafts")}
-              hint={tr("Anything you start writing and close is kept here until you send or discard it.")}
+              hint={tr("What you start and close is kept here, with the drafts written in Outlook.")}
             />
           </li>
         )}
-        {rows.map((d) => (
-          <Row
+        {rows.map(({ own: d, theirs }) => (theirs ? (
+          <ServerDraftRow
+            key={theirs.email_server_draft_id}
+            draft={theirs}
+            busy={continuing.busy === theirs.email_server_draft_id}
+            onContinue={continuing.go}
+          />
+        ) : (
+          <PendingRow
             key={d.email_draft_id}
             title={d.subject || tr("(no subject)")}
             who={(d.to_address || []).join(", ") || tr("No recipient yet")}
             when={d.updated_at ? tv("Edited {{when}}", { when: fmtRelative(d.updated_at) }) : ""}
-            tone={d.kind !== "NEW" ? <Pill tone="mute">{d.kind === "FORWARD" ? trc("Forward", "draft") : trc("Reply", "draft")}</Pill> : null}
-            onOpen={() => onOpen(d)}
+            tone={
+              <>
+                {d.kind !== "NEW" && <Pill tone="mute">{d.kind === "FORWARD" ? trc("Forward", "draft") : trc("Reply", "draft")}</Pill>}
+                {d.continues && <Pill tone="blue">{writtenIn(d.continues.written_in)}</Pill>}
+              </>
+            }
+            onOpen={() => open(d)}
             actions={
               <>
-                <Button size="sm" variant="outline" onClick={() => onOpen(d)}>
+                <Button size="sm" variant="outline" disabled={Boolean(d.continues) && continuing.busy !== null} onClick={() => open(d)}>
                   {tr("Open")}
                 </Button>
                 {can("edit") && (
@@ -208,7 +207,7 @@ export function DraftList({
               </>
             }
           />
-        ))}
+        )))}
       </ul>
     </div>
   );
@@ -266,6 +265,7 @@ export function OutboxList({ connectionId }: { connectionId?: string } = {}) {
   // MOD-72: sending again is `create` (POST /mail/send/:id/retry), cancelling
   // a held send is `edit` (POST /mail/send/:id/cancel).
   const can = useCan("MOD-72");
+  const [confirm, confirmDialog] = useConfirm();
 
   const reload = outbox.reload;
   React.useEffect(() => {
@@ -287,7 +287,21 @@ export function OutboxList({ connectionId }: { connectionId?: string } = {}) {
     setBusy(e.email_send_queue_id);
     setNote(null);
     try {
-      await api.retrySend(e.email_send_queue_id);
+      try {
+        await api.retrySend(e.email_send_queue_id);
+      } catch (err) {
+        // It finishes a draft from the mailbox that a colleague has sent since.
+        const { code, message } = err as { code?: string; message?: string };
+        if (code !== "SERVER_DRAFT_SENT") throw err;
+        const ok = await confirm({
+          title: tr("Send this email anyway?"),
+          body: `${serverWords(message)} ${tr("If you send it too, the email goes out twice.")}`,
+          confirmLabel: tr("Send Anyway"),
+          cancelLabel: tr("Leave It"),
+        });
+        if (!ok) return;
+        await api.retrySend(e.email_send_queue_id, { send_anyway: true });
+      }
       setNote(tr("Queued again: it goes out on the next pass."));
       outbox.reload();
     } catch (err) {
@@ -334,6 +348,7 @@ export function OutboxList({ connectionId }: { connectionId?: string } = {}) {
 
   return (
     <div className="flex min-h-0 flex-col">
+      {confirmDialog}
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
         <span className="num text-xs text-muted-foreground">
           {tn(rows.length, "{{n}} message waiting", "{{n}} messages waiting")}
@@ -364,7 +379,7 @@ export function OutboxList({ connectionId }: { connectionId?: string } = {}) {
         {rows.map((e) => {
           const s = STATUS[e.status] || STATUS.QUEUED;
           return (
-            <Row
+            <PendingRow
               key={e.email_send_queue_id}
               title={e.payload?.subject || tr("(no subject)")}
               who={(e.payload?.to || []).join(", ") || "—"}

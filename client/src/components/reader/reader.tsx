@@ -20,6 +20,9 @@
  * the whole screen where there is not. Words selected on a page go into the note
  * being written, with the document and the page; a press on that line comes back
  * here.
+ *
+ * LISTEN reads the page aloud and goes on to the next, in the language each page is
+ * in, with the words lit as they are said (use-listen.ts).
  */
 import * as React from "react";
 import * as RadixDialog from "@radix-ui/react-dialog";
@@ -27,7 +30,7 @@ import { fromNotice } from "@/lib/overlay";
 import { cn } from "@/lib/cn";
 import { useImmersive } from "@/lib/immersive";
 import { percentFmt } from "@/lib/format";
-import { tr, tv } from "@/lib/i18n";
+import { screenLang, tr, tv } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
 import { useIsDesktop, useMediaQuery } from "@/lib/use-media-query";
 import { openPdf, type Lost, type OpenPdf, type PdfSource } from "@/lib/pdf-source";
@@ -36,7 +39,7 @@ import { whyNot } from "@/components/pdf-pages";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { DropdownItem, DropdownMenu } from "@/components/ui/dropdown-menu";
-import { ChevronIcon, MoonIcon, MoreIcon, PlusIcon, SearchIcon, SunIcon, XIcon } from "@/components/ui/icons";
+import { ChevronIcon, MoonIcon, MoreIcon, PlusIcon, SearchIcon, SpeakerIcon, StopIcon, SunIcon, XIcon } from "@/components/ui/icons";
 import { MoreMenu } from "@/components/ui/more-menu";
 import { NotesIcon } from "@/components/quick-actions";
 import { withChunkReload } from "@/lib/chunk-reload";
@@ -48,6 +51,7 @@ import { Desk, type DeskHandle, type ScanWords } from "./desk";
 import { HighlightList } from "./highlight-list";
 import { downThePage, useHighlights } from "./highlights";
 import { TakeSentence, type TakeHandle } from "./take-sentence";
+import { useListen, type Listening } from "./use-listen";
 import { useFind, type Search } from "./use-find";
 import { chapterAt, outlineOf, quoted } from "./words";
 import { reportFailure } from "@/lib/fault-capture";
@@ -80,6 +84,10 @@ export type ReaderProps = {
   noSearch?: string | null;
   /** The words read on the pages that are pictures. The same function for as long as the text is. */
   scanWords?: ScanWords;
+  /** The language of the file, as whoever added it left it: what a page too short to tell is read in. */
+  language?: "fr" | "en" | "both" | null;
+  /** Its words are public, as a law's are: a voice that sends them to its maker may read them aloud. Never said of anything else. */
+  publicWords?: boolean;
   onDownload: () => void;
   /** Over the pages: what this person was asked to do with it. */
   notice?: React.ReactNode;
@@ -160,6 +168,8 @@ export function Reader(props: ReaderProps) {
   const here = chapterAt(chapters, page);
 
   const goTo = (n: number, share?: number) => desk.current?.goTo(n, share);
+  const listen = useListen({ doc, scanWords: props.scanWords, language: props.language === "fr" || props.language === "en" ? props.language : screenLang(), mayLeave: props.publicWords === true, onTrouble: (words) => toast.info(words) });
+  const toggleListen = () => (listen.state === "off" ? listen.start(page) : listen.stop());
   const marks = useHighlights(props.place, kept);
   const notes = useMyNotes({
     wide, roomy, linkTo, goTo, title,
@@ -354,6 +364,11 @@ export function Reader(props: ReaderProps) {
                     </button>
                   </>
                 )}
+                {listen.can && (
+                  <button type="button" className={tool} disabled={!doc} aria-pressed={listen.state !== "off"} onClick={toggleListen} aria-label={tr("Listen")} title={tr("Listen")}>
+                    <SpeakerIcon width={18} height={18} />
+                  </button>
+                )}
                 <button type="button" className={tool} aria-pressed={notes.open} onClick={notes.toggle} aria-label={tr("My Notes")} title={tr("My Notes")}>
                   <NotesIcon width={17} height={17} />
                 </button>
@@ -449,6 +464,7 @@ export function Reader(props: ReaderProps) {
                   within={pages}
                   highlights={marks.list}
                   onNote={(words, on) => void notes.take(words, on)}
+                  onListen={listen.can ? listen.say : undefined}
                   onColour={
                     marks.on
                       ? (taken, colour, mark) => {
@@ -475,6 +491,7 @@ export function Reader(props: ReaderProps) {
                   match={find.match}
                   scanWords={props.scanWords}
                   highlights={marks.list}
+                  said={listen.at}
                   onPage={setPage}
                   onScale={setScale}
                 />
@@ -494,6 +511,7 @@ export function Reader(props: ReaderProps) {
             )}
           </div>
 
+          {listen.state !== "off" && <ListenBar listen={listen} wide={wide} />}
           {!wide && (
             <footer className="shrink-0 border-t bg-card px-3 pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-1.5">
               <div className="flex items-center gap-3">
@@ -513,6 +531,12 @@ export function Reader(props: ReaderProps) {
               </div>
               <div className="flex items-center justify-around">
                 {footSide("chapters", tr("Chapters"), <MenuIcon width={20} height={20} />)}
+                {listen.can && (
+                  <button type="button" className={cn(footTool, "aria-pressed:text-primary-ink")} disabled={!doc} aria-pressed={listen.state !== "off"} onClick={toggleListen}>
+                    <SpeakerIcon width={20} height={20} />
+                    <span>{tr("Listen")}</span>
+                  </button>
+                )}
                 <button type="button" className={footTool} onClick={notes.toggle}>
                   <NotesIcon width={20} height={20} />
                   <span>{tr("My Notes")}</span>
@@ -587,6 +611,22 @@ function useMyNotes({ wide, roomy, linkTo, goTo, title, makeRoom, text, show }: 
     else if (!wide) toast.info(tr("Added to My Notes."), { open: { label: tr("Open"), onOpen: openNotes } });
   };
   return { open, toggle: toggleNotes, take };
+}
+
+/** Under the page while it is read aloud: where the voice is, and how to hold it. */
+function ListenBar({ listen, wide }: { listen: Listening; wide: boolean }) {
+  const paused = listen.state === "paused";
+  const size = wide ? undefined : "h-11";
+  return (
+    <div role="region" aria-label={tr("Reading Aloud")} className="flex shrink-0 items-center gap-2 border-t bg-card px-4 py-2 text-sm">
+      <SpeakerIcon width={18} height={18} className={cn("shrink-0 text-primary-mark", !paused && "motion-safe:animate-pulse")} />
+      <span className={cn("min-w-0 truncate", !wide && "flex-1")}>
+        {!listen.at ? tr("Preparing the page…") : paused ? tv("Paused on page {{n}}", { n: listen.at.page }) : tv("Reading page {{n}} aloud", { n: listen.at.page })}
+      </span>
+      <Button size="sm" variant="outline" className={size} onClick={paused ? listen.goOn : listen.pause}>{paused ? tr("Go On") : tr("Pause")}</Button>
+      <Button size="sm" variant="ghost" className={size} icon={<StopIcon width={14} height={14} />} onClick={listen.stop}>{tr("Stop")}</Button>
+    </div>
+  );
 }
 
 /** "46 of 212": the page being read, and the way to any other. */

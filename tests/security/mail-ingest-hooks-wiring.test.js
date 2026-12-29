@@ -168,7 +168,8 @@ describe("bounces — a DSN becomes a record, not a message in the inbox", () =>
 
   test("a hard DSN is recorded and correlated to the original message", async () => {
     const c = fakeClient([
-      { match: /FROM email_message WHERE message_id_header/, rows: [{ email_message_id: "m-orig" }] },
+      // Under any id it was filed under, and the copy people see (16420).
+      { match: /FROM email_message\s+WHERE email_thread_id IS NOT NULL AND \(message_id_header = \$1 OR alt_message_ids/, rows: [{ email_message_id: "m-orig" }] },
     ]);
     await hooks.onMessageIngested(c, DSN, { raw });
     const ins = c.written(/INSERT INTO email_bounce/)[0];
@@ -214,7 +215,9 @@ describe("the hook is actually called", () => {
   });
 
   test("recordOutbound archives the sent message", () => {
-    const fn = svc.slice(svc.indexOf("async function recordOutbound"));
+    // `recordOutbound` is `storeOutbound` run as the system (the company wall).
+    expect(svc).toMatch(/const recordOutbound = .*storeOutbound\(/);
+    const fn = svc.slice(svc.indexOf("async function storeOutbound"));
     expect(fn.slice(0, fn.indexOf("\nasync function ") + 1)).toMatch(/triageHooks\.onMessageSent/);
   });
 

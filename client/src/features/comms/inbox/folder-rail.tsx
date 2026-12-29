@@ -34,12 +34,12 @@
  * screens down. Both are the server's INBOX folder split by `stream`; there is
  * no "Everything" row, because the two rows already are everything.
  *
- * ── DRAFTS IS THE COMPOSER'S OWN ────────────────────────────────────────────
+ * ── ONE DRAFTS ROW, WITH EVERY DRAFT IN IT ──────────────────────────────────
  *
- * There is exactly one Drafts row and it lists `email_draft`, where a draft
- * written HERE lives. The mail server's canonical DRAFTS folder is not drawn:
- * we do no provider draft sync (Q11), so it is precisely where our drafts are
- * NOT, and offering both was two rows called Drafts with one of them empty.
+ * It lists `email_draft`, where a draft written HERE lives, and the drafts of
+ * the mailbox itself that were written in Outlook or on a phone (MAI-33). The
+ * mail server's own DRAFTS folder is not a second row: its drafts are read with
+ * the sync and drawn in this one, never as conversations.
  *
  * ── OUTBOX IS ALWAYS THERE (MAI-04, 22/12/2026) ─────────────────────────────
  *

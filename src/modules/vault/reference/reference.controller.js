@@ -34,22 +34,42 @@ async function sendFile(req, res, part) {
 
 const ctxOf = (req) => ({ tenant: req.tenant, env: req.env || "live", actor: req.user || {} });
 
-async function mayCreate(req, module) {
+/** Whether one of their roles gives `right` on a module. */
+async function holds(req, module, right) {
   if (req.user.is_ceo === true) return true;
   const grants = await req.identityDb((c) => identityCache.getGrants(c, { role_ids: req.user.role_ids || [], module }));
-  return grants.some((g) => g.can_create === true);
+  return grants.some((g) => g[right] === true);
 }
 /** May this person add documents (the Library's upload right)? Asked to decide what they are shown, never to refuse a read. */
-const mayAdd = (req) => mayCreate(req, service.MODULE);
+const mayAdd = (req) => holds(req, service.MODULE, "can_create");
+/**
+ * What they may change: a document they added themselves, and anybody's for whoever
+ * approves in the Library. Every role may add (DOC-06), and one person's text is
+ * read by the whole company: a colleague does not take it away.
+ */
+async function changer(req) {
+  const anybodys = await holds(req, service.MODULE, "can_approve");
+  return (addedBy) => anybodys || (Boolean(addedBy) && addedBy === req.user.user_id);
+}
+const editing = async (req) => ({ editor: await mayAdd(req), mayChange: await changer(req) });
+/** On every write to a document that is there: refused for somebody else's. One that is not there is the engine's to say. */
+const onlyTheirs = asyncHandler(async (req, _res, next) => {
+  const mayChange = await changer(req);
+  const addedBy = await req.tenantDb((c) => service.own.repo.addedBy(c, req.params));
+  if (addedBy !== undefined && !mayChange(addedBy)) {
+    throw new AppError("FORBIDDEN", "Only the person who added this document, or someone who approves in the Library, can change or remove it.", 403);
+  }
+  next();
+});
 
 const list = asyncHandler(async (req, res) => {
-  const editor = await mayAdd(req);
+  const rights = await editing(req);
   const who = await asker(req);
-  res.json({ data: await req.tenantDb(async (c) => ({ ...(await service.list(c, { editor })), may_ask: await toAsk.mayAsk(c, who) })) });
+  res.json({ data: await req.tenantDb(async (c) => ({ ...(await service.list(c, rights)), may_ask: await toAsk.mayAsk(c, who) })) });
 });
 const get = asyncHandler(async (req, res) => {
-  const editor = await mayAdd(req);
-  res.json({ data: await req.tenantDb((c) => service.get(c, req.params.scope, req.params.documentId, { editor })) });
+  const rights = await editing(req);
+  res.json({ data: await req.tenantDb((c) => service.get(c, req.params.scope, req.params.documentId, rights)) });
 });
 const file = asyncHandler(async (req, res) => {
   const editor = await mayAdd(req);
@@ -121,7 +141,7 @@ const write = (name, args, status = 200) =>
 /* ── Ask to Read ── */
 
 /** Who is asking: `all` for whoever runs Training (MOD-18), who may ask anybody. */
-const asker = async (req) => ({ ...req.user, all: await mayCreate(req, "MOD-18") });
+const asker = async (req) => ({ ...req.user, all: await holds(req, "MOD-18", "can_create") });
 /** One of reference.asks.js's answers to this person. */
 const asking = (fn, status = 200) =>
   asyncHandler(async (req, res) => {
@@ -139,7 +159,10 @@ const asks = {
   count: asyncHandler(async (req, res) => res.json({ data: { people: await req.tenantDb((c) => toAsk.askedCount(c, "own", req.params.documentId)) } })),
 };
 
-const removed = asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.removed(c)) }));
+const removed = asyncHandler(async (req, res) => {
+  const mayChange = await changer(req);
+  res.json({ data: await req.tenantDb((c) => service.removed(c, { mayChange })) });
+});
 const onTrash = (fn) => asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => fn(c, ctxOf(req), req.params.documentId)) }));
 
 const fromDocument = asyncHandler(async (req, res) => {
@@ -149,8 +172,9 @@ const fromDocument = asyncHandler(async (req, res) => {
     reach: await library.reachFor(c, req.user),
     all: (await library.removableFor(c, req.user, {})).all,
   }));
+  const mayChange = await changer(req);
   const data = await req.tenantDb((c) =>
-    service.fromDocument(c, ctxOf(req), req.body.doc_id, { reach, mayRemove: async (id) => all && vault.mayRead(c, reach, id, req.user) }));
+    service.fromDocument(c, ctxOf(req), req.body.doc_id, { reach, mayChange, mayRemove: async (id) => all && vault.mayRead(c, reach, id, req.user) }));
   res.status(201).json({ data });
 });
 
@@ -165,6 +189,6 @@ const staffGet = asyncHandler(async (req, res) => res.json({ data: await platfor
 const staffFile = asyncHandler(async (req, res) => sendFile(req, res, await platform.fileOf(req.params.fileId)));
 
 module.exports = {
-  downloadName, list, get, file, reading, stoppedAt, addHighlight, recolour, removeHighlight, find, ask, asks, pageMap, wordsOn, write, removed, fromDocument, staff, staffList, staffGet, staffFile,
+  onlyTheirs, downloadName, list, get, file, reading, stoppedAt, addHighlight, recolour, removeHighlight, find, ask, asks, pageMap, wordsOn, write, removed, fromDocument, staff, staffList, staffGet, staffFile,
   remove: onTrash(service.remove), restore: onTrash(service.restore), destroy: onTrash(service.destroy),
 };
