@@ -35,6 +35,8 @@ const MANAGED_VARS = [
   "--primary-ink-dark",
   "--primary-mark-light",
   "--primary-mark-dark",
+  "--primary-visible-light",
+  "--primary-visible-dark",
   "--ring",
   "--brand-orange",
   "--secondary",
@@ -107,6 +109,10 @@ const STATUS_FILL: Record<"ok" | "warn" | "bad", { light: Rgb; dark: Rgb }> = {
 const AA_NORMAL = 4.5;
 /** WCAG 1.4.11: a glyph or a mark, where text needs 4.5. */
 const AA_GRAPHIC = 3;
+/** The highlight of what is open (`--primary-visible`). Not AA_GRAPHIC: it says
+ *  nothing alone, the name on it is bold and in the ink, and 3:1 would repaint
+ *  the default orange (2.59) for everybody. Under this the highlight goes. */
+const VISIBLE = 2.2;
 
 /** Exported for the PWA design editor, which measures a tenant's chosen splash
  *  and icon colours against each other with the SAME WCAG maths this module
@@ -267,26 +273,42 @@ export function applyBrand(brand: Brand) {
      * the value is computed at runtime for a tenant's own colour, where no gate
      * can ever see it, so getting it right in the derivation is the only lever.
      */
-    const surfaces = (base: Rgb, card: Rgb): Rgb[] => [
+    // The highlight of what is open: the tenant's own colour wherever it can be
+    // seen on the card, the nearest one that can where it cannot.
+    const visibleLight = toAccessibleInk(accent, [LIGHT_CARD], VISIBLE);
+    const visibleDark = toAccessibleInk(accent, [DARK_CARD], VISIBLE);
+    r.style.setProperty("--primary-visible-light", rgbCss(visibleLight));
+    r.style.setProperty("--primary-visible-dark", rgbCss(visibleDark));
+    // The ink is also the open record's name, on a tint of THAT colour.
+    const surfaces = (base: Rgb, card: Rgb, visible: Rgb): Rgb[] => [
       base,
       card,
       pillGround(accent, base),
       pillGround(accent, card),
+      pillGround(visible, card),
     ];
     r.style.setProperty(
       "--primary-ink-light",
-      rgbCss(toAccessibleInk(accent, surfaces(LIGHT_SURFACE, LIGHT_CARD))),
+      rgbCss(toAccessibleInk(accent, surfaces(LIGHT_SURFACE, LIGHT_CARD, visibleLight))),
     );
     r.style.setProperty(
       "--primary-ink-dark",
-      rgbCss(toAccessibleInk(accent, surfaces(DARK_SURFACE, DARK_CARD))),
+      rgbCss(toAccessibleInk(accent, surfaces(DARK_SURFACE, DARK_CARD, visibleDark))),
     );
     // The accent as a glyph: as close to the tenant's own colour as 3:1 allows,
     // and that colour itself when it already clears it.
     r.style.setProperty("--primary-mark-light", rgbCss(toAccessibleInk(accent, [LIGHT_SURFACE, LIGHT_CARD], AA_GRAPHIC)));
     r.style.setProperty("--primary-mark-dark", rgbCss(toAccessibleInk(accent, [DARK_SURFACE, DARK_CARD], AA_GRAPHIC)));
   } else {
-    for (const v of ["--primary-ink-light", "--primary-ink-dark", "--primary-mark-light", "--primary-mark-dark"]) r.style.removeProperty(v);
+    for (const v of [
+      "--primary-ink-light",
+      "--primary-ink-dark",
+      "--primary-mark-light",
+      "--primary-mark-dark",
+      "--primary-visible-light",
+      "--primary-visible-dark",
+    ])
+      r.style.removeProperty(v);
   }
 
   // Brand-mark gradient stops (raw triplets in index.css).

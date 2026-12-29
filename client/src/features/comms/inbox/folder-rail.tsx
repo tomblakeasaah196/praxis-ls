@@ -132,7 +132,7 @@ function RailButton({
 }) {
   return (
     // The row every other list in the app marks its open record with: a tinted
-    // ground across the whole line and the rail at its edge (MAI-06). This one
+    // ground across the whole line and the name in the accent (MAI-06). This one
     // had `bg-primary/10`, which compiles to nothing (see index-row.tsx), so the
     // open folder was only bold, and in dark mode barely that.
     <IndexRow selected={active} onClick={onClick} className="items-center justify-between gap-2 py-1.5">

@@ -87,6 +87,7 @@ below are current.
 | `--primary`            | `rgb(245 130 31)`                               | Brand accent — **fills only**                        |
 | `--primary-ink`        | `rgb(169 77 12)` light / `rgb(250 158 78)` dark | Brand accent **as text** (4.93:1 on the pill ground) |
 | `--primary-mark`       | `rgb(216 114 27)` light / `rgb(245 130 31)` dark | Brand accent **as a glyph** (`text-primary-mark`): the nearest shade to the brand that clears 3:1, derived per tenant like the ink. My Notes on the rail, a star. Never text |
+| `--primary-visible`    | `rgb(245 130 31)`, both themes                  | Brand accent **as the highlight of what is open**: the tint of the open module and the open record, the underline of the open page. The tenant's own colour, moved only when it is too close to the card to be seen (a pale yellow on white, a navy on the dark theme) |
 | `--primary-foreground` | `rgb(255 255 255)`                              | Text _on_ primary                                    |
 | `--ring`               | `rgb(245 130 31)`                               | Focus ring                                           |
 | `--destructive`        | `rgb(210 68 58)`                                | Danger                                               |
@@ -368,7 +369,7 @@ return `{ rows | data, error, loading, reload }`.
 | Master-detail                    | `<SplitPane>`                                                                             | Keyboard-resizable. Replaces `lg:grid-cols-[260px_1fr]`. Pass `onClose` and a phone opens the record in a `<RecordSheet>` (§3.14).                              |
 | A list's open record on a phone  | `<RecordSheet>`                                                                           | Full screen, ✕ top right, Back closes it, the list untouched underneath. `<SplitPane onClose>` renders it for you (§3.14).                                      |
 | The list half of a `<SplitPane>` | `<IndexPane>` + `<IndexList>`                                                             | The search box and pager stay, the list scrolls between them, the open row is brought into sight (§3.14).                                                       |
-| Row in a master-detail index     | `<IndexRow>`                                                                              | The open record's ground + accent rail + `aria-current`. Pair with `<SplitPane activeKind>` (§3.14).                                                            |
+| Row in a master-detail index     | `<IndexRow>`                                                                              | The open record's tint, its name in the accent, `aria-current`. Pair with `<SplitPane activeKind>` (§3.14).                                                    |
 | Bulk actions                     | `<BulkBar>` + `useRowSelection`                                                           | Announces the count; scoped to visible rows (§7.2).                                                                                                             |
 | Column control                   | `<ColumnsMenu>` + `useColumnVisibility`                                                   | Persists the HIDDEN set, per screen (§7.2).                                                                                                                     |
 | Row actions                      | `<RowActions>`                                                                            | Also what bounds the row-action button to the row height (§7.1).                                                                                                |
@@ -519,6 +520,12 @@ this user has modules in, in catalogue order) and `byGroup` (which modules are u
 partition is `platform.module_catalogue.group_key` and there is **no second copy of it in the
 client** — do not add one. What the client owns is presentation: a label and glyph per verb
 (`ribbon-model.ts`) and the route each module gates (`screen-registry.json`).
+
+**Row B says what is open, in two marks.** The open **module** is a tint of the accent with its
+name in `--primary-ink`: the switcher (Operations), or one of a row of modules (Monitor's
+Control Tower). The open **page** has the accent line under it that a record's own tabs have. A
+module's own address (`/operations`) opens its first page, so that page is the one marked.
+Outside the menu (a document viewer) nothing is.
 
 **A hub does not draw its own tabs on desktop.** `<TabbedHub>` renders the strip below `md` only,
 because that is where there is no ribbon. Build the tabs with `hubTabs()` so the two lists cannot
@@ -1095,27 +1102,24 @@ open.
 > derived against). Repairing the config is its own change: it would alter rendering in
 > 334 places at once.
 
-**The treatment is a pair, and the pair is the point.** The row gets a tinted
-ground, a 2px `--primary` outline and a 3px `--primary` rail; the detail pane gets the same rail down its leading edge
-and an eyebrow naming the kind. Two rails of one colour and one width read as ONE object, so
-"this row opened that pane" is seen rather than deduced. A marked row next to an unmarked
-pane leaves the reader knowing which row is highlighted and still not knowing what the right
-half of the screen is.
+**The treatment is a pair, and the pair is the point.** The row gets a tint of the accent and
+its name in the accent's ink; the detail pane gets the accent down its leading edge and an
+eyebrow naming the kind, in the same ink. One colour on both halves is what makes "this row
+opened that pane" seen rather than deduced. A marked row next to an unmarked pane leaves the
+reader knowing which row is highlighted and still not knowing what the right half of the screen
+is.
 
-**Ground AND rail, and the rail is the half that carries it.** At 7.50:1 against the dark
-ground the rail is a 35% luminance step, where no ground colour subtle enough to still read
-as a *surface* can be more than a couple of percent. It is also a SHAPE, which is what the
-eye resolves at a glance rather than colour, and what keeps the state legible to a reader
-with a colour-vision deficiency. The ground is what makes the whole row feel selected rather
-than merely ticked in the margin.
+**A tint and a name, no line.** `.index-row-open` (index.css) is `--primary-visible` at 14% over
+`--card`, via `color-mix`, with the text in `--primary-ink`; `<IndexRow>` takes the name one
+weight heavier, the half of the mark that is not colour. It had a 3px rail, then a 2px outline
+(24/12/2026); the owner chose this instead on 29/12/2026, so do not bring a line back. It is
+hand-written CSS rather than a `bg-*` utility because the utility form *cannot* express it (see
+the alpha note above). The 14% is not free: `--primary-ink` is derived against that ground for
+every tenant's colour (`lib/theme.ts`), and `check:contrast` and `theme.test.ts` hold it.
 
-**The ground is a tint, and the outline makes it obvious.** `.index-row-open` (index.css) is
-the tenant's `--primary` at 16% over `--card`, via `color-mix`, inside a 2px inset outline of
-`--primary` at full strength. The tint alone was still missed by a reader who had scrolled
-the list; an outline is a shape, and holds whatever colour a tenant brings, in either theme.
-It is hand-written CSS rather than a `bg-*` utility because the utility form *cannot* express
-it (see the alpha note above), and it is an inset shadow so the list that scrolls the row
-cannot clip it.
+**Do not colour the name.** It inherits: `text-foreground` on it keeps it grey-black in the open
+row. And a `bg-*` utility on a row beats `.index-row-open`, so a row with a ground of its own puts
+it on the closed state only (the mail list lost its tint this way).
 
 **On a desktop nothing moves but the record.** `<SplitPane>` measures the room under the
 title and holds both halves at it: the title, its buttons and the list stay, and the record
@@ -1145,16 +1149,15 @@ shadow, and on a desktop names the record: a split pane passes the name down
 tabs goes in `aside`, never in a flex row around the strip, where it could not stick.
 
 **Pass layout in `className`, nothing else.** `flex-col`, `items-center justify-between`,
-a tighter `py-1.5` for a dense slot list. Ground, rail, padding and state belong to the
+a tighter `py-1.5` for a dense slot list. Ground, ink, padding and state belong to the
 component; a call site that restates them is the sixteen-copy problem starting again.
 
-**A rail that cannot be an `<IndexRow>`** — the inbox thread row carries a checkbox, a star
-and an open button, so it is an `<li>` with three controls rather than one — imports
-`INDEX_ROW_OPEN` from the same module and positions the rail itself. The geometry is local
-(a flush bordered list wants a different rail from a rounded one); the meaning of "this is
-the open one" is shared. The task board's card does the same (`task-board.tsx`): it is not a
-row in an index rail, but the open card wears the same ground, the same 3px rail and
-`aria-current`, so "which task is the pane showing" is answered on both halves.
+**A row that cannot be an `<IndexRow>`** (the inbox thread row carries a checkbox, a star and an
+open button, so it is an `<li>` with three controls rather than one) imports `INDEX_ROW_OPEN` from
+the same module. Padding and weight are local; the meaning of "this is the open one" is shared.
+The task board's card does the same (`task-board.tsx`): it is not a row in an index list, but the
+open card wears the same tint and `aria-current`, so "which task is the pane showing" is answered
+on both halves.
 
 **A pane that holds nothing is not reserved.** The board used to keep a permanent 22rem
 column holding "Select a card to see its steps…" — a fifth of every wide screen spent on a
