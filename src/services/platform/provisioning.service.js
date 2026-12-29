@@ -10,6 +10,7 @@ const path = require("path");
 const argon2 = require("argon2");
 const { config } = require("../../config/env");
 const { logger } = require("../../config/logger");
+const companyWall = require("../tenant/company-wall.service");
 const m = require("./migrator");
 const { lockPatience, ALLOWANCE } = require("./lock-patience");
 const { mirrorUsersIntoSandbox } = require("../../shared/db/sandbox-user-mirror");
@@ -524,6 +525,9 @@ async function projectFeatures(slug) {
         );
       }
     }
+    // The company wall (ACC-09): its rules wake or sleep with its switch, and
+    // this runs at every flip, every deploy and every provision.
+    await companyWall.apply(cli);
   } finally {
     await cli.end();
   }
@@ -868,6 +872,9 @@ async function wipeSandbox(input) {
       await cli.query("ROLLBACK TO SAVEPOINT copy_service_types");
       logger.error({ slug, err }, "could not copy the live service types into the rebuilt sandbox; TEST keeps its seeded forms");
     }
+    // New tables start with their company wall rules asleep (ACC-09). Woken
+    // before the commit, so nobody is shown a rebuilt TEST without the wall.
+    await companyWall.apply(cli, { inTransaction: true });
     await cli.query("COMMIT");
   } catch (err) {
     try {
@@ -1145,6 +1152,7 @@ module.exports = {
   fleetSchemaStatus,
   wipeSandbox,
   projectFeatures,
+  grantSchemaToRole,
   enforceDependencies,
   toDepsArray,
   createAdmin,

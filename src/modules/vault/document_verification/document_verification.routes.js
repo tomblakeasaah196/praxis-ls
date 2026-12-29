@@ -35,11 +35,14 @@
 
 const express = require("express");
 const { makeLimiter } = require("../../../shared/http/rate-limit");
+const { publicReader } = require("../../../middleware/public-reader");
 const { singleFile } = require("../../../shared/http/upload.middleware");
 const controller = require("./document_verification.controller");
 const validator = require("./document_verification.validator");
 
 const router = express.Router();
+// Nobody is signed in here: the company wall is told so (ACC-09).
+router.use(publicReader);
 
 const limit = makeLimiter({ name: "signature-verify", max: 60, windowMs: 15 * 60 * 1000 });
 

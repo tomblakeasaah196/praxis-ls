@@ -277,10 +277,26 @@ function repoFor(scope) {
     return rows[0] ? rows[0].page_map : null;
   }
 
-  /** Its own table of contents. */
+  /** The chapters of a text: the headings printed in it where its PDF has no list that serves (reference.headings.js). */
+  const CHAPTERS = "CASE WHEN jsonb_array_length(f.headings) > 0 THEN f.headings ELSE f.chapters END AS chapters";
   async function chapters(db, id) {
-    const { rows } = await db.query(`SELECT chapters FROM ${t("file")} WHERE file_id = $1`, [id]);
+    const { rows } = await db.query(`SELECT ${CHAPTERS} FROM ${t("file")} f WHERE f.file_id = $1`, [id]);
     return rows[0] ? rows[0].chapters : [];
+  }
+  /** Its PDF's own list alone, and whether most of its pages were read from pictures. */
+  async function outline(db, id) {
+    const { rows } = await db.query(`SELECT chapters AS outline, COALESCE(scan_total, 0) * 2 > pages AS scan FROM ${t("file")} WHERE file_id = $1`, [id]);
+    return rows[0] || { outline: [], scan: false };
+  }
+  const saveHeadings = (db, id, list, version) => db.query(`UPDATE ${t("file")} SET headings = $2::jsonb, headings_v = $3 WHERE file_id = $1`, [id, JSON.stringify(list), version]);
+
+  /** Files whose words are read and whose printed headings were not looked at by these rules. */
+  async function unlisted(db, version) {
+    const { rows } = await db.query(
+      `SELECT file_id FROM ${t("file")} WHERE headings_v <> $1 AND words_state = 'ready' AND scan_state <> 'reading' ORDER BY live DESC, created_at LIMIT 50`,
+      [version],
+    );
+    return rows.map((r) => r.file_id);
   }
 
   /** Files whose words were never read, or read before we looked for scans: a worker that was away, or stopped half way. */
@@ -369,7 +385,7 @@ function repoFor(scope) {
     const params = [within, articles, vector, model, limit];
     const words = queries.map((q, i) => `(p.terms @@ $${params.push(q)}::tsquery)::int * $${params.push(weights[i])}::float8`).join(" + ") || "0";
     const { rows } = await db.query(
-      `SELECT x.*, tsvector_to_array(p.terms) AS terms, w.words, w.unsure, w.places, f.language, f.chapters, d.document_id, d.title_en, d.title_fr, e.label
+      `SELECT x.*, tsvector_to_array(p.terms) AS terms, w.words, w.unsure, w.places, f.language, d.document_id, d.title_en, d.title_fr, e.label
          FROM (
            SELECT * FROM (
              SELECT p.file_id, p.page, p.part, p.start_at, p.end_at, COALESCE(p.terms @@ $2::tsquery, false) AS head,
@@ -461,7 +477,7 @@ function repoFor(scope) {
 
   return {
     documents, one, createDocument, changeDocument, lock, createEdition, edition, changeEdition, deleteEdition, replaceOthers, publishEdition,
-    unpublishEdition, ...(own ? {} : { setAskAgain, askAgainBy }), createFile, file, changeFile, deleteFiles, goLive, saveWords, pages, pageMap, chapters, unread, nextPicture, savePicture, pageLanguages, languageSeen, finishScan, setScan, scansLeft, places,
+    unpublishEdition, ...(own ? {} : { setAskAgain, askAgainBy }), createFile, file, changeFile, deleteFiles, goLive, saveWords, pages, pageMap, chapters, outline, saveHeadings, unlisted, unread, nextPicture, savePicture, pageLanguages, languageSeen, finishScan, setScan, scansLeft, places,
     holdFile, savePassages, cutBy, uncut, unlearnt, learn, having, nearest, createUpload, upload, recordPiece, takeUpload,
     staleUploads, uploadsOf, deleteDocument,
     ...(own ? { setRemoved, removedBefore, setMovedFrom, nameInFrench, madeFrom } : {}),

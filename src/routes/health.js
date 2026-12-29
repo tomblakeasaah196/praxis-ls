@@ -43,6 +43,7 @@ const { config } = require("../config/env");
 const { mountReport } = require("../shared/http/module-loader");
 const { rateLimitStoreKind } = require("../shared/http/rate-limit");
 const { isMainAway } = require("../shared/db/db-outage");
+const { SYSTEM } = require("../shared/db/viewer");
 
 const router = express.Router();
 
@@ -144,7 +145,7 @@ async function deadLetterSummary() {
       try {
          
         const dl = await withTimeout(
-          registry.withTenantConnection(meta, "live", (c) => countDeadLetters(c)),
+          registry.withTenantConnection(meta, "live", (c) => countDeadLetters(c), { viewer: SYSTEM }),
           PROBE_TIMEOUT_MS,
           `dead-letters:${meta.slug}`,
         );
@@ -308,7 +309,7 @@ async function checkTenantDatabases() {
   const results = await Promise.all(
     tenants.map((meta) =>
       withTimeout(
-        registry.withTenantConnection(meta, "live", (c) => c.query("SELECT 1")),
+        registry.withTenantConnection(meta, "live", (c) => c.query("SELECT 1"), { viewer: SYSTEM }),
         TENANT_CHECK_TIMEOUT_MS,
         "tenant database",
       ).then(

@@ -37,6 +37,7 @@
 "use strict";
 
 const path = require("path");
+const { SYSTEM } = require("../../src/shared/db/viewer");
 require("dotenv").config({ path: path.resolve(__dirname, "../../.env") });
 
 const arg = (name, fallback = null) => {
@@ -86,7 +87,7 @@ async function main() {
       [LIMIT],
     );
     return rows;
-  });
+  }, { viewer: SYSTEM });
 
   console.log(
     `${SLUG}: ${rows.length} raster document(s) to consider` +

@@ -136,7 +136,7 @@ async function authenticate(socket, next) {
     if (!tenant || tenant.status !== "LIVE") return next(new Error("TENANT_UNAVAILABLE"));
 
     // Identity is env-independent — resolve the user against the live schema.
-    const user = await registry.withTenantConnection(tenant, "live", (c) => identityCache.getAuthUser(c, payload.sub));
+    const user = await registry.withTenantConnection(tenant, "live", (c) => identityCache.getAuthUser(c, payload.sub), { viewer: payload.sub });
     if (!user || user.status !== "ACTIVE") return next(new Error("USER_INACTIVE"));
 
     // The same rule as HTTP (middleware/tenant-context envFor), so a socket and
@@ -251,7 +251,7 @@ function initSocket(httpServer) {
         // Channels are live in both modes: membership is checked there and the
         // room is the live one, so a socket opened in TEST is in the same room
         // as its colleagues in LIVE.
-        const member = await registry.withTenantConnection(tenant, COMMS_ENV, (c) => repo.findMember(c, groupId, userId));
+        const member = await registry.withTenantConnection(tenant, COMMS_ENV, (c) => repo.findMember(c, groupId, userId), { viewer: userId });
         if (!member) return typeof ack === "function" && ack({ ok: false, error: "NOT_A_MEMBER" });
         socket.join(room(tenantSlug, COMMS_ENV, groupId));
         return typeof ack === "function" && ack({ ok: true });
@@ -379,6 +379,7 @@ function attachCallSignals(socket) {
     const callRepo = require("../modules/smartcomm/smartcomm.call.repo");
     const other = await registry.withTenantConnection(tenant, env, (c) =>
       callRepo.liveCounterpart(c, { callId, userId }),
+      { viewer: userId },
     );
     if (!other) return null;
     if (counterparts.size >= SIGNAL_LIMITS.cacheEntries) counterparts.delete(counterparts.keys().next().value);
@@ -440,6 +441,7 @@ function attachCallSignals(socket) {
           actor: { user_id: userId },
           channel: typeof channel === "string" ? channel : "socket",
         }),
+        { viewer: userId },
       )
       .catch(
         /* @silent:db — see above. */
@@ -495,7 +497,7 @@ function attachPresence(socket) {
 
   const contacts = () => presence.contactsFor(redis(), {
     ...who,
-    load: () => registry.withTenantConnection(tenant, env, (c) => callRepo.directContacts(c, userId)),
+    load: () => registry.withTenantConnection(tenant, env, (c) => callRepo.directContacts(c, userId), { viewer: userId }),
   });
 
   const announce = async (online) => {
@@ -506,7 +508,7 @@ function attachPresence(socket) {
 
   const flushLastSeen = async () => {
     if (!(await presence.claimLastSeenFlush(redis(), who))) return;
-    await registry.withTenantConnection(tenant, env, (c) => callRepo.touchPresence(c, userId));
+    await registry.withTenantConnection(tenant, env, (c) => callRepo.touchPresence(c, userId), { viewer: userId });
   };
 
   const warn = (what) => (err) => logger.warn({ err, userId }, `presence: ${what} failed`);
@@ -523,7 +525,7 @@ function attachPresence(socket) {
     await registry.withTenantConnection(tenant, env, (c) => receipts.deliverAll(c, {
       userId,
       publish: (groupId, event, payload) => publish(tenantSlug, env, groupId, event, payload),
-    }));
+    }), { viewer: userId });
   };
 
   const joined = (async () => {

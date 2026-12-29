@@ -6,10 +6,13 @@
  */
 const express = require("express");
 const { makeLimiter } = require("../../../shared/http/rate-limit");
+const { publicReader } = require("../../../middleware/public-reader");
 const { asyncHandler } = require("../../../utils/errors");
 const service = require("./portfolio_public.service");
 
 const router = express.Router();
+// Nobody is signed in here: the company wall is told so (ACC-09).
+router.use(publicReader);
 const limit = makeLimiter({ name: "portfolio-public", max: 120, windowMs: 15 * 60 * 1000 });
 /**
  * Images get their own budget, and a large one.

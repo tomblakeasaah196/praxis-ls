@@ -35,6 +35,7 @@
 // resolution, and every tenant login timed out. A sweep may be slow; it may
 // not make a user request slow. See services/platform/db.js.
 const _db = require("./db");
+const { SYSTEM } = require("../../shared/db/viewer");
 // Resolved per call, and tolerant of a double that stubs only `query`: the
 // unit tests replace this whole module, and which POOL a query used is not
 // what they are asserting — the SQL is. Production always exports both.
@@ -254,7 +255,7 @@ async function probeTenant(meta) {
         // `SELECT 1` reports as perfectly healthy.
         await client.query("SELECT count(*) FROM app_user");
         return true;
-      }),
+      }, { viewer: SYSTEM }),
       PROBE_DEADLINE_MS,
     );
     return { liveness_ok: ok === true, liveness_ms: Date.now() - started, liveness_error: null };

@@ -12,6 +12,7 @@ const { z } = require("zod");
 const { body } = require("../../shared/http/validate");
 const service = require("./branding.service");
 const { authMiddleware } = require("../../middleware/auth");
+const { publicReader } = require("../../middleware/public-reader");
 const { requirePermission } = require("../../middleware/rbac");
 const controller = require("./branding.controller");
 const validator = require("./branding.validator");
@@ -51,13 +52,13 @@ const validatePwa = body(
 );
 
 const router = express.Router();
-router.get("/", controller.get);
+router.get("/", publicReader, controller.get);
 router.put("/", authMiddleware, requirePermission("MOD-70", "edit"), validator.put, controller.put);
 router.post("/logo", authMiddleware, requirePermission("MOD-70", "edit"), validator.upload, controller.uploadLogo);
 
 // Login screen editor (3.2). GET is PUBLIC (login page reads it pre-auth);
 // write + background upload are gated the same as branding.
-router.get("/login", controller.getLogin);
+router.get("/login", publicReader, controller.getLogin);
 router.put("/login", authMiddleware, requirePermission("MOD-70", "edit"), validator.putLogin, controller.putLogin);
 router.post("/login/background", authMiddleware, requirePermission("MOD-70", "edit"), validator.upload, controller.uploadLoginBackground);
 // The marketing hero on /public. Same gate as every other brand asset — the
@@ -67,7 +68,7 @@ router.post("/site/hero", authMiddleware, requirePermission("MOD-70", "edit"), v
 // Installed-app (PWA) design — manifest identity, home-screen icon, boot splash
 // and the install/offline copy. GET is PUBLIC (the boot splash paints pre-auth);
 // write + icon upload are gated exactly like appearance.
-router.get("/pwa", controller.getPwa);
+router.get("/pwa", publicReader, controller.getPwa);
 router.put("/pwa", authMiddleware, requirePermission("MOD-70", "edit"), validatePwa, controller.putPwa);
 router.post("/pwa/icon", authMiddleware, requirePermission("MOD-70", "edit"), validateAppIcon, controller.uploadAppIcon);
 // Title-bar artwork has its own upload (audit PW-04): wider than an icon, and a

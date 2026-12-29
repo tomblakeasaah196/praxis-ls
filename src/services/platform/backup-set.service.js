@@ -57,7 +57,7 @@ const ladder = require("./backup-ladder");
 const backupRuns = require("./backup.service");
 const restoreMemory = require("./restore-memory");
 const stop = require("./backup-stop");
-const dbCredentials = require("../tenant/db-credential.service");
+const { dumpLogin } = require("./dump-login");
 const { config } = require("../../config/env");
 const { logger } = require("../../config/logger");
 
@@ -1131,7 +1131,7 @@ async function makeSet({ at = new Date(), tenants = null, signal } = {}) {
       continue;
     }
     try {
-      const cred = await dbCredentials.resolveCredential(meta);
+      const cred = await dumpLogin(meta);
       const w = await dumpDatabase(
         { host: meta.db_host, port: meta.db_port, user: cred.user, password: cred.password, database: meta.db_name },
         key.recipient,

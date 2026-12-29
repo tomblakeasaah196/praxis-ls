@@ -33,6 +33,7 @@ const { logger } = require("../../config/logger");
 const { AppError } = require("../../utils/errors");
 const deliverability = require("../../modules/mail/deliverability/deliverability.service");
 const repo = require("../../modules/mail/deliverability/deliverability.repo");
+const { SYSTEM } = require("../../shared/db/viewer");
 
 /** The records the checks write, in the order the console shows them. */
 const RECORDS = ["SPF", "DKIM", "DMARC", "MX", "PTR", "RBL"];
@@ -45,7 +46,7 @@ const RANK = { FAIL: 3, UNKNOWN: 2, PASS: 1 };
 
 const registry = () => require("../tenant/registry.service");
 const defaultList = () => registry().listActiveTenants();
-const defaultWith = (meta, env, fn) => registry().withTenantConnection(meta, env, fn);
+const defaultWith = (meta, env, fn) => registry().withTenantConnection(meta, env, fn, { viewer: SYSTEM });
 const defaultResolve = (slug) => registry().resolveBySlug(slug);
 const defaultRaise = (a) => require("./alert-routing.service").raise(a);
 

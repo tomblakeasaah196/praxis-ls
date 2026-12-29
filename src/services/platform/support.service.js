@@ -23,6 +23,7 @@ const entitlement = require("./entitlement.service");
 const storage = require("../storage.service");
 const { logger } = require("../../config/logger");
 const requestContext = require("../../config/request-context");
+const { SYSTEM } = require("../../shared/db/viewer");
 
 const STATUSES = ["NEW", "TRIAGED", "IN_PROGRESS", "SHIPPED", "DECLINED"];
 const KINDS = ["SUPPORT", "BUG", "FEATURE", "BILLING", "SECURITY", "DATA", "COMMS", "URGENT", "REQUEST"];
@@ -305,7 +306,7 @@ async function tellCompany(ticket, body, { title = "Praxis replied to your ticke
       [["Type", "Type"], { say: KIND_WORDS[ticket.kind] }],
       [["Sent", "Envoyé le"], { moment: ticket.created_at }],
     ];
-    const asCompany = { tenant: tenant.slug, env: "live", requestId: requestContext.getRequestId() };
+    const asCompany = { tenant: tenant.slug, env: "live", requestId: requestContext.getRequestId(), viewer: SYSTEM };
     await requestContext.run(asCompany, () => registry.withTenantConnection(meta, "live", async (client) => {
       const hear = await peopleOf(client, ticket);
       instead = hear.instead;
@@ -331,7 +332,7 @@ async function tellCompany(ticket, body, { title = "Praxis replied to your ticke
           reportNotTold(err, ticket);
         }
       }
-    }));
+    }, { viewer: SYSTEM }));
   } catch (err) {
     reportNotTold(err, ticket);
     return { told, problem: "The organisation could not be reached, so nobody was told. The details are in the Error Center." };

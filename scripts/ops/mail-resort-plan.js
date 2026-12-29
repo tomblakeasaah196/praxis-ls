@@ -29,6 +29,7 @@
 "use strict";
 
 const path = require("path");
+const { SYSTEM } = require("../../src/shared/db/viewer");
 require("dotenv").config({ path: path.resolve(__dirname, "../../.env") });
 
 const threading = require("../../src/modules/mail/mail/threading");
@@ -90,7 +91,7 @@ async function main() {
         const r = await mail.resortConversations(client, conn);
         out(r ? `${id}  ${JSON.stringify(r)}` : `${id}  already re-sorted ${conn.rethread_pass && conn.rethread_pass.at}`);
       }
-    });
+    }, { viewer: SYSTEM });
     process.exit(0);
   }
   out(`READ ONLY: ${slug} (${env}). Nothing is written. Add --apply to do it.`);
@@ -117,7 +118,7 @@ async function main() {
     } finally {
       await client.query("ROLLBACK").catch(() => { /* @silent:expected the pinned wrapper ends its own transaction */ });
     }
-  });
+  }, { viewer: SYSTEM });
   process.exit(0);
 }
 

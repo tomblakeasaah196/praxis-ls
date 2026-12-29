@@ -21,6 +21,7 @@
 
 const express = require("express");
 const { makeLimiter } = require("../../../shared/http/rate-limit");
+const { publicReader } = require("../../../middleware/public-reader");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { authMiddleware } = require("../../../middleware/auth");
 const { requireAnyPermission } = require("../../../middleware/rbac");
@@ -34,6 +35,8 @@ const storage = require("../../../services/storage.service");
 const publicCard = require("../../../shared/http/public-card");
 
 const router = express.Router();
+// Nobody is signed in here: the company wall is told so (ACC-09).
+router.use(publicReader);
 const notFound = (msg) => new AppError("NOT_FOUND", msg, 404);
 const limit = makeLimiter({ name: "site-public", max: 240, windowMs: 15 * 60 * 1000 });
 

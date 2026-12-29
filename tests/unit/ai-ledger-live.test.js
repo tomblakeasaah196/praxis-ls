@@ -50,7 +50,7 @@ test("a TEST (sandbox) client meters on the tenant's live schema", async () => {
   });
 
   expect(registry.resolveById).toHaveBeenCalledWith("tenant-1");
-  expect(registry.withTenantConnection).toHaveBeenCalledWith(expect.objectContaining({ tenant_id: "tenant-1" }), "live", expect.any(Function));
+  expect(registry.withTenantConnection).toHaveBeenCalledWith(expect.objectContaining({ tenant_id: "tenant-1" }), "live", expect.any(Function), { viewer: "system" });
   expect(sandbox.query).not.toHaveBeenCalled();
   const insert = live.query.mock.calls.find((c) => /INSERT INTO ai_usage_ledger/.test(String(c[0])));
   expect(insert).toBeTruthy();

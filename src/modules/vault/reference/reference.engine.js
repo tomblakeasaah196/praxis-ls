@@ -33,6 +33,7 @@ const { repoFor } = require("./reference.repo");
 const languages = require("./reference.language");
 const scans = require("./reference.scan");
 const learning = require("./reference.learn");
+const contents = require("./reference.headings");
 
 /** Each piece is 5 MiB: S3 refuses a smaller one, and every proxy in front of us lets it by. */
 const PIECE_BYTES = 5 * 1024 * 1024;
@@ -419,6 +420,7 @@ function engineFor(scope) {
     await withDb((db) => tx(db, async (c) => {
       await repo.saveWords(c, fileId, { state: "ready", language, pages: words.length, chapters: read.chapters, words, map });
       await learning.cut(c, repo, f, null, words);
+      await contents.keepList(c, repo, fileId);
       if (language === "fr" && repo.nameInFrench) await repo.nameInFrench(c, fileId);
     }));
     return { state: "ready", language, pages: words.length, scan };
@@ -441,11 +443,15 @@ function engineFor(scope) {
     return { cut, ...(await learning.learn(withDb, repo, { fileId })) };
   };
 
-  /** Uploads nobody finished, the ids of files whose words nobody read, and the scans with pages left. */
+  /**
+   * Uploads nobody finished, the ids of files whose words nobody read, and the scans
+   * with pages left. A text read by an earlier release gets its chapters and its passages.
+   */
   async function tidy(db) {
     const stale = await repo.staleUploads(db, UPLOAD_HOURS);
     await abortUploads(db, stale);
     await learning.cutWaiting((fn) => fn(db), repo, tx);
+    await contents.listWaiting((fn) => fn(db), repo, tx);
     return { uploads: stale.length, unread: await repo.unread(db, 10), scans: await repo.scansLeft(db) };
   }
 
