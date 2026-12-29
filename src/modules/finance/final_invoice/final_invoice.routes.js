@@ -18,6 +18,9 @@ const MODULE = "MOD-51";
 const router = express.Router();
 router.use(authMiddleware);
 router.get("/", requirePermission(MODULE, "view"), controller.list);
+// What each operations file was quoted, billed, received and has left: `?q=&show=&client_id=&dossier_id=`.
+router.get("/by-file", requirePermission(MODULE, "view"), validator.byFile, controller.byFile);
+router.get("/by-file/totals", requirePermission(MODULE, "view"), validator.byFile, controller.byFileTotals);
 // What a company charges on a line whose charge names no VAT: `?entity_id=`.
 router.get("/sales-vat", requirePermission(MODULE, "view"), controller.salesVat);
 // What a file really paid for the charges its client pays back: `?dossier_id=&invoice_id=`.

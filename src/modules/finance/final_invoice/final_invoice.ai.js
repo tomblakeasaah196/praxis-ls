@@ -1,5 +1,6 @@
 "use strict";
 const service = require("./final_invoice.service");
+const files = require("./final_invoice.by-file");
 const validator = require("./final_invoice.validator");
 const { AppError } = require("../../../utils/errors");
 module.exports = {
@@ -9,6 +10,7 @@ module.exports = {
   reads: [
     { key: "list_final_invoices", service: service.list, permission: { module: "MOD-51", action: "view" }, describe: "List final invoices (filter status/client)." },
     { key: "get_final_invoice", service: service.get, permission: { module: "MOD-51", action: "view" }, describe: "Get a final invoice by id, with its lines." },
+    { key: "list_billing_by_file", service: async (c, q) => (await files.listPaged(c, validator.schemas.byFile.parse(q || {}))).rows, permission: { module: "MOD-51", action: "view" }, describe: "What each operations file was quoted, billed (less credit notes), received (deposits and payments on its invoices) and has left to pay, in francs, VAT included, newest file first. paid_ahead is money no invoice has used. Filter by dossier_id, client_id, q (file reference or client name) or show: left (something left to pay), not_billed (no invoice yet), paid_ahead." },
   ],
   writes: [
     { key: "draft_final_invoice", service: service.createDraft, schema: validator.schemas.createDraft, permission: { module: "MOD-51", action: "create" }, confirm: true, describe: "Create a DRAFT final invoice (no GL yet). Whether a charge is a disbursement comes from the Financial Dictionary, not from the line; on one that is, supplier_vat_amount is the VAT its supplier charges for the whole line. On a service, tax_code_id is its VAT; left out, the line takes the VAT the client accepted for that charge, else the charge's own. A service with no VAT needs vat_reason, why, in at least 10 characters, before the invoice is submitted: ask for it, never invent it. Own costs and charges whose Billable is off are refused. On a file with an accepted quotation, its other invoices count too, drafts included: a charge may be billed in parts up to what the client accepted; above that the draft is refused, naming the invoices that bill it already. Say which ones; billing more takes a written reason, which a person writes on the invoice screen." },

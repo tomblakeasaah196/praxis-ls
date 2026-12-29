@@ -1236,6 +1236,8 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/final-invoices/:id/submit` | — |
 | GET | `/api/tenant/final-invoices/:id/totals` | — |
 | GET | `/api/tenant/final-invoices/already-billed` | — |
+| GET | `/api/tenant/final-invoices/by-file` | — |
+| GET | `/api/tenant/final-invoices/by-file/totals` | — |
 | GET | `/api/tenant/final-invoices/real-costs` | — |
 | GET | `/api/tenant/final-invoices/sales-vat` | — |
 

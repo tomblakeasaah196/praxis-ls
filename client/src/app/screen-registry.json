@@ -1090,15 +1090,17 @@
       "route": "/billing/invoices",
       "area": "billing",
       "module_key": "MOD-51",
-      "purpose": "Final invoices: revenue recognition, clears advance + débours. The All Invoices view of Billing › Invoices; Ageing (MOD-52) is the view beside it (?view=ageing).",
+      "purpose": "Final invoices: revenue recognition, clears advance + débours. The All Invoices view of Billing › Invoices; By File (?view=by-file) says what each operations file was quoted, billed, received and has left to pay; Ageing (MOD-52) is the view beside them (?view=ageing).",
       "actions": [
         "list_final_invoices",
+        "list_billing_by_file",
         "get_final_invoice",
         "draft_final_invoice",
         "update_final_invoice",
         "submit_final_invoice"
       ],
-      "title_fr": "Factures"
+      "title_fr": "Factures",
+      "synonyms": ["billed by file", "left to pay", "facturé par dossier", "reste à payer"]
     },
     {
       "id": "fin_supporting_bills",
@@ -3381,6 +3383,14 @@
       "value": "all",
       "title": "Invoices: All Invoices",
       "title_fr": "Factures : toutes les factures",
+      "record_types": []
+    },
+    {
+      "id": "billing_view_by_file",
+      "source": "client/src/features/finance/invoice-views.ts",
+      "value": "by-file",
+      "title": "Invoices: By File",
+      "title_fr": "Factures : par dossier",
       "record_types": []
     },
     {

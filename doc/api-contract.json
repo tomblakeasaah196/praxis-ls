@@ -3246,6 +3246,18 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/final-invoices/by-file": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/final-invoices/by-file/totals": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/final-invoices/real-costs": {
       "auth": true,
       "rbac": true,
