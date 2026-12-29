@@ -576,6 +576,7 @@ async function setConfig(client, { docType, entityId, config, actor }) {
 const INVOICE_TYPE = { FINAL_INVOICE: "FINAL", CREDIT_NOTE: "CREDIT_NOTE" };
 // docTypes with their own head table (label column for the picker).
 const SIMPLE = {
+  DEPOSIT_INVOICE: { table: "deposit_invoice", pk: "deposit_invoice_id", label: "doc_number" },
   PROFORMA_ADVANCE: { table: "advance", pk: "advance_id", label: null },
   QUOTATION: { table: "quotation", pk: "quotation_id", label: "doc_number" },
   PAYMENT_RECEIPT: { table: "payment_receipt", pk: "receipt_id", label: null },
@@ -984,6 +985,35 @@ async function loadRecord(client, docType, recordId, opts = {}) {
         ...(shipment ? { file_ref: first.file_ref, shipment } : {}),
         lines: allocations.length ? allocations.map((a) => ({ label: a.label, amount: a.amount })) : undefined,
         currency: null,
+      },
+    };
+  }
+
+  if (docType === "DEPOSIT_INVOICE") {
+    const { rows } = await client.query(
+      `SELECT di.*, cm.name AS client_name, cm.niu AS client_niu, cm.rccm AS client_rccm, ${CLIENT_ADDRESS_COLUMNS}, ${SHIPMENT_COLUMNS}, q.doc_number AS quotation_ref
+         FROM deposit_invoice di
+         JOIN client_master cm ON cm.client_id = di.client_id
+         ${CLIENT_ADDRESS_JOIN}
+         LEFT JOIN dossier_visible d ON d.dossier_id = di.dossier_id
+         LEFT JOIN service_type st ON st.service_type_id = d.service_type_id
+         LEFT JOIN quotation q ON q.quotation_id = di.quotation_id
+        WHERE di.deposit_invoice_id = $1`, [recordId]);
+    const di = rows[0];
+    if (!di) return null;
+    const amount = Number(di.amount);
+    const [disbursement, service] = [Number(di.disbursement_amount), Number(di.service_amount)];
+    return {
+      entity_id: di.entity_id,
+      data: {
+        number: di.doc_number, date: di.issued_on, currency: null, quotation_ref: di.quotation_ref, cancelled: !!di.cancelled_at,
+        party: { name: di.client_name || "—", lines: clientLines(di) }, party_ref: di.client_id, party_address: clientAddress(di),
+        ...(await shipmentOf(client, di, { issued: true })),
+        amount, amount_in_words: amount, pay_to: di.pay_to_account,
+        payments: await require("../../finance/deposit_invoice/deposit_invoice.repo").paymentsOn(client, recordId),
+        // Nothing when no accepted quotation could say it the day it was issued.
+        ...(disbursement + service > 0 ? { covers: { disbursement, service, beyond: amount - disbursement - service, counted: di.vat_counted } } : {}),
+        totals: { service_ht: amount, vat_total: 0, total_ttc: amount },
       },
     };
   }
@@ -2005,6 +2035,7 @@ const RECIPIENT_SQL = {
   QUOTATION: QUOTED_TO_SQL,
   PRO_FORMA: QUOTED_TO_SQL,
   PAYMENT_RECEIPT: "SELECT cm.email FROM payment_receipt r JOIN client_master cm ON cm.client_id = r.client_id WHERE r.receipt_id = $1",
+  DEPOSIT_INVOICE: "SELECT cm.email FROM deposit_invoice di JOIN client_master cm ON cm.client_id = di.client_id WHERE di.deposit_invoice_id = $1",
   PROFORMA_ADVANCE: "SELECT cm.email FROM advance a JOIN client_master cm ON cm.client_id = a.client_id WHERE a.advance_id = $1",
   EXTRA_CHARGES: "SELECT cm.email FROM dossier d JOIN client_master cm ON cm.client_id = d.client_id WHERE d.dossier_id = $1",
   EXTRA_CHARGE_SIMULATION: "SELECT cm.email FROM extra_charge_simulation s JOIN dossier d ON d.dossier_id = s.dossier_id JOIN client_master cm ON cm.client_id = d.client_id WHERE s.extra_charge_simulation_id = $1",

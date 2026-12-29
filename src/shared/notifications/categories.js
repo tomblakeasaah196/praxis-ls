@@ -97,7 +97,7 @@ const DOMAIN_TO_CATEGORY = {
 
   // finance & accounting
   invoice: "finance", payment: "finance", receipt: "finance", journal: "finance", gl: "finance", account: "finance",
-  invoice_package: "finance", credit_note: "finance", proforma: "finance", debt: "finance", period: "finance",
+  invoice_package: "finance", credit_note: "finance", proforma: "finance", deposit_invoice: "finance", debt: "finance", period: "finance",
   tax_declaration: "finance", asset: "finance", payroll: "finance", fx: "finance", cost: "finance",
 
   // operations, logistics, HR, procurement

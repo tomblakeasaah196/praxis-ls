@@ -66,6 +66,8 @@ export type DocView = {
   filename: string;
   signed_copy_id: string | null;
   module_key: string;
+  /** The other modules whose people have this paper too, e.g. Sales with a deposit invoice. */
+  also_module_keys?: string[];
   signing: DocSigning | null;
   history: DocHistoryItem[];
 };

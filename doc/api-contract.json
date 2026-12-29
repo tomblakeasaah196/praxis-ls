@@ -2722,6 +2722,30 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/deposit-invoices/": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/deposit-invoices/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/deposit-invoices/covers": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/deposit-invoices/totals": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/dispatch/": {
       "auth": true,
       "rbac": true,
@@ -5833,6 +5857,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/quotations/margins": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/quotations/pro-formas": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -10050,6 +10080,18 @@
       "tier": "gated"
     },
     "POST /api/tenant/delivery-notes/:id/withdraw-approval": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/deposit-invoices/": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/deposit-invoices/:id/cancel": {
       "auth": true,
       "rbac": true,
       "validated": false,

@@ -40,6 +40,8 @@ router.get("/decline-reasons", requirePermission(MODULE, "view"), controller.dec
 // Sales & CRM, Margins: totals over many quotations. Refused to a role that does
 // not see margins (the controller). Before /:id, so "margins" is never read as one.
 router.get("/margins", requirePermission(MODULE, "view"), validator.marginsQuery, controller.margins);
+// Billing, Pro Formas: the accepted ones. Before /:id, so "pro-formas" is never read as one.
+router.get("/pro-formas", requirePermission(MODULE, "view"), validator.proFormasQuery, controller.proFormas);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
 // The one render: preview (HTML) and the PDF, as Full or Extract, EN or FR.
 router.get("/:id/preview", requirePermission(MODULE, "view"), validator.renderQuery, controller.preview);

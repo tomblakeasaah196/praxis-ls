@@ -27,6 +27,7 @@ const costingDocument = require("./costing-document");
 const orgChartDocument = require("./org-chart-document");
 const quotationDocument = require("./quotation-document");
 const proFormaDocument = require("./pro-forma-document");
+const depositInvoiceDocument = require("./deposit-invoice-document");
 const transitOrderDocument = require("./transit-order-document");
 const deliveryNoteDocument = require("./delivery-note-document");
 const deliverySummaryDocument = require("./delivery-summary-document");
@@ -56,6 +57,13 @@ const TEMPLATES = {
     docType: "INVOICE_PACKAGE", title: { fr: "Justificatifs de la facture", en: "Supporting bills" }, module: "finance/invoice_package",
     fields: ["bills per charge", "page numbers", "notes", "reason without a bill"],
     build: invoiceBillsDocument.build, sampleData: invoiceBillsDocument.sampleData,
+  },
+
+  /** What a client is asked to pay before the work, for one operations file (BIL-01). */
+  DEPOSIT_INVOICE: {
+    docType: "DEPOSIT_INVOICE", title: { fr: "Facture d'acompte", en: "Deposit invoice" }, module: "finance/deposit_invoice",
+    fields: ["what the deposit covers", "payments received", "PAID stamp", "bank details"],
+    build: depositInvoiceDocument.build, sampleData: depositInvoiceDocument.sampleData,
   },
 
   /** What a client is given for money paid before the invoice (MOD-50). */
@@ -434,6 +442,8 @@ const EMAIL_TOKENS = (data = {}, entity = {}, language = "fr") => {
     amount: amount(data.amount),
     // What a pro forma asks for; nothing while it is to be discussed.
     deposit: amount(data.deposit && data.deposit.amount),
+    // A deposit invoice: what it still asks for, or what was paid on it once nothing is left.
+    ...documentFacts.depositPaid(data, amount),
     // Only when an advance was deducted: what is left to pay is then not the total.
     ...(off ? { advance: amount(off.advance), left: amount(off.left) } : {}),
     period: monthText(data.period_code, language) || (data.period_from && data.period_to ? `${k.dateFmt(data.period_from)} ${language === "fr" ? "au" : "to"} ${k.dateFmt(data.period_to)}` : ""),
@@ -465,6 +475,16 @@ const EMAIL_COPY = {
         + "Nous restons à votre disposition pour toute question.\n\nCordialement,\n{entity_name}",
       en: "Dear Sir or Madam,\n\nPlease find attached invoice {number}[[ for file {dossier_ref}]][[, for {total}]][[, due on {due}]].[[ Your advance of {advance} is deducted, which leaves {left} to pay.]]\n\n"
         + "Please let us know if you have any question.\n\nKind regards,\n{entity_name}",
+    },
+  },
+  // It asks for what is left to pay. Paid, it thanks and asks for nothing.
+  DEPOSIT_INVOICE: {
+    paper: { fr: "Facture d'acompte", en: "Deposit invoice" },
+    body: {
+      fr: "Madame, Monsieur,\n\nVeuillez trouver ci-joint la facture d'acompte {number}[[ relative au dossier {dossier_ref}]].[[ Le montant à payer est de {to_pay}.]][[ Nous vous remercions de votre versement de {received}.]]\n\n"
+        + "Cet acompte sera déduit de votre facture finale.\n\nCordialement,\n{entity_name}",
+      en: "Dear Sir or Madam,\n\nPlease find attached deposit invoice {number}[[ for file {dossier_ref}]].[[ The amount to pay is {to_pay}.]][[ Thank you for your payment of {received}.]]\n\n"
+        + "This deposit will be deducted from your final invoice.\n\nKind regards,\n{entity_name}",
     },
   },
   // Money already received: it thanks and says what becomes of it, and never asks for a payment.

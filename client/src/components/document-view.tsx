@@ -58,6 +58,7 @@ import { NewMessageDialog } from "@/features/comms/inbox/composer/new-message";
 const SENDABLE = new Set([
   "FINAL_INVOICE",
   "PROFORMA_ADVANCE",
+  "DEPOSIT_INVOICE",
   "QUOTATION",
   "PRO_FORMA",
   "CREDIT_NOTE",
@@ -75,6 +76,7 @@ const OWN_ACTIONS: Record<string, React.LazyExoticComponent<React.ComponentType<
   TRANSIT_ORDER: React.lazy(withChunkReload(() => import("@/features/operations/transit-order-on-document"))),
   DELIVERY_NOTE: React.lazy(withChunkReload(() => import("@/features/operations/delivery-note-on-document"))),
   PRO_FORMA: React.lazy(withChunkReload(() => import("@/features/commercial/pro-forma-on-document"))),
+  DEPOSIT_INVOICE: React.lazy(withChunkReload(() => import("@/features/finance/deposit-invoice-on-document"))),
 };
 
 /** A final invoice has a second side: the bills behind it. */
@@ -170,6 +172,8 @@ const FACT_LABEL: Record<string, string> = {
 
 const STATUS_TONE = (s?: string | null): Tone => {
   const u = String(s || "").toUpperCase();
+  // Before "paid", which both of them contain.
+  if (/^(UNPAID|PART)/.test(u)) return "warn";
   if (/PAID|APPLIED|VALIDATED|SIGNED|DONE|DELIVERED|ACCEPTED|LOCKED|APPROVED/.test(u)) return "ok";
   if (/SENT|ISSUED|OUT|OPEN|IN_PROGRESS|SUBMITTED/.test(u)) return "blue";
   if (/REJECT|CANCEL|REVERSED|OVERDUE|FAIL|VOID/.test(u)) return "bad";
@@ -347,10 +351,12 @@ export function DocumentPage() {
   }, [docType, id, lang, pdfReload]);
 
   const owning = useCan(info?.module_key || "");
+  /** A deposit invoice is Finance's and Sales' alike: either one's right to change it is enough. */
+  const mayChange = owning("edit") || (info?.also_module_keys || []).some((m) => owning("edit", m));
   const mail = useCan("MOD-72");
   const contracts = useCan("MOD-12");
   const isContract = docType === "EMPLOYMENT_CONTRACT";
-  const canSend = !isContract && !!info && !info.draft && !info.unsendable && SENDABLE.has(docType) && mail("create") && owning("edit");
+  const canSend = !isContract && !!info && !info.draft && !info.unsendable && SENDABLE.has(docType) && mail("create") && mayChange;
   const canSign = isContract && contracts("edit") && !!info?.signing && info.signing.blocked !== "SIGNED";
 
   const fr = currentLocale().startsWith("fr");

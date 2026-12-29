@@ -54,8 +54,8 @@ Tracker rows PRG-01 to PRG-10. Decisions: `doc/CONFIGURE_REVIEW_ENGINEERING_GUID
 
 ## What always stops a purge
 
-- Money received: a payment, a payment allocation, a payment proof, or an
-  applied customer advance.
+- Money received: a payment, a payment allocation, a payment proof, an
+  applied customer advance, or a deposit paid on a deposit invoice.
 - Money that left on a payment request, a supplier invoice or a purchase order
   (a payment row, an amount paid, a paid status), or an entry of theirs that
   touches a cash or bank account (`money.js`). The preview names the paper. Money
@@ -172,7 +172,7 @@ kinds without a number have five more: see the next section.
 
 | Group | Kinds |
 | --- | --- |
-| Sales | Quote Request, Costing, Quotation, Invoice, Website Enquiry |
+| Sales | Quote Request, Costing, Quotation, Deposit Invoice, Invoice, Website Enquiry |
 | Operations | Operation File, Transit Order, Delivery Note, Extra Charge Simulation |
 | Buying | Purchase Request, Purchase Order, Goods Received Note, Supplier Invoice |
 | Money | Payment Request, Cash Advance, Treasury Transfer, Bank Reconciliation, Cash Count |

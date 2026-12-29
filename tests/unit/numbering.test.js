@@ -151,6 +151,20 @@ describe("schemeFor", () => {
   });
 });
 
+describe("a series nobody configured", () => {
+  const none = { query: async () => ({ rows: [] }) };
+  it("starts a deposit invoice at three digits, and every other at four", async () => {
+    const at = { year: 2026, seq: 1 };
+    expect(formatNumber({ ...(await schemeFor(none, "MOD-50-DI")), prefix: "SMLS" }, at)).toBe("SMLS-DI-2026-001");
+    expect(formatNumber({ ...(await schemeFor(none, "MOD-51")), prefix: "SMLS" }, at)).toBe("SMLS-INV-2026-0001");
+  });
+
+  it("keeps the digits a company chose", async () => {
+    const chosen = { query: async () => ({ rows: [{ value: { padding: 5 } }] }) };
+    expect((await schemeFor(chosen, "MOD-50-DI")).padding).toBe(5);
+  });
+});
+
 describe("allocate", () => {
   it("atomically increments and formats using the scheme", async () => {
     const calls = [];

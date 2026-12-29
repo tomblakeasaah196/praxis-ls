@@ -417,6 +417,8 @@ const SPECIALS_FR: Record<string, string> = {
   "app_user.status.active": "Réactivation d'un utilisateur",
   "app_user.status.suspended": "Suspension d'un utilisateur",
   "proforma.paid": "Paiement d'une facture proforma",
+  "deposit_invoice.issued": "Émission d'une facture d'acompte",
+  "deposit_invoice.cancelled": "Annulation d'une facture d'acompte",
   "service_type_field_set.created": "Création du formulaire d'un type de service",
   "service_type_field_set.published": "Publication du formulaire d'un type de service",
   "document_signature.requested": "Demande de signature d'un document",
@@ -922,6 +924,7 @@ const OBJECT_FR: Record<string, string> = {
 const NOUN_FR: Record<string, string> = {
   final_invoice: "une facture",
   proforma: "une facture proforma",
+  deposit_invoice: "une facture d'acompte",
   invoice: "une facture",
   sales_order: "une commande",
   purchase_order: "un bon de commande",

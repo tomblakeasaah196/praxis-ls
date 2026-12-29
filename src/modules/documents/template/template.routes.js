@@ -29,7 +29,7 @@ const { authMiddleware } = require("../../../middleware/auth");
 const { requirePermission } = require("../../../middleware/rbac");
 const { AppError } = require("../../../utils/errors");
 const identityCache = require("../../../shared/cache/identity-cache");
-const { moduleKeyForDocType } = require("../../vault/document_vault/document_vault.types");
+const { moduleKeyForDocType, alsoReadDocType } = require("../../vault/document_vault/document_vault.types");
 const controller = require("./template.controller");
 const validator = require("./template.validator");
 
@@ -67,7 +67,8 @@ function requireDocTypePermission(action, { studio = false } = {}) {
     }
     const owningKey = moduleKeyForDocType(req.params.docType);
     const column = action === "edit" ? "can_update" : "can_read";
-    const owning = await holds(req, owningKey, column);
+    let owning = await holds(req, owningKey, column);
+    for (const other of alsoReadDocType(req.params.docType)) owning = owning || (await holds(req, other, column));
     const allowed = owning || (studio && owningKey !== M && (await holds(req, M, "can_read")));
     if (!allowed) {
       throw new AppError(

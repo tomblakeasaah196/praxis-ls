@@ -112,9 +112,12 @@ describe("DN-04: receipts and advances keep their number", () => {
     jest.spyOn(documents, "capture").mockResolvedValue({});
     const insert = jest.spyOn(repo, "insertAdvance").mockImplementation(async (_c, data) => ({ advance_id: "a1", ...data }));
     jest.spyOn(repo, "fileFor").mockResolvedValue({ dossier_id: "f1", ref: "F-1", client_id: "c1", entity_id: "e1" });
+    // The deposit invoice it is paid on has its own suite (tests/integration/deposit-invoices.test.js).
+    const made = jest.spyOn(require("../../src/modules/finance/deposit_invoice/deposit_invoice.service"), "forMoney").mockResolvedValue({ deposit_invoice_id: "d1", doc_number: "SLAS-DI-2026-001" });
     const c = fakeClient();
     const out = await service.recordPayment(c, { entityId: "e1", clientId: "c1", dossierId: "f1", amount: 500, treasuryCoa: "5211", entryDate: "2026-12-15", sourceDocRef: "x" });
-    expect(insert.mock.calls[0][1].doc_number).toBe("SLAS-PRO-2026-00012");
+    expect(made).toHaveBeenCalledWith(c, expect.objectContaining({ entityId: "e1", clientId: "c1", dossierId: "f1", amount: 500 }));
+    expect(insert.mock.calls[0][1]).toMatchObject({ doc_number: "SLAS-PRO-2026-00012", deposit_invoice_id: "d1" });
     expect(out.advance.doc_number).toBe("SLAS-PRO-2026-00012");
     // On the client's own advance account, dated the day it was received (E2E-77).
     expect(book.mock.calls[0][1].lines).toContainEqual(expect.objectContaining({ account_code: "41910007", debit: 0, credit: 500 }));

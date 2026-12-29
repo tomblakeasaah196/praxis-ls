@@ -10,6 +10,7 @@ const WORDS: Record<string, string> = {
   SUBMITTED_FOR_VALIDATION: "Waiting for approval",
   SUBMITTED_FOR_APPROVAL: "Waiting for approval",
   PARTIAL: "Part paid",
+  PART_PAID: "Part paid",
   PARTIALLY_DISBURSED: "Part paid",
   CLOSED_SHORT: "Settled short",
 };

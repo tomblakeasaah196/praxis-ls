@@ -84,13 +84,16 @@ import { QuotationRate } from "./quotation-rate";
 import { cleanLines, linesAtCost, partyName, toQLine, useCopy } from "./quotation-model";
 import { Accepted, AcceptDialog } from "./accept-dialog";
 import { ProFormaDialog } from "./pro-forma-dialog";
+import { DepositInvoiceDialog } from "@/features/finance/deposit-invoice-dialog";
+import { startFrom } from "@/lib/deposit-invoice-api";
+import { useDepositRights } from "@/features/finance/deposit-views";
 import { DeclineDialog, QuotationPreview, SendDialog, ViewsDialog } from "./quotation-dialogs";
 import { MarginView, Totals, Worksheet } from "./quotation-worksheet";
 import { importLines, type Sheet } from "./quotation-worksheet-model";
 import { LANGUAGE_OPTIONS, approvalLabel, approvalTone, statusLabel, statusTone } from "./quotation-words";
 
 type Lang = "EN" | "FR";
-type DialogKind = null | "send" | "sign" | "accept" | "pro-forma" | "decline" | "views" | "import";
+type DialogKind = null | "send" | "sign" | "accept" | "pro-forma" | "deposit" | "decline" | "views" | "import";
 type Tab = "worksheet" | "margin" | "preview";
 
 /** A long quotation is document-sized; the shared cap would drop its rescue copy. */
@@ -139,6 +142,7 @@ function QuotationEditor({ id }: { id: string }) {
   const [dirty, setDirty] = React.useState(false);
   const [tab, setTab] = React.useState<Tab>("worksheet");
   const [dialog, setDialog] = React.useState<DialogKind>(null);
+  const deposits = useDepositRights();
   /** The families open in the worksheet, and whether the reasons for no VAT were asked for. */
   const [open, setOpen] = React.useState<ReadonlySet<string>>(new Set());
   const [reasonsAsked, setReasonsAsked] = React.useState(false);
@@ -431,6 +435,7 @@ function QuotationEditor({ id }: { id: string }) {
         {tr("Download PDF")}
       </DropdownItem>
       {q.sent_at ? <DropdownItem onSelect={() => setDialog("views")}>{tr("Views")}</DropdownItem> : null}
+      {accepted && q.dossier_id && deposits.ask ? <DropdownItem onSelect={() => setDialog("deposit")}>{tr("Ask for a Deposit")}</DropdownItem> : null}
       {status === "SENT" && !superseded && can("edit") ? <DropdownItem onSelect={() => void onCopyLink()}>{tr("Copy Link")}</DropdownItem> : null}
       {answerable && can("approve") ? <DropdownItem onSelect={() => setDialog("accept")}>{tr("Record Acceptance")}</DropdownItem> : null}
       {answerable && mayMove("REJECTED") ? <DropdownItem onSelect={() => setDialog("decline")}>{tr("Record Decline")}</DropdownItem> : null}
@@ -753,6 +758,7 @@ function QuotationEditor({ id }: { id: string }) {
         }}
       />
       <ProFormaDialog open={dialog === "pro-forma"} onClose={() => setDialog(null)} q={q} opens onSaved={() => navigate(proFormaHref(id))} />
+      <DepositInvoiceDialog open={dialog === "deposit"} start={startFrom(q)} onClose={() => setDialog(null)} />
       <DeclineDialog
         open={dialog === "decline"}
         onClose={() => setDialog(null)}

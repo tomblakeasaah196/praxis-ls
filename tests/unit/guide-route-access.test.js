@@ -115,7 +115,7 @@ describe("canOpenRoute (server twin)", () => {
     ["/accounting/journals", "MOD-55"],
     ["/billing/invoices?view=ageing", "MOD-52"],
     ["/accounting/chart-of-accounts", "MOD-06"],
-    ["/billing/proformas", "MOD-50"],
+    ["/billing/proformas?view=pro-formas", "MOD-27"],
   ])("%s is gated by %s", (route, module) => {
     expect(gating(route)).toEqual([module]);
   });
@@ -125,6 +125,13 @@ describe("canOpenRoute (server twin)", () => {
     expect(canOpen(user(["MOD-52"]), "/billing/invoices?view=ageing")).toBe(true);
     expect(canOpen(user(["MOD-51"]), "/billing/invoices?view=ageing")).toBe(false);
     expect(gating("/billing/invoices")).toEqual(["MOD-51", "MOD-52"]);
+  });
+
+  // Finance and Sales both ask clients for deposits (owner, 28/12/2026).
+  it("opens Proformas & Deposits for Finance and for Sales, and its Pro Formas view for quotations alone", () => {
+    expect(gating("/billing/proformas")).toEqual(["MOD-50", "MOD-27"]);
+    expect(canOpen(user(["MOD-52"]), "/billing/proformas")).toBe(false);
+    expect(canOpen(user(["MOD-50"]), "/billing/proformas?view=pro-formas")).toBe(false);
   });
 
   it("allows a granted module and refuses another, detail pages too", () => {

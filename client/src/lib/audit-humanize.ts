@@ -537,6 +537,8 @@ const SPECIALS: Record<string, SpecialText> = {
   "credit_note.updated": { text: "You updated a credit note", kind: "update" },
   "credit_note.posted": { text: "You posted a credit note", kind: "create" },
   "proforma.paid": { text: "You paid a proforma", kind: "money" },
+  "deposit_invoice.issued": { text: "You asked a client for a deposit", kind: "create" },
+  "deposit_invoice.cancelled": { text: "You cancelled a deposit invoice", kind: "delete" },
   "service_type_field_set.created": { text: "You created a service type's form", kind: "create" },
   "service_type_field_set.published": { text: "You published a service type's form", kind: "create" },
   "comms.channel_created": { text: "You created a channel", kind: "create" },
@@ -955,6 +957,7 @@ const STATES: Record<string, string> = {
 const NOUN_ARTICLE: Record<string, string> = {
   final_invoice: "an invoice",
   proforma: "a proforma",
+  deposit_invoice: "a deposit invoice",
   invoice: "an invoice",
   sales_order: "an order",
   purchase_order: "a purchase order",

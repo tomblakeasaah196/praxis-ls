@@ -104,7 +104,8 @@ async function listInvoices(client, q = {}) {
 async function openAdvances(client, { clientId, dossierId, entityId, forUpdate = false }) {
   if (!clientId || !dossierId || !entityId) return [];
   const { rows } = await client.query(
-    "SELECT a.advance_id, a.doc_number, a.received_on, a.amount, a.applied_amount, a.entry_id, a.service_amount, a.service_applied, a.vat_amount FROM advance a " +
+    "SELECT a.advance_id, COALESCE((SELECT di.doc_number FROM deposit_invoice di WHERE di.deposit_invoice_id = a.deposit_invoice_id), a.doc_number) AS doc_number, " +
+      "a.received_on, a.amount, a.applied_amount, a.entry_id, a.service_amount, a.service_applied, a.vat_amount FROM advance a " +
       "WHERE a.amount > a.applied_amount AND a.client_id = $1 AND a.dossier_id = $2 " +
       "AND COALESCE((SELECT je.entity_id FROM journal_entry je WHERE je.entry_id = a.entry_id), " +
       "(SELECT d.entity_id FROM dossier_visible d WHERE d.dossier_id = a.dossier_id)) = $3 " +
@@ -158,11 +159,12 @@ async function takeAdvance(client, { invoiceId, advanceId, amount, service = 0, 
   await client.query("UPDATE advance SET applied_amount = applied_amount + $2, service_applied = service_applied + $3 WHERE advance_id = $1", [advanceId, amount, service]);
   await client.query("INSERT INTO invoice_advance (invoice_id, advance_id, amount, vat_amount) VALUES ($1, $2, $3, $4)", [invoiceId, advanceId, amount, vat]);
 }
-/** The deposits an invoice took off, as its paper lists them. None on one posted before they were kept (15977). */
+/** The deposits an invoice took off, as its paper lists them, each under the number of the deposit invoice it was paid on. None on one posted before they were kept (15977). */
 async function depositsOn(client, invoiceId) {
   const { rows } = await client.query(
-    `SELECT a.doc_number AS number, a.received_on, ia.amount::float AS amount, ia.vat_amount::float AS vat
+    `SELECT COALESCE(di.doc_number, a.doc_number) AS number, a.received_on, ia.amount::float AS amount, ia.vat_amount::float AS vat
        FROM invoice_advance ia JOIN advance a ON a.advance_id = ia.advance_id
+       LEFT JOIN deposit_invoice di ON di.deposit_invoice_id = a.deposit_invoice_id
       WHERE ia.invoice_id = $1 ORDER BY a.received_on, a.created_at, a.doc_number`, [invoiceId]);
   return rows;
 }

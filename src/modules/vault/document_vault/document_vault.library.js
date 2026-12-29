@@ -90,6 +90,7 @@ const RECORDS = {
   credit_note:       { same: "invoice" },
   advance:           { from: `advance x ${CLIENT("x.client_id")}`, pk: "x.advance_id", party: "c.name", owners: ["MOD-50"] },
   proforma_advance:  { same: "advance" },
+  deposit_invoice:   { from: `deposit_invoice x ${CLIENT("x.client_id")}`, pk: "x.deposit_invoice_id", number: "x.doc_number", party: "c.name", entity: "x.entity_id", owners: ["MOD-50", "MOD-27"] },
   payment_receipt:   { from: `payment_receipt x ${CLIENT("x.client_id")}`, pk: "x.receipt_id", party: "c.name", owners: ["MOD-52"] },
   quotation:         { from: `quotation x ${CLIENT("x.client_id")}`, pk: "x.quotation_id", number: "x.doc_number", party: "c.name", entity: "x.entity_id", owners: ["MOD-27"] },
   pro_forma:         { same: "quotation" },
@@ -283,7 +284,7 @@ function perPrefixBy(pick) {
 function ownersSql() {
   const byType = Object.entries(DOC_TYPES)
     .filter(([, t]) => t.moduleKey)
-    .map(([code, t]) => `WHEN dv.doc_type = ${quote(code)} THEN ${arr([t.moduleKey])}`);
+    .map(([code, t]) => `WHEN dv.doc_type = ${quote(code)} THEN ${arr([t.moduleKey, ...(t.alsoRead || [])])}`);
   const byPrefix = Object.keys(RECORDS)
     .map((p) => [p, recordOf(p)])
     .filter(([, spec]) => spec && spec.owners)
@@ -421,10 +422,10 @@ const SIGNED = `(EXISTS (SELECT 1 FROM signature_request sr WHERE sr.document_va
  *   signed      anything signed, which may be needed as evidence.
  */
 const LEGAL_ACCOUNTING = new Set([
-  "invoice", "final_invoice", "credit_note", "advance", "proforma_advance", "payment_receipt", "supplier_invoice",
+  "invoice", "final_invoice", "credit_note", "advance", "proforma_advance", "deposit_invoice", "payment_receipt", "supplier_invoice",
   "invoice_package", "INVOICE_PACKAGE",
   "cash_payment_receipt", "regie_advance", "reconciliation", "reconciliation_statement", "cash_count",
-  "FINAL_INVOICE", "PROFORMA_ADVANCE", "CREDIT_NOTE", "PAYMENT_RECEIPT", "SUPPLIER_INVOICE", "CASH_PAYMENT_RECEIPT",
+  "FINAL_INVOICE", "PROFORMA_ADVANCE", "DEPOSIT_INVOICE", "CREDIT_NOTE", "PAYMENT_RECEIPT", "SUPPLIER_INVOICE", "CASH_PAYMENT_RECEIPT",
   "RECONCILIATION_STATEMENT", "BANK_RECONCILIATION", "CASH_COUNT_SHEET", "REGIE_ADVANCE", "COST_PROOF",
 ]);
 const LEGAL_PAYROLL = new Set(["payslip", "PAYSLIP", "PAYROLL_DEDUCTION_EVIDENCE"]);
@@ -628,6 +629,7 @@ const RECORD_URLS = {
   credit_note: (r) => `/billing/invoices?focus=${enc(r.ref_id)}`,
   advance: (r) => `/billing/proformas?focus=${enc(r.ref_id)}`,
   proforma_advance: (r) => `/billing/proformas?focus=${enc(r.ref_id)}`,
+  deposit_invoice: (r) => `/billing/proformas?focus=${enc(r.ref_id)}`,
   quotation: (r) => `/sales/quotations?focus=${enc(r.ref_id)}`,
   pro_forma: (r) => `/sales/quotations/${enc(r.ref_id)}`,
   purchase_order: (r) => `/procurement/purchase-orders?focus=${enc(r.ref_id)}`,

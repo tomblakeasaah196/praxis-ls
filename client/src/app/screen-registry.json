@@ -1296,14 +1296,29 @@
       "route": "/billing/proformas",
       "area": "billing",
       "module_key": "MOD-50",
-      "purpose": "Proformas and the deposits clients pay against them: a deposit posts to 4191 (customer advances), not revenue. Was Proforma & Advances (Transact restructure D11).",
+      "purpose": "The deposits clients are asked for and pay before their invoice. The Deposit Invoices view lists every one with its number, client, file, amount and status (unpaid, part paid, paid, cancelled); Ask for a Deposit makes one before the money, for Finance or Sales; Record a Deposit Received books what a client paid to 4191 (customer advances), not revenue, on the deposit invoice it pays or on one made then. The Pro Formas view (?view=pro-formas) is beside it. Was Proforma & Advances (Transact restructure D11).",
       "actions": [
         "get_advance",
         "get_deposit_cover",
-        "record_proforma_payment"
+        "record_proforma_payment",
+        "list_deposit_invoices",
+        "get_deposit_invoice",
+        "issue_deposit_invoice",
+        "cancel_deposit_invoice"
       ],
       "title_fr": "Avances clients",
-      "synonyms": ["proforma", "advance", "avance", "acompte", "deposit", "proformas et acomptes"]
+      "synonyms": ["proforma", "advance", "avance", "acompte", "deposit", "proformas et acomptes", "deposit invoice", "facture d'acompte", "advance receipt", "pro forma", "facture pro forma"]
+    },
+    {
+      "id": "fin_pro_formas",
+      "title": "Pro Formas",
+      "route": "/billing/proformas?view=pro-formas",
+      "area": "billing",
+      "module_key": "MOD-27",
+      "purpose": "The Pro Formas view of Billing › Proformas & Deposits: every quotation a client accepted, what its pro forma asks to pay now, and the deposit invoices already made on it. View opens the pro forma to print or send; Ask for a Deposit makes its deposit invoice.",
+      "actions": [],
+      "title_fr": "Factures pro forma",
+      "synonyms": ["pro forma", "proforma invoice", "facture pro forma", "accepted quotations", "devis acceptés"]
     },
     {
       "id": "ai_control",
@@ -3376,6 +3391,22 @@
       "value": "by-file",
       "title": "Invoices: By File",
       "title_fr": "Factures : par dossier",
+      "record_types": []
+    },
+    {
+      "id": "billing_view_deposits",
+      "source": "client/src/features/finance/deposit-views.ts",
+      "value": "deposits",
+      "title": "Proformas & Deposits: Deposit Invoices",
+      "title_fr": "Avances clients : factures d'acompte",
+      "record_types": []
+    },
+    {
+      "id": "billing_view_pro_formas",
+      "source": "client/src/features/finance/deposit-views.ts",
+      "value": "pro-formas",
+      "title": "Proformas & Deposits: Pro Formas",
+      "title_fr": "Avances clients : factures pro forma",
       "record_types": []
     },
     {

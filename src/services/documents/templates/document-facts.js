@@ -20,13 +20,29 @@
  */
 "use strict";
 
+const { rounding } = require("@praxis/shared");
+
 const has = (v) => v !== undefined && v !== null && v !== "";
 const num = (v) => (has(v) && Number.isFinite(Number(v)) ? Number(v) : null);
+
+/** What came on a deposit invoice, and what it still asks for. */
+function depositMoney(d) {
+  const received = rounding.sumOf((d.payments || []).map((x) => Number(x.amount) || 0), 2);
+  return { received, left: Math.max(rounding.round(Number(d.amount) - received, 2), 0) };
+}
+
+/** The same for its email: it asks for what is left, and thanks for a payment once nothing is. */
+function depositPaid(d, amount) {
+  if (!Array.isArray(d.payments)) return {};
+  const { received, left } = depositMoney(d);
+  return { to_pay: left > 0 ? amount(left) : "", received: received > 0 ? amount(received) : "" };
+}
 
 /** The short word a file name starts with, per type and language. */
 const TYPE_WORDS = {
   FINAL_INVOICE: { en: "Invoice", fr: "Facture" },
   INVOICE_PACKAGE: { en: "Invoice and bills", fr: "Facture et justificatifs" },
+  DEPOSIT_INVOICE: { en: "Deposit invoice", fr: "Facture d'acompte" },
   PROFORMA_ADVANCE: { en: "Advance receipt", fr: "Reçu d'avance" },
   QUOTATION: { en: "Quotation", fr: "Devis" },
   PRO_FORMA: { en: "Pro forma invoice", fr: "Facture pro forma" },
@@ -138,6 +154,12 @@ function facts(docType, d = {}, extras = {}) {
         moneyFact("total", t.total_ttc, ccy), moneyFact("owed", extras.owed, ccy), fact("off_quotation", extras.off_quotation),
         ...(extras.without_vat || []).map((l, i) => fact(`without_vat_${i + 1}`, l.reason, "text", { label: { en: `No VAT on ${l.label_en}`, fr: `${l.label_fr}, sans TVA` } }))];
       break;
+    case "DEPOSIT_INVOICE": {
+      const { received, left } = depositMoney(d);
+      out = [fact("client", party), fact("file", d.file_ref), fact("issued", d.date, "date"), moneyFact("amount", d.amount, ccy),
+        moneyFact("paid", received || null, ccy), moneyFact("owed", (!d.cancelled && left) || null, ccy)];
+      break;
+    }
     case "PROFORMA_ADVANCE":
       out = [fact("client", party), fact("file", d.file_ref), fact("received", d.date, "date"), moneyFact("amount", d.amount, ccy)];
       break;
@@ -245,4 +267,4 @@ function facts(docType, d = {}, extras = {}) {
   return out.filter(Boolean);
 }
 
-module.exports = { facts, fileName, partyName, docNumber, TYPE_WORDS };
+module.exports = { facts, fileName, partyName, docNumber, depositPaid, TYPE_WORDS };

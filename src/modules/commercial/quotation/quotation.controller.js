@@ -14,6 +14,7 @@ const { margins } = require("./quotation.margins");
 const { page } = require("../../../shared/db/query-helpers");
 const { sendContext } = require("../../operations/_shared/paper-request");
 const { sendPdf } = require("../../../shared/http/send-pdf");
+const { sendPaged } = require("../../../shared/http/paged");
 const { readUpload } = require("../../../shared/http/upload.middleware");
 const { readPermissions } = require("../../../middleware/rbac");
 const { companyTimeZone } = require("../../documents/template/template.service");
@@ -88,6 +89,7 @@ module.exports = {
     res.status(201).json({ data: { doc_id: doc.doc_id } });
   }),
   /** What its pro forma asks for (BIL-01). */
+  proFormas: asyncHandler(async (req, res) => sendPaged(res, await req.tenantDb((c) => proForma.listPaged(c, req.validatedQuery)))),
   askDeposit: asyncHandler(async (req, res) => res.json({
     data: await req.tenantDb((c) => proForma.ask(c, { id: req.params.id, basis: req.body.basis, value: req.body.value ?? null, actor: actor(req) })),
   })),

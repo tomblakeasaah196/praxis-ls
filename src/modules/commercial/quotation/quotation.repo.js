@@ -40,6 +40,26 @@ async function listLines(client, id) {
   const { rows } = await client.query(LINE_SELECT + "WHERE ql.quotation_id = $1 ORDER BY ql.line_no NULLS LAST, ql.quotation_line_id", [id]);
   return rows;
 }
+/** The lines of several, for a list that works something out of each. */
+async function linesOfAll(client, ids) {
+  if (!ids.length) return [];
+  const { rows } = await client.query("SELECT ql.* FROM quotation_line ql WHERE ql.quotation_id = ANY($1::uuid[])", [ids]);
+  return rows;
+}
+/** The references of several files, by their id. */
+async function fileRefsOf(client, ids) {
+  const wanted = ids.filter(Boolean);
+  if (!wanted.length) return {};
+  const { rows } = await client.query("SELECT dossier_id, ref FROM dossier_visible WHERE dossier_id = ANY($1::uuid[])", [wanted]);
+  return Object.fromEntries(rows.map((r) => [r.dossier_id, r.ref]));
+}
+/** The deposit invoices asked on several and not cancelled, oldest first. */
+async function depositInvoicesOf(client, ids) {
+  if (!ids.length) return [];
+  const { rows } = await client.query(
+    "SELECT quotation_id, deposit_invoice_id, doc_number, amount::float AS amount FROM deposit_invoice WHERE quotation_id = ANY($1::uuid[]) AND cancelled_at IS NULL ORDER BY created_at", [ids]);
+  return rows;
+}
 async function update(client, id, fields) {
   // PERF S19/S20: was a hand-rolled SET builder, which bypassed the
   // identifier validation and allow-list in query-helpers.
@@ -71,6 +91,8 @@ const COUNTS_ONCE = "(q.superseded_at IS NULL AND NOT (q.status = 'DRAFT' AND q.
 function listFilters(q, params) {
   const wh = [];
   if (q.status) { params.push(q.status); wh.push("q.status = $" + params.length); }
+  // The accepted ones, each of which prints as a pro forma (Billing, Pro Formas).
+  if (q.pro_forma) wh.push("q.status IN ('ACCEPTED', 'CONVERTED')");
   if (q.client_id) { params.push(q.client_id); wh.push("q.client_id = $" + params.length); }
   if (q.dossier_id) { params.push(q.dossier_id); wh.push("q.dossier_id = $" + params.length); }
   if (q.costing_id) { params.push(q.costing_id); wh.push("q.costing_id = $" + params.length); }
@@ -584,7 +606,7 @@ async function templateFor(client, serviceTypeId) {
 const defaultEntityId = (client) => require("../../master/corporate_entity/corporate_entity.repo").mainEntityId(client);
 
 module.exports = {
-  insert, get, insertLine, updateLine, headingRegistry, deleteLines, listLines, update, list, figureTotals, marginRows, signingNames, requestOfCosting, clientName, clientParty, defaultEntityId,
+  insert, get, insertLine, updateLine, headingRegistry, deleteLines, listLines, linesOfAll, fileRefsOf, depositInvoicesOf, update, list, figureTotals, marginRows, signingNames, requestOfCosting, clientName, clientParty, defaultEntityId,
   quoteRequestForOpportunity, quoteRequestHead, partyLanguage, openQuoteRequests, openQuoteRequest, costingHead, costingToQuote, costingLinesToQuote,
   listSections, upsertSection, byShareHash, insertView, listViews, stampFirstView, stampFirstDownload,
   openRevisionOf, chainVersion, sentPastValidity, leadHead, leadOfClient, withoutClient, fileOfRequest, attachAccepted, proofDocument, proofsToFile,

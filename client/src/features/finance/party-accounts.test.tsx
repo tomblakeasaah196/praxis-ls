@@ -333,13 +333,13 @@ describe("money received", () => {
         return [{ dossier_id: FILE, ref: "DEMO-SFI-2026-0007", client_id: CLIENT, client_name: "Example Trading", entity_id: ENTITY }];
       },
     });
-    await user.click(await screen.findByRole("button", { name: "Record Advance" }));
+    await user.click(await screen.findByRole("button", { name: "Record a Deposit Received" }));
     const form = within(await screen.findByRole("dialog"));
     await untilOffered(form.getByRole("combobox", { name: /entity/i }), ENTITY);
     choose(form.getByRole("combobox", { name: /entity/i }), ENTITY);
     await user.type(form.getByRole("textbox", { name: /amount/i }), "60000");
     await user.type(form.getByPlaceholderText("Bank slip or transfer reference"), "SLIP-1");
-    const save = form.getByRole("button", { name: "Record Advance" });
+    const save = form.getByRole("button", { name: "Record a Deposit Received" });
     expect(save).toBeDisabled();
     await untilOffered(form.getByRole("combobox", { name: /client/i }), CLIENT);
     choose(form.getByRole("combobox", { name: /client/i }), CLIENT);
@@ -364,7 +364,7 @@ describe("money received", () => {
     const user = userEvent.setup();
     const asked: string[] = [];
     show(<ProformasPage />, { ...ROUTES, "/proformas/deposit-cover": (path: string) => { asked.push(path); return answer; } });
-    await user.click(await screen.findByRole("button", { name: "Record Advance" }));
+    await user.click(await screen.findByRole("button", { name: "Record a Deposit Received" }));
     const form = within(await screen.findByRole("dialog"));
     await user.click(form.getByRole("combobox", { name: /operations file/i }));
     await user.click(await screen.findByRole("option", { name: /DEMO-SFI-2026-0007/ }));
@@ -395,7 +395,7 @@ describe("money received", () => {
         account("4", { label: "Their bank", coa_code: "5214", entity_id: OTHER_ENTITY, is_primary: true }),
       ],
     });
-    await user.click(await screen.findByRole("button", { name: "Record Advance" }));
+    await user.click(await screen.findByRole("button", { name: "Record a Deposit Received" }));
     const form = within(await screen.findByRole("dialog"));
     // The file names the client and the company, and the company its own accounts.
     await user.click(form.getByRole("combobox", { name: /operations file/i }));
@@ -406,7 +406,7 @@ describe("money received", () => {
     choose(received, id("1"));
     await user.type(form.getByRole("textbox", { name: /amount/i }), "60000");
     await user.type(form.getByPlaceholderText("Bank slip or transfer reference"), "SLIP-1");
-    await user.click(form.getByRole("button", { name: "Record Advance" }));
+    await user.click(form.getByRole("button", { name: "Record a Deposit Received" }));
     await waitFor(() => expect(h.payAdvance).toHaveBeenCalledWith(expect.objectContaining({ entity_id: ENTITY, client_id: CLIENT, treasury_coa: "57111" })));
   });
 
@@ -419,7 +419,7 @@ describe("money received", () => {
       "/clients": [{ client_id: CLIENT, name: "Example Trading" }, { client_id: second, name: "Second Trading" }],
       "/operations": [{ dossier_id: FILE, ref: "DEMO-SFI-2026-0007", client_id: CLIENT, client_name: "Example Trading", entity_id: ENTITY }],
     });
-    await user.click(await screen.findByRole("button", { name: "Record Advance" }));
+    await user.click(await screen.findByRole("button", { name: "Record a Deposit Received" }));
     const form = within(await screen.findByRole("dialog"));
     // The file first: it says whose it is and which company runs it.
     await user.click(form.getByRole("combobox", { name: /operations file/i }));
@@ -490,7 +490,7 @@ describe("money received", () => {
       const { ProformasPage } = await import("./proformas");
       const user = userEvent.setup();
       show(<ProformasPage />, { ...ROUTES, ...IN_DOLLARS });
-      await user.click(await screen.findByRole("button", { name: "Record Advance" }));
+      await user.click(await screen.findByRole("button", { name: "Record a Deposit Received" }));
       const form = within(await screen.findByRole("dialog"));
       await user.click(form.getByRole("combobox", { name: /operations file/i }));
       await user.click(await screen.findByRole("option", { name: /DEMO-SFI-2026-0007/ }));
@@ -501,7 +501,7 @@ describe("money received", () => {
       await user.clear(counted);
       await user.type(counted, "600000");
       await user.type(form.getByPlaceholderText("Bank slip or transfer reference"), "SLIP-1");
-      await user.click(form.getByRole("button", { name: "Record Advance" }));
+      await user.click(form.getByRole("button", { name: "Record a Deposit Received" }));
       await waitFor(() => expect(h.payAdvance).toHaveBeenCalledWith(expect.objectContaining({ account_amount: 1000, amount: 600000 })));
     });
 
@@ -546,7 +546,7 @@ describe("money received", () => {
           "/treasury-accounts": [DOLLARS, { ...EUROS, entity_id: OTHER_ENTITY, is_primary: true }, { ...EUROS, treasury_account_id: id("9"), label: "Second euro bank" }],
           [`/treasury-accounts/${id("9")}/exchange`]: inEuros,
         });
-        await user.click(await screen.findByRole("button", { name: "Record Advance" }));
+        await user.click(await screen.findByRole("button", { name: "Record a Deposit Received" }));
         const form = within(await screen.findByRole("dialog"));
         await user.click(form.getByRole("combobox", { name: /operations file/i }));
         await user.click(await screen.findByRole("option", { name: /DEMO-SFI-2026-0007/ }));

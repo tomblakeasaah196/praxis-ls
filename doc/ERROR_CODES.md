@@ -59,6 +59,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ALREADY_ACTED` | 409, 422 | — |
 | `ALREADY_ARCHIVED` | 409 | — |
 | `ALREADY_ASKED` | 409 | — |
+| `ALREADY_CANCELLED` | 409 | — |
 | `ALREADY_CLAIMED` | 409 | — |
 | `ALREADY_CLIENT` | 409 | — |
 | `ALREADY_CLOCKED_IN` | 409 | — |
@@ -313,6 +314,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `DEFAULT_OUT_OF_SCOPE` | — | — |
 | `DEFAULT_TEMPLATE` | 422 | — |
 | `DEPARTMENT_NOT_EMPTY` | — | — |
+| `DEPOSIT_CANCELLED` | — | — |
+| `DEPOSIT_PAID` | — | — |
 | `DEPOSIT_REFUSED` | 422 | — |
 | `DEVICE_REVOKED` | 422 | — |
 | `DIAGNOSTICS_BAD_SIGNAL` | 409 | — |

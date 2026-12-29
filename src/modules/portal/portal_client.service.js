@@ -1003,9 +1003,9 @@ const staffProofs = async (c, { status = null, clientId = null }) =>
  * Finance confirms the money arrived. The claim flips to CONFIRMED first — the
  * status guard is what stops two people confirming one proof twice — and then,
  * when it names invoices, a DRAFT receipt is created through the receivables
- * service for finance to post the usual way. A proof with no invoice (an advance
- * paid ahead of the bill) is confirmed without a receipt: that money is a
- * customer advance, and the proforma flow records those.
+ * service for finance to post the usual way. A proof with no invoice is a
+ * deposit: recording it confirms the proof (`proofRecorded`). Confirmed here, it
+ * leaves no receipt, for money Finance had recorded before the proof came.
  */
 async function confirmProof(c, { proofId, treasuryAccountId = null, actor = {} }) {
   const proof = await repo.proofById(c, proofId);
@@ -1045,6 +1045,28 @@ async function confirmProof(c, { proofId, treasuryAccountId = null, actor = {} }
   return { ...proofView(await repo.proofById(c, proofId)), receipt_id: receiptId };
 }
 
+/**
+ * A payment the client said they made, confirmed by the deposit recorded from it
+ * (BIL-01). Called inside the transaction that books the money, so the two are
+ * true together or not at all.
+ */
+async function proofRecorded(c, { proofId, clientId, advanceId, actor = {} }) {
+  const reviewer = await resolveActorId(c, actor.user_id);
+  const proof = await repo.confirmProofWithDeposit(c, { proofId, clientId, advanceId, reviewedBy: reviewer });
+  if (!proof) throw new AppError("ALREADY_REVIEWED", "This payment was already reviewed, or belongs to another client.", 409);
+  await decisions.settle(c, `payment_proof:${proofId}`, { approved: true, actor, notifyRequester: false });
+  if (proof.doc_id) await repo.setVaultReview(c, { docId: proof.doc_id, status: "VERIFIED", verifiedBy: reviewer });
+  await audit(c, {
+    actorUserId: actor.user_id || null, action: "payment_proof.confirmed", moduleKey: MODULE_FINANCE,
+    entityRef: `payment_proof:${proofId}`, after: { advance_id: advanceId, amount: proof.amount, currency: proof.currency },
+  });
+  await tasks.paymentReviewed(c, { proofId, confirmed: true, actor });
+  await emitEvent(c, {
+    eventTypeKey: "payment_proof.confirmed", moduleKey: MODULE_FINANCE, entityRef: `payment_proof:${proofId}`,
+    actorUserId: actor.user_id || null, payload: { client_id: proof.client_id, amount: Number(proof.amount), receipt_id: null },
+  });
+}
+
 async function rejectProof(c, { proofId, note, actor = {} }) {
   if (!String(note || "").trim()) throw new AppError("REASON_REQUIRED", "Tell the client why", 422);
   const reviewer = await resolveActorId(c, actor.user_id);
@@ -1081,6 +1103,6 @@ module.exports = {
   billing, invoice, invoicePdf, submitProof, proofFile,
   team, addTeamMember, updateTeamMember, removeTeamMember,
   staffRequests, createRequest, documentStatus, requestDocuments, reviewRequest, staffRequestFile, syncRequests, filesAs,
-  staffProofs, confirmProof, rejectProof,
+  staffProofs, confirmProof, proofRecorded, rejectProof,
   UPLOAD_MAX_BYTES,
 };

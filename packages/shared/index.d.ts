@@ -2419,6 +2419,7 @@ export declare namespace quotation {
   const aiRecordAcceptance: z.ZodTypeAny;
   /** What a pro forma asks for: a basis, and its figure for a percentage or an amount. */
   const askDeposit: z.ZodType<{ basis: DepositBasis; value?: number | null }, unknown>;
+  const proFormasQuery: z.ZodTypeAny;
   const aiAskDeposit: z.ZodTypeAny;
   const linkAcceptStart: z.ZodType<{ full_name: string; role?: string | null }, unknown>;
   const linkAcceptComplete: z.ZodType<{ code: string; preset_code: "STAMP" | "DRAWN"; full_name: string; role?: string | null; mark_image_b64?: string | null }, unknown>;
@@ -2557,6 +2558,19 @@ export declare namespace invoicePackage {
   const giveReason: z.ZodType<InvoiceBillReasonInput, unknown>;
   const send: z.ZodType<InvoicePackageSendInput, unknown>;
   const nothing: z.ZodTypeAny;
+}
+
+/** Deposit invoices: the paper that asks a client for a deposit (schemas/deposit-invoice.js). */
+export type DepositInvoiceStatus = "UNPAID" | "PART_PAID" | "PAID" | "CANCELLED";
+export type DepositInvoiceInput = { dossier_id: string; quotation_id?: string | null; entity_id?: string | null; amount: number; issued_on?: string | null };
+export declare namespace depositInvoice {
+  const STATUSES: readonly DepositInvoiceStatus[];
+  const FILE_NEEDED: string;
+  const issue: z.ZodType<DepositInvoiceInput, unknown>;
+  const cancel: z.ZodType<{ reason: string }, unknown>;
+  const covers: z.ZodTypeAny;
+  const list: z.ZodTypeAny;
+  const aiCancel: z.ZodType<{ deposit_invoice_id: string; reason: string }, unknown>;
 }
 
 /** Who else hears of a late milestone, beside the person in charge (rules/late-milestones.js). */

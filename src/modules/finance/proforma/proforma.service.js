@@ -8,6 +8,9 @@
  * deducts the advances of its own file, so one recorded without a file was
  * deducted from nothing: the client paid it, then was asked for the full amount.
  *
+ * EVERY DEPOSIT HAS ITS DEPOSIT INVOICE (BIL-01, finance/deposit_invoice): the
+ * one it pays, or one made here for money that came without one.
+ *
  * ITS VAT (BIL-03, deposit-vat.js). A company that counts it books the VAT of the
  * services the money pays for on the State's account, and the rest as above.
  */
@@ -29,6 +32,7 @@ const fx = require("../../../shared/finance/foreign-currency");
 const { decimalsOf } = require("../../../shared/finance/currency-decimals");
 const { FILE_NEEDED } = require("./proforma.rules");
 const depositVat = require("./deposit-vat");
+const depositInvoices = require("../deposit_invoice/deposit_invoice.service");
 
 const refused = (code, message) => new AppError(code, message, 422, { dossier_id: [message] });
 const nothingPaid = () => new AppError("BAD_AMOUNT", "The amount must be more than zero", 422);
@@ -47,11 +51,13 @@ async function assertFile(client, { dossierId, clientId, entityId }) {
 /**
  * `amount` is the advance, in francs. On an account in another currency,
  * `accountAmount` is what reached it, and either gives the other at the day's
- * rate (E2E-95).
+ * rate (E2E-95). `depositInvoiceId` is the deposit invoice it pays, and
+ * `proofId` the payment the client said they made on their portal, which this
+ * confirms.
  */
 async function recordPayment(client, opts) {
   const {
-    entityId, clientId = null, dossierId = null,
+    entityId, clientId = null, dossierId = null, depositInvoiceId = null, proofId = null,
     treasuryCoa = null, accountAmount = null,
     entryDate, sourceDocRef, actor = {}, ip = null,
   } = opts;
@@ -73,6 +79,7 @@ async function recordPayment(client, opts) {
     // ReferenceError on every advance, found with DN-04).
     const advanceCoa = await partyAccounting.advanceAccount(client, { kind: "client", partyId: clientId });
     const cover = await depositVat.coverFor(client, { entityId, clientId, dossierId, amount, onDate: entryDate, forUpdate: true });
+    const deposit = await depositInvoices.forMoney(client, { id: depositInvoiceId, entityId, clientId, dossierId, amount, cover, onDate: entryDate, actor });
     const { entry } = await journalEntry.buildAndInsert(client, {
       journalCode: "BQ", entityId, entryDate,
       description: "Customer advance received (proforma)", sourceDocRef, source: "SYSTEM_RULE",
@@ -84,14 +91,15 @@ async function recordPayment(client, opts) {
     });
     // DN-04: the advance keeps the number it took (uq_advance_doc_number).
     const { number } = await numbering.allocate(client, { moduleKey: events.MODULE, entityId, date: entryDate });
-    const advance = await repo.insertAdvance(client, { client_id: clientId, dossier_id: dossierId, amount, account_amount: fx.isBase(held) ? null : money.account_amount, received_on: entryDate, entry_id: entry.entry_id, doc_number: number, ...(cover ? { disbursement_amount: cover.disbursement, service_amount: cover.service, vat_amount: cover.vat } : {}) });
+    const advance = await repo.insertAdvance(client, { client_id: clientId, dossier_id: dossierId, amount, account_amount: fx.isBase(held) ? null : money.account_amount, received_on: entryDate, entry_id: entry.entry_id, doc_number: number, deposit_invoice_id: deposit.deposit_invoice_id, ...(cover ? { disbursement_amount: cover.disbursement, service_amount: cover.service, vat_amount: cover.vat } : {}) });
     // The shipment it was given for, as it stands today (BIL-14).
     await shipmentDetails.snapshotOnto(client, { table: "advance", id: advance.advance_id, dossierId });
     await documents.capture(client, { entityRef: "advance:" + advance.advance_id, docType: "PROFORMA_ADVANCE", status: "VERIFIED" });
     await emitEvent(client, { eventTypeKey: events.PAID, moduleKey: events.MODULE, entityRef: "advance:" + advance.advance_id, actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.PAID, moduleKey: events.MODULE, entityRef: "advance:" + advance.advance_id, after: advance, ip });
+    if (proofId) await require("../../portal/portal_client.service").proofRecorded(client, { proofId, clientId, advanceId: advance.advance_id, actor });
     await client.query("COMMIT");
-    return { entry, advance };
+    return { entry, advance, deposit_invoice: { deposit_invoice_id: deposit.deposit_invoice_id, doc_number: deposit.doc_number } };
   } catch (err) {
     await client.query("ROLLBACK");
     throw err;

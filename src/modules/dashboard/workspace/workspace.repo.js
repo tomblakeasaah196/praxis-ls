@@ -141,6 +141,7 @@ const REF_NUMBER = Object.freeze({
       'Draft supplier invoice from ' || NULLIF(CONCAT_WS(', ', NULLIF(s.name, ''), COALESCE(NULLIF(t.supplier_ref, ''), d.ref)), ''),
       'Draft supplier invoice')`,
   },
+  deposit_invoice: { table: "deposit_invoice", pk: "deposit_invoice_id", col: "doc_number" },
   cash_request: { table: "cash_request", pk: "cash_request_id", col: "doc_number" },
   regie_advance: { table: "regie_advance", pk: "regie_advance_id", col: "doc_number" },
   treasury_transfer: { table: "treasury_transfer", pk: "treasury_transfer_id", col: "doc_number" },

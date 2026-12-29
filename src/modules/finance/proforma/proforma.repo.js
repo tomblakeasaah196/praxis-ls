@@ -14,6 +14,9 @@ async function fileFor(client, dossierId) {
   return rows[0] || null;
 }
 
+/** Hold the file while a deposit is asked for on it. */
+const holdFile = (client, dossierId) => client.query("SELECT 1 FROM dossier_visible WHERE dossier_id = $1 FOR UPDATE", [dossierId]);
+
 /** Whether this company counts VAT on the deposits it receives (15975). */
 async function countsDepositVat(client, entityId) {
   const { rows } = await client.query("SELECT deposit_vat FROM corporate_entity WHERE entity_id = $1", [entityId]);
@@ -96,6 +99,6 @@ async function listProformas(client, q = {}) {
 }
 
 module.exports = {
-  insertAdvance, getAdvance, fileFor, countsDepositVat, holdQuotation, billedOn, heldOn, vatOnEntry,
+  insertAdvance, getAdvance, fileFor, holdFile, countsDepositVat, holdQuotation, billedOn, heldOn, vatOnEntry,
   listAdvances, listProformas,
 };
