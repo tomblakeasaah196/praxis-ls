@@ -1,16 +1,19 @@
 /**
- * Purchase order (MOD-60, KB §8.5) — created from an approved PR or standalone.
- * Lifecycle: createDraft → updateDraft → issue (number+lock+capture) → approve →
- * receive (a GRN records receipt) → close. Numbered + captured on issue. It is
- * paid by a payment request, never from here (BIL-08, `recordPayment`).
- * All SQL is in the repo.
+ * Purchase order (MOD-60, KB §8.5) — made from an approved purchase request,
+ * which it names, or with the reason it has none (BIL-13).
+ * Lifecycle: createDraft → updateDraft → issue (number+lock+capture) → approve,
+ * then paid and received in either order, whole or in parts, and it closes when
+ * all of it arrived and all of it is paid (`standing`). Numbered + captured on
+ * issue. It is paid by a payment request and received by a goods receipt, never
+ * from here (`recordPayment`, `recordReceipt`). All SQL is in the repo.
  */
 "use strict";
 
 const repo = require("./purchase_order.repo");
 const orderMoney = require("../order-money");
+const { goodsOf } = require("../order-goods");
 const events = require("./purchase_order.events");
-const { assertTransition, computeTotals, netPayable, dueOn, UNLOCK_FLOW, PAYABLE, poPayState } = require("./purchase_order.rules");
+const { assertTransition, comesFrom, computeTotals, netPayable, dueOn, UNLOCK_FLOW, PAYABLE, OPEN, poPayState } = require("./purchase_order.rules");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const numbering = require("../../../services/documents/numbering.service");
 const documents = require("../../../services/documents/document.service");
@@ -25,6 +28,8 @@ const { AppError } = require("../../../utils/errors");
 const { atomically } = require("../../../shared/db/tx");
 const { assertSupplierUsable } = require("../supplier-eligibility");
 
+// Read when used: a request asks this one for nothing, and is told what was ordered of it.
+const requests = () => require("../purchase_request/purchase_request.service");
 // Read when used: the signature engine loads the order back through its template.
 const approverSigns = () => require("../../vault/document_signature/approver-signs");
 
@@ -60,7 +65,8 @@ async function refreshTotals(client, poId, items) {
   return repo.update(client, poId, fields);
 }
 
-async function createDraft(client, { prId = null, supplierId = null, dossierId = null, expenseCategory = "OPERATIONS", items = [], actor = {}, ...header }) {
+async function createDraft(client, { prId = null, noRequestReason = null, noRequestNote = null, supplierId = null, dossierId = null, expenseCategory = "OPERATIONS", items = [], actor = {}, ...header }) {
+  const origin = comesFrom({ pr_id: prId, no_request_reason: noRequestReason, no_request_note: noRequestNote });
   // Transactional compliance gate (§5): a hard-blocked supplier cannot receive a
   // PO. Softer states pass (freight moves) — flags show on the supplier 360.
   if (supplierId) {
@@ -70,7 +76,8 @@ async function createDraft(client, { prId = null, supplierId = null, dossierId =
   }
   await client.query("BEGIN");
   try {
-    const row = { pr_id: prId, supplier_id: supplierId, dossier_id: dossierId, expense_category: expenseCategory, status: "DRAFT", issuer_id: actor.user_id || null };
+    if (origin.pr_id) await requests().assertOrderable(client, origin.pr_id);
+    const row = { ...origin, supplier_id: supplierId, dossier_id: dossierId, expense_category: expenseCategory, status: "DRAFT", issuer_id: actor.user_id || null };
     for (const k of HEADER_FIELDS) if (header[k] !== undefined && k !== "supplier_id" && k !== "dossier_id" && k !== "expense_category") row[k] = header[k];
     if (header.delivery_on && Number(header.pay_days) > 0) row.due_on = dueOn(header.delivery_on, header.pay_days);
     const po = await repo.insertPO(client, row);
@@ -79,28 +86,31 @@ async function createDraft(client, { prId = null, supplierId = null, dossierId =
       await refreshTotals(client, po.po_id, items);
     }
     await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: ref(po.po_id), after: po });
+    if (origin.pr_id) await requests().followOrders(client, origin.pr_id, { actor });
     await client.query("COMMIT");
     return get(client, po.po_id);
   } catch (err) { await client.query("ROLLBACK"); throw err; }
 }
 
-async function updateDraft(client, { poId, items = null, patch = {}, actor: _actor = {} }) {
+async function updateDraft(client, { poId, items = null, patch = {}, actor = {} }) {
   const po = await repo.getPO(client, poId);
   if (!po) throw new AppError("NOT_FOUND", "Purchase order not found", 404);
   if (po.status !== "DRAFT") throw new AppError("LOCKED", "Only a DRAFT purchase order can be edited", 422);
   await require("../../vault/document_signature/signed_paper.service").assertEditable(client, "PURCHASE_ORDER", poId);
   // Swapping the supplier on a draft is the second way one gets onto a PO.
   if (patch.supplier_id !== undefined) await assertSupplierUsable(client, patch.supplier_id);
+  const origin = originOf(po, patch);
   await client.query("BEGIN");
   try {
-    const fields = {};
+    if (origin.pr_id && origin.pr_id !== po.pr_id) await requests().assertOrderable(client, origin.pr_id);
+    const fields = { ...origin };
     for (const k of HEADER_FIELDS) if (patch[k] !== undefined) fields[k] = patch[k];
     if (fields.delivery_on !== undefined || fields.pay_days !== undefined) {
       const on = fields.delivery_on !== undefined ? fields.delivery_on : po.delivery_on;
       const days = fields.pay_days !== undefined ? fields.pay_days : po.pay_days;
       if (on && Number(days) > 0) fields.due_on = dueOn(on, days); else if (fields.delivery_on !== undefined || fields.pay_days !== undefined) fields.due_on = null;
     }
-    if (Object.keys(fields).length) await repo.update(client, poId, fields);
+    await repo.update(client, poId, fields);
     if (Array.isArray(items)) {
       await replaceItems(client, poId, items);
       await refreshTotals(client, poId, items);
@@ -108,15 +118,41 @@ async function updateDraft(client, { poId, items = null, patch = {}, actor: _act
       const kept = await repo.listItems(client, poId);
       if (kept.length) await refreshTotals(client, poId, kept);
     }
+    // Fewer than before, or another request altogether: each has more or less left to order.
+    for (const prId of new Set([po.pr_id, origin.pr_id].filter(Boolean))) await requests().followOrders(client, prId, { actor });
     await client.query("COMMIT");
     return get(client, poId);
   } catch (err) { await client.query("ROLLBACK"); throw err; }
 }
 
-async function transition(client, { poId, to, entityId = null, date = null, actor = {}, viaChain = false, proof = null, marks = null }) {
+/**
+ * What it comes from after this change: naming its request takes the reason
+ * away, and giving a reason takes the request away.
+ */
+function originOf(po, patch) {
+  const given = (k) => (patch[k] === undefined ? po[k] : patch[k]);
+  const byReason = patch.pr_id === undefined && !!patch.no_request_reason;
+  return comesFrom({ pr_id: byReason ? null : given("pr_id"), no_request_reason: given("no_request_reason"), no_request_note: given("no_request_note") });
+}
+
+/** What was ordered cannot be cancelled or written again once some of it is here. */
+async function assertNothingArrived(client, poId) {
+  if ((await goodsOf(client, [poId])).get(poId).state === "NONE") return;
+  throw new AppError("GOODS_ARRIVED", "Goods already arrived on this purchase order. Close it with what arrived, then make another order for the rest.", 422);
+}
+
+async function transition(client, { poId, to, reason = null, entityId = null, date = null, actor = {}, viaChain = false, proof = null, marks = null }) {
   const po = await repo.getPO(client, poId);
   if (!po) throw new AppError("NOT_FOUND", "Purchase order not found", 404);
+  if (to === "RECEIVED") {
+    throw new AppError("RECEIVE_THE_GOODS", "An order is received by recording what arrived, in Goods Received.", 422);
+  }
   assertTransition(po.status, to);
+  const because = String(reason || "").trim();
+  if (to === "CLOSED" && !because) {
+    throw new AppError("REASON_REQUIRED", "Say why this purchase order is closed now.", 422, { reason: ["required"] });
+  }
+  if (to === "CANCELLED") await assertNothingArrived(client, poId);
   // Approving directly while a chain is live would skip it entirely (W4). Only
   // the approval transition is guarded — issuing, receiving and cancelling are
   // not decisions the chain owns.
@@ -157,6 +193,7 @@ async function transition(client, { poId, to, entityId = null, date = null, acto
       }
     }
     if (to === "APPROVED_LOCKED") fields.approver_id = actor.user_id || null;
+    if (to === "CLOSED") Object.assign(fields, { closed_reason: because, closed_by: await resolveActorId(client, actor.user_id), closed_at: new Date().toISOString() });
     const updated = await repo.update(client, poId, fields);
     if (to === "ISSUED_LOCKED") {
       await documents.capture(client, { entityRef: ref(poId), docType: "PURCHASE_ORDER", status: "VERIFIED" });
@@ -176,7 +213,10 @@ async function transition(client, { poId, to, entityId = null, date = null, acto
     if (to === "CANCELLED") {
       await decisions.cancel(client, ref(poId), "Closed because the purchase order was cancelled.");
       await withdrawRequests(client, poId, "Closed because the purchase order was cancelled.", actor);
+      if (po.pr_id) await requests().followOrders(client, po.pr_id, { actor });
     }
+    // Nothing more comes on it, so nothing more is paid on it: what came is owed on its bills.
+    if (to === "CLOSED") await withdrawRequests(client, poId, "Closed because the purchase order was closed.", actor);
     await emitEvent(client, { eventTypeKey: events.transition(to), moduleKey: events.MODULE, entityRef: ref(poId), actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.transition(to), moduleKey: events.MODULE, entityRef: ref(poId), after: updated });
     const sealed = await approverSigns().seal(client, ref(poId), { actor, signing });
@@ -222,9 +262,8 @@ async function recordPayment(client, { poId, amount, paidOn, entryId, treasuryAc
   }
   const by = await resolveActorId(client, actor.user_id);
   await repo.insertPayment(client, { po_id: poId, amount, paid_on: paidOn, treasury_account_id: treasuryAccountId, entry_id: entryId, note, created_by: by });
-  const money = (await orderMoney.moneyOf(client, [poId])).get(poId);
-  const status = po.status === "CLOSED" ? "CLOSED" : poPayState(po.status, money.total, reachedOf(money));
-  if (status !== po.status) assertTransition(po.status, status);
+  const { money, status: stands } = await standing(client, poId);
+  const status = po.status === "CLOSED" ? "CLOSED" : stands;
   const updated = await repo.update(client, poId, {
     amount_paid: money.paid_here,
     ...(status === po.status ? {} : { status, paid_on: paidOn, paid_by: by }),
@@ -239,24 +278,46 @@ async function recordPayment(client, { poId, amount, paidOn, entryId, treasuryAc
 const reachedOf = (money) => (money.paid_here > money.total ? money.paid_here : Math.min(money.total, money.paid));
 
 /**
+ * Where an approved order stands: how far its goods came, and how far its money
+ * (BIL-13). Worked out from its receipts and its payments whichever came first,
+ * so paid then received ends where received then paid does. It is Received once
+ * all of it arrived, and closes when it is paid too. Some of it arrived, it stays
+ * where its money puts it, and its goods say Partly Received.
+ */
+async function standing(client, poId) {
+  const money = (await orderMoney.moneyOf(client, [poId])).get(poId);
+  const goods = (await goodsOf(client, [poId])).get(poId);
+  return { money, goods, status: poPayState(goods.state === "ALL" ? "RECEIVED" : "APPROVED_LOCKED", money.total, reachedOf(money)) };
+}
+
+/**
+ * Goods arrived on it: called by the receipt that says so, inside its
+ * transaction and with the order locked, and by nothing else. The last of them
+ * moves the order; the ones before leave it open.
+ */
+async function recordReceipt(client, { po, actor = {} }) {
+  const { status } = await standing(client, po.po_id);
+  if (status === po.status) return po;
+  const updated = await repo.update(client, po.po_id, { status });
+  await emitEvent(client, { eventTypeKey: events.transition(status), moduleKey: events.MODULE, entityRef: ref(po.po_id), actorUserId: actor.user_id || null });
+  await audit(client, { actorUserId: actor.user_id || null, action: events.transition(status), moduleKey: events.MODULE, entityRef: ref(po.po_id), before: { status: po.status }, after: updated });
+  return updated;
+}
+
+/**
  * Its bill was paid, or a paid one was reversed: the order stands where its
  * money stands (INV-41). Only what was paid on the order itself moved it, so one
  * whose bill was paid last stayed Approved, with nothing left to pay.
  *
- * Reversed, it goes back to where it was before any money, and up again to what
- * is still paid. One closed stays closed, and one somebody asked to reopen waits
- * for that answer. Inside the caller's transaction, with the order locked before
- * its bill.
+ * One closed stays closed, and one somebody asked to reopen waits for that
+ * answer. Inside the caller's transaction, with the order locked before its bill.
  */
 async function followBills(client, { poId, paidOn = null, actor = {} }) {
   const po = await repo.lockPO(client, poId);
-  if (!po || ![...PAYABLE, "PAID"].includes(po.status)) return po;
-  const money = (await orderMoney.moneyOf(client, [poId])).get(poId);
-  const reached = reachedOf(money);
-  const back = ["PAID", "PARTIAL"].includes(po.status) && reached < money.total;
-  const from = back ? ((await repo.wasReceived(client, poId)) ? "RECEIVED" : "APPROVED_LOCKED") : po.status;
-  const status = poPayState(from, money.total, reached);
+  if (!po || !OPEN.includes(po.status)) return po;
+  const { money, status } = await standing(client, poId);
   if (status === po.status) return po;
+  const back = ["PAID", "PARTIAL"].includes(po.status) && reachedOf(money) < money.total;
   const settled = ["PAID", "PARTIAL", "CLOSED"].includes(status);
   const by = settled ? await resolveActorId(client, actor.user_id) : null;
   const updated = await repo.update(client, poId, { status, paid_on: settled ? paidOn || po.paid_on : null, paid_by: by });
@@ -286,6 +347,7 @@ async function unlockTransition(client, { poId, action, reason = null, actor = {
   if (po.status !== step.from) {
     throw new AppError("BAD_STATE", `${action} needs a purchase order in ${step.from}; this one is ${po.status}`, 422);
   }
+  if (action !== "DENY_UNLOCK") await assertNothingArrived(client, poId);
   if (action === "REQUEST_UNLOCK" && !String(reason || "").trim()) {
     throw new AppError("REASON_REQUIRED", "Say why the purchase order needs reopening", 422);
   }
@@ -346,19 +408,36 @@ async function unlockTransition(client, { poId, action, reason = null, actor = {
   } catch (err) { await client.query("ROLLBACK"); throw err; }
 }
 
+/**
+ * Each with what it was asked, paid, and still is to be (`money`), and what
+ * arrived of it (`receipt`). One closed has nothing more to ask: what is left is
+ * what its bills still owe.
+ */
+async function shown(client, found) {
+  const rows = await orderMoney.withMoney(client, found);
+  const goods = await goodsOf(client, rows.map((r) => r.po_id));
+  const closed = await orderMoney.moneyOf(client, rows.filter((r) => r.closed_reason).map((r) => r.po_id));
+  return rows.map((r) => {
+    const m = closed.get(r.po_id);
+    return {
+      ...r, receipt: goods.get(r.po_id),
+      ...(m ? { money: { ...r.money, left: Math.max(0, Math.round((m.billed - m.paid) * 100) / 100), to_request: 0 } } : {}),
+    };
+  });
+}
+
 async function get(client, id) {
   const found = await repo.getPO(client, id);
   if (!found) return null;
-  const [po] = await orderMoney.withMoney(client, [found]);
+  const [po] = await shown(client, [found]);
   po.items = await repo.listItems(client, id);
   po.payments = await repo.listPayments(client, id);
   return po;
 }
-/** Each with what it was asked, paid, and still is to be (`money`). */
-const list = async (client, q) => orderMoney.withMoney(client, await repo.listPO(client, q));
+const list = async (client, q = {}) => shown(client, await repo.listPO(client, q));
 
 // A cleared approval chain approves+locks the issued PO (BUILD_CONVENTIONS §2/§5).
 // In one transaction with the decision: its last approver signs it (approver-signs.js).
 onApproved.register("purchase_order", (client, { id, actor }) => transition(client, { poId: id, to: "APPROVED_LOCKED", actor: actor || {}, viaChain: true }), { atomic: true });
 
-module.exports = { createDraft, updateDraft, transition, recordPayment, followBills, unlockTransition, get, list, assertSupplierUsable };
+module.exports = { createDraft, updateDraft, transition, recordPayment, recordReceipt, followBills, unlockTransition, get, list, assertSupplierUsable };

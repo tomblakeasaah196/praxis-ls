@@ -46,7 +46,7 @@ d("signature boxes and numbers (real Postgres)", () => {
 
   async function order({ approved = true } = {}) {
     const orders = at("procurement/purchase_order/purchase_order.service");
-    const po = await orders.createDraft(c, { supplierId: supplier, currency: "XAF", items: [{ label: "Tyres", qty: 2, unit_price: 50000 }], actor: buyer });
+    const po = await orders.createDraft(c, { supplierId: supplier, currency: "XAF", noRequestReason: "URGENT", items: [{ label: "Tyres", qty: 2, unit_price: 50000 }], actor: buyer });
     if (!approved) return po.po_id;
     await orders.transition(c, { poId: po.po_id, to: "ISSUED_LOCKED", entityId: ENTITY, date: today, actor: buyer });
     const { approval_task_id: approvalTaskId } = await waiting(`purchase_order:${po.po_id}`);

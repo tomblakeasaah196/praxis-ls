@@ -1,18 +1,24 @@
 /** Purchase order (MOD-60) — pure lifecycle + totals.
- *  DRAFT→ISSUED_LOCKED→APPROVED_LOCKED→RECEIVED→CLOSED (or CANCELLED from DRAFT/ISSUED). */
+ *  DRAFT→ISSUED_LOCKED→APPROVED_LOCKED, then paid and received in either order,
+ *  whole or in parts (BIL-13), →CLOSED (or CANCELLED before anything arrives). */
 "use strict";
-const { rounding: { round, percentOf } } = require("@praxis/shared");
+const { orderWithoutRequest, rounding } = require("@praxis/shared");
+const { round, percentOf } = rounding;
 const { AppError } = require("../../../utils/errors");
 
+/**
+ * The moves somebody makes. How far an approved order is paid and received is
+ * not one of them: that is worked out from its payments and its receipts
+ * (`poPayState`). What a person may still say is that nothing more will come
+ * on it, with the reason: CLOSED.
+ */
 const NEXT = {
   DRAFT: ["ISSUED_LOCKED", "CANCELLED"],
   ISSUED_LOCKED: ["APPROVED_LOCKED", "CANCELLED"],
-  APPROVED_LOCKED: ["RECEIVED", "PARTIAL", "PAID", "CANCELLED"],
-  // A PO paid in instalments (10721) — the legacy po_mark_paid story. PARTIAL
-  // may also move to RECEIVED (goods arrive after a first payment).
-  PARTIAL: ["PAID", "RECEIVED"],
+  APPROVED_LOCKED: ["CLOSED", "CANCELLED"],
+  PARTIAL: ["CLOSED"],
   RECEIVED: ["CLOSED"],
-  PAID: [],
+  PAID: ["CLOSED"],
   // The unlock loop (10721, mirroring costing 10718): UNLOCK returns to DRAFT,
   // DENY_UNLOCK back to APPROVED_LOCKED. Reached only via unlockTransition.
   UNLOCK_REQUESTED: ["DRAFT", "APPROVED_LOCKED"],
@@ -37,13 +43,36 @@ const UNLOCK_FLOW = {
 
 /** An order money can be asked for: approved, and not yet paid in full or closed. */
 const PAYABLE = ["APPROVED_LOCKED", "PARTIAL", "RECEIVED"];
+/** Approved and not finished: goods may arrive on it, whatever was paid (BIL-13). */
+const OPEN = [...PAYABLE, "PAID"];
+
+/**
+ * What an order comes from (BIL-13): the approved purchase request it names, or
+ * the reason it has none. Returns the columns to store: an order with its
+ * request keeps no reason.
+ */
+function comesFrom({ pr_id: prId, no_request_reason: reason, no_request_note: note }) {
+  if (prId) return { pr_id: prId, no_request_reason: null, no_request_note: null };
+  const said = String(note || "").trim() || null;
+  if (!reason) {
+    throw new AppError("REQUEST_OR_REASON", "Choose the purchase request of this order, or say why it has none.", 422, { no_request_reason: ["required"] });
+  }
+  if (!orderWithoutRequest.CODES.includes(reason)) {
+    throw new AppError("BAD_REASON", "Choose one of the reasons an order can have no purchase request.", 422, { no_request_reason: ["invalid"] });
+  }
+  if (reason === orderWithoutRequest.OTHER && !said) {
+    throw new AppError("REASON_NEEDED", "Say in a few words why this order has no purchase request.", 422, { no_request_note: ["required"] });
+  }
+  return { pr_id: null, no_request_reason: reason, no_request_note: reason === orderWithoutRequest.OTHER ? said : null };
+}
 
 /**
  * The status a PO is in once `paid` of `requested` has been paid — DERIVED,
  * never set by hand (same rule as cash_request.disbursementState and
- * supplier_invoice.payState). A RECEIVED PO that is fully paid closes (the
- * delivery and the settlement are both done); a RECEIVED PO partly paid keeps
- * its delivery state — the money figure lives on amount_paid. Over-payment is
+ * supplier_invoice.payState). `current` is where its goods put it: RECEIVED once
+ * all of them arrived, and that one closes when it is paid in full (the delivery
+ * and the settlement are both done); a RECEIVED PO partly paid keeps its
+ * delivery state — the money figure lives on amount_paid. Over-payment is
  * refused, not clamped: the money has left the treasury by the time this runs.
  */
 function poPayState(current, requested, paid) {
@@ -102,4 +131,4 @@ function dueOn(deliveryOn, payDays) {
   return d.toISOString().slice(0, 10);
 }
 
-module.exports = { NEXT, assertTransition, computeTotals, netPayable, dueOn, UNLOCK_FLOW, PAYABLE, poPayState };
+module.exports = { NEXT, assertTransition, comesFrom, computeTotals, netPayable, dueOn, UNLOCK_FLOW, PAYABLE, OPEN, poPayState };

@@ -1,5 +1,6 @@
 "use strict";
 const service = require("./purchase_order.service");
+const purchaseRequests = require("../purchase_request/purchase_request.service");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { enqueueDocument } = require("../../../services/documents/generate");
 const signingProof = require("../../vault/document_signature/signing-proof.service");
@@ -13,6 +14,9 @@ const headerOf = (b) => {
   return out;
 };
 
+/** The request it comes from, or why it has none (BIL-13): only what was sent. */
+const originOf = (b) => ({ pr_id: b.pr_id, no_request_reason: b.no_request_reason, no_request_note: b.no_request_note });
+
 module.exports = {
   list: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.list(c, req.query)) })),
   get: asyncHandler(async (req, res) => {
@@ -20,21 +24,29 @@ module.exports = {
     if (!row) throw new AppError("NOT_FOUND", "Purchase order not found", 404);
     res.json({ data: row });
   }),
+  requests: asyncHandler(async (req, res) => {
+    res.json({ data: await req.tenantDb((c) => purchaseRequests.toOrder(c, { q: req.query.q, limit: req.query.limit }, req.scope_ids ?? null)) });
+  }),
+  request: asyncHandler(async (req, res) => {
+    const [row] = await req.tenantDb((c) => purchaseRequests.toOrder(c, { id: req.params.id }, req.scope_ids ?? null));
+    if (!row) throw new AppError("NOT_FOUND", "Purchase request not found", 404);
+    res.json({ data: row });
+  }),
   create: asyncHandler(async (req, res) => {
     const b = req.body;
-    const data = await req.tenantDb((c) => service.createDraft(c, { prId: b.pr_id, supplierId: b.supplier_id, dossierId: b.dossier_id, expenseCategory: b.expense_category, items: b.items || [], actor: actor(req), ...headerOf(b) }));
+    const data = await req.tenantDb((c) => service.createDraft(c, { prId: b.pr_id, noRequestReason: b.no_request_reason, noRequestNote: b.no_request_note, supplierId: b.supplier_id, dossierId: b.dossier_id, expenseCategory: b.expense_category, items: b.items || [], actor: actor(req), ...headerOf(b) }));
     res.status(201).json({ data });
   }),
   update: asyncHandler(async (req, res) => {
     const b = req.body;
-    const data = await req.tenantDb((c) => service.updateDraft(c, { poId: req.params.id, items: b.items || null, patch: { supplier_id: b.supplier_id, dossier_id: b.dossier_id, expense_category: b.expense_category, ...headerOf(b) }, actor: actor(req) }));
+    const data = await req.tenantDb((c) => service.updateDraft(c, { poId: req.params.id, items: b.items || null, patch: { supplier_id: b.supplier_id, dossier_id: b.dossier_id, expense_category: b.expense_category, ...originOf(b), ...headerOf(b) }, actor: actor(req) }));
     res.json({ data });
   }),
   transition: asyncHandler(async (req, res) => {
     const b = req.body;
     // Approving signs: the approver's confirmation and their own signature, read from who is signed in.
     const signing = await signingProof.withMarks(req);
-    const data = await req.tenantDb((c) => service.transition(c, { poId: req.params.id, to: b.to, entityId: b.entity_id, date: b.date, actor: actor(req), ...signing }));
+    const data = await req.tenantDb((c) => service.transition(c, { poId: req.params.id, to: b.to, reason: b.reason, entityId: b.entity_id, date: b.date, actor: actor(req), ...signing }));
     // Auto-generate the supplier-facing PO PDF the moment it is issued
     // (DOCUMENT_TEMPLATES_PLAN §6 — final_invoice is the exemplar).
     if (data && data.status === "ISSUED_LOCKED") {

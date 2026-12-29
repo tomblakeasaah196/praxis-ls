@@ -2350,6 +2350,8 @@ Every mounted route, grouped by path prefix.
 | PATCH | `/api/tenant/purchase-orders/:id` | — |
 | POST | `/api/tenant/purchase-orders/:id/transition` | — |
 | POST | `/api/tenant/purchase-orders/:id/unlock` | — |
+| GET | `/api/tenant/purchase-orders/requests` | — |
+| GET | `/api/tenant/purchase-orders/requests/:id` | — |
 
 ### `tenant/purchase-requests`
 

@@ -52,12 +52,14 @@ describe("what an order's payments make of it (10721, BIL-08)", () => {
   test("over-payment is refused, not clamped", () => {
     expect(() => poRules.poPayState("APPROVED_LOCKED", 1000, 1000.01)).toThrow();
   });
-  test("the lifecycle admits the payment states", () => {
-    expect(poRules.NEXT.APPROVED_LOCKED).toEqual(
-      expect.arrayContaining(["RECEIVED", "PARTIAL", "PAID", "CANCELLED"]),
-    );
-    expect(poRules.NEXT.PARTIAL).toEqual(expect.arrayContaining(["PAID", "RECEIVED"]));
-    expect(poRules.NEXT.PAID).toEqual([]);
+  test("nobody marks an order paid or received: its payments and its receipts do (BIL-13)", () => {
+    const moves = Object.entries(poRules.NEXT).filter(([from]) => from !== "UNLOCK_REQUESTED").flatMap(([, to]) => to);
+    expect(moves).not.toEqual(expect.arrayContaining([expect.stringMatching(/RECEIVED|PARTIAL|PAID/)]));
+    // Approved, and whatever was paid or received since, it can be closed with what arrived.
+    for (const from of poRules.OPEN) expect(poRules.NEXT[from]).toContain("CLOSED");
+    // Money that left is not cancelled away.
+    expect(poRules.NEXT.APPROVED_LOCKED).toContain("CANCELLED");
+    for (const from of ["PARTIAL", "RECEIVED", "PAID"]) expect(poRules.NEXT[from]).not.toContain("CANCELLED");
   });
 });
 
