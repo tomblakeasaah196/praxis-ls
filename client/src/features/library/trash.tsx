@@ -61,7 +61,7 @@ const useRemoved = (canAdd: boolean) => useResource(() => (canAdd ? referenceApi
  * their own: they are not on the Library's documents table, they are a handful,
  * and whoever may add one may put one back. Nothing to show, nothing drawn.
  */
-function RemovedReferences({ list, canPurge }: { list: ReturnType<typeof useRemoved>; canPurge: boolean }) {
+function RemovedReferences({ list, canAdd, canPurge }: { list: ReturnType<typeof useRemoved>; canAdd: boolean; canPurge: boolean }) {
   const [confirm, confirmDialog] = useConfirm();
   const [busy, setBusy] = React.useState<string | null>(null);
   const toast = useToast();
@@ -106,12 +106,14 @@ function RemovedReferences({ list, canPurge }: { list: ReturnType<typeof useRemo
       label: "",
       render: (d) => (
         <div className="flex justify-end gap-2 whitespace-nowrap">
-          <Button
-            size="sm" variant="outline" loading={busy === d.document_id} disabled={!!busy}
-            onClick={() => void act(d, () => referenceApi.restore(d.document_id), tv("{{name}} is back in Learning.", { name: nameOf(d) }))}
-          >
-            {tr("Restore")}
-          </Button>
+          {canAdd && (
+            <Button
+              size="sm" variant="outline" loading={busy === d.document_id} disabled={!!busy}
+              onClick={() => void act(d, () => referenceApi.restore(d.document_id), tv("{{name}} is back in Learning.", { name: nameOf(d) }))}
+            >
+              {tr("Restore")}
+            </Button>
+          )}
           {canPurge && (
             <Button size="sm" variant="ghost" className="shrink-0" disabled={!!busy} onClick={() => void deleteForGood(d)}>
               {tr("Delete for Good")}
@@ -144,7 +146,8 @@ export function TrashPage() {
   // A staff paper comes here too, removed on its employee or in the Library (audit D6).
   const canStaff = useCan("MOD-12")("delete");
   const canPurge = useCan("MOD-64")("delete");
-  const removed = useRemoved(useCan("MOD-64")("create"));
+  const canAdd = useCan("MOD-64")("create");
+  const removed = useRemoved(canAdd);
   const besideOthers = Boolean(removed.data?.length);
 
   React.useEffect(() => setPage(0), [search]);
@@ -256,7 +259,7 @@ export function TrashPage() {
       />
       <HubTabs />
       {confirmDialog}
-      <RemovedReferences list={removed} canPurge={canPurge} />
+      <RemovedReferences list={removed} canAdd={canAdd} canPurge={canPurge} />
 
       <div className="mb-3 flex justify-end">
         <Input

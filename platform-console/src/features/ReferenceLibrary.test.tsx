@@ -31,7 +31,7 @@ const draft = (files: ReferenceFile[], label: string | null = "2026") => ({ edit
 
 const show = async (documents: ReferenceDocument[]) => {
   api.list.mockResolvedValue({
-    documents, max_bytes: 100 * 1024 * 1024, topics: [{ key: "customs", name: "Customs" }], regions: [{ code: "CEMAC", name: "CEMAC", group: "Regions" }],
+    documents, max_bytes: 50 * 1024 * 1024, topics: [{ key: "customs", name: "Customs" }], regions: [{ code: "CEMAC", name: "CEMAC", group: "Regions" }],
   });
   render(<ToastProvider><ReferenceLibrary /></ToastProvider>);
   await screen.findByRole("heading", { name: /^Learning/ });
@@ -71,13 +71,18 @@ describe("Learning", () => {
     await waitFor(() => expect(publish.disabled).toBe(false));
   });
 
-  it("says which edition a new one replaces, and asks before it is unpublished", async () => {
+  it("asks before a document is unpublished", async () => {
     const user = userEvent.setup();
-    await show([doc({ draft: draft([file()]) })]);
+    await show([doc()]);
     await user.click(screen.getByRole("button", { name: "Unpublish" }));
     expect(screen.getByText(/No company can read it from this moment/)).toBeTruthy();
     expect(api.unpublish).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "Cancel" }));
+  });
+
+  it("says which edition a new one replaces, and keeps Unpublish away meanwhile", async () => {
+    const user = userEvent.setup();
+    await show([doc({ draft: draft([file()]) })]);
+    expect(screen.queryByRole("button", { name: "Unpublish" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Customs Code" }));
     expect(screen.getByText(/Publishing replaces 2019 Edition for every company at once/)).toBeTruthy();
     api.publish.mockResolvedValue(doc());

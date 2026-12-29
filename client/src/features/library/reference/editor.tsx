@@ -62,7 +62,7 @@ const needs = (m: ReferenceMissing): string =>
     both_alone: tr("One file only, as the first one holds both languages"),
     twice: tr("A different language for each file"),
     // Asked of the included ones only, by whoever keeps those.
-    label: tr("Its edition"),
+    label: tr("The edition of the text"), // @prose:keep an entry of a list of what is needed, not a label
     text_date: tr("The date of the text"),
     right: "",
     permission: "",
@@ -72,7 +72,7 @@ const wordsOf = (state: ReferenceFile["words_state"]): { label: string; tone: To
   ({
     reading: { label: tr("Reading Its Words"), tone: "blue" as const },
     ready: { label: tr("Words Read"), tone: "ok" as const },
-    scan: { label: tr("Pages Are Pictures"), tone: "warn" as const },
+    scan: { label: tr("Scan"), tone: "warn" as const },
     locked: { label: tr("Needs a Password"), tone: "bad" as const },
     failed: { label: tr("Words Not Read"), tone: "bad" as const },
   })[state];
@@ -156,7 +156,7 @@ function FileCard({ file: f, notYet, onChange, onReadAgain, onRemove }: {
       </div>
       {!f.language && (f.words_state === "scan" || f.words_state === "ready") && (
         <p className="text-xs text-muted-foreground">
-          {f.words_state === "scan" ? tr("Its pages are pictures, so its language cannot be read. Choose it.") : tr("Its language could not be told from its words. Choose it.")}
+          {f.words_state === "scan" ? tn(f.pages ?? 1, "This is a scan of 1 page, so its language cannot be read. Choose it.", "This is a scan of {{n}} pages, so its language cannot be read. Choose it.") : tr("Its language could not be told from its words. Choose it.")}
         </p>
       )}
       <div className="grid gap-3 sm:grid-cols-2">

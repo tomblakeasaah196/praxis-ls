@@ -24,7 +24,7 @@ export const NEEDS: Record<ReferenceMissing, string> = {
 export const WORDS: Record<ReferenceFile["words_state"], { label: string; tone: Tone }> = {
   reading: { label: "Reading Its Words", tone: "info" },
   ready: { label: "Words Read", tone: "ok" },
-  scan: { label: "Pages Are Pictures", tone: "warn" },
+  scan: { label: "Scan", tone: "warn" },
   locked: { label: "Needs a Password", tone: "bad" },
   failed: { label: "Words Not Read", tone: "bad" },
 };

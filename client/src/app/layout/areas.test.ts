@@ -100,7 +100,7 @@ const HUB_COMPONENT_KEYS: Record<string, string[]> = {
   ],
   // The Configure round (10/12/2026): Vault & Compliance, Governance & Security
   // and AI Control became one Control section, and Library its own item.
-  "/library": ["documents", "reference", "trash"],
+  "/library": ["documents", "learning", "trash"],
   "/control": [
     "overview",
     "approvals",

@@ -29,7 +29,7 @@ const openAs = (modules: string[]) =>
         <Routes>
           <Route path="library" element={<LibraryHub />} />
           <Route path="library/documents" element={<Where />} />
-          <Route path="library/reference" element={<Where />} />
+          <Route path="library/learning" element={<Where />} />
         </Routes>
       </MemoryRouter>
     </Knows>,
