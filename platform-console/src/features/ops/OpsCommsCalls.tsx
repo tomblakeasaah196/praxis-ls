@@ -39,14 +39,16 @@ const WINDOWS = [7, 30, 90];
  * majority and is shown for scale; the other three are the signal, because
  * each names a different fault:
  *
- *   disconnected  the liveness sweep ended it — both devices unreachable
- *   ice_failed    the media path never came back; often a missing TURN relay
+ *   disconnected  the sound was lost and did not come back: a device said so,
+ *                 or neither side was heard from (the liveness check)
+ *   ice_failed    answered, and no sound ever came; often a missing TURN
+ *                 relay. Before 29/12/2026 a lost call was stored as this too
  *   max_duration  the 30-minute cap, which is a product question, not a fault
  */
 const END_REASON_LABEL: Record<string, string> = {
   hangup: "Somebody hung up",
-  disconnected: "Both devices lost connection",
-  ice_failed: "Audio path failed",
+  disconnected: "Connection lost during the call",
+  ice_failed: "Sound never connected",
   max_duration: "Hit the 30-minute cap",
   "reason not recorded": "Reason not recorded",
 };
@@ -204,10 +206,9 @@ export function OpsCommsCalls() {
               </table>
               <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>
                 Answered calls only: a ring that timed out is counted in Started, not here.
-                A rising <strong>Audio path failed</strong> across tenants usually means no TURN
+                A rising <strong>Sound never connected</strong> across tenants usually means no TURN
                 relay is configured, so calls between mobile networks cannot connect. A rising
-                <strong> Both devices lost connection</strong> is a network or socket problem
-                rather than a media one.
+                <strong> Connection lost during the call</strong> is the network the callers are on.
               </div>
             </Card>
           )}

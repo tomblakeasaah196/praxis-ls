@@ -65,7 +65,37 @@
  * instant it parks rather than on the next page load.
  */
 import * as React from "react";
+import { activity } from "./activity";
 import { probeNow } from "./connection";
+
+/*
+ * NOTHING RELOADS THE PAGE DURING A CALL (owner, 29/12/2026).
+ *
+ * An update pressed in ANOTHER window reaches this one too: the new worker
+ * claims every tab, and the plugin (its `controlling` listener, in
+ * vite-plugin-pwa's register script) answers by reloading. On a call that hung
+ * up on two people, and nobody had touched this window. So the change of worker
+ * is heard here first, kept from everybody else, and answered with the same
+ * reload once the call is over.
+ */
+if (typeof navigator !== "undefined") {
+  navigator.serviceWorker?.addEventListener?.("controllerchange", (e) => {
+    if (!activity.onCall()) return;
+    e.stopImmediatePropagation();
+    reloadAfterCall();
+  }, { capture: true });
+}
+
+/** One reload, however many things asked for it while the call was on. */
+let reloadWaiting = false;
+function reloadAfterCall(): void {
+  if (reloadWaiting) return;
+  reloadWaiting = true;
+  activity.afterCall(() => {
+    reloadWaiting = false;
+    window.location.reload();
+  });
+}
 
 let updateReady = false;
 let applying = false;
@@ -517,7 +547,7 @@ export function applyPendingUpdate(): void {
   const reload = () => {
     if (reloaded) return;
     reloaded = true;
-    window.location.reload();
+    reloadAfterCall();
   };
 
   const sw = navigator.serviceWorker;
@@ -581,7 +611,7 @@ export function reloadIntoNewestBuild(): void {
   const reload = () => {
     if (reloaded) return;
     reloaded = true;
-    window.location.reload();
+    reloadAfterCall();
   };
   const sw = navigator.serviceWorker;
   if (!sw) {

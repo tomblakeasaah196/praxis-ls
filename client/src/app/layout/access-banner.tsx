@@ -30,10 +30,12 @@
 import { Callout } from "@/components/ui/callout";
 import { XIcon } from "@/components/ui/icons";
 import { tr } from "@/lib/i18n";
+import { useLeaveCall } from "@/lib/use-leave-call";
 import { useShell } from "./shell-context";
 
 export function AccessBanner() {
   const { grantNotice, dismissGrantNotice } = useShell();
+  const [leaveCall, leaveCallDialog] = useLeaveCall();
   if (!grantNotice) return null;
 
   return (
@@ -45,7 +47,7 @@ export function AccessBanner() {
           <div className="flex items-center gap-1">
             <button
               type="button"
-              onClick={() => window.location.reload()}
+              onClick={() => void leaveCall(() => window.location.reload())}
               className="rounded-md px-2 py-1 text-xs font-semibold text-brand-blue-ink hover:underline"
             >
               {tr("Reload")}
@@ -63,6 +65,7 @@ export function AccessBanner() {
       >
         {tr("Your access permissions have been updated. Reload to apply changes.")}
       </Callout>
+      {leaveCallDialog}
     </div>
   );
 }

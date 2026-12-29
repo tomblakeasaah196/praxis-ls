@@ -10,13 +10,14 @@
  * the strip steps aside in turn, so End call is never on screen twice
  * (call-view.ts). It sits in the thread's layout flow.
  */
+import * as React from "react";
 import { tr, trc, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { PhoneIcon, PhoneDownIcon, MicIcon, MicOffIcon, ExpandIcon } from "@/components/ui/icons";
 import { useCall, answer, decline, hangup, setMuted } from "./call-session";
-import { RecordingNotice, PeerMutedLine } from "./call-parts";
+import { AnswerProblem, CalledMeanwhileLine, KeepScreenOnNote, PeerMutedLine, RecordingNotice } from "./call-parts";
 import { fmtClock, ringingFor, RING_WINDOW_S } from "./call-time";
-import { useCallView, setCallView } from "./call-view";
+import { useCallView, setCallView, stripOnScreen } from "./call-view";
 
 /** The strip for `groupId`'s call, or nothing when no call is on it. */
 export function ThreadCallStrip({ groupId }: { groupId: string | null | undefined }) {
@@ -24,6 +25,7 @@ export function ThreadCallStrip({ groupId }: { groupId: string | null | undefine
   const live = !!groupId && call.call?.group_id === groupId
     && call.phase !== "idle" && call.phase !== "ended";
   const view = useCallView();
+  React.useLayoutEffect(() => (groupId ? stripOnScreen(groupId) : undefined), [groupId]);
   if (!live) return null;
   const who = call.peerName || tr("Someone");
 
@@ -54,6 +56,7 @@ export function ThreadCallStrip({ groupId }: { groupId: string | null | undefine
             </Button>
           )}
         </div>
+        <AnswerProblem text={call.answerError} />
         {call.recordingEnabled && <RecordingNotice future />}
       </section>
     );
@@ -97,6 +100,8 @@ export function ThreadCallStrip({ groupId }: { groupId: string | null | undefine
       {/* Under the row, in the flow: the other side's microphone. The name is
           on the row above, so the short form is enough. */}
       <PeerMutedLine muted={call.peerMuted === true && call.phase === "in_call"} />
+      <CalledMeanwhileLine called={call.calledMeanwhile} />
+      <KeepScreenOnNote />
     </section>
   );
 }

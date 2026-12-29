@@ -69,6 +69,7 @@ import {
   useUpdateReady,
 } from "@/lib/pwa-update";
 import { isEditing } from "@/lib/is-editing";
+import { useLeaveCall } from "@/lib/use-leave-call";
 import { isApple } from "@/lib/keys";
 import { useHoldMenu } from "./use-hold-menu";
 
@@ -241,9 +242,11 @@ export function NavRefresh() {
     }
   }, [qc, bump, setArmedBoth]);
 
+  // On a call, both ways of reloading ask first (use-leave-call.tsx).
+  const [leaveCall, leaveCallDialog] = useLeaveCall();
   const hardReload = React.useCallback(() => {
-    window.location.reload();
-  }, []);
+    void leaveCall(() => window.location.reload());
+  }, [leaveCall]);
 
   // The armed refresh, fired by the connection monitor's own transition back to
   // reachable — not by `navigator.onLine`, which is true on a captive-portal
@@ -338,7 +341,7 @@ export function NavRefresh() {
       >
         <DropdownLabel>{navT(t, "Refresh")}</DropdownLabel>
         {updateReady && (
-          <DropdownItem onSelect={applyPendingUpdate}>
+          <DropdownItem onSelect={() => void leaveCall(applyPendingUpdate)}>
             <span className="flex min-w-0 flex-col">
               <span className="truncate leading-tight">
                 {navT(t, "Reload into new version")}
@@ -364,6 +367,7 @@ export function NavRefresh() {
           />
         </DropdownItem>
       </DropdownMenu>
+      {leaveCallDialog}
     </div>
   );
 }

@@ -29,8 +29,10 @@ export function rtcConfiguration(ice: IceConfig): RTCConfiguration {
     iceTransportPolicy: ice.iceTransportPolicy === "relay" ? "relay" : "all",
   };
 }
-/** Give the media path this long after the answer before declaring
- *  ice_failed — slow yards and cold NATs are normal, a minute is not. */
+/** Sound has to come within this long of the ANSWER, on both sides, or the call
+ *  has failed: slow yards and cold NATs are normal, a minute is not. Counted
+ *  from the answer and not from the first description to arrive: on a dead live
+ *  connection none ever does, and "Connecting" then had no end (FN-5). */
 export const ICE_GRACE_MS = 30_000;
 
 /** Recovery window after ICE drops mid-call. A Wi-Fi → 4G switch needs the
@@ -55,6 +57,9 @@ export const MEDIA_BEAT_MS = 20_000;
  *  human signal — a faster poll buys nothing but CPU on a phone that is already
  *  encoding Opus. */
 export const STATS_INTERVAL_MS = 2000;
+
+/** The quality dot judges this much of the call: the last ten seconds. */
+export const QUALITY_WINDOW_MS = 10_000;
 
 /** Where the noise filter ended up. `unavailable` is a first-class outcome,
  *  not an error: the call is fine, the filter is not there, and §4.7 says the
@@ -274,6 +279,7 @@ export class CallEngine {
   private restartAttempts = 0;
   private recovering = false;
   quality: QualitySample = { state: "good", rttMs: null, jitterMs: null, lossPct: null };
+  private statsWindow = new StatsWindow();
 
   constructor(events: EngineEvents, isCaller: boolean) {
     this.events = events;
@@ -298,6 +304,22 @@ export class CallEngine {
   /** True once an answer to one of our offers has been applied. */
   get hasRemoteAnswer(): boolean {
     return this.answered;
+  }
+
+  /** Has this call ever had sound here? "Connection lost" and "could not
+   *  connect" are told apart by it. */
+  get hadSound(): boolean {
+    return this.connectedAt > 0;
+  }
+
+  /**
+   * The call has been answered: sound has ICE_GRACE_MS to come. Called by the
+   * session at the answer, on both sides. Once: a description that arrives late
+   * does not start the count again.
+   */
+  expectMedia(): void {
+    if (this.connectedAt || this.iceGraceTimer || this.phase === "ended") return;
+    this.iceGraceTimer = setTimeout(() => this.fail("ice_timeout"), ICE_GRACE_MS);
   }
 
   /** The noise filter's current state, for the overlay. */
@@ -556,7 +578,7 @@ export class CallEngine {
       const answer = pc.localDescription;
       if (answer?.sdp) this.events.onSignal?.(answer.sdp, "answer");
     }
-    if (!this.connectedAt) this.armIceGrace();
+    this.expectMedia();
   }
 
   /** A remote offer (kept for callers of the pre-PR-4 API). */
@@ -846,7 +868,7 @@ export class CallEngine {
     const tick = async () => {
       try {
         const report = await this.pc!.getStats!();
-        const sample = readStats(report);
+        const sample = this.statsWindow.read(report);
         this.quality = sample;
         this.events.onQuality?.(sample);
         const hint = playoutDelayForSample(sample);
@@ -959,10 +981,6 @@ export class CallEngine {
     this.events.onFailed?.(reason);
   }
 
-  private armIceGrace() {
-    this.clearIceGrace();
-    this.iceGraceTimer = setTimeout(() => this.fail("ice_timeout"), ICE_GRACE_MS);
-  }
   private clearIceGrace() {
     if (this.iceGraceTimer) clearTimeout(this.iceGraceTimer);
     this.iceGraceTimer = null;
@@ -1092,6 +1110,54 @@ export function readStats(report: unknown): QualitySample {
   }
 
   return { state: qualityFor({ rttMs, jitterMs, lossPct }), rttMs, jitterMs, lossPct };
+}
+
+/** The audio packets that arrived and the ones that did not, since the call
+ *  began: the browser's own counters. Null before there is a stream. */
+function packetTotals(report: unknown): { lost: number; received: number } | null {
+  let out: { lost: number; received: number } | null = null;
+  const add = (v: unknown) => {
+    const e = v as Record<string, unknown>;
+    if (String(e.type || "") !== "inbound-rtp" || String(e.kind || "audio") !== "audio") return;
+    const lost = Number(e.packetsLost);
+    const received = Number(e.packetsReceived);
+    if (Number.isFinite(lost) && Number.isFinite(received)) out = { lost, received };
+  };
+  (report as { forEach?: (cb: (v: unknown) => void) => void } | null)?.forEach?.(add);
+  return out;
+}
+
+/**
+ * readStats() over the last QUALITY_WINDOW_MS (owner, 29/12/2026).
+ *
+ * The packet counters only ever grow, so read on their own they answer for the
+ * whole call: a very bad minute after ten good ones still came out "fair". The
+ * loss here is what the counters gained since the reading ten seconds ago. The
+ * round trip and the jitter are the browser's current values already.
+ */
+export class StatsWindow {
+  private seen: Array<{ at: number; lost: number; received: number }> = [];
+
+  read(report: unknown, now = Date.now()): QualitySample {
+    const sample = readStats(report);
+    const totals = packetTotals(report);
+    if (!totals) return sample;
+    const last = this.seen[this.seen.length - 1];
+    // Counters that went back are a new stream's: what came before is not its.
+    if (last && totals.received < last.received) this.seen = [];
+    // The newest reading that is a whole window old is where the count starts.
+    while (this.seen.length > 1 && this.seen[1].at <= now - QUALITY_WINDOW_MS) this.seen.shift();
+    const from = this.seen[0];
+    this.seen.push({ at: now, ...totals });
+    if (!from) return sample;
+    const lost = Math.max(0, totals.lost - from.lost);
+    const expected = lost + (totals.received - from.received);
+    let lossPct: number | null = null;
+    if (expected > 0) lossPct = Number(((lost / expected) * 100).toFixed(2));
+    // A whole window with nothing in it is not a clean sheet: nothing arrives.
+    else if (now - from.at >= QUALITY_WINDOW_MS) lossPct = 100;
+    return { ...sample, lossPct, state: qualityFor({ ...sample, lossPct }) };
+  }
 }
 
 /** How loud each side is right now, 0 to 1, as the browser measures it. */

@@ -49,6 +49,19 @@ describe("the certified conversation, on paper", () => {
     expect(html).not.toContain("<i>Jean</i>");
   });
 
+  // Every call whose connection went was stored FAILED until 29/12/2026, and
+  // this paper said such a call "could not connect" after ten minutes of talk.
+  it("a call that took place is certified as answered, however it was stored", () => {
+    const at = "2026-12-22T09:00:00.000Z";
+    const call = (over) => words(print({
+      items: [{ type: "call", id: "c-1", at, caller: 0, callee: 1, connected_at: at, ended_at: "2026-12-22T09:03:00.000Z", ...over }],
+    }));
+    expect(call({ status: "FAILED", seconds: 180 })).toMatch(/answered, lasted 3/);
+    expect(call({ status: "ENDED", seconds: 180 })).toMatch(/answered, lasted 3/);
+    expect(call({ status: "FAILED", seconds: 0 })).toContain("could not connect");
+    expect(call({ status: "FAILED", seconds: 0, connected_at: null })).toContain("could not connect");
+  });
+
   it.each(["en", "fr"])("has no em dash or double dash in %s", (language) => {
     expect(words(print({}, language))).not.toMatch(/—|--/);
   });

@@ -64,7 +64,7 @@ describe("chatCallLabel: a call, from the reader's side", () => {
   });
 
   it("is missed for the person it rang, and not for the person who rang", () => {
-    expect(chatCallLabel(c("NO_ANSWER"), "me")).toEqual({ text: "Missed voice call", missed: true, outgoing: false });
+    expect(chatCallLabel(c("NO_ANSWER"), "me")).toEqual({ text: "Missed voice call", missed: true, outgoing: false, callBack: true });
     expect(chatCallLabel(c("CANCELLED"), "me")).toMatchObject({ text: "Missed voice call", missed: true });
     expect(chatCallLabel(c("NO_ANSWER", "me"), "me")).toMatchObject({ text: "Voice call, no answer", missed: false });
   });
@@ -73,6 +73,38 @@ describe("chatCallLabel: a call, from the reader's side", () => {
     expect(chatCallLabel(c("RINGING"), "me")).toMatchObject({ text: "Voice call, ringing", missed: false });
     expect(chatCallLabel(c("RINGING", "me"), "me")).toMatchObject({ text: "Voice call, ringing", missed: false });
     expect(chatCallLabel(c("IN_CALL"), "me").text).toBe("Voice call in progress");
+  });
+
+  it("a call that came while I was on another one is missed, and the caller reads that the line was busy", () => {
+    expect(chatCallLabel(c("BUSY"), "me")).toMatchObject({ text: "Missed voice call", missed: true });
+    expect(chatCallLabel(c("BUSY", "me"), "me")).toMatchObject({ text: "Voice call, busy", missed: false });
+  });
+
+  // Owner, 29/12/2026: a call that took place is never "failed". The second
+  // shape is how every lost call was stored before that day.
+  it("a call whose connection was lost says so, with how long it lasted, to both people", () => {
+    for (const caller of ["me", "them"]) {
+      expect(chatCallLabel({ ...c("ENDED", caller, 180), end_reason: "disconnected" }, "me").text)
+        .toBe("Voice call, 3 min, connection lost");
+      expect(chatCallLabel({ ...c("FAILED", caller, 180), end_reason: "ice_failed", connected_at: t(9) }, "me").text)
+        .toBe("Voice call, 3 min, connection lost");
+    }
+  });
+
+  it("only a call that never connected failed", () => {
+    expect(chatCallLabel({ ...c("FAILED"), end_reason: "ice_failed", connected_at: null }, "me").text).toBe("Voice call failed");
+    // Answered, and no sound ever came: nobody heard anything, so it has no length.
+    expect(chatCallLabel({ ...c("FAILED", "me", 0), end_reason: "ice_failed", connected_at: t(9) }, "me").text).toBe("Voice call failed");
+  });
+
+  it("offers Call Back for a missed call to the person it rang, and for a lost one to both", () => {
+    expect(chatCallLabel(c("NO_ANSWER"), "me").callBack).toBe(true);
+    expect(chatCallLabel(c("BUSY"), "me").callBack).toBe(true);
+    expect(chatCallLabel(c("NO_ANSWER", "me"), "me").callBack).toBe(false);
+    for (const caller of ["me", "them"]) {
+      expect(chatCallLabel({ ...c("ENDED", caller, 180), end_reason: "disconnected" }, "me").callBack).toBe(true);
+      expect(chatCallLabel({ ...c("ENDED", caller, 180), end_reason: "hangup" }, "me").callBack).toBe(false);
+    }
   });
 
   it("a declined call is a choice, not a missed one", () => {

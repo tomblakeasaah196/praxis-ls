@@ -27,8 +27,9 @@ import type { Call, CallRecordSide, CallTranscriptView } from "@/lib/smartcomm-a
 import { myUserId } from "./call-session";
 import { CallSummaryEditor } from "./summary-draft";
 import {
-  callDuration, callOutcome, clockOf, endReasonSentence, isConversation, notConnectedSentence, peerOf,
+  callDuration, callOutcome, clockOf, endReasonSentence, isConversation, notConnectedSentence, offersCallBack, peerOf,
 } from "./call-labels";
+import { CallBackButton } from "./call-back-button";
 import { CallStatePill } from "./call-state-pill";
 import { TranscriptConversation } from "./transcript-conversation";
 
@@ -195,7 +196,7 @@ export function CallRecord({ callId, variant }: { callId: string; variant: "page
   const recorded = hasDraft
     || (call.recording_enabled !== false && call.transcription_state !== "NO_RECORDING");
   // Why the call ended, when nobody chose it (FN-2). Null for a hang-up.
-  const endedSentence = endReasonSentence(call);
+  const endedSentence = endReasonSentence(call, isCaller);
   const failedWithoutDraft = !hasDraft && call.transcription_state === "TRANSCRIPTION_FAILED";
   const meta = [
     dateTimeFmt(call.started_at),
@@ -221,13 +222,14 @@ export function CallRecord({ callId, variant }: { callId: string; variant: "page
         </div>
       )}
       {endedSentence && <Callout tone="info">{endedSentence}</Callout>}
-      <p className="text-sm">
+      <p className="flex items-center gap-2 text-sm">
         <AccessLink
           to={`/comms?channel=${call.group_id}${isCaller && call.draft_status === "PENDING_REVIEW" ? `&summary=${call.call_id}` : ""}`}
           className="text-primary-ink hover:underline"
         >
           {tr("Open the Conversation")}
         </AccessLink>
+        {onCall && offersCallBack(call, isCaller) && <CallBackButton groupId={call.group_id} name={peerOf(call, me)} />}
       </p>
       <Panel title={tr("Call Summary")}>
         {notConnected ? (
