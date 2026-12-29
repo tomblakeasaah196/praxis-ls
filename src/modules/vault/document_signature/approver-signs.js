@@ -34,17 +34,26 @@ const REASON = "REVIEWED_ACCEPTED";
  * `approved`: the states it stands in once it is approved. A paper of what has
  * already happened has none: its approval is its own (fact-papers.js).
  * `sentBack`: the state a refusal leaves it in, for one that is decided on its
- * own page. It has no effect until it is approved.
+ * own page. It has no effect until it is approved. `final`: a letter is not
+ * corrected, so one that is refused stays refused and a new one is written.
+ * `onPage`: nothing asks anybody to approve it, so it is signed on its own page
+ * once it is out. The chain an advance may go through decides its write-off too,
+ * which is no reason to sign the advance.
  */
 const PAPERS = new Map([
   ["invoice", { docType: "FINAL_INVOICE", approved: ["ISSUED_LOCKED", "APPROVED_LOCKED", "POSTED_LOCKED"] }],
   ["credit_note", { docType: "CREDIT_NOTE", approved: ["POSTED_LOCKED"], sentBack: "DRAFT" }],
+  ["bank_authorisation", { docType: "BANK_AUTHORISATION", approved: ["APPROVED"], sentBack: "REJECTED", final: true }],
+  ["dunning_letter", { docType: "DUNNING_LETTER", approved: ["APPROVED"], sentBack: "REJECTED", final: true }],
   ["purchase_order", { docType: "PURCHASE_ORDER", approved: ["APPROVED_LOCKED", "PARTIAL", "RECEIVED", "PAID", "CLOSED"] }],
   ["purchase_request", { docType: "PURCHASE_REQUEST", approved: ["APPROVED", "ORDERED"] }],
   // Approved on their own screens, never through a chain.
   ["reconciliation", { docType: "BANK_RECONCILIATION", approved: ["APPROVED_LOCKED"] }],
   ["cash_count", { docType: "CASH_COUNT_SHEET", approved: ["APPROVED_LOCKED"] }],
   ["dossier_reconciliation", { docType: "RECONCILIATION_STATEMENT", approved: ["SETTLED"] }],
+  ["deposit_invoice", { docType: "DEPOSIT_INVOICE", approved: ["ISSUED"], onPage: true }],
+  ["regie_advance", { docType: "REGIE_ADVANCE", approved: ["ISSUED", "PARTIALLY_JUSTIFIED", "JUSTIFIED", "AGED_UNJUSTIFIED", "QUERIED"], onPage: true }],
+  ["sop_document", { docType: "SOP_DOCUMENT", approved: ["IN_FORCE"], onPage: true }],
   ...[...factPapers.PAPERS.keys()].map((docType) => [docType.toLowerCase(), { docType }]),
 ].map(([prefix, paper]) => [
   prefix,
@@ -56,7 +65,7 @@ const BY_TYPE = new Map([...PAPERS.values()].map((paper) => [paper.docType, pape
 function paperOf(entityRef) {
   const [prefix, id] = String(entityRef || "").split(":");
   const paper = PAPERS.get(prefix);
-  return paper && id ? { ...paper, id } : null;
+  return paper && id && !paper.onPage ? { ...paper, id } : null;
 }
 
 async function confirm(client, entityRef, { actor = {}, proof = null, marks = null } = {}) {
@@ -99,7 +108,7 @@ async function standing(client, { docType, recordId, status }) {
   const last = await factPapers.lastTask(client, `${docType.toLowerCase()}:${recordId}`);
   if (last && last.status === "PENDING") return { state: "WAITING", counts: false };
   if (!last || last.status !== "REJECTED" || status !== paper.sentBack) return null;
-  return { state: "REFUSED", counts: false, by: last.by, at: last.at, note: last.note || null };
+  return { state: "REFUSED", counts: false, ...(paper.final ? { final: true } : {}), by: last.by, at: last.at, note: last.note || null };
 }
 
 module.exports = { PAPERS, REASON, confirm, seal, awaited, standing };

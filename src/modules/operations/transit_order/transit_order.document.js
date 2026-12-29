@@ -98,7 +98,7 @@ async function data(client, id) {
       // Only when it says something the declared value does not.
       declared_value_xaf: ccy === "XAF" ? null : values.declared_value_xaf,
 
-      regimes: customsRegimes.forPrint(regimes, to.customs_regime),
+      ...customsRegimes.forPrint(regimes, to.customs_regime, to.regimes_as_signed),
       customs_regime_other: to.customs_regime_other || null,
       insurance_type: to.insurance_type || "CLIENT",
       surveyor_party: to.surveyor_party || "CLIENT",

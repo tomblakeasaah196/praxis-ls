@@ -90,6 +90,23 @@ const REGISTRY = {
     draft: "'for ' || NULLIF(c.name, '')",
     party: "CASE WHEN t.doc_number IS NULL THEN d.ref ELSE c.name END",
   },
+  // Numbered once it is approved: its approver is asked about a draft (16115).
+  bank_authorisation: {
+    noun: "Bank letter",
+    from: "company_letter t JOIN treasury_account ta ON ta.treasury_account_id = t.treasury_account_id",
+    pk: "t.letter_id",
+    label: "t.doc_number",
+    draft: "'for ' || COALESCE(NULLIF(ta.bank_name, ''), ta.label)",
+    party: "CASE WHEN t.doc_number IS NULL THEN NULL ELSE COALESCE(NULLIF(ta.bank_name, ''), ta.label) END",
+  },
+  dunning_letter: {
+    noun: "Payment reminder",
+    from: "company_letter t LEFT JOIN client_master c ON c.client_id = t.client_id",
+    pk: "t.letter_id",
+    label: "t.doc_number",
+    draft: "'for ' || NULLIF(c.name, '')",
+    party: "CASE WHEN t.doc_number IS NULL THEN NULL ELSE c.name END",
+  },
   // Its approval and its signature go by its own name (SIG-08). Numbered when it
   // is posted: its approver is asked about a draft.
   credit_note: {

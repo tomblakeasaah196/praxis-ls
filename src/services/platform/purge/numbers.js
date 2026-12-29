@@ -43,6 +43,7 @@ const byType = (r) => ({ FINAL: "MOD-51", CREDIT_NOTE: "MOD-51-CN", PROFORMA: "M
  */
 const NUMBERED = {
   invoice: { col: "doc_number", series: byType },
+  company_letter: { col: "doc_number", series: (r) => (r.kind === "DUNNING_LETTER" ? "MOD-52-REL" : "MOD-09-AUT") },
   deposit_invoice: { col: "doc_number", series: "MOD-50-DI" },
   quotation: { col: "doc_number", series: "MOD-27" },
   costing: { col: "doc_number", series: "MOD-46", viaFile: true },

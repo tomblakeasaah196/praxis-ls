@@ -272,6 +272,15 @@ const MODULE_NAMES = {
       "Les types de service sur lesquels reposent les dossiers, les coûts et les devis, et le formulaire de chacun.",
     ],
   ),
+  // Its own key since 29/12/2026: these lists rode MOD-05 and MOD-10, so whoever
+  // could price a line could also change the regimes and documents every file uses.
+  "MOD-84": M(
+    ["Master Data: Operating Standards", "Données de base : Référentiels d'exploitation"],
+    [
+      "The lists every form picks from: customs regimes, containers, documents, units, carriers.",
+      "Les listes proposées par chaque formulaire : régimes douaniers, conteneurs, documents, unités, transporteurs.",
+    ],
+  ),
   "MOD-05": M(["Master Data: Financial Dictionary", "Données de base : Catalogue des frais"], ["The cost and revenue items used across the product.", "Les lignes de coûts et de produits utilisées partout."]),
   "MOD-05B": M(
     ["Master Data: Financial Dictionary Recycle Bin", "Données de base : Corbeille du catalogue des frais"],
@@ -284,7 +293,7 @@ const MODULE_NAMES = {
     ["Master Data: Treasury", "Données de base : Comptes de trésorerie"],
     ["Bank and cash accounts, their reconciliation, and payment gateways.", "Les comptes bancaires et de caisse, leur rapprochement et les passerelles de paiement."],
   ),
-  "MOD-10": M(["Master Data: Expense Rates", "Données de base : Tarifs"], ["Standard rates for expenses and carriers.", "Les tarifs standard des frais et des transporteurs."]),
+  "MOD-10": M(["Master Data: Expense Rates", "Données de base : Tarifs"], ["Standard rates for expenses, and the rates of each carrier.", "Les tarifs standard des frais et les tarifs de chaque transporteur."]),
   "MOD-63": M(["Settings & Admin: Scheduled Reports", "Paramètres et administration : Rapports planifiés"], ["Reports, and the reports sent on a schedule.", "Les rapports, et ceux envoyés selon un calendrier."]),
   "MOD-64": M(
     ["Library: Documents & Signatures", "Bibliothèque : Documents et signatures"],

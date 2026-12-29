@@ -42,6 +42,15 @@ export function fitCount(widths: number[], room: number, menu: number): number {
   return n;
 }
 
+/**
+ * Whether the link to the area's own page ("Master Data Overview") gives its room
+ * up: only when every destination then shows. Master Data has ten, and at 1280
+ * they are 130px too long beside it (29/12/2026). The area switcher on the left
+ * opens the same page, so nothing is lost by it.
+ */
+export const givesWay = (widths: number[], room: number, link: number): boolean =>
+  rowWidth(widths) > room && rowWidth(widths) <= room + link;
+
 /** The first `n` of them. */
 export const upTo = (n: number) => Array.from({ length: n }, (_, i) => i);
 

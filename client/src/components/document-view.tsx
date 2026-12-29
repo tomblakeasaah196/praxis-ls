@@ -91,6 +91,8 @@ const DRAFT_WAITS: Record<string, string> = {
   PAYSLIP: "It can be sent once its payroll is validated.",
   FINAL_INVOICE: "It gets its number, and can be sent, once it is approved and posted.",
   CREDIT_NOTE: "It gets its number, and can be sent, as soon as it is approved.",
+  DUNNING_LETTER: "The letter gets its number, and can be sent, as soon as it is approved.",
+  BANK_AUTHORISATION: "It gets its number, and is filed with the account's documents, as soon as it is approved.",
   SUPPLIER_INVOICE: "It gets its number once it is posted.",
   COSTING: "It gets its number once it is submitted for approval.",
   PURCHASE_REQUEST: "It gets its number once it is submitted for approval.",
@@ -143,6 +145,9 @@ const FACT_LABEL: Record<string, string> = {
   transport_ref: "Transport Document",
   arrival: "Arrival",
   leaves_port: "Leaves the Port",
+  bank: "Bank",
+  account: "Account",
+  signatories: "Signatories",
   paid: "Paid",
   balance: "Balance",
   beneficiary: "Beneficiary",
@@ -177,7 +182,7 @@ const FACT_LABEL: Record<string, string> = {
 const STATUS_TONE = (s?: string | null): Tone => {
   const u = String(s || "").toUpperCase();
   // Before "paid", which both of them contain.
-  if (/^(UNPAID|PART)/.test(u)) return "warn";
+  if (/^(UNPAID|PART)|NOT_SIGNED$/.test(u)) return "warn";
   if (/PAID|APPLIED|VALIDATED|SIGNED|DONE|DELIVERED|ACCEPTED|LOCKED|APPROVED/.test(u)) return "ok";
   if (/SENT|ISSUED|OUT|OPEN|IN_PROGRESS|SUBMITTED/.test(u)) return "blue";
   if (/REJECT|CANCEL|REVERSED|OVERDUE|FAIL|VOID/.test(u)) return "bad";

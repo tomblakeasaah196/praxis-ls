@@ -37,6 +37,7 @@ const { logger } = require("../../../config/logger");
 const { atomically } = require("../../../shared/db/tx");
 const fx = require("../../../shared/finance/foreign-currency");
 const numbering = require("../../../services/documents/numbering.service");
+const companyLetter = require("../../../services/documents/company-letter");
 
 const ref = (id) => "treasury_account:" + id;
 
@@ -658,10 +659,11 @@ async function attachDocumentScan(client, { accountId, documentId, actor = {}, .
 }
 
 /**
- * Generate the letter to the bank naming who may sign on this account (meeting
- * 5), from the account and its signatories in force today, and file it as a
- * BANK_MANDATE document on the account — so it sits in the Documents tab beside
- * the RIB, and the next person to ask "what did we send the bank?" finds it.
+ * Write the letter to the bank naming who may sign on this account (meeting 5),
+ * from the account and its signatories in force today. It goes to its approver
+ * (SIG-08, services/documents/company-letter.js): approved, it is numbered,
+ * signed, and filed under the account's documents beside the RIB, so the next
+ * person to ask "what did we send the bank?" finds it.
  *
  * Refuses an account with no active signatory: a letter authorising nobody is
  * not something to hand a bank.
@@ -678,13 +680,9 @@ async function authorisationLetter(client, { accountId, actor = {}, signedBy = n
   if (!signatories.length) {
     throw new AppError("NO_SIGNATORIES", "Add at least one active signatory before generating the authorisation letter.", 422);
   }
-  const templateSvc = require("../../documents/template/template.service");
-  const out = await templateSvc.renderPdfFromData(client, {
-    docType: "BANK_AUTHORISATION",
-    entityId: acc.entity_id || null,
-    actor,
-    data: {
-      date: today,
+  return companyLetter.write(client, {
+    kind: "BANK_AUTHORISATION", entityId: acc.entity_id, about: { treasury_account_id: accountId }, actor,
+    content: {
       bank_name: acc.bank_name || acc.label,
       branch: acc.branch || null,
       account_label: acc.label,
@@ -700,24 +698,27 @@ async function authorisationLetter(client, { accountId, actor = {}, signedBy = n
       })),
     },
   });
-  const createdBy = await resolveActorId(client, actor.user_id);
+}
+
+/** Approved: the letter is one of the account's documents, as a mandate the bank was given. */
+companyLetter.whenIssued("BANK_AUTHORISATION", { done: async (client, letter, { actor }) => {
+  const day = letter.written_on;
+  const count = letter.content.signatories.length;
   const row = await repo.insertDocument(client, {
-    treasury_account_id: accountId,
+    treasury_account_id: letter.treasury_account_id,
+    letter_id: letter.letter_id,
     document_type: "BANK_MANDATE",
-    title: `Signatory authorisation letter, ${today.split("-").reverse().join("/")}`,
-    vault_id: out && out.doc_id ? out.doc_id : null,
-    file_name: `authorisation-${today}.pdf`,
-    mime_type: "application/pdf",
-    issue_date: today,
-    created_by: createdBy,
-    notes: `Generated from ${signatories.length} active signator${signatories.length === 1 ? "y" : "ies"}.`,
+    title: `Signatory authorisation letter, ${day.split("-").reverse().join("/")}`,
+    document_number: letter.doc_number,
+    issue_date: day,
+    created_by: letter.created_by,
+    notes: `Generated from ${count} active signator${count === 1 ? "y" : "ies"}.`,
   });
   await audit(client, {
     actorUserId: actor.user_id || null, action: "treasury_account.authorisation_letter_generated",
-    moduleKey: events.MODULE, entityRef: ref(accountId), after: row,
+    moduleKey: events.MODULE, entityRef: ref(letter.treasury_account_id), after: row,
   });
-  return row;
-}
+} });
 
 async function verifyDocument(client, { accountId, documentId, actor = {} }) {
   const doc = await repo.getDocument(client, documentId);

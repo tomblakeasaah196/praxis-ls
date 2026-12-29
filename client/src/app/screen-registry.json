@@ -1,7 +1,7 @@
 {
   "$comment": "Canonical UI screen registry — the AI's map of the app's screens. Each screen maps to its route, the module it belongs to (module_key), a one-line purpose, and the AI action_keys reachable from it. Keep this in sync when adding a route (see doc/AI_READINESS.md). Ingested into the AI global corpus by src/services/ai/knowledge/codebase.js; also usable by the frontend for nav/breadcrumbs.",
   "$comment_actions": "`actions[]` is now COMPLETE for every <module>.ai.js manifest action, not just a sample. It is read in both directions: screen->actions grounds the assistant ('where do I raise an invoice?'), and the INVERSION action->route is how src/services/ai/answer-sources.js turns the reads the orchestrator executed into the citations under an answer. An action missing here is an answer that cannot say where it read from, so tests/unit/ai-readiness.test.js asserts every manifest read is declared on exactly one screen. Where a module owns several screens the split is by entity, not by module_key (MOD-64's documents and the signatures on them live on /library/documents).",
-  "$comment_search": "Search that finds everything (meeting 6, PR 4 — G5). ⌘K reads this file for pages: every screen carries title_fr (and optional synonyms beside the shared list in packages/shared/schemas/search.js); hubs[] are the area landing pages (kept out of screens[] on purpose — route-access and the ribbon read screens[], and a hub is gated by its sections); redirects[] are old addresses that still work; section_hubs[] are hubs that keep their sections in their own component; tabs[] are every URL-addressable 360 tab (useUrlTab), with the record types they open on. app: public-web marks a screen served by the public site rather than this app. scripts/check-search-registry.js fails the build on a route, hub section, tab or record module this file does not account for, and on an entry the code no longer has.",
+  "$comment_search": "Search that finds everything (meeting 6, PR 4 — G5). ⌘K reads this file for pages: every screen carries title_fr (and optional synonyms beside the shared list in packages/shared/schemas/search.js); hubs[] are the area landing pages (kept out of screens[] on purpose — route-access and the ribbon read screens[], and a hub is gated by its sections); redirects[] are old addresses that still work; section_hubs[] are hubs that keep their sections in their own component; tabs[] are every URL-addressable 360 tab (useUrlTab), with the record types they open on; one that names a route is a view of that page and opens by itself (the lists of Operating Standards). app: public-web marks a screen served by the public site rather than this app. scripts/check-search-registry.js fails the build on a route, hub section, tab or record module this file does not account for, and on an entry the code no longer has.",
   "version": 1,
   "screens": [
     {
@@ -414,15 +414,28 @@
         "create_expense_rate",
         "update_expense_rate",
         "withdraw_expense_rate",
-        "list_rate_providers",
-        "get_rate_provider",
-        "create_rate_provider",
-        "update_rate_provider",
         "set_dictionary_rate",
         "apply_dictionary_rate_to_carriers"
       ],
       "title_fr": "Tarifs",
       "synonyms": ["taux de frais"]
+    },
+    {
+      "id": "master_operating_standards",
+      "title": "Operating Standards",
+      "title_fr": "Référentiels d'exploitation",
+      "route": "/master/operating-standards",
+      "area": "master",
+      "module_key": "MOD-84",
+      "purpose": "The lists every form picks from, each with search, Add, Edit and Deactivate: Customs Regimes (CAMCIS and old SYDONIA codes, when to use each), Incoterms, Container Types, Load Modes, Weight Units, Carriers & Authorities, Provider Kinds, Document Types, Sub-Categories, Units, Proof Sources, Client Headings. Everyone reads them; Finance and the CEO change them, and others when the company grants it on Roles.",
+      "actions": [
+        "list_operating_standards",
+        "list_rate_providers",
+        "get_rate_provider",
+        "create_rate_provider",
+        "update_rate_provider"
+      ],
+      "synonyms": ["reference lists", "dropdown lists", "dropdown values", "dictionary settings", "master lists", "référentiels", "listes déroulantes", "paramètres du catalogue"]
     },
     {
       "id": "master_financial_dictionary",
@@ -1240,6 +1253,7 @@
         "get_receipt",
         "receivables_ageing",
         "receivables_reminders",
+        "write_payment_reminder",
         "draft_receipt",
         "post_receipt",
         "use_receipt_on_invoice",
@@ -1639,7 +1653,7 @@
       "route": "/operations/delivery-notes",
       "area": "operations",
       "module_key": "MOD-32",
-      "purpose": "Proof of delivery: draft against a file, pick the containers going out, send for approval, send to the client by email (the note takes its number), then record who signed for the goods and any reservations they noted.",
+      "purpose": "Proof of delivery: draft against a file, pick the containers going out, send for approval, send to the client by email (the note takes its number), then record who received the goods, any reservations they noted, and how we know: the copy they signed, their message, or why there is neither yet.",
       "actions": [
         "list_delivery_notes",
         "get_delivery_note",
@@ -1650,7 +1664,8 @@
         "issue_delivery_note",
         "unlock_delivery_note",
         "send_delivery_note",
-        "confirm_delivery"
+        "confirm_delivery",
+        "add_signed_delivery_note"
       ],
       "title_fr": "Bons de livraison"
     },
@@ -1718,6 +1733,8 @@
         "list_goods_received",
         "get_goods_received",
         "record_goods_received",
+        "list_order_delivery_notes",
+        "link_goods_received_delivery_note",
         "send_goods_received_to_warehouse"
       ],
       "title_fr": "Réceptions",
@@ -4994,6 +5011,138 @@
       "title_fr": "Emprunt : historique",
       "record_types": ["debt_engagement"],
       "module_key": "MOD-53"
+    },
+    {
+      "id": "operating_standards_customs_regimes",
+      "source": "client/src/features/masterdata/operating-standards.tsx",
+      "value": "customs-regimes",
+      "route": "/master/operating-standards",
+      "title": "Customs Regimes",
+      "title_fr": "Régimes douaniers",
+      "purpose": "Which customs regimes files, costing requests and transit orders offer: CAMCIS code, old SYDONIA code, import or export, when to use it. Add, edit or deactivate one.",
+      "record_types": [],
+      "synonyms": ["customs procedures", "regime codes", "camcis", "sydonia", "IM4", "IMP", "EX1", "EXD", "régime douanier", "déclaration en douane"]
+    },
+    {
+      "id": "operating_standards_incoterms",
+      "source": "client/src/features/masterdata/operating-standards.tsx",
+      "value": "incoterms",
+      "route": "/master/operating-standards",
+      "title": "Incoterms",
+      "title_fr": "Incoterms",
+      "purpose": "The Incoterms files and costing requests offer, with when to use each. Add, edit or deactivate one.",
+      "record_types": [],
+      "synonyms": ["delivery terms", "terms of delivery", "FOB", "CIF", "EXW", "DAP", "conditions de livraison"]
+    },
+    {
+      "id": "operating_standards_container_types",
+      "source": "client/src/features/masterdata/operating-standards.tsx",
+      "value": "container-types",
+      "route": "/master/operating-standards",
+      "title": "Container Types",
+      "title_fr": "Types de conteneur",
+      "purpose": "The container types files, rates and quotations offer, with TEU, size and marks token. Add, edit or deactivate one.",
+      "record_types": [],
+      "synonyms": ["containers", "container sizes", "teu", "evp", "conteneurs", "taille de conteneur"]
+    },
+    {
+      "id": "operating_standards_load_modes",
+      "source": "client/src/features/masterdata/operating-standards.tsx",
+      "value": "load-modes",
+      "route": "/master/operating-standards",
+      "title": "Load Modes",
+      "title_fr": "Modes de chargement",
+      "purpose": "How goods travel (FCL, LCL, RoRo, break-bulk). Add, edit or deactivate one.",
+      "record_types": [],
+      "synonyms": ["fcl", "lcl", "roro", "break bulk", "groupage"]
+    },
+    {
+      "id": "operating_standards_weight_units",
+      "source": "client/src/features/masterdata/operating-standards.tsx",
+      "value": "weight-units",
+      "route": "/master/operating-standards",
+      "title": "Weight Units",
+      "title_fr": "Unités de poids",
+      "purpose": "The units a file's weight can be given in, with what one weighs in kilograms. Add, edit or deactivate one.",
+      "record_types": [],
+      "synonyms": ["kg", "tonne", "pound", "lb", "weight unit", "livre", "unité de poids"]
+    },
+    {
+      "id": "operating_standards_carriers",
+      "source": "client/src/features/masterdata/operating-standards.tsx",
+      "value": "carriers",
+      "route": "/master/operating-standards",
+      "title": "Carriers & Authorities",
+      "title_fr": "Transporteurs et autorités",
+      "purpose": "Shipping lines, airlines, hauliers, ports and customs authorities a file or a rate can name. Add, edit or deactivate one.",
+      "record_types": [],
+      "synonyms": ["shipping lines", "airlines", "hauliers", "port authority", "rate providers", "compagnies maritimes", "compagnies aériennes", "transporteurs"]
+    },
+    {
+      "id": "operating_standards_provider_kinds",
+      "source": "client/src/features/masterdata/operating-standards.tsx",
+      "value": "provider-kinds",
+      "route": "/master/operating-standards",
+      "title": "Provider Kinds",
+      "title_fr": "Types de prestataire",
+      "purpose": "Who a Financial Dictionary line is paid to. Add, edit or deactivate a kind.",
+      "record_types": [],
+      "synonyms": ["supplier kinds", "prestataires"]
+    },
+    {
+      "id": "operating_standards_document_types",
+      "source": "client/src/features/masterdata/operating-standards.tsx",
+      "value": "document-types",
+      "route": "/master/operating-standards",
+      "title": "Document Types",
+      "title_fr": "Types de document",
+      "purpose": "The types a person picks when attaching a document. Add, edit or deactivate one.",
+      "record_types": [],
+      "synonyms": ["kinds of document", "type of attachment", "types de pièce", "pièces"]
+    },
+    {
+      "id": "operating_standards_sub_categories",
+      "source": "client/src/features/masterdata/operating-standards.tsx",
+      "value": "sub-categories",
+      "route": "/master/operating-standards",
+      "title": "Sub-Categories",
+      "title_fr": "Sous-catégories",
+      "purpose": "The finer groups of the Financial Dictionary's lines. Add, edit or deactivate one.",
+      "record_types": [],
+      "synonyms": ["dictionary sub-categories", "charge groups"]
+    },
+    {
+      "id": "operating_standards_units",
+      "source": "client/src/features/masterdata/operating-standards.tsx",
+      "value": "units",
+      "route": "/master/operating-standards",
+      "title": "Units",
+      "title_fr": "Unités",
+      "purpose": "What a charge is counted in. Add, edit or deactivate a unit.",
+      "record_types": [],
+      "synonyms": ["units of measure", "unité de mesure", "unités de mesure"]
+    },
+    {
+      "id": "operating_standards_proof_sources",
+      "source": "client/src/features/masterdata/operating-standards.tsx",
+      "value": "proof-sources",
+      "route": "/master/operating-standards",
+      "title": "Proof Sources",
+      "title_fr": "Sources de justificatif",
+      "purpose": "Who gives the receipt a charge is backed by. Add, edit or deactivate one.",
+      "record_types": [],
+      "synonyms": ["receipt sources", "justificatifs"]
+    },
+    {
+      "id": "operating_standards_client_headings",
+      "source": "client/src/features/masterdata/operating-standards.tsx",
+      "value": "client-headings",
+      "route": "/master/operating-standards",
+      "title": "Client Headings",
+      "title_fr": "Rubriques client",
+      "purpose": "The families a quotation and an invoice print their lines under, and their order. Add, edit, reorder or deactivate one.",
+      "record_types": [],
+      "synonyms": ["invoice families", "quotation headings", "rubriques de facture", "familles"]
     }
   ]
 }

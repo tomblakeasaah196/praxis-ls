@@ -53,7 +53,7 @@ const SIGNED_AS = {
   // Our own books: whoever approved it, and nobody outside.
   BANK_RECONCILIATION: ["APPROVED_DISPATCH"], CASH_COUNT_SHEET: ["APPROVED_DISPATCH"], RECONCILIATION_STATEMENT: ["APPROVED_DISPATCH"],
   // What has already happened, by the same rule.
-  ...Object.fromEntries(["PAYMENT_RECEIPT", "GOODS_RECEIVED", "GRN", "CYCLE_COUNT_SHEET", "TRIP_SHEET", "WORK_ORDER"].map((type) => [type, ["APPROVED_DISPATCH"]])),
+  ...Object.fromEntries(["PAYMENT_RECEIPT", "GOODS_RECEIVED", "GRN", "CYCLE_COUNT_SHEET", "TRIP_SHEET", "WORK_ORDER", "DEPOSIT_INVOICE", "REGIE_ADVANCE", "SOP_DOCUMENT"].map((type) => [type, ["APPROVED_DISPATCH"]])),
 };
 const THEIRS = new Set(["REVIEWED_ACCEPTED", "CASH_RECEIVED"]);
 const sealsOf = (type) => (SIGNED_AS[type] || ["APPROVED_DISPATCH", "REVIEWED_ACCEPTED"]).map((reasonCode, i) => ({

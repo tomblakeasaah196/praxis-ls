@@ -129,6 +129,17 @@ describe("navigation and follow-ups", () => {
     expect(fr.map((s) => s.route)).toContain("/fleet/fuel");
   });
 
+  // "Where do I edit customs regimes?" had no answer: the list was behind a gear (29/12/2026).
+  test("'where do I edit customs regimes' opens that list, and so does every list of Operating Standards", async () => {
+    const at = (tab) => `/master/operating-standards?tab=${tab}`;
+    for (const [asked, tab] of [["where can I edit customs regimes", "customs-regimes"], ["régimes douaniers", "customs-regimes"], ["add an incoterm", "incoterms"], ["weight units", "weight-units"], ["container types", "container-types"]]) {
+      expect([asked, (await V.findScreens(asked, open)).map((s) => s.route)]).toEqual([asked, expect.arrayContaining([at(tab)])]);
+    }
+    const { visuals } = turn();
+    await visuals.run(call("show_links", { links: [{ route: at("incoterms"), label: "Open Incoterms" }] }), { canOpen: open });
+    expect(visuals.toJSON().links[0].route).toBe(at("incoterms"));
+  });
+
   test("a screen the role cannot open is not offered, and its link is refused", async () => {
     const denyFleet = async (m) => m !== "MOD-43";
     expect((await V.findScreens("fuel log", denyFleet)).map((s) => s.route)).not.toContain("/fleet/fuel");

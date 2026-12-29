@@ -1,6 +1,10 @@
 "use strict";
 module.exports = {
   MODULE: "MOD-05",
+  // The lists every form picks from (dictionary_ref) have their own page and
+  // their own right, Operating Standards (owner, 29/12/2026): everyone reads
+  // them, and whoever the company names changes them.
+  STANDARDS: "MOD-84",
   CREATED: "dictionary_item.created",
   UPDATED: "dictionary_item.updated",
   // A rate is never edited in place — it is superseded (expire the open row,

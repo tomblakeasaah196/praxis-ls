@@ -11,14 +11,15 @@
  * The client's No, as a join on the paper's own table: it stands until the
  * paper is opened to be corrected, sent again, or somebody is asked again.
  * `alias` is the paper's in the query around it, `n` the refusal's; `since` is
- * what the paper counts from while it has not been sent.
+ * what the paper counts from while it has not been sent. `waits` is when it
+ * still waits for them.
  */
-const refusalJoin = ({ prefix, alias, since = `${alias}.issued_at` }) => `
+const refusalJoin = ({ prefix, alias, since = `${alias}.issued_at`, waits = `${alias}.status = 'ISSUED'` }) => `
     LEFT JOIN LATERAL (
       SELECT p.decline_reason AS reason, p.full_name AS name, p.settled_at AS at
         FROM signature_request r
         JOIN signature_party p ON p.request_id = r.request_id AND p.status = 'DECLINED' AND p.party_kind = 'COUNTERPARTY'
-       WHERE ${alias}.status = 'ISSUED' AND r.entity_ref = '${prefix}:' || ${alias}.${prefix}_id
+       WHERE (${waits}) AND r.entity_ref = '${prefix}:' || ${alias}.${prefix}_id
          AND p.settled_at > COALESCE(${alias}.sent_at, ${since})
          AND NOT EXISTS (SELECT 1 FROM signature_request later
                           WHERE later.entity_ref = r.entity_ref AND later.created_at > p.settled_at)

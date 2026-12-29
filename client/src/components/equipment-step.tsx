@@ -154,7 +154,7 @@ export function EquipmentStep({
           <Skeleton className="h-32 w-full" />
         ) : active.length === 0 ? (
           <div className="px-2 py-6 text-center text-sm text-muted-foreground">
-            {tr("No container types are active. Add one under Dictionary Settings, Container Types.")}
+            {tr("No container types are active. Add one in Operating Standards, Container Types.")}
           </div>
         ) : (
           groupTypes(active).map(([family, list]) => (

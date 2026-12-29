@@ -396,7 +396,7 @@ const GROUPS = [
   ["sales", "Sales", ["quote_request", "costing", "quotation", "deposit_invoice", "invoice", "contact_enquiry"]],
   ["operations", "Operations", ["dossier", "transit_order", "delivery_note", "extra_charge_simulation"]],
   ["buying", "Buying", ["purchase_request", "purchase_order", "goods_received_note", "supplier_invoice"]],
-  ["money", "Money", ["cash_request", "regie_advance", "treasury_transfer", "debt_engagement", "reconciliation", "cash_count"]],
+  ["money", "Money", ["cash_request", "regie_advance", "treasury_transfer", "debt_engagement", "reconciliation", "cash_count", "company_letter"]],
   ["people", "People", ["person", "hr_contract", "salary_advance_request"]],
   ["recruitment", "Recruitment", ["vacancy", "job_applicant", "talent_pool"]],
   ["time", "Time and Training", ["leave_request", "attendance_day", "appraisal_cycle", "training", "onboarding_checklist"]],

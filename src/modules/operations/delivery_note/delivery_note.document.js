@@ -25,6 +25,7 @@
 const { logger } = require("../../../config/logger");
 const repo = require("./delivery_note.repo");
 const rules = require("./delivery_note.rules");
+const { deliveryProof } = require("@praxis/shared");
 const fileFacts = require("../_shared/file-facts");
 
 /** A weight in kilos, or null: nothing weighs nothing, so a 0 is one nobody took. */
@@ -78,6 +79,7 @@ async function data(client, id) {
   const boxes = await repo.listContainers(client, id);
   const file = await fileFacts.forDocument(client, { snapshot: dn.shipment_details_snapshot, dossierId: dn.dossier_id, issued: Boolean(dn.issued_at), what: "delivery note" });
   const { position, containerised } = await onTheFile(client, dn);
+  const proof = deliveryProof.proofOf(dn);
 
   return {
     entity_id: dn.entity_id || null,
@@ -89,7 +91,9 @@ async function data(client, id) {
       delivery_date: dn.delivery_date,
       dossier_ref: dn.dossier_ref || null,
       status: dn.status,
-      status_words: rules.statusWords(dn.status),
+      status_words: rules.statusWords(dn.status, proof),
+      // How we know it was delivered: its page says so when nobody has signed (BIL-10).
+      proof,
       cancel_reason: dn.cancel_reason || null,
       position,
       containerised,

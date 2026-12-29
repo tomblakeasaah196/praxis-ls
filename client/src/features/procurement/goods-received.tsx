@@ -27,7 +27,9 @@ import { reportActionError } from "@/lib/action-error";
 import { num, dateFmt, todayISO } from "@/lib/format";
 import type { Entity } from "@/lib/masterdata-api";
 import * as api from "@/lib/procurement-api";
-import { map, shell } from "./shared";
+import { AccessLink } from "@/components/ui/access-link";
+import { DeliveryNoteField, ReceiptDeliveryNoteDialog } from "./receipt-delivery-note";
+import { map, shell, useOrderDeliveryNotes } from "./shared";
 import { useCan } from "@/lib/route-access";
 
 type GrnLineDraft = {
@@ -53,7 +55,9 @@ function GrnForm({
     supplier_invoice_ref: "",
     date: todayISO(),
     note: "",
+    delivery_note_id: "",
   });
+  const { data: notes } = useOrderDeliveryNotes(f.po_id);
   const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
   // When a PO is picked, its items pre-fill the receipt lines (ordered = PO qty)
   // so the person at the gate only adjusts what actually arrived; the entity
@@ -102,6 +106,7 @@ function GrnForm({
         supplier_invoice_ref: f.supplier_invoice_ref || undefined,
         date: f.date || undefined,
         note: f.note || undefined,
+        delivery_note_id: f.delivery_note_id || undefined,
         lines: valid.map((l) => ({
           dictionary_item_id: l.dictionary_item_id || undefined,
           label: l.label,
@@ -131,7 +136,8 @@ function GrnForm({
           <Field label={tr("Purchase Order")} required>
             <Select
               value={f.po_id}
-              onChange={(e) => set("po_id", e.target.value)}
+              // A note is of one order's file: another order, another note.
+              onChange={(e) => setF((s) => ({ ...s, po_id: e.target.value, delivery_note_id: "" }))}
             >
               <option value="">—</option>
               {(pos || []).map((p) => (
@@ -166,6 +172,7 @@ function GrnForm({
               onChange={(iso) => set("date", iso)}
             />
           </Field>
+          {notes?.length ? <DeliveryNoteField notes={notes} value={f.delivery_note_id} onChange={(id) => set("delivery_note_id", id)} /> : null}
         </div>
         {f.po_id && (
           <div>
@@ -268,6 +275,7 @@ export function GoodsReceivedPage() {
   const { rows, error, loading, reload } = useList<api.Grn>("/goods-received");
   const { rows: pos } = useList<api.PurchaseOrder>("/purchase-orders");
   const [open, setOpen] = React.useState(false);
+  const [linking, setLinking] = React.useState<api.Grn | null>(null);
   const poref = map(pos, "po_id", "ref");
   const columns: Column<api.Grn>[] = [
     {
@@ -299,10 +307,36 @@ export function GoodsReceivedPage() {
       render: (r) => dateFmt(r.received_on || r.created_at),
     },
     {
+      key: "delivery_note",
+      label: tr("Delivery Note"),
+      render: (r) => (
+        <span className="flex flex-wrap items-center gap-1">
+          {r.delivery_note ? (
+            <AccessLink
+              whenDenied="text"
+              className="num font-medium text-primary-ink underline underline-offset-2"
+              to={`/operations/delivery-notes/${r.delivery_note.delivery_note_id}`}
+            >
+              {r.delivery_note.ref}
+            </AccessLink>
+          ) : null}
+          {/* Opened again to be corrected since: the client signs it once more. */}
+          {r.delivery_note && !r.delivery_note.accepted ? <Pill tone="warn">{tr("Not Signed")}</Pill> : null}
+          {!r.wms_inbound_id && can("edit") ? (
+            <Button size="sm" variant="ghost" onClick={() => setLinking(r)}>
+              {r.delivery_note ? tr("Change") : tr("Add Delivery Note")}
+            </Button>
+          ) : null}
+        </span>
+      ),
+    },
+    {
       key: "wms_inbound_id",
       label: "Warehouse",
       render: (r) =>
-        r.wms_inbound_id ? (
+        r.delivery_note ? (
+          <Pill tone="mute">{tr("Delivered to the Client")}</Pill>
+        ) : r.wms_inbound_id ? (
           <Pill tone="ok">Sent</Pill>
         ) : (
           <Pill tone="mute">Pending</Pill>
@@ -319,7 +353,7 @@ export function GoodsReceivedPage() {
             title={r.ref || `GRN ${r.grn_id.slice(0, 8)}`}
             label={tr("View")}
           />
-          {!r.wms_inbound_id && can("edit") && (
+          {!r.wms_inbound_id && !r.delivery_note && can("edit") && (
             <Button
               size="sm"
               variant="outline"
@@ -363,6 +397,7 @@ export function GoodsReceivedPage() {
         }}
       />
       {open && <GrnForm onClose={() => setOpen(false)} onSaved={reload} />}
+      {linking ? <ReceiptDeliveryNoteDialog grn={linking} onClose={() => setLinking(null)} onDone={reload} /> : null}
     </section>
   );
 }

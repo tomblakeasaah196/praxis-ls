@@ -3,6 +3,7 @@
 const { insertOne, appendLine, getById, page, updateOne } = require("../../../shared/db/query-helpers");
 
 const insertGRN = (client, data) => insertOne(client, "goods_received_note", data);
+const lockGRN = async (client, id) => (await client.query("SELECT * FROM goods_received_note WHERE grn_id = $1 FOR UPDATE", [id])).rows[0] || null;
 const getGRN = (client, id) => getById(client, "goods_received_note", "grn_id", id);
 
 async function update(client, id, fields) {
@@ -15,6 +16,25 @@ async function getForPO(client, poId) {
   const { rows } = await client.query("SELECT * FROM goods_received_note WHERE po_id = $1 ORDER BY created_at DESC", [poId]);
   return rows;
 }
+/** The delivery note of goods delivered straight to a client (BIL-10), with what stands behind it. */
+const NOTE_FACTS = ["delivery_note_id", "doc_number", "status", "received_at", "signature_vault_id", "signature_request_id", "proof_kind", "proof_vault_id"];
+const DELIVERY_NOTE = `CASE WHEN dn.delivery_note_id IS NULL THEN NULL
+              ELSE jsonb_build_object(${NOTE_FACTS.map((f) => `'${f}', dn.${f}`).join(", ")}) END AS delivery_note`;
+async function deliveryNote(client, id) {
+  const { rows } = await client.query(`SELECT dossier_id, ${NOTE_FACTS.join(", ")} FROM delivery_note WHERE delivery_note_id = $1`, [id]);
+  return rows[0] || null;
+}
+/** The numbered notes of an order's file, the latest delivery first. */
+async function deliveryNotesOf(client, dossierId) {
+  const { rows } = await client.query(
+    `SELECT ${NOTE_FACTS.join(", ")} FROM delivery_note
+      WHERE dossier_id = $1 AND doc_number IS NOT NULL AND status <> 'CANCELLED'
+      ORDER BY received_at DESC NULLS LAST, doc_number DESC`,
+    [dossierId],
+  );
+  return rows;
+}
+
 async function listGRN(client, q = {}) {
   const { limit, offset } = page(q);
   const params = [limit, offset];
@@ -23,9 +43,10 @@ async function listGRN(client, q = {}) {
   // Line count rides along so the list screen can show a Lines column without a
   // query per row (same shape as the cash-request list's total_budget).
   const { rows } = await client.query(
-    `SELECT grn.*, grn.doc_number AS ref,
+    `SELECT grn.*, grn.doc_number AS ref, ${DELIVERY_NOTE},
             COALESCE((SELECT COUNT(*) FROM goods_received_line grl WHERE grl.grn_id = grn.grn_id), 0)::int AS line_count
        FROM goods_received_note grn
+       LEFT JOIN delivery_note dn ON dn.delivery_note_id = grn.delivery_note_id
       WHERE ${wh.join(" AND ")}
       ORDER BY grn.created_at DESC LIMIT $1 OFFSET $2`,
     params,
@@ -70,4 +91,4 @@ async function wmsInboundForGRN(client, grnId) {
   return rows[0] || null;
 }
 
-module.exports = { insertGRN, getGRN, update, getForPO, listGRN, poStatus, insertLine, deleteLines, listLines, receivedQtyForPO, wmsInboundForGRN };
+module.exports = { insertGRN, getGRN, lockGRN, update, getForPO, listGRN, deliveryNote, deliveryNotesOf, poStatus, insertLine, deleteLines, listLines, receivedQtyForPO, wmsInboundForGRN };

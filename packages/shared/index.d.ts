@@ -886,6 +886,44 @@ export declare namespace containerNumber {
   function checkDigitFits(value: unknown): boolean;
 }
 
+/** A customs regime under its two codes. See rules/customs-regime.js. */
+export declare namespace customsRegime {
+  type Direction = "IMPORT" | "EXPORT";
+  /** What a regime's row carries beside its code and names. */
+  type Extra = { camcis?: string | null; direction?: Direction | null; when_en?: string | null; when_fr?: string | null };
+  const DIRECTIONS: ReadonlyArray<Direction>;
+  /** "IMP (IM4)", or the one code there is. */
+  function codes(code: string | null | undefined, camcis?: string | null): string;
+  /** "IMP (IM4) Home Use". */
+  function label(code: string | null | undefined, camcis?: string | null, name?: string | null): string;
+  /** Import or export, or null when neither the list nor the code says. */
+  function direction(code: string | null | undefined, extra?: { direction?: unknown } | null): Direction | null;
+}
+
+/** The lists every form picks from (Operating Standards, MOD-84). See schemas/standard-list.js. */
+export declare namespace standardList {
+  type Kind =
+    | "SUBCATEGORY" | "UNIT" | "PROOF_SOURCE" | "PROVIDER_KIND" | "CONTAINER_TYPE"
+    | "LOAD_MODE" | "DOCUMENT_TYPE" | "CLIENT_HEADING" | "CUSTOMS_REGIME"
+    | "INCOTERM" | "WEIGHT_UNIT";
+  type Create = {
+    kind: Kind;
+    code: string;
+    name_fr: string;
+    name_en?: string | null;
+    extra?: Record<string, unknown>;
+    sort_order?: number;
+  };
+  type Update = Partial<Omit<Create, "kind" | "code">> & { is_active?: boolean };
+  const KINDS: ReadonlyArray<Kind>;
+  const create: z.ZodType<Create, unknown>;
+  const update: z.ZodType<Update, unknown>;
+  /** What is wrong with a value's own facts, each in words, or an empty list. */
+  function extraProblems(kind: Kind | string, extra?: Record<string, unknown> | null): { field: string; message: string }[];
+  /** What is wrong with the code itself, in words, or null. */
+  function codeProblem(kind: Kind | string, code: string): string | null;
+}
+
 export declare namespace fileContainers {
   /** PUT /operations/:id/containers: the file's whole list. */
   const replace: z.ZodType<{ lines: unknown[] }, unknown>;
@@ -1574,6 +1612,34 @@ export declare namespace paperBoxes {
   function shown(type: string, saved?: { ours?: boolean; theirs?: boolean } | null): Record<Side, boolean>;
   const put: z.ZodType<{ ours?: boolean; theirs?: boolean }>;
   const aiPut: z.ZodType<{ doc_type: string; ours?: boolean; theirs?: boolean }>;
+}
+
+/** How we know the client has the goods (BIL-10). See rules/delivery-proof.js. */
+export declare namespace deliveryProof {
+  type Proof = "SIGNED_COPY" | "CLIENT_MESSAGE" | "NONE";
+  /** What stands behind a delivered note: their signature, their message, or our word alone. */
+  type Standing = "SIGNED" | "MESSAGE" | "NONE" | null;
+  const SIGNED_COPY: "SIGNED_COPY";
+  const CLIENT_MESSAGE: "CLIENT_MESSAGE";
+  const NONE: "NONE";
+  const PROOFS: readonly Proof[];
+  const SIGNED: "SIGNED";
+  const MESSAGE: "MESSAGE";
+  function missing(body?: {
+    proof?: Proof | null;
+    signature_vault_id?: string | null;
+    message_vault_id?: string | null;
+    reason?: string | null;
+  }): Partial<Record<"proof" | "signature_vault_id" | "message_vault_id" | "reason", string>>;
+  function proofOf(note?: {
+    status?: string;
+    signature_vault_id?: string | null;
+    signature_request_id?: string | null;
+    proof_kind?: string | null;
+    proof_vault_id?: string | null;
+  } | null): Standing;
+  function notSigned(proof?: Standing): boolean;
+  function proves(proof?: Standing): boolean;
 }
 
 /** Why a supplier's bill has no purchase order (BIL-06). See rules/bill-without-order.js. */

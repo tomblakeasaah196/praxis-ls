@@ -176,7 +176,7 @@ function fakeClient(initial, { advances = [], days = null, accounts = [] } = {})
       if (/^SELECT di\.dictionary_item_id, svat\./.test(s) || /FROM tax_code t LEFT JOIN LATERAL/.test(s)) return { rows: [] };
       // No credit note freed money of a receipt on this file (INV-54). What one
       // frees is proven in tests/integration/receipts-follow-the-money.
-      if (/^SELECT r\.receipt_id, .* AS released FROM payment_receipt r WHERE/.test(s)) return { rows: [] };
+      if (/^WITH refunds AS .* AS waiting FROM freed JOIN payment_receipt r ON/.test(s)) return { rows: [] };
       // An invoice is in francs, which have no cents (E2E-83).
       if (/^SELECT decimals FROM currency WHERE code = \$1$/.test(s)) return { rows: [{ decimals: 0 }] };
 

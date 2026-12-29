@@ -216,13 +216,16 @@ describe("normaliseContainers", () => {
   });
 });
 
-describe("10695 — DELIVERED means somebody signed for it", () => {
+describe("10695 — DELIVERED means somebody received it", () => {
+  /** How we know is a rule of its own (delivery-proof.test.js). */
+  const known = { proof: "NONE", reason: "The driver has the signed copy" };
+
   it("records the name, the time and the client's reservations", async () => {
     stubNote({ status: "ISSUED", doc_number: "DN-2026-0001" });
 
     await service.confirmDelivery(fakeClient(), {
       id: DN, receivedByName: " Jean Mballa ",
-      reservations: "Carton 3 écrasé.",
+      reservations: "Carton 3 écrasé.", ...known,
     });
 
     const patch = repo.update.mock.calls[0][2];
@@ -243,20 +246,20 @@ describe("10695 — DELIVERED means somebody signed for it", () => {
   it("backfills delivery_date from the signature when none was planned", async () => {
     stubNote({ status: "ISSUED", delivery_date: null });
     await service.confirmDelivery(fakeClient(), {
-      id: DN, receivedByName: "Jean", receivedAt: "2026-08-14T10:00:00.000Z",
+      id: DN, receivedByName: "Jean", receivedAt: "2026-08-14T10:00:00.000Z", ...known,
     });
     expect(repo.update.mock.calls[0][2].delivery_date).toBe("2026-08-14");
   });
 
   it("does not overwrite a delivery_date that was already set", async () => {
     stubNote({ status: "ISSUED", delivery_date: "2026-08-01" });
-    await service.confirmDelivery(fakeClient(), { id: DN, receivedByName: "Jean" });
+    await service.confirmDelivery(fakeClient(), { id: DN, receivedByName: "Jean", ...known });
     expect(repo.update.mock.calls[0][2].delivery_date).toBeUndefined();
   });
 
   it("emits delivered, so a milestone can hang off the real event", async () => {
     stubNote({ status: "ISSUED" });
-    await service.confirmDelivery(fakeClient(), { id: DN, receivedByName: "Jean" });
+    await service.confirmDelivery(fakeClient(), { id: DN, receivedByName: "Jean", ...known });
     expect(mockEmit).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
       eventTypeKey: "delivery_note.delivered",
     }));

@@ -123,6 +123,7 @@ export const DOC_TYPE_LABEL: Record<string, string> = dict({
   QUOTATION_ACCEPTANCE_EMAIL: "Acceptance Email",
   CLIENT_PURCHASE_ORDER: "Client's Purchase Order",
   POD: "Proof of Delivery",
+  DELIVERY_CONFIRMATION: "Client's Message",
   EMPLOYMENT_CONTRACT: "Employment Contract",
   PAYSLIP: "Payslip",
   COSTING: "Costing",

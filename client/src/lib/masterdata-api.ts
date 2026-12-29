@@ -1236,7 +1236,7 @@ export const listRateProviders = (
 };
 export const createRateProvider = (body: RateProviderInput) =>
   tenant<RateProvider>("/rate-providers", { method: "POST", body });
-/** A carrier a file names and the register does not have yet: MOD-29, not MOD-10. */
+/** A carrier a file names and the register does not have yet: MOD-29, not MOD-84. */
 export const addCarrierFromFile = (body: { name: string; kind: RateProviderKind }) =>
   tenant<RateProvider>("/rate-providers/from-file", { method: "POST", body });
 export const updateRateProvider = (
@@ -2050,7 +2050,10 @@ export type DictRefKind =
   /** 14130: the families a quotation / invoice prints lines under. */
   | "CLIENT_HEADING"
   /** 15910: the customs regimes, one list for every service. */
-  | "CUSTOMS_REGIME";
+  | "CUSTOMS_REGIME"
+  /** 16412: the Incoterms, and the units a weight is given in. */
+  | "INCOTERM"
+  | "WEIGHT_UNIT";
 /** `extra` carries the structured facts a consumer computes on rather than
  *  displays — for CONTAINER_TYPE that is `teu` (capacity), `size` (the rate
  *  lookup key) and `family`, so the sized variants of one kind group together.
@@ -2058,6 +2061,16 @@ export type DictRefKind =
  *  without them counts as zero TEU and has no rate-card key, and neither
  *  failure raises anything. */
 export type DictRefExtra = {
+  /** INCOTERM: for sea and inland waterway alone. It says when to use it too. */
+  sea_only?: boolean;
+  /** WEIGHT_UNIT: what one weighs in kilogrammes, and how it is written after a figure. */
+  kg?: number;
+  symbol?: string;
+  /** CUSTOMS_REGIME: its CAMCIS code, which way the goods go, and when to use it. */
+  camcis?: string | null;
+  direction?: "IMPORT" | "EXPORT" | null;
+  when_en?: string | null;
+  when_fr?: string | null;
   teu?: number;
   size?: string;
   family?: string;
@@ -2099,7 +2112,8 @@ export const updateDictRef = (
   id: string,
   body: Partial<{
     name_fr: string;
-    name_en: string;
+    /** Null empties it: the French name is read instead. */
+    name_en: string | null;
     sort_order: number;
     is_active: boolean;
     extra: DictRefExtra;

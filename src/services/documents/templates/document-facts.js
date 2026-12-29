@@ -65,6 +65,7 @@ const TYPE_WORDS = {
   WORK_ORDER: { en: "Work order", fr: "Ordre de réparation" },
   CYCLE_COUNT_SHEET: { en: "Count sheet", fr: "Feuille de comptage" },
   DUNNING_LETTER: { en: "Reminder", fr: "Lettre de relance" },
+  BANK_AUTHORISATION: { en: "Bank letter", fr: "Lettre à la banque" },
   EXTRA_CHARGES: { en: "Extra charges estimate", fr: "Estimation des charges additionnelles" },
   EXTRA_CHARGE_SIMULATION: { en: "Extra charges estimate", fr: "Estimation des charges additionnelles" },
   PAYSLIP: { en: "Payslip", fr: "Bulletin de paie" },
@@ -93,6 +94,8 @@ function partyName(docType, d = {}) {
     d.supplier,
     d.beneficiary,
     d.vehicle,
+    // A letter to a bank is to the bank.
+    docType === "BANK_AUTHORISATION" ? d.bank_name : null,
   ];
   // A contract's `party` is a LABEL ("Employee"), never a name: it is skipped
   // above by the object test, which is exactly the slip the old page made.
@@ -237,6 +240,10 @@ function facts(docType, d = {}, extras = {}) {
       break;
     case "CYCLE_COUNT_SHEET":
       out = [fact("location", d.location), fact("issued", d.date, "date")];
+      break;
+    case "BANK_AUTHORISATION":
+      out = [fact("bank", d.bank_name), fact("account", d.account_label), fact("issued", d.date, "date"),
+        fact("signatories", Array.isArray(d.signatories) ? d.signatories.length : null)];
       break;
     case "DUNNING_LETTER":
       out = [fact("client", party), fact("issued", d.date, "date"), moneyFact("total", d.total, ccy)];

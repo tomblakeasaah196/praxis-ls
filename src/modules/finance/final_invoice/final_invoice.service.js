@@ -25,6 +25,7 @@ const { applyAdvances } = require("../../../services/accounting/invoicing.rules"
 const numbering = require("../../../services/documents/numbering.service");
 const { lockDocument, lockForPost } = require("../../../services/documents/lock-document");
 const documents = require("../../../services/documents/document.service");
+const generate = require("../../../services/documents/generate");
 const shipmentDetails = require("../../operations/shipment_details/shipment_details.service");
 const executor = require("../../../services/workflow/executor");
 const onApproved = require("../../../services/workflow/on-approved");
@@ -647,6 +648,8 @@ async function postCore(client, { invoice, econLines, entryDate, sourceDocRef, a
   await documents.capture(client, { entityRef: ref(invoice.invoice_id), docType: "FINAL_INVOICE", status: "VERIFIED" });
   await emitEvent(client, { eventTypeKey: events.POSTED, moduleKey: events.MODULE, entityRef: ref(invoice.invoice_id), actorUserId: actor.user_id || null });
   await audit(client, { actorUserId: actor.user_id || null, action: events.POSTED, moduleKey: events.MODULE, entityRef: ref(invoice.invoice_id), after: { doc_number: number, totals: determined.totals, advanceApplied }, ip });
+  // Here and not in the button's route: its last approval posts it too (INV-58).
+  await generate.documentSoon(client, { docType: "FINAL_INVOICE", recordId: invoice.invoice_id });
   return { invoice: updated, entry: saleEntry.entry, doc_number: number, totals: determined.totals, advance_applied: advanceApplied };
 }
 

@@ -3,18 +3,18 @@
  * grant its route checks (MOD-10).
  *
  * THE GAP. Every rate cell was a button that opened "Set rate", "Apply one rate
- * to all…" and "+ Add carrier" were offered under every grid, and the
- * Carriers & authorities dialog drew "+ Add new" and Deactivate on every row
- * (since retitled "Add Carrier" and "Add New", services audit ER-13),
- * for a role that could read the rates and not change them. The server
- * refused the save after the form was filled in.
+ * to all…" and "+ Add carrier" were offered under every grid, for a role that
+ * could read the rates and not change them. The server refused the save after
+ * the form was filled in. The carriers themselves are a list of Operating
+ * Standards since 29/12/2026, so adding one is a right of its own (MOD-84).
  *
  * What this pins, against the real screen with only the socket faked:
  *   - View only: a rate is plain text (no button, no "Set"), and there is no
- *     Apply to all, Add carrier, "+ Add new" or Deactivate anywhere;
- *   - `edit`: rate cells open Set rate, Apply to all and Deactivate return;
- *     adding a carrier does not (that is `create`);
- *   - `create`: adding a carrier comes back, setting a rate does not;
+ *     Apply to all or Add carrier anywhere;
+ *   - `edit`: rate cells open Set rate and Apply to all returns; adding a
+ *     carrier does not;
+ *   - `create` on MOD-84: adding a carrier comes back, setting a rate does not;
+ *   - the gear opens the list, and is not drawn for a role that cannot read it;
  *   - an API with no `actions` offers everything (absent means unknown).
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
@@ -76,19 +76,19 @@ const HISTORY = {
   ],
 };
 
-function renderAs(actions: string[] | undefined) {
+function renderAs(actions: string[] | undefined, standards: string[] | null = []) {
   const ui = <ExpenseRatesPage />;
   return renderScreen(
     actions ? (
       <ShellContext.Provider
         value={{
           access: {
-            modules: ["MOD-10"],
+            modules: standards ? ["MOD-10", "MOD-84"] : ["MOD-10"],
             groups: [],
             byGroup: {},
             isCeo: false,
             version: "v",
-            actions: { "MOD-10": actions },
+            actions: { "MOD-10": actions, ...(standards ? { "MOD-84": standards } : {}) },
           },
           ready: true,
           resolved: true,
@@ -160,31 +160,26 @@ describe("Expense Rates · write controls follow the grant", () => {
     expect(screen.getAllByRole("button", { name: /: set$/i }).length).toBe(2);
   });
 
-  it("`create` adds a carrier, but cannot set a rate", async () => {
-    renderAs(["create"]);
+  it("`create` on Operating Standards adds a carrier, but cannot set a rate", async () => {
+    renderAs(["create"], []);
+    await openSea();
+    expect(btn(/^add carrier$/i)).toBeNull();
+    cleanup();
+    renderAs([], ["create"]);
     await openSea();
     expect(btn(/^add carrier$/i)).not.toBeNull();
     expect(btn(/apply one rate to all/i)).toBeNull();
     expect(btn(/: set$/i)).toBeNull();
   });
 
-  it("the Carriers & authorities dialog follows the same split", async () => {
+  it("the gear is there for whoever can open the list", async () => {
     renderAs([]);
-    const user = userEvent.setup();
     await loaded();
-    await user.click(screen.getByRole("button", { name: /carriers & authorities/i }));
-    await screen.findByText("MAERSK");
-    expect(btn(/^add new$/i)).toBeNull();
-    expect(btn(/^deactivate$/i)).toBeNull();
-
+    expect(btn(/carriers & authorities/i)).not.toBeNull();
     cleanup();
-    renderAs(["create", "edit"]);
-    const user2 = userEvent.setup();
+    renderAs([], null);
     await loaded();
-    await user2.click(screen.getByRole("button", { name: /carriers & authorities/i }));
-    await screen.findByText("MAERSK");
-    expect(btn(/^add new$/i)).not.toBeNull();
-    expect(screen.getAllByRole("button", { name: /^deactivate$/i }).length).toBe(2);
+    expect(btn(/carriers & authorities/i)).toBeNull();
   });
 
   it("an API that sends no `actions` still offers everything", async () => {

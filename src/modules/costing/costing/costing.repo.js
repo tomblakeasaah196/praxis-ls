@@ -7,6 +7,7 @@ const { COSTING_LINE: LINE_AMOUNTS, currencyJoin } = require("../../../shared/fi
 const { insertOne, getById, page, updateOne, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
 const { identityPrefix } = require("../../../shared/db/identity-schema");
 const { sentBackAtSql, ofRejectedVersionSql } = require("./sent-back.sql");
+const { kgPerUnit } = require("../../operations/_shared/standard-fields");
 
 const insert = (client, data) => insertOne(client, "costing", data);
 const get = (client, id) => getById(client, "costing", "costing_id", id);
@@ -618,6 +619,9 @@ async function snapshotCount(client, costingId) {
 const detailNumber = (jsonCol, key) =>
   `(CASE WHEN btrim(${jsonCol}->>'${key}') ~ '^[0-9]+(\\.[0-9]+)?$' ` +
   `THEN btrim(${jsonCol}->>'${key}')::numeric END)`;
+/** The unit Sales chose beside a request's weight; the request's own is always in kg. */
+const REQUEST_UNIT = `CASE WHEN ${detailNumber("q.file_details", "gross_weight")} IS NULL THEN 'KG'
+                 ELSE COALESCE(NULLIF(q.file_details->>'weight_unit', ''), 'KG') END`;
 
 /**
  * The file, with everything a costing needs to price itself: which service it
@@ -637,9 +641,7 @@ async function requestForCosting(client, quoteRequestId) {
             COALESCE(q.client_id, l.client_id) AS client_id, q.service_type_id,
             NULL::uuid AS rate_provider_id,
             COALESCE(${detailNumber("q.file_details", "gross_weight")}, q.estimated_weight) AS gross_weight,
-            -- The unit Sales chose beside that weight; the request's own is always in kg.
-            CASE WHEN ${detailNumber("q.file_details", "gross_weight")} IS NULL THEN 'KG'
-                 ELSE COALESCE(NULLIF(q.file_details->>'weight_unit', ''), 'KG') END AS weight_unit,
+            ${REQUEST_UNIT} AS weight_unit, ${kgPerUnit(REQUEST_UNIT)} AS weight_unit_kg,
             COALESCE(${detailNumber("q.file_details", "package_count")}::int, q.package_count) AS package_count,
             COALESCE(${detailNumber("q.file_details", "volume_cbm")}, q.volume_cbm) AS volume_cbm,
             ${detailNumber("q.file_details", "chargeable_weight")} AS chargeable_weight,
@@ -691,7 +693,7 @@ async function liveForRequest(client, quoteRequestId) {
 async function dossierForCosting(client, dossierId) {
   const { rows } = await client.query(
     `SELECT d.dossier_id, d.ref, d.entity_id, d.client_id, d.service_type_id,
-            d.rate_provider_id, d.gross_weight, d.weight_unit, d.package_count,
+            d.rate_provider_id, d.gross_weight, d.weight_unit, ${kgPerUnit("d.weight_unit")} AS weight_unit_kg, d.package_count,
             d.volume_cbm, ${detailNumber("d.details_json", "chargeable_weight")} AS chargeable_weight,
             cm.name AS client_name,
             st.key AS service_type_key, st.name_en AS service_name_en, st.name_fr AS service_name_fr,

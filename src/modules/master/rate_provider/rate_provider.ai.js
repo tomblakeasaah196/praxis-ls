@@ -1,5 +1,5 @@
 /**
- * AI action manifest (AI_ARCHITECTURE §2) for rate providers (MOD-10).
+ * AI action manifest (AI_ARCHITECTURE §2) for rate providers (Operating Standards, MOD-84).
  *
  * A rate provider is the carrier or authority an expense rate is scoped to, so
  * it is the lookup behind "what does MAERSK charge for this" — and the thing
@@ -12,7 +12,7 @@
 const service = require("./rate_provider.service");
 const validator = require("./rate_provider.validator");
 
-const MOD = "MOD-10";
+const { MODULE: MOD } = require("./rate_provider.events");
 
 module.exports = {
   entity: "rate_provider",

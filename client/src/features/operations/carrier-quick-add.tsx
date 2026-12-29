@@ -41,7 +41,7 @@ export function CarrierQuickAdd({
    *  hidden: asking "is this a haulier?" on a field that only takes hauliers is
    *  a question with one answer. */
   kinds?: string[];
-  /** The reader keeps the carriers register (MOD-10): ask for the rest of it. */
+  /** The reader keeps the carriers register (MOD-84): ask for the rest of it. */
   full?: boolean;
   onClose: () => void;
   onCreated: (row: RateProvider) => void;

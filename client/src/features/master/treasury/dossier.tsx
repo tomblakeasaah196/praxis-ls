@@ -14,7 +14,7 @@
  */
 import * as React from "react";
 import { localName, tn, tr, trc, tv } from "@/lib/i18n";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { AccessLink } from "@/components/ui/access-link";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
@@ -29,9 +29,11 @@ import { serverWords } from "@/lib/server-words";
 import { MoreMenu } from "@/components/ui/more-menu";
 import { DropdownItem, DropdownSeparator } from "@/components/ui/dropdown-menu";
 import { InfoHint } from "@/components/ui/info-hint";
+import { Callout } from "@/components/ui/callout";
 import { PendingChangesCard } from "@/features/masterdata/pending-changes-card";
 import { sentForApproval } from "@/features/masterdata/pending-changes";
 import { PrimaryHandoverModal, type Handover } from "./primary-handover-modal";
+import type { CompanyLetter } from "@/lib/finance-api";
 import * as api from "@/lib/treasury-api";
 import { actionLabel } from "./treasury-helpers";
 import { useConfirm } from "@/components/ui/use-confirm";
@@ -100,6 +102,25 @@ function lineStatus(status: string): string {
   if (status === "draft") return tr("Draft");
   if (status === "reversed") return trc("Reversed", "line");
   return status ? status.charAt(0).toUpperCase() + status.slice(1) : "";
+}
+
+const letterPage = (id: string) => `/documents/BANK_AUTHORISATION/${id}`;
+
+/** The letter to the bank while it waits for its approver, or once they refused it. */
+function LetterStanding({ letters }: { letters?: CompanyLetter[] }) {
+  return (letters || []).map((l) => (
+    <Callout
+      key={l.letter_id}
+      className="mb-3"
+      tone={l.status === "REJECTED" ? "warn" : "info"}
+      title={l.status === "REJECTED" ? tr("Bank Letter Not Approved") : tr("Bank Letter Waiting for Approval")}
+      action={<AccessLink to={letterPage(l.letter_id)} className="font-medium underline underline-offset-2">{tr("Open Letter")}</AccessLink>}
+    >
+      {l.status === "REJECTED"
+        ? tv("The letter of {{date}} was refused. Open it to read why, then write a new one.", { date: dateFmt(l.written_on) })
+        : tv("The letter of {{date}} is filed here once it is approved.", { date: dateFmt(l.written_on) })}
+    </Callout>
+  ));
 }
 
 /** Opens a filed scan. The read half of `<ScanAttachment>`, for a role that may
@@ -273,6 +294,7 @@ export function TreasuryDossier({
   const [confirm, confirmDialog] = useConfirm();
   const [prompt, promptDialog] = usePrompt();
   const toast = useToast();
+  const navigate = useNavigate();
   // Every write on this 360 is guarded by MOD-09 on the server: `edit` for the
   // account's own flags, signatories, documents and the letter, `approve` for
   // reversing a journal line. A role that only reads sees none of them.
@@ -281,25 +303,26 @@ export function TreasuryDossier({
   const canApprove = can("approve");
 
   /**
-   * Generate the bank's signatory letter and file it under Documents. The name
-   * of whoever signs it for the company is asked for (optional) because it is
-   * the one fact the signatories themselves do not carry.
+   * Write the bank's signatory letter and open it, where its approver answers
+   * and signs (SIG-08). Approved, it is filed under Documents. The name of the
+   * legal representative is asked for (optional) because it is the one fact the
+   * signatories themselves do not carry.
    */
   async function generateLetter() {
     const signedBy = await prompt({
       title: tr("Signatory Authorisation Letter"),
       label: tr("Signed for the Company By"),
-      hint: tr("Optional. The legal representative's name, printed under the signature line."),
+      hint: tr("Optional. Printed under the signature line until the letter is signed."),
+      optional: true,
       confirmLabel: tr("Generate Letter"),
     });
     if (signedBy === null) return;
     setBusy("letter");
     setActionError(null);
     try {
-      const doc = await api.generateAuthorisationLetter(id, { signed_by: signedBy.trim() || null });
-      toast.success(tr("Letter generated and filed under Documents."));
-      reload();
-      if (doc.vault_id) await openVaultDoc(doc.vault_id);
+      const letter = await api.generateAuthorisationLetter(id, { signed_by: signedBy.trim() || null });
+      toast.success(letter.status === "APPROVED" ? tr("Letter generated and filed under Documents.") : tr("Letter sent for approval"));
+      navigate(letterPage(letter.letter_id));
     } catch (e) {
       setActionError(errMsg(e));
     } finally {
@@ -933,6 +956,7 @@ export function TreasuryDossier({
             </div>
           )}
         >
+          <LetterStanding letters={data.letters} />
           <MiniTable
             head={
               <>
@@ -1040,6 +1064,7 @@ export function TreasuryDossier({
           )}
         >
           {docError && <ErrorState message={docError} />}
+          <LetterStanding letters={data.letters} />
           <MiniTable
             head={
               <>
@@ -1077,7 +1102,9 @@ export function TreasuryDossier({
                   </span>
                 </Td>
                 <Td>
-                  {!canEdit ? (
+                  {doc.letter_id ? (
+                    <Button size="sm" variant="outline" onClick={() => navigate(letterPage(doc.letter_id!))}>{tr("View")}</Button>
+                  ) : !canEdit ? (
                     // Reading the file is not writing it: a role without `edit`
                     // keeps View and loses Attach and Replace.
                     doc.vault_id ? (

@@ -34,7 +34,7 @@ const BOX_TONE: Record<string, Tone> = {
 
 /** The three things a box can be. */
 const boxWord = (state: string): string =>
-  ({ DELIVERED: tr("Signed For"), IN_TRANSIT: tr("Out with a Driver"), OUTSTANDING: tr("Still to Go") })[state] || "";
+  ({ DELIVERED: tr("Delivered"), IN_TRANSIT: tr("Out with a Driver"), OUTSTANDING: tr("Still to Go") })[state] || "";
 
 /** "Signed For: 4": the label, then the figure. A sentence put together from
  *  translated pieces reads in English word order whatever language it wears. */

@@ -18,8 +18,17 @@ const { L, has } = s;
 /** A letter's list ends with its last row: no empty line under it for a name to be added to. */
 const CLOSED = { grow: false };
 const lang = (cfg) => (cfg.language === "fr" ? "fr" : "en");
+/** It has no effect until it is approved (services/documents/company-letter.js), and says so across the page. */
+const WAITS = { stamp: (d) => (d.draft ? p.NOT_APPROVED : null) };
 /** The words of a letter, a paragraph each, at the size a letter is read in. */
 const words = (...paragraphs) => s.text(null, paragraphs.filter(has).map((text) => ({ text })), { pt: s.LETTER });
+
+const REMINDS = {
+  fr: ["Madame, Monsieur,", "Sauf erreur de notre part, les factures ci-dessous ne sont pas encore réglées. Nous vous prions de bien vouloir procéder à leur règlement dans les meilleurs délais.",
+    "Si votre règlement est déjà parti, merci de ne pas tenir compte de cette lettre."],
+  en: ["Dear Sir or Madam,", "Unless we are mistaken, the invoices below have not been paid yet. Please arrange their payment as soon as you can.",
+    "If you have already paid, please disregard this letter, with our thanks."],
+};
 
 const reminder = p.paper(L("Lettre de relance", "Payment Reminder"), (d, cfg, entity) => {
   const ccy = p.currencyOf(d, cfg);
@@ -29,7 +38,7 @@ const reminder = p.paper(L("Lettre de relance", "Payment Reminder"), (d, cfg, en
       [L("À l'attention de", "To"), d.client, { span: 3, sub: s.underName(d.client_lines) }],
       [L("Date", "Date"), k.dateFmt(d.date)],
     ]),
-    s.text(null, [{ typed: d.body }], { pt: s.LETTER }),
+    has(d.body) ? s.text(null, [{ typed: d.body }], { pt: s.LETTER }) : words(...REMINDS[lang(cfg)]),
     s.table([
       { key: "ref", label: L("Facture", "Invoice") },
       { key: "date", label: L("Date", "Date"), weight: 0.6 },
@@ -40,7 +49,7 @@ const reminder = p.paper(L("Lettre de relance", "Payment Reminder"), (d, cfg, en
     p.bankDetails(d, cfg, entity),
     p.signatures(d, cfg, entity, { alone: true }),
   ];
-});
+}, WAITS);
 
 const authorisation = p.paper(L("Lettre d'habilitation des signataires", "Signatory Authorisation Letter"), (d, cfg, entity) => {
   const ccy = p.currencyOf(d, cfg);
@@ -80,9 +89,9 @@ const authorisation = p.paper(L("Lettre d'habilitation des signataires", "Signat
       limit: has(x.limit_amount) ? k.money(x.limit_amount, x.currency || ccy, cfg) : p.pick(L("Sans plafond", "No limit"), cfg),
     })), { label: L("Signataires habilités", "Authorised Signatories"), ...CLOSED }),
     words(p.pick(L("Veuillez agréer, Madame, Monsieur, l'expression de nos salutations distinguées.", "Yours faithfully,"), cfg)),
-    p.signers([[L("Pour la société, le représentant légal", "For the Company, Legal Representative"), d.signed_by]], cfg, { seals: d.seals, signable: true }),
+    p.signers([[L("Pour la société, le représentant légal", "For the Company, Legal Representative"), d.signed_by, null, p.ours]], cfg, { seals: d.seals, signable: true }),
   ];
-});
+}, WAITS);
 
 /* ── what the Studio shows a company that has none yet ─────────────────────── */
 

@@ -1,6 +1,6 @@
 /**
  * Smart Receivables (MOD-52) — ageing buckets, receipts ledger with post-to-GL,
- * dunning reminders, and a receipt detail drawer (FIFO allocations). Composes the
+ * payment reminders (./payment-reminders), and a receipt detail drawer (FIFO allocations). Composes the
  * locked shared kit; every accent resolves to --primary (settings-driven).
  */
 import { pageShell } from "@/lib/layout";
@@ -25,6 +25,7 @@ import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { InvoiceViews } from "./invoice-view-switch";
 import { invoiceStatus } from "./shared";
+import { PaymentReminders } from "./payment-reminders";
 import { DocButton } from "@/components/doc-button";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { Pill, type Tone } from "@/components/ui/pill";
@@ -712,31 +713,7 @@ export function ReceivablesPage() {
         }}
       />
 
-      {(dunning.data?.reminders || []).length > 0 && (
-        <div className="mb-5 rounded-lg border border-[rgb(var(--warn))]/40 bg-[rgb(var(--warn))]/10 px-4 py-3">
-          <div className="mb-2 flex items-center justify-between">
-            <span className="text-sm font-medium">{tr("Payment Reminders to Send")}</span>
-            <Pill tone="warn">{dunning.data?.count}</Pill>
-          </div>
-          <ol className="space-y-1">
-            {(dunning.data?.reminders || []).slice(0, 6).map((rm) => (
-              <li
-                key={rm.invoice_id}
-                className="flex items-center justify-between text-sm"
-              >
-                <span>
-                  {rm.doc_number || tr("Invoice")}
-                  {rm.client_id ? ` · ${clientName[rm.client_id] || ""}` : ""}
-                </span>
-                <span className="flex items-center gap-3">
-                  <span className="micro">{rm.days_overdue === 1 ? tr("1 day late") : tv("{{n}} days late", { n: rm.days_overdue })}</span>
-                  <span className="num">{money(rm.outstanding)}</span>
-                </span>
-              </li>
-            ))}
-          </ol>
-        </div>
-      )}
+      <PaymentReminders plan={dunning.data} onChanged={dunning.reload} />
 
       <DataList
         columns={columns}

@@ -12,7 +12,7 @@
 const service = require("../../src/modules/master/treasury_account/treasury_account.service");
 const repo = require("../../src/modules/master/treasury_account/treasury_account.repo");
 const treasury360 = require("../../src/modules/master/treasury-360.service");
-const templateSvc = require("../../src/modules/documents/template/template.service");
+const companyLetter = require("../../src/services/documents/company-letter");
 const { moduleKeyForDocType } = require("../../src/modules/vault/document_vault/document_vault.types");
 
 const USER = "00000000-0000-4000-8000-000000000001";
@@ -86,23 +86,20 @@ describe("renewal reminder", () => {
 describe("the bank authorisation letter", () => {
   const acc = { treasury_account_id: "acc-1", entity_id: "e1", label: "Main", bank_name: "Afriland", currency: "XAF", account_number: "123" };
 
-  test("is built from the active signatories only, and filed as a bank mandate", async () => {
+  test("is written from the active signatories only", async () => {
     jest.spyOn(repo, "getWithCategory").mockResolvedValue(acc);
     jest.spyOn(repo, "listSignatories").mockResolvedValue([
       { full_name: "Jean", rule_type: "SINGLE_SIGNATURE", is_active: true, effective_from: "2026-01-01" },
       { full_name: "Former", rule_type: "SINGLE_SIGNATURE", is_active: false, effective_from: "2025-01-01" },
       { full_name: "Ended", rule_type: "SINGLE_SIGNATURE", is_active: true, effective_from: "2025-01-01", effective_to: "2025-12-31" },
     ]);
-    const render = jest.spyOn(templateSvc, "renderPdfFromData").mockResolvedValue({ doc_id: "v9" });
-    const insert = jest.spyOn(repo, "insertDocument").mockImplementation(async (_c, row) => ({ document_id: "d9", ...row }));
+    const write = jest.spyOn(companyLetter, "write").mockResolvedValue({ letter_id: "l9", status: "SUBMITTED_FOR_APPROVAL" });
 
     const row = await service.authorisationLetter(clientWith(null), { accountId: "acc-1", actor: { user_id: USER } });
 
-    const data = render.mock.calls[0][1].data;
-    expect(render.mock.calls[0][1].docType).toBe("BANK_AUTHORISATION");
-    expect(data.signatories.map((s) => s.full_name)).toEqual(["Jean"]);
-    expect(insert.mock.calls[0][1]).toMatchObject({ document_type: "BANK_MANDATE", vault_id: "v9" });
-    expect(row.vault_id).toBe("v9");
+    expect(write.mock.calls[0][1]).toMatchObject({ kind: "BANK_AUTHORISATION", entityId: "e1", about: { treasury_account_id: "acc-1" }, actor: { user_id: USER } });
+    expect(write.mock.calls[0][1].content.signatories.map((s) => s.full_name)).toEqual(["Jean"]);
+    expect(row.letter_id).toBe("l9");
   });
 
   test("is refused when nobody may sign", async () => {

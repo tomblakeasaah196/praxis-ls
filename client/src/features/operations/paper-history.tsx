@@ -30,6 +30,7 @@ const WORDS: Record<PaperEvent["what"], string> = {
   NOT_SENT: "The email did not leave",
   CLIENT_REFUSED: "The client refused to sign",
   CLIENT_SIGNED: "Signed by the client",
+  DELIVERED_NOT_SIGNED: "Delivered, not signed",
   DECLARED: "Declaration recorded",
   CANCELLED: "Cancelled",
 };

@@ -8,7 +8,7 @@
 "use strict";
 
 const { insertOne, jsonbFields, updateOne } = require("../../../shared/db/query-helpers");
-const customsRegimes = require("../_shared/customs-regimes");
+const standardFields = require("../_shared/standard-fields");
 
 /**
  * Column list for a field. `service_type_field.*` would work, but naming them
@@ -64,7 +64,8 @@ async function fieldSetsFor(client, serviceTypeId) {
 
 /** Fields of one set, in render order. Inactive fields are included: a value
  *  captured before a field was retired must still be readable on old files. The
- *  customs regime offers the company's own list, on every service (FIL-01). */
+ *  customs regime, the Incoterm and the weight's unit offer the company's own
+ *  lists, on every service (FIL-01). */
 async function fieldsOf(client, fieldSetId, { activeOnly = false } = {}) {
   if (!fieldSetId) return [];
   const { rows } = await client.query(
@@ -74,7 +75,7 @@ async function fieldsOf(client, fieldSetId, { activeOnly = false } = {}) {
       ORDER BY f.group_seq, f.seq, f.key`,
     [fieldSetId],
   );
-  return customsRegimes.onFields(client, rows);
+  return standardFields.onFields(client, rows);
 }
 
 /**

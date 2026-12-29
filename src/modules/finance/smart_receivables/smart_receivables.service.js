@@ -26,11 +26,13 @@ const fx = require("../../../shared/finance/foreign-currency");
 const { decimalsSettling } = require("../../../shared/finance/currency-decimals");
 const { moneyText } = require("../../../shared/text/figures");
 const factPapers = require("../../vault/document_signature/fact-papers");
+const companyLetter = require("../../../services/documents/company-letter");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { withMoneyLog } = require("../../../shared/observability/money-log");
 
 const ref = (id) => "payment_receipt:" + id;
+const REMINDER = "DUNNING_LETTER";
 /**
  * Which settings ROLE each receipt method maps to. The values used to be raw
  * codes, three of which were "521" — a non-postable grouping (9000:77) that
@@ -259,20 +261,79 @@ async function overdue(client, { clientId = null, asOf = null } = {}) {
   };
 }
 
-/** Reminder plan — which overdue invoices need dunning, at what level. */
-async function reminders(client, { asOf = null } = {}) {
-  const at = asOf || new Date().toISOString().slice(0, 10);
+/**
+ * What is late by the end of that day, with the step of the company's reminder
+ * policy it has reached. A company that set none is reminded of every invoice
+ * from its first day late.
+ */
+async function lateInvoices(client, { clientId = null, entityId = null, asOf }) {
   const policy = (await getSetting(client, "finance", "receivables_dunning", null)) || [];
-  const open = await repo.openInvoices(client, { clientId: null });
-  const due = [];
-  for (const inv of open) {
-    const od = daysOverdue(inv.payment_due_on, at);
-    if (od <= 0) continue;
-    const step = dunningFor(od, Array.isArray(policy) ? policy : policy.steps || []);
-    if (step) due.push({ invoice_id: inv.invoice_id, doc_number: inv.doc_number, client_id: inv.client_id, outstanding: inv.outstanding, days_overdue: od, ...step });
+  const steps = Array.isArray(policy) ? policy : policy.steps || [];
+  const late = [];
+  for (const inv of await repo.openInvoices(client, { clientId, entityId })) {
+    const days = daysOverdue(inv.payment_due_on, asOf);
+    const step = days > 0 && (steps.length ? dunningFor(days, steps) : { level: 1, template: null, min_days: 1 });
+    if (step) late.push({ ...inv, currency: inv.currency || fx.BASE, days_overdue: days, ...step });
   }
-  return { as_of: at, count: due.length, reminders: due };
+  return late;
 }
+
+/**
+ * Reminder plan: which late invoices need a reminder, at what level, and by
+ * `letters` whom to write to: one letter for a client, from the company that
+ * invoiced them, in one currency, with the last one written to them.
+ */
+async function reminders(client, { asOf = null } = {}) {
+  const at = asOf || (await numbering.companyToday(client));
+  const late = await lateInvoices(client, { asOf: at });
+  const clients = [...new Set(late.map((i) => i.client_id))];
+  const [names, last] = [await repo.clientNames(client, clients), await companyLetter.latest(client, REMINDER, "client_id", clients)];
+  const due = late.map(({ invoice_id, doc_number, client_id, outstanding, days_overdue, level, template, min_days }) => (
+    { invoice_id, doc_number, client_id, client_name: names.get(client_id) || null, outstanding, days_overdue, level, template, min_days }));
+  const letters = new Map();
+  for (const inv of late) {
+    const key = companyLetter.keyOf({ about_id: inv.client_id, entity_id: inv.entity_id, currency: inv.currency });
+    const one = letters.get(key) || {
+      client_id: inv.client_id, client_name: names.get(inv.client_id) || null, entity_id: inv.entity_id, currency: inv.currency,
+      invoices: [], days_late: 0, total: 0, letter: last.get(key) || null,
+    };
+    one.invoices.push({ invoice_id: inv.invoice_id, doc_number: inv.doc_number, days_late: inv.days_overdue, amount: Number(inv.outstanding) });
+    letters.set(key, { ...one, days_late: Math.max(one.days_late, inv.days_overdue), total: round2(one.total + Number(inv.outstanding)) });
+  }
+  return { as_of: at, count: due.length, reminders: due, letters: [...letters.values()].sort((x, y) => y.days_late - x.days_late) };
+}
+
+/**
+ * Write a client a reminder of what is late (SIG-08): the invoices as they stand
+ * today, and `message` where the letter's own words should be the company's. It
+ * goes to its approver; nothing is sent to the client from here.
+ */
+async function writeReminder(client, { clientId, entityId, currency = null, message = null, actor = {} }) {
+  const to = await repo.addressee(client, clientId);
+  if (!to) throw new AppError("NOT_FOUND", "Client not found", 404);
+  const unit = currency || fx.BASE;
+  const late = (await lateInvoices(client, { clientId, entityId, asOf: await numbering.companyToday(client, entityId) })).filter((i) => i.currency === unit);
+  if (!late.length) throw new AppError("NOTHING_LATE", "This client has no late invoice, so there is nothing to remind them of.", 409);
+  const total = round2(late.reduce((sum, i) => sum + Number(i.outstanding), 0));
+  return companyLetter.write(client, {
+    kind: REMINDER, entityId, about: { client_id: clientId }, actor, amount: unit === fx.BASE ? total : null,
+    content: {
+      client: to.name,
+      client_lines: [to.address, to.niu && `NIU ${to.niu}`, to.rccm && `RCCM ${to.rccm}`].filter(Boolean),
+      body: message || null, currency: unit, total,
+      invoices: late.map((i) => ({ invoice_id: i.invoice_id, ref: i.doc_number, date: i.invoice_date, days_late: i.days_overdue, amount: Number(i.outstanding) })),
+    },
+  });
+}
+
+// A client who paid while the letter waited is not asked for the money again.
+companyLetter.whenIssued(REMINDER, { check: async (client, letter) => {
+  const open = await repo.openInvoices(client, { clientId: letter.client_id, entityId: letter.entity_id });
+  const owed = new Map(open.map((i) => [i.invoice_id, round2(Number(i.outstanding))]));
+  if (letter.content.invoices.some((i) => owed.get(i.invoice_id) !== round2(i.amount))) {
+    throw new AppError("REMINDER_OUT_OF_DATE", "Something was paid or credited on these invoices since this reminder was written. Reject it and write a new one.", 409);
+  }
+} });
 
 /** A receipt with the invoices it paid and, while something is left of it, those it can still go to. */
 async function get(client, id) {
@@ -294,4 +355,4 @@ const listPaged = (client, q) =>
 /** Bare array — kept for non-HTTP callers that expect a list, not an envelope. */
 const list = async (client, q) => (await listPaged(client, q)).rows;
 
-module.exports = { createDraft, post, allocate, ageing, overdue, reminders, get, list, listPaged };
+module.exports = { createDraft, post, allocate, ageing, overdue, reminders, writeReminder, get, list, listPaged };

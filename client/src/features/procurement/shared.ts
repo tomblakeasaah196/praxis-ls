@@ -8,6 +8,8 @@
 
 import { pageShell } from "@/lib/layout";
 import { type Tone } from "@/components/ui/pill";
+import { orderDeliveryNotes } from "@/lib/procurement-api";
+import { useResource } from "@/lib/use-resource";
 
 export const shell = pageShell.wide;
 export const TONES: Record<string, Tone> = {
@@ -46,3 +48,7 @@ export const map = <T extends Record<string, unknown>>(
   });
   return m;
 };
+
+/** The delivery notes of an order's operations file (BIL-10). None while no order is chosen. */
+export const useOrderDeliveryNotes = (poId: string | null | undefined) =>
+  useResource(() => (poId ? orderDeliveryNotes(poId) : Promise.resolve([])), [poId]);

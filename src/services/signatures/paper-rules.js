@@ -76,6 +76,7 @@ const WAYS = {
   AMENDMENT: "Make an amendment to the contract.",
   CANCEL_RUN: "Cancel the payroll run, correct it and validate it again.",
   SEND_BACK: "Send it back to the applicant to correct.",
+  NEW_VERSION: "Use New Version to write the next one.",
   NONE: "What was signed stays as it is.",
 };
 

@@ -12,6 +12,7 @@
     "add_milestone_stage": "ajouter un jalon à un dossier",
     "add_onboarding_item": "ajouter un élément à une liste d'intégration",
     "add_outbound_line": "ajouter une ligne à une sortie d'entrepôt",
+    "add_signed_delivery_note": "ajouter la copie signée d'un bon de livraison",
     "add_task_note": "ajouter une note de suivi à une tâche",
     "add_tax_code": "ajouter un code de taxe",
     "add_training_attendee": "inscrire une personne à une formation",
@@ -136,6 +137,7 @@
     "instantiate_milestones": "créer les jalons d'un dossier",
     "issue_contract": "émettre un contrat",
     "issue_delivery_note": "émettre un bon de livraison",
+    "link_goods_received_delivery_note": "rattacher une réception à son bon de livraison",
     "issue_deposit_invoice": "demander un acompte à un client",
     "issue_prepared_warning": "remettre un avertissement préparé",
     "issue_transit_order": "émettre un ordre de transit",
@@ -273,6 +275,7 @@
     "set_work_order_status": "changer le statut d'un ordre de réparation",
     "start_appraisal_cycle": "ouvrir une campagne d'évaluation",
     "start_costing_request": "commencer une demande de chiffrage",
+    "write_payment_reminder": "écrire une lettre de relance à un client",
     "submit_credit_note": "soumettre un avoir à l'approbation",
     "submit_delivery_note_for_approval": "soumettre un bon de livraison à l'approbation",
     "submit_invoice_supporting_bills": "soumettre les justificatifs d'une facture à l'approbation",
@@ -451,6 +454,7 @@
     "delivery note": "bon de livraison",
     "delivery note summary": "résumé des bons de livraison",
     "delivery notes": "bons de livraison",
+    "order delivery notes": "bons de livraison d'un bon de commande",
     "delivery results": "résultats des livraisons",
     "deposit cover": "ce qu'un acompte couvre",
     "deposit invoice": "facture d'acompte",
@@ -505,6 +509,7 @@
     "event types": "actions soumises à approbation",
     "expense rate": "tarif",
     "expense rates": "tarifs",
+    "operating standards": "référentiels d'exploitation",
     "extra charge rates": "tarifs des charges additionnelles",
     "extra charge simulation": "simulation de charges additionnelles",
     "extra charge simulations": "simulations de charges additionnelles",
@@ -701,6 +706,7 @@
     "workflows": "circuits d'approbation"
   },
   "fields": {
+    "accept_alike": "Accepter un numéro qui ressemble à un autre",
     "accept_over": "Accepter plus que demandé",
     "acceptance": "Acceptation",
     "access_scope": "Ce que la personne voit",
@@ -1148,6 +1154,7 @@
     "proceeds": "Prix de cession",
     "professional_category": "Catégorie professionnelle",
     "project_cargo_flag": "Marchandise hors gabarit",
+    "message_vault_id": "Message du client",
     "proof": "Justificatif",
     "proof_vault_id": "Justificatif",
     "provider_place_id": "Lieu trouvé sur la carte",
@@ -1356,6 +1363,9 @@
     "yard_trigger": "Départ des frais de parc"
   },
   "choices": {
+    "proof": {
+      "Client Message": "Message du client"
+    },
     "access_scope": {
       "All": "Tout"
     },

@@ -1,5 +1,5 @@
 /**
- * Master Data hub — the eight reference registries folded into one screen as
+ * Master Data hub — the ten reference registries folded into one screen as
  * deep-linkable tabs (FE_DESIGN_RULES §4: build the parent, fold children in,
  * collapse the menu to a single entry). Each tab renders its existing page
  * component unchanged, so per-module RBAC, org-workflow and the API contract are
@@ -22,6 +22,7 @@ import { CorporateEntitiesPage } from "./corporate-entities";
 import { ExpenseRatesPage } from "./expense-rates";
 import { FinancialDictionaryPage } from "./financial-dictionary";
 import { ServiceTypesPage } from "./service-types";
+import { OperatingStandardsPage } from "./operating-standards";
 import { CurrenciesPage } from "@/features/settings/currencies";
 import { TaxJurisdictionsPage } from "@/features/settings/tax-jurisdictions";
 // The old flat Bank accounts table is replaced by the rich Treasury master —
@@ -43,6 +44,8 @@ const TABS = hubTabs("/master", {
   // "services as DATA, not code"). Backend module stays under operations; its
   // permission is MOD-79 "Master Data: Service Types" (USR-02).
   "service-types": ServiceTypesPage,
+  // The lists every form picks from (MOD-84, owner decision 29/12/2026).
+  "operating-standards": OperatingStandardsPage,
 });
 
 export function MasterDataPage() {

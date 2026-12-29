@@ -84,6 +84,8 @@ const TEMPLATES: Array<[string, string]> = [
   ...each(["transit_order", "delivery_note"], ["submitted", "approval_withdrawn", "approved", "approval_rejected", "sent", "mail_failed", "corrected"]),
   // the papers of what has already happened (fact-papers.js), sent by hand
   ...["payment_receipt", "proforma_advance", "goods_received", "grn", "cycle_count_sheet", "trip_sheet", "work_order"].flatMap((p) => each([p], ["submitted"])),
+  // the letters a company writes to a bank or to a late client (company-letter.js)
+  ...each(["bank_authorisation", "dunning_letter"], ["submitted", "issued", "rejected"]),
   // a status, spelled as the action's last word
   ...each(["quotation"], ["sent", "accepted", "rejected", "expired", "converted"]),
   ...each(["cash_request"], ["draft", "submitted", "validated", "approved", "rejected", "partially_disbursed", "disbursed", "justified", "closed", "closed_short"]),
@@ -130,6 +132,7 @@ const PATTERNS = new Set([
   "sales/inbound_intake/inbound_intake.service.js",
   "security/app_user/app_user.service.js",
   "site/site_settings/site_settings.service.js",
+  "services/documents/company-letter.js",
   "services/workflow/executor.js",
   // The shared record kit: read at each `makeService(…)` that uses it.
   "shared/crud/resource.js",

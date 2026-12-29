@@ -38,6 +38,8 @@ export type SignedPaper = PaperTrail & {
   signature_vault_id?: string | null;
   /** What they wrote as they signed. */
   remarks?: string | null;
+  /** The goods are with them and they have not signed: who has them, why, and their message. */
+  handed?: { name: string; at?: string | null; reason?: string | null; message?: string | null } | null;
 };
 
 /** What stands on the client's side: signed, refused, asked, or not yet. */
@@ -61,6 +63,8 @@ function theirs(order: SignedPaper): SignatureSide {
   }
   if (order.out_for_signature)
     return { who: tr("Waiting for their signature"), about: tv("Asked: {{to}}, {{date}}", { to: order.out_for_signature.names, date: dateFmt(order.out_for_signature.at) }), done: false };
+  if (order.handed)
+    return { who: tr("Not signed yet"), about: tv("Handed to {{name}}, {{date}}", { name: order.handed.name, date: dateFmt(order.handed.at) }), done: false };
   return { who: tr("Not yet"), about: null, done: false };
 }
 
@@ -73,18 +77,23 @@ export function PaperSignatures({ order }: { order: SignedPaper }) {
       missing={order.status === "DRAFT" ? tr("Signed when it is approved") : order.awaits_our_signature ? tr("Not yet") : null}
       client={theirs(order)}
       scan={order.signature_vault_id}
+      message={order.handed?.message}
+      why={order.handed?.reason}
       remarks={order.remarks}
     />
   );
 }
 
-export function SignatureSides({ ours, missing, client, scan, remarks }: {
+export function SignatureSides({ ours, missing, client, scan, message, why, remarks }: {
   ours?: PaperSignature | null;
   /** What our side says while nobody has signed; null leaves our side out. */
   missing: string | null;
   client: SignatureSide;
   /** The copy the client signed on paper. */
   scan?: string | null;
+  /** Their message, where it stands in for a signature not given yet, and why there is none. */
+  message?: string | null;
+  why?: string | null;
   /** What they wrote as they signed. */
   remarks?: string | null;
 }) {
@@ -110,10 +119,20 @@ export function SignatureSides({ ours, missing, client, scan, remarks }: {
               <Button size="sm" variant="outline" onClick={() => setPreview({ doc_id: scan, title: tr("Signed Copy") })}>
                 {tr("View Signed Copy")}
               </Button>
+            ) : message ? (
+              <Button size="sm" variant="outline" onClick={() => setPreview({ doc_id: message, title: tr("Client's Message") })}>
+                {tr("View Message")}
+              </Button>
             ) : undefined
           }
         />
       </dl>
+      {why ? (
+        <p className="mt-3 border-t pt-3 text-sm">
+          <span className="block text-muted-foreground">{tr("Why There Is No Signed Copy")}</span>
+          {why}
+        </p>
+      ) : null}
       {remarks ? (
         <p className="mt-3 border-t pt-3 text-sm">
           <span className="block text-muted-foreground">{tr("Comments and Reservations")}</span>

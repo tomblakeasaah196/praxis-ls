@@ -87,6 +87,8 @@ const OWNED = [
   "salary_advance.leave_request_id",
   "kpi_target.appraisal_cycle_id",
   "appraisal.appraisal_cycle_id",
+  // The bank letter filed with its account's documents (16115).
+  "treasury_account_document.letter_id",
   "fuel_log.vehicle_id",
   "fleet_incident.vehicle_id",
 ];

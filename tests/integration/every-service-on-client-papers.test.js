@@ -30,6 +30,7 @@ const path = require("path");
 const { clientPapers } = require("./helpers/client-papers");
 const { serviceForms } = require("../helpers/service-forms");
 const { text } = require("../helpers/printed-paper");
+const { onFields } = require("../../src/modules/operations/_shared/standard-fields");
 
 const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
 const d = hasDb ? describe : describe.skip;
@@ -66,9 +67,10 @@ d("every service on every paper (real Postgres)", () => {
   let c;
   let svc;
 
-  const formOf = async (key) => (await c.query(
+  // With the company's own lists as its choices, as every screen and paper reads it.
+  const formOf = async (key) => onFields(c, (await c.query(
     `SELECT f.* FROM service_type_field f JOIN service_type_field_set v USING (service_type_field_set_id) JOIN service_type s USING (service_type_id)
-      WHERE s.key = $1 AND v.is_active AND f.is_active ORDER BY f.group_seq, f.seq, f.key`, [key])).rows;
+      WHERE s.key = $1 AND v.is_active AND f.is_active ORDER BY f.group_seq, f.seq, f.key`, [key])).rows);
 
   /**
    * The form filled in, each box with something no other box holds: `file` its

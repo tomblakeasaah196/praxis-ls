@@ -35,7 +35,7 @@ const PAPERS = Object.freeze([
   { type: "FINAL_INVOICE", group: "Sales and Billing", series: "MOD-51", boxes: both },
   { type: "CREDIT_NOTE", group: "Sales and Billing", series: "MOD-51-CN", boxes: both },
   { type: "PAYMENT_RECEIPT", group: "Sales and Billing", series: "MOD-52", boxes: ours },
-  { type: "DUNNING_LETTER", group: "Sales and Billing", boxes: ours },
+  { type: "DUNNING_LETTER", group: "Sales and Billing", series: "MOD-52-REL", boxes: ours },
   { type: "ACCOUNT_OPENING", group: "Sales and Billing", boxes: both, locked: true },
 
   { type: "PURCHASE_REQUEST", group: "Purchasing", series: "MOD-62", boxes: ours },
@@ -58,7 +58,7 @@ const PAPERS = Object.freeze([
   { type: "REGIE_ADVANCE", group: "Treasury", series: "MOD-49", boxes: both },
   { type: "BANK_RECONCILIATION", group: "Treasury", series: "MOD-09", boxes: ours },
   { type: "CASH_COUNT_SHEET", group: "Treasury", series: "MOD-09", boxes: ours },
-  { type: "BANK_AUTHORISATION", group: "Treasury", boxes: ours, locked: true },
+  { type: "BANK_AUTHORISATION", group: "Treasury", series: "MOD-09-AUT", boxes: ours, locked: true },
 
   { type: "EMPLOYMENT_CONTRACT", group: "People", series: "MOD-12", boxes: both, locked: true },
   { type: "SALARY_ADVANCE_AGREEMENT", group: "People", series: "MOD-17-ADV", boxes: Object.freeze(["theirs"]), locked: true },
