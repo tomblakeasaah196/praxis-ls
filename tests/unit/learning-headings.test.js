@@ -76,6 +76,16 @@ describe("the chapters printed in a text", () => {
     expect(listed([bare, ...CHAPTERS])).toEqual(THREE(2));
   });
 
+  it("knows a table of contents whose dots a scan lost: its titles stand on other pages too", () => {
+    const law = [page("CHAPITRE I :", "CHAMP D'APPLICATION", "Article 1. Un."), page("CHAPITRE II :", "CONTRAT DE TRANSPORT"), page("CHAPITRE III :", "DISPOSITIONS DIVERSES", "Article 9. Neuf.")];
+    const contents = ["Sommaire", "Chapitre F CHAMP D'APPLICATION 5", "Champ d'application", "Chapitre II : CONTRAT DE TRANSPORT 6", "Formation du contrat", "Lettre de voiture", "Emballage", "Chapitre III DISPOSITIONS DIVERSES 8", "Nullité", "Chapitre IV DISPOSITIONS FINALES 9", "Entrée en vigueur"].join("\n");
+    const wanted = (from) => [`CHAPITRE I: CHAMP D'APPLICATION (${from})`, `CHAPITRE II: CONTRAT DE TRANSPORT (${from + 1})`, `CHAPITRE III: DISPOSITIONS DIVERSES (${from + 2})`];
+    expect(listed([contents, ...law])).toEqual(wanted(2));
+    expect(listed([...law, contents])).toEqual(wanted(1));
+    // Two titles of a code that have the same chapters are not a list of contents.
+    const twice = (n) => page(`TITRE ${n}`, "CHAPITRE I - ASSIETTE", "CHAPITRE II - TAUX", "CHAPITRE III - PERCEPTION", BODY);
+    expect(listed([page("Article 1. Un."), twice("I"), twice("II"), page("Article 9. Neuf.")])).toHaveLength(8);
+  });
   it("leaves out what the head of each page repeats", () => {
     expect(listed([
       page("CHAPITRE I - DU TERRITOIRE"), page("CHAPITRE I - DU TERRITOIRE", "suite"), page("Chapitre I"),

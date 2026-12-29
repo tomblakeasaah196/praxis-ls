@@ -66,6 +66,8 @@ const GOES_ON = /(?:^|\s)(?:au|aux|du|des|de|la|le|les|et|ou|à|un|une|en|dans|p
 /** A page with this many headings, on this share of its lines, is a table of contents with no dots. */
 const CROWDED = 4;
 const CROWD = 0.35;
+/** And so is one before the first article or after the last, when this share of its headings stand on another page too: a scan loses the dots. */
+const ANNOUNCED = 0.6;
 /** Lines a name may run over. */
 const RUNS_OVER = 5;
 /** The dots that lead to a page number, or a page number after a wide space. */
@@ -240,8 +242,20 @@ function titleOf(h) {
   return (h.name ? h.label + mark + h.name : h.label).replace(/\s+/g, " ").slice(0, LONGEST);
 }
 
+/** The headings without those of a page that only announces them. */
+function announced(all, pages) {
+  const again = (h) => h.said && all.some((o) => o.page !== h.page && o.kind === h.kind && o.number === h.number && o.said && alike(o.said, h.said));
+  const law = pages.flatMap((text, i) => (linesOf(text).lines.some((l) => ARTICLE.test(l)) ? [i + 1] : []));
+  const lists = new Set([...new Set(all.map((h) => h.page))].filter((page) => {
+    const mine = all.filter((h) => h.page === page);
+    if (mine.length < FEWEST || (page >= law[0] && page <= law[law.length - 1])) return false;
+    return mine.filter(again).length / mine.length >= ANNOUNCED;
+  }));
+  return all.filter((h) => !lists.has(h.page));
+}
+
 function headings(pages) {
-  let all = printed(pages).map((h) => ({ ...h, said: fold(h.name) }));
+  let all = announced(printed(pages).map((h) => ({ ...h, said: fold(h.name) })), pages);
   const rank = ranks(all);
   // A law read badly keeps its books and loses its chapters: a kind that does not count is left out, the lowest first.
   for (;;) {
