@@ -201,7 +201,7 @@ async function openInvoices(client, { clientId = null, entityId = null, forUpdat
   }
 
   const { rows } = await client.query(
-    `SELECT i.invoice_id, i.doc_number, i.client_id, i.dossier_id, i.entity_id, i.entry_id, i.total_ttc, i.payment_due_on, ${invoiceDateSql("i")} AS invoice_date, ` +
+    `SELECT i.invoice_id, i.doc_number, i.client_id, i.dossier_id, i.entity_id, i.currency, i.entry_id, i.total_ttc, i.payment_due_on, ${invoiceDateSql("i")} AS invoice_date, ` +
       `  ${settledSql("i")} AS allocated, ${owedSql("i")} AS outstanding ` +
       "FROM invoice i " +
       `WHERE i.type = 'FINAL' AND i.status IN ${POSTED_SQL} ` +
@@ -348,8 +348,27 @@ async function allocationsForReceipt(client, receiptId) {
   return rows;
 }
 
+/** Whom a reminder is written to: the name on their papers, their tax numbers and where they are. */
+async function addressee(client, clientId) {
+  const { rows } = await client.query(
+    `SELECT c.client_id, COALESCE(NULLIF(c.legal_name, ''), c.name) AS name, c.niu, c.rccm,
+            NULLIF(concat_ws(', ', COALESCE(a.line1, NULLIF(c.address, '')), COALESCE(a.city, NULLIF(c.city, ''))), '') AS address
+       FROM client_master c
+       LEFT JOIN LATERAL (SELECT line1, city FROM client_address WHERE client_id = c.client_id AND is_active
+                           ORDER BY is_primary DESC, (type IN ('BILLING','REGISTERED')) DESC, created_at LIMIT 1) a ON true
+      WHERE c.client_id = $1`, [clientId]);
+  return rows[0] || null;
+}
+
+/** The names of these clients, by id. */
+async function clientNames(client, ids) {
+  if (!ids.length) return new Map();
+  const { rows } = await client.query("SELECT client_id, name FROM client_master WHERE client_id = ANY($1::uuid[])", [ids]);
+  return new Map(rows.map((r) => [r.client_id, r.name]));
+}
+
 module.exports = {
   insertReceipt, getReceipt, receiptInFull, updateReceipt, insertAllocation, treasuryAccount, onlyCompany, companyOfEntry,
-  accountOfWhatIsLeft, openInvoices, listReceipts, allocationsForReceipt,
+  accountOfWhatIsLeft, openInvoices, addressee, clientNames, listReceipts, allocationsForReceipt,
   paying, release, takeReleased, freedOn, receiptOfEntry, filesPaidBy, holdReceipt, accountsCredited, movesOf, refundsBeyond,
 };

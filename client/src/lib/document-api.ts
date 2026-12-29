@@ -59,6 +59,8 @@ export type PaperApproval = {
   note?: string | null;
   /** False: what it records has no effect until it is approved, and it is corrected and sent again where it is kept. */
   counts?: boolean;
+  /** Refused for good: a new one is written instead. */
+  final?: boolean;
   /** While it waits: whose turn it is, and whether the reader may answer it. */
   approval_task_id?: string;
   waits_for?: string | null;

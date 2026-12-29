@@ -401,6 +401,26 @@ const REGISTRY = {
       facts: [[["Client", "Client"], r.client], [["Date", "Date"], k.day(r.on, { year: "always" })], [["File", "Dossier"], r.file]],
     }),
   },
+  // The letters a company writes (16115). A bank letter says which bank, never which account.
+  bank_authorisation: {
+    a: ["a bank letter", "une lettre à la banque", "la lettre à la banque"], f: true,
+    from: "company_letter t JOIN treasury_account ta ON ta.treasury_account_id = t.treasury_account_id", pk: "t.letter_id",
+    cols: { ref: "t.doc_number", bank: "COALESCE(ta.bank_name, ta.label)", on: isoDay("t.written_on"), people: "jsonb_array_length(t.content->'signatories')" },
+    card: (r, k) => ({
+      reference: r.ref,
+      facts: [[["Bank", "Banque"], r.bank], [["Signatories", "Signataires"], r.people], [["Date", "Date"], k.day(r.on, { year: "always" })]],
+    }),
+  },
+  dunning_letter: {
+    a: ["a payment reminder", "une lettre de relance", "la lettre de relance"], f: true,
+    from: `company_letter t ${CLIENT}`, pk: "t.letter_id",
+    cols: { ref: "t.doc_number", client: "c.name", total: "(t.content->>'total')::numeric", currency: "t.content->>'currency'", on: isoDay("t.written_on"), invoices: "jsonb_array_length(t.content->'invoices')" },
+    card: (r, k) => ({
+      reference: r.ref, client: r.client, amount: k.money(r.total, r.currency),
+      hero: amountHero(k.say(["Payment reminder", "Lettre de relance"]), k.money(r.total, r.currency)),
+      facts: [[["Client", "Client"], r.client], [["Late invoices", "Factures en retard"], r.invoices], [["Date", "Date"], k.day(r.on, { year: "always" })]],
+    }),
+  },
   // A row of `invoice`, approved and signed under its own name (SIG-08).
   credit_note: {
     a: ["a credit note", "un avoir", "l'avoir"],

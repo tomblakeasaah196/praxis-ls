@@ -1914,6 +1914,7 @@ async function readRecord(client, docType, recordId, opts) {
   if (docType === "BANK_RECONCILIATION") return require("../../master/reconciliation/reconciliation.document").bankReconciliation(client, recordId);
   if (docType === "CASH_COUNT_SHEET") return require("../../master/reconciliation/reconciliation.document").cashCount(client, recordId);
   if (docType === "RECONCILIATION_STATEMENT") return require("../../costing/dossier_reconciliation/dossier_reconciliation.statement").record(client, recordId);
+  if (docType === "BANK_AUTHORISATION" || docType === "DUNNING_LETTER") return require("../../../services/documents/company-letter").record(client, docType, recordId);
   if (docType === "TRANSIT_ORDER") return require("../../operations/transit_order/transit_order.document").data(client, recordId);
   if (docType === "EXTRA_CHARGES") return require("../../commercial/extra_charge_simulation/extra_charge_simulation.document").ofFile(client, recordId);
   if (docType === "EXTRA_CHARGE_SIMULATION") return require("../../commercial/extra_charge_simulation/extra_charge_simulation.document").ofSimulation(client, recordId);
@@ -2067,6 +2068,7 @@ const RECIPIENT_SQL = {
   PAYMENT_RECEIPT: "SELECT cm.email FROM payment_receipt r JOIN client_master cm ON cm.client_id = r.client_id WHERE r.receipt_id = $1",
   DEPOSIT_INVOICE: "SELECT cm.email FROM deposit_invoice di JOIN client_master cm ON cm.client_id = di.client_id WHERE di.deposit_invoice_id = $1",
   PROFORMA_ADVANCE: "SELECT cm.email FROM advance a JOIN client_master cm ON cm.client_id = a.client_id WHERE a.advance_id = $1",
+  DUNNING_LETTER: "SELECT cm.email FROM company_letter l JOIN client_master cm ON cm.client_id = l.client_id WHERE l.letter_id = $1",
   EXTRA_CHARGES: "SELECT cm.email FROM dossier d JOIN client_master cm ON cm.client_id = d.client_id WHERE d.dossier_id = $1",
   EXTRA_CHARGE_SIMULATION: "SELECT cm.email FROM extra_charge_simulation s JOIN dossier d ON d.dossier_id = s.dossier_id JOIN client_master cm ON cm.client_id = d.client_id WHERE s.extra_charge_simulation_id = $1",
   PURCHASE_ORDER: "SELECT sm.email FROM purchase_order po JOIN supplier_master sm ON sm.supplier_id = po.supplier_id WHERE po.po_id = $1",

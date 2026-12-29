@@ -86,6 +86,7 @@ const SHIPPED_ACCOUNT_CATEGORIES = new Set(["Bank", "Cash", "Petty Cash", "MTN M
 const SHIPPED_CHAINS = new Set([
   "Account opening approval",
   "Advance Receipts",
+  "Bank Letters",
   "Cash request",
   "Cash request, second approval",
   "Client change approval",
@@ -97,6 +98,7 @@ const SHIPPED_CHAINS = new Set([
   "Goods Received Notes",
   "Leave request",
   "Payment Receipts",
+  "Payment Reminders",
   "Payroll run",
   "Purchase order",
   "Purchase request",

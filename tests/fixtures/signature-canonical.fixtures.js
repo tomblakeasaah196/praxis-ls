@@ -230,6 +230,18 @@ module.exports = {
     totals: { budget_ttc: 310000, disbursed: 310000, actual_ttc: 242000, variance: 68000, returned: 68000, outstanding: 0 },
     settled_by_name: "Marie Abena",
   },
+  BANK_AUTHORISATION: {
+    number: "AUT-2026-0001", draft: false, date: "2026-12-29", status: "APPROVED",
+    bank_name: "Example Bank", branch: "Main Branch", account_label: "Current account", account_number: "0123456789", iban: "CM21 0000", swift_bic: "EXMPCMCX", currency: "XAF",
+    holder: "Example Logistics SA", signed_by: "Marie Abena",
+    signatories: [{ full_name: "Ngo Example", role_title: "Manager", rule_type: "JOINT_REQUIRED", limit_amount: 25000000, currency: "XAF", effective_from: "2026-01-01" }],
+  },
+  DUNNING_LETTER: {
+    number: "REL-2026-0011", draft: false, date: "2026-12-29", status: "APPROVED", currency: "XAF",
+    client: "Example Imports SA", client_lines: ["Douala", "NIU M012345678901A"], body: "Please call us.",
+    invoices: [{ invoice_id: "00000000-0000-4000-8000-000000000001", ref: "FAC-2026-0001", date: "2026-10-15", days_late: 42, amount: 59625 }],
+    total: 59625,
+  },
   CREDIT_NOTE: {
     number: "AVR-2026-0003", draft: false, date: "2026-07-29", currency: "XAF", status: "POSTED_LOCKED", original_ref: "FAC-2026-0001",
     party: { name: "Example Imports SA", lines: ["NIU M012345678901A"] },

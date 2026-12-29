@@ -156,6 +156,16 @@ d("purge of any numbered paper (real Postgres)", () => {
       }),
       done: { status: "REQUESTED", signed_at: "2026-12-20T10:00:00Z" },
     },
+    company_letter: {
+      number: (c) => next(c, "MOD-09-AUT"),
+      make: async (c, number) => insert(c, "company_letter", {
+        doc_number: number, entity_id: entityId, kind: "BANK_AUTHORISATION", written_on: today, content: {},
+        treasury_account_id: (await account(c, { kind: "BANK", label: "Test Bank" })).treasury_account_id,
+      }),
+      done: { status: "APPROVED" },
+      // Its line among the account's documents goes with it.
+      rows: (c, row) => insert(c, "treasury_account_document", { treasury_account_id: row.treasury_account_id, letter_id: row.letter_id, document_type: "BANK_MANDATE", title: "Authorisation letter" }),
+    },
     treasury_transfer: {
       number: (c) => next(c, "MOD-82"),
       make: async (c, number) => insert(c, "treasury_transfer", {

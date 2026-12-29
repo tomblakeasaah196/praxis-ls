@@ -11,6 +11,7 @@
  * derived aggregates from the 360 endpoint) that the /master/treasury-accounts
  * pages render.
  */
+import type { CompanyLetter } from "@/lib/finance-api";
 import { tenant } from "./api-client";
 import type { PendingChange, ChangeDecision } from "./masterdata-api";
 
@@ -340,6 +341,8 @@ export type TreasuryDocument = {
   /** Where the expiry sits (corporate-entity renewal ladder); null without one. */
   renewal_state?: "OK" | "APPROACHING" | "DUE" | "EXPIRED" | null;
   days_remaining?: number | null;
+  /** The letter of ours it is, opened on its own page (SIG-08). */
+  letter_id?: string | null;
 };
 
 export type TreasurySignatory = {
@@ -385,10 +388,11 @@ export const attachDocumentScan = (
 
 /**
  * Generate the signatory authorisation letter for the bank (meeting 5) from the
- * account's active signatories. Returns the document row it filed.
+ * account's active signatories. It goes to its approver, and is filed under the
+ * account's documents once it is approved.
  */
 export const generateAuthorisationLetter = (accountId: string, body: { signed_by?: string | null } = {}) =>
-  tenant<TreasuryDocument>(`/treasury-accounts/${accountId}/authorisation-letter`, { method: "POST", body });
+  tenant<CompanyLetter>(`/treasury-accounts/${accountId}/authorisation-letter`, { method: "POST", body });
 
 export const listSignatories = (accountId: string) =>
   tenant<TreasurySignatory[]>(`/treasury-accounts/${accountId}/signatories`);
@@ -493,6 +497,8 @@ export type Dossier = {
   monthly_series: MonthlyPoint[];
   recent_lines: MovementLine[];
   documents: TreasuryDocument[];
+  /** The letter to the bank that waits for its approver, or was refused last. */
+  letters?: CompanyLetter[];
   signatories?: TreasurySignatory[];
   timeline: {
     audit_id: string;

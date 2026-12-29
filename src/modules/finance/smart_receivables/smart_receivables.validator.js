@@ -26,6 +26,13 @@ const schemas = {
     invoice_id: z.string().guid(),
     amount: z.number().positive().optional(),
   }),
+  // One letter: a client, the company that invoiced them, one currency. No message: the letter's own words.
+  reminder: z.object({
+    client_id: z.string().guid(),
+    entity_id: z.string().guid(),
+    currency: z.string().trim().length(3).toUpperCase().optional(),
+    message: z.string().trim().max(2000, "Keep the message under 2,000 characters.").optional().nullable(),
+  }),
   // AI-facing: receipt_id in the payload → list_receipts picker.
   aiPost: z.object({
     receipt_id: z.string().guid(),
@@ -47,4 +54,4 @@ const mw = (k) => (req, _res, next) => {
   return next();
 };
 
-module.exports = { create: mw("create"), post: mw("post"), allocate: mw("allocate"), schemas };
+module.exports = { create: mw("create"), post: mw("post"), allocate: mw("allocate"), reminder: mw("reminder"), schemas };

@@ -9,7 +9,7 @@ export type RecordType =
   | "quote_request" | "costing" | "quotation" | "deposit_invoice" | "invoice" | "contact_enquiry"
   | "dossier" | "transit_order" | "delivery_note"
   | "purchase_request" | "purchase_order" | "goods_received_note" | "supplier_invoice"
-  | "cash_request" | "regie_advance" | "treasury_transfer" | "debt_engagement" | "reconciliation" | "cash_count"
+  | "cash_request" | "regie_advance" | "treasury_transfer" | "debt_engagement" | "reconciliation" | "cash_count" | "company_letter"
   | "hr_contract" | "salary_advance_request"
   | "client" | "supplier" | "lead" | "client_application" | "client_document" | "supplier_document" | "entity_document"
   // Records without a number.
@@ -27,7 +27,7 @@ export const TYPE_GROUPS: { key: string; label: string; types: PurgeType[] }[] =
   { key: "sales", label: "Sales", types: ["quote_request", "costing", "quotation", "deposit_invoice", "invoice", "contact_enquiry"] },
   { key: "operations", label: "Operations", types: ["dossier", "transit_order", "delivery_note", "extra_charge_simulation"] },
   { key: "buying", label: "Buying", types: ["purchase_request", "purchase_order", "goods_received_note", "supplier_invoice"] },
-  { key: "money", label: "Money", types: ["cash_request", "regie_advance", "treasury_transfer", "debt_engagement", "reconciliation", "cash_count"] },
+  { key: "money", label: "Money", types: ["cash_request", "regie_advance", "treasury_transfer", "debt_engagement", "reconciliation", "cash_count", "company_letter"] },
   { key: "people", label: "People", types: ["person", "hr_contract", "salary_advance_request"] },
   { key: "recruitment", label: "Recruitment", types: ["vacancy", "job_applicant", "talent_pool"] },
   { key: "time", label: "Time and Training", types: ["leave_request", "attendance_day", "appraisal_cycle", "training", "onboarding_checklist"] },
@@ -332,6 +332,7 @@ export const TYPE_LABEL: Record<PurgeType, string> = {
   debt_engagement: "Loan or Bank Credit",
   reconciliation: "Bank Reconciliation",
   cash_count: "Cash Count",
+  company_letter: "Bank Letter or Payment Reminder",
   person: "Person",
   hr_contract: "HR Contract",
   salary_advance_request: "Salary Advance Request",

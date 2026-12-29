@@ -563,6 +563,7 @@ const DOCUMENT_HOME: Record<string, string> = {
   RECONCILIATION_STATEMENT: "/costing",
   BANK_RECONCILIATION: "/treasury",
   CASH_COUNT_SHEET: "/treasury",
+  BANK_AUTHORISATION: "/treasury",
   PURCHASE_ORDER: "/procurement",
   PURCHASE_REQUEST: "/procurement",
   DELIVERY_NOTE: "/operations",

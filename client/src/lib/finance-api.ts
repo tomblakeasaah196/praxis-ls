@@ -461,15 +461,39 @@ export type Reminder = {
   level?: number | null;
   label?: string | null;
 };
+/** The letter a company writes to a bank or a client: no effect until it is approved. */
+export type CompanyLetter = {
+  letter_id: string;
+  status: "SUBMITTED_FOR_APPROVAL" | "APPROVED" | "REJECTED";
+  doc_number: string | null;
+  written_on: string;
+};
+/** Whom to remind: one client, of what one of our companies invoiced them in one currency. */
+export type ReminderLetter = {
+  client_id: string;
+  client_name: string | null;
+  entity_id: string;
+  currency: string;
+  invoices: { invoice_id: string; doc_number: string | null; days_late: number; amount: number }[];
+  /** Of the one that has waited longest. */
+  days_late: number;
+  total: number;
+  /** The last reminder written to them. */
+  letter: CompanyLetter | null;
+};
 export type ReminderPlan = {
   as_of: string;
   count: number;
   reminders: Reminder[];
+  letters: ReminderLetter[];
 };
 
 export const getAgeing = () => tenant<Ageing>("/receivables/ageing");
 export const getReminders = () =>
   tenant<ReminderPlan>("/receivables/reminders");
+/** Its approver is asked at once. Nothing is sent to the client. */
+export const writeReminder = (body: { client_id: string; entity_id: string; currency: string; message: string | null }) =>
+  tenant<CompanyLetter>("/receivables/reminder-letters", { method: "POST", body });
 export const listReceipts = () => tenant<Receipt[]>("/receivables");
 export const getReceipt = (id: string) =>
   tenant<ReceiptDetail>(`/receivables/${id}`);

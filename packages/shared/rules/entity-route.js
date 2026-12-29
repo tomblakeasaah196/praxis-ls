@@ -116,7 +116,9 @@ const DETAIL = {
   // Feature Feedback (platform 0149): a questionnaire Praxis sent opens over
   // the same list, from `?survey=`, and is then stripped like `?ticket=`.
   feature_survey: { path: "/support", query: "survey" },
-  // Approved on its own page, where its approver signs it (SIG-08).
+  // Approved on their own page, where their approver signs them (SIG-08).
+  bank_authorisation: { prefix: "/documents/BANK_AUTHORISATION/" },
+  dunning_letter: { prefix: "/documents/DUNNING_LETTER/" },
   credit_note: { prefix: "/documents/CREDIT_NOTE/" },
   // The papers of what has already happened (SIG-08): their approver reads and
   // signs the page itself, whatever list the record is kept in.

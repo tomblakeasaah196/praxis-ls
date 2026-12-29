@@ -50,6 +50,24 @@
       "validated": false,
       "tier": "gated"
     },
+    "DELETE /api/platform/reference-library/:documentId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "DELETE /api/platform/reference-library/editions/:editionId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "DELETE /api/platform/reference-library/files/:fileId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "DELETE /api/platform/roles/:id": {
       "auth": true,
       "rbac": true,
@@ -633,6 +651,30 @@
       "tier": "public"
     },
     "DELETE /api/tenant/quote-requests/:id/attachments/:attachmentId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "DELETE /api/tenant/reference/own/:documentId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "DELETE /api/tenant/reference/own/:documentId/forever": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "DELETE /api/tenant/reference/own/editions/:editionId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "DELETE /api/tenant/reference/own/files/:fileId": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -1447,6 +1489,24 @@
       "rbac": false,
       "validated": false,
       "tier": "self-scoped"
+    },
+    "GET /api/platform/reference-library/": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/platform/reference-library/:documentId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/platform/reference-library/files/:fileId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
     },
     "GET /api/platform/roles": {
       "auth": true,
@@ -6049,6 +6109,30 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/reference/": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/reference/:scope/:documentId": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/reference/:scope/files/:fileId": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/reference/own/removed": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/regie/": {
       "auth": true,
       "rbac": true,
@@ -7589,6 +7673,24 @@
       "validated": false,
       "tier": "gated"
     },
+    "PATCH /api/platform/reference-library/:documentId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PATCH /api/platform/reference-library/editions/:editionId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PATCH /api/platform/reference-library/files/:fileId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "PATCH /api/platform/support/tickets/:id": {
       "auth": true,
       "rbac": true,
@@ -8225,6 +8327,24 @@
       "validated": false,
       "tier": "gated"
     },
+    "PATCH /api/tenant/reference/own/:documentId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PATCH /api/tenant/reference/own/editions/:editionId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PATCH /api/tenant/reference/own/files/:fileId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "PATCH /api/tenant/roles/:id": {
       "auth": true,
       "rbac": true,
@@ -8854,6 +8974,48 @@
       "rbac": false,
       "validated": false,
       "tier": "self-scoped"
+    },
+    "POST /api/platform/reference-library/": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/platform/reference-library/:documentId/editions": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/platform/reference-library/:documentId/unpublish": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/platform/reference-library/editions/:editionId/files": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/platform/reference-library/editions/:editionId/publish": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/platform/reference-library/files/:fileId/read": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/platform/reference-library/uploads/:uploadId/finish": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
     },
     "POST /api/platform/roles": {
       "auth": true,
@@ -10602,6 +10764,24 @@
       "tier": "gated"
     },
     "POST /api/tenant/financing/:id/cancel": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/financing/:id/changes/:changeId/approve": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/financing/:id/changes/:changeId/reject": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/financing/:id/changes/:changeId/withdraw": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -12701,6 +12881,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/receivables/reminder-letters": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/reconciliation/": {
       "auth": true,
       "rbac": true,
@@ -12804,6 +12990,60 @@
       "tier": "gated"
     },
     "POST /api/tenant/reconciliation/statements/preview": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/reference/own/": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/reference/own/:documentId/editions": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/reference/own/:documentId/restore": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/reference/own/:documentId/unpublish": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/reference/own/editions/:editionId/files": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/reference/own/editions/:editionId/publish": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/reference/own/files/:fileId/read": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/reference/own/from-document": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/reference/own/uploads/:uploadId/finish": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -14339,6 +14579,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "PUT /api/platform/reference-library/uploads/:uploadId/pieces/:n": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "PUT /api/platform/roles/:id/permissions": {
       "auth": true,
       "rbac": true,
@@ -14802,6 +15048,12 @@
       "tier": "gated"
     },
     "PUT /api/tenant/quotations/settings": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PUT /api/tenant/reference/own/uploads/:uploadId/pieces/:n": {
       "auth": true,
       "rbac": true,
       "validated": false,
