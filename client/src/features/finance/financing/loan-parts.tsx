@@ -25,7 +25,7 @@ import { EVERY_WORDS, feeName, reminderLine } from "./loan-words";
 
 /** A message under a group of rows, for what no single box can say. */
 export function GroupError({ children }: { children?: string }) {
-  return children ? <p role="alert" className="text-sm text-destructive">{tr(children)}</p> : null;
+  return children ? <p role="alert" data-invalid="" className="text-sm text-destructive">{tr(children)}</p> : null;
 }
 
 type AccountRow = { code: string; name: string; name_fr?: string | null };

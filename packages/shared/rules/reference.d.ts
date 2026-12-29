@@ -1,0 +1,68 @@
+/** The Learning library: official texts, ours and each company's own. See reference.js. */
+export type ReferenceLanguage = "fr" | "en" | "both";
+export type ReferenceRight = "official" | "permission";
+export type ReferenceScope = "included" | "own";
+/** `scan`: the pages are pictures, so there are no words to read. */
+export type ReferenceWords = "reading" | "ready" | "scan" | "locked" | "failed";
+export type ReferenceMissing =
+  | "label" | "text_date" | "file" | "reading" | "locked" | "language" | "source" | "right" | "permission" | "both_alone" | "twice";
+
+export type ReferenceFile = {
+  file_id: string;
+  live: boolean;
+  file_name: string;
+  bytes: number;
+  pages: number | null;
+  language: ReferenceLanguage | null;
+  language_found: ReferenceLanguage | null;
+  source_name: string | null;
+  source_url: string | null;
+  right_to_share: ReferenceRight | null;
+  permission_note: string | null;
+  words_state: ReferenceWords;
+};
+export type ReferenceEdition = {
+  edition_id: string;
+  label: string | null;
+  text_date: string | null;
+  state: "draft" | "published" | "replaced";
+  published_at: string | null;
+  replaced_at: string | null;
+  files: ReferenceFile[];
+};
+export type ReferenceDocument = {
+  document_id: string;
+  scope: ReferenceScope;
+  title_en: string | null;
+  title_fr: string | null;
+  topic: string;
+  region: string;
+  /** The edition readers see, or null when none is published. */
+  edition: ReferenceEdition | null;
+  /** Being prepared. Only for whoever may add documents. */
+  draft: ReferenceEdition | null;
+  earlier: ReferenceEdition[];
+  /** The Library document it was started from, until it is published. Editors only. */
+  moved_from_doc_id?: string;
+  removed_at?: string | null;
+  removed_by_name?: string | null;
+};
+
+type Words = { en: string; fr: string };
+export const TOPICS: readonly ({ key: string } & Words)[];
+export const BLOCS: readonly ({ code: string } & Words)[];
+export const LANGUAGES: readonly ReferenceLanguage[];
+export const RIGHTS: readonly ReferenceRight[];
+export const MAX_BYTES: number;
+export function topicName(key: string, lang: string): string;
+export function regionName(code: string, lang: string): string;
+
+export function isRegion(code: string): boolean;
+export function missing(edition: Pick<ReferenceEdition, "label" | "text_date" | "files">, options?: { ours?: boolean }): ReferenceMissing[];
+export function languagesOf(files: readonly ReferenceFile[] | null | undefined): ("fr" | "en")[];
+export function fileFor(files: readonly ReferenceFile[] | null | undefined, lang: string): ReferenceFile | null;
+export function mayMove(row: {
+  content_type?: string | null; category?: string | null; remove_kind?: string | null; doc_type?: string | null; status?: string | null;
+  ref_id?: string | null; dossier_id?: string | null; client_ref?: string | null; supplier_ref?: string | null; subject_employee?: string | null;
+  corporate_entity_id?: string | null; signed?: boolean; legal_record?: string | null; replaced?: boolean; trashed_at?: string | null;
+}): boolean;

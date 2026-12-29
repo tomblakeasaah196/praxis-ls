@@ -80,6 +80,9 @@ const INVOICE_KIND: Record<string, string> = { CREDIT_NOTE: "Credit note", PROFO
 /** Kept under a name that alone does not say of what. */
 // @prose:keep the start of a line, as above
 const FULL_KIND: Record<string, string> = { reconciliation: "Bank reconciliation", debt_repayment: "Loan repayment" };
+/** What waits on a loan that runs (debt_change): one or the other, never "Debt change". */
+// @prose:keep the start of a line, as above
+const LOAN_CHANGE: Record<string, string> = { PENALTY: "Penalty on a loan", RATE: "New rate on a loan" };
 
 /** A loan is named by its kind of credit ("Customs duty advance"), so the reader knows which one waits. */
 function creditKind(type: string, kind?: string): string {
@@ -108,7 +111,7 @@ export function recordLine(
   label?: string | null,
 ): { title: string; amount: string; day: string } {
   const type = String(ref || "").split(":")[0];
-  const named = INVOICE_KIND[facts.kind || ""] || FULL_KIND[type];
+  const named = INVOICE_KIND[facts.kind || ""] || FULL_KIND[type] || (type === "debt_change" ? LOAN_CHANGE[facts.kind || ""] : undefined);
   const what = [creditKind(type, facts.kind) || (named ? tr(named) : recordKind(ref)), facts.number].filter(Boolean).join(" ");
   const who = facts.who || [facts.from, facts.to].filter(Boolean).join(" → ");
   const beside = amountShown !== null && amountShown !== undefined && amountShown !== "";

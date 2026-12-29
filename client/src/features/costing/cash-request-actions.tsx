@@ -37,6 +37,7 @@ import { useExchange } from "@/lib/use-exchange";
 import { useList, errMsg } from "@/lib/use-resource";
 import { dateDmy, money, num, todayISO } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
+import type { DecideAction } from "@/features/governance/use-decide-approval";
 import { lineField } from "./cash-request-model";
 import { useToast } from "@/components/ui/toast";
 import type { Entity } from "@/lib/masterdata-api";
@@ -521,6 +522,39 @@ export function JustifyForm({
 }
 
 /**
+ * A request in an approval chain is decided by the chain, here as in Approvals
+ * (INV-42): whoever's turn it is answers, everybody else reads who it waits for.
+ */
+export function WaitingStepActions({
+  step,
+  busy,
+  size,
+  onDecide,
+}: {
+  step: api.WaitingStep;
+  busy: boolean;
+  size?: "sm";
+  onDecide: (action: DecideAction) => void;
+}) {
+  if (!step.may_decide)
+    return (
+      <span className="text-sm text-muted-foreground">
+        {step.waits_for ? tv("Waiting for approval: {{who}}.", { who: step.waits_for }) : tr("Waiting for approval.")}
+      </span>
+    );
+  return (
+    <>
+      <Button size={size} variant={size ? "outline" : undefined} loading={busy} onClick={() => onDecide(step.decision)}>
+        {step.decision === "validate" ? tr("Validate") : tr("Approve")}
+      </Button>
+      <Button size={size} variant="outline" loading={busy} onClick={() => onDecide("reject")}>
+        {tr("Reject")}
+      </Button>
+    </>
+  );
+}
+
+/**
  * The row actions a cash request offers, chosen by its status.
  *
  * Mirrors `cash_request.rules.js` NEXT: DRAFT→SUBMITTED, SUBMITTED→APPROVED
@@ -538,11 +572,14 @@ export function CashRequestActions({
   request,
   busy,
   onTransition,
+  onDecide,
   onDisburse,
   onJustify,
 }: {
   request: api.CashRequest;
   busy: boolean;
+  /** Answers the step of its approval chain that waits. */
+  onDecide: (action: DecideAction) => void;
   onTransition: (to: "SUBMITTED" | "VALIDATED" | "APPROVED" | "REJECTED") => void;
   onDisburse: () => void;
   onJustify: () => void;
@@ -550,6 +587,7 @@ export function CashRequestActions({
   const st = String(request.status || "DRAFT").toUpperCase();
   const can = useCan("MOD-49");
   const mayMove = useCanMove("MOD-49", transitionActions.cashRequestTransition);
+  const step = ["SUBMITTED", "VALIDATED"].includes(st) ? request.approval : null;
   return (
     <>
       {st === "DRAFT" && mayMove("SUBMITTED") && (
@@ -562,7 +600,8 @@ export function CashRequestActions({
           {tr("Submit")}
         </Button>
       )}
-      {st === "SUBMITTED" && (
+      {step && <WaitingStepActions step={step} busy={busy} size="sm" onDecide={onDecide} />}
+      {st === "SUBMITTED" && !step && (
         <>
           {/* 10721: the legacy two-step — finance validates first. */}
           {mayMove("VALIDATED") && (
@@ -587,7 +626,7 @@ export function CashRequestActions({
           )}
         </>
       )}
-      {st === "VALIDATED" && (
+      {st === "VALIDATED" && !step && (
         <>
           {mayMove("APPROVED") && (
             <Button

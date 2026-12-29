@@ -175,6 +175,7 @@ const WORDS = {
   debt_schedule_line: ["line of a repayment table", "lines of a repayment table"],
   debt_charge: ["interest or fee charged on a loan", "interest and fees charged on a loan"],
   debt_repayment: ["repayment of a loan", "repayments of a loan"],
+  debt_change: ["penalty or new rate recorded on a loan", "penalties and new rates recorded on a loan"],
   debt_rate_change: ["change of a loan's rate", "changes of a loan's rate"],
   debt_reminder: ["reminder of a loan", "reminders of a loan"],
   debt_reminder_person: ["person reminded about a loan", "people reminded about a loan"],

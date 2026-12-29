@@ -62,6 +62,7 @@ import { CashRequest360Modal } from "./cash-request-360";
 import { CashRequestForm } from "./cash-request-form";
 import { costName, costPaper, recordedBy } from "./cost-words";
 import { useSigningProof } from "@/components/signing/use-signing-proof";
+import { useDecideApproval, type DecideAction } from "@/features/governance/use-decide-approval";
 import type { SigningProof } from "@/lib/signing-proof";
 import { useRecordOpener, recordPath, recordSheetPath } from "@/lib/record-360";
 import { isDesktopNow } from "@/lib/use-media-query";
@@ -1330,6 +1331,23 @@ export function CashRequestsPage() {
   );
 
   const [confirmSign, signUi] = useSigningProof();
+  const [decide, decideUi] = useDecideApproval();
+
+  /** The step of its approval chain that waits is answered here as in Approvals. */
+  async function decideCr(c: api.CashRequest, action: DecideAction) {
+    if (!c.approval) return;
+    setBusyId(c.cash_request_id);
+    try {
+      if (await decide(c.approval, action)) {
+        reload();
+        kpis.reload();
+      }
+    } catch (e) {
+      reportActionError(e);
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   async function moveCr(
     c: api.CashRequest,
@@ -1445,6 +1463,7 @@ export function CashRequestsPage() {
             request={r}
             busy={busyId === r.cash_request_id}
             onTransition={(to) => moveCr(r, to)}
+            onDecide={(action) => decideCr(r, action)}
             onDisburse={() => setDisbursing(r)}
             onJustify={() => setJustifying(r)}
           />
@@ -1532,6 +1551,7 @@ export function CashRequestsPage() {
         />
       )}
       {signUi}
+      {decideUi}
       {sheetId && (
         <CashRequest360Modal
           id={sheetId}

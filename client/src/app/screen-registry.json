@@ -2021,6 +2021,30 @@
       ]
     },
     {
+      "id": "library_learning",
+      "title": "Learning",
+      "route": "/library/learning",
+      "area": "library",
+      "module_key": null,
+      "purpose": "Official texts to read and keep: laws, regulations and rules by topic (customs, accounting and tax, transport and trade, labour, business law), in French, in English or in both, each with its edition, its date and where it comes from. Included ones are the same for every company; the company adds its own beside them. Everyone reads and downloads; whoever may upload to the Library adds and removes the company's own.",
+      "actions": [],
+      "title_fr": "Apprendre",
+      "synonyms": [
+        "law",
+        "regulation",
+        "customs code",
+        "uniform act",
+        "official text",
+        "official texts",
+        "loi",
+        "règlement",
+        "code des douanes",
+        "acte uniforme",
+        "texte officiel",
+        "textes officiels"
+      ]
+    },
+    {
       "id": "library_trash",
       "title": "Trash",
       "route": "/library/trash",

@@ -134,6 +134,8 @@ describe("a money record waiting for approval", () => {
       ["treasury_transfer:x", { number: "TR-2", from: "Example Bank", to: "Caisse" }, "Treasury transfer TR-2 · Example Bank → Caisse", "Virement interne TR-2 · Example Bank → Caisse"],
       ["debt_engagement:x", { kind: "CUSTOMS_ADVANCE", number: "LN-2", who: "Example Bank" }, "Customs duty advance LN-2 · Example Bank", "Avance pour droits de douane LN-2 · Example Bank"],
       ["debt_engagement:x", { who: "Awa Ndiaye" }, "Debt engagement · Awa Ndiaye", "Emprunt ou prêt · Awa Ndiaye"],
+      ["debt_change:x", { kind: "PENALTY", number: "LN-2", who: "Example Bank" }, "Penalty on a loan LN-2 · Example Bank", "Pénalité sur un prêt LN-2 · Example Bank"],
+      ["debt_change:x", { kind: "RATE", number: "LN-2", who: "Example Bank" }, "New rate on a loan LN-2 · Example Bank", "Nouveau taux d'un prêt LN-2 · Example Bank"],
       ["reconciliation:x", { who: "Example Bank", on: "2026-11-01", until: "2026-11-30" }, "Bank reconciliation · Example Bank | 01 Nov 2026 to 30 Nov 2026", "Rapprochement bancaire · Example Bank | du 01 nov. 2026 au 30 nov. 2026"],
       ["cash_count:x", { who: "Caisse", on: "2026-12-05" }, "Cash count · Caisse | 05 Dec 2026", "Comptage de caisse · Caisse | 05 déc. 2026"],
       ["tax_declaration:x", { number: "TVA 2026-11", who: "Probe SARL" }, "Tax declaration TVA 2026-11 · Probe SARL", "Déclaration fiscale TVA 2026-11 · Probe SARL"],

@@ -362,8 +362,12 @@ export type SupplierInvoiceInput = {
   wht_total?: number;
   invoice_date?: string;
   due_on?: string;
+  /** Its number looks like one entered already, and it is another invoice. */
+  accept_alike?: boolean;
   lines: SupplierInvoiceLine[];
 };
+/** What `BILL_NUMBER_ALIKE` says of the invoice this one looks like. */
+export type AlikeNumber = { entered: string; invoice_date: string | null; other_year: boolean; doc_number: string | null; supplier_invoice_id: string };
 export const listSupplierInvoices = () =>
   tenant<SupplierInvoice[]>("/supplier-invoices");
 export const createSupplierInvoice = (body: SupplierInvoiceInput) =>

@@ -156,6 +156,25 @@ async function assertNotEntered(client, bill, { inBooks = false } = {}) {
 }
 
 /**
+ * A number that looks like one entered already may be the same paper typed twice
+ * or another invoice: whoever enters it says which (INV-57). Asked when the
+ * number is typed, never again after that.
+ */
+async function assertNotAlike(client, bill, { accepted = false } = {}) {
+  if (accepted || !String(bill.supplier_ref || "").trim()) return;
+  const first = await repo.numberAlike(client, bill);
+  if (!first) return;
+  const year = (day) => String(day).slice(0, 4);
+  const where = first.doc_number ? `already in the books, as ${first.doc_number}` : "already entered";
+  const how = first.other_year
+    ? `Invoice ${first.supplier_ref} from this supplier is ${where}, dated in ${year(first.invoice_date)}, and this one is dated in ${year(bill.invoice_date)}.`
+    : `Invoice ${first.supplier_ref} from this supplier is ${where}, and ${bill.supplier_ref} differs from it only by a dash, a slash or a dot.`;
+  throw new AppError("BILL_NUMBER_ALIKE", `${how} If it is the same paper, do not enter it twice.`, 409, {
+    entered: first.supplier_ref, invoice_date: first.invoice_date, other_year: first.other_year, doc_number: first.doc_number, supplier_invoice_id: first.supplier_invoice_id,
+  });
+}
+
+/**
  * The tax its order keeps back for the tax office, on what this bill comes to
  * before VAT (INV-33): a part invoice carries its share. The order paid its
  * supplier the net, and its bill then offered the tax as still owed to them.
@@ -165,12 +184,14 @@ async function withheldByOrder(client, { poId, lines, decimals }) {
   return percentOf(lines.reduce((sum, l) => sum + lineHt(l, decimals), 0), Number((order && order.withheld_rate) || 0), decimals);
 }
 
-async function createDraft(client, { entityId, supplierId = null, poId = null, noPoReason = null, noPoNote = null, grnId = null, dossierId = null, supplierRef = null, currency = "XAF", vatTotal = null, whtTotal = null, invoiceDate = null, dueOn = null, lines: asked = [], actor = {} }) {
+async function createDraft(client, { entityId, supplierId = null, poId = null, noPoReason = null, noPoNote = null, grnId = null, dossierId = null, supplierRef = null, currency = "XAF", vatTotal = null, whtTotal = null, invoiceDate = null, dueOn = null, acceptAlike = false, lines: asked = [], actor = {} }) {
   await client.query("BEGIN");
   try {
     await assertSupplierUsable(client, supplierId, { required: true, lock: true, notBlocked: true });
     const basis = await basisOf(client, { entity_id: entityId, supplier_id: supplierId, currency, po_id: poId, no_po_reason: noPoReason, no_po_note: noPoNote, due_on: dueOn });
-    await assertNotEntered(client, { supplier_id: supplierId, supplier_ref: supplierRef, invoice_date: invoiceDate });
+    const numbered = { supplier_id: supplierId, supplier_ref: supplierRef, invoice_date: invoiceDate };
+    await assertNotEntered(client, numbered);
+    await assertNotAlike(client, numbered, { accepted: acceptAlike });
     const lines = await withAccounts(client, asked);
     await assertFileNamed(client, { dossierId, lines, then: "Choose the file, then save again." });
     const decimals = await decimalsOf(client, currency);
@@ -188,13 +209,13 @@ async function createDraft(client, { entityId, supplierId = null, poId = null, n
 /**
  * Correct one that is not in the books yet: entered wrongly, or sent back by its
  * approver. `patch` holds what changes, by column, null clearing it; `lines` left
- * out stay as they are.
+ * out stay as they are. `accept_alike` in it is an answer, not a column (INV-57).
  *
  * What an approver is reading never changes under their eyes, so one in the
  * approval chain is refused. A request that waits for whoever may post it is
  * closed instead: it is made again once the invoice is right.
  */
-async function updateDraft(client, { supplierInvoiceId, patch = {}, lines: asked = null, actor = {} }) {
+async function updateDraft(client, { supplierInvoiceId, patch: { accept_alike: acceptAlike = false, ...patch } = {}, lines: asked = null, actor = {} }) {
   return atomically(client, async () => {
     const si = await lockDocument(client, "supplier_invoice", supplierInvoiceId);
     if (!DRAFTS.includes(si.status)) {
@@ -208,6 +229,8 @@ async function updateDraft(client, { supplierInvoiceId, patch = {}, lines: asked
     await assertSupplierUsable(client, next.supplier_id, { required: true, lock: true, notBlocked: next.supplier_id !== si.supplier_id });
     const basis = await basisOf(client, next, si);
     await assertNotEntered(client, next);
+    const renumbered = ["supplier_id", "supplier_ref", "invoice_date"].some((k) => next[k] !== si[k]);
+    await assertNotAlike(client, next, { accepted: acceptAlike || !renumbered });
     const stood = await repo.listLines(client, supplierInvoiceId);
     const lines = asked ? await withAccounts(client, asked) : stood;
     await assertFileNamed(client, { dossierId: next.dossier_id, lines, then: "Choose the file, then save again." });

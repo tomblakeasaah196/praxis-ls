@@ -14,6 +14,7 @@ const crypto = require("crypto");
 const { Worker } = require("worker_threads");
 const { logger } = require("../config/logger");
 const { AppError } = require("../utils/errors");
+const { holdCanvas } = require("./pdf-thread");
 
 const IDLE_MS = 60 * 1000;
 /** An upload is waiting: past this, the file is kept as it came. */
@@ -21,6 +22,8 @@ const LIGHTEN_MS = 25 * 1000;
 const MEASURE_MS = 30 * 1000;
 /** Twenty scans of a few megabytes each take seconds; a hundred megabytes, most of a minute. */
 const JOIN_MS = 120 * 1000;
+/** A code of laws: hundreds of pages, read once. */
+const WORDS_MS = 180 * 1000;
 
 /** The thread in use: { worker, jobs, idle }. */
 let held = null;
@@ -113,7 +116,19 @@ async function joined({ title, author, language, parts }) {
   return { pages: out.pages, starts: out.starts, pdf: Buffer.from(out.pdf.buffer, out.pdf.byteOffset, out.pdf.byteLength) };
 }
 
+/**
+ * The words of a PDF, a string per page, and its table of contents
+ * (pdf-words.js). Throws with `code` PROTECTED for one behind a password.
+ *
+ * @param {Buffer} pdf
+ */
+async function wordsIn(pdf) {
+  holdCanvas();
+  const copy = bytes(pdf);
+  return run("words", { pdf: copy }, { within: WORDS_MS, moved: [copy.buffer] });
+}
+
 /** Stop the thread now, for a process (or a test) that is ending. */
 const close = () => { if (held) stop(held); };
 
-module.exports = { run, lighter, pagesIn, joined, close };
+module.exports = { run, lighter, pagesIn, joined, wordsIn, close };
