@@ -67,6 +67,13 @@ export function callUploads(): UploadOutbox {
   return outbox;
 }
 
+/** The highest part of this side's recording that this browser has written. */
+export const lastPartHere = (callId: string, side: CallRecordSide): Promise<number> =>
+  callUploads().lastPart(callId, side).catch(() => {
+    /* @silent:storage — nothing can be read: what the page remembered it is. */
+    return 0;
+  });
+
 /** This side has `parts` of this call, and no more are coming. */
 export const declareRecording = (of: Recorded, parts: number): Promise<void> => callUploads().add({
   id: itemId({ kind: "complete", callId: of.callId, side: of.side }),

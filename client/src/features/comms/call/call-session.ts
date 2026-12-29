@@ -33,7 +33,7 @@ import {
 } from "@/lib/smartcomm-api";
 import { anyEnding, endOnServer, flushCallEnds, isEnding } from "./call-end-outbox";
 import {
-  callUploads, declareRecording, holdRecording, muteRecording, recordFrom, recordingQueued, resumeCallUploads,
+  callUploads, declareRecording, holdRecording, lastPartHere, muteRecording, recordFrom, recordingQueued, resumeCallUploads,
   startRecording, stopRecording,
 } from "./call-recording";
 import {
@@ -674,7 +674,8 @@ function applyHold(callId: string, said: CallHoldState | null | undefined): void
   const since = them ?? me;
   if ((state.hold?.me ?? false) === !!me && (state.hold?.them ?? false) === !!them) return;
   const hold = since ? { me: !!me, them: !!them, since: Date.now() - Math.max(0, said.at - Date.parse(since)) } : null;
-  set({ hold });
+  // A call on hold is not one that is reconnecting, whatever it did before.
+  set(hold ? { hold, recovering: false } : { hold });
   engine?.setHeld(heldAs(hold));
   holdRecording(!!hold);
   micWatch?.setAway(!!me);
@@ -1181,7 +1182,8 @@ async function comeBack(to: Resting, how: {
 } = {}): Promise<void> {
   const id = to.row.call_id;
   const { handed = null, fromHold = false } = how;
-  const part = how.part !== undefined ? how.part : recallCall(id, null)?.part ?? null;
+  const remembered = how.part !== undefined ? how.part : recallCall(id, null)?.part ?? null;
+  const written = remembered === null ? 0 : lastPartHere(id, to.side);
   clearRing();
   clearEndTimer();
   ensureNoisePref();
@@ -1215,6 +1217,7 @@ async function comeBack(to: Resting, how: {
   const primed: Primed = {
     audio: handed?.audio ?? primeRemoteAudio(), noiseCtx: wantNoise ? primeNoiseContext() : null, handed,
   };
+  const part = remembered === null ? null : Math.max(remembered, await written);
   const row = still() ? await takenUp(id, fromHold, still) : null;
   if (!row || !still()) {
     mic.getTracks().forEach((t) => t.stop());

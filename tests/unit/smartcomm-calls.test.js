@@ -633,6 +633,11 @@ describe("my current call (GET /calls/current)", () => {
     const mine = await inTenant(() => service.currentCall(makeClient({ store }), { user_id: U1 }));
     expect(mine).toMatchObject({ call_id: call.call_id, status: "IN_CALL", side: "caller", since: call.connected_at });
     expect(mine).not.toHaveProperty("turn_token");
+    expect(mine).not.toHaveProperty("ring_seconds_left");
+    // Its hold too, with the time it was read: a page that starts knows no other.
+    call.callee_away_since = new Date().toISOString();
+    expect(await inTenant(() => service.currentCall(makeClient({ store }), { user_id: U1 })))
+      .toMatchObject({ caller_away_since: null, callee_away_since: call.callee_away_since, at: expect.any(Number) });
     const theirs = await inTenant(() => service.currentCall(makeClient({ store }), { user_id: U2 }));
     expect(theirs).toMatchObject({ call_id: call.call_id, side: "callee" });
   });
@@ -642,6 +647,11 @@ describe("my current call (GET /calls/current)", () => {
     const call = store.insert({ groupId: G1, callerId: U1, calleeId: U2 });
     expect(await inTenant(() => service.currentCall(makeClient({ store }), { user_id: U1 })))
       .toMatchObject({ status: "RINGING", side: "caller", since: call.started_at });
+    // A page that was refreshed while it rang goes on counting, not from 60.
+    call.started_at = new Date(Date.now() - 25_000).toISOString();
+    const { ring_seconds_left: left } = await inTenant(() => service.currentCall(makeClient({ store }), { user_id: U1 }));
+    expect(left).toBeGreaterThanOrEqual(34);
+    expect(left).toBeLessThanOrEqual(35);
     call.status = "CANCELLED";
     expect(await inTenant(() => service.currentCall(makeClient({ store }), { user_id: U1 }))).toBeNull();
     expect(await inTenant(() => service.currentCall(makeClient({ store }), { user_id: U3 }))).toBeNull();

@@ -101,6 +101,7 @@ export class FakePeerConnection {
     return { type: "offer" as const, sdp: this.describe("offer", restart ? "-ice-restart" : "") };
   }
   private describe(kind: string, note = "") {
+    // @french:keep a session description, read by a machine
     return `${kind}-${this.id}-${++this.counter}${note}\r\no=- ${this.id} ${this.counter} IN IP4 0.0.0.0\r\na=ice-ufrag:${this.id}.${this.ice}\r\n`;
   }
   async createAnswer() {
@@ -148,6 +149,7 @@ export class FakePeerConnection {
     if (this.closed) throw invalidState("closed");
     const maker = (sdp?: string) => /^o=\S+ (\S+)/m.exec(sdp ?? "")?.[1];
     const known = maker(this.remoteDescription?.sdp);
+    // @french:keep the browser's own error, never shown
     if (known && maker(desc.sdp) && maker(desc.sdp) !== known) throw invalidState("a description from another connection");
     if (desc.type === "offer") {
       if (this.signalingState !== "stable" && this.signalingState !== "have-remote-offer") {

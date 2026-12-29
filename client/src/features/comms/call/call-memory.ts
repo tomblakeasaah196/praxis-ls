@@ -96,6 +96,8 @@ export function forgetCall(callId: string, page: string = THIS_PAGE): void {
 
 const lockName = (callId: string) => `praxis.call.${callId}`;
 const given = new Map<string, () => void>();
+/** Asked for and not given yet: a page may let go of a call before that. */
+const asking = new Map<string, AbortController>();
 
 /**
  * Be the page that is on this call. False when another page of this browser is,
@@ -106,23 +108,29 @@ export function takeCall(callId: string, waitMs = LOCK_WAIT_MS): Promise<boolean
   if (given.has(callId)) return Promise.resolve(true);
   const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
   if (!locks) return Promise.resolve(true);
+  asking.get(callId)?.abort();
   const patience = new AbortController();
+  asking.set(callId, patience);
+  const done = () => void (asking.get(callId) === patience && asking.delete(callId));
   const timer = setTimeout(() => patience.abort(), waitMs);
   return new Promise((resolve) => {
     locks.request(lockName(callId), { signal: patience.signal }, () => {
       clearTimeout(timer);
+      done();
       return new Promise<void>((release) => {
         given.set(callId, release);
         resolve(true);
       });
     }).catch(() => {
       /* @silent:teardown — not given within the wait: another page has it. */
+      done();
       resolve(false);
     });
   });
 }
 
 export function releaseCall(callId: string): void {
+  asking.get(callId)?.abort();
   given.get(callId)?.();
   given.delete(callId);
 }

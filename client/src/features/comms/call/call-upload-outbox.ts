@@ -319,6 +319,15 @@ export class UploadOutbox {
     return [...left];
   }
 
+  /** The highest part of this side that this browser has anything of; 0 for
+   *  none. What a page remembers in localStorage reaches the disk seconds later,
+   *  so a browser that was killed may know less there than it does here. */
+  async lastPart(callId: string, side: "caller" | "callee"): Promise<number> {
+    const [pieces, items] = await Promise.all([this.pieces.all(), this.store.all()]);
+    const mine = [...pieces, ...items, ...this.queue].filter((x) => x.callId === callId && x.side === side);
+    return Math.max(0, ...mine.map((x) => ("index" in x ? x.index : 0)));
+  }
+
   /** On app load: send what an earlier page left behind. */
   async resume(): Promise<void> {
     const stored = (await this.store.all()).sort((a, b) => a.createdAt - b.createdAt);
