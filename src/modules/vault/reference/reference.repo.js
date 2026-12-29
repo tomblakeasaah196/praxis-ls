@@ -119,6 +119,9 @@ function repoFor(scope) {
       [id, actorId || null],
     );
 
+  /** Ours alone: whether whoever had to read the edition before is asked to read this one, and by when. */
+  const setAskAgain = (db, id, by) => db.query(`UPDATE ${t("edition")} SET ask_again_by = $2 WHERE edition_id = $1`, [id, by]);
+  const askAgainBy = async (db, id) => (await db.query(`SELECT ask_again_by FROM ${t("edition")} WHERE edition_id = $1`, [id])).rows[0]?.ask_again_by || null;
   const unpublishEdition = (db, id) =>
     db.query(`UPDATE ${t("edition")} SET state = 'draft', published_at = NULL, published_by = NULL, updated_at = now() WHERE edition_id = $1`, [id]);
 
@@ -451,7 +454,7 @@ function repoFor(scope) {
 
   return {
     documents, one, createDocument, changeDocument, lock, createEdition, edition, changeEdition, deleteEdition, replaceOthers, publishEdition,
-    unpublishEdition, createFile, file, changeFile, deleteFiles, goLive, saveWords, pages, pageMap, chapters, unread, nextPicture, savePicture, pageLanguages, languageSeen, finishScan, setScan, scansLeft, places,
+    unpublishEdition, ...(own ? {} : { setAskAgain, askAgainBy }), createFile, file, changeFile, deleteFiles, goLive, saveWords, pages, pageMap, chapters, unread, nextPicture, savePicture, pageLanguages, languageSeen, finishScan, setScan, scansLeft, places,
     savePassages, cutBy, uncut, unlearnt, learn, having, nearest, createUpload, upload, recordPiece, takeUpload,
     staleUploads, uploadsOf, deleteDocument,
     ...(own ? { setRemoved, removedBefore, setMovedFrom, nameInFrench, madeFrom } : {}),

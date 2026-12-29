@@ -12,7 +12,8 @@
  *   - French and English of one document, each in its reader's language;
  *   - a scan can be read at once and is searched once its pages were read;
  *   - Praxis AI finds the page of what is on the shelf, in either language, and
- *     of nothing else; a deploy does not make it forget.
+ *     of nothing else; a deploy does not make it forget;
+ *   - a manager asks their own people to read, each gets a task, and sees who has.
  *
  * Two connections, each in one transaction that is rolled back: nothing stays.
  * The second company is the same migrated schema under another name (`sandbox`).
@@ -160,11 +161,11 @@ d("the Learning library", () => {
   });
 
   /** A signed-in person of a company: `role` is what they hold on the Library, none for most people. */
-  function as(role, { company = companyA, slug = "acme", userId = PERSON } = {}) {
+  function as(role, { company = companyA, slug = "acme", userId = PERSON, employeeId = null } = {}) {
     const a = express();
     a.use(express.json());
     a.use((req, _res, next) => {
-      req.user = { user_id: userId, role_ids: role ? [role] : [], is_ceo: false };
+      req.user = { user_id: userId, employee_id: employeeId, role_ids: role ? [role] : [], is_ceo: false };
       req.tenant = { slug, db_name: `tenant_${slug}` };
       req.env = "live";
       req.tenantDb = (fn) => fn(company);
@@ -801,6 +802,209 @@ d("the Learning library", () => {
       expect(chip).toMatchObject({ label: expect.stringMatching(/ · p\. \d$/), href: expect.stringContaining("&find="), kind: "record" });
       expect(await findInLearning(companyA, { question: "congé de maternité" }, null)).toEqual({ pages: [] });
       expect((await findInLearning(companyA, { question: "Que mange-t-on à midi ?" }, { user_id: PERSON })).how_to_answer).toContain("do not answer from memory");
+    });
+  });
+
+  describe("Ask to Read", () => {
+    const id = (n) => `00000000-0000-4000-8000-0000000002${String(n).padStart(2, "0")}`;
+    /* The head of the company runs Training. Awa leads Operations; Brice and Chloe report to
+       her, Denis to Brice; Eric is in another department; Fatou has no login. */
+    const [BOSS, AWA, BRICE, CHLOE, DENIS, ERIC] = [1, 2, 3, 4, 5, 6].map(id);
+    const staffNo = (user) => user.replace("-0000000002", "-0000000003");
+    const FATOU = id(7);
+    const day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+    let told;
+    let doc;
+    const by = (userId, role = null) => as(role, { userId, employeeId: staffNo(userId) });
+    const tasksOf = async (userId) =>
+      (await companyA.query("SELECT task_id, title, status, due_at, created_by, entity_id FROM task WHERE assigned_to = $1 AND entity_type = 'reading_request' ORDER BY created_at", [userId])).rows;
+    const wish = (over) => ({ scope: "own", document_id: doc.document_id, due_on: day(7), user_ids: [BRICE], ...over });
+
+    beforeAll(async () => {
+      mockGrants.trainer = { "MOD-18": [{ can_read: true, can_create: true }] };
+      const { rows: [entity] } = await companyA.query("SELECT entity_id FROM corporate_entity LIMIT 1");
+      const scope = async (n, name, parent = null) => companyA.query("INSERT INTO scope (scope_id, entity_id, code, name, parent_scope_id) VALUES ($1,$2,$3,$4,$5)", [id(n), entity ? entity.entity_id : null, `TEST_${n}`, name, parent]);
+      await scope(21, "Test Operations");
+      await scope(22, "Test Port Desk", id(21));
+      await scope(23, "Test Finance");
+      const person = async (user, name, { reports = null, dept = null, login = true } = {}) => {
+        await companyA.query("INSERT INTO employee (employee_id, full_name, status, is_active, reports_to, scope_id) VALUES ($1,$2,'ACTIVE',true,$3,$4)", [staffNo(user), name, reports && staffNo(reports), dept]);
+        if (login) await companyA.query("INSERT INTO app_user (user_id, email, full_name, password_hash, employee_id, status) VALUES ($1,$2,$3,'x',$4,'ACTIVE')", [user, `${user}@company.test`, name, staffNo(user)]);
+      };
+      await person(BOSS, "Boss Test");
+      await person(AWA, "Awa Test", { reports: BOSS, dept: id(21) });
+      await person(BRICE, "Brice Test", { reports: AWA, dept: id(22) });
+      await person(CHLOE, "Chloe Test", { reports: AWA, dept: id(21) });
+      await person(DENIS, "Denis Test", { reports: BRICE, dept: id(22) });
+      await person(ERIC, "Eric Test", { reports: BOSS, dept: id(23) });
+      await person(FATOU, "Fatou Test", { reports: AWA, dept: id(22), login: false });
+      told = jest.spyOn(require("../../src/modules/notification/notification.service"), "notify").mockResolvedValue({});
+      doc = await published(as("uploader"), "Safety at the Port", ["fr", "en"]);
+    }, 60000);
+    afterAll(() => told.mockRestore());
+    beforeEach(() => {
+      told.mockClear();
+      companyA[Symbol.for("praxis.tx.after")] = [];
+    });
+
+    it("lets a manager ask their own people, whoever runs Training anybody, and nobody else anyone", async () => {
+      const mine = (await by(AWA).get("/reference/asks/people").expect(200)).body.data;
+      expect(mine).toMatchObject({ all: false, no_login: 1 });
+      expect(mine.people.map((p) => p.name)).toEqual(["Brice Test", "Chloe Test", "Denis Test"]);
+      expect(mine.departments.map((s) => [s.name, s.user_ids.length, s.no_login])).toEqual([["Test Operations", 3, 1], ["Test Port Desk", 2, 1]]);
+      const everyone = (await by(BOSS, "trainer").get("/reference/asks/people").expect(200)).body.data;
+      expect(everyone.people.map((p) => p.user_id)).toEqual(expect.arrayContaining([AWA, BRICE, ERIC, PERSON]));
+
+      const may = async (api) => (await api.get("/reference").expect(200)).body.data.may_ask;
+      expect([await may(by(AWA)), await may(by(BOSS, "trainer")), await may(by(ERIC)), await may(as("uploader"))]).toEqual([true, true, false, false]);
+      expect((await by(AWA).post("/reference/asks").send(wish({ user_ids: [BRICE, ERIC] }))).body.error.code).toBe("NOT_YOUR_TEAM");
+      expect((await by(ERIC).post("/reference/asks").send(wish())).status).toBe(403);
+      expect(await tasksOf(BRICE)).toEqual([]);
+
+      // The head of a department has its people, whoever they report to.
+      await companyA.query("UPDATE scope SET head_employee_id = $1 WHERE scope_id = $2", [staffNo(ERIC), id(21)]);
+      expect((await by(ERIC).get("/reference/asks/people")).body.data.people.map((p) => p.name)).toEqual(["Awa Test", "Brice Test", "Chloe Test", "Denis Test"]);
+      await companyA.query("UPDATE scope SET head_employee_id = NULL WHERE scope_id = $1", [id(21)]);
+    });
+
+    it("gives each person a task, and the manager sees who has marked it as read", async () => {
+      const awa = by(AWA);
+      const made = (await awa.post("/reference/asks").send(wish({ user_ids: [BRICE, CHLOE], note: "Before the audit." })).expect(201)).body.data;
+      expect(made).toMatchObject({ asked: 2, already: 0 });
+      const [task] = await tasksOf(BRICE);
+      expect(task).toMatchObject({ title: "Read Safety at the Port", status: "TO_DO", created_by: AWA, entity_id: made.request_id });
+      const { rows: reminders } = await companyA.query("SELECT reminder_minutes FROM workspace_reminder WHERE owner_id = $1", [task.task_id]);
+      expect(reminders).toEqual([{ reminder_minutes: 1440 }]);
+
+      const brice = by(BRICE);
+      const [todo] = (await brice.get("/reference/asks/to-read").expect(200)).body.data;
+      expect(todo).toMatchObject({ request_id: made.request_id, scope: "own", document_id: doc.document_id, asked_by_name: "Awa Test", due_on: day(7), note: "Before the audit.", page_from: null });
+      expect((await brice.get(`/reference/asks/${made.request_id}`)).body.data).toMatchObject({ asked: true, manages: false, read_at: null, over: false });
+
+      told.mockClear();
+      await brice.post(`/reference/asks/${made.request_id}/read`).expect(200);
+      await brice.post(`/reference/asks/${made.request_id}/read`).expect(200);
+      expect((await tasksOf(BRICE))[0].status).toBe("DONE");
+      expect((await brice.get("/reference/asks/to-read")).body.data).toEqual([]);
+      const list = async (api = awa) => (await api.get("/reference/asks").query({ scope: "own", document_id: doc.document_id }).expect(200)).body.data;
+      expect((await list())[0].people.map((p) => [p.name, Boolean(p.read_at)])).toEqual([["Chloe Test", false], ["Brice Test", true]]);
+      // One reader of two tells the manager nothing; the last one does, once.
+      expect(told.mock.calls.filter(([, n]) => n.userId === AWA)).toEqual([]);
+
+      // Ticked off from the board, it is read as well; reopened, it is not.
+      const tasks = require("../../src/modules/dashboard/workspace/tasks.service");
+      const chloe = { user: { user_id: CHLOE }, permission_scope: "scoped", scope_ids: null };
+      const [hers] = await tasksOf(CHLOE);
+      await tasks.changeStatus(companyA, chloe, hers.task_id, "DONE");
+      // What waits for the commit (shared/db/tx.js) goes now: this suite never commits.
+      for (const after of companyA[Symbol.for("praxis.tx.after")].splice(0)) await after();
+      expect((await list())[0].people.every((p) => p.read_at)).toBe(true);
+      expect(told.mock.calls.filter(([, n]) => n.userId === AWA).map(([, n]) => n.eventTypeKey)).toEqual(["reference.read_by_all"]);
+      await tasks.changeStatus(companyA, chloe, hers.task_id, "TO_DO");
+      expect((await list())[0].people.map((p) => Boolean(p.read_at))).toEqual([false, true]);
+
+      // Seen by who asked and whoever runs Training; by nobody else.
+      expect(await list(by(BOSS, "trainer"))).toHaveLength(1);
+      expect(await list(by(ERIC))).toEqual([]);
+      expect((await by(ERIC).get(`/reference/asks/${made.request_id}`)).status).toBe(404);
+      expect((await by(ERIC).post(`/reference/asks/${made.request_id}/read`)).status).toBe(404);
+      expect((await by(ERIC).post(`/reference/asks/${made.request_id}/stop`)).status).toBe(404);
+      expect((await as(null, { company: companyB, slug: "other", userId: BRICE }).get(`/reference/asks/${made.request_id}`)).status).toBe(404);
+
+      // Asked twice, somebody still reading has one task.
+      expect((await awa.post("/reference/asks").send(wish({ user_ids: [CHLOE] }))).body.error.code).toBe("ALREADY_ASKED");
+      await awa.post(`/reference/asks/${made.request_id}/stop`).expect(200);
+      expect((await tasksOf(CHLOE))[0].status).toBe("CANCELLED");
+      expect((await tasksOf(BRICE))[0].status).toBe("DONE");
+      expect((await by(CHLOE).get("/reference/asks/to-read")).body.data).toEqual([]);
+      expect(await list()).toEqual([]);
+    });
+
+    it("asks for some pages of one of its files, in the language of whoever reads", async () => {
+      const french = doc.edition.files.find((f) => f.language === "fr").file_id;
+      const awa = by(AWA);
+      const pages = (over) => wish({ file_id: french, page_from: 1, page_to: 2, ...over });
+      expect((await awa.post("/reference/asks").send(pages({ page_to: 9 }))).body.error.fields).toEqual({ page_to: ["This text has 2 pages."] });
+      expect((await awa.post("/reference/asks").send(pages({ page_from: 2, page_to: 1 }))).status).toBe(422);
+      expect((await awa.post("/reference/asks").send(wish({ page_from: 1, page_to: 2 }))).status).toBe(422);
+      expect((await awa.post("/reference/asks").send(pages({ due_on: day(-3) }))).body.error.fields).toEqual({ due_on: ["Choose today or a later day."] });
+      const made = (await awa.post("/reference/asks").send(pages({ user_ids: [DENIS] })).expect(201)).body.data;
+      expect((await tasksOf(DENIS))[0].title).toBe("Read Safety at the Port, p. 1-2");
+      expect((await by(DENIS).get("/reference/asks/to-read")).body.data[0]).toMatchObject({ file_id: french, page_from: 1, page_to: 2 });
+      await awa.post(`/reference/asks/${made.request_id}/stop`).expect(200);
+    });
+
+    /** The next edition of one of the company's own, with the tick or without it. */
+    async function nextEdition(body) {
+      const api = as("uploader");
+      const { draft } = (await api.post(`/reference/own/${doc.document_id}/editions`).expect(201)).body.data;
+      const up = (await upload(api, draft.edition_id, files.fr)).body.data;
+      await readQueued(own, companyA);
+      await api.patch(`/reference/own/files/${up.draft.files[0].file_id}`).send(SOURCE).expect(200);
+      return api.post(`/reference/own/editions/${draft.edition_id}/publish`).send(body).expect(200);
+    }
+
+    it("asks again for a new edition only when it is ticked, everybody once", async () => {
+      const awa = by(AWA);
+      const first = (await awa.post("/reference/asks").send(wish({ user_ids: [BRICE, CHLOE] })).expect(201)).body.data;
+      await by(BRICE).post(`/reference/asks/${first.request_id}/read`).expect(200);
+      await by(BOSS, "trainer").post("/reference/asks").send(wish({ user_ids: [ERIC] })).expect(201);
+      const before = (await tasksOf(BRICE)).length;
+      await nextEdition();
+      expect(await tasksOf(BRICE)).toHaveLength(before);
+      expect((await as("uploader").get(`/reference/own/${doc.document_id}/asked`).expect(200)).body.data).toEqual({ people: 3 });
+
+      await nextEdition({ ask_again_by: day(10) });
+      for (const [who, asker] of [[BRICE, AWA], [CHLOE, AWA], [ERIC, BOSS]]) {
+        // One transaction holds the whole suite, so every task has the same date: the open one is the new one.
+        expect((await tasksOf(who)).filter((t) => t.status === "TO_DO")).toEqual([expect.objectContaining({ title: "Read the new edition of Safety at the Port", created_by: asker })]);
+        expect((await by(who).get("/reference/asks/to-read")).body.data).toEqual([expect.objectContaining({ again: true, due_on: day(10) })]);
+      }
+      // The manager keeps the list of who had read the old one.
+      const list = (await awa.get("/reference/asks").query({ scope: "own", document_id: doc.document_id })).body.data;
+      expect(list.map((r) => [r.again, Boolean(r.replaced_at)])).toEqual([[true, false], [false, true]]);
+
+      // Taken out of Learning, there is nothing left to read.
+      await as("uploader").delete(`/reference/own/${doc.document_id}`).expect(200);
+      expect((await by(BRICE).get("/reference/asks/to-read")).body.data).toEqual([]);
+      expect((await tasksOf(BRICE)).filter((t) => t.status === "TO_DO")).toEqual([]);
+      await as("uploader").post(`/reference/own/${doc.document_id}/restore`).expect(200);
+    });
+
+    it("asks again in a company when our staff tick it for a shared text", async () => {
+      const api = staffApp();
+      const edition = async (draft, label, body) => {
+        const up = (await upload(api, draft.edition_id, files.fr)).body.data;
+        await readQueued(included, platformClient);
+        await api.patch(`/reference/own/editions/${draft.edition_id}`).send({ label, text_date: "2020-01-01" }).expect(200);
+        await api.patch(`/reference/own/files/${up.draft.files[0].file_id}`).send({ ...SOURCE, right_to_share: "official" }).expect(200);
+        return (await api.post(`/reference/own/editions/${draft.edition_id}/publish`).send(body).expect(200)).body.data;
+      };
+      const made = (await api.post("/reference/own").send({ title_fr: "Code des tests", topic: "customs", region: "CEMAC" }).expect(201)).body.data;
+      const shared_ = await edition(made.draft, "2020", {});
+      const ask = { scope: "included", document_id: shared_.document_id, due_on: day(5), user_ids: [BRICE] };
+      await by(AWA).post("/reference/asks").send(ask).expect(201);
+      const open = async () => (await tasksOf(BRICE)).filter((t) => t.status === "TO_DO").map((t) => t.title);
+      expect(await open()).toEqual(["Read Code des tests"]);
+      expect(await service.followIncluded(companyA)).toEqual({ again: 0 });
+
+      const next = async (label, body) => edition((await api.post(`/reference/own/${shared_.document_id}/editions`).expect(201)).body.data.draft, label, body);
+      await next("2021", {});
+      expect(await service.followIncluded(companyA)).toEqual({ again: 0 });
+      mockQueued.length = 0;
+      await next("2022", { ask_again_by: day(9) });
+      expect(mockQueued.map((q) => q.name)).toEqual(["reference-ask-again"]);
+      expect(await service.followIncluded(companyA)).toEqual({ again: 1 });
+      expect(await service.followIncluded(companyA)).toEqual({ again: 0 });
+      expect(await service.followIncluded(companyB)).toEqual({ again: 0 });
+      expect(await open()).toEqual(["Read the new edition of Code des tests"]);
+      expect((await by(BRICE).get("/reference/asks/to-read")).body.data).toHaveLength(1);
+
+      // Deleted for good, it is no longer asked for.
+      await api.post(`/reference/own/${shared_.document_id}/unpublish`).expect(200);
+      await api.delete(`/reference/own/${shared_.document_id}`).expect(200);
+      await service.followIncluded(companyA);
+      expect((await by(BRICE).get("/reference/asks/to-read")).body.data).toEqual([]);
     });
   });
 

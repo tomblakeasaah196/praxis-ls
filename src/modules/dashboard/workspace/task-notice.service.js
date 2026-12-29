@@ -94,8 +94,10 @@ const urlOf = (taskId) => entityRoute.urlFor(`task:${taskId}`) || null;
  * Tell `to` about `task`, on the caller's transaction. Returns the rows written
  * (none when there is nobody to tell). `from` is a person, SYSTEM, or null for
  * a bell with nobody's name on it. `told` is a bell somebody already rang.
+ * `later` leaves the sending to the sweep, within the minute: a hundred tasks given
+ * at once are not a hundred messages the person who gave them waits for.
  */
-async function write(client, { kind, task, from = null, to, facts = {}, key = null, told = false }) {
+async function write(client, { kind, task, from = null, to, facts = {}, key = null, told = false, later = false }) {
   if (!task || !to || to === from) return [];
   if (!EVENTS[kind]) throw new Error(`task-notice: "${kind}" is not a telling`);
   // On a savepoint: a telling that cannot be written must not take the task with it.
@@ -104,7 +106,7 @@ async function write(client, { kind, task, from = null, to, facts = {}, key = nu
     capture(err, { origin: "server", route: "task-notice/write" });
     throw err;
   })) || [];
-  if (rows.length) await afterCommit(client, () => flush(client, { ids: rows.map((r) => r.task_notice_id) }));
+  if (rows.length && !later) await afterCommit(client, () => flush(client, { ids: rows.map((r) => r.task_notice_id) }));
   return rows;
 }
 
@@ -166,6 +168,8 @@ const giverOf = (task) => (task && (task.assigned_by || (task.auto_kind ? null :
  * somebody is that colleague's.
  */
 async function writeDone(client, { task, actorId, note = null }) {
+  // Whoever asked forty people to read a text hears once, when all have (vault/reference/reference.asks.js).
+  if (task && task.entity_type === "reading_request") return [];
   const giver = giverOf(task);
   if (!giver || !actorId || giver === actorId) return [];
   const said = note || (await repo.lastNoteBy(client, task.task_id, actorId));

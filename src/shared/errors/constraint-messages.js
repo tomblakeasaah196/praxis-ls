@@ -56,6 +56,7 @@ const MESSAGES = {
   task_blockage_resolve_after_raise: ["It cannot be resolved before it was raised.", "resolved_at"],
   candidate_view_grant_window: [AFTER, "expires_at"],
   candidate_interview_range: [AFTER, "ends_at"],
+  reading_request_pages: ["The last page comes after the first.", "page_to"],
 };
 
 /** "certificate_expires_on" -> "Certificate expires on". */

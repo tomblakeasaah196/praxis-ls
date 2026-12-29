@@ -984,6 +984,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `RATE_REQUIRED` | — | — |
 | `RATE_STARTED` | — | — |
 | `RATINGS_MISSING` | 422 | — |
+| `READING_NOT_FOUND` | 404 | — |
 | `REASON_NEEDED` | 422 | — |
 | `REASON_NEEDS_APPROVER` | — | — |
 | `REASON_REQUIRED` | 422 | — |

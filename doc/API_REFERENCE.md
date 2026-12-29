@@ -2511,9 +2511,17 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/reference/:scope/files/:fileId/map` | — |
 | GET | `/api/tenant/reference/:scope/files/:fileId/pages/:page/words` | — |
 | POST | `/api/tenant/reference/ask` | — |
+| GET | `/api/tenant/reference/asks` | — |
+| POST | `/api/tenant/reference/asks` | — |
+| GET | `/api/tenant/reference/asks/:requestId` | — |
+| POST | `/api/tenant/reference/asks/:requestId/read` | — |
+| POST | `/api/tenant/reference/asks/:requestId/stop` | — |
+| GET | `/api/tenant/reference/asks/people` | — |
+| GET | `/api/tenant/reference/asks/to-read` | — |
 | POST | `/api/tenant/reference/own/` | — |
 | DELETE | `/api/tenant/reference/own/:documentId` | — |
 | PATCH | `/api/tenant/reference/own/:documentId` | — |
+| GET | `/api/tenant/reference/own/:documentId/asked` | — |
 | POST | `/api/tenant/reference/own/:documentId/editions` | — |
 | DELETE | `/api/tenant/reference/own/:documentId/forever` | — |
 | POST | `/api/tenant/reference/own/:documentId/restore` | — |

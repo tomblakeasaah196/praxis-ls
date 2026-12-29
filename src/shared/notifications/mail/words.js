@@ -999,6 +999,11 @@ const WORDS = {
     lead: [["Every page of the scan is read. Its words are now found from Learning and inside the document.", "Toutes les pages du scan sont lues. Ses mots se trouvent maintenant depuis Apprendre et dans le document."]],
     go: ["Open the Document", "Ouvrir le document"],
   },
+  "reference.read_by_all": {
+    head: [["Everyone has read {title}", "Tout le monde a lu {title}"], ["Everyone you asked has read it", "Tout le monde a lu le document"]],
+    lead: [["All {count} people you asked have marked it as read.", "Les {count} personnes à qui vous l'avez demandé l'ont lu."], ["Everyone you asked has marked it as read.", "Toutes les personnes à qui vous l'avez demandé l'ont lu."]],
+    go: ["See Who Has Read It", "Voir qui l'a lu"],
+  },
   "calendar_event.participant_invited": {
     head: [["You are invited: {title}", "Invitation\u00a0: {title}"], ["You are invited to an event", "Vous avez une invitation"]],
     lead: [["{actor} invites you. Say whether you are coming.", "Invitation {de actor}. Dites si vous venez."], ["Say whether you are coming.", "Dites si vous venez."]],

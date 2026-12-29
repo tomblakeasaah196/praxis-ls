@@ -170,6 +170,7 @@ const PROCESSORS = [
   // time and at low priority: it runs in the server's spare time, for minutes.
   { name: "reference-scan", concurrency: 1, handler: require("./handlers/reference-scan") },
   { name: "reference-tidy", concurrency: 1, handler: require("./handlers/reference-tidy") },
+  { name: "reference-ask-again", concurrency: 1, handler: require("./handlers/reference-ask-again") },
   { name: "reference-learn", concurrency: 1, handler: require("./handlers/reference-learn") },
   // Purge console (PRG-01 to PRG-04): quarantined files destroyed after 30 days, stale Approve links expired.
   { name: "purge-sweep", concurrency: 1, handler: require("./handlers/purge-sweep") },

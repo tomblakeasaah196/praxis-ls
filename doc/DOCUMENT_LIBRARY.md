@@ -309,6 +309,28 @@ A question in French or English opens the right page and shows the sentence that
 - **Hard to read, never quoted.** A page marked `unsure` is opened and not quoted, and so is a sentence that
   holds one `doubtful` word (Scans, below).
 
+### Ask to Read
+
+A manager asks people to read a text, or some of its pages, by a date (owner, 29/12/2026). Server:
+`reference.asks.js`; tables `reading_request` and `reading_request_person` (tenant 16370).
+
+- **Who may ask whom.** Whoever may create in Training & SOPs (MOD-18), and the CEO, ask anybody. A line manager and the
+  head of a department ask the people under them, however deep, and nobody else. It is worked out from the
+  records at each ask. The button shows only to somebody who has someone to ask.
+- **Each person gets a task** in My Workspace, in their own language, with a reminder the day before. It opens
+  the text at the first page asked for, with a line over it that says who asked and by when, and Mark as Read.
+  What is still to read is also at the top of Learning. A late one is chased like any other task.
+- **Read** is `read_at` on the person, never the task, which can be deleted. The two move together: Mark as
+  Read finishes the task, and a task ticked off by the person themselves marks the text as read. Somebody else
+  moving it on the board says nothing of what they read.
+- **The manager** sees who has read it beside the text and under Who Has Read, may stop asking, and gets one
+  bell when everybody has. Whoever may ask anybody sees every ask.
+- **Pages belong to one file**, so to one language. The whole text opens in the reader's own.
+- **A new edition asks nobody by itself.** Publish has a tick and a date, for a company's own and in the
+  console for an Included text. Ticked, everybody who had to read an earlier edition is asked to read the new one, whole,
+  by whoever asked them, once each. For an Included text the job `reference-ask-again` does it in every
+  company, and the nightly tidy does what it missed.
+
 ### Scans
 
 A scan becomes searchable by itself, on our own server, for free. Nobody is asked anything.

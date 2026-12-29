@@ -81,6 +81,10 @@ export type ReaderProps = {
   /** The words read on the pages that are pictures. The same function for as long as the text is. */
   scanWords?: ScanWords;
   onDownload: () => void;
+  /** Over the pages: what this person was asked to do with it. */
+  notice?: React.ReactNode;
+  /** Ask others to read it, for whoever may. */
+  onAsk?: (page: number) => void;
   /** The address of a page of this text. */
   linkTo?: (page: number) => string;
   onClose: () => void;
@@ -242,6 +246,7 @@ export function Reader(props: ReaderProps) {
   const moreItems = (
     <>
       {linkTo && <DropdownItem onSelect={() => void copyLink()}>{tr("Copy Link to This Page")}</DropdownItem>}
+      {props.onAsk && <DropdownItem onSelect={() => props.onAsk?.(page)}>{tr("Ask to Read")}</DropdownItem>}
       <DropdownItem onSelect={onDownload}>{tr("Download")}</DropdownItem>
       {!wide && <DropdownItem onSelect={toggleNight}>{night ? tr("Light Pages") : tr("Dark Pages")}</DropdownItem>}
       {!(wide && roomy) && (
@@ -385,6 +390,7 @@ export function Reader(props: ReaderProps) {
             </header>
           )}
 
+          {props.notice}
           {noSearch && (
             <p className="shrink-0 border-b bg-card px-4 py-1.5 text-xs text-muted-foreground">{noSearch}</p>
           )}

@@ -14,8 +14,10 @@ const { enqueue } = require("../../../jobs/queue-producer");
 const { isVectorizationOn } = require("../../../services/ai/memory-access");
 const vault = require("../document_vault/document_vault.service");
 const trash = require("../document_vault/document_vault.trash");
-const { engineFor } = require("./reference.engine");
+const { engineFor, view } = require("./reference.engine");
 const { forgetReading } = require("./reference.forget");
+const asks = require("./reference.asks");
+const { localToday } = require("../../master/employees/employees.lifecycle");
 
 const MODULE = "MOD-64";
 const included = engineFor("included");
@@ -95,6 +97,16 @@ async function queueScan(scope, fileId, from, where = {}) {
   });
 }
 
+/** Every company looks at whom it asked to read a shared text. The nightly run does it for one this missed. */
+async function queueAskAgain(editionId) {
+  try {
+    await enqueue("reference-ask-again", "tick", {}, { jobId: `reference-ask-again-${editionId}`, attempts: 3, removeOnComplete: true, removeOnFail: true });
+  } catch (err) {
+    // taxonomy: degraded-optional: the edition is published; the nightly run asks its readers.
+    logger.warn({ err, editionId }, "[reference] asking the readers of a new edition was not queued");
+  }
+}
+
 /**
  * Praxis AI learns the company's own texts, where the company keeps an AI memory:
  * switched off, nothing of them is sent, and they are found by their words alone.
@@ -157,10 +169,12 @@ const writes = {
   },
   readAgain: (c, ctx, id) => own.readAgain(c, id, placeOf(ctx)),
   setScan: (c, ctx, id, wish) => own.setScan(c, id, wish, placeOf(ctx)),
-  publish: async (c, ctx, editionId) => {
+  publish: async (c, ctx, editionId, { ask_again_by: by } = {}) => {
+    if (by && by < (await localToday(c))) throw new AppError("VALIDATION_ERROR", "Choose today or a later day.", 422, { ask_again_by: ["Choose today or a later day."] });
     const doc = await own.publish(c, editionId, ctx.actor.user_id);
     await note(c, ctx, "published", doc, { edition: doc.edition.label, replaced: doc.earlier.length });
     if (doc.moved_from_doc_id) await leaveLibrary(c, ctx, doc);
+    if (by) await asks.askAgain(c, doc, by);
     return own.get(c, doc.document_id, { editor: true });
   },
   unpublish: async (c, ctx, id) => {
@@ -181,6 +195,7 @@ function daysLeft(removedAt, now = Date.now()) {
 async function remove(c, ctx, id) {
   const doc = await own.get(c, id, { editor: true });
   await own.repo.setRemoved(c, id, true, ctx.actor.user_id || null);
+  await asks.forget(c, "own", id);
   await note(c, ctx, "removed", doc);
   return { removed: true, document_id: id };
 }
@@ -213,8 +228,16 @@ async function tidy(c, where) {
   const { uploads, unread, scans } = await own.tidy(c);
   for (const fileId of unread) await queueReading("own", fileId, where);
   for (const f of scans) await queueScan("own", f.file_id, f.scan_done, where);
-  return { reference_deleted: deleted, reference_uploads: uploads };
+  const { again } = await followIncluded(c);
+  return { reference_deleted: deleted, reference_uploads: uploads, reference_asked_again: again };
 }
+
+/** Ask to Read follows the shared texts: a new edition our staff asked everybody to read, a text they deleted. */
+const followIncluded = (c) =>
+  asks.followIncluded(c, async (id) => {
+    const doc = view(await included.repo.one(platformDb, id), "included", { editor: true });
+    return doc && { ...doc, ask_again_by: doc.edition && (await included.repo.askAgainBy(platformDb, doc.edition.edition_id)) };
+  });
 
 /* ── Move to Learning ── */
 
@@ -262,4 +285,4 @@ async function leaveLibrary(c, ctx, doc) {
   await own.repo.setMovedFrom(c, doc.document_id, null);
 }
 
-module.exports = { MODULE, list, get, fileOf, textOf, writes, removed, remove, restore, destroy, tidy, fromDocument, queueReading, queueScan, learnOwn, tellScanned, included, own };
+module.exports = { MODULE, list, get, fileOf, textOf, writes, removed, remove, restore, destroy, tidy, followIncluded, fromDocument, queueReading, queueScan, queueAskAgain, learnOwn, tellScanned, included, own };
