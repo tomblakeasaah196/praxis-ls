@@ -201,6 +201,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BEFORE_BOOKS` | — | — |
 | `BEFORE_START_DATE` | 422 | — |
 | `BILL_ALREADY_ENTERED` | — | — |
+| `BILL_NUMBER_ALIKE` | — | — |
 | `BONUS_NOT_REACHED` | 409 | — |
 | `BONUS_OFF` | 409 | — |
 | `BONUS_PAID` | — | — |

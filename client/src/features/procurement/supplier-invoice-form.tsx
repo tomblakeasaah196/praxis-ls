@@ -17,13 +17,15 @@ import { AmountInput } from "@/components/amount-input";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { SearchSelect } from "@/components/ui/search-select";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
+import { useConfirm } from "@/components/ui/use-confirm";
 import { DictionaryFinder, FORM_BOX } from "@/components/dictionary-finder";
 import { OperationsFilePicker } from "@/components/operations/file-picker";
 import { SupplierVatField } from "@/components/supplier-vat";
 import { useList, errMsg } from "@/lib/use-resource";
 import { useDecimalsOf } from "@/lib/use-base-currency";
 import { useSalesTaxCodes } from "@/lib/use-sales-tax-codes";
-import { todayISO } from "@/lib/format";
+import { ApiError } from "@/lib/api-client";
+import { dateFmt, todayISO } from "@/lib/format";
 import { followSupplierVat, NO_SUPPLIER_VAT, storedSupplierVat, supplierVatOn, supplierVatToSave, type SupplierVat } from "@/lib/supplier-vat";
 import { rateOf } from "@/lib/vat";
 import type { Entity, Supplier } from "@/lib/masterdata-api";
@@ -334,10 +336,10 @@ export function SupplierInvoiceForm({ stored, sentBack, onClose, onSaved }: {
 
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [confirm, alikeDialog] = useConfirm();
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!ready || busy) return;
+  /** `acceptAlike`: its number looks like one entered already, and it is another invoice (INV-57). */
+  async function save(acceptAlike = false) {
     setBusy(true);
     setError(null);
     const said = {
@@ -349,6 +351,7 @@ export function SupplierInvoiceForm({ stored, sentBack, onClose, onSaved }: {
       currency: ccy,
       invoice_date: f.invoice_date,
       wht_total: withheld,
+      ...(acceptAlike ? { accept_alike: true } : {}),
       lines: billed.map((l) => ({
         dictionary_item_id: l.charge || undefined,
         label: l.label.trim() || undefined,
@@ -378,10 +381,30 @@ export function SupplierInvoiceForm({ stored, sentBack, onClose, onSaved }: {
       onSaved();
       onClose();
     } catch (err) {
-      setError(errMsg(err));
-    } finally {
+      if (err instanceof ApiError && err.code === "BILL_NUMBER_ALIKE" && !acceptAlike) {
+        const { entered, invoice_date: day, other_year: otherYear } = err.details as api.AlikeNumber;
+        const another = await confirm({
+          title: otherYear
+            ? tv("Is this another invoice than {{entered}} of {{date}}?", { entered, date: dateFmt(day) })
+            : tv("Is {{typed}} another invoice than {{entered}}?", { typed: f.supplier_ref, entered }),
+          body: otherYear
+            ? tv("This supplier's invoice {{entered}} of {{date}} is already entered. Yours has the same number and is dated {{day}}. Look at the date on the paper first: the same invoice entered twice is paid twice.", { entered, date: dateFmt(day), day: dateFmt(f.invoice_date) })
+            : tv("This supplier's invoice {{entered}} is already entered, and the two numbers differ only by a dash, a slash or a dot. Look at the paper first: the same invoice entered twice is paid twice.", { entered }),
+          confirmLabel: tr("Yes, It Is Another One"),
+          cancelLabel: tr("Go Back"),
+        });
+        if (another) return save(true);
+      } else {
+        setError(errMsg(err));
+      }
       setBusy(false);
+      return;
     }
+    setBusy(false);
+  }
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (ready && !busy) void save();
   }
 
   return (
@@ -555,6 +578,7 @@ export function SupplierInvoiceForm({ stored, sentBack, onClose, onSaved }: {
         )}
         {order && !without && beforeVat > 0 && <AgainstOrder order={order} beforeVat={beforeVat} currency={ccy} />}
         {error && <ErrorState message={error} />}
+        {alikeDialog}
         <FormButtons busy={busy} disabled={!ready || busy} onCancel={onClose} saveLabel={stored ? tr("Save Changes") : tr("Create Draft")} />
       </form>
     </Modal>

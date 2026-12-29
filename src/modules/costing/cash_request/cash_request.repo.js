@@ -24,6 +24,14 @@ async function getCRForUpdate(client, id) {
   return rows[0] || null;
 }
 
+/**
+ * One person at a time asks for the money of one source, until their
+ * transaction ends (INV-59). A lock of its own, not its row's: a payment being
+ * recorded on that row at the same moment waits for nobody.
+ */
+const holdSource = (client, { kind, id }) =>
+  client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`payment_request:${kind}:${id}`]);
+
 /** Σ of the payment children — the source of truth for disbursed_amount. */
 async function paymentsTotal(client, id) {
   const { rows } = await client.query(
@@ -330,7 +338,7 @@ async function paidForSource(client, kind, sourceId) {
 module.exports = {
   askedForSource, requestsForSource, paidForSource,
   insertCR, getCR, getCRForUpdate, paymentsTotal,
-  insertLine, updateLine, deleteLinesExcept, lineIdentities, chartAccounts, listLines,
+  insertLine, updateLine, deleteLinesExcept, lineIdentities, holdSource, chartAccounts, listLines,
   insertPayment, listPayments, getPayment, updatePayment,
   update, list, kpis, paymentOfEntry,
 };
