@@ -58,6 +58,8 @@ export type ReferenceDocument = {
   moved_from_doc_id?: string;
   removed_at?: string | null;
   removed_by_name?: string | null;
+  /** Whether this reader may change, replace or remove it: the company's own only. */
+  can_change?: boolean;
 };
 
 type Words = { en: string; fr: string };

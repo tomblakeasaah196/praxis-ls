@@ -102,16 +102,41 @@ function policyFor(rows, thread) {
 const RESPONDED = `
   UPDATE email_thread t SET first_responded_at = sub.first_out
     FROM (SELECT email_thread_id, min(received_at) AS first_out
-            FROM email_message WHERE direction = 'OUT' GROUP BY email_thread_id) sub
+            FROM email_message
+           WHERE direction = 'OUT' AND folder <> 'DRAFTS' AND email_thread_id IS NOT NULL
+             AND ($1::uuid[] IS NULL OR email_thread_id = ANY($1::uuid[]))
+           GROUP BY email_thread_id) sub
    WHERE sub.email_thread_id = t.email_thread_id
      AND t.first_responded_at IS DISTINCT FROM sub.first_out`;
+
+/**
+ * A conversation counted as answered only because somebody had begun to write
+ * (MAI-34): it is waiting again. Asked of conversations a draft was taken out of
+ * (16420) and that hold nothing we sent. One whose answer was deleted since stays answered:
+ * the client did get it.
+ */
+const NOT_RESPONDED = `
+  UPDATE email_thread t SET first_responded_at = NULL
+   WHERE t.first_responded_at IS NOT NULL
+     AND ($1::uuid[] IS NULL OR t.email_thread_id = ANY($1::uuid[]))
+     AND NOT EXISTS (SELECT 1 FROM email_message m
+                      WHERE m.email_thread_id = t.email_thread_id AND m.direction = 'OUT' AND m.folder <> 'DRAFTS')
+     AND EXISTS (SELECT 1 FROM email_message d
+                  WHERE d.set_aside_thread_id = t.email_thread_id AND d.set_aside_reason = 'DRAFT')
+   RETURNING t.email_thread_id`;
+
+/** Derive it again, for these conversations or for all of them. Returns how many are waiting for an answer again. */
+async function deriveResponses(client, threadIds = null) {
+  await client.query(RESPONDED, [threadIds]);
+  return (await client.query(NOT_RESPONDED, [threadIds])).rowCount || 0;
+}
 
 async function sweep(client, { now = new Date() } = {}) {
   const rows = await policies(client);
   if (!rows.length) return { policies: 0, dated: 0, breached: 0, resolution_breached: 0 };
 
   const ctx = await calendar(client);
-  await client.query(RESPONDED);
+  await deriveResponses(client);
 
   // Only threads that still need a due date. Recomputing every open thread on
   // every tick would be correct and wasteful; a policy change is picked up by
@@ -356,4 +381,4 @@ const resetComputed = (client) =>
       WHERE work_status = 'OPEN' AND first_responded_at IS NULL`,
   ).then((r) => ({ reset: r.rowCount }));
 
-module.exports = { sweep, digest, localClock, policyFor, calendar, policies, resetComputed, ON_THE_CLOCK, DIGEST_HOUR };
+module.exports = { deriveResponses, sweep, digest, localClock, policyFor, calendar, policies, resetComputed, ON_THE_CLOCK, DIGEST_HOUR };

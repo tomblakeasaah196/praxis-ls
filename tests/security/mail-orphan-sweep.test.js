@@ -78,7 +78,9 @@ describe("attachment hashes reach the archive chain", () => {
     const src = fs.readFileSync(path.join(SRC, "modules/mail/mail/mail.service.js"), "utf8");
     const fn = src.slice(src.indexOf("async function persistAttachments"));
     const body = fn.slice(0, fn.indexOf("\n/**", 10));
-    expect(body).toMatch(/createHash\("sha256"\)/);
+    // Through the one helper, which also compares two copies of a sent email.
+    expect(src).toMatch(/const sha256 = \(bytes\) => require\("crypto"\)\.createHash\("sha256"\)\.update\(bytes\)/);
+    expect(body).toMatch(/const checksum = sha256\(a\.content\);/);
     expect(body).toMatch(/checksum_sha256: checksum/);
     expect(body).toMatch(/return \{ saved, hashes \}/);
   });

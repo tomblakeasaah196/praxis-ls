@@ -44,7 +44,7 @@ const doc = (over: Partial<ReferenceDocument> = {}): ReferenceDocument => ({
   document_id: "d-1", scope: "included", title_en: "Customs Code", title_fr: "Code des douanes", topic: "customs", region: "CEMAC",
   edition: edition(), draft: null, earlier: [], ...over,
 });
-const guide = doc({ document_id: "d-2", scope: "own", title_en: "Warehouse Rules", title_fr: null, topic: "other", region: "CM", edition: edition({ edition_id: "e-2", label: null, text_date: null, files: [file({ file_id: "f-en", language: "en", source_name: "Our company" })] }) });
+const guide = doc({ document_id: "d-2", scope: "own", can_change: true, title_en: "Warehouse Rules", title_fr: null, topic: "other", region: "CM", edition: edition({ edition_id: "e-2", label: null, text_date: null, files: [file({ file_id: "f-en", language: "en", source_name: "Our company" })] }) });
 
 const open = (documents: ReferenceDocument[], more: Record<string, unknown> = {}, path = "/library/learning", routes: Record<string, unknown> = {}) =>
   renderScreen(<ReferencePage />, { routes: { "/reference": { documents, ...more }, "/reference/asks": [], "/reference/own": { people: 0 }, ...routes }, path });
@@ -103,7 +103,7 @@ describe("full screen", () => {
 describe("a scan being made searchable", () => {
   const scan = (over: Record<string, unknown> = {}) =>
     file({ words_state: "scan", pages: 100, scan: { state: "reading", total: 100, done: 2, hard: 0, left_ms: 10 * 60_000, ...over } } as Partial<ReferenceFile>);
-  const own = (f: ReferenceFile) => doc({ document_id: "d-3", scope: "own", edition: null, draft: edition({ state: "draft", files: [{ ...f, live: false }] }) });
+  const own = (f: ReferenceFile) => doc({ document_id: "d-3", scope: "own", can_change: true, edition: null, draft: edition({ state: "draft", files: [{ ...f, live: false }] }) });
 
   it("tells whoever added it how long it takes, that they may leave, and lets them skip it", async () => {
     granted.add("MOD-64:create");
@@ -199,8 +199,16 @@ describe("the company's own, for whoever may add documents", () => {
     expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
   });
 
+  it("offers no change on what a colleague added, and still lets them add their own", async () => {
+    open([{ ...guide, can_change: false }], {}, "/library/learning?focus=d-2&edit=1");
+    expect(await screen.findByRole("heading", { name: "Warehouse Rules" })).toBeInTheDocument();
+    for (const name of ["Edit", "New Edition", "Unpublish", "Remove"]) expect(screen.queryByRole("button", { name })).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("button", { name: "Add a Document" })).toBeInTheDocument();
+  });
+
   it("opens the draft made by Move to Learning, and holds Publish until the source is given", async () => {
-    const draft = doc({ document_id: "d-3", scope: "own", edition: null, moved_from_doc_id: "v-1", draft: edition({ state: "draft", files: [file({ live: false, source_name: null })] }) });
+    const draft = doc({ document_id: "d-3", scope: "own", can_change: true, edition: null, moved_from_doc_id: "v-1", draft: edition({ state: "draft", files: [file({ live: false, source_name: null })] }) });
     open([draft], {}, "/library/learning?focus=d-3&edit=1");
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("Where each file comes from")).toBeInTheDocument();
@@ -301,7 +309,7 @@ describe("Ask to Read", () => {
 
   it("asks again for a new edition only when it is ticked", async () => {
     granted.add("MOD-64:create");
-    const own = doc({ scope: "own", draft: edition({ edition_id: "e-9", label: "2027", state: "draft", files: [file({ file_id: "f-9", live: false })] }) });
+    const own = doc({ scope: "own", can_change: true, draft: edition({ edition_id: "e-9", label: "2027", state: "draft", files: [file({ file_id: "f-9", live: false })] }) });
     open([own], {}, "/library/learning?focus=d-1&edit=1", { "/reference/own/d-1/asked": { people: 4 } });
     const box = within(await screen.findByRole("dialog"));
     const publish = vi.spyOn(referenceApi, "publish").mockResolvedValue(own);

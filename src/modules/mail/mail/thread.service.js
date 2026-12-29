@@ -28,7 +28,9 @@ const events = require("./mail.events");
 const { AppError } = require("../../../utils/errors");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { logger } = require("../../../config/logger");
+const { atomically } = require("../../../shared/db/tx");
 const imageTrust = require("./image-trust.service");
+const serverDrafts = require("./server-draft.service");
 
 const MODULE = "MOD-72";
 const ref = (id) => `email_thread:${id}`;
@@ -139,7 +141,9 @@ const star = (client, actor, threadId, on = true) =>
 /** Move every message in a conversation to a canonical folder. */
 async function move(client, actor, threadId, folder) {
   const target = String(folder || "").toUpperCase();
-  if (!search.FOLDERS.has(target)) {
+  // Not Drafts: what has been sent or received is not a draft, and the Drafts
+  // folder is compared with the mailbox's own at every sync.
+  if (!search.FOLDERS.has(target) || target === "DRAFTS") {
     throw new AppError("VALIDATION_ERROR", "Choose a folder to move it to.", 422);
   }
   const thread = await repo.getThread(client, actor.user_id, threadId);
@@ -150,6 +154,7 @@ async function move(client, actor, threadId, folder) {
   // cannot draw a folder that now holds mail — which reads as "the mail is gone".
   await repo.ensureCanonicalFolder(client, thread.email_connection_id, target);
   const moved = await repo.moveThread(client, actor.user_id, threadId, target);
+  const count = moved.filter((m) => !m.second_copy).length;
   const dest = (await repo.syncableFolders(client, thread.email_connection_id)).find((f) => f.canonical === target);
   if (dest) {
     // The MOVED rows, which carry the server id and the folder each message is
@@ -169,9 +174,9 @@ async function move(client, actor, threadId, folder) {
   }
   await emitEvent(client, {
     eventTypeKey: "email.message.moved", moduleKey: MODULE, entityRef: ref(threadId),
-    actorUserId: actor.user_id || null, payload: { folder: target, messages: moved.length },
+    actorUserId: actor.user_id || null, payload: { folder: target, messages: count },
   }).catch(() => { /* @silent:storage */ });
-  return { email_thread_id: threadId, folder: target, messages: moved.length };
+  return { email_thread_id: threadId, folder: target, messages: count };
 }
 
 /**
@@ -391,7 +396,18 @@ async function remove(client, actor, threadId) {
     }).catch(() => { /* @silent:storage the refusal below is the outcome */ });
   }
 
-  const deleted = await repo.deleteThreadMessages(client, actor.user_id, threadId, { skipIds: sealed });
+  // The second copies a mail program filed go with their email, here and on the
+  // server. One that is sealed stays, and no longer names it. All or nothing: no
+  // key in the database ties them (16420).
+  const { deleted, copies } = await atomically(client, async () => {
+    const mails = await repo.deleteThreadMessages(client, actor.user_id, threadId, { skipIds: sealed });
+    const goneIds = mails.map((m) => m.email_message_id);
+    if (!goneIds.length) return { deleted: mails, copies: [] };
+    const seconds = await repo.secondCopiesOf(client, goneIds);
+    const removed = seconds.length ? await repo.deleteSecondCopies(client, seconds) : [];
+    await repo.untieSecondCopies(client, goneIds);
+    return { deleted: mails, copies: removed };
+  });
 
   // Nothing was deletable and something was there: say so, with the reason.
   if (!deleted.length && sealed.length) {
@@ -422,7 +438,7 @@ async function remove(client, actor, threadId) {
 
   await propagateToServer(
     client,
-    { ...full, messages: deleted },
+    { ...full, messages: [...deleted, ...copies] },
     (adapter, m) => adapter.deleteMessage(m.external_message_id, m.provider_folder),
     "serverDelete",
   ).catch((err) => {
@@ -501,6 +517,10 @@ async function emptyFolder(client, actor, folder, connectionId) {
     }
   }
 
+  // The drafts thrown away in Outlook or another program, listed beside the
+  // Trash. They leave the screen; the mailbox's own Trash is not touched.
+  const oldDrafts = target === "TRASH" ? await serverDrafts.clearOld(client, actor.user_id, connectionId) : 0;
+
   await audit(client, {
     actorUserId: actor.user_id || null,
     action: "mail.folder.emptied",
@@ -509,13 +529,13 @@ async function emptyFolder(client, actor, folder, connectionId) {
     isSensitive: true,
     metadata: {
       folder: target, connection_id: connectionId, threads: threadIds.length,
-      deleted, threads_deleted: threadsDeleted, retained_archived: retained,
+      deleted, threads_deleted: threadsDeleted, retained_archived: retained, old_drafts: oldDrafts,
     },
   }).catch(() => { /* @silent:storage */ });
 
   return {
     folder: target, connection_id: connectionId, threads: threadIds.length,
-    deleted, threads_deleted: threadsDeleted, retained_archived: retained, failed,
+    deleted, threads_deleted: threadsDeleted, retained_archived: retained, old_drafts: oldDrafts, failed,
   };
 }
 

@@ -253,6 +253,7 @@ const WORDS = {
   email_attachment_classification: ["email attachment filing suggestion", "email attachment filing suggestions"],
   email_binding_suggestion: ["suggested email link", "suggested email links"],
   email_message_state: ["read or starred mark on an email", "read or starred marks on emails"],
+  email_server_draft: ["draft written outside Praxis", "drafts written outside Praxis"],
   email_thread_label: ["email label", "email labels"],
   email_thread_share: ["shared email conversation", "shared email conversations"],
   email_followup: ["email follow-up", "email follow-ups"],

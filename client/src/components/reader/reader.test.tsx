@@ -335,3 +335,135 @@ describe("highlights", () => {
     expect(highlightAt(list, 1, 1100, 2150, 80)?.highlight_id).toBe("under");
   });
 });
+
+describe("Listen", () => {
+  type Said = { text: string; lang: string; voice?: { name: string }; onend: () => void; onerror: (e: { error: string }) => void };
+  const speech = (voices = [{ lang: "en-GB", name: "Google", localService: false }, { lang: "en-GB", name: "Hazel", localService: true }, { lang: "fr-FR", name: "Hortense", localService: true }]) => {
+    const said: Said[] = [];
+    vi.stubGlobal("speechSynthesis", { cancel: vi.fn(), speak: (u: Said) => u.text && said.push(u), getVoices: () => voices });
+    vi.stubGlobal("SpeechSynthesisUtterance", class {
+      lang = "";
+      onend = null;
+      onerror = null;
+      constructor(public text: string) {}
+    });
+    return said;
+  };
+  const LAW = ["All the goods shall be declared at the office. It is done by the owner of the goods.", "Toutes les marchandises sont déclarées au bureau de la douane par le propriétaire."];
+  const press = async (name: string) => userEvent.click(await screen.findByRole("button", { name }));
+  const spoken = async (said: Said[], n: number) => {
+    await waitFor(() => expect(said).toHaveLength(n));
+    return said[n - 1];
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("reads each page with the voice of its language, one after the other, to the end", async () => {
+    openPdf.mockResolvedValue({ doc: pdfOf(LAW), close: vi.fn() });
+    const said = speech();
+    show(props({ language: "both" }));
+    await screen.findByText("of 2");
+    await press("Listen");
+    const first = await spoken(said, 1);
+    expect(first).toMatchObject({ text: "All the goods shall be declared at the office.", lang: "en-GB", voice: { name: "Hazel" } });
+    expect(screen.getByText("Reading page 1 aloud")).toBeInTheDocument();
+    act(() => first.onend());
+    const second = await spoken(said, 2);
+    act(() => second.onend());
+    const third = await spoken(said, 3);
+    expect(third).toMatchObject({ text: LAW[1], lang: "fr-FR", voice: { name: "Hortense" } });
+    await onPage(2);
+    act(() => third.onend());
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Reading Aloud" })).toBeNull());
+    expect(screen.getByRole("button", { name: "Listen" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("pauses in a sentence and says it again, and stops for good", async () => {
+    openPdf.mockResolvedValue({ doc: pdfOf(LAW), close: vi.fn() });
+    const said = speech();
+    show(props());
+    await screen.findByText("of 2");
+    await press("Listen");
+    const first = await spoken(said, 1);
+    await press("Pause");
+    expect(screen.getByText("Paused on page 1")).toBeInTheDocument();
+    act(() => first.onerror({ error: "canceled" }));
+    expect(said).toHaveLength(1);
+    await press("Go On");
+    expect((await spoken(said, 2)).text).toBe(first.text);
+    await press("Stop");
+    act(() => said[1].onend());
+    expect(screen.queryByRole("region", { name: "Reading Aloud" })).toBeNull();
+    expect(said).toHaveLength(2);
+  });
+
+  it("is quiet once the reader is closed", async () => {
+    openPdf.mockResolvedValue({ doc: pdfOf(LAW), close: vi.fn() });
+    const said = speech();
+    const { unmount } = show(props());
+    await screen.findByText("of 2");
+    await press("Listen");
+    await spoken(said, 1);
+    unmount();
+    expect(window.speechSynthesis.cancel).toHaveBeenCalled();
+    said[0].onend();
+    expect(said).toHaveLength(1);
+  });
+
+  it("says when there are no words to read, and reads those of a scan", async () => {
+    openPdf.mockResolvedValue({ doc: pdfOf(["", ""]), close: vi.fn() });
+    const said = speech();
+    const { unmount } = show(props());
+    await screen.findByText("of 2");
+    await press("Listen");
+    expect(await screen.findByText("There are no words to read aloud here.")).toBeInTheDocument();
+    unmount();
+    const at0 = { y: 0, w: 9, h: 9 };
+    show(props({ language: "fr", scanWords: async (n) => (n === 1 ? [{ text: "Titre", x: 0, line: 0, ...at0 }, { text: "premier", x: 9, line: 0, ...at0 }] : null) }));
+    await screen.findByText("of 2");
+    await press("Listen");
+    expect(await spoken(said, 1)).toMatchObject({ text: "Titre premier", lang: "fr-FR" });
+  });
+
+  const GOOGLE = [{ lang: "en-GB", name: "Hazel", localService: true }, { lang: "fr-FR", name: "Google français", localService: false }];
+  it("never lets a voice that sends the words away read a document of the company, and says why", async () => {
+    openPdf.mockResolvedValue({ doc: pdfOf(LAW), close: vi.fn() });
+    const said = speech(GOOGLE);
+    show(props({ language: "both" }));
+    await screen.findByText("of 2");
+    await press("Listen");
+    // English has a voice of its own here: it is read, as far as the French.
+    const first = await spoken(said, 1);
+    expect(first.voice?.name).toBe("Hazel");
+    act(() => first.onend());
+    const second = await spoken(said, 2);
+    act(() => second.onend());
+    expect(await screen.findByText("This device has no French voice of its own. Reading this document with another one would send its words outside the company.")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Reading Aloud" })).toBeNull();
+    expect(said).toHaveLength(2);
+  });
+
+  it("does not leave the voice to the browser when it lists none", async () => {
+    openPdf.mockResolvedValue({ doc: pdfOf(LAW), close: vi.fn() });
+    const said = speech([]);
+    show(props());
+    await screen.findByText("of 2");
+    await press("Listen");
+    expect(await screen.findByText(/no English voice of its own/, {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(said).toHaveLength(0);
+  });
+
+  it("lets any voice read a text that is public", async () => {
+    openPdf.mockResolvedValue({ doc: pdfOf([LAW[1]]), close: vi.fn() });
+    const said = speech(GOOGLE);
+    show(props({ language: "fr", publicWords: true }));
+    await screen.findByText("of 1");
+    await press("Listen");
+    expect(await spoken(said, 1)).toMatchObject({ text: LAW[1], voice: { name: "Google français" } });
+  });
+
+  it("is not offered by a browser with no voice", async () => {
+    show(props());
+    await screen.findByText("of 3");
+    expect(screen.queryByRole("button", { name: "Listen" })).toBeNull();
+  });
+});

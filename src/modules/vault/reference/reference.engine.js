@@ -112,10 +112,14 @@ const UNSAID = new Set(["storage_key", "edition_id", "created_at", "created_by",
 /** A file as a screen reads it. */
 const fileView = (f) => ({ ...Object.fromEntries(Object.entries(f).filter(([k]) => !UNSAID.has(k))), scan: scanView(f) });
 
-/** A document as `scope` and this reader see it; null when there is nothing on the shelf for them. */
-function view(doc, scope, { editor = false } = {}) {
+/**
+ * A document as `scope` and this reader see it; null when there is nothing on the
+ * shelf for them. `mayChange(addedBy)`: whether what that person added is theirs to
+ * change; an editor who was let through to change it needs no asking.
+ */
+function view(doc, scope, { editor = false, mayChange = () => true } = {}) {
   if (!doc) return null;
-  const { editions, moved_from_doc_id: moved, ...facts } = doc;
+  const { editions, moved_from_doc_id: moved, created_by: addedBy, ...facts } = doc;
   const shown = (e) => {
     if (!e) return null;
     return { ...e, document_id: undefined, files: e.files.filter((f) => editor || f.live).map(fileView) };
@@ -125,6 +129,7 @@ function view(doc, scope, { editor = false } = {}) {
   return {
     ...facts,
     scope,
+    can_change: scope === "own" && editor && mayChange(addedBy),
     edition: shown(edition),
     draft: editor ? shown(editions.find((e) => e.state === "draft")) : null,
     earlier: editions.filter((e) => e.state === "replaced").map(shown),
