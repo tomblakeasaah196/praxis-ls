@@ -44,6 +44,7 @@
 // resolution, and every tenant login timed out. A sweep may be slow; it may
 // not make a user request slow. See services/platform/db.js.
 const _db = require("./db");
+const { SYSTEM } = require("../../shared/db/viewer");
 // Resolved per call, and tolerant of a double that stubs only `query`: the
 // unit tests replace this whole module, and which POOL a query used is not
 // what they are asserting — the SQL is. Production always exports both.
@@ -206,7 +207,7 @@ async function measureTenant(meta) {
         "SELECT count(*)::int AS n FROM app_user WHERE status = 'ACTIVE'",
       );
       return rows[0].n;
-    });
+    }, { viewer: SYSTEM });
     await put("seats", seats);
     out.seats = seats;
   } catch (err) {
@@ -224,7 +225,7 @@ async function measureTenant(meta) {
         [period],
       );
       return Number(rows[0].c);
-    });
+    }, { viewer: SYSTEM });
     await put("ai_spend_xaf", spend);
     out.ai_spend_xaf = spend;
   } catch (err) {
@@ -244,7 +245,7 @@ async function measureTenant(meta) {
         [period],
       );
       return rows[0].n;
-    });
+    }, { viewer: SYSTEM });
     await put("emails_month", emails);
     out.emails_month = emails;
   } catch (err) {

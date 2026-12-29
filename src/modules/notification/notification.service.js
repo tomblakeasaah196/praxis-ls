@@ -18,6 +18,8 @@ const realtime = require("../../realtime");
 const requestContext = require("../../config/request-context");
 const { AppError } = require("../../utils/errors");
 const { inTransaction, afterCommit } = require("../../shared/db/tx");
+const viewers = require("../../shared/db/viewer");
+const wallWords = require("../../shared/db/wall-words");
 
 const { timezoneOf, zonedWallClockToUtc } = require("../dashboard/workspace/workspace.time");
 
@@ -672,15 +674,27 @@ async function mailParts(recipients, { facts, emailFallback, isSecurity, asked, 
   };
 }
 
-async function notifyMany(client, userIds, {
+async function notifyMany(client, userIds, notice = {}) {
+  const ids = [...new Set((userIds || []).filter(Boolean))];
+  if (ids.length === 0 || !notice.title) return 0;
+  // The readers can be of both companies whoever set this off, and each side is
+  // told what it may know (the company wall, ACC-09).
+  return viewers.asSystem(client, async () => {
+    let told = 0;
+    for (const side of await wallWords.bySide(client, ids)) told += await notifySide(client, side, notice);
+    return told;
+  });
+}
+
+/** `notifyMany` for people who may all be told the same. */
+async function notifySide(client, ids, {
   eventTypeKey = null, title, body = null, entityRef = null, priority = "NORMAL", category = null,
   url = null, pushTag = undefined, renotify = false, requireInteraction = false,
   urgency = "normal", pushData = null, actions = null, emailFallback = false, force = false, ctx = {},
   silentFor = [], emailOnceEvery = null, confirmCommitted = false, about = null, fr = null,
-} = {}) {
-  const ids = [...new Set((userIds || []).filter(Boolean))];
-  if (ids.length === 0 || !title) return 0;
-
+}) {
+  const wall = await wallWords.forReader(client, ids[0], entityRef);
+  if (!wall.ok) return 0;
   const cat = category || categoryFor(eventTypeKey);
   const isSecurity = isSecurityCategory(cat);
   const forced = force === true;
@@ -707,9 +721,10 @@ async function notifyMany(client, userIds, {
   const inAppUsers = ids.filter(wantsInApp);
   const { linkUrl, pushUrl } = resolveDestination({ url, entityRef });
   const facts = factsOf(client, { entityRef, about });
-  const french = await alertMail.inFrench(client, { eventTypeKey, title, body, entityRef }, { fr, facts });
+  const french = await wall.words(await alertMail.inFrench(client, { eventTypeKey, title, body, entityRef }, { fr, facts }));
+  const said = await wall.words({ title, body, data: pushData });
   const inserted = await repo.insertForUsers(client, inAppUsers, {
-    eventTypeKey, title, body, entityRef, priority, category: cat, linkUrl, ...french,
+    eventTypeKey, title: said.title, body: said.body, entityRef, priority, category: cat, linkUrl, ...french,
   });
 
   // 3. the badge number each recipient's phone should show, one query. Read
@@ -742,13 +757,13 @@ async function notifyMany(client, userIds, {
   })).filter((r) => r.email || r.push);
 
   const notification = {
-    title, body, ...french, category: cat, isSecurity, priority, linkUrl,
+    title: said.title, body: said.body, ...french, category: cat, isSecurity, priority, linkUrl,
     url: pushUrl, tag: pushTag, renotify, requireInteraction, urgency,
-    data: pushData, actions, emailFallback, eventTypeKey, entityRef,
+    data: said.data, actions, emailFallback, eventTypeKey, entityRef,
     // `confirmCommitted`, as in `notify`: one of the rows is enough, because
     // they are written by one INSERT and appear together or not at all.
     confirmNotificationId: confirmCommitted && inserted.length ? inserted[0].notification_id : null,
-    ...(await mailParts(recipients, { facts, emailFallback, isSecurity, asked: forced })),
+    ...(await wall.words(await mailParts(recipients, { facts, emailFallback, isSecurity, asked: forced }))),
   };
 
   // Live first: the people with the app open should learn about this before the
@@ -820,15 +835,23 @@ async function claimDedupe(key) {
   return shouldDedupe(key);
 }
 
-async function notify(client, {
+async function notify(client, notice = {}) {
+  if (!notice.userId || !notice.title) return null;
+  // Written to its reader, whoever set it off: their preferences and addresses
+  // are read, and what they may be told is decided, as neither of the two.
+  return viewers.asSystem(client, () => notifyOne(client, notice));
+}
+
+async function notifyOne(client, {
   userId, eventTypeKey = null, title, body = null, entityRef = null, priority = "NORMAL",
   category = null, dedupeKey = null,
   url = null, pushTag = undefined, renotify = false, requireInteraction = false,
   urgency = "normal", pushData = null, actions = null, emailFallback = false, forceEmail = false,
   force = false, ctx = {}, emailOnceEvery = null, confirmCommitted = false, inAppOnly = false,
   noEmail = false, mail = null, about = null, fr = null,
-} = {}) {
-  if (!userId || !title) return null;
+}) {
+  const wall = await wallWords.forReader(client, userId, entityRef);
+  if (!wall.ok) return null;
   const cat = category || categoryFor(eventTypeKey);
   const isSecurity = isSecurityCategory(cat);
   if (dedupeKey && await claimDedupe(dedupeKey)) {
@@ -845,10 +868,11 @@ async function notify(client, {
   // hold nobody noticed" costs more than every unwanted alert combined. New
   // callers should earn the same bar before reaching for it.
   const facts = factsOf(client, { entityRef, about });
-  const french = await alertMail.inFrench(client, { eventTypeKey, title, body, entityRef }, { fr, facts });
+  const french = await wall.words(await alertMail.inFrench(client, { eventTypeKey, title, body, entityRef }, { fr, facts }));
+  const said = await wall.words({ title, body, data: pushData, mail });
   let inApp = null;
   if (force || isSecurity || (await repo.isChannelEnabled(client, userId, "IN_APP", cat))) {
-    inApp = await repo.insertForUser(client, { userId, eventTypeKey, title, body, entityRef, priority, category: cat, linkUrl, ...french });
+    inApp = await repo.insertForUser(client, { userId, eventTypeKey, title: said.title, body: said.body, entityRef, priority, category: cat, linkUrl, ...french });
   }
 
   // The recipient's badge number, read after the insert so it counts this one.
@@ -907,20 +931,20 @@ async function notify(client, {
     || (await claimEmailWindow(`${emailOnceEvery.key}:${userId}`, emailOnceEvery.seconds || 900)));
   const recipients = [{ userId, email: emailNow, push: Boolean(inApp) || isSecurity, badgeCount, interrupt }];
   const notification = {
-    title, body, ...french, category: cat, isSecurity, priority, linkUrl,
+    title: said.title, body: said.body, ...french, category: cat, isSecurity, priority, linkUrl,
     url: pushUrl, tag: pushTag, renotify, requireInteraction, urgency,
-    data: pushData, actions, emailFallback, eventTypeKey, entityRef,
+    data: said.data, actions, emailFallback, eventTypeKey, entityRef,
     // `mail`: the producer's own email, when one title and one line are not
     // enough to act on (deliverEmail). Plain JSON, so it rides the queue.
-    ...(mail ? { mail } : {}),
+    ...(mail ? { mail: said.mail } : {}),
     // `confirmCommitted`: the worker sends only once this in-app row is visible,
     // i.e. once the transaction that wrote it (and the change it announces) has
     // committed. Queued from inside that transaction, the push could otherwise
     // ring a phone about an approval that was then rolled back.
     confirmNotificationId: confirmCommitted && inApp ? inApp.notification_id : null,
-    ...(await mailParts(inAppOnly && !isSecurity && !force ? [] : recipients, {
+    ...(await wall.words(await mailParts(inAppOnly && !isSecurity && !force ? [] : recipients, {
       facts, emailFallback, isSecurity, mail, asked: force || forceEmail === true,
-    })),
+    }))),
   };
 
   if (inApp) announce(client, recipients, notification, [{ notification_id: inApp.notification_id, user_id: userId }]);

@@ -31,6 +31,7 @@
 const crypto = require("crypto");
 const { config } = require("../../config/env");
 const { logger } = require("../../config/logger");
+const { SYSTEM } = require("../../shared/db/viewer");
 
 const EVENT = "comms.call_canary";
 const QUEUE_MAX_MS = 60_000;
@@ -257,7 +258,7 @@ async function run({
   checks.push(await timed("relay", "TURN relay allocation", relay));
   const tenants = await tenantChecks({
     listTenants: listTenants || (() => registry.listActiveTenants()),
-    withTenant: withTenant || ((t, env, fn) => registry.withTenantConnection(t, env, fn)),
+    withTenant: withTenant || ((t, env, fn) => registry.withTenantConnection(t, env, fn, { viewer: SYSTEM })),
   });
 
   const status = checks.every((c) => c.ok) && tenants.every((t) => t.ok) ? "PASSED" : "FAILED";

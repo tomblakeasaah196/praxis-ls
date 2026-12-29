@@ -595,7 +595,7 @@ async function forgetPerson(slug, userId, sessionIds) {
     const requestContext = require("../../../config/request-context");
     const identityCache = require("../../../shared/cache/identity-cache");
     const sessionStore = require("../../../shared/cache/session-store");
-    await requestContext.run({ tenant: slug }, async () => {
+    await requestContext.run({ tenant: slug, viewer: "system" }, async () => {
       await identityCache.invalidateUser(userId);
       await Promise.allSettled(sessionIds.map((sid) => sessionStore.removeSession(sid, userId)));
     });

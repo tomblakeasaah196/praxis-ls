@@ -30,6 +30,7 @@ const { AppError } = require("../../utils/errors");
 const { logger } = require("../../config/logger");
 const { config } = require("../../config/env");
 const notice = require("./feature-feedback.notice");
+const { SYSTEM } = require("../../shared/db/viewer");
 
 const ROOT = path.resolve(__dirname, "../../..");
 const REGISTRY = path.join(ROOT, "client", "src", "app", "screen-registry.json");
@@ -523,7 +524,7 @@ async function withLive(slug, fn) {
   const registry = require("../tenant/registry.service");
   const meta = await registry.resolveBySlug(slug);
   if (!meta) throw new AppError("NOT_FOUND", "That organisation no longer exists.", 404);
-  return registry.withTenantConnection(meta, "live", (client) => fn(client, meta));
+  return registry.withTenantConnection(meta, "live", (client) => fn(client, meta), { viewer: SYSTEM });
 }
 
 /** The active people of an organisation, its admins first: who Praxis can name. */

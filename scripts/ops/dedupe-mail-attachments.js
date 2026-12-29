@@ -56,6 +56,7 @@
 "use strict";
 
 const path = require("path");
+const { SYSTEM } = require("../../src/shared/db/viewer");
 require("dotenv").config({ path: path.resolve(__dirname, "../../.env") });
 
 const { decorativeSql } = require("../../src/modules/mail/mail/decorative");
@@ -212,7 +213,7 @@ async function runTenant(registry, meta, { apply, batch }) {
       } finally {
         await client.query("ROLLBACK").catch(() => { /* @silent:expected the pinned wrapper ends its own transaction */ });
       }
-    });
+    }, { viewer: SYSTEM });
     if (!row || !row.groups) break;
     totals.groups += row.groups;
     totals.moved += row.moved;

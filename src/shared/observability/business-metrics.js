@@ -39,6 +39,7 @@
 
 const metrics = require("./metrics");
 const { logger } = require("../../config/logger");
+const { SYSTEM } = require("../db/viewer");
 
 /** How often to recompute. Slow on purpose — see constraint 1. */
 const REFRESH_MS = Number(process.env.BUSINESS_METRICS_INTERVAL_MS || 60_000);
@@ -209,7 +210,7 @@ async function collectTenant(registry, meta) {
             "business metric probe skipped");
         }
       }
-    });
+    }, { viewer: SYSTEM });
     metrics.setGauge("praxis_business_metrics_collect_ok", { tenant: meta.slug }, 1,
       "1 when the last business-metrics collection for this tenant succeeded.");
   } catch (err) {

@@ -49,6 +49,7 @@ const registry = require("../services/tenant/registry.service");
 const storage = require("../services/storage.service");
 const brandingService = require("../modules/branding/branding.service");
 const { readOrganisationLanguage } = require("../shared/notifications/mail/language");
+const { SYSTEM } = require("../shared/db/viewer");
 
 const DEFAULTS = { name: "Praxis LS", primary: "#F5821F" };
 
@@ -152,7 +153,7 @@ async function resolvePwaConfig(req, themeOverride) {
       brand: await brandingService.getBranding(c),
       pwa: await brandingService.getPwa(c),
       language: await readOrganisationLanguage(c),
-    }));
+    }), { viewer: SYSTEM });
     rememberGood(slug, settings);
   } catch (err) {
     // Never the generic identity for a real tenant: the last good one, or a

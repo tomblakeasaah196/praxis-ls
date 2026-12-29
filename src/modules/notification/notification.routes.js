@@ -3,6 +3,7 @@
 "use strict";
 const express = require("express");
 const { authMiddleware } = require("../../middleware/auth");
+const { publicReader } = require("../../middleware/public-reader");
 const controller = require("./notification.controller");
 const validator = require("./notification.validator");
 const { makeLimiter } = require("../../shared/http/rate-limit");
@@ -29,7 +30,7 @@ const router = express.Router();
  * public, so this block must stay above that line.
  */
 const rotateLimiter = makeLimiter({ name: "push-rotate", max: 20, windowMs: 60 * 60 * 1000 });
-router.post("/push/rotate", rotateLimiter, validator.pushRotate, controller.rotatePush);
+router.post("/push/rotate", rotateLimiter, publicReader, validator.pushRotate, controller.rotatePush);
 
 router.use(authMiddleware);
 router.get("/", controller.mine);

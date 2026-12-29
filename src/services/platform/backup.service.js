@@ -48,7 +48,7 @@ const store = require("./backup-storage.service");
 const stop = require("./backup-stop");
 const runtimeConfig = require("./runtime-config.service");
 const registry = require("../tenant/registry.service");
-const dbCredentials = require("../tenant/db-credential.service");
+const { dumpLogin } = require("./dump-login");
 const { config } = require("../../config/env");
 const { logger } = require("../../config/logger");
 
@@ -288,7 +288,7 @@ async function backupTenant(meta, opts = {}) {
   let parts = [];
 
   try {
-    const cred = await dbCredentials.resolveCredential(meta);
+    const cred = await dumpLogin(meta);
     const { stdout, exited, child } = spawnPgDump(meta, cred);
     // The storing is stopped by the same signal, and not only by the end of
     // the dump: a dump that is ended closes its output like a finished one,

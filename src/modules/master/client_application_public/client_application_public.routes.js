@@ -23,11 +23,14 @@
 "use strict";
 const express = require("express");
 const { makeLimiter } = require("../../../shared/http/rate-limit");
+const { publicReader } = require("../../../middleware/public-reader");
 const { requireHuman } = require("../../../shared/http/human-check");
 const controller = require("./client_application_public.controller");
 const v = require("./client_application_public.validator");
 
 const router = express.Router();
+// Nobody is signed in here: the company wall is told so (ACC-09).
+router.use(publicReader);
 
 const read = makeLimiter({ name: "account-opening-read", max: 240, windowMs: 15 * 60 * 1000 });
 const pdfLimit = makeLimiter({ name: "account-opening-pdf", max: 20, windowMs: 15 * 60 * 1000 });
