@@ -49,6 +49,32 @@ async function moveBetween(client, { receipt, entityId, from, to, amount, descri
 
 const accountOf = (client, invoice) => partyAccounting.settlingAccount(client, { kind: "client", partyId: invoice.client_id, entryId: invoice.entry_id });
 
+/**
+ * `amount` of a receipt is about to be used on an invoice. What credit notes
+ * freed on it for the invoice's own file goes first, then what nobody had placed,
+ * and only then what waits for the client's other files. What goes waits no more,
+ * or the file's next invoice would take money that never was the file's.
+ */
+async function takeFreed(client, { receipt, invoice, amount }) {
+  const freed = await repo.freedOn(client, { clientId: receipt.client_id, entityId: invoice.entity_id, receiptId: receipt.receipt_id });
+  if (!freed.length) return;
+  const own = freed.filter((f) => f.dossier_id === invoice.dossier_id);
+  const others = freed.filter((f) => f.dossier_id !== invoice.dossier_id);
+  const unplaced = Math.max(freed[0].left_to_use - freed.reduce((sum, f) => sum + f.left, 0), 0);
+  let open = amount;
+  const take = async (from) => {
+    for (const { dossier_id: dossierId, left } of from) {
+      const taken = cents(Math.min(left, open));
+      if (!(taken > 0)) return;
+      await repo.takeReleased(client, { receiptId: receipt.receipt_id, dossierId, amount: taken });
+      open = cents(open - taken);
+    }
+  };
+  await take(own);
+  open = cents(open - unplaced);
+  await take(others);
+}
+
 /** Put `amount` of a posted receipt on one of the client's invoices. `onIssue`: the day it is issued, so its paper takes it off. */
 async function putOn(client, { receipt, invoice, amount, onIssue = false, onDate, actor = {}, ip = null }) {
   await moveBetween(client, {
@@ -56,6 +82,7 @@ async function putOn(client, { receipt, invoice, amount, onIssue = false, onDate
     from: await repo.accountOfWhatIsLeft(client, { receiptId: receipt.receipt_id, entryId: receipt.entry_id }), to: await accountOf(client, invoice),
     description: `Receipt ${receipt.doc_number || ""} used on invoice ${invoice.doc_number}`.replace("  ", " "),
   });
+  await takeFreed(client, { receipt, invoice, amount });
   await repo.insertAllocation(client, { receipt_id: receipt.receipt_id, invoice_id: invoice.invoice_id, amount, on_issue: onIssue ? amount : 0 });
   const used = { invoice_id: invoice.invoice_id, amount };
   await emitEvent(client, { eventTypeKey: events.ALLOCATED, moduleKey: events.MODULE, entityRef: ref(receipt.receipt_id), actorUserId: actor.user_id || null, payload: used });
@@ -74,6 +101,7 @@ function shareOut(owed, freed) {
 
 /** What a draft will take of it once it is posted, for the window that posts it: `owed` is what its deposits leave to pay. */
 async function foreseen(client, { clientId, dossierId, entityId, owed }) {
+  if (!dossierId) return [];
   const taken = shareOut(owed, await repo.freedOn(client, { clientId, dossierId, entityId }));
   return taken.map(({ receipt, amount }) => ({ kind: "RECEIPT", receipt_id: receipt.receipt_id, number: receipt.doc_number, received_on: receipt.received_on, amount, vat: 0 }));
 }
@@ -83,6 +111,7 @@ async function foreseen(client, { clientId, dossierId, entityId, owed }) {
  * oldest first. `issuing` is the invoice being issued now, whose paper takes it off.
  */
 async function useFreed(client, { clientId, dossierId, entityId, issuing = null, onDate, actor = {}, ip = null }) {
+  if (!dossierId) return;
   const file = { clientId, dossierId, entityId };
   if (!(await repo.freedOn(client, file)).length) return;
   for (const invoice of await invoicesOwing(client, file)) {

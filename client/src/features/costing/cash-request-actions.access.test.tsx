@@ -39,6 +39,7 @@ function buttons(status: string, actions: string[] | "ceo" | "unknown") {
         request={{ cash_request_id: "cr-1", status } as unknown as CashRequest}
         busy={false}
         onTransition={() => {}}
+        onDecide={() => {}}
         onDisburse={() => {}}
         onJustify={() => {}}
       />

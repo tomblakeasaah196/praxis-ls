@@ -126,7 +126,7 @@ function totals(d, cfg, ccy) {
  * the line, for the clerk to write on.
  */
 function regime(d, cfg) {
-  // An order signed before 16210 holds the whole list, with the one ticked.
+  // An order signed before 16410 holds the whole list, with the one ticked.
   const old = (d.regimes || []).find((r) => r.on);
   const code = d.regime_code || (old && old.code);
   const w = d.regime_words || (old && old.label) || {};

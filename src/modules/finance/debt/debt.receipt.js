@@ -15,7 +15,6 @@ const repo = require("./debt.repo");
 const events = require("./debt.events");
 const accounts = require("./debt.accounts");
 const entries = require("./debt.entries");
-const costs = require("./debt.costs");
 const repayments = require("./debt.repayment");
 const fx = require("../../../shared/finance/foreign-currency");
 const numbering = require("../../../services/documents/numbering.service");
@@ -135,21 +134,4 @@ async function withdraw(client, { id, repaymentId, actor = {} }) {
   });
 }
 
-/** What the lender asks for paying late, or what we ask of a borrower: added to what is owed. */
-async function penalty(client, { id, data, actor = {} }) {
-  return atomically(client, async () => {
-    const loan = await held(client, id);
-    assertRuns(loan);
-    if (data.charged_on > await numbering.companyToday(client, loan.entity_id)) throw no("charged_on", "Choose today or an earlier day.");
-    const amount = round(data.amount, await decimalsOf(client, loan.currency));
-    const entry = await entries.penalty(client, { loan, on: data.charged_on, amount, actor });
-    await repo.insertCharge(client, {
-      debt_engagement_id: id, kind: data.kind, charged_on: data.charged_on, booked_on: data.charged_on, amount, owed: true, note: data.note,
-      entry_id: entry.entry_id, created_by: await resolveActorId(client, actor.user_id),
-    });
-    await costs.share(client, loan, { actor });
-    await audit(client, { actorUserId: actor.user_id || null, action: events.PENALTY, moduleKey: events.MODULE, entityRef: entries.ref(id), after: { amount, charged_on: data.charged_on, decision_note: data.note } });
-  });
-}
-
-module.exports = { record, approve, reject, withdraw, penalty };
+module.exports = { record, approve, reject, withdraw };

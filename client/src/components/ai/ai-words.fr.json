@@ -702,6 +702,7 @@
     "workflows": "circuits d'approbation"
   },
   "fields": {
+    "accept_alike": "Accepter un numéro qui ressemble à un autre",
     "accept_over": "Accepter plus que demandé",
     "acceptance": "Acceptation",
     "access_scope": "Ce que la personne voit",

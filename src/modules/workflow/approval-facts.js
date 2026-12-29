@@ -53,6 +53,7 @@ const FACTS = Object.freeze({
   treasury_transfer: { number: "t.doc_number", from: "s.label", to: "g.label", amount: "t.amount", currency: "t.currency", on: day("t.planned_on") },
   debt_engagement: { kind: "t.facility", number: "t.doc_number", who: "COALESCE(p.name, t.lender_name)", amount: "t.principal", currency: "t.currency", on: day("t.started_on") },
   debt_repayment: { number: "l.doc_number", who: "COALESCE(p.name, l.lender_name)", amount: "t.amount", currency: "l.currency", on: day("t.paid_on") },
+  debt_change: { kind: "t.kind", number: "l.doc_number", who: "COALESCE(p.name, l.lender_name)", amount: "t.amount", currency: "l.currency", on: day("t.on_day") },
   reconciliation: { number: "t.doc_number", who: "s.label", amount: "t.statement_balance", currency: "t.currency", on: day("t.period_start"), until: day("t.period_end") },
   cash_count: { number: "t.doc_number", who: "s.label", amount: "t.counted_total", currency: "t.currency", on: day("t.counted_on") },
   tax_declaration: { number: "t.kind || ' ' || t.period_code", who: "ce.legal_name", amount: "t.amount_due", currency: "'XAF'" },

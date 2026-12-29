@@ -165,7 +165,7 @@ const PRINTED = new Map(Object.entries({
  * and since 15977, on an invoice that lists the deposits it takes off. Digested when the paper has it, so a signature made before still reads as it
  * did, and one made since says when they have moved on its paper.
  *
- * Since 16210 a transit order prints the regime asked for and no other:
+ * Since 16410 a transit order prints the regime asked for and no other:
  * `regime_code` and `regime_words`. One signed before was signed with the whole
  * list (`regimes`) and is still given that list, never these two.
  */

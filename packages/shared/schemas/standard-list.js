@@ -29,7 +29,7 @@ const KINDS = Object.freeze([
   "CLIENT_HEADING",
   // 15910: the customs regimes, one list for every service (FIL-01).
   "CUSTOMS_REGIME",
-  // 16212: two more that every service's form had its own copy of.
+  // 16412: two more that every service's form had its own copy of.
   "INCOTERM", "WEIGHT_UNIT",
 ]);
 

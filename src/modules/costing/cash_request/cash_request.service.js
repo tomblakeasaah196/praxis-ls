@@ -1829,11 +1829,25 @@ async function acknowledgeReceipt(client, { id, paymentId, ackKind = "IN_APP", r
  * DRAFT already raised for the source is reused rather than doubled. Each
  * line carries the account a direct payment settles (§2.2), so the
  * disbursement needs nobody to choose an account but the paying one.
+ *
+ * Two people asking at the same second (INV-59): the second waits here, then
+ * reads what the first has asked for. `inTransaction`: the caller's own decision
+ * raises the request, and the two stand or fall together (an approved salary
+ * advance, PAY-06).
  */
-async function requestPayment(client, { sourceKind, sourceId, amount = null, principalPart = null, interestPart = null, part = null, actor = {}, inTransaction = false }) {
+async function requestPayment(client, { sourceKind, sourceId, inTransaction = false, ...asked }) {
   const kind = rules.assertSourceKind(sourceKind);
   const src = sources.sourceFor(kind);
   if (!sourceId) throw new AppError("SOURCE_REQUIRED", "Say which record the payment is for", 422);
+  const raise = async () => {
+    await repo.holdSource(client, (src.sharedWith && (await src.sharedWith(client, sourceId))) || { kind, id: sourceId });
+    return raiseRequest(client, { kind, src, sourceId, ...asked });
+  };
+  return inTransaction ? raise() : atomically(client, raise);
+}
+
+/** What `requestPayment` does once nobody else is asking for the same money, inside its transaction. */
+async function raiseRequest(client, { kind, src, sourceId, amount = null, principalPart = null, interestPart = null, part = null, actor = {} }) {
   if (src.beforeAsked) await atomically(client, () => src.beforeAsked(client, { sourceId, actor }));
   const asked = await repo.askedForSource(client, kind, sourceId, { lessReversed: !!src.onReversed });
   const d = await src.describe(client, sourceId, { amount, principalPart, interestPart, part, asked });
@@ -1856,33 +1870,26 @@ async function requestPayment(client, { sourceKind, sourceId, amount = null, pri
     lines = sharedOut(d.lines, { already: round2(Number(d.paid_outside || 0) + asked.asked), total });
   }
 
-  // `inTransaction`: the caller's own decision raises the request, and the two
-  // stand or fall together (an approved salary advance, PAY-06).
-  if (!inTransaction) await client.query("BEGIN");
-  try {
-    if (asked.draft_id && !d.per_request) {
-      // A draft already raised for this source and never submitted: submit it
-      // rather than raise a second. (Not another instalment's.)
-      await transition(client, { id: asked.draft_id, to: "SUBMITTED", entityId: d.entity_id, actor, inTransaction: true });
-      if (!inTransaction) await client.query("COMMIT");
-      return get(client, asked.draft_id);
-    }
-    const cr = await createDraft(client, {
-      category: "OVH",
-      costCenter: src.label,
-      overheadJustification: d.label,
-      beneficiary: d.beneficiary,
-      currency: d.currency,
-      dossierId: null,
-      lines: lines.map((l) => ({ label: l.label, budget_amount: l.budget_amount, settle_account: l.settle_account })),
-      sourceKind: kind, sourceId, isCashAdvance: false,
-      requestedBy: actor.user_id || null,
-      actor, inTransaction: true,
-    });
-    await transition(client, { id: cr.cash_request_id, to: "SUBMITTED", entityId: d.entity_id, actor, inTransaction: true });
-    if (!inTransaction) await client.query("COMMIT");
-    return get(client, cr.cash_request_id);
-  } catch (err) { if (!inTransaction) await client.query("ROLLBACK"); throw err; }
+  if (asked.draft_id && !d.per_request) {
+    // A draft already raised for this source and never submitted: submit it
+    // rather than raise a second. (Not another instalment's.)
+    await transition(client, { id: asked.draft_id, to: "SUBMITTED", entityId: d.entity_id, actor, inTransaction: true });
+    return get(client, asked.draft_id);
+  }
+  const cr = await createDraft(client, {
+    category: "OVH",
+    costCenter: src.label,
+    overheadJustification: d.label,
+    beneficiary: d.beneficiary,
+    currency: d.currency,
+    dossierId: null,
+    lines: lines.map((l) => ({ label: l.label, budget_amount: l.budget_amount, settle_account: l.settle_account })),
+    sourceKind: kind, sourceId, isCashAdvance: false,
+    requestedBy: actor.user_id || null,
+    actor, inTransaction: true,
+  });
+  await transition(client, { id: cr.cash_request_id, to: "SUBMITTED", entityId: d.entity_id, actor, inTransaction: true });
+  return get(client, cr.cash_request_id);
 }
 
 /**
@@ -2154,12 +2161,16 @@ const kpis = (client, q) => repo.kpis(client, q);
  * request validates it; the disbursal.validated chain (management, default)
  * completing a VALIDATED request approves it. The target is read from the
  * current status so the same handler serves both legs.
+ *
+ * `atomic`: an approval the request refuses (it is over its budget now) leaves
+ * the step waiting, with the reason on the approver's screen.
  */
 onApproved.register("cash_request", async (client, { id, actor }) => {
   const cr = await repo.getCR(client, id);
   if (!cr) return null;
-  if (cr.status === "SUBMITTED") return transition(client, { id, to: "VALIDATED", actor: actor || {}, viaChain: true });
-  if (cr.status === "VALIDATED") return transition(client, { id, to: "APPROVED", actor: actor || {}, viaChain: true });
+  const move = (to) => transition(client, { id, to, actor: actor || {}, viaChain: true, inTransaction: true });
+  if (cr.status === "SUBMITTED") return move("VALIDATED");
+  if (cr.status === "VALIDATED") return move("APPROVED");
   /*
    * An APPROVED request whose `disbursal.approved` chain has just cleared
    * (12771). There is nowhere to advance TO: the next act is `disburse`, which
@@ -2167,6 +2178,17 @@ onApproved.register("cash_request", async (client, { id, actor }) => {
    * The cleared chain is the authorisation, not the payment.
    */
   return cr;
+}, { atomic: true });
+
+/**
+ * Refused in its chain is refused (INV-42). It used to stay as it was, off
+ * everybody's list, and could still be approved on the request itself.
+ */
+onApproved.registerReject("cash_request", async (client, { id, entityRef, actor }) => {
+  const cr = await repo.getCR(client, id);
+  if (!cr || !["SUBMITTED", "VALIDATED", "APPROVED"].includes(cr.status)) return cr;
+  const reason = (await repo.lastRejectionNote(client, entityRef)) || "Refused in the approval chain";
+  return transition(client, { id, to: "REJECTED", reason, actor: actor || {}, viaChain: true, inTransaction: true });
 });
 
 module.exports = {

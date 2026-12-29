@@ -19,6 +19,11 @@
  * It takes the interest up to that day, then lowers the principal, and the
  * payments still to come are worked out again until the lender's own table is
  * entered.
+ *
+ * ── PAID LATE ───────────────────────────────────────────────────────────────
+ *
+ * A payment is asked for with the penalties owed beside it (debt.penalty). They
+ * are interest to the lender's account, and pay no line of the table.
  */
 "use strict";
 
@@ -27,6 +32,8 @@ const repo = require("./debt.repo");
 const tables = require("./debt.table");
 const monthly = require("./debt.interest");
 const costs = require("./debt.costs");
+const penalties = require("./debt.penalty");
+const { partsOf } = require("./debt.payout");
 const events = require("./debt.events");
 const { ref } = require("./debt.entries");
 const { audit, emitEvent, resolveActorId } = require("../../../shared/events/emit");
@@ -45,8 +52,7 @@ const principalLeft = (loan, pending) => Math.max(0, clean(Number(loan.principal
 /** The interest and penalties owed on a day, the months still to be charged up to it included. */
 async function interestOwed(client, loan, { on, decimals }) {
   const due = monthly.runs(loan) ? await monthly.dueBy(client, loan, { to: on, decimals }) : [];
-  const penalties = (await repo.charges(client, loan.debt_engagement_id)).filter((c) => c.owed && c.kind === "PENALTY" && c.entry_id);
-  return Math.max(0, clean(sum(due, "amount") + sum(penalties, "amount") - Number(loan.interest_paid)));
+  return Math.max(0, clean(sum(due, "amount") + Number(loan.penalty_charged) - Number(loan.interest_paid)));
 }
 
 /**
@@ -66,7 +72,7 @@ async function runningInterest(client, loan, { on, decimals }) {
     return from >= on || !(whole > 0) ? 0 : round((next.amount * rules.daysBetween(from, on)) / whole, decimals);
   }
   const rows = rules.interestDue(financing.termsOf(loan), {
-    to: on, decimals, rates: await repo.rateChanges(client, id),
+    to: on, decimals, rates: await repo.rateChanges(client, id), parts: await partsOf(client, loan),
     repayments: (await repo.repayments(client, id)).filter((r) => r.status === "POSTED").map((r) => ({ on: r.paid_on, principal: r.principal_part, interest: r.interest_part })),
   });
   return sum(rows.filter((r) => r.part), "amount");
@@ -96,10 +102,12 @@ function earlyFee(loan, { principal, on, lines, decimals }) {
 
 /**
  * What a payment would be: an instalment of the table, everything, or an
- * amount. { principal, interest, fees, amount, total, closes, on }, `amount`
- * being what goes to the lender's account and `total` the money that leaves.
+ * amount. { principal, interest, penalty, fees, amount, total, closes, on },
+ * `amount` being what goes to the lender's account and `total` the money that
+ * leaves. Of the penalty, `penalty_late` is what the rate gives for paying late,
+ * or the lender's own figure (`penalty` given); the rest is in the books.
  */
-async function proposal(client, loan, { lineId = null, everything = false, amount = null, fees = null, on, today, decimals }) {
+async function proposal(client, loan, { lineId = null, everything = false, amount = null, fees = null, penalty = null, on, today, decimals }) {
   const lines = tables.standing(await repo.lines(client, loan.debt_engagement_id), { loan, today });
   const line = lineId ? lines.find((l) => l.debt_schedule_line_id === lineId) : null;
   if (lineId && !line) throw new AppError("NOT_FOUND", "This instalment is no longer in the repayment table. Reload the page.", 404);
@@ -110,6 +118,7 @@ async function proposal(client, loan, { lineId = null, everything = false, amoun
   const day = [on, today, line ? line.due_on : ""].reduce((a, d) => (d && d > a ? d : a), "");
   const left = principalLeft(loan, pending);
   const interest = Math.max(0, clean(await interestOwed(client, loan, { on: day, decimals }) - pending.interest));
+  const recorded = Math.min(interest, penalties.recorded(loan, pending));
   const last = line && !lines.some((l) => l.no > line.no && l.status !== "PAID");
   let pay;
   let charge = fees;
@@ -121,7 +130,7 @@ async function proposal(client, loan, { lineId = null, everything = false, amoun
     else if (last) pay = clean(left + interest);
     // A table that is only our forecast says when and how much principal; the interest is what the loan really owes.
     else if (loan.interest_on !== "TABLE") pay = clean(Math.min(left, Math.max(0, clean(line.principal - Math.max(0, clean(line.paid - line.interest))))) + interest);
-    else pay = Math.min(line.left, clean(left + interest));
+    else pay = clean(Math.min(line.left, clean(left + interest - recorded)) + recorded);
     if (charge === null) charge = line.fees_left;
   } else {
     pay = round(amount, decimals);
@@ -130,9 +139,18 @@ async function proposal(client, loan, { lineId = null, everything = false, amoun
   const room = clean(left + interest + (left > 0 ? monthOn(loan, { principal: left, decimals }) : 0));
   if (pay > room + 0.005) throw overRepaid(loan, clean(left + interest));
   // A line of the lender's table is asked for as his table splits it; the day it is paid, the interest owed goes first.
-  const parts = line && !last && loan.interest_on === "TABLE" && pay === line.left ? share(pay, { left, interest: Math.max(0, clean(line.interest - line.paid)) }) : share(pay, { left, interest });
+  const parts = line && !last && loan.interest_on === "TABLE" && pay === clean(line.left + recorded)
+    ? share(pay, { left, interest: clean(Math.max(0, clean(line.interest - line.paid)) + recorded) }) : share(pay, { left, interest });
+  const owed = Math.min(recorded, parts.interest);
+  // What it costs to pay it late goes with a payment of the table and with everything, never with an amount a person typed.
+  const paying = line ? [line] : !everything ? [] : lines.length ? lines.filter((l) => ["LATE", "DUE"].includes(l.status)) : penalties.whole(loan, clean(left + interest - recorded), day);
+  const late = paying.some((l) => l.late);
+  const byRate = !late ? 0 : penalty === null ? sum(await penalties.byRate(client, loan, paying, { on: day, decimals }), "amount") : round(penalty, decimals);
   const extra = round(charge || 0, decimals);
-  return { ...parts, fees: extra, amount: pay, total: clean(pay + extra), closes: pay >= clean(left + interest) - NIL && !pending.count, on: day, line: line || null };
+  return {
+    principal: parts.principal, interest: clean(parts.interest - owed), penalty: clean(owed + byRate), penalty_late: byRate, late,
+    fees: extra, amount: clean(pay + byRate), total: clean(pay + byRate + extra), closes: pay >= clean(left + interest) - NIL && !pending.count, on: day, line: line || null,
+  };
 }
 
 const overRepaid = (loan, left) => new AppError(
@@ -155,10 +173,16 @@ function share(amount, { left, interest }) {
  * is written: its interest brought up to date, its table cut when more than was
  * due is paid, and its last interest charged when this ends it.
  * Answers how the amount is shared, and on which line of the table:
- * { principal, interest, closes, line_id, whole }, `whole` when it paid all that
- * was due by then.
+ * { principal, interest, penalty, closes, line_id, whole }, `penalty` being what
+ * of the interest pays penalties and `whole` when it paid all that was due by
+ * then. `asked` is what a request asks of the penalties: without one, all of them.
  */
-async function prepare(client, row, { amount, on, today, line = null, decimals, actor = {} }) {
+async function prepare(client, row, { asked = null, ...o }) {
+  const plan = await sharedOut(client, row, { asked, ...o });
+  return { ...plan, penalty: Math.min(plan.interest, plan.closes || asked === null ? plan.recorded : asked) };
+}
+
+async function sharedOut(client, row, { amount, on, today, line = null, decimals, asked, actor = {} }) {
   const id = row.debt_engagement_id;
   if (row.status !== "ACTIVE") throw new AppError("NOT_ACTIVE", "Only a loan that is running can be repaid.", 422);
   if (on > today) throw new AppError("BAD_DATE", "A repayment is recorded once it is made. Choose today or an earlier day.", 422, { paid_on: ["Choose today or an earlier day."] });
@@ -169,6 +193,7 @@ async function prepare(client, row, { amount, on, today, line = null, decimals, 
   const left = principalLeft(loan);
   const day = line && line.due_on > on ? line.due_on : on;
   const interest = await interestOwed(client, loan, { on: day, decimals });
+  const recorded = penalties.recorded(loan);
   if (amount >= clean(left + interest) - NIL) {
     const over = clean(amount - left - interest);
     if (over > 0.005 + (left > 0 ? monthOn(loan, { principal: left, decimals }) : 0)) throw overRepaid(loan, clean(left + interest));
@@ -176,14 +201,14 @@ async function prepare(client, row, { amount, on, today, line = null, decimals, 
     // What the lender's account still misses, or holds too much of, for this payment to bring it to zero.
     const gap = clean(Number(loan.interest_paid) + parts.interest - Number(loan.interest_charged));
     if (monthly.runs(row) && Math.abs(gap) > NIL) await monthly.lastCharge(client, row, { on, amount: gap, actor });
-    return { ...parts, closes: true, line_id: line ? line.debt_schedule_line_id : null };
+    return { ...parts, recorded, closes: true, line_id: line ? line.debt_schedule_line_id : null };
   }
 
   const lines = tables.standing(await repo.lines(client, id), { loan, today });
   const upTo = lines.filter((l) => l.due_on <= on || (line && l.no <= line.no));
   const due = Math.max(0, clean(sum(upTo, "principal") - Number(loan.principal_paid)));
   const line_id = line ? line.debt_schedule_line_id : null;
-  const asIs = (parts) => ({ ...parts, closes: false, line_id, whole: amount + 0.005 >= clean(due + interest) });
+  const asIs = (parts) => ({ ...parts, recorded, closes: false, line_id, whole: amount + 0.005 >= clean(due + interest) });
   if (!lines.length || amount <= clean(due + interest) + 0.005) return asIs(share(amount, { left, interest }));
 
   // More than was due: the days up to today are paid for, and what is over lowers the principal.
@@ -193,14 +218,25 @@ async function prepare(client, row, { amount, on, today, line = null, decimals, 
   const early = clean(parts.principal - due);
   if (!(early > 0.005)) return asIs(parts);
   const cut = await tables.payEarly(client, {
-    loan, lines, on, principal: early, running, interest: Math.max(0, clean(amount - early - sum(upTo, "left"))), decimals,
+    loan, lines, on, principal: early, running, interest: Math.max(0, clean(amount - early - sum(upTo, "left") - Math.min(parts.interest, asked === null ? recorded : asked))), decimals,
   });
   await monthly.bringUpTo(client, row, { to: today, actor });
-  return { ...parts, closes: false, whole: true, line_id: cut || line_id };
+  return { ...parts, recorded, closes: false, whole: true, line_id: cut || line_id };
 }
 
 /** Principal and interest at zero: nothing is owed any more. */
 const isClosed = (loan) => Number(loan.principal_paid) + NIL >= Number(loan.principal) && Number(loan.interest_paid) + NIL >= Number(loan.interest_charged);
+
+/** Nothing is owed and nothing more has to leave: the loan ends. Answers whether it did. */
+async function endIfPaid(client, loan, { on, actor = {} }) {
+  const id = loan.debt_engagement_id;
+  if (!isClosed(loan) || await repo.stillLeaving(client, id)) return false;
+  const row = await repo.update(client, id, { status: "SETTLED", closed_on: on });
+  await emitEvent(client, { eventTypeKey: events.SETTLED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });
+  await audit(client, { actorUserId: actor.user_id || null, action: events.SETTLED, moduleKey: events.MODULE, entityRef: ref(id), before: loan, after: row });
+  await costs.share(client, row, { actor });
+  return true;
+}
 
 /**
  * What the books hold of a loan on its lender's or borrower's account, in its
@@ -230,7 +266,7 @@ async function record(client, { id, plan, fees = 0, on, today, entryId = null, c
   const line = plan.closes
     ? await tables.finish(client, before, { on, lineId: plan.line_id }) : plan.line_id;
   const facts = {
-    principal_part: plan.principal, interest_part: plan.interest, fee_part: fees, amount: clean(plan.principal + plan.interest),
+    principal_part: plan.principal, interest_part: plan.interest, penalty_part: plan.penalty || 0, fee_part: fees, amount: clean(plan.principal + plan.interest),
     paid_on: on, entry_id: entryId, treasury_account_id: treasuryAccountId, debt_schedule_line_id: line || null, status: "POSTED",
   };
   if (waiting) await repo.updateRepayment(client, waiting.debt_repayment_id, { ...facts, decided_by: by, decided_at: new Date().toISOString() });
@@ -244,13 +280,7 @@ async function record(client, { id, plan, fees = 0, on, today, entryId = null, c
     actorUserId: actor.user_id || null, action: events.REPAID, moduleKey: events.MODULE, entityRef: ref(id),
     after: { principal: plan.principal, interest: plan.interest, fees, paid_on: on, entry_id: entryId },
   });
-  if (isClosed(loan)) {
-    const row = await repo.update(client, id, { status: "SETTLED", closed_on: on });
-    await emitEvent(client, { eventTypeKey: events.SETTLED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });
-    await audit(client, { actorUserId: actor.user_id || null, action: events.SETTLED, moduleKey: events.MODULE, entityRef: ref(id), before, after: row });
-    await costs.share(client, row, { actor });
-    return repo.get(client, id);
-  }
+  if (await endIfPaid(client, loan, { on, actor })) return repo.get(client, id);
   // A table that only forecasts takes the interest really paid on the line this settled.
   if (line && plan.whole && loan.interest_on !== "TABLE") {
     const paid = (await repo.lines(client, id)).find((l) => l.debt_schedule_line_id === line);
@@ -261,4 +291,4 @@ async function record(client, { id, plan, fees = 0, on, today, entryId = null, c
   return repo.get(client, id);
 }
 
-module.exports = { proposal, prepare, record, held, francsOff };
+module.exports = { proposal, prepare, record, endIfPaid, held, francsOff };

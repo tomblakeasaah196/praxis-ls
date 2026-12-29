@@ -23,17 +23,18 @@ const WRITABLE = [
   "started_on", "due_on", "plan", "payment_every", "first_payment_on", "grace_months", "down_payment", "residual_amount",
   "instalment_fee", "schedule_source", "bank_debits", "purpose", "bank_reference", "invoice_id", "guarantee_kind",
   "beneficiary", "securities", "notes", "status", "drawdown_entry_id", "received_on", "created_by", "submitted_at",
-  "decided_by", "decided_at", "decision_note", "closed_on",
+  "decided_by", "decided_at", "decision_note", "closed_on", "agreed_principal",
 ];
 
 /** Principal and interest paid, and charged, for each loan. */
 const OWED = `
   LEFT JOIN LATERAL (
     SELECT COALESCE(SUM(r.principal_part), 0) AS principal, COALESCE(SUM(r.interest_part), 0) AS interest,
-           COALESCE(SUM(r.fee_part), 0) AS fees
+           COALESCE(SUM(r.fee_part), 0) AS fees, COALESCE(SUM(r.penalty_part), 0) AS penalties
       FROM debt_repayment r WHERE r.debt_engagement_id = e.debt_engagement_id AND r.status = 'POSTED') paid ON true
   LEFT JOIN LATERAL (
-    SELECT COALESCE(SUM(c.amount) FILTER (WHERE c.owed), 0) AS owed, COALESCE(SUM(c.amount), 0) AS cost
+    SELECT COALESCE(SUM(c.amount) FILTER (WHERE c.owed), 0) AS owed, COALESCE(SUM(c.amount), 0) AS cost,
+           COALESCE(SUM(c.amount) FILTER (WHERE c.owed AND c.kind = 'PENALTY'), 0) AS penalties
       FROM debt_charge c WHERE c.debt_engagement_id = e.debt_engagement_id AND c.entry_id IS NOT NULL) charged ON true`;
 
 const COLUMNS = `e.*,
@@ -41,8 +42,8 @@ const COLUMNS = `e.*,
   ce.legal_name AS entity_name,
   ta.label AS treasury_account_label, ta.currency AS treasury_account_currency,
   ln.doc_number AS line_number, ln.principal AS line_limit,
-  paid.principal AS principal_paid, paid.interest AS interest_paid, paid.fees AS fees_paid,
-  charged.owed AS interest_charged, charged.cost AS cost`;
+  paid.principal AS principal_paid, paid.interest AS interest_paid, paid.fees AS fees_paid, paid.penalties AS penalty_paid,
+  charged.owed AS interest_charged, charged.cost AS cost, charged.penalties AS penalty_charged`;
 
 const FROM = `debt_engagement e
   LEFT JOIN debt_party p ON p.debt_party_id = e.party_id
@@ -171,7 +172,7 @@ async function fees(client, id) {
   return rows;
 }
 
-/** The repayment table, each line with what was paid on it and the request that pays it. */
+/** The repayment table, each line with what was paid on it, penalties aside, and the request that pays it. */
 async function lines(client, id) {
   const { rows } = await client.query(
     `SELECT l.*, to_char(l.due_on, 'YYYY-MM-DD') AS due_on,
@@ -179,7 +180,7 @@ async function lines(client, id) {
             cr.doc_number AS request_number, cr.status AS request_status
        FROM debt_schedule_line l
        LEFT JOIN LATERAL (SELECT MAX(r.paid_on) AS paid_on, (array_agg(r.debt_repayment_id ORDER BY r.paid_on DESC, r.created_at DESC))[1] AS debt_repayment_id,
-                                 SUM(r.principal_part + r.interest_part) AS paid_here, SUM(r.principal_part) AS principal_here, SUM(r.fee_part) AS fees_here
+                                 SUM(r.principal_part + r.interest_part - r.penalty_part) AS paid_here, SUM(r.principal_part) AS principal_here, SUM(r.fee_part) AS fees_here
                             FROM debt_repayment r
                            WHERE r.debt_schedule_line_id = l.debt_schedule_line_id AND r.status = 'POSTED') done ON true
        LEFT JOIN cash_request cr ON cr.cash_request_id = l.cash_request_id
@@ -258,26 +259,84 @@ async function repaymentForUpdate(client, id) {
 const OPEN_REQUEST = "cr.status NOT IN ('REJECTED', 'DISBURSED', 'CLOSED_SHORT', 'JUSTIFIED')";
 
 /**
- * What is asked for and not paid yet: { principal, interest, count }. A request
- * paid in part counts for the rest, and money a borrower paid back counts from
- * the day it is recorded, though it waits for approval.
+ * What is asked for and not paid yet: { principal, interest, penalty, count },
+ * `penalty` being the part of the interest that pays penalties of the books. A
+ * request paid in part counts for the rest, and money a borrower paid back
+ * counts from the day it is recorded, though it waits for approval. A penalty
+ * that enters the books when it is paid (`late`) is left out until then.
  */
 async function pendingRepayments(client, id) {
   const { rows } = await client.query(
-    `SELECT cr.cash_request_id,
-            COALESCE((SELECT SUM(l.budget_amount) FROM cash_request_line l WHERE l.cash_request_id = cr.cash_request_id AND l.label = 'Interest'), 0) AS interest,
-            COALESCE((SELECT SUM(l.budget_amount) FROM cash_request_line l WHERE l.cash_request_id = cr.cash_request_id AND l.label <> 'Fees'), 0) AS asked,
-            COALESCE((SELECT SUM(r.interest_part) FROM debt_repayment r WHERE r.cash_request_id = cr.cash_request_id AND r.status = 'POSTED'), 0) AS interest_paid,
-            COALESCE((SELECT SUM(r.principal_part + r.interest_part) FROM debt_repayment r WHERE r.cash_request_id = cr.cash_request_id AND r.status = 'POSTED'), 0) AS paid
-       FROM cash_request cr WHERE cr.source_kind = 'LOAN_REPAYMENT' AND cr.source_id = $1 AND ${OPEN_REQUEST}
+    `SELECT asked.interest, asked.penalty, asked.total, late.amount AS late, paid.interest AS interest_paid, paid.penalty AS penalty_paid, paid.total AS paid
+       FROM cash_request cr
+       CROSS JOIN LATERAL (SELECT COALESCE(SUM(l.budget_amount) FILTER (WHERE l.label IN ('Interest', 'Penalty')), 0) AS interest,
+                                  COALESCE(SUM(l.budget_amount) FILTER (WHERE l.label = 'Penalty'), 0) AS penalty,
+                                  COALESCE(SUM(l.budget_amount) FILTER (WHERE l.label <> 'Fees'), 0) AS total
+                             FROM cash_request_line l WHERE l.cash_request_id = cr.cash_request_id) asked
+       CROSS JOIN LATERAL (SELECT COALESCE(SUM(c.amount), 0) AS amount
+                             FROM debt_charge c WHERE c.cash_request_id = cr.cash_request_id AND c.kind = 'PENALTY' AND c.entry_id IS NULL) late
+       CROSS JOIN LATERAL (SELECT COALESCE(SUM(r.interest_part), 0) AS interest, COALESCE(SUM(r.penalty_part), 0) AS penalty,
+                                  COALESCE(SUM(r.principal_part + r.interest_part), 0) AS total
+                             FROM debt_repayment r WHERE r.cash_request_id = cr.cash_request_id AND r.status = 'POSTED') paid
+      WHERE cr.source_kind = 'LOAN_REPAYMENT' AND cr.source_id = $1 AND ${OPEN_REQUEST}
      UNION ALL
-     SELECT NULL, 0, r.amount, 0, 0 FROM debt_repayment r WHERE r.debt_engagement_id = $1 AND r.status = 'PENDING'`, [id]);
+     SELECT 0, 0, r.amount, 0, 0, 0, 0 FROM debt_repayment r WHERE r.debt_engagement_id = $1 AND r.status = 'PENDING'`, [id]);
   const hundredths = (n) => Math.round(Number(n) * 100) / 100;
+  const over = (asked, late, paid) => Math.max(0, hundredths(Number(asked) - Number(late) - Number(paid)));
   return rows.reduce((a, r) => {
-    const left = Math.max(0, hundredths(Number(r.asked) - Number(r.paid)));
-    const interest = Math.min(left, Math.max(0, hundredths(Number(r.interest) - Number(r.interest_paid))));
-    return { interest: hundredths(a.interest + interest), principal: hundredths(a.principal + left - interest), count: a.count + 1 };
-  }, { interest: 0, principal: 0, count: 0 });
+    const left = over(r.total, r.late, r.paid);
+    const interest = Math.min(left, over(r.interest, r.late, r.interest_paid));
+    return {
+      interest: hundredths(a.interest + interest), principal: hundredths(a.principal + left - interest),
+      penalty: hundredths(a.penalty + Math.min(interest, over(r.penalty, r.late, r.penalty_paid))), count: a.count + 1,
+    };
+  }, { interest: 0, principal: 0, penalty: 0, count: 0 });
+}
+
+/** The penalties one request asks for that are not paid yet. */
+async function penaltyAsked(client, cashRequestId) {
+  const { rows: [r] } = await client.query(
+    `SELECT COALESCE((SELECT SUM(budget_amount) FROM cash_request_line WHERE cash_request_id = $1 AND label = 'Penalty'), 0)
+          - COALESCE((SELECT SUM(penalty_part) FROM debt_repayment WHERE cash_request_id = $1 AND status = 'POSTED'), 0) AS left`, [cashRequestId]);
+  return Math.max(0, Number(r.left));
+}
+
+/** A request that will pay nothing: the penalty kept for it never enters the books. */
+async function dropAskedPenalty(client, cashRequestId) {
+  await client.query("DELETE FROM debt_charge WHERE cash_request_id = $1 AND kind = 'PENALTY' AND entry_id IS NULL", [cashRequestId]);
+}
+
+/* ── A loan we grant, as its money leaves ────────────────────────────────── */
+
+/** Each payment that handed it over, oldest first: [{ paid_on, amount, entry_id }]. */
+async function payouts(client, id) {
+  const { rows } = await client.query(
+    `SELECT to_char(p.paid_on, 'YYYY-MM-DD') AS paid_on, p.amount, p.entry_id
+       FROM cash_request_payment p JOIN cash_request cr ON cr.cash_request_id = p.cash_request_id
+      WHERE cr.source_kind = 'LOAN_ADVANCE' AND cr.source_id = $1 ORDER BY p.paid_on, p.created_at`, [id]);
+  return rows;
+}
+
+/** Does more of it still have to leave? */
+async function stillLeaving(client, id) {
+  const { rows } = await client.query(`SELECT 1 FROM cash_request cr WHERE cr.source_kind = 'LOAN_ADVANCE' AND cr.source_id = $1 AND ${OPEN_REQUEST} LIMIT 1`, [id]);
+  return rows.length > 0;
+}
+
+/* ── A penalty or a new rate, waiting for its approval ───────────────────── */
+
+const CHANGE = "c.*, to_char(c.on_day, 'YYYY-MM-DD') AS on_day";
+const insertChange = (client, data) => insertOne(client, "debt_change", data);
+const updateChange = (client, id, patch) => updateOne(client, "debt_change", "debt_change_id", id, patch);
+async function changeForUpdate(client, id) {
+  const { rows } = await client.query(`SELECT ${CHANGE} FROM debt_change c WHERE c.debt_change_id = $1 FOR UPDATE`, [id]);
+  return rows[0] || null;
+}
+async function changes(client, id) {
+  const { rows } = await client.query(
+    `SELECT ${CHANGE}, u.full_name AS created_by_name FROM debt_change c LEFT JOIN app_user u ON u.user_id = c.created_by
+      WHERE c.debt_engagement_id = $1 ORDER BY c.created_at`, [id]);
+  return rows;
 }
 
 /** Every payment request a loan raised, newest first. */
@@ -304,14 +363,16 @@ async function onAccount(client, loan) {
       WHERE jl.account_code = $2 AND jl.entry_id IN (
         SELECT drawdown_entry_id FROM debt_engagement WHERE debt_engagement_id = $1 AND drawdown_entry_id IS NOT NULL
         UNION SELECT entry_id FROM debt_charge WHERE debt_engagement_id = $1 AND entry_id IS NOT NULL
-        UNION SELECT entry_id FROM debt_repayment WHERE debt_engagement_id = $1 AND entry_id IS NOT NULL)`, [loan.debt_engagement_id, loan.coa_code]);
+        UNION SELECT entry_id FROM debt_repayment WHERE debt_engagement_id = $1 AND entry_id IS NOT NULL
+        UNION SELECT p.entry_id FROM cash_request_payment p JOIN cash_request cr ON cr.cash_request_id = p.cash_request_id
+               WHERE cr.source_kind = 'LOAN_ADVANCE' AND cr.source_id = $1 AND p.entry_id IS NOT NULL)`, [loan.debt_engagement_id, loan.coa_code]);
   const side = loan.direction === "LENT" ? -1 : 1;
   return { own: side * Number(r.own), base: side * Number(r.base) };
 }
 
 async function rateChanges(client, id) {
   const { rows } = await client.query(
-    "SELECT debt_rate_change_id, to_char(from_on, 'YYYY-MM-DD') AS from_on, rate, note FROM debt_rate_change WHERE debt_engagement_id = $1 ORDER BY from_on", [id]);
+    "SELECT debt_rate_change_id, to_char(from_on, 'YYYY-MM-DD') AS from_on, rate, note, created_by FROM debt_rate_change WHERE debt_engagement_id = $1 ORDER BY from_on", [id]);
   return rows;
 }
 
@@ -520,6 +581,7 @@ module.exports = {
   insertParty, updateParty, getParty, partyNamed, listParties,
   setFees, setFiles, setReminders, setPeople, setLines, replaceLinesBut, insertLine, updateLine, renumber, fees, lines, files, reminders, people, rateChanges, setRate,
   running, charges, insertCharge, dropCharges, dropMonths, costsOf, fileCosts, claimReminder, remindersSent, balanceOf, dailyBalances, accountsNamed, paidFrom, repayments, insertRepayment,
-  updateRepayment, repaymentForUpdate, pendingRepayments, requests, onAccount, updateCharge, feePayments,
+  updateRepayment, repaymentForUpdate, pendingRepayments, penaltyAsked, dropAskedPenalty, payouts, stillLeaving, requests, onAccount,
+  insertChange, updateChange, changeForUpdate, changes, updateCharge, feePayments,
   drawnOn, drawings, treasuryAccount, treasuryAccounts, peopleToRemind, filesNamed, activePeople, hasMoved, history, lastRejectionNote, requestsAwaitingApproval,
 };

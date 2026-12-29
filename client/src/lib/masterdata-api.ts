@@ -2051,7 +2051,7 @@ export type DictRefKind =
   | "CLIENT_HEADING"
   /** 15910: the customs regimes, one list for every service. */
   | "CUSTOMS_REGIME"
-  /** 16212: the Incoterms, and the units a weight is given in. */
+  /** 16412: the Incoterms, and the units a weight is given in. */
   | "INCOTERM"
   | "WEIGHT_UNIT";
 /** `extra` carries the structured facts a consumer computes on rather than

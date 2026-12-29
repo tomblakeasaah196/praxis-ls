@@ -209,6 +209,26 @@ d("the day chosen for an invoice (real Postgres)", () => {
     expect(await step(client)).toBe("DONE");
   }), 30000);
 
+  test("its PDF is asked for once it is posted, by its last approval or without one (INV-58)", () => isolated(async () => {
+    const generate = require("../../src/services/documents/generate");
+    const asked = jest.spyOn(generate, "documentSoon").mockResolvedValue();
+    try {
+      await chainOn("invoice.issued");
+      const { invoice_id: sent } = await draftFor(await newClient("Waiting"));
+      await invoices.submit(c, { invoiceId: await explained(c, sent), entryDate: CHOSEN, actor: maker });
+      expect(asked).not.toHaveBeenCalled();
+      await answer(`invoice:${sent}`, "approve");
+      expect(asked.mock.calls).toEqual([[c, { docType: "FINAL_INVOICE", recordId: sent }]]);
+
+      await c.query("UPDATE workflow SET is_active = false");
+      const { invoice_id: direct } = await draftFor(await newClient("Direct"));
+      await invoices.submit(c, { invoiceId: await explained(c, direct), entryDate: CHOSEN, actor: maker });
+      expect(asked.mock.calls.slice(1)).toEqual([[c, { docType: "FINAL_INVOICE", recordId: direct }]]);
+    } finally {
+      asked.mockRestore();
+    }
+  }), 30000);
+
   test("a day the books cannot take is refused at Submit, before anybody is asked to approve", () => isolated(async () => {
     await chainOn("invoice.issued");
     const { invoice_id: id } = await draftFor(await newClient("Early"));

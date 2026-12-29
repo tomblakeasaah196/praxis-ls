@@ -8,7 +8,7 @@
  * Master Data, Operating Standards, or added from the order itself, and read
  * by the forms (standard-fields.js) and by the transit order.
  *
- * Fourteen are shipped since 16210, each with its CAMCIS code, its direction and
+ * Fourteen are shipped since 16410, each with its CAMCIS code, its direction and
  * when to use it. How the two codes are written is `@praxis/shared` customsRegime.
  *
  * A retired regime is no longer offered and keeps its name on what already
@@ -71,7 +71,7 @@ function assertOffered(rows, code) {
  * its CAMCIS code are the company's own list, which may be reworded later, so
  * they stand beside it (`regime_words`): signatures/printed-fields.js.
  *
- * `asSigned` is the list an order signed before 16210 was signed with, every
+ * `asSigned` is the list an order signed before 16410 was signed with, every
  * regime and the one ticked: its signature is a digest of all of them, so it is
  * still read by that list and by nothing newer.
  */

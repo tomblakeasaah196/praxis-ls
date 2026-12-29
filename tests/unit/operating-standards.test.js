@@ -33,14 +33,14 @@ const down = (rel) => read(rel).split("-- DOWN").pop();
 const actor = { user_id: "u1" };
 
 describe("the right", () => {
-  test("platform 0153 catalogues MOD-84 under the name the permissions list shows", () => {
-    const sql = up("migrations/platform/0153_operating_standards_module.sql");
+  test("platform 0155 catalogues MOD-84 under the name the permissions list shows", () => {
+    const sql = up("migrations/platform/0155_operating_standards_module.sql");
     expect(sql).toMatch(/\('MOD-84', 'configure', 'Master Data: Operating Standards'/);
     expect(sql).toMatch(/ON CONFLICT \(module_key\) DO UPDATE/);
     expect(moduleText("MOD-84").name).toBe("Master Data: Operating Standards");
   });
 
-  test.each(["migrations/tenant/16211_operating_standards_permission.sql", "migrations/seeds/909999995_seed_operating_standards_permission.sql"])(
+  test.each(["migrations/tenant/16411_operating_standards_permission.sql", "migrations/seeds/909999997_seed_operating_standards_permission.sql"])(
     "%s lets every role read, and Finance and the CEO change",
     (rel) => {
       const sql = up(rel).replace(/--.*$/gm, "");
@@ -60,16 +60,16 @@ describe("the right", () => {
   });
 });
 
-describe("what we ship (tenant 16210 and 16212)", () => {
+describe("what we ship (tenant 16410 and 16412)", () => {
   test("the regimes and the Incoterms can be undone, and never overwrite what a company wrote", () => {
-    for (const rel of ["migrations/tenant/16210_customs_regimes_two_codes.sql", "migrations/tenant/16212_incoterms_and_weight_units.sql"]) {
+    for (const rel of ["migrations/tenant/16410_customs_regimes_two_codes.sql", "migrations/tenant/16412_incoterms_and_weight_units.sql"]) {
       expect(read(rel)).toMatch(/-- DOWN/);
       expect(up(rel)).toMatch(/ON CONFLICT/);
     }
   });
 
   test("every Incoterm of the ICC is there, under the ICC's name", () => {
-    const sql = up("migrations/tenant/16212_incoterms_and_weight_units.sql");
+    const sql = up("migrations/tenant/16412_incoterms_and_weight_units.sql");
     const terms = Object.values(INCOTERMS);
     expect(terms).toHaveLength(11);
     for (const t of terms) expect(sql).toContain(`'${t.code}'`);

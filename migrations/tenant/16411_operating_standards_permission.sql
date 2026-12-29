@@ -1,5 +1,5 @@
 -- ============================================================================
--- TENANT DB: 16211 Operating Standards (MOD-84): who reads the lists every form
+-- TENANT DB: 16411 Operating Standards (MOD-84): who reads the lists every form
 -- picks from, and who changes them. Owner's decision, 29/12/2026.
 --
 -- The customs regimes, container types, document types, units and the rest were
@@ -15,10 +15,10 @@
 -- Every form still offers its lists to everyone (middleware/pick-list.js), and
 -- whoever opens files still adds a haulier from the file.
 --
--- CATALOGUE FIRST, THEN GATE: platform 0153 names the right.
+-- CATALOGUE FIRST, THEN GATE: platform 0155 names the right.
 --
 -- Rerunnable: ON CONFLICT DO NOTHING never widens a row a company has set. On a
--- FRESH tenant no role exists when this runs; seed 909999995 gives the same
+-- FRESH tenant no role exists when this runs; seed 909999997 gives the same
 -- grants once the roles are there.
 -- ============================================================================
 
@@ -33,5 +33,5 @@ ON CONFLICT (role_id, module_key) DO NOTHING;
 --     JOIN role r USING (role_id) WHERE p.module_key = 'MOD-84' ORDER BY 1;
 --
 -- DOWN
---   Shared with seed 909999995; undo both together, then platform 0153 DOWN:
+--   Shared with seed 909999997; undo both together, then platform 0155 DOWN:
 --   DELETE FROM permission WHERE module_key = 'MOD-84';

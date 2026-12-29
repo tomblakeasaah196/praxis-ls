@@ -1,5 +1,5 @@
 -- ============================================================================
--- PLATFORM DB: 0153 Operating Standards get a permission of their own (MOD-84).
+-- PLATFORM DB: 0155 Operating Standards get a permission of their own (MOD-84).
 -- Owner's decision, 29/12/2026.
 --
 -- The lists every form picks from (customs regimes, container types, document
@@ -10,8 +10,8 @@
 --
 -- CATALOGUE FIRST, THEN GATE. A key absent from platform.module_catalogue has
 -- grants for nobody and never appears in the permission matrix. The tenant half
--- (everyone reads; Finance and the CEO change) is tenant migration 16211 plus
--- seed 909999995 for companies created after it.
+-- (everyone reads; Finance and the CEO change) is tenant migration 16411 plus
+-- seed 909999997 for companies created after it.
 --
 -- The `name` written here is only the fallback: the permissions list reads
 -- packages/shared/data/modules.js (catalogue.repo.js `named`).
@@ -34,6 +34,6 @@ ON CONFLICT (module_key) DO UPDATE
 --
 -- DOWN
 -- Leaving the row is inert; deleting it is not. Revoke the tenant rows first
--- (tenant 16211 DOWN), then:
+-- (tenant 16411 DOWN), then:
 --   DELETE FROM platform.module_catalogue WHERE module_key = 'MOD-84';
 -- ============================================================================

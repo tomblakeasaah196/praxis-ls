@@ -146,7 +146,7 @@ const nextVersion = paperCorrection({
   moduleKey: events.MODULE,
   from: ["SIGNED"],
   refused: rules.NOT_CORRECTED,
-  // `regimes_as_signed` goes with the signatures it was kept for (16210).
+  // `regimes_as_signed` goes with the signatures it was kept for (16410).
   again: { signature_vault_id: null, signature_request_id: null, signed_by_name: null, signed_at: null, regimes_as_signed: null },
   signedOn: (row) => row.signature_vault_id,
   lock: (client, id) => repo.lockTO(client, id),

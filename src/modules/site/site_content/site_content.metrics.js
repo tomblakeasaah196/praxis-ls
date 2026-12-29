@@ -201,7 +201,7 @@ register({
    *
    * ── WHY THE CASE EXPRESSION IS THE WHOLE METRIC ──────────────────────────
    *
-   * `dossier.weight_unit` is a unit of the company's list (16212), so the
+   * `dossier.weight_unit` is a unit of the company's list (16412), so the
    * column this sums is a different quantity for each depending on a sibling
    * column. `SUM(gross_weight)` would be a number with no unit at all — and it
    * would LOOK fine, because it is a plausible magnitude either way. A desk

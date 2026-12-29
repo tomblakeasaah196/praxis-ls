@@ -1,5 +1,5 @@
 -- ============================================================================
--- TENANT DB: 16210 Fourteen customs regimes, each with its two codes.
+-- TENANT DB: 16410 Fourteen customs regimes, each with its two codes.
 --
 -- Depends on: 0630 (dictionary_ref), 15910 (the library), 15950 (what a
 -- signature covers).
@@ -41,7 +41,7 @@
 ALTER TABLE transit_order ADD COLUMN IF NOT EXISTS regimes_as_signed jsonb;
 
 COMMENT ON COLUMN transit_order.regimes_as_signed IS
-  'The customs regimes an order signed before 16210 was signed with, as printed then ([{code, label: {fr, en}}]). Its signature covers all of them. Null on every other order, and emptied when the order is corrected and signed again.';
+  'The customs regimes an order signed before 16410 was signed with, as printed then ([{code, label: {fr, en}}]). Its signature covers all of them. Null on every other order, and emptied when the order is corrected and signed again.';
 
 WITH held AS (
   -- A signature in force, a request somebody can still sign, a copy printed to be signed by hand.
@@ -147,7 +147,7 @@ ON CONFLICT (kind, code) DO UPDATE
 --
 -- DOWN
 -- An order or a file that holds one of the eight new regimes keeps its code. The
--- column goes last: without it the orders signed before 16210 read as changed.
+-- column goes last: without it the orders signed before 16410 read as changed.
 -- DELETE FROM dictionary_ref WHERE kind = 'CUSTOMS_REGIME' AND is_system AND code IN ('IM5','IM6','EX3','EX8','LO1','LO4','ZE9','ZI9');
 -- UPDATE dictionary_ref SET extra = extra - 'camcis' - 'direction' - 'when_en' - 'when_fr' WHERE kind = 'CUSTOMS_REGIME';
 -- UPDATE dictionary_ref SET name_fr = 'Autres régimes d''importation', name_en = 'Other Import Procedures' WHERE kind = 'CUSTOMS_REGIME' AND code = 'IM9' AND name_en = 'Direct Clearance';

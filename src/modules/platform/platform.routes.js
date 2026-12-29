@@ -67,6 +67,11 @@ router.use("/", require("./deliverability/deliverability.routes"));
 // each behind help.read or help.write (migration 0135).
 router.use("/help-videos", require("../help/help-video.routes").platformRouter);
 
+// The Learning library's shared texts (0153, doc/DOCUMENT_LIBRARY.md §12): laws
+// and codes every company reads. Its routes live with the tenant's own half,
+// each behind reference.read or reference.write.
+router.use("/reference-library", require("../vault/reference/reference.routes").platformRouter);
+
 // Feature Feedback (0149, 21/12/2026): short questionnaires about one feature,
 // drafted with AI, sent to organisations and people, answered on their Support
 // & Feedback page. Under support.read and support.write.

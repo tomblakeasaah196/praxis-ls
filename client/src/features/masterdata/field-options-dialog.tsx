@@ -1,7 +1,7 @@
 /**
  * The option list behind a SELECT field: bonded status, charging basis, whatever
  * a company asks of its own. The customs regimes, the Incoterms and the weight
- * units are one list for every service since 16212: they are only shown here, with
+ * units are one list for every service since 16412: they are only shown here, with
  * the way to Operating Standards, where they are kept.
  *
  * ── WHY THIS EXISTS ─────────────────────────────────────────────────────────
