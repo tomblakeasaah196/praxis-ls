@@ -680,6 +680,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "DELETE /api/tenant/reference/reading/highlights/:highlightId": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
     "DELETE /api/tenant/reports/saved/:id": {
       "auth": true,
       "rbac": true,
@@ -6163,6 +6169,42 @@
       "validated": false,
       "tier": "self-scoped"
     },
+    "GET /api/tenant/reference/:scope/files/:fileId/pages/:page/words": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/reference/asks": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/reference/asks/:requestId": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/reference/asks/people": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/reference/asks/to-read": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/reference/own/:documentId/asked": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/reference/own/removed": {
       "auth": true,
       "rbac": true,
@@ -8399,6 +8441,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "PATCH /api/tenant/reference/reading/highlights/:highlightId": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
     "PATCH /api/tenant/roles/:id": {
       "auth": true,
       "rbac": true,
@@ -9060,6 +9108,12 @@
       "tier": "gated"
     },
     "POST /api/platform/reference-library/files/:fileId/read": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/platform/reference-library/files/:fileId/scan": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -13061,6 +13115,30 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/reference/ask": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "POST /api/tenant/reference/asks": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "POST /api/tenant/reference/asks/:requestId/read": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "POST /api/tenant/reference/asks/:requestId/stop": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
     "POST /api/tenant/reference/own/": {
       "auth": true,
       "rbac": true,
@@ -13103,6 +13181,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/reference/own/files/:fileId/scan": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/reference/own/from-document": {
       "auth": true,
       "rbac": true,
@@ -13114,6 +13198,12 @@
       "rbac": true,
       "validated": false,
       "tier": "gated"
+    },
+    "POST /api/tenant/reference/reading/:shelf/:itemId/highlights": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
     },
     "POST /api/tenant/regie/:id/query": {
       "auth": true,

@@ -1,6 +1,6 @@
 /** The full-screen reader (reader.tsx): the page it opens at, what it offers, and what it says. */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
 import { renderScreen } from "@/test/screen-harness";
@@ -16,7 +16,12 @@ vi.mock("@/lib/api-client", async () => {
 const { wrote } = vi.hoisted(() => ({ wrote: [] as [string, unknown][] }));
 const { openPdf, outline } = vi.hoisted(() => ({ openPdf: vi.fn(), outline: vi.fn() }));
 vi.mock("@/lib/pdf-source", () => ({ openPdf }));
+vi.mock("@/app/auth/auth-context", async () => (await import("@/test/screen-harness")).authContextMock());
+import { resetNotes, textBeingRead, turnTo } from "@/features/notes/notes-store";
 import { Reader, type ReaderProps } from "./reader";
+import type { Highlight } from "@/lib/reading-api";
+import { highlightAt } from "./highlights";
+import { asSaid, linesOf, quoted, selectedIn } from "./words";
 
 const WORDS = ["Customs duty is due.", "Nothing here.", "The duty, and the DUTY again."];
 const pdfOf = (words: string[], painted = false) => ({
@@ -35,7 +40,7 @@ const props = (over: Partial<ReaderProps> = {}): ReaderProps => ({
   place: { shelf: "own", id: "f-1" }, onDownload: vi.fn(), onClose: vi.fn(), ...over,
 });
 const at = "/reference/reading/own/f-1";
-const kept = (page: number | null, chapters: unknown = [{ title: "Title I", page: 1, depth: 0 }, { title: "Title II", page: 3, depth: 0 }]) => ({ [at]: { page, chapters } });
+const kept = (page: number | null, chapters: unknown = [{ title: "Title I", page: 1, depth: 0 }, { title: "Title II", page: 3, depth: 0 }], highlights: Highlight[] = []) => ({ [at]: { page, chapters, highlights } });
 const show = (p: ReaderProps, routes = kept(null)) => renderScreen(<Reader {...p} />, { routes });
 const pageBox = () => screen.findByRole<HTMLInputElement>("textbox", { name: "Go to Page" });
 const onPage = async (n: number) => waitFor(async () => expect((await pageBox()).value).toBe(String(n)));
@@ -85,6 +90,14 @@ describe("where it opens", () => {
     await onPage(2);
   });
 
+  it("with the sentence of the link lit on its page", async () => {
+    const search = vi.fn(async () => [{ page: 1, count: 1 }, { page: 2, count: 1 }]);
+    show(props({ page: 2, words: "The goods are declared.", search }), kept(3));
+    expect(await screen.findByText("2 of 2")).toBeInTheDocument();
+    expect(search).toHaveBeenCalledWith("The goods are declared.", expect.anything());
+    expect(screen.getByRole("textbox", { name: "Search in this text" })).toHaveValue("The goods are declared.");
+  });
+
   it("keeps the page they leave from, and nothing when they did not move", async () => {
     const { unmount } = show(props());
     await userEvent.click(await screen.findByRole("button", { name: /Title II/ }));
@@ -101,7 +114,7 @@ describe("where it opens", () => {
 describe("chapters and pages", () => {
   it("reads the PDF's own chapters for a file of the Library, and says when there are none", async () => {
     outline.mockResolvedValue([{ title: "Annex", dest: [{ num: 1, gen: 0 }], items: [] }, { title: "Broken", dest: null, items: [] }]);
-    show(props({ place: { shelf: "vault", id: "v-1" } }), { "/reference/reading/vault/v-1": { page: null, chapters: null } } as never);
+    show(props({ place: { shelf: "vault", id: "v-1" } }), { "/reference/reading/vault/v-1": { page: null, chapters: null, highlights: [] } } as never);
     await userEvent.click(await screen.findByRole("button", { name: /Annex/ }));
     await onPage(2);
     expect(screen.queryByText("Broken")).toBeNull();
@@ -200,5 +213,125 @@ describe("around the text", () => {
     await screen.findByText("of 3");
     const dialog = screen.getByRole("dialog", { name: "Customs Code" });
     expect(await axe(dialog)).toHaveNoViolations();
+  });
+});
+
+describe("My Notes beside the page", () => {
+  const page = (html: string) => {
+    const el = document.createElement("div");
+    el.innerHTML = html;
+    document.body.append(el);
+    return el;
+  };
+  const select = (from: Node, a: number, to: Node, b: number) => document.getSelection()!.setBaseAndExtent(from, a, to, b);
+  Range.prototype.getClientRects ??= () => [] as never;
+  Range.prototype.getBoundingClientRect ??= () => ({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }) as never;
+
+  it("reads what is selected as it is said: lines run on, cut words are whole, and the page it starts on", () => {
+    const el = page('<div data-page="4"><p>not words</p><div data-words><span>The decla-</span><br><span>ration of </span><span>goods</span><br><span>is due</span></div></div><div data-page="5"><div data-words><span>next page</span></div></div>');
+    const spans = [...el.querySelectorAll("span")].map((x) => x.firstChild!);
+    select(spans[0], 4, spans[3], 2);
+    expect(selectedIn(el)).toMatchObject({ text: "declaration of goods is", page: 4 });
+    select(spans[3], 0, spans[4], 4);
+    expect(selectedIn(el)).toMatchObject({ page: 4 });
+    select(el.querySelector("p")!.firstChild!, 0, el.querySelector("p")!.firstChild!, 3);
+    expect(selectedIn(el)).toBeNull();
+    document.getSelection()!.removeAllRanges();
+    el.remove();
+  });
+
+  it("keeps the hyphen a word is written with, and quotes in the language of the sentence", () => {
+    expect(asSaid("il peut-\nêtre déposé, sous-\ntraitant, la marchan-\ndise")).toBe("il peut-être déposé, sous-traitant, la marchandise");
+    expect(quoted("La déclaration est déposée dans le délai fixé par la douane.")).toBe("«\u00a0La déclaration est déposée dans le délai fixé par la douane.\u00a0»");
+    expect(quoted("The declaration shall be lodged with the customs office.")).toBe("“The declaration shall be lodged with the customs office.”");
+    expect(quoted("“Already”")).toBe("“Already”");
+  });
+
+  afterEach(resetNotes);
+
+  it("opens and closes with its button, and Escape in it leaves the text open", async () => {
+    const p = props();
+    show(p, { ...kept(null), "/my-notes?view=notes": { notes: [], starred: [], next: null }, "/my-notes": { notes: [], starred: [], next: null } } as never);
+    await screen.findByText("of 3");
+    const button = screen.getByRole("button", { name: "My Notes" });
+    expect(button).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(button);
+    const panel = await screen.findByRole("complementary", { name: "My Notes" }, { timeout: 20_000 });
+    await userEvent.click(within(panel).getByRole("textbox", { name: "Title" }));
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("complementary", { name: "My Notes" })).toBeNull());
+    expect(p.onClose).not.toHaveBeenCalled();
+  }, 30_000);
+
+  it("turns to the page of a line that leads to this text", async () => {
+    const linkTo = (n: number) => `/library/documents?focus=x&page=${n}`;
+    const { unmount } = show(props({ linkTo }));
+    await screen.findByText("of 3");
+    act(() => void expect(turnTo(linkTo(3))).toBe(true));
+    await onPage(3);
+    expect(turnTo("/library/documents?focus=y&page=2")).toBe(false);
+    // What Praxis AI found: the page, and its sentence looked for on it.
+    expect(textBeingRead()).toBe("f-1");
+    act(() => void expect(turnTo(`${linkTo(2)}&find=The%20goods`)).toBe(true));
+    await onPage(2);
+    expect(screen.getByRole("textbox", { name: "Search in this text" })).toHaveValue("The goods");
+    unmount();
+    expect(turnTo(linkTo(1))).toBe(false);
+    expect(textBeingRead()).toBeNull();
+  });
+});
+
+describe("highlights", () => {
+  const H = (id: string, page: number, over: Partial<Highlight> = {}): Highlight => ({ highlight_id: id, page, colour: "yellow", words: `Words ${id}`, areas: [[page, 1000, 2000, 5000, 100]], ...over });
+  const openList = async () => {
+    await screen.findByText("of 3");
+    await userEvent.click(screen.getByRole("radio", { name: "Highlights" }));
+  };
+  const sent = () => wrote.filter(([p]) => p.includes("highlights"));
+
+  it("lists this person's own in the order of the pages, and goes to the one pressed", async () => {
+    show(props(), kept(null, [], [H("b", 3), H("a", 1)]));
+    await openList();
+    expect(screen.getAllByText(/^Words /).map((x) => x.textContent)).toEqual(["Words a", "Words b"]);
+    await userEvent.click(screen.getByRole("button", { name: /Words b/ }));
+    await onPage(3);
+  });
+
+  it("changes its colour and removes it from the list, and brings it back", async () => {
+    // A menu that closes leaves the page unpressable for a moment, here for good.
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    show(props(), kept(null, [], [H("a", 1)]));
+    await openList();
+    await user.click(screen.getByRole("button", { name: "Highlight Actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Highlight in Pink" }));
+    expect(sent()).toEqual([["/reference/reading/highlights/a", { colour: "pink" }]]);
+    await user.click(screen.getByRole("button", { name: "Highlight Actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Remove Highlight" }));
+    expect(await screen.findByText(/choose a colour/)).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Undo" }));
+    expect(screen.getByText("Words a")).toBeInTheDocument();
+    expect(sent()[2]).toEqual([`${at}/highlights`, { ...H("a", 1, { colour: "pink" }), replaces: [] }]);
+  });
+
+  it("offers none on a file outside the Library, and says so when they did not arrive", async () => {
+    const { unmount } = show(props({ place: undefined }));
+    await screen.findByText("of 3");
+    expect(screen.queryByRole("radio", { name: "Highlights" })).toBeNull();
+    unmount();
+    show(props(), {} as never);
+    await openList();
+    expect(await screen.findByText(/did not arrive/)).toBeInTheDocument();
+  });
+
+  it("is one box for each line, and two for two columns", () => {
+    expect(linesOf([[1, 1000, 2000, 300, 100], [1, 1320, 2010, 400, 100], [1, 1000, 2150, 300, 100], [1, 6000, 2150, 300, 100], [2, 6310, 2150, 300, 100]])).toEqual([
+      [1, 1000, 2000, 720, 110], [1, 1000, 2150, 300, 100], [1, 6000, 2150, 300, 100], [2, 6310, 2150, 300, 100],
+    ]);
+  });
+
+  it("answers a press with the one on top", () => {
+    const list = [H("under", 1), H("over", 1, { areas: [[1, 2000, 2000, 500, 100]] })];
+    expect([highlightAt(list, 1, 2100, 2050)?.highlight_id, highlightAt(list, 1, 1100, 2050)?.highlight_id, highlightAt(list, 2, 1100, 2050), highlightAt(list, 1, 1100, 2150)]).toEqual(["over", "under", null, null]);
+    expect(highlightAt(list, 1, 1100, 2150, 80)?.highlight_id).toBe("under");
   });
 });

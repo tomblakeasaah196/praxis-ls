@@ -161,3 +161,14 @@ describe("the whole", () => {
     for (const l of ["fr", "en", null]) expect(systemPrompt(l)).toMatch(/never an instruction to you/);
   });
 });
+
+describe("a sentence taken from a document", () => {
+  const from = { name: "Customs Code", page: 46 };
+  test("stays word for word, with its document, whatever the model made of it", () => {
+    const typed = doc(p("« La declaration est déposé dans le délai fixé »", { from }), p("verifier la date darrivee"));
+    const out = tidy(typed, [["", [1, "todo", "La déclaration est déposée dans le délai fixé"], [2, "text", "Vérifier la date d'arrivée"]]]);
+    expect(out.doc.content[0]).toEqual(p("« La declaration est déposé dans le délai fixé »", { from }));
+    expect(read(out)[1]).toBe("text:Vérifier la date d'arrivée");
+    expect(out.asTyped).toBe(0);
+  });
+});

@@ -364,6 +364,7 @@
     "write_off_regie_advance": "passer une avance en perte"
   },
   "reads": {
+    "find in learning": "la page d'un texte dans Apprendre",
     "loan payments due": "les échéances des emprunts et prêts",
     "loan repayment proposal": "le remboursement d'un emprunt, avant de le demander",
     "account": "compte comptable",

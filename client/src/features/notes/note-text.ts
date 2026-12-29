@@ -1,5 +1,6 @@
 /** A note as plain words, for a chat message or an email. */
 import { myNote } from "@shared";
+import { placeWords } from "./quote-line";
 
 const MARK = { text: "", heading: "", bullet: "• ", number: "", todo: "☐ " };
 
@@ -18,7 +19,7 @@ export function plainText(doc: unknown, { onlyStarred = false } = {}): string {
     const mark = l.kind === "number" ? `${count[l.depth]}. ` : l.kind === "todo" && l.done ? "☑ " : MARK[l.kind];
     // A heading stands apart from what is above it.
     if (l.kind === "heading" && !onlyStarred && out.length && out[out.length - 1]) out.push("");
-    out.push(`${onlyStarred ? "" : "  ".repeat(Math.max(0, l.depth - 1))}${mark}${l.text}`);
+    out.push(`${onlyStarred ? "" : "  ".repeat(Math.max(0, l.depth - 1))}${mark}${l.text}${l.from ? ` (${placeWords(l.from)})` : ""}`);
   }
   return out.join("\n").trimEnd();
 }

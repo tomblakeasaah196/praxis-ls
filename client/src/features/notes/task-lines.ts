@@ -3,15 +3,16 @@ import * as React from "react";
 import type { Editor } from "@tiptap/react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { entityRoute, myNote } from "@shared";
+import { entityRoute, myNote, type NoteFrom } from "@shared";
 import { dateFmt } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import * as api from "@/lib/notes-api";
 import { useCanOpenRoute } from "@/lib/route-access";
 import { STATUS_LABEL, STATUS_TONE } from "@/lib/task-words";
 import { useIsCompact } from "@/lib/use-media-query";
+import { useToast } from "@/components/ui/toast";
 import { NOTES_KEY, settled, type NoteSession } from "./note-sessions";
-import { closeNotes } from "./notes-store";
+import { closeNotes, turnTo } from "./notes-store";
 import { inLive } from "./on-screen";
 import type { TaskSays } from "./task-line";
 
@@ -28,6 +29,24 @@ export function useGoTo(): (ref: string) => void {
       navigate(url);
     },
     [navigate, canOpen, compact],
+  );
+}
+
+/** Back to the page a line was taken from: in the text on screen when it is that one. */
+export function useOpenFrom(): (from: NoteFrom) => void {
+  const navigate = useNavigate();
+  const canOpen = useCanOpenRoute();
+  const compact = useIsCompact();
+  const toast = useToast();
+  return React.useCallback(
+    ({ to }) => {
+      if (!to) return;
+      const here = turnTo(to);
+      if (!here && !canOpen(to.split("?")[0])) return void toast.info(tr("You can no longer open this document."));
+      if (compact) closeNotes();
+      if (!here) navigate(to);
+    },
+    [navigate, canOpen, compact, toast],
   );
 }
 

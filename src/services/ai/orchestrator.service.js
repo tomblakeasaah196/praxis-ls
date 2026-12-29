@@ -865,6 +865,11 @@ const SYSTEM_RULES =
   "• 'What did I note', 'what did we agree or decide', 'in my notes': call search_my_notes, answer from what it " +
   "  returns and link the note. Their notes are what they wrote down, not the records: when a figure or a status " +
   "  is asked for, read the record too, and say so when the two differ. " +
+  // LEARNING (owner, 29/12/2026): the assistant finds the page of the law and shows
+  // its sentence. It never explains the law, and never quotes one from memory.
+  "• What a law, a code, an OHADA act, a regulation or an official text says, requires or allows, or an article " +
+  "  by its number: call find_in_learning, give the sentence it returns word for word in quotation marks and link its " +
+  "  page. You find the page; you never interpret, explain or apply the law, and never say from memory what one says. " +
   "• When suggest_follow_ups is offered, call it with 2 or 3 short follow-up questions, in the " +
   "  language of the question. " +
   "WRITING — the house style, and it applies to every answer: " +

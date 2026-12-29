@@ -1,7 +1,8 @@
 /**
- * SQL for the Learning library. The same five tables stand twice: in the
+ * SQL for the Learning library. The same six tables stand twice: in the
  * platform database for the texts every company reads (0153), and in each
- * company's own database for the documents it adds (16210). `repoFor` gives the
+ * company's own database for the documents it adds (16210); the passages came later
+ * (0157 and 16360). `repoFor` gives the
  * same functions for either; the schema comes from this file, never from a
  * request. The company's tables have four columns more (its Trash, and the
  * Library document a reference document was made from).
@@ -99,10 +100,14 @@ function repoFor(scope) {
 
   const deleteEdition = (db, id) => db.query(`DELETE FROM ${t("edition")} WHERE edition_id = $1`, [id]);
 
+  /** The one before is kept to be read, and Praxis AI forgets it in the same breath. */
   const replaceOthers = (db, documentId, keep) =>
     db.query(
-      `UPDATE ${t("edition")} SET state = 'replaced', replaced_at = now(), updated_at = now()
-        WHERE document_id = $1 AND state = 'published' AND edition_id <> $2`,
+      `WITH old AS (
+         UPDATE ${t("edition")} SET state = 'replaced', replaced_at = now(), updated_at = now()
+          WHERE document_id = $1 AND state = 'published' AND edition_id <> $2 RETURNING edition_id
+       )
+       DELETE FROM ${t("passage")} WHERE file_id IN (SELECT file_id FROM ${t("file")} JOIN old USING (edition_id))`,
       [documentId, keep],
     );
 
@@ -114,6 +119,9 @@ function repoFor(scope) {
       [id, actorId || null],
     );
 
+  /** Ours alone: whether whoever had to read the edition before is asked to read this one, and by when. */
+  const setAskAgain = (db, id, by) => db.query(`UPDATE ${t("edition")} SET ask_again_by = $2 WHERE edition_id = $1`, [id, by]);
+  const askAgainBy = async (db, id) => (await db.query(`SELECT ask_again_by FROM ${t("edition")} WHERE edition_id = $1`, [id])).rows[0]?.ask_again_by || null;
   const unpublishEdition = (db, id) =>
     db.query(`UPDATE ${t("edition")} SET state = 'draft', published_at = NULL, published_by = NULL, updated_at = now() WHERE edition_id = $1`, [id]);
 
@@ -259,7 +267,7 @@ function repoFor(scope) {
 
   /** The words of a file, page by page. */
   async function pages(db, id) {
-    const { rows } = await db.query(`SELECT page, words FROM ${t("page")} WHERE file_id = $1 ORDER BY page`, [id]);
+    const { rows } = await db.query(`SELECT page, words, language FROM ${t("page")} WHERE file_id = $1 ORDER BY page`, [id]);
     return rows;
   }
 
@@ -282,6 +290,97 @@ function repoFor(scope) {
       [minutes],
     );
     return rows.map((r) => r.file_id);
+  }
+
+  /* ── what a question is compared with (reference.passages.js) ── */
+
+  /** Hold a file until the transaction ends: two jobs that cut it at once take turns. Its way of cutting, or null when it is gone. */
+  async function holdFile(db, id) {
+    const { rows } = await db.query(`SELECT passages_v FROM ${t("file")} WHERE file_id = $1 FOR UPDATE`, [id]);
+    return rows[0] ? rows[0].passages_v : null;
+  }
+
+  /** The passages of a page, in place of those it had; `page` null is every page of the file. */
+  async function savePassages(db, id, page, list) {
+    await holdFile(db, id);
+    await db.query(`DELETE FROM ${t("passage")} WHERE file_id = $1 AND ($2::int IS NULL OR page = $2)`, [id, page]);
+    if (list.length) {
+      await db.query(
+        `INSERT INTO ${t("passage")} (file_id, page, part, start_at, end_at, terms)
+         SELECT $1, x.page, x.part, x.start_at, x.end_at, array_to_tsvector(ARRAY(SELECT jsonb_array_elements_text(x.terms)))
+           FROM jsonb_to_recordset($2::jsonb) AS x(page int, part int, start_at int, end_at int, terms jsonb)`,
+        [id, JSON.stringify(list)],
+      );
+    }
+  }
+  const cutBy = (db, id, version) => db.query(`UPDATE ${t("file")} SET passages_v = $2 WHERE file_id = $1`, [id, version]);
+
+  /** Files read before their pages were cut this way. A replaced edition is never cut. */
+  async function uncut(db, version) {
+    const { rows } = await db.query(
+      `SELECT f.file_id FROM ${t("file")} f JOIN ${t("edition")} e USING (edition_id)
+        WHERE f.passages_v <> $1 AND e.state <> 'replaced' AND f.words_state IN ('ready', 'scan') ORDER BY f.live DESC, f.created_at LIMIT 50`,
+      [version],
+    );
+    return rows.map((r) => r.file_id);
+  }
+
+  /** The next passages with no vector of this model, with their page's words; what people read already comes first. */
+  async function unlearnt(db, model, limit, fileId = null) {
+    const { rows } = await db.query(
+      `SELECT p.file_id, p.page, p.part, p.start_at, p.end_at, w.words, d.title_en, d.title_fr, f.language
+         FROM ${t("passage")} p JOIN ${t("page")} w USING (file_id, page) JOIN ${t("file")} f USING (file_id)
+         JOIN ${t("edition")} e USING (edition_id) JOIN ${t("document")} d USING (document_id)
+        WHERE p.model IS DISTINCT FROM $1 AND ($3::uuid IS NULL OR p.file_id = $3) ${own ? "AND d.removed_at IS NULL" : ""}
+        ORDER BY f.live DESC, p.file_id, p.page, p.part LIMIT $2`,
+      [model, limit, fileId],
+    );
+    return rows;
+  }
+
+  const learn = (db, model, list) =>
+    db.query(
+      `UPDATE ${t("passage")} p SET model = $1, embedding = x.embedding::vector
+         FROM jsonb_to_recordset($2::jsonb) AS x(file_id uuid, page int, part int, start_at int, end_at int, embedding text)
+        WHERE p.file_id = x.file_id AND p.page = x.page AND p.part = x.part AND p.start_at = x.start_at AND p.end_at = x.end_at`,
+      [model, JSON.stringify(list)],
+    );
+
+  /** What everyone in the company may be shown: the published text, never a draft, a replaced edition or the Trash. */
+  const readable = `${t("passage")} p JOIN ${t("file")} f USING (file_id) JOIN ${t("edition")} e USING (edition_id) JOIN ${t("document")} d USING (document_id)
+        WHERE f.live AND e.state = 'published' ${own ? "AND d.removed_at IS NULL" : ""}
+          AND ($1::uuid IS NULL OR d.document_id = (SELECT document_id FROM ${t("file")} JOIN ${t("edition")} USING (edition_id) WHERE file_id = $1))`;
+
+  /** How many passages can be read, and how many of them have each of `queries`. `within`: only the document of this file. */
+  async function having(db, queries, within) {
+    const { rows } = await db.query(
+      `SELECT count(*)::int AS total${queries.map((_, i) => `, (count(*) FILTER (WHERE p.terms @@ $${i + 2}::tsquery))::int AS w${i}`).join("")} FROM ${readable}`,
+      [within, ...queries],
+    );
+    return { total: rows[0].total, counts: queries.map((_, i) => rows[0][`w${i}`]) };
+  }
+
+  /**
+   * The passages nearest a question. `weights` say what each of `queries` is
+   * worth, together 1; `articles` the article it names; `vector` its meaning.
+   * Every passage is compared (no index to miss one): a few thousand rows.
+   */
+  async function nearest(db, { queries, weights, articles, vector, model, within, limit }) {
+    const params = [within, articles, vector, model, limit];
+    const words = queries.map((q, i) => `(p.terms @@ $${params.push(q)}::tsquery)::int * $${params.push(weights[i])}::float8`).join(" + ") || "0";
+    const { rows } = await db.query(
+      `SELECT x.*, tsvector_to_array(p.terms) AS terms, w.words, w.unsure, w.places, f.language, f.chapters, d.document_id, d.title_en, d.title_fr, e.label
+         FROM (
+           SELECT * FROM (
+             SELECT p.file_id, p.page, p.part, p.start_at, p.end_at, COALESCE(p.terms @@ $2::tsquery, false) AS head,
+                    CASE WHEN p.model = $4 THEN 1 - (p.embedding <=> $3::vector) END AS similarity, ${words} AS said
+               FROM ${readable}
+           ) c ORDER BY said + head::int + 1.5 * COALESCE(similarity, 0) DESC, file_id, page, part LIMIT $5
+         ) x JOIN ${t("passage")} p USING (file_id, page, part) JOIN ${t("page")} w USING (file_id, page) JOIN ${t("file")} f USING (file_id)
+         JOIN ${t("edition")} e USING (edition_id) JOIN ${t("document")} d USING (document_id)`,
+      params,
+    );
+    return rows;
   }
 
   /* ── uploads ── */
@@ -362,7 +461,8 @@ function repoFor(scope) {
 
   return {
     documents, one, createDocument, changeDocument, lock, createEdition, edition, changeEdition, deleteEdition, replaceOthers, publishEdition,
-    unpublishEdition, createFile, file, changeFile, deleteFiles, goLive, saveWords, pages, pageMap, chapters, unread, nextPicture, savePicture, pageLanguages, languageSeen, finishScan, setScan, scansLeft, places, createUpload, upload, recordPiece, takeUpload,
+    unpublishEdition, ...(own ? {} : { setAskAgain, askAgainBy }), createFile, file, changeFile, deleteFiles, goLive, saveWords, pages, pageMap, chapters, unread, nextPicture, savePicture, pageLanguages, languageSeen, finishScan, setScan, scansLeft, places,
+    holdFile, savePassages, cutBy, uncut, unlearnt, learn, having, nearest, createUpload, upload, recordPiece, takeUpload,
     staleUploads, uploadsOf, deleteDocument,
     ...(own ? { setRemoved, removedBefore, setMovedFrom, nameInFrench, madeFrom } : {}),
   };

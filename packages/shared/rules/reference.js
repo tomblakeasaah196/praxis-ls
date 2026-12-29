@@ -13,6 +13,9 @@
  *   languagesOf  the languages an edition can be read in
  *   fileFor      the file a reader is given for their language
  *   mayMove      which Library documents can become reference documents
+ *   COLOURS      the colours of a highlight
+ *   pageLink     the address of one page of a text; with `words`, they are looked
+ *                for on it, so the page opens with them lit
  *
  * No zod here, so a screen that only reads carries none. What may be SENT is
  * schemas/reference.js, which hands these on too.
@@ -42,6 +45,10 @@ const BLOC_CODES = Object.freeze(BLOCS.map((b) => b.code));
 
 const LANGUAGES = Object.freeze(["fr", "en", "both"]);
 const RIGHTS = Object.freeze(["official", "permission"]);
+const COLOURS = Object.freeze(["yellow", "green", "blue", "pink"]);
+/** One highlight: this many characters, on this many lines or boxes of a table. */
+const HIGHLIGHT_WORDS = 2000;
+const HIGHLIGHT_AREAS = 400;
 
 /** One PDF, in the console and in a company (owner, 29/12/2026). The rest of the Library stays at 25 MB. */
 const MAX_BYTES = 50 * 1024 * 1024;
@@ -111,11 +118,22 @@ function mayMove(row) {
     && !(row.signed || row.legal_record || row.replaced || row.trashed_at) && row.status !== "ARCHIVED";
 }
 
+/** Enough of a sentence to find it by, and short enough for an address. */
+const LIT_WORDS = 160;
+
+function pageLink({ document_id: doc, file_id: file, page, words }) {
+  const lit = words && (words.length <= LIT_WORDS ? words : words.slice(0, LIT_WORDS).replace(/\s+\S*$/, ""));
+  return `/library/learning?focus=${doc}&read=${file}&page=${page}${lit ? `&find=${encodeURIComponent(lit)}` : ""}`;
+}
+
 // Named exports: see schemas/common.js.
 exports.TOPICS = TOPICS;
 exports.BLOCS = BLOCS;
 exports.LANGUAGES = LANGUAGES;
 exports.RIGHTS = RIGHTS;
+exports.COLOURS = COLOURS;
+exports.HIGHLIGHT_WORDS = HIGHLIGHT_WORDS;
+exports.HIGHLIGHT_AREAS = HIGHLIGHT_AREAS;
 exports.MAX_BYTES = MAX_BYTES;
 exports.isRegion = isRegion;
 exports.topicName = topicName;
@@ -124,3 +142,4 @@ exports.missing = missing;
 exports.languagesOf = languagesOf;
 exports.fileFor = fileFor;
 exports.mayMove = mayMove;
+exports.pageLink = pageLink;

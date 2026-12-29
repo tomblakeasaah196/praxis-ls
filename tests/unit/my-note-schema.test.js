@@ -91,3 +91,29 @@ describe("what the API accepts", () => {
     expect(myNote.list.safeParse({ user_id: "x" }).success).toBe(false);
   });
 });
+
+describe("a sentence taken from a document", () => {
+  const D = "0f8c1c9e-5a44-4d1c-9f0e-2b8a7c3d1e11";
+  const F = "1f8c1c9e-5a44-4d1c-9f0e-2b8a7c3d1e12";
+  const from = { name: "Customs Code", page: 46, to: `/library/learning?focus=${D}&read=${F}&page=46` };
+
+  test("keeps the document, the page and the way back", () => {
+    const d = doc(p("The sentence", { from }));
+    expect(myNote.cleanDoc(d)).toEqual(d);
+    expect(myNote.linesOf(d)[0].from).toEqual(from);
+    expect(myNote.cleanFrom({ ...from, to: `/library/documents?focus=${D}&page=2` }).to).toMatch(/documents/);
+  });
+
+  test("leads to a page of the Library and nowhere else", () => {
+    for (const to of ["https://x.example/library/learning", "javascript:alert(1)", `//x.example/library/documents?focus=${D}&page=1`, `/library/learning?focus=${D}&page=1`, `${from.to}&x=1`, undefined]) {
+      expect(myNote.cleanFrom({ ...from, to })).toEqual({ name: "Customs Code", page: 46 });
+    }
+    for (const bad of [null, "x", { ...from, name: " " }, { ...from, page: 0 }, { ...from, page: "a" }, { ...from, page: 1.5 }]) expect(myNote.cleanFrom(bad)).toBeNull();
+  });
+
+  test("is found by the document's name, which is never the note's own title or first line", () => {
+    const g = myNote.digest({ title: "", doc: doc(p("The sentence", { from }), p("Mine")) });
+    expect(g.text).toBe("The sentence (Customs Code, p. 46)\nMine");
+    expect(g.label).toBe("The sentence");
+  });
+});

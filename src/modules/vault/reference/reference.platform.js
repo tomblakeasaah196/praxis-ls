@@ -8,7 +8,7 @@ const { reference: shared } = require("@praxis/shared");
 const countries = require("@praxis/shared/data/countries");
 const platformDb = require("../../../services/platform/db");
 const { AppError } = require("../../../utils/errors");
-const { included, queueReading, queueScan } = require("./reference.service");
+const { included, queueReading, queueScan, queueAskAgain } = require("./reference.service");
 
 const FOLDER = "reference-library";
 const place = (actor) => ({ folder: FOLDER, actorId: actor.platform_user_id, queueReading: (fileId) => queueReading("included", fileId), queueScan: (fileId, done) => queueScan("included", fileId, done) });
@@ -56,6 +56,20 @@ async function tellScanned(_db, file) {
   });
 }
 
+/**
+ * Published to every company. Ticked, everybody who had to read the edition before
+ * is asked to read this one: each company's own list says who, so the asking is
+ * done company by company in the background (reference-ask-again), and by the
+ * nightly run for one that missed it.
+ */
+async function publish(actor, id, { ask_again_by: by = null } = {}) {
+  if (by && by < new Date().toISOString().slice(0, 10)) throw new AppError("VALIDATION_ERROR", "Choose today or a later day.", 422, { ask_again_by: ["Choose today or a later day."] });
+  await included.repo.setAskAgain(db, id, by);
+  const doc = await included.publish(db, id, actor.platform_user_id);
+  if (by) await queueAskAgain(id);
+  return doc;
+}
+
 module.exports = {
   tellScanned,
   list: async () => ({ ...CHOICES, documents: (await included.list(db, { editor: true })).map(told) }),
@@ -77,7 +91,7 @@ module.exports = {
   removeFile: noted("file_removed", (_actor, id) => included.removeFile(db, id)),
   readAgain: telling((actor, id) => included.readAgain(db, id, place(actor))),
   setScan: telling((actor, id, wish) => included.setScan(db, id, wish, place(actor))),
-  publish: noted("published", (actor, id) => included.publish(db, id, actor.platform_user_id), (doc) => ({ edition: doc.edition.label, earlier: doc.earlier.length })),
+  publish: noted("published", publish, (doc) => ({ edition: doc.edition.label, earlier: doc.earlier.length })),
   unpublish: noted("unpublished", (_actor, id) => included.unpublish(db, id)),
   /** For good, and only once no company can read it. */
   remove: async (actor, id) => {

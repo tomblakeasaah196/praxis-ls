@@ -328,7 +328,8 @@ const readFile = (file) => {
  * Every file of this app reachable by import from `starts`, and where an import could not be
  * followed. `skip` maps a file to the local names whose imports are not followed from it (a hub's
  * other sections); an import that binds anything else is followed. `pressed: false` leaves out
- * what opens only when something is pressed. The walk goes through shared
+ * what opens only when something is pressed; one that shared code opens so is left out always
+ * (My Notes beside a document is in no picture of the page the document was opened from). The walk goes through shared
  * code too (a component can render a feature's file), but stays in client/src: a package or
  * `@shared` is not this app's screen code.
  */
@@ -345,7 +346,7 @@ function importGraph(starts, skip = new Map(), { pressed = true } = {}) {
     for (const w of why) unsure.push({ file: rel(file), why: w });
     const skipped = skip.get(file);
     for (const { spec, names, pressed: onPress } of imports) {
-      if (!isLocal(spec) || (onPress && !pressed)) continue;
+      if (!isLocal(spec) || (onPress && (!pressed || !rel(file).startsWith(FEATURES)))) continue;
       if (skipped && names && names.length && names.every((n) => skipped.has(n))) continue;
       const target = resolveImport(spec, file);
       if (!target) { unsure.push({ file: rel(file), why: `${spec} does not resolve` }); continue; }

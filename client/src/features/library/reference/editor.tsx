@@ -10,8 +10,8 @@
 import * as React from "react";
 import { countries, reference as rules } from "@shared";
 import { tn, tr, trc, tv } from "@/lib/i18n";
-import { fileSizeFmt } from "@/lib/format";
-import { errMsg } from "@/lib/use-resource";
+import { fileSizeFmt, todayISO } from "@/lib/format";
+import { errMsg, useResource } from "@/lib/use-resource";
 import { useCan } from "@/lib/route-access";
 import { useUpload } from "@/lib/use-upload";
 import {
@@ -28,9 +28,11 @@ import {
   type ReferenceLanguage,
   type ReferenceMissing,
 } from "@/lib/reference-api";
+import { nextWeek, readingAsksApi } from "@/lib/reading-asks-api";
 import { countryName } from "@/lib/names";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
+import { Checkbox } from "@/components/ui/checkbox";
 import { DateField } from "@/components/ui/date-field";
 import { Dialog } from "@/components/ui/dialog";
 import { FilePicker, UploadList } from "@/components/ui/image-upload";
@@ -203,6 +205,11 @@ export function EditReferenceDialog({ first, onClose, onPublished }: { first: Re
   const [doc, setDoc] = React.useState(first);
   const [publishing, setPublishing] = React.useState(false);
   const ed = working(doc);
+  // Whoever had to read the edition it replaces is asked again only if this is ticked (Ask to Read).
+  const [again, setAgain] = React.useState(false);
+  const [againBy, setAgainBy] = React.useState(nextWeek);
+  const asked = useResource(async () => (first.edition ? readingAsksApi.count(first.document_id) : { people: 0 }), [first.document_id], { fresh: true });
+  const hadToRead = asked.data?.people ?? 0;
   const reading = Boolean(ed?.files.some((f) => f.words_state === "reading"));
   const scanning = Boolean(ed?.files.some((f) => f.scan?.state === "reading"));
 
@@ -252,7 +259,7 @@ export function EditReferenceDialog({ first, onClose, onPublished }: { first: Re
   const publish = async () => {
     setPublishing(true);
     try {
-      await referenceApi.publish(ed.edition_id);
+      await referenceApi.publish(ed.edition_id, replaces && hadToRead && again ? againBy : null);
       toast.success(replaces ? tr("Published. Everyone now reads the new edition.") : tr("Published. Everyone in the company can read it."));
       onPublished();
     } catch (e) {
@@ -357,6 +364,20 @@ export function EditReferenceDialog({ first, onClose, onPublished }: { first: Re
               ? tv("Publishing replaces {{edition}} for everyone at once. It stays under Earlier Editions.", { edition: editionName(doc.edition) })
               : tr("Publishing replaces the edition people read now. It stays under Earlier Editions.")}
           </Callout>
+        )}
+        {replaces && hadToRead > 0 && (
+          <div className="space-y-3 rounded-lg border px-3 py-3">
+            <Checkbox
+              checked={again}
+              onCheckedChange={setAgain}
+              label={tn(hadToRead, "Ask {{n}} person who had to read it to read the new edition", "Ask the {{n}} people who had to read it to read the new edition")}
+            />
+            {again && (
+              <Field label={tr("To Read By")}>
+                <DateField value={againBy} onChange={(iso) => iso && setAgainBy(iso)} min={todayISO()} />
+              </Field>
+            )}
+          </div>
         )}
         {doc.moved_from_doc_id && waits(doc) && (
           <Callout tone="info">{tr("When you publish, the document it came from goes to the Trash, where it waits 30 days.")}</Callout>

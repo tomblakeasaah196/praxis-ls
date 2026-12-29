@@ -449,6 +449,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `HELP_VIDEO_NOT_SHIPPED` | 404 | — |
 | `HELP_VIDEO_NO_FILE` | 404, 409 | — |
 | `HELP_VIDEO_STALE` | 409 | — |
+| `HIGHLIGHTS_FULL` | 409 | — |
+| `HIGHLIGHT_NOT_FOUND` | 404 | — |
 | `HINTERLAND_DIRECTION_REQUIRED` | 422 | — |
 | `HOLDER_IS_THE_COMPANY` | 422 | — |
 | `HOST_TAKEN` | 409 | — |
@@ -983,6 +985,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `RATE_REQUIRED` | — | — |
 | `RATE_STARTED` | — | — |
 | `RATINGS_MISSING` | 422 | — |
+| `READING_NOT_FOUND` | 404 | — |
 | `REASON_NEEDED` | 422 | — |
 | `REASON_NEEDS_APPROVER` | — | — |
 | `REASON_REQUIRED` | 422 | — |
