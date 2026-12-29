@@ -49,7 +49,7 @@ module.exports = {
   rate: one((c, req) => service.changeRate(c, { id: req.params.id, data: req.body, actor: actor(req) })),
   proposal: asyncHandler(async (req, res) => {
     const q = req.validQuery;
-    const data = await req.tenantDb((c) => service.proposal(c, { id: req.params.id, lineId: q.line_id, everything: q.everything, amount: q.amount, on: q.on }));
+    const data = await req.tenantDb((c) => service.proposal(c, { id: req.params.id, lineId: q.line_id, everything: q.everything, amount: q.amount, penalty: q.penalty, on: q.on }));
     if (!data) throw new AppError("NOT_FOUND", "Loan not found", 404);
     res.json({ data });
   }),
@@ -68,6 +68,9 @@ module.exports = {
   approveRepaid: one((c, req) => service.approveRepaid(c, { id: req.params.id, repaymentId: req.params.repaymentId, actor: actor(req) })),
   rejectRepaid: one((c, req) => service.rejectRepaid(c, { id: req.params.id, repaymentId: req.params.repaymentId, note: req.body.note, actor: actor(req) })),
   withdrawRepaid: one((c, req) => service.withdrawRepaid(c, { id: req.params.id, repaymentId: req.params.repaymentId, actor: actor(req) })),
+  approveChange: one((c, req) => service.approveChange(c, { id: req.params.id, changeId: req.params.changeId, actor: actor(req) })),
+  rejectChange: one((c, req) => service.rejectChange(c, { id: req.params.id, changeId: req.params.changeId, note: req.body.note, actor: actor(req) })),
+  withdrawChange: one((c, req) => service.withdrawChange(c, { id: req.params.id, changeId: req.params.changeId, actor: actor(req) })),
   penalty: one((c, req) => service.addPenalty(c, { id: req.params.id, data: req.body, actor: actor(req) })),
   files: one((c, req) => service.setFiles(c, { id: req.params.id, files: req.body.files, actor: actor(req) })),
   reminders: one((c, req) => service.setReminders(c, { id: req.params.id, data: req.body, actor: actor(req) })),

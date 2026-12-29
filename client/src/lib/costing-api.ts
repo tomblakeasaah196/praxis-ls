@@ -1310,6 +1310,20 @@ export type CashRequest = {
   treasury_account_id?: string | null;
   paid_after_the_fact?: boolean;
   created_at?: string;
+  /**
+   * The step of its approval chain that waits: the answer goes to that step
+   * (INV-42). Null with no chain: it is validated and approved on the request.
+   */
+  approval?: WaitingStep | null;
+};
+
+export type WaitingStep = {
+  approval_task_id: string;
+  /** What a yes is called at this step. */
+  decision: "validate" | "approve";
+  waits_for: string | null;
+  may_decide: boolean;
+  can_override: boolean;
 };
 
 /**

@@ -56,11 +56,15 @@ export function RepayDialog({ loan, line: given, onClose, onDone }: LoanDialogPr
   const [on, setOn] = React.useState(todayISO());
   const [amount, setAmount] = React.useState("");
   const [fees, setFees] = React.useState<string | null>(null);
+  // The lender's own penalty for paying late. Untouched, it is what the rate agreed gives.
+  const [penalty, setPenalty] = React.useState<string | null>(null);
   const settled = useDebounced(amount, 300);
-  const ask = what === "line" ? { line_id: line?.debt_schedule_line_id } : what === "all" ? { everything: true, on } : { amount: typed(settled) };
+  const settledPenalty = useDebounced(penalty, 300);
+  const own = settledPenalty === null || what === "amount" ? {} : { penalty: Number(settledPenalty) || 0 };
+  const ask = { ...(what === "line" ? { line_id: line?.debt_schedule_line_id } : what === "all" ? { everything: true, on } : { amount: typed(settled) }), ...own };
   const ready = what !== "amount" || (typed(settled) || 0) > 0;
   const { data: p, error: refused, loading } = useResource(
-    () => (ready ? api.repaymentProposal(id, ask) : Promise.resolve(null)), [id, what, line?.debt_schedule_line_id, what === "all" ? on : "", what === "amount" ? settled : ""]);
+    () => (ready ? api.repaymentProposal(id, ask) : Promise.resolve(null)), [id, what, line?.debt_schedule_line_id, what === "all" ? on : "", what === "amount" ? settled : "", own.penalty]);
   const shown = ready ? p : null;
   const extra = fees === null ? shown?.fees || 0 : Number(fees) || 0;
   const cash = (n: number) => money(n, loan.currency);
@@ -81,6 +85,7 @@ export function RepayDialog({ loan, line: given, onClose, onDone }: LoanDialogPr
           onChange={(v) => {
             setWhat(v);
             setFees(null);
+            setPenalty(null);
           }}
           options={[...(line ? [{ value: "line" as const, label: tr("One Payment") }] : []), { value: "all" as const, label: tr("Everything") }, { value: "amount" as const, label: tr("Another Amount") }]}
         />
@@ -103,18 +108,26 @@ export function RepayDialog({ loan, line: given, onClose, onDone }: LoanDialogPr
         {ready && refused ? <ErrorState message={refused} /> : null}
         {shown ? (
           <>
+            {shown.late && (
+              <Field
+                label={tv("Penalty for Paying Late ({{currency}})", { currency: loan.currency })}
+                about={tr("Worked out by the rate agreed, for the days it is late. Type the lender's own figure if it is another. A penalty already recorded is added by itself.")}
+              >
+                <AmountInput value={penalty ?? box(shown.penalty_late)} decimals={loan.decimals} onChange={setPenalty} className="num text-right" />
+              </Field>
+            )}
             <Field label={tv("Fees Paid With It ({{currency}})", { currency: loan.currency })} about={tr("What the lender adds to this payment: the fee of an instalment, or the one for repaying early.")}>
               <AmountInput value={fees ?? box(shown.fees)} decimals={loan.decimals} onChange={setFees} className="num text-right" />
             </Field>
             <Figures
-              rows={[[tr("Principal"), cash(shown.principal)], [tr("Interest"), cash(shown.interest)], extra > 0 && [tr("Fees"), cash(extra)]]}
+              rows={[[tr("Principal"), cash(shown.principal)], [tr("Interest"), cash(shown.interest)], shown.penalty > 0 && [tr("Penalty"), cash(shown.penalty)], extra > 0 && [tr("Fees"), cash(extra)]]}
               total={[tr("To Pay"), cash(Math.round((shown.amount + extra) * 100) / 100)]}
             />
             {shown.closes ? <Callout tone="info">{tr("This payment ends the loan.")}</Callout> : null}
           </>
         ) : null}
         {error && <ErrorState message={error} />}
-        <FormButtons busy={busy} disabled={!shown || loading || settled !== amount} onCancel={onClose} saveLabel={tr("Ask for the Payment")} />
+        <FormButtons busy={busy} disabled={!shown || loading || settled !== amount || settledPenalty !== penalty} onCancel={onClose} saveLabel={tr("Ask for the Payment")} />
       </form>
     </Modal>
   );
@@ -302,14 +315,14 @@ export function PenaltyDialog({ loan, onClose, onDone }: LoanDialogProps) {
   const parsed = financing.charge.safeParse({ ...f, amount: typed(f.amount) });
   const errors = tried ? errorsOf(parsed) : {};
   return (
-    <Modal open onClose={onClose} title={tr("Add a Penalty")} description={lent ? tr("It is added to what the borrower owes.") : tr("It is added to what is owed, and paid with the next payment.")}>
+    <Modal open onClose={onClose} title={tr("Add a Penalty")} description={lent ? tr("Once somebody else approves it, it is added to what the borrower owes.") : tr("Once somebody else approves it, it is added to what is owed and paid with the next payment.")}>
       <form
         className="space-y-4"
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
           setTried(true);
-          if (parsed.success) void send(() => api.addPenalty(loan.debt_engagement_id, parsed.data), tr("The penalty is in the books."));
+          if (parsed.success) void send(() => api.addPenalty(loan.debt_engagement_id, parsed.data), tr("Sent for approval."));
         }}
       >
         <div className={TWO}>
@@ -329,7 +342,7 @@ export function PenaltyDialog({ loan, onClose, onDone }: LoanDialogProps) {
           </Field>
         </div>
         {error && <ErrorState message={error} />}
-        <FormButtons busy={busy} onCancel={onClose} saveLabel={tr("Add the Penalty")} />
+        <FormButtons busy={busy} onCancel={onClose} saveLabel={tr("Send for Approval")} />
       </form>
     </Modal>
   );

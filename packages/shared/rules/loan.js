@@ -240,19 +240,24 @@ function accrue(terms, { principal, unpaid = 0, from, to, anchor = from, decimal
  *
  * `repayments`: [{ on, principal, interest }], as recorded. A repayment counts
  * from its day: the month that ends that day has been borne in full. `rates`:
- * [{ from_on, rate }], each from its day on.
+ * [{ from_on, rate }], each from its day on. `parts`: [{ on, principal }], the
+ * days a loan we grant left in several parts, which `terms.principal` adds up:
+ * each bears from its own day, by months its share of the month it left in.
  *
  * Answers one row a month, [{ on, amount }], up to `to`. By days, a last row
  * (`part`) says what the days since the last month's day have cost, for a loan
  * paid back before the month is out. By months, only whole months are charged.
  */
-function interestDue(terms, { repayments = [], rates = [], to, decimals }) {
+function interestDue(terms, { repayments = [], rates = [], parts = [], to, decimals }) {
   const start = dayOf(terms.start);
   if (!start || terms.interest_method === "NONE" || terms.interest_method === "UPFRONT") return [];
   const paid = repayments.map((r) => ({ on: dayOf(r.on), principal: num(r.principal), interest: num(r.interest) }));
   const changes = rates.map((r) => ({ on: dayOf(r.from_on), rate: num(r.rate) })).sort((a, b) => (a.on < b.on ? -1 : 1));
   const rateOn = (day) => changes.reduce((a, c) => (c.on <= day ? c.rate : a), num(terms.rate));
   const upTo = (key, day, inclusive) => paid.reduce((a, r) => a + (r.on < day || (inclusive && r.on === day) ? r[key] : 0), 0);
+  const later = parts.map((p) => ({ on: dayOf(p.on), principal: num(p.principal) })).filter((p) => p.on > start);
+  /** What had left by the end of a day. */
+  const outOn = (day) => num(terms.principal) - later.reduce((a, p) => a + (p.on > day ? p.principal : 0), 0);
   const byDay = terms.day_basis === "360" || terms.day_basis === "365";
   const compound = terms.interest_method === "COMPOUND";
   const rows = [];
@@ -260,19 +265,29 @@ function interestDue(terms, { repayments = [], rates = [], to, decimals }) {
   let running = 0;
   let given = 0;
 
+  /** The principal a month bears on: a part that left inside it counts for the days it was out. */
+  const monthBears = (from, on) => {
+    let base = outOn(from) - upTo("principal", on, false);
+    for (const p of later) {
+      if (!(p.on > from && p.on < on)) continue;
+      const owed = Math.max(0, p.principal + Math.min(0, base));
+      base = Math.max(0, base) + (owed * daysBetween(p.on, on)) / daysBetween(from, on);
+    }
+    return base;
+  };
+
   const stretch = (from, on) => {
     const unpaid = compound ? Math.max(0, charged - upTo("interest", on, false)) : 0;
     if (!byDay) {
       return monthInterest({
-        method: terms.interest_method, rate: monthlyRate(rateOn(from), terms.rate_period),
-        principal: num(terms.principal) - upTo("principal", on, false), unpaid, decimals,
+        method: terms.interest_method, rate: monthlyRate(rateOn(from), terms.rate_period), principal: monthBears(from, on), unpaid, decimals,
       });
     }
-    const cuts = [from, ...paid.map((r) => r.on), ...changes.map((c) => c.on)].filter((day) => day >= from && day < on).sort();
+    const cuts = [from, ...paid.map((r) => r.on), ...changes.map((c) => c.on), ...later.map((p) => p.on)].filter((day) => day >= from && day < on).sort();
     const days = [...new Set(cuts), on];
     let raw = 0;
     for (let k = 0; k < days.length - 1; k += 1) {
-      const base = Math.max(0, num(terms.principal) - upTo("principal", days[k], true)) + unpaid;
+      const base = Math.max(0, outOn(days[k]) - upTo("principal", days[k], true)) + unpaid;
       raw += rawInterest({ ...terms, rate: rateOn(days[k]) }, { base, from: days[k], to: days[k + 1], anchor: start });
     }
     if (compound) return round(raw, decimals);
@@ -285,8 +300,8 @@ function interestDue(terms, { repayments = [], rates = [], to, decimals }) {
   let from = start;
   for (let k = 1; k <= MAX_INSTALMENTS; k += 1) {
     const on = monthAfter(start, k);
-    const owed = num(terms.principal) - upTo("principal", from, true);
-    if (owed <= 0.004 && charged - upTo("interest", from, true) <= 0.004) break;
+    const owed = outOn(from) - upTo("principal", from, true);
+    if (owed <= 0.004 && charged - upTo("interest", from, true) <= 0.004 && !later.some((p) => p.on > from)) break;
     if (on > to) {
       const amount = byDay && to > from ? stretch(from, to) : 0;
       if (amount > 0) rows.push({ on: to, amount, part: true });

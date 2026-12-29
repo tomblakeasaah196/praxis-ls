@@ -1047,6 +1047,21 @@ async function sourceReleased(client, cr, actor) {
 }
 
 /**
+ * An entry was reversed, whichever screen did it: when it paid a request whose
+ * source follows it, the money came back. Called by the journal itself, in the
+ * same transaction and once the reversal is written (INV-55).
+ */
+async function entryReversed(client, { entryId, onDate, actor = {}, ip = null }) {
+  const payment = await repo.paymentOfEntry(client, entryId);
+  const src = payment && payment.source_id ? sources.SOURCES[payment.source_kind] : null;
+  if (!src || !src.onReversed) return;
+  if (payment.corrects) {
+    throw new AppError("PAYMENT_REVERSED", "This reversal took back a payment to a client. When the money does leave, ask for the refund again.", 409);
+  }
+  await src.onReversed(client, { sourceId: payment.source_id, onDate, actor, ip });
+}
+
+/**
  * TRX-36: a tenant may give each kind of request its own approval chain
  * (bind a workflow to `disbursal.requested.supplier_invoice`, say). Where one
  * is bound it applies; otherwise the generic chain, as before. A kind may
@@ -1820,7 +1835,7 @@ async function requestPayment(client, { sourceKind, sourceId, amount = null, pri
   const src = sources.sourceFor(kind);
   if (!sourceId) throw new AppError("SOURCE_REQUIRED", "Say which record the payment is for", 422);
   if (src.beforeAsked) await atomically(client, () => src.beforeAsked(client, { sourceId, actor }));
-  const asked = await repo.askedForSource(client, kind, sourceId);
+  const asked = await repo.askedForSource(client, kind, sourceId, { lessReversed: !!src.onReversed });
   const d = await src.describe(client, sourceId, { amount, principalPart, interestPart, part, asked });
 
   let lines;
@@ -1902,7 +1917,7 @@ async function stateForSource(client, { sourceKind, sourceId }) {
   const kind = rules.assertSourceKind(sourceKind);
   const src = sources.sourceFor(kind);
   const requests = await repo.requestsForSource(client, kind, sourceId);
-  const asked = await repo.askedForSource(client, kind, sourceId);
+  const asked = await repo.askedForSource(client, kind, sourceId, { lessReversed: !!src.onReversed });
   const d = await src.describe(client, sourceId, { asked });
   // A source paid before requests existed calls itself paid in full; one paid
   // by its requests must not count that twice.
@@ -2139,12 +2154,16 @@ const kpis = (client, q) => repo.kpis(client, q);
  * request validates it; the disbursal.validated chain (management, default)
  * completing a VALIDATED request approves it. The target is read from the
  * current status so the same handler serves both legs.
+ *
+ * `atomic`: an approval the request refuses (it is over its budget now) leaves
+ * the step waiting, with the reason on the approver's screen.
  */
 onApproved.register("cash_request", async (client, { id, actor }) => {
   const cr = await repo.getCR(client, id);
   if (!cr) return null;
-  if (cr.status === "SUBMITTED") return transition(client, { id, to: "VALIDATED", actor: actor || {}, viaChain: true });
-  if (cr.status === "VALIDATED") return transition(client, { id, to: "APPROVED", actor: actor || {}, viaChain: true });
+  const move = (to) => transition(client, { id, to, actor: actor || {}, viaChain: true, inTransaction: true });
+  if (cr.status === "SUBMITTED") return move("VALIDATED");
+  if (cr.status === "VALIDATED") return move("APPROVED");
   /*
    * An APPROVED request whose `disbursal.approved` chain has just cleared
    * (12771). There is nowhere to advance TO: the next act is `disburse`, which
@@ -2152,13 +2171,24 @@ onApproved.register("cash_request", async (client, { id, actor }) => {
    * The cleared chain is the authorisation, not the payment.
    */
   return cr;
+}, { atomic: true });
+
+/**
+ * Refused in its chain is refused (INV-42). It used to stay as it was, off
+ * everybody's list, and could still be approved on the request itself.
+ */
+onApproved.registerReject("cash_request", async (client, { id, entityRef, actor }) => {
+  const cr = await repo.getCR(client, id);
+  if (!cr || !["SUBMITTED", "VALIDATED", "APPROVED"].includes(cr.status)) return cr;
+  const reason = (await repo.lastRejectionNote(client, entityRef)) || "Refused in the approval chain";
+  return transition(client, { id, to: "REJECTED", reason, actor: actor || {}, viaChain: true, inTransaction: true });
 });
 
 module.exports = {
   createDraft, updateDraft, transition, disburse, disburseWithin, justify, importCostingLines,
   submitJustification, confirmJustification, returnJustification, attachReceipt, assertLinesOnCosting,
   closeBalance, acknowledgeReceipt, get, list, kpis,
-  requestPayment, stateForSource, withdrawForSource, recordAfterTheFact, recordLoss, setCashAdvance, payingAccounts,
+  requestPayment, stateForSource, withdrawForSource, entryReversed, recordAfterTheFact, recordLoss, setCashAdvance, payingAccounts,
   /*
    * Exported for the unit tests, not for callers — every writer of lines
    * already goes through `replaceLines`, which applies it.

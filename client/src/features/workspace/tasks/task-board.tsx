@@ -113,14 +113,13 @@
  *
  * ── THE OPEN CARD IS MARKED, AND THE PANE IS ITS OTHER HALF ────────────────
  *
- * The card in the pane wears `<IndexRow>`'s pair — the `.index-row-open` ground
- * and the 3px `--primary` rail — and `aria-current`, so "which task is the pane
+ * The card in the pane wears `<IndexRow>`'s mark, the `.index-row-open` ground
+ * with the title in the accent's ink, and `aria-current`, so "which task is the pane
  * showing" is answered on the board as well as in the pane. Guide §3.14 is
  * explicit that a master-detail screen has to say what is open, and that the
  * meaning of "this is the open one" is shared even when the geometry is local:
  * a card is not an `<IndexRow>` (it carries a Move menu), so it borrows
- * `INDEX_ROW_OPEN` and positions the rail itself, exactly as the inbox thread
- * row does.
+ * `INDEX_ROW_OPEN`, exactly as the inbox thread row does.
  *
  * `bg-card` is deliberately NOT applied to a selected card. It is a Tailwind
  * utility and `.index-row-open` lives in `@layer components`, so the utility
@@ -622,13 +621,7 @@ function TaskCardLive({
       className={cn(
         "group relative rounded-md border shadow-sm transition-opacity",
         selected
-          ? cn(
-              INDEX_ROW_OPEN,
-              // The rail, positioned here rather than borrowed from
-              // `<IndexRow>`: a flush list row and a bordered card want
-              // different insets, while the MEANING of the open one is shared.
-              "before:absolute before:inset-y-2 before:left-1 before:w-[3px] before:rounded-full before:content-['']",
-            )
+          ? INDEX_ROW_OPEN
           : "bg-card",
         isDragging && "opacity-40",
         dimmed && "opacity-60",
@@ -680,7 +673,7 @@ function TaskCardLive({
           onClick={onOpen}
           disabled={!onOpen}
           // The board's half of the master-detail bond, and the half a screen
-          // reader can hear: the ground and rail say it to the eye.
+          // reader can hear: the ground and the title say it to the eye.
           aria-current={selected ? "true" : undefined}
           title={task.title}
           className={cn(

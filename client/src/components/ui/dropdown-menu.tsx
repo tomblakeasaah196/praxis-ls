@@ -115,6 +115,7 @@ export function DropdownItem({
   to,
   disabled,
   destructive,
+  current,
   className,
 }: {
   children: React.ReactNode;
@@ -122,19 +123,25 @@ export function DropdownItem({
   to?: string;
   disabled?: boolean;
   destructive?: boolean;
+  /** A destination the reader is already in, marked as an open record is. */
+  current?: boolean;
   className?: string;
 }) {
   const cls = cn(
     ITEM_CLASS,
     destructive &&
       "text-[rgb(var(--bad))] data-[highlighted]:text-[rgb(var(--bad))]",
+    current &&
+      "index-row-open font-semibold text-primary-ink data-[highlighted]:text-primary-ink",
     className,
   );
 
   if (to) {
     return (
       <RadixMenu.Item asChild disabled={disabled} className={cls}>
-        <Link to={to}>{children}</Link>
+        <Link to={to} aria-current={current ? "page" : undefined}>
+          {children}
+        </Link>
       </RadixMenu.Item>
     );
   }

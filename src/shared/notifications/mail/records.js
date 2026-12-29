@@ -431,7 +431,7 @@ const REGISTRY = {
       on: isoDay("t.received_on"), account: "ta.label",
       invoices:
         "(SELECT string_agg(i.doc_number, ', ' ORDER BY i.doc_number) FROM payment_allocation pa " +
-        "JOIN invoice i ON i.invoice_id = pa.invoice_id WHERE pa.receipt_id = t.receipt_id)",
+        "JOIN invoice i ON i.invoice_id = pa.invoice_id WHERE pa.receipt_id = t.receipt_id AND pa.amount > 0)",
     },
     card: (r, k) => ({
       reference: r.ref, client: r.client, amount: k.money(r.amount, r.currency),
@@ -563,6 +563,30 @@ const REGISTRY = {
         [["Received on", "Reçu sur"], r.account], [["Settled against account", "Soldé contre le compte"], r.against], [["Why", "Motif"], r.note], [["Recorded by", "Saisi par"], r.by],
       ],
     }),
+  },
+  debt_change: {
+    a: ["a penalty or a new rate on a loan", "une pénalité ou un nouveau taux sur un prêt", "la pénalité ou le nouveau taux d'un prêt"],
+    from:
+      "debt_change t JOIN debt_engagement l ON l.debt_engagement_id = t.debt_engagement_id LEFT JOIN debt_party p ON p.debt_party_id = l.party_id " +
+      "LEFT JOIN app_user u ON u.user_id = t.created_by",
+    pk: "t.debt_change_id", f: true,
+    cols: {
+      ref: "l.doc_number", kind: "t.kind", amount: "t.amount", rate: "t.rate", per: "l.rate_period", currency: "l.currency",
+      party: "COALESCE(p.name, l.lender_name)", on: isoDay("t.on_day"), note: short("NULLIF(t.note, '')"), by: "u.full_name",
+    },
+    card: (r, k) => {
+      const penalty = r.kind === "PENALTY";
+      const yearly = r.per !== "MONTH";
+      const rate = penalty || !r.rate ? "" : k.say(yearly ? [`${Number(r.rate)}% a year`, `${Number(r.rate)} % par an`] : [`${Number(r.rate)}% a month`, `${Number(r.rate)} % par mois`]);
+      return {
+        reference: r.ref, who: r.party, by: r.by, amount: penalty ? k.money(r.amount, r.currency) : rate,
+        hero: amountHero(k.say(penalty ? ["Penalty", "Pénalité"] : ["New rate", "Nouveau taux"]), penalty ? k.money(r.amount, r.currency) : rate),
+        facts: [
+          [["Lender or borrower", "Prêteur ou emprunteur"], r.party], [["Loan", "Prêt"], r.ref],
+          [penalty ? ["Date", "Date"] : ["From", "À partir du"], k.day(r.on)], [["Why", "Motif"], r.note], [["Recorded by", "Saisi par"], r.by],
+        ],
+      };
+    },
   },
   cash_count: {
     a: ["a cash count", "un comptage de caisse", "le comptage de caisse"],

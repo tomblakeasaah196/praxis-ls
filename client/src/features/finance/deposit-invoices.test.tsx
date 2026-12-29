@@ -49,10 +49,10 @@ vi.mock("react-router-dom", async (original) => ({ ...(await original<Record<str
 
 const row = (over: Partial<DepositRow>): DepositRow => ({
   kind: "DEPOSIT_INVOICE", id: DI, doc_number: "DEMO-DI-2026-001", client_id: CLIENT, client_name: "Example Trading", dossier_id: FILE,
-  dossier_ref: "DEMO-SFI-2026-0007", quotation_id: QUOTE, amount: 5000000, received: 0, applied: 0, refunded: 0, refundable: [], vat_amount: 0, issued_on: "2026-12-20",
+  dossier_ref: "DEMO-SFI-2026-0007", quotation_id: QUOTE, amount: 5000000, received: 0, applied: 0, refunded: 0, left_to_deduct: 0, kept_for_refund: 0, refundable: [], vat_amount: 0, issued_on: "2026-12-20",
   received_on: null, advance_ids: [], status: "UNPAID", cancel_reason: null, ...over,
 });
-const older = row({ kind: "ADVANCE", id: OLD, doc_number: "DEMO-PRO-2026-00004", amount: 300000, received: 300000, applied: 100000, status: "PAID", advance_ids: [OLD], issued_on: "2026-11-02" });
+const older = row({ kind: "ADVANCE", id: OLD, doc_number: "DEMO-PRO-2026-00004", amount: 300000, received: 300000, applied: 100000, left_to_deduct: 200000, status: "PAID", advance_ids: [OLD], issued_on: "2026-11-02" });
 
 const file = { dossier_id: FILE, ref: "DEMO-SFI-2026-0007", client_id: CLIENT, client_name: "Example Trading", entity_id: ENTITY };
 const invoice = {
@@ -69,7 +69,7 @@ const ROUTES: Record<string, RouteFixture> = {
   "/operations": [file],
   [`/operations/${FILE}`]: file,
   "/deposit-invoices": [row({}), older],
-  "/deposit-invoices/totals": { unpaid_count: 1, unpaid_amount: 5000000, held_amount: 200000 },
+  "/deposit-invoices/totals": { unpaid_count: 1, unpaid_amount: 5000000, held_amount: 200000, kept_amount: 0 },
   "/deposit-invoices/covers": { counted: false, disbursement: 4000000, service: 1000000, vat: 0, beyond: 0 },
   [`/deposit-invoices/${DI}`]: invoice,
   "/proformas/deposit-cover": { counted: false },
@@ -358,6 +358,20 @@ describe("more than the deposit invoice asks for (INV-36)", () => {
     h.pay.mockResolvedValue({ used: [{ invoice_id: id("4"), doc_number: "DEMO-INV-2026-0007", amount: 9000000 }] });
     await recording(user);
     expect(await screen.findByText(/^9[,\s]000[,\s]000 .*was taken off invoice DEMO-INV-2026-0007\.$/)).toBeInTheDocument();
+  });
+});
+
+describe("a refund asked for, and not paid yet (INV-56)", () => {
+  // 2,000,000 held, 1,500,000 of it kept for the refund: the screen said all of it could still be deducted.
+  it("is no longer said to be left to deduct, on its line and in the total", async () => {
+    const kept = row({ received: 2000000, amount: 2000000, status: "PAID", advance_ids: [PAID_ON], left_to_deduct: 500000, kept_for_refund: 1500000 });
+    show(<ProformasPage />, FINANCE, { ...ROUTES, "/deposit-invoices": [kept], "/deposit-invoices/totals": { unpaid_count: 0, unpaid_amount: 0, held_amount: 500000, kept_amount: 1500000 } });
+    const line = await rowOf("DEMO-DI-2026-001");
+    expect(within(line).getByText("500,000 XAF")).toBeInTheDocument();
+    expect(within(line).getByText("1,500,000 XAF kept for a refund")).toBeInTheDocument();
+    expect(screen.getAllByText("Left to Deduct").length).toBeGreaterThan(1);
+    // The line on the table, the same on its phone card, and the total above.
+    await waitFor(() => expect(screen.getAllByText("1,500,000 XAF kept for a refund")).toHaveLength(3));
   });
 });
 

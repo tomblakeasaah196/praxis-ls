@@ -354,10 +354,14 @@ module.exports = {
       params.push(q.status);
       wh.push(`at.status = $${params.length}`);
     }
-    // One record's, for its own page (pending-approval.js).
     if (q.entity_ref) {
       params.push(q.entity_ref);
       wh.push(`at.entity_ref = $${params.length}`);
+    }
+    // One record's, for its own page, or each one's of a list (pending-approval.js).
+    if (Array.isArray(q.entity_refs)) {
+      params.push(q.entity_refs);
+      wh.push(`at.entity_ref = ANY($${params.length}::text[])`);
     }
     let me = null;
     if (viewer && viewer.isCeo !== true && viewer.userId) {

@@ -489,6 +489,12 @@ const STILL_NEEDS: Record<"client_id" | "dossier_id", string> = {
   dossier_id: "It has no operations file. Every invoice is recorded on the file it bills.",
 };
 
+/** What an invoice takes off, by its number: a deposit, or money paid on an invoice credited since (INV-54). */
+function takenOff(d: NonNullable<fin.InvoiceTotals["deposits"]>[number]): string {
+  if (d.kind === "RECEIPT") return d.number ? tv("Receipt {{number}}", { number: d.number }) : tv("Receipt of {{date}}", { date: dateFmt(d.received_on) });
+  return d.number ? tv("Deposit {{number}}", { number: d.number }) : tv("Deposit of {{date}}", { date: dateFmt(d.received_on) });
+}
+
 export function InvoiceSubmitForm({
   invoice,
   onClose,
@@ -639,9 +645,7 @@ export function InvoiceSubmitForm({
               <>
                 {/* Each deposit it takes off, as its paper will list them (BIL-02). */}
                 {totals.deposits?.length ? (
-                  totals.deposits.map((d) => (
-                    <Figure key={d.advance_id} label={d.number ? tv("Deposit {{number}}", { number: d.number }) : tv("Deposit of {{date}}", { date: dateFmt(d.received_on) })} value={d.amount} less />
-                  ))
+                  totals.deposits.map((d) => <Figure key={d.advance_id ?? d.receipt_id} label={takenOff(d)} value={d.amount} less />)
                 ) : (
                   <Figure label={tr("Advance to deduct")} value={totals.advance_applied} less />
                 )}
