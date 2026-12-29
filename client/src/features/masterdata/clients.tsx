@@ -43,6 +43,7 @@ import { DedupeHint } from "./dedupe-hint";
 import { CLIENT_CLEARABLE, emptiedRegistrations } from "./clear-emptied";
 import { editPatch } from "@/lib/clear-on-edit";
 import { useResource } from "@/lib/use-resource";
+import { useRevealInvalid } from "@/lib/use-reveal-invalid";
 import { useBaseCurrency } from "@/lib/use-base-currency";
 import { EntityPicker } from "@/components/entity-picker";
 import * as api from "@/lib/masterdata-api";
@@ -101,6 +102,7 @@ export function ClientForm({
   const form = useZodForm(isNew ? clientMaster.create : clientMaster.update, {
     defaultValues: initial,
   });
+  const { formRef, reveal } = useRevealInvalid<HTMLFormElement>();
 
   /**
    * `name` is the ONE field `clientMaster` hard-requires, and the form derives
@@ -199,11 +201,15 @@ export function ClientForm({
     >
       <Form
         form={form}
+        formRef={formRef}
         className="space-y-4"
         errorAliases={{ name: { to: "legal_name", message: requiredMessage("legal_name") } }}
-        onInvalid={() => void checkRequired()}
+        onInvalid={() => {
+          checkRequired();
+          reveal();
+        }}
         onSubmit={async (values) => {
-          if (!checkRequired()) return;
+          if (!checkRequired()) return reveal();
           const v = values as api.ClientInput & { legal_name?: string; trading_name?: string };
           // The legacy `name` column follows the legal (or trading) name, for
           // every FK and report that reads it (§2.1).
