@@ -14,6 +14,8 @@
  *   fileFor      the file a reader is given for their language
  *   mayMove      which Library documents can become reference documents
  *   COLOURS      the colours of a highlight
+ *   pageLink     the address of one page of a text; with `words`, they are looked
+ *                for on it, so the page opens with them lit
  *
  * No zod here, so a screen that only reads carries none. What may be SENT is
  * schemas/reference.js, which hands these on too.
@@ -116,6 +118,14 @@ function mayMove(row) {
     && !(row.signed || row.legal_record || row.replaced || row.trashed_at) && row.status !== "ARCHIVED";
 }
 
+/** Enough of a sentence to find it by, and short enough for an address. */
+const LIT_WORDS = 160;
+
+function pageLink({ document_id: doc, file_id: file, page, words }) {
+  const lit = words && (words.length <= LIT_WORDS ? words : words.slice(0, LIT_WORDS).replace(/\s+\S*$/, ""));
+  return `/library/learning?focus=${doc}&read=${file}&page=${page}${lit ? `&find=${encodeURIComponent(lit)}` : ""}`;
+}
+
 // Named exports: see schemas/common.js.
 exports.TOPICS = TOPICS;
 exports.BLOCS = BLOCS;
@@ -132,3 +142,4 @@ exports.missing = missing;
 exports.languagesOf = languagesOf;
 exports.fileFor = fileFor;
 exports.mayMove = mayMove;
+exports.pageLink = pageLink;

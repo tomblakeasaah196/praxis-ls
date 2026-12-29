@@ -21,6 +21,23 @@ export type Area = [page: number, x: number, y: number, w: number, h: number];
 export type Colour = (typeof rules.COLOURS)[number];
 export type Highlight = { highlight_id: string; page: number; colour: Colour; words: string; areas: Area[] };
 
+/** A page Praxis AI found for a question. `sentence` is the text's own words, or null when the page is too hard to read to quote. */
+export type FoundPage = {
+  document_id: string;
+  file_id: string;
+  page: number;
+  scope: ReferenceScope;
+  title_en: string | null;
+  title_fr: string | null;
+  edition: string | null;
+  language: "fr" | "en" | "both" | null;
+  chapter: string | null;
+  sentence: string | null;
+  link: string;
+  /** The same page, with the sentence looked for on it. */
+  shown: string;
+};
+
 const at = ({ shelf, id }: ReadingItem) => `/reference/reading/${shelf}/${encodeURIComponent(id)}`;
 
 export const readingApi = {
@@ -28,6 +45,9 @@ export const readingApi = {
   stop: (item: ReadingItem, page: number) => tenant(at(item), { method: "PUT", body: { page } }),
   highlight: (item: ReadingItem, h: Highlight, replaces: string[]) => tenant(`${at(item)}/highlights`, { method: "POST", body: { ...h, replaces } }),
   recolour: (id: string, colour: Colour) => tenant(`/reference/reading/highlights/${id}`, { method: "PATCH", body: { colour } }),
+  /** The pages of Learning that answer a question, best first. `within`: the text being read, asked first. */
+  ask: async (question: string, within: string | null) =>
+    (await tenant<{ pages: FoundPage[] }>("/reference/ask", { method: "POST", body: within ? { question, within } : { question } })).pages,
   unhighlight: (id: string) => tenant(`/reference/reading/highlights/${id}`, { method: "DELETE" }),
   find: async (scope: ReferenceScope, fileId: string, q: string, signal: AbortSignal) =>
     (await tenant<{ pages: FoundOn[] }>(`/reference/${scope}/files/${fileId}/find?q=${encodeURIComponent(q.slice(0, findWords.MAX_QUERY))}`, { signal })).pages,

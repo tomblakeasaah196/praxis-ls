@@ -21,6 +21,9 @@ import Underline from "@tiptap/extension-underline";
 import type { NoteDoc, NoteFrom } from "@shared";
 import { cn } from "@/lib/cn";
 import { tr, trc, tv } from "@/lib/i18n";
+import { useAiEnabled } from "@/components/ai-actions";
+import { AskLine, type Question } from "./ask-line";
+import { AskUnder } from "./ask-praxis";
 import { BoldIcon, BulletsIcon, HeadingIcon, HighlightIcon, StarIcon, TickBoxIcon } from "./note-icons";
 import { takeWords } from "./note-speech";
 import { NoteTools, TidyBar } from "./note-tools";
@@ -32,7 +35,7 @@ import { ToolButton } from "./tool-button";
 import type { NoteSession } from "./note-sessions";
 import "./notes.css";
 
-const extensions = (openFrom: (from: NoteFrom) => void) => [
+const extensions = (openFrom: (from: NoteFrom) => void, onQuestions: ((list: Question[]) => void) | null) => [
   StarterKit.configure({ heading: { levels: [2] }, blockquote: false, code: false, codeBlock: false, horizontalRule: false }),
   Underline,
   Highlight,
@@ -46,6 +49,7 @@ const extensions = (openFrom: (from: NoteFrom) => void) => [
   StarLine,
   TaskLine,
   QuoteLine.configure({ open: openFrom }),
+  ...(onQuestions ? [AskLine.configure({ onQuestions })] : []),
 ];
 
 const MARKS: { key: string; label: () => string; Icon: (p: { filled?: boolean }) => React.JSX.Element; on: (e: Editor) => boolean; run: (e: Editor) => void }[] = [
@@ -121,8 +125,10 @@ export default function NoteEditor({
   const open = useOpenFrom();
   const openFrom = React.useRef(open);
   openFrom.current = open;
+  const ai = useAiEnabled();
+  const [questions, setQuestions] = React.useState<readonly Question[]>([]);
   const editor = useEditor({
-    extensions: extensions((from) => openFrom.current(from)),
+    extensions: extensions((from) => openFrom.current(from), ai ? setQuestions : null),
     content: session.doc as JSONContent,
     editorProps: {
       attributes: { class: "note-doc text-base md:text-[15px]", role: "textbox", "aria-multiline": "true", "aria-label": tr("Note") },
@@ -164,6 +170,7 @@ export default function NoteEditor({
       >
         {before}
         <EditorContent editor={editor} aria-busy={tidying} className={cn("transition-opacity", tidying && "opacity-50")} />
+        <AskUnder questions={questions} />
       </div>
       <TidyBar session={session} />
       <div className="flex shrink-0 items-center gap-1 border-t border-border px-2 py-1">

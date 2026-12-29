@@ -280,6 +280,35 @@ from **Full Screen** on every PDF of the Library, where the small view stays as 
 - One that covers others takes their place. A text deleted for good takes its highlights and reading places
   with it (`reference.forget.js`), for Learning and for the Library's Trash.
 
+### Praxis AI finds the page
+
+A question in French or English opens the right page and shows the sentence that is on it (owner,
+29/12/2026). **It finds and it does not explain.** The sentence is cut out of the page word for word
+(`reference.find.js`); no model writes any of it, so a law cannot be misquoted.
+
+- **Where it is asked.** A line of a note that ends with a question mark has an Ask Praxis AI button under it
+  (`client/src/features/notes/ask-praxis.tsx`), and the assistant has the tool `find_in_learning`
+  (`reference.ai.js`), whose answer comes with the rule to quote, to link and to add nothing. From a note,
+  the text being read is asked first, and the others only when it says nothing. The answer is drawn beside the
+  note and never kept in it.
+- **What opens** is the page with the sentence lit on it: `&find=<words>` after the page in the address
+  (`pageLink` in `packages/shared/rules/reference.js`), which the reader looks for as if it had been typed.
+- **Passages.** When a page's words are read, they are cut into passages of a few sentences
+  (`reference.passages.js`), one per article where the text has articles; a list of contents gives none.
+  They are kept in `reference_passage` (platform 0157, tenant 16360): the place of the words, the terms they
+  are found by, and their meaning once it is learnt. Not in `ai_source`: the re-index of a deploy removes
+  from there what is not a document of the release, and would make it forget.
+- **By words always, by meaning when it can** (`reference.ranking.js`). Words need no vendor. Meaning is what
+  finds a French page for an English question. "Article 45" is found by its number, and asked how long or how
+  much, a sentence with a figure comes first. When nothing answers well enough, it says so.
+- **What is searched is what is on the shelf**: published files. Before a new edition replaces another its
+  passages are ready, and the old one's are deleted in the same step as Publish. `reference-learn` (at boot,
+  then every fifteen minutes) learns the Included texts on our account, once for every company. A company's
+  own are learnt with its AI memory (`ai-memory-refresh`), and only when `ai.vectorization` is on: off,
+  nothing of them is sent anywhere, and they are still found by their words.
+- **Hard to read, never quoted.** A page marked `unsure` is opened and not quoted, and so is a sentence that
+  holds one `doubtful` word (Scans, below).
+
 ### Scans
 
 A scan becomes searchable by itself, on our own server, for free. Nobody is asked anything.

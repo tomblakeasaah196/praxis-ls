@@ -80,11 +80,13 @@ export function fileIn(doc: ReferenceDocument, fileId: string): { edition: Refer
   return null;
 }
 
-/** The text over the whole screen. Its address (`read`, and `page` in a link) opens it again, at that page. */
-export function ReadText({ doc, fileId, page, onFile, onClose }: {
+/** The text over the whole screen. Its address (`read`, and `page` in a link) opens it again, at that page; `find` lights a sentence on it. */
+export function ReadText({ doc, fileId, page, words: lit, onFile, onClose }: {
   doc: ReferenceDocument;
   fileId: string;
   page: number | null;
+  /** The sentence the link shows on that page. */
+  words?: string | null;
   /** The same text in its other language. */
   onFile: (fileId: string) => void;
   onClose: () => void;
@@ -114,11 +116,12 @@ export function ReadText({ doc, fileId, page, onFile, onClose }: {
       source={source}
       place={{ shelf: scope, id: file.file_id }}
       page={page}
+      words={lit}
       search={(q, signal) => readingApi.find(scope, file.file_id, q, signal)}
       noSearch={noSearch(file, left)}
       scanWords={words}
       onDownload={() => void referenceApi.download(doc, edition, file).catch((e) => toast.error(errMsg(e)))}
-      linkTo={(n) => `/library/learning?focus=${doc.document_id}&read=${file.file_id}&page=${n}`}
+      linkTo={(n) => rules.pageLink({ document_id: doc.document_id, file_id: file.file_id, page: n })}
       onClose={onClose}
     />
   );

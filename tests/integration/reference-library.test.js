@@ -10,7 +10,9 @@
  *     and not found by search;
  *   - a file with no source is never published, by the routes nor by the table;
  *   - French and English of one document, each in its reader's language;
- *   - a scan can be read at once and is searched once its pages were read.
+ *   - a scan can be read at once and is searched once its pages were read;
+ *   - Praxis AI finds the page of what is on the shelf, in either language, and
+ *     of nothing else; a deploy does not make it forget.
  *
  * Two connections, each in one transaction that is rolled back: nothing stays.
  * The second company is the same migrated schema under another name (`sandbox`).
@@ -43,6 +45,28 @@ jest.mock("../../src/jobs/queue-producer", () => ({ enqueue: jest.fn(async (name
 // Reading a picture is tests/unit/scan-words and the measures in the doc; here, what is done with it.
 const mockPage = jest.fn();
 jest.mock("../../src/services/scan-page", () => ({ read: (job) => mockPage(job), available: async () => true }));
+
+/*
+ * A vendor that knows three subjects and says each the same in both languages:
+ * what a real one does, in as many numbers. `mockAi.texts` is all it was sent.
+ */
+const mockAi = { away: false, off: false, budget: false, texts: [] };
+const mockSubjects = [/maternit/i, /trial|essai|probation/i, /declar|déclar/i];
+jest.mock("../../src/services/ai/embeddings.service", () => {
+  // A question about none of the three is near none of the texts about none of them.
+  const meaning = (text, asked) => {
+    const v = new Array(1536).fill(0);
+    mockSubjects.forEach((s, n) => { if (s.test(text)) v[n] = 1; });
+    if (!v.some(Boolean)) v[asked ? 9 : 8] = 1;
+    return v;
+  };
+  const embedBatch = async (_c, texts) => (mockAi.away ? [] : (mockAi.texts.push(...texts), texts.map((t) => meaning(t))));
+  return { dim: 1536, embedBatch, embedOne: async (c, t) => ((await embedBatch(c, [t])).length ? meaning(t, true) : null), currentModel: async () => "test-model" };
+});
+jest.mock("../../src/modules/ai/governance/governance.service", () => ({
+  ...jest.requireActual("../../src/modules/ai/governance/governance.service"),
+  canUseFeature: async () => ({ allowed: !mockAi.off && !mockAi.budget, budget_used_up: mockAi.budget }),
+}));
 
 const FRENCH = "Le déclarant est tenu de déposer la déclaration en douane dans les délais fixés par la présente loi, et les droits sont dus par le propriétaire des marchandises. ";
 const ENGLISH = "The declarant shall lodge the customs declaration within the time set by this law, and the duties are owed by the owner of the goods. ";
@@ -104,7 +128,7 @@ d("the Learning library", () => {
     platformPool = platformDb.getPool();
     platformClient = await begun(platformPool);
     jest.spyOn(platformDb, "query").mockImplementation((sql, params) => platformClient.query(sql, params));
-    jest.spyOn(platformDb, "getPool").mockReturnValue({ connect: async () => ({ query: (s, p) => platformClient.query(s, p), release: () => undefined }) });
+    jest.spyOn(platformDb, "getPool").mockReturnValue({ query: (s, p) => platformClient.query(s, p), connect: async () => ({ query: (s, p) => platformClient.query(s, p), release: () => undefined }) });
 
     routes = require("../../src/modules/vault/reference/reference.routes");
     service = require("../../src/modules/vault/reference/reference.service");
@@ -602,6 +626,181 @@ d("the Learning library", () => {
       expect(data.incomplete).toBe(true);
       expect(data.documents.length).toBeGreaterThan(0);
       spy.mockRestore();
+    });
+  });
+
+  describe("Praxis AI finds the page", () => {
+    const api = () => as("uploader");
+    const ask = async (question, { who = as(null), ...rest } = {}) => (await who.post("/reference/ask").send({ question, ...rest }).expect(200)).body.data.pages;
+    const memory = (on, c = companyA) => c.query(
+      "INSERT INTO feature_state (feature_key, state) VALUES ('ai.vectorization', $1) ON CONFLICT (feature_key) DO UPDATE SET state = EXCLUDED.state", [on ? "on" : "off"]);
+    const learn = () => service.learnOwn((fn) => fn(companyA), {});
+    const kept = async (fileId) => (await companyA.query("SELECT count(*)::int AS n, count(embedding)::int AS learnt FROM reference_passage WHERE file_id = $1", [fileId])).rows[0];
+    const LEAVE = "Article 84. Toute femme enceinte a droit à un congé de maternité de quatorze (14) semaines, et les droits de la salariée sont ceux de la loi.";
+    let doc;
+
+    beforeAll(async () => {
+      const essai = "Article 28. Le contrat est passé à l'essai par écrit, et la durée de cette période est fixée par les parties dans le contrat.";
+      const trial = "Section 28. The contract may begin with a trial period, and the length of that period is set by the parties in the contract.";
+      const leave = "Section 84. The mother is entitled to maternity leave of fourteen (14) weeks, and the rights of the worker are those of the law.";
+      files.labourFr = await pdf([essai, LEAVE]);
+      files.labourEn = await pdf([trial, "This page of the law is about the inspection of the places of work and of the tools that are in use there.", leave]);
+      files.newFr = await pdf(["Article 1. Le présent code est celui de la nouvelle édition et il est applicable dans les entreprises.", "Article 84. Toute femme enceinte a droit à un congé de maternité de seize (16) semaines, et les droits de la salariée sont ceux de la loi."]);
+      await memory(true);
+      doc = await published(api(), "Labour Code", ["labourFr", "labourEn"]);
+      await learn();
+    });
+    beforeEach(() => Object.assign(mockAi, { away: false, off: false, budget: false, texts: [] }));
+
+    it("opens the right page in the language of the question, with the sentence as it is written there", async () => {
+      const [fr] = await ask("Quelle est la durée du congé de maternité ?");
+      expect(fr).toMatchObject({ scope: "own", title_en: "Labour Code", language: "fr", page: 2, chapter: "Chapter 2", sentence: LEAVE });
+      expect(fr.link).toBe(`/library/learning?focus=${doc.document_id}&read=${fr.file_id}&page=2`);
+      expect(fr.shown).toContain(`${fr.link}&find=Article%2084.`);
+      const [en] = await ask("How long is maternity leave?");
+      expect(en).toMatchObject({ language: "en", page: 3, sentence: expect.stringContaining("fourteen (14) weeks") });
+      expect((await ask("article 28 of the labour code"))[0]).toMatchObject({ page: 1, language: "en", sentence: expect.stringMatching(/^Section 28\./) });
+      expect(await ask("Que mange-t-on à midi aujourd'hui ?")).toEqual([]);
+      expect((await as(null).post("/reference/ask").send({ question: "x" })).status).toBe(422);
+    });
+
+    it("answers from a text that exists in one language only, whatever the question is written in", async () => {
+      await published(api(), "Trial Decree", ["labourFr"]);
+      await api().post(`/reference/own/${doc.document_id}/unpublish`).expect(200);
+      await learn();
+      expect((await ask("How long is maternity leave?"))[0]).toMatchObject({ title_en: "Trial Decree", language: "fr", page: 2, sentence: LEAVE });
+      await api().post(`/reference/own/editions/${doc.edition.edition_id}/publish`).expect(200);
+    });
+
+    it("answers from the text being read first", async () => {
+      const other = await published(api(), "Reading This One", ["labourFr"]);
+      await learn();
+      const { file_id: within } = other.edition.files[0];
+      expect((await ask("Quelle est la durée du congé de maternité ?", { within })).map((p) => p.document_id)).toEqual([other.document_id]);
+      // It has nothing on it: the others are asked.
+      await companyA.query("DELETE FROM reference_passage WHERE file_id = $1", [within]);
+      expect((await ask("Quelle est la durée du congé de maternité ?", { within })).map((p) => p.document_id)).not.toContain(other.document_id);
+    });
+
+    it("never finds a draft, a replaced edition, a document taken off the shelf or another company's", async () => {
+      const q = "Quelle est la durée du congé de maternité ?";
+      const mine = await published(api(), "Only Here", ["labourFr"]);
+      await learn();
+      const pagesOf = async (options) => (await ask(q, options)).filter((p) => p.title_en === "Only Here");
+      const { file_id: old } = mine.edition.files[0];
+      const inside = { within: old };
+      expect(await pagesOf(inside)).toHaveLength(1);
+      expect(await ask(q, { who: as(null, { company: companyB, slug: "other" }) })).toEqual([]);
+
+      // The next edition is learnt while nobody is shown it...
+      const draft = (await api().post(`/reference/own/${mine.document_id}/editions`).expect(201)).body.data.draft;
+      const next = (await upload(api(), draft.edition_id, files.newFr)).body.data.draft.files[0].file_id;
+      await readQueued(own, companyA);
+      await learn();
+      expect(await kept(next)).toEqual({ n: 2, learnt: 2 });
+      expect((await pagesOf(inside))[0].sentence).toContain("quatorze (14)");
+      // ...and takes the place of the one before in one step.
+      await api().patch(`/reference/own/files/${next}`).send(SOURCE).expect(200);
+      await api().post(`/reference/own/editions/${draft.edition_id}/publish`).expect(200);
+      expect((await pagesOf({ within: next })).map((p) => [p.file_id, p.sentence])).toEqual([[next, expect.stringContaining("seize (16)")]]);
+      expect(await kept(old)).toEqual({ n: 0, learnt: 0 });
+      await service.tidy(companyA, { tenantMeta: { slug: "acme" }, env: "live" });
+      expect(await kept(old)).toEqual({ n: 0, learnt: 0 });
+
+      await api().post(`/reference/own/${mine.document_id}/unpublish`).expect(200);
+      expect(await pagesOf()).toEqual([]);
+      await api().post(`/reference/own/editions/${draft.edition_id}/publish`).expect(200);
+      expect(await pagesOf({ within: next })).toHaveLength(1);
+      await api().delete(`/reference/own/${mine.document_id}`).expect(200);
+      expect(await pagesOf()).toEqual([]);
+    });
+
+    it("sends nothing of a company that keeps no AI memory, and still finds its texts by their words", async () => {
+      await memory(false);
+      const quiet = await published(api(), "Quiet Code", ["labourFr"]);
+      expect(await learn()).toEqual({ skipped: "ai.vectorization off" });
+      expect(await kept(quiet.edition.files[0].file_id)).toEqual({ n: 2, learnt: 0 });
+      expect(mockAi.texts).toEqual([]);
+      const within = quiet.edition.files[0].file_id;
+      expect((await ask("congé de maternité", { within }))[0]).toMatchObject({ page: 2, sentence: LEAVE });
+      // What it learnt before is not read either: only the question itself was sent.
+      expect((await ask("How long is maternity leave?", { within })).filter((p) => p.language === "fr")).toEqual([]);
+      await memory(true);
+    });
+
+    it("answers by words while the vendor is away, and learns when it is back", async () => {
+      mockAi.away = true;
+      const late = await published(api(), "Late Code", ["labourFr"]);
+      expect(await learn()).toEqual({ cut: 0, learnt: 0, waiting: true });
+      const within = late.edition.files[0].file_id;
+      expect((await ask("congé de maternité", { within }))[0]).toMatchObject({ page: 2 });
+      mockAi.away = false;
+      expect((await learn()).learnt).toBe(4); // and the two pages of the quiet one
+      expect(mockAi.texts).toContainEqual(expect.stringMatching(/^Late Code\nArticle 28\./));
+      expect(await learn()).toEqual({ cut: 0, learnt: 0 });
+    });
+
+    it("is not made to forget by a deploy, and learns again what an earlier release read", async () => {
+      const staff = staffApp();
+      let shared = (await staff.post("/reference/own").send({ title_en: "Everyone's Labour Act", topic: "labour", region: "OHADA" }).expect(201)).body.data;
+      shared = (await upload(staff, shared.draft.edition_id, files.labourEn)).body.data;
+      await readQueued(included, platformClient);
+      await staff.patch(`/reference/own/editions/${shared.draft.edition_id}`).send({ label: "2020", text_date: "2020-01-01" }).expect(200);
+      const { file_id: within } = shared.draft.files[0];
+      await staff.patch(`/reference/own/files/${within}`).send({ ...SOURCE, right_to_share: "official" }).expect(200);
+      await staff.post(`/reference/own/editions/${shared.draft.edition_id}/publish`).expect(200);
+      await included.learn((fn) => fn(platformClient));
+      const seenBy = async () => (await ask("How long is maternity leave?", { within, who: as(null, { company: companyB, slug: "other" }) })).map((p) => [p.scope, p.page]);
+      expect(await seenBy()).toEqual([["included", 3]]);
+
+      // What scripts/ai/reindex.js does at each deploy: keep the texts of the release, remove every other source.
+      await require("../../src/services/ai/ingest.service").ingestGlobal([{ kind: "doc", ref: "doc/ONLY.md", title: "Only", content: "The only text of this release." }], { prune: true });
+      expect(await seenBy()).toEqual([["included", 3]]);
+
+      await platformClient.query("DELETE FROM platform.reference_passage WHERE file_id = $1", [within]);
+      await platformClient.query("UPDATE platform.reference_file SET passages_v = 0 WHERE file_id = $1", [within]);
+      expect(await seenBy()).toEqual([]);
+      expect(await included.learn((fn) => fn(platformClient))).toMatchObject({ cut: expect.any(Number), learnt: 3 });
+      expect(await seenBy()).toEqual([["included", 3]]);
+    });
+
+    it("opens a page of a scan and quotes only what was read for sure", async () => {
+      const scanned = async (title, page) => {
+        let paper = (await api().post("/reference/own").send({ title_en: title, topic: "customs", region: "CEMAC" }).expect(201)).body.data;
+        paper = (await upload(api(), paper.draft.edition_id, files.scan)).body.data;
+        await readQueued(own, companyA);
+        const { file_id: id } = paper.draft.files[0];
+        mockPage.mockReset().mockResolvedValue(page);
+        await own.readScan((fn) => fn(companyA), id, { ask: async () => null, done: async () => {}, stopping: () => false });
+        await api().patch(`/reference/own/files/${id}`).send({ ...SOURCE, language: "fr" }).expect(200);
+        await api().post(`/reference/own/editions/${paper.draft.edition_id}/publish`).expect(200);
+        return (await ask("congé de maternité", { within: id }))[0];
+      };
+      expect((await scanned("Clean Scan", seen(LEAVE))).sentence).toBe(LEAVE);
+      const one = seen(LEAVE);
+      one.words.find((w) => w.text === "quatorze").sure = 20;
+      expect(await scanned("One Doubt", one)).toMatchObject({ page: 1, sentence: null });
+      expect(await scanned("Hard To Read", seen(LEAVE, { bad: true }))).toMatchObject({ page: 1, sentence: null });
+    });
+
+    it("says when Praxis AI is off or its budget is used up", async () => {
+      const asked = () => as(null, { slug: "budget" }).post("/reference/ask").send({ question: "congé de maternité" });
+      mockAi.off = true;
+      expect((await asked().expect(403)).body.error.code).toBe("AI_UNAVAILABLE");
+      Object.assign(mockAi, { off: false, budget: true });
+      expect((await asked().expect(403)).body.error.code).toBe("AI_BUDGET_USED_UP");
+    });
+
+    it("gives the assistant the page, the sentence and the rule not to explain", async () => {
+      const { findInLearning } = require("../../src/modules/vault/reference/reference.ai");
+      const { buildSources } = require("../../src/services/ai/answer-sources");
+      const out = await findInLearning(companyA, { question: "Quelle est la durée du congé de maternité ?" }, { user_id: PERSON });
+      expect(out.pages.find((p) => p.sentence)).toMatchObject({ sentence: LEAVE, link: expect.stringMatching(/^\/library\/learning\?focus=.+&page=\d$/) });
+      expect(out.how_to_answer).toContain("you do not explain the law");
+      const [chip] = buildSources([{ actionKey: "find_in_learning", result: out }]);
+      expect(chip).toMatchObject({ label: expect.stringMatching(/ · p\. \d$/), href: expect.stringContaining("&find="), kind: "record" });
+      expect(await findInLearning(companyA, { question: "congé de maternité" }, null)).toEqual({ pages: [] });
+      expect((await findInLearning(companyA, { question: "Que mange-t-on à midi ?" }, { user_id: PERSON })).how_to_answer).toContain("do not answer from memory");
     });
   });
 

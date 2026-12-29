@@ -35,6 +35,8 @@ function shelf(total) {
       languageSeen: jest.fn(async (_db, _id, l) => { file.language = l; }),
       finishScan: async () => (file.scan_state === "reading" ? Object.assign(file, { scan_state: "ready" }) : null),
       setScan: async (_db, _id, state) => { file.scan_state = state; },
+      savePassages: async () => {},
+      cutBy: async () => {},
     },
   };
 }

@@ -154,15 +154,22 @@ export async function noteDown(quote: { text: string; from: NoteFrom }, { show: 
   return true;
 }
 
-let turn: ((to: string) => boolean) | null = null;
-/** The text on screen turns to its own pages: a line of a note that leads to one of them does not open it again. */
-export function turnsPages(fn: (to: string) => boolean): () => void {
-  turn = fn;
+type OnScreen = { turn: (to: string) => boolean; text: () => string | null };
+let onScreen: OnScreen | null = null;
+/**
+ * The text on screen turns to its own pages: a line of a note that leads to one
+ * of them does not open it again. `text`: its file in Learning, which a question
+ * in a note is asked of first; null for any other PDF.
+ */
+export function turnsPages(turn: OnScreen["turn"], text: OnScreen["text"] = () => null): () => void {
+  const mine = { turn, text };
+  onScreen = mine;
   return () => {
-    if (turn === fn) turn = null;
+    if (onScreen === mine) onScreen = null;
   };
 }
-export const turnTo = (to: string): boolean => turn?.(to) ?? false;
+export const turnTo = (to: string): boolean => onScreen?.turn(to) ?? false;
+export const textBeingRead = (): string | null => onScreen?.text() ?? null;
 
 export const showView = (view: NotesView) => set({ view });
 /** The note on screen was deleted: the list, and a blank note beside it. */

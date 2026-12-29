@@ -28,5 +28,6 @@ module.exports = async function referenceScan(job) {
     stopping: stopping.isStopping,
   });
   if (out.more) await service.queueScan(scope, fileId, out.from, ours ? {} : { tenantMeta, env });
+  else await (ours ? service.included.learn : service.learnOwn)(withDb, { fileId });
   return out;
 };

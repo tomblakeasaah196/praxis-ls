@@ -26,6 +26,7 @@ module.exports = {
   highlight: body(shared.highlight),
   highlightId: params(z.object({ highlightId: uuid }).strict()),
   recolour: body(shared.recolour),
+  ask: body(shared.ask),
   words: query(z.object({ q: z.string().trim().min(1).max(findWords.MAX_QUERY) }).strict()),
   editionId: params(z.object({ editionId: uuid }).strict()),
   fileId: params(z.object({ fileId: uuid }).strict()),

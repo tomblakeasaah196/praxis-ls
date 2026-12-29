@@ -72,6 +72,9 @@ const highlight = z
 
 const recolour = z.object({ colour }).strict();
 
+/** A question for Praxis AI: which page answers it? `within`: the text being read, asked first. */
+const ask = z.object({ question: text(300).min(2), within: z.string().guid().optional() }).strict();
+
 // Named exports: see common.js.
 exports.create = create;
 exports.change = change;
@@ -82,4 +85,5 @@ exports.scan = scan;
 exports.fromDocument = fromDocument;
 exports.highlight = highlight;
 exports.recolour = recolour;
+exports.ask = ask;
 for (const [name, value] of Object.entries(rules)) exports[name] = value;

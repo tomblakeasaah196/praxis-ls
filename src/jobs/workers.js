@@ -170,6 +170,7 @@ const PROCESSORS = [
   // time and at low priority: it runs in the server's spare time, for minutes.
   { name: "reference-scan", concurrency: 1, handler: require("./handlers/reference-scan") },
   { name: "reference-tidy", concurrency: 1, handler: require("./handlers/reference-tidy") },
+  { name: "reference-learn", concurrency: 1, handler: require("./handlers/reference-learn") },
   // Purge console (PRG-01 to PRG-04): quarantined files destroyed after 30 days, stale Approve links expired.
   { name: "purge-sweep", concurrency: 1, handler: require("./handlers/purge-sweep") },
   // Help Center search (doc/HELP_CENTER.md §8.3): the meaning index, embedded once per piece of Help text.
@@ -641,6 +642,11 @@ async function scheduleRecurring() {
   // The shared reference texts: the same for theirs, and a file whose words were never read is asked for
   // again. A company's own are tidied with its Trash, nightly.
   await enqueue("reference-tidy", "tick", {}, { repeat: { every: 6 * 60 * 60 * 1000 }, removeOnComplete: true, removeOnFail: 50 });
+
+  // And what Praxis AI has not learnt of them yet: at boot (texts read by an earlier release) and
+  // every fifteen minutes. A tick with nothing new is two queries.
+  await enqueue("reference-learn", "boot", {}, { removeOnComplete: true, removeOnFail: 50 });
+  await enqueue("reference-learn", "tick", {}, { repeat: { every: 15 * 60 * 1000 }, removeOnComplete: true, removeOnFail: 50 });
 
   // Purge console: a quarantine is kept 30 days and an Approve link 72 hours, so every six hours
   // keeps both promises within a quarter of a day. A pass with nothing due is three queries.

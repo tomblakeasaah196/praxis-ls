@@ -13073,6 +13073,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/reference/ask": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
     "POST /api/tenant/reference/own/": {
       "auth": true,
       "rbac": true,

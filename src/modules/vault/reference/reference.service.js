@@ -11,6 +11,7 @@ const { logger } = require("../../../config/logger");
 const { audit } = require("../../../shared/events/emit");
 const platformDb = require("../../../services/platform/db");
 const { enqueue } = require("../../../jobs/queue-producer");
+const { isVectorizationOn } = require("../../../services/ai/memory-access");
 const vault = require("../document_vault/document_vault.service");
 const trash = require("../document_vault/document_vault.trash");
 const { engineFor } = require("./reference.engine");
@@ -92,6 +93,15 @@ async function queueScan(scope, fileId, from, where = {}) {
   await enqueue("reference-scan", "pages", { scope, fileId, ...where }, {
     jobId: `reference-scan-${fileId}-${from}`, attempts: 5, backoff: { type: "exponential", delay: 60000 }, removeOnComplete: true, removeOnFail: true,
   });
+}
+
+/**
+ * Praxis AI learns the company's own texts, where the company keeps an AI memory:
+ * switched off, nothing of them is sent, and they are found by their words alone.
+ */
+async function learnOwn(withDb, options) {
+  if (!(await withDb((c) => isVectorizationOn(c)))) return { skipped: "ai.vectorization off" };
+  return own.learn(withDb, options);
 }
 
 /** A scan of the company's own is ready: whoever added it, or asked for it again, is told. */
@@ -252,4 +262,4 @@ async function leaveLibrary(c, ctx, doc) {
   await own.repo.setMovedFrom(c, doc.document_id, null);
 }
 
-module.exports = { MODULE, list, get, fileOf, textOf, writes, removed, remove, restore, destroy, tidy, fromDocument, queueReading, queueScan, tellScanned, included, own };
+module.exports = { MODULE, list, get, fileOf, textOf, writes, removed, remove, restore, destroy, tidy, fromDocument, queueReading, queueScan, learnOwn, tellScanned, included, own };

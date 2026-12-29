@@ -72,6 +72,8 @@ export type ReaderProps = {
   place?: ReadingItem;
   /** The exact page a link asked for. */
   page?: number | null;
+  /** Words to show on that page: they are looked for as if typed. */
+  words?: string | null;
   /** Finds words on the server; without it, in the PDF itself. */
   search?: Search;
   /** Why the words cannot be looked for yet. */
@@ -138,8 +140,8 @@ export function Reader(props: ReaderProps) {
   /** The one it opens on again. */
   const lastSide = React.useRef<Side>("chapters");
   if (side) lastSide.current = side;
-  const [searching, setSearching] = React.useState(false);
-  const [typed, setTyped] = React.useState("");
+  const [searching, setSearching] = React.useState(Boolean(props.words));
+  const [typed, setTyped] = React.useState(props.words ?? "");
 
   const desk = React.useRef<DeskHandle>(null);
   const pages = React.useRef<HTMLDivElement>(null);
@@ -155,7 +157,17 @@ export function Reader(props: ReaderProps) {
 
   const goTo = (n: number, share?: number) => desk.current?.goTo(n, share);
   const marks = useHighlights(props.place, kept);
-  const notes = useMyNotes({ wide, roomy, linkTo, goTo, title, makeRoom: () => setSide(null) });
+  const notes = useMyNotes({
+    wide, roomy, linkTo, goTo, title,
+    makeRoom: () => setSide(null),
+    text: props.place && props.place.shelf !== "vault" ? props.place.id : null,
+    show: (n, words) => {
+      goTo(n);
+      pageRef.current = n; // the search starts from there, before the page has been drawn
+      setTyped(words);
+      setSearching(true);
+    },
+  });
   const openSearch = () => {
     setSearching(true);
     requestAnimationFrame(() => {
@@ -522,12 +534,16 @@ export function Reader(props: ReaderProps) {
 }
 
 /** My Notes, from the page being read: beside it with the room, over it without. */
-function useMyNotes({ wide, roomy, linkTo, goTo, title, makeRoom }: Pick<ReaderProps, "linkTo" | "title"> & {
+function useMyNotes({ wide, roomy, linkTo, goTo, title, makeRoom, text, show }: Pick<ReaderProps, "linkTo" | "title"> & {
   wide: boolean;
   roomy: boolean;
   goTo: (page: number) => void;
   /** The chapters go: a narrow screen has no room for both and the page. */
   makeRoom: () => void;
+  /** This file in Learning. */
+  text: string | null;
+  /** Turn to a page with these words lit on it. */
+  show: (page: number, words: string) => void;
 }) {
   const { open } = useNotes();
   const toast = useToast();
@@ -538,17 +554,19 @@ function useMyNotes({ wide, roomy, linkTo, goTo, title, makeRoom }: Pick<ReaderP
   }, [wide]);
   React.useEffect(() => () => besideThePage(false), []);
 
-  const now = React.useRef({ linkTo, goTo, makeRoom });
-  now.current = { linkTo, goTo, makeRoom };
+  const now = React.useRef({ linkTo, goTo, makeRoom, text, show });
+  now.current = { linkTo, goTo, makeRoom, text, show };
   // A line of a note that leads to this text turns to its page, and does not open it again.
   React.useEffect(
     () =>
       turnsPages((to) => {
-        const page = Number(/[?&]page=(\d+)$/.exec(to)?.[1]);
-        if (!page || now.current.linkTo?.(page) !== to) return false;
-        now.current.goTo(page);
+        const [, link, n, words] = /^(.*[?&]page=(\d+))(?:&find=([^&]+))?$/.exec(to) ?? [];
+        const page = Number(n);
+        if (!page || now.current.linkTo?.(page) !== link) return false;
+        if (words) now.current.show(page, decodeURIComponent(words));
+        else now.current.goTo(page);
         return true;
-      }),
+      }, () => now.current.text),
     [],
   );
   React.useEffect(() => {

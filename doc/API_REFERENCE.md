@@ -2510,6 +2510,7 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/reference/:scope/files/:fileId/find` | — |
 | GET | `/api/tenant/reference/:scope/files/:fileId/map` | — |
 | GET | `/api/tenant/reference/:scope/files/:fileId/pages/:page/words` | — |
+| POST | `/api/tenant/reference/ask` | — |
 | POST | `/api/tenant/reference/own/` | — |
 | DELETE | `/api/tenant/reference/own/:documentId` | — |
 | PATCH | `/api/tenant/reference/own/:documentId` | — |

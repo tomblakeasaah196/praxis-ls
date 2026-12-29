@@ -240,3 +240,11 @@
     min-height: 36px;
   }
 }
+
+/* Under a line that asks something: Ask Praxis AI, and what it found (ask-praxis.tsx). */
+.note-doc .note-ask {
+  margin: 2px 0 8px;
+  padding: 0 6px;
+  line-height: 1.5;
+  user-select: none;
+}

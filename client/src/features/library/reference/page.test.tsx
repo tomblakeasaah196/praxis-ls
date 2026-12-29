@@ -72,7 +72,16 @@ describe("full screen", () => {
   it("opens the page of a link, in the file it names", async () => {
     open([both], {}, "/library/learning?focus=d-1&read=f-fr&page=12");
     await screen.findByRole("region", { name: "Reader" });
-    expect(shown()).toMatchObject({ id: "f-fr", page: 12 });
+    expect(shown()).toMatchObject({ id: "f-fr", page: 12, words: null });
+  });
+
+  it("shows the sentence of a link on its page, once", async () => {
+    open([both], {}, "/library/learning?focus=d-1&read=f-fr&page=12&find=La%20d%C3%A9claration");
+    await screen.findByRole("region", { name: "Reader" });
+    expect(shown()).toMatchObject({ page: 12, words: "La déclaration" });
+    await userEvent.click(screen.getByRole("button", { name: "Leave" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Read" }));
+    expect(shown()).toMatchObject({ page: null, words: null });
   });
 
   it("reads an earlier edition marked Replaced, and says why a scan is not searched", async () => {

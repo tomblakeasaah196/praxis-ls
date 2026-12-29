@@ -17,7 +17,7 @@ const { wrote } = vi.hoisted(() => ({ wrote: [] as [string, unknown][] }));
 const { openPdf, outline } = vi.hoisted(() => ({ openPdf: vi.fn(), outline: vi.fn() }));
 vi.mock("@/lib/pdf-source", () => ({ openPdf }));
 vi.mock("@/app/auth/auth-context", async () => (await import("@/test/screen-harness")).authContextMock());
-import { resetNotes, turnTo } from "@/features/notes/notes-store";
+import { resetNotes, textBeingRead, turnTo } from "@/features/notes/notes-store";
 import { Reader, type ReaderProps } from "./reader";
 import type { Highlight } from "@/lib/reading-api";
 import { highlightAt } from "./highlights";
@@ -88,6 +88,14 @@ describe("where it opens", () => {
     show(props({ page: 2 }), kept(3));
     await screen.findByText("of 3");
     await onPage(2);
+  });
+
+  it("with the sentence of the link lit on its page", async () => {
+    const search = vi.fn(async () => [{ page: 1, count: 1 }, { page: 2, count: 1 }]);
+    show(props({ page: 2, words: "The goods are declared.", search }), kept(3));
+    expect(await screen.findByText("2 of 2")).toBeInTheDocument();
+    expect(search).toHaveBeenCalledWith("The goods are declared.", expect.anything());
+    expect(screen.getByRole("textbox", { name: "Search in this text" })).toHaveValue("The goods are declared.");
   });
 
   it("keeps the page they leave from, and nothing when they did not move", async () => {
@@ -262,8 +270,14 @@ describe("My Notes beside the page", () => {
     act(() => void expect(turnTo(linkTo(3))).toBe(true));
     await onPage(3);
     expect(turnTo("/library/documents?focus=y&page=2")).toBe(false);
+    // What Praxis AI found: the page, and its sentence looked for on it.
+    expect(textBeingRead()).toBe("f-1");
+    act(() => void expect(turnTo(`${linkTo(2)}&find=The%20goods`)).toBe(true));
+    await onPage(2);
+    expect(screen.getByRole("textbox", { name: "Search in this text" })).toHaveValue("The goods");
     unmount();
     expect(turnTo(linkTo(1))).toBe(false);
+    expect(textBeingRead()).toBeNull();
   });
 });
 
