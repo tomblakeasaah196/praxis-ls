@@ -88,4 +88,10 @@ async function postedInvoiceForPO(client, poId) {
   return rows[0] || null;
 }
 
-module.exports = { insertPO, getPO, insertItem, deleteItems, listItems, update, listPO, taxRateForItems, supplierSnapshot, lockPO, insertPayment, listPayments, postedInvoiceForPO };
+/** Whether anything was received on it. */
+async function wasReceived(client, poId) {
+  const { rows } = await client.query("SELECT EXISTS (SELECT 1 FROM goods_received_note WHERE po_id = $1) AS yes", [poId]);
+  return rows[0].yes;
+}
+
+module.exports = { insertPO, wasReceived, getPO, insertItem, deleteItems, listItems, update, listPO, taxRateForItems, supplierSnapshot, lockPO, insertPayment, listPayments, postedInvoiceForPO };

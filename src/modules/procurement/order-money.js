@@ -8,13 +8,19 @@
  *
  *   - `here`: asked on the order, with what was recorded on it before payment
  *     requests (15974, no entry);
- *   - `billed`: what its posted bills come to for the supplier.
+ *   - `billed`: what its posted bills come to for the supplier, less the advance
+ *     the order says was already paid (`adv_paid`). The order's own total leaves
+ *     that advance out, so its bill must too, or it is paid a second time.
  *
  * What the order pays goes to its bills as they are posted, oldest first
  * (supplier_invoice.service `takeOrderPayments`). So a bill is covered by the
  * order's money first, and only the rest of it is asked on the bill:
  *
- *     left to ask on the order = its total less the larger of `here` and `billed`
+ *     left to ask on the order = its total less the larger of `requested` and `billed`
+ *
+ * `requested` is everything asked, through either door. It counted the order's
+ * own requests only, so an order of 1,192,500 with 477,000 asked on its bill and
+ * 715,500 on itself still offered 477,000 (INV-32).
  */
 "use strict";
 
@@ -29,6 +35,7 @@ const ASKED = "CASE WHEN c.status = 'CLOSED_SHORT' THEN c.disbursed_amount ELSE 
 
 const FACTS = `
   SELECT po.po_id, CASE WHEN po.status = 'CANCELLED' THEN 0 ELSE COALESCE(po.net_payable, po.total_ttc, 0) END AS total,
+         CASE WHEN po.net_payable IS NULL THEN 0 ELSE COALESCE(po.adv_paid, 0) END AS advanced,
          own.paid AS paid_here, own.unbooked, ask.asked AS asked_here,
          bill.billed, bill.paid AS paid_there, bill.unasked AS paid_unasked_there, bill.asked AS asked_there
     FROM purchase_order po
@@ -56,21 +63,25 @@ const FACTS = `
 /** The figures of one order, from its facts. Pure. */
 function orderMoney(f) {
   const total = round2(f.total);
-  const billed = round2(f.billed);
+  const billed = Math.max(0, round2(Number(f.billed) - Number(f.advanced)));
   const here = round2(Number(f.asked_here) + Number(f.unbooked));
+  const requested = round2(here + Number(f.asked_there) + Number(f.paid_unasked_there));
+  const spoken = Math.max(requested, billed);
   const paid = round2(Number(f.paid_here) + Number(f.paid_there));
   return {
     total,
     billed,
     /** Everything asked for, on the order or on its bills. */
-    requested: round2(here + Number(f.asked_there) + Number(f.paid_unasked_there)),
+    requested,
     paid,
     /** Still to pay the supplier: a bill above its order is owed in full. */
     left: Math.max(0, round2(Math.max(total, billed) - paid)),
     /** What a request on the order may still ask for. */
-    to_request: Math.max(0, round2(total - Math.max(here, billed))),
-    /** Of what it asked, the part its bills already ask for beyond the order's own money. */
-    billed_apart: Math.max(0, round2(billed - here)),
+    to_request: Math.max(0, round2(total - spoken)),
+    /** What its bills ask for, or still will, beyond the order's own money. */
+    billed_apart: Math.max(0, round2(spoken - here)),
+    /** Of what its bills come to, what nobody asked for yet: it is asked on them. */
+    bills_to_ask: Math.max(0, round2(billed - requested)),
     paid_here: round2(f.paid_here),
     unbooked: round2(f.unbooked),
   };
@@ -132,7 +143,8 @@ async function paymentsWaiting(client, poId) {
 
 /**
  * What the order's money still owes one of its bills: asked on the order and not
- * paid yet, or recorded on it before payment requests. It is not asked again on
+ * paid yet, or paid outside payment requests (recorded on it before they existed,
+ * or the advance written on it). It is not asked again on
  * the bill. Shared over its bills as they will take it, oldest first.
  */
 async function comingFromOrder(client, { poId, supplierInvoiceId }) {
@@ -141,7 +153,7 @@ async function comingFromOrder(client, { poId, supplierInvoiceId }) {
   if (!f) return 0;
   const waiting = (await paymentsWaiting(client, poId)).reduce((sum, p) => sum + p.amount - p.taken, 0);
   const booked = Number(f.paid_here) - Number(f.unbooked);
-  let pool = round2(Number(f.asked_here) - booked + Number(f.unbooked) + waiting);
+  let pool = round2(Number(f.asked_here) - booked + Number(f.unbooked) + Number(f.advanced) + waiting);
   for (const b of await billsWithRoom(client, poId)) {
     const part = Math.min(pool, b.room);
     if (b.supplier_invoice_id === supplierInvoiceId) return round2(part);

@@ -223,9 +223,7 @@ async function recordPayment(client, { poId, amount, paidOn, entryId, treasuryAc
   const by = await resolveActorId(client, actor.user_id);
   await repo.insertPayment(client, { po_id: poId, amount, paid_on: paidOn, treasury_account_id: treasuryAccountId, entry_id: entryId, note, created_by: by });
   const money = (await orderMoney.moneyOf(client, [poId])).get(poId);
-  // What its bills paid counts for how far it is; what is paid on it never goes past its own total.
-  const reached = money.paid_here > money.total ? money.paid_here : Math.min(money.total, money.paid);
-  const status = po.status === "CLOSED" ? "CLOSED" : poPayState(po.status, money.total, reached);
+  const status = po.status === "CLOSED" ? "CLOSED" : poPayState(po.status, money.total, reachedOf(money));
   if (status !== po.status) assertTransition(po.status, status);
   const updated = await repo.update(client, poId, {
     amount_paid: money.paid_here,
@@ -234,6 +232,36 @@ async function recordPayment(client, { poId, amount, paidOn, entryId, treasuryAc
   await emitEvent(client, { eventTypeKey: events.PAID, moduleKey: events.MODULE, entityRef: ref(poId), actorUserId: actor.user_id || null, payload: { amount, amount_paid: money.paid_here, status } });
   await audit(client, { actorUserId: actor.user_id || null, action: events.PAID, moduleKey: events.MODULE, entityRef: ref(poId), after: { amount, amount_paid: money.paid_here, status, entry_id: entryId } });
   await require("../supplier_invoice/supplier_invoice.service").takeOrderPayments(client, { poId, actor, ip });
+  return updated;
+}
+
+/** How far an order is paid: what its bills paid counts, and what is paid on it never goes past its own total. */
+const reachedOf = (money) => (money.paid_here > money.total ? money.paid_here : Math.min(money.total, money.paid));
+
+/**
+ * Its bill was paid, or a paid one was reversed: the order stands where its
+ * money stands (INV-41). Only what was paid on the order itself moved it, so one
+ * whose bill was paid last stayed Approved, with nothing left to pay.
+ *
+ * Reversed, it goes back to where it was before any money, and up again to what
+ * is still paid. One closed stays closed, and one somebody asked to reopen waits
+ * for that answer. Inside the caller's transaction, with the order locked before
+ * its bill.
+ */
+async function followBills(client, { poId, paidOn = null, actor = {} }) {
+  const po = await repo.lockPO(client, poId);
+  if (!po || ![...PAYABLE, "PAID"].includes(po.status)) return po;
+  const money = (await orderMoney.moneyOf(client, [poId])).get(poId);
+  const reached = reachedOf(money);
+  const back = ["PAID", "PARTIAL"].includes(po.status) && reached < money.total;
+  const from = back ? ((await repo.wasReceived(client, poId)) ? "RECEIVED" : "APPROVED_LOCKED") : po.status;
+  const status = poPayState(from, money.total, reached);
+  if (status === po.status) return po;
+  const settled = ["PAID", "PARTIAL", "CLOSED"].includes(status);
+  const by = settled ? await resolveActorId(client, actor.user_id) : null;
+  const updated = await repo.update(client, poId, { status, paid_on: settled ? paidOn || po.paid_on : null, paid_by: by });
+  if (!back) await emitEvent(client, { eventTypeKey: events.PAID, moduleKey: events.MODULE, entityRef: ref(poId), actorUserId: actor.user_id || null, payload: { status } });
+  await audit(client, { actorUserId: actor.user_id || null, action: back ? events.UPDATED : events.PAID, moduleKey: events.MODULE, entityRef: ref(poId), before: { status: po.status }, after: { status, paid: money.paid } });
   return updated;
 }
 
@@ -333,4 +361,4 @@ const list = async (client, q) => orderMoney.withMoney(client, await repo.listPO
 // In one transaction with the decision: its last approver signs it (approver-signs.js).
 onApproved.register("purchase_order", (client, { id, actor }) => transition(client, { poId: id, to: "APPROVED_LOCKED", actor: actor || {}, viaChain: true }), { atomic: true });
 
-module.exports = { createDraft, updateDraft, transition, recordPayment, unlockTransition, get, list, assertSupplierUsable };
+module.exports = { createDraft, updateDraft, transition, recordPayment, followBills, unlockTransition, get, list, assertSupplierUsable };

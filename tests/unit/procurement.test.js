@@ -103,7 +103,9 @@ describe("supplier invoice three-way match", () => {
   test("an order that only kept its total with VAT is compared with the bill's total with VAT", () => {
     const order = { poTotalHt: null, poTotal: 1192500, grnExists: true };
     expect(si.matchThreeWay({ ...order, invoiceTotalHt: 1000000, invoiceVat: 192500 })).toMatchObject({ matched: true, basis: "WITH_VAT", po_total: 1192500, invoice_total: 1192500 });
-    expect(si.matchThreeWay({ ...order, invoiceTotalHt: 1000000, invoiceVat: 0 }).matched).toBe(false);
+    expect(si.matchThreeWay({ ...order, invoiceTotalHt: 1000000, invoiceVat: 200000 })).toMatchObject({ matched: false, variance_percent: 0.63 });
+    // Its other bills count with their VAT as well.
+    expect(si.matchThreeWay({ ...order, invoiceTotalHt: 600000, invoiceVat: 115500, billedHt: 400000, billedVat: 77000 })).toMatchObject({ matched: true, billed_before: 477000 });
   });
   test("the request behind the order was estimated before VAT, so it is compared with the order before VAT", () => {
     const order = { poTotalHt: 1000000, poTotal: 1192500, grnExists: true, invoiceTotalHt: 1000000, invoiceVat: 192500 };

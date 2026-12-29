@@ -79,10 +79,12 @@ d("a purchase order is paid by a payment request (real Postgres)", () => {
     await checkLedger();
     return out;
   }
-  /** Its bill, in the books: 1,192,500 with VAT unless told. */
+  /** Its bill, in the books: 1,192,500 with VAT unless told. Each has its own number, as a supplier's do. */
+  let numbered = 0;
   async function billed(poId, { price = 1000000, vat = 192500, currency = "XAF", date = DAY } = {}) {
+    numbered += 1;
     const bill = await bills.createDraft(c, {
-      entityId: ENTITY, supplierId: supplier, poId, currency, invoiceDate: date, supplierRef: "F-1", actor,
+      entityId: ENTITY, supplierId: supplier, poId, currency, invoiceDate: date, supplierRef: `F-${numbered}`, actor,
       lines: [{ label: "Tyres", unit_price: price, vat_amount: vat, expense_account: "6051" }],
     });
     await bills.post(c, { supplierInvoiceId: bill.supplier_invoice_id, actor });
@@ -237,6 +239,74 @@ d("a purchase order is paid by a payment request (real Postgres)", () => {
     expect((await bill(first)).status).toBe("POSTED_LOCKED");
     const second = await billed(other, { price: 600000, vat: 115500 });
     expect((await bill(second)).status).toBe("PAID");
+  }));
+
+  test("asked in part on its bill, the order asks for the rest and not a franc more (INV-32)", isolated(async () => {
+    const po = await ordered();
+    const first = await billed(po, { price: 400000, vat: 77000 });
+    await askBill(first);
+    expect(await money(po)).toEqual({ requested: 477000, paid: 0, left: 1192500, to_request: 715500 });
+    const rest = await ask(po);
+    expect(Number(rest.amount)).toBe(715500);
+    expect(await money(po)).toEqual({ requested: 1192500, paid: 0, left: 1192500, to_request: 0 });
+    // Everything is asked for: neither door opens again.
+    await refused(() => ask(po), { code: "NOTHING_LEFT_TO_REQUEST" });
+    await refused(() => ask(po, 477000), { code: "NOTHING_LEFT_TO_REQUEST" });
+    await refused(() => askBill(first), { code: "NOTHING_LEFT_TO_REQUEST" });
+  }));
+
+  test("what the order keeps for the tax office, or says was already paid, its bill does not offer again (INV-33)", isolated(async () => {
+    const po = await ordered();
+    await c.query("UPDATE purchase_order SET air_rate = 5.5, net_payable = 1137500 WHERE po_id = $1", [po]);
+    await pay(await ask(po));
+    const id = await billed(po);
+    expect(await bill(id)).toMatchObject({ status: "PAID", wht_total: "55000.00", amount_paid: "1137500.00" });
+    await refused(() => askBill(id), { code: "NOTHING_LEFT_TO_REQUEST" });
+    expect((await moved())["4474"]).toBe(-55000);
+    expect(await money(po)).toEqual({ requested: 1137500, paid: 1137500, left: 0, to_request: 0 });
+
+    // 200,000 paid before the order was entered: 992,500 is left, on the order or on its bill.
+    const other = await ordered();
+    await c.query("UPDATE purchase_order SET adv_paid = 200000, net_payable = 992500 WHERE po_id = $1", [other]);
+    const theirs = await billed(other);
+    await refused(() => ask(other), { code: "ORDER_BILLED" });
+    const cr = await askBill(theirs);
+    expect(Number(cr.amount)).toBe(992500);
+    await pay(cr);
+    expect(await orders.get(c, other)).toMatchObject({ status: "PAID", money: { requested: 992500, paid: 992500, left: 0, to_request: 0 } });
+  }));
+
+  test("an order is paid when its bill is what is paid last (INV-41)", isolated(async () => {
+    const po = await ordered();
+    const id = await billed(po);
+    await pay(await askBill(id, 400000));
+    expect(await orders.get(c, po)).toMatchObject({ status: "PARTIAL", money: { paid: 400000, left: 792500 } });
+    await pay(await askBill(id), LATER);
+    // Nothing was paid on the order itself: `amount_paid` stays what was.
+    expect(await orders.get(c, po)).toMatchObject({ status: "PAID", paid_on: LATER, amount_paid: "0.00", money: { paid: 1192500, left: 0, to_request: 0 } });
+
+    // Its bill reversed, the order waits for its money again.
+    await bills.reverse(c, { supplierInvoiceId: id, entryDate: LATER, actor });
+    expect(await orders.get(c, po)).toMatchObject({ status: "APPROVED_LOCKED", paid_on: null, money: { paid: 0, left: 1192500, to_request: 1192500 } });
+  }));
+
+  test("one delivered closes when its last bill is paid, and one closed by hand stays closed (INV-41)", isolated(async () => {
+    const grn = require("../../src/modules/procurement/goods_received/goods_received.service");
+    const deliver = (poId) => grn.record(c, { poId, lines: [{ label: "Tyres", ordered: 2, received: 2 }], actor });
+    const po = await ordered();
+    await deliver(po);
+    const first = await billed(po, { price: 400000, vat: 77000 });
+    const second = await billed(po, { price: 600000, vat: 115500 });
+    await pay(await askBill(first));
+    expect((await orders.get(c, po)).status).toBe("RECEIVED");
+    await pay(await askBill(second));
+    expect(await orders.get(c, po)).toMatchObject({ status: "CLOSED", paid_on: DAY });
+
+    const closed = await ordered();
+    await deliver(closed);
+    await orders.transition(c, { poId: closed, to: "CLOSED", actor });
+    await pay(await askBill(await billed(closed)));
+    expect((await orders.get(c, closed)).status).toBe("CLOSED");
   }));
 
   test("a bill reversed gives the money back to its order, and the next one takes it", isolated(async () => {
