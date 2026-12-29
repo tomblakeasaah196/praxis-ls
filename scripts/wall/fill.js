@@ -16,7 +16,7 @@
 "use strict";
 
 const { PEOPLE, COMPANIES, byKey } = require("./people");
-const { VALUES, AFTER, NEVER } = require("./fill.values");
+const { VALUES, AFTER, NEVER, STAFF_WORDS, OUTSIDERS, JSON_WITH_PEOPLE } = require("./fill.values");
 const { ident } = require("./databases");
 
 const PEOPLE_COLUMN = /(^|_)(user|employee|person|owner|sender|actor|manager|assignee)(_user)?_id$|_by(_user_id)?$|_by$|^(owner_id|author_id|created_by_user_id|to_user_id|from_user_id|responsible_user_id)$/;
@@ -81,7 +81,7 @@ function personColumns(t) {
 
 /** Everything written about people, so an answer can be searched for it. */
 function newLedger() {
-  return { amounts: new Map(), ids: new Map(), rows: {}, sample: {}, filled: new Map(), empty: new Map(), nextAmount: 1000003 };
+  return { amounts: new Map(), ids: new Map(), rows: {}, sample: {}, filled: new Map(), empty: new Map(), nextAmount: 100000007 };
 }
 
 class Filler {
@@ -115,7 +115,7 @@ class Filler {
   }
 
   amount(side, table, col) {
-    this.ledger.nextAmount += 4157;
+    this.ledger.nextAmount += 290027;
     const v = this.ledger.nextAmount;
     if (isAboutPeople(table)) this.ledger.amounts.set(String(v), { side, table, col });
     return v;
@@ -154,8 +154,12 @@ class Filler {
       if (type.startsWith("character(")) return d.def ? undefined : len === 3 ? "XAF" : len === 2 ? (/lang/.test(col) ? "en" : "CM") : "X".repeat(len);
       if (/currency/.test(col)) return "XAF";
       if (/(^|_)(language|lang|locale)$/.test(col)) return "en";
-      if (/_name(_snapshot)?$|^full_name$|author_label|^countersigned/.test(col) && ctx.staffNames) return (/employee|staff/.test(col) ? subject : writer).full_name;
-      if (/email/.test(col) && ctx.staffNames) return (/employee|staff/.test(col) ? subject : writer).email;
+      const words = STAFF_WORDS.test(`${table}.${col}`) && !OUTSIDERS.test(`${table}.${col}`);
+      if (words && ctx.staffNames) {
+        const p = /employee|staff|subject/.test(col) || !/_by|actor|author|from/.test(col) ? subject : writer;
+        return /email|address/.test(col) ? p.email : p.full_name;
+      }
+      if (/email|_address$/.test(col)) return `${this.text(side, table, col).toLowerCase()}@files.test`;
       if (/^entity_ref$|_entity_ref$/.test(col)) return `employee:${(subject || writer).employee_id}`;
       if (/_url$|^url$/.test(col)) return `https://files.test/${this.text(side, table, col)}`;
       if (d.def) return undefined;
@@ -179,7 +183,7 @@ class Filler {
     }
     if (/^time/.test(type)) return "09:00";
     if (type === "inet") return "192.0.2.7";
-    if (/^jsonb?/.test(type)) return d.required ? "{}" : JSON.stringify({ note: this.text(side, table, col), by: writer.full_name });
+    if (/^jsonb?/.test(type)) return d.required ? "{}" : JSON.stringify({ note: this.text(side, table, col), ...(JSON_WITH_PEOPLE.test(`${table}.${col}`) ? { by: writer.full_name } : {}) });
     if (type === "bytea") return d.required ? Buffer.from("x") : null;
     return d.required && !d.def ? 1 : undefined;
   }
@@ -372,6 +376,13 @@ async function addCompanies(c) {
     `INSERT INTO permission (role_id, module_key, can_read, can_create, can_update)
      SELECT r.role_id, m, true, true, true FROM role r, unnest(ARRAY['MOD-00A','MOD-64','MOD-64S','MOD-64T','MOD-64V','MOD-72']) m
       WHERE r.code = 'WALL_MAIL_CHAT' ON CONFLICT DO NOTHING`);
+  // Every right there is, except being the CEO: the reader with the most to lose sight of.
+  await c.query("INSERT INTO role (code, name) VALUES ('WALL_EVERY_RIGHT', 'Every right') ON CONFLICT DO NOTHING");
+  const { rows: rights } = await c.query("SELECT column_name AS n FROM information_schema.columns WHERE table_schema = 'live' AND table_name = 'permission' AND column_name LIKE 'can\\_%'");
+  await c.query(
+    `INSERT INTO permission (role_id, module_key, ${rights.map((x) => ident(x.n)).join(", ")})
+     SELECT r.role_id, m.module_key, ${rights.map(() => "true").join(", ")} FROM role r, (SELECT DISTINCT module_key FROM permission) m
+      WHERE r.code = 'WALL_EVERY_RIGHT' ON CONFLICT DO NOTHING`);
 }
 
 const keep = (ledger, side, table, row) => ((ledger.sample[side] ||= {})[table] ||= []).push(row);
@@ -395,18 +406,28 @@ async function addPeople(c, side, passwordHash, ledger) {
     ledger.ids.set(p.employee_id, { side, key: p.key, what: "staff record id" });
     keep(ledger, side, "employee", { employee_id: p.employee_id, entity_id: COMPANIES[side].entity_id });
     if (!p.role) continue;
-    const u = await c.query(
-      `INSERT INTO app_user (username, email, full_name, password_hash, employee_id, status, whatsapp_number, avatar_ref) VALUES ($1,$2,$3,$4,$5,'ACTIVE',$6,$7) RETURNING user_id`,
-      [p.username, p.email, p.full_name, passwordHash, p.employee_id, p.phone_whatsapp, `avatars/${p.username}.png`]);
-    p.user_id = u.rows[0].user_id;
-    ledger.ids.set(p.user_id, { side, key: p.key, what: "account id" });
-    keep(ledger, side, "app_user", { user_id: p.user_id, employee_id: p.employee_id, email: p.email });
-    await c.query("INSERT INTO user_role (user_id, role_id) SELECT $1, role_id FROM role WHERE code = $2", [p.user_id, p.role]);
+    if (p.user_id) { // the CEO's login is already there: now with their staff record
+      await c.query("UPDATE app_user SET employee_id = $1 WHERE user_id = $2", [p.employee_id, p.user_id]);
+      continue;
+    }
+    await addLogin(c, p, passwordHash, ledger);
   }
   await c.query("UPDATE scope SET head_employee_id = $1 WHERE scope_id = $2", [boss.employee_id, COMPANIES[side].scope_id]);
+}
+
+/** A login. A CEO of the other company is all of them that a company may know of. */
+async function addLogin(c, p, passwordHash, ledger) {
+  const side = p.side;
+  const u = await c.query(
+    `INSERT INTO app_user (username, email, full_name, password_hash, employee_id, status, whatsapp_number, avatar_ref) VALUES ($1,$2,$3,$4,$5,'ACTIVE',$6,$7) RETURNING user_id`,
+    [p.username, p.email, p.full_name, passwordHash, p.employee_id || null, p.phone_whatsapp, `avatars/${p.username}.png`]);
+  p.user_id = u.rows[0].user_id;
+  ledger.ids.set(p.user_id, { side, key: p.key, what: "account id" });
+  keep(ledger, side, "app_user", { user_id: p.user_id, employee_id: p.employee_id, email: p.email });
+  await c.query("INSERT INTO user_role (user_id, role_id) SELECT $1, role_id FROM role WHERE code = ANY($2)", [p.user_id, p.role === "SUPER_ADMIN" ? [p.role, "WALL_EVERY_RIGHT"] : [p.role]]);
 }
 
 /** Tables that can hold a person, for the coverage count. */
 const personTables = (tables) => [...tables.values()].filter((t) => personColumns(t).length > 0 && !NEVER.test(t.name)).map((t) => t.name);
 
-module.exports = { readSchema, personColumns, personTables, isAboutPeople, newLedger, Filler, addCompanies, addPeople, byKey };
+module.exports = { readSchema, personColumns, personTables, isAboutPeople, newLedger, Filler, addCompanies, addPeople, addLogin, byKey };

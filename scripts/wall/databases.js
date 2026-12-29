@@ -21,7 +21,7 @@ const ident = (s) => `"${String(s).replace(/"/g, '""')}"`;
 
 /** Refuse to touch a database this check did not make. */
 function assertOurs(dbName) {
-  if (!/^tenant_wallcheck(_[a-z0-9_]+)?$/.test(dbName)) {
+  if (!/^tenant_wallcheck[a-z0-9_]*$/.test(dbName)) {
     throw new Error(`wall check: "${dbName}" is not one of this check's own databases`);
   }
 }

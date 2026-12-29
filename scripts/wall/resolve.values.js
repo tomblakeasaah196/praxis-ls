@@ -34,7 +34,7 @@ const TABLE_OF = { file_id: "dossier" };
 
 /** Routes whose questions no refusal names. */
 Object.assign(QUERY_WORDS, {
-  "/api/tenant/ai/options": { ref: "employees.list" },
+  "/api/tenant/ai/options": { ref: "list_employees" },
   "/api/tenant/mail/autodiscover": { address: "someone@wallcheck.test" },
   "/api/tenant/mail/cpanel-preset": { email: "someone@wallcheck.test" },
   "/api/tenant/mail/zoho-preset": { email: "someone@wallcheck.test" },
@@ -44,4 +44,19 @@ Object.assign(QUERY_WORDS, {
   "/api/tenant/smartcomm/erp/search": { q: "wx" },
 });
 
-module.exports = { PATH_WORDS, QUERY_WORDS, TABLE_OF };
+/** The smallest picture there is. */
+const PICTURE = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+
+/** Words a form expects that its refusal does not spell out. */
+const BODY_WORDS = {
+  currency: "XAF", country: "CM", country_code: "CM", language: "en", lang: "en", locale: "en", period_code: "2026-12", reason: "Wall check reason, long enough to be accepted",
+  password: "Wall-Check-An0ther!", new_password: "Wall-Check-An0ther!", color: "#336699", time: "09:00", year: 2026, month: 12, version: 1,
+  lines: [{ description: "Wall check line", label: "Wall check line", quantity: 1, qty: 1, unit_price: 1000, amount: 1000 }],
+  items: [{ description: "Wall check line", label: "Wall check line", quantity: 1, qty: 1, unit_price: 1000, amount: 1000 }],
+  full_name: "Wall Check Person", name: () => `Wall check ${Date.now() % 1e7}`, title: "Wall check title", code: () => `WC${Date.now() % 1e7}`,
+  dataUrl: PICTURE, data_url: PICTURE, image: PICTURE, file: PICTURE, photo: PICTURE, latitude: 4, longitude: 9.7, minutes: 15, class: 6, first_period_code: "2026-12",
+  sections: ["identity"], sender: "someone@elsewhere.test", ops_reference_prefix: "WC", client_ref: () => require("crypto").randomUUID(), pinned_until: () => new Date(Date.now() + 9e8).toISOString(),
+  to: ["someone@elsewhere.test"], subject: "Wall check subject", body: "Wall check words", body_text: "Wall check words", message: "Wall check words", content: "Wall check words",
+};
+
+module.exports = { BODY_WORDS, PATH_WORDS, QUERY_WORDS, TABLE_OF };

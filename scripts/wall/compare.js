@@ -1,0 +1,57 @@
+/**
+ * Two databases, the same questions, the same answers expected. This is what
+ * finds a total: "12 people" names nobody, but it counts the other company.
+ */
+"use strict";
+
+const { each } = require("./walk");
+const { still, opened, knownIds } = require("./reading");
+const { textOf } = require("./answers");
+
+/** Where two texts part, with a little of what stands around it. */
+function parting(x, y) {
+  let i = 0;
+  while (i < x.length && x[i] === y[i]) i += 1;
+  const cut = (s) => s.slice(Math.max(0, i - 70), i + 50).replace(/\s+/g, " ");
+  return { was: cut(x), is: cut(y) };
+}
+
+/**
+ * `left` is right by construction. Returns the addresses where `right` says
+ * something else, and those whose own answer moves from one minute to the next.
+ */
+async function compare({ app, left, right, tokensLeft, tokensRight, readers, found, ledger, env = "live", same = (x, y) => x === y }) {
+  const headers = env === "sandbox" ? { "x-praxis-env": "sandbox" } : {};
+  const jobs = [];
+  for (const reader of readers) {
+    for (const f of found.plain) { const at = f.a || f.b; if (at.url) jobs.push({ reader, route: f.route, url: at.url }); }
+    for (const f of found.withIds) if (opened(f[reader.side])) jobs.push({ reader, route: f.route, url: f[reader.side].url });
+  }
+  const out = { asked: 0, compared: 0, differ: [], moving: [] };
+  const known = knownIds(ledger);
+  const words = async (db, tokens, j) => {
+    const res = await app.ask({ host: db.host, path: j.url, token: tokens[j.reader.key], headers });
+    out.asked += 1;
+    const { text } = await textOf({ ...res, headers: {} });
+    return still({ status: res.status, body: Buffer.from(text) }, [left.host, right.host, left.slug, right.slug], known);
+  };
+  await each(jobs, async (j) => {
+    const x = await words(left, tokensLeft, j);
+    const y = await words(right, tokensRight, j);
+    out.compared += 1;
+    if (same(x, y, j)) return;
+    const at = { route: j.route.path, reader: j.reader.key, env };
+    // Asked again: an answer that differs from itself cannot be compared.
+    const again = await words(left, tokensLeft, j);
+    const [p, q] = [x, again].map(sorted);
+    if (p !== q) { out.moving.push({ ...at, ...parting(x, again) }); return; }
+    if (sorted(x) === sorted(y)) return;
+    out.differ.push({ ...at, ...parting(x, y) });
+  });
+  return out;
+}
+
+/** Rows written in the same second come in any order: the order alone is no difference. */
+const sorted = (s) => s.split(/(?<=[}\],\n])/).sort().join("");
+
+module.exports = { compare, parting };

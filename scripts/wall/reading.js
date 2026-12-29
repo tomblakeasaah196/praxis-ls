@@ -25,27 +25,32 @@ const aboutSomebody = (table) => PERSON_TABLE.test(table || "") || (table && isA
 
 /** Who may try to open a record of each side, the CEO first. */
 function askersOf(tokens) {
+  const some = (side) => PEOPLE.some((p) => p.side === side && tokens[p.key]);
   const of = (side) => PEOPLE.filter((p) => p.side === side && tokens[p.key] && !(p.is_ceo && side === "b")).map((p) => p.key);
   const ceo = tokens.ceoA ? "ceoA" : "ceoB";
   const list = (side) => [...new Set([ceo, ...of(side), ...PEOPLE.filter((p) => p.side === side && tokens[p.key]).map((p) => p.key)])].map((k) => [k, tokens[k]]);
-  return { a: list("a"), b: list("b"), m: list("a") };
+  return { a: list("a"), b: list("b"), m: list(some("a") ? "a" : "b") };
 }
 
 /** GET routes of the server with a real address for each side. */
-async function addresses({ app, db, ledger, tokens, only = () => true }) {
+async function addresses({ app, db, ledger, tokens, sides = ["a", "b", "m"], only = () => true }) {
   const routes = tenantRoutes(listRoutes()).filter((r) => r.method === "GET" && only(r));
   const z = new Resolver({ app, host: db.host, askers: askersOf(tokens), ledger, db: (fn) => withAdmin(db.dbName, fn) });
   await z.loadSeeded();
   const plain = await each(routes.filter((r) => !r.params.length), async (r) => {
-    const found = await z.resolve(r, "a");
+    const found = await z.resolve(r, sides[0]);
     if (found.status >= 200 && found.status < 300) z.hear(r, found.res.body);
     return { route: r, a: found };
   });
   const withIds = await each(routes.filter((r) => r.params.length), async (r) => {
-    const a = await z.resolve(r, "a");
-    const like = opened(a) ? a : null;
-    const b = await z.resolve(r, "b", like);
-    return { route: r, a, b, m: like || opened(b) ? await z.resolve(r, "m", like || b) : a };
+    const f = { route: r };
+    let like = null;
+    for (const side of sides) {
+      // Two companies could not open it: a third try with shared records will not.
+      f[side] = side === "m" && !like ? f.a : await z.resolve(r, side, like);
+      if (!like && opened(f[side])) like = f[side];
+    }
+    return f;
   });
   return { plain, withIds, resolver: z };
 }
@@ -53,13 +58,15 @@ async function addresses({ app, db, ledger, tokens, only = () => true }) {
 const opened = (f) => f && f.url && f.status >= 200 && f.status < 400;
 
 /** An answer without what changes on every request. */
-function still(res, swap = []) {
+function still(res, swap = [], known = null) {
   let s = res.body.toString("utf8");
   for (const x of swap) if (x) s = s.split(String(x)).join("~");
+  // An id made a moment ago is nobody's; one of the invented rows is kept.
+  if (known) s = s.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, (m) => (known.has(m.toLowerCase()) ? m : "~new"));
   return `${res.status} ${s
     .replace(/"(request_id|reference|request)":"[^"]*"/g, '"$1":"~"')
     .replace(/\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:?\d\d)?/g, "~time")
-    .replace(/"(ms|took|elapsed|generated_at|server_time|expires_in|token|url|now)":("[^"]*"|\d+(\.\d+)?)/g, '"$1":"~"')}`;
+    .replace(/"(ms|took|elapsed|generated_at|server_time|expires_in|token|url|now|source_hash|cached|uptime|last_seen_at)":("[^"]*"|true|false|\d+(\.\d+)?)/g, '"$1":"~"')}`;
 }
 
 /**
@@ -72,7 +79,7 @@ async function read({ app, db, ledger, tokens, readers, env = "live", found }) {
   const jobs = [];
   for (const reader of readers) {
     const behind = reader.side === "a" ? "b" : "a";
-    for (const f of found.plain) if (f.a.url) jobs.push({ reader, route: f.route, url: f.a.url, kind: "plain" });
+    for (const f of found.plain) { const at = f.a || f.b; if (at.url) jobs.push({ reader, route: f.route, url: at.url, kind: "plain" }); }
     for (const f of found.withIds) {
       for (const kind of ["a", "b", "m"]) {
         if (!opened(f[kind])) continue;
@@ -109,10 +116,17 @@ async function read({ app, db, ledger, tokens, readers, env = "live", found }) {
   return out;
 }
 
+/** Every id of an invented row, for `still`. */
+function knownIds(ledger) {
+  const out = new Set(ledger.ids.keys());
+  for (const side of Object.values(ledger.rows)) for (const list of Object.values(side)) for (const id of list) out.add(id);
+  return out;
+}
+
 /** A CEO is known to both sides, so their login is no secret. */
 function aboutCeo(f) {
   const ceos = PEOPLE.filter((p) => p.is_ceo).flatMap((p) => [p.user_id, p.employee_id]);
   return f.chosen.some((c) => ceos.includes(c.value) || (c.row && Object.values(c.row).some((v) => ceos.includes(v))));
 }
 
-module.exports = { addresses, read, still, opened, aboutSomebody, byKey };
+module.exports = { addresses, read, still, knownIds, opened, aboutSomebody, byKey };

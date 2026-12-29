@@ -183,7 +183,7 @@ class Resolver {
   }
 
   /** The address of a real record of `side`, or the best refusal met. */
-  async resolve(route, side, like = null, most = 24) {
+  async resolve(route, side, like = null, most = 16) {
     const tokens = this.askers[side];
     let best = null;
     const rank = ({ status: n }) => (n >= 200 && n < 400 ? 5 : n === 409 ? 4 : n === 422 ? 3 : n === 404 ? 2 : 1);
@@ -207,7 +207,7 @@ class Resolver {
     for (const [n, [who, token]] of tokens.entries()) {
       const p = byKey[who];
       const own = (set) => set.filter((v) => v.row && Object.values(v.row).some((x) => x && (x === p.user_id || x === p.employee_id))).length;
-      for (const set of n ? [...sets].sort((x, y) => own(y) - own(x)).slice(0, 8) : sets) {
+      for (const set of n ? [...sets].sort((x, y) => own(y) - own(x)).slice(0, 5) : sets) {
         if (keep({ ...(await this.tryOne(route, side, set, token)), who })) return best;
       }
     }

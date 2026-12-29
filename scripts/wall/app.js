@@ -22,7 +22,7 @@ function box() {
   return { add: (x) => list.push(x), take: () => { const out = list; list = []; return out; } };
 }
 
-const sent = { mail: box(), push: box(), jobs: box(), refused: box(), prompts: box() };
+const sent = { mail: box(), push: box(), jobs: box(), refused: box(), prompts: box(), model: null };
 
 /** Before anything of the app is loaded: its settings read the environment once. */
 function prepare() {
@@ -69,6 +69,16 @@ function catchWhatLeaves() {
 
   const producer = require("../../src/jobs/queue-producer");
   producer.enqueue = async (queue, name, data, opts) => { sent.jobs.add({ queue, name, data, opts }); return { id: "wall" }; };
+
+  // Praxis AI: what the model would be told is kept, and a stand-in answers.
+  const llm = require("../../src/services/ai/llm.service");
+  const answer = (o) => {
+    sent.prompts.add({ messages: structuredClone(o.messages), tools: (o.tools || []).map((t) => t.function && t.function.name) });
+    const said = sent.model ? sent.model(o) : { text: "Wall check answer.", toolCalls: [] };
+    return { provider: "anthropic", model: "wall-check", usage: { prompt_tokens: 1, completion_tokens: 1 }, health: [], ...said };
+  };
+  llm.chat = async (o) => answer(o);
+  llm.chatStream = async function* stream(o) { const r = answer(o); yield { delta: r.text }; yield { done: true, ...r }; };
 
   // Before anything takes its own copy of these functions.
   const browser = require("../../src/services/print-browser");

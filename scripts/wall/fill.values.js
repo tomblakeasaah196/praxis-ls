@@ -16,6 +16,8 @@ const VALUES = {
   "event_log.entity_ref": ({ subject }) => `employee:${subject.employee_id}`,
   "immutable_ledger.after_json": ({ subject }) => JSON.stringify({ full_name: subject.full_name, base_salary: subject.base_salary }),
   "notification.event_type_key": "EMPLOYEE_UPDATED",
+  // Enough budget, or Praxis AI answers nobody.
+  "ai_budget_period.soft_cap_xaf": 900000000000, "ai_budget_period.hard_cap_xaf": 900000000001,
   // Codes and formats a rule of the table insists on.
   "client_application.country_code": "CM",
   "client_message_cursor.thread_key": "general",
@@ -54,7 +56,14 @@ const AFTER = {
   staffNames: /^(purge_log|immutable_ledger|hr_contract)/,
 };
 
+/** Text columns that hold the name or the address of one of our own people, as `table.column`. */
+const STAFF_WORDS = /\.(.*_by_(name|email)|(actor|author|user|employee|byline|from|signatory|signer|staff|manager|driver|officer|facilitator|full)_name(_snapshot)?|full_name|author_label|actor_email(_snapshot)?|(from|sender)_address|signer_email|author_email|subject_email|email_address|display_name|work_email_kept|email)$/;
+/** Same words, but the person is a client, a supplier, a candidate or a stranger. */
+const OUTSIDERS = /^(ai_|client_(?!message)|supplier_|job_applicant|talent_pool|careers_alert|contact_enquiry\.|lead\.|quote_request\.|portal_(user|notify)|portal_access\.subject|payment_proof|q_ticket|debt_party|corporate_entity|entity_contact|entity_person|email_folder|email_image_trust|comms_link_preview|site_leader|delivery_note\.received|transit_order\.signed|quotation\.|signature_party|purchase_order)/;
+/** Kept copies of a record or a conversation, where a name travels inside. */
+const JSON_WITH_PEOPLE = /^(immutable_ledger|event_log|ai_action_run|ai_message|appraisal|comms_|hr_|task|document_vault\.trash|signature_request|vacancy|email_thread_note|email_draft|user_note)/;
+
 /** Never filled: the wall's own switch, catalogues and settings the app is configured by. */
 const NEVER = /^(feature_state|setting|permission|role|role_.*|user_role|capability|field_visibility|event_type|ai_action_catalogue|ai_feature_flag|ai_vendor_credential|chart_of_accounts|posting_rule|geo_place|schema_migration|currency|country_profile|workflow|workflow_step|workflow_version|service_type.*|milestone_template.*|dictionary_item|dictionary_ref|site_.*|integration_secret|user_mfa_recovery_code|user_quick_pin|idempotency_key|password_reset|signature_otp|approval_step_skip)$/;
 
-module.exports = { VALUES, AFTER, NEVER };
+module.exports = { VALUES, AFTER, NEVER, STAFF_WORDS, OUTSIDERS, JSON_WITH_PEOPLE };

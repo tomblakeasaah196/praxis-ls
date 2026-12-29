@@ -28,10 +28,14 @@ async function build(db, steps, ledger = fill.newLedger()) {
       mine.corporate_entity ||= [{ entity_id: co.entity_id, code: co.code }];
       mine.scope ||= [{ scope_id: co.scope_id, entity_id: co.entity_id }];
     }
+    // The actions Praxis AI may use, as a deploy writes them.
+    const actions = require("../../src/services/ai/action-registrar");
+    if (!ledger.actions) { await actions.syncCatalogue(c, { manifests: actions.loadManifests() }); ledger.actions = true; }
     await c.query("UPDATE feature_state SET state = 'on' WHERE feature_key <> $1", [SWITCH]);
     for (const step of steps) {
       const [what, side] = step.split(":");
       if (what === "people") await fill.addPeople(c, side, hash, ledger);
+      else if (what === "boss") await fill.addLogin(c, PEOPLE.find((p) => p.is_ceo && p.side === side), hash, ledger);
       else if (what === "about") await f.fillAll(side, (t) => fill.isAboutPeople(t.name));
       else if (what === "work") await f.fillAll(side, (t) => !fill.isAboutPeople(t.name));
       else if (what === "mixed") await f.fillAll("m", (t) => fill.personColumns(t).length > 0 || f.parents.a.has(t.name));
@@ -40,9 +44,32 @@ async function build(db, steps, ledger = fill.newLedger()) {
     ledger.parents = f.parents;
     ledger.tables = tables;
     ledger.problems = f.problems;
+    if (steps.includes("mixed")) await copyToTest(c, tables);
     await c.query("COMMIT");
   });
   return ledger;
+}
+
+/** TEST holds the same people and records, so it is walked with something in it. */
+async function copyToTest(c, tables) {
+  await c.query("SET LOCAL session_replication_role = replica");
+  const again = [];
+  for (const t of (function* all() { yield* tables.values(); yield* again; })()) {
+    const { rows } = await c.query("SELECT relkind FROM pg_class WHERE oid = to_regclass($1)", [`sandbox."${t.name}"`]);
+    if (!rows[0] || rows[0].relkind !== "r") continue;
+    const cols = [...t.cols.values()].filter((d) => !d.generated).map((d) => `"${d.col}"`).join(", ");
+    await c.query("SAVEPOINT copy_one");
+    try {
+      const copy = `INSERT INTO sandbox."${t.name}" (${cols}) OVERRIDING SYSTEM VALUE SELECT ${cols} FROM live."${t.name}"`;
+      await c.query(copy + (t.lateRule ? "" : " ON CONFLICT DO NOTHING"));
+    } catch (err) {
+      await c.query("ROLLBACK TO SAVEPOINT copy_one");
+      // A rule checked only at the end of the transaction cannot be asked about.
+      if (err.code === "55000" && !t.lateRule) { t.lateRule = true; again.push(t); continue; }
+      throw new Error(`wall check: ${t.name} could not be copied to TEST: ${err.message}`);
+    }
+  }
+  await c.query("SET LOCAL session_replication_role = origin");
 }
 
 /** Everything the check knows of a filled database, to use it again without filling it (WALL_REUSE=1). */
