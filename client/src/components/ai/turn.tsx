@@ -607,7 +607,7 @@ function TurnToolbar({
       {speech.supported && (
         <ToolButton
           label={speaking ? trc("Stop", "speech") : tr("Listen")}
-          onClick={() => speech.toggle(turn.id, turn.text)}
+          onClick={() => void speech.toggle(turn.id, turn.text)}
           active={speaking}
         >
           {speaking ? <StopIcon /> : <ListenIcon />}
