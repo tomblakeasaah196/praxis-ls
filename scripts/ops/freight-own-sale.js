@@ -27,6 +27,7 @@
 "use strict";
 
 const path = require("path");
+const { SYSTEM } = require("../../src/shared/db/viewer");
 require("dotenv").config({ path: path.resolve(__dirname, "../../.env") });
 
 const { audit } = require("../../src/shared/events/emit");
@@ -129,7 +130,7 @@ async function main() {
     process.exit(2);
   }
   out(apply ? `APPLYING: ${slug}, ${env}.` : `COUNT ONLY: ${slug}, ${env}. All of it is taken back. Add --apply to keep it.`);
-  const { steps, papers, vatNow } = await registry.withTenantConnection(meta, env, (client) => sellFreight(client, { vat, apply }));
+  const { steps, papers, vatNow } = await registry.withTenantConnection(meta, env, (client) => sellFreight(client, { vat, apply }), { viewer: SYSTEM });
   if (!steps.length) out("Nothing to change: freight is already this company's own sale.");
   for (const s of steps) out(`  ${s.charge.padEnd(7)} ${SAYS[s.did](s)}`);
   for (const v of vatNow) out(`  ${v.code} ${v.label_en} bills VAT ${v.vat_code ? `at ${v.vat_code}, ${v.rate}%` : "at the company's own rate"}`);

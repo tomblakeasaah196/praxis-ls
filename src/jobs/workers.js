@@ -27,6 +27,7 @@ require("../shared/boot/shared-package-check").checkSharedPackage({
 const metrics = require("../shared/observability/metrics");
 const scheduleRun = require("../shared/observability/schedule-run");
 const requestContext = require("../config/request-context");
+const { SYSTEM } = require("../shared/db/viewer");
 const { report } = require("../shared/observability/error-reporter");
 const { initRedis, createConnection, closeRedis } = require("../config/redis");
 const stopping = require("./stopping");
@@ -358,9 +359,13 @@ function startWorkers() {
 
         logger.info({ queue: p.name, job: job.name, id: job.id, tenant: tenantSlug, request_id: ctx && ctx.request_id }, "job start");
         try {
+          // Background work reads as the system, whoever set it off, and it says
+          // so here, once (the company wall, ACC-09). What it then WRITES to a
+          // person is that job's own business to keep on their side.
           const result = (ctx || tenantSlug)
             ? await requestContext.run(
                 {
+                  viewer: SYSTEM,
                   tenant: tenantSlug,
                   userId: ctx && ctx.user_id,
                   requestId: ctx && ctx.request_id,
@@ -371,7 +376,7 @@ function startWorkers() {
                 },
                 () => p.handler(job, token),
               )
-            : await p.handler(job, token);
+            : await requestContext.run({ viewer: SYSTEM }, () => p.handler(job, token));
           const ms = Date.now() - started;
           metrics.observe("praxis_job_duration_seconds", ms / 1000, { queue: p.name },
             "Background job duration in seconds.");

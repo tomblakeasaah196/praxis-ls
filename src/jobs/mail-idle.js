@@ -27,6 +27,7 @@ const { logger } = require("../config/logger");
 const { imapTimeouts } = require("../shared/mail/imap-timeouts");
 const { isImapAuthFailure } = require("../modules/mail/mail/smtp-error.map");
 const { watchImapErrors } = require("../modules/mail/mail/imap-errors");
+const { SYSTEM } = require("../shared/db/viewer");
 
 const RECONNECT_MS = 15000;
 /** The longest a reconnect is ever put off. */
@@ -61,7 +62,7 @@ async function idleConnection(meta, conn) {
   let password = null;
   await registry.withTenantConnection(meta, "live", async (c) => {
     password = conn.secret_key ? await settings.readSecret(c, conn.secret_key) : null;
-  });
+  }, { viewer: SYSTEM });
   if (!password) return;
 
   const imap = new ImapFlow({
@@ -119,7 +120,7 @@ async function main() {
   const tenants = await registry.listActiveTenants();
   for (const meta of tenants) {
      
-    const conns = await registry.withTenantConnection(meta, "live", (c) => mailRepo.listSyncable(c));
+    const conns = await registry.withTenantConnection(meta, "live", (c) => mailRepo.listSyncable(c), { viewer: SYSTEM });
     for (const conn of conns.filter((x) => x.provider === "imap_smtp")) {
        
       await idleConnection(meta, conn).catch((err) => logger.warn({ err, conn: conn.email_connection_id }, "[mail-idle] start failed"));

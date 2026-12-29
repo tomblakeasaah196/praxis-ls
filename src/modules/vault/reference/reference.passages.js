@@ -106,4 +106,4 @@ const opens = (text, articles) => {
 /** Where an article begins in a sentence that has the heading above it too; 0 when none does. */
 const articleAt = (text) => ARTICLE.exec(text)?.index || 0;
 
-module.exports = { VERSION, opens, articleAt, sentences, passages, termsOf, askedOf };
+module.exports = { ARTICLE, VERSION, opens, articleAt, sentences, passages, termsOf, askedOf };

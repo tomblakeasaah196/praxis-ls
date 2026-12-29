@@ -22,6 +22,7 @@
  */
 const express = require("express");
 const { makeLimiter } = require("../../../shared/http/rate-limit");
+const { publicReader } = require("../../../middleware/public-reader");
 const { requireHuman } = require("../../../shared/http/human-check");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
@@ -33,6 +34,8 @@ const enquiryRepo = require("../inbound_intake/inbound_intake.repo");
 const vault = require("../../vault/document_vault/document_vault.service");
 
 const router = express.Router();
+// Nobody is signed in here: the company wall is told so (ACC-09).
+router.use(publicReader);
 const hourly = (name, max) => makeLimiter({ name: `public-${name}`, max, windowMs: 60 * 60 * 1000 });
 const configLimit = makeLimiter({ name: "public-intake-config", max: 300, windowMs: 15 * 60 * 1000 });
 const linkLimit = makeLimiter({ name: "public-attachment-link", max: 120, windowMs: 15 * 60 * 1000 });

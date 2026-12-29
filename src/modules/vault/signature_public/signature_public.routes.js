@@ -27,10 +27,13 @@
 
 const express = require("express");
 const { makeLimiter } = require("../../../shared/http/rate-limit");
+const { publicReader } = require("../../../middleware/public-reader");
 const controller = require("./signature_public.controller");
 const validator = require("./signature_public.validator");
 
 const router = express.Router();
+// Nobody is signed in here: the company wall is told so (ACC-09).
+router.use(publicReader);
 
 /**
  * Keyed on the signing token.

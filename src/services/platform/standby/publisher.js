@@ -40,7 +40,10 @@ async function ensureReplicator(password = config.STANDBY_REPL_PASSWORD) {
     await cli.query("SET LOCAL praxis.no_capture = 'on'");
     const { rows } = await cli.query("SELECT 1 FROM pg_roles WHERE rolname = $1", [objects.REPLICATOR]);
     const verb = rows.length ? "ALTER" : "CREATE";
-    await cli.query(`${verb} ROLE ${objects.REPLICATOR} LOGIN REPLICATION PASSWORD ${literal(password)}`);
+    // BYPASSRLS: the first copy of a table is read as this role, and with the
+    // company wall on (migration 16500) a role behind it would copy no staff at
+    // all and call the copy complete.
+    await cli.query(`${verb} ROLE ${objects.REPLICATOR} LOGIN REPLICATION BYPASSRLS PASSWORD ${literal(password)}`);
     await cli.query(`GRANT pg_read_all_data TO ${objects.REPLICATOR}`);
     await cli.query("COMMIT");
     return { role: true };

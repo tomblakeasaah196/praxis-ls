@@ -57,6 +57,7 @@ const { logger } = require("../../config/logger");
 // health-rollup.service.js): a fleet aggregation must not compete with the
 // connections tenant logins need.
 const _db = require("./db");
+const { SYSTEM } = require("../../shared/db/viewer");
 const platformDb = { query: (t, p) => (_db.opsQuery || _db.query)(t, p) };
 
 /** How far back each run re-aggregates. Long enough that a worker which was
@@ -213,7 +214,7 @@ async function aggregateTenant({ tenantMeta, env = "live", days = REGRESSION_DAY
       written += 1;
     }
     return { written, days: days };
-  });
+  }, { viewer: SYSTEM });
 }
 
 /**
