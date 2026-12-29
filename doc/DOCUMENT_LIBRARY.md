@@ -250,6 +250,25 @@ from **Full Screen** on every PDF of the Library, where the small view stays as 
   more to fetch.
 - A connection that drops says so, with Try Again, and the pages come back by themselves when it returns.
 
+### Chapters
+
+The PDF's own list is used when it has one. Most official PDFs have none, so the list is made from the
+headings printed in the text (`src/modules/vault/reference/reference.headings.js`; owner's tracker, APP-34).
+
+- **What is listed.** Livre, Titre, Chapitre, Section and their kin, in French and English, in their order and
+  level. The words are the text's own. When the name stands on the next line it is joined.
+- **What is left out.** The text's own table of contents, what the head of each page repeats, and a heading
+  named in a sentence ("au titre du chapitre 3"). In an English law, "Section 12" is an article.
+- **A doubtful list is none.** Headings follow one another: I, II, III. A level that mostly does not is left
+  out; when the rest does not either, or fewer than three are found, the reader says there is no list.
+- **When.** As the words are read; for a scan, once its last page is. A text read by an earlier release gets
+  its list as the worker starts (a company's own: the same night). Nothing is uploaded or published again.
+  A change of the rules moves `VERSION`, and every text is looked at again.
+- **Praxis AI** names the chapter a sentence stands in from the same list.
+
+Measured on 29/12/2026 on the 20 official texts: two have a list of their own, twelve get one (customs code 195
+headings, tax code 777 in French and 671 in English), and six are scans, which get theirs once read.
+
 ### My Notes beside the page
 
 - **Where it stands.** From 1024 pixels wide, My Notes is a panel beside the page, in full screen too
