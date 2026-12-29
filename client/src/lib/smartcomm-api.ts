@@ -1137,7 +1137,7 @@ export type CallCard = {
 // ── Test calls (calls audit PR-7, O5) ─────────────────────────────────────
 export type DiagStepKey =
   | "worker" | "schedules" | "signals" | "ring" | "microphone" | "audio"
-  | "connection" | "recording" | "transcription" | "summary" | "cleanup";
+  | "connection" | "recording" | "transcription" | "summary" | "cleanup" | "group_calls";
 export type DiagStatus = "pending" | "running" | "pass" | "warn" | "fail" | "skipped";
 export type DiagCheck = { label: string; ok: boolean; ms?: number | null; match?: number | null; error?: string | null; heard?: string };
 export type DiagStep = {
@@ -1184,6 +1184,9 @@ export const ackDiagSignal = (id: string, nonce: string) =>
 export const diagRing = (id: string, endpoint: string) =>
   tenant<{ nonce: string; result: TestRingResult }>(`${DIAG}/${id}/ring`, { method: "POST", body: { endpoint } });
 export const diagIce = (id: string) => tenant<IceConfig & { turnConfigured?: boolean }>(`${DIAG}/${id}/ice`);
+/** A room of this run's own on the call server for group calls. */
+export const diagRoom = (id: string) =>
+  tenant<{ url: string | null; pass: string; relay: RTCIceServer[] }>(`${DIAG}/${id}/room`, { method: "POST" });
 export const reportDiagStep = (id: string, key: DiagStepKey, result: DiagResult) =>
   tenant<DiagRun>(`${DIAG}/${id}/steps/${key}`, { method: "PUT", body: result });
 export const uploadDiagPart = (id: string, index: number, file: File) =>

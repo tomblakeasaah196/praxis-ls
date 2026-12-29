@@ -42,6 +42,9 @@ const ROUTE_LOCAL_VENDOR = [
   // `vendor` is a static dependency of the entry chunk, so the dynamic import
   // would resolve to code the entry had already paid for.
   "@sapphi-red/web-noise-suppressor",
+  // Group calls: fetched when somebody enters a room, never before
+  // (features/comms/call/room-connect.ts).
+  "livekit-client",
   // Charts (MOD-76 Budget Reconciliation, and the Reporting Module after it).
   // Recharts renders SVG, so series colours are CSS custom properties and a
   // tenant's brand re-tints the charts natively — a canvas library would need
@@ -362,6 +365,13 @@ export default defineConfig({
         target: API_TARGET,
         changeOrigin: true,
         headers: { Host: TENANT_HOST },
+      },
+      // The call server for group calls, as nginx passes it on in production
+      // (ops/nginx/praxis-group-calls.conf).
+      "/sfu/rtc": {
+        target: process.env.VITE_SFU_TARGET || "http://127.0.0.1:7880",
+        ws: true,
+        rewrite: (p: string) => p.replace(/^\/sfu/, ""),
       },
       // Stored files (tenant logos, later documents) served by the API at /media.
       "/media": {

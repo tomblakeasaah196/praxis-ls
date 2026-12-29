@@ -164,9 +164,13 @@ function buildCorsOptions() {
  * decision nothing can assert is a decision nobody is checking. Booting the
  * app to read one header would need a database.
  */
-function buildCspDirectives(defaults, scriptSrc) {
+function buildCspDirectives(defaults, scriptSrc, callServer = config.SFU_PUBLIC_URL) {
+  // The call server for group calls, only when it has an address of its own
+  // (SFU_PUBLIC_URL). Through nginx's /sfu/rtc it is 'self', which covers it.
+  const calls = callServerOrigins(callServer);
   return {
     ...defaults,
+    ...(calls.length ? { "connect-src": ["'self'", ...calls] } : {}),
     /*
      * ALL of these carry `blob:` for one reason: a gated file (chat
      * attachment, vault document) is membership-checked, so its bytes arrive
@@ -201,6 +205,22 @@ function buildCspDirectives(defaults, scriptSrc) {
     "frame-src": ["'self'", "blob:", TURNSTILE_ORIGIN],
     "script-src": scriptSrc,
   };
+}
+
+/**
+ * What the browser opens to reach a call server that has its own address: a
+ * WebSocket, and the same host over https (the library asks it why, when a
+ * join is refused). Nothing for an empty or unreadable address.
+ */
+function callServerOrigins(address) {
+  try {
+    const { protocol, host } = new URL(String(address || "").trim());
+    if (protocol !== "wss:" && protocol !== "https:") return [];
+    return [`wss://${host}`, `https://${host}`];
+  } catch {
+    // @silent:parse — no address of its own is the normal case.
+    return [];
+  }
 }
 
 /**
