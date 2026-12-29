@@ -22,5 +22,10 @@ CREATE TABLE IF NOT EXISTS reading_place (
   PRIMARY KEY (user_id, shelf, item_id)
 );
 
+-- Where the pages of a file are, so one page of a long text is fetched and not
+-- the whole of it. As in the platform database (0154), for this company's own.
+ALTER TABLE reference_file ADD COLUMN IF NOT EXISTS page_map bytea;
+
 -- DOWN
+-- ALTER TABLE reference_file DROP COLUMN IF EXISTS page_map;
 -- DROP TABLE IF EXISTS reading_place;

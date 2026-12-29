@@ -49,7 +49,7 @@ export type PdfLinks = {
 };
 
 /** Why the pages are not there, in words the reader can act on; pdf.js speaks to developers. */
-function whyNot(err: unknown): string {
+export function whyNot(err: unknown): string {
   const name = err instanceof Error ? err.name : "";
   if (name === "PasswordException") return tr("This PDF is locked with a password. Download it to open it.");
   if (name === "InvalidPDFException") return tr("This file is damaged or is not a PDF, so its pages cannot be shown.");
@@ -107,10 +107,12 @@ export const PdfPages = React.forwardRef<
     note?: React.ReactNode;
     /** A stored file, to open or save as it is where its pages do not show. */
     file?: { name: string; openLabel?: string };
+    /** Open these pages in the reader, over the whole screen (components/reader). */
+    onFullScreen?: () => void;
     /** Test seam. */
     lateMs?: number;
   }
->(function PdfPages({ blob, title, className, links, fitCap = FIT_CAP, note, file, lateMs = LATE_MS }, ref) {
+>(function PdfPages({ blob, title, className, links, fitCap = FIT_CAP, note, file, onFullScreen, lateMs = LATE_MS }, ref) {
   const desk = React.useRef<HTMLDivElement>(null);
   const [shown, setShown] = React.useState<Shown | null>(null);
   const [failed, setFailed] = React.useState<string | null>(null);
@@ -300,6 +302,11 @@ export const PdfPages = React.forwardRef<
             >
               {tr("Fit Width")}
             </button>
+          )}
+          {onFullScreen && (
+            <Button size="sm" variant="outline" disabled={!doc} onClick={onFullScreen} className="ml-1">
+              {tr("Full Screen")}
+            </Button>
           )}
         </div>
       </div>

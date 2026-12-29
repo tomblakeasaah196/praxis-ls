@@ -229,12 +229,18 @@ d("the Learning library", () => {
       expect(await look("customs declaration")).toEqual([{ page: 2, count: 3 }]);
       expect(await look("aardvark")).toEqual([]);
 
+      // Placed after the file, it shows where every page is (tests/unit/pdf-map.test.js opens one with it).
+      const map = await anyone.get(`/reference/own/files/${fileId}/map`).buffer(true).expect(200);
+      expect(map.headers["content-encoding"]).toBe("gzip");
+      expect(map.body.toString("latin1")).toContain("startxref");
+
       // What a reader may not open, they may not search either.
       const draft = (await api.post(`/reference/own/${doc.document_id}/editions`).expect(201)).body.data.draft;
       const hidden = (await upload(api, draft.edition_id, files.fr)).body.data.draft.files[0].file_id;
       await readQueued(own, companyA);
       expect((await anyone.get(`/reference/own/files/${hidden}/find?q=declaration`)).status).toBe(404);
       expect((await anyone.get(`/reference/reading/own/${hidden}`)).status).toBe(404);
+      expect((await anyone.get(`/reference/own/files/${hidden}/map`)).status).toBe(404);
       expect((await as(null, { company: companyB, slug: "other" }).get(`/reference/own/files/${fileId}/find?q=declaration`)).status).toBe(404);
 
       // Any other PDF of the Library: only the place is ours to keep.

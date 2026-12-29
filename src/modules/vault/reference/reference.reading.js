@@ -33,4 +33,10 @@ async function find(c, { scope, fileId, q, editor }) {
   return findWords.inPages(await text.pages(), q);
 }
 
-module.exports = { open, stop, find };
+/** Where the pages of a file are (services/pdf-map.js), zipped, or null. */
+async function pageMap(c, { scope, fileId, editor }) {
+  const text = await service.textOf(c, scope, fileId, { editor });
+  return text.pageMap();
+}
+
+module.exports = { open, stop, find, pageMap };

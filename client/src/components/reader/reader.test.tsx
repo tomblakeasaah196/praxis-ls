@@ -1,0 +1,182 @@
+/** The full-screen reader (reader.tsx): the page it opens at, what it offers, and what it says. */
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { axe } from "jest-axe";
+import { renderScreen } from "@/test/screen-harness";
+
+vi.mock("@/lib/api-client", async () => {
+  const { apiClientMock } = await import("@/test/screen-harness");
+  const real = await apiClientMock();
+  return { ...real, tenant: (path: string, o?: { method?: string; body?: unknown }) => {
+    if (o?.method) wrote.push([path, o.body]);
+    return real.tenant(path);
+  } };
+});
+const { wrote } = vi.hoisted(() => ({ wrote: [] as [string, unknown][] }));
+const { openPdf, outline } = vi.hoisted(() => ({ openPdf: vi.fn(), outline: vi.fn() }));
+vi.mock("@/lib/pdf-source", () => ({ openPdf }));
+import { Reader, type ReaderProps } from "./reader";
+
+const WORDS = ["Customs duty is due.", "Nothing here.", "The duty, and the DUTY again."];
+const pdfOf = (words: string[]) => ({
+  numPages: words.length,
+  getOutline: outline,
+  getPageIndex: async (r: { num: number }) => r.num,
+  getPage: async (n: number) => ({
+    getViewport: ({ scale }: { scale: number }) => ({ width: 595 * scale, height: 842 * scale }),
+    getTextContent: async () => ({ items: words[n - 1] ? [{ str: words[n - 1], hasEOL: true }] : [] }),
+    render: () => ({ promise: new Promise(() => {}), cancel: vi.fn() }),
+  }),
+});
+
+const props = (over: Partial<ReaderProps> = {}): ReaderProps => ({
+  id: "f-1", title: "Customs Code", edition: "2019 Edition", source: { kind: "blob", blob: new Blob([]) },
+  place: { shelf: "own", id: "f-1" }, onDownload: vi.fn(), onClose: vi.fn(), ...over,
+});
+const at = "/reference/reading/own/f-1";
+const kept = (page: number | null, chapters: unknown = [{ title: "Title I", page: 1, depth: 0 }, { title: "Title II", page: 3, depth: 0 }]) => ({ [at]: { page, chapters } });
+const show = (p: ReaderProps, routes = kept(null)) => renderScreen(<Reader {...p} />, { routes });
+const pageBox = () => screen.findByRole<HTMLInputElement>("textbox", { name: "Go to Page" });
+const onPage = async (n: number) => waitFor(async () => expect((await pageBox()).value).toBe(String(n)));
+
+const size = { clientWidth: 1000, clientHeight: 800 };
+beforeEach(() => {
+  openPdf.mockReset().mockResolvedValue({ doc: pdfOf(WORDS), close: vi.fn() });
+  outline.mockReset().mockResolvedValue(null);
+  localStorage.clear();
+  wrote.length = 0;
+  HTMLCanvasElement.prototype.getContext = vi.fn(() => null) as never;
+  for (const [k, v] of Object.entries(size)) Object.defineProperty(HTMLElement.prototype, k, { configurable: true, value: v });
+});
+afterEach(() => {
+  for (const k of Object.keys(size)) delete (HTMLElement.prototype as unknown as Record<string, unknown>)[k];
+});
+
+describe("where it opens", () => {
+  it("at the page this person left, and at the first one when they never read it", async () => {
+    const { unmount } = show(props(), kept(3));
+    await screen.findByText("of 3");
+    await onPage(3);
+    expect(screen.getByRole("button", { name: /Title II/ })).toHaveAttribute("aria-current", "true");
+    unmount();
+    show(props());
+    await screen.findByText("of 3");
+    await onPage(1);
+  });
+
+  it("at the page of the link, wherever they were", async () => {
+    show(props({ page: 2 }), kept(3));
+    await screen.findByText("of 3");
+    await onPage(2);
+  });
+
+  it("keeps the page they leave from, and nothing when they did not move", async () => {
+    const { unmount } = show(props());
+    await userEvent.click(await screen.findByRole("button", { name: /Title II/ }));
+    await onPage(3);
+    unmount();
+    expect(wrote).toEqual([[at, { page: 3 }]]);
+    const second = show(props(), kept(2));
+    await onPage(2);
+    second.unmount();
+    expect(wrote).toHaveLength(1);
+  });
+});
+
+describe("chapters and pages", () => {
+  it("reads the PDF's own chapters for a file of the Library, and says when there are none", async () => {
+    outline.mockResolvedValue([{ title: "Annex", dest: [{ num: 1, gen: 0 }], items: [] }, { title: "Broken", dest: null, items: [] }]);
+    show(props({ place: { shelf: "vault", id: "v-1" } }), { "/reference/reading/vault/v-1": { page: null, chapters: null } } as never);
+    await userEvent.click(await screen.findByRole("button", { name: /Annex/ }));
+    await onPage(2);
+    expect(screen.queryByText("Broken")).toBeNull();
+  });
+
+  it("goes to a page typed in, never past the last", async () => {
+    show(props(), kept(null, []));
+    expect(await screen.findByText(/no list of chapters/)).toBeInTheDocument();
+    await screen.findByText("of 3");
+    await userEvent.type(await pageBox(), "99{Enter}");
+    await onPage(3);
+    expect(screen.getByRole("button", { name: "Next Page" })).toBeDisabled();
+  });
+});
+
+describe("search", () => {
+  const look = async (q: string) => userEvent.type(await screen.findByRole("textbox", { name: "Search in this text" }), q);
+
+  it("counts the words over the pages and walks through them", async () => {
+    show(props());
+    await screen.findByText("of 3");
+    await look("duty");
+    expect(await screen.findByText("1 of 3")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Next Match" }));
+    expect(screen.getByText("2 of 3")).toBeInTheDocument();
+    await onPage(3);
+    await userEvent.click(screen.getByRole("button", { name: "Previous Match" }));
+    await onPage(1);
+  });
+
+  it("asks the server where it holds the words, and starts from the page being read", async () => {
+    const search = vi.fn().mockResolvedValue([{ page: 1, count: 4 }, { page: 3, count: 1 }]);
+    show(props({ search }), kept(2));
+    await onPage(2);
+    await look("duty");
+    expect(await screen.findByText("5 of 5")).toBeInTheDocument();
+    expect(search).toHaveBeenCalledWith("duty", expect.any(AbortSignal));
+  });
+
+  it("never says Not Found of a scan", async () => {
+    openPdf.mockResolvedValue({ doc: pdfOf(["", ""]), close: vi.fn() });
+    show(props());
+    await screen.findByText("of 2");
+    await look("duty");
+    expect(await screen.findByText("This text is a scan, so its words cannot be searched yet.")).toBeInTheDocument();
+    expect(screen.queryByText("Not Found")).toBeNull();
+  });
+
+  it("says why the search is not ready, and leaves the text to be read", async () => {
+    show(props({ noSearch: "Search is being prepared. You can read in the meantime." }));
+    await screen.findByText("of 3");
+    expect(screen.getByText(/Search is being prepared/)).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Search in this text" })).toBeDisabled();
+  });
+});
+
+describe("around the text", () => {
+  it("leaves the search on the first Escape and the reader on the next", async () => {
+    const p = props();
+    show(p);
+    await screen.findByText("of 3");
+    await userEvent.type(screen.getByRole("textbox", { name: "Search in this text" }), "duty{Escape}");
+    expect(p.onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole("textbox", { name: "Search in this text" })).toHaveValue("");
+    await userEvent.keyboard("{Escape}");
+    expect(p.onClose).toHaveBeenCalledOnce();
+  });
+
+  it("keeps dark pages for next time", async () => {
+    const { unmount } = show(props());
+    await userEvent.click(await screen.findByRole("button", { name: "Dark Pages" }));
+    unmount();
+    show(props());
+    expect(await screen.findByRole("button", { name: "Dark Pages" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("says why a file does not open, with the file itself to download", async () => {
+    openPdf.mockRejectedValue(Object.assign(new Error("x"), { name: "PasswordException" }));
+    const p = props();
+    show(p);
+    expect(await screen.findByText(/locked with a password/)).toBeInTheDocument();
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Download" }));
+    expect(p.onDownload).toHaveBeenCalled();
+  });
+
+  it("is a named window with nothing a screen reader trips on", async () => {
+    show(props());
+    await screen.findByText("of 3");
+    const dialog = screen.getByRole("dialog", { name: "Customs Code" });
+    expect(await axe(dialog)).toHaveNoViolations();
+  });
+});

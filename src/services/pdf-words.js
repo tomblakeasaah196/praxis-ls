@@ -4,6 +4,8 @@
  */
 "use strict";
 
+const { mapOf } = require("./pdf-map");
+
 let pdfjs = null;
 
 /** Deep enough for title, chapter, section, article; a contents list longer than this is not one. */
@@ -41,12 +43,14 @@ async function chaptersOf(doc) {
 
 /**
  * @param {{ pdf: Uint8Array }} input
- * @returns {Promise<{ pages: string[], chapters: { title: string, page: number, depth: number }[] }>}
+ * @returns {Promise<{ pages: string[], chapters: { title: string, page: number, depth: number }[], map: Buffer|null }>}
  *   Throws with `code` PROTECTED for a file that asks for a password.
  */
 async function read({ pdf }) {
   // ESM only since version 4, and the build Node runs (see signatures/barcode.js).
   pdfjs = pdfjs || await import("pdfjs-dist/legacy/build/pdf.mjs");
+  // Before pdf.js, which takes the bytes for itself.
+  const map = await mapOf(pdf).catch(() => null /* @silent:optional the file opens without a map, with more of it to fetch */);
   let doc;
   try {
     doc = await pdfjs.getDocument({ data: pdf, isEvalSupported: false, useSystemFonts: false, verbosity: 0 }).promise;
@@ -61,7 +65,7 @@ async function read({ pdf }) {
       pages.push(wordsOf((await page.getTextContent()).items));
       page.cleanup();
     }
-    return { pages, chapters: await chaptersOf(doc) };
+    return { pages, chapters: await chaptersOf(doc), map };
   } finally {
     await doc.destroy();
   }

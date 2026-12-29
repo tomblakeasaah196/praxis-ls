@@ -21,6 +21,14 @@ vi.mock("@/lib/route-access", async (importOriginal) => ({
   useCanOpenRoute: () => () => true,
 }));
 
+const { reader } = vi.hoisted(() => ({ reader: vi.fn() }));
+vi.mock("@/components/reader/reader", () => ({
+  Reader: (p: { title: string; onClose: () => void; languages?: React.ReactNode; mark?: React.ReactNode }) => {
+    reader(p);
+    return <section aria-label="Reader">{p.languages}{p.mark}<button type="button" onClick={p.onClose}>Leave</button></section>;
+  },
+}));
+
 import { ReferencePage } from "./page";
 
 const file = (over: Partial<ReferenceFile> = {}): ReferenceFile => ({
@@ -39,7 +47,47 @@ const guide = doc({ document_id: "d-2", scope: "own", title_en: "Warehouse Rules
 const open = (documents: ReferenceDocument[], more: Record<string, unknown> = {}, path = "/library/learning") =>
   renderScreen(<ReferencePage />, { routes: { "/reference": { documents, ...more } }, path });
 
-beforeEach(() => granted.clear());
+beforeEach(() => {
+  granted.clear();
+  reader.mockClear();
+});
+
+describe("full screen", () => {
+  const shown = () => reader.mock.lastCall![0];
+  const both = doc({ edition: edition({ files: [file(), file({ file_id: "f-en", language: "en" })] }) });
+
+  it("opens the text read, changes its language, and closes on the document", async () => {
+    open([both]);
+    await userEvent.click(await screen.findByRole("button", { name: "Read" }));
+    const full = within(await screen.findByRole("region", { name: "Reader" }));
+    expect(shown()).toMatchObject({ id: "f-en", place: { shelf: "included", id: "f-en" }, page: null, noSearch: null });
+    await userEvent.click(full.getByRole("radio", { name: "FR" }));
+    expect(shown()).toMatchObject({ id: "f-fr" });
+    expect(shown().linkTo(12)).toBe("/library/learning?focus=d-1&read=f-fr&page=12");
+    await userEvent.click(full.getByRole("button", { name: "Leave" }));
+    expect(screen.queryByRole("region", { name: "Reader" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Read" })).toBeInTheDocument();
+  });
+
+  it("opens the page of a link, in the file it names", async () => {
+    open([both], {}, "/library/learning?focus=d-1&read=f-fr&page=12");
+    await screen.findByRole("region", { name: "Reader" });
+    expect(shown()).toMatchObject({ id: "f-fr", page: 12 });
+  });
+
+  it("reads an earlier edition marked Replaced, and says why a scan is not searched", async () => {
+    const old = edition({ edition_id: "e-0", label: "2010", state: "replaced", files: [file({ file_id: "f-old", words_state: "scan" })] });
+    open([doc({ earlier: [old] })], {}, "/library/learning?focus=d-1&read=f-old");
+    expect(within(await screen.findByRole("region", { name: "Reader" })).getByText("Replaced")).toBeInTheDocument();
+    expect(shown().noSearch).toMatch(/scan/);
+  });
+
+  it("says so when the text of a link was taken away", async () => {
+    open([both], {}, "/library/learning?focus=d-1&read=f-gone&page=3");
+    expect(await screen.findByText(/no longer in Learning/)).toBeInTheDocument();
+    expect(reader).not.toHaveBeenCalled();
+  });
+});
 
 describe("reading", () => {
   it("lists both kinds by topic, each marked, and offers a reader nothing but reading", async () => {

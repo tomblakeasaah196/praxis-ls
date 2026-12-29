@@ -8,7 +8,6 @@ import * as React from "react";
 import { reference as rules } from "@shared";
 import { screenLang, tn, tr, trc, tv } from "@/lib/i18n";
 import { dateFmt, withScheme } from "@/lib/format";
-import { useIsDesktop } from "@/lib/use-media-query";
 import { errMsg } from "@/lib/use-resource";
 import {
   editionName,
@@ -21,13 +20,13 @@ import {
   type ReferenceEdition,
   type ReferenceFile,
 } from "@/lib/reference-api";
+import { readingApi } from "@/lib/reading-api";
 import { Button } from "@/components/ui/button";
-import { Dialog } from "@/components/ui/dialog";
 import { Pill } from "@/components/ui/pill";
 import { Segmented } from "@/components/ui/segmented";
-import { ErrorState } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
-import { PAPER_SIZE, PdfPages } from "@/components/pdf-pages";
+import { Reader } from "@/components/reader/reader";
+import { scanWords } from "@/components/reader/use-find";
 
 /** Included with the app, or added by this company. */
 export function ScopePill({ scope }: { scope: ReferenceDocument["scope"] }) {
@@ -64,70 +63,74 @@ function LanguageSwitch({ files, value, onChange }: { files: readonly ReferenceF
   );
 }
 
-/** The pages themselves, over the screen. */
-export function ReadDialog({ doc, edition, lang, onLang, onClose }: {
+/** Why the words of a file cannot be looked for yet, or null when they can. */
+function noSearch(file: ReferenceFile): string | null {
+  if (file.words_state === "ready") return null;
+  if (file.words_state === "reading") return tr("Search is being prepared. You can read in the meantime.");
+  return file.words_state === "scan" ? scanWords() : tr("The words of this file could not be read, so it cannot be searched.");
+}
+
+/** Where a file of a document stands: the edition holding it, the published one first. */
+export function fileIn(doc: ReferenceDocument, fileId: string): { edition: ReferenceEdition; file: ReferenceFile } | null {
+  for (const edition of [doc.edition, ...doc.earlier, doc.draft]) {
+    const file = edition?.files.find((f) => f.file_id === fileId);
+    if (edition && file) return { edition, file };
+  }
+  return null;
+}
+
+/** The text over the whole screen. Its address (`read`, and `page` in a link) opens it again, at that page. */
+export function ReadText({ doc, fileId, page, onFile, onClose }: {
   doc: ReferenceDocument;
-  edition: ReferenceEdition;
-  lang: "fr" | "en";
-  onLang: (l: "fr" | "en") => void;
+  fileId: string;
+  page: number | null;
+  /** The same text in its other language. */
+  onFile: (fileId: string) => void;
   onClose: () => void;
 }) {
-  const file = rules.fileFor(edition.files, lang);
-  const [blob, setBlob] = React.useState<Blob | null>(null);
-  const [failed, setFailed] = React.useState<string | null>(null);
   const toast = useToast();
-  const isDesktop = useIsDesktop();
   const { scope } = doc;
-  const id = file?.file_id;
-  React.useEffect(() => {
-    if (!id) return;
-    const stop = new AbortController();
-    setBlob(null);
-    setFailed(null);
-    referenceApi
-      .bytes(scope, id, stop.signal)
-      .then((b) => !stop.signal.aborted && setBlob(b))
-      .catch((e) => !stop.signal.aborted && setFailed(errMsg(e)));
-    return () => stop.abort();
-  }, [scope, id]);
-  if (!file) return null;
-  // Beside the title where there is room for both; above the pages on a phone.
-  const tools = (
-    <div className="flex items-center gap-2">
-      {edition.state === "replaced" && <Pill>{tr("Replaced")}</Pill>}
-      <LanguageSwitch files={edition.files} value={lang} onChange={onLang} />
-      <Button size="sm" variant="outline" onClick={() => void referenceApi.download(doc, edition, file).catch((e) => toast.error(errMsg(e)))}>
-        {tr("Download")}
-      </Button>
-    </div>
-  );
-  const title = [nameOf(doc), editionName(edition)].filter(Boolean).join(" · ");
+  const at = fileIn(doc, fileId);
+  const source = React.useMemo(() => (at ? readingApi.pieces(scope, at.file) : null), [scope, at?.file.file_id, at?.file.bytes]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!at || !source) return null;
+  const { edition, file } = at;
+  const files = edition.files.filter((f) => f.live || edition.state === "draft");
+  const lang = file.language === "en" ? "en" : "fr";
+  const change = (l: "fr" | "en") => {
+    const other = rules.fileFor(files, l);
+    if (other) onFile(other.file_id);
+  };
   return (
-    <Dialog
-      open
+    <Reader
+      id={file.file_id}
+      title={nameOf(doc)}
+      edition={editionName(edition)}
+      mark={edition.state === "replaced" ? <Pill>{tr("Replaced")}</Pill> : undefined}
+      languages={<LanguageSwitch files={files} value={lang} onChange={change} />}
+      source={source}
+      place={{ shelf: scope, id: file.file_id }}
+      page={page}
+      search={(q, signal) => readingApi.find(scope, file.file_id, q, signal)}
+      noSearch={noSearch(file)}
+      onDownload={() => void referenceApi.download(doc, edition, file).catch((e) => toast.error(errMsg(e)))}
+      linkTo={(n) => `/library/learning?focus=${doc.document_id}&read=${file.file_id}&page=${n}`}
       onClose={onClose}
-      size="screen"
-      title={title}
-      headerRight={isDesktop ? tools : undefined}
-    >
-      {!isDesktop && <div className="mb-3">{tools}</div>}
-      {failed ? <ErrorState message={failed} /> : <PdfPages blob={blob} title={title} className="h-[78dvh]" fitCap={PAPER_SIZE} />}
-    </Dialog>
+    />
   );
 }
 
-export function ReferencePanel({ doc, actions }: {
+export function ReferencePanel({ doc, onRead, actions }: {
   doc: ReferenceDocument;
+  /** Open one of its files over the whole screen. */
+  onRead: (fileId: string) => void;
   /** What whoever may add documents can do to one of the company's own. */
   actions?: React.ReactNode;
 }) {
   const [lang, setLang] = React.useState<"fr" | "en">(() => screenLang());
-  const [reading, setReading] = React.useState<ReferenceEdition | null>(null);
   const toast = useToast();
   const { edition } = doc;
   const live = edition?.files.filter((f) => f.live) ?? [];
   const file = rules.fileFor(live, lang);
-  const readable = edition ? { ...edition, files: live } : null;
   // The two files say where each comes from; the one shown is the one named.
   const source = file?.source_name;
 
@@ -147,9 +150,9 @@ export function ReferencePanel({ doc, actions }: {
         </p>
       </div>
 
-      {readable && file && edition ? (
+      {file && edition ? (
         <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={() => setReading(readable)}>{trc("Read", "action")}</Button>
+          <Button onClick={() => onRead(file.file_id)}>{trc("Read", "action")}</Button>
           <Button variant="outline" onClick={() => void referenceApi.download(doc, edition, file).catch((e) => toast.error(errMsg(e)))}>
             {tr("Download")}
           </Button>
@@ -182,7 +185,10 @@ export function ReferencePanel({ doc, actions }: {
               <li key={e.edition_id}>
                 <button
                   type="button"
-                  onClick={() => setReading({ ...e, files: e.files.filter((f) => f.live) })}
+                  onClick={() => {
+                    const old = rules.fileFor(e.files.filter((f) => f.live), lang);
+                    if (old) onRead(old.file_id);
+                  }}
                   className="flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-muted"
                 >
                   <span className="font-medium">{editionName(e) || (e.published_at ? tv("Published {{date}}", { date: dateFmt(e.published_at) }) : tr("Earlier Edition"))}</span>
@@ -193,8 +199,6 @@ export function ReferencePanel({ doc, actions }: {
           </ul>
         </section>
       )}
-
-      {reading && <ReadDialog doc={doc} edition={reading} lang={lang} onLang={setLang} onClose={() => setReading(null)} />}
     </div>
   );
 }

@@ -52,7 +52,7 @@ async function get(c, scope, id, { editor }) {
 async function textOf(c, scope, fileId, { editor }) {
   const { engine, db } = shelfOf(scope, c);
   await engine.bytesOf(db, fileId, { editor: scope === "own" && editor });
-  return { pages: () => engine.repo.pages(db, fileId), chapters: () => engine.repo.chapters(db, fileId) };
+  return { pages: () => engine.repo.pages(db, fileId), chapters: () => engine.repo.chapters(db, fileId), pageMap: () => engine.repo.pageMap(db, fileId) };
 }
 
 const fileOf = (c, scope, fileId, { editor }) => {

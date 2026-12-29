@@ -33,7 +33,7 @@ import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
 import { AddReferenceDialog, EditReferenceDialog } from "./editor";
-import { ReferencePanel, ScopePill } from "./reader";
+import { fileIn, ReadText, ReferencePanel, ScopePill } from "./reader";
 
 type Whose = "all" | "included" | "own";
 
@@ -86,6 +86,22 @@ export function ReferencePage() {
   React.useEffect(() => {
     if (!focusId && top && isDesktopNow()) setFirstId((cur) => cur ?? top);
   }, [focusId, top]);
+
+  // The text being read is in the address too: Back leaves it, and a link opens one exact page.
+  const text = useRecordParam(documents?.flatMap((d) => [d.edition, ...d.earlier, d.draft].flatMap((e) => e?.files ?? [])), (f) => f.file_id, { param: "read" });
+  const reading = text.id ? documents?.find((d) => fileIn(d, text.id as string)) : null;
+  const [linked, setLinked] = React.useState<{ file: string; page: number } | null>(null);
+  const page = params.get("page");
+  React.useEffect(() => {
+    // Taken out of the address once used: a reload comes back to where the reader stopped.
+    if (page === null || !documents) return;
+    setLinked(text.id && Number(page) >= 1 ? { file: text.id, page: Number(page) } : null);
+    setParams((prev) => {
+      const p = new URLSearchParams(prev);
+      p.delete("page");
+      return p;
+    }, { replace: true });
+  }, [page, documents, text.id, setParams]);
 
   // Move to Learning (the Library's Documents) lands here with its new draft open.
   const wantsEdit = params.get("edit") === "1";
@@ -230,7 +246,7 @@ export function ReferencePage() {
           {tr("The included documents cannot be read just now. The ones your company added are here.")}
         </Callout>
       )}
-      {focusId && documents && !selected && (
+      {documents && ((focusId && !selected) || (text.id && !reading)) && (
         <Callout tone="warn" className="mb-3">{tr("That document is no longer in Learning.")}</Callout>
       )}
 
@@ -281,10 +297,22 @@ export function ReferencePage() {
               )}
             </IndexList>
           </IndexPane>
-          {selected ? <ReferencePanel key={selected.document_id} doc={selected} actions={actionsFor(selected)} /> : <EmptyState title={tr("No document open")} />}
+          {selected ? <ReferencePanel key={selected.document_id} doc={selected} onRead={text.openId} actions={actionsFor(selected)} /> : <EmptyState title={tr("No document open")} />}
         </SplitPane>
       )}
 
+      {reading && text.id && page === null && (
+        <ReadText
+          doc={reading}
+          fileId={text.id}
+          page={linked?.file === text.id ? linked.page : null}
+          onFile={(id) => text.preselect(fileIn(reading, id)!.file)}
+          onClose={() => {
+            setLinked(null);
+            text.close();
+          }}
+        />
+      )}
       {adding && (
         <AddReferenceDialog
           onClose={() => setAdding(false)}

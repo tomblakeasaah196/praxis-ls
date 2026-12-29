@@ -147,13 +147,13 @@ function repoFor(scope) {
   const goLive = (db, ids) => db.query(`UPDATE ${t("file")} SET live = true, updated_at = now() WHERE file_id = ANY($1::uuid[])`, [ids]);
 
   /** What was read in a file. A language a person already chose is kept. */
-  async function saveWords(db, id, { state, language = null, pages = null, chapters = [], words = [] }) {
+  async function saveWords(db, id, { state, language = null, pages = null, chapters = [], words = [], map = null }) {
     await db.query(
       `UPDATE ${t("file")}
           SET words_state = $2, words_at = now(), language_found = $3, language = COALESCE(language, $3), pages = COALESCE($4, pages),
-              chapters = $5::jsonb, updated_at = now()
+              chapters = $5::jsonb, page_map = $6, updated_at = now()
         WHERE file_id = $1`,
-      [id, state, language, pages, JSON.stringify(chapters)],
+      [id, state, language, pages, JSON.stringify(chapters), map],
     );
     await db.query(`DELETE FROM ${t("page")} WHERE file_id = $1`, [id]);
     if (!words.length) return;
@@ -168,6 +168,12 @@ function repoFor(scope) {
   async function pages(db, id) {
     const { rows } = await db.query(`SELECT page, words FROM ${t("page")} WHERE file_id = $1 ORDER BY page`, [id]);
     return rows;
+  }
+
+  /** Where its pages are, zipped (services/pdf-map.js), or null. */
+  async function pageMap(db, id) {
+    const { rows } = await db.query(`SELECT page_map FROM ${t("file")} WHERE file_id = $1`, [id]);
+    return rows[0] ? rows[0].page_map : null;
   }
 
   /** Its own table of contents. */
@@ -263,7 +269,7 @@ function repoFor(scope) {
 
   return {
     documents, one, createDocument, changeDocument, lock, createEdition, edition, changeEdition, deleteEdition, replaceOthers, publishEdition,
-    unpublishEdition, createFile, file, changeFile, deleteFiles, goLive, saveWords, pages, chapters, unread, createUpload, upload, recordPiece, takeUpload,
+    unpublishEdition, createFile, file, changeFile, deleteFiles, goLive, saveWords, pages, pageMap, chapters, unread, createUpload, upload, recordPiece, takeUpload,
     staleUploads, uploadsOf, deleteDocument,
     ...(own ? { setRemoved, removedBefore, setMovedFrom, nameInFrench, madeFrom } : {}),
   };

@@ -68,6 +68,16 @@ const find = asyncHandler(async (req, res) => {
   res.json({ data: { pages: await req.tenantDb((c) => places.find(c, { scope, fileId, q: req.query.q, editor })) } });
 });
 
+/** What the reader puts after the file it reads in pieces, to find any page of it at once. 204: it has none. */
+const pageMap = asyncHandler(async (req, res) => {
+  const { scope, fileId } = req.params;
+  const editor = scope === "own" && (await mayAdd(req));
+  const map = await req.tenantDb((c) => places.pageMap(c, { scope, fileId, editor }));
+  if (!map) return void res.status(204).end();
+  // Kept zipped, and sent as it is kept.
+  res.set({ "Content-Type": "application/octet-stream", "Content-Encoding": "gzip", "Cache-Control": "private, max-age=3600" }).send(map);
+});
+
 /** One of the company's own documents, changed: `args` picks what the write needs from the request. */
 const write = (name, args, status = 200) =>
   asyncHandler(async (req, res) => {
@@ -100,6 +110,6 @@ const staffGet = asyncHandler(async (req, res) => res.json({ data: await platfor
 const staffFile = asyncHandler(async (req, res) => sendFile(req, res, await platform.fileOf(req.params.fileId)));
 
 module.exports = {
-  downloadName, list, get, file, reading, stoppedAt, find, write, removed, fromDocument, staff, staffList, staffGet, staffFile,
+  downloadName, list, get, file, reading, stoppedAt, find, pageMap, write, removed, fromDocument, staff, staffList, staffGet, staffFile,
   remove: onTrash(service.remove), restore: onTrash(service.restore), destroy: onTrash(service.destroy),
 };

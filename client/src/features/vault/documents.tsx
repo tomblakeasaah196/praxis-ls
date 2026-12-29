@@ -422,13 +422,18 @@ export function DocumentsPage() {
 
   // A ⌘K result or a link (`?focus=<doc_id>`) opens that document, on this
   // page of the list or not: the server reads it by id under the same rule.
+  // With `&page=`, its reader opens on that page.
   const focusId = params.get("focus");
+  const linkPage = Number(params.get("page"));
+  const [readAt, setReadAt] = React.useState<{ doc: string; page: number } | null>(null);
   React.useEffect(() => {
     if (!focusId) return;
     let live = true;
     tenant<LibraryRow>(`/documents/${encodeURIComponent(focusId)}`)
       .then((row) => {
-        if (live && row) setSelected(row);
+        if (!live || !row) return;
+        setSelected(row);
+        setReadAt(linkPage >= 1 ? { doc: row.doc_id, page: linkPage } : null);
       })
       .catch((e) => {
         if (live) setError(errMsg(e));
@@ -441,6 +446,7 @@ export function DocumentsPage() {
           (prev) => {
             const p = new URLSearchParams(prev);
             p.delete("focus");
+            p.delete("page");
             return p;
           },
           { replace: true },
@@ -449,7 +455,7 @@ export function DocumentsPage() {
     return () => {
       live = false;
     };
-  }, [focusId, setParams]);
+  }, [focusId, linkPage, setParams]);
 
   // On a desktop the first document opens with the list, so the right pane is
   // never an empty frame. On a phone nothing opens until a row is tapped.
@@ -723,6 +729,7 @@ export function DocumentsPage() {
               <DocumentPanel
                 key={selected.doc_id}
                 row={selected}
+                readAt={readAt?.doc === selected.doc_id ? readAt.page : null}
                 onNewVersion={(row) => setUpload({ open: true, replaces: row })}
                 canRemove={removableRow(selected, canRemove)}
                 onRemove={(row) => remove([row])}

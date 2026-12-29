@@ -910,10 +910,17 @@ export async function fetchObjectUrl(path: string, signal?: AbortSignal): Promis
  * See `features/comms/chat/clip-source.ts`, which sniffs the container.
  */
 export async function fetchBlob(path: string, signal?: AbortSignal, body?: unknown): Promise<Blob> {
+  const res = await fileResponse(path, { signal, body });
+  return readBody(() => res.blob());
+}
+
+/** A file route's answer once it is a good one: signed in, refreshed once, and a refusal in the server's words. */
+async function fileResponse(path: string, { signal, body, range }: { signal?: AbortSignal; body?: unknown; range?: string }): Promise<Response> {
   const method = body === undefined ? "GET" : "POST";
   const ask = () => {
     const h = new Headers();
     if (body !== undefined) h.set("Content-Type", "application/json");
+    if (range) h.set("Range", range);
     h.set("X-Praxis-Env", tokenStore.getEnv());
     const t = tokenStore.getAccess();
     if (t) h.set("Authorization", `Bearer ${t}`);
@@ -930,7 +937,27 @@ export async function fetchBlob(path: string, signal?: AbortSignal, body?: unkno
     const { code, message, fields } = (said && said.error) || {};
     throw fileFailure(code || "FETCH_FAILED", message || res.statusText || tr("Could not load that file"), res, method, path, fields);
   }
-  return readBody(() => res.blob());
+  return res;
+}
+
+/**
+ * The bytes from `from` up to `to` (not included) of a stored file, so a long
+ * PDF is read a few pages at a time. The server may answer with less than was
+ * asked (send-range.js caps a slice), or with the whole file where something on
+ * the way dropped the range.
+ */
+export async function tenantRange(path: string, from: number, to: number, signal?: AbortSignal): Promise<Uint8Array> {
+  const out = new Uint8Array(to - from);
+  let have = 0;
+  while (have < out.length) {
+    const res = await fileResponse(`/tenant${path}`, { signal, range: `bytes=${from + have}-${to - 1}` });
+    const got = new Uint8Array(await readBody(() => res.arrayBuffer()));
+    if (res.status !== 206) return got.slice(from, to);
+    if (!got.length) break;
+    out.set(got.subarray(0, out.length - have), have);
+    have += got.length;
+  }
+  return out;
 }
 export const tenantBlob = (p: string, signal?: AbortSignal) => fetchBlob(`/tenant${p}`, signal);
 /** As `tenantBlob`, for a file made from what is on screen and not saved yet: the body is posted. */

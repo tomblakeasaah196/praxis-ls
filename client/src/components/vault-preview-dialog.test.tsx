@@ -8,10 +8,14 @@
 import { Blob as NodeBlob } from "node:buffer";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { VaultPreviewBody } from "./vault-preview-dialog";
 import { findSheet } from "@/test/pdf-pages";
 
 vi.mock("@/lib/pdfjs", async () => (await import("@/test/pdf-pages")).pdfjsMock());
+
+const { reader } = vi.hoisted(() => ({ reader: vi.fn() }));
+vi.mock("@/components/reader/reader", () => ({ Reader: (p: unknown) => { reader(p); return null; } }));
 
 function answer(kind: string, body: BodyInit, type: string, status = 200) {
   return new Response(body, { status, headers: { "X-Praxis-Preview": kind, "Content-Type": type } });
@@ -33,6 +37,18 @@ describe("VaultPreviewBody", () => {
     expect(await findSheet({ name: "Contract, Page 1 of 1" })).toBeTruthy();
     expect(fetchMock.mock.calls[0][0]).toBe("/api/tenant/documents/doc-1/preview");
     expect(container.querySelector("iframe")).toBeNull();
+  });
+
+  it("opens a PDF over the whole screen, with its place kept and a link to its pages, and nothing else that way", async () => {
+    fetchMock.mockImplementation(async () => answer("pdf", "%PDF-1.7", "application/pdf"));
+    const { unmount } = render(<VaultPreviewBody docId="doc-1" title="Contract" filename="contract.pdf" linkTo={(n) => `/library/documents?focus=doc-1&page=${n}`} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Full Screen" }));
+    expect(reader).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Contract", place: { shelf: "vault", id: "doc-1" } }));
+    expect(reader.mock.lastCall?.[0].linkTo(4)).toBe("/library/documents?focus=doc-1&page=4");
+    unmount();
+
+    render(<VaultPreviewBody docId="doc-1" title="Contract" readAt={3} />);
+    await waitFor(() => expect(reader).toHaveBeenLastCalledWith(expect.objectContaining({ page: 3 })));
   });
 
   // A fetched file is not always the page's own kind of Blob: Node 20, which CI
