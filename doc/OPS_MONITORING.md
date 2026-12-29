@@ -12,6 +12,7 @@ database per organisation.
 | Request recorder | every API process (`src/shared/observability/request-stats.js`) | Counts each `/api/` request into `platform.request_stat` (a minute) and `platform.route_stat` (a quarter hour), with latency buckets |
 | Process heartbeat | API and worker (`process-beat.js`) | One row per process in `platform.process_beat`, refreshed each minute |
 | Scheduler log | worker (`schedule-run.js`, hooked in `jobs/workers.js`) | When each repeating job last ran and whether it worked (`platform.schedule_run`) |
+| Capture self test | API and worker (`capture-self-test.js`, on the heartbeat) | Every ten minutes each process sends a test fault through the real capture path, reads it back and undoes it. The result is its `capture-test:` row in `platform.schedule_run`, which Error Capture and the console's Home read |
 | Host collector | the `host-stats` container on the main server (`scripts/ops/host-collector.js`) | Reads processor, memory, disk, network and every container's share from the host side. Writes `./data/monitoring/host-stats.json` each minute |
 | Sampler | worker, `monitoring:sample` every minute | Turns the collector's file and an API ready check into a `platform.perf_sample` row; hourly records what fills the disk (`platform.disk_use`), with database sizes from Postgres |
 | Urgent alerts | worker, after each sample (`monitoring-alerts.service.js`) | App down, disk over target, new fatal fault: email and phone straight away |

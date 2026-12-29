@@ -225,74 +225,34 @@ async function incidents({ days = RETENTION_DAYS, limit = 20 } = {}) {
 }
 
 /**
- * Is the error pipeline itself still working? (Appendix A.5 — "stale detection:
- * alert if no errors written recently, possible logging failure".)
+ * Is the error pipeline itself still working? (Appendix A.5.)
  *
- * THE PROBLEM THIS SOLVES IS THE ONLY ONE THE DASHBOARD CANNOT SHOW YOU.
- *
- * Every other failure in this module is visible as a wrong number. This one is
- * visible as a RIGHT number: if capture breaks — the store's flush silently
- * failing, the platform pool exhausted, a bad deploy dropping the error handler
- * — the Error Center renders a clean, empty, green feed. Zero errors and
- * "everything is fine" are the same picture, and the second is what everyone
- * reads. A monitoring system's worst failure is looking healthy.
- *
- * WHY THIS IS HARDER THAN "no rows for an hour"
- *
- * A genuinely quiet platform also writes no rows, and crying wolf at 3am on a
- * good night is how an alert gets muted. So silence alone is not the signal.
- * The signal is silence WHILE THE PLATFORM IS DEMONSTRABLY ALIVE — which is
- * exactly what health_sample knows and error_event does not.
- *
- *   - health samples still arriving  → the worker and the database are fine
- *   - and no error in a long time    → capture is suspect, not the platform
- *
- * A quiet night has both silent. A broken pipeline has one silent and one not.
- *
- * `stale` is therefore only ever true when we can prove we were watching, and
- * `reason` says which of the two states we are in so the UI never has to guess.
+ * If capture breaks, the Error Center renders a clean, empty, green feed: zero
+ * errors and "nothing is being recorded" are the same picture. Until 29/12/2026
+ * this guessed from the silence (no fault in 24 hours while the platform was
+ * up), so a good day raised a warning. Now nothing is guessed: every process
+ * sends itself a test fault through the real path (capture-self-test.js), and
+ * only that test, failing or overdue, says capture has stopped.
  */
 async function captureHealth({ quietHours = 24 } = {}) {
-  const { rows } = await db.query(
-    `SELECT
-       (SELECT max(last_seen)   FROM platform.error_event)  AS last_error_at,
-       (SELECT count(*)::int    FROM platform.error_event
-          WHERE last_seen > now() - make_interval(hours => $1::int)) AS errors_in_window,
-       (SELECT max(recorded_at) FROM platform.health_sample) AS last_sample_at,
-       (SELECT count(*)::int    FROM platform.health_sample
-          WHERE recorded_at > now() - make_interval(hours => $1::int)) AS samples_in_window`,
-    [quietHours],
-  );
-
+  const [{ rows }, test] = await Promise.all([
+    db.query(
+      `SELECT max(last_seen) AS last_error_at,
+              count(*) FILTER (WHERE last_seen > now() - make_interval(hours => $1::int))::int AS errors_in_window
+         FROM platform.error_event`,
+      [quietHours],
+    ),
+    require("../../shared/observability/capture-self-test").state(db.query),
+  ]);
   const s = rows[0] || {};
-  const interval = intervalSeconds();
-  const sampleAgeSeconds = s.last_sample_at
-    ? Math.round((Date.now() - new Date(s.last_sample_at).getTime()) / 1000)
-    : null;
-
-  // "Was anyone watching?" — a collector that stopped three days ago proves
-  // nothing about whether errors were being captured yesterday. Three missed
-  // ticks rather than one, so an ordinary restart is not mistaken for evidence.
-  const collectorLive = sampleAgeSeconds !== null && sampleAgeSeconds < interval * 3;
-
-  // Enough samples to call the window covered. Below this we simply have not
-  // been running long enough to have an opinion, and saying so beats guessing.
-  const covered = (s.samples_in_window || 0) >= Math.max(3, (quietHours * 3600) / interval / 2);
-
-  let reason;
-  if (!collectorLive) reason = "collector_down";
-  else if (!covered) reason = "insufficient_history";
-  else if ((s.errors_in_window || 0) > 0) reason = "capturing";
-  else reason = "no_errors_while_healthy";
-
   return {
-    stale: reason === "no_errors_while_healthy",
-    reason,
+    stale: test.problems.length > 0,
+    reason: test.reason,
     quiet_hours: quietHours,
     last_error_at: s.last_error_at || null,
     errors_in_window: s.errors_in_window || 0,
-    last_sample_at: s.last_sample_at || null,
-    sample_age_seconds: sampleAgeSeconds,
+    tested_at: test.tested_at,
+    problems: test.problems,
   };
 }
 

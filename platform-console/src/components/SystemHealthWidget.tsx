@@ -27,6 +27,35 @@ function coverage(h: HealthSummary): string {
   return `${Math.round(hours / 24)}d`;
 }
 
+/**
+ * A quiet day is the goal and reads as good news. A warning appears only when
+ * the app's test of its own fault capture failed or is overdue (Appendix A.5):
+ * then a clean, empty feed would be the one thing here that cannot be trusted.
+ */
+function CaptureLine({ capture }: { capture: HealthSummary["capture"] }) {
+  if (capture.stale) {
+    return (
+      <Callout tone="warn">
+        Fault capture has stopped, so new faults may be missing here.{" "}
+        {capture.problems
+          .map((p) => {
+            const where = p.role === "worker" ? "the background worker" : "the app";
+            if (p.reason === "test_failed") return `The last test in ${where} failed ${ago(p.at)}.`;
+            return p.at ? `The last test in ${where} was ${ago(p.at)}.` : `No test has run in ${where}.`;
+          })
+          .join(" ")}
+      </Callout>
+    );
+  }
+  if (capture.errors_in_window > 0) return null;
+  return (
+    <p className="muted" style={{ marginBottom: 12 }}>
+      No faults in the last {capture.quiet_hours} hours.
+      {capture.tested_at ? ` Capture was tested ${ago(capture.tested_at)} and works.` : " The first test of fault capture has not run yet."}
+    </p>
+  );
+}
+
 export function SystemHealthWidget() {
   const [stats, setStats] = useState<ErrorStats | null>(null);
   const [health, setHealth] = useState<HealthSummary | null>(null);
@@ -100,20 +129,7 @@ export function SystemHealthWidget() {
           <Link to="/error-center" className="btn-link">Faults</Link>
         </div>
       </div>
-      {/*
-        Appendix A.5. The only failure in this module the dashboard cannot
-        show you as a wrong number: a broken capture path renders a clean,
-        empty, GREEN feed, and "zero errors" reads as "everything is fine".
-        So it gets a callout rather than a metric: the point is to interrupt
-        someone who is being reassured by silence.
-      */}
-      {health?.capture?.stale && (
-        <Callout tone="warn">
-          No faults captured in {health.capture.quiet_hours}h while the platform was up. Either it has been a quiet day, or
-          fault capture has stopped, and the two look identical here. Last fault{" "}
-          {health.capture.last_error_at ? ago(health.capture.last_error_at) : "never"}.
-        </Callout>
-      )}
+      {health?.capture && <CaptureLine capture={health.capture} />}
       <div className="kpis">
         <KpiTile
           label="Uptime"
