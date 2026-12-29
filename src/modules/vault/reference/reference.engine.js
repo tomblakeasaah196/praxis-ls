@@ -385,7 +385,10 @@ function engineFor(scope) {
     }
     const words = read.pages.map((text, i) => ({ page: i + 1, language: languages.ofPage(text), words: text }));
     const language = languages.ofFile(words.map((w) => w.language));
-    await withDb((db) => tx(db, (c) => repo.saveWords(c, fileId, { state: "ready", language, pages: words.length, chapters: read.chapters, words })));
+    await withDb((db) => tx(db, async (c) => {
+      await repo.saveWords(c, fileId, { state: "ready", language, pages: words.length, chapters: read.chapters, words });
+      if (language === "fr" && repo.nameInFrench) await repo.nameInFrench(c, fileId);
+    }));
     return { state: "ready", language, pages: words.length };
   }
 

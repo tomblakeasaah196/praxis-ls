@@ -53,16 +53,18 @@ const DaysLeft = ({ left }: { left: number }) => (
   <Pill tone={left <= 3 ? "bad" : left <= 7 ? "warn" : "mute"}>{left === 0 ? tr("Today") : tn(left, "{{n}} day", "{{n}} days")}</Pill>
 );
 
+/** Asked only by whoever may add one: the route is theirs. */
+const useRemoved = (canAdd: boolean) => useResource(() => (canAdd ? referenceApi.removed() : Promise.resolve([])), [canAdd]);
+
 /**
  * The company's own reference documents that were removed (doc §12). A list of
  * their own: they are not on the Library's documents table, they are a handful,
  * and whoever may add one may put one back. Nothing to show, nothing drawn.
  */
-function RemovedReferences({ canPurge }: { canPurge: boolean }) {
+function RemovedReferences({ list, canPurge }: { list: ReturnType<typeof useRemoved>; canPurge: boolean }) {
   const [confirm, confirmDialog] = useConfirm();
   const [busy, setBusy] = React.useState<string | null>(null);
   const toast = useToast();
-  const list = useResource(() => referenceApi.removed(), []);
   if (list.error) return <ErrorState message={list.error} />;
   if (!list.data?.length) return null;
 
@@ -142,7 +144,8 @@ export function TrashPage() {
   // A staff paper comes here too, removed on its employee or in the Library (audit D6).
   const canStaff = useCan("MOD-12")("delete");
   const canPurge = useCan("MOD-64")("delete");
-  const canAdd = useCan("MOD-64")("create");
+  const removed = useRemoved(useCan("MOD-64")("create"));
+  const besideOthers = Boolean(removed.data?.length);
 
   React.useEffect(() => setPage(0), [search]);
 
@@ -253,7 +256,7 @@ export function TrashPage() {
       />
       <HubTabs />
       {confirmDialog}
-      {canAdd && <RemovedReferences canPurge={canPurge} />}
+      <RemovedReferences list={removed} canPurge={canPurge} />
 
       <div className="mb-3 flex justify-end">
         <Input
@@ -271,7 +274,7 @@ export function TrashPage() {
         error={list.error}
         loading={list.loading}
         rowKey={(r) => r.doc_id}
-        empty={{ title: search.trim() ? tr("Nothing in the Trash matches") : tr("The Trash is empty") }}
+        empty={{ title: search.trim() ? tr("Nothing in the Trash matches") : besideOthers ? tr("No other document in the Trash") : tr("The Trash is empty") }}
       />
       {list.total > PAGE_SIZE && (
         <div className="mt-3">

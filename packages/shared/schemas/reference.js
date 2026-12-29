@@ -16,7 +16,7 @@ const topic = z.enum(rules.TOPICS.map((t) => t.key), "Choose a topic.");
 const region = z.string().refine(rules.isRegion, "Choose a region.");
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a date.");
 const webAddress = text(500)
-  .refine((v) => !v || /^https?:\/\/[^\s]+\.[^\s]+$/i.test(v), "Write the whole address, starting with https://")
+  .refine((v) => !v || /^https?:\/\/[^\s]+\.[^\s]+$/i.test(v), "Start the address with https:// and write it whole.")
   .transform((v) => v || null)
   .nullable()
   .optional();

@@ -217,10 +217,14 @@ function repoFor(scope) {
 
   const deleteDocument = (db, id) => db.query(`DELETE FROM ${t("document")} WHERE document_id = $1`, [id]);
 
-  const setRemoved = (db, id, by) =>
+  /** The name is kept beside the id: the Trash still says who, after they have left. */
+  const setRemoved = (db, id, removed, userId = null) =>
     db.query(
-      `UPDATE reference_document SET removed_at = CASE WHEN $2 THEN now() END, removed_by = $3, removed_by_name = $4, updated_at = now() WHERE document_id = $1`,
-      [id, Boolean(by), by ? by.id : null, by ? by.name : null],
+      `UPDATE reference_document
+          SET removed_at = CASE WHEN $2::boolean THEN now() END, removed_by = $3::uuid,
+              removed_by_name = (SELECT full_name FROM app_user WHERE user_id = $3::uuid), updated_at = now()
+        WHERE document_id = $1`,
+      [id, removed, userId],
     );
 
   async function removedBefore(db, days) {
@@ -228,6 +232,16 @@ function repoFor(scope) {
     return rows.map((r) => r.document_id);
   }
 
+  /** A Library document has one name. Its text turns out to be French: so is its name, until somebody has published it. */
+  const nameInFrench = (db, fileId) =>
+    db.query(
+      `UPDATE reference_document d SET title_fr = d.title_en, title_en = NULL, updated_at = now()
+         FROM reference_edition e JOIN reference_file f ON f.edition_id = e.edition_id
+        WHERE f.file_id = $1 AND d.document_id = e.document_id AND e.state = 'draft'
+          AND d.moved_from_doc_id IS NOT NULL AND d.title_fr IS NULL
+          AND NOT EXISTS (SELECT 1 FROM reference_edition p WHERE p.document_id = d.document_id AND p.state <> 'draft')`,
+      [fileId],
+    );
   const setMovedFrom = (db, id, docId) => db.query("UPDATE reference_document SET moved_from_doc_id = $2 WHERE document_id = $1", [id, docId]);
 
   async function madeFrom(db, docId) {
@@ -239,7 +253,7 @@ function repoFor(scope) {
     documents, one, createDocument, changeDocument, lock, createEdition, edition, changeEdition, deleteEdition, replaceOthers, publishEdition,
     unpublishEdition, createFile, file, changeFile, deleteFiles, goLive, saveWords, unread, createUpload, upload, recordPiece, takeUpload,
     staleUploads, uploadsOf, deleteDocument,
-    ...(own ? { setRemoved, removedBefore, setMovedFrom, madeFrom } : {}),
+    ...(own ? { setRemoved, removedBefore, setMovedFrom, nameInFrench, madeFrom } : {}),
   };
 }
 

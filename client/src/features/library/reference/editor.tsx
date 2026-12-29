@@ -154,8 +154,10 @@ function FileCard({ file: f, notYet, onChange, onReadAgain, onRemove }: {
           <Pill tone={words.tone}><span>{words.label}</span></Pill>
         </div>
       </div>
-      {f.words_state === "scan" && (
-        <p className="text-xs text-muted-foreground">{tr("Its pages are pictures, so its language cannot be read. Choose it.")}</p>
+      {!f.language && (f.words_state === "scan" || f.words_state === "ready") && (
+        <p className="text-xs text-muted-foreground">
+          {f.words_state === "scan" ? tr("Its pages are pictures, so its language cannot be read. Choose it.") : tr("Its language could not be told from its words. Choose it.")}
+        </p>
       )}
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={tr("Language")} about={tr("Read from the file's own words. Correct it if it is wrong.")}>

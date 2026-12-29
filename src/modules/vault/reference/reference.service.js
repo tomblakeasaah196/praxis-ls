@@ -133,14 +133,14 @@ function daysLeft(removedAt, now = Date.now()) {
 
 async function remove(c, ctx, id) {
   const doc = await own.get(c, id, { editor: true });
-  await own.repo.setRemoved(c, id, { id: ctx.actor.user_id || null, name: ctx.actor.full_name || null });
+  await own.repo.setRemoved(c, id, true, ctx.actor.user_id || null);
   await note(c, ctx, "removed", doc);
   return { removed: true, document_id: id };
 }
 
 async function restore(c, ctx, id) {
   if (!(await own.repo.one(c, id, { removed: true }))) throw new AppError("REFERENCE_NOT_FOUND", "That document is not in the Trash.", 404);
-  await own.repo.setRemoved(c, id, null);
+  await own.repo.setRemoved(c, id, false);
   const doc = await own.get(c, id, { editor: true });
   await note(c, ctx, "restored", doc);
   return doc;

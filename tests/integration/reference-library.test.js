@@ -42,10 +42,12 @@ jest.mock("../../src/jobs/queue-producer", () => ({ enqueue: jest.fn(async (name
 const FRENCH = "Le déclarant est tenu de déposer la déclaration en douane dans les délais fixés par la présente loi, et les droits sont dus par le propriétaire des marchandises. ";
 const ENGLISH = "The declarant shall lodge the customs declaration within the time set by this law, and the duties are owed by the owner of the goods. ";
 
+const PERSON = "00000000-0000-4000-8000-0000000000aa";
+
 /** A PDF with one page per text, each page a chapter. */
-function pdf(texts) {
+function pdf(texts, options = {}) {
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: "A4" });
+    const doc = new PDFDocument({ size: "A4", ...options });
     const parts = [];
     doc.on("data", (x) => parts.push(x)).on("end", () => resolve(Buffer.concat(parts))).on("error", reject);
     texts.forEach((t, i) => {
@@ -84,6 +86,7 @@ d("the Reference library", () => {
     companyA = await begun(pool);
     companyB = await begun(pool);
     await companyB.query("SET LOCAL search_path = sandbox, public");
+    await companyA.query("INSERT INTO app_user (user_id, email, full_name, password_hash) VALUES ($1, 'reference@company.test', 'Test Person', 'x')", [PERSON]);
 
     const platformDb = require("../../src/services/platform/db");
     platformPool = platformDb.getPool();
@@ -103,6 +106,7 @@ d("the Reference library", () => {
     files.en = await pdf([ENGLISH.repeat(3), ENGLISH.repeat(3)]);
     files.both = await pdf([FRENCH.repeat(3), ENGLISH.repeat(3)]);
     files.scan = await pdf(["", ""]);
+    files.locked = await pdf([FRENCH.repeat(3)], { userPassword: "open" });
   }, 60000);
 
   afterAll(async () => {
@@ -122,7 +126,7 @@ d("the Reference library", () => {
     const a = express();
     a.use(express.json());
     a.use((req, _res, next) => {
-      req.user = { user_id: "00000000-0000-4000-8000-0000000000aa", full_name: "Test Person", role_ids: role ? [role] : [], is_ceo: false };
+      req.user = { user_id: PERSON, role_ids: role ? [role] : [], is_ceo: false };
       req.tenant = { slug, db_name: `tenant_${slug}` };
       req.env = "live";
       req.tenantDb = (fn) => fn(company);
@@ -170,7 +174,7 @@ d("the Reference library", () => {
     for (const f of doc.draft.files) await api.patch(`/reference/own/files/${f.file_id}`).send(SOURCE).expect(200);
     return (await api.post(`/reference/own/editions/${doc.draft.edition_id}/publish`).expect(200)).body.data;
   }
-  const titles = async (api) => (await api.get("/reference").expect(200)).body.data.documents.map((x) => x.title_en);
+  const titles = async (api) => (await api.get("/reference").expect(200)).body.data.documents.map((x) => x.title_en || x.title_fr);
   const found = async (term, company = companyA) => (await search.search(company, { term, limit: 20, context: await search.gate(null, { user_id: "x" }) })).map((r) => r.title);
 
   describe("who may do what", () => {
@@ -359,6 +363,19 @@ d("the Reference library", () => {
       expect((await api.post(`/reference/own/editions/${doc.draft.edition_id}/publish`)).body.error.code).toBe("REFERENCE_LANGUAGE_TWICE");
     });
 
+    it("never publishes a file that asks for a password", async () => {
+      const api = as("uploader");
+      let doc = (await api.post("/reference/own").send({ title_en: "Locked Guide", topic: "customs", region: "CM" }).expect(201)).body.data;
+      doc = (await upload(api, doc.draft.edition_id, files.locked)).body.data;
+      await readQueued(own, companyA);
+      doc = (await api.get(`/reference/own/${doc.document_id}`)).body.data;
+      expect(doc.draft.files[0].words_state).toBe("locked");
+      await api.patch(`/reference/own/files/${doc.draft.files[0].file_id}`).send({ language: "fr", source_name: "Our company" }).expect(200);
+      const refused = await api.post(`/reference/own/editions/${doc.draft.edition_id}/publish`);
+      expect(refused.status).toBe(409);
+      expect(refused.body.error.code).toBe("REFERENCE_FILE_LOCKED");
+    });
+
     it("says when the pages are pictures, and asks for the language", async () => {
       const api = as("uploader");
       let doc = (await api.post("/reference/own").send({ title_en: "Scanned", topic: "customs", region: "CM" }).expect(201)).body.data;
@@ -455,6 +472,8 @@ d("the Reference library", () => {
       const trashed = async () => (await companyA.query("SELECT trashed_at FROM document_vault WHERE doc_id = $1", [docId])).rows[0].trashed_at;
       expect(await trashed()).toBeNull();
       await readQueued(own, companyA);
+      // The text is French, so its one name is a French name.
+      expect((await api.get(`/reference/own/${doc.document_id}`)).body.data).toMatchObject({ title_en: null, title_fr: "Accounting Act" });
       await api.patch(`/reference/own/files/${doc.draft.files[0].file_id}`).send(SOURCE).expect(200);
       await api.post(`/reference/own/editions/${doc.draft.edition_id}/publish`).expect(200);
       expect(await trashed()).not.toBeNull();

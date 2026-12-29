@@ -8,6 +8,7 @@ import * as React from "react";
 import { reference as rules } from "@shared";
 import { screenLang, tn, tr, trc, tv } from "@/lib/i18n";
 import { dateFmt, withScheme } from "@/lib/format";
+import { useIsDesktop } from "@/lib/use-media-query";
 import { errMsg } from "@/lib/use-resource";
 import {
   editionName,
@@ -75,6 +76,7 @@ export function ReadDialog({ doc, edition, lang, onLang, onClose }: {
   const [blob, setBlob] = React.useState<Blob | null>(null);
   const [failed, setFailed] = React.useState<string | null>(null);
   const toast = useToast();
+  const isDesktop = useIsDesktop();
   const { scope } = doc;
   const id = file?.file_id;
   React.useEffect(() => {
@@ -89,6 +91,16 @@ export function ReadDialog({ doc, edition, lang, onLang, onClose }: {
     return () => stop.abort();
   }, [scope, id]);
   if (!file) return null;
+  // Beside the title where there is room for both; above the pages on a phone.
+  const tools = (
+    <div className="flex items-center gap-2">
+      {edition.state === "replaced" && <Pill>{tr("Replaced")}</Pill>}
+      <LanguageSwitch files={edition.files} value={lang} onChange={onLang} />
+      <Button size="sm" variant="outline" onClick={() => void referenceApi.download(doc, edition, file).catch((e) => toast.error(errMsg(e)))}>
+        {tr("Download")}
+      </Button>
+    </div>
+  );
   const title = [nameOf(doc), editionName(edition)].filter(Boolean).join(" · ");
   return (
     <Dialog
@@ -96,16 +108,9 @@ export function ReadDialog({ doc, edition, lang, onLang, onClose }: {
       onClose={onClose}
       size="screen"
       title={title}
-      headerRight={
-        <div className="flex items-center gap-2">
-          {edition.state === "replaced" && <Pill tone="warn">{tr("Replaced")}</Pill>}
-          <LanguageSwitch files={edition.files} value={lang} onChange={onLang} />
-          <Button size="sm" variant="outline" onClick={() => void referenceApi.download(doc, edition, file).catch((e) => toast.error(errMsg(e)))}>
-            {tr("Download")}
-          </Button>
-        </div>
-      }
+      headerRight={isDesktop ? tools : undefined}
     >
+      {!isDesktop && <div className="mb-3">{tools}</div>}
       {failed ? <ErrorState message={failed} /> : <PdfPages blob={blob} title={title} className="h-[78dvh]" fitCap={PAPER_SIZE} />}
     </Dialog>
   );
