@@ -99,6 +99,18 @@ const priceOf = ({ was, amount }: BillLine, decimals: number) =>
     ? { qty: Number(was.qty), unit_price: Number(was.unit_price) }
     : { unit_price: Number(amount) };
 
+/** The tax the order has us keep back, on what this bill comes to before VAT. */
+const withheldBy = (order: api.OrderToBill | null | undefined, beforeVat: number, decimals: number) =>
+  rounding.percentOf(beforeVat, Number(order?.withheld_rate) || 0, decimals);
+
+/** The amount somebody typed on a stored bill, or null when it is what its order withholds. */
+function withheldAsStored(stored: api.StoredSupplierInvoice | undefined, decimals: number) {
+  if (!stored) return null;
+  const beforeVat = sum(stored.lines.map((l) => beforeVatOf(l, decimals)));
+  const kept = Number(stored.wht_total) || 0;
+  return kept === withheldBy(stored.order, beforeVat, decimals) ? null : String(kept);
+}
+
 /** A bill is entered in the currency of the books, or of its order. */
 const CCY = "XAF";
 
@@ -243,9 +255,10 @@ export function SupplierInvoiceForm({ stored, sentBack, onClose, onSaved }: {
     supplier_ref: stored?.supplier_ref ?? "",
     invoice_date: stored ? stored.invoice_date ?? "" : todayISO(),
     due_on: stored?.due_on ?? "",
-    withheld: Number(stored?.wht_total) ? String(Number(stored?.wht_total)) : "",
+    // Null until somebody types it: it is then what the order withholds, on these lines.
+    withheld: withheldAsStored(stored, decimals),
   }));
-  const set = (k: keyof typeof f, v: string) => setF((s) => ({ ...s, [k]: v }));
+  const set = (k: Exclude<keyof typeof f, "withheld">, v: string) => setF((s) => ({ ...s, [k]: v }));
   // One company: nothing to choose.
   const onlyEntity = entities?.length === 1 ? entities[0].entity_id : "";
   const entityId = f.entity_id || onlyEntity;
@@ -310,7 +323,9 @@ export function SupplierInvoiceForm({ stored, sentBack, onClose, onSaved }: {
   const needsFile = billed.some((l) => l.needsFile);
   const beforeVat = sum(billed.map((l) => rounding.round(l.amount, decimals)));
   const vat = sum(billed.map((l) => supplierVatToSave(l) ?? 0));
-  const withheld = rounding.round(f.withheld, decimals);
+  // The order withholds a tax: its bill does too, each part its share, until somebody types another amount.
+  const byOrder = withheldBy(without ? null : order, beforeVat, decimals);
+  const withheld = f.withheld === null ? byOrder : rounding.round(f.withheld, decimals);
   const toPay = beforeVat + vat - withheld;
   // A bill with no order is a debt to pay later: it says why, and when.
   const restsOnSomething = without ? reasonSaid(noOrder) && !!f.due_on : !!order;
@@ -524,8 +539,14 @@ export function SupplierInvoiceForm({ stored, sentBack, onClose, onSaved }: {
           <Field
             label={tr("Tax Withheld")}
             about={tr("What you keep back from the supplier and pay to the tax office for them.")}
+            hint={f.withheld === null && byOrder > 0 ? tv("{{rate}}% of the amount before VAT, as on the order.", { rate: Number(order?.withheld_rate) }) : undefined}
           >
-            <AmountInput className="num text-right" decimals={decimals} value={f.withheld} onChange={(v) => set("withheld", v)} />
+            <AmountInput
+              className="num text-right"
+              decimals={decimals}
+              value={f.withheld ?? (byOrder ? String(byOrder) : "")}
+              onChange={(v) => setF((s) => ({ ...s, withheld: v }))}
+            />
           </Field>
         </div>
 

@@ -41,13 +41,14 @@ async function poFacts(client, poId) {
 
 /* ── The order a bill is entered on (BIL-06) ─────────────────────────────── */
 /**
- * An order as the bill's form reads it, with what its other bills come to
- * before VAT: a posted one by its total, one that waits by its lines. $1 is the
+ * An order as the bill's form reads it, with the tax it withholds (% of what is
+ * billed before VAT) and what its other bills come to before VAT: a posted one by its total, one that waits by its lines. $1 is the
  * bill being corrected, which is not another one.
  */
 const ORDER_SELECT = `
   SELECT po.po_id, po.doc_number AS ref, po.status, po.entity_id, po.supplier_id, COALESCE(po.supplier_name, s.name) AS supplier_name,
          po.dossier_id, f.ref AS file_ref, po.currency, po.total_ht, po.total_vat, po.total_ttc, po.due_on,
+         po.air_rate AS withheld_rate,
          po.created_at::date::text AS ordered_on,
          COALESCE((
            SELECT SUM(CASE WHEN bi.status IN ('DRAFT','MATCHED') THEN COALESCE((
@@ -90,13 +91,43 @@ async function grnCountForPO(client, poId) {
   const { rows } = await client.query("SELECT COUNT(*)::int AS n FROM goods_received_note WHERE po_id = $1", [poId]);
   return rows[0].n;
 }
-/** PO ordered qty per dictionary item (for the quantity leg of the match). */
+/** What was ordered and at what price, per dictionary item (for the quantity and price legs of the match). */
 async function poLineQty(client, poId) {
   const { rows } = await client.query(
-    "SELECT dictionary_item_id, label, qty FROM purchase_order_item WHERE po_id = $1",
+    "SELECT dictionary_item_id, label, qty, unit_price FROM purchase_order_item WHERE po_id = $1",
     [poId],
   );
   return rows;
+}
+/** The lines of an order's other bills, matched or in the books, each with its share of their VAT (INV-34). */
+async function billedLines(client, { poId, exceptBill }) {
+  const { rows } = await client.query(
+    `SELECT si.supplier_invoice_id, si.vat_total, l.dictionary_item_id, l.label, l.qty, l.unit_price, l.vat_amount
+       FROM supplier_invoice si JOIN supplier_invoice_line l ON l.supplier_invoice_id = si.supplier_invoice_id
+      WHERE si.po_id = $1 AND si.supplier_invoice_id <> $2 AND si.status IN ('MATCHED','POSTED_LOCKED','PAID')
+      ORDER BY si.supplier_invoice_id, l.line_no`,
+    [poId, exceptBill],
+  );
+  return rows;
+}
+/**
+ * The bill that already has this number from this supplier (INV-34), one in the
+ * books first. Read without its spaces and capitals: the same paper typed twice
+ * is seldom typed the same way. A supplier who starts again at 1 each January
+ * is not refused: one of another year is another bill. `inBooks`: only those.
+ */
+async function sameNumber(client, { supplier_id: supplierId, supplier_ref: supplierRef, invoice_date: date, supplier_invoice_id: id = null }, { inBooks = false } = {}) {
+  const { rows } = await client.query(
+    `SELECT supplier_invoice_id, doc_number, supplier_ref, status
+       FROM supplier_invoice
+      WHERE supplier_id = $1 AND status <> 'REVERSED' AND supplier_invoice_id IS DISTINCT FROM $4::uuid
+        AND (NOT $5::boolean OR status IN ('POSTED_LOCKED','PAID'))
+        AND lower(regexp_replace(supplier_ref, '\\s', '', 'g')) = lower(regexp_replace($2, '\\s', '', 'g'))
+        AND (invoice_date IS NULL OR $3::date IS NULL OR date_part('year', invoice_date) = date_part('year', $3::date))
+      ORDER BY (status IN ('POSTED_LOCKED','PAID')) DESC, created_at LIMIT 1`,
+    [supplierId, supplierRef, date || null, id, inBooks],
+  );
+  return rows[0] || null;
 }
 /** Σ PR line totals (qty × unit_price) — the request's estimated value. */
 async function prTotal(client, prId) {
@@ -232,4 +263,4 @@ async function listSI(client, q = {}) {
   );
   return rows;
 }
-module.exports = { insertSI, getSI, insertLine, deleteLines, listLines, update, poFacts, orderFacts, ordersToBill, orderItems, grnCountForPO, poLineQty, prTotal, insertPayment, listPayments, paymentsTotal, refreshSupplierCache, accountsNeedingFile, chargeBooking, approvalsOf, listSI };
+module.exports = { insertSI, getSI, insertLine, deleteLines, listLines, update, poFacts, orderFacts, ordersToBill, orderItems, grnCountForPO, poLineQty, billedLines, sameNumber, prTotal, insertPayment, listPayments, paymentsTotal, refreshSupplierCache, accountsNeedingFile, chargeBooking, approvalsOf, listSI };
