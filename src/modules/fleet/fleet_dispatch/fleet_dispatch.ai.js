@@ -29,7 +29,7 @@ module.exports = {
       schema: validator.schemas.aiUpdate,
       permission: { module: "MOD-42", action: "edit" },
       confirm: true,
-      describe: "Update a dispatch assignment.",
+      describe: "Update a dispatch assignment. Refused while its trip sheet waits for approval, and once it is approved.",
     },
     {
       key: "set_dispatch_status",
@@ -37,7 +37,7 @@ module.exports = {
       schema: validator.schemas.aiStatus,
       permission: { module: "MOD-42", action: "edit" },
       confirm: true,
-      describe: "Check a vehicle out or back in (ASSIGNED → OUT → RETURNED, or CANCELLED).",
+      describe: "Check a vehicle out or back in (ASSIGNED → OUT → RETURNED, or CANCELLED). Once it is back, the trip sheet waits for its approver, and prints as not approved until they answer.",
     },
   ],
 };

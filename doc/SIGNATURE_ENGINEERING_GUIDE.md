@@ -862,6 +862,21 @@ longer chain sign nothing.
 - A company that does not sign a paper in the app (Settings, Signatures) approves it as before, and it
   prints no code.
 
+**The papers of what has already happened** (`document_signature/fact-papers.js`): a payment receipt, an
+advance receipt, a goods received note, a warehouse receipt, a stock count, a trip sheet, a work order.
+The record counts at once, and only its paper waits.
+
+- Its own service calls `ask` once the thing has happened (posted, received, checked, counted, back,
+  done). The chain hangs on `<paper>.submitted` (migration 16113, one step for the CEO to begin with), and
+  the approval carries the paper's own name, `payment_receipt:<id>`: what the approver opens is what they
+  sign.
+- Where it stands is read from `approval_task`, never kept a second time. Until it is approved the paper
+  prints NOT APPROVED, is not signed and is not sent (`PAPER_NOT_APPROVED`).
+- What it prints cannot be changed while its approver has it, nor afterwards (`assertChangeable`).
+  Refused, it can be corrected and sent again from its page.
+- A failure to ask never undoes the record. One made before this prints as it did, and its page offers
+  Send for Approval. A chain switched off asks nobody.
+
 A new paper joins with one entry in `services/signatures/record-papers.js` (what its signature covers,
 in the order it is hashed, what its card says and what may change afterwards), which `canonical.js`,
 `printed-fields.js`, `paper-rules.js`, `summary.js` and `document_vault.types.js` all read. Then its

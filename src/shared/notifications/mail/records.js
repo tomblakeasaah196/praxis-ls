@@ -86,6 +86,9 @@ const PAY_METHOD = {
 };
 /** A stored code as words: "MOBILE_MONEY" is never printed as it is stored. */
 const words = (map, code, k) => (map[code] ? k.say(map[code]) : "");
+const QUALITY = { PASSED: ["passed", "conforme"], REJECTED: ["rejected", "refusé"], HOLD: ["on hold", "en attente"] };
+/** Where something stands in the warehouse, from its zone down to its bin. */
+const SLOT = `NULLIF(concat_ws(' · ', ${["zone", "aisle", "rack", "bin"].map((c) => `NULLIF(w.${c}, '')`).join(", ")}), '')`;
 const PRIORITY = { HIGH: ["High", "Haute"], URGENT: ["Urgent", "Urgente"], LOW: ["Low", "Basse"] };
 const PARTY = { CLIENT: ["client", "client"], SUPPLIER: ["supplier", "fournisseur"], ENTITY: ["company", "société"] };
 
@@ -411,7 +414,7 @@ const REGISTRY = {
     }),
   },
   payment_receipt: {
-    a: ["a payment", "un paiement", "le paiement"],
+    a: ["a payment receipt", "un reçu de paiement", "le reçu de paiement"],
     from: `payment_receipt t ${CLIENT} LEFT JOIN treasury_account ta ON ta.treasury_account_id = t.treasury_account_id`, pk: "t.receipt_id",
     cols: {
       ref: "t.doc_number", client: "c.name", amount: "t.amount", currency: "COALESCE(ta.currency, 'XAF')", method: "t.method",
@@ -623,6 +626,17 @@ const REGISTRY = {
       facts: [[["Supplier", "Fournisseur"], r.supplier], [["Their number", "Leur numéro"], r.theirs === r.ref ? "" : r.theirs], [["Dated", "Datée du"], k.day(r.on, { year: "always" })], [["To pay by", "À payer avant le"], k.day(r.due)], FILE_FACT(r)],
     }),
   },
+  // An advance before the invoice: its receipt says so (SIG-08).
+  proforma_advance: {
+    a: ["an advance receipt", "un reçu d'avance", "le reçu d'avance"],
+    from: `advance t ${CLIENT} LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id`, pk: "t.advance_id",
+    cols: { ref: "t.doc_number", client: "c.name", amount: "t.amount", on: isoDay("t.received_on"), file: "d.ref" },
+    card: (r, k) => ({
+      reference: r.ref, client: r.client, amount: k.money(r.amount, "XAF"),
+      hero: amountHero(k.say(["Advance received", "Avance reçue"]), k.money(r.amount, "XAF")),
+      facts: [[["Client", "Client"], r.client], [["Received on", "Reçu le"], k.day(r.on)], [["File", "Dossier"], r.file]],
+    }),
+  },
   goods_received_note: {
     a: ["a goods received note", "un bon de réception", "le bon de réception"],
     from:
@@ -633,6 +647,64 @@ const REGISTRY = {
     card: (r, k) => ({
       reference: r.ref, client: r.supplier, by: r.by,
       facts: [[["Supplier", "Fournisseur"], r.supplier], [["Order", "Commande"], r.order_no], [["Received on", "Reçu le"], k.day(r.on)], [["Received by", "Reçu par"], r.by], [["Note", "Note"], r.note]],
+    }),
+  },
+
+  /* ── warehouse and fleet: what has happened, approved on paper (SIG-08) ─── */
+  grn: {
+    a: ["a warehouse receipt", "une réception en entrepôt", "la réception en entrepôt"], f: true,
+    from: `grn_inbound t ${FILE} LEFT JOIN purchase_order p ON p.po_id = t.po_id LEFT JOIN warehouse_location w ON w.location_id = t.putaway_location`,
+    pk: "t.grn_inbound_id",
+    cols: {
+      ref: "t.doc_number", ...FILE_COLS, order_no: "p.doc_number", quality: "t.qa_status", on: isoDay("t.created_at::date"), place: SLOT,
+      lines: "(SELECT count(*) FROM grn_line g WHERE g.grn_inbound_id = t.grn_inbound_id)",
+    },
+    card: (r, k) => ({
+      reference: r.ref, client: r.client,
+      facts: [
+        FILE_FACT(r), [["Order", "Commande"], r.order_no], [["Received on", "Reçu le"], k.day(r.on)],
+        [["Quality check", "Contrôle qualité"], words(QUALITY, r.quality, k)], [["Put away in", "Rangé en"], r.place], [["Items", "Articles"], r.lines],
+      ],
+    }),
+  },
+  cycle_count_sheet: {
+    a: ["a stock count", "un comptage de stock", "le comptage de stock"],
+    from: "cycle_count t LEFT JOIN warehouse_location w ON w.location_id = t.location_id LEFT JOIN app_user u ON u.user_id = t.counted_by",
+    pk: "t.cycle_count_id",
+    cols: { ref: "t.doc_number", place: SLOT, by: "u.full_name", on: isoDay("t.created_at::date") },
+    card: (r, k) => ({
+      reference: r.ref, by: r.by,
+      facts: [[["Location", "Emplacement"], r.place], [["Counted on", "Compté le"], k.day(r.on)], [["Counted by", "Compté par"], r.by]],
+    }),
+  },
+  trip_sheet: {
+    a: ["a trip sheet", "une feuille de route", "la feuille de route"], f: true,
+    from: `fleet_dispatch t ${FILE} LEFT JOIN vehicle v ON v.vehicle_id = t.vehicle_id LEFT JOIN employee e ON e.employee_id = t.driver_employee_id`,
+    pk: "t.fleet_dispatch_id",
+    cols: {
+      ref: "t.doc_number", ...FILE_COLS, vehicle: "v.registration", driver: "e.full_name", out: instant("t.check_out_at"), back: instant("t.check_in_at"),
+      distance: "CASE WHEN t.odometer_in >= t.odometer_out THEN t.odometer_in - t.odometer_out END",
+    },
+    card: (r, k) => ({
+      reference: r.ref, client: r.client,
+      facts: [
+        [["Vehicle", "Véhicule"], r.vehicle], [["Driver", "Chauffeur"], r.driver], FILE_FACT(r),
+        [["Out", "Départ"], k.moment(r.out)], [["Back", "Retour"], k.moment(r.back)], [["Distance", "Distance"], has(r.distance) ? `${k.number(r.distance)} km` : ""],
+      ],
+    }),
+  },
+  work_order: {
+    a: ["a work order", "un ordre de réparation", "l'ordre de réparation"],
+    from: `work_order t LEFT JOIN vehicle v ON v.vehicle_id = t.vehicle_id LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id`,
+    pk: "t.work_order_id",
+    cols: { ref: "t.doc_number", vehicle: "v.registration", work: short("NULLIF(t.description, '')"), cost: "t.cost", opened: isoDay("t.opened_on"), closed: isoDay("t.closed_on"), file: "d.ref" },
+    card: (r, k) => ({
+      reference: r.ref, amount: k.money(r.cost, "XAF"),
+      hero: amountHero(k.say(["Cost", "Coût"]), k.money(r.cost, "XAF")),
+      facts: [
+        [["Vehicle", "Véhicule"], r.vehicle], [["Work", "Travaux"], r.work], [["Opened on", "Ouvert le"], k.day(r.opened)],
+        [["Done on", "Terminé le"], k.day(r.closed)], [["File", "Dossier"], r.file],
+      ],
     }),
   },
 
@@ -867,7 +939,7 @@ function buildSql(entry) {
 
 /** The registry type a reference reads. The same row under another name. */
 const SAME = { iam_role: "role", credit_note: "invoice", final_invoice: "invoice", proforma: "invoice", pro_forma: "quotation", leave_request: "leave_allowance", employment_contract: "hr_contract",
-  bank_reconciliation: "reconciliation", cash_count_sheet: "cash_count", reconciliation_statement: "dossier_reconciliation" };
+  goods_received: "goods_received_note", bank_reconciliation: "reconciliation", cash_count_sheet: "cash_count", reconciliation_statement: "dossier_reconciliation" };
 const typeOf = (type) => SAME[type] || type;
 
 /**
@@ -928,4 +1000,4 @@ const isPrivate = (entityRef) => {
   return Boolean(entry && entry.private);
 };
 
-module.exports = { REGISTRY, SAME, DECISIONS, ASKED_BY, buildSql, read, card, nounOf, isPrivate };
+module.exports = { REGISTRY, SAME, DECISIONS, ASKED_BY, SLOT, buildSql, read, card, nounOf, isPrivate };

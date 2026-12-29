@@ -29,7 +29,7 @@ module.exports = {
       schema: validator.schemas.aiUpdate,
       permission: { module: "MOD-33", action: "edit" },
       confirm: true,
-      describe: "Update a GRN.",
+      describe: "Update a GRN. Refused while its paper waits for approval, and once it is approved.",
     },
     {
       key: "set_inbound_qa",
@@ -37,7 +37,7 @@ module.exports = {
       schema: validator.schemas.aiQa,
       permission: { module: "MOD-33", action: "edit" },
       confirm: true,
-      describe: "Clear QA on a GRN (PASSED with a putaway location, or REJECTED).",
+      describe: "Clear QA on a GRN (PASSED with a putaway location, or REJECTED). Its paper then waits for its approver, and prints as not approved until they answer.",
     },
   ],
 };

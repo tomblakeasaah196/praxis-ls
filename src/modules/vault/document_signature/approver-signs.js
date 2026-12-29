@@ -24,13 +24,15 @@
 "use strict";
 
 const { paperSignature } = require("../../operations/_shared/paper-signature");
+const factPapers = require("./fact-papers");
 
 /** Why the last approver signs, as the company words it (Vault, signing reasons). */
 const REASON = "REVIEWED_ACCEPTED";
 
 /**
  * By the prefix its approval goes by; its signature goes by its document type.
- * `approved`: the states it stands in once it is approved.
+ * `approved`: the states it stands in once it is approved. A paper of what has
+ * already happened has none: its approval is its own (fact-papers.js).
  */
 const PAPERS = new Map([
   ["invoice", { docType: "FINAL_INVOICE", approved: ["ISSUED_LOCKED", "APPROVED_LOCKED", "POSTED_LOCKED"] }],
@@ -40,6 +42,7 @@ const PAPERS = new Map([
   ["reconciliation", { docType: "BANK_RECONCILIATION", approved: ["APPROVED_LOCKED"] }],
   ["cash_count", { docType: "CASH_COUNT_SHEET", approved: ["APPROVED_LOCKED"] }],
   ["dossier_reconciliation", { docType: "RECONCILIATION_STATEMENT", approved: ["SETTLED"] }],
+  ...[...factPapers.PAPERS.keys()].map((docType) => [docType.toLowerCase(), { docType }]),
 ].map(([prefix, paper]) => [
   prefix,
   { ...paper, signature: paperSignature({ docType: paper.docType, prefix: paper.docType.toLowerCase(), reason: REASON }) },
@@ -77,7 +80,9 @@ async function seal(client, entityRef, { actor = {}, signing = null } = {}) {
  */
 async function awaited(client, { docType, recordId, status, draft = false }) {
   const paper = BY_TYPE.get(docType);
-  return Boolean(paper) && !draft && paper.approved.includes(status) && paper.signature.awaited(client, recordId);
+  if (!paper || draft) return false;
+  const approved = paper.approved ? paper.approved.includes(status) : await factPapers.mayBeSigned(client, docType, recordId);
+  return approved && paper.signature.awaited(client, recordId);
 }
 
 module.exports = { PAPERS, REASON, confirm, seal, awaited };

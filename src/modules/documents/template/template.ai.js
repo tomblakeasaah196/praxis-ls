@@ -4,7 +4,7 @@
  * The Studio side: which document types this deployment renders, and how each
  * one is configured for the tenant (letterhead, language, the fields it shows).
  *
- * ── WHY `preview`, `generate`, `send` AND `compose` ARE NOT HERE ────────────
+ * ── WHY `preview`, `generate`, `send`, `compose` AND `ask-approval` ARE NOT HERE
  *
  * Those routes are gated by `requireDocTypePermission`, which resolves the
  * OWNING module from the doc type in the URL (`moduleKeyForDocType`) and then
