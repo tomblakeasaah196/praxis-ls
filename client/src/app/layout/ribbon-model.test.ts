@@ -259,14 +259,14 @@ describe("an area lands under exactly one verb", () => {
    * module. They find Library with that one tab, opening on it, under Configure
    * or, without any Configure, under the first verb they have.
    */
-  it("gives Library to somebody with no Library module, with Reference alone", () => {
+  it("gives Library to somebody with no Library module, with Learning alone", () => {
     const library = (byGroup: Record<string, string[]>) => {
       const family = buildRibbon(grant(byGroup)).find((f) => f.areas.some((a) => a.area.key === "library"))!;
       const { area, sections } = family.areas.find((a) => a.area.key === "library")!;
       return { family: family.key, to: area.to, sections: sections.map((x) => x.key) };
     };
-    expect(library({ configure: ["MOD-01"] })).toEqual({ family: "configure", to: "/library/reference", sections: ["reference"] });
-    expect(library({ fulfill: ["MOD-29"] })).toEqual({ family: "fulfill", to: "/library/reference", sections: ["reference"] });
+    expect(library({ configure: ["MOD-01"] })).toEqual({ family: "configure", to: "/library/learning", sections: ["learning"] });
+    expect(library({ fulfill: ["MOD-29"] })).toEqual({ family: "fulfill", to: "/library/learning", sections: ["learning"] });
     expect(library({ configure: ["MOD-64"] })).toMatchObject({ to: "/library/documents" });
   });
 

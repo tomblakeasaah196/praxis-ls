@@ -1,9 +1,9 @@
 "use strict";
 /**
- * The Reference library (doc/DOCUMENT_LIBRARY.md, "Reference"): official texts a
+ * Learning, the reference texts of the Library (doc/DOCUMENT_LIBRARY.md §12): official texts a
  * company's people read, ours for every company and each company's own.
  *
- *   TOPICS       what a text is about; the Reference tab is sorted by it, in
+ *   TOPICS       what a text is about; the Learning tab is sorted by it, in
  *                this order
  *   BLOCS        regions that are not one country; a region is one of these or
  *                an ISO country code
@@ -43,8 +43,8 @@ const BLOC_CODES = Object.freeze(BLOCS.map((b) => b.code));
 const LANGUAGES = Object.freeze(["fr", "en", "both"]);
 const RIGHTS = Object.freeze(["official", "permission"]);
 
-/** Ours may be a whole code of law with its annexes; a company's own is a guide or a rule book. */
-const MAX_BYTES = Object.freeze({ included: 100 * 1024 * 1024, own: 50 * 1024 * 1024 });
+/** One PDF, in the console and in a company (owner, 29/12/2026). The rest of the Library stays at 25 MB. */
+const MAX_BYTES = 50 * 1024 * 1024;
 
 const topicName = (key, lang) => {
   const t = TOPICS.find((x) => x.key === key) || TOPICS[TOPICS.length - 1];

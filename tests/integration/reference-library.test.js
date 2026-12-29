@@ -1,6 +1,6 @@
 "use strict";
 /**
- * The Reference library (doc/DOCUMENT_LIBRARY.md §12), through its routes, on the
+ * The Learning library (doc/DOCUMENT_LIBRARY.md §12), through its routes, on the
  * real tables of a company and of the platform.
  *
  *   - someone with no Library right reads every document and adds, changes and
@@ -59,7 +59,7 @@ function pdf(texts, options = {}) {
   });
 }
 
-d("the Reference library", () => {
+d("the Learning library", () => {
   const { nested } = require("../helpers/nested-transaction");
   let pool;
   let companyA;
@@ -448,7 +448,7 @@ d("the Reference library", () => {
     });
   });
 
-  describe("Move to Reference", () => {
+  describe("Move to Learning", () => {
     const storage = require("../../src/services/storage.service");
     async function filed(extra = {}) {
       const key = `tenant_acme/vault/doc_${Math.random().toString(16).slice(2, 10)}.pdf`;

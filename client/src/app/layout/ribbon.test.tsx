@@ -418,7 +418,7 @@ describe("row B is the hub's tabs, in the chrome", () => {
       "Support & Feedback",
       // Everyone may read the Help Center, so it needs no grant (SET-11).
       "Help Center",
-      // Everyone reads its Reference tab, so it is here for a person with no Configure.
+      // Everyone reads its Learning tab, so it is here for a person with no Configure.
       "Library",
     ]);
   });

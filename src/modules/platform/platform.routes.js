@@ -67,7 +67,7 @@ router.use("/", require("./deliverability/deliverability.routes"));
 // each behind help.read or help.write (migration 0135).
 router.use("/help-videos", require("../help/help-video.routes").platformRouter);
 
-// The Reference library's shared texts (0153, doc/DOCUMENT_LIBRARY.md §12): laws
+// The Learning library's shared texts (0153, doc/DOCUMENT_LIBRARY.md §12): laws
 // and codes every company reads. Its routes live with the tenant's own half,
 // each behind reference.read or reference.write.
 router.use("/reference-library", require("../vault/reference/reference.routes").platformRouter);

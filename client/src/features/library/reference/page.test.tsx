@@ -1,5 +1,5 @@
 /**
- * Library, Reference (doc/DOCUMENT_LIBRARY.md §12), the screen half: who is
+ * Library, Learning (doc/DOCUMENT_LIBRARY.md §12), the screen half: who is
  * offered what, the reader's own language, and what a reader is told. Who may
  * do it is the server's (tests/integration/reference-library.test.js).
  */
@@ -36,7 +36,7 @@ const doc = (over: Partial<ReferenceDocument> = {}): ReferenceDocument => ({
 });
 const guide = doc({ document_id: "d-2", scope: "own", title_en: "Warehouse Rules", title_fr: null, topic: "other", region: "CM", edition: edition({ edition_id: "e-2", label: null, text_date: null, files: [file({ file_id: "f-en", language: "en", source_name: "Our company" })] }) });
 
-const open = (documents: ReferenceDocument[], more: Record<string, unknown> = {}, path = "/library/reference") =>
+const open = (documents: ReferenceDocument[], more: Record<string, unknown> = {}, path = "/library/learning") =>
   renderScreen(<ReferencePage />, { routes: { "/reference": { documents, ...more } }, path });
 
 beforeEach(() => granted.clear());
@@ -80,9 +80,9 @@ describe("reading", () => {
   });
 
   it("says when the included ones could not be read, and when a link leads to nothing", async () => {
-    open([guide], { incomplete: true }, "/library/reference?focus=gone");
+    open([guide], { incomplete: true }, "/library/learning?focus=gone");
     expect(await screen.findByText(/included documents cannot be read just now/)).toBeInTheDocument();
-    expect(screen.getByText("That document is no longer in Reference.")).toBeInTheDocument();
+    expect(screen.getByText("That document is no longer in Learning.")).toBeInTheDocument();
   });
 });
 
@@ -90,16 +90,16 @@ describe("the company's own, for whoever may add documents", () => {
   beforeEach(() => granted.add("MOD-64:create"));
 
   it("offers changes on its own document and none on an included one", async () => {
-    open([guide, doc()], {}, "/library/reference?focus=d-2");
+    open([guide, doc()], {}, "/library/learning?focus=d-2");
     expect(await screen.findByRole("button", { name: "New Edition" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /Customs Code/ }));
     expect(screen.queryByRole("button", { name: "New Edition" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
   });
 
-  it("opens the draft made by Move to Reference, and holds Publish until the source is given", async () => {
+  it("opens the draft made by Move to Learning, and holds Publish until the source is given", async () => {
     const draft = doc({ document_id: "d-3", scope: "own", edition: null, moved_from_doc_id: "v-1", draft: edition({ state: "draft", files: [file({ live: false, source_name: null })] }) });
-    open([draft], {}, "/library/reference?focus=d-3&edit=1");
+    open([draft], {}, "/library/learning?focus=d-3&edit=1");
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("Where each file comes from")).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "Publish" })).toBeDisabled();

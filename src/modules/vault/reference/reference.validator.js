@@ -1,5 +1,5 @@
 "use strict";
-/** Input to the Reference library, the same for the console and for a company. The bodies are shared with the screens (packages/shared). */
+/** Input to the Learning library, the same for the console and for a company. The bodies are shared with the screens (packages/shared). */
 const { z } = require("zod");
 const { reference: shared } = require("@praxis/shared");
 const { body, params, query, invalid } = require("../../../shared/http/validate");

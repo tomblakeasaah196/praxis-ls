@@ -1,7 +1,7 @@
 // ai:none: Praxis AI learns these texts in its own update (it finds the page and shows the sentence, never explains the law); until then it is given no way to list or read them.
 "use strict";
 /**
- * The Reference library over HTTP: a company's readers and those who may add
+ * The Learning library over HTTP: a company's readers and those who may add
  * documents (/api/tenant/reference), and our own staff
  * (/api/platform/reference-library). See reference.routes.js for who may call
  * what; every decision about a document is the engine's.

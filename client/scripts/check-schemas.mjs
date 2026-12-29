@@ -162,10 +162,10 @@ for (const f of clientFiles)
  * of the two a file is, and what would earn its removal.
  */
 const ALLOW_LOCAL_SCHEMA = {
-  // The Reference library: every body is the shared schema. What is local is
+  // The Learning library: every body is the shared schema. What is local is
   // the ids in the address and ?as=download, which no form posts.
   "src/modules/vault/reference/reference.validator.js":
-    "Reference library: its bodies are @praxis/shared's; only the ids in the "
+    "Learning library: its bodies are @praxis/shared's; only the ids in the "
     + "address and the ?as= of a file are parsed here.",
   // Help Center PR 2. The only shared rule here is the manifest's slug
   // (`@praxis/shared/guide/manifest`'s SLUG_RE), imported so a slug in a URL is

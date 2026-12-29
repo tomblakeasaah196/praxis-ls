@@ -189,13 +189,14 @@ a reminder is HIGH. The Compliance notification category carries them.
 | 2 | Library screen: KPI tiles (All, Added This Month, Pending Review, Signed), area chips, one search, More Filters (type, Belongs To, Mine, date added, status, format), side panel with preview, details, versions and Open Record; guided upload (title, Document Type with + Add, Belongs To, expiry, tags, several files, Upload New Version). A file for a corporate entity, client, supplier or employee goes through that record's register, with its expiry and reminders | Done |
 | 3 | Document activity (opens, downloads), Recent, Activity view for MOD-64 `edit` and per document; Expiring Soon tile, Expired status and 60/30/7/day reminders, for library files and the four registers | Done |
 
-## 12. Reference
+## 12. Learning
 
 The official texts people work by: laws, regulations, the rules of a region. They have a tab of
-their own, Library, Reference, sorted by topic (owner, 29/12/2026).
+their own, Library, Learning (French: Apprendre), sorted by topic (owner, 29/12/2026). The code calls them
+`reference`, their first name; no screen does.
 
 **Two shelves, one tab.** *Included* texts are the same for every company; our own staff add them in
-the platform console, Reference Library. *Added by Us* are a company's own. The first live in the
+the platform console, Learning. *Added by Us* are a company's own. The first live in the
 platform's database, the second in the company's, and no route writes to the first from a company.
 
 | | Reads and downloads | Adds, replaces, removes | Deletes for good |
@@ -218,11 +219,11 @@ unless we hold a written permission. The table refuses a live file with no sourc
 **A new edition** replaces the old one in the same moment for everyone. The old one is kept under Earlier
 Editions, marked Replaced, and is out of the list and of the search.
 
-**Move to Reference** copies a PDF of the Library that belongs to nobody (`mayMove` in
+**Move to Learning** copies a PDF of the Library that belongs to nobody (`mayMove` in
 `packages/shared/rules/reference.js`) into a draft. It leaves Documents, for the Trash, only when the
 draft is published.
 
-**Files** go up in pieces of 5 MB, up to 50 MB (100 MB for ours). Their words are read page by page in the
+**Files** go up in pieces of 5 MB, up to 50 MB; the rest of the Library stops at 25 MB. Their words are read page by page in the
 background to find the language. A PDF whose pages are pictures has no words: the person chooses its
 language, and its pages are not searched yet.
 

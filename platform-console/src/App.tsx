@@ -151,7 +151,7 @@ export default function App() {
       <Route path="/my-security" element={<RequireAuth><MySecurity /></RequireAuth>} />
       <Route path="/support" element={<RequireAuth><Support /></RequireAuth>} />
       <Route path="/help-videos" element={<RequireAuth><HelpVideos /></RequireAuth>} />
-      <Route path="/reference-library" element={<RequireAuth><ReferenceLibrary /></RequireAuth>} />
+      <Route path="/learning" element={<RequireAuth><ReferenceLibrary /></RequireAuth>} />
       <Route path="/feedback" element={<RequireAuth><Feedback /></RequireAuth>} />
       {/* Purge (PRG-01 to PRG-04). The CEO's Approve link opens WITHOUT a
           console session: the token in the link is the credential. */}

@@ -41,7 +41,7 @@ export type AreaSection = {
 };
 
 /**
- * Areas where everyone who can sign in has something (Library: Reference), so
+ * Areas where everyone who can sign in has something (Library: Learning), so
  * they are shown under the first verb a person holds when it is not the area's
  * own `family`.
  */
@@ -391,7 +391,7 @@ export const AREAS: Area[] = [
     // No overview page of its own: the area opens on Documents, with its tab
     // marked (Library audit X-05, owner decision D5, 15/12/2026).
     to: "/library/documents",
-    // Everyone reads the Reference tab, with no grant of any kind (owner,
+    // Everyone reads the Learning tab, with no grant of any kind (owner,
     // 29/12/2026), so for many people it is the only tab here and nothing votes
     // for a family: the area names its own.
     family: "configure",
@@ -400,7 +400,7 @@ export const AREAS: Area[] = [
     sections: [
       { key: "documents", label: "Documents" },
       // Official texts, ours and the company's own (doc/DOCUMENT_LIBRARY.md §12).
-      { key: "reference", label: "Reference" },
+      { key: "learning", label: "Learning" },
       { key: "trash", label: "Trash" },
     ],
   },

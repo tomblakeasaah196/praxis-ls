@@ -884,7 +884,7 @@ export const helpVideos = {
   },
 };
 
-/* Reference Library: the official texts every company reads (doc/DOCUMENT_LIBRARY.md §12). */
+/* Learning: the official texts every company reads (doc/DOCUMENT_LIBRARY.md §12). */
 
 export type ReferenceLanguage = "fr" | "en" | "both";
 export type ReferenceFile = {

@@ -1,4 +1,4 @@
-/** The Reference library: official texts, ours and each company's own. See reference.js. */
+/** The Learning library: official texts, ours and each company's own. See reference.js. */
 export type ReferenceLanguage = "fr" | "en" | "both";
 export type ReferenceRight = "official" | "permission";
 export type ReferenceScope = "included" | "own";
@@ -53,7 +53,7 @@ export const TOPICS: readonly ({ key: string } & Words)[];
 export const BLOCS: readonly ({ code: string } & Words)[];
 export const LANGUAGES: readonly ReferenceLanguage[];
 export const RIGHTS: readonly ReferenceRight[];
-export const MAX_BYTES: Record<ReferenceScope, number>;
+export const MAX_BYTES: number;
 export function topicName(key: string, lang: string): string;
 export function regionName(code: string, lang: string): string;
 

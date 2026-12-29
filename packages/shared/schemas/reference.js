@@ -1,6 +1,6 @@
 "use strict";
 /**
- * What is sent to the Reference library, by the console for the texts every
+ * What is sent to the Learning library, by the console for the texts every
  * company reads and by a company for its own (doc/DOCUMENT_LIBRARY.md §12). One
  * set of bodies, so the two can never disagree about what a document must say
  * of itself. The rules that are not bodies are rules/reference.js, handed on

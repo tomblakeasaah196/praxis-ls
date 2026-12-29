@@ -188,7 +188,7 @@ export function buildRibbon(access: NavAccess): RibbonFamily[] {
     });
   // An area that lands on one of its tabs lands on the first one this person
   // has when that tab is not theirs: Library opens on Documents, and on
-  // Reference for the many who hold no Library module.
+  // Learning for the many who hold no Library module.
   const placed = (area: Area): RibbonArea => {
     const sections = readable(area);
     const routes = sections.map((s) => sectionRoute(area, s));
@@ -212,7 +212,7 @@ export function buildRibbon(access: NavAccess): RibbonFamily[] {
     // An area open to everyone (the Help Center) has nothing to vote with and
     // says where it sits instead. It is offered only when that family is in this
     // person's catalogue at all, so it never opens a family on its own; the
-    // Library, where everyone has Reference, then goes under their first one.
+    // Library, where everyone has Learning, then goes under their first one.
     if (votes.size === 0) {
       if (!area.family) continue;
       const home = rank.has(area.family) ? area.family : (FOR_EVERYONE.has(area.key) && access.groups[0]);

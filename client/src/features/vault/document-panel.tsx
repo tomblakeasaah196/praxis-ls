@@ -216,7 +216,7 @@ export function DocumentPanel({
     setMoving(true);
     try {
       const made = await referenceApi.fromDocument(row.doc_id);
-      navigate(`/library/reference?focus=${encodeURIComponent(made.document_id)}&edit=1`);
+      navigate(`/library/learning?focus=${encodeURIComponent(made.document_id)}&edit=1`);
     } catch (e) {
       toast.error(errMsg(e));
       setMoving(false);
@@ -252,7 +252,7 @@ export function DocumentPanel({
         ) : null}
         {canRemove && can("create") && reference.mayMove(row) ? (
           <Button size="sm" variant="outline" loading={moving} onClick={() => void moveToReference()}>
-            {tr("Move to Reference")}
+            {tr("Move to Learning")}
           </Button>
         ) : null}
         {canRemove ? (

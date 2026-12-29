@@ -1,5 +1,5 @@
 /**
- * The Reference Library page's own words (doc/DOCUMENT_LIBRARY.md §12). What a
+ * The Learning page's own words (doc/DOCUMENT_LIBRARY.md §12). What a
  * document still needs is worked out by the server; here is how it is said.
  */
 import type { ReferenceDocument, ReferenceEdition, ReferenceFile, ReferenceLanguage, ReferenceMissing } from "@/lib/api";

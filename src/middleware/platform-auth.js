@@ -106,7 +106,7 @@ const CAP_CATALOGUE = [
   // `help.write` uploads, publishes, unpublishes and removes, which changes
   // what every tenant's readers are shown. Root Admin and Support hold both.
   "help.read", "help.write",
-  // The Reference library's shared texts (migration 0153). `reference.read`
+  // The Learning library's shared texts (migration 0153). `reference.read`
   // lists them and opens any file; `reference.write` adds, publishes, replaces
   // and removes, which changes what every company reads.
   "reference.read", "reference.write",

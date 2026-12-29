@@ -3147,7 +3147,7 @@ export declare namespace shipmentStart {
   function answeredAny(v: Record<string, unknown> | null | undefined): boolean;
 }
 
-/** The Reference library: topics, regions, and what an edition needs before it is published. See schemas/reference.js. */
+/** The Learning library: topics, regions, and what an edition needs before it is published. See schemas/reference.js. */
 export declare const reference: typeof import("./schemas/reference");
 export type {
   ReferenceDocument, ReferenceEdition, ReferenceFile, ReferenceLanguage, ReferenceMissing, ReferenceScope,

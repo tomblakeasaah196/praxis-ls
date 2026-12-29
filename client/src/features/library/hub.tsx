@@ -22,7 +22,7 @@ import { TrashPage } from "./trash";
 // (areas.ts SECTION_NEEDS); TabbedHub and the ribbon both ask.
 const TABS = hubTabs("/library", {
   documents: DocumentsPage,
-  reference: ReferencePage,
+  learning: ReferencePage,
   trash: TrashPage,
 });
 
@@ -30,14 +30,14 @@ export function LibraryHub() {
   // Library has no overview of its own: /library opens Documents, its tab
   // marked, query string kept so a `?focus=` still opens its document
   // (Library audit X-05, owner decision D5). Somebody with no Library module
-  // has Reference alone, which everyone reads, so it opens for them; until the
+  // has Learning alone, which everyone reads, so it opens for them; until the
   // answer about their access is here, neither is guessed.
   const { section } = useParams();
   const { resolved } = useShell();
   const canOpen = useCanOpenRoute();
   if (!section) {
     if (!resolved) return null;
-    return <KeepQueryRedirect to={canOpen("/library/documents") ? "/library/documents" : "/library/reference"} />;
+    return <KeepQueryRedirect to={canOpen("/library/documents") ? "/library/documents" : "/library/learning"} />;
   }
   return <TabbedHub eyebrow={menuName("Library")} basePath="/library" tabs={TABS} />;
 }

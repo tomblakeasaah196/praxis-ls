@@ -1,8 +1,8 @@
 /**
- * The Reference library as a company uses it: the texts every company reads and
+ * The Learning library as a company uses it: the texts every company reads and
  * the documents it added itself, on one shelf (owner, 29/12/2026). The rules of
  * a document are reference.engine.js's; this file adds what is a company's own:
- * its Trash, its audit trail, and Move to Reference.
+ * its Trash, its audit trail, and Move to Learning.
  */
 "use strict";
 const { reference: shared } = require("@praxis/shared");
@@ -166,7 +166,7 @@ async function tidy(c, where) {
   return { reference_deleted: deleted, reference_uploads: uploads };
 }
 
-/* ── Move to Reference ── */
+/* ── Move to Learning ── */
 
 /**
  * Start a reference document from a PDF already in the Library. Its file is
@@ -181,7 +181,7 @@ async function fromDocument(c, ctx, docId, { reach, mayRemove }) {
   const row = await vault.getLibraryRow(c, reach, docId);
   if (!row) throw new AppError("NOT_FOUND", "That document was not found.", 404);
   if (!shared.mayMove(row)) {
-    throw new AppError("REFERENCE_NOT_MOVABLE", "Everyone in the company reads a reference document. Only a PDF filed in the Library on its own can be moved, not one that belongs to a client, a supplier, a person or a file.", 422);
+    throw new AppError("REFERENCE_NOT_MOVABLE", "Everyone in the company reads what is in Learning. Only a PDF filed in the Library on its own can be moved, not one that belongs to a client, a supplier, a person or a file.", 422);
   }
   if (!(await mayRemove(docId))) throw new AppError("FORBIDDEN", "You may not take this document out of Documents.", 403);
   const started = await own.repo.madeFrom(c, docId);

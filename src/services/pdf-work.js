@@ -14,6 +14,7 @@ const crypto = require("crypto");
 const { Worker } = require("worker_threads");
 const { logger } = require("../config/logger");
 const { AppError } = require("../utils/errors");
+const { holdCanvas } = require("./pdf-thread");
 
 const IDLE_MS = 60 * 1000;
 /** An upload is waiting: past this, the file is kept as it came. */
@@ -122,6 +123,7 @@ async function joined({ title, author, language, parts }) {
  * @param {Buffer} pdf
  */
 async function wordsIn(pdf) {
+  holdCanvas();
   const copy = bytes(pdf);
   return run("words", { pdf: copy }, { within: WORDS_MS, moved: [copy.buffer] });
 }

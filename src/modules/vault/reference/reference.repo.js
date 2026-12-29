@@ -1,5 +1,5 @@
 /**
- * SQL for the Reference library. The same five tables stand twice: in the
+ * SQL for the Learning library. The same five tables stand twice: in the
  * platform database for the texts every company reads (0153), and in each
  * company's own database for the documents it adds (16210). `repoFor` gives the
  * same functions for either; the schema comes from this file, never from a

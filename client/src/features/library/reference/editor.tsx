@@ -42,7 +42,7 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
 
 const MB = 1024 * 1024;
-const MAX_MB = Math.round(rules.MAX_BYTES.own / MB);
+const MAX_MB = Math.round(rules.MAX_BYTES / MB);
 /** How often a file whose words are being read is asked about. */
 const ASK_EVERY_MS = 2500;
 
@@ -222,7 +222,7 @@ export function EditReferenceDialog({ first, onClose, onPublished }: { first: Re
 
   const upload = useUpload<ReferenceDocument>({
     multiple: true,
-    maxBytes: rules.MAX_BYTES.own,
+    maxBytes: rules.MAX_BYTES,
     send: async (file, ctx) => {
       if (!ed) throw new Error(tr("There is no edition to add this file to."));
       const next = await referenceApi.upload(ed.edition_id, file, ctx);

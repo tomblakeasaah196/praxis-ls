@@ -18,6 +18,7 @@ const path = require("path");
 const { Worker } = require("worker_threads");
 const sharp = require("sharp");
 const { AppError } = require("../utils/errors");
+const { holdCanvas } = require("./pdf-thread");
 
 /** Pixels across a page: twice an A4 sheet on a screen, so its small print is crisp, and on a phone it can be pinched into. */
 const WIDTH = 1588;
@@ -31,6 +32,7 @@ let held = null;
 let last = 0;
 
 function start() {
+  holdCanvas();
   const h = { worker: new Worker(path.join(__dirname, "pdf-pictures.worker.js")), jobs: new Map(), idle: null };
   h.worker.unref(); // never the reason a process stays
   h.worker.on("message", ({ id, drawn: pages, error }) => {

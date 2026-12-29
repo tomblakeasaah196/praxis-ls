@@ -41,8 +41,8 @@ describe("/library", () => {
     expect(await screen.findByText("/library/documents?focus=v-1")).toBeInTheDocument();
   });
 
-  it("opens Reference for somebody with no Library module", async () => {
+  it("opens Learning for somebody with no Library module", async () => {
     openAs(["MOD-12"]);
-    expect(await screen.findByText("/library/reference?focus=v-1")).toBeInTheDocument();
+    expect(await screen.findByText("/library/learning?focus=v-1")).toBeInTheDocument();
   });
 });

@@ -34,7 +34,7 @@ const CHOICES = Object.freeze({
     ...shared.BLOCS.map((b) => ({ code: b.code, name: b.en, group: "Regions" })),
     ...countries.COUNTRIES.map((c) => ({ code: c.code, name: countries.nameIn(c.code, "en"), group: "Countries" })).sort((a, b) => a.name.localeCompare(b.name)),
   ],
-  max_bytes: shared.MAX_BYTES.included,
+  max_bytes: shared.MAX_BYTES,
 });
 
 const noted = (action, fn, facts = () => ({})) => async (actor, ...args) => {

@@ -1,5 +1,5 @@
 /**
- * Library, Reference (owner, 29/12/2026; doc/DOCUMENT_LIBRARY.md §12): the
+ * Library, Learning (owner, 29/12/2026; doc/DOCUMENT_LIBRARY.md §12): the
  * official texts everyone in the company reads. Included ones are the same for
  * every company; the company's own stand beside them, each marked. Sorted by
  * topic, found by name, region, edition or source, in either language.
@@ -87,7 +87,7 @@ export function ReferencePage() {
     if (!focusId && top && isDesktopNow()) setFirstId((cur) => cur ?? top);
   }, [focusId, top]);
 
-  // Move to Reference (the Library's Documents) lands here with its new draft open.
+  // Move to Learning (the Library's Documents) lands here with its new draft open.
   const wantsEdit = params.get("edit") === "1";
   React.useEffect(() => {
     if (!wantsEdit || !documents) return;
@@ -119,7 +119,7 @@ export function ReferencePage() {
       toast.error(errMsg(e));
     }
   };
-  const restore = (d: ReferenceDocument) => act(() => referenceApi.restore(d.document_id), () => toast.success(tv("{{name}} is back in Reference.", { name: nameOf(d) })));
+  const restore = (d: ReferenceDocument) => act(() => referenceApi.restore(d.document_id), () => toast.success(tv("{{name}} is back in Learning.", { name: nameOf(d) })));
   const remove = (d: ReferenceDocument) =>
     act(() => referenceApi.remove(d.document_id), () => {
       setFirstId(null);
@@ -183,7 +183,7 @@ export function ReferencePage() {
     <section className={pageShell.wide}>
       <PageHeader
         eyebrow={<HubCrumb area="Library" to="/library" />}
-        title={tr("Reference")}
+        title={tr("Learning")}
         description={tr("Official texts everyone in the company can read: laws, regulations and rules, each with its edition and where it comes from.")}
         action={addButton}
       />
@@ -231,7 +231,7 @@ export function ReferencePage() {
         </Callout>
       )}
       {focusId && documents && !selected && (
-        <Callout tone="warn" className="mb-3">{tr("That document is no longer in Reference.")}</Callout>
+        <Callout tone="warn" className="mb-3">{tr("That document is no longer in Learning.")}</Callout>
       )}
 
       {shelf.error ? (
@@ -259,7 +259,7 @@ export function ReferencePage() {
                 <LoadingRow label={tr("Loading…")} />
               ) : groups.length === 0 ? (
                 <EmptyState
-                  title={narrowed ? tr("No documents match") : tr("No reference documents yet")}
+                  title={narrowed ? tr("No documents match") : tr("Nothing in Learning yet")}
                   action={narrowed ? <Button variant="outline" onClick={clear}>{tr("Clear Filters")}</Button> : addButton}
                 />
               ) : (

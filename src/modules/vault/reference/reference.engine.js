@@ -1,5 +1,5 @@
 /**
- * The Reference library's rules, once for both shelves (doc/DOCUMENT_LIBRARY.md
+ * The Learning library's rules, once for both shelves (doc/DOCUMENT_LIBRARY.md
  * §11): the texts every company reads, kept by our own staff in the platform
  * database, and the documents a company adds for its own people, in its own.
  *
@@ -194,7 +194,7 @@ function engineFor(scope) {
   /** `folder`: where this shelf's files are kept. */
   async function startUpload(db, editionId, { name, bytes }, { folder, actorId }) {
     const ed = await openEdition(db, editionId);
-    const max = shared.MAX_BYTES[scope];
+    const max = shared.MAX_BYTES;
     if (bytes > max) throw new AppError("REFERENCE_FILE_TOO_LARGE", `This file is ${(bytes / 1048576).toFixed(1)} MB. The limit is ${max / 1048576} MB.`, 413);
     const key = `${folder}/${ed.document_id}/${crypto.randomBytes(12).toString("hex")}.pdf`;
     const multipartId = await storage.multipart.create(key, "application/pdf");
@@ -244,11 +244,11 @@ function engineFor(scope) {
     return edited(db, ed.document_id);
   }
 
-  /** A file made from bytes we already hold (Move to Reference). */
+  /** A file made from bytes we already hold (Move to Learning). */
   async function addFile(db, editionId, { name, buffer }, { folder, actorId, queueReading }) {
     const ed = await openEdition(db, editionId);
-    const max = shared.MAX_BYTES[scope];
-    if (!buffer.subarray(0, 1024).includes("%PDF-")) throw new AppError("REFERENCE_FILE_REFUSED", "Only a PDF can be a reference document.", 422);
+    const max = shared.MAX_BYTES;
+    if (!buffer.subarray(0, 1024).includes("%PDF-")) throw new AppError("REFERENCE_FILE_REFUSED", "Only a PDF can go in Learning.", 422);
     if (buffer.length > max) throw new AppError("REFERENCE_FILE_TOO_LARGE", `This file is ${(buffer.length / 1048576).toFixed(1)} MB. The limit is ${max / 1048576} MB.`, 413);
     const key = `${folder}/${ed.document_id}/${crypto.randomBytes(12).toString("hex")}.pdf`;
     await storage.put(buffer, { key, contentType: "application/pdf", maxBytes: max });

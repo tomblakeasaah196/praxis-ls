@@ -163,7 +163,7 @@ const PROCESSORS = [
   { name: "media-reconcile-scheduler", concurrency: 1, handler: require("./handlers/media-reconcile-scheduler") },
   // Help Center videos (doc/HELP_CENTER.md §7.1): pieces of an upload nobody finished, removed after a day.
   { name: "help-video-purge", concurrency: 1, handler: require("./handlers/help-video-purge") },
-  // The Reference library: the words of a PDF, read once after its upload. One
+  // The Learning library: the words of a PDF, read once after its upload. One
   // at a time: a code of laws is thirty megabytes in memory while it is read.
   { name: "reference-words", concurrency: 1, handler: require("./handlers/reference-words") },
   { name: "reference-tidy", concurrency: 1, handler: require("./handlers/reference-tidy") },

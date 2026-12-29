@@ -1,4 +1,4 @@
-/** What is sent to the Reference library, with its rules (rules/reference.js) handed on. See reference.js. */
+/** What is sent to the Learning library, with its rules (rules/reference.js) handed on. See reference.js. */
 import type { z } from "zod";
 import type { ReferenceLanguage, ReferenceRight } from "../rules/reference";
 

@@ -1,6 +1,6 @@
 /**
- * Reference Library: the official texts every company reads in its own app,
- * under Library, Reference (doc/DOCUMENT_LIBRARY.md §12).
+ * Learning: the official texts every company reads in its own app,
+ * under Library, Learning (doc/DOCUMENT_LIBRARY.md §12).
  *
  * One document is one text, in French, in English or in both. It is added as a
  * draft, given its files, and published to every company at once. A new edition
@@ -89,8 +89,8 @@ export function ReferenceLibrary() {
   return (
     <>
       <PageHeader
-        title="Reference Library"
-        desc="Official texts every company reads in its own app, under Library, Reference: laws, regulations, court decisions and their official translations. Anything else needs written permission. A document reaches every company as soon as it is published, and a new edition takes the place of the old one everywhere."
+        title="Learning"
+        desc="Official texts every company reads in its own app, under Library, Learning: laws, regulations, court decisions and their official translations. Anything else needs written permission. A document reaches every company as soon as it is published, and a new edition takes the place of the old one everywhere."
         actions={writable && <Button variant="primary" onClick={() => setAdding(true)}>Add a Document</Button>}
       />
       <div className="toolbar" style={{ justifyContent: "space-between" }}>

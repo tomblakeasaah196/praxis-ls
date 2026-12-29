@@ -1,8 +1,8 @@
 -- ============================================================================
--- TENANT DB: 16210 The Reference library, the company's own documents
+-- TENANT DB: 16210 The Learning library, the company's own documents
 -- ============================================================================
 --
--- The Library's Reference tab shows official texts (kept once for every company
+-- The Library's Learning tab shows official texts (kept once for every company
 -- in the platform database, 0153) and, beside them, the documents this company
 -- adds for its own people: a port's safety rules, a customs circular, a guide.
 -- These are the same five tables as 0153, in the company's own database, so one
@@ -13,7 +13,7 @@
 --
 -- removed_at          a removed document waits 30 days in the Library's Trash,
 --                     like every other document, then goes for good.
--- moved_from_doc_id   the Library document it was made from (Move to Reference).
+-- moved_from_doc_id   the Library document it was made from (Move to Learning).
 --                     When the reference document is published, that one goes to
 --                     the Trash. A plain column: the vault row may go first.
 --

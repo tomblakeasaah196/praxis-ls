@@ -6,7 +6,7 @@ import { referenceLibrary, type ReferenceDocument, type ReferenceFile } from "@/
 import { ReferenceLibrary } from "./ReferenceLibrary";
 
 /**
- * The Reference Library page (doc/DOCUMENT_LIBRARY.md §12): what a document still
+ * The Learning page (doc/DOCUMENT_LIBRARY.md §12): what a document still
  * needs is said before Publish can be pressed, a new edition says what it
  * replaces, and nothing is offered to who may only look. Only the network is replaced.
  */
@@ -34,7 +34,7 @@ const show = async (documents: ReferenceDocument[]) => {
     documents, max_bytes: 100 * 1024 * 1024, topics: [{ key: "customs", name: "Customs" }], regions: [{ code: "CEMAC", name: "CEMAC", group: "Regions" }],
   });
   render(<ToastProvider><ReferenceLibrary /></ToastProvider>);
-  await screen.findByRole("heading", { name: /Reference Library/ });
+  await screen.findByRole("heading", { name: /^Learning/ });
 };
 
 afterEach(cleanup);
@@ -43,7 +43,7 @@ beforeEach(() => {
   Object.values(api).forEach((f) => (f as unknown as ReturnType<typeof vi.fn>).mockReset());
 });
 
-describe("Reference Library", () => {
+describe("Learning", () => {
   it("lists each text with its edition, languages and state, and filters by state", async () => {
     const user = userEvent.setup();
     await show([doc(), doc({ document_id: "d2", title_en: "Highway Code", edition: null, draft: draft([]), missing: ["file"] })]);

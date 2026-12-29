@@ -1,9 +1,9 @@
 -- ============================================================================
--- PLATFORM DB: 0153 The Reference library, ours (doc/DOCUMENT_LIBRARY.md §12)
+-- PLATFORM DB: 0153 The Learning library, ours (doc/DOCUMENT_LIBRARY.md §12)
 -- ============================================================================
 --
 -- Official texts (customs codes, OHADA acts, tax and labour codes) that every
--- company's people read in their Library's Reference tab. They are the same for
+-- company's people read in their Library's Learning tab. They are the same for
 -- everyone, so they are kept once, here, and never in a company's database. A
 -- company's own reference documents are the same five tables in ITS database
 -- (tenant migration 16210): one engine writes both.

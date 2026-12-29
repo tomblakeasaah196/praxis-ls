@@ -1,5 +1,5 @@
 /**
- * The Reference library (doc/DOCUMENT_LIBRARY.md §12): official texts everyone
+ * The Learning library (doc/DOCUMENT_LIBRARY.md §12): official texts everyone
  * in the company reads. `included` are the same for every company and only
  * read here; `own` are the company's, added and changed by whoever may upload
  * to the Library. The rules (topics, regions, what Publish waits for) are

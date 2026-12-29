@@ -1,5 +1,5 @@
 /**
- * ⌘K's Reference Documents: the texts every company reads and the company's
+ * ⌘K's Learning: the texts every company reads and the company's
  * own, by name, topic, region or source, in either language.
  *
  * SELF-GATED (`module: null`): everyone who can sign in reads every reference
@@ -20,8 +20,8 @@ const folded = (v) => fold(String(v || ""));
 module.exports = {
   type: "reference",
   module: null,
-  label: { en: "Reference Documents", fr: "Documents de référence" },
-  route: "/library/reference",
+  label: { en: "Learning", fr: "Apprendre" },
+  route: "/library/learning",
 
   gate: async (_identityClient, user) => (user ? { everyone: true } : null),
 
@@ -50,7 +50,7 @@ module.exports = {
         sub: [shared.topicName(d.topic, "en"), shared.regionName(d.region, "en"), d.edition.label].filter(Boolean).join(" · "),
         sub_fr: [shared.topicName(d.topic, "fr"), shared.regionName(d.region, "fr"), d.edition.label].filter(Boolean).join(" · "),
         status: null, amount: null, currency: null, date: null,
-        url: `/library/reference?focus=${encodeURIComponent(d.document_id)}`,
+        url: `/library/learning?focus=${encodeURIComponent(d.document_id)}`,
       }));
   },
 };

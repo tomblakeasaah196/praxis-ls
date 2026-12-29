@@ -1,5 +1,5 @@
 /**
- * The Reference library's routes (doc/DOCUMENT_LIBRARY.md §12). Two routers over
+ * The Learning library's routes (doc/DOCUMENT_LIBRARY.md §12). Two routers over
  * the same rules:
  *
  *   router          a company, at /api/tenant/reference. READING asks for a

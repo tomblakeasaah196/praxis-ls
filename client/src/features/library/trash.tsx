@@ -108,7 +108,7 @@ function RemovedReferences({ list, canPurge }: { list: ReturnType<typeof useRemo
         <div className="flex justify-end gap-2 whitespace-nowrap">
           <Button
             size="sm" variant="outline" loading={busy === d.document_id} disabled={!!busy}
-            onClick={() => void act(d, () => referenceApi.restore(d.document_id), tv("{{name}} is back in Reference.", { name: nameOf(d) }))}
+            onClick={() => void act(d, () => referenceApi.restore(d.document_id), tv("{{name}} is back in Learning.", { name: nameOf(d) }))}
           >
             {tr("Restore")}
           </Button>
@@ -123,7 +123,7 @@ function RemovedReferences({ list, canPurge }: { list: ReturnType<typeof useRemo
   ];
   return (
     <section className="mb-6 space-y-2">
-      <h2 className="text-sm font-semibold">{tr("Reference Documents")}</h2>
+      <h2 className="text-sm font-semibold">{tr("Learning")}</h2>
       <DataList columns={columns} rows={list.data} error={null} loading={false} rowKey={(d) => d.document_id} />
       {confirmDialog}
     </section>
