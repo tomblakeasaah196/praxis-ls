@@ -135,13 +135,14 @@ async function billNumbered(client, { supplier_id: supplierId, supplier_ref: sup
 const sameNumber = (client, bill, { inBooks = false } = {}) => billNumbered(client, bill, `${SAME_NUMBER} AND ${SAME_YEAR}`, inBooks);
 /**
  * The bill this one looks like, for a person to say whether it is another one
- * (INV-57): the same number but for its dashes, slashes or dots, or the very same
- * number in the year before or after. A supplier who starts again at 1 each
- * January has honest ones; a date typed a year off has not.
+ * (INV-57): the same number but for its dashes, slashes or dots in that year, or
+ * either of the two in the year before or after. A supplier who starts again at 1
+ * each January has honest ones; a date typed a year off has not.
  */
 const numberAlike = (client, bill) => billNumbered(client, bill,
-  `(NOT ${SAME_NUMBER} AND ${bare("$2")} <> '' AND ${bare("supplier_ref")} = ${bare("$2")} AND ${SAME_YEAR})
-   OR (${SAME_NUMBER} AND abs(date_part('year', invoice_date) - date_part('year', $3::date)) = 1)`);
+  `(${SAME_NUMBER} OR (${bare("$2")} <> '' AND ${bare("supplier_ref")} = ${bare("$2")}))
+   AND NOT (${SAME_NUMBER} AND ${SAME_YEAR})
+   AND (${SAME_YEAR} OR abs(date_part('year', invoice_date) - date_part('year', $3::date)) = 1)`);
 /** Σ PR line totals (qty × unit_price) — the request's estimated value. */
 async function prTotal(client, prId) {
   if (!prId) return null;

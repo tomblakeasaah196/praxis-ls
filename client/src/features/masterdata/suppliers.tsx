@@ -35,6 +35,7 @@ import { useToast } from "@/components/ui/toast";
 import { CurrencySelect } from "@/components/currency-select";
 import { EntityPicker } from "@/components/entity-picker";
 import { useRequiredFields, requiredMessage, missingRequired } from "./required-fields";
+import { contactErrors } from "./contact-errors";
 import { sentForApproval } from "./pending-changes";
 import { FormSection } from "./form-section";
 import { Pill } from "@/components/ui/pill";
@@ -220,7 +221,7 @@ export function SupplierForm({
     };
   }
 
-  /** The company's required fields, said at each box. New only. */
+  /** The company's required fields, and a contact the server would refuse, said at each box. New only. */
   function checkRequired(): boolean {
     if (!isNew) return true;
     const missing = missingRequired("SUPPLIER", required, {
@@ -231,8 +232,12 @@ export function SupplierForm({
     });
     const next: Record<string, string> = {};
     for (const key of missing) next[key === "name" ? "legal_name" : key] = requiredMessage(key === "name" ? "legal_name" : key);
+    const { name: noName, email, phone } = contactErrors(contact);
+    if (noName) next["contacts.operations"] = noName;
+    if (email) next.contact_email = email;
+    if (phone) next.contact_phone = phone;
     setLocal(next);
-    return missing.length === 0;
+    return missing.length === 0 && !noName && !email && !phone;
   }
 
   async function submit(e: React.FormEvent) {
@@ -448,7 +453,7 @@ export function SupplierForm({
                   placeholder="Jean Fotso" // @french:keep a sample name
                 />
               </Field>
-              <Field label={tr("Contact Email")}>
+              <Field label={tr("Contact Email")} error={local.contact_email}>
                 <Input
                   type="email"
                   value={contact.email}
@@ -456,7 +461,7 @@ export function SupplierForm({
                   placeholder={tr("ap@supplier.cm")}
                 />
               </Field>
-              <Field label={tr("Contact Phone")}>
+              <Field label={tr("Contact Phone")} error={local.contact_phone}>
                 <Input
                   type="tel"
                   value={contact.phone}

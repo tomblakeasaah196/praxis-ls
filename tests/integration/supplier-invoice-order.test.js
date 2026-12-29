@@ -220,7 +220,7 @@ d("a supplier's invoice and its purchase order (real Postgres)", () => {
       expect(await enter({ noPoReason: "RENT", dueOn: DUE, supplierRef: "F779", acceptAlike: true })).toMatchObject({ supplier_ref: "F779" });
       // Saying so never enters the very same number twice.
       await refused(() => enter({ noPoReason: "RENT", dueOn: DUE, supplierRef: "f-779", acceptAlike: true }), known);
-      // A real difference is no question, nor is another supplier's, nor another year's.
+      // A real difference is no question, nor is another supplier's, nor one of two years away.
       await enter({ noPoReason: "RENT", dueOn: DUE, supplierRef: "F-7790" });
       await enter({ supplierId: other, noPoReason: "RENT", dueOn: DUE, supplierRef: "F.779" });
       await enter({ noPoReason: "RENT", dueOn: DUE, supplierRef: "F.779", invoiceDate: "2045-01-10" });
@@ -234,6 +234,8 @@ d("a supplier's invoice and its purchase order (real Postgres)", () => {
       const asked = { ...alike, details: expect.objectContaining({ entered: "0007", other_year: true, invoice_date: "2044-01-06", supplier_invoice_id: first.supplier_invoice_id }) };
       await refused(() => enter({ noPoReason: "RENT", dueOn: DUE, supplierRef: "0007", invoiceDate: "2043-12-29" }), { ...asked, message: expect.stringMatching(/2044.*2043/) });
       await refused(() => enter({ noPoReason: "RENT", dueOn: DUE, supplierRef: "0007", invoiceDate: "2045-01-05" }), asked);
+      // With a dash typed or left out on top of it, it is still the same paper.
+      await refused(() => enter({ noPoReason: "RENT", dueOn: DUE, supplierRef: "00-07", invoiceDate: "2043-12-29" }), asked);
       const { supplier_invoice_id: id } = await enter({ noPoReason: "RENT", dueOn: DUE, supplierRef: "0007", invoiceDate: "2043-12-29", acceptAlike: true });
       // Moved into the same year, it is the same number twice.
       await refused(() => bills.updateDraft(c, { supplierInvoiceId: id, patch: { invoice_date: "2044-01-05", accept_alike: true }, actor: maker }), known);
