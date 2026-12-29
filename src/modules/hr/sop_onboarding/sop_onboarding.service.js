@@ -12,6 +12,8 @@ const { AppError } = require("../../../utils/errors");
 const recordNumber = require("../../../services/documents/record-number");
 const drafting = require("./sop.draft");
 const templates = require("../../documents/template/template.service");
+// Read when used: signing reads the paper back through its template.
+const signedPaper = () => require("../../vault/document_signature/signed_paper.service");
 
 /** The columns 0704 added, in one list so create, update and newVersion cannot
  *  drift about which of them a procedure carries. */
@@ -26,8 +28,11 @@ const nextNumber = (client) => recordNumber.take(client, { moduleKey: events.MOD
 
 /** What the PDF prints. Changing any of these makes the filed copy old. */
 const PRINTED = ["title", "category", "body_md", "summary", "scope", "department", "owner_role", "effective_on"];
+/** What the paper says: with a signature on it, another wording is another version. */
+const SAID = ["title", "body_md", "scope", "department", "effective_on"];
 const same = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v ?? "");
-const printedChange = (before, patch) => PRINTED.some((k) => patch[k] !== undefined && same(patch[k]) !== same(before[k]));
+const changed = (fields, before, patch) => fields.some((k) => patch[k] !== undefined && same(patch[k]) !== same(before[k]));
+const printedChange = (before, patch) => changed(PRINTED, before, patch);
 
 /** The row as a screen reads it, with whether the filed PDF still matches. */
 const withPdfState = (row) => row && ({
@@ -45,10 +50,10 @@ function maybeWrittenByHand(row) {
   return new Date(row.text_changed_at).getTime() > new Date(row.ai_drafted_at).getTime();
 }
 
-/** One version, with the list of all of them. */
+/** One version, with the list of all of them, and whether it is signed. */
 async function read(client, id) {
   const row = withPdfState(await repo.findById(client, id));
-  return row && { ...row, versions: await repo.versions(client, row) };
+  return row && { ...row, versions: await repo.versions(client, row), signed: await signedPaper().isSigned(client, ref(id)) };
 }
 
 /**
@@ -126,6 +131,7 @@ module.exports = {
   async update(client, { id, patch, actor = {} }) {
     const before = await repo.findById(client, id);
     if (!before) return null;
+    if (changed(SAID, before, patch)) await signedPaper().assertEditable(client, "SOP_DOCUMENT", id);
     const row = await atomically(client, async () => {
       if (patch.is_active === true && !before.is_active) await bringBack(client, before);
       return repo.update(client, id, printedChange(before, patch) ? { ...patch, text_changed_at: new Date().toISOString() } : patch);
@@ -163,6 +169,7 @@ module.exports = {
   async draft(client, { id, input = {}, actor = {} }) {
     const before = await repo.findById(client, id);
     if (!before) throw new AppError("NOT_FOUND", "Procedure not found", 404);
+    await signedPaper().assertEditable(client, "SOP_DOCUMENT", id);
     const hasText = Boolean(String(before.body_md || "").trim());
     if (maybeWrittenByHand(before) && input.replace !== true) {
       throw new AppError(

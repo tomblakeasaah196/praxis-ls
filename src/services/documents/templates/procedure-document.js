@@ -34,7 +34,7 @@ const procedure = p.paper((d) => L(d.title || "Procédure", d.title || "Procedur
     [L("À revoir le", "Review Due"), k.dateFmt(d.review_on)],
   ]),
   ...(d.sections || []).map((x) => s.text(x.title || null, partsOf(x), { pt: s.LETTER })),
-  p.signers([[L("Approuvé par", "Approved By")]], { ...cfg, show: { ...cfg.show, signature: true } }, { seals: d.seals }),
+  p.signers([[L("Approuvé par", "Approved By"), null, null, () => true]], { ...cfg, show: { ...cfg.show, signature: true } }, { seals: d.seals, signable: true }),
 ]);
 
 const procedureSample = {

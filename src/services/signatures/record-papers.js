@@ -136,6 +136,50 @@ const RECORD_PAPERS = Object.freeze({
     rule: { record: ["company_letter", "letter_id"], until: { column: "status", states: ["APPROVED"] }, numbered: true, door: "NONE" },
   },
 
+  /** What a client is asked for before the invoice. Paid or cancelled, its page goes on to say so. */
+  DEPOSIT_INVOICE: {
+    title: { fr: "Facture d'acompte", en: "Deposit invoice" },
+    facts: [
+      NUMBER, BOOKS, DATE,
+      ["party", "party", "Client", "Client", { inside: true }],
+      ["amount", "money", "Montant de l'acompte", "Deposit amount"],
+    ],
+    card: ["party"],
+    own: ["covers", "pay_to", "cancelled"],
+    around: [...CLIENT_PAPER, "quotation_ref", "payments", "status"],
+    covered: { amount_in_words: "the amount, in words", totals: "the amount" },
+    rule: { record: ["deposit_invoice", "deposit_invoice_id"], until: { column: "cancelled_at", states: null }, numbered: true, door: "NONE" },
+  },
+
+  /** Cash handed to somebody who brings the receipts back: its page follows what they still owe. */
+  REGIE_ADVANCE: {
+    title: { fr: "Avance à justifier", en: "Cash advance" },
+    facts: [
+      NUMBER, CURRENCY, DATE,
+      ["party", "party", "Remise à", "Given to", { inside: true }],
+      ["amount", "money", "Montant de l'avance", "Advance amount"],
+      ["due_on", "day", "À justifier avant le", "Account for it by"],
+    ],
+    card: ["party"],
+    own: [],
+    around: ["status", "justified", "returned", "left", "dossier_ref", "request_number", "treasury_account", "purpose"],
+    rule: { record: ["regie_advance", "regie_advance_id"], until: { column: "state", states: ["JUSTIFIED"] }, numbered: true, door: "NONE" },
+  },
+
+  /** How the company does something. Another wording is another version, signed again. */
+  SOP_DOCUMENT: {
+    title: { fr: "Procédure", en: "Procedure" },
+    facts: [
+      NUMBER,
+      ["title", "text", "Procédure", "Procedure"],
+      ["version", "count", "Version", "Version"],
+      ["effective_on", "day", "En vigueur le", "In force from"],
+    ],
+    own: ["scope", "department", { sections: ["title", "body"] }],
+    around: ["status", "review_on", "currency"],
+    rule: { record: ["sop_document", "sop_document_id"], numbered: true, says: true, door: "NEW_VERSION" },
+  },
+
   /** What is taken back from a client, on one of their invoices or on none. */
   CREDIT_NOTE: {
     title: { fr: "Avoir", en: "Credit note" },

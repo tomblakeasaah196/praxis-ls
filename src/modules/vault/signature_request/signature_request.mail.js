@@ -205,6 +205,7 @@ const ABOUT = new Map(Object.entries({
   delivery_note: about("delivery_note", "delivery_note_id", { theirs: FILE_CLIENT }),
   transit_order: about("transit_order", "transit_order_id", { number: "x.ot_number", theirs: FILE_CLIENT }),
   final_invoice: about("invoice", "invoice_id", { theirs: CLIENT }),
+  deposit_invoice: about("deposit_invoice", "deposit_invoice_id", { theirs: CLIENT }),
   proforma_advance: about("advance", "advance_id", {
     entity: "(SELECT d.entity_id FROM dossier_visible d WHERE d.dossier_id = x.dossier_id)", theirs: CLIENT,
   }),
