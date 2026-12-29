@@ -59,6 +59,21 @@ async function findCall(client, callId) {
   return rows[0] || null;
 }
 
+/**
+ * A call to somebody who is on another one (owner, 29/12/2026): stored closed,
+ * so it is a missed call on their list. It never rang, and the unique indexes
+ * (RINGING and IN_CALL only) do not see it.
+ */
+async function insertBusyCall(client, { groupId, callerId, calleeId }) {
+  const { rows } = await client.query(
+    `INSERT INTO comms_call (group_id, caller_id, callee_id, status, end_reason, ended_at)
+     VALUES ($1, $2, $3, 'BUSY', 'busy', now())
+     RETURNING *`,
+    [groupId, callerId, calleeId],
+  );
+  return rows[0];
+}
+
 /** Guarded transition: only moves the row if it is still `fromStatus`.
  *  Returns the updated row, or null when someone got there first. The
  *  end-reason set is enforced here since 14040 dropped its CHECK (audit B1). */
@@ -859,6 +874,7 @@ module.exports = {
   ACTIVE_STATUSES,
   findActiveCall,
   insertCall,
+  insertBusyCall,
   findCall,
   transition,
   liveCounterpart,

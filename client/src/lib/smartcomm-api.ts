@@ -266,6 +266,8 @@ export type ChatCall = {
   callee_id: string;
   status: "RINGING" | "IN_CALL" | "ENDED" | "NO_ANSWER" | "CANCELLED" | "DECLINED" | "BUSY" | "FAILED";
   duration_seconds?: number | null;
+  /** Why it ended: a lost connection reads differently from a hang-up. */
+  end_reason?: string | null;
   started_at: string;
   connected_at?: string | null;
   ended_at?: string | null;
@@ -963,8 +965,11 @@ export const hangupCall = (id: string) =>
  * The call failed on this device: ICE exhausted, or the engine could not start.
  * `reason` is what actually broke ("ice_failed", "NotReadableError: ..."), which
  * the server logs against the call (audit 08/12/2026: it used to get no body).
+ * `stage` says whether there ever was sound: the engine did not `start`, an
+ * answered call never got sound (`connect`), or it had sound and lost it
+ * (`media`). The first two are a failed call, the last one a lost one.
  */
-export type CallFailure = { reason: string; stage?: "start" | "media"; detail?: string };
+export type CallFailure = { reason: string; stage?: "start" | "connect" | "media"; detail?: string };
 export const reportCallFailure = (id: string, failure: CallFailure = { reason: "ice_failed" }) =>
   tenant<Call>(`/smartcomm/calls/${id}/fail`, {
     method: "POST",

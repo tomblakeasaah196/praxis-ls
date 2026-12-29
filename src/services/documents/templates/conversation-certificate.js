@@ -193,7 +193,9 @@ const CALLS = {
 function callLine(x, d, s) {
   const who = (i) => personName(d.people[i], s);
   const head = s.w(L(`Voice call: ${who(x.caller)} called ${who(x.callee)} at ${s.time(x.at)}`, `Appel vocal : ${who(x.caller)} a appelé ${who(x.callee)} à ${s.time(x.at)}`));
-  if (x.status === "ENDED") {
+  // A call whose connection was lost took place: until 29/12/2026 it was stored
+  // FAILED, with the length it had.
+  if (x.status === "ENDED" || (x.status === "FAILED" && x.connected_at && Number(x.seconds) > 0)) {
     const span = Number(x.seconds) || (x.connected_at && x.ended_at ? (new Date(x.ended_at) - new Date(x.connected_at)) / 1000 : 0);
     return `${head}, ${s.w(L(`answered, lasted ${s.lasted(span * 1000)}`, `répondu, durée ${s.lasted(span * 1000)}`))}`;
   }

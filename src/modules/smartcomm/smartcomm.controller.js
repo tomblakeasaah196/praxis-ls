@@ -442,7 +442,7 @@ module.exports = {
       );
     }
     return calls.reportFailure(c, {
-      id: req.params.id, actor: actor(req), tenantMeta: req.tenant, env: COMMS_ENV,
+      id: req.params.id, actor: actor(req), stage: clip(b.stage, 40), tenantMeta: req.tenant, env: COMMS_ENV,
     });
   }),
   // FN-2: "my audio is still up", over HTTP because the socket may not be.

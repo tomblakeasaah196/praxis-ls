@@ -251,6 +251,38 @@ async function assertCalleeNotFlooded(calleeId, env) {
 }
 
 /**
+ * The callee is on another call (owner, 29/12/2026): the call is kept as a
+ * missed one, and both people's screens are told. No ring and no push: the
+ * person is talking, so a quiet line on their call screen is all they get.
+ * Returns the refusal the caller reads.
+ */
+async function calleeIsBusy(client, { groupId, callerId, calleeId, tenantMeta, env }) {
+  const call = await repo.insertBusyCall(client, { groupId, callerId, calleeId });
+  const actorId = await resolveActorId(client, callerId);
+  await emitEvent(client, {
+    eventTypeKey: events.CALL_CLOSED, moduleKey: events.MODULE, entityRef: cref(call.call_id), actorUserId: actorId,
+  });
+  await audit(client, {
+    actorUserId: actorId, action: events.CALL_CLOSED, moduleKey: events.MODULE, entityRef: cref(call.call_id), after: call,
+  });
+  const payload = {
+    call_id: call.call_id,
+    group_id: groupId,
+    status: call.status,
+    reason: call.end_reason,
+    at: call.started_at,
+    from: { user_id: callerId, name: await fullName(client, callerId) },
+  };
+  rtToUser(calleeId, "call:busy", payload, { env });
+  rtToUser(callerId, "call:busy", payload, { env });
+  const counted = { slug: tenantMeta && tenantMeta.slug, env };
+  await countCall(call, "calls_started", counted);
+  await countCall(call, TERMINAL_COUNTERS.BUSY, counted);
+  logger.info({ callId: call.call_id, caller: callerId, callee: calleeId }, "call: BUSY, the person called is on another call");
+  return new AppError("CALLEE_BUSY", "That person is on another call", 409, { call_id: call.call_id });
+}
+
+/**
  * Dial: create the RINGING row and send the ring to the other participant.
  *
  * `groupId` is the DIRECT channel of the two of you — the icon sits on its
@@ -292,7 +324,7 @@ async function createCall(client, { groupId, actor, tenantMeta = null, env = "li
   }
   const calleeBusy = await repo.findActiveCall(client, partner.user_id);
   if (calleeBusy) {
-    throw new AppError("CALLEE_BUSY", "That person is already on a call", 409);
+    throw await calleeIsBusy(client, { groupId, callerId: actor.user_id, calleeId: partner.user_id, tenantMeta, env });
   }
 
   // The relay token is written with the row, so the dial response can mint
@@ -308,11 +340,8 @@ async function createCall(client, { groupId, actor, tenantMeta = null, env = "li
     // Lost the race: one of the two just took a call between the check and
     // the insert. Say which one.
     const caller = busyWith && (busyWith.caller_id === actor.user_id || busyWith.callee_id === actor.user_id);
-    throw new AppError(
-      caller ? "CALLER_BUSY" : "CALLEE_BUSY",
-      caller ? "You are already on a call" : "That person is already on a call",
-      409,
-    );
+    if (caller) throw new AppError("CALLER_BUSY", "You are already on a call", 409);
+    throw await calleeIsBusy(client, { groupId, callerId: actor.user_id, calleeId: partner.user_id, tenantMeta, env });
   }
 
   await emitEvent(client, {
@@ -462,7 +491,7 @@ async function declineCall(client, { id, actor, tenantMeta = null, env = "live" 
  * RINGING + caller  → CANCELLED (they gave up ringing)
  * RINGING + callee → DECLINED  (a hang-up that means "no")
  * IN_CALL + anyone → ENDED (hangup)
- * FAILED           → ice_failed is set by the engine report below, not here.
+ * A lost connection is the engine's report below, not this.
  */
 async function hangup(client, { id, actor, tenantMeta = null, env = "live" }) {
   const call = await repo.findCall(client, id);
@@ -482,10 +511,23 @@ async function hangup(client, { id, actor, tenantMeta = null, env = "live" }) {
   throw new AppError("CALL_MOVED_ON", "This call has already ended", 409);
 }
 
-/** The client's engine exhausted ICE: media never connected. Only legal
- *  while the call is still RINGING or IN_CALL — a call that already ENDED is
- *  history, and "it failed" is not a second ending. */
-async function reportFailure(client, { id, actor, tenantMeta = null, env = "live" }) {
+/** Stages at which the reporting device never had any sound: its engine did
+ *  not start, or an answered call was still silent when its time to connect
+ *  ran out. `media` is sound that came and was lost. */
+const NEVER_HAD_SOUND = new Set(["start", "connect"]);
+
+/**
+ * A device says the call's sound is gone for good. Only legal while the call
+ * is still RINGING or IN_CALL: a call that already ended is history, and "it
+ * failed" is not a second ending.
+ *
+ * A call that took place is never FAILED (owner, 29/12/2026): it ENDED, its
+ * connection lost, with its length. FAILED is a call that never connected:
+ * one that never got past the ring, or one answered whose sound never came,
+ * which has no length because nobody heard anything. A device from before
+ * 29/12/2026 sends `media` either way and is taken at its word.
+ */
+async function reportFailure(client, { id, actor, stage = null, tenantMeta = null, env = "live" }) {
   const call = await repo.findCall(client, id);
   if (!call || (call.caller_id !== actor.user_id && call.callee_id !== actor.user_id)) {
     throw new AppError("NOT_FOUND", "Call not found", 404);
@@ -494,9 +536,30 @@ async function reportFailure(client, { id, actor, tenantMeta = null, env = "live
   if (fromStatus !== "RINGING" && fromStatus !== "IN_CALL") {
     throw new AppError("CALL_MOVED_ON", "This call has already ended", 409);
   }
+  const tookPlace = !!call.connected_at
+    && (!NEVER_HAD_SOUND.has(stage) || await soundWasUp(call, { slug: (tenantMeta && tenantMeta.slug) || requestContext.getTenant(), env }));
   return endCall(client, {
-    id, fromStatus, status: "FAILED", reason: "ice_failed", tenantMeta, env, actorUserId: actor.user_id,
+    id,
+    fromStatus,
+    ...(tookPlace ? { status: "ENDED", reason: "disconnected" } : { status: "FAILED", reason: "ice_failed" }),
+    tenantMeta,
+    env,
+    actorUserId: actor.user_id,
   });
+}
+
+/** Has either side said its sound is up (the media beat)? */
+async function soundWasUp(call, { slug, env }) {
+  if (!slug) return false;
+  try {
+    const left = await presence.mediaLeftMs(require("../../config/redis").getClient(), {
+      slug, env, userIds: [call.caller_id, call.callee_id], callId: call.call_id,
+    });
+    return left > 0;
+  } catch (err) {
+    logger.warn({ err, callId: call.call_id }, "call: Redis unreadable, so the device's word is taken for whether it had sound");
+    return false;
+  }
 }
 
 /**
@@ -518,7 +581,8 @@ async function endCall(client, {
   const fields = { end_reason: reason };
   if (status === "ENDED" || status === "FAILED") {
     fields.ended_at = new Date().toISOString();
-    fields.duration_seconds = durationSeconds(before);
+    // A FAILED call was never heard, so it has no length.
+    fields.duration_seconds = status === "FAILED" ? 0 : durationSeconds(before);
   }
   const updated = await repo.transition(client, { callId: id, fromStatus, status, fields });
   if (!updated) {

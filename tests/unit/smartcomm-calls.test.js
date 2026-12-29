@@ -66,6 +66,16 @@ function makeStore() {
       calls.set(row.call_id, row);
       return row;
     },
+    insertBusy({ groupId, callerId, calleeId }) {
+      const at = new Date().toISOString();
+      const row = {
+        call_id: `call-${++seq}`, group_id: groupId, caller_id: callerId, callee_id: calleeId,
+        status: "BUSY", end_reason: "busy", started_at: at, ended_at: at,
+        connected_at: null, duration_seconds: null,
+      };
+      calls.set(row.call_id, row);
+      return row;
+    },
     transition(callId, fromStatus, fields) {
       // The guarded UPDATE: 0 rows when the row moved on.
       const row = calls.get(callId);
@@ -103,6 +113,11 @@ function makeClient({ store, members = [], groupKind = "DIRECT" } = {}) {
           (c) => (c.caller_id === u || c.callee_id === u) && ["RINGING", "IN_CALL"].includes(c.status),
         );
         return { rows: row ? [row] : [] };
+      }
+      if (/INSERT INTO comms_call[\s\S]*'BUSY'/.test(sql)) {
+        // Outside the partial unique indexes: they cover RINGING and IN_CALL.
+        const [groupId, callerId, calleeId] = params;
+        return { rows: [store.insertBusy({ groupId, callerId, calleeId })] };
       }
       if (/INSERT INTO comms_call/.test(sql)) {
         const [groupId, callerId, calleeId] = params;
@@ -242,7 +257,7 @@ describe("dial (createCall)", () => {
     store.insert({ groupId: G1, callerId: U2, calleeId: U3 });
     await expect(
       inTenant(() => service.createCall(makeClient({ store, members: [MEMBER1] }), { groupId: G1, actor: { user_id: U1 } })),
-    ).rejects.toThrow(/that person is already on a call/i);
+    ).rejects.toThrow(/on another call/i);
   });
 
   test("the pre-check can race the insert: the 23505 branch names the busy end", async () => {
@@ -255,8 +270,56 @@ describe("dial (createCall)", () => {
     thisSkipActiveLookup = 2; // both pre-checks lie "free" once
     await expect(
       inTenant(() => service.createCall(makeClient({ store, members: [MEMBER1] }), { groupId: G1, actor: { user_id: U1 } })),
-    ).rejects.toThrow(/that person is already on a call/i);
+    ).rejects.toThrow(/on another call/i);
     expect(store.calls.get(racing.call_id).status).toBe("RINGING");
+    // The race leaves the same trace as the pre-check: a missed call for U2.
+    expect([...store.calls.values()].filter((c) => c.status === "BUSY")).toHaveLength(1);
+  });
+
+  /*
+   * A second call while on a call left nothing: the caller read "already on a
+   * call", and the person on the call never knew (owner, 29/12/2026). It is a
+   * missed call now, told quietly.
+   */
+  describe("a call to somebody who is on a call is kept as a missed call", () => {
+    async function dialBusy(over = {}) {
+      const store = makeStore();
+      const theirs = store.insert({ groupId: G1, callerId: U2, calleeId: U3 });
+      theirs.status = "IN_CALL";
+      publishSpy.mockClear();
+      const err = await inTenant(() => service.createCall(makeClient({ store, members: [MEMBER1], ...over }), {
+        groupId: G1, actor: { user_id: U1 }, tenantMeta: TENANT,
+      })).catch((e) => e);
+      const busy = [...store.calls.values()].find((c) => c.status === "BUSY");
+      return { store, theirs, err, busy };
+    }
+
+    test("the row is stored BUSY, and the caller is told why", async () => {
+      const { err, busy, theirs } = await dialBusy();
+      expect(err).toMatchObject({ code: "CALLEE_BUSY", status: 409 });
+      expect(err.message).toMatch(/on another call/i);
+      expect(busy).toMatchObject({ caller_id: U1, callee_id: U2, status: "BUSY", end_reason: "busy", connected_at: null });
+      expect(theirs.status).toBe("IN_CALL");
+    });
+
+    test("both people's screens hear of it quietly: no ring, no push", async () => {
+      const { busy } = await dialBusy();
+      const sent = publishSpy.mock.calls.map((c) => [c[2], c[3]]);
+      expect(sent.sort()).toEqual([[U1, "call:busy"], [U2, "call:busy"]].sort());
+      const toCallee = publishSpy.mock.calls.find((c) => c[2] === U2)[4];
+      expect(toCallee).toMatchObject({ call_id: busy.call_id, group_id: G1, status: "BUSY", reason: "busy", from: { user_id: U1 } });
+      expect(require("../../src/jobs/queue-producer").enqueue).not.toHaveBeenCalled();
+      expect(require("../../src/shared/push/push.service").sendToUser).not.toHaveBeenCalled();
+    });
+
+    test("a caller who is already on a call leaves nothing on the other person's list", async () => {
+      const store = makeStore();
+      store.insert({ groupId: G1, callerId: U1, calleeId: U3 });
+      await expect(inTenant(() => service.createCall(makeClient({ store, members: [MEMBER1] }), {
+        groupId: G1, actor: { user_id: U1 },
+      }))).rejects.toMatchObject({ code: "CALLER_BUSY" });
+      expect([...store.calls.values()].filter((c) => c.status === "BUSY")).toHaveLength(0);
+    });
   });
 
   test("a clean dial writes RINGING, rings the callee, and carries the caller's ICE", async () => {
@@ -425,6 +488,51 @@ describe("engine failure (reportFailure)", () => {
     );
     expect(updated.status).toBe("FAILED");
     expect(updated.end_reason).toBe("ice_failed");
+  });
+
+  /*
+   * "A call that really took place is never failed" (owner, 29/12/2026).
+   * Every lost call was stored FAILED(ice_failed), so ten good minutes and a
+   * dropped network read "Voice call failed".
+   */
+  async function answered({ agoS = 180 } = {}) {
+    const store = makeStore();
+    const call = store.insert({ groupId: G1, callerId: U1, calleeId: U2 });
+    call.status = "IN_CALL";
+    call.connected_at = new Date(Date.now() - agoS * 1000).toISOString();
+    return { store, call };
+  }
+  const report = (store, call, extra = {}) => inTenant(() => service.reportFailure(makeClient({ store }), {
+    id: call.call_id, actor: { user_id: U1 }, tenantMeta: TENANT, ...extra,
+  }));
+
+  test("a call that had connected ENDED, its connection lost, with its length", async () => {
+    const { store, call } = await answered();
+    const row = await report(store, call, { stage: "media" });
+    expect(row).toMatchObject({ status: "ENDED", end_reason: "disconnected" });
+    expect(row.duration_seconds).toBeGreaterThanOrEqual(179);
+    const told = publishSpy.mock.calls.find((c) => c[2] === U2 && c[3] === "call:ended");
+    expect(told[4]).toMatchObject({ status: "ENDED", reason: "disconnected" });
+  });
+
+  test("so does one reported by an app that says nothing about it", async () => {
+    const { store, call } = await answered();
+    expect(await report(store, call)).toMatchObject({ status: "ENDED", end_reason: "disconnected" });
+  });
+
+  test.each(["start", "connect"])("an answered call that never got sound (%s) is FAILED, with no length", async (stage) => {
+    const { store, call } = await answered({ agoS: 31 });
+    expect(await report(store, call, { stage })).toMatchObject({
+      status: "FAILED", end_reason: "ice_failed", duration_seconds: 0,
+    });
+  });
+
+  test("unless the other side has said its sound was up: then it took place", async () => {
+    const { store, call } = await answered({ agoS: 31 });
+    await inTenant(() => service.recordMediaBeat(makeClient({ store }), {
+      id: call.call_id, actor: { user_id: U2 }, tenantMeta: TENANT,
+    }));
+    expect(await report(store, call, { stage: "connect" })).toMatchObject({ status: "ENDED", end_reason: "disconnected" });
   });
 
   test("a finished call cannot be reported failed afterwards", async () => {
