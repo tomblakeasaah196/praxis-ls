@@ -148,6 +148,41 @@ d("The company wall", () => {
     }
   });
 
+  it("knows every table that points at a person: behind the wall, or a trace with a reason", async () => {
+    // A trace: a business record that says WHO only by an id. The row stays, and
+    // its name is read through person_seen or staff_seen. If a new table fails
+    // here, ask: is the row itself about a person, or lists them (give it the
+    // policy in its own migration, doc/COMPANY_WALL.md), or is it business (add it)?
+    const TRACES = {
+      money: ["cash_count", "client_master", "costing_nudge", "costing_request_notice", "debt_reminder_person", "fx_rate_daily", "fx_sync_run",
+        "regie_advance", "supplier_master", "tax_calendar", "treasury_account", "treasury_account_signatory"],
+      sales: ["contact_enquiry", "contact_enquiry_response", "insight_article", "lead", "lead_activity", "quote_request", "quote_request_attachment"],
+      operations: ["fleet_dispatch", "fleet_incident", "milestone_rebaseline_log", "q_ticket_reply"],
+      companies: ["company_seal_holder", "entity_establishment", "entity_tax_registration"],
+      "clients and their portal, whose users are not staff": ["client_message", "client_message_cursor", "client_notify_person", "portal_invite",
+        "portal_login_code", "portal_passkey", "portal_push_subscription", "portal_session", "portal_user"],
+      "mail, by who is on the mailbox": ["email_inbound_legacy", "email_message", "email_send_queue", "email_thread", "email_thread_lock", "email_thread_note", "email_thread_share"],
+      "papers and their signatures": ["document_activity", "signature_mark", "signature_otp", "signature_party", "signature_render", "signing_password_guard", "signing_window"],
+      "never listed to anybody": ["idempotency_key"],
+    };
+    const { rows } = await su.query(
+      `SELECT DISTINCT c.relname AS t FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+        WHERE c.relnamespace = 'live'::regnamespace AND c.relkind IN ('r', 'p') AND NOT c.relispartition
+          AND a.atttypid = 'uuid'::regtype AND a.attname ~ '(^|_)(user|employee)_id$'
+          AND NOT EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = c.oid AND p.polname = 'company_wall')`);
+    expect(rows.map((r) => r.t).sort()).toEqual(Object.values(TRACES).flat().sort());
+  });
+
+  it("hides the other company's people in the lists that name them", async () => {
+    const ask = await one("INSERT INTO live.reading_request (shelf, document_id, edition_id, due_on, asked_by) VALUES ('own', gen_random_uuid(), gen_random_uuid(), CURRENT_DATE, $1) RETURNING request_id AS id", [w.ceo.user]);
+    await su.query("INSERT INTO live.reading_request_person (request_id, user_id) VALUES ($1, $2), ($1, $3)", [ask.id, w.ann.user, w.sue.user]);
+    expect(await live.list(w.ann, "SELECT user_id FROM reading_request_person WHERE request_id = $1", [ask.id])).toEqual([w.ann.user]);
+    for (const p of [w.ann, w.sue]) {
+      await su.query("INSERT INTO live.entity_person (entity_id, role, full_name, employee_id) SELECT entity_id, 'OFFICER', full_name, employee_id FROM live.employee WHERE employee_id = $1", [p.staff]);
+    }
+    expect(await live.list(w.sue, "SELECT employee_id FROM entity_person WHERE employee_id = ANY($1::uuid[])", [[w.ann.staff, w.sue.staff]])).toEqual([w.sue.staff]);
+  });
+
   describe("chat, calls, tasks and the audit log", () => {
     const group = async (kind, ...people) => {
       const g = await one("INSERT INTO live.comms_group (name, kind) VALUES ('wall', $1) RETURNING group_id AS id", [kind]);

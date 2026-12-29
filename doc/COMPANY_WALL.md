@@ -48,7 +48,8 @@ person, about 120 per schema. A query written next year is covered without knowi
   checking that an address is free) runs in `asSystem(client, fn)` from `shared/db/viewer.js`.
   Its result must not name, count or describe anybody to the reader.
 - **A new table about a person** gets the policy in its own migration. Copy the form in
-  16500; `apply` finds it by its name.
+  16500; `apply` finds it by its name. `tests/integration/company-wall.test.js` fails until a new
+  table with a person's id is behind the wall or on its list of traces.
 - **A trigger that must read every row** (a chain, a copy, a check) is `SECURITY DEFINER`
   with a pinned `search_path`.
 - **A test of the wall cannot run as the usual test user**, a superuser no rule stops. Use

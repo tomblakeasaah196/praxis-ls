@@ -330,6 +330,8 @@ BEGIN
   -- 2. By company. ----------------------------------------------------------
   rules := rules || (SELECT jsonb_object_agg(v.a, jsonb_build_array(v.b, NULL)) FROM (VALUES
     ('payroll_run', format('entity_id = %s', mine)),
+    -- The company's own list of directors and managers names some of its staff.
+    ('entity_person', format('employee_id IS NULL OR employee_id = ANY %s OR employee_id = ANY ((SELECT %I.company_wall_ceo_staff())::uuid[])', staff, s)),
     ('payroll_run_item', format('employee_id = ANY %s OR (employee_id IS NULL AND EXISTS (SELECT 1 FROM %I.payroll_run p WHERE p.payroll_run_id = payroll_run_item.payroll_run_id))', staff, s)),
     ('hr_contract', format('employee_id = ANY %s OR (employee_id IS NULL AND entity_id = %s)', staff, mine)),
     ('scope', format('entity_id IS NULL OR entity_id = %s', mine)),
@@ -356,7 +358,8 @@ BEGIN
       'dashboard_tile.user_id','email_connection_member.user_id','email_draft.user_id','email_followup.user_id',
       'email_image_trust.user_id','email_label.owner_user_id','email_message_state.user_id','email_signature.user_id',
       'help_video_view.user_id','notification_preference.user_id','notification_interrupt_preference.user_id',
-      'saved_report.owner_user_id','reading_place.user_id','reading_highlight.user_id','task_watcher.user_id',
+      'saved_report.owner_user_id','reading_place.user_id','reading_highlight.user_id','reading_request_person.user_id',
+      'task_watcher.user_id','comms_quick_reply.owner_user_id','comms_call_diagnostic_run.user_id',
       'calendar_participant.user_id','mention.mentioned_user_id']) x) v(a, b));
   rules := rules || (SELECT jsonb_object_agg(v.a, jsonb_build_array(v.b, NULL)) FROM (VALUES
     ('email_connection', format('email_connection_id <> ALL ((SELECT %I.company_wall_hidden_mailboxes())::uuid[])', s)),
@@ -414,7 +417,7 @@ BEGIN
       'comms_call_recording call_id comms_call','comms_call_summary call_id comms_call',
       'comms_call_transcript call_id comms_call','comms_call_live_log call_id comms_call',
       'task_note task_id task','task_subtask task_id task','task_blockage task_id task',
-      'task_milestone task_id task']) x
+      'task_milestone task_id task','task_notice task_id task','task_offer task_id task']) x
   LOOP
     rules := rules || jsonb_build_object(r.c, jsonb_build_array(
       format('%3$I IS NULL OR EXISTS (SELECT 1 FROM %1$I.%2$I p WHERE p.%3$I = %4$I.%3$I)', s, r.p, r.k, r.c), NULL));
