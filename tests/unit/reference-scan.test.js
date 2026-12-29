@@ -36,7 +36,7 @@ function shelf(total) {
       finishScan: async () => (file.scan_state === "reading" ? Object.assign(file, { scan_state: "ready" }) : null),
       setScan: async (_db, _id, state) => { file.scan_state = state; },
       savePassages: async () => {},
-      outline: async () => [],
+      outline: async () => ({ outline: [], scan: true }),
       pages: async () => [],
       saveHeadings: async () => {},
       cutBy: async () => {},

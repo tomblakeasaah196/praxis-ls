@@ -48,6 +48,19 @@ describe("the chapters printed in a text", () => {
     ]);
   });
 
+  it("gives a scanned heading without a name read through a stamp, and no list when a title was lost under one", () => {
+    const scanned = (pages) => contentsOf({ pages, scan: true }).map((h) => `${"  ".repeat(h.depth)}${h.title} (${h.page})`);
+    const law = [
+      page("TITRE |", "LEGIS MIRE = CAR INDEX SERVICE", "CHAPITRE |", "DU DÉLAI DU DÉCLARANT", "CHAPITRE Il", "DES DROITS DE DOUANE"),
+      page("TITRE Il", "DU PROPRIÉTAIRE DES MARCHANDISES", "CHAPITRE |", "LÉPE SSUN"),
+      page("TITRE III", "DU BUREAU DE DOUANE"),
+    ];
+    expect(scanned(law)).toEqual([
+      "TITRE I (1)", "  CHAPITRE I. DU DÉLAI DU DÉCLARANT (1)", "  CHAPITRE II. DES DROITS DE DOUANE (1)",
+      "TITRE II. DU PROPRIÉTAIRE DES MARCHANDISES (2)", "  CHAPITRE I (2)", "TITRE III. DU BUREAU DE DOUANE (3)",
+    ]);
+    expect(scanned([law[0], law[2], page("TITRE IV", "DU DÉLAI"), page("TITRE V", "DES DROITS")])).toEqual([]);
+  });
   it("reads English, where parts hold chapters and a section is an article", () => {
     expect(listed([
       page("PART I - GENERAL", "CHAPTER I - SCOPE", "Section 1: (1) This law applies to all.", "Section 2: (1) It binds the State."),

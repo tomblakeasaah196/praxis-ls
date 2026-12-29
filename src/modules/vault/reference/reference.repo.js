@@ -283,10 +283,10 @@ function repoFor(scope) {
     const { rows } = await db.query(`SELECT ${CHAPTERS} FROM ${t("file")} f WHERE f.file_id = $1`, [id]);
     return rows[0] ? rows[0].chapters : [];
   }
-  /** Its PDF's own list alone. */
+  /** Its PDF's own list alone, and whether most of its pages were read from pictures. */
   async function outline(db, id) {
-    const { rows } = await db.query(`SELECT chapters FROM ${t("file")} WHERE file_id = $1`, [id]);
-    return rows[0] ? rows[0].chapters : [];
+    const { rows } = await db.query(`SELECT chapters AS outline, COALESCE(scan_total, 0) * 2 > pages AS scan FROM ${t("file")} WHERE file_id = $1`, [id]);
+    return rows[0] || { outline: [], scan: false };
   }
   const saveHeadings = (db, id, list, version) => db.query(`UPDATE ${t("file")} SET headings = $2::jsonb, headings_v = $3 WHERE file_id = $1`, [id, JSON.stringify(list), version]);
 
