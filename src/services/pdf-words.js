@@ -43,12 +43,14 @@ async function chaptersOf(doc) {
 
 /** A page with fewer characters than this has no text of its own: a picture of one, or an empty page. */
 const HARDLY = 25;
+/** And under this, only a heading: with a picture over most of the page, the text is in the picture. Laws are published so, each page a photo under a typed line. */
+const HEADING = 200;
 /** Letters drawn as shapes make hundreds of these on a page; a frame or a table, a few dozen. */
 const SHAPES = 200;
 /** Pages looked at before the rest are taken to be like them: a scan is pictures from cover to cover. */
 const LOOKED = 40;
 
-const hardly = (words) => words.replace(/\s/g, "").length < HARDLY;
+const lettersIn = (words) => words.replace(/\s/g, "").length;
 
 /** Whether something is drawn on a page that could be read: an image, or letters drawn as shapes. */
 async function drawn(page) {
@@ -58,10 +60,31 @@ async function drawn(page) {
   return fnArray.some((op) => images.has(op)) || fnArray.filter((op) => op === OPS.constructPath).length > SHAPES;
 }
 
+/** Whether pictures cover half of a page or more. A scanner may cut one page into bands, so they are added up. */
+async function covered(page) {
+  const { OPS } = pdfjs;
+  const { fnArray, argsArray } = await page.getOperatorList();
+  // A picture is drawn in a square of one by one: how much larger that square is by now is all that is followed.
+  let size = 1;
+  let area = 0;
+  const kept = [];
+  const grow = (m) => { if (m) size *= Math.abs(m[0] * m[3] - m[1] * m[2]); };
+  fnArray.forEach((op, i) => {
+    if (op === OPS.save) kept.push(size);
+    else if (op === OPS.restore || op === OPS.paintFormXObjectEnd) size = kept.pop() ?? 1;
+    else if (op === OPS.transform) grow(argsArray[i]);
+    else if (op === OPS.paintFormXObjectBegin) { kept.push(size); grow(argsArray[i][0]); }
+    else if (op === OPS.paintImageXObject || op === OPS.paintInlineImageXObject || op === OPS.paintImageMaskXObject) area += size;
+  });
+  const [left, bottom, right, top] = page.view;
+  return area >= ((right - left) * (top - bottom)) / 2;
+}
+
 /**
  * @param {{ pdf: Uint8Array }} input
  * @returns {Promise<{ pages: string[], pictures: number[], chapters: { title: string, page: number, depth: number }[], map: Buffer|null }>}
- *   `pictures`: the numbers of the pages with no text of their own and something on them.
+ *   `pictures`: the numbers of the pages with no text of their own and something on
+ *   them, and of those with a heading alone over a picture of the text.
  *   Throws with `code` PROTECTED for a file that asks for a password.
  */
 async function read({ pdf }) {
@@ -84,9 +107,10 @@ async function read({ pdf }) {
       const page = await doc.getPage(n);
       const words = wordsOf((await page.getTextContent()).items);
       pages.push(words);
-      if (hardly(words)) {
+      const letters = lettersIn(words);
+      if (letters < HEADING) {
         const alike = looked >= LOOKED && pictures.length === looked;
-        if (alike || (await drawn(page))) pictures.push(n);
+        if (alike || (await (letters < HARDLY ? drawn(page) : covered(page)))) pictures.push(n);
         if (!alike) looked += 1;
       }
       page.cleanup();

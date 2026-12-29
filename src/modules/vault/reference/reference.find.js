@@ -32,7 +32,7 @@ const MOST = 3;
 const NEARLY = 0.7;
 /** What an answer in the other language is worth beside one in the reader's. */
 const OTHER_LANGUAGE = 0.8;
-/** And a page that cannot be quoted, beside one that can. */
+/** And a page that cannot be quoted, beside one that can: a doubtful copy never hides a clean one of the same sentence. */
 const HARD_TO_READ = 0.9;
 /** Passages looked at closely on each shelf. */
 const LOOKED_AT = 60;
@@ -67,7 +67,7 @@ function inLanguage(list, wanted) {
   const has = new Set(list.filter(theirs).map((p) => p.document_id));
   return list
     .filter((p) => theirs(p) || !has.has(p.document_id))
-    .map((p) => ({ ...p, score: p.score * (theirs(p) ? 1 : OTHER_LANGUAGE) * (p.unsure ? HARD_TO_READ : 1) }))
+    .map((p) => ({ ...p, score: p.score * (theirs(p) ? 1 : OTHER_LANGUAGE) * (quoted(p) === null ? HARD_TO_READ : 1) }))
     .sort((a, b) => b.score - a.score || a.page - b.page);
 }
 

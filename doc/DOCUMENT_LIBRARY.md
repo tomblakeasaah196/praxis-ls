@@ -336,8 +336,10 @@ A manager asks people to read a text, or some of its pages, by a date (owner, 29
 A scan becomes searchable by itself, on our own server, for free. Nobody is asked anything.
 
 - **Which pages.** When a file's words are read, a page with fewer than 25 characters of its own and a
-  picture on it is marked for reading (`src/services/pdf-words.js`). A page's own words are always
-  better, so in a mixed file only the pages without any are read. An empty page is left alone.
+  picture on it is marked for reading (`src/services/pdf-words.js`). So is one with under 200 characters
+  and pictures over half of it: some laws are published as a photo of each page under a typed heading. A
+  page's own words are always better, so in a mixed file only those pages are read. An empty page is left
+  alone. What a release learns to read is looked for as it starts, then every six hours.
 - **How** (`src/services/scan-page.js`). The page is drawn as a picture and read by `tesseract`, in French
   and English, which comes with the worker's image. One page at a time, one thread, lowest priority. A
   job reads five pages and asks for the next, so two scans take turns.

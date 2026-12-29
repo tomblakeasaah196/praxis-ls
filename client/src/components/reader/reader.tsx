@@ -55,7 +55,7 @@ import { HighlightIcon } from "@/features/notes/note-icons";
 import { Segmented } from "@/components/ui/segmented";
 import { reference as rules } from "@shared";
 
-const NotesBeside = React.lazy(withChunkReload(() => import("@/features/notes/notes-beside")));
+const NotesBeside = React.lazy(withChunkReload(() => import(/* @guide:pressed */ "@/features/notes/notes-beside")));
 
 export type ReaderProps = {
   /** The document, and under it its edition. */
