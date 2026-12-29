@@ -276,7 +276,7 @@ class Filler {
   /** The rows one table gets for one side: each person once, each status once. */
   rowsFor(t, side) {
     const cols = personColumns(t);
-    const team = PEOPLE.filter((p) => p.side === (side === "m" ? "a" : side));
+    const team = PEOPLE.filter((p) => p.side === (side === "m" ? "a" : side) && this.among(p));
     const others = PEOPLE.filter((p) => p.side === (side === "a" ? "b" : "a") && !p.is_ceo);
     const withLogin = team.filter((p) => p.user_id);
     const status = ["status", "state", "work_status"].find((s) => t.enums.has(s)) || ["kind", "type"].find((s) => t.enums.has(s));
@@ -388,10 +388,11 @@ async function addCompanies(c) {
 
 const keep = (ledger, side, table, row) => ((ledger.sample[side] ||= {})[table] ||= []).push(row);
 
-async function addPeople(c, side, passwordHash, ledger) {
+async function addPeople(c, side, passwordHash, ledger, who = () => true) {
   const mine = PEOPLE.filter((p) => p.side === side);
   const boss = mine.find((p) => p.is_ceo);
   for (const p of mine) {
+    if (!who(p) || p.employee_id) continue;
     const { rows } = await c.query(
       `INSERT INTO employee (entity_id, scope_id, full_name, department, job_title, employment_type, cnps_number, base_salary, salary_currency, bank_block, signatory_name,
           email, reports_to, hired_on, phone_desk, phone_mobile, staff_no, civility, maiden_name, date_of_birth, place_of_birth, father_name, mother_name, nationality,
@@ -407,10 +408,6 @@ async function addPeople(c, side, passwordHash, ledger) {
     ledger.ids.set(p.employee_id, { side, key: p.key, what: "staff record id" });
     keep(ledger, side, "employee", { employee_id: p.employee_id, entity_id: COMPANIES[side].entity_id });
     if (!p.role) continue;
-    if (p.user_id) { // the CEO's login is already there: now with their staff record
-      await c.query("UPDATE app_user SET employee_id = $1 WHERE user_id = $2", [p.employee_id, p.user_id]);
-      continue;
-    }
     await addLogin(c, p, passwordHash, ledger);
   }
   await c.query("UPDATE scope SET head_employee_id = $1 WHERE scope_id = $2", [boss.employee_id, COMPANIES[side].scope_id]);
@@ -431,4 +428,4 @@ async function addLogin(c, p, passwordHash, ledger) {
 /** Tables that can hold a person, for the coverage count. */
 const personTables = (tables) => [...tables.values()].filter((t) => personColumns(t).length > 0 && !NEVER.test(t.name)).map((t) => t.name);
 
-module.exports = { readSchema, personColumns, personTables, isAboutPeople, newLedger, Filler, addCompanies, addPeople, addLogin, byKey };
+module.exports = { readSchema, personColumns, personTables, isAboutPeople, newLedger, Filler, addCompanies, addPeople, byKey };

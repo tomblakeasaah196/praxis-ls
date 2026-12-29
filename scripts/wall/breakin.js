@@ -42,17 +42,20 @@ const USER_FIELDS = ["user_id", "owner_user_id", "assigned_user_id", "assigned_t
   "account_manager_user_id", "to_user_id", "staff_user_id", "manager_user_id", "recipient_user_id", "approver_id", "witness_user_id", "owner_sales_id", "owner_ops_id", "organiser_id"];
 const LIST_FIELDS = ["user_ids", "member_ids", "notify_user_ids", "also_notify_user_ids", "panel_user_ids", "employee_ids"];
 
+/** One person in every field a form may have for one. */
+const everybodyIs = (employee, user) => ({
+  ...Object.fromEntries(EMPLOYEE_FIELDS.map((k) => [k, employee])),
+  ...Object.fromEntries(USER_FIELDS.map((k) => [k, user])),
+  ...Object.fromEntries(LIST_FIELDS.map((k) => [k, [k === "employee_ids" ? employee : user]])),
+});
+
 /**
  * The form again with a person put in every field that takes one. A field the
  * form does not know is named in its refusal and taken out; one it silently
  * drops does no harm. Null when it takes nobody.
  */
 async function formWithPeople(send, body, employee, user) {
-  const put = {
-    ...Object.fromEntries(EMPLOYEE_FIELDS.map((k) => [k, employee])),
-    ...Object.fromEntries(USER_FIELDS.map((k) => [k, user])),
-    ...Object.fromEntries(LIST_FIELDS.map((k) => [k, [k === "employee_ids" ? employee : user]])),
-  };
+  const put = everybodyIs(employee, user);
   let keys = Object.keys(put);
   const form = () => ({ ...body, ...Object.fromEntries(keys.map((k) => [k, put[k]])) });
   for (let turn = 0; turn < 4 && keys.length; turn += 1) {
@@ -323,11 +326,12 @@ async function crowd({ app, db, ledger, found, tokens, requests = 2400, atOnce =
     for (const f of look[r.k].findings(text, decodeURIComponent(r.url))) if (f.kind !== "id only") out.leaks.push({ route: r.url, reader: r.k, by: "a shared connection", ...f });
     const alone = quiet.get(`${r.k} ${r.url}`);
     const now = plain({ res, text });
-    if (alone && alone !== now) out.differs.push({ route: r.url, reader: r.k, ...parting(alone, now) });
+    // The jobs write alerts while this runs: those pages are searched, not compared.
+    if (alone && alone !== now && !/\/(notifications|workspace)(\/|\?|$)/.test(r.url)) out.differs.push({ route: r.url, reader: r.k, ...parting(alone, now) });
   }, atOnce);
   busy = false;
   await background;
   return out;
 }
 
-module.exports = { otherPeoplesRecords, becomingSomebodyElse, sessionFromBefore, crowd, idsOf, data };
+module.exports = { formWithPeople, otherPeoplesRecords, becomingSomebodyElse, sessionFromBefore, crowd, idsOf, data };

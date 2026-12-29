@@ -8,7 +8,8 @@
  */
 "use strict";
 
-const { PEOPLE, byKey } = require("./people");
+const { PEOPLE, COMPANIES, byKey } = require("./people");
+const { formWithPeople } = require("./breakin");
 const { isAboutPeople } = require("./fill");
 const { compare } = require("./compare");
 const { opened } = require("./reading");
@@ -52,7 +53,11 @@ async function recordsKept({ app, off, on, tokensOff, tokensOn, readers, found, 
     ...found.withIds.flatMap((f) => ["a", "b", "m"].filter((s) => opened(f[s])).map((s) => ({ reader, route: f.route, at: f[s], side: s }))),
   ]).filter((j) => j.at.url);
   await each(jobs, async (j) => {
-    const [x, y] = await Promise.all([[off, tokensOff], [on, tokensOn]].map(([db, t]) => app.ask({ host: db.host, path: j.at.url, token: t[j.reader.key] })));
+    const go = async ([db, t]) => {
+      const res = await app.ask({ host: db.host, path: j.at.url, token: t[j.reader.key] });
+      return res.status === 409 ? app.ask({ host: db.host, path: j.at.url, token: t[j.reader.key] }) : res;
+    };
+    const [x, y] = await Promise.all([[off, tokensOff], [on, tokensOn]].map(go));
     out.asked += 2;
     if (x.status >= 400) return;
     const at = { route: j.route.path, reader: j.reader.key, record: j.side || "list" };
@@ -70,22 +75,29 @@ async function recordsKept({ app, off, on, tokensOff, tokensOn, readers, found, 
 }
 
 /** The same forms, sent with the wall off and with it on, by the same person on their own company's records. */
-async function formsStillWork({ app, off, on, tokensOff, tokensOn, found, ledger, who }) {
+async function formsStillWork({ app, off, on, tokensOff, tokensOn, found, ledger, who, half }) {
   const person = byKey[who];
+  const mate = PEOPLE.find((p) => p.side === person.side && p.user_id && !p.is_ceo && p !== person);
   const run = async (db, tokens) => {
     const writer = new Writer({ app, db, ledger, found });
     const out = new Map();
-    for (const route of writer.routes) {
+    for (const [i, route] of writer.routes.entries()) {
+      if (half !== undefined && i % 2 !== half) continue;
       const r = await writer.attempt(route, { side: person.side, token: tokens[who], person });
       out.set(`${route.method} ${route.path}`, { status: r.status, said: r.said || r.why });
+      // And with colleagues of their own named in it, in every field that takes one.
+      if (route.method === "DELETE" || !(r.status >= 200 && r.status < 300)) continue;
+      const send = (body) => writer.attempt(route, { side: person.side, token: tokens[who], person, lesson: { ...body, entity_id: COMPANIES[person.side].entity_id } });
+      const named = await formWithPeople(send, r.body || {}, mate.employee_id, mate.user_id);
+      if (named) out.set(`${route.method} ${route.path} (naming a colleague)`, { status: named.r.status, said: named.r.said });
     }
     return out;
   };
-  const [x, y] = [await run(off, tokensOff), await run(on, tokensOn)];
+  const [x, y] = await Promise.all([run(off, tokensOff), run(on, tokensOn)]);
   const good = (s) => s >= 200 && s < 300;
   const out = { sent: x.size, accepted: [...x.values()].filter((v) => good(v.status)).length, stopped: [], opened: [], failing: [] };
   for (const [route, was] of x) {
-    const is = y.get(route);
+    const is = y.get(route) || { status: 0, said: "refused before this could be tried" };
     if (good(was.status) && !good(is.status)) out.stopped.push({ route, reader: who, was: was.status, is: is.status, said: is.said });
     else if (!good(was.status) && good(is.status)) out.opened.push({ route, reader: who, was: was.status, is: is.status, said: was.said });
     else if (is.status >= 500 && was.status < 500) out.failing.push({ route, reader: who, was: was.status, is: is.status, said: is.said });

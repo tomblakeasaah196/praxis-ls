@@ -43,7 +43,10 @@ async function compare({ app, left, right, tokensLeft, tokensRight, readers, fou
   const out = { asked: 0, compared: 0, differ: [], moving: [] };
   const known = knownIds(ledger);
   const words = async (db, tokens, j) => {
-    const res = await app.ask({ host: db.host, path: j.url, token: tokens[j.reader.key], headers });
+    const go = () => app.ask({ host: db.host, path: j.url, token: tokens[j.reader.key], headers });
+    let res = await go();
+    // Two pages drawing the same signature at the same moment: one is told to ask again.
+    if (res.status === 409) res = await go();
     out.asked += 1;
     // A picture has no words, and is drawn anew each time.
     if (/^image\/(?!svg)/.test(res.headers["content-type"] || "")) return `${res.status} a picture`;

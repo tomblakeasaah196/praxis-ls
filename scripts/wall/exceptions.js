@@ -31,4 +31,13 @@ const OF_A_PERSON = [
   { path: /^\/api\/tenant\/leave\/quote$/, why: "asked about a staff record of company A" },
 ];
 
-module.exports = { OF_A_PERSON, NOT_A_COLLEAGUE, NOT_WRITTEN, JOBS_NOT_RUN };
+/**
+ * What was found, looked at, and is right as it is. `route` and `kind` say
+ * which finding, `why` who decided and for what reason.
+ */
+const ACCEPTED = [
+  { route: /^(\/api\/tenant\/insights(\/:id)?|Praxis AI: list_insight_articles)$/, kind: /^name$/, why: "the author printed under an article of the public website: whoever opens the site reads it" },
+  { route: /^POST \/api\/tenant\/(employees|contracts|attendance|appraisals)$/, kind: /^a form that worked no longer does/, why: "sent without saying which person or which company: with the wall on, such a record belongs to nobody and is not taken. The same form naming a colleague is tried too, and must work" },
+];
+
+module.exports = { ACCEPTED, OF_A_PERSON, NOT_A_COLLEAGUE, NOT_WRITTEN, JOBS_NOT_RUN };

@@ -18,9 +18,10 @@ const { SWITCH, BASE_SLUG } = require("./settings");
 const KEPT = path.join(process.env.WALL_TMP || path.join(os.tmpdir(), "praxis-wall-check"), "worlds");
 const fileOf = (world) => path.join(KEPT, `${world}.v8`);
 const FULL = ["people:a", "people:b", "work:a", "work:b", "about:a", "about:b", "mixed"];
-/** The other company's CEO is known to this one, as a login and no more. */
-const alone = (s) => [`people:${s}`, `boss:${s === "a" ? "b" : "a"}`, `work:${s}`, `about:${s}`];
-const others = (s) => [`people:${s}`, `about:${s}`];
+const across = (s) => (s === "a" ? "b" : "a");
+/** The other company's CEO is known to this one, so both worlds have them. */
+const alone = (s) => [`people:${s}`, `people:${across(s)}:ceo`, `work:${s}`, `about:${s}`, `about:${across(s)}:ceo`];
+const others = (s) => [`people:${s}:rest`, `about:${s}:rest`];
 
 /** Build one world: "both", "a" (only-a and plus-a) or "b". Runs in a process of its own. */
 async function buildWorld(name) {
@@ -37,7 +38,7 @@ async function buildWorld(name) {
   const only = await copyOf(base, `only-${name}`);
   const ledger = await build(only, alone(name));
   const plus = await copyOf(only, `plus-${name}`);
-  await build(plus, others(name === "a" ? "b" : "a"), ledger);
+  await build(plus, others(across(name)), ledger);
   save(`plus-${name}`, ledger, await addressesOf(only, ledger, name));
   return ledger;
 }
@@ -74,6 +75,7 @@ async function take(world, part, { wall = false, pool } = {}) {
   const slug = `${BASE_SLUG}-${world}`;
   const db = await copyOf({ slug, dbName: dbNameOf(slug) }, `t-${part}`, { pool });
   await setWall(db, wall);
+  if (wall && !(await rules(db)).length) throw new Error("wall check: the switch is on and no table has a rule. There is no company wall in this code, or it does not wake up.");
   return db;
 }
 

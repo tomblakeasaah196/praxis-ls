@@ -11,7 +11,8 @@ const PASSWORD = "Wall-Check-0nly-Here!";
 
 /**
  * steps, in order: "people:a", "about:a" (rows about or by A's people),
- * "work:a" (business records), "mixed".
+ * "work:a" (business records), "mixed". With ":ceo" or ":rest", only for the
+ * CEO of that company, or for everybody but the CEO.
  */
 async function build(db, steps, ledger = fill.newLedger()) {
   const argon2 = require("argon2");
@@ -33,9 +34,10 @@ async function build(db, steps, ledger = fill.newLedger()) {
     if (!ledger.actions) { await actions.syncCatalogue(c, { manifests: actions.loadManifests() }); ledger.actions = true; }
     await c.query("UPDATE feature_state SET state = 'on' WHERE feature_key <> $1", [SWITCH]);
     for (const step of steps) {
-      const [what, side] = step.split(":");
-      if (what === "people") await fill.addPeople(c, side, hash, ledger);
-      else if (what === "boss") await fill.addLogin(c, PEOPLE.find((p) => p.is_ceo && p.side === side), hash, ledger);
+      const [what, side, who] = step.split(":");
+      // `ceo`: that company's CEO alone; `rest`: everybody else of it.
+      f.among = who === "ceo" ? (p) => p.is_ceo : who === "rest" ? (p) => !p.is_ceo : () => true;
+      if (what === "people") await fill.addPeople(c, side, hash, ledger, f.among);
       else if (what === "about") await f.fillAll(side, (t) => fill.isAboutPeople(t.name));
       else if (what === "work") await f.fillAll(side, (t) => !fill.isAboutPeople(t.name));
       else if (what === "mixed") await f.fillAll("m", (t) => fill.personColumns(t).length > 0 || f.parents.a.has(t.name));
