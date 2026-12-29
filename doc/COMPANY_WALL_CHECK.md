@@ -32,7 +32,7 @@ the name of the rules and the one function that wakes them (`settings.js`,
 
 It needs a Postgres and a Redis on your own machine; it refuses any other. It
 makes and drops databases named `tenant_wallcheck*`, and uses the Redis
-databases 1 to 9.
+databases 1 to 4.
 
 ```
 node scripts/db/migrate-platform.js

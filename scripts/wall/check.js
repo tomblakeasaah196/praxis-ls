@@ -13,7 +13,7 @@
  *   npm run check:wall -- --reuse           keep the invented organisation, and use the one kept last time
  *
  * It makes and drops databases of its own (tenant_wallcheck*), so it runs only
- * against a Postgres on this machine, and empties the Redis databases 1 to 9.
+ * against a Postgres on this machine, and empties the Redis databases 1 to 4.
  */
 "use strict";
 
