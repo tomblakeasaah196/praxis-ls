@@ -1267,6 +1267,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `VERSION_STARTED` | — | — |
 | `VERSION_WAITING` | 409 | — |
 | `VOICE_TOO_LONG` | 422 | — |
+| `WALL_LOGIN` | 503 | — |
 | `WEAK_PASSWORD` | 422 | — |
 | `WEAK_PIN` | 422 | — |
 | `WEBAUTHN_UNAVAILABLE` | 500 | — |

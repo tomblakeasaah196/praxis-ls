@@ -37,7 +37,9 @@ person, about 120 per schema. A query written next year is covered without knowi
   `authMiddleware` names the person from the verified token; a route with no signed-in
   reader says so with `publicReader`; the job runner names `system`; sockets name their
   user. Anything that forgot finds nobody, which is the safe side.
-- **A superuser session is never behind the wall**: migrations, restores, the console.
+- **A superuser session is never behind the wall**: migrations, restores, the console. So
+  where the app itself falls back to a shared login no rule binds, it answers nobody but its
+  own jobs while the wall is on (`registry.refuseUnbound`), and looks for the right login again.
 
 ## Turning it on and off
 
