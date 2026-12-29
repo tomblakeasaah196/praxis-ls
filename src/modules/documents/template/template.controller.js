@@ -4,6 +4,8 @@ const service = require("./template.service");
 const view = require("./template.view");
 const { logger } = require("../../../config/logger");
 const { sendPdf } = require("../../../shared/http/send-pdf");
+const { pendingApprovalFor } = require("../../workflow/pending-approval");
+const factPapers = require("../../vault/document_signature/fact-papers");
 const paperLanguage = require("../../../services/documents/paper-language");
 const actor = (req) => req.user || { user_id: null };
 
@@ -76,8 +78,14 @@ module.exports = {
          reader whose mail cannot be read still gets the page and its file. */
       logger.warn({ err: err && err.message, doc_type: docType }, "[documents] view history without mail");
     }
-    res.json({ data: { ...data, history: view.sortHistory([...data.history, ...mail]) } });
+    // Whose turn it is, and whether the reader may answer it here.
+    const turn = data.approval && data.approval.state === "WAITING" ? await pendingApprovalFor(req, data.ref) : null;
+    const approval = turn ? { ...data.approval, ...turn } : data.approval;
+    res.json({ data: { ...data, approval, history: view.sortHistory([...data.history, ...mail]) } });
   }),
+  /** A paper that was refused, or made before its kind was approved, goes to its approver. */
+  askApproval: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => factPapers.askAgain(c, { docType: req.params.docType, id: req.params.id, actor: actor(req) })) })),
   /**
    * The document as it prints, for the View page to show page by page. The
    * same render as Download, kept nowhere: viewing a record must not replace

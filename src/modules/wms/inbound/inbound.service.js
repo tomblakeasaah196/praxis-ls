@@ -4,6 +4,7 @@ const { emitEvent, audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { atomically } = require("../../../shared/db/tx");
 const recordNumber = require("../../../services/documents/record-number");
+const factPapers = require("../../vault/document_signature/fact-papers");
 const repo = require("./inbound.repo");
 const events = require("./inbound.events");
 
@@ -16,10 +17,13 @@ const base = makeService({ repo, moduleKey: events.MODULE, entity: "inbound", ev
  * numbered under MOD-33, and one of them can send its goods here.
  */
 const SERIES = "MOD-33-WH";
+const PAPER = "GRN";
 const nextNumber = (client, dossierId) => recordNumber.take(client, { moduleKey: SERIES, dossierId });
 
 module.exports = {
   ...base,
+  // The check decides it: the paper then waits for its approver (SIG-08).
+  ...factPapers.changes(PAPER, base),
   nextNumber,
   // Header + optional received-lines. `lines` isn't a grn_inbound column, so it's
   // split off before the header insert, then written to grn_line.
@@ -30,9 +34,11 @@ module.exports = {
       if (!l || !l.inventory_item_id) continue;
       await repo.insertLine(client, { grn_inbound_id: row.grn_inbound_id, inventory_item_id: l.inventory_item_id, item: l.item || null, ordered: Number(l.ordered) || 0, received: Number(l.received) || 0, condition: l.condition || null });
     }
+    // Received and checked in one go.
+    await factPapers.ask(client, { docType: PAPER, id: row.grn_inbound_id, actor });
     return row;
   }),
-  async setQa(client, { id, qa_status, putaway_location, actor }) {
+  setQa: (client, { id, qa_status, putaway_location, actor }) => atomically(client, async () => {
     const before = await repo.findById(client, id);
     if (!before) return null;
     if (before.qa_status && before.qa_status !== "HOLD") {
@@ -44,6 +50,7 @@ module.exports = {
     const entityRef = `inbound:${id}`;
     await emitEvent(client, { eventTypeKey: events.QA_CHANGED, moduleKey: events.MODULE, entityRef, actorUserId: actor.user_id });
     await audit(client, { actorUserId: actor.user_id, action: events.QA_CHANGED, moduleKey: events.MODULE, entityRef, before, after: row });
+    await factPapers.ask(client, { docType: PAPER, id, actor });
     return row;
-  },
+  }),
 };

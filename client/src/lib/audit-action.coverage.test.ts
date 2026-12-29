@@ -82,6 +82,8 @@ const TEMPLATES: Array<[string, string]> = [
   ["supplier.converted_from_client", "supplier"],
   // the two papers of an operations file
   ...each(["transit_order", "delivery_note"], ["submitted", "approval_withdrawn", "approved", "approval_rejected", "sent", "mail_failed", "corrected"]),
+  // the papers of what has already happened (fact-papers.js), sent by hand
+  ...["payment_receipt", "proforma_advance", "goods_received", "grn", "cycle_count_sheet", "trip_sheet", "work_order"].flatMap((p) => each([p], ["submitted"])),
   // a status, spelled as the action's last word
   ...each(["quotation"], ["sent", "accepted", "rejected", "expired", "converted"]),
   ...each(["cash_request"], ["draft", "submitted", "validated", "approved", "rejected", "partially_disbursed", "disbursed", "justified", "closed", "closed_short"]),
@@ -108,6 +110,7 @@ const PATTERNS = new Set([
   "commercial/quotation/quotation.service.js",
   "costing/cash_request/cash_request.service.js",
   "costing/costing/costing.service.js",
+  "vault/document_signature/fact-papers.js",
   "master/_shared/actions.js",
   "master/_shared/change-request.service.js",
   "master/_shared/nested.js",

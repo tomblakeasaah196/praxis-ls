@@ -29,7 +29,7 @@ module.exports = {
       schema: validator.schemas.aiUpdate,
       permission: { module: "MOD-41", action: "edit" },
       confirm: true,
-      describe: "Update a work order (description, cost, linked operations file).",
+      describe: "Update a work order (description, cost, linked operations file). Refused while its paper waits for approval, and once it is approved.",
     },
     {
       key: "set_work_order_status",
@@ -37,7 +37,7 @@ module.exports = {
       schema: validator.schemas.aiStatus,
       permission: { module: "MOD-41", action: "edit" },
       confirm: true,
-      describe: "Advance a work order (OPEN → IN_PROGRESS → DONE, or CANCELLED).",
+      describe: "Advance a work order (OPEN → IN_PROGRESS → DONE, or CANCELLED). Once done, its paper waits for its approver, and prints as not approved until they answer.",
     },
   ],
 };

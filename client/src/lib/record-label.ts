@@ -30,10 +30,21 @@ export function recordLabel(label: string): string {
   return named ? tv(named[1], { who: label.slice(named[0].length) }) : tr(label);
 }
 
+/** The papers approved under their own name, where that name is not how a person says it. */
+// @prose:keep the start of a line, before a number and a name
+const PAPER_KIND: Record<string, string> = {
+  proforma_advance: "Advance receipt",
+  goods_received: "Goods received note",
+  grn: "Warehouse receipt",
+  cycle_count_sheet: "Stock count",
+};
+
 /** What a reference points at: "transit_order:7a…" is "Transit order". A costing
  *  here is the sheet, not the module it is made in. */
 export function recordKind(ref?: string | null): string {
-  const type = String(ref || "").split(":")[0].replace(/[._]+/g, " ").trim();
+  const kind = String(ref || "").split(":")[0];
+  if (PAPER_KIND[kind]) return tr(PAPER_KIND[kind]);
+  const type = kind.replace(/[._]+/g, " ").trim();
   if (!type) return "";
   // "hr_sanction" is an "HR sanction": a short form keeps its capitals.
   const words = capital(type);

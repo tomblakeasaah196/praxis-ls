@@ -5,6 +5,7 @@ const { emitEvent, audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { atomically } = require("../../../shared/db/tx");
 const recordNumber = require("../../../services/documents/record-number");
+const factPapers = require("../../vault/document_signature/fact-papers");
 const { decimalsOf } = require("../../../shared/finance/currency-decimals");
 const repo = require("./work_order.repo");
 const events = require("./work_order.events");
@@ -18,10 +19,13 @@ const TRANSITIONS = {
   CANCELLED: [],
 };
 
+const PAPER = "WORK_ORDER";
 const base = makeService({ repo, moduleKey: events.MODULE, entity: "work_order", events });
 
 module.exports = {
   ...base,
+  // Done, its order waits for whoever approves it (SIG-08).
+  ...factPapers.changes(PAPER, base),
 
   /** With its number, taken for the company of its file or its vehicle (SIG-08). */
   create: (client, { data, actor }) => atomically(client, async () => base.create(client, {
@@ -29,7 +33,7 @@ module.exports = {
     actor,
   })),
 
-  async setStatus(client, { id, status, actor }) {
+  setStatus: (client, { id, status, actor }) => atomically(client, async () => {
     const before = await repo.findById(client, id);
     if (!before) return null;
     const allowed = TRANSITIONS[before.status] || [];
@@ -42,8 +46,9 @@ module.exports = {
     const entityRef = `work_order:${id}`;
     await emitEvent(client, { eventTypeKey: events.STATUS_CHANGED, moduleKey: events.MODULE, entityRef, actorUserId: actor.user_id });
     await audit(client, { actorUserId: actor.user_id, action: events.STATUS_CHANGED, moduleKey: events.MODULE, entityRef, before, after: row });
+    await factPapers.ask(client, { docType: PAPER, id, actor });
     return row;
-  },
+  }),
 
   listParts: (client, { id }) => repo.listParts(client, id),
 

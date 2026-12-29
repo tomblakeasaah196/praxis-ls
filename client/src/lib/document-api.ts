@@ -47,6 +47,23 @@ export type DocSigning = {
   blocked: null | "NOT_ISSUED" | "COMPANY_FIRST" | "NO_EMAIL" | "SIGNED";
 };
 
+/**
+ * OPEN      still under way: a trip, a repair, goods not checked yet.
+ * WAITING   sent, and not decided yet.
+ * UNSENT    made before this kind of paper was approved: nobody was ever asked.
+ */
+export type PaperApproval = {
+  state: "OPEN" | "WAITING" | "REFUSED" | "APPROVED" | "UNSENT";
+  by?: string | null;
+  at?: string | null;
+  note?: string | null;
+  /** While it waits: whose turn it is, and whether the reader may answer it. */
+  approval_task_id?: string;
+  waits_for?: string | null;
+  may_decide?: boolean;
+  can_override?: boolean;
+};
+
 export type DocView = {
   doc_type: string;
   record_id: string;
@@ -67,6 +84,8 @@ export type DocView = {
   signed_copy_id: string | null;
   /** Approved, and nobody has signed it for the company yet. */
   to_sign?: boolean;
+  /** The paper of something that has already happened: where its approval stands. Null when nobody has to approve it. */
+  approval?: PaperApproval | null;
   module_key: string;
   /** The other modules whose people have this paper too, e.g. Sales with a deposit invoice. */
   also_module_keys?: string[];
@@ -78,6 +97,10 @@ const q = (lang: DocLang | null) => (lang ? `?language=${lang}` : "");
 
 export const getDocumentView = (docType: string, id: string, lang: DocLang | null) =>
   tenant<DocView>(`/document-templates/${encodeURIComponent(docType)}/${encodeURIComponent(id)}/view${q(lang)}`);
+
+/** Sends a paper to its approver: one that was refused, or that nobody was ever asked about. */
+export const askPaperApproval = (docType: string, id: string) =>
+  tenant<PaperApproval>(`/document-templates/${encodeURIComponent(docType)}/${encodeURIComponent(id)}/ask-approval`, { method: "POST" });
 
 export const fetchDocumentPdf = (docType: string, id: string, lang: DocLang | null, signal?: AbortSignal) =>
   tenantBlob(`/document-templates/${encodeURIComponent(docType)}/${encodeURIComponent(id)}/pdf${q(lang)}`, signal);
