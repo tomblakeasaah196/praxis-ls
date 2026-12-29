@@ -607,6 +607,15 @@ Dr  4432 TVA facturée sur prestations ................ VAT already declared on 
 
 A credit note is refunded (`CLIENT_REFUND`) only for what the client paid beyond their invoices, and what it gave back to a deposit is refunded from that deposit.
 
+**The payment of a refund is reversed** (INV-55), because the money came back: the client is owed it again, the refund can be asked for again, and what the file still owes uses it first. For a deposit, the VAT that came off with the refund is due again, by the same entry the other way round.
+
+**The money of a receipt follows the same rule** (INV-53, INV-54, 16320). A receipt pays invoices of its client's own 4111 account, so nothing more is posted:
+
+- reversed, whichever screen did it, it pays nothing: every invoice it paid asks for that money again, in the ageing, the statement and the reminders. The file's other money then takes its place. One whose money was given back to the client is not reversed: it did arrive;
+- its invoice credited, what that invoice was paid beyond what it now asks, once its deposits have their part, is on the receipt again (`payment_allocation.released`). The file's unpaid invoices use it that day, and the next one the day it is posted (`payment_allocation.on_issue`), whose paper then lists the receipt beside its deposits, as payments received.
+
+Money of a receipt that never was on an invoice of the file still waits for a person to say which invoice it pays (E2E-98).
+
 ### 8.4 Refacturation (subcontract in own name, NOT débours) — §6.5
 
 Cost:

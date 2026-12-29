@@ -73,6 +73,7 @@ const { COSTING_LINE, currencyJoin } = require("../../../shared/finance/line-mon
  * definition, read from the one place that spells it.
  */
 const { POSTED_SQL: LOCKED, paidSql, owedSql } = require("../../../shared/finance/invoice-owed.sql");
+const { receivedMoneySql, receiptStatusSql } = require("../../../shared/finance/receipts.sql");
 
 /* ── The nine blocks ────────────────────────────────────────────────────── */
 
@@ -181,7 +182,7 @@ const BLOCK_SQL = {
   // selling. The grain is the allocation, not the receipt: one receipt can
   // settle four invoices across three files.
   collections: `
-    SELECT pa.allocation_id AS row_id, pa.amount, pr.method, pr.received_on, pr.status,
+    SELECT pa.allocation_id AS row_id, pa.amount, pr.method, pr.received_on, ${receiptStatusSql("pr")} AS status,
            i.invoice_id, i.doc_number AS invoice_number, i.currency,
            d.dossier_id, d.ref AS dossier_ref, cm.name AS client_name,
            ${TOTAL_COL}
@@ -190,7 +191,7 @@ const BLOCK_SQL = {
       JOIN invoice i ON i.invoice_id = pa.invoice_id
       JOIN dossier_visible d ON d.dossier_id = i.dossier_id
       LEFT JOIN client_master cm ON cm.client_id = i.client_id
-     WHERE d.service_type_id = $1
+     WHERE d.service_type_id = $1 AND pa.amount > 0
      ORDER BY pr.received_on DESC, pa.allocation_id
      LIMIT $2 OFFSET $3`,
 
@@ -357,7 +358,7 @@ const SUMMARY_SQL = `
       JOIN payment_receipt pr ON pr.receipt_id = pa.receipt_id
       JOIN invoice i ON i.invoice_id = pa.invoice_id
       JOIN dossier_visible d ON d.dossier_id = i.dossier_id
-     WHERE d.service_type_id = $1 AND pr.status = 'POSTED_LOCKED'
+     WHERE d.service_type_id = $1 AND pa.amount > 0 AND ${receivedMoneySql("pr")}
      GROUP BY i.currency
   ),
   -- Planned: the same expression moneyRollup uses, so the Spend sub-tab's

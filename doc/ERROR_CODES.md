@@ -851,6 +851,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PAYLOAD_TOO_LARGE` | 413 | — |
 | `PAYMENT_REQUESTED` | 409 | — |
 | `PAYMENT_REQUEST_REQUIRED` | 422 | — |
+| `PAYMENT_REVERSED` | — | — |
 | `PAYROLL_COUNTRY` | — | — |
 | `PAYROLL_NOT_POSTED` | — | — |
 | `PAYSLIP_HIDDEN` | — | — |
@@ -974,8 +975,11 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `RECEIPT_NOT_POSTED` | 422 | — |
 | `RECEIPT_NOT_THIS_ADVANCE` | — | — |
 | `RECEIPT_NOT_THIS_REQUEST` | — | — |
+| `RECEIPT_REFUNDED` | — | — |
+| `RECEIPT_REFUND_ASKED` | — | — |
 | `RECEIPT_REQUIRED` | 422 | — |
-| `RECEIPT_USED_UP` | 422 | — |
+| `RECEIPT_REVERSED` | — | — |
+| `RECEIPT_USED_UP` | — | — |
 | `RECEIVED_BEFORE_SENT` | 422 | — |
 | `RECEIVER_NOT_ACTIVE` | — | — |
 | `RECIPIENT_NOT_ALLOWED` | — | — |
@@ -991,6 +995,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `RECORD_REQUIRED` | 422 | — |
 | `REFERENCED` | 409 | — |
 | `REFUND_THE_DEPOSIT` | — | — |
+| `REFUND_USED` | — | — |
 | `REF_COLLISION_RETRY_EXHAUSTED` | 500 | — |
 | `REF_ENTITY_REQUIRED` | 422 | — |
 | `REF_IMMUTABLE` | 422 | — |

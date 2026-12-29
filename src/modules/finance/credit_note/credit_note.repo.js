@@ -5,7 +5,8 @@
 "use strict";
 const { insertOne, getById, page, updateOne, splitTotal } = require("../../../shared/db/query-helpers");
 const { POSTED_SQL, invoiceDateSql, creditedSql, settledSql } = require("../../../shared/finance/invoice-owed.sql");
-const { standsSql } = require("../../../shared/finance/deposits.sql");
+const { requestAskedSql } = require("../../../shared/finance/entry-stands.sql");
+const { restSql } = require("../../../shared/finance/receipts.sql");
 const { listLines } = require("../final_invoice/final_invoice.repo");
 
 const insertInvoice = (client, data) => insertOne(client, "invoice", data);
@@ -53,7 +54,8 @@ const NAMED =
  * A credit note is not money. It lowers what the client owes, and only what they
  * paid beyond their invoices can leave: what its own invoice was paid beyond
  * what it now asks, then what is left on their receipts, less what the other
- * refunds of the same client already ask for. What the note gave back to a
+ * refunds of the same client already ask for (one whose payment came back asks
+ * for nothing, INV-55). What the note gave back to a
  * deposit is refunded from that deposit (`to_deposits`, DEPOSIT_REFUND), so the
  * same money never leaves twice. A note on no invoice is money we owe as it is.
  */
@@ -65,7 +67,7 @@ async function refundableOn(client, noteIds) {
          FROM invoice cn WHERE cn.invoice_id = ANY($1::uuid[]) AND cn.type = 'CREDIT_NOTE' AND cn.status IN ${POSTED_SQL}
      ), asked AS (
        SELECT cn.invoice_id, cn.client_id, cn.entity_id, cn.reverses_invoice_id,
-              SUM(CASE WHEN cr.status = 'CLOSED_SHORT' THEN cr.disbursed_amount ELSE cr.amount END) AS amount
+              SUM(${requestAskedSql("cr")}) AS amount
          FROM cash_request cr JOIN invoice cn ON cn.invoice_id = cr.source_id
         WHERE cr.source_kind = 'CLIENT_REFUND' AND cr.status <> 'REJECTED' AND cn.client_id IN (SELECT client_id FROM note)
         GROUP BY 1
@@ -74,10 +76,9 @@ async function refundableOn(client, noteIds) {
               COALESCE((SELECT SUM(asked.amount) FROM asked WHERE asked.reverses_invoice_id = i.invoice_id), 0) AS asked
          FROM invoice i WHERE i.invoice_id IN (SELECT reverses_invoice_id FROM note UNION SELECT reverses_invoice_id FROM asked)
      ), receipts AS (
-       SELECT r.client_id, je.entity_id,
-              SUM(r.amount - COALESCE((SELECT SUM(pa.amount) FROM payment_allocation pa WHERE pa.receipt_id = r.receipt_id), 0)) AS amount
+       SELECT r.client_id, je.entity_id, SUM(${restSql("r")}) AS amount
          FROM payment_receipt r JOIN journal_entry je ON je.entry_id = r.entry_id
-        WHERE r.status = 'POSTED_LOCKED' AND ${standsSql("r")} AND r.client_id IN (SELECT client_id FROM note)
+        WHERE r.client_id IN (SELECT client_id FROM note)
         GROUP BY 1, 2
      )
      SELECT n.invoice_id, n.to_deposits::float AS to_deposits, COALESCE(mine.amount, 0)::float AS asked,

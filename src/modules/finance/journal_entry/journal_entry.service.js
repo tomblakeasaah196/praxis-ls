@@ -337,9 +337,13 @@ async function writeReversal(client, { entryId, reason, entryDate, actor, ip }) 
     actor,
     ip,
   });
-  // A client's deposit that never came is taken off the invoices that used it,
-  // whichever screen reversed it (INV-29).
-  await require("../proforma/deposit-moves").entryReversed(client, { entryId, onDate: on, actor, ip });
+  // Whichever screen reversed it, the money of a client's deposit or receipt
+  // that never came is owed again on their invoices (INV-29, INV-53), and a
+  // payment that came back is told to what asked for it (INV-55).
+  const reversed = { entryId, onDate: on, actor, ip };
+  await require("../proforma/deposit-moves").entryReversed(client, reversed);
+  await require("../smart_receivables/receipt-moves").entryReversed(client, reversed);
+  await require("../../costing/cash_request/cash_request.service").entryReversed(client, reversed);
   return reversal;
 }
 

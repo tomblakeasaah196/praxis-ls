@@ -427,7 +427,7 @@ export type Receipt = {
   account_amount?: number | string | null;
   account_currency?: string | null;
   entity_name?: string | null;
-  /** What a posted receipt has left once the invoices it paid are taken off. */
+  /** What a posted receipt has left once the invoices it pays, and what a refund keeps, are taken off. */
   left_to_use?: number;
 };
 export type ReceiptDetail = Receipt & {
@@ -712,8 +712,8 @@ export type InvoiceTotals = {
   } | null;
   /** What posting will deduct of the client's advances on its file. */
   advance_applied: number;
-  /** Each deposit in it, by its number, and what this invoice takes of it. */
-  deposits?: { advance_id: string; number: string | null; received_on: string; amount: number; vat: number }[];
+  /** Each deposit in it, by its number, and what this invoice takes of it. A RECEIPT is money the client had paid on an invoice credited since. */
+  deposits?: { kind?: "RECEIPT"; advance_id?: string; receipt_id?: string; number: string | null; received_on: string; amount: number; vat: number }[];
   /** The VAT in it, declared when the money arrived (0 when none was counted). */
   advance_vat?: number;
   /** What is then left to pay. */

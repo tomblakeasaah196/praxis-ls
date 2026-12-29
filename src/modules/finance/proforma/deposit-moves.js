@@ -12,11 +12,12 @@
  *                                         back to the deposit, for the next one.
  *
  * Money that goes back to a deposit is used at once on what the file still owes,
- * so the client is never asked for money we hold. The invoice's own paper does
+ * so the client is never asked for money we hold. The money of a receipt follows
+ * the same rule (smart_receivables/receipt-moves.js), once the deposits have. The invoice's own paper does
  * not change: it is what the client was sent, and their statement follows.
  *
  * Every caller holds the file first (`repo.holdFile`), then its invoices, then
- * its deposits, always in that order.
+ * its deposits, then its receipts, always in that order.
  */
 "use strict";
 
@@ -24,11 +25,12 @@ const { rounding: { round } } = require("@praxis/shared");
 const repo = require("./proforma.repo");
 const events = require("./proforma.events");
 const depositVat = require("./deposit-vat");
+const receiptMoves = require("../smart_receivables/receipt-moves");
 const invoices = require("../final_invoice/final_invoice.repo");
 const journalEntry = require("../journal_entry/journal_entry.service");
 const partyAccounting = require("../../master/party-accounting.service");
 const numbering = require("../../../services/documents/numbering.service");
-const { applyAdvances, serviceGone } = require("../../../services/accounting/invoicing.rules");
+const { applyAdvances } = require("../../../services/accounting/invoicing.rules");
 const { audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 
@@ -97,8 +99,9 @@ async function move(client, { invoice, takes, why, onDate, creditNoteId = null, 
 }
 
 /**
- * Use what the file holds on what its invoices still owe, the oldest first.
- * Returns what went where: [{ invoice_id, doc_number, amount }].
+ * Use what the file holds on what its invoices still owe, the oldest first: its
+ * deposits, then the money credit notes freed on its receipts. Returns what the
+ * deposits paid: [{ invoice_id, doc_number, amount }].
  */
 async function useOnInvoices(client, { clientId, dossierId, entityId, onDate, actor = {}, ip = null }) {
   const used = [];
@@ -111,6 +114,7 @@ async function useOnInvoices(client, { clientId, dossierId, entityId, onDate, ac
     await move(client, { invoice, takes: allocations, why: "RECEIVED_LATER", onDate, actor, ip });
     used.push({ invoice_id: invoice.invoice_id, doc_number: invoice.doc_number, amount });
   }
+  await receiptMoves.useFreed(client, { ...file, onDate, actor, ip });
   return used;
 }
 
@@ -143,18 +147,20 @@ async function entryReversed(client, { entryId, onDate, actor = {}, ip = null })
  * A credit note was posted: what its invoice was paid beyond what it now asks
  * goes back to the deposits that paid it, the last received first, services and
  * disbursements each as they were credited. What is over once they have it all
- * is money of a receipt, which the credit note itself gives back.
+ * is money of a receipt, and goes back to it (INV-54).
  */
-async function invoiceCredited(client, { creditNote, disbursement = 0, onDate, actor = {}, ip = null }) {
-  const taken = await repo.takenOn(client, { invoiceId: creditNote.reverses_invoice_id });
-  const beyond = await repo.settledBeyond(client, creditNote.reverses_invoice_id);
-  if (!taken.length || !(beyond > 0)) return;
-  const [invoice] = taken;
-  const { allocations } = applyAdvances(beyond, taken, { disbursement });
-  await move(client, {
-    invoice, why: "INVOICE_CREDITED", onDate, creditNoteId: creditNote.invoice_id, actor, ip,
-    takes: allocations.map((t) => ({ advance_id: t.advance_id, amount: -t.amount, service_amount: -(t.service_amount || 0) })),
-  });
+async function invoiceCredited(client, { creditNote, invoice, disbursement = 0, onDate, actor = {}, ip = null }) {
+  const beyond = await repo.settledBeyond(client, invoice.invoice_id);
+  if (!(beyond > 0)) return;
+  const taken = await repo.takenOn(client, { invoiceId: invoice.invoice_id });
+  if (taken.length) {
+    const { allocations } = applyAdvances(beyond, taken, { disbursement });
+    await move(client, {
+      invoice: taken[0], why: "INVOICE_CREDITED", onDate, creditNoteId: creditNote.invoice_id, actor, ip,
+      takes: allocations.map((t) => ({ advance_id: t.advance_id, amount: -t.amount, service_amount: -(t.service_amount || 0) })),
+    });
+  }
+  await receiptMoves.released(client, { creditNote, invoice, onDate, actor, ip });
   await useOnInvoices(client, { clientId: invoice.client_id, dossierId: invoice.dossier_id, entityId: invoice.entity_id, onDate, actor, ip });
 }
 
@@ -178,31 +184,53 @@ async function beforeRefund(client, id) {
 }
 
 /**
- * It was paid back. The VAT declared on the part that paid for services comes
- * off the State's account with it: that service was never paid for in the end.
- * What pays for nothing yet goes first, then the services, then the disbursements.
+ * Of `refunded` given back to the client in all, what came out of the part that
+ * pays for services: what pays for nothing yet goes first, then the services,
+ * then the disbursements.
  */
-async function refundPaid(client, { deposit, amount, onDate, actor = {}, ip = null }) {
-  const services = Math.max(Number(deposit.service_amount) - serviceGone(deposit), 0);
-  if (!(services > 0)) return;
-  const rest = Math.max(cents(Number(deposit.amount) - Number(deposit.applied_amount) - deposit.refunded - services), 0);
-  const beyond = Math.min(rest, Math.max(cents(Number(deposit.amount) - Number(deposit.disbursement_amount) - Number(deposit.service_amount)), 0));
-  const service = cents(Math.min(services, Math.max(amount - beyond, 0)));
-  if (!(service > 0)) return;
+function servicesIn(deposit, refunded) {
+  const held = Number(deposit.amount) - Number(deposit.applied_amount);
+  const services = Math.min(Math.max(Number(deposit.service_amount) - Number(deposit.service_applied), 0), held);
+  const beyond = Math.min(held - services, Math.max(Number(deposit.amount) - Number(deposit.disbursement_amount) - Number(deposit.service_amount), 0));
+  return cents(Math.min(services, Math.max(refunded - beyond, 0)));
+}
+
+/**
+ * The VAT follows a refund, paid or come back. What was declared on the part
+ * that paid for services comes off the State's account with it, since that
+ * service was never paid for in the end, and is due again when the money is
+ * ours to hold again. `refunded` is all that was given back of the deposit now.
+ */
+async function vatFollows(client, { deposit, refunded, onDate, actor, ip }) {
+  const service = cents(servicesIn(deposit, refunded) - Number(deposit.service_refunded));
+  if (!service) return;
   const { of, total } = await depositVat.declaredIn(client, { advances: [deposit], allocations: [{ advance_id: deposit.advance_id, service_amount: service }] });
-  if (total > 0) {
+  if (total) {
     const account = await partyAccounting.settlingAccount(client, { kind: "client", partyId: deposit.client_id, entryId: deposit.entry_id, mirror: "ADVANCE" });
     await journalEntry.buildAndInsert(client, {
-      journalCode: "OD", entityId: deposit.entity_id, entryDate: onDate, description: `VAT of the refunded customer advance ${deposit.number}`,
-      sourceDocRef: "advance:" + deposit.advance_id, source: "SYSTEM_RULE",
+      journalCode: "OD", entityId: deposit.entity_id, entryDate: onDate, sourceDocRef: "advance:" + deposit.advance_id, source: "SYSTEM_RULE",
+      description: `VAT of the ${total > 0 ? "refunded customer advance" : "reversed refund of customer advance"} ${deposit.number}`,
       lines: [
-        ...of.get(deposit.advance_id).map((v) => ({ account_code: v.account_code, debit: v.amount, credit: 0, tax_code_id: v.tax_code_id })),
-        { account_code: account, debit: 0, credit: total, dossier_id: deposit.dossier_id },
+        ...of.get(deposit.advance_id).map((v) => ({ account_code: v.account_code, ...side(-v.amount), tax_code_id: v.tax_code_id })),
+        { account_code: account, ...side(total), dossier_id: deposit.dossier_id },
       ],
       validate: true, actor, ip,
     });
   }
   await repo.refundServices(client, deposit.advance_id, service);
+}
+
+/** It was paid back: `deposit` is as it stood just before. */
+const refundPaid = (client, { deposit, amount, onDate, actor = {}, ip = null }) =>
+  vatFollows(client, { deposit, refunded: cents(deposit.refunded + amount), onDate, actor, ip });
+
+/** The payment of a refund was reversed: the money is the client's deposit again, and what the file still owes uses it (INV-55). */
+async function refundReversed(client, { id, onDate, actor = {}, ip = null }) {
+  const { client_id: clientId, dossier_id: dossierId } = await repo.getAdvance(client, id);
+  await repo.holdFile(client, dossierId);
+  const deposit = await repo.depositInFull(client, id, { forUpdate: true });
+  await vatFollows(client, { deposit, refunded: deposit.refunded, onDate, actor, ip });
+  await useOnInvoices(client, { clientId, dossierId, entityId: deposit.entity_id, onDate, actor, ip });
 }
 
 /** The refund was refused, or closed before it was all paid: what it kept back is free for the file's invoices again. */
@@ -214,4 +242,4 @@ async function refundReleased(client, { id, actor = {} }) {
   await useOnInvoices(client, { clientId: deposit.client_id, dossierId: deposit.dossier_id, entityId: deposit.entity_id, onDate, actor });
 }
 
-module.exports = { linesFor, useOnInvoices, entryReversed, invoiceCredited, refundable, beforeRefund, refundPaid, refundReleased };
+module.exports = { linesFor, useOnInvoices, entryReversed, invoiceCredited, refundable, beforeRefund, refundPaid, refundReversed, refundReleased };

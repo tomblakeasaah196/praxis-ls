@@ -161,13 +161,25 @@ async function takeAdvance(client, { invoiceId, advanceId, amount, service = 0, 
   await client.query("UPDATE advance SET applied_amount = applied_amount + $2, service_applied = service_applied + $3 WHERE advance_id = $1", [advanceId, amount, service]);
   await client.query("INSERT INTO invoice_advance (invoice_id, advance_id, amount, service_amount, vat_amount) VALUES ($1, $2, $3, $4, $5)", [invoiceId, advanceId, amount, service, vat]);
 }
-/** The deposits an invoice took off, as its paper lists them, each under the number of the deposit invoice it was paid on. None on one posted before they were kept (15977). */
+/**
+ * What an invoice took off the day it was issued, as its paper lists it: its
+ * deposits, each under the number of the deposit invoice it was paid on, and the
+ * receipts whose invoice had been credited (`kind` RECEIPT, 16320: said on them
+ * alone, since a signature covers the list as it was). None on one posted
+ * before they were kept (15977).
+ */
 async function depositsOn(client, invoiceId) {
   const { rows } = await client.query(
-    `SELECT COALESCE(di.doc_number, a.doc_number) AS number, a.received_on, ia.amount::float AS amount, ia.vat_amount::float AS vat
-       FROM invoice_advance ia JOIN advance a ON a.advance_id = ia.advance_id
-       LEFT JOIN deposit_invoice di ON di.deposit_invoice_id = a.deposit_invoice_id
-      WHERE ia.invoice_id = $1 ORDER BY a.received_on, a.created_at, a.doc_number`, [invoiceId]);
+    `SELECT t.kind, t.number, t.received_on, t.amount::float AS amount, t.vat::float AS vat FROM (
+       SELECT NULL AS kind, COALESCE(di.doc_number, a.doc_number) AS number, a.received_on, a.created_at, ia.amount, ia.vat_amount AS vat
+         FROM invoice_advance ia JOIN advance a ON a.advance_id = ia.advance_id
+         LEFT JOIN deposit_invoice di ON di.deposit_invoice_id = a.deposit_invoice_id
+        WHERE ia.invoice_id = $1
+       UNION ALL
+       SELECT 'RECEIPT', r.doc_number, r.received_on, r.created_at, pa.on_issue, 0
+         FROM payment_allocation pa JOIN payment_receipt r ON r.receipt_id = pa.receipt_id
+        WHERE pa.invoice_id = $1 AND pa.on_issue > 0
+     ) t ORDER BY t.received_on, t.created_at, t.number`, [invoiceId]);
   return rows;
 }
 

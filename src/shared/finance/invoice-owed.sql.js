@@ -5,7 +5,8 @@
  * Three things settle an invoice, and the client's own account in the ledger
  * records all three:
  *
- *   1. the money received against it (`payment_allocation`);
+ *   1. the money received against it (`payment_allocation`), unless the receipt
+ *      was reversed since: that money never came (INV-53);
  *   2. the client's deposits: what was deducted when it was posted
  *      (`advance_applied`, 15770), and what was used on it or taken off it since
  *      (`advance_since`, 16300);
@@ -22,6 +23,8 @@
  */
 "use strict";
 
+const { standsSql } = require("./entry-stands.sql");
+
 const IDENT = /^[a-z_][a-z0-9_]*$/i;
 
 /** Issued to the client and no longer editable: the statuses that are real money. */
@@ -35,7 +38,8 @@ function ident(alias) {
 
 /** The money received against it. The advance is not in it: that came in on the file, before the invoice. */
 const receivedSql = (alias = "i") =>
-  `COALESCE((SELECT SUM(owed_pa.amount) FROM payment_allocation owed_pa WHERE owed_pa.invoice_id = ${ident(alias)}.invoice_id), 0)`;
+  "COALESCE((SELECT SUM(owed_pa.amount) FROM payment_allocation owed_pa JOIN payment_receipt owed_pr ON owed_pr.receipt_id = owed_pa.receipt_id "
+  + `WHERE owed_pa.invoice_id = ${ident(alias)}.invoice_id AND ${standsSql("owed_pr")}), 0)`;
 
 /** What the client paid towards it: the money received against it, and their deposits, those used on it since it was posted included. */
 const paidSql = (alias = "i") => `(${receivedSql(alias)} + COALESCE(${alias}.advance_applied, 0) + COALESCE(${alias}.advance_since, 0))`;

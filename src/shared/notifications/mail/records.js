@@ -419,7 +419,7 @@ const REGISTRY = {
       on: isoDay("t.received_on"), account: "ta.label",
       invoices:
         "(SELECT string_agg(i.doc_number, ', ' ORDER BY i.doc_number) FROM payment_allocation pa " +
-        "JOIN invoice i ON i.invoice_id = pa.invoice_id WHERE pa.receipt_id = t.receipt_id)",
+        "JOIN invoice i ON i.invoice_id = pa.invoice_id WHERE pa.receipt_id = t.receipt_id AND pa.amount > 0)",
     },
     card: (r, k) => ({
       reference: r.ref, client: r.client, amount: k.money(r.amount, r.currency),

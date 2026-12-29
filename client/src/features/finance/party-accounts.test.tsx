@@ -319,6 +319,20 @@ describe("an invoice whose client paid in advance", () => {
     expect(screen.getByText(/^Deposit of 05 Jan/).nextElementSibling).toHaveTextContent(/−40[,\s]000/);
     expect(screen.queryByText("Advance to deduct")).toBeNull();
   });
+
+  it("names the receipt whose invoice was credited, beside the deposits (INV-54)", async () => {
+    h.totals = {
+      ...h.totals, advance_applied: 100000, net_due: 19250,
+      deposits: [
+        { advance_id: "adv-1", number: "PRO-2027-0001", received_on: "2027-01-05", amount: 60000, vat: 0 },
+        { kind: "RECEIPT", receipt_id: "rec-1", number: "REC-2027-0004", received_on: "2027-01-06", amount: 40000, vat: 0 },
+      ],
+    };
+    const { InvoiceSubmitForm } = await import("./invoice-forms");
+    show(<InvoiceSubmitForm invoice={{ invoice_id: INVOICE, status: "DRAFT" }} onClose={() => {}} onSubmitted={() => {}} onEdit={() => {}} />);
+    expect((await screen.findByText("Receipt REC-2027-0004")).nextElementSibling).toHaveTextContent(/−40[,\s]000/);
+    expect(screen.getByText("Deposit PRO-2027-0001").nextElementSibling).toHaveTextContent(/−60[,\s]000/);
+  });
 });
 
 describe("money received", () => {
@@ -592,6 +606,19 @@ describe("money received", () => {
     choose(company, OTHER_ENTITY);
     await user.click(post.getByRole("button", { name: "Post Receipt" }));
     await waitFor(() => expect(h.postReceipt).toHaveBeenCalledWith(NOTE, expect.objectContaining({ entity_id: OTHER_ENTITY })));
+  });
+
+  it("a receipt that was reversed says its money never arrived, and offers none of it (INV-53)", async () => {
+    const REVERSED = { status: "REVERSED", amount: 20000, left_to_use: 0, doc_number: "DEMO-REC-2026-0003" };
+    const user = await receipts(REVERSED, { [`/receivables/${NOTE}`]: { ...RECEIPT, ...REVERSED, allocations: [{ allocation_id: id("9"), doc_number: "DEMO-INV-2026-0014", amount: 20000 }], open_invoices: [] } });
+    expect((await screen.findAllByText("Reversed")).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: "Use on an Invoice" })).not.toBeInTheDocument();
+    await user.click(screen.getAllByText("DEMO-REC-2026-0003")[0]);
+    const drawer = within(await screen.findByRole("dialog"));
+    expect(await drawer.findByText("This Receipt Was Reversed")).toBeInTheDocument();
+    // It pays nothing, so it lists nothing as paid.
+    expect(drawer.queryByText("DEMO-INV-2026-0014")).not.toBeInTheDocument();
+    expect(drawer.queryByRole("button", { name: "Use on an Invoice" })).not.toBeInTheDocument();
   });
 
   describe("before its invoice was made", () => {

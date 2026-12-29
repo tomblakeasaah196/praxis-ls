@@ -26,6 +26,10 @@
  *                   onPaid as `prepared`
  *   onReleased      a request was refused, or closed before it was all paid:
  *                   what it kept aside is free again (a client's deposit)
+ *   onReversed      the entry of one of its payments was reversed, in Treasury
+ *                   or in Journals: the money came back, so it can be asked for
+ *                   again (a client's refund). A source without one still counts
+ *                   that payment
  *   onPaid          what disbursing an instalment does to the source: a
  *                   supplier invoice gains its payment row and becomes PAID, a
  *                   payroll run becomes DISBURSED, a loan records its repayment,
@@ -476,8 +480,10 @@ const DEPOSIT_REFUND = {
   beforePaid: (client, { sourceId }) => depositMoves().beforeRefund(client, sourceId),
   onPaid: (client, { amount, paidOn, prepared, actor }) => depositMoves().refundPaid(client, { deposit: prepared, amount, onDate: paidOn, actor }),
   onReleased: (client, { sourceId, actor }) => depositMoves().refundReleased(client, { id: sourceId, actor }),
+  onReversed: (client, { sourceId, onDate, actor, ip }) => depositMoves().refundReversed(client, { id: sourceId, onDate, actor, ip }),
 };
 const depositMoves = () => require("../../finance/proforma/deposit-moves");
+const receiptMoves = () => require("../../finance/smart_receivables/receipt-moves");
 const creditNotes = () => require("../../finance/credit_note/credit_note.repo");
 
 /* ── Client refund against a credit note (Billing, MOD-51) ──────────────────── */
@@ -515,7 +521,10 @@ const CLIENT_REFUND = {
     const cn = await one(client, "SELECT client_id, entry_id FROM invoice WHERE invoice_id = $1 AND type = 'CREDIT_NOTE'", [id]);
     return cn ? partyAccounting.settlingAccount(client, { kind: "client", partyId: cn.client_id, entryId: cn.entry_id }) : null;
   },
+  beforePaid: async (client, { sourceId }) => receiptMoves().beforeRefund(client, await creditNotes().getInvoice(client, sourceId)),
   async onPaid() {},
+  onReleased: async (client, { sourceId, actor }) => receiptMoves().refundReleased(client, await creditNotes().getInvoice(client, sourceId), { actor }),
+  onReversed: async (client, { sourceId, onDate, actor, ip }) => receiptMoves().refundReleased(client, await creditNotes().getInvoice(client, sourceId), { onDate, actor, ip }),
 };
 
 /* ── Asset purchase (Assets, MOD-54) ────────────────────────────────────────── */
