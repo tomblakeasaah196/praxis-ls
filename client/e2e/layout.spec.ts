@@ -221,7 +221,7 @@ test.describe("the ribbon's chrome budget", () => {
   }) => {
     const measure = async (width: number) => {
       await page.setViewportSize({ width, height: 900 });
-      await openScreen(page, "/settings/numbering", /Document Numbering/i);
+      await openScreen(page, "/settings/numbering", /Numbering & Signatures/i);
       const { shown, total } = await page.evaluate(() => {
         const nav = document.querySelector("nav[aria-label$='sections']");
         const links = Array.from(nav?.querySelectorAll("a") ?? []);
@@ -342,7 +342,7 @@ test.describe("the ribbon's chrome budget", () => {
    * something is hidden.
    */
   for (const [path, marker, area] of [
-    ["/settings/numbering", /Document Numbering/i, "Settings & Admin"],
+    ["/settings/numbering", /Numbering & Signatures/i, "Settings & Admin"],
     ["/master/clients", /Clients/i, "Master data"],
     ["/billing/invoices", /Invoices/i, "Billing"],
     ["/workspace/tasks", /Tasks/i, "My Workspace"],

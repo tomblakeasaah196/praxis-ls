@@ -3,7 +3,7 @@ import { render, screen, waitFor, fireEvent, within } from "@testing-library/rea
 import { choose, optionsOf } from "@/test/choose";
 
 /**
- * Settings › Document Numbering (Settings & Admin audit, 15/12/2026).
+ * Settings › Numbering & Signatures (Settings & Admin audit, 15/12/2026).
  *
  *   DN-01  what is typed is sent, "" included;
  *   DN-02  no Prefix field: each company's Document Prefix leads (D4);
