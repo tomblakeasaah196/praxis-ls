@@ -3,7 +3,8 @@
  * Livre, Titre, Chapitre, Section, in French and in English, as they are written
  * and in their order (doc/DOCUMENT_LIBRARY.md §12).
  *
- *   contentsOf({ outline, pages })   what to list beside a text: [] when the PDF's
+ *   contentsOf({ outline, pages, scan })
+ *                                    what to list beside a text: [] when the PDF's
  *                                    own list serves, or when what is printed
  *                                    makes no list that can be trusted
  *   keepList(db, repo, fileId)       the same, of a file whose pages are kept
@@ -96,6 +97,14 @@ const ROMAN_NUMBER = /^X{0,3}(?:IX|IV|V?I{0,3})$/;
 /** Stamped over a heading: what is read after it is of the stamp, so the heading is given without its name. */
 const STAMP = /\s*\b(?:certified\s+tr\p{L}+\s+copy|copie\s+certifi\p{L}+)\b.*$/iu;
 
+/** Read through a stamp or a signature: signs no heading has, a digit inside a word. */
+const NOISE = /[|=~_<>\\{}‘]|\p{L}\d|\d\p{L}{2}/u;
+/** On a scan a name is given when it reads as one: no such sign, and some of its words are the text's elsewhere too. */
+function readsWell(name, isWord) {
+  const said = fold(name).split(" ").filter((w) => w.length > 2);
+  return !NOISE.test(name) && said.filter((w) => isWord(w, 2)).length >= said.length / 3;
+}
+
 function restored(line) {
   const m = WORN.exec(line);
   if (!m || /^(?:[IVXL]+|\d+)$/.test(m[2])) return line;
@@ -164,9 +173,16 @@ function nameAfter(h, lines, i, isWord) {
 }
 
 /** What looks like a heading on each page, before a table of contents is told from the text. */
-function seen(pages) {
+function seen(pages, scan) {
   let words = null;
-  const isWord = (w) => (words ||= new Set(fold(pages.join("\n")).split(" "))).has(fold(w));
+  /** Whether the text has this word, `times` over. */
+  const isWord = (w, times = 1) => {
+    if (!words) {
+      words = new Map();
+      for (const x of fold(pages.join("\n")).split(" ")) words.set(x, (words.get(x) || 0) + 1);
+    }
+    return (words.get(fold(w)) || 0) >= times;
+  };
   return pages.map((text, p) => {
     const { lines, starts } = linesOf(text);
     const found = [];
@@ -174,15 +190,16 @@ function seen(pages) {
       const h = headingOf(line, lines[i - 1]);
       // In a table of contents the name may run over a second line before its dots.
       if (!h || LEADS.test(line) || (LEADS.test(lines[i + 1] || "") && !headingOf(lines[i + 1]))) return;
-      found.push({ ...h, name: nameAfter(h, lines, i, isWord), page: p + 1, line: i, at: starts[i] });
+      const name = nameAfter(h, lines, i, isWord);
+      found.push({ ...h, name: scan && !readsWell(name, isWord) ? "" : name, page: p + 1, line: i, at: starts[i] });
     });
     return { lines, found };
   });
 }
 
 /** Every heading printed in the text, its table of contents and the articles of an English law left out. */
-function printed(pages) {
-  const all = seen(pages);
+function printed(pages, scan) {
+  const all = seen(pages, scan);
   const sections = all.flatMap((p) => p.found).filter((h) => h.kind === "section" && h.arabic);
   const articles = sections.some((h) => h.number > MOST_SECTIONS) || sections.filter((h) => h.rest.startsWith("(")).length > 2;
   return all.flatMap(({ lines, found }) => {
@@ -212,28 +229,32 @@ function ranks(all) {
   return { ...rank, annex: 0 };
 }
 
-/** The headings one under the other, and of each kind how many there are and how many follow the one before: `{ list, kinds }`. */
+/** The headings one under the other, and of each kind how many there are and how many follow the one before; `gap` when one of the widest was missed. */
 function nested(all, rank) {
   const list = [];
   const last = new Map();
   const kinds = {};
   let open = [];
-  for (const found of all) {
+  let gap = false;
+  for (const [i, found] of all.entries()) {
     let h = found;
     // What a page repeats at its head or its foot is what is open already.
     if (open.some((o) => o.kind === h.kind && o.number === h.number && alike(o.said, h.said))) continue;
     open = open.filter((o) => rank[o.kind] < rank[h.kind]);
     const place = `${open.map((o) => o.id).join("/")}|${h.kind}`;
     const before = last.get(place);
-    if (h.worn && h.number === before && LOSES_A_BAR[before + 1]) h = { ...h, number: before + 1, label: `${h.word} ${LOSES_A_BAR[before + 1]}` };
+    // Unless the next one has that number: this one is then the second of a title that was not read.
+    const next = all.slice(i + 1).find((o) => o.kind === h.kind);
+    if (h.worn && h.number === before && LOSES_A_BAR[before + 1] && next?.number !== before + 1) h = { ...h, number: before + 1, label: `${h.word} ${LOSES_A_BAR[before + 1]}` };
     const count = (kinds[h.kind] ||= { all: 0, follow: 0 });
     count.all += 1;
     if (before === undefined ? h.number <= 1 : h.number === before + 1 || h.number === before) count.follow += 1;
+    if (!open.length && h.number > (before ?? 0) + 1) gap = true;
     last.set(place, h.number);
     open.push({ ...h, id: list.length });
     list.push({ title: titleOf(h), page: h.page, depth: open.length - 1, at: h.at });
   }
-  return { list, kinds };
+  return { list, kinds, gap };
 }
 
 /** As printed, on one line. */
@@ -254,13 +275,15 @@ function announced(all, pages) {
   return all.filter((h) => !lists.has(h.page));
 }
 
-function headings(pages) {
-  let all = announced(printed(pages).map((h) => ({ ...h, said: fold(h.name) })), pages);
+function headings(pages, scan) {
+  let all = announced(printed(pages, scan).map((h) => ({ ...h, said: fold(h.name) })), pages);
   const rank = ranks(all);
   // A law read badly keeps its books and loses its chapters: a kind that does not count is left out, the lowest first.
   for (;;) {
-    const { list, kinds } = nested(all, rank);
+    const { list, kinds, gap } = nested(all, rank);
     if (list.length < FEWEST || list.length > MOST) return [];
+    // A title hidden by a stamp leaves its chapters under the one before it: a wrong list.
+    if (scan && gap) return [];
     const lost = Object.keys(kinds).filter((k) => kinds[k].follow / kinds[k].all < A_KIND_IN_ORDER).sort((a, b) => rank[b] - rank[a])[0];
     if (!lost) {
       const follow = Object.values(kinds).reduce((sum, k) => sum + k.follow, 0);
@@ -273,18 +296,18 @@ function headings(pages) {
 /** A PDF's own list serves when it says something of the text's length. */
 const serves = (outline, pages) => outline.length >= Math.max(FEWEST, pages / PAGES_AN_ENTRY);
 
-function contentsOf({ outline = [], pages }) {
+function contentsOf({ outline = [], pages, scan = false }) {
   if (serves(outline, pages.length)) return [];
-  const list = headings(pages);
+  const list = headings(pages, scan);
   return list.length > outline.length ? list : [];
 }
 
 /** Keep the list of a file whose pages are read. Its PDF's own list is never touched: a later release looks again at both. */
 async function keepList(db, repo, fileId) {
-  const outline = await repo.outline(db, fileId);
+  const { outline, scan } = await repo.outline(db, fileId);
   const pages = [];
   for (const p of await repo.pages(db, fileId)) pages[p.page - 1] = p.words;
-  await repo.saveHeadings(db, fileId, contentsOf({ outline, pages: Array.from(pages, (words) => words || "") }), VERSION);
+  await repo.saveHeadings(db, fileId, contentsOf({ outline, scan, pages: Array.from(pages, (words) => words || "") }), VERSION);
 }
 
 /** Texts read before this release, or by other rules. A scan still being read has its list at the end. */
