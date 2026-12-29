@@ -2679,7 +2679,9 @@ CREATE TABLE IF NOT EXISTS email_archive (
 - Deletion of an archived message is **blocked in the service layer for every role including the CEO**;
   a purge attempt itself emits an `immutable_ledger` entry.
 - `GET /mail/archive/verify` walks the chain and reports the first break, so verification is a button
-  rather than a project.
+  rather than a project. Seals are added one at a time, under one lock for the whole archive. Before
+  MAI-36 (30/12/2026) two emails filed at the same instant could both follow the same seal: the check
+  accepts a seal that names an earlier one, and counts those in `side_by_side`, which may never grow.
 - Bodies and attachments stay in `document_vault` under its existing 10-year retention.
 
 > **What "immutable" honestly means here.** Append-only with a verifiable hash chain: nobody can alter
