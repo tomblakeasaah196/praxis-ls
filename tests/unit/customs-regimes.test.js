@@ -155,7 +155,7 @@ describe("carried to the transit order", () => {
 
 describe("a signature on an order, before and after 16210", () => {
   const sample = require("../../src/services/documents/templates/transit-order-document").sampleData;
-  const { regime_code: _c, regime_words: _w, ...base } = sample;
+  const base = Object.fromEntries(Object.entries(sample).filter(([k]) => !k.startsWith("regime")));
   const paper = (regime) => ({ ...base, party_ref: "card-1", ...regime });
   /** The list as 16210 writes it on an order that was already signed. */
   const LIST = [{ code: "IM4", label: { fr: "Mise à la consommation", en: "Home Use" } }, { code: "EX2", label: { fr: "Exportation temporaire", en: "Temporary Export" } }];
