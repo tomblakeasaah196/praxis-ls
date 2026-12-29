@@ -17,7 +17,8 @@
  *
  *   kind      INVOICE rows hold three papers; the type says which
  *   number    the record's own, or the other party's when it has none
- *   who       the client, supplier, payee, holder, cash box or bank account
+ *   who       the client, supplier, payee, holder, cash box, bank account,
+ *             vehicle or place in the warehouse
  *   file      the operations file of an invoice or a bill (E2E-102: "client and
  *             file are shown"), whatever number the paper itself goes by. A
  *             costing made before there is a file is for a quote request, and
@@ -33,7 +34,7 @@
  * No entry adds an amount to a payroll or a salary advance (owner, 23/12/2026:
  * "say what, hide the details"): the month or the person names them.
  */
-const { REGISTRY, SAME, ASKED_BY } = require("../../shared/notifications/mail/records");
+const { REGISTRY, SAME, ASKED_BY, SLOT } = require("../../shared/notifications/mail/records");
 const { UUID, guarded } = require("../../shared/notifications/record-label");
 const { billTotalSql } = require("../../shared/finance/invoice-owed.sql");
 
@@ -56,6 +57,13 @@ const FACTS = Object.freeze({
   tax_declaration: { number: "t.kind || ' ' || t.period_code", who: "ce.legal_name", amount: "t.amount_due", currency: "'XAF'" },
   dossier_reconciliation: { number: "d.ref", who: "c.name" },
   payroll_run: { number: "t.period_code", who: "ce.legal_name" },
+  payment_receipt: { number: "t.doc_number", who: "c.name", amount: "t.amount", currency: "COALESCE(ta.currency, 'XAF')", on: day("t.received_on") },
+  proforma_advance: { number: "t.doc_number", who: "c.name", file: "d.ref", amount: "t.amount", currency: "'XAF'", on: day("t.received_on") },
+  goods_received_note: { number: "t.doc_number", who: "COALESCE(s.name, p.supplier_name)", on: day("t.received_on") },
+  grn: { number: "t.doc_number", who: "c.name", file: "d.ref", on: day("t.created_at::date") },
+  cycle_count_sheet: { number: "t.doc_number", who: SLOT, on: day("t.created_at::date") },
+  trip_sheet: { number: "t.doc_number", who: "v.registration", file: "d.ref", on: day("t.check_out_at::date"), until: day("t.check_in_at::date") },
+  work_order: { number: "t.doc_number", who: "v.registration", file: "d.ref", amount: "t.cost", currency: "'XAF'", on: day("t.closed_on") },
   salary_advance_request: { number: "t.doc_number", who: "t.employee_name", on: day("t.requested_on") },
 });
 

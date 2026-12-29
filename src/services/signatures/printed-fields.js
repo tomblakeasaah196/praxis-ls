@@ -54,7 +54,7 @@ const PRINTED = new Map(Object.entries({
   PROFORMA_ADVANCE: {
     card: ["party"],
     own: ["paid", "covers"],
-    around: CLIENT_PAPER,
+    around: [...CLIENT_PAPER, "approval", "approved_by_name", "approved_at"],
     covered: {},
   },
 

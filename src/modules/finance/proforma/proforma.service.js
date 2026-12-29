@@ -34,6 +34,7 @@ const { accountFor, financeAccounts } = require("../../../shared/config/finance-
 const { receivingAccount, heldIn } = require("../../../shared/finance/treasury-account");
 const fx = require("../../../shared/finance/foreign-currency");
 const { decimalsOf } = require("../../../shared/finance/currency-decimals");
+const factPapers = require("../../vault/document_signature/fact-papers");
 const { FILE_NEEDED } = require("./proforma.rules");
 const depositVat = require("./deposit-vat");
 const depositMoves = require("./deposit-moves");
@@ -111,6 +112,7 @@ async function recordPayment(client, opts) {
     await documents.capture(client, { entityRef: "advance:" + advance.advance_id, docType: "PROFORMA_ADVANCE", status: "VERIFIED" });
     await emitEvent(client, { eventTypeKey: events.PAID, moduleKey: events.MODULE, entityRef: "advance:" + advance.advance_id, actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.PAID, moduleKey: events.MODULE, entityRef: "advance:" + advance.advance_id, after: advance, ip });
+    await factPapers.ask(client, { docType: "PROFORMA_ADVANCE", id: advance.advance_id, actor });
     if (proofId) await require("../../portal/portal_client.service").proofRecorded(client, { proofId, clientId, advanceId: advance.advance_id, actor });
     // The file's invoices may be out already: they ask for this much less (INV-31).
     const used = await depositMoves.useOnInvoices(client, { clientId, dossierId, entityId, onDate: entryDate, actor, ip });

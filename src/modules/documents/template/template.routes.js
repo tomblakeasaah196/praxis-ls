@@ -137,6 +137,8 @@ router.get("/:docType/:id/pdf", requireDocTypePermission("view"), validator.view
 // Opens the composer on a document: renders and vaults the PDF, then returns the
 // address, subject and body to open on. `edit`, because it produces an artifact.
 router.post("/:docType/:id/compose", requireDocTypePermission("edit"), validator.composePrefill, requirePayInSight, controller.composePrefill);
+// The paper of something that has already happened, sent to its approver (SIG-08).
+router.post("/:docType/:id/ask-approval", requireDocTypePermission("edit"), validator.view, controller.askApproval);
 
 // Exported for the test that pins the gate.
 router.requireDocTypePermission = requireDocTypePermission;
