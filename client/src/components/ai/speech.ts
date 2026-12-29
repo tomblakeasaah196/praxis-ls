@@ -152,24 +152,47 @@ export function wakeVoice(): void {
   if (speaks()) window.speechSynthesis.speak(new SpeechSynthesisUtterance(""));
 }
 
-/** The device's voice for a language: one that speaks on the device before one that sends the words to its maker. */
-function voiceFor(lang: SpeechLang): SpeechSynthesisVoice | null {
-  const mine = (window.speechSynthesis.getVoices?.() ?? []).filter((v) => v.lang.toLowerCase().startsWith(lang.slice(0, 2)));
+/**
+ * The device's voice for a language: one that speaks on the device before one that
+ * sends the words to its maker. Unless they `mayLeave`, only the first kind.
+ */
+function voiceFor(lang: SpeechLang, mayLeave: boolean): SpeechSynthesisVoice | null {
+  const mine = (window.speechSynthesis.getVoices?.() ?? []).filter((v) => v.lang.toLowerCase().startsWith(lang.slice(0, 2)) && (mayLeave || v.localService === true));
   const rank = (v: SpeechSynthesisVoice) => (v.localService ? 2 : 0) + (v.lang.replace("_", "-") === lang ? 1 : 0);
   return mine.sort((a, b) => rank(b) - rank(a))[0] ?? null;
 }
 
+const LISTED_MS = 150;
+const LISTED_TRIES = 10;
+/** Whether a voice installed on this device speaks a language. The list may come a moment after the press: it is waited for. */
+export async function hasOwnVoice(language: "fr" | "en"): Promise<boolean> {
+  for (let i = 0; i < LISTED_TRIES && !(window.speechSynthesis.getVoices?.() ?? []).length; i += 1) await new Promise((r) => setTimeout(r, LISTED_MS));
+  return voiceFor(speechLang(language), false) !== null;
+}
+
+/** Said instead of reading words that must stay in the company. */
+export const noOwnVoice = (language: "fr" | "en"): string =>
+  language === "fr"
+    ? tr("This device has no French voice of its own. Reading this document with another one would send its words outside the company.")
+    : tr("This device has no English voice of its own. Reading this document with another one would send its words outside the company.");
+
 /** Held while it is said: Chrome forgets one nobody holds, and never says it ended. */
 let saying: SpeechSynthesisUtterance | null = null;
 
-/** Say some words in the language they are in. `tell` hears it once when the device has no voice for it. */
-export function sayAloud(text: string, language: "fr" | "en", tell: (words: string) => void): Promise<"said" | "stopped" | "failed"> {
+/**
+ * Say some words in the language they are in. `mayLeave`: they are public, so a voice
+ * that sends them to its maker may say them; `tell` then hears it once when the device
+ * has no voice at all. Otherwise nothing is said without a voice of the device's own.
+ */
+export function sayAloud(text: string, language: "fr" | "en", { mayLeave, tell }: { mayLeave: boolean; tell: (words: string) => void }): Promise<"said" | "stopped" | "failed"> {
   const lang = speechLang(language);
-  tellNoVoice(lang, tell);
+  const voice = voiceFor(lang, mayLeave);
+  // With no voice named, the browser takes one itself, and it may be one that sends the words away.
+  if (!voice && !mayLeave) return Promise.resolve("failed");
+  if (mayLeave) tellNoVoice(lang, tell);
   return new Promise((resolve) => {
     const u = new SpeechSynthesisUtterance(text);
     u.lang = lang;
-    const voice = voiceFor(lang);
     if (voice) u.voice = voice;
     u.onend = () => resolve("said");
     u.onerror = (e) => resolve(["interrupted", "canceled"].includes((e as { error?: string }).error ?? "") ? "stopped" : "failed");

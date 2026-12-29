@@ -122,6 +122,7 @@ export function ReadText({ doc, fileId, page, words: lit, notice, onAsk, onFile,
       page={page}
       words={lit}
       language={file.language}
+      publicWords={scope === "included"}
       notice={notice}
       onAsk={edition.state === "published" ? onAsk : undefined}
       search={(q, signal) => readingApi.find(scope, file.file_id, q, signal)}

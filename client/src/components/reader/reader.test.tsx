@@ -424,6 +424,43 @@ describe("Listen", () => {
     expect(await spoken(said, 1)).toMatchObject({ text: "Titre premier", lang: "fr-FR" });
   });
 
+  const GOOGLE = [{ lang: "en-GB", name: "Hazel", localService: true }, { lang: "fr-FR", name: "Google français", localService: false }];
+  it("never lets a voice that sends the words away read a document of the company, and says why", async () => {
+    openPdf.mockResolvedValue({ doc: pdfOf(LAW), close: vi.fn() });
+    const said = speech(GOOGLE);
+    show(props({ language: "both" }));
+    await screen.findByText("of 2");
+    await press("Listen");
+    // English has a voice of its own here: it is read, as far as the French.
+    const first = await spoken(said, 1);
+    expect(first.voice?.name).toBe("Hazel");
+    act(() => first.onend());
+    const second = await spoken(said, 2);
+    act(() => second.onend());
+    expect(await screen.findByText("This device has no French voice of its own. Reading this document with another one would send its words outside the company.")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Reading Aloud" })).toBeNull();
+    expect(said).toHaveLength(2);
+  });
+
+  it("does not leave the voice to the browser when it lists none", async () => {
+    openPdf.mockResolvedValue({ doc: pdfOf(LAW), close: vi.fn() });
+    const said = speech([]);
+    show(props());
+    await screen.findByText("of 2");
+    await press("Listen");
+    expect(await screen.findByText(/no English voice of its own/, {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(said).toHaveLength(0);
+  });
+
+  it("lets any voice read a text that is public", async () => {
+    openPdf.mockResolvedValue({ doc: pdfOf([LAW[1]]), close: vi.fn() });
+    const said = speech(GOOGLE);
+    show(props({ language: "fr", publicWords: true }));
+    await screen.findByText("of 1");
+    await press("Listen");
+    expect(await spoken(said, 1)).toMatchObject({ text: LAW[1], voice: { name: "Google français" } });
+  });
+
   it("is not offered by a browser with no voice", async () => {
     show(props());
     await screen.findByText("of 3");

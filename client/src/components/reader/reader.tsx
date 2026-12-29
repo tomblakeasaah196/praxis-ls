@@ -86,6 +86,8 @@ export type ReaderProps = {
   scanWords?: ScanWords;
   /** The language of the file, as whoever added it left it: what a page too short to tell is read in. */
   language?: "fr" | "en" | "both" | null;
+  /** Its words are public, as a law's are: a voice that sends them to its maker may read them aloud. Never said of anything else. */
+  publicWords?: boolean;
   onDownload: () => void;
   /** Over the pages: what this person was asked to do with it. */
   notice?: React.ReactNode;
@@ -166,7 +168,7 @@ export function Reader(props: ReaderProps) {
   const here = chapterAt(chapters, page);
 
   const goTo = (n: number, share?: number) => desk.current?.goTo(n, share);
-  const listen = useListen({ doc, scanWords: props.scanWords, language: props.language === "fr" || props.language === "en" ? props.language : screenLang(), onTrouble: (words) => toast.info(words) });
+  const listen = useListen({ doc, scanWords: props.scanWords, language: props.language === "fr" || props.language === "en" ? props.language : screenLang(), mayLeave: props.publicWords === true, onTrouble: (words) => toast.info(words) });
   const toggleListen = () => (listen.state === "off" ? listen.start(page) : listen.stop());
   const marks = useHighlights(props.place, kept);
   const notes = useMyNotes({

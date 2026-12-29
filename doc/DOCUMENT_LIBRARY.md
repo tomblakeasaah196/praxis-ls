@@ -256,9 +256,10 @@ from **Full Screen** on every PDF of the Library, where the small view stays as 
 the text ends. Over selected words, it reads only those. Code: `use-listen.ts` and `read-aloud.ts` in
 `client/src/components/reader/`, `client/src/components/ai/speech.ts` for the voice.
 
-- **The voice is the device's own**: free, with no server of ours asked. One that speaks on the device is taken before one that sends the
-  words to the browser's maker (Chrome's Google voices), which is used only when the device has no other for that language.
-  A device with none at all is told so, once.
+- **The voice is the device's own**: free, with no server of ours asked. Some voices of Chrome and Edge send the words to their maker.
+  Only an Included text, a public law, may be read by one, and only when the device has no other for that language (`publicWords`,
+  given by Learning alone). A contract, a payslip, a CV or a company's own Learning document is read by a voice installed on the
+  device or not at all, and the person is told why. Without `publicWords` the reader keeps the words in.
 - **Each page is read in its own language**, from its own words; a page in both, sentence by sentence. A page too short to tell is
   read in the file's language, the one whoever added it can correct.
 - **By sentences**, cut as Praxis AI cuts them (`packages/shared/text/sentences.js`), each lit on the page as it is said. The page

@@ -3,13 +3,18 @@
  * stopped or the text ends; or only the words that were selected. The voice is
  * the device's own (components/ai/speech.ts): free, and no server of ours is asked.
  *
+ * WORDS STAY ON THE DEVICE unless they are public. Some voices of Chrome and Edge send
+ * what they read to their maker: a contract, a payslip or a CV is read by a voice
+ * installed on the device, or not at all, and the person is told why. Only a law may
+ * be read by any voice (`mayLeave`), and whoever opens the reader has to say so.
+ *
  * PAUSE IS A STOP THAT REMEMBERS. The browser's own pause ends the reading on an
  * Android phone and is forgotten after a while on a computer, so the sentence it
  * stopped in is said again from its start.
  */
 import * as React from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { hush, listVoices, sayAloud, speaks, wakeVoice } from "@/components/ai/speech";
+import { hasOwnVoice, hush, listVoices, noOwnVoice, sayAloud, speaks, wakeVoice } from "@/components/ai/speech";
 import { reportFailure } from "@/lib/fault-capture";
 import { tr } from "@/lib/i18n";
 import type { ScanWords } from "./desk";
@@ -33,16 +38,18 @@ export type Listening = {
   stop: () => void;
 };
 
-export function useListen({ doc, scanWords, language, onTrouble }: {
+export function useListen({ doc, scanWords, language, mayLeave = false, onTrouble }: {
   doc: PDFDocumentProxy | null;
   scanWords?: ScanWords;
   language: Language;
+  /** The words are public: a voice that sends them away may read them. */
+  mayLeave?: boolean;
   onTrouble: (words: string) => void;
 }): Listening {
   const [state, setState] = React.useState<Listening["state"]>("off");
   const [at, setAt] = React.useState<Piece | null>(null);
-  const now = React.useRef({ scanWords, language, onTrouble });
-  now.current = { scanWords, language, onTrouble };
+  const now = React.useRef({ scanWords, language, mayLeave, onTrouble });
+  now.current = { scanWords, language, mayLeave, onTrouble };
   /** The reading under way. Another one, a pause or a stop makes a new one, and what the old one hears back is ignored. */
   const turn = React.useRef(0);
   const list = React.useRef<{ pieces: Piece[]; i: number; onward: boolean }>({ pieces: [], i: 0, onward: false });
@@ -80,8 +87,16 @@ export function useListen({ doc, scanWords, language, onTrouble }: {
         list.current = { ...queue, pieces, i: 0 };
         return next();
       }
+      if (!now.current.mayLeave) {
+        const own = await hasOwnVoice(piece.lang);
+        if (turn.current !== mine) return;
+        if (!own) {
+          now.current.onTrouble(noOwnVoice(piece.lang));
+          return stop();
+        }
+      }
       setAt(piece);
-      const end = await sayAloud(piece.said, piece.lang, (words) => now.current.onTrouble(words));
+      const end = await sayAloud(piece.said, piece.lang, { mayLeave: now.current.mayLeave, tell: (words) => now.current.onTrouble(words) });
       if (turn.current !== mine) return;
       if (end !== "said") {
         // Something else took the voice, or the device has none that answers.
