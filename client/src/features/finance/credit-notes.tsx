@@ -1,5 +1,7 @@
 /**
- * Credit notes — the list, against locked final invoices.
+ * Credit notes: the list, against locked final invoices. One is submitted, and
+ * counts once its approver has approved and signed it (SIG-08). Approve and
+ * Reject stand on the paper's own page, and on the Approvals list.
  *
  * Split out of `features/finance/pages.tsx` in Phase 3 (audit F7). The write
  * forms live in `./credit-note-forms`.
@@ -22,7 +24,7 @@ import { invoiceStatus } from "./shared";
 import {
   CreditNoteCreateForm,
   CreditNoteEditForm,
-  CreditNotePostForm,
+  CreditNoteSubmitForm,
 } from "./credit-note-forms";
 import { useCan } from "@/lib/route-access";
 
@@ -33,7 +35,7 @@ export function CreditNotesPage() {
   const [nonce, setNonce] = React.useState(0);
   const [createOpen, setCreateOpen] = React.useState(false);
   const [editId, setEditId] = React.useState<string | null>(null);
-  const [postTarget, setPostTarget] = React.useState<CreditNote | null>(null);
+  const [submitTarget, setSubmitTarget] = React.useState<CreditNote | null>(null);
   const reload = () => setNonce((n) => n + 1);
 
   React.useEffect(() => {
@@ -140,7 +142,7 @@ export function CreditNotesPage() {
             title={r.doc_number ? String(r.doc_number) : tr("Credit note")}
             label={tr("View")}
           />
-          {/* PATCH /credit-notes/:id is MOD-51 `edit`; /:id/post is `approve`. */}
+          {/* PATCH /credit-notes/:id and /:id/submit are MOD-51 `edit`; /:id/post, where nobody approves one, is `approve`. */}
           {isDraft(r) && (
             <>
               {can("edit") && (
@@ -152,13 +154,13 @@ export function CreditNotesPage() {
                   {tr("Edit")}
                 </Button>
               )}
-              {can("approve") && (
+              {(can("edit") || can("approve")) && (
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => setPostTarget(r)}
+                  onClick={() => setSubmitTarget(r)}
                 >
-                  {trc("Post", "ledger")}
+                  {trc("Submit", "approval")}
                 </Button>
               )}
             </>
@@ -193,6 +195,7 @@ export function CreditNotesPage() {
       <KpiRow>
         <KpiTile label={tr("Credit Notes")} value={String(list.length)} />
         <KpiTile label={tr("Drafts")} value={String(list.filter(isDraft).length)} />
+        <KpiTile label={tr("Waiting for Approval")} value={String(list.filter((r) => r.status === "SUBMITTED_FOR_APPROVAL").length)} />
       </KpiRow>
       <DataList
         columns={columns}
@@ -216,12 +219,12 @@ export function CreditNotesPage() {
         onClose={() => setEditId(null)}
         onSaved={reload}
       />
-      <CreditNotePostForm
-        creditNote={postTarget}
-        onClose={() => setPostTarget(null)}
-        onPosted={reload}
+      <CreditNoteSubmitForm
+        creditNote={submitTarget}
+        onClose={() => setSubmitTarget(null)}
+        onSubmitted={reload}
         onEdit={(id) => {
-          setPostTarget(null);
+          setSubmitTarget(null);
           setEditId(id);
         }}
       />

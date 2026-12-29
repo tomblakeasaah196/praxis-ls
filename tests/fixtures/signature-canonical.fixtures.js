@@ -230,6 +230,12 @@ module.exports = {
     totals: { budget_ttc: 310000, disbursed: 310000, actual_ttc: 242000, variance: 68000, returned: 68000, outstanding: 0 },
     settled_by_name: "Marie Abena",
   },
+  CREDIT_NOTE: {
+    number: "AVR-2026-0003", draft: false, date: "2026-07-29", currency: "XAF", status: "POSTED_LOCKED", original_ref: "FAC-2026-0001",
+    party: { name: "Example Imports SA", lines: ["NIU M012345678901A"] },
+    lines: [{ label: "Port handling", qty: 1, unit: 50000, tax: 19.25, amount: 50000 }],
+    totals: { service_ht: 50000, disbursement_total: 0, vat_total: 9625, total_ttc: 59625 }, amount_in_words: 59625,
+  },
   PAYMENT_RECEIPT: {
     number: "REC-2026-0009", draft: false, date: "2026-07-30", method: "TRANSFER", amount: 145200, currency: null,
     paid: { amount: 145200, currency: "XAF" },

@@ -18,6 +18,7 @@ const ID = "00000000-0000-4000-8000-000000000001";
 const DOORS = [
   ["QUOTATION", "commercial/quotation/quotation.service", "updateDraft", { id: ID, patch: { notes: "x" } }],
   ["FINAL_INVOICE", "finance/final_invoice/final_invoice.service", "updateDraft", { invoiceId: ID, patch: { due_on: "2026-12-31" } }],
+  ["CREDIT_NOTE", "finance/credit_note/credit_note.service", "updateDraft", { creditNoteId: ID, patch: { client_id: ID } }],
   ["PURCHASE_ORDER", "procurement/purchase_order/purchase_order.service", "updateDraft", { poId: ID, patch: { remarks: "x" } }],
   ["COSTING", "costing/costing/costing.service", "updateDraft", { id: ID, patch: { notes: "x" } }],
   ["CASH_REQUEST", "costing/cash_request/cash_request.service", "updateDraft", { id: ID, patch: { remarks: "x" } }],
@@ -62,7 +63,7 @@ function company({ signed: isSigned, asked, status = "DRAFT" }) {
       const text = String(sql);
       if (/^\s*(INSERT|UPDATE|DELETE)\b/i.test(text)) written.push(text.slice(0, 80));
       if (/SAVEPOINT/.test(text)) throw new Error("no transaction");
-      return { rows: [{ status, signed: isSigned, asked, lines: [], signature_vault_id: null }], rowCount: 1 };
+      return { rows: [{ status, type: "CREDIT_NOTE", signed: isSigned, asked, lines: [], signature_vault_id: null }], rowCount: 1 };
     },
   };
 }

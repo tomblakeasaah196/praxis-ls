@@ -30,7 +30,7 @@ module.exports = {
       schema: validator.schemas.create,
       permission: { module: MOD, action: "create" },
       confirm: true,
-      describe: "Draft a credit note, optionally against the posted FINAL invoice it reverses, whose client and operations file it then takes. Without one, client_id is needed before it can be posted. Nothing posts until it is approved.",
+      describe: "Draft a credit note, optionally against the posted FINAL invoice it reverses, whose client and operations file it then takes. Without one, client_id is needed before it can be submitted. Nothing posts until it is approved.",
     },
     {
       key: "update_credit_note",
@@ -41,12 +41,20 @@ module.exports = {
       describe: "Edit a DRAFT credit note by id (client, dossier, the invoice it reverses, or its lines).",
     },
     {
+      key: "submit_credit_note",
+      service: (c, p, actor) => service.submit(c, { creditNoteId: p.credit_note_id, entryDate: p.entry_date, actor }),
+      schema: validator.schemas.aiSubmit,
+      permission: { module: MOD, action: "edit" },
+      confirm: true,
+      describe: "Send a DRAFT credit note for approval by id, dated entry_date (today when left out). It takes nothing off the invoice until its approver approves it: it is then numbered, posted and signed by them. One that was refused is corrected and submitted again.",
+    },
+    {
       key: "post_credit_note",
       service: (c, p, actor) => service.post(c, { creditNoteId: p.credit_note_id, entryDate: p.entry_date, sourceDocRef: p.source_doc_ref, actor }),
       schema: validator.schemas.aiPost,
       permission: { module: MOD, action: "approve" },
       confirm: true,
-      describe: "Post a credit note by id: allocate its number and write the reversing sale entry to the ledger, on the client's own account.",
+      describe: "Post a credit note by id, only in a company with no approval chain on credit notes: allocate its number and write the reversing sale entry to the ledger, on the client's own account. With a chain, use submit_credit_note.",
     },
   ],
 };

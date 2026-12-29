@@ -10007,6 +10007,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/credit-notes/:id/submit": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/currencies/": {
       "auth": true,
       "rbac": true,

@@ -42,6 +42,7 @@ const day = (col) => `${col}::text`;
 
 const FACTS = Object.freeze({
   invoice: { kind: "t.type", number: "t.doc_number", who: "c.name", file: "d.ref", amount: "NULLIF(t.total_ttc, 0)", currency: "t.currency", on: day("t.issued_on") },
+  credit_note: { number: "t.doc_number", who: "c.name", file: "d.ref", amount: "NULLIF(t.total_ttc, 0)", currency: "t.currency", on: day("t.issued_on") },
   invoice_package: { number: "t.doc_number", who: "c.name", file: "d.ref", amount: "t.total_ttc", currency: "t.currency", on: day("t.issued_on") },
   supplier_invoice: { number: "COALESCE(t.doc_number, NULLIF(t.supplier_ref, ''))", who: "s.name", file: "d.ref", amount: billTotalSql("t"), currency: "t.currency", on: day("t.invoice_date") },
   costing: { number: "t.doc_number", who: `COALESCE(NULLIF(c.name, ''), ${ASKED_BY})`, file: "COALESCE(d.ref, q.public_ref)", amount: "COALESCE(v.total_ttc, t.total_ttc)", currency: "t.currency" },

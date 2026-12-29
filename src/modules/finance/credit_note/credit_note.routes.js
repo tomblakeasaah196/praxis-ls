@@ -14,6 +14,8 @@ router.get("/:id", requirePermission(MODULE, "view"), controller.get);
 router.get("/:id/totals", requirePermission(MODULE, "view"), controller.totals);
 router.post("/", requirePermission(MODULE, "create"), validator.create, controller.create);
 router.patch("/:id", requirePermission(MODULE, "edit"), validator.update, controller.update);
+// Whoever writes one sends it for approval; `approve` posts it by hand, where no chain decides it.
+router.post("/:id/submit", requirePermission(MODULE, "edit"), validator.submit, controller.submit);
 router.post("/:id/post", requirePermission(MODULE, "approve"), validator.post, controller.post);
 
 module.exports = { basePath: "/credit-notes", feature: "accounting.core", router };

@@ -1,10 +1,13 @@
 /**
- * Where the approval of a paper stands, on its page (SIG-08): the receipt of
- * money received, goods in, a stock count, a trip, a repair.
+ * Where the approval of a paper stands, on its page (SIG-08). Whoever may answer
+ * reads Approve and Reject here, as on the Approvals list, and approving signs it.
  *
- * What it records counts whatever is decided here. Only the paper waits, and
- * prints NOT APPROVED until its approver answers. Whoever may answer reads
- * Approve and Reject here, as on the Approvals list, and approving signs it.
+ * Money received, goods in, a stock count, a trip, a repair: what it records
+ * counts whatever is decided here. Only the paper waits, and prints NOT APPROVED
+ * until its approver answers.
+ *
+ * A credit note (`counts` false) has no effect until it is approved. Refused, it
+ * is a draft again, corrected and submitted where it is kept.
  *
  * Send for Approval is for a paper that was refused, and for one made before its
  * kind was approved: nobody was ever asked about that one, and it prints as it did.
@@ -67,9 +70,12 @@ export function PaperApproval({
       {tr("Send for Approval")}
     </Button>
   );
+  const counts = approval.counts !== false;
   const about = (
     <InfoHint label={tr("About the Approval of This Paper")} side="left">
-      {tr("What this paper records already counts. The paper is what is approved: its approver signs it, and it then prints a code anyone can check.")}
+      {counts
+        ? tr("What this paper records already counts. The paper is what is approved: its approver signs it, and it then prints a code anyone can check.")
+        : tr("It has no effect until it is approved. Its approver signs it, and it then prints a code anyone can check.")}
     </InfoHint>
   );
 
@@ -81,7 +87,9 @@ export function PaperApproval({
             ? tr("It is your turn to approve it.")
             : approval.waits_for
               ? tv("Waiting for {{name}}.", { name: approval.waits_for })
-              : tr("It prints as not approved until then.")}
+              : counts
+                ? tr("It prints as not approved until then.")
+                : tr("It has no effect until then.")}
         </Callout>
         {approval.may_decide && (
           <div className="grid grid-cols-2 gap-2">
@@ -103,8 +111,9 @@ export function PaperApproval({
         <Callout tone="warn" title={<span className="inline-flex items-center gap-1.5">{tr("Not Approved")} {about}</span>}>
           <p>{approval.by ? tv("Refused by {{name}} on {{date}}.", { name: approval.by, date: dateFmt(approval.at) }) : tr("It was refused.")}</p>
           {approval.note && <p className="mt-1 break-words">{approval.note}</p>}
+          {!counts && <p className="mt-1">{tr("Correct it, then submit it again.")}</p>}
         </Callout>
-        {ask}
+        {counts && ask}
       </>
     );
   }

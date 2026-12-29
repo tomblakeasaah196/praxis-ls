@@ -543,6 +543,8 @@ const SPECIALS: Record<string, SpecialText> = {
   "app_user.email_signature.set": { text: "You set a user's email signature", kind: "update" },
   "credit_note.drafted": { text: "You drafted a credit note", kind: "create" },
   "credit_note.updated": { text: "You updated a credit note", kind: "update" },
+  "credit_note.submitted": { text: "You sent a credit note for approval", kind: "send" },
+  "credit_note.rejected": { text: "You sent back a credit note", kind: "reject" },
   "credit_note.posted": { text: "You posted a credit note", kind: "create" },
   "proforma.paid": { text: "You paid a proforma", kind: "money" },
   "deposit_invoice.issued": { text: "You asked a client for a deposit", kind: "create" },
