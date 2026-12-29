@@ -36,6 +36,7 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { reportClientError } from "@/lib/error-reporting";
 import { tr, tv } from "@/lib/i18n";
+import { ReloadPageButton } from "@/components/ui/reload-page-button";
 
 type Props = {
   children: React.ReactNode;
@@ -115,9 +116,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
         </p>
         <div className="mt-4 flex gap-2">
           <Button onClick={this.reset}>{tr("Try again")}</Button>
-          <Button variant="outline" onClick={() => window.location.reload()}>
-            {tr("Reload the page")}
-          </Button>
+          <ReloadPageButton />
         </div>
       </div>
     );

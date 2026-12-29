@@ -36,20 +36,12 @@ const cref = (id) => "comms_call:" + id;
  *  hang-up at 30:00). */
 const RING_TIMEOUT_S = 60;
 const MAX_CALL_S = 1800;
-/** How long BOTH participants may be socket-less before an in-call call ends
- *  itself `disconnected` (field notes FN-1, FN-2). Beyond the matrix's 20 s
- *  airplane row (which drops one device — the other is still online), well
- *  under the 30-minute cap that remains the backstop if presence is down.
- *
- *  Was 60 s. A corridor 4G handover drops the socket for longer than that
- *  while the audio keeps flowing, and socket.io's own reconnect backs off to
- *  ~5 s before the first retry even travels, so 60 s ended calls that were
- *  fine. Three minutes is past every handover we have measured and still a
- *  tenth of the cap. */
-const LIVENESS_OFFLINE_S = 180;
-/** When both sockets are gone but a browser is still beating that its media
- *  is up, look again this often rather than ending the call (FN-2). */
-const LIVENESS_MEDIA_RECHECK_S = 60;
+/** How long neither browser may say its sound is up before the call counts as
+ *  one nobody is on (field notes FN-1, FN-2 and FN-5). It is the life of a media
+ *  beat, so it is measured by the beat's own expiry. */
+const LIVENESS_SILENT_S = presence.PRESENCE.mediaBeatS;
+/** And how much later a second check must still find it so. */
+const LIVENESS_CONFIRM_S = 30;
 /** Dial limits (audit C6). Per caller is the route's limiter; per callee is
  *  here, where the callee is known: a colleague cannot be rung more than this
  *  in a minute, by anyone. */
@@ -259,6 +251,38 @@ async function assertCalleeNotFlooded(calleeId, env) {
 }
 
 /**
+ * The callee is on another call (owner, 29/12/2026): the call is kept as a
+ * missed one, and both people's screens are told. No ring and no push: the
+ * person is talking, so a quiet line on their call screen is all they get.
+ * Returns the refusal the caller reads.
+ */
+async function calleeIsBusy(client, { groupId, callerId, calleeId, tenantMeta, env }) {
+  const call = await repo.insertBusyCall(client, { groupId, callerId, calleeId });
+  const actorId = await resolveActorId(client, callerId);
+  await emitEvent(client, {
+    eventTypeKey: events.CALL_CLOSED, moduleKey: events.MODULE, entityRef: cref(call.call_id), actorUserId: actorId,
+  });
+  await audit(client, {
+    actorUserId: actorId, action: events.CALL_CLOSED, moduleKey: events.MODULE, entityRef: cref(call.call_id), after: call,
+  });
+  const payload = {
+    call_id: call.call_id,
+    group_id: groupId,
+    status: call.status,
+    reason: call.end_reason,
+    at: call.started_at,
+    from: { user_id: callerId, name: await fullName(client, callerId) },
+  };
+  rtToUser(calleeId, "call:busy", payload, { env });
+  rtToUser(callerId, "call:busy", payload, { env });
+  const counted = { slug: tenantMeta && tenantMeta.slug, env };
+  await countCall(call, "calls_started", counted);
+  await countCall(call, TERMINAL_COUNTERS.BUSY, counted);
+  logger.info({ callId: call.call_id, caller: callerId, callee: calleeId }, "call: BUSY, the person called is on another call");
+  return new AppError("CALLEE_BUSY", "That person is on another call", 409, { call_id: call.call_id });
+}
+
+/**
  * Dial: create the RINGING row and send the ring to the other participant.
  *
  * `groupId` is the DIRECT channel of the two of you — the icon sits on its
@@ -300,7 +324,7 @@ async function createCall(client, { groupId, actor, tenantMeta = null, env = "li
   }
   const calleeBusy = await repo.findActiveCall(client, partner.user_id);
   if (calleeBusy) {
-    throw new AppError("CALLEE_BUSY", "That person is already on a call", 409);
+    throw await calleeIsBusy(client, { groupId, callerId: actor.user_id, calleeId: partner.user_id, tenantMeta, env });
   }
 
   // The relay token is written with the row, so the dial response can mint
@@ -316,11 +340,8 @@ async function createCall(client, { groupId, actor, tenantMeta = null, env = "li
     // Lost the race: one of the two just took a call between the check and
     // the insert. Say which one.
     const caller = busyWith && (busyWith.caller_id === actor.user_id || busyWith.callee_id === actor.user_id);
-    throw new AppError(
-      caller ? "CALLER_BUSY" : "CALLEE_BUSY",
-      caller ? "You are already on a call" : "That person is already on a call",
-      409,
-    );
+    if (caller) throw new AppError("CALLER_BUSY", "You are already on a call", 409);
+    throw await calleeIsBusy(client, { groupId, callerId: actor.user_id, calleeId: partner.user_id, tenantMeta, env });
   }
 
   await emitEvent(client, {
@@ -383,6 +404,7 @@ async function createCall(client, { groupId, actor, tenantMeta = null, env = "li
   return {
     ...publicCall(call),
     ice: await iceFor(client, call, settings),
+    call_key: keyFor(call, actor.user_id, tenantMeta),
     recording_enabled: recording,
     noise_suppression: settings.noise_suppression,
   };
@@ -422,17 +444,21 @@ async function acceptCall(client, { id, actor, tenantMeta = null, env = "live", 
   // The callee's own room too: their other devices stop ringing (audit E8).
   rtToUser(actor.user_id, "call:accepted", payload, { env });
   void enqueueRingCancel({ callId: id, outcome: "answered", tenantMeta, env });
-  // The 30-minute cap (D1), and the live call each side's disconnect checks.
+  // The 30-minute cap (D1), and the first look at whether anybody is on it.
   await countCall(updated, "calls_answered", { slug: tenantMeta && tenantMeta.slug, env });
   await clock.markTenantActive(tenantMeta, env);
   await clock.scheduleCap({ callId: id, tenantMeta, env, maxCallS: MAX_CALL_S, connectedAt: updated.connected_at });
-  await rememberActiveCall(updated, { slug: tenantMeta && tenantMeta.slug, env });
+  await clock.scheduleLiveness({
+    callId: id, tenantMeta, env,
+    atMs: new Date(updated.connected_at).getTime() + LIVENESS_SILENT_S * 1000 + clock.GRACE_MS,
+  });
   logger.info({ callId: id }, "call: IN_CALL");
   // The callee's engine starts now, so its ICE config rides this response.
   const settings = await callSettings(client);
   return {
     ...publicCall(updated),
     ice: await iceFor(client, updated, settings),
+    call_key: keyFor(updated, actor.user_id, tenantMeta),
     recording_enabled: recording,
     noise_suppression: settings.noise_suppression,
   };
@@ -467,7 +493,7 @@ async function declineCall(client, { id, actor, tenantMeta = null, env = "live" 
  * RINGING + caller  → CANCELLED (they gave up ringing)
  * RINGING + callee → DECLINED  (a hang-up that means "no")
  * IN_CALL + anyone → ENDED (hangup)
- * FAILED           → ice_failed is set by the engine report below, not here.
+ * A lost connection is the engine's report below, not this.
  */
 async function hangup(client, { id, actor, tenantMeta = null, env = "live" }) {
   const call = await repo.findCall(client, id);
@@ -487,10 +513,23 @@ async function hangup(client, { id, actor, tenantMeta = null, env = "live" }) {
   throw new AppError("CALL_MOVED_ON", "This call has already ended", 409);
 }
 
-/** The client's engine exhausted ICE: media never connected. Only legal
- *  while the call is still RINGING or IN_CALL — a call that already ENDED is
- *  history, and "it failed" is not a second ending. */
-async function reportFailure(client, { id, actor, tenantMeta = null, env = "live" }) {
+/** Stages at which the reporting device never had any sound: its engine did
+ *  not start, or an answered call was still silent when its time to connect
+ *  ran out. `media` is sound that came and was lost. */
+const NEVER_HAD_SOUND = new Set(["start", "connect"]);
+
+/**
+ * A device says the call's sound is gone for good. Only legal while the call
+ * is still RINGING or IN_CALL: a call that already ended is history, and "it
+ * failed" is not a second ending.
+ *
+ * A call that took place is never FAILED (owner, 29/12/2026): it ENDED, its
+ * connection lost, with its length. FAILED is a call that never connected:
+ * one that never got past the ring, or one answered whose sound never came,
+ * which has no length because nobody heard anything. A device from before
+ * 29/12/2026 sends `media` either way and is taken at its word.
+ */
+async function reportFailure(client, { id, actor, stage = null, tenantMeta = null, env = "live" }) {
   const call = await repo.findCall(client, id);
   if (!call || (call.caller_id !== actor.user_id && call.callee_id !== actor.user_id)) {
     throw new AppError("NOT_FOUND", "Call not found", 404);
@@ -499,9 +538,30 @@ async function reportFailure(client, { id, actor, tenantMeta = null, env = "live
   if (fromStatus !== "RINGING" && fromStatus !== "IN_CALL") {
     throw new AppError("CALL_MOVED_ON", "This call has already ended", 409);
   }
+  const tookPlace = !!call.connected_at
+    && (!NEVER_HAD_SOUND.has(stage) || await soundWasUp(call, { slug: (tenantMeta && tenantMeta.slug) || requestContext.getTenant(), env }));
   return endCall(client, {
-    id, fromStatus, status: "FAILED", reason: "ice_failed", tenantMeta, env, actorUserId: actor.user_id,
+    id,
+    fromStatus,
+    ...(tookPlace ? { status: "ENDED", reason: "disconnected" } : { status: "FAILED", reason: "ice_failed" }),
+    tenantMeta,
+    env,
+    actorUserId: actor.user_id,
   });
+}
+
+/** Has either side said its sound is up (the media beat)? */
+async function soundWasUp(call, { slug, env }) {
+  if (!slug) return false;
+  try {
+    const left = await presence.mediaLeftMs(require("../../config/redis").getClient(), {
+      slug, env, userIds: [call.caller_id, call.callee_id], callId: call.call_id,
+    });
+    return left > 0;
+  } catch (err) {
+    logger.warn({ err, callId: call.call_id }, "call: Redis unreadable, so the device's word is taken for whether it had sound");
+    return false;
+  }
 }
 
 /**
@@ -523,7 +583,8 @@ async function endCall(client, {
   const fields = { end_reason: reason };
   if (status === "ENDED" || status === "FAILED") {
     fields.ended_at = new Date().toISOString();
-    fields.duration_seconds = durationSeconds(before);
+    // A FAILED call was never heard, so it has no length.
+    fields.duration_seconds = status === "FAILED" ? 0 : durationSeconds(before);
   }
   const updated = await repo.transition(client, { callId: id, fromStatus, status, fields });
   if (!updated) {
@@ -564,7 +625,7 @@ async function endCall(client, {
     await countCall(updated, "duration_sum", { ...counted, by: Number(updated.duration_seconds) || 0 });
   }
   if (fromStatus === "IN_CALL") {
-    await forgetActiveCall(before, { slug: tenantSlug || (tenantMeta && tenantMeta.slug), env });
+    await forgetMedia(before, { slug: tenantSlug || (tenantMeta && tenantMeta.slug), env });
   }
   // A ring that ends unanswered: replace it on the callee's devices (A7).
   if (fromStatus === "RINGING") {
@@ -598,9 +659,8 @@ function durationSeconds(call) {
  * deadlines (D1); this catches a job that was never queued or was lost.
  *
  * Ends ring calls older than RING_TIMEOUT_S (NO_ANSWER), in-call calls older
- * than MAX_CALL_S (ENDED max_duration) and in-call calls whose two
- * participants have both been gone for LIVENESS_OFFLINE_S (ENDED
- * disconnected). Every end is a guarded transition, so racing a real hang-up
+ * than MAX_CALL_S (ENDED max_duration) and in-call calls nobody is on any more
+ * (ENDED disconnected; livenessVerdict). Every end is a guarded transition, so racing a real hang-up
  * or another replica is harmless. Returns how many it moved and how many
  * calls are still live, so the scheduler can drop an idle tenant.
  */
@@ -617,13 +677,13 @@ async function sweep(client, { tenantSlug = null, tenantMeta = null, env = "live
     if (result) moved += 1;
   }
   const { rows: live } = await client.query(
-    "SELECT call_id, caller_id, callee_id, status FROM comms_call WHERE status IN ('RINGING','IN_CALL')",
+    "SELECT call_id, caller_id, callee_id, status, connected_at FROM comms_call WHERE status IN ('RINGING','IN_CALL')",
   );
   let disconnected = 0;
   for (const call of live) {
     if (call.status !== "IN_CALL") continue;
-    const verdict = await livenessVerdict(call, { tenantSlug, env });
-    if (verdict.gone && await endDisconnected(client, call, { tenantSlug, tenantMeta, env })) disconnected += 1;
+    const out = await judgeLiveness(client, call, { tenantSlug, tenantMeta, env });
+    if (out.moved) disconnected += 1;
   }
   return { moved: moved + disconnected, live: live.length - disconnected };
 }
@@ -676,60 +736,43 @@ async function capCall(client, { callId, tenantMeta = null, env = "live" }) {
 }
 
 /**
- * Are both participants gone, and for long enough (field note FN-1)?
+ * Is nobody on this call any more (field notes FN-1, FN-2 and FN-5)?
  *
- * A participant is gone while none of their sockets is live in presence
- * (smartcomm.presence.js, TTL-bound, so a crashed replica's sockets stop
- * counting within 90 s). `{ gone, dueAt }`: `dueAt` is when both will have
- * been gone for LIVENESS_OFFLINE_S. Any presence failure answers "not gone":
- * liveness must never be what ends a healthy call, and the cap remains.
+ * Judged by the SOUND, whoever is online. Each browser beats over HTTP while
+ * its sound is up; an open socket only says that somebody has Praxis open, and
+ * a dead one says nothing about audio that never touches this process.
+ *
+ * `{ gone, dueAt }`. Gone means: no beat from either side for
+ * LIVENESS_SILENT_S, counted from the answer when there was never one, and
+ * still none at a second check LIVENESS_CONFIRM_S later. `dueAt` is when to
+ * look again. Silence counts only from when an API process was there to hear a
+ * beat, and a first look that is too old is a first look again: a server that
+ * was itself away must never end a healthy call.
+ *
+ * Any Redis failure answers "not gone", and the 30-minute cap remains.
  */
 async function livenessVerdict(call, { tenantSlug, env }, now = Date.now()) {
   if (!tenantSlug) return { gone: false, reason: "no tenant" };
-  let since;
+  const redis = require("../../config/redis").getClient();
+  const who = { slug: tenantSlug, env, userIds: [call.caller_id, call.callee_id], callId: call.call_id };
+  const silentMs = LIVENESS_SILENT_S * 1000;
   try {
-    since = await presence.offlineSince(require("../../config/redis").getClient(), {
-      slug: tenantSlug, env, userIds: [call.caller_id, call.callee_id], now,
-    });
+    const left = await presence.mediaLeftMs(redis, who);
+    if (left > 0) {
+      await presence.clearSilent(redis, who);
+      return { gone: false, dueAt: now + left, reason: "media alive" };
+    }
+    const serving = await presence.servingSince(redis);
+    if (serving === null) return { gone: false, dueAt: now + silentMs, reason: "no server to hear a beat" };
+    const countedFrom = Math.max(new Date(call.connected_at).getTime(), serving);
+    if (now < countedFrom + silentMs) return { gone: false, dueAt: countedFrom + silentMs, reason: "not silent long enough" };
+    const since = await presence.silentSince(redis, { ...who, now });
+    const confirmAt = since + LIVENESS_CONFIRM_S * 1000;
+    if (now < confirmAt) return { gone: false, dueAt: confirmAt, reason: "silent, to be confirmed" };
+    return { gone: true };
   } catch (err) {
-    logger.warn({ err, tenantSlug }, "call liveness: presence unavailable — the 30-minute cap remains the backstop");
-    return { gone: false, reason: "presence unavailable" };
-  }
-  const a = since[call.caller_id];
-  const b = since[call.callee_id];
-  if (a === null || b === null || a === undefined || b === undefined) return { gone: false, reason: "online" };
-  // BOTH gone for the full window (audit B2: the later of the two counts).
-  const dueAt = Math.max(a, b) + LIVENESS_OFFLINE_S * 1000;
-  if (dueAt > now) return { gone: false, dueAt };
-  // The sockets say gone. The sockets are not the call: the audio is
-  // peer-to-peer and never reaches this process, so before ending something
-  // that may still be carrying a conversation, ask the browsers (FN-2).
-  const media = await mediaStillFlowing(call, { tenantSlug, env });
-  if (media.alive) {
-    return { gone: false, dueAt: now + LIVENESS_MEDIA_RECHECK_S * 1000, reason: media.reason };
-  }
-  return { gone: true, dueAt };
-}
-
-/**
- * Is either browser still beating that its media path for THIS call is up
- * (FN-2)? A beat is an HTTP POST, so it survives exactly the failure that
- * makes this question worth asking: a dead WebSocket over live audio.
- *
- * Any failure answers "still flowing", for the same reason a presence failure
- * answers "not gone": liveness must never be the thing that ends a healthy
- * call, and the 30-minute cap is the backstop that cannot be argued with.
- */
-async function mediaStillFlowing(call, { tenantSlug, env }) {
-  try {
-    const beats = await presence.mediaAlive(require("../../config/redis").getClient(), {
-      slug: tenantSlug, env, userIds: [call.caller_id, call.callee_id], callId: call.call_id,
-    });
-    const alive = beats[call.caller_id] === true || beats[call.callee_id] === true;
-    return { alive, reason: alive ? "media alive" : "media silent" };
-  } catch (err) {
-    logger.warn({ err, callId: call.call_id }, "call liveness: media beats unreadable — not ending the call");
-    return { alive: true, reason: "media unknown" };
+    logger.warn({ err, callId: call.call_id }, "call liveness: Redis unreadable — not ending the call");
+    return { gone: false, dueAt: now + silentMs, reason: "unknown" };
   }
 }
 
@@ -783,49 +826,38 @@ async function endDisconnected(client, call, { tenantSlug, tenantMeta, env }) {
   }
 }
 
-/**
- * The liveness job, queued 60 s after a participant's last socket left
- * mid-call. Ends the call if both are gone for the window; if both are gone
- * but not yet for long enough, checks again when they will have been.
- */
-async function checkLiveness(client, { callId, tenantMeta = null, env = "live" }) {
-  const call = await repo.findCall(client, callId);
-  if (!call || call.status !== "IN_CALL") return { moved: false, reason: "not in a call" };
-  const tenantSlug = tenantMeta && tenantMeta.slug;
+/** End the call if nobody is on it; otherwise queue the next look. */
+async function judgeLiveness(client, call, { tenantSlug, tenantMeta, env }) {
   const verdict = await livenessVerdict(call, { tenantSlug, env });
   if (verdict.gone) return { moved: await endDisconnected(client, call, { tenantSlug, tenantMeta, env }) };
   if (verdict.dueAt) {
-    await clock.scheduleLiveness({ callId, tenantMeta, env, atMs: verdict.dueAt + clock.GRACE_MS });
-    return { moved: false, reason: "rechecking" };
+    await clock.scheduleLiveness({ callId: call.call_id, tenantMeta, env, atMs: verdict.dueAt + clock.GRACE_MS });
   }
   return { moved: false, reason: verdict.reason };
 }
 
-/** Both participants' live call, for the disconnect → liveness check. Never throws. */
-async function rememberActiveCall(call, { slug, env }) {
-  if (!slug || !call) return;
-  try {
-    await presence.setActiveCall(require("../../config/redis").getClient(), {
-      slug, env, userIds: [call.caller_id, call.callee_id], callId: call.call_id,
-    });
-  } catch (err) {
-    logger.warn({ err, callId: call.call_id }, "call: could not record the live call — the cap remains the backstop");
-  }
+/**
+ * The liveness job. Every answered call has one, first due LIVENESS_SILENT_S
+ * after the answer; each look queues the next for the moment the newest beat
+ * runs out, so a call whose sound stops is ended LIVENESS_SILENT_S +
+ * LIVENESS_CONFIRM_S after its last beat, and both people are free to call.
+ */
+async function checkLiveness(client, { callId, tenantMeta = null, env = "live" }) {
+  const call = await repo.findCall(client, callId);
+  if (!call || call.status !== "IN_CALL") return { moved: false, reason: "not in a call" };
+  return judgeLiveness(client, call, { tenantSlug: tenantMeta && tenantMeta.slug, tenantMeta, env });
 }
 
-async function forgetActiveCall(call, { slug, env }) {
+/** What Redis holds about a call that has ended. Never throws. */
+async function forgetMedia(call, { slug, env }) {
   if (!slug || !call) return;
   const redis = require("../../config/redis").getClient();
-  const users = { slug, env, userIds: [call.caller_id, call.callee_id], callId: call.call_id };
+  const who = { slug, env, userIds: [call.caller_id, call.callee_id], callId: call.call_id };
   try {
-    await presence.clearActiveCall(redis, users);
+    await presence.clearMediaAlive(redis, who);
+    await presence.clearSilent(redis, who);
   } catch {
-    /* @silent:storage — the key expires on its own (PRESENCE.activeCallS). */
-  }
-  try {
-    await presence.clearMediaAlive(redis, users);
-  } catch {
-    /* @silent:storage — the key expires on its own (PRESENCE.mediaBeatS). */
+    /* @silent:storage — both keys expire on their own within 90 s. */
   }
 }
 
@@ -1059,6 +1091,27 @@ async function listRinging(client, actor) {
   }));
 }
 
+/**
+ * GET /calls/current: the call I am on or that is ringing, from either end, or
+ * null (owner, 29/12/2026). A device learned that only from events, so one it
+ * missed left a call on the server that no screen showed and nobody could end.
+ */
+async function currentCall(client, actor) {
+  const call = await repo.currentCallForUser(client, actor.user_id);
+  if (!call) return null;
+  return {
+    ...publicCall(call),
+    side: call.caller_id === actor.user_id ? "caller" : "callee",
+    since: call.connected_at || call.started_at,
+  };
+}
+
+/** The call's own key for one of its two sides (smartcomm.call.key.js). */
+function keyFor(call, userId, tenantMeta) {
+  const slug = (tenantMeta && tenantMeta.slug) || requestContext.getTenant();
+  return slug ? require("./smartcomm.call.key").issue({ callId: call.call_id, userId, slug }) : null;
+}
+
 /** POST /calls/test-ring — a ring-shaped push to THIS device only (A15). */
 async function testRing(client, { actor, endpoint, nonce = null }) {
   const push = require("../../shared/push/push.service");
@@ -1214,6 +1267,12 @@ async function listCalls(client, actor) {
   return (await repo.listCallsForUser(client, actor.user_id)).map(publicCall);
 }
 
+/** What a page holding only the call's key is told: how the call stands. */
+function heldCallState(call) {
+  const { call_id: id, status, end_reason: reason, connected_at: connectedAt, ended_at: endedAt, duration_seconds: seconds } = call;
+  return { call_id: id, status, end_reason: reason, connected_at: connectedAt, ended_at: endedAt, duration_seconds: seconds };
+}
+
 async function getCall(client, { id, actor }) {
   const ok = await repo.isParticipant(client, { callId: id, userId: actor.user_id });
   if (!ok) throw new AppError("NOT_FOUND", "Call not found", 404);
@@ -1253,10 +1312,12 @@ module.exports = {
   expireRing,
   capCall,
   checkLiveness,
-  LIVENESS_OFFLINE_S,
-  LIVENESS_MEDIA_RECHECK_S,
+  LIVENESS_SILENT_S,
+  LIVENESS_CONFIRM_S,
   recordMediaBeat,
   listCalls,
+  currentCall,
+  heldCallState,
   getCall,
   turnFor,
   iceForToken,

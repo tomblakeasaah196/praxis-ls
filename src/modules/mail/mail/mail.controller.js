@@ -6,6 +6,7 @@ const access = require("./access");
 const sendPoints = require("./sendpoint.service");
 const threads = require("./thread.service");
 const outbox = require("./outbox.service");
+const serverDrafts = require("./server-draft.service");
 const governance = require("../../ai/governance/governance.service");
 const attachments = require("./attachment.service");
 const commands = require("./commands.service");
@@ -274,7 +275,7 @@ module.exports = {
   })),
   cancelSend: asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => outbox.cancel(c, actor(req), req.params.id)) })),
   // Requeues the row that failed, payload and all — see outbox.service.retry.
-  retrySend: asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => outbox.retry(c, actor(req), req.params.id)) })),
+  retrySend: asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => outbox.retry(c, actor(req), req.params.id, { anyway: (req.body || {}).send_anyway === true })) })),
   outbox: asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => outbox.listQueued(c, actor(req), req.query)) })),
 
   /** What "Attach to an Existing Conversation" lists: the mailbox in From, the record's own first (MAIL-1). */
@@ -294,6 +295,12 @@ module.exports = {
     if (!d) return res.status(404).json({ error: { code: "NOT_FOUND", message: "draft not found" } });
     return res.json({ data: d });
   }),
+  // Drafts written in Outlook or another mail program (MAI-33). Scoped to the
+  // MAILBOX, unlike the ones above: whoever opens it in Outlook sees them too.
+  listServerDrafts: asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => serverDrafts.list(c, actor(req), req.query)) })),
+  continueServerDraft: asyncHandler(async (req, res) => res.json({
+    data: await req.identityDb((c) => serverDrafts.open(c, actor(req), req.params.id, { ...req.body, slug: req.tenant && req.tenant.slug })),
+  })),
   discardDraft: asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => outbox.discardDraft(c, actor(req), req.params.id)) })),
 
   // ── PR-1B: attachments on a draft ──

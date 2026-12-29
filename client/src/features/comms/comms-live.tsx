@@ -13,8 +13,8 @@
  *   - it renders the call surfaces (ring, overlay) which live HERE, outside
  *     any feature screen, because a call can be ringing while the user is in
  *     /finance or /wms,
- *   - it owns the audio keep-alive for the duration of a live call (never a
- *     screen wake lock: audit E13),
+ *   - it says when this person is on a call that this device does not hold,
+ *     with End Call (field note FN-5),
  *   - it turns terminal call events into toasts (the honest end-of-call line,
  *     including "missed" and "no answer" — a call that ended is said to have
  *     ended, in the language the user reads in).
@@ -31,10 +31,10 @@ import { getCommsSocket, disconnectCommsSocket } from "@/lib/comms-socket";
 import { unlockAudio, playNotifSound, isAudioBlocked } from "@/lib/notif-sound";
 import {
   useCall, answer, decline, hangup, setMuted, setNoise, wireCallSocket, myUserId,
-  clearSummaryNotice, initCallDeepLink, redial, dismissRedial, resumeAudio, clearElsewhere,
+  clearSummaryNotice, initCallDeepLink, redial, dismissRedial, resumeAudio, endCallAndSettle,
   clearTranscriptionIssue, setAudioRoute, setAudioOutput,
 } from "./call/call-session";
-import { transcriptionReasonSentence } from "./call/call-labels";
+import { transcriptionReasonSentence, callWasLost } from "./call/call-labels";
 import { dialErrorToast, endedToast } from "./call/call-toasts";
 import { parseSummaryLink } from "./call/ring-surface";
 import { CallOverlay } from "./call/call-overlay";
@@ -43,13 +43,13 @@ import { refreshCallCapabilities, resetCallCapabilities, useCallScreen } from ".
 import { useCallPeer } from "./call/call-peer";
 import { useCallVoices } from "./call/call-voice";
 import { IncomingRing } from "./call/incoming-ring";
+import { CallElsewhereLine } from "./call/call-elsewhere-line";
 import { CallRingPrompt } from "./call/call-ring-prompt";
 import { startRingingTitle, stopRingingTitle } from "./call/ring-title";
-import { acquireCallKeepAlive, releaseWakeLock } from "./call/wake-keepalive";
 import { setOnline, useOnline, replaceOnline, lastSeenText } from "./presence";
 import { Button } from "@/components/ui/button";
 import { XIcon } from "@/components/ui/icons";
-import { useCallView, setCallView } from "./call/call-view";
+import { useCallView, setCallView, useStripOnScreen } from "./call/call-view";
 import { CommsDrawer } from "./drawer/comms-drawer";
 
 /** 60 s client-side throttle for the seen beat — the server upserts either
@@ -79,18 +79,17 @@ export function CommsLive() {
       : call.call.caller_id
     : null;
   const peerOnline = useOnline(peerId);
-  // PR-6 (O4): the call's own conversation, when it is the open screen, shows
-  // the ring banner / live strip itself (thread-call-strip.tsx).
-  const openChannel = location.pathname === "/comms"
-    ? new URLSearchParams(location.search).get("channel")
-    : null;
-  const inThread = !!openChannel && call.call?.group_id === openChannel;
+  // PR-6 (O4): the call's own conversation, while it is on screen, shows the
+  // ring banner / live strip itself (thread-call-strip.tsx).
+  const inThread = useStripOnScreen(call.call?.group_id);
   // Full call screen, docked bar, or — in the call's own conversation — the
   // thread strip alone (call-view.ts). A new call starts at "auto".
   const view = useCallView();
   React.useEffect(() => {
     if (call.phase === "idle" || call.phase === "ended") setCallView("auto");
   }, [call.phase]);
+  const livePhase = call.phase === "dialing" || call.phase === "outgoing" || call.phase === "connecting" || call.phase === "in_call"
+    ? call.phase : null;
   const showFull = view === "full" || (view === "auto" && !inThread);
   const design = useCallScreen();
   // The two people on it. Their photo is the one the dialling screen had until
@@ -184,7 +183,8 @@ export function CommsLive() {
          is local to this tab and needs no server round trip. */
   const [ringSoundBlocked, setRingSoundBlocked] = React.useState(false);
   React.useEffect(() => {
-    if (call.phase !== "incoming") return;
+    // Not on a locked screen: the title would say who is calling.
+    if (call.phase !== "incoming" || !authed) return;
     unlockAudio();
     // The telephone ring, not the notification blip (FN-2): this tab is alive
     // even when hidden, and an alive tab may play audio — that is what makes a
@@ -202,13 +202,14 @@ export function CommsLive() {
       clearInterval(t);
       stopRingingTitle();
     };
-  }, [call.phase, call.peerName]);
+  }, [call.phase, call.peerName, authed]);
 
-  /* ── Audio keep-alive for the duration of live media (no screen lock) ── */
-  React.useEffect(() => {
-    if (call.phase === "in_call") acquireCallKeepAlive();
-    else releaseWakeLock();
-  }, [call.phase]);
+  /* ── The call never outlives the app (point 3 of 29/12/2026) ─────────────
+         This component is in every signed-in screen, and stays while the
+         screen is locked. It goes when nobody is signed in any more, here or
+         in another tab, or when a page a stranger reads takes its place.
+         Neither has a call screen, so the call ends, by its own key. */
+  React.useEffect(() => () => void endCallAndSettle(), []);
 
   /* ── Terminal toasts: the honest end-of-call line ────────────────────── */
   React.useEffect(() => {
@@ -216,7 +217,7 @@ export function CommsLive() {
     if (toastedCall.current === call.call.call_id) return;
     toastedCall.current = call.call.call_id;
     const iWasCaller = myUserId() === call.call.caller_id;
-    const line = endedToast(call.endedReason, iWasCaller, call.peerName || "");
+    const line = endedToast(call.endedReason, iWasCaller, call.peerName || "", { lost: callWasLost(call.call) });
     if (line.tone === "error") toast.error(line.text);
     else toast.info(line.text);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -271,6 +272,7 @@ export function CommsLive() {
           onAccept={() => void answer()}
           onAcceptWithoutRecording={() => void answer({ record: false })}
           onDecline={() => void decline()}
+          problem={call.answerError}
           soundBlocked={ringSoundBlocked}
           onEnableSound={() => {
             unlockAudio();
@@ -278,16 +280,16 @@ export function CommsLive() {
           }}
         />
       )}
-      {(call.phase === "dialing" || call.phase === "outgoing" || call.phase === "connecting" || call.phase === "in_call")
-        && view === "bar" && !inThread && (
+      {livePhase && view === "bar" && !inThread && (
         <ActiveCallBar
           design={design}
           name={call.peerName}
           photo={photo}
-          phase={call.phase}
+          phase={livePhase}
           elapsedS={call.elapsedS}
           muted={call.muted}
           peerMuted={call.peerMuted}
+          calledMeanwhile={call.calledMeanwhile}
           recordingEnabled={call.recordingEnabled}
           onMute={() => setMuted(!call.muted)}
           onHangup={() => void hangup()}
@@ -295,15 +297,14 @@ export function CommsLive() {
           onOpenConversation={call.call ? () => navigateRef.current(`/comms?channel=${call.call?.group_id}`) : undefined}
         />
       )}
-      {(call.phase === "dialing" || call.phase === "outgoing" || call.phase === "connecting" || call.phase === "in_call")
-        && showFull && (
+      {livePhase && showFull && (
         <CallOverlay
           design={design}
           name={call.peerName}
           photo={photo}
           me={me}
           voices={voices}
-          phase={call.phase}
+          phase={livePhase}
           onMinimise={() => setCallView("bar")}
           audioBlocked={call.audioBlocked}
           onTapToHear={() => void resumeAudio()}
@@ -311,6 +312,7 @@ export function CommsLive() {
           warning={call.warning}
           muted={call.muted}
           peerMuted={call.peerMuted}
+          calledMeanwhile={call.calledMeanwhile}
           audio={call.audio}
           onAudioRoute={(route) => void setAudioRoute(route)}
           onAudioOutput={(deviceId) => void setAudioOutput(deviceId)}
@@ -325,29 +327,15 @@ export function CommsLive() {
           onToggleNoise={(on) => void setNoise(on)}
         />
       )}
+      {/* A call of mine that this device does not hold. Its row is in the shell;
+          here only while this device's own call screen covers that row. */}
+      <CallElsewhereLine floating />
+      <CallRingPrompt callsAvailable={call.callsAvailable} />
       {/* §4.6's expired-push path: the call is over, so there is no ring to
           show — but there IS a person who just tapped "Answer", and a one-tap
           way to call back is the honest ending. It sits above the toasts and
           below the call surfaces, and it says the call ended rather than
           showing a screen for a call that cannot happen. */}
-      {/* The same person is on a call on another of their devices. A line,
-          not a call screen: this tab is not in that call. */}
-      {call.elsewhere && call.phase === "idle" && (
-        <div
-          role="status"
-          className="fixed bottom-4 left-1/2 z-[64] flex w-[92vw] max-w-md -translate-x-1/2 items-center gap-3 rounded-lg border border-border bg-card p-3 shadow-[var(--shadow-l)] motion-safe:animate-fade-in"
-        >
-          <p className="min-w-0 flex-1 text-sm text-foreground">
-            {call.elsewhere.peerName
-              ? tv("On a call with {{name}} on another device", { name: call.elsewhere.peerName })
-              : tr("On a call on another device")}
-          </p>
-          <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={clearElsewhere} aria-label={tr("Dismiss")} icon={null}>
-            <XIcon width={14} height={14} />
-          </Button>
-        </div>
-      )}
-      <CallRingPrompt callsAvailable={call.callsAvailable} />
       {call.redial && (
         <div
           role="status"

@@ -967,9 +967,9 @@ describe("the folder rail", () => {
   });
 
   it("draws ONE Drafts row, the composer's own, not the mail server's folder", async () => {
-    // The server's DRAFTS folder is where our drafts are NOT (no provider
-    // draft sync), so offering both was two rows called Drafts, one of them
-    // always empty.
+    // The Drafts list holds both: what was begun in Praxis, and what the mail
+    // server's Drafts folder holds. That folder beside it would be two rows
+    // called Drafts.
     render(<RailHarness folders={ALL} />);
     expect(screen.getAllByRole("button", { name: "Drafts" })).toHaveLength(1);
     await userEvent.click(screen.getByRole("button", { name: "Drafts" }));

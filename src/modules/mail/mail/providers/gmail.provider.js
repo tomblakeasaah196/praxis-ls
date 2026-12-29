@@ -81,6 +81,9 @@ const ARCHIVE_QUERY = "-in:inbox -in:sent -in:draft -in:spam -in:trash -in:chats
 /** Messages per listing page, and listing pages per folder per sync. */
 const PAGE_SIZE = 100;
 const PAGES_PER_RUN = 3;
+/** Drafts one sync lists and reads in full; see `listDrafts`. */
+const DRAFTS_LISTED = 500;
+const DRAFTS_READ = 25;
 /** History pages per sync; the cursor moves to the last record read. */
 const HISTORY_PAGES = 20;
 /** See `fetchSince`. A cursor without it was written by the inbox-only adapter. */
@@ -559,6 +562,75 @@ class GmailProvider {
     return { added: [...added], removed, historyId };
   }
 
+  /**
+   * Every draft Gmail holds, as it is now (MAI-33). Gmail gives each save a new
+   * message id and keeps the DRAFT's id, so that is `draftRef`, and the message
+   * id is the version. A draft Praxis has already read in this version (`has`)
+   * is listed and not read again.
+   *
+   * `complete: false` when Google said "slow down" or there are more drafts than
+   * one page: the caller then removes nothing.
+   */
+  async listDrafts(_folderPath, { has = () => false } = {}) {
+    if (this._limited || this._budget < UNITS.list) return { complete: false, drafts: [] };
+    this._turn += 1;
+    let listing;
+    try {
+      listing = await this._req("GET", "/drafts", { params: { maxResults: DRAFTS_LISTED }, patience: 0 });
+    } catch (err) {
+      if (!isRateLimit(err)) throw err;
+      this._limited = true;
+      return { complete: false, drafts: [] };
+    }
+    this._spend(UNITS.list);
+    const drafts = (listing.data.drafts || []).filter((d) => d && d.id && d.message && d.message.id)
+      .map((d) => ({ externalMessageId: d.message.id, draftRef: d.id, version: d.message.id, message: null }));
+    const unread = drafts.filter((d) => !has(d.externalMessageId, d.version)).slice(0, DRAFTS_READ);
+    const { messages } = await this._readSome(unread.map((d) => d.externalMessageId), this._allowance("DRAFT"));
+    const read = new Map(messages.map((m) => [m.externalMessageId, m]));
+    for (const d of drafts) d.message = read.get(d.externalMessageId) || null;
+    return { complete: !listing.data.nextPageToken, drafts };
+  }
+
+  /** One draft in full, files included; see the IMAP adapter. `filesMissing` counts any Gmail would not hand over. */
+  async getDraft({ externalMessageId, draftRef }) {
+    try {
+      const r = draftRef
+        ? (await this._req("GET", `/drafts/${draftRef}`, { params: { format: "full" } })).data.message
+        : (await this._req("GET", `/messages/${externalMessageId}`, { params: { format: "full" } })).data;
+      if (!r || !(r.labelIds || []).includes("DRAFT")) return null;
+      const n = this._normalize(r);
+      const refs = n.attachments;
+      n.attachments = refs.length ? await this._hydrateAttachments(r.id, refs) : [];
+      return { ...n, version: r.id, filesMissing: refs.length - n.attachments.length };
+    } catch (err) {
+      if (status(err) === 404) return null;
+      throw err;
+    }
+  }
+
+  /** Move one draft to Trash, if it is still the save that was sent; see the IMAP adapter. */
+  async trashDraft({ draftRef, externalMessageId, version }) {
+    let id = externalMessageId;
+    if (draftRef) {
+      try {
+        const r = await this._req("GET", `/drafts/${draftRef}`, { params: { format: "minimal" } });
+        id = r.data && r.data.message && r.data.message.id;
+      } catch (err) {
+        if (status(err) === 404) return "MISSING";
+        throw err;
+      }
+    }
+    if (!id || id !== version) return "MISSING";
+    try {
+      await this._req("POST", `/messages/${id}/trash`);
+      return "TRASHED";
+    } catch (err) {
+      if (status(err) === 404) return "MISSING";
+      throw err;
+    }
+  }
+
   /** Where a message is now, from its labels; null when Gmail no longer has it. */
   async locateMessage(externalMessageId) {
     try {
@@ -742,6 +814,8 @@ class GmailProvider {
       ...fromRawHeaders(h),
       to: emailsIn(h("To")),
       cc: emailsIn(h("Cc")),
+      // Only a draft uses it: nobody else is ever told who was copied in secret.
+      bcc: emailsIn(h("Bcc")),
       subject: h("Subject"),
       bodyHtml,
       bodyText: bodyText || m.snippet || null,
@@ -750,6 +824,7 @@ class GmailProvider {
       references: (h("References") || "").split(/\s+/).filter(Boolean),
       receivedAt: m.internalDate ? new Date(Number(m.internalDate)) : new Date(),
       isRead: !labels.includes("UNREAD"),
+      isDraft: labels.includes("DRAFT"),
       messageIdHeader: h("Message-ID"),
       headers,
       // Where it lives now; see LABELS ARE FOLDERS.

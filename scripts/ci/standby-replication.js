@@ -21,12 +21,15 @@
  *   5. the schemas must be identical (a pg_dump of each, the copy's own guard
  *      triggers aside) and every table must hold the same number of rows;
  *   6. taking over: the copies stop, every sequence is set exactly past its
- *      column, and a row can then be written on the copy.
+ *      column, and a row can then be written on the copy;
+ *   7. going home with the company wall on: the main server is rebuilt from the
+ *      copy and handed back, every walled table with the same rows.
  *
  * Environment: the app's DB_* and TENANT_DB_* for the main server (logical
  * replication on), COPY_DB_HOST/COPY_DB_PORT for the copy, and
  * MAIN_DB_HOST_FROM_COPY/MAIN_DB_PORT_FROM_COPY for how the copy's Postgres
- * reaches the main one. Needs pg_dump and psql 16 on the PATH.
+ * reaches the main one, LOCAL_DB_HOST_FROM_MAIN/LOCAL_DB_PORT_FROM_MAIN for
+ * the other way. Needs pg_dump and psql 16 on the PATH.
  */
 "use strict";
 
@@ -48,6 +51,7 @@ fs.writeFileSync(
     `DB_PASSWORD=${env.TENANT_DB_SUPERUSER_PASSWORD || env.DB_PASSWORD}`,
     `DB_NAME=${env.DB_NAME}`,
     `STANDBY_REPL_PASSWORD=${env.STANDBY_REPL_PASSWORD}`,
+    `ENCRYPTION_KEY=${"0".repeat(64)}`, // giveBack signs who is in charge; nothing real reads it
   ].join("\n") + "\n",
 );
 env.STANDBY_ROOT = ROOT;
@@ -197,8 +201,16 @@ async function main() {
   say("5c. the company wall turned on and off (ACC-09): its row rules reach the copy, and hold back no row from it or from the backup");
   await companyWallReachesTheCopy();
 
-  say("6. taking over: copies stopped, every sequence exactly past its column");
+  say("5d. who is past the row rules, on both servers");
+  await rowRuleRights();
+
+  say("6. taking over with the wall on: copies stopped, every sequence exactly past its column");
+  await turnWall("on");
+  await waitInStep([config.DB_NAME, TENANT_DB], { minutes: 10, quiet: true });
   await takeOver();
+
+  say("7. going home with the wall on: the main server rebuilt from the copy, then handed back");
+  await goHome();
 }
 
 /**
@@ -289,12 +301,19 @@ async function backupDumpAsTenantRole() {
   }
 }
 
+/**
+ * A rule that has been through a second dump and restore is the same rule, with
+ * fewer brackets around its ANDs. Only after going home, and only in a CHECK.
+ */
+const oneBracketing = (sql) => sql.replace(/^.* CHECK .*$/gm, (line) => line.replace(/[()]/g, ""));
+
 /** Schemas, row counts and database access, main against copy. */
-async function compareAll() {
+async function compareAll({ home = false } = {}) {
   const failures = [];
   for (const db of [config.DB_NAME, TENANT_DB]) {
-    const a = dumpSchema(config.DB_HOST, config.DB_PORT, db);
-    const b = dumpSchema(env.LOCAL_DB_HOST, env.LOCAL_DB_PORT, db);
+    const read = home ? oneBracketing : (sql) => sql;
+    const a = read(dumpSchema(config.DB_HOST, config.DB_PORT, db));
+    const b = read(dumpSchema(env.LOCAL_DB_HOST, env.LOCAL_DB_PORT, db));
     if (a !== b) {
       const al = a.split("\n");
       const bl = new Set(b.split("\n"));
@@ -384,6 +403,101 @@ async function companyWallReachesTheCopy() {
   }
 }
 
+/** Turn the wall on or off on the main server, as the console's switch does. */
+async function turnWall(state) {
+  const wall = require("../../src/services/tenant/company-wall.service");
+  const cli = m.client(TENANT_DB, { superuser: true });
+  await cli.connect();
+  try {
+    await cli.query("SET search_path = live, public");
+    await cli.query("UPDATE live.feature_state SET state = $1 WHERE feature_key = 'company_wall'", [state]);
+    return await wall.apply(cli);
+  } finally {
+    await cli.end();
+  }
+}
+
+const superuserAt = async (where, database, fn) => {
+  const { Client } = require("pg");
+  const cli = new Client({ host: where.host, port: where.port, database, user: config.TENANT_DB_SUPERUSER, password: config.TENANT_DB_SUPERUSER_PASSWORD });
+  await cli.connect();
+  try {
+    return await fn(cli);
+  } finally {
+    await cli.end();
+  }
+};
+const SERVERS = [["main", agent.CFG.mainDb], ["copy", agent.CFG.localDb]];
+
+/** The replicator past the row rules and the app's login behind them, on both servers. */
+async function rightsAsTheyMustBe(when) {
+  for (const [label, where] of SERVERS) {
+    const { rows } = await superuserAt(where, "postgres", (c) => c.query(
+      "SELECT rolname, rolbypassrls AS past FROM pg_roles WHERE rolname IN ('praxis_replicator', 'ci_tenant_app') ORDER BY 1"));
+    const got = rows.map((r) => `${r.rolname}:${r.past}`).join(" ");
+    if (got !== "ci_tenant_app:false praxis_replicator:true") throw new Error(`${when}, the rights on the ${label} are wrong: ${got}`);
+  }
+}
+
+/** A copy whose logins have the wrong rights is put right by the agent, and says so until then. */
+async function rowRuleRights() {
+  // As the copy was before this right was carried across, and an app login that must never have it.
+  await superuserAt(agent.CFG.localDb, "postgres", async (c) => {
+    await c.query("SET praxis.no_capture = 'on'");
+    await c.query("ALTER ROLE praxis_replicator NOBYPASSRLS");
+    await c.query("ALTER ROLE ci_tenant_app BYPASSRLS");
+  });
+  const asleep = await agent.blindReplicator([config.DB_NAME, TENANT_DB]);
+  if (asleep.length) throw new Error(`with every rule asleep nothing is wrong, yet the agent says: ${asleep.join(" ")}`);
+  await turnWall("on");
+  await waitInStep([TENANT_DB], { minutes: 10, quiet: true });
+  const said = await agent.blindReplicator([config.DB_NAME, TENANT_DB]);
+  if (said.length !== 1 || !said[0].includes("this server") || !said[0].includes(TENANT_DB)) throw new Error(`the agent did not say the copy's replicator is behind the rules: ${JSON.stringify(said)}`);
+  await agent.syncRoles();
+  await rightsAsTheyMustBe("after the agent copied the logins");
+  const after = await agent.blindReplicator([config.DB_NAME, TENANT_DB]);
+  if (after.length) throw new Error(`put right, yet the agent still says: ${after.join(" ")}`);
+  await turnWall("off");
+}
+
+/** Tables with their rules awake, and how many rows each holds. */
+async function walledRows(where) {
+  const { rows } = await superuserAt(where, TENANT_DB, (c) => c.query(
+    "SELECT format('%I.%I', n.nspname, c.relname) AS t FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relrowsecurity ORDER BY 1"));
+  const counts = await agent.countRows(where, TENANT_DB);
+  return Object.fromEntries(rows.map((r) => [r.t, counts[r.t]]));
+}
+
+/**
+ * The way back, with the agent's own code. The main server's databases are set
+ * aside and rebuilt from this side, each table's first copy read as the
+ * replicator of the copy: behind the rules, every walled table would come home
+ * empty. Nothing runs in Docker here, so the agent's calls to stop and start
+ * the app do nothing.
+ */
+async function goHome() {
+  const before = await walledRows(agent.CFG.localDb);
+  const held = Object.values(before).reduce((a, b) => a + b, 0);
+  if (Object.keys(before).length < 200 || !before["live.employee"]) throw new Error(`the wall is not up on the copy: ${Object.keys(before).length} tables, ${held} rows`);
+  fs.writeFileSync(path.join(ROOT, "state", "role"), "active\n");
+  await agent.reverseSync();
+  const until = Date.now() + 15 * 60_000;
+  for (;;) {
+    const states = await agent.returnReadiness();
+    if (states.every((d) => d.level === "ok" && d.tablesTotal > 0 && d.tablesReady === d.tablesTotal)) break;
+    if (Date.now() > until) throw new Error(`the main server did not catch up: ${states.map((d) => `${d.db} ${d.says}`).join("; ")}`);
+    await sleep(3000);
+  }
+  await agent.giveBack();
+  const after = await walledRows(agent.CFG.mainDb);
+  if (JSON.stringify(after) !== JSON.stringify(before)) throw new Error("a walled table came home with other rows than it left with");
+  await rightsAsTheyMustBe("after going home");
+  await waitInStep([config.DB_NAME, TENANT_DB], { minutes: 5, quiet: true });
+  await compareAll({ home: true });
+  say(`   ${Object.keys(before).length} walled tables home with their ${held} rows, and the copy follows again`);
+  say("PASSED: every migration reached the copy; schemas, access and counts identical; take-over and the way back clean, wall on");
+}
+
 async function takeOver() {
   const p = await agent.promoteDatabases();
   if (p.dbs.length !== 2) throw new Error(`expected 2 copies to stop, stopped ${p.dbs.join(", ")}`);
@@ -413,7 +527,6 @@ async function takeOver() {
   }
   say(`   ${rows.length} sequences exactly past their columns`);
   await copy.end();
-  say("PASSED: every migration reached the copy; schemas, access and counts identical; take-over clean");
 }
 
 main().then(
