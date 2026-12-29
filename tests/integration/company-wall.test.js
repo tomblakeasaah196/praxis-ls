@@ -302,7 +302,7 @@ d("The company wall", () => {
   describe("everybody added has a company", () => {
     const wall = require("../../src/services/tenant/company-wall.service");
     const put = (who, wanted) => live.as(who, () => wall.companyFor(su, wanted)).catch((e) => e.code);
-    const login = (who, staff) => live.as(who, () => wall.assertHasCompany(su, staff)).then(() => "fine", (e) => e.code);
+    const login = (who, record) => live.as(who, () => wall.assertHasCompany(su, record)).then(() => "fine", (e) => e.code);
 
     it("puts new staff in the reader's own company, asks a CEO which, and lets only a CEO choose the other", async () => {
       expect(await put(w.abe, undefined)).toBe(w.north.id);

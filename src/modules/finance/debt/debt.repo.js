@@ -151,10 +151,10 @@ const setFiles = (client, id, rows) => replaceAll(client, "debt_file_share", id,
 const setReminders = (client, id, rows) => replaceAll(client, "debt_reminder", id, rows);
 /** Somebody the reader is not shown (the company wall) was not taken off by them: they stay. */
 async function setPeople(client, id, userIds) {
-  const people = `${await identityPrefix(client)}app_user`;
+  const logins = `${await identityPrefix(client)}app_user`;
   await client.query(
     `DELETE FROM debt_reminder_person p WHERE p.debt_engagement_id = $1 AND NOT (p.user_id = ANY($2::uuid[]))
-        AND EXISTS (SELECT 1 FROM ${people} u WHERE u.user_id = p.user_id)`, [id, userIds]);
+        AND EXISTS (SELECT 1 FROM ${logins} u WHERE u.user_id = p.user_id)`, [id, userIds]);
   for (const userId of userIds) {
     await client.query(
       `INSERT INTO debt_reminder_person (debt_engagement_id, user_id) SELECT $1, $2
