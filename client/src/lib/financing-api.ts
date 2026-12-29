@@ -80,13 +80,23 @@ export type LoanRequest = {
   cash_request_id: string; doc_number: string | null; source_kind: "LOAN_REPAYMENT" | "LOAN_ADVANCE" | "LOAN_FEE"; status: string;
   amount: Amount; disbursed_amount: Amount | null; currency: string; line_no: number | null; fee_kind: FinancingFeeKind | null; fee_label: string | null;
 };
+/** A penalty or a new rate, recorded by one person and decided by another. */
+export type LoanChange = {
+  debt_change_id: string; kind: "PENALTY" | "RATE"; on_day: string; amount: Amount | null; rate: Amount | null; note: string | null;
+  status: "PENDING" | "APPROVED" | "REJECTED"; decision_note: string | null; created_by: string | null; created_by_name: string | null;
+};
 /** One payment of a fee paid on its own. */
 export type FeeDue = {
   debt_fee_id: string; kind: FinancingFeeKind; label: string | null; due_on: string; amount: number; status: LineStatus;
   cash_request_id: string | null; request_number: string | null;
 };
 /** What a payment would be, worked out by the server before it is asked for. */
-export type Proposal = { principal: number; interest: number; fees: number; amount: number; total: number; closes: boolean; on: string; currency: string };
+export type Proposal = {
+  principal: number; interest: number;
+  /** Of it, `penalty_late` is for paying late; the rest is recorded already. `late`: what is paid is past its day. */
+  penalty: number; penalty_late: number; late: boolean;
+  fees: number; amount: number; total: number; closes: boolean; on: string; currency: string;
+};
 export type LoanDrawing = Pick<Loan, "debt_engagement_id" | "doc_number" | "status" | "principal" | "currency" | "started_on" | "due_on" | "owed">;
 
 export type LoanDetail = Loan & {
@@ -96,6 +106,9 @@ export type LoanDetail = Loan & {
   decided_at: string | null;
   submitted_at: string | null;
   drawdown_entry_id: string | null;
+  /** A loan we grant that leaves in several parts: what was approved, and the parts that left. `principal` is what left so far. */
+  agreed_principal: Amount | null;
+  parts: { on: string; principal: number }[];
   decimals: number;
   fees: LoanFee[];
   schedule: ScheduleLine[];
@@ -116,6 +129,7 @@ export type LoanDetail = Loan & {
   reminders: (FinancingReminder & { debt_reminder_id: string })[];
   charges: LoanCharge[];
   repayments: LoanRepayment[];
+  changes: LoanChange[];
   requests: LoanRequest[];
   fees_due: FeeDue[];
   /** What paying late comes to by the rate agreed, when a payment is late. */
@@ -208,6 +222,12 @@ export const changeRate = (id: string, body: { from_on: string; rate: number; no
 export const saveTable = (id: string, lines: FinancingLine[]) => tenant<LoanDetail>(`/financing/${id}/schedule`, { method: "PUT", body: { lines } });
 export const saveFiles = (id: string, files: FinancingFile[]) => tenant<LoanDetail>(`/financing/${id}/files`, { method: "PUT", body: { files } });
 export const saveReminders = (id: string, body: FinancingReminders) => tenant<LoanDetail>(`/financing/${id}/reminders`, { method: "PUT", body });
+
+const decideChange = (what: "approve" | "reject" | "withdraw") => (id: string, changeId: string, note?: string) =>
+  tenant<LoanDetail>(`/financing/${id}/changes/${changeId}/${what}`, { method: "POST", ...(note === undefined ? {} : { body: { note } }) });
+export const approveChange = decideChange("approve");
+export const rejectChange = decideChange("reject");
+export const withdrawChange = decideChange("withdraw");
 
 /* ── Repaying ────────────────────────────────────────────────────────────── */
 

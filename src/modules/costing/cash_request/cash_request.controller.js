@@ -4,6 +4,7 @@ const signingProof = require("../../vault/document_signature/signing-proof.servi
 const service = require("./cash_request.service");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { enqueueDocument } = require("../../../services/documents/generate");
+const { pendingApprovalsFor } = require("../../workflow/pending-approval");
 const actor = (req) => req.user || { user_id: null };
 
 /** Context fields that flow through the PATCH body into the request row. */
@@ -13,6 +14,22 @@ const ctxOf = (b) => {
   for (const k of CTX_KEYS) if (b[k] !== undefined) out[k] = b[k];
   return out;
 };
+
+/**
+ * Each request still to be decided, with the step of its approval chain that
+ * waits: the screen answers that step (INV-42). Null with no chain: it is then
+ * validated and approved on the request itself.
+ */
+async function withApproval(req, rows) {
+  const ref = (r) => "cash_request:" + r.cash_request_id;
+  const open = (r) => ["SUBMITTED", "VALIDATED"].includes(r.status);
+  const waiting = await pendingApprovalsFor(req, rows.filter(open).map(ref));
+  return rows.map((r) => {
+    if (!open(r)) return r;
+    const step = waiting.get(ref(r));
+    return { ...r, approval: step && !step.on_record ? step : null };
+  });
+}
 
 module.exports = {
   // "Request payment" from a source's own screen (TRX-33).
@@ -27,11 +44,11 @@ module.exports = {
   setCashAdvance: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.setCashAdvance(c, { id: req.params.id, isCashAdvance: req.body.is_cash_advance, actor: actor(req) })) })),
   payingAccounts: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.payingAccounts(c)) })),
-  list: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.list(c, req.query)) })),
+  list: asyncHandler(async (req, res) => res.json({ data: await withApproval(req, await req.tenantDb((c) => service.list(c, req.query))) })),
   // The KPI strip, over the same filter the page used — so "Approved: 3" means
   // three matching requests, not three on this page.
   kpis: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.kpis(c, req.query)) })),
-  get: asyncHandler(async (req, res) => { const r = await req.tenantDb((c) => service.get(c, req.params.id)); if (!r) throw new AppError("NOT_FOUND", "Cash request not found", 404); res.json({ data: r }); }),
+  get: asyncHandler(async (req, res) => { const r = await req.tenantDb((c) => service.get(c, req.params.id)); if (!r) throw new AppError("NOT_FOUND", "Cash request not found", 404); res.json({ data: (await withApproval(req, [r]))[0] }); }),
   create: asyncHandler(async (req, res) => {
     const b = req.body;
     const data = await req.tenantDb((c) => service.createDraft(c, { dossierId: b.dossier_id, costingId: b.costing_id, requestedBy: b.requested_by, lines: b.lines || [], beneficiary: b.beneficiary, category: b.category, costCenter: b.cost_center, overheadJustification: b.overhead_justification, remarks: b.remarks, disbursementMethod: b.disbursement_method, disbursementDetails: b.disbursement_details, currency: b.currency, exchangeRateToXaf: b.exchange_rate_to_xaf, isCashAdvance: b.is_cash_advance, actor: actor(req) }));

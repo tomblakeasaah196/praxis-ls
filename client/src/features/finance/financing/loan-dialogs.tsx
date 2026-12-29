@@ -164,18 +164,18 @@ export function RateDialog({ loan, onClose, onDone }: LoanDialogProps) {
   const parsed = financing.rateChange.safeParse({ from_on: on, rate: rate === "" ? undefined : Number(rate), note });
   const errors = tried ? errorsOf(parsed) : {};
   return (
-    <Modal open onClose={onClose} title={tr("Change the Rate")} description={tr("The old rate holds until that day. Nothing already recorded is changed.")}>
+    <Modal open onClose={onClose} title={tr("Change the Rate")} description={tr("Somebody else approves it first. The old rate holds until that day.")}>
       <form
         className="space-y-4"
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
           setTried(true);
-          if (parsed.success) void send(() => api.changeRate(loan.debt_engagement_id, parsed.data), tr("The new rate is saved."));
+          if (parsed.success) void send(() => api.changeRate(loan.debt_engagement_id, parsed.data), tr("Sent for approval."));
         }}
       >
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tr("From")} required about={tr("A day already past is put right by one correction, dated today.")} error={errors.from_on && tr(errors.from_on)}>
+          <Field label={tr("From")} required about={tr("A day already past is put right by one correction, dated the day it is approved.")} error={errors.from_on && tr(errors.from_on)}>
             <DateField value={on} min={rules.dayOf(loan.received_on) || undefined} onChange={setOn} />
           </Field>
           <Field label={loan.rate_period === "MONTH" ? tr("New Rate (% a Month)") : tr("New Rate (% a Year)")} required error={errors.rate && tr(errors.rate)}>
@@ -186,7 +186,7 @@ export function RateDialog({ loan, onClose, onDone }: LoanDialogProps) {
           </Field>
         </div>
         {error && <ErrorState message={error} />}
-        <FormButtons busy={busy} onCancel={onClose} saveLabel={tr("Change the Rate")} />
+        <FormButtons busy={busy} onCancel={onClose} saveLabel={tr("Send for Approval")} />
       </form>
     </Modal>
   );

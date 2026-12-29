@@ -313,8 +313,15 @@ async function paidForSource(client, kind, sourceId) {
   return Number(rows[0].paid || 0);
 }
 
+/** Why its chain refused it, as the approver wrote it. */
+async function lastRejectionNote(client, entityRef) {
+  const { rows } = await client.query(
+    "SELECT note FROM approval_task WHERE entity_ref = $1 AND status = 'REJECTED' AND note IS NOT NULL ORDER BY acted_at DESC NULLS LAST LIMIT 1", [entityRef]);
+  return rows[0] ? rows[0].note : null;
+}
+
 module.exports = {
-  askedForSource, requestsForSource, paidForSource,
+  lastRejectionNote, askedForSource, requestsForSource, paidForSource,
   insertCR, getCR, getCRForUpdate, paymentsTotal,
   insertLine, updateLine, deleteLinesExcept, lineIdentities, chartAccounts, listLines,
   insertPayment, listPayments, getPayment, updatePayment,

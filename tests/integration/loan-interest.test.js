@@ -97,7 +97,7 @@ d("loans: interest, files and reminders (real Postgres)", () => {
   test("the rate changes from a day on; said late, one correction puts it right", isolated(async () => {
     const loan = await running(director);
     await on("2026-04-30");
-    const now = await t.loans.changeRate(t.c, { id: loan.debt_engagement_id, data: { from_on: "2026-02-28", rate: 3, note: "New agreement" }, actor: t.boss });
+    const now = await t.agreed("changeRate", loan.debt_engagement_id, { from_on: "2026-02-28", rate: 3, note: "New agreement" });
     // March and April at 3% instead of 2%: 20 000 more each.
     expect(await interest(loan)).toEqual([["INTEREST", "2026-02-28", 40000], ["INTEREST", "2026-03-31", 40000], ["INTEREST", "2026-04-30", 40000], ["CORRECTION", "2026-04-30", 40000]]);
     expect(now.owed.interest).toBe(160000);

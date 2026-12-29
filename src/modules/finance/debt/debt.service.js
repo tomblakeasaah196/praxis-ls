@@ -28,6 +28,8 @@
  *   a loan we grant    the borrower's money, recorded by one person and approved
  *                      by another (debt.receipt)
  *
+ * A penalty and a new rate take two people as well (debt.change).
+ *
  * What a loan owes is worked out, never stored (debt.repo OWED).
  */
 "use strict";
@@ -43,6 +45,10 @@ const costs = require("./debt.costs");
 const reminders = require("./debt.reminders");
 const requests = require("./debt.request");
 const receipts = require("./debt.receipt");
+const repayments = require("./debt.repayment");
+const penalties = require("./debt.penalty");
+const changes = require("./debt.change");
+const payout = require("./debt.payout");
 const { cover } = require("./debt.cover");
 const agenda = require("./debt.agenda");
 const overdraft = require("./debt.overdraft");
@@ -343,15 +349,6 @@ async function cancel(client, { id, note, actor = {} }) {
 
 /* ── The money comes in ──────────────────────────────────────────────────── */
 
-/** What the bank keeps back, each fee at its own figure when the bank kept another. */
-function keptFees(fees, given, loan, decimals) {
-  const typed = new Map((given || []).map((g) => [g.debt_fee_id, Number(g.amount)]));
-  return fees.filter((f) => f.taken === "WITHHELD").map((f) => ({
-    debt_fee_id: f.debt_fee_id,
-    amount: typed.has(f.debt_fee_id) ? round(typed.get(f.debt_fee_id), decimals) : rules.feeAmount(f, { principal: Number(loan.principal), limit: Number(loan.line_limit || loan.principal), decimals }),
-  })).filter((f) => f.amount > 0);
-}
-
 /**
  * The money reached our account, or the leased thing was handed over: the loan
  * runs from that day. When it is not the day the terms said, our table is
@@ -377,7 +374,7 @@ async function receive(client, { id, data, actor = {} }) {
       entry = await entries.handedOver(client, { loan: row, partyAccount: row.coa_code, on, actor });
     } else {
       account = await accounts.ourAccount(client, { id: data.treasury_account_id || loan.treasury_account_id, entityId: loan.entity_id });
-      kept = keptFees(await repo.fees(client, id), data.fees, row, decimals);
+      kept = payout.keptFees(await repo.fees(client, id), data.fees, row, decimals);
       upfront = data.interest_kept === null || data.interest_kept === undefined
         ? rules.upfrontInterest(financing.termsOf(running), { decimals })
         : takes(loan) === "DISCOUNT" ? round(data.interest_kept, decimals) : 0;
@@ -424,32 +421,32 @@ async function undoReceive(client, { id, note, actor = {} }) {
   });
 }
 
-/** The payment request of a loan we grant was paid: the loan runs. Inside the request's transaction. */
-async function paidOut(client, { id, paidOn, entry, fullyPaid, treasuryAccountId, actor = {} }) {
-  if (!fullyPaid) return null;
+/**
+ * The payment request of a loan we grant was paid, in full or in part: the loan
+ * runs, and owes what has left so far (debt.payout). Inside the request's
+ * transaction.
+ */
+async function paidOut(client, { id, paidOn, entry, treasuryAccountId, actor = {} }) {
   const loan = await held(client, id);
-  if (loan.status !== "APPROVED") return loan;
-  const decimals = await decimalsOf(client, loan.currency);
-  const kept = keptFees(await repo.fees(client, id), null, loan, decimals);
-  const amount = clean(kept.reduce((a, f) => a + f.amount, 0));
-  if (amount > 0) {
-    const own = await entries.feeKept(client, { loan, partyAccount: loan.coa_code, on: paidOn, amount, actor });
+  if (!["APPROVED", "ACTIVE"].includes(loan.status)) return loan;
+  const { row, fees, first } = await payout.partLeft(client, loan, { entryId: entry ? entry.entry_id : null, treasuryAccountId });
+  if (fees.length) {
+    const own = await entries.feeKept(client, { loan, partyAccount: loan.coa_code, on: paidOn, amount: clean(fees.reduce((a, f) => a + f.amount, 0)), actor });
     const by = await resolveActorId(client, actor.user_id);
-    for (const f of kept) await repo.insertCharge(client, { debt_engagement_id: id, kind: "FEE", charged_on: paidOn, booked_on: paidOn, amount: f.amount, owed: false, debt_fee_id: f.debt_fee_id, entry_id: own.entry_id, created_by: by });
+    for (const f of fees) await repo.insertCharge(client, { debt_engagement_id: id, kind: "FEE", charged_on: paidOn, booked_on: paidOn, amount: f.amount, owed: false, debt_fee_id: f.debt_fee_id, entry_id: own.entry_id, created_by: by });
   }
-  const row = await repo.update(client, id, { status: "ACTIVE", received_on: paidOn, drawdown_entry_id: entry ? entry.entry_id : null, treasury_account_id: treasuryAccountId || loan.treasury_account_id });
-  if (rules.dayOf(loan.started_on) !== paidOn) await tables.rework(client, row, decimals);
   await started(client, row, actor);
-  await emitEvent(client, { eventTypeKey: events.DRAWDOWN, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });
+  if (first) await emitEvent(client, { eventTypeKey: events.DRAWDOWN, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });
   await log(client, events.DRAWDOWN, id, { before: loan, after: row, actor });
   return row;
 }
 
-/** What a loan we grant pays out: the loan, less the fee we keep back. */
-async function toPayOut(client, loan) {
-  const decimals = await decimalsOf(client, loan.currency);
-  const kept = keptFees(await repo.fees(client, loan.debt_engagement_id), null, loan, decimals);
-  return rules.moneyReceived(loan.principal, kept.map((f) => f.amount));
+/** Nothing more will leave: a loan already paid back in full ends here. */
+async function payoutClosed(client, { id, actor = {} }) {
+  const row = await held(client, id);
+  if (row.status !== "ACTIVE") return;
+  const paid = (await repo.repayments(client, id)).filter((r) => r.status === "POSTED");
+  if (paid.length) await repayments.endIfPaid(client, await repo.get(client, id), { on: paid[paid.length - 1].paid_on, actor });
 }
 
 /** A credit line given back, a guarantee released, an overdraft withdrawn. */
@@ -491,24 +488,6 @@ async function recordInterest(client, { id, actor = {} }) {
   return atomically(client, async () => {
     const loan = await held(client, id);
     if (!monthly.runs(loan)) throw new AppError("BAD_STATE", "Only a loan that is running bears interest.", 409);
-    await caughtUp(client, loan, actor);
-    return get(client, id);
-  });
-}
-
-/**
- * The rate changes from a day on. A loan that follows a repayment table takes
- * the lender's new table instead: its amounts are the bank's, not our rate's.
- */
-async function changeRate(client, { id, data, actor = {} }) {
-  return atomically(client, async () => {
-    const loan = await held(client, id);
-    if (!monthly.runs(loan)) throw new AppError("BAD_STATE", "Only the rate of a loan that is running can change.", 409);
-    if (loan.interest_on === "TABLE") throw new AppError("FOLLOWS_A_TABLE", "This loan follows a repayment table. Ask for the new one and enter it under Repayment Table.", 409);
-    if (["NONE", "UPFRONT"].includes(loan.interest_method)) throw no("rate", "This loan bears no interest month by month.");
-    if (data.from_on < rules.dayOf(loan.received_on)) throw no("from_on", "Choose a day after the loan started.");
-    await repo.setRate(client, id, { ...data, created_by: await resolveActorId(client, actor.user_id) });
-    await log(client, events.RATE, id, { after: data, actor });
     await caughtUp(client, loan, actor);
     return get(client, id);
   });
@@ -576,18 +555,18 @@ async function get(client, id) {
     people: await repo.people(client, id), reminders: await repo.reminders(client, id),
     charges: await repo.charges(client, id), repayments: await repo.repayments(client, id),
     requests: await repo.requests(client, id), fees_due: await requests.feesDue(client, loan, { today, decimals }),
-    penalty: latePenalty(loan, lines, { today, decimals }),
+    penalty: await latePenalty(client, loan, lines, { today, decimals }), changes: await repo.changes(client, id), parts: await payout.partsOf(client, loan),
     ...(takes(loan) === "OVERDRAFT" && ["ACTIVE", "SETTLED"].includes(loan.status) ? { overdraft: await overdraft.standing(client, loan, { rates, today, decimals }) } : {}),
     ...(isLine ? { drawn, available: clean(Number(loan.principal) - drawn), drawings: (await repo.drawings(client, id)).map((d) => ({ ...d, owed: owedOn(d) })) } : {}),
   };
 }
 
-/** What the lender may ask for paying late, by the rate agreed: a figure to start from, his own is the one recorded. */
-function latePenalty(loan, lines, { today, decimals }) {
-  const late = loan.status === "ACTIVE" && Number(loan.penalty_rate) > 0 ? lines.filter((l) => l.left > 0 && l.due_on < today) : [];
+/** What paying late comes to today by the rate agreed, for the days no penalty was said for yet: the figure to start from. */
+async function latePenalty(client, loan, lines, { today, decimals }) {
+  const all = lines.length ? lines : penalties.whole(loan, clean(owedOn(loan).total - penalties.recorded(loan)), today);
+  const late = await penalties.byRate(client, loan, all, { on: today, decimals });
   if (!late.length) return null;
-  const amount = clean(late.reduce((a, l) => a + rules.latePenalty({ amount: l.left, rate: loan.penalty_rate, days: rules.daysBetween(l.due_on, today), decimals }), 0));
-  return { amount, days: rules.daysBetween(late[0].due_on, today), lines: late.length };
+  return { amount: clean(late.reduce((a, l) => a + l.amount, 0)), days: Math.max(...late.map((l) => l.days)), lines: late.length };
 }
 
 /** How far ahead the account that pays is watched on a loan's page. */
@@ -676,7 +655,7 @@ async function summary(client) {
   };
 }
 
-/* Asked for in debt.request, recorded in debt.receipt: each answers with the loan as it stands after. */
+/* Asked for in debt.request, recorded in debt.receipt and debt.change: each answers with the loan as it stands after. */
 const answering = (act) => async (client, o) => {
   await act(client, o);
   return get(client, o.id);
@@ -692,7 +671,11 @@ const recordRepaid = answering(receipts.record);
 const approveRepaid = answering(receipts.approve);
 const rejectRepaid = answering(receipts.reject);
 const withdrawRepaid = answering(receipts.withdraw);
-const addPenalty = answering(receipts.penalty);
+const addPenalty = answering(changes.penalty);
+const changeRate = answering(changes.rate);
+const approveChange = answering(changes.approve);
+const rejectChange = answering(changes.reject);
+const withdrawChange = answering(changes.withdraw);
 const { proposal } = requests;
 
 const parties = (client) => repo.listParties(client);
@@ -737,8 +720,8 @@ onApproved.registerReject("debt_engagement", async (client, { id, entityRef, act
 });
 
 module.exports = {
-  create, revise, updateDetails, approve, reject, cancel, receive, undoReceive, paidOut, toPayOut, close,
+  create, revise, updateDetails, approve, reject, cancel, receive, undoReceive, paidOut, payoutClosed, toPayOut: payout.toPayOut, close,
   followBankTable, setFiles, setReminders, recordInterest, changeRate, get, history, list, summary, choices, parties, updateParty, owedOn, isMoney,
-  proposal, ask, askFee, bankTook, recordRepaid, approveRepaid, rejectRepaid, withdrawRepaid, addPenalty,
+  proposal, ask, askFee, bankTook, recordRepaid, approveRepaid, rejectRepaid, withdrawRepaid, addPenalty, approveChange, rejectChange, withdrawChange,
   agenda: agenda.within, accountsUsed: headings.list, chooseAccounts: headings.choose,
 };

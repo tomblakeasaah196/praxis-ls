@@ -17,6 +17,7 @@ const { loan: rules, financing } = require("@praxis/shared");
 const repo = require("./debt.repo");
 const entries = require("./debt.entries");
 const costs = require("./debt.costs");
+const { partsOf } = require("./debt.payout");
 const { decimalsOf } = require("../../../shared/finance/currency-decimals");
 const { audit, resolveActorId } = require("../../../shared/events/emit");
 const events = require("./debt.events");
@@ -37,7 +38,7 @@ async function dueBy(client, loan, { to, decimals }) {
   const rows = lines.length
     ? rules.interestCalendar(terms, lines.map((l) => ({ no: l.line_no, due_on: l.due_on, principal: l.principal, interest: l.interest })), { decimals })
     : rules.interestDue(terms, {
-      to, decimals, rates: await repo.rateChanges(client, id),
+      to, decimals, rates: await repo.rateChanges(client, id), parts: await partsOf(client, loan),
       repayments: (await repo.repayments(client, id)).filter((r) => r.status === "POSTED").map((r) => ({ on: r.paid_on, principal: r.principal_part, interest: r.interest_part })),
     }).filter((r) => !r.part);
   const byDay = new Map();

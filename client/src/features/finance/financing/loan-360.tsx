@@ -118,7 +118,7 @@ function Band({ loan }: { loan: api.LoanDetail }) {
   return (
     <KpiRow stack>
       {["ACTIVE", "SETTLED"].includes(loan.status) && <KpiTile label={lent ? tr("Still Owed to Us") : tr("Still Owed")} value={money(loan.owed.total, ccy)} hint={loan.owed.interest > 0 ? tv("of which {{amount}} interest", { amount: money(loan.owed.interest, ccy) }) : undefined} />}
-      <KpiTile label={lent ? tr("Amount Lent") : tr("Amount Borrowed")} value={money(loan.principal, ccy)} />
+      <KpiTile label={lent ? tr("Amount Lent") : tr("Amount Borrowed")} value={money(loan.principal, ccy)} hint={Number(loan.agreed_principal) > Number(loan.principal) ? tv("of {{amount}} approved", { amount: money(loan.agreed_principal, ccy) }) : undefined} />
       {loan.next && <KpiTile label={tr("Next Payment")} value={money(loan.next.payment, ccy)} hint={dateFmt(loan.next.due_on)} tone={loan.next.late ? "bad" : "accent"} />}
       {f && f.to_repay > 0 && <KpiTile label={lent ? tr("Total We Get Back") : tr("Total to Repay")} value={money(f.to_repay, ccy)} />}
       {f && f.a_month > 0 && <KpiTile label={tr("Interest a Month")} value={money(f.a_month, ccy)} />}
@@ -195,7 +195,9 @@ type Moved = { key: string; on: string; what: string; note?: string; amount: num
 /** Everything that moved on the loan, in the order of its days. */
 function movements(loan: api.LoanDetail): Moved[] {
   const out: Moved[] = [];
-  if (loan.received_on && isMoney(loan)) {
+  if (loan.parts.length) {
+    for (const p of loan.parts) out.push({ key: `part${p.on}`, on: p.on, amount: p.principal, what: tr("Money Handed Over"), note: loan.treasury_account_label || undefined });
+  } else if (loan.received_on && isMoney(loan)) {
     out.push({
       key: "in", on: loan.received_on, amount: Number(loan.principal),
       what: loan.origin === "OPENING" ? tr("Balance Brought In") : isLent(loan) ? tr("Money Handed Over") : takes(loan) === "LEASE" ? tr("Handed Over to Us") : tr("Money Received"),
@@ -385,6 +387,7 @@ const EVENT_WORDS: Record<string, string> = {
   "debt.created": "Recorded", "debt.updated": "Changed", "debt.engaged": "Sent for approval", "debt.approved": "Approved", "debt.rejected": "Not approved",
   "debt.cancelled": "Cancelled", "debt.drawdown": "Money recorded", "debt.drawdown_undone": "Money taken back", "debt.repaid": "Repaid", "debt.settled": "Closed", "debt.interest_charged": "Interest recorded",
   "debt.payment_asked": "Payment asked for", "debt.repayment_recorded": "Repayment recorded, waiting for approval", "debt.repayment_refused": "Repayment refused", "debt.penalty_charged": "Penalty added", "debt.rate_changed": "Rate changed",
+  "debt.change_recorded": "Penalty or new rate recorded, waiting for approval", "debt.change_refused": "Penalty or new rate refused",
   "debt.table_changed": "The bank's table entered", "debt.files_changed": "Files changed", "debt.reminders_changed": "Reminders changed",
 };
 
@@ -401,7 +404,7 @@ function HistoryTab({ id }: { id: string }) {
           <li key={i} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-2 text-sm">
             <span className="min-w-0">
               <span className="font-medium text-foreground">{tr(EVENT_WORDS[h.action])}</span>
-              {h.note && ["debt.rejected", "debt.cancelled", "debt.repayment_refused", "debt.penalty_charged"].includes(h.action) ? <span className="block text-muted-foreground">{h.note}</span> : null}
+              {h.note && ["debt.rejected", "debt.cancelled", "debt.repayment_refused", "debt.change_refused", "debt.penalty_charged"].includes(h.action) ? <span className="block text-muted-foreground">{h.note}</span> : null}
             </span>
             <span className="micro">{[h.by, dateTimeFmt(h.at)].filter(Boolean).join(", ")}</span>
           </li>
