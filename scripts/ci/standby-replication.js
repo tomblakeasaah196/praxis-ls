@@ -194,6 +194,9 @@ async function main() {
   await waitInStep([config.DB_NAME, TENANT_DB], { minutes: 20 });
   await compareAll();
 
+  say("5c. the company wall turned on and off (ACC-09): its row rules reach the copy, and hold back no row from it or from the backup");
+  await companyWallReachesTheCopy();
+
   say("6. taking over: copies stopped, every sequence exactly past its column");
   await takeOver();
 }
@@ -329,6 +332,54 @@ async function compareAll() {
   if (accMain !== accCopy) failures.push(`database access differs:\n  main: ${accMain}\n  copy: ${accCopy}`);
   else say("   database access and per-role settings identical");
   if (failures.length) throw new Error(failures.join("\n"));
+}
+
+/**
+ * With the wall on, every ordinary login reads through row rules. The copy must
+ * have the same rules awake (it may have to take over), every row must still
+ * reach it, a table copied from scratch included, and the backup must still
+ * hold everybody.
+ */
+async function companyWallReachesTheCopy() {
+  const wall = require("../../src/services/tenant/company-wall.service");
+  const { dumpLogin } = require("../../src/services/platform/dump-login");
+  const cli = m.client(TENANT_DB, { superuser: true });
+  await cli.connect();
+  const flip = async (state) => {
+    await cli.query("INSERT INTO live.feature_state (feature_key, state, source) VALUES ('company_wall', $1, 'override') ON CONFLICT (feature_key) DO UPDATE SET state = EXCLUDED.state", [state]);
+    const out = await wall.apply(cli);
+    await waitInStep([TENANT_DB], { minutes: 10, quiet: true });
+    await compareAll();
+    return out;
+  };
+  try {
+    await cli.query("INSERT INTO live.corporate_entity (code, legal_name, country_code) VALUES ('WN', 'Wall North', 'CM'), ('WS', 'Wall South', 'CM')");
+    const on = await flip("on");
+    if (!on.on || on.changed < 200) throw new Error(`the wall was not turned on: ${JSON.stringify(on)}`);
+    await cli.query("INSERT INTO live.employee (full_name, entity_id) SELECT 'Wall ' || code, entity_id FROM live.corporate_entity WHERE code IN ('WN', 'WS')");
+
+    // A new copy of a table reads it as the replicator's login, which must be
+    // past the rules: behind them it would copy no staff and call that done.
+    const repl = await cli.query("SELECT rolbypassrls AS ok FROM pg_roles WHERE rolname = 'praxis_replicator'");
+    if (!repl.rows[0] || repl.rows[0].ok !== true) throw new Error("the replicator's login is behind the row rules");
+
+    const meta = { slug: "standbycheck", db_host: config.DB_HOST, db_port: Number(config.DB_PORT), db_name: TENANT_DB, app_role: null, secret_ref: null };
+    const login = await dumpLogin(meta);
+    if (login.source !== "superuser") throw new Error(`the backup would dump a walled database as ${login.user}, from behind the wall`);
+    const out = path.join(ROOT, "tenant-walled.sql");
+    execFileSync("pg_dump", ["--data-only", "--table=live.employee", "-h", meta.db_host, "-p", String(meta.db_port), "-U", login.user, "-f", out, TENANT_DB], {
+      env: { ...env, PGPASSWORD: login.password },
+      stdio: ["ignore", "ignore", "pipe"],
+    });
+    const text = fs.readFileSync(out, "utf8");
+    for (const name of ["Wall WN", "Wall WS"]) {
+      if (!text.includes(name)) throw new Error(`the backup of a walled database is missing "${name}"`);
+    }
+    await flip("off");
+    say(`   ${on.changed} tables ruled and released on both servers, nobody missing from the copy or the backup`);
+  } finally {
+    await cli.end();
+  }
 }
 
 async function takeOver() {

@@ -32,6 +32,7 @@
 "use strict";
 
 const path = require("path");
+const { SYSTEM } = require("../../src/shared/db/viewer");
 require("dotenv").config({ path: path.resolve(__dirname, "../../.env") });
 
 const rules = require("../../src/services/signatures/paper-rules");
@@ -115,7 +116,7 @@ async function main() {
   }
   out(apply ? `APPLYING: ${slug}, ${env}.` : `COUNT ONLY: ${slug}, ${env}. Nothing is written. Add --apply to file them.`);
   const { byType, changed } = await registry.withTenantConnection(meta, env, (client) =>
-    fileAll(client, { env, origin: originForSlug(meta.slug), apply, say: out }));
+    fileAll(client, { env, origin: originForSlug(meta.slug), apply, say: out }), { viewer: SYSTEM });
   if (!byType.size) out("No signed paper.");
   for (const [docType, count] of byType) {
     out(`${docType}`);

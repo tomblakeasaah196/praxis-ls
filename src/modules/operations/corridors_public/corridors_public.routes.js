@@ -17,10 +17,13 @@
 
 const express = require("express");
 const { makeLimiter } = require("../../../shared/http/rate-limit");
+const { publicReader } = require("../../../middleware/public-reader");
 const { asyncHandler } = require("../../../utils/errors");
 const service = require("./corridors_public.service");
 
 const router = express.Router();
+// Nobody is signed in here: the company wall is told so (ACC-09).
+router.use(publicReader);
 const limit = makeLimiter({ name: "corridors-public", max: 120, windowMs: 15 * 60 * 1000 });
 
 router.get("/", limit, asyncHandler(async (req, res) => res.json({

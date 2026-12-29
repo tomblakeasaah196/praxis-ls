@@ -36,6 +36,7 @@ const shareCard = require("../../services/share-card/share-card.service");
 const publicBody = require("./public-body");
 const aiProfile = require("../../modules/site/site_settings/site_ai_profile");
 const siteIcons = require("./public-icons");
+const { SYSTEM } = require("../db/viewer");
 
 /**
  * Hosts that must answer `noindex` and a blanket robots Disallow.
@@ -114,7 +115,7 @@ async function withTenant(host, fn) {
   // LIVE schema, always: these pages are the shop window, and a sandbox row has
   // no business being described to a crawler. Mirrors `req.tenantDbIn("live")`,
   // which every public route already pins itself to.
-  return registry.withTenantConnection(meta, "live", fn);
+  return registry.withTenantConnection(meta, "live", fn, { viewer: SYSTEM });
 }
 
 /**

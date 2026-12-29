@@ -28,10 +28,13 @@
 
 const express = require("express");
 const { makeLimiter } = require("../../../shared/http/rate-limit");
+const { publicReader } = require("../../../middleware/public-reader");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const links = require("../triage/secure-link.service");
 
 const router = express.Router();
+// Nobody is signed in here: the company wall is told so (ACC-09).
+router.use(publicReader);
 
 /**
  * 60 per 15 minutes per IP. Generous for a person opening a link a few times

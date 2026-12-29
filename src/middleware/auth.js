@@ -63,6 +63,12 @@ async function authMiddleware(req, _res, next) {
     throw new AppError("NO_TENANT_CONTEXT", "tenantContext must run before authMiddleware", 500);
   }
 
+  // From here on the database answers as this person (the company wall, ACC-09).
+  // The id comes from the verified token, and set before the first query it
+  // costs one write for the whole request. A token that turns out to be revoked
+  // is refused below, before any handler reads anything.
+  if (req.viewAs) req.viewAs(payload.sub);
+
   // Cached auth projection (30 s TTL + event invalidation on deactivate/
   // role change/session revoke) — saves a DB round-trip on every request.
   // Resolved against the env-independent identity schema (req.identityDb) so a

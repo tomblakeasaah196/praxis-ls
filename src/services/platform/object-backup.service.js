@@ -41,6 +41,7 @@ const crypto = require("crypto");
 // resolution, and every tenant login timed out. A sweep may be slow; it may
 // not make a user request slow. See services/platform/db.js.
 const _db = require("./db");
+const { SYSTEM } = require("../../shared/db/viewer");
 // Resolved per call, and tolerant of a double that stubs only `query`: the
 // unit tests replace this whole module, and which POOL a query used is not
 // what they are asserting — the SQL is. Production always exports both.
@@ -141,7 +142,7 @@ async function tenantObjects(meta) {
       out.push(...rows);
     }
     return out;
-  });
+  }, { viewer: SYSTEM });
 }
 
 /**
