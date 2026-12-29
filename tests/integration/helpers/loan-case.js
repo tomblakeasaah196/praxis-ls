@@ -135,5 +135,11 @@ module.exports = function loanCase() {
     return t.requests.disburse(t.c, { id, entryDate: on, treasuryAccountId: from.treasury_account_id, actor: t.boss });
   };
 
-  return Object.assign(t, { one, tag, account: (...a) => t.openAccount(...a), setUp, tearDown, isolated, refused, legs, holds, checkLedger, form, record, approved, received, running, approveRequest, payRequest, ...chain });
+  /** A penalty (`addPenalty`) or a new rate (`changeRate`), recorded by one person and approved by another. */
+  const agreed = async (act, id, data) => {
+    const { changes } = await t.loans[act](t.c, { id, actor: t.clerk, data });
+    return t.loans.approveChange(t.c, { id, changeId: changes.find((x) => x.status === "PENDING").debt_change_id, actor: t.boss });
+  };
+
+  return Object.assign(t, { agreed, one, tag, account: (...a) => t.openAccount(...a), setUp, tearDown, isolated, refused, legs, holds, checkLedger, form, record, approved, received, running, approveRequest, payRequest, ...chain });
 };

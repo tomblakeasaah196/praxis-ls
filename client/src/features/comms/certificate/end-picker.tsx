@@ -127,7 +127,7 @@ export function EndPicker({
                 key={m.message_id}
                 data-message={m.message_id}
                 className={cn(
-                  "relative m-1 before:content-none flex cursor-pointer items-start gap-2.5 rounded-md px-2.5 py-2 text-sm transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
+                  "relative m-1 flex cursor-pointer items-start gap-2.5 rounded-md px-2.5 py-2 text-sm transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
                   on ? INDEX_ROW_OPEN : INDEX_ROW_IDLE,
                 )}
               >

@@ -52,7 +52,7 @@ const RENT_UTILITY_CATEGORIES = ["RENT", "UTILITIES"];
 const RENT_UTILITY_ACCOUNTS = ["6221", "6282", "6052"];
 
 /** What a loan's repayment request calls its lines (debt.request.js): the interest is owed on the lender's account too, so its account cannot tell. */
-const LOAN_COST_LINES = ["Interest", "Fees"];
+const LOAN_COST_LINES = ["Interest", "Penalty", "Fees"];
 
 const starts = (acct, prefixes) => prefixes.some((p) => acct.startsWith(p));
 

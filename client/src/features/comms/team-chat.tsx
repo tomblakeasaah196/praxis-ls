@@ -303,13 +303,12 @@ function ChannelRow({
       className={cn(
         "relative flex w-full items-center gap-2.5 rounded-2xl px-2.5 py-2.5 text-left transition-colors",
         // The open conversation is marked the way every other list in the
-        // product marks its open row (IndexRow): the tinted ground and the
-        // rail. It used `bg-primary/10 ring-primary/25`, and neither compiles:
+        // product marks its open row (IndexRow): the tinted ground and the name
+        // in the accent. It used `bg-primary/10 ring-primary/25`, and neither compiles:
         // `--primary` is a plain colour variable, which takes no opacity. So
         // the open row had NO ground, and its ring fell back to Tailwind's
         // default blue, on a white-label product. Seen 17 Nov 2026, when the
         // Client inbox beside it marked its open row and this one did not.
-        "before:absolute before:inset-y-1 before:left-1 before:w-[3px] before:rounded-full before:transition-colors before:content-['']",
         active ? INDEX_ROW_OPEN : INDEX_ROW_IDLE,
       )}
     >
@@ -322,9 +321,8 @@ function ChannelRow({
           <span
             className={cn(
               "flex items-center gap-1 truncate text-[12.5px]",
-              unread > 0
-                ? "font-semibold text-foreground"
-                : "text-muted-foreground",
+              unread > 0 && "font-semibold",
+              active ? "text-primary-ink" : unread > 0 ? "text-foreground" : "text-muted-foreground",
             )}
           >
             {isDirect && (

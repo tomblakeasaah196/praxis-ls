@@ -224,7 +224,7 @@ export function MailsTab({
               className={cn("flex w-full flex-col gap-0.5 p-3 text-left transition-colors", isOpen ? "index-row-open" : "hover:bg-muted")}
             >
               <span className="flex w-full items-baseline justify-between gap-3">
-                <span className="min-w-0 truncate text-sm font-semibold text-foreground">
+                <span className="min-w-0 truncate text-sm font-semibold">
                   {t.last_from_name || t.last_from_address}
                   {t.message_count > 1 ? <span className="num ml-1.5 font-normal text-muted-foreground">{t.message_count}</span> : null}
                 </span>

@@ -174,6 +174,9 @@ function fakeClient(initial, { advances = [], days = null, accounts = [] } = {})
       if (/^WITH day AS .* FROM entity_tax_registration/.test(s))
         return { rows: [{ registrations: 0, registered: 0, regime: null, tax_code_id: "vat", code: "TVA_STD", rate_percent: "19.2500" }] };
       if (/^SELECT di\.dictionary_item_id, svat\./.test(s) || /FROM tax_code t LEFT JOIN LATERAL/.test(s)) return { rows: [] };
+      // No credit note freed money of a receipt on this file (INV-54). What one
+      // frees is proven in tests/integration/receipts-follow-the-money.
+      if (/^SELECT r\.receipt_id, .* AS released FROM payment_receipt r WHERE/.test(s)) return { rows: [] };
       // An invoice is in francs, which have no cents (E2E-83).
       if (/^SELECT decimals FROM currency WHERE code = \$1$/.test(s)) return { rows: [{ decimals: 0 }] };
 

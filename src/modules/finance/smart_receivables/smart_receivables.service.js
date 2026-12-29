@@ -1,7 +1,8 @@
 /**
  * Smart Receivables (MOD-52, KB §8) — receipts, FIFO allocation, ageing, dunning.
  * Lifecycle: createDraft → post (allocate + Dr cash / Cr the client's own account
- * + capture) → allocate (what is left, on an invoice made afterwards). Ageing and
+ * + capture) → allocate (what is left, on an invoice made afterwards). What becomes
+ * of it once it is reversed or its invoice credited is receipt-moves.js. Ageing and
  * reminder planning are read-only. Business rules (dunning policy, default
  * cash accounts) come from tenant settings. All SQL is in the repo.
  */
@@ -10,6 +11,7 @@
 const { rounding: { round } } = require("@praxis/shared");
 const repo = require("./smart_receivables.repo");
 const events = require("./smart_receivables.events");
+const { putOn } = require("./receipt-moves");
 const { ageingBuckets, planAllocation, dunningFor, daysOverdue, round2 } = require("./smart_receivables.rules");
 const journalEntry = require("../journal_entry/journal_entry.service");
 const partyAccounting = require("../../master/party-accounting.service");
@@ -187,12 +189,15 @@ async function postCore(client, { receiptId, entityId: named = null, entryDate: 
  */
 async function allocate(client, { receiptId, invoiceId, amount: typed = null, actor = {}, ip = null }) {
   return atomically(client, async () => {
+    const known = await repo.receiptInFull(client, receiptId);
+    if (known && known.status === "DRAFT") throw new AppError("RECEIPT_NOT_POSTED", "Post this receipt first. What it has left can then be used on an invoice.", 422);
+    // The invoices, then the receipt, as everything that moves its money holds them.
+    const entityId = known ? await repo.companyOfEntry(client, known.entry_id) : null;
+    const open = known ? await repo.openInvoices(client, { clientId: known.client_id, entityId, forUpdate: true }) : [];
     const receipt = await lockDocument(client, "payment_receipt", receiptId);
-    if (receipt.status !== "POSTED_LOCKED") throw new AppError("RECEIPT_NOT_POSTED", "Post this receipt first. What it has left can then be used on an invoice.", 422);
-    const { left_to_use: left } = await repo.receiptInFull(client, receiptId);
-    if (!(left > 0)) throw new AppError("RECEIPT_USED_UP", "Nothing is left on this receipt: all of it is on invoices already.", 422);
-    const entityId = await repo.companyOfEntry(client, receipt.entry_id);
-    const open = await repo.openInvoices(client, { clientId: receipt.client_id, entityId, forUpdate: true });
+    const { status, left_to_use: left } = await repo.receiptInFull(client, receiptId);
+    if (status === "REVERSED") throw new AppError("RECEIPT_REVERSED", "This receipt was reversed: its money never arrived, so it can pay no invoice. When it does arrive, record the receipt again.", 409);
+    if (!(left > 0)) throw new AppError("RECEIPT_USED_UP", "Nothing is left on this receipt: all of it is on invoices already, or kept for a refund.", 422);
     const invoice = open.find((i) => i.invoice_id === invoiceId);
     if (!invoice) throw new AppError("INVOICE_NOT_OPEN", CHOOSE_INVOICE, 422, { invoice_id: [CHOOSE_INVOICE] });
 
@@ -202,20 +207,7 @@ async function allocate(client, { receiptId, invoiceId, amount: typed = null, ac
     if (amount > left) throw new AppError("ALLOCATION_TOO_HIGH", `Only ${moneyText(left)} is left on this receipt.`, 422);
     if (amount > owed) throw new AppError("ALLOCATION_TOO_HIGH", `Only ${moneyText(owed)} is still to pay on ${invoice.doc_number}.`, 422);
 
-    const from = await repo.accountOfWhatIsLeft(client, { receiptId, entryId: receipt.entry_id });
-    const to = await partyAccounting.settlingAccount(client, { kind: "client", partyId: receipt.client_id, entryId: invoice.entry_id });
-    if (from && from !== to) {
-      await journalEntry.buildAndInsert(client, {
-        journalCode: "OD", entityId, entryDate: await numbering.companyToday(client, entityId),
-        description: `Receipt ${receipt.doc_number || ""} used on invoice ${invoice.doc_number}`.replace("  ", " "), sourceDocRef: ref(receiptId), source: "SYSTEM_RULE",
-        lines: [{ account_code: from, debit: amount, credit: 0 }, { account_code: to, debit: 0, credit: amount }],
-        validate: true, actor, ip,
-      });
-    }
-    await repo.insertAllocation(client, { receipt_id: receiptId, invoice_id: invoiceId, amount });
-    const used = { invoice_id: invoiceId, amount };
-    await emitEvent(client, { eventTypeKey: events.ALLOCATED, moduleKey: events.MODULE, entityRef: ref(receiptId), actorUserId: actor.user_id || null, payload: used });
-    await audit(client, { actorUserId: actor.user_id || null, action: events.ALLOCATED, moduleKey: events.MODULE, entityRef: ref(receiptId), after: used });
+    await putOn(client, { receipt, invoice, amount, onDate: await numbering.companyToday(client, entityId), actor, ip });
     return get(client, receiptId);
   });
 }

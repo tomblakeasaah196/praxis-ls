@@ -115,9 +115,9 @@ export function LoanActions({
     waits && can("edit") && (mine || !myTurn) ? item(tr("Correct the Loan"), () => setOpen("correct")) : null,
     money && live && can("edit") ? item(tableWords(loan).enter, () => setOpen("table")) : null,
     // A loan that follows a table takes the lender's new one instead.
-    status === "ACTIVE" && money && loan.interest_on === "BALANCE" && ["SIMPLE", "COMPOUND"].includes(loan.interest_method) && can("approve") ? item(tr("Change the Rate"), () => setOpen("rate")) : null,
+    status === "ACTIVE" && money && loan.interest_on === "BALANCE" && ["SIMPLE", "COMPOUND"].includes(loan.interest_method) && can("edit") && !loan.changes.some((c) => c.kind === "RATE" && c.status === "PENDING") ? item(tr("Change the Rate"), () => setOpen("rate")) : null,
     status === "ACTIVE" && money && can("edit") ? item(tr("Settle Without Money"), () => setOpen("settle")) : null,
-    status === "ACTIVE" && money && can("approve") ? item(tr("Add a Penalty"), () => setOpen("penalty")) : null,
+    status === "ACTIVE" && money && can("edit") ? item(tr("Add a Penalty"), () => setOpen("penalty")) : null,
     live && !lent && can("edit") ? item(tr("Files That Use It"), () => setOpen("files")) : null,
     status !== "CANCELLED" && can("edit") ? item(tr("Reminders"), () => setOpen("reminders")) : null,
     status !== "CANCELLED" && can("edit") ? item(tr("Loan Details"), () => setOpen("details")) : null,

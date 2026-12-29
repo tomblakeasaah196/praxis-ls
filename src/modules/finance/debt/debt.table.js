@@ -45,6 +45,34 @@ async function rework(client, loan, decimals) {
 }
 
 /**
+ * More of a loan we grant has left (INV-37): the table repays what has left so
+ * far. While nothing is repaid ours is worked out again; else, and for one that
+ * was entered, the lines still to come take it in proportion, their dates kept.
+ */
+async function leftSoFar(client, loan, decimals) {
+  const id = loan.debt_engagement_id;
+  const lines = await repo.lines(client, id);
+  if (!lines.length) return;
+  const now = standing(lines, { loan: await repo.get(client, id), today: rules.dayOf(loan.received_on) });
+  if (loan.schedule_source !== "BANK" && !now.some((l) => l.paid > 0 || l.status === "PAID")) {
+    await rework(client, loan, decimals);
+    return;
+  }
+  const free = now.filter((l) => l.status !== "PAID");
+  const left = Math.max(0, clean(Number(loan.principal) - now.filter((l) => l.status === "PAID").reduce((a, l) => a + l.principal, 0)));
+  const was = clean(free.reduce((a, l) => a + l.principal, 0));
+  if (!free.length || !(was > 0)) {
+    if (left > 0) await repo.insertLine(client, { debt_engagement_id: id, line_no: now.length + 1, due_on: rules.dayOf(loan.due_on) || now[now.length - 1].due_on, principal: left, interest: 0, fees: 0, our_principal: null, our_interest: null });
+    await repo.renumber(client, id);
+    return;
+  }
+  const parts = rules.shareOut(left, free.map((l) => l.principal), decimals);
+  for (const [k, l] of free.entries()) {
+    await repo.updateLine(client, l.debt_schedule_line_id, { principal: parts[k], interest: round((l.interest * left) / was, decimals), our_principal: null, our_interest: null });
+  }
+}
+
+/**
  * The table, each line saying where it stands: PAID, ASKED (a payment request
  * waits), LATE or DUE, what was paid on it and what is left (`to_pay`, its fees
  * included). `late` is past its day and not paid, asked for or not.
@@ -62,7 +90,8 @@ function standing(lines, { loan, today }) {
     const whole = l.debt_repayment_id && (paid + 0.004 >= own(l) || (principal > 0 && Number(l.principal_here || 0) + 0.004 >= principal));
     return { paid: Math.min(paid, own(l)), whole: Boolean(whole) };
   });
-  let rest = Math.max(0, clean(Number(loan.principal_paid) + Number(loan.interest_paid) - named.reduce((a, n) => a + n.paid, 0)));
+  // A penalty paid is paid beside the table: it fills none of its lines.
+  let rest = Math.max(0, clean(Number(loan.principal_paid) + Number(loan.interest_paid) - Number(loan.penalty_paid || 0) - named.reduce((a, n) => a + n.paid, 0)));
   return lines.map((l, k) => {
     const mine = own(l);
     const fees = Number(l.fees);
@@ -165,7 +194,7 @@ async function finish(client, loan, { on, lineId = null }) {
   await repo.replaceLinesBut(client, id, kept.map((l) => l.debt_schedule_line_id), []);
   const rest = (key, total) => Math.max(0, clean(total - kept.reduce((a, l) => a + Number(l[key]), 0)));
   const principal = rest("principal", loan.principal);
-  const interest = rest("interest", loan.interest_charged);
+  const interest = rest("interest", clean(Number(loan.interest_charged) - Number(loan.penalty_charged || 0)));
   if (!(principal + interest > 0)) return lineId;
   const row = await repo.insertLine(client, {
     debt_engagement_id: id, line_no: kept.reduce((a, l) => Math.max(a, l.line_no), 0) + 1, due_on: on, principal, interest, fees: 0, our_principal: null, our_interest: null,
@@ -173,4 +202,4 @@ async function finish(client, loan, { on, lineId = null }) {
   return lineId || row.debt_schedule_line_id;
 }
 
-module.exports = { rowsFor, rework, standing, nextOf, follow, payEarly, finish };
+module.exports = { rowsFor, rework, leftSoFar, standing, nextOf, follow, payEarly, finish };

@@ -2,8 +2,9 @@
  * What is paid on a loan: what waits for somebody, the repayment table with the
  * payment to ask for, and the fees paid on their own.
  *
- * Money that leaves is a payment request (MOD-49). What a borrower pays back is
- * recorded here by one person and approved here by another.
+ * Money that leaves is a payment request (MOD-49). What a borrower pays back, a
+ * penalty and a new rate are recorded here by one person and approved here by
+ * another.
  */
 import * as React from "react";
 import { useAuth } from "@/app/auth/auth-context";
@@ -24,7 +25,7 @@ import { statusWords } from "@/lib/status-words";
 import { errMsg } from "@/lib/use-resource";
 import { BankTookDialog, FeeDialog, RepayDialog } from "./loan-repay";
 import { ScheduleTable } from "./loan-table";
-import { feeName, isLent, isMoney, leftOn, LINE_TONES, LINE_WORDS, OPEN_REQUESTS, tableWords } from "./loan-words";
+import { feeName, isLent, isMoney, leftOn, LINE_TONES, LINE_WORDS, OPEN_REQUESTS, rateLine, tableWords } from "./loan-words";
 
 type Open = { line: api.ScheduleLine } | { fee: api.FeeDue } | { took: api.LoanRequest };
 
@@ -36,7 +37,10 @@ function requestName(r: api.LoanRequest) {
   return r.line_no ? tv("Payment {{n}}", { n: r.line_no }) : tr("Repayment");
 }
 
-/** Requests not paid yet, and money recorded that nobody approved yet. */
+/** Something one person recorded and another decides: which buttons this reader gets. */
+type Recorded = { key: string; by: string | null; approved: string; approve: () => Promise<unknown>; reject: (note: string) => Promise<unknown>; withdraw: () => Promise<unknown>; refuseTitle: string };
+
+/** Requests not paid yet, and what was recorded that nobody approved yet. */
 function Waiting({ loan, onTook, onChanged }: { loan: api.LoanDetail; onTook: (r: api.LoanRequest) => void; onChanged: () => void }) {
   const can = useCan("MOD-53");
   const canPay = useCan("MOD-49");
@@ -46,7 +50,8 @@ function Waiting({ loan, onTook, onChanged }: { loan: api.LoanDetail; onTook: (r
   const [busy, setBusy] = React.useState<string | null>(null);
   const requests = loan.requests.filter((r) => OPEN_REQUESTS.includes(r.status));
   const received = loan.repayments.filter((r) => r.status === "PENDING");
-  if (!requests.length && !received.length) return null;
+  const changes = loan.changes.filter((c) => c.status === "PENDING");
+  if (!requests.length && !received.length && !changes.length) return null;
   const id = loan.debt_engagement_id;
 
   async function run(key: string, act: () => Promise<unknown>, done: string) {
@@ -61,10 +66,23 @@ function Waiting({ loan, onTook, onChanged }: { loan: api.LoanDetail; onTook: (r
       onChanged();
     }
   }
-  async function refuse(r: api.LoanRepayment) {
-    const note = await prompt({ title: tr("Refuse This Repayment"), label: tr("Reason"), multiline: true, confirmLabel: tr("Refuse"), cancelLabel: tr("Go Back"), validate: (v) => (v.trim().length >= 3 ? null : tr("Say why.")) });
-    if (note) void run(`no${r.debt_repayment_id}`, () => api.rejectRepaid(id, r.debt_repayment_id, note.trim()), tr("Refused."));
+  async function refuse(r: Recorded) {
+    const note = await prompt({ title: r.refuseTitle, label: tr("Reason"), multiline: true, confirmLabel: tr("Refuse"), cancelLabel: tr("Go Back"), validate: (v) => (v.trim().length >= 3 ? null : tr("Say why.")) });
+    if (note) void run(`no${r.key}`, () => r.reject(note.trim()), tr("Refused."));
   }
+  /** Approve and Refuse for somebody else; Take It Back for whoever recorded it. */
+  function answers(r: Recorded) {
+    const mine = Boolean(user?.user_id && r.by === user.user_id);
+    return (
+      <>
+        {!mine && can("approve") && <Button size="sm" loading={busy === r.key} disabled={Boolean(busy)} onClick={() => void run(r.key, r.approve, r.approved)}>{tr("Approve")}</Button>}
+        {!mine && can("approve") && <Button size="sm" variant="outline" loading={busy === `no${r.key}`} disabled={Boolean(busy)} onClick={() => void refuse(r)}>{tr("Refuse")}</Button>}
+        {mine && can("edit") && <Button size="sm" variant="outline" loading={busy === r.key} disabled={Boolean(busy)} onClick={() => void run(r.key, r.withdraw, tr("Taken back."))}>{tr("Take Back")}</Button>}
+        {!can("approve") && !mine && <span className="text-muted-foreground">{tr("Waiting for approval.")}</span>}
+      </>
+    );
+  }
+  const by = (r: { created_by_name: string | null }) => (r.created_by_name ? tv("Recorded by {{who}}", { who: r.created_by_name }) : "");
 
   return (
     <Panel title={tr("Waiting")}>
@@ -87,26 +105,38 @@ function Waiting({ loan, onTook, onChanged }: { loan: api.LoanDetail; onTook: (r
             </span>
           </li>
         ))}
-        {received.map((r) => {
-          const mine = Boolean(user?.user_id && r.created_by === user.user_id);
+        {received.map((r) => (
+          <li key={r.debt_repayment_id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2.5 text-sm">
+            <span className="min-w-0">
+              <span className="font-medium text-foreground">{r.counterpart_account ? tr("Settled without money") : tr("Money received")}</span>
+              <span className="micro block">
+                {[dateFmt(r.paid_on), r.counterpart_account ? tv("Account {{code}}", { code: r.counterpart_account }) : r.treasury_account_label, by(r), r.note].filter(Boolean).join(" · ")}
+              </span>
+            </span>
+            <span className="flex items-center gap-3">
+              <span className="num font-medium">{money(r.amount, loan.currency)}</span>
+              {answers({
+                key: r.debt_repayment_id, by: r.created_by, approved: tr("Approved. It is in the books."), refuseTitle: tr("Refuse This Repayment"),
+                approve: () => api.approveRepaid(id, r.debt_repayment_id), reject: (note) => api.rejectRepaid(id, r.debt_repayment_id, note), withdraw: () => api.withdrawRepaid(id, r.debt_repayment_id),
+              })}
+            </span>
+          </li>
+        ))}
+        {changes.map((c) => {
+          const penalty = c.kind === "PENALTY";
           return (
-            <li key={r.debt_repayment_id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2.5 text-sm">
+            <li key={c.debt_change_id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2.5 text-sm">
               <span className="min-w-0">
-                <span className="font-medium text-foreground">{r.counterpart_account ? tr("Settled without money") : tr("Money received")}</span>
-                <span className="micro block">
-                  {[dateFmt(r.paid_on), r.counterpart_account ? tv("Account {{code}}", { code: r.counterpart_account }) : r.treasury_account_label, r.created_by_name ? tv("Recorded by {{who}}", { who: r.created_by_name }) : "", r.note].filter(Boolean).join(" · ")}
-                </span>
+                <span className="font-medium text-foreground">{penalty ? tr("Penalty") : tv("New rate from {{date}}", { date: dateFmt(c.on_day) })}</span>
+                <span className="micro block">{[penalty ? dateFmt(c.on_day) : "", by(c), c.note].filter(Boolean).join(" · ")}</span>
               </span>
               <span className="flex items-center gap-3">
-                <span className="num font-medium">{money(r.amount, loan.currency)}</span>
-                {!mine && can("approve") && (
-                  <Button size="sm" loading={busy === r.debt_repayment_id} disabled={Boolean(busy)} onClick={() => void run(r.debt_repayment_id, () => api.approveRepaid(id, r.debt_repayment_id), tr("Approved. It is in the books."))}>{tr("Approve")}</Button>
-                )}
-                {!mine && can("approve") && <Button size="sm" variant="outline" loading={busy === `no${r.debt_repayment_id}`} disabled={Boolean(busy)} onClick={() => void refuse(r)}>{tr("Refuse")}</Button>}
-                {mine && can("edit") && (
-                  <Button size="sm" variant="outline" loading={busy === r.debt_repayment_id} disabled={Boolean(busy)} onClick={() => void run(r.debt_repayment_id, () => api.withdrawRepaid(id, r.debt_repayment_id), tr("Taken back."))}>{tr("Take It Back")}</Button>
-                )}
-                {!can("approve") && !mine && <span className="text-muted-foreground">{tr("Waiting for approval.")}</span>}
+                <span className="num font-medium">{penalty ? money(c.amount, loan.currency) : rateLine({ ...loan, interest_rate: c.rate })}</span>
+                {answers({
+                  key: c.debt_change_id, by: c.created_by, approved: penalty ? tr("Approved. It is in the books.") : tr("Approved. The new rate holds from its day."),
+                  refuseTitle: penalty ? tr("Refuse This Penalty") : tr("Refuse This Rate"),
+                  approve: () => api.approveChange(id, c.debt_change_id), reject: (note) => api.rejectChange(id, c.debt_change_id, note), withdraw: () => api.withdrawChange(id, c.debt_change_id),
+                })}
               </span>
             </li>
           );

@@ -30,6 +30,7 @@ import { AccessLink } from "@/components/ui/access-link";
 import { Record360Page, Record360Header } from "@/components/record-360";
 import { RecordSheet, SHEET_ACTIONS } from "@/components/ui/record-sheet";
 import { useSigningProof } from "@/components/signing/use-signing-proof";
+import { useDecideApproval, type DecideAction } from "@/features/governance/use-decide-approval";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
@@ -53,7 +54,7 @@ import { amount, money, num, dateFmt, todayISO } from "@/lib/format";
 import { tr, trc, trx, tv } from "@/lib/i18n";
 import * as api from "@/lib/costing-api";
 import { CashLineGrid, CashTotalsFooter } from "./cash-request-lines";
-import { JustifyForm } from "./cash-request-actions";
+import { JustifyForm, WaitingStepActions } from "./cash-request-actions";
 import { COSTING_BASE, statusLabel as costingStatusLabel } from "./costing-model";
 import {
   CASH_REQUEST_BASE,
@@ -482,6 +483,7 @@ export function CashRequest360({
   const [ask, askUi] = usePrompt();
   const [preview, setPreview] = React.useState<VaultPreviewDocument | null>(null);
   const [confirmSign, signUi] = useSigningProof();
+  const [decide, decideUi] = useDecideApproval();
   const toast = useToast();
 
   const editable = isEditable(cr?.status);
@@ -604,6 +606,33 @@ export function CashRequest360({
   const loadFailed =
     (useLocation().state as { loadFailed?: string } | null)?.loadFailed || null;
 
+  /** True when it is over its budget: it is then said why it cannot be approved. */
+  async function overItsBudget() {
+    if (!control?.is_over_budget) return false;
+    await confirm({
+      title: tr("This request is over budget"),
+      body: tr(
+        "It cannot be approved until the costing is unlocked and amended. Open the costing to request an unlock.",
+      ),
+      confirmLabel: tr("I understand"),
+    });
+    return true;
+  }
+
+  /** The step of its approval chain that waits is answered here as in Approvals. */
+  async function answer(step: api.WaitingStep, action: DecideAction) {
+    if (action !== "reject" && cr?.status === "VALIDATED" && (await overItsBudget())) return;
+    setBusy(true);
+    setError(null);
+    try {
+      if (await decide(step, action)) refresh();
+    } catch (err) {
+      setError(errMsg(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function submit() {
     if (dirty && !(await save())) return;
     if (overBudget) {
@@ -633,6 +662,7 @@ export function CashRequest360({
       />
     );
 
+  const step = !self && ["SUBMITTED", "VALIDATED"].includes(cr.status) ? cr.approval : null;
   const actions = (
     <div className="flex flex-wrap items-center gap-2">
       {!self && (
@@ -674,7 +704,8 @@ export function CashRequest360({
           )}
         </>
       )}
-      {cr.status === "SUBMITTED" && (
+      {step && <WaitingStepActions step={step} busy={busy} onDecide={(action) => answer(step, action)} />}
+      {cr.status === "SUBMITTED" && !step && (
         <>
           {mayMove("VALIDATED") && (
             <Button
@@ -700,22 +731,13 @@ export function CashRequest360({
           )}
         </>
       )}
-      {cr.status === "VALIDATED" && (
+      {cr.status === "VALIDATED" && !step && (
         <>
           {mayMove("APPROVED") && (
           <Button
             loading={busy}
             onClick={async () => {
-              if (control?.is_over_budget) {
-                await confirm({
-                  title: tr("This request is over budget"),
-                  body: tr(
-                    "It cannot be approved until the costing is unlocked and amended. Open the costing to request an unlock.",
-                  ),
-                  confirmLabel: tr("I understand"),
-                });
-                return;
-              }
+              if (await overItsBudget()) return;
               // Approving is signing: the approver's fingerprint or face.
               const proof = await confirmSign({
                 entityRef: `cash_request:${id}`,
@@ -1034,6 +1056,7 @@ export function CashRequest360({
       )}
       {confirmUi}
       {signUi}
+      {decideUi}
       {askUi}
       <VaultPreviewDialog document={preview} onClose={() => setPreview(null)} />
     </div>

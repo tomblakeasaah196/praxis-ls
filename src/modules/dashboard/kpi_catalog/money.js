@@ -19,6 +19,7 @@
 "use strict";
 
 const { POSTED_SQL, owedSql, supplierOwedSql, billFrancsSql } = require("../../../shared/finance/invoice-owed.sql");
+const { receivedMoneySql } = require("../../../shared/finance/receipts.sql");
 const { lineAmountSql, lineCostSql } = require("../../../shared/finance/line-money.sql");
 
 const ENTRIES = [
@@ -252,8 +253,9 @@ async function values(client, { num, count, ratio }) {
   //                     zeroed tile, they get no tile.
   out.cash_collected = await num(
     client,
-    "SELECT COALESCE(SUM(amount), 0) n FROM payment_receipt " +
-      "WHERE status = 'POSTED_LOCKED' AND received_on >= date_trunc('month', CURRENT_DATE)::date",
+    // One reversed since never came (INV-53).
+    `SELECT COALESCE(SUM(r.amount), 0) n FROM payment_receipt r WHERE ${receivedMoneySql("r")} ` +
+      "AND r.received_on >= date_trunc('month', CURRENT_DATE)::date",
   );
   out.payables_overdue = await num(
     client,

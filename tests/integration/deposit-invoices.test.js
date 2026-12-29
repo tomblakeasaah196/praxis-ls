@@ -234,7 +234,7 @@ d("deposit invoices (real Postgres)", () => {
     for (const focus of [paid.deposit_invoice_id, of[paid.doc_number].advance_ids[0]]) {
       expect((await deposits.list(c, { focus, limit: 1 })).map((r) => r.doc_number)).toEqual([paid.doc_number]);
     }
-    expect(await deposits.totals(c)).toEqual({ unpaid_count: expect.any(Number), unpaid_amount: expect.any(Number), held_amount: expect.any(Number) });
+    expect(await deposits.totals(c)).toEqual({ unpaid_count: expect.any(Number), unpaid_amount: expect.any(Number), held_amount: expect.any(Number), kept_amount: expect.any(Number) });
   }));
 
   test("Billing lists every accepted quotation as a pro forma, with what it asks and what was asked on it", isolated(async () => {

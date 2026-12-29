@@ -31,7 +31,7 @@
 import * as React from "react";
 import { cn } from "@/lib/cn";
 import { FlagIcon } from "@/components/ui/icons";
-import { INDEX_ROW_OPEN } from "@/components/ui/index-row";
+import { INDEX_ROW_IDLE, INDEX_ROW_OPEN } from "@/components/ui/index-row";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Pill } from "@/components/ui/pill";
@@ -298,15 +298,15 @@ export function ThreadRow({
           // between tiles, so the list reads as a set of conversations rather
           // than one long ruled table. From `sm` up it is the flush ruled row
           // it always was.
-          "relative mx-2 my-1.5 flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2.5 transition-colors sm:mx-0 sm:my-0 sm:rounded-none sm:border-x-0 sm:border-b sm:border-t-0 sm:bg-transparent sm:px-3 sm:py-row",
-          // Flush list, so the rail sits on the row's very edge rather than
-          // inset the way `<IndexRow>`'s does on a rounded one. The colour is
-          // INDEX_ROW_OPEN either way — one meaning of "this is the open one".
-          "before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:transition-colors before:content-['']",
+          "relative mx-2 my-1.5 flex items-center gap-2 rounded-lg border border-border px-3 py-2.5 transition-colors sm:mx-0 sm:my-0 sm:rounded-none sm:border-x-0 sm:border-b sm:border-t-0 sm:px-3 sm:py-row",
+          // One meaning of "this is the open one", INDEX_ROW_OPEN. The card's own
+          // ground is the closed row's only: a `bg-*` utility beats the component
+          // class, and `sm:bg-transparent` here left the open mail with no ground
+          // at all on a desktop (and no hover: `sm:` comes after `hover:`).
           // `hover:bg-muted/60` here compiled to nothing for the same reason the
           // open state did — see index-row.tsx. Dropped to the opacity-free
           // utility so the row actually has a hover state.
-          active ? INDEX_ROW_OPEN : "before:bg-transparent hover:bg-muted",
+          active ? INDEX_ROW_OPEN : cn("max-sm:bg-card", INDEX_ROW_IDLE),
         )}
       >
         {/* tabIndex -1 on both: the list is ONE tab stop (see `ThreadList`),
@@ -352,9 +352,9 @@ export function ThreadRow({
             <span
               className={cn(
                 "min-w-0 truncate text-sm",
-                unread
-                  ? "font-semibold text-foreground"
-                  : "text-muted-foreground",
+                // The weight says unread, so the open one is told by colour alone.
+                unread && "font-semibold",
+                active ? "text-primary-ink" : unread ? "text-foreground" : "text-muted-foreground",
               )}
               title={counterparties(thread).join(", ") || undefined}
             >

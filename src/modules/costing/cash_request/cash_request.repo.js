@@ -1,6 +1,7 @@
 /** Cash-request repository (MOD-49). Header, lines, payments. All SQL lives here. */
 "use strict";
 const { insertOne, getById, page, updateOne } = require("../../../shared/db/query-helpers");
+const { cameBackSql } = require("../../../shared/finance/entry-stands.sql");
 const { STAGES } = require("./cash_request.rules");
 
 const insertCR = (client, data) => insertOne(client, "cash_request", data);
@@ -267,11 +268,14 @@ async function kpis(client, q = {}) {
  * `principal_pending` is a loan's principal asked for and not yet repaid. What
  * an instalment did repay is in debt_repayment already: counted here as well, a
  * loan could not be repaid past half of it.
+ *
+ * `lessReversed`: a payment whose entry was reversed since neither paid nor asks
+ * for anything. Only for a source that follows its own reversals (`onReversed`).
  */
-async function askedForSource(client, kind, sourceId) {
+async function askedForSource(client, kind, sourceId, { lessReversed = false } = {}) {
   const { rows } = await client.query(
     `SELECT COALESCE(SUM(CASE WHEN status = 'CLOSED_SHORT' THEN disbursed_amount ELSE amount END), 0) AS asked,
-            COALESCE(SUM(disbursed_amount), 0) AS paid,
+            COALESCE(SUM(disbursed_amount), 0) AS paid, COALESCE(SUM(${cameBackSql("cash_request")}), 0) AS came_back,
             COALESCE(SUM(CASE WHEN status NOT IN ('DISBURSED','CLOSED_SHORT','JUSTIFIED') THEN
               (SELECT COALESCE(SUM(l.budget_amount), 0) FROM cash_request_line l
                 WHERE l.cash_request_id = cash_request.cash_request_id AND l.label = 'Principal')
@@ -284,10 +288,20 @@ async function askedForSource(client, kind, sourceId) {
     [kind, sourceId],
   );
   const r = rows[0] || {};
+  const cameBack = lessReversed ? Number(r.came_back || 0) : 0;
   return {
-    asked: Number(r.asked || 0), paid: Number(r.paid || 0),
+    asked: Number(r.asked || 0) - cameBack, paid: Number(r.paid || 0) - cameBack,
     principal_pending: Number(r.principal_pending || 0), draft_id: r.draft_id || null,
   };
+}
+
+/** The payment an entry made, and what it was for. `corrects` is the payment whose reversal this entry is. */
+async function paymentOfEntry(client, entryId) {
+  const { rows } = await client.query(
+    `SELECT p.cash_request_payment_id, p.amount, c.source_kind, c.source_id, p.entry_id IS DISTINCT FROM $1 AS corrects
+       FROM cash_request_payment p JOIN cash_request c ON c.cash_request_id = p.cash_request_id
+      WHERE p.entry_id = $1 OR p.entry_id = (SELECT corrects_entry_id FROM journal_entry WHERE entry_id = $1) LIMIT 1`, [entryId]);
+  return rows[0] || null;
 }
 
 /** Every live request raised for one source, newest first. */
@@ -313,10 +327,17 @@ async function paidForSource(client, kind, sourceId) {
   return Number(rows[0].paid || 0);
 }
 
+/** Why its chain refused it, as the approver wrote it. */
+async function lastRejectionNote(client, entityRef) {
+  const { rows } = await client.query(
+    "SELECT note FROM approval_task WHERE entity_ref = $1 AND status = 'REJECTED' AND note IS NOT NULL ORDER BY acted_at DESC NULLS LAST LIMIT 1", [entityRef]);
+  return rows[0] ? rows[0].note : null;
+}
+
 module.exports = {
-  askedForSource, requestsForSource, paidForSource,
+  lastRejectionNote, askedForSource, requestsForSource, paidForSource,
   insertCR, getCR, getCRForUpdate, paymentsTotal,
   insertLine, updateLine, deleteLinesExcept, lineIdentities, chartAccounts, listLines,
   insertPayment, listPayments, getPayment, updatePayment,
-  update, list, kpis,
+  update, list, kpis, paymentOfEntry,
 };

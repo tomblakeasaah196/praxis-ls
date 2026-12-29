@@ -17,6 +17,9 @@ module.exports = {
   BACK: "debt.repayment_recorded",
   BACK_REFUSED: "debt.repayment_refused",
   ASKED: "debt.payment_asked",
+  // A penalty or a new rate: recorded by one, approved by another, and only then charged or changed.
+  CHANGE: "debt.change_recorded",
+  CHANGE_REFUSED: "debt.change_refused",
   PENALTY: "debt.penalty_charged",
   SETTLED: "debt.settled",
   // By itself, on the loan's day of the month; and a rate that changes from a day on.
