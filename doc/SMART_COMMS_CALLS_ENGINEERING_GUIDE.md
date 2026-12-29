@@ -1273,6 +1273,10 @@ PR-3: `COMMS_TRANSCRIPTION_ALERT_THRESHOLD` ·
 
 ### 8.5 v2 backlog (group calls — the phase 2 this programme deliberately does not pay for)
 
+**29/12/2026: group calls now have their own plan,**
+`doc/SMART_COMMS_GROUP_CALLS_ENGINEERING_GUIDE.md`. It replaces the list below,
+which is kept as the record of what was thought in September.
+
 - **SFU:** self-hosted mediasoup service (fits the compose pattern) or LiveKit
   Cloud; a media server enters the trust boundary — re-run the security pass
   for it specifically.
