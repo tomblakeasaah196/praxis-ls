@@ -9,7 +9,8 @@
 
 const SOUNDS = ["zor", "vix", "kel", "dru", "bax", "quo", "mez", "tol", "fyr", "gan"];
 const word = (n) => {
-  const w = `${SOUNDS[n % 10]}${SOUNDS[Math.floor(n / 10) % 10]}x${SOUNDS[(n * 7 + 3) % 10]}`;
+  // A hundred words, then a hundred others: the middle letter says which.
+  const w = `${SOUNDS[n % 10]}${SOUNDS[Math.floor(n / 10) % 10]}${n < 100 ? "x" : "w"}${SOUNDS[(n * 7 + 3) % 10]}`;
   return w[0].toUpperCase() + w.slice(1);
 };
 

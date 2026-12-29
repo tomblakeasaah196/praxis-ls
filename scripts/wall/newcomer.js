@@ -61,11 +61,15 @@ async function firstDay({ app, db, ledger, found, tokens }) {
   // The CEO of the other company does it: the harder of the two, they must choose the company.
   const staff = await learned("the staff record is made", "ceoA", "POST", "/employees", {
     full_name: n.full_name, entity_id: COMPANIES.b.entity_id, email: n.email, department: n.department, job_title: "Clerk",
-    phone_mobile: n.phone_mobile, phone_desk: n.phone_desk, cnps_number: n.cnps_number, niu: n.niu, base_salary: n.base_salary, hired_on: "2027-01-04",
+    phone_mobile: n.phone_mobile, phone_desk: n.phone_desk, cnps_number: n.cnps_number, niu: n.niu, base_salary: n.base_salary, hired_on: new Date(Date.now() - 86400000).toISOString().slice(0, 10),
   });
   if (!staff) return out;
   n.employee_id = staff.employee_id;
-  const role = await withAdmin(db.dbName, async (c) => (await c.query("SELECT role_id FROM live.role WHERE code = 'WALL_MAIL_CHAT'")).rows[0].role_id);
+  const role = await withAdmin(db.dbName, async (c) => {
+    // Nobody is on the phone when the day begins.
+    await c.query("UPDATE live.comms_call SET status = 'ENDED' WHERE status IN ('RINGING', 'IN_CALL')");
+    return (await c.query("SELECT role_id FROM live.role WHERE code = 'WALL_MAIL_CHAT'")).rows[0].role_id;
+  });
   const login = await learned("the login is made", "ceoA", "POST", "/users", {
     full_name: n.full_name, email: n.email, username: n.username, employee_id: n.employee_id, password: PASSWORD, role_ids: [role],
   });
@@ -125,7 +129,7 @@ async function firstDay({ app, db, ledger, found, tokens }) {
   // Their own page, their papers, their time.
   await step("their profile", n.key, "GET", "/employees/mine", undefined, ["PERMISSION_DENIED"]);
   await step("clocks in", n.key, "POST", "/attendance/clock-in", { latitude: 4.05, longitude: 9.7, accuracy: 10 }, ["PERMISSION_DENIED"]);
-  await learned("asks for leave", n.key, "POST", "/leave/mine", {});
+  await learned("asks for leave", n.key, "POST", "/leave/mine", { starts_on: "2027-03-01", ends_on: "2027-03-02" });
   await step("the CEO finds them", "ceoA", "GET", `/employees/${n.employee_id}`);
   await step("their own HR finds them", "superB", "GET", `/employees/${n.employee_id}`);
 
