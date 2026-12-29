@@ -162,7 +162,9 @@ describe("tenant-context lease (incident 2026-12-07)", () => {
     let handled;
     const done = new Promise((r) => (handled = r));
     const server = http.createServer(async (req, res) => {
-      await settle(60); // finding the organisation, the rate limit, ...
+      // Finding the organisation, the rate limit, ... took longer than the visitor
+      // stayed. Waited for, not timed: on a busy machine 60 ms was sometimes too short.
+      if (!req.aborted) await new Promise((r) => req.once("aborted", r));
       req.tenant = TENANT;
       await bind(req, res);
       res.on("finish", () => events.push("finish"));
@@ -175,7 +177,7 @@ describe("tenant-context lease (incident 2026-12-07)", () => {
     await new Promise((r) => server.listen(0, "127.0.0.1", r));
     const visitor = http.get({ host: "127.0.0.1", port: server.address().port, path: "/" });
     visitor.on("error", () => {});
-    setTimeout(() => visitor.destroy(), 20);
+    server.once("request", () => visitor.destroy());
     await done;
     server.close();
 
