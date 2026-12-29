@@ -1,0 +1,215 @@
+/**
+ * The Reference library as a company uses it: the texts every company reads and
+ * the documents it added itself, on one shelf (owner, 29/12/2026). The rules of
+ * a document are reference.engine.js's; this file adds what is a company's own:
+ * its Trash, its audit trail, and Move to Reference.
+ */
+"use strict";
+const { reference: shared } = require("@praxis/shared");
+const { AppError } = require("../../../utils/errors");
+const { logger } = require("../../../config/logger");
+const { audit } = require("../../../shared/events/emit");
+const platformDb = require("../../../services/platform/db");
+const { enqueue } = require("../../../jobs/queue-producer");
+const vault = require("../document_vault/document_vault.service");
+const trash = require("../document_vault/document_vault.trash");
+const { engineFor } = require("./reference.engine");
+
+const MODULE = "MOD-64";
+const included = engineFor("included");
+const own = engineFor("own");
+
+/** Which documents a request is about: the shelf decides the engine and the connection. */
+const shelfOf = (scope, c) => (scope === "included" ? { engine: included, db: platformDb } : { engine: own, db: c });
+
+/**
+ * Ours, for a reader. A platform database that does not answer costs the shelf
+ * our texts, never the company its own.
+ */
+async function ours() {
+  try {
+    return await included.list(platformDb);
+  } catch (err) {
+    // taxonomy: degraded-optional: the company's own documents are still listed, and the tab says some are missing.
+    logger.warn({ err }, "[reference] the shared texts could not be listed");
+    return null;
+  }
+}
+
+/** Every document this person may read; drafts too for whoever may add documents. */
+async function list(c, { editor }) {
+  const shared_ = await ours();
+  const mine = await own.list(c, { editor });
+  return { documents: [...(shared_ || []), ...mine], incomplete: shared_ === null };
+}
+
+async function get(c, scope, id, { editor }) {
+  const { engine, db } = shelfOf(scope, c);
+  return engine.get(db, id, { editor: scope === "own" && editor });
+}
+
+const fileOf = (c, scope, fileId, { editor }) => {
+  const { engine, db } = shelfOf(scope, c);
+  return engine.bytesOf(db, fileId, { editor: scope === "own" && editor });
+};
+
+/** What the engine needs of a request to keep a file and have it read. */
+function placeOf(ctx) {
+  return {
+    folder: `tenant_${ctx.tenant.slug}/reference`,
+    actorId: ctx.actor.user_id || null,
+    queueReading: (fileId) => queueReading("own", fileId, { tenantMeta: ctx.tenant, env: ctx.env }),
+  };
+}
+
+/**
+ * Have a file's words read. The upload stands whatever the queue answers: a file
+ * nobody read is picked up again by the nightly tidy, or by Read Again.
+ */
+async function queueReading(scope, fileId, where = {}) {
+  try {
+    await enqueue("reference-words", "read", { scope, fileId, ...where }, { jobId: `reference-words-${fileId}`, attempts: 2, removeOnComplete: true, removeOnFail: true });
+  } catch (err) {
+    // taxonomy: degraded-optional: the file is kept; its words are read by the next tidy.
+    logger.warn({ err, fileId }, "[reference] the reading of a file was not queued");
+  }
+}
+
+const note = (c, ctx, action, doc, extra = {}) =>
+  audit(c, {
+    actorUserId: ctx.actor.user_id || null, action: `reference.${action}`, moduleKey: MODULE,
+    entityRef: `reference:${doc.document_id}`, after: { title: doc.title_en || doc.title_fr, ...extra },
+  });
+
+/** The company's own documents, changed. Each says in the audit trail who did it. */
+const writes = {
+  create: async (c, ctx, details) => {
+    const doc = await own.create(c, details, ctx.actor.user_id);
+    await note(c, ctx, "created", doc);
+    return doc;
+  },
+  change: async (c, ctx, id, details) => {
+    const doc = await own.change(c, id, details);
+    await note(c, ctx, "changed", doc, { topic: doc.topic, region: doc.region });
+    return doc;
+  },
+  newEdition: (c, ctx, id) => own.newEdition(c, id, ctx.actor.user_id),
+  changeEdition: (c, _ctx, id, details) => own.changeEdition(c, id, details),
+  dropDraft: async (c, ctx, id) => {
+    const out = await own.dropDraft(c, id);
+    if (out.deleted) await note(c, ctx, "draft_deleted", { document_id: out.document_id, title_en: out.title });
+    return out;
+  },
+  startUpload: (c, ctx, editionId, file) => own.startUpload(c, editionId, file, placeOf(ctx)),
+  putPiece: (c, _ctx, id, n, body) => own.putPiece(c, id, n, body),
+  finishUpload: (c, ctx, id) => own.finishUpload(c, id, placeOf(ctx)),
+  changeFile: (c, _ctx, id, details) => own.changeFile(c, id, details),
+  removeFile: async (c, ctx, id) => {
+    const doc = await own.removeFile(c, id);
+    await note(c, ctx, "file_removed", doc, { file_id: id });
+    return doc;
+  },
+  readAgain: (c, ctx, id) => own.readAgain(c, id, placeOf(ctx)),
+  publish: async (c, ctx, editionId) => {
+    const doc = await own.publish(c, editionId, ctx.actor.user_id);
+    await note(c, ctx, "published", doc, { edition: doc.edition.label, replaced: doc.earlier.length });
+    if (doc.moved_from_doc_id) await leaveLibrary(c, ctx, doc);
+    return own.get(c, doc.document_id, { editor: true });
+  },
+  unpublish: async (c, ctx, id) => {
+    const doc = await own.unpublish(c, id);
+    await note(c, ctx, "unpublished", doc);
+    return doc;
+  },
+};
+
+/* ── the Trash: 30 days, like every document of the Library ── */
+
+const removed = async (c) => (await own.list(c, { removed: true, editor: true })).map((d) => ({ ...d, days_left: daysLeft(d.removed_at) }));
+
+function daysLeft(removedAt, now = Date.now()) {
+  return Math.max(0, trash.TRASH_DAYS - Math.floor((now - new Date(removedAt).getTime()) / 86400000));
+}
+
+async function remove(c, ctx, id) {
+  const doc = await own.get(c, id, { editor: true });
+  await own.repo.setRemoved(c, id, { id: ctx.actor.user_id || null, name: ctx.actor.full_name || null });
+  await note(c, ctx, "removed", doc);
+  return { removed: true, document_id: id };
+}
+
+async function restore(c, ctx, id) {
+  if (!(await own.repo.one(c, id, { removed: true }))) throw new AppError("REFERENCE_NOT_FOUND", "That document is not in the Trash.", 404);
+  await own.repo.setRemoved(c, id, null);
+  const doc = await own.get(c, id, { editor: true });
+  await note(c, ctx, "restored", doc);
+  return doc;
+}
+
+/** Delete for good, from the Trash only. */
+async function destroy(c, ctx, id) {
+  if (!(await own.repo.one(c, id, { removed: true }))) throw new AppError("REFERENCE_NOT_FOUND", "That document is not in the Trash.", 404);
+  const out = await own.destroy(c, id);
+  await note(c, ctx, "deleted_for_good", { document_id: id, title_en: out.title });
+  return { deleted: true, document_id: id };
+}
+
+/** The nightly run: 30 days in the Trash are over, uploads nobody finished go, unread files are read. */
+async function tidy(c, where) {
+  let deleted = 0;
+  for (const id of await own.repo.removedBefore(c, trash.TRASH_DAYS)) {
+    await destroy(c, { actor: {} }, id);
+    deleted += 1;
+  }
+  const { uploads, unread } = await own.tidy(c);
+  for (const fileId of unread) await queueReading("own", fileId, where);
+  return { reference_deleted: deleted, reference_uploads: uploads };
+}
+
+/* ── Move to Reference ── */
+
+/**
+ * Start a reference document from a PDF already in the Library. Its file is
+ * copied, so either can go without the other; the person then says what it is
+ * and publishes, and only then does the Library document go to the Trash
+ * (`leaveLibrary`). Given up half way, nothing in the Library has moved.
+ *
+ * `reach` is what the reader may open; `mayRemove(id)` whether they may take
+ * this document out of the Library.
+ */
+async function fromDocument(c, ctx, docId, { reach, mayRemove }) {
+  const row = await vault.getLibraryRow(c, reach, docId);
+  if (!row) throw new AppError("NOT_FOUND", "That document was not found.", 404);
+  if (!shared.mayMove(row)) {
+    throw new AppError("REFERENCE_NOT_MOVABLE", "Everyone in the company reads a reference document. Only a PDF filed in the Library on its own can be moved, not one that belongs to a client, a supplier, a person or a file.", 422);
+  }
+  if (!(await mayRemove(docId))) throw new AppError("FORBIDDEN", "You may not take this document out of Documents.", 403);
+  const started = await own.repo.madeFrom(c, docId);
+  if (started) return own.get(c, started, { editor: true });
+  const { buffer } = await vault.fetchBytes(c, docId);
+  const place = placeOf(ctx);
+  const doc = await own.create(c, { title_en: row.name.slice(0, 200), topic: "other", region: "INTL" }, place.actorId);
+  try {
+    await own.addFile(c, doc.draft.edition_id, { name: row.original_name || row.download_name, buffer }, place);
+  } catch (err) {
+    await own.destroy(c, doc.document_id);
+    throw err;
+  }
+  await own.repo.setMovedFrom(c, doc.document_id, docId);
+  await note(c, ctx, "started_from_library", doc, { doc_id: docId });
+  return own.get(c, doc.document_id, { editor: true });
+}
+
+/**
+ * The Library's copy goes to the Trash, once. Whoever started the move was
+ * allowed to take it out; it can be restored for 30 days.
+ */
+async function leaveLibrary(c, ctx, doc) {
+  const out = await trash.removeFromLibrary(c, { ids: [doc.moved_from_doc_id], actor: ctx.actor, allowed: async () => true });
+  if (out.refused.length && !["NOT_FOUND", "ALREADY_IN_TRASH"].includes(out.refused[0].code)) {
+    logger.warn({ refused: out.refused, reference: doc.document_id }, "[reference] the Library document stayed where it was");
+  }
+  await own.repo.setMovedFrom(c, doc.document_id, null);
+}
+
+module.exports = { MODULE, list, get, fileOf, writes, removed, remove, restore, destroy, tidy, fromDocument, queueReading, included, own };

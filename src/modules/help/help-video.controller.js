@@ -15,72 +15,12 @@
  * Every byte goes through `sendPart`, which answers HTTP Range requests (206, and 416 for a range
  * outside the file) so the player can seek, and never reads more than one slice of storage at a time.
  */
-const { pipeline } = require("node:stream/promises");
 const { asyncHandler, AppError } = require("../../utils/errors");
 const { logger } = require("../../config/logger");
-const storage = require("../../services/storage.service");
+const { rangeOf, sendPart } = require("../../shared/http/send-range");
 const service = require("./help-video.service");
 const permission = require("../security/permission/permission.service");
 const views = require("./help-video-views.service");
-
-/** At most this much per 206: a seek fetches a slice, not the rest of a 100 MB file. */
-const SLICE = 8 * 1024 * 1024;
-
-/**
- * The byte range a Range header asks for, clamped to `size`. `null` for no (or an unusable) header,
- * which is answered with the whole file; `"unsatisfiable"` for a range outside it.
- */
-function rangeOf(header, size) {
-  if (!header) return null;
-  const m = /^bytes=(\d*)-(\d*)$/.exec(String(header).trim());
-  // Several ranges in one request ("bytes=0-1,5-9") are legal and rare; answering the whole file is too.
-  if (!m || (m[1] === "" && m[2] === "")) return null;
-  let start;
-  let end;
-  if (m[1] === "") {
-    const suffix = Number(m[2]);
-    if (suffix === 0) return "unsatisfiable";
-    start = Math.max(0, size - suffix);
-    end = size - 1;
-  } else {
-    start = Number(m[1]);
-    end = m[2] === "" ? size - 1 : Math.min(Number(m[2]), size - 1);
-  }
-  if (start >= size || end < start) return "unsatisfiable";
-  return { start, end: Math.min(end, start + SLICE - 1) };
-}
-
-/** Send a stored part: the whole of it, or the slice a Range asks for. */
-async function sendPart(req, res, part) {
-  const size = part.size;
-  res.setHeader("Accept-Ranges", "bytes");
-  res.setHeader("Content-Type", part.type);
-  res.setHeader("X-Content-Type-Options", "nosniff");
-  // A ticket's address is per revision and per reader: a private cache may keep it, nothing shared may.
-  res.setHeader("Cache-Control", "private, max-age=3600");
-  const range = rangeOf(req.headers.range, size);
-  if (range === "unsatisfiable") {
-    res.setHeader("Content-Range", `bytes */${size}`);
-    res.status(416).end();
-    return;
-  }
-  const start = range ? range.start : 0;
-  const end = range ? range.end : size - 1;
-  if (range) {
-    res.status(206);
-    res.setHeader("Content-Range", `bytes ${start}-${end}/${size}`);
-  }
-  res.setHeader("Content-Length", String(end - start + 1));
-  if (req.method === "HEAD") return void res.end();
-  const body = await storage.getRange(part.key, start, end);
-  try {
-    if (Buffer.isBuffer(body)) res.end(body);
-    else await pipeline(body, res);
-  } catch (err) {
-    // A viewer who seeks closes the request mid-slice: that is how a player works, not a fault.
-    if (err && err.code !== "ERR_STREAM_PREMATURE_CLOSE") logger.warn({ err, key: part.key }, "[help-video] stream ended early");
-  }
-}
 
 /** The reader's navigation access, read once per request (the same answer the shell is given). */
 async function readerAccess(req) {

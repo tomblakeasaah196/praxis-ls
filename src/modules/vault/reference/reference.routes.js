@@ -1,0 +1,85 @@
+/**
+ * The Reference library's routes (doc/DOCUMENT_LIBRARY.md §11). Two routers over
+ * the same rules:
+ *
+ *   router          a company, at /api/tenant/reference. READING asks for a
+ *                   sign-in and nothing else: everyone in the company reads
+ *                   every reference document (owner, 29/12/2026). Adding,
+ *                   replacing, removing and restoring the company's own ask for
+ *                   the right to upload to the Library (MOD-64 create), and
+ *                   deleting one for good for Full on it. Nothing here writes to
+ *                   the shared texts: those routes do not exist for a company.
+ *   platformRouter  our own staff, mounted by platform.routes.js at
+ *                   /api/platform/reference-library behind reference.read and
+ *                   reference.write.
+ */
+"use strict";
+const express = require("express");
+const { authMiddleware } = require("../../../middleware/auth");
+const { requirePermission } = require("../../../middleware/rbac");
+const { requireCap } = require("../../../middleware/platform-auth");
+const c = require("./reference.controller");
+const v = require("./reference.validator");
+const { PIECE_BYTES } = require("./reference.engine");
+
+/** A piece is raw bytes: the JSON parser above passes an octet-stream body by untouched. */
+const rawPiece = express.raw({ type: "application/octet-stream", limit: PIECE_BYTES + 1024 });
+
+/** What each write takes from its request, in the order the service asks for it. */
+const ARGS = {
+  create: (req) => [req.body],
+  change: (req) => [req.params.documentId, req.body],
+  newEdition: (req) => [req.params.documentId],
+  unpublish: (req) => [req.params.documentId],
+  changeEdition: (req) => [req.params.editionId, req.body],
+  dropDraft: (req) => [req.params.editionId],
+  publish: (req) => [req.params.editionId],
+  startUpload: (req) => [req.params.editionId, req.body],
+  putPiece: (req) => [req.params.uploadId, req.params.n, req.body],
+  finishUpload: (req) => [req.params.uploadId],
+  changeFile: (req) => [req.params.fileId, req.body],
+  removeFile: (req) => [req.params.fileId],
+  readAgain: (req) => [req.params.fileId],
+};
+
+/** The writes both shelves have, on `r`, each behind `may` and answered by `handler(name, args, status)`. */
+function mountWrites(r, base, may, handler) {
+  const h = (name, status) => handler(name, ARGS[name], status);
+  r.post(`${base}/`, may, v.create, h("create", 201));
+  r.patch(`${base}/editions/:editionId`, may, v.editionId, v.edition, h("changeEdition"));
+  r.delete(`${base}/editions/:editionId`, may, v.editionId, h("dropDraft"));
+  r.post(`${base}/editions/:editionId/publish`, may, v.editionId, h("publish"));
+  r.post(`${base}/editions/:editionId/files`, may, v.editionId, v.startUpload, h("startUpload", 201));
+  r.put(`${base}/uploads/:uploadId/pieces/:n`, may, v.piece, rawPiece, v.pieceBody, h("putPiece"));
+  r.post(`${base}/uploads/:uploadId/finish`, may, v.uploadId, h("finishUpload"));
+  r.patch(`${base}/files/:fileId`, may, v.fileId, v.file, h("changeFile"));
+  r.delete(`${base}/files/:fileId`, may, v.fileId, h("removeFile"));
+  r.post(`${base}/files/:fileId/read`, may, v.fileId, h("readAgain"));
+  r.patch(`${base}/:documentId`, may, v.id, v.change, h("change"));
+  r.post(`${base}/:documentId/editions`, may, v.id, h("newEdition", 201));
+  r.post(`${base}/:documentId/unpublish`, may, v.id, h("unpublish"));
+}
+
+const router = express.Router();
+router.use(authMiddleware);
+const mayAdd = requirePermission("MOD-64", "create");
+router.get("/", c.list);
+router.get("/own/removed", mayAdd, c.removed);
+router.get("/:scope/files/:fileId", v.fileInScope, v.asWhat, c.file);
+router.get("/:scope/:documentId", v.inScope, c.get);
+router.post("/own/from-document", mayAdd, v.fromDocument, c.fromDocument);
+mountWrites(router, "/own", mayAdd, c.write);
+router.delete("/own/:documentId", mayAdd, v.id, c.remove);
+router.post("/own/:documentId/restore", mayAdd, v.id, c.restore);
+router.delete("/own/:documentId/forever", requirePermission("MOD-64", "delete"), v.id, c.destroy);
+
+const platformRouter = express.Router();
+const read = requireCap("reference.read");
+const manage = requireCap("reference.write");
+platformRouter.get("/", read, c.staffList);
+platformRouter.get("/files/:fileId", read, v.fileId, v.asWhat, c.staffFile);
+platformRouter.get("/:documentId", read, v.id, c.staffGet);
+mountWrites(platformRouter, "", manage, c.staff);
+platformRouter.delete("/:documentId", manage, v.id, c.staff("remove", ARGS.newEdition));
+
+module.exports = { basePath: "/reference", feature: null, router, platformRouter };

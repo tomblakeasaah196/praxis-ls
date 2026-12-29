@@ -283,6 +283,9 @@ exports.fileContainers = require("./schemas/file-containers");
 // of a port, and what can be asked of the calculation. The rates window refuses
 // exactly what the API refuses.
 exports.extraCharge = require("./schemas/extra-charge");
+// The Reference library: topics, regions, and what an edition needs before it is
+// published. The console and the Library's Reference tab ask the same questions.
+exports.reference = require("./schemas/reference");
 // Not a Zod schema — the shared *resolution* of the installed-app design (see
 // pwa-design.js). It crosses the same boundary for the same reason: the API
 // renders the home-screen PNG from it and the client renders the preview.

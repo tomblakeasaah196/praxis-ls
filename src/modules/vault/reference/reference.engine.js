@@ -1,0 +1,404 @@
+/**
+ * The Reference library's rules, once for both shelves (doc/DOCUMENT_LIBRARY.md
+ * §11): the texts every company reads, kept by our own staff in the platform
+ * database, and the documents a company adds for its own people, in its own.
+ *
+ *   A document   has a name in English, in French, or both; a topic; a region.
+ *   An edition   is one version of its text. One is published, and at most one
+ *                more is being prepared. Publishing replaces the one before it
+ *                in the same transaction, so there is no moment with two or
+ *                none; the old one is kept, marked replaced.
+ *   A file       is a PDF of an edition, in French, in English, or both in one
+ *                file. It goes up in pieces, its words are read, and people see
+ *                it from the next Publish. It says where it comes from, or it is
+ *                not published (the table refuses it too).
+ *
+ * WHO SEES WHAT. A reader is given published editions and their live files, and
+ * the earlier editions of a document that is still published. A draft, a file
+ * waiting for Publish and a document taken off the shelf are for whoever may
+ * change them, and answer 404 to everyone else: never "you may not".
+ *
+ * `engineFor` is given the shelf (`included` or `own`) and nothing of a request:
+ * callers check who may do what, and hand over the connection.
+ */
+"use strict";
+const crypto = require("crypto");
+const { reference: shared } = require("@praxis/shared");
+const { AppError } = require("../../../utils/errors");
+const { logger } = require("../../../config/logger");
+const storage = require("../../../services/storage.service");
+const pdfWork = require("../../../services/pdf-work");
+const { repoFor } = require("./reference.repo");
+const languages = require("./reference.language");
+
+/** Each piece is 5 MiB: S3 refuses a smaller one, and every proxy in front of us lets it by. */
+const PIECE_BYTES = 5 * 1024 * 1024;
+/** Pieces of an upload nobody finished go after a day. */
+const UPLOAD_HOURS = 24;
+
+const notFound = () => new AppError("REFERENCE_NOT_FOUND", "That document was not found.", 404);
+
+/** What stands before Publish, in words (the screens say the same beside the box it is about). */
+const NEEDED = {
+  label: "the edition",
+  text_date: "the date of the text",
+  file: "a PDF file",
+  language: "the language of each file",
+  source: "where each file comes from",
+  right: "our right to share each file",
+  permission: "who gave the written permission",
+};
+
+function refusal(missing) {
+  if (missing.includes("reading")) return new AppError("REFERENCE_STILL_READING", "The words of a file are still being read. Try again in a minute.", 409);
+  if (missing.includes("twice")) return new AppError("REFERENCE_LANGUAGE_TWICE", "Two files are in the same language. Correct one of them, or remove it.", 409);
+  if (missing.includes("both_alone")) return new AppError("REFERENCE_LANGUAGE_TWICE", "One file holds both languages, so a second file is one too many. Remove one of them.", 409);
+  return new AppError("REFERENCE_NOT_READY", `Before publishing, add ${missing.map((m) => NEEDED[m]).filter(Boolean).join(", ")}.`, 422);
+}
+
+const pathOf = (row) => row.storage_key;
+
+/** A file already gone is what removing it was for. */
+async function removeBytes(keys) {
+  for (const key of keys.filter(Boolean)) {
+    await storage.delete(key).catch((err) => {
+      if (!(err && (err.code === "ENOENT" || err.name === "NoSuchKey"))) logger.warn({ err, key }, "[reference] a stored file was not deleted");
+    });
+  }
+}
+
+async function firstBytes(key, size) {
+  const body = await storage.getRange(key, 0, Math.min(size, 1024) - 1);
+  if (Buffer.isBuffer(body)) return body;
+  const chunks = [];
+  for await (const c of body) chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c));
+  return Buffer.concat(chunks);
+}
+
+/** `fn(client)` in one transaction, on the platform's pool or on the company's own connection. */
+async function tx(db, fn) {
+  const pooled = typeof db.getPool === "function";
+  const c = pooled ? await db.getPool().connect() : db;
+  try {
+    await c.query("BEGIN");
+    const out = await fn(c);
+    await c.query("COMMIT");
+    return out;
+  } catch (err) {
+    await c.query("ROLLBACK").catch(() => null); // @silent:teardown the first failure is the one to tell
+    throw err;
+  } finally {
+    if (pooled) c.release();
+  }
+}
+
+/** A file as a screen reads it: where it is kept is never said. */
+function fileView({ storage_key: _key, edition_id: _edition, created_at: _at, ...f }) {
+  return f;
+}
+
+/** A document as `scope` and this reader see it; null when there is nothing on the shelf for them. */
+function view(doc, scope, { editor = false } = {}) {
+  if (!doc) return null;
+  const { editions, moved_from_doc_id: moved, ...facts } = doc;
+  const shown = (e) => {
+    if (!e) return null;
+    return { ...e, document_id: undefined, files: e.files.filter((f) => editor || f.live).map(fileView) };
+  };
+  const edition = editions.find((e) => e.state === "published");
+  if (!edition && !editor) return null;
+  return {
+    ...facts,
+    scope,
+    edition: shown(edition),
+    draft: editor ? shown(editions.find((e) => e.state === "draft")) : null,
+    earlier: editions.filter((e) => e.state === "replaced").map(shown),
+    ...(editor && moved ? { moved_from_doc_id: moved } : {}),
+  };
+}
+
+function engineFor(scope) {
+  const ours = scope === "included";
+  const repo = repoFor(scope);
+
+  const list = async (db, options = {}) => (await repo.documents(db, { removed: options.removed })).map((d) => view(d, scope, options)).filter(Boolean);
+
+  async function get(db, id, options = {}) {
+    const doc = view(await repo.one(db, id), scope, options);
+    if (!doc) throw notFound();
+    return doc;
+  }
+  const edited = (db, id) => get(db, id, { editor: true });
+
+  async function create(db, details, actorId) {
+    const id = await tx(db, async (c) => {
+      const documentId = await repo.createDocument(c, details, actorId);
+      await repo.createEdition(c, documentId, {}, actorId);
+      return documentId;
+    });
+    return edited(db, id);
+  }
+
+  async function change(db, id, details) {
+    const before = await edited(db, id);
+    // An emptied box is null; `undefined` means the box was not sent.
+    const named = { ...before, ...details };
+    if (!named.title_en && !named.title_fr) {
+      const say = "Write the name in at least one language.";
+      throw new AppError("VALIDATION_ERROR", say, 422, { title_en: [say] });
+    }
+    await repo.changeDocument(db, id, details);
+    return edited(db, id);
+  }
+
+  /** Start the next edition beside the one people read. */
+  async function newEdition(db, id, actorId) {
+    const doc = await edited(db, id);
+    if (doc.draft) throw new AppError("REFERENCE_DRAFT_EXISTS", "A new edition is already being prepared.", 409);
+    await repo.createEdition(db, id, {}, actorId);
+    return edited(db, id);
+  }
+
+  async function openEdition(db, editionId) {
+    const ed = await repo.edition(db, editionId);
+    if (!ed) throw notFound();
+    if (ed.state === "replaced") throw new AppError("REFERENCE_REPLACED", "A newer edition replaced this one, so it can no longer be changed.", 409);
+    return ed;
+  }
+
+  async function changeEdition(db, editionId, details) {
+    const ed = await openEdition(db, editionId);
+    if (ours && ed.state === "published" && (details.label === null || details.text_date === null)) {
+      throw new AppError("REFERENCE_NOT_READY", "A published text always says its edition and its date.", 422);
+    }
+    await repo.changeEdition(db, editionId, details);
+    return edited(db, ed.document_id);
+  }
+
+  /** Give up an edition being prepared. With nothing else to the document, the document goes with it. */
+  async function dropDraft(db, editionId) {
+    const ed = await openEdition(db, editionId);
+    if (ed.state !== "draft") throw new AppError("REFERENCE_PUBLISHED", "This edition is published. Take it off the shelf first.", 409);
+    const doc = await repo.one(db, ed.document_id);
+    const only = doc.editions.length === 1;
+    if (only) return { ...(await destroy(db, ed.document_id)), document_id: ed.document_id };
+    await abortUploads(db, (await repo.uploadsOf(db, ed.document_id)).filter((u) => u.edition_id === editionId));
+    await repo.deleteEdition(db, editionId);
+    await removeBytes(doc.editions.find((e) => e.edition_id === editionId).files.map(pathOf));
+    return edited(db, ed.document_id);
+  }
+
+  /* ── files ── */
+
+  /** `folder`: where this shelf's files are kept. */
+  async function startUpload(db, editionId, { name, bytes }, { folder, actorId }) {
+    const ed = await openEdition(db, editionId);
+    const max = shared.MAX_BYTES[scope];
+    if (bytes > max) throw new AppError("REFERENCE_FILE_TOO_LARGE", `This file is ${(bytes / 1048576).toFixed(1)} MB. The limit is ${max / 1048576} MB.`, 413);
+    const key = `${folder}/${ed.document_id}/${crypto.randomBytes(12).toString("hex")}.pdf`;
+    const multipartId = await storage.multipart.create(key, "application/pdf");
+    const pieceCount = Math.max(1, Math.ceil(bytes / PIECE_BYTES));
+    const uploadId = await repo.createUpload(db, { editionId, name, key, multipartId, totalBytes: bytes, pieceBytes: PIECE_BYTES, pieceCount, actorId });
+    return { upload_id: uploadId, piece_bytes: PIECE_BYTES, piece_count: pieceCount };
+  }
+
+  async function openUpload(db, uploadId) {
+    const up = await repo.upload(db, uploadId);
+    if (!up) throw new AppError("REFERENCE_UPLOAD_NOT_FOUND", "That upload was not found. Start it again.", 404);
+    return up;
+  }
+
+  async function putPiece(db, uploadId, n, body) {
+    const up = await openUpload(db, uploadId);
+    if (n > up.piece_count) throw new AppError("REFERENCE_PIECE_REFUSED", `Piece ${n} is not one of the ${up.piece_count} pieces of this file.`, 422);
+    const expected = n < up.piece_count ? up.piece_bytes : Number(up.total_bytes) - up.piece_bytes * (up.piece_count - 1);
+    if (body.length !== expected) throw new AppError("REFERENCE_PIECE_REFUSED", `Piece ${n} should be ${expected} bytes and arrived as ${body.length}.`, 422);
+    const { etag } = await storage.multipart.putPart(up.storage_key, up.multipart_id, n, body);
+    await repo.recordPiece(db, uploadId, n, etag);
+    return { n, received: body.length };
+  }
+
+  /** Join the pieces into a file and check it is a PDF. Its words are read next, in the background (`queueReading`). */
+  async function finishUpload(db, uploadId, { actorId, queueReading }) {
+    const up = await openUpload(db, uploadId);
+    const pieces = up.pieces || {};
+    for (let n = 1; n <= up.piece_count; n += 1) {
+      if (!pieces[String(n)]) throw new AppError("REFERENCE_PIECES_MISSING", "Part of the file has not arrived. Upload it again.", 422);
+    }
+    await storage.multipart.complete(up.storage_key, up.multipart_id, Object.entries(pieces).map(([n, etag]) => ({ n: Number(n), etag })));
+    const refuse = async (message) => {
+      await removeBytes([up.storage_key]);
+      await repo.takeUpload(db, uploadId);
+      return new AppError("REFERENCE_FILE_REFUSED", message, 422);
+    };
+    const stat = await storage.stat(up.storage_key);
+    if (!stat || stat.size !== Number(up.total_bytes)) throw await refuse("The file arrived incomplete. Upload it again.");
+    if (!(await firstBytes(up.storage_key, stat.size)).includes("%PDF-")) throw await refuse("This is not a PDF file. Save it as a PDF, then upload it.");
+    const fileId = await tx(db, async (c) => {
+      if (!(await repo.takeUpload(c, uploadId))) throw new AppError("REFERENCE_UPLOAD_NOT_FOUND", "That upload was already finished.", 409);
+      return repo.createFile(c, { editionId: up.edition_id, name: up.file_name, key: up.storage_key, bytes: stat.size, actorId });
+    });
+    await queueReading(fileId);
+    const ed = await repo.edition(db, up.edition_id);
+    return edited(db, ed.document_id);
+  }
+
+  /** A file made from bytes we already hold (Move to Reference). */
+  async function addFile(db, editionId, { name, buffer }, { folder, actorId, queueReading }) {
+    const ed = await openEdition(db, editionId);
+    const max = shared.MAX_BYTES[scope];
+    if (!buffer.subarray(0, 1024).includes("%PDF-")) throw new AppError("REFERENCE_FILE_REFUSED", "Only a PDF can be a reference document.", 422);
+    if (buffer.length > max) throw new AppError("REFERENCE_FILE_TOO_LARGE", `This file is ${(buffer.length / 1048576).toFixed(1)} MB. The limit is ${max / 1048576} MB.`, 413);
+    const key = `${folder}/${ed.document_id}/${crypto.randomBytes(12).toString("hex")}.pdf`;
+    await storage.put(buffer, { key, contentType: "application/pdf", maxBytes: max });
+    const fileId = await repo.createFile(db, { editionId, name, key, bytes: buffer.length, actorId });
+    await queueReading(fileId);
+    return fileId;
+  }
+
+  async function openFile(db, fileId) {
+    const f = await repo.file(db, fileId);
+    if (!f || f.removed_at) throw notFound();
+    return f;
+  }
+
+  async function changeFile(db, fileId, details) {
+    const f = await openFile(db, fileId);
+    await openEdition(db, f.edition_id);
+    if (f.live) {
+      // What people read keeps saying what it is: the same questions as at Publish.
+      const ed = (await repo.one(db, f.document_id)).editions.find((e) => e.edition_id === f.edition_id);
+      const live = ed.files.filter((x) => x.live).map((x) => (x.file_id === fileId ? { ...x, ...details } : x));
+      const missing = shared.missing({ ...ed, files: live }, { ours });
+      if (missing.length) throw refusal(missing);
+    }
+    await repo.changeFile(db, fileId, details);
+    return edited(db, f.document_id);
+  }
+
+  async function removeFile(db, fileId) {
+    const f = await openFile(db, fileId);
+    const ed = await openEdition(db, f.edition_id);
+    if (f.live && ed.state === "published") {
+      const { files } = (await repo.one(db, f.document_id)).editions.find((e) => e.edition_id === f.edition_id);
+      if (files.filter((x) => x.live).length === 1) {
+        throw new AppError("REFERENCE_LAST_FILE", "This is the only file people can read. Take the document off the shelf, or add another file first.", 409);
+      }
+    }
+    await repo.deleteFiles(db, [fileId]);
+    await removeBytes([f.storage_key]);
+    return edited(db, f.document_id);
+  }
+
+  /** Read a file's words again, when the first try failed or never came. */
+  async function readAgain(db, fileId, { queueReading }) {
+    const f = await openFile(db, fileId);
+    await queueReading(fileId);
+    return edited(db, f.document_id);
+  }
+
+  /** The bytes of a file for this reader: `{ key, size, type, name }`. */
+  async function bytesOf(db, fileId, { editor = false } = {}) {
+    const f = await openFile(db, fileId);
+    if (!editor) {
+      const doc = view(await repo.one(db, f.document_id), scope);
+      const readable = doc && [doc.edition, ...doc.earlier].some((e) => e.files.some((x) => x.file_id === fileId));
+      if (!readable) throw notFound();
+    }
+    return { key: f.storage_key, size: f.bytes, type: "application/pdf", file: f };
+  }
+
+  /* ── publishing ── */
+
+  async function publish(db, editionId, actorId) {
+    const ed = await openEdition(db, editionId);
+    const gone = await tx(db, async (c) => {
+      await repo.lock(c, ed.document_id);
+      const doc = await repo.one(c, ed.document_id);
+      const now = doc && doc.editions.find((e) => e.edition_id === editionId);
+      if (!now) throw notFound();
+      if (now.state === "replaced") throw new AppError("REFERENCE_REPLACED", "A newer edition replaced this one, so it can no longer be changed.", 409);
+      const missing = shared.missing(now, { ours });
+      if (missing.length) throw refusal(missing);
+      const next = now.files.filter((f) => !f.live);
+      const old = now.files.filter((f) => f.live && next.some((n) => n.language === f.language));
+      await repo.deleteFiles(c, old.map((f) => f.file_id));
+      await repo.goLive(c, next.map((f) => f.file_id));
+      await repo.replaceOthers(c, ed.document_id, editionId);
+      await repo.publishEdition(c, editionId, actorId);
+      return old;
+    });
+    await removeBytes(gone.map(pathOf));
+    return edited(db, ed.document_id);
+  }
+
+  /** Off the shelf for every reader, at once. It becomes a draft again, so it can be corrected and published. */
+  async function unpublish(db, id) {
+    const doc = await edited(db, id);
+    if (!doc.edition) throw new AppError("REFERENCE_NOT_PUBLISHED", "This document is not published.", 409);
+    if (doc.draft) throw new AppError("REFERENCE_DRAFT_EXISTS", "A new edition is being prepared. Publish it or give it up first.", 409);
+    await repo.unpublishEdition(db, doc.edition.edition_id);
+    return edited(db, id);
+  }
+
+  /* ── leaving ── */
+
+  async function abortUploads(db, uploads) {
+    for (const up of uploads) {
+      await storage.multipart.abort(up.storage_key, up.multipart_id).catch((err) => logger.warn({ err, upload: up.upload_id }, "[reference] an upload was not aborted"));
+      await repo.takeUpload(db, up.upload_id);
+    }
+  }
+
+  /** The document, every edition and every file, for good. */
+  async function destroy(db, id) {
+    const doc = await repo.one(db, id) || (ours ? null : await repo.one(db, id, { removed: true }));
+    if (!doc) throw notFound();
+    await abortUploads(db, await repo.uploadsOf(db, id));
+    await repo.deleteDocument(db, id);
+    await removeBytes(doc.editions.flatMap((e) => e.files).map(pathOf));
+    return { deleted: true, title: doc.title_en || doc.title_fr };
+  }
+
+  /* ── the background ── */
+
+  /**
+   * Read one file's words. `withDb(fn)` lends a connection for a moment: the
+   * reading itself takes seconds and holds none.
+   */
+  async function readWords(withDb, fileId) {
+    const f = await withDb((db) => repo.file(db, fileId));
+    if (!f) return { gone: true };
+    let read;
+    try {
+      read = await pdfWork.wordsIn(await storage.get(f.storage_key));
+    } catch (err) {
+      const locked = err && err.code === "PROTECTED";
+      if (!locked) logger.warn({ err, file: fileId }, "[reference] the words of a file were not read");
+      await withDb((db) => repo.saveWords(db, fileId, { state: locked ? "locked" : "failed" }));
+      return { state: locked ? "locked" : "failed" };
+    }
+    if (languages.isScan(read.pages)) {
+      await withDb((db) => repo.saveWords(db, fileId, { state: "scan", pages: read.pages.length, chapters: read.chapters }));
+      return { state: "scan", pages: read.pages.length };
+    }
+    const words = read.pages.map((text, i) => ({ page: i + 1, language: languages.ofPage(text), words: text }));
+    const language = languages.ofFile(words.map((w) => w.language));
+    await withDb((db) => tx(db, (c) => repo.saveWords(c, fileId, { state: "ready", language, pages: words.length, chapters: read.chapters, words })));
+    return { state: "ready", language, pages: words.length };
+  }
+
+  /** Uploads nobody finished, and the ids of files whose words nobody read. */
+  async function tidy(db) {
+    const stale = await repo.staleUploads(db, UPLOAD_HOURS);
+    await abortUploads(db, stale);
+    return { uploads: stale.length, unread: await repo.unread(db, 10) };
+  }
+
+  return {
+    scope, repo, list, get, create, change, newEdition, changeEdition, dropDraft, startUpload, putPiece, finishUpload, addFile, changeFile, removeFile,
+    readAgain, bytesOf, publish, unpublish, destroy, readWords, tidy,
+  };
+}
+
+module.exports = { engineFor, view, PIECE_BYTES, tx };

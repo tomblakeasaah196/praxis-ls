@@ -3146,3 +3146,6 @@ export declare namespace shipmentStart {
   const answers: z.ZodType<ShipmentStartAnswers, ShipmentStartAnswers>;
   function answeredAny(v: Record<string, unknown> | null | undefined): boolean;
 }
+
+/** The Reference library: topics, regions, and what an edition needs before it is published. See schemas/reference.js. */
+export declare const reference: typeof import("./schemas/reference");

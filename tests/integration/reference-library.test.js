@@ -1,0 +1,470 @@
+"use strict";
+/**
+ * The Reference library (doc/DOCUMENT_LIBRARY.md §11), through its routes, on the
+ * real tables of a company and of the platform.
+ *
+ *   - someone with no Library right reads every document and adds, changes and
+ *     removes none;
+ *   - a company never sees another company's own;
+ *   - a draft, an unpublished, a replaced and a removed document are not listed
+ *     and not found by search;
+ *   - a file with no source is never published, by the routes nor by the table;
+ *   - French and English of one document, each in its reader's language.
+ *
+ * Two connections, each in one transaction that is rolled back: nothing stays.
+ * The second company is the same migrated schema under another name (`sandbox`).
+ */
+const hasDb = !!process.env.DATABASE_URL && !!process.env.DB_NAME;
+const d = hasDb ? describe : describe.skip;
+
+require("../../src/shared/http/async-safe");
+const os = require("os");
+const fs = require("fs");
+const path = require("path");
+const express = require("express");
+const request = require("supertest");
+const PDFDocument = require("pdfkit");
+
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "reference-"));
+process.env.STORAGE_DRIVER = "local";
+process.env.STORAGE_LOCAL_PATH = TMP;
+
+const mockGrants = {};
+const mockQueued = [];
+jest.mock("../../src/middleware/auth", () => ({ authMiddleware: (_req, _res, next) => next() }));
+jest.mock("../../src/shared/cache/identity-cache", () => ({
+  getGrants: jest.fn(async (_c, { role_ids: roles, module }) => (roles || []).flatMap((r) => (mockGrants[r] || {})[module] || [])),
+  getUserScopeClosure: jest.fn(async () => []),
+  getMaskedFieldKeys: jest.fn(async () => []),
+}));
+jest.mock("../../src/jobs/queue-producer", () => ({ enqueue: jest.fn(async (name, _job, data) => void mockQueued.push({ name, data })) }));
+
+const FRENCH = "Le déclarant est tenu de déposer la déclaration en douane dans les délais fixés par la présente loi, et les droits sont dus par le propriétaire des marchandises. ";
+const ENGLISH = "The declarant shall lodge the customs declaration within the time set by this law, and the duties are owed by the owner of the goods. ";
+
+/** A PDF with one page per text, each page a chapter. */
+function pdf(texts) {
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ size: "A4" });
+    const parts = [];
+    doc.on("data", (x) => parts.push(x)).on("end", () => resolve(Buffer.concat(parts))).on("error", reject);
+    texts.forEach((t, i) => {
+      if (i) doc.addPage();
+      doc.outline.addItem(`Chapter ${i + 1}`);
+      doc.fontSize(12).text(t || " ");
+    });
+    doc.end();
+  });
+}
+
+d("the Reference library", () => {
+  const { nested } = require("../helpers/nested-transaction");
+  let pool;
+  let companyA;
+  let companyB;
+  let platformPool;
+  let platformClient;
+  let routes;
+  let service;
+  let platform;
+  let search;
+  let own;
+  let included;
+  const files = {};
+
+  beforeAll(async () => {
+    const { Pool } = require("pg");
+    require("../../src/shared/db/pg-date-types").applyDateTypeParsers();
+    pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
+    const begun = async (p) => {
+      const c = await p.connect();
+      await c.query("BEGIN");
+      return nested(c);
+    };
+    companyA = await begun(pool);
+    companyB = await begun(pool);
+    await companyB.query("SET LOCAL search_path = sandbox, public");
+
+    const platformDb = require("../../src/services/platform/db");
+    platformPool = platformDb.getPool();
+    platformClient = await begun(platformPool);
+    jest.spyOn(platformDb, "query").mockImplementation((sql, params) => platformClient.query(sql, params));
+    jest.spyOn(platformDb, "getPool").mockReturnValue({ connect: async () => ({ query: (s, p) => platformClient.query(s, p), release: () => undefined }) });
+
+    routes = require("../../src/modules/vault/reference/reference.routes");
+    service = require("../../src/modules/vault/reference/reference.service");
+    platform = require("../../src/modules/vault/reference/reference.platform");
+    search = require("../../src/modules/vault/reference/reference.search");
+    ({ own, included } = service);
+
+    mockGrants.uploader = { "MOD-64": [{ can_read: true, can_create: true, can_update: true }] };
+    mockGrants.keeper = { "MOD-64": [{ can_read: true, can_create: true, can_update: true, can_delete: true }] };
+    files.fr = await pdf([FRENCH.repeat(3), FRENCH.repeat(3)]);
+    files.en = await pdf([ENGLISH.repeat(3), ENGLISH.repeat(3)]);
+    files.both = await pdf([FRENCH.repeat(3), ENGLISH.repeat(3)]);
+    files.scan = await pdf(["", ""]);
+  }, 60000);
+
+  afterAll(async () => {
+    for (const c of [companyA, companyB, platformClient]) {
+      if (!c) continue;
+      await c.query("ROLLBACK;").catch(() => null);
+      c.release();
+    }
+    if (pool) await pool.end();
+    if (platformPool) await platformPool.end();
+    await require("../../src/services/pdf-work").close();
+    fs.rmSync(TMP, { recursive: true, force: true });
+  });
+
+  /** A signed-in person of a company: `role` is what they hold on the Library, none for most people. */
+  function as(role, { company = companyA, slug = "acme" } = {}) {
+    const a = express();
+    a.use(express.json());
+    a.use((req, _res, next) => {
+      req.user = { user_id: "00000000-0000-4000-8000-0000000000aa", full_name: "Test Person", role_ids: role ? [role] : [], is_ceo: false };
+      req.tenant = { slug, db_name: `tenant_${slug}` };
+      req.env = "live";
+      req.tenantDb = (fn) => fn(company);
+      req.identityDb = (fn) => fn(company);
+      next();
+    });
+    a.use("/reference", routes.router);
+    a.use((err, _req, res, _next) => res.status(err.status || 500).json({ error: { code: err.code, message: err.message, fields: err.details } }));
+    return request(a);
+  }
+  const staffApp = () => {
+    const a = express();
+    a.use(express.json());
+    a.use((req, _res, next) => {
+      req.platformUser = { platform_user_id: null, role: "PLATFORM_SUPPORT" };
+      req.platformCaps = new Set(["reference.read", "reference.write"]);
+      next();
+    });
+    a.use("/reference/own", routes.platformRouter);
+    a.use((err, _req, res, _next) => res.status(err.status || 500).json({ error: { code: err.code, message: err.message } }));
+    return request(a);
+  };
+
+  /** Read what the last upload queued, as the worker would. */
+  async function readQueued(engine, db) {
+    for (const q of mockQueued.splice(0)) await engine.readWords((fn) => fn(db), q.data.fileId);
+  }
+
+  async function upload(api, editionId, bytes, name = "Code.pdf") {
+    const up = (await api.post(`/reference/own/editions/${editionId}/files`).send({ name, bytes: bytes.length }).expect(201)).body.data;
+    for (let n = 1; n <= up.piece_count; n += 1) {
+      await api.put(`/reference/own/uploads/${up.upload_id}/pieces/${n}`).set("Content-Type", "application/octet-stream")
+        .send(bytes.subarray((n - 1) * up.piece_bytes, n * up.piece_bytes)).expect(200);
+    }
+    return api.post(`/reference/own/uploads/${up.upload_id}/finish`);
+  }
+
+  const SOURCE = { source_name: "Official Bulletin" };
+
+  /** A company's document, published in the languages asked for. */
+  async function published(api, title, langs = ["fr"], { db = companyA } = {}) {
+    let doc = (await api.post("/reference/own").send({ title_en: title, topic: "customs", region: "CEMAC" }).expect(201)).body.data;
+    for (const l of langs) doc = (await upload(api, doc.draft.edition_id, files[l])).body.data;
+    await readQueued(own, db);
+    for (const f of doc.draft.files) await api.patch(`/reference/own/files/${f.file_id}`).send(SOURCE).expect(200);
+    return (await api.post(`/reference/own/editions/${doc.draft.edition_id}/publish`).expect(200)).body.data;
+  }
+  const titles = async (api) => (await api.get("/reference").expect(200)).body.data.documents.map((x) => x.title_en);
+  const found = async (term, company = companyA) => (await search.search(company, { term, limit: 20, context: await search.gate(null, { user_id: "x" }) })).map((r) => r.title);
+
+  describe("who may do what", () => {
+    it("lets someone with no Library right read a document and its file, and change nothing", async () => {
+      const doc = await published(as("uploader"), "Port Safety Rules");
+      const anyone = as(null);
+      expect(await titles(anyone)).toContain("Port Safety Rules");
+      const { file_id: fileId } = doc.edition.files[0];
+      const got = await anyone.get(`/reference/own/files/${fileId}`).set("Range", "bytes=0-4").expect(206);
+      expect(got.headers["content-type"]).toBe("application/pdf");
+      expect(got.body.toString()).toBe("%PDF-");
+      const saved = await anyone.get(`/reference/own/files/${fileId}?as=download`).expect(200);
+      expect(saved.headers["content-disposition"]).toContain('attachment; filename="Port Safety Rules (FR).pdf"');
+
+      const id = doc.document_id;
+      const ed = doc.edition.edition_id;
+      const refused = [
+        anyone.post("/reference/own").send({ title_en: "Mine", topic: "customs", region: "CM" }),
+        anyone.patch(`/reference/own/${id}`).send({ topic: "labour" }),
+        anyone.delete(`/reference/own/${id}`),
+        anyone.post(`/reference/own/${id}/unpublish`),
+        anyone.post(`/reference/own/${id}/editions`),
+        anyone.post(`/reference/own/editions/${ed}/publish`),
+        anyone.post(`/reference/own/editions/${ed}/files`).send({ name: "x.pdf", bytes: 10 }),
+        anyone.delete(`/reference/own/files/${fileId}`),
+        anyone.get("/reference/own/removed"),
+        anyone.post("/reference/own/from-document").send({ doc_id: id }),
+      ];
+      for (const r of refused) expect((await r).status).toBe(403);
+      expect(await titles(anyone)).toContain("Port Safety Rules");
+    });
+
+    it("gives a company no way to write to the shared texts", async () => {
+      const id = "00000000-0000-4000-8000-000000000001";
+      for (const r of [as("keeper").patch(`/reference/included/${id}`).send({ topic: "labour" }), as("keeper").delete(`/reference/included/${id}`), as("keeper").post("/reference/included")]) {
+        expect((await r).status).toBe(404);
+      }
+    });
+
+    it("deletes for good only for Full on the Library, and only from the Trash", async () => {
+      const doc = await published(as("uploader"), "Old Guide");
+      expect((await as("keeper").delete(`/reference/own/${doc.document_id}/forever`)).status).toBe(404);
+      await as("uploader").delete(`/reference/own/${doc.document_id}`).expect(200);
+      expect((await as("uploader").delete(`/reference/own/${doc.document_id}/forever`)).status).toBe(403);
+      await as("keeper").delete(`/reference/own/${doc.document_id}/forever`).expect(200);
+      expect((await as("uploader").get("/reference/own/removed")).body.data.map((x) => x.title_en)).not.toContain("Old Guide");
+    });
+  });
+
+  it("never shows a company another company's own documents", async () => {
+    const mine = await published(as("uploader"), "Only For Acme");
+    const other = as("keeper", { company: companyB, slug: "other" });
+    expect(await titles(other)).not.toContain("Only For Acme");
+    expect((await other.get(`/reference/own/${mine.document_id}`)).status).toBe(404);
+    expect((await other.get(`/reference/own/files/${mine.edition.files[0].file_id}`)).status).toBe(404);
+    expect((await other.delete(`/reference/own/${mine.document_id}`)).status).toBe(404);
+    expect(await found("only for acme", companyB)).toEqual([]);
+    expect(await found("only for acme")).toEqual(["Only For Acme"]);
+  });
+
+  describe("what is not on the shelf is not found", () => {
+    const reader = () => as(null);
+
+    it("a draft: listed for who may add documents, and for nobody else", async () => {
+      const api = as("uploader");
+      const doc = (await api.post("/reference/own").send({ title_fr: "Brouillon douanier", topic: "customs", region: "CM" }).expect(201)).body.data;
+      const withFile = (await upload(api, doc.draft.edition_id, files.fr)).body.data;
+      expect((await api.get("/reference")).body.data.documents.map((x) => x.title_fr)).toContain("Brouillon douanier");
+      expect((await reader().get("/reference")).body.data.documents.map((x) => x.title_fr)).not.toContain("Brouillon douanier");
+      expect((await reader().get(`/reference/own/${doc.document_id}`)).status).toBe(404);
+      expect((await reader().get(`/reference/own/files/${withFile.draft.files[0].file_id}`)).status).toBe(404);
+      expect(await found("brouillon")).toEqual([]);
+    });
+
+    it("an unpublished one leaves every reader at once, and comes back when published again", async () => {
+      const api = as("uploader");
+      const doc = await published(api, "Seal Rules");
+      await api.post(`/reference/own/${doc.document_id}/unpublish`).expect(200);
+      expect(await titles(reader())).not.toContain("Seal Rules");
+      expect(await found("seal rules")).toEqual([]);
+      expect((await reader().get(`/reference/own/files/${doc.edition.files[0].file_id}`)).status).toBe(404);
+      await api.post(`/reference/own/editions/${doc.edition.edition_id}/publish`).expect(200);
+      expect(await titles(reader())).toContain("Seal Rules");
+    });
+
+    it("a replaced edition: kept under Earlier Editions, never the text itself", async () => {
+      const api = as("uploader");
+      const doc = await published(api, "Tariff");
+      await api.patch(`/reference/own/editions/${doc.edition.edition_id}`).send({ label: "2019" }).expect(200);
+      const next = (await api.post(`/reference/own/${doc.document_id}/editions`).expect(201)).body.data.draft;
+      await api.patch(`/reference/own/editions/${next.edition_id}`).send({ label: "2026", text_date: "2026-01-12" }).expect(200);
+      const up = (await upload(api, next.edition_id, files.en)).body.data;
+      await readQueued(own, companyA);
+      // Until it is published, everyone still reads the old one.
+      expect((await reader().get(`/reference/own/${doc.document_id}`)).body.data).toMatchObject({ edition: { label: "2019" }, draft: null, earlier: [] });
+      await api.patch(`/reference/own/files/${up.draft.files[0].file_id}`).send(SOURCE).expect(200);
+      await api.post(`/reference/own/editions/${next.edition_id}/publish`).expect(200);
+      const now = (await reader().get(`/reference/own/${doc.document_id}`)).body.data;
+      expect(now).toMatchObject({ edition: { label: "2026", text_date: "2026-01-12" }, earlier: [{ label: "2019", state: "replaced" }] });
+      expect((await titles(reader())).filter((x) => x === "Tariff")).toHaveLength(1);
+      expect(await found("tariff 2019")).toEqual([]);
+      expect(await found("tariff 2026")).toEqual(["Tariff"]);
+      // A note written on the old edition can still open its page.
+      await reader().get(`/reference/own/files/${doc.edition.files[0].file_id}`).expect(200);
+      expect((await api.post(`/reference/own/editions/${doc.edition.edition_id}/publish`)).body.error.code).toBe("REFERENCE_REPLACED");
+    });
+
+    it("a removed one waits in the Trash, and comes back whole", async () => {
+      const api = as("uploader");
+      const doc = await published(api, "Gate Pass Guide");
+      await api.delete(`/reference/own/${doc.document_id}`).expect(200);
+      expect(await titles(api)).not.toContain("Gate Pass Guide");
+      expect(await found("gate pass")).toEqual([]);
+      expect((await reader().get(`/reference/own/files/${doc.edition.files[0].file_id}`)).status).toBe(404);
+      const [inTrash] = (await api.get("/reference/own/removed")).body.data.filter((x) => x.title_en === "Gate Pass Guide");
+      expect(inTrash).toMatchObject({ days_left: 30, removed_by_name: "Test Person" });
+      await api.post(`/reference/own/${doc.document_id}/restore`).expect(200);
+      expect(await titles(reader())).toContain("Gate Pass Guide");
+    });
+
+    it("goes for good after 30 days", async () => {
+      const doc = await published(as("uploader"), "Forgotten");
+      await as("uploader").delete(`/reference/own/${doc.document_id}`).expect(200);
+      await companyA.query("UPDATE reference_document SET removed_at = now() - interval '31 days' WHERE document_id = $1", [doc.document_id]);
+      const { rows } = await companyA.query("SELECT storage_key FROM reference_file WHERE file_id = $1", [doc.edition.files[0].file_id]);
+      expect(rows[0].storage_key).toMatch(/^tenant_acme\/reference\//);
+      expect(fs.existsSync(path.join(TMP, rows[0].storage_key))).toBe(true);
+      expect(await service.tidy(companyA, {})).toMatchObject({ reference_deleted: 1 });
+      expect(fs.existsSync(path.join(TMP, rows[0].storage_key))).toBe(false);
+    });
+  });
+
+  describe("a file that does not say where it comes from", () => {
+    it("is refused at Publish, and by the table itself", async () => {
+      const api = as("uploader");
+      const doc = (await api.post("/reference/own").send({ title_en: "No Source", topic: "other", region: "INTL" }).expect(201)).body.data;
+      const up = (await upload(api, doc.draft.edition_id, files.fr)).body.data;
+      await readQueued(own, companyA);
+      const no = await api.post(`/reference/own/editions/${doc.draft.edition_id}/publish`).expect(422);
+      expect(no.body.error).toMatchObject({ code: "REFERENCE_NOT_READY", message: expect.stringContaining("where each file comes from") });
+      await companyA.query("SAVEPOINT t");
+      await expect(companyA.query("UPDATE reference_file SET live = true WHERE file_id = $1", [up.draft.files[0].file_id])).rejects.toMatchObject({ code: "23514" });
+      await companyA.query("ROLLBACK TO SAVEPOINT t");
+    });
+
+    it("cannot lose its source once people read it", async () => {
+      const doc = await published(as("uploader"), "Keeps Its Source");
+      const no = await as("uploader").patch(`/reference/own/files/${doc.edition.files[0].file_id}`).send({ source_name: "" });
+      expect(no.status).toBe(422);
+    });
+  });
+
+  describe("French and English", () => {
+    const shared = require("@praxis/shared").reference;
+
+    it("reads each file's language in its own words, and gives each reader theirs", async () => {
+      const doc = await published(as("uploader"), "Two Languages", ["fr", "en"]);
+      expect(doc.edition.files.map((f) => f.language).sort()).toEqual(["en", "fr"]);
+      const got = (await as(null).get(`/reference/own/${doc.document_id}`)).body.data.edition.files;
+      expect(shared.languagesOf(got)).toEqual(["fr", "en"]);
+      expect(shared.fileFor(got, "fr").language).toBe("fr");
+      expect(shared.fileFor(got, "en").language).toBe("en");
+    });
+
+    it("knows a file in both languages, keeps each page's own, and its chapters", async () => {
+      const doc = await published(as("uploader"), "Bilingual Bulletin", ["both"]);
+      const [f] = doc.edition.files;
+      expect(f).toMatchObject({ language: "both", language_found: "both", pages: 2, words_state: "ready" });
+      const { rows } = await companyA.query("SELECT page, language, words FROM reference_page WHERE file_id = $1 ORDER BY page", [f.file_id]);
+      expect(rows.map((r) => [r.page, r.language])).toEqual([[1, "fr"], [2, "en"]]);
+      expect(rows[1].words).toContain("customs declaration");
+      const { rows: [{ chapters }] } = await companyA.query("SELECT chapters FROM reference_file WHERE file_id = $1", [f.file_id]);
+      expect(chapters).toEqual([{ title: "Chapter 1", page: 1, depth: 0 }, { title: "Chapter 2", page: 2, depth: 0 }]);
+    });
+
+    it("keeps the language a person chose, and refuses two files in the same one", async () => {
+      const api = as("uploader");
+      let doc = (await api.post("/reference/own").send({ title_en: "Corrected", topic: "customs", region: "CM" }).expect(201)).body.data;
+      doc = (await upload(api, doc.draft.edition_id, files.fr)).body.data;
+      await api.patch(`/reference/own/files/${doc.draft.files[0].file_id}`).send({ language: "en", ...SOURCE }).expect(200);
+      doc = (await upload(api, doc.draft.edition_id, files.en)).body.data;
+      await readQueued(own, companyA);
+      doc = (await api.get(`/reference/own/${doc.document_id}`)).body.data;
+      expect(doc.draft.files.map((f) => [f.language, f.language_found])).toEqual([["en", "fr"], ["en", "en"]]);
+      await api.patch(`/reference/own/files/${doc.draft.files[1].file_id}`).send(SOURCE).expect(200);
+      expect((await api.post(`/reference/own/editions/${doc.draft.edition_id}/publish`)).body.error.code).toBe("REFERENCE_LANGUAGE_TWICE");
+    });
+
+    it("says when the pages are pictures, and asks for the language", async () => {
+      const api = as("uploader");
+      let doc = (await api.post("/reference/own").send({ title_en: "Scanned", topic: "customs", region: "CM" }).expect(201)).body.data;
+      doc = (await upload(api, doc.draft.edition_id, files.scan)).body.data;
+      await readQueued(own, companyA);
+      doc = (await api.get(`/reference/own/${doc.document_id}`)).body.data;
+      expect(doc.draft.files[0]).toMatchObject({ words_state: "scan", pages: 2, language: null });
+      expect(shared.missing(doc.draft)).toEqual(["language", "source"]);
+    });
+  });
+
+  it("replaces a file on Publish, never before, and refuses what is not a PDF", async () => {
+    const api = as("uploader");
+    const doc = await published(api, "Corrected Print");
+    const old = doc.edition.files[0].file_id;
+    const up = (await upload(api, doc.edition.edition_id, files.fr, "Better.pdf")).body.data;
+    await readQueued(own, companyA);
+    const next = up.edition.files.find((f) => !f.live).file_id;
+    expect((await as(null).get(`/reference/own/${doc.document_id}`)).body.data.edition.files.map((f) => f.file_id)).toEqual([old]);
+    expect((await as(null).get(`/reference/own/files/${next}`)).status).toBe(404);
+    await api.patch(`/reference/own/files/${next}`).send(SOURCE).expect(200);
+    await api.post(`/reference/own/editions/${doc.edition.edition_id}/publish`).expect(200);
+    expect((await as(null).get(`/reference/own/${doc.document_id}`)).body.data.edition.files.map((f) => f.file_id)).toEqual([next]);
+    expect((await api.delete(`/reference/own/files/${next}`)).body.error.code).toBe("REFERENCE_LAST_FILE");
+    const bad = await upload(api, doc.edition.edition_id, Buffer.from("just words, not a PDF"), "notes.pdf");
+    expect(bad.body.error.code).toBe("REFERENCE_FILE_REFUSED");
+  });
+
+  describe("the shared texts", () => {
+    it("ask for an edition, a date, a source and the right to share, then reach every company", async () => {
+      const api = staffApp();
+      let doc = (await api.post("/reference/own").send({ title_en: "Uniform Act Test", title_fr: "Acte uniforme test", topic: "accounting-tax", region: "OHADA" }).expect(201)).body.data;
+      doc = (await upload(api, doc.draft.edition_id, files.fr)).body.data;
+      await readQueued(included, platformClient);
+      const fileId = doc.draft.files[0].file_id;
+      expect(require("@praxis/shared").reference.missing({ ...doc.draft, files: [{ ...doc.draft.files[0], words_state: "ready", language: "fr" }] }, { ours: true }))
+        .toEqual(["label", "text_date", "source", "right"]);
+      expect((await api.post(`/reference/own/editions/${doc.draft.edition_id}/publish`)).body.error.code).toBe("REFERENCE_NOT_READY");
+      await api.patch(`/reference/own/editions/${doc.draft.edition_id}`).send({ label: "2017", text_date: "2017-01-26" }).expect(200);
+      await api.patch(`/reference/own/files/${fileId}`).send({ ...SOURCE, right_to_share: "official", source_url: "https://www.ohada.org/" }).expect(200);
+      for (const c of [as(null), as(null, { company: companyB, slug: "other" })]) expect(await titles(c)).not.toContain("Uniform Act Test");
+
+      await api.post(`/reference/own/editions/${doc.draft.edition_id}/publish`).expect(200);
+      for (const company of [companyA, companyB]) {
+        const reader = as(null, { company, slug: "x" });
+        const mine = (await reader.get("/reference")).body.data.documents.find((x) => x.title_en === "Uniform Act Test");
+        expect(mine).toMatchObject({ scope: "included", topic: "accounting-tax", draft: null });
+        await reader.get(`/reference/included/files/${fileId}`).expect(200);
+        expect(await found("acte uniforme", company)).toEqual(["Uniform Act Test"]);
+      }
+      const { rows } = await platformClient.query("SELECT storage_key FROM platform.reference_file WHERE file_id = $1", [fileId]);
+      expect(rows[0].storage_key).toMatch(/^reference-library\//);
+
+      expect((await api.delete(`/reference/own/${doc.document_id}`)).body.error.code).toBe("REFERENCE_PUBLISHED");
+      await api.post(`/reference/own/${doc.document_id}/unpublish`).expect(200);
+      expect(await titles(as(null))).not.toContain("Uniform Act Test");
+      expect((await as(null).get(`/reference/included/files/${fileId}`)).status).toBe(404);
+      await api.delete(`/reference/own/${doc.document_id}`).expect(200);
+      expect(await platform.list()).not.toContainEqual(expect.objectContaining({ title_en: "Uniform Act Test" }));
+    });
+
+    it("leaves a company its own when they cannot be read", async () => {
+      const spy = jest.spyOn(included, "list").mockRejectedValueOnce(new Error("platform away"));
+      const { data } = (await as(null).get("/reference").expect(200)).body;
+      expect(data.incomplete).toBe(true);
+      expect(data.documents.length).toBeGreaterThan(0);
+      spy.mockRestore();
+    });
+  });
+
+  describe("Move to Reference", () => {
+    const storage = require("../../src/services/storage.service");
+    async function filed(extra = {}) {
+      const key = `tenant_acme/vault/doc_${Math.random().toString(16).slice(2, 10)}.pdf`;
+      await storage.put(files.fr, { key, contentType: "application/pdf" });
+      const { rows } = await companyA.query(
+        `INSERT INTO document_vault (doc_type, entity_ref, storage_path, status, original_name, title) VALUES ($1, $2, $3, 'VERIFIED', 'Acte.pdf', 'Accounting Act') RETURNING doc_id`,
+        [extra.type || null, extra.ref || null, key],
+      );
+      return rows[0].doc_id;
+    }
+
+    it("copies the file, and only at Publish sends the Library's to the Trash", async () => {
+      const docId = await filed();
+      expect((await as("uploader").post("/reference/own/from-document").send({ doc_id: docId })).status).not.toBe(201);
+      const api = as("keeper");
+      mockGrants.keeper["MOD-64"][0].can_approve = true;
+      const doc = (await api.post("/reference/own/from-document").send({ doc_id: docId }).expect(201)).body.data;
+      expect(doc).toMatchObject({ title_en: "Accounting Act", moved_from_doc_id: docId });
+      // Asked twice, it is the same draft.
+      expect((await api.post("/reference/own/from-document").send({ doc_id: docId })).body.data.document_id).toBe(doc.document_id);
+      const trashed = async () => (await companyA.query("SELECT trashed_at FROM document_vault WHERE doc_id = $1", [docId])).rows[0].trashed_at;
+      expect(await trashed()).toBeNull();
+      await readQueued(own, companyA);
+      await api.patch(`/reference/own/files/${doc.draft.files[0].file_id}`).send(SOURCE).expect(200);
+      await api.post(`/reference/own/editions/${doc.draft.edition_id}/publish`).expect(200);
+      expect(await trashed()).not.toBeNull();
+      expect(await titles(as(null))).toContain("Accounting Act");
+    });
+
+    it("never moves a paper of somebody's", async () => {
+      const { rows: [{ client_id: clientId }] } = await companyA.query("INSERT INTO client_master (name) VALUES ('Reference Client') RETURNING client_id");
+      for (const extra of [{ ref: `client:${clientId}` }, { type: "PAYSLIP" }]) {
+        const r = await as("keeper").post("/reference/own/from-document").send({ doc_id: await filed(extra) });
+        expect([404, 422]).toContain(r.status);
+      }
+    });
+  });
+});
