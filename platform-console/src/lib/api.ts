@@ -4,7 +4,7 @@
 // access token (POST /auth/refresh) and retries; only if THAT fails does it
 // clear the session and bounce to login. Keeps an admin signed in past the short
 // access TTL instead of getting kicked out on the next request.
-import type { DomainDnsRow, LoginResult, PaperFamily, PaperLanguage, PlatformUser, SupportAttachment, SupportTicket, TenantLanguages } from "./types";
+import type { CompanyWall, DomainDnsRow, LoginResult, PaperFamily, PaperLanguage, PlatformUser, SupportAttachment, SupportTicket, TenantLanguages } from "./types";
 
 import { reportReachable } from "./reachability";
 import { reportCaught } from "./error-reporting";
@@ -499,6 +499,7 @@ export const platform = {
   domainDns: (slug: string) =>
     api<DomainDnsRow[]>(`/tenants/${encodeURIComponent(slug)}/domains/dns`),
 
+  companyWall: (slug: string) => api<CompanyWall>(`/tenants/${encodeURIComponent(slug)}/company-wall`),
   features: (slug: string) => api(`/tenants/${encodeURIComponent(slug)}/features`),
   setFeature: (slug: string, key: string, state: "on" | "off") =>
     api(`/tenants/${encodeURIComponent(slug)}/features/${encodeURIComponent(key)}`, { method: "PATCH", body: { state } }),

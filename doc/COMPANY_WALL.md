@@ -39,6 +39,14 @@ person, about 120 per schema. A query written next year is covered without knowi
   user. Anything that forgot finds nobody, which is the safe side.
 - **A superuser session is never behind the wall**: migrations, restores, the console.
 
+## Turning it on and off
+
+Platform console, the organisation, Features, **Keep Companies Apart**. The card lists who is
+on each side before anything changes (`company-wall-switch.service.preview`). It cannot be
+turned on while an active person has no company, nobody who signs in is a CEO, there is one
+company only, or the rule could not bind the app's login. Turning it off is always allowed
+and takes effect at once. If a change stopped half way the card says so and offers Finish It.
+
 ## Writing code beside it
 
 - **A new route** needs `authMiddleware`, `portalAuth` or `publicReader`

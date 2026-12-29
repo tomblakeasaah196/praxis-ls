@@ -6,6 +6,7 @@
 const tenants = require("../../services/platform/tenants.service");
 const provisioning = require("../../services/platform/provisioning.service");
 const tenantLanguages = require("../../services/platform/tenant-languages.service");
+const companyWallSwitch = require("../../services/platform/company-wall-switch.service");
 const platformAuthService = require("../../services/platform/auth.service");
 const quickPin = require("../../services/platform/quick-pin.service");
 const support = require("../../services/platform/support.service");
@@ -294,6 +295,9 @@ const migrate = asyncHandler(async (req, res) =>
 const features = asyncHandler(async (req, res) =>
   res.json({ data: await tenants.resolvedFeatures(req.params.slug) }),
 );
+const companyWall = asyncHandler(async (req, res) =>
+  res.json({ data: await companyWallSwitch.preview(req.params.slug) }),
+);
 const setFeature = asyncHandler(async (req, res) =>
   res.json({
     data: await tenants.setFeature(
@@ -517,6 +521,7 @@ module.exports = {
   seedSandboxDemo,
   migrate,
   features,
+  companyWall,
   setFeature,
   clearFeature,
   supportList,

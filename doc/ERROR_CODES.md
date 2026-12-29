@@ -266,6 +266,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `COMPANY_REQUIRED` | 422 | — |
 | `COMPANY_SETTLED` | 422 | — |
 | `COMPANY_SIGNS_FIRST` | — | — |
+| `COMPANY_WALL_NOT_READY` | 409 | — |
 | `COMPLIANCE_BLOCKED` | 409 | — |
 | `CONFIRM_RETURN_FIRST` | 422 | — |
 | `CONFLICT` | 409 | — |

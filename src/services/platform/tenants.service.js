@@ -10,6 +10,7 @@ const { logger } = require("../../config/logger");
 const m = require("./migrator");
 const provisioning = require("./provisioning.service");
 const registry = require("../tenant/registry.service");
+const companyWall = require("../tenant/company-wall.service");
 const publicHead = require("../../shared/http/public-head");
 const publicWebPaths = require("../../shared/http/public-web-paths");
 const dnsTarget = require("../../shared/net/dns-target");
@@ -394,7 +395,16 @@ function setSandboxInterval(slug, days, actorId) {
   });
 }
 
+/** Give the tenant its switches, and make the app forget who saw whom when the company wall is one of them. */
+async function projectSwitch(slug, featureKey) {
+  await provisioning.projectFeatures(slug);
+  if (featureKey === companyWall.FEATURE_KEY) await companyWall.forget(slug);
+}
+
 async function setFeature(slug, featureKey, state, actorId) {
+  if (featureKey === companyWall.FEATURE_KEY && state === "on") {
+    await require("./company-wall-switch.service").assertMayTurnOn(slug);
+  }
   await withPlatform(async (pf) => {
     const id = await tenantIdOf(pf, slug);
     const exists = await pf.query(
@@ -416,7 +426,7 @@ async function setFeature(slug, featureKey, state, actorId) {
       state,
     });
   });
-  await provisioning.projectFeatures(slug);
+  await projectSwitch(slug, featureKey);
   return { slug, feature_key: featureKey, state };
 }
 
@@ -436,7 +446,7 @@ async function clearFeatureOverride(slug, featureKey, actorId) {
       {},
     );
   });
-  await provisioning.projectFeatures(slug);
+  await projectSwitch(slug, featureKey);
   return { slug, feature_key: featureKey };
 }
 
