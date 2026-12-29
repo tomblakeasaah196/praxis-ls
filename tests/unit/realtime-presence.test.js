@@ -175,29 +175,28 @@ describe("last seen is throttled on the server (C9)", () => {
   });
 });
 
-describe("a disconnect mid-call queues that call's liveness check (D1)", () => {
-  test("the last socket leaving queues a check one liveness window out", async () => {
-    await redis.set(`presence:call:acme:live:${A}`, "call-9");
-    const s = fakeSocket(A, "s1");
-    realtime.attachPresence(s);
-    await flush();
-    s.fire("disconnect");
-    await flush();
-    const job = enqueue.mock.calls.find((c) => c[0] === "comms-call-clock");
-    expect(job[1]).toBe("liveness");
-    expect(job[2]).toMatchObject({ callId: "call-9", env: "live" });
-    const { LIVENESS_OFFLINE_S } = require("../../src/modules/smartcomm/smartcomm.call.service");
-    expect(job[3].delay).toBeGreaterThan(LIVENESS_OFFLINE_S * 1000 - 1_000);
-    expect(job[3].delay).toBeLessThan(LIVENESS_OFFLINE_S * 1000 + 1_000);
-  });
-
-  test("no call, no check", async () => {
+describe("a disconnect says nothing about a call (field note FN-3)", () => {
+  test("the last socket leaving queues no check of its own: every call has one from its answer on", async () => {
     const s = fakeSocket(A, "s1");
     realtime.attachPresence(s);
     await flush();
     s.fire("disconnect");
     await flush();
     expect(enqueue).not.toHaveBeenCalled();
+  });
+});
+
+describe("an API process says since when it has been here to hear a beat", () => {
+  const presence = require("../../src/modules/smartcomm/smartcomm.presence");
+  test("the time is when the first one came, kept while any goes on saying so", async () => {
+    const now = Date.now();
+    await presence.markServing(redis, { now: now - 40_000 });
+    await presence.markServing(redis, { now });
+    expect(await presence.servingSince(redis)).toBe(now - 40_000);
+    expect(await redis.pttl("presence:serving")).toBeGreaterThan(30_000);
+  });
+  test("and nobody's, when none has for a while", async () => {
+    expect(await presence.servingSince(redis)).toBeNull();
   });
 });
 

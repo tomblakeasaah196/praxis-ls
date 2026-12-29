@@ -158,7 +158,7 @@ function makeClient({ store, members = [], groupKind = "DIRECT" } = {}) {
         if (!row || (row.caller_id !== userId && row.callee_id !== userId)) return { rows: [] };
         return { rows: [{ user_id: row.caller_id === userId ? row.callee_id : row.caller_id }] };
       }
-      if (/SELECT call_id, caller_id, callee_id, status FROM comms_call WHERE status IN \('RINGING','IN_CALL'\)/.test(sql)) {
+      if (/SELECT call_id, caller_id, callee_id, status, connected_at FROM comms_call WHERE status IN \('RINGING','IN_CALL'\)/.test(sql)) {
         // The safety sweep's live-row scan: liveness for IN_CALL, and the
         // count that lets the scheduler drop an idle tenant.
         return {
@@ -167,6 +167,7 @@ function makeClient({ store, members = [], groupKind = "DIRECT" } = {}) {
             caller_id: c.caller_id,
             callee_id: c.callee_id,
             status: c.status,
+            connected_at: c.connected_at,
           })),
         };
       }
@@ -781,13 +782,9 @@ describe("the noise filter's default (E5)", () => {
 });
 
 describe("call liveness — the row's fourth way to end (FN-1)", () => {
-  const offKey = (uid) => `presence:off:acme:live:${uid}`;
-  const onKey = (uid) => `presence:acme:live:${uid}`;
-  const goneSince = async (uid, msAgo) => mockRedis.set(offKey(uid), String(Date.now() - msAgo));
-
   /** An answered call, five minutes in: past the ring deadline's concern,
    *  far from the 30-minute cap, so liveness is the only thing that can move
-   *  it. */
+   *  it. The rule itself is tests/unit/call-liveness-media.test.js. */
   function inCall(store) {
     const call = store.insert({ groupId: G1, callerId: U1, calleeId: U2 });
     store.transition(call.call_id, "RINGING", {
@@ -796,124 +793,60 @@ describe("call liveness — the row's fourth way to end (FN-1)", () => {
     });
     return call;
   }
+  const serving = () => mockRedis.set("presence:serving", String(Date.now() - 3_600_000));
+  const sweep = (store) => service.sweep(makeClient({ store }), { tenantSlug: "acme", tenantMeta: TENANT, env: "live" });
+  const livenessJobs = () => require("../../src/jobs/queue-producer").enqueue.mock.calls
+    .filter((c) => c[0] === "comms-call-clock" && c[1] === "liveness");
 
-  test("a call whose both devices have been gone the full window ends itself, reason disconnected", async () => {
+  test("the sweep ends a silent call on its second look, reason disconnected, though one of them is online", async () => {
+    await serving();
     const store = makeStore();
     const call = inCall(store);
-    await goneSince(U1, 400_000);
-    await goneSince(U2, 399_000);
-    const { moved } = await service.sweep(makeClient({ store }), { tenantSlug: "acme", env: "live" });
-    expect(moved).toBe(1);
+    await mockRedis.zadd(`presence:acme:live:${U1}`, Date.now() + 90_000, "an-open-tab");
+    expect((await sweep(store)).moved).toBe(0);
+    // It does not wait five minutes for the second look: that is a job of its own.
+    expect(livenessJobs()).toHaveLength(1);
+    expect(livenessJobs()[0][3].delay).toBeLessThan(31_000);
+    await mockRedis.set(`presence:silent:acme:live:${call.call_id}`, String(Date.now() - 31_000));
+    expect((await sweep(store)).moved).toBe(1);
     const row = store.calls.get(call.call_id);
     expect(row.status).toBe("ENDED");
     expect(row.end_reason).toBe("disconnected");
     expect(row.ended_at).toBeTruthy();
   });
 
-  test("one device gone 2 minutes and the other only just gone keeps the call alive (B2: both, not either)", async () => {
+  test("the sweep leaves a call whose sound is up", async () => {
+    await serving();
     const store = makeStore();
     const call = inCall(store);
-    await goneSince(U1, 400_000);
-    await goneSince(U2, 5_000);
-    const { moved } = await service.sweep(makeClient({ store }), { tenantSlug: "acme", env: "live" });
-    expect(moved).toBe(0);
-    expect(store.calls.get(call.call_id).status).toBe("IN_CALL");
-  });
-
-  test("one device still online keeps the call alive, no matter how old the other's absence", async () => {
-    const store = makeStore();
-    const call = inCall(store);
-    await mockRedis.zadd(onKey(U1), Date.now() + 90_000, "socket-1");
-    await goneSince(U2, 600_000);
-    const { moved } = await service.sweep(makeClient({ store }), { tenantSlug: "acme", env: "live" });
-    expect(moved).toBe(0);
-    expect(store.calls.get(call.call_id).status).toBe("IN_CALL");
-  });
-
-  test("a crashed replica's socket stops counting once its 90 s lapse (B3)", async () => {
-    const store = makeStore();
-    const call = inCall(store);
-    // U1's only socket was last refreshed 2 minutes ago by a replica that died:
-    // its score is in the past, so it no longer makes U1 online.
-    await mockRedis.zadd(onKey(U1), Date.now() - 30_000, "dead-replica-socket");
-    await goneSince(U1, 400_000);
-    await goneSince(U2, 400_000);
-    const { moved } = await service.sweep(makeClient({ store }), { tenantSlug: "acme", env: "live" });
-    expect(moved).toBe(1);
-    expect(store.calls.get(call.call_id).end_reason).toBe("disconnected");
-  });
-
-  test("a fresh absence (inside the window) does not end the call — the airplane row survives", async () => {
-    const store = makeStore();
-    const call = inCall(store);
-    // Nobody online and no record yet: the first check records the absence…
-    const first = await service.sweep(makeClient({ store }), { tenantSlug: "acme", env: "live" });
-    expect(first.moved).toBe(0);
-    expect(store.calls.get(call.call_id).status).toBe("IN_CALL");
-    // …and a check moments later still sees it as fresh.
-    const second = await service.sweep(makeClient({ store }), { tenantSlug: "acme", env: "live" });
-    expect(second.moved).toBe(0);
+    await mockRedis.set(`presence:silent:acme:live:${call.call_id}`, String(Date.now() - 31_000));
+    await mockRedis.set(`presence:media:acme:live:${U2}`, call.call_id, "EX", 75);
+    expect((await sweep(store)).moved).toBe(0);
     expect(store.calls.get(call.call_id).status).toBe("IN_CALL");
   });
 
   test("a RINGING row is the ring deadline's alone — liveness never touches it", async () => {
+    await serving();
     const store = makeStore();
     const call = store.insert({ groupId: G1, callerId: U1, calleeId: U2 });
     call.started_at = new Date(Date.now() - 10_000).toISOString(); // 50 s from NO_ANSWER
-    await goneSince(U1, 300_000);
-    await goneSince(U2, 300_000);
-    const { moved } = await service.sweep(makeClient({ store }), { tenantSlug: "acme", env: "live" });
-    expect(moved).toBe(0);
+    await mockRedis.set(`presence:silent:acme:live:${call.call_id}`, String(Date.now() - 31_000));
+    expect((await sweep(store)).moved).toBe(0);
     expect(store.calls.get(call.call_id).status).toBe("RINGING");
   });
 
-  test("a presence outage skips liveness and never breaks the ordinary deadlines", async () => {
+  test("a Redis outage skips liveness and never breaks the ordinary deadlines", async () => {
     const store = makeStore();
     const call = store.insert({ groupId: G1, callerId: U1, calleeId: U2 });
     call.started_at = new Date(Date.now() - 70_000).toISOString(); // due: NO_ANSWER
     const other = store.insert({ groupId: G1, callerId: U3, calleeId: "55555555-5555-5555-5555-555555555555" });
     store.transition(other.call_id, "RINGING", { status: "IN_CALL", connected_at: new Date(Date.now() - 300_000).toISOString() });
     mockRedis._state.fail = true;
-    const { moved } = await service.sweep(makeClient({ store }), { tenantSlug: "acme", env: "live" });
+    const { moved } = await sweep(store);
     mockRedis._state.fail = false;
     expect(moved).toBe(1);
     expect(store.calls.get(call.call_id).status).toBe("NO_ANSWER");
     expect(store.calls.get(other.call_id).status).toBe("IN_CALL");
-  });
-
-  test("the liveness job ends a call both sides left longer than the window ago", async () => {
-    const store = makeStore();
-    const call = inCall(store);
-    await goneSince(U1, 400_000);
-    await goneSince(U2, 395_000);
-    const out = await service.checkLiveness(makeClient({ store }), { callId: call.call_id, tenantMeta: TENANT, env: "live" });
-    expect(out.moved).toBe(true);
-    expect(store.calls.get(call.call_id).end_reason).toBe("disconnected");
-  });
-
-  test("the liveness job checks again when both will have been gone the full window", async () => {
-    const store = makeStore();
-    const call = inCall(store);
-    await goneSince(U1, 180_000);
-    await goneSince(U2, 140_000);
-    const enqueue = require("../../src/jobs/queue-producer").enqueue;
-    const out = await service.checkLiveness(makeClient({ store }), { callId: call.call_id, tenantMeta: TENANT, env: "live" });
-    expect(out).toEqual({ moved: false, reason: "rechecking" });
-    const again = enqueue.mock.calls.find((c) => c[0] === "comms-call-clock" && c[1] === "liveness");
-    expect(again).toBeTruthy();
-    // Due ~40 s from now (U2's 180 s window has 40 s left), not a fresh one.
-    expect(again[3].delay).toBeGreaterThan(38_000);
-    expect(again[3].delay).toBeLessThan(42_000);
-  });
-
-  test("the liveness job leaves a call alone while either side is online", async () => {
-    const store = makeStore();
-    const call = inCall(store);
-    await mockRedis.zadd(onKey(U2), Date.now() + 90_000, "s");
-    await goneSince(U1, 600_000);
-    const out = await service.checkLiveness(makeClient({ store }), { callId: call.call_id, tenantMeta: TENANT, env: "live" });
-    expect(out.moved).toBe(false);
-    expect(store.calls.get(call.call_id).status).toBe("IN_CALL");
   });
 });
 
@@ -935,7 +868,7 @@ describe("per-call clocks (D1)", () => {
     expect(await mockRedis.zscore("praxis:comms:call-tenants", "acme|live")).not.toBeNull();
   });
 
-  test("an answer queues the 30-minute cap and records the live call for both sides", async () => {
+  test("an answer queues the 30-minute cap, and the first look at whether anybody is on the call", async () => {
     const store = makeStore();
     const call = store.insert({ groupId: G1, callerId: U1, calleeId: U2 });
     await inTenant(() => service.acceptCall(makeClient({ store }), {
@@ -944,19 +877,23 @@ describe("per-call clocks (D1)", () => {
     const cap = clockJobs().find((c) => c[1] === "cap");
     expect(cap[3].jobId).toBe(`callclock-cap-${call.call_id}`);
     expect(cap[3].delay).toBeGreaterThan(1_799_000);
-    expect(await mockRedis.get(`presence:call:acme:live:${U1}`)).toBe(call.call_id);
-    expect(await mockRedis.get(`presence:call:acme:live:${U2}`)).toBe(call.call_id);
+    const look = clockJobs().find((c) => c[1] === "liveness");
+    expect(look[2]).toMatchObject({ callId: call.call_id, env: "live" });
+    expect(look[3].delay).toBeGreaterThan(74_000);
+    expect(look[3].delay).toBeLessThan(76_000);
   });
 
-  test("hanging up forgets the live call", async () => {
+  test("hanging up forgets the call's beats, so none is left to keep another alive", async () => {
     const store = makeStore();
     const call = store.insert({ groupId: G1, callerId: U1, calleeId: U2 });
     await inTenant(() => service.acceptCall(makeClient({ store }), {
       id: call.call_id, actor: { user_id: U2 }, tenantMeta: TENANT, env: "live",
     }));
+    await mockRedis.set(`presence:media:acme:live:${U1}`, call.call_id, "EX", 75);
+    await mockRedis.set(`presence:silent:acme:live:${call.call_id}`, "1", "EX", 90);
     await inTenant(() => service.hangup(makeClient({ store }), { id: call.call_id, actor: { user_id: U1 }, tenantMeta: TENANT }));
-    expect(await mockRedis.get(`presence:call:acme:live:${U1}`)).toBeNull();
-    expect(await mockRedis.get(`presence:call:acme:live:${U2}`)).toBeNull();
+    expect(await mockRedis.get(`presence:media:acme:live:${U1}`)).toBeNull();
+    expect(await mockRedis.get(`presence:silent:acme:live:${call.call_id}`)).toBeNull();
   });
 
   test("the ring job ends a ring that is due, and only that", async () => {

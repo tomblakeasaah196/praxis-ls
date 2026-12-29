@@ -276,6 +276,7 @@ function initSocket(httpServer) {
   });
 
   attachMailBridge();
+  announceServing();
 
   // Error Command Center. A SEPARATE namespace, not another handler on `/`:
   // the connection handler above authenticates tenant users (typ="access",
@@ -448,6 +449,19 @@ function attachCallSignals(socket) {
 }
 
 /**
+ * This process is here to hear a call's "my sound is up" beats. The liveness
+ * check counts a call's silence only from when one was (field note FN-3), so
+ * that both API processes being down does not end the calls going on meanwhile.
+ */
+function announceServing() {
+  const presence = require("../modules/smartcomm/smartcomm.presence");
+  const say = () => presence.markServing(require("../config/redis").getClient())
+    .catch((err) => logger.warn({ err }, "presence: could not say this process is serving"));
+  void say();
+  setInterval(say, presence.PRESENCE.servingBeatMs).unref();
+}
+
+/**
  * Presence + last seen (guide §4.11; calls audit B3, C9, D6, D8, E12).
  *
  * "Online now" is kept in Redis per user (smartcomm.presence.js): one entry
@@ -544,15 +558,6 @@ function attachPresence(socket) {
       if (left > 0) return;
       await announce(false);
       await flushLastSeen();
-      // A call this user was in gets its liveness check (audit D1).
-      const callId = await presence.activeCall(redis(), who);
-      if (callId) {
-        const clock = require("../modules/smartcomm/smartcomm.call.clock");
-        const { LIVENESS_OFFLINE_S } = require("../modules/smartcomm/smartcomm.call.service");
-        await clock.scheduleLiveness({
-          callId, tenantMeta: tenant, env, atMs: Date.now() + LIVENESS_OFFLINE_S * 1000 + clock.GRACE_MS,
-        });
-      }
     }).catch(warn("disconnect"));
   });
 }

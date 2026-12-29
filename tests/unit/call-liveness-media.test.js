@@ -1,21 +1,21 @@
 "use strict";
 
 /**
- * Field note FN-2: a socket is not the call.
+ * Who decides that a call is over when nobody has said so (field notes FN-2
+ * and FN-3): the SOUND, never who is online.
  *
- * The liveness sweep reads SOCKET presence and ends an IN_CALL call whose two
- * participants have both been unreachable for LIVENESS_OFFLINE_S. That is a
- * proxy, and it was a bad one: call audio is peer-to-peer, so this process
- * never sees it, and a WebSocket can die over a perfectly healthy media path —
- * a 4G handover in the corridor, a phone that backgrounded the tab, a socket
- * replica that went away. At the old 60 s window a call with two people
- * talking on it was ended `disconnected`.
+ * Liveness used to answer "not gone" as soon as either person was online. So a
+ * call nobody was on any more kept both people busy for up to 30 minutes when
+ * one of them merely had Praxis open (measured 29/12/2026), and 3 minutes when
+ * both were away.
  *
- * Two changes, both asserted here:
- *   1. the window is 180 s, past every handover we have measured;
- *   2. before ending anything, the verdict asks the browsers. A media beat
- *      (HTTP, so it survives the dead socket) for THIS call outranks the
- *      sockets.
+ * Each browser beats over HTTP, every 20 s, while its sound is up. The rule:
+ *   1. no beat from EITHER side for 75 s, counted from the answer if there was
+ *      never one, whoever is online;
+ *   2. confirmed by a second check 30 s later, so a worker that was itself away
+ *      never ends a healthy call;
+ *   3. and only for time in which a server was there to hear a beat;
+ *   4. if Redis cannot be read, nothing is ended.
  *
  * No database: `livenessVerdict` is reached through the exported
  * `checkLiveness`, with the repo read faked. Redis is the in-memory stand-in.
@@ -55,75 +55,126 @@ const liveCall = {
   connected_at: new Date(Date.now() - 60_000).toISOString(),
 };
 
-/** Both sockets gone this many ms ago, with no media beat from either side. */
-async function bothSocketsGone(ms) {
-  const at = String(Date.now() - ms);
-  await redis.set(`presence:off:${SLUG}:live:${CALLER}`, at);
-  await redis.set(`presence:off:${SLUG}:live:${CALLEE}`, at);
-}
+const MEDIA = (uid) => `presence:media:${SLUG}:live:${uid}`;
+const liveness = () => service.checkLiveness(db, { callId: CALL, tenantMeta, env: "live" });
 
-describe("call liveness does not trust sockets alone (FN-2)", () => {
+describe("a call nobody is on ends, whoever is online", () => {
   let endSpy;
+  let now;
+  const { enqueue } = require("../../src/jobs/queue-producer");
+  /** Let `ms` pass, for the code and for Redis's own expiry alike. */
+  const pass = (ms) => { now += ms; };
+  const nextCheckIn = () => {
+    const jobs = enqueue.mock.calls.filter((c) => c[0] === "comms-call-clock" && c[1] === "liveness");
+    return jobs.length ? jobs[jobs.length - 1][3].delay : null;
+  };
 
   beforeEach(async () => {
+    now = Date.now();
+    jest.spyOn(Date, "now").mockImplementation(() => now);
     redis._reset();
-    jest.spyOn(repo, "findCall").mockResolvedValue(liveCall);
+    enqueue.mockClear();
+    // A server has been there all along to hear a beat.
+    await redis.set("presence:serving", String(now - 3_600_000));
+    // Answered five minutes ago.
+    jest.spyOn(repo, "findCall").mockImplementation(async () => ({
+      ...liveCall, connected_at: new Date(start - 300_000).toISOString(),
+    }));
     // The transition is the thing under test: did the verdict decide to end it?
     endSpy = jest.spyOn(repo, "transition").mockResolvedValue({ ...liveCall, status: "ENDED" });
+    start = now;
   });
+  let start;
   afterEach(() => jest.restoreAllMocks());
 
-  it("gives a dropped socket three minutes, not one", async () => {
-    // 90 s: over the old 60 s window, under the new one. This is the case
-    // that used to end a healthy call.
-    await bothSocketsGone(90_000);
-    const out = await service.checkLiveness(db, { callId: CALL, tenantMeta, env: "live" });
-    expect(out.moved).toBe(false);
+  it("ends it after 75 s of silence and a second look 30 s later, though one of them has Praxis open", async () => {
+    await redis.zadd(`presence:${SLUG}:live:${CALLER}`, now + 1_900_000, "an-open-tab");
+    expect(await liveness()).toMatchObject({ moved: false });
     expect(endSpy).not.toHaveBeenCalled();
-  });
+    expect(nextCheckIn()).toBeGreaterThanOrEqual(30_000);
+    expect(nextCheckIn()).toBeLessThan(31_000);
 
-  it("ends a genuinely abandoned call once the window has passed", async () => {
-    await bothSocketsGone(400_000);
-    const out = await service.checkLiveness(db, { callId: CALL, tenantMeta, env: "live" });
-    expect(out.moved).toBe(true);
+    pass(30_500);
+    expect(await liveness()).toEqual({ moved: true });
     expect(endSpy).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ status: "ENDED", fields: expect.objectContaining({ end_reason: "disconnected" }) }),
     );
   });
 
-  it("keeps the call when either browser beats that its media is up", async () => {
-    await bothSocketsGone(400_000);
-    await redis.set(`presence:media:${SLUG}:live:${CALLEE}`, CALL);
-    const out = await service.checkLiveness(db, { callId: CALL, tenantMeta, env: "live" });
-    expect(out.moved).toBe(false);
+  it("a second look that comes at once is not a second look", async () => {
+    await liveness();
+    pass(5_000);
+    expect(await liveness()).toMatchObject({ moved: false });
     expect(endSpy).not.toHaveBeenCalled();
   });
 
+  it("keeps the call while either side's sound is up, and looks again when that beat has run out", async () => {
+    await redis.set(MEDIA(CALLEE), CALL, "EX", 75);
+    pass(10_000);
+    expect(await liveness()).toMatchObject({ moved: false });
+    expect(nextCheckIn()).toBeGreaterThanOrEqual(65_000);
+    expect(nextCheckIn()).toBeLessThan(66_000);
+  });
+
+  it("a beat between the two looks starts the count again: a server that was away ended nothing", async () => {
+    await liveness();
+    pass(20_000);
+    await redis.set(MEDIA(CALLER), CALL, "EX", 75);
+    pass(10_500);
+    expect(await liveness()).toMatchObject({ moved: false });
+    // The sound then really stops: it takes the full 75 s and two looks again.
+    pass(75_500);
+    expect(await liveness()).toMatchObject({ moved: false });
+    expect(endSpy).not.toHaveBeenCalled();
+    pass(30_500);
+    expect(await liveness()).toEqual({ moved: true });
+  });
+
+  it("a first look from long ago does not count: the worker was away in between", async () => {
+    await liveness();
+    pass(10 * 60_000);
+    expect(await liveness()).toMatchObject({ moved: false });
+    expect(endSpy).not.toHaveBeenCalled();
+  });
+
+  it("silence counts only while a server was there to hear a beat", async () => {
+    // Every API process was down, and one has been back for 20 s.
+    await redis.set("presence:serving", String(now - 20_000));
+    expect(await liveness()).toMatchObject({ moved: false });
+    expect(nextCheckIn()).toBeGreaterThanOrEqual(55_000);
+    pass(30_500);
+    expect(await liveness()).toMatchObject({ moved: false });
+    expect(endSpy).not.toHaveBeenCalled();
+    // None at all is there now.
+    await redis.del("presence:serving");
+    pass(10 * 60_000);
+    await liveness();
+    pass(30_500);
+    expect(await liveness()).toMatchObject({ moved: false });
+    expect(endSpy).not.toHaveBeenCalled();
+  });
+
+  it("counts from the answer when there was never a beat", async () => {
+    repo.findCall.mockResolvedValue({ ...liveCall, connected_at: new Date(now - 60_000).toISOString() });
+    expect(await liveness()).toMatchObject({ moved: false });
+    expect(nextCheckIn()).toBeGreaterThanOrEqual(15_000);
+    expect(nextCheckIn()).toBeLessThan(16_000);
+  });
+
   it("ignores a beat left over from a different call", async () => {
-    await bothSocketsGone(400_000);
-    await redis.set(`presence:media:${SLUG}:live:${CALLER}`, "99999999-9999-9999-9999-999999999999");
-    const out = await service.checkLiveness(db, { callId: CALL, tenantMeta, env: "live" });
-    expect(out.moved).toBe(true);
+    await redis.set(MEDIA(CALLER), "99999999-9999-9999-9999-999999999999");
+    await liveness();
+    pass(30_500);
+    expect(await liveness()).toEqual({ moved: true });
   });
 
-  it("re-checks rather than ending, so a beat that stops still ends the call", async () => {
-    await bothSocketsGone(400_000);
-    await redis.set(`presence:media:${SLUG}:live:${CALLER}`, CALL);
-    const { enqueue } = require("../../src/jobs/queue-producer");
-    enqueue.mockClear();
-    await service.checkLiveness(db, { callId: CALL, tenantMeta, env: "live" });
-    // A liveness job is queued again: the beat buys time, never immunity.
-    expect(enqueue).toHaveBeenCalledWith(
-      "comms-call-clock", "liveness", expect.objectContaining({ callId: CALL }), expect.anything(),
-    );
-  });
-
-  it("never ends a call it cannot read presence for", async () => {
+  it("ends nothing it cannot read Redis for", async () => {
+    await liveness();
+    pass(30_500);
     redis._state.fail = true;
     try {
-      const out = await service.checkLiveness(db, { callId: CALL, tenantMeta, env: "live" });
-      expect(out.moved).toBe(false);
+      expect(await liveness()).toMatchObject({ moved: false });
       expect(endSpy).not.toHaveBeenCalled();
     } finally {
       redis._state.fail = false;
