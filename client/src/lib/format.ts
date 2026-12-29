@@ -521,6 +521,7 @@ const MODULE_LABEL: Record<string, string> = {
   // Treasury's own keys (Transact restructure, platform 0148).
   "MOD-82": "Treasury Transfers",
   "MOD-83": "Treasury Reconciliation",
+  "MOD-84": "Operating Standards",
 };
 
 /** Names whose English word has another French elsewhere: a tax is « taxe », the Tax screen « Fiscalité ». */

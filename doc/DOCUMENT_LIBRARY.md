@@ -114,7 +114,7 @@ read by id under the same rule. The open document's **Open Record** goes to its 
 
 A register row is created first and the file names it (`<table>:<id>`); if linking the file then
 fails, the attachment outbox links it. The Document Type is the register's own list, or the
-`DOCUMENT_TYPE` dictionary for the library (**+** adds one, MOD-05 `create`).
+`DOCUMENT_TYPE` dictionary for the library (**+** adds one, MOD-84 `create`).
 
 Outside the library, whoever may work on an operations file may attach to it without any vault
 grant (`document_vault.filing.js`): its own papers with MOD-29 `edit`, the proof of what it cost

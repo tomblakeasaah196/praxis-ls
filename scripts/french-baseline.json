@@ -145,34 +145,6 @@
   "The statutory chart seeds on tenant bootstrap; add sub-accounts here.",
   "Third parties"
  ],
- "client/src/features/finance/debt.tsx": [
-  "A loan or credit facility the business draws down and repays.",
-  "Create facility",
-  "Due",
-  "Due ${…}",
-  "Ecobank / director name",
-  "Edit",
-  "Edit Financing",
-  "Facility",
-  "Interest Rate %",
-  "Kind",
-  "Lender",
-  "Lender Kind",
-  "Lender Name",
-  "New Financing",
-  "New facility",
-  "No financing yet",
-  "No repayments recorded yet.",
-  "Principal",
-  "Rate",
-  "Register a loan or credit facility to track drawdowns and repayments.",
-  "Repaid",
-  "Save changes",
-  "Started On",
-  "Status",
-  "columns.label in <DataList>",
-  "int"
- ],
  "client/src/features/finance/journals.tsx": [
   "Account, line ${…}",
   "Account…",
@@ -625,14 +597,10 @@
   "No purchase orders",
   "Order goods/services from a supplier.",
   "Orders raised to suppliers.",
-  "Outstanding",
   "PO ${…}",
   "POs",
-  "Paid",
-  "Pay ${…} directly — tracked on the PO; a supplier invoice is… #d2eec2a0",
   "Payment Means",
   "Raise a PO to a supplier.",
-  "Record payment",
   "Ref",
   "Request unlock",
   "Save changes",
@@ -658,7 +626,6 @@
   "Signature"
  ],
  "client/src/features/sales/enquiry-forms.tsx": [
-  "Closed.",
   "Re: ${…}",
   "Reopened.",
   "Reply sent. The enquiry is now marked responded.",
@@ -799,7 +766,6 @@
   "Document signatures",
   "Document templates",
   "Draft reconciliation",
-  "Drawdown",
   "Driver licences",
   "E-signature requests and their status against vault documents.",
   "Earmark to item",
@@ -820,12 +786,10 @@
   "Issue advance",
   "Last activity",
   "Leads & intake",
-  "Lender",
   "Licence expiry board — driver licences and certs flagged val… #563828c7",
   "Line total",
   "Lines & totals",
   "Linked to",
-  "Loans from banks/directors/third parties — engagements, draw… #eb8e4d92",
   "Location 360 — slots grouped by zone; open one for its stock… #e186c7e4",
   "Maintenance workstation — OPEN → IN_PROGRESS → DONE with par… #a6cb66eb",
   "Mapping",
@@ -862,7 +826,6 @@
   "Receiving + QA gate — a goods-received note opens on HOLD; Q… #10b9c539",
   "Record GRN",
   "Record costs (sheet)",
-  "Record engagement",
   "Recruitment kanban — applicant pipeline across stages, with… #78a020d7",
   "Request queue — leave / advance / mission requests come in R… #1f8e168f",
   "Request signature",
@@ -1738,16 +1701,6 @@
   "Only a DRAFT credit note can be posted (was {{status}}{{value}}",
   "This credit note has already been posted."
  ],
- "src/modules/finance/debt/debt.rules.js": [
-  "a repayment must be > 0",
-  "repayment parts must be >= 0"
- ],
- "src/modules/finance/debt/debt.service.js": [
-  "Cannot delete an engagement with recorded repayments. Settle it instead",
-  "Only an ACTIVE engagement can be edited",
-  "Only an ACTIVE engagement can be repaid",
-  "principal must be > 0"
- ],
  "src/modules/finance/final_invoice/final_invoice.service.js": [
   "Invoice has no lines",
   "Only a DRAFT invoice can be edited (post a reversal instead)",
@@ -2377,14 +2330,10 @@
   "item {{i}}: qty must be > 0"
  ],
  "src/modules/procurement/purchase_order/purchase_order.service.js": [
-  "A {{status}} purchase order cannot be paid",
   "Only a DRAFT purchase order can be edited",
   "Say why the purchase order needs reopening",
   "Supplier invoice {{doc_number}} is {{status}}. Reverse it be… #ba3bb7f1",
-  "This purchase order has no payable amount",
-  "This purchase order is already paid in full",
   "This supplier is hard-blocked.",
-  "payment amount must be > 0",
   "unknown unlock action",
   "{{action}} needs a purchase order in {{from}}; this one is {{status}}"
  ],
@@ -2591,8 +2540,7 @@
   "Say why this transfer is rejected",
   "The {{end}} account was not found",
   "This transfer is cancelled",
-  "You raised this transfer, so someone else must approve it.",
-  "{{label}} has no ledger account. Set one in Master Data first."
+  "You raised this transfer, so someone else must approve it."
  ],
  "src/modules/vault/document_vault/attachment_outbox.service.js": [
   "SITE_MEDIA object created before an owner-pointer commit tha… #947fd372"

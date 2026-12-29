@@ -89,12 +89,13 @@ const PRINTED = new Map(Object.entries({
 
   TRANSIT_ORDER: {
     card: ["party"],
-    own: ["direction", "declared_value", "declared_value_xaf", "currency", "regimes", "customs_regime_other", "insurance_type",
+    own: ["direction", "declared_value", "declared_value_xaf", "currency", "regimes", "regime_code", "customs_regime_other", "insurance_type",
       "surveyor_party", "documents", "instructions", "packages_total", "gross_weight",
       { lines: ["marks", "packages", "weight", "hs_code", "value_amount"] }],
+    // The regime's names and its CAMCIS code are the company's list, which may be reworded.
     around: ["client_lines", "conveyance", "conveyance_label", "transport_ref", "transport_ref_label", "arrival_date",
       "departure_date", "place_of_delivery", "status_words", "cancel_reason", "declaration_ref", "lodged_date", "issued_date",
-      "signed_date", "signed_by_name"],
+      "signed_date", "signed_by_name", "regime_words"],
     covered: {},
   },
 
@@ -163,8 +164,12 @@ const PRINTED = new Map(Object.entries({
  * Printed only since 15975, on a paper whose company counts VAT on its deposits,
  * and since 15977, on an invoice that lists the deposits it takes off. Digested when the paper has it, so a signature made before still reads as it
  * did, and one made since says when they have moved on its paper.
+ *
+ * Since 16410 a transit order prints the regime asked for and no other:
+ * `regime_code` and `regime_words`. One signed before was signed with the whole
+ * list (`regimes`) and is still given that list, never these two.
  */
-const WHEN_GIVEN = new Set(["advance_vat", "covers", "deposits"]);
+const WHEN_GIVEN = new Set(["advance_vat", "covers", "deposits", "regime_code", "regime_words"]);
 
 /** A value as it is digested: nothing is "", a figure keeps six decimals, a moment is its ISO form. */
 function plain(v) {

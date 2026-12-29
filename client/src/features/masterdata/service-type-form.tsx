@@ -17,7 +17,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Popover } from "@/components/ui/popover";
 import { Pill } from "@/components/ui/pill";
 import { Modal, Field, Select } from "@/components/ui/modal";
-import { errMsg } from "@/lib/use-resource";
+import { listDictRefs } from "@/lib/masterdata-api";
+import { errMsg, useResource } from "@/lib/use-resource";
 import { cardLabel, incotermLabel } from "@/lib/quote-request-api";
 import * as api from "@/lib/operations-api";
 import { durationUnitLabel, territoryLabel } from "./service-type-labels";
@@ -50,14 +51,18 @@ function IncotermsField({
   terms: string[];
   onTerms: (t: string[]) => void;
 }) {
+  // One the company put away (Operating Standards) is not quoted by any service.
+  const { data: own } = useResource(() => listDictRefs("INCOTERM", true), []);
+  const offered = incoterms.CODES.filter((c) => !own?.some((r) => r.code === c && r.is_active === false));
   const set = new Set(terms);
-  const total = incoterms.CODES.length;
+  const count = offered.filter((c) => set.has(c)).length;
+  const total = offered.length;
   const summary =
-    terms.length === total
+    count === total
       ? tv("All {{total}} ICC terms", { total })
-      : terms.length === 0
+      : count === 0
         ? tr("None chosen")
-        : tv("{{count}} of {{total}} terms", { count: terms.length, total });
+        : tv("{{count}} of {{total}} terms", { count, total });
 
   return (
     <Popover
@@ -74,7 +79,7 @@ function IncotermsField({
       }
     >
       <div className="grid grid-cols-2 gap-2">
-        {incoterms.CODES.map((code) => (
+        {offered.map((code) => (
           <Checkbox
             key={code}
             checked={set.has(code)}

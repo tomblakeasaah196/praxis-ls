@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { fitCount, fitRow } from "./ribbon-fit";
+import { fitCount, fitRow, givesWay } from "./ribbon-fit";
 
 /**
  * Row B shows the destinations that fit and the menu holds the rest (lead
@@ -36,6 +36,14 @@ describe("row B's fit", () => {
     expect(fitRow([100, 100, 100, 190], 344, 36, 3)).toEqual([0, 3]);
     expect(fitRow([100, 100, 100, 190], 235, 36, 3)).toEqual([3]);
     expect(fitRow([100, 100, 100, 190], 200, 36, 3)).toEqual([0]);
+  });
+
+  it("the link to the area's own page gives way only when every destination then shows", () => {
+    // Three take 304.
+    expect(givesWay([100, 100, 100], 304, 150)).toBe(false); // they show already
+    expect(givesWay([100, 100, 100], 250, 150)).toBe(true);
+    expect(givesWay([100, 100, 100], 250, 50)).toBe(false); // it would go for nothing
+    expect(givesWay([100, 100, 100], 250, 0)).toBe(false);
   });
 
   it("offers everything when there is nothing to measure against", () => {

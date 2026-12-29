@@ -52,10 +52,13 @@ import {
   DropdownLabel,
 } from "@/components/ui/dropdown-menu";
 import { Tooltip } from "@/components/ui/tooltip";
-import { ROOT_GAP, fitRow, upTo } from "./ribbon-fit";
+import { ROOT_GAP, fitRow, givesWay, upTo } from "./ribbon-fit";
+
+/** The link to the area's own page, at the other end of row B, and whether it makes room (`givesWay`). */
+type LandingLink = { ref: React.RefObject<HTMLAnchorElement>; away: boolean; setAway: (away: boolean) => void };
 
 /** Which of the `count` destinations the row has room for (`ribbon-fit.ts`), the one you are on (`active`) among them. */
-function useRowFit(count: number, active: number) {
+function useRowFit(count: number, active: number, { ref: landingRef, setAway }: LandingLink) {
   const rootRef = React.useRef<HTMLDivElement>(null);
   const switcherRef = React.useRef<HTMLDivElement>(null);
   const ghostRef = React.useRef<HTMLDivElement>(null);
@@ -68,13 +71,23 @@ function useRowFit(count: number, active: number) {
     const width = root.getBoundingClientRect().width;
     // Not laid out (a test renderer, a hidden row): offer everything.
     const show = (next: number[]) => setFit((was) => (was.join() === next.join() ? was : next));
-    if (!width) return show(upTo(count));
+    if (!width) {
+      setAway(false);
+      return show(upTo(count));
+    }
     const cells = Array.from(ghost.children) as HTMLElement[];
     const widths = cells.slice(0, count).map((c) => c.getBoundingClientRect().width);
     const menu = cells[count]?.getBoundingClientRect().width ?? 36;
     const switcher = switcherRef.current ? switcherRef.current.getBoundingClientRect().width + ROOT_GAP : 0;
-    show(fitRow(widths, width - switcher, menu, active));
-  }, [count, active]);
+    // The room there is with the link in its place, whether or not it is there now.
+    const link = landingRef.current;
+    const linkWidth = link?.getBoundingClientRect().width ?? 0;
+    const room = width - switcher - (link?.hasAttribute("data-away") ? linkWidth : 0);
+    // Only the switcher opens the same page, so without one the link stays.
+    const away = switcher > 0 && givesWay(widths, room, linkWidth);
+    setAway(away);
+    show(away ? upTo(count) : fitRow(widths, room, menu, active));
+  }, [count, active, landingRef, setAway]);
 
   React.useLayoutEffect(() => {
     refit();
@@ -113,10 +126,12 @@ function NavCluster({
   family,
   active,
   pathname,
+  landing,
 }: {
   family: RibbonFamily;
   active?: RibbonArea;
   pathname: string;
+  landing: LandingLink;
 }) {
   const { t } = useTranslation();
   const area = active ?? family.areas[0];
@@ -144,7 +159,7 @@ function NavCluster({
           to: sectionRoute(area.area, s),
         }));
 
-  return <NavRow family={family} area={area} open={!!active} asAreas={asAreas} items={items} pathname={pathname} />;
+  return <NavRow family={family} area={area} open={!!active} asAreas={asAreas} items={items} pathname={pathname} landing={landing} />;
 }
 
 function NavRow({
@@ -154,6 +169,7 @@ function NavRow({
   asAreas,
   items,
   pathname,
+  landing,
 }: {
   family: RibbonFamily;
   area: RibbonArea;
@@ -162,6 +178,7 @@ function NavRow({
   asAreas: boolean;
   items: { key: string; label: string; to: string; end?: boolean }[];
   pathname: string;
+  landing: LandingLink;
 }) {
   const { t } = useTranslation();
   // The page you are on; of two that match, the closer one.
@@ -174,7 +191,7 @@ function NavRow({
   // first page the reader has (`<TabbedHub>`), so that is the one that lights.
   // No page's address matches it, and the row said nothing was open.
   const here = matched < 0 && !asAreas && matchPath(area.area.basePath, pathname) ? 0 : matched;
-  const { rootRef, switcherRef, ghostRef, fit } = useRowFit(items.length, here);
+  const { rootRef, switcherRef, ghostRef, fit } = useRowFit(items.length, here, landing);
   const hidden = fit.length < items.length;
   const name = asAreas ? navT(t, family.label) : navT(t, area.area.label);
 
@@ -317,9 +334,11 @@ export function landingLabel(
 function CommandCluster({
   area,
   pathname,
+  link,
 }: {
   area?: RibbonArea;
   pathname: string;
+  link: LandingLink;
 }) {
   const { t } = useTranslation();
   const commands = useRibbonCommandList();
@@ -344,9 +363,15 @@ function CommandCluster({
   if (!showLanding && commands.length === 0) return null;
 
   return (
-    <div className="flex flex-none items-center gap-1.5">
+    <div className="relative flex flex-none items-center gap-1.5">
       {showLanding && (
-        <Link to={landing} className="ribbon-item">
+        // Away, it is out of the row and still measured, so it knows when to come back.
+        <Link
+          ref={link.ref}
+          to={landing}
+          data-away={link.away ? "" : undefined}
+          className={cn("ribbon-item", link.away && "invisible absolute right-0")}
+        >
           {landingLabel(area.area, (label) => navT(t, label))}
         </Link>
       )}
@@ -380,6 +405,10 @@ export function Ribbon({ pathname }: { pathname: string }) {
   const [chosen, setChosen] = React.useState<string | null>(null);
   const family =
     routeFamily ?? families.find((f) => f.key === chosen) ?? families[0];
+
+  const landingRef = React.useRef<HTMLAnchorElement>(null);
+  const [landingAway, setLandingAway] = React.useState(false);
+  const landingLink: LandingLink = { ref: landingRef, away: landingAway, setAway: setLandingAway };
 
   // Read once per mount, not per render: the live value is `prefs.ribbonPinned`
   // the moment it exists, so re-reading storage would only ever return the same
@@ -495,8 +524,8 @@ export function Ribbon({ pathname }: { pathname: string }) {
               "absolute left-0 right-0 top-full border-b bg-card shadow-[var(--shadow-l)]",
           )}
         >
-          <NavCluster family={family} active={routeArea} pathname={pathname} />
-          <CommandCluster area={routeArea} pathname={pathname} />
+          <NavCluster family={family} active={routeArea} pathname={pathname} landing={landingLink} />
+          <CommandCluster area={routeArea} pathname={pathname} link={landingLink} />
         </div>
       )}
     </header>

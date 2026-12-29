@@ -4,7 +4,7 @@
  * A carrier nobody has listed yet, added from inside a file (owner, 23/12/2026).
  *
  * Whoever fills files in adds it, by its name and its kind. The register, its
- * codes and its rates stay with whoever keeps Expense Rates.
+ * codes stay with whoever keeps Operating Standards, and its rates with Expense Rates.
  */
 
 jest.mock("../../src/middleware/rbac", () => {
@@ -24,8 +24,8 @@ const gateOn = (method, path) =>
 
 test("needs the right to open or change a file, and the register keeps its own", () => {
   expect(gateOn("post", "/from-file")).toEqual([[["MOD-29", "create"], ["MOD-29", "edit"]]]);
-  expect(gateOn("post", "/")).toEqual([[["MOD-10", "create"]]]);
-  expect(gateOn("patch", "/:id")).toEqual([[["MOD-10", "edit"]]]);
+  expect(gateOn("post", "/")).toEqual([[["MOD-84", "create"]]]);
+  expect(gateOn("patch", "/:id")).toEqual([[["MOD-84", "edit"]]]);
 });
 
 describe("what it takes", () => {

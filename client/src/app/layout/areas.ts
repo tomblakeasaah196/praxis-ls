@@ -382,6 +382,7 @@ export const AREAS: Area[] = [
       { key: "financial-dictionary", label: "Financial Dictionary" },
       { key: "tax-jurisdictions", label: "Tax" },
       { key: "service-types", label: "Service Types" },
+      { key: "operating-standards", label: "Operating Standards" },
     ],
   },
   {

@@ -110,7 +110,7 @@ describe("the transit order", () => {
     { label: "Bulk clinker", packages: "0", weight: "2 400 kg", value_amount: null },
   ];
   const library = [
-    { code: "IM4", name_fr: "Mise à la consommation", name_en: "Home Use", is_active: true },
+    { code: "IM4", name_fr: "Mise à la consommation", name_en: "Home Use", extra: { camcis: "IMP" }, is_active: true },
     { code: "IM9", name_fr: "Autres régimes d'importation", name_en: "Other Import Procedures", is_active: true },
     { code: "EX2", name_fr: "Exportation temporaire", name_en: "Temporary Export", is_active: false },
   ];
@@ -125,7 +125,10 @@ describe("the transit order", () => {
     });
     expect(data.gross_weight.replace(/\s/g, " ")).toBe("50 400 KG");
     expect(Math.round(data.declared_value_xaf)).toBe(30993968);
-    expect(data.regimes.map((r) => [r.code, r.on])).toEqual([["IM4", true], ["IM9", false]]); // the company's own list (FIL-01)
+    // The regime asked for, named by the company's own list (FIL-01), and no other.
+    expect(data.regime_code).toBe("IM4");
+    expect(data.regime_words).toEqual({ camcis: "IMP", fr: "Mise à la consommation", en: "Home Use" });
+    expect(data).not.toHaveProperty("regimes");
     expect(data.documents.filter((d) => d.on).map((d) => d.code)).toEqual(["INVOICE"]);
     // Bulk has no packages and no price: empty cells, never a zero to sign for.
     expect(data.lines[1]).toMatchObject({ packages: "", value_amount: null, hs_code: null, marks: "" });

@@ -33,8 +33,8 @@ import type {
   DetailForm,
 } from "@/lib/operations-api";
 import { CarrierSelect } from "./carrier-select";
-import { fromOption } from "./customs-regime-choices";
-import { CustomsRegimeSelect } from "./customs-regime-select";
+import { fromOption, standardKindOf } from "./standard-choices";
+import { StandardSelect } from "./standard-select";
 import { carrierKinds } from "./carrier-words";
 import { fileMarks, type FileEquipment } from "./file-marks";
 
@@ -304,11 +304,13 @@ function Control({
           about={field.help || undefined}
         />
       );
-    case "SELECT":
-      // The company's own list, one for every service: a missing one is added here.
-      if (field.facet_role === "CUSTOMS_REGIME")
+    case "SELECT": {
+      // One of the company's own lists, the same for every service: a missing one is added here.
+      const kind = standardKindOf(field);
+      if (kind)
         return (
-          <CustomsRegimeSelect
+          <StandardSelect
+            kind={kind}
             choices={(field.options || []).map(fromOption)}
             value={asString(value)}
             onChange={(code) => onChange(code || null)}
@@ -332,6 +334,7 @@ function Control({
           ))}
         </Select>
       );
+    }
     case "DATE":
       // `DateField`, not a native date input: an ETA is read out loud in a room
       // where dates are day-first, and a native control renders in the OPERATING
@@ -473,7 +476,7 @@ export function DetailFieldGroups({
    *  and not as an id. */
   onNamed?: (key: string, name: string) => void;
   /** Offered on carrier fields as "+ Add carrier" when the search finds none.
-   *  Omit for users without MOD-10 create — an affordance that always 403s is
+   *  Omit for users who may add no carrier (MOD-84, or MOD-29 from a file) — an affordance that always 403s is
    *  worse than no affordance. */
   onCreateCarrier?: (fieldKey: string, term: string, kinds: string[]) => void;
   errors?: Record<string, string[]> | null;

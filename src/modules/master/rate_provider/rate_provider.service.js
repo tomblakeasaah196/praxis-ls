@@ -1,5 +1,5 @@
 /**
- * Rate providers (MOD-10) — named shipping lines, airlines, and rate-setting
+ * Rate providers (a list of Operating Standards, MOD-84) — named shipping lines, airlines, and rate-setting
  * authorities (port/customs) an expense rate can be scoped to. Seeded-but-
  * editable, same shape as dictionary_ref: a manager extends the list from the
  * admin panel or inline from the Expense Rates grid, never a release.
@@ -42,7 +42,7 @@ async function createFromFile(client, { data: { name, kind }, actor = {} }) {
       "EXISTS",
       known.is_active
         ? "This carrier is already in the list. Search for it and choose it."
-        : "This carrier is in the list, but it was switched off. Whoever manages Expense Rates can switch it on again.",
+        : "This carrier is in the list, but it was switched off. Whoever manages Operating Standards can switch it on again.",
       409,
     );
   }

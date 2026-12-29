@@ -196,8 +196,14 @@ const offeredOptions = (field) => {
   return Array.isArray(all) ? all.filter((o) => !o.retired) : all;
 };
 
-/** How a weight's unit is written; the column holds KG, TON or LB (0660). */
+/** How the units we ship are written after a figure. */
 const WEIGHT_UNIT = { KG: "kg", TON: "t", LB: "lb" };
+/** How this one is: as the company's list says (Operating Standards), read from the form's own unit field. */
+function unitWords(fields, unit) {
+  const field = fields.find((f) => f.column_name === "weight_unit" && Array.isArray(f.options_json));
+  const own = field && field.options_json.find((o) => String(o.value) === String(unit));
+  return (own && own.symbol) || WEIGHT_UNIT[unit] || unit;
+}
 
 /**
  * The name behind the id a carrier field holds, or null when nobody looked it up.
@@ -327,7 +333,7 @@ function toFacets(fields, dossier, details, opts = {}) {
     // given a facet role of its own (it would render as a meaningless row), so
     // it is appended here from the dossier column the seed binds it to.
     if (role === "CARGO_WEIGHT" && dossier && dossier.weight_unit) {
-      value = `${value} ${WEIGHT_UNIT[dossier.weight_unit] || dossier.weight_unit}`;
+      value = `${value} ${unitWords(fields, dossier.weight_unit)}`;
     }
     if (role === "CARGO_VOLUME") value = `${value} m³`;
 
@@ -436,7 +442,7 @@ module.exports = {
   displayValue,
   optionsOf,
   offeredOptions,
-  WEIGHT_UNIT,
+  unitWords,
   toGroups,
   toFacets,
   shownFacets,

@@ -299,6 +299,7 @@ function check(over = {}) {
     if (!screenRoutes.has(shape(p.route))) say("stale", `search provider "${p.type}" (${p.file}) lands on ${p.route}, which is not a registered screen.`);
   }
   for (const t of tabs) {
+    if (t.route && !screenRoutes.has(shape(t.route))) say("stale", `tab "${t.id}" opens on ${t.route}, which is not a registered screen.`);
     for (const ty of t.record_types || []) if (!types.has(ty)) say("stale", `tab "${t.id}" opens a "${ty}", which no search provider declares.`);
   }
 

@@ -306,7 +306,7 @@ export function DocumentUploadDialog({
                   options={types.data ?? []}
                   placeholder={types.data ? tr("Choose a type") : tr("Loading…")}
                 />
-                {!register && can("create", "MOD-05") ? (
+                {!register && can("create", "MOD-84") ? (
                   <Button variant="outline" onClick={addType} aria-label={tr("Add Document Type")}>
                     +
                   </Button>

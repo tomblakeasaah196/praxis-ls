@@ -146,7 +146,8 @@ const nextVersion = paperCorrection({
   moduleKey: events.MODULE,
   from: ["SIGNED"],
   refused: rules.NOT_CORRECTED,
-  again: { signature_vault_id: null, signature_request_id: null, signed_by_name: null, signed_at: null },
+  // `regimes_as_signed` goes with the signatures it was kept for (16410).
+  again: { signature_vault_id: null, signature_request_id: null, signed_by_name: null, signed_at: null, regimes_as_signed: null },
   signedOn: (row) => row.signature_vault_id,
   lock: (client, id) => repo.lockTO(client, id),
   update: (client, id, fields) => repo.update(client, id, fields),
@@ -326,7 +327,7 @@ const prefill = async (client, { dossier_id }) => {
   if (!d) throw new AppError("NOT_FOUND", "Operations file not found", 404);
   return {
     // The entity's money defaults ride on the same row from the join.
-    ...prefillShared.transitOrderFrom(d, { default_currency: d.default_currency }, customsRegimes.codes(await customsRegimes.list(client))),
+    ...prefillShared.transitOrderFrom(d, { default_currency: d.default_currency }, await customsRegimes.list(client)),
     // A file has one order, so the form says it before anything is typed.
     existing: await repo.liveForDossier(client, dossier_id),
   };

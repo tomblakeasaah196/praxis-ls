@@ -1,4 +1,4 @@
-// search:none: carriers and authorities are a short register edited in the Expense Rates Carriers & Authorities dialog, found through the rates they price.
+// search:none: carriers and authorities are one short list of Operating Standards, which ⌘K opens by its name.
 "use strict";
 const service = require("./rate_provider.service");
 const { asyncHandler, AppError } = require("../../../utils/errors");
