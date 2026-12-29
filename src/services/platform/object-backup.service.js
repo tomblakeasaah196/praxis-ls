@@ -49,6 +49,7 @@ const backupStore = require("./backup-storage.service");
 const storage = require("../storage.service");
 const registry = require("../tenant/registry.service");
 const backup = require("./backup.service");
+const stop = require("./backup-stop");
 const { logger } = require("../../config/logger");
 
 /** Offsite key for a primary storage key. Namespaced so it cannot collide with dumps. */
@@ -148,7 +149,8 @@ async function tenantObjects(meta) {
  *
  * `skipExisting` makes the sync incremental without keeping any state of its
  * own: the destination IS the state. A re-run after a partial failure resumes
- * rather than re-uploading everything.
+ * rather than re-uploading everything. That is also why a stop (`opts.signal`,
+ * backup-stop.js) may simply end it between two objects.
  */
 async function syncTenantObjects(meta, opts = {}) {
   const runId = await backup.startRun({
@@ -166,6 +168,7 @@ async function syncTenantObjects(meta, opts = {}) {
     const objects = await tenantObjects(meta);
 
     for (const row of objects) {
+      stop.check(opts.signal);
       const dest = objectKey(row.storage_path);
       if (!opts.force && (await backupStore.exists(dest))) {
         skipped++;
@@ -214,6 +217,10 @@ async function syncTenantObjects(meta, opts = {}) {
     }
     return result;
   } catch (err) {
+    if (stop.isInterrupted(err)) {
+      await backup.forgetRuns([runId]).catch(() => {});
+      throw err;
+    }
     await backup.finishRun(runId, { status: "FAILED", error: err.message }).catch(() => {});
     logger.error({ err, slug: meta.slug }, "object sync failed");
     return { ok: false, slug: meta.slug, error: err.message, copied, skipped, missing };
@@ -503,6 +510,7 @@ async function scanTenantIntegrity(meta, opts = {}) {
     const sample = opts.limit ? objects.slice(0, opts.limit) : objects;
 
     for (const row of sample) {
+      stop.check(opts.signal);
       let buf;
       try {
         buf = await storage.get(row.storage_path);
@@ -553,6 +561,10 @@ async function scanTenantIntegrity(meta, opts = {}) {
     );
     return result;
   } catch (err) {
+    if (stop.isInterrupted(err)) {
+      await backup.forgetRuns([runId]).catch(() => {});
+      throw err;
+    }
     await backup.finishRun(runId, { status: "FAILED", error: err.message }).catch(() => {});
     logger.error({ err, slug: meta.slug }, "integrity scan failed");
     return { ok: false, slug: meta.slug, error: err.message, findings };

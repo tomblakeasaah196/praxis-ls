@@ -13,17 +13,31 @@
  *
  * A job that never reads it is unaffected: it simply gets the stop window to
  * finish in.
+ *
+ * `signal()` is the same news as an AbortSignal, for a job that waits on ONE
+ * long thing (a child process, an upload) and has no "between two items" to
+ * look at the flag in: a backup (handlers/backup-run.js).
  */
 "use strict";
 
 let stopping = false;
+let controller = new AbortController();
 
 /** The worker has been asked to stop: finish the item in hand, start no more. */
-function begin() { stopping = true; }
+function begin() {
+  stopping = true;
+  controller.abort();
+}
 
 function isStopping() { return stopping; }
 
-/** Tests only: one process, many cases. */
-function reset() { stopping = false; }
+/** Aborted when the worker is asked to stop. */
+function signal() { return controller.signal; }
 
-module.exports = { begin, isStopping, reset };
+/** Tests only: one process, many cases. */
+function reset() {
+  stopping = false;
+  controller = new AbortController();
+}
+
+module.exports = { begin, isStopping, signal, reset };
