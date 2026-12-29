@@ -110,25 +110,38 @@ async function billedLines(client, { poId, exceptBill }) {
   );
   return rows;
 }
-/**
- * The bill that already has this number from this supplier (INV-34), one in the
- * books first. Read without its spaces and capitals: the same paper typed twice
- * is seldom typed the same way. A supplier who starts again at 1 each January
- * is not refused: one of another year is another bill. `inBooks`: only those.
- */
-async function sameNumber(client, { supplier_id: supplierId, supplier_ref: supplierRef, invoice_date: date, supplier_invoice_id: id = null }, { inBooks = false } = {}) {
+/** A supplier's number without its spaces and capitals: the same paper typed twice is seldom typed the same way. */
+const plain = (ref) => `lower(regexp_replace(${ref}, '\\s', '', 'g'))`;
+/** And without its dashes, slashes and dots: only its letters and figures. */
+const bare = (ref) => `lower(regexp_replace(${ref}, '[^[:alnum:]]', '', 'g'))`;
+const SAME_NUMBER = `${plain("supplier_ref")} = ${plain("$2")}`;
+/** One dated by nobody is of any year. */
+const SAME_YEAR = "(invoice_date IS NULL OR $3::date IS NULL OR date_part('year', invoice_date) = date_part('year', $3::date))";
+
+/** Another bill of this supplier whose number answers `where`, one in the books first. `inBooks`: only those. */
+async function billNumbered(client, { supplier_id: supplierId, supplier_ref: supplierRef, invoice_date: date, supplier_invoice_id: id = null }, where, inBooks = false) {
   const { rows } = await client.query(
-    `SELECT supplier_invoice_id, doc_number, supplier_ref, status
+    `SELECT supplier_invoice_id, doc_number, supplier_ref, status, invoice_date::text AS invoice_date, NOT ${SAME_YEAR} AS other_year
        FROM supplier_invoice
       WHERE supplier_id = $1 AND status <> 'REVERSED' AND supplier_invoice_id IS DISTINCT FROM $4::uuid
         AND (NOT $5::boolean OR status IN ('POSTED_LOCKED','PAID'))
-        AND lower(regexp_replace(supplier_ref, '\\s', '', 'g')) = lower(regexp_replace($2, '\\s', '', 'g'))
-        AND (invoice_date IS NULL OR $3::date IS NULL OR date_part('year', invoice_date) = date_part('year', $3::date))
+        AND (${where})
       ORDER BY (status IN ('POSTED_LOCKED','PAID')) DESC, created_at LIMIT 1`,
     [supplierId, supplierRef, date || null, id, inBooks],
   );
   return rows[0] || null;
 }
+/** The bill that already has this number from this supplier in that year: refused (INV-34). */
+const sameNumber = (client, bill, { inBooks = false } = {}) => billNumbered(client, bill, `${SAME_NUMBER} AND ${SAME_YEAR}`, inBooks);
+/**
+ * The bill this one looks like, for a person to say whether it is another one
+ * (INV-57): the same number but for its dashes, slashes or dots, or the very same
+ * number in the year before or after. A supplier who starts again at 1 each
+ * January has honest ones; a date typed a year off has not.
+ */
+const numberAlike = (client, bill) => billNumbered(client, bill,
+  `(NOT ${SAME_NUMBER} AND ${bare("$2")} <> '' AND ${bare("supplier_ref")} = ${bare("$2")} AND ${SAME_YEAR})
+   OR (${SAME_NUMBER} AND abs(date_part('year', invoice_date) - date_part('year', $3::date)) = 1)`);
 /** Σ PR line totals (qty × unit_price) — the request's estimated value. */
 async function prTotal(client, prId) {
   if (!prId) return null;
@@ -263,4 +276,4 @@ async function listSI(client, q = {}) {
   );
   return rows;
 }
-module.exports = { insertSI, getSI, insertLine, deleteLines, listLines, update, poFacts, orderFacts, ordersToBill, orderItems, grnCountForPO, poLineQty, billedLines, sameNumber, prTotal, insertPayment, listPayments, paymentsTotal, refreshSupplierCache, accountsNeedingFile, chargeBooking, approvalsOf, listSI };
+module.exports = { insertSI, getSI, insertLine, deleteLines, listLines, update, poFacts, orderFacts, ordersToBill, orderItems, grnCountForPO, poLineQty, billedLines, sameNumber, numberAlike, prTotal, insertPayment, listPayments, paymentsTotal, refreshSupplierCache, accountsNeedingFile, chargeBooking, approvalsOf, listSI };

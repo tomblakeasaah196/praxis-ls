@@ -382,6 +382,42 @@ describe("a bill and its purchase order", () => {
     expect(await saved(user, form)).toMatchObject({ po_id: null, no_po_reason: "RENT", due_on: "2027-01-05" });
   });
 
+  it("asks before it enters a number that differs from another only by its signs (INV-57)", async () => {
+    const user = userEvent.setup();
+    const alike = () => new ApiError("BILL_NUMBER_ALIKE", "refused", 409, { entered: "F-779", invoice_date: "2026-12-01", other_year: false, doc_number: null, supplier_invoice_id: "x" } as never);
+    h.create.mockRejectedValueOnce(alike());
+    show();
+    const form = await openNew(user);
+    await pickOrder(user, form);
+    await user.type(form.getByLabelText("Supplier's Invoice Number"), "F779");
+    await saved(user, form);
+    expect(h.create.mock.calls[0][0]).not.toHaveProperty("accept_alike");
+    expect(await screen.findByText("Is F779 another invoice than F-779?")).toBeInTheDocument();
+
+    // Going back enters nothing, and the form is still there to be corrected.
+    await user.click(screen.getByRole("button", { name: "Go Back" }));
+    expect(h.create).toHaveBeenCalledTimes(1);
+    h.create.mockRejectedValueOnce(alike());
+    await user.click(form.getByRole("button", { name: "Create Draft" }));
+    await user.click(await screen.findByRole("button", { name: "Yes, It Is Another One" }));
+    await waitFor(() => expect(h.create).toHaveBeenCalledTimes(3));
+    expect(h.create.mock.calls[2][0]).toMatchObject({ supplier_ref: "F779", accept_alike: true });
+  });
+
+  it("asks about the same number in the year before or after, with both dates (INV-57)", async () => {
+    const user = userEvent.setup();
+    h.create.mockRejectedValueOnce(new ApiError("BILL_NUMBER_ALIKE", "refused", 409, { entered: "0007", invoice_date: "2027-01-06", other_year: true, doc_number: null, supplier_invoice_id: "x" } as never));
+    show();
+    const form = await openNew(user);
+    await pickOrder(user, form);
+    await user.type(form.getByLabelText("Supplier's Invoice Number"), "0007");
+    await saved(user, form);
+    expect(await screen.findByText("Is this another invoice than 0007 of 06 Jan 2027?")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Yes, It Is Another One" }));
+    await waitFor(() => expect(h.create).toHaveBeenCalledTimes(2));
+    expect(h.create.mock.calls[1][0]).toMatchObject({ supplier_ref: "0007", accept_alike: true });
+  });
+
   it("an order chosen after the lines were typed does not replace them, and sets the currency", async () => {
     const user = userEvent.setup();
     show(undefined, { [`/supplier-invoices/orders/${ORDER.po_id}`]: { ...(ROUTES[`/supplier-invoices/orders/${ORDER.po_id}`] as object), currency: "EUR" } });
