@@ -826,6 +826,10 @@ ring while the app is open on both laptop and phone.*
   leads to accidental taps on Mute, Hang up or the noise toggle.
 - Fix: do not hold a screen wake lock for audio calls, or add a "lock
   controls" state.
+- **Since 29/12/2026 it is the second:** without the lock a phone lets its screen
+  go dark and stops the microphone with it, so the other person hears nothing.
+  On phones and tablets a call holds the lock again, and the controls lock
+  themselves after 8 seconds without a touch (field note FN-6).
 
 **E14 · LOW · Dead code, and no call history**
 - `getCallTurn` and `listCalls` are never used, so there is no call history or
@@ -2718,6 +2722,8 @@ premium, WhatsApp-grade finish. Branch `claude/message-ui-redesign-gzxylv`
     guidance; the tab title flashes who is calling; "Tap to enable ring
     sound" on the ring.
   - E13: a call holds the audio keep-alive only, never a screen wake lock.
+    (Changed on 29/12/2026: the lock is back on phones and tablets, with the
+    controls locked. See E13 above.)
   - E14 remainder (from PR-1): `getCallTurn` and `call:ringing_sent` are used.
 - Not fixed / deferred:
   - E11's "uploads compete with the call's audio" (handed over by PR-2 "if
