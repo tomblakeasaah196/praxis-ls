@@ -202,7 +202,12 @@ platform's database, the second in the company's, and no route writes to the fir
 | | Reads and downloads | Adds, replaces, removes | Deletes for good |
 | --- | --- | --- | --- |
 | Included | everyone who can sign in, in every company | console, `reference.write` | console, unpublished only |
-| Added by Us | everyone who can sign in, in that company | Library `create` | Library `delete`, from the Trash |
+| Added by Us | everyone who can sign in, in that company | Library `create`: adds, and changes or removes what they added; Library `approve`: anybody's | Library `delete`, from the Trash |
+
+Every role may add (MOD-64 `create`), and what one person adds is read by the whole company, so a colleague
+cannot take it away. The server refuses it (`onlyTheirs`), and each document tells the screen `can_change`,
+so the buttons are not drawn either. Restoring from the Trash follows the same rule. A document whose
+author is no longer known is an approver's to change.
 
 No Library right is needed to read, so the tab is ungated and everyone has the Library in their menu.
 

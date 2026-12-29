@@ -41,15 +41,15 @@ async function ours() {
 }
 
 /** Every document this person may read; drafts too for whoever may add documents. */
-async function list(c, { editor }) {
+async function list(c, { editor, mayChange }) {
   const shared_ = await ours();
-  const mine = await own.list(c, { editor });
+  const mine = await own.list(c, { editor, mayChange });
   return { documents: [...(shared_ || []), ...mine], incomplete: shared_ === null };
 }
 
-async function get(c, scope, id, { editor }) {
+async function get(c, scope, id, { editor, mayChange }) {
   const { engine, db } = shelfOf(scope, c);
-  return engine.get(db, id, { editor: scope === "own" && editor });
+  return engine.get(db, id, { editor: scope === "own" && editor, mayChange });
 }
 
 /** The words and chapters of a file this person may open, from its own shelf. */
@@ -186,7 +186,7 @@ const writes = {
 
 /* ── the Trash: 30 days, like every document of the Library ── */
 
-const removed = async (c) => (await own.list(c, { removed: true, editor: true })).map((d) => ({ ...d, days_left: daysLeft(d.removed_at) }));
+const removed = async (c, { mayChange } = {}) => (await own.list(c, { removed: true, editor: true, mayChange })).map((d) => ({ ...d, days_left: daysLeft(d.removed_at) }));
 
 function daysLeft(removedAt, now = Date.now()) {
   return Math.max(0, trash.TRASH_DAYS - Math.floor((now - new Date(removedAt).getTime()) / 86400000));
@@ -248,9 +248,10 @@ const followIncluded = (c) =>
  * (`leaveLibrary`). Given up half way, nothing in the Library has moved.
  *
  * `reach` is what the reader may open; `mayRemove(id)` whether they may take
- * this document out of the Library.
+ * this document out of the Library; `mayChange(addedBy)` whether a move somebody
+ * else began is theirs to finish.
  */
-async function fromDocument(c, ctx, docId, { reach, mayRemove }) {
+async function fromDocument(c, ctx, docId, { reach, mayRemove, mayChange }) {
   const row = await vault.getLibraryRow(c, reach, docId);
   if (!row) throw new AppError("NOT_FOUND", "That document was not found.", 404);
   if (!shared.mayMove(row)) {
@@ -258,7 +259,7 @@ async function fromDocument(c, ctx, docId, { reach, mayRemove }) {
   }
   if (!(await mayRemove(docId))) throw new AppError("FORBIDDEN", "You may not take this document out of Documents.", 403);
   const started = await own.repo.madeFrom(c, docId);
-  if (started) return own.get(c, started, { editor: true });
+  if (started) return own.get(c, started, { editor: true, mayChange });
   const { buffer } = await vault.fetchBytes(c, docId);
   const place = placeOf(ctx);
   const doc = await own.create(c, { title_en: row.name.slice(0, 200), topic: "other", region: "INTL" }, place.actorId);
