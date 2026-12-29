@@ -21,4 +21,11 @@ const mw = (k) => (req, _res, next) => {
   return next();
 };
 
-module.exports = { createDraft: mw("createDraft"), updateDraft: mw("updateDraft"), submit: mw("submit"), schemas };
+const byFile = (req, _res, next) => {
+  const p = schemas.byFile.safeParse(req.query);
+  if (!p.success) return next(new AppError("VALIDATION_ERROR", "Invalid query", 422, p.error.flatten().fieldErrors));
+  req.validQuery = p.data;
+  return next();
+};
+
+module.exports = { byFile, createDraft: mw("createDraft"), updateDraft: mw("updateDraft"), submit: mw("submit"), schemas };

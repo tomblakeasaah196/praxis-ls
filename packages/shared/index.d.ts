@@ -180,7 +180,13 @@ export declare namespace common {
   const optionalPercent: BlankableNumeric;
 }
 
+/** What Billing › Invoices › By File can be narrowed to. */
+export type FilesShown = "left" | "not_billed" | "paid_ahead";
+
 export declare namespace finalInvoice {
+  const FILES_SHOWN: readonly FilesShown[];
+  const byFile: z.ZodTypeAny;
+
   const line: z.ZodObject<{
     dictionary_item_id: z.ZodString;
     amount: Amount;

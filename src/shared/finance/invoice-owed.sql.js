@@ -31,9 +31,12 @@ function ident(alias) {
   return alias;
 }
 
+/** The money received against it. The advance is not in it: that came in on the file, before the invoice. */
+const receivedSql = (alias = "i") =>
+  `COALESCE((SELECT SUM(owed_pa.amount) FROM payment_allocation owed_pa WHERE owed_pa.invoice_id = ${ident(alias)}.invoice_id), 0)`;
+
 /** What the client paid towards it: the money received against it, and the advance deducted when it was posted. */
-const paidSql = (alias = "i") =>
-  `(COALESCE((SELECT SUM(owed_pa.amount) FROM payment_allocation owed_pa WHERE owed_pa.invoice_id = ${ident(alias)}.invoice_id), 0) + COALESCE(${alias}.advance_applied, 0))`;
+const paidSql = (alias = "i") => `(${receivedSql(alias)} + COALESCE(${alias}.advance_applied, 0))`;
 
 /** What was credited against it since. */
 const creditedSql = (alias = "i") =>
@@ -110,7 +113,7 @@ const billFrancsSql = (sql, alias = "si") =>
 
 module.exports = {
   billTotalSql,
-  POSTED_STATUSES, POSTED_SQL, paidSql, creditedSql, settledSql, owedSql, invoiceDateSql,
+  POSTED_STATUSES, POSTED_SQL, receivedSql, paidSql, creditedSql, settledSql, owedSql, invoiceDateSql,
   netBilledSql, netBilledBeforeVatSql,
   supplierNetSql, supplierOwedSql, billFrancsSql,
 };
