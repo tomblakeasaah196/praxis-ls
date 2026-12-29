@@ -90,7 +90,6 @@ async function dossierFor(client, dossierId) {
             st.name_fr AS service_name_fr,
             st.name_en AS service_name_en,
             st.captures_containers,
-            st.container_detail_mode,
             st.transport_mode,
             st.enquiry_shape,
             rp.name  AS rate_provider_name,

@@ -77,7 +77,7 @@ const f = (o: Record<string, unknown>) => ({
 /** A sea form: a carrier, a required BL, and enough else to be realistic. */
 const SEA_FORM = {
   field_set: { service_type_field_set_id: "fs1", version: 1 },
-  containers: { enabled: true, mode: "GROUPED" },
+  containers: { enabled: true },
   groups: [
     {
       code: "TRANSPORT",
@@ -518,7 +518,7 @@ describe("the creation wizard", () => {
     await user.click(screen.getByRole("button", { name: "Back" }));
     getDetailForm.mockResolvedValue({
       field_set: { service_type_field_set_id: "fs2", version: 1 },
-      containers: { enabled: false, mode: "GROUPED" },
+      containers: { enabled: false },
       groups: [{ code: "T", label: "Transport", seq: 10, fields: [f({ key: "bl_number", label: "Bill of Lading", is_required: true })] }],
     });
     await pick(/Service Type/, "st2");
@@ -582,7 +582,7 @@ describe("the creation wizard", () => {
     const user = userEvent.setup();
     getDetailForm.mockResolvedValue({
       ...SEA_FORM,
-      containers: { enabled: false, mode: "GROUPED" },
+      containers: { enabled: false },
     });
     view();
     await completeStep1(user);

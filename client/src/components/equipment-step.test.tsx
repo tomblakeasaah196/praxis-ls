@@ -97,7 +97,6 @@ const TYPES = [
 /** SEA-2026-0142: 3 × 20' RF and 2 × 40' HC. */
 const ON_FILE = {
   enabled: true,
-  mode: "GROUPED",
   lines: [
     { container_type_ref_id: "rf20", qty: 3 },
     { container_type_ref_id: "hc40", qty: 2 },

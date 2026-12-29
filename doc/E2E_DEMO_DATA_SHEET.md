@@ -202,8 +202,8 @@ which is worse than an empty field."
 
 ### Containers — their own section, not the description
 
-`SEA_FREIGHT_IMPORT` has `captures_containers = true` in `GROUPED` mode, so the
-file has a container section of its own. Putting the box in *Detailed
+`SEA_FREIGHT_IMPORT` has `captures_containers = true`, so the file has a
+container section of its own, with a place for each container's number. Putting the box in *Detailed
 description* works but loses everything below.
 
 **Grouped line** — what is known at booking:

@@ -1006,10 +1006,7 @@ export type ServiceTypeDossier = {
    *  whichever one is live. */
   field_sets?: ServiceTypeFieldSet[];
   field_set?: (ServiceTypeFieldSet & { fields: ServiceTypeField[] }) | null;
-  containers?: {
-    captures_containers: boolean;
-    container_detail_mode: "GROUPED" | "PER_BOX";
-  };
+  containers?: { captures_containers: boolean };
 };
 
 export const getServiceTypeDossier = (id: string) =>
@@ -2077,7 +2074,6 @@ export type DossierOverview = {
     service_name_fr?: string | null;
     /** Does this file's service type carry containers? Gates the Containers tab. */
     captures_containers?: boolean;
-    container_detail_mode?: "GROUPED" | "PER_BOX" | null;
     /** Boxes on the file (sum of container-line quantities) — the tab's badge. */
     container_boxes?: number | null;
     /** Demurrage, storage and detention are counted for this file: gates its Extra Charges tab. */
@@ -2411,7 +2407,7 @@ export type DetailForm = {
     name?: string | null;
   } | null;
   groups: DetailGroupDef[];
-  containers: { enabled: boolean; mode: "GROUPED" | "PER_BOX" } | null;
+  containers: { enabled: boolean } | null;
   /** False when a file of this service type opens without its carrier (Hinterland Transit, migration 15060). Absent means required. */
   carrier_required?: boolean;
 };
@@ -2490,7 +2486,6 @@ export type ContainerLine = {
 };
 export type ContainerBlock = {
   enabled: boolean;
-  mode: "GROUPED" | "PER_BOX";
   lines: ContainerLine[];
   summary?: { lines: number; boxes: number; teu: number; identified: number };
 };
@@ -2774,15 +2769,9 @@ export const removeFieldFromSet = (
   );
 export const configureServiceTypeContainers = (
   serviceTypeId: string,
-  body: {
-    captures_containers?: boolean;
-    container_detail_mode?: "GROUPED" | "PER_BOX";
-  },
+  body: { captures_containers: boolean },
 ) =>
-  tenant<{
-    captures_containers: boolean;
-    container_detail_mode: "GROUPED" | "PER_BOX";
-  }>(`/service-types/${serviceTypeId}/containers`, { method: "PUT", body });
+  tenant<{ captures_containers: boolean }>(`/service-types/${serviceTypeId}/containers`, { method: "PUT", body });
 
 /* The container-type registry is `dictionary_ref` kind CONTAINER_TYPE, already
  * exposed by `masterdata-api.listDictRefs` and already priced against by expense

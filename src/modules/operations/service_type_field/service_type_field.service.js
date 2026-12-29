@@ -38,7 +38,7 @@ const { AppError } = require("../../../utils/errors");
 
 async function assertServiceType(client, serviceTypeId) {
   const { rows } = await client.query(
-    "SELECT service_type_id, key, name_fr, name_en, captures_containers, container_detail_mode FROM service_type WHERE service_type_id = $1",
+    "SELECT service_type_id, key, name_fr, name_en, captures_containers FROM service_type WHERE service_type_id = $1",
     [serviceTypeId],
   );
   if (!rows[0]) throw new AppError("NOT_FOUND", "Service type not found", 404);
@@ -302,32 +302,25 @@ async function removeField(client, { serviceTypeId, fieldSetId, fieldId, actor =
 /* ── Equipment capture ─────────────────────────────────────────────────────── */
 
 /**
- * The container toggle, on the service type.
+ * The container toggle, on the service type: does a file of it track equipment at
+ * all? Off means no container table anywhere on the file. On means the file
+ * carries the boxes it moves, by type and quantity, with a place for each one's
+ * number, seal and dates.
  *
- * Two independent decisions, and the UI is required to explain both because
- * neither is guessable from its name:
- *
- *   captures_containers — does a file of this service type track equipment at
- *   all? Off means no container table anywhere on the file. On means the file
- *   carries the boxes it moves.
- *
- *   container_detail_mode — GROUPED records "3 × 40' HC" and is enough for
- *   everything charged per type or per TEU. PER_BOX additionally records each
- *   box's number, seal and dates, which is what makes anything charged per
- *   container per day exact rather than estimated. PER_BOX never blocks a save:
- *   the counts are still entered first and the numbers filled in when the BL
- *   arrives.
+ * There is no level of detail to choose (owner, 29/12/2026). There was one,
+ * "Counts by type", and a service set to it hid the container numbers: a delivery
+ * note could then not say WHICH of seventeen boxes left that day. The numbers
+ * never block a save, so nothing is lost by always asking for them.
  */
-async function configureContainers(client, { serviceTypeId, capturesContainers, detailMode, actor = {} }) {
+async function configureContainers(client, { serviceTypeId, capturesContainers, actor = {} }) {
   await assertServiceTypesOnLive(client);
   const before = await assertServiceType(client, serviceTypeId);
   const { rows } = await client.query(
     `UPDATE service_type
-        SET captures_containers = COALESCE($2, captures_containers),
-            container_detail_mode = COALESCE($3, container_detail_mode)
+        SET captures_containers = $2
       WHERE service_type_id = $1
-      RETURNING service_type_id, key, captures_containers, container_detail_mode`,
-    [serviceTypeId, capturesContainers ?? null, detailMode ?? null],
+      RETURNING service_type_id, key, captures_containers`,
+    [serviceTypeId, capturesContainers],
   );
   // Its files start, or stop, showing a container list, and their marks are read
   // from it where there is one.
@@ -337,7 +330,7 @@ async function configureContainers(client, { serviceTypeId, capturesContainers, 
     action: events.CONTAINERS_CONFIGURED,
     moduleKey: events.MODULE,
     entityRef: "service_type:" + serviceTypeId,
-    before: { captures_containers: before.captures_containers, container_detail_mode: before.container_detail_mode },
+    before: { captures_containers: before.captures_containers },
     after: rows[0],
   });
   return rows[0];

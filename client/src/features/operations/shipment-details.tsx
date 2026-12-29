@@ -154,7 +154,7 @@ export function ContainerSummary({ block }: { block: api.ContainerBlock }) {
           </li>
         ))}
       </ul>
-      {block.mode === "PER_BOX" && !numbered ? (
+      {!numbered ? (
         <p className="micro text-muted-foreground">{tr("No box has its number yet.")}</p>
       ) : null}
     </section>

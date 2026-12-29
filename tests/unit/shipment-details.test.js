@@ -757,7 +757,7 @@ describe("a fact another record settles, written on the file (the declaration's 
 describe("the form a file is edited with", () => {
   const SET = (id) => ({ service_type_field_set_id: id, version: id === "fs-1" ? 1 : 2, name: "Sea" });
   const repo = require("../../src/modules/operations/shipment_details/shipment_details.repo");
-  const client = { query: jest.fn(async () => ({ rows: [{ captures_containers: true, container_detail_mode: "GROUPED" }] })) };
+  const client = { query: jest.fn(async () => ({ rows: [{ captures_containers: true }] })) };
   const formId = async (serviceTypeId, opts) => (await service.formFor(client, serviceTypeId, opts)).field_set.service_type_field_set_id;
 
   beforeEach(() => {

@@ -45,7 +45,6 @@ const TYPES = [
 /** One line of two, one box of it identified and weighed. */
 const file = (box: Record<string, unknown> = {}, line: Record<string, unknown> = {}) => ({
   enabled: true,
-  mode: "PER_BOX",
   lines: [
     {
       dossier_container_line_id: LINE,
@@ -59,11 +58,11 @@ const file = (box: Record<string, unknown> = {}, line: Record<string, unknown> =
   ],
 });
 
-const open = async (held: unknown, mode: "PER_BOX" | "GROUPED" = "PER_BOX") => {
+const open = async (held: unknown) => {
   getDossierContainers.mockResolvedValue(held);
   const onClose = vi.fn();
   const onSaved = vi.fn();
-  renderScreen(<ContainerEditor dossierId="d-1" mode={mode} onClose={onClose} onSaved={onSaved} />, { routes: {} });
+  renderScreen(<ContainerEditor dossierId="d-1" onClose={onClose} onSaved={onSaved} />, { routes: {} });
   await screen.findByRole("button", { name: "Save Containers" });
   return { user: userEvent.setup(), onClose, onSaved };
 };
@@ -112,11 +111,23 @@ describe("what a save sends", () => {
 
 describe("adding containers", () => {
   it("starts a file that has none with one line to fill in", async () => {
-    const { user } = await open({ enabled: true, mode: "GROUPED", lines: [] }, "GROUPED");
+    const { user } = await open({ enabled: true, lines: [] });
     choose(screen.getByRole("combobox", { name: /Container Type/ }), DRY);
     await save(user);
     await waitFor(() => expect(putDossierContainers).toHaveBeenCalled());
     expect(sent()).toMatchObject([{ container_type_ref_id: DRY, qty: 1, units: [] }]);
+  });
+
+  it("always has a place for the numbers, whatever the service was once set to", async () => {
+    // A server still on the previous version sends the retired setting.
+    const { user } = await open({ enabled: true, mode: "GROUPED", lines: [] });
+    choose(screen.getByRole("combobox", { name: /Container Type/ }), DRY);
+    expect(screen.getByText("Container numbers: 0 of 1")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Add Container Number" }));
+    await user.type(number(), "mscu4471820");
+    await save(user);
+    await waitFor(() => expect(putDossierContainers).toHaveBeenCalled());
+    expect(sent()).toMatchObject([{ container_type_ref_id: DRY, qty: 1, units: [{ container_no: "MSCU4471820" }] }]);
   });
 
   it("raises the quantity when there are more boxes than it says", async () => {

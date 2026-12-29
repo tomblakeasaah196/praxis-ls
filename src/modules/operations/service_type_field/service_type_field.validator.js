@@ -121,16 +121,8 @@ const createVersion = z.object({
   name: z.string().min(1).max(120).optional(),
 });
 
-/**
- * The two container decisions. Both optional so the UI can flip one without
- * restating the other, and the service COALESCEs whatever is absent.
- */
-const containers = z.object({
-  captures_containers: z.boolean().optional(),
-  container_detail_mode: z.enum(["GROUPED", "PER_BOX"]).optional(),
-}).refine((v) => v.captures_containers !== undefined || v.container_detail_mode !== undefined, {
-  message: "nothing to change",
-});
+/** Does this service move containers? The one container decision there is. */
+const containers = z.object({ captures_containers: z.boolean() });
 
 /**
  * Publishing takes no body — the version is in the URL. `.strict()` rather than

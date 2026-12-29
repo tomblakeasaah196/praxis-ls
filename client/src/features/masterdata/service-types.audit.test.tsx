@@ -169,7 +169,7 @@ const dossier360 = (id: string, over: Record<string, unknown> = {}) => ({
   ],
   dossiers_more: 4,
   money: { planned: [], billed: [], actual_total: 0, masked: false },
-  containers: { captures_containers: true, container_detail_mode: "GROUPED" as const },
+  containers: { captures_containers: true },
   ...over,
 });
 
@@ -232,6 +232,25 @@ const writes = () => calls.filter((c) => c.method !== "GET");
 beforeEach(() => {
   fixtures.current = {};
   calls.length = 0;
+});
+
+describe("Equipment on the File", () => {
+  it("asks whether the service moves containers, and offers no way to hide their numbers", async () => {
+    mountDossier(EDITOR, "Details");
+    expect(await screen.findByRole("checkbox", { name: "This service moves containers" })).toBeChecked();
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(screen.queryByText("How much detail per container?")).toBeNull();
+  });
+
+  it("saves the one switch", async () => {
+    const user = userEvent.setup();
+    mountDossier(EDITOR, "Details");
+    await user.click(await screen.findByRole("checkbox", { name: "This service moves containers" }));
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(writes()[0]).toMatchObject({
+      path: `/service-types/${ST_ID}/containers`, method: "PUT", body: { captures_containers: false },
+    });
+  });
 });
 
 describe("ST-02 · Archive asks first", () => {

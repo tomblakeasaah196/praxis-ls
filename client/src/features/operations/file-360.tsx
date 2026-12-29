@@ -194,7 +194,6 @@ function DetailsTab({
       {editing && block && (
         <ContainerEditor
           dossierId={fileId}
-          mode={block.mode}
           onClose={() => setEditing(false)}
           onSaved={() => details.reload()}
         />
@@ -248,7 +247,6 @@ function ContainersTab({ fileId, status }: { fileId: string; status: string }) {
       {editing && (
         <ContainerEditor
           dossierId={fileId}
-          mode={block.mode}
           onClose={() => setEditing(false)}
           onSaved={() => details.reload()}
         />

@@ -257,7 +257,6 @@ describe("Operations File 360 · the page", () => {
       ...SHIPMENT,
       containers: {
         enabled: true,
-        mode: "PER_BOX",
         lines: [
           {
             dossier_container_line_id: "l-1",
