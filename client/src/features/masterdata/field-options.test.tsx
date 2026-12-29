@@ -1,5 +1,7 @@
 /**
- * Editing a dropdown's option list — Incoterms, customs regimes, weight units.
+ * Editing the option list of a dropdown a company asks of its own. The regimes,
+ * the Incoterms and the weight units are lists of Operating Standards, and are
+ * only shown here.
  *
  * ── WHAT THIS UNLOCKS ───────────────────────────────────────────────────────
  *
@@ -87,8 +89,9 @@ const field = (over: Partial<ServiceTypeField> = {}): ServiceTypeField =>
     is_client_visible: true,
     is_active: true,
     is_system: true,
-    facet_role: "INCOTERM",
-    column_name: "incoterm",
+    // With no meaning set, so it is this service's own list and not the company's.
+    facet_role: null,
+    column_name: null,
     width: "THIRD",
     ...over,
   }) as ServiceTypeField;
@@ -627,6 +630,20 @@ describe("the dialog discards on cancel", () => {
       name: /Options: Incoterm/,
     });
     expect(within(reopened).getAllByRole("group")).toHaveLength(2);
+  });
+});
+
+describe("a list kept in Operating Standards", () => {
+  it.each([
+    [{ facet_role: "INCOTERM" as const }, "Open Incoterms in Operating Standards", "incoterms"],
+    [{ facet_role: "CUSTOMS_REGIME" as const }, "Open Customs Regimes in Operating Standards", "customs-regimes"],
+    [{ column_name: "weight_unit" }, "Open Weight Units in Operating Standards", "weight-units"],
+  ])("is only shown, with the way to it", async (over, words, tab) => {
+    const user = userEvent.setup();
+    renderTab(withSets({ fields: [field(over)] }));
+    const dialog = await openOptions(user);
+    expect(within(dialog).getByRole("link", { name: words })).toHaveAttribute("href", `/master/operating-standards?tab=${tab}`);
+    expect(within(dialog).queryByRole("button", { name: /Add an option/ })).toBeNull();
   });
 });
 

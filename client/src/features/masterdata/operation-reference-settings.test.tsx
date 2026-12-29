@@ -22,6 +22,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ToastProvider } from "@/components/ui/toast";
 
 const createServiceType = vi.fn();
@@ -50,9 +51,11 @@ const seaImport = {
 
 const form = (row: typeof seaImport | null) =>
   render(
-    <ToastProvider>
-      <ServiceTypeForm row={row} onClose={() => {}} onSaved={() => {}} />
-    </ToastProvider>,
+    <QueryClientProvider client={new QueryClient()}>
+      <ToastProvider>
+        <ServiceTypeForm row={row} onClose={() => {}} onSaved={() => {}} />
+      </ToastProvider>
+    </QueryClientProvider>,
   );
 
 beforeEach(() => {

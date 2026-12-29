@@ -29,10 +29,9 @@
  * then the carrier's general rate, then the default — never a rate that names
  * a DIFFERENT carrier than the one asked for.
  *
- * CARRIERS/AUTHORITIES ARE THEIR OWN CONFIG (`rate_provider`, MOD-10), not
- * hard-coded — a manager adds "Turkish Cargo" from the gear panel or inline
- * from a carrier tab without waiting on a release, same shape as
- * dictionary_ref elsewhere in the product.
+ * CARRIERS/AUTHORITIES ARE A LIST OF OPERATING STANDARDS (`rate_provider`,
+ * MOD-84), not hard-coded: whoever keeps it adds "Turkish Cargo" there, which
+ * the gear opens, or inline from a carrier tab.
  */
 import * as React from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -46,7 +45,7 @@ import { Input } from "@/components/ui/input";
 import { Pill } from "@/components/ui/pill";
 import { Segmented } from "@/components/ui/segmented";
 import { Callout } from "@/components/ui/callout";
-import { Modal, Select } from "@/components/ui/modal";
+import { Select } from "@/components/ui/modal";
 import { InfoHint } from "@/components/ui/info-hint";
 import { Pagination } from "@/components/ui/pagination";
 import { AccessLink } from "@/components/ui/access-link";
@@ -57,7 +56,6 @@ import { isDesktopNow } from "@/lib/use-media-query";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { useToast } from "@/components/ui/toast";
-import { useConfirm } from "@/components/ui/use-confirm";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { money, dateFmt } from "@/lib/format";
 import * as api from "@/lib/masterdata-api";
@@ -70,6 +68,7 @@ import { dictLabel } from "@/lib/dict-label";
 import { typeLabel } from "@/lib/container-types";
 import { DICTIONARY_PAGE_SIZE, useDictionaryRegister } from "./dictionary-register";
 import { useCan, useCanOpenRoute } from "@/lib/route-access";
+import { OPERATING_STANDARDS_PATH, providerKindLabel, standardListPath } from "./operating-standards-lists";
 
 const DIR_TONE: Record<string, React.ComponentProps<typeof Pill>["tone"]> = {
   REVENUE: "ok",
@@ -89,245 +88,7 @@ const DIR_FILTER = [
 const seriesKey = (providerId: string | null, containerTypeId: string | null) =>
   `${providerId || ""}|${containerTypeId || ""}`;
 
-/* ══════════════════ Carrier / authority quick-add + settings ══════════════ */
-
-// Land and barge joined at 0666 — a subcontracted haul is priced off a rate
-// card like any other leg, and until the kinds existed the haulier on an
-// inland file was a name typed into details_json.
-const PROVIDER_KIND_TABS: { kind: api.RateProviderKind; label: string }[] = [
-  { kind: "SHIPPING_LINE", label: "Sea Carriers" },
-  { kind: "AIRLINE", label: "Air Carriers" },
-  { kind: "TRUCKING", label: "Hauliers" },
-  { kind: "RAIL", label: "Rail" },
-  { kind: "BARGE", label: "Barge" },
-  { kind: "COURIER", label: "Couriers" },
-  { kind: "PORT_AUTHORITY", label: "Port Authorities" },
-  { kind: "CUSTOMS_AUTHORITY", label: "Customs Authorities" },
-  { kind: "OTHER", label: "Other" },
-];
-/** One provider of a kind, for the picker on a tab that holds several (ER-07). */
-const KIND_LABEL: Record<api.RateProviderKind, string> = {
-  SHIPPING_LINE: "Shipping Line",
-  AIRLINE: "Airline",
-  TRUCKING: "Haulier",
-  RAIL: "Rail Operator",
-  BARGE: "Barge Operator",
-  COURIER: "Courier",
-  PORT_AUTHORITY: "Port Authority",
-  CUSTOMS_AUTHORITY: "Customs Authority",
-  OTHER: "Other",
-};
-
-function ProviderManager({
-  kind,
-  onChanged,
-}: {
-  kind: api.RateProviderKind;
-  /** The rate tabs read the same list: told on every add or (de)activation. */
-  onChanged?: () => void;
-}) {
-  const toast = useToast();
-  const [confirm, confirmDialog] = useConfirm();
-  // POST /rate-providers is `create`, PATCH /rate-providers/:id is `edit`,
-  // both on MOD-10: a View-only role reads the list and changes none of it.
-  const can = useCan("MOD-10");
-  const list = useResource(() => api.listRateProviders({ kind }), [kind]);
-  const [adding, setAdding] = React.useState(false);
-  const [form, setForm] = React.useState({
-    code: "",
-    name: "",
-    carrier_code: "",
-  });
-  const [busy, setBusy] = React.useState(false);
-
-  async function submit() {
-    if (!form.code || !form.name) {
-      toast.error(tr("Type a code and a name."));
-      return;
-    }
-    setBusy(true);
-    try {
-      await api.createRateProvider({
-        kind,
-        code: form.code,
-        name: form.name,
-        carrier_code: form.carrier_code || undefined,
-      });
-      toast.success(tv("{{name}} added", { name: form.name }));
-      setForm({ code: "", name: "", carrier_code: "" });
-      setAdding(false);
-      list.reload();
-      onChanged?.();
-    } catch (e) {
-      toast.error(errMsg(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function toggle(r: api.RateProvider) {
-    const deactivating = r.is_active ?? true;
-    // Decision D2: deactivating stops new costings using the carrier's rates,
-    // so it asks first and says so. Activating changes nothing already made.
-    if (
-      deactivating &&
-      !(await confirm({
-        title: tv("Deactivate {{name}}?", { name: r.name }),
-        body: tr("New costings stop using its rates. Costings already made keep their figures."),
-        confirmLabel: tr("Deactivate"),
-      }))
-    )
-      return;
-    try {
-      await api.updateRateProvider(r.rate_provider_id, {
-        is_active: !deactivating,
-      });
-      list.reload();
-      onChanged?.();
-    } catch (e) {
-      toast.error(errMsg(e));
-    }
-  }
-
-  return (
-    <div className="space-y-3">
-      {confirmDialog}
-      {can("create") && (
-        <div className="flex justify-end">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => setAdding((a) => !a)}
-          >
-            {tr("Add New")}
-          </Button>
-        </div>
-      )}
-      {adding && can("create") && (
-        <div className="rounded-lg border bg-card p-3">
-          <div className="grid gap-2 sm:grid-cols-3">
-            <Input
-              aria-label={tr("Code")}
-              placeholder={tr("CODE")}
-              maxLength={64}
-              value={form.code}
-              onChange={(e) =>
-                setForm((s) => ({ ...s, code: e.target.value.toUpperCase() }))
-              }
-            />
-            <Input
-              aria-label={tr("Name")}
-              placeholder={tr("Name")}
-              value={form.name}
-              onChange={(e) => setForm((s) => ({ ...s, name: e.target.value }))}
-            />
-            <Input
-              aria-label={tr("Carrier Code")}
-              placeholder={tr("SCAC or IATA, optional")}
-              maxLength={20}
-              value={form.carrier_code}
-              onChange={(e) =>
-                setForm((s) => ({ ...s, carrier_code: e.target.value }))
-              }
-            />
-          </div>
-          <div className="mt-2 flex justify-end gap-2">
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                setAdding(false);
-                setForm({ code: "", name: "", carrier_code: "" });
-              }}
-            >
-              {tr("Cancel")}
-            </Button>
-            <Button size="sm" loading={busy} onClick={submit}>
-              {tr("Add")}
-            </Button>
-          </div>
-        </div>
-      )}
-      {list.loading ? (
-        <LoadingRow label={tr("Loading…")} />
-      ) : list.error ? (
-        <ErrorState message={list.error} />
-      ) : (list.data || []).length === 0 ? (
-        <EmptyState
-          title={tr("Nothing yet")}
-          hint={can("create") ? tr("Add your first one.") : undefined}
-        />
-      ) : (
-        <div className="overflow-x-auto rounded-lg border">
-          <table className="w-full text-sm">
-            <tbody className="divide-y divide-border">
-              {(list.data || []).map((r) => (
-                <tr
-                  key={r.rate_provider_id}
-                  className={r.is_active === false ? "opacity-50" : ""}
-                >
-                  <td className="px-3 py-1.5 num font-medium text-foreground">
-                    {r.code}
-                  </td>
-                  <td className="px-3 py-1.5 text-muted-foreground">
-                    {r.name}
-                    {r.carrier_code ? ` · ${r.carrier_code}` : ""}
-                  </td>
-                  <td className="px-3 py-1.5">
-                    {r.is_system && <Pill tone="mute">{tr("System")}</Pill>}
-                  </td>
-                  {can("edit") && (
-                    <td className="px-3 py-1.5 text-right">
-                      <button
-                        onClick={() => toggle(r)}
-                        className="text-sm text-primary-ink underline"
-                      >
-                        {(r.is_active ?? true) ? tr("Deactivate") : tr("Activate")}
-                      </button>
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function RateProviderSettings({
-  open,
-  onClose,
-  onChanged,
-}: {
-  open: boolean;
-  onClose: () => void;
-  onChanged: () => void;
-}) {
-  const [kind, setKind] = React.useState<api.RateProviderKind>("SHIPPING_LINE");
-  if (!open) return null;
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      title={tr("Carriers & Authorities")}
-      description={tr(
-        "The carriers and authorities a rate can name. Add one here or from a carrier tab. A seeded one is marked System, and Deactivate retires any of them.",
-      )}
-    >
-      <SectionTabs
-        label={tr("Provider Kinds")}
-        value={kind}
-        onChange={setKind}
-        className="mb-4"
-        tabs={PROVIDER_KIND_TABS.map((k) => ({ value: k.kind, label: tr(k.label) }))}
-      />
-      <div className="max-h-[60vh] overflow-auto pr-1">
-        <ProviderManager kind={kind} onChanged={onChanged} />
-      </div>
-    </Modal>
-  );
-}
+/* ══════════════════ Carrier / authority quick-add ══════════════ */
 
 function QuickAddProvider({
   kinds,
@@ -386,7 +147,7 @@ function QuickAddProvider({
         >
           {kinds.map((k) => (
             <option key={k} value={k}>
-              {tr(KIND_LABEL[k])}
+              {tr(providerKindLabel(k))}
             </option>
           ))}
         </Select>
@@ -565,7 +326,7 @@ function CarrierRateGrid({
   seriesMap: Map<string, api.RateSeries>;
   /** Omitted when the reader may not set rates (MOD-10 `edit`). */
   onEdit?: (provider: api.RateProvider, type: api.DictRef | null) => void;
-  /** Omitted when the reader may not add carriers (MOD-10 `create`). */
+  /** Omitted when the reader may not add carriers (MOD-84 `create`). */
   onAdded?: () => void;
   /** Omitted → the button is not offered (one carrier, or no MOD-10 edit). */
   onApplyAll?: () => void;
@@ -879,7 +640,7 @@ function RateDossier({
               ? (provider, type) => setEditing({ provider, type })
               : undefined
           }
-          onAdded={can("create") ? onProvidersChanged : undefined}
+          onAdded={can("create", "MOD-84") ? onProvidersChanged : undefined}
           onApplyAll={can("edit") ? () => setApplyingAll(true) : undefined}
           addKinds={TAB_KINDS[tab]}
           authority={tab === "Authorities"}
@@ -1022,10 +783,11 @@ export function ExpenseRatesPage() {
       setParams(p, { replace: true });
     }
   };
-  const [settings, setSettings] = React.useState(false);
+  const navigate = useNavigate();
+  const canOpen = useCanOpenRoute();
   const [importing, setImporting] = React.useState(false);
-  // One list of carriers for the page: the settings dialog and a tab's quick
-  // add refresh it, so a carrier added or deactivated shows at once (ER-08).
+  // One list of carriers for the page: a tab's quick add refreshes it, so a
+  // carrier added shows at once (ER-08).
   const [providersVersion, setProvidersVersion] = React.useState(0);
   const providersRes = useResource(
     () => api.listRateProviders({ active: true }),
@@ -1066,10 +828,10 @@ export function ExpenseRatesPage() {
         description={tr("Rates per shipping line, airline and authority. Feeds costing and the financial dictionary picker.")}
         action={
           <div className="flex items-center gap-2">
-            <PageSettingsButton
-              label={tr("Carriers & Authorities")}
-              onClick={() => setSettings(true)}
-            />
+            {/* The list itself is one of Operating Standards. */}
+            {canOpen(OPERATING_STANDARDS_PATH) && (
+              <PageSettingsButton label={tr("Carriers & Authorities")} onClick={() => navigate(standardListPath("carriers"))} />
+            )}
             <PageActionsMenu
               items={[
                 // The import routes are MOD-10 `create` (expense_rate.routes.js).
@@ -1186,13 +948,6 @@ export function ExpenseRatesPage() {
         </SplitPane>
       )}
 
-      {settings && (
-        <RateProviderSettings
-          open={settings}
-          onClose={() => setSettings(false)}
-          onChanged={reloadProviders}
-        />
-      )}
       <ExpenseRateImportModal
         open={importing}
         onClose={() => setImporting(false)}

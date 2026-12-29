@@ -38,8 +38,8 @@ import { OrderActions } from "./transit-order-actions";
 import { TransitForm } from "./transit-order-form";
 
 const REGIMES = [
-  { ref_id: "r-1", kind: "CUSTOMS_REGIME", code: "IM4", name_fr: "Mise à la consommation", name_en: "Home Use" },
-  { ref_id: "r-2", kind: "CUSTOMS_REGIME", code: "IM9", name_fr: "Autres régimes d'importation", name_en: "Other Import Procedures" },
+  { ref_id: "r-1", kind: "CUSTOMS_REGIME", code: "IM4", name_fr: "Mise à la consommation", name_en: "Home Use", extra: { camcis: "IMP", direction: "IMPORT", when_en: "The goods stay in the country, and the duties and taxes are paid." } },
+  { ref_id: "r-2", kind: "CUSTOMS_REGIME", code: "IM9", name_fr: "Enlèvement direct", name_en: "Direct Clearance", extra: { camcis: "END", direction: "IMPORT" } },
   { ref_id: "r-4", kind: "CUSTOMS_REGIME", code: "EX1", name_fr: "Exportation définitive", name_en: "Permanent Export" },
 ];
 const OPERATIONS = { "MOD-30": ["read", "create", "edit"], "MOD-32": ["read", "create", "edit"] };
@@ -714,25 +714,29 @@ describe("the transit order form", () => {
     const user = userEvent.setup();
     // One path answers both: the list, and the regime it was just given.
     const added = { ref_id: "r-3", kind: "CUSTOMS_REGIME", code: "IM5", name_fr: "Admission temporaire", name_en: "Temporary Admission" };
-    open("d-1", { "/financial-dictionary/refs": Object.assign([...REGIMES], added) }, { ...OPERATIONS, "MOD-05": ["read", "create"] });
+    open("d-1", { "/financial-dictionary/refs": Object.assign([...REGIMES], added) }, { ...OPERATIONS, "MOD-84": ["read", "create"] });
     const regime = await screen.findByRole("combobox", { name: /Customs Regime/ });
-    await untilOffered(regime, "IM9 (Other Import Procedures)");
-    expect(optionsOf(regime)).toEqual(expect.arrayContaining(["IM4 (Home Use)", "Another regime"]));
+    await untilOffered(regime, "END (IM9) Direct Clearance");
+    expect(optionsOf(regime)).toEqual(expect.arrayContaining(["IMP (IM4) Home UseThe goods stay in the country, and the duties and taxes are paid.", "EX1 Permanent Export", "Another regime"]));
 
     await user.click(screen.getByRole("button", { name: "Add a Customs Regime" }));
     const box = await screen.findByRole("dialog", { name: "New Customs Regime" });
-    await user.click(within(box).getByRole("button", { name: "Add Regime" }));
-    expect(within(box).getByText("Enter the code customs use.")).toBeInTheDocument();
+    await user.click(within(box).getByRole("button", { name: "Add to the List" }));
+    expect(within(box).getByText("Enter at least one of the two codes.")).toBeInTheDocument();
     // A refused save puts the cursor on the first empty field, one moment later.
-    const code = within(box).getByRole("textbox", { name: /Code/ });
-    await waitFor(() => expect(code).toHaveFocus());
-    await user.type(code, "im5");
+    const camcis = within(box).getByRole("textbox", { name: /CAMCIS Code/ });
+    await waitFor(() => expect(camcis).toHaveFocus());
+    await user.type(camcis, "adt");
+    await user.type(within(box).getByRole("textbox", { name: /Old Code/ }), "im5");
     await user.type(within(box).getByRole("textbox", { name: /Name \(FR\)/ }), "Admission temporaire");
     await user.type(within(box).getByRole("textbox", { name: /Name \(EN\)/ }), "Temporary Admission");
-    await user.click(within(box).getByRole("button", { name: "Add Regime" }));
+    await user.click(within(box).getByRole("button", { name: "Add to the List" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "New Customs Regime" })).toBeNull());
-    expect(h.calls.find((c) => c.path === "/financial-dictionary/refs")?.body).toEqual({ kind: "CUSTOMS_REGIME", code: "IM5", name_fr: "Admission temporaire", name_en: "Temporary Admission" });
+    expect(h.calls.find((c) => c.path === "/financial-dictionary/refs")?.body).toEqual({
+      kind: "CUSTOMS_REGIME", code: "IM5", name_fr: "Admission temporaire", name_en: "Temporary Admission",
+      extra: { camcis: "ADT", direction: null, when_fr: null, when_en: null },
+    });
     expect(regime).toHaveValue("IM5");
   });
 

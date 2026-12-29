@@ -22,7 +22,7 @@ import { DeliveryForm } from "./delivery-note-form";
 import { DeliverySummaryCard } from "./delivery-summary";
 import { DocGroup, DocRow } from "./components";
 import { PaperPills } from "./paper-approval";
-import { directionLabel, paperTitle } from "./paper-words";
+import { directionLabel, paperTitle, regimeCodes } from "./paper-words";
 import { tone } from "./shared";
 import { TRANSIT_ORDERS_PATH } from "./transit-order-360";
 import { TransitForm } from "./transit-order-form";
@@ -90,7 +90,7 @@ export function FileDocumentsTab({ d, onChanged }: { d: api.DossierOverview; onC
               }
             >
               <span className="micro">
-                {[r.customs_regime || r.customs_regime_other, directionLabel(r.service_direction)].filter(Boolean).join(" · ")}
+                {[regimeCodes(r), directionLabel(r.service_direction)].filter(Boolean).join(" · ")}
               </span>
               {r.declared_value != null && (
                 <span className="num micro">{money(r.declared_value, r.declared_currency || undefined)}</span>

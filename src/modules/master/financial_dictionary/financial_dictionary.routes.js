@@ -13,16 +13,19 @@ const validateRate = require("./financial_dictionary.rate.validator");
 
 const MODULE = "MOD-05";
 const RATES_MODULE = "MOD-10";
+const { STANDARDS } = require("./financial_dictionary.events");
 const router = express.Router();
 router.use(authMiddleware);
 
-// Registry (dropdown values) — declared before "/:id" so "refs" is not read as an id.
+// The lists every form picks from (Operating Standards, MOD-84): everyone reads
+// them, whoever holds that right changes them. Before "/:id" so "refs" is not
+// read as an id.
 // The four list reads a form picks from (a line, its sibling modes, a unit or
 // container type) answer anyone signed in with the picker fields; see
 // middleware/pick-list.js. Prices, postings and history stay MOD-05.
 router.get("/refs", pickList("dictionary-refs"), c.listRefs);
-router.post("/refs", requirePermission(MODULE, "create"), v.refCreate, c.createRef);
-router.patch("/refs/:id", requirePermission(MODULE, "edit"), v.refUpdate, c.updateRef);
+router.post("/refs", requirePermission(STANDARDS, "create"), v.refCreate, c.createRef);
+router.patch("/refs/:id", requirePermission(STANDARDS, "edit"), v.refUpdate, c.updateRef);
 
 // Bulk import — declared before "/:id" for the same reason as "refs": a literal
 // segment must not be read as an id.

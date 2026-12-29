@@ -5,6 +5,7 @@
  * Every sentence is whole. "This {paper} is …" put together from pieces reads
  * right in English and wrong in French, so each paper has its own.
  */
+import { customsRegime } from "@praxis/shared";
 import type { Tone } from "@/components/ui/pill";
 import { localName, tr, tv } from "@/lib/i18n";
 import type { PaperKind, TransitOrder } from "@/lib/operations-api";
@@ -150,11 +151,13 @@ export const paperTitle = (kind: PaperKind, paper?: NamedPaper | null): string =
 /** Import or export, in the reader's language. */
 export const directionLabel = (d: string | null | undefined): string => (d === "IMPORT" ? tr("Import") : d === "EXPORT" ? tr("Export") : "");
 
-/** A customs regime as a person reads it, "IM4 (Home Use)", named as the company's own list names it. */
-export const regimeLabel = (code: string | null | undefined, nameEn?: string | null, nameFr?: string | null): string => {
-  const name = localName(nameEn, nameFr);
-  return code && name ? `${code} (${name})` : String(code || "");
-};
+/** A customs regime as a person reads it, "IMP (IM4) Home Use", named as the company's own list names it. */
+export const regimeLabel = (code: string | null | undefined, nameEn?: string | null, nameFr?: string | null, camcis?: string | null): string =>
+  code ? customsRegime.label(code, camcis, localName(nameEn, nameFr)) : "";
+
+/** The same in a narrow place, "IMP (IM4)", or the regime somebody wrote in. */
+export const regimeCodes = (o: { customs_regime?: string | null; customs_regime_camcis?: string | null; customs_regime_other?: string | null }): string =>
+  o.customs_regime ? customsRegime.codes(o.customs_regime, o.customs_regime_camcis) : o.customs_regime_other || "";
 
 /** Who carries the insurance, who calls the surveyor: the client or us. */
 export const partyLabel = (party: string | null | undefined): string => (party === "COMPANY" ? tr("Us") : tr("The client"));

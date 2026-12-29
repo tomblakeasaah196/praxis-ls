@@ -37,6 +37,7 @@
  */
 "use strict";
 
+const { customsRegime } = require("@praxis/shared");
 const { parseRef, guarded, UUID } = require("../record-label");
 const { text, has } = require("./format");
 const { loan: loanRules } = require("@praxis/shared");
@@ -270,7 +271,7 @@ const REGISTRY = {
     cols: {
       ref: "t.ref", client: "c.name", title: "NULLIF(t.title, '')", pol: "COALESCE(NULLIF(t.pol, ''), NULLIF(t.place_receipt, ''))",
       pod: "COALESCE(NULLIF(t.pod, ''), NULLIF(t.place_delivery, ''))", service_en: "st.name_en", service_fr: "st.name_fr",
-      goods: "NULLIF(t.commodity, '')", weight: "t.gross_weight", unit: "t.weight_unit", incoterm: "t.incoterm", eta: isoDay("t.eta"),
+      goods: "NULLIF(t.commodity, '')", weight: "t.gross_weight", unit: "COALESCE((SELECT w.extra ->> 'symbol' FROM dictionary_ref w WHERE w.kind = 'WEIGHT_UNIT' AND w.code = t.weight_unit), t.weight_unit)", incoterm: "t.incoterm", eta: isoDay("t.eta"),
       vessel: "NULLIF(t.vessel_flight, '')", owner: "u.full_name",
     },
     card: (r, k) => {
@@ -313,7 +314,8 @@ const REGISTRY = {
     a: ["a transit order", "un ordre de transit", "l'ordre de transit"],
     from: `transit_order t ${FILE}`, pk: "t.transit_order_id",
     cols: {
-      ref: "t.ot_number", ...FILE_COLS, regime: "COALESCE(NULLIF(t.customs_regime, ''), NULLIF(t.customs_regime_other, ''))", leaves: isoDay("t.departure_date"),
+      ref: "t.ot_number", ...FILE_COLS, regime_code: "NULLIF(t.customs_regime, '')", regime_other: "NULLIF(t.customs_regime_other, '')",
+      camcis: "(SELECT g.extra ->> 'camcis' FROM dictionary_ref g WHERE g.kind = 'CUSTOMS_REGIME' AND g.code = t.customs_regime)", leaves: isoDay("t.departure_date"),
       declared: "t.declared_value", currency: "t.declared_currency",
       goods: "(SELECT string_agg(x.label, ', ' ORDER BY x.line_no NULLS LAST) FROM (SELECT l.label, l.line_no FROM transit_order_line l WHERE l.transit_order_id = t.transit_order_id ORDER BY l.line_no NULLS LAST LIMIT 3) x)",
     },
@@ -323,7 +325,7 @@ const REGISTRY = {
       hero: route(r.pol, r.pod, "", k),
       facts: [
         FILE_FACT(r), [["Goods", "Marchandise"], r.goods], [["Declared value", "Valeur déclarée"], k.money(r.declared, r.currency)],
-        [["Customs regime", "Régime douanier"], r.regime], [["Departure", "Départ"], k.day(r.leaves)],
+        [["Customs regime", "Régime douanier"], customsRegime.codes(r.regime_code, r.camcis) || r.regime_other], [["Departure", "Départ"], k.day(r.leaves)],
       ],
     }),
   },

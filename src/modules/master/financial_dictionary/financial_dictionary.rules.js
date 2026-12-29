@@ -464,7 +464,7 @@ function validateImportRow(raw = {}, ctx = {}) {
     const v = upper(raw[k]);
     if (!v) continue;
     const list = known(kind);
-    if (list && !list.has(v)) reasons.push(`${label} "${v}" is not in your list. Add it in Dictionary Settings first`);
+    if (list && !list.has(v)) reasons.push(`${label} "${v}" is not in your list. Add it in Operating Standards first`);
     else out[k] = v;
   }
 

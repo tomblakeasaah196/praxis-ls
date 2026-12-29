@@ -26,7 +26,7 @@ import { useCan } from "@/lib/route-access";
 import { useDebounced } from "@/lib/use-debounced";
 import { useListPaged, useRefreshList, useResource } from "@/lib/use-resource";
 import { PaperPills } from "./paper-approval";
-import { directionLabel, paperTitle } from "./paper-words";
+import { directionLabel, paperTitle, regimeCodes } from "./paper-words";
 import { TRANSIT_ORDERS_PATH, TransitOrder360Modal } from "./transit-order-360";
 import { TransitForm } from "./transit-order-form";
 
@@ -77,7 +77,7 @@ export function TransitOrdersPage() {
     {
       key: "customs_regime",
       label: tr("Customs Regime"),
-      render: (r) => r.customs_regime || r.customs_regime_other,
+      render: regimeCodes,
     },
     { key: "service_direction", label: tr("Direction"), render: (r) => directionLabel(r.service_direction) },
     {

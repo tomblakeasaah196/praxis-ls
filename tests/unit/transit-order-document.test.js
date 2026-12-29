@@ -224,7 +224,7 @@ describe("the sheet is one page, by construction", () => {
 
 describe("the document comes out in ONE language", () => {
   const FRENCH_ONLY = ["Ordre de transit", "Marques et numéros", "Désignation de la marchandise", "Pièces jointes", "Facture", "Régime douanier sollicité", "Mise à la consommation", "Valeur déclarée"];
-  const ENGLISH_ONLY = ["Transit Order", "Marks and Numbers", "Cargo Description", "Attached Documents", "Invoice", "Requested Customs Regime", "Home use", "Declared Value"];
+  const ENGLISH_ONLY = ["Transit Order", "Marks and Numbers", "Cargo Description", "Attached Documents", "Invoice", "Requested Customs Regime", "Home Use", "Declared Value"];
 
   test("a French render contains no English label, and no slash pair", () => {
     const html = body(TPL.build(dataWith({ seals: [SEAL] }), cfgFor("fr"), ENTITY, VERIFY));
@@ -330,11 +330,25 @@ describe("the order says what is authorised, in the file's own words", () => {
     for (const word of ["Vessel", "Bill of Lading", "Departure Date", "Place of Delivery"]) expect(html).not.toContain(word);
   });
 
-  test("every regime prints, the one asked for ticked; one of their own is written in", () => {
-    const html = print({ customs_regime_other: "IM5, temporary admission" });
-    for (const r of TPL.sampleData.regimes) expect(html).toContain(`${r.code} ${r.label.en}`);
-    expect(html).toMatch(/class="tk on"><span class="tick">&#10005;<\/span><span>IM4 Home use/);
-    expect(html).toContain("IM5, temporary admission");
+  test("the regime asked for prints on one line, under both its codes, and no other does", () => {
+    const html = print({});
+    expect(html).toContain("IMP (IM4) Home Use");
+    expect(print({}, "fr")).toContain("IMP (IM4) Mise à la consommation");
+    for (const other of ["IM7", "EX1"]) expect(html).not.toContain(other);
+    // One of their own is written in, and an order that names none leaves the line to write on.
+    const own = print({ regime_code: null, regime_words: null, customs_regime_other: "S130, special procedure" });
+    expect(own).toContain("S130, special procedure");
+    expect(own).not.toContain("Home Use");
+    expect(print({ regime_code: null, regime_words: null, customs_regime_other: null })).toContain("Requested Customs Regime");
+  });
+
+  test("an order signed with the whole list still names the one that was ticked", () => {
+    const html = print({
+      regime_code: undefined, regime_words: undefined,
+      regimes: [{ code: "IM4", label: { fr: "Mise à la consommation", en: "Home Use" }, on: false }, { code: "EX2", label: { fr: "Exportation temporaire", en: "Temporary Export" }, on: true }],
+    });
+    expect(html).toContain("EX2 Temporary Export");
+    expect(html).not.toContain("Home Use");
   });
 
   test("the declared value stands in figures, in words and in francs", () => {

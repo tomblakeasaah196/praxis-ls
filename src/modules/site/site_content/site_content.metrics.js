@@ -33,6 +33,7 @@
  */
 
 const { logger } = require("../../../config/logger");
+const { kgPerUnit } = require("../../operations/_shared/standard-fields");
 
 /**
  * @type {Map<string, {key: string, unit: string|null, resolve: (client: object) => Promise<number|null>}>}
@@ -200,8 +201,8 @@ register({
    *
    * ── WHY THE CASE EXPRESSION IS THE WHOLE METRIC ──────────────────────────
    *
-   * `dossier.weight_unit` is `CHECK (… IN ('KG','TON','LB'))` (0660), so the
-   * column this sums is three different quantities depending on a sibling
+   * `dossier.weight_unit` is a unit of the company's list (16212), so the
+   * column this sums is a different quantity for each depending on a sibling
    * column. `SUM(gross_weight)` would be a number with no unit at all — and it
    * would LOOK fine, because it is a plausible magnitude either way. A desk
    * that records in kilogrammes and a desk that records in tonnes inside one
@@ -223,6 +224,8 @@ register({
                   WHEN 'KG'  THEN gross_weight / 1000.0
                   WHEN 'TON' THEN gross_weight
                   WHEN 'LB'  THEN gross_weight * 0.00045359237
+                  -- One the company added (Operating Standards), by what it weighs.
+                  ELSE gross_weight * ${kgPerUnit("weight_unit")} / 1000.0
                 END
               ), 0)::float AS total
          FROM dossier_visible

@@ -39,13 +39,7 @@
  */
 "use strict";
 
-/** IM* is an import and EX* is an export, by definition of the regime codes. */
-function directionFromRegime(regime) {
-  const r = String(regime || "").trim().toUpperCase();
-  if (/^IM/.test(r)) return "IMPORT";
-  if (/^EX/.test(r)) return "EXPORT";
-  return null;
-}
+const customsRegimes = require("./customs-regimes");
 
 /** An import or an export service says so itself; a transit or a domestic one says neither. */
 const directionFromService = (territory) =>
@@ -67,8 +61,9 @@ const num = (v) => {
 /**
  * A weight in the file's unit, as kilogrammes.
  *
- * The dossier stores a number and a unit (`KG` | `TON` | `LB`, 0660) because a
- * client quotes in whichever they trade in. The delivery note stores
+ * The dossier stores a number and a unit because a client quotes in whichever
+ * they trade in. `kgPer` is what one of that unit weighs, from the company's list
+ * (standard-fields.js `kgPerUnit`); the three we ship are known without it. The delivery note stores
  * kilogrammes flat: it is a receipt, and a receipt that needs a unit conversion
  * to check against a weighbridge ticket is a receipt nobody checks.
  *
@@ -77,14 +72,14 @@ const num = (v) => {
  * weight, and it is the failure nobody would spot on the page.
  */
 const KG_PER = { KG: 1, TON: 1000, LB: 0.45359237 };
-function kilogrammes(value, unit) {
+function kilogrammes(value, unit, kgPer = null) {
   // `num(null)` is 0, because `Number(null)` is 0 — so an ABSENT weight has to
   // be rejected before the conversion, or a file that never recorded one prints
   // "0 kg" on the document somebody signs to say they received the goods.
   if (value === null || value === undefined || value === "") return null;
   const n = num(value);
   if (n === null || n < 0) return null;
-  const factor = KG_PER[String(unit || "KG").trim().toUpperCase()];
+  const factor = Number(kgPer) || KG_PER[String(unit || "KG").trim().toUpperCase()];
   if (!factor) return null;
   return Math.round(n * factor * 1000) / 1000;
 }
@@ -125,8 +120,8 @@ function cargoLine(d) {
  *
  * @param dossier the row, as `dossier-prefill.repo` selects it
  * @param entity  the dossier's corporate entity, for the money defaults
- * @param regimes the codes of the company's customs regimes, passed in so this module does not
- *                depend on the transit-order module it feeds
+ * @param regimes the company's customs regimes (customs-regimes.js `list`), passed in so this
+ *                module reads no database
  */
 function transitOrderFrom(dossier, entity, regimes) {
   if (!dossier) return { body: {}, inferred: [], from: [] };
@@ -136,7 +131,7 @@ function transitOrderFrom(dossier, entity, regimes) {
 
   if (dossier.entity_id) { body.entity_id = dossier.entity_id; from.push("entity_id"); }
 
-  const regime = splitRegime(dossier.customs_regime, regimes);
+  const regime = splitRegime(dossier.customs_regime, customsRegimes.codes(regimes));
   if (regime.customs_regime || regime.customs_regime_other) {
     Object.assign(body, regime);
     from.push("customs_regime");
@@ -146,7 +141,7 @@ function transitOrderFrom(dossier, entity, regimes) {
   // is running an IM7 as something unusual must see that the direction was
   // assumed, and nobody has to check that a Sea Freight Import is an import.
   const said = directionFromService(dossier.service_territory);
-  const dir = directionFromRegime(dossier.customs_regime) || said;
+  const dir = customsRegimes.directionOf(regimes, dossier.customs_regime) || said;
   if (dir) { body.service_direction = dir; (dir === said ? from : inferred).push("service_direction"); }
 
   /*
@@ -312,7 +307,7 @@ function deliveryNoteFrom(dossier, containers = [], lines = []) {
    * counter and what a claim is argued over, and the marks are how the cartons
    * are identified — the same job the container number does on a box.
    *
-   * Weight arrives in the file's own unit (KG / TON / LB) and is stored on the
+   * Weight arrives in the file's own unit and is stored on the
    * note in kilogrammes, because a receipt should not need a conversion to read.
    */
   const label = (dossier.commodity_desc || dossier.commodity || "").trim();
@@ -325,7 +320,7 @@ function deliveryNoteFrom(dossier, containers = [], lines = []) {
     const qty = dossier.package_count === null || dossier.package_count === undefined
       ? null : num(dossier.package_count);
     if (qty !== null && qty > 0) line.qty = qty;
-    const kg = kilogrammes(dossier.gross_weight, dossier.weight_unit);
+    const kg = kilogrammes(dossier.gross_weight, dossier.weight_unit, dossier.weight_unit_kg);
     if (kg !== null) line.gross_weight_kg = kg;
     if (dossier.marks_numbers) line.marks = String(dossier.marks_numbers).slice(0, 200);
     body.lines = [line];
@@ -361,4 +356,4 @@ function deliveryNoteFrom(dossier, containers = [], lines = []) {
   return { body, inferred, from };
 }
 
-module.exports = { transitOrderFrom, deliveryNoteFrom, cargoLine, kilogrammes, directionFromRegime, splitRegime };
+module.exports = { transitOrderFrom, deliveryNoteFrom, cargoLine, kilogrammes, splitRegime };

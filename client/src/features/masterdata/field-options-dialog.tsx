@@ -1,6 +1,8 @@
 /**
- * The option list behind a SELECT field — Incoterms, customs regimes, weight
- * units, bonded status, charging basis.
+ * The option list behind a SELECT field: bonded status, charging basis, whatever
+ * a company asks of its own. The customs regimes, the Incoterms and the weight
+ * units are one list for every service since 16212: they are only shown here, with
+ * the way to Operating Standards, where they are kept.
  *
  * ── WHY THIS EXISTS ─────────────────────────────────────────────────────────
  *
@@ -37,11 +39,13 @@
  * change the answer.
  */
 import * as React from "react";
+import { AccessLink } from "@/components/ui/access-link";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Pill } from "@/components/ui/pill";
+import type { DictRefKind } from "@/lib/masterdata-api";
 import type { FieldOption } from "@/lib/operations-api";
 import {
   nextKey,
@@ -50,6 +54,7 @@ import {
   toWireOptions,
   type DraftOption,
 } from "./field-options";
+import { STANDARD_LISTS, standardListPath } from "./operating-standards-lists";
 import { tr, trx, tv, tn } from "@/lib/i18n";
 
 export function FieldOptionsDialog({
@@ -60,7 +65,7 @@ export function FieldOptionsDialog({
   fieldKey,
   options,
   editable,
-  shared = false,
+  shared = null,
   busy,
 }: {
   open: boolean;
@@ -72,10 +77,11 @@ export function FieldOptionsDialog({
   options: FieldOption[];
   /** False on a published version — the dialog becomes a read-only list. */
   editable: boolean;
-  /** One list for every service, kept in the Financial Dictionary: only shown here. */
-  shared?: boolean;
+  /** One list for every service, kept in Operating Standards: only shown here. */
+  shared?: DictRefKind | null;
   busy?: boolean;
 }) {
+  const list = shared ? STANDARD_LISTS.find((l) => l.kind === shared) : undefined;
   const [rows, setRows] = React.useState<DraftOption[]>(() => toDraft(options));
 
   // Reset whenever it opens, so cancelling really discards and reopening does not
@@ -119,7 +125,7 @@ export function FieldOptionsDialog({
       title={tv("Options: {{fieldLabel}}", { fieldLabel })}
       description={
         shared
-          ? tr("One list for every service. Add to it in Financial Dictionary, Settings, Customs Regimes.")
+          ? tr("One list for every service. Add to it in Operating Standards.")
           : editable
           ? tr("The value is stored on every file and printed on every document. The labels are what people read.")
           : tr("This version is live, so the list is read-only. Create a new version to change it.")
@@ -152,6 +158,13 @@ export function FieldOptionsDialog({
       }
     >
       <div className="space-y-3">
+        {list && (
+          <p className="text-sm">
+            <AccessLink className="text-primary-ink underline" to={standardListPath(list.tab)}>
+              {tv("Open {{list}} in Operating Standards", { list: tr(list.label) })}
+            </AccessLink>
+          </p>
+        )}
         <p className="micro text-muted-foreground">
           {trx("Field key {{key}}. The dropdown shows the options in this order.", {
             key: <span className="num font-semibold">{fieldKey}</span>,

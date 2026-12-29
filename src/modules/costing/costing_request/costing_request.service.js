@@ -333,7 +333,11 @@ async function answersByColumn(client, { serviceTypeId, values }) {
   const set = await shipmentRepo().activeFieldSet(client, serviceTypeId);
   if (!set) return {};
   const fields = await shipmentRepo().fieldsOf(client, set.service_type_field_set_id, { activeOnly: true });
-  return Object.fromEntries(fields.filter((f) => f.column_name && values[f.key] !== undefined).map((f) => [f.column_name, values[f.key]]));
+  const answers = Object.fromEntries(fields.filter((f) => f.column_name && values[f.key] !== undefined).map((f) => [f.column_name, values[f.key]]));
+  // What one of the unit chosen weighs, as the company's list says: the request keeps its weight in kg.
+  const units = (fields.find((f) => f.column_name === "weight_unit") || {}).options_json || [];
+  const unit = units.find((o) => String(o.value) === String(answers.weight_unit));
+  return unit && unit.kg ? { ...answers, weight_unit_kg: unit.kg } : answers;
 }
 
 /**

@@ -3,7 +3,7 @@
  * it. The new carrier is chosen on that field straight away.
  *
  * Whoever fills in files (MOD-29) adds a carrier by its name and its kind. The
- * register itself is Finance's (MOD-10), and somebody who keeps it is asked for
+ * register itself is a list of Operating Standards (MOD-84), and whoever keeps it is asked for
  * its country and trade code as well.
  */
 import * as React from "react";
@@ -15,7 +15,7 @@ type Ask = { key: string; term: string; kinds: string[] };
 export function useNewCarrier(
   onPicked: (key: string, id: string, name: string) => void,
 ): [((key: string, term: string, kinds: string[]) => void) | undefined, React.ReactNode] {
-  const keepsRegister = useCan("MOD-10")("create");
+  const keepsRegister = useCan("MOD-84")("create");
   const onFiles = useCan("MOD-29");
   const [ask, setAsk] = React.useState<Ask | null>(null);
   const window_ = ask ? (

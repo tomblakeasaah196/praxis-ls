@@ -2,6 +2,7 @@
 "use strict";
 const { insertOne, appendLine, getById, updateOne, page, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
 const answer = require("../_shared/paper-answer");
+const { kgPerUnit } = require("../_shared/standard-fields");
 
 /**
  * The list/detail projection.
@@ -518,7 +519,7 @@ async function dossierForPrefill(client, dossierId) {
   const { rows } = await client.query(
     `SELECT d.dossier_id, d.ref, d.title, d.entity_id, d.client_id,
             d.commodity, d.commodity_desc, d.package_count,
-            d.gross_weight, d.weight_unit, d.marks_numbers,
+            d.gross_weight, d.weight_unit, ${kgPerUnit("d.weight_unit")} AS weight_unit_kg, d.marks_numbers,
             d.place_delivery, d.place_receipt,
             d.bl_mawb, d.vessel_flight, d.pol, d.pod, d.eta, d.ata,
             d.promised_delivery_date, d.created_at,

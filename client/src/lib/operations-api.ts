@@ -267,6 +267,8 @@ export type TransitOrder = PaperTrail & {
   customs_regime?: string | null;
   customs_regime_name_en?: string | null;
   customs_regime_name_fr?: string | null;
+  /** Its CAMCIS code, when that list has one. */
+  customs_regime_camcis?: string | null;
   customs_regime_other?: string | null;
   service_direction?: string | null;
   declared_value?: number | null;
@@ -2365,6 +2367,11 @@ export type FieldOption = {
   value: string;
   label_fr: string;
   label_en?: string;
+  /** The company's own lists: when to use it, which way the goods go (a regime), and whether it is for the sea alone (an Incoterm). */
+  hint_fr?: string;
+  hint_en?: string;
+  direction?: string;
+  sea_only?: boolean;
 };
 
 /** One field as the FORM renders it (definitions, no values). */

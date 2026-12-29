@@ -22,12 +22,12 @@
 
 const { quotePorts } = require("@praxis/shared");
 const incoterms = require("@praxis/shared/data/incoterms");
+const { kilogrammes } = require("../../operations/_shared/dossier-prefill");
 
 /** File column to the request's own: the text, and the place it links to. */
 const PLACE_OF_COLUMN = {
   pol: "origin", pod: "destination", place_receipt: "collection", place_delivery: "delivery",
 };
-const KG_PER = { KG: 1, TON: 1000, LB: 0.45359237 };
 
 const words = (v) => (v === null || v === undefined ? "" : String(v).trim());
 /** A place answer is its name, or the picked place itself. */
@@ -65,8 +65,9 @@ function patchFrom(request, answers, places = new Map()) {
 
   const weight = amount(answers.gross_weight);
   if (weight) {
-    const kg = Math.round(weight * (KG_PER[words(answers.weight_unit).toUpperCase()] || 1) * 1000) / 1000;
-    if (!sameAmount(request.estimated_weight, kg)) patch.estimated_weight = kg;
+    // A unit nobody can weigh changes nothing: a figure taken for kilogrammes would be wrong by a thousand.
+    const kg = kilogrammes(weight, answers.weight_unit, answers.weight_unit_kg);
+    if (kg !== null && !sameAmount(request.estimated_weight, kg)) patch.estimated_weight = kg;
   }
   const volume = amount(answers.volume_cbm);
   if (volume && !sameAmount(request.volume_cbm, volume)) patch.volume_cbm = volume;

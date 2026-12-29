@@ -41,10 +41,10 @@ vi.mock("@/lib/api-client", async () => {
   };
 });
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
-// Operations: everything on a file, and not the carriers register (MOD-10).
+// Operations: everything on a file, and not the carriers register (MOD-84).
 vi.mock("@/lib/route-access", async () => ({
   ...(await vi.importActual<typeof import("@/lib/route-access")>("@/lib/route-access")),
-  useCan: (module: string) => () => module !== "MOD-10",
+  useCan: (module: string) => () => module !== "MOD-84",
 }));
 
 import { ItineraryEditor } from "./itinerary-editor";

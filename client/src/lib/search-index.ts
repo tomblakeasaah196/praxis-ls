@@ -34,6 +34,8 @@ type RegTab = {
   title: string;
   title_fr: string;
   record_types: string[];
+  /** A view of a page, not a tab of a record: it opens on this route by itself. */
+  route?: string;
   synonyms?: string[];
   /** The module(s) the tab shows, when it is not the host record's own: the
    *  client 360's Messages is the Client Inbox (MOD-64C). Any one is enough. */
@@ -109,13 +111,15 @@ function searchable(names: (string | undefined | null)[], context?: string): Sea
 let pagesCache: PageEntry[] | null = null;
 let tabsCache: TabEntry[] | null = null;
 
-/** Every page a person can open by its address alone, and every hub. */
+/** Every page a person can open by its address alone, the views of one that have
+ *  an address too, and every hub. */
 export function pageEntries(): PageEntry[] {
   if (pagesCache) return pagesCache;
   const screens = (registry.screens as RegScreen[]).filter(
     (s) => !s.public && s.app !== "public-web" && !s.route.includes(":") && !s.route.includes("?"),
   );
   const hubs = (registry as unknown as { hubs?: RegHub[] }).hubs ?? [];
+  const views = ((registry as unknown as { tabs?: RegTab[] }).tabs ?? []).filter((t): t is RegTab & { route: string } => !!t.route);
   const out: PageEntry[] = [
     ...hubs.map((h) => ({
       key: `hub:${h.id}`,
@@ -135,6 +139,18 @@ export function pageEntries(): PageEntry[] {
       to: s.route,
       ...searchable([s.title, s.title_fr, ...(s.synonyms ?? [])], areaOf(s.area)),
     })),
+    ...views.map((v) => {
+      const host = screens.find((s) => s.route === v.route);
+      return {
+        key: `page:${v.id}`,
+        kind: "page" as const,
+        title: v.title,
+        titleFr: v.title_fr,
+        area: host?.title ?? "",
+        to: withTab(v.route, v.value),
+        ...searchable([v.title, v.title_fr, ...(v.synonyms ?? [])], host ? `${host.title} ${host.title_fr ?? ""}` : undefined),
+      };
+    }),
   ];
   pagesCache = out;
   return out;
