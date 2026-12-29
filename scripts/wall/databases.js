@@ -129,7 +129,11 @@ async function dropCopies(list = made) {
     }
   });
   await withAdmin(config.DB_NAME, async (c) => {
-    for (const d of list) await c.query("DELETE FROM platform.tenant WHERE slug = $1", [d.slug]);
+    for (const d of list) {
+      // The faults a copy reported would stay without an owner, and two copies report the same ones.
+      await c.query("DELETE FROM platform.error_event WHERE tenant_id = (SELECT tenant_id FROM platform.tenant WHERE slug = $1)", [d.slug]);
+      await c.query("DELETE FROM platform.tenant WHERE slug = $1", [d.slug]);
+    }
   });
 }
 

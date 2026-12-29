@@ -123,6 +123,16 @@ async function before(o) {
   return { counted: { "pages that showed somebody before": r.warm, "asked again": r.asked }, findings: r.leaks.map((l) => line(l, { kind: `${l.kind} (${l.by})` })), notes: [] };
 }
 
+async function newcomer(o) {
+  const x = await open("both", "newcomer", { ...o, socket: true });
+  const r = await require("./newcomer").firstDay(x);
+  return {
+    counted: { "steps of a first day": r.steps.length, "live updates heard by the others": r.heard, emails: r.emails, "requests of the others afterwards": r.asked },
+    findings: [...r.steps.filter((s) => !s.ok).map((s) => line({ route: s.what, reader: s.who, kind: `a step of a new person's first day did not go as it should (${s.status})`, near: s.said })), ...r.leaks.map((l) => line(l)), ...telling(r.tells)],
+    notes: r.jobFaults,
+  };
+}
+
 async function crowd(o) {
   const x = await open("both", "crowd", { ...o, keys: ["superA", "hrA", "ceoA", "superB", "mailB", "hrB"], pool: 2 });
   const r = await require("./breakin").crowd(x);
@@ -182,6 +192,7 @@ const PARTS = {
   "records-b": { group: "changes", run: (o) => theirs("superB", "records", o) },
   "people-a": { group: "changes", run: (o) => theirs("superA", "forms", o) },
   become: { group: "changes", run: become },
+  newcomer: { group: "changes", run: newcomer, needsWall: true },
   before: { group: "changes", run: before, needsWall: true },
 
   "totals-a": { group: "same", world: "a", run: (o) => totals("a", o) },

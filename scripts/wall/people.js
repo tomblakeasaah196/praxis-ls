@@ -108,4 +108,4 @@ function hiddenFrom(reader, p) {
   return factsOf(p).filter((f) => !(p.is_ceo && IDENTITY.has(f.kind)));
 }
 
-module.exports = { COMPANIES, CAST, PEOPLE, byKey, factsOf, hiddenFrom, IDENTITY, word };
+module.exports = { COMPANIES, CAST, PEOPLE, byKey, person, factsOf, hiddenFrom, IDENTITY, word };
