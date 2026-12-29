@@ -72,6 +72,9 @@ async function callKeyAuth(req, _res, next) {
   const header = String(req.headers.authorization || "");
   const claims = header.startsWith("Bearer ") ? read(header.slice("Bearer ".length).trim()) : null;
   if (!claims || !req.tenant || claims.slug !== req.tenant.slug) throw refused();
+  // From here on the database answers as this person, as after a sign-in (the
+  // company wall, ACC-09): the id is the signed key's, never the page's.
+  if (req.viewAs) req.viewAs(claims.sub);
   const user = await req.identityDb((c) => identityCache.getAuthUser(c, claims.sub));
   if (!user || user.status !== "ACTIVE") throw refused();
   const call = await commsDb(req, async (c) => {

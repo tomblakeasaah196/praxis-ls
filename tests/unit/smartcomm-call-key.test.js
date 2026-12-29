@@ -54,12 +54,16 @@ const { errorHandler } = require("../../src/middleware/error-handler");
 const rows = new Map();
 let parts = [];
 let features;
+/** Who the database was told is reading, at each question asked (ACC-09). */
+let readAs;
 
 function app(slug = "acme") {
   const a = express();
   a.use(express.json());
+  let viewer = "";
   const db = (fn) => fn({
     query: async (sql, params = []) => {
+      readAs.push(viewer);
       if (/FROM feature_state/.test(sql)) return { rows: features.has(params[0]) ? [{ state: "on" }] : [] };
       if (/SELECT \* FROM comms_call WHERE call_id = \$1/.test(sql)) return { rows: rows.has(params[0]) ? [rows.get(params[0])] : [] };
       if (/FROM comms_call_recording/.test(sql)) return { rows: parts };
@@ -70,7 +74,8 @@ function app(slug = "acme") {
     req.tenant = { slug };
     req.env = "live";
     req.tenantDb = db;
-    req.identityDb = db;
+    req.identityDb = (fn) => { readAs.push(viewer); return db(fn); };
+    req.viewAs = (who) => { viewer = who; };
     next();
   });
   a.use(router);
@@ -93,6 +98,7 @@ beforeEach(() => {
   rows.set(CALL, call());
   rows.set(OTHER_CALL, call({ call_id: OTHER_CALL }));
   parts = [];
+  readAs = [];
   features = new Set(["calls", "call_recording"]);
   mockUsers.clear();
   mockUsers.set(ME, { user_id: ME, status: "ACTIVE", role_ids: [] });
@@ -111,6 +117,20 @@ describe("what the key opens", () => {
     expect(res.status).toBe(200);
     expect(res.body.data).toMatchObject({ call_id: CALL, status: "IN_CALL" });
     expect(JSON.stringify(res.body)).not.toContain("secret-relay-token");
+  });
+
+  // The company wall (ACC-09): a connection nobody was named on finds no person
+  // at all, so with the wall on a locked page could not end its own call.
+  test("the database answers as the person it was given to, from the first question on", async () => {
+    expect((await as(request(app()).get("/held-call"))).status).toBe(200);
+    expect(readAs.length).toBeGreaterThan(1);
+    expect(new Set(readAs)).toEqual(new Set([ME]));
+  });
+
+  test("a key that is refused names nobody", async () => {
+    await as(request(app()).get("/held-call"), "not-a-key");
+    await as(request(app("other-tenant")).get("/held-call"));
+    expect(readAs).toEqual([]);
   });
 
   test("the beat, End Call and a lost connection, for the person it was given to", async () => {
