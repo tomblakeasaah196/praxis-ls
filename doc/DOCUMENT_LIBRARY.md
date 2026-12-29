@@ -259,6 +259,9 @@ headings printed in the text (`src/modules/vault/reference/reference.headings.js
   level. The words are the text's own. When the name stands on the next line it is joined.
 - **What is left out.** The text's own table of contents, what the head of each page repeats, and a heading
   named in a sentence ("au titre du chapitre 3"). In an English law, "Section 12" is an article.
+- **On a scan** a Roman I is read as a bar or a small l ("CHAPTER ||", "PART il"): it is put right when it can
+  be a number. A stamp over a heading gives the heading without its name. A table of contents that lost its
+  dots is known by its titles, which stand on other pages too.
 - **A doubtful list is none.** Headings follow one another: I, II, III. A level that mostly does not is left
   out; when the rest does not either, or fewer than three are found, the reader says there is no list.
 - **When.** As the words are read; for a scan, once its last page is. A text read by an earlier release gets
