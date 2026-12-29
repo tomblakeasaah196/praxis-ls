@@ -404,6 +404,16 @@ const SPECIALS: Record<string, SpecialText> = {
   "document_signature.scanned_new_ip": { text: "A signed document was checked from a new address", kind: "security" },
   "document_signature.signed": { text: "You signed a document", kind: "approve" },
   "document_vault.deleted_for_good": { text: "You deleted a document for good", kind: "delete" },
+  "reference.created": { text: "You added a document to Learning", kind: "create" },
+  "reference.started_from_library": { text: "You began moving a Library document to Learning", kind: "create" },
+  "reference.changed": { text: "You changed a document in Learning", kind: "update" },
+  "reference.file_removed": { text: "You removed a file from a document in Learning", kind: "delete" },
+  "reference.draft_deleted": { text: "You deleted a draft in Learning", kind: "delete" },
+  "reference.published": { text: "You published a document in Learning", kind: "send" },
+  "reference.unpublished": { text: "You unpublished a document in Learning", kind: "send" },
+  "reference.removed": { text: "You removed a document from Learning", kind: "delete" },
+  "reference.restored": { text: "You put a document back in Learning", kind: "update" },
+  "reference.deleted_for_good": { text: "You deleted a Learning document for good", kind: "delete" },
   "entity.document_expiring": { text: "A corporate entity's document is about to expire", kind: "generic" },
   "entity.tax_obligation_overdue": { text: "A tax obligation is overdue", kind: "generic" },
   "entity.tax_obligation_reminder": { text: "A tax obligation is coming due", kind: "generic" },
@@ -958,6 +968,7 @@ const STATES: Record<string, string> = {
 
 // @french:keep the English half: lib/audit-action.ts says it in French
 const NOUN_ARTICLE: Record<string, string> = {
+  reference: "a Learning document",
   final_invoice: "an invoice",
   proforma: "a proforma",
   deposit_invoice: "a deposit invoice",

@@ -105,18 +105,26 @@ describe("no code offers both languages again", () => {
   };
   for (const d of SCAN) walk(path.join(ROOT, d));
 
+  /**
+   * Learning keeps official texts as they were printed, and a gazette may print
+   * its two languages in one PDF: "Both in This File" says what an uploaded file
+   * holds. Nothing we write or print is bilingual by it.
+   */
+  const SAYS_WHAT_A_FILE_HOLDS = ["client/src/features/library/reference/editor.tsx"];
+
   /** Code only: comments may explain why the option is gone. */
   const code = (src) => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
 
   test.each([
     ["a BILINGUAL language value", /["'`]BILINGUAL["'`]/],
-    ["a 'both' language option", /value:\s*["'`]both["'`]/],
+    ["a 'both' language option", /value:\s*["'`]both["'`]/, SAYS_WHAT_A_FILE_HOLDS],
     ["a bilingual printing variant", /bilingual:\s*true|variant\.bilingual|d\.bilingual/],
     ["a 'bilingual' document language", /language\s*(===|==|:)\s*["'`]bilingual["'`]|lang\s*(===|==|=)\s*["'`]bilingual["'`]/],
-  ])("nothing carries %s", (_what, re) => {
+  ])("nothing carries %s", (_what, re, but = []) => {
     const hits = files
       .filter((f) => re.test(code(fs.readFileSync(f, "utf8"))))
-      .map((f) => path.relative(ROOT, f).split(path.sep).join("/"));
+      .map((f) => path.relative(ROOT, f).split(path.sep).join("/"))
+      .filter((f) => !but.includes(f));
     expect(hits).toEqual([]);
   });
 });
