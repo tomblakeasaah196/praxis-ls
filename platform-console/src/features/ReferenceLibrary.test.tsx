@@ -100,7 +100,17 @@ describe("Learning", () => {
     expect(screen.getByText(/Publishing replaces 2019 Edition for every company at once/)).toBeTruthy();
     api.publish.mockResolvedValue(doc());
     await user.click(screen.getByRole("button", { name: "Publish and Replace" }));
-    expect(api.publish).toHaveBeenCalledWith("e2");
+    expect(api.publish).toHaveBeenCalledWith("e2", null);
+  });
+
+  it("asks everyone who had to read it again only when that is ticked, by a day", async () => {
+    const user = userEvent.setup();
+    await show([doc({ draft: draft([file()]) })]);
+    await user.click(screen.getByRole("button", { name: "Customs Code" }));
+    await user.click(screen.getByRole("checkbox", { name: /Ask everyone who had to read it/ }));
+    api.publish.mockResolvedValue(doc());
+    await user.click(screen.getByRole("button", { name: "Publish and Replace" }));
+    expect(api.publish).toHaveBeenCalledWith("e2", expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/));
   });
 
   it("offers nothing to change to someone who may only look", async () => {
