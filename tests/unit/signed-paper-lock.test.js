@@ -52,6 +52,8 @@ const OWN_RULE = ["TRANSIT_ORDER"];
 const NEVER_EDITED = [
   "BANK_RECONCILIATION", "CASH_COUNT_SHEET", "RECONCILIATION_STATEMENT",
   "PAYMENT_RECEIPT", "GOODS_RECEIVED",
+  // One that is wrong is rejected, and a new one is written (company-letter.js).
+  "BANK_AUTHORISATION", "DUNNING_LETTER",
   "PURCHASE_REQUEST", "PROFORMA_ADVANCE", "CASH_PAYMENT_RECEIPT", "PAYSLIP", "SALARY_ADVANCE_AGREEMENT", "ACCOUNT_OPENING"];
 
 /** A company whose every record is a draft somebody has signed, or been asked to. */

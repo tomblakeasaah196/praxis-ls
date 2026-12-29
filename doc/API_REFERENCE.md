@@ -2434,6 +2434,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/receivables/:id/post` | — |
 | GET | `/api/tenant/receivables/ageing` | — |
 | GET | `/api/tenant/receivables/overdue` | — |
+| POST | `/api/tenant/receivables/reminder-letters` | — |
 | GET | `/api/tenant/receivables/reminders` | — |
 
 ### `tenant/reconciliation`

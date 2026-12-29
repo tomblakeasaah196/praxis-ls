@@ -85,4 +85,11 @@ describe("the approval of a credit note, on its page", () => {
     expect(screen.getByText("Correct it, then submit it again.")).toBeInTheDocument();
     expect(button("Send for Approval")).toBeNull();
   });
+
+  it("a letter refused is not corrected: a new one is written", () => {
+    show({ state: "REFUSED", counts: false, final: true, by: "Jean Example", at: "2026-12-29T10:00:00Z", note: "Wrong limit" });
+    expect(screen.getByText("Wrong limit")).toBeInTheDocument();
+    expect(screen.getByText("It stays refused. Write a new one instead.")).toBeInTheDocument();
+    expect([button("Send for Approval"), screen.queryByText("Correct it, then submit it again.")]).toEqual([null, null]);
+  });
 });

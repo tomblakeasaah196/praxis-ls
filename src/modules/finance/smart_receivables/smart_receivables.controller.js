@@ -34,4 +34,9 @@ module.exports = {
   ageing: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.ageing(c, { clientId: req.query.client_id, asOf: req.query.as_of })) })),
   overdue: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.overdue(c, { clientId: req.query.client_id, asOf: req.query.as_of })) })),
   reminders: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.reminders(c, { asOf: req.query.as_of })) })),
+  writeReminder: asyncHandler(async (req, res) => {
+    const b = req.body;
+    const data = await req.tenantDb((c) => service.writeReminder(c, { clientId: b.client_id, entityId: b.entity_id, currency: b.currency, message: b.message, actor: actor(req) }));
+    res.status(201).json({ data });
+  }),
 };

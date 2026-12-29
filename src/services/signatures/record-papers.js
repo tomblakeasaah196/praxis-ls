@@ -104,6 +104,38 @@ const RECORD_PAPERS = Object.freeze({
     rule: { record: ["dossier_reconciliation", "reconciliation_id"], until: { column: "status", states: ["SETTLED"] }, numbered: true, says: true, door: "NONE" },
   },
 
+  /** To a bank: who may sign on an account, up to what amount, alone or with somebody else. */
+  BANK_AUTHORISATION: {
+    title: { fr: "Lettre d'habilitation des signataires", en: "Signatory authorisation letter" },
+    facts: [
+      NUMBER, DATE,
+      ["bank_name", "text", "Banque", "Bank"],
+      ["account_label", "text", "Compte", "Account", { inside: true }],
+      ["account_number", "text", "Numéro de compte", "Account number", { inside: true }],
+      ["currency", "text", "Devise du compte", "Account currency", { inside: true }],
+      ["signatory_count", "count", "Signataires habilités", "Authorised signatories", { from: "signatories.length" }],
+    ],
+    own: ["branch", "iban", "swift_bic", "holder", { signatories: ["full_name", "role_title", "rule_type", "limit_amount", "currency", "effective_from"] }],
+    // The name under the line, until whoever approves it signs there.
+    around: ["draft", "status", "signed_by"],
+    rule: { record: ["company_letter", "letter_id"], until: { column: "status", states: ["APPROVED"] }, numbered: true, door: "NONE" },
+  },
+
+  /** To a client: what is late on their account. */
+  DUNNING_LETTER: {
+    title: { fr: "Lettre de relance", en: "Payment reminder" },
+    facts: [
+      NUMBER, CURRENCY, DATE,
+      ["client", "text", "Client", "Client", { inside: true }],
+      ["invoice_count", "count", "Factures en retard", "Late invoices", { from: "invoices.length" }],
+      ["total", "money", "Total dû", "Total due"],
+    ],
+    own: ["body", { invoices: ["ref", "date", "days_late", "amount"] }],
+    around: ["draft", "status", "client_lines"],
+    covered: { amount_in_words: "the total due, in words" },
+    rule: { record: ["company_letter", "letter_id"], until: { column: "status", states: ["APPROVED"] }, numbered: true, door: "NONE" },
+  },
+
   /** What is taken back from a client, on one of their invoices or on none. */
   CREDIT_NOTE: {
     title: { fr: "Avoir", en: "Credit note" },

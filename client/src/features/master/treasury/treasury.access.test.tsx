@@ -277,6 +277,20 @@ describe("Treasury 360 · header and tabs follow MOD-09", () => {
     expect(screen.getByRole("columnheader", { name: /actions/i })).toBeInTheDocument();
   });
 
+  it("Documents: a letter of ours opens on its own page, and one that waits or was refused says so (SIG-08)", async () => {
+    const letter = (status: string, letter_id: string) => ({ letter_id, status, doc_number: null, written_on: "2026-12-29" });
+    const filed = { ...DOSSIER.documents[0], document_id: "d2", title: "Signatory authorisation letter", vault_id: null, letter_id: "l-1" };
+    renderScreen(as(EDITOR, <TreasuryDossier id="t1" />), {
+      routes: { ...DOSSIER_ROUTES, "/treasury-accounts/t1/360": { ...DOSSIER, documents: [filed], letters: [letter("SUBMITTED_FOR_APPROVAL", "l-2"), letter("REJECTED", "l-3")] } },
+      path: "/?tab=Documents",
+    });
+    expect(await screen.findByRole("button", { name: /^view$/i })).toBeInTheDocument();
+    expect(btn(/attach file/i)).toBeNull();
+    expect(screen.getByText("Bank Letter Waiting for Approval")).toBeInTheDocument();
+    expect(screen.getByText("Bank Letter Not Approved")).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "Open Letter" }).map((a) => a.getAttribute("href"))).toEqual(["/documents/BANK_AUTHORISATION/l-2", "/documents/BANK_AUTHORISATION/l-3"]);
+  });
+
   it("Documents: a view-only role can open the file but not attach, replace, verify or remove", async () => {
     dossier(VIEWER, "Documents");
     expect(await screen.findByText("RIB Afriland")).toBeInTheDocument();

@@ -20,6 +20,7 @@
 "use strict";
 const { page, TOTAL_COL, splitTotal } = require("../../shared/db/query-helpers");
 const { identityPrefix } = require("../../shared/db/identity-schema");
+const companyLetter = require("../../services/documents/company-letter");
 const { overdraftLimits } = require("../../shared/finance/overdraft-limit");
 // treasury_account.repo is loaded lazily from load() so that the require graph
 // stays a DAG (this file lives in master/, its consumer is treasury_account/
@@ -331,6 +332,8 @@ async function load(client, { id, viewer = null }) {
     monthly_series: monthly,
     recent_lines: recentLines,
     documents,
+    // The letter to the bank that waits for its approver, or was refused last (SIG-08).
+    letters: [...(await companyLetter.latest(client, "BANK_AUTHORISATION", "treasury_account_id", [id])).values()].filter((l) => l.status !== "APPROVED"),
     signatories,
     timeline,
     readiness: buildReadiness(acc, documents),

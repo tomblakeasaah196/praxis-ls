@@ -283,7 +283,7 @@ async function insertDocument(client, data) {
   return insertOne(client, "treasury_account_document", data, "*", [
     "treasury_account_id", "document_type", "title", "document_number",
     "vault_id", "file_name", "file_size", "mime_type", "issue_date", "expiry_date",
-    "upload_status", "is_verified", "verified_by", "verified_at", "notes", "created_by",
+    "upload_status", "is_verified", "verified_by", "verified_at", "notes", "created_by", "letter_id",
   ]);
 }
 

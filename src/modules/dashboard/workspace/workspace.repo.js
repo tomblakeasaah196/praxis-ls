@@ -145,6 +145,8 @@ const REF_NUMBER = Object.freeze({
   cash_request: { table: "cash_request", pk: "cash_request_id", col: "doc_number" },
   // The papers of what has already happened, by the names they are approved under (SIG-08).
   payment_receipt: { table: "payment_receipt", pk: "receipt_id", col: "doc_number" },
+  bank_authorisation: { table: "company_letter", pk: "letter_id", col: "doc_number" },
+  dunning_letter: { table: "company_letter", pk: "letter_id", col: "doc_number" },
   proforma_advance: { table: "advance", pk: "advance_id", col: "doc_number" },
   goods_received: { table: "goods_received_note", pk: "grn_id", col: "doc_number" },
   grn: { table: "grn_inbound", pk: "grn_inbound_id", col: "doc_number" },

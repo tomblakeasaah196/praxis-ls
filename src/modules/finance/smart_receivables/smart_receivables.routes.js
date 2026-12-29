@@ -13,6 +13,7 @@ router.use(authMiddleware);
 router.get("/ageing", requirePermission(MODULE, "view"), controller.ageing);
 router.get("/overdue", requirePermission(MODULE, "view"), controller.overdue);
 router.get("/reminders", requirePermission(MODULE, "view"), controller.reminders);
+router.post("/reminder-letters", requirePermission(MODULE, "create"), validator.reminder, controller.writeReminder);
 router.get("/", requirePermission(MODULE, "view"), controller.list);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
 router.post("/", requirePermission(MODULE, "create"), validator.create, controller.create);

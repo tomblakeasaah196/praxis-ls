@@ -1240,6 +1240,7 @@
         "get_receipt",
         "receivables_ageing",
         "receivables_reminders",
+        "write_payment_reminder",
         "draft_receipt",
         "post_receipt",
         "use_receipt_on_invoice",

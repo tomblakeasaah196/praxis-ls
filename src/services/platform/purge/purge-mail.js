@@ -31,7 +31,7 @@ const CATEGORY_WORDS = {
 // The tables an email names one by one; the rest are summed as "more records".
 // Their words come from the one map, labels.js.
 const NAMED = new Set([
-  "dossier", "costing", "quotation", "deposit_invoice", "invoice", "journal_entry", "journal_line", "document_vault",
+  "dossier", "costing", "quotation", "deposit_invoice", "company_letter", "invoice", "journal_entry", "journal_line", "document_vault",
   "client_master", "supplier_master", "lead", "client_contact", "supplier_contact", "email_thread",
   "email_message", "meeting", "quote_request", "transit_order", "delivery_note", "purchase_order",
   "goods_received_note", "supplier_invoice", "cash_request", "hr_contract", "document_signature",

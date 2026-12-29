@@ -34,11 +34,14 @@ const REASON = "REVIEWED_ACCEPTED";
  * `approved`: the states it stands in once it is approved. A paper of what has
  * already happened has none: its approval is its own (fact-papers.js).
  * `sentBack`: the state a refusal leaves it in, for one that is decided on its
- * own page. It has no effect until it is approved.
+ * own page. It has no effect until it is approved. `final`: a letter is not
+ * corrected, so one that is refused stays refused and a new one is written.
  */
 const PAPERS = new Map([
   ["invoice", { docType: "FINAL_INVOICE", approved: ["ISSUED_LOCKED", "APPROVED_LOCKED", "POSTED_LOCKED"] }],
   ["credit_note", { docType: "CREDIT_NOTE", approved: ["POSTED_LOCKED"], sentBack: "DRAFT" }],
+  ["bank_authorisation", { docType: "BANK_AUTHORISATION", approved: ["APPROVED"], sentBack: "REJECTED", final: true }],
+  ["dunning_letter", { docType: "DUNNING_LETTER", approved: ["APPROVED"], sentBack: "REJECTED", final: true }],
   ["purchase_order", { docType: "PURCHASE_ORDER", approved: ["APPROVED_LOCKED", "PARTIAL", "RECEIVED", "PAID", "CLOSED"] }],
   ["purchase_request", { docType: "PURCHASE_REQUEST", approved: ["APPROVED", "ORDERED"] }],
   // Approved on their own screens, never through a chain.
@@ -99,7 +102,7 @@ async function standing(client, { docType, recordId, status }) {
   const last = await factPapers.lastTask(client, `${docType.toLowerCase()}:${recordId}`);
   if (last && last.status === "PENDING") return { state: "WAITING", counts: false };
   if (!last || last.status !== "REJECTED" || status !== paper.sentBack) return null;
-  return { state: "REFUSED", counts: false, by: last.by, at: last.at, note: last.note || null };
+  return { state: "REFUSED", counts: false, ...(paper.final ? { final: true } : {}), by: last.by, at: last.at, note: last.note || null };
 }
 
 module.exports = { PAPERS, REASON, confirm, seal, awaited, standing };

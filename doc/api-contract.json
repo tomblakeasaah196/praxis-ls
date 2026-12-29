@@ -12701,6 +12701,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/receivables/reminder-letters": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/reconciliation/": {
       "auth": true,
       "rbac": true,

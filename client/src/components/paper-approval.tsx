@@ -7,7 +7,8 @@
  * until its approver answers.
  *
  * A credit note (`counts` false) has no effect until it is approved. Refused, it
- * is a draft again, corrected and submitted where it is kept.
+ * is a draft again, corrected and submitted where it is kept. A letter to a bank
+ * or a client (`final`) is not corrected: a new one is written.
  *
  * Send for Approval is for a paper that was refused, and for one made before its
  * kind was approved: nobody was ever asked about that one, and it prints as it did.
@@ -111,7 +112,7 @@ export function PaperApproval({
         <Callout tone="warn" title={<span className="inline-flex items-center gap-1.5">{tr("Not Approved")} {about}</span>}>
           <p>{approval.by ? tv("Refused by {{name}} on {{date}}.", { name: approval.by, date: dateFmt(approval.at) }) : tr("It was refused.")}</p>
           {approval.note && <p className="mt-1 break-words">{approval.note}</p>}
-          {!counts && <p className="mt-1">{tr("Correct it, then submit it again.")}</p>}
+          {!counts && <p className="mt-1">{approval.final ? tr("It stays refused. Write a new one instead.") : tr("Correct it, then submit it again.")}</p>}
         </Callout>
         {counts && ask}
       </>

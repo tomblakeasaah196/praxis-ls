@@ -16,6 +16,7 @@ require("../../src/modules/finance/final_invoice/final_invoice.service");
 require("../../src/modules/finance/credit_note/credit_note.service");
 require("../../src/modules/procurement/purchase_order/purchase_order.service");
 require("../../src/modules/procurement/purchase_request/purchase_request.service");
+require("../../src/services/documents/company-letter");
 const { PAPERS, awaited } = require("../../src/modules/vault/document_signature/approver-signs");
 
 const REASONS = fs.readdirSync(path.join(__dirname, "../../migrations/tenant")).filter((f) => f.endsWith(".sql"))
