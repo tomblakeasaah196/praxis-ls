@@ -64,7 +64,7 @@ d("The switch of the company wall", () => {
 
   it("names each department with no company, and the companies of the people in it", async () => {
     const made = {};
-    const add = async (name, parent) => (await su.query("INSERT INTO live.scope (code, name, parent_scope_id) VALUES ($1, $1, $2) RETURNING scope_id AS id", [`${name} ${tag}`, parent || null])).rows[0].id;
+    const add = async (name, parent) => (await su.query("INSERT INTO live.scope (code, name, parent_scope_id) VALUES ($1::citext, $1::text, $2) RETURNING scope_id AS id", [`${name} ${tag}`, parent || null])).rows[0].id;
     try {
       made.one = await add("One side");
       made.under = await add("Under it", made.one);
