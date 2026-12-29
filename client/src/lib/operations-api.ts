@@ -2,7 +2,7 @@
  * Operations API helpers (typed) — dossiers (operation files), transit orders,
  * delivery notes, milestones. Routes mirror src/modules/operations/*.
  */
-import type { FilePaperSendInput } from "@shared";
+import type { deliveryProof, FilePaperSendInput } from "@shared";
 import type { MailConversation } from "@/components/conversation-picker";
 import type { FromChoices } from "@/components/mail/use-email-sender";
 import type { ApprovalState } from "./approval-state";
@@ -365,7 +365,7 @@ export const getTransitOrder = (id: string, lang = langParam()) =>
 export type PaperEvent = {
   what:
     | "CREATED" | "CHANGED" | "ASKED_APPROVAL" | "WITHDRAWN" | "APPROVED" | "NOT_APPROVED" | "NUMBERED" | "SIGNED_BY_US"
-    | "UNLOCKED" | "NEW_VERSION" | "SENT" | "NOT_SENT" | "CLIENT_REFUSED" | "CLIENT_SIGNED" | "DECLARED" | "CANCELLED";
+    | "UNLOCKED" | "NEW_VERSION" | "SENT" | "NOT_SENT" | "CLIENT_REFUSED" | "CLIENT_SIGNED" | "DELIVERED_NOT_SIGNED" | "DECLARED" | "CANCELLED";
   by: string | null;
   at: string;
   /** The reason, the number, the address: whatever that act says with it. */
@@ -620,6 +620,7 @@ export type FileDeliverySummary = {
     received_at: string | null;
     received_by_name: string | null;
     reservations: string | null;
+    proof?: deliveryProof.Standing;
     containers: { container_no: string | null; seal_no: string | null; container_type: string | null; qty: number; redelivery_reason: string | null }[];
     lines: { label: string; qty: number }[];
   }[];
@@ -651,6 +652,11 @@ export type DeliveryNote = PaperTrail & {
   reservations?: string | null;
   /** The scan of the note they signed, when it was filed. */
   signature_vault_id?: string | null;
+  /** What shows that the client has the goods; null too for one confirmed before this was asked. */
+  proof?: deliveryProof.Standing;
+  /** Their message, when that is how the delivery was confirmed, and why there was no signed copy. */
+  proof_vault_id?: string | null;
+  proof_reason?: string | null;
   cancel_reason?: string | null;
   created_at?: string;
   /** Present on the detail read only. */
@@ -763,9 +769,16 @@ export const confirmDelivery = (
     received_by_name: string;
     received_at?: string;
     reservations?: string;
+    /** How it was confirmed, and what that takes: the signed copy, their message, or the reason there is neither. */
+    proof: deliveryProof.Proof;
     signature_vault_id?: string;
+    message_vault_id?: string;
+    reason?: string;
   },
 ) => tenant<DeliveryNote>(`/delivery-notes/${id}/deliver`, { method: "POST", body });
+/** The copy the client signed, for a note already delivered without it. */
+export const addSignedDeliveryNote = (id: string, body: { signature_vault_id: string; received_by_name?: string; reservations?: string }) =>
+  tenant<DeliveryNote>(`/delivery-notes/${id}/signed-copy`, { method: "POST", body });
 export const cancelDeliveryNote = (id: string, reason: string) =>
   tenant<DeliveryNote>(`/delivery-notes/${id}/cancel`, {
     method: "POST",
@@ -2206,6 +2219,7 @@ export type DossierOverview = {
       delivery_date?: string | null;
       received_by_name?: string | null;
       received_at?: string | null;
+      proof?: deliveryProof.Standing;
       created_at?: string;
     }[];
     costings?: {

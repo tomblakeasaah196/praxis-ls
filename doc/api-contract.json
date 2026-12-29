@@ -3508,6 +3508,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/goods-received/delivery-notes": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/help/": {
       "auth": true,
       "rbac": false,
@@ -10247,6 +10253,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/delivery-notes/:id/signed-copy": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/delivery-notes/:id/submit-for-approval": {
       "auth": true,
       "rbac": true,
@@ -10878,6 +10890,12 @@
       "tier": "gated"
     },
     "POST /api/tenant/goods-received/": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/goods-received/:id/delivery-note": {
       "auth": true,
       "rbac": true,
       "validated": false,

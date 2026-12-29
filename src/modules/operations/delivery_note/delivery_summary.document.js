@@ -11,6 +11,7 @@
  */
 "use strict";
 
+const { deliveryProof } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
 const repo = require("./delivery_note.repo");
 const rules = require("./delivery_note.rules");
@@ -29,6 +30,7 @@ async function signedNotes(client, dossierId) {
       received_at: n.received_at || null,
       received_by_name: n.received_by_name || null,
       reservations: n.reservations || null,
+      proof: deliveryProof.proofOf(n),
       containers: boxes.map((c) => ({
         container_no: c.container_no || null,
         seal_no: c.seal_no || null,

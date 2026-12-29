@@ -13,6 +13,7 @@ const WORDS: Record<string, string> = {
   PART_PAID: "Part paid",
   PARTIALLY_DISBURSED: "Part paid",
   CLOSED_SHORT: "Settled short",
+  DELIVERED_NOT_SIGNED: "Delivered, not signed",
 };
 
 /** The same code can say something else of another document. */

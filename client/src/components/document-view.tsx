@@ -182,7 +182,7 @@ const FACT_LABEL: Record<string, string> = {
 const STATUS_TONE = (s?: string | null): Tone => {
   const u = String(s || "").toUpperCase();
   // Before "paid", which both of them contain.
-  if (/^(UNPAID|PART)/.test(u)) return "warn";
+  if (/^(UNPAID|PART)|NOT_SIGNED$/.test(u)) return "warn";
   if (/PAID|APPLIED|VALIDATED|SIGNED|DONE|DELIVERED|ACCEPTED|LOCKED|APPROVED/.test(u)) return "ok";
   if (/SENT|ISSUED|OUT|OPEN|IN_PROGRESS|SUBMITTED/.test(u)) return "blue";
   if (/REJECT|CANCEL|REVERSED|OVERDUE|FAIL|VOID/.test(u)) return "bad";

@@ -1614,6 +1614,34 @@ export declare namespace paperBoxes {
   const aiPut: z.ZodType<{ doc_type: string; ours?: boolean; theirs?: boolean }>;
 }
 
+/** How we know the client has the goods (BIL-10). See rules/delivery-proof.js. */
+export declare namespace deliveryProof {
+  type Proof = "SIGNED_COPY" | "CLIENT_MESSAGE" | "NONE";
+  /** What stands behind a delivered note: their signature, their message, or our word alone. */
+  type Standing = "SIGNED" | "MESSAGE" | "NONE" | null;
+  const SIGNED_COPY: "SIGNED_COPY";
+  const CLIENT_MESSAGE: "CLIENT_MESSAGE";
+  const NONE: "NONE";
+  const PROOFS: readonly Proof[];
+  const SIGNED: "SIGNED";
+  const MESSAGE: "MESSAGE";
+  function missing(body?: {
+    proof?: Proof | null;
+    signature_vault_id?: string | null;
+    message_vault_id?: string | null;
+    reason?: string | null;
+  }): Partial<Record<"proof" | "signature_vault_id" | "message_vault_id" | "reason", string>>;
+  function proofOf(note?: {
+    status?: string;
+    signature_vault_id?: string | null;
+    signature_request_id?: string | null;
+    proof_kind?: string | null;
+    proof_vault_id?: string | null;
+  } | null): Standing;
+  function notSigned(proof?: Standing): boolean;
+  function proves(proof?: Standing): boolean;
+}
+
 /** Why a supplier's bill has no purchase order (BIL-06). See rules/bill-without-order.js. */
 export declare namespace billWithoutOrder {
   type Reason = { readonly code: string; readonly en: string; readonly fr: string };

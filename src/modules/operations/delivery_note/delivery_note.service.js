@@ -35,7 +35,7 @@ const shipmentDetails = require("../shipment_details/shipment_details.service");
 const { assertOpenFile } = require("../operations_file/operations_file.rules");
 const { appliesTo: comesThroughAPort } = require("../../commercial/extra_charge_simulation/extra_charge_simulation.rules");
 const { todayOf, timezoneOf } = require("../../dashboard/workspace/workspace.time");
-const { filePaper } = require("@praxis/shared");
+const { filePaper, deliveryProof } = require("@praxis/shared");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
@@ -102,7 +102,7 @@ const correct = paperCorrection({
     CANCELLED: "This delivery note was cancelled. Prepare a new one.",
   },
   // Who received it, and what they noted, is what the next version is signed for.
-  again: { received_by_name: null, received_at: null, signature_vault_id: null, signature_request_id: null, reservations: null },
+  again: { received_by_name: null, received_at: null, signature_vault_id: null, signature_request_id: null, reservations: null, proof_kind: null, proof_vault_id: null, proof_reason: null },
   // One of two people on their side has signed: it is no longer unlocked, so it is corrected.
   signed: async (client, row) => row.status === "ISSUED" && Boolean((await signature.read(client, row.delivery_note_id)).theirs),
   signedOn: (row) => row.signature_vault_id,
@@ -257,15 +257,20 @@ async function get(client, id) {
   if (!dn) return null;
   const { lines, containers } = await cargoOf(client, id);
   const signed = await signature.read(client, id);
+  const proof = deliveryProof.proofOf(dn);
+  // Still to be signed by the client: on its way, or delivered without their signature.
+  const toSign = dn.status === "ISSUED" || deliveryProof.notSigned(proof);
   return {
     ...dn,
+    // What shows that the client has the goods, once it is delivered (BIL-10).
+    proof,
     // Who signed it for us and, when they did it online, for the client.
     our_signature: signed.ours,
     client_signature: signed.theirs,
     // It cannot leave before we have signed it (paper-send).
     awaits_our_signature: dn.status === "ISSUED" && !signed.ours && (await signature.used(client)),
     // It is with the client, whichever button asked them.
-    out_for_signature: dn.status === "ISSUED" && !dn.client_refusal ? await signature.asked(client, id) : null,
+    out_for_signature: toSign && !dn.client_refusal ? await signature.asked(client, id) : null,
     lines,
     containers,
     allowed_transitions: filePaper.transitionsOf(dn, rules.NEXT[dn.status]),
@@ -279,7 +284,10 @@ async function get(client, id) {
   };
 }
 
-const listPaged = (client, q) => repo.listPaged(client, q);
+async function listPaged(client, q) {
+  const found = await repo.listPaged(client, q);
+  return { ...found, rows: found.rows.map((row) => ({ ...row, proof: deliveryProof.proofOf(row) })) };
+}
 /** The rows alone, for the assistant. */
 const list = async (client, q) => (await listPaged(client, q)).rows;
 const summary = (client, q) => repo.statusCounts(client, q);
@@ -551,14 +559,22 @@ async function issue(client, { id, actor = {} }) {
  * `reservations` is captured here rather than only at update, because the
  * client's own words ("carton 3 crushed") are written at the gate, in the
  * moment, and that is precisely when they are worth something.
+ *
+ * `proof` is how we know (BIL-10): the copy the client signed, a message from
+ * them, or neither yet, and then why. It is kept as it was said that day; a
+ * signature that comes later is added beside it (addSignedCopy, deliveredOnline).
  */
 async function confirmDelivery(client, {
-  id, receivedByName, receivedAt = null, reservations = null, signatureVaultId = null, actor = {},
+  id, receivedByName, receivedAt = null, reservations = null, proof = null, signatureVaultId = null, messageVaultId = null, reason = null, actor = {},
 }) {
   await atomically(client, async () => {
     const before = await held(client, id);
     rules.assertTransition(before.status, "DELIVERED");
     rules.assertCanDeliver({ receivedByName, receivedAt });
+    rules.assertProven({ proof, signatureVaultId, messageVaultId, reason });
+    const how = proof || deliveryProof.SIGNED_COPY;
+    const paper = how === deliveryProof.SIGNED_COPY ? signatureVaultId : how === deliveryProof.CLIENT_MESSAGE ? messageVaultId : null;
+    await assertFiledHere(client, before, paper);
     if (receivedAt && before.issued_at) {
       const dayOf = await dayIn(client);
       rules.assertReceivedOn(dayOf(receivedAt), { issued: dayOf(before.issued_at) });
@@ -567,9 +583,11 @@ async function confirmDelivery(client, {
       status: "DELIVERED",
       received_by_name: String(receivedByName).trim(),
       received_at: receivedAt || new Date().toISOString(),
+      proof_kind: how,
     };
+    if (how === deliveryProof.SIGNED_COPY) fields.signature_vault_id = paper;
+    else Object.assign(fields, { proof_vault_id: paper, proof_reason: String(reason).trim() });
     if (reservations !== null && reservations !== undefined) fields.reservations = reservations;
-    if (signatureVaultId) fields.signature_vault_id = signatureVaultId;
     // A delivery with no recorded arrival date is the G23 gap; if nobody set
     // one, the day it was signed for is the honest answer.
     if (!before.delivery_date) {
@@ -589,6 +607,38 @@ async function confirmDelivery(client, {
   return get(client, id);
 }
 
+/** A proof is filed with the note it proves, or on its file. */
+async function assertFiledHere(client, note, docId) {
+  if (!docId || (await repo.isFiledWith(client, { docId, id: note.delivery_note_id, dossierId: note.dossier_id }))) return;
+  throw new AppError("NOT_FOUND", "That document is not filed with this delivery note. Attach it here.", 404);
+}
+
+/**
+ * The copy the client signed, for a note delivered without it (BIL-10). The day
+ * it was delivered stays; who signed and what they noted are read off the copy.
+ */
+async function addSignedCopy(client, { id, signatureVaultId, receivedByName = null, reservations = null, actor = {} }) {
+  await atomically(client, async () => {
+    const before = await held(client, id);
+    if (before.status !== "DELIVERED") {
+      throw new AppError("BAD_STATE", "This delivery note is not delivered yet. Use Confirm Delivery, and attach the signed copy there.", 422, { status: before.status });
+    }
+    if (deliveryProof.proofOf(before) === deliveryProof.SIGNED) {
+      throw new AppError("ALREADY_SIGNED", "The client has already signed this delivery note.", 409);
+    }
+    await assertFiledHere(client, before, signatureVaultId);
+    const after = await repo.update(client, id, {
+      signature_vault_id: signatureVaultId,
+      ...(String(receivedByName || "").trim() ? { received_by_name: String(receivedByName).trim() } : {}),
+      ...(String(reservations || "").trim() ? { reservations: String(reservations).trim() } : {}),
+    });
+    await audit(client, {
+      actorUserId: actor.user_id || null, action: events.SIGNED_COPY, moduleKey: events.MODULE, entityRef: ref(id), before, after,
+    });
+  });
+  return get(client, id);
+}
+
 /** The day of an instant, in the company's own time zone. */
 async function dayIn(client) {
   const timeZone = await timezoneOf(client);
@@ -600,19 +650,21 @@ async function dayIn(client) {
  *
  * Every signature was in and the note still said Issued: the client had received
  * the goods, and their containers were still on the road. The signature says who
- * received them and when, so nobody types it. A note confirmed by hand already,
- * or cancelled since, is left alone.
+ * received them and when, so nobody types it. One already signed, or cancelled
+ * since, is left alone. One confirmed by hand without a signature gets it now,
+ * and keeps the day it was delivered (BIL-10).
  */
 async function deliveredOnline(client, { id, requestId, signedByName = null, signedAt = null, reservations = null }) {
   return atomically(client, async () => {
     const before = await repo.lockDN(client, id);
-    if (!before || before.status !== "ISSUED") return null;
+    const late = Boolean(before) && before.status === "DELIVERED" && deliveryProof.proofOf(before) !== deliveryProof.SIGNED;
+    if (!before || (before.status !== "ISSUED" && !late)) return null;
     const at = signedAt ? new Date(signedAt).toISOString() : new Date().toISOString();
     const after = await repo.update(client, id, {
       status: "DELIVERED",
       signature_request_id: requestId,
       received_by_name: String(signedByName || "").trim() || before.consignee,
-      received_at: at,
+      ...(late ? {} : { received_at: at }),
       // What they wrote as they signed: on the note before its signed PDF is made.
       ...(reservations ? { reservations } : {}),
       ...(before.delivery_date ? {} : { delivery_date: (await dayIn(client))(at) }),
@@ -631,7 +683,7 @@ async function deliveredOnline(client, { id, requestId, signedByName = null, sig
 /** The client declined to sign it online: whoever sent it is told, once, with their reason. */
 async function clientRefused(client, { id, requestId, reason = null }) {
   const note = await repo.getFull(client, id);
-  if (!note || note.status !== "ISSUED") return { skipped: "not waiting for the client" };
+  if (!note || !(note.status === "ISSUED" || deliveryProof.notSigned(deliveryProof.proofOf(note)))) return { skipped: "not waiting for the client" };
   const told = { entityRef: ref(id), eventKey: events.REFUSED, requestId };
   if (await repo.refusalTold(client, told)) return { skipped: "told already" };
   await emitEvent(client, {
@@ -700,13 +752,14 @@ async function cancel(client, { id, reason, actor = {} }) {
 async function transition(client, { id, to, reason = null, receivedByName = null, actor = {} }) {
   const target = String(to || "").toUpperCase();
   if (target === "ISSUED") return issue(client, { id, actor });
+  // Said without its proof, it is refused with what to say (assertProven).
   if (target === "DELIVERED") return confirmDelivery(client, { id, receivedByName, reservations: reason, actor });
   if (target === "CANCELLED") return cancel(client, { id, reason, actor });
   throw new AppError("BAD_STATE", `Cannot move a delivery note to "${target}".`, 422);
 }
 
 module.exports = {
-  create, update, issue, confirmDelivery, deliveredOnline, clientRefused, clientSigned, cancel, correct, transition, signature,
+  create, update, issue, confirmDelivery, addSignedCopy, deliveredOnline, clientRefused, clientSigned, cancel, correct, transition, signature,
   unlock: approval.unlock,
   submitForApproval: approval.submit, withdrawApproval: approval.withdraw, withdrawApprovalsOnFile: approval.withdrawOnFile,
   get, list, listPaged, summary, availableContainers, progress, allDelivered, prefill,

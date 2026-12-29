@@ -423,6 +423,8 @@ const SPECIALS: Record<string, SpecialText> = {
   "final_invoice.billed_at_real_cost": { text: "You billed charges at what they really cost", kind: "money" },
   "final_invoice.pricing_override": { text: "You gave a reason for an invoice that differs from its quotation", kind: "money", sensitive: true },
   "goods_received.sent_to_warehouse": { text: "You sent a goods receipt to the warehouse", kind: "send" },
+  "goods_received.delivery_note": { text: "You chose the delivery note a goods receipt points to", kind: "update" },
+  "delivery_note.signed_copy_added": { text: "You added the signed copy of a delivery note", kind: "update" },
   "hr_contract.probation_ending": { text: "A probation period is ending", kind: "generic" },
   "inventory.moved": { text: "You moved stock", kind: "update" },
   "leave.adjusted": { text: "You adjusted a leave balance", kind: "update" },

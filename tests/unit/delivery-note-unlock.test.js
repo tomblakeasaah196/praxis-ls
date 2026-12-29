@@ -129,7 +129,7 @@ describe("locked, and corrected", () => {
 });
 
 test("goods are not received before the day their note was issued", async () => {
-  const confirm = (receivedAt) => notes.confirmDelivery(client, { id: ID, receivedByName: "Awa Ndiaye", receivedAt, actor: ME });
+  const confirm = (receivedAt) => notes.confirmDelivery(client, { id: ID, receivedByName: "Awa Ndiaye", receivedAt, proof: "NONE", reason: "The driver has the signed copy", actor: ME });
   await expect(confirm("2026-12-25T10:00:00Z")).rejects.toMatchObject({ code: "VALIDATION_ERROR", message: "The goods cannot have been received before the day this note was issued." });
   // Earlier the same day is somebody issuing it as the lorry leaves.
   await expect(confirm("2026-12-26T06:00:00Z")).resolves.toMatchObject({ status: "DELIVERED" });
@@ -171,10 +171,16 @@ describe("the client signs online", () => {
     expect(emitEvent).toHaveBeenCalledWith(client, expect.objectContaining({ eventTypeKey: "delivery_note.delivered", payload: { signature_request_id: "r1", online: true } }));
   });
 
-  test("one confirmed by hand already is left alone", async () => {
-    row = { ...row, status: "DELIVERED", received_by_name: "Somebody" };
+  test("one with its signed copy already is left alone", async () => {
+    row = { ...row, status: "DELIVERED", received_by_name: "Somebody", signature_vault_id: "v1" };
     await complete();
     expect(row.received_by_name).toBe("Somebody");
+  });
+
+  test("one confirmed without a signature gets it now, and keeps the day it was delivered (BIL-10)", async () => {
+    row = { ...row, status: "DELIVERED", received_by_name: "Somebody", received_at: "2026-12-28T09:00:00.000Z", proof_kind: "NONE" };
+    await complete();
+    expect(row).toMatchObject({ received_by_name: "Awa Ndiaye", received_at: "2026-12-28T09:00:00.000Z", signature_request_id: "r1" });
   });
 
   test("whoever sent it is told; one confirmed by hand is known here", async () => {

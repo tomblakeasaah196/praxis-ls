@@ -984,6 +984,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/delivery-notes/:id/issue` | — |
 | POST | `/api/tenant/delivery-notes/:id/send` | — |
 | GET | `/api/tenant/delivery-notes/:id/send-defaults` | — |
+| POST | `/api/tenant/delivery-notes/:id/signed-copy` | — |
 | POST | `/api/tenant/delivery-notes/:id/submit-for-approval` | — |
 | POST | `/api/tenant/delivery-notes/:id/transition` | — |
 | POST | `/api/tenant/delivery-notes/:id/unlock` | — |
@@ -1364,7 +1365,9 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/goods-received/` | — |
 | POST | `/api/tenant/goods-received/` | — |
 | GET | `/api/tenant/goods-received/:id` | — |
+| POST | `/api/tenant/goods-received/:id/delivery-note` | — |
 | POST | `/api/tenant/goods-received/:id/send-to-warehouse` | — |
+| GET | `/api/tenant/goods-received/delivery-notes` | — |
 
 ### `tenant/help`
 
