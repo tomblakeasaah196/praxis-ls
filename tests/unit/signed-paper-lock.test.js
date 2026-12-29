@@ -25,6 +25,8 @@ const DOORS = [
   ["CASH_REQUEST", "costing/cash_request/cash_request.service", "importCostingLines", { id: ID }],
   ["DELIVERY_NOTE", "operations/delivery_note/delivery_note.service", "update", { id: ID, patch: { address: "x" } }],
   ["EMPLOYMENT_CONTRACT", "hr/hr_contract/hr_contract.service", "update", { id: ID, patch: { job_title: "x" } }],
+  ["SOP_DOCUMENT", "hr/sop_onboarding/sop_onboarding.service", "update", { id: ID, patch: { body_md: "x" } }],
+  ["SOP_DOCUMENT", "hr/sop_onboarding/sop_onboarding.service", "draft", { id: ID }],
   // What has already happened, closed once its paper is approved (fact-papers.js).
   ["GRN", "wms/inbound/inbound.service", "update", { id: ID, patch: { qa_status: "REJECTED" } }],
   ["GRN", "wms/inbound/inbound.service", "archive", { id: ID }],
@@ -52,6 +54,10 @@ const OWN_RULE = ["TRANSIT_ORDER"];
 const NEVER_EDITED = [
   "BANK_RECONCILIATION", "CASH_COUNT_SHEET", "RECONCILIATION_STATEMENT",
   "PAYMENT_RECEIPT", "GOODS_RECEIVED",
+  // One that is wrong is rejected, and a new one is written (company-letter.js).
+  "BANK_AUTHORISATION", "DUNNING_LETTER",
+  // Asked for and given as they are: a wrong deposit invoice is cancelled.
+  "DEPOSIT_INVOICE", "REGIE_ADVANCE",
   "PURCHASE_REQUEST", "PROFORMA_ADVANCE", "CASH_PAYMENT_RECEIPT", "PAYSLIP", "SALARY_ADVANCE_AGREEMENT", "ACCOUNT_OPENING"];
 
 /** A company whose every record is a draft somebody has signed, or been asked to. */

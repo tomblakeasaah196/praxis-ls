@@ -34,8 +34,8 @@ import { listDictRefs, type Entity } from "@/lib/masterdata-api";
 import * as api from "@/lib/operations-api";
 import { useList, useResource, errMsg } from "@/lib/use-resource";
 import { DossierDocuments } from "./components";
-import { regimeChoices } from "./customs-regime-choices";
-import { CustomsRegimeSelect } from "./customs-regime-select";
+import { regimeChoices } from "./standard-choices";
+import { StandardSelect } from "./standard-select";
 import { PaperPills } from "./paper-approval";
 import { correctionEffect, directionLabel, partyLabel, regimeLabel } from "./paper-words";
 import { ShipmentDetailsPanel } from "./shipment-details";
@@ -194,7 +194,7 @@ export function TransitForm({
   const regimeList = regimeChoices(
     regimes,
     row?.customs_regime
-      ? { value: row.customs_regime, label: regimeLabel(row.customs_regime, row.customs_regime_name_en, row.customs_regime_name_fr) }
+      ? { value: row.customs_regime, label: regimeLabel(row.customs_regime, row.customs_regime_name_en, row.customs_regime_name_fr, row.customs_regime_camcis) }
       : null,
   );
 
@@ -432,9 +432,14 @@ export function TransitForm({
                 </Select>
               </Field>
               <Field label={tr("Customs Regime")} required>
-                <CustomsRegimeSelect choices={regimeList} value={f.customs_regime} onChange={(code) => set("customs_regime", code)} blank={tr("Choose…")}>
-                  <option value={OTHER_REGIME}>{tr("Another regime")}</option>
-                </CustomsRegimeSelect>
+                <StandardSelect
+                  kind="CUSTOMS_REGIME"
+                  choices={regimeList}
+                  value={f.customs_regime}
+                  onChange={(code) => set("customs_regime", code)}
+                  blank={tr("Choose…")}
+                  more={[{ value: OTHER_REGIME, label: tr("Another regime") }]} // @prose:keep a sentence among the choices
+                />
               </Field>
               {f.customs_regime === OTHER_REGIME && (
                 <Field label={tr("Other Regime")} about={tr("Printed on the order as you write it.")} required>

@@ -19,6 +19,8 @@
  *   booked          for a debt in another currency: what the books hold of it,
  *                   in that currency and in francs, and what is paid already.
  *                   Paying it closes that account at those francs (E2E-95)
+ *   sharedWith      the record it shares its money with, held in its place while
+ *                   it is asked for: a bill and its order (INV-59)
  *   beforeAsked     what the source settles on its own first: a bill takes the
  *                   money already paid on its purchase order (BIL-08)
  *   beforePaid      what the source must write in the books before the payment
@@ -139,6 +141,10 @@ const SUPPLIER_INVOICE = {
       asked_elsewhere: await orderMoney.comingFromOrder(client, { poId: si.po_id, supplierInvoiceId: id }),
       lines: [{ label: "Supplier invoice " + ref, settle_account: await partyAccounting.accountOnEntry(client, { kind: "supplier", entryId: si.entry_id }) }],
     };
+  },
+  async sharedWith(client, id) {
+    const si = await one(client, "SELECT po_id FROM supplier_invoice WHERE supplier_invoice_id = $1", [id]);
+    return si && si.po_id ? { kind: "PURCHASE_ORDER", id: si.po_id } : null;
   },
   async beforeAsked(client, { sourceId, actor }) {
     const si = await one(client, "SELECT po_id FROM supplier_invoice WHERE supplier_invoice_id = $1", [sourceId]);

@@ -95,8 +95,8 @@ const STOPPED_MS = 1500;
 const tool = "grid h-9 min-w-9 shrink-0 place-items-center rounded-md px-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-40 aria-pressed:bg-accent aria-pressed:text-primary-ink";
 
 /** The text reads on without it: it opens at its first page, or where they last stopped. We are told. */
-const missed = (e: unknown, where: string) => {
-  reportFailure(e, { where });
+const missed = (e: unknown, about: { where: string }) => {
+  reportFailure(e, about);
   return null;
 };
 
@@ -523,7 +523,7 @@ function useText({ source, id, place, page: asked }: ReaderProps) {
     const timer = window.setTimeout(() => setLate(true), LATE_MS);
     (async () => {
       const { source: from, place: at, asked: exact } = now.current;
-      const kept = at ? readingApi.open(at).catch((e) => missed(e, "reader place")) : null;
+      const kept = at ? readingApi.open(at).catch((e) => missed(e, { where: "reader.place" })) : null;
       mine = await openPdf(from, (l) => !stop.signal.aborted && setLost(l), stop.signal);
       if (stop.signal.aborted) return mine.close();
       const { doc } = mine;
@@ -558,7 +558,7 @@ function useText({ source, id, place, page: asked }: ReaderProps) {
     const save = () => {
       if (!at || saved === pageRef.current) return;
       saved = pageRef.current;
-      readingApi.stop(at, saved).catch((e) => missed(e, "reader stop"));
+      readingApi.stop(at, saved).catch((e) => missed(e, { where: "reader.stop" }));
     };
     const leave = () => document.visibilityState === "hidden" && save();
     document.addEventListener("visibilitychange", leave);

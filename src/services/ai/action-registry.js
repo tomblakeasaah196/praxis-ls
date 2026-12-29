@@ -75,7 +75,7 @@ const registry = {
       noPoReason: payload.no_po_reason || null, noPoNote: payload.no_po_note || null, invoiceDate: payload.invoice_date || null,
       grnId: payload.grn_id || null, dossierId: payload.dossier_id || null, supplierRef: payload.supplier_ref || null,
       currency: payload.currency || "XAF", vatTotal: payload.vat_total || 0, whtTotal: payload.wht_total || 0,
-      dueOn: payload.due_on || null, lines: payload.lines || [], actor: user,
+      dueOn: payload.due_on || null, acceptAlike: payload.accept_alike === true, lines: payload.lines || [], actor: user,
     });
     return { entity_ref: `supplier_invoice:${r.supplier_invoice_id}` };
   },

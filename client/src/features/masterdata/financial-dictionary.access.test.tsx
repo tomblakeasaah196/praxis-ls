@@ -12,8 +12,7 @@
  *     where they were; the figures and the Settings button stay;
  *   - `edit`: Edit and Deactivate come back, New item and Import do not
  *     (those are `create`);
- *   - the Settings dialog follows the same split: "+ Add new" is `create`,
- *     Deactivate on a value is `edit`;
+ *   - the gear holds the two checks, and no list (those are Operating Standards);
  *   - `create` + `edit` (and the CEO, and an API with no `actions`): all of it.
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
@@ -91,7 +90,7 @@ function renderAs(actions: string[] | undefined) {
       <ShellContext.Provider
         value={{
           access: {
-            modules: ["MOD-05"],
+            modules: ["MOD-05", "MOD-84"],
             groups: [],
             byGroup: {},
             isCeo: false,
@@ -204,41 +203,15 @@ describe("Financial Dictionary · write controls follow the grant", () => {
   });
 });
 
-describe("Financial Dictionary · the Settings dialog follows the grant", () => {
-  const openSettings = async () => {
+describe("Financial Dictionary · what stands behind the gear", () => {
+  it("is the two checks, and the way to the lists that were there", async () => {
+    renderAs(["edit"]);
     const user = userEvent.setup();
     await untilLoaded();
     await user.click(screen.getByRole("button", { name: /settings/i }));
-    await screen.findByText("BANK_FINANCE", {
-      selector: "td",
-    });
-    return user;
-  };
-
-  it("a View-only role reads the values and cannot add or retire one", async () => {
-    renderAs([]);
-    await openSettings();
-
-    expect(screen.queryByRole("button", { name: /\+ add new/i })).toBeNull();
-    expect(screen.queryByRole("button", { name: /^deactivate$/i })).toBeNull();
-  });
-
-  it("`edit` retires a value, `create` adds one, and each only its own", async () => {
-    renderAs(["edit"]);
-    await openSettings();
-    // The open dialog hides the page behind it, so this is the value's own
-    // Deactivate, not the line's.
-    expect(
-      screen.getByRole("button", { name: /^deactivate$/i }),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /\+ add new/i })).toBeNull();
-
-    cleanup();
-    renderAs(["create"]);
-    await openSettings();
-    expect(
-      screen.getByRole("button", { name: /\+ add new/i }),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^deactivate$/i })).toBeNull();
+    expect(await screen.findByRole("button", { name: "Lines to Pair" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Posting Review" })).toBeInTheDocument();
+    for (const gone of ["Units", "Container Types", "Customs Regimes"]) expect(screen.queryByRole("button", { name: gone })).toBeNull();
+    expect(screen.getByRole("link", { name: /in Operating Standards$/ })).toHaveAttribute("href", "/master/operating-standards?tab=sub-categories");
   });
 });

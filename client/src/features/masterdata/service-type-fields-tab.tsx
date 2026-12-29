@@ -34,6 +34,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { errMsg, useResource } from "@/lib/use-resource";
 import * as api from "@/lib/operations-api";
+import { standardKindOf } from "@/features/operations/standard-choices";
 import { FieldOptionsDialog } from "./field-options-dialog";
 import { useCan } from "@/lib/route-access";
 import { optionProblems } from "./field-options";
@@ -668,9 +669,9 @@ export function ServiceTypeFieldsTab({
           {optionsField && (
             <FieldOptionsDialog
               open
-              // The customs regimes are one list for every service, kept in the dictionary.
-              editable={editable && optionsField.facet_role !== "CUSTOMS_REGIME"}
-              shared={optionsField.facet_role === "CUSTOMS_REGIME"}
+              // The regimes, the Incoterms and the weight units are one list for every service.
+              editable={editable && !standardKindOf(optionsField)}
+              shared={standardKindOf(optionsField)}
               busy={busy}
               fieldKey={optionsField.key}
               fieldLabel={localName(optionsField.label_en, optionsField.label_fr)}

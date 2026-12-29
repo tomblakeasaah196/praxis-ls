@@ -31,6 +31,7 @@ vi.mock("@/app/auth/auth-context", async () => authContextMock());
 import { ContainerPicker } from "./container-picker";
 import { NoteActions } from "./delivery-note-actions";
 import { DeliveryForm } from "./delivery-note-form";
+import { noteSignatures } from "./delivery-note-model";
 import { PaperCallouts, PaperPills, SentPanel } from "./paper-approval";
 import { PaperSignatures } from "./paper-signatures";
 import { paperHint, paperTitle } from "./paper-words";
@@ -38,8 +39,8 @@ import { OrderActions } from "./transit-order-actions";
 import { TransitForm } from "./transit-order-form";
 
 const REGIMES = [
-  { ref_id: "r-1", kind: "CUSTOMS_REGIME", code: "IM4", name_fr: "Mise à la consommation", name_en: "Home Use" },
-  { ref_id: "r-2", kind: "CUSTOMS_REGIME", code: "IM9", name_fr: "Autres régimes d'importation", name_en: "Other Import Procedures" },
+  { ref_id: "r-1", kind: "CUSTOMS_REGIME", code: "IM4", name_fr: "Mise à la consommation", name_en: "Home Use", extra: { camcis: "IMP", direction: "IMPORT", when_en: "The goods stay in the country, and the duties and taxes are paid." } },
+  { ref_id: "r-2", kind: "CUSTOMS_REGIME", code: "IM9", name_fr: "Enlèvement direct", name_en: "Direct Clearance", extra: { camcis: "END", direction: "IMPORT" } },
   { ref_id: "r-4", kind: "CUSTOMS_REGIME", code: "EX1", name_fr: "Exportation définitive", name_en: "Permanent Export" },
 ];
 const OPERATIONS = { "MOD-30": ["read", "create", "edit"], "MOD-32": ["read", "create", "edit"] };
@@ -410,9 +411,20 @@ describe("what a delivery note offers", () => {
   });
 
   it("delivered, nothing on it is opened again: what is sent is the signed copy", async () => {
-    note({ status: "DELIVERED", allowed_transitions: [], ...SENT });
+    note({ status: "DELIVERED", proof: "SIGNED", allowed_transitions: [], ...SENT });
     expect(offered()).toEqual(["View", "Delivery note actions"]);
     expect(await menu("Delivery note actions")).toEqual(["Send the Signed Copy", "Print", "History"]);
+  });
+
+  it("delivered without a signature, the signed copy is the step, and they may still sign online (BIL-10)", async () => {
+    note({ status: "DELIVERED", proof: "NONE", allowed_transitions: [], ...SENT });
+    expect(offered()).toEqual(["Add Signed Copy", "View", "Delivery note actions"]);
+    expect(await menu("Delivery note actions")).toEqual(["Send Again", "Print", "History"]);
+    cleanup();
+    // Confirmed before anybody was asked how: offered, never pressed.
+    note({ status: "DELIVERED", proof: null, allowed_transitions: [], ...SENT });
+    expect(offered()).toEqual(["View", "Delivery note actions"]);
+    expect(await menu("Delivery note actions")).toEqual(["Send the Signed Copy", "Add Signed Copy", "Print", "History"]);
   });
 
   it("asks why before it opens an approved one, and changes nothing by itself", async () => {
@@ -437,19 +449,60 @@ describe("what a delivery note offers", () => {
 });
 
 describe("confirming a delivery", () => {
-  it("never suggests who received the goods, and sends who, when and what they noted", async () => {
+  const open = async (over = {}) => {
     const user = userEvent.setup();
-    note({ contact_person: "Hervé Kamga", sent_at: "2026-12-26T10:00:00Z" } as never);
+    note({ sent_at: "2026-12-26T10:00:00Z", ...over } as never);
     await user.click(screen.getByRole("button", { name: "Confirm Delivery" }));
     const box = await screen.findByRole("dialog", { name: "Confirm Delivery" });
+    return { user, box, save: within(box).getByRole("button", { name: "Confirm Delivery" }) };
+  };
+
+  it("never suggests who received the goods, and sends who, when, why there is no copy and what they noted", async () => {
+    const { user, box, save } = await open({ contact_person: "Hervé Kamga" });
     expect(within(box).getByRole("textbox", { name: /Received By/ })).toHaveValue("");
     await user.type(within(box).getByRole("textbox", { name: /Received By/ }), "Awa Ndiaye");
     await user.type(within(box).getByRole("textbox", { name: /Reservations/ }), "One carton torn");
-    await user.click(within(box).getByRole("button", { name: "Confirm Delivery" }));
+    // The signed copy is what it asks for first, and it waits for it.
+    expect(within(box).getByRole("radio", { name: "Signed Copy" })).toBeChecked();
+    expect(save).toBeDisabled();
+    await user.click(within(box).getByRole("radio", { name: "No Proof Yet" }));
+    expect(save).toBeDisabled();
+    await user.type(within(box).getByRole("textbox", { name: /Why There Is No Signed Copy/ }), "The driver brings it tomorrow");
+    expect(box).toHaveTextContent("It will read Delivered, Not Signed.");
+    await user.click(save);
     await waitFor(() => expect(h.calls).toHaveLength(1));
     expect(h.calls[0].path).toBe("/delivery-notes/dn-1/deliver");
-    expect(h.calls[0].body).toMatchObject({ received_by_name: "Awa Ndiaye", reservations: "One carton torn" });
+    expect(h.calls[0].body).toMatchObject({ received_by_name: "Awa Ndiaye", reservations: "One carton torn", proof: "NONE", reason: "The driver brings it tomorrow" });
+    expect(h.calls[0].body).not.toHaveProperty("signature_vault_id");
     expect(String(h.calls[0].body.received_at)).toMatch(/^\d{4}-\d{2}-\d{2}T.*Z$/);
+  });
+
+  it("the client's message needs the message, not a reason alone", async () => {
+    const { user, box, save } = await open();
+    await user.type(within(box).getByRole("textbox", { name: /Received By/ }), "Awa Ndiaye");
+    await user.click(within(box).getByRole("radio", { name: "Client's Message" }));
+    await user.type(within(box).getByRole("textbox", { name: /Why There Is No Signed Copy/ }), "They confirmed by email");
+    expect(save).toBeDisabled();
+  });
+});
+
+describe("a delivery nobody has signed for (BIL-10)", () => {
+  const handed = { status: "DELIVERED", proof: "MESSAGE", received_by_name: "Awa Ndiaye", received_at: "2026-12-27T10:00:00Z", proof_vault_id: "v1", proof_reason: "They confirmed by email" };
+
+  it("reads as not signed wherever its state is shown", () => {
+    render(<PaperPills kind="DELIVERY_NOTE" paper={handed as never} />);
+    expect(screen.getByText("Delivered, Not Signed")).toBeInTheDocument();
+    expect(paperHint("DELIVERY_NOTE", handed as never)).toMatch(/confirmed the delivery by message, and has not signed/);
+    expect(paperHint("DELIVERY_NOTE", { ...handed, proof: "SIGNED" } as never)).toBe("The client has signed for the goods. This note is final.");
+  });
+
+  it("says who has the goods and why, never as their signature", () => {
+    render(<PaperSignatures order={noteSignatures(handed as never) as never} />);
+    expect(screen.getByText("Not signed yet")).toBeInTheDocument();
+    expect(screen.getByText(/Handed to Awa Ndiaye/)).toBeInTheDocument();
+    expect(screen.getByText("They confirmed by email")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "View Message" })).toBeInTheDocument();
+    expect(screen.queryByText(/On paper/)).toBeNull();
   });
 });
 
@@ -714,25 +767,29 @@ describe("the transit order form", () => {
     const user = userEvent.setup();
     // One path answers both: the list, and the regime it was just given.
     const added = { ref_id: "r-3", kind: "CUSTOMS_REGIME", code: "IM5", name_fr: "Admission temporaire", name_en: "Temporary Admission" };
-    open("d-1", { "/financial-dictionary/refs": Object.assign([...REGIMES], added) }, { ...OPERATIONS, "MOD-05": ["read", "create"] });
+    open("d-1", { "/financial-dictionary/refs": Object.assign([...REGIMES], added) }, { ...OPERATIONS, "MOD-84": ["read", "create"] });
     const regime = await screen.findByRole("combobox", { name: /Customs Regime/ });
-    await untilOffered(regime, "IM9 (Other Import Procedures)");
-    expect(optionsOf(regime)).toEqual(expect.arrayContaining(["IM4 (Home Use)", "Another regime"]));
+    await untilOffered(regime, "END (IM9) Direct Clearance");
+    expect(optionsOf(regime)).toEqual(expect.arrayContaining(["IMP (IM4) Home UseThe goods stay in the country, and the duties and taxes are paid.", "EX1 Permanent Export", "Another regime"]));
 
     await user.click(screen.getByRole("button", { name: "Add a Customs Regime" }));
     const box = await screen.findByRole("dialog", { name: "New Customs Regime" });
-    await user.click(within(box).getByRole("button", { name: "Add Regime" }));
-    expect(within(box).getByText("Enter the code customs use.")).toBeInTheDocument();
+    await user.click(within(box).getByRole("button", { name: "Add to the List" }));
+    expect(within(box).getByText("Enter at least one of the two codes.")).toBeInTheDocument();
     // A refused save puts the cursor on the first empty field, one moment later.
-    const code = within(box).getByRole("textbox", { name: /Code/ });
-    await waitFor(() => expect(code).toHaveFocus());
-    await user.type(code, "im5");
+    const camcis = within(box).getByRole("textbox", { name: /CAMCIS Code/ });
+    await waitFor(() => expect(camcis).toHaveFocus());
+    await user.type(camcis, "adt");
+    await user.type(within(box).getByRole("textbox", { name: /Old Code/ }), "im5");
     await user.type(within(box).getByRole("textbox", { name: /Name \(FR\)/ }), "Admission temporaire");
     await user.type(within(box).getByRole("textbox", { name: /Name \(EN\)/ }), "Temporary Admission");
-    await user.click(within(box).getByRole("button", { name: "Add Regime" }));
+    await user.click(within(box).getByRole("button", { name: "Add to the List" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "New Customs Regime" })).toBeNull());
-    expect(h.calls.find((c) => c.path === "/financial-dictionary/refs")?.body).toEqual({ kind: "CUSTOMS_REGIME", code: "IM5", name_fr: "Admission temporaire", name_en: "Temporary Admission" });
+    expect(h.calls.find((c) => c.path === "/financial-dictionary/refs")?.body).toEqual({
+      kind: "CUSTOMS_REGIME", code: "IM5", name_fr: "Admission temporaire", name_en: "Temporary Admission",
+      extra: { camcis: "ADT", direction: null, when_fr: null, when_en: null },
+    });
     expect(regime).toHaveValue("IM5");
   });
 

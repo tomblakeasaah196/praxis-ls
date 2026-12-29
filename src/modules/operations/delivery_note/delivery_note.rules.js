@@ -13,7 +13,7 @@
  */
 "use strict";
 
-const { marks } = require("@praxis/shared");
+const { marks, deliveryProof } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
 
 /**
@@ -36,6 +36,7 @@ const NEXT = {
 const LOCKED = {
   approved: "This delivery note is approved, so it is locked. Unlock it first, and say why.",
   signed: "The client has signed this delivery note, so it is locked. Use Correct This Paper to make the next version.",
+  delivered: "This delivery note is delivered, so it is locked. Use Correct This Paper to make the next version.",
   open: "This delivery note is not locked: it can be changed as it is.",
   meanwhile: "Somebody else opened this delivery note in the meantime, so your correction is not saved. Reload the page to see it as it is now, then make your correction.",
   numbered: "This delivery note has its number, so its file and its company no longer change. For another file, cancel this note and write a new one.",
@@ -121,6 +122,16 @@ function assertCanDeliver({ receivedByName, receivedAt = null, now = Date.now() 
   return true;
 }
 
+/** And how we know (BIL-10): their signed copy, their message, or why there is neither. */
+function assertProven({ proof = null, signatureVaultId = null, messageVaultId = null, reason = null }) {
+  const missing = deliveryProof.missing({ proof, signature_vault_id: signatureVaultId, message_vault_id: messageVaultId, reason });
+  const [first] = Object.values(missing);
+  if (first) {
+    throw new AppError("DELIVERY_PROOF_MISSING", first, 422, Object.fromEntries(Object.entries(missing).map(([field, message]) => [field, [message]])));
+  }
+  return true;
+}
+
 /**
  * The day the goods were received is never before the day the note was issued:
  * the driver leaves with it. Days are `YYYY-MM-DD`, in the company's own time
@@ -140,7 +151,9 @@ function assertReceivedOn(day, { issued = null }) {
  */
 function assertEditable(dn) {
   if (dn.status === "CANCELLED") throw new AppError("LOCKED", `A ${dn.status} delivery note cannot be edited.`, 422);
-  if (dn.status === "DELIVERED") throw new AppError("LOCKED", LOCKED.signed, 422, { status: dn.status });
+  if (dn.status === "DELIVERED") {
+    throw new AppError("LOCKED", deliveryProof.notSigned(deliveryProof.proofOf(dn)) ? LOCKED.delivered : LOCKED.signed, 422, { status: dn.status });
+  }
   if (dn.status !== "DRAFT" || dn.approval_state === "APPROVED") {
     throw new AppError("LOCKED", LOCKED.approved, 422, { status: dn.status });
   }
@@ -286,7 +299,8 @@ const STATUS_WORDS = {
   DELIVERED: { fr: "Livré", en: "Delivered" },
   CANCELLED: { fr: "Annulé", en: "Cancelled" },
 };
-const statusWords = (status) => STATUS_WORDS[String(status || "").toUpperCase()]
+const NOT_SIGNED = { fr: "Livré, non signé", en: "Delivered, not signed" };
+const statusWords = (status, proof = null) => (deliveryProof.notSigned(proof) ? NOT_SIGNED : STATUS_WORDS[String(status || "").toUpperCase()])
   || { fr: String(status || ""), en: String(status || "") };
 
 /** What a box is, as a person and the document say it ("40'HC"), never our own code for it. */
@@ -414,6 +428,7 @@ module.exports = {
   issueBlockers,
   assertCanIssue,
   assertCanDeliver,
+  assertProven,
   assertReceivedOn,
   assertEditable,
   assertStillLocked,

@@ -3,8 +3,9 @@
  * the company (SIG-08).
  *
  * Whoever approves a paper last signs it, so this is for the others: approved
- * before that was so, approved with no approval chain, or approved by somebody
- * whose signature could not be put on it. The server says which (`to_sign`).
+ * before that was so, approved with no approval chain, approved by somebody
+ * whose signature could not be put on it, or a kind nobody is asked to approve.
+ * The server says which (`to_sign`).
  */
 import * as React from "react";
 import { tr } from "@/lib/i18n";
@@ -26,7 +27,7 @@ export default function SignApproved({ docType, entityRef, onSigned }: { docType
           {tr("Sign")}
         </Button>
         <InfoHint label={tr("About Sign")} side="left">
-          {tr("It is approved, and nobody has signed it for the company yet. Once signed, it prints a code anyone can check.")}
+          {tr("Nobody has signed it for the company yet. Once signed, it prints a code anyone can check.")}
         </InfoHint>
       </div>
       <SignDocumentModal

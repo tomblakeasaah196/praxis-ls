@@ -272,6 +272,85 @@ d("the money of a receipt, and of a refund, once it moves (real Postgres)", () =
       expect((await got(paid.id)).left_to_use).toBe(9000000);
     }));
 
+    /** 11,385,000 received: 10,385,000 pays the file's invoice, 1,000,000 was never on one. */
+    const SMALL = { disbursement: 0, services: 1000000 }; // 1,192,500
+    async function withMillionLeft() {
+      const file = await acceptedFile();
+      const first = await bill(file);
+      const paid = await paidByReceipt(file, TOTAL + 1000000);
+      expect((await got(paid.id)).left_to_use).toBe(1000000);
+      const more = async () => {
+        file.quotationId = await accepted(file, SMALL);
+        return bill(file, SMALL);
+      };
+      return { file, first, paid, more };
+    }
+
+    test("what was never on one of the file's invoices still waits for somebody, once the freed part is used", isolated(async () => {
+      const { file, first, paid, more } = await withMillionLeft();
+      await credit(first);
+      const again = await bill(file);
+      expect(await owes(again)).toBe(0);
+      expect((await got(paid.id)).left_to_use).toBe(1000000);
+      expect(await fileRow(file)).toEqual({ received: TOTAL, left: 0, ahead: 0 });
+      const second = await more();
+      expect(await owes(second)).toBe(1192500);
+      expect((await got(paid.id)).left_to_use).toBe(1000000);
+      expect(await fileRow(file)).toEqual({ received: TOTAL, left: 1192500, ahead: 0 });
+      // Credited again, it is freed again: used once more, and no more than that.
+      await credit(again);
+      expect(await owes(second)).toBe(0);
+      expect((await got(paid.id)).left_to_use).toBe(TOTAL + 1000000 - 1192500);
+      expect(await fileRow(file)).toEqual({ received: TOTAL, left: 0, ahead: TOTAL - 1192500 });
+    }));
+
+    test("nor is it used while the freed part is kept for a refund, or once it was given back", isolated(async () => {
+      for (const give of [ask, refunded]) {
+        const { first, paid, more } = await withMillionLeft();
+        await give("CLIENT_REFUND", await credit(first), TOTAL);
+        expect((await got(paid.id)).left_to_use).toBe(1000000);
+        expect(await owes(await more())).toBe(1192500);
+        expect((await got(paid.id)).left_to_use).toBe(1000000);
+        // Placed by a person, then freed: the file's own from then on.
+        const [open] = (await got(paid.id)).open_invoices;
+        await svc.receipts.allocate(c, { receiptId: paid.id, invoiceId: open.invoice_id, actor });
+        expect(await owes(open.invoice_id)).toBe(192500);
+        await credit(open.invoice_id, owner.lines(SMALL));
+        expect(await owes(await more())).toBe(192500);
+      }
+    }));
+
+    test("put by a person on another file, it is that file's: the first one claims it no more", isolated(async () => {
+      const { file, first, paid, more } = await withMillionLeft();
+      await credit(first);
+      const other = await bench.newFile("SEA_FREIGHT_IMPORT", {}, file.clientId);
+      const there = await bill({ ...other, quotationId: await accepted(other) });
+      await svc.receipts.allocate(c, { receiptId: paid.id, invoiceId: there, actor });
+      expect(await owes(there)).toBe(0);
+      expect((await got(paid.id)).left_to_use).toBe(1000000);
+      // The 1,000,000 nobody had placed went first: that much is still the first file's.
+      expect(await fileRow(file)).toEqual({ received: 1000000, left: 0, ahead: 1000000 });
+      await credit(there);
+      expect((await fileRow(other)).ahead).toBe(TOTAL);
+      expect((await fileRow(file)).ahead).toBe(1000000);
+      expect(await owes(await more())).toBe(192500);
+    }));
+
+    test("a refund on one file keeps that file's money, and the other file's next invoice still uses its own", isolated(async () => {
+      const file = await acceptedFile();
+      const first = await bill(file);
+      const paid = await paidByReceipt(file, TOTAL);
+      await c.query("UPDATE payment_receipt SET received_on = received_on - 3 WHERE receipt_id = $1", [paid.id]);
+      const other = await bench.newFile("SEA_FREIGHT_IMPORT", {}, file.clientId);
+      const there = await bill({ ...other, quotationId: await accepted(other) });
+      const late = await paidByReceipt(file, TOTAL);
+      expect(await owes(there)).toBe(0);
+      await credit(first);
+      await ask("CLIENT_REFUND", await credit(there), TOTAL);
+      expect([(await got(paid.id)).left_to_use, (await got(late.id)).left_to_use]).toEqual([TOTAL, 0]);
+      expect(await owes(await bill(file))).toBe(0);
+    }));
+
     test("asked back by the client, it is kept for them; refused, the file's invoice uses it", isolated(async () => {
       const file = await acceptedFile();
       const first = await bill(file);

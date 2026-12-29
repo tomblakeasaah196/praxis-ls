@@ -2,6 +2,7 @@
  * Where a paper of the file stands, on the transit order and on the delivery
  * note: its state and its approval, what to do about it, and where it was sent.
  */
+import type { deliveryProof } from "@praxis/shared";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Panel } from "@/components/ui/panel";
@@ -16,6 +17,7 @@ import { awaitingApproval, paperStatus, paperTone } from "./paper-words";
 
 type Paper = PaperTrail & {
   status: string;
+  proof?: deliveryProof.Standing;
   client_refusal?: { reason: string | null; name: string | null; at: string } | null;
   unlocked_at?: string | null;
   unlock_reason?: string | null;
@@ -26,7 +28,7 @@ type Paper = PaperTrail & {
 export function PaperPills({ kind, paper }: { kind: PaperKind; paper: Paper }) {
   return (
     <>
-      {awaitingApproval(paper) ? null : <Pill tone={paperTone(paper.status)}>{paperStatus(kind, paper.status)}</Pill>}
+      {awaitingApproval(paper) ? null : <Pill tone={paperTone(paper.status, paper.proof)}>{paperStatus(kind, paper.status, paper.proof)}</Pill>}
       {paper.status === "DRAFT" && paper.approval_state ? (
         <Pill tone={approvalTone(paper.approval_state)}>{approvalLabel(paper.approval_state)}</Pill>
       ) : null}

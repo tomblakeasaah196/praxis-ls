@@ -52,11 +52,11 @@ vi.mock("@/lib/operations-api", async () => {
   };
 });
 
-/** Does this person keep the carriers register? MOD-10 `create`, which Operations is not given. */
+/** Does this person keep the carriers register? MOD-84 `create`, which Operations is not given. */
 const rights = vi.hoisted(() => ({ register: true }));
 vi.mock("@/lib/route-access", async () => ({
   ...(await vi.importActual<typeof import("@/lib/route-access")>("@/lib/route-access")),
-  useCan: (module: string) => (action: string) => (module === "MOD-10" && action === "create" ? rights.register : true),
+  useCan: (module: string) => (action: string) => (module === "MOD-84" && action === "create" ? rights.register : true),
 }));
 
 import { DossierWizard } from "./dossier-wizard";

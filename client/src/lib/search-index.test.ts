@@ -71,6 +71,20 @@ describe("the index", () => {
     }
   });
 
+  it("finds each list of Operating Standards by its own name, in either language", () => {
+    const first = (q: string) =>
+      pageEntries()
+        .map((p) => ({ to: p.to, s: score(q, p, conceptsTyped(q)) }))
+        .filter((x) => x.s > 0)
+        .sort((a, b) => b.s - a.s)[0]?.to;
+    for (const [q, tab] of [
+      ["customs regimes", "customs-regimes"], ["régimes douaniers", "customs-regimes"], ["incoterms", "incoterms"],
+      ["weight units", "weight-units"], ["unités de poids", "weight-units"], ["container types", "container-types"],
+      ["carriers", "carriers"], ["transporteurs", "carriers"],
+    ])
+      expect([q, first(q)]).toEqual([q, `/master/operating-standards?tab=${tab}`]);
+  });
+
   it("carries every hub and a French title for every page", () => {
     const hubs = (registry as unknown as { hubs: { route: string }[] }).hubs;
     for (const h of hubs) expect(pageEntries().some((p) => p.kind === "hub" && p.to === h.route)).toBe(true);

@@ -28,7 +28,7 @@ const { mailBrand } = require("../../../services/mail-brand");
 const { moneyText, langOf } = require("../../../shared/text/figures");
 const { formalGreeting, opensWithGreeting } = require("../../../shared/text/greeting");
 const { dateFmt } = require("../../../services/documents/templates/kit");
-const { paperSubject, numberedSubject } = require("@praxis/shared").paperSubjects;
+const { deliveryProof, paperSubjects: { paperSubject, numberedSubject } } = require("@praxis/shared");
 
 const has = (v) => v !== null && v !== undefined && String(v).trim() !== "";
 const text = (v) => String(v ?? "").trim();
@@ -43,8 +43,10 @@ const titleOf = (docType, lang) => (TITLES[docType] || { en: "Document", fr: "Do
 const withNumber = (title, number) => (has(number) ? `${title} ${text(number)}` : title);
 
 /** A paper the client still has to sign: the order before we declare, the note
- *  when the goods arrive. After that it only informs. */
-const awaitsSignature = (docType, status) => Object.hasOwn(TITLES, docType) && ["DRAFT", "ISSUED"].includes(status);
+ *  when the goods arrive, or after, when they came without a signature (BIL-10).
+ *  After that it only informs. */
+const awaitsSignature = (docType, status, proof = null) =>
+  Object.hasOwn(TITLES, docType) && (["DRAFT", "ISSUED"].includes(status) || (docType === "DELIVERY_NOTE" && deliveryProof.notSigned(proof)));
 
 /** The first few, and how many more: a file of forty boxes is not listed in an email. */
 function several(items, lang, max = 3) {
@@ -128,6 +130,19 @@ function transitWords(d, { lang, online }) {
 
 function deliveryWords(d, { lang, online }) {
   const fr = lang === "fr";
+  if (deliveryProof.notSigned(d.proof)) {
+    const delivered = fr
+      ? "Vos marchandises ont été livrées, et le bon de livraison joint n'est pas encore signé."
+      : "Your goods have been delivered, and the attached delivery note is not signed yet.";
+    if (online) {
+      return [delivered, fr
+        ? "Nous vous prions de le signer en ligne avec le bouton ci-dessous. Vous pouvez aussi signer et cacheter l'exemplaire joint, et nous le retourner en réponse à cet e-mail."
+        : "Please sign it online with the button below. You can also sign and stamp the attached copy, and send it back by replying to this email."];
+    }
+    return [delivered, fr
+      ? "Nous vous prions de le signer et d'y apposer votre cachet, puis de nous le retourner en réponse à cet e-mail."
+      : "Please sign and stamp it, then send it back by replying to this email."];
+  }
   if (d.status === "DELIVERED") {
     return [fr
       ? "Vos marchandises ont été livrées. Veuillez trouver ci-joint le bon de livraison, à conserver dans vos dossiers."
@@ -186,9 +201,9 @@ function covering({ docType, data, language, message = null, sign = null }) {
 }
 
 /** The subject the dialog starts from: the paper, its number once it has one, and whether we wait for them (LAN-04). */
-function subjectFor({ docType, status, number, language, style = null }) {
+function subjectFor({ docType, status, proof = null, number, language, style = null }) {
   const lang = langOf(language);
-  return paperSubject({ paper: titleOf(docType, lang), number, ask: awaitsSignature(docType, status) ? "SIGN" : null, language: lang, style });
+  return paperSubject({ paper: titleOf(docType, lang), number, ask: awaitsSignature(docType, status, proof) ? "SIGN" : null, language: lang, style });
 }
 
 /** The subject as it leaves, naming the paper: a draft has no number until the send gives it one. */

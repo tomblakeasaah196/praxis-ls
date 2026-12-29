@@ -97,6 +97,7 @@ const HUB_COMPONENT_KEYS: Record<string, string[]> = {
     "financial-dictionary",
     "tax-jurisdictions",
     "service-types",
+    "operating-standards",
   ],
   // The Configure round (10/12/2026): Vault & Compliance, Governance & Security
   // and AI Control became one Control section, and Library its own item.

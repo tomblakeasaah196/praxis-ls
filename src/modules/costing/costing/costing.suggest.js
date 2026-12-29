@@ -44,7 +44,7 @@ const { AppError } = require("../../../utils/errors");
 const round2 = (n) => Math.round(n * 100) / 100;
 const num = (v) => Number(v || 0);
 /** The gross weight in kilograms, whatever unit it was typed in; 0 when there is none. */
-const kilos = (file) => kilogrammes(file.gross_weight, file.weight_unit) || 0;
+const kilos = (file) => kilogrammes(file.gross_weight, file.weight_unit, file.weight_unit_kg) || 0;
 
 /** A VAT decision as the wizard reads it: the code, and the rate as a number. */
 const vatColumns = (vat) => ({

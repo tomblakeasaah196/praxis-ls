@@ -12,6 +12,7 @@
  */
 "use strict";
 
+const { deliveryProof } = require("@praxis/shared");
 const k = require("./kit");
 const s = require("./sheet");
 const { CLIENT, shipment } = require("./sample-records");
@@ -25,11 +26,14 @@ const count = (n, cfg) => k.figure(n, "XAF", cfg);
 /** A box by its number, a grouped line by its count and size, packages by what they are. */
 const boxName = (c, cfg) => (has(c.container_no) ? c.container_no : `${c.qty || 1} x ${c.container_type || p.pick(L("conteneur", "container"), cfg)}`);
 
+/** Who received it, and that they have not signed when they have not (BIL-10). */
+const receivedBy = (n, cfg) => [n.received_by_name, deliveryProof.notSigned(n.proof) ? p.pick(L("(non signé)", "(not signed)"), cfg) : null].filter(has).join(" ");
+
 /** One row per container, its note's facts beside it. A note of packages gives its cargo. */
 function rowsOf(d, cfg) {
   const rows = [];
   for (const n of d.notes || []) {
-    const shared = { note_no: n.number || "", on: k.dateFmt(n.received_at) || "", by: n.received_by_name || "" };
+    const shared = { note_no: n.number || "", on: k.dateFmt(n.received_at) || "", by: receivedBy(n, cfg) };
     for (const c of n.containers || []) {
       rows.push({
         ...shared,
@@ -44,6 +48,12 @@ function rowsOf(d, cfg) {
     }
   }
   return rows.map((r, i) => ({ n: String(i + 1), ...r }));
+}
+
+/** "3", or "2 / 3" while one of them waits for its signature. */
+function signedOf(notes, cfg) {
+  const signed = notes.filter((n) => !deliveryProof.notSigned(n.proof)).length;
+  return signed === notes.length ? count(signed, cfg) : `${count(signed, cfg)} / ${count(notes.length, cfg)}`;
 }
 
 const build = p.paper(TITLE, (d, cfg) => {
@@ -68,7 +78,7 @@ const build = p.paper(TITLE, (d, cfg) => {
       { key: "on", label: L("Reçu le", "Received On"), weight: 0.9 },
       { key: "by", label: L("Reçu et signé par", "Received and Signed By"), weight: 1.3 },
     ], rowsOf(d, cfg)),
-    s.summary([[L("Bons de livraison signés", "Signed Delivery Notes"), count(notes.length, cfg)]], {
+    s.summary([[L("Bons de livraison signés", "Signed Delivery Notes"), signedOf(notes, cfg)]], {
       label: L("Conteneurs livrés", "Containers Delivered"), value: `${d.delivered} / ${d.total}`,
     }),
     s.text(L("Observations et réserves du client", "Client's Comments and Reservations"),

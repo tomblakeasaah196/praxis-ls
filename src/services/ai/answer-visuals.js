@@ -187,6 +187,12 @@ function screenList() {
     };
     for (const s of reg.screens || []) add(s, "screen");
     for (const h of reg.hubs || []) add(h, "hub");
+    // A view with an address of its own: one list of Operating Standards. "Where do
+    // I edit the customs regimes?" opens that list, not the page's first one.
+    for (const t of (reg.tabs || []).filter((x) => x.route)) {
+      const host = (reg.screens || []).find((s) => s.route === t.route) || {};
+      add({ ...t, title: `${host.title}: ${t.title}`, title_fr: `${host.title_fr} : ${t.title_fr}`, route: `${t.route}?tab=${t.value}`, area: host.area, module_key: host.module_key }, "view");
+    }
   } catch (err) {
     logger.warn({ err }, "[ai] screen registry unreadable: navigation answers will find no screens");
   }

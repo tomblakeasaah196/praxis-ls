@@ -198,13 +198,56 @@ d("a supplier's invoice and its purchase order (real Postgres)", () => {
       await refused(() => enter({ poId: po.po_id, supplierRef: "FA 2043/017" }), { ...known, message: expect.stringContaining(ours) });
       await refused(() => enter({ poId: po.po_id, supplierRef: " fa2043/017 " }), known);
       await refused(() => enter({ noPoReason: "RENT", dueOn: DUE, supplierRef: "FA 2043/017" }), known);
-      // Another number, another supplier, another year: another bill.
+      // Another number, another supplier, a year that is not the next one: another bill.
       await enter({ poId: po.po_id, supplierRef: "FA 2043/018" });
       await enter({ supplierId: other, noPoReason: "RENT", dueOn: DUE, supplierRef: "FA 2043/017" });
-      await enter({ poId: po.po_id, supplierRef: "FA 2043/017", invoiceDate: "2044-01-10" });
+      await enter({ poId: po.po_id, supplierRef: "FA 2043/017", invoiceDate: "2045-01-10" });
       // Two without a number cannot be told apart by it.
       await enter({ poId: po.po_id });
       await enter({ poId: po.po_id });
+    }));
+
+    // The same paper typed twice, or two honest numbers a slash apart: only a person can tell (INV-57).
+    const alike = { code: "BILL_NUMBER_ALIKE", status: 409 };
+
+    test("one that differs only by its dashes, slashes or dots is asked about, and entered once somebody says it is another", () => isolated(async () => {
+      const first = await enter({ noPoReason: "RENT", dueOn: DUE, supplierRef: "F-779" });
+      for (const typed of ["F779", "f 779", "F/7.79", "F_779"]) {
+        await refused(() => enter({ noPoReason: "RENT", dueOn: DUE, supplierRef: typed }), {
+          ...alike, message: expect.stringContaining("F-779"), details: expect.objectContaining({ entered: "F-779", supplier_invoice_id: first.supplier_invoice_id }),
+        });
+      }
+      expect(await enter({ noPoReason: "RENT", dueOn: DUE, supplierRef: "F779", acceptAlike: true })).toMatchObject({ supplier_ref: "F779" });
+      // Saying so never enters the very same number twice.
+      await refused(() => enter({ noPoReason: "RENT", dueOn: DUE, supplierRef: "f-779", acceptAlike: true }), known);
+      // A real difference is no question, nor is another supplier's, nor another year's.
+      await enter({ noPoReason: "RENT", dueOn: DUE, supplierRef: "F-7790" });
+      await enter({ supplierId: other, noPoReason: "RENT", dueOn: DUE, supplierRef: "F.779" });
+      await enter({ noPoReason: "RENT", dueOn: DUE, supplierRef: "F.779", invoiceDate: "2045-01-10" });
+      // One made of signs alone looks like no other.
+      await enter({ noPoReason: "RENT", dueOn: DUE, supplierRef: "-" });
+      await enter({ noPoReason: "RENT", dueOn: DUE, supplierRef: "/" });
+    }));
+
+    test("the same number in the year before or after is asked about too: a date typed a year off, or a supplier who starts again each January", () => isolated(async () => {
+      const first = await enter({ noPoReason: "RENT", dueOn: DUE, supplierRef: "0007", invoiceDate: "2044-01-06" });
+      const asked = { ...alike, details: expect.objectContaining({ entered: "0007", other_year: true, invoice_date: "2044-01-06", supplier_invoice_id: first.supplier_invoice_id }) };
+      await refused(() => enter({ noPoReason: "RENT", dueOn: DUE, supplierRef: "0007", invoiceDate: "2043-12-29" }), { ...asked, message: expect.stringMatching(/2044.*2043/) });
+      await refused(() => enter({ noPoReason: "RENT", dueOn: DUE, supplierRef: "0007", invoiceDate: "2045-01-05" }), asked);
+      const { supplier_invoice_id: id } = await enter({ noPoReason: "RENT", dueOn: DUE, supplierRef: "0007", invoiceDate: "2043-12-29", acceptAlike: true });
+      // Moved into the same year, it is the same number twice.
+      await refused(() => bills.updateDraft(c, { supplierInvoiceId: id, patch: { invoice_date: "2044-01-05", accept_alike: true }, actor: maker }), known);
+      // One dated by nobody is of any year: the same number is refused, as before.
+      await refused(() => enter({ noPoReason: "RENT", dueOn: DUE, supplierRef: "0007", invoiceDate: null, acceptAlike: true }), known);
+    }));
+
+    test("a correction is asked about too, and once answered nothing else asks again", () => isolated(async () => {
+      await enter({ noPoReason: "RENT", dueOn: DUE, supplierRef: "F-779" });
+      const { supplier_invoice_id: id } = await enter({ noPoReason: "RENT", dueOn: DUE, supplierRef: "F-780" });
+      await refused(() => bills.updateDraft(c, { supplierInvoiceId: id, patch: { supplier_ref: "F779" }, actor: maker }), alike);
+      expect(await bills.updateDraft(c, { supplierInvoiceId: id, patch: { supplier_ref: "F779", accept_alike: true }, actor: maker })).toMatchObject({ supplier_ref: "F779" });
+      expect(await bills.updateDraft(c, { supplierInvoiceId: id, patch: { supplier_ref: "F779", due_on: DAY }, actor: maker })).toMatchObject({ due_on: DAY });
+      await bills.post(c, { supplierInvoiceId: id, actor: maker });
     }));
 
     test("nor can a correction take it, or one entered before this rule be sent or posted; reversed, it is free", () => isolated(async () => {

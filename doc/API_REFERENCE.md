@@ -276,6 +276,28 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/platform/push/subscribe` | — |
 | POST | `/api/platform/push/unsubscribe` | — |
 
+### `platform/reference-library`
+
+| Method | Path | Body validated |
+|---|---|---|
+| GET | `/api/platform/reference-library/` | — |
+| POST | `/api/platform/reference-library/` | — |
+| DELETE | `/api/platform/reference-library/:documentId` | — |
+| GET | `/api/platform/reference-library/:documentId` | — |
+| PATCH | `/api/platform/reference-library/:documentId` | — |
+| POST | `/api/platform/reference-library/:documentId/editions` | — |
+| POST | `/api/platform/reference-library/:documentId/unpublish` | — |
+| DELETE | `/api/platform/reference-library/editions/:editionId` | — |
+| PATCH | `/api/platform/reference-library/editions/:editionId` | — |
+| POST | `/api/platform/reference-library/editions/:editionId/files` | — |
+| POST | `/api/platform/reference-library/editions/:editionId/publish` | — |
+| DELETE | `/api/platform/reference-library/files/:fileId` | — |
+| GET | `/api/platform/reference-library/files/:fileId` | — |
+| PATCH | `/api/platform/reference-library/files/:fileId` | — |
+| POST | `/api/platform/reference-library/files/:fileId/read` | — |
+| POST | `/api/platform/reference-library/uploads/:uploadId/finish` | — |
+| PUT | `/api/platform/reference-library/uploads/:uploadId/pieces/:n` | — |
+
 ### `platform/roles`
 
 | Method | Path | Body validated |
@@ -962,6 +984,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/delivery-notes/:id/issue` | — |
 | POST | `/api/tenant/delivery-notes/:id/send` | — |
 | GET | `/api/tenant/delivery-notes/:id/send-defaults` | — |
+| POST | `/api/tenant/delivery-notes/:id/signed-copy` | — |
 | POST | `/api/tenant/delivery-notes/:id/submit-for-approval` | — |
 | POST | `/api/tenant/delivery-notes/:id/transition` | — |
 | POST | `/api/tenant/delivery-notes/:id/unlock` | — |
@@ -1287,6 +1310,9 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/financing/:id/ask` | — |
 | POST | `/api/tenant/financing/:id/ask-fee` | — |
 | POST | `/api/tenant/financing/:id/cancel` | — |
+| POST | `/api/tenant/financing/:id/changes/:changeId/approve` | — |
+| POST | `/api/tenant/financing/:id/changes/:changeId/reject` | — |
+| POST | `/api/tenant/financing/:id/changes/:changeId/withdraw` | — |
 | POST | `/api/tenant/financing/:id/close` | — |
 | PUT | `/api/tenant/financing/:id/files` | — |
 | GET | `/api/tenant/financing/:id/history` | — |
@@ -1339,7 +1365,9 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/goods-received/` | — |
 | POST | `/api/tenant/goods-received/` | — |
 | GET | `/api/tenant/goods-received/:id` | — |
+| POST | `/api/tenant/goods-received/:id/delivery-note` | — |
 | POST | `/api/tenant/goods-received/:id/send-to-warehouse` | — |
+| GET | `/api/tenant/goods-received/delivery-notes` | — |
 
 ### `tenant/help`
 
@@ -2434,6 +2462,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/receivables/:id/post` | — |
 | GET | `/api/tenant/receivables/ageing` | — |
 | GET | `/api/tenant/receivables/overdue` | — |
+| POST | `/api/tenant/receivables/reminder-letters` | — |
 | GET | `/api/tenant/receivables/reminders` | — |
 
 ### `tenant/reconciliation`
@@ -2466,6 +2495,32 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/reconciliation/statements/:id/match` | — |
 | POST | `/api/tenant/reconciliation/statements/preview` | — |
 | GET | `/api/tenant/reconciliation/workspace` | — |
+
+### `tenant/reference`
+
+| Method | Path | Body validated |
+|---|---|---|
+| GET | `/api/tenant/reference/` | — |
+| GET | `/api/tenant/reference/:scope/:documentId` | — |
+| GET | `/api/tenant/reference/:scope/files/:fileId` | — |
+| POST | `/api/tenant/reference/own/` | — |
+| DELETE | `/api/tenant/reference/own/:documentId` | — |
+| PATCH | `/api/tenant/reference/own/:documentId` | — |
+| POST | `/api/tenant/reference/own/:documentId/editions` | — |
+| DELETE | `/api/tenant/reference/own/:documentId/forever` | — |
+| POST | `/api/tenant/reference/own/:documentId/restore` | — |
+| POST | `/api/tenant/reference/own/:documentId/unpublish` | — |
+| DELETE | `/api/tenant/reference/own/editions/:editionId` | — |
+| PATCH | `/api/tenant/reference/own/editions/:editionId` | — |
+| POST | `/api/tenant/reference/own/editions/:editionId/files` | — |
+| POST | `/api/tenant/reference/own/editions/:editionId/publish` | — |
+| DELETE | `/api/tenant/reference/own/files/:fileId` | — |
+| PATCH | `/api/tenant/reference/own/files/:fileId` | — |
+| POST | `/api/tenant/reference/own/files/:fileId/read` | — |
+| POST | `/api/tenant/reference/own/from-document` | — |
+| GET | `/api/tenant/reference/own/removed` | — |
+| POST | `/api/tenant/reference/own/uploads/:uploadId/finish` | — |
+| PUT | `/api/tenant/reference/own/uploads/:uploadId/pieces/:n` | — |
 
 ### `tenant/regie`
 

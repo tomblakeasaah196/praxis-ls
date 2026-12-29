@@ -265,5 +265,5 @@ function paper(title, body, { stamp = null, number: numberOf = null, provenance 
 
 module.exports = {
   paper, priced, priceTable, totalBlock, leftBlock, cellsOf, inWords, advanceOf, bankDetails, wordsBlock, signatures, signers,
-  ours, outside, unapproved, approver, less, unitOf, currencyOf, pick, displayLines, DRAFT, HINT,
+  ours, outside, NOT_APPROVED, unapproved, approver, less, unitOf, currencyOf, pick, displayLines, DRAFT, HINT,
 };

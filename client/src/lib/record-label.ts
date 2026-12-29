@@ -36,6 +36,8 @@ const PAPER_KIND: Record<string, string> = {
   proforma_advance: "Advance receipt",
   goods_received: "Goods received note",
   grn: "Warehouse receipt",
+  bank_authorisation: "Bank letter",
+  dunning_letter: "Payment reminder",
   cycle_count_sheet: "Stock count",
 };
 

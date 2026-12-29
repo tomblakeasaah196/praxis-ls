@@ -4,7 +4,6 @@ const files = require("./final_invoice.by-file");
 const { MODULE } = require("./final_invoice.events");
 const { holdsAuthority } = require("../../../middleware/rbac");
 const { asyncHandler, AppError } = require("../../../utils/errors");
-const { enqueueDocument } = require("../../../services/documents/generate");
 const { sendPaged } = require("../../../shared/http/paged");
 const { companySalesVat } = require("../../../shared/finance/sales-vat");
 const actor = (req) => req.user || { user_id: null };
@@ -56,11 +55,6 @@ module.exports = {
     const data = await req.tenantDb((c) => service.submit(c, {
       invoiceId: req.params.id, entryDate: b.entry_date, sourceDocRef: b.source_doc_ref, slug: (req.tenant && req.tenant.slug) || null, actor: actor(req), ip: req.ip,
     }));
-    // On the issue transition, auto-render the branded invoice PDF into the vault
-    // (fire-and-forget; the other captured docTypes wire the same one line).
-    if (data && data.status === "ISSUED_LOCKED") {
-      enqueueDocument({ tenantMeta: req.tenant, env: req.env, docType: "FINAL_INVOICE", recordId: req.params.id });
-    }
     res.json({ data });
   }),
 };

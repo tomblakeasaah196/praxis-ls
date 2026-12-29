@@ -1,5 +1,6 @@
 /** Operations file (dossier) repository (MOD-29). All dossier SQL lives here. */
 "use strict";
+const { deliveryProof } = require("@praxis/shared");
 const { insertOne, getById, page, TOTAL_COL, splitTotal, updateOne } = require("../../../shared/db/query-helpers");
 const { normaliseReference } = require("../../../services/documents/operation-reference");
 // Actual cost is NET of what was taken back: see shared/finance/cost-entry-sql.
@@ -345,7 +346,8 @@ async function overview(client, dossierId) {
   );
   const deliveryRows = await q(
     "SELECT delivery_note_id, doc_number AS ref, status, approval_state, consignee, city_zone, " +
-      "delivery_date, received_by_name, received_at, created_at " +
+      "delivery_date, received_by_name, received_at, created_at, " +
+      "signature_vault_id, signature_request_id, proof_kind, proof_vault_id " +
       "FROM delivery_note WHERE dossier_id = $1 ORDER BY created_at DESC LIMIT 20",
   );
   const vaultRows = await vaultDocuments(client, dossierId, 20);
@@ -367,7 +369,7 @@ async function overview(client, dossierId) {
     costing, actual, invoices, outstanding, milestones, procurement, transit, delivery, vault, supporting, queries,
     people: { costing: costingPeople || null, invoice: invoicePeople || null },
     documentRows: {
-      invoices: invoiceRows, transit: transitRows, delivery: deliveryRows, vault: vaultRows,
+      invoices: invoiceRows, transit: transitRows, delivery: deliveryRows.map((r) => ({ ...r, proof: deliveryProof.proofOf(r) })), vault: vaultRows,
       costings: costingRows, cashRequests: cashRequestRows,
     },
   };

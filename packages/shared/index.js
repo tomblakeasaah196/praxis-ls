@@ -31,6 +31,7 @@ const ledger = require("./rules/ledger");
 const marks = require("./rules/marks");
 const stageShares = require("./rules/stage-shares");
 const containerNumber = require("./rules/container-number");
+const customsRegime = require("./rules/customs-regime");
 const entityRoute = require("./rules/entity-route");
 const linkDetect = require("./rules/link-detect");
 const mentionDetect = require("./rules/mention-detect");
@@ -81,6 +82,7 @@ const search = require("./schemas/search");
 const websiteMessages = require("./schemas/website-messages");
 const transitionActions = require("./rules/transition-actions");
 const billWithoutOrder = require("./rules/bill-without-order");
+const deliveryProof = require("./rules/delivery-proof");
 const paperBoxes = { ...require("./rules/paper-boxes"), ...require("./schemas/paper-boxes") };
 const depositAsked = require("./rules/deposit-asked");
 const depositInvoice = require("./schemas/deposit-invoice");
@@ -276,6 +278,13 @@ exports.marks = marks;
 // A container number and its check digit (ISO 6346): the file's containers window,
 // the API and the mailbox read one rule.
 exports.containerNumber = containerNumber;
+// How a customs regime is written ("IMP (IM4) Home Use", the CAMCIS code first)
+// and which way its goods go: the pickers, the file, the transit order's page and
+// its emails say it the same way.
+exports.customsRegime = customsRegime;
+// The lists every form picks from (Operating Standards, MOD-84): the page refuses
+// exactly what the API refuses.
+exports.standardList = require("./schemas/standard-list");
 // The containers of a file: the window refuses exactly what the API refuses, and
 // says it under the box it is about.
 exports.fileContainers = require("./schemas/file-containers");
@@ -377,6 +386,7 @@ exports.transitionActions = transitionActions;
 // Why a supplier's bill has no purchase order (BIL-06): the reasons the form
 // offers, and the ones the API accepts.
 exports.billWithoutOrder = billWithoutOrder;
+exports.deliveryProof = deliveryProof;
 
 // What every paper prints to be signed, and the number it goes by (SIG-08).
 exports.paperBoxes = paperBoxes;

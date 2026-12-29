@@ -61,6 +61,8 @@ router.post("/:id/send", requirePermission(MODULE, "create"), validator.send, co
 // Named transitions — the shape each one actually needs, validated by name.
 router.post("/:id/issue", requirePermission(MODULE, "create"), validator.issue, controller.issue);
 router.post("/:id/deliver", requirePermission(MODULE, "edit"), validator.deliver, controller.deliver);
+// The copy that comes back after the goods did: the same act, finished later.
+router.post("/:id/signed-copy", requirePermission(MODULE, "edit"), validator.signedCopy, controller.signedCopy);
 router.post("/:id/cancel", requirePermission(MODULE, "approve"), validator.cancel, controller.cancel);
 // Correct This Paper takes a client's signature out of force: `approve`, as cancelling is.
 router.post("/:id/correct", requirePermission(MODULE, "approve"), validator.correct, controller.correct);

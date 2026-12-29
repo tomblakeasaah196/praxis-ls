@@ -114,10 +114,10 @@ const PICK_LISTS = Object.freeze({
     shape: ["dictionary_item_id", "direction", "mode", "sibling_group", { siblings: DICT_LINE }],
   },
   "dictionary-refs": {
-    module: "MOD-05",
+    module: "MOD-84",
     routes: ["GET /financial-dictionary/refs"],
     // `extra` is the structured facts a form computes on (a container type's
-    // TEU and size, a document type's visibility flags): configuration.
+    // TEU and size, a customs regime's CAMCIS code and when to use it): configuration.
     shape: ["ref_id", "kind", "code", "name_fr", "name_en", "extra", "sort_order", "is_system", "is_active"],
   },
   accounts: {
@@ -147,7 +147,7 @@ const PICK_LISTS = Object.freeze({
     ],
   },
   "rate-providers": {
-    module: "MOD-10",
+    module: "MOD-84",
     routes: ["GET /rate-providers"],
     shape: ["rate_provider_id", "kind", "code", "name", "carrier_code", "country_code", "sort_order", "is_system", "is_active"],
   },

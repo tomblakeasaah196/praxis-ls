@@ -2,6 +2,7 @@
 "use strict";
 const { quotePorts } = require("@praxis/shared");
 const { insertOne, getById, page, updateOne } = require("../../../shared/db/query-helpers");
+const { quotedTerms } = require("../../operations/_shared/standard-fields");
 
 const TABLE = "quote_request";
 const ATTACHMENT_TABLE = "quote_request_attachment";
@@ -394,7 +395,7 @@ async function refileVault(client, { docIds, from, to }) {
 async function serviceTypeById(client, id) {
   const { rows } = await client.query(
     `SELECT st.service_type_id, st.key, st.name_en, st.name_fr, st.territory,
-            st.transport_mode, st.incoterms, st.enquiry_shape, st.is_active,
+            st.transport_mode, ${quotedTerms("st")}, st.enquiry_shape, st.is_active,
             EXISTS (SELECT 1 FROM service_type_web_profile p
                      WHERE p.service_type_id = st.service_type_id AND p.is_published = true) AS is_published
        FROM service_type st
@@ -412,7 +413,7 @@ async function serviceTypeById(client, id) {
 async function quoteServices(client, { publishedOnly = false } = {}) {
   const { rows } = await client.query(
     `SELECT st.service_type_id, st.key, st.name_en, st.name_fr, st.territory,
-            st.transport_mode, st.incoterms, st.enquiry_shape
+            st.transport_mode, ${quotedTerms("st")}, st.enquiry_shape
        FROM service_type st
       WHERE st.is_active = true
         ${publishedOnly ? `AND EXISTS (SELECT 1 FROM service_type_web_profile p

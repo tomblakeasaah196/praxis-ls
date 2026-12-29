@@ -202,6 +202,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BEFORE_BOOKS` | — | — |
 | `BEFORE_START_DATE` | 422 | — |
 | `BILL_ALREADY_ENTERED` | — | — |
+| `BILL_NUMBER_ALIKE` | — | — |
 | `BONUS_NOT_REACHED` | 409 | — |
 | `BONUS_OFF` | 409 | — |
 | `BONUS_PAID` | — | — |
@@ -317,6 +318,9 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `DEDUCTION_ON_HOLD` | — | — |
 | `DEFAULT_OUT_OF_SCOPE` | — | — |
 | `DEFAULT_TEMPLATE` | 422 | — |
+| `DELIVERED_TO_CLIENT` | — | — |
+| `DELIVERY_NOTE_NOT_SIGNED` | — | — |
+| `DELIVERY_PROOF_MISSING` | 422 | — |
 | `DEPARTMENT_NOT_EMPTY` | — | — |
 | `DEPOSIT_ABOVE_ASKED` | — | — |
 | `DEPOSIT_CANCELLED` | — | — |
@@ -524,6 +528,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `LEAVE_FIRST_YEAR` | — | — |
 | `LEAVE_OVERLAP` | 409 | — |
 | `LEDGER_LINE_ALREADY_MATCHED` | 409 | — |
+| `LETTER_AWAITING_APPROVAL` | 409 | — |
 | `LIMIT_REACHED` | 422 | — |
 | `LINE_ACCOUNT_REQUIRED` | 422 | — |
 | `LINE_COUNT_MISMATCH` | 422 | — |
@@ -588,6 +593,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOTHING_CHANGED` | 409 | — |
 | `NOTHING_CHARGED` | — | — |
 | `NOTHING_DUE` | 422 | — |
+| `NOTHING_LATE` | — | — |
 | `NOTHING_LEFT_TO_REQUEST` | — | — |
 | `NOTHING_OUTSTANDING` | 409 | — |
 | `NOTHING_OVERPAID` | — | — |
@@ -696,7 +702,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_CHANGES` | 400 | — |
 | `NO_CLIENT` | — | — |
 | `NO_COA` | 422 | — |
-| `NO_COMPANY` | — | — |
+| `NO_COMPANY` | 422 | — |
 | `NO_CONTAINERS_ON_FILE` | — | — |
 | `NO_CONTENT_HASH` | 422 | — |
 | `NO_CONTROL_ACCOUNT` | 500 | — |
@@ -1029,6 +1035,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `RELATED_IS_SELF` | 422 | — |
 | `REMINDED_RECENTLY` | — | — |
 | `REMINDER_IN_THE_PAST` | 422 | — |
+| `REMINDER_OUT_OF_DATE` | 409 | — |
 | `RENUMBER_CHANGED` | — | — |
 | `REPORTING_CYCLE` | 422 | — |
 | `REQUEST_CLOSED` | 409 | — |

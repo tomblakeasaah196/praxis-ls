@@ -41,6 +41,7 @@
  */
 "use strict";
 
+const { deliveryProof } = require("@praxis/shared");
 const k = require("./kit");
 const s = require("./sheet");
 const { shipmentBlock, GOODS, HANDOVER } = require("./shipment-block");
@@ -166,7 +167,8 @@ function signatures(d, cfg, entity) {
   const ours = seals.filter((sig) => sig.party === "INTERNAL" || !has(sig.party));
   const theirs = seals.filter((sig) => !ours.includes(sig));
   const who = d.party && d.party.name;
-  const received = [d.received_by_name, has(d.received_at) ? k.dateFmt(d.received_at) : null].filter(has).join(", ");
+  // Nobody signed: a name in the box where one signs would read as a signature.
+  const received = deliveryProof.notSigned(d.proof) ? null : [d.received_by_name, has(d.received_at) ? k.dateFmt(d.received_at) : null].filter(has).join(", ");
   return s.sign([
     {
       title: L(`Livré par ${entity.legal_name || "nous"}`, `Delivered by ${entity.legal_name || "Us"}`),
@@ -182,6 +184,16 @@ function signatures(d, cfg, entity) {
     },
   ]);
 }
+
+/** Delivered, and the client has not signed: who has the goods, since when, and how we know (BIL-10). */
+const unsigned = (d, cfg) => s.facts([
+  [L("Statut", "Status"), pick(L("Livré, non signé", "Delivered, not signed"), cfg), {
+    sub: d.proof === deliveryProof.MESSAGE ? pick(L("Confirmé par un message du client", "Confirmed by a message from the client"), cfg) : null,
+  }],
+  [L("Remis à", "Handed To"), d.received_by_name],
+  // The day planned is printed below: said here when it was another one.
+  [L("Livré le", "Delivered On"), has(d.received_at) && k.dateFmt(d.received_at) !== k.dateFmt(d.delivery_date) ? k.dateFmt(d.received_at) : null],
+]);
 
 /**
  * Build the sheet. `data` is delivery_note.document.js: the signed fields
@@ -205,6 +217,7 @@ function build(data, cfg, entity, verify) {
     docTitle: `${pick(TITLE, cfg)} ${has(d.number) ? d.number : ""}`.trim(),
     blocks: [
       cancelled ? s.facts([[L("Statut", "Status"), pick(L("Annulé", "Cancelled"), cfg), { sub: d.cancel_reason }]]) : null,
+      deliveryProof.notSigned(d.proof) ? unsigned(d, cfg) : null,
       destination(d, block),
       block,
       cargo(d, cfg, containerised),

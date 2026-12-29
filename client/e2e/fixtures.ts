@@ -156,6 +156,8 @@ const NAV_ACCESS = (() => {
       "MOD-75",
       // The public website's own grant since D1 (Settings & Admin audit).
       "MOD-80",
+      // The lists every form picks from (Operating Standards).
+      "MOD-84",
     ],
   };
   return {

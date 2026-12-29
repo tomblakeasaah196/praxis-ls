@@ -401,7 +401,7 @@ d("closing a file follows its milestones (15758)", () => {
 
     test("one that had gone out is not changed, but the client may still sign for it", async () => {
       await expect(notes.update(c, { id: paper.note, patch: { phone: "+237 6 00 00 00 00" }, actor: person.ops })).rejects.toMatchObject({ code: "LOCKED" });
-      expect((await notes.confirmDelivery(c, { id: paper.note, receivedByName: "Awa Njoya", actor: person.ops })).status).toBe("DELIVERED");
+      expect((await notes.confirmDelivery(c, { id: paper.note, receivedByName: "Awa Njoya", proof: "NONE", reason: "The driver has the signed copy", actor: person.ops })).status).toBe("DELIVERED");
     });
 
     test("issuing one while the file is being closed waits, and is refused", async () => {

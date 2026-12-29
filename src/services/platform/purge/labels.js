@@ -161,6 +161,7 @@ const WORDS = {
   payment_proof: ["payment proof", "payment proofs"],
   payment_proof_allocation: ["payment proof naming an invoice", "payment proofs naming invoices"],
   deposit_invoice: ["deposit invoice", "deposit invoices"],
+  company_letter: ["bank letter or payment reminder", "bank letters and payment reminders"],
   advance: ["customer advance", "customer advances"],
   invoice_advance: ["customer advance taken off an invoice", "customer advances taken off invoices"],
   invoice_advance_move: ["customer advance used on an invoice later", "customer advances used on invoices later"],

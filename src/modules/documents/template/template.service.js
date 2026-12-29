@@ -1020,7 +1020,8 @@ async function readRecord(client, docType, recordId, opts) {
     return {
       entity_id: di.entity_id,
       data: {
-        number: di.doc_number, date: di.issued_on, currency: null, quotation_ref: di.quotation_ref, cancelled: !!di.cancelled_at,
+        number: di.doc_number, date: di.issued_on, currency: null, quotation_ref: di.quotation_ref,
+        cancelled: !!di.cancelled_at, status: di.cancelled_at ? "CANCELLED" : "ISSUED",
         party: { name: di.client_name || "—", lines: clientLines(di) }, party_ref: di.client_id, party_address: clientAddress(di),
         ...(await shipmentOf(client, di, { issued: true })),
         amount, amount_in_words: amount, pay_to: di.pay_to_account,
@@ -1832,7 +1833,7 @@ async function readRecord(client, docType, recordId, opts) {
       data: {
         number: ra.doc_number || idSlice(ra.regie_advance_id), date: ra.issued_on || ra.created_at, due_on: ra.due_on, status: ra.state,
         amount, justified, returned, left: Math.max(sumOf([amount, -justified, -returned], 2), 0), currency: ra.currency || null,
-        party: { name: ra.holder_name || "—", lines: [ra.staff_no, ra.job_title].filter(Boolean) },
+        party: { name: ra.holder_name || "—", lines: [ra.staff_no, ra.job_title].filter(Boolean) }, party_ref: ra.holder_user_id,
         dossier_ref: ra.dossier_ref || null, request_number: ra.request_number || null, treasury_account: ra.treasury_account_name || null, purpose: ra.memo || null,
       },
     };
@@ -1879,6 +1880,8 @@ async function readRecord(client, docType, recordId, opts) {
       entity_id: null,
       data: {
         number: d.doc_number || idSlice(d.sop_document_id),
+        // Only one in force that says something is signed.
+        status: !d.is_active ? "REPLACED" : String(d.body_md || "").trim() ? "IN_FORCE" : "NOT_WRITTEN",
         title: d.title,
         scope: d.scope,
         department: d.department,
@@ -1914,6 +1917,7 @@ async function readRecord(client, docType, recordId, opts) {
   if (docType === "BANK_RECONCILIATION") return require("../../master/reconciliation/reconciliation.document").bankReconciliation(client, recordId);
   if (docType === "CASH_COUNT_SHEET") return require("../../master/reconciliation/reconciliation.document").cashCount(client, recordId);
   if (docType === "RECONCILIATION_STATEMENT") return require("../../costing/dossier_reconciliation/dossier_reconciliation.statement").record(client, recordId);
+  if (docType === "BANK_AUTHORISATION" || docType === "DUNNING_LETTER") return require("../../../services/documents/company-letter").record(client, docType, recordId);
   if (docType === "TRANSIT_ORDER") return require("../../operations/transit_order/transit_order.document").data(client, recordId);
   if (docType === "EXTRA_CHARGES") return require("../../commercial/extra_charge_simulation/extra_charge_simulation.document").ofFile(client, recordId);
   if (docType === "EXTRA_CHARGE_SIMULATION") return require("../../commercial/extra_charge_simulation/extra_charge_simulation.document").ofSimulation(client, recordId);
@@ -2067,6 +2071,7 @@ const RECIPIENT_SQL = {
   PAYMENT_RECEIPT: "SELECT cm.email FROM payment_receipt r JOIN client_master cm ON cm.client_id = r.client_id WHERE r.receipt_id = $1",
   DEPOSIT_INVOICE: "SELECT cm.email FROM deposit_invoice di JOIN client_master cm ON cm.client_id = di.client_id WHERE di.deposit_invoice_id = $1",
   PROFORMA_ADVANCE: "SELECT cm.email FROM advance a JOIN client_master cm ON cm.client_id = a.client_id WHERE a.advance_id = $1",
+  DUNNING_LETTER: "SELECT cm.email FROM company_letter l JOIN client_master cm ON cm.client_id = l.client_id WHERE l.letter_id = $1",
   EXTRA_CHARGES: "SELECT cm.email FROM dossier d JOIN client_master cm ON cm.client_id = d.client_id WHERE d.dossier_id = $1",
   EXTRA_CHARGE_SIMULATION: "SELECT cm.email FROM extra_charge_simulation s JOIN dossier d ON d.dossier_id = s.dossier_id JOIN client_master cm ON cm.client_id = d.client_id WHERE s.extra_charge_simulation_id = $1",
   PURCHASE_ORDER: "SELECT sm.email FROM purchase_order po JOIN supplier_master sm ON sm.supplier_id = po.supplier_id WHERE po.po_id = $1",

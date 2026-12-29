@@ -136,9 +136,19 @@ module.exports = {
     const b = req.body;
     const data = await req.tenantDb((c) => service.confirmDelivery(c, {
       id: req.params.id, receivedByName: b.received_by_name, receivedAt: b.received_at,
-      reservations: b.reservations, signatureVaultId: b.signature_vault_id, actor: actor(req),
+      reservations: b.reservations, proof: b.proof, signatureVaultId: b.signature_vault_id,
+      messageVaultId: b.message_vault_id, reason: b.reason, actor: actor(req),
     }));
     res.json({ data });
+  }),
+
+  signedCopy: asyncHandler(async (req, res) => {
+    const b = req.body;
+    res.json({
+      data: await req.tenantDb((c) => service.addSignedCopy(c, {
+        id: req.params.id, signatureVaultId: b.signature_vault_id, receivedByName: b.received_by_name, reservations: b.reservations, actor: actor(req),
+      })),
+    });
   }),
 
   cancel: asyncHandler(async (req, res) =>

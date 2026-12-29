@@ -13,7 +13,7 @@ const { PARTY } = require("../party-accounting.service");
 const { partyOwnSql } = require("../chart_of_accounts/rule-accounts.sql");
 const { page } = require("../../../shared/db/query-helpers");
 const crypto = require("crypto");
-const { dictionarySibling, dictionaryPosting, lineMoney } = require("@praxis/shared");
+const { dictionarySibling, dictionaryPosting, lineMoney, standardList } = require("@praxis/shared");
 const postingEngine = require("../../../services/ai/dictionary-posting/engine.service");
 const { AppError } = require("../../../utils/errors");
 const currencyService = require("../currency/currency.service");
@@ -484,7 +484,7 @@ async function assertClientHeading(c, refId) {
 }
 
 /**
- * The provider kind is one of the company's own (Dictionary Settings,
+ * The provider kind is one of the company's own (Operating Standards,
  * PROVIDER_KIND), not four fixed values: a kind added there is savable on a
  * line (services audit FD-03). A kind the line already carries is kept even
  * if it was retired since, so an edit of something else still saves.
@@ -495,7 +495,7 @@ async function assertProviderKind(c, kind, current = null) {
     "SELECT 1 FROM dictionary_ref WHERE kind = 'PROVIDER_KIND' AND code = $1 AND is_active = true",
     [kind],
   );
-  if (!rows[0]) throw new AppError("PROVIDER_KIND_UNKNOWN", "That provider kind is not in your list. Add it in Dictionary Settings first.", 422);
+  if (!rows[0]) throw new AppError("PROVIDER_KIND_UNKNOWN", "That provider kind is not in your list. Add it in Operating Standards first.", 422);
 }
 
 /**
@@ -1210,28 +1210,46 @@ async function importErrorFile(c, rejected, { lang = "en" } = {}) {
   return importer.buildErrorFile(rejected, context, { lang });
 }
 
-/* ── dictionary_ref registry (dropdown values, gear-modal editable) ─────────── */
+/* ── dictionary_ref: the lists every form picks from (Operating Standards, MOD-84) ── */
 const listRefs = (c, kind, includeInactive) => repo.listRefs(c, kind, includeInactive);
 
+/** The same, for the assistant: one list by its kind, refused in words when there is no such list. */
+async function listStandards(c, { kind, include_inactive: all = false } = {}) {
+  const wanted = String(kind || "").trim().toUpperCase();
+  if (!standardList.KINDS.includes(wanted)) {
+    throw new AppError("VALIDATION_ERROR", `Say which list: ${standardList.KINDS.join(", ")}.`, 422, { field: "kind" });
+  }
+  return repo.listRefs(c, wanted, all === true || all === "true");
+}
+
 async function createRef(c, { data, actor }) {
-  const row = await repo.createRef(c, { ...data, code: String(data.code).toUpperCase() });
-  await audit(c, { actorUserId: actor.user_id, action: "dictionary_ref.created", moduleKey: events.MODULE, entityRef: `ref:${row.kind}:${row.code}`, after: row });
+  const code = String(data.code).toUpperCase();
+  let row;
+  try {
+    row = await repo.createRef(c, { ...data, code });
+  } catch (e) {
+    if (e.code === "23505") throw new AppError("EXISTS", `The code ${code} is already in this list. If it does not show, it was deactivated: activate it again.`, 409);
+    throw e;
+  }
+  await audit(c, { actorUserId: actor.user_id, action: "dictionary_ref.created", moduleKey: events.STANDARDS, entityRef: `ref:${row.kind}:${row.code}`, after: row });
   return row;
 }
 async function updateRef(c, { id, patch, actor }) {
   const before = await repo.getRef(c, id);
   if (!before) return null;
   if (before.is_system && (patch.code || patch.kind)) throw new AppError("REF_SYSTEM_LOCKED", "The code of a built-in value cannot be changed.", 422);
-  // The create path refuses a container type with no TEU or no size (they are
-  // read as numbers by the TEU totals and as the rate-card key respectively, and
-  // both fail silently when absent). A patch must not be the way back in.
-  if (before.kind === "CONTAINER_TYPE" && patch.extra !== undefined) {
-    const teu = patch.extra?.teu;
-    if (typeof teu !== "number" || !(teu > 0)) throw new AppError("VALIDATION_ERROR", "A container type needs a TEU greater than 0.", 422);
-    if (!patch.extra?.size) throw new AppError("VALIDATION_ERROR", "A container type needs a size: its rates are looked up by it.", 422);
+  // The create path refuses a container type with no TEU or no size, and a patch
+  // must not be the way back in. Checked here because only the row says its kind.
+  const wrong = patch.extra === undefined ? [] : standardList.extraProblems(before.kind, patch.extra);
+  if (wrong.length) throw new AppError("VALIDATION_ERROR", wrong[0].message, 422, { field: `extra.${wrong[0].field}` });
+  if (before.is_system) {
+    // The ICC names its terms, and a tonne weighs what it weighs: files, costings and papers count on both.
+    const said = (k) => patch[k] !== undefined && (patch[k] || null) !== (before[k] || null);
+    if (before.kind === "INCOTERM" && (said("name_fr") || said("name_en"))) throw new AppError("REF_SYSTEM_LOCKED", "The ICC names this Incoterm, so its name stays.", 422, { field: "name_fr" });
+    if (before.kind === "WEIGHT_UNIT" && patch.extra && Number(patch.extra.kg) !== Number((before.extra || {}).kg)) throw new AppError("REF_SYSTEM_LOCKED", "What this unit weighs cannot be changed.", 422, { field: "extra.kg" });
   }
   const row = await repo.updateRef(c, id, patch);
-  await audit(c, { actorUserId: actor.user_id, action: "dictionary_ref.updated", moduleKey: events.MODULE, entityRef: `ref:${before.kind}:${before.code}`, before, after: row });
+  await audit(c, { actorUserId: actor.user_id, action: "dictionary_ref.updated", moduleKey: events.STANDARDS, entityRef: `ref:${before.kind}:${before.code}`, before, after: row });
   return row;
 }
 
@@ -1241,5 +1259,5 @@ module.exports = {
   get, dossier, listUsage, create, update,
   spend, spendDocumentsPage, spendAccessFor, rateEvolution, supersedeRate, applyRateToProviders, withdrawRate,
   importTemplate, importValidate, importCommit, importErrorFile,
-  listRefs, createRef, updateRef,
+  listRefs, listStandards, createRef, updateRef,
 };

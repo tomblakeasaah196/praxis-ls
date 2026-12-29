@@ -43,6 +43,7 @@ const COLUMNS = `t.*,
          e.legal_name AS entity_name,
          g.name_fr   AS customs_regime_name_fr,
          g.name_en   AS customs_regime_name_en,
+         g.extra ->> 'camcis' AS customs_regime_camcis,
          s.full_name AS sent_by_name,
          u.full_name AS unlocked_by_name,
          ${answer.REFUSAL_COLUMN}`;

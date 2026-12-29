@@ -52,6 +52,8 @@ const nameOf = (d) => (d.party && has(d.party.name) && d.party.name !== "—" ? 
 const linesOf = (d) => ((d.party || {}).lines || []).filter(has);
 /** A seal belongs to the box of the decision it records. */
 const sealed = (code) => (sig) => sig.reasonCode === code;
+/** Whoever took the money, rather than whoever handed it over. */
+const taken = (sig) => sig.reasonCode === "CASH_RECEIVED" || sig.party === "EXTERNAL";
 
 /** Who asks: their name, then what a cashier matches a face to. */
 function requester(d) {
@@ -224,7 +226,10 @@ const cashAdvance = p.paper(ADVANCE, (d, cfg) => {
       [L("Rendu", "Handed Back"), k.figure(d.returned, ccy, cfg)],
     ], { label: inUnit(L("Reste à justifier", "Still to Account For")), value: k.figure(d.left, ccy, cfg) }) : null,
     s.text(L("Objet", "Purpose"), [{ typed: d.purpose }]),
-    p.signers([[L("Remise par", "Given By")], p.outside([L("Reçue par", "Received By"), nameOf(d)])], cfg, { seals: d.seals }),
+    p.signers([
+      [L("Remise par", "Given By"), null, null, (sig) => !taken(sig)],
+      p.outside([L("Reçue par", "Received By"), nameOf(d), null, taken]),
+    ], cfg, { seals: d.seals, signable: true }),
   ];
 });
 

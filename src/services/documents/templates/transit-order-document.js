@@ -14,8 +14,9 @@
  *   who it is for, and the shipment: under the words its own file uses
  *   the cargo        what is authorised, line by line
  *   the totals       the packages, the weight, and the declared value in words
- *   the choices      the customs regime, who insures, who calls the surveyor,
- *                    what was handed over: every box printed, the chosen ticked
+ *   the regime       the one asked for, under its two codes
+ *   the choices      who insures, who calls the surveyor, what was handed over:
+ *                    every box printed, the chosen ticked
  *   the instructions the client's own words
  *   two boxes to sign, ours and the client's, the same height before and after
  *
@@ -26,7 +27,8 @@
  *     more cargo than a page can hold at a readable size takes another.
  *  2. ONE LANGUAGE. Every label is a { fr, en } pair and `cfg.language` picks.
  *  3. EVERY CHECKLIST ITEM, ticked or not. What was NOT handed over is part of
- *     what the client signs, and so is the regime that was not asked for.
+ *     what the client signs. The regime is not a checklist: fourteen boxes for
+ *     one answer, so only the one asked for prints (owner, 29/12/2026).
  *  4. OUR SIDE'S SEAL STANDS IN OUR BOX, the client's in theirs, and the QR
  *     that verifies the page prints once: in the seal, else in the foot.
  *
@@ -42,6 +44,7 @@
 
 const k = require("./kit");
 const s = require("./sheet");
+const { customsRegime } = require("@praxis/shared");
 const { CLIENT, BL } = require("./sample-records");
 
 const { L, has } = s;
@@ -117,11 +120,19 @@ function totals(d, cfg, ccy) {
   });
 }
 
-/** The regime asked for. One the list does not carry is written in, by us or by the clerk. */
-const regime = (d) => s.ticks(L("Régime douanier sollicité", "Requested Customs Regime"), [
-  ...(d.regimes || []).map((r) => ({ on: r.on, label: r.label ? L(`${r.code} ${r.label.fr}`, `${r.code} ${r.label.en}`) : r.code })),
-  { label: L("Autre régime", "Other regime"), write: d.customs_regime_other },
-], { cols: 3 });
+/**
+ * The regime asked for and no other (owner, 29/12/2026): "IMP (IM4) Home Use".
+ * One the list does not carry is as somebody wrote it. An order with none keeps
+ * the line, for the clerk to write on.
+ */
+function regime(d, cfg) {
+  // An order signed before 16410 holds the whole list, with the one ticked.
+  const old = (d.regimes || []).find((r) => r.on);
+  const code = d.regime_code || (old && old.code);
+  const w = d.regime_words || (old && old.label) || {};
+  const asked = code ? customsRegime.label(code, w.camcis, pick({ fr: w.fr || w.en, en: w.en || w.fr }, cfg)) : d.customs_regime_other;
+  return s.facts([[L("Régime douanier sollicité", "Requested Customs Regime"), asked, has(asked) ? {} : { write: 7 }]], { cols: 1 });
+}
 
 /** What came with the order. "Other" by the name the clerk gave it: alone, it tells the declarant nothing (TRO-06). */
 const attached = (d) => s.ticks(L("Pièces jointes", "Attached Documents"), (d.documents || []).map((x) => ({
@@ -201,7 +212,7 @@ function build(data, cfg, entity, verify) {
       shipment(d, cfg),
       cargo(d, cfg, ccy),
       totals(d, cfg, ccy),
-      regime(d),
+      regime(d, cfg),
       liability(d, co),
       attached(d),
       s.text(L("Instructions particulières", "Special Instructions"), [{ typed: d.instructions }]),
@@ -236,13 +247,7 @@ const sampleData = {
   ],
   packages_total: 961, gross_weight: "50 400 KG",
   declared_value: 47250, currency: "EUR", declared_value_xaf: 30993968,
-  regimes: [
-    { code: "IM4", label: L("Mise à la consommation", "Home use"), on: true },
-    { code: "IM7", label: L("Entrepôt douanier", "Customs warehouse"), on: false },
-    { code: "IM8", label: L("Transit", "Transit"), on: false },
-    { code: "EX1", label: L("Exportation définitive", "Permanent export"), on: false },
-    { code: "EX2", label: L("Exportation temporaire", "Temporary export"), on: false },
-  ],
+  regime_code: "IM4", regime_words: { camcis: "IMP", fr: "Mise à la consommation", en: "Home Use" },
   customs_regime_other: null,
   insurance_type: "CLIENT", surveyor_party: "COMPANY",
   /*

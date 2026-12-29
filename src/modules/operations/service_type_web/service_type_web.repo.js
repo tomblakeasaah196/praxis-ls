@@ -11,6 +11,8 @@
  */
 "use strict";
 
+const { quotedTerms } = require("../_shared/standard-fields");
+
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
 
 /** UUID format check — the public media route must never run a query on
@@ -371,7 +373,7 @@ async function publicList(client) {
     `SELECT p.service_type_id, p.slug_fr, p.slug_en,
             st.name_fr, st.name_en, st.key AS service_key,
             p.web_name_fr, p.web_name_en, p.is_featured,
-            st.enquiry_shape, st.transport_mode, st.territory, st.incoterms,
+            st.enquiry_shape, st.transport_mode, st.territory, ${quotedTerms("st")},
             p.short_description_fr, p.short_description_en,
             p.claim_fr, p.claim_en, p.accent,
             p.cover_vault_id, p.icon_vault_id,
@@ -671,7 +673,7 @@ async function membersOf(client, websiteServiceIds) {
   if (!websiteServiceIds || !websiteServiceIds.length) return [];
   const { rows } = await client.query(
     `SELECT x.website_service_id, st.service_type_id, st.key, st.name_en, st.name_fr,
-            st.transport_mode, st.territory, st.incoterms, st.enquiry_shape,
+            st.transport_mode, st.territory, ${quotedTerms("st")}, st.enquiry_shape,
             x.is_anchor, x.sort_order
        FROM (
          SELECT p.service_type_id AS website_service_id, p.service_type_id AS member_id,
@@ -694,7 +696,7 @@ async function membersOf(client, websiteServiceIds) {
 /** What the quote engine and the quote form read of a service type itself. */
 const QUOTABLE_TYPE =
   "st.service_type_id, st.key AS service_key, st.name_en, st.name_fr, " +
-  "st.transport_mode, st.territory, st.incoterms, st.enquiry_shape";
+  `st.transport_mode, st.territory, ${quotedTerms("st")}, st.enquiry_shape`;
 
 /**
  * Active service types no website service quotes for: neither a published

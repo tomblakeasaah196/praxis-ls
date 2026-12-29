@@ -239,16 +239,16 @@ test.describe("the ribbon's chrome budget", () => {
 
     // Settings & Admin's eight long labels are the longest row left since
     // Finance split into four areas (Transact restructure §3.1): more than fit
-    // at 1280, which is the width the shed has to be observable at if it is
-    // observable anywhere. The total is read from the page, not pinned, so
-    // adding a section does not quietly change what this measures.
-    const narrow = await measure(1280);
+    // at 1024. At 1280 all eight show, because the Overview link makes room
+    // (`givesWay`). The total is read from the page, not pinned, so adding a
+    // section does not quietly change what this measures.
+    const narrow = await measure(1024);
     const wide = await measure(1920);
 
     expect(narrow.shown).toBeGreaterThan(0);
     expect(
       narrow.shown,
-      "nothing was hidden at 1280 — is .ribbon-item beating `hidden`?",
+      "nothing was hidden at 1024 — is .ribbon-item beating `hidden`?",
     ).toBeLessThan(narrow.total);
     expect(
       wide.shown,
@@ -257,7 +257,7 @@ test.describe("the ribbon's chrome budget", () => {
 
     // Hidden ⇔ reachable through the menu, at both widths.
     for (const [width, m] of [
-      [1280, narrow],
+      [1024, narrow],
       [1920, wide],
     ] as const) {
       expect(
@@ -270,14 +270,16 @@ test.describe("the ribbon's chrome budget", () => {
   });
 
   /**
-   * MASTER DATA FITS AT 1280, ALL NINE OF IT, and that is a promise to a real
+   * MASTER DATA FITS AT 1280, ALL TEN OF IT, and that is a promise to a real
    * desktop rather than a nice-to-have. A 1920px monitor at Windows' 125%
    * scaling reports 1536 CSS px; at 150% it reports 1280. So the tier below
    * `2xl` is not the narrow case, it is the ordinary one, and a row that hides
-   * its ninth destination there hides it from a large share of the people
-   * using this product on a full-size screen.
+   * its last destination there hides it from a large share of the people
+   * using this product on a full-size screen. Ten are 130px too long beside the
+   * "Master Data Overview" link, so that link gives way (ribbon-fit.ts
+   * `givesWay`): the Master Data menu beside them opens the same page.
    *
-   * Nine labels including "Financial dictionary" and "Corporate entities" is
+   * Ten labels including "Financial Dictionary" and "Corporate Entities" is
    * the longest row in the app that is expected to complete, so this is also
    * the assertion that would fail first if a section were renamed to something
    * that no longer fits, or if a control were added to row B. Checking the
@@ -286,7 +288,7 @@ test.describe("the ribbon's chrome budget", () => {
    * so "nothing overflowed" on its own is not evidence that anything is
    * readable.
    */
-  test("master data shows all nine sections at 1280, unclipped", async ({
+  test("master data shows all ten sections at 1280, unclipped", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
@@ -320,10 +322,21 @@ test.describe("the ribbon's chrome budget", () => {
       "Financial Dictionary",
       "Tax",
       "Service Types",
+      "Operating Standards",
     ]);
     expect(row.clipped, "a section label was cut to fit").toEqual([]);
     expect(row.navOverflow, "the section row overflowed its space").toBe(0);
     expect(row.pageScrollX, "row B pushed the page sideways").toBe(0);
+
+    // The link made room, its page is one press away, and it is back when there is some.
+    await expect(page.getByRole("link", { name: "Master Data Overview" })).toBeHidden();
+    await page.getByRole("button", { name: "Master Data", exact: true }).click();
+    await expect(page.getByRole("menuitem", { name: "Master Data" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(page.getByRole("link", { name: "Master Data Overview" })).toBeVisible();
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await expect(page.getByRole("link", { name: "Master Data Overview" })).toBeHidden();
 
     // Nothing is hidden, so there is nothing for the menu to hold.
     await expect(

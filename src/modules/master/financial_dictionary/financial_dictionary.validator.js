@@ -1,7 +1,7 @@
 "use strict";
 const { z } = require("zod");
 const { AppError } = require("../../../utils/errors");
-const { dictionaryPosting } = require("@praxis/shared");
+const { dictionaryPosting, standardList } = require("@praxis/shared");
 
 // A posting rule and the set of them are `@praxis/shared` dictionaryPosting:
 // the form, this API, the AI write and the import refuse the same things
@@ -34,7 +34,7 @@ const lineShape = z.object({
   // against the CLIENT_HEADING registry by the service.
   client_heading_ref_id: z.string().guid().nullish(),
   shipping_line: z.string().nullish(),
-  // The company's own list (Dictionary Settings, PROVIDER_KIND), checked by
+  // The company's own list (Operating Standards, PROVIDER_KIND), checked by
   // the service: a kind added there is savable here (services audit FD-03).
   provider_kind: z.string().trim().min(1).max(64).nullish(),
   proof_source: z.string().nullish(),
@@ -56,62 +56,10 @@ const lineShape = z.object({
 // stored half when only one of the two is sent.
 const create = lineShape.superRefine(dictionaryPosting.refineBillableSale);
 
-// CONTAINER_TYPE and LOAD_MODE were seed-only kinds: the registry held them,
-// every consumer read them generically, and only this enum stood between a
-// manager and a new box size. A carrier introducing a 50' unit does not wait
-// for a release, so they are creatable here like every other kind.
-// DOCUMENT_TYPE joined at 0669: the vault's own registry governs the documents
-// the SYSTEM generates (where the code is also the template key), and said so
-// explicitly — ad-hoc uploads were free text. These are the types a person picks
-// when attaching a file, and a tenant adds one from the picker itself.
-const REF_KINDS = [
-  "SUBCATEGORY", "UNIT", "PROOF_SOURCE", "PROVIDER_KIND",
-  "CONTAINER_TYPE", "LOAD_MODE", "DOCUMENT_TYPE",
-  // 14130: the families a client document prints lines under.
-  "CLIENT_HEADING",
-  // 15910: the customs regimes, one list for every service (FIL-01).
-  "CUSTOMS_REGIME",
-];
-
-// A container type whose `extra` is empty is worse than no container type at
-// all, because nothing rejects it: `Number(undefined) || 0` makes it count as
-// zero TEU in the dossier editor and in the shipment-details totals, and a
-// missing `size` leaves the rate card with no lookup key. Both failures are
-// silent under-reporting, so they are refused at the door instead.
-const requireContainerExtra = (v, ctx) => {
-  if (v.kind !== "CONTAINER_TYPE") return;
-  const teu = v.extra?.teu;
-  if (typeof teu !== "number" || !(teu > 0)) {
-    ctx.addIssue({ code: "custom", path: ["extra", "teu"],
-      message: "TEU is required for a container type and must be greater than 0" });
-  }
-  if (!v.extra?.size) {
-    ctx.addIssue({ code: "custom", path: ["extra", "size"],
-      message: "The size is required for a container type: its rates are looked up by it" });
-  }
-};
-
-const refCreate = z.object({
-  kind: z.enum(REF_KINDS),
-  code: z.string().min(1).max(64),
-  name_fr: z.string().min(1),
-  name_en: z.string().nullish(),
-  extra: z.record(z.string(), z.any()).optional(),
-  sort_order: z.number().int().optional(),
-}).superRefine(requireContainerExtra);
-
-// `extra` is patchable: a typo'd TEU on a tenant-created container type was
-// otherwise unfixable through the UI, which is how a 0-TEU row survives. It
-// REPLACES the stored object rather than merging into it, so a caller sends the
-// whole thing; the service re-checks the container invariant against the result,
-// since only it knows the row's kind.
-const refUpdate = z.object({
-  name_fr: z.string().min(1).optional(),
-  name_en: z.string().nullish(),
-  extra: z.record(z.string(), z.any()).optional(),
-  sort_order: z.number().int().optional(),
-  is_active: z.boolean().optional(),
-});
+// The lists the forms pick from are `@praxis/shared` standardList: the Operating
+// Standards page, the pickers that add a value and this API refuse the same things.
+const refCreate = standardList.create;
+const refUpdate = standardList.update;
 
 /* ── PR2: spend window, rate supersede, bulk import ─────────────────────────── */
 
@@ -246,8 +194,11 @@ const usage = (req, res, next) => {
 };
 // The posting rules' own messages are product copy (a person reads them on the
 // form and in the AI's answer), so one of them is the refusal's message rather
-// than "Invalid body".
-const RULE_COPY = new Set(Object.values(dictionaryPosting.RULE_MESSAGES).filter((m) => typeof m === "string"));
+// than "Invalid body". So are those of a list's value.
+const RULE_COPY = new Set([
+  ...Object.values(dictionaryPosting.RULE_MESSAGES).filter((m) => typeof m === "string"),
+  "Enter the French name.", "Type a code.", "A code has at most 64 characters.",
+]);
 const ruleMessage = (error) => {
   const hit = error.issues.find((i) => i.code === "custom" || RULE_COPY.has(i.message));
   return hit ? hit.message : null;

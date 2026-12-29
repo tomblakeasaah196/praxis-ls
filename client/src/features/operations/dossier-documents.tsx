@@ -58,7 +58,7 @@ export function DossierDocuments({
 }) {
   // Attaching is a vault upload, POST /tenant/documents: MOD-64 `create`, or the
   // right to work on the file it goes to, MOD-29 `edit`.
-  // A new document type is POST /financial-dictionary/refs, MOD-05 `create`.
+  // A new document type is POST /financial-dictionary/refs, MOD-84 `create`.
   const can = useCan("MOD-64");
   const types = useResource<DictRef[]>(() => listDictRefs("DOCUMENT_TYPE"), []);
   const [typeId, setTypeId] = React.useState("");
@@ -159,7 +159,7 @@ export function DossierDocuments({
                   ))}
                 </Select>
               </Field>
-              {can("create", "MOD-05") && (
+              {can("create", "MOD-84") && (
                 <Button type="button" size="sm" variant="ghost" onClick={() => setAddingType(true)}>
                   {tr("Add a Document Type")}
                 </Button>

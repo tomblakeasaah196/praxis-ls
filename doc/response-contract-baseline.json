@@ -36,7 +36,9 @@
     "cancelled_by_name": "treasury_transfer.repo withNames reads each person column out through its NAME_OF map at runtime (cancelled_by -> cancelled_by_name, ...), so no literal key exists to find.",
     "rejected_by_name": "treasury_transfer.repo withNames reads each person column out through its NAME_OF map at runtime (cancelled_by -> cancelled_by_name, ...), so no literal key exists to find.",
     "target_custodian_name": "treasury_transfer.repo withNames reads each person column out through its NAME_OF map at runtime (cancelled_by -> cancelled_by_name, ...), so no literal key exists to find.",
-    "supplier_vat_rate": "Screen state only (lib/supplier-vat.ts): the rate the amount follows while a quantity or a cost is typed. It is worked out from supplier_vat_amount, which is what the server stores and sends."
+    "supplier_vat_rate": "Screen state only (lib/supplier-vat.ts): the rate the amount follows while a quantity or a cost is typed. It is worked out from supplier_vat_amount, which is what the server stores and sends.",
+    "when_en": "dictionary_ref.extra is a jsonb blob: `when_en` is written by the seeds (tenant 16410, 16412) and by the Operating Standards form, and `listRefs` returns `extra` whole. The only server code that reads it copies it to `hint_en`.",
+    "when_fr": "As `when_en`: the French of when to use a customs regime or an Incoterm, inside dictionary_ref.extra."
   },
   "tables": [
     "ageing",
@@ -159,6 +161,8 @@
     "cancelled_by_name",
     "rejected_by_name",
     "target_custodian_name",
-    "supplier_vat_rate"
+    "supplier_vat_rate",
+    "when_en",
+    "when_fr"
   ]
 }

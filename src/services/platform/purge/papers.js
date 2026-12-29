@@ -133,6 +133,17 @@ const PAPERS = {
     },
   }),
 
+  // To a bank, about who may sign on an account; or to a client who is late.
+  company_letter: paper({
+    table: "company_letter", pk: "letter_id", label: "Bank Letter or Payment Reminder",
+    find: {
+      from: "company_letter x LEFT JOIN client_master cm ON cm.client_id = x.client_id LEFT JOIN treasury_account a ON a.treasury_account_id = x.treasury_account_id",
+      number: "x.doc_number",
+      words: ["x.doc_number", "cm.legal_name", "cm.name", "a.label"],
+      more: `x.status, COALESCE(${CLIENT}, a.label) AS party`,
+    },
+  }),
+
   transit_order: paper({
     table: "transit_order", pk: "transit_order_id", label: "Transit Order",
     describe: (r) => ({ number: r.ot_number }),

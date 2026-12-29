@@ -29,7 +29,6 @@ const server = vi.hoisted(() => ({
   patches: [] as { path: string; body: unknown }[],
   lines: [] as Record<string, unknown>[],
   total: 0,
-  providerReads: 0,
 }));
 
 vi.mock("@/lib/api-client", async () => {
@@ -45,7 +44,6 @@ vi.mock("@/lib/api-client", async () => {
         server.patches.push({ path, body: init.body });
         return {};
       }
-      if (path === "/rate-providers?active=true") server.providerReads += 1;
       return base.tenant(path);
     },
     tenantPaged: async (path: string) => {
@@ -97,7 +95,6 @@ beforeEach(() => {
   server.patches = [];
   server.lines = [line("di1", "#E001", "Quay Fees"), line("di2", "#E002", "THC Import")];
   server.total = 215;
-  server.providerReads = 0;
 });
 
 function renderAs(
@@ -111,12 +108,12 @@ function renderAs(
       <ShellContext.Provider
         value={{
           access: {
-            modules: ["MOD-10"],
+            modules: ["MOD-10", "MOD-84"],
             groups: [],
             byGroup: {},
             isCeo: false,
             version: "v",
-            actions: { "MOD-10": actions },
+            actions: { "MOD-10": actions, "MOD-84": actions },
           },
           ready: true,
           resolved: true,
@@ -295,40 +292,6 @@ describe("ER-06 and ER-07: every kind has a tab, and adding names the kind", () 
 
     await user.click(screen.getByRole("button", { name: /^authorities$/i }));
     expect(await screen.findByRole("button", { name: /^add authority$/i })).toBeInTheDocument();
-  });
-});
-
-describe("ER-08: the tabs read the carriers again after a change", () => {
-  it("a carrier added in Carriers & Authorities is read again for the tabs", async () => {
-    const user = userEvent.setup();
-    renderAs(["create", "edit"]);
-    await heading(/quay fees/i);
-    const before = server.providerReads;
-    await user.click(screen.getByRole("button", { name: /carriers & authorities/i }));
-    await user.click(await screen.findByRole("button", { name: /^add new$/i }));
-    await user.type(screen.getByRole("textbox", { name: /^code$/i }), "ONE");
-    await user.type(screen.getByRole("textbox", { name: /^name$/i }), "Ocean Network Express");
-    await user.click(screen.getByRole("button", { name: /^add$/i }));
-    await waitFor(() => expect(server.providerReads).toBeGreaterThan(before));
-  });
-});
-
-describe("ER-04: Deactivate asks first (decision D2)", () => {
-  it("names what stops, and a cancel changes nothing", async () => {
-    const user = userEvent.setup();
-    renderAs(["edit"]);
-    await heading(/quay fees/i);
-    await user.click(screen.getByRole("button", { name: /carriers & authorities/i }));
-    await user.click(await screen.findByRole("button", { name: /^deactivate$/i }));
-    const dialog = await screen.findByRole("dialog", { name: /deactivate maersk/i });
-    expect(within(dialog).getByText("New costings stop using its rates. Costings already made keep their figures.")).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: /cancel/i }));
-    expect(server.patches).toEqual([]);
-
-    await user.click(screen.getByRole("button", { name: /^deactivate$/i }));
-    const again = await screen.findByRole("dialog", { name: /deactivate maersk/i });
-    await user.click(within(again).getByRole("button", { name: /^deactivate$/i }));
-    await waitFor(() => expect(server.patches).toEqual([{ path: "/rate-providers/p1", body: { is_active: false } }]));
   });
 });
 

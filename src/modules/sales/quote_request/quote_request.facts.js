@@ -13,6 +13,7 @@
 
 const { quantityText, langOf } = require("../../../shared/text/figures");
 const incoterms = require("@praxis/shared/data/incoterms");
+const { unitSymbol } = require("../../operations/_shared/standard-fields");
 const packageSizes = require("@praxis/shared/rules/packages");
 
 const has = (v) => v !== null && v !== undefined && String(v).trim() !== "";
@@ -41,7 +42,7 @@ async function load(client, quoteRequestId) {
             COALESCE(st.name_en, st.name_fr) AS service_en, COALESCE(st.name_fr, st.name_en) AS service_fr,
             q.service_type_id, st.key AS service_key, st.transport_mode AS service_mode, st.enquiry_shape AS service_shape, st.captures_containers,
             ${typed("gross_weight", "q.estimated_weight")} AS weight,
-            ${WEIGHT_UNIT} AS weight_unit,
+            ${WEIGHT_UNIT} AS weight_unit, ${unitSymbol(WEIGHT_UNIT)} AS weight_unit_symbol,
             ${typed("package_count", "q.package_count")} AS packages, q.package_sizes,
             ${typed("volume_cbm", "q.volume_cbm")} AS volume,
             (SELECT count(*)::int FROM quote_request_attachment a WHERE a.quote_request_id = q.quote_request_id) AS attachments,
@@ -96,7 +97,7 @@ function values(row, language) {
     DESTINATION: text(row.destination_location),
     DELIVERY: same(row.delivery_location, row.destination_location) ? "" : text(row.delivery_location),
     GOODS: text(row.cargo_description),
-    WEIGHT: weight && Number(row.weight) > 0 ? `${weight}\u00a0${UNIT[row.weight_unit] || "kg"}` : "",
+    WEIGHT: weight && Number(row.weight) > 0 ? `${weight}\u00a0${row.weight_unit_symbol || UNIT[row.weight_unit] || "kg"}` : "",
     PACKAGES: packageSizes.describe(row.packages, row.package_sizes, lang, (n) => quantityText(n, lang)),
     VOLUME: volume && Number(row.volume) > 0 ? `${volume}\u00a0m³` : "",
     CONTAINERS: containersText(row.containers, lang),
