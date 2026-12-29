@@ -47,7 +47,8 @@ Platform console, the organisation, Features, **Keep Companies Apart**. The card
 on each side before anything changes (`company-wall-switch.service.preview`). It cannot be
 turned on while an active person has no company, nobody who signs in is a CEO, there is one
 company only, or the rule could not bind the app's login. Turning it off is always allowed
-and takes effect at once. If a change stopped half way the card says so and offers Finish It.
+and takes effect at once. It also names the departments with no company, and whose people are in
+each: that is the company it counts as. If a change stopped half way the card says so and offers Finish It.
 
 ## Writing code beside it
 

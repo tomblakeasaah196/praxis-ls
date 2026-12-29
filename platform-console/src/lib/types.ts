@@ -226,6 +226,8 @@ export type CompanyWall = {
   whole: boolean;
   companies: { name: string; people: WallPerson[] }[];
   no_company: WallPerson[];
+  /** With no company on them, and the companies of the people in them. */
+  departments: { name: string; companies: string[] }[];
   ceos: string[];
   problems: { code: string; message: string }[];
 };

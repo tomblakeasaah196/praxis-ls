@@ -13,7 +13,7 @@ vi.mock("@/lib/api", async (importOriginal) => {
 
 const person = (name: string, more = {}) => ({ name, ceo: false, signs_in: true, ...more });
 const ready: CompanyWall = {
-  on: false, whole: true, problems: [], no_company: [], ceos: ["Cleo"],
+  on: false, whole: true, problems: [], no_company: [], departments: [], ceos: ["Cleo"],
   companies: [{ name: "North Freight", people: [person("Ann")] }, { name: "South Freight", people: [person("Cleo", { ceo: true }), person("Sam", { signs_in: false })] }],
 };
 const show = (wall: CompanyWall, onSaved = () => {}) => {
@@ -42,6 +42,12 @@ describe("keeping companies apart", () => {
     show({ ...ready, no_company: [person("Lee")], problems: [{ code: "NO_COMPANY", message: "One active person belongs to no company: Lee." }] });
     expect((await theSwitch()).disabled).toBe(true);
     expect(screen.getByText("One active person belongs to no company: Lee.")).toBeTruthy();
+  });
+
+  it("names the departments with no company, and may be turned on all the same", async () => {
+    show({ ...ready, departments: [{ name: "Operations", companies: ["South Freight"] }, { name: "Shared", companies: ["North Freight", "South Freight"] }, { name: "New", companies: [] }] });
+    expect((await theSwitch()).disabled).toBe(false);
+    for (const line of ["Operations · counts as South Freight", "Shared · people of both, so both see its name", "New · nobody in it yet"]) expect(screen.getByText(line)).toBeTruthy();
   });
 
   it("can always be turned off, whatever is wrong", async () => {

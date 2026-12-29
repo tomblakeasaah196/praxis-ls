@@ -62,6 +62,27 @@ d("The switch of the company wall", () => {
     expect(view.problems.map((p) => p.code)).not.toEqual(expect.arrayContaining(["LOGIN"]));
   });
 
+  it("names each department with no company, and the companies of the people in it", async () => {
+    const made = {};
+    const add = async (name, parent) => (await su.query("INSERT INTO live.scope (code, name, parent_scope_id) VALUES ($1, $1, $2) RETURNING scope_id AS id", [`${name} ${tag}`, parent || null])).rows[0].id;
+    try {
+      made.one = await add("One side");
+      made.under = await add("Under it", made.one);
+      made.both = await add("Both sides");
+      made.ceo = await add("Only the CEO");
+      const put = (p, scope) => su.query("UPDATE live.employee SET scope_id = $2 WHERE employee_id = $1", [p.staff, scope]);
+      await put(w.sam, made.under); await put(w.sue, made.both); await put(w.ann, made.both); await put(w.ceo, made.ceo);
+      const mine = (await theSwitch.preview(SLUG)).departments.filter((x) => x.name.endsWith(tag));
+      expect(Object.fromEntries(mine.map((x) => [x.name.slice(0, -tag.length - 1), x.companies]))).toEqual({
+        "One side": [w.south.name], "Under it": [w.south.name], "Both sides": [w.north.name, w.south.name].sort(), "Only the CEO": [],
+      });
+    } finally {
+      await su.query("UPDATE live.employee SET scope_id = NULL WHERE scope_id = ANY($1::uuid[])", [Object.values(made)]);
+      await su.query("DELETE FROM live.scope WHERE scope_id = ANY($1::uuid[]) AND parent_scope_id IS NOT NULL", [Object.values(made)]);
+      await su.query("DELETE FROM live.scope WHERE scope_id = ANY($1::uuid[])", [Object.values(made)]);
+    }
+  });
+
   it("is refused, by name, while an active person has no company, and leaves everything as it was", async () => {
     await su.query("UPDATE live.employee SET entity_id = NULL WHERE employee_id = $1", [w.sam.staff]);
     try {

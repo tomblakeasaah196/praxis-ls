@@ -36,6 +36,21 @@ const Sides = ({ wall }: { wall: CompanyWall }) => (
   </div>
 );
 
+/** Not refused: a department with people of one company in it is kept with that company. */
+function OpenDepartments({ departments }: { departments: CompanyWall["departments"] }) {
+  if (!departments.length) return null;
+  const counted = (c: string[]) => (c.length === 1 ? `counts as ${c[0]}` : c.length ? "people of both, so both see its name" : "nobody in it yet");
+  return (
+    <section>
+      <h4 style={{ margin: "0 0 6px" }}>Departments with no company <span className="muted">({departments.length})</span></h4>
+      <p className="muted" style={{ margin: "0 0 6px" }}>Each counts as the company of the people in it. To be sure, give each one its company in the organisation&rsquo;s chart.</p>
+      <ul style={{ margin: 0, paddingLeft: 18, maxHeight: 220, overflowY: "auto" }}>
+        {departments.map((d, i) => <li key={`${d.name}-${i}`} style={{ overflowWrap: "anywhere" }}>{`${d.name} · ${counted(d.companies)}`}</li>)}
+      </ul>
+    </section>
+  );
+}
+
 export function CompanyWallCard({ slug, onSaved }: { slug: string; onSaved: () => void }) {
   const { toast, fail } = useToast();
   const labelId = useId();
@@ -86,6 +101,7 @@ export function CompanyWallCard({ slug, onSaved }: { slug: string; onSaved: () =
             </div>
           )}
           <Sides wall={wall} />
+          <OpenDepartments departments={wall.departments} />
         </div>
       )}
       {asking && wall && (

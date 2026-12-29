@@ -4,11 +4,12 @@
  * console's switch asks before it writes anything. The whole journey against a
  * real database is tests/integration/company-wall-switch.test.js.
  */
-const mockDb = { companies: [], people: [], on: false, bound: true, pooled: false };
+const mockDb = { companies: [], people: [], departments: [], on: false, bound: true, pooled: false };
 const mockCli = {
   connect: async () => {}, end: async () => {},
   query: async (sql) => {
     if (/company_wall_on/.test(sql)) return { rows: [{ on: mockDb.on }] };
+    if (/RECURSIVE down/.test(sql)) return { rows: mockDb.departments };
     if (/FROM live\.corporate_entity/.test(sql)) return { rows: mockDb.companies };
     return { rows: mockDb.people };
   },
@@ -29,7 +30,7 @@ const person = (name, entity_id, more = {}) => ({ name, entity_id, has_record: !
 beforeEach(() => Object.assign(mockDb, {
   companies: [{ entity_id: "n", name: "North" }, { entity_id: "s", name: "South" }],
   people: [person("Ann", "n"), person("Cleo", "s", { ceo: true })],
-  on: false, bound: true, pooled: false,
+  departments: [], on: false, bound: true, pooled: false,
 }));
 const codes = async () => (await preview("t")).problems.map((p) => p.code);
 
@@ -53,6 +54,11 @@ it.each([
 it("does not count a CEO with no staff record as missing a company", async () => {
   mockDb.people.push(person("Max", null, { ceo: true }));
   expect(await preview("t")).toMatchObject({ problems: [], no_company: [], ceos: ["Cleo", "Max"] });
+});
+
+it("names the departments with no company, and does not refuse for them", async () => {
+  mockDb.departments = [{ name: "Operations", companies: ["South"] }];
+  expect(await preview("t")).toMatchObject({ problems: [], departments: [{ name: "Operations", companies: ["South"] }] });
 });
 
 it("names a few people and counts the rest", async () => {

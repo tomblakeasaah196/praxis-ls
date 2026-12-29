@@ -46,6 +46,33 @@ async function sides(cli) {
   return { companies, people };
 }
 
+/**
+ * Departments with no company on them, each with the companies of the people in
+ * it and under it, a CEO aside: that is how the rule counts one (migration
+ * 16502). Two companies, or none, and both sides read its name on the chart.
+ */
+async function openDepartments(cli) {
+  const { rows } = await cli.query(
+    `WITH RECURSIVE down(top, scope_id, depth) AS (
+       SELECT scope_id, scope_id, 0 FROM live.scope WHERE entity_id IS NULL
+       UNION
+       SELECT d.top, s.scope_id, d.depth + 1 FROM down d JOIN live.scope s ON s.parent_scope_id = d.scope_id WHERE d.depth < 32
+     ), named AS (
+       SELECT scope_id, entity_id FROM live.scope WHERE entity_id IS NOT NULL
+       UNION
+       SELECT e.scope_id, e.entity_id FROM live.employee e
+        WHERE e.entity_id IS NOT NULL AND e.scope_id IS NOT NULL AND NOT EXISTS (
+          SELECT 1 FROM live.app_user u JOIN live.user_role ur ON ur.user_id = u.user_id JOIN live.role r ON r.role_id = ur.role_id
+           WHERE u.employee_id = e.employee_id AND r.code::text = 'CEO')
+     )
+     SELECT s.name, ARRAY(
+              SELECT DISTINCT COALESCE(NULLIF(btrim(c.trading_name), ''), NULLIF(btrim(c.legal_name), ''), c.code::text)
+                FROM down d JOIN named n ON n.scope_id = d.scope_id JOIN live.corporate_entity c ON c.entity_id = n.entity_id
+               WHERE d.top = s.scope_id ORDER BY 1) AS companies
+       FROM live.scope s WHERE s.entity_id IS NULL ORDER BY s.name`);
+  return rows;
+}
+
 /** Does a row rule bind the login the app uses? Never for a superuser or the tables' owner. */
 async function loginIsBound(meta) {
   const ask = (env) => registry.withTenantConnection(meta, env, async (c) => (await c.query(
@@ -61,7 +88,7 @@ async function preview(slug) {
   if (!meta) throw new AppError("NOT_FOUND", "We could not find this organisation.", 404);
   const cli = m.client(m.tenantDbName(slug), { superuser: true });
   await cli.connect();
-  let on = false; let whole = true; let found;
+  let on = false; let whole = true; let found; let departments;
   try {
     if (!(await companyWall.installed(cli))) {
       throw new AppError("NOT_MIGRATED", "This organisation's database is not up to date. Choose Actions, Run Migrations, then try again.", 409);
@@ -69,6 +96,7 @@ async function preview(slug) {
     on = (await cli.query("SELECT live.company_wall_on() AS on")).rows[0].on === true;
     whole = (await companyWall.tables(cli)).every((t) => t.awake === on);
     found = await sides(cli);
+    departments = await openDepartments(cli);
   } finally {
     await cli.end();
   }
@@ -95,7 +123,7 @@ async function preview(slug) {
   } else if (!(await loginIsBound(meta))) {
     problems.push({ code: "LOGIN", message: "The app signs in to this database with a login that no rule applies to. Ask the technical team." });
   }
-  return { on, whole, companies, no_company: adrift.map(shown), ceos: ceos.map((p) => p.name), problems };
+  return { on, whole, companies, no_company: adrift.map(shown), departments, ceos: ceos.map((p) => p.name), problems };
 }
 
 /** Refuse to turn it on while something stands in its way, in the same words the console shows. */
