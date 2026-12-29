@@ -67,6 +67,10 @@ function callRow(status: string, extra: Record<string, unknown> = {}) {
 
 type Frame = [string, unknown];
 
+/** The key to this one call, which dial and answer hand out: what a locked page
+ *  has left when its session is gone. */
+const CALL_KEY = "key-of-this-call";
+
 /**
  * The fake comms server: a socket.io (engine.io v4) endpoint in the page's
  * origin, plus the call REST surface. Returns a handle that records what the
@@ -93,11 +97,17 @@ async function fakeComms(
   /** The recorded parts this tab uploaded (the file bytes), and its declarations. */
   const recordedParts: Buffer[] = [];
   const completes: unknown[] = [];
+  /** What a locked page asked with the call's own key. */
+  const byKey: Array<{ act: string; auth: string }> = [];
   const pending: Array<(f: Frame) => void> = [];
   let ws: WebSocketRoute | null = null;
   const unsent: string[] = []; // server→client frames queued before connect
 
+  /** The call this page's person is on, as the server's row has it. */
+  let live: Record<string, unknown> | null = null;
   const tell = (event: string, payload: unknown) => {
+    if (event === "call:accepted" && live) live = { ...live, status: "IN_CALL", connected_at: new Date().toISOString() };
+    if (event === "call:ended") live = null;
     const frame = `42${JSON.stringify([event, payload])}`;
     if (ws) ws.send(frame);
     else unsent.push(frame);
@@ -200,12 +210,18 @@ async function fakeComms(
     if (path === "/calls/ringing" && method === "GET") {
       return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(opts.ringing ?? []) });
     }
+    // Which call am I on? A page asks on every return to view, and lets go of a
+    // call the server says is over: so this answers as the server would.
+    if (path === "/calls/current" && method === "GET") {
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data: live }) });
+    }
     if (path === "/calls" && method === "POST") {
       dials += 1;
+      live = { ...callRow("RINGING"), side: "caller", since: new Date().toISOString() };
       return route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ ...callRow("RINGING"), ice: ICE_EMPTY }),
+        body: JSON.stringify({ ...callRow("RINGING"), ice: ICE_EMPTY, call_key: CALL_KEY }),
       });
     }
     if (/^\/calls\/[^/]+\/recording$/.test(path) && method === "POST") {
@@ -242,15 +258,30 @@ async function fakeComms(
         }),
       });
     }
+    // The same call by its own key, for a locked page: no id in the address.
+    if (path === "/held-call" || path.startsWith("/held-call/")) {
+      const act = path.slice("/held-call".length);
+      byKey.push({ act: `${method} ${act || "/"}`, auth: req.headers()["authorization"] || "" });
+      if (act === "/hangup") live = null;
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ data: live ?? callRow("ENDED", { end_reason: "hangup" }) }),
+      });
+    }
+    if (/^\/calls\/[^/]+\/alive$/.test(path) && method === "POST") {
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data: { status: live?.status ?? "ENDED" } }) });
+    }
     if (/^\/calls\/[^/]+$/.test(path) && method === "GET") {
       return route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify(rowForGet),
+        body: JSON.stringify(live ?? rowForGet),
       });
     }
     if (/^\/calls\/[^/]+\/accept$/.test(path) && method === "POST") {
       sawAccept = true;
+      live = { ...callRow("IN_CALL", { connected_at: new Date().toISOString() }), side: "callee", since: new Date().toISOString() };
       return route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -259,6 +290,7 @@ async function fakeComms(
     }
     if (/^\/calls\/[^/]+\/hangup$/.test(path) && method === "POST") {
       sawHangup = true;
+      live = null;
       return route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -267,6 +299,7 @@ async function fakeComms(
     }
     if (/^\/calls\/[^/]+\/decline$/.test(path) && method === "POST") {
       sawDecline = true;
+      live = null;
       return route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -286,6 +319,7 @@ async function fakeComms(
     dials: () => dials,
     recordedParts: () => recordedParts,
     completes: () => completes,
+    byKey: () => byKey,
     setRowForGet: (row: Record<string, unknown>) => {
       rowForGet = row;
     },
@@ -313,13 +347,16 @@ function multipartFile(body: Buffer | null, contentType: string): Buffer {
 /** Decode each recording on its own in the page, as a player or provider would. */
 async function decodeEach(page: Page, files: Buffer[]) {
   return page.evaluate(async (b64s) => {
-    const out: Array<{ ok: boolean; seconds?: number; error?: string }> = [];
+    const out: Array<{ ok: boolean; seconds?: number; peak?: number; error?: string }> = [];
     for (const b64 of b64s) {
       const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
       const ctx = new OfflineAudioContext(1, 48_000, 48_000);
       try {
         const audio = await ctx.decodeAudioData(bytes.buffer);
-        out.push({ ok: true, seconds: audio.duration });
+        // The loudest it gets, once the first moment is past.
+        const heard = audio.getChannelData(0).subarray(Math.floor(audio.sampleRate * 0.5));
+        const peak = heard.reduce((most, x) => Math.max(most, Math.abs(x)), 0);
+        out.push({ ok: true, seconds: audio.duration, peak });
       } catch (e) {
         out.push({ ok: false, error: String(e) });
       }
@@ -613,11 +650,14 @@ test("every recorded part decodes on its own (audit A3)", async ({ page }) => {
   await expect(page.getByRole("timer")).toBeVisible({ timeout: 15_000 });
 
   // Two part boundaries, each after real audio, then hang up for the third.
+  // The second part is spoken on mute, from beginning to end.
   for (let i = 1; i <= 2; i += 1) {
+    if (i === 2) await page.getByRole("button", { name: "Mute", exact: true }).click();
     await page.waitForTimeout(1500);
     await page.clock.fastForward(120_000);
     await expect.poll(() => comms.recordedParts().length, { timeout: 10_000 }).toBe(i);
   }
+  await page.getByRole("button", { name: "Unmute" }).click();
   await page.waitForTimeout(1500);
   await page.getByRole("button", { name: "End Call" }).click();
   await expect.poll(() => comms.completes().length, { timeout: 15_000 }).toBe(1);
@@ -629,6 +669,10 @@ test("every recorded part decodes on its own (audit A3)", async ({ page }) => {
   const decoded = await decodeEach(page, parts);
   expect(decoded.map((d) => d.ok)).toEqual([true, true, true]);
   for (const d of decoded) expect(d.seconds).toBeGreaterThan(0.5);
+  // What is said on mute is not in the recording (owner, 29/12/2026).
+  expect(decoded[0].peak).toBeGreaterThan(0.05);
+  expect(decoded[1].peak).toBeLessThan(0.001);
+  expect(decoded[2].peak).toBeGreaterThan(0.05);
 
   // Control: a chunk cut from the middle of one continuous recording (what
   // the old recorder uploaded as part 2) does not decode.
@@ -839,4 +883,37 @@ test("answered on another device: this device stops ringing and says so (E8)", a
   comms.tell("call:accepted", { call_id: "call-e2e-4", by: { user_id: "u-1" } });
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(page.getByText("Answered on another device")).toBeVisible();
+});
+
+test("locking Praxis in the middle of a call: the talk goes on, the lock screen has the bar without a name, and End Call works by the call's own key", async ({ page }) => {
+  await seedSession(page);
+  await fakeApi(page);
+  const comms = await fakeComms(page);
+  await page.goto("/comms?channel=ch-e2e-1");
+  await page.getByRole("button", { name: "Start a voice call" }).first().click();
+  const offer = (await comms.next("call:offer")) as { callId: string; sdp: string };
+  const answerSdp = await createCallee(page, offer.sdp);
+  comms.tell("call:accepted", { call_id: "call-e2e-1", by: { user_id: PARTNER.user_id } });
+  comms.tell("call:answer", { call_id: "call-e2e-1", sdp: answerSdp });
+  const link = () => page.evaluate(() => (window as unknown as { __callee?: RTCPeerConnection }).__callee?.iceConnectionState || "new");
+  await expect.poll(async () => { await pumpCandidates(page, comms); return link(); }, { timeout: 15_000 }).toBe("connected");
+
+  await page.getByRole("button", { name: "Account" }).last().click();
+  await page.getByText("Lock screen").first().click();
+  const lock = page.locator("#praxis-lock-root");
+  await expect(lock.getByRole("timer")).toBeVisible();
+  await expect(lock.getByRole("button", { name: "Mute" })).toBeVisible();
+  await expect(lock).not.toContainText(PARTNER.name);
+  await expect(lock).not.toContainText("Aïcha");
+  expect(await link()).toBe("connected");
+
+  // "Not you?" asks first, because it ends the call.
+  await lock.getByRole("button", { name: /Not you/ }).click();
+  await lock.getByRole("button", { name: "Keep Talking" }).click();
+  await expect(lock.getByRole("timer")).toBeVisible();
+
+  await lock.getByRole("button", { name: "End Call" }).click();
+  await expect(lock.getByText("The call has ended")).toBeVisible();
+  await expect.poll(() => comms.byKey().find((a) => a.act === "POST /hangup")?.auth).toContain(CALL_KEY);
+  expect(comms.sawHangup()).toBe(false);
 });

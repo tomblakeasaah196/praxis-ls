@@ -1,5 +1,5 @@
 /**
- * The live connection against a REAL socket.io server (field note FN-3,
+ * The live connection against a REAL socket.io server (field note FN-5,
  * 29/12/2026).
  *
  * The tests beside this one use a fake socket, which does whatever the test

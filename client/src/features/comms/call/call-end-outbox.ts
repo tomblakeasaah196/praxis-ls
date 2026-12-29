@@ -1,5 +1,5 @@
 /**
- * Ending a call, said until the server has heard it (field note FN-3).
+ * Ending a call, said until the server has heard it (field note FN-5).
  *
  * End Call, a decline and a lost connection were each reported once. A request
  * that failed (the network that lost the call is the network it was sent on)

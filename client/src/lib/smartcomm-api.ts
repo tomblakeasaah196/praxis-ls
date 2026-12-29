@@ -971,10 +971,11 @@ export type CurrentCall = Call & { side: CallRecordSide; since: string };
 export const getCurrentCall = () => tenant<CurrentCall | null>(`/smartcomm/calls/current`);
 
 /**
- * "My audio is still up" (field note FN-2). Sent over HTTP on purpose: the
- * server's liveness sweep reads socket presence, and the case this exists for
- * is a dead socket over a live media path — a corridor 4G handover, a phone
- * that backgrounded the tab, a socket replica that went away.
+ * "My audio is still up" (field notes FN-2 and FN-5). It is the only thing the
+ * server judges a call by, so it goes over HTTP and not over the live
+ * connection, which may be the very thing that is down (a corridor 4G handover,
+ * a tab in the background, a server that went away). The answer says how the
+ * call stands: one that is over there is ended here.
  */
 export const reportCallAlive = (id: string, key?: string | null) =>
   tenant<{ recorded: boolean; status: CallStatus }>(key ? `${HELD}/alive` : `/smartcomm/calls/${id}/alive`, {

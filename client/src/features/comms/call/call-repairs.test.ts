@@ -1,6 +1,6 @@
 /**
  * The call this device is on, the call the server says I am on, and how the
- * two are kept the same (owner, 29/12/2026; field note FN-3).
+ * two are kept the same (owner, 29/12/2026; field note FN-5).
  *
  * Everything here was seen or measured on the code of that day: calls that went
  * on with no screen, calls the server kept after End Call, "Connecting" without
@@ -466,6 +466,82 @@ describe("the call's own key", () => {
     W.api.getCallState = refuse(401, "CALL_KEY_REFUSED");
     await wait(20_000);
     expect(s.now().phase).toBe("ended");
+  });
+});
+
+/* ── 12, the sign-out half, and 5 ──────────────────────────────────────────── */
+
+describe("a sign-out waits for the call's last word", () => {
+  const settle = async (s: Started) => {
+    let done = false;
+    void s.mod.endCallAndSettle().then(() => { done = true; });
+    await wait(0);
+    return () => done;
+  };
+
+  it("hung up, and settled once the recording has gone up", async () => {
+    const s = await start();
+    await onACall(s);
+    let up: (v: unknown) => void = () => {};
+    W.api.completeCallRecording = () => new Promise((r) => { up = r; });
+    const done = await settle(s);
+    expect(s.now().phase).toBe("ended");
+    expect(asked("hangupCall")).toEqual([["c1", "key-1"]]);
+    await wait(1_000);
+    expect(done()).toBe(false);
+    up({});
+    await wait(0);
+    expect(done()).toBe(true);
+  });
+
+  it("nobody waits for ever: twelve seconds, whatever the network does", async () => {
+    const s = await start();
+    await onACall(s);
+    W.api.completeCallRecording = () => new Promise(() => {});
+    const done = await settle(s);
+    await wait(11_900);
+    expect(done()).toBe(false);
+    await wait(200);
+    expect(done()).toBe(true);
+  });
+
+  it("a reload that waited for the call lets its last piece be saved first", async () => {
+    const s = await start();
+    const { activity } = await import("@/lib/activity");
+    await onACall(s);
+    const reload = vi.fn();
+    activity.afterCall(reload);
+    // The microphone's recorder hands its last piece over a moment after it is
+    // told to stop: until then it exists nowhere but in this page.
+    void s.mod.hangup();
+    expect(s.now().phase).not.toBe("idle");
+    expect(reload).not.toHaveBeenCalled();
+    await wait(1_000);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("no call, no wait, and nothing is said to the server", async () => {
+    const s = await start();
+    expect((await settle(s))()).toBe(true);
+    expect(asked("hangupCall")).toHaveLength(0);
+  });
+});
+
+describe("the screen of a phone is held for as long as the call", () => {
+  it("from the dial to the end, by the call itself and not by a screen", async () => {
+    let held = 0;
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("coarse"), addEventListener() {}, removeEventListener() {} }));
+    Object.defineProperty(navigator, "wakeLock", {
+      configurable: true,
+      value: { request: async () => { held += 1; return { release: async () => { held -= 1; } }; } },
+    });
+    const s = await start();
+    expect(held).toBe(0);
+    await onACall(s);
+    expect(held).toBe(1);
+    await act(async () => { await s.mod.hangup(); });
+    expect(held).toBe(0);
+    Object.defineProperty(navigator, "wakeLock", { configurable: true, value: undefined });
   });
 });
 

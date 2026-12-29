@@ -3380,6 +3380,11 @@ button.chat-mention:focus-visible {
   --warn: var(--warn-dark);
   --bad: var(--bad-dark);
 }
+/* The black cover over the call screen of a phone (call-cover.tsx): the same
+   ground, with the light of the screen gone. */
+.call-ground.call-cover {
+  --background: rgb(0 0 0);
+}
 /* Answer, on that ground: the light theme's green with a white label, the pair
    it is everywhere else in the light theme. */
 .call-ground .call-answer {

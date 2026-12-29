@@ -39,7 +39,9 @@ import { tr } from "@/lib/i18n";
 import { tokenStore } from "@/lib/token-store";
 import { unlockAudio } from "@/lib/notif-sound";
 import { syncRingback } from "./ringback";
+import { syncCallAwake } from "./call-awake";
 import { activity } from "@/lib/activity";
+import { registerLiveCall } from "@/lib/live-call";
 
 /** `dialing` is the moment between the tap and the server's answer: set
  *  synchronously, so a double tap cannot dial twice (audit E7). */
@@ -188,13 +190,17 @@ let callHold: (() => void) | null = null;
 function set(patch: Partial<SessionState>) {
   state = { ...state, ...patch };
   const onCall = state.phase !== "idle" && state.phase !== "ended";
-  if (onCall && !callHold) callHold = activity.hold();
+  if (onCall && !callHold) callHold = activity.hold("call");
   else if (!onCall && callHold) {
-    callHold();
+    // Once the last piece of the recording is in the queue, which is kept: a
+    // reload that waited for the call must not lose it (lib/activity.ts).
+    void Promise.race([lastPiece, new Promise((r) => setTimeout(r, SETTLE_MS))]).finally(callHold);
     callHold = null;
   }
   // CALL-04: the caller's ringback follows the phase, whatever moved it.
   syncRingback(state.phase);
+  // A phone's screen is held on for the whole call, locked or not (FN-6).
+  syncCallAwake(state.phase);
   for (const fn of subs) fn();
 }
 function subscribe(fn: () => void) {
@@ -331,7 +337,7 @@ function toIdleIfEnded(callId: string) {
  * It stops while the engine is recovering, because then the media really is
  * not up and a beat would be a lie that keeps a dead call alive to the cap.
  *
- * Its answer says how the call stands, and it is listened to (FN-3): a tab that
+ * Its answer says how the call stands, and it is listened to (FN-5): a tab that
  * missed the end showed a call that was over until somebody pressed End Call.
  */
 function startMediaBeat(callId: string) {
@@ -378,7 +384,7 @@ function endHere(callId: string, patch: { call?: Call | null; endedReason: Ended
 /**
  * How does the call this device is on stand? Over there means over here: the
  * end is an event, and an event sent while the live connection was away, or
- * while this page was locked, is simply gone (field note FN-3).
+ * while this page was locked, is simply gone (field note FN-5).
  */
 async function checkCall(callId: string): Promise<void> {
   let now: CallState;
@@ -834,7 +840,7 @@ export async function dial(groupId: string, peerName: string | null, peerPhoto: 
 
   // The two devices find each other over the live connection. Down, it is
   // brought back first; a dial without it rang the other person and then said
-  // "Connecting" to both, without end (FN-3).
+  // "Connecting" to both, without end (FN-5).
   if (!(await commsSocketReady(LIVE_WAIT_MS))) return letGo(notConnectedText());
   // The last call's End Call may still be on its way: the server would refuse
   // this one as "already on a call".
@@ -1039,6 +1045,8 @@ export async function endCallAndSettle(waitMs = SETTLE_MS): Promise<void> {
 }
 /** The longest a sign-out waits for the recording's last piece. */
 export const SETTLE_MS = 12_000;
+
+registerLiveCall({ on: onCallHere, end: () => endCallAndSettle() });
 
 /** "Tap to hear": play the other side's voice from a fresh gesture (E4). */
 export async function resumeAudio(): Promise<void> {
@@ -1260,7 +1268,7 @@ export function reconcileRinging(force = false): Promise<void> {
   return reconciling;
 }
 
-/* ── Which call am I on? (field note FN-3) ───────────────────────────────── */
+/* ── Which call am I on? (field note FN-5) ───────────────────────────────── */
 
 let lastAsked = 0;
 let asking: Promise<void> | null = null;
@@ -1370,7 +1378,7 @@ function onWorkerMessage(msg: WorkerMessage) {
 
 /* ── Server → this tab ──────────────────────────────────────────────────── */
 
-/** The socket this tab listens on. Per SOCKET, not per page (field note FN-3):
+/** The socket this tab listens on. Per SOCKET, not per page (field note FN-5):
  *  listeners put on once per page stayed on the one a lock threw away, and the
  *  page never rang again. */
 let wiredSocket: ReturnType<typeof getCommsSocket> | null = null;

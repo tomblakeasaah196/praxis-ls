@@ -32,7 +32,7 @@ export function rtcConfiguration(ice: IceConfig): RTCConfiguration {
 /** Sound has to come within this long of the ANSWER, on both sides, or the call
  *  has failed: slow yards and cold NATs are normal, a minute is not. Counted
  *  from the answer and not from the first description to arrive: on a dead live
- *  connection none ever does, and "Connecting" then had no end (FN-3). */
+ *  connection none ever does, and "Connecting" then had no end (FN-5). */
 export const ICE_GRACE_MS = 30_000;
 
 /** Recovery window after ICE drops mid-call. A Wi-Fi → 4G switch needs the

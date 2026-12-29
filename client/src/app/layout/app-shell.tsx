@@ -123,6 +123,8 @@ import { RouteAccessGate } from "@/app/layout/route-access-gate";
 import { useCanOpenRoute } from "@/lib/route-access";
 import { cn } from "@/lib/cn";
 import { useImageFallback } from "@/lib/use-image-fallback";
+import { endCallHere, onCallInAnyTab } from "@/lib/live-call";
+import { useLeaveCall } from "@/lib/use-leave-call";
 import { useIsImmersive, useImmersiveViewport } from "@/lib/immersive";
 
 /**
@@ -460,6 +462,8 @@ function UserMenu({
   // explain where the app lives any more.
   const [sharing, setSharing] = React.useState(false);
   const updateReady = useUpdateReady();
+  // On a call, Reload asks first (use-leave-call.tsx).
+  const [leaveCall, leaveCallDialog] = useLeaveCall();
   // A picture that fails falls back to the initials, never the browser's
   // broken-image frame (see lib/use-image-fallback.ts).
   const avatarPic = useImageFallback(user?.avatar_url);
@@ -558,7 +562,7 @@ function UserMenu({
         <DropdownItem onSelect={() => openRaiseTicket()}>
           <MailIcon width={16} height={16} /> {t("shell.sendFeedback")}
         </DropdownItem>
-        <DropdownItem onSelect={() => (updateReady ? applyPendingUpdate() : window.location.reload())}>
+        <DropdownItem onSelect={() => void leaveCall(() => (updateReady ? applyPendingUpdate() : window.location.reload()))}>
           <RefreshIcon width={16} height={16} /> {t("shell.reloadApp")}
           {updateReady && (
             <span className="ml-auto inline-flex h-5 items-center rounded-full bg-primary px-1.5 text-[11px] font-bold leading-none text-primary-foreground">
@@ -594,6 +598,7 @@ function UserMenu({
           </DropdownItem>
         </div>
       </DropdownMenu>
+      {leaveCallDialog}
       <ShareAppDialog open={sharing} onClose={() => setSharing(false)} appName={document.title || "Praxis LS"} />
     </div>
   );
@@ -786,6 +791,7 @@ export function AppShell() {
   /** The sign-out question — see `onLogout` and sign-out-dialog.tsx. */
   const [signOutOpen, setSignOutOpen] = React.useState(false);
   const [signingOut, setSigningOut] = React.useState(false);
+  const [signOutOnCall, setSignOutOnCall] = React.useState(false);
   const [notesUnsaved, setNotesUnsaved] = React.useState(false);
   // `pwa` is the resolved installed-app identity (icon, app name, title-bar
   // treatment); `branding` is the in-app token layer. The title bar uses the
@@ -930,7 +936,10 @@ export function AppShell() {
    */
   async function onLogout() {
     setNotesUnsaved(false);
+    setSignOutOnCall(false);
     setSignOutOpen(true);
+    // The call may be in another tab: signing out here signs out all of them.
+    setSignOutOnCall(await onCallInAnyTab());
   }
 
   /** Signing out clears this device of notes, so what is not saved yet is saved
@@ -945,8 +954,12 @@ export function AppShell() {
         return;
       }
     }
-    setSignOutOpen(false);
+    // logout() ends the call first, wherever it is, and lets the last piece of
+    // its recording go up: the button says it is working meanwhile.
+    setSigningOut(true);
     await logout();
+    setSigningOut(false);
+    setSignOutOpen(false);
     navigate("/login", { replace: true });
   }
 
@@ -993,9 +1006,12 @@ export function AppShell() {
    * an environment it will never get to show.
    */
   const ENV_RELOAD_DELAY_MS = 450;
-  function switchEnv(next: Env) {
+  async function switchEnv(next: Env) {
     if (next === env) return;
     setSwitchingTo(next);
+    // The dialog said so (env-switcher.tsx). While this session can still speak
+    // for the call, and before the choice below sends it to the other side.
+    await endCallHere();
     void qc.cancelQueries({ queryKey: [TENANT_KEY, env] });
     disconnectCommsSocket();
     tokenStore.setEnv(next);
@@ -1409,6 +1425,7 @@ export function AppShell() {
             onSignOut={finishSignOut}
             busy={signingOut}
             email={user?.email ?? null}
+            onCall={signOutOnCall}
             warning={notesUnsaved ? tr("A note you wrote is not saved yet, because there is no connection. If you sign out now, it is lost.") : null}
           />
           {/* ON EVERY TOUCH SCREEN, Smart Comms included.

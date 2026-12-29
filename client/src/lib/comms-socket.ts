@@ -178,7 +178,7 @@ const retryDelay = (n: number) => Math.min(60_000, 2_000 * 2 ** Math.min(n, 5));
 const signedIn = () => !tokenStore.isLocked() && !!(tokenStore.getAccess() || tokenStore.getRefresh());
 
 /**
- * THE LINE THE SERVER HUNG UP (field note FN-3, 29/12/2026).
+ * THE LINE THE SERVER HUNG UP (field note FN-5, 29/12/2026).
  *
  * socket.io reconnects by itself after a line that DROPS. After a line the
  * server HANGS UP ("io server disconnect") it never does, by design, and
@@ -267,7 +267,7 @@ export function commsSocketReady(ms: number): Promise<boolean> {
  * one. The page behind the lock stays mounted, so everything that had
  * subscribed was still listening to the dead one: after a lock and unlock the
  * page did not ring, and live chat, the bell and new mail stayed silent as
- * well (field note FN-3). The object is kept now, closed and opened, so what
+ * well (field note FN-5). The object is kept now, closed and opened, so what
  * listens goes on listening.
  */
 export function getCommsSocket(opts?: { url?: string; host?: string }): Socket {

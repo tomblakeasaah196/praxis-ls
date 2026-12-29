@@ -23,6 +23,9 @@
  *   right person unlocking returns them to it — passkey, PIN or password, in
  *   that order, from the same panel the sign-in page uses.
  *
+ * A CALL GOES ON (owner, 29/12/2026). Locking is not hanging up: a small bar with
+ * the time, Mute and End Call, and no name (lock-call-bar.tsx).
+ *
  * The page title changes to say it is locked, so a tab strip or a task
  * switcher does not advertise which record was open.
  */
@@ -35,6 +38,8 @@ import { currentLocale, tr, tv } from "@/lib/i18n";
 import { sessionClock } from "@/lib/session-clock";
 import { SignInPanel } from "./sign-in-panel";
 import { lastSessionStore } from "@/lib/last-session";
+import { onCallInAnyTab } from "@/lib/live-call";
+import { LeaveCallQuestion, LockCallBar } from "@/features/comms/call/lock-call-bar";
 
 const SKIP = new Set(["SCRIPT", "STYLE", "LINK", "TEMPLATE", "NOSCRIPT", "META"]);
 
@@ -128,6 +133,12 @@ export function LockLayer({ maxAgeMin }: { maxAgeMin?: number }) {
   const [identity, setIdentity] = React.useState<typeof user>(null);
   const [host, setHost] = React.useState<HTMLElement | null>(null);
   const titleId = React.useId();
+  // "Not you?" while a call is on, here or in another tab: asked first.
+  const [leavingCall, setLeavingCall] = React.useState(false);
+  const switchAccount = async () => {
+    if (await onCallInAnyTab()) setLeavingCall(true);
+    else abandonLock();
+  };
   // Read through a ref: a branding refresh while locked must not re-run the
   // seal below, which would remount the panel and drop a half-typed PIN.
   const brandRef = React.useRef(brandName);
@@ -136,6 +147,7 @@ export function LockLayer({ maxAgeMin }: { maxAgeMin?: number }) {
   // Latch open on lock; only the panel's onDone (or leaving auth) closes it.
   React.useEffect(() => {
     if (status === "locked") {
+      setLeavingCall(false);
       setOpen(true);
       setReasonShown(lockReason);
       setIdentity(user);
@@ -190,6 +202,9 @@ export function LockLayer({ maxAgeMin }: { maxAgeMin?: number }) {
       </div>
 
       <LockClock />
+      {leavingCall
+        ? <LeaveCallQuestion onStay={() => setLeavingCall(false)} onLeave={abandonLock} />
+        : <LockCallBar />}
 
       <div className="login-card login-lock-card">
         <span className="login-lock-badge">
@@ -215,7 +230,7 @@ export function LockLayer({ maxAgeMin }: { maxAgeMin?: number }) {
               : null
           }
           reason={reasonText(reasonShown, lengthMin)}
-          onSwitchAccount={abandonLock}
+          onSwitchAccount={() => void switchAccount()}
           onDone={() => setOpen(false)}
         />
       </div>
