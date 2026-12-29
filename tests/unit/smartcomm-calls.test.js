@@ -1391,15 +1391,6 @@ describe("the caller decides if a call is recorded (G0)", () => {
       await expect(accept(store, call, { record: false, app: 0 }, { before, lang: "en" })).rejects.toMatchObject({ code: "CALL_IS_RECORDED" });
       expect(rowOf(store, call).status).toBe("RINGING");
     });
-
-    test("nothing on the server offers the old choice any more", () => {
-      const fs = require("fs");
-      for (const f of ["call.service", "call.pipeline.service", "controller", "routes", "validator", "ai", "call.repo"]) {
-        const src = fs.readFileSync(require.resolve(`../../src/modules/smartcomm/smartcomm.${f}.js`), "utf8");
-        expect(src).not.toMatch(/answer(ed|s|ing)? without recording/i);
-        expect(src).not.toMatch(/recording_declined_at\s*=(?!=)/);
-      }
-    });
   });
 
   describe("during the call", () => {

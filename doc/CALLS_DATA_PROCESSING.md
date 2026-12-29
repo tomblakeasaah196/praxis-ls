@@ -8,10 +8,11 @@ change to the vendors below (calls audit PR-6, G2).
 
 What the running product says, and to whom (owner decision, 26/12/2026):
 
-- **Everyone on a call** is told that it is recorded, before they answer and
-  all through it, and that the recording is turned into a transcript and a
-  summary with outside services the company uses (behind the ⓘ beside
-  "Recorded"). No company is named on a call.
+- **Everyone on a call** reads whether it is recorded, before they answer and
+  all through it: "This call is recorded." or "This call is not recorded." The
+  ring on a locked phone says it too. That the recording is turned into a
+  transcript and a summary with outside services the company uses is behind the ⓘ
+  beside that line. No company is named on a call.
 - **A settings administrator** (MOD-70 edit) sees the companies by name in
   Settings → Calls → "How Calls Are Processed". Everyone else who opens that
   page is told that outside services are used and that an administrator can say
@@ -27,9 +28,26 @@ receives nothing and is not listed.
 Call recording is **off** for a tenant until its settings administrator turns
 it on (Settings → Calls → "Record and summarise calls",
 `comms.call_recording.enabled`), and the `call_recording` feature must also be
-on. Even then, the person being called can choose **Answer without recording**;
-the server records that choice on the call (`comms_call.recording_declined_at`)
-and neither side records.
+on. Turning it on asks first whether the staff were told in writing.
+
+## Who decides, once it is on (owner decision, 29/12/2026)
+
+**The company tells its staff in writing that internal calls are recorded.
+Nobody can refuse.** The caller alone decides whether a call is recorded: it is,
+unless they untick **Record This Call** while it rings. The person called is told
+before answering and has nothing to choose. A caller who did not record can turn
+the recording on during the call; both hear two short notes and read "Recording
+started", and the transcript begins there. Once a call is recorded it cannot be
+stopped in that call.
+
+What the call keeps: `recording_on`, and when and by whom it was turned on during
+the call (`recording_on_at`, `recording_on_by`, also in the audit log). Of a call
+that is not recorded nothing is captured on either device, and the server refuses
+a part of it. Calls made before this rule, where the person called could still
+refuse, keep `recording_declined_at` and stay not recorded.
+
+This rule is for staff who were told in writing. It says nothing yet about guests
+or clients on a call.
 
 **What is said on mute is not recorded.** While a person is muted their part of
 the recording holds silence (since 29/12/2026; recordings made before that are

@@ -217,8 +217,10 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CALLEE_DND` | 409 | — |
 | `CALLEE_INACTIVE` | 422 | — |
 | `CALLER_BUSY` | 409 | — |
+| `CALL_IS_RECORDED` | 409 | — |
 | `CALL_KEY_REFUSED` | 401 | — |
 | `CALL_MOVED_ON` | 409 | — |
+| `CALL_NOT_RECORDED` | 409 | — |
 | `CALL_NOT_STARTED` | 409 | — |
 | `CANCELLED` | 409 | — |
 | `CAPABILITY_REQUIRED` | 403 | — |
@@ -808,6 +810,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ORDER_REOPENING` | — | — |
 | `ORIGINAL_GONE` | 410 | — |
 | `ORIGIN_MISMATCH` | 400 | — |
+| `OTHER_APP_OLD` | — | — |
 | `OTHER_COMPANY` | 409 | — |
 | `OTHER_PART` | 422 | — |
 | `OTP_COOLDOWN` | 429 | — |
@@ -1009,9 +1012,9 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `RECONCILIATION_LOCKED` | — | — |
 | `RECONCILIATION_UNSETTLED` | 422 | — |
 | `RECORDING_CLOSED` | 409 | — |
-| `RECORDING_DECLINED` | 409 | — |
 | `RECORDING_NOT_AUDIO` | — | — |
 | `RECORDING_OFF` | 409 | — |
+| `RECORDING_STAYS_ON` | 409 | — |
 | `RECORDING_TOO_LARGE` | 413 | — |
 | `RECORD_REQUIRED` | 422 | — |
 | `REFERENCED` | 409 | — |
