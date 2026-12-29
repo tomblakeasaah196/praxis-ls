@@ -99,6 +99,38 @@ const OVERFLOW_SIG = "ErrorStoreOverflow|fault reports dropped while the fault s
 
 /** signature -> pending row */
 const buffer = new Map();
+
+/**
+ * A TEST FAULT (capture-self-test.js) rides this same buffer and is written by
+ * the same statement, but inside a transaction that is read back and undone,
+ * so nobody can ever see it. Its payload carries `probe`, a function told how
+ * it went. It is never requeued, counted, spilled or broadcast.
+ */
+let connectFn = null;
+const connect = () => (connectFn ? connectFn() : require("../../services/platform/db").getOpsPool().connect());
+
+async function writeProbe(r) {
+  let client;
+  let broken;
+  try {
+    client = await connect();
+    await client.query("BEGIN");
+    const { rows } = await client.query(UPSERT, upsertParams(r));
+    const back = await client.query("SELECT message FROM platform.error_event WHERE error_id = $1", [rows[0].error_id]);
+    if (!back.rows[0] || back.rows[0].message !== r.message) throw new Error("the test fault was written but could not be read back");
+    r.probe({ ok: true });
+  } catch (err) {
+    r.probe({ ok: false, note: String((err && err.message) || err).slice(0, 300) });
+  } finally {
+    if (client) {
+      // A connection that cannot undo is closed, which undoes it.
+      await client.query("ROLLBACK").catch((err) => {
+        broken = err;
+      });
+      client.release(broken);
+    }
+  }
+}
 let timer = null;
 /** When the current timer is due, so a leading-edge request can pull it in. */
 let timerDueAt = 0;
@@ -272,6 +304,7 @@ function persist(payload) {
     const key = `${payload.tenant || ""}|${sig}`;
     const existing = buffer.get(key);
     if (existing) {
+      if (payload.probe) existing.probe = payload.probe; // the last test asked is the one answered
       existing.count += 1;
       existing.last_seen = payload.ts || new Date().toISOString();
       // People affected (Monitoring · Faults): every distinct person in the
@@ -280,6 +313,11 @@ function persist(payload) {
       addRoute(existing, payload);
       // A repeat is already on screen; only its count is moving. It rides the
       // long window, which is what keeps a hot loop to one statement.
+      return;
+    }
+
+    if (payload.probe && buffer.size >= HARD_MAX) {
+      payload.probe({ ok: false, note: "the fault store is full" });
       return;
     }
 
@@ -324,6 +362,7 @@ function persist(payload) {
       users: new Set(payload.user_id ? [String(payload.user_id)] : []),
       routes: new Map(),
       content_failures: 0,
+      ...(payload.probe ? { probe: payload.probe } : {}),
     });
     addRoute(buffer.get(key), payload);
 
@@ -541,6 +580,26 @@ ON CONFLICT (error_id, route) DO UPDATE SET
   last_seen       = GREATEST(platform.error_route.last_seen, EXCLUDED.last_seen),
   last_request_id = COALESCE(EXCLUDED.last_request_id, platform.error_route.last_request_id)`;
 
+const upsertParams = (r) => [
+  r.tenant_slug,
+  r.signature,
+  r.level,
+  r.origin,
+  r.message,
+  r.name,
+  JSON.stringify(r.frames),
+  r.raw_stack,
+  r.module,
+  r.route,
+  r.file_path,
+  r.line_number,
+  r.release,
+  r.env,
+  JSON.stringify(r.context),
+  r.last_seen,
+  r.count,
+];
+
 async function flush() {
   if (flushing || buffer.size === 0) return;
   flushing = true;
@@ -576,6 +635,10 @@ async function flush() {
     const query = db();
     for (let i = 0; i < batch.length; i += 1) {
       const r = batch[i];
+      if (r.probe) {
+        await writeProbe(r);
+        continue;
+      }
       // The database stopped answering on an earlier row: every row after it
       // would wait out its own connection timeout and fail the same way. Put
       // them back and try again after the backoff.
@@ -585,25 +648,7 @@ async function flush() {
       }
       let rows;
       try {
-        ({ rows } = await query(UPSERT, [
-          r.tenant_slug,
-          r.signature,
-          r.level,
-          r.origin,
-          r.message,
-          r.name,
-          JSON.stringify(r.frames),
-          r.raw_stack,
-          r.module,
-          r.route,
-          r.file_path,
-          r.line_number,
-          r.release,
-          r.env,
-          JSON.stringify(r.context),
-          r.last_seen,
-          r.count,
-        ]));
+        ({ rows } = await query(UPSERT, upsertParams(r)));
       } catch (err) {
         if (isContentFailure(err)) {
           // One bad row must not discard the rest of the batch.
@@ -653,7 +698,10 @@ async function flush() {
     // written, so every row goes back.
     logger.warn({ err }, "error-store: flush failed before writing, faults kept for retry");
     unreachable = true;
-    for (const r of batch) requeue(r);
+    for (const r of batch) {
+      if (r.probe) r.probe({ ok: false, note: String((err && err.message) || err).slice(0, 300) });
+      else requeue(r);
+    }
   } finally {
     flushing = false;
     if (unreachable) {
@@ -737,8 +785,11 @@ async function drain(timeoutMs = 3000) {
     timer = null;
     timerDueAt = 0;
   }
-  const left = [...buffer.values()];
+  const held = [...buffer.values()];
   buffer.clear();
+  // A test the ending process had no time for says nothing about capture.
+  for (const r of held) if (r.probe) r.probe({ stopping: true });
+  const left = held.filter((r) => !r.probe);
   const spilled = spill(left);
   if (spilled) logger.warn({ spilled, file: spillFile() }, "error-store: faults kept in the spill file for the next start");
   return { written: left.length === 0, spilled };
@@ -792,6 +843,9 @@ function setListener(fn) {
 function __setQuery(fn) {
   queryFn = fn;
 }
+function __setConnect(fn) {
+  connectFn = fn;
+}
 function __reset() {
   buffer.clear();
   if (timer) clearTimeout(timer);
@@ -806,7 +860,7 @@ function __reset() {
 }
 
 module.exports = {
-  persist, flush, drain, replaySpill, routeKey, setListener, __setQuery, __reset,
+  persist, flush, drain, replaySpill, routeKey, setListener, __setQuery, __setConnect, __reset,
   size: () => buffer.size,
   FLUSH_MS, LEADING_MS, HARD_MAX, OVERFLOW_SIG,
 };

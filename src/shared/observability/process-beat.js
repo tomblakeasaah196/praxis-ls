@@ -14,12 +14,16 @@
  * Also records what the process costs (resident memory, heap) and how late the
  * event loop runs, the first sign of a process doing too much on one thread.
  *
+ * The same minute also drives this process's test of its own fault capture,
+ * one minute after it starts and every ten minutes after (capture-self-test.js).
+ *
  * Never throws: a beat that fails to write is the same as a missed beat, and
  * that is exactly what the check reads it as.
  */
 const os = require("node:os");
 const { monitorEventLoopDelay } = require("node:perf_hooks");
 const { logger } = require("../../config/logger");
+const captureTest = require("./capture-self-test");
 
 const BEAT_MS = 60_000;
 /** Rows of processes gone this long are deleted, so the table stays one row per live process. */
@@ -87,7 +91,12 @@ function start(role) {
     histogram = null; /* @silent:teardown loop delay is a nice-to-have figure */
   }
   beat(role);
-  timer = setInterval(() => beat(role), BEAT_MS);
+  let minute = 0;
+  timer = setInterval(() => {
+    beat(role);
+    if (minute % captureTest.EVERY_MINUTES === 0) void captureTest.run(role, instanceOf(role));
+    minute += 1;
+  }, BEAT_MS);
   if (timer.unref) timer.unref();
 }
 
