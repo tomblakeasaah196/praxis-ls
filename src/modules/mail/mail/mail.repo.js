@@ -204,6 +204,22 @@ async function listSyncable(client) {
   )).rows;
 }
 
+/**
+ * Mailboxes no sync reaches whose stored mail the one-time correction
+ * (tidy.service) still has work in. One that is only refused or switched off
+ * keeps its Trash for the day its server answers; one no longer used has none.
+ */
+async function listToPutRight(client) {
+  return (await client.query(
+    `SELECT * FROM email_connection
+      WHERE status IN ('ERROR', 'DISABLED', 'ARCHIVED')
+        AND COALESCE(tidy_pass->>'done', '') <> 'true'
+        AND (status = 'ARCHIVED' OR COALESCE(tidy_pass->'steps'->'drafts'->>'done', '') <> 'true'
+             OR COALESCE(tidy_pass->'steps'->'copies'->>'done', '') <> 'true')
+      ORDER BY created_at`,
+  )).rows;
+}
+
 /** Find a connection by mailbox address + provider (OAuth reconnect / upsert). */
 /**
  * The connection for an address, the one still in use first.
@@ -437,7 +453,7 @@ async function searchRecipients(client, q, { sources = [], limit = 20 } = {}) {
 
 module.exports = {
   listIdentities, listSentLog, listInbox, updateIdentity, upsertIdentity, archiveIdentity, setBindingsForIdentity,
-  insertConnection, getConnection, updateConnection, listConnections, listSyncable, findByAddress, listRenewable, setCursor, setError,
+  insertConnection, getConnection, updateConnection, listConnections, listSyncable, listToPutRight, findByAddress, listRenewable, setCursor, setError,
   hasSmtpCredentials,
   setDefaultConnection, ensureDefaultConnection, claimConnectionIfUnowned,
 

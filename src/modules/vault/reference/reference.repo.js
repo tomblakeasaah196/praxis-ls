@@ -9,7 +9,7 @@
  */
 "use strict";
 
-const DOC_COLS = "document_id, title_en, title_fr, topic, region, created_at, updated_at";
+const DOC_COLS = "document_id, title_en, title_fr, topic, region, created_by, created_at, updated_at";
 // The name kept when it was removed, unless its owner is behind the company wall for this reader.
 const OWN_COLS = `removed_at, moved_from_doc_id,
   COALESCE((SELECT p.full_name FROM person_seen p WHERE p.user_id = removed_by AND p.behind_wall), removed_by_name) AS removed_by_name`;
@@ -67,6 +67,20 @@ function repoFor(scope) {
       [d.title_en || null, d.title_fr || null, d.topic, d.region, actorId || null],
     );
     return rows[0].document_id;
+  }
+
+  /** Who added the document an address is about, by whichever of its parts it names: undefined when there is none. */
+  async function addedBy(db, { documentId = null, editionId = null, fileId = null, uploadId = null }) {
+    const { rows } = await db.query(
+      `SELECT d.created_by FROM ${t("document")} d
+        WHERE d.document_id = $1::uuid OR EXISTS (
+          SELECT 1 FROM ${t("edition")} e WHERE e.document_id = d.document_id
+             AND (e.edition_id = $2::uuid
+                  OR e.edition_id = (SELECT f.edition_id FROM ${t("file")} f WHERE f.file_id = $3::uuid)
+                  OR e.edition_id = (SELECT u.edition_id FROM ${t("upload")} u WHERE u.upload_id = $4::uuid)))`,
+      [documentId, editionId, fileId, uploadId],
+    );
+    return rows[0]?.created_by;
   }
 
   async function changeDocument(db, id, change) {
@@ -478,7 +492,7 @@ function repoFor(scope) {
   }
 
   return {
-    documents, one, createDocument, changeDocument, lock, createEdition, edition, changeEdition, deleteEdition, replaceOthers, publishEdition,
+    documents, one, createDocument, addedBy, changeDocument, lock, createEdition, edition, changeEdition, deleteEdition, replaceOthers, publishEdition,
     unpublishEdition, ...(own ? {} : { setAskAgain, askAgainBy }), createFile, file, changeFile, deleteFiles, goLive, saveWords, pages, pageMap, chapters, outline, saveHeadings, unlisted, unread, nextPicture, savePicture, pageLanguages, languageSeen, finishScan, setScan, scansLeft, places,
     holdFile, savePassages, cutBy, uncut, unlearnt, learn, having, nearest, createUpload, upload, recordPiece, takeUpload,
     staleUploads, uploadsOf, deleteDocument,

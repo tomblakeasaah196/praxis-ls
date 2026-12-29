@@ -71,6 +71,7 @@ export const SHARED_OPTIMIZE_INCLUDE = [
   "@praxis/shared/rules/verify-code",
   "@praxis/shared/text/fuzzy-match",
   "@praxis/shared/text/number-text",
+  "@praxis/shared/text/sentences",
   "@praxis/shared/text/which-language",
   "@praxis/shared/zod-messages",
 ];

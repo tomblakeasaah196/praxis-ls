@@ -146,6 +146,10 @@ type NewMessageProps = {
    * the default, would change who the message comes from without saying so.
    */
   draft?: api.Draft | null;
+  /** What came with that draft when it was begun outside Praxis: its pictures, and files left behind. */
+  begunOutside?: api.ContinuedDraft | null;
+  /** The newest save was taken from the mailbox instead: the caller opens on it. */
+  onReopened?: (from: api.ContinuedDraft) => void;
   /**
    * The mailbox the caller is already working in, if it knows one.
    *
@@ -239,6 +243,8 @@ function MessageForm({
   conversationRefs = [],
   languageNote = null,
   draft = null,
+  begunOutside = null,
+  onReopened,
   connectionId = null,
   connected,
   onRetried,
@@ -281,6 +287,8 @@ function MessageForm({
             connectionId={sender.mailbox}
             mailboxKind={chosen?.kind || null}
             draft={draft}
+            begunOutside={begunOutside}
+            onReopened={onReopened}
             kind={draft?.kind || "NEW"}
             attach={{ on: sender.attach, conversation: sender.conversation }}
             threadId={isNew ? null : draft?.email_thread_id || null}

@@ -191,13 +191,13 @@ export function ReferencePage() {
   const wantsEdit = params.get("edit") === "1";
   React.useEffect(() => {
     if (!wantsEdit || !documents) return;
-    if (canAdd && selected?.scope === "own") setEditing(selected);
+    if (selected?.can_change) setEditing(selected);
     setParams((prev) => {
       const p = new URLSearchParams(prev);
       p.delete("edit");
       return p;
     }, { replace: true });
-  }, [wantsEdit, documents, selected, canAdd, setParams]);
+  }, [wantsEdit, documents, selected, setParams]);
 
   const narrowed = Boolean(q.trim() || topic || region || whose !== "all");
   const clear = () => {
@@ -257,7 +257,7 @@ export function ReferencePage() {
   };
 
   const actionsFor = (d: ReferenceDocument) =>
-    canAdd && d.scope === "own" ? (
+    d.can_change ? (
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="outline" onClick={() => setEditing(d)}>
           {d.edition && d.draft ? tr("Continue New Edition") : tr("Edit")}

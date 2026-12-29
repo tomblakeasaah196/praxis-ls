@@ -29,7 +29,6 @@ import { useEditor, type Editor, type JSONContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Underline from "@tiptap/extension-underline";
 import Link from "@tiptap/extension-link";
-import Image from "@tiptap/extension-image";
 import Placeholder from "@tiptap/extension-placeholder";
 import CharacterCount from "@tiptap/extension-character-count";
 import TextStyle from "@tiptap/extension-text-style";
@@ -42,6 +41,7 @@ import TableRow from "@tiptap/extension-table-row";
 import TableCell from "@tiptap/extension-table-cell";
 import TableHeader from "@tiptap/extension-table-header";
 import { ErpBlock } from "./erp-block";
+import { mailImage } from "./mail-image";
 import { tr } from "@/lib/i18n";
 
 /**
@@ -68,11 +68,14 @@ export function useComposerEditor({
   placeholder,
   onChange,
   editable = true,
+  pictures = null,
 }: {
   initial?: JSONContent | null;
   placeholder?: string;
   onChange?: (doc: JSONContent) => void;
   editable?: boolean;
+  /** A draft begun outside Praxis: the pictures in its text, by content id. Read once, at mount. */
+  pictures?: Record<string, string> | null;
 }): Editor | null {
   const changeRef = React.useRef(onChange);
   changeRef.current = onChange;
@@ -93,7 +96,7 @@ export function useComposerEditor({
           protocols: ["http", "https", "mailto", "tel"],
           HTMLAttributes: { rel: "noopener noreferrer", target: "_blank" },
         }),
-        Image.configure({ inline: false, allowBase64: false }),
+        mailImage(pictures),
         Placeholder.configure({ placeholder: placeholder || tr("Write your message…") }),
         CharacterCount,
         TextStyle,
