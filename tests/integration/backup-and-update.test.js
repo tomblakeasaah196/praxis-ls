@@ -256,6 +256,34 @@ d("a backup and an update side by side", () => {
       await close(change);
     }, 60_000);
 
+    test("asked to stop while pg_dump waits, it lets go of everything at once (fault 10197f7c)", async () => {
+      const dest = path.join(dir, "stopped.dump");
+      const change = await open("change");
+      const stop = new AbortController();
+      let alone = null;
+      const session = listen(async (text) => {
+        if (alone || !/count\(\*\)::bigint.*"public"\."z_last"/.test(text)) return;
+        await change.query("BEGIN");
+        alone = change.query("LOCK TABLE a_first IN ACCESS EXCLUSIVE MODE");
+        await someoneWaitsAlone("a_first");
+      });
+      const dump = _internal.dumpDatabase(conn, "unused", dest, { tries: 4, pauseMs: 20_000, lockWaitMs: 8_000, signal: stop.signal });
+      const ended = dump.then(() => null, (err) => err);
+      await until(
+        "pg_dump waits for the table",
+        "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE relation = 'a_first'::regclass AND mode = 'AccessShareLock' AND NOT granted) AS yes",
+      );
+      stop.abort();
+      expect((await ended).name).toBe("BackupInterrupted");
+      expect(session.tries()).toBe(1);
+      expect(fs.existsSync(dest)).toBe(false);
+      expect(fs.existsSync(`${dest}.partial`)).toBe(false);
+      await alone; // the snapshot and every table went with it
+      await change.query("ROLLBACK");
+      await until("neither session is left", "SELECT NOT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND application_name IN ('praxis-backup-set', 'pg_dump')) AS yes");
+      await close(change);
+    }, 60_000);
+
     test("a table held alone while the sizes are measured is a reason to start again, not a broken dump", async () => {
       const change = await open("change");
       await change.query("BEGIN");
