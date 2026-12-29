@@ -27,6 +27,8 @@ import { reportClientError } from "./error-reporting";
 import { REAL_OUTAGE_MS, lastAnsweredAt } from "./connection";
 
 let socket: Socket | null = null;
+/** WE closed it (locked, signed out): only a sign-in opens it again. */
+let closedByUs = false;
 let authRetries = 0;
 let authRetryTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -41,8 +43,8 @@ let authRetryTimer: ReturnType<typeof setTimeout> | undefined;
  * socket.io connects over ordinary requests and moves up to a websocket by
  * itself where one works.
  *
- * Kept for the life of the page, and for the socket made after a sign-in: the
- * network that needed it is still the network. Every socket is on one server
+ * Kept for the life of the page, through a lock and a new sign-in: the network
+ * that needed it is still the network. Every socket is on one server
  * at a time (the second is nginx's `backup`), which this way in needs.
  */
 const FAILURES_BEFORE_SECOND_WAY = 2;
@@ -173,6 +175,73 @@ if (typeof document !== "undefined") {
  *  hammered, and one that was only mid-deploy is back within seconds. */
 const retryDelay = (n: number) => Math.min(60_000, 2_000 * 2 ** Math.min(n, 5));
 
+const signedIn = () => !tokenStore.isLocked() && !!(tokenStore.getAccess() || tokenStore.getRefresh());
+
+/**
+ * THE LINE THE SERVER HUNG UP (field note FN-3, 29/12/2026).
+ *
+ * socket.io reconnects by itself after a line that DROPS. After a line the
+ * server HANGS UP ("io server disconnect") it never does, by design, and
+ * nothing here knew. Every update cut every page that way: no rings, no live
+ * chat, no `call:ended`, until somebody reloaded. The server closes its lines
+ * now instead of hanging them up (shared/http/drain.js), and a page that is
+ * hung up on anyway asks again after a second, for as long as it is signed in.
+ */
+const HUNG_UP_RETRY_MS = 1_000;
+let hungUpTimer: ReturnType<typeof setTimeout> | undefined;
+
+/**
+ * Connect NOW if the line is down, instead of at the next retry.
+ *
+ * socket.io's retries are up to 5 s apart, and a browser slows a hidden page's
+ * timers far below that. `disconnect().connect()` drops the wait and tries at
+ * once; `connect()` alone does nothing while a retry is waiting its turn.
+ *
+ * Returning to a page fires `visibilitychange` and `focus` together, and an
+ * attempt that has only just begun must not be thrown away for a new one, so
+ * these ask at most once a second.
+ */
+const NUDGE_GAP_MS = 1_000;
+let lastNudge = 0;
+
+export function reconnectCommsSocketNow(): void {
+  if (!socket || closedByUs || socket.connected || !signedIn()) return;
+  const now = Date.now();
+  if (now - lastNudge < NUDGE_GAP_MS) return;
+  lastNudge = now;
+  clearTimeout(hungUpTimer);
+  socket.disconnect().connect();
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("online", reconnectCommsSocketNow);
+  window.addEventListener("focus", reconnectCommsSocketNow);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") reconnectCommsSocketNow();
+  });
+}
+
+/**
+ * True once the live connection is up; false when it is not back within
+ * `ms`. Whoever is about to depend on it (a call being dialled or answered)
+ * asks here first.
+ */
+export function commsSocketReady(ms: number): Promise<boolean> {
+  const s = getCommsSocket();
+  if (s.connected) return Promise.resolve(true);
+  reconnectCommsSocketNow();
+  return new Promise((resolve) => {
+    const done = (up: boolean) => {
+      clearTimeout(timer);
+      s.off("connect", onUp);
+      resolve(up);
+    };
+    const onUp = () => done(true);
+    const timer = setTimeout(() => done(s.connected), ms);
+    s.on("connect", onUp);
+  });
+}
+
 /**
  * Lazily create (or reuse) the shared authenticated socket.
  *
@@ -191,20 +260,41 @@ const retryDelay = (n: number) => Math.min(60_000, 2_000 * 2 ** Math.min(n, 5));
  * Now `auth` is a callback socket.io calls on every attempt, so it always
  * sends the current token; and a refusal that a fresh token cures refreshes
  * the session and reconnects.
+ *
+ * ── ONE SOCKET FOR THE LIFE OF THE PAGE ─────────────────────────────────────
+ *
+ * Locking the screen used to throw the socket away, and unlocking made a new
+ * one. The page behind the lock stays mounted, so everything that had
+ * subscribed was still listening to the dead one: after a lock and unlock the
+ * page did not ring, and live chat, the bell and new mail stayed silent as
+ * well (field note FN-3). The object is kept now, closed and opened, so what
+ * listens goes on listening.
  */
 export function getCommsSocket(opts?: { url?: string; host?: string }): Socket {
   if (socket && socket.connected) return socket;
+  if (socket && closedByUs && signedIn()) {
+    closedByUs = false;
+    socket.sendBuffer = [];
+    socket.connect();
+  }
   if (!socket) {
     const host = opts?.host || window.location.hostname;
     const s = io(opts?.url || "/", {
       autoConnect: true,
-      transports: secondWay ? BOTH_WAYS : FIRST_WAY,
+      transports: FIRST_WAY,
       auth: (cb) => cb({ token: tokenStore.getAccess(), env: tokenStore.getEnv(), host }),
     });
     s.on("connect", () => {
       authRetries = 0;
       transportFailures = 0;
       restartRun();
+    });
+    s.on("disconnect", (reason) => {
+      if (reason !== "io server disconnect") return;
+      clearTimeout(hungUpTimer);
+      hungUpTimer = setTimeout(() => {
+        if (!closedByUs && !s.connected && signedIn()) s.connect();
+      }, HUNG_UP_RETRY_MS);
     });
     s.on("connect_error", (err: Error) => {
       if (!AUTH_ERRORS.has(err?.message)) {
@@ -218,23 +308,32 @@ export function getCommsSocket(opts?: { url?: string; host?: string }): Socket {
       clearTimeout(authRetryTimer);
       authRetryTimer = setTimeout(() => {
         void tryRefresh().then((ok) => {
-          if (socket === s && !s.connected && (ok || tokenStore.getAccess())) s.connect();
+          if (!closedByUs && !s.connected && (ok || tokenStore.getAccess())) s.connect();
         });
       }, retryDelay(authRetries++));
     });
     socket = s;
+    closedByUs = false;
   }
   return socket;
 }
 
+/**
+ * Close it: the screen locked, or the person signed out. The socket is
+ * authenticated as THEM, so the line goes at once, and so does anything still
+ * waiting to be sent: socket.io keeps what is emitted while it is down and
+ * sends it on the next connection, which could be the next person's.
+ */
 export function disconnectCommsSocket() {
   clearTimeout(authRetryTimer);
+  clearTimeout(hungUpTimer);
   authRetries = 0;
+  lastNudge = 0;
   restartRun();
-  if (socket) {
-    socket.disconnect();
-    socket = null;
-  }
+  if (!socket) return;
+  closedByUs = true;
+  socket.disconnect();
+  socket.sendBuffer = [];
 }
 
 type Handlers = Record<string, (payload: any) => void>;

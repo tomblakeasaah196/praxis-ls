@@ -229,9 +229,11 @@ function initSocket(httpServer) {
   io.on("connection", (socket) => {
     const { tenantSlug, userId, tenant } = socket.data;
 
-    // APP-01: which build this server serves. Every app reconnects within
-    // seconds of a deploy (the old process is gone), so this is how an open
-    // app learns of a release without waiting for its five-minute poll. The
+    // APP-01: which build this server serves. An app that was on the process a
+    // deploy stopped connects again within a second or two, because that
+    // process closes its connections rather than telling them to go
+    // (shared/http/drain.js, step 2), so this is how an open app learns of a
+    // release without waiting for its five-minute poll. The
     // app compares it with its own and, when they differ, asks its service
     // worker to fetch the new build; the banner follows. Nothing reloads.
     const build = appBuild.currentBuild();
