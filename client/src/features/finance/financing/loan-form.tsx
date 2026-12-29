@@ -28,6 +28,7 @@ import { tn, tr, tv } from "@/lib/i18n";
 import * as api from "@/lib/financing-api";
 import { useBaseCurrency, useDecimalsOf } from "@/lib/use-base-currency";
 import { useResource, errMsg } from "@/lib/use-resource";
+import { useRevealInvalid } from "@/lib/use-reveal-invalid";
 import { ScheduleTable } from "./loan-table";
 import { AccountSelect, FeesEditor, FilesEditor, RemindersEditor, TableEditor } from "./loan-parts";
 import {
@@ -104,6 +105,7 @@ export function LoanForm({
   const arrives = !lent && !d.opening && (use === "LOAN" || use === "DISCOUNT");
   const line = choices.data?.lines.find((l) => l.debt_engagement_id === d.line_id) || null;
   const { input, errors: found } = check(d);
+  const { formRef, reveal } = useRevealInvalid<HTMLFormElement>();
   const errors = tried ? found : {};
   const at = (key: string) => (errors[key] ? tr(errors[key]) : undefined);
   const cost = preview(d, { decimals, limit: line?.limit ?? null });
@@ -139,6 +141,7 @@ export function LoanForm({
         files: m.files || Object.keys(found).some((k) => k.startsWith("files")),
         details: m.details || ["penalty_rate", "early_fee_percent"].some((k) => found[k]),
       }));
+      reveal();
       return;
     }
     setBusy(true);
@@ -160,7 +163,7 @@ export function LoanForm({
       {choices.loading ? <LoadingRow /> : null}
       {choices.error ? <ErrorState message={choices.error} /> : null}
       {choices.data ? (
-        <form className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]" onSubmit={submit} noValidate>
+        <form ref={formRef} className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]" onSubmit={submit} noValidate>
           <div className="min-w-0 space-y-6">
             <Part title={tr("The Credit")}>
               {!loan && (

@@ -65,8 +65,9 @@ const partyFields = {
   kind: z.enum(Object.keys(loan.PARTY_KINDS)),
   name: requiredText("Name").max(200),
   contact_name: text(200),
-  phone,
-  email,
+  // Not everybody who lends gives both: an empty box is no phone, not a wrong one (INV-40).
+  phone: blank(phone),
+  email: blank(email),
   notes: text(1000),
 };
 const party = z.object(partyFields).strict();
@@ -299,8 +300,9 @@ const yes = z.preprocess((v) => (v === "true" ? true : v === undefined || v === 
 /**
  * A payment to ask for: an instalment of the table (`line_id`), everything that
  * is left, or an amount, which pays the interest owed first and then the
- * principal. `fees` left out are the table's own. `on` is the day it will be
- * paid, when everything is repaid later than today.
+ * principal. `fees` left out are the table's own, and `penalty` what the rate
+ * agreed gives for paying late. `on` is the day it will be paid, when everything
+ * is repaid later than today.
  */
 const repayOf = (more) => z.object({
   ...more,
@@ -308,6 +310,7 @@ const repayOf = (more) => z.object({
   everything: yes,
   amount: blank(positiveAmount),
   fees: blank(notNegative),
+  penalty: blank(notNegative),
   on: blank(isoDate),
 }).strict()
   .refine((r) => r.line_id || r.everything || r.amount, { message: "Enter the amount.", path: ["amount"] })

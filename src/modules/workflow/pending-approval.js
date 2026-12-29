@@ -29,35 +29,53 @@ async function viewerOf(req) {
   };
 }
 
-async function roleName(client, roleId) {
-  if (!roleId) return null;
-  const { rows } = await client.query(`SELECT name FROM ${await identityPrefix(client)}role WHERE role_id = $1`, [roleId]);
-  return rows[0] ? rows[0].name : null;
+async function roleNames(client, roleIds) {
+  const ids = [...new Set(roleIds.filter(Boolean))];
+  if (!ids.length) return new Map();
+  const { rows } = await client.query(`SELECT role_id, name FROM ${await identityPrefix(client)}role WHERE role_id = ANY($1::uuid[])`, [ids]);
+  return new Map(rows.map((r) => [r.role_id, r.name]));
 }
 
 /**
- * Null when nothing waits, otherwise:
+ * What waits on each of these records: a Map of entity_ref to
  *   approval_task_id  what Approve and Reject answer
+ *   decision          "validate" or "approve": what a yes is called at this step
+ *   on_record         no chain: it is decided on the record's own screen
  *   waits_for         the person named by the step, or the role that answers it
  *   may_decide        the reader may answer it: it is on their list, and it is
  *                     not their own request (the CEO may, and is asked first)
  *   can_override      it is their own request, and they are the CEO
+ * A record nothing waits on is absent.
  */
-async function pendingApprovalFor(req, entityRef) {
+async function pendingApprovalsFor(req, entityRefs) {
+  const refs = [...new Set(entityRefs)];
+  if (!refs.length) return new Map();
   const viewer = await viewerOf(req);
   return req.tenantDb(async (client) => {
-    const ask = (who) => repo.listApprovals(client, { status: "PENDING", entity_ref: entityRef, limit: 1 }, who);
-    const [task] = await ask(null);
-    if (!task) return null;
-    const own = Boolean(viewer.userId && String(task.raised_by || "") === String(viewer.userId));
-    const listed = (await ask(viewer)).length > 0;
-    return {
-      approval_task_id: task.approval_task_id,
-      waits_for: task.assigned_user_name || (await roleName(client, task.assigned_role_id)),
-      may_decide: listed && (!own || viewer.isCeo),
-      can_override: own && viewer.isCeo,
-    };
+    const ask = (who) => repo.listApprovals(client, { status: "PENDING", entity_refs: refs }, who);
+    const tasks = await ask(null);
+    if (!tasks.length) return new Map();
+    const listed = new Set((await ask(viewer)).map((t) => t.approval_task_id));
+    const roles = await roleNames(client, tasks.map((t) => t.assigned_role_id));
+    const out = new Map();
+    for (const task of tasks) {
+      // Newest first: the last one opened is the one that waits.
+      if (out.has(task.entity_ref)) continue;
+      const own = Boolean(viewer.userId && String(task.raised_by || "") === String(viewer.userId));
+      out.set(task.entity_ref, {
+        approval_task_id: task.approval_task_id,
+        decision: task.step_kind === "VALIDATE" ? "validate" : "approve",
+        on_record: task.decided_on_record === true,
+        waits_for: task.assigned_user_name || roles.get(task.assigned_role_id) || null,
+        may_decide: listed.has(task.approval_task_id) && (!own || viewer.isCeo),
+        can_override: own && viewer.isCeo,
+      });
+    }
+    return out;
   });
 }
 
-module.exports = { viewerOf, pendingApprovalFor };
+/** The same for one record. Null when nothing waits. */
+const pendingApprovalFor = async (req, entityRef) => (await pendingApprovalsFor(req, [entityRef])).get(entityRef) || null;
+
+module.exports = { viewerOf, pendingApprovalFor, pendingApprovalsFor };

@@ -81,7 +81,7 @@ d("the next leg of a cash request (real Postgres)", () => {
     await chainOn("disbursal.validated");
     const id = await draft();
     const ref = `cash_request:${id}`;
-    const move = (to, actor, more = {}) => requests.transition(c, { id, to, actor, ...more });
+    const move = (to, actor) => requests.transition(c, { id, to, actor });
     const status = async () => (await requests.get(c, id)).status;
     const askedBy = async () => (await waiting(ref)).requested_by;
     /** One transaction has one clock, so what is done so far moves an hour back. */
@@ -99,7 +99,8 @@ d("the next leg of a cash request (real Postgres)", () => {
     // Refused on the second leg, reopened, and submitted again by a colleague.
     await answer(ref, "reject", "Buy it from the usual shop.");
     expect(await told(ref, "approval.rejected")).toEqual([clerk.user_id]);
-    await move("REJECTED", boss, { reason: "Buy it from the usual shop." });
+    // Refused in its chain, the request is refused: nobody has to say it twice (INV-42).
+    expect(await status()).toBe("REJECTED");
     await move("DRAFT", clerk);
     await anHourLater();
     await move("SUBMITTED", colleague);

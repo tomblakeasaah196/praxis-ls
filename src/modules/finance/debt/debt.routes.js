@@ -5,9 +5,9 @@
  *   create   record a loan, which sends it for approval
  *   edit     correct one nobody approved, cancel it; its details, files,
  *            reminders and the bank's table once it runs; ask for a payment,
- *            record money a borrower paid back
- *   approve  approve or refuse (never one you recorded), say the money came in
- *            or take that back, a penalty, close a credit line
+ *            record money a borrower paid back, a penalty or a new rate
+ *   approve  approve or refuse any of these (never one you recorded), say the
+ *            money came in or take that back, close a credit line
  *
  * Money never leaves from here (15530, TRX-34): a repayment, a loan we grant
  * and a fee paid apart are payment requests, approved in Payments.
@@ -47,7 +47,7 @@ router.post("/:id/reject", requirePermission(MODULE, "approve"), validator.reaso
 router.post("/:id/receive", requirePermission(MODULE, "approve"), validator.receive, controller.receive);
 router.post("/:id/undo-receive", requirePermission(MODULE, "approve"), validator.reason, controller.undoReceive);
 router.post("/:id/interest", requirePermission(MODULE, "edit"), controller.interest);
-router.post("/:id/rate", requirePermission(MODULE, "approve"), validator.rate, controller.rate);
+router.post("/:id/rate", requirePermission(MODULE, "edit"), validator.rate, controller.rate);
 router.get("/:id/proposal", requirePermission(MODULE, "view"), validator.proposal, controller.proposal);
 router.post("/:id/ask", requirePermission(MODULE, "edit"), validator.repay, controller.ask);
 router.post("/:id/ask-fee", requirePermission(MODULE, "edit"), validator.askFee, controller.askFee);
@@ -57,7 +57,11 @@ router.post("/:id/repayments", requirePermission(MODULE, "edit"), validator.repa
 router.post("/:id/repayments/:repaymentId/approve", requirePermission(MODULE, "approve"), controller.approveRepaid);
 router.post("/:id/repayments/:repaymentId/reject", requirePermission(MODULE, "approve"), validator.reason, controller.rejectRepaid);
 router.post("/:id/repayments/:repaymentId/withdraw", requirePermission(MODULE, "edit"), controller.withdrawRepaid);
-router.post("/:id/penalty", requirePermission(MODULE, "approve"), validator.charge, controller.penalty);
+router.post("/:id/penalty", requirePermission(MODULE, "edit"), validator.charge, controller.penalty);
+// A penalty or a new rate, recorded by one and decided by another (INV-39).
+router.post("/:id/changes/:changeId/approve", requirePermission(MODULE, "approve"), controller.approveChange);
+router.post("/:id/changes/:changeId/reject", requirePermission(MODULE, "approve"), validator.reason, controller.rejectChange);
+router.post("/:id/changes/:changeId/withdraw", requirePermission(MODULE, "edit"), controller.withdrawChange);
 router.post("/:id/close", requirePermission(MODULE, "approve"), validator.close, controller.close);
 
 module.exports = { basePath: "/financing", feature: "finance.debt", router };

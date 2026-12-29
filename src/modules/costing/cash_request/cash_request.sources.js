@@ -342,6 +342,7 @@ const LOAN_REPAYMENT = {
       on: paidOn, entryId: entry.entry_id, cashRequestId: cr.cash_request_id, treasuryAccountId, actor,
     });
   },
+  onReleased: (client, { cr }) => loanRequests().released(client, { cashRequestId: cr.cash_request_id }),
 };
 
 const loanRequests = () => require("../../finance/debt/debt.request");
@@ -392,11 +393,10 @@ const LOAN_ADVANCE = {
       lines: [{ label: "Loan granted " + name, settle_account: loan.coa_code }],
     };
   },
-  async onPaid(client, { sourceId, paidOn, entry, fullyPaid, treasuryAccountId, actor }) {
-    await require("../../finance/debt/debt.service").paidOut(client, {
-      id: sourceId, paidOn, entry, fullyPaid, treasuryAccountId, actor,
-    });
+  async onPaid(client, { sourceId, paidOn, entry, treasuryAccountId, actor }) {
+    await require("../../finance/debt/debt.service").paidOut(client, { id: sourceId, paidOn, entry, treasuryAccountId, actor });
   },
+  onReleased: (client, { sourceId, actor }) => require("../../finance/debt/debt.service").payoutClosed(client, { id: sourceId, actor }),
 };
 
 /* ── A fee of a loan, paid apart from it (Financing, MOD-53) ─────────────────── */

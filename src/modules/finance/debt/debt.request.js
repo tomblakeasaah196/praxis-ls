@@ -19,6 +19,7 @@ const tables = require("./debt.table");
 const monthly = require("./debt.interest");
 const costs = require("./debt.costs");
 const repayments = require("./debt.repayment");
+const penalties = require("./debt.penalty");
 const { ref } = require("./debt.entries");
 const numbering = require("../../../services/documents/numbering.service");
 const { audit, resolveActorId } = require("../../../shared/events/emit");
@@ -46,17 +47,23 @@ async function held(client, id) {
 
 /* ── What the payment request asks the loan (cash_request.sources) ───────── */
 
-/** The lines of a repayment's request: principal and interest on the lender's own account, its fees as a cost. */
-async function repaymentLines(client, row, part) {
-  const loan = await repo.get(client, row.debt_engagement_id);
-  const p = await repayments.proposal(client, loan, {
-    lineId: part.line_id || null, everything: part.everything === true, amount: part.amount ?? null, fees: part.fees ?? null,
+/** What a request asks for, by what it names of the loan: an instalment, an amount, or everything. */
+async function worked(client, loan, part) {
+  return repayments.proposal(client, loan, {
+    lineId: part.line_id || null, everything: part.everything === true, amount: part.amount ?? null, fees: part.fees ?? null, penalty: part.penalty ?? null,
     on: part.on || null, today: await today(client, loan), decimals: await decimalsOf(client, loan.currency),
   });
+}
+
+/** The lines of a repayment's request: principal, interest and penalty on the lender's own account, its fees as a cost. */
+async function repaymentLines(client, row, part) {
+  const loan = await repo.get(client, row.debt_engagement_id);
+  const p = await worked(client, loan, part);
   const lender = await accounts.usable(client, row.coa_code);
   const lines = [
     { label: "Principal", budget_amount: p.principal, settle_account: lender },
     { label: "Interest", budget_amount: p.interest, settle_account: lender },
+    { label: "Penalty", budget_amount: p.penalty, settle_account: lender },
   ];
   if (p.fees > 0) lines.push({ label: "Fees", budget_amount: p.fees, settle_account: await accounts.usableRole(client, "bank_charges") });
   const of = [loan.doc_number, p.line ? `instalment of ${dayFirst(p.line.due_on)}` : part.everything ? "repaid in full" : ""].filter(Boolean).join(", ");
@@ -68,8 +75,9 @@ async function beforePaid(client, { id, cashRequestId, amount, on, actor }) {
   const row = await held(client, id);
   if (!monthly.runs(row) && row.status === "ACTIVE") return null;
   const day = await today(client, row);
+  await penalties.enter(client, row, { cashRequestId, on, actor });
   const line = tables.standing(await repo.lines(client, id), { loan: await repo.get(client, id), today: day }).find((l) => l.cash_request_id === cashRequestId) || null;
-  return repayments.prepare(client, row, { amount, on, today: day, line, decimals: await decimalsOf(client, row.currency), actor });
+  return repayments.prepare(client, row, { amount, on, today: day, line, asked: await repo.penaltyAsked(client, cashRequestId), decimals: await decimalsOf(client, row.currency), actor });
 }
 
 /** A repayment was paid: `plan` is what `beforePaid` answered, or its two parts as they were asked. */
@@ -88,12 +96,12 @@ const log = (client, id, after, actor) => audit(client, {
 });
 
 /** What a payment would be, before it is asked for: read by the window that asks. */
-async function proposal(client, { id, lineId = null, everything = false, amount = null, on = null }) {
+async function proposal(client, { id, lineId = null, everything = false, amount = null, penalty = null, on = null }) {
   const loan = await repo.get(client, id);
   if (!loan) return null;
   assertRepaid(loan);
-  const p = await repayments.proposal(client, loan, { lineId, everything, amount, on, today: await today(client, loan), decimals: await decimalsOf(client, loan.currency) });
-  return { principal: p.principal, interest: p.interest, fees: p.fees, amount: p.amount, total: p.total, closes: p.closes, on: p.on, currency: loan.currency };
+  const p = await worked(client, loan, { line_id: lineId, everything, amount, penalty, on });
+  return { ...p, line: undefined, currency: loan.currency };
 }
 
 function assertRepaid(loan) {
@@ -105,7 +113,9 @@ function assertRepaid(loan) {
 async function askWithin(client, loan, { part, actor }) {
   assertRepaid(loan);
   const id = loan.debt_engagement_id;
+  const { penalty_late: late, on } = await worked(client, await repo.get(client, id), part);
   const cr = await cashRequests().requestPayment(client, { sourceKind: "LOAN_REPAYMENT", sourceId: id, part, actor, inTransaction: true });
+  if (late > 0) await penalties.ask(client, loan, { amount: late, on, cashRequestId: cr.cash_request_id, by: await resolveActorId(client, actor.user_id) });
   if (part.line_id) await repo.updateLine(client, part.line_id, { cash_request_id: cr.cash_request_id });
   await log(client, id, { cash_request_id: cr.cash_request_id, doc_number: cr.doc_number, amount: cr.amount }, actor);
   return cr;
@@ -280,6 +290,9 @@ async function bankTook(client, { id, requestId, data, actor = {} }) {
   });
 }
 
+/** A request was refused: the penalty it asked for is not charged. */
+const released = (client, { cashRequestId }) => repo.dropAskedPenalty(client, cashRequestId);
+
 module.exports = {
-  DAYS_AHEAD, askOn, feeDays, repaymentLines, beforePaid, repaid, feeLine, feePaid, proposal, ask, askFee, feesDue, prepareDue, bankTook,
+  released, DAYS_AHEAD, askOn, feeDays, repaymentLines, beforePaid, repaid, feeLine, feePaid, proposal, ask, askFee, feesDue, prepareDue, bankTook,
 };

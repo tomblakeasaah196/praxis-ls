@@ -92,6 +92,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ALREADY_SETTLED` | 409 | — |
 | `ALREADY_SIGNED` | 409 | — |
 | `ALREADY_SUBMITTED` | 409, 422 | — |
+| `ALREADY_WAITING` | 409 | — |
 | `ALSO_NOTIFY_INACTIVE` | 422 | — |
 | `ANSWERS_INCOMPLETE` | 422 | — |
 | `ANSWER_STILL_POSSIBLE` | — | — |
