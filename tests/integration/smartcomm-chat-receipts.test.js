@@ -24,6 +24,7 @@ d("chat receipts and list order (real schema, 15030)", () => {
   let client;
   const repo = require("../../src/modules/smartcomm/smartcomm.repo");
   const receipts = require("../../src/modules/smartcomm/smartcomm.receipts");
+  const callRepo = require("../../src/modules/smartcomm/smartcomm.call.repo");
 
   beforeAll(async () => {
     const { Pool } = require("pg");
@@ -122,6 +123,21 @@ d("chat receipts and list order (real schema, 15030)", () => {
     const after = (await repo.listChannelsForUser(client, me, {})).find((r) => r.group_id === dm);
     expect(after.unread).toBe(0);
     expect(after.missed_calls).toBe(0);
+  });
+
+  test("a call that came while I was on another one is a missed call too", async () => {
+    const [me, timothee, joel] = await people("Me", "Timothee", "Joel");
+    const dm = await channel("DIRECT", [me, timothee]);
+    const other = await channel("DIRECT", [me, joel]);
+    await call(other, joel, me, "IN_CALL", "3 minutes"); // the call I am on
+    const row = await callRepo.insertBusyCall(client, { groupId: dm, callerId: timothee, calleeId: me });
+    expect(row).toMatchObject({ status: "BUSY", end_reason: "busy", connected_at: null });
+
+    const mine = (await repo.listChannelsForUser(client, me, {})).find((r) => r.group_id === dm);
+    expect(mine).toMatchObject({ missed_calls: 1, unread: 1 });
+    // The one who rang has missed nothing.
+    const theirs = (await repo.listChannelsForUser(client, timothee, {})).find((r) => r.group_id === dm);
+    expect(theirs.missed_calls).toBe(0);
   });
 
   test("a direct message goes SENT, then DELIVERED, then READ", async () => {

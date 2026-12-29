@@ -34,7 +34,8 @@ vi.mock("./call-session", () => ({
   redial: async () => {},
   dismissRedial: () => {},
   resumeAudio: async () => {},
-  clearElsewhere: () => {},
+  endElsewhere: async () => {},
+  endCallAndSettle: async () => {},
   setNoise: async () => {},
   readCallVoice: async () => ({ me: 0, peer: 0 }),
 }));
@@ -137,7 +138,15 @@ describe("CommsLive places the call once (O4)", () => {
   });
 
   it("in the caller's conversation the card steps aside for the thread banner", () => {
-    live("/comms?channel=g1");
+    render(
+      <ToastProvider>
+        <MemoryRouter initialEntries={["/comms?channel=g1"]}>
+          <ThreadCallStrip groupId="g1" />
+          <CommsLive />
+        </MemoryRouter>
+      </ToastProvider>,
+    );
+    expect(document.querySelector("[data-call-surface='thread-ring']")).not.toBeNull();
     expect(document.querySelector("[data-call-surface='ring']")).toBeNull();
   });
 

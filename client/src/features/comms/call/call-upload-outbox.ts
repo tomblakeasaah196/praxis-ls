@@ -22,6 +22,8 @@ export type PartItem = {
   durationMs: number;
   mimeType: string;
   language: "en" | "fr";
+  /** The call's own key: a locked page has nothing else to send it with. */
+  key?: string | null;
   createdAt: number;
   attempts: number;
 };
@@ -32,6 +34,7 @@ export type CompleteItem = {
   callId: string;
   side: "caller" | "callee";
   parts: number;
+  key?: string | null;
   createdAt: number;
   attempts: number;
 };

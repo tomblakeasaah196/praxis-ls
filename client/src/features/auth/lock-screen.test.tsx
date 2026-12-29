@@ -4,7 +4,7 @@
  * back in.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 type Status = "authed" | "locked" | "anon";
@@ -101,7 +101,8 @@ describe("LockLayer", () => {
     render(<Page />);
     expect(screen.getByRole("heading", { name: "Welcome back, Ama" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Not you\?/ }));
-    expect(auth.abandonLock).toHaveBeenCalled();
+    // Once the other tabs have said that no call is on.
+    await waitFor(() => expect(auth.abandonLock).toHaveBeenCalled());
   });
 
   it("restores the page exactly when it closes — the app underneath was never unmounted", () => {

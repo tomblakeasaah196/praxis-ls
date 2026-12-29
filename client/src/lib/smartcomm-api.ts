@@ -266,6 +266,8 @@ export type ChatCall = {
   callee_id: string;
   status: "RINGING" | "IN_CALL" | "ENDED" | "NO_ANSWER" | "CANCELLED" | "DECLINED" | "BUSY" | "FAILED";
   duration_seconds?: number | null;
+  /** Why it ended: a lost connection reads differently from a hang-up. */
+  end_reason?: string | null;
   started_at: string;
   connected_at?: string | null;
   ended_at?: string | null;
@@ -933,41 +935,71 @@ export const eraseUserCallRecords = (userId: string) =>
 
 /** Dial on a DIRECT channel. The partner is resolved server-side; `ice` is
  *  the dialer's config for the engine to start collecting candidates. */
+/** What dial and accept answer with: the row, this side's ICE config, and the
+ *  key to this one call (below). */
+export type StartedCall = Call & { ice: IceConfig; call_key?: string | null };
 export const dialCall = (groupId: string) =>
-  tenant<Call & { ice: IceConfig }>(`/smartcomm/calls`, { method: "POST", body: { group_id: groupId } });
+  tenant<StartedCall>(`/smartcomm/calls`, { method: "POST", body: { group_id: groupId } });
 /** Accept carries the acceptor's own ICE config — the callee's engine starts
  *  at answer time and needs TURN creds in the same response. */
 export const acceptCall = (id: string, opts: { record?: boolean } = {}) =>
-  tenant<Call & { ice: IceConfig }>(`/smartcomm/calls/${id}/accept`, {
+  tenant<StartedCall>(`/smartcomm/calls/${id}/accept`, {
     method: "POST",
     // `record: false` answers without recording (PR-6, audit G5).
     ...(opts.record === false ? { body: { record: false } } : {}),
   });
 export const declineCall = (id: string) =>
   tenant<Call>(`/smartcomm/calls/${id}/decline`, { method: "POST" });
+
 /**
- * "My audio is still up" (field note FN-2). Sent over HTTP on purpose: the
- * server's liveness sweep reads socket presence, and the case this exists for
- * is a dead socket over a live media path — a corridor 4G handover, a phone
- * that backgrounded the tab, a socket replica that went away.
+ * The call's own routes (owner, 29/12/2026). Locking Praxis ends the session
+ * and wipes the page's tokens while two people go on talking, so dial and
+ * accept hand each side a signed key for that one call. With it a locked page
+ * can still end the call, say it is alive and send its recording. A device that
+ * has the key uses it signed in as well: one way, always the one that works.
  */
-export const reportCallAlive = (id: string) =>
-  tenant<{ recorded: boolean; status: string }>(`/smartcomm/calls/${id}/alive`, { method: "POST" });
+const HELD = "/smartcomm/held-call";
+const byKey = (key: string) => ({ auth: false, headers: { Authorization: `Bearer ${key}` } });
+
+/** How the call stands now: the row, or from the key only its state. */
+export type CallState = Pick<Call, "call_id" | "status"> & Partial<Call>;
+export const getCallState = (id: string, key?: string | null): Promise<CallState> =>
+  key ? tenant<CallState>(HELD, byKey(key)) : getCall(id);
+
+/** The call I am on or that is ringing, from either end, on whichever device. */
+export type CurrentCall = Call & { side: CallRecordSide; since: string };
+export const getCurrentCall = () => tenant<CurrentCall | null>(`/smartcomm/calls/current`);
+
+/**
+ * "My audio is still up" (field notes FN-2 and FN-5). It is the only thing the
+ * server judges a call by, so it goes over HTTP and not over the live
+ * connection, which may be the very thing that is down (a corridor 4G handover,
+ * a tab in the background, a server that went away). The answer says how the
+ * call stands: one that is over there is ended here.
+ */
+export const reportCallAlive = (id: string, key?: string | null) =>
+  tenant<{ recorded: boolean; status: CallStatus }>(key ? `${HELD}/alive` : `/smartcomm/calls/${id}/alive`, {
+    method: "POST", ...(key ? byKey(key) : {}),
+  });
 /** The hang-up route, shared with the keep-alive `fetch` a closing page sends
  *  (call-session.ts), so the two can never point at different URLs (audit A10). */
-export const callHangupPath = (id: string) => `/smartcomm/calls/${id}/hangup`;
-export const callHangupUrl = (id: string) => `/api/tenant${callHangupPath(id)}`;
-export const hangupCall = (id: string) =>
-  tenant<Call>(callHangupPath(id), { method: "POST" });
+export const callHangupPath = (id: string, key?: string | null) => (key ? `${HELD}/hangup` : `/smartcomm/calls/${id}/hangup`);
+export const callHangupUrl = (id: string, key?: string | null) => `/api/tenant${callHangupPath(id, key)}`;
+export const hangupCall = (id: string, key?: string | null) =>
+  tenant<Call>(callHangupPath(id, key), { method: "POST", ...(key ? byKey(key) : {}) });
 /**
  * The call failed on this device: ICE exhausted, or the engine could not start.
  * `reason` is what actually broke ("ice_failed", "NotReadableError: ..."), which
  * the server logs against the call (audit 08/12/2026: it used to get no body).
+ * `stage` says whether there ever was sound: the engine did not `start`, an
+ * answered call never got sound (`connect`), or it had sound and lost it
+ * (`media`). The first two are a failed call, the last one a lost one.
  */
-export type CallFailure = { reason: string; stage?: "start" | "media"; detail?: string };
-export const reportCallFailure = (id: string, failure: CallFailure = { reason: "ice_failed" }) =>
-  tenant<Call>(`/smartcomm/calls/${id}/fail`, {
+export type CallFailure = { reason: string; stage?: "start" | "connect" | "media"; detail?: string };
+export const reportCallFailure = (id: string, failure: CallFailure = { reason: "ice_failed" }, key?: string | null) =>
+  tenant<Call>(key ? `${HELD}/fail` : `/smartcomm/calls/${id}/fail`, {
     method: "POST",
+    ...(key ? byKey(key) : {}),
     body: {
       reason: failure.reason.slice(0, 120),
       stage: failure.stage,
@@ -1204,21 +1236,19 @@ export const uploadCallPart = (
     duration_ms?: number;
     language?: "en" | "fr";
   },
-  onProgress?: (percent: number) => void,
-  signal?: AbortSignal,
+  key?: string | null,
 ) =>
-  uploadFile<unknown>(`/tenant/smartcomm/calls/${callId}/recording`, file, {
+  uploadFile<unknown>(key ? `/tenant${HELD}/recording` : `/tenant/smartcomm/calls/${callId}/recording`, file, {
     field: "file",
     fields: { ...fields },
-    onProgress,
-    signal,
+    ...(key ? byKey(key) : {}),
   });
 
 /** This side has finished recording and made `parts` parts (0 is allowed). */
-export const completeCallRecording = (callId: string, body: { side: CallRecordSide; parts: number }) =>
+export const completeCallRecording = (callId: string, body: { side: CallRecordSide; parts: number }, key?: string | null) =>
   tenant<{ call_id: string; side: CallRecordSide; parts: number; received: number }>(
-    `/smartcomm/calls/${callId}/recording/complete`,
-    { method: "POST", body },
+    key ? `${HELD}/recording/complete` : `/smartcomm/calls/${callId}/recording/complete`,
+    { method: "POST", body, ...(key ? byKey(key) : {}) },
   );
 /** An admin runs a failed part through Groq, then Gemini, once more. */
 export const rerunCallPart = (callId: string, side: CallRecordSide, part: number) =>

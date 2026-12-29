@@ -4,10 +4,10 @@
  * Each call carries its own deadlines as delayed jobs on `comms-call-clock`:
  *   ring      at dial + 60 s      → NO_ANSWER if it still rings;
  *   cap       at answer + 30 min  → ENDED(max_duration) if still in a call;
- *   liveness  60 s after a participant's last socket leaves mid-call
- *             → ENDED(disconnected) if both are still gone.
- * JobIds are per call, so a retried dial or a second disconnect queues
- * nothing twice. The queue carries only these, so a transcription backlog
+ *   liveness  from the answer on, each time the newest media beat would run
+ *             out → ENDED(disconnected) once nobody is on the call.
+ * JobIds are per call, so a retried dial or a second look queues nothing
+ * twice. The queue carries only these, so a transcription backlog
  * cannot delay a ring timeout.
  *
  * A 5-minute safety sweep backs them up, visiting only the tenants in

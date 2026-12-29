@@ -62,6 +62,7 @@ import {
 import { tokenStore } from "@/lib/token-store";
 import { sessionClock } from "@/lib/session-clock";
 import { activity, startActivityTracking } from "@/lib/activity";
+import { endCallHere, endCallInAnyTab } from "@/lib/live-call";
 import { useOptionalToast } from "@/components/ui/toast";
 import * as signingWindow from "@/lib/signing-window";
 import { passkeyDeviceStore } from "@/lib/passkey-devices";
@@ -395,7 +396,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         persistUser(r.user);
         lastSessionStore.fromUser(r.user);
         followAccount(r.user);
-        window.location.replace("/");
+        // Somebody else's session now: a call the last person left on ends.
+        void endCallHere().finally(() => window.location.replace("/"));
         return false;
       }
 
@@ -720,6 +722,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const logout: AuthState["logout"] = React.useCallback(async () => {
+    // A call this person is on, in any tab, ends first, and the last piece of
+    // its recording goes up: after this nothing here may speak for them. Who
+    // signs out was asked before (sign-out-dialog.tsx).
+    await endCallInAnyTab();
     if (!tokenStore.isLocked()) {
       try {
         await tenant("/auth/logout", { method: "POST" });

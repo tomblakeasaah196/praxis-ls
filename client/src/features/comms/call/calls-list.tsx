@@ -17,7 +17,8 @@ import { useList } from "@/lib/use-resource";
 import { useRecordOpener } from "@/lib/record-360";
 import type { CallListRow } from "@/lib/smartcomm-api";
 import { myUserId } from "./call-session";
-import { callDuration, callOutcome, peerOf, summaryBadge } from "./call-labels";
+import { callDuration, callOutcome, offersCallBack, peerOf, summaryBadge } from "./call-labels";
+import { CallBackButton } from "./call-back-button";
 import { CallStatePill } from "./call-state-pill";
 import { CALLS_PATH, CallRecordModal } from "./call-record";
 
@@ -60,6 +61,13 @@ export function CallsListPage() {
           </span>
         );
       },
+    },
+    {
+      key: "_a",
+      label: "",
+      render: (r) => offersCallBack(r, r.caller_id === me)
+        ? <span className="flex justify-end"><CallBackButton groupId={r.group_id} name={peerOf(r, me)} /></span>
+        : null,
     },
   ];
 
