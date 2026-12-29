@@ -6,6 +6,11 @@
  * acknowledged it, so the last part of a call survives a tab closed at
  * hang-up: the next time the app loads, `resume()` sends what is left.
  *
+ * The part still being recorded is here too, in the slices it is written in
+ * (`keepPiece`; owner, 29/12/2026, point 16). They are never sent. When the page
+ * that was recording is gone, the next one puts them together and queues the
+ * part they are (`gather`).
+ *
  * Retries: a network failure, a timeout, a 429 or a 5xx is retried with
  * backoff; a refusal (4xx) is final, because sending the same bytes again gets
  * the same answer, and the item is dropped and reported. When the retries for
@@ -20,6 +25,8 @@ export type PartItem = {
   index: number;
   blob: Blob;
   durationMs: number;
+  /** When it began, in ms from the answer. An older page's part has none. */
+  startedMs?: number;
   mimeType: string;
   language: "en" | "fr";
   /** The call's own key: a locked page has nothing else to send it with. */
@@ -40,6 +47,22 @@ export type CompleteItem = {
 };
 
 export type OutboxItem = PartItem | CompleteItem;
+
+/** Two seconds of a part that is still being recorded. */
+export type PieceItem = Pick<PartItem, "callId" | "side" | "index" | "blob" | "mimeType" | "language" | "key"> & {
+  id: string;
+  n: number;
+  startedMs: number;
+  /** How long the part was when this was written. */
+  atMs: number;
+  savedAt: number;
+};
+export interface PieceStore {
+  all(): Promise<PieceItem[]>;
+  put(piece: PieceItem): Promise<void>;
+  /** Every piece whose id begins with `prefix`. */
+  removeAll(prefix: string): Promise<void>;
+}
 
 export interface OutboxStore {
   all(): Promise<OutboxItem[]>;
@@ -75,12 +98,28 @@ export function memoryStore(): OutboxStore {
   };
 }
 
+export function memoryPieces(): PieceStore {
+  const pieces = new Map<string, PieceItem>();
+  return {
+    all: async () => [...pieces.values()],
+    put: async (piece) => {
+      pieces.set(piece.id, piece);
+    },
+    removeAll: async (prefix) => {
+      for (const id of [...pieces.keys()]) if (id.startsWith(prefix)) pieces.delete(id);
+    },
+  };
+}
+
 const DB_NAME = "praxis-call-uploads";
+/** A database of their own: a new store in the other one would have to wait
+ *  until every tab that still runs yesterday's app has been closed. */
+const PIECES_DB = "praxis-call-pieces";
 const STORE = "items";
 
-function openDb(): Promise<IDBDatabase> {
+function openDb(name = DB_NAME): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 1);
+    const req = indexedDB.open(name, 1);
     req.onupgradeneeded = () => {
       if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE, { keyPath: "id" });
     };
@@ -153,8 +192,41 @@ export function indexedDbStore(): OutboxStore {
   };
 }
 
+/** The pieces, on the disk only: in memory the recorder has them already, and a
+ *  piece that could not be kept costs something only if the page is lost. */
+export function indexedDbPieces(): PieceStore {
+  let db: Promise<IDBDatabase | null> | null = null;
+  const handle = () => (db ??= typeof indexedDB === "undefined"
+    ? Promise.resolve(null)
+    : openDb(PIECES_DB).catch(() => {
+      /* @silent:storage — IndexedDB refused (private window): nothing is kept. */
+      return null;
+    }));
+  const quietly = async <T,>(fn: (d: IDBDatabase) => Promise<T>, none: T): Promise<T> => {
+    const d = await handle();
+    if (!d) return none;
+    try {
+      return await fn(d);
+    } catch {
+      /* @silent:storage — the disk is full or was taken away; see above. */
+      return none;
+    }
+  };
+  return {
+    all: () => quietly((d) => run(d, "readonly", (s) => s.getAll()) as Promise<PieceItem[]>, []),
+    put: (piece) => quietly(async (d) => void (await run(d, "readwrite", (s) => s.put(piece))), undefined),
+    removeAll: (prefix) =>
+      quietly(async (d) => void (await run(d, "readwrite", (s) => s.delete(IDBKeyRange.bound(prefix, `${prefix}\uffff`)))), undefined),
+  };
+}
+
+const partOf = (p: Pick<PieceItem, "callId" | "side" | "index">) => `${p.callId}:${p.side}:${p.index}:`;
+
 export class UploadOutbox {
   private store: OutboxStore;
+  private pieces: PieceStore;
+  /** The parts this page is recording: theirs is still coming. */
+  private recording = new Set<string>();
   private send: (item: OutboxItem) => Promise<void>;
   private sleep: (ms: number) => Promise<void>;
   private onLost?: (item: OutboxItem) => void;
@@ -164,12 +236,14 @@ export class UploadOutbox {
 
   constructor(opts: {
     store: OutboxStore;
+    pieces?: PieceStore;
     send: (item: OutboxItem) => Promise<void>;
     sleep?: (ms: number) => Promise<void>;
     onLost?: (item: OutboxItem) => void;
     now?: () => number;
   }) {
     this.store = opts.store;
+    this.pieces = opts.pieces ?? memoryPieces();
     this.send = opts.send;
     this.sleep = opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
     this.onLost = opts.onLost;
@@ -189,6 +263,60 @@ export class UploadOutbox {
     else this.queue.push(item);
     await this.store.put(item);
     this.pump();
+    // The part is whole and kept: the pieces it was written in are not needed.
+    if (item.kind === "part") {
+      await this.pieces.removeAll(partOf(item));
+      this.recording.delete(partOf(item));
+    }
+  }
+
+  /** Keep two seconds of a part that is still being recorded. */
+  async keepPiece(piece: Omit<PieceItem, "id" | "savedAt">): Promise<void> {
+    this.recording.add(partOf(piece));
+    await this.pieces.put({ ...piece, id: `${partOf(piece)}${String(piece.n).padStart(5, "0")}`, savedAt: this.now() });
+  }
+
+  /**
+   * Put together what a page that is gone was still recording, and queue it.
+   * `leave` is asked about each call that has pieces: true while another page of
+   * this browser may still be writing them. Resolves with the calls left alone.
+   */
+  async gather(leave: (callId: string, savedAt: number) => Promise<boolean>): Promise<string[]> {
+    const parts = new Map<string, PieceItem[]>();
+    for (const piece of await this.pieces.all()) {
+      const id = partOf(piece);
+      if (!this.recording.has(id)) parts.set(id, [...(parts.get(id) ?? []), piece]);
+    }
+    const left = new Set<string>();
+    for (const [id, pieces] of parts) {
+      pieces.sort((a, b) => a.n - b.n);
+      const last = pieces[pieces.length - 1];
+      if (this.now() - last.savedAt > MAX_AGE_MS || pieces[0].n !== 0) {
+        // Too old, or without its beginning, which holds the file's header.
+        await this.pieces.removeAll(id);
+        continue;
+      }
+      if (await leave(last.callId, last.savedAt)) {
+        left.add(last.callId);
+        continue;
+      }
+      await this.add({
+        id: itemId({ kind: "part", callId: last.callId, side: last.side, index: last.index }),
+        kind: "part",
+        callId: last.callId,
+        side: last.side,
+        index: last.index,
+        blob: new Blob(pieces.map((p) => p.blob), { type: last.mimeType }),
+        durationMs: last.atMs,
+        startedMs: last.startedMs,
+        mimeType: last.mimeType,
+        language: last.language,
+        key: last.key,
+        createdAt: last.savedAt,
+        attempts: 0,
+      });
+    }
+    return [...left];
   }
 
   /** On app load: send what an earlier page left behind. */

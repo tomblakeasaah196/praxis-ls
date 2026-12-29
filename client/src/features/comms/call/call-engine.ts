@@ -10,6 +10,9 @@
  * and when the other side asks, then every five seconds until there is sound
  * again or thirty seconds have passed (point 14).
  *
+ * On hold (`setHeld`) it judges nothing and sends nothing: one of the two is
+ * away, and the page of a phone that is away may be frozen (point 17).
+ *
  * Signalling transport is not owned here: `onSignal`/`onIce` hand SDP and
  * candidates to the session, which routes them over the comms socket.
  */
@@ -213,6 +216,15 @@ const MIC_CONSTRAINTS: MediaStreamConstraints = {
 /** A call this device is coming back to: how long it has been going on. */
 export type ResumedCall = { sinceMs: number };
 
+/** This device's part in a hold. `waiting`: the other person is away, and the
+ *  microphone here stays open and disabled, or the page may not play the chords.
+ *  `away`: this person is, and nothing is sent until they are back. */
+export type Held = "waiting" | "away";
+
+/** What one call leaves to the next one on this device: a microphone that was
+ *  asked for, and a player that is allowed to play (point 19). */
+export type Handed = { mic: MediaStream; audio: HTMLAudioElement | null; micDevice: string | null; sinkId: string };
+
 type PCT = NegotiatingConnection & {
   addTrack(track: MediaStreamTrack, stream: MediaStream): unknown;
   close(): void;
@@ -279,6 +291,10 @@ export class CallEngine {
   private noiseReason: NoiseFilterReason | null = null;
   private noiseStop: (() => void) | null = null;
   private originalTrack: MediaStreamTrack | null = null;
+  /** What the other side is meant to hear: the microphone, or the filter's. */
+  private outTrack: MediaStreamTrack | null = null;
+  private muted = false;
+  private held: Held | null = null;
   private statsTimer: ReturnType<typeof setInterval> | null = null;
   private recovering = false;
   quality: QualitySample = { state: "good", rttMs: null, jitterMs: null, lossPct: null };
@@ -300,9 +316,9 @@ export class CallEngine {
     return this.localStream;
   }
 
+  /** The person's own Mute, which a hold neither uses nor changes. */
   get localMuted(): boolean {
-    const t = this.localStream?.getAudioTracks()[0];
-    return t ? !t.enabled : true;
+    return this.localStream?.getAudioTracks()[0] ? this.muted : true;
   }
 
   /** True once an answer to one of our offers has been applied. */
@@ -311,9 +327,9 @@ export class CallEngine {
   }
 
   /** Has this call ever had sound here? "Connection lost" and "could not
-   *  connect" are told apart by it. */
+   *  connect" are told apart by it. A call come back to has. */
   get hadSound(): boolean {
-    return this.connectedAt > 0;
+    return this.connectedAt > 0 || !!this.resumed;
   }
 
   /**
@@ -322,7 +338,7 @@ export class CallEngine {
    * does not start the count again.
    */
   expectMedia(): void {
-    if (this.connectedAt || this.iceGraceTimer || this.phase === "ended") return;
+    if (this.hadSound || this.iceGraceTimer || this.held || this.phase === "ended") return;
     this.iceGraceTimer = setTimeout(() => this.fail("ice_timeout"), ICE_GRACE_MS);
   }
 
@@ -331,9 +347,45 @@ export class CallEngine {
     return { status: this.noiseStatus, reason: this.noiseReason };
   }
 
-  /** The track the peer connection is actually sending. */
-  get outboundTrack(): MediaStreamTrack | null {
-    return this.pc?.getSenders?.()?.[0]?.track ?? this.localStream?.getAudioTracks()[0] ?? null;
+  /**
+   * The call goes on hold, or comes off it (null). Off hold it looks for the
+   * sound at once: the network may have changed meanwhile, and the other page
+   * may have been frozen for longer than a way through it stays open.
+   */
+  setHeld(held: Held | null): void {
+    if (this.held === held || this.isOver()) return;
+    const before = this.held;
+    this.held = held;
+    this.applyMute();
+    void this.send(this.outTrack).catch(() => {
+      /* @silent:teardown — the connection is closing under us; the one that
+         replaces it is given the track, or none, when it is made. */
+    });
+    if (held && !before) {
+      this.stopRepeating();
+      this.setRecovering(false);
+      this.clearIceGrace();
+    }
+    if (held || !before || !this.pc) return;
+    if (this.resumed && !this.connectedAt) return this.startReconnecting();
+    this.expectMedia();
+    this.repair();
+  }
+
+  /** Is the raw microphone heard? Neither when muted nor while waiting. */
+  private applyMute(): void {
+    const t = this.localStream?.getAudioTracks()[0];
+    if (t) t.enabled = !this.muted && this.held !== "waiting";
+  }
+
+  /** The other side hears this track from now on, or nothing while this person
+   *  is away. The sender is the one that says no, so a failure is the caller's. */
+  private async send(track: MediaStreamTrack | null): Promise<void> {
+    const sender = this.pc?.getSenders?.()?.[0];
+    if (sender && typeof sender.replaceTrack === "function") {
+      await sender.replaceTrack(this.held === "away" ? null : track);
+    }
+    this.outTrack = track;
   }
 
   /** Turn the filter on or off mid-call. Never rejects. */
@@ -350,11 +402,10 @@ export class CallEngine {
   }
 
   setMuted(muted: boolean) {
-    const t = this.localStream?.getAudioTracks()[0];
-    if (t) {
-      t.enabled = !muted;
-      this.events.onLocalMuted?.(muted);
-    }
+    // Kept for the start as well: somebody who had muted comes back muted.
+    this.muted = muted;
+    this.applyMute();
+    if (this.localStream?.getAudioTracks()[0]) this.events.onLocalMuted?.(muted);
   }
 
   /** The input device the microphone is open on, as far as it can be known:
@@ -394,33 +445,46 @@ export class CallEngine {
    * filter (audit E5). The engine owns it from here and closes it if unused.
    */
   async switchMicrophone(deviceId: string, opts: { noiseContext?: AudioContext | null } = {}): Promise<boolean> {
+    if (!deviceId) return this.discardContext(opts.noiseContext);
+    return this.swapMicrophone(deviceId, opts);
+  }
+
+  /**
+   * Open the microphone again and put it in (point 18): the device took it away
+   * and has not brought it back, which an iPhone does not always do. The same
+   * device if it is still there, else the one the system gives.
+   */
+  async reopenMicrophone(): Promise<boolean> {
+    return (this.micDevice !== null && (await this.swapMicrophone(this.micDevice))) || this.swapMicrophone(null);
+  }
+
+  /** An AudioContext nobody took over. Always false: "it did not happen". */
+  private discardContext(context: AudioContext | null | undefined): false {
+    if (context && context !== this.noiseContext && context.state !== "closed") {
+      void context.close().catch(() => {
+        /* @silent:teardown — a context that was never used. */
+      });
+    }
+    return false;
+  }
+
+  private async swapMicrophone(deviceId: string | null, opts: { noiseContext?: AudioContext | null } = {}): Promise<boolean> {
     const spare = opts.noiseContext ?? null;
-    const discard = () => {
-      if (spare && spare !== this.noiseContext && spare.state !== "closed") {
-        void spare.close().catch(() => {
-          /* @silent:teardown — a context that was never used. */
-        });
-      }
-      return false;
-    };
+    const discard = () => this.discardContext(spare);
     const old = this.localStream;
-    const sender = this.pc?.getSenders?.()?.[0];
-    if (!deviceId || !old || this.isOver() || this.micSwap) return discard();
-    if (!sender || typeof sender.replaceTrack !== "function") return discard();
-    const replace = sender.replaceTrack.bind(sender);
+    if (!old || this.isOver() || this.micSwap) return discard();
+    if (typeof this.pc?.getSenders?.()?.[0]?.replaceTrack !== "function") return discard();
 
     const swap = (async (): Promise<boolean> => {
       let fresh: MediaStream | null = null;
       try {
-        fresh = await openMic(deviceId);
+        fresh = await openMic(deviceId ?? undefined);
         const track = fresh.getAudioTracks()[0];
         // The call ended, or was torn down, while the device was opening.
         if (!track || this.localStream !== old || this.isOver()) throw new Error("call moved on");
-        track.enabled = !this.localMuted;
-        await replace(track);
+        track.enabled = !this.muted && this.held !== "waiting";
+        await this.send(track);
         if (this.localStream !== old || this.isOver()) throw new Error("call moved on");
-        // Muted or unmuted during the swap: the old track is still the truth.
-        track.enabled = !this.localMuted;
       } catch {
         /* @silent:teardown — the device would not open, the sender refused the
            track, or the call ended meanwhile. The old microphone was never
@@ -438,7 +502,9 @@ export class CallEngine {
       if (this.noiseStatus === "on") this.noiseStatus = "off";
       this.localStream = fresh;
       this.originalTrack = fresh.getAudioTracks()[0] || null;
-      this.micDevice = deviceId;
+      if (deviceId) this.micDevice = deviceId;
+      // Muted, unmuted or put on hold during the swap.
+      this.applyMute();
       old.getTracks().forEach((t) => t.stop());
 
       if (!refilter) {
@@ -519,13 +585,16 @@ export class CallEngine {
     this.ice = ice;
     this.localStream = mic ?? (await openMic());
     this.originalTrack = this.localStream.getAudioTracks()[0] || null;
+    this.outTrack = this.originalTrack;
+    this.applyMute();
     this.pc = this.connect(this.originalTrack);
     this.phase = this.isCaller ? "dialing" : "connecting";
     this.negotiation.open();
     if (this.resumed) {
-      this.watchSound(true);
-      this.setRecovering(true);
-      this.repairLoop();
+      this.startClock();
+      // On hold there is nothing to hear yet, and a way through is made ready.
+      if (this.held) this.repair();
+      else this.startReconnecting();
     } else if (this.isCaller) {
       void this.negotiation.offer();
       this.phase = "connecting";
@@ -553,8 +622,18 @@ export class CallEngine {
     pc.oniceconnectionstatechange = () => {
       if (this.pc === pc) this.iceStateChanged();
     };
-    if (track) pc.addTrack(track, this.localStream!);
+    if (track) {
+      const sender = pc.addTrack(track, this.localStream!) as ReturnType<NonNullable<PCT["getSenders"]>>[number] | undefined;
+      if (this.held === "away") void sender?.replaceTrack?.(null);
+    }
     return pc;
+  }
+
+  /** A call come back to: no sound yet, and thirty seconds to find it. */
+  private startReconnecting(): void {
+    this.watchSound(true);
+    this.setRecovering(true);
+    this.repairLoop();
   }
 
   /**
@@ -567,8 +646,7 @@ export class CallEngine {
     await this.afterMicSwap();
     const old = this.pc;
     if (!old || this.isOver()) return;
-    const track = this.outboundTrack;
-    this.pc = this.connect(track);
+    this.pc = this.connect(this.outTrack);
     try {
       old.close();
     } catch {
@@ -640,6 +718,24 @@ export class CallEngine {
       this.events.onAudioBlocked?.(true);
       return false;
     }
+  }
+
+  /** Let go of this call and leave its microphone running for the next one. */
+  handOver(): Handed | null {
+    const { localStream: mic, audioElement: audio, micDevice, sinkId } = this;
+    if (!mic || this.isOver()) return null;
+    this.localStream = null;
+    this.audioElement = null;
+    if (audio) audio.srcObject = null;
+    this.stop();
+    return { mic, audio, micDevice, sinkId };
+  }
+
+  /** What the call before this one left; its microphone goes to `start`. */
+  takeOver({ audio, micDevice, sinkId }: Handed): void {
+    this.audioElement = audio;
+    this.micDevice = micDevice;
+    this.sinkId = sinkId;
   }
 
   /** Tear everything down. Idempotent. */
@@ -729,7 +825,7 @@ export class CallEngine {
     this.phase = "in_call";
     this.clearIceGrace();
     this.events.onConnected?.();
-    this.startClock();
+    if (!this.resumed) this.startClock();
     this.startStats();
     if (!this.watch) this.watchSound(false);
   }
@@ -737,6 +833,7 @@ export class CallEngine {
   private watchSound(lost: boolean) {
     const watch = new SoundWatch(Date.now(), lost);
     this.watch = watch;
+    if (this.soundTimer) clearInterval(this.soundTimer);
     let reading = false;
     this.soundTimer = setInterval(() => {
       if (reading) return;
@@ -745,7 +842,8 @@ export class CallEngine {
       void this.packets().then((n) => {
         reading = false;
         // A count of a connection that was replaced meanwhile says nothing.
-        if (this.isOver() || this.pc !== pc) return;
+        if (this.isOver() || this.pc !== pc || this.watch !== watch) return;
+        if (this.held) return watch.skip(n);
         const verdict = watch.read(n);
         if (verdict === "sound") {
           this.connected();
@@ -780,6 +878,7 @@ export class CallEngine {
 
   /** At once, then every five seconds until there is sound. */
   private repairLoop() {
+    if (this.held) return;
     this.repair();
     this.repairEvery ??= setInterval(() => this.repair(), REPAIR_EVERY_MS);
   }
@@ -918,10 +1017,9 @@ export class CallEngine {
     }
     this.noiseStop = result.stop;
     const filteredTrack = result.stream.getAudioTracks()[0];
-    const sender = this.pc?.getSenders?.()?.[0];
-    if (sender && filteredTrack && typeof sender.replaceTrack === "function") {
+    if (filteredTrack) {
       try {
-        await sender.replaceTrack(filteredTrack);
+        await this.send(filteredTrack);
       } catch {
         // Keep the raw track rather than a track nothing is sending.
         result.stop();
@@ -953,10 +1051,9 @@ export class CallEngine {
     await this.afterMicSwap();
     this.noiseStop?.();
     this.noiseStop = null;
-    const sender = this.pc?.getSenders?.()?.[0];
-    if (sender && typeof sender.replaceTrack === "function" && this.originalTrack) {
+    if (this.originalTrack) {
       try {
-        await sender.replaceTrack(this.originalTrack);
+        await this.send(this.originalTrack);
       } catch {
         /* @silent:teardown — the connection or sender is going away. */
       }

@@ -195,7 +195,7 @@ describe("a call of mine that this device does not hold is said, with End Call",
     if (!atStart) last = await start();
     W.api.getCurrentCall = async () => there();
     await moment();
-    expect(last!.now().elsewhere).toEqual({ callId: "c9", peerName: "Aïcha", status: "in_call" });
+    expect(last!.now().elsewhere).toMatchObject({ callId: "c9", peerName: "Aïcha", status: "in_call" });
     W.api.getCurrentCall = async () => null;
     await fire("connect");
     expect(last!.now().elsewhere).toBeNull();
@@ -240,7 +240,7 @@ describe("a call of mine that this device does not hold is said, with End Call",
     await ring();
     await fire("call:accepted", { call_id: "c1" });
     expect(s.now().phase).toBe("ended");
-    expect(s.now().elsewhere).toEqual({ callId: "c1", peerName: "Aïcha", status: "in_call" });
+    expect(s.now().elsewhere).toMatchObject({ callId: "c1", peerName: "Aïcha", status: "in_call" });
     await fire("call:ended", { call_id: "c1", status: "ENDED" });
     expect(s.now().elsewhere).toBeNull();
   });
@@ -301,20 +301,6 @@ describe("End Call reaches the server in the end", () => {
     await act(async () => { await s.mod.dial("g2", "Bruno"); });
     expect(W.asked.map((c) => c[0]).filter((n) => n === "hangupCall" || n === "dialCall")).toEqual(["hangupCall", "dialCall"]);
     expect(asked("hangupCall")[0]).toEqual(["c1", "key-1"]);
-  });
-
-  it("a page that closes leaves its word, by the call's key, and the next page says it", async () => {
-    const s = await start();
-    await onACall(s);
-    const sent: Array<[string, Headers]> = [];
-    vi.stubGlobal("fetch", vi.fn(async (url: string, init: { headers: Headers }) => { sent.push([url, init.headers]); throw new Error("dying"); }));
-    window.dispatchEvent(new Event("pagehide"));
-    expect(sent).toHaveLength(1);
-    expect(sent[0][0]).toBe("/api/tenant/smartcomm/held-call/hangup");
-    expect(sent[0][1].get("Authorization")).toBe("Bearer key-1");
-    W.asked.length = 0;
-    await start();
-    expect(asked("hangupCall")).toEqual([["c1", "key-1"]]);
   });
 });
 

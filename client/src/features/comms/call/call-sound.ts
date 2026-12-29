@@ -39,6 +39,13 @@ export class SoundWatch {
     this.packets = 0;
   }
 
+  /** A reading while the call is on hold: nobody is meant to be heard, so it
+   *  judges nothing. Three seconds count again from here. */
+  skip(packets: number | null, now = Date.now()): void {
+    this.packets = Math.max(this.packets, packets ?? 0);
+    this.quietSince = this.readAt = now;
+  }
+
   /** One reading of the packets that arrived so far; null when there is none. */
   read(packets: number | null, now = Date.now()): SoundVerdict {
     const gap = now - this.readAt;

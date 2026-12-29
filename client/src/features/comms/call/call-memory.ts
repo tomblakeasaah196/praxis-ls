@@ -1,0 +1,150 @@
+/**
+ * The calls this device is on, kept where a refresh or a crash cannot reach them
+ * (owner, 29/12/2026, points 15 and 16).
+ *
+ * A page that goes away no longer ends its call: a browser cannot tell a
+ * refresh from somebody closing the tab. So the call is remembered here, with
+ * its key and how far its recording had come, and the page that starts next
+ * takes it up again. At most two: the one being spoken on, and one on hold.
+ *
+ * ONE TAB. Several tabs of one browser read the same memory. Whoever is on the
+ * call holds a lock with its name, which the browser gives back by itself when
+ * that page is gone, however it went.
+ */
+import type { CallRecordSide } from "@/lib/smartcomm-api";
+
+export type CallHere = {
+  callId: string;
+  side: CallRecordSide;
+  /** The call's own key: it works on a locked page. */
+  key: string | null;
+  peerName: string | null;
+  /** The highest part of its recording that has something in it; 0 for none. */
+  part: number;
+  /** Muted by its person. Coming back, nobody is heard who had muted. */
+  muted: boolean;
+  /** The page that is on it. */
+  page: string;
+  userId: string | null;
+  at: number;
+};
+
+const KEY = "praxis.calls.here";
+/** Longer than any call: the server's own limit has ended it by then. */
+const KEEP_MS = 40 * 60_000;
+/** How long to wait for a page that is just going away to give the call up. */
+const LOCK_WAIT_MS = 1_500;
+
+/** This page, for the others to know it by. New with every load. */
+export const THIS_PAGE: string =
+  typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+
+/** This page's own, where the browser keeps nothing. */
+let unkept: Record<string, CallHere> = {};
+
+function read(): Record<string, CallHere> {
+  try {
+    return { ...(JSON.parse(localStorage.getItem(KEY) || "{}") as Record<string, CallHere>), ...unkept };
+  } catch {
+    /* @silent:storage — unreadable or refused: this page's own is left. */
+    return { ...unkept };
+  }
+}
+function write(all: Record<string, CallHere>): void {
+  try {
+    if (Object.keys(all).length) localStorage.setItem(KEY, JSON.stringify(all));
+    else localStorage.removeItem(KEY);
+    unkept = {};
+  } catch {
+    /* @silent:storage — a private window: the call goes on, it just cannot come
+       back to this page after a refresh. */
+    unkept = all;
+  }
+}
+
+/** Remember it, or bring what is remembered up to date. */
+export function rememberCall(call: Omit<CallHere, "at" | "page">): void {
+  write({ ...read(), [call.callId]: { ...call, page: THIS_PAGE, at: Date.now() } });
+}
+
+function change(callId: string, what: Partial<CallHere>): void {
+  const all = read();
+  if (all[callId]?.page === THIS_PAGE) write({ ...all, [callId]: { ...all[callId], ...what } });
+}
+/** There is something in part `part` of its recording. */
+export const rememberPart = (callId: string, part: number): void => change(callId, { part });
+export const rememberMuted = (callId: string, muted: boolean): void => change(callId, { muted });
+
+/** What this browser remembers of a call, for the person signed in. */
+export function recallCall(callId: string, userId: string | null): CallHere | null {
+  const kept = read()[callId];
+  if (!kept || Date.now() - kept.at > KEEP_MS || (userId && kept.userId && kept.userId !== userId)) return null;
+  return kept;
+}
+
+export const rememberedCalls = (): CallHere[] => Object.values(read());
+
+/** It is over, or it moved away. Not if another page here has taken it up. */
+export function forgetCall(callId: string, page: string = THIS_PAGE): void {
+  const all = read();
+  if (!all[callId] || all[callId].page !== page) return;
+  delete all[callId];
+  write(all);
+}
+
+const lockName = (callId: string) => `praxis.call.${callId}`;
+const given = new Map<string, () => void>();
+
+/**
+ * Be the page that is on this call. False when another page of this browser is,
+ * and goes on being. True where the browser has no locks: then the memory's own
+ * last writer is the only guide there is.
+ */
+export function takeCall(callId: string, waitMs = LOCK_WAIT_MS): Promise<boolean> {
+  if (given.has(callId)) return Promise.resolve(true);
+  const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
+  if (!locks) return Promise.resolve(true);
+  const patience = new AbortController();
+  const timer = setTimeout(() => patience.abort(), waitMs);
+  return new Promise((resolve) => {
+    locks.request(lockName(callId), { signal: patience.signal }, () => {
+      clearTimeout(timer);
+      return new Promise<void>((release) => {
+        given.set(callId, release);
+        resolve(true);
+      });
+    }).catch(() => {
+      /* @silent:teardown — not given within the wait: another page has it. */
+      resolve(false);
+    });
+  });
+}
+
+export function releaseCall(callId: string): void {
+  given.get(callId)?.();
+  given.delete(callId);
+}
+
+/** Is THIS page on it? */
+export const isTaken = (callId: string): boolean => given.has(callId);
+
+/** One page of this browser after the other. */
+export async function oneTabAtATime(name: string, what: () => Promise<void>): Promise<void> {
+  const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
+  await (locks ? locks.request(name, what) : what());
+}
+
+/** Is a page of this browser on this call right now? Null when it cannot be known. */
+export async function callIsHeld(callId: string): Promise<boolean | null> {
+  const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
+  if (!locks?.query) return null;
+  try {
+    const { held = [] } = await locks.query();
+    return held.some((lock) => lock.name === lockName(callId));
+  } catch {
+    /* @silent:parse — the browser would not say. */
+    return null;
+  }
+}

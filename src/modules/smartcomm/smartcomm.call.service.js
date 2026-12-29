@@ -1246,8 +1246,10 @@ async function currentCall(client, actor) {
   const rows = await repo.openCallsForUser(client, actor.user_id);
   const mine = rows.map((call) => ({
     ...publicCall(call),
+    ...holds.holdState(call),
     side: holds.sideOf(call, actor.user_id),
     since: call.connected_at || call.started_at,
+    ...(call.status === "RINGING" ? { ring_seconds_left: ringSecondsLeft(call) } : {}),
   }));
   const answered = mine.filter((c) => c.status === "IN_CALL");
   // The one I am talking on comes first; one I put on hold is beside it.
