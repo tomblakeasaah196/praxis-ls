@@ -250,6 +250,24 @@ from **Full Screen** on every PDF of the Library, where the small view stays as 
   more to fetch.
 - A connection that drops says so, with Try Again, and the pages come back by themselves when it returns.
 
+### Reading aloud
+
+**Listen**, in the reader's bar, reads from the top of the page and goes on to the next until it is stopped or
+the text ends. Over selected words, it reads only those. Code: `use-listen.ts` and `read-aloud.ts` in
+`client/src/components/reader/`, `client/src/components/ai/speech.ts` for the voice.
+
+- **The voice is the device's own**: free, with no server of ours asked. One that speaks on the device is taken before one that sends the
+  words to the browser's maker (Chrome's Google voices), which is used only when the device has no other for that language.
+  A device with none at all is told so, once.
+- **Each page is read in its own language**, from its own words; a page in both, sentence by sentence. A page too short to tell is
+  read in the file's language, the one whoever added it can correct.
+- **By sentences**, cut as Praxis AI cuts them (`packages/shared/text/sentences.js`), each lit on the page as it is said. The page
+  follows the voice as long as the reader has its last words in sight; whoever goes elsewhere is left there.
+- **What every page repeats is not read**: the running head, the foot, the page number.
+- **A scan** is read from the words we read on it. A page without any is passed over; after five in a row it stops and says so.
+- **Pause** remembers the sentence and says it again from its start: the browsers' own pause does not hold on a phone.
+- Closing the reader or changing the language of the text stops it. So does Listen on an answer of Praxis AI, and the other way round.
+
 ### My Notes beside the page
 
 - **Where it stands.** From 1024 pixels wide, My Notes is a panel beside the page, in full screen too
