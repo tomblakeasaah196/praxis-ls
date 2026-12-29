@@ -720,7 +720,9 @@ d("the Learning library", () => {
     it("names the chapter the sentence stands in, never the next one printed further down its page", async () => {
       files.headedFr = await pdf(["TITRE I\nDU TRAVAIL\nLe présent code est applicable dans les entreprises.", `TITRE II\nDES CONGÉS\n${LEAVE}\nTITRE III\nDES SALAIRES\nLe salaire est payé au travailleur dans les délais fixés.`], { listed: false });
       const { edition, document_id: id } = await published(api(), "Headed Code", ["headedFr"]);
-      const [answer] = await ask("congé de maternité", { within: edition.files[0].file_id });
+      // Somebody else: a person asks twenty questions a minute, and these tests ask that many.
+      const who = as(null, { userId: "00000000-0000-4000-8000-0000000000bb" });
+      const [answer] = await ask("congé de maternité", { who, within: edition.files[0].file_id });
       expect(answer).toMatchObject({ page: 2, sentence: LEAVE, chapter: "TITRE II. DES CONGÉS" });
       await api().delete(`/reference/own/${id}`).expect(200);
     });
