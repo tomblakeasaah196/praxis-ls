@@ -3,8 +3,8 @@
  *
  *   "ring"      dial + 60 s: NO_ANSWER if the row still rings;
  *   "cap"       answer + 30 min: ENDED(max_duration) if still in the call;
- *   "liveness"  60 s after a participant's last socket left mid-call:
- *               ENDED(disconnected) if both are still gone.
+ *   "liveness"  when the newest media beat would have run out:
+ *               ENDED(disconnected) if nobody is on the call any more.
  *
  * Each re-reads the row and moves it through the guarded transition, so a
  * job that runs after a real hang-up, or twice, changes nothing.

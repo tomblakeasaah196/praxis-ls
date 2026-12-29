@@ -40,18 +40,47 @@ export function callStartedAt(iso?: string | null): string | null {
   return `${when}, ${timeFmt(iso)}`;
 }
 
+/** What the labels below read of a call, whichever screen it is on. */
+type HowItEnded = {
+  status: string;
+  end_reason?: string | null;
+  connected_at?: string | null;
+  duration_seconds?: number | null;
+};
+
+/**
+ * True for a call that took place and whose connection was lost. Such a call
+ * is never "failed" (owner, 29/12/2026): failed is only a call that never
+ * connected. Until that day the server stored every lost call FAILED, so a
+ * FAILED call with an answer and a length is read the same way. An answered
+ * call whose sound never came has no length (smartcomm.call.service).
+ */
+export function callWasLost(call: HowItEnded): boolean {
+  if (call.status === "ENDED") return call.end_reason === "disconnected";
+  return call.status === "FAILED" && !!call.connected_at && Number(call.duration_seconds) > 0;
+}
+
+/** The three the server counts toward the unread badge (smartcomm.repo
+ *  MISSED_STATUSES), for the person they rang. A declined call is a choice. */
+const MISSED = new Set(["NO_ANSWER", "CANCELLED", "BUSY"]);
+
+/** Call Back is offered on a call this reader missed, and on a lost one to both. */
+export function offersCallBack(call: HowItEnded, isCaller: boolean): boolean {
+  return callWasLost(call) || (!isCaller && MISSED.has(call.status));
+}
+
 /** What happened to the call, in the reader's words. */
-export function callOutcome(call: Pick<Call, "status" | "end_reason">, isCaller: boolean): string {
+export function callOutcome(call: HowItEnded, isCaller: boolean): string {
+  if (callWasLost(call)) return tr("Connection lost");
   switch (call.status) {
     case "RINGING": return tr("Ringing");
     case "IN_CALL": return tr("In progress");
     case "NO_ANSWER": return isCaller ? tr("No answer") : tr("Missed");
     case "CANCELLED": return isCaller ? tr("Cancelled") : tr("Missed");
     case "DECLINED": return tr("Declined");
-    case "BUSY": return trc("Busy", "call");
+    case "BUSY": return isCaller ? trc("Busy", "call") : tr("Missed");
     case "FAILED": return call.end_reason === "ice_failed" ? tr("Connection failed") : tr("Could not connect");
     default:
-      if (call.end_reason === "disconnected") return tr("Connection lost");
       if (call.end_reason === "max_duration") return tr("Ended at the time limit");
       return tr("Ended");
   }
@@ -70,18 +99,19 @@ export function callOutcome(call: Pick<Call, "status" | "end_reason">, isCaller:
  * drop and the 30-minute cap, and the reason was previously only in a
  * database column.
  */
-export function endReasonSentence(call: Pick<Call, "status" | "end_reason">): string | null {
+export function endReasonSentence(call: HowItEnded, isCaller: boolean): string | null {
+  if (callWasLost(call)) {
+    return tr("This call ended because the connection between the two devices was lost and did not come back. What was said until then is kept.");
+  }
   switch (call.end_reason) {
-    case "disconnected":
-      return tr("This call ended because both devices lost their connection. The audio travels directly between the two devices, so a call ends when neither can be reached.");
     case "max_duration":
       return tr("This call reached the 30-minute limit and was ended automatically.");
     case "ice_failed":
-      return tr("The audio connection could not be established or recovered. This is usually a network that blocks direct connections; if it keeps happening, your administrator may need to configure the call relay.");
+      return tr("The audio connection could not be established. This is usually a network that blocks direct connections; if it keeps happening, your administrator may need to configure the call relay.");
     case "no_answer":
       return tr("Nobody answered within a minute.");
     case "busy":
-      return tr("The person was already on another call.");
+      return isCaller ? tr("The person was already on another call.") : tr("You were on another call when this one came.");
     default:
       return null;
   }
@@ -112,7 +142,9 @@ export function notConnectedSentence(
     case "DECLINED":
       return isCaller ? tr("The call was declined, so nothing was recorded.") : tr("You declined this call, so nothing was recorded.");
     case "BUSY":
-      return tr("The line was busy, so nothing was recorded.");
+      return isCaller
+        ? tr("They were on another call, so nothing was recorded.")
+        : tr("You were on another call, so nothing was recorded.");
     case "FAILED":
       return tr("The call could not connect, so nothing was recorded.");
     default:
@@ -202,17 +234,20 @@ export function callLengthWords(seconds?: number | null): string | null {
  * reader's side, so the same call is "Missed voice call" to the person it rang
  * and "Voice call, no answer" to the person who rang.
  *
- * `missed` is the callee's NO_ANSWER or CANCELLED: the same two the Calls list
- * calls "Missed", and the same two the server counts toward the unread badge
- * (smartcomm.repo MISSED_STATUSES). A declined call is a choice, not missed.
+ * `missed` is what the Calls list calls "Missed" (MISSED above).
  */
 export function chatCallLabel(
-  call: { caller_id: string; callee_id: string; status: string; duration_seconds?: number | null },
+  call: HowItEnded & { caller_id: string; callee_id: string },
   me: string | null,
-): { text: string; missed: boolean; outgoing: boolean } {
+): { text: string; missed: boolean; outgoing: boolean; callBack: boolean } {
   const outgoing = !!me && call.caller_id === me;
-  const missed = !outgoing && (call.status === "NO_ANSWER" || call.status === "CANCELLED");
+  const missed = !outgoing && MISSED.has(call.status);
+  const callBack = offersCallBack(call, outgoing);
   const length = callLengthWords(call.duration_seconds);
+  if (callWasLost(call)) {
+    const text = length ? tv("Voice call, {{length}}, connection lost", { length }) : tr("Voice call, connection lost");
+    return { text, missed, outgoing, callBack };
+  }
   let text: string;
   switch (call.status) {
     case "RINGING":
@@ -231,7 +266,7 @@ export function chatCallLabel(
       text = outgoing ? tr("Voice call declined") : tr("Declined voice call");
       break;
     case "BUSY":
-      text = tr("Voice call, busy");
+      text = outgoing ? tr("Voice call, busy") : tr("Missed voice call");
       break;
     case "FAILED":
       text = tr("Voice call failed");
@@ -240,5 +275,5 @@ export function chatCallLabel(
       text = outgoing ? tr("Outgoing voice call") : tr("Incoming voice call");
       if (length) text = `${text}, ${length}`;
   }
-  return { text, missed, outgoing };
+  return { text, missed, outgoing, callBack };
 }

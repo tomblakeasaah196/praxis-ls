@@ -35,6 +35,7 @@ import {
   EMPTY_SHELL_PREFS,
   type ShellPrefs,
 } from "@/lib/preferences";
+import { activity } from "@/lib/activity";
 import { queryClient } from "@/lib/query-client";
 import { canOpenRoute } from "@/lib/route-access";
 import { ShellContext, type GrantNotice } from "./shell-context";
@@ -169,9 +170,26 @@ export function ShellProvider({ children }: { children: React.ReactNode }) {
           // page (owner, 08/12/2026), not on "… is not part of your access"
           // for a screen they were using a moment ago. Anyone else reloads
           // where they are, with the module gone from every menu.
-          const here = window.location.pathname;
-          if (here === "/" || canOpenRoute(fresh, here)) window.location.reload();
-          else window.location.replace("/");
+          const leave = () => {
+            const here = window.location.pathname;
+            if (here === "/" || canOpenRoute(fresh, here)) window.location.reload();
+            else window.location.replace("/");
+          };
+          /*
+           * On a call the reload waits for its end: it would hang up on two
+           * people (owner, 29/12/2026). What was taken away does not wait. The
+           * menus drop it and the gate closes its screens at once
+           * (route-access-gate.tsx), from the answer just read.
+           */
+          if (activity.onCall()) {
+            writeCachedAccess(userId, fresh);
+            drawnFrom.current = fresh;
+            if (alive.current) {
+              setAccess(fresh);
+              setResolved(true);
+            }
+          }
+          activity.afterCall(leave);
           return;
         }
 
