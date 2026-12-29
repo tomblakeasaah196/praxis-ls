@@ -41,6 +41,8 @@ module.exports = {
     }));
     res.status(201).json({ data });
   }),
+  // The bills whose payment is asked for, for the Payables list (BIL-09).
+  askedBills: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.askedBills(c)) })),
   setCashAdvance: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.setCashAdvance(c, { id: req.params.id, isCashAdvance: req.body.is_cash_advance, actor: actor(req) })) })),
   payingAccounts: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.payingAccounts(c)) })),

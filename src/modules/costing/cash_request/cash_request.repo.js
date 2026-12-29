@@ -2,6 +2,8 @@
 "use strict";
 const { insertOne, getById, page, updateOne } = require("../../../shared/db/query-helpers");
 const { cameBackSql } = require("../../../shared/finance/entry-stands.sql");
+const { supplierOwedSql } = require("../../../shared/finance/invoice-owed.sql");
+const { requestDueSql } = require("../../../shared/finance/request-due.sql");
 const { STAGES } = require("./cash_request.rules");
 
 const insertCR = (client, data) => insertOne(client, "cash_request", data);
@@ -197,7 +199,8 @@ async function list(client, q = {}) {
     `SELECT cr.*,
             COALESCE((SELECT SUM(l.budget_amount)
                         FROM cash_request_line l
-                       WHERE l.cash_request_id = cr.cash_request_id), 0) AS total_budget
+                       WHERE l.cash_request_id = cr.cash_request_id), 0) AS total_budget,
+            ${requestDueSql("cr")} AS due_on
        FROM cash_request cr ${where}
       ORDER BY cr.created_at DESC
       LIMIT $1 OFFSET $2`,
@@ -312,6 +315,28 @@ async function paymentOfEntry(client, entryId) {
   return rows[0] || null;
 }
 
+/** The day it has to be paid by, from what asked for it (shared/finance/request-due). */
+async function dueOf(client, id) {
+  const { rows } = await client.query(`SELECT ${requestDueSql("cr")} AS due_on FROM cash_request cr WHERE cr.cash_request_id = $1`, [id]);
+  return rows[0] ? rows[0].due_on : null;
+}
+
+/**
+ * The supplier invoices whose payment is asked for and not made yet, each with
+ * its newest request and what nobody asked for: what the Payables list reads to
+ * offer Request Payment only where there is something left to ask.
+ */
+async function askedBills(client) {
+  const { rows } = await client.query(
+    `SELECT DISTINCT ON (c.source_id) c.source_id, c.cash_request_id, c.doc_number, c.status,
+            GREATEST(${supplierOwedSql("si")} - SUM(c.amount - c.disbursed_amount) OVER (PARTITION BY c.source_id), 0)::numeric AS left
+       FROM cash_request c JOIN supplier_invoice si ON si.supplier_invoice_id = c.source_id AND si.status = 'POSTED_LOCKED'
+      WHERE c.source_kind = 'SUPPLIER_INVOICE' AND c.status IN ('DRAFT','SUBMITTED','VALIDATED','APPROVED','PARTIALLY_DISBURSED')
+      ORDER BY c.source_id, c.created_at DESC`,
+  );
+  return rows.map((r) => ({ ...r, left: Number(r.left) }));
+}
+
 /** Every live request raised for one source, newest first. */
 async function requestsForSource(client, kind, sourceId) {
   const { rows } = await client.query(
@@ -343,7 +368,7 @@ async function lastRejectionNote(client, entityRef) {
 }
 
 module.exports = {
-  lastRejectionNote, askedForSource, requestsForSource, paidForSource,
+  lastRejectionNote, askedForSource, requestsForSource, paidForSource, dueOf, askedBills,
   insertCR, getCR, getCRForUpdate, paymentsTotal,
   insertLine, updateLine, deleteLinesExcept, lineIdentities, holdSource, chartAccounts, listLines,
   insertPayment, listPayments, getPayment, updatePayment,

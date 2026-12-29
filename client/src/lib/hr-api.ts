@@ -1631,6 +1631,8 @@ export type PayrollRunDetail = PayrollRun & {
    *  each person's figures are not, and no payslip opens (PAY-58). */
   pay_hidden?: boolean;
 };
+/** The payment request a run raised as it was validated, or why it could not be (BIL-09). */
+export type PreparedPayment = { cash_request_id: string | null; doc_number: string | null; status: string | null; error: string | null };
 /** What a validated run asked Finance for, and what is still to ask (PAY-09). */
 export type RunPayment = {
   total: number;
@@ -1709,7 +1711,7 @@ export const computePayroll = (id: string) =>
 /** What sealing the payslips did when the run was validated (14820). */
 export type PayslipSealing = { sealed: number; failed: number; reason: string | null };
 export const setPayrollStatus = (id: string, status: string, proof?: SigningProof | null) =>
-  tenant<PayrollRun & { sealing?: PayslipSealing }>(`/payroll/${id}/status`, {
+  tenant<PayrollRun & { sealing?: PayslipSealing; payment?: PreparedPayment | null }>(`/payroll/${id}/status`, {
     method: "POST",
     body: proof ? { status, proof } : { status },
   });

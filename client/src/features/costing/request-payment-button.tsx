@@ -9,6 +9,10 @@
  * source still owes and submits it to Finance, who choose the paying account
  * and disburse it. When the request is paid, the source is marked paid.
  *
+ * A supplier invoice asks by itself once it is approved (BIL-09), so on the list
+ * of bills the button is there only while something is left to ask: otherwise
+ * the row says the payment is requested, and opens the request.
+ *
  * The button asks the SOURCE's own grant, the same one the server checks on
  * POST /cash-requests/from-source, so whoever could press Pay before can press
  * this.
@@ -16,11 +20,13 @@
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
-import { errMsg } from "@/lib/use-resource";
+import { AccessLink } from "@/components/ui/access-link";
+import { errCode, errMsg, useList } from "@/lib/use-resource";
 import { tr } from "@/lib/i18n";
 import { useCan } from "@/lib/route-access";
 import type { GrantAction } from "@/lib/nav-access";
 import * as api from "@/lib/costing-api";
+import { CASH_REQUEST_BASE } from "./cash-request-model";
 
 /** The grant each source asks, mirroring cash_request.sources.js. */
 const SOURCE_GRANT: Record<api.PaymentSourceKind, [string, GrantAction]> = {
@@ -62,6 +68,21 @@ export function RequestPaymentButton({
   const can = useCan(moduleKey);
   const toast = useToast();
   const [busy, setBusy] = React.useState(false);
+  // One answer for the whole list of bills. The other sources say on their own page what they asked.
+  const { rows: askedBills, reload } = useList<api.AskedBill>(sourceKind === "SUPPLIER_INVOICE" ? api.ASKED_BILLS_PATH : null);
+  const asked = askedBills?.find((b) => b.source_id === sourceId);
+  if (asked && !(asked.left > 0)) {
+    return (
+      <AccessLink
+        to={`${CASH_REQUEST_BASE}/${asked.cash_request_id}`}
+        whenDenied="text"
+        className="px-2 text-sm text-primary-ink underline-offset-2 hover:underline"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {tr("Payment Requested")}
+      </AccessLink>
+    );
+  }
   if (!can(action)) return null;
 
   async function go(e: React.MouseEvent) {
@@ -78,9 +99,12 @@ export function RequestPaymentButton({
       toast.success(
         `${tr("Payment request")} ${cr.doc_number || cr.ref || ""} ${tr("sent to Finance")}`.replace(/\s+/g, " ").trim(),
       );
+      reload();
       onRequested?.(cr);
     } catch (err) {
       toast.error(errMsg(err));
+      // Asked by somebody else, or by the bill itself, since the list was read.
+      if (errCode(err) === "NOTHING_LEFT_TO_REQUEST") reload();
     } finally {
       setBusy(false);
     }

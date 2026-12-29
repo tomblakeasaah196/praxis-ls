@@ -2120,6 +2120,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/cash-requests/asked-bills": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/cash-requests/kpis": {
       "auth": true,
       "rbac": true,
@@ -6145,11 +6151,29 @@
       "validated": false,
       "tier": "self-scoped"
     },
+    "GET /api/tenant/reference/:scope/files/:fileId/find": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/reference/:scope/files/:fileId/map": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
     "GET /api/tenant/reference/own/removed": {
       "auth": true,
       "rbac": true,
       "validated": false,
       "tier": "gated"
+    },
+    "GET /api/tenant/reference/reading/:shelf/:itemId": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
     },
     "GET /api/tenant/regie/": {
       "auth": true,
@@ -15088,6 +15112,12 @@
       "rbac": true,
       "validated": false,
       "tier": "gated"
+    },
+    "PUT /api/tenant/reference/reading/:shelf/:itemId": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
     },
     "PUT /api/tenant/reports/tiles": {
       "auth": true,
