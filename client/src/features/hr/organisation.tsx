@@ -45,6 +45,7 @@ import { EmptyState } from "@/components/ui/states";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/use-confirm";
+import { DropdownItem, DropdownMenu } from "@/components/ui/dropdown-menu";
 import { ScreenError } from "@/components/connection/screen-error";
 import { PlusIcon, DownloadIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/data-list";
@@ -320,16 +321,23 @@ export function OrganisationPage() {
     setFolded(ids);
   };
 
-  async function downloadPdf() {
+  async function downloadPdf(entityId?: string) {
     setDownloading(true);
     try {
-      await api.downloadOrgChartPdf(currentLocale().startsWith("fr") ? "fr" : "en");
+      await api.downloadOrgChartPdf(currentLocale().startsWith("fr") ? "fr" : "en", entityId);
     } catch (e) {
       toast.error(errMsg(e));
     } finally {
       setDownloading(false);
     }
   }
+
+  const companies = chart.data?.companies ?? [];
+  const pdfButton = {
+    variant: "outline" as const,
+    icon: <DownloadIcon width={16} height={16} aria-hidden />,
+    loading: downloading,
+  };
 
   /* ── boxes ────────────────────────────────────────────────────────────── */
 
@@ -535,9 +543,20 @@ export function OrganisationPage() {
         )}
         action={
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" icon={<DownloadIcon width={16} height={16} aria-hidden />} loading={downloading} onClick={downloadPdf}>
-              {tr("Download PDF")}
-            </Button>
+            {companies.length > 1 ? (
+              // One company on a paper that may be passed on (the company wall).
+              <DropdownMenu label={tr("Company to Print")} trigger={<Button {...pdfButton}>{tr("Download PDF")}</Button>}>
+                {companies.map((c) => (
+                  <DropdownItem key={c.entity_id} onSelect={() => downloadPdf(c.entity_id)}>
+                    {c.name}
+                  </DropdownItem>
+                ))}
+              </DropdownMenu>
+            ) : (
+              <Button {...pdfButton} onClick={() => downloadPdf()}>
+                {tr("Download PDF")}
+              </Button>
+            )}
             {can("create", "MOD-67") && <Button onClick={() => setAdding({ parent: null })}>{tr("Add Department")}</Button>}
           </div>
         }
@@ -1125,6 +1144,8 @@ function AddDepartmentDialog({
   const [code, setCode] = React.useState("");
   const [codeTouched, setCodeTouched] = React.useState(false);
   const [under, setUnder] = React.useState(parent ?? "");
+  const [company, setCompany] = React.useState("");
+  const companies = chart.companies ?? [];
   const [busy, setBusy] = React.useState(false);
   const toast = useToast();
   const taken = React.useMemo(() => chart.departments.map((d) => d.code), [chart.departments]);
@@ -1135,7 +1156,12 @@ function AddDepartmentDialog({
     e.preventDefault();
     setBusy(true);
     try {
-      await api.createDepartment({ name: label.trim(), code: shownCode.trim(), parent_scope_id: under || null });
+      await api.createDepartment({
+        name: label.trim(),
+        code: shownCode.trim(),
+        parent_scope_id: under || null,
+        ...(company ? { entity_id: company } : {}),
+      });
       onSaved(label.trim());
     } catch (err) {
       toast.error(errMsg(err));
@@ -1184,6 +1210,21 @@ function AddDepartmentDialog({
             ))}
           </Select>
         </Field>
+        {companies.length > 1 && (
+          <Field
+            label={tr("Company")}
+            about={tr("Your companies are kept apart: only the company you choose sees this department. Every Company shows it to both, until people of one company only are in it.")}
+          >
+            <Select value={company} onChange={(e) => setCompany(e.target.value)}>
+              <option value="">{tr("Every Company")}</option>
+              {companies.map((c) => (
+                <option key={c.entity_id} value={c.entity_id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
       </form>
     </Dialog>
   );

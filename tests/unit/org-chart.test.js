@@ -283,6 +283,32 @@ describe("a department's head", () => {
   });
 });
 
+describe("one company's part of the chart, on a paper that may be passed on", () => {
+  const depts = [
+    { scope_id: "top", name: "Head Office", parent_scope_id: null },
+    { scope_id: "ops", name: "South Operations", parent_scope_id: "top" },
+    { scope_id: "fin", name: "Finance", parent_scope_id: "top", entity_id: "north" },
+    { scope_id: "new", name: "Nobody Yet", parent_scope_id: "top" },
+  ];
+  const people = [{ employee_id: "a", scope_id: "fin", entity_id: "north" }, { employee_id: "s", scope_id: "ops", entity_id: "south" }];
+  const names = (id) => orgchart.ofCompany({ departments: depts, people }, id).departments.map((d) => d.scope_id);
+
+  test("keeps its people, their departments and what those hang from", () => {
+    expect(names("north")).toEqual(["top", "fin"]);
+    expect(names("south")).toEqual(["top", "ops"]);
+    expect(orgchart.ofCompany({ departments: depts, people }, "north").people.map((p) => p.employee_id)).toEqual(["a"]);
+  });
+
+  test("a reader of both companies must say which one", async () => {
+    const both = [{ entity_id: "north", name: "North" }, { entity_id: "south", name: "South" }];
+    const rows = (sql) => (/company_wall/.test(sql) ? both : /FROM scope/.test(sql) ? depts : people);
+    const req = { tenantDb: (fn) => fn({ query: async (sql) => ({ rows: rows(sql) }) }), query: { entity_id: "elsewhere" } };
+    await new Promise((done) => {
+      controller.orgChartPdf(req, {}, (e) => { expect(e).toMatchObject({ code: "COMPANY_NEEDED", status: 422 }); done(); });
+    });
+  });
+});
+
 describe("the PDF", () => {
   const tpl = registry.get("ORG_CHART");
   const chart = { ...orgchart.assemble({ departments: DEPTS, people: PEOPLE }), generated_on: "2026-12-04" };

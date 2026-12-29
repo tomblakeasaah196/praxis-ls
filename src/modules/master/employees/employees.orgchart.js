@@ -45,7 +45,7 @@ const { localToday } = require("./employees.lifecycle");
 /** Departments as the chart draws them. Run on the env-selected connection (15460). */
 async function departmentRows(client) {
   const { rows } = await client.query(
-    `SELECT scope_id, code, name, parent_scope_id, head_employee_id
+    `SELECT scope_id, code, name, parent_scope_id, head_employee_id, entity_id
        FROM scope
       ORDER BY name ASC`,
   );
@@ -56,7 +56,7 @@ async function departmentRows(client) {
 async function peopleRows(client) {
   const { rows } = await client.query(
     `SELECT e.employee_id, e.full_name, e.job_title, e.staff_no,
-            e.scope_id, e.department, e.reports_to, e.status,
+            e.scope_id, e.department, e.reports_to, e.status, e.entity_id,
             -- Made Active by hand before the first day: on the chart, not at work yet.
             coalesce(e.status = 'ACTIVE' AND e.hired_on > $1::date, false) AS not_started,
             EXISTS (SELECT 1 FROM app_user au WHERE au.employee_id = e.employee_id) AS has_account
@@ -66,6 +66,41 @@ async function peopleRows(client) {
     [await localToday(client)],
   );
   return rows;
+}
+
+/**
+ * The companies a reader must keep apart: both, for a CEO while the company wall
+ * is on (doc/COMPANY_WALL.md). Empty for everybody else, who sees one company,
+ * and with the wall off, when the chart is one picture as it always was.
+ */
+async function companiesApart(client) {
+  const { rows } = await client.query(
+    `SELECT c.entity_id, COALESCE(NULLIF(btrim(c.trading_name), ''), NULLIF(btrim(c.legal_name), ''), c.code::text) AS name
+       FROM corporate_entity c
+      WHERE (SELECT live.company_wall_on() AND live.company_wall_open())
+        AND (c.is_active OR EXISTS (SELECT 1 FROM employee e WHERE e.entity_id = c.entity_id AND e.status <> 'TERMINATED'))
+      ORDER BY 2`,
+  );
+  return rows && rows.length > 1 ? rows : [];
+}
+
+/**
+ * One company's part of what `departmentRows` and `peopleRows` read, for a paper
+ * that may be passed on. Pure. A department without a company stays when somebody
+ * of this one is in it or under it: an empty one has nothing saying whose it is.
+ */
+function ofCompany({ departments = [], people = [] }, entityId) {
+  const staff = people.filter((p) => p.entity_id === entityId);
+  const byId = new Map(departments.map((d) => [d.scope_id, d]));
+  const used = new Set();
+  const starts = [...staff.map((p) => p.scope_id), ...departments.filter((d) => d.entity_id === entityId).map((d) => d.scope_id)];
+  for (const start of starts) {
+    for (let d = byId.get(start); d && !used.has(d.scope_id); d = byId.get(d.parent_scope_id)) used.add(d.scope_id);
+  }
+  return {
+    departments: departments.filter((d) => used.has(d.scope_id) && (!d.entity_id || d.entity_id === entityId)),
+    people: staff,
+  };
 }
 
 /**
@@ -208,14 +243,14 @@ async function orgChart(client) {
  * vaulted: a chart is a picture of today, not a record anybody signs, and a
  * vault row per download would fill the vault with copies of the same page.
  */
-async function renderPdf(client, chart, { language = null, today = new Date() } = {}) {
+async function renderPdf(client, chart, { language = null, entityId = null, today = new Date() } = {}) {
   const templates = require("../../documents/template/template.service");
   const registry = require("../../../services/documents/templates/registry");
   const kit = require("../../../services/documents/templates/kit");
   const pdf = require("../../../services/pdf.service");
   const branding = require("../../branding/branding.service");
   const lang = language === "fr" || language === "en" ? language : null;
-  const { cfg, entity } = await templates.resolveCfg(client, "ORG_CHART", null, null, { language: lang });
+  const { cfg, entity } = await templates.resolveCfg(client, "ORG_CHART", entityId, null, { language: lang });
   // The tenant's brand colour when the entity has not set one of its own: the
   // same fallback the company profile uses, so the chart is the tenant's green
   // and not the kit's default. A tenant with no branding row prints on the
@@ -231,4 +266,4 @@ async function renderPdf(client, chart, { language = null, today = new Date() } 
   return { buffer, filename: cfg.language === "fr" ? "organigramme.pdf" : "organisation-chart.pdf" };
 }
 
-module.exports = { departmentRows, peopleRows, cardRows, withCards, onlineNow, assemble, orgChart, renderPdf };
+module.exports = { companiesApart, ofCompany, departmentRows, peopleRows, cardRows, withCards, onlineNow, assemble, orgChart, renderPdf };

@@ -321,6 +321,75 @@ d("The company wall", () => {
     });
   });
 
+  describe("departments, whose names say what the other company does", () => {
+    const wall = require("../../src/services/tenant/company-wall.service");
+    const add = async (code, entity = null, parent = null) => (await one(
+      "INSERT INTO live.scope (code, name, entity_id, parent_scope_id) VALUES ($1, $2, $3, $4) RETURNING scope_id AS id", [`${code}T1`, code, entity, parent])).id;
+    const place = (p, scope) => su.query("UPDATE live.employee SET scope_id = $2 WHERE employee_id = $1", [p.staff, scope]);
+    const seen = async (v, map) => {
+      const got = await live.list(v, "SELECT scope_id FROM scope WHERE scope_id = ANY($1::uuid[])", [Object.values(map)]);
+      return Object.keys(map).filter((k) => got.includes(map[k])).sort();
+    };
+
+    it("belong, with no company on them, to the company of the people in and under them", async () => {
+      const t = {};
+      t.head = await add("HEAD");
+      t.north = await add("NORTH", w.north.id, t.head);
+      t.sales = await add("SALES", null, t.head);
+      t.desk = await add("DESK", null, t.sales);
+      t.empty = await add("EMPTY", null, t.sales);
+      t.board = await add("BOARD", null, t.head);
+      t.free = await add("FREE");
+      await place(w.ann, t.north);
+      await place(w.sue, t.desk);
+      await place(w.ceo, t.board);
+      expect(await seen(w.ann, t)).toEqual(["board", "free", "head", "north"]);
+      expect(await seen(w.sue, t)).toEqual(["board", "desk", "empty", "free", "head", "sales"]);
+      expect(await seen(w.ceo, t)).toEqual(Object.keys(t).sort());
+      // Shared, it is on both charts.
+      await place(w.abe, t.sales);
+      expect(await seen(w.ann, t)).toEqual(["board", "empty", "free", "head", "north", "sales"]);
+    });
+
+    it("carry their audit lines and their vacancies with them", async () => {
+      const desk = await add("DESK");
+      const gone = "00000000-0000-4000-8000-0000000000aa";
+      await place(w.sue, desk);
+      await su.query("INSERT INTO live.immutable_ledger (action, module_key, entity_ref, after_json) SELECT 'scope.created', 'MOD-67', 'scope:' || x, '{}' FROM unnest($1::text[]) x", [[desk, gone]]);
+      await su.query("INSERT INTO live.vacancy (title, scope_id) VALUES ('Desk clerk T1', $1)", [desk]);
+      const lines = (v) => live.list(v, "SELECT entity_ref FROM immutable_ledger WHERE entity_ref = ANY($1::text[])", [[`scope:${desk}`, `scope:${gone}`]]);
+      const roles = (v) => live.list(v, "SELECT title FROM vacancy WHERE title = 'Desk clerk T1'");
+      expect([await lines(w.ann), await roles(w.ann)]).toEqual([[], []]);
+      expect([await lines(w.sue), await roles(w.sue)]).toEqual([[`scope:${desk}`], ["Desk clerk T1"]]);
+      expect(await lines(w.ceo)).toHaveLength(2);
+    });
+
+    it("are added to the adder's company, or the one above, and a CEO chooses", async () => {
+      const north = await add("NORTH", w.north.id);
+      const put = (who, wanted, under) => live.as(who, () => wall.companyForDepartment(su, wanted, under)).catch((e) => e.code);
+      expect(await put(w.abe, undefined, null)).toBe(w.north.id);
+      expect(await put(w.abe, w.south.id, null)).toBe("CEO_ONLY");
+      expect(await put(w.ceo, undefined, north)).toBe(w.north.id);
+      expect(await put(w.ceo, w.south.id, null)).toBe(w.south.id);
+      expect(await put(w.ceo, undefined, null)).toBeNull();
+      await turn(su, false, { inTransaction: true });
+      expect(await put(w.abe, undefined, null)).toBeUndefined();
+    });
+
+    it("are printed one company at a time by a CEO, and as one chart by everybody else", async () => {
+      const chart = require("../../src/modules/master/employees/employees.orgchart");
+      const apart = (v) => live.as(v, () => chart.companiesApart(su));
+      expect((await apart(w.ceo)).map((c) => c.entity_id)).toEqual(expect.arrayContaining([w.north.id, w.south.id]));
+      expect(await apart(w.ann)).toEqual([]);
+      const rows = await live.as(w.ceo, async () => ({ departments: await chart.departmentRows(su), people: await chart.peopleRows(su) }));
+      const north = chart.ofCompany(rows, w.north.id).people.map((p) => p.employee_id);
+      expect(north).toEqual(expect.arrayContaining([w.ann.staff, w.abe.staff]));
+      expect(north).not.toContain(w.sue.staff);
+      await turn(su, false, { inTransaction: true });
+      expect(await apart(w.ceo)).toEqual([]);
+    });
+  });
+
   describe("nobody opens the gate for themselves", () => {
     const give = "INSERT INTO user_role (user_id, role_id) SELECT $1, role_id FROM role WHERE code = 'CEO'";
 

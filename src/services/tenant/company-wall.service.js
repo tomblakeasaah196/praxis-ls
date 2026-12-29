@@ -122,6 +122,23 @@ async function companyFor(client, wanted) {
 }
 const CEO_MOVES = "Only somebody with the CEO role can put a person in another company while your companies are kept apart.";
 
+/**
+ * The company a new department belongs to, behind a wall: the one asked for, or
+ * the one it sits under, or the adder's own. A CEO may leave it to everybody
+ * (16502 then goes by who is in it). With the wall off: as it was sent.
+ */
+async function companyForDepartment(client, wanted, parentScopeId) {
+  const { rows } = await client.query(
+    `SELECT live.company_wall_on() AS walled, live.company_wall_open() AS both, live.company_wall_company() AS mine,
+            (SELECT p.entity_id FROM scope p WHERE p.scope_id = $1) AS above`, [parentScopeId || null]);
+  const now = rows && rows[0];
+  if (!now || !now.walled) return wanted;
+  if (wanted && !now.both && wanted !== now.mine) {
+    throw new AppError("CEO_ONLY", "Only somebody with the CEO role can choose another company's department while your companies are kept apart.", 403);
+  }
+  return wanted || now.above || (now.both ? null : now.mine);
+}
+
 /** Behind a wall a login belongs to a staff record, which says its company. */
 async function assertHasCompany(client, employeeId) {
   if (employeeId) return;
@@ -141,4 +158,4 @@ async function afterEvent(client, eventTypeKey, slug) {
   if (rows && rows[0] && rows[0].walled) await afterCommit(client, () => forget(slug));
 }
 
-module.exports = { FEATURE_KEY, POLICY, installed, tables, apply, forget, afterEvent, companyFor, assertHasCompany };
+module.exports = { FEATURE_KEY, POLICY, installed, tables, apply, forget, afterEvent, companyFor, companyForDepartment, assertHasCompany };

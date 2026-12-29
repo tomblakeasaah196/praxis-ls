@@ -39,6 +39,12 @@ person, about 120 per schema. A query written next year is covered without knowi
   user. Anything that forgot finds nobody, which is the safe side.
 - **A superuser session is never behind the wall**: migrations, restores, the console.
 
+**Departments and vacancies** (16502). One with a company on it belongs to that company. One
+without counts as the company of the people in it and under it, a CEO aside; shared, both see
+it; empty, it follows the one above. A department added behind the wall takes the one above's
+company, or the adder's, and a CEO chooses. A CEO's organisation chart prints one company at
+a time.
+
 ## Writing code beside it
 
 - **A new route** needs `authMiddleware`, `portalAuth` or `publicReader`

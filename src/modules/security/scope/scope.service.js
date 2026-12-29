@@ -17,6 +17,7 @@ const identityCache = require("../../../shared/cache/identity-cache");
 const { AppError } = require("../../../utils/errors");
 const repo = require("./scope.repo");
 const events = require("./scope.events");
+const companyWall = require("../../../services/tenant/company-wall.service");
 const members = require("./scope.members");
 
 const base = makeService({ repo, moduleKey: events.MODULE, entity: "scope", events, deleteMode: "hard"});
@@ -150,8 +151,10 @@ module.exports = {
   setHead,
   assertHeadOnStaff,
   async create(client, args) {
-    await assertEntityResolvable(client, args && args.data ? args.data.entity_id : null);
-    const r = await base.create(client, args);
+    const data = (args && args.data) || {};
+    await assertEntityResolvable(client, data.entity_id);
+    const company = await companyWall.companyForDepartment(client, data.entity_id, data.parent_scope_id);
+    const r = await base.create(client, { ...args, data: { ...data, entity_id: company } });
     await identityCache.invalidateGrants();
     // PERF S4: the closure cache is keyed on a tree version; any scope or
     // user_scope write retires every cached closure for this tenant.
@@ -162,7 +165,9 @@ module.exports = {
     // args is { id, patch, actor } — see shared/crud/resource.js makeService.
     const parent = args && args.patch ? args.patch.parent_scope_id : null;
     if (parent) await assertNoCycle(client, args.id, parent);
-    await assertEntityResolvable(client, args && args.patch ? args.patch.entity_id : null);
+    const company = args && args.patch ? args.patch.entity_id : null;
+    await assertEntityResolvable(client, company);
+    if (company) await companyWall.companyForDepartment(client, company, null);
     const r = await base.update(client, args);
     await identityCache.invalidateGrants();
     // PERF S4: the closure cache is keyed on a tree version; any scope or

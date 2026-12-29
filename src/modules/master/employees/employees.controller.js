@@ -53,12 +53,19 @@ const withoutNumber = (d) => (!d.document_type_code || IDENTITY_PAPERS.has(d.doc
 
 /** The chart: departments and people, both in the mode's own schema since
  *  15460 (ORG-01), so a department added in TEST is drawn in TEST only. */
-async function readOrgChart(req) {
-  const { departments, people } = await req.tenantDb(async (c) => ({
+async function readOrgChart(req, { paper = false } = {}) {
+  const { companies, ...rows } = await req.tenantDb(async (c) => ({
     departments: await orgchart.departmentRows(c),
     people: await orgchart.peopleRows(c),
+    companies: await orgchart.companiesApart(c),
   }));
-  return orgchart.assemble({ departments, people });
+  if (!paper || !companies.length) return { ...orgchart.assemble(rows), companies };
+  // A paper is passed on: one that holds both companies would tell each about the other.
+  const asked = companies.find((c) => c.entity_id === (req.query && req.query.entity_id));
+  if (!asked) {
+    throw new AppError("COMPANY_NEEDED", "Choose which company's chart to print: your companies are kept apart.", 422, { entity_id: ["Choose a company"] });
+  }
+  return { ...orgchart.assemble(orgchart.ofCompany(rows, asked.entity_id)), entityId: asked.entity_id };
 }
 
 // Read employee data on the env (business) client, but resolve the masked
@@ -146,9 +153,9 @@ module.exports = {
     res.json({ data: { ...card, shared } });
   }),
   orgChartPdf: asyncHandler(async (req, res) => {
-    const chart = await readOrgChart(req);
+    const { entityId = null, ...chart } = await readOrgChart(req, { paper: true });
     const lang = req.query && typeof req.query.lang === "string" ? req.query.lang.toLowerCase() : null;
-    const { buffer, filename } = await req.tenantDb((c) => orgchart.renderPdf(c, chart, { language: lang }));
+    const { buffer, filename } = await req.tenantDb((c) => orgchart.renderPdf(c, chart, { language: lang, entityId }));
     res.type("application/pdf").set("Content-Disposition", `attachment; filename="${filename}"`).send(buffer);
   }),
   // Department is a scope (0490), checked against the mode's own departments
