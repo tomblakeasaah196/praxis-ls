@@ -65,28 +65,8 @@ const register = () =>
 /** A private window, or a browser that forbids workers: a choice, not a fault. */
 const isForbidden = (err: unknown) => (err as { name?: string } | null)?.name === "SecurityError";
 
-/** The app itself answers; a gateway's 502, 503 or 504 means it did not. */
-async function serverAnswers(): Promise<boolean> {
-  if (navigator.onLine === false) return false;
-  try {
-    const res = await fetch("/api/health", { cache: "no-store" });
-    return res.status < 502 || res.status > 504;
-  } catch {
-    /* @silent:teardown — no answer, which is the answer */
-    return false;
-  }
-}
-
-/** Is the worker's file there, and a script, when the page asks for it itself? */
-async function workerIsServed(): Promise<boolean> {
-  try {
-    const res = await fetch(SW_URL, { cache: "no-store" });
-    return res.ok && /javascript/i.test(res.headers.get("content-type") || "");
-  } catch {
-    /* @silent:teardown — it did not arrive, which is the answer */
-    return false;
-  }
-}
+/** Asks the server for a file, past every cache; null when no answer came. */
+const ask = (url: string) => fetch(url, { cache: "no-store" }).catch(() => null); // @silent:teardown — no answer, which is the answer
 
 /**
  * The worker did not register: try again quietly, then decide whose problem it
@@ -106,31 +86,29 @@ function registerAgain(): void {
   if (triedAgain) return;
   triedAgain = true;
   let tries = 0;
-  const refused = () => console.info("[portal] this browser does not allow a service worker: no offline page and no notifications here");
-  const later = (ms: number) => window.setTimeout(() => void attempt(), ms);
+  const later = (ms: number) => void window.setTimeout(() => void attempt(), ms);
   const attempt = async () => {
     if (registering) return; // another caller has it by now
-    if (!(await serverAnswers())) {
-      later(REGISTER_WAIT_MS);
-      return;
-    }
+    // A gateway's 502, 503 or 504 means the app itself did not answer.
+    const health = await ask("/api/health");
+    if (!health || (health.status > 501 && health.status < 505)) return later(REGISTER_WAIT_MS);
     try {
       const reg = await register();
-      if (reg) registering = Promise.resolve(reg);
-      else refused();
+      if (reg) registering = Promise.resolve(reg); // nothing: a browser with workers off
     } catch (err) {
+      if (isForbidden(err)) return;
       tries += 1;
-      if (isForbidden(err)) refused();
-      else if (tries < REGISTER_RETRY_MS.length) later(REGISTER_RETRY_MS[tries]);
-      else if (COULD_NOT_FETCH.test(String((err as Error)?.message)) && (await workerIsServed())) refused();
-      else {
-        // The portal works without it, but no worker means no offline page and no push.
-        reportFailure(err instanceof Error ? err : new Error(String(err)), {
-          where: "portal service worker",
-          kind: "worker",
-          severity: "warning",
-        });
+      if (tries < REGISTER_RETRY_MS.length) return later(REGISTER_RETRY_MS[tries]);
+      if (COULD_NOT_FETCH.test(String(err))) {
+        const file = await ask(SW_URL);
+        if (file?.ok && /javascript/i.test(file.headers.get("content-type") || "")) return;
       }
+      // The portal works without it, but no worker means no offline page and no push.
+      reportFailure(err instanceof Error ? err : new Error(String(err)), {
+        where: "portal service worker",
+        kind: "worker",
+        severity: "warning",
+      });
     }
   };
   later(REGISTER_RETRY_MS[0]);
