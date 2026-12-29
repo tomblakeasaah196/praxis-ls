@@ -547,6 +547,8 @@ const SPECIALS: Record<string, SpecialText> = {
   "proforma.paid": { text: "You paid a proforma", kind: "money" },
   "deposit_invoice.issued": { text: "You asked a client for a deposit", kind: "create" },
   "deposit_invoice.cancelled": { text: "You cancelled a deposit invoice", kind: "delete" },
+  "deposit.used_on_invoice": { text: "You recorded a deposit that was used on an invoice", kind: "money" },
+  "deposit.taken_off_invoice": { text: "You took a deposit back off an invoice", kind: "money" },
   "service_type_field_set.created": { text: "You created a service type's form", kind: "create" },
   "service_type_field_set.published": { text: "You published a service type's form", kind: "create" },
   "comms.channel_created": { text: "You created a channel", kind: "create" },

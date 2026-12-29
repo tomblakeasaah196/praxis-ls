@@ -1,7 +1,7 @@
 /**
  * Backup jobs (INFRASTRUCTURE_PLAN §3.2, WS-B1 / WS-B3).
  *
- * One queue, three behaviours, matching the shape error-maintenance and
+ * One queue, several behaviours, matching the shape error-maintenance and
  * health-collect already use:
  *
  *   "fleet" — pg_dump every LIVE tenant to offsite storage, one row per attempt
@@ -28,17 +28,55 @@
  * terminal-failure reporting, and this is precisely the job class that should
  * page someone. A silent backup failure is the exact condition that turns a
  * recoverable incident into an unrecoverable one.
+ *
+ * A RELEASE IS NOT A FAILURE (fault 10197f7c, 27/12/2026). It restarts this
+ * worker and waits 2 minutes at most, and a full set takes 4 to 7. So every
+ * long behaviour here is given the worker's stop signal: "set", "fleet",
+ * "objects", "scan" and "drill" end within seconds, leave nothing half made,
+ * and the job is put back on the queue to run after the restart. "prune" and
+ * "wal" take seconds and simply finish. Any other death (out of memory, a
+ * crash, a stop that ran out of time) still reaches the error reporter.
  */
 "use strict";
 
+const { DelayedError } = require("bullmq");
 const { logger } = require("../../config/logger");
 const { capture } = require("../../shared/observability/capture");
 const backup = require("../../services/platform/backup.service");
 const restore = require("../../services/platform/restore.service");
 const store = require("../../services/platform/backup-storage.service");
 const objects = require("../../services/platform/object-backup.service");
+const { isInterrupted } = require("../../services/platform/backup-stop");
+const stopping = require("../stopping");
 
-module.exports = async function backupRun(job) {
+/** How long a stopped backup waits: the restart, and the busy minute after it. */
+const PUT_BACK_MS = 120_000;
+
+/**
+ * Put this very job back, to run again after the restart. `resume` is what was
+ * already finished; it names the job it belongs to, because the queue copies a
+ * repeating job's data on to its next occurrence, which must start afresh.
+ */
+async function putBack(job, token, resume) {
+  const data = { ...job.data };
+  delete data.resume;
+  if (resume) data.resume = { ...resume, job_id: String(job.id) };
+  await job.updateData(data);
+  await job.moveToDelayed(Date.now() + PUT_BACK_MS, token);
+  logger.info({ kind: job.name, id: job.id }, "a backup job was stopped for a restart and runs again after it");
+  throw new DelayedError();
+}
+
+module.exports = async function backupRun(job, token) {
+  try {
+    return await runKind(job, stopping.signal());
+  } catch (err) {
+    if (!isInterrupted(err)) throw err;
+    return putBack(job, token, err.resume);
+  }
+};
+
+async function runKind(job, signal) {
   const kind = job.name || "fleet";
 
   if (kind === "set") {
@@ -46,7 +84,9 @@ module.exports = async function backupRun(job) {
     // copy and the ladder. backup.failed is raised INSIDE the cycle with the
     // reason in plain words; throwing here as well puts a FAILED set on the
     // terminal-failure path, where the error reporter keeps the record.
-    const r = await require("../../services/platform/backup-set.service").runCycle();
+    const kept = job.data && job.data.resume;
+    const resume = kept && kept.job_id === String(job.id) ? kept : null;
+    const r = await require("../../services/platform/backup-set.service").runCycle({ signal, resume });
     if (r.skipped) return { skipped: r.skipped };
     // Look at the alerts now, not at the next 30-minute sweep: a good set that
     // ends a problem should send its All Clear straight away.
@@ -63,7 +103,7 @@ module.exports = async function backupRun(job) {
   }
 
   if (kind === "objects") {
-    const r = await objects.syncFleetObjects();
+    const r = await objects.syncFleetObjects({ signal });
     if (r.failed > 0) {
       throw new Error(`object sync: ${r.failed}/${r.total} tenant(s) failed — ${r.failed_slugs.join(", ")}`);
     }
@@ -81,7 +121,7 @@ module.exports = async function backupRun(job) {
   }
 
   if (kind === "scan") {
-    const r = await objects.scanFleetIntegrity();
+    const r = await objects.scanFleetIntegrity({ signal });
     if (r.missing > 0 || r.corrupt > 0) {
       throw new Error(
         `integrity scan: ${r.missing} missing, ${r.corrupt} corrupt object(s) across ${r.total} tenant(s)`,
@@ -113,7 +153,7 @@ module.exports = async function backupRun(job) {
   }
 
   if (kind === "drill") {
-    const result = await restore.runScheduledDrill();
+    const result = await restore.runScheduledDrill({ signal });
     if (!result) return { skipped: "no live tenants" };
     if (!result.ok) {
       // Throwing puts this on the terminal-failure path, which is the point: a
@@ -132,11 +172,11 @@ module.exports = async function backupRun(job) {
     return { slug: result.slug, ok: true, rto_seconds: result.rto_seconds };
   }
 
-  const summary = await backup.backupFleet();
+  const summary = await backup.backupFleet({ signal });
   if (summary.failed > 0) {
     throw new Error(
       `fleet backup: ${summary.failed}/${summary.total} tenant(s) failed — ${summary.failed_slugs.join(", ")}`,
     );
   }
   return { total: summary.total, ok: summary.ok, duration_ms: summary.duration_ms };
-};
+}

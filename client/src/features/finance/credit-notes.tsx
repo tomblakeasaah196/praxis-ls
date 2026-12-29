@@ -164,8 +164,9 @@ export function CreditNotesPage() {
             </>
           )}
           {/* A refund is money out: Finance pays it from a payment request
-              (TRX-33, BUILD_CONVENTIONS §1.1). */}
-          {String(r.status ?? "").toUpperCase() === "POSTED_LOCKED" && (
+              (TRX-33, BUILD_CONVENTIONS §1.1). Only what the client paid beyond
+              their invoices: most notes only lower what they owe (INV-30). */}
+          {Number(r.refundable) > 0 && (
             <RequestPaymentButton
               sourceKind="CLIENT_REFUND"
               sourceId={r.invoice_id}

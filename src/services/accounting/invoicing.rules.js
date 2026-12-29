@@ -45,12 +45,15 @@ function computeTotals(resolvedLines, decimals) {
 const toCents = (v) => units(amountOf(v, 2), 2);
 const major = (cents) => cents / 100;
 
+/** The part of a deposit's services no longer in it: taken by invoices, or given back to the client. */
+const serviceGone = (adv) => Number(adv.service_applied || 0) + Number(adv.service_refunded || 0);
+
 /**
- * Allocate advances (each { advance_id, amount, applied_amount }) against a TTC
- * total, oldest first. Returns { applied_total, net_due, allocations }.
+ * Allocate advances (each { advance_id, amount, applied_amount, refunded }) against
+ * a TTC total, oldest first. Returns { applied_total, net_due, allocations }.
  *
  * A deposit that counted VAT says which part of it pays for services
- * (`service_amount`, `service_applied`, 15975). That part pays the services of
+ * (`service_amount`, `service_applied`, 15975, `service_refunded`). That part pays the services of
  * the invoice and the rest its `disbursement`, before either pays for the other,
  * so the VAT already declared comes off the invoice that charges it. Such an
  * allocation says its own `service_amount`. Without one, this is oldest first
@@ -59,8 +62,8 @@ const major = (cents) => cents / 100;
 function applyAdvances(totalTtc, advances = [], { disbursement = 0 } = {}) {
   const total = toCents(totalTtc);
   const pools = advances.map((adv) => {
-    const left = Math.max(toCents(adv.amount) - toCents(adv.applied_amount || 0), 0);
-    const service = Math.min(Math.max(toCents(adv.service_amount || 0) - toCents(adv.service_applied || 0), 0), left);
+    const left = Math.max(toCents(adv.amount) - toCents(adv.applied_amount || 0) - toCents(adv.refunded || 0), 0);
+    const service = Math.min(Math.max(toCents(adv.service_amount || 0) - toCents(serviceGone(adv)), 0), left);
     return { advance_id: adv.advance_id, left: { service, rest: left - service }, taken: { service: 0, rest: 0 } };
   });
   const take = (part, need) => {
@@ -124,4 +127,4 @@ function coverOf(amount, { quoted, billed, held }, decimals) {
   };
 }
 
-module.exports = { computeTotals, applyAdvances, coverOf, vatBetween, amountOf };
+module.exports = { computeTotals, applyAdvances, coverOf, vatBetween, serviceGone, amountOf };

@@ -6,7 +6,9 @@
  * records all three:
  *
  *   1. the money received against it (`payment_allocation`);
- *   2. the client's advance deducted when it was posted (`advance_applied`, 15770);
+ *   2. the client's deposits: what was deducted when it was posted
+ *      (`advance_applied`, 15770), and what was used on it or taken off it since
+ *      (`advance_since`, 16300);
  *   3. the credit notes posted against it (`reverses_invoice_id`).
  *
  * About ten readers each took the total less the money received. With an
@@ -35,8 +37,8 @@ function ident(alias) {
 const receivedSql = (alias = "i") =>
   `COALESCE((SELECT SUM(owed_pa.amount) FROM payment_allocation owed_pa WHERE owed_pa.invoice_id = ${ident(alias)}.invoice_id), 0)`;
 
-/** What the client paid towards it: the money received against it, and the advance deducted when it was posted. */
-const paidSql = (alias = "i") => `(${receivedSql(alias)} + COALESCE(${alias}.advance_applied, 0))`;
+/** What the client paid towards it: the money received against it, and their deposits, those used on it since it was posted included. */
+const paidSql = (alias = "i") => `(${receivedSql(alias)} + COALESCE(${alias}.advance_applied, 0) + COALESCE(${alias}.advance_since, 0))`;
 
 /** What was credited against it since. */
 const creditedSql = (alias = "i") =>

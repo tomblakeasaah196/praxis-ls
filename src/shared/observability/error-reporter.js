@@ -206,6 +206,8 @@ function format(p) {
  * @param {"error"|"fatal"} [meta.severity]
  * @param {string} [meta.route]   request path or client route
  * @param {string} [meta.request_id]
+ * @param {(result: object) => void} [meta.probe] a test fault (capture-self-test.js):
+ *        written, read back and undone by the store, which answers here
  */
 function report(err, meta = {}) {
   if (!meta.outageChecked && kindOf(err)) return reportUnlessOutage(err, meta);
@@ -245,6 +247,7 @@ function report(err, meta = {}) {
       suppressed: entry ? entry.suppressed : 0,
       ts: new Date().toISOString(),
       ...(meta.extra ? { extra: scrubObject(meta.extra) } : {}),
+      ...(meta.probe ? { probe: meta.probe } : {}),
     };
 
     // OBS-E3 / Error Command Center. Persist BEFORE the dedupe gate below.

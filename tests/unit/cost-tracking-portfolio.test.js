@@ -59,7 +59,7 @@ function stubClient({
         return { rows: [{ total: budget }] };
       if (/FROM cost_entry WHERE dossier_id/i.test(text))
         return { rows: [{ total: actual }] };
-      if (/FROM advance WHERE dossier_id/i.test(text)) {
+      if (/FROM advance a WHERE a\.dossier_id/i.test(text)) {
         return { rows: [advance || { received: 0, applied: 0 }] };
       }
       return { rows: [] };

@@ -2,7 +2,7 @@
  * What each operations file was billed, received and has left to pay (BIL-01),
  * in SQL. Every figure is one the rest of the app already says: billed is
  * `netBilledSql`, left is `owedSql`, received is `receivedSql` on the file's
- * invoices plus the deposits paid on the file.
+ * invoices plus the deposits paid on the file and not given back (`keptSql`).
  *
  *   paid_ahead = received - billed + left_to_pay
  *
@@ -14,6 +14,7 @@
 "use strict";
 const { page, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
 const { POSTED_SQL, netBilledSql, receivedSql, owedSql } = require("../../../shared/finance/invoice-owed.sql");
+const { keptSql } = require("../../../shared/finance/deposits.sql");
 
 const ISSUED = `(i.type = 'FINAL' AND i.status IN ${POSTED_SQL})`;
 const ACCEPTED = "q.status IN ('ACCEPTED', 'CONVERTED') AND q.superseded_at IS NULL";
@@ -39,7 +40,7 @@ const FILES = `
        GROUP BY i.dossier_id
     ) inv ON inv.dossier_id = d.dossier_id
     LEFT JOIN (
-      SELECT a.dossier_id, SUM(a.amount) AS received FROM advance a WHERE a.dossier_id IS NOT NULL GROUP BY a.dossier_id
+      SELECT a.dossier_id, SUM(${keptSql("a")}) AS received FROM advance a WHERE a.dossier_id IS NOT NULL GROUP BY a.dossier_id
     ) dep ON dep.dossier_id = d.dossier_id
    WHERE inv.dossier_id IS NOT NULL OR dep.dossier_id IS NOT NULL
       OR EXISTS (SELECT 1 FROM quotation q WHERE q.dossier_id = d.dossier_id AND ${ACCEPTED})`;

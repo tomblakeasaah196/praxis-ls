@@ -133,7 +133,7 @@ class HashingCounter extends Transform {
 /* ── local driver ────────────────────────────────────────────────────────── */
 
 const localDriver = {
-  async putStream(readable, key, c) {
+  async putStream(readable, key, c, opts = {}) {
     const full = localPath(key, c.localPath);
     await fs.mkdir(path.dirname(full), { recursive: true });
     const tap = new HashingCounter();
@@ -142,7 +142,7 @@ const localDriver = {
     // restores like a corruption — the single worst artefact this can produce.
     const tmp = `${full}.partial`;
     try {
-      await pipeline(readable, tap, fsSync.createWriteStream(tmp));
+      await pipeline(readable, tap, fsSync.createWriteStream(tmp), { signal: opts.signal });
 
       // VERIFY WHAT LANDED, before promoting it to the real key.
       //
@@ -303,7 +303,19 @@ const s3 = {
         ...(opts.sha256 ? { Metadata: { sha256: String(opts.sha256) } } : {}),
       },
     });
-    await up.done();
+    // A stop (backup-stop.js) ends the upload. Its unfinished parts are not an
+    // object: nothing exists under this key until the last one is confirmed.
+    const abort = () => up.abort();
+    if (opts.signal) opts.signal.addEventListener("abort", abort, { once: true });
+    try {
+      if (opts.signal && opts.signal.aborted) abort();
+      await up.done();
+    } catch (err) {
+      if (opts.signal && opts.signal.aborted) readable.destroy();
+      throw err;
+    } finally {
+      if (opts.signal) opts.signal.removeEventListener("abort", abort);
+    }
     const counted = tap.result();
 
     // Same verification as the local driver: ask the STORE how big the object
@@ -442,9 +454,9 @@ function driverFor(c) {
  * same short-write verification. All that moved is WHERE their settings come
  * from, and the fact that the answer can now change while the process runs.
  */
-async function putStream(readable, key) {
+async function putStream(readable, key, opts = {}) {
   const c = await cfg();
-  return driverFor(c).putStream(readable, key, c);
+  return driverFor(c).putStream(readable, key, c, opts);
 }
 
 /** Open a readable stream for a key, normalising the two drivers' shapes. */

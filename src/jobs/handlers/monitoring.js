@@ -73,6 +73,7 @@ module.exports = async function monitoring(job) {
       fault_hours: await faults.purge(),
       alerts: await alerts.purge(),
       processes: await beats.purge(),
+      capture_tests: await require("../../shared/observability/capture-self-test").purge(),
       // Bell lines one problem's repeats left behind (one line per problem).
       bell: await require("../../services/platform/notifications.service")
         .mergeAlertRepeats()

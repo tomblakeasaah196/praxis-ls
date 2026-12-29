@@ -2,6 +2,7 @@
 /** What is still open on an operations file (MOD-29), read when somebody closes it. */
 
 const { owedSql, supplierOwedSql } = require("../../../shared/finance/invoice-owed.sql");
+const { keptSql } = require("../../../shared/finance/deposits.sql");
 
 const read = (client, dossierId, sql) => client.query(sql, [dossierId]).then((r) => r.rows);
 
@@ -23,10 +24,10 @@ const invoices = (client, dossierId) => read(client, dossierId,
   `SELECT i.invoice_id AS id, i.doc_number AS ref, i.status, i.currency, i.total_ttc AS total, ${owedSql("i")} AS balance ` +
     "FROM invoice i WHERE i.dossier_id = $1 AND i.type = 'FINAL' AND i.status NOT IN ('CANCELLED', 'REVERSED') ORDER BY i.created_at");
 
-/** Money the client paid in advance that no invoice has used. */
+/** Money the client paid in advance that no invoice has used and that was not given back. */
 const advances = (client, dossierId) => read(client, dossierId,
-  "SELECT advance_id AS id, doc_number AS ref, NULL::text AS currency, amount - COALESCE(applied_amount, 0) AS amount " +
-    "FROM advance WHERE dossier_id = $1 AND amount - COALESCE(applied_amount, 0) > 0 ORDER BY created_at");
+  `SELECT a.advance_id AS id, a.doc_number AS ref, NULL::text AS currency, ${keptSql("a")} - a.applied_amount AS amount ` +
+    `FROM advance a WHERE a.dossier_id = $1 AND ${keptSql("a")} - a.applied_amount > 0 ORDER BY a.created_at`);
 
 /** Cash asked for on the file: not paid out yet, or paid and not justified. */
 const cashRequests = (client, dossierId) => read(client, dossierId,

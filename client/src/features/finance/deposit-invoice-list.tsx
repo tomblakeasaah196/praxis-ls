@@ -31,10 +31,11 @@ import { DepositInvoiceDialog } from "./deposit-invoice-dialog";
 import { DepositViews } from "./deposit-view-switch";
 import { useDepositRights } from "./deposit-views";
 import { RecordDeposit } from "./record-deposit";
+import { RefundDeposit } from "./refund-deposit";
 
 const TONE: Record<DepositInvoiceStatus, Tone> = { UNPAID: "warn", PART_PAID: "orange", PAID: "ok", CANCELLED: "mute" };
 
-const held = (r: DepositRow) => Math.max(0, r.received - r.applied);
+const held = (r: DepositRow) => Math.max(0, r.received - r.applied - r.refunded);
 
 /** The number, with the day it was asked or, for an older one, received. */
 function Numbered({ r }: { r: DepositRow }) {
@@ -51,6 +52,7 @@ function Amount({ r }: { r: DepositRow }) {
     <>
       {money(r.amount)}
       {r.status === "PART_PAID" && <span className="micro block">{tv("{{amount}} received", { amount: money(r.received) })}</span>}
+      {r.refunded > 0 && <span className="micro block">{tv("{{amount}} given back", { amount: money(r.refunded) })}</span>}
       {r.vat_amount > 0 && <span className="micro block">{tv("VAT {{amount}}", { amount: money(r.vat_amount) })}</span>}
     </>
   );
@@ -70,6 +72,8 @@ export function DepositInvoiceList() {
   const [asking, setAsking] = React.useState(false);
   /** The deposit invoice money is recorded on; empty, one the window finds or makes. */
   const [recording, setRecording] = React.useState<string | null>(null);
+  /** The deposit whose unused part the client gets back. */
+  const [refunding, setRefunding] = React.useState<DepositRow | null>(null);
   const refresh = useRefresh();
 
   const list = useListPaged<DepositRow>(DEPOSITS_PATH, { page, q: search, status, focus });
@@ -96,6 +100,11 @@ export function DepositInvoiceList() {
           {r.kind === "DEPOSIT_INVOICE" && isOpen(r) && can("create") && (
             <Button size="sm" variant="outline" onClick={() => setRecording(r.id)}>
               {tr("Record Money")}
+            </Button>
+          )}
+          {r.refundable.length > 0 && can("edit") && (
+            <Button size="sm" variant="outline" onClick={() => setRefunding(r)}>
+              {tr("Refund")}
             </Button>
           )}
           <DocButton
@@ -188,6 +197,7 @@ export function DepositInvoiceList() {
     >
       <DepositInvoiceDialog open={asking} onClose={() => setAsking(false)} />
       <RecordDeposit open={recording !== null} depositInvoiceId={recording} onClose={() => setRecording(null)} onPaid={refresh} />
+      <RefundDeposit row={refunding} onClose={() => setRefunding(null)} onAsked={refresh} />
     </ListPage>
   );
 }

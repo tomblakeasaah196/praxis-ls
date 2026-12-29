@@ -417,8 +417,17 @@ const FIRST_PAINT_BUDGET_KB = 132.2;
  * together they weigh about 0.2 kB; no word and no library came with it.
  * Measured 281.7 with all three rows and the milestone's document above; two
  * tenths over it.
+ *
+ * ── 281.9 → 282.3, FOR A WORKER THAT IS ASKED FOR AGAIN (29/12/2026) ─────────
+ *
+ * One dropped download of the portal's service worker left that page with no
+ * offline page and no notifications, and was filed as a fault (8ad684bf). It is
+ * tried again now, by the staff app's rule, which this app has to hold a copy
+ * of. About 0.4 kB in the portal's own chunk, with no library: only somebody at
+ * the portal downloads it, and first paint is untouched. Measured 282.1; two
+ * tenths over it.
  */
-const DEFERRED_BUDGET_KB = 281.9;
+const DEFERRED_BUDGET_KB = 282.3;
 
 /**
  * What ONE route adds to the first paint: its own lazy chunk, plus everything

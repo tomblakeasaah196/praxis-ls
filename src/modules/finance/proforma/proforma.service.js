@@ -13,6 +13,10 @@
  *
  * ITS VAT (BIL-03, deposit-vat.js). A company that counts it books the VAT of the
  * services the money pays for on the State's account, and the rest as above.
+ *
+ * WHAT BECOMES OF IT LATER is deposit-moves.js: used on the file's invoices when
+ * they were posted before it, taken off them again when it is reversed or they
+ * are credited, and given back to the client by a payment request.
  */
 "use strict";
 
@@ -33,6 +37,7 @@ const { decimalsOf } = require("../../../shared/finance/currency-decimals");
 const factPapers = require("../../vault/document_signature/fact-papers");
 const { FILE_NEEDED } = require("./proforma.rules");
 const depositVat = require("./deposit-vat");
+const depositMoves = require("./deposit-moves");
 const depositInvoices = require("../deposit_invoice/deposit_invoice.service");
 
 const refused = (code, message) => new AppError(code, message, 422, { dossier_id: [message] });
@@ -54,12 +59,15 @@ async function assertFile(client, { dossierId, clientId, entityId }) {
  * `accountAmount` is what reached it, and either gives the other at the day's
  * rate (E2E-95). `depositInvoiceId` is the deposit invoice it pays, and
  * `proofId` the payment the client said they made on their portal, which this
- * confirms.
+ * confirms. `acceptOver`: more than that deposit invoice asks for was received,
+ * and whoever records it said so (INV-36).
+ *
+ * `used` is what it settled at once on the file's invoices already posted.
  */
 async function recordPayment(client, opts) {
   const {
     entityId, clientId = null, dossierId = null, depositInvoiceId = null, proofId = null,
-    treasuryCoa = null, accountAmount = null,
+    treasuryCoa = null, accountAmount = null, acceptOver = false,
     entryDate, sourceDocRef, actor = {}, ip = null,
   } = opts;
   if (!(Number(opts.amount ?? accountAmount) > 0)) throw nothingPaid();
@@ -78,9 +86,10 @@ async function recordPayment(client, opts) {
     // Named apart from the advance row below: the same name in this block
     // shadowed it, and the journal line read it before it existed (a
     // ReferenceError on every advance, found with DN-04).
+    await repo.holdFile(client, dossierId);
     const advanceCoa = await partyAccounting.advanceAccount(client, { kind: "client", partyId: clientId });
     const cover = await depositVat.coverFor(client, { entityId, clientId, dossierId, amount, onDate: entryDate, forUpdate: true });
-    const deposit = await depositInvoices.forMoney(client, { id: depositInvoiceId, entityId, clientId, dossierId, amount, cover, onDate: entryDate, actor });
+    const deposit = await depositInvoices.forMoney(client, { id: depositInvoiceId, entityId, clientId, dossierId, amount, cover, onDate: entryDate, acceptOver, actor });
     const { entry } = await journalEntry.buildAndInsert(client, {
       journalCode: "BQ", entityId, entryDate,
       description: "Customer advance received (proforma)", sourceDocRef, source: "SYSTEM_RULE",
@@ -100,8 +109,10 @@ async function recordPayment(client, opts) {
     await audit(client, { actorUserId: actor.user_id || null, action: events.PAID, moduleKey: events.MODULE, entityRef: "advance:" + advance.advance_id, after: advance, ip });
     await factPapers.ask(client, { docType: "PROFORMA_ADVANCE", id: advance.advance_id, actor });
     if (proofId) await require("../../portal/portal_client.service").proofRecorded(client, { proofId, clientId, advanceId: advance.advance_id, actor });
+    // The file's invoices may be out already: they ask for this much less (INV-31).
+    const used = await depositMoves.useOnInvoices(client, { clientId, dossierId, entityId, onDate: entryDate, actor, ip });
     await client.query("COMMIT");
-    return { entry, advance, deposit_invoice: { deposit_invoice_id: deposit.deposit_invoice_id, doc_number: deposit.doc_number } };
+    return { entry, advance, deposit_invoice: { deposit_invoice_id: deposit.deposit_invoice_id, doc_number: deposit.doc_number }, used };
   } catch (err) {
     await client.query("ROLLBACK");
     throw err;

@@ -961,6 +961,7 @@ async function transition(client, { id, to, entityId = null, date = null, reason
     }
     const updated = await repo.update(client, id, fields);
     // Open again to be corrected: the signatures it had are the version before's (SIG-01).
+    if (to === "REJECTED") await sourceReleased(client, updated, actor);
     if (to === "DRAFT") {
       await require("../../vault/document_signature/signed_paper.service").end(client, {
         entityRef: ref(id), reason: cr.rejection_reason || "Opened again to be corrected.", actor,
@@ -1039,14 +1040,21 @@ async function transition(client, { id, to, entityId = null, date = null, reason
   } catch (err) { if (!inTransaction) await client.query("ROLLBACK"); throw err; }
 }
 
+/** What the request held for its source is free again: a deposit it was giving back goes to the file's invoices (INV-29). */
+async function sourceReleased(client, cr, actor) {
+  const src = cr.source_id ? sources.SOURCES[cr.source_kind] : null;
+  if (src && src.onReleased) await src.onReleased(client, { sourceId: cr.source_id, cr, actor });
+}
+
 /**
  * TRX-36: a tenant may give each kind of request its own approval chain
  * (bind a workflow to `disbursal.requested.supplier_invoice`, say). Where one
- * is bound it applies; otherwise the generic chain, as before.
+ * is bound it applies; otherwise the generic chain, as before. A kind may
+ * answer to another's chain (`chainOf`): a deposit given back is a client refund.
  */
 async function chainEvent(client, base, sourceKind) {
   if (!sourceKind) return base;
-  const specific = base + "." + String(sourceKind).toLowerCase();
+  const specific = base + "." + String(sources.SOURCES[sourceKind]?.chainOf || sourceKind).toLowerCase();
   return (await executor.workflowFor(client, specific)) ? specific : base;
 }
 
@@ -1728,6 +1736,7 @@ async function closeBalance(client, { id, reason = null, actor = {} }) {
       settlement_reason: String(reason).trim(),
     });
     const released = round2(Number(cr.amount || 0) - paid);
+    await sourceReleased(client, updated, actor);
     await emitEvent(client, { eventTypeKey: events.CLOSED_SHORT, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.CLOSED_SHORT, moduleKey: events.MODULE, entityRef: ref(id), before: cr, after: { ...updated, paid, released } });
     await client.query("COMMIT");
@@ -1823,7 +1832,7 @@ async function requestPayment(client, { sourceKind, sourceId, amount = null, pri
     // `asked_elsewhere`: an order and its bills never ask for the same money twice (BIL-08).
     const left = round2(Number(d.total) - Number(d.paid_outside || 0) - Number(d.asked_elsewhere || 0) - asked.asked);
     if (!(left > 0)) {
-      throw new AppError("NOTHING_LEFT_TO_REQUEST", `${d.label} is already paid, or a payment request already asks for all of it`, 409, { asked: asked.asked });
+      throw d.nothing_left || new AppError("NOTHING_LEFT_TO_REQUEST", `${d.label} is already paid, or a payment request already asks for all of it`, 409, { asked: asked.asked });
     }
     total = amount === null || amount === undefined ? left : round(amount, await decimalsSettling(client, d.currency, left));
     if (!(total > 0) || total > left + 0.005) {

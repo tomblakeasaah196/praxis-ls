@@ -322,10 +322,11 @@ async function writeReversal(client, { entryId, reason, entryDate, actor, ip }) 
     currency: l.currency,
     fx_rate: l.fx_rate,
   }));
-  return buildAndInsert(client, {
+  const on = entryDate || new Date().toISOString().slice(0, 10);
+  const reversal = await buildAndInsert(client, {
     journalId: original.journal_id,
     entityId: original.entity_id,
-    entryDate: entryDate || new Date().toISOString().slice(0, 10),
+    entryDate: on,
     description: "Reversal of entry " + original.entry_no + (reason ? ": " + reason : ""),
     sourceDocRef: original.source_doc_ref,
     source: "HUMAN_CORRECTION",
@@ -336,6 +337,10 @@ async function writeReversal(client, { entryId, reason, entryDate, actor, ip }) 
     actor,
     ip,
   });
+  // A client's deposit that never came is taken off the invoices that used it,
+  // whichever screen reversed it (INV-29).
+  await require("../proforma/deposit-moves").entryReversed(client, { entryId, onDate: on, actor, ip });
+  return reversal;
 }
 
 async function get(client, entryId) {
