@@ -1047,6 +1047,21 @@ async function sourceReleased(client, cr, actor) {
 }
 
 /**
+ * An entry was reversed, whichever screen did it: when it paid a request whose
+ * source follows it, the money came back. Called by the journal itself, in the
+ * same transaction and once the reversal is written (INV-55).
+ */
+async function entryReversed(client, { entryId, onDate, actor = {}, ip = null }) {
+  const payment = await repo.paymentOfEntry(client, entryId);
+  const src = payment && payment.source_id ? sources.SOURCES[payment.source_kind] : null;
+  if (!src || !src.onReversed) return;
+  if (payment.corrects) {
+    throw new AppError("PAYMENT_REVERSED", "This reversal took back a payment to a client. When the money does leave, ask for the refund again.", 409);
+  }
+  await src.onReversed(client, { sourceId: payment.source_id, onDate, actor, ip });
+}
+
+/**
  * TRX-36: a tenant may give each kind of request its own approval chain
  * (bind a workflow to `disbursal.requested.supplier_invoice`, say). Where one
  * is bound it applies; otherwise the generic chain, as before. A kind may
@@ -1820,7 +1835,7 @@ async function requestPayment(client, { sourceKind, sourceId, amount = null, pri
   const src = sources.sourceFor(kind);
   if (!sourceId) throw new AppError("SOURCE_REQUIRED", "Say which record the payment is for", 422);
   if (src.beforeAsked) await atomically(client, () => src.beforeAsked(client, { sourceId, actor }));
-  const asked = await repo.askedForSource(client, kind, sourceId);
+  const asked = await repo.askedForSource(client, kind, sourceId, { lessReversed: !!src.onReversed });
   const d = await src.describe(client, sourceId, { amount, principalPart, interestPart, part, asked });
 
   let lines;
@@ -1902,7 +1917,7 @@ async function stateForSource(client, { sourceKind, sourceId }) {
   const kind = rules.assertSourceKind(sourceKind);
   const src = sources.sourceFor(kind);
   const requests = await repo.requestsForSource(client, kind, sourceId);
-  const asked = await repo.askedForSource(client, kind, sourceId);
+  const asked = await repo.askedForSource(client, kind, sourceId, { lessReversed: !!src.onReversed });
   const d = await src.describe(client, sourceId, { asked });
   // A source paid before requests existed calls itself paid in full; one paid
   // by its requests must not count that twice.
@@ -2158,7 +2173,7 @@ module.exports = {
   createDraft, updateDraft, transition, disburse, disburseWithin, justify, importCostingLines,
   submitJustification, confirmJustification, returnJustification, attachReceipt, assertLinesOnCosting,
   closeBalance, acknowledgeReceipt, get, list, kpis,
-  requestPayment, stateForSource, withdrawForSource, recordAfterTheFact, recordLoss, setCashAdvance, payingAccounts,
+  requestPayment, stateForSource, withdrawForSource, entryReversed, recordAfterTheFact, recordLoss, setCashAdvance, payingAccounts,
   /*
    * Exported for the unit tests, not for callers — every writer of lines
    * already goes through `replaceLines`, which applies it.

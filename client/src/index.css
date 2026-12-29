@@ -65,6 +65,14 @@
   --primary-mark-light: rgb(216 114 27);
   --primary-mark-dark: rgb(245 130 31);
   --primary-mark: var(--primary-mark-light);
+  /* The accent as the highlight of what is OPEN: the tint under the open module
+     and the open record, and the underline of the open page. The tenant's own
+     colour, except one so close to the card that the highlight would vanish (a
+     pale yellow on white, a navy on the dark theme), which is moved just far
+     enough to be seen. Derived per tenant in lib/theme.ts, like the two above. */
+  --primary-visible-light: rgb(245 130 31);
+  --primary-visible-dark: rgb(245 130 31);
+  --primary-visible: var(--primary-visible-light);
   --ring: rgb(245 130 31);
   --destructive: rgb(210 68 58);
   --destructive-foreground: rgb(255 255 255);
@@ -241,6 +249,7 @@
   /* Orange goes LIGHTER on dark, not darker — 8.68:1 on --card. */
   --primary-ink: var(--primary-ink-dark);
   --primary-mark: var(--primary-mark-dark);
+  --primary-visible: var(--primary-visible-dark);
   --ring: rgb(245 130 31);
   --destructive: rgb(232 104 96);
   /*
@@ -517,16 +526,22 @@
    * themes, because `--background` sits between `--card` and `--accent` in one
    * of them.
    *
-   * So: the tenant's own `--primary` at 16% over the card, which tracks tenant
-   * re-branding the way `.st-orange` and the progress fills already do, and an
-   * OUTLINE of `--primary` at full strength. The tint alone was still missed
-   * (24/12/2026: "so it is very obvious"); an outline is a shape, and it holds
-   * whatever colour a tenant brings and in either theme. Inset, so it takes no
-   * room and is not clipped by the list that scrolls it.
+   * So: the tenant's accent at 14% over the card, which tracks re-branding the
+   * way `.st-orange` does, and the record's NAME in the accent's ink. No outline
+   * and no rail: the 2px ring tried on 24/12/2026 was turned down by the owner
+   * on 29/12/2026 for this. `--primary-visible` and not `--primary`, so a pale
+   * accent still leaves a ground that can be seen; 14% because that is the
+   * ground `--primary-ink` is derived against (PILL_TINT in lib/theme.ts), so
+   * the name is readable whatever colour a tenant brings.
    */
   .index-row-open {
-    background-color: color-mix(in srgb, var(--primary) 16%, var(--card));
-    box-shadow: inset 0 0 0 2px var(--primary);
+    background-color: color-mix(in srgb, var(--primary-visible) 14%, var(--card));
+    color: var(--primary-ink);
+  }
+  /* A second line: `--ink-3` is tuned for a bare card, and on the tint it was
+     4.47:1 in the dark theme. */
+  .index-row-open .micro {
+    color: var(--muted-foreground);
   }
   /*
    * A horizontally scrolled tab strip (`components/ui/scroll-strip.tsx`).
@@ -2616,6 +2631,7 @@
   /* Row B's destinations. Flatter and quieter than row A — this row is a list of
      places, and it must not compete with the family you are in. */
   .ribbon-item {
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -2635,7 +2651,19 @@
   .ribbon-item.active {
     color: var(--foreground);
     font-weight: 600;
-    background: rgb(var(--ink) / 0.05);
+  }
+  /* The open PAGE: a line on the row's bottom edge, the one a record's own tabs
+     draw under theirs. The offset is what is left of the row under a centred
+     item, so it holds at every density. */
+  .ribbon-item.active:not(.ribbon-module)::after {
+    content: "";
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: calc((100% - var(--ribbon-row-h)) / 2);
+    height: 2.5px;
+    border-radius: 2px 2px 0 0;
+    background: var(--primary-visible);
   }
   .ribbon-area {
     display: inline-flex;
@@ -2653,6 +2681,20 @@
   }
   .ribbon-area:hover {
     background: var(--accent);
+  }
+  /* The open MODULE: a tint of the tenant's accent, whether it is the switcher
+     (Fulfil › Operations) or one of a row of modules (Monitor › Control Tower).
+     Declared after both, and after their hovers, which must not wash it out. An
+     inset line, not a border: a module in the row has none, and its width is
+     measured (ribbon-fit.ts). */
+  .ribbon-area.active,
+  .ribbon-area.active:hover,
+  .ribbon-module.active,
+  .ribbon-module.active:hover {
+    color: var(--primary-ink);
+    background: color-mix(in srgb, var(--primary-visible) 14%, var(--card));
+    border-color: transparent;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary-visible) 34%, transparent);
   }
   /* A screen's own command, right-aligned. `primary` is the one filled control. */
   .ribbon-cmd {
@@ -3333,6 +3375,7 @@ button.chat-mention:focus-visible {
   --input: rgb(255 255 255 / 0.2);
   --primary-ink: var(--primary-ink-dark);
   --primary-mark: var(--primary-mark-dark);
+  --primary-visible: var(--primary-visible-dark);
   --ok: var(--ok-dark);
   --warn: var(--warn-dark);
   --bad: var(--bad-dark);

@@ -42,13 +42,12 @@
  * </SplitPane>
  *
  * IT SAYS WHAT IS OPEN. `activeKind` bonds the two panes: the detail side grows
- * the same 3px accent rail that `<IndexRow>` draws on the selected row, plus an
- * eyebrow naming the KIND of record it holds. Before this, a split screen gave
+ * a 3px accent rail, in the colour `<IndexRow>` tints the selected row with, plus
+ * an eyebrow naming the KIND of record it holds. Before this, a split screen gave
  * the reader nothing — the open row was a 10% tint (invisible in the dark
  * theme) and the pane looked like an ordinary page that happened to sit on the
- * right. Two rails of one colour and one width read as ONE object, which is
- * what makes "this row opened that pane" legible at a glance rather than by
- * deduction.
+ * right. One accent on both halves reads as ONE object, which is what makes "this
+ * row opened that pane" legible at a glance rather than by deduction.
  *
  * The eyebrow names the KIND and not the record. The record's own name is the
  * `<h1>` immediately below it, and printing it twice, 8px apart, is the
@@ -375,8 +374,8 @@ export function SplitPane({
         className={cn(
           // `min-h-0` for the same reason the index pane carries it, above.
           "relative min-w-0 min-h-0",
-          // The pane's half of the bond — the same 3px accent rail `<IndexRow>`
-          // draws on the open row. It fades downward rather than running the
+          // The pane's half of the bond — a 3px rail in the accent `<IndexRow>`
+          // tints the open row with. It fades downward rather than running the
           // full height at full strength: the rail's job is to anchor the TOP of
           // the pane to the row, and a 2000px stripe of the tenant's accent down
           // a long dossier is livery, not a marker.

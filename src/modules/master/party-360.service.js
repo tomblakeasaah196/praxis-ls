@@ -20,6 +20,7 @@ const { maskBank } = require("./_shared/confidential");
 const { keptSql } = require("../../shared/finance/deposits.sql");
 const { AppError } = require("../../utils/errors");
 const { owedSql, supplierOwedSql, billFrancsSql } = require("../../shared/finance/invoice-owed.sql");
+const { receiptStatusSql } = require("../../shared/finance/receipts.sql");
 
 const INVOICE_LOCKED = ["ISSUED_LOCKED", "APPROVED_LOCKED", "POSTED_LOCKED"];
 const SUPPLIER_POSTED = ["POSTED_LOCKED", "PAID"];
@@ -282,7 +283,7 @@ async function clientDossier(c, { partyId, canSeeFinancials = false, viewer = nu
     [partyId],
   )).rows;
   const invoices = (await c.query("SELECT invoice_id, doc_number, type, total_ttc, status, payment_due_on, created_at FROM invoice WHERE client_id = $1 ORDER BY created_at DESC LIMIT 25", [partyId])).rows;
-  const receipts = (await c.query("SELECT receipt_id, amount, method, received_on, status FROM payment_receipt WHERE client_id = $1 ORDER BY received_on DESC LIMIT 25", [partyId])).rows;
+  const receipts = (await c.query(`SELECT r.receipt_id, r.amount, r.method, r.received_on, ${receiptStatusSql("r")} AS status FROM payment_receipt r WHERE r.client_id = $1 ORDER BY r.received_on DESC LIMIT 25`, [partyId])).rows;
   const advances = (await c.query(`SELECT a.advance_id, ${keptSql("a")} AS amount, a.applied_amount, a.received_on FROM advance a WHERE a.client_id = $1 AND ${keptSql("a")} > 0 ORDER BY a.received_on DESC LIMIT 25`, [partyId])).rows;
 
   // 360 richness (§3): the record's aliases, its likely duplicates, and any

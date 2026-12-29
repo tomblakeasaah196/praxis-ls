@@ -65,30 +65,36 @@ const fileOf = (d, block) => [
 /**
  * What comes off the invoice. The VAT in it, declared when the money arrived, is
  * said apart (BIL-03). An invoice posted before it kept its deposits says
- * "Advance Received", as it always did.
+ * "Advance Received", as it always did. One that also takes off money the client
+ * had paid on an invoice credited since says payments: not all of it was a
+ * deposit (INV-54).
  */
+const hasReceipt = (off) => off.deposits.some((r) => r.kind === "RECEIPT");
 const offsOf = (off) => {
   if (off.vat > 0) {
-    const before = off.deposits ? L("Acomptes reçus hors TVA", "Deposits Received Before VAT") : L("Avance reçue hors TVA", "Advance Received Before VAT");
+    const deposits = off.deposits && hasReceipt(off) ? L("Paiements reçus hors TVA", "Payments Received Before VAT") : L("Acomptes reçus hors TVA", "Deposits Received Before VAT");
+    const before = off.deposits ? deposits : L("Avance reçue hors TVA", "Advance Received Before VAT");
     return [[before, off.advance - off.vat], [L("TVA déjà déclarée", "VAT Already Declared"), off.vat]];
   }
-  return [[off.deposits ? L("Acomptes reçus", "Deposits Received") : L("Avance reçue", "Advance Received"), off.advance]];
+  const deposits = off.deposits && hasReceipt(off) ? L("Paiements reçus", "Payments Received") : L("Acomptes reçus", "Deposits Received");
+  return [[off.deposits ? deposits : L("Avance reçue", "Advance Received"), off.advance]];
 };
 
-/** Each deposit taken off, with the number it was given and what this invoice took of it (BIL-02). */
+/** Each deposit (or receipt) taken off, with the number it was given and what this invoice took of it (BIL-02). */
 function depositList(d, off, money, cfg) {
   if (!off || !off.deposits) return null;
   const inUnit = (label) => s.inCurrency(label, p.unitOf(money.ccy, cfg));
   const figure = (v) => k.figure(v, money.ccy, cfg);
+  const paid = hasReceipt(off);
   return s.table([
-    { key: "number", label: L("Numéro d'acompte", "Deposit Number") },
+    { key: "number", label: paid ? L("Numéro du paiement", "Payment Number") : L("Numéro d'acompte", "Deposit Number") },
     { key: "received", label: L("Reçu le", "Received On"), code: true, ink: true },
     off.vat > 0 ? { key: "before", label: inUnit(L("Hors TVA", "Before VAT")), num: true } : null,
     off.vat > 0 ? { key: "vat", label: inUnit(L("TVA déjà déclarée", "VAT Already Declared")), num: true } : null,
     { key: "amount", label: inUnit(L("Montant", "Amount")), num: true },
   ], off.deposits.map((r) => ({
     number: r.number || "", received: k.dateFmt(r.received_on), before: figure(r.amount - r.vat), vat: figure(r.vat), amount: figure(r.amount),
-  })), { label: L("Acomptes déduits", "Deposits Taken Off"), grow: false });
+  })), { label: paid ? L("Paiements déduits", "Payments Taken Off") : L("Acomptes déduits", "Deposits Taken Off"), grow: false });
 }
 
 const invoice = p.paper(INVOICE, (d, cfg, entity) => {

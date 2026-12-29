@@ -902,7 +902,7 @@ export function ExpenseRatesPage() {
                     className="items-center justify-between gap-2"
                   >
                     <span className="min-w-0">
-                      <span className="num text-xs font-semibold text-foreground">
+                      <span className="num text-xs font-semibold">
                         {r.code}
                       </span>
                       <span className="block truncate text-xs text-muted-foreground">

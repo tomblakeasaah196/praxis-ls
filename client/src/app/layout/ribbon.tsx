@@ -30,7 +30,7 @@
  */
 import * as React from "react";
 import { useTranslation } from "react-i18next";
-import { Link, NavLink, matchPath } from "react-router-dom";
+import { Link, matchPath } from "react-router-dom";
 import { navT, sectionT, tv, tr } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { areaRoute, sectionRoute, type Area, type AreaSection } from "./areas";
@@ -159,12 +159,13 @@ function NavCluster({
           to: sectionRoute(area.area, s),
         }));
 
-  return <NavRow family={family} area={area} asAreas={asAreas} items={items} pathname={pathname} landing={landing} />;
+  return <NavRow family={family} area={area} open={!!active} asAreas={asAreas} items={items} pathname={pathname} landing={landing} />;
 }
 
 function NavRow({
   family,
   area,
+  open,
   asAreas,
   items,
   pathname,
@@ -172,18 +173,24 @@ function NavRow({
 }: {
   family: RibbonFamily;
   area: RibbonArea;
+  /** Is the reader in this area, or is it only the family's first? */
+  open: boolean;
   asAreas: boolean;
   items: { key: string; label: string; to: string; end?: boolean }[];
   pathname: string;
   landing: LandingLink;
 }) {
   const { t } = useTranslation();
-  // The same rule as the link that lights up below; of two that match, the closer one.
-  const here = items.reduce(
+  // The page you are on; of two that match, the closer one.
+  const matched = items.reduce(
     (best, it, i) =>
       matchPath({ path: it.to, end: it.end ?? false }, pathname) && (best < 0 || it.to.length > items[best].to.length) ? i : best,
     -1,
   );
+  // The module's own address (/operations, where its menu entry leads) opens the
+  // first page the reader has (`<TabbedHub>`), so that is the one that lights.
+  // No page's address matches it, and the row said nothing was open.
+  const here = matched < 0 && !asAreas && matchPath(area.area.basePath, pathname) ? 0 : matched;
   const { rootRef, switcherRef, ghostRef, fit } = useRowFit(items.length, here, landing);
   const hidden = fit.length < items.length;
   const name = asAreas ? navT(t, family.label) : navT(t, area.area.label);
@@ -192,7 +199,7 @@ function NavRow({
     <div ref={rootRef} className="relative flex min-w-0 flex-1 items-center gap-1">
       {!asAreas && family.areas.length > 1 && (
         <div ref={switcherRef} className="flex-none">
-          <AreaSwitcher family={family} current={area.area} />
+          <AreaSwitcher family={family} current={area.area} open={open} />
         </div>
       )}
       <nav
@@ -200,16 +207,21 @@ function NavRow({
         aria-label={asAreas ? tv("{{name}} areas", { name }) : tv("{{name}} sections", { name })}
       >
         {items.map((it, i) => (
-          <NavLink
+          <Link
             key={it.key}
             to={it.to}
-            end={it.end}
-            className={({ isActive }) =>
-              cn("ribbon-item", !fit.includes(i) && "hidden", isActive && "active")
-            }
+            aria-current={i === here ? "page" : undefined}
+            className={cn(
+              "ribbon-item",
+              // A row of modules, not of one module's pages: the open one wears
+              // the module's mark.
+              asAreas && "ribbon-module",
+              !fit.includes(i) && "hidden",
+              i === here && "active",
+            )}
           >
             {it.label}
-          </NavLink>
+          </Link>
         ))}
       </nav>
       {(hidden || items.length > 4) && (
@@ -229,8 +241,8 @@ function NavRow({
           <DropdownLabel>
             <span className="micro">{name}</span>
           </DropdownLabel>
-          {items.map((it) => (
-            <DropdownItem key={it.key} to={it.to}>
+          {items.map((it, i) => (
+            <DropdownItem key={it.key} to={it.to} current={i === here}>
               <span className="truncate">{it.label}</span>
             </DropdownItem>
           ))}
@@ -261,16 +273,24 @@ function NavRow({
 function AreaSwitcher({
   family,
   current,
+  open,
 }: {
   family: RibbonFamily;
   current: Area;
+  open: boolean;
 }) {
   const { t } = useTranslation();
+  const CurrentIcon = iconForArea(current.label);
   return (
     <DropdownMenu
       align="start"
       trigger={
-        <button type="button" className="ribbon-area">
+        <button
+          type="button"
+          className={cn("ribbon-area", open && "active")}
+          aria-current={open ? "true" : undefined}
+        >
+          <CurrentIcon className="shrink-0" />
           <span className="truncate">{navT(t, current.label)}</span>
           <ChevronIcon />
         </button>
@@ -282,7 +302,7 @@ function AreaSwitcher({
       {family.areas.map(({ area }) => {
         const Icon = iconForArea(area.label);
         return (
-          <DropdownItem key={area.key} to={areaRoute(area)}>
+          <DropdownItem key={area.key} to={areaRoute(area)} current={open && area.key === current.key}>
             <Icon />
             <span className="truncate">{navT(t, area.label)}</span>
           </DropdownItem>

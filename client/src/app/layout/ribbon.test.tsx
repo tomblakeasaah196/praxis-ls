@@ -891,6 +891,56 @@ describe("the phone gets the same families, not a scrolled ribbon", () => {
   });
 });
 
+describe("the menu says which module and page are open (owner, 29/12/2026)", () => {
+  const lit = () =>
+    within(document.querySelector<HTMLElement>(".ribbon")!)
+      .getAllByRole("link")
+      .filter((a) => a.classList.contains("active") && a.classList.contains("ribbon-item"));
+
+  // The menu opens a module at its own address, and no page was lit there.
+  it.each([
+    ["/operations", "Operations", "Files"],
+    ["/operations/", "Operations", "Files"],
+    ["/operations/milestones", "Operations", "Milestones"],
+    ["/master", "Master Data", "Clients"],
+  ])("at %s: %s, and its page %s", async (path, module, page) => {
+    access.current = SIX_TABS;
+    renderRibbon(path);
+    const switcher = await screen.findByRole("button", { name: module });
+    expect(switcher).toHaveClass("ribbon-area", "active");
+    expect(switcher).toHaveAttribute("aria-current", "true");
+    expect(lit().map((a) => a.textContent)).toEqual([page]);
+    expect(lit()[0]).toHaveAttribute("aria-current", "page");
+    expect(lit()[0]).not.toHaveClass("ribbon-module");
+  });
+
+  it("marks the open one in a family whose row is its modules", async () => {
+    access.current = SIX_TABS;
+    renderRibbon("/");
+    await screen.findByRole("navigation", { name: "Workflow" });
+    await waitFor(() => expect(lit().map((a) => a.textContent)).toEqual(["Control Tower"]));
+    expect(lit()[0]).toHaveClass("ribbon-module");
+  });
+
+  it("marks the open module in the switcher's own menu, and only that one", async () => {
+    access.current = SIX_TABS;
+    renderRibbon("/operations");
+    await userEvent.click(await screen.findByRole("button", { name: "Operations" }));
+    const items = await screen.findAllByRole("menuitem");
+    expect(items.length).toBeGreaterThan(1);
+    expect(items.filter((i) => i.hasAttribute("aria-current")).map((i) => i.textContent)).toEqual(["Operations"]);
+  });
+
+  it("marks nothing on a screen the menu does not hold", async () => {
+    access.current = TWO_TABS;
+    renderRibbon("/not-in-the-menu");
+    const nav = await screen.findByRole("navigation", { name: "Workflow" });
+    await waitFor(() => expect(within(nav).getAllByRole("link")).toHaveLength(2));
+    expect(lit()).toEqual([]);
+    expect(document.querySelector(".ribbon-area.active")).toBeNull();
+  });
+});
+
 describe("the page you are on stays in the row (SUP-2)", () => {
   /** A row with room for five destinations of 100 and the menu, and every label 100 wide. */
   const lay = (row: number) =>
