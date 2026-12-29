@@ -43,7 +43,7 @@ const { fresh, setup, p, log, env, site } = bench();
   });
 
   test("run again: the same keys, nothing added twice, the relay left alone", () => {
-    setup();
+    expect(setup().stderr).toBe("");
     const before = [env(), site()];
     fs.writeFileSync(p("log"), "");
     const r = setup();

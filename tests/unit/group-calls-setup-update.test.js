@@ -13,7 +13,7 @@ const { fresh, setup, p, log, env } = bench();
   beforeEach(fresh);
 
   test("--update waits for the rooms to empty, replaces only the call server, and lets calls start again", () => {
-    setup();
+    expect(setup().stderr).toBe("");
     fs.writeFileSync(p("log"), "");
     fs.writeFileSync(p("answer-rooms"), "1\n0\n");
     const r = setup(["--update"]);
@@ -26,7 +26,7 @@ const { fresh, setup, p, log, env } = bench();
   });
 
   test("--update with a call that never ends replaces nothing, and still lets calls start again", () => {
-    setup();
+    expect(setup().stderr).toBe("");
     fs.writeFileSync(p("log"), "");
     fs.writeFileSync(p("answer-rooms"), "1\n");
     const r = setup(["--update", "--wait-minutes", "1"]);
@@ -36,7 +36,7 @@ const { fresh, setup, p, log, env } = bench();
   });
 
   test("an answer it could not get is never taken for 'nobody'", () => {
-    setup();
+    expect(setup().stderr).toBe("");
     fs.writeFileSync(p("log"), "");
     fs.writeFileSync(p("answer-rooms"), "could not answer: connection refused\n");
     const r = setup(["--update"]);
@@ -46,7 +46,7 @@ const { fresh, setup, p, log, env } = bench();
   });
 
   test("--at: waits for the rooms to empty, points the app there, keeps the key pair, and comes back with --at here", () => {
-    setup();
+    expect(setup().stderr).toBe("");
     const pair = env().match(/^SFU_API_(KEY|SECRET)=.*$/gm);
     fs.writeFileSync(p("log"), "");
     fs.writeFileSync(p("answer-rooms"), "1\n0\n");
@@ -70,7 +70,7 @@ const { fresh, setup, p, log, env } = bench();
   });
 
   test("--at a machine that does not answer: every setting is as it was", () => {
-    setup();
+    expect(setup().stderr).toBe("");
     const before = env();
     fs.writeFileSync(p("answer-check"), "yes: the call server answers\nno: the call server does not answer\n");
     const r = setup(["--at", "https://calls.example.com"]);

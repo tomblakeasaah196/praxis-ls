@@ -68,7 +68,9 @@ if [ -n "$AT" ]; then
 fi
 [ -f "$ENV_FILE" ] || die "$ENV_FILE not found: run this from the app directory"
 [ -f docker-compose.yml ] || die "docker-compose.yml not found: run this from the app directory"
-tr -d '\r' < docker-compose.yml | grep -q '^  sfu:$' || die "docker-compose.yml has no sfu service: update the code first"
+# Counted, never `| grep -q`: grep then leaves at its first match, the program
+# before it is cut off, and with pipefail a found line reads as "not found".
+[ "$(tr -d '\r' < docker-compose.yml | grep -c '^  sfu:$' || true)" -gt 0 ] || die "docker-compose.yml has no sfu service: update the code first"
 if [ "$MODE" != check ] && [ "${GROUP_CALLS_TEST:-0}" != 1 ]; then
   [ "$(id -u)" = 0 ] || die "run as root (it changes nginx and restarts containers)"
 fi
@@ -218,7 +220,7 @@ if [ "$MODE" = check ]; then
   if answers; then say "- container: running and answering"
   else
     say "- container: would be started (7880 for this machine only, 7882/udp and 7881/tcp for everyone)"
-    if command -v ss >/dev/null && ss -tulnH 2>/dev/null | awk '{print $5}' | grep -qE ':(7880|7881|7882)$'; then
+    if command -v ss >/dev/null && [ "$(ss -tulnH 2>/dev/null | awk '{print $5}' | grep -cE ':(7880|7881|7882)$' || true)" -gt 0 ]; then
       say "- PORTS: something else already uses 7880, 7881 or 7882"
     fi
   fi

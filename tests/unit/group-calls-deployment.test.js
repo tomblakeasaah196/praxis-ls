@@ -80,6 +80,14 @@ describe("on a machine of its own", () => {
   });
 });
 
+describe("the setup script", () => {
+  test("never decides anything on a program's output through `| grep -q`, which reads found as not found", () => {
+    const script = read("scripts/group-calls-setup.sh").split("\n").filter((l) => !/^\s*#/.test(l));
+    // printf hands over one short line at once and is finished before grep looks: those are safe.
+    expect(script.filter((l) => /\|\s*grep -[a-zA-Z]*q/.test(l) && !/printf '%s\\n' "\$\w+" \| grep/.test(l))).toEqual([]);
+  });
+});
+
 describe("nginx", () => {
   const block = read("ops/nginx/praxis-group-calls.conf");
   test("only the joining address, never the one that gives orders, and no pass in a log", () => {
