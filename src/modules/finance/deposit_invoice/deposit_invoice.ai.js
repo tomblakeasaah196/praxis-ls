@@ -10,7 +10,7 @@ module.exports = {
   reads: [
     {
       key: "list_deposit_invoices", service: (c, q) => service.list(c, q), schema: schemas.list, permission: VIEW,
-      describe: "The deposits asked from clients and received: number, client, file, amount in francs, what was received and its status (UNPAID, PART_PAID, PAID, CANCELLED). Filter by status, client_id, dossier_id, quotation_id or a text. A row of kind ADVANCE is a deposit recorded before deposit invoices existed.",
+      describe: "The deposits asked from clients and received: number, client, file, amount in francs, what was received, what the next invoice can still deduct (left_to_deduct), what a refund asked for keeps (kept_for_refund), and its status (UNPAID, PART_PAID, PAID, CANCELLED). Filter by status, client_id, dossier_id, quotation_id or a text. A row of kind ADVANCE is a deposit recorded before deposit invoices existed.",
     },
     { key: "get_deposit_invoice", service: service.get, permission: VIEW, describe: "One deposit invoice by id, with what it covers and the money recorded on it." },
   ],

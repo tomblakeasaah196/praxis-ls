@@ -177,7 +177,7 @@ describe("each deposit an invoice takes off", () => {
   const drawn = (language, deposits, over = {}) => page("FINAL_INVOICE", language, { ...BILLED, advance_received: 50000, deposits, ...over });
   /** The list, a row an entry, as it is read. */
   const listed = (html) => {
-    const block = html.split("<table").find((t) => /Deposit Number|Numéro d'acompte/.test(t.replace(/&#39;/g, "'")));
+    const block = html.split("<table").find((t) => /Deposit Number|Payment Number|Numéro d'acompte|Numéro du paiement/.test(t.replace(/&#39;/g, "'")));
     return block ? [...block.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map(([, r]) => [...r.matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/g)].map((m) => text(m[1]))) : null;
   };
 
@@ -195,6 +195,18 @@ describe("each deposit an invoice takes off", () => {
       ["Deposit Number", "Received On", "Before VAT (XAF)", "VAT Already Declared (XAF)", "Amount (XAF)"],
       ["PRO-2026-0007", "01/07/2026", "30 000", "0", "30 000"], ["PRO-2026-0009", "15/07/2026", "16 771", "3 229", "20 000"]]);
     expect(summary(html).slice(-3)).toEqual([["Deposits Received Before VAT (XAF)", "-46 771"], ["VAT Already Declared (XAF)", "-3 229"], ["Left to Pay (XAF)", "271 095"]]);
+  });
+
+  // Money the client had paid on an invoice credited since is not a deposit (INV-54).
+  test("says payments once one of them is a receipt, and a signed list of deposits does not move", () => {
+    const mixed = [TWO[0], { ...TWO[1], kind: "RECEIPT", number: "REC-2026-0004" }];
+    expect(listed(drawn("en", mixed))).toEqual([
+      ["Payment Number", "Received On", "Amount (XAF)"], ["PRO-2026-0007", "01/07/2026", "30 000"], ["REC-2026-0004", "15/07/2026", "20 000"]]);
+    expect(summary(drawn("en", mixed)).slice(-2)).toEqual([["Payments Received (XAF)", "-50 000"], ["Left to Pay (XAF)", "271 095"]]);
+    expect(listed(drawn("fr", mixed))[0]).toEqual(["Numéro du paiement", "Reçu le", "Montant (XAF)"]);
+    expect(summary(drawn("fr", mixed)).slice(-2)).toEqual([["Paiements reçus (XAF)", "-50 000"], ["Reste à payer (XAF)", "271 095"]]);
+    expect(summary(drawn("en", mixed, { advance_vat: 0 })).slice(-2)[0][0]).toBe("Payments Received (XAF)");
+    expect(drawn("en", TWO.map((r) => ({ ...r, kind: null })))).toBe(drawn("en", TWO));
   });
 
   test("an invoice posted before keeps its one line, and a list that does not add up is not printed", () => {
