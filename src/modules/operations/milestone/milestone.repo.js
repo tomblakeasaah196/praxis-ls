@@ -2,6 +2,7 @@
 "use strict";
 const { insertOne, getById, page, updateOne } = require("../../../shared/db/query-helpers");
 const { identityPrefix } = require("../../../shared/db/identity-schema");
+const { asRead } = require("../../../shared/db/wall-words");
 const returns = require("./milestone.returns");
 
 function insertTemplate(client, data) { return insertOne(client, "milestone_template", data); }
@@ -469,7 +470,7 @@ async function takenOff(client, dossierId) {
       "  FROM milestone_taken_off WHERE dossier_id = $1 ORDER BY taken_off_at DESC, milestone_instance_id",
     [dossierId],
   );
-  return rows;
+  return asRead(client, rows, ["taken_off_by_name", "reason"]);
 }
 const getTakenOff = (client, id) => getById(client, "milestone_taken_off", "milestone_instance_id", id);
 
@@ -570,7 +571,7 @@ async function commitmentHistory(client, dossierId, limit = 50) {
       " ORDER BY occurred_at DESC LIMIT $2",
     [dossierId, limit],
   );
-  return rows;
+  return asRead(client, rows, ["changed_by_name", "reason"]);
 }
 
 /**

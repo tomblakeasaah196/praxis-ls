@@ -162,15 +162,67 @@ d("The company wall", () => {
       "clients and their portal, whose users are not staff": ["client_message", "client_message_cursor", "client_notify_person", "portal_invite",
         "portal_login_code", "portal_passkey", "portal_push_subscription", "portal_session", "portal_user"],
       "mail, by who is on the mailbox": ["email_inbound_legacy", "email_message", "email_send_queue", "email_thread", "email_thread_lock", "email_thread_note", "email_thread_share"],
-      "papers and their signatures": ["document_activity", "signature_mark", "signature_otp", "signature_party", "signature_render", "signing_password_guard", "signing_window"],
+      "papers and their signatures": ["document_activity", "signature_mark", "signature_otp", "signature_render", "signing_password_guard", "signing_window"],
       "never listed to anybody": ["idempotency_key"],
+      // Business records whose only link to a person is who made, checked, approved
+      // or is in charge of them. Looked at one by one, 29/12/2026.
+      "who did it": `
+      access_review advance_allocation ai_budget_period ai_feature_flag ai_vendor_credential attachment_extraction bank_statement cash_request_payment
+      client_application client_application_form client_bank_account client_document client_onboarding_step client_onboarding_template client_request
+      close_checklist company_letter compliance_doc_received compliance_doc_request compliance_waiver corporate_entity costing costing_approval_snapshot
+      costing_request costing_version cycle_count debt_change debt_charge debt_file_share debt_party debt_rate_change debt_reminder delivery_note
+      deposit_invoice dictionary_item dictionary_item_bin_event dictionary_posting_review dossier dossier_extra_charge dossier_reconciliation
+      dossier_reconciliation_document dossier_reconciliation_settlement email_attachment email_attachment_classification email_binding_suggestion
+      email_stream_rule entity_document entity_letterhead entity_letterhead_line entity_registration execution_card extra_charge_simulation
+      extra_charge_tariff goods_received_note hr_contract_template invoice invoice_advance_move invoice_client_bundle journal_entry mail_send_point_binding
+      margin_simulation meeting meeting_discovery_section meeting_note milestone_instance office_expense outflow_override party_change_request
+      party_registration party_verified_domain payment_proof payroll_config purchase_order purchase_order_payment purchase_request reconciliation
+      reconciliation_match regie_claim regie_retirement service_type_web_profile setting signature_print_job site_about site_ai_profile site_careers
+      site_credential site_leader site_page site_partner site_social_link site_theme statement_profile stock_movement success_story supplier_bank_account
+      supplier_document supplier_invoice supplier_invoice_payment task_dependency transit_order treasury_account_document treasury_category
+      treasury_transfer wms_equipment`.trim().split(/\s+/),
     };
+    // By the column's name, or by the key it holds: created_by and organiser_id
+    // point at a person as surely as user_id does.
     const { rows } = await su.query(
       `SELECT DISTINCT c.relname AS t FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
         WHERE c.relnamespace = 'live'::regnamespace AND c.relkind IN ('r', 'p') AND NOT c.relispartition
-          AND a.atttypid = 'uuid'::regtype AND a.attname ~ '(^|_)(user|employee)_id$'
+          AND ((a.atttypid = 'uuid'::regtype AND a.attname ~ '(^|_)(user|employee)_id$')
+            OR EXISTS (SELECT 1 FROM pg_constraint k WHERE k.conrelid = c.oid AND k.contype = 'f' AND a.attnum = ANY (k.conkey)
+                          AND k.confrelid IN ('live.app_user'::regclass, 'live.employee'::regclass)))
           AND NOT EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = c.oid AND p.polname = 'company_wall')`);
     expect(rows.map((r) => r.t).sort()).toEqual(Object.values(TRACES).flat().sort());
+  });
+
+  it("knows every table that keeps a copy of a name, an email or a phone, and how each is kept from the other side", async () => {
+    // A copy says who somebody is whatever the rule on their own record. If a new
+    // column fails here: can it hold one of our own people? Then give the table the
+    // policy, or read the column through wall-words (asRead, told). If not, say who.
+    const COPIES = {
+      "said through wall-words when read": ["dossier.closed_by_name", "milestone_commitment_change.changed_by_name", "milestone_taken_off.taken_off_by_name",
+        "q_ticket_reply.author_label", "recruitment_mail_template.updated_by_name", "reference_document.removed_by_name",
+        "treasury_account_signatory.email", "treasury_account_signatory.full_name", "treasury_account_signatory.phone", "workflow_version.changed_by_name"],
+      "a client, a supplier, a lead or a visitor": ["careers_alert.email", "client_application.signatory_email", "client_application.signatory_name",
+        "client_beneficial_owner.full_name", "client_contact.email", "client_contact.phone", "client_master.email", "client_master.phone", "client_message.author_email",
+        "client_request.answered_by_email", "contact_enquiry.email", "contact_enquiry.phone", "debt_party.contact_name", "debt_party.email", "debt_party.phone",
+        "dossier.delivery_contact_name", "dossier.delivery_contact_phone", "dossier.pickup_contact_name", "dossier.pickup_contact_phone",
+        "lead.contact_name", "lead.email", "lead.phone", "payment_proof.submitted_by_email", "portal_access.invited_by_email", "portal_access.subject_email",
+        "portal_notify_sent.subject_email", "portal_notify_setting.subject_email", "portal_user.email", "portal_user.full_name", "q_ticket.raised_by_email",
+        "quotation.answered_by_email", "quotation.answered_by_name", "quote_request.requester_email", "quote_request.requester_phone",
+        "supplier_beneficial_owner.full_name", "supplier_contact.email", "supplier_contact.phone", "supplier_master.email"],
+      "the company's own address": ["corporate_entity.email", "corporate_entity.phone", "entity_contact.email", "entity_contact.phone"],
+      "a paper as it was issued, printed the same for everybody": ["delivery_note.phone", "delivery_note.received_by_name", "transit_order.signed_by_name"],
+      "the public website": ["insight_article.byline_name", "site_leader.email", "site_leader.full_name", "site_leader.phone"],
+      "no screen or export reads it": ["dictionary_item_bin_event.actor_name"],
+      "somebody else's web page": ["comms_link_preview.author_name"],
+    };
+    const { rows } = await su.query(
+      `SELECT c.relname || '.' || a.attname AS col FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+         JOIN pg_type y ON y.oid = a.atttypid
+        WHERE c.relnamespace = 'live'::regnamespace AND c.relkind IN ('r', 'p') AND NOT c.relispartition AND y.typname IN ('text', 'varchar', 'citext')
+          AND a.attname ~ '(^|_)(full_name|by_name|author_name|actor_name|user_name|employee_name|signatory_name|contact_name|author_label|email|phone)$|^byline_name$'
+          AND NOT EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = c.oid AND p.polname = 'company_wall')`);
+    expect(rows.map((r) => r.col).sort()).toEqual(Object.values(COPIES).flat().sort());
   });
 
   it("hides the other company's people in the lists that name them", async () => {
@@ -390,6 +442,93 @@ d("The company wall", () => {
     });
   });
 
+  describe("a CEO, seen from the other company", () => {
+    it("can be found and written to, and nothing of their sign-ins, access notes, auditor or number is shown", async () => {
+      const users = require("../../src/modules/security/app_user/app_user.repo");
+      await su.query("UPDATE live.app_user SET whatsapp_number = '+237600000001' WHERE user_id = $1", [w.ceo.user]);
+      await su.query("INSERT INTO live.user_session (user_id, ip) SELECT unnest($1::uuid[]), '192.0.2.7'", [[w.ceo.user, w.ann.user]]);
+      const review = await one("INSERT INTO live.access_review (name) VALUES ('wall') RETURNING review_id AS id");
+      await su.query("INSERT INTO live.access_review_entry (review_id, user_id, note) SELECT $1, unnest($2::uuid[]), 'why'", [review.id, [w.ceo.user, w.ann.user]]);
+      const card = (v) => live.as(v, () => users.getUserSafe(su, w.ceo.user));
+      expect(await card(w.ann)).toMatchObject({ full_name: w.ceo.name, whatsapp_number: null });
+      expect(await card(w.sue)).toMatchObject({ whatsapp_number: "+237600000001" });
+      for (const q of ["SELECT user_id FROM user_session WHERE ip::text LIKE '192.0.2.7%'", `SELECT user_id FROM access_review_entry WHERE review_id = '${review.id}'`]) {
+        expect(await live.list(w.ann, q)).toEqual([w.ann.user]);
+        expect(await live.list(w.sue, q)).toEqual([w.ceo.user]);
+        expect((await live.list(w.ceo, q)).sort()).toEqual(ids(w.ann, w.ceo));
+      }
+      expect(await live.list(w.ann, "SELECT whatsapp_number FROM person_seen WHERE user_id = $1", [w.ceo.user])).toEqual([null]);
+      // A review started by a Super Admin still covers the CEO they cannot read.
+      expect(await live.code(w.ann, "INSERT INTO access_review_entry (review_id, user_id) VALUES ($1, $2)", [review.id, w.ceo.user])).toBeNull();
+    });
+
+    it("keeps their own mailbox at home, and shows a shared one by who holds it and who works in it", async () => {
+      const box = async (tag, kind, owner, ...members) => {
+        const c = await one("INSERT INTO live.email_connection (email_address, provider, kind, owner_user_id) VALUES ($1, 'imap_smtp', $2, $3) RETURNING email_connection_id AS id", [`${tag}.t1@example.test`, kind, owner && owner.user]);
+        for (const m of members) await su.query("INSERT INTO live.email_connection_member (email_connection_id, user_id) VALUES ($1, $2)", [c.id, m.user]);
+        return c.id;
+      };
+      const all = {
+        ceoOwn: await box("ceo", "PERSONAL", w.ceo),
+        annOwn: await box("ann", "PERSONAL", w.ann),
+        heldHidden: await box("held-hidden", "SHARED", w.sue),
+        heldHiddenWorkedHidden: await box("hh-wh", "SHARED", w.sue, w.sam),
+        heldHiddenWorkedSeen: await box("hh-ws", "SHARED", w.sue, w.ann),
+        heldSeen: await box("held-seen", "SHARED", w.abe),
+        heldSeenWorkedHidden: await box("hs-wh", "SHARED", w.abe, w.sam),
+        noHolder: await box("nobody", "SHARED", null),
+        noHolderWorkedHidden: await box("n-wh", "SHARED", null, w.sam),
+      };
+      const got = await live.list(w.ann, "SELECT email_connection_id FROM email_connection WHERE email_connection_id = ANY($1::uuid[])", [Object.values(all)]);
+      expect(Object.keys(all).filter((k) => got.includes(all[k])).sort())
+        .toEqual(["annOwn", "heldHiddenWorkedSeen", "heldSeen", "heldSeenWorkedHidden", "noHolder"]);
+      const own = await live.list(w.sue, "SELECT email_connection_id FROM email_connection WHERE email_connection_id = $1", [all.ceoOwn]);
+      expect(own).toEqual([all.ceoOwn]);
+    });
+  });
+
+  describe("a name copied into a record", () => {
+    it("of a bank signatory gives the company, and no way to reach them", async () => {
+      const repo = require("../../src/modules/master/treasury_account/treasury_account.repo");
+      const service = require("../../src/modules/master/treasury_account/treasury_account.service");
+      const { VIEWER } = require("../../src/shared/db/viewer");
+      const named = (v, fn) => live.as(v, async () => { su[VIEWER] = v.user; try { return await fn(); } finally { delete su[VIEWER]; } });
+      const acc = await one("INSERT INTO live.treasury_account (entity_id, kind, label, coa_code) VALUES ($1, 'BANK', 'Wall bank', (SELECT code FROM live.chart_of_accounts LIMIT 1)) RETURNING treasury_account_id AS id", [w.north.id]);
+      const add = (name, mail, user) => su.query(
+        "INSERT INTO live.treasury_account_signatory (treasury_account_id, user_id, full_name, email, phone, notes) VALUES ($1, $2, $3, $4, '+237600000009', 'kept at home')", [acc.id, user, name, mail]);
+      await add(w.sue.name, w.sue.email, w.sue.user);
+      // Typed by hand, and linked to nobody.
+      await add(w.sam.name, w.sam.email, null);
+      await add(w.abe.name, w.abe.email, w.abe.user);
+      const read = (v) => named(v, () => repo.listSignatories(su, acc.id));
+      const mine = (await read(w.ann)).filter((r) => r.notes === "kept at home" || r.behind_wall);
+      const south = mine.filter((r) => r.behind_wall);
+      expect(south).toHaveLength(2);
+      for (const r of south) expect(r).toMatchObject({ full_name: w.south.name, email: null, phone: null, notes: null, user_id: null });
+      expect(mine.filter((r) => !r.behind_wall)).toEqual([expect.objectContaining({ full_name: w.abe.name, email: w.abe.email })]);
+      expect((await read(w.ceo)).filter((r) => r.notes === "kept at home")).toHaveLength(3);
+      await expect(named(w.ann, () => service.updateSignatory(su, { accountId: acc.id, signatoryId: south[0].signatory_id, patch: { notes: "x" }, actor: {} }))).rejects.toMatchObject({ code: "CEO_ONLY" });
+    });
+
+    it("of somebody asked to sign goes with their paper", async () => {
+      const contract = await one("INSERT INTO live.hr_contract (employee_id, kind) VALUES ($1, 'CDI') RETURNING hr_contract_id AS id", [w.sue.staff]);
+      const r = await one("INSERT INTO live.signature_request (entity_ref, doc_type, content_hash, allowed_presets, status, created_by) VALUES ($1, 'EMPLOYMENT_CONTRACT', 'x', '{DRAW}', 'SENT', $2) RETURNING request_id AS id", [`hr_contract:${contract.id}`, w.ceo.user]);
+      const p = await one("INSERT INTO live.signature_party (request_id, sequence_no, party_kind, source, full_name, email, allowed_presets, status) VALUES ($1, 1, 'COUNTERPARTY', 'ON_FILE', $2, $3, '{DRAW}', 'PENDING') RETURNING party_id AS id", [r.id, w.sue.name, w.sue.email]);
+      const q = "SELECT full_name FROM signature_party WHERE party_id = $1";
+      expect(await live.list(w.ann, q, [p.id])).toEqual([]);
+      expect(await live.list(w.sue, q, [p.id])).toEqual([w.sue.name]);
+      expect(await live.list("system", q, [p.id])).toEqual([w.sue.name]);
+    });
+
+    it("answers for a hidden person's references what it answers for nobody", async () => {
+      const repo = require("../../src/modules/master/employees/employees.repo");
+      await su.query("INSERT INTO live.succession_plan (role_title, successor_id) VALUES ('Head', $1)", [w.sue.staff]);
+      const count = (v, id) => live.as(v, () => repo.countReferences(su, id));
+      expect(await count(w.ann, w.sue.staff)).toEqual(await count(w.ann, "00000000-0000-4000-8000-000000000000"));
+      expect((await count(w.sue, w.sue.staff)).total).toBeGreaterThan(0);
+    });
+  });
+
   describe("nobody opens the gate for themselves", () => {
     const give = "INSERT INTO user_role (user_id, role_id) SELECT $1, role_id FROM role WHERE code = 'CEO'";
 
@@ -425,7 +564,7 @@ d("The company wall", () => {
       const [hidden] = await live.rows(w.ann, q, [w.sue.user]);
       expect(hidden).toEqual({
         user_id: w.sue.user, full_name: w.south.name, email: null, username: null, employee_id: null,
-        avatar_ref: null, whatsapp_number: null, status: null, behind_wall: true,
+        archived_at: null, avatar_ref: null, whatsapp_number: null, status: null, behind_wall: true,
       });
       const [own] = await live.rows(w.ann, q, [w.abe.user]);
       expect(own).toMatchObject({ full_name: w.abe.name, email: w.abe.email, behind_wall: false });

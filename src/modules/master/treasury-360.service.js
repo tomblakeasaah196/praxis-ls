@@ -188,8 +188,8 @@ async function _monthlySeries(client, accountCode) {
 async function _custodian(client, userId) {
   if (!userId) return null;
   const { rows } = await client.query(
-    "SELECT user_id, full_name, email, whatsapp_number AS phone, (status = 'ACTIVE' AND archived_at IS NULL) AS is_active " +
-    `  FROM ${await identityPrefix(client)}app_user WHERE user_id = $1`,
+    "SELECT user_id, full_name, email, whatsapp_number AS phone, (behind_wall OR (status = 'ACTIVE' AND archived_at IS NULL)) AS is_active " +
+    `  FROM ${await identityPrefix(client)}person_seen WHERE user_id = $1`,
     [userId],
   );
   return rows[0] || null;
@@ -199,7 +199,7 @@ async function _custodian(client, userId) {
 async function _verifier(client, userId) {
   if (!userId) return null;
   const { rows } = await client.query(
-    `SELECT user_id, full_name, email FROM ${await identityPrefix(client)}app_user WHERE user_id = $1`,
+    `SELECT user_id, full_name, email FROM ${await identityPrefix(client)}person_seen WHERE user_id = $1`,
     [userId],
   );
   return rows[0] || null;

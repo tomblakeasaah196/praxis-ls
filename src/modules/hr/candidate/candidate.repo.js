@@ -11,6 +11,7 @@
 "use strict";
 
 const { insertOne, updateOne, page, splitTotal } = require("../../../shared/db/query-helpers");
+const { asRead } = require("../../../shared/db/wall-words");
 
 /** The orders the list can be read in. The id breaks every tie, so a page is stable. */
 const SORTS = {
@@ -206,7 +207,7 @@ module.exports = {
           ORDER BY granted_at DESC`,
         [applicantId],
       )
-      .then((r) => r.rows);
+      .then((r) => asRead(client, r.rows, ["granted_by_name"]));
   },
   revokeGrant(client, applicantId, grantId) {
     return client
@@ -222,7 +223,7 @@ module.exports = {
   listNotes(client, applicantId) {
     return client
       .query("SELECT * FROM candidate_note WHERE applicant_id = $1 ORDER BY pinned DESC, created_at DESC", [applicantId])
-      .then((r) => r.rows);
+      .then((r) => asRead(client, r.rows, ["author_name"]));
   },
   getNote(client, applicantId, noteId) {
     return client
@@ -283,7 +284,7 @@ module.exports = {
   listFeedback(client, applicantId) {
     return client
       .query("SELECT * FROM candidate_interview_feedback WHERE applicant_id = $1 ORDER BY updated_at DESC", [applicantId])
-      .then((r) => r.rows);
+      .then((r) => asRead(client, r.rows, ["user_name"]));
   },
   getFeedback(client, interviewId, userId) {
     return client
@@ -310,7 +311,7 @@ module.exports = {
   listDocuments(client, applicantId) {
     return client
       .query("SELECT * FROM candidate_document WHERE applicant_id = $1 ORDER BY created_at DESC", [applicantId])
-      .then((r) => r.rows);
+      .then((r) => asRead(client, r.rows, ["uploaded_by_name"]));
   },
   getDocument(client, applicantId, documentId) {
     return client
@@ -344,7 +345,7 @@ module.exports = {
           ORDER BY r.created_at DESC`,
         [applicantId],
       )
-      .then((r) => r.rows);
+      .then((r) => asRead(client, r.rows, ["created_by_name"]));
   },
   cancelRequest(client, applicantId, requestId) {
     return client
@@ -403,12 +404,12 @@ module.exports = {
   listActivity(client, applicantId) {
     return client
       .query("SELECT * FROM candidate_activity WHERE applicant_id = $1 ORDER BY at DESC LIMIT 300", [applicantId])
-      .then((r) => r.rows);
+      .then((r) => asRead(client, r.rows, ["actor_name", "summary"]));
   },
 
   /* ── templates ── */
   listTemplates(client) {
-    return client.query("SELECT * FROM recruitment_mail_template").then((r) => r.rows);
+    return client.query("SELECT * FROM recruitment_mail_template").then((r) => asRead(client, r.rows, ["updated_by_name"]));
   },
   upsertTemplate(client, row) {
     return client

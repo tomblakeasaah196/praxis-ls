@@ -8,6 +8,9 @@
 -- and under it. Shared by both, it stays on both charts. Empty, it follows the
 -- one it hangs from. Where a CEO sits says nothing: both sides see the CEO.
 --
+-- The certified copies of chats and emails join the records that can be about
+-- somebody: the vault listed one by the name of the conversation it copies.
+--
 -- A vacancy without a company follows its department, and the audit lines about a
 -- department follow the department. Asleep with the wall off, like every rule.
 
@@ -68,7 +71,7 @@ BEGIN
       'salary_advance','salary_advance_request','salary_advance_agreement','hr_query','hr_sanction','hr_device',
       'kpi_target','appraisal','appraisal_review','payslip','payslip_arrears','payroll_run','payroll',
       'payroll_run_item','onboarding','onboarding_checklist','succession_plan','training',
-      'applicant','job_applicant','vacancy','scope','comms_group','comms_call') THEN
+      'applicant','job_applicant','vacancy','scope','comms_group','comms_call','comms_certificate','email_certified_copy') THEN
       RETURN true;
     END IF;
     IF raw IS NULL THEN RETURN false; END IF;
@@ -93,6 +96,16 @@ BEGIN
     IF kind = 'vacancy' THEN
       SELECT x.entity_id, x.scope_id INTO ent, dept FROM vacancy x WHERE x.vacancy_id = id;
       RETURN COALESCE(ent = p_company, dept IS NULL OR NOT dept = ANY (company_wall_hidden_scopes()));
+    END IF;
+    -- A certified copy of a talk, or of emails, is as hidden as what it copies.
+    IF kind = 'comms_certificate' THEN
+      RETURN EXISTS (SELECT 1 FROM comms_certificate x WHERE x.certificate_id = id AND x.requested_by = ANY (p_users)
+                        AND (x.surface <> 'CHAT' OR NOT x.conversation_key = ANY (company_wall_hidden_groups()::text[])));
+    END IF;
+    IF kind = 'email_certified_copy' THEN
+      RETURN EXISTS (SELECT 1 FROM email_certified_copy x LEFT JOIN email_thread t ON t.email_thread_id = x.email_thread_id
+                      WHERE x.email_certified_copy_id = id
+                        AND (t.email_connection_id IS NULL OR NOT t.email_connection_id = ANY (company_wall_hidden_mailboxes())));
     END IF;
     IF kind = 'scope' THEN
       -- A department that is gone cannot be traced to a company any more.
