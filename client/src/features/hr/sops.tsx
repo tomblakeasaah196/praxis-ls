@@ -474,6 +474,8 @@ export function SopDocumentModal({
   const hasBody = !!(sop.body_md && sop.body_md.trim());
   const active = sop.is_active !== false;
   const canWrite = active && can("edit");
+  /** Signed, its words are changed in the next version (SIG-08). */
+  const canReword = canWrite && !sop.signed;
   const versions = sop.versions || [];
 
   async function redraft() {
@@ -523,6 +525,7 @@ export function SopDocumentModal({
       headerRight={
         <div className="flex items-center gap-2">
           {!active && <Pill tone="mute">{tr("Archived")}</Pill>}
+          {sop.signed && <Pill tone="ok">{tr("Signed")}</Pill>}
           {hasBody && (
             <Pill tone={sop.ai_generated ? "blue" : "mute"}>
               {sop.ai_generated ? tr("Drafted by Praxis AI") : tr("Written by Hand")}
@@ -698,12 +701,12 @@ export function SopDocumentModal({
                 {tr("Edit Details")}
               </Button>
             )}
-            {hasBody && canWrite && (
+            {hasBody && canReword && (
               <Button variant="outline" onClick={() => setDraft({ from: sop.body_md || "", md: sop.body_md || "" })}>
                 {tr("Edit Text")}
               </Button>
             )}
-            {hasBody && canWrite && !facts && (
+            {hasBody && canReword && !facts && (
               <Button variant="outline" onClick={() => setFacts({ purpose: sop.summary || "", steps: "" })}>
                 {tr("Redraft with AI")}
               </Button>

@@ -242,6 +242,22 @@ module.exports = {
     invoices: [{ invoice_id: "00000000-0000-4000-8000-000000000001", ref: "FAC-2026-0001", date: "2026-10-15", days_late: 42, amount: 59625 }],
     total: 59625,
   },
+  DEPOSIT_INVOICE: {
+    number: "DI-2026-0007", date: "2026-07-06", status: "ISSUED", cancelled: false, currency: null, quotation_ref: "DEV-2026-0042",
+    party: { name: "Example Imports SA", lines: ["NIU M012345678901A"] },
+    amount: 500000, amount_in_words: 500000, covers: { disbursement: 320000, service: 180000, beyond: 0, counted: false },
+    pay_to: { bank_name: "Example Bank", account_number: "0123456789" }, payments: [], totals: { service_ht: 500000, vat_total: 0, total_ttc: 500000 },
+  },
+  REGIE_ADVANCE: {
+    number: "REG-2026-0004", date: "2026-07-27", due_on: "2026-08-03", status: "ISSUED", currency: "XAF",
+    party: { name: "Marie Abena", lines: ["EMP-137"] }, amount: 150000, justified: 0, returned: 0, left: 150000,
+    dossier_ref: "OPS-2026-0001", request_number: "DF-2026-0007", treasury_account: "Main till", purpose: "Port charges",
+  },
+  SOP_DOCUMENT: {
+    number: "SOP-2026-0004", status: "IN_FORCE", title: "Loading a container", scope: "OPERATIONS", department: null, version: 2,
+    effective_on: "2026-09-01", review_on: "2027-09-01", currency: null,
+    sections: [{ title: "Steps", body: "1. Check the seal.\n2. Tally the goods.", html: "<ol></ol>" }],
+  },
   CREDIT_NOTE: {
     number: "AVR-2026-0003", draft: false, date: "2026-07-29", currency: "XAF", status: "POSTED_LOCKED", original_ref: "FAC-2026-0001",
     party: { name: "Example Imports SA", lines: ["NIU M012345678901A"] },

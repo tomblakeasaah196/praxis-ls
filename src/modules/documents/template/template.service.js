@@ -1020,7 +1020,8 @@ async function readRecord(client, docType, recordId, opts) {
     return {
       entity_id: di.entity_id,
       data: {
-        number: di.doc_number, date: di.issued_on, currency: null, quotation_ref: di.quotation_ref, cancelled: !!di.cancelled_at,
+        number: di.doc_number, date: di.issued_on, currency: null, quotation_ref: di.quotation_ref,
+        cancelled: !!di.cancelled_at, status: di.cancelled_at ? "CANCELLED" : "ISSUED",
         party: { name: di.client_name || "—", lines: clientLines(di) }, party_ref: di.client_id, party_address: clientAddress(di),
         ...(await shipmentOf(client, di, { issued: true })),
         amount, amount_in_words: amount, pay_to: di.pay_to_account,
@@ -1832,7 +1833,7 @@ async function readRecord(client, docType, recordId, opts) {
       data: {
         number: ra.doc_number || idSlice(ra.regie_advance_id), date: ra.issued_on || ra.created_at, due_on: ra.due_on, status: ra.state,
         amount, justified, returned, left: Math.max(sumOf([amount, -justified, -returned], 2), 0), currency: ra.currency || null,
-        party: { name: ra.holder_name || "—", lines: [ra.staff_no, ra.job_title].filter(Boolean) },
+        party: { name: ra.holder_name || "—", lines: [ra.staff_no, ra.job_title].filter(Boolean) }, party_ref: ra.holder_user_id,
         dossier_ref: ra.dossier_ref || null, request_number: ra.request_number || null, treasury_account: ra.treasury_account_name || null, purpose: ra.memo || null,
       },
     };
@@ -1879,6 +1880,8 @@ async function readRecord(client, docType, recordId, opts) {
       entity_id: null,
       data: {
         number: d.doc_number || idSlice(d.sop_document_id),
+        // Only one in force that says something is signed.
+        status: !d.is_active ? "REPLACED" : String(d.body_md || "").trim() ? "IN_FORCE" : "NOT_WRITTEN",
         title: d.title,
         scope: d.scope,
         department: d.department,

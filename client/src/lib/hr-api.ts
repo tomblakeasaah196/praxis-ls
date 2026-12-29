@@ -676,6 +676,8 @@ export type SopDocument = {
   pdf_vault_id?: string | null;
   /** The filed PDF was made before the text or the details last changed. */
   pdf_is_stale?: boolean;
+  /** Its words are changed in the next version only. */
+  signed?: boolean;
   /** Every version of this procedure, newest first. On one procedure, not on a list. */
   versions?: SopVersion[];
   created_at?: string | null;

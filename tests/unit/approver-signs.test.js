@@ -17,7 +17,7 @@ require("../../src/modules/finance/credit_note/credit_note.service");
 require("../../src/modules/procurement/purchase_order/purchase_order.service");
 require("../../src/modules/procurement/purchase_request/purchase_request.service");
 require("../../src/services/documents/company-letter");
-const { PAPERS, awaited } = require("../../src/modules/vault/document_signature/approver-signs");
+const { PAPERS, awaited, confirm } = require("../../src/modules/vault/document_signature/approver-signs");
 
 const REASONS = fs.readdirSync(path.join(__dirname, "../../migrations/tenant")).filter((f) => f.endsWith(".sql"))
   .map((f) => fs.readFileSync(path.join(__dirname, "../../migrations/tenant", f), "utf8")).filter((sql) => /signature_reason/.test(sql)).join("\n");
@@ -27,12 +27,30 @@ const ON_THEIR_SCREEN = ["reconciliation", "cash_count", "dossier_reconciliation
 
 describe.each([...PAPERS])("%s", (prefix, paper) => {
   test("is approved and signed in one go", () => {
-    expect(onApproved.isAtomic(`${prefix}:x`)).toBe(!ON_THEIR_SCREEN.includes(prefix));
+    expect(onApproved.isAtomic(`${prefix}:x`)).toBe(!ON_THEIR_SCREEN.includes(prefix) && !paper.onPage);
   });
   test("can carry a signature", () => {
     expect(canonical.isSignable(paper.docType)).toBe(true);
     expect(SIGNATURE_CEILING[paper.docType].signable).toBe(true);
     expect(REASONS).toContain("'REVIEWED_ACCEPTED'");
+  });
+});
+
+describe("a paper nobody is asked to approve", () => {
+  // The chain an advance may go through decides its write-off as well.
+  test("is signed on its own page, and never by an approval that is about something else", async () => {
+    const db = { query: jest.fn() };
+    for (const prefix of ["deposit_invoice", "regie_advance", "sop_document"]) expect(await confirm(db, `${prefix}:1`, {})).toBeNull();
+    expect(db.query).not.toHaveBeenCalled();
+  });
+  test.each([
+    ["DEPOSIT_INVOICE", "ISSUED", "CANCELLED"], ["REGIE_ADVANCE", "ISSUED", null], ["SOP_DOCUMENT", "IN_FORCE", "NOT_WRITTEN"], ["SOP_DOCUMENT", "IN_FORCE", "REPLACED"],
+  ])("%s waits for a signature while it is %s, never while %s", async (docType, out, not) => {
+    const db = { query: async (sql) => ({ rows: /feature_state/.test(sql) ? [{ state: "off" }] : [] }) };
+    const read = jest.spyOn(PAPERS.get(docType.toLowerCase()).signature, "awaited").mockResolvedValue(true);
+    expect(await awaited(db, { docType, recordId: "1", status: out })).toBe(true);
+    expect(await awaited(db, { docType, recordId: "1", status: not })).toBe(false);
+    read.mockRestore();
   });
 });
 

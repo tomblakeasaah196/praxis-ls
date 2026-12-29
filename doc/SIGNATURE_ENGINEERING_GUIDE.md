@@ -877,6 +877,17 @@ The record counts at once, and only its paper waits.
 - A failure to ask never undoes the record. One made before this prints as it did, and its page offers
   Send for Approval. A chain switched off asks nobody.
 
+**What has no effect until it is approved.** A credit note is submitted like an invoice: approved, it is
+numbered, posted and signed in one transaction; refused, it is a draft again. A letter naming who may
+sign on a bank account and a payment reminder are rows of `company_letter`
+(`services/documents/company-letter.js`, migration 16115), which keep what they say as it stood that
+day. A letter is not corrected: refused, it stays refused, and a new one is written.
+
+**The papers nobody is asked to approve** (`onPage` in `approver-signs.js`): a deposit invoice, a cash
+advance and a procedure are signed on their own page once they are out. A deposit invoice and an advance
+go on saying what was paid or brought back, so their page is drawn again each time and never replaced by
+a file (`until`). A signed procedure is reworded in its next version only.
+
 A new paper joins with one entry in `services/signatures/record-papers.js` (what its signature covers,
 in the order it is hashed, what its card says and what may change afterwards), which `canonical.js`,
 `printed-fields.js`, `paper-rules.js`, `summary.js` and `document_vault.types.js` all read. Then its
