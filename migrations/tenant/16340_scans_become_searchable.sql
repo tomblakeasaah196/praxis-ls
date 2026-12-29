@@ -3,14 +3,18 @@
 -- ============================================================================
 --
 -- The same columns as the platform database's 0156, which explains them, on
--- this company's own Learning documents.
+-- this company's own Learning documents. There they carry a CHECK of what they
+-- may say; here they cannot: these tables exist already, and 13791 would copy the
+-- check to a new company's TEST side before its column is there
+-- (tests/unit/migration-constraint-ordering.test.js). Only reference.scan.js and
+-- reference.repo.js write them.
 
-ALTER TABLE reference_page ADD COLUMN IF NOT EXISTS origin text NOT NULL DEFAULT 'file' CHECK (origin IN ('file', 'picture', 'scan', 'ai'));
+ALTER TABLE reference_page ADD COLUMN IF NOT EXISTS origin text NOT NULL DEFAULT 'file';
 ALTER TABLE reference_page ADD COLUMN IF NOT EXISTS places bytea;
-ALTER TABLE reference_page ADD COLUMN IF NOT EXISTS unsure text CHECK (unsure IN ('words', 'figures'));
+ALTER TABLE reference_page ADD COLUMN IF NOT EXISTS unsure text;
 CREATE INDEX IF NOT EXISTS reference_page_picture_idx ON reference_page (file_id, page) WHERE origin = 'picture';
 
-ALTER TABLE reference_file ADD COLUMN IF NOT EXISTS scan_state text CHECK (scan_state IN ('none', 'reading', 'ready', 'skipped', 'failed'));
+ALTER TABLE reference_file ADD COLUMN IF NOT EXISTS scan_state text;
 ALTER TABLE reference_file ADD COLUMN IF NOT EXISTS scan_total integer NOT NULL DEFAULT 0;
 ALTER TABLE reference_file ADD COLUMN IF NOT EXISTS scan_done integer NOT NULL DEFAULT 0;
 ALTER TABLE reference_file ADD COLUMN IF NOT EXISTS scan_hard integer NOT NULL DEFAULT 0;
