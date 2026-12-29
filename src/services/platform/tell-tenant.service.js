@@ -24,6 +24,7 @@ const db = require("./db");
 const errors = require("./errors.service");
 const { AppError } = require("../../utils/errors");
 const { logger } = require("../../config/logger");
+const { SYSTEM } = require("../../shared/db/viewer");
 
 /** Roles whose holders are suggested: the people who can change a setting. */
 const ADMIN_ROLES = ["SUPER_ADMIN", "ADMIN"];
@@ -108,7 +109,7 @@ async function withTenant(fault, fn) {
   const meta = await registry.resolveBySlug(fault.tenant_slug);
   if (!meta) throw new AppError("NOT_FOUND", "That organisation no longer exists.", 404);
   const env = fault.context && fault.context.env === "sandbox" ? "sandbox" : "live";
-  return registry.withTenantConnection(meta, env, (client) => fn(client, meta));
+  return registry.withTenantConnection(meta, env, (client) => fn(client, meta), { viewer: SYSTEM });
 }
 
 async function users(client) {

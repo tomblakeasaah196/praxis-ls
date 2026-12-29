@@ -12,6 +12,7 @@
 const service = require("./portal_auth.service");
 const portal = require("../portal/portal.service");
 const { AppError } = require("../../utils/errors");
+const { SYSTEM } = require("../../shared/db/viewer");
 
 function portalAuth(portalType = null) {
   // NAMED, deliberately (API-F23 / SEC-L5). This returned an anonymous function,
@@ -33,6 +34,10 @@ function portalAuth(portalType = null) {
     const header = req.headers.authorization;
     if (!header || !header.startsWith("Bearer ")) throw new AppError("AUTH_REQUIRED", "Portal authorization required", 401);
     const payload = service.verifyToken(header.slice("Bearer ".length).trim());
+
+    // A client or an auditor is on no side of the company wall (ACC-09): what
+    // they are shown is decided by their grant and each answer's own list.
+    if (req.viewAs) req.viewAs(SYSTEM);
 
     const { user, sessionLive } = await req.identityDb(async (c) => ({
       user: await service.getById(c, payload.sub),

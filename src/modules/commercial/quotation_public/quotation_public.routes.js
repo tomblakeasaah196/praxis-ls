@@ -18,12 +18,15 @@
 const express = require("express");
 const { quotation: shared, shipmentStart } = require("@praxis/shared");
 const { makeLimiter } = require("../../../shared/http/rate-limit");
+const { publicReader } = require("../../../middleware/public-reader");
 const { asyncHandler } = require("../../../utils/errors");
 const { body } = require("../../../shared/http/validate");
 const { sendPictures } = require("../../../shared/http/send-pdf");
 const s = require("./quotation_public.service");
 
 const router = express.Router();
+// Nobody is signed in here: the company wall is told so (ACC-09).
+router.use(publicReader);
 const limit = makeLimiter({ name: "quotation-public", max: 120, windowMs: 15 * 60 * 1000 });
 const pdfLimit = makeLimiter({ name: "quotation-public-pdf", max: 20, windowMs: 15 * 60 * 1000 });
 /**

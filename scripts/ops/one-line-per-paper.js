@@ -28,6 +28,7 @@
 "use strict";
 
 const path = require("path");
+const { SYSTEM } = require("../../src/shared/db/viewer");
 require("dotenv").config({ path: path.resolve(__dirname, "../../.env") });
 
 const { run, FILED } = require("../../src/modules/master/party_document_type/party_document_type.join");
@@ -83,7 +84,7 @@ async function main() {
     process.exit(2);
   }
   out(apply ? `APPLYING: ${slug}, ${env}.` : `COUNT ONLY: ${slug}, ${env}. All of it is taken back.`);
-  const { lines, joins, files } = await registry.withTenantConnection(meta, env, (client) => run(client, { pairs: pairs.length ? pairs : null, apply }));
+  const { lines, joins, files } = await registry.withTenantConnection(meta, env, (client) => run(client, { pairs: pairs.length ? pairs : null, apply }), { viewer: SYSTEM });
 
   if (!apply && !pairs.length) {
     out("\nThe document list, with what is filed under each line. Two names for one paper that Praxis does not know show here:");

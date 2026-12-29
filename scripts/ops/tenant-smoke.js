@@ -36,6 +36,7 @@
 "use strict";
 
 const path = require("path");
+const { SYSTEM } = require("../../src/shared/db/viewer");
 require("dotenv").config({ path: path.resolve(__dirname, "../../.env") });
 
 const args = process.argv.slice(2);
@@ -88,7 +89,7 @@ async function main() {
       "SELECT current_database() AS db, current_user AS role, current_schema() AS schema",
     );
     return rows[0];
-  });
+  }, { viewer: SYSTEM });
 
   let timer;
   const timeout = new Promise((_, reject) => {

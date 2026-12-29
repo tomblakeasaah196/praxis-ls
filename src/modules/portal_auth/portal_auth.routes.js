@@ -28,6 +28,7 @@
 "use strict";
 const express = require("express");
 const { authMiddleware } = require("../../middleware/auth");
+const { publicReader } = require("../../middleware/public-reader");
 const { requirePermission, requireAnyPermission } = require("../../middleware/rbac");
 const { portalAuth, portalScope, portalClientAdmin } = require("./portal_auth.middleware");
 const { requireFeature } = require("../../middleware/feature-gate");
@@ -68,22 +69,22 @@ const router = express.Router();
 
 // Public. `forgot` always answers 200 (no account enumeration); `accept` consumes
 // a one-time token from an invite or reset mail and returns a live portal token.
-router.post("/auth/login", loginLimiter, v.login, c.login);
-router.post("/auth/forgot", forgotLimiter, v.forgot, c.forgot);
+router.post("/auth/login", loginLimiter, publicReader, v.login, c.login);
+router.post("/auth/forgot", forgotLimiter, publicReader, v.forgot, c.forgot);
 // `accept` is a token-guessing surface, same shape as staff reset-password.
-router.post("/auth/accept", resetLimiter, v.accept, c.accept);
+router.post("/auth/accept", resetLimiter, publicReader, v.accept, c.accept);
 // Trusted-device sessions ("keep me signed in", 14150). Refresh and logout take
 // the refresh token in the body — possession of it IS the credential.
-router.post("/auth/refresh", refreshLimiter, v.refresh, c.refresh);
-router.post("/auth/logout", v.logout, c.logout);
+router.post("/auth/refresh", refreshLimiter, publicReader, v.refresh, c.refresh);
+router.post("/auth/logout", publicReader, v.logout, c.logout);
 // Sign in with a six-digit code by email instead of a password. `code` always
 // answers 200, exactly like `forgot`.
-router.post("/auth/code", codeLimiter, v.codeRequest, c.requestCode);
-router.post("/auth/code/verify", loginLimiter, v.codeVerify, c.verifyCode);
+router.post("/auth/code", codeLimiter, publicReader, v.codeRequest, c.requestCode);
+router.post("/auth/code/verify", loginLimiter, publicReader, v.codeVerify, c.verifyCode);
 // Face ID / fingerprint. Options are public and read nothing; verify is the
 // sign-in. Registration needs a signed-in portal user with a FRESH token.
-router.post("/auth/passkey/login/options", webauthnOptionsLimiter, v.passkeyLoginOptions, c.passkeyLoginOptions);
-router.post("/auth/passkey/login/verify", webauthnLimiter, v.passkeyLoginVerify, c.passkeyLoginVerify);
+router.post("/auth/passkey/login/options", webauthnOptionsLimiter, publicReader, v.passkeyLoginOptions, c.passkeyLoginOptions);
+router.post("/auth/passkey/login/verify", webauthnLimiter, publicReader, v.passkeyLoginVerify, c.passkeyLoginVerify);
 router.post("/auth/passkey/register/options", portalAuth(), c.passkeyRegisterOptions);
 router.post("/auth/passkey/register/verify", webauthnLimiter, portalAuth(), v.passkeyRegisterVerify, c.passkeyRegisterVerify);
 router.get("/auth/passkeys", portalAuth(), c.passkeys);

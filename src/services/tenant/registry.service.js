@@ -17,6 +17,7 @@ const { logger } = require("../../config/logger");
 const { guardPool, kindOf } = require("../../shared/db/db-outage");
 const { runAfterCommit, dropAfterCommit } = require("../../shared/db/tx");
 const dbCredentials = require("./db-credential.service");
+const viewers = require("../../shared/db/viewer");
 
 const HOST_TTL_MS = 60_000;
 const hostCache = new Map(); // host -> { meta, expires }  (insertion-ordered => LRU)
@@ -687,8 +688,13 @@ function healStats() {
  *   search_path as a server-side default — and `sandbox` is pinned inside an
  *   explicit transaction by `withTenantConnection`, which is the only scope in
  *   which `SET LOCAL` is guaranteed to apply to the statements that follow it.
+ *
+ * WHO IS READING (ACC-09, the company wall). `viewer` is written on the
+ * connection before it is handed out, whoever held it before. Left out, it is
+ * the one of the request or job this runs in; with neither, it is nobody, and
+ * nobody sees nothing once the wall is on. See shared/db/viewer.js.
  */
-async function acquire(meta, env) {
+async function acquire(meta, env, { viewer = viewers.ambientViewer() } = {}) {
   const schema = schemaFor(meta, env);
   const pool = await poolFor(meta);
   let client;
@@ -710,6 +716,12 @@ async function acquire(meta, env) {
   client[ENV] = env;
 
   if (POOLED) {
+    // THE WALL IS NOT HELD OVER A TRANSACTION POOLER. A setting made outside a
+    // transaction would stay on a server connection the next statement of
+    // SOMEBODY ELSE may be given, which is the one mistake this must never
+    // make. So the viewer is not written at all here: with the wall on, a
+    // pooled deployment shows nothing behind it to anybody, and the console
+    // refuses to turn it on (company-wall.service `problems`).
     // Verify rather than assume, once per connection. A tenant provisioned before
     // the ALTER ROLE has no server-side default, and silently serving that tenant
     // from `public` is the failure mode worth one round-trip to rule out.
@@ -737,16 +749,21 @@ async function acquire(meta, env) {
       await client.query(`SET search_path = ${schema}, public`);
       client[SCHEMA] = schema;
     }
+    await viewers.setViewer(client, viewer);
   } catch (err) {
-    client.release();
+    // Closed, not returned: whose eyes it holds is not known.
+    client.release(true);
     throw err;
   }
   return client;
 }
 
-/** Run `fn(client)` on the tenant DB with search_path bound to the environment. */
-async function withTenantConnection(meta, env, fn) {
-  const client = await acquire(meta, env);
+/**
+ * Run `fn(client)` on the tenant DB with search_path bound to the environment.
+ * `viewer`: who reads (see `acquire`); `"system"` for work done for nobody.
+ */
+async function withTenantConnection(meta, env, fn, { viewer } = {}) {
+  const client = await acquire(meta, env, viewer === undefined ? {} : { viewer });
   const pin = POOLED ? client[NEEDS_PIN] : null;
   try {
     if (!pin) {
@@ -776,7 +793,7 @@ async function withTenantConnection(meta, env, fn) {
     }
   } finally {
     dropAfterCommit(client);
-    client.release();
+    viewers.release(client);
   }
 }
 
@@ -1030,4 +1047,5 @@ module.exports = {
   POOL_RESET_NAME,
   resetPool,
   healStats,
+  POOLED,
 };

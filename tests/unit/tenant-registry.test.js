@@ -227,19 +227,31 @@ describe("tenant registry — isolation (TC-C1)", () => {
   });
 
   describe("schema binding (PERF S2)", () => {
+    // Every checkout also names its reader; what is counted here is the schema.
+    const sets = (c) => c.queries.filter((q) => String(q.text || q).startsWith("SET "));
+
     it("binds the live schema as a startup parameter, costing no round-trip", async () => {
       const client = await registry.acquire(meta("alpha"), "live");
       expect(POOLS[0].opts.options).toBe("-c search_path=live,public");
       expect(client[SCHEMA]).toBe("live");
       // The whole point: a fresh live connection issues NO SET.
-      expect(client.queries).toHaveLength(0);
+      expect(sets(client)).toHaveLength(0);
+    });
+
+    it("names the reader once, and not again for the same one (the company wall)", async () => {
+      const ann = "11111111-1111-4111-8111-111111111111";
+      const client = await registry.acquire(meta("alpha"), "live", { viewer: ann });
+      expect(client.queries).toEqual([expect.stringContaining("praxis.viewer")]);
+      client.release();
+      expect((await registry.acquire(meta("alpha"), "live", { viewer: ann })).queries).toHaveLength(1);
+      client.release();
+      expect((await registry.acquire(meta("alpha"), "live", { viewer: "system" })).queries).toHaveLength(2);
     });
 
     it("issues exactly one SET when the request needs sandbox", async () => {
       const client = await registry.acquire(meta("alpha"), "sandbox");
       expect(client[SCHEMA]).toBe("sandbox");
-      expect(client.queries).toHaveLength(1);
-      expect(client.queries[0]).toContain("SET search_path = sandbox, public");
+      expect(sets(client)).toEqual([expect.stringContaining("SET search_path = sandbox, public")]);
     });
 
     it("re-binds a recycled connection rather than serving the wrong schema", async () => {
