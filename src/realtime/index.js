@@ -450,7 +450,7 @@ function attachCallSignals(socket) {
 
 /**
  * This process is here to hear a call's "my sound is up" beats. The liveness
- * check counts a call's silence only from when one was (field note FN-3), so
+ * check counts a call's silence only from when one was (field note FN-5), so
  * that both API processes being down does not end the calls going on meanwhile.
  */
 function announceServing() {

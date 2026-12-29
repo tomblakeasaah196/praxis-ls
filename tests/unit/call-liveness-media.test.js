@@ -2,7 +2,7 @@
 
 /**
  * Who decides that a call is over when nobody has said so (field notes FN-2
- * and FN-3): the SOUND, never who is online.
+ * and FN-5): the SOUND, never who is online.
  *
  * Liveness used to answer "not gone" as soon as either person was online. So a
  * call nobody was on any more kept both people busy for up to 30 minutes when

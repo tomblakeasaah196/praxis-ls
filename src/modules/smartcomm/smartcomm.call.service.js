@@ -37,7 +37,7 @@ const cref = (id) => "comms_call:" + id;
 const RING_TIMEOUT_S = 60;
 const MAX_CALL_S = 1800;
 /** How long neither browser may say its sound is up before the call counts as
- *  one nobody is on (field notes FN-1 to FN-3). It is the life of a media
+ *  one nobody is on (field notes FN-1, FN-2 and FN-5). It is the life of a media
  *  beat, so it is measured by the beat's own expiry. */
 const LIVENESS_SILENT_S = presence.PRESENCE.mediaBeatS;
 /** And how much later a second check must still find it so. */
@@ -736,7 +736,7 @@ async function capCall(client, { callId, tenantMeta = null, env = "live" }) {
 }
 
 /**
- * Is nobody on this call any more (field notes FN-1 to FN-3)?
+ * Is nobody on this call any more (field notes FN-1, FN-2 and FN-5)?
  *
  * Judged by the SOUND, whoever is online. Each browser beats over HTTP while
  * its sound is up; an open socket only says that somebody has Praxis open, and

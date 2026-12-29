@@ -13,7 +13,7 @@
  * `presence:flush:…` caps the `last_seen_at` write at one per user per 5
  * minutes (C9).
  *
- * Three keys are about CALLS, not sockets (field notes FN-2, FN-3). A socket
+ * Three keys are about CALLS, not sockets (field notes FN-2, FN-5). A socket
  * is not the call: the audio is peer-to-peer and this process cannot see it,
  * so a dropped WebSocket says nothing about a conversation, and an open one
  * says nothing either (a person who merely had Praxis open kept a dead call

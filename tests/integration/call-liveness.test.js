@@ -62,7 +62,7 @@ d("call liveness against the real schema (audit B1)", () => {
     // Neither side beating that its sound is up, a server there all along to
     // hear one, and a first look half a minute ago that found it silent too:
     // the abandoned call this suite is about. One of them still has Praxis
-    // open, which says nothing about the call (field note FN-3).
+    // open, which says nothing about the call (field note FN-5).
     await mockRedis.set("presence:serving", String(Date.now() - 3_600_000));
     await mockRedis.set(`presence:silent:citenant:live:${callId}`, String(Date.now() - 31_000));
     await mockRedis.zadd(`presence:citenant:live:${a}`, Date.now() + 90_000, "an-open-tab");

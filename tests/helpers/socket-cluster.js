@@ -11,7 +11,7 @@
  *     that means "every server" really reaches the other;
  *   - `front` is a TCP relay that tries the servers in order, like nginx with
  *     `backup`.
- * A mocked `io` is what let the fault of 29/12/2026 through (field note FN-3).
+ * A mocked `io` is what let the fault of 29/12/2026 through (field note FN-5).
  */
 const http = require("http");
 const net = require("net");

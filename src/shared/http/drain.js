@@ -26,7 +26,7 @@
  *      after that, ever. And it travels through the Redis adapter, so one
  *      server stopping said it to the pages of the OTHER server as well. Every
  *      update cut every page in the company until somebody reloaded: no rings,
- *      no live chat, no `call:ended` (field note FN-3, 29/12/2026).
+ *      no live chat, no `call:ended` (field note FN-5, 29/12/2026).
  *      `io.local.disconnectSockets()` keeps it to this server and is still the
  *      message nothing reconnects after.
  *   3. Faults and request stats still buffered are written, then exit.

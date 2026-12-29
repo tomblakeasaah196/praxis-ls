@@ -175,7 +175,7 @@ describe("last seen is throttled on the server (C9)", () => {
   });
 });
 
-describe("a disconnect says nothing about a call (field note FN-3)", () => {
+describe("a disconnect says nothing about a call (field note FN-5)", () => {
   test("the last socket leaving queues no check of its own: every call has one from its answer on", async () => {
     const s = fakeSocket(A, "s1");
     realtime.attachPresence(s);
