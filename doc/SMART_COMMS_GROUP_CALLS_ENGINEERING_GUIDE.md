@@ -2,10 +2,11 @@
 
 **Status:** plan of record, nothing built yet. Written on 29/12/2026.
 **Built from:** the owner's request and eight answers (29/12/2026), a full read
-of today's call code on `main` at `31198b9`, tests in real browsers against a
-real call server (§8), and a second read by someone who had not written it. Where
-a number is given, it was measured unless the text says "estimate" or "not
-tested". The code of §7.1, §7.2 and §7.6 was run exactly as printed.
+of today's call code on `main` at `31198b9` and of the first repair as it stood that
+evening (pull request 1204, not merged yet), tests in real browsers against a real
+call server (§8), and a second read by someone who had not written it. Where a
+number is given, it was measured unless the text says "estimate" or "not tested".
+The code of §7.1, §7.2 and §7.6 was run exactly as printed.
 **Read alongside:** `CLAUDE.md` (the rules of every change),
 `doc/SMART_COMMS_CALLS_ENGINEERING_GUIDE.md` (the one-to-one calls this builds
 on; "the first guide" below), `doc/CALLS_DATA_PROCESSING.md`,
@@ -47,8 +48,8 @@ What the repairs leave ready, and where this guide uses it:
 | `GET /calls/current`, and the rule "a live engine always has a visible call screen" | §3.10: the group session obeys the same rule |
 | A dead call is judged by the devices' own signal (75 s, second look 30 s later) | §3.6 |
 | A second call while on a call: quiet line, missed call, chosen answer | §3.5 |
-| Screen kept awake, black layer in the pocket, no reload during a call, sign-out asks first | §3.10: reuse, do not write again |
-| Lock-screen bar with a key that works for one call only | G3 |
+| Screen kept awake, black layer in the pocket, no reload during a call, sign-out asks first, End Call said until it is heard | §3.10: reuse, do not write again. Its table says how |
+| Lock-screen bar, and a key that works for one call on a locked page | §3.10, G2, G3 |
 | Recording saved every 2 s, start time kept for each part | G4 |
 | Mute silences the recording too | §3.10: the same for every copy of the microphone |
 | Hold and its chords | Not used in a group (D9); its way of noticing a phone call is (§3.11) |
@@ -365,11 +366,11 @@ CREATE TABLE IF NOT EXISTS comms_call_stay (
 - `seat` is given when a person is added to the call and is never reused, so it
   can pass 8 when people come and go. The recording "side" of a person is
   `p<seat>`: `p1`, `p2`.
-- **Stays.** `/join` opens a new stay, except when the app says it is still the
-  same page (it sends the `stay` it has: it only lost the line) or when the last
-  stay was never really entered (`in_room_at` empty): then that one goes on.
-  Stays say who was there when, and they keep the recordings of a person who came
-  back from getting mixed up (G4).
+- **Stays.** `/join` opens a new stay and closes the one before, except when the
+  app says it is still the same page (it sends the `stay` it has: it only lost the
+  line) or when the last stay was never really entered (`in_room_at` empty): then
+  that one goes on. Stays say who was there when, and they keep the recordings of a
+  person who came back from getting mixed up (G4).
 - Add both tables to whatever lists tenant tables (purge, erasure,
   `set_updated_at` triggers). Look at how `comms_call_recording` is listed and do
   the same.
@@ -486,17 +487,19 @@ Rules:
    sends a signal, it ends the call as `FAILED` `call_server`. When nobody sends a
    signal any more, the call ends as `everyone_left`, whatever the call server
    says.
-6. Redis in doubt means "still there". The 30 minutes remain the last word, as
-   today.
+6. Redis in doubt means "still there". Count silence only from when a Praxis
+   server was there to hear a signal (`servingSince`, from the repairs): while
+   Praxis restarts nobody's signal arrives, and the call is fine, because its sound
+   does not pass through Praxis. The 30 minutes remain the last word, as today.
 7. **The comparison goes both ways.** Someone in the room without a `JOINED` row
    is taken out of it. This closes every race between a pass and a removal.
 8. The safety sweep closes any room older than 45 minutes: 10 of waiting, 30 of
    call, and a margin.
 
 Reuse `smartcomm.call.clock.js` (new job names on `comms-call-clock`) and the
-safety sweep. The presence keys that hold "this person is on call X"
-(`rememberActiveCall`, `forgetActiveCall`) must be written per person, so "busy"
-is right for both kinds.
+safety sweep. "Busy" is decided in the database, by `findActiveCall`: teach it the
+participants, so each kind of call sees the other. The same for the read behind
+`/calls/current`, which joins on the callee.
 
 ### 3.7 A one-to-one call becomes a group
 
@@ -548,8 +551,8 @@ its sentence to `OFF_MESSAGES` in `src/middleware/feature-gate.js`.
 | --- | --- | --- |
 | `POST /calls/group` | `callCreate` | `{app, group_id, ring: [user_id], record}`. Creates the call and the room, rings, answers with a pass |
 | `POST /calls/:id/join` | invited, or member of the chat | `{app, stay?}`. Answers a ring, joins by the line, or returns after a refresh. A new pass each time |
-| `POST /calls/:id/alive` | on the call | §3.6. The existing route learns group calls |
-| `POST /calls/:id/leave` | on the call | `{closing: true}` when it is only the page that closes (§3.6) |
+| `POST /calls/:id/alive` | on the call | `{stay}`. §3.6. The existing route learns group calls |
+| `POST /calls/:id/leave` | on the call | `{stay, closing?}`; `closing` when it is only the page that closes (§3.6). A Leave that arrives late, for a stay that is no longer the last one, changes nothing: the person has come back |
 | `POST /calls/:id/decline` | ringing | The existing route learns group calls |
 | `POST /calls/:id/people` | on the call | `{user_ids}`. On a one-to-one call it starts §3.7 |
 | `DELETE /calls/:id/people/:userId` | host | Remove |
@@ -633,6 +636,18 @@ New files in `client/src/features/comms/call/`:
   must silence all three. Forget the recorder's, and what someone says "on mute" is
   written under their name in the summary (seen in a browser: the copy goes on at
   full level).
+- **The repairs built these for one call. A group needs every one of them:**
+
+  | Theirs | For a group |
+  | --- | --- |
+  | `activity.hold("call")` | Hold it too, from the ring to the last piece of the recording: no update reloads the page meanwhile |
+  | `syncCallAwake(phase)` | Give it the phase of whichever call is on. If each store calls it alone, the end of the one-to-one call in a hand-over lets a phone's screen go dark, and a dark phone stops its microphone |
+  | `registerLiveCall` | It keeps one call; a second takes the place of the first. Register one object that asks both stores |
+  | `call-end-outbox.ts` | One more word to say until it is heard: `leave`, with its `stay` |
+  | `smartcomm.call.key.js`, `/held-call` | Locking Praxis ends the session, and the call goes on by this key. `join` gives one too. `/held-call` learns `alive`, `leave`, the recording, and `join` for someone who is `JOINED`: without it a locked page cannot come back from a cut. Its checks compare with the caller and the callee: teach them the participants and the stays. The key of a removed person opens nothing. It lives 45 minutes, and a group can last 50 (10 waiting, 30 of call, 10 for the last upload): give it 60 |
+  | `lock-call-bar.tsx` | Time, Mute, Leave. Never a name, a face or a shared picture on a locked screen |
+  | `call-view.ts`, `stripOnScreen` | While this device holds a call, one of its surfaces is on the screen |
+
 - One call at a time on a device: `call-session.ts` and `group-session.ts` must
   each refuse while the other is live, except during the hand-over.
 - Everything started by a tap on an iPhone must happen inside that tap: the
@@ -769,19 +784,31 @@ returned. Draw it with the existing three bars (`QualityLine`).
   Someone rung on an old page gets the notification but no ring on the page. So
   turn the feature on for a company some days after the version is live, not the
   same hour.
-- **The company wall.** Two pull requests open on 29/12/2026 add it: in a workspace
-  that holds several companies, the people of one are not seen by the people of
-  another (`doc/COMPANY_WALL.md`). If it is on `main` when you start G2:
-  - Its rule on `comms_call` asks that the reader may see the caller **and the
-    callee**. A group has no callee: with the wall on, nobody could create or see a
-    group call. Re-create that rule in G2's migration, and give the two new tables
-    theirs (`tests/integration/company-wall.test.js` fails until you do).
+- **The company wall** is on `main` since 29/12/2026 (pull request 1208; 1211, which
+  finishes it, was still open). In a workspace that holds several companies, the
+  people of one are not seen by the people of another. It is off until the console
+  turns it on for a tenant, and it is a rule in the database, not in the queries.
+  Read `doc/COMPANY_WALL.md` before G2. What it asks of group calls:
+  - **Its rule on `comms_call` wants a caller and a callee the reader may see.** A
+    group has no callee: with the wall on, only a CEO could start or see one.
+    Re-create the rule in G2's migration: a group is seen by those from whom nobody
+    on it is hidden. Ask that through a function written like
+    `company_wall_hidden_groups()`, because the participants' own rule would hide
+    the very rows it must count. The same test is written a second time in
+    `company_wall_ref_ok`, for alerts and history.
+  - The two new tables follow their call, as `comms_call_recording` does.
+    `tests/integration/company-wall.test.js` fails until they have their rule.
   - Everyone on a call hears and sees everyone else. So a person can be added, or
     can join by the line, only if they and all those already on it may see each
-    other; CEOs count for both sides (D17). Who may not join does not see the line.
-    Check it under the lock of the call, with the wall's own functions.
-  - Names come from `person_seen`, and an event sent to people one by one needs the
-    filter that `publish()` has there.
+    other; CEOs count for both sides (D17). `live.company_wall_strangers(user)`,
+    which 1211 brings, answers exactly this. Check it under the lock of the call.
+    Whoever may not join is shown no line and is sent no `call:group_progress`.
+  - **Ask "is this person busy?" with `asSystem`** (`src/shared/db/viewer.js`). A CEO
+    can be on a call with the other company. The reader's own query does not find
+    it, and the CEO would be put on two calls at once. The answer says "on another
+    call" and nothing more.
+  - Names in records come from `person_seen`. A route above the sign-in, such as
+    `/held-call`, must say who reads (`tests/unit/company-wall-viewers.test.js`).
 - **AI manifest:** `smartcomm.ai.js` reads calls. Its reads must return group
   calls with their people. No AI tool starts, joins or ends a call.
 - **Alerts:** each new alert has its words in English and French in
@@ -947,7 +974,12 @@ for two looks ends as `call_server`; the two hang up while the third still rings
 Add Someone pressed by both at once (one group); one hangs up in the middle of the
 move, a hundred times over (no two locks wait for each other); someone declines on
 one device and the others stop ringing; a page that does not send `app` never gets
-a group call.
+a group call; a Leave kept by a device without network, said after the person came
+back, takes nobody out; Praxis stopped for two minutes ends no group call; a locked
+page signals, leaves, comes back and sends its recording with the key and can do
+nothing else; with the company wall on, a group of one company works and the other
+company sees nothing of it, nobody of the other company can be added, and a CEO on
+a call the reader cannot see is still busy.
 
 **Done when:** the whole life of §3.5 and §3.7 can be driven by requests alone in
 the integration tests, with the call server replaced by a small stand-in.
@@ -965,7 +997,7 @@ call with 3 and 8 people **before** wiring them.
 - The hand-over (§3.7, §7.2). Add Someone uses `people-picker.tsx`.
 - Network status (§3.11). Host powers. Sounds: a soft note when someone comes or
   goes, never more than one every 3 s.
-- Phones: the lock-screen bar shows the group with Mute and Leave.
+- Phones: the lock-screen bar shows the group with Mute and Leave (§3.10).
 - Search: a "Start a Group Call" action if one-to-one calls have theirs
   (`check:search`).
 - For the owner: turn the feature on in the console for their own tests. Real use
@@ -1492,7 +1524,7 @@ A starting point. The glossary (`doc/BRAND_GLOSSARY_FR_EN.md`) wins.
 | Chapter | Tenant | Platform |
 | --- | --- | --- |
 | G0 | `comms_call`: 5 columns | |
-| G2 | `comms_call`: 8 columns, `callee_id` may be empty, one index re-created, one new; `comms_call_participant`; `comms_call_stay`; `feature_state` and `ai_feature_flag` rows; the company wall's rules if it is there (§4) | Seed: `group_calls` |
+| G2 | `comms_call`: 8 columns, `callee_id` may be empty, one index re-created, one new; `comms_call_participant`; `comms_call_stay`; `feature_state` and `ai_feature_flag` rows; the company wall's rules for calls (§4) | Seed: `group_calls` |
 | G4 | Drop the two `side` CHECKs; voice stretches on `comms_call_recording` | |
 
 Take the next free number on the day. Each is reversible, can run twice, and says
