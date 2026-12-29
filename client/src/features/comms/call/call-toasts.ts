@@ -25,9 +25,22 @@ export function endedToast(
     case "declined": return { tone: "info", text: tr("Call declined") };
     // Busy is not a fault: the line was taken (audit C7).
     case "busy": return { tone: "info", text: tr("That person is on another call") };
+    case "hold_timeout": return { tone: "info", text: tr("Call ended after 5 minutes on hold") };
     case "ice_failed": return { tone: "error", text: tr("Could not connect the call") };
     default: return { tone: "info", text: tr("Call ended") };
   }
+}
+
+/** The end of one of my two calls: it says whose, because I am on the other. */
+export function otherEndedToast(reason: string | null | undefined, name: string | null): CallToast {
+  const who = name || tr("Someone");
+  if (reason === "hold_timeout") {
+    return { tone: "info", text: tv("Your call with {{name}} ended after 5 minutes on hold", { name: who }) };
+  }
+  if (reason === "disconnected") {
+    return { tone: "info", text: tv("Your call with {{name}} lost its connection", { name: who }) };
+  }
+  return { tone: "info", text: tv("Your call with {{name}} has ended", { name: who }) };
 }
 
 /**

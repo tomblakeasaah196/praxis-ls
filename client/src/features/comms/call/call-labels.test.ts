@@ -3,7 +3,7 @@
  * read as the time of day the call happened.
  */
 import { describe, it, expect } from "vitest";
-import { callDuration, callOutcome, callStartedAt, endReasonSentence } from "./call-labels";
+import { callDuration, callOutcome, callStartedAt, endReasonSentence, offersCallBack } from "./call-labels";
 
 describe("callDuration", () => {
   it("labels minutes and seconds", () => {
@@ -65,5 +65,15 @@ describe("how a call ended", () => {
     expect(callOutcome(busy, true)).toBe("Busy");
     expect(endReasonSentence(busy, true)).toBe("The person was already on another call.");
     expect(endReasonSentence(busy, false)).toBe("You were on another call when this one came.");
+  });
+
+  it("left on hold for five minutes: it took place, so it ended, and says why", () => {
+    const held = { status: "ENDED", end_reason: "hold_timeout", connected_at: at, duration_seconds: 400 } as const;
+    for (const mine of [true, false]) {
+      expect(callOutcome(held, mine)).toBe("Ended on hold");
+      expect(endReasonSentence(held, mine)).toMatch(/on hold for 5 minutes/);
+      // Neither of them ended it, so both are offered Call Back.
+      expect(offersCallBack(held, mine)).toBe(true);
+    }
   });
 });

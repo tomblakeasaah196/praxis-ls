@@ -64,9 +64,14 @@ export function callWasLost(call: HowItEnded): boolean {
  *  MISSED_STATUSES), for the person they rang. A declined call is a choice. */
 const MISSED = new Set(["NO_ANSWER", "CANCELLED", "BUSY"]);
 
-/** Call Back is offered on a call this reader missed, and on a lost one to both. */
+/** It took place, and ended because one of the two did not come back to it
+ *  within the five minutes a hold may last (owner, 29/12/2026). */
+const leftOnHold = (call: HowItEnded) => call.end_reason === "hold_timeout";
+
+/** Call Back is offered on a call this reader missed, and to both on one that
+ *  neither of them ended: lost, or left on hold. */
 export function offersCallBack(call: HowItEnded, isCaller: boolean): boolean {
-  return callWasLost(call) || (!isCaller && MISSED.has(call.status));
+  return callWasLost(call) || leftOnHold(call) || (!isCaller && MISSED.has(call.status));
 }
 
 /** What happened to the call, in the reader's words. */
@@ -82,6 +87,7 @@ export function callOutcome(call: HowItEnded, isCaller: boolean): string {
     case "FAILED": return call.end_reason === "ice_failed" ? tr("Connection failed") : tr("Could not connect");
     default:
       if (call.end_reason === "max_duration") return tr("Ended at the time limit");
+      if (leftOnHold(call)) return tr("Ended on hold");
       return tr("Ended");
   }
 }
@@ -106,6 +112,8 @@ export function endReasonSentence(call: HowItEnded, isCaller: boolean): string |
   switch (call.end_reason) {
     case "max_duration":
       return tr("This call reached the 30-minute limit and was ended automatically.");
+    case "hold_timeout":
+      return tr("This call was on hold for 5 minutes, so it was ended automatically. What was said until then is kept.");
     case "ice_failed":
       return tr("The audio connection could not be established. This is usually a network that blocks direct connections; if it keeps happening, your administrator may need to configure the call relay.");
     case "no_answer":
@@ -246,6 +254,10 @@ export function chatCallLabel(
   const length = callLengthWords(call.duration_seconds);
   if (callWasLost(call)) {
     const text = length ? tv("Voice call, {{length}}, connection lost", { length }) : tr("Voice call, connection lost");
+    return { text, missed, outgoing, callBack };
+  }
+  if (leftOnHold(call)) {
+    const text = length ? tv("Voice call, {{length}}, ended on hold", { length }) : tr("Voice call, ended on hold");
     return { text, missed, outgoing, callBack };
   }
   let text: string;

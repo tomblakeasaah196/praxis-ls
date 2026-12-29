@@ -91,6 +91,13 @@ describe("chatCallLabel: a call, from the reader's side", () => {
     }
   });
 
+  it("a call left on hold says so, with Call Back for both", () => {
+    for (const caller of ["me", "them"]) {
+      expect(chatCallLabel({ ...c("ENDED", caller, 180), end_reason: "hold_timeout" }, "me"))
+        .toMatchObject({ text: "Voice call, 3 min, ended on hold", missed: false, callBack: true });
+    }
+  });
+
   it("only a call that never connected failed", () => {
     expect(chatCallLabel({ ...c("FAILED"), end_reason: "ice_failed", connected_at: null }, "me").text).toBe("Voice call failed");
     // Answered, and no sound ever came: nobody heard anything, so it has no length.
