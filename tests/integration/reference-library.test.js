@@ -9,7 +9,8 @@
  *   - a draft, an unpublished, a replaced and a removed document are not listed
  *     and not found by search;
  *   - a file with no source is never published, by the routes nor by the table;
- *   - French and English of one document, each in its reader's language.
+ *   - French and English of one document, each in its reader's language;
+ *   - a scan can be read at once and is searched once its pages were read.
  *
  * Two connections, each in one transaction that is rolled back: nothing stays.
  * The second company is the same migrated schema under another name (`sandbox`).
@@ -39,12 +40,22 @@ jest.mock("../../src/shared/cache/identity-cache", () => ({
 }));
 jest.mock("../../src/jobs/queue-producer", () => ({ enqueue: jest.fn(async (name, _job, data) => void mockQueued.push({ name, data })) }));
 
+// Reading a picture is tests/unit/scan-words and the measures in the doc; here, what is done with it.
+const mockPage = jest.fn();
+jest.mock("../../src/services/scan-page", () => ({ read: (job) => mockPage(job), available: async () => true }));
+
 const FRENCH = "Le déclarant est tenu de déposer la déclaration en douane dans les délais fixés par la présente loi, et les droits sont dus par le propriétaire des marchandises. ";
 const ENGLISH = "The declarant shall lodge the customs declaration within the time set by this law, and the duties are owed by the owner of the goods. ";
 
 const PERSON = "00000000-0000-4000-8000-0000000000aa";
 
-/** A PDF with one page per text, each page a chapter. */
+/** What the reading program answers for a page that says `text`. */
+const seen = (text, over = {}) => ({
+  words: text.trim().split(" ").map((t, i) => ({ text: t, x: i * 10, y: 100, w: 9, h: 20, line: 0, para: "1", sure: 95 })),
+  bad: false, figures: true, cleanFirst: false, picture: async () => Buffer.from("picture"), ...over,
+});
+
+/** A PDF with one page per text, each page a chapter. A page of a scan is a picture: a Buffer. */
 function pdf(texts, options = {}) {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: "A4", ...options });
@@ -53,7 +64,8 @@ function pdf(texts, options = {}) {
     texts.forEach((t, i) => {
       if (i) doc.addPage();
       doc.outline.addItem(`Chapter ${i + 1}`);
-      doc.fontSize(12).text(t || " ");
+      if (Buffer.isBuffer(t)) doc.image(t, 0, 0, { width: 595 });
+      else doc.fontSize(12).text(t || " ");
     });
     doc.end();
   });
@@ -105,7 +117,9 @@ d("the Learning library", () => {
     files.fr = await pdf([FRENCH.repeat(3), FRENCH.repeat(3)]);
     files.en = await pdf([ENGLISH.repeat(3), ENGLISH.repeat(3)]);
     files.both = await pdf([FRENCH.repeat(3), ENGLISH.repeat(3)]);
-    files.scan = await pdf(["", ""]);
+    const picture = await require("sharp")({ create: { width: 600, height: 840, channels: 3, background: "#ddd" } }).png().toBuffer();
+    files.scan = await pdf([picture, picture]);
+    files.mixed = await pdf([FRENCH.repeat(3), picture]);
     files.locked = await pdf([FRENCH.repeat(3)], { userPassword: "open" });
   }, 60000);
 
@@ -152,7 +166,7 @@ d("the Learning library", () => {
 
   /** Read what the last upload queued, as the worker would. */
   async function readQueued(engine, db) {
-    for (const q of mockQueued.splice(0)) await engine.readWords((fn) => fn(db), q.data.fileId);
+    for (const q of mockQueued.splice(0)) if (q.name === "reference-words") await engine.readWords((fn) => fn(db), q.data.fileId);
   }
 
   async function upload(api, editionId, bytes, name = "Code.pdf") {
@@ -418,7 +432,69 @@ d("the Learning library", () => {
       expect(refused.body.error.code).toBe("REFERENCE_FILE_LOCKED");
     });
 
-    it("says when the pages are pictures, and asks for the language", async () => {
+    it("reads a scan page by page: it opens at once, and is searched when it is done", async () => {
+      const api = as("uploader");
+      let doc = (await api.post("/reference/own").send({ title_en: "Old Gazette", topic: "customs", region: "CM" }).expect(201)).body.data;
+      doc = (await upload(api, doc.draft.edition_id, files.scan)).body.data;
+      await readQueued(own, companyA);
+      const id = doc.draft.files[0].file_id;
+      const file = async () => (await api.get(`/reference/own/${doc.document_id}`)).body.data.draft.files[0];
+      expect(await file()).toMatchObject({ words_state: "scan", scan: { state: "reading", total: 2, done: 0, left_ms: null } });
+      const told = jest.spyOn(require("../../src/modules/notification/notification.service"), "notify").mockResolvedValue(undefined);
+      const read = (stopping) => own.readScan((fn) => fn(companyA), id, { ask: async () => null, done: service.tellScanned, stopping });
+
+      // The worker is stopped after the first page: that page is kept, and the time left is known.
+      mockPage.mockImplementation(async () => seen(FRENCH.repeat(2)));
+      let pages = 0;
+      expect(await read(() => pages++ > 0)).toMatchObject({ more: true, from: 1 });
+      expect(await file()).toMatchObject({ scan: { state: "reading", done: 1, left_ms: expect.any(Number) } });
+      expect(told).not.toHaveBeenCalled();
+
+      // Skip stops it, and it goes on from the second page when it is asked for again.
+      await api.post(`/reference/own/files/${id}/scan`).send({ on: false }).expect(200);
+      expect(await read()).toMatchObject({ more: false, read: 0 });
+      expect((await file()).scan.state).toBe("skipped");
+      mockQueued.length = 0;
+      await api.post(`/reference/own/files/${id}/scan`).send({ on: true }).expect(200);
+      expect(mockQueued.map((q) => q.name)).toEqual(["reference-scan"]);
+      mockQueued.length = 0;
+      mockPage.mockClear();
+      mockPage.mockImplementation(async () => seen(ENGLISH.repeat(2), { bad: true }));
+      await read();
+      expect(mockPage.mock.calls.map(([job]) => job.n)).toEqual([2]);
+
+      expect(await file()).toMatchObject({ words_state: "ready", language: "both", scan: { state: "ready", hard: 1 } });
+      expect(told).toHaveBeenCalledTimes(1);
+      expect(told.mock.calls[0]).toEqual(expect.arrayContaining([expect.objectContaining({ userId: PERSON, eventTypeKey: "reference.scan_ready" })]));
+      told.mockRestore();
+
+      await api.patch(`/reference/own/files/${id}`).send(SOURCE).expect(200);
+      await api.post(`/reference/own/editions/${doc.draft.edition_id}/publish`).expect(200);
+      const anyone = as(null);
+      expect((await anyone.get(`/reference/own/files/${id}/find?q=declaration en douane`).expect(200)).body.data.pages).toEqual([{ page: 1, count: 2 }]);
+      const { words } = (await anyone.get(`/reference/own/files/${id}/pages/1/words`).expect(200)).body.data;
+      expect(words[1]).toEqual({ text: "déclarant", x: 10, y: 100, w: 9, h: 20, line: 0 });
+      // Another company opens none of it, and someone with no Library right cannot start or stop it.
+      expect((await as(null, { company: companyB, slug: "other" }).get(`/reference/own/files/${id}/pages/1/words`)).status).toBe(404);
+      expect((await anyone.post(`/reference/own/files/${id}/scan`).send({ on: false })).status).toBe(403);
+    });
+
+    it("reads only the pages with no words of their own", async () => {
+      const api = as("uploader");
+      let doc = (await api.post("/reference/own").send({ title_en: "Half Scanned", topic: "customs", region: "CM" }).expect(201)).body.data;
+      doc = (await upload(api, doc.draft.edition_id, files.mixed)).body.data;
+      await readQueued(own, companyA);
+      const id = doc.draft.files[0].file_id;
+      doc = (await api.get(`/reference/own/${doc.document_id}`)).body.data;
+      expect(doc.draft.files[0]).toMatchObject({ words_state: "ready", language: "fr", scan: { state: "reading", total: 1 } });
+      mockPage.mockClear();
+      mockPage.mockImplementation(async () => seen(FRENCH));
+      await own.readScan((fn) => fn(companyA), id, { ask: async () => null, done: async () => undefined });
+      expect(mockPage.mock.calls.map(([job]) => job.n)).toEqual([2]);
+      expect((await api.get(`/reference/own/files/${id}/pages/1/words`).expect(200)).body.data.words).toBeNull();
+    });
+
+    it("says when the pages are pictures, and asks for the language until it is read", async () => {
       const api = as("uploader");
       let doc = (await api.post("/reference/own").send({ title_en: "Scanned", topic: "customs", region: "CM" }).expect(201)).body.data;
       doc = (await upload(api, doc.draft.edition_id, files.scan)).body.data;

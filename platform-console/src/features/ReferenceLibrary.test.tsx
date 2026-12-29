@@ -71,6 +71,19 @@ describe("Learning", () => {
     await waitFor(() => expect(publish.disabled).toBe(false));
   });
 
+  it("shows how far a scan is, and lets it be skipped", async () => {
+    const user = userEvent.setup();
+    const scan = (state: "reading" | "skipped") => doc({ edition: null, draft: draft([file({ words_state: "scan", pages: 100, scan: { state, total: 100, done: 2, hard: 0, left_ms: 600_000 } })]), missing: ["source"] });
+    await show([scan("reading")]);
+    await user.click(screen.getByRole("button", { name: "Customs Code" }));
+    expect(screen.getByText(/This is a scan of 100 pages\. Making it searchable takes about 10 minutes\. You can leave this page\./)).toBeTruthy();
+    expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("2");
+    api.setScan.mockResolvedValue(scan("skipped"));
+    await user.click(screen.getByRole("button", { name: "Skip" }));
+    expect(api.setScan).toHaveBeenCalledWith("f1", false);
+    expect(await screen.findByRole("button", { name: "Make It Searchable" })).toBeTruthy();
+  });
+
   it("asks before a document is unpublished", async () => {
     const user = userEvent.setup();
     await show([doc()]);

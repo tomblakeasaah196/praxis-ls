@@ -200,7 +200,7 @@ function repoFor(scope) {
           SET scan_done = scan_done + 1, scan_hard = scan_hard + $2::int, scan_page_at = now(),
               scan_ms = CASE
                 WHEN scan_page_at IS NULL OR now() - scan_page_at > ${GAP} THEN COALESCE(scan_ms, $3::int)
-                ELSE COALESCE(scan_ms, $3::int) * 0.85 + extract(epoch FROM now() - scan_page_at) * 150
+                ELSE COALESCE(scan_ms, $3::int) * 0.85 + extract(epoch FROM (now() - scan_page_at)) * 150
               END
         WHERE file_id = $1 RETURNING language, scan_done`,
       [id, p.unsure === "words" ? 1 : 0, Math.max(1, Math.round(p.took))],

@@ -19,14 +19,14 @@ vi.mock("@/lib/pdf-source", () => ({ openPdf }));
 import { Reader, type ReaderProps } from "./reader";
 
 const WORDS = ["Customs duty is due.", "Nothing here.", "The duty, and the DUTY again."];
-const pdfOf = (words: string[]) => ({
+const pdfOf = (words: string[], painted = false) => ({
   numPages: words.length,
   getOutline: outline,
   getPageIndex: async (r: { num: number }) => r.num,
   getPage: async (n: number) => ({
     getViewport: ({ scale }: { scale: number }) => ({ width: 595 * scale, height: 842 * scale }),
     getTextContent: async () => ({ items: words[n - 1] ? [{ str: words[n - 1], hasEOL: true }] : [] }),
-    render: () => ({ promise: new Promise(() => {}), cancel: vi.fn() }),
+    render: () => ({ promise: painted ? Promise.resolve() : new Promise(() => {}), cancel: vi.fn() }),
   }),
 });
 
@@ -51,6 +51,20 @@ beforeEach(() => {
 });
 afterEach(() => {
   for (const k of Object.keys(size)) delete (HTMLElement.prototype as unknown as Record<string, unknown>)[k];
+});
+
+describe("a page that is a picture", () => {
+  it("lays the words read on it over the picture, a line at a time, to select and to find", async () => {
+    openPdf.mockResolvedValue({ doc: pdfOf([""], true), close: vi.fn() });
+    HTMLCanvasElement.prototype.getContext = vi.fn(() => ({ measureText: (t: string) => ({ width: t.length * 50 }), drawImage: vi.fn() })) as never;
+    const at0 = { y: 1000, w: 900, h: 200 };
+    const scanWords = vi.fn(async () => [{ text: "Customs", x: 1000, line: 0, ...at0 }, { text: "duty", x: 2000, line: 0, ...at0 }, { text: "is", x: 1000, line: 1, ...at0 }]);
+    show(props({ scanWords }));
+    const word = await screen.findByText("Customs");
+    expect(scanWords).toHaveBeenCalledWith(1);
+    expect(word.style.left).toBe("10%");
+    expect(word.parentElement!.textContent).toBe("Customs dutyis");
+  });
 });
 
 describe("where it opens", () => {

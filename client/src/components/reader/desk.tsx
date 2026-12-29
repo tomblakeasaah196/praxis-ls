@@ -276,22 +276,24 @@ const Page = React.memo(function Page({ doc, n, top, width, height, night, query
         c.height = aside.height;
         c.getContext("2d")?.drawImage(aside, 0, 0);
         setPainted(true);
-        const { TextLayer } = await loadPdfjs();
         const content = await page.getTextContent();
+        const own = content.items.filter((i) => "str" in i) as Run[];
         const layer = over.current;
         if (!live || !layer) return;
         layer.replaceChildren();
         layer.style.setProperty("--scale-factor", String(width / w));
-        const read = scanWords && isPicture(content.items.filter((i) => "str" in i) as Run[]) ? await scanWords(n).catch((e) => void reportFailure(e, { where: "reader scan words" })) : null;
+        const read = scanWords && isPicture(own) ? await scanWords(n).catch((e) => void reportFailure(e, { where: "reader scan words" })) : null;
         if (!live) return;
         if (read) {
           setWords(layWords(layer, read, width, height));
           return;
         }
+        const { TextLayer } = await loadPdfjs();
+        if (!live) return;
         const text = new TextLayer({ textContentSource: content, container: layer, viewport: page.getViewport({ scale: width / w }) });
         await text.render();
         // One span for each run of words; marked content carries none.
-        if (live) setWords({ runs: content.items.filter((i) => "str" in i) as Run[], spans: text.textDivs });
+        if (live) setWords({ runs: own, spans: text.textDivs });
       } catch {
         // @silent:teardown a page left, or painted anew at the next zoom, before it was done; any other is said on the page.
         if (live) setBad(true);

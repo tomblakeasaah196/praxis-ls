@@ -38,7 +38,7 @@ export function ScanNote({ file, onSet }: { file: ReferenceFile; onSet: (on: boo
           file.words_state === "ready"
             ? tn(scan.total, "1 page of this file is a scan.", "{{n}} pages of this file are scans.")
             : tn(file.pages ?? scan.total, "This is a scan of 1 page.", "This is a scan of {{n}} pages."),
-          time ? tv("Making it searchable takes {{time}}.", { time }) : tr("The time to make it searchable shows after the first page."),
+          time && percent < 5 ? tv("Making it searchable takes {{time}}.", { time }) : time ? tv("Making it searchable: {{time}} left.", { time }) : tr("The time to make it searchable shows after the first page."),
           tr("You can leave this page. We will notify you when it is ready."),
         ].join(" ")}
       </p>

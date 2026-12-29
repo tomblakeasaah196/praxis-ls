@@ -142,7 +142,9 @@ function look(page, pixels) {
     child.on("spawn", () => {
       try {
         os.setPriority(child.pid, os.constants.priority.PRIORITY_LOW);
-      } catch { /* @silent:optional it reads at the usual priority */ }
+      } catch (err) {
+        logger.debug({ err: err.message }, "[scan-page] the page is read at the usual priority");
+      }
     });
     child.stdout.on("data", (b) => out.push(b));
     child.stderr.on("data", (b) => { if (said.length < 500) said += b; });

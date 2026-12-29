@@ -50,7 +50,7 @@ export function ReferenceScan({ file, writable, onSet }: { file: ReferenceFile; 
   }
   const percent = Math.round((scan.done / Math.max(1, scan.total)) * 100);
   const what = file.words_state === "ready" ? `${pages(scan.total)} of this file ${scan.total === 1 ? "is a scan" : "are scans"}.` : `This is a scan of ${pages(file.pages ?? scan.total)}.`;
-  const time = left === null ? "The time to make it searchable shows after the first page." : `Making it searchable takes ${timeWords(left)}.`;
+  const time = left === null ? "The time to make it searchable shows after the first page." : percent < 5 ? `Making it searchable takes ${timeWords(left)}.` : `Making it searchable: ${timeWords(left)} left.`;
   return (
     <div style={box}>
       <p style={{ margin: "0 0 8px" }}>{what} {time} You can leave this page. We will notify you when it is ready.</p>
