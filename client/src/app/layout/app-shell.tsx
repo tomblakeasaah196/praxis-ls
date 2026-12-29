@@ -119,6 +119,7 @@ import { checkForUpdate } from "@/lib/pwa-update";
 import { LockIcon, XIcon } from "@/components/ui/icons";
 import { ActionErrorBanner } from "@/components/action-error-banner";
 import { AccessBanner } from "@/app/layout/access-banner";
+import { CallElsewhereLine } from "@/features/comms/call/call-elsewhere-line";
 import { RouteAccessGate } from "@/app/layout/route-access-gate";
 import { useCanOpenRoute } from "@/lib/route-access";
 import { cn } from "@/lib/cn";
@@ -1247,6 +1248,10 @@ export function AppShell() {
               <SwitchToLiveButton onSwitch={switchEnv} />
             </div>
           )}
+
+          {/* I am on a call that this device does not hold: a row, so that it
+              covers nothing (features/comms/call/call-elsewhere-line.tsx). */}
+          <CallElsewhereLine />
 
           {/*
         THE BODY: rail beside, ribbon above.

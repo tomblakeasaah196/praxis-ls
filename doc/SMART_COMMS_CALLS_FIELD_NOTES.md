@@ -107,7 +107,9 @@ One mechanism started most of it, and several gaps let it show.
   locked and not: while this device holds a call, the full screen, the docked bar
   (the strip, inside the call's own conversation) or the bar on the lock screen
   is there, with End Call. While the server says I am on a call this device does
-  not hold, a line says so and offers End Call. `GET /smartcomm/calls/current`
+  not hold, a line says so and offers End Call. That line is a row under the title
+  bar and covers nothing: the call may be on the phone in my hand while I work
+  here. `GET /smartcomm/calls/current`
   answers which call I am on, asked at start, on reconnect, on focus, on return to
   view, after unlock, and when a dial is refused with `CALLER_BUSY`.
 - **The end is said until it is heard** (`call-end-outbox.ts`), after a reload

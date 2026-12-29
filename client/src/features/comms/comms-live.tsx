@@ -25,14 +25,13 @@
 import * as React from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { tr, tv } from "@/lib/i18n";
-import { cn } from "@/lib/cn";
 import { useAuth } from "@/app/auth/auth-context";
 import { useToast } from "@/components/ui/toast";
 import { getCommsSocket, disconnectCommsSocket } from "@/lib/comms-socket";
 import { unlockAudio, playNotifSound, isAudioBlocked } from "@/lib/notif-sound";
 import {
   useCall, answer, decline, hangup, setMuted, setNoise, wireCallSocket, myUserId,
-  clearSummaryNotice, initCallDeepLink, redial, dismissRedial, resumeAudio, endElsewhere, endCallAndSettle,
+  clearSummaryNotice, initCallDeepLink, redial, dismissRedial, resumeAudio, endCallAndSettle,
   clearTranscriptionIssue, setAudioRoute, setAudioOutput,
 } from "./call/call-session";
 import { transcriptionReasonSentence, callWasLost } from "./call/call-labels";
@@ -44,11 +43,12 @@ import { refreshCallCapabilities, resetCallCapabilities, useCallScreen } from ".
 import { useCallPeer } from "./call/call-peer";
 import { useCallVoices } from "./call/call-voice";
 import { IncomingRing } from "./call/incoming-ring";
+import { CallElsewhereLine } from "./call/call-elsewhere-line";
 import { CallRingPrompt } from "./call/call-ring-prompt";
 import { startRingingTitle, stopRingingTitle } from "./call/ring-title";
 import { setOnline, useOnline, replaceOnline, lastSeenText } from "./presence";
 import { Button } from "@/components/ui/button";
-import { PhoneDownIcon, XIcon } from "@/components/ui/icons";
+import { XIcon } from "@/components/ui/icons";
 import { useCallView, setCallView, useStripOnScreen } from "./call/call-view";
 import { CommsDrawer } from "./drawer/comms-drawer";
 
@@ -327,30 +327,9 @@ export function CommsLive() {
           onToggleNoise={(on) => void setNoise(on)}
         />
       )}
-      {/* A call of mine that this device does not hold: another device's, or
-          one that an earlier page here left behind. A line, not a call screen,
-          and whatever else this tab is doing: until it is ended nobody can
-          reach me and I can reach nobody (field note FN-5). */}
-      {call.elsewhere && (
-        <div
-          role="status"
-          data-call-surface="elsewhere"
-          className={cn(
-            "fixed left-1/2 z-[72] flex w-[92vw] max-w-md -translate-x-1/2 items-center gap-3 rounded-lg border border-border bg-card p-3 shadow-[var(--shadow-l)] motion-safe:animate-fade-in",
-            // At the top while this device's own call screen has the foot.
-            livePhase ? "top-3" : "bottom-4",
-          )}
-        >
-          <p className="min-w-0 flex-1 text-sm text-foreground">
-            {call.elsewhere.peerName
-              ? tv("You are on a call with {{name}}, but not on this screen", { name: call.elsewhere.peerName })
-              : tr("You are on a call, but not on this screen")}
-          </p>
-          <Button variant="destructive" size="sm" className="shrink-0" onClick={() => void endElsewhere()} icon={<PhoneDownIcon width={14} height={14} />}>
-            {tr("End Call")}
-          </Button>
-        </div>
-      )}
+      {/* A call of mine that this device does not hold. Its row is in the shell;
+          here only while this device's own call screen covers that row. */}
+      <CallElsewhereLine floating />
       <CallRingPrompt callsAvailable={call.callsAvailable} />
       {/* §4.6's expired-push path: the call is over, so there is no ring to
           show — but there IS a person who just tapped "Answer", and a one-tap

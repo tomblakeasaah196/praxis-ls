@@ -45,6 +45,7 @@ vi.mock("./call-ring-prompt", () => ({ CallRingPrompt: () => null }));
 vi.mock("../drawer/comms-drawer", () => ({ CommsDrawer: () => null }));
 
 import { ThreadCallStrip } from "./thread-call-strip";
+import { CallElsewhereLine } from "./call-elsewhere-line";
 import { CommsLive } from "../comms-live";
 import { LockLayer } from "@/features/auth/lock-screen";
 import { ToastProvider } from "@/components/ui/toast";
@@ -71,6 +72,8 @@ const usable = () => [...document.querySelectorAll<HTMLElement>(SURFACES)].filte
 const show = (place: keyof typeof PLACES) => render(
   <ToastProvider>
     <MemoryRouter initialEntries={[PLACES[place].path]}>
+      {/* The shell's own row (app-shell.tsx). */}
+      <CallElsewhereLine />
       {PLACES[place].strips.map((g) => <ThreadCallStrip key={g} groupId={g} />)}
       <CommsLive />
       <LockLayer />
@@ -167,7 +170,12 @@ describe("a call I am on that this device does not hold", () => {
     S.state.phase = phase;
     S.state.elsewhere = { callId: "c9", peerName: "Bruno", status: "in_call" };
     show("another screen");
-    const line = document.querySelector<HTMLElement>("[data-call-surface='elsewhere']")!;
+    const lines = document.querySelectorAll<HTMLElement>("[data-call-surface='elsewhere']");
+    expect(lines).toHaveLength(1);
+    const line = lines[0];
+    // A row of the page, not a card over it, unless this device's own call
+    // screen covers the page: it lay on the message box and on Save.
+    expect(line.classList.contains("fixed")).toBe((PHASES as readonly string[]).includes(phase));
     expect(line.textContent).toContain("You are on a call with Bruno, but not on this screen");
     await userEvent.click(line.querySelector("button")!);
     expect(S.endElsewhere).toHaveBeenCalledTimes(1);

@@ -189,6 +189,12 @@ describe("a call of mine that this device does not hold is said, with End Call",
     await fire("connect");
     expect(last!.now().elsewhere).toBeNull();
   });
+  it("an answer that is not a call is no call: no line, and nobody is told they are on one", async () => {
+    W.api.getCurrentCall = async () => [];
+    const s = await start();
+    await fire("connect");
+    expect(s.now().elsewhere).toBeNull();
+  });
   let last: Started | null = null;
 
   it("a dial refused because I am already on a call finds that call", async () => {

@@ -86,6 +86,8 @@ async function fakeComms(
     onEmit?: (event: string, payload: unknown) => void;
     /** What GET /calls/ringing answers (the ringing read, audit A13). */
     ringing?: unknown[];
+    /** This person is on a call, on another of their devices. */
+    elsewhere?: boolean;
     /** The row accept answers with (a different callee, say). */
     acceptRow?: () => Record<string, unknown>;
     /** The design the company chose in Settings → Calls. */
@@ -97,14 +99,16 @@ async function fakeComms(
   /** The recorded parts this tab uploaded (the file bytes), and its declarations. */
   const recordedParts: Buffer[] = [];
   const completes: unknown[] = [];
-  /** What a locked page asked with the call's own key. */
+  /** What was asked with the call's own key. */
   const byKey: Array<{ act: string; auth: string }> = [];
   const pending: Array<(f: Frame) => void> = [];
   let ws: WebSocketRoute | null = null;
   const unsent: string[] = []; // server→client frames queued before connect
 
   /** The call this page's person is on, as the server's row has it. */
-  let live: Record<string, unknown> | null = null;
+  let live: Record<string, unknown> | null = opts.elsewhere
+    ? { ...callRow("IN_CALL", { connected_at: new Date().toISOString() }), side: "caller", since: new Date().toISOString(), callee_name: PARTNER.name }
+    : null;
   const tell = (event: string, payload: unknown) => {
     if (event === "call:accepted" && live) live = { ...live, status: "IN_CALL", connected_at: new Date().toISOString() };
     if (event === "call:ended") live = null;
@@ -176,8 +180,14 @@ async function fakeComms(
   let rowForGet: Record<string, unknown> = callRow("NO_ANSWER", { end_reason: "no_answer" });
   await page.route("**/api/tenant/smartcomm/**", async (route) => {
     const req = route.request();
-    const path = new URL(req.url()).pathname.replace("/api/tenant/smartcomm", "");
+    let path = new URL(req.url()).pathname.replace("/api/tenant/smartcomm", "");
     const method = req.method();
+    // The same call by its own key: no id in the address, and the same acts.
+    if (path === "/held-call" || path.startsWith("/held-call/")) {
+      const act = path.slice("/held-call".length);
+      byKey.push({ act: `${method} ${act || "/"}`, auth: req.headers()["authorization"] || "" });
+      path = `/calls/call-e2e-1${act}`;
+    }
     if (path === "/channels" && method === "GET") {
       return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([CHANNEL]) });
     }
@@ -256,17 +266,6 @@ async function fakeComms(
             update_available: false, update_message_id: null, regenerate_count: 0,
           },
         }),
-      });
-    }
-    // The same call by its own key, for a locked page: no id in the address.
-    if (path === "/held-call" || path.startsWith("/held-call/")) {
-      const act = path.slice("/held-call".length);
-      byKey.push({ act: `${method} ${act || "/"}`, auth: req.headers()["authorization"] || "" });
-      if (act === "/hangup") live = null;
-      return route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({ data: live ?? callRow("ENDED", { end_reason: "hangup" }) }),
       });
     }
     if (/^\/calls\/[^/]+\/alive$/.test(path) && method === "POST") {
@@ -915,5 +914,22 @@ test("locking Praxis in the middle of a call: the talk goes on, the lock screen 
   await lock.getByRole("button", { name: "End Call" }).click();
   await expect(lock.getByText("The call has ended")).toBeVisible();
   await expect.poll(() => comms.byKey().find((a) => a.act === "POST /hangup")?.auth).toContain(CALL_KEY);
-  expect(comms.sawHangup()).toBe(false);
+});
+
+test("a call on another device: a row says so, with End Call, and it covers nothing", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  await seedSession(page);
+  await fakeApi(page);
+  const comms = await fakeComms(page, { elsewhere: true });
+  await page.goto("/comms?channel=ch-e2e-1");
+  const line = page.locator("[data-call-surface='elsewhere']");
+  await expect(line).toContainText(`You are on a call with ${PARTNER.name}, but not on this screen`);
+  // It lay on the message box and on every form's Save, and could not be closed.
+  await page.getByRole("button", { name: "Add to message" }).click({ timeout: 5_000 });
+  await page.keyboard.press("Escape");
+  await page.getByRole("textbox", { name: "Write a message", exact: true }).click({ timeout: 5_000 });
+
+  await line.getByRole("button", { name: "End Call" }).click();
+  await expect(line).toHaveCount(0);
+  await expect.poll(() => comms.sawHangup()).toBe(true);
 });

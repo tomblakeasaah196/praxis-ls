@@ -1300,7 +1300,9 @@ export function askCurrent(force = false): Promise<void> {
   asking = (async () => {
     let theirs: CurrentCall | null;
     try {
-      theirs = await getCurrentCall();
+      const said = await getCurrentCall();
+      // A call has a number; an answer without one is no call.
+      theirs = said?.call_id ? said : null;
     } catch {
       /* @silent:parse — offline, signed out, or calls are off: nothing is known,
          so nothing is changed. The next connect or return asks again. */
