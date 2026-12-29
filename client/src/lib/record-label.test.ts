@@ -121,6 +121,18 @@ describe("a money record waiting for approval", () => {
     expect(titled("Draft costing for Probe SARL")).not.toMatch(/Draft/);
   });
 
+  it("says what an order comes from, or that nobody approved the need first (BIL-13)", async () => {
+    const facts = { who: "Probe SARL", number: "PO-3" };
+    const titled = (over: RecordFacts) => recordLine("purchase_order:x", { ...facts, ...over }).title;
+    expect(titled({ request: "PR-7" })).toBe("Purchase order PO-3 · Probe SARL, PR-7");
+    expect(titled({ no_request: "URGENT" })).toBe("Purchase order PO-3 · Probe SARL, no request: Urgent, it could not wait for a request");
+    expect(titled({ no_request: "OTHER", no_request_note: "Bought at the counter" })).toBe("Purchase order PO-3 · Probe SARL, no request: Bought at the counter");
+    // One made before orders said it.
+    expect(titled({})).toBe("Purchase order PO-3 · Probe SARL");
+    await inFrench();
+    expect(titled({ no_request: "URGENT" }).replace(/[\u00a0\u202f]/g, " ")).toBe("Bon de commande PO-3 · Probe SARL, sans demande : Urgent, impossible d'attendre une demande");
+  });
+
   it("tells a credit note and a proforma from an invoice", async () => {
     expect(said(invoice, { kind: "CREDIT_NOTE", who: "Probe SARL" })).toBe("Credit note · Probe SARL");
     await inFrench();

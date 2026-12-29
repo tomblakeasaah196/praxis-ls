@@ -1,53 +1,19 @@
 "use strict";
-const { z } = require("zod");
+const { purchaseOrder: shared } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
 const { signingProofSchema } = require("../../vault/document_signature/signing-proof.schema");
-const d = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable();
-const item = z.object({
-  dictionary_item_id: z.string().guid().optional().nullable(),
-  label: z.string().optional(),
-  qty: z.number().positive(),
-  unit_price: z.number().nonnegative(),
-  // Per-line VAT, resolved through the dictionary item's tax code when absent
-  // (10720). Explicit only for a line whose rate differs from the item's.
-  tax_code_id: z.string().guid().optional().nullable(),
-});
-// The header a PO may carry — the legacy Finance & Treasury payment block,
-// withholding and advance (analysis doc §6.1). bank_block mirrors
-// supplier_master.bank_block: { bank?, account_number?, account_name?,
-// momo_network?, momo_number? }.
-const header = {
-  currency: z.string().length(3).optional(),
-  delivery_on: d,
-  // Nullable so a DRAFT's edit form can clear them, not only replace them: it
-  // sends null for a field the operator emptied, and refusing that is what kept
-  // deleted remarks coming back.
-  delivery_location: z.string().optional().nullable(),
-  payment_means: z.enum(["BANK", "CASH", "MOBILE_MONEY", "CHEQUE"]).optional(),
-  pay_days: z.number().int().nonnegative().optional(),
-  bank_block: z.object({
-    bank: z.string().optional().nullable(),
-    account_number: z.string().optional().nullable(),
-    account_name: z.string().optional().nullable(),
-    momo_network: z.string().optional().nullable(),
-    momo_number: z.string().optional().nullable(),
-  }).optional(),
-  air_rate: z.number().nonnegative().optional(),
-  adv_paid: z.number().nonnegative().optional(),
-  terms: z.string().optional().nullable(),
-  remarks: z.string().optional().nullable(),
-};
+
 const schemas = {
-  create: z.object({ pr_id: z.string().guid().optional().nullable(), supplier_id: z.string().guid().optional().nullable(), dossier_id: z.string().guid().optional().nullable(), expense_category: z.enum(["OPERATIONS", "OVERHEAD"]).optional(), items: z.array(item).optional(), ...header }),
-  update: z.object({ supplier_id: z.string().guid().optional().nullable(), dossier_id: z.string().guid().optional().nullable(), expense_category: z.enum(["OPERATIONS", "OVERHEAD"]).optional(), items: z.array(item).optional(), ...header }),
+  create: shared.create,
+  update: shared.update,
   // `proof`: who is approving, confirmed. The assistant never holds one, so aiTransition has none.
-  transition: z.object({ to: z.enum(["ISSUED_LOCKED", "APPROVED_LOCKED", "RECEIVED", "CLOSED", "CANCELLED"]), entity_id: z.string().guid().optional().nullable(), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), proof: signingProofSchema.optional() }),
-  // The unlock loop (10721) — gated on `action`, mirroring costing 10718.
-  unlock: z.object({ action: z.enum(["REQUEST_UNLOCK", "UNLOCK", "DENY_UNLOCK"]), reason: z.string().optional().nullable() }),
-  // AI-facing: purchase_order_id in the payload → list_purchase_orders picker.
-  aiUpdate: z.object({ purchase_order_id: z.string().guid(), supplier_id: z.string().guid().optional().nullable(), dossier_id: z.string().guid().optional().nullable(), expense_category: z.enum(["OPERATIONS", "OVERHEAD"]).optional(), items: z.array(item).optional(), ...header }),
-  aiTransition: z.object({ purchase_order_id: z.string().guid(), to: z.enum(["ISSUED_LOCKED", "APPROVED_LOCKED", "RECEIVED", "CLOSED", "CANCELLED"]), entity_id: z.string().guid().optional().nullable(), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }),
-  aiUnlock: z.object({ purchase_order_id: z.string().guid(), action: z.enum(["REQUEST_UNLOCK", "UNLOCK", "DENY_UNLOCK"]), reason: z.string().optional().nullable() }),
+  transition: shared.transition.extend({ proof: signingProofSchema.optional() }),
+  // The unlock loop (10721), gated on `action`, mirroring costing 10718.
+  unlock: shared.unlock,
+  // AI-facing: purchase_order_id in the payload, from the list_purchase_orders picker.
+  aiUpdate: shared.aiUpdate,
+  aiTransition: shared.aiTransition,
+  aiUnlock: shared.aiUnlock,
 };
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);

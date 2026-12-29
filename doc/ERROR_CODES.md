@@ -55,6 +55,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ALLOCATION_EXCEEDS` | 422 | — |
 | `ALLOCATION_TOO_HIGH` | 422 | — |
 | `ALLOWANCE_NEEDS_MONTH` | 422 | — |
+| `ALL_RECEIVED` | 422 | — |
 | `ALREADY_ACKNOWLEDGED` | 409 | — |
 | `ALREADY_ACTED` | 409, 422 | — |
 | `ALREADY_ARCHIVED` | 409 | — |
@@ -420,6 +421,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `GENERATION_WINDOW_TOO_LARGE` | 500 | — |
 | `GL_POST_FAILED` | 422 | — |
 | `GONE` | 410 | — |
+| `GOODS_ARRIVED` | — | — |
 | `GOOGLE_AUTH_FAILED` | 502 | — |
 | `GOOGLE_BAD_CLIENT` | 502 | — |
 | `GOOGLE_GRANT_EXPIRED` | 401 | — |
@@ -657,6 +659,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_MIGRATED` | — | — |
 | `NOT_NUMBERED` | — | — |
 | `NOT_ON_FILE` | 422 | — |
+| `NOT_ON_ORDER` | — | — |
 | `NOT_ON_THIS_FILE` | 409 | — |
 | `NOT_OPEN` | 409, 422 | — |
 | `NOT_OPERATIONAL` | 422 | — |
@@ -820,6 +823,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `OVER_DISBURSED` | 422 | — |
 | `OVER_PAID` | 422 | — |
 | `OVER_PRINCIPAL` | — | — |
+| `OVER_RECEIVED` | 422 | — |
 | `OVER_REQUESTED` | — | — |
 | `OVER_RETIRED` | 422 | — |
 | `OVER_SPENT` | — | — |
@@ -895,7 +899,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PORT_NOT_PICKED` | 422 | — |
 | `PORT_NOT_VERIFIED` | 422 | — |
 | `POSTING_RULES_INVALID` | 422 | — |
-| `PO_NOT_RECEIVABLE` | 422 | — |
+| `PO_NOT_RECEIVABLE` | — | — |
 | `PREFIX_IN_USE` | 422 | — |
 | `PREFIX_TAKEN` | 422 | — |
 | `PRESET_NOT_ALLOWED` | 422 | — |
@@ -992,6 +996,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `RECEIPT_USED_UP` | — | — |
 | `RECEIVED_BEFORE_SENT` | 422 | — |
 | `RECEIVER_NOT_ACTIVE` | — | — |
+| `RECEIVE_THE_GOODS` | — | — |
 | `RECIPIENT_NOT_ALLOWED` | — | — |
 | `RECIPIENT_REJECTED` | 422 | — |
 | `RECONCILIATION_DOES_NOT_BALANCE` | — | — |
@@ -1039,7 +1044,10 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `RENUMBER_CHANGED` | — | — |
 | `REPORTING_CYCLE` | 422 | — |
 | `REQUEST_CLOSED` | 409 | — |
+| `REQUEST_NOT_APPROVED` | — | — |
 | `REQUEST_NOT_WON` | 409 | — |
+| `REQUEST_ORDERED` | 422 | — |
+| `REQUEST_OR_REASON` | — | — |
 | `REQUEST_SETTLED` | 409 | — |
 | `REQUIRED_FIELDS_MISSING` | — | — |
 | `RERUN_LIMIT` | 409 | — |

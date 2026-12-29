@@ -692,6 +692,8 @@ An order and its bills never ask for the same money twice: what one asked for is
 
 The order stands where its money stands, whichever door it left by (INV-41): partly paid, then paid, or closed when it was also delivered. A paid bill that is reversed puts it back.
 
+**An order received in parts** (BIL-13). Goods can arrive before or after the money, and in several deliveries. A receipt says what arrived and books nothing: the expense is the bill's. The order is Received once every line has fully arrived, and closes when it is paid too, whichever came first. More than was ordered is refused. An order nobody will deliver the rest of is closed with what arrived and a reason: it can no longer be received or asked for, its unpaid payment requests are withdrawn, and what is still owed is paid on its bill (`src/modules/procurement/order-goods.js`).
+
 ### 8.6 Client payment received against an invoice (no advance) — MOD-52
 
 ```

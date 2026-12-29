@@ -5832,6 +5832,18 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/purchase-orders/requests": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/purchase-orders/requests/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/purchase-requests/": {
       "auth": true,
       "rbac": true,

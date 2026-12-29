@@ -30,6 +30,9 @@
  *             next version waits is worth what that version comes to
  *   on, until the record's own day, or the period it covers
  *   from, to  a transfer goes between two of the company's own accounts
+ *   request, no_request, no_request_note
+ *             the approved purchase request an order comes from, or why it has
+ *             none: whoever approves it is told nobody approved the need (BIL-13)
  *
  * No entry adds an amount to a payroll or a salary advance (owner, 23/12/2026:
  * "say what, hide the details"): the month or the person names them.
@@ -48,7 +51,7 @@ const FACTS = Object.freeze({
   invoice_package: { number: "t.doc_number", who: "c.name", file: "d.ref", amount: "t.total_ttc", currency: "t.currency", on: day("t.issued_on") },
   supplier_invoice: { number: "COALESCE(t.doc_number, NULLIF(t.supplier_ref, ''))", who: "s.name", file: "d.ref", amount: billTotalSql("t"), currency: "t.currency", on: day("t.invoice_date") },
   costing: { number: "t.doc_number", who: `COALESCE(NULLIF(c.name, ''), ${ASKED_BY})`, file: "COALESCE(d.ref, q.public_ref)", amount: "COALESCE(v.total_ttc, t.total_ttc)", currency: "t.currency" },
-  purchase_order: { number: "t.doc_number", who: "COALESCE(s.name, t.supplier_name)", amount: "t.total_ttc", currency: "t.currency" },
+  purchase_order: { number: "t.doc_number", who: "COALESCE(s.name, t.supplier_name)", amount: "t.total_ttc", currency: "t.currency", request: "(SELECT pr.doc_number FROM purchase_request pr WHERE pr.pr_id = t.pr_id)", no_request: "t.no_request_reason", no_request_note: "t.no_request_note" },
   purchase_request: { number: "t.doc_number", who: "NULLIF(t.department, '')" },
   cash_request: { number: "t.doc_number", who: "NULLIF(t.beneficiary, '')", amount: "t.amount", currency: "t.currency" },
   regie_advance: { number: "t.doc_number", who: "u.full_name", amount: "t.amount", currency: "t.currency", on: day("t.issued_on") },

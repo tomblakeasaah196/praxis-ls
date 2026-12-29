@@ -22,11 +22,14 @@ import {
   DepartmentSelect,
   type DepartmentValue,
 } from "@/components/department-select";
+import { AccessLink } from "@/components/ui/access-link";
 import { RowActions } from "@/components/ui/row-actions";
+import { useToast } from "@/components/ui/toast";
 import { num } from "@/lib/format";
 import * as api from "@/lib/procurement-api";
 import { shell, tone } from "./shared";
-import { prStatusLabel } from "./purchase-request-model";
+import { isToOrder, partlyOrdered, prStanding } from "./purchase-request-model";
+import { PurchaseOrderForm } from "./purchase-order-form";
 import { useCan, useCanMove } from "@/lib/route-access";
 import { transitionActions } from "@praxis/shared";
 
@@ -223,20 +226,23 @@ export function PurchaseRequestsPage() {
   // A status move asks for a different grant per target state. The map is the
   // one the route mounts, so only the moves this role may make are offered.
   const mayMove = useCanMove("MOD-62", transitionActions.purchaseRequestTransition);
+  const canOrder = useCan("MOD-60");
+  const toast = useToast();
   const { rows, error, loading, reload } =
     useList<api.PurchaseRequest>("/purchase-requests");
   const [open, setOpen] = React.useState(false);
+  const [ordering, setOrdering] = React.useState<api.PurchaseRequest | null>(null);
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const list = rows || [];
   // try/finally with no catch swallowed every failure — the button span, then
   // nothing, and the row unchanged. That is exactly how the milestone-advance
   // bug hid a 422 for weeks (session 17). Surface it.
   const [actionError, setActionError] = React.useState<string | null>(null);
-  async function submitPr(p: api.PurchaseRequest) {
+  async function move(p: api.PurchaseRequest, to: "SUBMITTED" | "ORDERED") {
     setBusyId(p.pr_id);
     setActionError(null);
     try {
-      await api.transitionPR(p.pr_id, "SUBMITTED");
+      await api.transitionPR(p.pr_id, to);
       reload();
     } catch (err) {
       setActionError(errMsg(err));
@@ -259,7 +265,28 @@ export function PurchaseRequestsPage() {
     {
       key: "status",
       label: tr("Status"),
-      render: (r) => <Pill tone={tone(r.status)}>{prStatusLabel(r.status)}</Pill>,
+      render: (r) => <Pill tone={partlyOrdered(r) ? "warn" : tone(r.status)}>{prStanding(r)}</Pill>,
+    },
+    {
+      key: "orders",
+      label: tr("Purchase Orders"),
+      render: (r) =>
+        r.orders?.length ? (
+          <span className="flex flex-wrap gap-x-2">
+            {r.orders.map((o) => (
+              <AccessLink
+                key={o.po_id}
+                whenDenied="text"
+                className="num font-medium text-primary-ink underline underline-offset-2"
+                to={`/procurement/purchase-orders?focus=${o.po_id}`}
+              >
+                {o.ref || tr("Not yet numbered")}
+              </AccessLink>
+            ))}
+          </span>
+        ) : (
+          "—"
+        ),
     },
     {
       key: "_a",
@@ -277,11 +304,21 @@ export function PurchaseRequestsPage() {
               size="sm"
               variant="outline"
               loading={busyId === r.pr_id}
-              onClick={() => submitPr(r)}
+              onClick={() => move(r, "SUBMITTED")}
             >
               {tr("Submit")}
             </Button>
           )}
+          {partlyOrdered(r) && mayMove("ORDERED") ? (
+            <Button size="sm" variant="ghost" loading={busyId === r.pr_id} onClick={() => move(r, "ORDERED")}>
+              {tr("Nothing More to Order")}
+            </Button>
+          ) : null}
+          {isToOrder(r) && canOrder("create") ? (
+            <Button size="sm" variant="outline" onClick={() => setOrdering(r)}>
+              {tr("Make Order")}
+            </Button>
+          ) : null}
         </RowActions>
       ),
     },
@@ -323,6 +360,16 @@ export function PurchaseRequestsPage() {
         }}
       />
       {open && <PrForm onClose={() => setOpen(false)} onSaved={reload} />}
+      {ordering ? (
+        <PurchaseOrderForm
+          fromRequest={ordering.pr_id}
+          onClose={() => setOrdering(null)}
+          onSaved={() => {
+            toast.success(tr("Purchase order made. Issue it in Purchase Orders when it is ready."));
+            reload();
+          }}
+        />
+      ) : null}
     </section>
   );
 }

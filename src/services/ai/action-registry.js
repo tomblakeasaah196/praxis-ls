@@ -64,7 +64,8 @@ const registry = {
   },
   draft_purchase_order: async ({ client, user, payload }) => {
     const r = await purchaseOrder.createDraft(client, {
-      prId: payload.pr_id || null, supplierId: payload.supplier_id || null, dossierId: payload.dossier_id || null,
+      prId: payload.pr_id || null, noRequestReason: payload.no_request_reason || null, noRequestNote: payload.no_request_note || null,
+      supplierId: payload.supplier_id || null, dossierId: payload.dossier_id || null,
       expenseCategory: payload.expense_category || "OPERATIONS", items: payload.items || [], actor: user,
     });
     return { entity_ref: `purchase_order:${r.po_id}` };

@@ -73,7 +73,7 @@ d("a supplier's invoice and its purchase order (real Postgres)", () => {
 
   /** An order given to the supplier, approved, and received in full. */
   async function ordered(items, { status = "APPROVED_LOCKED", received = true, currency = "XAF" } = {}) {
-    const po = await orders.createDraft(c, { supplierId: supplier, currency, items, actor: maker });
+    const po = await orders.createDraft(c, { supplierId: supplier, currency, items, noRequestReason: "URGENT", actor: maker });
     await c.query("UPDATE purchase_order SET status = $2, entity_id = $3, doc_number = $4 WHERE po_id = $1", [po.po_id, status, ENTITY, `PO-${tag}-${po.po_id.slice(0, 4)}`]);
     if (received) {
       const { grn_id: grn } = await one("INSERT INTO goods_received_note (po_id, entity_id) VALUES ($1, $2) RETURNING grn_id", [po.po_id, ENTITY]);

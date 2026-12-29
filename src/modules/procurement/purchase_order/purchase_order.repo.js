@@ -3,9 +3,16 @@
 const { insertOne, appendLine, getById, page, updateOne } = require("../../../shared/db/query-helpers");
 const { purchaseRuleJoin } = require("../../../shared/finance/purchase-rule.sql");
 const { eachInFrancs } = require("../../../shared/finance/orders-in-francs");
+const { OPEN } = require("./purchase_order.rules");
 
 const insertPO = (client, data) => insertOne(client, "purchase_order", data);
-const getPO = (client, id) => getById(client, "purchase_order", "po_id", id);
+/** With the number of the purchase request it comes from. */
+async function getPO(client, id) {
+  const po = await getById(client, "purchase_order", "po_id", id);
+  if (!po || !po.pr_id) return po;
+  const { rows } = await client.query("SELECT doc_number FROM purchase_request WHERE pr_id = $1", [po.pr_id]);
+  return { ...po, request_ref: rows[0] ? rows[0].doc_number : null };
+}
 /** Held until the caller commits: two payments, or a payment and a bill, never read the same balance. */
 async function lockPO(client, id) {
   const { rows } = await client.query("SELECT * FROM purchase_order WHERE po_id = $1 FOR UPDATE", [id]);
@@ -30,7 +37,9 @@ async function listPO(client, q = {}) {
   const wh = ["1=1"];
   if (q.status) { params.push(q.status); wh.push("status = $" + params.length); }
   if (q.supplier_id) { params.push(q.supplier_id); wh.push("supplier_id = $" + params.length); }
-  const { rows } = await client.query("SELECT *, doc_number AS ref, created_at::date::text AS day FROM purchase_order WHERE " + wh.join(" AND ") + " ORDER BY created_at DESC LIMIT $1 OFFSET $2", params);
+  // The orders goods may still arrive on (BIL-13).
+  if (String(q.to_receive || "") === "1") { params.push(OPEN); wh.push("status = ANY($" + params.length + ")"); }
+  const { rows } = await client.query("SELECT *, doc_number AS ref, created_at::date::text AS day, (SELECT pr.doc_number FROM purchase_request pr WHERE pr.pr_id = purchase_order.pr_id) AS request_ref FROM purchase_order WHERE " + wh.join(" AND ") + " ORDER BY created_at DESC LIMIT $1 OFFSET $2", params);
   return eachInFrancs(client, rows);
 }
 
@@ -88,10 +97,4 @@ async function postedInvoiceForPO(client, poId) {
   return rows[0] || null;
 }
 
-/** Whether anything was received on it. */
-async function wasReceived(client, poId) {
-  const { rows } = await client.query("SELECT EXISTS (SELECT 1 FROM goods_received_note WHERE po_id = $1) AS yes", [poId]);
-  return rows[0].yes;
-}
-
-module.exports = { insertPO, wasReceived, getPO, insertItem, deleteItems, listItems, update, listPO, taxRateForItems, supplierSnapshot, lockPO, insertPayment, listPayments, postedInvoiceForPO };
+module.exports = { insertPO, getPO, insertItem, deleteItems, listItems, update, listPO, taxRateForItems, supplierSnapshot, lockPO, insertPayment, listPayments, postedInvoiceForPO };

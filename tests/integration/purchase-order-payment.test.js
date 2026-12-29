@@ -63,7 +63,7 @@ d("a purchase order is paid by a payment request (real Postgres)", () => {
 
   /** An approved order of 1,000,000 before VAT, 1,192,500 with it. */
   async function ordered({ currency = "XAF", price = 500000, vat = 192500 } = {}) {
-    const po = await orders.createDraft(c, { supplierId: supplier, currency, items: [{ label: "Tyres", qty: 2, unit_price: price }], actor });
+    const po = await orders.createDraft(c, { supplierId: supplier, currency, noRequestReason: "URGENT", items: [{ label: "Tyres", qty: 2, unit_price: price }], actor });
     await c.query(
       "UPDATE purchase_order SET status = 'APPROVED_LOCKED', entity_id = $2, doc_number = $3, total_vat = $4::numeric, total_ttc = total_ht + $4::numeric, net_payable = NULL WHERE po_id = $1",
       [po.po_id, ENTITY, `PO-${tag}-${po.po_id.slice(0, 4)}`, vat],
@@ -174,7 +174,8 @@ d("a purchase order is paid by a payment request (real Postgres)", () => {
     // Paid before it was delivered, it is still delivered.
     const grn = require("../../src/modules/procurement/goods_received/goods_received.service");
     expect(await grn.record(c, { poId: po, lines: [{ label: "Tyres", ordered: 2, received: 2 }], actor })).toMatchObject({ po_id: po });
-    expect((await orders.get(c, po)).status).toBe("PAID");
+    // All of it here and all of it paid: it is finished (BIL-13).
+    expect((await orders.get(c, po)).status).toBe("CLOSED");
   }));
 
   test("followed by its bill, everything is booked once: the expense, the VAT and the money", isolated(async () => {
@@ -304,7 +305,7 @@ d("a purchase order is paid by a payment request (real Postgres)", () => {
 
     const closed = await ordered();
     await deliver(closed);
-    await orders.transition(c, { poId: closed, to: "CLOSED", actor });
+    await orders.transition(c, { poId: closed, to: "CLOSED", reason: "Finished", actor });
     await pay(await askBill(await billed(closed)));
     expect((await orders.get(c, closed)).status).toBe("CLOSED");
   }));

@@ -83,6 +83,8 @@ const websiteMessages = require("./schemas/website-messages");
 const transitionActions = require("./rules/transition-actions");
 const billWithoutOrder = require("./rules/bill-without-order");
 const deliveryProof = require("./rules/delivery-proof");
+const orderWithoutRequest = require("./rules/order-without-request");
+const purchaseOrder = require("./schemas/purchase-order");
 const paperBoxes = { ...require("./rules/paper-boxes"), ...require("./schemas/paper-boxes") };
 const depositAsked = require("./rules/deposit-asked");
 const depositInvoice = require("./schemas/deposit-invoice");
@@ -387,6 +389,9 @@ exports.transitionActions = transitionActions;
 // offers, and the ones the API accepts.
 exports.billWithoutOrder = billWithoutOrder;
 exports.deliveryProof = deliveryProof;
+exports.orderWithoutRequest = orderWithoutRequest;
+// Purchase orders: what writing, moving and reopening one take.
+exports.purchaseOrder = purchaseOrder;
 
 // What every paper prints to be signed, and the number it goes by (SIG-08).
 exports.paperBoxes = paperBoxes;

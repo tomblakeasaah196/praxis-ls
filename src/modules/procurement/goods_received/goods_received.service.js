@@ -1,7 +1,9 @@
 /**
  * Goods Received Note (MOD-61, KB §8.5) — records physical receipt against a PO.
- * Creating a GRN advances the PO to RECEIVED (through the PO service, so its
- * lifecycle rules apply). The three-way-match flag is set later when the supplier
+ * An order is received in as many deliveries as it takes, before or after it is
+ * paid (BIL-13): each takes what is still to come and never more, and the last
+ * one makes the order Received (purchase_order.service `recordReceipt`). It books
+ * nothing: the bill does. The three-way-match flag is set later when the supplier
  * invoice reconciles PR↔PO↔GRN↔invoice. All SQL is in the repo.
  *
  * 10720: the GRN now carries RECEIVED LINES (ordered / received / condition), a
@@ -14,6 +16,9 @@
 const repo = require("./goods_received.repo");
 const events = require("./goods_received.events");
 const poService = require("../purchase_order/purchase_order.service");
+const { lockPO } = require("../purchase_order/purchase_order.repo");
+const { OPEN } = require("../purchase_order/purchase_order.rules");
+const { finder, goodsOf } = require("../order-goods");
 const numbering = require("../../../services/documents/numbering.service");
 const documents = require("../../../services/documents/document.service");
 const factPapers = require("../../vault/document_signature/fact-papers");
@@ -75,16 +80,56 @@ async function deliveryNotes(client, { poId }) {
   return po.dossier_id ? (await repo.deliveryNotesOf(client, po.dossier_id)).map(shownNote) : [];
 }
 
-async function record(client, { poId, receivedBy = null, supplierInvoiceRef = null, entityId = null, date = null, lines = [], note = null, deliveryNoteId = null, actor = {} }) {
-  const po = await repo.poStatus(client, poId);
-  if (!po) throw new AppError("NOT_FOUND", "Purchase order not found", 404);
-  // Paid in part or in full before the delivery, it is still delivered.
-  if (!["APPROVED_LOCKED", "PARTIAL", "RECEIVED", "PAID"].includes(po.status)) {
-    throw new AppError("PO_NOT_RECEIVABLE", "PO must be APPROVED_LOCKED before goods can be received (is " + po.status + ")", 422);
+/**
+ * What this delivery brings, checked against what is still to come of the order:
+ * each line is one of the order's, and no more of it than was ordered. No line
+ * given means the rest of the order came. An order with no lines of its own has
+ * nothing to compare, so it takes what is written.
+ */
+function delivered(items, lines) {
+  if (!items.length) return lines;
+  const open = items.filter((i) => i.to_come > 0);
+  if (!open.length) throw new AppError("ALL_RECEIVED", "Everything on this purchase order has already arrived.", 422);
+  if (!lines.length) return open.map((i) => ({ ...i, received: i.to_come }));
+  const find = finder(items);
+  const by = new Map();
+  for (const l of lines) {
+    const key = find(l);
+    const came = l.received === undefined || l.received === null ? null : Number(l.received);
+    if (!key) {
+      if (!came) continue;
+      throw new AppError("NOT_ON_ORDER", `${l.label || "This item"} is not on the purchase order. Write it in the note, or order it.`, 422, { label: l.label || null });
+    }
+    const own = items.filter((i) => i.key === key);
+    const toCome = own.reduce((sum, i) => sum + i.to_come, 0);
+    const at = by.get(key) || { ...own[0], ordered: own.reduce((sum, i) => sum + i.ordered, 0), to_come: toCome, received: 0, condition: null };
+    at.received += came === null ? toCome : came;
+    at.condition = [at.condition, l.condition].filter(Boolean).join(", ") || null;
+    by.set(key, at);
   }
-  if (deliveryNoteId) await assertDeliveryNote(client, { po, deliveryNoteId });
+  const out = [...by.values()];
+  const over = out.find((l) => l.received > l.to_come + 1e-9);
+  if (over) {
+    throw new AppError("OVER_RECEIVED", `Only ${over.to_come} of ${over.label} is still to come on this order. Write what came beyond it in the note.`, 422, { label: over.label, to_come: over.to_come });
+  }
+  if (!out.some((l) => l.received > 0)) throw new AppError("NOTHING_RECEIVED", "Enter what arrived on at least one line.", 422);
+  return out;
+}
+
+async function record(client, { poId, receivedBy = null, supplierInvoiceRef = null, entityId = null, date = null, lines: said = [], note = null, deliveryNoteId = null, actor = {} }) {
   await client.query("BEGIN");
   try {
+    // Held until the end: two deliveries recorded at once each see the other.
+    const po = await lockPO(client, poId);
+    if (!po) throw new AppError("NOT_FOUND", "Purchase order not found", 404);
+    if (!OPEN.includes(po.status)) {
+      throw new AppError("PO_NOT_RECEIVABLE",
+        po.status === "CLOSED" ? "This purchase order is closed, so nothing more can be received on it. Make another order for the rest."
+          : "Only an approved purchase order can be received.",
+        422, { status: po.status });
+    }
+    if (deliveryNoteId) await assertDeliveryNote(client, { po, deliveryNoteId });
+    const lines = delivered((await goodsOf(client, [poId])).get(poId).items, said || []);
     const grn = await repo.insertGRN(client, { delivery_note_id: deliveryNoteId, po_id: poId, received_by: receivedBy || actor.user_id || null, supplier_invoice_ref: supplierInvoiceRef, three_way_matched: false, received_on: date || null, note });
     await replaceLines(client, grn.grn_id, lines);
     // 10721: the entity defaults to the PO's own — a GRN without one can no
@@ -94,7 +139,7 @@ async function record(client, { poId, receivedBy = null, supplierInvoiceRef = nu
       const { number } = await numbering.allocate(client, { moduleKey: events.NUMBERING_KEY, entityId: effEntity, date: date || null });
       await repo.update(client, grn.grn_id, { doc_number: number, entity_id: effEntity });
     }
-    if (["APPROVED_LOCKED", "PARTIAL"].includes(po.status)) await poService.transition(client, { poId, to: "RECEIVED", entityId, date, actor });
+    await poService.recordReceipt(client, { po, actor });
     // Captured under its own doc type so the vault row, the template and the
     // RBAC gate all agree (document_vault.types asserts the code).
     await documents.capture(client, { entityRef: ref(grn.grn_id), docType: "GOODS_RECEIVED", status: "VERIFIED" });
