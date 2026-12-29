@@ -116,6 +116,8 @@ const DETAIL = {
   // Feature Feedback (platform 0149): a questionnaire Praxis sent opens over
   // the same list, from `?survey=`, and is then stripped like `?ticket=`.
   feature_survey: { path: "/support", query: "survey" },
+  // Approved on its own page, where its approver signs it (SIG-08).
+  credit_note: { prefix: "/documents/CREDIT_NOTE/" },
   // The papers of what has already happened (SIG-08): their approver reads and
   // signs the page itself, whatever list the record is kept in.
   payment_receipt: { prefix: "/documents/PAYMENT_RECEIPT/" },
@@ -179,7 +181,6 @@ const SECTION = {
   final_invoice: "/billing/invoices",
   proforma: "/billing/proformas",
   payment: "/billing/invoices?view=ageing",
-  credit_note: "/billing/credit-notes",
   journal_entry: "/accounting/journals",
   accounting_period: "/accounting/journals",
   period: "/accounting/journals",

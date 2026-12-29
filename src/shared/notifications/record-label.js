@@ -90,6 +90,16 @@ const REGISTRY = {
     draft: "'for ' || NULLIF(c.name, '')",
     party: "CASE WHEN t.doc_number IS NULL THEN d.ref ELSE c.name END",
   },
+  // Its approval and its signature go by its own name (SIG-08). Numbered when it
+  // is posted: its approver is asked about a draft.
+  credit_note: {
+    noun: "Credit note",
+    from: "invoice t LEFT JOIN client_master c ON c.client_id = t.client_id LEFT JOIN invoice o ON o.invoice_id = t.reverses_invoice_id",
+    pk: "t.invoice_id",
+    label: "t.doc_number",
+    draft: "'for ' || NULLIF(c.name, '')",
+    party: "CASE WHEN t.doc_number IS NULL THEN o.doc_number ELSE c.name END",
+  },
   // The bills that support one, by the invoice's own id (16041).
   invoice_package: {
     noun: "Invoice package",

@@ -904,6 +904,7 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/credit-notes/:id` | — |
 | PATCH | `/api/tenant/credit-notes/:id` | — |
 | POST | `/api/tenant/credit-notes/:id/post` | — |
+| POST | `/api/tenant/credit-notes/:id/submit` | — |
 | GET | `/api/tenant/credit-notes/:id/totals` | — |
 
 ### `tenant/currencies`
