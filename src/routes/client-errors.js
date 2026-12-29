@@ -37,6 +37,7 @@ const { report } = require("../shared/observability/error-reporter");
 const { wasTheirConnection } = require("../services/platform/unreachable-spell.service");
 const { crawlerSkippedIt, isCrawler } = require("../services/platform/crawler-asset.service");
 const { makeLimiter } = require("../shared/http/rate-limit");
+const { belongsToNobody } = require("../shared/http/unknown-host");
 
 const router = express.Router();
 
@@ -257,6 +258,18 @@ router.post("/client-errors", clientErrorLimiter, express.json({ limit: "64kb", 
     void crawlerSkippedIt({ kind: b.kind, detail, userAgent, host: req.headers.host, release: b.release }).then((skipped) => {
       if (!skipped) return send();
       logger.info({ route: str(b.route, 300), detail, user_agent: str(userAgent, 300) }, "a robot skipped a file this server delivers, or read a page older than the files we keep: not a fault");
+      return undefined;
+    });
+    return;
+  }
+
+  // The app never starts on an address that is no organisation's and not ours:
+  // its scripts are refused there on purpose (unknown-host.js). Only the page
+  // that did not start is asked about; a missing script on a real host is filed.
+  if (b.kind === "boot") {
+    void belongsToNobody(b.url).then((nobody) => {
+      if (!nobody) return send();
+      logger.info({ url: str(b.url, 300), user_agent: str(userAgent, 300) }, "the app was opened on an address that belongs to no organisation, where it does not run: not a fault");
       return undefined;
     });
     return;
