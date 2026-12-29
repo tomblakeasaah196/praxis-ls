@@ -360,6 +360,12 @@ CI still runs it on the pull request. The checks that need Postgres, Docker or a
 browser are not in the hook at all: they stay with CI, and `npm run ci` lists
 them as not run.
 
+Git tells a hook where the repository is (`GIT_DIR`), and in a worktree that
+misleads any command run from inside an app's folder. The checks are started
+without it (`forChecks` in `scripts/ci/local-env.js`), and the prose check, the
+one it blinded, now fails when git names it no file: nothing read is not nothing
+wrong.
+
 **A git worktree on Windows.** Run `node scripts/ci/link-worktree.js` once. It
 links the main checkout's packages one by one, with `@praxis/shared` pointing at
 the worktree's own copy (one link to the whole folder brings the main

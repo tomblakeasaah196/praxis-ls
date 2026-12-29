@@ -86,6 +86,21 @@ function installProblems(apps) {
   return out;
 }
 
+/** Git's own word on WHERE the repository is. */
+const GIT_PLACE = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES"];
+
+/**
+ * The environment a check is started with. A push from a worktree gives the
+ * hook a GIT_DIR, and git then takes the folder a command runs in for the top
+ * of the repository: the prose check, which asks from inside client/, was given
+ * 0 files and passed (28 Dec 2026). Without it git looks for the repository
+ * from the folder, as when the check is run by hand. Git's other settings (the
+ * certificate, the proxy, the credentials) stay.
+ */
+function forChecks(from = process.env) {
+  return Object.fromEntries(Object.entries(from).filter(([k]) => !GIT_PLACE.includes(k)));
+}
+
 /** Short display form of an argv: no absolute node / npm-cli paths. */
 function show(argv) {
   return argv
@@ -107,4 +122,4 @@ function sharedResolvesElsewhere() {
   }
 }
 
-module.exports = { ROOT, IS_WORKTREE, npm, node, jest, bin, installProblems, sharedResolvesElsewhere, show };
+module.exports = { ROOT, IS_WORKTREE, npm, node, jest, bin, installProblems, sharedResolvesElsewhere, forChecks, show };

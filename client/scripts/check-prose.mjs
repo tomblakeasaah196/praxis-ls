@@ -397,9 +397,16 @@ function files() {
   /* `git ls-files` prints an unmerged path ONCE PER STAGE, so during a
      conflicted merge every count in this file triples and the failure reads as
      new prose somebody wrote. Dedupe. */
-  return [...new Set(out.split("\n").filter(Boolean))].filter(
+  const found = [...new Set(out.split("\n").filter(Boolean))].filter(
     (f) => !/\.(test|spec)\.|\.stories\./.test(f),
   );
+  /* Nothing read is not nothing wrong. In a push from a worktree this list was
+     empty and the gate passed on it (scripts/ci/local-env.js, forChecks). */
+  if (!found.length) {
+    console.error(`check:prose: git named no file to read under ${app}/, so nothing was checked.`);
+    process.exit(1);
+  }
+  return found;
 }
 
 /**
@@ -492,11 +499,29 @@ const KEEP = /@prose:keep\s+\S+/;
  */
 function exempt(lines, i) {
   if (KEEP.test(lines[i] || "") || KEEP.test(lines[i - 1] || "")) return true;
+  return blockExempt(lines, i);
+}
+
+/** Per file, what its lines were already told: the dictionary is one block of
+ *  thousands of lines, and walking back to its top from each took a minute. */
+const told = new WeakMap();
+
+/** Is the block this line sits in excused? */
+function blockExempt(lines, i) {
+  if (!told.has(lines)) told.set(lines, new Map());
+  const known = told.get(lines);
+  if (!known.has(i)) known.set(i, findBlock(lines, i, known));
+  return known.get(i);
+}
+
+function findBlock(lines, i, known) {
   const indent = (lines[i] || "").match(/^\s*/)[0].length;
   for (let j = i - 1; j >= 0; j--) {
     const line = lines[j];
     if (!line.trim()) continue;
     const at = line.match(/^\s*/)[0].length;
+    /* A line at the same depth sits in the same block. */
+    if (at === indent && known.has(j)) return known.get(j);
     if (at >= indent) continue;
     /* The nearest line that is less indented is the one that opened this
        block. If it did not open a block, nothing above it can excuse us. */
