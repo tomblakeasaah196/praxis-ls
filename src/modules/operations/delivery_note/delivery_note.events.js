@@ -25,6 +25,8 @@ module.exports = {
   // On the FILE's trail: issuing the note gave its containers the day they left.
   LEFT_PORT: "dossier.containers_left_port",
   DELIVERED: "delivery_note.delivered",
+  // The copy the client signed, added to a note delivered without it (BIL-10). The trail's only.
+  SIGNED_COPY: "delivery_note.signed_copy_added",
   CANCELLED: "delivery_note.cancelled",
   ARCHIVED: "delivery_note.archived",
 };

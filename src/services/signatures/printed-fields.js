@@ -83,7 +83,7 @@ const PRINTED = new Map(Object.entries({
       { containers: ["container_no", "seal_no", "container_type", "qty", "gross_weight_kg", "redelivery_reason"] }],
     // The gate fills these in after we have signed: the note finishing its life.
     around: ["issued_date", "status_words", "cancel_reason", "position", "containerised", "client_name", "delivery_address", "shipment",
-      "transport_ref", "transport_ref_label", "reservations", "received_by_name", "received_at", "issued_by_name"],
+      "transport_ref", "transport_ref_label", "reservations", "received_by_name", "received_at", "proof", "issued_by_name"],
     covered: {},
   },
 

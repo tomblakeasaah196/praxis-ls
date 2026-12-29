@@ -318,6 +318,9 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `DEDUCTION_ON_HOLD` | — | — |
 | `DEFAULT_OUT_OF_SCOPE` | — | — |
 | `DEFAULT_TEMPLATE` | 422 | — |
+| `DELIVERED_TO_CLIENT` | — | — |
+| `DELIVERY_NOTE_NOT_SIGNED` | — | — |
+| `DELIVERY_PROOF_MISSING` | 422 | — |
 | `DEPARTMENT_NOT_EMPTY` | — | — |
 | `DEPOSIT_ABOVE_ASKED` | — | — |
 | `DEPOSIT_CANCELLED` | — | — |

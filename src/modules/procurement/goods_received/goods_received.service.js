@@ -17,7 +17,9 @@ const poService = require("../purchase_order/purchase_order.service");
 const numbering = require("../../../services/documents/numbering.service");
 const documents = require("../../../services/documents/document.service");
 const factPapers = require("../../vault/document_signature/fact-papers");
+const { atomically } = require("../../../shared/db/tx");
 const { emitEvent, audit } = require("../../../shared/events/emit");
+const { deliveryProof } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
 
 const ref = (id) => "goods_received_note:" + id;
@@ -38,16 +40,52 @@ async function replaceLines(client, grnId, lines) {
   }
 }
 
-async function record(client, { poId, receivedBy = null, supplierInvoiceRef = null, entityId = null, date = null, lines = [], note = null, actor = {} }) {
+/** The note as a receipt shows it: its number, and what stands behind it. */
+function shownNote(note) {
+  if (!note) return null;
+  const proof = deliveryProof.proofOf(note);
+  return {
+    delivery_note_id: note.delivery_note_id, ref: note.doc_number, status: note.status, received_at: note.received_at || null,
+    proof, accepted: deliveryProof.proves(proof),
+  };
+}
+
+/**
+ * Goods delivered straight to a client never pass through our hands: the note
+ * the client signed is the proof they arrived (BIL-10). It is a note of the
+ * order's own file, and one they signed or answered for. Our word alone is not
+ * a proof, so that one is refused.
+ */
+async function assertDeliveryNote(client, { po, deliveryNoteId }) {
+  const note = await repo.deliveryNote(client, deliveryNoteId);
+  if (!note || !po.dossier_id || note.dossier_id !== po.dossier_id) {
+    throw new AppError("NOT_FOUND", "That delivery note is not on this order's operations file.", 404);
+  }
+  if (!shownNote(note).accepted) {
+    throw new AppError("DELIVERY_NOTE_NOT_SIGNED",
+      "The client has not signed this delivery note. Add the signed copy or their message to it first, then choose it here.",
+      422, { status: note.status, note: note.doc_number });
+  }
+}
+
+/** The notes of the order's file, for the receipt to point to, each with whether it may. */
+async function deliveryNotes(client, { poId }) {
+  const po = await repo.poStatus(client, poId);
+  if (!po) throw new AppError("NOT_FOUND", "Purchase order not found", 404);
+  return po.dossier_id ? (await repo.deliveryNotesOf(client, po.dossier_id)).map(shownNote) : [];
+}
+
+async function record(client, { poId, receivedBy = null, supplierInvoiceRef = null, entityId = null, date = null, lines = [], note = null, deliveryNoteId = null, actor = {} }) {
   const po = await repo.poStatus(client, poId);
   if (!po) throw new AppError("NOT_FOUND", "Purchase order not found", 404);
   // Paid in part or in full before the delivery, it is still delivered.
   if (!["APPROVED_LOCKED", "PARTIAL", "RECEIVED", "PAID"].includes(po.status)) {
     throw new AppError("PO_NOT_RECEIVABLE", "PO must be APPROVED_LOCKED before goods can be received (is " + po.status + ")", 422);
   }
+  if (deliveryNoteId) await assertDeliveryNote(client, { po, deliveryNoteId });
   await client.query("BEGIN");
   try {
-    const grn = await repo.insertGRN(client, { po_id: poId, received_by: receivedBy || actor.user_id || null, supplier_invoice_ref: supplierInvoiceRef, three_way_matched: false, received_on: date || null, note });
+    const grn = await repo.insertGRN(client, { delivery_note_id: deliveryNoteId, po_id: poId, received_by: receivedBy || actor.user_id || null, supplier_invoice_ref: supplierInvoiceRef, three_way_matched: false, received_on: date || null, note });
     await replaceLines(client, grn.grn_id, lines);
     // 10721: the entity defaults to the PO's own — a GRN without one can no
     // longer slip through and print a truncated UUID instead of a number.
@@ -73,9 +111,31 @@ async function get(client, id) {
   if (!grn) return null;
   grn.lines = await repo.listLines(client, id);
   grn.wms_inbound = await repo.wmsInboundForGRN(client, id);
+  grn.delivery_note = grn.delivery_note_id ? shownNote(await repo.deliveryNote(client, grn.delivery_note_id)) : null;
   return grn;
 }
-const list = (client, q) => repo.listGRN(client, q);
+const list = async (client, q) => (await repo.listGRN(client, q)).map((r) => ({ ...r, delivery_note: shownNote(r.delivery_note) }));
+
+/**
+ * The delivery note, given after the receipt was recorded: the signed copy often
+ * comes back days later. Null takes it off. The receipt's paper does not print
+ * it, so one already signed can still be given its note.
+ */
+async function linkDeliveryNote(client, { id, deliveryNoteId = null, actor = {} }) {
+  await atomically(client, async () => {
+    const before = await repo.lockGRN(client, id);
+    if (!before) throw new AppError("NOT_FOUND", "GRN not found", 404);
+    if (deliveryNoteId) {
+      if (before.wms_inbound_id) {
+        throw new AppError("ALREADY_SENT", "These goods were sent to our warehouse, so they were not delivered straight to the client.", 409);
+      }
+      await assertDeliveryNote(client, { po: (await repo.poStatus(client, before.po_id)) || {}, deliveryNoteId });
+    }
+    const after = await repo.update(client, id, { delivery_note_id: deliveryNoteId });
+    await audit(client, { actorUserId: actor.user_id || null, action: events.DELIVERY_NOTE, moduleKey: events.MODULE, entityRef: ref(id), before, after });
+  });
+  return get(client, id);
+}
 const markMatched = (client, id, matched) => repo.update(client, id, { three_way_matched: matched === true });
 const listLines = (client, id) => repo.listLines(client, id);
 
@@ -91,6 +151,9 @@ async function sendToWarehouse(client, { id, actor = {} }) {
   const grn = await repo.getGRN(client, id);
   if (!grn) throw new AppError("NOT_FOUND", "GRN not found", 404);
   if (grn.wms_inbound_id) throw new AppError("ALREADY_SENT", "This GRN has already been sent to the warehouse", 409);
+  if (grn.delivery_note_id) {
+    throw new AppError("DELIVERED_TO_CLIENT", "These goods were delivered straight to the client, so there is nothing to put in the warehouse.", 409);
+  }
   const po = await repo.poStatus(client, grn.po_id);
   const lines = await repo.listLines(client, id);
   if (!lines.length) throw new AppError("NO_LINES", "A GRN needs received lines before it can be sent to the warehouse", 422);
@@ -120,4 +183,4 @@ async function sendToWarehouse(client, { id, actor = {} }) {
   } catch (err) { await client.query("ROLLBACK"); throw err; }
 }
 
-module.exports = { record, get, list, markMatched, listLines, sendToWarehouse };
+module.exports = { record, deliveryNotes, linkDeliveryNote, get, list, markMatched, listLines, sendToWarehouse };

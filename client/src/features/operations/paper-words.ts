@@ -5,7 +5,7 @@
  * Every sentence is whole. "This {paper} is …" put together from pieces reads
  * right in English and wrong in French, so each paper has its own.
  */
-import { customsRegime } from "@praxis/shared";
+import { customsRegime, deliveryProof } from "@praxis/shared";
 import type { Tone } from "@/components/ui/pill";
 import { localName, tr, tv } from "@/lib/i18n";
 import type { PaperKind, TransitOrder } from "@/lib/operations-api";
@@ -26,11 +26,14 @@ const STATUS_TONE: Record<string, Tone> = {
   DELIVERED: "ok",
   CANCELLED: "bad",
 };
-export const paperStatus = (kind: PaperKind, s: string | null | undefined): string => {
+/** Delivered, and the client has not signed: it says so until they do (BIL-10). */
+export const paperStatus = (kind: PaperKind, s: string | null | undefined, proof?: deliveryProof.Standing): string => {
+  if (deliveryProof.notSigned(proof)) return tr("Delivered, Not Signed");
   const label = STATUS_LABEL[kind][String(s || "")];
   return label ? tr(label) : "";
 };
-export const paperTone = (s: string | null | undefined): Tone => STATUS_TONE[String(s || "")] || "mute";
+export const paperTone = (s: string | null | undefined, proof?: deliveryProof.Standing): Tone =>
+  deliveryProof.notSigned(proof) ? "warn" : STATUS_TONE[String(s || "")] || "mute";
 
 /** What a state means for the reader, in one line. */
 const STATUS_HINT: Record<PaperKind, Record<string, string>> = {
@@ -57,6 +60,7 @@ export const paperHint = (
     file_closed?: boolean;
     awaits_our_signature?: boolean;
     client_refusal?: object | null;
+    proof?: deliveryProof.Standing;
     unlocked_at?: string | null;
     approval_state?: string | null;
     approval?: { waits_for: string | null; may_decide: boolean } | null;
@@ -75,6 +79,8 @@ export const paperHint = (
   // Numbered, so it was issued before: Correct This Paper brought it back.
   if (paper.status === "DRAFT" && paper.ref) return tr("Being corrected. It keeps its number, and is approved and signed again.");
   if (paper.status === "ISSUED" && !paper.sent_at) return tr("Issued, but not sent to the client yet.");
+  if (paper.proof === "MESSAGE") return tr("The client confirmed the delivery by message, and has not signed. Add the signed copy when it comes back.");
+  if (paper.proof === "NONE") return tr("Delivered, but the client has not signed and there is no message from them. Add the signed copy when it comes back.");
   // A draft has no number to keep.
   if (paper.status === "CANCELLED" && !paper.ref) return tr("Withdrawn before it was issued.");
   const hint = STATUS_HINT[kind][paper.status];

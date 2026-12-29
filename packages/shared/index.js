@@ -82,6 +82,7 @@ const search = require("./schemas/search");
 const websiteMessages = require("./schemas/website-messages");
 const transitionActions = require("./rules/transition-actions");
 const billWithoutOrder = require("./rules/bill-without-order");
+const deliveryProof = require("./rules/delivery-proof");
 const paperBoxes = { ...require("./rules/paper-boxes"), ...require("./schemas/paper-boxes") };
 const depositAsked = require("./rules/deposit-asked");
 const depositInvoice = require("./schemas/deposit-invoice");
@@ -382,6 +383,7 @@ exports.transitionActions = transitionActions;
 // Why a supplier's bill has no purchase order (BIL-06): the reasons the form
 // offers, and the ones the API accepts.
 exports.billWithoutOrder = billWithoutOrder;
+exports.deliveryProof = deliveryProof;
 
 // What every paper prints to be signed, and the number it goes by (SIG-08).
 exports.paperBoxes = paperBoxes;

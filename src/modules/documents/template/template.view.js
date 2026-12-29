@@ -14,6 +14,7 @@
  * the mailbox's own visibility rule.
  */
 "use strict";
+const { deliveryProof } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
 const registry = require("../../../services/documents/templates/registry");
@@ -243,7 +244,8 @@ async function summary(client, { docType, recordId, language = null }) {
     ref,
     title: tpl.title,
     number: documentFacts.docNumber(data),
-    status: data.status || null,
+    // Goods handed over without a signature say so here too (BIL-10).
+    status: deliveryProof.notSigned(data.proof) ? "DELIVERED_NOT_SIGNED" : data.status || null,
     // A payslip of a payroll nobody validated, an invoice not posted yet: printed
     // with a mark, never sent (PAY-42, E2E-92).
     draft: data.draft === true || Boolean(unsent && unsent.details && unsent.details.status === "DRAFT"),

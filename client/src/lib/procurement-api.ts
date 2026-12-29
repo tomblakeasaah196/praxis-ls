@@ -2,6 +2,7 @@
  * Procurement API helpers — purchase requests, purchase orders, goods received
  * (GRN), supplier invoices. Routes mirror src/modules/procurement/*.
  */
+import type { deliveryProof } from "@shared";
 import { tenant } from "./api-client";
 import type { SigningProof } from "./signing-proof";
 
@@ -201,10 +202,22 @@ export type Grn = {
   received_on?: string | null;
   note?: string | null;
   wms_inbound_id?: string | null;
+  /** Goods delivered straight to a client: the note they signed, or answered for (BIL-10). */
+  delivery_note?: ReceiptDeliveryNote | null;
   lines?: GrnLine[];
   created_at?: string;
 };
+export type ReceiptDeliveryNote = {
+  delivery_note_id: string;
+  ref: string | null;
+  status: string;
+  received_at: string | null;
+  proof: deliveryProof.Standing;
+  /** Whether a receipt may point to it. */
+  accepted: boolean;
+};
 export type GrnInput = {
+  delivery_note_id?: string;
   po_id: string;
   received_by?: string;
   supplier_invoice_ref?: string;
@@ -216,6 +229,12 @@ export type GrnInput = {
 export const listGrn = () => tenant<Grn[]>("/goods-received");
 export const createGrn = (body: GrnInput) =>
   tenant<Grn>("/goods-received", { method: "POST", body });
+/** The delivery notes of an order's operations file, for a receipt to point to. */
+export const orderDeliveryNotes = (poId: string) =>
+  tenant<ReceiptDeliveryNote[]>(`/goods-received/delivery-notes?${new URLSearchParams({ po_id: poId })}`);
+/** Null takes it off. */
+export const linkReceiptDeliveryNote = (id: string, deliveryNoteId: string | null) =>
+  tenant<Grn>(`/goods-received/${id}/delivery-note`, { method: "POST", body: { delivery_note_id: deliveryNoteId } });
 export const sendGrnToWarehouse = (id: string) =>
   tenant<Grn>(`/goods-received/${id}/send-to-warehouse`, {
     method: "POST",

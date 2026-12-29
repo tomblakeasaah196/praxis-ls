@@ -1653,7 +1653,7 @@
       "route": "/operations/delivery-notes",
       "area": "operations",
       "module_key": "MOD-32",
-      "purpose": "Proof of delivery: draft against a file, pick the containers going out, send for approval, send to the client by email (the note takes its number), then record who signed for the goods and any reservations they noted.",
+      "purpose": "Proof of delivery: draft against a file, pick the containers going out, send for approval, send to the client by email (the note takes its number), then record who received the goods, any reservations they noted, and how we know: the copy they signed, their message, or why there is neither yet.",
       "actions": [
         "list_delivery_notes",
         "get_delivery_note",
@@ -1664,7 +1664,8 @@
         "issue_delivery_note",
         "unlock_delivery_note",
         "send_delivery_note",
-        "confirm_delivery"
+        "confirm_delivery",
+        "add_signed_delivery_note"
       ],
       "title_fr": "Bons de livraison"
     },
@@ -1732,6 +1733,8 @@
         "list_goods_received",
         "get_goods_received",
         "record_goods_received",
+        "list_order_delivery_notes",
+        "link_goods_received_delivery_note",
         "send_goods_received_to_warehouse"
       ],
       "title_fr": "Réceptions",

@@ -61,6 +61,7 @@
  */
 "use strict";
 
+const { deliveryProof } = require("@praxis/shared");
 const { audit, emitEvent, resolveActorId } = require("../../../shared/events/emit");
 const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
@@ -127,6 +128,9 @@ function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberO
     return unsignedByUs(client, row, id);
   }
 
+  /** Is there something left for the client to sign? A note delivered without their signature still waits for it. */
+  const toSign = (row) => words.awaitsSignature(docType, row.status, deliveryProof.proofOf(row));
+
   /** The client on the file and the people we hold there, the main contact first. */
   const people = (client, id) => candidates().counterpartyFor(client, { docType, entityRef: ref(id) });
 
@@ -149,8 +153,8 @@ function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberO
    * Whether this email may ask for a signature, and what stands in the way when
    * not. `may` is the sender's own right to ask for one (MOD-64, create).
    */
-  async function signingOffer(client, { id, status, may }) {
-    if (!words.awaitsSignature(docType, status)) return { available: false, reason: "SETTLED", open: [] };
+  async function signingOffer(client, { id, row, may }) {
+    if (!toSign(row)) return { available: false, reason: "SETTLED", open: [] };
     if (!(await externalSigningOn(client))) return { available: false, reason: "OFF", open: [] };
     if (!may) return { available: false, reason: "NOT_ALLOWED", open: [] };
     const open = (await signing().list(client, { entityRef: ref(id) })).filter((r) => OPEN_REQUEST.has(r.status));
@@ -173,8 +177,8 @@ function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberO
     const only = await paperLanguage.fixed(client, docType);
     const language = (only && upper(only)) || (theirs && theirs.language) || upper(await template().documentLanguage(client, docType, printed, null));
     const { subjectStyle } = await mailBrand(client);
-    const subject = (lang) => words.subjectFor({ docType, status: row.status, number: numberOf(row), language: lang, style: subjectStyle });
-    const offer = await signingOffer(client, { id, status: row.status, may });
+    const subject = (lang) => words.subjectFor({ docType, status: row.status, proof: deliveryProof.proofOf(row), number: numberOf(row), language: lang, style: subjectStyle });
+    const offer = await signingOffer(client, { id, row, may });
     return {
       to,
       cc: row.sent_cc || [],
@@ -184,7 +188,7 @@ function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberO
       languages: only ? [language] : ["EN", "FR"],
       subject: { EN: subject("en"), FR: subject("fr") },
       // Null once nothing is left to sign, so no screen offers it.
-      sign_online: words.awaitsSignature(docType, row.status) ? { available: offer.available, reason: offer.reason } : null,
+      sign_online: toSign(row) ? { available: offer.available, reason: offer.reason } : null,
       from: await sendFrom().choices(client, { mail, actor, sendPoint, entityId: row.entity_id || null }),
       // Null for a sender with no mailbox here: the window offers no conversation.
       conversation: mail ? {
@@ -197,7 +201,7 @@ function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberO
 
   /** The signing request behind the button in the email, for the contact it goes to. */
   async function askToSign(client, { id, row, input, language, origin, env, actor, may }) {
-    const offer = await signingOffer(client, { id, status: row.status, may });
+    const offer = await signingOffer(client, { id, row, may });
     if (!offer.available) {
       throw new AppError("PAPER_SIGNING_UNAVAILABLE", "The client cannot be asked to sign online right now. Close this window and open it again.", 422, { reason: offer.reason });
     }

@@ -4,13 +4,16 @@
  * carried, and the summary itself is a paper to view, download or send. Nobody
  * signs it: the signed notes are the proof.
  */
+import { deliveryProof } from "@praxis/shared";
 import { DocButton } from "@/components/doc-button";
 import { AccessLink } from "@/components/ui/access-link";
 import { Card } from "@/components/ui/card";
+import { Pill } from "@/components/ui/pill";
 import { dateFmt, num } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import type { FileDeliverySummary } from "@/lib/operations-api";
 import { DELIVERY_NOTES_PATH } from "./delivery-note-360";
+import { paperStatus } from "./paper-words";
 
 type Note = FileDeliverySummary["notes"][number];
 
@@ -25,13 +28,16 @@ const carried = (n: Note): string[] => [
 ];
 
 export function DeliverySummaryCard({ fileId, summary }: { fileId: string; summary: FileDeliverySummary }) {
+  const unsigned = summary.notes.filter((n) => deliveryProof.notSigned(n.proof)).length;
   return (
     <Card className="mb-1.5 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-medium text-foreground">{tr("Delivery Summary")}</h3>
           <p className="micro">
-            {tv("The client has signed for every container: {{n}} of {{total}}.", { n: num(summary.delivered), total: num(summary.total) })}
+            {unsigned
+              ? tv("Every container is delivered: {{n}} of {{total}}. Delivery notes not signed yet: {{unsigned}}.", { n: num(summary.delivered), total: num(summary.total), unsigned: num(unsigned) })
+              : tv("The client has signed for every container: {{n}} of {{total}}.", { n: num(summary.delivered), total: num(summary.total) })}
           </p>
         </div>
         <DocButton docType="DELIVERY_SUMMARY" id={fileId} title={tr("Delivery Summary")} label={tr("View")} />
@@ -50,6 +56,11 @@ export function DeliverySummaryCard({ fileId, summary }: { fileId: string; summa
                     .filter(Boolean)
                     .join(" · ")}
                 </span>
+                {deliveryProof.notSigned(n.proof) ? (
+                  <Pill className="ml-2" tone="warn">
+                    {paperStatus("DELIVERY_NOTE", "DELIVERED", n.proof)}
+                  </Pill>
+                ) : null}
               </summary>
               <div className="space-y-2 border-t border-border px-3 py-2 text-sm">
                 <ul className="space-y-0.5">

@@ -11,6 +11,7 @@
  */
 "use strict";
 
+const { deliveryProof } = require("@praxis/shared");
 const { identityPrefix } = require("../../../shared/db/identity-schema");
 
 /** What the trail calls it: what the page calls it, and the fact it says with it. */
@@ -30,6 +31,8 @@ const KINDS = {
   refused: ["CLIENT_REFUSED", "reason"],
   signed: ["CLIENT_SIGNED", "signed_by_name"],
   delivered: ["CLIENT_SIGNED", "received_by_name"],
+  // The copy that came back after the goods did (BIL-10).
+  signed_copy_added: ["CLIENT_SIGNED", "received_by_name"],
   lodged: ["DECLARED", "declaration_ref"],
   cancelled: ["CANCELLED", "cancel_reason"],
 };
@@ -57,7 +60,8 @@ async function paperHistory(client, { prefix, id }) {
   );
   return rows.flatMap(({ action, facts, at, by }) => {
     if (action === OUR_SIGNATURE) return [{ what: "SIGNED_BY_US", by, at, note: null }];
-    const kind = KINDS[action.slice(prefix.length + 1)];
+    const kind = deliveryProof.notSigned(deliveryProof.proofOf(facts)) && action.endsWith(".delivered")
+      ? ["DELIVERED_NOT_SIGNED", "proof_reason"] : KINDS[action.slice(prefix.length + 1)];
     if (!kind) return [];
     const [what, ...words] = kind;
     return [{ what, by, at, note: words.map((word) => facts && facts[word]).find(Boolean) || null }];

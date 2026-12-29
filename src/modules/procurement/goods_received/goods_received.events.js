@@ -8,5 +8,7 @@ module.exports = {
   NUMBERING_KEY: "MOD-33",
   CREATED: "goods_received.created",
   UPDATED: "goods_received.updated",
+  // Its delivery note was given or taken off (BIL-10). The trail's only.
+  DELIVERY_NOTE: "goods_received.delivery_note",
   ARCHIVED: "goods_received.archived",
 };

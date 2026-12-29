@@ -28,6 +28,8 @@ const FROM = `
     // A note keeps the day it was first issued, so one that was opened again since
     // has a later start: the No they gave before is answered.
     prefix: "delivery_note", alias: "dn", since: "GREATEST(dn.issued_at, dn.unlocked_at)",
+    // Delivered without their signature, they may still be asked, and say no (BIL-10).
+    waits: "dn.status = 'ISSUED' OR (dn.status = 'DELIVERED' AND dn.proof_kind IS NOT NULL AND dn.signature_vault_id IS NULL AND dn.signature_request_id IS NULL)",
   })}`;
 
 const insertDN = (client, data) => insertOne(client, "delivery_note", data);
@@ -40,6 +42,13 @@ async function getFull(client, id) {
   const { rows } = await client.query(`SELECT ${COLUMNS} ${FROM} WHERE dn.delivery_note_id = $1`, [id]);
   return rows[0] || null;
 }
+
+/** Is this document filed with the note, or on its file? A proof of another record proves nothing here. */
+const isFiledWith = async (client, { docId, id, dossierId }) =>
+  (await client.query(
+    "SELECT 1 FROM document_vault WHERE doc_id = $1 AND (entity_ref = $2 OR ($3::uuid IS NOT NULL AND dossier_id = $3))",
+    [docId, `delivery_note:${id}`, dossierId],
+  )).rowCount > 0;
 
 async function update(client, id, fields) {
   if (!Object.keys(fields).length) return getDN(client, id);
@@ -76,7 +85,8 @@ const listContainers = async (client, id) =>
 /** The file's signed notes, in the order the client received them (DEL-10). */
 const signedOnDossier = async (client, dossierId) =>
   (await client.query(
-    `SELECT delivery_note_id, doc_number, received_at, received_by_name, reservations
+    `SELECT delivery_note_id, doc_number, received_at, received_by_name, reservations,
+            status, signature_vault_id, signature_request_id, proof_kind, proof_vault_id
        FROM delivery_note
       WHERE dossier_id = $1 AND status = 'DELIVERED'
       ORDER BY received_at NULLS LAST, doc_number`,
@@ -637,7 +647,7 @@ async function statusCounts(client, q = {}) {
 }
 
 module.exports = {
-  insertDN, getDN, lockDN, getFull, update, listPaged, statusCounts,
+  insertDN, getDN, lockDN, getFull, isFiledWith, update, listPaged, statusCounts,
   insertLine, listLines, deleteLines,
   insertContainer, listContainers, deleteContainers, signedOnDossier, fileOfSummary,
   containersForDossier, progressForDossier, capturesContainers, serviceOf, leftPort, backInPort, undelivered, deliveredUnits, sequenceOnDossier,

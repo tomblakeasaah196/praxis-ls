@@ -10,6 +10,7 @@
  * The same goes for the goods: removing every package line used to send no
  * `lines` at all, which kept them.
  */
+import { deliveryProof } from "@praxis/shared";
 import type * as api from "@/lib/operations-api";
 import { withClears } from "@/lib/clear-on-edit";
 
@@ -67,10 +68,17 @@ export function noteStep(n: Pick<api.DeliveryNote, "status" | "approval_state" |
   return n.approval_state === "PENDING" || n.approval_state === "APPROVED" ? "APPROVE" : "PREPARE";
 }
 
-/** Its two signatures: the client's is given when the goods are received. */
-export const noteSignatures = (n: api.DeliveryNote) => ({
-  ...n,
-  signed_at: n.received_at,
-  signed_by_name: n.received_by_name,
-  remarks: n.reservations,
-});
+/**
+ * Its two signatures: the client's is given when the goods are received. Handed
+ * over without one, who has the goods is said, and never as a signature (BIL-10).
+ */
+export const noteSignatures = (n: api.DeliveryNote) => {
+  const unsigned = deliveryProof.notSigned(n.proof);
+  return {
+    ...n,
+    signed_at: unsigned ? null : n.received_at,
+    signed_by_name: unsigned ? null : n.received_by_name,
+    remarks: n.reservations,
+    handed: unsigned ? { name: n.received_by_name || "", at: n.received_at, reason: n.proof_reason, message: n.proof_vault_id } : null,
+  };
+};

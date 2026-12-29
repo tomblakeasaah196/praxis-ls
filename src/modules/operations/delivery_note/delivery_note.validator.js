@@ -1,6 +1,6 @@
 "use strict";
 const { z } = require("zod");
-const { filePaper } = require("@praxis/shared");
+const { filePaper, deliveryProof } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -82,7 +82,19 @@ const schemas = {
     received_at: z.string().datetime({ offset: true }).optional().nullable(),
     reservations: z.string().max(2000).optional().nullable(),
     signature_vault_id: z.string().guid().optional().nullable(),
+    // How it was confirmed (BIL-10). What each one needs is the service's rule,
+    // so the assistant is held to it too.
+    proof: z.enum(deliveryProof.PROOFS).optional(),
+    message_vault_id: z.string().guid().optional().nullable(),
+    reason: z.string().trim().max(500).optional().nullable(),
   }),
+
+  // The copy the client signed, added to a note already delivered.
+  signedCopy: z.object({
+    signature_vault_id: z.string().guid(),
+    received_by_name: z.string().trim().min(1).max(200).optional().nullable(),
+    reservations: z.string().max(2000).optional().nullable(),
+  }).strict(),
 
   cancel: z.object({ reason: z.string().min(1, "a cancellation needs a reason") }),
   // Correct This Paper: the reason is what the replaced version says.
@@ -104,6 +116,7 @@ const schemas = {
 // has no URL — it passes one flat object, so the id must be IN the schema.
 schemas.aiIssue = z.object({ delivery_note_id: z.string().guid() });
 schemas.aiDeliver = schemas.deliver.extend({ delivery_note_id: z.string().guid() });
+schemas.aiSignedCopy = schemas.signedCopy.extend({ delivery_note_id: z.string().guid() });
 schemas.aiApproval = z.object({ delivery_note_id: z.string().guid() });
 schemas.aiUnlock = filePaper.unlock.extend({ delivery_note_id: z.string().guid() });
 // The assistant sends the note; asking the client to sign is a person's to tick.
@@ -121,6 +134,7 @@ module.exports = {
   update: mw("update"),
   issue: mw("issue"),
   deliver: mw("deliver"),
+  signedCopy: mw("signedCopy"),
   cancel: mw("cancel"),
   correct: mw("correct"),
   transition: mw("transition"),

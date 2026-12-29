@@ -11,33 +11,25 @@
  *
  *   · The client signs when the goods arrive, so their signature IS the
  *     delivery. Online it comes back by itself; on the driver's copy somebody
- *     records it with Confirm Delivery: who, when, and what they noted.
+ *     records it with Confirm Delivery: who, when, how we know, and what they
+ *     noted. Delivered without a signature, the next step is Add Signed Copy.
  *   · Print stays one press away: the driver leaves with a copy.
  *   · Our signature reads "Approved for dispatch".
  *   · Once delivered it is corrected as its next version, which both sides sign
  *     again (`correct-paper.tsx`), and no longer unlocked.
  */
 import * as React from "react";
-import { transitionActions } from "@praxis/shared";
+import { deliveryProof, transitionActions } from "@praxis/shared";
 import { DocButton } from "@/components/doc-button";
 import { Button } from "@/components/ui/button";
-import { Callout } from "@/components/ui/callout";
-import { DateTimeField } from "@/components/ui/datetime-field";
-import { Dialog } from "@/components/ui/dialog";
 import { DropdownItem, DropdownSeparator } from "@/components/ui/dropdown-menu";
-import { FormButtons } from "@/components/ui/form-buttons";
 import { PencilIcon, UnlockIcon } from "@/components/ui/icons";
-import { Input } from "@/components/ui/input";
-import { Field } from "@/components/ui/modal";
 import { MoreMenu } from "@/components/ui/more-menu";
-import { ErrorState } from "@/components/ui/states";
-import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useDecideApproval, type DecideAction } from "@/features/governance/use-decide-approval";
 import { SendForSignatureModal, SignatureChainOnRecord, SignaturesOnRecord, SignDocumentModal } from "@/features/vault/sign-document";
 import { fetchDocumentPdf } from "@/lib/document-api";
-import { toDateInput } from "@/lib/format";
 import { tr } from "@/lib/i18n";
 import * as api from "@/lib/operations-api";
 import { printPdf } from "@/lib/pdf-print";
@@ -45,14 +37,13 @@ import { useCan, useCanMove } from "@/lib/route-access";
 import { errMsg } from "@/lib/use-resource";
 import { AskDialog } from "./ask-dialog";
 import { CorrectPaperDialog } from "./correct-paper";
+import { AddSignedCopyDialog, ConfirmDeliveryDialog } from "./delivery-proof";
 import { PaperHistoryDialog } from "./paper-history";
 import { PaperSendDialog } from "./paper-send-dialog";
 import { noteCorrectionEffect, paperWord } from "./paper-words";
-import { SignedCopyField } from "./signed-copy-field";
 import { usePaperApproval } from "./use-paper-approval";
-import { useSignedCopy } from "./use-signed-copy";
 
-type Open = "send" | "deliver" | "cancel" | "countersign" | "request" | "unlock" | "correct" | "history";
+type Open = "send" | "deliver" | "copy" | "cancel" | "countersign" | "request" | "unlock" | "correct" | "history";
 
 export function NoteActions({
   note,
@@ -105,6 +96,10 @@ export function NoteActions({
   // The client has it, by our email or by a request to sign of its own.
   const out = Boolean(note.sent_at) || Boolean(note.out_for_signature);
   const delivered = status === "DELIVERED";
+  // Delivered, and the client has not signed: they still can, on paper or online.
+  const toSign = deliveryProof.notSigned(note.proof);
+  // One confirmed before that was asked may lack its copy too: it is offered, not pressed.
+  const mayAddCopy = delivered && note.proof !== "SIGNED" && can("edit");
   const entityRef = `delivery_note:${id}`;
   const refusal = note.client_refusal;
   // Locked once approved, until the client has signed: then it stays as it is.
@@ -169,6 +164,8 @@ export function NoteActions({
     // The goods are on their way. Signed online it comes back by itself; on the
     // driver's copy somebody records it.
     next = step(tr("Confirm Delivery"), () => setOpen("deliver"), { quiet: true });
+  } else if (toSign && mayAddCopy) {
+    next = step(tr("Add Signed Copy"), () => setOpen("copy"));
   }
   const paperIsNext = status === "ISSUED" && !unsigned && !toCorrect && !toSend;
 
@@ -178,9 +175,10 @@ export function NoteActions({
     </DropdownItem>
   );
   const items = [
-    maySend && (out || refusal || status !== "ISSUED") ? item(delivered ? tr("Send the Signed Copy") : out ? tr("Send Again") : tr("Send to Client"), () => setOpen("send")) : null,
+    maySend && (out || refusal || status !== "ISSUED") ? item(delivered && !toSign ? tr("Send the Signed Copy") : out ? tr("Send Again") : tr("Send to Client"), () => setOpen("send")) : null,
     onPaper && !paperIsNext ? item(tr("Confirm Delivery"), () => setOpen("deliver")) : null,
-    status === "ISSUED" && !unsigned && canSign("create") ? item(tr("Send for Signature"), () => setOpen("request")) : null,
+    mayAddCopy && !toSign ? item(tr("Add Signed Copy"), () => setOpen("copy")) : null,
+    ((status === "ISSUED" && !unsigned) || toSign) && canSign("create") ? item(tr("Send for Signature"), () => setOpen("request")) : null,
     mayCorrect ? item(tr("Correct This Paper"), () => setOpen("correct")) : null,
     myTurn && can("create") ? item(tr("Withdraw"), () => void approval.onWithdraw()) : null,
   ].filter(Boolean);
@@ -238,6 +236,7 @@ export function NoteActions({
         />
       ) : null}
       {open === "deliver" ? <ConfirmDeliveryDialog note={note} onClose={close} onDone={onChanged} /> : null}
+      {open === "copy" ? <AddSignedCopyDialog note={note} onClose={close} onDone={onChanged} /> : null}
       {open === "unlock" ? (
         <AskDialog
           title={tr("Unlock This Delivery Note")}
@@ -270,104 +269,5 @@ export function NoteActions({
       <SignDocumentModal open={open === "countersign"} entityRef={entityRef} docType="DELIVERY_NOTE" reasonCode="APPROVED_DISPATCH" onClose={close} onSaved={onChanged} />
       <SendForSignatureModal open={open === "request"} entityRef={entityRef} docType="DELIVERY_NOTE" onClose={close} onSent={onChanged} />
     </div>
-  );
-}
-
-/** This moment, as the day-and-time field holds it: local, to the minute. */
-function nowLocal(): string {
-  const d = new Date();
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
-}
-
-/**
- * What the client wrote and said when the goods arrived: who signed, when, and
- * anything they noted. It is often recorded back at the office, so the day and
- * the time can be put right, and the signed copy can be filed with it. The copy
- * is uploaded first and the note moves after.
- */
-function ConfirmDeliveryDialog({ note, onClose, onDone }: { note: api.DeliveryNote; onClose: () => void; onDone: () => void }) {
-  // Empty on purpose, never the contact on the note: it is evidence, and a name
-  // nobody typed is a name nobody checked.
-  const [name, setName] = React.useState("");
-  const [at, setAt] = React.useState(nowLocal);
-  const [latest] = React.useState(nowLocal);
-  const issued = toDateInput(note.issued_at);
-  const wrongDay =
-    at && at > latest
-      ? tr("The goods cannot have been received in the future. Check the date and the time.")
-      : at && issued && at.slice(0, 10) < issued
-        ? tr("The goods cannot have been received before the day this note was issued.")
-        : undefined;
-  const [reservations, setReservations] = React.useState("");
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-  // Filed as the proof of delivery: the file's Documents tab lists it by that name.
-  const copy = useSignedCopy({
-    docType: "POD",
-    entityRef: `delivery_note:${note.delivery_note_id}`,
-    dossierId: note.dossier_id,
-  });
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      const scan = copy.picked ? await copy.send() : null;
-      if (copy.picked && !scan) return;
-      await api.confirmDelivery(note.delivery_note_id, {
-        received_by_name: name.trim(),
-        received_at: new Date(at).toISOString(),
-        reservations: reservations.trim() || undefined,
-        signature_vault_id: scan || undefined,
-      });
-      onDone();
-      onClose();
-    } catch (err) {
-      setError(errMsg(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Dialog open onClose={onClose} title={tr("Confirm Delivery")} description={note.ref || undefined}>
-      <form onSubmit={submit} className="space-y-4">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label={tr("Received By")} required about={tr("The person who signed for the goods.")}>
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={tr("e.g. Jean Mballa")} />
-          </Field>
-          <Field label={tr("Received On")} about={tr("The day and the time on the client's signature. The note prints them beside their name.")} error={wrongDay} required>
-            <DateTimeField value={at} max={latest} required onChange={setAt} />
-          </Field>
-        </div>
-        <Field
-          label={tr("Reservations")}
-          about={tr("What the client noted when the goods arrived: damage, a short count, refused items. In their own words.")}
-        >
-          <Textarea
-            rows={3}
-            value={reservations}
-            onChange={(e) => setReservations(e.target.value)}
-            placeholder={tr("e.g. Carton 3 crushed, contents intact")}
-          />
-        </Field>
-        <SignedCopyField
-          copy={copy}
-          about={tr("The note the client signed, as a scan or a photo. It is kept with this note and on the operations file as the proof of delivery.")}
-        />
-        <Callout tone="warn" title={tr("This is final.")}>
-          {tr("A confirmed delivery can no longer be changed: it records what the client accepted.")}
-        </Callout>
-        {error ? <ErrorState message={error} /> : null}
-        <FormButtons
-          busy={busy}
-          disabled={!name.trim() || !at || Boolean(wrongDay) || (copy.picked && !copy.ready) || busy}
-          onCancel={onClose}
-          saveLabel={tr("Confirm Delivery")}
-        />
-      </form>
-    </Dialog>
   );
 }

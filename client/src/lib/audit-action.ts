@@ -263,6 +263,8 @@ const SPECIALS_FR: Record<string, string> = {
   "final_invoice.billed_at_real_cost": "Facturation de débours au coût réel",
   "final_invoice.pricing_override": "Motif d'une facture différente de son devis",
   "goods_received.sent_to_warehouse": "Envoi d'une réception à l'entrepôt",
+  "goods_received.delivery_note": "Choix du bon de livraison d'une réception",
+  "delivery_note.signed_copy_added": "Ajout de la copie signée d'un bon de livraison",
   "hr_contract.probation_ending": "Fin prochaine d'une période d'essai",
   "milestone.sla_breach_forecast": "Dépassement prévu du délai d'un jalon",
   "qes.quota_low": "Quota de signatures qualifiées bientôt épuisé",

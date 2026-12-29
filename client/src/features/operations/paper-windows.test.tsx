@@ -31,6 +31,7 @@ vi.mock("@/app/auth/auth-context", async () => authContextMock());
 import { ContainerPicker } from "./container-picker";
 import { NoteActions } from "./delivery-note-actions";
 import { DeliveryForm } from "./delivery-note-form";
+import { noteSignatures } from "./delivery-note-model";
 import { PaperCallouts, PaperPills, SentPanel } from "./paper-approval";
 import { PaperSignatures } from "./paper-signatures";
 import { paperHint, paperTitle } from "./paper-words";
@@ -410,9 +411,20 @@ describe("what a delivery note offers", () => {
   });
 
   it("delivered, nothing on it is opened again: what is sent is the signed copy", async () => {
-    note({ status: "DELIVERED", allowed_transitions: [], ...SENT });
+    note({ status: "DELIVERED", proof: "SIGNED", allowed_transitions: [], ...SENT });
     expect(offered()).toEqual(["View", "Delivery note actions"]);
     expect(await menu("Delivery note actions")).toEqual(["Send the Signed Copy", "Print", "History"]);
+  });
+
+  it("delivered without a signature, the signed copy is the step, and they may still sign online (BIL-10)", async () => {
+    note({ status: "DELIVERED", proof: "NONE", allowed_transitions: [], ...SENT });
+    expect(offered()).toEqual(["Add Signed Copy", "View", "Delivery note actions"]);
+    expect(await menu("Delivery note actions")).toEqual(["Send Again", "Print", "History"]);
+    cleanup();
+    // Confirmed before anybody was asked how: offered, never pressed.
+    note({ status: "DELIVERED", proof: null, allowed_transitions: [], ...SENT });
+    expect(offered()).toEqual(["View", "Delivery note actions"]);
+    expect(await menu("Delivery note actions")).toEqual(["Send the Signed Copy", "Add Signed Copy", "Print", "History"]);
   });
 
   it("asks why before it opens an approved one, and changes nothing by itself", async () => {
@@ -437,19 +449,60 @@ describe("what a delivery note offers", () => {
 });
 
 describe("confirming a delivery", () => {
-  it("never suggests who received the goods, and sends who, when and what they noted", async () => {
+  const open = async (over = {}) => {
     const user = userEvent.setup();
-    note({ contact_person: "Hervé Kamga", sent_at: "2026-12-26T10:00:00Z" } as never);
+    note({ sent_at: "2026-12-26T10:00:00Z", ...over } as never);
     await user.click(screen.getByRole("button", { name: "Confirm Delivery" }));
     const box = await screen.findByRole("dialog", { name: "Confirm Delivery" });
+    return { user, box, save: within(box).getByRole("button", { name: "Confirm Delivery" }) };
+  };
+
+  it("never suggests who received the goods, and sends who, when, why there is no copy and what they noted", async () => {
+    const { user, box, save } = await open({ contact_person: "Hervé Kamga" });
     expect(within(box).getByRole("textbox", { name: /Received By/ })).toHaveValue("");
     await user.type(within(box).getByRole("textbox", { name: /Received By/ }), "Awa Ndiaye");
     await user.type(within(box).getByRole("textbox", { name: /Reservations/ }), "One carton torn");
-    await user.click(within(box).getByRole("button", { name: "Confirm Delivery" }));
+    // The signed copy is what it asks for first, and it waits for it.
+    expect(within(box).getByRole("radio", { name: "Signed Copy" })).toBeChecked();
+    expect(save).toBeDisabled();
+    await user.click(within(box).getByRole("radio", { name: "No Proof Yet" }));
+    expect(save).toBeDisabled();
+    await user.type(within(box).getByRole("textbox", { name: /Why There Is No Signed Copy/ }), "The driver brings it tomorrow");
+    expect(box).toHaveTextContent("It will read Delivered, Not Signed.");
+    await user.click(save);
     await waitFor(() => expect(h.calls).toHaveLength(1));
     expect(h.calls[0].path).toBe("/delivery-notes/dn-1/deliver");
-    expect(h.calls[0].body).toMatchObject({ received_by_name: "Awa Ndiaye", reservations: "One carton torn" });
+    expect(h.calls[0].body).toMatchObject({ received_by_name: "Awa Ndiaye", reservations: "One carton torn", proof: "NONE", reason: "The driver brings it tomorrow" });
+    expect(h.calls[0].body).not.toHaveProperty("signature_vault_id");
     expect(String(h.calls[0].body.received_at)).toMatch(/^\d{4}-\d{2}-\d{2}T.*Z$/);
+  });
+
+  it("the client's message needs the message, not a reason alone", async () => {
+    const { user, box, save } = await open();
+    await user.type(within(box).getByRole("textbox", { name: /Received By/ }), "Awa Ndiaye");
+    await user.click(within(box).getByRole("radio", { name: "Client's Message" }));
+    await user.type(within(box).getByRole("textbox", { name: /Why There Is No Signed Copy/ }), "They confirmed by email");
+    expect(save).toBeDisabled();
+  });
+});
+
+describe("a delivery nobody has signed for (BIL-10)", () => {
+  const handed = { status: "DELIVERED", proof: "MESSAGE", received_by_name: "Awa Ndiaye", received_at: "2026-12-27T10:00:00Z", proof_vault_id: "v1", proof_reason: "They confirmed by email" };
+
+  it("reads as not signed wherever its state is shown", () => {
+    render(<PaperPills kind="DELIVERY_NOTE" paper={handed as never} />);
+    expect(screen.getByText("Delivered, Not Signed")).toBeInTheDocument();
+    expect(paperHint("DELIVERY_NOTE", handed as never)).toMatch(/confirmed the delivery by message, and has not signed/);
+    expect(paperHint("DELIVERY_NOTE", { ...handed, proof: "SIGNED" } as never)).toBe("The client has signed for the goods. This note is final.");
+  });
+
+  it("says who has the goods and why, never as their signature", () => {
+    render(<PaperSignatures order={noteSignatures(handed as never) as never} />);
+    expect(screen.getByText("Not signed yet")).toBeInTheDocument();
+    expect(screen.getByText(/Handed to Awa Ndiaye/)).toBeInTheDocument();
+    expect(screen.getByText("They confirmed by email")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "View Message" })).toBeInTheDocument();
+    expect(screen.queryByText(/On paper/)).toBeNull();
   });
 });
 
