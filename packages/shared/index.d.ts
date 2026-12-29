@@ -3213,6 +3213,8 @@ export declare namespace shipmentStart {
   function answeredAny(v: Record<string, unknown> | null | undefined): boolean;
 }
 
+/** Finding typed words in a page's text. See rules/find-words.js. */
+export declare const findWords: typeof import("./rules/find-words");
 /** The Learning library: topics, regions, and what an edition needs before it is published. See schemas/reference.js. */
 export declare const reference: typeof import("./schemas/reference");
 export type {

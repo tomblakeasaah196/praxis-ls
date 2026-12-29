@@ -40,6 +40,7 @@ import { Pill, type Tone } from "@/components/ui/pill";
 import { Select } from "@/components/ui/select";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
+import { reportFailure } from "@/lib/fault-capture";
 
 const MB = 1024 * 1024;
 const MAX_MB = Math.round(rules.MAX_BYTES / MB);
@@ -213,9 +214,7 @@ export function EditReferenceDialog({ first, onClose, onPublished }: { first: Re
   React.useEffect(() => {
     if (!reading) return;
     const t = setInterval(() => {
-      referenceApi.get("own", id).then(setDoc).catch(() => {
-        /* @silent:network — asked again in a moment; a lasting failure shows on the next action */
-      });
+      referenceApi.get("own", id).then(setDoc).catch((e) => reportFailure(e, { where: "learning words" })); // asked again in a moment
     }, ASK_EVERY_MS);
     return () => clearInterval(t);
   }, [reading, id]);

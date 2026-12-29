@@ -23,6 +23,7 @@
  */
 "use strict";
 const crypto = require("crypto");
+const zlib = require("zlib");
 const { reference: shared } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
@@ -379,14 +380,15 @@ function engineFor(scope) {
       await withDb((db) => repo.saveWords(db, fileId, { state: locked ? "locked" : "failed" }));
       return { state: locked ? "locked" : "failed" };
     }
+    const map = read.map ? zlib.gzipSync(read.map) : null;
     if (languages.isScan(read.pages)) {
-      await withDb((db) => repo.saveWords(db, fileId, { state: "scan", pages: read.pages.length, chapters: read.chapters }));
+      await withDb((db) => repo.saveWords(db, fileId, { state: "scan", pages: read.pages.length, chapters: read.chapters, map }));
       return { state: "scan", pages: read.pages.length };
     }
     const words = read.pages.map((text, i) => ({ page: i + 1, language: languages.ofPage(text), words: text }));
     const language = languages.ofFile(words.map((w) => w.language));
     await withDb((db) => tx(db, async (c) => {
-      await repo.saveWords(c, fileId, { state: "ready", language, pages: words.length, chapters: read.chapters, words });
+      await repo.saveWords(c, fileId, { state: "ready", language, pages: words.length, chapters: read.chapters, words, map });
       if (language === "fr" && repo.nameInFrench) await repo.nameInFrench(c, fileId);
     }));
     return { state: "ready", language, pages: words.length };

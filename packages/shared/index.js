@@ -295,6 +295,9 @@ exports.extraCharge = require("./schemas/extra-charge");
 // The Learning library: topics, regions, and what an edition needs before it is
 // published. The console and the Library's Learning tab ask the same questions.
 exports.reference = require("./schemas/reference");
+
+// Finding typed words in a page's text: the server and the reader count alike.
+exports.findWords = require("./rules/find-words");
 // Not a Zod schema — the shared *resolution* of the installed-app design (see
 // pwa-design.js). It crosses the same boundary for the same reason: the API
 // renders the home-screen PNG from it and the client renders the preview.

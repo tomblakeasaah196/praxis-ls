@@ -122,11 +122,11 @@ d("the Learning library", () => {
   });
 
   /** A signed-in person of a company: `role` is what they hold on the Library, none for most people. */
-  function as(role, { company = companyA, slug = "acme" } = {}) {
+  function as(role, { company = companyA, slug = "acme", userId = PERSON } = {}) {
     const a = express();
     a.use(express.json());
     a.use((req, _res, next) => {
-      req.user = { user_id: PERSON, role_ids: role ? [role] : [], is_ceo: false };
+      req.user = { user_id: userId, role_ids: role ? [role] : [], is_ceo: false };
       req.tenant = { slug, db_name: `tenant_${slug}` };
       req.env = "live";
       req.tenantDb = (fn) => fn(company);
@@ -205,6 +205,48 @@ d("the Learning library", () => {
       ];
       for (const r of refused) expect((await r).status).toBe(403);
       expect(await titles(anyone)).toContain("Port Safety Rules");
+    });
+
+    it("opens a text at the page each person left, and finds the words on its pages", async () => {
+      const api = as("uploader");
+      const doc = await published(api, "Reading Guide", ["both"]);
+      const { file_id: fileId } = doc.edition.files[0];
+      const anyone = as(null);
+      const at = `/reference/reading/own/${fileId}`;
+      const first = (await anyone.get(at).expect(200)).body.data;
+      expect(first.page).toBeNull();
+      expect(first.chapters.map((ch) => [ch.title, ch.page])).toEqual([["Chapter 1", 1], ["Chapter 2", 2]]);
+      await anyone.put(at).send({ page: 2 }).expect(200);
+      await anyone.put(at).send({ page: 1 }).expect(200);
+      await anyone.put(at).send({ page: 2 }).expect(200);
+      expect((await anyone.get(at)).body.data.page).toBe(2);
+      // Somebody else starts at the beginning.
+      expect((await as(null, { userId: "00000000-0000-4000-8000-0000000000bb" }).get(at)).body.data.page).toBeNull();
+      expect((await anyone.put(at).send({ page: 0 })).status).toBe(422);
+
+      const look = async (q) => (await anyone.get(`/reference/own/files/${fileId}/find`).query({ q }).expect(200)).body.data.pages;
+      expect(await look("DECLARATION en douane")).toEqual([{ page: 1, count: 3 }]);
+      expect(await look("customs declaration")).toEqual([{ page: 2, count: 3 }]);
+      expect(await look("aardvark")).toEqual([]);
+
+      // Placed after the file, it shows where every page is (tests/unit/pdf-map.test.js opens one with it).
+      const map = await anyone.get(`/reference/own/files/${fileId}/map`).buffer(true).expect(200);
+      expect(map.headers["content-encoding"]).toBe("gzip");
+      expect(map.body.toString("latin1")).toContain("startxref");
+
+      // What a reader may not open, they may not search either.
+      const draft = (await api.post(`/reference/own/${doc.document_id}/editions`).expect(201)).body.data.draft;
+      const hidden = (await upload(api, draft.edition_id, files.fr)).body.data.draft.files[0].file_id;
+      await readQueued(own, companyA);
+      expect((await anyone.get(`/reference/own/files/${hidden}/find?q=declaration`)).status).toBe(404);
+      expect((await anyone.get(`/reference/reading/own/${hidden}`)).status).toBe(404);
+      expect((await anyone.get(`/reference/own/files/${hidden}/map`)).status).toBe(404);
+      expect((await as(null, { company: companyB, slug: "other" }).get(`/reference/own/files/${fileId}/find?q=declaration`)).status).toBe(404);
+
+      // Any other PDF of the Library: only the place is ours to keep.
+      const paper = "/reference/reading/vault/00000000-0000-4000-8000-000000000009";
+      await anyone.put(paper).send({ page: 7 }).expect(200);
+      expect((await anyone.get(paper)).body.data).toEqual({ page: 7, chapters: null });
     });
 
     it("gives a company no way to write to the shared texts", async () => {

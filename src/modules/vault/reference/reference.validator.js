@@ -1,7 +1,7 @@
 "use strict";
 /** Input to the Learning library, the same for the console and for a company. The bodies are shared with the screens (packages/shared). */
 const { z } = require("zod");
-const { reference: shared } = require("@praxis/shared");
+const { reference: shared, findWords } = require("@praxis/shared");
 const { body, params, query, invalid } = require("../../../shared/http/validate");
 const { PIECE_BYTES } = require("./reference.engine");
 
@@ -19,6 +19,10 @@ module.exports = {
   id: params(z.object({ documentId: uuid }).strict()),
   inScope: params(z.object({ scope, documentId: uuid }).strict()),
   fileInScope: params(z.object({ scope, fileId: uuid }).strict()),
+  // `vault`: any PDF of the Library, which the same reader opens.
+  reading: params(z.object({ shelf: z.enum(["included", "own", "vault"]), itemId: uuid }).strict()),
+  stoppedAt: body(z.object({ page: z.number().int().min(1).max(20000) }).strict()),
+  words: query(z.object({ q: z.string().trim().min(1).max(findWords.MAX_QUERY) }).strict()),
   editionId: params(z.object({ editionId: uuid }).strict()),
   fileId: params(z.object({ fileId: uuid }).strict()),
   uploadId: params(z.object({ uploadId: uuid }).strict()),

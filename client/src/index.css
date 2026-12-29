@@ -3508,3 +3508,84 @@ button.chat-mention:focus-visible {
 [data-call-surface="bar"] {
   pointer-events: auto;
 }
+
+/*
+ * THE READER (components/reader) covers everything, the app's top bar included.
+ * In an installed window the browser's own buttons float over that corner, and
+ * on a phone the clock does: a strip as tall as they are stays clear at the
+ * top, and moves the window as the bar it covers does.
+ */
+.reader::before {
+  content: "";
+  flex: none;
+  height: max(env(titlebar-area-height, 0px), env(safe-area-inset-top, 0px));
+  background: var(--card);
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+
+/* How far into the text a phone's reader is: what is read in the accent, the
+   rest as quiet as a line. The browser's own track turns near-black under an
+   orange accent on a white bar. */
+.reader-pages {
+  appearance: none;
+  background: transparent;
+}
+.reader-pages::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--primary) var(--read), rgb(var(--ink) / 0.16) var(--read));
+}
+.reader-pages::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: rgb(var(--ink) / 0.16);
+}
+.reader-pages::-moz-range-progress {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--primary);
+}
+.reader-pages::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -7px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+.reader-pages::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--primary);
+}
+
+/*
+ * THE READER WITH DARK PAGES (components/reader), in an app that is light. The
+ * dark theme's grounds and inks, for what is around the pages. Not `.dark`,
+ * for the reason `.call-ground` gives: the accent stays the tenant's own.
+ */
+.reader-night {
+  color-scheme: dark;
+  --background: rgb(11 13 17);
+  --foreground: rgb(228 233 240);
+  --card: rgb(18 22 30);
+  --card-foreground: rgb(228 233 240);
+  --secondary: rgb(25 30 39);
+  --secondary-foreground: rgb(228 233 240);
+  --muted: rgb(25 30 39);
+  --muted-foreground: rgb(150 163 182);
+  --accent: rgb(32 38 49);
+  --accent-foreground: rgb(228 233 240);
+  --border: rgb(228 233 240 / 0.11);
+  --input: rgb(228 233 240 / 0.16);
+  --ink: 228 233 240;
+  --ink-3: 122 143 170;
+  --primary-ink: var(--primary-ink-dark);
+  --primary-mark: var(--primary-mark-dark);
+  --ok: var(--ok-dark);
+  --warn: var(--warn-dark);
+  --bad: var(--bad-dark);
+}

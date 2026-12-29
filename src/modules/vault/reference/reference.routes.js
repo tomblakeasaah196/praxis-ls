@@ -66,6 +66,11 @@ const mayAdd = requirePermission("MOD-64", "create");
 router.get("/", c.list);
 router.get("/own/removed", mayAdd, c.removed);
 router.get("/:scope/files/:fileId", v.fileInScope, v.asWhat, c.file);
+router.get("/:scope/files/:fileId/map", v.fileInScope, c.pageMap);
+router.get("/:scope/files/:fileId/find", v.fileInScope, v.words, c.find);
+// Where the reader stopped, theirs alone: one row per person, keyed on the caller.
+router.get("/reading/:shelf/:itemId", v.reading, c.reading);
+router.put("/reading/:shelf/:itemId", v.reading, v.stoppedAt, c.stoppedAt);
 router.get("/:scope/:documentId", v.inScope, c.get);
 router.post("/own/from-document", mayAdd, v.fromDocument, c.fromDocument);
 mountWrites(router, "/own", mayAdd, c.write);

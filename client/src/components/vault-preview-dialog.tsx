@@ -4,6 +4,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { PAPER_SIZE, PdfPages } from "@/components/pdf-pages";
+import { Reader } from "@/components/reader/reader";
 import { lightPage } from "@/lib/light-page";
 import { fetchVaultPreview, downloadVaultDoc } from "@/lib/vault-file";
 import { errMsg } from "@/lib/use-resource";
@@ -50,6 +51,9 @@ export function VaultPreviewBody({
   title,
   base,
   className = "h-[70vh]",
+  filename,
+  readAt,
+  linkTo,
 }: {
   docId: string;
   title: string;
@@ -57,8 +61,20 @@ export function VaultPreviewBody({
   base?: string;
   /** Height of the shown file. */
   className?: string;
+  /** What the file is saved as from the reader. */
+  filename?: string | null;
+  /** Open a PDF over the whole screen at this page, as a link asked. */
+  readAt?: number | null;
+  /** The address of one of its pages, where the reader may hand it to a colleague. */
+  linkTo?: (page: number) => string;
 }) {
   const [shown, setShown] = React.useState<Shown>({ phase: "loading" });
+  const [full, setFull] = React.useState(Boolean(readAt));
+  React.useEffect(() => {
+    if (readAt) setFull(true);
+  }, [readAt]);
+  const pdf = shown.phase === "pdf" ? shown.blob : null;
+  const source = React.useMemo(() => (pdf ? ({ kind: "blob", blob: pdf } as const) : null), [pdf]);
 
   React.useEffect(() => {
     let disposed = false;
@@ -88,7 +104,19 @@ export function VaultPreviewBody({
     <>
       {shown.phase === "loading" && <LoadingRow label={tr("Preparing the preview…")} />}
       {shown.phase === "error" && <ErrorState message={shown.message} />}
-      {shown.phase === "pdf" && <PdfPages blob={shown.blob} title={title} className={className} fitCap={PAPER_SIZE} />}
+      {shown.phase === "pdf" && <PdfPages blob={shown.blob} title={title} className={className} fitCap={PAPER_SIZE} onFullScreen={() => setFull(true)} />}
+      {full && source && (
+        <Reader
+          id={docId}
+          title={title}
+          source={source}
+          place={base ? undefined : { shelf: "vault", id: docId }}
+          page={readAt}
+          onDownload={() => void downloadVaultDoc(docId, filename || title, base)}
+          linkTo={linkTo}
+          onClose={() => setFull(false)}
+        />
+      )}
       {shown.phase === "file" && shown.type.startsWith("image/") && (
         <div className={`flex justify-center overflow-auto rounded-lg border border-border bg-muted/30 p-3 ${className}`}>
           <img src={shown.url} alt={title} className="max-h-full max-w-full object-contain" />
@@ -143,7 +171,7 @@ export function VaultPreviewDialog({
       size="wide"
     >
       <div className="space-y-3">
-        <VaultPreviewBody docId={document.doc_id} title={document.title} base={document.base} />
+        <VaultPreviewBody docId={document.doc_id} title={document.title} base={document.base} filename={filename} />
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={onClose}>{tr("Close")}</Button>
           <Button type="button" onClick={() => void downloadVaultDoc(document.doc_id, filename, document.base)}>

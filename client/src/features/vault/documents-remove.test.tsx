@@ -26,9 +26,10 @@ vi.mock("@/lib/document-library-api", async (importOriginal) => ({
 }));
 vi.mock("./document-panel", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./document-panel")>()),
-  DocumentPanel: ({ row, onRemove }: { row: { name: string }; onRemove: (r: unknown) => void }) => (
+  DocumentPanel: ({ row, readAt, onRemove }: { row: { name: string }; readAt?: number | null; onRemove: (r: unknown) => void }) => (
     <section aria-label="Open Document">
       <h2>{row.name}</h2>
+      {readAt ? <p>Read at page {readAt}</p> : null}
       <button type="button" onClick={() => onRemove(row)}>
         Remove
       </button>
@@ -59,6 +60,20 @@ async function removeOpen(user: ReturnType<typeof userEvent.setup>) {
 beforeEach(() => {
   compact.on = false;
   removed.mockReset().mockImplementation(async (ids: string[]) => ({ removed: ids.map((id) => ({ id })), refused: [] }));
+});
+
+describe("a link to a page of a document", () => {
+  it("opens that document at that page, and only that one", async () => {
+    renderScreen(<DocumentsPage />, {
+      path: "/library/documents?focus=b&page=9",
+      routes: { "/documents": [row("a"), row("b")], "/documents/tiles": { all: 2 }, "/documents/types": [], "/documents/b": row("b") },
+    });
+    await waitFor(async () => expect(within(await pane()).getByRole("heading")).toHaveTextContent("Paper b"));
+    expect(screen.getByText("Read at page 9")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /^Paper a/ }));
+    await waitFor(async () => expect(within(await pane()).getByRole("heading")).toHaveTextContent("Paper a"));
+    expect(screen.queryByText("Read at page 9")).toBeNull();
+  });
 });
 
 describe("removing the document that is open (PPL-09)", () => {

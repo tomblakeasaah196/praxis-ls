@@ -186,12 +186,15 @@ function Detail({ label, children }: { label: string; children: React.ReactNode 
 
 export function DocumentPanel({
   row,
+  readAt,
   onNewVersion,
   canRemove,
   onRemove,
   onOpenVersion,
 }: {
   row: LibraryRow;
+  /** The page a link asked for: its PDF opens there, over the whole screen. */
+  readAt?: number | null;
   onNewVersion: (row: LibraryRow) => void;
   /** Whether this reader holds a grant that removes documents; the server checks this one. */
   canRemove: boolean;
@@ -262,7 +265,14 @@ export function DocumentPanel({
         ) : null}
       </div>
 
-      <VaultPreviewBody docId={row.doc_id} title={name} className="h-[55vh]" />
+      <VaultPreviewBody
+        docId={row.doc_id}
+        title={name}
+        className="h-[55vh]"
+        filename={row.download_name}
+        readAt={readAt}
+        linkTo={archived || mail ? undefined : (n) => `/library/documents?focus=${row.doc_id}&page=${n}`}
+      />
 
       {row.signed ? <DocumentSignatures row={row} /> : null}
 
