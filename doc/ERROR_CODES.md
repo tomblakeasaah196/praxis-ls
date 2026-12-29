@@ -556,6 +556,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `MAILBOX_AUTH_FAILED` | — | — |
 | `MAILBOX_FORBIDDEN` | 403 | — |
 | `MAILBOX_OAUTH_REQUIRED` | — | — |
+| `MAILBOX_UNREACHABLE` | — | — |
 | `MAIL_FROM_MISSING` | 422 | — |
 | `MAIL_ROUTE_TRAPPED` | 422 | — |
 | `MAIL_SEND_FAILED` | — | — |
@@ -1116,6 +1117,10 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SEND_RATE_LIMIT` | 429 | — |
 | `SENT_AS_A_PACKAGE` | — | — |
 | `SERIES_STARTED` | — | — |
+| `SERVER_DRAFT_CHANGED` | 409 | — |
+| `SERVER_DRAFT_GONE` | — | — |
+| `SERVER_DRAFT_SENT` | 409 | — |
+| `SERVER_DRAFT_TAKEN` | — | — |
 | `SERVER_MISCONFIGURED` | 503 | — |
 | `SERVICE_PAUSED` | 424 | — |
 | `SERVICE_TYPES_LIVE_ONLY` | — | — |

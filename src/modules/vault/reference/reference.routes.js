@@ -4,10 +4,12 @@
  *
  *   router          a company, at /api/tenant/reference. READING asks for a
  *                   sign-in and nothing else: everyone in the company reads
- *                   every reference document (owner, 29/12/2026). Adding,
- *                   replacing, removing and restoring the company's own ask for
- *                   the right to upload to the Library (MOD-64 create), and
- *                   deleting one for good for Full on it. Nothing here writes to
+ *                   every reference document (owner, 29/12/2026). Adding one
+ *                   of the company's own asks for the right to upload to the
+ *                   Library (MOD-64 create). Changing, replacing, removing and
+ *                   restoring one asks for that too, and to have added it
+ *                   oneself; anybody's is for whoever approves (MOD-64 approve).
+ *                   Deleting one for good asks for Full. Nothing here writes to
  *                   the shared texts: those routes do not exist for a company.
  *   platformRouter  our own staff, mounted by platform.routes.js at
  *                   /api/platform/reference-library behind reference.read and
@@ -44,23 +46,27 @@ const ARGS = {
   setScan: (req) => [req.params.fileId, req.body],
 };
 
-/** The writes both shelves have, on `r`, each behind `may` and answered by `handler(name, args, status)`. */
-function mountWrites(r, base, may, handler) {
+/**
+ * The writes both shelves have, on `r`, each behind `may` and answered by
+ * `handler(name, args, status)`; `theirs` stands before every change to a document
+ * that is already there.
+ */
+function mountWrites(r, base, may, handler, theirs = []) {
   const h = (name, status) => handler(name, ARGS[name], status);
   r.post(`${base}/`, may, v.create, h("create", 201));
-  r.patch(`${base}/editions/:editionId`, may, v.editionId, v.edition, h("changeEdition"));
-  r.delete(`${base}/editions/:editionId`, may, v.editionId, h("dropDraft"));
-  r.post(`${base}/editions/:editionId/publish`, may, v.editionId, v.publish, h("publish"));
-  r.post(`${base}/editions/:editionId/files`, may, v.editionId, v.startUpload, h("startUpload", 201));
-  r.put(`${base}/uploads/:uploadId/pieces/:n`, may, v.piece, rawPiece, v.pieceBody, h("putPiece"));
-  r.post(`${base}/uploads/:uploadId/finish`, may, v.uploadId, h("finishUpload"));
-  r.patch(`${base}/files/:fileId`, may, v.fileId, v.file, h("changeFile"));
-  r.delete(`${base}/files/:fileId`, may, v.fileId, h("removeFile"));
-  r.post(`${base}/files/:fileId/read`, may, v.fileId, h("readAgain"));
-  r.post(`${base}/files/:fileId/scan`, may, v.fileId, v.scan, h("setScan"));
-  r.patch(`${base}/:documentId`, may, v.id, v.change, h("change"));
-  r.post(`${base}/:documentId/editions`, may, v.id, h("newEdition", 201));
-  r.post(`${base}/:documentId/unpublish`, may, v.id, h("unpublish"));
+  r.patch(`${base}/editions/:editionId`, may, v.editionId, theirs, v.edition, h("changeEdition"));
+  r.delete(`${base}/editions/:editionId`, may, v.editionId, theirs, h("dropDraft"));
+  r.post(`${base}/editions/:editionId/publish`, may, v.editionId, theirs, v.publish, h("publish"));
+  r.post(`${base}/editions/:editionId/files`, may, v.editionId, theirs, v.startUpload, h("startUpload", 201));
+  r.put(`${base}/uploads/:uploadId/pieces/:n`, may, v.piece, theirs, rawPiece, v.pieceBody, h("putPiece"));
+  r.post(`${base}/uploads/:uploadId/finish`, may, v.uploadId, theirs, h("finishUpload"));
+  r.patch(`${base}/files/:fileId`, may, v.fileId, theirs, v.file, h("changeFile"));
+  r.delete(`${base}/files/:fileId`, may, v.fileId, theirs, h("removeFile"));
+  r.post(`${base}/files/:fileId/read`, may, v.fileId, theirs, h("readAgain"));
+  r.post(`${base}/files/:fileId/scan`, may, v.fileId, theirs, v.scan, h("setScan"));
+  r.patch(`${base}/:documentId`, may, v.id, theirs, v.change, h("change"));
+  r.post(`${base}/:documentId/editions`, may, v.id, theirs, h("newEdition", 201));
+  r.post(`${base}/:documentId/unpublish`, may, v.id, theirs, h("unpublish"));
 }
 
 const router = express.Router();
@@ -92,9 +98,9 @@ router.post("/asks/:requestId/stop", v.requestId, c.asks.stop);
 router.get("/own/:documentId/asked", mayAdd, v.id, c.asks.count);
 router.get("/:scope/:documentId", v.inScope, c.get);
 router.post("/own/from-document", mayAdd, v.fromDocument, c.fromDocument);
-mountWrites(router, "/own", mayAdd, c.write);
-router.delete("/own/:documentId", mayAdd, v.id, c.remove);
-router.post("/own/:documentId/restore", mayAdd, v.id, c.restore);
+mountWrites(router, "/own", mayAdd, c.write, c.onlyTheirs);
+router.delete("/own/:documentId", mayAdd, v.id, c.onlyTheirs, c.remove);
+router.post("/own/:documentId/restore", mayAdd, v.id, c.onlyTheirs, c.restore);
 router.delete("/own/:documentId/forever", requirePermission("MOD-64", "delete"), v.id, c.destroy);
 
 const platformRouter = express.Router();

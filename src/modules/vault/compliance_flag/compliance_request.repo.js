@@ -235,7 +235,8 @@ async function sentThread(client, messageIds) {
   const { rows } = await client.query(
     `SELECT email_thread_id, message_id_header
        FROM email_message
-      WHERE message_id_header = ANY($1::text[])
+      WHERE email_thread_id IS NOT NULL
+        AND (message_id_header = ANY($1::text[]) OR alt_message_ids && $1::text[])
       ORDER BY received_at DESC
       LIMIT 1`,
     [ids],

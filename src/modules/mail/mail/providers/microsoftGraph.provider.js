@@ -48,6 +48,12 @@ const { logger } = require("../../../../config/logger");
 
 const GRAPH = "https://graph.microsoft.com/v1.0";
 const SELECT = "id,internetMessageId,conversationId,parentFolderId,subject,from,sender,toRecipients,ccRecipients,receivedDateTime,isRead,isDraft,hasAttachments,body,bodyPreview";
+/** The same for a draft, with its hidden recipients and when it was last saved. */
+const DRAFT_SELECT = `${SELECT},bccRecipients,lastModifiedDateTime`;
+/** Drafts to a page, and pages; see `listDrafts`. */
+const DRAFTS_PAGE = 100;
+const DRAFTS_PAGES = 5;
+const DRAFTS_READ = 25;
 const ATTACH_MAX_BYTES = 25 * 1024 * 1024;
 /** Graph takes a file in one request while it is under 3 MB; above, in pieces of less than 4 MB. */
 const ATTACH_DIRECT_MAX = 3 * 1024 * 1024;
@@ -368,6 +374,75 @@ class MicrosoftGraphProvider {
   }
 
   /**
+   * Every draft in the Drafts folder, as it is now (MAI-33). With immutable ids
+   * a draft keeps its id from save to save, so the id is `draftRef` too, and
+   * the moment it was last saved is the version. Listed by id alone; only a save
+   * Praxis has not read (`has` says no) is read in full.
+   *
+   * `complete: false` when there are more pages than one sync reads: the caller
+   * then removes nothing.
+   */
+  async listDrafts(folderPath, { has = () => false } = {}) {
+    const drafts = [];
+    let url = `/me/mailFolders/${encodeURIComponent(folderPath || "drafts")}/messages?$select=id,lastModifiedDateTime&$top=${DRAFTS_PAGE}`;
+    for (let page = 0; url && page < DRAFTS_PAGES; page += 1) {
+      const r = await this._req("GET", url);
+      for (const m of r.data.value || []) {
+        if (m && m.id) drafts.push({ externalMessageId: m.id, draftRef: m.id, version: m.lastModifiedDateTime || null, message: null });
+      }
+      url = r.data["@odata.nextLink"] || null;
+    }
+    for (const d of drafts.filter((x) => !has(x.externalMessageId, x.version)).slice(0, DRAFTS_READ)) {
+      try {
+        const { data } = await this._req("GET", `/me/messages/${encodeURIComponent(d.externalMessageId)}?$select=${DRAFT_SELECT}`);
+        // The save that was read, which may be newer than the one listed.
+        Object.assign(d, { message: this._hydrate(data), version: data.lastModifiedDateTime || d.version });
+      } catch (err) {
+        // Sent or thrown away between the listing and the read.
+        if (status(err) !== 404) throw err;
+      }
+    }
+    return { complete: !url, drafts };
+  }
+
+  /**
+   * One draft in full, files included; see the IMAP adapter. `filesMissing`
+   * counts what cannot come along: a link to a cloud file, an email attached to
+   * the email, or a file over the limit.
+   */
+  async getDraft({ externalMessageId }) {
+    const id = encodeURIComponent(externalMessageId);
+    try {
+      const { data } = await this._req("GET", `/me/messages/${id}?$select=${DRAFT_SELECT}`);
+      if (!data || data.isDraft !== true) return null;
+      const files = data.hasAttachments || /\bcid:/i.test(String((data.body && data.body.content) || ""))
+        ? (await this._req("GET", `/me/messages/${id}/attachments`)).data.value || [] : [];
+      const attachments = filesOf(files);
+      return {
+        ...this._normalize(data), attachments,
+        version: data.lastModifiedDateTime || null, filesMissing: files.length - attachments.length,
+      };
+    } catch (err) {
+      if (status(err) === 404) return null;
+      throw err;
+    }
+  }
+
+  /** Move one draft to Deleted Items, if it is still the save that was sent; see the IMAP adapter. */
+  async trashDraft({ externalMessageId, version }) {
+    const id = encodeURIComponent(externalMessageId);
+    try {
+      const { data } = await this._req("GET", `/me/messages/${id}?$select=id,isDraft,lastModifiedDateTime`);
+      if (!data || data.isDraft !== true || (data.lastModifiedDateTime || null) !== version) return "MISSING";
+      await this._req("POST", `/me/messages/${id}/move`, { data: { destinationId: "deleteditems" } });
+      return "TRASHED";
+    } catch (err) {
+      if (status(err) === 404) return "MISSING";
+      throw err;
+    }
+  }
+
+  /**
    * Every message in a folder as [id, conversationId, receivedDateTime], and
    * nothing else, for the one-time conversation pass (14430). A thousand to a
    * page and no bodies, so a mailbox of tens of thousands is a few dozen calls.
@@ -461,18 +536,7 @@ class MicrosoftGraphProvider {
   async _fetchAttachments(graphId) {
     try {
       const r = await this._req("GET", `/me/messages/${graphId}/attachments`);
-      return (r.data.value || [])
-        .filter((a) => a["@odata.type"] === "#microsoft.graph.fileAttachment" && a.contentBytes)
-        // `isInline` + `contentId` are what the `cid:` in the HTML resolves
-        // against. Without them the signature logo was stored as an ordinary
-        // attachment and drawn as a broken image where the sender put it.
-        .map((a) => ({
-          filename: a.name, content_type: a.contentType || "application/octet-stream", size_bytes: a.size,
-          content: Buffer.from(a.contentBytes, "base64"),
-          content_id: String(a.contentId || "").trim().replace(/^<|>$/g, "") || null,
-          disposition: a.isInline ? "inline" : "attachment",
-        }))
-        .filter((a) => a.content.length <= ATTACH_MAX_BYTES);
+      return filesOf(r.data.value || []);
     } catch {
       return [];
     }
@@ -550,6 +614,8 @@ class MicrosoftGraphProvider {
       fromName: nameOf(m.from) || (addr(m.from) ? null : nameOf(m.sender)),
       to: (m.toRecipients || []).map(addr).filter(Boolean),
       cc: (m.ccRecipients || []).map(addr).filter(Boolean),
+      // Asked for on a draft only (DRAFT_SELECT).
+      bcc: (m.bccRecipients || []).map(addr).filter(Boolean),
       subject: m.subject || null,
       bodyHtml: isHtml && m.body ? m.body.content : null,
       bodyText: !isHtml && m.body ? m.body.content : (m.bodyPreview || null),
@@ -559,10 +625,27 @@ class MicrosoftGraphProvider {
       messageIdHeader: m.internetMessageId || null,
       receivedAt: m.receivedDateTime ? new Date(m.receivedDateTime) : new Date(),
       isRead: m.isRead === true,
+      isDraft: typeof m.isDraft === "boolean" ? m.isDraft : null,
+      // When it was last saved: `receivedDateTime` on a draft is when it was started.
+      savedAt: m.lastModifiedDateTime ? new Date(m.lastModifiedDateTime) : null,
       provider: "microsoft_graph",
     };
   }
 }
+
+/** Graph's attachments that are files, as the engine reads them. */
+const filesOf = (list) => list
+  .filter((a) => a["@odata.type"] === "#microsoft.graph.fileAttachment" && a.contentBytes)
+  // `isInline` + `contentId` are what the `cid:` in the HTML resolves
+  // against. Without them the signature logo was stored as an ordinary
+  // attachment and drawn as a broken image where the sender put it.
+  .map((a) => ({
+    filename: a.name, content_type: a.contentType || "application/octet-stream", size_bytes: a.size,
+    content: Buffer.from(a.contentBytes, "base64"),
+    content_id: String(a.contentId || "").trim().replace(/^<|>$/g, "") || null,
+    disposition: a.isInline ? "inline" : "attachment",
+  }))
+  .filter((a) => a.content.length <= ATTACH_MAX_BYTES);
 
 /**
  * The sender's display name, or null. Exchange fills `name` with the address

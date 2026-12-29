@@ -73,6 +73,10 @@ function partyIds(h) {
   return [...h.nodes.values()].filter((n) => ["client_master", "supplier_master", "lead"].includes(n.table)).map((n) => n.id);
 }
 
+/** What a conversation held and no longer shows (16420): old draft versions, and second copies of its emails. */
+const SET_ASIDE = `(m.set_aside_thread_id = ANY($1::uuid[])
+  OR m.duplicate_of IN (SELECT k.email_message_id FROM email_message k WHERE k.email_thread_id = ANY($1::uuid[])))`;
+
 async function deleteThreads(c, h, threads, root) {
   const ids = threads.map((t) => t.email_thread_id);
   // A file another conversation also carries (a logo in everyone's signature is
@@ -81,12 +85,24 @@ async function deleteThreads(c, h, threads, root) {
     `SELECT DISTINCT v.* FROM document_vault v
        JOIN email_attachment a ON a.vault_id = v.doc_id
        JOIN email_message m ON m.email_message_id = a.email_message_id
-      WHERE m.email_thread_id = ANY($1::uuid[])
+      WHERE (m.email_thread_id = ANY($1::uuid[]) OR ${SET_ASIDE})
         AND NOT EXISTS (SELECT 1 FROM email_attachment a2 JOIN email_message m2 ON m2.email_message_id = a2.email_message_id
-                         WHERE a2.vault_id = v.doc_id AND NOT m2.email_thread_id = ANY($1::uuid[]))`,
+                         WHERE a2.vault_id = v.doc_id AND NOT COALESCE(m2.email_thread_id, m2.set_aside_thread_id) = ANY($1::uuid[]))`,
     [ids],
   );
   for (const t of threads) h.addNode("email_thread", "email_thread_id", t, { via: "mail", phase: "doc", parent: root });
+  // Neither goes with the conversation by itself: these rows are in none, and
+  // the key of a draft written outside Praxis only clears itself.
+  const { rows: aside } = await c.query(
+    `SELECT m.*, m.to_address::text[] AS to_address, m.cc_address::text[] AS cc_address, m.bcc_address::text[] AS bcc_address
+       FROM email_message m WHERE m.email_thread_id IS NULL AND ${SET_ASIDE}`,
+    [ids],
+  );
+  for (const m of aside) h.addNode("email_message", "email_message_id", m, { via: "mail", phase: "doc", parent: root });
+  if (h.cat.pkOf("email_server_draft")) {
+    const { rows: drafts } = await c.query("SELECT * FROM email_server_draft WHERE email_thread_id = ANY($1::uuid[])", [ids]);
+    for (const d of drafts) h.addNode("email_server_draft", "email_server_draft_id", d, { via: "mail", phase: "doc", parent: root });
+  }
   for (const f of files) {
     if ((await h.files.filedElsewhere(f.entity_ref)) === true && !String(f.entity_ref).startsWith("email_")) continue;
     h.addNode("document_vault", "doc_id", f, { via: "mail", phase: "file", parent: root });

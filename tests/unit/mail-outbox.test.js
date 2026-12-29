@@ -19,6 +19,11 @@
 jest.mock("../../src/modules/mail/mail/outbox.repo");
 jest.mock("../../src/modules/mail/mail/mail.repo");
 jest.mock("../../src/modules/mail/mail/thread.repo");
+// No draft here was begun outside Praxis; one that was is in
+// tests/integration/mail-server-drafts.test.js.
+jest.mock("../../src/modules/mail/mail/server-draft.repo", () => ({
+  continuations: jest.fn(async () => []), forSend: jest.fn(async () => null),
+}));
 jest.mock("../../src/modules/mail/mail/mailbox.service", () => ({
   checkSendAllowance: jest.fn(async () => ({ allowed: true })),
   recordSent: jest.fn(async () => ({})),

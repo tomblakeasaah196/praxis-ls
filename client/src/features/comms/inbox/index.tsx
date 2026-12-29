@@ -56,6 +56,7 @@ import { NEWEST_FIRST, hasLetters } from "./arrange";
 import { ThreadArrange } from "./thread-arrange";
 import { ThreadView } from "./thread-view";
 import { DraftList, OutboxList } from "./pending";
+import { OldDrafts } from "./server-drafts";
 import { deletionNote } from "./deletion-note";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useCan, useCanOpenRoute } from "@/lib/route-access";
@@ -151,6 +152,14 @@ export function InboxPage() {
    * "New message" opens a blank one, "Continue this draft" adopts the saved
    * `email_draft_id` so the next autosave updates it rather than forking. */
   const [resuming, setResuming] = React.useState<api.Draft | null>(null);
+  /* What came with it, when it was begun in Outlook or on a phone. */
+  const [begunOutside, setBegunOutside] = React.useState<api.ContinuedDraft | null>(null);
+  const resume = (draft: api.Draft, from?: api.ContinuedDraft) => {
+    setBegunOutside(from ?? null);
+    setResuming(draft);
+  };
+  /* Counts up when the drafts may have changed: the lists below are drawn again. */
+  const [draftsAt, setDraftsAt] = React.useState(0);
   const [selected, setSelected] = React.useState<Set<string>>(new Set());
   const [busy, setBusy] = React.useState(false);
   const [bulkFailures, setBulkFailures] = React.useState<
@@ -274,6 +283,7 @@ export function InboxPage() {
    * counts in the rail are as stale as the list is — so both reload. */
   const reload = React.useCallback(() => {
     setFlags({});
+    setDraftsAt((n) => n + 1);
     threads.reload();
     recount();
     if (openId) thread.reload();
@@ -484,7 +494,9 @@ export function InboxPage() {
       title: folder === "TRASH"
         ? tv("Empty Trash for {{address}}?", { address })
         : tv("Empty Spam for {{address}}?", { address }),
-      body: tr("Every conversation in it is deleted for ever. This cannot be undone. Anything sealed into the compliance archive is kept."),
+      body: folder === "TRASH"
+        ? `${tr("Every conversation in it is deleted for ever. This cannot be undone. Anything sealed into the compliance archive is kept.")} ${tr("Old drafts are taken off the list too.")}`
+        : tr("Every conversation in it is deleted for ever. This cannot be undone. Anything sealed into the compliance archive is kept."),
       confirmLabel: folder === "TRASH" ? tr("Empty Trash") : tr("Empty Spam"),
       cancelLabel: tr("Leave It"),
       destructive: true,
@@ -494,7 +506,7 @@ export function InboxPage() {
     setNote(null);
     try {
       const res = await api.emptyFolder(folder, connectionId);
-      setNote(deletionNote({ conversations: res.threads_deleted ?? 0, kept: res.retained_archived }));
+      setNote(deletionNote({ conversations: res.threads_deleted ?? 0, kept: res.retained_archived, drafts: res.old_drafts || 0 }));
       setBulkFailures(res.failed || []);
       reload();
     } catch (err) {
@@ -749,7 +761,9 @@ export function InboxPage() {
           {sel.pending === "DRAFTS" && (
             <div className="min-h-0 overflow-y-auto rounded-xl border border-border lg:flex-1">
               <DraftList
-                onOpen={(d) => setResuming(d)}
+                key={draftsAt}
+                onOpen={resume}
+                connectionId={connectionId}
                 // One whose mailbox was never chosen, or can no longer be opened, is with the person's own.
                 belongs={(d) => (boxes.some((b) => b.email_connection_id === d.email_connection_id) ? d.email_connection_id : own) === mailboxId}
               />
@@ -759,6 +773,10 @@ export function InboxPage() {
             <div className="min-h-0 overflow-y-auto rounded-xl border border-border lg:flex-1">
               <OutboxList connectionId={connectionId} />
             </div>
+          )}
+
+          {!sel.pending && !all && sel.folder === "TRASH" && connectionId && (
+            <OldDrafts key={`${connectionId}-${draftsAt}`} connectionId={connectionId} onOpen={resume} />
           )}
 
           {!sel.pending && (compact ? (
@@ -815,12 +833,19 @@ export function InboxPage() {
             <NewMessageDialog
               open
               draft={resuming}
+              begunOutside={begunOutside}
+              onReopened={(from) => resume(from.draft, from)}
               // The mailbox this screen is showing. Pressing Compose while
               // reading admin@ means writing from admin@ — the dialog used to
               // open on the tenant default regardless, so a second mailbox could
               // be read from but never, in practice, sent from.
               connectionId={mailboxId}
-              onClose={() => { setComposeOpen(false); setResuming(null); }}
+              onClose={() => {
+                setComposeOpen(false);
+                // It is in Drafts now, where the mailbox's own was.
+                if (resuming?.continues) setDraftsAt((n) => n + 1);
+                setResuming(null);
+              }}
               onDiscarded={() => {
                 setResuming(null);
                 setSel((cur) => ({ ...cur }));

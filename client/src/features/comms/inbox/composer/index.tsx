@@ -33,6 +33,8 @@ import { dateDmy, dateTimeFmt } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field, Select } from "@/components/ui/modal";
+import { Callout } from "@/components/ui/callout";
+import { InfoHint } from "@/components/ui/info-hint";
 import { ErrorState } from "@/components/ui/states";
 import { Pill } from "@/components/ui/pill";
 import { Segmented } from "@/components/ui/segmented";
@@ -46,6 +48,7 @@ import { serverWords } from "@/lib/server-words";
 import { useCan } from "@/lib/route-access";
 import { reportActionError } from "@/lib/action-error";
 import * as api from "@/lib/mail-api";
+import { stays } from "../begun-outside";
 import { useComposerEditor, type JSONContent } from "./use-editor";
 import { textToParagraphs } from "./text-to-doc";
 import { EditorSurface } from "./editor";
@@ -118,6 +121,10 @@ export type ComposerProps = {
    * opened from a record.
    */
   draft?: api.Draft | null;
+  /** What came with a draft begun outside Praxis (MAI-33): the pictures in its text, and files left behind. */
+  begunOutside?: api.ContinuedDraft | null;
+  /** The newest save was taken from the mailbox in its place. The caller opens on it. */
+  onReopened?: (from: api.ContinuedDraft) => void;
   initialTo?: string[];
   initialCc?: string[];
   initialBcc?: string[];
@@ -196,6 +203,8 @@ export function Composer({
   kind = "NEW",
   attach: attached = NOT_ATTACHED,
   draft = null,
+  begunOutside = null,
+  onReopened,
   initialTo = [],
   initialCc = [],
   initialBcc = [],
@@ -203,7 +212,7 @@ export function Composer({
   subjectPrefix = "",
   draftAs = null,
   initialBodyText = null,
-  initialBodyHtml = null,
+  initialBodyHtml: givenBodyHtml = null,
   initialVaultAttachments = [],
   recipientExtras = [],
   quotedHtml = null,
@@ -236,8 +245,15 @@ export function Composer({
    * be added by putting them in Cc, where the counterparty sees them. */
   const [bcc, setBcc] = React.useState<string>((draft?.bcc_address || initialBcc).join(", "));
   const [showBcc, setShowBcc] = React.useState((draft?.bcc_address || initialBcc).length > 0);
-  // Nobody is hidden from a conversation: its people are in To and Cc.
-  const hidden = showBcc && !attached.on;
+  /* The draft in the mailbox this one goes on from. It was never edited here
+   * until it has a document of its own, so it opens on the text it came with. */
+  const continues = draft?.continues || null;
+  const initialBodyHtml = continues && !draft?.body_json ? draft?.body_html || null : givenBodyHtml;
+  const [newerThere, setNewerThere] = React.useState(continues?.changed === true);
+  // Nobody is hidden from a conversation: its people are in To and Cc. Somebody
+  // put in Bcc in Outlook stays there, in sight, rather than left out unsaid.
+  const bccInConversation = Boolean(continues && draft?.bcc_address?.length);
+  const hidden = showBcc && (!attached.on || bccInConversation);
   const [subject, setSubject] = React.useState(draft?.subject || initialSubject || subjectPrefix);
   // The number alone is not yet a subject: the assistant may still write one
   // after it, and the check for a missing subject still speaks up.
@@ -334,6 +350,7 @@ export function Composer({
     // is what the `key` on the composer's call sites provides.
     initial: (draft?.body_json as JSONContent | undefined) || undefined,
     placeholder: tr("Write your message: type / to insert from the system"),
+    pictures: continues ? begunOutside?.pictures || {} : null,
     onChange: (doc) => {
       docRef.current = doc;
       dirtyRef.current.body_json = doc;
@@ -449,8 +466,10 @@ export function Composer({
     touch();
   };
 
-  /* A conversation was chosen, or taken off, in the window around this one. */
-  const before = React.useRef<{ to: string; cc: string; bcc: string; subject: string } | null>(joined ? { to: "", cc: "", bcc: "", subject: "" } : null);
+  /* A conversation was chosen, or taken off, in the window around this one.
+   * A draft from the mailbox came with its own people and subject, so taking
+   * its conversation off leaves them. */
+  const before = React.useRef<{ to: string; cc: string; bcc: string; subject: string } | null>(joined && !continues ? { to: "", cc: "", bcc: "", subject: "" } : null);
   const joinedNow = React.useRef(joined);
   React.useEffect(() => {
     if (joinedNow.current === joined) return;
@@ -666,7 +685,7 @@ export function Composer({
     if (timer.current) clearTimeout(timer.current);
     const ok = await confirm({
       title: tr("Discard this draft?"),
-      body: tr("It is deleted, along with anything attached to it. This cannot be undone."),
+      body: `${tr("It is deleted, along with anything attached to it. This cannot be undone.")}${continues ? ` ${stays(continues)}` : ""}`,
       confirmLabel: tr("Discard Draft"),
       cancelLabel: tr("Keep Editing"),
       destructive: true,
@@ -683,6 +702,60 @@ export function Composer({
       reportActionError(err);
     } finally {
       setBusy(false);
+    }
+  }
+
+  /**
+   * Take the newest save from the mailbox, in place of what is written here.
+   * The save on the timer is stopped first, as in `discard`: it would write the
+   * text back under a draft that has just been replaced.
+   */
+  async function openNewer() {
+    if (!continues) return;
+    if (timer.current) clearTimeout(timer.current);
+    const ok = await confirm({
+      title: tr("Open the newer version?"),
+      body: tr("What you wrote here is replaced by the draft as it is in the mailbox now."),
+      confirmLabel: tr("Open Newer Version"),
+      cancelLabel: tr("Keep Editing"),
+      destructive: true,
+    });
+    if (!ok) { touch(); return; }
+    setBusy(true);
+    try {
+      dirtyRef.current = {};
+      await saving.current;
+      const from = await api.continueServerDraft(continues.email_server_draft_id, { fresh: true, anyway: true });
+      gone.current = true;
+      onReopened?.(from);
+    } catch (err) {
+      setError(serverWords((err as { message?: string })?.message) || tr("The newer version could not be opened."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /**
+   * Send, and ask when the server says the draft it finishes was sent by a
+   * colleague or saved again in Outlook. Null when they decide not to.
+   */
+  async function deliver(body: Parameters<typeof api.sendMessage>[0]) {
+    try {
+      return await api.sendMessage(body);
+    } catch (err) {
+      const { code, message } = err as { code?: string; message?: string };
+      if (code !== "SERVER_DRAFT_SENT" && code !== "SERVER_DRAFT_CHANGED") throw err;
+      const changed = code === "SERVER_DRAFT_CHANGED";
+      if (changed) setNewerThere(true);
+      const ok = await confirm({
+        title: tr("Send this email anyway?"),
+        body: `${serverWords(message)} ${changed
+          ? tr("If you send it, the email goes as it is here, and the newer draft stays in the mailbox.")
+          : tr("If you send it too, the email goes out twice.")}`,
+        confirmLabel: tr("Send Anyway"),
+        cancelLabel: tr("Keep Editing"),
+      });
+      return ok ? api.sendMessage({ ...body, send_anyway: true }) : null;
     }
   }
 
@@ -841,7 +914,8 @@ export function Composer({
 
     try {
       await flush();
-      const res = await api.sendMessage(body);
+      const res = await deliver(body);
+      if (!res) return;
       gone.current = true;
       setQueued(res);
       setUndoState("held");
@@ -951,7 +1025,45 @@ export function Composer({
             {tv("This conversation keeps a copy, for everyone who reads {{address}}.", { address: answeredIn })}
           </p>
         )}
-        {fromShared && (
+        {continues && (
+          <div className="space-y-1.5">
+            <p className="flex items-center gap-1 text-xs text-muted-foreground">
+              {continues.written_in
+                ? tv("This draft was begun in {{program}}.", { program: continues.written_in })
+                : tr("This draft was begun outside Praxis.")}
+              <InfoHint label={tr("About this draft")}>
+                {`${tr("The draft in the mailbox stays as it is until this email has really been sent. Then it moves to the mailbox's Trash.")}${continues.own_signature ? ` ${tr("The signature in the text is kept, so Praxis does not add another.")}` : ""}`}
+              </InfoHint>
+            </p>
+            {continues.sent_at && (
+              <Callout tone="warn">
+                {continues.sent_by_name
+                  ? tv("{{name}} already sent this email from Praxis.", { name: continues.sent_by_name })
+                  : tr("This email was already sent from Praxis.")}
+              </Callout>
+            )}
+            {newerThere && (
+              <Callout
+                tone="warn"
+                action={onReopened && (
+                  <Button size="sm" variant="outline" disabled={busy} onClick={() => void openNewer()}>
+                    {tr("Open Newer Version")}
+                  </Button>
+                )}
+              >
+                {tr("This draft was saved again in the mailbox after you opened it here.")}
+              </Callout>
+            )}
+            {begunOutside && begunOutside.files_missing > 0 && (
+              <Callout tone="warn">
+                {begunOutside.missing_names.length > 0
+                  ? tv("Not attached: {{names}}. Attach them again before you send.", { names: begunOutside.missing_names.join(", ") })
+                  : tr("A file of this draft could not be brought along. Attach it again before you send.")}
+              </Callout>
+            )}
+          </div>
+        )}
+        {fromShared && !continues?.own_signature && (
           <div className="flex items-center gap-2">
             <span className="text-xs text-muted-foreground sm:w-10 sm:shrink-0" aria-hidden="true">{trc("Sign", "with")}</span>
             <Segmented
@@ -989,7 +1101,7 @@ export function Composer({
                 {tr("Cc")}
               </button>
             )}
-            {!showBcc && !attached.on && (
+            {!showBcc && (!attached.on || bccInConversation) && (
               <button
                 type="button"
                 onClick={() => setShowBcc(true)}
