@@ -281,6 +281,8 @@ export type OrderToBill = {
   total_ht: number | string | null;
   total_vat: number | string | null;
   total_ttc: number | string | null;
+  /** The tax it keeps back for the tax office, in % of what is billed before VAT. 0 when none. */
+  withheld_rate?: number | string | null;
   due_on: string | null;
   ordered_on: string | null;
   /** What its other bills come to before VAT. */

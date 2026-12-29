@@ -59,9 +59,11 @@ d("a supplier's invoice and its approval (real Postgres)", () => {
   }
 
   /** Office supplies: 100,000 and 19,250 of VAT unless said otherwise. */
+  let entered = 0;
   async function draft({ day = DAY, amount = 100000, vat = 19250 } = {}) {
+    entered += 1;
     const bill = await bills.createDraft(c, {
-      entityId: ENTITY, supplierId: supplier, supplierRef: `F-${tag}`, invoiceDate: day, dueOn: REOPENS, noPoReason: "OTHER", noPoNote: "Bought at the counter", actor: maker,
+      entityId: ENTITY, supplierId: supplier, supplierRef: `F-${tag}-${entered}`, invoiceDate: day, dueOn: REOPENS, noPoReason: "OTHER", noPoNote: "Bought at the counter", actor: maker,
       lines: [{ label: "Paper", unit_price: amount, vat_amount: vat, expense_account: "6051" }],
     });
     return bill.supplier_invoice_id;
@@ -108,14 +110,14 @@ d("a supplier's invoice and its approval (real Postgres)", () => {
 
   test("its lines stay in the order they were entered in, on the bill and on its paper", () => isolated(async () => {
     const id = await draft();
-    const entered = ["Paper", "Ink", "Binders", "Envelopes", "Labels", "Staples", "Folders"];
+    const typed = ["Paper", "Ink", "Binders", "Envelopes", "Labels", "Staples", "Folders"];
     await bills.updateDraft(c, {
       supplierInvoiceId: id, actor: maker,
-      lines: entered.map((label) => ({ label, unit_price: 1000, vat_amount: 0, expense_account: "6051" })),
+      lines: typed.map((label) => ({ label, unit_price: 1000, vat_amount: 0, expense_account: "6051" })),
     });
-    expect((await bills.get(c, id)).lines.map((l) => l.label)).toEqual(entered);
+    expect((await bills.get(c, id)).lines.map((l) => l.label)).toEqual(typed);
     const { data } = await require("../../src/modules/documents/template/template.service").loadRecord(c, "SUPPLIER_INVOICE", id);
-    expect(data.lines.map((l) => l.label)).toEqual(entered);
+    expect(data.lines.map((l) => l.label)).toEqual(typed);
   }));
 
   test("the chain decides it: sent, sent back with a reason, corrected, sent again and posted by the approval", () => isolated(async () => {
@@ -141,7 +143,7 @@ d("a supplier's invoice and its approval (real Postgres)", () => {
       supplierInvoiceId: id, actor: maker,
       lines: [{ label: "Paper", unit_price: 80000, vat_amount: 15400, expense_account: "6051" }],
     });
-    expect(corrected).toMatchObject({ supplier_ref: `F-${tag}`, vat_total: "15400.00" });
+    expect(corrected).toMatchObject({ supplier_ref: `F-${tag}-${entered}`, vat_total: "15400.00" });
     expect(corrected.lines).toHaveLength(1);
 
     await bills.submit(c, { supplierInvoiceId: id, actor: maker });
@@ -155,6 +157,27 @@ d("a supplier's invoice and its approval (real Postgres)", () => {
     // In the books, it is no longer a draft to correct or to send.
     await refused(() => bills.updateDraft(c, { supplierInvoiceId: id, patch: { due_on: null }, actor: maker }), { code: "LOCKED" });
     await refused(() => bills.submit(c, { supplierInvoiceId: id, actor: maker }), { code: "ALREADY_POSTED" });
+  }), 30000);
+
+  test("its PDF is asked for once it is posted, whichever door it was posted by (INV-43)", () => isolated(async () => {
+    const generate = require("../../src/services/documents/generate");
+    const asked = jest.spyOn(generate, "documentSoon").mockResolvedValue();
+    try {
+      await chainOn("supplier_invoice.matched");
+      const sent = await draft();
+      await bills.submit(c, { supplierInvoiceId: sent, actor: maker });
+      expect(asked).not.toHaveBeenCalled();
+      await answer(ref(sent), "approve");
+      expect(asked.mock.calls).toEqual([[c, { docType: "SUPPLIER_INVOICE", recordId: sent }]]);
+
+      await c.query("UPDATE workflow SET is_active = false");
+      const direct = await draft();
+      await bills.post(c, { supplierInvoiceId: direct, actor: maker });
+      expect(asked.mock.calls[1]).toEqual([c, { docType: "SUPPLIER_INVOICE", recordId: direct }]);
+      expect(asked).toHaveBeenCalledTimes(2);
+    } finally {
+      asked.mockRestore();
+    }
   }), 30000);
 
   test("the day is settled by whoever sends it; a month closed since leaves it waiting, not approved and lost", () => isolated(async () => {

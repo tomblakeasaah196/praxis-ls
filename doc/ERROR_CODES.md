@@ -199,6 +199,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BASE_CURRENCY_LOCKED` | 409 | — |
 | `BEFORE_BOOKS` | — | — |
 | `BEFORE_START_DATE` | 422 | — |
+| `BILL_ALREADY_ENTERED` | — | — |
 | `BONUS_NOT_REACHED` | 409 | — |
 | `BONUS_OFF` | 409 | — |
 | `BONUS_PAID` | — | — |

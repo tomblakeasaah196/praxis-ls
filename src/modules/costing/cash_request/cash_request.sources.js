@@ -184,7 +184,7 @@ const PURCHASE_ORDER = {
     }
     const money = (await orderMoney.moneyOf(client, [id])).get(id);
     if (!(money.total > 0)) throw new AppError("BAD_AMOUNT", "This purchase order has no amount to pay", 422);
-    if (money.billed_apart > 0 && !(money.to_request > 0)) {
+    if (money.bills_to_ask > 0 && !(money.to_request > 0)) {
       throw new AppError("ORDER_BILLED", "The supplier's invoice is already in the books for this purchase order. Ask for the payment of that invoice", 409);
     }
     const label = "Purchase order " + (po.doc_number || String(id).slice(0, 8));

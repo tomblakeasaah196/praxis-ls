@@ -150,6 +150,133 @@ d("a supplier's invoice and its purchase order (real Postgres)", () => {
     }));
   });
 
+  describe("several bills on one order (INV-34)", () => {
+    const part = (qty, price = 500000, vat = 96250) => [{ dictionary_item_id: paper, label: "Paper", qty, unit_price: price, vat_amount: qty * vat }];
+
+    test("each honest part matches, and the one that goes past the order does not", () => isolated(async () => {
+      const po = await ordered([{ dictionary_item_id: paper, label: "Paper", qty: 4, unit_price: 500000 }]);
+      const send = (over) => matched({ poId: po.po_id, ...over });
+      const first = await send({ supplierRef: "A-1", lines: part(1) });
+      expect(first).toMatchObject({ matched: true, variance_percent: 0, reasons: [], billed_before: 0 });
+      // In the books or still waiting for them, it counts.
+      await bills.post(c, { supplierInvoiceId: first.supplier_invoice_id, actor: maker });
+      expect(await send({ supplierRef: "A-2", lines: part(1) })).toMatchObject({ matched: true, billed_before: 500000 });
+      const last = await send({ supplierRef: "A-3", lines: part(2) });
+      expect(last).toMatchObject({ matched: true, billed_before: 1000000 });
+      const extra = await send({ supplierRef: "A-4", lines: part(1) });
+      expect(extra).toMatchObject({ matched: false, variance_percent: 25, billed_before: 2000000 });
+      expect(extra.reasons.join()).toMatch(/invoiced qty 5 exceeds received 4/);
+      // Reversed, one is not billed any more.
+      await bills.reverse(c, { supplierInvoiceId: first.supplier_invoice_id, entryDate: DAY, actor: maker });
+      expect((await bills.match(c, { supplierInvoiceId: extra.supplier_invoice_id, actor: maker })).matched).toBe(true);
+    }));
+
+    test("a part at a price above the order is caught on its own, before the order is all billed", () => isolated(async () => {
+      const po = await ordered(twoOf(paper, "Paper"));
+      const out = await matched({ poId: po.po_id, lines: part(1, 600000, 115500) });
+      expect(out).toMatchObject({ matched: false });
+      expect(out.reasons).toEqual([expect.stringMatching(/price of Paper is 20% above the order/)]);
+    }));
+
+    test("one lot billed in two parts matches twice, and never three times", () => isolated(async () => {
+      const po = await ordered([{ dictionary_item_id: paper, label: "Paper", qty: 1, unit_price: 1000000 }]);
+      const send = (supplierRef, price) => matched({ poId: po.po_id, supplierRef, lines: part(1, price, 0) });
+      expect((await send("L-1", 400000)).matched).toBe(true);
+      expect((await send("L-2", 600000)).matched).toBe(true);
+      expect((await send("L-3", 100000)).matched).toBe(false);
+    }));
+  });
+
+  describe("one supplier, one number (INV-34)", () => {
+    const known = { code: "BILL_ALREADY_ENTERED", status: 409, details: expect.objectContaining({ supplier_ref: ["invalid"] }) };
+
+    test("the same number from the same supplier is refused, on the order or off it, and names the first", () => isolated(async () => {
+      const po = await ordered(twoOf(paper, "Paper"));
+      const first = await enter({ poId: po.po_id, supplierRef: "FA 2043/017" });
+      await bills.post(c, { supplierInvoiceId: first.supplier_invoice_id, actor: maker });
+      const { doc_number: ours } = await bills.get(c, first.supplier_invoice_id);
+      await refused(() => enter({ poId: po.po_id, supplierRef: "FA 2043/017" }), { ...known, message: expect.stringContaining(ours) });
+      await refused(() => enter({ poId: po.po_id, supplierRef: " fa2043/017 " }), known);
+      await refused(() => enter({ noPoReason: "RENT", dueOn: DUE, supplierRef: "FA 2043/017" }), known);
+      // Another number, another supplier, another year: another bill.
+      await enter({ poId: po.po_id, supplierRef: "FA 2043/018" });
+      await enter({ supplierId: other, noPoReason: "RENT", dueOn: DUE, supplierRef: "FA 2043/017" });
+      await enter({ poId: po.po_id, supplierRef: "FA 2043/017", invoiceDate: "2044-01-10" });
+      // Two without a number cannot be told apart by it.
+      await enter({ poId: po.po_id });
+      await enter({ poId: po.po_id });
+    }));
+
+    test("nor can a correction take it, or one entered before this rule be sent or posted; reversed, it is free", () => isolated(async () => {
+      const first = await enter({ noPoReason: "RENT", dueOn: DUE, supplierRef: "F-9" });
+      const second = await enter({ noPoReason: "RENT", dueOn: DUE, supplierRef: "F-10" });
+      const id = second.supplier_invoice_id;
+      await refused(() => bills.updateDraft(c, { supplierInvoiceId: id, patch: { supplier_ref: "f-9" }, actor: maker }), known);
+      // Correcting anything else of one's own number is no second bill.
+      expect(await bills.updateDraft(c, { supplierInvoiceId: id, patch: { supplier_ref: "F-10", due_on: DAY }, actor: maker })).toMatchObject({ due_on: DAY });
+      await c.query("UPDATE supplier_invoice SET supplier_ref = 'F-9' WHERE supplier_invoice_id = $1", [id]);
+      await bills.post(c, { supplierInvoiceId: first.supplier_invoice_id, actor: maker });
+      await refused(() => bills.submit(c, { supplierInvoiceId: id, actor: maker }), known);
+      await refused(() => bills.post(c, { supplierInvoiceId: id, actor: maker }), known);
+      await bills.reverse(c, { supplierInvoiceId: first.supplier_invoice_id, entryDate: DAY, actor: maker });
+      await bills.post(c, { supplierInvoiceId: id, actor: maker });
+    }));
+  });
+
+  describe("the tax its order withholds (INV-33)", () => {
+    const withheld = async (id) => Number((await bills.get(c, id)).wht_total);
+    /** 1,000,000 before VAT, 5.5% of it kept for the tax office: 55,000. */
+    const taxed = async () => {
+      const po = await ordered(twoOf(paper, "Paper"));
+      await c.query("UPDATE purchase_order SET air_rate = 5.5, net_payable = total_ttc - 55000 WHERE po_id = $1", [po.po_id]);
+      return po.po_id;
+    };
+    const paperLines = (qty, price = 500000) => [{ dictionary_item_id: paper, label: "Paper", qty, unit_price: price, vat_amount: qty * 96250 }];
+
+    test("is on its bill, each part with its share, and the net is all the supplier is owed", () => isolated(async () => {
+      const poId = await taxed();
+      expect(await bills.orderToBill(c, poId)).toMatchObject({ withheld_rate: "5.5000" });
+      const whole = await enter({ poId, lines: paperLines(2) });
+      expect(await withheld(whole.supplier_invoice_id)).toBe(55000);
+      await bills.post(c, { supplierInvoiceId: whole.supplier_invoice_id, actor: maker });
+      const [row] = await bills.list(c, { supplier_id: supplier });
+      // What the order's own request pays: 1,192,500 less 55,000.
+      expect(row).toMatchObject({ amount_ttc: "1192500.00", owed: "1137500.00" });
+      const { rows } = await c.query("SELECT credit::numeric AS credit FROM journal_line WHERE entry_id = $1 AND account_code = '4474'", [row.entry_id]);
+      expect(rows.map((r) => Number(r.credit))).toEqual([55000]);
+
+      const half = await enter({ poId: await taxed(), lines: paperLines(1) });
+      expect(await withheld(half.supplier_invoice_id)).toBe(27500);
+    }));
+
+    test("follows the lines until somebody types another amount, which stays", () => isolated(async () => {
+      const poId = await taxed();
+      const { supplier_invoice_id: id } = await enter({ poId, lines: paperLines(2) });
+      await bills.updateDraft(c, { supplierInvoiceId: id, lines: paperLines(1), actor: maker });
+      expect(await withheld(id)).toBe(27500);
+      await bills.updateDraft(c, { supplierInvoiceId: id, patch: { wht_total: 0 }, actor: maker });
+      expect(await withheld(id)).toBe(0);
+      await bills.updateDraft(c, { supplierInvoiceId: id, lines: paperLines(2), actor: maker });
+      expect(await withheld(id)).toBe(0);
+      // Said when it is entered, it is what was said.
+      expect(await withheld((await enter({ poId, whtTotal: 0, lines: paperLines(2) })).supplier_invoice_id)).toBe(0);
+      // Moved onto the order afterwards, it takes what the order keeps.
+      const rent = await enter({ noPoReason: "RENT", dueOn: DUE, lines: paperLines(2) });
+      await bills.updateDraft(c, { supplierInvoiceId: rent.supplier_invoice_id, patch: { po_id: poId }, actor: maker });
+      expect(await withheld(rent.supplier_invoice_id)).toBe(55000);
+    }));
+  });
+
+  test("its paper says what it comes to before it is posted, the same as after (INV-35)", () => isolated(async () => {
+    const { loadRecord } = require("../../src/modules/documents/template/template.service");
+    const paperOf = async (id) => (await loadRecord(c, "SUPPLIER_INVOICE", id)).data;
+    const { supplier_invoice_id: id } = await enter({ noPoReason: "RENT", dueOn: DUE, whtTotal: 5500 });
+    const said = { totals: { service_ht: 100000, vat_total: 19250, wht_total: 5500, total_ttc: 119250, net_payable: 113750 }, amount_in_words: 113750 };
+    expect(await paperOf(id)).toMatchObject({ draft: true, ...said });
+    await bills.post(c, { supplierInvoiceId: id, actor: maker });
+    expect(await paperOf(id)).toMatchObject({ draft: false, ...said });
+  }));
+
   describe("entered on its order, or with the reason it has none (BIL-06)", () => {
     test("without an order it is refused until it says why and when it is due, and shows both once it is owed", () => isolated(async () => {
       await refused(() => enter(), { code: "ORDER_OR_REASON", status: 422, details: { no_po_reason: ["required"] } });
