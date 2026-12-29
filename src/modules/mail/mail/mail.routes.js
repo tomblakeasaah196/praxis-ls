@@ -381,6 +381,12 @@ router.post("/drafts", composer, requirePermission(M, "create"), v.draft, c.save
 router.get("/drafts/:id", composer, requirePermission(M, "view"), c.getDraft);
 router.delete("/drafts/:id", composer, requirePermission(M, "edit"), c.discardDraft);
 
+// Written in Outlook or another mail program, and finished here (MAI-33). Whose
+// they are is decided in the service: the mailbox's readers, and to continue
+// one, its senders.
+router.get("/server-drafts", composer, requirePermission(M, "view"), c.listServerDrafts);
+router.post("/server-drafts/:id/continue", composer, requirePermission(M, "create"), v.continueServerDraft, c.continueServerDraft);
+
 router.get("/outbox", composer, requirePermission(M, "view"), c.outbox);
 
 // The conversations a new email can be attached to, in one mailbox this person
@@ -396,7 +402,7 @@ router.post("/send/:id/cancel", composer, requirePermission(M, "edit"), c.cancel
 // message back on the wire, so it is the same authority as sending one — an
 // operator who may cancel a colleague's queued mail must not be able to release
 // mail they could not have written.
-router.post("/send/:id/retry", composer, requirePermission(M, "create"), c.retrySend);
+router.post("/send/:id/retry", composer, requirePermission(M, "create"), v.retrySend, c.retrySend);
 
 // Attachments live under their draft, because that is what owns them and what
 // authorises them: the service checks the draft is the caller's before it will
