@@ -14,7 +14,7 @@
 import * as React from "react";
 import {
   CallEngine, RING_TIMEOUT_S, MEDIA_BEAT_MS, openMic, primeRemoteAudio, primeNoiseContext,
-  type NoiseFilterReason, type NoiseFilterStatus, type QualitySample, type VoiceLevels,
+  type NoiseFilterReason, type NoiseFilterStatus, type QualitySample, type SessionDescription, type VoiceLevels,
 } from "./call-engine";
 import { presentRing, dismissRingNotification, parseCallLink, type RingChannel } from "./ring-surface";
 import { takeCallIntent } from "./call-intent";
@@ -31,7 +31,9 @@ import {
 } from "./audio-route";
 import { UploadOutbox, indexedDbStore, itemId, type OutboxItem } from "./call-upload-outbox";
 import i18n from "@/lib/i18n";
-import { getCommsSocket, commsSocketReady } from "@/lib/comms-socket";
+import {
+  getCommsSocket, commsSocketReady, closeCallLine, onCommsSocketClosed, openCallLine, renewCommsSocket,
+} from "@/lib/comms-socket";
 import { ApiError } from "@/lib/api-client";
 import { reportFailure } from "@/lib/fault-capture";
 import { reportClientError } from "@/lib/error-reporting";
@@ -138,19 +140,21 @@ export const LIVE_WAIT_MS = 5_000;
 /** While the sound is away, how often the call's own state is read: the other
  *  side may have hung up, and the event for that needs the same network. */
 export const RECOVERING_CHECK_MS = 5_000;
+/** Without sound for this long and not a word from the other side either: the
+ *  live connection may be a dead one that has not noticed. Opened again. */
+const QUIET_LINE_MS = 6_000;
 
 let state: SessionState = INITIAL;
 let engine: CallEngine | null = null;
-let engineReady = false;
 let ringTimer: ReturnType<typeof setInterval> | null = null;
 let ringExpiryTimer: ReturnType<typeof setTimeout> | null = null;
 let endTimer: ReturnType<typeof setTimeout> | null = null;
 /** When this tab started ringing for the current call (reconcile's grace). */
 let ringStartedAt = 0;
-/** The caller's offer, received before we have an engine to give it to. */
-let pendingOffer: { callId: string; sdp: string } | null = null;
-/** The caller's candidates, received while the phone was still ringing. */
-let pendingIce: { callId: string; candidates: Array<unknown | null> } | null = null;
+/** What the caller said about the way between us while the phone was still
+ *  ringing here, in its order: given to the engine the answer creates (E2). */
+type PeerSignal = SessionDescription | { candidate: unknown | null };
+let early: { callId: string; signals: PeerSignal[] } | null = null;
 /** Rings this tab has answered, declined or seen end: never presented again,
  *  even while the row still says RINGING for a moment. */
 const handledRings = new Set<string>();
@@ -413,15 +417,78 @@ function answered(): void {
 
 function stopRecoveryCheck() {
   if (recoveryCheckTimer) clearInterval(recoveryCheckTimer);
-  recoveryCheckTimer = null;
+  if (quietLineTimer) clearTimeout(quietLineTimer);
+  recoveryCheckTimer = quietLineTimer = null;
+}
+
+/* ── What the two devices say to each other (point 14) ───────────────────── */
+
+/** The line opened with the call's key while the page is locked. */
+let lockedLine: { callId: string; socket: ReturnType<typeof getCommsSocket> } | null = null;
+/** When the other side was last heard on this call's signals. */
+let heardAt = 0;
+let quietLineTimer: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * Send one of the call's signals, over a line that is up or not at all.
+ *
+ * socket.io keeps what is emitted while it is down and sends it all when it is
+ * back. For a call that is a burst of offers and answers from attempts that are
+ * over, and it undid the repair that was just being made (14d). What is lost
+ * here is made up for: on every return of the line both sides say it anew.
+ */
+function say(event: string, payload: Record<string, unknown>): void {
+  const line = lockedLine?.socket ?? getCommsSocket();
+  if (line.connected) line.emit(event, payload);
+}
+
+/** Praxis was locked during a call: its signals get a line of their own. */
+function openLockedLine(): void {
+  const callId = state.call?.call_id;
+  const key = callId ? keyOf(callId) : null;
+  if (!engine || !callId || !key || lockedLine) return;
+  const socket = openCallLine(key);
+  lockedLine = { callId, socket };
+  wireSignals(socket);
+  socket.on("connect", lineIsBack);
+}
+
+function closeLockedLine(): void {
+  if (!lockedLine) return;
+  lockedLine = null;
+  closeCallLine();
+}
+
+/** The line is up again during a call: what was said meanwhile is gone. */
+function lineIsBack(): void {
+  const callId = state.call?.call_id;
+  if (!engine || !callId) return;
+  engine.liveConnectionBack();
+  if (state.phase === "in_call") announceMute(callId, true);
+  void checkCall(callId);
+}
+
+function peerSaid(callId: string | undefined, signal: PeerSignal): void {
+  if (!callId || state.call?.call_id !== callId) return;
+  heardAt = Date.now();
+  if (engine) return give(engine, signal);
+  // Still ringing here. A newer offer makes what came before it old.
+  if (early?.callId !== callId || ("sdp" in signal && early.signals.some((s) => "sdp" in s))) {
+    early = { callId, signals: [] };
+  }
+  early.signals.push(signal);
+}
+
+function give(e: CallEngine, signal: PeerSignal): void {
+  if ("sdp" in signal) void e.applyRemoteDescription(signal);
+  else void e.addRemoteIceCandidate(signal.candidate);
 }
 
 function stopEngine() {
   engine?.stop();
   engine = null;
-  engineReady = false;
-  pendingOffer = null;
-  pendingIce = null;
+  early = null;
+  closeLockedLine();
   stopMediaBeat();
   stopRecoveryCheck();
   clearRing();
@@ -443,7 +510,7 @@ function stopEngine() {
 function announceMute(callId: string, sync = false): void {
   if (!engine || state.call?.call_id !== callId) return;
   const payload = { callId, muted: state.muted };
-  getCommsSocket().emit("call:mute", sync ? { ...payload, sync: true } : payload);
+  say("call:mute", sync ? { ...payload, sync: true } : payload);
 }
 
 /* ── Where the sound plays (audio-route.ts) ──────────────────────────────── */
@@ -771,8 +838,6 @@ function presentIncoming(ring: IncomingRing): boolean {
   if (ring.noiseSuppression !== undefined) tenantNoiseDefault = ring.noiseSuppression === true;
   clearEndTimer();
   ringStartedAt = Date.now();
-  // Candidates for an earlier ring are not this call's.
-  if (pendingIce && pendingIce.callId !== id) pendingIce = null;
   set({
     ...INITIAL,
     summaryTick: state.summaryTick,
@@ -792,7 +857,7 @@ function presentIncoming(ring: IncomingRing): boolean {
 /** Tell the server which channel this ring landed on (the ring-channel
  *  metric only; it stops nothing on any other device — audit A12). */
 function ackRing(callId: string, channel: RingChannel) {
-  getCommsSocket().emit("call:ring_ack", { callId, channel });
+  say("call:ring_ack", { callId, channel });
 }
 
 /* ── Actions ─────────────────────────────────────────────────────────────── */
@@ -876,7 +941,6 @@ export async function dial(groupId: string, peerName: string | null, peerPhoto: 
   engine = e;
   try {
     await e.start(call.ice, mic);
-    engineReady = true;
   } catch (err) {
     stopEngine();
     void endOnServer({ callId: call.call_id, what: "hangup", key: keyOf(call.call_id) });
@@ -953,19 +1017,13 @@ export async function answer(opts: { record?: boolean } = {}): Promise<void> {
   const e = makeEngine(false, id, { audio, noiseCtx });
   engine = e;
   e.expectMedia();
+  // In their order; the engine keeps them until it has started.
+  if (early?.callId === id) for (const signal of early.signals) give(e, signal);
+  early = null;
   try {
     await e.start(row.ice, mic);
-    engineReady = true;
-    const buffered = pendingIce && pendingIce.callId === id ? pendingIce.candidates : [];
-    pendingIce = null;
-    for (const c of buffered) void e.addRemoteIceCandidate(c);
-    if (pendingOffer && pendingOffer.callId === id) {
-      const sdp = pendingOffer.sdp;
-      pendingOffer = null;
-      await e.applyRemoteDescription({ type: "offer", sdp });
-    }
     // Listening now: the caller re-sends its offer if we never got it (E3).
-    getCommsSocket().emit("call:ready", { callId: id });
+    await e.askForOffer();
   } catch (startErr) {
     stopEngine();
     // A person refusing the microphone is their choice, not a fault.
@@ -1117,14 +1175,12 @@ function makeEngine(
   callId: string,
   primed: { audio: HTMLAudioElement | null; noiseCtx: AudioContext | null },
 ) {
-  const socket = getCommsSocket();
   const e = new CallEngine(
     {
-      onSignal: (sdp, kind) => {
-        if (kind === "offer") socket.emit("call:offer", { callId, sdp });
-        else socket.emit("call:answer", { callId, sdp });
-      },
-      onIce: (candidate) => socket.emit("call:ice", { callId, candidate }),
+      onSignal: (sdp, kind, round) => say(`call:${kind}`, { callId, sdp, ...(round === undefined ? {} : { round }) }),
+      onIce: (candidate) => say("call:ice", { callId, candidate }),
+      onAskOffer: () => say("call:ready", { callId }),
+      onRejoin: () => say("call:rejoin", { callId }),
       onConnected: () => {
         if (state.call?.call_id !== callId) return;
         // Media is up: no ring is in progress, whatever this tab was told.
@@ -1178,6 +1234,10 @@ function makeEngine(
         if (recovering) {
           void checkCall(callId);
           recoveryCheckTimer = setInterval(() => void checkCall(callId), RECOVERING_CHECK_MS);
+          const since = Date.now();
+          quietLineTimer = setTimeout(() => {
+            if (heardAt < since) renewCommsSocket();
+          }, QUIET_LINE_MS);
         }
         // Back after a drop: whatever was said about a microphone meanwhile
         // may not have arrived, in either direction.
@@ -1392,17 +1452,72 @@ export function wireCallSocket(): void {
   if (wiredSocket !== s) {
     wiredSocket = s;
     wireSocket(s);
+    wireSignals(s);
   }
   if (!pageWired) {
     pageWired = true;
     wirePage();
+    onCommsSocketClosed(openLockedLine);
   }
   resumeCallUploads();
   catchUp(true);
 }
 
-function wireSocket(s: ReturnType<typeof getCommsSocket>): void {
+/**
+ * What concerns only the call this tab is on. Heard on the page's own line, and
+ * on a locked page on the line opened with the call's key (14h).
+ */
+function wireSignals(s: ReturnType<typeof getCommsSocket>): void {
+  s.on("call:offer", (p: { call_id: string; sdp: string; round?: number }) =>
+    peerSaid(p?.call_id, { type: "offer", sdp: p.sdp, round: p.round }));
+  s.on("call:answer", (p: { call_id: string; sdp: string; round?: number }) =>
+    peerSaid(p?.call_id, { type: "answer", sdp: p.sdp, round: p.round }));
+  s.on("call:ice", (p: { call_id: string; candidate: unknown | null }) =>
+    peerSaid(p?.call_id, { candidate: p.candidate }));
 
+  // The callee is listening, or has lost our sound: it needs an offer (E3).
+  s.on("call:ready", (p: { call_id: string }) => {
+    if (!p || state.call?.call_id !== p.call_id) return;
+    heardAt = Date.now();
+    engine?.peerReady();
+  });
+  // They were refreshed, or are on another device, and have a new connection.
+  s.on("call:rejoin", (p: { call_id: string }) => {
+    if (!p || state.call?.call_id !== p.call_id) return;
+    heardAt = Date.now();
+    engine?.peerRejoined();
+  });
+
+  // The other side muted or unmuted. Only for the call this tab is in, and
+  // only while its engine is up: a late event cannot mark an ended call.
+  s.on("call:mute", (p: { call_id: string; muted?: unknown; sync?: unknown }) => {
+    if (!p || !engine || state.call?.call_id !== p.call_id || typeof p.muted !== "boolean") return;
+    if (state.peerMuted !== p.muted) set({ peerMuted: p.muted });
+    // They were away and ask where we stand. The answer never asks back.
+    if (p.sync === true) announceMute(p.call_id);
+  });
+
+  s.on("call:ended", onTerminal);
+  s.on("call:cancelled", onTerminal);
+  s.on("call:declined", onTerminal);
+  s.on("call:no_answer", onTerminal);
+}
+
+function onTerminal(p: { call_id: string; status?: string; reason?: string; duration_seconds?: number | null; ended_at?: string | null }): void {
+  overCalls.add(p.call_id);
+  if (state.elsewhere?.callId === p.call_id) set({ elsewhere: null });
+  if (state.call?.call_id !== p.call_id) return;
+  const row: Call = {
+    ...state.call,
+    status: (p.status as CallStatus) || state.call.status,
+    end_reason: (p.reason as Call["end_reason"]) ?? state.call.end_reason,
+    duration_seconds: p.duration_seconds ?? state.call.duration_seconds ?? null,
+    ended_at: p.ended_at ?? state.call.ended_at ?? null,
+  };
+  endHere(p.call_id, { call: row, endedReason: p.reason ?? "hangup" });
+}
+
+function wireSocket(s: ReturnType<typeof getCommsSocket>): void {
   s.on("call:ringing", (p: { call_id: string; group_id?: string; from: { user_id: string; name?: string | null }; ring_timeout_s?: number; recording_enabled?: boolean; noise_suppression?: boolean }) => {
     const shown = presentIncoming({
       call: {
@@ -1452,51 +1567,6 @@ function wireSocket(s: ReturnType<typeof getCommsSocket>): void {
     set({ calledMeanwhile: { callId: p.call_id, groupId: p.group_id, name: p.from.name ?? null } });
   });
 
-  s.on("call:offer", (p: { call_id: string; sdp: string }) => {
-    if (state.call?.call_id !== p.call_id) return;
-    if (engineReady && engine) {
-      engine.applyRemoteDescription({ type: "offer", sdp: p.sdp }).catch(() => {
-        /* @silent:parse — a description that does not apply (the call closed,
-           a stale glare); the ICE timers report a real failure. */
-      });
-    } else {
-      pendingOffer = { callId: p.call_id, sdp: p.sdp };
-    }
-  });
-
-  s.on("call:answer", (p: { call_id: string; sdp: string }) => {
-    if (!engineReady || !engine || state.call?.call_id !== p.call_id) return;
-    engine.applyRemoteDescription({ type: "answer", sdp: p.sdp }).catch(() => {
-      /* @silent:parse — a late or duplicated answer is a no-op. */
-    });
-  });
-
-  s.on("call:ice", (p: { call_id: string; candidate: unknown | null }) => {
-    if (state.call?.call_id !== p.call_id) return;
-    if (engine) {
-      void engine.addRemoteIceCandidate(p.candidate);
-      return;
-    }
-    // Still ringing here: keep them for the engine the answer creates (E2).
-    if (!pendingIce || pendingIce.callId !== p.call_id) pendingIce = { callId: p.call_id, candidates: [] };
-    pendingIce.candidates.push(p.candidate);
-  });
-
-  // The callee's engine is listening (E3).
-  s.on("call:ready", (p: { call_id: string }) => {
-    if (!p || state.call?.call_id !== p.call_id) return;
-    engine?.peerReady();
-  });
-
-  // The other side muted or unmuted. Only for the call this tab is in, and
-  // only while its engine is up: a late event cannot mark an ended call.
-  s.on("call:mute", (p: { call_id: string; muted?: unknown; sync?: unknown }) => {
-    if (!p || !engine || state.call?.call_id !== p.call_id || typeof p.muted !== "boolean") return;
-    if (state.peerMuted !== p.muted) set({ peerMuted: p.muted });
-    // They were away and ask where we stand. The answer never asks back.
-    if (p.sync === true) announceMute(p.call_id);
-  });
-
   s.on("call:accepted", (p: { call_id: string; recording_enabled?: boolean }) => {
     const id = p && p.call_id;
     if (!id) return;
@@ -1523,21 +1593,6 @@ function wireSocket(s: ReturnType<typeof getCommsSocket>): void {
     if (engine) answered();
   });
 
-  const onTerminal = (p: { call_id: string; status?: string; reason?: string; duration_seconds?: number | null; ended_at?: string | null }) => {
-    overCalls.add(p.call_id);
-    if (state.elsewhere?.callId === p.call_id) set({ elsewhere: null });
-    if (state.call?.call_id !== p.call_id) return;
-    const row: Call | null = state.call
-      ? {
-          ...state.call,
-          status: (p.status as CallStatus) || state.call.status,
-          end_reason: (p.reason as Call["end_reason"]) ?? state.call.end_reason,
-          duration_seconds: p.duration_seconds ?? state.call.duration_seconds ?? null,
-          ended_at: p.ended_at ?? state.call.ended_at ?? null,
-        }
-      : null;
-    endHere(p.call_id, { call: row, endedReason: p.reason ?? "hangup" });
-  };
   s.on("call:summary_ready", (p: { call_id: string; status?: string; redraft?: boolean }) => {
     if (!p || !p.call_id) return;
     set({ summaryTick: state.summaryTick + 1 });
@@ -1546,19 +1601,15 @@ function wireSocket(s: ReturnType<typeof getCommsSocket>): void {
   s.on("call:transcription_failed", (p: { call_id: string; reason?: string }) => {
     if (p && p.call_id) set({ transcriptionIssue: { call_id: p.call_id, reason: p.reason || "" } });
   });
-  s.on("call:ended", onTerminal);
-  s.on("call:cancelled", onTerminal);
-  s.on("call:declined", onTerminal);
-  s.on("call:no_answer", onTerminal);
 
   // A13: every moment this tab may have missed a `call:ringing` — now (the
   // socket may have connected before these handlers existed), each
   // (re)connect, the return to the foreground, and the network coming back.
   s.on("connect", () => catchUp(true));
-  // The socket came back mid-call: what the other side sent meanwhile is
-  // gone, so say where this microphone stands and ask for theirs.
+  // Unlocked, or the network is back: the page's own line carries the call.
   s.on("connect", () => {
-    if (engine && state.call && state.phase === "in_call") announceMute(state.call.call_id, true);
+    closeLockedLine();
+    lineIsBack();
   });
 }
 

@@ -55,6 +55,9 @@ vi.mock("@/lib/comms-socket", () => ({
   getCommsSocket: () => W.socket,
   disconnectCommsSocket: () => {},
   commsSocketReady: async () => true,
+  onCommsSocketClosed: () => {},
+  closeCallLine: () => {},
+  renewCommsSocket: () => {},
 }));
 
 vi.mock("@/lib/smartcomm-api", async (importOriginal) => ({
@@ -185,8 +188,8 @@ describe("call session", () => {
     expect(pcs[0].remoteDescription?.sdp).toBe("CALLER_OFFER");
     // The answer went out over the socket, with the engine's SDP.
     expect(emitted("call:answer")).toEqual([{ callId: "c1", sdp: pcs[0].localDescription!.sdp }]);
-    // …and the callee said it is listening (E3).
-    expect(emitted("call:ready")).toEqual([{ callId: "c1" }]);
+    // …and with the offer in hand there is nothing to ask for (E3).
+    expect(emitted("call:ready")).toEqual([]);
 
     // Media connects: the tab moves to in_call.
     act(() => pcs[0].setIceState("connected"));
@@ -254,7 +257,7 @@ describe("call session", () => {
     });
     expect(result.current.phase).toBe("outgoing");
     expect(result.current.peerName).toBe("Aïcha");
-    expect(emitted("call:offer")).toEqual([{ callId: "c1", sdp: pcs[0].offers[0] }]);
+    expect(emitted("call:offer")).toEqual([{ callId: "c1", sdp: pcs[0].offers[0], round: 1 }]);
   });
 
   it("a busy dial surfaces the translated error and returns to idle", async () => {
@@ -759,7 +762,10 @@ describe("negotiation across the socket (E1–E3)", () => {
     act(() => fire("call:accepted", { call_id: "c1" }));
     expect(emitted("call:offer")).toHaveLength(1);
 
-    act(() => fire("call:ready", { call_id: "c1" }));
+    await act(async () => {
+      fire("call:ready", { call_id: "c1" });
+      await settle();
+    });
     expect(emitted("call:offer")).toHaveLength(2);
     expect(emitted("call:offer")[1]).toEqual(emitted("call:offer")[0]);
 
@@ -1290,16 +1296,11 @@ describe("the other side's microphone (call:mute)", () => {
     const { result } = await connectAsCallee(mod);
     W.calls.length = 0;
 
-    await act(async () => {
-      pcs[0].setIceState("disconnected");
-      await settle(3);
-    });
-    expect(result.current.recovering).toBe(true);
+    pcs[0].setSound(false);
+    await vi.waitFor(() => expect(result.current.recovering).toBe(true), { timeout: 5_000 });
     expect(emitted("call:mute")).toEqual([]);
-    await act(async () => {
-      pcs[0].setIceState("connected");
-      await settle(3);
-    });
+    pcs[0].setSound(true);
+    await vi.waitFor(() => expect(result.current.recovering).toBe(false), { timeout: 2_000 });
     expect(result.current.recovering).toBe(false);
     expect(emitted("call:mute")).toEqual([{ callId: "c1", muted: false, sync: true }]);
     await act(async () => {
