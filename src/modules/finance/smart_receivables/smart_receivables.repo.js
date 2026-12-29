@@ -5,18 +5,104 @@
 "use strict";
 const { insertOne, updateOne, getById, page, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
 const { POSTED_SQL, invoiceDateSql, settledSql, owedSql } = require("../../../shared/finance/invoice-owed.sql");
+const { requestPaidSql, requestAskedSql } = require("../../../shared/finance/entry-stands.sql");
+const { receivedMoneySql, receiptStatusSql, restSql } = require("../../../shared/finance/receipts.sql");
 
 const insertReceipt = (client, data) => insertOne(client, "payment_receipt", data);
 const getReceipt = (client, id) => getById(client, "payment_receipt", "receipt_id", id);
 
-/** Money of a receipt put on an invoice. More of the same receipt on the same invoice adds to it. */
-async function insertAllocation(client, { receipt_id: receiptId, invoice_id: invoiceId, amount }) {
+/**
+ * Money of a receipt put on an invoice. More of the same receipt on the same
+ * invoice adds to it. `on_issue` is the part put there the day the invoice was
+ * issued, which its paper takes off (16320).
+ */
+async function insertAllocation(client, { receipt_id: receiptId, invoice_id: invoiceId, amount, on_issue: onIssue = 0 }) {
   const { rows } = await client.query(
-    `INSERT INTO payment_allocation AS pa (receipt_id, invoice_id, amount) VALUES ($1, $2, $3)
-     ON CONFLICT (receipt_id, invoice_id) DO UPDATE SET amount = pa.amount + EXCLUDED.amount RETURNING *`,
-    [receiptId, invoiceId, amount],
+    `INSERT INTO payment_allocation AS pa (receipt_id, invoice_id, amount, on_issue) VALUES ($1, $2, $3, $4)
+     ON CONFLICT (receipt_id, invoice_id) DO UPDATE SET amount = pa.amount + EXCLUDED.amount, on_issue = pa.on_issue + EXCLUDED.on_issue RETURNING *`,
+    [receiptId, invoiceId, amount, onIssue],
   );
   return rows[0];
+}
+
+/** The receipts that pay an invoice, held, the last received first, each with what it pays there. */
+async function paying(client, invoiceId) {
+  const { rows } = await client.query(
+    `SELECT pa.allocation_id, pa.receipt_id, pa.amount::float AS amount FROM payment_allocation pa JOIN payment_receipt r ON r.receipt_id = pa.receipt_id
+      WHERE pa.invoice_id = $1 AND pa.amount > 0 AND ${receivedMoneySql("r")}
+      ORDER BY r.received_on DESC, r.created_at DESC, r.receipt_id FOR UPDATE OF r, pa`,
+    [invoiceId],
+  );
+  return rows;
+}
+
+/** An invoice credited needs less of a receipt: that much is on the receipt again (16320). */
+const release = (client, { allocationId, amount }) =>
+  client.query("UPDATE payment_allocation SET amount = amount - $2, released = released + $2 WHERE allocation_id = $1", [allocationId, amount]);
+
+/**
+ * The money credit notes took off a file's invoices and that is still on its
+ * receipts, the oldest first: what the file's next invoice uses by itself
+ * (INV-54). Money that never was on one of the file's invoices is not in it:
+ * a person says which invoice it pays (E2E-98).
+ */
+async function freedOn(client, { clientId, dossierId, entityId, forUpdate = false }) {
+  if (!clientId || !dossierId || !entityId) return [];
+  const { rows } = await client.query(
+    `SELECT r.receipt_id, r.client_id, r.doc_number, r.entry_id, r.received_on,
+            (SELECT SUM(pa.released) FROM payment_allocation pa JOIN invoice i ON i.invoice_id = pa.invoice_id
+              WHERE pa.receipt_id = r.receipt_id AND i.dossier_id = $2 AND i.entity_id = $3)::float AS released
+       FROM payment_receipt r
+      WHERE r.client_id = $1 AND ${receivedMoneySql("r")} AND EXISTS (
+            SELECT 1 FROM payment_allocation pa JOIN invoice i ON i.invoice_id = pa.invoice_id
+             WHERE pa.receipt_id = r.receipt_id AND pa.released > 0 AND i.dossier_id = $2 AND i.entity_id = $3)
+      ORDER BY r.received_on, r.created_at, r.receipt_id${forUpdate ? " FOR UPDATE OF r" : ""}`,
+    [clientId, dossierId, entityId],
+  );
+  if (!rows.length) return [];
+  const left = await leftOnReceipts(client, [clientId]);
+  return rows.map(({ released, ...r }) => ({ ...r, left: Math.min(released, left.get(r.receipt_id) || 0) })).filter((r) => r.left > 0);
+}
+
+/** The receipt an entry recorded, whichever screen reverses it. `corrects` is the receipt whose reversal this entry is. */
+async function receiptOfEntry(client, entryId) {
+  const { rows } = await client.query(
+    `SELECT r.receipt_id, r.client_id, r.doc_number, je.entity_id, r.entry_id IS DISTINCT FROM $1 AS corrects
+       FROM payment_receipt r JOIN journal_entry je ON je.entry_id = r.entry_id
+      WHERE r.entry_id = $1 OR r.entry_id = (SELECT corrects_entry_id FROM journal_entry WHERE entry_id = $1)`, [entryId]);
+  return rows[0] || null;
+}
+
+/** The files whose invoices a receipt pays, or once paid. In one order, so two callers hold them the same way. */
+async function filesPaidBy(client, receiptId) {
+  const { rows } = await client.query(
+    `SELECT DISTINCT i.client_id, i.dossier_id, i.entity_id FROM payment_allocation pa JOIN invoice i ON i.invoice_id = pa.invoice_id
+      WHERE pa.receipt_id = $1 AND i.dossier_id IS NOT NULL ORDER BY i.dossier_id`, [receiptId]);
+  return rows;
+}
+
+/** Hold a receipt and the invoices it pays, in the order everything that moves its money does, so nobody uses it while it is taken back. */
+async function holdReceipt(client, receiptId) {
+  await client.query(
+    `SELECT 1 FROM invoice i WHERE i.invoice_id IN (SELECT invoice_id FROM payment_allocation WHERE receipt_id = $1)
+      ORDER BY i.payment_due_on ASC NULLS LAST, i.created_at ASC FOR NO KEY UPDATE`, [receiptId]);
+  await client.query("SELECT 1 FROM payment_receipt WHERE receipt_id = $1 FOR UPDATE", [receiptId]);
+}
+
+/** The client accounts an entry credited: where the money of a receipt landed. Never the exchange gain it may also have credited. */
+async function accountsCredited(client, entryId) {
+  const { rows } = await client.query("SELECT account_code FROM journal_line WHERE entry_id = $1 AND credit > 0 AND account_code LIKE '4%' ORDER BY credit DESC, account_code", [entryId]);
+  return rows.map((r) => r.account_code);
+}
+
+/** The entries that moved a receipt's money to the account of an invoice it pays, still in the books. */
+async function movesOf(client, { receiptId, sourceDocRef }) {
+  const { rows } = await client.query(
+    `SELECT je.entry_id FROM journal_entry je JOIN payment_receipt r ON r.receipt_id = $1
+      WHERE je.source_doc_ref = $2 AND je.status = 'validated' AND je.source = 'SYSTEM_RULE' AND je.entry_id <> r.entry_id AND je.corrects_entry_id IS NULL
+        AND NOT EXISTS (SELECT 1 FROM journal_entry rev WHERE rev.corrects_entry_id = je.entry_id AND rev.status = 'validated')
+      ORDER BY je.created_at, je.entry_id`, [receiptId, sourceDocRef]);
+  return rows.map((r) => r.entry_id);
 }
 
 const updateReceipt = (client, id, fields) => {
@@ -109,11 +195,29 @@ async function openInvoices(client, { clientId = null, entityId = null, forUpdat
   return rows;
 }
 
+/** `rest`: what each posted receipt of these clients holds that no invoice took. */
+const REST = `
+       SELECT r.receipt_id, r.client_id, je.entity_id, r.received_on, r.created_at, ${restSql("r")} AS amount
+         FROM payment_receipt r JOIN journal_entry je ON je.entry_id = r.entry_id
+        WHERE ${receivedMoneySql("r")} AND r.client_id = ANY($1::uuid[])`;
+/**
+ * `refunds`: those of their credit notes. `of` says which count: those asked for,
+ * which keep their money, or those paid. A note on no invoice is money we owe as
+ * it is, so its refund is not of a receipt.
+ */
+const REFUNDS = (of) => `
+       SELECT cn.client_id, cn.entity_id, cn.reverses_invoice_id, SUM(${of("cr")}) AS amount
+         FROM cash_request cr JOIN invoice cn ON cn.invoice_id = cr.source_id AND cn.type = 'CREDIT_NOTE'
+        WHERE cr.source_kind = 'CLIENT_REFUND' AND cr.status <> 'REJECTED' AND cn.client_id = ANY($1::uuid[]) AND cn.reverses_invoice_id IS NOT NULL
+        GROUP BY 1, 2, 3`;
+/** What of a refund came off receipts: all but what an overpaid invoice covers itself. `f` is a row of `refunds`, `i` its invoice. */
+const OFF_RECEIPTS = `GREATEST(f.amount - GREATEST(${settledSql("i")} - i.total_ttc, 0), 0)`;
+
 /**
  * What each posted receipt of these clients has left: its amount less the
- * invoices it paid. Money given back since is no longer there to use, so what
- * was refunded beyond an overpaid invoice (the credit note came first, and the
- * client paid the full amount all the same) comes off too, oldest receipt first.
+ * invoices it pays. Money given back since is no longer there to use, nor is
+ * what a refund still waiting to be paid keeps, so both come off too, oldest
+ * receipt first.
  *
  * @returns {Promise<Map<string, number>>} by receipt
  */
@@ -121,25 +225,9 @@ async function leftOnReceipts(client, clientIds) {
   const ids = [...new Set(clientIds.filter(Boolean))];
   if (!ids.length) return new Map();
   const { rows } = await client.query(
-    `WITH rest AS (
-       SELECT r.receipt_id, r.client_id, je.entity_id, r.received_on, r.created_at,
-              r.amount - COALESCE((SELECT SUM(pa.amount) FROM payment_allocation pa WHERE pa.receipt_id = r.receipt_id), 0) AS amount
-         FROM payment_receipt r JOIN journal_entry je ON je.entry_id = r.entry_id
-        WHERE r.status = 'POSTED_LOCKED' AND r.client_id = ANY($1::uuid[])
-     ), refunds AS (
-       SELECT cn.client_id, cn.entity_id, cn.reverses_invoice_id, SUM(p.amount) AS amount,
-              SUM(p.amount) FILTER (WHERE cn.reverses_invoice_id IS NULL) AS of_free_notes
-         FROM cash_request cr
-         JOIN cash_request_payment p ON p.cash_request_id = cr.cash_request_id
-         JOIN invoice cn ON cn.invoice_id = cr.source_id AND cn.type = 'CREDIT_NOTE'
-        WHERE cr.source_kind = 'CLIENT_REFUND' AND cn.client_id = ANY($1::uuid[])
-        GROUP BY 1, 2, 3
-     ), given_back AS (
-       SELECT f.client_id, f.entity_id,
-              SUM(GREATEST(f.amount - COALESCE(f.of_free_notes, 0) - GREATEST(COALESCE(${settledSql("i")} - i.total_ttc, 0), 0), 0)) AS amount
-         FROM refunds f LEFT JOIN invoice i ON i.invoice_id = f.reverses_invoice_id
-        GROUP BY 1, 2
-     )
+    `WITH rest AS (${REST}), refunds AS (${REFUNDS(requestAskedSql)}), given_back AS (
+       SELECT f.client_id, f.entity_id, SUM(${OFF_RECEIPTS}) AS amount
+         FROM refunds f JOIN invoice i ON i.invoice_id = f.reverses_invoice_id GROUP BY 1, 2)
      SELECT rest.receipt_id,
             GREATEST(LEAST(rest.amount, SUM(rest.amount) OVER w - COALESCE(given_back.amount, 0)), 0) AS left_to_use
        FROM rest LEFT JOIN given_back ON given_back.client_id = rest.client_id AND given_back.entity_id = rest.entity_id
@@ -147,6 +235,23 @@ async function leftOnReceipts(client, clientIds) {
     [ids],
   );
   return new Map(rows.map((r) => [r.receipt_id, Number(r.left_to_use)]));
+}
+/**
+ * How much more goes back to a client than their receipts hold, with the refunds
+ * paid and with those only asked for. Above zero when the money of a refund is
+ * not there: its receipt was reversed, or an invoice used it.
+ */
+async function refundsBeyond(client, { clientId, entityId }) {
+  const beyond = async (of) => {
+    const { rows } = await client.query(
+      `WITH rest AS (${REST}), refunds AS (${REFUNDS(of)})
+       SELECT GREATEST(COALESCE((SELECT SUM(${OFF_RECEIPTS}) FROM refunds f JOIN invoice i ON i.invoice_id = f.reverses_invoice_id WHERE f.entity_id = $2), 0)
+                     - COALESCE((SELECT SUM(amount) FROM rest WHERE entity_id = $2), 0), 0)::float AS n`,
+      [[clientId], entityId],
+    );
+    return rows[0].n;
+  };
+  return { paid: await beyond(requestPaidSql), asked: await beyond(requestAskedSql) };
 }
 const withWhatIsLeft = async (client, rows) => {
   const left = await leftOnReceipts(client, rows.map((r) => r.client_id));
@@ -158,10 +263,10 @@ const RECEIVED_ON_JOIN = `LEFT JOIN treasury_account ta ON ta.treasury_account_i
   LEFT JOIN corporate_entity ce ON ce.entity_id = ta.entity_id`;
 const RECEIVED_ON_COLUMNS = `ta.label AS account_label, ta.currency AS account_currency, ta.entity_id, COALESCE(ce.trading_name, ce.legal_name) AS entity_name`;
 
-/** A receipt as its page shows it: the account it landed in, and what is left of it. */
+/** A receipt as its page shows it: the account it landed in, whether its money was taken back, and what is left of it. */
 async function receiptInFull(client, id) {
   const { rows } = await client.query(
-    `SELECT r.*, ${RECEIVED_ON_COLUMNS} FROM payment_receipt r ${RECEIVED_ON_JOIN} WHERE r.receipt_id = $1`,
+    `SELECT r.*, ${receiptStatusSql("r")} AS status, ${RECEIVED_ON_COLUMNS} FROM payment_receipt r ${RECEIVED_ON_JOIN} WHERE r.receipt_id = $1`,
     [id],
   );
   return (await withWhatIsLeft(client, rows))[0] || null;
@@ -177,8 +282,8 @@ async function receiptInFull(client, id) {
  * passed `q.limit` straight from the query string, so a non-numeric or
  * unbounded value reached the SQL unclamped.
  *
- * `month=current` keeps the receipts of this month that reached the books: what
- * the Control Tower's tile adds up.
+ * `month=current` keeps the receipts of this month that reached the books and
+ * were not reversed since: what the Control Tower's tile adds up.
  *
  * @returns {Promise<{rows: Array<object>, total: number}>}
  */
@@ -188,9 +293,9 @@ async function listReceipts(client, { clientId = null, limit, offset, q: text = 
   const wh = ["1=1"];
   if (clientId) { params.push(clientId); wh.push("r.client_id = $" + params.length); }
   if (text) { params.push("%" + text + "%"); wh.push("c.name ILIKE $" + params.length); }
-  if (month === "current") wh.push("r.status = 'POSTED_LOCKED' AND r.received_on >= date_trunc('month', CURRENT_DATE)::date");
+  if (month === "current") wh.push(receivedMoneySql("r") + " AND r.received_on >= date_trunc('month', CURRENT_DATE)::date");
   const { rows } = await client.query(
-    `SELECT r.*, c.name AS client_name, ${RECEIVED_ON_COLUMNS}, ${TOTAL_COL} FROM payment_receipt r ${RECEIVED_ON_JOIN} ` +
+    `SELECT r.*, ${receiptStatusSql("r")} AS status, c.name AS client_name, ${RECEIVED_ON_COLUMNS}, ${TOTAL_COL} FROM payment_receipt r ${RECEIVED_ON_JOIN} ` +
       "LEFT JOIN client_master c ON c.client_id = r.client_id " +
       "WHERE " + wh.join(" AND ") +
       " ORDER BY r.received_on DESC, r.created_at DESC LIMIT $1 OFFSET $2",
@@ -200,11 +305,11 @@ async function listReceipts(client, { clientId = null, limit, offset, q: text = 
   return { ...found, rows: await withWhatIsLeft(client, found.rows) };
 }
 
-/** The invoices a receipt paid, by their numbers. */
+/** The invoices a receipt pays, by their numbers. One whose credit note took it all back is no longer among them. */
 async function allocationsForReceipt(client, receiptId) {
   const { rows } = await client.query(
     `SELECT pa.*, i.doc_number, ${invoiceDateSql("i")} AS invoice_date FROM payment_allocation pa
-       JOIN invoice i ON i.invoice_id = pa.invoice_id WHERE pa.receipt_id = $1 ORDER BY invoice_date, i.doc_number`,
+       JOIN invoice i ON i.invoice_id = pa.invoice_id WHERE pa.receipt_id = $1 AND pa.amount > 0 ORDER BY invoice_date, i.doc_number`,
     [receiptId],
   );
   return rows;
@@ -232,4 +337,5 @@ async function clientNames(client, ids) {
 module.exports = {
   insertReceipt, getReceipt, receiptInFull, updateReceipt, insertAllocation, treasuryAccount, onlyCompany, companyOfEntry,
   accountOfWhatIsLeft, openInvoices, addressee, clientNames, listReceipts, allocationsForReceipt,
+  paying, release, freedOn, receiptOfEntry, filesPaidBy, holdReceipt, accountsCredited, movesOf, refundsBeyond,
 };

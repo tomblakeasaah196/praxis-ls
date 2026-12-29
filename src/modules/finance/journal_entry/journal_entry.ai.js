@@ -39,7 +39,7 @@ module.exports = {
       schema: validator.schemas.aiReverse,
       permission: { module: "MOD-55", action: "approve" },
       confirm: true,
-      describe: "Reverse a validated entry with a linked contra entry (never edit in place, KB §23.16).",
+      describe: "Reverse a validated entry with a linked contra entry (never edit in place, KB §23.16). When it recorded a client's deposit or receipt, the invoices that money paid ask for it again; when it paid a client's refund, the refund can be asked for again.",
     },
   ],
 };

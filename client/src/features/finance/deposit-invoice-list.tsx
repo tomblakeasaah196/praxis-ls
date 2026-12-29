@@ -35,8 +35,6 @@ import { RefundDeposit } from "./refund-deposit";
 
 const TONE: Record<DepositInvoiceStatus, Tone> = { UNPAID: "warn", PART_PAID: "orange", PAID: "ok", CANCELLED: "mute" };
 
-const held = (r: DepositRow) => Math.max(0, r.received - r.applied - r.refunded);
-
 /** The number, with the day it was asked or, for an older one, received. */
 function Numbered({ r }: { r: DepositRow }) {
   return (
@@ -54,6 +52,17 @@ function Amount({ r }: { r: DepositRow }) {
       {r.status === "PART_PAID" && <span className="micro block">{tv("{{amount}} received", { amount: money(r.received) })}</span>}
       {r.refunded > 0 && <span className="micro block">{tv("{{amount}} given back", { amount: money(r.refunded) })}</span>}
       {r.vat_amount > 0 && <span className="micro block">{tv("VAT {{amount}}", { amount: money(r.vat_amount) })}</span>}
+    </>
+  );
+}
+
+/** What the next invoice can take, and what a refund asked for keeps (INV-56). */
+function Left({ r }: { r: DepositRow }) {
+  if (!(r.received > 0)) return null;
+  return (
+    <>
+      <span className="font-medium">{money(r.left_to_deduct)}</span>
+      {r.kept_for_refund > 0 && <span className="micro block">{tv("{{amount}} kept for a refund", { amount: money(r.kept_for_refund) })}</span>}
     </>
   );
 }
@@ -90,7 +99,7 @@ export function DepositInvoiceList() {
     { key: "file", label: tr("File"), render: (r) => <span className="num text-muted-foreground">{r.dossier_ref || ""}</span> },
     { key: "amount", label: tr("Amount"), className: "num text-right whitespace-nowrap", render: (r) => <Amount r={r} /> },
     { key: "applied", label: trc("Deducted", "advance"), className: "num text-right whitespace-nowrap", render: (r) => (r.received > 0 ? money(r.applied) : "") },
-    { key: "held", label: tr("Still Held"), className: "num text-right whitespace-nowrap", render: (r) => (r.received > 0 ? <span className="font-medium">{money(held(r))}</span> : "") },
+    { key: "held", label: tr("Left to Deduct"), className: "num text-right whitespace-nowrap", render: (r) => <Left r={r} /> },
     { key: "status", label: tr("Status"), render: (r) => <Pill tone={TONE[r.status]}>{statusWords(r.status)}</Pill> },
     {
       key: "_a",
@@ -148,7 +157,11 @@ export function DepositInvoiceList() {
             value={money(t?.unpaid_amount ?? 0)}
             hint={t?.unpaid_count ? tn(t.unpaid_count, "{{n}} deposit invoice", "{{n}} deposit invoices") : undefined}
           />
-          <KpiTile label={tr("Still Held")} value={money(t?.held_amount ?? 0)} />
+          <KpiTile
+            label={tr("Left to Deduct")}
+            value={money(t?.held_amount ?? 0)}
+            hint={t?.kept_amount ? tv("{{amount}} kept for a refund", { amount: money(t.kept_amount) }) : undefined}
+          />
         </KpiRow>
       }
       toolbar={

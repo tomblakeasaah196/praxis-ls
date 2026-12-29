@@ -72,7 +72,7 @@ export function ThreadArrange({
         <Select
           aria-label={tr("Go to a Letter")}
           title={tr("Go to a letter, or press it on the keyboard")}
-          className={cn("h-8 w-16 px-2 text-xs", letter && "index-row-open border-primary")}
+          className={cn("h-8 w-16 px-2 text-xs", letter && "border-primary font-semibold text-primary-ink")}
           value={letter || ""}
           onChange={(e) => onLetter(e.target.value || null)}
         >

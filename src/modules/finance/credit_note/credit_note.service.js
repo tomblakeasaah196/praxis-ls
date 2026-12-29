@@ -269,9 +269,9 @@ async function postCore(client, note, { sourceDocRef = null, actor = {}, ip = nu
     service_ht: determined.totals.subtotal_ht, disbursement_total: determined.totals.disbursement_total,
     vat_total: determined.totals.tax_total, total_ttc: determined.totals.total,
   });
-  // What the invoice no longer needs of the client's deposits goes back to them,
-  // so the invoice made again deducts it (INV-30).
-  if (original) await depositMoves.invoiceCredited(client, { creditNote: updated, disbursement: Number(determined.totals.disbursement_total), onDate: date, actor, ip });
+  // What the invoice no longer needs of the client's money goes back to their
+  // deposits and receipts, so the invoice made again deducts it (INV-30, INV-54).
+  if (original) await depositMoves.invoiceCredited(client, { creditNote: updated, invoice: original, disbursement: Number(determined.totals.disbursement_total), onDate: date, actor, ip });
   // The shipment it concerns, kept as it stands today like its invoice's (BIL-14).
   await shipmentDetails.snapshotOnto(client, { table: "invoice", id, dossierId: cn.dossier_id });
   await documents.capture(client, { entityRef: ref(id), docType: "CREDIT_NOTE", status: "VERIFIED" });

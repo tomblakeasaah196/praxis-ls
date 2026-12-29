@@ -545,30 +545,36 @@ function ReceiptDrawer({
               </Fact>
             )}
           </div>
-          <div>
-            <div className="micro mb-2">{tr("Invoices Paid")}</div>
-            {(rec.allocations || []).length ? (
-              <ol className="space-y-1.5">
-                {(rec.allocations || []).map((a, i) => (
-                  <li
-                    key={a.allocation_id || i}
-                    className="flex items-center justify-between rounded-md border border-border px-3 py-1.5"
-                  >
-                    <span className="num text-sm">{a.doc_number || tr("Invoice")}</span>
-                    <span className="num text-sm text-primary-ink">
-                      {money(a.amount)}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <span className="micro">
-                {rec.status === "DRAFT"
-                  ? tr("None yet. Posting the receipt settles the client's oldest invoices first.")
-                  : tr("None. The money stays in the client's favour.")}
-              </span>
-            )}
-          </div>
+          {rec.status === "REVERSED" ? (
+            <Callout tone="warn" title={tr("This Receipt Was Reversed")}>
+              {tr("Its money never arrived, so the invoices it paid ask for it again. When it does arrive, record the receipt again.")}
+            </Callout>
+          ) : (
+            <div>
+              <div className="micro mb-2">{tr("Invoices Paid")}</div>
+              {(rec.allocations || []).length ? (
+                <ol className="space-y-1.5">
+                  {(rec.allocations || []).map((a, i) => (
+                    <li
+                      key={a.allocation_id || i}
+                      className="flex items-center justify-between rounded-md border border-border px-3 py-1.5"
+                    >
+                      <span className="num text-sm">{a.doc_number || tr("Invoice")}</span>
+                      <span className="num text-sm text-primary-ink">
+                        {money(a.amount)}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <span className="micro">
+                  {rec.status === "DRAFT"
+                    ? tr("None yet. Posting the receipt settles the client's oldest invoices first.")
+                    : tr("None. The money stays in the client's favour.")}
+                </span>
+              )}
+            </div>
+          )}
           <div className="flex flex-wrap justify-end gap-2 border-t pt-3">
             {left > 0 && can("approve") && (
               <Button size="sm" variant="outline" onClick={onUse}>

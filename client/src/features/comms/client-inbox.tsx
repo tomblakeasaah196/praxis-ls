@@ -194,7 +194,7 @@ export function ClientInboxPage() {
                     <ChatAvatar name={row.client_name} />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-baseline justify-between gap-1">
-                        <span className="truncate text-[12.5px] font-semibold text-foreground">{row.client_name}</span>
+                        <span className="truncate text-[12.5px] font-semibold">{row.client_name}</span>
                         <span className={cn("shrink-0 text-[10px]", row.unread > 0 ? "font-semibold text-primary-ink" : "text-muted-foreground")}>
                           {shortAgo(row.last.at)}
                         </span>

@@ -4,8 +4,8 @@ const validator = require("./smart_receivables.validator");
 module.exports = {
   entity: "payment_receipt", module_key: "MOD-52", screens: [],
   reads: [
-    { key: "list_receipts", service: service.list, permission: { module: "MOD-52", action: "view" }, describe: "List customer receipts." },
-    { key: "get_receipt", service: service.get, permission: { module: "MOD-52", action: "view" }, describe: "Get a receipt with the invoices it paid, what is left of it, and the client's unpaid invoices it can still go to." },
+    { key: "list_receipts", service: service.list, permission: { module: "MOD-52", action: "view" }, describe: "List customer receipts. REVERSED: the money never arrived, so it pays no invoice." },
+    { key: "get_receipt", service: service.get, permission: { module: "MOD-52", action: "view" }, describe: "Get a receipt with the invoices it pays, what is left of it, and the client's unpaid invoices it can still go to. A REVERSED one pays none: its invoices ask for the money again." },
     { key: "receivables_ageing", service: service.ageing, permission: { module: "MOD-52", action: "view" }, describe: "Ageing report (0/1-30/31-60/61-90/90+)." },
     { key: "receivables_reminders", service: service.reminders, permission: { module: "MOD-52", action: "view" }, describe: "Reminder plan: the late invoices, and under letters whom to write to (client, company, currency, total, days late) with the last reminder written to them and where its approval stands." },
   ],

@@ -542,6 +542,17 @@ const TEXT_PAIRS = [
 const callBody = APP === "client" ? block("\\.call-ground") : "";
 const onCall = (theme) => `${callBody}\n${theme}`;
 
+/** The ground of `.index-row-open` and `.ribbon-area.active` (index.css): a
+ *  `color-mix`, which no token names, so it is composited here. The share is read
+ *  from the rule, so changing it there is measured and not remembered. */
+const OPEN_TINT = (body) => {
+  const share = css.match(/\.index-row-open\s*\{[^}]*var\(--primary-visible\)\s+([\d.]+)%,\s*var\(--card\)/)?.[1];
+  const accent = token(body, "primary-visible");
+  const card = token(body, "card");
+  if (!share || !accent || !card) throw new Error("`.index-row-open` no longer mixes --primary-visible into --card");
+  return { rgb: over({ rgb: accent.rgb, a: Number(share) / 100 }, card.rgb), a: 1 };
+};
+
 const APP_PAIRS = {
   client: [
     ["call: --foreground on the Route ground", "foreground", "background", onCall(lightBody), AA_NORMAL],
@@ -556,6 +567,12 @@ const APP_PAIRS = {
     ["--primary-mark on --card, non-text (light)", "primary-mark", "card", lightBody, AA_LARGE],
     ["--primary-mark on --background, non-text (light)", "primary-mark", "background", lightBody, AA_LARGE],
     ["--primary-mark on --card, non-text (dark)", "primary-mark", "card", darkBody, AA_LARGE],
+    // The highlight of what is open. What a tenant's own colour becomes here is
+    // held in theme.test.ts, which runs the derivation; this holds the default.
+    ["open module and record: --primary-ink on its tint (light)", "primary-ink", OPEN_TINT, lightBody, AA_NORMAL],
+    ["open module and record: --primary-ink on its tint (dark)", "primary-ink", OPEN_TINT, darkBody, AA_NORMAL],
+    ["open record: a second line on its tint (light)", "muted-foreground", OPEN_TINT, lightBody, AA_NORMAL],
+    ["open record: a second line on its tint (dark)", "muted-foreground", OPEN_TINT, darkBody, AA_NORMAL],
     /*
      * ── THE CHAT BUBBLE, WHICH IS A GROUND ONE COMPONENT PAINTS AND ANOTHER
      *    WRITES ON ────────────────────────────────────────────────────────────
@@ -664,7 +681,7 @@ console.warn(
 console.warn("  Text on surface");
 for (const [label, fgName, bgName, body, min, fgOpacity] of TEXT_PAIRS) {
   const declared = token(body, fgName);
-  const bg = token(body, bgName);
+  const bg = typeof bgName === "function" ? bgName(body) : token(body, bgName);
   if (!declared || !bg) {
     console.warn(
       `    SKIP  ${label} — token not found (${!declared ? fgName : bgName})`,

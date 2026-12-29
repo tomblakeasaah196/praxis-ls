@@ -861,6 +861,7 @@
     "destination_location": "Lieu de destination",
     "destination_place_id": "Lieu d'arrivée",
     "device": "Appareil non approuvé",
+    "disbursement_part": "Dont débours",
     "disbursement_vat_transparent": "Débours refacturé TVA comprise",
     "discrepancy": "Écart",
     "display_order": "Ordre d'affichage",

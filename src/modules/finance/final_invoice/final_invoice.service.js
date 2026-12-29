@@ -40,6 +40,7 @@ const { linesInFrancs } = require("../../../shared/finance/quotation-in-francs")
 const { vatOn, codeSaid, asChosen, reasonRequired } = require("../../../shared/finance/line-vat");
 const depositVat = require("../proforma/deposit-vat");
 const depositMoves = require("../proforma/deposit-moves");
+const receiptMoves = require("../smart_receivables/receipt-moves");
 const { holdFile } = require("../proforma/proforma.repo");
 
 const ref = (id) => "invoice:" + id;
@@ -637,6 +638,9 @@ async function postCore(client, { invoice, econLines, entryDate, sourceDocRef, a
     service_ht: determined.totals.subtotal_ht, disbursement_total: determined.totals.disbursement_total,
     vat_total: determined.totals.tax_total, total_ttc: determined.totals.total,
   });
+  // What the client paid on an invoice of this file credited since pays this one
+  // (INV-54), and its paper says so.
+  await receiptMoves.useFreed(client, { clientId: invoice.client_id, dossierId: invoice.dossier_id, entityId: invoice.entity_id, issuing: invoice.invoice_id, onDate: entryDate, actor, ip });
   // The shipment it bills, as it stands today: a reprint after a change of vessel
   // is the paper the client holds (BIL-14).
   await shipmentDetails.snapshotOnto(client, { table: "invoice", id: invoice.invoice_id, dossierId: invoice.dossier_id });
@@ -717,7 +721,8 @@ onApproved.registerReject("invoice", (client, { id, actor }) => rejectedByChain(
 /**
  * Read-only VAT/total preview for a DRAFT invoice. Runs determination WITHOUT
  * posting so the UI can show HT / disbursement / TVA / TTC before the user records
- * the invoice, the advance it will deduct and what is then left to pay, and
+ * the invoice, the advance it will deduct (each deposit, and each receipt whose
+ * invoice was credited since: receipt-moves) and what is then left to pay, and
  * `missing`: what it still needs before it can be submitted (missingToPost).
  * `books` says why the books cannot take its date, null when they can (E2E-88),
  * and `vat_reasons` names the services without VAT that do not say why.
@@ -741,9 +746,11 @@ async function previewTotals(client, { invoiceId, entryDate = null }) {
     ? await determination.resolve(client, { context: "sale", counterpartAccount: CLIENT_HEADING, entryDate: at, lines: econLines })
     : { lines: [], totals: { subtotal_ht: 0, disbursement_total: 0, tax_total: 0, total: 0 } };
   const deducted = await advancesFor(client, inv, determined.totals);
+  const receipts = await receiptMoves.foreseen(client, { clientId: inv.client_id, dossierId: inv.dossier_id, entityId: inv.entity_id, owed: deducted.net_due });
+  const paid = receipts.reduce((n, r) => n + r.amount, 0);
   return {
-    totals: unnamed.length ? null : determined.totals, advance_applied: deducted.applied_total, advance_vat: deducted.declared.total, net_due: deducted.net_due,
-    deposits: deducted.deposits,
+    totals: unnamed.length ? null : determined.totals, advance_applied: round(deducted.applied_total + paid, 2), advance_vat: deducted.declared.total, net_due: round(deducted.net_due - paid, 2),
+    deposits: [...deducted.deposits, ...receipts],
     line_count: lineRows.length, missing: await missingToPost(client, inv, determined.lines), unnamed, vat_reasons: reasonsOwed,
     by_price: matched.flatMap((m, i) => (m.by_price ? [{ line_no: i + 1, label: lineRows[i].label, quoted_as: m.quoted.label }] : [])),
     billed_again: (await billedAgain(client, inv, lineRows)).violations,

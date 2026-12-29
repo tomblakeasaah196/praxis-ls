@@ -25,6 +25,10 @@ export type DepositRow = {
   applied: number;
   /** What was given back to the client. */
   refunded: number;
+  /** What the next invoice can still deduct. */
+  left_to_deduct: number;
+  /** What a refund asked for, and not paid yet, keeps: no invoice takes it. */
+  kept_for_refund: number;
   /** Each deposit on it that can still be given back, with what is left of it. */
   refundable: { advance_id: string; number: string | null; left: number }[];
   vat_amount: number;
@@ -61,7 +65,7 @@ export type DepositShare = {
   beyond: number;
 };
 
-export type DepositTotals = { unpaid_count: number; unpaid_amount: number; held_amount: number };
+export type DepositTotals = { unpaid_count: number; unpaid_amount: number; held_amount: number; kept_amount: number };
 
 /** An accepted quotation, as Billing lists its pro forma. */
 export type ProFormaRow = {
@@ -82,7 +86,7 @@ export const PRO_FORMAS_PATH = "/quotations/pro-formas";
 
 export const getDepositInvoice = (id: string) => tenant<DepositInvoice>(`${DEPOSITS_PATH}/${id}`);
 
-export const issueDepositInvoice = (body: { dossier_id: string; quotation_id?: string | null; entity_id?: string | null; amount: number; issued_on: string }) =>
+export const issueDepositInvoice = (body: { dossier_id: string; quotation_id?: string | null; entity_id?: string | null; amount: number; disbursement_part?: number; issued_on: string }) =>
   tenant<DepositInvoice>(DEPOSITS_PATH, { method: "POST", body });
 
 export const cancelDepositInvoice = (id: string, reason: string) =>

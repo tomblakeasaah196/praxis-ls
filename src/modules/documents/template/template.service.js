@@ -878,7 +878,8 @@ async function readRecord(client, docType, recordId, opts) {
         family_order: [i.family_order, i.original_family_order].find(Array.isArray) || null,
         // Beside the totals, which a signature covers: the advance deducted when
         // it was posted, so the paper says what is left to pay (INV-08).
-        advance_received: Number(i.advance_applied) || 0,
+        // And what the client had paid on an invoice of the file credited since (16320).
+        advance_received: (Number(i.advance_applied) || 0) + deposits.reduce((n, r) => n + (r.kind === "RECEIPT" ? r.amount : 0), 0),
         // The VAT in it, declared when the money arrived (BIL-03).
         ...(Number(i.advance_vat) > 0 ? { advance_vat: Number(i.advance_vat) } : {}),
         // Each deposit in it, by its number (BIL-02).
@@ -976,7 +977,7 @@ async function readRecord(client, docType, recordId, opts) {
          FROM payment_allocation a
          LEFT JOIN invoice i ON i.invoice_id = a.invoice_id
          LEFT JOIN dossier_visible d ON d.dossier_id = i.dossier_id
-        WHERE a.receipt_id = $1 ORDER BY i.issued_on, i.doc_number, a.allocation_id`,
+        WHERE a.receipt_id = $1 AND a.amount > 0 ORDER BY i.issued_on, i.doc_number, a.allocation_id`,
       [recordId],
     );
     const allocations = al.rows.map((a) => ({ label: a.doc_number || idSlice(a.invoice_id), amount: Number(a.amount) }));

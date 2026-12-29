@@ -71,6 +71,20 @@ describe("applyBrand — accessible accent text", () => {
       expect(contrast(readVar("--primary-mark-dark"), DARK_CARD)).toBeGreaterThanOrEqual(3);
     });
 
+    /**
+     * The highlight of what is open (the menu's module and page, a list's open
+     * record): it must be seen on the card, and the name written on its tint must
+     * be read, whatever colour a tenant brings.
+     */
+    it(`keeps the highlight of what is open visible, and its name readable, for ${name} (${hex})`, () => {
+      applyBrand({ primary: hex });
+      for (const [theme, card] of [["light", WHITE], ["dark", DARK_CARD]] as const) {
+        const visible = readVar(`--primary-visible-${theme}`);
+        expect(contrast(visible, card)).toBeGreaterThanOrEqual(2.2);
+        expect(contrast(readVar(`--primary-ink-${theme}`), tint(visible, card))).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+
     it(`derives an AA-passing --primary-ink for ${name} (${hex})`, () => {
       applyBrand({ primary: hex });
       expect(
@@ -115,6 +129,15 @@ describe("applyBrand — accessible accent text", () => {
       }
     });
   }
+
+  it("leaves the default orange's highlight exactly the tenant's own colour, and moves only a pale one", () => {
+    applyBrand({ primary: "#F5821F" });
+    expect(readVar("--primary-visible-light")).toEqual([245, 130, 31]);
+    expect(readVar("--primary-visible-dark")).toEqual([245, 130, 31]);
+    applyBrand({ primary: "#F7D117" }); // yellow: 1.49:1 on white
+    expect(readVar("--primary-visible-light")).not.toEqual([247, 209, 23]);
+    expect(readVar("--primary-visible-dark")).toEqual([247, 209, 23]);
+  });
 
   it("leaves --primary itself untouched — brand fills must not shift", () => {
     applyBrand({ primary: "#F5821F" });
