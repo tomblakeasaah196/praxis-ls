@@ -45,6 +45,20 @@ export async function wordsOn(doc: PDFDocumentProxy, n: number): Promise<string>
 const HARDLY = 25;
 export const isPicture = (runs: readonly Run[]): boolean => join(runs).text.replace(/\s/g, "").length < HARDLY;
 
+/** The words of a scan as the page's own: the spaces and line ends are the server's, so both count the same matches. */
+const runsOf = (words: readonly ScanWord[]): Run[] =>
+  words.map((w, i) => {
+    const ends = words[i + 1]?.line !== w.line;
+    return { str: ends ? w.text : `${w.text} `, hasEOL: ends };
+  });
+
+/** What a page says: its own words, or those read on it when it is a picture. */
+export async function pageWords(doc: PDFDocumentProxy, n: number, scan?: (page: number) => Promise<readonly ScanWord[] | null>): Promise<string> {
+  const own = await wordsOn(doc, n);
+  const read = scan && isPicture([{ str: own }]) ? await scan(n) : null;
+  return read ? join(runsOf(read)).text : own;
+}
+
 let ruler: CanvasRenderingContext2D | null | undefined;
 /** How wide a word is at 100 pixels, in the letters the layer is set in. */
 function widthOf(text: string): number {
@@ -56,18 +70,13 @@ function widthOf(text: string): number {
 
 /**
  * The words read on a scan, laid unseen over its picture, each stretched to the
- * place it is printed at: to select, to copy, and to light up when found. The
- * spaces and line ends are the server's, so both count the same matches.
+ * place it is printed at: to select, to copy, and to light up when found.
  */
 export function layWords(over: HTMLElement, words: readonly ScanWord[], width: number, height: number): { runs: Run[]; spans: HTMLElement[] } {
-  const runs: Run[] = [];
+  const runs = runsOf(words);
   const spans = words.map((w, i) => {
-    const next = words[i + 1];
-    const ends = !next || next.line !== w.line;
-    const str = ends ? w.text : `${w.text} `;
-    runs.push({ str, hasEOL: ends });
     const span = document.createElement("span");
-    span.textContent = str;
+    span.textContent = runs[i].str ?? "";
     const size = (w.h / 1e4) * height;
     span.style.cssText = `left:${w.x / 100}%;top:${w.y / 100}%;font:${size}px/1 sans-serif;transform:scaleX(${((w.w / 1e4) * width) / ((widthOf(w.text) * size) / 100)})`;
     return span;
