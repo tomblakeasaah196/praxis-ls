@@ -50,13 +50,14 @@ function save(name, ledger, found) {
 
 /** Every address with a real record in it. Asked on a throw-away copy: some answers write as they read. */
 async function addressesOf(db, ledger, side) {
-  const { copyOf } = require("./databases");
+  const { copyOf, dropCopies } = require("./databases");
   const { signInAll } = require("./walk");
   const app = await require("./app").start();
   const tried = await copyOf(db, `x-${side || "both"}`);
   const tokens = await signInAll(app, tried.host, PEOPLE.filter((p) => p.user_id && (!side || p.side === side)).map((p) => p.key));
   const found = await require("./reading").addresses({ app, db: tried, ledger, tokens, sides: side ? [side] : ["a", "b", "m"] });
   await app.stop();
+  await dropCopies([tried]);
   const lean = (f) => f && { url: f.url, status: f.status, who: f.who, query: f.query, why: f.status >= 200 && f.status < 400 ? null : f.why || f.res.body.toString().slice(0, 200),
     chosen: f.chosen.map((c) => ({ value: c.value, table: c.table, row: c.row })) };
   const each = (list) => list.map((f) => ({ route: f.route, a: lean(f.a), b: lean(f.b), m: lean(f.m) }));

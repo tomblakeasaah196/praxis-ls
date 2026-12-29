@@ -53,7 +53,7 @@ const dbNameOf = (slug) => `tenant_${slug.replace(/-/g, "_")}`;
 
 /** The organisation the copies are made from. Provisioned once, reused after. */
 async function ensureBase() {
-  const { provisionTenant, ensureTenantRole } = require("../../src/services/platform/provisioning.service");
+  const { provisionTenant, ensureTenantRole, migrateTenant } = require("../../src/services/platform/provisioning.service");
   const dbCredentials = require("../../src/services/tenant/db-credential.service");
   const exists = await withAdmin(config.DB_NAME, async (c) => {
     const { rows } = await c.query(
@@ -62,12 +62,16 @@ async function ensureBase() {
     );
     return rows.length > 0;
   });
-  if (!exists) await provisionTenant({ slug: BASE_SLUG, name: "Wall Check" });
+  if (exists) await migrateTenant(BASE_SLUG);
+  else await provisionTenant({ slug: BASE_SLUG, name: "Wall Check" });
   if (!(await dbCredentials.hasOwnCredential(BASE_SLUG))) {
     await ensureTenantRole(BASE_SLUG, dbNameOf(BASE_SLUG));
   }
   return { slug: BASE_SLUG, dbName: dbNameOf(BASE_SLUG) };
 }
+
+/** The copies this process made. */
+const made = [];
 
 /**
  * A copy of `from`, as an organisation of its own: its own address, the same
@@ -81,6 +85,8 @@ async function copyOf(from, name, { pool = 6 } = {}) {
   const { tenantRoleName } = require("../../src/services/platform/provisioning.service");
   const role = tenantRoleName(BASE_SLUG);
   await withAdmin("postgres", async (c) => {
+    // One copy at a time: a database cannot be copied while anybody is on it. Let go when this connection closes.
+    await c.query("SELECT pg_advisory_lock(hashtext('wall check copies'))");
     await c.query(`DROP DATABASE IF EXISTS ${ident(dbName)} WITH (FORCE)`);
     await c.query("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()", [from.dbName]);
     await c.query(`CREATE DATABASE ${ident(dbName)} TEMPLATE ${ident(from.dbName)}`);
@@ -109,11 +115,13 @@ async function copyOf(from, name, { pool = 6 } = {}) {
     );
     return id;
   });
-  return { slug, dbName, host, tenantId };
+  const copy = { slug, dbName, host, tenantId };
+  made.push(copy);
+  return copy;
 }
 
-/** Drop every copy this check made. The base stays, for the next run. */
-async function dropCopies(list) {
+/** Drop these copies, or every one this process made. The base stays, for the next run. */
+async function dropCopies(list = made) {
   await withAdmin("postgres", async (c) => {
     for (const d of list) {
       assertOurs(d.dbName);

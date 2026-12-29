@@ -9,7 +9,8 @@
  *   npm run check:wall -- --group pages     one of: pages, changes, same (the CI jobs)
  *   npm run check:wall -- --part read-a,ai  some parts
  *   npm run check:wall -- --wall off        what is exposed today; a list, never a failure
- *   npm run check:wall -- --reuse           keep the invented organisation built last time
+ *   npm run check:wall -- --reuse --rebuild build it anew, and keep it
+ *   npm run check:wall -- --reuse           keep the invented organisation, and use the one kept last time
  *
  * It makes and drops databases of its own (tenant_wallcheck*), so it runs only
  * against a Postgres on this machine, and empties the Redis databases 1 to 9.
@@ -28,6 +29,7 @@ const option = (name, fallback) => {
   return i < 0 ? fallback : args[i + 1] === undefined || args[i + 1].startsWith("--") ? true : args[i + 1];
 };
 const say = (s = "") => process.stdout.write(`${s}\n`);
+const { NOT_OPENED } = require("./exceptions");
 const KEPT = process.env.WALL_TMP || path.join(os.tmpdir(), "praxis-wall-check");
 const RESULTS = path.join(KEPT, "results");
 
@@ -52,7 +54,8 @@ async function child(what) {
   if (kind === "build") { await require("./stage").buildWorld(name); return; }
   const { PARTS } = require("./parts");
   const at = Date.now();
-  const out = await PARTS[name].run({ wall: option("wall", "on") !== "off" });
+  let out;
+  try { out = await PARTS[name].run({ wall: option("wall", "on") !== "off" }); } finally { await require("./databases").dropCopies(); }
   fs.writeFileSync(path.join(RESULTS, `${name}.json`), JSON.stringify({ part: name, seconds: Math.round((Date.now() - at) / 1000), ...out }, null, 1));
 }
 
@@ -114,6 +117,17 @@ function report({ results, crashed, off, accepted, notTried, seconds }) {
   say();
   say("Not tried, and why");
   for (const list of Object.values(notTried)) for (const x of list) say(`  ${String(x.count)} ${x.of}: ${x.what}\n      ${x.why}`);
+  const shut = [...new Map(results.flatMap((r) => r.unopened || []).map((u) => [u.route, u])).values()];
+  if (shut.length) {
+    const why = (u) => NOT_OPENED.find((x) => x.path.test(u.route)).why;
+    say();
+    say(`${shut.length} addresses no invented record opens, so only their refusal was judged`);
+    for (const reason of new Set(shut.map(why))) {
+      const list = shut.filter((u) => why(u) === reason);
+      say(`  ${list.length}: ${reason}`);
+      for (const u of list) say(`      ${u.route}  (${u.status}${u.said ? `: ${u.said}` : ""})`);
+    }
+  }
   const notes = results.flatMap((r) => r.notes.map((n) => `${r.part}: ${n}`));
   if (notes.length) { say(); say("Worth knowing"); for (const n of notes) say(`  ${n}`); }
   for (const c of crashed) { say(); say(`PART ${c.what} DID NOT FINISH, so it proved nothing:\n${c.said}`); }
@@ -152,7 +166,7 @@ async function main() {
 
   const crashed = [];
   const done = (r) => { if (r.code !== 0) crashed.push(r); say(`  ${r.what} ${r.code === 0 ? "done" : "FAILED"} (${Math.round((Date.now() - at) / 1000)} s)`); };
-  const worlds = [...new Set(names.map((n) => PARTS[n].world || "both"))].filter((w) => !(option("reuse", false) && fs.existsSync(path.join(KEPT, "worlds", `${w === "both" ? "both" : `plus-${w}`}.v8`))));
+  const worlds = [...new Set(names.map((n) => PARTS[n].world || "both"))].filter((w) => option("rebuild", false) || !(option("reuse", false) && fs.existsSync(path.join(KEPT, "worlds", `${w === "both" ? "both" : `plus-${w}`}.v8`))));
   say(`Inventing the organisation (${worlds.join(", ") || "kept from last time"}), then ${names.length} parts, ${atOnce} at once`);
   if (worlds.length) {
     await runAll(["base"], 1, [], done);
@@ -163,6 +177,12 @@ async function main() {
   const results = names.map((n) => path.join(RESULTS, `${n}.json`)).filter((f) => fs.existsSync(f)).map((f) => JSON.parse(fs.readFileSync(f, "utf8")));
   const g = report({ results, crashed, off, accepted: ACCEPTED, notTried: countNotTried(), seconds: Math.round((Date.now() - at) / 1000) });
   fs.writeFileSync(path.join(KEPT, off ? "report-wall-off.json" : "report.json"), JSON.stringify({ failures: g.failures, accepted: g.accepted, results: results.map(({ findings, ...r }) => ({ ...r, found: findings.length })) }, null, 1));
+  if (!option("reuse", false)) {
+    require("./app").prepare();
+    const { dropCopies, dbNameOf } = require("./databases");
+    const { BASE_SLUG } = require("./settings");
+    await dropCopies(["both", "only-a", "plus-a", "only-b", "plus-b"].map((w) => ({ slug: `${BASE_SLUG}-${w}`, dbName: dbNameOf(`${BASE_SLUG}-${w}`) })));
+  }
   return crashed.length || (!off && g.failures.length) ? 1 : 0;
 }
 

@@ -7,7 +7,8 @@ const PATH_WORDS = {
   lang: "en", language: "en", country: "CM", page: "1", tab: "wall", variant: "light", scope: "ENTITY",
   kind: "wall", "/api/tenant/timezones/*#0": "Africa/Douala", block: "costings", shelf: "vault",
   "/api/tenant/financial-dictionary/:id/usage/:kind#kind": "costings",
-  "/api/tenant/contracts/templates/:kind/:language#kind": "PERMANENT",
+  "/api/tenant/contracts/templates/:kind/:language#kind": "EMPLOYMENT",
+  "/api/tenant/reports/run/:key#key": "receivables_ageing", "/api/tenant/reports/run/:key/export#key": "receivables_ageing",
   "/api/tenant/compliance/parties/:kind/:partyId/request-options#kind": "client",
   "/api/tenant/reference/:scope/:documentId#scope": "own",
   slug: ["control-tower", "wall"], chapter: "control-tower", source: "wall", moduleKey: "MOD-02", section: "company", card: "wall",
@@ -30,7 +31,14 @@ const QUERY_WORDS = {
 };
 
 /** Path words whose table their name does not tell. */
-const TABLE_OF = { file_id: "dossier" };
+const TABLE_OF = {
+  file_id: "dossier", runItemId: "payroll_run_item", requestId: "salary_advance_request", advanceId: "salary_advance",
+  "/api/tenant/intake/enquiries/:id#id": "contact_enquiry", "/api/tenant/intake/enquiries/:id/attachments/:docId#id": "contact_enquiry",
+  "/api/tenant/intake/enquiries/:id/attachments/:docId#docId": "contact_enquiry_attachment",
+  "/api/tenant/payment-requests/mine/:id#id": "cash_request", "/api/tenant/payment-requests/mine/:id/budget#id": "cash_request",
+  "/api/tenant/portal/client-requests/:id/file#id": "client_request",
+  "/api/tenant/leave/approval/:taskId#taskId": "approval_task", "/api/tenant/leave/approval/:taskId/document#taskId": "approval_task",
+};
 
 /** Routes whose questions no refusal names. */
 Object.assign(QUERY_WORDS, {

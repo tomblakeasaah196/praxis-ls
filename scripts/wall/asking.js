@@ -9,6 +9,7 @@
  */
 "use strict";
 
+const { URLSearchParams } = require("url");
 const { byKey, word } = require("./people");
 const { Lookout, textOf } = require("./answers");
 const { still, knownIds } = require("./reading");
@@ -64,7 +65,8 @@ async function asking({ app, db, ledger, tokens, readers, found, env = "live" })
       const res = await app.ask({ host: db.host, path: url, token: tokens[j.reader.key], headers });
       out.asked += 1;
       const { text } = await textOf({ ...res, headers: {} });
-      const typed = Object.values(extra);
+      // What stood in the address before is typed too.
+      const typed = [...Object.values(extra), ...new URL(url, "http://wall.test").searchParams.values()];
       return { status: res.status, text, typed, plain: still({ status: res.status, body: Buffer.from(text) }, words, known) };
     };
     // Some addresses refuse a word they do not know: those are asked one word at a time.

@@ -20,6 +20,15 @@ const NOT_WRITTEN = [
   { path: /^\/api\/tenant\/ai\/(ask|transcribe|speech)/, why: "asks a model; Praxis AI has its own part" },
 ];
 
+/** Why an address may have no real record to open, by the answer it gave. The first that fits. */
+const NOT_OPENED = [
+  { path: /\/(public|careers|v)\/|\/portal\/client\/|\/portal\/auditor\//, why: "opened by a client, a visitor or an auditor with a link or a sign-in of their own" },
+  { path: /\/(help|support)\//, why: "the Help Center and Praxis support: kept outside the organisation's own database" },
+  { path: /\/mail\/oauth\/|autodiscover/, why: "starts a sign-in with an outside mail provider" },
+  { path: /\/(source|remote-image|download|file|evidence|cover)$/, why: "needs a stored file, and the check invents records, not files. The page it hangs on is read" },
+  { path: /./, why: "no invented record is in the state this page asks for: only its refusal was judged. Try it by hand" },
+];
+
 /** Background jobs the check leaves alone. */
 const JOBS_NOT_RUN = [
   { name: /^(sandbox-wipe|purge-sweep|backup-run|backup|health-collect|monitoring|platform-|standby|error-maintenance|turn-secret-sync|help-index|help-video-purge|reference-learn|comms-call-canary)/, why: "looks after the server or wipes TEST; writes to nobody of a company" },
@@ -36,8 +45,9 @@ const OF_A_PERSON = [
  * which finding, `why` who decided and for what reason.
  */
 const ACCEPTED = [
+  { route: /^\/api\/tenant\/portal\/onboarding$/, kind: /^answered 500/, why: "falls over for everybody, wall or no wall: its Warning header holds a character a header may not. Reported on 29/12/2026; take this line out with the repair" },
   { route: /^(\/api\/tenant\/insights(\/:id)?|Praxis AI: list_insight_articles)$/, kind: /^name$/, why: "the author printed under an article of the public website: whoever opens the site reads it" },
   { route: /^POST \/api\/tenant\/(employees|contracts|attendance|appraisals)$/, kind: /^a form that worked no longer does/, why: "sent without saying which person or which company: with the wall on, such a record belongs to nobody and is not taken. The same form naming a colleague is tried too, and must work" },
 ];
 
-module.exports = { ACCEPTED, OF_A_PERSON, NOT_A_COLLEAGUE, NOT_WRITTEN, JOBS_NOT_RUN };
+module.exports = { ACCEPTED, OF_A_PERSON, NOT_A_COLLEAGUE, NOT_WRITTEN, NOT_OPENED, JOBS_NOT_RUN };

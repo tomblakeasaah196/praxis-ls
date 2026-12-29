@@ -34,8 +34,11 @@ const VALUES = {
   "leave_ledger.period_year": 2026,
   "salary_advance.first_period_code": "2026-12",
   "salary_advance_request.first_period_code": "2026-12",
+  // Payslips in a run that was issued: in an open one nobody may read them, and nothing would be proved.
+  "payroll_run_item.payroll_run_id": ({ side, filler }) => (((filler.ledger.sample[side === "b" ? "b" : "a"] || {}).payroll_run || []).find((r) => r.status === "VALIDATED") || {}).payroll_run_id,
   "payroll_run.period_code": ({ i }) => `2026-${String(12 - (i % 12)).padStart(2, "0")}`,
   "recruitment_mail_template.template_key": "APPLICATION_RECEIVED",
+  "saved_report.report_key": "receivables_ageing",
   "signature_print_job.print_code": ({ filler }) => { filler.n += 1; return `WA${String(filler.n).padStart(16, "0")}`; },
   "ai_budget_alert.level": ({ i }) => (i % 2 ? 100 : 80),
   "extra_charge_tariff.scope": "LINE",

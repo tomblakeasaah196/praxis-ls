@@ -26,6 +26,7 @@
     "check:french": "node scripts/check-french.js",
     "check:families": "node scripts/check-document-families.js",
     "guide:shots": "node scripts/guide/shoot.js",
+    "check:wall": "node scripts/wall/check.js",
     "check:workbook": "node doc/workbook/check-workbook.mjs",
     "marketing:capture": "node scripts/marketing/capture-screens.mjs",
     "format": "prettier --write .",

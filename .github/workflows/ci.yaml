@@ -113,6 +113,7 @@ jobs:
       build_jest: ${{ steps.areas.outputs.build_jest }}
       migrations: ${{ steps.areas.outputs.migrations }}
       standby: ${{ steps.areas.outputs.standby }}
+      wall: ${{ steps.areas.outputs.wall }}
       docker: ${{ steps.areas.outputs.docker }}
       client_test: ${{ steps.areas.outputs.client_test }}
       frontend_run: ${{ steps.areas.outputs.frontend_run }}
@@ -1213,6 +1214,104 @@ jobs:
       - name: The copy's Postgres log, if it went wrong
         if: failure()
         run: docker logs copy-db 2>&1 | grep -E "ERROR|WARNING" | tail -40
+
+  # DOES ANYBODY SEE THROUGH THE COMPANY WALL? (ACC-10, doc/COMPANY_WALL_CHECK.md)
+  #
+  # Invents an organisation with two companies, signs in as people of each and
+  # walks every address the server registers, looking for anybody of the other
+  # company. Three groups on three machines, so it stays within a few minutes.
+  # Like the app in production, it connects as a role Postgres does hold to
+  # its row rules, and refuses to run as any other.
+  company-wall-parts:
+    name: company-wall (${{ matrix.group }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.wall != 'false' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [pages, changes, same]
+    services:
+      postgres:
+        # Same image as the migrations job, for the reasons given there.
+        image: mirror.gcr.io/pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: praxis-admin
+          POSTGRES_PASSWORD: ci-only-not-a-secret
+          POSTGRES_DB: praxis_platform
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U praxis-admin"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: mirror.gcr.io/library/redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      NODE_ENV: test
+      LOG_LEVEL: warn
+      DB_HOST: localhost
+      DB_PORT: "5432"
+      DB_NAME: praxis_platform
+      DB_USER: praxis-admin
+      DB_PASSWORD: ci-only-not-a-secret
+      TENANT_DB_HOST_DEFAULT: localhost
+      TENANT_DB_PORT_DEFAULT: "5432"
+      TENANT_DB_SUPERUSER: praxis-admin
+      TENANT_DB_SUPERUSER_PASSWORD: ci-only-not-a-secret
+      REDIS_URL: redis://localhost:6379
+      WALL_TMP: ${{ github.workspace }}/wall-report
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+
+      - name: Postgres with production's connection count
+        # As in the migrations job: TEST is copied from LIVE in one transaction.
+        env:
+          PG: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec "$PG" psql -U praxis-admin -d praxis_platform -qc "ALTER SYSTEM SET max_connections = 300"
+          docker restart "$PG"
+          for i in $(seq 1 60); do
+            docker exec "$PG" pg_isready -U praxis-admin -h localhost -q && break
+            sleep 1
+          done
+          docker exec "$PG" psql -U praxis-admin -d praxis_platform -Atc "SHOW max_connections" | grep -x 300
+
+      - run: node scripts/db/migrate-platform.js
+      - name: Nobody sees through the wall, and nobody loses what is theirs
+        run: node scripts/wall/check.js --group ${{ matrix.group }} --at-once 3
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: company-wall-${{ matrix.group }}
+          path: wall-report/report.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # The one name a rule on `main` can require, whether or not the parts ran.
+  company-wall:
+    runs-on: ubuntu-latest
+    needs: [changes, company-wall-parts]
+    if: ${{ !cancelled() && needs.changes.outputs.wall != 'false' }}
+    steps:
+      - env:
+          RESULT: ${{ needs.company-wall-parts.result }}
+        run: |
+          echo "The three groups of the company wall check: $RESULT"
+          test "$RESULT" = success
 
   security:
     runs-on: ubuntu-latest

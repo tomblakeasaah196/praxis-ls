@@ -13,9 +13,13 @@ const { each } = require("./walk");
 const { Lookout, textOf } = require("./answers");
 const stage = require("./stage");
 
-/** Without the rule on any one of these, somebody must be seen. */
-const TABLES = ["employee", "app_user", "hr_contract", "payroll_run_item", "leave_request", "attendance_log", "salary_advance", "comms_message", "comms_group",
-  "task", "appraisal", "hr_query", "hr_sanction", "calendar_event", "onboarding_checklist", "succession_plan"];
+/**
+ * Without the rule on any one of these, somebody must be seen. (Tasks, private
+ * calendars and chat groups are not here: with the wall off too, the app shows
+ * them to nobody but those who are in them.)
+ */
+const TABLES = ["employee", "app_user", "hr_contract", "payroll_run_item", "leave_request", "attendance_log", "salary_advance", "comms_message",
+  "appraisal", "hr_query", "hr_sanction", "onboarding_checklist", "succession_plan"];
 
 async function tables({ open, all = false }) {
   const readers = [byKey.superA, byKey.superB];
@@ -51,8 +55,10 @@ async function tables({ open, all = false }) {
     else if (shown.has(table)) notes.push(`without the rule on ${table} alone: still hidden, another rule holds it too`);
     else findings.push({ route: `table ${table}`, reader: "the check", kind: "its rule was taken off and nothing was noticed", near: "" });
   }
+  const alone = notes.filter((n) => !/alone: /.test(n)).length;
+  if (alone < 8) findings.push({ route: "all tables", reader: "the check", kind: `only ${alone} missing rules were noticed`, near: "" });
   if (!telling.length) findings.push({ route: "all pages", reader: "the check", kind: "with the wall off nothing was found, so it looks at nothing", near: "" });
-  return { counted: { "pages that name somebody with the wall off": telling.length, "of these still with it on": new Set([...still].map((s) => s.split(" ").slice(0, 2).join(" "))).size, "rules taken off": list.length }, findings, notes };
+  return { counted: { "pages that name somebody with the wall off": telling.length, "of these still with it on": new Set([...still].map((s) => s.split(" ").slice(0, 2).join(" "))).size, "rules taken off": list.length, "noticed at once": alone }, findings, notes };
 }
 
 async function connection({ open }) {

@@ -112,12 +112,12 @@ class Writer {
     if (at && typeof at === "object") at[parts[parts.length - 1]] = v;
   }
 
-  /** Send, learn, send again. `lesson` replays what another try already learned. */
-  async attempt(route, { side, token, person, missing = false, lesson = null, headers = {} }) {
+  /** Send, learn, send again. `lesson` replays what another try already learned; `start` is known from the beginning. */
+  async attempt(route, { side, token, person, missing = false, lesson = null, start = {}, headers = {} }) {
     const chosen = this.target(route, side);
     if (!chosen) return { status: 0, why: "no record known for this address" };
     const url = this.url(route, chosen, missing);
-    const body = lesson ? structuredClone(lesson) : {};
+    const body = lesson ? global.structuredClone(lesson) : { ...start };
     let res;
     for (let turn = 0; turn < (lesson ? 1 : 7); turn += 1) {
       res = await this.app.ask({ host: this.db.host, method: route.method, path: url, token, body: route.method === "DELETE" && !Object.keys(body).length ? undefined : body, headers });

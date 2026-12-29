@@ -124,7 +124,7 @@ class Filler {
 
   /** One column's value. `undefined` leaves it to the database. */
   async value(t, d, ctx) {
-    const { side, writer, subject, other } = ctx;
+    const { side, writer, subject } = ctx;
     const table = t.name;
     const col = d.col;
     if (d.identity || d.generated) return undefined;
@@ -357,7 +357,19 @@ class Filler {
       }
       turn = again;
     }
+    await this.join(side);
     this.ledger.n = this.n;
+  }
+
+  /** Two records that name each other in words, which no foreign key tells: an approval, and the leave it is about. */
+  async join(side) {
+    const of = (table) => (this.ledger.sample[side] || {})[table] || [];
+    const leaves = of("leave_request");
+    for (const [i, task] of of("approval_task").entries()) {
+      if (!leaves.length || /^leave_allowance:/.test(task.entity_ref || "")) continue;
+      task.entity_ref = `leave_allowance:${leaves[i % leaves.length].leave_request_id}`;
+      await this.c.query("UPDATE approval_task SET entity_ref = $2 WHERE approval_task_id = $1", [task.approval_task_id, task.entity_ref]);
+    }
   }
 }
 

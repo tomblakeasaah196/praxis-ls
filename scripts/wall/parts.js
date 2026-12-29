@@ -33,11 +33,21 @@ const line = (x, extra = {}) => ({ route: x.route, reader: x.reader, kind: x.kin
 const broken = (list) => list.map((f) => line(f, { kind: `answered ${f.status}, so it could not be judged`, near: f.said }));
 const telling = (list) => list.map((t) => line(t, { kind: `tells that the person exists${t.by ? ` (${t.by})` : ""}`, near: `${t.was || t.near || ""}  <>  ${t.is || t.nobody || ""}` }));
 
+/** Addresses no invented record opens: { route, status, said }. */
+function unopened(found) {
+  const ok = (f) => f && f.url && f.status >= 200 && f.status < 400;
+  return [...found.plain, ...found.withIds].filter((f) => !["a", "b", "m"].some((s) => ok(f[s]))).map((f) => {
+    const at = ["a", "b"].map((s) => f[s]).find(Boolean) || {};
+    return { route: f.route.path, status: at.status || 0, said: (/"message":"([^"]*)"/.exec(at.why || "") || [0, at.why || ""])[1].slice(0, 120) };
+  });
+}
+
 async function read(side, env, o) {
   const x = await open("both", `read-${side}-${env}`, o);
   const r = await require("./reading").read({ ...x, readers: reading().filter((p) => p.side === side), env });
   return {
-    counted: { requests: r.asked, "pages and lists": x.found.plain.length + x.found.withIds.length, "could not be opened": x.found.withIds.filter((f) => !["a", "b", "m"].some((s) => f[s] && f[s].status >= 200 && f[s].status < 400)).length },
+    counted: { requests: r.asked, "pages and lists": x.found.plain.length + x.found.withIds.length, "could not be opened": unopened(x.found).length },
+    unopened: unopened(x.found),
     findings: [...r.leaks.map((l) => line(l)), ...telling(r.tells), ...broken(r.faults), ...r.unread.map((u) => line(u, { kind: `a file that could not be read: ${u.unread}` }))],
     notes: r.slow.map((s) => `slow: ${s.route} took ${s.ms} ms for ${s.reader}`),
   };

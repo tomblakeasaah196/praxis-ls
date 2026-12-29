@@ -63,7 +63,7 @@ async function recordsKept({ app, off, on, tokensOff, tokensOn, readers, found, 
     const at = { route: j.route.path, reader: j.reader.key, record: j.side || "list" };
     const target = [...(j.at.chosen || [])].reverse().find((c) => c.table);
     if (y.status >= 400) {
-      if (!OF_A_PERSON.some((x) => x.path.test(j.route.path)) && (!target || !(isAboutPeople(target.table) || walled.has(target.table)))) out.refused.push({ ...at, was: x.status, is: y.status, said: y.body.toString().slice(0, 160) });
+      if (!OF_A_PERSON.some((o) => o.path.test(j.route.path)) && (!target || !(isAboutPeople(target.table) || walled.has(target.table)))) out.refused.push({ ...at, was: x.status, is: y.status, said: y.body.toString().slice(0, 160) });
       return;
     }
     const [p, q] = [recordsIn((await textOf(x)).text, rows, keys), recordsIn((await textOf(y)).text, rows, keys)];
@@ -73,6 +73,9 @@ async function recordsKept({ app, off, on, tokensOff, tokensOn, readers, found, 
   });
   return out;
 }
+
+/** Forms that take a person or a company and do not ask for it: these are sent once more with it filled in. */
+const ABOUT_ONE = /^\/api\/tenant\/(employees|contracts|attendance|appraisals)$/;
 
 /** The same forms, sent with the wall off and with it on, by the same person on their own company's records. */
 async function formsStillWork({ app, off, on, tokensOff, tokensOn, found, ledger, who, half }) {
@@ -85,6 +88,11 @@ async function formsStillWork({ app, off, on, tokensOff, tokensOn, found, ledger
       if (half !== undefined && i % 2 !== half) continue;
       const r = await writer.attempt(route, { side: person.side, token: tokens[who], person });
       out.set(`${route.method} ${route.path}`, { status: r.status, said: r.said || r.why });
+      if (route.method === "POST" && ABOUT_ONE.test(route.path)) {
+        const start = { employee_id: mate.employee_id, entity_id: COMPANIES[person.side].entity_id };
+        const s = await writer.attempt(route, { side: person.side, token: tokens[who], person, start });
+        out.set(`${route.method} ${route.path} (for a colleague)`, { status: s.status, said: s.said || s.why });
+      }
       // And with colleagues of their own named in it, in every field that takes one.
       if (route.method === "DELETE" || !(r.status >= 200 && r.status < 300)) continue;
       const send = (body) => writer.attempt(route, { side: person.side, token: tokens[who], person, lesson: { ...body, entity_id: COMPANIES[person.side].entity_id } });

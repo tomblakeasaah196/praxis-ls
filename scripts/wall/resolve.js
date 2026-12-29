@@ -10,6 +10,7 @@
 
 const fs = require("fs");
 const path = require("path");
+const { URLSearchParams } = require("url");
 const { PEOPLE, byKey } = require("./people");
 const { PATH_WORDS, QUERY_WORDS, TABLE_OF } = require("./resolve.values");
 
@@ -43,11 +44,28 @@ class Resolver {
     return out;
   }
 
+  /** table:id -> how many of the invented records hang on it. */
+  children() {
+    if (this.hanging) return this.hanging;
+    this.hanging = new Map();
+    for (const tables of Object.values(this.ledger.sample)) {
+      for (const [name, rows] of Object.entries(tables)) {
+        for (const [col, fk] of (this.ledger.tables.get(name) || { fks: [] }).fks) {
+          for (const r of rows) if (r[col]) { const k = `${fk.table}:${r[col]}`; this.hanging.set(k, (this.hanging.get(k) || 0) + 1); }
+        }
+      }
+    }
+    return this.hanging;
+  }
+
   samples(side, table) {
     const own = ((this.ledger.sample[side] || {})[table]) || (side === "m" && (this.ledger.sample.a || {})[table]) || [];
     // A CEO is known to both sides: a record about anybody else proves more.
     const ceo = (r) => Object.values(r).some((v) => this.ceos.has(v));
-    return own.length ? [...own].sort((x, y) => ceo(x) - ceo(y)) : this.seeded.get(table) || [];
+    // And one with something in it (a pay run with payslips, a file with lines) more than an empty one.
+    const key = this.pk.get(table);
+    const filled = (r) => (key && this.children().get(`${table}:${r[key]}`)) || 0;
+    return own.length ? [...own].sort((x, y) => ceo(x) - ceo(y) || Math.sign(filled(y) - filled(x))) : this.seeded.get(table) || [];
   }
 
   /** Rows the product itself brings (roles, currencies, service types): nobody's side, but routes open on them. */
@@ -111,6 +129,7 @@ class Resolver {
       }
     }
     out.splice(3);
+    const turns = [];
     for (const t of this.tablesFor(route, name)) {
       const key = this.pk.get(t);
       let rows = this.samples(side, t);
@@ -121,14 +140,17 @@ class Resolver {
         if (fk) rows = [...rows].sort((x, y) => (String(y[fk[0]]) === String(c.value)) - (String(x[fk[0]]) === String(c.value)));
       }
       const states = new Set();
+      let turn = 0;
       for (const r of rows) {
         const state = r.status || r.state || r.kind || "";
-        if (states.has(state) && out.length > 3) continue;
+        if (states.has(state) && turn > 3) continue;
         states.add(state);
-        if (/^(\d+|[0-9a-f]{8}-[0-9a-f-]{27})$/i.test(String(r[key]))) out.push({ value: r[key], table: t, row: r });
+        if (/^(\d+|[0-9a-f]{8}-[0-9a-f-]{27})$/i.test(String(r[key]))) (turns[turn++] ||= []).push({ value: r[key], table: t, row: r });
         if (states.size >= 4) break;
       }
     }
+    // One record of every table before a second of any: which table it is, only the answer tells.
+    out.push(...turns.flat());
     return out;
   }
 
@@ -148,7 +170,7 @@ class Resolver {
     const plain = /([a-z_]+) (?:must be one of|is required|\(|must be)/i.exec(error.message || "");
     if (!told.length && plain) told.push([plain[1], error.message]);
     const query = { ...had };
-    const path = [...chosen];
+    const picked = [...chosen];
     let changed = false;
     for (const [name, said] of told) {
       const words = `${said} ${new RegExp(`\\b${name}\\b`).test(error.message || "") ? error.message : ""}`;
@@ -163,10 +185,10 @@ class Resolver {
       if (v === undefined) continue;
       const at = route.params.indexOf(name);
       if (at >= 0) {
-        if (one && String(path[at].value) !== String(v)) { path[at] = { value: v }; changed = true; }
+        if (one && String(picked[at].value) !== String(v)) { picked[at] = { value: v }; changed = true; }
       } else if (query[name] !== String(v)) { query[name] = String(v); changed = true; }
     }
-    return changed ? { query, chosen: path } : null;
+    return changed ? { query, chosen: picked } : null;
   }
 
   async tryOne(route, side, asked, token) {
@@ -183,7 +205,7 @@ class Resolver {
   }
 
   /** The address of a real record of `side`, or the best refusal met. */
-  async resolve(route, side, like = null, most = 16) {
+  async resolve(route, side, like = null, most = 24) {
     const tokens = this.askers[side];
     let best = null;
     const rank = ({ status: n }) => (n >= 200 && n < 400 ? 5 : n === 409 ? 4 : n === 422 ? 3 : n === 404 ? 2 : 1);

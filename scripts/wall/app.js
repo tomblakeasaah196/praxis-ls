@@ -77,7 +77,7 @@ function catchWhatLeaves() {
   // Praxis AI: what the model would be told is kept, and a stand-in answers.
   const llm = require("../../src/services/ai/llm.service");
   const answer = (o) => {
-    sent.prompts.add({ messages: structuredClone(o.messages), tools: (o.tools || []).map((t) => t.function && t.function.name) });
+    sent.prompts.add({ messages: global.structuredClone(o.messages), tools: (o.tools || []).map((t) => t.function && t.function.name) });
     const said = sent.model ? sent.model(o) : { text: "Wall check answer.", toolCalls: [] };
     return { provider: "anthropic", model: "wall-check", usage: { prompt_tokens: 1, completion_tokens: 1 }, health: [], ...said };
   };
@@ -86,17 +86,20 @@ function catchWhatLeaves() {
 
   // Before anything takes its own copy of these functions.
   const browser = require("../../src/services/print-browser");
-  browser.withPage = async (draw) => {
+  const newPage = () => {
     let html = "";
-    const box = async () => ({ x: 0, y: 0, width: 600, height: 200 });
+    const place = async () => ({ x: 0, y: 0, width: 600, height: 200 });
     const shot = async () => Buffer.from(PAPER + html);
-    const part = () => ({ screenshot: shot, boundingBox: box, first: part, waitFor: async () => {}, evaluate: async () => ({ width: 600, height: 200 }) });
+    const part = () => ({ screenshot: shot, boundingBox: place, first: part, waitFor: async () => {}, evaluate: async () => ({ width: 600, height: 200 }) });
     const page = {
       setContent: async (h) => { html = String(h); }, screenshot: shot, pdf: shot, locator: part, $: async () => part(),
       evaluate: async () => ({ width: 600, height: 200 }), close: async () => {},
     };
-    return draw(new Proxy(page, { get: (o, k) => o[k] || (k === "then" ? undefined : async () => undefined) }));
+    return new Proxy(page, { get: (o, k) => o[k] || (k === "then" ? undefined : async () => undefined) });
   };
+  browser.withPage = async (draw) => draw(newPage());
+  // The email signature opens a browser of its own.
+  require("playwright-core").chromium.launch = async () => ({ on() {}, newPage: async () => newPage(), close: async () => {} });
   const pdf = require("../../src/services/pdf.service");
   const paper = async (html) => Buffer.from(PAPER + html);
   const store = pdf.renderAndStore;
