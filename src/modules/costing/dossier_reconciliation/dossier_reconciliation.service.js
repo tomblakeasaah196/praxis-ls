@@ -52,6 +52,9 @@ const { variance, quotedForSheet } = require("./dossier_reconciliation.variance"
 const MODULE = events.MODULE;
 const decisions = require("../../../services/workflow/decisions");
 const ref = (id) => "dossier_reconciliation:" + id;
+/** Loaded when used: the signature engine reads the statement back through its template. */
+const approverSigns = () => require("../../vault/document_signature/approver-signs");
+const signedPaper = () => require("../../vault/document_signature/signed_paper.service");
 
 /* ═══════════════════ Unaccounted spend (guide §8.1) ══════════════════════ */
 
@@ -799,7 +802,7 @@ async function settlePreview(client, { dossierId, returned = {} }) {
  *
  * The MD is informed, not asked (Q6, Q18). No second approval.
  */
-async function settle(client, { dossierId, returned = {}, actor = {}, ip = null }) {
+async function settle(client, { dossierId, returned = {}, actor = {}, ip = null, proof = null, marks = null, origin = null, env = "live" }) {
   const header = await repo.forDossier(client, dossierId);
   if (!header) throw new AppError("NOT_FOUND", "Reconciliation not found", 404);
   if (header.status !== "SUBMITTED") throw new AppError("BAD_STATE", "Only a reconciliation that is with Finance can be settled", 422);
@@ -823,6 +826,9 @@ async function settle(client, { dossierId, returned = {}, actor = {}, ip = null 
 
   await client.query("BEGIN");
   try {
+    // Whoever settles it signs it (SIG-08): said before a figure moves.
+    const signing = await approverSigns().confirm(client, ref(header.reconciliation_id), { actor, proof, marks });
+
     // ── 1. Write returned amounts onto the lines they name ────────────────
     for (const [costingLineId, amount] of lineReturns) {
       if (!(await repo.costingLineOnDossier(client, { dossierId, costingLineId }))) {
@@ -1003,6 +1009,8 @@ async function settle(client, { dossierId, returned = {}, actor = {}, ip = null 
         delta_posted: true,
       }, ip,
     });
+    // Last, on the statement as it now reads.
+    await approverSigns().seal(client, ref(header.reconciliation_id), { actor, signing });
     await client.query("COMMIT");
   } catch (err) { await client.query("ROLLBACK"); throw err; }
 
@@ -1013,7 +1021,7 @@ async function settle(client, { dossierId, returned = {}, actor = {}, ip = null 
    * settled and the settlement row's statement_doc_id NULL — the next export
    * or send simply renders again). */
   try {
-    await require("./dossier_reconciliation.statement").statementForSettlement(client, { dossierId, actor });
+    await require("./dossier_reconciliation.statement").statementForSettlement(client, { dossierId, actor, origin, env });
   } catch (statementErr) {
     // @silent:consequence — a render failure after a committed settle must
     // warn, never fail the settle; recovering it is one click on Export.
@@ -1101,6 +1109,10 @@ async function reopen(client, { dossierId, reason, actor = {} }) {
   await repo.stampDossier(client, {
     dossierId, reconciliationId: header.reconciliation_id,
     amount: header.ocr_amount, status: "OPEN",
+  });
+  // The statement Finance signed was of the round that ends here; the next one is signed when it is settled.
+  await signedPaper().end(client, {
+    entityRef: `reconciliation_statement:${header.reconciliation_id}`, reason: out.reopened_reason, actor, nextVersion: out.revision,
   });
   await emitEvent(client, {
     eventTypeKey: events.REOPENED, moduleKey: MODULE,

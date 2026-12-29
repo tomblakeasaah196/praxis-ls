@@ -15,6 +15,11 @@ import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harn
 vi.mock("@/lib/api-client", async () => apiClientMock());
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
+// The confirmation has its own tests; here it either answers or is backed out of.
+const confirmSign = vi.hoisted(() => vi.fn());
+vi.mock("@/components/signing/use-signing-proof", () => ({ useSigningProof: () => [confirmSign, null] }));
+
+import * as apiClient from "@/lib/api-client";
 import { CashCountSheet } from "./cash-count-sheet";
 
 const COUNTS = [
@@ -76,6 +81,31 @@ describe("Treasury · petty-cash count sheet", () => {
     expect(await screen.findByRole("button", { name: /issue sheet/i })).toBeInTheDocument();
     expect(await screen.findByRole("button", { name: /approve/i })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^attest$/i })).not.toBeInTheDocument();
+  });
+
+  it("asks who is approving, then approves and signs the count with their answer (SIG-08)", async () => {
+    const user = userEvent.setup();
+    const url = "/reconciliation/cash-counts/c1/approve";
+    const real = apiClient.tenant;
+    const asked = vi.spyOn(apiClient, "tenant").mockImplementation(((path: string, opts?: { body?: { proof?: unknown } }) =>
+      path === url && !opts?.body?.proof
+        ? Promise.reject(new apiClient.ApiError("SIGNING_PROOF_REQUIRED", "Confirm.", 428, { doc_type: "CASH_COUNT_SHEET", entity_ref: "cash_count_sheet:c1" }))
+        : real(path, opts as never)) as typeof apiClient.tenant);
+    const sent = () => asked.mock.calls.filter(([path]) => path === url).map(([, opts]) => (opts as { body: unknown }).body);
+    render([{ ...COUNTS[0], status: "ATTESTED", attested_at: "2026-05-02" }]);
+
+    // Backed out: nothing was approved, and nothing says it was.
+    confirmSign.mockResolvedValueOnce(null);
+    await user.click(await screen.findByRole("button", { name: /approve/i }));
+    await waitFor(() => expect(confirmSign).toHaveBeenCalledWith({ docType: "CASH_COUNT_SHEET", entityRef: "cash_count_sheet:c1" }, { fresh: false }));
+    expect(sent()).toEqual([{ propose_adjustment: true }]);
+    expect(screen.queryByText("Cash count approved and locked.")).toBeNull();
+
+    confirmSign.mockResolvedValueOnce({ password: "x" });
+    await user.click(await screen.findByRole("button", { name: /approve/i }));
+    expect(await screen.findByText("Cash count approved and locked.")).toBeInTheDocument();
+    expect(sent().at(-1)).toEqual({ propose_adjustment: true, proof: { password: "x" } });
+    asked.mockRestore();
   });
 
   it("renders currency-specific denominations for EUR and asks for the witness by name (TF-02)", async () => {

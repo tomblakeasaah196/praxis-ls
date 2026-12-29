@@ -47,6 +47,7 @@
 const crypto = require("crypto");
 const { AppError } = require("../../utils/errors");
 const printedFields = require("./printed-fields");
+const { eachPaper, factsOf, at } = require("./record-papers");
 
 /**
  * Rounding is part of the contract, applied INSIDE the builders. A float that
@@ -93,6 +94,21 @@ const totals = (t = {}) => ({
   vat_total: money(t.vat_total),
   total_ttc: money(t.total_ttc),
 });
+
+/** How a fact of our own papers is hashed, by kind (record-papers.js). */
+const FACT = {
+  text: str,
+  // A moment as its ISO form: its words change with the server's clock.
+  day: (v) => (v instanceof Date ? v.toISOString() : str(v)),
+  count: (v) => num(v, 0),
+  qty,
+  money,
+  party,
+};
+const factsBuilder = (docType) => {
+  const facts = factsOf(docType);
+  return (d) => ({ v: 1, type: docType, ...Object.fromEntries(facts.map((f) => [f.key, FACT[f.kind](at(d, f.from))])) });
+};
 
 // ───────────────────────────────────────────────────────────────────────────
 // One builder per doc type. Key order below is the hashed order — JSON.stringify
@@ -628,6 +644,9 @@ const BUILDER_SOURCE = Object.assign(Object.create(null), {
         : {}),
     };
   },
+
+  /** The papers of our own books and stores: record-papers.js. */
+  ...eachPaper((paper, docType) => factsBuilder(docType)),
 });
 
 /** The only thing anything looks a builder up in. Insertion order preserved. */

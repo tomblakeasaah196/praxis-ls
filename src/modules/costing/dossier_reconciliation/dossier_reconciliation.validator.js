@@ -1,6 +1,7 @@
 "use strict";
 const { z } = require("zod");
 const { AppError } = require("../../../utils/errors");
+const { signingProofSchema } = require("../../vault/document_signature/signing-proof.schema");
 const { WINDOWS, DEFAULT_WINDOW } = require("./dossier_reconciliation.variance");
 
 const UUID = z.string().guid();
@@ -52,7 +53,8 @@ const schemas = {
   submit: z.object({ note: z.string().trim().max(2000).optional() }),
   reject: z.object({ reason: z.string().trim().min(3).max(2000) }),
   // A map of costing_line_id → amount returned to the vault.
-  settle: z.object({ returned: z.record(UUID, MONEY).optional() }),
+  // `proof`: who confirms it, once the server asks. Settling signs the statement.
+  settle: z.object({ returned: z.record(UUID, MONEY).optional(), proof: signingProofSchema.optional() }),
 
   /**
    * The statement's format (Q19): the operator picks per download. Default

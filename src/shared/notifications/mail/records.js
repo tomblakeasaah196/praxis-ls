@@ -864,7 +864,8 @@ function buildSql(entry) {
 }
 
 /** The registry type a reference reads. The same row under another name. */
-const SAME = { iam_role: "role", credit_note: "invoice", final_invoice: "invoice", proforma: "invoice", pro_forma: "quotation", leave_request: "leave_allowance", employment_contract: "hr_contract" };
+const SAME = { iam_role: "role", credit_note: "invoice", final_invoice: "invoice", proforma: "invoice", pro_forma: "quotation", leave_request: "leave_allowance", employment_contract: "hr_contract",
+  bank_reconciliation: "reconciliation", cash_count_sheet: "cash_count", reconciliation_statement: "dossier_reconciliation" };
 const typeOf = (type) => SAME[type] || type;
 
 /**

@@ -98,8 +98,8 @@ const bankReconciliation = p.paper(RECONCILIATION, (d, cfg) => {
     }]),
     approved ? p.signers([
       [L("Établi par", "Prepared By"), d.prepared_by_name, k.dateFmt(d.prepared_at)],
-      [L("Approuvé par", "Approved By"), d.approved_by_name, k.dateFmt(d.approved_at)],
-    ], cfg, { seals: d.seals }) : null,
+      [L("Approuvé par", "Approved By"), d.approved_by_name, k.dateFmt(d.approved_at), p.ours],
+    ], cfg, { seals: d.seals, signable: true }) : null,
   ];
 }, { stamp: (d) => (d.status === APPROVED ? null : d.status === CANCELLED ? VOID : L("BROUILLON", "DRAFT")) });
 
@@ -132,8 +132,8 @@ const cashCount = p.paper(COUNT, (d, cfg) => {
     d.status === CANCELLED ? null : p.signers([
       [L("Dépositaire", "Custodian"), d.custodian_name, k.dateFmt(d.attested_at)],
       [L("Témoin", "Witness"), d.witness_name],
-      d.status === APPROVED ? [L("Approuvé par", "Approved By"), d.approved_by_name, k.dateFmt(d.approved_at)] : null,
-    ], cfg, { seals: d.seals }),
+      d.status === APPROVED ? [L("Approuvé par", "Approved By"), d.approved_by_name, k.dateFmt(d.approved_at), p.ours] : null,
+    ], cfg, { seals: d.seals, signable: true }),
   ];
 }, { stamp: (d) => (d.status === CANCELLED ? VOID : null) });
 

@@ -43,6 +43,8 @@ const { moneyText } = require("../../../shared/text/figures");
 const MODULE = events.MODULE;
 const DOC = "RECONCILIATION_STATEMENT";
 const ref = (id) => `dossier_reconciliation:${id}`;
+/** Loaded when a paper is made: the signature engine reads it back through its template. */
+const signedPaper = () => require("../../vault/document_signature/signed_paper.service");
 
 /* ════════════════════ ONE MODEL, TWO RENDERINGS ══════════════════════════ */
 
@@ -148,6 +150,7 @@ async function statementData(client, { dossierId, dossierHeader = null }) {
     settled_at: latest ? latest.settled_at : sheet.settled_at,
     currency: sheet.currency || "XAF",
     exchange_rate_to_xaf: sheet.exchange_rate_to_xaf,
+    party_ref: head.client_id || null,
     party: {
       name: head.client_name || "",
       lines: [head.client_niu && `NIU ${head.client_niu}`, head.client_rccm && `RCCM ${head.client_rccm}`].filter(Boolean),
@@ -169,6 +172,14 @@ async function statementData(client, { dossierId, dossierHeader = null }) {
     settled_by_name: sheet.settled_by ? names.get(sheet.settled_by) || null : null,
     statement_doc_id: latest ? latest.statement_doc_id : null,
   };
+}
+
+/** The statement of one reconciliation, as the document engine and the signature over it read it. */
+async function record(client, reconciliationId) {
+  const { rows } = await client.query("SELECT dossier_id FROM dossier_reconciliation WHERE reconciliation_id = $1", [reconciliationId]);
+  if (!rows[0]) return null;
+  const data = await statementData(client, { dossierId: rows[0].dossier_id });
+  return { entity_id: data.entity_id, data };
 }
 
 const nameOf = (storagePath) =>
@@ -198,9 +209,15 @@ const wordsFor = (status) => ({
  * reconciliation exists; a dossier-scoped draft ref when none does yet —
  * the draft preview is still a real PDF, it simply cannot be mistaken for a
  * settled one.
+ *
+ * Settled and signed (SIG-08): the signed file, made once under
+ * `reconciliation_statement:<reconId>`, the name its signature goes by.
  */
-async function statementPdf(client, { dossierId, actor = {}, language = null }) {
+async function statementPdf(client, { dossierId, actor = {}, language = null, origin = null, env = "live" }) {
   const data = await statementData(client, { dossierId });
+  const signed = data.status === "SETTLED"
+    ? await signedPaper().filed(client, { docType: DOC, recordId: data.reconciliation_id, actor, origin, env }) : null;
+  if (signed) return signed;
   const tpl = registry.get(DOC);
   const { cfg, entity } = await templateSvc.resolveCfg(client, DOC, data.entity_id, null, { language });
   // G2 — the sandbox watermark rule is template.service's, not the caller's.
@@ -324,8 +341,8 @@ async function statementXlsx(client, { dossierId, registrationNumbers = false } 
  * graph one-way (statement→service), and lets the settlement tests mock this
  * module without puppeteer ever being touched.
  */
-async function statementForSettlement(client, { dossierId, actor = {} }) {
-  const doc = await statementPdf(client, { dossierId, actor });
+async function statementForSettlement(client, { dossierId, actor = {}, origin = null, env = "live" }) {
+  const doc = await statementPdf(client, { dossierId, actor, origin, env });
   // The SETTLED row exists by now; bindSettlementStatement only fills a NULL
   // — two settlements of the same revision can't both win a ref the history
   // has already taken (write-once, see the repo's comment).
@@ -438,5 +455,5 @@ const dataNumber = (dossierHead, sheet) =>
   `REC-${(dossierHead && dossierHead.ref) || "file"}-r${(sheet && sheet.revision) || 1}`;
 
 module.exports = {
-  statementData, statementPdf, statementXlsx, statementForSettlement, sendStatement,
+  statementData, record, statementPdf, statementXlsx, statementForSettlement, sendStatement,
 };

@@ -30,7 +30,7 @@ const MEANS = {
 };
 
 /** Who signed: us or the supplier, and whether it was the approval. */
-const ours = (sig) => !has(sig.party) || sig.party === "INTERNAL";
+const { ours } = p;
 const approves = (sig) => ["APPROVED_DISPATCH", "APPROVED_PAYMENT", "REVIEWED_ACCEPTED"].includes(sig.reasonCode);
 const signedBySupplier = (d) => (Array.isArray(d.seals) ? d.seals : []).some((sig) => sig && !ours(sig));
 

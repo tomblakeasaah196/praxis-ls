@@ -11,21 +11,20 @@
  * One transaction, rolled back. Needs DATABASE_URL and TEST_ENTITY_ID.
  */
 
-const crypto = require("crypto");
 const { clientPapers } = require("./helpers/client-papers");
 const chains = require("./helpers/approval-chain");
+const lastApprover = require("./helpers/last-approver");
 
 const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
 const d = hasDb ? describe : describe.skip;
-/** A paper that prints a code prints this somewhere. */
-const hasCode = (page) => /\b[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}\b/.test(page.replace(/<style[^]*?<\/style>/g, ""));
 const dayFirst = (iso) => iso.split("-").reverse().join("/");
-const PASSWORD = `pw-${crypto.randomBytes(3).toString("hex")}`;
 
 d("the last approver signs what they approve (real Postgres)", () => {
   const bench = clientPapers();
   const { isolated, one, tag, ENTITY, today } = bench;
-  const person = {};
+  const boss = lastApprover(() => c, bench);
+  const { PASSWORD, hasCode, printed, refused, signed, assertCode } = boss;
+  const person = { boss: boss.person };
   const { chainOn, waiting } = chains(() => c, () => person.boss);
   let c;
   let orders;
@@ -41,34 +40,6 @@ d("the last approver signs what they approve (real Postgres)", () => {
     const req = { body: password ? { proof: { password } } : {}, user: { user_id: who.user_id }, identityDb: (fn) => fn(c) };
     return workflow.actApproval(c, { approvalTaskId, action: "approve", actor: { ...who, is_ceo: true }, proof: await proofs.fromRequest(req) });
   }
-  const signed = (entityRef) => signatures.listByRef(c, entityRef);
-  /** The page as it is printed: what its signed file is drawn from, once it is signed. */
-  async function printed(docType, recordId) {
-    const drawing = require("../../src/services/pdf.service").renderHtml;
-    drawing.mockClear();
-    const { html } = await bench.templates.documentSheet(c, { docType, recordId, origin: "https://example.test", language: "en", env: "live" });
-    return html || drawing.mock.calls[0][0];
-  }
-  /** A refusal ends the transaction it happens in: this puts the case back where it was. */
-  async function refused(attempt, expected) {
-    await c.query("SAVEPOINT refused");
-    await expect(attempt()).rejects.toMatchObject(expected);
-    await c.query("ROLLBACK TO SAVEPOINT refused");
-  }
-
-  /** The code at the foot is the one the check page answers to. */
-  async function assertCode(docType, recordId) {
-    const [seal, ...others] = await signed(`${docType.toLowerCase()}:${recordId}`);
-    expect(others).toEqual([]);
-    expect(seal).toMatchObject({ status: "VALID", party: "INTERNAL", assurance_level: "AES_PASSWORD", signer_name: `Boss ${tag}`, signer_role: "General Manager" });
-    const page = await printed(docType, recordId);
-    // By name, never the whole page in a failure's message.
-    const missing = [seal.verify_code, `Boss ${tag}`, "General Manager"].filter((t) => !page.toLowerCase().includes(t.toLowerCase()));
-    expect(missing).toEqual([]);
-    const seen = await require("../../src/modules/vault/document_verification/document_verification.service").resolve(c, { code: seal.verify_code, lang: "en" });
-    expect(seen).toMatchObject({ status: "VALID", signature: { verify_code: seal.verify_code, doc_type: docType } });
-    return { said: Object.fromEntries(seen.as_signed.fields.map((f) => [f.key, f.value])) };
-  }
 
   beforeAll(async () => {
     ({ c } = await bench.open());
@@ -80,14 +51,8 @@ d("the last approver signs what they approve (real Postgres)", () => {
     signatures = at("vault/document_signature/document_signature.service");
     jest.spyOn(at("notification/notification.service"), "notify").mockResolvedValue({ sent: true });
 
-    const hash = await require("argon2").hash(PASSWORD);
-    const { employee_id: employee } = await one("INSERT INTO employee (full_name, job_title, entity_id) VALUES ($1, 'General Manager', $2) RETURNING employee_id", [`Boss ${tag}`, ENTITY]);
-    for (const [who, employeeId] of [["ops", null], ["first", null], ["boss", employee]]) {
-      person[who] = await one(
-        "INSERT INTO app_user (email, full_name, password_hash, status, employee_id) VALUES ($1, $2, $3, 'ACTIVE', $4) RETURNING user_id",
-        [`${who}.${tag}@example.test`, who === "boss" ? `Boss ${tag}` : `${who} ${tag}`, hash, employeeId],
-      );
-    }
+    await boss.hired();
+    for (const who of ["ops", "first"]) person[who] = await boss.colleague(who);
     ({ supplier_id: supplier } = await one("INSERT INTO supplier_master (name, registration_status, verification_status, avl_status) VALUES ($1, 'ACTIVE', 'VERIFIED', 'APPROVED') RETURNING supplier_id", [`Example Supplies ${tag}`]));
     for (const key of ["invoice.issued", "po.issued", "pr.submitted"]) await chainOn(key);
   }, 60000);

@@ -1895,6 +1895,10 @@ async function loadRecord(client, docType, recordId, opts = {}) {
   if (docType === "DELIVERY_NOTE") return require("../../operations/delivery_note/delivery_note.document").data(client, recordId);
   // One file's signed notes in one list: its record is the file (DEL-10).
   if (docType === "DELIVERY_SUMMARY") return require("../../operations/delivery_note/delivery_summary.document").data(client, recordId);
+  // The papers of a closed month, and of a file Finance settled.
+  if (docType === "BANK_RECONCILIATION") return require("../../master/reconciliation/reconciliation.document").bankReconciliation(client, recordId);
+  if (docType === "CASH_COUNT_SHEET") return require("../../master/reconciliation/reconciliation.document").cashCount(client, recordId);
+  if (docType === "RECONCILIATION_STATEMENT") return require("../../costing/dossier_reconciliation/dossier_reconciliation.statement").record(client, recordId);
   if (docType === "TRANSIT_ORDER") return require("../../operations/transit_order/transit_order.document").data(client, recordId);
   if (docType === "EXTRA_CHARGES") return require("../../commercial/extra_charge_simulation/extra_charge_simulation.document").ofFile(client, recordId);
   if (docType === "EXTRA_CHARGE_SIMULATION") return require("../../commercial/extra_charge_simulation/extra_charge_simulation.document").ofSimulation(client, recordId);

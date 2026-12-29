@@ -136,6 +136,8 @@ d("what an operations file made (real Postgres)", () => {
       costsOut: require("../../src/orchestration/handlers/supplier-invoice-reversed-cost-entry"),
     };
     noBrowser();
+    // Settling a file is signing its statement (SIG-08): who confirms is pinned by approver-signs-books.
+    jest.spyOn(at("vault/document_signature/signing-proof.service"), "settle").mockResolvedValue({ assurance: "AES_PASSKEY", otpChallengeId: null, passkeyCredentialId: "integration-test" });
     await raw.query("UPDATE workflow SET is_active = false");
     sold = await charge("Agency", "REVENUE", [["sale", "4111", "7061", "TVA_STD"]]);
     port = await charge("Port", "DISBURSEMENT", [["sale", "4111", "4731", null], ["purchase", "4731", "4011", null]]);

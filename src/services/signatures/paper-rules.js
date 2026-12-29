@@ -32,6 +32,7 @@
 "use strict";
 
 const { AppError } = require("../../utils/errors");
+const { eachPaper } = require("./record-papers");
 
 const RULES = new Map(Object.entries({
   FINAL_INVOICE: { record: ["invoice", "invoice_id"], draft: true, numbered: true, door: "CREDIT_NOTE" },
@@ -61,6 +62,7 @@ const RULES = new Map(Object.entries({
   PAYSLIP: { door: "CANCEL_RUN" },
   SALARY_ADVANCE_AGREEMENT: { door: "NONE" },
   ACCOUNT_OPENING: { says: true, door: "SEND_BACK" },
+  ...eachPaper((paper) => paper.rule),
 }));
 
 /** What the refusal tells the reader to do. One plain sentence each. */

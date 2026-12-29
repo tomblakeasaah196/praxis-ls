@@ -116,6 +116,9 @@ const RECORDS = {
   extra_charge_simulation: { from: `extra_charge_simulation x ${VIA_DOSSIER("x.dossier_id")}`, pk: "x.extra_charge_simulation_id", number: "d.ref", party: "c.name", owners: ["MOD-28"] },
   reconciliation:    { from: "reconciliation x LEFT JOIN treasury_account t ON t.treasury_account_id = x.treasury_account_id", pk: "x.reconciliation_id", number: "x.doc_number", party: "t.label", entity: "x.entity_id", owners: ["MOD-09"] },
   cash_count:        { from: "cash_count x LEFT JOIN treasury_account t ON t.treasury_account_id = x.treasury_account_id", pk: "x.cash_count_id", number: "to_char(x.counted_on, 'DD/MM/YYYY')", party: "t.label", entity: "x.entity_id", owners: ["MOD-09"] },
+  // Their signed files go by the type of the paper, as every signature does.
+  bank_reconciliation: { same: "reconciliation" },
+  cash_count_sheet:    { same: "cash_count" },
   reconciliation_statement: {
     from: `dossier_reconciliation x ${VIA_DOSSIER("x.dossier_id")}`, pk: "x.reconciliation_id", number: "d.ref", party: "c.name", owners: ["MOD-76"],
   },
@@ -424,7 +427,7 @@ const SIGNED = `(EXISTS (SELECT 1 FROM signature_request sr WHERE sr.document_va
 const LEGAL_ACCOUNTING = new Set([
   "invoice", "final_invoice", "credit_note", "advance", "proforma_advance", "deposit_invoice", "payment_receipt", "supplier_invoice",
   "invoice_package", "INVOICE_PACKAGE",
-  "cash_payment_receipt", "regie_advance", "reconciliation", "reconciliation_statement", "cash_count",
+  "cash_payment_receipt", "regie_advance", "reconciliation", "bank_reconciliation", "reconciliation_statement", "cash_count", "cash_count_sheet",
   "FINAL_INVOICE", "PROFORMA_ADVANCE", "DEPOSIT_INVOICE", "CREDIT_NOTE", "PAYMENT_RECEIPT", "SUPPLIER_INVOICE", "CASH_PAYMENT_RECEIPT",
   "RECONCILIATION_STATEMENT", "BANK_RECONCILIATION", "CASH_COUNT_SHEET", "REGIE_ADVANCE", "COST_PROOF",
 ]);

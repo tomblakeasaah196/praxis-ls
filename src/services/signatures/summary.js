@@ -42,6 +42,7 @@
 "use strict";
 
 const { currencies } = require("@praxis/shared");
+const { RECORD_PAPERS, eachPaper, factsOf } = require("./record-papers");
 
 const str = (v) => (v === null || v === undefined ? "" : String(v));
 
@@ -205,6 +206,12 @@ const CHANGED_FIELD = new Map(Object.entries({
   first_period:        { fr: "Première retenue",    en: "First deduction",  show: true },
   last_period:         { fr: "Dernière retenue",    en: "Last deduction",   show: true },
 }));
+// The facts of our own papers go by the names they give themselves.
+for (const docType of Object.keys(RECORD_PAPERS)) {
+  for (const x of factsOf(docType)) {
+    if (!CHANGED_FIELD.has(x.key)) CHANGED_FIELD.set(x.key, { fr: x.fr, en: x.en, show: !x.inside && x.kind !== "party" });
+  }
+}
 
 /**
  * The resolvers.
@@ -230,6 +237,9 @@ const CONTRACT_TITLE = {
   CONFIRMATION: { fr: "Attestation de travail", en: "Certificate of Employment" },
   TERMINATION: { fr: "Notification de rupture", en: "Notice of Termination" },
 };
+
+/** How a fact of our own papers is said, by kind. */
+const SAID = { text: dash, day, money: (v, p) => money(v, p.currency), count: str, qty: str, party: partyName };
 
 const RESOLVERS = new Map(Object.entries({
   FINAL_INVOICE: (p) => ({
@@ -506,6 +516,12 @@ const RESOLVERS = new Map(Object.entries({
       f("signatory", "Signataire", "Signatory", dash(p.signatory && [p.signatory.name, p.signatory.role].filter(Boolean).join(", "))),
       f("revision", "Révision", "Revision", str(p.revision)),
     ],
+  }),
+
+  /** The papers of our own books and stores: each says which facts this page may show (record-papers.js). */
+  ...eachPaper((paper, docType) => {
+    const shown = factsOf(docType).filter((x) => !x.inside);
+    return (p) => ({ title: paper.title, fields: shown.map((x) => f(x.key, x.fr, x.en, SAID[x.kind](p[x.key], p))) });
   }),
 }));
 

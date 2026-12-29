@@ -59,6 +59,8 @@ import { useDecimalsOf } from "@/lib/use-base-currency";
 import { uploadVaultFile } from "@/lib/masterdata-api";
 import { listColleagues } from "@/lib/smartcomm-api";
 import * as api from "@/lib/costing-api";
+import { sendSigning } from "@/lib/signing-proof";
+import { useSigningProof } from "@/components/signing/use-signing-proof";
 import { roundedAmount } from "@/lib/amount";
 import { PROOF_ACCEPT, PROOF_MAX_BYTES } from "@/lib/cost-proof";
 import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
@@ -618,6 +620,7 @@ function FileSheet() {
   // MOD-76: `edit` prepares and submits, `validate` is Finance's settle or
   // send back, `export` renders and sends the statement.
   const can = useCan("MOD-76");
+  const [confirmSign, signUi] = useSigningProof();
 
   /**
    * Local edits, keyed by budget line.
@@ -702,12 +705,14 @@ function FileSheet() {
     };
   }, [lines, drafts, s]);
 
-  async function run(fn: () => Promise<api.ReconSheet>) {
+  /** `null` from `fn`: they backed out of confirming it, and nothing was done. */
+  async function run(fn: () => Promise<api.ReconSheet | null>) {
     setBusy(true);
     setActionError(null);
     try {
-      apply(await fn());
-      return true;
+      const sheet = await fn();
+      if (sheet) apply(sheet);
+      return Boolean(sheet);
     } catch (e) {
       setActionError(errMsg(e));
       return false;
@@ -1158,13 +1163,15 @@ function FileSheet() {
           refused={actionError}
           onClose={() => setSettleOpen(false)}
           onSettle={async (returned) => {
-            if (await run(() => api.settleReconciliation(dossierId, returned))) {
+            const send = () => sendSigning((proof) => api.settleReconciliation(dossierId, returned, proof), confirmSign);
+            if (await run(async () => (await send())?.done ?? null)) {
               setSettleOpen(false);
               toast.success(tr("File reconciled"));
             }
           }}
         />
       )}
+      {signUi}
       {s && (
         <FullViewDrawer
           open={fullViewOpen}

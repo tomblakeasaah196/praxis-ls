@@ -177,7 +177,7 @@ describe("DN-12: a cash count sheet takes one number", () => {
       stored.doc_number = patch.doc_number;
       return { ...row, ...patch };
     });
-    jest.spyOn(templates, "renderPdfFromData").mockResolvedValue({ doc_id: "d1", content_hash: "h" });
+    jest.spyOn(templates, "generate").mockResolvedValue({ doc_id: "d1", content_hash: "h" });
     const allocate = jest.spyOn(numbering, "allocate").mockResolvedValue({ number: "SLAS-BR-2026-0007", seq: 7, year: 2026 });
     const c = fakeClient((sql) => (/FROM cash_count WHERE cash_count_id = \$1 FOR UPDATE/.test(sql) ? { rows: [{ ...row, doc_number: stored.doc_number || null }] } : null));
     return { service, c, allocate, update };

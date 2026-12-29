@@ -128,6 +128,13 @@ describe("Cash counts PR-05 controls and hardening", () => {
   });
 
   describe("Cash-count approval & variance adjustment (Audit #28)", () => {
+    // What an approval moves, and nothing else: its number and its signature
+    // are pinned on a real database (approver-signs-books.test.js).
+    beforeEach(() => {
+      jest.spyOn(require("../../src/modules/vault/document_signature/approver-signs"), "confirm").mockResolvedValue(null);
+      jest.spyOn(require("../../src/services/documents/numbering.service"), "allocate").mockResolvedValue({ number: "RAP-0001", seq: 1, year: 2026 });
+    });
+
     test("requires ATTESTED status before approval", async () => {
       const mockClient = { query: jest.fn() };
       jest.spyOn(repo, "getCashCount").mockResolvedValue({
@@ -162,7 +169,9 @@ describe("Cash counts PR-05 controls and hardening", () => {
       });
       jest.spyOn(repo, "updateCashCount").mockImplementation((client, id, patch) => ({ cash_count_id: id, ...patch }));
     }
-    const mockClient = () => ({ query: jest.fn().mockResolvedValue({ rows: [] }) });
+    const mockClient = () => ({
+      query: jest.fn(async (sql) => ({ rows: /FROM cash_count WHERE .* FOR UPDATE/.test(String(sql)) ? [{ status: "ATTESTED", doc_number: null }] : [] })),
+    });
 
     // 15550: the short cash left the box, so it leaves the books the one way
     // money may: a payment request recorded after the fact, never a draft
