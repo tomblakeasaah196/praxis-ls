@@ -14,7 +14,7 @@
  *   2. the kit prints ONE language whatever it is handed;
  *   3. every registered template, rendered from its own sample with no language
  *      or a legacy "bilingual" one, comes out in English alone;
- *   4. no code offers a "both" or BILINGUAL choice again.
+ *   4. no code offers a "both" or BILINGUAL choice again, for a paper we write.
  */
 
 const fs = require("fs");
@@ -105,6 +105,12 @@ describe("no code offers both languages again", () => {
   };
   for (const d of SCAN) walk(path.join(ROOT, d));
 
+  /**
+   * A text somebody else published, a gazette or a treaty, may hold both languages
+   * in one file, and Learning asks which its file is in. No paper of ours is.
+   */
+  const NOT_OURS = ["client/src/features/library/reference/editor.tsx"];
+
   /** Code only: comments may explain why the option is gone. */
   const code = (src) => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
 
@@ -116,7 +122,8 @@ describe("no code offers both languages again", () => {
   ])("nothing carries %s", (_what, re) => {
     const hits = files
       .filter((f) => re.test(code(fs.readFileSync(f, "utf8"))))
-      .map((f) => path.relative(ROOT, f).split(path.sep).join("/"));
+      .map((f) => path.relative(ROOT, f).split(path.sep).join("/"))
+      .filter((f) => !NOT_OURS.includes(f));
     expect(hits).toEqual([]);
   });
 });
