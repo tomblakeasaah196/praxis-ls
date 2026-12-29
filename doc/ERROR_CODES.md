@@ -601,6 +601,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_AN_OFFICER` | — | — |
 | `NOT_APPROVABLE` | 400 | — |
 | `NOT_APPROVED` | 422 | — |
+| `NOT_APPROVED_THIS_WAY` | 422 | — |
 | `NOT_ARCHIVED` | 409 | — |
 | `NOT_AUTHOR` | 403 | — |
 | `NOT_A_CASH_BOX` | 422 | — |
@@ -818,7 +819,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PAPER_AWAITING_APPROVAL` | 409, 422 | — |
 | `PAPER_CHANGED` | 409 | — |
 | `PAPER_IS_DRAFT` | 409 | — |
-| `PAPER_NOT_APPROVED` | 422 | — |
+| `PAPER_NEEDS_NO_APPROVAL` | 409 | — |
+| `PAPER_NOT_APPROVED` | 409, 422 | — |
 | `PAPER_NOT_AWAITING` | 409 | — |
 | `PAPER_NOT_ISSUED` | 422 | — |
 | `PAPER_NOT_LOCKED` | 422 | — |

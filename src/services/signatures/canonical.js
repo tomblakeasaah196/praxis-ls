@@ -98,6 +98,7 @@ const totals = (t = {}) => ({
 /** How a fact of our own papers is hashed, by kind (record-papers.js). */
 const FACT = {
   text: str,
+  currency: (v) => str(v || "XAF"),
   // A moment as its ISO form: its words change with the server's clock.
   day: (v) => (v instanceof Date ? v.toISOString() : str(v)),
   count: (v) => num(v, 0),

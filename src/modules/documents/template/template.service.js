@@ -804,7 +804,16 @@ async function clientHeadingRegistry(client) {
   return rows;
 }
 
+/**
+ * A record as its paper prints it. The paper of what has already happened also
+ * says where its approval stands (vault/document_signature/fact-papers.js).
+ */
 async function loadRecord(client, docType, recordId, opts = {}) {
+  const record = await readRecord(client, docType, recordId, opts);
+  return require("../../vault/document_signature/fact-papers").onto(client, docType, recordId, record);
+}
+
+async function readRecord(client, docType, recordId, opts) {
   // The Account Opening Form B2B (15620): its module owns the projection, the
   // one the signature is hashed over (client_application.document.js).
   if (docType === "ACCOUNT_OPENING") {

@@ -16,6 +16,7 @@ const events = require("./goods_received.events");
 const poService = require("../purchase_order/purchase_order.service");
 const numbering = require("../../../services/documents/numbering.service");
 const documents = require("../../../services/documents/document.service");
+const factPapers = require("../../vault/document_signature/fact-papers");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 
@@ -61,6 +62,7 @@ async function record(client, { poId, receivedBy = null, supplierInvoiceRef = nu
     await documents.capture(client, { entityRef: ref(grn.grn_id), docType: "GOODS_RECEIVED", status: "VERIFIED" });
     await emitEvent(client, { eventTypeKey: events.CREATED, moduleKey: events.MODULE, entityRef: ref(grn.grn_id), actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: ref(grn.grn_id), after: grn });
+    await factPapers.ask(client, { docType: "GOODS_RECEIVED", id: grn.grn_id, actor });
     await client.query("COMMIT");
     return get(client, grn.grn_id);
   } catch (err) { await client.query("ROLLBACK"); throw err; }

@@ -96,13 +96,13 @@ const DOMAIN_TO_CATEGORY = {
   costing: "cash", cash_request: "cash", disbursal: "cash", reconciliation: "cash",
 
   // finance & accounting
-  invoice: "finance", payment: "finance", receipt: "finance", journal: "finance", gl: "finance", account: "finance",
+  invoice: "finance", payment: "finance", receipt: "finance", payment_receipt: "finance", proforma_advance: "finance", journal: "finance", gl: "finance", account: "finance",
   invoice_package: "finance", credit_note: "finance", proforma: "finance", deposit_invoice: "finance", debt: "finance", period: "finance",
   tax_declaration: "finance", asset: "finance", payroll: "finance", fx: "finance", cost: "finance",
 
   // operations, logistics, HR, procurement
   dossier: "operations", delivery_note: "operations", grn: "operations", po: "operations",
-  cycle_count: "operations", milestone: "operations", vehicle: "operations", driver: "operations",
+  cycle_count: "operations", cycle_count_sheet: "operations", trip_sheet: "operations", milestone: "operations", vehicle: "operations", driver: "operations",
   attendance: "operations", supplier: "operations", supplier_invoice: "operations",
   employee: "operations", appraisal: "operations", procurement: "operations", wms: "operations",
   fleet: "operations", operations: "operations", master: "operations",
