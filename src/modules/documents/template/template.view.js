@@ -23,6 +23,7 @@ const { owedSql } = require("../../../shared/finance/invoice-owed.sql");
 const paperLanguage = require("../../../services/documents/paper-language");
 const service = require("./template.service");
 const sendable = require("./template.sendable");
+const approverSigns = require("../../vault/document_signature/approver-signs");
 
 /** The ref every signature, signing link and email of a document is filed under. */
 const refOf = (docType, id) => `${String(docType).toLowerCase()}:${id}`;
@@ -256,6 +257,8 @@ async function summary(client, { docType, recordId, language = null }) {
     facts: documentFacts.facts(docType, data, extras),
     filename: service.pdfFileName(docType, data, lang),
     signed_copy_id: data.signed_vault_id || null,
+    // Approved, and nobody signed it for the company yet: Sign stands on its page.
+    to_sign: await approverSigns.awaited(client, { docType, recordId, status: data.status, draft: data.draft === true }),
     module_key: moduleKeyForDocType(docType),
     also_module_keys: alsoReadDocType(docType),
     signing,

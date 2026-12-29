@@ -462,10 +462,22 @@ async function fromRequest(req) {
   return null;
 }
 
+/**
+ * What a route that signs by approving hands its service: the confirmation, and
+ * the person's own signature and stamps to put on the paper. Both from who is
+ * signed in, never from the body. Nothing when nobody confirmed anything.
+ */
+async function withMarks(req) {
+  const proof = await fromRequest(req);
+  if (!proof) return { proof: null, marks: null };
+  const mySignature = require("../my_signature/my_signature.service");
+  return { proof, marks: await req.identityDb((c) => mySignature.forSigning(c, req.user.user_id)) };
+}
+
 /** The window's assurance, by the proof that opened it (14345, 14800). */
 const WINDOW_LEVEL = { PASSKEY: "AES_PASSKEY_WINDOW", OTP: "AES_OTP_WINDOW", PASSWORD: "AES_PASSWORD_WINDOW" };
 
 module.exports = {
-  currentHash, passkeyOptions, verifyPasskey, verifyPassword, assertNotPaused, sendOtp, settle, fromRequest,
+  currentHash, passkeyOptions, verifyPasskey, verifyPassword, assertNotPaused, sendOtp, settle, fromRequest, withMarks,
   KIND, MARK_DOC_TYPE, markRef, PASSWORD_MAX_FAILS, PAUSE_MINUTES, WINDOW_LEVEL,
 };

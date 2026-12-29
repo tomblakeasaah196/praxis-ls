@@ -1172,10 +1172,19 @@ async function loadRecord(client, docType, recordId, opts = {}) {
     const { rows } = await client.query(
       `SELECT pr.*, u.full_name AS requester,
               COALESCE(e.signatory_name, u.full_name) AS requester_name,
-              e.job_title AS requester_title, e.entity_id AS doc_entity_id
+              e.job_title AS requester_title, e.entity_id AS doc_entity_id,
+              COALESCE(ea.signatory_name, ua.full_name) AS approver_name, ea.job_title AS approver_title
          FROM purchase_request pr
          LEFT JOIN app_user u ON u.user_id = pr.requested_by
          LEFT JOIN employee e ON e.employee_id = u.employee_id
+         -- Whoever answered last on an approved one: the request keeps no approver of its own.
+         LEFT JOIN LATERAL (
+           SELECT t.acted_by FROM approval_task t
+            WHERE t.entity_ref = 'purchase_request:' || pr.pr_id AND t.status = 'APPROVED' AND pr.status IN ('APPROVED', 'ORDERED')
+            ORDER BY t.acted_at DESC NULLS LAST LIMIT 1
+         ) done ON true
+         LEFT JOIN app_user ua ON ua.user_id = done.acted_by
+         LEFT JOIN employee ea ON ea.employee_id = ua.employee_id
         WHERE pr.pr_id = $1`,
       [recordId],
     );
@@ -1190,10 +1199,12 @@ async function loadRecord(client, docType, recordId, opts = {}) {
       entity_id: pr.doc_entity_id || null,
       data: {
         number: pr.doc_number || String(pr.pr_id).slice(0, 8), draft: !pr.doc_number, date: pr.created_at, status: pr.status, department: pr.department,
-        party: { name: pr.requester || pr.department || "—", lines: [pr.department].filter(Boolean) },
+        party: { name: pr.requester || pr.department || "—", lines: [pr.department].filter(Boolean) }, party_ref: pr.requested_by,
         reason: pr.justification || undefined, lines, totals: { total_ttc: total }, currency: null,
         requester_name: pr.requester_name || null,
         requester_title: pr.requester_title || null,
+        approver_name: pr.approver_name || null,
+        approver_title: pr.approver_title || null,
       },
     };
   }

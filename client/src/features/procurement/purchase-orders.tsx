@@ -31,6 +31,8 @@ import { money, num, dateFmt, todayISO } from "@/lib/format";
 import type { Entity, Supplier } from "@/lib/masterdata-api";
 import * as api from "@/lib/procurement-api";
 import { requestPayment } from "@/lib/costing-api";
+import { sendSigning } from "@/lib/signing-proof";
+import { useSigningProof } from "@/components/signing/use-signing-proof";
 import { useToast } from "@/components/ui/toast";
 import { map, shell, tone } from "./shared";
 import { purchaseOrderPatch } from "./purchase-order-model";
@@ -531,6 +533,8 @@ export function PurchaseOrdersPage() {
   const [unlocking, setUnlocking] = React.useState<api.PurchaseOrder | null>(null);
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const [actionError, setActionError] = React.useState<string | null>(null);
+  // Approving an order signs it for the company (SIG-08).
+  const [confirmSign, signUi] = useSigningProof();
   const sname = map(suppliers, "supplier_id", "name");
   const list = rows || [];
   const unpriced = list.filter((r) => r.total_ttc_xaf === null);
@@ -548,8 +552,8 @@ export function PurchaseOrdersPage() {
         to === "ISSUED_LOCKED"
           ? { entity_id: (entities || [])[0]?.entity_id, date: todayISO() }
           : {};
-      await api.transitionPO(p.po_id, to, extra);
-      reload();
+      const sent = await sendSigning((proof) => api.transitionPO(p.po_id, to, { ...extra, ...(proof ? { proof } : {}) }), confirmSign);
+      if (sent) reload();
     } catch (err) {
       setActionError(errMsg(err));
     } finally {
@@ -745,6 +749,7 @@ export function PurchaseOrdersPage() {
           hint: "Raise a PO to a supplier.",
         }}
       />
+      {signUi}
       {open && <PoForm onClose={() => setOpen(false)} onSaved={reload} />}
       {editing && (
         <PoForm

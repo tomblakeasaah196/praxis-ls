@@ -41,6 +41,12 @@ module.exports = {
     number: "BC-2026-0044", date: "2026-07-27", currency: "XAF",
     party: { name: "Fournisseur Général SARL", lines: ["Yaoundé"] }, lines: priceLines, totals,
   },
+  // Dated by the moment it was made, as its record gives it.
+  PURCHASE_REQUEST: {
+    number: "DA-2026-0014", date: new Date("2026-07-27T08:15:00.000Z"), currency: null, department: "Opérations",
+    party: { name: "Awa Example", lines: ["Opérations"] }, reason: "Remplacement avant la haute saison",
+    lines: [{ label: "Pneus 12.00 R20", qty: 4, unit: 185000, amount: 740000 }], totals: { total_ttc: 740000 },
+  },
   DELIVERY_NOTE: {
     number: "BL-2026-0231", date: "2026-08-20", dossier_ref: "SBX-2026-0001", party,
     vehicle: "LT-8842-AB", driver: "Ibrahim Nsangou",

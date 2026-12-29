@@ -38,6 +38,7 @@ const RULES = new Map(Object.entries({
   PROFORMA_ADVANCE: { door: "REFUND" },
   QUOTATION: { record: ["quotation", "quotation_id"], draft: true, approved: true, numbered: true, says: true, door: "REVISE" },
   PURCHASE_ORDER: { record: ["purchase_order", "po_id"], draft: true, door: "UNLOCK" },
+  PURCHASE_REQUEST: { record: ["purchase_request", "pr_id"], draft: true, numbered: true, door: "NONE" },
   DELIVERY_NOTE: { record: ["delivery_note", "delivery_note_id"], draft: true, numbered: true, sides: "BOTH", door: "CORRECT" },
   TRANSIT_ORDER: { record: ["transit_order", "transit_order_id"], draft: true, numbered: true, sides: "BOTH", door: "CORRECT" },
   EMPLOYMENT_CONTRACT: {

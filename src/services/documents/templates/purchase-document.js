@@ -117,7 +117,10 @@ const purchaseRequest = p.paper(REQUEST, (d, cfg) => {
     p.totalBlock([], money, cfg, { label: L("Total estimé", "Estimated Total") }),
     s.text(L("Motif", "Reason"), [{ typed: d.reason }]),
     p.wordsBlock(d, cfg),
-    p.signers([[L("Demandé par", "Requested By"), d.requester_name, d.requester_title]], cfg, { seals: d.seals }),
+    p.signers([
+      [L("Demandé par", "Requested By"), d.requester_name, d.requester_title, (sig) => !approves(sig)],
+      [L("Approuvé par", "Approved By"), d.approver_name, d.approver_title, approves],
+    ], cfg, { seals: d.seals, signable: true }),
   ];
 });
 

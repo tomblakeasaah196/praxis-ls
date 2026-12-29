@@ -1,6 +1,7 @@
 "use strict";
 const { z } = require("zod");
 const { AppError } = require("../../../utils/errors");
+const { signingProofSchema } = require("../../vault/document_signature/signing-proof.schema");
 const schemas = {
   create: z.object({
     requested_by: z.string().guid().optional().nullable(),
@@ -12,7 +13,8 @@ const schemas = {
     justification: z.string().optional(),
     lines: z.array(z.object({ dictionary_item_id: z.string().guid().optional().nullable(), label: z.string().optional(), qty: z.number().nonnegative().optional(), unit_price: z.number().nonnegative().optional() })).optional(),
   }),
-  transition: z.object({ to: z.enum(["SUBMITTED", "APPROVED", "REJECTED", "ORDERED"]), entity_id: z.string().guid().optional().nullable(), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }),
+  // `proof`: who is approving, confirmed. The assistant never holds one, so aiTransition has none.
+  transition: z.object({ to: z.enum(["SUBMITTED", "APPROVED", "REJECTED", "ORDERED"]), entity_id: z.string().guid().optional().nullable(), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), proof: signingProofSchema.optional() }),
   // AI-facing: purchase_request_id in the payload → list_purchase_requests picker.
   aiTransition: z.object({ purchase_request_id: z.string().guid(), to: z.enum(["SUBMITTED", "APPROVED", "REJECTED", "ORDERED"]), entity_id: z.string().guid().optional().nullable(), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }),
 };

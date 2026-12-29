@@ -15,9 +15,12 @@ const executor = require("../../../services/workflow/executor");
 const onApproved = require("../../../services/workflow/on-approved");
 const { assertNoPendingChain } = require("../../../services/workflow/pending-guard");
 const { emitEvent, audit } = require("../../../shared/events/emit");
+const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
 
 const ref = (id) => "purchase_request:" + id;
+// Read when used: the signature engine loads the request back through its template.
+const approverSigns = () => require("../../vault/document_signature/approver-signs");
 
 async function createDraft(client, { requestedBy = null, department = null, scopeId = null, justification = null, lines = [], actor = {} }) {
   await client.query("BEGIN");
@@ -35,20 +38,28 @@ async function createDraft(client, { requestedBy = null, department = null, scop
   } catch (err) { await client.query("ROLLBACK"); throw err; }
 }
 
-async function transition(client, { id, to, entityId = null, date = null, actor = {}, viaChain = false }) {
+/** Reaching one of these, a request has its number. */
+const NUMBERED = new Set(["SUBMITTED", "APPROVED"]);
+
+async function transition(client, { id, to, entityId = null, date = null, actor = {}, viaChain = false, proof = null, marks = null }) {
   const pr = await repo.getPR(client, id);
   if (!pr) throw new AppError("NOT_FOUND", "Purchase request not found", 404);
   assertTransition(pr.status, to);
-  // Deciding directly while a chain is live would skip it (W4). Before BEGIN so
-  // the refusal doesn't open and roll back a transaction.
+  // Deciding directly while a chain is live would skip it (W4). Before the
+  // transaction, so the refusal does not open one and roll it back.
   if (to === "APPROVED" || to === "REJECTED") {
     await assertNoPendingChain(client, ref(id), { viaChain, what: "purchase request" });
   }
-  await client.query("BEGIN");
-  try {
+  return atomically(client, async () => {
+    // Approved on the request itself, with no chain: the same person signs it.
+    const signing = to === "APPROVED" && !viaChain ? await approverSigns().confirm(client, ref(id), { actor, proof, marks }) : null;
     let updated = await repo.setStatus(client, id, to);
-    if (to === "SUBMITTED" && !pr.doc_number && entityId) {
-      const { number } = await numbering.allocate(client, { moduleKey: events.MODULE, entityId, date: date || null });
+    // No screen says for which company it is, so most were never numbered and
+    // printed as drafts for good: it is the requester's. One submitted before
+    // this takes its number when it is approved.
+    const company = NUMBERED.has(to) && !pr.doc_number ? entityId || (await repo.companyOf(client, id)) : null;
+    if (company) {
+      const { number } = await numbering.allocate(client, { moduleKey: events.MODULE, entityId: company, date: date || null });
       updated = await repo.setDocNumber(client, id, number);
       await documents.capture(client, { entityRef: ref(id), docType: "PURCHASE_REQUEST", status: "PENDING" });
     }
@@ -78,9 +89,9 @@ async function transition(client, { id, to, entityId = null, date = null, actor 
     }
     await emitEvent(client, { eventTypeKey: events.transition(to), moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.transition(to), moduleKey: events.MODULE, entityRef: ref(id), after: updated });
-    await client.query("COMMIT");
-    return updated;
-  } catch (err) { await client.query("ROLLBACK"); throw err; }
+    const signed = await approverSigns().seal(client, ref(id), { actor, signing });
+    return signed === undefined ? updated : { ...updated, signed };
+  });
 }
 
 const get = (client, id) => repo.getPR(client, id);
@@ -93,7 +104,7 @@ const list = (client, q, scopeIds = null) => repo.listPR(client, q, scopeIds);
 // rejected one rejects it — so the central Approvals inbox and the procurement
 // queue can't disagree about the same document.
 onApproved.register("purchase_request", (client, { id, actor }) =>
-  transition(client, { id, to: "APPROVED", actor: actor || {}, viaChain: true }));
+  transition(client, { id, to: "APPROVED", actor: actor || {}, viaChain: true }), { atomic: true });
 onApproved.registerReject("purchase_request", (client, { id, actor }) =>
   transition(client, { id, to: "REJECTED", actor: actor || {}, viaChain: true }));
 

@@ -1,0 +1,79 @@
+/**
+ * Whoever approves a paper last signs it (SIG-08, owner decision, 29/12/2026:
+ * "approving every submitted document should get the signature, more like the
+ * final approver in case there are several approvers in the chain").
+ *
+ * The transit order, the delivery note and the quotation sign inside their own
+ * approval, because nothing is numbered before it. The papers below only had an
+ * approval: signing one was left to somebody who thought of it, no screen
+ * offered it, and the paper printed no code. Each is one line here.
+ *
+ *   confirm  the last approver says it is them, before anything is decided.
+ *            Null for a paper that is not in the list, and in a company that
+ *            does not sign in the app: it is approved as before.
+ *   seal     their signature, once the approval has done its work: the invoice
+ *            has its number by then. It answers whether the signature is there;
+ *            the approval stands either way (paper-signature.js says why).
+ *
+ * The approvals engine asks both (workflow.service.actApproval). A record that
+ * is approved on its own page, with no chain, asks them itself.
+ *
+ * Its approval and its signature are one transaction: a prefix listed here is
+ * registered atomic (approver-signs.test.js holds it to that).
+ */
+"use strict";
+
+const { paperSignature } = require("../../operations/_shared/paper-signature");
+
+/** Why the last approver signs, as the company words it (Vault, signing reasons). */
+const REASON = "REVIEWED_ACCEPTED";
+
+/**
+ * By the prefix its approval goes by; its signature goes by its document type.
+ * `approved`: the states it stands in once it is approved.
+ */
+const PAPERS = new Map([
+  ["invoice", { docType: "FINAL_INVOICE", approved: ["ISSUED_LOCKED", "APPROVED_LOCKED", "POSTED_LOCKED"] }],
+  ["purchase_order", { docType: "PURCHASE_ORDER", approved: ["APPROVED_LOCKED", "PARTIAL", "RECEIVED", "PAID", "CLOSED"] }],
+  ["purchase_request", { docType: "PURCHASE_REQUEST", approved: ["APPROVED", "ORDERED"] }],
+].map(([prefix, paper]) => [
+  prefix,
+  { ...paper, signature: paperSignature({ docType: paper.docType, prefix: paper.docType.toLowerCase(), reason: REASON }) },
+]));
+const BY_TYPE = new Map([...PAPERS.values()].map((paper) => [paper.docType, paper]));
+
+/** `invoice:<id>`, as the approvals name a record. */
+function paperOf(entityRef) {
+  const [prefix, id] = String(entityRef || "").split(":");
+  const paper = PAPERS.get(prefix);
+  return paper && id ? { ...paper, id } : null;
+}
+
+async function confirm(client, entityRef, { actor = {}, proof = null, marks = null } = {}) {
+  const paper = paperOf(entityRef);
+  if (!paper) return null;
+  const settled = await paper.signature.confirm(client, { id: paper.id, actor, proof });
+  return settled ? { settled, marks } : null;
+}
+
+/** @returns {Promise<boolean|undefined>} undefined when nobody was asked to sign. */
+async function seal(client, entityRef, { actor = {}, signing = null } = {}) {
+  const paper = signing && signing.settled ? paperOf(entityRef) : null;
+  if (!paper) return undefined;
+  // The company whose paper it is: its seal is the one that may go on it.
+  const { loadRecord } = require("../../documents/template/template.service");
+  const record = await loadRecord(client, paper.docType, paper.id);
+  return paper.signature.seal(client, { id: paper.id, entityId: record && record.entity_id, actor, ...signing });
+}
+
+/**
+ * Approved, and nobody signed it for the company: before this rule, with no
+ * approval chain set, or when the signature could not be put on it. Somebody who
+ * can sign does it on the paper's own page.
+ */
+async function awaited(client, { docType, recordId, status, draft = false }) {
+  const paper = BY_TYPE.get(docType);
+  return Boolean(paper) && !draft && paper.approved.includes(status) && paper.signature.awaited(client, recordId);
+}
+
+module.exports = { PAPERS, REASON, confirm, seal, awaited };

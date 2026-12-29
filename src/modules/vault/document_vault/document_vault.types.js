@@ -345,6 +345,8 @@ const SIGNATURE_CEILING = Object.assign(Object.create(null), {
   QUOTATION:           { signable: true, allowsWet: true },
   PROPOSAL:            { signable: true, allowsWet: true },
   PURCHASE_ORDER:      { signable: true, allowsWet: true },
+  // Not wet: it never leaves the company, and its approver signs it by approving.
+  PURCHASE_REQUEST:    { signable: true, allowsWet: false },
   DELIVERY_NOTE:       { signable: true, allowsWet: true },
   TRANSIT_ORDER:       { signable: true, allowsWet: true },
   /*

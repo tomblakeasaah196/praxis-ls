@@ -7,7 +7,6 @@ const { holdsApprove } = require("./approval-permission");
 const { withFacts } = require("./approval-facts");
 const { viewerOf } = require("./pending-approval");
 const signingProof = require("../vault/document_signature/signing-proof.service");
-const mySignature = require("../vault/my_signature/my_signature.service");
 
 const actor = (req) => req.user || { user_id: null };
 
@@ -188,10 +187,9 @@ module.exports = {
 
   actApproval: asyncHandler(async (req, res) => {
     const decider = { ...(await approvalActor(req)), may_approve: await holdsApprove(req, req.params.id) };
-    // Approving a transit order signs it: the approver's confirmation, and
-    // their own signature, read from who is signed in and never from the body.
-    const proof = await signingProof.fromRequest(req);
-    const marks = proof ? await req.identityDb((c) => mySignature.forSigning(c, req.user.user_id)) : null;
+    // Approving most papers signs them: the approver's confirmation, and their
+    // own signature, read from who is signed in and never from the body.
+    const { proof, marks } = await signingProof.withMarks(req);
     const result = await req.tenantDb((c) => service.actApproval(c, {
       approvalTaskId: req.params.id, action: req.body.action, note: req.body.note,
       ceoOverride: req.body.ceo_override === true,

@@ -72,6 +72,14 @@ const PRINTED = new Map(Object.entries({
     covered: { amount_in_words: WORDS },
   },
 
+  /** Who asks is a person's card; who approved is known once it is signed. */
+  PURCHASE_REQUEST: {
+    card: ["party"],
+    own: [],
+    around: ["requester_name", "requester_title", "approver_name", "approver_title"],
+    covered: {},
+  },
+
   DELIVERY_NOTE: {
     // No card: who receives and where is written on the note itself.
     card: [],

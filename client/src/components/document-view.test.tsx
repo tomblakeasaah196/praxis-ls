@@ -190,6 +190,28 @@ describe("DocumentPage shows the real document", () => {
     expect(within(details).getByRole("button", { name: "Download" })).toBeInTheDocument();
   });
 
+  // Approved before its approver signed it, or with no approval chain: it had no code and no way to get one (SIG-08).
+  it("an approved paper nobody signed offers Sign, to whoever may sign for the company", async () => {
+    getView.mockResolvedValue({ ...INVOICE, to_sign: true });
+    pdfOf(1);
+    open("FINAL_INVOICE", {
+      "/signatures/menu": { cards: [], default: "NAME_ONLY" },
+      "/my-signature/apply-options": { defaults: {}, seals: [] },
+    });
+    const details = await screen.findByRole("complementary", { name: "Document Details" });
+    await userEvent.click(await within(details).findByRole("button", { name: "Sign" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("a signed one does not", async () => {
+    getView.mockResolvedValue({ ...INVOICE, to_sign: false });
+    pdfOf(1);
+    open("FINAL_INVOICE");
+    const details = await screen.findByRole("complementary", { name: "Document Details" });
+    expect(await within(details).findByRole("button", { name: "Send" })).toBeInTheDocument();
+    expect(within(details).queryByRole("button", { name: "Sign" })).toBeNull();
+  });
+
   // An invoice still waiting for its approver offered Send as its main button, under a code for a number (E2E-93).
   it("an invoice waiting for approval says what it waits for, and is not sent", async () => {
     getView.mockResolvedValue({ ...INVOICE, number: null, status: "SUBMITTED_FOR_APPROVAL", draft: true });

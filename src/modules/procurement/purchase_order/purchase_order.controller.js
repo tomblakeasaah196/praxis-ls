@@ -2,6 +2,7 @@
 const service = require("./purchase_order.service");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { enqueueDocument } = require("../../../services/documents/generate");
+const signingProof = require("../../vault/document_signature/signing-proof.service");
 const actor = (req) => req.user || { user_id: null };
 
 /** Header fields that flow through the body into the PO row (10720). */
@@ -31,7 +32,9 @@ module.exports = {
   }),
   transition: asyncHandler(async (req, res) => {
     const b = req.body;
-    const data = await req.tenantDb((c) => service.transition(c, { poId: req.params.id, to: b.to, entityId: b.entity_id, date: b.date, actor: actor(req) }));
+    // Approving signs: the approver's confirmation and their own signature, read from who is signed in.
+    const signing = await signingProof.withMarks(req);
+    const data = await req.tenantDb((c) => service.transition(c, { poId: req.params.id, to: b.to, entityId: b.entity_id, date: b.date, actor: actor(req), ...signing }));
     // Auto-generate the supplier-facing PO PDF the moment it is issued
     // (DOCUMENT_TEMPLATES_PLAN §6 — final_invoice is the exemplar).
     if (data && data.status === "ISSUED_LOCKED") {

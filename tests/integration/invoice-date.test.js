@@ -144,6 +144,9 @@ d("the day chosen for an invoice (real Postgres)", () => {
     require("../../src/orchestration/handlers");
     handlers = require("../../src/orchestration/registry");
     const treasury = require("../../src/modules/master/treasury_account/treasury_account.service");
+    // Approving is signing (SIG-08): who confirms is pinned by its own suite, approver-signs.
+    jest.spyOn(require("../../src/modules/vault/document_signature/signing-proof.service"), "settle")
+      .mockResolvedValue({ assurance: "AES_PASSKEY", otpChallengeId: null, passkeyCredentialId: "integration-test" });
 
     await raw.query("UPDATE workflow SET is_active = false");
     for (const [code, from, to, status] of [["A", "2041-03-01", "2041-03-31", "OPEN"], ["B", "2041-04-01", "2041-04-30", "CLOSED"], ["C", REOPENS, "2041-05-31", "OPEN"]]) {
