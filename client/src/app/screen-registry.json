@@ -1551,6 +1551,7 @@
         "update_dossier",
         "transition_dossier",
         "dossier_closing_check",
+        "dossier_supporting_documents",
         "get_dossier_itinerary",
         "add_itinerary_leg",
         "list_geo_places",

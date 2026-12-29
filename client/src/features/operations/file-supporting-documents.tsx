@@ -53,7 +53,7 @@ export function FileSupportingDocuments({ file }: { file: { dossier_id: string; 
     return (
       <EmptyState
         title={tr("No supporting document on this file yet")}
-        hint={tr("The receipt of a payment request, a cash advance or the reconciliation sheet is listed here, under its cost line.")}
+        hint={tr("Every receipt added to its costs is listed here, under its cost line.")}
       />
     );
   }
