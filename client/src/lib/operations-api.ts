@@ -2171,6 +2171,8 @@ export type DossierOverview = {
     delivery_notes: number;
     /** True counts — `document_rows` below is capped at 20 and cannot be counted. */
     vault?: number;
+    /** The proofs of the file's costs, on their own tab (BIL-04). */
+    supporting?: number;
     invoices?: number;
   };
   /** Q-tickets on this file: how many, and how many still unresolved. */
@@ -2231,24 +2233,6 @@ export type DossierOverview = {
       updated_at?: string;
     }[];
     vault: DossierVaultDocument[];
-    /** The reconciliation's proof vault, read BY BUDGET LINE (MOD-76 Q8,
-     *  owner naming: "Supporting documents"). The same COST_PROOF rows also
-     *  surface inside `vault` above — that group answers "what documents live
-     *  on the file", this one answers "what proves what THIS line spent". */
-    supportingDocs?: {
-      recon_document_id: string;
-      note?: string | null;
-      uploaded_at?: string | null;
-      costing_line_id: string;
-      line_label?: string | null;
-      line_no?: number | null;
-      doc_id: string;
-      doc_type?: string | null;
-      original_name?: string | null;
-      doc_status?: string | null;
-      storage_path?: string | null;
-      uploaded_by_name?: string | null;
-    }[];
   } | null;
 };
 /** 360° rollup for one operation file; money fields are role-masked server-side. */
@@ -2262,6 +2246,36 @@ export const downloadFileReport = (file: { dossier_id: string; ref: string }, re
   return tenantDownload(
     `/operations/${file.dossier_id}/report?for=${reader}&lang=${lang}`,
     `${file.ref}-${report}${reader === "us" ? internal : ""}.pdf`,
+  );
+};
+
+/** One proof of a cost: where it was put, on which paper, and whether this reader may open it. */
+export type SupportingDocument = {
+  doc_id: string;
+  name?: string | null;
+  original_name?: string | null;
+  doc_type?: string | null;
+  doc_type_name_en?: string | null;
+  doc_type_name_fr?: string | null;
+  source: "SHEET" | "REQUEST" | "ADVANCE" | "COST" | "INVOICE";
+  paper?: string | null;
+  charge_en?: string | null;
+  charge_fr?: string | null;
+  added_at?: string | null;
+  added_by_name?: string | null;
+  can_open: boolean;
+};
+/** The proofs of a file's costs, cost line by cost line; the last group, with no label, is on none. */
+export const getSupportingDocuments = (fileId: string) =>
+  tenant<{ count: number; closed_to_reader: number; groups: { label: string | null; documents: SupportingDocument[] }[] }>(
+    `/operations/${fileId}/supporting-documents`,
+  );
+/** All of them in one ZIP, each named after its cost line. */
+export const downloadSupportingDocuments = (file: { dossier_id: string; ref: string }) => {
+  const lang = screenLang();
+  return tenantDownload(
+    `/operations/${file.dossier_id}/supporting-documents/download?lang=${lang}`,
+    `${file.ref}-${lang === "fr" ? "pieces-justificatives" : "supporting-documents"}.zip`,
   );
 };
 

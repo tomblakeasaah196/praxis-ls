@@ -1,6 +1,7 @@
 /**
  * Operations file 360° — the per-file rollup, in Details / Containers / Extra
- * Charges / Itinerary / Milestones / Queries / Money / People / Documents.
+ * Charges / Itinerary / Milestones / Queries / Money / People / Documents /
+ * Supporting Documents.
  *
  * ── ONE BODY, TWO SHELLS ────────────────────────────────────────────────────
  * This used to be a modal and only a modal. A dialog is the right container for
@@ -76,6 +77,7 @@ import { ContainerEditor } from "./container-editor";
 import { FileDocumentsTab } from "./file-documents-tab";
 import { FileExtraCharges } from "./file-extra-charges";
 import { FileReportButton } from "./file-report-button";
+import { FileSupportingDocuments } from "./file-supporting-documents";
 import { FileTasksTab } from "./file-tasks";
 import { InChargeDialog } from "./in-charge-dialog";
 import { ItineraryEditor } from "./itinerary-editor";
@@ -103,7 +105,8 @@ export type File360Tab =
   | "queries"
   | "money"
   | "people"
-  | "documents";
+  | "documents"
+  | "supporting-documents";
 
 /** Tab order. `details` is first and is the default: what is actually moving is
  *  the question every other tab is about. `containers` sits next to it and is
@@ -122,6 +125,8 @@ export const FILE_360_TABS: readonly File360Tab[] = [
   "money",
   "people",
   "documents",
+  // The proofs of the file's costs, cost line by cost line (BIL-04).
+  "supporting-documents",
 ] as const;
 
 const TAB_LABEL: Record<File360Tab, string> = {
@@ -135,6 +140,7 @@ const TAB_LABEL: Record<File360Tab, string> = {
   money: "Money",
   people: "People",
   documents: "Documents",
+  "supporting-documents": "Supporting Documents",
 };
 
 /** What is moving, as the reader's language has it, and the equipment on it. */
@@ -745,6 +751,7 @@ export function OperationFile360({
     containers: header.captures_containers !== true,
     "extra-charges": header.extra_charges !== true,
     money: !(held.invoices || held.costing || held.tracking),
+    "supporting-documents": !(held.costing || held.tracking || held.cash),
   };
   // A link to a tab this reader does not have lands on Details.
   const activeTab: File360Tab = hidden[tab] ? "details" : tab;
@@ -754,6 +761,7 @@ export function OperationFile360({
     milestones: msTotal ? `${msDone}/${msTotal}` : undefined,
     queries: d.queries?.count ? String(d.queries.count) : undefined,
     documents: docCount ? String(docCount) : undefined,
+    "supporting-documents": d.documents.supporting ? String(d.documents.supporting) : undefined,
   };
   const tabs = FILE_360_TABS.filter((value) => !hidden[value]).map((value) => ({
     value,
@@ -874,6 +882,7 @@ export function OperationFile360({
       {activeTab === "money" && <MoneyTab m={d.money} />}
       {activeTab === "people" && <PeopleTab header={header} people={d.people} onChanged={reload} />}
       {activeTab === "documents" && <FileDocumentsTab d={d} onChanged={reload} />}
+      {activeTab === "supporting-documents" && <FileSupportingDocuments file={header} />}
     </div>
   );
 }

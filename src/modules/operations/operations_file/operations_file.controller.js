@@ -2,6 +2,8 @@
 const service = require("./operations_file.service");
 const { MONEY_MODULES } = require("./operations_file.closing");
 const fileReport = require("./operations_file.report");
+const supporting = require("./operations_file.supporting");
+const vault = require("../../vault/document_vault/document_vault.service");
 const { readPermissions } = require("../../../middleware/rbac");
 const details = require("../shipment_details/shipment_details.service");
 const containers = require("../dossier_container/dossier_container.service");
@@ -9,6 +11,7 @@ const itinerary = require("../itinerary/itinerary.service");
 const { maskForUserVia } = require("../../../shared/rbac/field-mask");
 const pdf = require("../../../services/pdf.service");
 const { asyncHandler, AppError } = require("../../../utils/errors");
+const { logger } = require("../../../config/logger");
 const { sendPaged } = require("../../../shared/http/paged");
 const actor = (req) => req.user || { user_id: null };
 /** May this person close a file that is not finished, and what of its money may they read? */
@@ -47,6 +50,27 @@ module.exports = {
     }));
     const buffer = await pdf.renderHtml(html);
     res.type("application/pdf").set("Content-Disposition", `attachment; filename="${filename.replace(/[^\w.-]+/g, "-")}"`).send(buffer);
+  }),
+  /** The proofs of the file's costs, cost line by cost line (BIL-04). What this person may open is
+   *  asked first: the two databases share one connection, so they are never nested. */
+  supportingDocuments: asyncHandler(async (req, res) => {
+    const reach = await req.identityDb((c) => vault.readerReach(c, req.user));
+    res.json({ data: await req.tenantDb((c) => supporting.list(c, { id: req.params.id, user: req.user, reach })) });
+  }),
+  /** All of them in one ZIP. Read from the storage once the database is let go. */
+  supportingDownload: asyncHandler(async (req, res) => {
+    const reach = await req.identityDb((c) => vault.readerReach(c, req.user));
+    const out = await supporting.pack(await req.tenantDb((c) => supporting.archive(c, { id: req.params.id, user: req.user, reach, lang: req.query.lang })));
+    res.type("application/zip").set("Content-Disposition", `attachment; filename="${out.name.replace(/[^\w.-]+/g, "-")}"`)
+      .set("X-Content-Type-Options", "nosniff").send(out.buffer);
+    // Each document's own history says who took it, as when it is downloaded from the library.
+    try {
+      await req.tenantDb(async (c) => {
+        for (const docId of out.documents) await vault.recordAccess(c, { docId, userId: req.user && req.user.user_id, action: "DOWNLOADED" });
+      });
+    } catch (err) {
+      logger.warn({ err, dossier_id: req.params.id }, "[operations-file] the download is not recorded on its documents");
+    }
   }),
   // 360° modal is role-gated on money (PRD §7.3/§11.3): Sales/Ops never see margin.
   // Data on the env client; masked field_keys resolved from the identity schema.

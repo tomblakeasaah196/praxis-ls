@@ -674,8 +674,10 @@ The Demurrage row is the case the owner named: the first Maersk invoice covered 
 covered two, and both belong. The join table (§3.2) is what lets the second upload sit beside the
 first instead of replacing it.
 
-If you would rather have the separate tab, it is a one-line change to `FILE_360_TABS` and the label
-map — say so and it ships that way.
+**Since 29/12/2026 it is a tab of its own** (year-end review BIL-04, D13): the owner wants every proof
+of a cost in one place, not only what was attached on this sheet. `operations_file.supporting.js`
+gathers them from the sheet, the paid payment requests, the cash advances, the costs and the bills
+added on an invoice, lists each document once under its cost line, and gives them all in one ZIP.
 
 ---
 

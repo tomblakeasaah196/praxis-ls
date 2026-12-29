@@ -4319,6 +4319,22 @@
       ]
     },
     {
+      "id": "file_360_supporting_documents",
+      "source": "client/src/features/operations/file-360.tsx",
+      "value": "supporting-documents",
+      "title": "Supporting Documents",
+      "title_fr": "Pièces justificatives",
+      "record_types": [
+        "file"
+      ],
+      "synonyms": [
+        "receipts",
+        "proof of cost",
+        "reçus",
+        "justificatifs"
+      ]
+    },
+    {
       "id": "transit_order_360_details",
       "source": "client/src/features/operations/transit-order-360.tsx",
       "value": "details",

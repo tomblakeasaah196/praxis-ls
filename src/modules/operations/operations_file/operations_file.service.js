@@ -816,6 +816,8 @@ async function overview(client, id) {
       // True counts, so the 360's tab strip can publish them (the row lists
       // below are capped at 20 and cannot be counted).
       vault: agg.vault.count,
+      // The proofs of the file's costs, which have their own tab (BIL-04).
+      supporting: agg.supporting,
       invoices: agg.invoices.count,
     },
     queries: { count: agg.queries.count, open: agg.queries.open },

@@ -2603,6 +2603,8 @@ export declare namespace fileClosing {
   const closing: z.ZodType<{ to: "COMPLETED" | "CANCELLED" }, unknown>;
   /** Whom the report of a file is for, and the language of whoever downloads it. */
   const report: z.ZodType<{ for: "us" | "client"; lang?: "en" | "fr" }, unknown>;
+  /** The language of whoever downloads a file's supporting documents. */
+  const supporting: z.ZodType<{ lang?: "en" | "fr" }, unknown>;
   const advance: z.ZodType<StageAdvanceInput, unknown>;
   const stageDocument: z.ZodType<{ evidence_vault_id: string; show_to_client?: boolean }, unknown>;
   /** What can complete a milestone by itself. */
