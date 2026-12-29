@@ -173,8 +173,8 @@ d("The company wall", () => {
     for (const schema of ["live", "sandbox"]) {
       for (const kind of kinds) {
         const { rows } = await su.query(`SELECT ${schema}.company_wall_ref_ok($1, '{}', '{}', NULL) AS ok`, [`${kind}:7d3f0a52-0000-4000-8000-000000000001`]);
-        // Two are named by what they contain; a group or a training that does not exist hides nothing.
-        expect([kind, rows[0].ok]).toEqual([kind, ["comms_group", "training", "vacancy", "applicant", "job_applicant"].includes(kind)]);
+        // Named by what they contain; a group, a mailbox or a training that does not exist hides nothing.
+        expect([kind, rows[0].ok]).toEqual([kind, ["comms_group", "training", "vacancy", "applicant", "job_applicant", "email_connection"].includes(kind)]);
       }
     }
   });
@@ -515,6 +515,16 @@ d("The company wall", () => {
         .toEqual(["annOwn", "heldHiddenWorkedSeen", "heldSeen", "heldSeenWorkedHidden", "noHolder"]);
       const own = await live.list(w.sue, "SELECT email_connection_id FROM email_connection WHERE email_connection_id = $1", [all.ceoOwn]);
       expect(own).toEqual([all.ceoOwn]);
+
+      // What was noted about a mailbox, or a conversation in it, is read with it: by the app itself, or by its CEO.
+      for (const id of Object.values(all)) {
+        const t = await one("INSERT INTO live.email_thread (email_connection_id, thread_key) VALUES ($1, 'wall') RETURNING email_thread_id AS id", [id]);
+        for (const ref of [`email_connection:${id}`, `email_thread:${t.id}`]) {
+          await su.query("INSERT INTO live.event_log (event_type_key, entity_ref, actor_user_id, payload) VALUES ('wall.mail', $1, $2, $3)", [ref, w.ceo.user, { mailbox: id }]);
+        }
+      }
+      const noted = await live.list(w.ann, "SELECT payload->>'mailbox' FROM event_log WHERE event_type_key = 'wall.mail'");
+      expect(noted.sort()).toEqual([...got, ...got].sort());
     });
   });
 

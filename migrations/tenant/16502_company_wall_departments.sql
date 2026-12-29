@@ -72,7 +72,8 @@ BEGIN
       'kpi_target','appraisal','appraisal_review','payslip','payslip_arrears','payroll_run','payroll',
       'payroll_run_item','onboarding','onboarding_checklist','succession_plan','training',
       'applicant','job_applicant','vacancy','scope','comms_group','comms_call','comms_message','comms_certificate',
-      'email_certified_copy','document_vault') THEN
+      'email_certified_copy','document_vault',
+      'email_connection','email_thread','email_message','email_draft','email_send_queue','email_attachment','email_thread_note') THEN
       RETURN true;
     END IF;
     IF raw IS NULL THEN RETURN false; END IF;
@@ -101,6 +102,20 @@ BEGIN
     IF kind = 'comms_message' THEN
       RETURN EXISTS (SELECT 1 FROM comms_message x WHERE x.message_id = id AND NOT x.group_id = ANY (company_wall_hidden_groups())
                         AND (x.sender_user_id IS NULL OR x.sender_user_id = ANY (p_users)));
+    END IF;
+    -- A line about an email, or a mailbox, follows the mailbox.
+    IF kind = 'email_connection' THEN RETURN NOT id = ANY (company_wall_hidden_mailboxes()); END IF;
+    IF kind LIKE 'email\_%%' AND kind <> 'email_certified_copy' THEN
+      ent := CASE kind
+        WHEN 'email_thread' THEN (SELECT COALESCE(x.email_connection_id, x.email_thread_id) FROM email_thread x WHERE x.email_thread_id = id)
+        WHEN 'email_message' THEN (SELECT COALESCE(x.email_connection_id, x.email_message_id) FROM email_message x WHERE x.email_message_id = id)
+        WHEN 'email_draft' THEN (SELECT COALESCE(x.email_connection_id, x.email_draft_id) FROM email_draft x WHERE x.email_draft_id = id)
+        WHEN 'email_send_queue' THEN (SELECT COALESCE(x.email_connection_id, x.email_send_queue_id) FROM email_send_queue x WHERE x.email_send_queue_id = id)
+        WHEN 'email_attachment' THEN (SELECT COALESCE(m.email_connection_id, d.email_connection_id, x.email_attachment_id) FROM email_attachment x
+                                   LEFT JOIN email_message m ON m.email_message_id = x.email_message_id LEFT JOIN email_draft d ON d.email_draft_id = x.email_draft_id WHERE x.email_attachment_id = id)
+        ELSE (SELECT COALESCE(t.email_connection_id, t.email_thread_id) FROM email_thread_note x JOIN email_thread t ON t.email_thread_id = x.email_thread_id WHERE x.email_thread_note_id = id)
+      END;
+      RETURN ent IS NOT NULL AND NOT ent = ANY (company_wall_hidden_mailboxes());
     END IF;
     -- A line about a stored paper follows what the paper is of. One that is gone cannot be traced.
     IF kind = 'document_vault' THEN
