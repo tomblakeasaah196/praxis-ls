@@ -102,6 +102,7 @@ async function create(client, { data, slug, actor = {} }) {
   const { documents = [], allowances = [], ...fields } = data;
   const company = await companyWall.companyFor(client, fields.entity_id);
   if (company !== fields.entity_id) fields.entity_id = company;
+  await companyWall.assertNotHeldBehind(client, "employee.staff_no", fields.staff_no);
   // Joins the caller's transaction when there is one: a COMMIT of its own would
   // have committed theirs half way.
   const row = await atomically(client, async () => {

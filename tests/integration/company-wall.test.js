@@ -133,6 +133,37 @@ d("The company wall", () => {
     });
   });
 
+  describe("a stored paper", () => {
+    const vault = require("../../src/modules/vault/document_vault/document_vault.service");
+    const file = (ref, title) => one("INSERT INTO live.document_vault (doc_type, entity_ref, title, storage_path, status) VALUES ('EMPLOYEE_DOCUMENT', $1, $2, 'wall/none.pdf', 'VERIFIED') RETURNING doc_id AS id", [ref, title]);
+    // The stored bytes are not on this machine: past the wall the store is asked, and only then.
+    const open = (v, id) => live.as(v, () => vault.fetchBytes(su, id)).then(() => "opened", (e) => (e.code === "NOT_FOUND" && /Document not found/.test(e.message) ? "no such paper" : "opened"));
+
+    it("is opened by its own side and by a CEO, whoever has its number", async () => {
+      const contract = await one("INSERT INTO live.hr_contract (employee_id, kind) VALUES ($1, 'CDI') RETURNING hr_contract_id AS id", [w.sue.staff]);
+      for (const ref of [`employee:${w.sue.staff}`, `hr_contract:${contract.id}`]) {
+        const doc = await file(ref, `${w.sue.name} paper`);
+        expect([ref, await open(w.ann, doc.id), await open(w.sam, doc.id), await open(w.ceo, doc.id)]).toEqual([ref, "no such paper", "opened", "opened"]);
+        // Its history, a link that shares it and the page printed to sign it go with it, even when a CEO made them.
+        await su.query("INSERT INTO live.immutable_ledger (actor_user_id, action, module_key, entity_ref, after_json) VALUES ($1, 'wall.paper', 'MOD-64', $2, $3)", [w.ceo.user, `document_vault:${doc.id}`, { title: `${w.sue.name} paper` }]);
+        await su.query("INSERT INTO live.signature_print_job (entity_ref, doc_type, content_hash, print_code) VALUES ($1, 'EMPLOYMENT_CONTRACT', 'x', $2)", [ref, doc.id.replace(/-/g, "").slice(0, 18).toUpperCase()]);
+        await su.query("INSERT INTO live.signature_ingest (source, document_vault_id, match_status) VALUES ('UPLOAD', $1, 'REVIEW')", [doc.id]);
+        const counts = [
+          ["SELECT 1 FROM immutable_ledger WHERE entity_ref = $1", `document_vault:${doc.id}`],
+          ["SELECT 1 FROM signature_print_job WHERE entity_ref = $1", ref],
+          ["SELECT 1 FROM signature_ingest WHERE document_vault_id = $1", doc.id]];
+        for (const [q, p] of counts) {
+          expect([q, (await live.list(w.ann, q, [p])).length, (await live.list(w.sam, q, [p])).length]).toEqual([q, 0, 1]);
+        }
+      }
+    });
+
+    it("of the business is opened by both", async () => {
+      const doc = await file("invoice:7d3f0a52-0000-4000-8000-000000000001", "Invoice");
+      expect([await open(w.ann, doc.id), await open(w.sue, doc.id)]).toEqual(["opened", "opened"]);
+    });
+  });
+
   it("can look up every kind of record it knows, and answers no when it is nowhere", async () => {
     // Postgres does not check these lookups when the migration runs: a wrong
     // column name would only show as an error on the page that asks.
@@ -177,7 +208,7 @@ d("The company wall", () => {
       extra_charge_tariff goods_received_note hr_contract_template invoice invoice_advance_move invoice_client_bundle journal_entry mail_send_point_binding
       margin_simulation meeting meeting_discovery_section meeting_note milestone_instance office_expense outflow_override party_change_request
       party_registration party_verified_domain payment_proof payroll_config purchase_order purchase_order_payment purchase_request reconciliation
-      reconciliation_match regie_claim regie_retirement service_type_web_profile setting signature_print_job site_about site_ai_profile site_careers
+      reconciliation_match regie_claim regie_retirement service_type_web_profile setting site_about site_ai_profile site_careers
       site_credential site_leader site_page site_partner site_social_link site_theme statement_profile stock_movement success_story supplier_bank_account
       supplier_document supplier_invoice supplier_invoice_payment task_dependency transit_order treasury_account_document treasury_category
       treasury_transfer wms_equipment`.trim().split(/\s+/),
@@ -487,6 +518,104 @@ d("The company wall", () => {
     });
   });
 
+  describe("the organisation chart", () => {
+    const chart = require("../../src/modules/master/employees/employees.orgchart");
+    const scopes = require("../../src/modules/security/scope/scope.service");
+    const people = require("../../src/modules/smartcomm/smartcomm.people");
+    // The CEOs of this test's own companies: a database can hold others.
+    const drawn = async (v) => {
+      const c = await live.as(v, () => chart.orgChart(su));
+      return { ...c, ceos: c.ceos.filter((x) => x.employee_id === w.ceo.staff) };
+    };
+    const mine = (c) => c.people.filter((p) => everyone.some((x) => x.staff === p.employee_id)).map((p) => p.employee_id).sort();
+
+    it("shows the CEO of the other company as a card, outside the people and the totals", async () => {
+      const north = await drawn(w.ann);
+      expect(north.ceos).toEqual([{ employee_id: w.ceo.staff, full_name: w.ceo.name, job_title: "Officer", company: w.south.name }]);
+      expect(mine(north)).toEqual([w.ann.staff, w.abe.staff].sort());
+      expect(north.totals.people).toBe(north.people.length);
+      // At home the CEO is one of the people, with their record.
+      const south = await drawn(w.sue);
+      expect(south.ceos).toEqual([]);
+      expect(mine(south)).toContain(w.ceo.staff);
+      expect((await drawn(w.ceo)).ceos).toEqual([]);
+      // A paper of one company names the other's CEO too, and never its staff.
+      expect((await live.as(w.ceo, () => chart.ceosNextDoor(su, w.north.id))).map((c) => c.employee_id)).toContain(w.ceo.staff);
+      expect((await live.as(w.ceo, () => chart.ceosNextDoor(su, w.south.id))).map((c) => c.employee_id)).not.toContain(w.ceo.staff);
+    });
+
+    it("opens a card with their post, and no way to reach them outside the app", async () => {
+      const card = await live.as(w.ann, () => people.personCard(su, { userId: w.ceo.user }));
+      expect(card).toMatchObject({ full_name: w.ceo.name, job_title: "Officer", user_id: w.ceo.user,
+        email: null, phone_mobile: null, phone_desk: null, manager: null, department: null, hired_on: null, employee_id: null });
+      expect(await live.as(w.sue, () => people.personCard(su, { userId: w.ceo.user }))).toMatchObject({ email: w.ceo.email, employee_id: w.ceo.staff });
+    });
+
+    it("draws both sides when a CEO works in one company and sits, and reports, in the other", async () => {
+      const dept = await one("INSERT INTO live.scope (code, name, entity_id) VALUES ('WOPS1', 'North Desk', $1) RETURNING scope_id AS id", [w.north.id]);
+      await su.query("UPDATE live.scope SET head_employee_id = $2 WHERE scope_id = $1", [dept.id, w.ceo.staff]);
+      await su.query("UPDATE live.employee SET scope_id = $2, reports_to = $3 WHERE employee_id = $1", [w.ceo.staff, dept.id, w.ann.staff]);
+      await su.query("UPDATE live.employee SET reports_to = $2 WHERE employee_id = $1", [w.abe.staff, w.ceo.staff]);
+      const north = await drawn(w.ann);
+      expect(north.departments.find((x) => x.scope_id === dept.id)).toMatchObject({ head_employee_id: w.ceo.staff, headcount: 0 });
+      expect(north.people.find((p) => p.employee_id === w.abe.staff).reports_to).toBe(w.ceo.staff);
+      const south = await drawn(w.sue);
+      expect(south.departments.map((x) => x.scope_id)).not.toContain(dept.id);
+      expect(south.people.find((p) => p.employee_id === w.ceo.staff)).toMatchObject({ scope_id: null, reports_to: null });
+    });
+
+    it("gives a moved department, and what is under it, the company of the one above", async () => {
+      const add = async (code, name, parent = null, entity = null) => (await one(
+        "INSERT INTO live.scope (code, name, parent_scope_id, entity_id) VALUES ($1, $2, $3, $4) RETURNING scope_id AS id", [code, name, parent, entity])).id;
+      const north = await add("WN1", "North Office", null, w.north.id);
+      const south = await add("WS1", "South Office", null, w.south.id);
+      const desk = await add("WD1", "Desk", south, w.south.id);
+      const corner = await add("WC1", "Corner", desk);
+      const sees = async (v) => live.list(v, "SELECT scope_id FROM scope WHERE scope_id = ANY($1::uuid[])", [[desk, corner]]);
+      expect(await sees(w.ann)).toEqual([]);
+      await live.as(w.ceo, () => scopes.update(su, { id: desk, patch: { parent_scope_id: north }, actor: { user_id: w.ceo.user } }));
+      expect((await sees(w.ann)).sort()).toEqual([desk, corner].sort());
+      expect(await sees(w.sue)).toEqual([]);
+      // One a CEO adds under each side is that side's, and the other never reads it.
+      for (const [under, ours, others] of [[north, w.ann, w.sue], [south, w.sue, w.ann]]) {
+        const made = await live.as(w.ceo, () => scopes.create(su, { data: { code: `NEW${ours.name.slice(0, 3)}`, name: "New", parent_scope_id: under }, actor: { user_id: w.ceo.user } }));
+        const reads = (v) => live.list(v, "SELECT scope_id FROM scope WHERE scope_id = $1", [made.scope_id]);
+        expect(await reads(ours)).toEqual([made.scope_id]);
+        expect(await reads(others)).toEqual([]);
+      }
+    });
+  });
+
+  describe("what an answer must not give away", () => {
+    const wall = require("../../src/services/tenant/company-wall.service");
+    const { VIEWER } = require("../../src/shared/db/viewer");
+    // Named the way the app names a reader, so that asSystem finds one to put back.
+    const named = (v, fn) => live.as(v, async () => { su[VIEWER] = v.user; try { return await fn(); } finally { delete su[VIEWER]; } });
+    const said = (v, fn) => named(v, fn).then(() => null, (e) => ({ code: e.code, message: e.message }));
+
+    it("does not say an address, a username or a staff number is used, when a hidden person holds it", async () => {
+      await su.query("UPDATE live.app_user SET username = 'sue.t1' WHERE user_id = $1", [w.sue.user]);
+      for (const [what, theirs, own] of [["app_user.email", w.sue.email.toUpperCase(), w.abe.email], ["app_user.username", "sue.t1", "nobody.t1"], ["employee.staff_no", "Sue-T1", "Abe-T1"]]) {
+        const answer = await said(w.ann, () => wall.assertNotHeldBehind(su, what, theirs));
+        expect(answer).toMatchObject({ code: "NOT_AVAILABLE" });
+        expect(answer.message).not.toMatch(/already|exist|Sue|South/i);
+        // Held by a colleague, or by nobody: today's own words follow.
+        expect(await said(w.ann, () => wall.assertNotHeldBehind(su, what, own))).toBeNull();
+        expect(await said(w.ceo, () => wall.assertNotHeldBehind(su, what, theirs))).toBeNull();
+      }
+    });
+
+    it("refuses a CEO a group of both companies, and says why", async () => {
+      const both = await said(w.ceo, () => wall.assertOneSide(su, [w.ceo.user, w.ann.user, w.sue.user]));
+      expect(both).toMatchObject({ code: "COMPANIES_APART" });
+      expect(both.message).toMatch(/kept apart/);
+      expect(await said(w.ceo, () => wall.assertOneSide(su, [w.ceo.user, w.sue.user, w.sam.user]))).toBeNull();
+      expect(await said(w.ceo, () => wall.assertOneSide(su, [w.ann.user], [w.ceo.user, w.sue.user]))).toMatchObject({ code: "COMPANIES_APART" });
+      // One that held both before the wall can still take somebody.
+      expect(await said(w.ceo, () => wall.assertOneSide(su, [w.abe.user], [w.ann.user, w.sue.user]))).toBeNull();
+    });
+  });
+
   describe("a name copied into a record", () => {
     it("of a bank signatory gives the company, and no way to reach them", async () => {
       const repo = require("../../src/modules/master/treasury_account/treasury_account.repo");
@@ -510,6 +639,24 @@ d("The company wall", () => {
       await expect(named(w.ann, () => service.updateSignatory(su, { accountId: acc.id, signatoryId: south[0].signatory_id, patch: { notes: "x" }, actor: {} }))).rejects.toMatchObject({ code: "CEO_ONLY" });
     });
 
+    it("is not in the log of emails sent, by what an email was about or by whom it went to", async () => {
+      const { recordSend, listSentLog } = { ...require("../../src/services/email.repo"), ...require("../../src/modules/mail/mail/mail.repo") };
+      const sent = (to_address, entity_ref) => recordSend(su, { to_address, subject: "wall sent", entity_ref });
+      const log = async (v) => (await live.as(v, () => listSentLog(su, { limit: 500 }))).filter((r) => r.subject === "wall sent").map((r) => r.to_address).sort();
+      const invoice = "invoice:7d3f0a52-0000-4000-8000-000000000001";
+      // The sender may not read these lines, and still writes them.
+      await live.as(w.ann, async () => {
+        await sent(w.sue.email.toUpperCase(), null);
+        await sent("outside@wall.test", `employee:${w.sam.staff}`);
+        await sent(w.abe.email, `employee:${w.abe.staff}`);
+        await sent("client@wall.test", invoice);
+        await sent(w.ceo.email, null);
+      });
+      expect(await log(w.ann)).toEqual([w.abe.email, w.ceo.email, "client@wall.test"].sort());
+      expect(await log(w.sue)).toEqual([w.sue.email.toUpperCase(), "outside@wall.test", "client@wall.test", w.ceo.email].sort());
+      expect(await log(w.ceo)).toHaveLength(5);
+    });
+
     it("of somebody asked to sign goes with their paper", async () => {
       const contract = await one("INSERT INTO live.hr_contract (employee_id, kind) VALUES ($1, 'CDI') RETURNING hr_contract_id AS id", [w.sue.staff]);
       const r = await one("INSERT INTO live.signature_request (entity_ref, doc_type, content_hash, allowed_presets, status, created_by) VALUES ($1, 'EMPLOYMENT_CONTRACT', 'x', '{DRAW}', 'SENT', $2) RETURNING request_id AS id", [`hr_contract:${contract.id}`, w.ceo.user]);
@@ -527,6 +674,15 @@ d("The company wall", () => {
       expect(await count(w.ann, w.sue.staff)).toEqual(await count(w.ann, "00000000-0000-4000-8000-000000000000"));
       expect((await count(w.sue, w.sue.staff)).total).toBeGreaterThan(0);
     });
+  });
+
+  it("opens for everybody at once in an emergency, and leaves no rule awake", async () => {
+    const wall = require("../../src/services/tenant/company-wall.service");
+    expect(await users(w.ann)).toEqual(ids(w.ann, w.abe, w.ceo));
+    expect(await wall.openNow(su)).toMatchObject({ on: false, installed: true });
+    expect(await users(w.ann)).toEqual(ids(...everyone));
+    expect((await wall.tables(su)).filter((t) => t.awake)).toEqual([]);
+    expect(await wall.openNow(su)).toMatchObject({ changed: 0 });
   });
 
   describe("nobody opens the gate for themselves", () => {

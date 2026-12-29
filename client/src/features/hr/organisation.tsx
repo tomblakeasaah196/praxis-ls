@@ -62,6 +62,7 @@ import {
   deptMatches,
   deptSubtree,
   headToFollow,
+  managersOf,
   personMatches,
   reportingSubtree,
   standing,
@@ -117,7 +118,7 @@ export function OrganisationPage() {
   const hits = React.useMemo(() => {
     if (!term || !chart.data) return 0;
     return (
-      chart.data.people.filter(personHit).length + chart.data.departments.filter(deptHit).length
+      managersOf(chart.data).filter(personHit).length + chart.data.departments.filter(deptHit).length
     );
   }, [term, chart.data, personHit, deptHit]);
 
@@ -484,13 +485,14 @@ export function OrganisationPage() {
   };
 
   const personCard = (n: PersonNode) => {
+    const nextDoor = n.company !== undefined;
     const dept = n.scope_id ? model.deptById.get(n.scope_id) : undefined;
     return (
       // A pointer shortcut over the card's button, which opens the sheet where
       // Change Manager does the same by keyboard.
       // eslint-disable-next-line jsx-a11y/no-static-element-interactions
       <div
-        draggable={movesPeople}
+        draggable={movesPeople && !nextDoor}
         onDragStart={startDrag({ kind: "person", id: n.employee_id })}
         onDragEnd={endDrag}
         {...dropProps({ kind: "person", id: n.employee_id })}
@@ -502,16 +504,21 @@ export function OrganisationPage() {
         )}
       >
         <div className="mb-1.5 flex justify-center">{avatarOf(n)}</div>
-        <button
-          type="button"
-          onClick={() => setOpenPerson(n.employee_id)}
-          className="block w-full truncate text-sm font-semibold hover:underline"
-        >
-          {n.full_name}
-        </button>
+        {nextDoor ? (
+          <span className="block truncate text-sm font-semibold">{n.full_name}</span>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setOpenPerson(n.employee_id)}
+            className="block w-full truncate text-sm font-semibold hover:underline"
+          >
+            {n.full_name}
+          </button>
+        )}
         <span className="block truncate text-xs text-muted-foreground">{n.job_title || " "}</span>
         <span className="mt-1.5 flex flex-wrap justify-center gap-1">
           {standing(n) && <Pill tone="warn">{tr(standing(n))}</Pill>}
+          {n.company && <Pill tone="mute">{n.company}</Pill>}
           {dept && <Pill tone="mute">{dept.name}</Pill>}
           {!n.has_account && <Pill tone="mute">{tr("No Login")}</Pill>}
         </span>
@@ -626,6 +633,7 @@ export function OrganisationPage() {
             <div className="org-tree" data-testid="org-tree">
               {view === "departments" ? (
                 <ul>
+                  {model.ceos.map(personLi)}
                   {model.departments.map(deptLi)}
                   {unplacedBox()}
                 </ul>
@@ -726,9 +734,9 @@ function DroppedPersonDialog({
   const [busy, setBusy] = React.useState(false);
   const p = chart.people.find((x) => x.employee_id === move.personId);
   if (!p) return null;
-  const boss = p.reports_to ? chart.people.find((x) => x.employee_id === p.reports_to) : undefined;
+  const boss = p.reports_to ? managersOf(chart).find((x) => x.employee_id === p.reports_to) : undefined;
   const home = p.scope_id ? chart.departments.find((d) => d.scope_id === p.scope_id) : undefined;
-  const toBoss = move.onto === "person" ? chart.people.find((x) => x.employee_id === move.to) : undefined;
+  const toBoss = move.onto === "person" ? managersOf(chart).find((x) => x.employee_id === move.to) : undefined;
   const toDept = move.onto === "dept" ? chart.departments.find((d) => d.scope_id === move.to) : undefined;
   const head = headToFollow(chart, p, toDept?.scope_id ?? null);
 
@@ -826,9 +834,9 @@ function PersonSheet({
 
   // Nobody beneath this person can become their manager: that would loop.
   const below = reportingSubtree(chart, p.employee_id);
-  const managers = chart.people.filter((x) => !below.has(x.employee_id)).sort((a, b) => a.full_name.localeCompare(b.full_name));
+  const managers = managersOf(chart).filter((x) => !below.has(x.employee_id)).sort((a, b) => a.full_name.localeCompare(b.full_name));
   const departments = [...chart.departments].sort((a, b) => a.name.localeCompare(b.name));
-  const boss = p.reports_to ? chart.people.find((x) => x.employee_id === p.reports_to) : undefined;
+  const boss = p.reports_to ? managersOf(chart).find((x) => x.employee_id === p.reports_to) : undefined;
   const home = p.scope_id ? chart.departments.find((d) => d.scope_id === p.scope_id) : undefined;
   const reports = chart.people.filter((x) => x.reports_to === p.employee_id).length;
   const head = headToFollow(chart, p, dept || null);
@@ -981,7 +989,7 @@ function DepartmentSheet({
     .filter((p) => p.scope_id === d.scope_id)
     .sort((a, b) => a.full_name.localeCompare(b.full_name));
   // Its own people first in the head picker: a head is nearly always one of them.
-  const others = chart.people
+  const others = managersOf(chart)
     .filter((p) => p.scope_id !== d.scope_id)
     .sort((a, b) => a.full_name.localeCompare(b.full_name));
   const inside = deptSubtree(chart, d.scope_id);
@@ -990,7 +998,7 @@ function DepartmentSheet({
     .sort((a, b) => a.name.localeCompare(b.name));
   const above = d.parent_scope_id ? chart.departments.find((x) => x.scope_id === d.parent_scope_id) : undefined;
   const empty = members.length === 0 && inside.size <= 1;
-  const headPerson = d.head_employee_id ? chart.people.find((p) => p.employee_id === d.head_employee_id) : undefined;
+  const headPerson = d.head_employee_id ? managersOf(chart).find((p) => p.employee_id === d.head_employee_id) : undefined;
 
   async function save(kind: "name" | "head" | "parent") {
     setBusy(kind);

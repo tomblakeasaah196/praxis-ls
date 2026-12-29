@@ -40,6 +40,7 @@ const LISTS_OF_PEOPLE = {
   "src/modules/vault/signature_request/signature_request.candidates.js": "a contract's own person",
   "src/modules/workflow/workflow.repo.js": "read past the wall, answers codes",
   "src/modules/commercial/quotation/quotation.document.js": "the signer of the paper",
+  "src/services/tenant/company-wall.service.js": "which companies the people of a group work for, asked by a CEO",
   "src/services/workflow/executor.js": "read past the wall, finds a line manager",
 };
 

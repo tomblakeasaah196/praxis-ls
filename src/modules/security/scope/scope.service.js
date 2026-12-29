@@ -22,6 +22,16 @@ const members = require("./scope.members");
 
 const base = makeService({ repo, moduleKey: events.MODULE, entity: "scope", events, deleteMode: "hard"});
 
+/** A department and everything beneath it, in this company. */
+async function takeCompany(client, scopeId, entityId) {
+  await client.query(
+    `WITH RECURSIVE down AS (
+       SELECT scope_id FROM scope WHERE scope_id = $1
+       UNION SELECT s.scope_id FROM scope s JOIN down d ON s.parent_scope_id = d.scope_id)
+     UPDATE scope SET entity_id = $2 WHERE scope_id IN (SELECT scope_id FROM down) AND entity_id IS DISTINCT FROM $2`,
+    [scopeId, entityId]);
+}
+
 /**
  * Reject a parent that would put `scopeId` inside its own ancestry.
  *
@@ -165,10 +175,14 @@ module.exports = {
     // args is { id, patch, actor } — see shared/crud/resource.js makeService.
     const parent = args && args.patch ? args.patch.parent_scope_id : null;
     if (parent) await assertNoCycle(client, args.id, parent);
-    const company = args && args.patch ? args.patch.entity_id : null;
+    const company = args && args.patch ? args.patch.entity_id : undefined;
     await assertEntityResolvable(client, company);
     if (company) await companyWall.companyForDepartment(client, company, null);
-    const r = await base.update(client, args);
+    // Behind the company wall a department follows the one it is moved under,
+    // and what is beneath it comes along.
+    const above = parent && company === undefined ? await companyWall.companyAbove(client, parent) : null;
+    const r = await base.update(client, above ? { ...args, patch: { ...args.patch, entity_id: above } } : args);
+    if (above) await takeCompany(client, args.id, above);
     await identityCache.invalidateGrants();
     // PERF S4: the closure cache is keyed on a tree version; any scope or
     // user_scope write retires every cached closure for this tenant.

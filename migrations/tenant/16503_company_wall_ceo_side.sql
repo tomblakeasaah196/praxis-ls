@@ -11,7 +11,9 @@
 --   a shared mailbox held by somebody hidden, with nobody working in it, was shown;
 --   the people asked to sign a paper, a link that shares one, the certified copy of
 --   a talk or of emails, the marking of a role's candidates and somebody's own
---   reminders were readable without the thing they belong to.
+--   reminders were readable without the thing they belong to;
+--   the log of the emails Praxis sent said the address and the subject ("Your
+--   payslip"), and the pages printed to be signed by hand carried their words.
 --
 -- Asleep with the wall off, like every rule.
 
@@ -30,6 +32,28 @@ BEGIN
     RETURN ARRAY(
       SELECT u.user_id FROM live.app_user u LEFT JOIN live.employee e ON e.employee_id = u.employee_id
        WHERE u.user_id = me OR e.entity_id = mine);
+  END $b$ $f$;
+
+  -- Where the people the reader may not see are written to, in lower case.
+  EXECUTE $f$
+  CREATE OR REPLACE FUNCTION live.company_wall_hidden_addresses() RETURNS text[]
+  LANGUAGE plpgsql STABLE SECURITY DEFINER PARALLEL SAFE SET search_path = pg_catalog, pg_temp AS $b$
+  DECLARE
+    seen uuid[] := live.company_wall_users();
+    side uuid := live.company_wall_company();
+    ceos uuid[] := live.company_wall_ceos();
+  BEGIN
+    IF live.company_wall_open() THEN RETURN '{}'; END IF;
+    RETURN ARRAY(
+      SELECT lower(a) FROM (
+        SELECT unnest(ARRAY[u.email::text, u.work_email_kept::text]) FROM live.app_user u WHERE NOT u.user_id = ANY (seen)
+        UNION
+        SELECT unnest(ARRAY[e.email::text, e.personal_email::text]) FROM live.employee e
+         WHERE e.entity_id IS DISTINCT FROM side
+           AND NOT EXISTS (SELECT 1 FROM live.app_user u WHERE u.employee_id = e.employee_id AND u.user_id = ANY (seen))
+        EXCEPT
+        SELECT u.email::text FROM live.app_user u WHERE u.user_id = ANY (seen)) x(a)
+       WHERE a > '');
   END $b$ $f$;
 END
 $do$;
@@ -97,6 +121,17 @@ BEGIN
       format(k, s, format(refok, 'entity_ref::text'), format(refok, 'target_ref::text')));
   END LOOP;
 
+  -- What was sent and printed. Always written, whoever it is about: only the reading is ruled.
+  FOREACH t IN ARRAY ARRAY[
+      'email_send_log|%2$s AND lower(to_address::text) <> ALL ((SELECT live.company_wall_hidden_addresses())::text[])',
+      'signature_print_job|%2$s',
+      'signature_ingest|(print_job_id IS NULL OR EXISTS (SELECT 1 FROM %1$I.signature_print_job p WHERE p.print_job_id = signature_ingest.print_job_id)) AND (document_vault_id IS NULL OR EXISTS (SELECT 1 FROM %1$I.document_vault p WHERE p.doc_id = signature_ingest.document_vault_id))'] LOOP
+    k := split_part(t, '|', 2); t := split_part(t, '|', 1);
+    EXECUTE format('DROP POLICY IF EXISTS company_wall ON %I.%I', s, t);
+    EXECUTE format('CREATE POLICY company_wall ON %I.%I USING ((SELECT live.company_wall_open()) OR (%s)) WITH CHECK (true)', s, t,
+      format(k, s, format(refok, 'entity_ref::text')));
+  END LOOP;
+
   EXECUTE format($v$
   CREATE OR REPLACE VIEW %1$I.person_seen AS
   SELECT u.user_id,
@@ -119,4 +154,4 @@ $do$;
 
 -- DOWN
 -- Run 16500 again for company_wall_hidden_mailboxes, person_seen and the rules of the tables above, then:
--- DROP POLICY IF EXISTS company_wall ON each table of the second list; DROP FUNCTION IF EXISTS live.company_wall_side();
+-- DROP POLICY IF EXISTS company_wall ON each table of the second list; DROP FUNCTION IF EXISTS live.company_wall_side(); DROP FUNCTION IF EXISTS live.company_wall_hidden_addresses();

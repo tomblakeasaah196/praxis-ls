@@ -71,7 +71,8 @@ BEGIN
       'salary_advance','salary_advance_request','salary_advance_agreement','hr_query','hr_sanction','hr_device',
       'kpi_target','appraisal','appraisal_review','payslip','payslip_arrears','payroll_run','payroll',
       'payroll_run_item','onboarding','onboarding_checklist','succession_plan','training',
-      'applicant','job_applicant','vacancy','scope','comms_group','comms_call','comms_certificate','email_certified_copy') THEN
+      'applicant','job_applicant','vacancy','scope','comms_group','comms_call','comms_message','comms_certificate',
+      'email_certified_copy','document_vault') THEN
       RETURN true;
     END IF;
     IF raw IS NULL THEN RETURN false; END IF;
@@ -96,6 +97,16 @@ BEGIN
     IF kind = 'vacancy' THEN
       SELECT x.entity_id, x.scope_id INTO ent, dept FROM vacancy x WHERE x.vacancy_id = id;
       RETURN COALESCE(ent = p_company, dept IS NULL OR NOT dept = ANY (company_wall_hidden_scopes()));
+    END IF;
+    IF kind = 'comms_message' THEN
+      RETURN EXISTS (SELECT 1 FROM comms_message x WHERE x.message_id = id AND NOT x.group_id = ANY (company_wall_hidden_groups())
+                        AND (x.sender_user_id IS NULL OR x.sender_user_id = ANY (p_users)));
+    END IF;
+    -- A line about a stored paper follows what the paper is of. One that is gone cannot be traced.
+    IF kind = 'document_vault' THEN
+      SELECT x.entity_ref::text INTO raw FROM document_vault x WHERE x.doc_id = id;
+      IF NOT FOUND THEN RETURN false; END IF;
+      RETURN COALESCE(raw LIKE 'document_vault:%%', true) OR company_wall_ref_ok(raw, p_staff, p_users, p_company);
     END IF;
     -- A certified copy of a talk, or of emails, is as hidden as what it copies.
     IF kind = 'comms_certificate' THEN

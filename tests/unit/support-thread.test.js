@@ -667,6 +667,9 @@ describe("the wire seam — validator and controller key mapping", () => {
     expect(db.__attachments.get(up.attachment_id).ticket_id).toBe(ticketId);
   });
 
+  /** A database with no company wall: every name is read as it is. */
+  const noWall = async (fn) => fn({ query: async () => ({ rows: [] }) });
+
   test("tenant list and thread name who wrote, read from the organisation's own people", async () => {
     const t = seedTicket({ email: "Ops@Alpha.com" });
     await tenantSvc.reply(TENANT_A, "finance@alpha.com", t.ticket_id, { body: "Same here" });
@@ -680,7 +683,7 @@ describe("the wire seam — validator and controller key mapping", () => {
           ].filter((r) => emails.includes(r.email)),
         }),
       });
-    const base = { tenant: { tenant_id: TENANT_A }, user: { email: "ops@alpha.com" }, identityDb, query: {} };
+    const base = { tenant: { tenant_id: TENANT_A }, user: { email: "ops@alpha.com" }, identityDb, tenantDb: noWall, query: {} };
 
     const list = await callTenant(tenantCtrl.list, { ...base });
     expect(list.body.data.find((r) => r.ticket_id === t.ticket_id).raised_by_name).toBe("Brice Ngono");
@@ -694,7 +697,7 @@ describe("the wire seam — validator and controller key mapping", () => {
     const t = seedTicket();
     const identityDb = async () => { throw new Error("identity schema down"); };
     const res = await callTenant(tenantCtrl.get, {
-      tenant: { tenant_id: TENANT_A }, user: { email: "ops@alpha.com" }, identityDb, params: { id: t.ticket_id },
+      tenant: { tenant_id: TENANT_A }, user: { email: "ops@alpha.com" }, identityDb, tenantDb: noWall, params: { id: t.ticket_id },
     });
     expect(res.body.data.ticket_id).toBe(t.ticket_id);
     expect(res.body.data.raised_by_name).toBeNull();

@@ -54,18 +54,20 @@ const withoutNumber = (d) => (!d.document_type_code || IDENTITY_PAPERS.has(d.doc
 /** The chart: departments and people, both in the mode's own schema since
  *  15460 (ORG-01), so a department added in TEST is drawn in TEST only. */
 async function readOrgChart(req, { paper = false } = {}) {
-  const { companies, ...rows } = await req.tenantDb(async (c) => ({
-    departments: await orgchart.departmentRows(c),
-    people: await orgchart.peopleRows(c),
-    companies: await orgchart.companiesApart(c),
-  }));
-  if (!paper || !companies.length) return { ...orgchart.assemble(rows), companies };
-  // A paper is passed on: one that holds both companies would tell each about the other.
-  const asked = companies.find((c) => c.entity_id === (req.query && req.query.entity_id));
-  if (!asked) {
-    throw new AppError("COMPANY_NEEDED", "Choose which company's chart to print: your companies are kept apart.", 422, { entity_id: ["Choose a company"] });
-  }
-  return { ...orgchart.assemble(orgchart.ofCompany(rows, asked.entity_id)), entityId: asked.entity_id };
+  return req.tenantDb(async (c) => {
+    const companies = await orgchart.companiesApart(c);
+    // A paper is passed on: one that holds both companies would tell each about the other.
+    const asked = paper && companies.length ? companies.find((x) => x.entity_id === (req.query && req.query.entity_id)) : null;
+    if (paper && companies.length && !asked) {
+      throw new AppError("COMPANY_NEEDED", "Choose which company's chart to print: your companies are kept apart.", 422, { entity_id: ["Choose a company"] });
+    }
+    const entityId = asked ? asked.entity_id : null;
+    const all = { departments: await orgchart.departmentRows(c), people: await orgchart.peopleRows(c) };
+    const ceos = await orgchart.ceosNextDoor(c, entityId);
+    const chart = orgchart.assemble({ ...(asked ? orgchart.ofCompany(all, entityId) : all), ceos });
+    if (paper) return { ...chart, entityId };
+    return { ...orgchart.withCards(chart, await orgchart.cardRows(c), ceos), companies };
+  });
 }
 
 // Read employee data on the env (business) client, but resolve the masked
@@ -123,14 +125,12 @@ module.exports = {
   // last seen). The PDF and the AI read below do not: see "THE PERSON CARD" in
   // employees.orgchart.js.
   orgChart: asyncHandler(async (req, res) => {
-    const chart = await readOrgChart(req);
-    const cards = await req.tenantDb((c) => orgchart.cardRows(c));
-    res.json({ data: orgchart.withCards(chart, cards) });
+    res.json({ data: await readOrgChart(req) });
   }),
   // Who is online right now, by login id: a small poll the chart makes every
   // half minute so the green dot is live. Advisory (an empty map on any failure).
   orgChartPresence: asyncHandler(async (req, res) => {
-    const cards = await req.tenantDb((c) => orgchart.cardRows(c));
+    const cards = await req.tenantDb(async (c) => [...(await orgchart.cardRows(c)), ...(await orgchart.ceosNextDoor(c))]);
     const userIds = cards.filter((c) => c.user_id && !c.presence_hidden).map((c) => c.user_id);
     const online = await orgchart.onlineNow({
       slug: req.tenant && req.tenant.slug,
@@ -147,7 +147,12 @@ module.exports = {
   orgChartPerson: asyncHandler(async (req, res) => {
     const { commsDb } = require("../../smartcomm/smartcomm.env");
     const people = require("../../smartcomm/smartcomm.people");
-    const card = await req.tenantDb((c) => people.personCard(c, { employeeId: req.params.employeeId }));
+    const { employeeId } = req.params;
+    // The other company's CEO is opened by login: their staff record is not the reader's to read.
+    const card = await req.tenantDb(async (c) => {
+      const ceo = (await orgchart.ceosNextDoor(c)).find((x) => x.employee_id === employeeId);
+      return people.personCard(c, ceo ? { userId: ceo.user_id } : { employeeId });
+    });
     const viewerId = (req.user && req.user.user_id) || null;
     const shared = await commsDb(req, (c) => people.sharedPart(c, { viewerId, userId: card.user_id }));
     res.json({ data: { ...card, shared } });

@@ -100,14 +100,14 @@ describe("GET /employees/org-chart", () => {
       }),
       tenantDb: jest.fn(async (fn) => {
         order.push("tenant");
-        return fn({ query: async (sql) => ({ rows: /FROM scope/.test(sql) ? DEPTS : PEOPLE }) });
+        return fn({ query: async (sql) => ({ rows: /company_wall/.test(sql) ? [] : /FROM scope/.test(sql) ? DEPTS : PEOPLE }) });
       }),
       query: {},
     };
     const res = { json: jest.fn() };
     await controller.orgChart(req, res, (e) => { throw e; });
-    // The chart, then the person-card fields: two reads, none nested.
-    expect(order).toEqual(["tenant", "tenant"]);
+    // The chart and the person-card fields, on one connection.
+    expect(order).toEqual(["tenant"]);
     expect(req.identityDb).not.toHaveBeenCalled();
     const { data } = res.json.mock.calls[0][0];
     expect(data.people).toHaveLength(3);
@@ -214,7 +214,7 @@ describe("the person card: photo, work contacts, login and presence", () => {
     const req = {
       tenant: { slug: "smart" },
       env: "live",
-      tenantDb: jest.fn(async (fn) => fn({ query: async () => ({ rows: CARDS }) })),
+      tenantDb: jest.fn(async (fn) => fn({ query: async (sql) => ({ rows: /company_wall/.test(sql) ? [] : CARDS }) })),
     };
     const res = { json: jest.fn() };
     await controller.orgChartPresence(req, res, (e) => { throw e; });
@@ -351,6 +351,17 @@ describe("the PDF", () => {
     const html = print({ departments: DEPTS, people, totals: { people: 2, departments: 2 } });
     const [, lines] = tables(html);
     expect(lines.slice(1).sort()).toEqual(["Abel Biya Agent Operations", "Zoe Ewane Agent Operations"]);
+  });
+
+  test("the other company's CEO comes first in both tables, is not counted, and keeps who reports to them", () => {
+    const people = staff([{ employee_id: "p-1", full_name: "Abel Biya", reports_to: "c-1" }]);
+    const ceos = [{ employee_id: "c-1", full_name: "Zara Sarr", job_title: "Chief Executive", company: "South Freight", user_id: "u" }];
+    const data = orgchart.assemble({ departments: DEPTS, people, ceos });
+    expect(data.totals.people).toBe(1);
+    expect(data.ceos).toEqual([{ employee_id: "c-1", full_name: "Zara Sarr", job_title: "Chief Executive", company: "South Freight" }]);
+    const [places, lines] = tables(print(data));
+    expect(places[1]).toBe("Zara Sarr Chief Executive, South Freight");
+    expect(lines.slice(1)).toEqual(["Zara Sarr Chief Executive, South Freight", "Abel Biya Agent Operations"]);
   });
 
   test("a small company fits one page; a large one repeats its headings and numbers its pages", () => {

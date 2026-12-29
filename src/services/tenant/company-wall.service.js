@@ -18,6 +18,7 @@
 
 const { logger } = require("../../config/logger");
 const { afterCommit } = require("../../shared/db/tx");
+const { asSystem } = require("../../shared/db/viewer");
 const { AppError } = require("../../utils/errors");
 
 const FEATURE_KEY = "company_wall";
@@ -139,6 +140,58 @@ async function companyForDepartment(client, wanted, parentScopeId) {
   return wanted || now.above || (now.both ? null : now.mine);
 }
 
+/**
+ * The company a department takes when it is moved under `parentScopeId`: the one
+ * above's, with everything beneath it. Null: leave it as it is.
+ */
+async function companyAbove(client, parentScopeId) {
+  const { rows } = await client.query(
+    "SELECT p.entity_id FROM scope p WHERE p.scope_id = $1 AND (SELECT live.company_wall_on())", [parentScopeId]);
+  return (rows && rows[0] && rows[0].entity_id) || null;
+}
+
+/** What only one record may hold, and the words for it. */
+const ONLY_ONE = {
+  "app_user.email": { id: "user_id", say: "This email address cannot be used here. Choose another one, or ask somebody with the CEO role." },
+  "app_user.username": { id: "user_id", say: "This username cannot be used here. Choose another one, or ask somebody with the CEO role." },
+  "employee.staff_no": { id: "employee_id", say: "This staff number cannot be used here. Choose another one, or ask somebody with the CEO role." },
+};
+
+/**
+ * Refuse a value that somebody the reader may not see already holds, without
+ * saying so: "already used" would tell them the person exists. Held by somebody
+ * they may see, or by nobody, it answers nothing and today's check goes on.
+ */
+async function assertNotHeldBehind(client, what, value) {
+  if (value === undefined || value === null || value === "") return;
+  const { id, say } = ONLY_ONE[what];
+  const [table, column] = what.split(".");
+  const { rows } = await client.query("SELECT NOT live.company_wall_open() AS behind");
+  if (!rows || !rows[0] || rows[0].behind !== true) return;
+  const held = await asSystem(client, () => client.query(`SELECT ${id} AS id FROM ${table} WHERE lower(${column}::text) = lower($1::text)`, [value]));
+  if (!held.rows.length) return;
+  const seen = await client.query(`SELECT 1 FROM ${table} WHERE ${id} = ANY($1::uuid[])`, [held.rows.map((r) => r.id)]);
+  if (seen.rows.length === held.rows.length) return;
+  throw new AppError("NOT_AVAILABLE", say, 409, { [column]: ["Cannot be used here"] });
+}
+
+/**
+ * A conversation is of one company, plus any CEO. Only a CEO could mix them
+ * (nobody else can choose the others), so it is a CEO who reads this. A group
+ * that already holds both, from before the wall, can still grow.
+ */
+async function assertOneSide(client, adding, already = []) {
+  const { rows } = await client.query(
+    `SELECT count(DISTINCT e.entity_id) FILTER (WHERE u.user_id = ANY($2::uuid[]))::int AS before, count(DISTINCT e.entity_id)::int AS after
+       FROM app_user u JOIN employee e ON e.employee_id = u.employee_id
+      WHERE (SELECT live.company_wall_on()) AND u.user_id = ANY($1::uuid[] || $2::uuid[])
+        AND u.user_id <> ALL ((SELECT live.company_wall_ceos())::uuid[])`, [adding, already]);
+  const n = rows && rows[0];
+  if (n && n.after > 1 && n.after > n.before) {
+    throw new AppError("COMPANIES_APART", "Your companies are kept apart, so one group cannot hold people of both. Make a group for each company: anybody with the CEO role can be in both.", 422, { member_ids: ["People of both companies"] });
+  }
+}
+
 /** Behind a wall a login belongs to a staff record, which says its company. */
 async function assertHasCompany(client, employeeId) {
   if (employeeId) return;
@@ -158,4 +211,19 @@ async function afterEvent(client, eventTypeKey, slug) {
   if (rows && rows[0] && rows[0].walled) await afterCommit(client, () => forget(slug));
 }
 
-module.exports = { FEATURE_KEY, POLICY, installed, tables, apply, forget, afterEvent, companyFor, companyForDepartment, assertHasCompany };
+/**
+ * In an emergency: open the wall now. The first statement does it, for every
+ * reader at once; the rules are then put to sleep, so nothing of them is left in
+ * any query. `cli` is a superuser connection to the tenant database. The console
+ * still says on until it is turned off there (scripts/db/company-wall-off.js).
+ */
+async function openNow(cli) {
+  if (!(await installed(cli))) return { on: false, changed: 0, installed: false };
+  for (const schema of SCHEMAS) await cli.query(`UPDATE ${schema}.feature_state SET state = 'off' WHERE feature_key = $1`, [FEATURE_KEY]);
+  return apply(cli);
+}
+
+module.exports = {
+  FEATURE_KEY, POLICY, installed, tables, apply, openNow, forget, afterEvent,
+  companyFor, companyForDepartment, companyAbove, assertHasCompany, assertNotHeldBehind, assertOneSide,
+};

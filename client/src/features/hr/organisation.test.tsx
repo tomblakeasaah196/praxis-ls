@@ -53,7 +53,7 @@ vi.mock("@/lib/org-chart-api", async () => {
 });
 
 import { OrganisationPage } from "./organisation";
-import { buildOrgModel, deptSubtree, reportingSubtree, suggestCode } from "./organisation-model";
+import { buildOrgModel, deptSubtree, managersOf, reportingSubtree, suggestCode } from "./organisation-model";
 import type { OrgChart } from "@/lib/org-chart-api";
 import { tokenStore } from "@/lib/token-store";
 
@@ -82,6 +82,40 @@ function boxOf(name: string): HTMLElement {
   if (!box) throw new Error(`no draggable box for ${name}`);
   return box as HTMLElement;
 }
+
+describe("the other company's CEO, where two companies are kept apart", () => {
+  const WALLED: OrgChart = {
+    ...CHART,
+    people: CHART.people.map((p) => (p.employee_id === "p-guard" ? { ...p, reports_to: "c-1" } : p)),
+    ceos: [{ employee_id: "c-1", full_name: "Awa Sarr", job_title: "Chief Executive", company: "South Freight", user_id: "u-c1", avatar_ref: null }],
+  };
+
+  it("stands above everybody, in no department, and keeps the people who report to them", () => {
+    const m = buildOrgModel(WALLED);
+    expect(m.people[0]).toMatchObject({ full_name: "Awa Sarr", company: "South Freight" });
+    expect(m.people[0].reports.map((p) => p.full_name)).toEqual(["Joseph Nkou"]);
+    expect(m.ceos.map((p) => p.full_name)).toEqual(["Awa Sarr"]);
+    expect(m.unplaced.map((p) => p.full_name)).toEqual(["Joseph Nkou"]);
+    expect(managersOf(WALLED)).toHaveLength(4);
+  });
+
+  it("is a card and nothing more: no sheet, no drag, no record, and not one of the people counted", async () => {
+    fetchOrgChart.mockResolvedValue(WALLED);
+    fetchOrgPresence.mockResolvedValue({ online: {} });
+    fetchOrgPersonCard.mockResolvedValue({ user_id: "u-c1", employee_id: null, full_name: "Awa Sarr", job_title: "Chief Executive", has_account: true });
+    renderScreen(<OrganisationPage />);
+    const avatar = await screen.findByRole("button", { name: "Awa Sarr, Chief Executive" });
+    expect(avatar.closest("[draggable]")).toHaveAttribute("draggable", "false");
+    expect(screen.getByText("South Freight")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Awa Sarr" })).toBeNull();
+    expect(screen.getByText(/^3 people/)).toBeInTheDocument();
+    await userEvent.click(avatar);
+    const card = await screen.findByRole("dialog");
+    expect(within(card).queryByText("Matricule")).toBeNull();
+    expect(within(card).queryByText("Direct Reports")).toBeNull();
+    expect(within(card).queryByRole("button", { name: "Manage" })).toBeNull();
+  });
+});
 
 describe("the tree", () => {
   it("draws everybody, people without a login and without a department included", () => {

@@ -24,9 +24,10 @@ async function identityFor(client, purpose) {
  * take down the send itself (caller wraps in try/catch).
  */
 async function recordSend(client, { email_identity_id, to_address, subject, entity_ref, document_vault_id, status, provider_message_id, error }) {
-  const { rows } = await client.query(
+  // Not asked back: behind the company wall, whoever sends may not read a line about somebody hidden.
+  await client.query(
     "INSERT INTO email_send_log (email_identity_id, to_address, subject, entity_ref, document_vault_id, status, provider_message_id, error, sent_at) " +
-      "VALUES ($1,$2,$3,$4,$5,$6,$7,$8, now()) RETURNING email_send_id",
+      "VALUES ($1,$2,$3,$4,$5,$6,$7,$8, now())",
     [
       email_identity_id || null,
       String(to_address || "").slice(0, 320),
@@ -38,7 +39,6 @@ async function recordSend(client, { email_identity_id, to_address, subject, enti
       error ? String(error).slice(0, 2000) : null,
     ],
   );
-  return rows[0] || null;
 }
 
 /** The sender BOUND to an ERP section (WS-E3), if any. This is the override that

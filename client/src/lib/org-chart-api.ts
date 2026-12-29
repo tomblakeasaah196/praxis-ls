@@ -53,6 +53,20 @@ export type OrgPerson = {
   last_seen_at?: string | null;
 };
 
+/** The CEO of the other company, on each chart while the companies are kept
+ *  apart: a card to look at and write to. In no department, count or record. */
+export type OrgCeo = {
+  employee_id: string;
+  full_name: string;
+  job_title: string | null;
+  /** The company they lead. */
+  company: string | null;
+  avatar_ref?: string | null;
+  user_id?: string | null;
+  presence_hidden?: boolean;
+  last_seen_at?: string | null;
+};
+
 /** One of the companies a CEO keeps apart (the company wall). */
 export type OrgCompany = { entity_id: string; name: string };
 
@@ -61,6 +75,7 @@ export type OrgChart = {
   companies?: OrgCompany[];
   departments: OrgDepartment[];
   people: OrgPerson[];
+  ceos?: OrgCeo[];
   totals: {
     departments: number;
     people: number;
