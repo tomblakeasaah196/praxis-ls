@@ -11,8 +11,10 @@ const { summariseDiscrepancy } = require("./cycle_count.rules");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { atomically } = require("../../../shared/db/tx");
 const recordNumber = require("../../../services/documents/record-number");
+const factPapers = require("../../vault/document_signature/fact-papers");
 
 const ref = (id) => "cycle_count:" + id;
+const PAPER = "CYCLE_COUNT_SHEET";
 
 /** The count, with its number (SIG-08), in one transaction. */
 async function record(client, { data, actor = {} }) {
@@ -42,6 +44,7 @@ async function record(client, { data, actor = {} }) {
     });
   }
   await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: ref(row.cycle_count_id), after: row });
+  await factPapers.ask(client, { docType: PAPER, id: row.cycle_count_id, actor });
   return { ...row, discrepancy_summary: summary };
 }
 
@@ -66,6 +69,7 @@ module.exports = {
   async update(client, { id, patch, actor = {} }) {
     const before = await repo.findById(client, id);
     if (!before) return null;
+    await factPapers.assertChangeable(client, PAPER, id);
     const row = await repo.update(client, id, patch);
     await emitEvent(client, { eventTypeKey: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(id), before, after: row });
@@ -75,6 +79,7 @@ module.exports = {
   async archive(client, { id, actor = {} }) {
     const before = await repo.findById(client, id);
     if (!before) return null;
+    await factPapers.assertChangeable(client, PAPER, id);
     await client.query("INSERT INTO soft_delete (entity_ref, payload_json, deleted_by) VALUES ($1,$2,$3)", [ref(id), before, actor.user_id || null]);
     await emitEvent(client, { eventTypeKey: events.ARCHIVED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.ARCHIVED, moduleKey: events.MODULE, entityRef: ref(id), before });

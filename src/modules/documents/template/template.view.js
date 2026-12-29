@@ -24,6 +24,7 @@ const paperLanguage = require("../../../services/documents/paper-language");
 const service = require("./template.service");
 const sendable = require("./template.sendable");
 const approverSigns = require("../../vault/document_signature/approver-signs");
+const factPapers = require("../../vault/document_signature/fact-papers");
 
 /** The ref every signature, signing link and email of a document is filed under. */
 const refOf = (docType, id) => `${String(docType).toLowerCase()}:${id}`;
@@ -259,6 +260,8 @@ async function summary(client, { docType, recordId, language = null }) {
     signed_copy_id: data.signed_vault_id || null,
     // Approved, and nobody signed it for the company yet: Sign stands on its page.
     to_sign: await approverSigns.awaited(client, { docType, recordId, status: data.status, draft: data.draft === true }),
+    // Where its approval stands, for the paper of something that has already happened.
+    approval: await factPapers.standing(client, docType, recordId),
     module_key: moduleKeyForDocType(docType),
     also_module_keys: alsoReadDocType(docType),
     signing,

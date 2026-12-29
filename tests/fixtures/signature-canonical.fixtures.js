@@ -230,4 +230,32 @@ module.exports = {
     totals: { budget_ttc: 310000, disbursed: 310000, actual_ttc: 242000, variance: 68000, returned: 68000, outstanding: 0 },
     settled_by_name: "Marie Abena",
   },
+  PAYMENT_RECEIPT: {
+    number: "REC-2026-0009", draft: false, date: "2026-07-30", method: "TRANSFER", amount: 145200, currency: null,
+    paid: { amount: 145200, currency: "XAF" },
+    party: { name: "Example Imports SA", lines: ["NIU M012345678901A"] },
+    allocations: [{ label: "FAC-2026-0001", amount: 145200 }], invoice_ref: "FAC-2026-0001",
+  },
+  GOODS_RECEIVED: {
+    number: "BR-2026-0004", date: "2026-07-22", po_ref: "BC-2026-0011", supplier: "Example Supplies SARL",
+    supplier_invoice_ref: "F-7781", note: "One carton opened", currency: "XAF",
+    lines: [{ item: "Tyre 315/80", ordered: 4, received: 4, condition: "Good" }, { item: "Oil filter", ordered: 10, received: 8, condition: "" }],
+  },
+  GRN: {
+    number: "GRN-2026-0002", date: "2026-07-22T09:15:00.000Z", po_ref: "BC-2026-0011", qa_status: "PASSED", location: "A · 02 · 1", note: null, currency: null,
+    lines: [{ item: "Solar panel", ordered: 20, received: 20, condition: "Good" }],
+  },
+  CYCLE_COUNT_SHEET: {
+    number: "INV-2026-0003", date: "2026-07-25T16:40:00.000Z", location: "A · 02 · 1", counted_by: "Paul Nkeng", currency: null,
+    lines: [{ item: "Solar panel", expected: 20, counted: 19, variance: -1 }],
+  },
+  TRIP_SHEET: {
+    number: "OM-2026-0012", date: "2026-07-20T05:30:00.000Z", returned_on: "2026-07-20T18:10:00.000Z", vehicle: "LT 123 AA", driver: "Paul Nkeng",
+    odometer_out: 120000, odometer_in: 120250, distance: 250, currency: null,
+  },
+  WORK_ORDER: {
+    number: "OR-2026-0006", date: "2026-07-18", closed_on: "2026-07-21", kind: "CORRECTIVE", status: "DONE", vehicle: "LT 123 AA",
+    description: "Brake pads replaced", cost: 85000, currency: null,
+    parts: [{ label: "Brake pads", qty: 2, unit_cost: 30000 }, { label: "Labour", qty: 1, unit_cost: 25000 }],
+  },
 };

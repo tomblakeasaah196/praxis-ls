@@ -41,8 +41,10 @@ async function assertEditable(client, docType, recordId, { signedOnPaper = false
   if (signed || now.asked) throw rules.refusal(docType, { signed });
 }
 
-/** Refuse to sign a draft: it still changes, and it carries no check code (D5). */
+/** Refuse to sign a draft: it still changes, and it carries no check code (D5). Nor a paper past whoever approves it. */
 async function assertIssued(client, docType, recordId, doc) {
+  const no = require("./fact-papers").refusal(doc && doc.approval);
+  if (no) throw no;
   rules.assertIssued(docType, { draft: await repo.isDraft(client, rules.ruleOf(docType), recordId), number: doc && doc.number });
 }
 

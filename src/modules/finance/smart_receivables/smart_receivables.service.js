@@ -23,6 +23,7 @@ const { heldIn } = require("../../../shared/finance/treasury-account");
 const fx = require("../../../shared/finance/foreign-currency");
 const { decimalsSettling } = require("../../../shared/finance/currency-decimals");
 const { moneyText } = require("../../../shared/text/figures");
+const factPapers = require("../../vault/document_signature/fact-papers");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { withMoneyLog } = require("../../../shared/observability/money-log");
@@ -169,6 +170,7 @@ async function postCore(client, { receiptId, entityId: named = null, entryDate: 
     await documents.capture(client, { entityRef: ref(receiptId), docType: "PAYMENT_RECEIPT", status: "VERIFIED" });
     await emitEvent(client, { eventTypeKey: events.POSTED, moduleKey: events.MODULE, entityRef: ref(receiptId), actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.POSTED, moduleKey: events.MODULE, entityRef: ref(receiptId), after: { entry_id: entry.entry_id, doc_number: number, plan } });
+    await factPapers.ask(client, { docType: "PAYMENT_RECEIPT", id: receiptId, actor });
     await client.query("COMMIT");
     return { receipt: updated, entry, doc_number: number, allocation: plan };
   } catch (err) { await client.query("ROLLBACK"); throw err; }

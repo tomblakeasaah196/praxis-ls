@@ -33,8 +33,8 @@ const tripSheet = p.paper(L("Feuille de route", "Trip Sheet"), (d, cfg) => [
   ], { label: L("Distance", "Distance"), value: km(d.distance, cfg) || p.pick(L("À relever au retour", "To be read on return"), cfg) }),
   // Written by hand on the road: the driver has no screen there.
   s.text(L("Observations", "Remarks"), [{ typed: d.note }], { reserve: 30 }),
-  p.signers([[L("Chauffeur", "Driver"), said(d.driver)], [L("Autorisé par", "Authorised By")]], cfg, { seals: d.seals }),
-]);
+  p.signers([[L("Chauffeur", "Driver"), said(d.driver)], [L("Autorisé par", "Authorised By")], p.approver(d)], cfg, { seals: d.seals, signable: true }),
+], { stamp: p.unapproved });
 
 const STATUS = { OPEN: L("Ouvert", "Open"), IN_PROGRESS: L("En cours", "In Progress"), DONE: L("Terminé", "Done"), CANCELLED: L("Annulé", "Cancelled") };
 const KIND = { PREVENTIVE: L("Entretien", "Service"), CORRECTIVE: L("Réparation", "Repair") };
@@ -62,9 +62,9 @@ const workOrder = p.paper(L("Ordre de réparation", "Work Order"), (d, cfg) => {
       total: k.figure(rounding.sumOf([Number(l.qty) * Number(l.unit_cost)], k.decimalsOf(ccy, cfg)), ccy, cfg),
     }))),
     s.summary([], { label: inUnit(L("Coût total", "Total Cost")), value: k.figure(d.cost, ccy, cfg) }),
-    p.signers([[L("Effectué par", "Done By")], [L("Contrôlé par", "Checked By")]], cfg, { seals: d.seals }),
+    p.signers([[L("Effectué par", "Done By")], [L("Contrôlé par", "Checked By")], p.approver(d)], cfg, { seals: d.seals, signable: true }),
   ];
-});
+}, { stamp: p.unapproved });
 
 /* ── what the Studio shows a company that has none yet ─────────────────────── */
 
