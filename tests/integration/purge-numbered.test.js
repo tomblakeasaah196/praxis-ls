@@ -105,6 +105,14 @@ d("purge of any numbered paper (real Postgres)", () => {
       number: (c) => next(c, "MOD-20-INTAKE"),
       make: async (c, number) => insert(c, "quote_request", { public_ref: number, lead_id: (await lead(c)).lead_id, requester_company: "Testing Freight SARL", title: "Sea freight" }),
     },
+    deposit_invoice: {
+      number: (c) => next(c, "MOD-50-DI"),
+      make: async (c, number) => {
+        const { client_id } = await client(c);
+        return insert(c, "deposit_invoice", { doc_number: number, entity_id: entityId, client_id, dossier_id: (await file(c, { client_id })).dossier_id, amount: 9000000, issued_on: today });
+      },
+      done: { cancelled_at: "2026-12-20T10:00:00Z", cancel_reason: "Asked for the wrong amount" },
+    },
     transit_order: {
       number: (c) => next(c, "MOD-30"),
       make: async (c, number) => insert(c, "transit_order", stamp({ ot_number: number, entity_id: entityId, dossier_id: (await file(c)).dossier_id })),
@@ -381,6 +389,18 @@ d("purge of any numbered paper (real Postgres)", () => {
       expect(open.journal).toHaveLength(1);
       await c.query("UPDATE accounting_period SET status = 'CLOSED' WHERE period_id = $1", [entry.period_id]);
       expect((await build(c, "supplier_invoice", posted)).blockers.map((b) => b.code)).toEqual(["period_closed"]);
+    });
+  });
+
+  test("a deposit invoice goes while nobody paid it; with money on it, it is refused, and so is its operation file", async () => {
+    await inTx(async (c) => {
+      const deposit = await KINDS.deposit_invoice.make(c, await next(c, "MOD-50-DI"));
+      expect((await build(c, "deposit_invoice", deposit)).blockers).toEqual([]);
+      await insert(c, "advance", { client_id: deposit.client_id, dossier_id: deposit.dossier_id, amount: 1000, received_on: today, deposit_invoice_id: deposit.deposit_invoice_id });
+      const paid = await build(c, "deposit_invoice", deposit);
+      expect(paid.blockers.map((b) => b.code)).toEqual(["payment"]);
+      expect(messages(paid)).toBe(`Money was received on Deposit Invoice ${deposit.doc_number}, so it cannot be removed.`);
+      expect((await plan.build(c, { type: "dossier", id: deposit.dossier_id })).blockers.map((b) => b.code)).toContain("payment");
     });
   });
 

@@ -6,7 +6,7 @@ import { ApiError, api, apiUpload, session } from "@/lib/api";
 
 /** Every kind of record a purge can remove (types.js on the server). Several of any kind go in one request. */
 export type RecordType =
-  | "quote_request" | "costing" | "quotation" | "invoice" | "contact_enquiry"
+  | "quote_request" | "costing" | "quotation" | "deposit_invoice" | "invoice" | "contact_enquiry"
   | "dossier" | "transit_order" | "delivery_note"
   | "purchase_request" | "purchase_order" | "goods_received_note" | "supplier_invoice"
   | "cash_request" | "regie_advance" | "treasury_transfer" | "debt_engagement" | "reconciliation" | "cash_count"
@@ -24,7 +24,7 @@ export type PurgeType = RecordType | "person";
 
 /** How New Purge lists them (a server test compares it with GROUPS in types.js). */
 export const TYPE_GROUPS: { key: string; label: string; types: PurgeType[] }[] = [
-  { key: "sales", label: "Sales", types: ["quote_request", "costing", "quotation", "invoice", "contact_enquiry"] },
+  { key: "sales", label: "Sales", types: ["quote_request", "costing", "quotation", "deposit_invoice", "invoice", "contact_enquiry"] },
   { key: "operations", label: "Operations", types: ["dossier", "transit_order", "delivery_note", "extra_charge_simulation"] },
   { key: "buying", label: "Buying", types: ["purchase_request", "purchase_order", "goods_received_note", "supplier_invoice"] },
   { key: "money", label: "Money", types: ["cash_request", "regie_advance", "treasury_transfer", "debt_engagement", "reconciliation", "cash_count"] },
@@ -316,6 +316,7 @@ export const TYPE_LABEL: Record<PurgeType, string> = {
   quote_request: "Quote Request",
   costing: "Costing",
   quotation: "Quotation",
+  deposit_invoice: "Deposit Invoice",
   invoice: "Invoice",
   contact_enquiry: "Website Enquiry",
   dossier: "Operation File",

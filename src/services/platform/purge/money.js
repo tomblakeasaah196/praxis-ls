@@ -95,6 +95,19 @@ function left(h, adv) {
   }
 }
 
+/**
+ * Money a client paid on a deposit invoice. The link is a plain column
+ * (`advance.deposit_invoice_id`), so the walk cannot see it and would only clear
+ * it. With its operation file, the file has said it already.
+ */
+async function received(c, h) {
+  if (h.blockers.some((b) => b.table === "advance")) return;
+  for (const n of rowsOf(h, "deposit_invoice")) {
+    const { rowCount } = await c.query("SELECT 1 FROM advance WHERE deposit_invoice_id = $1 LIMIT 1", [n.id]);
+    if (rowCount) h.block("payment", `Money was received on ${h.nameOf(n.key)}, so it cannot be removed.`, { node: n.key, table: "advance" });
+  }
+}
+
 /** A cash advance goes only when all of it came back as cash, and with the payment request it was handed out on. */
 async function handedOut(c, h, adv) {
   for (const n of adv.mine) {
@@ -189,6 +202,7 @@ async function refuse(c, h, { party }) {
   left(h, adv);
   await handedOut(c, h, adv);
   await toStaff(c, h);
+  await received(c, h);
   if (!party) await moved(c, h, adv);
 }
 

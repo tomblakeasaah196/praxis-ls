@@ -10,6 +10,8 @@
  */
 "use strict";
 
+const { BASE } = require("../../../shared/finance/foreign-currency");
+
 const LIMIT = 25;
 
 function dateFilter(col, q, params) {
@@ -116,6 +118,18 @@ const PAPERS = {
         ...(row.dossier_id ? [{ type: "dossier", id: row.dossier_id, ticked: false, why: "the operation file it opened" }] : []),
         ...rows.map((r) => ({ type: "meeting", id: r.id, ticked: false, why: "a meeting held about it" })),
       ];
+    },
+  }),
+
+  deposit_invoice: paper({
+    table: "deposit_invoice", pk: "deposit_invoice_id", label: "Deposit Invoice",
+    // Refused once money was received on it (money.js, received).
+    describe: (r) => ({ status: r.cancelled_at ? "CANCELLED" : "ISSUED", amount: r.amount, currency: BASE }),
+    find: {
+      from: `deposit_invoice x ${FILE} LEFT JOIN client_master cm ON cm.client_id = x.client_id`,
+      number: "x.doc_number",
+      words: ["x.doc_number", "d.ref", "d.title", "cm.legal_name", "cm.name"],
+      more: `CASE WHEN x.cancelled_at IS NULL THEN 'ISSUED' ELSE 'CANCELLED' END AS status, x.amount, '${BASE}' AS currency, d.ref AS file_ref, ${CLIENT} AS party`,
     },
   }),
 

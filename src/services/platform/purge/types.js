@@ -393,7 +393,7 @@ const TYPES = { ...hidden, client, supplier, lead, dossier, quote_request, costi
 
 /** How the console lists them. "person" is the one kind that is not a record (person.js). */
 const GROUPS = [
-  ["sales", "Sales", ["quote_request", "costing", "quotation", "invoice", "contact_enquiry"]],
+  ["sales", "Sales", ["quote_request", "costing", "quotation", "deposit_invoice", "invoice", "contact_enquiry"]],
   ["operations", "Operations", ["dossier", "transit_order", "delivery_note", "extra_charge_simulation"]],
   ["buying", "Buying", ["purchase_request", "purchase_order", "goods_received_note", "supplier_invoice"]],
   ["money", "Money", ["cash_request", "regie_advance", "treasury_transfer", "debt_engagement", "reconciliation", "cash_count"]],
