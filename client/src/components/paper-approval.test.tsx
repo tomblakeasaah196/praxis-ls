@@ -73,3 +73,16 @@ describe("the approval of a paper, on its page", () => {
     expect(screen.queryByText(/approv/i)).toBeNull();
   });
 });
+
+/** It has no effect until it is approved: refused, it is corrected and submitted where it is kept. */
+describe("the approval of a credit note, on its page", () => {
+  it("says it has no effect yet, and offers no Send for Approval once refused", () => {
+    const { unmount } = show({ state: "WAITING", counts: false, approval_task_id: "a-1", may_decide: false });
+    expect(screen.getByText("It has no effect until then.")).toBeInTheDocument();
+    unmount();
+    show({ state: "REFUSED", counts: false, by: "Jean Example", at: "2026-12-29T10:00:00Z", note: "The wrong charge" });
+    expect(screen.getByText("The wrong charge")).toBeInTheDocument();
+    expect(screen.getByText("Correct it, then submit it again.")).toBeInTheDocument();
+    expect(button("Send for Approval")).toBeNull();
+  });
+});

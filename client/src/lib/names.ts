@@ -91,6 +91,7 @@ const SHIPPED_CHAINS = new Set([
   "Client change approval",
   "Corporate entity change approval",
   "Costing",
+  "Credit Notes",
   "Delivery Note",
   "Final invoice",
   "Goods Received Notes",

@@ -59,6 +59,8 @@ const SPECIALS_FR: Record<string, string> = {
   "cycle_count_sheet.submitted": "Envoi d'un comptage de stock en approbation",
   "trip_sheet.submitted": "Envoi d'une feuille de route en approbation",
   "work_order.submitted": "Envoi d'un ordre de réparation en approbation",
+  "credit_note.submitted": "Envoi d'un avoir en approbation",
+  "credit_note.rejected": "Renvoi d'un avoir pour correction",
   "delivery_note.submitted": "Envoi d'un bon de livraison en approbation",
   "delivery_note.approval_rejected": "Refus d'un bon de livraison",
   "delivery_note.approval_withdrawn": "Retrait d'un bon de livraison de l'approbation",

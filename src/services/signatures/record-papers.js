@@ -40,6 +40,12 @@ const FACT = ["approval", ...APPROVED];
 const LINE_COUNT = ["line_count", "count", "Articles", "Items", { from: "lines.length" }];
 const DATE = ["date", "day", "Date", "Date"];
 
+/** A client's address and how the operations file names the shipment, on every client paper. `shipment` is the block that says which one it is. */
+const CLIENT_PAPER = ["party_address", "file_ref", "subject", "transport_ref", "transport_ref_label", "shipment"];
+/** The charge's names, headings and rate in the catalogue, beside each line. */
+const CATALOGUE = ["dictionary_label_en", "dictionary_label_fr", "container", "tax_rate",
+  "client_heading_code", "client_heading_en", "client_heading_fr", "client_heading_sort"];
+
 const RECORD_PAPERS = Object.freeze({
   /** From our books to the bank's statement, at the end of a month. */
   BANK_RECONCILIATION: {
@@ -96,6 +102,26 @@ const RECORD_PAPERS = Object.freeze({
       { totals: ["budget_ttc", "disbursed", "variance", "outstanding"] }],
     // A file opened again is a new round, which prints its own revision.
     rule: { record: ["dossier_reconciliation", "reconciliation_id"], until: { column: "status", states: ["SETTLED"] }, numbered: true, says: true, door: "NONE" },
+  },
+
+  /** What is taken back from a client, on one of their invoices or on none. */
+  CREDIT_NOTE: {
+    title: { fr: "Avoir", en: "Credit note" },
+    facts: [
+      NUMBER, CURRENCY, DATE,
+      ["original_ref", "text", "Facture d'origine", "Original invoice"],
+      ["party", "party", "Client", "Client", { inside: true }],
+      LINE_COUNT,
+      ["service_ht", "money", "Services HT", "Services before VAT", { from: "totals.service_ht", inside: true }],
+      ["disbursement_total", "money", "Débours", "Disbursements", { from: "totals.disbursement_total", inside: true }],
+      ["vat_total", "money", "TVA", "VAT", { from: "totals.vat_total", inside: true }],
+      ["total", "money", "Total de l'avoir TTC", "Credit total with VAT", { from: "totals.total_ttc" }],
+    ],
+    card: ["party"],
+    own: ["posted_on", "reason", "family_order", { lines: ["label", "qty", "unit", "tax", "amount", "is_disbursement"] }],
+    around: ["draft", "due", "status", "advance_received", ...CLIENT_PAPER, "client_headings", { lines: CATALOGUE }],
+    covered: { amount_in_words: "the credit total, in words" },
+    rule: { record: ["invoice", "invoice_id"], draft: true, numbered: true, door: "NONE" },
   },
 
   /*
@@ -190,4 +216,4 @@ const factsOf = (docType) => (RECORD_PAPERS[docType] ? RECORD_PAPERS[docType].fa
 /** `{ [type]: what(paper, type) }`, for the four files that read this one. */
 const eachPaper = (what) => Object.fromEntries(Object.entries(RECORD_PAPERS).map(([type, paper]) => [type, what(paper, type)]));
 
-module.exports = { RECORD_PAPERS, factsOf, eachPaper, at };
+module.exports = { RECORD_PAPERS, CLIENT_PAPER, CATALOGUE, factsOf, eachPaper, at };

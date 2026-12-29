@@ -401,6 +401,18 @@ const REGISTRY = {
       facts: [[["Client", "Client"], r.client], [["Date", "Date"], k.day(r.on, { year: "always" })], [["File", "Dossier"], r.file]],
     }),
   },
+  // A row of `invoice`, approved and signed under its own name (SIG-08).
+  credit_note: {
+    a: ["a credit note", "un avoir", "l'avoir"],
+    from: `invoice t ${CLIENT} LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id LEFT JOIN invoice o ON o.invoice_id = t.reverses_invoice_id`,
+    pk: "t.invoice_id",
+    cols: { ref: "t.doc_number", client: "c.name", total: "t.total_ttc", currency: "t.currency", on: isoDay("t.issued_on"), file: "d.ref", original: "o.doc_number" },
+    card: (r, k) => ({
+      reference: r.ref, client: r.client, amount: k.money(r.total, r.currency),
+      hero: amountHero(words(INVOICE_KIND, "CREDIT_NOTE", k), k.money(r.total, r.currency)),
+      facts: [[["Client", "Client"], r.client], [["Invoice", "Facture"], r.original], [["Date", "Date"], k.day(r.on, { year: "always" })], [["File", "Dossier"], r.file]],
+    }),
+  },
   // The bills that support one, by the invoice's own id (16041).
   invoice_package: {
     a: ["an invoice package", "un dossier de justificatifs", "le dossier de justificatifs"],
@@ -936,7 +948,7 @@ function buildSql(entry) {
 }
 
 /** The registry type a reference reads. The same row under another name. */
-const SAME = { iam_role: "role", credit_note: "invoice", final_invoice: "invoice", proforma: "invoice", pro_forma: "quotation", leave_request: "leave_allowance", employment_contract: "hr_contract",
+const SAME = { iam_role: "role", final_invoice: "invoice", proforma: "invoice", pro_forma: "quotation", leave_request: "leave_allowance", employment_contract: "hr_contract",
   goods_received: "goods_received_note", bank_reconciliation: "reconciliation", cash_count_sheet: "cash_count", reconciliation_statement: "dossier_reconciliation" };
 const typeOf = (type) => SAME[type] || type;
 

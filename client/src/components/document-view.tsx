@@ -90,7 +90,7 @@ const InvoiceTabs = React.lazy(withChunkReload(() => import("@/features/finance/
 const DRAFT_WAITS: Record<string, string> = {
   PAYSLIP: "It can be sent once its payroll is validated.",
   FINAL_INVOICE: "It gets its number, and can be sent, once it is approved and posted.",
-  CREDIT_NOTE: "It gets its number, and can be sent, once it is posted.",
+  CREDIT_NOTE: "It gets its number, and can be sent, as soon as it is approved.",
   SUPPLIER_INVOICE: "It gets its number once it is posted.",
   COSTING: "It gets its number once it is submitted for approval.",
   PURCHASE_REQUEST: "It gets its number once it is submitted for approval.",

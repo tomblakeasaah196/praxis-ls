@@ -1751,7 +1751,9 @@ Reverse when released. Any bank/insurer **fee** for issuing the guarantee is a r
 
 ### B.4 Credit note / avoir issued to a client (billing correction)
 
-Correct by a **negative/contra** entry (Art. 20 — never edit the original):
+Correct by a **negative/contra** entry (Art. 20 — never edit the original).
+
+It is booked **when it is approved**, dated the day it carries (SIG-08, 29/12/2026). While it waits it has no number, no entry and takes nothing off what the client owes, and a refusal leaves nothing to reverse. A company that switches its chain off posts it by hand:
 
 ```
 Dr  706  Services vendus ......................... amount_HT
