@@ -261,6 +261,8 @@ const SPECIALS_FR: Record<string, string> = {
   "reference.removed": "Mise à la corbeille d'un document d'Apprendre",
   "reference.restored": "Restauration d'un document d'Apprendre",
   "reference.deleted_for_good": "Suppression définitive d'un document d'Apprendre",
+  "reference.asked_to_read": "Demande de lecture d'un document d'Apprendre",
+  "reference.stopped_asking": "Fin d'une demande de lecture d'un document d'Apprendre",
   "final_invoice.billed_at_real_cost": "Facturation de débours au coût réel",
   "final_invoice.pricing_override": "Motif d'une facture différente de son devis",
   "goods_received.sent_to_warehouse": "Envoi d'une réception à l'entrepôt",

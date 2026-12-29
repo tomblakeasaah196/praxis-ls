@@ -4,11 +4,13 @@
  * do it is the server's (tests/integration/reference-library.test.js).
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
 import { renderScreen } from "@/test/screen-harness";
 import { referenceApi, type ReferenceDocument, type ReferenceEdition, type ReferenceFile } from "@/lib/reference-api";
+import { dateFmt } from "@/lib/format";
+import { nextWeek, readingAsksApi, type Askable, type Asked, type ToRead } from "@/lib/reading-asks-api";
 
 vi.mock("@/lib/api-client", async () => {
   const { apiClientMock } = await import("@/test/screen-harness");
@@ -23,9 +25,9 @@ vi.mock("@/lib/route-access", async (importOriginal) => ({
 
 const { reader } = vi.hoisted(() => ({ reader: vi.fn() }));
 vi.mock("@/components/reader/reader", () => ({
-  Reader: (p: { title: string; onClose: () => void; languages?: React.ReactNode; mark?: React.ReactNode }) => {
+  Reader: (p: { title: string; onClose: () => void; languages?: React.ReactNode; mark?: React.ReactNode; notice?: React.ReactNode }) => {
     reader(p);
-    return <section aria-label="Reader">{p.languages}{p.mark}<button type="button" onClick={p.onClose}>Leave</button></section>;
+    return <section aria-label="Reader">{p.languages}{p.mark}{p.notice}<button type="button" onClick={p.onClose}>Leave</button></section>;
   },
 }));
 
@@ -44,8 +46,8 @@ const doc = (over: Partial<ReferenceDocument> = {}): ReferenceDocument => ({
 });
 const guide = doc({ document_id: "d-2", scope: "own", title_en: "Warehouse Rules", title_fr: null, topic: "other", region: "CM", edition: edition({ edition_id: "e-2", label: null, text_date: null, files: [file({ file_id: "f-en", language: "en", source_name: "Our company" })] }) });
 
-const open = (documents: ReferenceDocument[], more: Record<string, unknown> = {}, path = "/library/learning") =>
-  renderScreen(<ReferencePage />, { routes: { "/reference": { documents, ...more } }, path });
+const open = (documents: ReferenceDocument[], more: Record<string, unknown> = {}, path = "/library/learning", routes: Record<string, unknown> = {}) =>
+  renderScreen(<ReferencePage />, { routes: { "/reference": { documents, ...more }, "/reference/asks": [], "/reference/own": { people: 0 }, ...routes }, path });
 
 beforeEach(() => {
   granted.clear();
@@ -204,5 +206,110 @@ describe("the company's own, for whoever may add documents", () => {
     expect(within(dialog).getByText("Where each file comes from")).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "Publish" })).toBeDisabled();
     expect(within(dialog).getByText(/the document it came from goes to the Trash/)).toBeInTheDocument();
+  });
+});
+
+describe("Ask to Read", () => {
+  const both = doc({ edition: edition({ files: [file(), file({ file_id: "f-en", language: "en" })] }) });
+  const ask = (over: Partial<ToRead> = {}): ToRead => ({
+    request_id: "r-1", scope: "included", document_id: "d-1", file_id: null, page_from: null, page_to: null, due_on: "2099-01-05", note: null, again: false, asked_by_name: "Awa Fouda", ...over,
+  });
+  const asked = (over: Partial<Asked> = {}): Asked => ({
+    ...ask(), title_en: "Customs Code", title_fr: "Code des douanes", created_at: "2026-12-29T08:00:00Z", replaced_at: null,
+    people: [{ user_id: "u-1", name: "Brice Ngono", read_at: null }, { user_id: "u-2", name: "Chloe Mbarga", read_at: "2026-12-29T09:00:00Z" }], ...over,
+  });
+  const team: Askable = {
+    all: false, no_login: 1,
+    people: [
+      { user_id: "u-1", name: "Brice Ngono", job_title: "Declarant", department: "Customs" },
+      { user_id: "u-2", name: "Chloe Mbarga", job_title: "Accountant", department: "Finance" },
+      { user_id: "u-3", name: "Djamila Oumarou", job_title: "Declarant", department: "Customs" },
+    ],
+    departments: [{ scope_id: "s-1", name: "Customs", user_ids: ["u-1", "u-3"], no_login: 0 }],
+  };
+
+  it("lists what someone was asked to read, opens its page, and takes Mark as Read", async () => {
+    open([both], {}, "/library/learning", { "/reference/asks/to-read": [ask({ file_id: "f-fr", page_from: 12, page_to: 15, note: "Before the audit." })] });
+    const list = within(await screen.findByRole("region", { name: "To Read" }));
+    expect(list.getByText(`Pages 12 to 15 · By ${dateFmt("2099-01-05")} · Awa Fouda`)).toBeInTheDocument();
+    await userEvent.click(list.getByRole("button", { name: "Read Customs Code" }));
+    const full = within(await screen.findByRole("region", { name: "Reader" }));
+    expect(reader.mock.lastCall![0]).toMatchObject({ id: "f-fr", page: 12 });
+    expect(full.getByText(`Awa Fouda asks you to read pages 12 to 15 by ${dateFmt("2099-01-05")}.`)).toBeInTheDocument();
+    expect(full.getByText("Before the audit.")).toBeInTheDocument();
+    const read = vi.spyOn(readingAsksApi, "read").mockResolvedValue({});
+    const left = vi.spyOn(readingAsksApi, "toRead").mockResolvedValue([]);
+    await userEvent.click(full.getByRole("button", { name: "Mark as Read" }));
+    expect(read).toHaveBeenCalledWith("r-1");
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Mark as Read" })).toBeNull());
+    read.mockRestore();
+    left.mockRestore();
+  });
+
+  it("offers nobody to ask to somebody who manages nobody", async () => {
+    open([both]);
+    await screen.findByRole("button", { name: "Read" });
+    for (const name of ["Ask to Read", "Who Has Read"]) expect(screen.queryByRole("button", { name })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Read" }));
+    expect(reader.mock.lastCall![0].onAsk).toBeUndefined();
+  });
+
+  it("asks a department for some pages, by a date", async () => {
+    open([both], { may_ask: true }, "/library/learning", { "/reference/asks/people": team });
+    await userEvent.click(await screen.findByRole("button", { name: "Ask to Read" }));
+    const box = within(await screen.findByRole("dialog"));
+    expect(await box.findByText("1 person has no login, so cannot be asked.")).toBeInTheDocument();
+    const send = vi.spyOn(readingAsksApi, "ask").mockResolvedValue({ request_id: "r-9", asked: 2, already: 0 });
+    await userEvent.click(box.getByRole("button", { name: "Ask to Read" }));
+    expect(box.getByText("Choose who should read it.")).toBeInTheDocument();
+    await userEvent.type(box.getByRole("textbox", { name: "Search a name or a job" }), "declarant");
+    await userEvent.click(box.getByRole("checkbox", { name: "Everyone Found (2)" }));
+    await userEvent.click(box.getByRole("radio", { name: "Some Pages" }));
+    const [from, to] = [box.getByLabelText("From Page"), box.getByLabelText("To Page")];
+    await userEvent.clear(from);
+    await userEvent.type(from, "12");
+    await userEvent.click(box.getByRole("button", { name: "Ask 2 People" }));
+    expect(box.getByText("The last page comes after the first.")).toBeInTheDocument();
+    expect(send).not.toHaveBeenCalled();
+    await userEvent.clear(to);
+    await userEvent.type(to, "15");
+    await userEvent.click(box.getByRole("button", { name: "Ask 2 People" }));
+    expect(send).toHaveBeenCalledWith({ scope: "included", document_id: "d-1", user_ids: ["u-1", "u-3"], due_on: nextWeek(), file_id: "f-en", page_from: 12, page_to: 15 });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    send.mockRestore();
+  });
+
+  it("shows whoever asked who has read it, from the link of the alert", async () => {
+    const { container } = open([both], { may_ask: true }, "/library/learning?ask=r-1", {
+      "/reference/asks/r-1": { request_id: "r-1", scope: "included", document_id: "d-1", file_id: null, page_from: null, page_to: null, asked: false, read_at: null, over: false, manages: true },
+      "/reference/asks": [asked()],
+    });
+    const box = within(await screen.findByRole("dialog"));
+    expect(await box.findByRole("button", { name: "1 of 2 have read it" })).toHaveAttribute("aria-expanded", "true");
+    expect(within(box.getByText("Brice Ngono").closest("li")!).getByText("Not Read Yet")).toBeInTheDocument();
+    expect(within(box.getByText("Chloe Mbarga").closest("li")!).getByText(`Read ${dateFmt("2026-12-29T09:00:00Z")}`)).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("opens the text from the link of the task, and says when it is no longer asked", async () => {
+    const one = { request_id: "r-1", scope: "included", document_id: "d-1", file_id: "f-fr", page_from: 7, page_to: 7, asked: true, read_at: null, over: true, manages: false };
+    open([both], {}, "/library/learning?ask=r-1", { "/reference/asks/r-1": one });
+    await screen.findByRole("region", { name: "Reader" });
+    expect(reader.mock.lastCall![0]).toMatchObject({ id: "f-fr", page: 7 });
+    expect(screen.getByText(/You are no longer asked to read this/)).toBeInTheDocument();
+  });
+
+  it("asks again for a new edition only when it is ticked", async () => {
+    granted.add("MOD-64:create");
+    const own = doc({ scope: "own", draft: edition({ edition_id: "e-9", label: "2027", state: "draft", files: [file({ file_id: "f-9", live: false })] }) });
+    open([own], {}, "/library/learning?focus=d-1&edit=1", { "/reference/own/d-1/asked": { people: 4 } });
+    const box = within(await screen.findByRole("dialog"));
+    const publish = vi.spyOn(referenceApi, "publish").mockResolvedValue(own);
+    const tick = await box.findByRole("checkbox", { name: "Ask the 4 people who had to read it to read the new edition" });
+    expect(tick).not.toBeChecked();
+    await userEvent.click(tick);
+    await userEvent.click(box.getByRole("button", { name: "Publish and Replace" }));
+    expect(publish).toHaveBeenCalledWith("e-9", nextWeek());
+    publish.mockRestore();
   });
 });

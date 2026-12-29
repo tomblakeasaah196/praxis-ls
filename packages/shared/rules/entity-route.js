@@ -141,6 +141,8 @@ const DETAIL = {
   hr_contract: { prefix: "/hr/contracts/" },
   // A leave request opens on the Leave list, that request in view (`?request=`).
   leave_allowance: { path: "/hr/leave", query: "request" },
+  // Ask to Read: the text it asks for, at its page, or who has read it for whoever asked.
+  reading_request: { path: "/library/learning", query: "ask" },
   task: { path: "/workspace/tasks", query: "task" },
   calendar_event: { path: "/workspace/calendar", query: "event" },
 };

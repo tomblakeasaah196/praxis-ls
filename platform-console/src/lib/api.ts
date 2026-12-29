@@ -949,7 +949,8 @@ export const referenceLibrary = {
     api<ReferenceDocument>(`${rl}/editions/${id}`, { method: "PATCH", body }),
   /** Give up an edition being prepared; a document with nothing else goes with it (`deleted`). */
   dropDraft: (id: string) => api<{ deleted?: boolean }>(`${rl}/editions/${id}`, { method: "DELETE" }),
-  publish: (id: string) => api<ReferenceDocument>(`${rl}/editions/${id}/publish`, { method: "POST" }),
+  /** `askAgainBy`: whoever had to read the edition it replaces, in any company, is asked to read this one by that day. */
+  publish: (id: string, askAgainBy?: string | null) => api<ReferenceDocument>(`${rl}/editions/${id}/publish`, { method: "POST", body: askAgainBy ? { ask_again_by: askAgainBy } : {} }),
   changeFile: (id: string, body: ReferenceFileFacts) => api<ReferenceDocument>(`${rl}/files/${id}`, { method: "PATCH", body }),
   removeFile: (id: string) => api<ReferenceDocument>(`${rl}/files/${id}`, { method: "DELETE" }),
   readAgain: (id: string) => api<ReferenceDocument>(`${rl}/files/${id}/read`, { method: "POST" }),

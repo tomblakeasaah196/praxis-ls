@@ -18,6 +18,8 @@ export type ReferenceShelf = {
   documents: ReferenceDocument[];
   /** The included ones could not be read just now; the company's own are here. */
   incomplete?: boolean;
+  /** There is somebody this person may ask to read (Ask to Read). */
+  may_ask?: boolean;
 };
 
 const at = "/reference";
@@ -51,7 +53,8 @@ export const referenceApi = {
   unpublish: (id: string) => post(`/own/${id}/unpublish`),
   changeEdition: (id: string, body: { label?: string | null; text_date?: string | null }) => patch(`/own/editions/${id}`, body),
   dropDraft: (id: string) => tenant<{ deleted?: boolean }>(`${at}/own/editions/${id}`, { method: "DELETE" }),
-  publish: (id: string) => post(`/own/editions/${id}/publish`),
+  /** `askAgainBy`: whoever had to read the edition it replaces is asked to read this one, by that day. */
+  publish: (id: string, askAgainBy?: string | null) => post(`/own/editions/${id}/publish`, askAgainBy ? { ask_again_by: askAgainBy } : {}),
   changeFile: (id: string, body: { language?: ReferenceLanguage; source_name?: string | null; source_url?: string | null }) => patch(`/own/files/${id}`, body),
   removeFile: (id: string) => tenant<ReferenceDocument>(`${at}/own/files/${id}`, { method: "DELETE" }),
   readAgain: (id: string) => post(`/own/files/${id}/read`),

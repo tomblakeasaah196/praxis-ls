@@ -75,7 +75,28 @@ const recolour = z.object({ colour }).strict();
 /** A question for Praxis AI: which page answers it? `within`: the text being read, asked first. */
 const ask = z.object({ question: text(300).min(2), within: z.string().guid().optional() }).strict();
 
+/** Ask to Read: these people, by this day; the whole text, or pages of one of its files. */
+const askToRead = z
+  .object({
+    scope: z.enum(["included", "own"]),
+    document_id: z.string().guid(),
+    file_id: z.string().guid().optional(),
+    page_from: pageNo.optional(),
+    page_to: pageNo.optional(),
+    user_ids: z.array(z.string().guid()).min(1, "Choose who should read it.").max(5000),
+    due_on: isoDate,
+    note: optional(1000),
+  })
+  .strict()
+  .refine((v) => (v.file_id ? v.page_from && v.page_to : !v.page_from && !v.page_to), { message: "Give the first and the last page.", path: ["page_from"] })
+  .refine((v) => !v.page_from || !v.page_to || v.page_to >= v.page_from, { message: "The last page comes after the first.", path: ["page_to"] });
+
+/** `ask_again_by`: whoever had to read the edition it replaces is asked to read this one, by that day. */
+const publish = z.preprocess((v) => v ?? {}, z.object({ ask_again_by: isoDate.optional() }).strict());
+
 // Named exports: see common.js.
+exports.askToRead = askToRead;
+exports.publish = publish;
 exports.create = create;
 exports.change = change;
 exports.edition = edition;

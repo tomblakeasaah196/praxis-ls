@@ -34,7 +34,7 @@ const ARGS = {
   unpublish: (req) => [req.params.documentId],
   changeEdition: (req) => [req.params.editionId, req.body],
   dropDraft: (req) => [req.params.editionId],
-  publish: (req) => [req.params.editionId],
+  publish: (req) => [req.params.editionId, req.body],
   startUpload: (req) => [req.params.editionId, req.body],
   putPiece: (req) => [req.params.uploadId, req.params.n, req.body],
   finishUpload: (req) => [req.params.uploadId],
@@ -50,7 +50,7 @@ function mountWrites(r, base, may, handler) {
   r.post(`${base}/`, may, v.create, h("create", 201));
   r.patch(`${base}/editions/:editionId`, may, v.editionId, v.edition, h("changeEdition"));
   r.delete(`${base}/editions/:editionId`, may, v.editionId, h("dropDraft"));
-  r.post(`${base}/editions/:editionId/publish`, may, v.editionId, h("publish"));
+  r.post(`${base}/editions/:editionId/publish`, may, v.editionId, v.publish, h("publish"));
   r.post(`${base}/editions/:editionId/files`, may, v.editionId, v.startUpload, h("startUpload", 201));
   r.put(`${base}/uploads/:uploadId/pieces/:n`, may, v.piece, rawPiece, v.pieceBody, h("putPiece"));
   r.post(`${base}/uploads/:uploadId/finish`, may, v.uploadId, h("finishUpload"));
@@ -81,6 +81,15 @@ router.patch("/reading/highlights/:highlightId", v.highlightId, v.recolour, c.re
 router.delete("/reading/highlights/:highlightId", v.highlightId, c.removeHighlight);
 // Which page answers a question. It reads what they may all read, so a sign-in is enough; each one costs a vendor call.
 router.post("/ask", makeLimiter({ name: "learning-ask", max: 20, windowMs: 60000, keyGenerator: (req) => `learning-ask:${req.tenant.slug}:${req.user.user_id}` }), v.ask, c.ask);
+// Ask to Read (reference.asks.js): a manager asks their own people, whoever runs Training asks anybody, and each person answers for themselves.
+router.get("/asks/people", c.asks.people);
+router.get("/asks/to-read", c.asks.toRead);
+router.get("/asks", v.aboutText, c.asks.asked);
+router.post("/asks", v.askToRead, c.asks.ask);
+router.get("/asks/:requestId", v.requestId, c.asks.open);
+router.post("/asks/:requestId/read", v.requestId, c.asks.read);
+router.post("/asks/:requestId/stop", v.requestId, c.asks.stop);
+router.get("/own/:documentId/asked", mayAdd, v.id, c.asks.count);
 router.get("/:scope/:documentId", v.inScope, c.get);
 router.post("/own/from-document", mayAdd, v.fromDocument, c.fromDocument);
 mountWrites(router, "/own", mayAdd, c.write);
