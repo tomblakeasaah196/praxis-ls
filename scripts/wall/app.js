@@ -37,6 +37,10 @@ function prepare() {
   set("SMTP_HOST", "mail.wallcheck.test");
   set("SMTP_USER", "wallcheck");
   set("SMTP_PASS", "not-a-secret");
+  // Phone alerts need a pair of keys; this one is made for the run and signs nothing.
+  const keys = require("web-push").generateVAPIDKeys();
+  set("VAPID_PUBLIC_KEY", keys.publicKey);
+  set("VAPID_PRIVATE_KEY", keys.privateKey);
   for (const k of ["GEMINI_API_KEY", "GROQ_API_KEY", "OPENAI_API_KEY", "DEEPSEEK_API_KEY", "ALERT_WEBHOOK_URL", "ALERT_EMAIL"]) set(k, "");
 }
 

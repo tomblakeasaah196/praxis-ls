@@ -115,8 +115,9 @@ class Filler {
   }
 
   amount(side, table, col) {
-    this.ledger.nextAmount += 290027;
-    const v = this.ledger.nextAmount;
+    // Nine digits, never twice, and with no pattern: the average of two of them is not a third.
+    this.ledger.nextAmount = (this.ledger.nextAmount * 48271) % 899999963;
+    const v = 100000000 + this.ledger.nextAmount;
     if (isAboutPeople(table)) this.ledger.amounts.set(String(v), { side, table, col });
     return v;
   }

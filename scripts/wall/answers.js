@@ -90,10 +90,13 @@ class Lookout {
   }
 
   /** [{ who, kind, seen }], one per fact. `kind: "id only"` names nobody and is kept apart. */
-  findings(text) {
+  findings(text, typed = "") {
     if (!this.behind) return [];
     const out = new Map();
+    // A word the reader typed and got back tells them nothing.
+    const own = typed.toLowerCase();
     const add = (h, seen, index) => {
+      if (own && own.includes(seen.toLowerCase())) return;
       const key = `${h.who}|${h.kind}`;
       if (!out.has(key)) out.set(key, { ...h, seen, near: text.slice(Math.max(0, index - 60), index + seen.length + 20).replace(/\s+/g, " ") });
     };

@@ -57,6 +57,9 @@ async function addresses({ app, db, ledger, tokens, sides = ["a", "b", "m"], onl
 
 const opened = (f) => f && f.url && f.status >= 200 && f.status < 400;
 
+/** The words a reader put in the address themselves. */
+const typedIn = (url) => [...new URL(url, "http://wall.test").searchParams.values()].join("\n");
+
 /** An answer without what changes on every request. */
 function still(res, swap = [], known = null) {
   let s = res.body.toString("utf8");
@@ -105,7 +108,7 @@ async function read({ app, db, ledger, tokens, readers, env = "live", found }) {
     const { text, unread } = await textOf(res);
     if (unread) out.unread.push({ ...at, unread });
     if (outside) return;
-    for (const f of look[j.reader.key].findings(text)) (f.kind === "id only" ? out.ids : out.leaks).push({ ...at, ...f });
+    for (const f of look[j.reader.key].findings(text, typedIn(j.url))) (f.kind === "id only" ? out.ids : out.leaks).push({ ...at, ...f });
     if (j.nobody) {
       const none = await app.ask({ host: db.host, path: j.nobody, token: tokens[j.reader.key], headers });
       out.asked += 1;

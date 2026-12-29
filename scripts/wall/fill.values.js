@@ -30,6 +30,7 @@ const VALUES = {
   "email_certified_copy.message_ids": async ({ filler, side }) => [await filler.parentOf(side, "email_message", "email_message_id")],
   "email_thread.participants": ({ side }) => PEOPLE.filter((p) => p.user_id && (side === "m" || p.side === side)).map((p) => p.email),
   "email_message.to_address": ({ subject }) => [subject.email],
+  "push_subscription.vapid_key_hash": null,
   "leave_ledger.period_year": 2026,
   "salary_advance.first_period_code": "2026-12",
   "salary_advance_request.first_period_code": "2026-12",
