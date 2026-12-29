@@ -105,6 +105,11 @@ function makeClient({ store, members = [], groupKind = "DIRECT" } = {}) {
         if (groupId !== G1 || userId !== U1 || groupKind !== "DIRECT") return { rows: [] };
         return { rows: [{ user_id: U2 }] };
       }
+      if (/JOIN app_user cu[\s\S]*WHERE \(c\.caller_id = \$1 OR c\.callee_id = \$1\) AND c\.status IN/.test(sql)) {
+        const row = [...store.calls.values()].find((c) => (c.caller_id === params[0] || c.callee_id === params[0])
+          && ["RINGING", "IN_CALL"].includes(c.status));
+        return { rows: row ? [{ ...row, caller_name: "Ada", callee_name: "Bruno" }] : [] };
+      }
       if (/SELECT \* FROM comms_call\s+WHERE \(caller_id = \$1 OR callee_id = \$1\) AND status IN/.test(sql)) {
         counters.activeCall += 1;
         if (counters.activeCall <= (thisSkipActiveLookup || 0)) return { rows: [] };
@@ -600,6 +605,49 @@ describe("the safety sweep", () => {
     const { moved } = await service.sweep(makeClient({ store }), { tenantSlug: "acme" });
     expect(moved).toBe(0);
     expect(call.status).toBe("CANCELLED");
+  });
+});
+
+/*
+ * "Which call am I on?" (owner, 29/12/2026). A device only ever learned that
+ * from events: one that was missed left a call nobody could see or end.
+ */
+describe("my current call (GET /calls/current)", () => {
+  test("a connected call: who is on it, my side of it, and since when", async () => {
+    const store = makeStore();
+    const call = store.insert({ groupId: G1, callerId: U1, calleeId: U2 });
+    call.status = "IN_CALL";
+    call.connected_at = new Date(Date.now() - 90_000).toISOString();
+    call.turn_token = "secret";
+    const mine = await inTenant(() => service.currentCall(makeClient({ store }), { user_id: U1 }));
+    expect(mine).toMatchObject({ call_id: call.call_id, status: "IN_CALL", side: "caller", since: call.connected_at });
+    expect(mine).not.toHaveProperty("turn_token");
+    const theirs = await inTenant(() => service.currentCall(makeClient({ store }), { user_id: U2 }));
+    expect(theirs).toMatchObject({ call_id: call.call_id, side: "callee" });
+  });
+
+  test("a ringing call counts from its dial, and nothing is null", async () => {
+    const store = makeStore();
+    const call = store.insert({ groupId: G1, callerId: U1, calleeId: U2 });
+    expect(await inTenant(() => service.currentCall(makeClient({ store }), { user_id: U1 })))
+      .toMatchObject({ status: "RINGING", side: "caller", since: call.started_at });
+    call.status = "CANCELLED";
+    expect(await inTenant(() => service.currentCall(makeClient({ store }), { user_id: U1 }))).toBeNull();
+    expect(await inTenant(() => service.currentCall(makeClient({ store }), { user_id: U3 }))).toBeNull();
+  });
+});
+
+describe("the key to one call", () => {
+  const callKey = require("../../src/modules/smartcomm/smartcomm.call.key");
+  test("dial and answer each return one, for that person and that call", async () => {
+    const store = makeStore();
+    const db = makeClient({ store, members: [MEMBER1] });
+    const dialled = await inTenant(() => service.createCall(db, { groupId: G1, actor: { user_id: U1 }, tenantMeta: TENANT }));
+    expect(callKey.read(dialled.call_key)).toMatchObject({ call: dialled.call_id, sub: U1, slug: "acme" });
+    const answered = await inTenant(() => service.acceptCall(db, { id: dialled.call_id, actor: { user_id: U2 }, tenantMeta: TENANT }));
+    expect(callKey.read(answered.call_key)).toMatchObject({ call: dialled.call_id, sub: U2, slug: "acme" });
+    // It is the answer to that person's own request, never an event.
+    expect(JSON.stringify(publishSpy.mock.calls)).not.toContain("call_key");
   });
 });
 

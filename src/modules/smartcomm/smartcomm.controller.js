@@ -450,6 +450,9 @@ module.exports = {
     id: req.params.id, actor: actor(req), tenantMeta: req.tenant, env: COMMS_ENV,
   })),
   listCalls: A((c, req) => calls.listCalls(c, actor(req))),
+  currentCall: A((c, req) => calls.currentCall(c, actor(req))),
+  // By the call's own key (smartcomm.call.key.js), which has just read the row.
+  heldCall: (req, res) => res.json({ data: calls.heldCallState(req.heldCall) }),
   // The outside companies are named to whoever administers settings; everyone
   // else is told that outside services do it (owner, 26/12/2026).
   callProcessing: asyncHandler(async (req, res) => {

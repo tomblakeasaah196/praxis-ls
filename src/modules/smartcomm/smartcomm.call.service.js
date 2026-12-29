@@ -404,6 +404,7 @@ async function createCall(client, { groupId, actor, tenantMeta = null, env = "li
   return {
     ...publicCall(call),
     ice: await iceFor(client, call, settings),
+    call_key: keyFor(call, actor.user_id, tenantMeta),
     recording_enabled: recording,
     noise_suppression: settings.noise_suppression,
   };
@@ -457,6 +458,7 @@ async function acceptCall(client, { id, actor, tenantMeta = null, env = "live", 
   return {
     ...publicCall(updated),
     ice: await iceFor(client, updated, settings),
+    call_key: keyFor(updated, actor.user_id, tenantMeta),
     recording_enabled: recording,
     noise_suppression: settings.noise_suppression,
   };
@@ -1089,6 +1091,27 @@ async function listRinging(client, actor) {
   }));
 }
 
+/**
+ * GET /calls/current: the call I am on or that is ringing, from either end, or
+ * null (owner, 29/12/2026). A device learned that only from events, so one it
+ * missed left a call on the server that no screen showed and nobody could end.
+ */
+async function currentCall(client, actor) {
+  const call = await repo.currentCallForUser(client, actor.user_id);
+  if (!call) return null;
+  return {
+    ...publicCall(call),
+    side: call.caller_id === actor.user_id ? "caller" : "callee",
+    since: call.connected_at || call.started_at,
+  };
+}
+
+/** The call's own key for one of its two sides (smartcomm.call.key.js). */
+function keyFor(call, userId, tenantMeta) {
+  const slug = (tenantMeta && tenantMeta.slug) || requestContext.getTenant();
+  return slug ? require("./smartcomm.call.key").issue({ callId: call.call_id, userId, slug }) : null;
+}
+
 /** POST /calls/test-ring — a ring-shaped push to THIS device only (A15). */
 async function testRing(client, { actor, endpoint, nonce = null }) {
   const push = require("../../shared/push/push.service");
@@ -1244,6 +1267,12 @@ async function listCalls(client, actor) {
   return (await repo.listCallsForUser(client, actor.user_id)).map(publicCall);
 }
 
+/** What a page holding only the call's key is told: how the call stands. */
+function heldCallState(call) {
+  const { call_id: id, status, end_reason: reason, connected_at: connectedAt, ended_at: endedAt, duration_seconds: seconds } = call;
+  return { call_id: id, status, end_reason: reason, connected_at: connectedAt, ended_at: endedAt, duration_seconds: seconds };
+}
+
 async function getCall(client, { id, actor }) {
   const ok = await repo.isParticipant(client, { callId: id, userId: actor.user_id });
   if (!ok) throw new AppError("NOT_FOUND", "Call not found", 404);
@@ -1287,6 +1316,8 @@ module.exports = {
   LIVENESS_CONFIRM_S,
   recordMediaBeat,
   listCalls,
+  currentCall,
+  heldCallState,
   getCall,
   turnFor,
   iceForToken,

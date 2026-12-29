@@ -59,6 +59,20 @@ async function findCall(client, callId) {
   return rows[0] || null;
 }
 
+/** The same call with both names, for the person asking which call they are on. */
+async function currentCallForUser(client, userId) {
+  const { rows } = await client.query(
+    `SELECT c.*, cu.full_name AS caller_name, bu.full_name AS callee_name
+     FROM comms_call c
+     JOIN app_user cu ON cu.user_id = c.caller_id
+     JOIN app_user bu ON bu.user_id = c.callee_id
+     WHERE (c.caller_id = $1 OR c.callee_id = $1) AND c.status IN ('RINGING','IN_CALL')
+     LIMIT 1`,
+    [userId],
+  );
+  return rows[0] || null;
+}
+
 /**
  * A call to somebody who is on another one (owner, 29/12/2026): stored closed,
  * so it is a missed call on their list. It never rang, and the unique indexes
@@ -873,6 +887,7 @@ module.exports = {
   ensureTurnToken,
   ACTIVE_STATUSES,
   findActiveCall,
+  currentCallForUser,
   insertCall,
   insertBusyCall,
   findCall,
