@@ -105,6 +105,13 @@ Nobody can make one: a CEO who picks ordinary people of both sides is told to ma
 other side's members, words, reactions, ticks and "is typing" are not shown, not sent live
 and not notified. A conversation left with only hidden people is hidden.
 
+## In a shared mailbox
+
+A mailbox follows who holds it and who works in it, and what was noted about it, or about an email in
+it, follows the mailbox. In one that both companies work in, a colleague of the other side is shown as
+their company: on an email they sent, a note, an assignment, "is sending this email now". A draft they
+have not sent yet stays theirs, and is not mentioned.
+
 ## A stored paper
 
 A payslip, a contract, a letter or any file about a person is one row of `document_vault`, and

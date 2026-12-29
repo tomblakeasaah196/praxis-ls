@@ -79,7 +79,7 @@ const partyNameOf = (expr) => `(
      WHERE lower(l.email) = lower(${expr}::text)
     UNION ALL
     SELECT CASE WHEN mb.kind = 'PERSONAL' THEN COALESCE(ow.full_name, mb.display_name) ELSE mb.display_name END, 8
-      FROM email_connection mb LEFT JOIN app_user ow ON ow.user_id = mb.owner_user_id
+      FROM email_connection mb LEFT JOIN person_seen ow ON ow.user_id = mb.owner_user_id
      WHERE mb.email_address = ${expr}::citext
     UNION ALL
     SELECT st.value ->> 'from_name', CASE st.section WHEN 'email' THEN 9 ELSE 10 END FROM setting st

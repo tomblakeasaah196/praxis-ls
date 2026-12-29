@@ -192,7 +192,7 @@ d("The company wall", () => {
       companies: ["company_seal_holder", "entity_establishment", "entity_tax_registration"],
       "clients and their portal, whose users are not staff": ["client_message", "client_message_cursor", "client_notify_person", "portal_invite",
         "portal_login_code", "portal_passkey", "portal_push_subscription", "portal_session", "portal_user"],
-      "mail, by who is on the mailbox": ["email_inbound_legacy", "email_message", "email_send_queue", "email_thread", "email_thread_lock", "email_thread_note", "email_thread_share"],
+      "mail, by who is on the mailbox": ["email_inbound_legacy", "email_message", "email_send_queue", "email_server_draft", "email_thread", "email_thread_lock", "email_thread_note", "email_thread_share"],
       "papers and their signatures": ["document_activity", "signature_mark", "signature_otp", "signature_render", "signing_password_guard", "signing_window"],
       "never listed to anybody": ["idempotency_key"],
       // Business records whose only link to a person is who made, checked, approved
@@ -525,6 +525,29 @@ d("The company wall", () => {
       }
       const noted = await live.list(w.ann, "SELECT payload->>'mailbox' FROM event_log WHERE event_type_key = 'wall.mail'");
       expect(noted.sort()).toEqual([...got, ...got].sort());
+    });
+
+    it("shows the company, in the mail screens, for a colleague of the other side in a shared mailbox", async () => {
+      const drafts = require("../../src/modules/mail/mail/server-draft.repo");
+      const notes = require("../../src/modules/mail/binding/notes.service");
+      const c = await one("INSERT INTO live.email_connection (email_address, provider, kind, owner_user_id) VALUES ('names.t1@example.test', 'imap_smtp', 'SHARED', $1) RETURNING email_connection_id AS id", [w.abe.user]);
+      for (const m of [w.ann, w.sue, w.sam]) await su.query("INSERT INTO live.email_connection_member (email_connection_id, user_id) VALUES ($1, $2)", [c.id, m.user]);
+      const t = await one("INSERT INTO live.email_thread (email_connection_id, thread_key) VALUES ($1, 'names') RETURNING email_thread_id AS id", [c.id]);
+      const dr = await one(`INSERT INTO live.email_server_draft (email_connection_id, external_message_id, sent_by, sent_at)
+        VALUES ($1, 'names-1', $2, now()) RETURNING email_server_draft_id AS id`, [c.id, w.sue.user]);
+      for (const m of [w.sue, w.sam]) await su.query("INSERT INTO live.email_draft (user_id, email_connection_id, email_server_draft_id) VALUES ($1, $2, $3)", [m.user, c.id, dr.id]);
+      await su.query("INSERT INTO live.email_thread_note (email_thread_id, author_user_id, body) VALUES ($1, $2, 'seen by both')", [t.id, w.sue.user]);
+      await su.query("INSERT INTO live.email_send_queue (user_id, email_connection_id, email_server_draft_id, payload, status, release_at) VALUES ($1, $2, $3, '{}', 'SENDING', now())", [w.sue.user, c.id, dr.id]);
+      const read = (v) => live.as(v, async () => ({
+        sending: (await drafts.beingSent(su, dr.id, t.id)).full_name,
+        sent: (await drafts.sentState(su, dr.id)).sent_by_name,
+        going: await drafts.continuedBy(su, v.user, dr.id),
+        notes: (await notes.list(su, t.id)).map((n) => n.author_name),
+      }));
+      const south = w.south.name;
+      // A draft nobody has sent yet stays with whoever writes it.
+      expect(await read(w.ann)).toEqual({ sending: south, sent: south, going: [], notes: [south] });
+      expect(await read(w.sam)).toEqual({ sending: w.sue.name, sent: w.sue.name, going: [w.sue.name], notes: [w.sue.name] });
     });
   });
 
