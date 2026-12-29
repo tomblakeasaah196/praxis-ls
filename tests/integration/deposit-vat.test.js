@@ -63,8 +63,8 @@ d("the VAT in a client's deposit (real Postgres)", () => {
     await svc.quotations.accept(c, { id, how: "TOLD", actor });
     return { ...file, quotationId: id };
   }
-  const deposit = async (file, amount) =>
-    (await svc.advances.recordPayment(c, { entityId: ENTITY, clientId: file.clientId, dossierId: file.dossierId, amount, entryDate: today, sourceDocRef: "slip", actor })).advance;
+  const deposit = async (file, amount, on = null) =>
+    (await svc.advances.recordPayment(c, { entityId: ENTITY, clientId: file.clientId, dossierId: file.dossierId, amount, entryDate: today, sourceDocRef: "slip", actor, depositInvoiceId: on && on.deposit_invoice_id })).advance;
   async function bill(file, lines) {
     const { invoice_id: id } = await svc.invoices.createDraft(c, {
       entityId: ENTITY, clientId: file.clientId, dossierId: file.dossierId, quotationId: file.quotationId, lines: lines || (await chargesOf()), actor,
@@ -199,6 +199,137 @@ d("the VAT in a client's deposit (real Postgres)", () => {
       expect(receipt).toContain("covers disbursements first");
       const billed = await sheet("FINAL_INVOICE", invoice.invoice_id, "en");
       expect(summary(billed).slice(-3)).toEqual([["Deposits Received Before VAT (FCFA)", "-8 838 574"], ["VAT Already Declared (FCFA)", "-161 426"], ["Left to Pay (FCFA)", "1 385 000"]]);
+    }));
+  });
+
+  describe("turned on, whatever the file has been offered and whatever order the money comes in (INV-44)", () => {
+    const deposits = require("../../src/modules/finance/deposit_invoice/deposit_invoice.service");
+    /** The storage of the goods, offered apart: 400,000 of services and 77,000 of VAT. */
+    const STORAGE = 477000;
+    const STORAGE_VAT = 77000;
+
+    /** The file's first offer, accepted, then a second one for the storage. */
+    async function twoOffers() {
+      const file = await acceptedFile();
+      const storage = await quote({ client_id: file.clientId, dossier_id: file.dossierId, lines: (await chargesOf({ passedOn: 0, fees: 400000 })).map((l) => ({ ...l, unit_cost: 0 })) });
+      await send(storage);
+      await svc.quotations.accept(c, { id: storage, how: "TOLD", actor });
+      return { ...file, storageId: storage };
+    }
+    const ask = (file, amount, over = {}) => deposits.issue(c, { dossierId: file.dossierId, amount, issuedOn: today, actor, ...over });
+    const covers = (it) => [it.disbursement_amount, it.service_amount];
+    /** What a deposit received on its paper pays for, and the VAT it declares. */
+    async function paid(file, amount, on = null, over = {}) {
+      const { declared, result } = await declaredBy(() => svc.advances.recordPayment(c, {
+        entityId: ENTITY, clientId: file.clientId, dossierId: file.dossierId, amount, entryDate: today, sourceDocRef: "slip", actor, depositInvoiceId: on && on.deposit_invoice_id, ...over,
+      }));
+      const { advance } = result;
+      expect(Number(advance.vat_amount)).toBe(declared);
+      return [Number(advance.disbursement_amount), Number(advance.service_amount), declared];
+    }
+
+    test("two accepted quotations: each deposit pays for the one it was asked on, whichever comes first", isolated(async () => {
+      await counting(true);
+      const file = await twoOffers();
+      const first = await ask(file, 9000000, { quotationId: file.quotationId });
+      const storage = await ask(file, STORAGE, { quotationId: file.storageId });
+      expect([covers(first), covers(storage)]).toEqual([[DUTIES, 1000000], [0, STORAGE]]);
+      expect(await paid(file, STORAGE, storage)).toEqual([0, STORAGE, STORAGE_VAT]);
+      expect(await paid(file, 9000000, first)).toEqual([DUTIES, 1000000, 161426]);
+      // The rest of the first offer, asked for later: its own VAT, not the storage's again.
+      const rest = await ask(file, 1385000, { quotationId: file.quotationId });
+      expect(await paid(file, 1385000, rest)).toEqual([0, 1385000, VAT - 161426]);
+    }));
+
+    test("money for the whole file, asked on no paper, pays for both; more than both pays for nothing yet", isolated(async () => {
+      await counting(true);
+      const file = await twoOffers();
+      const window = { entityId: ENTITY, clientId: file.clientId, dossierId: file.dossierId, amount: TOTAL + STORAGE, entryDate: today };
+      expect(await svc.advances.preview(c, window)).toEqual({ counted: true, disbursement: DUTIES, service: 2385000 + STORAGE, vat: VAT + STORAGE_VAT, beyond: 0 });
+      expect(await paid(file, TOTAL + STORAGE)).toEqual([DUTIES, 2385000 + STORAGE, VAT + STORAGE_VAT]);
+      expect(await paid(file, 100000)).toEqual([0, 0, 0]);
+    }));
+
+    test("the other offer has no rate: it stops only the money that would pay for it", isolated(async () => {
+      await counting(true);
+      const file = await twoOffers();
+      await c.query("UPDATE quotation SET currency = 'USD', fx_rate = NULL WHERE quotation_id = $1", [file.storageId]);
+      const it = await ask(file, TOTAL, { quotationId: file.quotationId });
+      expect(await paid(file, TOTAL, it)).toEqual([DUTIES, 2385000, VAT]);
+      const more = await c.query("INSERT INTO deposit_invoice (doc_number, entity_id, client_id, dossier_id, quotation_id, amount, issued_on) SELECT 'IT-MORE', entity_id, client_id, dossier_id, quotation_id, 100000, issued_on FROM deposit_invoice WHERE deposit_invoice_id = $1 RETURNING deposit_invoice_id", [it.deposit_invoice_id]);
+      await expect(paid(file, 100000, more.rows[0])).rejects.toMatchObject({ code: "QUOTATION_NO_RATE" });
+    }));
+
+    test("one offer billed leaves the other its VAT, and the file declares each once", isolated(async () => {
+      await counting(true);
+      const file = await twoOffers();
+      const storage = await ask(file, STORAGE, { quotationId: file.storageId });
+      expect((await declaredBy(() => bill(file))).declared).toBe(VAT);
+      // The file's invoice is out and not paid: the deposit goes on it, with the VAT it declared (INV-31).
+      const { declared } = await declaredBy(() => deposit(file, STORAGE, storage));
+      expect(declared).toBe(0);
+      const { declared: after } = await declaredBy(async () => bill({ ...file, quotationId: file.storageId }, await chargesOf({ passedOn: 0, fees: 400000 })));
+      expect(after).toBe(STORAGE_VAT);
+      expect(await books(file)).toEqual({ advance: 0, owes: TOTAL });
+    }));
+
+    test("paid in another order than they were asked: each pays for what its paper says", isolated(async () => {
+      await counting(true);
+      const file = await acceptedFile();
+      const duty = await ask(file, DUTIES);
+      const services = await ask(file, 2385000);
+      expect([covers(duty), covers(services)]).toEqual([[DUTIES, 0], [0, 2385000]]);
+      // In two times, the second first.
+      expect(await paid(file, 1000000, services)).toEqual([0, 1000000, 161426]);
+      expect(await svc.advances.preview(c, { entityId: ENTITY, clientId: file.clientId, dossierId: file.dossierId, amount: 1385000, entryDate: today, depositInvoiceId: services.deposit_invoice_id }))
+        .toEqual({ counted: true, disbursement: 0, service: 1385000, vat: VAT - 161426, beyond: 0 });
+      expect(await paid(file, DUTIES, duty)).toEqual([DUTIES, 0, 0]);
+      expect(await paid(file, 1385000, services)).toEqual([0, 1385000, VAT - 161426]);
+      const { declared, result } = await declaredBy(() => bill(file));
+      expect([declared, figures(result)]).toEqual([0, { total: TOTAL, deducted: TOTAL, vat: VAT }]);
+      expect(await books(file)).toEqual({ advance: 0, owes: 0 });
+    }));
+
+    test("a paper whose share was billed or paid meanwhile pays for what is left, and declares no VAT twice", isolated(async () => {
+      await counting(true);
+      const file = await acceptedFile();
+      const services = await ask(file, 2385000, { });
+      expect(covers(services)).toEqual([2385000, 0]);
+      const whole = await paid(file, DUTIES);
+      expect(whole).toEqual([DUTIES, 0, 0]);
+      // Asked for the disbursements, which other money paid since: it pays for the services.
+      expect(await paid(file, 2385000, services)).toEqual([0, 2385000, VAT]);
+      expect((await declaredBy(() => bill(file))).declared).toBe(0);
+    }));
+
+    test("no accepted quotation, as for storage: whoever records it says what pays disbursements, the rest is services with their VAT", isolated(async () => {
+      await counting(true);
+      const file = await newFile("WAREHOUSING", {});
+      await expect(paid(file, 1192500)).rejects.toMatchObject({ code: "QUOTATION_REQUIRED" });
+      const window = { entityId: ENTITY, clientId: file.clientId, dossierId: file.dossierId, amount: 1292500, entryDate: today, disbursementPart: 100000 };
+      expect(await svc.advances.preview(c, window)).toEqual({ counted: true, disbursement: 100000, service: 1192500, vat: 192500, beyond: 0 });
+      expect(await paid(file, 1192500, null, { disbursementPart: 0 })).toEqual([0, 1192500, 192500]);
+      const { declared, result } = await declaredBy(async () => bill(file, await chargesOf({ passedOn: 0, fees: 1000000 })));
+      expect([declared, figures(result)]).toEqual([0, { total: 1192500, deducted: 1192500, vat: 192500 }]);
+      expect(await books(file)).toEqual({ advance: 0, owes: 0 });
+    }));
+
+    test("asked for first, its paper says it, and the money is not asked again", isolated(async () => {
+      await counting(true);
+      const file = await newFile("WAREHOUSING", {});
+      await expect(ask(file, 1292500)).rejects.toMatchObject({ code: "QUOTATION_REQUIRED" });
+      await expect(ask(file, 1292500, { disbursementPart: 1292501 })).rejects.toMatchObject({ code: "PART_ABOVE_DEPOSIT" });
+      const it = await ask(file, 1292500, { disbursementPart: 100000 });
+      expect([it.quotation_id, it.vat_counted, ...covers(it)]).toEqual([null, true, 100000, 1192500]);
+      expect(await paid(file, 100000, it)).toEqual([100000, 0, 0]);
+      expect(await paid(file, 1192500, it)).toEqual([0, 1192500, 192500]);
+    }));
+
+    test("a company that charges no VAT declares none on such a deposit", isolated(async () => {
+      await counting(true);
+      await c.query("DELETE FROM entity_tax_registration WHERE entity_id = $1 AND tax_kind = 'VAT'", [ENTITY]);
+      await c.query("INSERT INTO entity_tax_registration (entity_id, tax_kind, regime, country_code, is_active) VALUES ($1, 'VAT', 'FRANCHISE', 'CM', true)", [ENTITY]);
+      expect(await paid(await newFile("WAREHOUSING", {}), 500000, null, { disbursementPart: 0 })).toEqual([0, 500000, 0]);
     }));
   });
 

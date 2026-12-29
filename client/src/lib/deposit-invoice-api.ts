@@ -82,7 +82,7 @@ export const PRO_FORMAS_PATH = "/quotations/pro-formas";
 
 export const getDepositInvoice = (id: string) => tenant<DepositInvoice>(`${DEPOSITS_PATH}/${id}`);
 
-export const issueDepositInvoice = (body: { dossier_id: string; quotation_id?: string | null; entity_id?: string | null; amount: number; issued_on: string }) =>
+export const issueDepositInvoice = (body: { dossier_id: string; quotation_id?: string | null; entity_id?: string | null; amount: number; disbursement_part?: number; issued_on: string }) =>
   tenant<DepositInvoice>(DEPOSITS_PATH, { method: "POST", body });
 
 export const cancelDepositInvoice = (id: string, reason: string) =>

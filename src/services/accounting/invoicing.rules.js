@@ -98,32 +98,64 @@ function vatBetween({ vat, whole, from, to }, decimals) {
   return round(upTo(to) - upTo(from), decimals);
 }
 
+/** The order money pays in: what carries no VAT first (KB §8.1). */
+const PARTS = ["disbursement", "service"];
+
 /**
  * What a deposit pays for on its file (BIL-03, KB §8.1): the disbursements still
  * to bill first, which carry no VAT, then the services with theirs. What is
- * beyond the quotation pays for nothing yet, and no VAT is counted on it.
+ * beyond the file's quotations pays for nothing yet, and no VAT is counted on it.
  *
- *   quoted  { disbursement, services: [{ ttc, vat, ...its VAT code }] }
- *   billed  { disbursement, service }   what the file's invoices already charge
- *   held    { service, rest }           the deposits no invoice took off yet
+ *   offers  the accepted quotations of the file, the one the deposit is on first,
+ *           then the others in the order its money goes on to them. Each one:
+ *     quoted  { disbursement, services: [{ ttc, vat, ...its VAT code }] }
+ *     billed  { disbursement, service }   what its invoices already charge
+ *     held    { service, rest }           the deposits on it no invoice took yet
+ *   share   { disbursement, service }     what its deposit invoice says it is for:
+ *           that is paid first, so deposits paid in another order than they were
+ *           asked for each pay for their own part (INV-44)
  *
  * Every `service` has its VAT in it. Returns { disbursement, service, beyond },
  * which add up to `amount`, and { vat, vats: [{ ...its VAT code, amount }] }.
  */
-function coverOf(amount, { quoted, billed, held }, decimals) {
-  const services = sumOf(quoted.services.map((s) => s.ttc), decimals);
-  const open = Math.max(round(quoted.disbursement - billed.disbursement, decimals), 0);
-  // What earlier deposits hold beyond the disbursements already pays for services.
-  const beforehand = round(billed.service + held.service + Math.max(held.rest - open, 0), decimals);
-  const from = Math.min(beforehand, services);
-  const disbursement = Math.min(amount, Math.max(round(open - held.rest, decimals), 0));
-  const service = Math.min(round(amount - disbursement, decimals), round(services - from, decimals));
-  const vats = quoted.services
-    .map(({ ttc: _ttc, vat, ...code }) => ({ ...code, amount: vatBetween({ vat, whole: services, from, to: from + service }, decimals) }))
-    .filter((v) => v.amount > 0);
+function coverOf(amount, { offers, share = null }, decimals) {
+  const open = offers.map(({ quoted, billed, held }) => {
+    const services = sumOf(quoted.services.map((s) => s.ttc), decimals);
+    return {
+      quoted, held, services,
+      disbursement: Math.max(round(quoted.disbursement - billed.disbursement, decimals), 0),
+      service: Math.max(round(services - billed.service, decimals), 0),
+    };
+  });
+  /** Pays these parts of an offer out of `money`, and answers what is left of it. */
+  const pay = (offer, money, parts, atMost = null) => parts.reduce((left, part) => {
+    const n = Math.max(Math.min(left, offer[part], atMost ? atMost[part] : left), 0);
+    offer[part] = round(offer[part] - n, decimals);
+    return round(left - n, decimals);
+  }, money);
+  // The deposits held already: each on its own offer, and what that has no room for on the others.
+  const place = (what, parts) => {
+    const over = sumOf(open.map((o) => pay(o, o.held[what], parts)), decimals);
+    open.reduce((left, o) => pay(o, left, parts), over);
+  };
+  place("service", ["service"]);
+  place("rest", PARTS);
+
+  const before = open.map(({ disbursement, service }) => ({ disbursement, service }));
+  const own = share && open.length ? pay(open[0], amount, PARTS, share) : amount;
+  const beyond = open.reduce((left, o) => pay(o, left, PARTS), own);
+  const paid = (part) => sumOf(open.map((o, i) => round(before[i][part] - o[part], decimals)), decimals);
+  const vats = new Map();
+  open.forEach(({ quoted, services, service }, i) => {
+    for (const { tax_code_id, account_code, vat } of quoted.services) {
+      const n = vatBetween({ vat, whole: services, from: services - before[i].service, to: services - service }, decimals);
+      const same = vats.get(tax_code_id) || { tax_code_id, account_code, amount: 0 };
+      if (n > 0) vats.set(tax_code_id, { ...same, amount: round(same.amount + n, decimals) });
+    }
+  });
   return {
-    disbursement, service, beyond: round(amount - disbursement - service, decimals),
-    vat: sumOf(vats.map((v) => v.amount), decimals), vats,
+    disbursement: paid("disbursement"), service: paid("service"), beyond,
+    vat: sumOf([...vats.values()].map((v) => v.amount), decimals), vats: [...vats.values()],
   };
 }
 
