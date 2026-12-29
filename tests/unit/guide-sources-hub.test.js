@@ -146,6 +146,8 @@ describe("what else a picture counts", () => {
     expect(src.frameCode()).toContain("client/src/features/notes/note-tools.tsx");
     expect(src.frameCode()).not.toContain(form);
     expect(src.screenCode("/workspace/notes").files).toContain(form);
+    // The reader is shared code: My Notes beside a page of it is not My HR, where a document was opened.
+    expect(src.screenCode("/workspace/my-hr").files).not.toContain("client/src/features/notes/notes-beside.tsx");
   });
 
   test("a screen no route draws has no code, and a shell picture keeps its own sources", () => {

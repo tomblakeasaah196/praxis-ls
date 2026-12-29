@@ -640,7 +640,9 @@ async function scheduleRecurring() {
   await enqueue("help-video-purge", "tick", {}, { repeat: { every: 6 * 60 * 60 * 1000 }, removeOnComplete: true, removeOnFail: 50 });
 
   // The shared reference texts: the same for theirs, and a file whose words were never read is asked for
-  // again. A company's own are tidied with its Trash, nightly.
+  // again. At boot too, so what a release learns to read is read at once and not hours later, and a scan
+  // the release stopped goes on. A company's own are tidied with its Trash, nightly.
+  await enqueue("reference-tidy", "boot", {}, { removeOnComplete: true, removeOnFail: 50 });
   await enqueue("reference-tidy", "tick", {}, { repeat: { every: 6 * 60 * 60 * 1000 }, removeOnComplete: true, removeOnFail: 50 });
 
   // And what Praxis AI has not learnt of them yet: at boot (texts read by an earlier release) and
