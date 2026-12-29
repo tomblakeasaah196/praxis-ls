@@ -32,7 +32,7 @@ jest.mock("../../src/services/tenant/registry.service", () => ({
   withTenantConnection: async (_meta, _env, fn) => fn({}),
 }));
 jest.mock("../../src/modules/mail/mail/mail.repo", () => ({ listSyncable: async () => mockRows }));
-jest.mock("../../src/modules/mail/mail/mail.service", () => ({ syncConnection: (...a) => mockSync(...a) }));
+jest.mock("../../src/modules/mail/mail/mail.service", () => ({ syncConnection: (...a) => mockSync(...a), putRightUnreached: async () => 0 }));
 jest.mock("../../src/modules/security/setting/setting.service", () => ({ readSecret: async () => "p" }));
 jest.mock("../../src/jobs/queue-producer", () => ({ enqueue: async () => ({}) }));
 jest.mock("../../src/config/redis", () => ({ initRedis: async () => {}, closeRedis: async () => {} }));

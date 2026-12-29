@@ -71,6 +71,9 @@ const PARSE = Object.freeze({ keepCidLinks: true });
 const BATCH_MESSAGES = 100;
 const BATCH_BYTES = 50 * 1024 * 1024;
 
+/** How many drafts one look at the Drafts folder reads in full; see `listDrafts`. */
+const DRAFTS_READ = 25;
+
 /** How many times in a row a reader asks a server that will not let it in. */
 const MAX_REFUSALS = 3;
 
@@ -407,6 +410,110 @@ class ImapSmtpProvider {
     }
   }
 
+  /**
+   * Every draft in the Drafts folder, as it is now (MAI-33).
+   *
+   * Not `fetchSince`: a mail program saves a draft by adding a new message and
+   * removing the old one, and IMAP reports only what is new. So the whole
+   * folder is listed (flags and envelopes, no bodies), and only a save Praxis
+   * has not read (`has` says no) is read in full, newest first, up to
+   * DRAFTS_READ a time.
+   *
+   * `complete` is false when the server handed over fewer messages than it said
+   * the folder holds: a list with a hole in it must never be read as "that
+   * draft is gone".
+   *
+   * `version` names this very save: the folder's UIDVALIDITY and the UID. The
+   * Message-ID cannot: some programs keep one id across saves.
+   *
+   * @param {string} folderPath
+   * @param {{ has?: (externalMessageId: string, version: string) => boolean }} [opts]
+   */
+  async listDrafts(folderPath, { has = () => false } = {}) {
+    const { simpleParser } = require("mailparser");
+    const imap = await this._connect();
+    const lock = await this._lock(imap, folderPath);
+    try {
+      const uidValidity = Number(imap.mailbox.uidValidity);
+      const exists = Number(imap.mailbox.exists) || 0;
+      const listed = [];
+      if (exists > 0) {
+        for await (const item of imap.fetch("1:*", { uid: true, flags: true, envelope: true })) listed.push(item);
+      }
+      const byId = new Map();
+      for (const item of listed.sort((a, b) => b.uid - a.uid)) {
+        if (item.flags && item.flags.has("\\Deleted")) continue;
+        const id = String((item.envelope && item.envelope.messageId) || "").trim() || `uid:${item.uid}`;
+        // One id twice is a save the program has not cleaned up after: the newer one.
+        if (!byId.has(id)) byId.set(id, { externalMessageId: id, draftRef: null, version: `${uidValidity}:${item.uid}`, uid: item.uid });
+      }
+      const drafts = [...byId.values()];
+      const unread = drafts.filter((d) => !has(d.externalMessageId, d.version)).slice(0, DRAFTS_READ);
+      const batch = await this._batch(imap, unread.map((d) => d.uid));
+      if (batch.length) {
+        for await (const item of imap.fetch(batch.join(","), { uid: true, source: true, flags: true, internalDate: true }, { uid: true })) {
+          const d = drafts.find((x) => x.uid === item.uid);
+          if (d) d.message = { ...this._normalize(await simpleParser(item.source, PARSE), item), externalMessageId: d.externalMessageId };
+        }
+      }
+      return {
+        complete: listed.length >= exists,
+        drafts: drafts.map(({ externalMessageId, draftRef, version, message = null }) => ({ externalMessageId, draftRef, version, message })),
+      };
+    } finally {
+      lock.release();
+      await this._hangUp(imap);
+    }
+  }
+
+  /**
+   * One draft in full, files included, to go on writing it in Praxis: the save
+   * the folder holds now, with its `version`. Null when it is not there.
+   */
+  async getDraft({ externalMessageId }, { folderPath } = {}) {
+    const { simpleParser } = require("mailparser");
+    const imap = await this._connect();
+    const lock = await this._lock(imap, folderPath);
+    try {
+      const uid = await this._findUid(imap, externalMessageId);
+      const item = uid ? await imap.fetchOne(String(uid), { uid: true, source: true, flags: true, internalDate: true }, { uid: true }) : null;
+      if (!item || (item.flags && item.flags.has("\\Deleted"))) return null;
+      return {
+        ...this._normalize(await simpleParser(item.source, PARSE), item),
+        externalMessageId, version: `${Number(imap.mailbox.uidValidity)}:${item.uid}`, filesMissing: 0,
+      };
+    } finally {
+      lock.release();
+      await this._hangUp(imap);
+    }
+  }
+
+  /**
+   * Move one draft to Trash, if it is still the save that was sent (MAI-33).
+   * MISSING when that save is not there any more: it was changed or removed in
+   * the other program, and the caller finds out which.
+   */
+  async trashDraft({ externalMessageId, version }, { folderPath, trashPath }) {
+    const [validity, uid] = String(version || "").split(":").map(Number);
+    if (!uid || !folderPath || !trashPath) return "MISSING";
+    const imap = await this._connect();
+    const lock = await this._lock(imap, folderPath);
+    try {
+      if (Number(imap.mailbox.uidValidity) !== validity) return "MISSING";
+      const item = Number(imap.mailbox.exists) > 0
+        ? await imap.fetchOne(String(uid), { uid: true, flags: true, envelope: true }, { uid: true }) : null;
+      if (!item || (item.flags && item.flags.has("\\Deleted"))) return "MISSING";
+      const id = String((item.envelope && item.envelope.messageId) || "").trim() || `uid:${item.uid}`;
+      if (id !== externalMessageId) return "MISSING";
+      const moved = await imap.messageMove(String(uid), trashPath, { uid: true });
+      if (!moved) throw new Error(`the mail server would not move the draft to ${trashPath}`);
+      return "TRASHED";
+    } finally {
+      lock.release();
+      await this._hangUp(imap);
+    }
+  }
+
   /** The first UIDs, in order, whose bodies together stay under BATCH_BYTES. */
   async _batch(imap, uids) {
     if (uids.length <= 1) return uids;
@@ -630,6 +737,8 @@ class ImapSmtpProvider {
       fromName,
       to: addrs(parsed.to),
       cc: addrs(parsed.cc),
+      // Only a draft uses it: nobody else is ever told who was copied in secret.
+      bcc: addrs(parsed.bcc),
       subject: parsed.subject || null,
       bodyHtml: parsed.html || null,
       bodyText: parsed.text || null,
@@ -644,7 +753,12 @@ class ImapSmtpProvider {
       inReplyTo: parsed.inReplyTo || null,
       references,
       receivedAt: parsed.date || (item && item.internalDate) || new Date(),
+      // When the mailbox took it in. A draft's own Date is when it was begun, in
+      // some programs, and its newest save is the one to show.
+      savedAt: (item && item.internalDate) || null,
       isRead: item && item.flags ? item.flags.has("\\Seen") : false,
+      // The server's own mark on an email nobody has sent yet; see unsent.js.
+      isDraft: item && item.flags ? item.flags.has("\\Draft") : null,
       // PR-0: mailparser hands back a Map of every header. Passing it through is
       // what lets the sync tell a message we sent from one the user sent on their
       // phone — the X-Praxis-Origin stamp is only readable here.

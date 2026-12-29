@@ -65,7 +65,9 @@ const answers = (client, messageIds) =>
        FROM email_message o
        JOIN email_message r ON r.email_connection_id = o.email_connection_id AND r.direction = 'IN'
         AND r.received_at > o.received_at
-        AND (r.in_reply_to = o.message_id_header OR o.message_id_header = ANY(r.references_header))
+        AND (r.in_reply_to = o.message_id_header OR o.message_id_header = ANY(r.references_header)
+             -- or the id a mail program filed its own copy under (16420)
+             OR r.in_reply_to = ANY(o.alt_message_ids) OR o.alt_message_ids && r.references_header)
       WHERE o.email_message_id = ANY($1::uuid[]) AND o.direction = 'OUT' AND o.message_id_header IS NOT NULL
         AND r.email_thread_id = o.email_thread_id
       ORDER BY o.email_message_id, r.received_at`,

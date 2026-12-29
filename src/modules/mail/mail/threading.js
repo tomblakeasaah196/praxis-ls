@@ -258,6 +258,13 @@ function headerValue(headers, name) {
 
 const ownIdOf = (m) => normaliseId(m.messageIdHeader || m.message_id_header || m.externalMessageId || m.external_message_id);
 
+/**
+ * Every id a stored message answers to: its own, and those of the second copies
+ * of it that a mail program filed (`alt_message_ids`, copies.js). A reply may
+ * name any of them.
+ */
+const idsOf = (m) => [...new Set([ownIdOf(m), ...(m.alt_message_ids || []).map(normaliseId)].filter(Boolean))];
+
 /** The chain above a message, nearest first: its parent, then References from the end. */
 function ancestorIds(m) {
   const out = [];
@@ -292,17 +299,17 @@ function lookupIds(m) {
  *   4. Outlook's Thread-Index, for a client that sent no References at all.
  *
  * `candidates` rows: email_thread_id, message_id_header, external_message_id,
- * in_reply_to, references_header, subject, thread_index_guid, received_at.
+ * alt_message_ids, in_reply_to, references_header, subject, thread_index_guid,
+ * received_at.
  */
 function pickConversation(m, candidates = [], { threadIndexGuid = null } = {}) {
   const same = candidates.filter((c) => c && c.email_thread_id && sameSubject(c.subject, m.subject));
   if (!same.length) return null;
-  const idOf = (c) => normaliseId(c.message_id_header || c.external_message_id);
   const newest = (rows) => rows.slice().sort((a, b) => new Date(b.received_at || 0) - new Date(a.received_at || 0))[0];
 
   const ancestors = ancestorIds(m);
   for (const id of ancestors) {
-    const hit = same.find((c) => idOf(c) === id);
+    const hit = same.find((c) => idsOf(c).includes(id));
     if (hit) return hit.email_thread_id;
   }
 
@@ -312,7 +319,7 @@ function pickConversation(m, candidates = [], { threadIndexGuid = null } = {}) {
     if (replies.length) return newest(replies).email_thread_id;
   }
 
-  const stored = new Set(candidates.map(idOf).filter(Boolean));
+  const stored = new Set(candidates.flatMap(idsOf));
   const unseen = new Set(ancestors.filter((id) => !stored.has(id)));
   if (unseen.size) {
     const siblings = same.filter((c) => ancestorIds(c).some((id) => unseen.has(id)));
@@ -345,8 +352,8 @@ function conversationKeyFor(m) {
  * subject differs links nothing: that is what keeps a quote request written
  * inside a carrier chain out of the carrier's conversation.
  *
- * Row: email_message_id, message_id_header, external_message_id, in_reply_to,
- * references_header, subject, thread_index_guid, received_at.
+ * Row: email_message_id, message_id_header, external_message_id, alt_message_ids,
+ * in_reply_to, references_header, subject, thread_index_guid, received_at.
  */
 function groupConversations(rows = []) {
   const parent = new Map();
@@ -362,8 +369,7 @@ function groupConversations(rows = []) {
   const byId = new Map();
   for (const r of rows) {
     parent.set(r.email_message_id, r.email_message_id);
-    const id = normaliseId(r.message_id_header || r.external_message_id);
-    if (id && !byId.has(id)) byId.set(id, r);
+    for (const id of idsOf(r)) if (!byId.has(id)) byId.set(id, r);
   }
   const buckets = new Map();
   const bucket = (k, r) => { if (!buckets.has(k)) buckets.set(k, []); buckets.get(k).push(r.email_message_id); };
@@ -485,14 +491,17 @@ const MAX_REFERENCES = 20;
  *     Thread-Index: a new conversation on both sides, as Outlook does it.
  *
  * `parent`: the stored message being answered (message_id_header or
- * external_message_id, references_header, subject, thread_index), or null.
+ * external_message_id, alt_message_ids, references_header, subject,
+ * thread_index), or null.
  */
 function outgoingThreadHeaders({ parent = null, subject = "", now = new Date() } = {}) {
   const topic = baseSubject(subject);
   const out = { threadTopic: topic || null, inReplyTo: null, references: [], threadIndex: null };
   const parentId = parent ? normaliseId(parent.message_id_header || parent.external_message_id) : null;
   if (parentId && /@/.test(parentId)) {
-    let refs = normaliseReferences([...(parent.references_header || []), parentId]);
+    // The other ids it exists under come too, before its own: the recipient may
+    // have it under one of them, and theirs is what their program looks up.
+    let refs = normaliseReferences([...(parent.references_header || []), ...(parent.alt_message_ids || []), parentId]);
     if (refs.length > MAX_REFERENCES) refs = [refs[0], ...refs.slice(-(MAX_REFERENCES - 1))];
     out.inReplyTo = parentId;
     out.references = refs;
@@ -507,6 +516,6 @@ function outgoingThreadHeaders({ parent = null, subject = "", now = new Date() }
 module.exports = {
   normaliseId, normaliseReferences, threadKeyFor, baseSubject, participantsOf, foldIntoThread,
   subjectKey, sameSubject, parseThreadIndex, newThreadIndex, childThreadIndex, headerValue,
-  ancestorIds, lookupIds, pickConversation, conversationKeyFor, groupConversations, planResort,
+  idsOf, ancestorIds, lookupIds, pickConversation, conversationKeyFor, groupConversations, planResort,
   outgoingThreadHeaders,
 };

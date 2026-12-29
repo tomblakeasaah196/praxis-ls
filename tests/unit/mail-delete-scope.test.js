@@ -42,6 +42,7 @@ function plan(sealed = {}) {
     messages: [{ email_message_id: `${id}-a` }, { email_message_id: `${id}-b` }],
   }));
   repo.archivedMessageIds.mockImplementation(async (_c, ids) => ids.filter((m) => sealed[m]));
+  repo.secondCopiesOf.mockResolvedValue([]);
   repo.deleteThreadMessages.mockImplementation(async (_c, _u, id, { skipIds }) =>
     [`${id}-a`, `${id}-b`].filter((m) => !skipIds.includes(m)).map((m) => ({ email_message_id: m })));
 }
@@ -97,6 +98,36 @@ describe("bulk delete reports what was kept (M8)", () => {
     repo.setThreadRead.mockResolvedValue(0);
     const out = await service.bulk(client, ME, { ids: ["t1"], op: "read" });
     expect(out).not.toHaveProperty("retained_archived");
+  });
+});
+
+describe("the second copy a mail program filed (MAI-35)", () => {
+  test("goes with its email, and is not counted", async () => {
+    repo.secondCopiesOf.mockResolvedValue(["t1-a2"]);
+    repo.deleteSecondCopies.mockResolvedValue([{ email_message_id: "t1-a2" }]);
+    const out = await service.remove(client, ME, "t1");
+    expect(repo.secondCopiesOf).toHaveBeenCalledWith(client, ["t1-a", "t1-b"]);
+    expect(repo.deleteSecondCopies).toHaveBeenCalledWith(client, ["t1-a2"]);
+    expect(repo.untieSecondCopies).toHaveBeenCalledWith(client, ["t1-a", "t1-b"]);
+    expect(out).toMatchObject({ deleted: 2 });
+  });
+
+  test("all of it is one change: cut short, nothing is deleted, here or on the server", async () => {
+    repo.untieSecondCopies.mockRejectedValueOnce(new Error("connection lost"));
+    const sql = [];
+    // Outside a transaction, as a request is: a savepoint is refused there.
+    const own = { query: jest.fn(async (q) => {
+      sql.push(String(q).trim().split(/\s+/)[0]);
+      if (/^SAVEPOINT/.test(q)) throw new Error("SAVEPOINT can only be used in transaction blocks");
+      return { rows: [] };
+    }) };
+    await expect(service.remove(own, ME, "t1")).rejects.toThrow("connection lost");
+    expect(sql).toEqual(["SAVEPOINT", "BEGIN", "ROLLBACK"]);
+  });
+
+  test("a conversation cannot be moved to Drafts", async () => {
+    await expect(service.move(client, ME, "t1", "DRAFTS")).rejects.toMatchObject({ status: 422 });
+    expect(repo.moveThread).not.toHaveBeenCalled();
   });
 });
 

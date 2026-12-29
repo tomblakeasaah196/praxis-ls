@@ -39,7 +39,12 @@ function producer() {
 /** A finished job's answer, in the shape the screen reads. */
 function finished(job, state) {
   if (state === "failed") return { state: "done", error: String(job.failedReason || "The sync failed.") };
-  const r = job.returnvalue || {};
+  return answer(job.returnvalue);
+}
+
+/** What the screen is told of a finished sync, wherever it ran: these figures and nothing else it read. */
+function answer(result) {
+  const r = result || {};
   return {
     state: "done",
     inserted: Number(r.inserted) || 0,
@@ -65,7 +70,7 @@ async function status(meta, id) {
  * read is in batches, so even then it is bounded.
  */
 async function request(meta, id, { inline }) {
-  if (!meta || !meta.db_name) return { state: "done", ...(await inline()) };
+  if (!meta || !meta.db_name) return answer(await inline());
   try {
     await producer().enqueue("mail-sync-now", "sync", { tenantMeta: meta, env: "live", connectionId: id }, {
       jobId: jobIdFor(meta, id),
@@ -76,7 +81,7 @@ async function request(meta, id, { inline }) {
     return await status(meta, id);
   } catch (err) {
     logger.warn({ err, connection: id }, "[mail] Sync Now could not join the line; syncing here");
-    return { state: "done", ...(await inline()) };
+    return answer(await inline());
   }
 }
 
