@@ -31,7 +31,7 @@ import { getCommsSocket, disconnectCommsSocket } from "@/lib/comms-socket";
 import { unlockAudio, playNotifSound, isAudioBlocked } from "@/lib/notif-sound";
 import {
   useCall, answer, decline, hangup, setMuted, setNoise, wireCallSocket, myUserId,
-  clearSummaryNotice, initCallDeepLink, redial, dismissRedial, resumeAudio, clearElsewhere,
+  clearSummaryNotice, initCallDeepLink, redial, dismissRedial, resumeAudio, endElsewhere,
   clearTranscriptionIssue, setAudioRoute, setAudioOutput,
 } from "./call/call-session";
 import { transcriptionReasonSentence } from "./call/call-labels";
@@ -342,7 +342,7 @@ export function CommsLive() {
               ? tv("On a call with {{name}} on another device", { name: call.elsewhere.peerName })
               : tr("On a call on another device")}
           </p>
-          <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={clearElsewhere} aria-label={tr("Dismiss")} icon={null}>
+          <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={() => void endElsewhere()} aria-label={tr("Dismiss")} icon={null}>
             <XIcon width={14} height={14} />
           </Button>
         </div>

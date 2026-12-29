@@ -20,17 +20,18 @@ import { presentRing, dismissRingNotification, parseCallLink, type RingChannel }
 import { takeCallIntent } from "./call-intent";
 import { fetchCallPrefs, saveCallPrefs } from "@/lib/preferences";
 import {
-  dialCall, acceptCall, declineCall, hangupCall, reportCallFailure, reportCallAlive, getCall, getCallTurn,
+  dialCall, acceptCall, reportCallAlive, getCall, getCallState, getCallTurn, getCurrentCall,
   getRingingCalls, uploadCallPart, completeCallRecording, callHangupUrl,
-  type Call, type CallStatus, type RingingCall,
+  type Call, type CallState, type CallStatus, type CurrentCall, type RingingCall, type StartedCall,
 } from "@/lib/smartcomm-api";
+import { anyEnding, endOnServer, flushCallEnds, isEnding, keepCallEnd } from "./call-end-outbox";
 import { CallRecorder } from "./call-recorder";
 import {
   audioControl, canSetSinkId, listAudioDevices, type AudioState, type PhoneRoute,
 } from "./audio-route";
 import { UploadOutbox, indexedDbStore, itemId, type OutboxItem } from "./call-upload-outbox";
 import i18n from "@/lib/i18n";
-import { getCommsSocket } from "@/lib/comms-socket";
+import { getCommsSocket, commsSocketReady } from "@/lib/comms-socket";
 import { ApiError } from "@/lib/api-client";
 import { reportFailure } from "@/lib/fault-capture";
 import { reportClientError } from "@/lib/error-reporting";
@@ -68,6 +69,12 @@ export type SessionState = {
   endedReason: EndedReason | null;
   /** Transient error (dial failed, no microphone) for the caller's screen. */
   lastError: string | null;
+  /** Why Answer did not take, shown on the ring, which is still on: the
+   *  microphone was refused, or Praxis is not connected. */
+  answerError: string | null;
+  /** Somebody rang while this call was on and was told it is busy: the quiet
+   *  line with their name, until the call ends. */
+  calledMeanwhile: { callId: string; groupId: string; name: string | null } | null;
   /** The tenant's recording switch, from the call row (PR-2). */
   recordingEnabled: boolean;
   /** Parts of this side's audio that never uploaded. */
@@ -93,8 +100,9 @@ export type SessionState = {
   audio: AudioState;
   /** An expired ring link opened a call that is already over: one-tap redial. */
   redial: { groupId: string; name: string | null } | null;
-  /** A call this user is making or taking on ANOTHER device
-   *  (`call:ringing_sent`, `call:accepted`), so this tab can say so. */
+  /** A call the server says this user is on and this device does not hold:
+   *  another device's, or one an earlier page here left behind. A line says so
+   *  and offers End Call, whatever else this tab is doing. */
   elsewhere: { callId: string; peerName: string | null; status: "ringing" | "in_call" } | null;
   /** This person can take calls here (the ringing read answered); null until
    *  it has been asked, false when calls are off or not theirs to use. */
@@ -106,6 +114,7 @@ const NO_AUDIO: AudioState = { kind: "none", busy: false, failed: false };
 const INITIAL: SessionState = {
   phase: "idle", call: null, peerName: null, peerPhoto: null, ringSecondsLeft: 0,
   elapsedS: 0, muted: false, peerMuted: false, warning: false, endedReason: null, lastError: null,
+  answerError: null, calledMeanwhile: null,
   recordingEnabled: false, recordingLost: 0, summaryNotice: null, summaryTick: 0, transcriptionIssue: null,
   noise: { enabled: false, status: "off", reason: null },
   quality: { state: "good", rttMs: null, jitterMs: null, lossPct: null },
@@ -121,6 +130,12 @@ const RECONCILE_MIN_MS = 2_000;
 /** A local ring younger than this is kept even if the ringing read (which
  *  may have raced it) does not list it. */
 const RECONCILE_GRACE_MS = 4_000;
+/** How long a dial or an answer waits for the live connection to come back.
+ *  Without it the two devices can never find each other. */
+export const LIVE_WAIT_MS = 5_000;
+/** While the sound is away, how often the call's own state is read: the other
+ *  side may have hung up, and the event for that needs the same network. */
+export const RECOVERING_CHECK_MS = 5_000;
 
 let state: SessionState = INITIAL;
 let engine: CallEngine | null = null;
@@ -137,11 +152,19 @@ let pendingIce: { callId: string; candidates: Array<unknown | null> } | null = n
 /** Rings this tab has answered, declined or seen end: never presented again,
  *  even while the row still says RINGING for a moment. */
 const handledRings = new Set<string>();
+/** Calls this tab has heard the end of, so a read that raced the event cannot
+ *  bring one back. */
+const overCalls = new Set<string>();
+/** The key to the call this tab is on (smartcomm.call.key.js on the server),
+ *  from the dial or the answer. It outlives a lock; it is in memory only. */
+let held: { callId: string; key: string | null } | null = null;
+const keyOf = (callId: string): string | null => (held?.callId === callId ? held.key : null);
+let recoveryCheckTimer: ReturnType<typeof setInterval> | null = null;
 /** The recorder for the call this tab is in. */
 let mediaBeatTimer: ReturnType<typeof setInterval> | null = null;
 let recorder: CallRecorder | null = null;
 /** The call and side this tab is recording, set when media connects. */
-let recording: { callId: string; side: "caller" | "callee" } | null = null;
+let recording: { callId: string; side: "caller" | "callee"; key: string | null } | null = null;
 /** undefined = not asked yet; null = follows the tenant default. */
 let userNoisePref: boolean | null | undefined;
 /** The tenant's default for the yard filter, from the call row. Off until a
@@ -202,7 +225,7 @@ const currentUserId = myUserId;
 function errText(err: unknown): string {
   if (err instanceof ApiError) {
     if (err.code === "CALLER_BUSY") return tr("You are already on a call");
-    if (err.code === "CALLEE_BUSY") return tr("That person is already on a call");
+    if (err.code === "CALLEE_BUSY") return tr("That person is on another call");
     if (err.message) return err.message;
   }
   return tr("Could not connect the call");
@@ -230,14 +253,13 @@ function clearEndTimer() {
   if (endTimer) clearTimeout(endTimer);
   endTimer = null;
 }
-/** A 409 on a transition means the server already ended the call; the
- *  socket event carries the row. */
-function swallowServerEnded(err: unknown): void {
-  /* The terminal socket event re-syncs this store; a second transition for a
-     call the row already closed is the race the guarded UPDATE exists to lose
-     (a 409, which reportFailure leaves out as a server decision). Anything
-     else, a 5xx or a bug, was swallowed here too until 08/12/2026. */
-  reportFailure(err, { where: "call end", kind: "call" });
+/** Why a call cannot start or be answered right now, when it is this device. */
+const notConnectedText = () => tr("Praxis is not connected. Check your connection and try again.");
+
+/** The server did not decide this: the network, a gateway, a fault, "not now". */
+function undecided(err: unknown): boolean {
+  const status = err instanceof ApiError ? err.status : 0;
+  return status === 0 || status === 401 || status === 408 || status === 429 || status >= 500;
 }
 
 /** "NotReadableError: Could not start audio source", for the call's record. */
@@ -308,25 +330,84 @@ function toIdleIfEnded(callId: string) {
  *
  * It stops while the engine is recovering, because then the media really is
  * not up and a beat would be a lie that keeps a dead call alive to the cap.
+ *
+ * Its answer says how the call stands, and it is listened to (FN-3): a tab that
+ * missed the end showed a call that was over until somebody pressed End Call.
  */
 function startMediaBeat(callId: string) {
   stopMediaBeat();
-  const beat = () => {
+  const beat = async () => {
     if (state.call?.call_id !== callId || state.phase !== "in_call" || state.recovering) return;
-    void reportCallAlive(callId).catch(() => {
-      /* @silent:parse — the beat did not land (offline, a rate limit, a 404
-         on a call the server has already closed). The defined fallback is the
-         server's own liveness window, which tolerates three missed beats, and
-         the 30-minute cap behind it. There is no second action to take. */
-    });
+    try {
+      const { status } = await reportCallAlive(callId, keyOf(callId));
+      if (status && status !== "IN_CALL") void checkCall(callId);
+    } catch (err) {
+      /* @silent:parse — the beat did not land (offline, a rate limit). The
+         defined fallback is the server's own liveness window, which tolerates
+         three missed beats, and the 30-minute cap behind it. A refusal is an
+         answer, and is looked into. */
+      if (!undecided(err) || (err instanceof ApiError && err.status === 401)) void checkCall(callId);
+    }
   };
-  beat();
-  mediaBeatTimer = setInterval(beat, MEDIA_BEAT_MS);
+  void beat();
+  mediaBeatTimer = setInterval(() => void beat(), MEDIA_BEAT_MS);
 }
 
 function stopMediaBeat() {
   if (mediaBeatTimer) clearInterval(mediaBeatTimer);
   mediaBeatTimer = null;
+}
+
+/** Is this device on the call: does it hold its engine? Every phase but these
+ *  shows a call surface (comms-live), and the engine never outlives them. */
+const holding = (): boolean => engine !== null;
+
+/** The call is over: stop here, whoever ended it. The recorder's tail goes up
+ *  exactly as if End Call had been pressed. */
+function endHere(callId: string, patch: { call?: Call | null; endedReason: EndedReason }): void {
+  handledRings.add(callId);
+  overCalls.add(callId);
+  // BEFORE stopEngine: the recorder's final chunk needs the open mic.
+  finishRecording();
+  stopEngine();
+  void dismissRingNotification(callId);
+  set({ phase: "ended", ...patch });
+  toIdleIfEnded(callId);
+}
+
+/**
+ * How does the call this device is on stand? Over there means over here: the
+ * end is an event, and an event sent while the live connection was away, or
+ * while this page was locked, is simply gone (field note FN-3).
+ */
+async function checkCall(callId: string): Promise<void> {
+  let now: CallState;
+  try {
+    now = await getCallState(callId, keyOf(callId));
+  } catch (err) {
+    // The call's key is refused only once the call is over.
+    const over = err instanceof ApiError && (err.status === 404 || (err.status === 401 && keyOf(callId) !== null));
+    if (over && holding() && state.call?.call_id === callId) endHere(callId, { endedReason: "ended" });
+    /* @silent:parse — no answer decides nothing; the next beat asks again. */
+    return;
+  }
+  if (!holding() || state.call?.call_id !== callId) return;
+  if (now.status === "IN_CALL") answered();
+  if (now.status === "IN_CALL" || now.status === "RINGING") return;
+  endHere(callId, { call: { ...state.call, ...now }, endedReason: now.end_reason ?? "ended" });
+}
+
+/** The other person has answered: the ring and its countdown are over, and
+ *  sound has thirty seconds to come. */
+function answered(): void {
+  clearRing();
+  if (state.phase === "outgoing") set({ phase: "connecting" });
+  engine?.expectMedia();
+}
+
+function stopRecoveryCheck() {
+  if (recoveryCheckTimer) clearInterval(recoveryCheckTimer);
+  recoveryCheckTimer = null;
 }
 
 function stopEngine() {
@@ -336,6 +417,7 @@ function stopEngine() {
   pendingOffer = null;
   pendingIce = null;
   stopMediaBeat();
+  stopRecoveryCheck();
   clearRing();
   // What was only true of the live media goes with it: the other side's
   // microphone, and this device's sound control.
@@ -453,8 +535,19 @@ function appLanguage(): "en" | "fr" {
 
 /** Where a queued part or declaration goes. */
 async function sendRecordingItem(item: OutboxItem): Promise<void> {
+  if (!item.key) return sendRecordingBy(item, null);
+  try {
+    await sendRecordingBy(item, item.key);
+  } catch (err) {
+    // The key's ten minutes are over; whoever is signed in has a little longer.
+    if (!(err instanceof ApiError) || err.status !== 401 || !tokenStore.getAccess()) throw err;
+    await sendRecordingBy(item, null);
+  }
+}
+
+async function sendRecordingBy(item: OutboxItem, key: string | null): Promise<void> {
   if (item.kind === "complete") {
-    await completeCallRecording(item.callId, { side: item.side, parts: item.parts });
+    await completeCallRecording(item.callId, { side: item.side, parts: item.parts }, key);
     return;
   }
   const ext = item.mimeType.includes("mp4") ? "mp4" : item.mimeType.includes("ogg") ? "ogg" : "webm";
@@ -467,7 +560,7 @@ async function sendRecordingItem(item: OutboxItem): Promise<void> {
     part_count: item.index,
     duration_ms: Math.min(125_000, Math.round(item.durationMs)),
     language: item.language,
-  });
+  }, key);
 }
 
 let outbox: UploadOutbox | null = null;
@@ -502,7 +595,8 @@ export function resumeCallUploads(): void {
 function armRecording(call: Call, side: "caller" | "callee"): void {
   if (call.recording_enabled === false) return;
   if (recorder || recording) return;
-  recording = { callId: call.call_id, side };
+  const key = keyOf(call.call_id);
+  recording = { callId: call.call_id, side, key };
   const language = appLanguage();
   const stream = engine?.stream || null;
   if (!stream) return;
@@ -521,6 +615,7 @@ function armRecording(call: Call, side: "caller" | "callee"): void {
         durationMs: part.durationMs,
         mimeType: part.mimeType,
         language,
+        key,
         createdAt: Date.now(),
         attempts: 0,
       }),
@@ -528,6 +623,8 @@ function armRecording(call: Call, side: "caller" | "callee"): void {
     },
   });
   recorder = rec;
+  // Muted while the call was still connecting: the recording starts silent too.
+  rec.setMuted(state.muted);
   rec.arm(stream).catch(() => {
     /* @silent:teardown — this browser will not record (no MediaRecorder, or a
        device that refuses a second consumer of the track). The call is
@@ -535,6 +632,9 @@ function armRecording(call: Call, side: "caller" | "callee"): void {
     if (recorder === rec) recorder = null;
   });
 }
+
+/** Settles once the last recording has been handed to the upload queue. */
+let lastPiece: Promise<void> = Promise.resolve();
 
 /**
  * Stop recording and declare the side, fire and forget. It must run while the
@@ -553,10 +653,11 @@ function finishRecording(): void {
     callId: target.callId,
     side: target.side,
     parts,
+    key: target.key,
     createdAt: Date.now(),
     attempts: 0,
   });
-  void (rec ? rec.finish() : Promise.resolve({ parts: 0, lost: 0 }))
+  lastPiece = (rec ? rec.finish() : Promise.resolve({ parts: 0, lost: 0 }))
     .then((out) => declare(out.parts))
     .catch(() => {
       /* @silent:storage — the outbox keeps what it could not send, and the
@@ -606,7 +707,7 @@ async function syncFromRow(callId: string) {
     // Answered, and this tab did not hear `call:accepted` (a socket that was
     // away). The media path is still forming: say so, and look again shortly,
     // because a socket that missed the answer can miss the ending too.
-    if (state.phase === "outgoing") set({ phase: "connecting" });
+    if (engine) answered();
     if (!ringExpiryTimer) {
       ringExpiryTimer = setTimeout(() => {
         ringExpiryTimer = null;
@@ -632,14 +733,7 @@ async function syncFromRow(callId: string) {
     }
     return;
   }
-  handledRings.add(callId);
-  stopEngine();
-  set({
-    phase: "ended",
-    call: row ?? state.call,
-    endedReason: row?.end_reason ?? "no_answer",
-  });
-  toIdleIfEnded(callId);
+  endHere(callId, { call: row ?? state.call, endedReason: row?.end_reason ?? "no_answer" });
 }
 
 /** How much of the 60-second window is left on a row we are ringing from. */
@@ -732,27 +826,45 @@ export async function dial(groupId: string, peerName: string | null, peerPhoto: 
     if (phaseNow() === "dialing") set({ phase: "idle", lastError: micErrText(err) });
     return;
   }
+  const letGo = (lastError?: string) => {
+    mic.getTracks().forEach((t) => t.stop());
+    releasePrimed(audio, noiseCtx);
+    if (phaseNow() === "dialing") set({ phase: "idle", ...(lastError ? { lastError } : {}) });
+  };
 
-  let call: Call & { ice: import("@/lib/smartcomm-api").IceConfig };
+  // The two devices find each other over the live connection. Down, it is
+  // brought back first; a dial without it rang the other person and then said
+  // "Connecting" to both, without end (FN-3).
+  if (!(await commsSocketReady(LIVE_WAIT_MS))) return letGo(notConnectedText());
+  // The last call's End Call may still be on its way: the server would refuse
+  // this one as "already on a call".
+  if (anyEnding()) await flushCallEnds();
+  if (phaseNow() !== "dialing") return letGo();
+
+  let call: StartedCall;
   try {
     call = await dialCall(groupId);
   } catch (err) {
-    mic.getTracks().forEach((t) => t.stop());
-    releasePrimed(audio, noiseCtx);
-    if (phaseNow() === "dialing") set({ phase: "idle", lastError: errText(err) });
+    letGo(errText(err));
+    // Refused because I am on a call I cannot see here, or no answer at all to
+    // a dial that may have rung: the server knows which call I am on.
+    if (undecided(err) || (err instanceof ApiError && err.code === "CALLER_BUSY")) void askCurrent(true);
     return;
   }
+  held = { callId: call.call_id, key: call.call_key ?? null };
 
   // Hung up while the server was creating the ring: cancel it.
   if (phaseNow() !== "dialing") {
-    mic.getTracks().forEach((t) => t.stop());
-    releasePrimed(audio, noiseCtx);
-    void hangupCall(call.call_id).catch(swallowServerEnded);
+    letGo();
+    void endOnServer({ callId: call.call_id, what: "hangup", key: held.key });
     return;
   }
 
   applyRow(call);
-  set({ phase: "outgoing", call, ringSecondsLeft: RING_TIMEOUT_S });
+  set({
+    phase: "outgoing", call, ringSecondsLeft: RING_TIMEOUT_S,
+    ...(state.elsewhere?.callId === call.call_id ? { elsewhere: null } : {}),
+  });
   startRingCountdown(() => void syncFromRow(call.call_id));
   const e = makeEngine(true, call.call_id, { audio, noiseCtx });
   engine = e;
@@ -761,19 +873,24 @@ export async function dial(groupId: string, peerName: string | null, peerPhoto: 
     engineReady = true;
   } catch (err) {
     stopEngine();
-    void hangupCall(call.call_id).catch(swallowServerEnded);
+    void endOnServer({ callId: call.call_id, what: "hangup", key: keyOf(call.call_id) });
     set({ phase: "idle", lastError: errText(err) });
   }
 }
 
 /**
- * Answer. Same order as dial: prime in the tap, `connecting` at once, the
- * mic before the server hears "accepted" (E6). A mic that will not open
- * leaves the call ringing for the person's other devices; an engine that
- * fails after the accept reports the failure, so nobody is left IN_CALL.
+ * Answer. Same order as dial: prime in the tap, `connecting` at once, the mic
+ * and the live connection before the server hears "accepted" (E6).
+ *
+ * What fails before the server has accepted has answered nothing: the phone is
+ * still ringing, here too. The ring comes back with the reason, and Answer can
+ * be pressed again for as long as it rings (owner, 29/12/2026: a refused
+ * microphone used to lose the call on this device). An engine that fails after
+ * the accept reports the failure, so nobody is left IN_CALL.
+ *
+ * `record: false` answers without recording (PR-6, audit G5): the server stores
+ * the choice and neither side records.
  */
-/** Answer the ringing call. `record: false` answers without recording
- *  (PR-6, audit G5): the server stores the choice and neither side records. */
 export async function answer(opts: { record?: boolean } = {}): Promise<void> {
   const call = state.call;
   if (!call || state.phase !== "incoming") return;
@@ -782,40 +899,54 @@ export async function answer(opts: { record?: boolean } = {}): Promise<void> {
   const wantNoise = resolveNoiseEnabled();
   const audio = primeRemoteAudio();
   const noiseCtx = wantNoise ? primeNoiseContext() : null;
-  handledRings.add(id);
-  clearRing();
-  set({ phase: "connecting", noise: { enabled: wantNoise, status: "off", reason: null } });
+  // The ring's countdown goes on: it is still ringing until the server says so.
+  set({ phase: "connecting", answerError: null, noise: { enabled: wantNoise, status: "off", reason: null } });
   void dismissRingNotification(id);
+  const stillMine = () => state.call?.call_id === id && phaseNow() === "connecting";
 
-  let mic: MediaStream;
+  let mic: MediaStream | null = null;
+  const letGo = () => {
+    mic?.getTracks().forEach((t) => t.stop());
+    releasePrimed(audio, noiseCtx);
+  };
+  const ringAgain = (answerError: string) => {
+    letGo();
+    if (stillMine()) set({ phase: "incoming", answerError });
+  };
   try {
     mic = await openMic();
   } catch (err) {
-    releasePrimed(audio, noiseCtx);
-    set({ phase: "idle", lastError: micErrText(err) });
-    return;
+    return ringAgain(micErrText(err));
   }
+  if (!(await commsSocketReady(LIVE_WAIT_MS))) return ringAgain(notConnectedText());
+  // The caller gave up, or another device answered, while the browser asked.
+  if (!stillMine()) return letGo();
 
-  let row: Call & { ice: import("@/lib/smartcomm-api").IceConfig };
+  let row: StartedCall;
   try {
     row = await acceptCall(id, { record: opts.record });
   } catch (err) {
-    mic.getTracks().forEach((t) => t.stop());
-    releasePrimed(audio, noiseCtx);
-    stopEngine();
-    set({ phase: "idle", lastError: errText(err) });
+    if (undecided(err)) return ringAgain(errText(err));
+    // The server refused: this ring is over, or it was answered elsewhere.
+    letGo();
+    if (stillMine()) {
+      handledRings.add(id);
+      stopEngine();
+      set({ phase: "idle", lastError: errText(err) });
+    }
+    void askCurrent(true);
     return;
   }
-  if (state.call?.call_id !== id || phaseNow() !== "connecting") {
-    // Ended while the accept was in flight (a terminal event won).
-    mic.getTracks().forEach((t) => t.stop());
-    releasePrimed(audio, noiseCtx);
-    return;
-  }
+  held = { callId: id, key: row.call_key ?? null };
+  handledRings.add(id);
+  clearRing();
+  // Ended while the accept was in flight (a terminal event won).
+  if (!stillMine()) return letGo();
   applyRow(row);
   set({ call: row });
   const e = makeEngine(false, id, { audio, noiseCtx });
   engine = e;
+  e.expectMedia();
   try {
     await e.start(row.ice, mic);
     engineReady = true;
@@ -835,13 +966,11 @@ export async function answer(opts: { record?: boolean } = {}): Promise<void> {
     if ((startErr as { name?: string } | null)?.name !== "NotAllowedError") {
       reportFailure(startErr, { where: "call start", kind: "call", severity: "warning" });
     }
-    try {
-      const failed = await reportCallFailure(id, { reason: failureReason(startErr), stage: "start" });
-      set({ phase: "ended", call: failed, endedReason: failed.end_reason ?? "ice_failed" });
-    } catch (err) {
-      swallowServerEnded(err);
-      set({ phase: "ended", endedReason: "ice_failed" });
-    }
+    overCalls.add(id);
+    const failed = await endOnServer({
+      callId: id, what: "fail", failure: { reason: failureReason(startErr), stage: "start" }, key: keyOf(id),
+    });
+    set({ phase: "ended", ...(failed ? { call: { ...call, ...failed } } : {}), endedReason: failed?.end_reason ?? "ice_failed" });
     toIdleIfEnded(id);
   }
 }
@@ -849,23 +978,7 @@ export async function answer(opts: { record?: boolean } = {}): Promise<void> {
 export async function decline(): Promise<void> {
   const call = state.call;
   if (!call) return;
-  const id = call.call_id;
-  handledRings.add(id);
-  finishRecording();
-  stopEngine();
-  void dismissRingNotification(id);
-  try {
-    const row = await declineCall(id);
-    if (state.call?.call_id === id) {
-      set({ phase: "ended", call: row, endedReason: row.end_reason ?? "declined" });
-    }
-  } catch (err) {
-    swallowServerEnded(err);
-    if (state.call?.call_id === id && state.phase === "incoming") {
-      set({ phase: "ended", endedReason: "declined" });
-    }
-  }
-  toIdleIfEnded(id);
+  await endFromHere(call, "decline", "declined");
 }
 
 export async function hangup(): Promise<void> {
@@ -877,32 +990,55 @@ export async function hangup(): Promise<void> {
   }
   const call = state.call;
   if (!call) return;
-  const id = call.call_id;
-  handledRings.add(id);
-  // BEFORE stopEngine: the recorder's final chunk needs the open mic.
-  finishRecording();
-  stopEngine();
-  void dismissRingNotification(id);
-  try {
-    const row = await hangupCall(id);
-    if (state.call?.call_id === id) {
-      set({ phase: "ended", call: row, endedReason: row.end_reason ?? "hangup" });
-    }
-  } catch (err) {
-    swallowServerEnded(err);
-    // End Call always ends the call ON THIS SCREEN. This device has already
-    // let go (the engine is stopped above), so a refused or unreachable
-    // hang-up must not leave the strip up with a button that does nothing:
-    // that happened when the row had already closed (409) and the terminal
-    // event never came, because the socket that would carry it was down. If
-    // that event does arrive, it replaces this with the row's own ending.
-    const p = phaseNow();
-    if (state.call?.call_id === id && p !== "ended" && p !== "idle") {
-      set({ phase: "ended", endedReason: "hangup" });
-    }
-  }
-  toIdleIfEnded(id);
+  await endFromHere(call, "hangup", "hangup");
 }
+
+/**
+ * This person ended it. Over ON THIS SCREEN at once, whatever the network does:
+ * this device has let go, and a refused or unreachable request must not leave
+ * the call up with a button that does nothing. The server is told until it has
+ * heard (call-end-outbox.ts). If the row's own ending comes, it replaces this.
+ */
+async function endFromHere(call: Call, what: "hangup" | "decline", endedReason: EndedReason): Promise<void> {
+  const id = call.call_id;
+  endHere(id, { endedReason });
+  const row = await endOnServer({ callId: id, what, key: what === "hangup" ? keyOf(id) : null });
+  if (row && state.call?.call_id === id && state.phase === "ended") {
+    set({ call: { ...call, ...row }, endedReason: row.end_reason ?? endedReason });
+  }
+}
+
+/** End the call this person is on and this device does not hold (the line). */
+export async function endElsewhere(): Promise<void> {
+  const there = state.elsewhere;
+  if (!there) return;
+  overCalls.add(there.callId);
+  set({ elsewhere: null });
+  await endOnServer({ callId: there.callId, what: "hangup", key: keyOf(there.callId) });
+}
+
+/** Is this device on a call, from the dial or the answer to its end? */
+export function onCallHere(): boolean {
+  return state.phase === "dialing" || holding() || state.phase === "connecting";
+}
+
+/**
+ * End the call for a sign-out, and let the last piece of its recording go up:
+ * after the sign-out nothing here may speak for this person. Bounded, because
+ * nobody waits for ever to sign out; what is left is sent by its key at the
+ * next start of the app, for as long as the server takes it.
+ */
+export async function endCallAndSettle(waitMs = SETTLE_MS): Promise<void> {
+  if (!onCallHere()) return;
+  const settled = (async () => {
+    await hangup();
+    await lastPiece;
+    await callUploads().idle();
+  })();
+  await Promise.race([settled, new Promise((r) => setTimeout(r, waitMs))]);
+}
+/** The longest a sign-out waits for the recording's last piece. */
+export const SETTLE_MS = 12_000;
 
 /** "Tap to hear": play the other side's voice from a fresh gesture (E4). */
 export async function resumeAudio(): Promise<void> {
@@ -933,13 +1069,18 @@ function keepaliveHangup(): void {
   // hang-up while ringing as a decline, and the person's other devices are
   // still ringing (audit A12).
   if (phase !== "in_call" && phase !== "connecting" && phase !== "outgoing") return;
+  if (!holding()) return;
+  const key = keyOf(call.call_id);
+  // Kept as well: if this last request is lost, the next page says it.
+  keepCallEnd({ callId: call.call_id, what: "hangup", key });
   try {
     const h = new Headers();
     h.set("Content-Type", "application/json");
     h.set("X-Praxis-Env", tokenStore.getEnv());
-    const t = tokenStore.getAccess();
+    // The call's key where there is one: it works on a locked page too.
+    const t = key ?? tokenStore.getAccess();
     if (t) h.set("Authorization", `Bearer ${t}`);
-    void fetch(callHangupUrl(call.call_id), {
+    void fetch(callHangupUrl(call.call_id, key), {
       method: "POST",
       headers: h,
       // No reason: the server decides how a call ended (audit B9).
@@ -993,28 +1134,30 @@ function makeEngine(
       },
       onFailed: (reason?: string) => {
         void (async () => {
-          if (state.call?.call_id !== callId) return;
-          finishRecording();
-          stopEngine();
-          // Media never connected (ICE exhausted). Often the network between
-          // the two people rather than our code, so recorded at notice: the
-          // count per day is what says whether TURN is doing its job.
+          const call = state.call;
+          if (call?.call_id !== callId) return;
+          // Two different things, with two names: a call whose sound never
+          // came, and one that took place and lost its connection.
+          const lost = e.hadSound;
+          const why = reason || "ice_failed";
+          // Often the network between the two people rather than our code, so
+          // recorded at notice: the count per day is what says whether TURN is
+          // doing its job.
           reportClientError({
             kind: "call",
-            name: "CallMediaFailed",
-            message: `Call media never connected: ${reason || "ice_failed"}`,
+            name: lost ? "CallConnectionLost" : "CallMediaFailed",
+            message: lost ? `Call lost its connection: ${why}` : `Call media never connected: ${why}`,
             severity: "notice",
             fatal: false,
-            detail: { reason: reason || "ice_failed" },
+            detail: { reason: why },
           });
-          try {
-            const row = await reportCallFailure(callId, { reason: reason || "ice_failed", stage: "media" });
-            set({ phase: "ended", call: row, endedReason: row.end_reason ?? "ice_failed" });
-          } catch (err) {
-            swallowServerEnded(err);
-            set({ phase: "ended", endedReason: "ice_failed" });
+          endHere(callId, { endedReason: lost ? "disconnected" : "ice_failed" });
+          const row = await endOnServer({
+            callId, what: "fail", failure: { reason: why, stage: lost ? "media" : "connect" }, key: keyOf(callId),
+          });
+          if (row && state.call?.call_id === callId && state.phase === "ended") {
+            set({ call: { ...call, ...row }, endedReason: row.end_reason ?? state.endedReason });
           }
-          toIdleIfEnded(callId);
         })();
       },
       onTick: (s) => set({ elapsedS: s }),
@@ -1023,6 +1166,11 @@ function makeEngine(
         set({ noise: { enabled: e.noiseWanted, status, reason } }),
       onRecovering: (recovering) => {
         set({ recovering });
+        stopRecoveryCheck();
+        if (recovering) {
+          void checkCall(callId);
+          recoveryCheckTimer = setInterval(() => void checkCall(callId), RECOVERING_CHECK_MS);
+        }
         // Back after a drop: whatever was said about a microphone meanwhile
         // may not have arrived, in either direction.
         if (!recovering) announceMute(callId, true);
@@ -1032,6 +1180,7 @@ function makeEngine(
       onMaxDuration: () => void hangup(),
       onLocalMuted: (m) => {
         set({ muted: m });
+        recorder?.setMuted(m);
         announceMute(callId);
       },
     },
@@ -1111,6 +1260,84 @@ export function reconcileRinging(force = false): Promise<void> {
   return reconciling;
 }
 
+/* ── Which call am I on? (field note FN-3) ───────────────────────────────── */
+
+let lastAsked = 0;
+let asking: Promise<void> | null = null;
+let askAgain = false;
+
+/**
+ * Ask the server which call I am on, and make this tab agree with it.
+ *
+ * A device only ever learned that from events. One that was missed left a call
+ * on the server that no screen showed: nobody could end it, and every new call
+ * was refused with "You are already on a call". Asked at the start, whenever the
+ * live connection is back, on return to the page, after an unlock, and when a
+ * dial is refused for that reason.
+ *
+ *   none, and this device is on one     read that call; over there, over here
+ *   the one this device is on           nothing to say
+ *   ringing for me                      the ringing read shows it
+ *   any other                           a line says so, with End Call
+ */
+export function askCurrent(force = false): Promise<void> {
+  if (asking) {
+    // The answer on its way may be older than what made us ask.
+    askAgain ||= force;
+    return asking;
+  }
+  const now = Date.now();
+  if (!force && now - lastAsked < RECONCILE_MIN_MS) return Promise.resolve();
+  lastAsked = now;
+  asking = (async () => {
+    let theirs: CurrentCall | null;
+    try {
+      theirs = await getCurrentCall();
+    } catch {
+      /* @silent:parse — offline, signed out, or calls are off: nothing is known,
+         so nothing is changed. The next connect or return asks again. */
+      return;
+    }
+    // A dial in flight: whatever the server lists may be that very call.
+    if (phaseNow() === "dialing") return;
+    const mine = holding() ? state.call?.call_id ?? null : null;
+    if (mine && theirs?.call_id !== mine) void checkCall(mine);
+    if (!theirs || theirs.call_id === mine || overCalls.has(theirs.call_id)) {
+      if (theirs && theirs.call_id === mine && theirs.status === "IN_CALL") answered();
+      if (state.elsewhere) set({ elsewhere: null });
+      return;
+    }
+    // Ended here, and the server has not heard it yet: say it again now.
+    if (isEnding(theirs.call_id)) return void flushCallEnds();
+    if (theirs.status === "RINGING" && theirs.side === "callee") {
+      if (state.elsewhere) set({ elsewhere: null });
+      return;
+    }
+    // Being answered on this very tab.
+    if (state.call?.call_id === theirs.call_id && phaseNow() === "connecting") return;
+    set({
+      elsewhere: {
+        callId: theirs.call_id,
+        peerName: (theirs.side === "caller" ? theirs.callee_name : theirs.caller_name) ?? null,
+        status: theirs.status === "IN_CALL" ? "in_call" : "ringing",
+      },
+    });
+  })().finally(() => {
+    asking = null;
+    if (!askAgain) return;
+    askAgain = false;
+    return askCurrent(true);
+  });
+  return asking;
+}
+
+/** Everything this tab may have missed while it was away. */
+function catchUp(force: boolean): void {
+  void flushCallEnds();
+  void reconcileRinging(force);
+  void askCurrent(force);
+}
+
 /* ── The service worker's half (audit A8, A14, PR-4 steps 5–7) ──────────── */
 
 type WorkerMessage =
@@ -1141,14 +1368,30 @@ function onWorkerMessage(msg: WorkerMessage) {
   }
 }
 
-/* ── Server → this tab (wired once, app lifetime) ───────────────────────── */
+/* ── Server → this tab ──────────────────────────────────────────────────── */
 
-let wired = false;
+/** The socket this tab listens on. Per SOCKET, not per page (field note FN-3):
+ *  listeners put on once per page stayed on the one a lock threw away, and the
+ *  page never rang again. */
+let wiredSocket: ReturnType<typeof getCommsSocket> | null = null;
+let pageWired = false;
+
+/** Listen for calls. Called at every sign-in and unlock. */
 export function wireCallSocket(): void {
-  if (wired) return;
-  wired = true;
   const s = getCommsSocket();
+  if (wiredSocket !== s) {
+    wiredSocket = s;
+    wireSocket(s);
+  }
+  if (!pageWired) {
+    pageWired = true;
+    wirePage();
+  }
   resumeCallUploads();
+  catchUp(true);
+}
+
+function wireSocket(s: ReturnType<typeof getCommsSocket>): void {
 
   s.on("call:ringing", (p: { call_id: string; group_id?: string; from: { user_id: string; name?: string | null }; ring_timeout_s?: number; recording_enabled?: boolean; noise_suppression?: boolean }) => {
     const shown = presentIncoming({
@@ -1186,7 +1429,17 @@ export function wireCallSocket(): void {
   // The caller's other tabs: this user is calling from another device.
   s.on("call:ringing_sent", (p: { call_id: string; to?: { user_id: string; name?: string | null } }) => {
     if (!p || !p.call_id || state.call?.call_id === p.call_id) return;
+    // This tab is dialling, and the event outran the answer to its own dial:
+    // it marked its own call as another device's, and nothing took that back.
+    if (phaseNow() === "dialing" || overCalls.has(p.call_id)) return;
     set({ elsewhere: { callId: p.call_id, peerName: p.to?.name ?? null, status: "ringing" } });
+  });
+
+  // Somebody rang me while I was on a call, and was told so. A quiet line with
+  // their name; the call itself is kept as a missed one, with Call Back.
+  s.on("call:busy", (p: { call_id: string; group_id: string; from?: { user_id: string; name?: string | null } }) => {
+    if (!p?.call_id || !p.from || p.from.user_id === currentUserId() || !holding()) return;
+    set({ calledMeanwhile: { callId: p.call_id, groupId: p.group_id, name: p.from.name ?? null } });
   });
 
   s.on("call:offer", (p: { call_id: string; sdp: string }) => {
@@ -1244,28 +1497,26 @@ export function wireCallSocket(): void {
     }
     if (state.call?.call_id !== id) {
       if (state.elsewhere?.callId === id) set({ elsewhere: { ...state.elsewhere, status: "in_call" } });
+      else void askCurrent(true);
       return;
     }
-    // This device was ringing and another device of mine answered (E8).
+    // This device was ringing and another device of mine answered (E8): from
+    // now on I am on a call that this one does not hold.
     if (state.phase === "incoming") {
+      const peerName = state.peerName;
       endRingLocally(id, "answered_elsewhere");
+      set({ elsewhere: { callId: id, peerName, status: "in_call" } });
       return;
     }
     // Answered: the ring is over, so its countdown stops here. Left running,
     // it reaches zero under the live call and re-reads the row (syncFromRow).
-    clearRing();
-    if (state.phase === "outgoing") set({ phase: "connecting" });
+    if (engine) answered();
   });
 
   const onTerminal = (p: { call_id: string; status?: string; reason?: string; duration_seconds?: number | null; ended_at?: string | null }) => {
+    overCalls.add(p.call_id);
     if (state.elsewhere?.callId === p.call_id) set({ elsewhere: null });
     if (state.call?.call_id !== p.call_id) return;
-    handledRings.add(p.call_id);
-    // The other end hung up, or the sweep ended the call: the recorder's
-    // tail is uploaded exactly as if we had pressed hang-up.
-    finishRecording();
-    stopEngine();
-    void dismissRingNotification(p.call_id);
     const row: Call | null = state.call
       ? {
           ...state.call,
@@ -1275,8 +1526,7 @@ export function wireCallSocket(): void {
           ended_at: p.ended_at ?? state.call.ended_at ?? null,
         }
       : null;
-    set({ phase: "ended", call: row, endedReason: p.reason ?? "hangup" });
-    toIdleIfEnded(p.call_id);
+    endHere(p.call_id, { call: row, endedReason: p.reason ?? "hangup" });
   };
   s.on("call:summary_ready", (p: { call_id: string; status?: string; redraft?: boolean }) => {
     if (!p || !p.call_id) return;
@@ -1294,21 +1544,24 @@ export function wireCallSocket(): void {
   // A13: every moment this tab may have missed a `call:ringing` — now (the
   // socket may have connected before these handlers existed), each
   // (re)connect, the return to the foreground, and the network coming back.
-  s.on("connect", () => void reconcileRinging(true));
+  s.on("connect", () => catchUp(true));
   // The socket came back mid-call: what the other side sent meanwhile is
   // gone, so say where this microphone stands and ask for theirs.
   s.on("connect", () => {
     if (engine && state.call && state.phase === "in_call") announceMute(state.call.call_id, true);
   });
-  void reconcileRinging(true);
+}
+
+/** What the page itself tells us: once, for its life. */
+function wirePage(): void {
   if (typeof document !== "undefined") {
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible") void reconcileRinging();
+      if (document.visibilityState === "visible") catchUp(false);
     });
   }
   if (typeof window !== "undefined") {
-    window.addEventListener("focus", () => void reconcileRinging());
-    window.addEventListener("online", () => void reconcileRinging(true));
+    window.addEventListener("focus", () => catchUp(false));
+    window.addEventListener("online", () => catchUp(true));
   }
   if (typeof navigator !== "undefined" && navigator.serviceWorker?.addEventListener) {
     navigator.serviceWorker.addEventListener("message", (ev: MessageEvent) => onWorkerMessage(ev.data as WorkerMessage));
@@ -1419,12 +1672,10 @@ async function hydrateFromLink(link: { callId: string; action: "accept" | "decli
       pendingLink = null;
       handledRings.add(link.callId);
       void dismissRingNotification(link.callId);
-      try {
-        const declined = await declineCall(link.callId);
+      const declined = await endOnServer({ callId: link.callId, what: "decline", key: null });
+      if (declined && (state.phase === "idle" || state.phase === "ended")) {
         set({ phase: "ended", call: declined, peerName: row.caller_name || null, endedReason: declined.end_reason ?? "declined" });
         toIdleIfEnded(link.callId);
-      } catch (err) {
-        swallowServerEnded(err);
       }
       return;
     }
@@ -1459,7 +1710,3 @@ export function clearSummaryNotice(): void {
   set({ summaryNotice: null });
 }
 
-/** The shell has shown the "on another device" status. */
-export function clearElsewhere(): void {
-  set({ elsewhere: null });
-}
