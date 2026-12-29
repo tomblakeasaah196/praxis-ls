@@ -109,11 +109,11 @@ const list = (client, userId, { status = "LIVE", connectionId = null, limit = 10
             (SELECT count(*) FROM email_server_draft o
               WHERE o.email_connection_id = d.email_connection_id AND o.status = d.status
                 AND (o.email_server_draft_id = d.email_server_draft_id OR ${SAME}))::int AS versions,
-            ARRAY(SELECT DISTINCT u.full_name FROM email_draft e JOIN app_user u ON u.user_id = e.user_id
+            ARRAY(SELECT DISTINCT u.full_name FROM email_draft e JOIN person_seen u ON u.user_id = e.user_id
                    WHERE e.email_server_draft_id = d.email_server_draft_id AND e.user_id <> $1) AS continued_by
        FROM email_server_draft d
        JOIN email_connection c ON c.email_connection_id = d.email_connection_id
-       LEFT JOIN app_user su ON su.user_id = d.sent_by
+       LEFT JOIN person_seen su ON su.user_id = d.sent_by
       WHERE ${visible()} AND d.status = $2 AND ($3::uuid IS NULL OR d.email_connection_id = $3)
         AND NOT EXISTS (SELECT 1 FROM email_server_draft o
                          WHERE o.email_connection_id = d.email_connection_id AND o.status = d.status AND ${SAME}
@@ -128,7 +128,7 @@ const list = (client, userId, { status = "LIVE", connectionId = null, limit = 10
 const getVisible = (client, userId, id) =>
   client.query(
     `SELECT ${COLS}, su.full_name AS sent_by_name
-       FROM email_server_draft d LEFT JOIN app_user su ON su.user_id = d.sent_by
+       FROM email_server_draft d LEFT JOIN person_seen su ON su.user_id = d.sent_by
       WHERE d.email_server_draft_id = $2 AND ${visible()}`,
     [userId, id],
   ).then((r) => r.rows[0] || null);
@@ -147,7 +147,7 @@ const ownContinuation = (client, userId, id) =>
 
 const continuedBy = (client, userId, id) =>
   client.query(
-    `SELECT DISTINCT u.full_name FROM email_draft e JOIN app_user u ON u.user_id = e.user_id
+    `SELECT DISTINCT u.full_name FROM email_draft e JOIN person_seen u ON u.user_id = e.user_id
       WHERE e.email_server_draft_id = $1 AND e.user_id <> $2 ORDER BY 1`,
     [id, userId],
   ).then((r) => r.rows.map((x) => x.full_name));
@@ -170,7 +170,7 @@ const continuations = (client, userId, draftIds) =>
             e.has_own_signature, su.full_name AS sent_by_name, COALESCE(d.version, '') <> COALESCE(e.server_draft_version, '') AS changed
        FROM email_draft e
        JOIN email_server_draft d ON d.email_server_draft_id = e.email_server_draft_id
-       LEFT JOIN app_user su ON su.user_id = d.sent_by
+       LEFT JOIN person_seen su ON su.user_id = d.sent_by
       WHERE e.user_id = $1 AND e.email_draft_id = ANY($2::uuid[])`,
     [userId, draftIds],
   ).then((r) => r.rows) : Promise.resolve([]));
@@ -183,7 +183,7 @@ const forSend = (client, userId, draftId) =>
     `SELECT d.email_server_draft_id, d.answers_message_id, d.status, d.version, d.written_in, d.sent_at,
             e.server_draft_version, e.has_own_signature,
             (SELECT m.email_thread_id FROM email_message m WHERE m.email_message_id = d.answers_message_id) AS answers_thread_id,
-            (SELECT full_name FROM app_user WHERE user_id = d.sent_by) AS sent_by_name
+            (SELECT full_name FROM person_seen WHERE user_id = d.sent_by) AS sent_by_name
        FROM email_draft e JOIN email_server_draft d ON d.email_server_draft_id = e.email_server_draft_id
       WHERE e.email_draft_id = $2 AND e.user_id = $1
         FOR UPDATE OF d`,
@@ -192,7 +192,7 @@ const forSend = (client, userId, draftId) =>
 
 const sentState = (client, id) =>
   client.query(
-    `SELECT d.sent_at, u.full_name AS sent_by_name FROM email_server_draft d LEFT JOIN app_user u ON u.user_id = d.sent_by
+    `SELECT d.sent_at, u.full_name AS sent_by_name FROM email_server_draft d LEFT JOIN person_seen u ON u.user_id = d.sent_by
       WHERE d.email_server_draft_id = $1`,
     [id],
   ).then((r) => r.rows[0] || null);
@@ -204,7 +204,7 @@ const sentState = (client, id) =>
  */
 const beingSent = (client, id, draftId) =>
   client.query(
-    `SELECT u.full_name FROM email_send_queue q LEFT JOIN app_user u ON u.user_id = q.user_id
+    `SELECT u.full_name FROM email_send_queue q LEFT JOIN person_seen u ON u.user_id = q.user_id
       WHERE q.email_server_draft_id = $1 AND q.email_draft_id IS DISTINCT FROM $2
         AND q.status IN ('HELD','QUEUED','SENDING')
       LIMIT 1`,

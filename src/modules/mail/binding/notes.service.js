@@ -17,7 +17,7 @@ const list = (client, threadId) =>
   client.query(
     `SELECT n.*, u.full_name AS author_name
        FROM email_thread_note n
-       JOIN app_user u ON u.user_id = n.author_user_id
+       JOIN person_seen u ON u.user_id = n.author_user_id
       WHERE n.email_thread_id = $1 AND n.deleted_at IS NULL
       ORDER BY n.created_at`,
     [threadId],
