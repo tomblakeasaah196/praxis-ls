@@ -282,28 +282,5 @@ A scan becomes searchable by itself, on our own server, for free. Nobody is aske
 Measured on 29/12/2026 on official scans, on a busy laptop: 9 to 24 seconds a page, 1 to 9% of words
 doubtful, no page bad enough for Praxis AI. No screen says OCR: it says searchable.
 
-### The reader
-
-Read opens the text over the whole screen: chapters on the left, search inside, go to a page, zoom, dark
-pages, French or English, and Exit Full Screen. The same reader (`client/src/components/reader/`) opens
-from **Full Screen** on every PDF of the Library, where the small view stays as it was.
-
-- **It covers the app's own bar**, so nothing sits over the text. In the installed app a strip as high
-  as the window's buttons stays above its header (`.reader` in `client/src/index.css`).
-- **Where each person stopped** is kept per file in `reading_place`, in the company's database, for
-  Included texts too. A link to a page wins over it. Nobody sees another person's place.
-- **A link opens one page**: `/library/learning?focus=<document>&read=<file>&page=<n>`, or
-  `/library/documents?focus=<document>&page=<n>`.
-- **Search** ignores capitals and accents (`packages/shared/rules/find-words.js`). In Learning the server
-  holds the words and answers which pages have them; for another PDF the browser reads its pages one by
-  one. Both count the same way. A scan says it is one, never Not Found.
-- **Only the pages being read are fetched**, in pieces of 256 KB. A PDF lists its pages in a tree spread
-  over the file, and a browser walks that tree, so page 1 of a 45 MB text used to fetch all 45 MB. When a
-  file's words are read, the server also writes its **page map** (`src/services/pdf-map.js`): the same
-  tree, gathered in the form of a PDF update. The browser places it after the file's last byte, and page 1
-  then costs about 0.6 MB. The stored file is never changed. A file with no map opens all the same, with
-  more to fetch.
-- A connection that drops says so, with Try Again, and the pages come back by themselves when it returns.
-
 Rules: `packages/shared/rules/reference.js`. Server: `src/modules/vault/reference/`. Tests:
 `tests/integration/reference-library.test.js`.
