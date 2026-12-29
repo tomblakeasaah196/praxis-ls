@@ -999,6 +999,22 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `RECORDING_TOO_LARGE` | 413 | — |
 | `RECORD_REQUIRED` | 422 | — |
 | `REFERENCED` | 409 | — |
+| `REFERENCE_DRAFT_EXISTS` | 409 | — |
+| `REFERENCE_FILE_LOCKED` | — | — |
+| `REFERENCE_FILE_REFUSED` | 422 | — |
+| `REFERENCE_FILE_TOO_LARGE` | 413 | — |
+| `REFERENCE_LANGUAGE_TWICE` | — | — |
+| `REFERENCE_LAST_FILE` | — | — |
+| `REFERENCE_NOT_FOUND` | 404 | — |
+| `REFERENCE_NOT_MOVABLE` | — | — |
+| `REFERENCE_NOT_PUBLISHED` | 409 | — |
+| `REFERENCE_NOT_READY` | 422 | — |
+| `REFERENCE_PIECES_MISSING` | 422 | — |
+| `REFERENCE_PIECE_REFUSED` | 422 | — |
+| `REFERENCE_PUBLISHED` | 409 | — |
+| `REFERENCE_REPLACED` | — | — |
+| `REFERENCE_STILL_READING` | 409 | — |
+| `REFERENCE_UPLOAD_NOT_FOUND` | 404, 409 | — |
 | `REFUND_THE_DEPOSIT` | — | — |
 | `REFUND_USED` | — | — |
 | `REF_COLLISION_RETRY_EXHAUSTED` | 500 | — |

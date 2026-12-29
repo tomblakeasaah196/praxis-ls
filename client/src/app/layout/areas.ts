@@ -41,6 +41,13 @@ export type AreaSection = {
 };
 
 /**
+ * Areas where everyone who can sign in has something (Library: Learning), so
+ * they are shown under the first verb a person holds when it is not the area's
+ * own `family`.
+ */
+export const FOR_EVERYONE: ReadonlySet<string> = new Set(["library"]);
+
+/**
  * A section offered only to a person who may DO something, not just read the
  * area. Kept beside AREAS rather than in a section literal, because the Help
  * Center's twin of this file (packages/shared/guide/areas.js) reads sections
@@ -384,10 +391,16 @@ export const AREAS: Area[] = [
     // No overview page of its own: the area opens on Documents, with its tab
     // marked (Library audit X-05, owner decision D5, 15/12/2026).
     to: "/library/documents",
+    // Everyone reads the Learning tab, with no grant of any kind (owner,
+    // 29/12/2026), so for many people it is the only tab here and nothing votes
+    // for a family: the area names its own.
+    family: "configure",
     // The document library on its own, right after Master Data (Configure
     // review Q2, CFG-07). Search by reference lives in its one search box (Q4).
     sections: [
       { key: "documents", label: "Documents" },
+      // Official texts, ours and the company's own (doc/DOCUMENT_LIBRARY.md §12).
+      { key: "learning", label: "Learning" },
       { key: "trash", label: "Trash" },
     ],
   },

@@ -13,21 +13,32 @@ import { KeepQueryRedirect } from "@/app/keep-query-redirect";
 import { hubTabs } from "@/app/layout/areas";
 import { menuName } from "@/lib/i18n";
 import { DocumentsPage } from "@/features/vault/documents";
+import { useShell } from "@/app/layout/shell-context";
+import { useCanOpenRoute } from "@/lib/route-access";
+import { ReferencePage } from "./reference/page";
 import { TrashPage } from "./trash";
 
 // Trash (DOC-15) is offered only to whoever may remove a document
 // (areas.ts SECTION_NEEDS); TabbedHub and the ribbon both ask.
 const TABS = hubTabs("/library", {
   documents: DocumentsPage,
+  learning: ReferencePage,
   trash: TrashPage,
 });
 
 export function LibraryHub() {
   // Library has no overview of its own: /library opens Documents, its tab
   // marked, query string kept so a `?focus=` still opens its document
-  // (Library audit X-05, owner decision D5).
+  // (Library audit X-05, owner decision D5). Somebody with no Library module
+  // has Learning alone, which everyone reads, so it opens for them; until the
+  // answer about their access is here, neither is guessed.
   const { section } = useParams();
-  if (!section) return <KeepQueryRedirect to="/library/documents" />;
+  const { resolved } = useShell();
+  const canOpen = useCanOpenRoute();
+  if (!section) {
+    if (!resolved) return null;
+    return <KeepQueryRedirect to={canOpen("/library/documents") ? "/library/documents" : "/library/learning"} />;
+  }
   return <TabbedHub eyebrow={menuName("Library")} basePath="/library" tabs={TABS} />;
 }
 
