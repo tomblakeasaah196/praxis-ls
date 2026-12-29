@@ -48,6 +48,7 @@ import { EntityPicker } from "@/components/entity-picker";
 import * as api from "@/lib/masterdata-api";
 import { clientCategoryName } from "@/lib/names";
 import { useRequiredFields, requiredMessage, missingRequired } from "./required-fields";
+import { contactErrors } from "./contact-errors";
 import { sentForApproval } from "./pending-changes";
 import { FormSection } from "./form-section";
 
@@ -154,8 +155,9 @@ export function ClientForm({
     toRegistrationsPayload(reqs, asksNiu && noNiu ? { ...regs, NIU: "" } : regs, country);
 
   /**
-   * The company's required fields (Settings · Required Fields), said at each
-   * box. New only: the server asks them only when a client is created.
+   * The company's required fields (Settings · Required Fields), and a contact
+   * the server would refuse, said at each box. New only: the server asks them
+   * only when a client is created.
    * Returns false when something is missing.
    */
   function checkRequired(): boolean {
@@ -178,8 +180,12 @@ export function ClientForm({
         next[key] = requiredMessage(key);
       }
     }
+    const { name: noName, email, phone } = contactErrors(contact);
+    if (noName) next["contacts.billing"] = noName;
+    if (email) next.contact_email = email;
+    if (phone) next.contact_phone = phone;
     setLocal(next);
-    return missing.length === 0;
+    return missing.length === 0 && !noName && !email && !phone;
   }
 
   const requiredKinds = ["NIU", "RCCM"].filter((k) => req(k.toLowerCase()));
@@ -388,7 +394,7 @@ export function ClientForm({
                   placeholder="Awa Njoya" // @french:keep a sample name
                 />
               </Field>
-              <Field label={tr("Contact Email")} htmlFor="client-contact-email">
+              <Field label={tr("Contact Email")} htmlFor="client-contact-email" error={local.contact_email}>
                 <Input
                   id="client-contact-email"
                   type="email"
@@ -397,7 +403,7 @@ export function ClientForm({
                   placeholder={tr("billing@client.cm")}
                 />
               </Field>
-              <Field label={tr("Contact Phone")} htmlFor="client-contact-phone">
+              <Field label={tr("Contact Phone")} htmlFor="client-contact-phone" error={local.contact_phone}>
                 <Input
                   id="client-contact-phone"
                   type="tel"

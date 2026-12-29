@@ -91,4 +91,22 @@ describe("Create Client", () => {
       expect(screen.getByTestId("dossier")).toHaveTextContent(NEW.client_id),
     );
   });
+
+  it("says at its own box what is wrong with the first contact, before anything is sent (PPL-23)", async () => {
+    const user = userEvent.setup();
+    renderScreen(<ClientsPage />, { path: "/master/clients" });
+    await user.click(await screen.findByRole("button", { name: /new client/i }));
+    await user.type(await screen.findByPlaceholderText("Acme SA"), NEW.name);
+    await user.type(screen.getByLabelText(/^Phone/), "+237690000000");
+    await user.type(screen.getByLabelText(/^Contact Name/), "Awa Njoya");
+    const email = screen.getByLabelText(/^Contact Email/);
+    await user.type(email, "awa@client");
+    await user.click(screen.getByRole("button", { name: /create client/i }));
+    await waitFor(() => expect(email).toHaveAccessibleDescription("Enter a valid email address."));
+    expect(server.posted).toBe(0);
+
+    await user.type(email, ".cm");
+    await user.click(screen.getByRole("button", { name: /create client/i }));
+    await waitFor(() => expect(server.posted).toBe(1));
+  });
 });

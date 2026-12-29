@@ -184,6 +184,30 @@ describe("New Supplier", () => {
       primary_contact: { name: "Jean Fotso" },
     });
   });
+
+  it("says at its own box what is wrong with the first contact, and drops nothing typed there (PPL-23)", async () => {
+    const user = userEvent.setup();
+    renderScreen(<SupplierForm row={null} onClose={() => {}} onSaved={() => {}} />);
+    await user.type(await screen.findByPlaceholderText("Bolloré Transport SA", {}, SLOW), "Kribi Fuel SARL");
+    await user.type(screen.getByLabelText(/^Industry/), "Fuel");
+    const email = screen.getByLabelText(/^Contact Email/);
+    const phone = screen.getByLabelText(/^Contact Phone/);
+    await user.type(email, "jean.fotso");
+    await user.type(phone, "699");
+    await user.click(screen.getByRole("button", { name: /create supplier/i }));
+    expect(await screen.findByText("Enter the contact's name, or empty the email and the phone.", {}, SLOW)).toBeInTheDocument();
+    expect(email).toHaveAccessibleDescription("Enter a valid email address.");
+    expect(phone).toHaveAccessibleDescription("Enter a phone number in international format, e.g. +237690000000.");
+    expect(sent).toHaveLength(0);
+
+    await user.type(screen.getByLabelText(/^Contact Name/), "Jean Fotso");
+    await user.type(email, "@supplier.cm");
+    await user.clear(phone);
+    await user.type(phone, "+237 6 99 00 00 00");
+    await user.click(screen.getByRole("button", { name: /create supplier/i }));
+    await waitFor(() => expect(writes()).toEqual(["POST /suppliers"]), SLOW);
+    expect(sent[0].body).toMatchObject({ primary_contact: { name: "Jean Fotso", email: "jean.fotso@supplier.cm", phone: "+237 6 99 00 00 00" } });
+  });
 });
 
 describe("Edit Supplier on a record with no legal name stored", () => {
