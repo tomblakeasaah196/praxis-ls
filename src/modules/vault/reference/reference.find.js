@@ -193,12 +193,15 @@ async function findPages(withDb, { question, lang = "en", within = null }) {
 
   const byMeaning = found.filter((p) => p.said < SAID && !p.head && !p.unsure);
   if (vector && byMeaning.length) await sentencesByMeaning(byMeaning, vector);
+  // Of the pages offered alone: the list of a tax code is long, and a question looks at many pages.
+  const chaptersOf = (p) => (p.scope === "own" ? withDb((c) => own.repo.chapters(c, p.file_id)) : included.repo.chapters(platformDb, p.file_id));
+  const chapters = new Map(await Promise.all(found.map(async (p) => [p, await chaptersOf(p)])));
   return found.map((p) => {
     const sentence = quoted(p);
     const at = { document_id: p.document_id, file_id: p.file_id, page: p.page };
     return {
       ...at, scope: p.scope, title_en: p.title_en, title_fr: p.title_fr, edition: p.label, language: p.language,
-      chapter: chapterAt(p.chapters, p.page, p.start_at + (p.sentence ? p.sentence.start : 0)), sentence, check_figures: unquoted(p) === "figures", link: shared.pageLink(at), shown: shared.pageLink({ ...at, words: sentence }),
+      chapter: chapterAt(chapters.get(p), p.page, p.start_at + (p.sentence ? p.sentence.start : 0)), sentence, check_figures: unquoted(p) === "figures", link: shared.pageLink(at), shown: shared.pageLink({ ...at, words: sentence }),
     };
   });
 }

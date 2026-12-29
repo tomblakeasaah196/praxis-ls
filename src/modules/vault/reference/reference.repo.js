@@ -385,7 +385,7 @@ function repoFor(scope) {
     const params = [within, articles, vector, model, limit];
     const words = queries.map((q, i) => `(p.terms @@ $${params.push(q)}::tsquery)::int * $${params.push(weights[i])}::float8`).join(" + ") || "0";
     const { rows } = await db.query(
-      `SELECT x.*, tsvector_to_array(p.terms) AS terms, w.words, w.unsure, w.places, f.language, ${CHAPTERS}, d.document_id, d.title_en, d.title_fr, e.label
+      `SELECT x.*, tsvector_to_array(p.terms) AS terms, w.words, w.unsure, w.places, f.language, d.document_id, d.title_en, d.title_fr, e.label
          FROM (
            SELECT * FROM (
              SELECT p.file_id, p.page, p.part, p.start_at, p.end_at, COALESCE(p.terms @@ $2::tsquery, false) AS head,
