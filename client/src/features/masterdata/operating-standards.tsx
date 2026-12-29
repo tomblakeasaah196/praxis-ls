@@ -110,7 +110,9 @@ function ListHead({ list, count, q, onSearch, filters, onAdd }: {
 }
 
 const nothing = (q: string, canAdd: boolean) =>
-  q ? { title: tv("Nothing matches “{{q}}”.", { q }) } : { title: tr("Nothing yet"), hint: canAdd ? tr("Add your first value.") : undefined };
+  q
+    ? { title: tv("Nothing matches “{{q}}”.", { q }) }
+    : { title: tr("Nothing yet"), hint: canAdd ? tr("Add your first value.") : undefined }; // @prose:keep what an empty list says, a sentence here as everywhere
 
 const WHAT_STOPS = "Forms stop offering it. What already uses it keeps it, and you can activate it again.";
 
