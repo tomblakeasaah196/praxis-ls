@@ -151,6 +151,8 @@ function askedOf(question) {
     words: [...said.map((w) => [...new Set([stem(w), stemFr(w)])]), ...groups],
     articles: [...new Set(articles.map((m) => articleKey(m[1], m[2])))],
     amount: AMOUNT_ASKED.test(text),
+    /** The abbreviations among them: a chapter called by one is where to look. */
+    names: groups,
     measure: [...said.map((w) => AMOUNT_ASKED.test(w)), ...groups.map(() => false)],
   };
 }

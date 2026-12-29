@@ -24,6 +24,7 @@ const platformDb = require("../../../services/platform/db");
 const embeddings = require("../../../services/ai/embeddings.service");
 const { isVectorizationOn } = require("../../../services/ai/memory-access");
 const { ARTICLE, sentences, termsOf, askedOf } = require("./reference.passages");
+const { says } = require("./reference.abbreviations");
 const { rank, rarity } = require("./reference.ranking");
 const { unzip } = require("./reference.scan");
 const { included, own } = require("./reference.service");
@@ -55,6 +56,18 @@ function chaptersAt(chapters, page, at) {
   return open.filter(Boolean);
 }
 
+const keyOf = (r) => `${r.file_id}:${r.page}:${r.part}`;
+
+/** The pages of the chapters called by one of `names`: under "Société à responsabilité limitée" the articles say "la société". */
+function named({ file_id, pages, chapters }, names) {
+  return chapters.flatMap((c, i) => {
+    const terms = termsOf(c.title, null);
+    if (!names.some((forms) => says(forms, (t) => terms.has(t)))) return [];
+    const next = chapters.slice(i + 1).find((o) => (o.depth || 0) <= (c.depth || 0));
+    return [{ file_id, first: c.page, last: next ? next.page : pages }];
+  });
+}
+
 /** The best passages of one shelf. */
 async function onShelf(engine, db, scope, { asked, vector, model, within }) {
   const queries = asked.words.map(query);
@@ -62,14 +75,19 @@ async function onShelf(engine, db, scope, { asked, vector, model, within }) {
   if (!total) return [];
   const weights = rarity(total, counts);
   const sum = weights.reduce((a, b) => a + b, 0) || 1;
-  const rows = await engine.repo.nearest(db, {
+  const chapters = new Map((await engine.repo.shelfChapters(db, within)).map((f) => [f.file_id, f]));
+  const about = {
     queries, weights: weights.map((w) => w / sum), articles: asked.articles.length ? query(asked.articles) : null,
     vector: vector ? `[${vector.join(",")}]` : null, model: vector ? model : null, within, limit: LOOKED_AT,
-  });
-  const chapters = new Map();
-  for (const { file_id: id } of rows) if (!chapters.has(id)) chapters.set(id, await engine.repo.chapters(db, id));
+  };
+  const rows = await engine.repo.nearest(db, about);
+  const inside = asked.names.length ? [...chapters.values()].flatMap((f) => named(f, asked.names)) : [];
+  if (inside.length) {
+    const had = new Set(rows.map(keyOf));
+    rows.push(...(await engine.repo.nearest(db, { ...about, inside })).filter((r) => !had.has(keyOf(r))));
+  }
   const list = rows.map((r) => ({
-    ...r, scope, chapters: chapters.get(r.file_id), under: termsOf(chaptersAt(chapters.get(r.file_id), r.page, r.start_at).join(" "), null), text: r.words.slice(r.start_at, r.end_at), terms: new Set(r.terms), title: termsOf(`${r.title_en || ""} ${r.title_fr || ""}`, null),
+    ...r, scope, chapters: chapters.get(r.file_id).chapters, under: termsOf(chaptersAt(chapters.get(r.file_id).chapters, r.page, r.start_at).join(" "), null), text: r.words.slice(r.start_at, r.end_at), terms: new Set(r.terms), title: termsOf(`${r.title_en || ""} ${r.title_fr || ""}`, null),
   }));
   return rank(list, asked, weights);
 }

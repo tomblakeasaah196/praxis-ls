@@ -34,6 +34,9 @@ const FIGURE = new RegExp(`(?:\\d|\\b(?:${NUMBER_WORDS}))\\s*\\)?\\s*(?:clear\\s
 /** "The rates are fixed as follows:": the figure is in the lines after it, this near. */
 const FOLLOWS = 250;
 
+/** The law on it, before a law that only mentions it: a chapter called by the abbreviation asked for. */
+const ABOUT = 0.2;
+
 /** What a word of the question is still worth in a document whose name says it. */
 const NAMED = 0.2;
 
@@ -76,8 +79,9 @@ function rank(list, asked, weights) {
       const more = asked.words.some((forms, i) => worth[i] === weights[i]);
       const s = bestSentence(p, asked, worth, more);
       const said = 0.65 * words + 0.35 * (s ? s.share : 0);
+      const about = asked.names.some((forms) => says(forms, (t) => Boolean(p.under?.has(t))));
       const near = p.similarity === null || p.similarity === undefined ? null : Math.min(1, Math.max(0, (p.similarity - FAR) / (NEAR - FAR)));
-      const score = (near === null ? said : 0.45 * said + 0.55 * near) + (p.head ? 0.6 : 0) + (s && s.figure && s.share > 0 ? 0.12 : 0);
+      const score = (near === null ? said : 0.45 * said + 0.55 * near) + (p.head ? 0.6 : 0) + (s && s.figure && s.share > 0 ? 0.12 : 0) + (about ? ABOUT : 0);
       // Asked for an article and nothing else, only the article answers. Else at least one word that the name does not say.
       const own = asked.words.some((forms, i) => (!more || worth[i] === weights[i]) && says(forms, (t) => p.terms.has(t)));
       const answers = p.head || (own && (more || !asked.articles.length) && words >= ENOUGH_WORDS) || (near !== null && p.similarity >= ENOUGH_MEANING);
