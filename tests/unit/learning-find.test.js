@@ -5,7 +5,7 @@
  * in the shapes the official texts have. Through the database and the routes:
  * tests/integration/reference-library.test.js.
  */
-const { sentences, passages, askedOf } = require("../../src/modules/vault/reference/reference.passages");
+const { sentences, passages, termsOf, askedOf } = require("../../src/modules/vault/reference/reference.passages");
 const { rank, rarity } = require("../../src/modules/vault/reference/reference.ranking");
 const { says, takeOut } = require("../../src/modules/vault/reference/reference.abbreviations");
 
@@ -13,7 +13,6 @@ const said = (text) => sentences(text).map((s) => text.slice(s.start, s.end).rep
 
 /** Rank the passages of some pages, as the search does. */
 function find(question, pages, { language = "fr", title = "", similarity } = {}) {
-  const { termsOf } = require("../../src/modules/vault/reference/reference.passages");
   const asked = askedOf(question);
   const all = pages.flatMap((text, i) => passages(text, language).map((p) => ({
     page: i + 1, text: text.slice(p.start, p.end), language, terms: new Set(p.terms), title: termsOf(title, null),
@@ -87,6 +86,23 @@ describe("a name people ask in four letters", () => {
     expect(find("capital minimum des sociétés à responsabilité limitée", ["Le capital minimum d'une SARL est fixé par la loi du pays."])[0].page).toBe(1);
     expect(find("Quel est le taux de la TVA ?", ["Article 142.- Le taux de la taxe sur la valeur ajoutée est fixé à 17,5 %.", "La taxe est due sur la valeur des biens."])[0].page).toBe(1);
     expect(find("What is the rate of VAT?", ["Section 142.- The rate of value-added tax shall be 17.5 %."], { language: "en" })[0].page).toBe(1);
+  });
+
+  it("knows a rate given in the lines after, and an amount of money as a figure", () => {
+    expect(find("taux de la TVA", [
+      "Article 80.- Le taux des centimes additionnels est de dix pour cent (10 %) de la taxe sur la valeur ajoutée des communes.",
+      "Article 142.- Les taux de la taxe sur la valeur ajoutée sont fixés de la manière suivante :\na) taux général : 17,5 %\nb) taux réduit : 10 %",
+    ]).map((p) => p.page).sort()).toEqual([1, 2]);
+    expect(find("Quel est le capital minimum ?", ["Article 311.- Le capital social est d'un million (1.000.000) de francs CFA au moins."])[0].page).toBe(1);
+  });
+
+  it("puts the chapter called by it before a law that only mentions it", () => {
+    const asked = askedOf("Capital minimum d'une SARL");
+    const p = (text, under) => ({ text, language: "fr", terms: termsOf(text, "fr"), title: new Set(), under: termsOf(under, null), head: false, similarity: null });
+    const elsewhere = p("Article 177.- Une société à responsabilité limitée ne peut posséder d'actions d'une société qui détient dix pour cent (10%) de son capital.", "LIENS DE DROIT ENTRE LES SOCIÉTÉS");
+    const itself = p("Article 311.- Le capital social doit être d'un million (1.000.000) de francs CFA au moins.", "LIVRE 3. SOCIÉTÉ À RESPONSABILITÉ LIMITÉE");
+    expect(rank([elsewhere, itself], asked, [2.8, 4.3, 4.3])[0].text).toBe(itself.text);
+    expect(rank([{ ...itself, under: undefined }], asked, [2.8, 4.3, 4.3])[0]?.score || 0).toBeLessThan(rank([itself], asked, [2.8, 4.3, 4.3])[0].score);
   });
 
   it("needs every word of the full name: a company is not a SARL", () => {

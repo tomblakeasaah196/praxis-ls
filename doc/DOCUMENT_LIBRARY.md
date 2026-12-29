@@ -328,8 +328,15 @@ A question in French or English opens the right page and shows the sentence that
   then every fifteen minutes) learns the Included texts on our account, once for every company. A company's
   own are learnt with its AI memory (`ai-memory-refresh`), and only when `ai.vectorization` is on: off,
   nothing of them is sent anywhere, and they are still found by their words.
+- **Four letters or the full name** (`reference.abbreviations.js`): SARL, SA, SAS, SNC, GIE, TVA, IS, IRPP and CNPS,
+  with their English ones, find what the law writes in full, and the other way round. A chapter called by
+  that name is looked into and comes first: in "Société à responsabilité limitée" the articles say "la
+  société". SA, SAS, IS and PIT are words too, so they are asked for in capitals.
 - **Hard to read, never quoted.** A page marked `unsure` is opened and not quoted, and so is a sentence that
   holds one `doubtful` word (Scans, below).
+- **No figure from a scan.** A 6 read for an 8 looks as sure as the right one. On a page read from a picture, a
+  sentence with a figure or a date is not given: the page is opened, and the person is told to check it there
+  (`check_figures`). The number of the article it begins with is left out, not counted.
 
 ### Ask to Read
 
