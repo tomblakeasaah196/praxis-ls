@@ -56,6 +56,7 @@ const keys = require("./backup-crypto.service");
 const ladder = require("./backup-ladder");
 const backupRuns = require("./backup.service");
 const restoreMemory = require("./restore-memory");
+const stop = require("./backup-stop");
 const dbCredentials = require("../tenant/db-credential.service");
 const { config } = require("../../config/env");
 const { logger } = require("../../config/logger");
@@ -93,9 +94,13 @@ function quoteIdent(name) {
  * the bytes on disk matching the bytes that passed. A producer that fails
  * half-way still closes its stdout, and age then writes a perfectly valid
  * encryption of half a dump, so the exit code is what tells the two apart.
+ *
+ * `signal` ends it early (backup-stop.js): the producer is ended, the partial
+ * file is removed, and BackupInterrupted is thrown.
  */
-async function encryptChildToFile(start, recipient, destFile) {
+async function encryptChildToFile(start, recipient, destFile, signal) {
   await fs.mkdir(path.dirname(destFile), { recursive: true });
+  stop.check(signal);
   const tmp = `${destFile}.partial`;
   // `start` spawns the producer HERE, after every await, and its output is
   // piped in the same tick. Spawning it first and awaiting anything before the
@@ -105,13 +110,15 @@ async function encryptChildToFile(start, recipient, destFile) {
   const { child, exited: childExited } = start();
   const enc = keys.encryptStream(recipient);
   const tap = new Tap();
+  const parts = [
+    pipeline(child.stdout, enc.input, { signal }),
+    pipeline(enc.output, tap, fsSync.createWriteStream(tmp, { mode: 0o600 }), { signal }),
+    childExited,
+    enc.exited,
+  ];
+  const stopWatching = stop.endOnStop(signal, child);
   try {
-    await Promise.all([
-      pipeline(child.stdout, enc.input),
-      pipeline(enc.output, tap, fsSync.createWriteStream(tmp, { mode: 0o600 })),
-      childExited,
-      enc.exited,
-    ]);
+    await Promise.all(parts);
     const counted = tap.result();
     const st = await fs.stat(tmp);
     if (st.size !== counted.bytes) {
@@ -120,6 +127,13 @@ async function encryptChildToFile(start, recipient, destFile) {
     await fs.rename(tmp, destFile);
     return counted;
   } catch (err) {
+    if (stop.stopAsked(signal)) {
+      // Both processes have ended before the file is removed, so nothing can
+      // write it again, and none is left behind when the worker exits.
+      await Promise.allSettled(parts);
+      await fs.unlink(tmp).catch(() => {});
+      throw new stop.BackupInterrupted();
+    }
     try {
       child.kill("SIGKILL");
     } catch {
@@ -128,6 +142,8 @@ async function encryptChildToFile(start, recipient, destFile) {
     }
     await fs.unlink(tmp).catch(() => {});
     throw err;
+  } finally {
+    stopWatching();
   }
 }
 
@@ -203,15 +219,16 @@ function metAChange(err) {
   );
 }
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
 /** One database's dump, tried again when it met a change (above). */
 async function dumpDatabase(conn, recipient, destFile, opts = {}) {
-  const { tries = DUMP_TRIES, pauseMs = DUMP_PAUSE_MS, lockWaitMs = LOCK_WAIT_MS } = opts;
+  const { tries = DUMP_TRIES, pauseMs = DUMP_PAUSE_MS, lockWaitMs = LOCK_WAIT_MS, signal } = opts;
   for (let n = 1; ; n += 1) {
+    stop.check(signal);
     try {
-      return await dumpOnce(conn, recipient, destFile, lockWaitMs);
+      return await dumpOnce(conn, recipient, destFile, lockWaitMs, signal);
     } catch (err) {
+      // Whatever ended this try, a stop is why it is not tried again now.
+      stop.check(signal);
       if (!metAChange(err)) throw err;
       if (n >= tries) {
         const stopped = new Error(
@@ -224,7 +241,7 @@ async function dumpDatabase(conn, recipient, destFile, opts = {}) {
         { database: conn.database, tries: n, err: String(err.message).slice(0, 600) },
         "a backup met a change to the database: it let go and starts again",
       );
-      await sleep(pauseMs);
+      await stop.pause(pauseMs, signal);
     }
   }
 }
@@ -236,7 +253,7 @@ async function dumpDatabase(conn, recipient, destFile, opts = {}) {
  * (never through the pooler: a transaction pooler cannot hold the exporting
  * transaction open for pg_dump).
  */
-async function dumpOnce(conn, recipient, destFile, lockWaitMs) {
+async function dumpOnce(conn, recipient, destFile, lockWaitMs, signal) {
   const { Client } = require("pg");
   const { guardClient } = require("../../shared/db/db-outage");
   const client = guardClient(new Client({
@@ -287,6 +304,7 @@ async function dumpOnce(conn, recipient, destFile, lockWaitMs) {
     const counts = {};
     let rowsTotal = 0;
     for (const t of tables) {
+      stop.check(signal);
       const { rows } = await client.query(
         `SELECT count(*)::bigint AS n FROM ${quoteIdent(t.schema)}.${quoteIdent(t.name)}`,
       );
@@ -311,7 +329,7 @@ async function dumpOnce(conn, recipient, destFile, lockWaitMs) {
       ],
       { PGPASSWORD: conn.password },
     );
-    const written = await encryptChildToFile(start, recipient, destFile);
+    const written = await encryptChildToFile(start, recipient, destFile, signal);
     return { ...written, tables: counts, table_count: tables.length, rows: rowsTotal, largest };
   } finally {
     if (open) await client.query("COMMIT").catch(() => {});
@@ -459,14 +477,14 @@ async function copyToFile(start, destFile) {
 }
 
 /** Postgres roles and their password hashes, so a stand-in can recreate them. */
-async function writeGlobals(recipient, destFile) {
+async function writeGlobals(recipient, destFile, signal) {
   const c = platformConn();
   const start = () => run(
     config.PG_DUMPALL_BIN,
     ["--globals-only", `--host=${c.host}`, `--port=${c.port}`, `--username=${c.user}`, `--database=${c.database}`],
     { PGPASSWORD: c.password },
   );
-  return encryptChildToFile(start, recipient, destFile);
+  return encryptChildToFile(start, recipient, destFile, signal);
 }
 
 /* ── documents: copied once ──────────────────────────────────────────────── */
@@ -552,7 +570,7 @@ async function belowFloor(dir) {
  * own paths, encrypted. Refuses when writing it would take this disk below the
  * free-space floor (3 Dec 2026: the disk filled and took deploys down with it).
  */
-async function writeChunk({ chunkId, root, take, bytes, recipient }) {
+async function writeChunk({ chunkId, root, take, bytes, recipient, signal }) {
   const rel = `documents/${chunkId}.tar.age`;
   const dest = await store.localFile(rel);
   const free = await freeBytes(await store.localRoot());
@@ -569,6 +587,7 @@ async function writeChunk({ chunkId, root, take, bytes, recipient }) {
       () => run("tar", ["-c", "-f", "-", "-C", root, "-T", listFile]),
       recipient,
       dest,
+      signal,
     );
     return { chunk: { chunk_id: chunkId, path: rel, files: take.length, source_bytes: bytes, ...written }, taken: take };
   } finally {
@@ -595,7 +614,7 @@ async function listBucketDocuments() {
  * encrypted exactly like local files, and the staging folder removed.
  * Downloads from the bucket cost nothing.
  */
-async function writeBucketChunk(setId, recipient) {
+async function writeBucketChunk(setId, recipient, signal) {
   const storage = require("../storage.service");
   const files = await listBucketDocuments();
   const { rows } = await platformDb.query("SELECT storage_path, bytes, mtime_ms FROM platform.backup_document");
@@ -617,13 +636,17 @@ async function writeBucketChunk(setId, recipient) {
   }
   const stage = await fs.mkdtemp(path.join(backupRoot, ".staging-docs-"));
   try {
-    for (const f of take) await storage.bucket.downloadTo(f.storage_path, path.join(stage, f.storage_path));
+    for (const f of take) {
+      stop.check(signal);
+      await storage.bucket.downloadTo(f.storage_path, path.join(stage, f.storage_path));
+    }
     const w = await writeChunk({
       chunkId: `docs-${setId}`,
       root: stage,
       take: take.map((f) => ({ ...f, member: f.storage_path })),
       bytes,
       recipient,
+      signal,
     });
     if (w.refused) return { refused: w.refused, pending: pending + take.length, total_files: files.length, cap_left: 0, known };
     return { ...w, pending, total_files: files.length, cap_left: Math.max(0, capBytes - bytes), known };
@@ -633,8 +656,8 @@ async function writeBucketChunk(setId, recipient) {
 }
 
 /** New or changed documents in the live store, up to the chunk cap. */
-async function writeDocumentsChunk(setId, recipient) {
-  if (config.STORAGE_DRIVER === "s3") return writeBucketChunk(setId, recipient);
+async function writeDocumentsChunk(setId, recipient, signal) {
+  if (config.STORAGE_DRIVER === "s3") return writeBucketChunk(setId, recipient, signal);
   const root = path.resolve(config.STORAGE_LOCAL_PATH);
   const files = await walkDocuments(root);
   const { rows } = await platformDb.query("SELECT storage_path, bytes, mtime_ms FROM platform.backup_document");
@@ -648,6 +671,7 @@ async function writeDocumentsChunk(setId, recipient) {
     take: take.map((f) => ({ ...f, member: f.storage_path })),
     bytes,
     recipient,
+    signal,
   });
   if (w.refused) return { refused: w.refused, pending: pending + take.length, total_files: files.length, cap_left: 0, known };
   return { ...w, pending, total_files: files.length, cap_left: Math.max(0, capBytes - bytes), known };
@@ -665,7 +689,7 @@ async function writeDocumentsChunk(setId, recipient) {
  * with a live document. Removing `objects/` afterwards is a person's decision;
  * the Backups screen says when every file in it is held off the server.
  */
-async function writeLegacyChunk(setId, recipient, known, capLeft) {
+async function writeLegacyChunk(setId, recipient, known, capLeft, signal) {
   const root = path.join(await store.localRoot(), "objects");
   const files = await walkDocuments(root);
   if (!files.length) return { chunk: null, pending: 0, total: 0 };
@@ -674,7 +698,13 @@ async function writeLegacyChunk(setId, recipient, known, capLeft) {
     .map((f) => ({ ...f, member: f.storage_path, storage_path: `legacy:objects/${f.storage_path}` }));
   if (!candidates.length || capLeft <= 0) return { chunk: null, pending: candidates.length, total: files.length };
   const { take, bytes, pending } = pickChanged(candidates, new Map(), capLeft);
-  const w = await writeChunk({ chunkId: `docs-${setId}-legacy`, root, take, bytes, recipient });
+  const w = await writeChunk({ chunkId: `docs-${setId}-legacy`, root, take, bytes, recipient, signal }).catch((err) => {
+    // The set itself is nearly made, so a stop here only leaves this slice to
+    // the next one, like a slice that found no room.
+    if (stop.isInterrupted(err)) return { left: true };
+    throw err;
+  });
+  if (w.left) return { chunk: null, pending: candidates.length, total: files.length };
   if (w.refused) return { refused: w.refused, pending: candidates.length, total: files.length };
   return { ...w, pending, total: files.length };
 }
@@ -733,8 +763,11 @@ async function recordCopy(itemId, place, status, { bytes = null, error = null } 
  * the next run rather than left as a gap. Files are uploaded straight from
  * disk; nothing is re-encrypted, so the cloud copy is byte-for-byte the local
  * one and the recorded sha256 holds in both places.
+ *
+ * A stop (`signal`) ends it between two files or inside one, and writes no
+ * FAILED row: what the cloud does not have yet is still pending.
  */
-async function copyPendingToCloud() {
+async function copyPendingToCloud({ signal } = {}) {
   if (!(await store.cloud.configured())) return { configured: false, copied: 0, failed: 0 };
 
   const { rows: sets } = await platformDb.query(
@@ -760,10 +793,14 @@ async function copyPendingToCloud() {
   const upload = async (itemId, files) => {
     try {
       let bytes = 0;
-      for (const f of files) bytes += await copyFileToCloud(f);
+      for (const f of files) {
+        stop.check(signal);
+        bytes += await copyFileToCloud(f, signal);
+      }
       await recordCopy(itemId, "cloud", "OK", { bytes });
       copied++;
     } catch (err) {
+      if (stop.isInterrupted(err)) throw err;
       failed++;
       errors.push(`${itemId}: ${err.message}`);
       await recordCopy(itemId, "cloud", "FAILED", { error: err.message }).catch(() => {});
@@ -792,25 +829,27 @@ const cloudRetry = { delayMs: 20_000 };
  * holds the key, the copy counts only if it is provably this file
  * (`sameAsOurs`); a different file under our name is raised, never accepted.
  */
-async function copyFileToCloud(f) {
+async function copyFileToCloud(f, signal) {
   const there = await store.cloud.head(f.path);
-  if (there) return sameAsOurs(f, there);
+  if (there) return sameAsOurs(f, there, signal);
 
   let lastErr = null;
   for (let attempt = 1; attempt <= CLOUD_ATTEMPTS; attempt++) {
     try {
       const src = fsSync.createReadStream(await store.localFile(f.path));
-      const put = await store.cloud.putStream(src, f.path, { sha256: f.sha256 || null });
+      const put = await store.cloud.putStream(src, f.path, { sha256: f.sha256 || null, signal });
       if (f.sha256 && put.checksum !== f.sha256) {
         throw new Error(`${f.path}: the cloud copy's checksum does not match the local file`);
       }
       return put.bytes;
     } catch (err) {
+      stop.check(signal);
       lastErr = err;
       logger.warn({ err, key: f.path, attempt }, "cloud backup upload attempt failed");
       const landed = await store.cloud.head(f.path).catch(() => null);
-      if (landed) return sameAsOurs(f, landed);
-      if (attempt < CLOUD_ATTEMPTS) await new Promise((r) => setTimeout(r, cloudRetry.delayMs * attempt));
+      if (landed) return sameAsOurs(f, landed, signal);
+      if (attempt < CLOUD_ATTEMPTS) await stop.pause(cloudRetry.delayMs * attempt, signal);
+      stop.check(signal);
     }
   }
   throw lastErr;
@@ -822,7 +861,7 @@ async function copyFileToCloud(f) {
  * it carries one, otherwise by reading the object back and hashing it. Returns
  * its size when it is; throws, naming both, when it is not.
  */
-async function sameAsOurs(f, there) {
+async function sameAsOurs(f, there, signal) {
   const localPath = await store.localFile(f.path);
   const ourBytes = f.bytes !== null && f.bytes !== undefined ? Number(f.bytes) : (await fs.stat(localPath)).size;
   if (Number(there.bytes) !== ourBytes) {
@@ -830,8 +869,8 @@ async function sameAsOurs(f, there) {
       `${f.path}: the bucket already holds a different file under this name (${there.bytes} bytes, ours ${ourBytes}), and its lock keeps it`,
     );
   }
-  const ourSha = f.sha256 || (await sha256Of(fsSync.createReadStream(localPath)));
-  const theirSha = there.sha256 || (await sha256Of(await store.cloud.openStream(f.path)));
+  const ourSha = f.sha256 || (await sha256Of(fsSync.createReadStream(localPath), signal));
+  const theirSha = there.sha256 || (await sha256Of(await store.cloud.openStream(f.path), signal));
   if (theirSha !== ourSha) {
     throw new Error(`${f.path}: the bucket already holds a different file under this name (same size, different contents), and its lock keeps it`);
   }
@@ -839,9 +878,12 @@ async function sameAsOurs(f, there) {
   return ourBytes;
 }
 
-async function sha256Of(readable) {
+async function sha256Of(readable, signal) {
   const hash = crypto.createHash("sha256");
-  for await (const chunk of readable) hash.update(chunk);
+  for await (const chunk of readable) {
+    stop.check(signal);
+    hash.update(chunk);
+  }
   return hash.digest("hex");
 }
 
@@ -867,8 +909,8 @@ async function priorOkSetIds(beforeId, at) {
 }
 
 /**
- * A worker killed mid-set (a deploy restarts it, and `docker stop` allows ten
- * seconds) leaves its row RUNNING for ever, so nothing would prune its files.
+ * A worker killed mid-set (out of memory, a crash; a release asks first, see
+ * abandonSet) leaves its row RUNNING for ever, so nothing would prune its files.
  * Anything RUNNING for longer than a set can take is called FAILED here, and
  * its half-written files and unrecorded chunk are removed.
  */
@@ -902,6 +944,30 @@ async function closeInterruptedSets() {
 }
 
 /**
+ * Leave nothing of a set that was asked to stop: its files, its half-written
+ * documents chunk, the per-tenant records of dumps that went with it (a later
+ * restore would look for a file that is gone), and last the set's own row. It
+ * is not a FAILED set, because it did not fail: a new one is made after the
+ * restart. If this is itself cut short, the row stays RUNNING and
+ * closeInterruptedSets ends it later, as before.
+ *
+ * Only ever called before the set's documents chunk is recorded: a recorded
+ * chunk is a finished copy that other sets rely on.
+ */
+async function abandonSet(setId, prefix, runIds) {
+  const root = await store.localRoot();
+  await fs.rm(path.join(root, ...prefix.split("/")), { recursive: true, force: true });
+  for (const chunkId of [`docs-${setId}`, `docs-${setId}-legacy`]) {
+    const f = await store.localFile(`documents/${chunkId}.tar.age`);
+    await fs.rm(f, { force: true });
+    await fs.rm(`${f}.partial`, { force: true });
+  }
+  await backupRuns.forgetRuns(runIds);
+  await platformDb.query("DELETE FROM platform.backup_set WHERE set_id = $1 AND status = 'RUNNING'", [setId]);
+  logger.info({ set: setId }, "a backup set was stopped for a restart: nothing of it is kept, and it is made again");
+}
+
+/**
  * Say a set or a copy went wrong, at once. The alert is a stored condition
  * (backup-alerts.service.js): `id` says which one, "set-failed" while the
  * newest finished set is FAILED or PARTIAL, "cloud-copy-failed" while the
@@ -916,9 +982,11 @@ async function raiseFailure(subject, detail, id = "set-failed") {
 /**
  * Make one set. Never throws for a backup failure: the set row says FAILED or
  * PARTIAL, `backup.failed` is raised, and the result says why. Throws only for
- * a programming error, or when a set with this id already exists.
+ * a programming error, when a set with this id already exists, or
+ * BackupInterrupted when `signal` asked it to stop (nothing of it is kept).
  */
-async function makeSet({ at = new Date(), tenants = null } = {}) {
+async function makeSet({ at = new Date(), tenants = null, signal } = {}) {
+  stop.check(signal);
   await closeInterruptedSets().catch((err) => logger.error({ err }, "could not close interrupted backup sets"));
   const setId = ladder.setIdFor(at);
   const key = await keys.resolveKey();
@@ -932,6 +1000,14 @@ async function makeSet({ at = new Date(), tenants = null } = {}) {
 
   const started = Date.now();
   const prefix = ladder.cloudSetPrefix(setId, tier);
+  const runIds = [];
+  // A stop ends the set here; any other error goes on to where it is recorded.
+  const endIfStopped = async (err) => {
+    if (!stop.isInterrupted(err)) return;
+    await abandonSet(setId, prefix, runIds).catch((e) =>
+      logger.error({ err: e, set: setId }, "could not clear a stopped backup set; it is closed later"));
+    throw err;
+  };
   const files = [];
   const warnings = [];
   const manifest = {
@@ -1018,13 +1094,14 @@ async function makeSet({ at = new Date(), tenants = null } = {}) {
   // 1. The platform database. Without it a restore has tenants and no registry
   // to find them by, so its failure fails the set outright.
   try {
-    const w = await dumpDatabase(platformConn(), key.recipient, fileOf("platform.dump.age"));
+    const w = await dumpDatabase(platformConn(), key.recipient, fileOf("platform.dump.age"), { signal });
     push("platform.dump.age", w);
     const m = restoreMemoryOf("platform", w.largest);
     if (m.over) restoreOver.push(m.over);
     manifest.databases.push({ name: "platform", file: "platform.dump.age", bytes: w.bytes, sha256: w.sha256, tables: w.tables, rows: w.rows, restore_memory: m.entry });
     dbOk++;
   } catch (err) {
+    await endIfStopped(err);
     dbFailed++;
     logger.error({ err, set: setId }, "platform database backup failed");
     const r = await finish("FAILED", `platform database: ${err.message}`);
@@ -1043,6 +1120,7 @@ async function makeSet({ at = new Date(), tenants = null } = {}) {
   for (const meta of tenants || (await tenantDatabases())) {
     const name = `tenants/${meta.slug}.dump.age`;
     const runId = await backupRuns.startRun({ tenantId: meta.tenant_id, slug: meta.slug, kind: "PG_DUMP" });
+    runIds.push(runId);
     // The floor again before EVERY dump, not only at the start: a run of large
     // tenants can otherwise walk the disk below it one dump at a time.
     diskStop = diskStop || (await belowFloor(root));
@@ -1058,6 +1136,7 @@ async function makeSet({ at = new Date(), tenants = null } = {}) {
         { host: meta.db_host, port: meta.db_port, user: cred.user, password: cred.password, database: meta.db_name },
         key.recipient,
         fileOf(name),
+        { signal },
       );
       push(name, w);
       const m = restoreMemoryOf(meta.slug, w.largest);
@@ -1066,6 +1145,7 @@ async function makeSet({ at = new Date(), tenants = null } = {}) {
       await backupRuns.finishRun(runId, { status: "OK", bytes: w.bytes, location: `local:${prefix}${name}`, checksum: w.sha256 });
       dbOk++;
     } catch (err) {
+      await endIfStopped(err);
       dbFailed++;
       failedSlugs.push(meta.slug);
       failedWhy.push(`${meta.slug}: ${String(err.message).slice(0, 300)}`);
@@ -1092,20 +1172,23 @@ async function makeSet({ at = new Date(), tenants = null } = {}) {
     warnings.push(`server settings: ${err.message}`);
   }
   try {
-    const w = await writeGlobals(key.recipient, fileOf("globals.sql.age"));
+    const w = await writeGlobals(key.recipient, fileOf("globals.sql.age"), signal);
     push("globals.sql.age", w);
     manifest.globals = { file: "globals.sql.age", bytes: w.bytes, sha256: w.sha256 };
   } catch (err) {
+    await endIfStopped(err);
     // Best effort: roles can be recreated by provisioning, and a non-superuser
     // deployment cannot read them at all. Recorded, not alerted on its own.
     manifest.globals = { error: err.message };
   }
 
-  // 4. Documents, new or changed since the last set.
+  // 4. Documents, new or changed since the last set. The last step a stop may
+  // undo: once their chunk is recorded the set is finished instead, which
+  // takes a moment.
   const chunkSummary = (c) =>
     c ? { chunk_id: c.chunk_id, path: c.path, files: c.files, bytes: c.bytes, sha256: c.sha256 } : null;
   try {
-    const d = await writeDocumentsChunk(setId, key.recipient);
+    const d = await writeDocumentsChunk(setId, key.recipient, signal);
     if (d.skipped) manifest.documents = { skipped: d.skipped };
     else {
       if (d.refused) warnings.push(d.refused);
@@ -1116,13 +1199,14 @@ async function makeSet({ at = new Date(), tenants = null } = {}) {
       // 4b. The old layout's document copies, archived a slice at a time in
       // whatever room this set's chunk left (see writeLegacyChunk).
       if (!d.refused) {
-        const l = await writeLegacyChunk(setId, key.recipient, d.known, d.cap_left);
+        const l = await writeLegacyChunk(setId, key.recipient, d.known, d.cap_left, signal);
         if (l.refused) warnings.push(l.refused);
         if (l.chunk) await recordChunk(setId, l);
         manifest.documents.legacy = { chunk: chunkSummary(l.chunk), pending: l.pending, total_files: l.total };
       }
     }
   } catch (err) {
+    await endIfStopped(err);
     warnings.push(`documents: ${err.message}`);
   }
 
@@ -1285,6 +1369,11 @@ async function pruneCloud({ now = new Date() } = {}) {
 /**
  * The whole 6-hourly job: make the set, copy it to the cloud, apply the
  * ladder here and in the cloud, and record this server's state.
+ *
+ * `signal` stops it early (backup-stop.js) by throwing BackupInterrupted. When
+ * the set was already made and only its copying was cut, the error carries it
+ * as `resume`, and the next run is given that as `opts.resume`: it carries on
+ * with the copies instead of making a second set.
  */
 async function runCycle(opts = {}) {
   // One cycle at a time across every process. Two at once (a second worker,
@@ -1348,11 +1437,14 @@ async function recopyCloudStranded() {
 }
 
 async function cycleBody(opts) {
-  await recopyCloudStranded().catch((err) => logger.error({ err }, "could not queue the cloud's missing document chunks again"));
-  const set = await makeSet(opts);
+  const done = opts.resume && opts.resume.set;
+  if (!done) {
+    await recopyCloudStranded().catch((err) => logger.error({ err }, "could not queue the cloud's missing document chunks again"));
+  }
+  const set = done || (await makeSet(opts));
   let cloud = { configured: false };
   try {
-    cloud = await copyPendingToCloud();
+    cloud = await copyPendingToCloud({ signal: opts.signal });
     if (cloud.failed) {
       await raiseFailure(
         `Backup ${set.set_id} was not copied to the cloud`,
@@ -1361,6 +1453,10 @@ async function cycleBody(opts) {
       );
     }
   } catch (err) {
+    if (stop.isInterrupted(err)) {
+      err.resume = { set };
+      throw err;
+    }
     cloud = { configured: true, error: err.message };
     // The cloud's copy rows are what the alert is derived from, so a cycle
     // that failed before it could write one writes the FAILED row itself;

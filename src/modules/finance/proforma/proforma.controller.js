@@ -23,7 +23,7 @@ module.exports = {
     const result = await req.tenantDb((c) => service.recordPayment(c, {
       entityId: b.entity_id, clientId: b.client_id, dossierId: b.dossier_id,
       amount: b.amount, accountAmount: b.account_amount, treasuryCoa: b.treasury_coa, entryDate: b.entry_date,
-      sourceDocRef: b.source_doc_ref, depositInvoiceId: b.deposit_invoice_id, proofId: b.payment_proof_id, actor: req.user || { user_id: null }, ip: req.ip,
+      sourceDocRef: b.source_doc_ref, depositInvoiceId: b.deposit_invoice_id, proofId: b.payment_proof_id, acceptOver: b.accept_over === true, actor: req.user || { user_id: null }, ip: req.ip,
     }));
     res.status(201).json({ data: result });
   }),

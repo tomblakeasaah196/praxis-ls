@@ -2,11 +2,14 @@
  * Deposit invoices (BIL-01): all SQL on `deposit_invoice`.
  *
  * What was received on one is the sum of the deposits recorded on it, never a
- * column: the money is in `advance`, and two figures for it could disagree.
+ * column: the money is in `advance`, and two figures for it could disagree. One
+ * the bank took back was never received, so it is asked for again; one given back
+ * to the client was, and says so apart (shared/finance/deposits.sql).
  */
 "use strict";
 
 const { insertOne, updateOne, page, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
+const { standsSql, refundedSql, leftSql } = require("../../../shared/finance/deposits.sql");
 
 const insert = (client, data) => insertOne(client, "deposit_invoice", data);
 const update = (client, id, fields) => updateOne(client, "deposit_invoice", "deposit_invoice_id", id, fields);
@@ -14,16 +17,23 @@ const update = (client, id, fields) => updateOne(client, "deposit_invoice", "dep
 /** Where it stands, from what was asked and what came: one reading for the list, the page and the paper. */
 const STATUS_SQL = `CASE WHEN di.cancelled_at IS NOT NULL THEN 'CANCELLED' WHEN p.received >= di.amount THEN 'PAID'
                          WHEN p.received > 0 THEN 'PART_PAID' ELSE 'UNPAID' END`;
+/** The deposits that can be given back, each with what is left of it. */
+const refundableOf = (alias) =>
+  `COALESCE(jsonb_agg(jsonb_build_object('advance_id', ${alias}.advance_id, 'number', ${alias}.doc_number, 'left', ${alias}.left_of_it::float)
+     ORDER BY ${alias}.received_on, ${alias}.created_at) FILTER (WHERE ${alias}.left_of_it > 0), '[]')`;
 const PAID_JOIN = `LEFT JOIN LATERAL (
-           SELECT COALESCE(SUM(a.amount), 0) AS received, COALESCE(SUM(a.applied_amount), 0) AS applied,
-                  COALESCE(SUM(a.vat_amount), 0) AS vat_amount, MAX(a.received_on) AS received_on,
-                  COALESCE(array_agg(a.advance_id ORDER BY a.received_on, a.created_at) FILTER (WHERE a.advance_id IS NOT NULL), '{}') AS advance_ids
-             FROM advance a WHERE a.deposit_invoice_id = di.deposit_invoice_id
+           SELECT COALESCE(SUM(a.amount) FILTER (WHERE a.stands), 0) AS received, COALESCE(SUM(a.applied_amount), 0) AS applied,
+                  COALESCE(SUM(a.refunded), 0) AS refunded, COALESCE(SUM(a.vat_amount) FILTER (WHERE a.stands), 0) AS vat_amount,
+                  MAX(a.received_on) FILTER (WHERE a.stands) AS received_on,
+                  COALESCE(array_agg(a.advance_id ORDER BY a.received_on, a.created_at) FILTER (WHERE a.advance_id IS NOT NULL), '{}') AS advance_ids,
+                  ${refundableOf("a")} AS refundable
+             FROM (SELECT adv.*, ${standsSql("adv")} AS stands, ${refundedSql("adv")} AS refunded, ${leftSql("adv")} AS left_of_it
+                     FROM advance adv WHERE adv.deposit_invoice_id = di.deposit_invoice_id) a
          ) p ON true`;
 
 const COLUMNS = `di.deposit_invoice_id, di.doc_number, di.entity_id, di.client_id, di.dossier_id, di.quotation_id, di.amount::float AS amount,
        di.disbursement_amount::float AS disbursement_amount, di.service_amount::float AS service_amount, di.vat_counted, di.issued_on, di.created_at,
-       di.cancelled_at, di.cancel_reason, p.received::float AS received, p.applied::float AS applied, p.vat_amount::float AS vat_amount,
+       di.cancelled_at, di.cancel_reason, p.received::float AS received, p.applied::float AS applied, p.refunded::float AS refunded, p.vat_amount::float AS vat_amount,
        p.received_on, p.advance_ids, ${STATUS_SQL} AS status`;
 
 /** One, with what came on it. `forUpdate` holds it while money is recorded or it is cancelled. */
@@ -39,12 +49,12 @@ async function get(client, id, { forUpdate = false } = {}) {
   return rows[0] || null;
 }
 
-/** The money recorded on one, oldest first, as its paper lists it. */
+/** The money received on one, oldest first, as its paper lists it. */
 async function paymentsOn(client, id) {
   const { rows } = await client.query(
     `SELECT a.advance_id, a.doc_number AS number, a.received_on, a.amount::float AS amount, a.vat_amount::float AS vat,
             a.disbursement_amount::float AS disbursement, a.service_amount::float AS service
-       FROM advance a WHERE a.deposit_invoice_id = $1 ORDER BY a.received_on, a.created_at, a.doc_number`, [id]);
+       FROM advance a WHERE a.deposit_invoice_id = $1 AND ${standsSql("a")} ORDER BY a.received_on, a.created_at, a.doc_number`, [id]);
   return rows;
 }
 
@@ -67,12 +77,15 @@ async function askedOn(client, { dossierId, entityId }) {
  */
 const REGISTER = `(
     SELECT 'DEPOSIT_INVOICE' AS kind, di.deposit_invoice_id AS id, di.doc_number, di.client_id, di.dossier_id, di.quotation_id,
-           di.amount, di.issued_on, di.created_at, p.received, p.applied, p.vat_amount, p.received_on, p.advance_ids, ${STATUS_SQL} AS status, di.cancel_reason
+           di.amount, di.issued_on, di.created_at, p.received, p.applied, p.refunded, p.vat_amount, p.received_on, p.advance_ids, p.refundable, ${STATUS_SQL} AS status, di.cancel_reason
       FROM deposit_invoice di ${PAID_JOIN}
     UNION ALL
     SELECT 'ADVANCE', a.advance_id, a.doc_number, a.client_id, a.dossier_id, NULL,
-           a.amount, a.received_on, a.created_at, a.amount, a.applied_amount, a.vat_amount, a.received_on, ARRAY[a.advance_id], 'PAID', NULL
-      FROM advance a WHERE a.deposit_invoice_id IS NULL
+           a.amount, a.received_on, a.created_at, CASE WHEN a.stands THEN a.amount ELSE 0 END, a.applied_amount, a.refunded, a.vat_amount, a.received_on, ARRAY[a.advance_id],
+           ${refundableOf("a")}, CASE WHEN a.stands THEN 'PAID' ELSE 'CANCELLED' END, NULL
+      FROM (SELECT adv.*, ${standsSql("adv")} AS stands, ${refundedSql("adv")} AS refunded, ${leftSql("adv")} AS left_of_it
+              FROM advance adv WHERE adv.deposit_invoice_id IS NULL) a
+     GROUP BY a.advance_id, a.doc_number, a.client_id, a.dossier_id, a.amount, a.received_on, a.created_at, a.stands, a.applied_amount, a.refunded, a.vat_amount
   ) r
   LEFT JOIN client_master c ON c.client_id = r.client_id
   LEFT JOIN dossier_visible d ON d.dossier_id = r.dossier_id`;
@@ -100,7 +113,7 @@ async function list(client, q = {}) {
   }
   const { rows } = await client.query(
     `SELECT r.kind, r.id, r.doc_number, r.client_id, r.dossier_id, r.quotation_id, r.amount::float AS amount, r.issued_on, r.created_at,
-            r.received::float AS received, r.applied::float AS applied, r.vat_amount::float AS vat_amount, r.received_on, r.advance_ids,
+            r.received::float AS received, r.applied::float AS applied, r.refunded::float AS refunded, r.vat_amount::float AS vat_amount, r.received_on, r.advance_ids, r.refundable,
             r.status, r.cancel_reason, c.name AS client_name, d.ref AS dossier_ref, ${TOTAL_COL}
        FROM ${REGISTER} ${where} ORDER BY ${first}r.created_at DESC, r.doc_number DESC LIMIT $1 OFFSET $2`, params);
   return splitTotal(rows);
@@ -111,7 +124,7 @@ async function totals(client) {
   const { rows } = await client.query(
     `SELECT COUNT(*) FILTER (WHERE r.status IN ('UNPAID','PART_PAID'))::int AS unpaid_count,
             COALESCE(SUM(r.amount - r.received) FILTER (WHERE r.status IN ('UNPAID','PART_PAID')), 0)::float AS unpaid_amount,
-            COALESCE(SUM(r.received - r.applied), 0)::float AS held_amount
+            COALESCE(SUM(r.received - r.applied - r.refunded), 0)::float AS held_amount
        FROM ${REGISTER}`);
   return rows[0];
 }

@@ -740,7 +740,7 @@ that failed to exit gracefully. `flush()` now clears the timer it is satisfying.
 
 | Spec                             | What landed                                                                                                                                                                                                                                                                                                       |
 | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Appendix A.5 — stale detection   | `health.captureHealth()`, surfaced on the Overview widget as a banner and in `GET /health/summary` as `capture`. See 11.8 for why silence alone is not the signal.                                                                                                                                                |
+| Appendix A.5 — stale detection   | `health.captureHealth()`, surfaced on the Overview widget as a banner and in `GET /health/summary` as `capture`. See 11.8 for why it is a test and not a silence.                                                                                                                                                   |
 | §3.2 — 30-day occurrence strip   | Per-signature day bars in the drawer, from `/errors/trends?signature=…`. **This also fixed a latent bug:** `errorTrends` did not accept `signature`, and zod strips unknown keys silently — the strip would have rendered every error in the platform under one error's heading with nothing reporting a problem. |
 | §3.2 — `[📥 Download Trace]`     | Built client-side from the drawer's own payload — no endpoint, since a round trip would only add a way for the two to disagree. Filename carries signature + date so traces saved during one incident do not collide.                                                                                             |
 | Appendix A.8 — multi-select copy | Checkbox per card, selection bar, one clipboard block. Fetches sequentially: N share-payload builds fired at once at a database already under incident load is what the escalation evaluator is designed to avoid.                                                                                                |
@@ -754,26 +754,25 @@ that failed to exit gracefully. `flush()` now clears the timer it is satisfying.
 | Spec §10 — performance budgets                           | Partly measured, and **one is knowably over budget by design**. See §12 below.                                                                                                                                                                                               |
 | Spec §12 — E2E share flow, polling-fallback simulation   | Not built. Covered by unit tests and the manual steps in §4.                                                                                                                                                                                                                 |
 
-### 11.8 Why stale detection is not "no rows for an hour"
+### 11.8 Why stale detection is a test, not a silence
 
-A genuinely quiet platform writes no errors, and crying wolf at 3am on a good
-night is how an alert gets muted. So silence alone is not the signal.
+If capture breaks, the feed is clean, empty and green, and "zero errors" reads
+as "everything is fine". It is the **only failure in this module the dashboard
+cannot show you as a wrong number.** But a good day writes no errors either, so
+silence proves nothing. Until 29/12/2026 the widget guessed from it (no fault in
+24 hours while health samples arrived), and warned on every quiet day.
 
-The signal is silence **while the platform is demonstrably alive** — which is
-what `health_sample` knows and `error_event` cannot:
+Now each API and worker process tests itself, one minute after it starts and
+every ten minutes after (`shared/observability/capture-self-test.js`, on the
+process beat). A test fault takes the real path: the reporter, its buffer, and
+the same `UPSERT` into `platform.error_event`. The store reads it back and rolls
+it back in one transaction, so no list, count, alert or brief can ever see it.
+The result is one `platform.schedule_run` row per process,
+`capture-test:<instance>`.
 
-- health samples still arriving → the worker and the database are fine
-- and no error in 24h → _capture_ is suspect, not the platform
-
-A quiet night has both silent. A broken pipeline has one silent and one not.
-`stale` is therefore only ever true when we can prove we were watching, and
-`reason` (`capturing` / `no_errors_while_healthy` / `collector_down` /
-`insufficient_history`) says which state we are in so the UI never guesses.
-
-This matters because it is the **only failure in this module the dashboard
-cannot show you as a wrong number.** Everything else surfaces as a bad figure;
-broken capture renders a clean, empty, green feed — and "zero errors" reads as
-"everything is fine".
+`stale` is true only when a process alive now failed its test (asked twice, 30
+seconds apart) or is over 30 minutes without one. `reason` is `working`,
+`not_tested_yet`, `test_failed` or `test_late`, and `problems` says where.
 
 ### 11.9 §2.3 pt 4 — validation failures, captured without muting the channel
 

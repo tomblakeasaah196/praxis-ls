@@ -253,18 +253,19 @@ export type HealthSummary = {
   /**
    * Appendix A.5 — is the error pipeline itself still capturing?
    *
-   * `stale` is only ever true when the platform is demonstrably alive and yet
-   * nothing has been captured: a quiet night and a broken capture path look
-   * identical in the feed, and this is the only field that tells them apart.
+   * Every process sends itself a test fault every ten minutes
+   * (src/shared/observability/capture-self-test.js). `stale` is true only when
+   * that test failed or is overdue, never because a day was quiet.
    */
   capture: {
     stale: boolean;
-    reason: "capturing" | "no_errors_while_healthy" | "collector_down" | "insufficient_history";
+    reason: "working" | "not_tested_yet" | "test_failed" | "test_late";
     quiet_hours: number;
     last_error_at: string | null;
     errors_in_window: number;
-    last_sample_at: string | null;
-    sample_age_seconds: number | null;
+    /** Every process alive has passed its test at least this recently. */
+    tested_at: string | null;
+    problems: { role: "api" | "worker"; reason: "test_failed" | "test_late"; at: string | null; note: string | null }[];
   };
 };
 

@@ -45,6 +45,7 @@ const _db = require("./db");
 // what they are asserting — the SQL is. Production always exports both.
 const platformDb = { query: (t, p) => (_db.opsQuery || _db.query)(t, p) };
 const store = require("./backup-storage.service");
+const stop = require("./backup-stop");
 const runtimeConfig = require("./runtime-config.service");
 const registry = require("../tenant/registry.service");
 const dbCredentials = require("../tenant/db-credential.service");
@@ -84,6 +85,16 @@ async function finishRun(id, { status, bytes, location, checksum, error }) {
       WHERE backup_run_id=$1`,
     [id, status, bytes ?? null, location || null, checksum || null, error ? String(error).slice(0, 2000) : null],
   );
+}
+
+/**
+ * Take back runs that were asked to stop (backup-stop.js). They neither
+ * succeeded nor failed, they are done again after the restart, and an OK row
+ * among them would name a file that has been removed.
+ */
+async function forgetRuns(ids) {
+  if (!ids.length) return;
+  await platformDb.query("DELETE FROM platform.backup_run WHERE backup_run_id = ANY($1::uuid[])", [ids]);
 }
 
 /**
@@ -259,9 +270,11 @@ async function preflight() {
 /**
  * Back up one tenant. Returns a result object; throws only on a programming
  * error, never on a backup failure — the failure is the return value and the
- * FAILED row.
+ * FAILED row. `opts.signal` may stop it, which throws BackupInterrupted.
  */
 async function backupTenant(meta, opts = {}) {
+  const { signal } = opts;
+  stop.check(signal);
   const at = opts.at || new Date();
   // doc/OPS_PLATFORM_PLAN.md decision 1: once a backup key is set, a one-off
   // tenant dump is encrypted like every set file, and named `.age` so a
@@ -271,24 +284,35 @@ async function backupTenant(meta, opts = {}) {
   const key = backupKey(meta.slug, at) + (encKey ? ".age" : "");
   const runId = await startRun({ tenantId: meta.tenant_id, slug: meta.slug, kind: "PG_DUMP" });
   const started = Date.now();
+  let stopWatching = () => {};
+  let parts = [];
 
   try {
     const cred = await dbCredentials.resolveCredential(meta);
-    const { stdout, exited } = spawnPgDump(meta, cred);
+    const { stdout, exited, child } = spawnPgDump(meta, cred);
+    // The storing is stopped by the same signal, and not only by the end of
+    // the dump: a dump that is ended closes its output like a finished one,
+    // and half of it would be stored under the real name.
+    stopWatching = stop.endOnStop(signal, child);
 
     // Both must succeed: the upload can finish while pg_dump is still failing
     // (a dump that errors part-way still wrote bytes), so the exit code is
     // awaited alongside rather than assumed from a completed upload. Without
     // this, a partial dump gets an OK row — the worst possible outcome, because
     // it looks like a backup until the day you need it.
-    let written;
     if (encKey) {
       const { pipeline } = require("stream/promises");
       const enc = require("./backup-crypto.service").encryptStream(encKey.recipient);
-      [, written] = await Promise.all([pipeline(stdout, enc.input), store.putStream(enc.output, key), exited, enc.exited]);
+      parts = [
+        store.putStream(enc.output, key, { signal }),
+        pipeline(stdout, enc.input, { signal }),
+        exited,
+        enc.exited,
+      ];
     } else {
-      [written] = await Promise.all([store.putStream(stdout, key), exited]);
+      parts = [store.putStream(stdout, key, { signal }), exited];
     }
+    const [written] = await Promise.all(parts);
 
     await finishRun(runId, {
       status: "OK",
@@ -310,6 +334,12 @@ async function backupTenant(meta, opts = {}) {
     logger.info(result, "tenant backup complete");
     return result;
   } catch (err) {
+    if (stop.stopAsked(signal)) {
+      // Until the dump has ended and its partial file is gone.
+      await Promise.allSettled(parts);
+      await forgetRuns([runId]).catch(() => {});
+      throw new stop.BackupInterrupted();
+    }
     await finishRun(runId, { status: "FAILED", error: err.message }).catch(() => {});
     logger.error({ err, slug: meta.slug, key }, "tenant backup failed");
     return {
@@ -320,6 +350,8 @@ async function backupTenant(meta, opts = {}) {
       duration_ms: Date.now() - started,
       backup_run_id: runId,
     };
+  } finally {
+    stopWatching();
   }
 }
 
@@ -586,4 +618,5 @@ module.exports = {
   backupKey,
   startRun,
   finishRun,
+  forgetRuns,
 };

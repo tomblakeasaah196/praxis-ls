@@ -97,7 +97,9 @@ async function worker() {
 
 async function schedulers() {
   const { rows } = await read(
-    `SELECT name, last_run_at, ok, note FROM platform.schedule_run ORDER BY last_run_at DESC NULLS LAST`,
+    // Each process's test of its own fault capture has its own check, below.
+    `SELECT name, last_run_at, ok, note FROM platform.schedule_run
+      WHERE name NOT LIKE 'capture-test:%' ORDER BY last_run_at DESC NULLS LAST`,
   );
   if (!rows.length) return unknown("no scheduled job has run yet");
   const sampler = rows.find((r) => r.name === "monitoring:sample");
@@ -213,11 +215,18 @@ async function organisations() {
   return up(`${plural(fleet.tenants.length, "organisation")}, all serving`);
 }
 
+/** Each process sends itself a test fault every ten minutes (capture-self-test.js). */
 async function capture() {
   const c = await require("./health.service").captureHealth();
-  if (c.reason === "collector_down") return unknown("the health sampler is not running");
-  if (c.stale) return degraded(`no error recorded in ${c.quiet_hours} hours while the platform was up`);
-  return up(c.reason === "capturing" ? "recording" : "recording, nothing to record");
+  if (c.stale) {
+    const said = c.problems.map((p) => {
+      const where = p.role === "worker" ? "the worker" : "the app";
+      return p.reason === "test_failed" ? `in ${where} the test failed ${ago(p.at)} (${p.note || "no reason given"})` : `in ${where} the last test was ${ago(p.at)}`;
+    });
+    return down(`fault capture has stopped: ${said.join("; ")}`);
+  }
+  if (!c.tested_at) return unknown("the first test has not run yet");
+  return up(`tested ${ago(c.tested_at)}, works`);
 }
 
 /**

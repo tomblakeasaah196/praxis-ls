@@ -89,10 +89,16 @@ export type PayAdvanceInput = {
   treasury_coa?: string;
   entry_date: string;
   source_doc_ref: string;
+  /** Somebody checked that more came than the deposit invoice still asks for. */
+  accept_over?: boolean;
 };
 
+/** `used`: the file's invoices it was taken off at once, when they were out before it came. */
 export const payAdvance = (body: PayAdvanceInput) =>
-  tenant("/proformas/pay", { method: "POST", body });
+  tenant<{ used?: { invoice_id: string; doc_number: string; amount: number }[] }>("/proformas/pay", { method: "POST", body });
+
+/** Why a deposit was not recorded (code `DEPOSIT_ABOVE_ASKED`): more than its deposit invoice still asks for. */
+export type DepositOver = { doc_number: string; asked: number; left: number; amount: number; over: number };
 
 /** What a company charges on a line whose charge names no VAT. */
 export const getSalesVat = (entityId: string) =>

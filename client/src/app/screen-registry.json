@@ -1477,6 +1477,7 @@
         "request_payment_loan_advance",
         "request_payment_tax",
         "request_payment_client_refund",
+        "request_payment_deposit_refund",
         "request_payment_asset_purchase",
         "justify_cash_request",
         "import_costing_lines"
