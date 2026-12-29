@@ -729,7 +729,7 @@ export function DocumentsPage() {
               <DocumentPanel
                 key={selected.doc_id}
                 row={selected}
-                readAt={readAt?.doc === selected.doc_id ? readAt.page : null}
+                readAt={readAt && readAt.doc === selected.doc_id ? readAt.page : null}
                 onNewVersion={(row) => setUpload({ open: true, replaces: row })}
                 canRemove={removableRow(selected, canRemove)}
                 onRemove={(row) => remove([row])}
