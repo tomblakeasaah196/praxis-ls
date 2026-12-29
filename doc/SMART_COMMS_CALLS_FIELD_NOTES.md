@@ -11,6 +11,88 @@ Newest first. FN-3 and FN-4 (17/11/2026) were written straight into the guide
 
 ---
 
+## FN-7 · 29/12/2026 · A call died with its page, and with eight seconds without a network
+
+**Found by:** the calls study of 29/12/2026, then measured on the app as it was
+after the first repairs (FN-5), with real browsers in networks of their own.
+
+### What was actually true
+
+1. **Eight seconds without a network ended the call.** The person called lost the
+   network for 8 s, came back on another one, and the call died some 25 s later.
+   The two ends offered and answered across each other, messages kept back during
+   the break came in one burst afterwards, and `connected` was taken for sound.
+2. **A refresh ended the call for both people**, because a page that went away
+   hung up. After a crash nobody hung up, and the other person sat in silence.
+3. **A phone that took the microphone left the other person in silence** (a phone
+   call, a WhatsApp call, another app), with nothing on either screen to say why.
+4. **"Reconnecting" was only ever written on the full call screen.** Somebody with
+   the call in the docked bar, in the conversation's strip or on the lock screen
+   heard nothing and read nothing. The proof with real browsers found this one.
+
+### The fix
+
+- **One way to agree** (`call-negotiation.ts`): only the caller offers, every
+  offer has a round number that its answer repeats, descriptions go through one at
+  a time, and nothing is queued while the live connection is down.
+- **Judged by sound** (`call-engine.ts`): no audio packet for 3 s is
+  "Reconnecting", packets again are recovery, and an attempt is made at once and
+  then every 5 s. After 30 s the call ends and says it was the network.
+- **The call outlives its page** (`call-memory.ts`, `call-session.ts`): the device
+  remembers its call, the next page takes it up with an open microphone and a new
+  `call:rejoin`, and the other side builds a fresh connection by itself. One tab
+  does this. Another device of the same person shows Continue Here.
+- **Hold** (`smartcomm.call.hold.js`): the server says who is away and since when.
+  The other person reads "[Name] is busy", with how long, and hears soft chords
+  (`call-chords.ts`) that their own device makes. Five minutes, then the call ends
+  with its own reason and both people have Call Back.
+- **Two calls**: the second caller waits, up to the normal ring time, and the
+  person on the call can hold, answer and switch.
+- **Recording in pieces of 2 s** kept as they come, each part with the moment it
+  began, counted from the answer.
+
+### Measured
+
+`scripts/calls/prove-return.js`: the whole app and real Chromium browsers, each in
+a network namespace with a firewall that drops UDP it did not ask for. A change of
+network really removes the old address. Sound means audio packets arriving, a
+voice in them and the player playing, with the strict autoplay rule on.
+
+| What happened | Before this work | Now |
+| --- | --- | --- |
+| Without a network 2 s, either side or both, then another one | back after 3 to 20 s | back after 1.6 to 2.3 s |
+| Without a network 8 s, either side or both | the call died | back after 1.6 to 2.3 s |
+| Without a network 22 s, either side | the call died | back after 1.6 to 2.3 s |
+| The page refreshed, either side | the call ended | back after 1.2 to 1.9 s |
+| The browser killed and opened again, either side | the call died | back after 1.5 to 3.1 s |
+| Network gone for good | ended | ended after about 30 s without sound, said why, what was said kept |
+| Hold and Answer, switch, first call ends | not possible | 0.4 s, 0.9 to 1.5 s, 1.1 s |
+
+The times count from the network's return, or from the refreshed page's first
+answer from the server. They include starting the app.
+
+### What now stops it recurring
+
+- `call-reconnect.test.ts`: each rule of the agreement, with a stale offer, a
+  stale answer and a burst after a return. `call-return.test.ts`: refresh, crash,
+  one tab, hold, two calls, against a server that keeps them.
+- `tests/integration/call-hold.test.js` and its neighbours: the five minutes, the
+  30-minute limit during a hold, both unique rules, and a transcript still in step.
+- `call-visible.test.tsx`: "Reconnecting" and the hold on every surface.
+- The proof script, run by hand: no runner of ours gives a job namespaces.
+
+### Honest limits
+
+- A browser cannot tell a refresh from somebody closing the page, so the other
+  person reads "Reconnecting" for up to 30 s after a page was closed on purpose.
+- A phone app swiped away looks the same as one the phone has frozen. The other
+  person then hears the chords, for five minutes at the most.
+- A killed browser loses up to 2 s of what was said on that side.
+- What phones do with a microphone in the background differs by maker and
+  version: section 5f of the manual matrix.
+
+---
+
 ## FN-6 · 29/12/2026 · A phone stops the microphone when its screen goes dark
 
 **Found by:** the calls study of 29/12/2026, from row Q2 of the manual matrix,
@@ -52,8 +134,8 @@ taken again after the first look at another app.
 ### Honest limits
 
 - The power button, or another app in front, still stops the microphone. No web
-  page can prevent it. PR 2 of this work puts the call on hold instead of
-  leaving the other person in silence.
+  page can prevent it. The call goes on hold then instead of leaving the other
+  person in silence (FN-7).
 - Whether a given phone grants the lock can only be seen on that phone: rows Q2,
   Q3 and section 5f of the matrix.
 
@@ -138,10 +220,8 @@ One mechanism started most of it, and several gaps let it show.
 
 ### Honest limits
 
-- A page locked in the middle of a call has no live connection until PR 2: it
-  learns that the other person hung up from its beat, within 20 seconds, and a
-  change of network during that time is not repaired.
-- A call lost by a refresh or a crash still ends. PR 2 brings it back by itself.
+- When this was written, a locked page had no live connection and a call lost by a
+  refresh or a crash ended. Both have changed since: FN-7.
 
 ---
 
