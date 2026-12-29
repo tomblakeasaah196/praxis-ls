@@ -21,7 +21,7 @@ module.exports = {
       schema: validator.schemas.create,
       permission: { module: "MOD-38", action: "create" },
       confirm: true,
-      describe: "Record a cycle count for a location with any discrepancies.",
+      describe: "Record a cycle count for a location with any discrepancies. Its paper then waits for its approver, and prints as not approved until they answer.",
     },
     {
       key: "update_cycle_count",
@@ -29,7 +29,7 @@ module.exports = {
       schema: validator.schemas.aiUpdate,
       permission: { module: "MOD-38", action: "edit" },
       confirm: true,
-      describe: "Update a cycle count (discrepancy, certified report).",
+      describe: "Update a cycle count (discrepancy, certified report). Refused while its paper waits for approval, and once it is approved.",
     },
   ],
 };

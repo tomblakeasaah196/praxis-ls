@@ -116,6 +116,17 @@ const DETAIL = {
   // Feature Feedback (platform 0149): a questionnaire Praxis sent opens over
   // the same list, from `?survey=`, and is then stripped like `?ticket=`.
   feature_survey: { path: "/support", query: "survey" },
+  // Approved on its own page, where its approver signs it (SIG-08).
+  credit_note: { prefix: "/documents/CREDIT_NOTE/" },
+  // The papers of what has already happened (SIG-08): their approver reads and
+  // signs the page itself, whatever list the record is kept in.
+  payment_receipt: { prefix: "/documents/PAYMENT_RECEIPT/" },
+  proforma_advance: { prefix: "/documents/PROFORMA_ADVANCE/" },
+  goods_received: { prefix: "/documents/GOODS_RECEIVED/" },
+  grn: { prefix: "/documents/GRN/" },
+  cycle_count_sheet: { prefix: "/documents/CYCLE_COUNT_SHEET/" },
+  trip_sheet: { prefix: "/documents/TRIP_SHEET/" },
+  work_order: { prefix: "/documents/WORK_ORDER/" },
   // My Workspace. The section is the canonical path; the record remains query
   // state because the task/event opens in a panel ON that section. The client
   // still accepts the legacy `?tab=` form through its compatibility adapter so
@@ -170,7 +181,6 @@ const SECTION = {
   final_invoice: "/billing/invoices",
   proforma: "/billing/proformas",
   payment: "/billing/invoices?view=ageing",
-  credit_note: "/billing/credit-notes",
   journal_entry: "/accounting/journals",
   accounting_period: "/accounting/journals",
   period: "/accounting/journals",
@@ -184,7 +194,6 @@ const SECTION = {
   // Procurement
   purchase_request: "/procurement/purchase-requests",
   purchase_order: "/procurement/purchase-orders",
-  goods_received: "/procurement/goods-received",
   goods_received_note: "/procurement/goods-received",
   supplier_invoice: "/payments/payables",
   // People & HR
@@ -197,7 +206,6 @@ const SECTION = {
   vehicle: "/fleet/vehicles",
   driver: "/fleet/drivers",
   incident: "/fleet/incidents",
-  work_order: "/fleet/work-orders",
   // Vault & compliance
   compliance_flag: "/control/compliance-flags",
   document_vault: "/library/documents",

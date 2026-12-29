@@ -85,23 +85,31 @@ const SHIPPED_ACCOUNT_CATEGORIES = new Set(["Bank", "Cash", "Petty Cash", "MTN M
 /** The approval chains every company starts with. One a person named is said as typed. */
 const SHIPPED_CHAINS = new Set([
   "Account opening approval",
+  "Advance Receipts",
   "Cash request",
   "Cash request, second approval",
   "Client change approval",
   "Corporate entity change approval",
   "Costing",
+  "Credit Notes",
   "Delivery Note",
   "Final invoice",
+  "Goods Received Notes",
   "Leave request",
+  "Payment Receipts",
   "Payroll run",
   "Purchase order",
   "Purchase request",
   "Quotation",
+  "Stock Counts",
   "Supplier change approval",
   "Supplier invoice",
   "Supporting Bills",
   "Transit Order",
   "Treasury account change approval",
+  "Trip Sheets",
+  "Warehouse Receipts",
+  "Work Orders",
 ]);
 
 /** "Cash request submitted": what starts an approval. The list is Praxis's own. */

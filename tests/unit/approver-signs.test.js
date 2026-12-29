@@ -13,6 +13,7 @@ const onApproved = require("../../src/services/workflow/on-approved");
 const canonical = require("../../src/services/signatures/canonical");
 const { SIGNATURE_CEILING } = require("../../src/modules/vault/document_vault/document_vault.types");
 require("../../src/modules/finance/final_invoice/final_invoice.service");
+require("../../src/modules/finance/credit_note/credit_note.service");
 require("../../src/modules/procurement/purchase_order/purchase_order.service");
 require("../../src/modules/procurement/purchase_request/purchase_request.service");
 const { PAPERS, awaited } = require("../../src/modules/vault/document_signature/approver-signs");

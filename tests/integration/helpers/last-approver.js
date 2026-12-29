@@ -48,6 +48,15 @@ module.exports = (connection, bench) => {
     await connection().query("ROLLBACK TO SAVEPOINT refused");
   }
 
+  /**
+   * Each decision is a request of its own, so of its own moment. A suite in one
+   * transaction gives them all the same one, and nothing says which came last.
+   */
+  const passed = (entityRef) => connection().query(
+    "UPDATE approval_task SET created_at = created_at - interval '1 minute', acted_at = acted_at - interval '1 minute' WHERE entity_ref = $1 AND status <> 'PENDING'",
+    [entityRef],
+  );
+
   const signed = (entityRef) => at("vault/document_signature/document_signature.service").listByRef(connection(), entityRef);
 
   /** The page as it is printed: what its signed file was drawn from, once it is signed. */
@@ -71,5 +80,5 @@ module.exports = (connection, bench) => {
     return { seal, page, said: Object.fromEntries(seen.as_signed.fields.map((f) => [f.key, f.value])) };
   }
 
-  return { PASSWORD, person, colleague, hired, confirms, refused, signed, printed, assertCode, hasCode };
+  return { PASSWORD, person, colleague, hired, confirms, refused, passed, signed, printed, assertCode, hasCode };
 };

@@ -233,6 +233,15 @@ function signers(list, cfg, { seals = [], signable = false } = {}) {
 }
 
 /**
+ * The paper of what has already happened waits for its approver
+ * (vault/document_signature/fact-papers.js): the mark across it until then, and
+ * the box they sign in. A record whose company asks for no approval has neither.
+ */
+const NOT_APPROVED = L("NON APPROUVÉ", "NOT APPROVED");
+const unapproved = (d) => (d.approval && d.approval.state !== "APPROVED" ? NOT_APPROVED : null);
+const approver = (d) => [L("Approuvé par", "Approved By"), d.approved_by_name, k.dateFmt(d.approved_at), ours];
+
+/**
  * One paper. `body(data, cfg, entity)` gives its blocks in reading order; the
  * name, the number and the foot are the same on all of them. A record without a
  * number is a draft, and says so. A moment prints as the day it was where the
@@ -256,5 +265,5 @@ function paper(title, body, { stamp = null, number: numberOf = null, provenance 
 
 module.exports = {
   paper, priced, priceTable, totalBlock, leftBlock, cellsOf, inWords, advanceOf, bankDetails, wordsBlock, signatures, signers,
-  ours, outside, less, unitOf, currencyOf, pick, displayLines, DRAFT, HINT,
+  ours, outside, unapproved, approver, less, unitOf, currencyOf, pick, displayLines, DRAFT, HINT,
 };

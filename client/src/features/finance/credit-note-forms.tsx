@@ -20,6 +20,7 @@ import { BooksDayNotice } from "@/components/books-day";
 import { LoadingRow, ErrorState } from "@/components/ui/states";
 import { DateField } from "@/components/ui/date-field";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { Input } from "@/components/ui/input";
 import { AmountInput } from "@/components/amount-input";
 import { Modal, Field } from "@/components/ui/modal";
@@ -32,6 +33,7 @@ import { DictLineCell } from "./line-picker";
 import { Figure, NotReady, PostingFigures } from "./before-posting";
 import { stillNeeds } from "./still-needs";
 import { useCan } from "@/lib/route-access";
+import { useToast } from "@/components/ui/toast";
 
 const text = (v: unknown) => (v === null || v === undefined ? "" : String(v));
 
@@ -546,7 +548,7 @@ export function CreditNoteEditForm({
   );
 }
 
-/* ── post ───────────────────────────────────────────────────────────────── */
+/* ── submit, or post ───────────────────────────────────────────────────────────────── */
 
 /** What a draft note still needs, one sentence each, in the order the edit form asks for it. */
 const STILL_NEEDS: Record<"client_id" | "dossier_id", string> = {
@@ -554,16 +556,20 @@ const STILL_NEEDS: Record<"client_id" | "dossier_id", string> = {
   dossier_id: "It has no operations file. Every credit note is recorded on the file it is for.",
 };
 
-/** The same window as an invoice's: what it comes to, and what would stop it, before anybody posts it (E2E-100). */
-export function CreditNotePostForm({
+/**
+ * The same window as an invoice's: what it comes to, and what would stop it,
+ * before anybody sends it (E2E-100). It goes to its approver (SIG-08). In a
+ * company that asks nobody to approve one, whoever approves invoices posts it.
+ */
+export function CreditNoteSubmitForm({
   creditNote,
   onClose,
-  onPosted,
+  onSubmitted,
   onEdit,
 }: {
   creditNote: CreditNote | null;
   onClose: () => void;
-  onPosted: () => void;
+  onSubmitted: () => void;
   /** Opens the draft to be completed, when it cannot be posted as it stands. */
   onEdit: (id: string) => void;
 }) {
@@ -572,7 +578,10 @@ export function CreditNotePostForm({
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [before, setBefore] = React.useState<fin.CreditNoteTotals | null>(null);
+  const toast = useToast();
   const id = creditNote?.invoice_id ?? "";
+  // Until its figures are read, it is what nearly every company does.
+  const goesForApproval = before?.needs_approval !== false;
   const books = before?.books ?? null;
   const credit = before?.credit ?? null;
   const needs = [...stillNeeds(before, STILL_NEEDS), ...(credit?.above ? [creditAbove(credit)] : [])];
@@ -609,8 +618,10 @@ export function CreditNotePostForm({
     setBusy(true);
     setError(null);
     try {
-      await fin.postCreditNote(id, { entry_date: entryDate });
-      onPosted();
+      if (goesForApproval) await fin.submitCreditNote(id, { entry_date: entryDate });
+      else await fin.postCreditNote(id, { entry_date: entryDate });
+      toast.success(goesForApproval ? tr("Sent for approval") : tr("Credit note posted"));
+      onSubmitted();
       onClose();
     } catch (e) {
       setError(creditRefusal(e));
@@ -619,14 +630,19 @@ export function CreditNotePostForm({
     }
   }
 
-  if (!can("approve")) return null;
+  if (!can("edit") && !can("approve")) return null;
+  const mayGo = can(goesForApproval ? "edit" : "approve");
 
   return (
     <Modal
       open={!!creditNote}
       onClose={onClose}
-      title={tr("Post Credit Note")}
-      description={tr("It is numbered and posted, and comes off what the client owes. A posted credit note can no longer be changed.")}
+      title={goesForApproval ? tr("Submit Credit Note") : tr("Post Credit Note")}
+      description={
+        goesForApproval
+          ? tr("It takes nothing off the invoice until it is approved. It is then numbered, posted and signed by its approver.")
+          : tr("It is numbered and posted, and comes off what the client owes. A posted credit note can no longer be changed.")
+      }
     >
       <div className="space-y-4">
         <Field
@@ -648,13 +664,14 @@ export function CreditNotePostForm({
             {credit && <Figure label={tv("Left to credit on {{invoice}}", { invoice: credit.number ?? "" })} value={credit.open} />}
           </PostingFigures>
         )}
+        {before && !mayGo && <Callout tone="info">{tr("Nobody is asked to approve credit notes here, so somebody who approves invoices posts it.")}</Callout>}
         {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="outline" onClick={onClose} disabled={busy}>
             {tr("Cancel")}
           </Button>
-          <Button onClick={submit} loading={busy} disabled={busy || !entryDate || !!books || needs.length > 0}>
-            {tr("Post Credit Note")}
+          <Button onClick={submit} loading={busy} disabled={busy || !before || !mayGo || !entryDate || !!books || needs.length > 0}>
+            {goesForApproval ? tr("Submit for Approval") : tr("Post Credit Note")}
           </Button>
         </div>
       </div>

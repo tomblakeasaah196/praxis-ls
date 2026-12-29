@@ -18,12 +18,19 @@ const ID = "00000000-0000-4000-8000-000000000001";
 const DOORS = [
   ["QUOTATION", "commercial/quotation/quotation.service", "updateDraft", { id: ID, patch: { notes: "x" } }],
   ["FINAL_INVOICE", "finance/final_invoice/final_invoice.service", "updateDraft", { invoiceId: ID, patch: { due_on: "2026-12-31" } }],
+  ["CREDIT_NOTE", "finance/credit_note/credit_note.service", "updateDraft", { creditNoteId: ID, patch: { client_id: ID } }],
   ["PURCHASE_ORDER", "procurement/purchase_order/purchase_order.service", "updateDraft", { poId: ID, patch: { remarks: "x" } }],
   ["COSTING", "costing/costing/costing.service", "updateDraft", { id: ID, patch: { notes: "x" } }],
   ["CASH_REQUEST", "costing/cash_request/cash_request.service", "updateDraft", { id: ID, patch: { remarks: "x" } }],
   ["CASH_REQUEST", "costing/cash_request/cash_request.service", "importCostingLines", { id: ID }],
   ["DELIVERY_NOTE", "operations/delivery_note/delivery_note.service", "update", { id: ID, patch: { address: "x" } }],
   ["EMPLOYMENT_CONTRACT", "hr/hr_contract/hr_contract.service", "update", { id: ID, patch: { job_title: "x" } }],
+  // What has already happened, closed once its paper is approved (fact-papers.js).
+  ["GRN", "wms/inbound/inbound.service", "update", { id: ID, patch: { qa_status: "REJECTED" } }],
+  ["GRN", "wms/inbound/inbound.service", "archive", { id: ID }],
+  ["CYCLE_COUNT_SHEET", "wms/cycle_count/cycle_count.service", "update", { id: ID, patch: {} }],
+  ["TRIP_SHEET", "fleet/fleet_dispatch/fleet_dispatch.service", "update", { id: ID, patch: { odometer_in: 1 } }],
+  ["WORK_ORDER", "fleet/work_order/work_order.service", "update", { id: ID, patch: { cost: 1 } }],
 ];
 
 /**
@@ -39,10 +46,12 @@ const OWN_RULE = ["TRANSIT_ORDER"];
  * agreed advance and a sent application leave the states they are edited in. A
  * purchase request has no edit at all: a wrong one is refused and made again. An
  * approved reconciliation and an approved count are closed for good, and a file
- * opened again starts a new round, whose statement is another paper.
+ * opened again starts a new round, whose statement is another paper. Money
+ * received and goods received have no edit either.
  */
 const NEVER_EDITED = [
   "BANK_RECONCILIATION", "CASH_COUNT_SHEET", "RECONCILIATION_STATEMENT",
+  "PAYMENT_RECEIPT", "GOODS_RECEIVED",
   "PURCHASE_REQUEST", "PROFORMA_ADVANCE", "CASH_PAYMENT_RECEIPT", "PAYSLIP", "SALARY_ADVANCE_AGREEMENT", "ACCOUNT_OPENING"];
 
 /** A company whose every record is a draft somebody has signed, or been asked to. */
@@ -54,7 +63,7 @@ function company({ signed: isSigned, asked, status = "DRAFT" }) {
       const text = String(sql);
       if (/^\s*(INSERT|UPDATE|DELETE)\b/i.test(text)) written.push(text.slice(0, 80));
       if (/SAVEPOINT/.test(text)) throw new Error("no transaction");
-      return { rows: [{ status, signed: isSigned, asked, lines: [], signature_vault_id: null }], rowCount: 1 };
+      return { rows: [{ status, type: "CREDIT_NOTE", signed: isSigned, asked, lines: [], signature_vault_id: null }], rowCount: 1 };
     },
   };
 }

@@ -4,7 +4,9 @@
  * operations file, before the money.
  *
  *   issue    the file, which says whose it is and which company runs it, and
- *            how much, in francs. `entity_id` is for a file that names no company
+ *            how much, in francs. `entity_id` is for a file that names no company,
+ *            `disbursement_part` for one with no accepted quotation to say what
+ *            of the amount pays disbursements (INV-44)
  *   cancel   why one that nobody paid is withdrawn
  *   covers   what an amount would pay for, asked while it is typed
  *   list     the register's filters
@@ -24,12 +26,13 @@ const issue = z.object({
   quotation_id: uuid.nullish(),
   entity_id: uuid.nullish(),
   amount,
+  disbursement_part: z.number().nonnegative("The part for disbursements cannot be less than zero.").nullish(),
   issued_on: day.nullish(),
 }).strict();
 
 const cancel = z.object({ reason: z.string({ error: "Say why it is cancelled." }).trim().min(3, "Say why it is cancelled.").max(500, "At most 500 characters.") }).strict();
 
-const covers = z.object({ dossier_id: file, quotation_id: uuid.optional(), entity_id: uuid.optional(), amount: z.coerce.number().positive() });
+const covers = z.object({ dossier_id: file, quotation_id: uuid.optional(), entity_id: uuid.optional(), amount: z.coerce.number().positive(), disbursement_part: z.coerce.number().nonnegative().optional() });
 
 const list = z.object({
   q: z.string().trim().max(120).optional(),

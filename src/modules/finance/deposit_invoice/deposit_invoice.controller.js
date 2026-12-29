@@ -9,7 +9,7 @@ module.exports = {
   totals: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.totals(c)) })),
   covers: asyncHandler(async (req, res) => {
     const q = req.query;
-    res.json({ data: await req.tenantDb((c) => service.covers(c, { dossierId: q.dossier_id, entityId: q.entity_id, amount: q.amount })) });
+    res.json({ data: await req.tenantDb((c) => service.covers(c, { dossierId: q.dossier_id, quotationId: q.quotation_id, entityId: q.entity_id, amount: q.amount, disbursementPart: q.disbursement_part })) });
   }),
   get: asyncHandler(async (req, res) => {
     const it = await req.tenantDb((c) => service.get(c, req.params.id));
@@ -19,7 +19,7 @@ module.exports = {
   issue: asyncHandler(async (req, res) => {
     const b = req.body;
     res.status(201).json({ data: await req.tenantDb((c) => service.issue(c, {
-      dossierId: b.dossier_id, quotationId: b.quotation_id, entityId: b.entity_id, amount: b.amount, issuedOn: b.issued_on, actor: actorOf(req),
+      dossierId: b.dossier_id, quotationId: b.quotation_id, entityId: b.entity_id, amount: b.amount, disbursementPart: b.disbursement_part, issuedOn: b.issued_on, actor: actorOf(req),
     })) });
   }),
   cancel: asyncHandler(async (req, res) =>

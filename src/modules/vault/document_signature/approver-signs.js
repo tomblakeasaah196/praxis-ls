@@ -24,22 +24,28 @@
 "use strict";
 
 const { paperSignature } = require("../../operations/_shared/paper-signature");
+const factPapers = require("./fact-papers");
 
 /** Why the last approver signs, as the company words it (Vault, signing reasons). */
 const REASON = "REVIEWED_ACCEPTED";
 
 /**
  * By the prefix its approval goes by; its signature goes by its document type.
- * `approved`: the states it stands in once it is approved.
+ * `approved`: the states it stands in once it is approved. A paper of what has
+ * already happened has none: its approval is its own (fact-papers.js).
+ * `sentBack`: the state a refusal leaves it in, for one that is decided on its
+ * own page. It has no effect until it is approved.
  */
 const PAPERS = new Map([
   ["invoice", { docType: "FINAL_INVOICE", approved: ["ISSUED_LOCKED", "APPROVED_LOCKED", "POSTED_LOCKED"] }],
+  ["credit_note", { docType: "CREDIT_NOTE", approved: ["POSTED_LOCKED"], sentBack: "DRAFT" }],
   ["purchase_order", { docType: "PURCHASE_ORDER", approved: ["APPROVED_LOCKED", "PARTIAL", "RECEIVED", "PAID", "CLOSED"] }],
   ["purchase_request", { docType: "PURCHASE_REQUEST", approved: ["APPROVED", "ORDERED"] }],
   // Approved on their own screens, never through a chain.
   ["reconciliation", { docType: "BANK_RECONCILIATION", approved: ["APPROVED_LOCKED"] }],
   ["cash_count", { docType: "CASH_COUNT_SHEET", approved: ["APPROVED_LOCKED"] }],
   ["dossier_reconciliation", { docType: "RECONCILIATION_STATEMENT", approved: ["SETTLED"] }],
+  ...[...factPapers.PAPERS.keys()].map((docType) => [docType.toLowerCase(), { docType }]),
 ].map(([prefix, paper]) => [
   prefix,
   { ...paper, signature: paperSignature({ docType: paper.docType, prefix: paper.docType.toLowerCase(), reason: REASON }) },
@@ -77,7 +83,23 @@ async function seal(client, entityRef, { actor = {}, signing = null } = {}) {
  */
 async function awaited(client, { docType, recordId, status, draft = false }) {
   const paper = BY_TYPE.get(docType);
-  return Boolean(paper) && !draft && paper.approved.includes(status) && paper.signature.awaited(client, recordId);
+  if (!paper || draft) return false;
+  const approved = paper.approved ? paper.approved.includes(status) : await factPapers.mayBeSigned(client, docType, recordId);
+  return approved && paper.signature.awaited(client, recordId);
 }
 
-module.exports = { PAPERS, REASON, confirm, seal, awaited };
+/**
+ * Where its approval stands, for its own page: Approve and Reject for whoever
+ * decides it, and the reason of a refusal for whoever corrects it. Null when
+ * there is nothing to say, or when it is decided somewhere else.
+ */
+async function standing(client, { docType, recordId, status }) {
+  const paper = BY_TYPE.get(docType);
+  if (!paper || !paper.sentBack) return factPapers.standing(client, docType, recordId);
+  const last = await factPapers.lastTask(client, `${docType.toLowerCase()}:${recordId}`);
+  if (last && last.status === "PENDING") return { state: "WAITING", counts: false };
+  if (!last || last.status !== "REJECTED" || status !== paper.sentBack) return null;
+  return { state: "REFUSED", counts: false, by: last.by, at: last.at, note: last.note || null };
+}
+
+module.exports = { PAPERS, REASON, confirm, seal, awaited, standing };

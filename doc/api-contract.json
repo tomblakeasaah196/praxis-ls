@@ -4715,6 +4715,18 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/operations/:id/supporting-documents": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/operations/:id/supporting-documents/download": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/operations/in-charge-candidates": {
       "auth": true,
       "rbac": true,
@@ -6285,6 +6297,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/settings/sections": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/signature-boxes/": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -9989,6 +10007,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/credit-notes/:id/submit": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/currencies/": {
       "auth": true,
       "rbac": true,
@@ -10108,6 +10132,12 @@
       "rbac": true,
       "validated": false,
       "tier": "gated"
+    },
+    "POST /api/tenant/document-templates/:docType/:id/ask-approval": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
     },
     "POST /api/tenant/document-templates/:docType/:id/compose": {
       "auth": true,
@@ -14844,6 +14874,12 @@
       "tier": "gated"
     },
     "PUT /api/tenant/settings/:section/:key": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PUT /api/tenant/signature-boxes/:docType": {
       "auth": true,
       "rbac": true,
       "validated": false,

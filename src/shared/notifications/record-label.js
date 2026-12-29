@@ -62,6 +62,13 @@ const COSTED_FOR = `COALESCE(NULLIF(dc.name, ''), ${QUOTED_TO})`;
 const ROLE = "role t LEFT JOIN app_user u ON u.user_id = t.personal_user_id";
 const ROLE_NAME = "COALESCE(NULLIF(u.full_name, ''), t.name)";
 
+const GOODS_RECEIVED = {
+  noun: "Goods received note",
+  from: "goods_received_note t",
+  pk: "t.grn_id",
+  label: "t.doc_number",
+};
+
 /**
  * type -> how to read one record's label.
  *   from   the table (alias `t`) and any joins, aliased so the column checker can read them
@@ -83,6 +90,16 @@ const REGISTRY = {
     draft: "'for ' || NULLIF(c.name, '')",
     party: "CASE WHEN t.doc_number IS NULL THEN d.ref ELSE c.name END",
   },
+  // Its approval and its signature go by its own name (SIG-08). Numbered when it
+  // is posted: its approver is asked about a draft.
+  credit_note: {
+    noun: "Credit note",
+    from: "invoice t LEFT JOIN client_master c ON c.client_id = t.client_id LEFT JOIN invoice o ON o.invoice_id = t.reverses_invoice_id",
+    pk: "t.invoice_id",
+    label: "t.doc_number",
+    draft: "'for ' || NULLIF(c.name, '')",
+    party: "CASE WHEN t.doc_number IS NULL THEN o.doc_number ELSE c.name END",
+  },
   // The bills that support one, by the invoice's own id (16041).
   invoice_package: {
     noun: "Invoice package",
@@ -92,7 +109,7 @@ const REGISTRY = {
     party: "c.name",
   },
   payment_receipt: {
-    noun: "Payment",
+    noun: "Payment receipt",
     from: "payment_receipt t LEFT JOIN client_master c ON c.client_id = t.client_id",
     pk: "t.receipt_id",
     label: "COALESCE(t.doc_number, to_char(t.received_on, 'DD/MM/YYYY'))",
@@ -239,11 +256,43 @@ const REGISTRY = {
   },
 
   // Procurement
-  goods_received_note: {
-    noun: "Goods received note",
-    from: "goods_received_note t",
-    pk: "t.grn_id",
-    label: "t.doc_number",
+  goods_received_note: GOODS_RECEIVED,
+  // The same note by the name its paper is approved under (SIG-08), then the
+  // others made of what has already happened.
+  goods_received: GOODS_RECEIVED,
+  proforma_advance: {
+    noun: "Advance receipt",
+    from: "advance t LEFT JOIN client_master c ON c.client_id = t.client_id",
+    pk: "t.advance_id",
+    label: "COALESCE(t.doc_number, to_char(t.received_on, 'DD/MM/YYYY'))",
+    party: "c.name",
+  },
+  grn: {
+    noun: "Warehouse receipt",
+    from: "grn_inbound t LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id",
+    pk: "t.grn_inbound_id",
+    label: "COALESCE(t.doc_number, to_char(t.created_at, 'DD/MM/YYYY'))",
+    party: "d.ref",
+  },
+  cycle_count_sheet: {
+    noun: "Stock count",
+    from: "cycle_count t",
+    pk: "t.cycle_count_id",
+    label: "COALESCE(t.doc_number, to_char(t.created_at, 'DD/MM/YYYY'))",
+  },
+  trip_sheet: {
+    noun: "Trip sheet",
+    from: "fleet_dispatch t LEFT JOIN vehicle v ON v.vehicle_id = t.vehicle_id",
+    pk: "t.fleet_dispatch_id",
+    label: "COALESCE(t.doc_number, to_char(t.check_out_at, 'DD/MM/YYYY'), to_char(t.created_at, 'DD/MM/YYYY'))",
+    party: "v.registration",
+  },
+  work_order: {
+    noun: "Work order",
+    from: "work_order t LEFT JOIN vehicle v ON v.vehicle_id = t.vehicle_id",
+    pk: "t.work_order_id",
+    label: "COALESCE(t.doc_number, to_char(t.opened_on, 'DD/MM/YYYY'))",
+    party: "v.registration",
   },
   supplier_invoice: {
     noun: "Supplier invoice",

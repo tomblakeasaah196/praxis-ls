@@ -18,7 +18,6 @@ import { DateField } from "@/components/ui/date-field";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Select } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
-import { tenant } from "@/lib/api-client";
 import {
   DEPOSITS_PATH,
   depositInvoiceHref,
@@ -33,23 +32,18 @@ import { money } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import { statusWords } from "@/lib/status-words";
 import { useBaseCurrency, useDecimalsOf } from "@/lib/use-base-currency";
-import { useDebounced } from "@/lib/use-debounced";
 import { useDossierRef } from "@/lib/use-dossier-refs";
-import { errMsg, useList, useRefresh, useResource } from "@/lib/use-resource";
-import { DepositCovers } from "./deposit-covers";
+import { errMsg, useList, useRefresh } from "@/lib/use-resource";
+import { DepositCovers, DisbursementPart } from "./deposit-covers";
 import { optionLabel, useOptions } from "./shared";
+import { useDepositShare } from "./use-deposit-share";
 
 export function DepositInvoiceDialog({ open, start = {}, onClose }: { open: boolean; start?: DepositStart; onClose: () => void }) {
   return open ? <AskWindow start={start} onClose={onClose} /> : null;
 }
 
 /** What the amount will pay for, by the server's own reading of the file. */
-function Covers({ dossierId, entityId, amount }: { dossierId: string; entityId: string; amount: number }) {
-  const ask = new URLSearchParams({ dossier_id: dossierId, amount: String(amount), ...(entityId ? { entity_id: entityId } : {}) });
-  const wanted = dossierId && amount > 0 ? `${DEPOSITS_PATH}/covers?${ask}` : "";
-  const path = useDebounced(wanted, 300);
-  const { data, error } = useResource<DepositShare | null>(() => (path ? tenant<DepositShare | null>(path) : Promise.resolve(null)), [path]);
-  if (!wanted || path !== wanted) return null;
+function Covers({ share: data, error }: { share: DepositShare | null; error: string | null }) {
   if (error) return <Callout tone="warn">{error}</Callout>;
   if (!data) return null;
   return (
@@ -108,12 +102,19 @@ function AskWindow({ start, onClose }: { start: DepositStart; onClose: () => voi
   const already = (rows || []).filter((r) => r.status !== "CANCELLED");
 
   const typed = amount.trim() === "" ? 0 : Number(amount);
+  const quotationId = start.quotationId && dossierId === start.dossierId ? start.quotationId : null;
+  const cover = useDepositShare(
+    `${DEPOSITS_PATH}/covers`,
+    dossierId ? { dossier_id: dossierId, ...(quotationId ? { quotation_id: quotationId } : {}), ...(nameless && entityId ? { entity_id: entityId } : {}) } : null,
+    { amount: typed },
+  );
   /** What is missing, once somebody has tried: the rules are the API's own (`@shared`). */
   const body = {
     dossier_id: dossierId,
-    quotation_id: start.quotationId && dossierId === start.dossierId ? start.quotationId : null,
+    quotation_id: quotationId,
     entity_id: nameless ? entityId || null : null,
     amount: typed,
+    ...(cover.part === null ? {} : { disbursement_part: cover.part }),
     issued_on: issuedOn,
   };
   const checked = depositInvoice.issue.safeParse({ ...body, amount: typed || undefined });
@@ -123,10 +124,11 @@ function AskWindow({ start, onClose }: { start: DepositStart; onClose: () => voi
     return why ? tr(why) : undefined;
   };
   const companyMissing = nameless && !entityId;
+  const partMissing = cover.asksPart && cover.part === null;
 
   async function save() {
     setTried(true);
-    if (!checked.success || companyMissing) return;
+    if (!checked.success || companyMissing || partMissing) return;
     setBusy(true);
     setError(null);
     try {
@@ -194,7 +196,14 @@ function AskWindow({ start, onClose }: { start: DepositStart; onClose: () => voi
             <DateField value={issuedOn} onChange={setIssuedOn} />
           </Field>
         </div>
-        <Covers dossierId={dossierId} entityId={nameless ? entityId : ""} amount={typed} />
+        {cover.asksPart && (
+          <DisbursementPart
+            value={cover.typedPart}
+            onChange={cover.setPart}
+            error={tried && partMissing ? tr("Say how much of it pays disbursements, or 0.") : says("disbursement_part")}
+          />
+        )}
+        <Covers share={cover.share} error={cover.error} />
         <AlreadyAsked rows={already} />
         {error ? <ErrorState message={error} /> : null}
       </div>

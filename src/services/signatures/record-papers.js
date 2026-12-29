@@ -31,8 +31,20 @@
 
 const NUMBER = ["number", "text", "Numéro", "Reference"];
 const CURRENCY = ["currency", "text", "Devise", "Currency", { inside: true }];
+/** The company's own currency, which a paper drawn in francs leaves unsaid. */
+const BOOKS = ["currency", "currency", "Devise", "Currency", { inside: true }];
 /** Who made it and who approved it: people of ours, known once it is signed. */
 const APPROVED = ["approved_by_name", "approved_at"];
+/** The approval of what has already happened (fact-papers.js), and the francs of its company. */
+const FACT = ["approval", ...APPROVED];
+const LINE_COUNT = ["line_count", "count", "Articles", "Items", { from: "lines.length" }];
+const DATE = ["date", "day", "Date", "Date"];
+
+/** A client's address and how the operations file names the shipment, on every client paper. `shipment` is the block that says which one it is. */
+const CLIENT_PAPER = ["party_address", "file_ref", "subject", "transport_ref", "transport_ref_label", "shipment"];
+/** The charge's names, headings and rate in the catalogue, beside each line. */
+const CATALOGUE = ["dictionary_label_en", "dictionary_label_fr", "container", "tax_rate",
+  "client_heading_code", "client_heading_en", "client_heading_fr", "client_heading_sort"];
 
 const RECORD_PAPERS = Object.freeze({
   /** From our books to the bank's statement, at the end of a month. */
@@ -91,6 +103,107 @@ const RECORD_PAPERS = Object.freeze({
     // A file opened again is a new round, which prints its own revision.
     rule: { record: ["dossier_reconciliation", "reconciliation_id"], until: { column: "status", states: ["SETTLED"] }, numbered: true, says: true, door: "NONE" },
   },
+
+  /** What is taken back from a client, on one of their invoices or on none. */
+  CREDIT_NOTE: {
+    title: { fr: "Avoir", en: "Credit note" },
+    facts: [
+      NUMBER, CURRENCY, DATE,
+      ["original_ref", "text", "Facture d'origine", "Original invoice"],
+      ["party", "party", "Client", "Client", { inside: true }],
+      LINE_COUNT,
+      ["service_ht", "money", "Services HT", "Services before VAT", { from: "totals.service_ht", inside: true }],
+      ["disbursement_total", "money", "Débours", "Disbursements", { from: "totals.disbursement_total", inside: true }],
+      ["vat_total", "money", "TVA", "VAT", { from: "totals.vat_total", inside: true }],
+      ["total", "money", "Total de l'avoir TTC", "Credit total with VAT", { from: "totals.total_ttc" }],
+    ],
+    card: ["party"],
+    own: ["posted_on", "reason", "family_order", { lines: ["label", "qty", "unit", "tax", "amount", "is_disbursement"] }],
+    around: ["draft", "due", "status", "advance_received", ...CLIENT_PAPER, "client_headings", { lines: CATALOGUE }],
+    covered: { amount_in_words: "the credit total, in words" },
+    rule: { record: ["invoice", "invoice_id"], draft: true, numbered: true, door: "NONE" },
+  },
+
+  /*
+   * What has already happened (vault/document_signature/fact-papers.js). The
+   * record counts at once, and is closed once its paper is approved.
+   */
+
+  /** Money received. What it pays can still grow: the rest of it goes to a later invoice. */
+  PAYMENT_RECEIPT: {
+    title: { fr: "Reçu de paiement", en: "Payment receipt" },
+    facts: [
+      NUMBER, BOOKS, DATE,
+      ["party", "party", "Client", "Client", { inside: true }],
+      ["amount", "money", "Montant reçu", "Amount received"],
+    ],
+    card: ["party"],
+    own: ["method", "paid"],
+    around: ["draft", "method_words", "party_address", "allocations", "invoice_ref", "file_ref", "shipment", "lines", ...FACT],
+    rule: { record: ["payment_receipt", "receipt_id"], draft: true, numbered: true, door: "NONE" },
+  },
+
+  /** What a supplier delivered against an order. */
+  GOODS_RECEIVED: {
+    title: { fr: "Bon de réception", en: "Goods received note" },
+    facts: [
+      NUMBER, DATE,
+      ["po_ref", "text", "Bon de commande", "Purchase order"],
+      ["supplier", "text", "Fournisseur", "Supplier", { inside: true }],
+      LINE_COUNT,
+    ],
+    own: ["supplier_invoice_ref", "note", { lines: ["item", "ordered", "received", "condition"] }],
+    around: ["currency", "supplier_lines", "received_by_name", "received_by_title", ...FACT],
+    rule: { record: ["goods_received_note", "grn_id"], numbered: true, door: "NONE" },
+  },
+
+  /** What came into the warehouse, once it has been checked. */
+  GRN: {
+    title: { fr: "Bon de réception entrepôt", en: "Warehouse goods receipt" },
+    facts: [NUMBER, DATE, LINE_COUNT],
+    own: ["qa_status", "note", { lines: ["item", "ordered", "received", "condition"] }],
+    around: ["currency", "po_ref", "file_ref", "client", "supplier", "location", ...FACT],
+    rule: { record: ["grn_inbound", "grn_inbound_id"], numbered: true, door: "NONE" },
+  },
+
+  /** What somebody counted. An article renamed since is the same article. */
+  CYCLE_COUNT_SHEET: {
+    title: { fr: "Feuille de comptage", en: "Count sheet" },
+    facts: [NUMBER, DATE, LINE_COUNT],
+    own: [{ lines: ["expected", "counted", "variance"] }],
+    around: ["currency", "location", "counted_by", { lines: ["item"] }, ...FACT],
+    rule: { record: ["cycle_count", "cycle_count_id"], numbered: true, door: "NONE" },
+  },
+
+  /** A vehicle that went out and came back. */
+  TRIP_SHEET: {
+    title: { fr: "Feuille de route", en: "Trip sheet" },
+    facts: [
+      NUMBER,
+      ["date", "day", "Départ", "Out"],
+      ["returned_on", "day", "Retour", "Back"],
+      ["vehicle", "text", "Véhicule", "Vehicle", { inside: true }],
+      ["distance", "qty", "Distance (km)", "Distance (km)"],
+    ],
+    own: ["odometer_out", "odometer_in"],
+    around: ["currency", "driver", "client", "file_ref", "origin", "destination", ...FACT],
+    rule: { record: ["fleet_dispatch", "fleet_dispatch_id"], numbered: true, door: "NONE" },
+  },
+
+  /** A vehicle repaired or serviced, and what it cost. */
+  WORK_ORDER: {
+    title: { fr: "Ordre de réparation", en: "Work order" },
+    facts: [
+      NUMBER, BOOKS,
+      ["date", "day", "Ouvert le", "Opened on"],
+      ["closed_on", "day", "Terminé le", "Done on"],
+      ["vehicle", "text", "Véhicule", "Vehicle", { inside: true }],
+      ["cost", "money", "Coût total", "Total cost"],
+    ],
+    own: ["kind", "description", { parts: ["label", "qty", "unit_cost"] }],
+    around: ["status", ...FACT],
+    rule: { record: ["work_order", "work_order_id"], numbered: true, door: "NONE" },
+  },
 });
 
 /** `balances.ledger_balance`, read from a paper's data. */
@@ -103,4 +216,4 @@ const factsOf = (docType) => (RECORD_PAPERS[docType] ? RECORD_PAPERS[docType].fa
 /** `{ [type]: what(paper, type) }`, for the four files that read this one. */
 const eachPaper = (what) => Object.fromEntries(Object.entries(RECORD_PAPERS).map(([type, paper]) => [type, what(paper, type)]));
 
-module.exports = { RECORD_PAPERS, factsOf, eachPaper, at };
+module.exports = { RECORD_PAPERS, CLIENT_PAPER, CATALOGUE, factsOf, eachPaper, at };

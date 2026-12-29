@@ -113,6 +113,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `AUDITOR_CHAT_LIMITED` | — | — |
 | `AUDITOR_CONVERSATION` | 422 | — |
 | `AUTH_REQUIRED` | 401 | — |
+| `AWAITING_APPROVAL` | 409 | — |
 | `BACKUP_KEY_NOT_SET` | 503 | — |
 | `BAD_ACTION` | 422 | — |
 | `BAD_AMOUNT` | 422 | `INVALID_AMOUNT` |
@@ -570,9 +571,11 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `MS_REDIRECT_MISMATCH` | 502 | — |
 | `NAME_FROM_EMPLOYEE` | — | — |
 | `NAME_REQUIRED` | 422 | — |
+| `NEEDS_APPROVAL` | 409 | — |
 | `NEEDS_MAPPING` | 409 | — |
 | `NEGATIVE_STOCK` | 422 | — |
 | `NEXT_STEP_REQUIRED` | — | — |
+| `NOBODY_APPROVES` | — | — |
 | `NOBODY_CAN_PRICE` | 422 | — |
 | `NOBODY_TO_REMIND` | — | — |
 | `NOTE_BLANK` | 422 | — |
@@ -608,6 +611,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_AN_OFFICER` | — | — |
 | `NOT_APPROVABLE` | 400 | — |
 | `NOT_APPROVED` | 422 | — |
+| `NOT_APPROVED_THIS_WAY` | 422 | — |
 | `NOT_ARCHIVED` | 409 | — |
 | `NOT_AUTHOR` | 403 | — |
 | `NOT_A_CASH_BOX` | 422 | — |
@@ -825,7 +829,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PAPER_AWAITING_APPROVAL` | 409, 422 | — |
 | `PAPER_CHANGED` | 409 | — |
 | `PAPER_IS_DRAFT` | 409 | — |
-| `PAPER_NOT_APPROVED` | 422 | — |
+| `PAPER_NEEDS_NO_APPROVAL` | 409 | — |
+| `PAPER_NOT_APPROVED` | 409, 422 | — |
 | `PAPER_NOT_AWAITING` | 409 | — |
 | `PAPER_NOT_ISSUED` | 422 | — |
 | `PAPER_NOT_LOCKED` | 422 | — |

@@ -210,7 +210,8 @@ async function holderOf(client, { roleId, userId }) {
 }
 
 /** What a rejection hands back as a draft, to be corrected and submitted again. For the rest it is the end. */
-const COMES_BACK = new Set(["costing", "quotation", "invoice", "invoice_package", "supplier_invoice", "transit_order", "delivery_note", "debt_engagement"]);
+const COMES_BACK = new Set(["costing", "quotation", "invoice", "credit_note", "invoice_package", "supplier_invoice", "transit_order", "delivery_note", "debt_engagement",
+  ...[...require("../../modules/vault/document_signature/fact-papers").PAPERS.keys()].map((docType) => docType.toLowerCase())]);
 const ended = (s) => (/[.!?]$/.test(s) ? s : `${s}.`);
 
 function outcomeBody({ what, approved, note, back }) {

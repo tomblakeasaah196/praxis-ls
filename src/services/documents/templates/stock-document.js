@@ -35,8 +35,8 @@ const goodsReceived = p.paper(L("Bon de réception", "Goods Received Note"), (d,
   ]),
   received(d, cfg),
   s.text(L("Note", "Note"), [{ typed: d.note }]),
-  p.signers([[L("Reçu par", "Received By"), d.received_by_name, d.received_by_title], p.outside([L("Livré par", "Delivered By")])], cfg, { seals: d.seals }),
-]);
+  p.signers([[L("Reçu par", "Received By"), d.received_by_name, d.received_by_title], p.outside([L("Livré par", "Delivered By")]), p.approver(d)], cfg, { seals: d.seals, signable: true }),
+], { stamp: p.unapproved });
 
 const QA = { HOLD: L("À contrôler", "To Be Checked"), PASSED: L("Conforme", "Passed"), REJECTED: L("Refusé", "Rejected") };
 const warehouseReceipt = p.paper(L("Bon de réception entrepôt", "Warehouse Goods Receipt"), (d, cfg) => [
@@ -51,8 +51,8 @@ const warehouseReceipt = p.paper(L("Bon de réception entrepôt", "Warehouse Goo
   ]),
   received(d, cfg),
   s.text(L("Note", "Note"), [{ typed: d.note }]),
-  p.signers([[L("Reçu par", "Received By")], [L("Contrôlé par", "Checked By")]], cfg, { seals: d.seals }),
-]);
+  p.signers([[L("Reçu par", "Received By")], [L("Contrôlé par", "Checked By")], p.approver(d)], cfg, { seals: d.seals, signable: true }),
+], { stamp: p.unapproved });
 
 const countSheet = p.paper(L("Feuille de comptage", "Count Sheet"), (d, cfg) => {
   const signed = (v) => (Number(v) > 0 ? `+${count(v, cfg)}` : count(v, cfg));
@@ -69,9 +69,9 @@ const countSheet = p.paper(L("Feuille de comptage", "Count Sheet"), (d, cfg) => 
       { key: "counted", label: L("Compté", "Counted"), num: true },
       { key: "variance", label: L("Écart", "Difference"), num: true },
     ], (d.lines || []).map((l) => ({ item: l.item, expected: count(l.expected, cfg), counted: count(l.counted, cfg), variance: signed(gap(l)) }))),
-    p.signers([[L("Compté par", "Counted By"), d.counted_by], [L("Vérifié par", "Checked By")]], cfg, { seals: d.seals }),
+    p.signers([[L("Compté par", "Counted By"), d.counted_by], [L("Vérifié par", "Checked By")], p.approver(d)], cfg, { seals: d.seals, signable: true }),
   ];
-});
+}, { stamp: p.unapproved });
 
 /* ── what the Studio shows a company that has none yet ─────────────────────── */
 

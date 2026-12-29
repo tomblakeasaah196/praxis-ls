@@ -259,6 +259,8 @@ async function summary(client, { docType, recordId, language = null }) {
     signed_copy_id: data.signed_vault_id || null,
     // Approved, and nobody signed it for the company yet: Sign stands on its page.
     to_sign: await approverSigns.awaited(client, { docType, recordId, status: data.status, draft: data.draft === true }),
+    // Where its approval stands, for a paper decided on its own page.
+    approval: await approverSigns.standing(client, { docType, recordId, status: data.status }),
     module_key: moduleKeyForDocType(docType),
     also_module_keys: alsoReadDocType(docType),
     signing,

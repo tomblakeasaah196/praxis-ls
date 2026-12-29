@@ -25,19 +25,19 @@ import { SkeletonTable } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/use-confirm";
-import { ApiError, tenant } from "@/lib/api-client";
-import { DEPOSITS_PATH, getDepositInvoice, isOpen, leftToReceive, type DepositRow, type DepositShare } from "@/lib/deposit-invoice-api";
+import { ApiError } from "@/lib/api-client";
+import { DEPOSITS_PATH, getDepositInvoice, isOpen, leftToReceive, type DepositRow } from "@/lib/deposit-invoice-api";
 import * as fin from "@/lib/finance-api";
 import { dateFmt, money } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import { useCan } from "@/lib/route-access";
 import { useDecimalsOf } from "@/lib/use-base-currency";
-import { useDebounced } from "@/lib/use-debounced";
 import { useDossierRef } from "@/lib/use-dossier-refs";
 import { useExchange } from "@/lib/use-exchange";
 import { errMsg, useList, useResource } from "@/lib/use-resource";
-import { DepositCovers } from "./deposit-covers";
+import { DepositCovers, DisbursementPart } from "./deposit-covers";
 import { useOptions, optionLabel, withChosen } from "./shared";
+import { useDepositShare } from "./use-deposit-share";
 
 const NO_FILE = { id: "", clientId: "", entityId: "" };
 
@@ -128,34 +128,6 @@ function OnClaim({ claim, ...rest }: Props & { claim: PaidClaim }) {
   );
 }
 
-/**
- * What the deposit pays for, said before it is recorded: nothing for a company
- * that does not count VAT on its deposits. The server works it out, as it will
- * when it books it.
- */
-function BookedAs({ entityId, clientId, dossierId, amount, on }: {
-  entityId: string;
-  clientId: string;
-  dossierId: string;
-  /** In francs. */
-  amount: number;
-  on: string;
-}) {
-  const ask = new URLSearchParams({ entity_id: entityId, client_id: clientId, dossier_id: dossierId, amount: String(amount), entry_date: on });
-  const wanted = entityId && clientId && dossierId && amount > 0 && on ? `/proformas/deposit-cover?${ask}` : "";
-  const path = useDebounced(wanted, 300);
-  const { data, error } = useResource<DepositShare | { counted: false } | null>(() => (path ? tenant<DepositShare>(path) : Promise.resolve(null)), [path]);
-  if (!wanted || path !== wanted) return null;
-  if (error) return <Callout tone="warn">{error}</Callout>;
-  if (!data?.counted) return null;
-  return (
-    <DepositCovers
-      share={data}
-      about={tr("The disbursements still to bill on the file first, without VAT, then our services with their VAT. That VAT is booked the day the money arrives and taken off the final invoice.")}
-    />
-  );
-}
-
 function RecordWindow({ start, onClose, onPaid }: Props & { start: Start }) {
   const { claim } = start;
   const { opts: entities } = useOptions(fin.loadEntities, true);
@@ -214,7 +186,15 @@ function RecordWindow({ start, onClose, onPaid }: Props & { start: Start }) {
   const amt = amount.trim() === "" ? 0 : Number(amount);
   // The amount typed is what the account shows; a deposit is deducted in francs (E2E-95).
   const exchange = useExchange({ account: treasuryAccount, accountAmount: amt, on: entryDate });
-  const canSubmit = !!entityId && !!clientId && !!file.id && amt > 0 && !!treasuryAccount && !!entryDate && !!sourceRef && !busy;
+  // What it pays for, said before it is recorded: nothing for a company that counts no VAT on its deposits.
+  const cover = useDepositShare(
+    "/proformas/deposit-cover",
+    entityId && clientId && file.id && entryDate
+      ? { entity_id: entityId, client_id: clientId, dossier_id: file.id, ...(invoiceId ? { deposit_invoice_id: invoiceId } : {}) }
+      : null,
+    { amount: exchange.crosses ? Number(counted) || exchange.data?.amount || 0 : amt, entry_date: entryDate },
+  );
+  const canSubmit = !!entityId && !!clientId && !!file.id && amt > 0 && !!treasuryAccount && !!entryDate && !!sourceRef && !(cover.asksPart && cover.part === null) && !busy;
 
   async function submit(acceptOver = false) {
     setBusy(true);
@@ -230,6 +210,7 @@ function RecordWindow({ start, onClose, onPaid }: Props & { start: Start }) {
         treasury_coa: treasuryAccount?.coa_code,
         entry_date: entryDate,
         source_doc_ref: sourceRef,
+        ...(cover.part === null ? {} : { disbursement_part: cover.part }),
         ...(acceptOver ? { accept_over: true } : {}),
       });
       for (const u of used || []) toast.success(tv("{{amount}} of it was taken off invoice {{number}}.", { amount: money(u.amount), number: u.doc_number }));
@@ -390,15 +371,16 @@ function RecordWindow({ start, onClose, onPaid }: Props & { start: Start }) {
               placeholder={tr("Bank slip or transfer reference")}
             />
           </Field>
+          {cover.asksPart && <DisbursementPart value={cover.typedPart} onChange={cover.setPart} />}
         </div>
 
-        <BookedAs
-          entityId={entityId}
-          clientId={clientId}
-          dossierId={file.id}
-          amount={exchange.crosses ? Number(counted) || exchange.data?.amount || 0 : amt}
-          on={entryDate}
-        />
+        {cover.error && <Callout tone="warn">{cover.error}</Callout>}
+        {cover.share?.counted && (
+          <DepositCovers
+            share={cover.share}
+            about={tr("The disbursements still to bill on the file first, without VAT, then our services with their VAT. That VAT is booked the day the money arrives and taken off the final invoice.")}
+          />
+        )}
 
         {error && <ErrorState message={error} />}
         {overDialog}
