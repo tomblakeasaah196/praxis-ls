@@ -52,7 +52,7 @@ const PERSON = "00000000-0000-4000-8000-0000000000aa";
 /** What the reading program answers for a page that says `text`. */
 const seen = (text, over = {}) => ({
   words: text.trim().split(" ").map((t, i) => ({ text: t, x: i * 10, y: 100, w: 9, h: 20, line: 0, para: "1", sure: 95 })),
-  bad: false, figures: true, cleanFirst: false, picture: async () => Buffer.from("picture"), ...over,
+  bad: false, cleanFirst: false, picture: async () => Buffer.from("picture"), ...over,
 });
 
 /** A PDF with one page per text, each page a chapter. A page of a scan is a picture: a Buffer. */

@@ -60,8 +60,8 @@ function sameFigure(words, i, theirs) {
 
 /**
  * Two readings of one page, word by word: where both saw something the surer
- * word stays; what only one saw is kept when it is sure of it. `disagree` lists
- * the figures the two read differently, both of them sure.
+ * word stays; what only one saw is kept when it is sure of it. A figure the two
+ * read differently, both of them sure, comes back `apart`.
  */
 function join(a, b) {
   const lines = (ws) => { const m = new Map(); for (const w of ws) { if (!m.has(w.line)) m.set(w.line, []); m.get(w.line).push(w); } return [...m.values()]; };
@@ -70,7 +70,6 @@ function join(a, b) {
   const main = score(b) > score(a) ? b : a;
   const other = (main === a ? b : a).filter((w) => !noise(w));
   const used = new Set();
-  const disagree = [];
   const out = [];
   for (const [i, w] of main.entries()) {
     const seen = other.filter((o) => overlap(w, o) > 0.5);
@@ -80,8 +79,8 @@ function join(a, b) {
     // One box of theirs over several of ours is their mistake to have joined them: ours stay.
     const wider = theirs.w > w.w * 1.6;
     const pick = !wider && theirs.sure > w.sure && letters(theirs.text) >= letters(w.text) * 0.6 ? theirs : w;
-    if (!wider && Math.min(w.sure, theirs.sure) >= DOUBT && FIGURES.test(w.text) && FIGURES.test(theirs.text) && !sameFigure(main, i, theirs.text)) disagree.push([w.text, theirs.text]);
-    if (!noise(pick)) out.push(pick);
+    const apart = !wider && Math.min(w.sure, theirs.sure) >= DOUBT && FIGURES.test(w.text) && FIGURES.test(theirs.text) && !sameFigure(main, i, theirs.text);
+    if (!noise(pick)) out.push(apart ? { ...pick, apart } : pick);
   }
   // What only the other one saw, put in the line it stands in, or as a line of its own.
   for (const ws of lines(other.filter((o) => !used.has(o) && o.sure >= DOUBT && SAYS.test(o.text)))) {
@@ -92,7 +91,7 @@ function join(a, b) {
       out.push({ ...o, line: host ? host.line : `n${o.line}`, para: host ? host.para : `n${o.para}`, late: true });
     }
   }
-  return { words: order(out), disagree };
+  return order(out);
 }
 
 /** Lines keep the order they were read in; a line only the other reading saw goes under the one above it. */
@@ -155,8 +154,8 @@ function doubt(words) {
   return n ? words.filter((w) => w.sure < DOUBT).reduce((s, w) => s + letters(w.text), 0) / n : 0;
 }
 
-/** Whether a figure among these words is only half read: the page is searched, and nobody is told that figure. */
-const unsureFigure = (words) => words.some((w) => w.sure < DOUBT && FIGURES.test(w.text));
+/** A word that may not be what is printed: it is searched, and a sentence that holds it is never quoted. */
+const doubtful = (w) => w.sure < DOUBT || Boolean(w.apart);
 
 /** The words as a text, a line per printed line and an empty one between paragraphs. */
 function textOf(words) {
@@ -211,4 +210,4 @@ function placed(text, ours) {
   return out;
 }
 
-module.exports = { parse, join, holes, doubt, textOf, unsureFigure, figuresDiffer, placed, letters, DOUBT, UNREAD };
+module.exports = { parse, join, holes, doubt, textOf, doubtful, figuresDiffer, placed, letters, DOUBT, UNREAD };

@@ -24,17 +24,18 @@ describe("scan-words", () => {
     const first = [...line(0, "Le tarlf commun"), ...line(1, "est publié")];
     first[1].sure = 40;
     const second = [...line(0, "Le tarif commun"), ...line(1, "est publié"), ...line(2, "au Journal officiel")];
-    const { words: out, disagree } = words.join(first, second);
+    const out = words.join(first, second);
     expect(words.textOf(out)).toBe("Le tarif commun\nest publié\nau Journal officiel");
-    expect(disagree).toEqual([]);
+    expect(out.some(words.doubtful)).toBe(false);
   });
 
   it("notices a figure its two readings disagree on, and not one only spaced differently", () => {
+    const apart = (list) => list.filter(words.doubtful).map((w) => w.text);
     const read = (figure) => words.join(line(0, "Montant 4000 francs"), line(0, `Montant ${figure} francs`));
-    expect(read("1000").disagree).toEqual([["4000", "1000"]]);
+    expect(apart(read("1000"))).toEqual(["4000"]);
     const spaced = [...line(0, "Montant 1 000 francs")];
     const close = [...line(0, "Montant"), { ...line(0, "1000")[0], x: 80, w: 50 }, { ...line(0, "francs")[0], x: 140 }];
-    expect(words.join(spaced, close).disagree).toEqual([]);
+    expect(apart(words.join(spaced, close))).toEqual([]);
   });
 
   it("counts the ink of a line that was not read, whatever the second column holds", () => {
@@ -47,12 +48,12 @@ describe("scan-words", () => {
     expect(words.holes(all, under([...all, ...missed]), 600)).toBeGreaterThan(0.2);
   });
 
-  it("tells doubtful words by their letters, and a half read figure", () => {
+  it("tells how much of a page is doubtful by the letters of its words", () => {
     const list = line(0, "abcd efgh 1234");
     expect(words.doubt(list)).toBe(0);
     list[2].sure = 30;
     expect(words.doubt(list)).toBeCloseTo(1 / 3);
-    expect(words.unsureFigure(list)).toBe(true);
+    expect(list.filter(words.doubtful)).toEqual([list[2]]);
   });
 
   it("compares figures with Praxis AI's, except the ones we doubted ourselves", () => {

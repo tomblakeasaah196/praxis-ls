@@ -13,7 +13,7 @@ const { readPages, unzip, PAGES_A_JOB } = require("../../src/modules/vault/refer
 
 const FRENCH = "Le déclarant est tenu de déposer la déclaration dans les délais fixés par la présente loi et les droits sont dus par le propriétaire";
 const wordsOf = (text, sure = 95) => text.split(" ").map((t, i) => ({ text: t, x: i * 10, y: 5, w: 9, h: 9, line: 0, para: "1", sure }));
-const page = (text, over = {}) => ({ words: wordsOf(text), bad: false, figures: true, cleanFirst: false, picture: async () => Buffer.from("jpeg"), ...over });
+const page = (text, over = {}) => ({ words: wordsOf(text), bad: false, cleanFirst: false, picture: async () => Buffer.from("jpeg"), ...over });
 
 /** The two tables, as the repo keeps them. */
 function shelf(total) {
@@ -103,15 +103,16 @@ describe("reading a scan", () => {
     expect(s.pages.map((p) => [p.origin, p.unsure])).toEqual([["scan", "words"], ["scan", "words"], ["ai", "figures"]]);
   });
 
-  it("marks a figure it is not sure of, and a page that cannot be read at all, and goes on", async () => {
+  it("marks the one word it is not sure of, and a whole page that cannot be read at all, and goes on", async () => {
     const s = shelf(3);
     mockRead.mockImplementation(async ({ n }) => {
-      if (n === 1) return page(FRENCH, { figures: false });
+      if (n === 1) return { ...page(FRENCH), words: wordsOf(`${FRENCH} 4000`).map((w) => (w.text === "4000" ? { ...w, sure: 30 } : w)) };
       if (n === 2) throw new Error("The page took too long to read");
       return page(FRENCH);
     });
     await run(s);
-    expect(s.pages.map((p) => p.unsure)).toEqual(["figures", "words", null]);
+    expect(s.pages.map((p) => p.unsure)).toEqual([null, "words", null]);
+    expect(unzip(s.pages[0].places).filter((w) => w.doubtful).map((w) => w.text)).toEqual(["4000"]);
     expect(s.file.scan_state).toBe("ready");
   });
 

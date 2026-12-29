@@ -177,29 +177,27 @@ const kept = (page, list) => list.map((w) => ({
  * @param {{ key: string, n: number, fetchPdf: () => Promise<Buffer>, cleanFirst?: boolean }} job
  *   `cleanFirst`: the page before this one needed cleaning, and cleaning was enough.
  *   A watermark is on every page, so the second reading is then the only one.
- * @returns {Promise<{ words: object[], bad: boolean, figures: boolean, tries: number, cleanFirst: boolean, picture: () => Promise<Buffer>, is?: object }>}
- *   `figures`: false when a figure of the page is doubtful, or its two readings differ on one.
+ * @returns {Promise<{ words: object[], bad: boolean, tries: number, cleanFirst: boolean, picture: () => Promise<Buffer>, is?: object }>}
  */
 async function read({ key, n, fetchPdf, cleanFirst = false }) {
   const page = await drawn({ key, n, fetchPdf });
   const level = levels(page.light);
   const picture = () => raw(page, page.grey).resize({ width: Math.min(page.width, 2000) }).jpeg({ quality: 80 }).toBuffer();
-  if (level.ink < EMPTY_INK) return { words: [], bad: false, figures: true, tries: 0, cleanFirst, picture };
+  if (level.ink < EMPTY_INK) return { words: [], bad: false, tries: 0, cleanFirst, picture };
 
   const plain = await cleaned(page, level, { rough: false });
   const first = await look(page, cleanFirst ? plain : page.grey);
   const seen = judge(page, plain, first);
-  if (within(seen, GOOD)) return { words: kept(page, first), bad: false, figures: !words.unsureFigure(first), tries: 1, cleanFirst, picture, is: seen };
+  if (within(seen, GOOD)) return { words: kept(page, first), bad: false, tries: 1, cleanFirst, picture, is: seen };
 
   const rough = seen.doubt > BAD.doubt;
   const second = await look(page, cleanFirst ? page.grey : rough ? await cleaned(page, level, { rough }) : plain);
-  const { words: list, disagree } = words.join(first, second);
+  const list = words.join(first, second);
   const is = judge(page, plain, list);
   const text = list.reduce((s, w) => s + words.letters(w.text), 0);
   return {
     words: kept(page, list),
     bad: text >= TEXT_LETTERS && !within(is, BAD),
-    figures: disagree.length === 0 && !words.unsureFigure(list),
     tries: 2,
     is,
     cleanFirst: cleanFirst ? false : !rough && within(judge(page, plain, second), GOOD),

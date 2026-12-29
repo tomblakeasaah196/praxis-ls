@@ -273,8 +273,10 @@ A scan becomes searchable by itself, on our own server, for free. Nobody is aske
   never a guess, and its answer is refused when it is not about the page we saw. An Included text is read
   once, on our account. A company's own counts in its AI budget (`learning.scan`); at the limit the page
   is only marked.
-- **What stays unsure is marked** (`reference_page.unsure`): `words` when a search may miss some, `figures`
-  when a number on the page was read two ways. Praxis AI may open such a page and never quotes it.
+- **What stays unsure is marked.** A page (`reference_page.unsure`): `words` when a search may miss some,
+  `figures` when Praxis AI read other numbers than we did. It may open such a page and never quotes it. And
+  each doubtful word by itself, in `places`: only a sentence that holds one is not quoted, so one unclear
+  digit does not take a whole page away.
 - **The file is never rewritten.** What a person reads is the original page. The words are kept beside it
   with their places (`reference_page.places`), and the reader lays them unseen over the picture, to
   select, to copy, and to light up when found.

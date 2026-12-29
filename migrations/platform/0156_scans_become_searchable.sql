@@ -13,7 +13,7 @@
 -- reference_page.places   zipped: each word read, with its place on the page, to
 --                         select it and to light it up when it is found
 -- reference_page.unsure   words:   some could not be read, search may miss them
---                         figures: every word is there, a figure is doubtful
+--                         figures: Praxis AI read other numbers than we did
 --
 -- reference_file.scan_state  null: not looked at yet; none: no page is a picture;
 --                            reading, ready, skipped by a person, or failed.

@@ -8,8 +8,9 @@
  *   free first     our own server reads each page, twice when it must
  *                  (services/scan-page.js)
  *   Praxis AI      only a page both tries left unsure, and only when it may
- *   marked         what stays unsure is said to be: `words` when search may miss
- *                  some, `figures` when a number on the page is not certain
+ *   marked         what stays unsure is said to be: a page by `unsure` (`words`
+ *                  when search may miss some, `figures` when Praxis AI read other
+ *                  numbers than we did), and each doubtful word by itself
  *
  * Each page is saved as it is read, so a restart goes on from the next one. A job
  * takes a few pages and asks for the next job: two scans at once take turns.
@@ -28,12 +29,12 @@ const ENOUGH_PAGES = 3;
 /** Praxis AI has to have read the page we saw: this share of the words we are sure of is in its text. */
 const SAME_PAGE = 0.3;
 
-const zip = (words) => (words.length ? zlib.gzipSync(JSON.stringify(words.map((w) => [w.text, w.x, w.y, w.w, w.h, w.line]))) : null);
+const zip = (words) => (words.length ? zlib.gzipSync(JSON.stringify(words.map((w) => [w.text, w.x, w.y, w.w, w.h, w.line, ...(scanWords.doubtful(w) ? [1] : [])]))) : null);
 
-/** The places of a page's words, for the reader, or null. */
+/** The words of a page with their places, or null. `doubtful`: not to be quoted. */
 function unzip(places) {
   if (!places) return null;
-  return JSON.parse(zlib.gunzipSync(places).toString("utf8")).map(([text, x, y, w, h, line]) => ({ text, x, y, w, h, line }));
+  return JSON.parse(zlib.gunzipSync(places).toString("utf8")).map(([text, x, y, w, h, line, doubtful]) => ({ text, x, y, w, h, line, ...(doubtful ? { doubtful: true } : {}) }));
 }
 
 /** What Praxis AI read, when it is the page we saw: its words at our places, and what stays unsure. */
@@ -51,7 +52,7 @@ function fromPraxis(text, ours) {
 /** `ask(picture)`: the text of a page as Praxis AI reads it, or null when it may not or cannot. */
 async function pageOf({ file, page, own, fetchPdf, cleanFirst, ask }) {
   const read = await scanPage.read({ key: file.file_id, n: page, fetchPdf, cleanFirst });
-  let out = { words: read.words, origin: "scan", unsure: read.bad ? "words" : read.figures ? null : "figures" };
+  let out = { words: read.words, origin: "scan", unsure: read.bad ? "words" : null };
   if (read.bad) {
     const text = await ask(await read.picture());
     out = (text && fromPraxis(text, read.words)) || out;
