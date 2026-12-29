@@ -42,6 +42,7 @@ import { statusWords } from "@/lib/status-words";
 import { tenant } from "@/lib/api-client";
 import { downloadVaultDoc } from "@/lib/vault-file";
 import * as api from "@/lib/document-api";
+import { PaperApproval } from "@/components/paper-approval";
 import { SendContractDialog } from "@/components/send-contract-dialog";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
@@ -89,7 +90,7 @@ const InvoiceTabs = React.lazy(withChunkReload(() => import("@/features/finance/
 const DRAFT_WAITS: Record<string, string> = {
   PAYSLIP: "It can be sent once its payroll is validated.",
   FINAL_INVOICE: "It gets its number, and can be sent, once it is approved and posted.",
-  CREDIT_NOTE: "It gets its number, and can be sent, once it is posted.",
+  CREDIT_NOTE: "It gets its number, and can be sent, as soon as it is approved.",
   SUPPLIER_INVOICE: "It gets its number once it is posted.",
   COSTING: "It gets its number once it is submitted for approval.",
   PURCHASE_REQUEST: "It gets its number once it is submitted for approval.",
@@ -370,6 +371,8 @@ export function DocumentPage() {
     : unnumbered
       ? tv("Draft {{paper}}", { paper: typeName })
       : [typeName, info.number].filter(Boolean).join(" ");
+  /** Its approval says why it cannot be sent, and what to do about it. */
+  const waits = !!info?.approval && ["OPEN", "WAITING", "REFUSED"].includes(info.approval.state);
   const recordRoute = RECORD_ROUTE[docType]?.(id);
   const OwnActions = OWN_ACTIONS[docType];
   /** The record changed from here: its facts, its history and its page are read again. */
@@ -540,7 +543,10 @@ export function DocumentPage() {
                 <SignApproved docType={docType} entityRef={info.ref} onSigned={reread} />
               </React.Suspense>
             )}
-            {(info?.draft || info?.unsendable) && !OwnActions && (
+            {info?.approval && (
+              <PaperApproval docType={docType} id={id} approval={info.approval} moduleKey={info.module_key} onChanged={reread} />
+            )}
+            {(info?.draft || (info?.unsendable && !waits)) && !OwnActions && (
               <Callout tone="info" title={info.draft ? tr("Draft") : tr("Cannot Be Sent")}>
                 {info.draft && docType in DRAFT_WAITS ? tr(DRAFT_WAITS[docType]) : info.unsendable && tr(info.unsendable)}
               </Callout>

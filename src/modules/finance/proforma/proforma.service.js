@@ -34,6 +34,7 @@ const { accountFor, financeAccounts } = require("../../../shared/config/finance-
 const { receivingAccount, heldIn } = require("../../../shared/finance/treasury-account");
 const fx = require("../../../shared/finance/foreign-currency");
 const { decimalsOf } = require("../../../shared/finance/currency-decimals");
+const factPapers = require("../../vault/document_signature/fact-papers");
 const { FILE_NEEDED } = require("./proforma.rules");
 const depositVat = require("./deposit-vat");
 const depositMoves = require("./deposit-moves");
@@ -61,11 +62,14 @@ async function assertFile(client, { dossierId, clientId, entityId }) {
  * confirms. `acceptOver`: more than that deposit invoice asks for was received,
  * and whoever records it said so (INV-36).
  *
+ * `disbursementPart` says how much of it pays disbursements, on a file with no
+ * accepted quotation to read it on (INV-44).
+ *
  * `used` is what it settled at once on the file's invoices already posted.
  */
 async function recordPayment(client, opts) {
   const {
-    entityId, clientId = null, dossierId = null, depositInvoiceId = null, proofId = null,
+    entityId, clientId = null, dossierId = null, depositInvoiceId = null, proofId = null, disbursementPart = null,
     treasuryCoa = null, accountAmount = null, acceptOver = false,
     entryDate, sourceDocRef, actor = {}, ip = null,
   } = opts;
@@ -87,7 +91,9 @@ async function recordPayment(client, opts) {
     // ReferenceError on every advance, found with DN-04).
     await repo.holdFile(client, dossierId);
     const advanceCoa = await partyAccounting.advanceAccount(client, { kind: "client", partyId: clientId });
-    const cover = await depositVat.coverFor(client, { entityId, clientId, dossierId, amount, onDate: entryDate, forUpdate: true });
+    const cover = await depositVat.coverFor(client, {
+      entityId, clientId, dossierId, amount, onDate: entryDate, disbursementPart, ...(await depositInvoices.askedFor(client, depositInvoiceId)),
+    });
     const deposit = await depositInvoices.forMoney(client, { id: depositInvoiceId, entityId, clientId, dossierId, amount, cover, onDate: entryDate, acceptOver, actor });
     const { entry } = await journalEntry.buildAndInsert(client, {
       journalCode: "BQ", entityId, entryDate,
@@ -106,6 +112,7 @@ async function recordPayment(client, opts) {
     await documents.capture(client, { entityRef: "advance:" + advance.advance_id, docType: "PROFORMA_ADVANCE", status: "VERIFIED" });
     await emitEvent(client, { eventTypeKey: events.PAID, moduleKey: events.MODULE, entityRef: "advance:" + advance.advance_id, actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.PAID, moduleKey: events.MODULE, entityRef: "advance:" + advance.advance_id, after: advance, ip });
+    await factPapers.ask(client, { docType: "PROFORMA_ADVANCE", id: advance.advance_id, actor });
     if (proofId) await require("../../portal/portal_client.service").proofRecorded(client, { proofId, clientId, advanceId: advance.advance_id, actor });
     // The file's invoices may be out already: they ask for this much less (INV-31).
     const used = await depositMoves.useOnInvoices(client, { clientId, dossierId, entityId, onDate: entryDate, actor, ip });
@@ -120,11 +127,14 @@ async function recordPayment(client, opts) {
 /**
  * What a deposit would pay for, before it is recorded: { counted: false } for a
  * company that does not count VAT on its deposits, else its disbursements, its
- * services with their VAT, that VAT, and what is beyond the file's quotation.
+ * services with their VAT, that VAT, and what is beyond the file's quotations.
  */
-async function preview(client, { entityId, clientId, dossierId, amount, entryDate }) {
+async function preview(client, { entityId, clientId, dossierId, amount, entryDate, depositInvoiceId = null, disbursementPart = null }) {
   await assertFile(client, { dossierId, clientId, entityId });
-  const cover = await depositVat.coverFor(client, { entityId, clientId, dossierId, amount: round(amount, await decimalsOf(client)), onDate: entryDate });
+  const cover = await depositVat.coverFor(client, {
+    entityId, clientId, dossierId, amount: round(amount, await decimalsOf(client)), onDate: entryDate, disbursementPart,
+    ...(await depositInvoices.askedFor(client, depositInvoiceId)),
+  });
   if (!cover) return { counted: false };
   const { disbursement, service, vat, beyond } = cover;
   return { counted: true, disbursement, service, vat, beyond };

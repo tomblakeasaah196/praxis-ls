@@ -33,7 +33,7 @@ const samples = require("./sample-records");
 const { L } = s;
 const PAYMENT = L("Reçu de paiement", "Payment Receipt");
 const ADVANCE = L("Reçu d'avance", "Advance Receipt");
-/** Across the page once the money is in the books; a draft receipt proves nothing yet. */
+/** Across the page once the money is in the books and the receipt approved; a draft receipt proves nothing yet. */
 const PAID = L("PAYÉ", "PAID");
 
 /** What was paid in another currency: "3 000,00 EUR". Null when it was francs. */
@@ -73,7 +73,7 @@ const paymentReceipt = p.paper(PAYMENT, (d, cfg, entity) => {
     ] : [], d, cfg),
     p.signatures(d, cfg, entity, { alone: true }),
   ];
-}, { stamp: (d) => (d.draft ? null : PAID) });
+}, { stamp: (d) => (d.draft ? null : p.unapproved(d) || PAID) });
 
 /** What the money covers, beside the amount (BIL-03): nothing on one whose company does not count VAT on its deposits. */
 const covered = (c) => (c ? [
@@ -102,7 +102,7 @@ const advanceReceipt = p.paper(ADVANCE, (d, cfg, entity) => {
     d.covers ? s.text(L("Ce que l'avance couvre", "What the Advance Covers"), [{ text: p.pick(ORDER, cfg) }]) : null,
     p.signatures(d, cfg, entity, { them: nameOf(d) }),
   ];
-});
+}, { stamp: p.unapproved });
 
 const party = { party: samples.CLIENT, party_address: samples.CLIENT_ADDRESS, currency: "XAF" };
 const paymentSample = {

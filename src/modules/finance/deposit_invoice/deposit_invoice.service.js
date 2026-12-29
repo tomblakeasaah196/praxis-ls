@@ -9,11 +9,12 @@
  *              the transaction that books the money (finance/proforma).
  *   cancel     one nobody paid. It keeps its number and stays in the register.
  *
- * WHAT IT COVERS is what the file still bills of its accepted quotation, after
- * the deposits already asked for: disbursements first, then services with their
- * VAT (KB §8.1). It is kept as it was that day, so the paper goes on saying what
- * was sent. The VAT itself is worked out when the money arrives, never here: an
- * unpaid deposit owes the State nothing.
+ * WHAT IT COVERS is what the file still bills of the quotation it is asked on,
+ * then of its others, after the deposits already asked for: disbursements first,
+ * then services with their VAT (KB §8.1). The money that comes on it pays for
+ * that, in whatever order it comes. It is kept as it was that day, so the paper
+ * goes on saying what was sent. The VAT itself is worked out when the money
+ * arrives, never here: an unpaid deposit owes the State nothing.
  */
 "use strict";
 
@@ -57,13 +58,26 @@ async function quotationOf(client, { dossierId, quotationId = null }) {
 }
 
 /** What an amount would pay for on the file, or null when no accepted quotation says it. */
-async function covers(client, { dossierId, entityId = null, amount, onDate = null }) {
+async function covers(client, { dossierId, quotationId = null, entityId = null, amount, onDate = null, disbursementPart = null }) {
   const file = await fileOf(client, { dossierId, entityId });
+  const quotation = await quotationOf(client, { dossierId, quotationId });
   const on = onDate || (await numbering.companyToday(client, file.entity_id));
   return depositVat.foreseen(client, {
     entityId: file.entity_id, clientId: file.client_id, dossierId, amount: round(amount, await decimalsOf(client)), onDate: on,
+    quotationId: quotation && quotation.quotation_id, disbursementPart,
     asked: await repo.askedOn(client, { dossierId, entityId: file.entity_id }),
   });
+}
+
+/**
+ * What the money that comes on one is for: the quotation it was asked on, and
+ * what is left of the part its paper says (INV-44).
+ */
+async function askedFor(client, id) {
+  const it = id ? await repo.get(client, id) : null;
+  if (!it) return {};
+  const says = it.disbursement_amount !== null;
+  return { quotationId: it.quotation_id, share: says ? depositVat.leftOn({ disbursement: it.disbursement_amount, service: it.service_amount, received: it.received }) : null };
 }
 
 /** Writes one, inside the caller's transaction. */
@@ -86,7 +100,7 @@ async function write(client, { file, quotationId, amount, cover, issuedOn, actor
 }
 
 /** Ask a client for a deposit. */
-async function issue(client, { dossierId, quotationId = null, entityId = null, amount, issuedOn = null, actor = {} }) {
+async function issue(client, { dossierId, quotationId = null, entityId = null, amount, disbursementPart = null, issuedOn = null, actor = {} }) {
   const file = await fileOf(client, { dossierId, entityId });
   const asked = round(amount, await decimalsOf(client));
   if (!(asked > 0)) throw refused("BAD_AMOUNT", "The amount must be more than zero", "amount");
@@ -95,7 +109,7 @@ async function issue(client, { dossierId, quotationId = null, entityId = null, a
     await files.holdFile(client, dossierId);
     const quotation = await quotationOf(client, { dossierId, quotationId });
     const on = issuedOn || (await numbering.companyToday(client, file.entity_id));
-    const cover = await covers(client, { dossierId, entityId: file.entity_id, amount: asked, onDate: on });
+    const cover = await covers(client, { dossierId, quotationId, entityId: file.entity_id, amount: asked, onDate: on, disbursementPart });
     const made = await write(client, { file, quotationId: quotation ? quotation.quotation_id : null, amount: asked, cover, issuedOn: on, actor });
     return repo.get(client, made.deposit_invoice_id);
   });
@@ -161,4 +175,4 @@ const listPaged = (client, q) => repo.list(client, q);
 const list = async (client, q) => (await repo.list(client, q)).rows;
 const totals = (client) => repo.totals(client);
 
-module.exports = { issue, forMoney, cancel, covers, get, list, listPaged, totals };
+module.exports = { issue, askedFor, forMoney, cancel, covers, get, list, listPaged, totals };

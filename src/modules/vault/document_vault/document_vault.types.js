@@ -348,6 +348,14 @@ const SIGNATURE_CEILING = Object.assign(Object.create(null), {
   PURCHASE_ORDER:      { signable: true, allowsWet: true },
   // Not wet: it never leaves the company, and its approver signs it by approving.
   PURCHASE_REQUEST:    { signable: true, allowsWet: false },
+  CREDIT_NOTE:         { signable: true, allowsWet: false },
+  // Signed by whoever approves them, once what they record has happened (fact-papers.js).
+  PAYMENT_RECEIPT:     { signable: true, allowsWet: false },
+  GOODS_RECEIVED:      { signable: true, allowsWet: false },
+  GRN:                 { signable: true, allowsWet: false },
+  CYCLE_COUNT_SHEET:   { signable: true, allowsWet: false },
+  TRIP_SHEET:          { signable: true, allowsWet: false },
+  WORK_ORDER:          { signable: true, allowsWet: false },
   DELIVERY_NOTE:       { signable: true, allowsWet: true },
   TRANSIT_ORDER:       { signable: true, allowsWet: true },
   /*

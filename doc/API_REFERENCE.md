@@ -904,6 +904,7 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/credit-notes/:id` | — |
 | PATCH | `/api/tenant/credit-notes/:id` | — |
 | POST | `/api/tenant/credit-notes/:id/post` | — |
+| POST | `/api/tenant/credit-notes/:id/submit` | — |
 | GET | `/api/tenant/credit-notes/:id/totals` | — |
 
 ### `tenant/currencies`
@@ -998,6 +999,7 @@ Every mounted route, grouped by path prefix.
 | Method | Path | Body validated |
 |---|---|---|
 | GET | `/api/tenant/document-templates/` | — |
+| POST | `/api/tenant/document-templates/:docType/:id/ask-approval` | — |
 | POST | `/api/tenant/document-templates/:docType/:id/compose` | — |
 | GET | `/api/tenant/document-templates/:docType/:id/pdf` | — |
 | POST | `/api/tenant/document-templates/:docType/:id/send` | — |
@@ -1948,6 +1950,8 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/operations/:id/promote` | — |
 | GET | `/api/tenant/operations/:id/report` | — |
 | GET | `/api/tenant/operations/:id/shipment-details` | — |
+| GET | `/api/tenant/operations/:id/supporting-documents` | — |
+| GET | `/api/tenant/operations/:id/supporting-documents/download` | — |
 | POST | `/api/tenant/operations/:id/transition` | — |
 | POST | `/api/tenant/operations/drafts` | — |
 | PUT | `/api/tenant/operations/drafts/:id` | — |
@@ -2603,6 +2607,13 @@ Every mounted route, grouped by path prefix.
 | PUT | `/api/tenant/settings/:section/:key` | — |
 | POST | `/api/tenant/settings/integration_secret/:key/test` | — |
 | GET | `/api/tenant/settings/sections` | — |
+
+### `tenant/signature-boxes`
+
+| Method | Path | Body validated |
+|---|---|---|
+| GET | `/api/tenant/signature-boxes/` | — |
+| PUT | `/api/tenant/signature-boxes/:docType` | — |
 
 ### `tenant/signature-requests`
 

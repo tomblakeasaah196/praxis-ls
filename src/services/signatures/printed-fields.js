@@ -34,13 +34,8 @@
 "use strict";
 
 const crypto = require("crypto");
-const { eachPaper } = require("./record-papers");
+const { eachPaper, CLIENT_PAPER, CATALOGUE } = require("./record-papers");
 
-/** A client's address and how the operations file names the shipment, on every client paper. `shipment` is the block that says which one it is. */
-const CLIENT_PAPER = ["party_address", "file_ref", "subject", "transport_ref", "transport_ref_label", "shipment"];
-/** The charge's names, headings and rate in the catalogue, beside each line. */
-const CATALOGUE = ["dictionary_label_en", "dictionary_label_fr", "container", "tax_rate",
-  "client_heading_code", "client_heading_en", "client_heading_fr", "client_heading_sort"];
 const WORDS = "a figure the payload carries, in words";
 
 const PRINTED = new Map(Object.entries({
@@ -54,7 +49,7 @@ const PRINTED = new Map(Object.entries({
   PROFORMA_ADVANCE: {
     card: ["party"],
     own: ["paid", "covers"],
-    around: CLIENT_PAPER,
+    around: [...CLIENT_PAPER, "approval", "approved_by_name", "approved_at"],
     covered: {},
   },
 

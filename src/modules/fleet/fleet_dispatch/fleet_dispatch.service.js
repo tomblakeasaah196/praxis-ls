@@ -4,6 +4,7 @@ const { emitEvent, audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { atomically } = require("../../../shared/db/tx");
 const recordNumber = require("../../../services/documents/record-number");
+const factPapers = require("../../vault/document_signature/fact-papers");
 const repo = require("./fleet_dispatch.repo");
 const events = require("./fleet_dispatch.events");
 const vehicleService = require("../vehicle/vehicle.service");
@@ -18,10 +19,13 @@ const TRANSITIONS = {
   CANCELLED: [],
 };
 
+const PAPER = "TRIP_SHEET";
 const base = makeService({ repo, moduleKey: events.MODULE, entity: "fleet_dispatch", events });
 
 module.exports = {
   ...base,
+  // Back, its sheet waits for whoever approves it (SIG-08).
+  ...factPapers.changes(PAPER, base),
 
   // Assigning a dispatch binds a live vehicle and (optionally) an active driver —
   // guard both up front so the fleet, vehicle registry and HR roster stay
@@ -40,7 +44,7 @@ module.exports = {
     }));
   },
 
-  async setStatus(client, { id, status, odometer, actor }) {
+  setStatus: (client, { id, status, odometer, actor }) => atomically(client, async () => {
     const before = await repo.findById(client, id);
     if (!before) return null;
     const allowed = TRANSITIONS[before.status] || [];
@@ -60,6 +64,7 @@ module.exports = {
     const entityRef = `fleet_dispatch:${id}`;
     await emitEvent(client, { eventTypeKey: events.STATUS_CHANGED, moduleKey: events.MODULE, entityRef, actorUserId: actor.user_id });
     await audit(client, { actorUserId: actor.user_id, action: events.STATUS_CHANGED, moduleKey: events.MODULE, entityRef, before, after: row });
+    await factPapers.ask(client, { docType: PAPER, id, actor });
     return row;
-  },
+  }),
 };

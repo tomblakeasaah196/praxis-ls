@@ -53,7 +53,11 @@ describe("DN-05: a second post of the same draft takes no number", () => {
     jest.spyOn(repo, "getInvoice").mockResolvedValue({ invoice_id: "cn1", type: "CREDIT_NOTE", status: "DRAFT", entity_id: "e1" });
     jest.spyOn(repo, "listLines").mockResolvedValue([{ label: "x", qty: 1, unit_price: 100 }]);
     const allocate = jest.spyOn(numbering, "allocate");
-    const c = fakeClient((sql) => (/FOR UPDATE/.test(sql) ? { rows: [{ status: "POSTED_LOCKED" }] } : null));
+    const c = fakeClient((sql) => {
+      // As Postgres answers outside a transaction, which is how `atomically` knows it must open one.
+      if (/^SAVEPOINT/.test(sql)) throw new Error("SAVEPOINT can only be used in transaction blocks");
+      return /FOR UPDATE/.test(sql) ? { rows: [{ status: "POSTED_LOCKED" }] } : null;
+    });
     await expect(service.post(c, { creditNoteId: "cn1", entryDate: "2026-12-15" })).rejects.toMatchObject({ code: "ALREADY_POSTED" });
     expect(allocate).not.toHaveBeenCalled();
     expect(c.calls).toContain("ROLLBACK");

@@ -14,7 +14,8 @@
  * What can still change, or be refused, is not sent either: a payslip whose
  * payroll is not validated (PAY-42), an invoice, a credit note or a receipt not
  * posted yet, or a purchase order not issued yet, which has no number (E2E-92,
- * E2E-114).
+ * E2E-114). Nor is a paper its approver has not approved yet (SIG-08): a receipt
+ * is printed with a mark until then, and leaves the company once it is approved.
  */
 "use strict";
 
@@ -30,7 +31,7 @@ const OWN_SEND = {
 const UNSENT_WHILE_DRAFT = {
   PAYSLIP: ["PAYSLIP_NOT_ISSUED", "This payslip is a draft until its payroll is validated. It cannot be sent yet."],
   FINAL_INVOICE: ["INVOICE_NOT_ISSUED", "This invoice is a draft until it is approved and posted. It cannot be sent yet."],
-  CREDIT_NOTE: ["CREDIT_NOTE_NOT_ISSUED", "This credit note is a draft until it is posted. It cannot be sent yet."],
+  CREDIT_NOTE: ["CREDIT_NOTE_NOT_ISSUED", "This credit note is a draft until it is approved and posted. It cannot be sent yet."],
   PAYMENT_RECEIPT: ["RECEIPT_NOT_ISSUED", "This receipt is a draft until it is posted. It cannot be sent yet."],
   PURCHASE_ORDER: ["ORDER_NOT_ISSUED", "This purchase order is a draft until it is issued. It cannot be sent yet."],
 };
@@ -42,7 +43,8 @@ async function refusal(client, { docType, recordId, rec }) {
     return new AppError("DEPOSIT_CANCELLED", "This deposit invoice was cancelled, so it cannot be sent.", 422, { status: "CANCELLED" });
   }
   const unsent = UNSENT_WHILE_DRAFT[docType];
-  return unsent && rec && rec.data && rec.data.draft ? new AppError(unsent[0], unsent[1], 422, { status: "DRAFT" }) : null;
+  if (unsent && rec && rec.data && rec.data.draft) return new AppError(unsent[0], unsent[1], 422, { status: "DRAFT" });
+  return require("../../vault/document_signature/fact-papers").refusal(rec && rec.data && rec.data.approval);
 }
 
 async function assertSendable(client, args) {

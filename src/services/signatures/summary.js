@@ -239,7 +239,7 @@ const CONTRACT_TITLE = {
 };
 
 /** How a fact of our own papers is said, by kind. */
-const SAID = { text: dash, day, money: (v, p) => money(v, p.currency), count: str, qty: str, party: partyName };
+const SAID = { text: dash, currency: dash, day, money: (v, p) => money(v, p.currency), count: str, qty: str, party: partyName };
 
 const RESOLVERS = new Map(Object.entries({
   FINAL_INVOICE: (p) => ({
