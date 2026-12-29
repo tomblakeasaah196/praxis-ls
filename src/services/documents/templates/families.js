@@ -135,7 +135,6 @@ const MAKERS = Object.freeze({
   "src/modules/mail/certified_copy/print.js": ["MAIL_CERTIFIED_COPY"],
   "src/modules/master/client_application/client_application.service.js": ["ACCOUNT_OPENING"],
   "src/modules/master/employees/employees.orgchart.js": ["ORG_CHART"],
-  "src/modules/master/reconciliation/reconciliation.service.js": ["BANK_RECONCILIATION", "CASH_COUNT_SHEET"],
   "src/modules/master/treasury_account/treasury_account.service.js": ["BANK_AUTHORISATION"],
   "src/modules/operations/operations_file/operations_file.controller.js": ["FILE_REPORT", "FILE_REPORT_INTERNAL"],
   "src/modules/portal/portal.service.js": ["CLIENT_CHAT_EXPORT"],

@@ -10,6 +10,7 @@
 const { z } = require("zod");
 const { AppError } = require("../../../utils/errors");
 const { FIELD_ORDER } = require("./reconciliation.rules");
+const { signingProofSchema } = require("../../vault/document_signature/signing-proof.schema");
 
 const uuid = z.string().guid();
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "expected YYYY-MM-DD");
@@ -88,8 +89,11 @@ const schemas = {
     message: "Provide either a denomination breakdown or a counted total",
   }),
   attestCashCount: z.object({ variance_reason: z.string().max(1000).optional() }),
+  // Approving signs the paper: `proof` is who confirms it, once the server asks.
+  approveReconciliation: z.object({ proof: signingProofSchema.optional() }).default({}),
   approveCashCount: z.object({
     propose_adjustment: z.boolean().optional(),
+    proof: signingProofSchema.optional(),
   }).default({}),
   cancelCashCount: z.object({
     reason: z.string().max(1000).optional().nullable(),
@@ -134,6 +138,7 @@ module.exports = {
   buildReconciliation: mw("buildReconciliation"),
   cashCount: mw("cashCount"),
   attestCashCount: mw("attestCashCount"),
+  approveReconciliation: mw("approveReconciliation"),
   approveCashCount: mw("approveCashCount"),
   cancelCashCount: mw("cancelCashCount"),
   proposeEntry: mw("proposeEntry"),

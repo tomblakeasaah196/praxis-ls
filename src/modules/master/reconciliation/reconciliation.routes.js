@@ -67,7 +67,7 @@ router.post("/cash-counts/:id/approve", requirePermission(MODULE, "approve"), v.
 router.post("/cash-counts/:id/cancel", requirePermission(MODULE, "edit"), v.cancelCashCount, c.cancelCashCount);
 router.post("/cash-counts/:id/document", requirePermission(MODULE, "view"), c.renderCashCountDocument);
 router.get("/:id", requirePermission(MODULE, "view"), c.getReconciliation);
-router.post("/:id/approve", requirePermission(MODULE, "approve"), c.approveReconciliation);
+router.post("/:id/approve", requirePermission(MODULE, "approve"), v.approveReconciliation, c.approveReconciliation);
 // Issuing the document is a `view` act, not an `approve` one: it renders what
 // the record already says. Whether it says DRAFT across the top is decided by
 // the record's status, not by who asked for it.

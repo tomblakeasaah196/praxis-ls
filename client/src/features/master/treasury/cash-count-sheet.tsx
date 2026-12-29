@@ -36,6 +36,8 @@ import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { errMsg } from "@/lib/use-resource";
 import { money, dateFmt } from "@/lib/format";
 import * as recon from "@/lib/reconciliation-api";
+import { sendSigning } from "@/lib/signing-proof";
+import { useSigningProof } from "@/components/signing/use-signing-proof";
 import { usePrompt } from "@/components/ui/use-prompt";
 import { useReconCan } from "./recon-access";
 import { AccessLink } from "@/components/ui/access-link";
@@ -89,6 +91,7 @@ export function CashCountSheet({
   const [error, setError] = React.useState<string | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
   const [prompt, promptDialog] = usePrompt();
+  const [confirmSign, signUi] = useSigningProof();
   // MOD-83: recording a count is `create`; attesting and cancelling are `edit`;
   // approving is `approve`. Issuing the sheet only renders the record (`view`).
   const can = useReconCan();
@@ -155,10 +158,11 @@ export function CashCountSheet({
     }
   };
 
+  /** `null` from `fn`: they backed out of confirming it, and nothing was done. */
   const act = async (fn: () => Promise<unknown>, ok: string) => {
     setBusy(true); setError(null); setNotice(null);
     try {
-      await fn();
+      if ((await fn()) === null) return;
       setNotice(ok);
       await load();
     } catch (e) {
@@ -408,7 +412,7 @@ export function CashCountSheet({
                                 size="sm"
                                 disabled={busy}
                                 onClick={() => void act(
-                                  () => recon.approveCashCount(row.cash_count_id, true),
+                                  () => sendSigning((proof) => recon.approveCashCount(row.cash_count_id, proof), confirmSign),
                                   tr("Cash count approved and locked."),
                                 )}
                               >
@@ -477,6 +481,7 @@ export function CashCountSheet({
         )}
       </section>
       {promptDialog}
+      {signUi}
     </div>
   );
 }

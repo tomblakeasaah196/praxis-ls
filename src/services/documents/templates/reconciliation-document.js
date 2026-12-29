@@ -67,8 +67,8 @@ const statement = p.paper(TITLE, (d, cfg) => {
     s.text(L("Note", "Note"), [{ typed: d.note }]),
     p.signers([
       [L("Préparé par (Opérations)", "Prepared By (Operations)"), d.prepared_by_name, k.dateFmt(d.prepared_at)],
-      [L("Soldé par (Finance)", "Settled By (Finance)"), d.settled_by_name, k.dateFmt(d.settled_at)],
-    ], cfg, { seals: d.seals }),
+      [L("Soldé par (Finance)", "Settled By (Finance)"), d.settled_by_name, k.dateFmt(d.settled_at), p.ours],
+    ], cfg, { seals: d.seals, signable: true }),
   ];
 });
 

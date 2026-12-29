@@ -11,6 +11,7 @@
  */
 "use strict";
 const { AppError } = require("../../../utils/errors");
+const { eachPaper } = require("../../../services/signatures/record-papers");
 
 /**
  * `moduleKey` added 2026-08-02: the MOD-xx whose `view` grant should govern
@@ -407,6 +408,8 @@ const SIGNATURE_CEILING = Object.assign(Object.create(null), {
    * their own email, which is the evidence this form exists to collect.
    */
   ACCOUNT_OPENING:      { signable: true, allowsWet: false },
+  /* The papers of our own books and stores: each says whether it is also signed by hand (record-papers.js). */
+  ...eachPaper((paper) => ({ signable: true, allowsWet: paper.wet === true })),
 });
 
 const NOT_SIGNABLE = Object.freeze({ signable: false, allowsWet: false });

@@ -34,6 +34,7 @@
 "use strict";
 
 const crypto = require("crypto");
+const { eachPaper } = require("./record-papers");
 
 /** A client's address and how the operations file names the shipment, on every client paper. `shipment` is the block that says which one it is. */
 const CLIENT_PAPER = ["party_address", "file_ref", "subject", "transport_ref", "transport_ref_label", "shipment"];
@@ -159,6 +160,8 @@ const PRINTED = new Map(Object.entries({
     around: ["date", "signed_on", "labels", { company: ["country_name"] }],
     covered: { "payment.iban_display": "payment.bank_sha256" },
   },
+
+  ...eachPaper(({ card = [], own, around, covered = {} }) => ({ card, own, around, covered })),
 }));
 
 /**

@@ -12,6 +12,7 @@
  * would put a translation layer between a treasurer and the thing they are
  * signing.
  */
+import type { SigningProof } from "./signing-proof";
 import { tenant, tenantWithProgress } from "./api-client";
 
 /* ─────────────── the canonical vocabulary a column map maps onto ─────────── */
@@ -356,8 +357,9 @@ export const buildReconciliation = (body: {
 export const listReconciliations = (treasuryAccountId: string) =>
   tenant<Reconciliation[]>(`${base}?treasury_account_id=${encodeURIComponent(treasuryAccountId)}`);
 
-export const approveReconciliation = (id: string) =>
-  tenant<Reconciliation>(`${base}/${id}/approve`, { method: "POST", body: {} });
+/** Whoever approves it signs it: `proof` is their confirmation, once the server asks (`sendSigning`). */
+export const approveReconciliation = (id: string, proof?: SigningProof) =>
+  tenant<Reconciliation>(`${base}/${id}/approve`, { method: "POST", body: { proof } });
 
 export type IssuedDocument = {
   doc_id: string;
@@ -417,8 +419,9 @@ export const recordCashCount = (body: {
 export const attestCashCount = (id: string, variance_reason?: string) =>
   tenant<CashCount>(`${base}/cash-counts/${id}/attest`, { method: "POST", body: { variance_reason } });
 
-export const approveCashCount = (id: string, propose_adjustment = true) =>
-  tenant<CashCount>(`${base}/cash-counts/${id}/approve`, { method: "POST", body: { propose_adjustment } });
+/** Whoever approves it signs it, as `approveReconciliation`. */
+export const approveCashCount = (id: string, proof?: SigningProof) =>
+  tenant<CashCount>(`${base}/cash-counts/${id}/approve`, { method: "POST", body: { propose_adjustment: true, proof } });
 
 export const cancelCashCount = (id: string, reason?: string) =>
   tenant<CashCount>(`${base}/cash-counts/${id}/cancel`, { method: "POST", body: { reason } });

@@ -201,6 +201,9 @@ function signatures(data, cfg, entity, { them = null, alone = false } = {}) {
   ]);
 }
 
+/** Did somebody of ours sign it, rather than the client or the supplier? */
+const ours = (sig) => !has(sig.party) || sig.party === "INTERNAL";
+
 /**
  * The people of the paper, each over the place where they sign: `[[title, name,
  * function, theirs]]`. `theirs(seal)` says which seal is that person's; one that
@@ -248,5 +251,5 @@ function paper(title, body, { stamp = null, number: numberOf = null, provenance 
 
 module.exports = {
   paper, priced, priceTable, totalBlock, leftBlock, cellsOf, inWords, advanceOf, bankDetails, wordsBlock, signatures, signers,
-  less, unitOf, currencyOf, pick, displayLines, DRAFT, HINT,
+  ours, less, unitOf, currencyOf, pick, displayLines, DRAFT, HINT,
 };

@@ -37,9 +37,13 @@ const OWN_RULE = ["TRANSIT_ORDER"];
  * No edit of its own reaches what these print: a paid advance and a receipt are
  * records of money that moved, a payslip belongs to its validated run, an
  * agreed advance and a sent application leave the states they are edited in. A
- * purchase request has no edit at all: a wrong one is refused and made again.
+ * purchase request has no edit at all: a wrong one is refused and made again. An
+ * approved reconciliation and an approved count are closed for good, and a file
+ * opened again starts a new round, whose statement is another paper.
  */
-const NEVER_EDITED = ["PURCHASE_REQUEST", "PROFORMA_ADVANCE", "CASH_PAYMENT_RECEIPT", "PAYSLIP", "SALARY_ADVANCE_AGREEMENT", "ACCOUNT_OPENING"];
+const NEVER_EDITED = [
+  "BANK_RECONCILIATION", "CASH_COUNT_SHEET", "RECONCILIATION_STATEMENT",
+  "PURCHASE_REQUEST", "PROFORMA_ADVANCE", "CASH_PAYMENT_RECEIPT", "PAYSLIP", "SALARY_ADVANCE_AGREEMENT", "ACCOUNT_OPENING"];
 
 /** A company whose every record is a draft somebody has signed, or been asked to. */
 function company({ signed: isSigned, asked, status = "DRAFT" }) {

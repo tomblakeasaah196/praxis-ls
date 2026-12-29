@@ -20,9 +20,12 @@ const { PAPERS, awaited } = require("../../src/modules/vault/document_signature/
 const REASONS = fs.readdirSync(path.join(__dirname, "../../migrations/tenant")).filter((f) => f.endsWith(".sql"))
   .map((f) => fs.readFileSync(path.join(__dirname, "../../migrations/tenant", f), "utf8")).filter((sql) => /signature_reason/.test(sql)).join("\n");
 
+/** Approved on their own screen, with no chain behind it: approver-signs-books.test.js proves each. */
+const ON_THEIR_SCREEN = ["reconciliation", "cash_count", "dossier_reconciliation"];
+
 describe.each([...PAPERS])("%s", (prefix, paper) => {
   test("is approved and signed in one go", () => {
-    expect(onApproved.isAtomic(`${prefix}:x`)).toBe(true);
+    expect(onApproved.isAtomic(`${prefix}:x`)).toBe(!ON_THEIR_SCREEN.includes(prefix));
   });
   test("can carry a signature", () => {
     expect(canonical.isSignable(paper.docType)).toBe(true);

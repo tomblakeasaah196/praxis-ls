@@ -853,14 +853,20 @@ longer chain sign nothing.
 - A quotation and a transit order do more than sign when they are approved, so they keep their own
   handlers (`onApproved.registerLast`).
 - Approved with no chain on, the button on the record asks for the same proof.
+- A bank reconciliation, a cash count and a file's reconciliation have no chain: they are approved (the
+  last one, settled) on their own screen, and that press signs them. Each takes its number first, so
+  what is signed carries it. A file opened again starts a new round: the statement signed before stays
+  in the Library, and its signature reads as replaced.
 - Approved before this, or a signature that could not be put on: the document's page offers **Sign**
   (`to_sign`, `template.view.js`) to whoever holds `approve` on MOD-64.
 - A company that does not sign a paper in the app (Settings, Signatures) approves it as before, and it
   prints no code.
 
-A new paper joins with: a builder in `canonical.js`, its entry in `printed-fields.js`, `paper-rules.js`,
-`summary.js` and `document_vault.types.js`, its policy row in a migration, a box that `approves`, and
-its line in `PAPERS`.
+A new paper joins with one entry in `services/signatures/record-papers.js` (what its signature covers,
+in the order it is hashed, what its card says and what may change afterwards), which `canonical.js`,
+`printed-fields.js`, `paper-rules.js`, `summary.js` and `document_vault.types.js` all read. Then its
+policy row in a migration, a box that is ours (`p.ours`), and its line in `PAPERS`. An entry that has
+signed anything is never edited: a change to what it covers is a new version (§3.6).
 
 ### 3.12a Placing the seal on a template
 

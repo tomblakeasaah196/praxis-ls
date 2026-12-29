@@ -35,6 +35,8 @@ import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { errMsg } from "@/lib/use-resource";
 import { money, dateFmt, cell, labelOf, num as numFmt } from "@/lib/format";
 import * as recon from "@/lib/reconciliation-api";
+import { sendSigning } from "@/lib/signing-proof";
+import { useSigningProof } from "@/components/signing/use-signing-proof";
 import { useReconCan } from "./recon-access";
 import { AccessLink } from "@/components/ui/access-link";
 import { Select } from "@/components/ui/select";
@@ -629,6 +631,7 @@ function ReconciliationPane({
   const can = useReconCan();
   const canCreate = can("create");
   const canApprove = can("approve");
+  const [confirmSign, signUi] = useSigningProof();
 
   const build = async () => {
     setBusy(true); setError(null);
@@ -649,7 +652,8 @@ function ReconciliationPane({
     if (!row) return;
     setBusy(true); setError(null);
     try {
-      setRow(await recon.approveReconciliation(row.reconciliation_id));
+      const sent = await sendSigning((proof) => recon.approveReconciliation(row.reconciliation_id, proof), confirmSign);
+      if (sent) setRow(sent.done);
     } catch (e) {
       setError(errMsg(e));
     } finally {
@@ -750,6 +754,7 @@ function ReconciliationPane({
             : tr("Import a statement first.")}
         />
       )}
+      {signUi}
     </div>
   );
 }

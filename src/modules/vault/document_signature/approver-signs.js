@@ -36,6 +36,10 @@ const PAPERS = new Map([
   ["invoice", { docType: "FINAL_INVOICE", approved: ["ISSUED_LOCKED", "APPROVED_LOCKED", "POSTED_LOCKED"] }],
   ["purchase_order", { docType: "PURCHASE_ORDER", approved: ["APPROVED_LOCKED", "PARTIAL", "RECEIVED", "PAID", "CLOSED"] }],
   ["purchase_request", { docType: "PURCHASE_REQUEST", approved: ["APPROVED", "ORDERED"] }],
+  // Approved on their own screens, never through a chain.
+  ["reconciliation", { docType: "BANK_RECONCILIATION", approved: ["APPROVED_LOCKED"] }],
+  ["cash_count", { docType: "CASH_COUNT_SHEET", approved: ["APPROVED_LOCKED"] }],
+  ["dossier_reconciliation", { docType: "RECONCILIATION_STATEMENT", approved: ["SETTLED"] }],
 ].map(([prefix, paper]) => [
   prefix,
   { ...paper, signature: paperSignature({ docType: paper.docType, prefix: paper.docType.toLowerCase(), reason: REASON }) },

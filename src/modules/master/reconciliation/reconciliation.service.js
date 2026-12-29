@@ -930,7 +930,7 @@ async function buildReconciliation(client, { treasuryAccountId, statementId, per
  * (`chk_recon_approved_balances`); this raises that refusal as a sentence
  * before the constraint has to, and records who took responsibility.
  */
-async function approveReconciliation(client, { reconciliationId, actor }) {
+async function approveReconciliation(client, { reconciliationId, actor, proof = null, marks = null }) {
   const row = await repo.getReconciliation(client, reconciliationId);
   if (!row) throw new AppError("NOT_FOUND", "Reconciliation not found", 404);
   if (row.status === "APPROVED_LOCKED") return row;
@@ -957,18 +957,18 @@ async function approveReconciliation(client, { reconciliationId, actor }) {
   }
 
   const actorId = await resolveActorId(client, actor && actor.user_id);
-  await client.query("BEGIN");
-  try {
+  return atomically(client, async () => {
     const { rows: locked } = await client.query(
       "SELECT * FROM reconciliation WHERE reconciliation_id = $1 FOR UPDATE",
       [reconciliationId],
     );
     if (!locked.length) throw new AppError("NOT_FOUND", "Reconciliation not found", 404);
-    if (locked[0].status === "APPROVED_LOCKED") {
-      await client.query("ROLLBACK");
-      return locked[0];
-    }
+    if (locked[0].status === "APPROVED_LOCKED") return locked[0];
 
+    // Whoever approves it signs it, on the number it goes by (SIG-08).
+    const signing = await approverSigns().confirm(client, reconRef(reconciliationId), { actor, proof, marks });
+    await numbered(client, "reconciliation", reconciliationId, { entityId: row.entity_id, date: row.period_end });
+    await underItsPaper(client, "BANK_RECONCILIATION", reconRef(reconciliationId), reconciliationId);
     const updated = await repo.updateReconciliation(client, reconciliationId, {
       status: "APPROVED_LOCKED", approved_by: actorId, approved_at: new Date(),
       content_hash: crypto.createHash("sha256")
@@ -988,12 +988,9 @@ async function approveReconciliation(client, { reconciliationId, actor }) {
       actorUserId: actor && actor.user_id ? actor.user_id : null, action: events.RECONCILIATION_APPROVED,
       moduleKey: events.MODULE, entityRef: reconRef(reconciliationId), before: row, after: updated,
     });
-    await client.query("COMMIT");
-    return updated;
-  } catch (err) {
-    await client.query("ROLLBACK");
-    throw err;
-  }
+    const signed = await approverSigns().seal(client, reconRef(reconciliationId), { actor, signing });
+    return signed === undefined ? updated : { ...updated, signed };
+  });
 }
 
 /**
@@ -1227,7 +1224,7 @@ async function attestCashCount(client, { cashCountId, varianceReason, actor }) {
  * accounts the chart does not hold, and the one-exit trigger refuses a
  * class-5 credit with no payment request the moment anyone validated it.
  */
-async function approveCashCount(client, { cashCountId, proposeAdjustment = true, actor }) {
+async function approveCashCount(client, { cashCountId, proposeAdjustment = true, actor, proof = null, marks = null }) {
   const row = await repo.getCashCount(client, cashCountId);
   if (!row) throw new AppError("NOT_FOUND", "Cash count not found", 404);
   if (row.status === "APPROVED_LOCKED") return row;
@@ -1245,8 +1242,14 @@ async function approveCashCount(client, { cashCountId, proposeAdjustment = true,
   let adjustmentEntryId = row.adjustment_entry_id;
   let shortfallRequestId = row.shortfall_request_id;
 
-  await client.query("BEGIN");
-  try {
+  return atomically(client, async () => {
+    // Two approvals at once: the second waits here, and finds it done.
+    const now = await lockDocument(client, "cash_count", cashCountId);
+    if (now.status === "APPROVED_LOCKED") return now;
+    // Whoever approves it signs it, on the number it goes by (SIG-08).
+    const signing = await approverSigns().confirm(client, countRef(cashCountId), { actor, proof, marks });
+    await numbered(client, "cash_count", cashCountId, { entityId: row.entity_id, date: row.counted_on });
+    await underItsPaper(client, "CASH_COUNT_SHEET", countRef(cashCountId), cashCountId);
     const { financeAccounts } = require("../../../shared/config/finance-accounts");
     const accounts = await financeAccounts(client);
     if (diff < 0 && proposeAdjustment && !shortfallRequestId) {
@@ -1301,12 +1304,9 @@ async function approveCashCount(client, { cashCountId, proposeAdjustment = true,
       after: updated,
     });
 
-    await client.query("COMMIT");
-    return updated;
-  } catch (err) {
-    await client.query("ROLLBACK");
-    throw err;
-  }
+    const signed = await approverSigns().seal(client, countRef(cashCountId), { actor, signing });
+    return signed === undefined ? updated : { ...updated, signed };
+  });
 }
 
 /**
@@ -1356,140 +1356,76 @@ async function cancelCashCount(client, { cashCountId, reason, actor }) {
 
 /* ══ The signed documents ══════════════════════════════════════════════════ */
 
-/** A person's name for a signature block, from a user id. Never fails the render. */
-async function _userName(client, userId) {
-  if (!userId) return null;
-  try {
-    const { rows } = await client.query("SELECT full_name, email FROM app_user WHERE user_id = $1", [userId]);
-    return rows[0] ? (rows[0].full_name || rows[0].email) : null;
-  } catch {
-    /* @silent:parse — a signature block is presentation. A name we cannot look
-       up prints blank; failing the whole document over it would be worse. */
-    return null;
-  }
-}
-
 /** Loaded when a paper is made: the document engine reads half the application. */
 const papers = () => require("../../documents/template/template.service");
+/** Whoever approves it signs it (SIG-08). */
+const approverSigns = () => require("../../vault/document_signature/approver-signs");
 
 /**
- * Render the etat de rapprochement as a PDF, store it, and capture it in the
- * vault exactly once.
- *
- * NUMBERING IS ALLOCATED ON FIRST RENDER AND NEVER AGAIN. `doc_sequence` is
- * gap-free, so re-rendering a reconciliation to pick up a corrected match must
- * not burn a second number — the same document is being reissued, not a new one
- * created. The vault row follows the same rule via `capture`, which upserts on
- * `entity_ref`: one reconciliation, one vault row, whose content_hash moves as
- * the document is regenerated (BUILD_CONVENTIONS §3).
+ * A paper's number: taken once, by whoever needs it first, the person who prints
+ * a working copy or the one who approves it. `doc_sequence` is gap-free, so
+ * printing again never burns a second one. Locked first, so two at once cannot
+ * both allocate (DN-05).
+ */
+async function numbered(client, table, id, { entityId, date }) {
+  const { doc_number: taken } = await lockDocument(client, table, id);
+  if (taken) return taken;
+  const { number } = await numbering.allocate(client, { moduleKey: events.NUMBERING_MODULE, entityId, date });
+  const keep = table === "cash_count" ? repo.updateCashCount : repo.updateReconciliation;
+  await keep(client, id, { doc_number: number });
+  return number;
+}
+
+/**
+ * The Library's copy went by the record ("reconciliation:<id>"), and a signature
+ * goes by its paper. One paper is one file: a copy printed under the old name
+ * takes the paper's, so the next print, and the signed file, replace it.
+ */
+const underItsPaper = (client, docType, from, id) => client.query(
+  "UPDATE document_vault SET entity_ref = $1 WHERE entity_ref = $2 AND doc_type = $3 AND replaced_at IS NULL",
+  [`${docType.toLowerCase()}:${id}`, from, docType],
+);
+
+/**
+ * Print the etat de rapprochement and keep it in the vault: one reconciliation,
+ * one file, whose content_hash moves as it is printed again (BUILD_CONVENTIONS
+ * §3), until it is approved. Then it is the signed file, and never moves.
  *
  * A DRAFT renders too, and says DRAFT across the top. Refusing to render one
  * would mean a treasurer could not circulate the working paper they need
  * reviewed in order to get it approved.
  */
-async function renderReconciliationDocument(client, { reconciliationId, actor }) {
+async function renderReconciliationDocument(client, { reconciliationId, actor, origin = null, env = "live" }) {
   const row = await repo.getReconciliation(client, reconciliationId);
   if (!row) throw new AppError("NOT_FOUND", "Reconciliation not found", 404);
+  await requireAccount(client, row.treasury_account_id);
 
-  const account = await requireAccount(client, row.treasury_account_id);
-
-  // The working papers behind the totals — the same query the screen uses, so
-  // the document and the screen cannot disagree.
-  const unmatchedLedger = await repo.unmatchedLedgerLines(client, {
-    accountCode: account.coa_code, from: row.period_start, to: row.period_end,
-  });
-  const statementLines = row.statement_id
-    ? await repo.listLines(client, { statementId: row.statement_id, limit: 5000 })
-    : [];
-  const outstandingStatement = statementLines.filter(
-    (l) => l.duplicate_of === null && (l.match_status === "UNMATCHED" || l.match_status === "SUGGESTED"),
-  );
-
-  const ledgerItem = (l) => ({
-    date: l.entry_date,
-    label: [l.journal_code && `${l.journal_code}-${l.entry_no}`, l.description || l.source_doc_ref].filter(Boolean).join(" · "),
-    amount: Math.abs(Number(l.debit || 0) - Number(l.credit || 0)),
-  });
-  const stmtItem = (l) => ({
-    date: l.booking_date,
-    label: l.description || l.counterparty || l.external_ref || "",
-    amount: Math.abs(Number(l.amount)),
-  });
-
-  await client.query("BEGIN");
-  try {
-    // Allocate once. A re-render reuses the number the document already carries.
-    // Locked first, so two renders at once cannot both allocate (DN-05).
-    let docNumber = (await lockDocument(client, "reconciliation", reconciliationId)).doc_number;
-    if (!docNumber) {
-      const allocated = await numbering.allocate(client, {
-        moduleKey: events.NUMBERING_MODULE, entityId: row.entity_id, date: row.period_end,
-      });
-      docNumber = allocated.number;
-    }
-
-    const stored = await papers().renderPdfFromData(client, {
-      docType: "BANK_RECONCILIATION", entityId: row.entity_id, actor,
-      file: { key: `reconciliation/${reconciliationId}.pdf`, entityRef: reconRef(reconciliationId) },
-      data: {
-        number: docNumber,
-        status: row.status,
-        currency: row.currency,
-        account: account.label,
-        account_code: account.coa_code,
-        period_start: row.period_start,
-        period_end: row.period_end,
-        matched_count: row.matched_count,
-        balances: {
-          ledger_balance: row.ledger_balance,
-          deposits_in_transit: row.deposits_in_transit,
-          outstanding_payments: row.outstanding_payments,
-          unrecorded_credits: row.unrecorded_credits,
-          unrecorded_debits: row.unrecorded_debits,
-          statement_balance: row.statement_balance,
-          unexplained_difference: row.unexplained_difference,
-        },
-        outstanding: {
-          deposits_in_transit: unmatchedLedger.filter((l) => Number(l.debit || 0) > 0).map(ledgerItem),
-          outstanding_payments: unmatchedLedger.filter((l) => Number(l.credit || 0) > 0).map(ledgerItem),
-          unrecorded_credits: outstandingStatement.filter((l) => Number(l.amount) > 0).map(stmtItem),
-          unrecorded_debits: outstandingStatement.filter((l) => Number(l.amount) < 0).map(stmtItem),
-        },
-        prepared_by_name: await _userName(client, row.prepared_by),
-        prepared_at: row.prepared_at,
-        approved_by_name: await _userName(client, row.approved_by),
-        approved_at: row.approved_at,
-      },
-    });
-
-    const updated = await repo.updateReconciliation(client, reconciliationId, {
-      doc_number: docNumber,
-      vault_doc_id: stored.doc_id,
-      content_hash: stored.content_hash,
-    });
-
+  return atomically(client, async () => {
+    const docNumber = await numbered(client, "reconciliation", reconciliationId, { entityId: row.entity_id, date: row.period_end });
+    await underItsPaper(client, "BANK_RECONCILIATION", reconRef(reconciliationId), reconciliationId);
+    const stored = await papers().generate(client, { docType: "BANK_RECONCILIATION", recordId: reconciliationId, actor, origin, env });
+    const updated = await repo.updateReconciliation(client, reconciliationId, { doc_number: docNumber, vault_doc_id: stored.doc_id, content_hash: stored.content_hash });
     await audit(client, {
       actorUserId: actor && actor.user_id ? actor.user_id : null, action: events.DOCUMENT_RENDERED,
       moduleKey: events.MODULE, entityRef: reconRef(reconciliationId), after: updated,
       metadata: { doc_number: docNumber, status: row.status },
     });
-    await client.query("COMMIT");
-    return { reconciliation: updated, document: stored };
-  } catch (err) {
-    await client.query("ROLLBACK");
-    throw err;
-  }
+    return { reconciliation: updated, document: issued(stored) };
+  });
 }
 
+/** What the screen is told of a file: never its bytes. */
+const issued = ({ doc_id, key, public_url, content_hash, size, filename }) => ({ doc_id, key, public_url, content_hash, size, filename });
+
 /**
- * The petty-cash equivalent: render the count sheet an auditor files beside a
- * bank rapprochement.
+ * The petty-cash equivalent: the count sheet an auditor files beside a bank
+ * rapprochement.
  *
  * Only an ATTESTED (or approved) count renders. A DRAFT count is a tally
  * someone is still typing; printing it as a proces-verbal would put an
  * unattested figure into the audit file wearing a signature block.
  */
-async function renderCashCountDocument(client, { cashCountId, actor }) {
+async function renderCashCountDocument(client, { cashCountId, actor, origin = null, env = "live" }) {
   const row = await repo.getCashCount(client, cashCountId);
   if (!row) throw new AppError("NOT_FOUND", "Cash count not found", 404);
   if (row.status === "DRAFT") {
@@ -1499,58 +1435,20 @@ async function renderCashCountDocument(client, { cashCountId, actor }) {
       409,
     );
   }
+  await requireAccount(client, row.treasury_account_id);
 
-  const account = await requireAccount(client, row.treasury_account_id);
-
-  await client.query("BEGIN");
-  try {
-    // DN-12: the sheet takes its number once and every later render reuses it.
-    // It used to take a new MOD-09 number on every render, by anyone who could
-    // view it, and keep none: gaps in the series bank reconciliations share.
-    const locked = await lockDocument(client, "cash_count", cashCountId);
-    let docNumber = locked.doc_number;
-    if (!docNumber) {
-      const allocated = await numbering.allocate(client, {
-        moduleKey: events.NUMBERING_MODULE, entityId: row.entity_id, date: row.counted_on,
-      });
-      docNumber = allocated.number;
-      await repo.updateCashCount(client, cashCountId, { doc_number: docNumber });
-    }
-
-    const stored = await papers().renderPdfFromData(client, {
-      docType: "CASH_COUNT_SHEET", entityId: row.entity_id, actor,
-      file: { key: `cash-count/${cashCountId}.pdf`, entityRef: countRef(cashCountId) },
-      data: {
-        number: docNumber,
-        status: row.status,
-        currency: row.currency,
-        account: account.label,
-        account_code: account.coa_code,
-        counted_on: row.counted_on,
-        attested_at: row.attested_at,
-        denominations: Array.isArray(row.denominations) ? row.denominations : [],
-        counted_total: row.counted_total,
-        ledger_balance: row.ledger_balance,
-        difference: row.difference,
-        variance_reason: row.variance_reason,
-        custodian_name: await _userName(client, row.custodian_user_id),
-        witness_name: await _userName(client, row.witness_user_id),
-        approved_by_name: await _userName(client, row.approved_by),
-        approved_at: row.approved_at,
-      },
-    });
-
+  return atomically(client, async () => {
+    // DN-12: the sheet takes its number once and every later print reuses it.
+    const docNumber = await numbered(client, "cash_count", cashCountId, { entityId: row.entity_id, date: row.counted_on });
+    await underItsPaper(client, "CASH_COUNT_SHEET", countRef(cashCountId), cashCountId);
+    const stored = await papers().generate(client, { docType: "CASH_COUNT_SHEET", recordId: cashCountId, actor, origin, env });
     await audit(client, {
       actorUserId: actor && actor.user_id ? actor.user_id : null, action: events.DOCUMENT_RENDERED,
       moduleKey: events.MODULE, entityRef: countRef(cashCountId),
       metadata: { doc_number: docNumber, difference: row.difference },
     });
-    await client.query("COMMIT");
-    return { cash_count: { ...row, doc_number: docNumber }, document: stored, doc_number: docNumber };
-  } catch (err) {
-    await client.query("ROLLBACK");
-    throw err;
-  }
+    return { cash_count: { ...row, doc_number: docNumber }, document: issued(stored), doc_number: docNumber };
+  });
 }
 
 /* ══ Reads ════════════════════════════════════════════════════════════════ */

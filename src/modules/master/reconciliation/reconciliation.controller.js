@@ -11,9 +11,12 @@
 "use strict";
 
 const service = require("./reconciliation.service");
+const signingProof = require("../../vault/document_signature/signing-proof.service");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 
 const actor = (req) => req.user || { user_id: null };
+/** Where the code on the paper is checked. */
+const origin = (req) => `${req.protocol}://${req.get("host")}`;
 
 module.exports = {
   /* ── ingest ────────────────────────────────────────────────────────────── */
@@ -185,8 +188,10 @@ module.exports = {
     res.json({ data: r });
   }),
 
-  approveReconciliation: asyncHandler(async (req, res) =>
-    res.json({ data: await req.tenantDb((c) => service.approveReconciliation(c, { reconciliationId: req.params.id, actor: actor(req) })) })),
+  approveReconciliation: asyncHandler(async (req, res) => {
+    const signing = await signingProof.withMarks(req);
+    res.json({ data: await req.tenantDb((c) => service.approveReconciliation(c, { reconciliationId: req.params.id, actor: actor(req), ...signing })) });
+  }),
 
   // Renders, stores and vaults the signed document. Returns the vault
   // reference rather than the bytes: the viewer already knows how to fetch a
@@ -195,14 +200,14 @@ module.exports = {
   renderReconciliationDocument: asyncHandler(async (req, res) =>
     res.status(201).json({
       data: await req.tenantDb((c) => service.renderReconciliationDocument(c, {
-        reconciliationId: req.params.id, actor: actor(req),
+        reconciliationId: req.params.id, actor: actor(req), origin: origin(req), env: req.env,
       })),
     })),
 
   renderCashCountDocument: asyncHandler(async (req, res) =>
     res.status(201).json({
       data: await req.tenantDb((c) => service.renderCashCountDocument(c, {
-        cashCountId: req.params.id, actor: actor(req),
+        cashCountId: req.params.id, actor: actor(req), origin: origin(req), env: req.env,
       })),
     })),
 
@@ -228,14 +233,17 @@ module.exports = {
       })),
     })),
 
-  approveCashCount: asyncHandler(async (req, res) =>
+  approveCashCount: asyncHandler(async (req, res) => {
+    const signing = await signingProof.withMarks(req);
     res.json({
       data: await req.tenantDb((c) => service.approveCashCount(c, {
         cashCountId: req.params.id,
         proposeAdjustment: req.body?.propose_adjustment !== false,
         actor: actor(req),
+        ...signing,
       })),
-    })),
+    });
+  }),
 
   cancelCashCount: asyncHandler(async (req, res) =>
     res.json({

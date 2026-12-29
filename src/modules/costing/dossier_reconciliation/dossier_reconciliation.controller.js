@@ -7,10 +7,13 @@ const { fileMeta } = require("../../vault/document_vault/document_vault.controll
 const { exportFilename } = require("../../../services/spreadsheet");
 const { canSeeRegistrations } = require("../../master/_shared/confidential");
 const { applyMask, maskedPropsFor, isMasked } = require("../../../shared/rbac/field-mask");
+const signingProof = require("../../vault/document_signature/signing-proof.service");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 
 const actor = (req) => req.user || { user_id: null };
 const ip = (req) => req.ip || null;
+/** Where the code on the statement is checked. */
+const origin = (req) => `${req.protocol}://${req.get("host")}`;
 
 const MARGIN = "dossier.margin";
 /**
@@ -101,10 +104,12 @@ module.exports = {
       dossierId: req.params.dossierId, returned: req.body.returned,
     })) })),
 
-  settle: asyncHandler(async (req, res) =>
-    sendSheet(req, res, await req.tenantDb((c) => service.settle(c, {
-      dossierId: req.params.dossierId, returned: req.body.returned, actor: actor(req), ip: ip(req),
-    })))),
+  settle: asyncHandler(async (req, res) => {
+    const signing = await signingProof.withMarks(req);
+    return sendSheet(req, res, await req.tenantDb((c) => service.settle(c, {
+      dossierId: req.params.dossierId, returned: req.body.returned, actor: actor(req), ip: ip(req), origin: origin(req), env: req.env, ...signing,
+    })));
+  }),
 
   // "Cash to account for". `/owed` is the CALLER'S own — ungated, like
   // hr_query's /mine: a person may always see what they personally owe.
@@ -160,7 +165,7 @@ module.exports = {
         const meta = fileMeta(doc);
         return { buffer, filename: meta.filename, contentType: meta.contentType };
       }
-      const doc = await statement.statementPdf(c, { dossierId: req.params.dossierId, actor: actor(req) });
+      const doc = await statement.statementPdf(c, { dossierId: req.params.dossierId, actor: actor(req), origin: origin(req), env: req.env });
       const { buffer } = await vault.fetchBytes(c, doc.doc_id);
       return { buffer, filename: `${data.number}.pdf`, contentType: "application/pdf" };
     });

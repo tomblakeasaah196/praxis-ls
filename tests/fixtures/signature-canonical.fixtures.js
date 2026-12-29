@@ -198,4 +198,36 @@ module.exports = {
     declaration: "Le signataire certifie l'exactitude des renseignements fournis.",
     documents: [{ kind: "REGISTER_EXTRACT", content_hash: "a".repeat(64) }, { kind: "REPRESENTATIVE_ID", content_hash: "b".repeat(64) }],
   },
+
+  /*
+   * Our own books (SIG-08). The moments are what the database hands back, a
+   * Date: a digest that read their words would change with the server's clock.
+   * A count that is short, and a file with cash handed back, so a sign is pinned.
+   */
+  BANK_RECONCILIATION: {
+    number: "RAP-2026-0007", currency: "XAF", status: "APPROVED_LOCKED", account: "Main current account", account_code: "5211",
+    period_start: "2026-07-01", period_end: "2026-07-31", matched_count: 46,
+    balances: {
+      ledger_balance: "12480000.00", deposits_in_transit: "850000.00", outstanding_payments: "415000.00",
+      unrecorded_credits: "120000.00", unrecorded_debits: "18500.00", statement_balance: "13016500.00", unexplained_difference: "0.00",
+    },
+    prepared_by_name: "Paul Nkeng", approved_by_name: "Marie Abena",
+  },
+  CASH_COUNT_SHEET: {
+    number: "RAP-2026-0008", currency: "XAF", status: "APPROVED_LOCKED", account: "Petty cash", account_code: "5711",
+    counted_on: "2026-07-31", attested_at: new Date("2026-07-31T17:05:00Z"),
+    denominations: [{ note: 10000, qty: 14 }, { note: 5000, qty: 2 }],
+    counted_total: "150000.00", ledger_balance: "155000.00", difference: "-5000.00", variance_reason: "Taxi paid without a receipt",
+    custodian_name: "Paul Nkeng", approved_by_name: "Marie Abena",
+  },
+  RECONCILIATION_STATEMENT: {
+    number: "REC-OPS-2026-0001-r2", currency: "XAF", dossier_ref: "OPS-2026-0001", revision: 2, status: "SETTLED",
+    party: { name: "Example Imports SA", lines: ["NIU M012345678901A"] },
+    lines: [
+      { item_code: "PORT", label: "Port charges", budget_ttc: 150000, disbursed: 150000, actual_ttc: 162000, variance: -12000, variance_reason: "One more day at the port" },
+      { item_code: "DEM", label: "Demurrage", budget_ttc: 160000, disbursed: 160000, actual_ttc: 80000, variance: 80000, variance_reason: null },
+    ],
+    totals: { budget_ttc: 310000, disbursed: 310000, actual_ttc: 242000, variance: 68000, returned: 68000, outstanding: 0 },
+    settled_by_name: "Marie Abena",
+  },
 };

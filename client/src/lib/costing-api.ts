@@ -972,12 +972,17 @@ export const mapReconUnaccounted = (dossierId: string, costEntryId: string, cost
 export const rejectReconciliation = (dossierId: string, reason: string) =>
   tenant<ReconSheet>(`${RECON}/${dossierId}/reject`, { method: "POST", body: { reason } });
 
-/** Finance settles: records what came back to the vault and stamps the file. */
+/**
+ * Finance settles: records what came back to the vault, stamps the file and
+ * signs its statement. `proof` is their confirmation, once the server asks
+ * (`sendSigning`).
+ */
 export const settleReconciliation = (
   dossierId: string,
   returned?: Record<string, number>,
+  proof?: SigningProof,
 ) =>
-  tenant<ReconSheet>(`${RECON}/${dossierId}/settle`, { method: "POST", body: { returned } });
+  tenant<ReconSheet>(`${RECON}/${dossierId}/settle`, { method: "POST", body: { returned, proof } });
 
 /** Who would still have cash to account for once the file is settled. */
 export type SettlementPreview = {
