@@ -7,6 +7,10 @@
  * that still waits, or one made at that moment for what came. Opened from what a
  * client said they paid in the portal, it starts with what they said and
  * confirms it. Finance alone records money (MOD-50).
+ *
+ * More than the deposit invoice still asks for is asked about first, with how
+ * much is over (INV-36). When the file's invoice is out already, the deposit is
+ * taken off it at once, and the message says so (INV-31).
  */
 import * as React from "react";
 import { AmountInput } from "@/components/amount-input";
@@ -19,7 +23,9 @@ import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/states";
-import { tenant } from "@/lib/api-client";
+import { useToast } from "@/components/ui/toast";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { ApiError, tenant } from "@/lib/api-client";
 import { DEPOSITS_PATH, getDepositInvoice, isOpen, leftToReceive, type DepositRow, type DepositShare } from "@/lib/deposit-invoice-api";
 import * as fin from "@/lib/finance-api";
 import { dateFmt, money } from "@/lib/format";
@@ -182,6 +188,8 @@ function RecordWindow({ start, onClose, onPaid }: Props & { start: Start }) {
   const [sourceRef, setSourceRef] = React.useState(claim?.reference || "");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const toast = useToast();
+  const [confirm, overDialog] = useConfirm();
 
   const { rows: asked } = useList<DepositRow>(file.id ? `${DEPOSITS_PATH}?dossier_id=${file.id}` : null);
   // Listed newest first: the one asked for first is the one paid first.
@@ -208,11 +216,11 @@ function RecordWindow({ start, onClose, onPaid }: Props & { start: Start }) {
   const exchange = useExchange({ account: treasuryAccount, accountAmount: amt, on: entryDate });
   const canSubmit = !!entityId && !!clientId && !!file.id && amt > 0 && !!treasuryAccount && !!entryDate && !!sourceRef && !busy;
 
-  async function submit() {
+  async function submit(acceptOver = false) {
     setBusy(true);
     setError(null);
     try {
-      await fin.payAdvance({
+      const { used } = await fin.payAdvance({
         entity_id: entityId,
         client_id: clientId,
         dossier_id: file.id,
@@ -222,10 +230,24 @@ function RecordWindow({ start, onClose, onPaid }: Props & { start: Start }) {
         treasury_coa: treasuryAccount?.coa_code,
         entry_date: entryDate,
         source_doc_ref: sourceRef,
+        ...(acceptOver ? { accept_over: true } : {}),
       });
+      for (const u of used || []) toast.success(tv("{{amount}} of it was taken off invoice {{number}}.", { amount: money(u.amount), number: u.doc_number }));
       onPaid();
       onClose();
     } catch (e) {
+      if (e instanceof ApiError && e.code === "DEPOSIT_ABOVE_ASKED" && !acceptOver) {
+        const { doc_number: number, left, amount: came, over } = e.details as fin.DepositOver;
+        const sure = await confirm({
+          title: tv("Record {{amount}} more than it asks for?", { amount: money(over) }),
+          body: tv("Deposit invoice {{number}} still asks for {{left}}, and you are recording {{came}}. Check the bank slip first. If the client did pay that much, the file's invoices take off all of it.", { number, left: money(left), came: money(came) }),
+          confirmLabel: tr("Record It All"),
+          cancelLabel: tr("Change the Amount"),
+        });
+        if (sure) return submit(true);
+        setBusy(false);
+        return;
+      }
       setError(errMsg(e));
       setBusy(false);
     }
@@ -379,6 +401,7 @@ function RecordWindow({ start, onClose, onPaid }: Props & { start: Start }) {
         />
 
         {error && <ErrorState message={error} />}
+        {overDialog}
 
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="outline" onClick={onClose} disabled={busy}>

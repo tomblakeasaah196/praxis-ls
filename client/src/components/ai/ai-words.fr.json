@@ -195,6 +195,7 @@
     "request_employee_documents": "demander des documents à un employé",
     "request_payment_asset_purchase": "demander le paiement d'une immobilisation",
     "request_payment_client_refund": "demander le remboursement d'un client",
+    "request_payment_deposit_refund": "demander le remboursement d'un acompte",
     "request_payment_payroll": "demander le paiement de la paie",
     "request_payment_purchase_order": "demander le paiement d'un bon de commande",
     "request_payment_salary_advance": "demander le paiement d'une avance sur salaire",
@@ -700,6 +701,7 @@
     "workflows": "circuits d'approbation"
   },
   "fields": {
+    "accept_over": "Accepter plus que demandé",
     "acceptance": "Acceptation",
     "access_scope": "Ce que la personne voit",
     "account_amount": "Montant sur le compte",
@@ -1764,6 +1766,7 @@
       "Tax": "Impôts et taxes",
       "Loan Repayment": "Remboursement d'emprunt",
       "Client Refund": "Remboursement au client",
+      "Deposit Refund": "Remboursement d'un acompte",
       "Asset Purchase": "Achat d'immobilisation",
       "Loan Advance": "Prêt accordé"
     },

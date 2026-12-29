@@ -39,6 +39,8 @@ const { decimalsOf } = require("../../../shared/finance/currency-decimals");
 const { linesInFrancs } = require("../../../shared/finance/quotation-in-francs");
 const { vatOn, codeSaid, asChosen, reasonRequired } = require("../../../shared/finance/line-vat");
 const depositVat = require("../proforma/deposit-vat");
+const depositMoves = require("../proforma/deposit-moves");
+const { holdFile } = require("../proforma/proforma.repo");
 
 const ref = (id) => "invoice:" + id;
 
@@ -597,6 +599,8 @@ async function postCore(client, { invoice, econLines, entryDate, sourceDocRef, a
   if (current.status === "POSTED_LOCKED" || current.doc_number) {
     throw new AppError("ALREADY_POSTED", "This invoice has already been posted as " + (current.doc_number || "a numbered invoice") + ".", 409);
   }
+  // A deposit recorded at this moment waits, then finds the invoice and is used on it (INV-31).
+  if (invoice.dossier_id) await holdFile(client, invoice.dossier_id);
   // The client's own account, given to it now when it has none yet: a DRAFT
   // client of a won quotation is invoiced like any other (E2E-77).
   await assertPostable(client, invoice, []);
@@ -610,30 +614,16 @@ async function postCore(client, { invoice, econLines, entryDate, sourceDocRef, a
   });
   const { number } = await numbering.allocate(client, { moduleKey: events.MODULE, entityId: invoice.entity_id, date: entryDate });
 
-  const { open: advances, declared, deposits, ...advanceApplied } = await advancesFor(client, invoice, determined.totals, { forUpdate: true });
+  const { open: advances, declared, deposits: taken, ...advanceApplied } = await advancesFor(client, invoice, determined.totals, { forUpdate: true });
   if (advanceApplied.applied_total > 0) {
-    // Each advance leaves the accounts its own entry put it on, so the client's
-    // advance account closes with it, and the VAT already declared on it is
-    // taken off the VAT this invoice charges.
-    const left = new Map();
-    for (const alloc of advanceApplied.allocations) {
-      const { entry_id: entryId } = advances.find((a) => a.advance_id === alloc.advance_id);
-      const account = await partyAccounting.settlingAccount(client, { kind: "client", partyId: invoice.client_id, entryId, mirror: "ADVANCE" });
-      const vats = declared.of.get(alloc.advance_id) || [];
-      left.set(account, round((left.get(account) || 0) + alloc.amount - vats.reduce((n, v) => n + v.amount, 0), 2));
-    }
     await journalEntry.buildAndInsert(client, {
       journalCode: "OD", entityId: invoice.entity_id, entryDate,
       description: "Apply customer advance to invoice", sourceDocRef, source: "SYSTEM_RULE",
-      lines: [
-        ...[...left].filter(([, amount]) => amount > 0).map(([account, amount]) => ({ account_code: account, debit: amount, credit: 0, dossier_id: invoice.dossier_id })),
-        ...[...declared.of.values()].flat().map((v) => ({ account_code: v.account_code, debit: v.amount, credit: 0, tax_code_id: v.tax_code_id })),
-        { account_code: clientAccount, debit: 0, credit: advanceApplied.applied_total, dossier_id: invoice.dossier_id },
-      ],
+      lines: await depositMoves.linesFor(client, { invoice, clientAccount, advances, takes: advanceApplied.allocations, declared }),
       validate: true, actor, ip,
     });
     for (const [i, alloc] of advanceApplied.allocations.entries()) {
-      await repo.takeAdvance(client, { invoiceId: invoice.invoice_id, advanceId: alloc.advance_id, amount: alloc.amount, service: alloc.service_amount, vat: deposits[i].vat });
+      await repo.takeAdvance(client, { invoiceId: invoice.invoice_id, advanceId: alloc.advance_id, amount: alloc.amount, service: alloc.service_amount, vat: taken[i].vat });
     }
   }
 

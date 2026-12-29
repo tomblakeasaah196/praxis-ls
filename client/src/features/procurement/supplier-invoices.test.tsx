@@ -332,6 +332,27 @@ describe("a bill and its purchase order", () => {
     expect(form.getByText(/^50,000.* left to bill on the order$/)).toBeInTheDocument();
   });
 
+  it("withholds what the order does, each part its share, until somebody types another amount (INV-33)", async () => {
+    const user = userEvent.setup();
+    show(undefined, { [`/supplier-invoices/orders/${ORDER.po_id}`]: { ...(ROUTES[`/supplier-invoices/orders/${ORDER.po_id}`] as object), withheld_rate: "5.5000" } });
+    const form = await openNew(user);
+    await pickOrder(user, form);
+    const withheld = form.getByRole("textbox", { name: /^Tax Withheld/ });
+    await waitFor(() => expect(withheld).toHaveValue("16,500"));
+    expect(form.getByText("5.5% of the amount before VAT, as on the order.")).toBeInTheDocument();
+    const before = form.getByRole("textbox", { name: "Before VAT" });
+    await user.clear(before);
+    await user.type(before, "100000");
+    expect(withheld).toHaveValue("5,500");
+    await user.clear(withheld);
+    await user.type(withheld, "4000");
+    await user.clear(before);
+    await user.type(before, "300000");
+    expect(withheld).toHaveValue("4,000");
+    expect(form.queryByText(/as on the order\.$/)).toBeNull();
+    expect(await saved(user, form)).toMatchObject({ wht_total: 4000 });
+  });
+
   it("without one it cannot be saved until it says why and when it is due", async () => {
     const user = userEvent.setup();
     show();

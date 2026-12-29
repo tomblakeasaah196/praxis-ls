@@ -7,6 +7,7 @@ const {
   signedAmountSql, netAmountSql, BILL_REVERSAL_CATEGORY, COST_ORIGIN_COLUMNS, COST_ORIGIN_JOIN,
 } = require("../../../shared/finance/cost-entry-sql");
 const { plannedCostSql, currencyJoin } = require("../../../shared/finance/line-money.sql");
+const { keptSql } = require("../../../shared/finance/deposits.sql");
 const { purchaseRuleJoin } = require("../../../shared/finance/purchase-rule.sql");
 
 const insertCostEntry = (client, data) => insertOne(client, "cost_entry", data);
@@ -119,8 +120,8 @@ async function listByDossier(client, dossierId, q = {}) {
  */
 async function advanceTotals(client, dossierId) {
   const { rows } = await client.query(
-    "SELECT COALESCE(SUM(amount), 0) AS received, COALESCE(SUM(applied_amount), 0) AS applied " +
-      "FROM advance WHERE dossier_id = $1",
+    `SELECT COALESCE(SUM(${keptSql("a")}), 0) AS received, COALESCE(SUM(a.applied_amount), 0) AS applied ` +
+      "FROM advance a WHERE a.dossier_id = $1",
     [dossierId],
   );
   return { received: Number(rows[0].received), applied: Number(rows[0].applied) };
@@ -180,7 +181,7 @@ async function portfolio(client, q = {}) {
          SELECT ${netAmountSql("ce")} AS total FROM cost_entry ce WHERE ce.dossier_id = d.dossier_id
        ) a ON true
        LEFT JOIN LATERAL (
-         SELECT SUM(av.amount) AS received, SUM(av.applied_amount) AS applied
+         SELECT SUM(${keptSql("av")}) AS received, SUM(av.applied_amount) AS applied
            FROM advance av WHERE av.dossier_id = d.dossier_id
        ) adv ON true
       WHERE (b.total IS NOT NULL OR a.total IS NOT NULL)${where}
@@ -225,8 +226,8 @@ async function matrixCells(client, q = {}) {
  *  owner-decided: per file, allocation optional). */
 async function advancesForDossier(client, dossierId) {
   const { rows } = await client.query(
-    `SELECT a.advance_id, a.amount, a.received_on, a.applied_amount, a.entry_id, a.created_at
-       FROM advance a WHERE a.dossier_id = $1 ORDER BY a.received_on, a.created_at`,
+    `SELECT a.advance_id, ${keptSql("a")} AS amount, a.received_on, a.applied_amount, a.entry_id, a.created_at
+       FROM advance a WHERE a.dossier_id = $1 AND ${keptSql("a")} > 0 ORDER BY a.received_on, a.created_at`,
     [dossierId],
   );
   if (!rows.length) return [];

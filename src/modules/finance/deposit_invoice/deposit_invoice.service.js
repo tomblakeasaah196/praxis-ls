@@ -33,6 +33,7 @@ const { atomically } = require("../../../shared/db/tx");
 const { BASE } = require("../../../shared/finance/foreign-currency");
 const { decimalsOf } = require("../../../shared/finance/currency-decimals");
 const { AppError } = require("../../../utils/errors");
+const { moneyText } = require("../../../shared/text/figures");
 
 const refOf = (id) => `deposit_invoice:${id}`;
 const refused = (code, message, field, status = 422) => new AppError(code, message, status, { [field]: [message] });
@@ -105,8 +106,12 @@ async function issue(client, { dossierId, quotationId = null, entityId = null, a
  * file's and company's, not cancelled and not paid already. Not named, it is
  * made for what came. `cover` is what the money pays for when its VAT is
  * counted; `foreseen`, what it pays for when it is not.
+ *
+ * More than is left on it is refused with how much is over, until whoever
+ * records it says it is right (`acceptOver`): a figure typed twice too big went
+ * into the books without a word (INV-36).
  */
-async function forMoney(client, { id = null, entityId, clientId, dossierId, amount, cover, onDate, actor = {} }) {
+async function forMoney(client, { id = null, entityId, clientId, dossierId, amount, cover, onDate, acceptOver = false, actor = {} }) {
   if (id) {
     const it = await repo.get(client, id, { forUpdate: true });
     if (!it) throw refused("NOT_FOUND", "Deposit invoice not found", "deposit_invoice_id", 404);
@@ -115,6 +120,13 @@ async function forMoney(client, { id = null, entityId, clientId, dossierId, amou
     }
     if (it.status === "CANCELLED") throw refused("DEPOSIT_CANCELLED", `Deposit invoice ${it.doc_number} was cancelled. Record the money without it, and a new one is made.`, "deposit_invoice_id", 409);
     if (it.status === "PAID") throw refused("DEPOSIT_PAID", `Deposit invoice ${it.doc_number} is paid already. Record the money without it, and a new one is made.`, "deposit_invoice_id", 409);
+    const left = round(it.amount - it.received, 2);
+    const over = round(amount - left, 2);
+    if (over > 0 && !acceptOver) {
+      throw new AppError("DEPOSIT_ABOVE_ASKED",
+        `Deposit invoice ${it.doc_number} still asks for ${moneyText(left)}, and ${moneyText(amount)} is ${moneyText(over)} more. Check the amount, or confirm that the client paid it.`,
+        409, { doc_number: it.doc_number, asked: it.amount, left, amount, over });
+    }
     return it;
   }
   const file = await fileOf(client, { dossierId, entityId });

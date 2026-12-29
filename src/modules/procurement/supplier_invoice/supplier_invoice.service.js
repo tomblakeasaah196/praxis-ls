@@ -20,13 +20,14 @@ const { rounding: { round, percentOf } } = require("@praxis/shared");
 const repo = require("./supplier_invoice.repo");
 const events = require("./supplier_invoice.events");
 const orderMoney = require("../order-money");
-const { matchThreeWay, restsOn, assertOrderFits, BILLABLE_ORDERS, lineHt, vatByLine, billVat, buildPostingLines, payState, netPayable } = require("./supplier_invoice.rules");
+const { DRAFTS, matchThreeWay, restsOn, assertOrderFits, BILLABLE_ORDERS, lineHt, vatByLine, billVat, buildPostingLines, payState, netPayable } = require("./supplier_invoice.rules");
 const grnService = require("../goods_received/goods_received.service");
 const orders = require("../purchase_order/purchase_order.repo");
 const journalEntry = require("../../finance/journal_entry/journal_entry.service");
 const partyAccounting = require("../../master/party-accounting.service");
 const numbering = require("../../../services/documents/numbering.service");
 const documents = require("../../../services/documents/document.service");
+const generate = require("../../../services/documents/generate");
 const executor = require("../../../services/workflow/executor");
 const decisions = require("../../../services/workflow/decisions");
 /** The grant the Post route asks for (supplier_invoice.routes.js). */
@@ -44,9 +45,10 @@ const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emi
 const { AppError } = require("../../../utils/errors");
 const { assertSupplierUsable } = require("../supplier-eligibility");
 
+// Read when used: the order's own service asks this one to take its payments.
+const orderService = () => require("../purchase_order/purchase_order.service");
+
 const ref = (id) => "supplier_invoice:" + id;
-/** Not in the books yet: entered, or matched with its order as well. */
-const DRAFTS = ["DRAFT", "MATCHED"];
 const ALREADY_POSTED = "This invoice has already been posted.";
 
 async function replaceLines(client, id, lines, decimals) {
@@ -133,17 +135,49 @@ async function basisOf(client, bill, was = {}) {
   return restsOn(bill);
 }
 
-async function createDraft(client, { entityId, supplierId = null, poId = null, noPoReason = null, noPoNote = null, grnId = null, dossierId = null, supplierRef = null, currency = "XAF", vatTotal = null, whtTotal = 0, invoiceDate = null, dueOn = null, lines: asked = [], actor = {} }) {
+/**
+ * One paper of the supplier's is one bill (INV-34): nothing stopped the same
+ * number from the same supplier being posted twice, and paid twice. Asked when
+ * it is entered or corrected, with the supplier locked, and again before it goes
+ * into the books, for one entered before this rule.
+ */
+async function assertNotEntered(client, bill, { inBooks = false } = {}) {
+  if (!String(bill.supplier_ref || "").trim()) return;
+  const first = await repo.sameNumber(client, bill, { inBooks });
+  if (!first) return;
+  throw new AppError(
+    "BILL_ALREADY_ENTERED",
+    first.doc_number
+      ? `Invoice ${first.supplier_ref} from this supplier is already in the books, as ${first.doc_number}. If that one is wrong, reverse it first.`
+      : `Invoice ${first.supplier_ref} from this supplier is already entered and is not posted yet. Correct that one instead, or check the number.`,
+    409,
+    { supplier_ref: ["invalid"], supplier_invoice_id: first.supplier_invoice_id },
+  );
+}
+
+/**
+ * The tax its order keeps back for the tax office, on what this bill comes to
+ * before VAT (INV-33): a part invoice carries its share. The order paid its
+ * supplier the net, and its bill then offered the tax as still owed to them.
+ */
+async function withheldByOrder(client, { poId, lines, decimals }) {
+  const order = poId ? await repo.orderFacts(client, poId) : null;
+  return percentOf(lines.reduce((sum, l) => sum + lineHt(l, decimals), 0), Number((order && order.withheld_rate) || 0), decimals);
+}
+
+async function createDraft(client, { entityId, supplierId = null, poId = null, noPoReason = null, noPoNote = null, grnId = null, dossierId = null, supplierRef = null, currency = "XAF", vatTotal = null, whtTotal = null, invoiceDate = null, dueOn = null, lines: asked = [], actor = {} }) {
   await client.query("BEGIN");
   try {
     await assertSupplierUsable(client, supplierId, { required: true, lock: true, notBlocked: true });
     const basis = await basisOf(client, { entity_id: entityId, supplier_id: supplierId, currency, po_id: poId, no_po_reason: noPoReason, no_po_note: noPoNote, due_on: dueOn });
+    await assertNotEntered(client, { supplier_id: supplierId, supplier_ref: supplierRef, invoice_date: invoiceDate });
     const lines = await withAccounts(client, asked);
     await assertFileNamed(client, { dossierId, lines, then: "Choose the file, then save again." });
     const decimals = await decimalsOf(client, currency);
+    const withheld = whtTotal ?? (await withheldByOrder(client, { poId, lines, decimals }));
     // What it is worth until it is posted, when the entry's own rate replaces it.
     const rate = (await fx.rateOrNull(client, currency, invoiceDate || undefined)) ?? 1;
-    const si = await repo.insertSI(client, { entity_id: entityId, supplier_id: supplierId, ...basis, grn_id: grnId, dossier_id: dossierId, supplier_ref: supplierRef, currency, fx_rate: rate, vat_total: billVat(lines, vatTotal, decimals), wht_total: round(whtTotal, decimals), invoice_date: invoiceDate, due_on: dueOn, status: "DRAFT" });
+    const si = await repo.insertSI(client, { entity_id: entityId, supplier_id: supplierId, ...basis, grn_id: grnId, dossier_id: dossierId, supplier_ref: supplierRef, currency, fx_rate: rate, vat_total: billVat(lines, vatTotal, decimals), wht_total: round(withheld, decimals), invoice_date: invoiceDate, due_on: dueOn, status: "DRAFT" });
     if (lines.length) await replaceLines(client, si.supplier_invoice_id, lines, decimals);
     await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: ref(si.supplier_invoice_id), after: si });
     await client.query("COMMIT");
@@ -173,16 +207,21 @@ async function updateDraft(client, { supplierInvoiceId, patch = {}, lines: asked
     const next = { ...si, ...patch };
     await assertSupplierUsable(client, next.supplier_id, { required: true, lock: true, notBlocked: next.supplier_id !== si.supplier_id });
     const basis = await basisOf(client, next, si);
-    const lines = asked ? await withAccounts(client, asked) : await repo.listLines(client, supplierInvoiceId);
+    await assertNotEntered(client, next);
+    const stood = await repo.listLines(client, supplierInvoiceId);
+    const lines = asked ? await withAccounts(client, asked) : stood;
     await assertFileNamed(client, { dossierId: next.dossier_id, lines, then: "Choose the file, then save again." });
     const decimals = await decimalsOf(client, next.currency);
     const byLine = lines.some((l) => l.vat_amount !== null && l.vat_amount !== undefined);
+    // It follows its order and its lines, unless somebody typed another amount: that one stays.
+    const followed = Number(si.wht_total) === (await withheldByOrder(client, { poId: si.po_id, lines: stood, decimals }));
+    const withheld = patch.wht_total ?? (followed ? await withheldByOrder(client, { poId: basis.po_id, lines, decimals }) : si.wht_total);
     const updated = await repo.update(client, supplierInvoiceId, {
       ...patch,
       ...basis,
       status: "DRAFT",
       vat_total: billVat(lines, patch.vat_total ?? (byLine ? null : si.vat_total), decimals),
-      wht_total: round(next.wht_total, decimals),
+      wht_total: round(withheld, decimals),
       // What it is worth until it is posted, in the currency of the order it was moved to.
       ...(next.currency === si.currency ? {} : { fx_rate: (await fx.rateOrNull(client, next.currency, next.invoice_date || undefined)) ?? 1 }),
       // The day chosen for its entry went with the date it had.
@@ -234,18 +273,22 @@ async function computeMatch(client, si, lineRows) {
   const grnLineRows = [];
   for (const g of grns) { (await grnService.listLines(client, g.grn_id)).forEach((l) => grnLineRows.push({ dictionary_item_id: l.dictionary_item_id, label: l.label, qty: l.received })); }
   const poLines = si.po_id ? await repo.poLineQty(client, si.po_id) : [];
+  const others = si.po_id ? await repo.billedLines(client, { poId: si.po_id, exceptBill: si.supplier_invoice_id }) : [];
   const prTotal = po && po.pr_id ? await repo.prTotal(client, po.pr_id) : null;
   return matchThreeWay({
     poTotalHt: po ? po.total_ht : null,
     poTotal: (po && po.total_ttc) || 0,
     invoiceTotalHt: invoiceHt,
     invoiceVat: si.vat_total,
+    billedHt: others.reduce((sum, l) => sum + lineHt(l, decimals), 0),
+    billedVat: [...new Map(others.map((l) => [l.supplier_invoice_id, Number(l.vat_total)])).values()].reduce((a, b) => a + b, 0),
     grnExists,
     tolerancePercent: tolerance,
     prTotal,
     poLines,
     grnLines: grnLineRows,
-    invoiceLines: lineRows.map((l) => ({ dictionary_item_id: l.dictionary_item_id, label: l.label, qty: l.qty || 1 })),
+    invoiceLines: lineRows.map((l) => ({ dictionary_item_id: l.dictionary_item_id, label: l.label, qty: l.qty || 1, unit_price: l.unit_price })),
+    billedLines: others,
     poCurrency: po && po.currency ? po.currency : "XAF",
     invoiceCurrency: si.currency || "XAF",
   });
@@ -256,6 +299,7 @@ async function match(client, { supplierInvoiceId, actor = {} }) {
   const si = await repo.getSI(client, supplierInvoiceId);
   if (!si) throw new AppError("NOT_FOUND", "Supplier invoice not found", 404);
   if (si.status !== "DRAFT") throw new AppError("BAD_STATE", "Only a DRAFT supplier invoice can be matched", 422);
+  await assertNotEntered(client, si, { inBooks: true });
   const lineRows = await repo.listLines(client, supplierInvoiceId);
   const result = await computeMatch(client, si, lineRows);
   await client.query("BEGIN");
@@ -281,13 +325,14 @@ async function match(client, { supplierInvoiceId, actor = {} }) {
 
 /**
  * The entry it makes on that day, with its totals. Refuses what the books would
- * refuse: a supplier no longer approved, an account that needs a file, a line
+ * refuse: a supplier no longer approved, a number already posted, an account that needs a file, a line
  * that names none. Asked when it is sent for approval, and again when it is
  * posted: a verification can be revoked in between, so the supplier is locked
  * just before the first payable and ledger effect.
  */
 async function entryOf(client, si, entryDate) {
   await assertSupplierUsable(client, si.supplier_id, { required: true, lock: true });
+  await assertNotEntered(client, si, { inBooks: true });
   const lines = await repo.listLines(client, si.supplier_invoice_id);
   await assertFileNamed(client, { dossierId: si.dossier_id, lines, then: "Edit the bill and choose its file." });
   const supplierAccount = await partyAccounting.ownAccount(client, { kind: "supplier", partyId: si.supplier_id });
@@ -368,6 +413,8 @@ async function postCore(client, { supplierInvoiceId, entryDate: chosen = null, s
   await decisions.settle(client, ref(supplierInvoiceId), { approved: true, actor, notifyRequester: !viaChain });
   await audit(client, { actorUserId: actor.user_id || null, action: events.POSTED, moduleKey: events.MODULE, entityRef: ref(supplierInvoiceId), after: { doc_number: number, entry_id: entry.entry_id, totals: built } });
   const taken = si.po_id ? await takeOrderPayments(client, { poId: si.po_id, actor, ip }) : 0;
+  // Here and not in the button's route: its last approval and the assistant post it too (INV-43).
+  await generate.documentSoon(client, { docType: "SUPPLIER_INVOICE", recordId: supplierInvoiceId });
   return { supplier_invoice: taken ? await repo.getSI(client, supplierInvoiceId) : updated, entry, doc_number: number, totals: built };
 }
 
@@ -397,11 +444,15 @@ async function sentBack(client, { id, actor = {} }) {
  * invoice's history and the ledger point at the same posting.
  *
  * Inside the caller's transaction: the request's disbursement and this row
- * commit together or not at all.
+ * commit together or not at all. Its order, if it has one, is locked before it
+ * and then stands where its money stands (INV-41); a part the order itself paid
+ * (`poPaymentId`) was counted there already.
  */
 async function recordPayment(client, { supplierInvoiceId, amount, paidOn, entryId, treasuryAccountId = null, poPaymentId = null, note = null, actor = {} }) {
   const si = await repo.getSI(client, supplierInvoiceId);
   if (!si) throw new AppError("NOT_FOUND", "Supplier invoice not found", 404);
+  const orderToFollow = poPaymentId ? null : si.po_id;
+  if (orderToFollow) await orders.lockPO(client, orderToFollow);
   if (si.status !== "POSTED_LOCKED") {
     throw new AppError("BAD_STATE", `Only a posted supplier invoice can be paid (is ${si.status})`, 422);
   }
@@ -425,6 +476,7 @@ async function recordPayment(client, { supplierInvoiceId, amount, paidOn, entryI
   const paidNow = await repo.paymentsTotal(client, supplierInvoiceId);
   const updated = await repo.update(client, supplierInvoiceId, { amount_paid: paidNow, status: nextStatus });
   await repo.refreshSupplierCache(client, si.supplier_id);
+  if (orderToFollow) await orderService().followBills(client, { poId: orderToFollow, paidOn, actor });
   await emitEvent(client, { eventTypeKey: "supplier_invoice.paid", moduleKey: events.MODULE, entityRef: ref(supplierInvoiceId), actorUserId: actor.user_id || null, payload: { amount: payAmt, amount_paid: paidNow, status: nextStatus } });
   await audit(client, { actorUserId: actor.user_id || null, action: "supplier_invoice.paid", moduleKey: events.MODULE, entityRef: ref(supplierInvoiceId), after: { amount: payAmt, amount_paid: paidNow, status: nextStatus, entry_id: entryId } });
   return { supplier_invoice: updated, payment, amount_paid: paidNow, status: nextStatus, outstanding: Math.round((due - paidNow) * 100) / 100 };
@@ -523,6 +575,7 @@ async function reverse(client, { supplierInvoiceId, reason = null, entryDate = n
 
   await client.query("BEGIN");
   try {
+    if (si.po_id) await orders.lockPO(client, si.po_id);
     // 1. The posting entry itself (Dr expense + VAT / Cr supplier + WHT).
     if (si.entry_id) {
       await journalEntry.reverseWithin(client, { entryId: si.entry_id, reason: reason || ("Reversed supplier invoice " + (si.doc_number || si.supplier_ref || supplierInvoiceId)), entryDate: date, actor, ip });
@@ -542,6 +595,7 @@ async function reverse(client, { supplierInvoiceId, reason = null, entryDate = n
       reversal_reason: reason || null,
     });
     await repo.refreshSupplierCache(client, si.supplier_id);
+    if (si.po_id) await orderService().followBills(client, { poId: si.po_id, actor });
     await emitEvent(client, { eventTypeKey: events.REVERSED, moduleKey: events.MODULE, entityRef: ref(supplierInvoiceId), actorUserId: actor.user_id || null, payload: { reason, reversed_entry: si.entry_id, payments_reversed: payments.filter((p) => p.entry_id).length } });
     await audit(client, { actorUserId: actor.user_id || null, action: events.REVERSED, moduleKey: events.MODULE, entityRef: ref(supplierInvoiceId), before: si, after: updated });
     await client.query("COMMIT");

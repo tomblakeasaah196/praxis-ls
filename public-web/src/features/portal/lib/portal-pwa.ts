@@ -48,25 +48,81 @@ function pushSupported(): boolean {
 
 /* ── the service worker ──────────────────────────────────────────────────── */
 
-let registering: Promise<ServiceWorkerRegistration | null> | null = null;
+/** The waits before the second, third and fourth try. */
+const REGISTER_RETRY_MS = [5_000, 15_000, 40_000];
+/** The wait before asking again whether the server is there at all. */
+const REGISTER_WAIT_MS = 30_000;
+/** Chrome and Edge say the first, Safari the second. */
+const COULD_NOT_FETCH = /fetching the script|load failed/i;
 
-/** Register once per page; null where there are no service workers (or it failed). */
+let registering: Promise<ServiceWorkerRegistration | null> | null = null;
+/** One round of tries per page, however many callers ask for the worker. */
+let triedAgain = false;
+
+const register = () =>
+  navigator.serviceWorker.register(SW_URL, { scope: SCOPE, updateViaCache: "none" }) as Promise<ServiceWorkerRegistration | undefined>;
+
+/** A private window, or a browser that forbids workers: a choice, not a fault. */
+const isForbidden = (err: unknown) => (err as { name?: string } | null)?.name === "SecurityError";
+
+/** Asks the server for a file, past every cache; null when no answer came. */
+const ask = (url: string) => fetch(url, { cache: "no-store" }).catch(() => null); // @silent:teardown — no answer, which is the answer
+
+/**
+ * The worker did not register: try again quietly, then decide whose problem it
+ * is. Fault 8ad684bf (27/12/2026): one dropped download of `sw.js` at the
+ * portal's sign-in was reported at once. The rule is the staff app's, and the
+ * reasons are written there (client/src/lib/pwa-update.ts, `registerAgain`):
+ * this app cannot import it, so change one, change the other.
+ *
+ *   · each try is made only once the server answers, so a lost network or a
+ *     release in progress spends none of them;
+ *   · a browser that will not fetch a file the page itself can fetch refuses
+ *     workers: nothing of ours is broken;
+ *   · anything else that still fails is reported: a missing file, a wrong
+ *     type, a worker that throws.
+ */
+function registerAgain(): void {
+  if (triedAgain) return;
+  triedAgain = true;
+  let tries = 0;
+  const later = (ms: number) => void window.setTimeout(() => void attempt(), ms);
+  const attempt = async () => {
+    if (registering) return; // another caller has it by now
+    // A gateway's 502, 503 or 504 means the app itself did not answer.
+    const health = await ask("/api/health");
+    if (!health || (health.status > 501 && health.status < 505)) return later(REGISTER_WAIT_MS);
+    try {
+      const reg = await register();
+      if (reg) registering = Promise.resolve(reg); // nothing: a browser with workers off
+    } catch (err) {
+      if (isForbidden(err)) return;
+      tries += 1;
+      if (tries < REGISTER_RETRY_MS.length) return later(REGISTER_RETRY_MS[tries]);
+      if (COULD_NOT_FETCH.test(String(err))) {
+        const file = await ask(SW_URL);
+        if (file?.ok && /javascript/i.test(file.headers.get("content-type") || "")) return;
+      }
+      // The portal works without it, but no worker means no offline page and no push.
+      reportFailure(err instanceof Error ? err : new Error(String(err)), {
+        where: "portal service worker",
+        kind: "worker",
+        severity: "warning",
+      });
+    }
+  };
+  later(REGISTER_RETRY_MS[0]);
+}
+
+/** Register once per page; null where there are no service workers (or not yet). */
 export function portalWorker(): Promise<ServiceWorkerRegistration | null> {
   if (!hasWindow() || !("serviceWorker" in navigator)) return Promise.resolve(null);
   if (!registering) {
-    registering = navigator.serviceWorker
-      .register(SW_URL, { scope: SCOPE, updateViaCache: "none" })
+    registering = register()
+      .then((reg) => reg ?? null)
       .catch((err) => {
         registering = null;
-        // The portal works without it, but no worker means no offline page and
-        // no push, so a failure is reported (a private window is not a fault).
-        if ((err as { name?: string } | null)?.name !== "SecurityError") {
-          reportFailure(err instanceof Error ? err : new Error(String(err)), {
-            where: "portal service worker",
-            kind: "worker",
-            severity: "warning",
-          });
-        }
+        if (!isForbidden(err)) registerAgain();
         return null;
       });
   }

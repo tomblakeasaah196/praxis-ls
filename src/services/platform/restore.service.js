@@ -43,6 +43,7 @@ const { Transform } = require("stream");
 const { Client } = require("pg");
 const platformDb = require("./db");
 const store = require("./backup-storage.service");
+const stop = require("./backup-stop");
 const runtimeConfig = require("./runtime-config.service");
 const registry = require("../tenant/registry.service");
 const m = require("./migrator");
@@ -122,7 +123,7 @@ function keyFromLocation(location) {
  *   next to the full database copy the drill is already creating, and it is how
  *   pg_restore is designed to be used.
  */
-async function runPgRestore(dumpPath, targetDb, at = {}) {
+async function runPgRestore(dumpPath, targetDb, at = {}, signal) {
   const args = [
     "--format=custom",
     "--no-owner",
@@ -170,14 +171,19 @@ async function runPgRestore(dumpPath, targetDb, at = {}) {
 
   // No stdin to manage, no EPIPE to handle, nothing to count: pg_restore opens
   // the file itself and can seek in it.
-  return exited;
+  const stopWatching = stop.endOnStop(signal, child);
+  try {
+    return await exited;
+  } finally {
+    stopWatching();
+  }
 }
 
 /**
  * Materialise a stored dump to a local temp file so pg_restore can seek in it,
  * run the restore, and always clean the temp file up.
  */
-async function withLocalDump(key, fn) {
+async function withLocalDump(key, fn, signal) {
   const tmp = path.join(
     os.tmpdir(),
     `praxis-restore-${crypto.randomBytes(8).toString("hex")}.dump`,
@@ -202,12 +208,12 @@ async function withLocalDump(key, fn) {
       if (!key_) throw new Error("this backup is encrypted and no backup key is set on this server");
       const dec = await keys.decryptStream(key_.identity);
       await Promise.all([
-        pipeline(src, counter, dec.input),
-        pipeline(dec.output, fsSync.createWriteStream(tmp, { mode: 0o600 })),
+        pipeline(src, counter, dec.input, { signal }),
+        pipeline(dec.output, fsSync.createWriteStream(tmp, { mode: 0o600 }), { signal }),
         dec.exited,
       ]);
     } else {
-      await pipeline(src, counter, fsSync.createWriteStream(tmp));
+      await pipeline(src, counter, fsSync.createWriteStream(tmp), { signal });
     }
     const st = await fsp.stat(tmp);
     return await fn(tmp, { bytes_staged: st.size, bytes_read: written, encrypted: String(key).endsWith(".age") });
@@ -365,6 +371,9 @@ async function documentSpotCheck(cli, schema, { sample = 3 } = {}) {
  * `into` defaults to a drill-prefixed scratch database that is dropped
  * afterwards. Passing a non-drill target requires `allowNonDrillTarget` — a real
  * recovery is a deliberate act, not something reachable by a default.
+ *
+ * `signal` may stop it (backup-stop.js): the scratch database is dropped as
+ * always, no drill is recorded, and BackupInterrupted is thrown.
  */
 async function restoreTenant({
   slug,
@@ -373,6 +382,7 @@ async function restoreTenant({
   drop = true,
   allowNonDrillTarget = false,
   recordDrill = true,
+  signal,
 } = {}) {
   if (!m.slugOk(slug)) throw new Error("invalid slug");
 
@@ -469,6 +479,7 @@ async function restoreTenant({
     // so it comes after the pure-logic guards that cost nothing.
     const pre = await require("./backup.service").preflight();
     if (!pre.ok) throw new Error(`restore tooling unusable: ${pre.error}`);
+    stop.check(signal);
 
     await m.ensureDatabase(target, at_);
 
@@ -482,8 +493,9 @@ async function restoreTenant({
           `staged ${got} of ${backup.bytes} bytes to ${dumpPath} — read from the store was short`,
         );
       }
-      return runPgRestore(dumpPath, target, at_);
-    });
+      return runPgRestore(dumpPath, target, at_, signal);
+    }, signal);
+    stop.check(signal);
 
     checks.pg_restore = {
       exit_code: restored.code,
@@ -560,6 +572,8 @@ async function restoreTenant({
       await cli.end();
     }
   } catch (err) {
+    // Half a restore says nothing about the backup: it is not a failed drill.
+    if (stop.stopAsked(signal)) throw new stop.BackupInterrupted();
     error = err.message;
     logger.error({ err, slug, target }, "restore drill failed");
   } finally {
@@ -638,7 +652,7 @@ async function restoreTenant({
  * time without drilling the whole fleet nightly, and a tenant that has NEVER
  * been drilled sorts first — the one most likely to be unrecoverable.
  */
-async function runScheduledDrill() {
+async function runScheduledDrill({ signal } = {}) {
   // Sweep leftovers from any previously killed drill before adding another
   // scratch database. Each one is a full copy of a tenant, so unattended
   // accumulation is disk vanishing for no visible reason. Older than an hour,
@@ -660,7 +674,7 @@ async function runScheduledDrill() {
     logger.info("restore drill skipped — no live tenants");
     return null;
   }
-  return restoreTenant({ slug: rows[0].slug });
+  return restoreTenant({ slug: rows[0].slug, signal });
 }
 
 /**

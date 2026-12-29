@@ -13,14 +13,21 @@ const { AppError } = require("../../../utils/errors");
 const round2 = (n) => Math.round(n * 100) / 100;
 const cents = (v) => Math.round(Number(v || 0) * 100);
 const has = (v) => v !== null && v !== undefined && v !== "";
+/** Not in the books yet: entered, or matched with its order as well. */
+const DRAFTS = ["DRAFT", "MATCHED"];
 /** What a line comes to before VAT, in what the bill's currency has. */
 const lineHt = (l, decimals) => round(Number(l.unit_price || 0) * Number(l.qty || 1), decimals);
 const pct = (a, b) => (b > 0 ? round2((Math.abs(a - b) / b) * 100) : (a > 0 ? 100 : 0));
 
 /**
- * matchThreeWay({ poTotalHt, poTotal, invoiceTotalHt, invoiceVat, grnExists,
- *                 tolerancePercent, prTotal, poLines, grnLines, invoiceLines,
- *                 poCurrency, invoiceCurrency }).
+ * matchThreeWay({ poTotalHt, poTotal, invoiceTotalHt, invoiceVat, billedHt, billedVat,
+ *                 grnExists, tolerancePercent, prTotal, poLines, grnLines, invoiceLines,
+ *                 billedLines, poCurrency, invoiceCurrency }).
+ *
+ * An order can be billed in parts (INV-34). `billedHt`, `billedVat` and
+ * `billedLines` are its other bills, matched or in the books. What is compared
+ * with the order is all of them with this one, and only what goes past it is a
+ * variance: each part used to be compared with the whole order, so none matched.
  *
  * The order and the bill are compared on the same basis: before VAT
  * (`poTotalHt`). An order entered before that total was kept has only its total
@@ -34,14 +41,17 @@ const pct = (a, b) => (b > 0 ? round2((Math.abs(a - b) / b) * 100) : (a > 0 ? 10
  *   · PR vs PO — when the request's estimated total is known, it must agree
  *     with the PO within tolerance (the request is estimated before VAT).
  *   · quantities — per dictionary item: Σ GRN received must not exceed PO
- *     ordered (a receipt over the order), and the invoiced qty must not exceed
- *     Σ received (billing for goods that never arrived).
+ *     ordered (a receipt over the order), and the invoiced qty, the other bills'
+ *     included, must not exceed Σ received (billing for goods that never
+ *     arrived). A lot of one billed 40% then 60% counts for its share each time.
+ *   · price — a charge billed above the price it was ordered at is said on its
+ *     own part, before the order is all billed.
  *   · currency — a PO in XAF billed in EUR cannot match by amount alone; the
  *     currencies must be equal (or the PO must have none, defaulting XAF).
  */
 function matchThreeWay({
-  poTotalHt = null, poTotal, invoiceTotalHt, invoiceVat = 0, grnExists, tolerancePercent = 0,
-  prTotal = null, poLines = [], grnLines = [], invoiceLines = [],
+  poTotalHt = null, poTotal, invoiceTotalHt, invoiceVat = 0, billedHt = 0, billedVat = 0, grnExists, tolerancePercent = 0,
+  prTotal = null, poLines = [], grnLines = [], invoiceLines = [], billedLines = [],
   poCurrency = null, invoiceCurrency = null,
 }) {
   const reasons = [];
@@ -50,7 +60,8 @@ function matchThreeWay({
   const beforeVat = has(poTotalHt);
   const po = cents(beforeVat ? poTotalHt : poTotal);
   const inv = cents(invoiceTotalHt) + (beforeVat ? 0 : cents(invoiceVat));
-  const variancePct = pct(inv, po);
+  const before = cents(billedHt) + (beforeVat ? 0 : cents(billedVat));
+  const variancePct = before + inv > po ? pct(before + inv, po) : 0;
   if (variancePct > Number(tolerancePercent)) reasons.push(`amount variance ${variancePct}% exceeds tolerance ${tolerancePercent}%`);
 
   if (prTotal !== null && prTotal !== undefined && cents(prTotal) > 0) {
@@ -60,14 +71,21 @@ function matchThreeWay({
     }
   }
 
-  // ── quantities, per dictionary item ─────────────────────────────────────
-  const sumQty = (rows) => {
+  // ── quantities and prices, per dictionary item ──────────────────────────
+  const idOf = (l) => l.dictionary_item_id || l.label || "?";
+  const sumQty = (rows, qtyOf = (l) => Number(l.qty || l.received || 0)) => {
     const m = new Map();
-    (rows || []).forEach((l) => {
-      const id = l.dictionary_item_id || l.label || "?";
-      m.set(id, (m.get(id) || 0) + Number(l.qty || l.received || 0));
-    });
+    (rows || []).forEach((l) => m.set(idOf(l), (m.get(idOf(l)) || 0) + qtyOf(l)));
     return m;
+  };
+  /** The price each was ordered at: the highest, for one ordered on two lines. */
+  const priced = new Map();
+  (poLines || []).forEach((l) => priced.set(idOf(l), Math.max(priced.get(idOf(l)) || 0, Number(l.unit_price || 0))));
+  /** What a line bills, in units at the ordered price: never more than its own quantity. */
+  const share = (l) => {
+    const at = priced.get(idOf(l));
+    const qty = Number(l.qty || 0);
+    return at > 0 && has(l.unit_price) ? Math.min(qty, (qty * Number(l.unit_price)) / at) : qty;
   };
   const ordered = sumQty(poLines);
   const received = sumQty(grnLines);
@@ -80,9 +98,14 @@ function matchThreeWay({
     const ord = ordered.get(id) || 0;
     if (qty > ord + 1e-9) reasons.push(`over-received: ${itemLabel(id)} (received ${qty} of ordered ${ord})`);
   }
-  for (const [id, qty] of invoiced) {
+  const billedSoFar = sumQty([...(billedLines || []), ...(invoiceLines || [])], share);
+  for (const [id, own] of invoiced) {
     const rec = received.get(id) || 0;
+    const qty = Math.round(Math.max(own, billedSoFar.get(id)) * 10000) / 10000;
     if (qty > rec + 1e-9) reasons.push(`invoiced qty ${qty} exceeds received ${rec} for ${itemLabel(id)}`);
+    const above = Math.max(...invoiceLines.filter((l) => idOf(l) === id).map((l) => Number(l.unit_price || 0)));
+    const at = priced.get(id) || 0;
+    if (at > 0 && above > at && pct(above, at) > Number(tolerancePercent)) reasons.push(`price of ${itemLabel(id)} is ${pct(above, at)}% above the order`);
   }
 
   // ── currency ────────────────────────────────────────────────────────────
@@ -98,6 +121,8 @@ function matchThreeWay({
     po_total: round2(po / 100),
     invoice_total: round2(inv / 100),
     invoice_total_ht: round2(cents(invoiceTotalHt) / 100),
+    /** What the other bills of the order come to, on the same basis. */
+    billed_before: round2(before / 100),
     reasons,
   };
 }
@@ -212,6 +237,18 @@ function billVat(lines, vatTotal, decimals) {
 }
 
 /**
+ * What a bill comes to. In the books, as it was posted; before that, as its lines
+ * and its VAT add up: `amount_ht` and `amount_ttc` are written at posting only,
+ * so a draft printed a total of 0 to whoever was to approve it (INV-35).
+ */
+function totalsOf(si, lines, decimals) {
+  if (!DRAFTS.includes(si.status)) return { amount_ht: Number(si.amount_ht), vat_total: Number(si.vat_total), wht_total: Number(si.wht_total), amount_ttc: Number(si.amount_ttc || 0) };
+  const ht = round2(lines.reduce((sum, l) => sum + lineHt(l, decimals), 0));
+  const vat = round2(vatByLine(lines, si.vat_total, decimals).reduce((a, b) => a + b, 0));
+  return { amount_ht: ht, vat_total: vat, wht_total: round(si.wht_total, decimals), amount_ttc: round2(ht + vat) };
+}
+
+/**
  * buildPostingLines({ lines, vatTotal, whtTotal, dossierId, supplierAccount, vatAccounts, whtAccount, disbursementAccount, decimals })
  * → balanced legs: Dr each line's account, Dr the VAT we deduct; Cr the supplier
  * (net of the tax withheld), Cr the tax withheld. With them, the bill's totals as
@@ -255,4 +292,4 @@ function buildPostingLines({ lines, vatTotal = 0, whtTotal = 0, dossierId = null
   return { lines: legs, totals: { amount_ht: ht, vat_total: vat, wht_total: wht, amount_ttc: round2(ht + vat) } };
 }
 
-module.exports = { matchThreeWay, restsOn, assertOrderFits, BILLABLE_ORDERS, lineHt, vatByLine, billVat, buildPostingLines, payState, netPayable };
+module.exports = { DRAFTS, totalsOf, matchThreeWay, restsOn, assertOrderFits, BILLABLE_ORDERS, lineHt, vatByLine, billVat, buildPostingLines, payState, netPayable };

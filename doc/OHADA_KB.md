@@ -586,7 +586,26 @@ Dr  4432 TVA facturée sur prestations ................ VAT already declared on 
     Cr  4111 Clients – <client> ...................... advance_applied
 ```
 
-The part of a deposit that paid for services comes off the services of an invoice first, and the rest off its disbursements, so an invoice of disbursements alone takes no VAT off. The invoice prints the two apart: Deposits Received Before VAT, VAT Already Declared. A credit note reverses the invoice's whole VAT; the client's money is then owed to them on 4111.
+The part of a deposit that paid for services comes off the services of an invoice first, and the rest off its disbursements, so an invoice of disbursements alone takes no VAT off. The invoice prints the two apart: Deposits Received Before VAT, VAT Already Declared. A credit note reverses the invoice's whole VAT; what the invoice no longer needs of the client's deposits goes back to them (below), with the VAT declared the day each arrived.
+
+**A deposit moves after its invoice** (INV-29 to INV-31, 16300). Three things move it, and each posts the entry above, or the same one the other way round, in OD:
+
+- received after the invoice, it is used that day on the file's posted invoices that still owe money, the oldest first;
+- reversed, because the bank took it back, it comes off every invoice that used it, on the day of the reversal, and they ask for that money again. The file's other deposits then take its place. Its deposit invoice waits for its money again;
+- its invoice credited, what that invoice was paid beyond what it now asks goes back to 4191, on the day of the credit note, and the next invoice of the file deducts it.
+
+Each move is kept in `invoice_advance_move` and in `invoice.advance_since`, which count in what the invoice still owes. The invoice's paper does not change: it is what the client was sent, and their statement follows the account.
+
+**A deposit nobody needs is given back** by a payment request (`DEPOSIT_REFUND`), for what no invoice used. Until the request is paid or refused, no invoice takes that part. The VAT declared on the part that paid for services comes off with it:
+
+```
+Dr  4191 Clients, avances et acomptes reçus .......... amount given back
+    Cr  521  Banque ................................... amount given back
+Dr  4432 TVA facturée sur prestations ................ VAT already declared on it, if any
+    Cr  4191 Clients, avances et acomptes reçus ...... the same
+```
+
+A credit note is refunded (`CLIENT_REFUND`) only for what the client paid beyond their invoices, and what it gave back to a deposit is refunded from that deposit.
 
 ### 8.4 Refacturation (subcontract in own name, NOT débours) — §6.5
 
@@ -620,6 +639,15 @@ Line by line, the VAT goes on the account named by the charge's own purchase rul
 
 **Set against its order before VAT** (BIL-07). The order's total before VAT with the bill's lines before VAT, the order's earlier bills counted, so a bill equal to its order matches whether or not it has VAT. An order that kept only its total with VAT is compared with VAT on both sides. Nothing in the entry above changes.
 
+**An order billed in parts** (INV-34). Its bills together, those matched or in the books with this one, are what is set against the order and against what was received, so each part matches and only what goes past the order does not. A charge billed above its ordered price is said on its own part. One paper of the supplier's is one bill: a second one with the same supplier number, from the same supplier and of the same year, is refused until the first is reversed.
+
+**Tax the order withholds** (INV-33). When the order keeps back a tax for the tax office (WHT %), its bill does too, on its own amount before VAT, so each part carries its share. Somebody can type another amount. The supplier is owed the rest, and the tax waits for the tax office:
+
+```
+    Cr  4011 Fournisseurs ........................... amount_TTC - withheld
+    Cr  4474 État, impôts retenus à la source ....... withheld
+```
+
 **When it posts** (INV-04). With an approval chain on supplier invoices, its last approval posts it, on the day chosen when it was sent for approval. Without one, **Post** does. The day proposed is the date on the bill, or the first day of an open month when its own is closed.
 
 Payment:
@@ -645,7 +673,9 @@ Dr  4011 Fournisseurs ................................ what the order paid, up t
 
 So the expense and its VAT are booked once, by the bill, and the money once, by the request. An advance goes to the order's bills in the order they were posted, dated on the later of the two days, and a reversed bill gives its part back to the order. In another currency each side leaves at the francs it was booked at, and the difference is on 676 or 776.
 
-An order and its bills never ask for the same money twice: what one asked for is taken off what the other may ask for (`src/modules/procurement/order-money.js`). A payment recorded on an order before this has no entry in the books. It still counts on the order, and its bill does not ask for it again.
+An order and its bills never ask for the same money twice: what one asked for is taken off what the other may ask for (`src/modules/procurement/order-money.js`). A payment recorded on an order before this has no entry in the books. It still counts on the order, and its bill does not ask for it again. The same goes for the advance written on the order itself as already paid.
+
+The order stands where its money stands, whichever door it left by (INV-41): partly paid, then paid, or closed when it was also delivered. A paid bill that is reversed puts it back.
 
 ### 8.6 Client payment received against an invoice (no advance) — MOD-52
 

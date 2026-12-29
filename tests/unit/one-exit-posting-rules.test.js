@@ -30,7 +30,7 @@ describe("cash_request source kinds", () => {
   test("a manual request is a cash advance by default; a sourced one is not (TRX-31)", () => {
     expect(cr.defaultCashAdvance("MANUAL_OPS")).toBe(true);
     expect(cr.defaultCashAdvance("MANUAL_ADMIN")).toBe(true);
-    for (const k of ["SUPPLIER_INVOICE", "PAYROLL", "SALARY_ADVANCE", "LOAN_REPAYMENT", "TAX", "CLIENT_REFUND", "ASSET_PURCHASE", "BANK_CHARGE"]) {
+    for (const k of ["SUPPLIER_INVOICE", "PAYROLL", "SALARY_ADVANCE", "LOAN_REPAYMENT", "TAX", "CLIENT_REFUND", "DEPOSIT_REFUND", "ASSET_PURCHASE", "BANK_CHARGE"]) {
       expect(cr.defaultCashAdvance(k)).toBe(false);
     }
   });

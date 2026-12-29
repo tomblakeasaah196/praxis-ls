@@ -39,13 +39,14 @@ describe("deriveFamily (§6.2)", () => {
     ["the interest owed on the lender's own account", { source_kind: "LOAN_REPAYMENT", account_code: "1621", description: "Interest" }, ["FINANCING", "INTEREST"]],
     ["the fee paid with an instalment", { source_kind: "LOAN_REPAYMENT", account_code: "6318", description: "Fees" }, ["FINANCING", "INTEREST"]],
     ["a credit note refunded", { source_kind: "CLIENT_REFUND", account_code: "4111" }, ["OPERATING", "CLIENT_REFUND"]],
+    ["a client's deposit given back", { source_kind: "DEPOSIT_REFUND", account_code: "4191" }, ["OPERATING", "CLIENT_REFUND"]],
   ])("%s", (_name, row, want) => {
     expect(fam(row)).toEqual(want);
   });
 
   test("every derived pair is one the shared schema accepts", () => {
     const { outflow } = require("@praxis/shared");
-    for (const kind of ["MANUAL_OPS", "MANUAL_ADMIN", "PAYROLL", "TAX", "BANK_CHARGE", "LOAN_REPAYMENT", "ASSET_PURCHASE", "CLIENT_REFUND"]) {
+    for (const kind of ["MANUAL_OPS", "MANUAL_ADMIN", "PAYROLL", "TAX", "BANK_CHARGE", "LOAN_REPAYMENT", "ASSET_PURCHASE", "CLIENT_REFUND", "DEPOSIT_REFUND"]) {
       for (const account_code of ["4731", "6221", "2451", "162", "671", "631", "422"]) {
         const d = rules.deriveFamily({ source_kind: kind, account_code });
         expect(outflow.isSubFamilyOf(d.family, d.sub_family)).toBe(true);

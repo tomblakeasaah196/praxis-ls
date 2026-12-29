@@ -1084,14 +1084,15 @@ async function loadRecord(client, docType, recordId, opts = {}) {
         WHERE sil.supplier_invoice_id = $1 ORDER BY sil.line_no, sil.supplier_invoice_line_id`,
       [recordId],
     );
-    const ttc = Number(si.amount_ttc || 0);
-    const decimals = await decimalsSettling(client, si.currency, ttc);
+    const decimals = await decimalsSettling(client, si.currency, Number(si.amount_ttc || 0));
     // Each line's VAT as the bill was entered and posted (15781), and what the
-    // supplier receives: the same rules as the ledger, so the paper adds up.
+    // supplier receives: the same rules as the ledger, so the paper adds up. One
+    // not posted yet says the same totals as after: its approver reads them (INV-35).
     const billRules = require("../../procurement/supplier_invoice/supplier_invoice.rules");
     const vats = billRules.vatByLine(lr.rows, si.vat_total, decimals);
+    const worth = billRules.totalsOf(si, lr.rows, decimals);
     const coded = lr.rows.some((l) => l.tax_rate_percent !== null && l.tax_rate_percent !== undefined);
-    const toPay = billRules.netPayable(si);
+    const toPay = billRules.netPayable(worth);
     return {
       entity_id: si.entity_id,
       data: {
@@ -1101,7 +1102,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
         no_po: si.no_po_reason ? { fr: billWithoutOrder.said(si.no_po_reason, si.no_po_note, "fr"), en: billWithoutOrder.said(si.no_po_reason, si.no_po_note, "en") } : null,
         party: { name: si.supplier_name || "—", lines: [si.supplier_address, si.supplier_city, si.supplier_niu && `NIU ${si.supplier_niu}`].filter(Boolean) },
         lines: lr.rows.map((l, i) => ({ label: l.label, qty: Number(l.qty), unit: Number(l.unit_price), amount: billRules.lineHt(l, decimals), vat_amount: vats[i], ...(coded ? { tax_rate: lineTaxRate(l) } : {}) })),
-        totals: { service_ht: Number(si.amount_ht), vat_total: Number(si.vat_total), wht_total: Number(si.wht_total), total_ttc: ttc, net_payable: toPay },
+        totals: { service_ht: worth.amount_ht, vat_total: worth.vat_total, wht_total: worth.wht_total, total_ttc: worth.amount_ttc, net_payable: toPay },
         amount_in_words: toPay,
         currency: si.currency || "XAF",
         posted_by_name: si.posted_by_name || null,

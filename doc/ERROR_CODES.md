@@ -199,6 +199,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BASE_CURRENCY_LOCKED` | 409 | — |
 | `BEFORE_BOOKS` | — | — |
 | `BEFORE_START_DATE` | 422 | — |
+| `BILL_ALREADY_ENTERED` | — | — |
 | `BONUS_NOT_REACHED` | 409 | — |
 | `BONUS_OFF` | 409 | — |
 | `BONUS_PAID` | — | — |
@@ -315,9 +316,14 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `DEFAULT_OUT_OF_SCOPE` | — | — |
 | `DEFAULT_TEMPLATE` | 422 | — |
 | `DEPARTMENT_NOT_EMPTY` | — | — |
+| `DEPOSIT_ABOVE_ASKED` | — | — |
 | `DEPOSIT_CANCELLED` | — | — |
 | `DEPOSIT_PAID` | — | — |
+| `DEPOSIT_REFUNDED` | — | — |
+| `DEPOSIT_REFUND_ASKED` | — | — |
 | `DEPOSIT_REFUSED` | 422 | — |
+| `DEPOSIT_REVERSED` | — | — |
+| `DEPOSIT_USED` | — | — |
 | `DEVICE_REVOKED` | 422 | — |
 | `DIAGNOSTICS_BAD_SIGNAL` | 409 | — |
 | `DIAGNOSTICS_DAILY_CAP` | 429 | — |
@@ -580,6 +586,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOTHING_DUE` | 422 | — |
 | `NOTHING_LEFT_TO_REQUEST` | — | — |
 | `NOTHING_OUTSTANDING` | 409 | — |
+| `NOTHING_OVERPAID` | — | — |
 | `NOTHING_RECEIVED` | 422 | — |
 | `NOTHING_REQUESTED` | 409 | — |
 | `NOTHING_TO_BILL` | — | — |
@@ -981,6 +988,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `RECORDING_TOO_LARGE` | 413 | — |
 | `RECORD_REQUIRED` | 422 | — |
 | `REFERENCED` | 409 | — |
+| `REFUND_THE_DEPOSIT` | — | — |
 | `REF_COLLISION_RETRY_EXHAUSTED` | 500 | — |
 | `REF_ENTITY_REQUIRED` | 422 | — |
 | `REF_IMMUTABLE` | 422 | — |
