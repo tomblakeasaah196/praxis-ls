@@ -741,6 +741,54 @@ d("the Learning library", () => {
       expect(await learn()).toEqual({ cut: 0, learnt: 0 });
     });
 
+    it("cuts a file once when two jobs come for it together", async () => {
+      // Two connections that see each other's work: what is written here is taken away at the end.
+      const { Pool } = require("pg");
+      const two = new Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
+      const { cutWaiting } = require("../../src/modules/vault/reference/reference.learn");
+      const tx = async (db, fn) => {
+        await db.query("BEGIN");
+        try {
+          const out = await fn(db);
+          await db.query("COMMIT");
+          return out;
+        } catch (err) {
+          await db.query("ROLLBACK");
+          throw err;
+        }
+      };
+      const { repo } = own;
+      let documentId;
+      try {
+        documentId = await repo.createDocument(two, { title_en: "Two Jobs", topic: "customs", region: "CEMAC" });
+        const editionId = await repo.createEdition(two, documentId, { label: "2026" });
+        const fileId = await repo.createFile(two, { editionId, name: "a.pdf", key: "none", bytes: 1 });
+        await repo.saveWords(two, fileId, { state: "ready", language: "fr", pages: 1, words: [{ page: 1, language: "fr", words: FRENCH.repeat(6) }] });
+        // Neither writes before the other has read, or shows that it waits.
+        let here = 0;
+        let both;
+        const together = new Promise((r) => { both = r; });
+        const slow = { ...repo, uncut: async () => [fileId], pages: async (...of) => {
+          const read = await repo.pages(...of);
+          here += 1;
+          if (here === 2) both();
+          await Promise.race([together, new Promise((r) => setTimeout(r, 500))]);
+          return read;
+        } };
+        const lend = async (fn) => {
+          const c = await two.connect();
+          try { return await fn(c); } finally { c.release(); }
+        };
+        await Promise.all([cutWaiting(lend, slow, tx), cutWaiting(lend, slow, tx)]);
+        expect(here).toBe(1);
+        const { rows } = await two.query("SELECT count(*)::int AS n FROM reference_passage WHERE file_id = $1", [fileId]);
+        expect(rows[0].n).toBeGreaterThan(0);
+      } finally {
+        if (documentId) await two.query("DELETE FROM reference_document WHERE document_id = $1", [documentId]);
+        await two.end();
+      }
+    });
+
     it("is not made to forget by a deploy, and learns again what an earlier release read", async () => {
       const staff = staffApp();
       let shared = (await staff.post("/reference/own").send({ title_en: "Everyone's Labour Act", topic: "labour", region: "OHADA" }).expect(201)).body.data;
