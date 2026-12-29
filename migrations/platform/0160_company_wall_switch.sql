@@ -1,5 +1,5 @@
 -- ============================================================================
--- PLATFORM: 0159 The Company Wall Switch
+-- PLATFORM: 0160 The Company Wall Switch
 -- ============================================================================
 --
 -- One switch per organisation that keeps the people of one of its companies out
