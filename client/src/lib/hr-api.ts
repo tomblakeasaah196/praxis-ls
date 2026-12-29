@@ -657,6 +657,8 @@ export const runWeeklySummaries = (body: { week_start?: string; week_end?: strin
  * PDF is rendered from it, and `ai_generated` says which produced it. */
 export type SopDocument = {
   sop_document_id: string;
+  /** Its versions share it. Null on the ones made before they were numbered (SIG-08). */
+  doc_number?: string | null;
   title?: string | null;
   category?: string | null;
   version_no?: number | null;

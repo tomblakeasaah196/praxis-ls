@@ -96,6 +96,8 @@ const MODULE_TOKENS = {
   "MOD-61": "SIN", // supplier invoice
   "MOD-33": "GRN", // goods received (procurement GRN allocates under MOD-33 so
   //                it never shares the SIN sequence with supplier invoices)
+  "MOD-33-WH": "WRN", // the warehouse's own receipt of the same goods (SIG-08)
+  "MOD-16": "SOP", // procedure, every version of one under the same number
   "MOD-36": "OUT", // outbound
   "MOD-38": "CC", //  cycle count
   "MOD-41": "WO", //  work order

@@ -2527,6 +2527,14 @@ POST   /public/qes/:provider/webhook
 | `sign_reasons` | seeded | The controlled reason vocabulary the seal prints (§3.12) |
 | `unreconciled_days` | `7` | Before the RED compliance flag |
 
+**Section `signature_boxes`** (SIG-08, 29/12/2026): which boxes each paper draws,
+`<DOC_TYPE>` → `{ ours, theirs }`, ticked in Settings, Numbering & Signatures. No
+row means every box the paper has. It is display only: it never changes who signs
+or how, a signed paper whose box is hidden prints its code at the foot, and a
+filed signed PDF is not redrawn. The papers, their boxes and the locked ones are
+one list, `packages/shared/rules/paper-boxes.js`; a template that draws a box and
+is not on it fails `tests/unit/paper-boxes.test.js`.
+
 ### 9.5 Environment
 
 ```

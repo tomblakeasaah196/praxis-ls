@@ -116,7 +116,7 @@ function WorkOrderDetail({
       open
       onClose={onClose}
       size="xl"
-      title={`${enumLabel(order.kind)} · ${order.registration || order.work_order_id.slice(0, 8)}`}
+      title={`${enumLabel(order.kind)} · ${order.registration || order.doc_number || order.work_order_id.slice(0, 8)}`}
       description={order.description || undefined}
     >
       <div className="space-y-5">
@@ -140,7 +140,7 @@ function WorkOrderDetail({
           <DocButton
             docType="WORK_ORDER"
             id={order.work_order_id}
-            title={`Work order ${order.registration || order.work_order_id.slice(0, 8)}`}
+            title={`Work order ${order.doc_number || order.registration || order.work_order_id.slice(0, 8)}`}
             label="View document"
           />
         </StatusActionBar>
@@ -314,6 +314,11 @@ export function WorkOrdersPage() {
   const [creating, setCreating] = React.useState(false);
 
   const cols: Column<api.WorkOrder>[] = [
+    {
+      key: "doc_number",
+      label: tr("Number"),
+      render: (o) => <span className="num font-medium text-foreground">{o.doc_number || o.work_order_id.slice(0, 8)}</span>,
+    },
     {
       key: "veh",
       label: "Vehicle",

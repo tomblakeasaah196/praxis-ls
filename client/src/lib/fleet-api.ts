@@ -20,6 +20,8 @@ export type Vehicle = {
 
 export type Dispatch = {
   fleet_dispatch_id: string;
+  /** Null on the ones made before they were numbered (SIG-08). */
+  doc_number?: string | null;
   vehicle_id?: string | null;
   registration?: string | null;
   driver_employee_id?: string | null;
@@ -52,6 +54,8 @@ export const setDispatchStatus = (
 /* ── Work orders (+ parts) ── */
 export type WorkOrder = {
   work_order_id: string;
+  /** Null on the ones made before they were numbered (SIG-08). */
+  doc_number?: string | null;
   vehicle_id?: string | null;
   registration?: string | null;
   wms_equipment_id?: string | null;

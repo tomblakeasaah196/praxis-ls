@@ -2,6 +2,8 @@
 const { makeService } = require("../../../shared/crud/resource");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
+const { atomically } = require("../../../shared/db/tx");
+const recordNumber = require("../../../services/documents/record-number");
 const repo = require("./fleet_dispatch.repo");
 const events = require("./fleet_dispatch.events");
 const vehicleService = require("../vehicle/vehicle.service");
@@ -27,7 +29,15 @@ module.exports = {
   async create(client, { data, actor = {} }) {
     await vehicleService.assertAvailable(client, data.vehicle_id);
     if (data.driver_employee_id) await employeeService.assertActive(client, data.driver_employee_id);
-    return base.create(client, { data, actor });
+    return atomically(client, async () => base.create(client, {
+      data: {
+        ...data,
+        doc_number: await recordNumber.take(client, {
+          moduleKey: events.MODULE, dossierId: data.dossier_id, vehicleId: data.vehicle_id, employeeId: data.driver_employee_id,
+        }),
+      },
+      actor,
+    }));
   },
 
   async setStatus(client, { id, status, odometer, actor }) {

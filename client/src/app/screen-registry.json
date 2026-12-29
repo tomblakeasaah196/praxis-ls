@@ -218,16 +218,26 @@
     },
     {
       "id": "settings_numbering",
-      "title": "Document Numbering",
+      "title": "Numbering & Signatures",
       "route": "/settings/numbering",
       "area": "settings",
       "module_key": "MOD-70",
-      "purpose": "Configure how each document type is numbered (code, padding, reset, separator) behind each company's Document Prefix, and see each company's next number.",
+      "purpose": "Two tabs. Numbers: how each document type is numbered (code, padding, reset, separator) behind each company's Document Prefix, each company's next number, and the signature boxes the papers of that series print. Signatures: every paper with one tick per signature box, ours and that of whoever else signs; some papers always print theirs.",
       "actions": [
         "get_numbering_scheme",
-        "set_numbering_scheme"
+        "set_numbering_scheme",
+        "list_signature_boxes",
+        "set_signature_box"
       ],
-      "title_fr": "Numérotation des documents"
+      "title_fr": "Numérotation et signatures",
+      "synonyms": [
+        "document numbering",
+        "document prefix",
+        "signature block",
+        "signature boxes",
+        "numérotation des documents",
+        "cadres de signature"
+      ]
     },
     {
       "id": "settings_calls",
@@ -3361,6 +3371,23 @@
     }
   ],
   "tabs": [
+    {
+      "id": "numbering_numbers",
+      "source": "client/src/features/settings/numbering.tsx",
+      "value": "numbers",
+      "title": "Numbering & Signatures: Numbers",
+      "title_fr": "Numérotation et signatures : numéros",
+      "record_types": []
+    },
+    {
+      "id": "numbering_signatures",
+      "source": "client/src/features/settings/numbering.tsx",
+      "value": "signatures",
+      "title": "Numbering & Signatures: Signatures",
+      "title_fr": "Numérotation et signatures : signatures",
+      "record_types": [],
+      "synonyms": ["signature boxes", "signature block", "cadres de signature"]
+    },
     {
       "id": "notifications_inbox",
       "source": "client/src/features/governance/notifications.tsx",

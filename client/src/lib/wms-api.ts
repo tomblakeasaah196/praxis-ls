@@ -75,6 +75,8 @@ export type DiscrepancySummary = {
 };
 export type CycleCount = {
   cycle_count_id: string;
+  /** Null on the ones made before they were numbered (SIG-08). */
+  doc_number?: string | null;
   location_id?: string | null;
   counted_by?: string | null;
   created_at?: string | null;
@@ -93,6 +95,8 @@ export const createCycleCount = (body: {
 /* ── Inbound / GRN (receiving + QA) ── */
 export type GrnInbound = {
   grn_inbound_id: string;
+  /** Null on the ones made before they were numbered (SIG-08). */
+  doc_number?: string | null;
   dossier_id?: string | null;
   qa_status: string; // HOLD | PASSED | REJECTED
   putaway_location?: string | null;

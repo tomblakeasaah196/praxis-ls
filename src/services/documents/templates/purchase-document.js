@@ -80,7 +80,7 @@ const purchaseOrder = p.paper(ORDER, (d, cfg, entity) => {
     p.signers([
       [L("Émis par", "Issued By"), d.issuer_name, d.issuer_title, (sig) => ours(sig) && !approves(sig)],
       [L("Approuvé par", "Approved By"), d.approver_name, d.approver_title, (sig) => ours(sig) && approves(sig)],
-      signedBySupplier(d) ? [L("Pour le fournisseur", "For the Supplier"), null, null, (sig) => !ours(sig)] : null,
+      signedBySupplier(d) ? p.outside([L("Pour le fournisseur", "For the Supplier"), null, null, (sig) => !ours(sig)]) : null,
     ], cfg, { seals: d.seals, signable: true }),
   ];
 });

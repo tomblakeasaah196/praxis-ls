@@ -2,6 +2,8 @@
 const { makeService } = require("../../../shared/crud/resource");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
+const { atomically } = require("../../../shared/db/tx");
+const recordNumber = require("../../../services/documents/record-number");
 const repo = require("./inbound.repo");
 const events = require("./inbound.events");
 
@@ -9,19 +11,27 @@ const events = require("./inbound.events");
 // location) or REJECTS. Once decided it is terminal.
 const base = makeService({ repo, moduleKey: events.MODULE, entity: "inbound", events });
 
+/**
+ * The warehouse receipt's own series. Procurement's goods received notes are
+ * numbered under MOD-33, and one of them can send its goods here.
+ */
+const SERIES = "MOD-33-WH";
+const nextNumber = (client, dossierId) => recordNumber.take(client, { moduleKey: SERIES, dossierId });
+
 module.exports = {
   ...base,
+  nextNumber,
   // Header + optional received-lines. `lines` isn't a grn_inbound column, so it's
   // split off before the header insert, then written to grn_line.
-  async create(client, { data, actor }) {
+  create: (client, { data, actor }) => atomically(client, async () => {
     const { lines, ...header } = data || {};
-    const row = await base.create(client, { data: header, actor });
+    const row = await base.create(client, { data: { ...header, doc_number: await nextNumber(client, header.dossier_id) }, actor });
     for (const l of lines || []) {
       if (!l || !l.inventory_item_id) continue;
       await repo.insertLine(client, { grn_inbound_id: row.grn_inbound_id, inventory_item_id: l.inventory_item_id, item: l.item || null, ordered: Number(l.ordered) || 0, received: Number(l.received) || 0, condition: l.condition || null });
     }
     return row;
-  },
+  }),
   async setQa(client, { id, qa_status, putaway_location, actor }) {
     const before = await repo.findById(client, id);
     if (!before) return null;

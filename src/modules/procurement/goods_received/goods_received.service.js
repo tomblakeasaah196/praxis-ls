@@ -95,10 +95,11 @@ async function sendToWarehouse(client, { id, actor = {} }) {
 
   await client.query("BEGIN");
   try {
+    const dossierId = po && po.dossier_id ? po.dossier_id : null;
     const { rows } = await client.query(
-      `INSERT INTO grn_inbound (dossier_id, po_id, source_grn_id, qa_status)
-       VALUES ($1, $2, $3, 'HOLD') RETURNING *`,
-      [po && po.dossier_id ? po.dossier_id : null, grn.po_id, id],
+      `INSERT INTO grn_inbound (dossier_id, po_id, source_grn_id, qa_status, doc_number)
+       VALUES ($1, $2, $3, 'HOLD', $4) RETURNING *`,
+      [dossierId, grn.po_id, id, await require("../../wms/inbound/inbound.service").nextNumber(client, dossierId)],
     );
     const inbound = rows[0];
     for (const [i, l] of lines.entries()) {

@@ -9,6 +9,7 @@ const events = require("./sop_onboarding.events");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
+const recordNumber = require("../../../services/documents/record-number");
 const drafting = require("./sop.draft");
 const templates = require("../../documents/template/template.service");
 
@@ -20,6 +21,8 @@ const SOP_FIELDS = [
 ];
 
 const ref = (id) => "sop_document:" + id;
+/** A procedure is the whole company group's, so it is numbered for the company it prints under. */
+const nextNumber = (client) => recordNumber.take(client, { moduleKey: events.MODULE });
 
 /** What the PDF prints. Changing any of these makes the filed copy old. */
 const PRINTED = ["title", "category", "body_md", "summary", "scope", "department", "owner_role", "effective_on"];
@@ -78,6 +81,8 @@ async function startVersion(client, { id, data = {}, actor = {} }) {
     // Whether a person wrote these words stays known, so a redraft still asks.
     ai_drafted_at: current.ai_drafted_at,
     text_changed_at: current.text_changed_at,
+    // One procedure, one number: its version is printed beside it.
+    doc_number: current.doc_number || (await nextNumber(client)),
     version_of: current.version_of || current.sop_document_id,
     version_no: Math.max(latest?.version_no || 1, current.version_no || 1) + 1,
     is_active: true,
@@ -111,12 +116,12 @@ module.exports = {
   summary: (client) => repo.summary(client),
   get: read,
 
-  async create(client, { data, actor = {} }) {
-    const row = await repo.insert(client, { ...data, version_no: data.version_no || 1, is_active: data.is_active ?? true });
+  create: (client, { data, actor = {} }) => atomically(client, async () => {
+    const row = await repo.insert(client, { ...data, version_no: data.version_no || 1, is_active: data.is_active ?? true, doc_number: await nextNumber(client) });
     await emitEvent(client, { eventTypeKey: events.CREATED, moduleKey: events.MODULE, entityRef: ref(row.sop_document_id), actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: ref(row.sop_document_id), after: row });
     return row;
-  },
+  }),
 
   async update(client, { id, patch, actor = {} }) {
     const before = await repo.findById(client, id);

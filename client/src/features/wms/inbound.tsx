@@ -282,10 +282,10 @@ export function InboundPage() {
   const cols: Column<api.GrnInbound>[] = [
     {
       key: "id",
-      label: "GRN",
+      label: tr("Number"),
       render: (g) => (
         <span className="num font-medium text-foreground">
-          #{g.grn_inbound_id.slice(0, 8)}
+          {g.doc_number || g.grn_inbound_id.slice(0, 8)}
         </span>
       ),
     },
@@ -337,7 +337,7 @@ export function InboundPage() {
             <DocButton
               docType="GRN"
               id={g.grn_inbound_id}
-              title={`GRN ${g.grn_inbound_id.slice(0, 8)}`}
+              title={`GRN ${g.doc_number || g.grn_inbound_id.slice(0, 8)}`}
               label={tr("View")}
             />
             {/* POST /inbound/:id/qa is MOD-33 `edit`, for a pass and a reject alike. */}

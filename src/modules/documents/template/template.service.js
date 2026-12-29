@@ -37,6 +37,7 @@ const { asLang } = require("../../mail/signature/language");
 // The one letterhead assembler (MOD-01). The entity dossier previews with the
 // same function, so the designer and the printer cannot disagree.
 const letterhead = require("../../master/entity-letterhead.service");
+const paperBoxes = require("../../../services/documents/paper-boxes");
 const letterheadBlocks = require("../../../services/documents/templates/letterhead-blocks");
 const plainMd = require("../../hr/hr_contract/library/markdown");
 const { audit } = require("../../../shared/events/emit");
@@ -448,6 +449,9 @@ async function resolveCfg(client, docType, entityId, override, { language = null
   if (cfg.signature && cfg.signature.image_url) {
     cfg.signature = { ...cfg.signature, image_url: await resolveLogo(cfg.signature.image_url) };
   }
+  // Which signature boxes this paper prints, ours and the others' (SIG-08).
+  cfg.boxes = await paperBoxes.of(client, docType, cfg.show);
+  cfg.show = { ...cfg.show, signature: cfg.boxes.ours || cfg.boxes.theirs };
   // Currency catalogue + the entity's default currency, so templates render the
   // symbol ("FCFA") and correct decimals, and fall back to the entity's base
   // currency (not a hardcoded XAF) when a document has no currency column.
@@ -586,18 +590,18 @@ const SIMPLE = {
   CASH_REQUEST: { table: "cash_request", pk: "cash_request_id", label: "doc_number" },
   CASH_PAYMENT_RECEIPT: { table: "cash_request_payment", pk: "cash_request_payment_id", label: null },
   COSTING: { table: "costing", pk: "costing_id", label: "doc_number" },
-  REGIE_ADVANCE: { table: "regie_advance", pk: "regie_advance_id", label: null },
-  WORK_ORDER: { table: "work_order", pk: "work_order_id", label: null },
+  REGIE_ADVANCE: { table: "regie_advance", pk: "regie_advance_id", label: "doc_number" },
+  WORK_ORDER: { table: "work_order", pk: "work_order_id", label: "doc_number" },
   EXTRA_CHARGE_SIMULATION: { table: "extra_charge_simulation", pk: "extra_charge_simulation_id", label: null },
   EMPLOYMENT_CONTRACT: { table: "hr_contract", pk: "hr_contract_id", label: "doc_number" },
   SALARY_ADVANCE_AGREEMENT: { table: "salary_advance_request", pk: "salary_advance_request_id", label: "doc_number" },
   SOP_DOCUMENT: { table: "sop_document", pk: "sop_document_id", label: "title" },
   DELIVERY_NOTE: { table: "delivery_note", pk: "delivery_note_id", label: "doc_number" },
   TRANSIT_ORDER: { table: "transit_order", pk: "transit_order_id", label: "ot_number" },
-  GRN: { table: "grn_inbound", pk: "grn_inbound_id", label: null },
+  GRN: { table: "grn_inbound", pk: "grn_inbound_id", label: "doc_number" },
   GOODS_RECEIVED: { table: "goods_received_note", pk: "grn_id", label: "doc_number" },
-  CYCLE_COUNT_SHEET: { table: "cycle_count", pk: "cycle_count_id", label: null },
-  TRIP_SHEET: { table: "fleet_dispatch", pk: "fleet_dispatch_id", label: null },
+  CYCLE_COUNT_SHEET: { table: "cycle_count", pk: "cycle_count_id", label: "doc_number" },
+  TRIP_SHEET: { table: "fleet_dispatch", pk: "fleet_dispatch_id", label: "doc_number" },
 };
 const clientLines = (r) => [r.client_niu && `NIU ${r.client_niu}`, r.client_rccm && `RCCM ${r.client_rccm}`].filter(Boolean);
 /**
@@ -1841,7 +1845,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
     return {
       entity_id: wo.doc_entity_id || null,
       data: {
-        number: idSlice(wo.work_order_id), date: wo.opened_on || wo.created_at, closed_on: wo.closed_on, kind: wo.kind, status: wo.status,
+        number: wo.doc_number || idSlice(wo.work_order_id), date: wo.opened_on || wo.created_at, closed_on: wo.closed_on, kind: wo.kind, status: wo.status,
         vehicle: wo.registration || wo.equipment || "—", description: wo.description, parts, cost, currency: null,
       },
     };
@@ -1863,7 +1867,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
     return {
       entity_id: null,
       data: {
-        number: String(d.sop_document_id).slice(0, 8),
+        number: d.doc_number || idSlice(d.sop_document_id),
         title: d.title,
         scope: d.scope,
         department: d.department,
@@ -1926,7 +1930,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
     return {
       entity_id: g.doc_entity_id || null,
       data: {
-        number: idSlice(g.grn_inbound_id), date: g.created_at, po_ref: g.po_number || null, file_ref: g.file_ref || null, client: g.client_name || null,
+        number: g.doc_number || idSlice(g.grn_inbound_id), date: g.created_at, po_ref: g.po_number || null, file_ref: g.file_ref || null, client: g.client_name || null,
         qa_status: g.qa_status, supplier: g.supplier_name || null, location: g.location || null, note: g.note || null,
         lines: lr.rows.map((l) => ({ item: l.item, ordered: Number(l.ordered), received: Number(l.received), condition: l.condition || "" })), currency: null,
       },
@@ -1994,7 +1998,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
       expected: String(l.expected ?? ""), counted: String(l.counted ?? ""),
       variance: String(l.variance ?? (Number(l.counted || 0) - Number(l.expected || 0))),
     }));
-    return { entity_id: cc.doc_entity_id || null, data: { number: String(cc.cycle_count_id).slice(0, 8), date: cc.created_at, location: cc.location || "—", counted_by: cc.counted_by_name || null, lines, currency: null } };
+    return { entity_id: cc.doc_entity_id || null, data: { number: cc.doc_number || idSlice(cc.cycle_count_id), date: cc.created_at, location: cc.location || "—", counted_by: cc.counted_by_name || null, lines, currency: null } };
   }
 
   if (docType === "TRIP_SHEET") {
@@ -2017,7 +2021,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
     return {
       entity_id: d.doc_entity_id || null,
       data: {
-        number: idSlice(d.fleet_dispatch_id), date: d.check_out_at || d.created_at, returned_on: d.check_in_at,
+        number: d.doc_number || idSlice(d.fleet_dispatch_id), date: d.check_out_at || d.created_at, returned_on: d.check_in_at,
         vehicle: d.registration || "—", driver: d.driver_name || "—", client: d.client_name || null, file_ref: d.file_ref || null,
         origin: d.route_from || null, destination: d.route_to || null,
         odometer_out: out, odometer_in: back, distance: out === null || back === null ? null : back - out, currency: null,
@@ -2144,6 +2148,10 @@ async function wetPrintBlockFor(client, { entityRef }) {
  *
  * Best-effort, like everything else on this path: no seals is the same page a
  * tenant with no signatures gets.
+ *
+ * A seal goes with its box: one the company does not print (`cfg.boxes`) keeps
+ * its seal off the page too. The signature stands, and its code prints at the
+ * foot (`verifyBlockFor`).
  */
 /**
  * A costing carries ONE seal per decision (submitted, approved) and never more
@@ -2171,7 +2179,8 @@ function onePerStep(entityRef, rows) {
 async function sealsFor(client, { entityRef, entity, data, cfg, origin = null, signatures = null, env = "live" }) {
   if (!entityRef || !cfg || !cfg.show || !cfg.show.signature) return [];
   try {
-    const rows = onePerStep(entityRef, signatures || (await activeSignatures(client, entityRef)));
+    const rows = onePerStep(entityRef, signatures || (await activeSignatures(client, entityRef)))
+      .filter((r) => !cfg.boxes || cfg.boxes[paperBoxes.sideOf(r)]);
     if (!rows.length) return [];
     return await sealView.build(client, rows, {
       entity,

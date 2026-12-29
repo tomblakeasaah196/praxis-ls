@@ -1,15 +1,16 @@
 "use strict";
 
 /**
- * Settings > Document Numbering lists every numbered document (Configure review
+ * Settings > Numbering & Signatures lists every numbered document (Configure review
  * SET-12, 10/12/2026). The page listed 17 types while costing, goods received
  * notes, HR contracts and three more were numbered under keys nobody could
  * configure: a tenant's scheme stopped at the page's edge without anyone
  * deciding it should.
  *
- * This reads every `numbering.allocate(` call in src/, resolves the key it
- * passes (a literal, or MODULE / NUMBER_KEY / NUMBERING_KEY from the module's
- * own events.js), and requires the key on the page. And it proves the setting
+ * This reads every `numbering.allocate(` and `recordNumber.take(` (SIG-08) call
+ * in src/, resolves the key it passes (a literal, a const of the same file, or
+ * MODULE / NUMBER_KEY / NUMBERING_KEY from the module's own events.js), and
+ * requires the key on the page. And it proves the setting
  * is what the next costing reads.
  */
 
@@ -29,12 +30,12 @@ function walk(dir, out = []) {
   return out;
 }
 
-/** Each `numbering.allocate(` call's key, resolved, with where it was found. */
+/** Each of those calls' key, resolved, with where it was found. */
 function issuers() {
   const found = [];
   for (const file of walk(path.join(ROOT, "src", "modules"))) {
     const src = fs.readFileSync(file, "utf8");
-    const calls = [...src.matchAll(/numbering\.allocate\(\s*\w+\s*,\s*\{([\s\S]{0,200}?)\}/g)];
+    const calls = [...src.matchAll(/(?:numbering\.allocate|recordNumber\.take)\(\s*\w+\s*,\s*\{([\s\S]{0,200}?)\}/g)];
     for (const call of calls) {
       const arg = /moduleKey\s*:\s*([^,\n}]+)/.exec(call[1]);
       if (!arg) continue;
@@ -52,6 +53,11 @@ function issuers() {
         found.push({ key: m ? m[1] : `unresolved ${expr}`, file });
         continue;
       }
+      const local = /^[A-Z_]+$/.test(expr) && new RegExp(`const ${expr} = "([^"]+)"`).exec(src);
+      if (local) {
+        found.push({ key: local[1], file });
+        continue;
+      }
       // A variable key (master/_shared/nested.js passes each record's own
       // `numberingKey`, the MOD-xx-DOC families listed under Master documents).
       found.push({ key: null, expr, file });
@@ -65,7 +71,7 @@ describe("Document Numbering lists every numbered document", () => {
 
   test("it found the issuers it is meant to guard", () => {
     const keys = all.map((i) => i.key).filter(Boolean);
-    expect(keys).toEqual(expect.arrayContaining(["MOD-46", "MOD-33", "MOD-12", "MOD-51", "MOD-60"]));
+    expect(keys).toEqual(expect.arrayContaining(["MOD-46", "MOD-33", "MOD-12", "MOD-51", "MOD-60", "MOD-33-WH", "MOD-38", "MOD-41", "MOD-42", "MOD-16"]));
   });
 
   test("every key a service numbers under is on the page", () => {

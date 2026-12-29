@@ -511,6 +511,7 @@ export function SopDocumentModal({
       size="xl"
       title={sop.title || tr("Procedure")}
       description={[
+        sop.doc_number,
         sop.category,
         tv("Version {{n}}", { n: num(sop.version_no) }),
         sop.scope === "DEPARTMENT" && sop.department ? sop.department : sop.scope && tr(SCOPE_LABEL[sop.scope]),
@@ -775,6 +776,11 @@ function ProceduresView() {
   const categories = summary.data?.categories ?? [];
   const filtered = rows || [];
   const cols: Column<api.SopDocument>[] = [
+    {
+      key: "doc_number",
+      label: tr("Number"),
+      render: (r) => <span className="num text-muted-foreground">{r.doc_number || ""}</span>,
+    },
     {
       key: "title",
       label: tr("Title"),

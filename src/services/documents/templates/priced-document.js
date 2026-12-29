@@ -192,39 +192,44 @@ const HINT = L("Nom, signature, date et cachet", "Name, signature, date and stam
 function signatures(data, cfg, entity, { them = null, alone = false } = {}) {
   const seals = Array.isArray(data.seals) ? data.seals.filter(Boolean) : [];
   if (!seals.length && !(cfg.show && cfg.show.signature)) return null;
-  const theirs = (sig) => has(sig.party) && sig.party !== "INTERNAL";
+  const theirs = (sig) => !ours(sig);
   const own = cfg.signature || {};
   const box = (title, list, name = null) => ({ title, seals: list, hint: list.length ? null : HINT, name: list.length ? null : name });
   return s.sign([
     box(L(`Pour ${entity.legal_name || "nous"}`, `For ${entity.legal_name || "Us"}`), seals.filter((sig) => !theirs(sig)), [own.name, own.title].filter(has).join(", ")),
-    alone ? null : box(has(them) ? L(`Pour ${them}`, `For ${them}`) : L("Pour le client", "For the Client"), seals.filter(theirs)),
-  ]);
+    alone ? null : { ...box(has(them) ? L(`Pour ${them}`, `For ${them}`) : L("Pour le client", "For the Client"), seals.filter(theirs)), side: "theirs" },
+  ], { show: cfg.boxes });
 }
 
 /** Did somebody of ours sign it, rather than the client or the supplier? */
 const ours = (sig) => !has(sig.party) || sig.party === "INTERNAL";
+
+/** A row of `signers` that is not one of our people: the client, a supplier, whoever takes the money. */
+const outside = (row) => Object.assign(row, { side: "theirs" });
 
 /**
  * The people of the paper, each over the place where they sign: `[[title, name,
  * function, theirs]]`. `theirs(seal)` says which seal is that person's; one that
  * belongs to nobody stands under the others, with its own words. `signable`: the
  * boxes keep the height of a seal, so signing never moves the page. A paper that
- * is only signed by hand needs less.
+ * is only signed by hand needs less. `outside(row)`: the box is somebody else's.
  */
 function signers(list, cfg, { seals = [], signable = false } = {}) {
   const given = (Array.isArray(seals) ? seals : []).filter(Boolean);
   if (!given.length && !(cfg.show && cfg.show.signature)) return null;
   const left = new Set(given);
-  const boxes = list.filter(Boolean).map(([title, name, job, theirs]) => {
+  const boxes = list.filter(Boolean).map((row) => {
+    const [title, name, job, theirs] = row;
     const own = theirs ? [...left].filter(theirs) : [];
     own.forEach((sig) => left.delete(sig));
     return {
-      title, seals: own, hint: own.length ? null : HINT, name: own.length ? null : [name, job].filter(has).join(", "),
+      title, seals: own, hint: own.length ? null : HINT, name: own.length ? null : [name, job].filter(has).join(", "), side: row.side,
       ...(signable ? {} : { reserve: 26 }),
     };
   });
   const others = [...left].map((sig) => ({ title: L(sig.reason || "Signature", sig.reason || "Signature"), seals: [sig] }));
-  return [s.sign(boxes), s.sign(others)];
+  // A seal of a box that does not print never reaches here (template.service sealsFor).
+  return [s.sign(boxes, { show: cfg.boxes }), s.sign(others)];
 }
 
 /**
@@ -251,5 +256,5 @@ function paper(title, body, { stamp = null, number: numberOf = null, provenance 
 
 module.exports = {
   paper, priced, priceTable, totalBlock, leftBlock, cellsOf, inWords, advanceOf, bankDetails, wordsBlock, signatures, signers,
-  ours, less, unitOf, currencyOf, pick, displayLines, DRAFT, HINT,
+  ours, outside, less, unitOf, currencyOf, pick, displayLines, DRAFT, HINT,
 };

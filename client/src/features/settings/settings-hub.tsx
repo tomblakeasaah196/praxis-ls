@@ -5,7 +5,7 @@
  *   Login Screen         the signed-out door
  *   App & PWA            home-screen icon, launch screen, install prompts
  *   Website Pages        the public site
- *   Document Numbering   prefixes, padding and sequences
+ *   Numbering & Signatures   sequences, and the signature boxes each paper prints
  *   Document Templates   how invoices, POs and receipts print
  *   Calls                noise filter and recording retention
  *   Module Catalogue     what the plan switches on

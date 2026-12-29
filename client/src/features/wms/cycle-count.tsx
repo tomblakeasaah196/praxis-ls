@@ -213,6 +213,11 @@ export function CycleCountsPage() {
 
   const cols: Column<api.CycleCount>[] = [
     {
+      key: "doc_number",
+      label: tr("Number"),
+      render: (c) => <span className="num font-medium text-foreground">{c.doc_number || c.cycle_count_id.slice(0, 8)}</span>,
+    },
+    {
       key: "loc",
       label: "Location",
       render: (c) => (
@@ -253,7 +258,7 @@ export function CycleCountsPage() {
           <DocButton
             docType="CYCLE_COUNT_SHEET"
             id={c.cycle_count_id}
-            title={`Cycle count ${c.cycle_count_id.slice(0, 8)}`}
+            title={`Cycle count ${c.doc_number || c.cycle_count_id.slice(0, 8)}`}
             label={tr("View")}
           />
         </div>

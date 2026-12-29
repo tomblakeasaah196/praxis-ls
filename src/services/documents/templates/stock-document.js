@@ -35,7 +35,7 @@ const goodsReceived = p.paper(L("Bon de réception", "Goods Received Note"), (d,
   ]),
   received(d, cfg),
   s.text(L("Note", "Note"), [{ typed: d.note }]),
-  p.signers([[L("Reçu par", "Received By"), d.received_by_name, d.received_by_title], [L("Livré par", "Delivered By")]], cfg, { seals: d.seals }),
+  p.signers([[L("Reçu par", "Received By"), d.received_by_name, d.received_by_title], p.outside([L("Livré par", "Delivered By")])], cfg, { seals: d.seals }),
 ]);
 
 const QA = { HOLD: L("À contrôler", "To Be Checked"), PASSED: L("Conforme", "Passed"), REJECTED: L("Refusé", "Rejected") };
