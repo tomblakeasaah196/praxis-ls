@@ -304,7 +304,7 @@ function runGates(gates, { fast = false } = {}) {
       stdio: ["ignore", "pipe", "pipe"],
       maxBuffer: 256 * 1024 * 1024,
       // CI=1 so tools behave as they do in Actions (vitest: no watch mode).
-      env: { ...process.env, CI: process.env.CI || "1", FORCE_COLOR: "0" },
+      env: { ...env.forChecks(), CI: process.env.CI || "1", FORCE_COLOR: "0" },
     });
     const secs = ((Date.now() - t0) / 1000).toFixed(1);
 
