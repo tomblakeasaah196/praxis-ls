@@ -156,7 +156,7 @@ class Resolver {
 
   fill(route, chosen) {
     let i = 0;
-    return route.path.replace(/:([A-Za-z_]+)(\([^)]*\))?\??/g, () => encodeURIComponent(String(chosen[i++].value))).replace(/\*/g, "wall");
+    return route.path.replace(/:([A-Za-z_]+)(\([^)]*\))?\??/g, () => encodeURIComponent(String(chosen[i++].value))).replace(/\*/g, String(PATH_WORDS[`${route.path}#0`] || "wall"));
   }
 
   /**
@@ -192,7 +192,8 @@ class Resolver {
   }
 
   async tryOne(route, side, asked, token) {
-    let query = { ...(QUERY_WORDS[route.path] || {}) };
+    const told = QUERY_WORDS[route.path];
+    let query = { ...(typeof told === "function" ? told({ side, chosen: asked, sample: (t) => this.samples(side, t) }) : told || {}) };
     let chosen = asked;
     for (let turn = 0; ; turn += 1) {
       const qs = new URLSearchParams(query).toString();

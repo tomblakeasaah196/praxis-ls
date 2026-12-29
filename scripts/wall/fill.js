@@ -361,9 +361,18 @@ class Filler {
     this.ledger.n = this.n;
   }
 
-  /** Two records that name each other in words, which no foreign key tells: an approval, and the leave it is about. */
+  /**
+   * Two records that name each other in words, which no foreign key tells: an
+   * approval and the leave it is about, a conversation and the lead it is linked to.
+   */
   async join(side) {
     const of = (table) => (this.ledger.sample[side] || {})[table] || [];
+    const leads = of("lead");
+    for (const [i, thread] of of("email_thread").entries()) {
+      if (!leads.length || i % 2 || /^lead:/.test(thread.entity_ref || "")) continue;
+      thread.entity_ref = `lead:${leads[(i / 2) % leads.length].lead_id}`;
+      await this.c.query("UPDATE email_thread SET entity_ref = $2 WHERE email_thread_id = $1", [thread.email_thread_id, thread.entity_ref]);
+    }
     const leaves = of("leave_request");
     for (const [i, task] of of("approval_task").entries()) {
       if (!leaves.length || /^leave_allowance:/.test(task.entity_ref || "")) continue;

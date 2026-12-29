@@ -10,7 +10,12 @@ const PATH_WORDS = {
   "/api/tenant/contracts/templates/:kind/:language#kind": "EMPLOYMENT",
   "/api/tenant/reports/run/:key#key": "receivables_ageing", "/api/tenant/reports/run/:key/export#key": "receivables_ageing",
   "/api/tenant/compliance/parties/:kind/:partyId/request-options#kind": "client",
-  "/api/tenant/reference/:scope/:documentId#scope": "own",
+  "/api/tenant/reference/:scope/:documentId#scope": "own", "/api/tenant/reference/:scope/files/:fileId#scope": "own",
+  "/api/tenant/reference/:scope/files/:fileId/map#scope": "own", "/api/tenant/reference/:scope/files/:fileId/find#scope": "own",
+  "/api/tenant/reference/:scope/files/:fileId/pages/:page/words#scope": "own",
+  "/api/tenant/numbering-schemes/:moduleKey#moduleKey": "MOD-51", "/api/tenant/numbering-schemes/:moduleKey/renumber#moduleKey": "MOD-51",
+  "/api/tenant/document-templates/:docType/:id/view#docType": "DELIVERY_NOTE", "/api/tenant/document-templates/:docType/:id/pdf#docType": "DELIVERY_NOTE",
+  "/api/tenant/settings/:section/:key#section": "hr", "/api/tenant/settings/:section/:key#key": "timezone",
   slug: ["control-tower", "wall"], chapter: "control-tower", source: "wall", moduleKey: "MOD-02", section: "company", card: "wall",
 };
 
@@ -37,10 +42,17 @@ const TABLE_OF = {
   "/api/tenant/intake/enquiries/:id/attachments/:docId#docId": "contact_enquiry_attachment",
   "/api/tenant/payment-requests/mine/:id#id": "cash_request", "/api/tenant/payment-requests/mine/:id/budget#id": "cash_request",
   "/api/tenant/portal/client-requests/:id/file#id": "client_request",
+  "/api/tenant/document-templates/:docType/:id/view#id": "delivery_note", "/api/tenant/document-templates/:docType/:id/pdf#id": "delivery_note",
   "/api/tenant/leave/approval/:taskId#taskId": "approval_task", "/api/tenant/leave/approval/:taskId/document#taskId": "approval_task",
 };
 
-/** Routes whose questions no refusal names. */
+const client = (sample) => (sample("client_master")[0] || sample("client")[0] || {}).client_id;
+const ends = (rows) => {
+  const id = (r) => r && (r.message_id || r.client_message_id);
+  return rows.length ? { from_message_id: id(rows[0]), to_message_id: id(rows[rows.length - 1]) } : {};
+};
+
+/** Routes whose questions no refusal names; a function is told the records of the side and those in the path. */
 Object.assign(QUERY_WORDS, {
   "/api/tenant/ai/options": { ref: "list_employees" },
   "/api/tenant/mail/autodiscover": { address: "someone@wallcheck.test" },
@@ -49,6 +61,16 @@ Object.assign(QUERY_WORDS, {
   "/api/tenant/currencies/rate-history": { base: "XAF", quote: "EUR" },
   "/api/tenant/financial-dictionary/refs": { kind: "category" },
   "/api/tenant/smartcomm/search": { q: "wx" },
+  // Two days at most, and the ends are messages of the conversation asked about.
+  "/api/tenant/smartcomm/channels/:id/certificate/messages": { since: `${day(-1)}T12:00:00Z`, until: `${day(1)}T00:00:00Z` },
+  "/api/tenant/smartcomm/channels/:id/certificate/summary": ({ sample, chosen }) => ends(sample("comms_message").filter((m) => m.group_id === chosen[0].value)),
+  "/api/tenant/portal/chat/certificate/messages": ({ sample }) => ({ client_id: client(sample), thread: "general", since: `${day(-1)}T12:00:00Z`, until: `${day(1)}T00:00:00Z` }),
+  "/api/tenant/portal/chat/certificate/summary": ({ sample }) => ({ client_id: client(sample), thread: "general", ...ends(sample("client_message")) }),
+  "/api/tenant/portal/chat/certificates": ({ sample }) => ({ client_id: client(sample), thread: "general" }),
+  "/api/tenant/portals/client": ({ sample }) => ({ client_id: client(sample) }),
+  "/api/tenant/portals/client/dossier/:dossierId": ({ sample, chosen }) => ({ client_id: (chosen[0].row || {}).client_id || client(sample) }),
+  "/api/tenant/portals/client/invoice/:invoiceId": ({ sample, chosen }) => ({ client_id: (chosen[0].row || {}).client_id || client(sample) }),
+  "/api/tenant/signatures/menu": { doc_type: "DELIVERY_NOTE" },
   "/api/tenant/smartcomm/erp/search": { q: "wx" },
 });
 
