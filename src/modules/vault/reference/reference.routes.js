@@ -74,6 +74,10 @@ router.get("/:scope/files/:fileId/find", v.fileInScope, v.words, c.find);
 // Where the reader stopped, theirs alone: one row per person, keyed on the caller.
 router.get("/reading/:shelf/:itemId", v.reading, c.reading);
 router.put("/reading/:shelf/:itemId", v.reading, v.stoppedAt, c.stoppedAt);
+// Their coloured highlights, theirs alone in the same way.
+router.post("/reading/:shelf/:itemId/highlights", v.reading, v.highlight, c.addHighlight);
+router.patch("/reading/highlights/:highlightId", v.highlightId, v.recolour, c.recolour);
+router.delete("/reading/highlights/:highlightId", v.highlightId, c.removeHighlight);
 router.get("/:scope/:documentId", v.inScope, c.get);
 router.post("/own/from-document", mayAdd, v.fromDocument, c.fromDocument);
 mountWrites(router, "/own", mayAdd, c.write);

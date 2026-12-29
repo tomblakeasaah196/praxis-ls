@@ -268,6 +268,18 @@ from **Full Screen** on every PDF of the Library, where the small view stays as 
 - **Tidy Up never touches such a line.** It is what is printed, so it stays word for word. The PDF of the
   note, Send Note, the notes search and Praxis AI all say where it comes from.
 
+### Highlights
+
+- **Four colours**, beside Add to My Notes when words are selected. A press on a highlight brings the same bar
+  back, to change its colour or remove it (with Undo). They are listed in the Highlights tab beside Chapters.
+- **Seen by one person.** Every statement on `reading_highlight` (tenant 16350) is keyed on the caller, in
+  `reference.reading.js`. No role sees somebody else's. LIVE and TEST have their own.
+- **Kept by place, not by words**: the page and a box for each line, in ten-thousandths of the page. A file
+  never changes (another edition is another file), so they never move, on a scan too. A new edition starts
+  without any; the old one keeps its own.
+- One that covers others takes their place. A text deleted for good takes its highlights and reading places
+  with it (`reference.forget.js`), for Learning and for the Library's Trash.
+
 ### Scans
 
 A scan becomes searchable by itself, on our own server, for free. Nobody is asked anything.

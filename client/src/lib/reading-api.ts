@@ -1,9 +1,9 @@
 /**
  * Where this person stopped in a text, and its table of contents
- * (src/modules/vault/reference/reference.reading.js). Theirs alone, and the
+ * and what they highlighted in it (src/modules/vault/reference/reference.reading.js). Theirs alone, and the
  * same on their phone and at their desk.
  */
-import { findWords } from "@shared";
+import { findWords, reference as rules } from "@shared";
 import { tenant, tenantBlob, tenantRange } from "@/lib/api-client";
 import type { ReferenceFile, ReferenceScope } from "@/lib/reference-api";
 import { readBlob } from "@/lib/pdf-print";
@@ -16,11 +16,19 @@ export type ScanWord = { text: string; x: number; y: number; w: number; h: numbe
 /** `vault`: a PDF of the Library's Documents. */
 export type ReadingItem = { shelf: ReferenceScope | "vault"; id: string };
 
+/** Words this person marked: [page, left, top, width, height] of each line, in ten-thousandths of the page. */
+export type Area = [page: number, x: number, y: number, w: number, h: number];
+export type Colour = (typeof rules.COLOURS)[number];
+export type Highlight = { highlight_id: string; page: number; colour: Colour; words: string; areas: Area[] };
+
 const at = ({ shelf, id }: ReadingItem) => `/reference/reading/${shelf}/${encodeURIComponent(id)}`;
 
 export const readingApi = {
-  open: (item: ReadingItem) => tenant<{ page: number | null; chapters: Chapter[] | null }>(at(item)),
+  open: (item: ReadingItem) => tenant<{ page: number | null; chapters: Chapter[] | null; highlights: Highlight[] }>(at(item)),
   stop: (item: ReadingItem, page: number) => tenant(at(item), { method: "PUT", body: { page } }),
+  highlight: (item: ReadingItem, h: Highlight, replaces: string[]) => tenant(`${at(item)}/highlights`, { method: "POST", body: { ...h, replaces } }),
+  recolour: (id: string, colour: Colour) => tenant(`/reference/reading/highlights/${id}`, { method: "PATCH", body: { colour } }),
+  unhighlight: (id: string) => tenant(`/reference/reading/highlights/${id}`, { method: "DELETE" }),
   find: async (scope: ReferenceScope, fileId: string, q: string, signal: AbortSignal) =>
     (await tenant<{ pages: FoundOn[] }>(`/reference/${scope}/files/${fileId}/find?q=${encodeURIComponent(q.slice(0, findWords.MAX_QUERY))}`, { signal })).pages,
   /** The words of the pages that are pictures, one page at a time, each asked for once. Null: the page has its own, or is not read yet. */

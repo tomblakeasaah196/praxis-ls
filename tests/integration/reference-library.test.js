@@ -260,7 +260,46 @@ d("the Learning library", () => {
       // Any other PDF of the Library: only the place is ours to keep.
       const paper = "/reference/reading/vault/00000000-0000-4000-8000-000000000009";
       await anyone.put(paper).send({ page: 7 }).expect(200);
-      expect((await anyone.get(paper)).body.data).toEqual({ page: 7, chapters: null });
+      expect((await anyone.get(paper)).body.data).toEqual({ page: 7, highlights: [], chapters: null });
+    });
+
+    it("keeps each person's highlights to themselves", async () => {
+      const api = as("uploader");
+      const doc = await published(api, "Marked Guide");
+      const { file_id: fileId } = doc.edition.files[0];
+      const at = `/reference/reading/own/${fileId}`;
+      const [me, other] = [as(null), as("keeper", { userId: "00000000-0000-4000-8000-0000000000bb" })];
+      const id = (n) => `00000000-0000-4000-8000-0000000001${String(n).padStart(2, "0")}`;
+      const mark = (n, over = {}) => ({ highlight_id: id(n), page: 1, colour: "green", words: "detailed declaration", areas: [[1, 1000, 2000, 3000, 120]], ...over });
+      const mine = async (who = me) => (await who.get(at).expect(200)).body.data.highlights;
+
+      const made = (await me.post(`${at}/highlights`).send(mark(1)).expect(201)).body.data;
+      expect(made).toEqual(mark(1));
+      // Sent twice by a bad line, it is one.
+      await me.post(`${at}/highlights`).send(mark(1)).expect(201);
+      expect(await mine()).toEqual([mark(1)]);
+
+      // Nobody else sees it, changes it, removes it or takes its place, whatever their rights.
+      expect(await mine(other)).toEqual([]);
+      expect((await other.patch(`/reference/reading/highlights/${id(1)}`).send({ colour: "pink" })).status).toBe(404);
+      await other.delete(`/reference/reading/highlights/${id(1)}`).expect(200);
+      expect((await other.post(`${at}/highlights`).send(mark(1, { words: "Theirs", colour: "pink" }))).status).toBeGreaterThanOrEqual(400);
+      await other.post(`${at}/highlights`).send(mark(2, { replaces: [id(1)] })).expect(201);
+      expect(await mine()).toEqual([mark(1)]);
+
+      await me.patch(`/reference/reading/highlights/${id(1)}`).send({ colour: "blue" }).expect(200);
+      await me.post(`${at}/highlights`).send(mark(3, { replaces: [id(1)] })).expect(201);
+      expect(await mine()).toEqual([mark(3)]);
+      for (const bad of [mark(4, { colour: "red" }), mark(4, { areas: [] }), mark(4, { words: " " }), mark(4, { areas: [[1, 0, 0, 10001, 1]] })]) {
+        expect((await me.post(`${at}/highlights`).send(bad)).status).toBe(422);
+      }
+
+      // Not on a text they may not open, and gone with a text deleted for good.
+      expect((await me.post(`/reference/reading/own/${id(9)}/highlights`).send(mark(5))).status).toBe(404);
+      await as("uploader").delete(`/reference/own/${doc.document_id}`).expect(200);
+      await as("keeper").delete(`/reference/own/${doc.document_id}/forever`).expect(200);
+      const left = await companyA.query("SELECT count(*)::int AS n FROM reading_highlight WHERE item_id = $1", [fileId]);
+      expect(left.rows[0].n).toBe(0);
     });
 
     it("gives a company no way to write to the shared texts", async () => {

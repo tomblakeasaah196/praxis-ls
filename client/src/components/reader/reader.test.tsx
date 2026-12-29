@@ -19,7 +19,9 @@ vi.mock("@/lib/pdf-source", () => ({ openPdf }));
 vi.mock("@/app/auth/auth-context", async () => (await import("@/test/screen-harness")).authContextMock());
 import { resetNotes, turnTo } from "@/features/notes/notes-store";
 import { Reader, type ReaderProps } from "./reader";
-import { asSaid, quoted, selectedIn } from "./words";
+import type { Highlight } from "@/lib/reading-api";
+import { highlightAt } from "./highlights";
+import { asSaid, linesOf, quoted, selectedIn } from "./words";
 
 const WORDS = ["Customs duty is due.", "Nothing here.", "The duty, and the DUTY again."];
 const pdfOf = (words: string[], painted = false) => ({
@@ -38,7 +40,7 @@ const props = (over: Partial<ReaderProps> = {}): ReaderProps => ({
   place: { shelf: "own", id: "f-1" }, onDownload: vi.fn(), onClose: vi.fn(), ...over,
 });
 const at = "/reference/reading/own/f-1";
-const kept = (page: number | null, chapters: unknown = [{ title: "Title I", page: 1, depth: 0 }, { title: "Title II", page: 3, depth: 0 }]) => ({ [at]: { page, chapters } });
+const kept = (page: number | null, chapters: unknown = [{ title: "Title I", page: 1, depth: 0 }, { title: "Title II", page: 3, depth: 0 }], highlights: Highlight[] = []) => ({ [at]: { page, chapters, highlights } });
 const show = (p: ReaderProps, routes = kept(null)) => renderScreen(<Reader {...p} />, { routes });
 const pageBox = () => screen.findByRole<HTMLInputElement>("textbox", { name: "Go to Page" });
 const onPage = async (n: number) => waitFor(async () => expect((await pageBox()).value).toBe(String(n)));
@@ -104,7 +106,7 @@ describe("where it opens", () => {
 describe("chapters and pages", () => {
   it("reads the PDF's own chapters for a file of the Library, and says when there are none", async () => {
     outline.mockResolvedValue([{ title: "Annex", dest: [{ num: 1, gen: 0 }], items: [] }, { title: "Broken", dest: null, items: [] }]);
-    show(props({ place: { shelf: "vault", id: "v-1" } }), { "/reference/reading/vault/v-1": { page: null, chapters: null } } as never);
+    show(props({ place: { shelf: "vault", id: "v-1" } }), { "/reference/reading/vault/v-1": { page: null, chapters: null, highlights: [] } } as never);
     await userEvent.click(await screen.findByRole("button", { name: /Annex/ }));
     await onPage(2);
     expect(screen.queryByText("Broken")).toBeNull();
@@ -262,5 +264,60 @@ describe("My Notes beside the page", () => {
     expect(turnTo("/library/documents?focus=y&page=2")).toBe(false);
     unmount();
     expect(turnTo(linkTo(1))).toBe(false);
+  });
+});
+
+describe("highlights", () => {
+  const H = (id: string, page: number, over: Partial<Highlight> = {}): Highlight => ({ highlight_id: id, page, colour: "yellow", words: `Words ${id}`, areas: [[page, 1000, 2000, 5000, 100]], ...over });
+  const openList = async () => {
+    await screen.findByText("of 3");
+    await userEvent.click(screen.getByRole("radio", { name: "Highlights" }));
+  };
+  const sent = () => wrote.filter(([p]) => p.includes("highlights"));
+
+  it("lists this person's own in the order of the pages, and goes to the one pressed", async () => {
+    show(props(), kept(null, [], [H("b", 3), H("a", 1)]));
+    await openList();
+    expect(screen.getAllByText(/^Words /).map((x) => x.textContent)).toEqual(["Words a", "Words b"]);
+    await userEvent.click(screen.getByRole("button", { name: /Words b/ }));
+    await onPage(3);
+  });
+
+  it("changes its colour and removes it from the list, and brings it back", async () => {
+    // A menu that closes leaves the page unpressable for a moment, here for good.
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    show(props(), kept(null, [], [H("a", 1)]));
+    await openList();
+    await user.click(screen.getByRole("button", { name: "Highlight Actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Highlight in Pink" }));
+    expect(sent()).toEqual([["/reference/reading/highlights/a", { colour: "pink" }]]);
+    await user.click(screen.getByRole("button", { name: "Highlight Actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Remove Highlight" }));
+    expect(await screen.findByText(/choose a colour/)).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Undo" }));
+    expect(screen.getByText("Words a")).toBeInTheDocument();
+    expect(sent()[2]).toEqual([`${at}/highlights`, { ...H("a", 1, { colour: "pink" }), replaces: [] }]);
+  });
+
+  it("offers none on a file outside the Library, and says so when they did not arrive", async () => {
+    const { unmount } = show(props({ place: undefined }));
+    await screen.findByText("of 3");
+    expect(screen.queryByRole("radio", { name: "Highlights" })).toBeNull();
+    unmount();
+    show(props(), {} as never);
+    await openList();
+    expect(await screen.findByText(/did not arrive/)).toBeInTheDocument();
+  });
+
+  it("is one box for each line, and two for two columns", () => {
+    expect(linesOf([[1, 1000, 2000, 300, 100], [1, 1320, 2010, 400, 100], [1, 1000, 2150, 300, 100], [1, 6000, 2150, 300, 100], [2, 6310, 2150, 300, 100]])).toEqual([
+      [1, 1000, 2000, 720, 110], [1, 1000, 2150, 300, 100], [1, 6000, 2150, 300, 100], [2, 6310, 2150, 300, 100],
+    ]);
+  });
+
+  it("answers a press with the one on top", () => {
+    const list = [H("under", 1), H("over", 1, { areas: [[1, 2000, 2000, 500, 100]] })];
+    expect([highlightAt(list, 1, 2100, 2050)?.highlight_id, highlightAt(list, 1, 1100, 2050)?.highlight_id, highlightAt(list, 2, 1100, 2050), highlightAt(list, 1, 1100, 2150)]).toEqual(["over", "under", null, null]);
+    expect(highlightAt(list, 1, 1100, 2150, 80)?.highlight_id).toBe("under");
   });
 });

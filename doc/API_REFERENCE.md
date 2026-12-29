@@ -295,6 +295,7 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/platform/reference-library/files/:fileId` | — |
 | PATCH | `/api/platform/reference-library/files/:fileId` | — |
 | POST | `/api/platform/reference-library/files/:fileId/read` | — |
+| POST | `/api/platform/reference-library/files/:fileId/scan` | — |
 | POST | `/api/platform/reference-library/uploads/:uploadId/finish` | — |
 | PUT | `/api/platform/reference-library/uploads/:uploadId/pieces/:n` | — |
 
@@ -2508,6 +2509,7 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/reference/:scope/files/:fileId` | — |
 | GET | `/api/tenant/reference/:scope/files/:fileId/find` | — |
 | GET | `/api/tenant/reference/:scope/files/:fileId/map` | — |
+| GET | `/api/tenant/reference/:scope/files/:fileId/pages/:page/words` | — |
 | POST | `/api/tenant/reference/own/` | — |
 | DELETE | `/api/tenant/reference/own/:documentId` | — |
 | PATCH | `/api/tenant/reference/own/:documentId` | — |
@@ -2522,12 +2524,16 @@ Every mounted route, grouped by path prefix.
 | DELETE | `/api/tenant/reference/own/files/:fileId` | — |
 | PATCH | `/api/tenant/reference/own/files/:fileId` | — |
 | POST | `/api/tenant/reference/own/files/:fileId/read` | — |
+| POST | `/api/tenant/reference/own/files/:fileId/scan` | — |
 | POST | `/api/tenant/reference/own/from-document` | — |
 | GET | `/api/tenant/reference/own/removed` | — |
 | POST | `/api/tenant/reference/own/uploads/:uploadId/finish` | — |
 | PUT | `/api/tenant/reference/own/uploads/:uploadId/pieces/:n` | — |
 | GET | `/api/tenant/reference/reading/:shelf/:itemId` | — |
 | PUT | `/api/tenant/reference/reading/:shelf/:itemId` | — |
+| POST | `/api/tenant/reference/reading/:shelf/:itemId/highlights` | — |
+| DELETE | `/api/tenant/reference/reading/highlights/:highlightId` | — |
+| PATCH | `/api/tenant/reference/reading/highlights/:highlightId` | — |
 
 ### `tenant/regie`
 

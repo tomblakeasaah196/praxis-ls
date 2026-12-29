@@ -1,7 +1,7 @@
 /**
  * Reader — a PDF read over the whole screen (doc/DOCUMENT_LIBRARY.md §12).
  *
- * Chapters on the left, a search in the text, a jump to a page, dark pages and
+ * Chapters and this person's highlights on the left, a search in the text, a jump to a page, dark pages and
  * a zoom; the text opens where this person stopped, on whichever of their
  * devices, or at the exact page of the link that brought them. The same reader
  * opens the Learning texts, a few pages of a large file at a time, and every
@@ -31,7 +31,7 @@ import { tr, tv } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
 import { useIsDesktop, useMediaQuery } from "@/lib/use-media-query";
 import { openPdf, type Lost, type OpenPdf, type PdfSource } from "@/lib/pdf-source";
-import { readingApi, type Chapter, type ReadingItem } from "@/lib/reading-api";
+import { readingApi, type Chapter, type Highlight, type ReadingItem } from "@/lib/reading-api";
 import { whyNot } from "@/components/pdf-pages";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
@@ -45,10 +45,15 @@ import { inLive } from "@/features/notes/on-screen";
 import { useToast } from "@/components/ui/toast";
 import { MenuIcon } from "@/app/layout/nav-icons";
 import { Desk, type DeskHandle, type ScanWords } from "./desk";
-import { TakeSentence } from "./take-sentence";
+import { HighlightList } from "./highlight-list";
+import { downThePage, useHighlights } from "./highlights";
+import { TakeSentence, type TakeHandle } from "./take-sentence";
 import { useFind, type Search } from "./use-find";
 import { chapterAt, outlineOf, quoted } from "./words";
 import { reportFailure } from "@/lib/fault-capture";
+import { HighlightIcon } from "@/features/notes/note-icons";
+import { Segmented } from "@/components/ui/segmented";
+import { reference as rules } from "@shared";
 
 const NotesBeside = React.lazy(withChunkReload(() => import("@/features/notes/notes-beside")));
 
@@ -78,6 +83,8 @@ export type ReaderProps = {
   linkTo?: (page: number) => string;
   onClose: () => void;
 };
+
+type Side = "chapters" | "highlights";
 
 const NIGHT_KEY = "praxis.reader.night";
 /** Dark pages: this person's own choice on this device, else what the app is. */
@@ -127,23 +134,28 @@ export function Reader(props: ReaderProps) {
   const [night, setNight] = React.useState(nightAtFirst);
   const [zoom, setZoom] = React.useState<number | null>(null);
   const [scale, setScale] = React.useState(1);
-  const [chaptersOpen, setChaptersOpen] = React.useState(wide);
+  const [side, setSide] = React.useState<Side | null>(wide ? "chapters" : null);
+  /** The one it opens on again. */
+  const lastSide = React.useRef<Side>("chapters");
+  if (side) lastSide.current = side;
   const [searching, setSearching] = React.useState(false);
   const [typed, setTyped] = React.useState("");
 
   const desk = React.useRef<DeskHandle>(null);
   const pages = React.useRef<HTMLDivElement>(null);
+  const bar = React.useRef<TakeHandle>(null);
   const box = React.useRef<HTMLInputElement>(null);
   const opener = React.useRef(document.activeElement as HTMLElement | null);
   // Another language is another file at the same page.
   const text = useText(props);
-  const { doc, first, chapters, startAt, failed, late, lost, page, pageRef, setPage } = text;
+  const { doc, first, chapters, highlights: kept, startAt, failed, late, lost, page, pageRef, setPage } = text;
   const find = useFind(noSearch ? "" : typed, { doc, search: props.search, page: pageRef });
   const total = doc?.numPages ?? 0;
   const here = chapterAt(chapters, page);
 
-  const goTo = (n: number) => desk.current?.goTo(n);
-  const notes = useMyNotes({ wide, roomy, linkTo, goTo, title, makeRoom: () => setChaptersOpen(false) });
+  const goTo = (n: number, share?: number) => desk.current?.goTo(n, share);
+  const marks = useHighlights(props.place, kept);
+  const notes = useMyNotes({ wide, roomy, linkTo, goTo, title, makeRoom: () => setSide(null) });
   const openSearch = () => {
     setSearching(true);
     requestAnimationFrame(() => {
@@ -229,17 +241,12 @@ export function Reader(props: ReaderProps) {
       )}
     </>
   );
-  const chaptersButton = (label: boolean) => (
-    <button
-      type="button"
-      className={label ? cn(footTool, "aria-expanded:text-primary-ink") : tool}
-      aria-expanded={chaptersOpen}
-      aria-label={tr("Chapters")}
-      title={label ? undefined : tr("Chapters")}
-      onClick={() => setChaptersOpen((o) => !o)}
-    >
-      <MenuIcon width={20} height={20} />
-      {label && <span>{tr("Chapters")}</span>}
+  const sideName = props.place ? tr("Chapters and Highlights") : tr("Chapters");
+  /** On a phone each has its own button at the foot; with the room, one opens the panel both are in. */
+  const footSide = (which: Side, words: string, icon: React.ReactNode) => (
+    <button type="button" className={cn(footTool, "aria-expanded:text-primary-ink")} aria-expanded={side === which} onClick={() => setSide(side === which ? null : which)}>
+      {icon}
+      <span>{words}</span>
     </button>
   );
   const name = (
@@ -268,7 +275,7 @@ export function Reader(props: ReaderProps) {
           onPointerDownOutside={(e) => fromNotice(e) && e.preventDefault()}
           onInteractOutside={(e) => fromNotice(e) && e.preventDefault()}
           onEscapeKeyDown={(e) => {
-            // Escape leaves what it is in first: My Notes, the search, then the reader.
+            // Escape leaves what it is in first: the bar over a selection, My Notes, the search, then the reader.
             const from = e.target instanceof Element ? e.target : null;
             if (from?.closest("[data-notes-beside]")) {
               e.preventDefault();
@@ -277,6 +284,7 @@ export function Reader(props: ReaderProps) {
               desk.current?.focus();
               return;
             }
+            if (bar.current?.close()) return e.preventDefault();
             if (document.activeElement !== box.current && !searching) return;
             e.preventDefault();
             closeSearch();
@@ -299,7 +307,9 @@ export function Reader(props: ReaderProps) {
           {wide ? (
             <div role="toolbar" aria-label={tr("Reading")} className="flex h-14 shrink-0 items-center gap-3 border-b bg-card px-3">
               <div className="flex min-w-0 flex-1 items-center gap-2">
-                {chaptersButton(false)}
+                <button type="button" className={tool} aria-expanded={Boolean(side)} aria-label={sideName} title={sideName} onClick={() => setSide(side ? null : lastSide.current)}>
+                  <MenuIcon width={20} height={20} />
+                </button>
                 {name}
                 {languages}
               </div>
@@ -374,20 +384,65 @@ export function Reader(props: ReaderProps) {
           )}
 
           <div className="relative flex min-h-0 flex-1">
-            {chaptersOpen && (
-              <Chapters
-                chapters={chapters}
-                here={here}
-                ready={Boolean(doc)}
-                className={wide ? "w-72 shrink-0 border-r xl:w-80" : "absolute inset-0 z-10"}
-                onOpen={(c) => {
-                  goTo(c.page);
-                  if (!wide) setChaptersOpen(false);
-                }}
-              />
+            {side && (
+              <div className={cn("flex min-h-0 flex-col bg-card", wide ? "w-72 shrink-0 border-r xl:w-80" : "absolute inset-0 z-10")}>
+                {wide && props.place && (
+                  <Segmented
+                    label={sideName}
+                    value={side}
+                    onChange={setSide}
+                    options={[
+                      { value: "chapters", label: tr("Chapters") },
+                      { value: "highlights", label: tr("Highlights") },
+                    ]}
+                    className="m-3 mb-2 flex shrink-0 [&>button]:flex-1"
+                  />
+                )}
+                {!(wide && props.place) && <h3 className="shrink-0 px-4 pb-2 pt-3 text-sm font-semibold">{side === "chapters" ? tr("Chapters") : tr("Highlights")}</h3>}
+                {side === "chapters" ? (
+                  <Chapters
+                    chapters={chapters}
+                    here={here}
+                    ready={Boolean(doc)}
+                    onOpen={(c) => {
+                      goTo(c.page);
+                      if (!wide) setSide(null);
+                    }}
+                  />
+                ) : (
+                  <HighlightList
+                    list={marks.list}
+                    ready={marks.on || !doc}
+                    onOpen={(h) => {
+                      goTo(h.page, downThePage(h));
+                      if (!wide) setSide(null);
+                    }}
+                    onNote={(h) => void notes.take(h.words, h.page)}
+                    onColour={marks.recolour}
+                    onRemove={(h) => void marks.remove(h)}
+                  />
+                )}
+              </div>
             )}
             <div ref={pages} className="relative min-w-0 flex-1">
-              {doc && <TakeSentence within={pages} onNote={(words, on) => void notes.take(words, on)} />}
+              {doc && (
+                <TakeSentence
+                  ref={bar}
+                  within={pages}
+                  highlights={marks.list}
+                  onNote={(words, on) => void notes.take(words, on)}
+                  onColour={
+                    marks.on
+                      ? (taken, colour, mark) => {
+                          if (mark) marks.recolour(mark, colour);
+                          else if (taken.areas.length > rules.HIGHLIGHT_AREAS) toast.info(tr("That is too much for one highlight. Select fewer words."));
+                          else marks.add(taken, colour);
+                        }
+                      : undefined
+                  }
+                  onRemove={(h) => void marks.remove(h)}
+                />
+              )}
               {doc && first ? (
                 <Desk
                   key={id}
@@ -401,6 +456,7 @@ export function Reader(props: ReaderProps) {
                   query={find.query}
                   match={find.match}
                   scanWords={props.scanWords}
+                  highlights={marks.list}
                   onPage={setPage}
                   onScale={setScale}
                 />
@@ -438,11 +494,12 @@ export function Reader(props: ReaderProps) {
                 {pageBox}
               </div>
               <div className="flex items-center justify-around">
-                {chaptersButton(true)}
+                {footSide("chapters", tr("Chapters"), <MenuIcon width={20} height={20} />)}
                 <button type="button" className={footTool} onClick={notes.toggle}>
                   <NotesIcon width={20} height={20} />
                   <span>{tr("My Notes")}</span>
                 </button>
+                {props.place && footSide("highlights", tr("Highlights"), <HighlightIcon width={20} height={20} />)}
                 <DropdownMenu
                   label={tr("More")}
                   align="end"
@@ -537,14 +594,13 @@ function PageBox({ page, total, onGo }: { page: number; total: number; onGo: (n:
   );
 }
 
-function Chapters({ chapters, here, ready, className, onOpen }: { chapters: readonly Chapter[]; here: number; ready: boolean; className?: string; onOpen: (c: Chapter) => void }) {
+function Chapters({ chapters, here, ready, onOpen }: { chapters: readonly Chapter[]; here: number; ready: boolean; onOpen: (c: Chapter) => void }) {
   const now = React.useRef<HTMLButtonElement>(null);
   React.useEffect(() => {
     now.current?.scrollIntoView?.({ block: "nearest" });
   }, [here]);
   return (
-    <nav aria-label={tr("Chapters")} className={cn("flex min-h-0 flex-col bg-card", className)}>
-      <h3 className="shrink-0 px-4 pb-2 pt-3 text-sm font-semibold">{tr("Chapters")}</h3>
+    <nav aria-label={tr("Chapters")} className="flex min-h-0 flex-1 flex-col">
       {chapters.length ? (
         <ul className="min-h-0 flex-1 overflow-y-auto px-2 pb-4">
           {chapters.map((c, i) => (
@@ -578,6 +634,7 @@ function Chapters({ chapters, here, ready, className, onOpen }: { chapters: read
 function useText({ source, id, place, page: asked }: ReaderProps) {
   const [open, setOpen] = React.useState<{ id: string; doc: OpenPdf["doc"]; first: { w: number; h: number }; startAt: number } | null>(null);
   const [chapters, setChapters] = React.useState<readonly Chapter[]>([]);
+  const [highlights, setHighlights] = React.useState<readonly Highlight[] | null>(null);
   const [failed, setFailed] = React.useState<string | null>(null);
   const [late, setLate] = React.useState(false);
   const [lost, setLost] = React.useState<Lost | null>(null);
@@ -599,6 +656,7 @@ function useText({ source, id, place, page: asked }: ReaderProps) {
     const same = opened.current ? pageRef.current : null;
     setOpen(null);
     setChapters([]);
+    setHighlights(null);
     setFailed(null);
     setLate(false);
     setLost(null);
@@ -615,6 +673,7 @@ function useText({ source, id, place, page: asked }: ReaderProps) {
       const startAt = Math.min(doc.numPages, Math.max(1, (same ?? exact ?? was?.page) || 1));
       opened.current = true;
       setPage(startAt);
+      setHighlights(was?.highlights ?? null);
       setOpen({ id, doc, first: { w: v.width, h: v.height }, startAt });
       const list = was?.chapters ?? (await outlineOf(doc));
       if (!stop.signal.aborted) setChapters(list);
@@ -655,5 +714,5 @@ function useText({ source, id, place, page: asked }: ReaderProps) {
     return () => window.clearTimeout(timer);
   }, [page]);
 
-  return { doc, first: open?.first ?? null, startAt, chapters, failed, late, lost, page, pageRef, setPage };
+  return { doc, first: open?.first ?? null, startAt, chapters, highlights, failed, late, lost, page, pageRef, setPage };
 }

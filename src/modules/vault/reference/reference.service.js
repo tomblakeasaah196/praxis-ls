@@ -14,6 +14,7 @@ const { enqueue } = require("../../../jobs/queue-producer");
 const vault = require("../document_vault/document_vault.service");
 const trash = require("../document_vault/document_vault.trash");
 const { engineFor } = require("./reference.engine");
+const { forgetReading } = require("./reference.forget");
 
 const MODULE = "MOD-64";
 const included = engineFor("included");
@@ -184,8 +185,10 @@ async function restore(c, ctx, id) {
 
 /** Delete for good, from the Trash only. */
 async function destroy(c, ctx, id) {
-  if (!(await own.repo.one(c, id, { removed: true }))) throw new AppError("REFERENCE_NOT_FOUND", "That document is not in the Trash.", 404);
+  const doc = await own.repo.one(c, id, { removed: true });
+  if (!doc) throw new AppError("REFERENCE_NOT_FOUND", "That document is not in the Trash.", 404);
   const out = await own.destroy(c, id);
+  await forgetReading(c, "own", doc.editions.flatMap((e) => e.files).map((f) => f.file_id));
   await note(c, ctx, "deleted_for_good", { document_id: id, title_en: out.title });
   return { deleted: true, document_id: id };
 }

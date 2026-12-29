@@ -51,7 +51,7 @@ const file = asyncHandler(async (req, res) => {
   await sendFile(req, res, await req.tenantDb((c) => service.fileOf(c, req.params.scope, req.params.fileId, { editor })));
 });
 
-/** What the reader needs before the first page: the table of contents, and the page this person stopped at. */
+/** What the reader needs before the first page: the table of contents, the page this person stopped at, and what they highlighted. */
 const reading = asyncHandler(async (req, res) => {
   const { shelf, itemId } = req.params;
   const editor = shelf === "own" && (await mayAdd(req));
@@ -61,6 +61,18 @@ const stoppedAt = asyncHandler(async (req, res) => {
   const { shelf, itemId } = req.params;
   await req.tenantDb((c) => places.stop(c, { userId: req.user.user_id, shelf, itemId, page: req.body.page }));
   res.json({ data: { page: req.body.page } });
+});
+const addHighlight = asyncHandler(async (req, res) => {
+  const { shelf, itemId } = req.params;
+  const editor = shelf === "own" && (await mayAdd(req));
+  res.status(201).json({ data: await req.tenantDb((c) => places.highlight(c, { userId: req.user.user_id, shelf, itemId, editor, ...req.body })) });
+});
+const recolour = asyncHandler(async (req, res) => {
+  res.json({ data: await req.tenantDb((c) => places.recolour(c, { userId: req.user.user_id, id: req.params.highlightId, colour: req.body.colour })) });
+});
+const removeHighlight = asyncHandler(async (req, res) => {
+  await req.tenantDb((c) => places.unhighlight(c, { userId: req.user.user_id, id: req.params.highlightId }));
+  res.json({ data: { removed: true } });
 });
 const find = asyncHandler(async (req, res) => {
   const { scope, fileId } = req.params;
@@ -116,6 +128,6 @@ const staffGet = asyncHandler(async (req, res) => res.json({ data: await platfor
 const staffFile = asyncHandler(async (req, res) => sendFile(req, res, await platform.fileOf(req.params.fileId)));
 
 module.exports = {
-  downloadName, list, get, file, reading, stoppedAt, find, pageMap, wordsOn, write, removed, fromDocument, staff, staffList, staffGet, staffFile,
+  downloadName, list, get, file, reading, stoppedAt, addHighlight, recolour, removeHighlight, find, pageMap, wordsOn, write, removed, fromDocument, staff, staffList, staffGet, staffFile,
   remove: onTrash(service.remove), restore: onTrash(service.restore), destroy: onTrash(service.destroy),
 };

@@ -66,6 +66,10 @@ export const BLOCS: readonly ({ code: string } & Words)[];
 export const LANGUAGES: readonly ReferenceLanguage[];
 export const RIGHTS: readonly ReferenceRight[];
 export const MAX_BYTES: number;
+/** The colours of a highlight, and the most words and lines one may have. */
+export const COLOURS: readonly ["yellow", "green", "blue", "pink"];
+export const HIGHLIGHT_WORDS: number;
+export const HIGHLIGHT_AREAS: number;
 export function topicName(key: string, lang: string): string;
 export function regionName(code: string, lang: string): string;
 

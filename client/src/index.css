@@ -3534,6 +3534,17 @@ button.chat-mention:focus-visible {
   background: transparent;
 }
 
+/* The four colours of a highlight, laid under the picture of the page; on dark
+   pages they are deep, because the ink over them is light. */
+.reader [data-colour="yellow"] { --marker: rgb(253 228 130); }
+.reader [data-colour="green"] { --marker: rgb(188 232 200); }
+.reader [data-colour="blue"] { --marker: rgb(186 216 252); }
+.reader [data-colour="pink"] { --marker: rgb(252 200 214); }
+.reader-night [data-colour="yellow"] { --marker: rgb(104 86 18); }
+.reader-night [data-colour="green"] { --marker: rgb(26 86 52); }
+.reader-night [data-colour="blue"] { --marker: rgb(28 72 122); }
+.reader-night [data-colour="pink"] { --marker: rgb(112 42 72); }
+
 /* How far into the text a phone's reader is: what is read in the accent, the
    rest as quiet as a line. The browser's own track turns near-black under an
    orange accent on a white bar. */

@@ -18,7 +18,7 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import { loadPdfjs } from "@/lib/pdfjs";
 import { cn } from "@/lib/cn";
 import { tr, tv } from "@/lib/i18n";
-import type { ScanWord } from "@/lib/reading-api";
+import type { Highlight, ScanWord } from "@/lib/reading-api";
 import { reportFailure } from "@/lib/fault-capture";
 import { boxesOf, isPicture, layWords, type Box, type Run } from "./words";
 
@@ -35,7 +35,8 @@ type Size = { w: number; h: number };
 export type Match = { page: number; nth: number };
 /** The words of a page that is a picture, or null when it has none to give. */
 export type ScanWords = (page: number) => Promise<readonly ScanWord[] | null>;
-export type DeskHandle = { goTo: (page: number) => void; focus: () => void };
+/** `share`: how far down the page, from 0 to 1; its top without one. */
+export type DeskHandle = { goTo: (page: number, share?: number) => void; focus: () => void };
 
 export type DeskProps = {
   doc: PDFDocumentProxy;
@@ -49,12 +50,13 @@ export type DeskProps = {
   query: string;
   match: Match | null;
   scanWords?: ScanWords;
+  highlights: readonly Highlight[];
   onPage: (page: number) => void;
   /** The scale in use, 1 being the printed size. */
   onScale: (scale: number) => void;
 };
 
-export const Desk = React.forwardRef<DeskHandle, DeskProps>(function Desk({ doc, first, title, startAt, zoom, night, query, match, scanWords, onPage, onScale }, ref) {
+export const Desk = React.forwardRef<DeskHandle, DeskProps>(function Desk({ doc, first, title, startAt, zoom, night, query, match, scanWords, highlights, onPage, onScale }, ref) {
   const desk = React.useRef<HTMLDivElement>(null);
   const [box, setBox] = React.useState({ w: 0, h: 0 });
   const [sizes, setSizes] = React.useState<ReadonlyMap<number, Size>>(() => new Map([[1, first]]));
@@ -158,7 +160,7 @@ export const Desk = React.forwardRef<DeskHandle, DeskProps>(function Desk({ doc,
     look();
   }, [total, plan, gutter, look]);
 
-  React.useImperativeHandle(ref, () => ({ goTo: (n) => goTo(n), focus: () => desk.current?.focus({ preventScroll: true }) }), [goTo]);
+  React.useImperativeHandle(ref, () => ({ goTo: (n, share) => goTo(n, share), focus: () => desk.current?.focus({ preventScroll: true }) }), [goTo]);
 
   // The match being looked at comes to the reading line once, when its page has words to point at.
   const sought = React.useRef<Match | null>(null);
@@ -184,6 +186,7 @@ export const Desk = React.forwardRef<DeskHandle, DeskProps>(function Desk({ doc,
     });
   }, [first]);
 
+  const marks = React.useMemo(() => marksOf(highlights), [highlights]);
   const pages = [];
   for (let n = near[0]; box.w > 0 && n <= near[1]; n += 1) {
     const { w, h } = plan.pages[n];
@@ -196,6 +199,7 @@ export const Desk = React.forwardRef<DeskHandle, DeskProps>(function Desk({ doc,
         width={w}
         height={h}
         night={night}
+        marks={marks.get(n) ?? NONE}
         query={query}
         lit={match?.page === n ? match.nth : null}
         label={`${title}, ${tv("Page {{n}} of {{total}}", { n, total })}`}
@@ -227,6 +231,17 @@ export const Desk = React.forwardRef<DeskHandle, DeskProps>(function Desk({ doc,
   );
 });
 
+type Mark = { colour: Highlight["colour"]; x: number; y: number; w: number; h: number };
+const NONE: readonly Mark[] = [];
+/** What is highlighted on each page, the last made on top. */
+function marksOf(highlights: readonly Highlight[]): ReadonlyMap<number, readonly Mark[]> {
+  const on = new Map<number, Mark[]>();
+  for (const { colour, areas } of highlights) {
+    for (const [page, x, y, w, h] of areas) on.set(page, [...(on.get(page) ?? []), { colour, x, y, w, h }]);
+  }
+  return on;
+}
+
 type PageProps = {
   doc: PDFDocumentProxy;
   n: number;
@@ -234,6 +249,7 @@ type PageProps = {
   width: number;
   height: number;
   night: boolean;
+  marks: readonly Mark[];
   query: string;
   /** Which match of this page is the one being looked at. */
   lit: number | null;
@@ -243,7 +259,7 @@ type PageProps = {
   onBoxes: (n: number, boxes: readonly Box[]) => void;
 };
 
-const Page = React.memo(function Page({ doc, n, top, width, height, night, query, lit, label, scanWords, onSize, onBoxes }: PageProps) {
+const Page = React.memo(function Page({ doc, n, top, width, height, night, marks, query, lit, label, scanWords, onSize, onBoxes }: PageProps) {
   const canvas = React.useRef<HTMLCanvasElement>(null);
   const over = React.useRef<HTMLDivElement>(null);
   const [painted, setPainted] = React.useState(false);
@@ -332,13 +348,23 @@ const Page = React.memo(function Page({ doc, n, top, width, height, night, query
       )}
       style={{ top, width, height }}
     >
+      {marks.map((m, i) => (
+        <span
+          key={`h${i}`}
+          aria-hidden
+          data-colour={m.colour}
+          className="absolute bg-[var(--marker)]"
+          style={{ left: `${m.x / 100}%`, top: `${m.y / 100}%`, width: `${m.w / 100}%`, height: `${m.h / 100}%` }}
+        />
+      ))}
       {boxes.map((b, i) => (
         <span
           key={i}
           aria-hidden
           data-found={b.nth === lit ? "now" : ""}
           className={cn(
-            "absolute rounded-[2px]",
+            // Underlined: a found word in a yellow highlight is still seen.
+            "absolute rounded-[2px] border-b-2 border-[rgb(214_140_20)]",
             night ? "bg-[rgb(108_84_16)]" : "bg-[rgb(255_224_130)]",
             b.nth === lit && (night ? "bg-[rgb(150_78_14)]" : "bg-[rgb(255_178_89)]"),
           )}

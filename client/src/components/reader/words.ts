@@ -8,7 +8,7 @@ import { findWords } from "@shared";
 import { whichLanguage } from "@praxis/shared/text/which-language";
 import { screenLang } from "@/lib/i18n";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import type { Chapter, ScanWord } from "@/lib/reading-api";
+import type { Area, Chapter, ScanWord } from "@/lib/reading-api";
 
 export type Run = { str?: string; hasEOL?: boolean };
 /** In shares of the page (0 to 1), so a zoom moves nothing. `nth` counts the matches of the page from 0. */
@@ -115,14 +115,49 @@ export function quoted(text: string): string {
   return (whichLanguage(text) ?? screenLang()) === "fr" ? `«\u00a0${text}\u00a0»` : `“${text}”`;
 }
 
-/** The words selected on the pages inside `el`: what they say, the page they start on, and where they stand on the screen. */
-export function selectedIn(el: HTMLElement): { text: string; page: number; x: number; top: number; bottom: number } | null {
+/** The pieces of a line in one box each, from boxes in reading order. Two columns stay two boxes. */
+export function linesOf(boxes: readonly Area[]): Area[] {
+  const lines: Area[] = [];
+  for (const b of boxes) {
+    const was = lines[lines.length - 1];
+    const [page, x, y, w, h] = b;
+    if (was && was[0] === page) {
+      const [, wx, wy, ww, wh] = was;
+      const shared = Math.min(wy + wh, y + h) - Math.max(wy, y);
+      // As far apart as two lines are: a space between words, never the gap between two columns.
+      if (shared > Math.min(wh, h) / 2 && x >= wx && x - (wx + ww) < Math.max(wh, h) * 2) {
+        const top = Math.min(wy, y);
+        lines[lines.length - 1] = [page, wx, top, Math.max(wx + ww, x + w) - wx, Math.max(wy + wh, y + h) - top];
+        continue;
+      }
+    }
+    lines.push(b);
+  }
+  return lines;
+}
+
+const share = (n: number) => Math.min(10_000, Math.max(0, Math.round(n * 10_000)));
+
+export type Selected = {
+  text: string;
+  page: number;
+  /** Where the words stand on their pages, a box for each line. */
+  areas: Area[];
+  /** Where they stand on the screen. */
+  x: number;
+  top: number;
+  bottom: number;
+};
+
+/** The words selected on the pages inside `el`: what they say, the page they start on, and where they stand. */
+export function selectedIn(el: HTMLElement): Selected | null {
   const s = document.getSelection();
   if (!s || s.isCollapsed || !s.rangeCount) return null;
   const range = s.getRangeAt(0);
   if (!el.contains(range.startContainer) || !el.contains(range.endContainer)) return null;
   let text = "";
   let page = 0;
+  const boxes: Area[] = [];
   // Read word by word, not with `toString`: every run of a page is a box of its own, and would be a line of its own.
   const top = range.commonAncestorContainer;
   const walk = document.createTreeWalker(top.nodeType === 3 && top.parentElement ? top.parentElement : top);
@@ -132,15 +167,26 @@ export function selectedIn(el: HTMLElement): { text: string; page: number; x: nu
     if (n.nodeName === "BR") text += "\n";
     if (n.nodeType !== 3) continue;
     const words = n.nodeValue ?? "";
-    const own = words.slice(n === range.startContainer ? range.startOffset : 0, n === range.endContainer ? range.endOffset : words.length);
-    if (own.trim()) page ||= Number(layer.closest("[data-page]")?.getAttribute("data-page"));
+    const from = n === range.startContainer ? range.startOffset : 0;
+    const to = n === range.endContainer ? range.endOffset : words.length;
+    const own = words.slice(from, to);
     text += own;
+    const paper = own.trim() && layer.closest("[data-page]");
+    if (!paper) continue;
+    const no = Number(paper.getAttribute("data-page"));
+    page ||= no;
+    const part = document.createRange();
+    part.setStart(n, from);
+    part.setEnd(n, to);
+    const r = part.getBoundingClientRect();
+    const p = paper.getBoundingClientRect();
+    if (r.width && p.width) boxes.push([no, share((r.left - p.left) / p.width), share((r.top - p.top) / p.height), share(r.width / p.width), share(r.height / p.height)]);
   }
   const said = asSaid(text);
   if (!said || !page) return null;
   const rects = [...range.getClientRects()].filter((r) => r.width > 0);
   const last = rects[rects.length - 1] ?? range.getBoundingClientRect();
-  return { text: said, page, x: last.left + last.width / 2, top: Math.min(last.top, ...rects.map((r) => r.top)), bottom: Math.max(last.bottom, ...rects.map((r) => r.bottom)) };
+  return { text: said, page, areas: linesOf(boxes), x: last.left + last.width / 2, top: Math.min(last.top, ...rects.map((r) => r.top)), bottom: Math.max(last.bottom, ...rects.map((r) => r.bottom)) };
 }
 
 type Entry = { title: string; dest: string | unknown[] | null; items: Entry[] };
