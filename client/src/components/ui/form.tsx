@@ -123,6 +123,7 @@ export function Form<TFieldValues extends FieldValues>({
   className,
   errorAliases,
   onInvalid,
+  formRef: given,
 }: {
   form: UseFormReturn<TFieldValues>;
   onSubmit: SubmitHandler<TFieldValues>;
@@ -140,9 +141,12 @@ export function Form<TFieldValues extends FieldValues>({
   /** Called when the schema refuses a submit, so checks the schema cannot
    *  make (a company's own required fields) are said in the same pass. */
   onInvalid?: () => void;
+  /** The form itself, for a screen that brings its first mistake into view (`useRevealInvalid`). */
+  formRef?: React.RefObject<HTMLFormElement>;
 }) {
   // Scopes the "is this message on screen?" lookup below to THIS form.
-  const formRef = React.useRef<HTMLFormElement>(null);
+  const own = React.useRef<HTMLFormElement>(null);
+  const formRef = given ?? own;
 
   const submit = form.handleSubmit(
     async (values) => {

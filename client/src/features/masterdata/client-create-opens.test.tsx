@@ -103,6 +103,8 @@ describe("Create Client", () => {
     await user.type(email, "awa@client");
     await user.click(screen.getByRole("button", { name: /create client/i }));
     await waitFor(() => expect(email).toHaveAccessibleDescription("Enter a valid email address."));
+    // The form is long and the button at its foot: the mistake comes to the person.
+    await waitFor(() => expect(email).toHaveFocus());
     expect(server.posted).toBe(0);
 
     await user.type(email, ".cm");
