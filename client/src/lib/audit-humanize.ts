@@ -405,14 +405,14 @@ const SPECIALS: Record<string, SpecialText> = {
   "document_signature.signed": { text: "You signed a document", kind: "approve" },
   "document_vault.deleted_for_good": { text: "You deleted a document for good", kind: "delete" },
   "reference.created": { text: "You added a document to Learning", kind: "create" },
-  "reference.started_from_library": { text: "You began moving a Library document to Learning", kind: "create" },
-  "reference.changed": { text: "You changed a document in Learning", kind: "update" },
-  "reference.file_removed": { text: "You removed a file from a document in Learning", kind: "delete" },
-  "reference.draft_deleted": { text: "You deleted a draft in Learning", kind: "delete" },
-  "reference.published": { text: "You published a document in Learning", kind: "send" },
-  "reference.unpublished": { text: "You unpublished a document in Learning", kind: "send" },
-  "reference.removed": { text: "You removed a document from Learning", kind: "delete" },
-  "reference.restored": { text: "You put a document back in Learning", kind: "update" },
+  "reference.started_from_library": { text: "You started a Learning document from one in the Library", kind: "create" },
+  "reference.changed": { text: "You changed a Learning document", kind: "update" },
+  "reference.draft_deleted": { text: "You deleted the draft of a Learning document", kind: "delete" },
+  "reference.file_removed": { text: "You removed a file from a Learning document", kind: "delete" },
+  "reference.published": { text: "You published a Learning document", kind: "update" },
+  "reference.unpublished": { text: "You unpublished a Learning document", kind: "update" },
+  "reference.removed": { text: "You moved a Learning document to the Trash", kind: "delete" },
+  "reference.restored": { text: "You restored a Learning document", kind: "update" },
   "reference.deleted_for_good": { text: "You deleted a Learning document for good", kind: "delete" },
   "entity.document_expiring": { text: "A corporate entity's document is about to expire", kind: "generic" },
   "entity.tax_obligation_overdue": { text: "A tax obligation is overdue", kind: "generic" },
@@ -978,7 +978,6 @@ const STATES: Record<string, string> = {
 
 // @french:keep the English half: lib/audit-action.ts says it in French
 const NOUN_ARTICLE: Record<string, string> = {
-  reference: "a Learning document",
   final_invoice: "an invoice",
   proforma: "a proforma",
   deposit_invoice: "a deposit invoice",
@@ -1049,6 +1048,7 @@ const NOUN_ARTICLE: Record<string, string> = {
   // "a document vault" (Audit Log review, 10/12/2026).
   document: "a document",
   document_vault: "a document",
+  reference: "a Learning document",
   document_signature: "a signature",
   signature_request: "a signature request",
   compliance_flag: "a compliance flag",
