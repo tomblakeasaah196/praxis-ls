@@ -17,6 +17,7 @@
  * nothing is found, and the person is told so.
  */
 "use strict";
+const { says } = require("./reference.abbreviations");
 const { articleAt, opens, sentences, termsOf } = require("./reference.passages");
 
 /** In words: this share of the question. In meaning: this similarity. Under both, no answer. */
@@ -37,7 +38,7 @@ const rarity = (total, having) => having.map((n) => Math.log(1 + (total - n + 0.
 
 function share(asked, weights, has, figure = false) {
   const all = weights.reduce((a, b) => a + b, 0);
-  return all ? asked.words.reduce((sum, forms, i) => sum + (forms.some(has) || (figure && asked.measure[i]) ? weights[i] : 0), 0) / all : 0;
+  return all ? asked.words.reduce((sum, forms, i) => sum + (says(forms, has) || (figure && asked.measure[i]) ? weights[i] : 0), 0) / all : 0;
 }
 
 /** `{ start, end, share }` of the sentence that says most of it, of a passage's own words. */
@@ -66,7 +67,7 @@ function bestSentence(p, asked, weights, more) {
 function rank(list, asked, weights) {
   return list
     .map((p) => {
-      const worth = weights.map((w, i) => (asked.words[i].some((t) => p.title.has(t)) ? w * NAMED : w));
+      const worth = weights.map((w, i) => (says(asked.words[i], (t) => p.title.has(t)) ? w * NAMED : w));
       const words = share(asked, worth, (t) => p.terms.has(t) || p.title.has(t), asked.amount && FIGURE.test(p.text));
       const more = asked.words.some((forms, i) => worth[i] === weights[i]);
       const s = bestSentence(p, asked, worth, more);
@@ -74,7 +75,7 @@ function rank(list, asked, weights) {
       const near = p.similarity === null || p.similarity === undefined ? null : Math.min(1, Math.max(0, (p.similarity - FAR) / (NEAR - FAR)));
       const score = (near === null ? said : 0.45 * said + 0.55 * near) + (p.head ? 0.6 : 0) + (s && s.figure && s.share > 0 ? 0.12 : 0);
       // Asked for an article and nothing else, only the article answers. Else at least one word that the name does not say.
-      const own = asked.words.some((forms, i) => (!more || worth[i] === weights[i]) && forms.some((t) => p.terms.has(t)));
+      const own = asked.words.some((forms, i) => (!more || worth[i] === weights[i]) && says(forms, (t) => p.terms.has(t)));
       const answers = p.head || (own && (more || !asked.articles.length) && words >= ENOUGH_WORDS) || (near !== null && p.similarity >= ENOUGH_MEANING);
       return { ...p, score, answers, sentence: s, said: s ? s.share : 0 };
     })

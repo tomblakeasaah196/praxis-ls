@@ -885,11 +885,14 @@ d("the Learning library", () => {
         await api().post(`/reference/own/editions/${paper.draft.edition_id}/publish`).expect(200);
         return (await ask("congé de maternité", { within: id }))[0];
       };
-      expect((await scanned("Clean Scan", seen(LEAVE))).sentence).toBe(LEAVE);
+      const RIGHT = "Toute femme enceinte a droit à un congé de maternité, et les droits de la salariée sont ceux de la loi.";
+      expect(await scanned("Clean Scan", seen(`Article 84. ${RIGHT}`))).toMatchObject({ sentence: RIGHT, check_figures: false });
+      // A figure read on a scan may be wrong and look right: the page is opened, and the person checks it there.
+      expect(await scanned("A Figure", seen(LEAVE))).toMatchObject({ page: 1, sentence: null, check_figures: true });
       const one = seen(LEAVE);
       one.words.find((w) => w.text === "quatorze").sure = 20;
       expect(await scanned("One Doubt", one)).toMatchObject({ page: 1, sentence: null });
-      expect(await scanned("Hard To Read", seen(LEAVE, { bad: true }))).toMatchObject({ page: 1, sentence: null });
+      expect(await scanned("Hard To Read", seen(LEAVE, { bad: true }))).toMatchObject({ page: 1, sentence: null, check_figures: false });
     });
 
     it("says when Praxis AI is off or its budget is used up", async () => {

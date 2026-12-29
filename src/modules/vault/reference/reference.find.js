@@ -13,7 +13,8 @@
  * only while its AI memory is on.
  *
  * A PAGE THAT WAS HARD TO READ (a scan) is opened and never quoted, and so is a
- * sentence holding a word we were not sure of.
+ * sentence holding a word we were not sure of, or on any scan a figure or a date:
+ * a 6 read for an 8 looks as sure as the right one, so people check it on the page.
  */
 "use strict";
 const { reference: shared } = require("@praxis/shared");
@@ -22,7 +23,7 @@ const { logger } = require("../../../config/logger");
 const platformDb = require("../../../services/platform/db");
 const embeddings = require("../../../services/ai/embeddings.service");
 const { isVectorizationOn } = require("../../../services/ai/memory-access");
-const { sentences, termsOf, askedOf } = require("./reference.passages");
+const { ARTICLE, sentences, termsOf, askedOf } = require("./reference.passages");
 const { rank, rarity } = require("./reference.ranking");
 const { unzip } = require("./reference.scan");
 const { included, own } = require("./reference.service");
@@ -42,7 +43,7 @@ const LONGEST = 500;
 /** Under this share of the question, a sentence was not found by its words. */
 const SAID = 0.34;
 
-const query = (forms) => forms.map((f) => `'${f}'`).join(" | ");
+const query = (forms) => forms.map((f) => `(${f.split("&").map((t) => `'${t}'`).join(" & ")})`).join(" | ");
 
 /** The best passages of one shelf. */
 async function onShelf(engine, db, scope, { asked, vector, model, within }) {
@@ -127,12 +128,27 @@ function doubted(page, from, to) {
   return false;
 }
 
-/** The sentence as it is on the page, on one line, or null when it cannot be given as the text's own. */
-function quoted(p) {
-  if (!p.sentence || p.unsure) return null;
-  const from = p.start_at + p.sentence.start;
-  if (doubted(p, from, p.start_at + p.sentence.end)) return null;
+/** The number of the article a sentence begins, or of its paragraph: it says where the sentence stands, not what the law says. */
+const LABEL = new RegExp(`^(?:${ARTICLE.source}[\\s.:–—-]*)?(?:\\(?\\d{1,2}[.)°]\\s*)?`, "u");
+
+/** The words of its sentence on one line; of a scan, without the number it begins with. */
+function saidBy(p) {
   const words = p.text.slice(p.sentence.start, p.sentence.end).replace(/\s+/g, " ").trim();
+  return p.places ? words.replace(LABEL, "") : words;
+}
+
+/** Why its sentence is not given as the text's own: `hard` to read, `figures` read on a scan; null when it is given. */
+function unquoted(p) {
+  if (!p.sentence || p.unsure) return "hard";
+  const from = p.start_at + p.sentence.start;
+  if (doubted(p, from, p.start_at + p.sentence.end) || !saidBy(p)) return "hard";
+  return p.places && /\d/.test(saidBy(p)) ? "figures" : null;
+}
+
+/** The sentence as it is on the page, on one line, or null. */
+function quoted(p) {
+  if (unquoted(p)) return null;
+  const words = saidBy(p);
   return words.length <= LONGEST ? words : `${words.slice(0, LONGEST).replace(/\s+\S*$/, "")}…`;
 }
 
@@ -182,7 +198,7 @@ async function findPages(withDb, { question, lang = "en", within = null }) {
     const at = { document_id: p.document_id, file_id: p.file_id, page: p.page };
     return {
       ...at, scope: p.scope, title_en: p.title_en, title_fr: p.title_fr, edition: p.label, language: p.language,
-      chapter: chapterAt(p.chapters, p.page, p.start_at + (p.sentence ? p.sentence.start : 0)), sentence, link: shared.pageLink(at), shown: shared.pageLink({ ...at, words: sentence }),
+      chapter: chapterAt(p.chapters, p.page, p.start_at + (p.sentence ? p.sentence.start : 0)), sentence, check_figures: unquoted(p) === "figures", link: shared.pageLink(at), shown: shared.pageLink({ ...at, words: sentence }),
     };
   });
 }

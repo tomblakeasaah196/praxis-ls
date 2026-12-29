@@ -19,6 +19,7 @@
 "use strict";
 const { words, LITTLE } = require("@praxis/shared/guide/search");
 const { stem, stemFr } = require("@praxis/shared/guide/stem");
+const { takeOut } = require("./reference.abbreviations");
 
 /** Moves when the cut or the terms change: every text is then cut again by the worker (reference.learn.js). */
 const VERSION = 1;
@@ -136,19 +137,21 @@ function passages(text, language = null) {
  * What a question looks for: `words`, each as the terms that would say it (a
  * question is too short to be sure of its language, so both are looked for), and
  * the articles it names, and `amount` when it asks how long or how much;
- * `measure` marks the words that ask it ("durée"), which a figure answers for.
+ * `measure` marks the words that ask it ("durée"), which a figure answers for. An
+ * abbreviation is one word, and its full name another way to say it (reference.abbreviations.js).
  */
 function askedOf(question) {
   const text = String(question || "");
   const articles = [...text.matchAll(ARTICLE_ASKED)];
   // The number of an article is looked for as an article, not as any 45 on a page.
   const rest = articles.reduce((t, m) => t.replace(m[0], " "), text);
-  const said = [...new Set(words(rest))].filter((w) => !LITTLE.has(w) && !ASKING.has(w) && (w.length > 1 || /\d/.test(w)));
+  const { rest: plain, groups } = takeOut(rest);
+  const said = [...new Set(words(plain))].filter((w) => !LITTLE.has(w) && !ASKING.has(w) && (w.length > 1 || /\d/.test(w)));
   return {
-    words: said.map((w) => [...new Set([stem(w), stemFr(w)])]),
+    words: [...said.map((w) => [...new Set([stem(w), stemFr(w)])]), ...groups],
     articles: [...new Set(articles.map((m) => articleKey(m[1], m[2])))],
     amount: AMOUNT_ASKED.test(text),
-    measure: said.map((w) => AMOUNT_ASKED.test(w)),
+    measure: [...said.map((w) => AMOUNT_ASKED.test(w)), ...groups.map(() => false)],
   };
 }
 
