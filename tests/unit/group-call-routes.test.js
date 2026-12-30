@@ -36,7 +36,6 @@ describe("each door of a group call", () => {
     ["post", "/calls/:id/mute-all", "MOD-64V view", "call-host 60"],
     ["post", "/calls/:id/lock", "MOD-64V view", "call-host 60"],
     ["post", "/calls/:id/host", "MOD-64V view", "call-host 60"],
-    ["post", "/calls/:id/show", "MOD-64V view", "call-show 30"],
   ])("%s %s asks for the two switches, %s and %s", (method, path, right, limit) => {
     expect(doors(method, path)).toEqual({ features: ["calls", "group_calls"], right: [right], limit: [limit] });
   });
@@ -44,6 +43,8 @@ describe("each door of a group call", () => {
   test("leaving and ending are never behind a switch: turning group calls off keeps nobody on one", () => {
     expect(doors("post", "/calls/:id/leave")).toEqual({ features: [], right: ["MOD-64V view"], limit: [] });
     expect(doors("post", "/calls/:id/end")).toEqual({ features: [], right: ["MOD-64V view"], limit: ["call-host 60"] });
+    // Sharing asks for both and stopping for none: group-call-show.test.js.
+    expect(doors("post", "/calls/:id/show")).toEqual({ features: [], right: ["MOD-64V view"], limit: ["call-show 30"] });
   });
 });
 

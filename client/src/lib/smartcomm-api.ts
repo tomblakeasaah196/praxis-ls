@@ -964,10 +964,11 @@ export const eraseUserCallRecords = (userId: string) =>
  * How new this page is (smartcomm.call.vocab APP_LEVELS on the server), said at
  * the dial, at the answer, on a return, with every beat and with every read of
  * calls. The server does not turn the recording on towards a page that would not
- * hear of it (1), and gives a group call only to one that knows what it is (2). One that can draw a
- * screen somebody shows is 3: the others read who cannot.
+ * hear of it (1), and gives a group call only to one that knows what it is (2). 3 is one that
+ * records a group (G4). 4 draws a screen somebody shares: whoever shares reads
+ * who cannot see it.
  */
-export const CALL_APP = 3;
+export const CALL_APP = 4;
 
 /** Dial on a DIRECT channel. The partner is resolved server-side; `ice` is
  *  the dialer's config for the engine to start collecting candidates. */

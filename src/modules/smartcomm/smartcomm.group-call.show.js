@@ -1,5 +1,5 @@
 /**
- * Smart Comms group calls: showing a screen
+ * Smart Comms group calls: sharing a screen
  * (doc/SMART_COMMS_GROUP_CALLS_ENGINEERING_GUIDE.md §3.3, chapter G5).
  *
  * One person at a time shows a page or a window. `presenter_id` on the call says
@@ -37,9 +37,9 @@ const refuse = {
   notOnIt: () => new AppError("NOT_ON_THIS_CALL", "Join this call first.", 409),
   notHost: () => new AppError("NOT_HOST", "Only the host can do this.", 403),
   someoneElse: (p) => new AppError(
-    "SOMEONE_IS_SHOWING", `${(p && p.name) || "Someone"} is already showing a screen.`, 409, { user_id: p ? p.user_id : null },
+    "SOMEONE_IS_SHOWING", `${(p && p.name) || "Someone"} is already sharing a screen.`, 409, { user_id: p ? p.user_id : null },
   ),
-  notShown: () => new AppError("SCREEN_NOT_SHOWN", "Your screen could not be shown. Try again.", 503),
+  notShown: () => new AppError("SCREEN_NOT_SHOWN", "Your screen could not be shared. Try again.", 503),
 };
 
 /** POST /calls/:id/show. `stay` is the page that says it, as with leaving. */
@@ -50,7 +50,7 @@ async function show(client, { id, actor, on, userId = null, stay = null, locked 
   // A locked page can end its picture, and begin none: it shows nobody anything.
   if (on && locked) throw refuse.notOnIt();
   if (on) await begin(client, { id, actor, stay, where });
-  else await end(client, { id, actor, whose: userId || actor.user_id, stay, where });
+  else await end(client, { id, actor, whose: userId || actor.user_id, stay, locked, where });
   const now = await tell.readState(client, id);
   if (!now) throw refuse.over();
   return locked ? rules.nameless(now.state) : now.state;
@@ -68,6 +68,7 @@ async function begin(client, { id, actor, stay, where }) {
     if (!shows) now.change({ presenter_id: me });
   });
   if (!t || t.over) throw refuse.over();
+  await forgetMissing(id, me, where);
   if (await mayShow(client, { id, me })) return;
   // The call server did not give the right: nobody shows, rather than a call that
   // says somebody does.
@@ -94,8 +95,10 @@ async function mayShow(client, { id, me }) {
  * Their own picture, or the one the host names. It says whose it means: a Stop
  * that arrives late must never end what the next person has just begun to show.
  */
-async function end(client, { id, actor, whose, stay, where }) {
+async function end(client, { id, actor, whose, stay, locked, where }) {
   const me = actor.user_id;
+  // The key a locked page holds is that of its own place: it leads nobody.
+  if (locked && whose !== me) throw refuse.notOnIt();
   await turn(client, { callId: id, actor, ...where }, async (now) => {
     if (whose !== me && now.call.host_id !== me) throw refuse.notHost();
     if (now.call.presenter_id !== whose) return;
@@ -111,6 +114,16 @@ async function end(client, { id, actor, whose, stay, where }) {
 /** Two looks of the clock in a row, less a little. */
 const MISSING_MS = 25_000;
 const missingKey = (callId, slug, userId) => `praxis:comms:group-no-picture:${slug}:${callId}:${userId}`;
+
+/** A picture that begins has its two looks for itself, whatever was noted of the
+ *  one before. */
+async function forgetMissing(callId, userId, where) {
+  try {
+    await require("../../config/redis").getClient().del(missingKey(callId, tell.slugOf(where), userId));
+  } catch (err) {
+    logger.warn({ err, callId }, "group call: what was noted of an earlier picture stays for its 90 s");
+  }
+}
 
 /**
  * From the clock's look, with who is in the room: somebody who is said to show,

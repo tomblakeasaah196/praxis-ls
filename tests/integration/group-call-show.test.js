@@ -69,7 +69,7 @@ d("showing a screen in a group call", () => {
     await shows(bob, id);
     const no = await press(cat, id);
     expect(no).toMatchObject({ status: 409, code: "SOMEONE_IS_SHOWING", error: { details: { user_id: bob.id } } });
-    expect(no.error.message).toBe("Bob is already showing a screen.");
+    expect(no.error.message).toBe("Bob is already sharing a screen.");
     expect(w.sfu.show(id, cat.id)).toBe(false);
     expect((await stop(bob, id)).data.presenter_id).toBeNull();
     // The picture goes with the right, whatever Bob's page does.
@@ -93,7 +93,7 @@ d("showing a screen in a group call", () => {
       expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
       const [winner, loser] = both[0].status === 200 ? [bob, cat] : [cat, bob];
       const no = both.find((r) => r.status === 409);
-      expect([no.code, no.error.message]).toEqual(["SOMEONE_IS_SHOWING", `${winner.name} is already showing a screen.`]);
+      expect([no.code, no.error.message]).toEqual(["SOMEONE_IS_SHOWING", `${winner.name} is already sharing a screen.`]);
       expect([w.sfu.show(id, winner.id), w.sfu.show(id, loser.id)]).toEqual([true, false]);
       expect(await presenter(id)).toBe(winner.name);
       won[winner.name] += 1;
@@ -139,7 +139,7 @@ d("showing a screen in a group call", () => {
       const { id } = await three();
       await shows(bob, id);
       const there = await dan.start(await w.chat("Rates", [bob, dan]), []);
-      await bob.join(there.callId, { app: 3, leave_current: true });
+      await bob.join(there.callId, { app: 4, leave_current: true });
       expect(await presenter(id)).toBeNull();
       expect([ann, cat].map(read)).toEqual([null, null]);
       expect(may(there.callId, bob)).toEqual([TrackSource.MICROPHONE]);
@@ -199,6 +199,28 @@ d("showing a screen in a group call", () => {
       expect(may(id, bob)).toEqual([TrackSource.MICROPHONE]);
       expect(read(cat)).toBeNull();
     });
+
+    it("somebody who stops and shares again has two looks once more", async () => {
+      const { id } = await three();
+      await press(bob, id);
+      await w.pass(35);
+      await stop(bob, id);
+      await press(bob, id);
+      await w.pass(35);
+      expect(await presenter(id)).toBe("Bob");
+    });
+  });
+
+  it("group calls are switched off meanwhile: nobody begins, and whoever shares can stop", async () => {
+    const { id } = await three();
+    await shows(bob, id);
+    await w.flip("group_calls", false);
+    try {
+      expect((await press(cat, id)).code).toBe("FEATURE_DISABLED");
+      expect(await stop(bob, id)).toMatchObject({ status: 200, data: { presenter_id: null } });
+    } finally {
+      await w.flip("group_calls", true);
+    }
   });
 
   it("a page that lost only its line goes on showing", async () => {
@@ -226,7 +248,7 @@ d("showing a screen in a group call", () => {
     w.sfu.up = false;
     const no = await press(bob, id);
     expect(no).toMatchObject({ status: 503, code: "SCREEN_NOT_SHOWN" });
-    expect(no.error.message).toBe("Your screen could not be shown. Try again.");
+    expect(no.error.message).toBe("Your screen could not be shared. Try again.");
     expect([await presenter(id), read(cat)]).toEqual([null, null]);
     w.sfu.up = true;
     await shows(bob, id);
@@ -244,8 +266,9 @@ d("showing a screen in a group call", () => {
 
   it("who has an old page open is known, so that whoever shows can be told who does not see it", async () => {
     const a = await ann.start(chat, [bob, cat]);
-    await bob.join(a.callId);
-    await cat.join(a.callId, { app: 3 });
+    // 3 records a group, and does not draw a screen.
+    await bob.join(a.callId, { app: 3 });
+    await cat.join(a.callId, { app: 4 });
     const { people } = w.lastTo(ann, "call:group_state");
     expect(people.map((p) => [p.name, p.sees_screen])).toEqual([["Ann", false], ["Bob", false], ["Cat", true]]);
   });
@@ -272,6 +295,14 @@ d("showing a screen in a group call", () => {
       expect(said.data.people.some((p) => "name" in p)).toBe(false);
       expect(w.sfu.pictures(id)).toEqual([]);
       expect(await held({ on: true, stay: b.stay })).toMatchObject({ status: 409, code: "NOT_ON_THIS_CALL" });
+    });
+
+    it("a locked page stops its own only, the host's too", async () => {
+      const { id, a } = await three();
+      await shows(bob, id);
+      const no = await w.send(ann, "post", "/held-call/show", { on: false, user_id: bob.id }, { key: a.entry.call_key });
+      expect(no).toMatchObject({ status: 409, code: "NOT_ON_THIS_CALL" });
+      expect([await presenter(id), w.sfu.pictures(id)]).toEqual(["Bob", [bob.id]]);
     });
   });
 });
