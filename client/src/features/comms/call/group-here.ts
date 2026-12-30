@@ -12,6 +12,7 @@ import { useCallCapabilities } from "./call-capabilities";
 import { useCall } from "./call-session";
 import { endAndJoin, joinGroup, readGroupVoices, useGroupPart, type GroupSessionState } from "./group-session";
 import { settle, voiceStep, type VoiceStep } from "./call-voice";
+import { isOnStage } from "./group-view";
 
 /** The call going on in one conversation, for a member of it. */
 export type CallInChat = {
@@ -21,6 +22,8 @@ export type CallInChat = {
   recorded: boolean;
   /** Not for somebody whom the host took out. */
   mayJoin: boolean;
+  /** No place is free for this reader. Whoever is being called keeps one. */
+  full: boolean;
 };
 
 /**
@@ -34,6 +37,7 @@ export function callInChat(told: GroupProgress | null | undefined, read: ChatGro
   return {
     callId: now.call_id, people: now.people, names: now.names, recorded: now.recording_enabled,
     mayJoin: mine?.may_join !== false && mine?.my_state !== "REMOVED",
+    full: now.places_left < 1 && !(mine?.my_state && isOnStage({ state: mine.my_state })),
   };
 }
 
@@ -65,12 +69,11 @@ export function useWayIn(groupId: string, call: CallInChat | null) {
   const going = useGroupPart((s) => !!callId && s.target === callId);
   /** It rings here: Answer is on the screen already. */
   const rings = useGroupPart((s) => !!callId && s.phase === "incoming" && s.ring?.call_id === callId);
-  /** The server has said so: somebody who is being called keeps a place too, and
-   *  the line counts only those who are on it. */
+  /** The server has said so, and the line may be two seconds behind. */
   const saidFull = useGroupPart((s) => !!callId && s.full === callId);
   const places = useCallCapabilities()?.group?.max_people ?? null;
   /** How many places it has, while none of them is free for me. */
-  const full = call && places && !here && (saidFull || call.people >= places) ? places : null;
+  const full = call && places && !here && !rings && (saidFull || call.full) ? places : null;
   const may = !!call?.mayJoin && !here && !elsewhere && !full;
   const onAnother = !here && (onGroup || phase === "dialing" || phase === "outgoing" || phase === "connecting" || phase === "in_call");
   return {
@@ -80,7 +83,7 @@ export function useWayIn(groupId: string, call: CallInChat | null) {
     /** For a button that says no more than "Join", or is a picture of a phone.
      *  It ends no call: only "End and Join", in the conversation, does. */
     plainly: may && !rings && !onAnother,
-    full: call?.mayJoin && !elsewhere && !rings ? full : null,
+    full: call?.mayJoin && !elsewhere ? full : null,
     onAnother,
     going,
     rings,

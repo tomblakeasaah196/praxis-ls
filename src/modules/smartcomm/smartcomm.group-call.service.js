@@ -26,6 +26,7 @@ const clock = require("./smartcomm.call.clock");
 const groupClock = require("./smartcomm.group-call.clock");
 const presence = require("./smartcomm.presence");
 const calls = require("./smartcomm.call.service");
+const otherCalls = require("./smartcomm.group-call.others");
 const events = require("./smartcomm.events");
 const { turn, gone, lead, startRing, ringAgain, stopRing, endDirect, applyRights, letOut, closeRoom, busyElsewhere } = require("./smartcomm.group-call.turn");
 const { isGroup, isDirectOf, isLive, APP_LEVELS, GROUP_CALL_CHATS } = require("./smartcomm.call.vocab");
@@ -45,7 +46,6 @@ const refuse = {
   notOnIt: () => new AppError("NOT_ON_THIS_CALL", "Join this call first.", 409),
   removed: () => new AppError("CALL_REMOVED", "You were removed from this call.", 403),
   stillRinging: () => new AppError("CALL_STILL_RINGING", "Nobody has answered yet. Stay on the call you are on.", 409),
-  onAnother: () => new AppError("ON_ANOTHER_CALL", "You are on another call", 409),
   // The same words for somebody who does not exist and for somebody this person
   // may not see (the company wall).
   cannotAdd: () => new AppError("CANNOT_ADD", "That person cannot be added to this call.", 422),
@@ -296,10 +296,13 @@ async function relayFor(client, { id, actor }) {
  * POST /calls/:id/join: answers a ring, joins from the conversation, comes back
  * after a refresh, or arrives from the one-to-one call that grew into this.
  *
+ * `leaveCurrent`: End and Join. The call they are on ends with the coming in, or
+ * not at all (smartcomm.group-call.others.js).
+ *
  * `locked`: the page holds only the call's key, because Praxis is locked. It
  * comes back into the call it is on and into nothing else, and reads no name.
  */
-async function join(client, { id, actor, app, stay = null, locked = false, tenantMeta = null, env = "live" }) {
+async function join(client, { id, actor, app, stay = null, leaveCurrent = false, locked = false, tenantMeta = null, env = "live" }) {
   const me = actor.user_id;
   const where = { tenantMeta, env };
   const { call } = await reads.openTo(client, { id, actor });
@@ -310,16 +313,16 @@ async function join(client, { id, actor, app, stay = null, locked = false, tenan
   const two = direct ? [direct.caller_id, direct.callee_id] : [];
   const { dropped, first } = await atomically(client, async () => {
     await callRepo.lockPeople(client, [me, ...two]);
-    const gaveUp = await leaveOthers(client, { userId: me, call });
+    const ended = await otherCalls.leaveOthers(client, { actor, call, two, leaveCurrent, where });
     const t = await turn(client, { callId: id, actor, ...where }, (now) => {
       if (locked && (now.person(me) || {}).state !== "JOINED") throw refuse.over();
       return comeIn(now, { me, app, stay });
     });
     if (!t || t.over) throw refuse.over();
-    if (t.out.first && two.length) gaveUp.push(...await closeWaiting(client, two));
-    return { dropped: gaveUp, first: t.out.first };
+    if (t.out.first && two.length) ended.push(...await otherCalls.closeWaiting(client, two));
+    return { dropped: ended, first: t.out.first };
   });
-  for (const closed of dropped) await calls.announceEnd(client, closed, { fromStatus: "RINGING", ...where });
+  await otherCalls.announce(client, dropped, where);
   await busyElsewhere(client, { userId: me, exceptId: id, ...where });
   if (first) {
     await calls.countCall(call, "calls_answered", { slug: tell.slugOf(where), env });
@@ -329,29 +332,6 @@ async function join(client, { id, actor, app, stay = null, locked = false, tenan
   const mine = await entry(client, { callId: id, actor, ...where });
   return locked ? rules.nameless(mine) : mine;
 }
-
-/**
- * Nobody is on two calls. One they answered is theirs to end first (the page asks
- * and does it), and so is one they dialled; somebody who rings them, or waits for
- * them, reads what anybody reads who calls a person on a call.
- */
-async function leaveOthers(client, { userId, call }) {
-  return viewers.asSystem(client, async (c) => {
-    const others = (await repo.openDirect(c, userId)).filter((d) => d.call_id !== call.from_call_id);
-    const rings = (d) => d.status === "RINGING" && d.callee_id === userId;
-    if (others.some((d) => !rings(d))) throw refuse.onAnother();
-    if ((await repo.groupsOf(c, { userId, states: ["JOINED", "WAITING"], exceptId: call.call_id })).length) throw refuse.onAnother();
-    return closeRings(c, others);
-  });
-}
-
-const closeRings = async (client, rows) => {
-  const closed = [];
-  for (const d of rows) closed.push(await calls.closeRow(client, { id: d.call_id, ...calls.GAVE_UP_WAITING }));
-  return closed;
-};
-/** Whoever waited for one of the two can no longer be put through. */
-const closeWaiting = (client, two) => viewers.asSystem(client, async (c) => closeRings(c, await callRepo.callsWaitingFor(c, two)));
 
 /** One person comes in: the turn's own part of `join`. */
 async function comeIn(t, { me, app, stay }) {

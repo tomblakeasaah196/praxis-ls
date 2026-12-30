@@ -12,6 +12,8 @@ const HERE = new Set(["JOINED", "WAITING", "RINGING"]);
 
 export class FakeGroupServer {
   call: GroupCallState | null = null;
+  /** The group I am on, while `call` is another one: End and Join ends it. */
+  left: GroupCallState | null = null;
   /** My coming in that counts. */
   stay = 0;
   /** Every request, in its order. */
@@ -99,6 +101,19 @@ export class FakeGroupServer {
     };
   }
 
+  private enters(stay: number | null | undefined) {
+    const c = this.live();
+    const was = this.mine;
+    if (was?.state === "REMOVED") throw refuse("CALL_REMOVED", 403, "removed");
+    if (!(was && HERE.has(was.state)) && c.people.filter((p) => HERE.has(p.state)).length >= c.max_people) {
+      throw refuse("CALL_FULL", 409, "full");
+    }
+    if (!(was?.state === "JOINED" && stay && stay === this.stay)) this.stay += 1;
+    const first = c.status === "RINGING";
+    this.moves(first ? { status: "IN_CALL", connected_at: new Date().toISOString(), ends_at: new Date(Date.now() + 30 * 60_000).toISOString() } : {}, { [this.me]: "JOINED" });
+    return this.entry();
+  }
+
   answer(name: string, args: unknown[]): unknown {
     this.log.push({ name, args });
     if (this.down) throw new ApiError("NETWORK", "offline", 0);
@@ -131,18 +146,18 @@ export class FakeGroupServer {
         this.stay += 1;
         return this.entry();
       }
-      case "joinGroupCall": {
-        const c = this.live();
-        const stay = args[1] as number | null | undefined;
-        const was = this.mine;
-        if (was?.state === "REMOVED") throw refuse("CALL_REMOVED", 403, "removed");
-        if (!(was && HERE.has(was.state)) && c.people.filter((p) => HERE.has(p.state)).length >= c.max_people) {
-          throw refuse("CALL_FULL", 409, "full");
+      case "joinGroupCall":
+        return this.enters(args[1] as number | null | undefined);
+      case "endAndJoinGroupCall": {
+        const entry = this.enters(null);
+        const { left } = this;
+        this.left = null;
+        // Its people are told before this answer is there.
+        if (left) {
+          left.people.find((p) => p.user_id === this.me)!.state = "LEFT";
+          this.tell("call:group_state", { ...structuredClone(left), rev: left.rev + 1, server_now: new Date().toISOString() });
         }
-        if (!(was?.state === "JOINED" && stay && stay === this.stay)) this.stay += 1;
-        const first = c.status === "RINGING";
-        this.moves(first ? { status: "IN_CALL", connected_at: new Date().toISOString(), ends_at: new Date(Date.now() + 30 * 60_000).toISOString() } : {}, { [this.me]: "JOINED" });
-        return this.entry();
+        return entry;
       }
       case "leaveGroupCall": {
         const { stay, closing } = args[1] as { stay?: number | null; closing?: boolean };

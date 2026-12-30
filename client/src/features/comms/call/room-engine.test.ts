@@ -173,6 +173,16 @@ describe("the microphone", () => {
     expect(sent().mediaStreamTrack.enabled).toBe(true);
   });
 
+  it("is heard from a copy of one that was muted on the call before", async () => {
+    const copy = fakeMic(copies);
+    copy.enabled = false;
+    await engine.mic.take(fakeStream(copy));
+    engine.enter(PASS);
+    await wait(0);
+    expect(copy.enabled).toBe(true);
+    expect(sent().mediaStreamTrack.enabled).toBe(true);
+  });
+
   it("is muted here too when the host mutes it, and only its person opens it", async () => {
     await enter();
     await rooms.last.muteMe();

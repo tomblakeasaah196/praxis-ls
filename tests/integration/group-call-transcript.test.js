@@ -344,6 +344,37 @@ d("the words of a group call", () => {
     publish.mockRestore();
   });
 
+  it("End and Join: what she said before is in the first call, what she says after in the second, and neither misses a minute", async () => {
+    const [eve] = await w.hire("Eve Fon");
+    const customs = await w.chat("Customs", [ann, dan, eve]);
+    const { id, a, b, c } = await three();
+    const dn = await dan.start(customs, [eve]);
+    const e = await eve.join(dn.callId);
+    await w.pass(30);
+    const moved = await ann.join(dn.callId, { leave_current: true });
+    await w.pass(30);
+
+    // Her last piece of the first call goes up when she is on the second already.
+    expect((await a.part(1, { seconds: 30, said: [[MORNING, 4], [FRIDAY, 26]] })).status).toBe(201);
+    expect((await a.declare(1)).data).toMatchObject({ call_id: id, stay: 1, received: 1 });
+    await b.part(1, { seconds: 60, said: [[OUI, 40]] });
+    await c.part(1, { seconds: 60 });
+    await moved.part(1, { at: 30, seconds: 30, said: [[PRICE, 5]] });
+    await dn.part(1, { seconds: 60, said: [[DOUANE, 8]] });
+    await e.part(1, { seconds: 60, said: [[MERCI, 50]] });
+    // Bob leads the first call since she left it.
+    await end(b);
+    await end(dn);
+    for (const p of [b, c, moved, dn, e]) expect((await p.declare(1)).status).toBe(200);
+    await w.settle();
+
+    const [first, second] = [await transcript(ann, id), await transcript(ann, dn.callId)];
+    expect(said(first)).toEqual([["Ann Mbarga", "good morning everybody"], ["Ann Mbarga", "we load on Friday"], ["Bob Talla", "oui d'accord"]]);
+    expect(said(second)).toEqual([["Dan Njoya", "la douane veut la facture"], ["Ann Mbarga", "the price is two million"], ["Eve Fon", "merci à tous"]]);
+    for (const t of [first, second]) expect([t.state, t.gaps]).toEqual(["CERTIFIED", []]);
+    expect((await dan.get(`/calls/${id}/transcript`)).status).toBe(404);
+  });
+
   describe("the company switches recording off after the call", () => {
     const ways = (id) => [
       (c) => pipeline.finaliseCall({ withDb: (fn) => fn(c), callId: id, tenantMeta: meta, env: "live", deadline: true }),

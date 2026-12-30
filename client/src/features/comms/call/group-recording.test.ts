@@ -121,7 +121,7 @@ vi.mock("@/lib/smartcomm-api", async (real) => ({
 }));
 vi.mock("@/lib/group-call-api", async (real) => ({
   ...(await real<object>()),
-  ...route(["startGroupCall", "joinGroupCall", "leaveGroupCall", "groupCallAlive", "addToGroupCall", "removeFromGroupCall", "lockGroupCall"]),
+  ...route(["startGroupCall", "joinGroupCall", "endAndJoinGroupCall", "leaveGroupCall", "groupCallAlive", "addToGroupCall", "removeFromGroupCall", "lockGroupCall"]),
 }));
 
 let server: FakeGroupServer;
@@ -210,7 +210,8 @@ beforeEach(() => {
       getUserMedia: async () => {
         if (!micAllowed) throw Object.assign(new Error("no"), { name: "NotAllowedError" });
         const t = { kind: "audio", readyState: "live", enabled: true, stop() { this.readyState = "ended"; }, clone() { return { ...this }; } };
-        return { getAudioTracks: () => [t], getTracks: () => [t] };
+        const streamOf = (track: typeof t): object => ({ getAudioTracks: () => [track], getTracks: () => [track], clone: () => streamOf({ ...track }) });
+        return streamOf(t);
       },
     },
   });
@@ -493,6 +494,69 @@ describe("the choice of whoever started it", () => {
     const p = await page();
     await started(p);
     expect(p.now()).toMatchObject({ call: { recording_enabled: false }, recording: { choice: false } });
+  });
+});
+
+describe("End and Join", () => {
+  /** The call at Customs, which is recorded and has been going on for a while. */
+  const customs = (rows: Record<string, string>) => {
+    const mine = server.call;
+    server.has(rows as never, { call_id: "gc2", group_id: "customs", channel_name: "Customs", recording_enabled: true, connected_at: new Date(Date.now() - 60_000).toISOString() });
+    server.left = mine;
+  };
+
+  it("the recording of the group I leave is ended and declared, and the next begins on a copy of the same microphone", async () => {
+    const p = await page();
+    await started(p);
+    await wait(10_000);
+    customs({ amadou: "JOINED", berthe: "JOINED", [W.ME]: "BUSY" });
+    const [first] = recorders();
+    const upTo = server.log.length;
+    await then(() => p.mod.endAndJoin("gc2"));
+    await wait(100);
+    expect(p.now()).toMatchObject({ phase: "in_call", arrived: true, call: { call_id: "gc2" } });
+    expect(recorders()).toHaveLength(2);
+    expect(first.over).toBe(true);
+    // Nothing of the first is ended before the server has given me the place.
+    const names = server.log.slice(upTo).map((x) => x.name);
+    expect(names[0]).toBe("endAndJoinGroupCall");
+    expect(server.asked("completeCallRecording").map(({ args }) => args.slice(0, 2))).toEqual([["gc1", { side: "p1", parts: 1, stay: 1 }]]);
+    expect(last().o).toMatchObject({ callId: "gc2", side: "p3", firstPart: 1 });
+    expect(last().streams).toHaveLength(1);
+    expect(last().over).toBe(false);
+    expect(last().at[0]).toBeGreaterThanOrEqual(60_000);
+  });
+
+  it("goes on recording the call I am on when the other has no place", async () => {
+    const p = await page();
+    await started(p);
+    customs({ amadou: "JOINED", berthe: "JOINED" });
+    server.call!.max_people = 2;
+    await then(() => p.mod.endAndJoin("gc2"));
+    await wait(1_000);
+    expect(p.now()).toMatchObject({ phase: "in_call", call: { call_id: "gc1" }, refused: { callId: "gc2", text: "full" } });
+    expect(recorders()).toHaveLength(1);
+    expect(last()).toMatchObject({ over: false, muted: false });
+    expect(server.asked("completeCallRecording")).toHaveLength(0);
+  });
+
+  it("from a call of two: that one is recorded to its end, and the group from there", async () => {
+    const p = await page();
+    W.direct = {
+      call_id: "c1", group_id: "g1", caller_id: W.ME, callee_id: "amadou", status: "RINGING", started_at: new Date().toISOString(),
+      ice: { iceServers: [], turnConfigured: false }, call_key: "key-c1", recording_enabled: true, recording_available: true,
+    };
+    await then(() => p.direct.dial("g1", "Amadou"));
+    await then(() => tell("call:accepted", { call_id: "c1", recording_enabled: true }));
+    await then(() => FakePeerConnection.instances.at(-1)!.setIceState("connected"));
+    expect(recorders().map((r) => r.o.callId)).toEqual(["c1"]);
+    await wait(10_000);
+    customs({ berthe: "JOINED", chi: "JOINED" });
+    await then(() => p.mod.endAndJoin("gc2"));
+    await wait(100);
+    expect(p.now()).toMatchObject({ phase: "in_call", arrived: true, call: { call_id: "gc2" } });
+    expect(recorders().map((r) => [r.o.callId, r.o.side, r.over])).toEqual([["c1", "caller", true], ["gc2", "p3", false]]);
+    expect(server.asked("completeCallRecording").map(({ args }) => args.slice(0, 2))).toEqual([["c1", { side: "caller", parts: 1 }]]);
   });
 });
 

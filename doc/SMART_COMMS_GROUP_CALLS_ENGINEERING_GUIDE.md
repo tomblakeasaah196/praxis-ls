@@ -94,10 +94,11 @@ section and an older one differ, this one is right.**
    microphone of one of the two still puts the one-to-one call on hold, as always; if
    the new person answers meanwhile, the move starts, and whoever is away comes in by
    §3.7 step 7.
-7. **End and Join ends all of a person's other calls,** the held one first: it is
-   `endCallAndSettle()` of `call-session.ts`, then `/join`. The server refuses a `/join`
-   with `ON_ANOTHER_CALL` while any one-to-one call of theirs is answered, except the
-   one this group grew from.
+7. **End and Join ends all of a person's other calls,** the held one first, in one step
+   with the coming in: `/join` with `leave_current: true` (30/12/2026, G3). When it is
+   refused, every call is as it was. Without `leave_current` the server refuses a `/join`
+   with `ON_ANOTHER_CALL` while they are on any other call, except the one this group
+   grew from.
 8. **A page that was refreshed comes back by itself, in one tab only.** The one-to-one
    calls do it with `call-memory.ts` (what the device remembers, and a lock per call).
    Use the same file for a group: its side is `p<seat>`, and it also keeps the `stay`.
@@ -451,7 +452,10 @@ allowed: a group and the one-to-one call it grew from (§3.7).
 
 **Always lock in this order:** the people (sorted), the one-to-one row, the group
 row. A hang-up and a hand-over touch both rows at the same moment; in another
-order they block each other for ever. **Never talk to the call server while a lock
+order they block each other for ever. End and Join holds two calls that have nothing
+to do with each other, and two people can cross between the same two: it takes every
+row before it changes any, the one-to-one calls sorted by their id, then the groups
+sorted by theirs (`smartcomm.group-call.others.js`). **Never talk to the call server while a lock
 is held:** change the database, then act on the room in `afterCommit`.
 
 **A request has no transaction of its own here.** Wrap each change in
@@ -618,7 +622,7 @@ its sentence to `OFF_MESSAGES` in `src/middleware/feature-gate.js`.
 | Endpoint | Who | What |
 | --- | --- | --- |
 | `POST /calls/group` | `callCreate` | `{app, group_id, ring: [user_id], record}`. Creates the call and the room, rings, answers with a pass |
-| `POST /calls/:id/join` | invited, or member of the chat | `{app, stay?}`. Answers a ring, joins by the line, or returns after a refresh. A new pass each time |
+| `POST /calls/:id/join` | invited, or member of the chat | `{app, stay?, leave_current?}`. Answers a ring, joins by the line, or returns after a refresh. A new pass each time. `leave_current: true` is End and Join (§0.1, 7) |
 | `POST /calls/:id/alive` | on the call | `{stay}`. §3.6. The existing route learns group calls |
 | `POST /calls/:id/leave` | on the call | `{stay, closing?}`; `closing` when it is only the page that closes (§3.6). A Leave that arrives late, for a stay that is no longer the last one, changes nothing: the person has come back |
 | `POST /calls/:id/decline` | ringing | The existing route learns group calls |
@@ -665,7 +669,7 @@ New names on purpose: a page opened before the update ignores them, where a
 | `call:group_notice` | everyone `JOINED` | one line to show, nothing to keep: who added, removed or muted whom, microphones locked, new host |
 | `call:group_move` | the two of a one-to-one call | the group's id |
 | `call:group_ended` | everyone with a row, whatever its state | reason, length |
-| `call:group_progress` | the chat's members | live or not, recorded or not, how many, two names. At most one every 2 s per call |
+| `call:group_progress` | the chat's members | live or not, recorded or not, how many, how many places are left (whoever is being called keeps one), two names. At most one every 2 s per call |
 
 Always to all the person's devices: someone who declines on their phone must stop
 the ring on their computer. Send to people one by one with `publishToCommsUser`,
@@ -1287,9 +1291,15 @@ the integration tests, with the call server replaced by a small stand-in.
 >   or not, Cancel and Join.
 > - While it rings, Answer is the only way in: no Join beside it.
 > - **Only a button that says so ends the call I am on.** On another call, the chat list and
->   the phone at the top offer no Join; End and Join in the conversation does. It looks for a
->   place before it ends anything, then waits at most 3 s for the first call's goodbye.
+>   the phone at the top offer no Join; End and Join in the conversation does.
+> - **End and Join is one request** (`join` with `leave_current: true`), and nobody is ever
+>   on neither call. The server ends the first call and gives the place in one transaction;
+>   refused, it takes everything back. The page lets go of nothing before the answer: the
+>   first call is heard until then, and the new one gets a copy of its microphone, made
+>   before anything is asked. When only the answer was lost it asks once more.
 > - A full call says "This call is full (8 people)." and has no button, wherever it shows.
+>   `places_left`, in `call:group_progress` and in the chat list, says so: whoever is being
+>   called keeps a place, so a call can be full while the line says six.
 > - "Only REMOVED is final" is finer: a place lost while this page was still heard in the
 >   last 28 s means the person left on another device, and is respected. Lost after a
 >   silence, the page comes back by itself.
@@ -1328,13 +1338,11 @@ the integration tests, with the call server replaced by a small stand-in.
 > the pass, and the host does not wait for either. Tried 120 times on a real LiveKit with
 > the two crossing on purpose: 22 of them crossed, and the old pass was refused every time.
 >
-> **Still open on the server:** `join` answers `ON_ANOTHER_CALL` before it looks whether the
-> call is full, so End and Join looks for a place first and ends the other call after. In 1 of
-> 8 tries made on purpose somebody took the last place in between, and the person was on
-> neither call. An option of `join` that looks, ends the other call and joins in one
-> transaction closes it; `noPlaceOn` in `group-session.ts` then goes. And
-> `call:group_progress` counts who is on the call, not the places kept by whoever is being
-> called: a call can be full while the line says six.
+> **End and Join, tried on purpose:** on a real database the last place was taken in between
+> 50 times, and two people crossed between the same two calls 50 times; without the fixed
+> order of the locks (§3.4) they do block each other. In real Chrome two people fought for
+> the last place 28 times: nobody was on neither call, and each was heard on the one they
+> were on.
 >
 > **Measured** in real Chrome, one browser per person, on one laptop, with the real server
 > and a real LiveKit 1.14.1:
@@ -1344,7 +1352,7 @@ the integration tests, with the call server replaced by a small stand-in.
 > | A fourth joins three by the line in the conversation | 1.0 s until everybody hears everybody |
 > | Eight people, two of them on 375 x 667 | each hears seven; every person and all four buttons can be reached |
 > | A call of two becomes a group | the third rings after 0.22 s; the first two are never without sound |
-> | End and Join | three hear each other after 1.1 s |
+> | End and Join, from a call of two or from a group they lead | three hear each other after 0.9 to 2.3 s; the first call is heard until the server answers, and the microphone is not opened again |
 > | The call server restarts / is dead for 8 s | sound back 2 s after it is up / 11.9 s after it died; the call goes on |
 > | A line is cut for 3, 8 and 14 s | Reconnecting after 1.6 to 2.0 s, sound back 0.1 to 3.0 s after the line |
 > | A line is gone for 38 s | Join Again, back in 1.0 s |
