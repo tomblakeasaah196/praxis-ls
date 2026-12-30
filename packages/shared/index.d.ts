@@ -1465,6 +1465,23 @@ export declare namespace chatCleanUp {
   function canCleanUp(value: unknown): boolean;
 }
 
+/** What a page sends about a group call (SMART_COMMS_GROUP_CALLS_ENGINEERING_GUIDE §3.8). */
+export declare namespace groupCall {
+  /** The first page that knows a call can hold more than two people. */
+  const APP_LEVEL: 2;
+  const start: z.ZodObject<{
+    app: z.ZodNumber;
+    group_id: z.ZodString;
+    ring: z.ZodDefault<z.ZodArray<z.ZodString>>;
+    record: z.ZodOptional<z.ZodBoolean>;
+  }>;
+  const join: z.ZodObject<{ app: z.ZodNumber; stay: z.ZodOptional<z.ZodNumber> }>;
+  const leave: z.ZodObject<{ stay: z.ZodOptional<z.ZodNumber>; closing: z.ZodOptional<z.ZodBoolean> }>;
+  const people: z.ZodObject<{ app: z.ZodOptional<z.ZodNumber>; user_ids: z.ZodArray<z.ZodString> }>;
+  const lock: z.ZodObject<{ locked: z.ZodBoolean }>;
+  const host: z.ZodType<{ user_id?: string; next?: string | null }>;
+}
+
 /**
  * The call summary contract (SMART_COMMS_CALLS_ENGINEERING_GUIDE §4.10).
  *
