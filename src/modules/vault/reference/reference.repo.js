@@ -393,20 +393,20 @@ function repoFor(scope) {
   const readable = `${t("passage")} p JOIN ${t("file")} f USING (file_id) JOIN ${t("edition")} e USING (edition_id) JOIN ${t("document")} d USING (document_id)
         WHERE ${published}`;
 
-  /** The chapters of every text that can be read. */
+  /** The chapters of every text that can be read, its language, and whether it has a passage to answer with. */
   async function shelfChapters(db, within) {
     const { rows } = await db.query(
-      `SELECT f.file_id, f.pages, ${CHAPTERS} FROM ${t("file")} f JOIN ${t("edition")} e USING (edition_id) JOIN ${t("document")} d USING (document_id) WHERE ${published}`,
+      `SELECT f.file_id, f.pages, f.language, d.document_id, EXISTS (SELECT 1 FROM ${t("passage")} p WHERE p.file_id = f.file_id) AS answers, ${CHAPTERS} FROM ${t("file")} f JOIN ${t("edition")} e USING (edition_id) JOIN ${t("document")} d USING (document_id) WHERE ${published}`,
       [within],
     );
     return rows;
   }
 
-  /** How many passages can be read, and how many of them have each of `queries`. `within`: only the document of this file. */
-  async function having(db, queries, within) {
+  /** How many passages can be read, and how many of them have each of `queries`. `within`: only the document of this file; `files`: only these. */
+  async function having(db, queries, within, files = null) {
     const { rows } = await db.query(
-      `SELECT count(*)::int AS total${queries.map((_, i) => `, (count(*) FILTER (WHERE p.terms @@ $${i + 2}::tsquery))::int AS w${i}`).join("")} FROM ${readable}`,
-      [within, ...queries],
+      `SELECT count(*)::int AS total${queries.map((_, i) => `, (count(*) FILTER (WHERE p.terms @@ $${i + 3}::tsquery))::int AS w${i}`).join("")} FROM ${readable} AND ($2::uuid[] IS NULL OR p.file_id = ANY ($2))`,
+      [within, files, ...queries],
     );
     return { total: rows[0].total, counts: queries.map((_, i) => rows[0][`w${i}`]) };
   }
@@ -414,11 +414,11 @@ function repoFor(scope) {
   /**
    * The passages nearest a question. `weights` say what each of `queries` is
    * worth, together 1; `articles` the article it names; `vector` its meaning;
-   * `inside` the only pages to look at, as `{ file_id, first, last }`.
+   * `inside` the only pages to look at, as `{ file_id, first, last }`; `files` the only texts.
    * Every passage is compared (no index to miss one): a few thousand rows.
    */
-  async function nearest(db, { queries, weights, articles, vector, model, within, inside = null, limit }) {
-    const params = [within, articles, vector, model, limit, inside && JSON.stringify(inside)];
+  async function nearest(db, { queries, weights, articles, vector, model, within, inside = null, files = null, limit }) {
+    const params = [within, articles, vector, model, limit, inside && JSON.stringify(inside), files];
     const words = queries.map((q, i) => `(p.terms @@ $${params.push(q)}::tsquery)::int * $${params.push(weights[i])}::float8`).join(" + ") || "0";
     const { rows } = await db.query(
       `SELECT x.*, tsvector_to_array(p.terms) AS terms, w.words, w.unsure, w.places, f.language, d.document_id, d.title_en, d.title_fr, e.label
@@ -427,6 +427,7 @@ function repoFor(scope) {
              SELECT p.file_id, p.page, p.part, p.start_at, p.end_at, COALESCE(p.terms @@ $2::tsquery, false) AS head,
                     CASE WHEN p.model = $4 THEN 1 - (p.embedding <=> $3::vector) END AS similarity, ${words} AS said
                FROM ${readable}
+                AND ($7::uuid[] IS NULL OR p.file_id = ANY ($7))
                 AND ($6::jsonb IS NULL OR EXISTS (SELECT 1 FROM jsonb_to_recordset($6::jsonb) AS r(file_id uuid, first int, last int) WHERE r.file_id = p.file_id AND p.page BETWEEN r.first AND r.last))
            ) c ORDER BY said + head::int + 1.5 * COALESCE(similarity, 0) DESC, file_id, page, part LIMIT $5
          ) x JOIN ${t("passage")} p USING (file_id, page, part) JOIN ${t("page")} w USING (file_id, page) JOIN ${t("file")} f USING (file_id)

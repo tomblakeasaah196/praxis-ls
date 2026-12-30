@@ -65,8 +65,9 @@ jest.mock("../../src/services/ai/embeddings.service", () => {
     if (!v.some(Boolean)) v[asked ? 9 : 8] = 1;
     return v;
   };
-  const embedBatch = async (_c, texts) => (mockAi.away ? [] : (mockAi.texts.push(...texts), texts.map((t) => meaning(t))));
-  return { dim: 1536, embedBatch, embedOne: async (c, t) => ((await embedBatch(c, [t])).length ? meaning(t, true) : null), currentModel: async () => "test-model" };
+  // Somebody waits for the meaning of a question, so it has a time limit; a text of the shelf has none.
+  const embedBatch = async (_c, texts, options) => (mockAi.away ? [] : (mockAi.texts.push(...texts), texts.map((t) => meaning(t, Boolean(options)))));
+  return { dim: 1536, embedBatch, currentModel: async () => "test-model" };
 });
 jest.mock("../../src/modules/ai/governance/governance.service", () => ({
   ...jest.requireActual("../../src/modules/ai/governance/governance.service"),
@@ -830,6 +831,74 @@ d("the Learning library", () => {
       await learn();
       expect((await ask("How long is maternity leave?"))[0]).toMatchObject({ title_en: "Trial Decree", language: "fr", page: 2, sentence: LEAVE });
       await api().post(`/reference/own/editions/${doc.edition.edition_id}/publish`).expect(200);
+    });
+
+    it("asks each law in its own language, so one that exists in French only answers a question in English", async () => {
+      const { findInLearning } = require("../../src/modules/vault/reference/reference.ai");
+      files.regimesFr = await pdf(["Article 221. La durée de l'admission temporaire des marchandises est fixée à un (1) an par le bureau des douanes, et elles sont réexportées dans les délais."]);
+      files.regimesEn = await pdf(["Standard 12. The customs shall fix in each case the time limit for the goods in temporary admission, and the rights of the owner are those of the law."]);
+      files.ratesFr = await pdf(["Article 142. Le taux de la taxe sur la valeur ajoutée est fixé à dix-sept pour cent (17 %) par la loi, et il est le même dans les régions."]);
+      files.ratesEn = await pdf(["This first page of the law is about the offices of the tax service and the hours that they keep.", "Section 142. The rate of the value added tax shall be fixed at seventeen per cent (17 %) by the law, and it is the same in the regions."]);
+      const code = await published(api(), "Regimes Code", ["regimesFr"]);
+      const convention = await published(api(), "Regimes Convention", ["regimesEn"]);
+      const rates = await published(api(), "Rates Code", ["ratesFr", "ratesEn"]);
+      const asked = async (question, other_language) => findInLearning(companyA, { question, other_language }, { user_id: PERSON });
+      const docsOf = (out) => out.pages.map((p) => p.document.split(",")[0]);
+      const [EN, FR] = ["How long can goods stay in temporary admission?", "Combien de temps les marchandises peuvent-elles rester en admission temporaire ?"];
+      const rateEn = "What is the rate of value added tax?";
+      const rateFr = "Quel est le taux de la taxe sur la valeur ajoutée ?";
+      try {
+        // By words alone, then with the meanings too.
+        for (const away of [true, false]) {
+          mockAi.away = away;
+          expect(docsOf(await asked(EN))).toEqual(["Regimes Convention"]);
+          for (const both of [[EN, FR], [FR, EN]]) expect(docsOf(await asked(...both))).toContain("Regimes Code");
+          expect((await asked(EN, FR)).pages[0]).toMatchObject({ document: expect.stringContaining("Regimes Code"), page: 1, sentence: expect.stringMatching(/^Article 221\..+un \(1\) an/) });
+
+          // A law that can be read in the language of the question is given in it.
+          const english = await asked(rateEn, rateFr);
+          expect(english.pages).toEqual([expect.objectContaining({ document: expect.stringContaining("Rates Code"), page: 2, sentence: expect.stringMatching(/^Section 142\./) })]);
+          expect((await asked(rateFr, rateEn)).pages).toEqual([expect.objectContaining({ page: 1, sentence: expect.stringMatching(/^Article 142\./) })]);
+          // None of these is a scan, and the assistant is not told of one.
+          expect(english.how_to_answer).not.toMatch(/scan|hard to read/);
+
+          expect((await asked("What is for lunch today?", "Que mange-t-on à midi aujourd'hui ?")).pages).toEqual([]);
+          // Said twice in one language, it is asked once, of every text.
+          expect(docsOf(await asked(EN, "How long may goods remain in temporary admission?"))).toEqual(["Regimes Convention"]);
+        }
+      } finally {
+        for (const { document_id: id } of [code, convention, rates]) await api().delete(`/reference/own/${id}`).expect(200);
+      }
+    });
+
+    it("asks a document in the other language only when it has no edition in the reader's", async () => {
+      const { findPages } = require("../../src/modules/vault/reference/reference.find");
+      // The English edition of the first says it nowhere; the second has no English edition.
+      files.silentEn = await pdf(["This page of the law is about the inspection of the places of work and of the tools that are in use there."]);
+      const two = await published(api(), "Two Editions", ["labourFr", "silentEn"]);
+      const one = await published(api(), "One Edition", ["labourFr"]);
+      await learn();
+      const of = async (what) => {
+        const pages = await findPages((fn) => fn(companyA), what);
+        return pages.filter((p) => [two.document_id, one.document_id].includes(p.document_id)).map((p) => p.title_en);
+      };
+      // The others on the shelf that say the same.
+      const { rows: others } = await companyA.query("SELECT file_id FROM reference_file JOIN reference_edition USING (edition_id) WHERE live AND document_id <> ALL ($1)", [[two.document_id, one.document_id]]);
+      const shown = (live) => companyA.query("UPDATE reference_file SET live = $2 WHERE file_id = ANY ($1)", [others.map((r) => r.file_id), live]);
+      await shown(false);
+      try {
+        const [question, other] = ["Is there maternity leave for the worker?", "Y a-t-il un congé de maternité pour la salariée ?"];
+        expect(await of({ question, other })).toEqual(["One Edition"]);
+        expect(await of({ question: other, other: question })).toHaveLength(1);
+        // In one language only its meaning finds it, and the document with an English edition comes after.
+        expect(await of({ question })).toEqual(["One Edition"]);
+        await api().post(`/reference/own/${one.document_id}/unpublish`).expect(200);
+        expect(await of({ question, other })).toEqual([]);
+        expect(await of({ question })).toEqual(["Two Editions"]);
+      } finally {
+        await shown(true);
+        for (const { document_id: id } of [two, one]) await api().delete(`/reference/own/${id}`).expect(200);
+      }
     });
 
     it("answers from the text being read first", async () => {
