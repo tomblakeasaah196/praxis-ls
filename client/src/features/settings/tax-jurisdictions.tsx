@@ -53,10 +53,12 @@
 
 import { pageShell } from "@/lib/layout";
 import { IndexRow } from "@/components/ui/index-row";
+import { SortControl, UpdatedOn } from "@/components/list-order";
 import { localName, tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
 import { useToast } from "@/components/ui/toast";
 import { periodLabel } from "@/features/hr/payroll-shared";
+import { useListOrder } from "@/lib/list-order";
 import { errMsg, useList, useRefresh, useResource } from "@/lib/use-resource";
 import { tenant } from "@/lib/api-client";
 import { SearchSelect } from "@/components/ui/search-select";
@@ -1524,7 +1526,13 @@ type JurisdictionRow = Record<string, unknown> & { jurisdiction_id?: string };
 export function TaxJurisdictionsPage() {
   const can = useCan("MOD-07");
   const reload = useRefresh();
-  const { rows, error, loading } = useList<JurisdictionRow>("/tax-jurisdictions");
+  const { sort, ...order } = useListOrder("/tax-jurisdictions", "country_code", {
+    also: [
+      { by: "country_code", label: tr("Country"), as: "name" },
+      { by: "name", label: tr("Name"), as: "name" },
+    ],
+  });
+  const { rows, error, loading } = useList<JurisdictionRow>("/tax-jurisdictions", { sort });
   const [createOpen, setCreateOpen] = React.useState(false);
   const [q, setQ] = React.useState("");
 
@@ -1589,6 +1597,7 @@ export function TaxJurisdictionsPage() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
+            <SortControl order={order} />
             <IndexList>
               {loading ? (
                 <LoadingRow label={tr("Loading jurisdictions…")} />
@@ -1627,6 +1636,7 @@ export function TaxJurisdictionsPage() {
                           {String(r.country_code ?? "")} ·{" "}
                           {String(r.currency ?? "")}
                         </span>
+                        <UpdatedOn at={r.changed_at} />
                       </span>
                       <Pill tone={active ? "ok" : "mute"}>
                         {active ? tr("Active") : tr("Inactive")}

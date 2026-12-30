@@ -10,6 +10,7 @@ const repo = require("./vehicle_compliance.repo");
 const events = require("./vehicle_compliance.events");
 const { alertLevel } = require("./vehicle_compliance.rules");
 const { emitEvent, audit } = require("../../../shared/events/emit");
+const { sameList } = require("../../../shared/db/query-helpers");
 
 const ref = (id) => "vehicle_compliance:" + id;
 
@@ -18,7 +19,7 @@ module.exports = {
 
   async list(client, q) {
     const rows = await repo.list(client, q);
-    return rows.map((r) => ({ ...r, alert_level: alertLevel(r.days_left ?? null) }));
+    return sameList(rows, rows.map((r) => ({ ...r, alert_level: alertLevel(r.days_left ?? null) })));
   },
   get: (client, id) => repo.findById(client, id),
 

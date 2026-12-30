@@ -14,6 +14,7 @@
  */
 import { pageShell } from "@/lib/layout";
 import { IndexRow } from "@/components/ui/index-row";
+import { SortControl, UpdatedOn } from "@/components/list-order";
 import { tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
 import { useUrlTab } from "@/lib/use-url-tab";
@@ -230,6 +231,7 @@ export function FinancialDictionaryPage() {
           }
         >
           <IndexPane>
+            <SortControl order={register.order} />
             {/* Its own scroller beside a desktop's detail pane; on a phone the
                 list IS the page, so it flows with the page's one scroll. */}
             <IndexList>
@@ -256,6 +258,7 @@ export function FinancialDictionaryPage() {
                       <span className="block truncate text-xs text-muted-foreground">
                         {readerName(r.label_en, r.label_fr)}
                       </span>
+                      <UpdatedOn at={r.changed_at} />
                     </span>
                     <span className="flex shrink-0 items-center gap-1">
                       {r.is_active === false && (

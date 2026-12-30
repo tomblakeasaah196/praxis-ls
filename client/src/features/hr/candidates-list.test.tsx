@@ -47,6 +47,7 @@ vi.mock("@/lib/candidate-api", async () => {
 
 import { CandidatesList } from "./candidates-list";
 import type { CandidateRow } from "@/lib/candidate-api";
+import { forgetOrders } from "@/lib/list-order";
 import type { Vacancy } from "@/lib/hr-api";
 
 const row = (over: Partial<CandidateRow>): CandidateRow => ({
@@ -78,7 +79,7 @@ function serve(all: CandidateRow[], total?: number) {
     const role = u.searchParams.get("vacancy_id");
     const status = u.searchParams.get("status");
     const term = (u.searchParams.get("q") || "").toLowerCase();
-    const sort = u.searchParams.get("sort") || "recent";
+    const sort = u.searchParams.get("sort") || "-applied_at";
     let out = all.filter((r) => (!role ? true : role === "none" ? !r.vacancy_id : r.vacancy_id === role));
     if (status) out = out.filter((r) => r.status === status);
     if (term) {
@@ -124,6 +125,7 @@ function renderList(roleFilter = "") {
 }
 
 beforeEach(() => {
+  forgetOrders();
   paged.mockReset();
   paged.mockImplementation(serve(ROWS));
   bulkStatus.mockReset();
@@ -139,7 +141,7 @@ describe("CandidatesList", () => {
     // One page of twenty-five, newest first, asked of the server.
     expect(asked()[0]).toMatch(/limit=25/);
     expect(asked()[0]).toMatch(/offset=0/);
-    expect(asked()[0]).toMatch(/sort=recent/);
+    expect(asked()[0]).not.toMatch(/sort=/);
   });
 
   it("shows the stage counts of the role in view, from the server", async () => {
@@ -181,7 +183,7 @@ describe("CandidatesList", () => {
     renderList();
     await screen.findAllByText(/Marie Nguema/);
     expect(screen.getByText(/1 to 25 of 60/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: /Next/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
     await vi.waitFor(() => expect(asked().some((u) => /offset=25/.test(u))).toBe(true));
     await userEvent.type(screen.getByLabelText("Search candidates"), "9");
     await vi.waitFor(() => expect(asked().some((u) => /q=9/.test(u) && /offset=0/.test(u))).toBe(true));
@@ -190,7 +192,9 @@ describe("CandidatesList", () => {
   it("sorts on the server", async () => {
     renderList();
     await screen.findAllByText(/Marie Nguema/);
-    choose(screen.getByLabelText("Sort"), "name");
+    const sort = screen.getByRole("combobox", { name: "Sort by" });
+    expect(optionsOf(sort)).toEqual(expect.arrayContaining(["Applied, Newest First", "Updated, Newest First", "Next Interview, Soonest First", "AI Match, Highest First"]));
+    choose(sort, "name");
     await vi.waitFor(() => expect(asked().some((u) => /sort=name/.test(u))).toBe(true));
     await vi.waitFor(async () => expect(await names()).toEqual(["Awa Bello", "Marie Nguema", "Paul Ekane"]));
   });

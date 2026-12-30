@@ -12,7 +12,7 @@
  *   list     the register's filters
  */
 const { z } = require("zod");
-const { uuid } = require("./common");
+const { uuid, sort } = require("./common");
 
 const FILE_NEEDED = "Choose the client's file. If there is none yet, open it first.";
 const file = z.string({ error: FILE_NEEDED }).guid(FILE_NEEDED);
@@ -42,6 +42,7 @@ const list = z.object({
   quotation_id: uuid.optional(),
   /** The one a link opens on, or the deposit recorded on it: it comes first, whatever its age. */
   focus: uuid.optional(),
+  sort,
   limit: z.coerce.number().int().positive().optional(),
   offset: z.coerce.number().int().nonnegative().optional(),
   page: z.coerce.number().int().positive().optional(),

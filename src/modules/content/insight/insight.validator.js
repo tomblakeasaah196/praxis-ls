@@ -1,6 +1,7 @@
 "use strict";
 
 const { z } = require("zod");
+const { common } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
 const { KINDS } = require("./insight.kinds");
 
@@ -152,6 +153,7 @@ const schemas = {
     year: z.coerce.number().int().min(1990).max(2100).optional(),
     page: z.coerce.number().int().min(1).max(1000).optional(),
     per_page: z.coerce.number().int().min(1).max(50).optional(),
+    sort: common.sort,
   }).strict(),
   /**
    * The pin. `pinned_until` is an ISO date-time or null, and null is how a pin

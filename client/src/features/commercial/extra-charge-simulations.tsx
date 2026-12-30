@@ -54,7 +54,7 @@ type SimRow = SavedSimulation & Record<string, unknown>;
 export function ExtraChargeSimulationsPage() {
   const [tab, setTab] = useUrlTab(EXTRA_CHARGE_TABS, "simulations");
   const refresh = useRefresh();
-  const saved = useRegister<SimRow>("/extra-charge-simulations");
+  const saved = useRegister<SimRow>("/extra-charge-simulations", {}, { opensBy: "-created_at" });
   const rates = useResource(() => extraChargeRates(), []);
   const can = useCan("MOD-28");
   /** "new", or the saved one being looked at. */
@@ -76,8 +76,8 @@ export function ExtraChargeSimulationsPage() {
       className: "text-right",
       render: (r) => <span className="num">{r.result ? num(r.result.box_count) : ""}</span>,
     },
-    { key: "leave", label: tr("Leave the Port On"), className: "hidden md:table-cell", render: (r) => <span className="num">{dateFmt(r.gate_out)}</span> },
-    { key: "saved", label: tr("Saved On"), className: "hidden lg:table-cell", render: (r) => <span className="num">{dateFmt(r.created_at)}</span> },
+    { key: "leave", label: tr("Leave the Port On"), sort: "gate_out", className: "hidden md:table-cell", render: (r) => <span className="num">{dateFmt(r.gate_out)}</span> },
+    { key: "saved", label: tr("Saved On"), sort: "created_at", className: "hidden lg:table-cell", render: (r) => <span className="num">{dateFmt(r.created_at)}</span> },
     {
       key: "total",
       label: tr("Total Before VAT"),

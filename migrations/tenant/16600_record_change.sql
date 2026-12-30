@@ -3,7 +3,7 @@
 -- ============================================================================
 -- Depends on: immutable_ledger (0130), document_vault, milestone_instance,
 --             payment_allocation, payroll_run_item, client_request,
---             party_change_request, service_type_field_set.
+--             party_change_request, service_type_field_set, dictionary_item.
 --
 -- WHY. A register shows "Updated 16 Jan 2027" under each record and sorts by it,
 -- and a 360 says who changed the record last (owner, 30/12/2026). No column
@@ -94,7 +94,8 @@ about AS (
            ('treasury_account_document', 'treasury_account', 'treasury_account_id'),
            ('cost_entry', 'dossier', 'dossier_id'), ('tax_code', 'tax_jurisdiction', 'jurisdiction_id'),
            ('vehicle_compliance', 'vehicle', 'vehicle_id'),
-           ('payment_receipt', 'invoice', 'invoice_id'), ('advance', 'invoice', 'invoice_id')
+           ('payment_receipt', 'invoice', 'invoice_id'), ('advance', 'invoice', 'invoice_id'),
+           ('advance', 'deposit_invoice', 'deposit_invoice_id')
          ) AS inside(name, of_name, of_column) ON inside.name = line.name
    CROSS JOIN LATERAL (
      SELECT inside.of_name, v.of_id
@@ -121,6 +122,10 @@ about AS (
   UNION ALL
   SELECT line.*, 'service_type', s.service_type_id::text
     FROM line JOIN service_type_field_set s ON line.name = 'service_type_field_set' AND s.service_type_field_set_id::text = line.id
+  UNION ALL
+  SELECT line.*, 'dict', i.code::text
+    FROM line JOIN dictionary_item i ON line.name = 'expense_rate'
+     AND i.dictionary_item_id::text = COALESCE(line.after_json ->> 'dictionary_item_id', line.before_json ->> 'dictionary_item_id')
   UNION ALL
   SELECT line.*, 'currency', c.code
     FROM line CROSS JOIN LATERAL regexp_split_to_table(line.id, '-') AS c(code) WHERE line.name = 'fx' AND c.code <> 'XAF'

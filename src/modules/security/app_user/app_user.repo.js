@@ -10,6 +10,7 @@
 
 const { makeRepo } = require("../../../shared/crud/resource");
 const { updateOne, page, TOTAL_COL, listed, sameList } = require("../../../shared/db/query-helpers");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const crud = makeRepo({
   // SEC H3. app_user is on the passthrough validator, so PATCH /users/:id reached
@@ -325,6 +326,8 @@ async function getUserWithHash(client, id) {
   );
   return rows[0] || null;
 }
+const ORDER = sortable("app_user", "app_user", { name: "lower(full_name)", last_login_at: "last_login_at" });
+
 /**
  * Everybody with a login, A to Z.
  *
@@ -348,8 +351,8 @@ async function listUsersSafe(client, q = {}) {
   // is_ceo: the Users screen does not offer a non-CEO what only a CEO may do
   // to a CEO (D1), so each row says whether it is one.
   const { rows } = await client.query(
-    "SELECT " + SAFE_COLS + ", " + FROM_EMPLOYEE + ", EXISTS (SELECT 1 FROM user_role ur JOIN role r ON r.role_id = ur.role_id WHERE ur.user_id = app_user.user_id AND r.code = 'CEO') AS is_ceo, " + TOTAL_COL + " FROM app_user " +
-      "WHERE " + wh.join(" AND ") + " ORDER BY lower(full_name), user_id LIMIT $1 OFFSET $2",
+    "SELECT " + SAFE_COLS + ", " + FROM_EMPLOYEE + ", EXISTS (SELECT 1 FROM user_role ur JOIN role r ON r.role_id = ur.role_id WHERE ur.user_id = app_user.user_id AND r.code = 'CEO') AS is_ceo, " + ORDER.changed + ", " + TOTAL_COL + " FROM app_user " +
+      "WHERE " + wh.join(" AND ") + ` ORDER BY ${ORDER.by(q, "lower(full_name)")}, user_id LIMIT $1 OFFSET $2`,
     params,
   );
   const users = listed(rows, { limit, offset });

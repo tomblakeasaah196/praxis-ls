@@ -14,11 +14,13 @@ import { Button } from "@/components/ui/button";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { Callout } from "@/components/ui/callout";
 import { IndexRow } from "@/components/ui/index-row";
+import { SortControl, UpdatedOn } from "@/components/list-order";
 import { AccessLink } from "@/components/ui/access-link";
 import { ErrorState, LoadingRow, EmptyState } from "@/components/ui/states";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { usePrompt } from "@/components/ui/use-prompt";
 import { useToast } from "@/components/ui/toast";
+import { useListOrder } from "@/lib/list-order";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { useCan } from "@/lib/route-access";
 import { dateFmt, dateTimeFmt } from "@/lib/format";
@@ -49,12 +51,16 @@ export function ApplicationsList({
   onOpen: (id: string) => void;
   version?: number;
 }) {
-  const rows = useResource(() => api.listApplications("OPEN"), [version]);
+  const { sort, ...order } = useListOrder("/client-applications", "", {
+    opensAs: tr("To Decide First"),
+    also: [{ by: "submitted_at", label: tr("Received") }],
+  });
+  const rows = useResource(() => api.listApplications("OPEN", sort), [version, sort]);
   if (rows.error) return <ErrorState message={rows.error} />;
   if (rows.loading && !rows.data) return <LoadingRow label={tr("Loading…")} />;
-  const list = (rows.data || [])
-    .slice()
-    .sort((a, b) => order(a.status) - order(b.status));
+  const list = sort
+    ? rows.data || []
+    : (rows.data || []).slice().sort((a, b) => turn(a.status) - turn(b.status));
   if (!list.length) {
     return (
       <EmptyState
@@ -66,40 +72,45 @@ export function ApplicationsList({
     );
   }
   return (
-    <div className="space-y-1 rounded-lg border p-1">
-      {list.map((a) => (
-        <IndexRow
-          key={a.client_application_id}
-          selected={false}
-          onClick={() => onOpen(a.client_application_id)}
-          className="items-center justify-between gap-3"
-        >
-          <span className="min-w-0">
-            <span className="block truncate font-medium">{a.company_name}</span>
-            <span className="block truncate text-xs text-muted-foreground">
-              {[
-                a.ref,
-                countryName(a.country_code),
-                a.entity_name,
-                a.submitted_at ? dateFmt(a.submitted_at) : null,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
+    <>
+      {list.length > 1 && <SortControl order={order} className="mb-2 justify-end" />}
+      <div className="space-y-1 rounded-lg border p-1">
+        {list.map((a) => (
+          <IndexRow
+            key={a.client_application_id}
+            selected={false}
+            onClick={() => onOpen(a.client_application_id)}
+            className="items-center justify-between gap-3"
+          >
+            <span className="min-w-0">
+              <span className="block truncate font-medium">{a.company_name}</span>
+              <span className="block truncate text-xs text-muted-foreground">
+                {[
+                  a.ref,
+                  countryName(a.country_code),
+                  a.entity_name,
+                  a.submitted_at ? dateFmt(a.submitted_at) : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+              <UpdatedOn at={a.changed_at} />
             </span>
-          </span>
-          <span className="flex shrink-0 items-center gap-2">
-            {a.possible_matches && a.possible_matches.length ? (
-              <Pill tone="warn">{tr("Possible Duplicate")}</Pill>
-            ) : null}
-            <StatusPill status={a.status} />
-          </span>
-        </IndexRow>
-      ))}
-    </div>
+            <span className="flex shrink-0 items-center gap-2">
+              {a.possible_matches && a.possible_matches.length ? (
+                <Pill tone="warn">{tr("Possible Duplicate")}</Pill>
+              ) : null}
+              <StatusPill status={a.status} />
+            </span>
+          </IndexRow>
+        ))}
+      </div>
+    </>
   );
 }
 
-const order = (s: api.ApplicationStatus) =>
+/** What is waiting for us, before what waits for the client. */
+const turn = (s: api.ApplicationStatus) =>
   ({
     SUBMITTED: 0,
     RETURNED: 1,

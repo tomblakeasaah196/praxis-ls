@@ -22,6 +22,7 @@ import * as React from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { pageShell } from "@/lib/layout";
 import { tr, tv } from "@/lib/i18n";
+import { useListOrder } from "@/lib/list-order";
 import { useResource } from "@/lib/use-resource";
 import { money, moneyCompact, num } from "@/lib/format";
 import { useCan, useCanOpenRoute } from "@/lib/route-access";
@@ -36,6 +37,7 @@ import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { SplitPane } from "@/components/ui/split-pane";
 import { IndexList, IndexPane } from "@/components/ui/index-pane";
 import { IndexRow } from "@/components/ui/index-row";
+import { SortControl, UpdatedOn } from "@/components/list-order";
 import { Pill } from "@/components/ui/pill";
 import { Pagination } from "@/components/ui/pagination";
 import { MoreMenu } from "@/components/ui/more-menu";
@@ -93,6 +95,7 @@ function LeadIndexRow({ r, selected, onOpen, moneyVisible }: { r: LeadRow; selec
           )}
           {value ? <span className="num shrink-0">{value}</span> : null}
         </span>
+        <UpdatedOn at={r.changed_at} />
       </span>
     </IndexRow>
   );
@@ -120,8 +123,18 @@ export function LeadsPage() {
   // A new filter starts at the first page.
   React.useEffect(() => setPage(0), [view, due, hasValue, q]);
 
-  const query: LeadListQuery = { view, due, has_value: hasValue, q, limit: PAGE, offset: page * PAGE };
-  const res = useResource(() => listLeads(query), [view, due, hasValue, q, page]);
+  // The soonest next step first; what was archived, the latest first.
+  const archived = view === "archived";
+  const { sort, ...order } = useListOrder("/leads", archived ? "" : "next_step_due_at", {
+    opensAs: archived ? tv("{{what}}, Newest First", { what: tr("Archived") }) : undefined,
+    also: [
+      { by: "next_step_due_at", label: tr("Next Step"), as: "due" },
+      { by: "name", label: tr("Company"), as: "name" },
+    ],
+    restart: () => setPage(0),
+  });
+  const query: LeadListQuery = { view, due, has_value: hasValue, q, sort, limit: PAGE, offset: page * PAGE };
+  const res = useResource(() => listLeads(query), [view, due, hasValue, q, sort, page]);
   const rows = res.data?.rows ?? null;
   const tiles = res.data?.tiles ?? null;
   const moneyVisible = Boolean(tiles?.money_visible);
@@ -144,7 +157,7 @@ export function LeadsPage() {
   React.useEffect(() => {
     if (selId || asking) return;
     if (askedId && asked) openCompany(asked);
-    else if (rows && rows.length && isDesktopNow()) setSelId(rows[0].lead_id);
+    else if (rows && rows.length && isDesktopNow()) openCompany(rows[0]);
     // `asked` is a new object on every render; its id is what decides.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, selId, asking, askedId]);
@@ -289,6 +302,7 @@ export function LeadsPage() {
             sheetTitle={selected ? selected.company_name : null}
           >
             <IndexPane>
+              <SortControl order={order} />
               <IndexList>
                 {rows === null ? (
                   <LoadingRow label={tr("Loading…")} />
@@ -331,7 +345,7 @@ export function LeadsPage() {
                   />
                 ) : (
                   rows.map((r) => (
-                    <LeadIndexRow key={r.lead_id} r={r} selected={r.lead_id === selId} onOpen={() => setSelId(r.lead_id)} moneyVisible={moneyVisible} />
+                    <LeadIndexRow key={r.lead_id} r={r} selected={r.lead_id === selId} onOpen={() => openCompany(r)} moneyVisible={moneyVisible} />
                   ))
                 )}
               </IndexList>

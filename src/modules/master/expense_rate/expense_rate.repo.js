@@ -23,6 +23,12 @@ const SELECT = `
     LEFT JOIN rate_provider rp ON rp.rate_provider_id = er.rate_provider_id
     LEFT JOIN dictionary_ref ct ON ct.ref_id = er.container_type_ref_id`;
 
+/** What the audit trail calls the dictionary line a rate is set on. */
+async function lineRef(client, dictionaryItemId) {
+  const { rows } = await client.query("SELECT code FROM dictionary_item WHERE dictionary_item_id = $1", [dictionaryItemId]);
+  return rows[0] ? `dict:${rows[0].code}` : null;
+}
+
 async function forItem(client, dictionaryItemId) {
   const { rows } = await client.query(`${SELECT} WHERE er.dictionary_item_id = $1 ORDER BY er.effective_from DESC`, [dictionaryItemId]);
   return rows;
@@ -183,4 +189,4 @@ async function closedBefore(c, rate, dayBefore) {
 const setWindowEnd = (c, id, effectiveTo) =>
   updateOne(c, "expense_rate", "expense_rate_id", id, { effective_to: effectiveTo }, "*", WRITABLE);
 
-module.exports = { insert, get, forItem, update, remove, list, listDictionaryItems, seriesFrom, closedBefore, setWindowEnd, listProviders, listContainerTypes, lineVat, vatNoteCandidates };
+module.exports = { insert, get, lineRef, forItem, update, remove, list, listDictionaryItems, seriesFrom, closedBefore, setWindowEnd, listProviders, listContainerTypes, lineVat, vatNoteCandidates };

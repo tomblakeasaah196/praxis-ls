@@ -12,9 +12,12 @@ import { UploadProgress } from "@/components/ui/upload-progress";
 import { useUpload } from "@/lib/use-upload";
 import { fileToDataUrl } from "@/lib/image-compress";
 import { PageHeader } from "@/components/data-list";
+import { SortControl, UpdatedOn } from "@/components/list-order";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { EmptyState, ErrorState } from "@/components/ui/states";
+import { Pagination } from "@/components/ui/pagination";
 import { SkeletonTable } from "@/components/ui/skeleton";
+import { useRegister } from "@/lib/use-register";
 import { errMsg, useList, useRefresh, type Row } from "@/lib/use-resource";
 import { useSeedOnOpen } from "@/lib/use-seed-on-open";
 import type { Client } from "@/lib/masterdata-api";
@@ -522,8 +525,13 @@ export function StoryForm({
 export function SuccessStoriesPage() {
   const can = useCan("MOD-26");
   const reload = useRefresh();
-  const { rows, error } = useList("/success-stories");
   const [filter, setFilter] = React.useState("");
+  const stories = useRegister<Row>(
+    "/success-stories",
+    { status: filter || undefined },
+    { opensBy: "-date", also: [{ by: "date", label: tr("Date") }], bringForward: false },
+  );
+  const { rows, error } = stories;
   const [formOpen, setFormOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<StoryFormRow | null>(null);
   const [rowBusy, setRowBusy] = React.useState<string | null>(null);
@@ -555,11 +563,6 @@ export function SuccessStoriesPage() {
     }
   }
 
-  const filtered = React.useMemo(
-    () => (rows || []).filter((row) => !filter || storyStatus(row) === filter),
-    [rows, filter],
-  );
-
   return (
     <section className={pageShell.wide}>
       <PageHeader
@@ -573,46 +576,51 @@ export function SuccessStoriesPage() {
         <Chips label="Filter stories by status" value={filter} options={STORY_FILTERS} onChange={setFilter} />
       </div>
       {rowError && <div className="mb-3"><ErrorState message={rowError} /></div>}
-      {error ? <ErrorState message={error} /> : rows === null ? <SkeletonTable /> : filtered.length === 0 ? (
+      {error ? <ErrorState message={error} /> : rows === null ? <SkeletonTable /> : rows.length === 0 ? (
         <EmptyState
-          title={rows.length ? "No stories match" : "No success stories yet"}
-          hint={rows.length ? "Try another filter." : "Build the first story from one or more completed operations files."}
+          title={filter ? "No stories match" : "No success stories yet"}
+          hint={filter ? "Try another filter." : "Build the first story from one or more completed operations files."}
         />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
-          {filtered.map((row) => {
-            const id = String(row.success_story_id);
-            const status = storyStatus(row);
-            return (
-              <div key={id} className="lux-card flex flex-col p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <p className="text-sm font-semibold text-foreground">{cell(row.title)}</p>
-                  <StatusPill status={status} />
+        <>
+          {stories.total > 1 && <SortControl order={stories.order} className="mb-2 justify-end" />}
+          <div className="grid gap-3 sm:grid-cols-2">
+            {rows.map((row) => {
+              const id = String(row.success_story_id);
+              const status = storyStatus(row);
+              return (
+                <div key={id} className="lux-card flex flex-col p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-sm font-semibold text-foreground">{cell(row.title)}</p>
+                    <StatusPill status={status} />
+                  </div>
+                  {row.summary ? <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{cell(row.summary)}</p> : null}
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {row.is_published ? `Published ${dateFmt(row.published_at)}` : `Created ${dateFmt(row.created_at)}`}
+                  </p>
+                  <UpdatedOn at={row.changed_at} />
+                  {/* PATCH /success-stories/:id is MOD-26 `edit`; sign-off, publish and unpublish are `approve`. */}
+                  {((!row.is_published && can("edit")) ||
+                    (["DRAFT", "SIGNED_OFF", "PUBLISHED"].includes(status) && can("approve"))) && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {!row.is_published && can("edit") && <Button size="sm" variant="ghost" loading={rowBusy === id} onClick={() => openEdit(id)}>{tr("Edit")}</Button>}
+                    {status === "DRAFT" && can("approve") && (
+                      <Button size="sm" variant="outline" loading={rowBusy === id} onClick={() => act(id, () => tenant(`/success-stories/${id}/sign-off`, { method: "POST", body: {} }))}>{tr("Sign off")}</Button>
+                    )}
+                    {status === "SIGNED_OFF" && can("approve") && (
+                      <Button size="sm" loading={rowBusy === id} onClick={() => act(id, () => tenant(`/success-stories/${id}/publish`, { method: "POST", body: {} }))}>Publish</Button>
+                    )}
+                    {status === "PUBLISHED" && can("approve") && (
+                      <Button size="sm" variant="ghost" loading={rowBusy === id} onClick={() => act(id, () => tenant(`/success-stories/${id}/unpublish`, { method: "POST", body: {} }))}>Unpublish</Button>
+                    )}
+                  </div>
+                  )}
                 </div>
-                {row.summary ? <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{cell(row.summary)}</p> : null}
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {row.is_published ? `Published ${dateFmt(row.published_at)}` : `Created ${dateFmt(row.created_at)}`}
-                </p>
-                {/* PATCH /success-stories/:id is MOD-26 `edit`; sign-off, publish and unpublish are `approve`. */}
-                {((!row.is_published && can("edit")) ||
-                  (["DRAFT", "SIGNED_OFF", "PUBLISHED"].includes(status) && can("approve"))) && (
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {!row.is_published && can("edit") && <Button size="sm" variant="ghost" loading={rowBusy === id} onClick={() => openEdit(id)}>{tr("Edit")}</Button>}
-                  {status === "DRAFT" && can("approve") && (
-                    <Button size="sm" variant="outline" loading={rowBusy === id} onClick={() => act(id, () => tenant(`/success-stories/${id}/sign-off`, { method: "POST", body: {} }))}>{tr("Sign off")}</Button>
-                  )}
-                  {status === "SIGNED_OFF" && can("approve") && (
-                    <Button size="sm" loading={rowBusy === id} onClick={() => act(id, () => tenant(`/success-stories/${id}/publish`, { method: "POST", body: {} }))}>Publish</Button>
-                  )}
-                  {status === "PUBLISHED" && can("approve") && (
-                    <Button size="sm" variant="ghost" loading={rowBusy === id} onClick={() => act(id, () => tenant(`/success-stories/${id}/unpublish`, { method: "POST", body: {} }))}>Unpublish</Button>
-                  )}
-                </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+          <Pagination {...stories.pagination} />
+        </>
       )}
       <StoryForm open={formOpen} editing={editing} onClose={() => setFormOpen(false)} onSaved={reload} />
     </section>

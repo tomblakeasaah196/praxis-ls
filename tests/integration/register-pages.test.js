@@ -13,6 +13,9 @@
  *   - a page holds 50, says how many there are, and the next holds the ten others;
  *   - the newest is on top by the date the PAPER carries, not the day it was saved;
  *   - the record a link points at comes first, whatever its age;
+ *   - sorted the other way, all 60 are the other way round, not the 50 of a page;
+ *   - each says the day a person last changed it, and the last changed is found
+ *     on top when the reader asks for it;
  *   - the figures above it count all 60.
  *
  * The database is shared with every other suite, so nothing is assumed of what
@@ -22,11 +25,12 @@
  * otherwise. Everything happens in one transaction that is rolled back.
  */
 
+const LISTS = require("../helpers/register-lists");
+
 const hasDb = !!process.env.DATABASE_URL;
 const d = hasDb ? describe : describe.skip;
 
 const N = 60;
-const at = (p) => require(`../../src/modules/${p}`);
 
 /**
  * 1 is the newest paper, 60 the oldest. Where a paper has a date of its own,
@@ -40,183 +44,158 @@ const SAVED_BACKWARDS = `now() - (${N + 1} - n) * interval '1 hour'`;
 /** [entity, client, supplier, place, vehicle, journal, period, bank, cash box]: what a seed calls $1 to $9. */
 let party;
 
+/** By the address its page asks; what that calls is in tests/helpers/register-lists.js. */
 const REGISTERS = {
-  invoices: {
+  "/final-invoices": {
     seed: `INSERT INTO invoice (entity_id, client_id, type, status, issued_on, total_ttc, created_at)
            SELECT $1, $2, 'FINAL', CASE WHEN n > 5 THEN 'POSTED_LOCKED' ELSE 'DRAFT' END, ${PAPER}, 1000, ${SAVED_BACKWARDS} FROM generate_series(1, ${N}) n RETURNING invoice_id AS id`,
-    list: (c, q) => at("finance/final_invoice/final_invoice.service").listPaged(c, q),
     id: "invoice_id",
     figures: { drafts: 5, billed: N * 1000 },
   },
-  "credit notes": {
+  "/credit-notes": {
     seed: `INSERT INTO invoice (entity_id, client_id, type, status, issued_on, total_ttc, created_at)
            SELECT $1, $2, 'CREDIT_NOTE', 'DRAFT', ${PAPER}, 1000, ${SAVED_BACKWARDS} FROM generate_series(1, ${N}) n RETURNING invoice_id AS id`,
-    list: (c, q) => at("finance/credit_note/credit_note.service").list(c, q),
     id: "invoice_id",
     figures: { drafts: N },
   },
-  journals: {
+  "/journal-entries": {
     seed: `INSERT INTO journal_entry (journal_id, entity_id, period_id, entry_no, entry_date, created_at)
            SELECT $6, $1, $7, n, ${PAPER}, ${SAVED_BACKWARDS} FROM generate_series(1, ${N}) n RETURNING entry_id AS id`,
-    list: (c, q) => at("finance/journal_entry/journal_entry.service").listPaged(c, q),
     id: "entry_id",
     figures: { validated: 0 },
   },
-  assets: {
+  "/assets": {
     seed: `INSERT INTO asset (entity_id, label, acquisition_cost, useful_life_months, acquired_on, created_at)
            SELECT $1, 'Forklift ' || n, 1000, 60, ${PAPER}, ${SAVED_BACKWARDS} FROM generate_series(1, ${N}) n RETURNING asset_id AS id`,
-    list: (c, q) => at("finance/asset/asset.service").list(c, q),
     id: "asset_id",
     figures: { cost: N * 1000 },
   },
-  "tax returns": {
+  "/tax/declarations": {
     seed: `INSERT INTO tax_declaration (entity_id, kind, period_code, created_at)
            SELECT $1, 'TVA', to_char(CURRENT_DATE + (1000 - n) * interval '1 month', 'YYYY-MM'), ${SAVED_BACKWARDS} FROM generate_series(1, ${N}) n RETURNING tax_declaration_id AS id`,
-    list: (c, q) => at("finance/tax_declaration/tax_declaration.service").listDeclarations(c, q),
     id: "tax_declaration_id",
     linked: false,
   },
-  "supplier invoices": {
+  "/supplier-invoices": {
     // Fifty-five in the books, each still owing 800 of its 1,000; a draft owes nothing yet.
     seed: `INSERT INTO supplier_invoice (entity_id, supplier_id, status, invoice_date, amount_ttc, amount_paid, created_at)
            SELECT $1, $3, CASE WHEN n > 5 THEN 'POSTED_LOCKED' ELSE 'DRAFT' END, ${PAPER}, 1000, CASE WHEN n > 5 THEN 200 ELSE 0 END, ${SAVED_BACKWARDS}
              FROM generate_series(1, ${N}) n RETURNING supplier_invoice_id AS id`,
-    list: (c, q) => at("procurement/supplier_invoice/supplier_invoice.service").list(c, q),
     id: "supplier_invoice_id",
     figures: { posted: 55, owed: 55 * 800 },
     names: { supplier_name: "Register Supplier" },
   },
-  "purchase orders": {
+  "/purchase-orders": {
     seed: `INSERT INTO purchase_order (entity_id, supplier_id, status, total_ttc, created_at)
            SELECT $1, $3, CASE WHEN n > 5 THEN 'APPROVED_LOCKED' ELSE 'DRAFT' END, 1000, ${SAVED} FROM generate_series(1, ${N}) n RETURNING po_id AS id`,
-    list: (c, q) => at("procurement/purchase_order/purchase_order.service").list(c, q),
     id: "po_id",
     figures: { approved: 55, spend: N * 1000, unpriced: 0 },
     names: { supplier_name: "Register Supplier" },
   },
-  "purchase requests": {
+  "/purchase-requests": {
     seed: `INSERT INTO purchase_request (status, created_at)
            SELECT CASE WHEN n > 55 THEN 'APPROVED' ELSE 'DRAFT' END, ${SAVED} FROM generate_series(1, ${N}) n RETURNING pr_id AS id`,
-    list: (c, q) => at("procurement/purchase_request/purchase_request.service").list(c, q),
     id: "pr_id",
     figures: { approved: 5 },
   },
-  "goods received": {
+  "/goods-received": {
     seed: `INSERT INTO goods_received_note (received_on, created_at)
            SELECT ${PAPER}, ${SAVED_BACKWARDS} FROM generate_series(1, ${N}) n RETURNING grn_id AS id`,
-    list: (c, q) => at("procurement/goods_received/goods_received.service").list(c, q),
     id: "grn_id",
   },
-  "payment requests": {
+  "/cash-requests": {
     seed: `INSERT INTO cash_request (created_at) SELECT ${SAVED} FROM generate_series(1, ${N}) n RETURNING cash_request_id AS id`,
-    list: (c, q) => at("costing/cash_request/cash_request.service").list(c, q),
     id: "cash_request_id",
   },
-  "cash advances": {
+  "/regie": {
     seed: `INSERT INTO regie_advance (amount, issued_on, created_at)
            SELECT 1000, ${PAPER}, ${SAVED_BACKWARDS} FROM generate_series(1, ${N}) n RETURNING regie_advance_id AS id`,
-    list: (c, q) => at("costing/regie/regie.service").list(c, q),
     id: "regie_advance_id",
   },
-  "costing sheets": {
+  "/costings": {
     seed: `INSERT INTO costing (created_at) SELECT ${SAVED} FROM generate_series(1, ${N}) n RETURNING costing_id AS id`,
-    list: (c, q) => at("costing/costing/costing.service").listPaged(c, q),
     id: "costing_id",
   },
-  transfers: {
+  "/treasury-transfers": {
     // The date it was received, else sent, else planned for: the one it shows.
     seed: `INSERT INTO treasury_transfer (entity_id, source_account_id, target_account_id, amount, target_amount, planned_on, created_at)
            SELECT $1, $8, $9, 1000, 1000, ${PAPER}, ${SAVED_BACKWARDS} FROM generate_series(1, ${N}) n RETURNING treasury_transfer_id AS id`,
-    list: (c, q) => at("treasury/treasury_transfer/treasury_transfer.service").list(c, q),
     id: "treasury_transfer_id",
     linked: false,
   },
-  receipts: {
+  "/receivables": {
     seed: `INSERT INTO payment_receipt (client_id, method, amount, received_on, created_at)
            SELECT $2, 'BANK', 1000, ${PAPER}, ${SAVED_BACKWARDS} FROM generate_series(1, ${N}) n RETURNING receipt_id AS id`,
-    list: (c, q) => at("finance/smart_receivables/smart_receivables.service").listPaged(c, q),
     id: "receipt_id",
     names: { client_name: "Register Client" },
   },
-  "extra charges": {
+  "/extra-charge-simulations": {
     seed: `INSERT INTO extra_charge_simulation (created_at) SELECT ${SAVED} FROM generate_series(1, ${N}) n RETURNING extra_charge_simulation_id AS id`,
-    list: (c, q) => at("commercial/extra_charge_simulation/extra_charge_simulation.service").list(c, q),
     id: "extra_charge_simulation_id",
   },
-  "goods in": {
+  "/inbound": {
     seed: `INSERT INTO grn_inbound (putaway_location, created_at) SELECT $4, ${SAVED} FROM generate_series(1, ${N}) n RETURNING grn_inbound_id AS id`,
-    list: (c, q) => at("wms/inbound/inbound.service").list(c, q),
     id: "grn_inbound_id",
     names: { zone: "REG", bin: "09" },
   },
-  "stock items": {
+  "/inventory": {
     seed: `INSERT INTO inventory_item (description, location_id, created_at) SELECT 'Pallet ' || n, $4, ${SAVED} FROM generate_series(1, ${N}) n RETURNING inventory_item_id AS id`,
-    list: (c, q) => at("wms/inventory/inventory.service").list(c, q),
     id: "inventory_item_id",
     names: { zone: "REG", bin: "09" },
   },
-  "stock counts": {
+  "/cycle-counts": {
     seed: `INSERT INTO cycle_count (location_id, created_at) SELECT $4, ${SAVED} FROM generate_series(1, ${N}) n RETURNING cycle_count_id AS id`,
-    list: (c, q) => at("wms/cycle_count/cycle_count.service").list(c, q),
     id: "cycle_count_id",
     names: { zone: "REG", bin: "09" },
   },
-  "goods out": {
+  "/outbound": {
     seed: `INSERT INTO outbound_order (created_at) SELECT ${SAVED} FROM generate_series(1, ${N}) n RETURNING outbound_order_id AS id`,
-    list: (c, q) => at("wms/outbound/outbound.service").list(c, q),
     id: "outbound_order_id",
   },
-  "work orders": {
+  "/work-orders": {
     seed: `INSERT INTO work_order (kind, vehicle_id, opened_on, created_at)
            SELECT 'CORRECTIVE', $5, ${PAPER}, ${SAVED_BACKWARDS} FROM generate_series(1, ${N}) n RETURNING work_order_id AS id`,
-    list: (c, q) => at("fleet/work_order/work_order.service").list(c, q),
     id: "work_order_id",
     names: { registration: "REG 001 CM" },
   },
-  "fuel fills": {
+  "/fuel": {
     seed: `INSERT INTO fuel_log (vehicle_id, odometer, litres, cost, created_at)
            SELECT $5, 10000 - n * 100, 40, 30000, ${SAVED} FROM generate_series(1, ${N}) n RETURNING fuel_log_id AS id`,
     // The screen adds up one vehicle's fills.
     asks: () => ({ vehicle_id: party[4] }),
-    list: (c, q) => at("fleet/fuel_log/fuel_log.service").list(c, q),
     id: "fuel_log_id",
     figures: { litres: N * 40, cost: N * 30000, first_km: 10000 - N * 100, last_km: 9900 },
     names: { registration: "REG 001 CM" },
   },
-  incidents: {
+  "/incidents": {
     seed: `INSERT INTO fleet_incident (vehicle_id, occurred_at, created_at)
            SELECT $5, ${PAPER}, ${SAVED_BACKWARDS} FROM generate_series(1, ${N}) n RETURNING fleet_incident_id AS id`,
-    list: (c, q) => at("fleet/incident/incident.service").list(c, q),
     id: "fleet_incident_id",
     names: { registration: "REG 001 CM" },
   },
-  dispatches: {
-    seed: `INSERT INTO fleet_dispatch (vehicle_id, created_at) SELECT $5, ${SAVED} FROM generate_series(1, ${N}) n RETURNING fleet_dispatch_id AS id`,
-    list: (c, q) => at("fleet/fleet_dispatch/fleet_dispatch.service").list(c, q),
+  "/dispatch": {
+    seed: `INSERT INTO fleet_dispatch (vehicle_id, created_at, check_out_at) SELECT $5, ${SAVED}, ${SAVED} FROM generate_series(1, ${N}) n RETURNING fleet_dispatch_id AS id`,
     id: "fleet_dispatch_id",
     names: { registration: "REG 001 CM" },
   },
-  licences: {
+  "/drivers": {
     order: "the next to expire on top",
     seed: `INSERT INTO driver_license (license_class, expires_on, created_at)
            SELECT 'C', CURRENT_DATE - 10000 + n::int, ${SAVED_BACKWARDS} FROM generate_series(1, ${N}) n RETURNING driver_license_id AS id`,
-    list: (c, q) => at("fleet/driver/driver.service").list(c, q),
     id: "driver_license_id",
   },
   // People and things are looked for by name, so theirs stays A to Z.
-  vehicles: {
+  "/vehicles": {
     order: "A to Z",
     seed: `INSERT INTO vehicle (registration, created_at) SELECT '000 ' || lpad(n::text, 3, '0'), ${SAVED_BACKWARDS} FROM generate_series(1, ${N}) n RETURNING vehicle_id AS id`,
-    list: (c, q) => at("fleet/vehicle/vehicle.service").list(c, q),
     id: "vehicle_id",
   },
-  users: {
+  "/users": {
     order: "A to Z",
     asks: () => ({ q: "Register Person" }),
     seed: `INSERT INTO app_user (email, full_name, password_hash, status, created_at)
            SELECT 'register' || n || '@example.test', 'Register Person ' || lpad(n::text, 3, '0'), 'x', CASE WHEN n <= 55 THEN 'ACTIVE' ELSE 'SUSPENDED' END, ${SAVED_BACKWARDS}
              FROM generate_series(1, ${N}) n RETURNING user_id AS id`,
-    list: (c, q) => at("security/app_user/app_user.service").listUsers(c, q),
     id: "user_id",
     linked: false,
   },
@@ -263,13 +242,26 @@ d("every register, past its first page (real Postgres)", () => {
   };
   /** The page as its screen reads it, whichever of the two shapes the service answers. */
   const asked = async (r, q = {}) => {
-    const out = await r.list(c, { ...(r.asks ? r.asks() : {}), ...q });
+    const out = await LISTS[r.address].list(c, { ...(r.asks ? r.asks() : {}), ...q });
     return Array.isArray(out)
       ? { rows: out, total: out._total, figures: out._figures }
       : { rows: out.rows, total: out.total, figures: out.figures };
   };
 
-  describe.each(Object.entries(REGISTERS))("%s", (_name, r) => {
+  /** Which of `ids` come in what order when every page is read. */
+  const through = async (r, ids, sort) => {
+    const found = [];
+    for (let offset = 0, total = 1; offset < total; offset += 200) {
+      // eslint-disable-next-line no-await-in-loop
+      const page = await asked(r, { sort, limit: 200, offset });
+      total = page.total;
+      found.push(...page.rows.map((x) => x[r.id]).filter((id) => ids.includes(id)));
+    }
+    return found;
+  };
+
+  describe.each(Object.entries(REGISTERS))("%s", (address, entry) => {
+    const r = { ...entry, address };
     let ids; // in the order the register shows them
     let before; // what it held already
     beforeAll(async () => {
@@ -309,13 +301,37 @@ d("every register, past its first page (real Postgres)", () => {
         for (const row of (await asked(r)).rows) expect(row).toMatchObject(r.names);
       });
     }
+
+    test("sorted the other way by what it opens by, all of it turns round, not the page", async () => {
+      const { sorts: [opensBy] } = LISTS[address];
+      // Newest first, or A to Z and the next to expire.
+      const [asItOpens, turned] = r.order ? [opensBy, `-${opensBy}`] : [`-${opensBy}`, opensBy];
+      expect(await through(r, ids, asItOpens)).toEqual(ids);
+      expect(await through(r, ids, turned)).toEqual([...ids].reverse());
+    });
+
+    test("the last one somebody changed is on top when asked for, and says which day", async () => {
+      const [older, last] = [ids[N - 1], ids[N - 2]];
+      const { kind } = LISTS[address];
+      for (const [id, inDays] of [[older, 2000], [last, 1500], [last, 2001]]) {
+        // eslint-disable-next-line no-await-in-loop
+        await c.query("INSERT INTO record_change (entity_ref, changed_at) VALUES ($1, now() + $2 * interval '1 day')", [`${kind}:${id}`, inDays]);
+      }
+      const { rows } = await asked(r, { sort: "-changed_at" });
+      expect(rows.slice(0, 2).map((x) => x[r.id])).toEqual([last, older]);
+      const ahead = async (n) => (await one("SELECT now() + $1 * interval '1 day' AS t", [n])).t.toISOString();
+      expect(rows.slice(0, 2).map((x) => new Date(x.changed_at).toISOString())).toEqual([await ahead(2001), await ahead(2000)]);
+      // One nobody has touched since says the day it was entered.
+      const { rows: [untouched] } = await asked(r, { focus: ids[0] });
+      if (r.linked !== false) expect(untouched.changed_at).toBeTruthy();
+    });
   });
 
   test("the Users screen counts everybody, whatever it is filtered to, and a colleague picker is told nothing of it", async () => {
     await c.query("SAVEPOINT people");
-    const { listUsers } = at("security/app_user/app_user.service");
+    const { listUsers } = require("../../src/modules/security/app_user/app_user.service");
     const count = async (where) => (await one(`SELECT COUNT(*)::int AS n FROM app_user WHERE archived_at IS NULL AND ${where}`)).n;
-    await seeded(REGISTERS.users.seed);
+    await seeded(REGISTERS["/users"].seed);
     const figures = { people: await count("true"), active: await count("status = 'ACTIVE'"), with_2fa: await count("is_2fa_enabled"), new_email: expect.any(Number) };
     expect((await listUsers(c, { register: "1", status: "SUSPENDED", q: "register person" }))._figures).toEqual(figures);
     expect(await listUsers(c, { q: "register person" })).toMatchObject({ _total: N, _figures: undefined });

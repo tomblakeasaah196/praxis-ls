@@ -9,6 +9,7 @@ import { SplitPane } from "@/components/ui/split-pane";
 import { IndexList, IndexPane } from "@/components/ui/index-pane";
 import { isDesktopNow } from "@/lib/use-media-query";
 import { IndexRow } from "@/components/ui/index-row";
+import { SortControl, UpdatedOn } from "@/components/list-order";
 import { tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,7 @@ import {
   DepartmentSelect,
   type DepartmentValue,
 } from "@/components/department-select";
+import { useListOrder } from "@/lib/list-order";
 import { useResource, useListPaged, errMsg } from "@/lib/use-resource";
 import { useDebounced } from "@/lib/use-debounced";
 import { Pagination } from "@/components/ui/pagination";
@@ -1155,11 +1157,16 @@ export function VacanciesPage() {
   const q = useDebounced(term.trim(), 300);
   React.useEffect(() => setPage(0), [q, filter]);
   const chip = FILTERS.find((x) => x.key === filter) || FILTERS[0];
+  const { sort, ...order } = useListOrder("/vacancies", "-created_at", {
+    also: [{ by: "name", label: tr("Title"), as: "name" }],
+    restart: () => setPage(0),
+  });
   const vacancies = useListPaged<api.Vacancy>("/vacancies", {
     page,
     pageSize: PAGE_SIZE,
     q,
     ...chip.query,
+    sort,
   });
   const counts = useResource(() => api.vacancyBoardCounts(), []);
   const roles = useResource(() => api.listVacancies(), []);
@@ -1281,6 +1288,7 @@ export function VacanciesPage() {
               placeholder={tr("Search roles")}
               aria-label={tr("Search roles")}
             />
+            <SortControl order={order} />
             <IndexList>
               {vacancies.loading ? (
                 <LoadingRow />
@@ -1299,8 +1307,11 @@ export function VacanciesPage() {
                     }}
                     className="items-center justify-between gap-2"
                   >
-                    <span className="truncate font-medium">
-                      {v.title || v.vacancy_id.slice(0, 8)}
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium">
+                        {v.title || v.vacancy_id.slice(0, 8)}
+                      </span>
+                      <UpdatedOn at={v.changed_at} />
                     </span>
                     <Pill tone={VAC_TONE[v.status] || "mute"}>
                       {enumLabel(v.status)}

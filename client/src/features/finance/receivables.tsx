@@ -588,7 +588,7 @@ function ReceiptDrawer({
 
 export function ReceivablesPage() {
   const can = useCan("MOD-52");
-  const receipts = useRegister<api.Receipt>("/receivables");
+  const receipts = useRegister<api.Receipt>("/receivables", {}, { opensBy: "-received_on" });
   const { rows, reload, focusId } = receipts;
   const ageing = useResource(() => api.getAgeing(), []);
   const dunning = useResource(() => api.getReminders(), []);
@@ -626,6 +626,7 @@ export function ReceivablesPage() {
     {
       key: "received_on",
       label: tr("Received On"),
+      sort: "received_on",
       render: (r) => <span className="num">{dateFmt(r.received_on)}</span>,
     },
     {

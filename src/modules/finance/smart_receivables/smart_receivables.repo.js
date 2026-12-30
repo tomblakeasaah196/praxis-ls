@@ -4,6 +4,7 @@
  */
 "use strict";
 const { insertOne, updateOne, getById, page, TOTAL_COL, splitTotal, focusFirst } = require("../../../shared/db/query-helpers");
+const { sortable } = require("../../../shared/records/changed-at");
 const { POSTED_SQL, invoiceDateSql, settledSql, owedSql } = require("../../../shared/finance/invoice-owed.sql");
 const { requestPaidSql, requestAskedSql } = require("../../../shared/finance/entry-stands.sql");
 const { receivedMoneySql, receiptStatusSql, restSql } = require("../../../shared/finance/receipts.sql");
@@ -306,6 +307,8 @@ async function receiptInFull(client, id) {
   return (await withWhatIsLeft(client, rows))[0] || null;
 }
 
+const ORDER = sortable("payment_receipt", "r", { received_on: "r.received_on" });
+
 /**
  * One page of receipts, plus how many match the filter in total.
  *
@@ -321,7 +324,7 @@ async function receiptInFull(client, id) {
  *
  * @returns {Promise<{rows: Array<object>, total: number}>}
  */
-async function listReceipts(client, { clientId = null, limit, offset, q: text = null, month = null, focus = null } = {}) {
+async function listReceipts(client, { clientId = null, limit, offset, q: text = null, month = null, focus = null, sort } = {}) {
   const { limit: lim, offset: off } = page({ limit, offset });
   const params = [lim, off];
   const wh = ["1=1"];
@@ -330,10 +333,10 @@ async function listReceipts(client, { clientId = null, limit, offset, q: text = 
   if (month === "current") wh.push(receivedMoneySql("r") + " AND r.received_on >= date_trunc('month', CURRENT_DATE)::date");
   const first = focusFirst({ focus }, params, "r.receipt_id");
   const { rows } = await client.query(
-    `SELECT r.*, ${receiptStatusSql("r")} AS status, c.name AS client_name, ${RECEIVED_ON_COLUMNS}, ${TOTAL_COL} FROM payment_receipt r ${RECEIVED_ON_JOIN} ` +
+    `SELECT r.*, ${receiptStatusSql("r")} AS status, c.name AS client_name, ${RECEIVED_ON_COLUMNS}, ${ORDER.changed}, ${TOTAL_COL} FROM payment_receipt r ${RECEIVED_ON_JOIN} ` +
       "LEFT JOIN client_master c ON c.client_id = r.client_id " +
       "WHERE " + wh.join(" AND ") +
-      ` ORDER BY ${first}r.received_on DESC, r.created_at DESC, r.receipt_id LIMIT $1 OFFSET $2`,
+      ` ORDER BY ${first}${ORDER.by({ sort }, "r.received_on DESC, r.created_at DESC")}, r.receipt_id LIMIT $1 OFFSET $2`,
     params,
   );
   const found = splitTotal(rows);

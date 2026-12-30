@@ -5,6 +5,7 @@
 "use strict";
 const { makeRepo } = require("../../../shared/crud/resource");
 const { page, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const base = makeRepo({ table: "wms_equipment", pk: "wms_equipment_id", activeColumn: null, searchColumn: "label", orderBy: "created_at DESC",
   // API F-29: explicit allow-list; anything else is refused, not interpolated.
@@ -19,6 +20,8 @@ function withTotal({ rows, total }, pg) {
   return rows;
 }
 
+const ORDER = sortable("equipment", "we", { name: "we.label" });
+
 module.exports = {
   ...base,
   async list(client, q = {}) {
@@ -30,11 +33,11 @@ module.exports = {
     if (q.q) { params.push("%" + q.q + "%"); wh.push("we.label ILIKE $" + params.length); }
     const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
     const { rows } = await client.query(
-      `SELECT we.*, wl.zone, wl.aisle, wl.rack, wl.bin, ${TOTAL_COL}
+      `SELECT we.*, wl.zone, wl.aisle, wl.rack, wl.bin, ${ORDER.changed}, ${TOTAL_COL}
          FROM wms_equipment we
          LEFT JOIN warehouse_location wl ON wl.location_id = we.location_id
          ${where}
-        ORDER BY we.label, we.wms_equipment_id
+        ORDER BY ${ORDER.by(q, "we.label")}, we.wms_equipment_id
         LIMIT $1 OFFSET $2`,
       params,
     );

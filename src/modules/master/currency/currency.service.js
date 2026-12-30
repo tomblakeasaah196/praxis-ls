@@ -218,7 +218,7 @@ async function syncNow(client, actor = {}, { trigger = "manual" } = {}) {
 
 const listCurrencies = (client) => repo.listCurrencies(client);
 const listCurrenciesRich = (client, q = {}) =>
-  repo.listCurrenciesRich(client, { all: q.all === "1" || q.all === true, usage: q.usage === "1" || q.usage === true });
+  repo.listCurrenciesRich(client, { all: q.all === "1" || q.all === true, usage: q.usage === "1" || q.usage === true, sort: q.sort });
 const listRates = (client, q) => repo.listRates(client, q);
 const dossier = (client, code) => dossierSvc.dossier(client, code);
 

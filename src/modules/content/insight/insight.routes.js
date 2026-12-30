@@ -30,8 +30,8 @@ router.use(authMiddleware);
 router.use(oneWebsite());
 
 router.get("/", requirePermission(MODULE, "view"), v.listQuery, asyncHandler(async (req, res) => {
-  const { tag, kind } = req.validatedQuery;
-  res.json({ data: await req.tenantDb((c) => service.list(c, { tag: tag || null, kind: kind || null })) });
+  const { tag, kind, sort } = req.validatedQuery;
+  res.json({ data: await req.tenantDb((c) => service.list(c, { tag: tag || null, kind: kind || null, sort })) });
 }));
 
 router.post("/", requirePermission(MODULE, "edit"), v.create, asyncHandler(async (req, res) => {

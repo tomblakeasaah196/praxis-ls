@@ -165,6 +165,8 @@ const asQuery = (q) => ({
   status: q.answered ? "ANSWERED" : "OPEN",
   raised_by: q.raised_by_email,
   created_at: q.created_at,
+  // Every message about the stage is a row's last words: the day of the latest is its day.
+  changed_at: q.created_at,
 });
 
 /**
@@ -178,8 +180,16 @@ async function list(client, q = {}) {
   const everything = !q.status && (q.include_resolved === true || q.include_resolved === "true");
   const asked = await repo.stageQuestions(client, { dossierId: q.dossier_id || null, answered: everything });
   if (!asked.length) return tickets;
+  const rows = [...tickets, ...asked.map(asQuery)];
+  // The two kinds are read apart, so what the reader sorts by orders them again
+  // together. The tickets' query took the name first, and refuses any it does not know.
+  if (q.sort) {
+    const by = String(q.sort).replace(/^-/, "");
+    const way = String(q.sort).startsWith("-") ? -1 : 1;
+    return rows.sort((a, b) => way * (new Date(a[by]) - new Date(b[by])));
+  }
   const closed = (r) => r.status === "RESOLVED" || r.status === "ANSWERED";
-  return [...tickets, ...asked.map(asQuery)].sort((a, b) => closed(a) - closed(b) || new Date(b.created_at) - new Date(a.created_at));
+  return rows.sort((a, b) => closed(a) - closed(b) || new Date(b.created_at) - new Date(a.created_at));
 }
 
 /** Whose question it is, or the plain "not there" when nobody asked about that stage. */

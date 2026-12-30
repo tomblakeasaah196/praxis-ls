@@ -23,6 +23,7 @@
 import * as React from "react";
 import { tr, trc, tv } from "@/lib/i18n";
 import { IndexRow } from "@/components/ui/index-row";
+import { SortControl, UpdatedOn } from "@/components/list-order";
 import { useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,6 +35,7 @@ import { isDesktopNow } from "@/lib/use-media-query";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { pageShell } from "@/lib/layout";
+import { useListOrder } from "@/lib/list-order";
 import { useListPaged, useRefresh, useResource, errMsg } from "@/lib/use-resource";
 import { MoreMenu } from "@/components/ui/more-menu";
 import { DropdownItem, DropdownSeparator } from "@/components/ui/dropdown-menu";
@@ -72,11 +74,18 @@ export function TreasuryMasterPage() {
     return () => clearTimeout(t);
   }, [q]);
 
+  // The main account first, then the newest: no single name says that.
+  const { sort, ...order } = useListOrder("/treasury-accounts", "", {
+    opensAs: tr("Primary Account First"),
+    also: [{ by: "name", label: tr("Name"), as: "name" }],
+    restart: () => setPage(0),
+  });
   const paged = useListPaged<api.TreasuryAccountRich>("/treasury-accounts", {
     page,
     pageSize,
     search: debouncedQ || undefined,
     category_id: catFilter || undefined,
+    sort,
   });
 
   const [cats, setCats] = React.useState<api.TreasuryCategory[] | null>(null);
@@ -106,20 +115,25 @@ export function TreasuryMasterPage() {
 
   const accts = React.useMemo(() => paged.rows || [], [paged.rows]);
 
+  // T-01: an account that is not on this page (an older one, another
+  // category) is read on its own, so the deep link never lands on
+  // "No account selected". The one last opened is kept too: another page, or
+  // another order, must not close it.
+  const [opened, setOpened] = React.useState<api.TreasuryAccountRich | null>(null);
+  const openAccount = (a: api.TreasuryAccountRich) => {
+    setOpened(a);
+    setSelId(a.treasury_account_id);
+  };
+
   // Opens the first account beside a desktop's detail pane — never on a
   // phone, where it is a full-screen sheet over the list (SplitPane onClose).
   // A deep link (`?open=`, below) still opens its account on either.
   React.useEffect(() => {
-    if (!selId && accts.length && isDesktopNow())
-      setSelId(accts[0].treasury_account_id);
+    if (!selId && accts.length && isDesktopNow()) openAccount(accts[0]);
   }, [accts, selId]);
 
   // /master/treasury-accounts?open=<id> deep-links from other screens.
   const openId = params.get("open");
-  // T-01: an account that is not on this page (an older one, another
-  // category) is read on its own, so the deep link never lands on
-  // "No account selected".
-  const [opened, setOpened] = React.useState<api.TreasuryAccountRich | null>(null);
   React.useEffect(() => {
     if (!openId) return;
     setSelId(openId);
@@ -252,6 +266,7 @@ export function TreasuryMasterPage() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
+            <SortControl order={order} />
             <IndexList>
               {paged.loading ? (
                 <LoadingRow label={tr("Loading accounts…")} />
@@ -297,7 +312,7 @@ export function TreasuryMasterPage() {
                     <IndexRow
                       key={id}
                       selected={sel}
-                      onClick={() => setSelId(id)}
+                      onClick={() => openAccount(a)}
                       className="flex-col gap-1"
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -338,6 +353,7 @@ export function TreasuryMasterPage() {
                           {cell(a.currency)}
                         </span>
                       </div>
+                      <UpdatedOn at={a.changed_at} />
                     </IndexRow>
                   );
                 })

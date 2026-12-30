@@ -4,6 +4,7 @@
  */
 "use strict";
 const { insertOne, getById, page, updateOne, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const createRun = (client, data) => insertOne(client, "payroll_run", data);
 const findRun = (client, id) => getById(client, "payroll_run", "payroll_run_id", id);
@@ -66,6 +67,8 @@ function periodMatch(col, text, params) {
             OR to_char(to_date(${col} || '-01', 'YYYY-MM-DD'), 'FMMonth YYYY') ILIKE $${like}${french})`;
 }
 
+const ORDER = sortable("payroll_run", "r", { period_code: "r.period_code" });
+
 /**
  * The runs the caller asked for. `withTotal` adds the count of ALL matches, for
  * a page; the whole-list read leaves it off and returns what it always did.
@@ -91,7 +94,7 @@ async function runRows(client, q, withTotal) {
    * the items, never stored: a recompute replaces the items and a stored total
    * would then describe a payroll that no longer exists. */
   const { rows } = await client.query(
-    `SELECT r.*, ce.legal_name AS entity_name,${withTotal ? ` ${TOTAL_COL},` : ""}
+    `SELECT r.*, ce.legal_name AS entity_name, ${ORDER.changed},${withTotal ? ` ${TOTAL_COL},` : ""}
             coalesce(t.headcount, 0)::int AS headcount,
             coalesce(t.gross_total, 0)::numeric(18,2) AS gross_total,
             coalesce(t.net_total, 0)::numeric(18,2) AS net_total,
@@ -104,7 +107,7 @@ async function runRows(client, q, withTotal) {
            FROM payroll_run_item i WHERE i.payroll_run_id = r.payroll_run_id
        ) t ON true
       ${where}
-      ORDER BY r.period_code DESC, r.created_at DESC, r.payroll_run_id DESC LIMIT $1 OFFSET $2`,
+      ORDER BY ${ORDER.by(q, "r.period_code DESC, r.created_at DESC")}, r.payroll_run_id DESC LIMIT $1 OFFSET $2`,
     params,
   );
   return rows;

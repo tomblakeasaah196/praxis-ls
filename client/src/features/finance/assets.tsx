@@ -38,7 +38,7 @@ const assetStatusTone = (s?: string | null) => {
 
 export function AssetsPage() {
   const can = useCan("MOD-54");
-  const assets = useRegister<Asset>("/assets");
+  const assets = useRegister<Asset>("/assets", {}, { opensBy: "-acquired_on" });
   const reload = assets.reload;
   const [createOpen, setCreateOpen] = React.useState(false);
   const [detailId, setDetailId] = React.useState<string | null>(null);
@@ -73,7 +73,8 @@ export function AssetsPage() {
     },
     {
       key: "acquired_on",
-      label: "Acquired",
+      label: tr("Acquired"),
+      sort: "acquired_on",
       render: (r) => dateFmt(r.acquired_on ?? null),
     },
     {

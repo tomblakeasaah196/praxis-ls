@@ -16,12 +16,14 @@
 
 import { pageShell } from "@/lib/layout";
 import { IndexRow } from "@/components/ui/index-row";
+import { SortControl, UpdatedOn } from "@/components/list-order";
 import { tr, trc, tn, tv, currentLocale } from "@/lib/i18n";
 import { countryName, countryTerms, currencyName, currencyTerms } from "@/lib/names";
 import { fold } from "@/lib/search-match";
 import { serverWords } from "@/lib/server-words";
 import * as React from "react";
 import { useSearchParams } from "react-router-dom";
+import { useListOrder } from "@/lib/list-order";
 import { errMsg, useList, useResource } from "@/lib/use-resource";
 import { tenant } from "@/lib/api-client";
 import { currencies as ccyLib } from "@shared";
@@ -60,6 +62,7 @@ type Currency = {
   most_used?: boolean;
   created_at?: string;
   updated_at?: string;
+  changed_at?: string | null;
 };
 type Rate = {
   base_code?: string;
@@ -1797,7 +1800,10 @@ export function CurrenciesPage() {
   const mayEdit = can("edit");
   const mayEditSettings = can("edit", "MOD-70");
   const toast = useToast();
-  const cur = useList<Currency>("/currencies?all=1&usage=1");
+  const { sort, ...order } = useListOrder("/currencies", "code", {
+    also: [{ by: "code", label: tr("Code"), as: "name" }],
+  });
+  const cur = useList<Currency>("/currencies?all=1&usage=1", { sort });
   // Sync-status drives the freshness banner (audit #6). The old unused
   // `/currencies/rates` prefetch (audit #10) was removed — the page never
   // rendered it; the dossier owns rate history.
@@ -2025,6 +2031,7 @@ export function CurrenciesPage() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
+            <SortControl order={order} />
             <IndexList>
               {filtered.length === 0 ? (
                 <div className="px-3 py-4 text-sm text-muted-foreground">
@@ -2042,8 +2049,9 @@ export function CurrenciesPage() {
                       {flagOf(ccyLib.representativeCountry(c.code))}
                     </span>
                     <span className="num w-10 font-medium">{c.code}</span>
-                    <span className="min-w-0 flex-1 truncate text-muted-foreground">
-                      {currencyName(c.code, c.name)}
+                    <span className="min-w-0 flex-1 text-muted-foreground">
+                      <span className="block truncate">{currencyName(c.code, c.name)}</span>
+                      <UpdatedOn at={c.changed_at} />
                     </span>
                     {/* One pill vocabulary with the 360 (audit C-08). */}
                     {c.is_base && <Pill tone="blue">{tr("Base")}</Pill>}

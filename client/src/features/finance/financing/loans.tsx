@@ -27,7 +27,8 @@ import { recordPath, useRecordOpener } from "@/lib/record-360";
 import { useCan } from "@/lib/route-access";
 import { useDebounced } from "@/lib/use-debounced";
 import { useBaseCurrency } from "@/lib/use-base-currency";
-import { useListPaged, useRefresh, useResource } from "@/lib/use-resource";
+import { useRegister } from "@/lib/use-register";
+import { useRefresh, useResource } from "@/lib/use-resource";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { Loan360Modal } from "./loan-360";
 import { LoanAccountsDialog } from "./loan-accounts";
@@ -54,13 +55,15 @@ export function LoansPage() {
   const [facility, setFacility] = React.useState("");
   const [q, setQ] = React.useState("");
   const search = useDebounced(q.trim(), 300);
-  const [page, setPage] = React.useState(0);
   const [creating, setCreating] = React.useState(false);
   const [accounts, setAccounts] = React.useState(false);
-  React.useEffect(() => setPage(0), [view, direction, facility, search]);
 
   const summary = useResource(() => api.financingSummary(), []);
-  const list = useListPaged<api.Loan>(view === "due" ? null : "/financing", { page, view, direction, facility, q: search });
+  const list = useRegister<api.Loan>(
+    view === "due" ? null : "/financing",
+    { view, direction, facility, q: search },
+    { opensBy: "-created_at", bringForward: false, pageSize: 25 },
+  );
   const refresh = useRefresh();
   const { openRecord, sheetId, sheetRecord, closeSheet } = useRecordOpener(FINANCING_PATH, list.rows, idOf);
 
@@ -96,6 +99,8 @@ export function LoansPage() {
     {
       key: "next",
       label: tr("Next Payment"),
+      sort: "due_on",
+      sortAs: "due",
       className: "whitespace-nowrap",
       render: (l) =>
         l.next ? (
@@ -202,10 +207,8 @@ export function LoansPage() {
           </Select>
         </div>
       }
+      {...list.table}
       columns={columns}
-      rows={list.rows}
-      error={list.error}
-      loading={list.loading}
       rowKey={idOf}
       onRowClick={openRecord}
       empty={{ title: tr("No loan yet"), hint: tr("Record a loan, a credit line, a lease or a guarantee."), action: add }}
@@ -226,7 +229,6 @@ export function LoansPage() {
           </Button>
         ),
       }}
-      pagination={{ page: list.page, pageSize: list.pageSize, total: list.total, onPageChange: setPage }}
     >
       {windows}
     </ListPage>

@@ -18,6 +18,7 @@
 "use strict";
 const { page, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
 const { hrDiscipline } = require("@praxis/shared");
+const { ordered, changedAt } = require("../../../shared/records/changed-at");
 
 const CASES = `
     SELECT 'QUERY'::text AS kind, q.hr_query_id AS case_id, q.hr_query_id, s.hr_sanction_id,
@@ -93,16 +94,22 @@ function filters(q, params) {
   return { where: wh.length ? `WHERE ${wh.join(" AND ")}` : "", view };
 }
 
+/** A case is a query, the sanction that came of it, or both: changed when either was. */
+const ORDER = ordered(
+  changedAt("ANY(ARRAY['hr_query:' || c.hr_query_id, 'hr_sanction:' || c.hr_sanction_id])", "c.created_at"),
+  { created_at: "c.created_at", due_at: "c.due_at" },
+);
+
 async function list(client, q = {}) {
   const { limit, offset } = page(q);
   const params = [limit, offset];
   const { where, view } = filters(q, params);
   const { rows } = await client.query(
-    `SELECT c.*, e.full_name AS employee_name, ${TOTAL_COL}
+    `SELECT c.*, e.full_name AS employee_name, ${ORDER.changed}, ${TOTAL_COL}
        FROM (${CASES}) c
        LEFT JOIN employee e ON e.employee_id = c.employee_id
        ${where}
-      ORDER BY ${view === "open" ? `${STAGE_ORDER}, ` : ""}c.created_at DESC
+      ORDER BY ${ORDER.by(q, `${view === "open" ? `${STAGE_ORDER}, ` : ""}c.created_at DESC`)}, c.case_id
       LIMIT $1 OFFSET $2`,
     params,
   );

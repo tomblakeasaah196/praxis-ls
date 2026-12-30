@@ -34,9 +34,9 @@ import { Pill } from "@/components/ui/pill";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
-import { useResource, useListPaged, errMsg } from "@/lib/use-resource";
+import { useRegister } from "@/lib/use-register";
+import { useResource, errMsg } from "@/lib/use-resource";
 import { useDebounced } from "@/lib/use-debounced";
-import { Pagination } from "@/components/ui/pagination";
 import { PAGE_SIZE } from "./my-hr-paged-state";
 import { EmployeeChoice, type PickedEmployee } from "./payroll-deductions";
 import { cn } from "@/lib/cn";
@@ -267,16 +267,12 @@ export function LeavePage() {
      SERVER-side: dropping them in the browser would show fewer rows than a
      page and present that as all of them. */
   const [term, setTerm] = React.useState("");
-  const [page, setPage] = React.useState(0);
   const search = useDebounced(term.trim(), 300);
-  React.useEffect(() => setPage(0), [search, pendingOnly]);
-  const q = useListPaged<api.LeaveRequest>("/leave", {
-    page,
-    pageSize: PAGE_SIZE,
-    q: search,
-    status: pendingOnly ? "REQUESTED" : undefined,
-    exclude_kind: "salary_advance",
-  });
+  const q = useRegister<api.LeaveRequest>(
+    "/leave",
+    { q: search, status: pendingOnly ? "REQUESTED" : undefined, exclude_kind: "salary_advance" },
+    { opensBy: "-starts_on", pageSize: PAGE_SIZE, bringForward: false },
+  );
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [creating, setCreating] = React.useState(false);
@@ -310,9 +306,14 @@ export function LeavePage() {
     if (!q.rows || !pinned) return q.rows;
     return [pinned, ...q.rows.filter((r) => r.leave_request_id !== pinned.leave_request_id)];
   }, [q.rows, pinned]);
+  // Another page, or another order, is another list: the request goes back to its place.
   const goTo = (n: number) => {
     setPinned(null);
-    setPage(n);
+    q.pagination.onPageChange(n);
+  };
+  const sortBy = (order: string) => {
+    setPinned(null);
+    q.order.onChange(order);
   };
   const listRef = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
@@ -404,6 +405,7 @@ export function LeavePage() {
     {
       key: "period",
       label: tr("Period"),
+      sort: "starts_on",
       render: (r) => <span className="num text-muted-foreground">{periodText(r.starts_on, r.ends_on)}</span>,
     },
     {
@@ -545,10 +547,11 @@ export function LeavePage() {
       </div>
       <div ref={listRef}>
         <DataList
+          {...q.table}
+          pagination={{ ...q.pagination, onPageChange: goTo }}
+          order={{ ...q.order, onChange: sortBy }}
           columns={cols}
           rows={rows}
-          error={q.error}
-          loading={q.loading}
           rowKey={(r) => r.leave_request_id}
           onRowClick={(r) => setOpened(r.leave_request_id)}
           highlightRowKey={pinned?.leave_request_id}
@@ -562,7 +565,6 @@ export function LeavePage() {
           }}
         />
       </div>
-      <Pagination page={q.page} pageSize={q.pageSize} total={q.total} onPageChange={goTo} />
       {creating && (
         <NewRequestForm onClose={() => setCreating(false)} onSaved={q.reload} />
       )}

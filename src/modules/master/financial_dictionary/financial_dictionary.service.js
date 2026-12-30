@@ -956,7 +956,7 @@ async function supersedeRate(c, { id, data, actor }) {
     await emitEvent(c, { eventTypeKey: events.RATE_SUPERSEDED, moduleKey: events.MODULE, entityRef: `dict:${item.code}`, actorUserId: actor.user_id || null });
     // A same-day correction is recorded as what it is, a replacement, with the
     // figure it replaced (decision D1).
-    await audit(c, { actorUserId: actor.user_id || null, action: replaced ? erEvents.REPLACED : events.RATE_SUPERSEDED, moduleKey: replaced ? erEvents.MODULE : events.MODULE, entityRef: replaced ? `expense_rate:${row.expense_rate_id}` : `dict:${item.code}`, before, after: row });
+    await audit(c, { actorUserId: actor.user_id || null, action: replaced ? erEvents.REPLACED : events.RATE_SUPERSEDED, moduleKey: replaced ? erEvents.MODULE : events.MODULE, entityRef: replaced ? `expense_rate:${row.expense_rate_id}` : `dict:${item.code}`, before, after: row, partOf: `dict:${item.code}` });
     await c.query("COMMIT");
     return rateEvolution(c, id);
   } catch (err) { await c.query("ROLLBACK"); throw err; }
@@ -977,7 +977,7 @@ async function withdrawRate(c, { id, rateId, actor }) {
   await c.query("BEGIN");
   try {
     const { before, reopened } = await expenseRateService.withdrawCore(c, rate);
-    await audit(c, { actorUserId: actor.user_id || null, action: erEvents.WITHDRAWN, moduleKey: erEvents.MODULE, entityRef: `expense_rate:${rateId}`, before, after: reopened });
+    await audit(c, { actorUserId: actor.user_id || null, action: erEvents.WITHDRAWN, moduleKey: erEvents.MODULE, entityRef: `expense_rate:${rateId}`, before, after: reopened, partOf: `dict:${item.code}` });
     await c.query("COMMIT");
     return rateEvolution(c, id);
   } catch (err) { await c.query("ROLLBACK"); throw err; }
@@ -1014,7 +1014,7 @@ async function applyRateToProviders(c, { id, data, actor }) {
     for (const providerId of ids) {
       try {
         const { before, row, replaced } = await openRateSeries(c, item, { ...data, rate_provider_id: providerId });
-        await audit(c, { actorUserId: actor.user_id || null, action: replaced ? erEvents.REPLACED : events.RATE_SUPERSEDED, moduleKey: replaced ? erEvents.MODULE : events.MODULE, entityRef: replaced ? `expense_rate:${row.expense_rate_id}` : `dict:${item.code}`, before, after: row });
+        await audit(c, { actorUserId: actor.user_id || null, action: replaced ? erEvents.REPLACED : events.RATE_SUPERSEDED, moduleKey: replaced ? erEvents.MODULE : events.MODULE, entityRef: replaced ? `expense_rate:${row.expense_rate_id}` : `dict:${item.code}`, before, after: row, partOf: `dict:${item.code}` });
         written.push(row);
       } catch (err) {
         if (err.status === 422) err.message = `${nameOf.get(providerId)}: ${err.message}`;

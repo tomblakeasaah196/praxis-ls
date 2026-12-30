@@ -6,6 +6,8 @@
  *               details of its page: who created it, who changed it last
  *   table, pk   where it is kept, and the column its name in the trail carries
  *   undated     true where the table keeps no `created_at`
+ *   fromLive    true where TEST shows a copy of the LIVE record, renewed as LIVE
+ *               changes (migrations 14250 and 15753)
  *
  * Three readers, so one list. The audit writer keeps the day of the last change
  * of these and of nothing else (`records/change.js`), the registers show that
@@ -22,8 +24,8 @@ const KINDS = Object.freeze({
   client: kind("MOD-03", "client_master", "client_id"),
   client_application: kind("MOD-03", "client_application", "client_application_id"),
   supplier: kind("MOD-04", "supplier_master", "supplier_id"),
-  corporate_entity: kind("MOD-01", "corporate_entity", "entity_id"),
-  employee: kind("MOD-02", "employee", "employee_id"),
+  corporate_entity: kind("MOD-01", "corporate_entity", "entity_id", { fromLive: true }),
+  employee: kind("MOD-02", "employee", "employee_id", { fromLive: true }),
   treasury_account: kind("MOD-09", "treasury_account", "treasury_account_id"),
   treasury_category: kind("MOD-09", "treasury_category", "treasury_category_id"),
   account: kind("MOD-06", "chart_of_accounts", "code"),
@@ -31,7 +33,7 @@ const KINDS = Object.freeze({
   dict: kind("MOD-05", "dictionary_item", "code"),
   expense_rate: kind("MOD-10", "expense_rate", "expense_rate_id"),
   tax_jurisdiction: kind("MOD-07", "tax_jurisdiction", "jurisdiction_id"),
-  service_type: kind("MOD-79", "service_type", "service_type_id"),
+  service_type: kind("MOD-79", "service_type", "service_type_id", { fromLive: true }),
   rate_provider: kind("MOD-84", "rate_provider", "rate_provider_id"),
 
   /* ── sales and quotations ── */

@@ -8,9 +8,14 @@
  * selected". Here the list is one page of the whole register, its search runs
  * on the server (name, legal and trading name, reference, NIU, RCCM, email),
  * and a focused record that is not on the page is fetched on its own.
+ *
+ * A to Z when it opens; `order` is what the Sort menu above it takes
+ * (lib/list-order.ts).
  */
 import * as React from "react";
 import { useSearchParams } from "react-router-dom";
+import { tr } from "@/lib/i18n";
+import { useListOrder } from "@/lib/list-order";
 import { useListPaged, useResource } from "@/lib/use-resource";
 import { useDebounced } from "@/lib/use-debounced";
 import { tenant } from "@/lib/api-client";
@@ -20,14 +25,21 @@ export const REGISTER_PAGE_SIZE = 50;
 export function usePartyRegister<T>(
   path: "/clients" | "/suppliers" | "/vehicles",
   idOf: (row: T) => string,
+  /** What the page calls the name it lists by: a vehicle's is its registration. */
+  named: string = tr("Name"),
 ) {
   const [page, setPage] = React.useState(0);
+  const { sort, ...order } = useListOrder(path, "name", {
+    also: [{ by: "name", label: named, as: "name" }],
+    restart: () => setPage(0),
+  });
   const [q, setQ] = React.useState("");
   const search = useDebounced(q.trim(), 300);
   const paged = useListPaged<T>(path, {
     page,
     pageSize: REGISTER_PAGE_SIZE,
     q: search || undefined,
+    sort,
   });
   // A new search starts on its first page.
   React.useEffect(() => {
@@ -65,6 +77,8 @@ export function usePartyRegister<T>(
     page,
     setPage,
     total: paged.total,
+    /** What it is sorted by, for `<SortControl>`. */
+    order,
     loading: paged.loading,
     error: paged.error,
     /** A link to a record that does not exist (or was removed). */

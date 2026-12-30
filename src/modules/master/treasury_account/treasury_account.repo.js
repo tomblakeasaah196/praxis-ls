@@ -10,6 +10,7 @@
 "use strict";
 const { insertOne, getById, page, updateOne } = require("../../../shared/db/query-helpers");
 const { forMe } = require("../../../shared/db/wall-words");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const WRITABLE = [
   // Identity + accounting
@@ -36,6 +37,8 @@ async function update(client, id, fields) {
   if (!Object.keys(fields).length) return get(client, id);
   return updateOne(client, "treasury_account", "treasury_account_id", id, fields, "*", WRITABLE);
 }
+
+const ORDER = sortable("treasury_account", "t", { name: "t.label" });
 
 /**
  * List with the category joined so the UI can render "Bank / MTN Mobile Money"
@@ -93,11 +96,12 @@ async function list(client, q = {}) {
     "       (SELECT COUNT(*)::int FROM treasury_account_document d " +
     "         WHERE d.treasury_account_id = t.treasury_account_id " +
     "           AND d.expiry_date IS NOT NULL " +
-    "           AND d.expiry_date <= CURRENT_DATE + 60) AS docs_expiring " +
+    "           AND d.expiry_date <= CURRENT_DATE + 60) AS docs_expiring, " +
+    ORDER.changed +
     "  FROM treasury_account t " +
     "  LEFT JOIN treasury_category c ON c.treasury_category_id = t.category_id " +
     "  " + where +
-    ` ORDER BY t.is_primary DESC, t.created_at DESC LIMIT $${queryParams.length - 1} OFFSET $${queryParams.length}`,
+    ` ORDER BY ${ORDER.by(q, "t.is_primary DESC, t.created_at DESC")}, t.treasury_account_id LIMIT $${queryParams.length - 1} OFFSET $${queryParams.length}`,
     queryParams,
   );
   rows.total = total;

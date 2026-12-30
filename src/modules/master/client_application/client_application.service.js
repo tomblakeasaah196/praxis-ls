@@ -1026,7 +1026,7 @@ async function stillToCollect(client, app) {
 
 /* ── Staff reads ──────────────────────────────────────────────────────────── */
 
-const list = (client, q = {}) => repo.list(client, { status: q.status || null, entityId: q.entity_id || null });
+const list = (client, q = {}) => repo.list(client, { status: q.status || null, entityId: q.entity_id || null, sort: q.sort });
 
 /** One application for the reviewer: the answers, the papers, the matches, the pending decision. */
 async function get(client, { id, viewer = null }) {

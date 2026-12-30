@@ -87,9 +87,10 @@ const INSIDE = Object.freeze({
   cost_entry: inFile,
   tax_code: inside("tax_jurisdiction", "jurisdiction_id"),
   vehicle_compliance: inside("vehicle", "vehicle_id"),
-  // Money put on an invoice, or taken off it: a payment, or a deposit.
+  // Money put on an invoice, or taken off it: a payment, or a deposit, which is
+  // also on the deposit invoice that asked for it.
   payment_receipt: onInvoice,
-  advance: onInvoice,
+  advance: [...onInvoice, ...inside("deposit_invoice", "deposit_invoice_id")],
 });
 
 /**

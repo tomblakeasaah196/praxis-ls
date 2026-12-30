@@ -221,8 +221,8 @@ const RELATED_MAX = 3;
 
 /* ── admin ───────────────────────────────────────────────────────────────── */
 
-async function list(client, { tag = null } = {}) {
-  return repo.list(client, { publishedOnly: false, tag });
+async function list(client, { tag = null, sort } = {}) {
+  return repo.list(client, { publishedOnly: false, tag, sort });
 }
 
 async function get(client, id) {

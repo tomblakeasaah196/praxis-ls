@@ -11,6 +11,7 @@ import { SplitPane } from "@/components/ui/split-pane";
 import { IndexList, IndexPane } from "@/components/ui/index-pane";
 import { isDesktopNow } from "@/lib/use-media-query";
 import { IndexRow } from "@/components/ui/index-row";
+import { SortControl, UpdatedOn } from "@/components/list-order";
 import { SectionTabs } from "@/components/ui/section-tabs";
 import { tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
@@ -52,6 +53,7 @@ import { InfoHint } from "@/components/ui/info-hint";
 import { FileDrop } from "@/components/ui/file-drop";
 import { compressImage } from "@/lib/image-compress";
 import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
+import { useListOrder } from "@/lib/list-order";
 import { useResource, useList, useListPaged, errMsg } from "@/lib/use-resource";
 import { useDebounced } from "@/lib/use-debounced";
 import { Pagination } from "@/components/ui/pagination";
@@ -2373,6 +2375,10 @@ export function EmployeesPage() {
   const term = useDebounced(q.trim(), 300);
   // A new question starts at the first page: page 4 of another list may not exist.
   React.useEffect(() => setPage(0), [term, lens]);
+  const { sort, ...order } = useListOrder("/employees", "name", {
+    also: [{ by: "name", label: tr("Name"), as: "name" }],
+    restart: () => setPage(0),
+  });
   const employees = useListPaged<api.Employee>("/employees", {
     page,
     pageSize: PAGE_SIZE,
@@ -2382,6 +2388,7 @@ export function EmployeesPage() {
     has_account: lens === "NO_LOGIN" ? "false" : undefined,
     status: lens === "PENDING" ? "PENDING" : undefined,
     papers: lens === "MISSING" || lens === "TO_CHECK" || lens === "EXPIRING" ? lens : undefined,
+    sort,
   });
   // Papers chips (15280) carry their own counts and show only when non-zero:
   // a chip that always reads 0 trains people to skip the row.
@@ -2533,6 +2540,7 @@ export function EmployeesPage() {
                 </button>
               ))}
             </div>
+            <SortControl order={order} />
             <IndexList>
               {employees.loading ? (
                 <div className="px-3 py-4 micro">{tr("Loading…")}</div>
@@ -2553,6 +2561,7 @@ export function EmployeesPage() {
                       <span className="block truncate micro">
                         {[e.staff_no, e.job_title].filter(Boolean).join(" · ")}
                       </span>
+                      <UpdatedOn at={e.changed_at} />
                     </span>
                     <span className="flex shrink-0 items-center gap-1">
                       {!e.account_user_id && (

@@ -16,7 +16,7 @@ import { depositInvoiceHref, PRO_FORMAS_PATH, startFrom, type DepositStart, type
 import { dateFmt, money } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import { useDebounced } from "@/lib/use-debounced";
-import { useListPaged } from "@/lib/use-resource";
+import { useRegister } from "@/lib/use-register";
 import { DepositInvoiceDialog } from "./deposit-invoice-dialog";
 import { DepositViews } from "./deposit-view-switch";
 import { useDepositRights } from "./deposit-views";
@@ -32,10 +32,12 @@ export function ProFormaList() {
   const rights = useDepositRights();
   const [q, setQ] = React.useState("");
   const search = useDebounced(q.trim(), 300);
-  const [page, setPage] = React.useState(0);
-  React.useEffect(() => setPage(0), [search]);
   const [asking, setAsking] = React.useState<DepositStart | null>(null);
-  const list = useListPaged<ProFormaRow>(PRO_FORMAS_PATH, { page, q: search });
+  const list = useRegister<ProFormaRow>(
+    PRO_FORMAS_PATH,
+    { q: search },
+    { opensBy: "-answered_at", also: [{ by: "answered_at", label: tr("Accepted") }], bringForward: false, pageSize: 25 },
+  );
 
   const columns: Column<ProFormaRow>[] = [
     {
@@ -102,10 +104,8 @@ export function ProFormaList() {
           className="w-full sm:max-w-xs"
         />
       }
+      {...list.table}
       columns={columns}
-      rows={list.rows}
-      error={list.error}
-      loading={list.loading}
       rowKey={(r) => r.quotation_id}
       empty={{ title: tr("No pro formas yet"), hint: tr("A quotation is listed here as soon as its client accepts it.") }}
       filtered={!!search}
@@ -117,7 +117,6 @@ export function ProFormaList() {
           </Button>
         ),
       }}
-      pagination={{ page: list.page, pageSize: list.pageSize, total: list.total, onPageChange: setPage }}
     >
       <DepositInvoiceDialog open={!!asking} start={asking ?? undefined} onClose={() => setAsking(null)} />
     </ListPage>

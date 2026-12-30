@@ -32,6 +32,7 @@
 import * as React from "react";
 import { tr, trc, tv } from "@/lib/i18n";
 import { Pagination } from "@/components/ui/pagination";
+import { SortControl, UpdatedOn } from "@/components/list-order";
 import { PAGE_SIZE } from "./my-hr-paged-state";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
@@ -43,7 +44,8 @@ import { InfoHint } from "@/components/ui/info-hint";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { EmployeePicker } from "@/components/employee-picker";
-import { useResource, errMsg } from "@/lib/use-resource";
+import { useListOrder } from "@/lib/list-order";
+import { useList, useResource, errMsg } from "@/lib/use-resource";
 import { num, dateFmt, todayISO } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import * as api from "@/lib/hr-api";
@@ -709,7 +711,12 @@ function NewTemplateForm({ onClose, onSaved }: { onClose: () => void; onSaved: (
 
 export function OnboardingView() {
   const can = useCan("MOD-16");
-  const board = useResource(() => api.listChecklists(), []);
+  const { sort, ...order } = useListOrder("/onboarding", "", {
+    opensAs: tr("Most Overdue First"),
+    also: [{ by: "starts_on", label: tr("Start Date") }],
+    restart: () => setCPage(0),
+  });
+  const board = useList<api.OnboardingChecklist>("/onboarding", { sort });
   const templates = useResource(() => api.listOnboardingTemplates(true), []);
   const [tab, setTab] = React.useState<"checklists" | "templates">("checklists");
   const [creating, setCreating] = React.useState(false);
@@ -717,7 +724,7 @@ export function OnboardingView() {
   const [openId, setOpenId] = React.useState<string | null>(null);
   const [openTemplate, setOpenTemplate] = React.useState<string | null>(null);
 
-  const list = board.data || [];
+  const list = board.rows || [];
   const openCount = list.filter((c) => c.status !== "COMPLETED" && c.status !== "CANCELLED").length;
   const doneCount = list.filter((c) => c.status === "COMPLETED").length;
   const overdue = list.reduce((a, c) => a + (c.status === "CANCELLED" ? 0 : c.overdue_items || 0), 0);
@@ -766,6 +773,7 @@ export function OnboardingView() {
           placeholder={tab === "templates" ? tr("Search templates") : tr("Search checklists")}
           aria-label={tab === "templates" ? tr("Search templates") : tr("Search checklists")}
         />
+        {tab === "checklists" && list.length > 1 && <SortControl order={order} />}
         {/* Two grants on one button: the server asks `approve` for a template
             and `create` for a checklist, so the button asks the same. */}
         {can(tab === "templates" ? "approve" : "create") && (
@@ -839,6 +847,7 @@ export function OnboardingView() {
                   <div className="min-w-0">
                     <div className="truncate font-medium text-foreground">{c.employee_name || tr("Unassigned")}</div>
                     {c.starts_on && <p className="num text-xs text-muted-foreground">{tv("Starts {{date}}", { date: dateFmt(c.starts_on) })}</p>}
+                    <UpdatedOn at={c.changed_at} />
                   </div>
                   {c.overdue_items && c.status !== "CANCELLED" ? (
                     <Pill tone="bad">{tv("{{n}} overdue", { n: num(c.overdue_items) })}</Pill>

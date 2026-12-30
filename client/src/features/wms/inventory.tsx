@@ -362,7 +362,7 @@ function NewItemForm({
 
 export function InventoryPage() {
   const can = useCan("MOD-35");
-  const items = useRegister<api.InventoryItem>(api.INVENTORY_PATH);
+  const items = useRegister<api.InventoryItem>(api.INVENTORY_PATH, {}, { opensBy: "-created_at" });
   const locs = useResource(() => api.listLocations(), []);
   const [view, setView] = React.useState<api.InventoryItem | null>(null);
   const [creating, setCreating] = React.useState(false);
@@ -379,7 +379,9 @@ export function InventoryPage() {
   const cols: Column<api.InventoryItem>[] = [
     {
       key: "sku",
-      label: "SKU",
+      label: tr("SKU"),
+      sort: "sku",
+      sortAs: "name",
       render: (i) => (
         <span className="num text-muted-foreground">{i.sku || "—"}</span>
       ),
@@ -402,7 +404,9 @@ export function InventoryPage() {
     },
     {
       key: "qty",
-      label: "On Hand",
+      label: tr("On Hand"),
+      sort: "qty_on_hand",
+      sortAs: "figure",
       className: "num text-right",
       render: (i) => `${num(i.qty_on_hand)} ${i.uom || ""}`,
     },

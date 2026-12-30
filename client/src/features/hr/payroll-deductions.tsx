@@ -63,9 +63,9 @@ import { ErrorState } from "@/components/ui/states";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { DataList, type Column } from "@/components/data-list";
 import { FilePicker, UploadList } from "@/components/ui/image-upload";
-import { useResource, useListPaged, errMsg } from "@/lib/use-resource";
+import { useRegister } from "@/lib/use-register";
+import { useResource, errMsg } from "@/lib/use-resource";
 import { useDebounced } from "@/lib/use-debounced";
-import { Pagination } from "@/components/ui/pagination";
 import { PAGE_SIZE } from "./my-hr-paged-state";
 import { EmployeePicker, type EmployeeHit } from "@/components/employee-picker";
 import { useUpload } from "@/lib/use-upload";
@@ -757,15 +757,12 @@ export function DeductionsTab({
      figures above it used to be summed from the whole list in the browser, so
      they come from their own call: a page of twenty-five cannot total the rest. */
   const [term, setTerm] = React.useState("");
-  const [page, setPage] = React.useState(0);
   const search = useDebounced(term.trim(), 300);
-  React.useEffect(() => setPage(0), [search, kind]);
-  const q = useListPaged<api.SalaryAdvance>("/payroll/advances", {
-    page,
-    pageSize: PAGE_SIZE,
-    q: search,
-    kind: kind === "ALL" ? undefined : kind,
-  });
+  const q = useRegister<api.SalaryAdvance>(
+    "/payroll/advances",
+    { q: search, kind: kind === "ALL" ? undefined : kind },
+    { opensBy: "-created_at", pageSize: PAGE_SIZE, bringForward: false },
+  );
   const summary = useResource(() => api.advancesSummary(), []);
   // Advances employees asked for and signed for themselves (14810). Only the
   // open ones are a decision, and the server is asked for exactly those: an
@@ -785,7 +782,6 @@ export function DeductionsTab({
     summary.reload();
   }, [q, summary]);
 
-  const rows = q.rows;
   const outstanding = n(summary.data?.outstanding);
   const unscheduled = summary.data?.on_hold ?? 0;
   const unbacked = summary.data?.unbacked ?? 0;
@@ -1061,10 +1057,8 @@ export function DeductionsTab({
 
       {error && <ErrorState message={error} />}
       <DataList
+        {...q.table}
         columns={cols}
-        rows={rows}
-        error={q.error}
-        loading={q.loading}
         rowKey={(a) => a.salary_advance_id}
         // A settled or written-off deduction is history: its evidence still
         // opens from the row, but its schedule is not reopened by a click.
@@ -1077,7 +1071,6 @@ export function DeductionsTab({
         }
         empty={{ title: search || kind !== "ALL" ? tr("No deduction matches that") : tr("No deductions") }}
       />
-      <Pagination page={q.page} pageSize={q.pageSize} total={q.total} onPageChange={setPage} />
       {promptUi}
       {editing && (
         <DeductionModal advance={editing} onClose={() => setEditing(null)} onSaved={reload} />

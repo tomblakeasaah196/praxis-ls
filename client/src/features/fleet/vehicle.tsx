@@ -8,6 +8,7 @@ import { SplitPane } from "@/components/ui/split-pane";
 import { IndexList, IndexPane } from "@/components/ui/index-pane";
 import { isDesktopNow } from "@/lib/use-media-query";
 import { IndexRow } from "@/components/ui/index-row";
+import { SortControl, UpdatedOn } from "@/components/list-order";
 import { tr, trc } from "@/lib/i18n";
 import * as React from "react";
 import { useRecordParam } from "@/app/layout/nav-trail-context";
@@ -388,7 +389,7 @@ function NewVehicleForm({
       description="Add a vehicle to the fleet registry."
     >
       <form className="space-y-4" onSubmit={submit}>
-        <Field label={tr("Registration")} required>
+        <Field label={trc("Registration", "vehicle")} required>
           <Input
             value={f.registration}
             onChange={(e) => set("registration", e.target.value)}
@@ -430,7 +431,7 @@ function NewVehicleForm({
 
 export function VehiclesPage() {
   const can = useCan("MOD-39");
-  const vehicles = usePartyRegister<api.Vehicle>("/vehicles", (v) => v.vehicle_id);
+  const vehicles = usePartyRegister<api.Vehicle>("/vehicles", (v) => v.vehicle_id, trc("Registration", "vehicle"));
   const { rows, q, setQ } = vehicles;
   const [creating, setCreating] = React.useState(false);
 
@@ -495,6 +496,7 @@ export function VehiclesPage() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
+            <SortControl order={vehicles.order} />
             <IndexList>
               {vehicles.loading ? (
                 <div className="px-3 py-4 micro">{tr("Loading…")}</div>
@@ -508,8 +510,11 @@ export function VehiclesPage() {
                     onClick={() => selectId(v.vehicle_id)}
                     className="items-center justify-between"
                   >
-                    <span className="num font-medium">
-                      {v.registration || v.vehicle_id.slice(0, 8)}
+                    <span className="min-w-0">
+                      <span className="num block truncate font-medium">
+                        {v.registration || v.vehicle_id.slice(0, 8)}
+                      </span>
+                      <UpdatedOn at={v.changed_at} />
                     </span>
                     <Pill tone={VSTATUS_TONE[v.status || ""] || "mute"}>
                       {enumLabel(v.status)}

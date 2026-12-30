@@ -172,10 +172,11 @@ export type QuotationPage = {
   totals: (QuotationFigures & { currency: string; quotations: number })[];
 };
 
-export async function listQuotationPage(q: { status?: string; q?: string; offset?: number; limit?: number }): Promise<QuotationPage> {
+export async function listQuotationPage(q: { status?: string; q?: string; sort?: string; offset?: number; limit?: number }): Promise<QuotationPage> {
   const p = new URLSearchParams();
   if (q.status) p.set("status", q.status);
   if (q.q && q.q.trim()) p.set("q", q.q.trim());
+  if (q.sort) p.set("sort", q.sort);
   p.set("figures", "1");
   p.set("limit", String(q.limit ?? 50));
   p.set("offset", String(q.offset ?? 0));

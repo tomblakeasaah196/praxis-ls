@@ -31,6 +31,7 @@ import { FormButtons } from "@/components/ui/form-buttons";
 import { InfoHint } from "@/components/ui/info-hint";
 import { Input } from "@/components/ui/input";
 import { NoteBox, NoteText } from "@/components/note-box";
+import { SortControl, UpdatedOn } from "@/components/list-order";
 import { Field } from "@/components/ui/modal";
 import { Pill } from "@/components/ui/pill";
 import { SkeletonTable } from "@/components/ui/skeleton";
@@ -45,7 +46,8 @@ import { emitRefresh, useRefreshEvent } from "@/lib/open-in-app";
 import { useCan } from "@/lib/route-access";
 import { stageLabel } from "@/lib/stage-name";
 import { useCloseGuard } from "@/lib/use-close-guard";
-import { errMsg, useResource } from "@/lib/use-resource";
+import { useListOrder } from "@/lib/list-order";
+import { errMsg, useList, useResource } from "@/lib/use-resource";
 
 export type QTicket = {
   /** Null for what a client asked about a stage from the portal. */
@@ -63,6 +65,8 @@ export type QTicket = {
   status: string;
   raised_by?: string | null;
   created_at: string;
+  /** The day somebody last changed it: the grey line on its row. */
+  changed_at?: string | null;
 };
 type QReply = {
   q_ticket_reply_id: string;
@@ -75,10 +79,8 @@ type QReply = {
   created_at: string;
 };
 
-const listTickets = (dossierId?: string) =>
-  tenant<QTicket[]>(
-    dossierId ? `/q-tickets?dossier_id=${encodeURIComponent(dossierId)}&include_resolved=true` : "/q-tickets",
-  );
+const ticketsPath = (dossierId?: string) =>
+  dossierId ? `/q-tickets?dossier_id=${encodeURIComponent(dossierId)}&include_resolved=true` : "/q-tickets";
 const getTicket = (id: string) => tenant<{ ticket: QTicket; replies: QReply[] }>(`/q-tickets/${id}`);
 const postReply = (id: string, body: string, internal: boolean) =>
   tenant(`/q-tickets/${id}/replies`, { method: "POST", body: { body, internal } });
@@ -426,11 +428,15 @@ function LogQueryDialog({
 export function QTickets({ dossierId }: { dossierId?: string }) {
   // Raising a query is POST /q-tickets, MOD-31 `create`.
   const can = useCan("MOD-31");
-  const list = useResource(() => listTickets(dossierId), [dossierId]);
+  const { sort, ...order } = useListOrder("/q-tickets", "", {
+    opensAs: tr("Open First"),
+    also: [{ by: "created_at", label: tr("Received") }],
+  });
+  const list = useList<QTicket>(ticketsPath(dossierId), { sort });
   const [open, setOpen] = React.useState<QTicket | null>(null);
   const [logging, setLogging] = React.useState(false);
 
-  const rows = list.data || [];
+  const rows = list.rows || [];
   const keyOf = (t: QTicket) => t.q_ticket_id || `${t.dossier_id}:${t.milestone_instance_id}`;
   // A question that arrives, or one answered beside its stage, shows here at once.
   useRefreshEvent(() => list.reload());
@@ -461,23 +467,27 @@ export function QTickets({ dossierId }: { dossierId?: string }) {
           hint={tr("What a client asks from the portal comes here.")}
         />
       ) : (
-        <ul className="space-y-1.5">
-          {rows.map((t) => (
-            <li key={keyOf(t)}>
-              <button
-                type="button"
-                onClick={() => setOpen(t)}
-                className="flex w-full items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-left hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <span className="min-w-0">
-                  <span className={cn("block text-sm text-foreground", !t.q_ticket_id && "line-clamp-2")}>{t.subject || tr("A file, without a text")}</span>
-                  <span className="micro block">{about(t) || dateTimeFmt(t.created_at)}</span>
-                </span>
-                <StatusPill status={t.status} />
-              </button>
-            </li>
-          ))}
-        </ul>
+        <>
+          {rows.length > 1 && <SortControl order={order} className="justify-end" />}
+          <ul className="space-y-1.5">
+            {rows.map((t) => (
+              <li key={keyOf(t)}>
+                <button
+                  type="button"
+                  onClick={() => setOpen(t)}
+                  className="flex w-full items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-left hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <span className="min-w-0">
+                    <span className={cn("block text-sm text-foreground", !t.q_ticket_id && "line-clamp-2")}>{t.subject || tr("A file, without a text")}</span>
+                    <span className="micro block">{about(t) || dateTimeFmt(t.created_at)}</span>
+                    <UpdatedOn at={t.changed_at} />
+                  </span>
+                  <StatusPill status={t.status} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
 
       {open?.q_ticket_id && <TicketThread ticketId={open.q_ticket_id} onChanged={list.reload} onClose={() => setOpen(null)} />}

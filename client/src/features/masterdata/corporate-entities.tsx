@@ -35,6 +35,7 @@ import * as React from "react";
 import { flushSync } from "react-dom";
 import { tr, trc, tv } from "@/lib/i18n";
 import { IndexRow } from "@/components/ui/index-row";
+import { SortControl, UpdatedOn } from "@/components/list-order";
 import { useSearchParams } from "react-router-dom";
 import { useFieldHighlight } from "@/lib/use-url-tab";
 import { useMainLogo, useReloadBranding } from "@/app/branding/branding-context";
@@ -65,6 +66,7 @@ import { LegalFormPicker } from "@/components/legal-form-picker";
 import { PrintedLogo } from "@/components/printed-logo";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { useToast } from "@/components/ui/toast";
+import { useListOrder } from "@/lib/list-order";
 import { useList, useListPaged, errMsg } from "@/lib/use-resource";
 import { useDebounced } from "@/lib/use-debounced";
 import { Pagination } from "@/components/ui/pagination";
@@ -965,10 +967,18 @@ export function CorporateEntitiesPage() {
   const [page, setPage] = React.useState(0);
   const [q, setQ] = React.useState("");
   const search = useDebounced(q.trim(), 300);
+  const { sort, ...order } = useListOrder("/entities", "code", {
+    also: [
+      { by: "code", label: tr("Code"), as: "name" },
+      { by: "name", label: tr("Name"), as: "name" },
+    ],
+    restart: () => setPage(0),
+  });
   const paged = useListPaged<api.Entity>("/entities", {
     page,
     pageSize: PAGE_SIZE,
     q: search || undefined,
+    sort,
   });
   const { rows, error, loading, reload } = paged;
   const [params, setParams] = useSearchParams();
@@ -1126,6 +1136,7 @@ export function CorporateEntitiesPage() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
+            <SortControl order={order} />
             <IndexList>
               {loading ? (
                 <LoadingRow label={tr("Loading entities…")} />
@@ -1146,9 +1157,12 @@ export function CorporateEntitiesPage() {
                     }}
                     className="items-center justify-between gap-2"
                   >
-                    <span className="min-w-0 truncate">
-                      <span className="num font-medium">{en.code}</span> ·{" "}
-                      {en.legal_name}
+                    <span className="min-w-0">
+                      <span className="block truncate">
+                        <span className="num font-medium">{en.code}</span> ·{" "}
+                        {en.legal_name}
+                      </span>
+                      <UpdatedOn at={en.changed_at} />
                     </span>
                     <Pill tone={LIFECYCLE_TONE[statusOf(en)] || "mute"}>
                       {lifecycleLabel(statusOf(en))}

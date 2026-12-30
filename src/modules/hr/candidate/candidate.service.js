@@ -152,7 +152,7 @@ async function listPage(client, { query = {}, scopeIds = null } = {}) {
     vacancyId: query.vacancy_id || null,
     status: query.status || null,
     q: query.q || null,
-    sort: query.sort || "recent",
+    sort: query.sort,
     scopeIds,
     limit: query.limit,
     offset: query.offset,

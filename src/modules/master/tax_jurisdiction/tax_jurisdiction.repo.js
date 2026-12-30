@@ -2,6 +2,7 @@
 "use strict";
 const { insertOne, getById, page, updateOne } = require("../../../shared/db/query-helpers");
 const { CONTROL_ACCOUNTS } = require("../party-accounting.service");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const insertJur = (client, data) => insertOne(client, "tax_jurisdiction", data);
 const getJur = (client, id) => getById(client, "tax_jurisdiction", "jurisdiction_id", id);
@@ -88,6 +89,8 @@ async function unmappedCodes(client, jurisdictionId = null) {
   return rows;
 }
 
+const ORDER = sortable("tax_jurisdiction", "tax_jurisdiction", { country_code: "country_code", name: "name" });
+
 async function listJur(client, q = {}) {
   const { limit, offset } = page(q);
   const params = [limit, offset];
@@ -95,7 +98,11 @@ async function listJur(client, q = {}) {
   if (q.country_code) { params.push(q.country_code); wh.push("country_code = $" + params.length); }
   if (q.is_active !== undefined) { params.push(q.is_active === "true" || q.is_active === true); wh.push("is_active = $" + params.length); }
   const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
-  const { rows } = await client.query("SELECT * FROM tax_jurisdiction " + where + " ORDER BY country_code, name LIMIT $1 OFFSET $2", params);
+  const { rows } = await client.query(
+    `SELECT *, ${ORDER.changed} FROM tax_jurisdiction ${where}
+      ORDER BY ${ORDER.by(q, "country_code, name")}, jurisdiction_id LIMIT $1 OFFSET $2`,
+    params,
+  );
   return rows;
 }
 module.exports = { insertJur, getJur, insertCode, getCode, updateJur, updateCode, deleteCode, codeCount, codesByKey, listCodes, listJur, postableAccountCodes, unmappedCodes };

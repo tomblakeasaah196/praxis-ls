@@ -4,6 +4,7 @@
  */
 "use strict";
 const { insertOne, getById, page, updateOne, TOTAL_COL, figureCols, listed, sameList, focusFirst } = require("../../../shared/db/query-helpers");
+const { sortable } = require("../../../shared/records/changed-at");
 const { POSTED_SQL, invoiceDateSql, creditedSql, settledSql } = require("../../../shared/finance/invoice-owed.sql");
 const { requestAskedSql } = require("../../../shared/finance/entry-stands.sql");
 const { restSql } = require("../../../shared/finance/receipts.sql");
@@ -108,6 +109,8 @@ const FIGURES = {
   waiting: "COUNT(*) FILTER (WHERE i.status = 'SUBMITTED_FOR_APPROVAL')",
 };
 
+const ORDER = sortable("invoice", "i", { invoice_date: invoiceDateSql("i") });
+
 async function listCreditNotes(client, q = {}) {
   const { limit, offset } = page(q);
   const params = [limit, offset];
@@ -117,9 +120,9 @@ async function listCreditNotes(client, q = {}) {
   if (q.reverses_invoice_id) { params.push(q.reverses_invoice_id); wh.push("i.reverses_invoice_id = $" + params.length); }
   const first = focusFirst(q, params, "i.invoice_id");
   const { rows } = await client.query(
-    named(`, ${TOTAL_COL}${figureCols(FIGURES)}`) + wh.map((w) => " AND " + w).join("") +
+    named(`, ${ORDER.changed}, ${TOTAL_COL}${figureCols(FIGURES)}`) + wh.map((w) => " AND " + w).join("") +
       // By the date the row shows, newest first; the day it was saved only settles a tie.
-      ` ORDER BY ${first}invoice_date DESC, i.created_at DESC, i.invoice_id LIMIT $1 OFFSET $2`, params);
+      ` ORDER BY ${first}${ORDER.by(q, "invoice_date DESC, i.created_at DESC")}, i.invoice_id LIMIT $1 OFFSET $2`, params);
   const notes = listed(rows, { limit, offset }, FIGURES);
   return sameList(notes, await withRefundable(client, notes));
 }

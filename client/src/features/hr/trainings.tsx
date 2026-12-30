@@ -43,7 +43,8 @@ import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { DepartmentSelect } from "@/components/department-select";
 import { JobTitleSelect } from "@/components/job-title-select";
-import { useResource, useListPaged, errMsg, isFeatureDisabled } from "@/lib/use-resource";
+import { useRegister } from "@/lib/use-register";
+import { useResource, errMsg, isFeatureDisabled } from "@/lib/use-resource";
 import { useDebounced } from "@/lib/use-debounced";
 import { Pagination } from "@/components/ui/pagination";
 import { PAGE_SIZE } from "./my-hr-paged-state";
@@ -752,10 +753,8 @@ export function TrainingsPage() {
   /* The sessions are read a page at a time and searched on the server: the
      list was the newest fifty, silently. */
   const [term, setTerm] = React.useState("");
-  const [page, setPage] = React.useState(0);
   const search = useDebounced(term.trim(), 300);
-  React.useEffect(() => setPage(0), [search]);
-  const trainings = useListPaged<api.Training>("/trainings", { page, pageSize: PAGE_SIZE, q: search });
+  const trainings = useRegister<api.Training>("/trainings", { q: search }, { opensBy: "-starts_at", pageSize: PAGE_SIZE, bringForward: false });
   const requirements = useResource(() => api.listTrainingRequirements(), []);
   const [tab, setTab] = React.useState<"sessions" | "compliance">("sessions");
   const [editing, setEditing] = React.useState<api.Training | null | undefined>(undefined);
@@ -785,6 +784,7 @@ export function TrainingsPage() {
     {
       key: "when",
       label: tr("When"),
+      sort: "starts_at",
       render: (t) => (
         <span className="num text-muted-foreground">{t.starts_at ? dateTimeFmt(t.starts_at) : ""}</span>
       ),
@@ -888,10 +888,8 @@ export function TrainingsPage() {
                 aria-label={tr("Search sessions")}
               />
               <DataList
+                {...trainings.table}
                 columns={cols}
-                rows={trainings.rows}
-                error={trainings.error}
-                loading={trainings.loading}
                 rowKey={(t) => t.training_id}
                 onRowClick={(t) => navigate(sessionPath(t.training_id))}
                 empty={{
@@ -899,7 +897,6 @@ export function TrainingsPage() {
                   hint: search ? tr("Try a word from the title.") : tr("Schedule a session to get started."),
                 }}
               />
-              <Pagination page={trainings.page} pageSize={trainings.pageSize} total={trainings.total} onPageChange={setPage} />
             </div>
           )}
         </>

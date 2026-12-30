@@ -75,6 +75,8 @@ export type LibraryRow = {
   doc_type: string | null;
   doc_type_ref_id: string | null;
   dossier_id: string | null;
+  /** The day somebody last changed it: the grey line on its row. */
+  changed_at?: string | null;
 };
 
 export type LibraryTiles = {

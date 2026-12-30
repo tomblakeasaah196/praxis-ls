@@ -151,7 +151,7 @@ d("the day a person last changed a record (real Postgres)", () => {
     const change = (who) => [keptWith("SELECT 1", "$1", "$2"), [[ref], who]];
     const rows = async () => (await pool.query("SELECT changed_by FROM record_change WHERE entity_ref = $1", [ref])).rows.map((r) => r.changed_by).sort();
     try {
-      for (const one of [a, b]) await one.query("SET lock_timeout = '2s'");
+      for (const con of [a, b]) await con.query("SET lock_timeout = '2s'");
       // Twice: once with no row yet, once with both of them held by the other.
       for (let turn = 0; turn < 2; turn += 1) {
         await a.query("BEGIN");

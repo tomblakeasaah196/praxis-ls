@@ -2,6 +2,7 @@
 "use strict";
 const { insertOne, appendLine, getById, page, TOTAL_COL, figureCols, listed, focusFirst } = require("../../../shared/db/query-helpers");
 const { acrossTheWall } = require("../../../shared/db/viewer");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const insertPR = (client, data) => insertOne(client, "purchase_request", data);
 const getPR = (client, id) => getById(client, "purchase_request", "pr_id", id);
@@ -34,6 +35,8 @@ const FIGURES = {
   approved: "COUNT(*) FILTER (WHERE status = 'APPROVED')",
   submitted: "COUNT(*) FILTER (WHERE status = 'SUBMITTED')",
 };
+const ORDER = sortable("purchase_request", "purchase_request", { created_at: "created_at" });
+
 /**
  * `scopeIds` is the caller's scope closure (their organigramme nodes plus
  * everything beneath), or null when they have no assignment at all — in which
@@ -55,8 +58,8 @@ async function listPR(client, q = {}, scopeIds = null) {
   }
   const first = focusFirst(q, params, "pr_id");
   const { rows } = await client.query(
-    `SELECT *, doc_number AS ref, ${TOTAL_COL}${figureCols(FIGURES)} FROM purchase_request WHERE ${wh.join(" AND ")}
-      ORDER BY ${first}created_at DESC, pr_id LIMIT $1 OFFSET $2`,
+    `SELECT *, doc_number AS ref, ${ORDER.changed}, ${TOTAL_COL}${figureCols(FIGURES)} FROM purchase_request WHERE ${wh.join(" AND ")}
+      ORDER BY ${first}${ORDER.by(q, "created_at DESC")}, pr_id LIMIT $1 OFFSET $2`,
     params,
   );
   return listed(rows, { limit, offset }, FIGURES);

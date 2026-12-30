@@ -11,6 +11,7 @@
 const { insertOne, updateOne } = require("../../../shared/db/query-helpers");
 const { identityPrefix } = require("../../../shared/db/identity-schema");
 const { netAmountSql } = require("../../../shared/finance/cost-entry-sql");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const TABLE = "debt_engagement";
 const PK = "debt_engagement_id";
@@ -78,7 +79,9 @@ async function getForUpdate(client, id) {
 const insert = (client, data) => insertOne(client, TABLE, data, "*", WRITABLE);
 const update = (client, id, patch) => updateOne(client, TABLE, PK, id, patch, "*", WRITABLE);
 
-async function list(client, { statuses = null, direction = null, facility = null, dossierId = null, partyId = null, q = null, limit = 50, offset = 0 }) {
+const ORDER = sortable("debt_engagement", "e", { created_at: "e.created_at", due_on: "e.due_on" });
+
+async function list(client, { statuses = null, direction = null, facility = null, dossierId = null, partyId = null, q = null, sort, limit = 50, offset = 0 }) {
   const params = [];
   const wh = [];
   const add = (sql, v) => { params.push(v); wh.push(sql.replace("?", `$${params.length}`)); };
@@ -95,7 +98,7 @@ async function list(client, { statuses = null, direction = null, facility = null
   const { rows: [{ n }] } = await client.query(
     `SELECT COUNT(*)::int AS n FROM debt_engagement e LEFT JOIN debt_party p ON p.debt_party_id = e.party_id ${where}`, params);
   const { rows } = await client.query(
-    `SELECT ${COLUMNS} FROM ${FROM} ${where} ORDER BY e.created_at DESC, e.debt_engagement_id LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+    `SELECT ${COLUMNS}, ${ORDER.changed} FROM ${FROM} ${where} ORDER BY ${ORDER.by({ sort }, "e.created_at DESC")}, e.debt_engagement_id LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
     [...params, limit, offset],
   );
   return { rows, total: n };

@@ -48,6 +48,8 @@ export type CandidateRow = {
   next_interview_at?: string | null;
   document_count: number;
   note_count: number;
+  /** The day somebody last changed it: the grey line on its row. */
+  changed_at?: string | null;
 };
 
 export type OtherApplication = {

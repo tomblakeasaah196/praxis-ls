@@ -745,7 +745,7 @@ export function TreasuryTransfersPage() {
   const focus = params.get("focus");
   const [creating, setCreating] = React.useState(false);
   // `?focus=` is the transfer open over the list, so it stays where it is in it.
-  const list = useRegister<api.TreasuryTransfer>("/treasury-transfers", { view }, { bringForward: false });
+  const list = useRegister<api.TreasuryTransfer>("/treasury-transfers", { view }, { opensBy: "-date", bringForward: false });
   const tiles = useResource(() => api.transferTiles(), []);
   const accounts = useResource(() => api.transferAccounts(), []);
   const k = tiles.data;
@@ -783,6 +783,7 @@ export function TreasuryTransfersPage() {
     {
       key: "when",
       label: tr("Date"),
+      sort: "date",
       render: (r) => dateFmt(r.received_on || r.sent_on || r.planned_on || r.created_at),
     },
     {

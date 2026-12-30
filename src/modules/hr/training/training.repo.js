@@ -14,6 +14,7 @@
  */
 const { makeRepo } = require("../../../shared/crud/resource");
 const { insertOne, updateOne, getById, listComplete, page } = require("../../../shared/db/query-helpers");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const base = makeRepo({
   table: "training",
@@ -48,6 +49,8 @@ async function get(client, id) {
   return rows[0] || null;
 }
 
+const ORDER = sortable("training", "t", { starts_at: "t.starts_at" });
+
 /**
  * The session list, with roster counts. Replaces makeRepo's plain list so the
  * table can show "12 booked / 9 attended" without one request per row — the
@@ -67,7 +70,7 @@ async function list(client, q = {}) {
     `SELECT t.*,
             r.title      AS requirement_title,
             fe.full_name AS facilitator_name,
-            count(*) OVER() AS total_count,
+            ${ORDER.changed}, count(*) OVER() AS total_count,
             (SELECT count(*) FROM training_attendance a WHERE a.training_id = t.training_id)                AS booked_count,
             (SELECT count(*) FROM training_attendance a WHERE a.training_id = t.training_id AND a.attended) AS attended_count
        FROM training t
@@ -76,7 +79,7 @@ async function list(client, q = {}) {
       ${where.length ? "WHERE " + where.join(" AND ") : ""}
       -- Newest first, but a session with no start time sorts by when it was
       -- created rather than vanishing to the end of the list.
-      ORDER BY COALESCE(t.starts_at, t.created_at) DESC
+      ORDER BY ${ORDER.by(q, "COALESCE(t.starts_at, t.created_at) DESC")}, t.training_id
       LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params,
   );
