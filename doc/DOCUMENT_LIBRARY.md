@@ -347,6 +347,11 @@ A question in French or English opens the right page and shows the sentence that
 - **By words always, by meaning when it can** (`reference.ranking.js`). Words need no vendor. Meaning is what
   finds a French page for an English question. "Article 45" is found by its number, and asked how long or how
   much, a sentence with a figure comes first. When nothing answers well enough, it says so.
+- **Each text in its own language.** Half of the laws exist in French only. The assistant gives the question in
+  both languages (`other_language`, written by the model that calls the tool, so it costs no other call). A
+  document is asked in the reader's language when it has that edition, and in the other when it has not; it
+  then counts as much as any. From a note the question comes in one language and meaning finds the other: a
+  page counts for less only when its document can also be read in the reader's.
 - **What is searched is what is on the shelf**: published files. Before a new edition replaces another its
   passages are ready, and the old one's are deleted in the same step as Publish. `reference-learn` (at boot,
   then every fifteen minutes) learns the Included texts on our account, once for every company. A company's

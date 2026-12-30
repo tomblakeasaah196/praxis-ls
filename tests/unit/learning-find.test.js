@@ -65,6 +65,11 @@ describe("the page that answers", () => {
     expect(find("que dit l'article 28 du code du travail ?", LABOUR, { title: "Code du travail" })).toEqual([{ page: 2, sentence: "Article 28.- (1) Il y a engagement à l'essai lorsque l'employeur le décide." }]);
     expect(find("article 99 du code du travail", LABOUR, { title: "Code du travail" })).toEqual([]);
   });
+  it("gives the one that says it in the fewest words, of two that say as much", () => {
+    const long = "Section 133.- (1) An act constituting liability to VAT shall be defined as one satisfying all the legal conditions, at the rate of 10 % of the price.";
+    const short = "Section 142.- (1) The rate of VAT shall be 17.5 % of the price.";
+    for (const pages of [[long, short], [short, long]]) expect(find("What is the VAT rate?", pages, { language: "en" })[0].sentence).toBe(short);
+  });
   it("says nothing rather than the nearest thing there is", () => {
     expect(find("Que mange-t-on à midi ?", LABOUR)).toEqual([]);
     expect(find("What is for lunch today?", LABOUR, { similarity: [0.12, 0.2, 0.18] })).toEqual([]);
