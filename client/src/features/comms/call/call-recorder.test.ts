@@ -5,8 +5,8 @@
  * without a timeslice it delivers ONE blob when stopped, and that blob begins
  * with the container header. Started with a timeslice it delivers the header
  * in its first chunk only, which is how the old recorder's parts 2..N ended up
- * undecodable. The browser-level proof (each part decoded on its own) is
- * client/e2e/call-recorder.spec.ts.
+ * undecodable. The browser-level proof (each part decoded on its own) is in
+ * client/e2e/call.spec.ts.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
@@ -57,10 +57,13 @@ class FakeMediaRecorder {
 
 class FakeTrack {
   static clones: FakeTrack[] = [];
+  enabled = true;
   applyConstraints = vi.fn(async () => {});
   stop = vi.fn();
   clone() {
     const t = new FakeTrack();
+    // As a browser does: a clone starts in the state its track is in.
+    t.enabled = this.enabled;
     FakeTrack.clones.push(t);
     return t;
   }
@@ -229,6 +232,50 @@ describe("the recorder on a live call", () => {
 
   it("prefers WebM/Opus when the browser has it", () => {
     expect(pickMimeType()).toBe("audio/webm;codecs=opus");
+  });
+});
+
+/*
+ * What was said on mute was in the recording (owner, 29/12/2026): Mute disables
+ * the call's own track, and the recorder records a clone of it, which went on
+ * hearing the room.
+ */
+describe("Mute reaches the recording too", () => {
+  const recorded = () => FakeTrack.clones[FakeTrack.clones.length - 1];
+
+  it("the recorded track is silent while muted and back when unmuted", async () => {
+    const { rec } = makeRecorder();
+    await rec.arm(micStream);
+    expect(recorded().enabled).toBe(true);
+    rec.setMuted(true);
+    expect(recorded().enabled).toBe(false);
+    rec.setMuted(false);
+    expect(recorded().enabled).toBe(true);
+    // The call's own microphone is the engine's to switch.
+    expect(micTrack.enabled).toBe(true);
+    await rec.finish();
+  });
+
+  it("muted before the recorder was ready, it starts silent", async () => {
+    const { rec } = makeRecorder();
+    rec.setMuted(true);
+    await rec.arm(micStream);
+    expect(recorded().enabled).toBe(false);
+    rec.setMuted(false);
+    expect(recorded().enabled).toBe(true);
+    await rec.finish();
+  });
+
+  it("a move to another microphone while muted stays silent, and unmutes there", async () => {
+    const { rec } = makeRecorder();
+    await rec.arm(micStream);
+    rec.setMuted(true);
+    const other = new FakeTrack();
+    expect(await rec.retarget({ getAudioTracks: () => [other] } as unknown as MediaStream)).toBe(true);
+    expect(recorded().enabled).toBe(false);
+    rec.setMuted(false);
+    expect(recorded().enabled).toBe(true);
+    await rec.finish();
   });
 });
 

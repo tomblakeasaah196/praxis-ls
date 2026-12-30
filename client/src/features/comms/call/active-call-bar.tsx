@@ -14,9 +14,9 @@ import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { PhoneDownIcon, MicIcon, MicOffIcon, ExpandIcon } from "@/components/ui/icons";
 import type { CallScreen } from "@/lib/smartcomm-api";
-import type { Phase } from "./call-session";
+import type { Phase, SessionState } from "./call-session";
 import { callGround } from "./call-ground";
-import { PeerMutedLine } from "./call-parts";
+import { CalledMeanwhileLine, KeepScreenOnNote, PeerMutedLine } from "./call-parts";
 import { fmtClock } from "./call-time";
 
 type Props = {
@@ -29,6 +29,8 @@ type Props = {
   muted: boolean;
   /** The other side's microphone is muted (`call:mute`). */
   peerMuted?: boolean;
+  /** Somebody rang meanwhile and was told this person is on a call. */
+  calledMeanwhile?: SessionState["calledMeanwhile"];
   recordingEnabled?: boolean;
   onMute: () => void;
   onHangup: () => void;
@@ -38,7 +40,7 @@ type Props = {
 };
 
 export function ActiveCallBar({
-  design, name, photo, phase, elapsedS, muted, peerMuted = false, recordingEnabled = false,
+  design, name, photo, phase, elapsedS, muted, peerMuted = false, calledMeanwhile = null, recordingEnabled = false,
   onMute, onHangup, onExpand, onOpenConversation,
 }: Props) {
   const who = name || tr("Someone");
@@ -88,6 +90,8 @@ export function ActiveCallBar({
           <PhoneDownIcon width={16} height={16} />
         </Button>
       </div>
+      <CalledMeanwhileLine called={calledMeanwhile} />
+      <KeepScreenOnNote />
       {/* A row of its own under the controls, the full width of the bar: next
           to them the sentence lost its last word, and "muted" is the word. It
           is outside the button, whose aria-label would swallow it. The name is

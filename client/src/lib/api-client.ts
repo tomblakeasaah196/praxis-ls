@@ -777,11 +777,16 @@ export function uploadFile<T = unknown>(
     fields = {},
     onProgress,
     signal,
+    auth,
+    headers,
   }: {
     field?: string;
     fields?: Record<string, unknown>;
     onProgress?: (percent: number) => void;
     signal?: AbortSignal;
+    /** `auth: false` with a credential of its own in `headers` (a call's key). */
+    auth?: boolean;
+    headers?: HeadersInit;
   } = {},
 ): Promise<T> {
   const form = new FormData();
@@ -795,7 +800,7 @@ export function uploadFile<T = unknown>(
   }
   return apiWithProgress<T>(
     path,
-    { method: "POST", body: form, signal },
+    { method: "POST", body: form, signal, auth, headers },
     onProgress,
   );
 }

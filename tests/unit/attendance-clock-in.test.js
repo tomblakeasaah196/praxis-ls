@@ -464,6 +464,26 @@ describe("me (14403, one shift a day)", () => {
     expect(new Date(out.undo_until).getTime()).toBe(outAt.getTime() + 120_000);
   });
 
+  it("offers Undo on a night shift that ended after midnight, and nothing once the window is over", async () => {
+    // 02:00 in Douala, on a shift that began at 18:00 the day before.
+    jest.useFakeTimers({ now: new Date("2026-10-16T01:00:30Z"), doNotFake: ["nextTick", "setImmediate", "queueMicrotask"] });
+    try {
+      const night = { attendance_id: "att-1", clock_in_at: new Date("2026-10-15T17:00:00Z"), clock_out_at: new Date("2026-10-16T01:00:00Z") };
+      for (let i = 0; i < 2; i += 1) {
+        repo.employeeIdForUser.mockResolvedValueOnce("emp-1");
+        repo.openForEmployee.mockResolvedValueOnce(null);
+        repo.lastForEmployee.mockResolvedValueOnce(night);
+      }
+      const out = await service.me(client, { actor });
+      expect(out.done).toMatchObject({ attendance_id: "att-1" });
+      expect(out.undo_until).toBe("2026-10-16T01:02:00.000Z");
+      jest.setSystemTime(new Date("2026-10-16T01:03:00Z"));
+      expect(await service.me(client, { actor })).toMatchObject({ done: null, undo_until: null });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it("refuses a second clock-in on a day already clocked out", async () => {
     // Midday in Douala, so "earlier today" is unambiguously today.
     jest.useFakeTimers({ now: new Date("2026-10-16T12:00:00Z"), doNotFake: ["nextTick", "setImmediate", "queueMicrotask"] });

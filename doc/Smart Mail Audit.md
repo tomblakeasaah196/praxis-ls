@@ -360,7 +360,8 @@ SHA-256-hashed (32-byte CSPRNG), view recorded **before** fetch, expired/revoked
 answering the identical 404, rate-limited, noindex; break-glass is `requireCeo()`, writes the
 `immutable_ledger` row **before** reading, and returns the thread through the single
 `getThreadUnrestricted` reader; the archive appends every ingested and sent message under
-`FOR UPDATE` on the tail row (the chain cannot fork on concurrent sends), covers **attachment
+one lock for the whole archive (the `FOR UPDATE` on the tail row, relied on here at the time of the
+audit, let the chain fork three times on LIVE: MAI-36), covers **attachment
 hashes** in the seal (verified in `10760` + `ingest-hooks`), and `/archive/verify` reports
 **coverage** as well as integrity — an empty chain over 40,000 messages is `INCOMPLETE`, not a
 pass; anti-spoof runs on every inbound (memoised corpus, ADMIN_VERIFIED only, OBSERVED accrues and

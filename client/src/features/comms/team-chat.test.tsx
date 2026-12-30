@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useNavigate } from "react-router-dom";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { TeamChatPage } from "./team-chat";
 
 const fixture = vi.hoisted(() => ({
@@ -155,7 +156,12 @@ vi.mock("./chat/message-bubble", () => ({
 vi.mock("./chat/message-info", () => ({ MessageInfoDialog: () => null }));
 /** The scroll pane a bubble lives in, found by what it is rather than by depth. */
 const paneOf = (text: string) => screen.getByText(text).closest(".overflow-y-auto") as HTMLElement;
-const chat = () => <MemoryRouter initialEntries={["/comms?channel=one"]}><TeamChatPage /></MemoryRouter>;
+// The tooltips' own provider is at the root of the app (main.tsx).
+const chat = () => (
+  <TooltipProvider>
+    <MemoryRouter initialEntries={["/comms?channel=one"]}><TeamChatPage /></MemoryRouter>
+  </TooltipProvider>
+);
 
 beforeEach(async () => {
   (await import("./call/call-capabilities")).resetCallCapabilities();

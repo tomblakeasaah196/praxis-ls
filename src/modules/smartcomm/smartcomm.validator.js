@@ -168,9 +168,11 @@ const schemas = {
   callHangup: z.object({ reason: z.string().max(32).optional() }).strict(),
   // What broke on the device when a call failed (audit 08/12/2026: it was sent
   // with no body). Every field optional: a tab from before still sends none.
+  // `stage`: the engine did not start, an answered call never got sound
+  // (connect), or sound that was up was lost (media).
   callFailed: z.object({
     reason: z.string().max(120).optional(),
-    stage: z.enum(["start", "media"]).optional(),
+    stage: z.enum(["start", "connect", "media"]).optional(),
     detail: z.string().max(300).optional(),
   }).strict(),
   // PR-6 (audit G5): `record: false` answers without recording. Absent means

@@ -1684,7 +1684,14 @@ function Thread({
                   <DayDivider iso={item.at} />
                 )}
                 {item.kind === "call" ? (
-                  <CallLine call={item.call} meId={meId || null} time={timeShort(item.call.started_at)} />
+                  <CallLine
+                    call={item.call}
+                    meId={meId || null}
+                    time={timeShort(item.call.started_at)}
+                    peer={ch.data?.kind === "DIRECT"
+                      ? { groupId: ch.data.group_id, name: channelTitle(ch.data), photo: ch.data.partner_avatar_ref ?? null }
+                      : null}
+                  />
                 ) : item.kind === "event" ? (
                   <GroupEventLine event={item.event} meId={meId || null} time={timeShort(item.event.created_at)} />
                 ) : item.kind === "pending" ? (

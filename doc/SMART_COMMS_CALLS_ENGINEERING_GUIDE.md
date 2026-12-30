@@ -75,7 +75,7 @@ Derived decisions (consequences, not choices):
 | D5  | **Transcripts are vaulted, certified, and SHA-256-registered** like every other certified record in this codebase. The summary is the only thing posted to chat. |
 | D6  | **En/fr only.** Same two languages as the rest of the workspace (transcription service, i18n). No free-text language field. |
 | D7  | **Recording retention: 30 days** (tenant-overridable). Transcripts and summaries are permanent. Audio is the raw material; the text is the record. |
-| D8  | **One active call per user.** A ringing/IN_CALL user who is invited again gets `call:busy`, and the inviter sees the plain sentence. |
+| D8  | **One active call per user.** A ringing/IN_CALL user who is invited again gets `call:busy`, and the inviter sees the plain sentence. Since 29/12/2026 that second call is kept (status `BUSY`, reason `busy`): no ring and no push, a quiet "<name> called" on the call that is on, and a missed call with Call Back in the list, the badge and the conversation. |
 | D9  | **Gating:** invite requires the governance `calls` feature key (default ON). Transcription usage is billed against the existing `voice` feature line — voice-to-text is voice-to-text. |
 
 ---
@@ -276,14 +276,18 @@ Call-specific strategy per chapter; the standing matrix:
 - `IN_CALL` timer: **1800 s** → `ENDED(reason: max_duration)` (server). Client
   also counts down and shows the 29:00 warning — the client's timer is a
   courtesy; the server's is the law.
-- **Liveness (field note FN-1):** `IN_CALL` with **both** participants' sockets
-  gone for 60 s → `ENDED(disconnected)`. The 60 s sits beyond the matrix's 20 s
-  airplane row — that test drops one device, and the other is still online —
-  and the 30-minute cap remains the backstop if presence (Redis) is down.
+- **Liveness (field notes FN-1, FN-2, FN-5):** `IN_CALL` with **no media beat
+  from either side for 75 s**, counted from the answer when there never was one,
+  and still none at a second check 30 s later → `ENDED(disconnected)`. Who is
+  online is not asked: a person with Praxis open is not therefore on the call.
+  The second check keeps a server that was itself away from ending a healthy
+  call. If Redis cannot be read, nothing is ended, and the 30-minute cap remains
+  the backstop.
 - **The clocks (calls audit D1, PR-5):** each call's deadlines are delayed jobs
   of its own on `comms-call-clock` — ring at dial + 60 s, cap at answer +
-  30 min, and a liveness check 60 s after a participant's last socket leaves
-  mid-call. Each re-reads the row when it fires. A 5-minute safety sweep visits
+  30 min, and a liveness check first due 75 s after the answer, which then books
+  the next one for when the latest beat runs out. Each re-reads the row when it
+  fires. A 5-minute safety sweep visits
   only the tenants with recent calls (Redis set `praxis:comms:call-tenants`).
   The client's half of the same rule: a page closing mid-call sends a
   keep-alive hang-up, so a deliberate close ends the call at once.
@@ -318,8 +322,31 @@ Call-specific strategy per chapter; the standing matrix:
   refuses (409, the row already closed) or cannot receive still lands the tab
   in `ended`. The terminal event, if it comes, replaces the local ending with
   the row's own.
-- `FAILED`: terminal, set when media never connected (ICE exhaustion with
-  TURN). The UI says the plain sentence (§4.7).
+- `FAILED`: terminal, and only for a call that never connected. A call that
+  really took place and then lost its connection is `ENDED(disconnected)` with
+  its length: it reads "Voice call, 3 min, connection lost", with Call Back for
+  both people. Rows from before 29/12/2026 that say `FAILED` and have a
+  `connected_at` read the same way.
+- **An answered call has 30 s to get sound**, on both sides, whether or not a
+  description from the other side has come. Then it is reported and said (FN-5).
+- **Which call am I on (FN-5):** `GET /calls/current` answers my ringing or
+  connected call, my side, and since when. A page asks at start, on every
+  reconnect, on focus, on return to view, after an unlock, and when a dial is
+  refused with `CALLER_BUSY`. It closes a call that is over, and shows a line with
+  End Call for one it does not hold.
+- **The call is always on screen (FN-5):** while a device holds a call, the full
+  screen, the docked bar (the strip, inside the call's own conversation) or the
+  bar on the lock screen is there. `call-visible.test.tsx` goes through every
+  state.
+- **Locking is not hanging up:** the people keep talking, and the lock screen
+  shows the time, Mute and End Call, and no name. The session does end, so the
+  page works by a signed key for this one call (`smartcomm.call.key.js`), given
+  out by dial and answer. It opens this call's own routes (`/held-call`) until its
+  recording is in, at most 10 minutes after the end, and nothing for an account
+  that is switched off. Signing out, from any tab, asks first and ends the call.
+- **Nothing reloads the page during a call.** Automatic reloads wait until it is
+  over (`activity.afterCall`); the ones a person presses ask first
+  (`useLeaveCall`).
 - Every transition is a DB write **then** a socket publish (the house
   service→publish pattern). No timer is in memory: the clock jobs are durable
   in Redis, and each re-derives its deadline from the `comms_call` row.
@@ -408,6 +435,7 @@ echoed back as errors — silence for lies).
 | `call:ice` (participant → server) | `{ callId, candidate }`        | relay; never stored                             |
 | `call:mute` (participant → server) | `{ callId, muted, sync? }`    | relay to the other participant as `{ call_id, muted, sync? }`; never stored. `muted` must be a boolean or the event is dropped. Display only: mute itself stays local (the track is disabled), this is so the other screen can say why it is silent. `sync: true` asks the receiver to answer with its own state |
 | `call:hangup` (either → server) | `{ callId, reason }`             | status ENDED (or terminal if earlier); both notified |
+| `call:busy` (server → callee) | the refused call's row, with its caller's name | somebody rang a person who is on a call (D8): their page says it quietly, nothing rings |
 | `call:ended` (server → both)  | `{ callId, durationSeconds, reason }` | UI closes; (PR-2) pipeline starts            |
 | `call:summary_ready` (server → caller) | `{ callId, status }`       | a toast pointing at Comms › Calls; the draft is on `/comms/calls/:id` |
 | `comms:presence_snapshot` (server → the connecting socket) | `{ users: { <userId>: bool } }` | the DIRECT contacts' dots on (re)connect (PR-5, E12) |
@@ -430,7 +458,8 @@ remote track ─▶ <audio autoplay playsinline> (keep-alive, §4.8)
   last ICE tier; `playoutDelayHint` set from measured RTT; jitter buffer left
   adaptive.
 - **Quality dot:** sampled from `getStats()` — inbound jitter, RTT,
-  packets-lost fraction. Three states: good / fair / poor.
+  packets-lost fraction, over the last 10 s and not the whole call. Three
+  states: good / fair / poor.
 - **RNNoise (PR-3):** `webrtc-noise-suppression`-class WASM plugin on the
   outbound track, per-user toggle (default ON — the corridor has forklifts),
   off-switch in the call overlay. This is the "better than a phone in a yard"
@@ -590,12 +619,14 @@ parallel, not sequence:
 | --- | --- |
 | Mic permission refused / no mic | "Calls need microphone access — enable it in your browser settings, then dial again." |
 | ICE exhausted (no path, TURN down) | "We can't reach each other over the network. Check your connection, or send a message — I've stayed in the channel." |
+| Mic refused on Answer | The ring stays, with the reason, and Answer can be pressed again until it ends. |
+| The live connection is down when dialling or answering | It is brought back first; if that fails, "Praxis is not connected. Check your connection and try again." |
 | Ring timeout | "No answer — [name] was offline / didn't answer." + chat CTA |
 | Callee busy | "[Name] is already on a call." |
 | 30:00 cap | "Time's up — 30-minute limit. The summary is being prepared." (the pipeline runs) |
 | Transcription failed | the draft names the minutes that could not be transcribed; the call record shows "Transcript failed" and lists them. Nothing retries a part that failed on both providers; an administrator can re-run it from the call record. |
 | Summary LLM down | draft labelled "summary unavailable — provider down" + raw attributed transcript, still sendable |
-| Call lost — both devices gone (FN-1) | "The call was lost — the connection ended." Dial is available at once; the row is `ENDED(disconnected)`. |
+| Call lost after it connected | That the connection was lost, with Call Back for both people; the row is `ENDED(disconnected)` with its length. |
 
 ### 4.8 iOS PWA hardening (the two known quirks)
 
@@ -605,11 +636,16 @@ parallel, not sequence:
    showing anything that could tempt a force-quit mid-prompt; on every
    hang-up/decline/timeout the tracks are explicitly stopped and the
    `AudioContext` closed; the prompt is never left pending across a navigation.
-2. **Wake Lock:** supported in installed PWAs from iOS 18.4, with a reported
-   regression on iOS 26.1. `wake-keepalive.ts` feature-detects: wake lock when
-   available → else a silent-audio-element keepalive loop (the pattern Spotify
-   uses) → plus a one-time "keep your screen on during calls" hint on first
-   30-minute-class call. The remote `<audio playsinline autoplay>` element
+2. **Wake Lock:** supported in installed PWAs from iOS 18.4. (This guide used to
+   say it broke again in iOS 26.1. The person who reported that withdrew it in
+   the next comment: WebKit bug 254545, comments 69 and 70.) A phone pauses a web
+   app's microphone when its screen goes dark, so on phones and tablets
+   `call-awake.ts` holds the lock from dial or answer until the end, takes it
+   again whenever the browser lets it go, and says once that the screen must stay
+   on where the lock is refused. Eight seconds without a touch cover the call
+   screen in black with a slider, so that a cheek presses nothing (audit E13,
+   field note FN-6). A looping audio element also runs while connected. The
+   remote `<audio playsinline autoplay>` element
    doubles as the media-session anchor so the OS treats the call as playing
    media (the same reason voice notes already use an `<audio>` element).
 
@@ -741,6 +777,8 @@ PR-2; a PR-1 call is a normal call.)
 | `GET /api/tenant/smartcomm/calls` | list (participant-only, newest first) |
 | `GET /api/tenant/smartcomm/calls/:id` | detail (participant-only) |
 | `GET /api/tenant/smartcomm/calls/:id/turn` | fresh TURN credential (participant-only) |
+| `GET /api/tenant/smartcomm/calls/current` | my ringing or connected call, my side, since when (declared before `/calls/:id`) |
+| `/api/tenant/smartcomm/held-call`: `GET /`, `POST /alive`, `/hangup`, `/fail`, `/recording`, `/recording/complete` | the same acts for the one call a signed key names, for a locked page (§4.1); no id in the address |
 
 ### 5.4 Frontend
 
@@ -764,7 +802,7 @@ PR-2; a PR-1 call is a normal call.)
   conversation header — primary surface — and (b) every member row in
   `InfoPane` (`team-chat.tsx`). Offline members show the last-seen tooltip
   before the dial.
-- `→ client/src/features/comms/call/wake-keepalive.ts` — §4.8.
+- `→ client/src/features/comms/call/call-awake.ts` — §4.8.
 - **App-wide socket boot** (§4.11): the shared comms socket connects at app
   startup, not on first chat open — presence and last-seen are app-level
   concerns from day one.
@@ -962,8 +1000,8 @@ recording retention (default 30 d, D7) and the RNNoise default (default ON).
 - **iOS quirk evidence** — §4.8: the two mitigations are already in code from
   PR-1; this PR adds the scripted regression checks to the manual checklist
   (force-quit during prompt → next dial works; 30-minute-class call with
-  screen-sleep policy → call survives via keepalive on iOS 18.4+, sentence on
-  26.1-regressed devices).
+  screen-sleep policy → the screen stays on by the wake lock; see §4.8 and
+  field note FN-6 for how this changed on 29/12/2026).
 - **ICE & network recovery polish** — backgrounding/resuming (the PWA going to
   background mid-call — the common corridor case), network-switch recovery
   (WiFi → 4G), `playoutDelayHint` tuning from field RTT samples.
@@ -1243,6 +1281,11 @@ retry. Two new routes live OUTSIDE this prefix: the per-user noise preference
 (`GET|PUT /me/preferences/calls`, the identity surface the other preferences
 use) and the platform ops read (`GET /api/platform/ops/comms/calls`, console
 side, `ops.read`).
+
+Calls repairs (29/12/2026): `GET /calls/current` · by the call's own key
+`GET /held-call` · `POST /held-call/alive` · `POST /held-call/hangup` ·
+`POST /held-call/fail` · `POST /held-call/recording` ·
+`POST /held-call/recording/complete`. Dial and accept also answer `call_key`.
 
 Calls audit PR-7 (Test right, MOD-64 `test`): `GET|POST /diagnostics/runs` ·
 `GET /diagnostics/runs/:id` · `POST /diagnostics/runs/:id/signal` ·

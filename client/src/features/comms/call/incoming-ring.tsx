@@ -20,7 +20,7 @@ import { PhoneIcon, PhoneDownIcon, ExpandIcon, MinimizeIcon } from "@/components
 import type { CallScreen } from "@/lib/smartcomm-api";
 import { callGround } from "./call-ground";
 import { CallKey, CallStage, type Person } from "./call-stage";
-import { RecordingNotice } from "./call-parts";
+import { AnswerProblem, RecordingNotice } from "./call-parts";
 
 type Props = {
   design: CallScreen;
@@ -33,6 +33,8 @@ type Props = {
   onAccept: () => void;
   onAcceptWithoutRecording?: () => void;
   onDecline: () => void;
+  /** Why the last press on Answer did not take; the phone goes on ringing. */
+  problem?: string | null;
   /** The ring tone is silent until the page is tapped (autoplay rules). */
   soundBlocked?: boolean;
   onEnableSound?: () => void;
@@ -40,7 +42,7 @@ type Props = {
 
 export function IncomingRing({
   design, name, photo, me, recordingEnabled = false,
-  onAccept, onAcceptWithoutRecording, onDecline, soundBlocked = false, onEnableSound,
+  onAccept, onAcceptWithoutRecording, onDecline, problem = null, soundBlocked = false, onEnableSound,
 }: Props) {
   const [full, setFull] = React.useState(false);
   const who = name || tr("Someone");
@@ -84,6 +86,7 @@ export function IncomingRing({
         </div>
       </div>
 
+      <AnswerProblem text={problem} />
       {soundBlocked && (
         <Button variant="outline" size="sm" onClick={onEnableSound} icon={null} className="self-center">
           {tr("Tap to Enable Ring Sound")}
