@@ -16,7 +16,7 @@ const { opened } = require("./reading");
 const { textOf } = require("./answers");
 const { Writer } = require("./writes");
 const { each } = require("./walk");
-const { OF_A_PERSON } = require("./exceptions");
+const { OF_A_PERSON, OF_A_MAILBOX } = require("./exceptions");
 
 /** `off` and `on` are two copies of one world. */
 async function forCeos({ app, off, on, tokensOff, tokensOn, found, ledger, only }) {
@@ -62,13 +62,15 @@ async function recordsKept({ app, off, on, tokensOff, tokensOn, readers, found, 
     if (x.status >= 400) return;
     const at = { route: j.route.path, reader: j.reader.key, record: j.side || "list" };
     const target = [...(j.at.chosen || [])].reverse().find((c) => c.table);
+    const theirs = (side) => side === (j.reader.side === "a" ? "b" : "a");
     if (y.status >= 400) {
+      if (theirs(j.side) && OF_A_MAILBOX.pages.test(j.route.path)) return;
       if (!OF_A_PERSON.some((o) => o.path.test(j.route.path)) && (!target || !(isAboutPeople(target.table) || walled.has(target.table)))) out.refused.push({ ...at, was: x.status, is: y.status, said: `${j.side ? `a record of ${{ a: "A", b: "B", m: "both" }[j.side]}: ` : ""}${y.body.toString().slice(0, 160)}` });
       return;
     }
     const [p, q] = [recordsIn((await textOf(x)).text, rows, keys), recordsIn((await textOf(y)).text, rows, keys)];
     out.records += p.size;
-    const gone = [...p].filter((id) => !q.has(id));
+    const gone = [...p].filter((id) => !q.has(id) && !(theirs(rows.get(id).side) && OF_A_MAILBOX.tables.includes(rows.get(id).table)));
     if (gone.length) out.lost.push({ ...at, of: p.size, gone: gone.length, tables: [...new Set(gone.map((id) => `${rows.get(id).table} (${rows.get(id).side})`))] });
   });
   return out;

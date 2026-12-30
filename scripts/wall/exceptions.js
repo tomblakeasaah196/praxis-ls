@@ -40,6 +40,13 @@ const OF_A_PERSON = [
   { path: /^\/api\/tenant\/leave\/quote$/, why: "asked about a staff record of company A" },
 ];
 
+/** Business records that hang on a mailbox. A mailbox with the address of somebody behind the wall is hidden (decided on 30/12/2026), and these go with it: the other company's only. */
+const OF_A_MAILBOX = {
+  why: "a mailbox that carries a hidden person's address is hidden from the other company, with what is set on it and the emails in it",
+  tables: ["mail_send_point_binding", "mail_sla_policy"],
+  pages: /^\/api\/tenant\/leads\/:id\/mails\/:threadId$/,
+};
+
 /**
  * What was found, looked at, and is right as it is. `route` and `kind` say
  * which finding, `why` who decided and for what reason.
@@ -52,4 +59,4 @@ const ACCEPTED = [
   { route: /^POST \/api\/tenant\/(employees|contracts|attendance|appraisals)$/, kind: /^a form that worked no longer does/, why: "sent without saying which person or which company: with the wall on, such a record belongs to nobody and is not taken. The same form naming a colleague is tried too, and must work" },
 ];
 
-module.exports = { ACCEPTED, OF_A_PERSON, NOT_A_COLLEAGUE, NOT_WRITTEN, NOT_OPENED, JOBS_NOT_RUN };
+module.exports = { ACCEPTED, OF_A_PERSON, OF_A_MAILBOX, NOT_A_COLLEAGUE, NOT_WRITTEN, NOT_OPENED, JOBS_NOT_RUN };

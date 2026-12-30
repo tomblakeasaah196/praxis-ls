@@ -141,7 +141,7 @@ describe("nothing is left out in silence", () => {
 
   it("every exception says why", () => {
     for (const [name, list] of Object.entries(exceptions)) {
-      for (const x of list) expect(`${name}: ${(x.why || "").length > 20}`).toBe(`${name}: true`);
+      for (const x of [].concat(list)) expect(`${name}: ${(x.why || "").length > 20}`).toBe(`${name}: true`);
     }
   });
 
