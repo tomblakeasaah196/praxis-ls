@@ -50,8 +50,8 @@ const requestContext = require("../../config/request-context");
 const { logger } = require("../../config/logger");
 const gate = require("./smartcomm.call.gate");
 const signals = require("./smartcomm.call.signals");
+const { SIDES, sidesOf, usersOf, seatSide } = require("./smartcomm.call.sides");
 
-const SIDES = ["caller", "callee"];
 /** D6: two languages, no free-text field. */
 const DRAFT_LANGUAGES = ["en", "fr"];
 /** One part of mono Opus at ~32 kbps for 120 s is ~0.5 MB; 12 MB bounds
@@ -197,10 +197,10 @@ function startOf(part) {
 
 const isSettled = (p) => p && (p.transcript_status === "OK" || p.transcript_status === "FAILED");
 
-/** Every declared part of both sides has a result, on an ended call. */
-function finaliseReady(call, parts, now = Date.now()) {
+/** Every declared part of every side has a result, on an ended call. */
+function finaliseReady(call, parts, now = Date.now(), people = null) {
   if (!isPipelineEligible(call)) return false;
-  return SIDES.every((side) => {
+  return sidesOf(call, people).every((side) => {
     const declared = declaredParts(call, side, parts, now);
     if (declared === null) return false;
     return layOut(parts.filter((p) => p.side === side), declared, recordingStartS(call)).every((slot) => slot.unused || isSettled(slot.part));
@@ -225,10 +225,10 @@ function recordingStartS(call) {
  * gaps merge. A hold is not one, nor is what came before the recording was
  * turned on: nothing was recorded then, on purpose.
  */
-function transcriptGaps({ call, parts }) {
+function transcriptGaps({ call, parts, people = null }) {
   const gaps = [];
   const startS = recordingStartS(call);
-  for (const side of SIDES) {
+  for (const side of sidesOf(call, people)) {
     const mine = parts.filter((p) => p.side === side);
     const declared = call[`${side}_parts_declared`];
     const highest = mine.reduce((m, p) => Math.max(m, Number(p.part_index)), 0);
@@ -281,9 +281,10 @@ function gapNote({ gaps, unrecorded = [], names = {}, language = "en" }) {
  * The attributed transcript (guide §4.2): `Caller:` then `Callee:`, each part
  * labelled with its detected language, and each gap marked where it falls. It
  * opens with when the recording started, where that was during the call.
+ * `sides` are the call's (`sidesOf`), a call of two's unless they are given.
  */
-function buildAttributedTranscript({ rows, names = {}, gaps = [], parts = [], startS = 0 }) {
-  const sides = SIDES.map((side) => {
+function buildAttributedTranscript({ rows, names = {}, gaps = [], parts = [], startS = 0, sides: voices = SIDES }) {
+  const sides = voices.map((side) => {
     const mine = rows
       .filter((r) => r.side === side)
       .sort((a, b) => Number(a.part_index) - Number(b.part_index));
@@ -316,7 +317,7 @@ function buildAttributedTranscript({ rows, names = {}, gaps = [], parts = [], st
     .map((s) => `${s.label}${s.name ? ` (${s.name})` : ""}:\n${s.text}`)
     .join("\n\n");
   const text = said && startS ? `Recording started at ${clock(startS)}\n\n${said}` : said;
-  return { sides, text, ...buildTurns({ rows, parts, names, gaps, startS }) };
+  return { sides, text, ...buildTurns({ rows, parts, names, gaps, startS, sides: voices }) };
 }
 
 /** A pause this long inside one person's speech starts a new turn. */
@@ -327,9 +328,9 @@ const TURN_PAUSE_SECONDS = 6;
  * (`layOut`: a part's own start where it has one, else the lengths before it,
  * from when the recording started, `startS`).
  */
-function partOffsets(parts = [], startS = 0) {
+function partOffsets(parts = [], startS = 0, sides = SIDES) {
   const at = new Map();
-  for (const side of SIDES) {
+  for (const side of sides) {
     const mine = parts.filter((p) => p.side === side);
     const highest = mine.reduce((m, p) => Math.max(m, Number(p.part_index)), 0);
     for (const slot of layOut(mine, highest, startS)) at.set(`${side}:${slot.index}`, slot.from);
@@ -381,8 +382,8 @@ function safeParse(text) {
  * A stretch with no transcript is a turn of its own (`gap: true`), where it
  * falls, so a missing answer reads as missing rather than as silence.
  */
-function buildTurns({ rows = [], parts = [], names = {}, gaps = [], startS = 0 }) {
-  const offsets = partOffsets(parts, startS);
+function buildTurns({ rows = [], parts = [], names = {}, gaps = [], startS = 0, sides = SIDES }) {
+  const offsets = partOffsets(parts, startS, sides);
   const pieces = [];
   let timed = false;
   for (const r of rows) {
@@ -406,9 +407,10 @@ function buildTurns({ rows = [], parts = [], names = {}, gaps = [], startS = 0 }
   for (const g of gaps) {
     pieces.push({ side: g.side, at: Number(g.from_s) || 0, end: Number(g.to_s) || 0, gap: true });
   }
-  // Earliest first. At the same instant the caller is listed first, so the
-  // order never depends on which side's rows the database returned first.
-  pieces.sort((a, b) => a.at - b.at || (a.side === b.side ? 0 : a.side === "caller" ? -1 : 1));
+  // Earliest first. At the same instant the caller is listed first (in a group,
+  // the lowest seat), so the order never depends on which side's rows the
+  // database returned first.
+  pieces.sort((a, b) => a.at - b.at || sides.indexOf(a.side) - sides.indexOf(b.side));
 
   const turns = [];
   for (const p of pieces) {
@@ -596,7 +598,7 @@ async function finaliseIfReady(client, { callId, tenantMeta, env, origin }) {
   const call = await repo.findCall(client, callId);
   if (!call) return false;
   const parts = await repo.listRecordingParts(client, callId);
-  if (!finaliseReady(call, parts)) return false;
+  if (!finaliseReady(call, parts, Date.now(), await peopleOn(client, call))) return false;
   await enqueueFinalise({ callId, tenantMeta, env, origin });
   return true;
 }
@@ -616,7 +618,12 @@ async function participantCall(client, callId, userId) {
 
 async function seatOf(client, call, userId) {
   const me = await require("./smartcomm.group-call.repo").personOn(client, { callId: call.call_id, userId });
-  return me && me.joined_at ? `p${me.seat}` : null;
+  return me && me.joined_at ? seatSide(me.seat) : null;
+}
+
+/** The people of a group, for `sidesOf`. A call of two has its own on its row. */
+async function peopleOn(client, call) {
+  return isGroup(call) ? require("./smartcomm.group-call.repo").peopleOf(client, call.call_id) : null;
 }
 
 /** Recording is accepted while the call is live, and for a short while after
@@ -993,14 +1000,15 @@ async function transcribePartJob({ withDb, callId, side, partIndex, tenantMeta =
 
 /* ── Finalise ───────────────────────────────────────────────────────────── */
 
-/** Names for the transcript header and the prompt. */
-async function participantNames(client, call) {
+/** Names for the transcript header and the prompt, by side. */
+async function participantNames(client, call, people = null) {
+  const users = usersOf(call, people);
   const { rows } = await client.query(
     "SELECT user_id, full_name FROM app_user WHERE user_id = ANY($1::uuid[])",
-    [[call.caller_id, call.callee_id]],
+    [users.map((u) => u.user_id)],
   );
   const byId = new Map(rows.map((r) => [r.user_id, r.full_name]));
-  return { caller: byId.get(call.caller_id) || null, callee: byId.get(call.callee_id) || null };
+  return Object.fromEntries(users.map((u) => [u.side, byId.get(u.user_id) || null]));
 }
 
 /** Statuses a call cannot leave. RINGING and IN_CALL are the only live ones. */
@@ -1021,9 +1029,9 @@ function changedSince(call, parts, at) {
 }
 
 /** What finalise concludes from the parts: the state, the gaps, the reasons. */
-function assess({ call, parts, names }) {
-  const gaps = transcriptGaps({ call, parts });
-  const unrecorded = SIDES.filter((side) => !parts.some((p) => p.side === side));
+function assess({ call, parts, names, people = null }) {
+  const gaps = transcriptGaps({ call, parts, people });
+  const unrecorded = sidesOf(call, people).filter((side) => !parts.some((p) => p.side === side));
   const failures = [
     ...unrecorded.map((side) => `${side}: no recording was uploaded for this side`),
     ...gaps.map((g) => `${g.side}: ${clock(g.from_s)}–${clock(g.to_s)} could not be transcribed`),
@@ -1066,7 +1074,8 @@ async function finaliseCall({
     if (chosenUnrecorded(call)) return markNoRecording(c, callId, "not_recorded");
     if (!(await recordingEnabled(c))) return markNoRecording(c, callId, "recording_off");
     let parts = await repo.listRecordingParts(c, callId);
-    if (!finaliseReady(call, parts)) {
+    const people = await peopleOn(c, call);
+    if (!finaliseReady(call, parts, Date.now(), people)) {
       if (!deadline) return { waiting: true };
       // Past the deadline: parts whose job never ran get one more chance, and
       // the draft waits for them rather than naming them as missing.
@@ -1090,8 +1099,9 @@ async function finaliseCall({
       call,
       parts,
       summary,
+      people,
       rows: await repo.listCurrentTranscripts(c, callId),
-      names: await participantNames(c, call),
+      names: await participantNames(c, call, people),
       firstFailure,
     };
   });
@@ -1103,14 +1113,14 @@ async function finaliseCall({
   }
   if (!read.call) return read;
 
-  const { call, parts, summary, rows, names, firstFailure } = read;
-  const verdict = assess({ call, parts, names });
+  const { call, people, parts, summary, rows, names, firstFailure } = read;
+  const verdict = assess({ call, parts, names, people });
   const language = DRAFT_LANGUAGES.includes(call.summary_language) ? call.summary_language : "en";
   const status = summary ? summary.draft_status : null;
   // Only a pending (or absent) draft is written; a sent or discarded one is
   // the caller's decision and is not redrafted (no LLM call either).
   const drafted = status === null || status === "PENDING_REVIEW"
-    ? await draftSummary({ call, names, rows, parts, language, verdict })
+    ? await draftSummary({ call, people, names, rows, parts, language, verdict })
     : null;
   if (drafted && drafted.paused && tenantMeta) {
     // The real summary is redone once Praxis AI answers (decision 4). It
@@ -1144,9 +1154,8 @@ async function finaliseCall({
     });
     if (!verdict.certified) {
       if (announce) {
-        const payload = { call_id: callId, reason: transcriptionReason({ ...call, transcription_state: verdict.state }, parts) };
-        rtToUser(call.caller_id, "call:transcription_failed", payload, rt);
-        rtToUser(call.callee_id, "call:transcription_failed", payload, rt);
+        const payload = { call_id: callId, reason: transcriptionReason({ ...call, transcription_state: verdict.state }, parts, people) };
+        for (const u of usersOf(call, people)) rtToUser(u.user_id, "call:transcription_failed", payload, rt);
       }
       // Ops hears about a call's first failure only (audit A4), and not about
       // a call refused only by its tenant's own budget.
@@ -1155,7 +1164,7 @@ async function finaliseCall({
       if (firstFailure && !overBudgetOnly) await raiseOpsAlert({ call, failures: verdict.failures, tenantMeta, env });
       if (firstFailure) {
         await signals.count({ slug, env, field: "transcription_failed", startedAt: call.started_at });
-        const reason = transcriptionReason({ ...call, transcription_state: verdict.state }, parts) || "TRANSCRIPTION_FAILED";
+        const reason = transcriptionReason({ ...call, transcription_state: verdict.state }, parts, people) || "TRANSCRIPTION_FAILED";
         await signals.count({ slug, env, field: `reason:${reason}`, startedAt: call.started_at });
       }
     }
@@ -1276,11 +1285,11 @@ async function raiseOpsAlert({ call, failures, tenantMeta, env = "live" }) {
  * no fallback hop, so a test proves Gemini and Claude each on their own.
  * Production never passes it (O2: Gemini first, Claude as the last resort).
  */
-async function draftSummary({ call, names, rows, parts, language, verdict, diagnostics = null }) {
-  const v = verdict || assess({ call, parts, names });
+async function draftSummary({ call, people = null, names, rows, parts, language, verdict, diagnostics = null }) {
+  const v = verdict || assess({ call, parts, names, people });
   const note = v.note(language);
   const startS = recordingStartS(call);
-  const transcript = buildAttributedTranscript({ rows, names, gaps: v.gaps, startS });
+  const transcript = buildAttributedTranscript({ rows, names, gaps: v.gaps, startS, sides: sidesOf(call, people) });
   // No words, no summary: asking the model anyway is how "(no words were
   // captured)" became a confident summary of a call (audit A5).
   if (!rows.length) {
@@ -1517,9 +1526,9 @@ const isOverBudget = (p) => String((p && p.error) || "").startsWith(OVER_BUDGET)
  * C11). The stored `transcription_error` and each part's `error` can hold a
  * provider's own message; they stay in the database and the server logs.
  */
-function transcriptionReason(call, parts) {
+function transcriptionReason(call, parts, people = null) {
   if (!call || call.transcription_state !== "TRANSCRIPTION_FAILED") return null;
-  if (SIDES.some((side) => !parts.some((p) => p.side === side))) return "SIDE_NOT_RECORDED";
+  if (sidesOf(call, people).some((side) => !parts.some((p) => p.side === side))) return "SIDE_NOT_RECORDED";
   const failed = parts.filter((p) => p.transcript_status === "FAILED");
   if (failed.length && failed.every(isOverBudget)) return "OVER_BUDGET";
   if (failed.length) return "PARTS_NOT_TRANSCRIBED";
@@ -1529,7 +1538,7 @@ function transcriptionReason(call, parts) {
 /* ── Reads ──────────────────────────────────────────────────────────────── */
 
 /** Per-part status for the call page: what was recorded, and what is missing. */
-function recordingView(call, parts) {
+function recordingView(call, parts, people = null) {
   return {
     parts: parts.map((p) => ({
       side: p.side,
@@ -1539,7 +1548,7 @@ function recordingView(call, parts) {
       provider: p.provider || null,
       purged: !!p.purged_at,
     })),
-    gaps: transcriptGaps({ call, parts }),
+    gaps: transcriptGaps({ call, parts, people }),
   };
 }
 
@@ -1555,20 +1564,21 @@ async function getTranscript(client, { callId, actor }) {
   if (isGroup(call)) return noTranscript(call);
   const rows = await repo.listCurrentTranscripts(client, callId);
   const parts = await repo.listRecordingParts(client, callId);
-  const names = await participantNames(client, call);
-  const recording = recordingView(call, parts);
+  const people = await peopleOn(client, call);
+  const recording = recordingView(call, parts, people);
   const built = buildAttributedTranscript({
     rows,
-    names: { caller: names.caller, callee: names.callee },
+    names: await participantNames(client, call, people),
     gaps: recording.gaps,
     parts,
     startS: recordingStartS(call),
+    sides: sidesOf(call, people),
   });
   const anyFlagged = rows.some((r) => r.certified !== true);
   return {
     call_id: callId,
     state: call.transcription_state || "PENDING",
-    reason: transcriptionReason(call, parts),
+    reason: transcriptionReason(call, parts, people),
     certified: rows.length > 0 && !anyFlagged,
     provenance: transcriptProvenance(rows),
     text: built.text,
@@ -1598,14 +1608,15 @@ async function getSummary(client, { callId, actor }) {
   const summary = await repo.getSummary(client, callId);
   const recording = await recordingForCall(client, call);
   const parts = await repo.listRecordingParts(client, callId);
+  const people = await peopleOn(client, call);
   return {
     call_id: callId,
     group_id: call.group_id,
     transcription_state: call.transcription_state || "PENDING",
-    transcription_reason: transcriptionReason(call, parts),
+    transcription_reason: transcriptionReason(call, parts, people),
     recording_enabled: recording,
     is_caller: call.caller_id === actor.user_id,
-    gaps: transcriptGaps({ call, parts }),
+    gaps: transcriptGaps({ call, parts, people }),
     summary: summary
       ? {
         summary_id: summary.summary_id,
@@ -1864,16 +1875,18 @@ async function regenerateSummaryJob({ withDb, callId, language, userId, tenantMe
     // `force`: the redo of a draft written while Praxis AI was paused, in the
     // same language, which is the point of it.
     if (summary.language === language && !force) return { skipped: "same_language" };
+    const people = await peopleOn(c, call);
     return {
       call,
-      names: await participantNames(c, call),
+      people,
+      names: await participantNames(c, call, people),
       rows: await repo.listCurrentTranscripts(c, callId),
       parts: await repo.listRecordingParts(c, callId),
     };
   });
   if (!read.call) return read;
-  const { call, names, rows, parts } = read;
-  const drafted = await draftSummary({ call, names, rows, parts, language });
+  const { call, people, names, rows, parts } = read;
+  const drafted = await draftSummary({ call, people, names, rows, parts, language });
   // Still paused: keep the draft there is, and park this job (workers.js).
   if (drafted.paused) throw require("../../services/platform/service-health.service").pausedError("ai");
 
@@ -2086,6 +2099,7 @@ module.exports = {
   // pure helpers (the contract, tested directly)
   toEnFr,
   sideOf,
+  sidesOf,
   sniffContainer,
   partKey,
   finaliseReady,
