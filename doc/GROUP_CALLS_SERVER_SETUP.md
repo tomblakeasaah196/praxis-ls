@@ -17,6 +17,16 @@ server, or to a cloud such as AWS or Azure.
 Every one of them is safe to run again. None of them deletes anything. Before
 changing a file, the script keeps a copy beside it and says where.
 
+## Where it is today
+
+On the **main server**, beside the app, since 30 December 2026. The address people
+reach it by is the address of the app itself, so there is no name and no
+certificate of its own to look after. Group calls are not offered to anybody until
+the feature is switched on.
+
+If the main server is replaced one day, nothing is copied: install it on the new one
+([Moving it](#moving-it)).
+
 ## What it is
 
 A call between two people goes from one phone to the other. With three or more
@@ -70,8 +80,8 @@ it moves.
 4. Open UDP 7882 and TCP 7881 in the hosting company's firewall, if it has one.
 5. Prove it, as in the next section.
 
-What step 3 does, in this order: makes the key pair, starts the container, adds one
-line to each nginx site of the app, restarts the app's own servers one after the
+What step 3 does, in this order: makes the key pair, raises the sound buffer of the
+machine (below), starts the container, adds one line to each nginx site of the app, restarts the app's own servers one after the
 other (no page is lost), and raises the speed limit of the call relay once nobody
 is on a call.
 
@@ -80,6 +90,13 @@ nginx is not reloaded.
 
 Group calls stay invisible to everyone until the **Group Calls** feature is
 switched on for an organisation in the console.
+
+**The sound buffer.** Linux keeps about 0.2 MB of sound waiting for a program. Many
+voices at once fill that in a tenth of a second, and a shared machine sometimes loses
+its processor for longer; what does not fit is lost. LiveKit asks for 5 MB. The script
+allows it with one line in `/etc/sysctl.d/60-praxis-group-calls.conf`, for the whole
+machine: a container cannot have a setting of its own. To undo it, delete that file
+and restart the machine.
 
 ## Proving it works
 
@@ -163,10 +180,13 @@ it, for x86 and ARM machines alike.
 2. Open **TCP 80, TCP 443, TCP 7881 and UDP 7882**.
 3. Install Docker. Copy there the folder `docker/sfu/own-server` and the file
    `docker/sfu/livekit.yaml`, side by side in one folder.
-4. Copy `.env.example` to `.env` and fill it in. The key pair is the one in the
+4. Raise its sound buffer (why: "Installing it"):
+   `echo 'net.core.rmem_max = 5000000' | sudo tee /etc/sysctl.d/60-praxis-group-calls.conf`
+   then `sudo sysctl --system`.
+5. Copy `.env.example` to `.env` and fill it in. The key pair is the one in the
    `.env` of Praxis. `PRAXIS_SERVER_IPS` is the public address of the Praxis server,
    and of the server that stands in for it: nobody else may give orders.
-5. `docker compose up -d`. It fetches its own certificate for the name.
+6. `docker compose up -d`. It fetches its own certificate for the name.
 
 **Then, on the Praxis server:**
 
@@ -218,11 +238,12 @@ files: any short name for `SFU_API_KEY`, and for `SFU_API_SECRET` what
 
 ### On the ops server
 
-Worked out from its configuration, not tried yet. It has its own web front already (Caddy, `ops-server/edge`), which holds ports 80 and
-443, so the `web` part of `docker/sfu/own-server` must not run there:
+Worked out from its configuration, not tried yet. It has its own web front already
+(Caddy, `ops-server/edge`), which holds ports 80 and 443, so the `web` part of
+`docker/sfu/own-server` must not run there:
 
-1. Start only the call server: `docker compose up -d sfu`, and join its container to
-   the `edge` network.
+1. Raise the sound buffer as above. Start only the call server
+   (`docker compose up -d sfu`) and join its container to the `edge` network.
 2. Copy the block of `docker/sfu/own-server/Caddyfile` for the name into
    `ops-server/edge/conf`, with the log rule at its top.
 3. Open UDP 7882 and TCP 7881 in the cloud's security list **and** on the machine.

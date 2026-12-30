@@ -993,6 +993,28 @@ Nothing visible to users.
 > - A bare 404 is not LiveKit's "no such room": it is a wrong address. Reading it as
 >   "already closed" would leave people in an open room.
 > - The daily call check makes a room and closes it.
+>
+> **ON LIVE since 30/12/2026, 01:43 UTC**, on the main server. Tried there from a
+> computer in real Chrome, in rooms made for the test, against the public address:
+>
+> | Way in | Enters after | There and back | Sound lost |
+> | --- | --- | --- | --- |
+> | Straight, UDP | 1.4 to 2.0 s | 194 to 231 ms | none |
+> | Through the relay, UDP | 2.6 s | not read | none |
+> | Through the relay, TCP | 3.1 s | 214 ms | none |
+> | Through the relay, TLS | 3.0 s | 220 ms | none |
+>
+> - The first entry after Chrome starts took 5.5 to 7 s. It was not the server: the first
+>   `RTCPeerConnection` waits 3 to 5 s for the graphics card, and one-to-one calls
+>   had the same freeze. `call-warmup.ts` asks early, which leaves 4 ms.
+> - The way was not read in 3 entries of 20: the pair in use was being checked again
+>   and was called `in-progress`. `readRoomLine` now takes the pair the transport names.
+> - From the container, Postgres and Redis cannot be reached. Port 7880 listens on the
+>   machine itself only. Without a pass the door answers 401.
+> - LiveKit's own log said the sound buffer of the machine was too small (0.2 MB, it
+>   wants 5). Nothing had been lost, but this machine is shared: the setup script now
+>   raises it, and the setup page says it for a machine elsewhere.
+> - Still to do by hand: a phone on mobile data and an office network, with Test Calls.
 
 - `docker/sfu/livekit.yaml`, the compose service and network (§3.2), the
   environment, `smartcomm.room.service.js`: `configured()`, `healthy()` (kept
