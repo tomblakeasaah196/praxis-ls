@@ -283,6 +283,8 @@ const WORDS = {
   comms_receipt_mark: ["chat read receipt", "chat read receipts"],
   comms_scheduled_message: ["scheduled chat message", "scheduled chat messages"],
   comms_call: ["call", "calls"],
+  comms_call_participant: ["person on a group call", "people on group calls"],
+  comms_call_stay: ["arrival on a group call", "arrivals on group calls"],
   comms_call_recording: ["call recording", "call recordings"],
   comms_call_summary: ["call summary", "call summaries"],
   comms_call_transcript: ["call transcript", "call transcripts"],

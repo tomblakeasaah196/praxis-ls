@@ -800,6 +800,12 @@
       "validated": true,
       "tier": "gated"
     },
+    "DELETE /api/tenant/smartcomm/calls/:id/people/:userId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "DELETE /api/tenant/smartcomm/channels/:id/draft": {
       "auth": true,
       "rbac": true,
@@ -1563,6 +1569,12 @@
       "tier": "gated"
     },
     "GET /api/platform/tenants/:slug": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/platform/tenants/:slug/company-wall": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -4217,6 +4229,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/mail/sent": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/mail/server-drafts": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -11585,6 +11603,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/mail/server-drafts/:id/continue": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/mail/signature/batch": {
       "auth": true,
       "rbac": true,
@@ -13577,6 +13601,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/smartcomm/calls/:id/end": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/smartcomm/calls/:id/fail": {
       "auth": true,
       "rbac": true,
@@ -13595,7 +13625,55 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/smartcomm/calls/:id/host": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/smartcomm/calls/:id/join": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/smartcomm/calls/:id/leave": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/smartcomm/calls/:id/live-log": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/smartcomm/calls/:id/lock": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/smartcomm/calls/:id/mute-all": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/smartcomm/calls/:id/people": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/smartcomm/calls/:id/people/:userId/mute": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/smartcomm/calls/:id/record": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -13668,6 +13746,12 @@
       "tier": "gated"
     },
     "POST /api/tenant/smartcomm/calls/erase-user": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/smartcomm/calls/group": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -13836,6 +13920,18 @@
       "tier": "public"
     },
     "POST /api/tenant/smartcomm/held-call/hold": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
+    "POST /api/tenant/smartcomm/held-call/join": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
+    "POST /api/tenant/smartcomm/held-call/leave": {
       "auth": false,
       "rbac": false,
       "validated": false,

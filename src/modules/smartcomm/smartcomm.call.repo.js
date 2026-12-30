@@ -7,22 +7,31 @@
  * row's CURRENT status, so two racing transitions (a hangup arriving the
  * same instant as the 30-minute cap) cannot both win: the second matches
  * zero rows and the service treats that as "already moved on".
+ *
+ * A CALL HAS A CALLER AND A CALLEE, OR IT IS A GROUP (16530). A group is a row
+ * of kind GROUP with no callee: its people are in comms_call_participant and its
+ * SQL in smartcomm.group-call.repo.js. Whoever started it stays its caller_id
+ * for good, long after they left it, so every read below that finds somebody by
+ * caller_id says DIRECT, or it would keep them "on a call" they are not on.
  */
 "use strict";
 
 const { atomically } = require("../../shared/db/tx");
+const { guarded } = require("../../shared/db/savepoint");
 const vocab = require("./smartcomm.call.vocab");
 
 const ACTIVE_STATUSES = ["RINGING", "IN_CALL"];
 const ON_HOLD = "(caller_away_since IS NOT NULL OR callee_away_since IS NOT NULL)";
 
-/** The user's active call (either role), or null. For NAMING the busy error;
- *  the partial unique indexes — not this SELECT — are the actual guard,
- *  because a pre-check can race itself between the SELECT and the INSERT. */
+/** The user's active one-to-one call (either role), or null. For NAMING the
+ *  busy error; the partial unique indexes — not this SELECT — are the actual
+ *  guard, because a pre-check can race itself between the SELECT and the INSERT.
+ *  A group is asked apart (`groupsOf`). */
 async function findActiveCall(client, userId) {
   const { rows } = await client.query(
     `SELECT * FROM comms_call
      WHERE (caller_id = $1 OR callee_id = $1) AND status IN ('RINGING','IN_CALL')
+       AND kind = 'DIRECT'
      LIMIT 1`,
     [userId],
   );
@@ -38,12 +47,13 @@ async function insertCall(client, {
   groupId, callerId, calleeId, turnToken = null, waiting = false, recordingOn = true, callerApp = 0,
 }) {
   try {
-    const { rows } = await client.query(
+    // In a transaction of the caller's: a refused insert costs only itself.
+    const { rows } = await guarded(client, () => client.query(
       `INSERT INTO comms_call (group_id, caller_id, callee_id, status, turn_token, waiting, recording_on, caller_app)
        VALUES ($1, $2, $3, 'RINGING', $4, $5, $6, $7)
        RETURNING *`,
       [groupId, callerId, calleeId, turnToken, waiting, recordingOn, callerApp],
-    );
+    ));
     return { call: rows[0], busyWith: null };
   } catch (err) {
     if (err && err.code === "23505") {
@@ -63,8 +73,8 @@ async function findCall(client, callId) {
   return rows[0] || null;
 }
 
-/** This person's calls that are not over, with both names and how long ago each
- *  was answered: at most one live, one on hold and one ringing. */
+/** This person's one-to-one calls that are not over, with both names and how
+ *  long ago each was answered: at most one live, one on hold and one ringing. */
 async function openCallsForUser(client, userId) {
   const { rows } = await client.query(
     `SELECT c.*, cu.full_name AS caller_name, bu.full_name AS callee_name,
@@ -73,6 +83,7 @@ async function openCallsForUser(client, userId) {
      JOIN app_user cu ON cu.user_id = c.caller_id
      JOIN app_user bu ON bu.user_id = c.callee_id
      WHERE (c.caller_id = $1 OR c.callee_id = $1) AND c.status IN ('RINGING','IN_CALL')
+       AND c.kind = 'DIRECT'
      ORDER BY c.started_at`,
     [userId],
   );
@@ -101,12 +112,12 @@ async function anyHeldCall(client, { userIds, exceptId = null }) {
   return rows[0].held === true;
 }
 
-/** The call this person is on: the one they are not away from. The other one may
- *  be, and then they are the one who waits on it. */
+/** The one-to-one call this person is on: the one they are not away from. The
+ *  other one may be, and then they are the one who waits on it. */
 async function callTheyAreOn(client, { userId, exceptId = null }) {
   const { rows } = await client.query(
     `SELECT * FROM comms_call
-     WHERE status = 'IN_CALL'
+     WHERE status = 'IN_CALL' AND kind = 'DIRECT'
        AND ((caller_id = $1 AND caller_away_since IS NULL) OR (callee_id = $1 AND callee_away_since IS NULL))
        AND ($2::uuid IS NULL OR call_id <> $2)
      LIMIT 1`,
@@ -115,15 +126,21 @@ async function callTheyAreOn(client, { userId, exceptId = null }) {
   return rows[0] || null;
 }
 
-/** What somebody is on, in numbers only: how many answered calls, how many
- *  that ring them or that they dialled, how many callers who wait. */
+/** What somebody is on, in numbers only: how many answered one-to-one calls, how
+ *  many that ring them or that they dialled, how many callers who wait, and how
+ *  many groups they are on or are being rung for. Nobody can wait for somebody in
+ *  a group: there is no hold in one. */
 async function openCallCounts(client, userId) {
   const { rows } = await client.query(
     `SELECT count(*) FILTER (WHERE status = 'IN_CALL')::int AS in_call,
             count(*) FILTER (WHERE status = 'RINGING' AND NOT waiting)::int AS ringing,
-            count(*) FILTER (WHERE status = 'RINGING' AND waiting)::int AS waiting
+            count(*) FILTER (WHERE status = 'RINGING' AND waiting)::int AS waiting,
+            (SELECT count(*)::int FROM comms_call_participant p JOIN comms_call g ON g.call_id = p.call_id
+              WHERE p.user_id = $1
+                AND (p.state IN ('JOINED','RINGING') OR (p.state = 'WAITING' AND g.status = 'IN_CALL'))) AS in_group
      FROM comms_call
-     WHERE (caller_id = $1 OR callee_id = $1) AND status IN ('RINGING','IN_CALL')`,
+     WHERE (caller_id = $1 OR callee_id = $1) AND status IN ('RINGING','IN_CALL')
+       AND kind = 'DIRECT'`,
     [userId],
   );
   return rows[0];
@@ -172,14 +189,30 @@ async function swapCalls(client, { from, to }) {
 }
 
 /** Whoever waited for one of these people, and need not any more: that person
- *  has no answered call left. The ring is an ordinary one from now on. */
+ *  has no answered call left, and is not on a group (the call they were on may
+ *  have become one). The ring is an ordinary one from now on. */
 async function releaseWaiting(client, userIds) {
   const { rows } = await client.query(
     `UPDATE comms_call w SET waiting = false
      WHERE w.callee_id = ANY($1::uuid[]) AND w.status = 'RINGING' AND w.waiting
        AND NOT EXISTS (SELECT 1 FROM comms_call c
-                        WHERE c.status = 'IN_CALL' AND (c.caller_id = w.callee_id OR c.callee_id = w.callee_id))
+                        WHERE c.status = 'IN_CALL' AND c.kind = 'DIRECT'
+                          AND (c.caller_id = w.callee_id OR c.callee_id = w.callee_id))
+       AND NOT EXISTS (SELECT 1 FROM comms_call_participant p
+                        WHERE p.user_id = w.callee_id AND p.state = 'JOINED')
      RETURNING *`,
+    [userIds],
+  );
+  return rows;
+}
+
+/** Everybody who waits for one of these people, for the moment they can no longer
+ *  be put through (the call grew into a group). */
+async function callsWaitingFor(client, userIds) {
+  const { rows } = await client.query(
+    `SELECT * FROM comms_call
+     WHERE callee_id = ANY($1::uuid[]) AND status = 'RINGING' AND waiting AND kind = 'DIRECT'
+     ORDER BY call_id`,
     [userIds],
   );
   return rows;
@@ -324,14 +357,15 @@ async function listRingingForUser(client, { userId, windowS }) {
   return rows;
 }
 
-/** The other participant of a LIVE call (RINGING or IN_CALL), relative to
- *  `userId`; null for a stranger or a call that has ended (audit C5). */
+/** The other person of a LIVE one-to-one call (RINGING or IN_CALL), relative to
+ *  `userId`; null for a stranger or a call that has ended (audit C5), and for a
+ *  group: its devices speak to the call server, never to each other. */
 async function liveCounterpart(client, { callId, userId }) {
   const { rows } = await client.query(
     `SELECT CASE WHEN caller_id = $2 THEN callee_id ELSE caller_id END AS user_id
      FROM comms_call
      WHERE call_id = $1 AND (caller_id = $2 OR callee_id = $2)
-       AND status IN ('RINGING','IN_CALL')`,
+       AND status IN ('RINGING','IN_CALL') AND kind = 'DIRECT'`,
     [callId, userId],
   );
   return rows[0] || null;
@@ -350,11 +384,15 @@ async function ensureTurnToken(client, { callId, token }) {
   return rows[0] ? rows[0].turn_token : null;
 }
 
-/** Does `userId` participate in this call at all (any status)? */
+/** Was `userId` on this call at all (any status)? In a group: did they ever
+ *  come in. Somebody who was only rung was not on it. */
 async function isParticipant(client, { callId, userId }) {
   const { rows } = await client.query(
     `SELECT 1 AS ok FROM comms_call
-     WHERE call_id = $1 AND (caller_id = $2 OR callee_id = $2)`,
+     WHERE call_id = $1 AND (caller_id = $2 OR callee_id = $2) AND kind = 'DIRECT'
+     UNION ALL
+     SELECT 1 FROM comms_call_participant
+     WHERE call_id = $1 AND user_id = $2 AND joined_at IS NOT NULL`,
     [callId, userId],
   );
   return rows.length > 0;
@@ -388,8 +426,8 @@ async function isDirectChannel(client, groupId) {
   return rows.length > 0;
 }
 
-/** The user's calls, newest first, with what the Calls list badges: the
- *  transcription state (on the row) and the summary's status. */
+/** The user's one-to-one calls, newest first, with what the Calls list badges:
+ *  the transcription state (on the row) and the summary's status. */
 async function listCallsForUser(client, userId, { limit = 50 } = {}) {
   const { rows } = await client.query(
     `SELECT c.*, g.name AS channel_name,
@@ -401,7 +439,7 @@ async function listCallsForUser(client, userId, { limit = 50 } = {}) {
      JOIN app_user cu ON cu.user_id = c.caller_id
      JOIN app_user bu ON bu.user_id = c.callee_id
      LEFT JOIN comms_call_summary s ON s.call_id = c.call_id
-     WHERE c.caller_id = $1 OR c.callee_id = $1
+     WHERE (c.caller_id = $1 OR c.callee_id = $1) AND c.kind = 'DIRECT'
      ORDER BY c.started_at DESC
      LIMIT $2`,
     [userId, Math.max(1, Math.min(200, limit))],
@@ -707,9 +745,12 @@ async function deleteCallText(client, callIds) {
   return { transcripts: t.rowCount || 0, drafts: s.rowCount || 0 };
 }
 
+/** The one-to-one calls whose records are one person's to have erased. A group
+ *  keeps none yet, and what others said on it is not that person's to erase:
+ *  chapter G4 decides it with the recording. */
 async function callIdsForUser(client, userId) {
   const { rows } = await client.query(
-    "SELECT call_id FROM comms_call WHERE caller_id = $1 OR callee_id = $1",
+    "SELECT call_id FROM comms_call WHERE (caller_id = $1 OR callee_id = $1) AND kind = 'DIRECT'",
     [userId],
   );
   return rows.map((r) => r.call_id);
@@ -1045,6 +1086,7 @@ module.exports = {
   clearAway,
   swapCalls,
   releaseWaiting,
+  callsWaitingFor,
   insertCall,
   insertBusyCall,
   findCall,

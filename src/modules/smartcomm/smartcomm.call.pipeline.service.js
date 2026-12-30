@@ -40,7 +40,7 @@ const llm = require("../../services/ai/llm.service");
 const governance = require("../ai/governance/governance.service");
 const alerts = require("../../services/platform/alert-routing.service");
 const repo = require("./smartcomm.call.repo");
-const { CERTIFIED_PROVIDERS, PART_MAX_SECONDS } = require("./smartcomm.call.vocab");
+const { CERTIFIED_PROVIDERS, PART_MAX_SECONDS, isGroup } = require("./smartcomm.call.vocab");
 const events = require("./smartcomm.events");
 const { emitEvent, audit, resolveActorId } = require("../../shared/events/emit");
 const { atomically } = require("../../shared/db/tx");
@@ -603,13 +603,20 @@ async function finaliseIfReady(client, { callId, tenantMeta, env, origin }) {
 
 /* ── Ingest ─────────────────────────────────────────────────────────────── */
 
-/** Participant + role. A stranger's id answers exactly like a missing one. */
+/** Participant + role. A stranger's id answers exactly like a missing one. In a
+ *  group the side is the person's seat (`p3`), and only somebody who came in has
+ *  one: whoever was called and never joined reads nothing of what was said. */
 async function participantCall(client, callId, userId) {
   const call = await repo.findCall(client, callId);
   if (!call) throw new AppError("NOT_FOUND", "Call not found", 404);
-  const side = sideOf(call, userId);
+  const side = isGroup(call) ? await seatOf(client, call, userId) : sideOf(call, userId);
   if (!side) throw new AppError("NOT_FOUND", "Call not found", 404);
   return { call, side };
+}
+
+async function seatOf(client, call, userId) {
+  const me = await require("./smartcomm.group-call.repo").personOn(client, { callId: call.call_id, userId });
+  return me && me.joined_at ? `p${me.seat}` : null;
 }
 
 /** Recording is accepted while the call is live, and for a short while after
@@ -630,9 +637,11 @@ function assertRecordingWindow(call, now = Date.now()) {
 
 /**
  * Was this call chosen not to be recorded, whatever the company's switch says:
- * by its caller, or (before 16520) by the person called?
+ * by its caller, or (before 16520) by the person called? A group never is,
+ * before chapter G4 of the group calls.
  */
-const chosenUnrecorded = (call) => call.recording_on === false || !!call.recording_declined_at;
+const chosenUnrecorded = (call) => isGroup(call) || call.recording_on === false || !!call.recording_declined_at;
+const notRecorded = () => new AppError("CALL_NOT_RECORDED", "This call is not recorded.", 409);
 
 /**
  * One recorded part. The row is written before the bytes are stored, both in
@@ -651,9 +660,7 @@ async function registerPart(client, {
   // Nothing is stored for a call its caller does not record, or while the
   // tenant's own switch is off (G0, G1): a page that sends a part anyway is
   // refused here, whatever it believes.
-  if (chosenUnrecorded(call)) {
-    throw new AppError("CALL_NOT_RECORDED", "This call is not recorded.", 409);
-  }
+  if (chosenUnrecorded(call)) throw notRecorded();
   if (!(await recordingEnabled(client))) throw require("./smartcomm.call.service").recordingOff();
   if (!file || !Buffer.isBuffer(file.buffer) || file.buffer.length === 0) {
     throw new AppError("NO_FILE", "No audio in this upload", 400);
@@ -733,6 +740,8 @@ async function completeSide(client, { callId, actor, side, parts, tenantMeta = n
     throw new AppError("NOT_YOUR_SIDE", "You can only complete your own side of a call", 403);
   }
   assertRecordingWindow(call);
+  // The row counts the parts of two sides, and this call has none (G4).
+  if (isGroup(call)) throw notRecorded();
   const { maxPart } = await repo.sideUploadedBytes(client, { callId, side });
   if (parts < maxPart) {
     throw new AppError("PART_COUNT_TOO_LOW", `Part ${maxPart} was already uploaded for this side`, 409);
@@ -1534,9 +1543,16 @@ function recordingView(call, parts) {
   };
 }
 
+/** What a group answers before it is recorded (G4): no words are coming. */
+const noTranscript = (call) => ({
+  call_id: call.call_id, state: "NO_RECORDING", reason: null, certified: false, provenance: transcriptProvenance([]),
+  text: "", sides: [], timed: false, turns: [], parts: [], recording: [], gaps: [], recording_started_s: null,
+});
+
 /** The attributed transcript, for a participant. */
 async function getTranscript(client, { callId, actor }) {
   const { call } = await participantCall(client, callId, actor.user_id);
+  if (isGroup(call)) return noTranscript(call);
   const rows = await repo.listCurrentTranscripts(client, callId);
   const parts = await repo.listRecordingParts(client, callId);
   const names = await participantNames(client, call);

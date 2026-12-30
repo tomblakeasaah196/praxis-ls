@@ -37,6 +37,9 @@ const router = express.Router();
 /** Rate limits here are per person, in their company. */
 const byUser = (name) => (req) => `${name}:${(req.tenant && req.tenant.slug) || "-"}:${(req.user && req.user.user_id) || req.ip}`;
 const MINUTE = 60 * 1000;
+/** Postgres reads a uuid written upper-case, without hyphens or in braces as the
+ *  same id; a limit counted per record must too, or each spelling gets its own. */
+const plainId = (id) => String(id).toLowerCase().replace(/[^0-9a-f]/g, "");
 // The in-call media beat (FN-2): one every 20 s per participant, so 3/min is
 // the honest rate. 12 leaves room for a retry and a second device without
 // letting a loop hammer Redis.
@@ -55,6 +58,10 @@ const heldLimiter = makeLimiter({ name: "call-held", max: 60, windowMs: MINUTE, 
 heldCall.get("/", callKeyAuth, heldLimiter, c.heldCall);
 heldCall.post("/alive", callKeyAuth, aliveLimiter, v.callAlive, c.callAlive);
 heldCall.post("/hangup", callKeyAuth, v.callHangup, c.hangupCall);
+// A group call: leave it, and come back into it after a refresh. The key opens
+// `join` only to somebody who is still on the call.
+heldCall.post("/leave", callKeyAuth, v.groupLeave, c.leaveCall);
+heldCall.post("/join", callKeyAuth, heldLimiter, v.groupJoin, c.joinCall);
 // A locked phone loses its microphone too, and a locked page can be refreshed.
 heldCall.post("/hold", callKeyAuth, heldLimiter, v.callHold, c.holdCall);
 heldCall.post("/resume", callKeyAuth, heldLimiter, c.resumeCall);
@@ -304,9 +311,7 @@ const regenerateLimiter = makeLimiter({
   name: "call-regenerate",
   max: 3,
   windowMs: 10 * MINUTE,
-  // Postgres reads a uuid written upper-case, without hyphens or in braces
-  // as the same id; the key must too, or each spelling gets its own budget.
-  keyGenerator: (req) => `regen:${(req.tenant && req.tenant.slug) || "-"}:${String(req.params.id).toLowerCase().replace(/[^0-9a-f]/g, "")}`,
+  keyGenerator: (req) => `regen:${(req.tenant && req.tenant.slug) || "-"}:${plainId(req.params.id)}`,
 });
 // A person going in and out of a call: far more than anybody needs, far less
 // than a loop would send.
@@ -315,6 +320,31 @@ const CALLS = "MOD-64V";
 const callView = requirePermission(CALLS, "view");
 const callCreate = requirePermission(CALLS, "create");
 router.post("/calls", callCreate, callsOn, dialLimiter, v.callCreate, c.createCall);
+
+// ── Group calls (16530; guide §3.8) ────────────────────────────────────────
+//
+// `group_calls` on top of `calls`: one-to-one calls work without it. Leaving,
+// saying no, and ending a call are not behind it, as End Call is not behind
+// `calls` for a page that is on one: a switch must not hold people on a call.
+const groupCallsOn = requireFeature("group_calls");
+/** One coming back after a cut can take many tries, and each is a new pass. */
+const joinLimiter = makeLimiter({ name: "call-join", max: 60, windowMs: 10 * MINUTE, keyGenerator: byUser("join") });
+const peopleLimiter = makeLimiter({ name: "call-people", max: 10, windowMs: MINUTE, keyGenerator: byUser("people") });
+/** Per call: two people who lead it one after the other share it. */
+const hostLimiter = makeLimiter({
+  name: "call-host", max: 60, windowMs: MINUTE,
+  keyGenerator: (req) => `callhost:${(req.tenant && req.tenant.slug) || "-"}:${plainId(req.params.id)}`,
+});
+router.post("/calls/group", callCreate, callsOn, groupCallsOn, dialLimiter, v.groupStart, c.startGroupCall);
+router.post("/calls/:id/join", callView, callsOn, groupCallsOn, joinLimiter, v.groupJoin, c.joinCall);
+router.post("/calls/:id/leave", callView, v.groupLeave, c.leaveCall);
+router.post("/calls/:id/people", callView, callsOn, groupCallsOn, peopleLimiter, v.groupPeople, c.addToCall);
+router.delete("/calls/:id/people/:userId", callView, callsOn, groupCallsOn, hostLimiter, c.removeFromCall);
+router.post("/calls/:id/people/:userId/mute", callView, callsOn, groupCallsOn, hostLimiter, c.muteOnCall);
+router.post("/calls/:id/mute-all", callView, callsOn, groupCallsOn, hostLimiter, c.muteAllOnCall);
+router.post("/calls/:id/lock", callView, callsOn, groupCallsOn, hostLimiter, v.groupLock, c.lockCall);
+router.post("/calls/:id/host", callView, callsOn, groupCallsOn, hostLimiter, v.groupHost, c.setCallHost);
+router.post("/calls/:id/end", callView, hostLimiter, c.endCallForAll);
 
 // ── Test calls (PR-7, owner decision O5) ───────────────────────────────────
 //

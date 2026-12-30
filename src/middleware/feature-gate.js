@@ -24,6 +24,7 @@ const { AppError } = require("../utils/errors");
 const OFF_MESSAGES = Object.freeze({
   calls: "Calls are switched off for your company.",
   call_recording: "Call recording is switched off for your company.",
+  group_calls: "Group calls are switched off for your company.",
 });
 
 function offMessage(featureKey) {

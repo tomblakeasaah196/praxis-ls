@@ -44,6 +44,10 @@
  * (§4 item 5: scale transcription workers by queue lag). They share this
  * process's per-tenant connection slots, which is stricter than N processes.
  *
+ * --groups=5 adds five group calls at one company after the cases above, of
+ * --people=8 each (scripts/load-calls-groups.js). Alone:
+ *   node scripts/load-calls.js --slug=citenant --tenants=0 --groups=5 --minutes=4
+ *
  * It creates `tenant_calls_load` from the tenant's database as a template,
  * uses Redis database 15 (--redis-db) and flushes it, and drops both
  * afterwards. Never point it at production.
@@ -69,6 +73,8 @@ const TABS = Number(opt("tabs", "12"));
 const CALLS_PER_MIN = Number(opt("calls-per-min", "1"));
 const BURST = Number(opt("burst", "30"));
 const REPLICAS = Number(opt("replicas", "1"));
+const GROUPS = Number(opt("groups", "0"));
+const PEOPLE = Number(opt("people", "8"));
 
 // Configuration before anything reads it.
 process.env.LOG_LEVEL = opt("log-level", "error");
@@ -128,9 +134,10 @@ function stubThirdParties() {
   req("src/modules/ai/governance/governance.service").canUseFeature = async () => ({ allowed: true });
   req("src/services/platform/alert-routing.service").raise = async () => ({ delivered: false, reason: "load test" });
   const realtime = req("src/realtime");
-  realtime.publishToUser = (slug, env, userId, event, payload) => {
-    events.push({ kind: "rt", at: Date.now(), slug, event, payload });
-  };
+  const said = (slug, userId, event, payload) => events.push({ kind: "rt", at: Date.now(), slug, userId, event, payload });
+  realtime.publishToUser = (slug, _env, userId, event, payload) => said(slug, userId, event, payload);
+  // Everything of a call goes this way since calls are live in both modes.
+  realtime.publishToCommsUser = said;
 }
 
 /* ── One emulated pool per simulated tenant ────────────────────────────── */
@@ -139,7 +146,7 @@ function instrumentPools() {
   const orig = registry.withTenantConnection;
   const cap = Number(config.TENANT_POOL_MAX) || 4;
   const timeoutMs = Number(config.TENANT_POOL_ACQUIRE_TIMEOUT_MS || 5000);
-  registry.withTenantConnection = async (meta, env, fn) => {
+  registry.withTenantConnection = async (meta, env, fn, options) => {
     const h = held.get(meta.slug) || { now: 0, max: 0, waiters: [], waits: [], timeouts: 0 };
     held.set(meta.slug, h);
     const asked = Date.now();
@@ -159,7 +166,7 @@ function instrumentPools() {
     h.waits.push(Date.now() - asked);
     h.max = Math.max(h.max, h.now);
     try {
-      return await orig(meta, env, fn);
+      return await orig(meta, env, fn, options);
     } finally {
       const next = h.waiters.shift();
       if (next) { clearTimeout(next.timer); next.resolve(); } else h.now -= 1;
@@ -514,14 +521,30 @@ async function main() {
         await registry.closeAll?.();
       }
     }
+    if (GROUPS) {
+      await cloneDatabase(baseMeta.db_name);
+      const db = adminPool(CLONE);
+      try {
+        const meta = { ...baseMeta, slug: "loadgroups", db_name: CLONE, pool_max: POOL };
+        const tools = {
+          req, db, meta, events, held, startWorkers, sleep, jitter, pct, round, say, requestContext, registry,
+          redis: redisCfg.getClient(), poolMax: Number(config.TENANT_POOL_MAX),
+        };
+        results.push(await require("./load-calls-groups").runGroups(tools, { calls: GROUPS, size: PEOPLE, minutes: MINUTES }));
+      } finally {
+        await db.end();
+        await registry.closeAll?.();
+      }
+    }
   } finally {
     await dropDatabase().catch(() => {});
     await redisCfg.getClient().flushdb().catch(() => {});
     await redisCfg.closeRedis();
   }
   if (JSON_OUT) require("fs").writeFileSync(JSON_OUT, JSON.stringify(results, null, 2));
-  const ok = results.every((r) => r.ring_timeouts.all_within_5s && r.pool.within_budget)
-    && results.filter((r) => r.tenants === 10).every((r) => r.hangup_to_summary_s.p95 !== null && r.hangup_to_summary_s.p95 < 120);
+  const cases = results.filter((r) => r.tenants);
+  const ok = results.every((r) => r.tenants || r.ok) && cases.every((r) => r.ring_timeouts.all_within_5s && r.pool.within_budget)
+    && cases.filter((r) => r.tenants === 10).every((r) => r.hangup_to_summary_s.p95 !== null && r.hangup_to_summary_s.p95 < 120);
   say(ok ? "\nload-calls: acceptance met" : "\nload-calls: acceptance NOT met");
   process.exit(ok ? 0 : 1);
 }
