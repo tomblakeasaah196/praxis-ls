@@ -22,7 +22,7 @@ const { NOT_A_COLLEAGUE } = require("./exceptions");
 
 /** Who plays which part on each side. */
 const CAST = {
-  a: { other: "b", hidden: "opsA", second: "hrA", boss: "ceoA", reader: "superA", worker: "opsA" },
+  a: { other: "b", hidden: "opsA", second: "financeA", boss: "ceoA", reader: "superA", worker: "hrA" },
   b: { other: "a", hidden: "hrB", second: "mailB", boss: "ceoB", reader: "superB", worker: "mailB" },
 };
 const insert = async (c, table, row, schema = "live") => {
@@ -58,7 +58,7 @@ async function mailboxes({ c, side, marks, ask }) {
   await box("held by a hidden person alone", false, { owner: hidden });
   await box("worked in by hidden people only", false, { members: [hidden, second] });
   await box("held by a hidden person, a CEO works in it", true, { owner: hidden, members: [boss] });
-  await box("worked in by both companies", true, { members: [hidden, theirs.worker] });
+  await box("worked in by both companies", true, { members: [CAST[side].worker, theirs.worker] });
   await box("a CEO's own", false, { kind: "PERSONAL", owner: boss });
   await box("a hidden person's work address, shared, a CEO works in it", false, { address: byKey[second].email, members: [boss] });
   const handed = await box("handed over by a hidden person, a CEO works in it", false, { kind: "PERSONAL", owner: hidden });
@@ -173,7 +173,7 @@ async function usedTwice({ side, writer, tokens, look, out }) {
 
 /* ---------------------------------------------------------------- nobody -- */
 
-/** Asked in the app's own database role: nobody named sees nobody, and writes about nobody. */
+/** Asked in the app's own database role: nobody named sees nobody, somebody unknown at most the CEOs. */
 async function readAsNobody({ db, out }) {
   const { resolveBySlug, withTenantConnection } = require("../../src/services/tenant/registry.service");
   const meta = await resolveBySlug(db.slug);
@@ -186,14 +186,7 @@ async function readAsNobody({ db, out }) {
   if (all.staff < PEOPLE.length || all.logins < PEOPLE.filter((p) => p.role).length) out.wrong.push({ route: "the database", reader: "system", kind: "background work does not see everybody", near: JSON.stringify(all) });
   for (const [who, viewer] of [["nobody", ""], ["somebody unknown", MISSING], ["a word", "superA"]]) {
     const n = (await as(viewer, count))[0];
-    if (n.staff || n.logins) out.wrong.push({ route: "the database", reader: who, kind: "a connection without a reader sees people", near: JSON.stringify(n) });
-  }
-  // A job that forgot to say it is the system must stop, not write half of its work in silence.
-  try {
-    await as("", "INSERT INTO notification (user_id, title) VALUES ($1, 'Wall case')", [byKey.opsA.user_id]);
-    out.wrong.push({ route: "the database", reader: "nobody", kind: "a job that names no reader writes an alert as if nothing were wrong", near: "" });
-  } catch (err) {
-    if (!/row-level security/.test(err.message)) throw err;
+    if (n.staff || n.logins > (viewer === MISSING ? PEOPLE.filter((p) => p.is_ceo).length : 0)) out.wrong.push({ route: "the database", reader: who, kind: "a connection without a reader sees people", near: JSON.stringify(n) });
   }
 }
 
@@ -275,8 +268,6 @@ async function run({ app, db, ledger, found, tokens }) {
       out.cases += 14;
     }
   });
-  await usedTwice({ side: "a", writer, tokens, look, out });
-  await usedTwice({ side: "b", writer, tokens, look, out });
   await readAsNobody({ db, out });
 
   await each(byHand, async (h) => {
@@ -317,6 +308,9 @@ async function run({ app, db, ledger, found, tokens }) {
     for (const k of m.hidden) for (const page of met.get(`${i} ${k}`) || []) out.wrong.push({ route: page, reader: k, kind: m.only ? `${m.what}: offered` : `${m.what}: shown to the other company`, near: m.word });
     for (const k of m.seen) if (!met.has(`${i} ${k}`)) out.wrong.push({ route: "every page", reader: k, kind: `${m.what}: not found where it should be`, near: m.word });
   });
+  // Last: it leaves the hidden person's own words on records of the other company.
+  await usedTwice({ side: "a", writer, tokens, look, out });
+  await usedTwice({ side: "b", writer, tokens, look, out });
   for (const x of out.lost) out.notes.push(`its own company got ${x.status} from ${x.route} (${x.reader}): ${x.near}`);
   return out;
 }

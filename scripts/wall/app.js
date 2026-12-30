@@ -33,6 +33,8 @@ function prepare() {
   set("RATE_LIMIT_API_PER_MIN", "100000000");
   set("JWT_ACCESS_TTL", "3h");
   set("STORAGE_LOCAL_PATH", fs.mkdtempSync(path.join(os.tmpdir(), "wall-files-")));
+  // Long enough for the app to make private links with; they open nothing that lives.
+  for (const k of ["JWT_ACCESS_SECRET", "SIGNATURE_TOKEN_PEPPER"]) if ((process.env[k] || "").length < 32) set(k, require("crypto").randomBytes(32).toString("hex"));
   set("ENABLE_WORKERS", "false");
   set("SMTP_HOST", "mail.wallcheck.test");
   set("SMTP_USER", "wallcheck");
