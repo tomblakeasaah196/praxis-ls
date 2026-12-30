@@ -56,6 +56,7 @@ npm run check:wall -- --at-once 3         three parts at a time
 | changes | `records-a`, `records-b`, `people-a` | Can a change reach their records, or name their people? |
 | changes | `become` | Can somebody give themselves the other side: company, role, CEO? |
 | changes | `newcomer` | A new person's first day in the other company, from the staff record to the first email, chat and call: does every step work, and is any trace of them found here? |
+| changes | `cases` | The cases somebody thought of: a mailbox that changed hands, an answer from a mailbox both companies work in, a contract its own person signs, a name on a candidate, an email used twice, a record only in TEST, nobody signed in, and who opens a page first |
 | changes | `before` | Does a session or a cached page from before the switch still show somebody? |
 | same | `totals-a`, `totals-b` | Does any number change with the people of the other company? |
 | same | `ceos` | Do CEOs see all they saw? |

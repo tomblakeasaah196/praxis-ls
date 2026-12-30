@@ -36,7 +36,7 @@ const JOBS_NOT_RUN = [
 
 /** Pages that rightly close with the wall on, though their address names no person. */
 const OF_A_PERSON = [
-  { path: /^\/api\/tenant\/(invoice-packages\/:id\/sent\/:sendId|portal\/chat\/attachments\/:attachmentId)$/, why: "every invented paper is filed under a staff record, these two included; a real one is filed under its invoice or its client" },
+  { path: /^\/api\/tenant\/(invoice-packages\/:id\/sent\/:sendId|portal\/chat\/attachments\/:attachmentId|portal\/client-requests\/:id\/file)$/, why: "every invented paper is filed under a staff record, these three included; a real one is filed under its invoice or its client" },
   { path: /^\/api\/tenant\/leave\/quote$/, why: "asked about a staff record of company A" },
 ];
 
@@ -45,6 +45,7 @@ const OF_A_PERSON = [
  * which finding, `why` who decided and for what reason.
  */
 const ACCEPTED = [
+  { route: /^\/api\/tenant\/employees\/org-chart(\/pdf)?$/, kind: /^a CEO gets another answer/, why: "wanted: with the wall on a CEO chooses which company's chart to see, and the paper never holds both" },
   { route: /^\/api\/tenant\/portal\/onboarding$/, kind: /^answered 500/, why: "falls over for everybody, wall or no wall: its Warning header holds a character a header may not. Reported on 29/12/2026; take this line out with the repair" },
   { route: /^(\/api\/tenant\/insights(\/:id)?|Praxis AI: list_insight_articles)$/, kind: /^name( \(|$)/, why: "the author printed under an article of the public website: whoever opens the site reads it" },
   { route: /^POST \/api\/tenant\/(employees|contracts|attendance|appraisals)$/, kind: /^a form that worked no longer does/, why: "sent without saying which person or which company: with the wall on, such a record belongs to nobody and is not taken. The same form naming a colleague is tried too, and must work" },

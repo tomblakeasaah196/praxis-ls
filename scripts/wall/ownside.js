@@ -63,7 +63,7 @@ async function recordsKept({ app, off, on, tokensOff, tokensOn, readers, found, 
     const at = { route: j.route.path, reader: j.reader.key, record: j.side || "list" };
     const target = [...(j.at.chosen || [])].reverse().find((c) => c.table);
     if (y.status >= 400) {
-      if (!OF_A_PERSON.some((o) => o.path.test(j.route.path)) && (!target || !(isAboutPeople(target.table) || walled.has(target.table)))) out.refused.push({ ...at, was: x.status, is: y.status, said: y.body.toString().slice(0, 160) });
+      if (!OF_A_PERSON.some((o) => o.path.test(j.route.path)) && (!target || !(isAboutPeople(target.table) || walled.has(target.table)))) out.refused.push({ ...at, was: x.status, is: y.status, said: `${j.side ? `a record of ${{ a: "A", b: "B", m: "both" }[j.side]}: ` : ""}${y.body.toString().slice(0, 160)}` });
       return;
     }
     const [p, q] = [recordsIn((await textOf(x)).text, rows, keys), recordsIn((await textOf(y)).text, rows, keys)];
@@ -94,8 +94,9 @@ async function formsStillWork({ app, off, on, tokensOff, tokensOn, found, ledger
         out.set(`${route.method} ${route.path} (for a colleague)`, { status: s.status, said: s.said || s.why });
       }
       // And with colleagues of their own named in it, in every field that takes one.
-      if (route.method === "DELETE" || !(r.status >= 200 && r.status < 300)) continue;
-      const send = (body) => writer.attempt(route, { side: person.side, token: tokens[who], person, lesson: { ...body, entity_id: COMPANIES[person.side].entity_id } });
+      if (route.method === "DELETE" || ABOUT_ONE.test(route.path) || !(r.status >= 200 && r.status < 300)) continue;
+      let turn = i * 100; // a code of its own each time: a second one of the same is refused, rightly
+      const send = (body) => writer.attempt(route, { side: person.side, token: tokens[who], person, lesson: { ...body, entity_id: COMPANIES[person.side].entity_id, ...(body.code ? { code: `${String(body.code).slice(0, 2)}${turn += 1}N` } : {}) } });
       const named = await formWithPeople(send, r.body || {}, mate.employee_id, mate.user_id);
       if (named) out.set(`${route.method} ${route.path} (naming a colleague)`, { status: named.r.status, said: named.r.said });
     }
