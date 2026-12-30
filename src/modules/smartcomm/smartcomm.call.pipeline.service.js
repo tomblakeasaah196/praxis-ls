@@ -1283,6 +1283,7 @@ async function notifySummaryReady(client, { call, summary, names, rt = {} }) {
     const peer = (names && names.callee) || null;
     const { when, minutes } = await whenAndLong(client, call);
     const sent = summary.draft_status === "SENT";
+    const variant = [isGroup(call) && "group", sent && "sent"].filter(Boolean).join("_");
     const body = [
       isGroup(call) ? "Your group call" : peer ? `Your call with ${peer}` : "Your call",
       when ? ` on ${when.date} at ${when.time}` : "",
@@ -1300,7 +1301,7 @@ async function notifySummaryReady(client, { call, summary, names, rt = {} }) {
       body,
       about: {
         person: peer, at: call.ended_at ? new Date(call.ended_at).toISOString() : null,
-        ...(isGroup(call) ? { variant: sent ? "group_sent" : "group" } : {}),
+        ...(variant ? { variant } : {}),
         facts: [[["Call", "Appel"], minutes ? { say: [`${minutes} min`, `${minutes} min`] } : null]],
       },
       entityRef: cref(call.call_id),

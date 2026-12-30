@@ -1105,6 +1105,12 @@ const WORDS = {
     lead: [["You called on {at}. Check the summary, then send it.", "Appel du {at}. Vérifiez le résumé, puis envoyez-le."], ["Check it, then send it.", "Vérifiez-le, puis envoyez-le."]],
     go: ["Review the Summary", "Vérifier le résumé"],
     variants: {
+      // It posted itself: nothing is asked of anybody.
+      sent: {
+        head: [["The summary of your call with {person} is sent", "Le résumé de votre appel avec {person} est envoyé"], ["The summary of your call is sent", "Le résumé de votre appel est envoyé"]],
+        lead: [["You called on {at}. The summary is in the conversation.", "Appel du {at}. Le résumé est dans la conversation."], ["It is in the conversation.", "Il est dans la conversation."]],
+        go: ["Open the Conversation", "Ouvrir la conversation"],
+      },
       group: { head: [["The summary of your group call is ready", "Le résumé de votre appel de groupe est prêt"]] },
       group_sent: {
         head: [["The summary of your group call is sent", "Le résumé de votre appel de groupe est envoyé"]],

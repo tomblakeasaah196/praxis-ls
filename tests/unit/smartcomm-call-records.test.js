@@ -1367,6 +1367,17 @@ describe("PPL-12: a complete summary posts itself in the conversation", () => {
     expect(rtTo(U1, "call:summary_ready")[0][3]).toEqual(expect.objectContaining({ status: "SENT" }));
   });
 
+  test("what the caller reads of it says that it is sent, in French too; a draft that waits says nothing new", async () => {
+    settled("callee", 1);
+    await finalise(auto());
+    expect(notifications.notifyMany.mock.calls[0][2].about.variant).toBe("sent");
+    notifications.notifyMany.mockClear();
+    mockStore.current.calls.set(CALL, endedCall({ caller_parts_declared: 1, callee_parts_declared: 1 }));
+    mockStore.current.summaries.clear();
+    await finalise(auto({ summarySend: "review" }));
+    expect(notifications.notifyMany.mock.calls[0][2].about).not.toHaveProperty("variant");
+  });
+
   test("a company that never chose gets it too", async () => {
     settled("callee", 1);
     await finalise(auto({ summarySend: null }));
