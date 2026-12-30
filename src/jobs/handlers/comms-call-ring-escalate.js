@@ -5,6 +5,8 @@
  *             then a re-alert every 15 s while the row still rings (at most
  *             4). Each run re-reads the row, claims its alert, and queues the
  *             next one.
+ *   "recording"  the caller changed whether the call is recorded while it
+ *             rings: the notification already out is replaced, in silence.
  *   "cancel"  the ring is over (answered, declined, missed, ended): the push
  *             that replaces it on every device.
  *
@@ -26,11 +28,11 @@ module.exports = async function commsCallRingEscalate(job) {
   }
   if (!callId) throw new Error("comms-call-ring-escalate requires a call id");
 
-  const result = await registry.withTenantConnection(tenantMeta, env, (c) =>
-    job.name === "cancel"
-      ? callService.ringCancel(c, { callId, outcome, tenantSlug: tenantMeta.slug })
-      : callService.ringPush(c, { callId, alert: Number(alert) || 0, tenantSlug: tenantMeta.slug, tenantMeta, env }),
-  );
+  const result = await registry.withTenantConnection(tenantMeta, env, (c) => {
+    if (job.name === "cancel") return callService.ringCancel(c, { callId, outcome, tenantSlug: tenantMeta.slug });
+    if (job.name === "recording") return callService.ringRecording(c, { callId, tenantSlug: tenantMeta.slug });
+    return callService.ringPush(c, { callId, alert: Number(alert) || 0, tenantSlug: tenantMeta.slug, tenantMeta, env });
+  });
 
   // A refusal is the ring working (answered, over, already sent): debug only.
   if (!result.pushed) {

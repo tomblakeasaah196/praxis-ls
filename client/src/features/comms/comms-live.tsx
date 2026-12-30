@@ -30,7 +30,7 @@ import { useToast } from "@/components/ui/toast";
 import { getCommsSocket, disconnectCommsSocket } from "@/lib/comms-socket";
 import { unlockAudio, playNotifSound, isAudioBlocked } from "@/lib/notif-sound";
 import {
-  useCall, answer, decline, hangup, setMuted, setNoise, wireCallSocket, myUserId,
+  useCall, answer, chooseRecording, decline, hangup, setMuted, setNoise, wireCallSocket, myUserId,
   clearSummaryNotice, initCallDeepLink, redial, dismissRedial, resumeAudio, endCallAndSettle,
   clearTranscriptionIssue, setAudioRoute, setAudioOutput, clearNotice, clearOtherEnded,
 } from "./call/call-session";
@@ -285,7 +285,6 @@ export function CommsLive() {
           me={me}
           recordingEnabled={call.recordingEnabled}
           onAccept={() => void answer()}
-          onAcceptWithoutRecording={() => void answer({ record: false })}
           onDecline={() => void decline()}
           problem={call.answerError}
           soundBlocked={ringSoundBlocked}
@@ -309,6 +308,7 @@ export function CommsLive() {
           peerBusy={call.peerBusy}
           recovering={call.recovering}
           recordingEnabled={call.recordingEnabled}
+          recordingStarted={call.recordingStarted}
           onMute={() => setMuted(!call.muted)}
           onHangup={() => void hangup()}
           onExpand={() => setCallView("full")}
@@ -337,6 +337,11 @@ export function CommsLive() {
           onAudioRoute={(route) => void setAudioRoute(route)}
           onAudioOutput={(deviceId) => void setAudioOutput(deviceId)}
           recordingEnabled={call.recordingEnabled}
+          recordingStarted={call.recordingStarted}
+          recordingChoice={call.recordingChoice}
+          recordingBusy={call.recordingBusy}
+          recordingProblem={call.recordingProblem}
+          onChooseRecording={(on) => void chooseRecording(on)}
           recordingLost={call.recordingLost}
           quality={call.quality}
           recovering={call.recovering}

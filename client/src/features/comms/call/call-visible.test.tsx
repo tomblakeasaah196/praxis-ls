@@ -92,7 +92,8 @@ beforeEach(() => {
   S.state = {
     phase: "in_call", call: { call_id: "c1", group_id: "g1", caller_id: "me", callee_id: "them" },
     peerName: "Aïcha Ndongo", ringSecondsLeft: 50, elapsedS: 75, muted: false, peerMuted: false, warning: false,
-    recordingEnabled: true, recordingLost: 0, endedReason: null, lastError: null, answerError: null, calledMeanwhile: null,
+    recordingEnabled: true, recordingChoice: false, recordingStarted: false, recordingBusy: false, recordingProblem: null,
+    recordingLost: 0, endedReason: null, lastError: null, answerError: null, calledMeanwhile: null,
     summaryNotice: null, transcriptionIssue: null, noise: { enabled: false, status: "off", reason: null }, quality: { state: "good" },
     recovering: false, audioBlocked: false, audio: { kind: "none" }, redial: null, elsewhere: null, callsAvailable: true,
     waitingCaller: null, peerBusy: false, hold: null, micNeedsTap: false, parked: null, switching: false, otherEnded: null, notice: null,
@@ -117,6 +118,22 @@ describe("a call this device holds is on screen, once, with End Call", () => {
     if (locked) {
       expect(seen[0].dataset.callSurface).toBe("lock");
       expect(document.getElementById("praxis-lock-root")!.textContent).not.toMatch(/Aïcha|Ndongo/);
+    }
+  });
+
+  // Everyone reads whether the call is recorded, during the whole call, on
+  // whichever surface shows it (G0; owner, 29/12/2026).
+  it.each(all.filter((c) => c.phase !== "dialing"))("$phase, shown $view, on $place, locked: $locked: says whether it is recorded", ({ phase, view, place, locked }) => {
+    S.state.phase = phase;
+    if (locked) S.auth.status = "locked";
+    for (const recorded of [true, false]) {
+      S.state.recordingEnabled = recorded;
+      const shown = show(place);
+      act(() => setCallView(view));
+      const [surface] = usable();
+      expect(surface.querySelector("[data-call-recorded] [role='status']")!.textContent)
+        .toBe(recorded ? "This call is recorded." : "This call is not recorded.");
+      shown.unmount();
     }
   });
 
@@ -273,10 +290,18 @@ describe("a call on hold", () => {
 
 describe("two calls", () => {
   it.each(ON_EVERY_SURFACE)("somebody waits: their name, with Hold and Answer: on %s", async (_where, view, place) => {
-    S.state.waitingCaller = { callId: "c2", groupId: "g2", name: "Bruno" };
+    S.state.waitingCaller = { callId: "c2", groupId: "g2", name: "Bruno", recorded: true };
     expect(on(view, place).textContent).toContain("Bruno is calling");
     await userEvent.click(screen.getByRole("button", { name: "Hold and Answer" }));
     expect(S.holdAndAnswer).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(ON_EVERY_SURFACE)("whether the call of the one who waits is recorded, apart from the words about mine: on %s", (_where, view, place) => {
+    S.state.recordingEnabled = true;
+    S.state.waitingCaller = { callId: "c2", groupId: "g2", name: "Bruno", recorded: false };
+    const { textContent } = on(view, place);
+    expect(textContent).toContain("Their call is not recorded.");
+    expect(textContent).toContain("This call is recorded.");
   });
 
   it.each(ON_EVERY_SURFACE)("one is on hold: the switch is an icon with a spoken label: on %s", async (_where, view, place) => {

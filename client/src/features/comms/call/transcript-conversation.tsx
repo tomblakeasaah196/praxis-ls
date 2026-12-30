@@ -13,8 +13,19 @@
  */
 import { tr, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
-import type { CallTranscriptTurn } from "@/lib/smartcomm-api";
+import type { CallTranscriptTurn, CallTranscriptView } from "@/lib/smartcomm-api";
 import { clockOf } from "./call-labels";
+
+/** The first line of a transcript whose recording was turned on during the call
+ *  (G0): what was said before it is not missing, it was never recorded. */
+export function RecordingStartedAt({ view, className }: { view: Pick<CallTranscriptView, "recording_started_s">; className?: string }) {
+  if (!view.recording_started_s) return null;
+  return (
+    <p className={cn("text-muted-foreground", className)}>
+      {tv("Recording started at {{time}}", { time: clockOf(view.recording_started_s) })}
+    </p>
+  );
+}
 
 export function TranscriptConversation({ turns, compact = false }: {
   turns: CallTranscriptTurn[];

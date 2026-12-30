@@ -321,6 +321,21 @@ export function CallsPage() {
     }
   };
 
+  // Nobody can refuse a recorded call (owner, 29/12/2026), so the company says it
+  // in writing first. Turning it off asks nothing.
+  const setRecordingOn = async (on: boolean) => {
+    if (on) {
+      const ok = await confirm({
+        title: tr("Turn on call recording?"),
+        body: tr("Tell your staff in writing that their calls are recorded before you turn this on."),
+        confirmLabel: tr("Turn On Recording"),
+        cancelLabel: tr("Not Now"),
+      });
+      if (!ok) return;
+    }
+    await saveTenant({ recordingEnabled: on });
+  };
+
   const erase = async () => {
     if (!eraseUser) return;
     const ok = await confirm({
@@ -533,7 +548,7 @@ export function CallsPage() {
         action={
           <PanelAbout title={tr("Call Recording")}>
             {tr(
-              "When recording is on, each call's audio is transcribed and summarised for the conversation. Both people are told before they answer, and the person called can answer without recording.",
+              "When recording is on, each call's audio is transcribed and summarised for the conversation, unless the caller unticks Record This Call while it rings. Both people are told before the call is answered and during all of it.",
             )}
           </PanelAbout>
         }
@@ -543,7 +558,7 @@ export function CallsPage() {
           <Checkbox
             checked={tenantSettings?.recordingEnabled ?? false}
             disabled={tenantLocked}
-            onCheckedChange={(v) => void saveTenant({ recordingEnabled: v })}
+            onCheckedChange={(v) => void setRecordingOn(v)}
             label={tr("Record and summarise calls")}
             /* @prose:keep ticking this is not sufficient on its own. */
             hint={tr("The call recording feature must also be on for your company.")}

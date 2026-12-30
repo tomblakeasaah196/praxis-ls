@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
 import { PhoneIcon, PauseIcon, SwapCallsIcon } from "@/components/ui/icons";
 import { useCall, holdAndAnswer, switchCalls, takeMicrophoneBack, type SessionState } from "./call-session";
-import { CalledMeanwhileLine } from "./call-parts";
+import { CalledMeanwhileLine, RecordingNotice } from "./call-parts";
 import { fmtClock } from "./call-time";
 
 /** Seconds since `at` (this device's clock), counted while it is shown. */
@@ -107,6 +107,8 @@ export function OtherCallLines({ className }: { className?: string }) {
           {tr("Hold and Answer")}
         </Button>
       </OtherCall>
+      {/* Read before the answer, like any other ring (G0). */}
+      {waiting && <RecordingNotice recorded={waiting.recorded} theirs className="pl-[18px]" />}
       <OtherCall
         kind="held"
         icon={<PauseIcon width={12} height={12} />}

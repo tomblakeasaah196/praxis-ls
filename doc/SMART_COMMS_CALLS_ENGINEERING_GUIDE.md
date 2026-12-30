@@ -54,7 +54,7 @@ _(v2)_ is explicitly out of scope for this programme and is listed in §8.5.
 | # | Question                          | Decision                                                                                              | Consequence for the build                                                                      |
 | - | --------------------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | 1 | Scope                             | **B** — 1:1 P2P now; group calls (SFU) documented as an explicit phase 2                               | Direct P2P mesh (WhatsApp/Signal/Telegram architecture for 1:1). No media server in this programme. v2 backlog §8.5. |
-| 2 | Recording & consent               | **A** — always-on, live banner on both ends, tenant-level kill switch                                   | Banner is part of the call overlay from day one. Governance `calls` feature key, default ON, tenant admin can disable. |
+| 2 | Recording & consent               | **A** — always-on, live banner on both ends, tenant-level kill switch                                   | Banner is part of the call overlay from day one. Governance `calls` feature key, default ON, tenant admin can disable. **Superseded:** recording is off until the company turns it on (PR-6), and since 29/12/2026 (owner) the caller decides for each call, ticked by default, and nobody else can refuse; everyone reads whether the call is recorded. doc/SMART_COMMS_GROUP_CALLS_ENGINEERING_GUIDE.md, chapter G0. |
 | 3 | Summary approval                  | **A** — caller reviews an editable draft, one tap to send                                              | The pipeline never posts to chat itself. It produces a `PENDING_REVIEW` draft for the caller. No auto-post path exists in code. |
 | 4 | Recording mode                    | **A** — two streams (caller + callee separately) → speaker-attributed transcript. **Plus binding:** Groq failure MUST fall through to the browser transcript — never a no-transcript state | Two `MediaRecorder`s per client, one Groq call per 60–120 s part (row 7), attributed `Caller: / Callee:` transcript. The fallback chain in §4.5 is a hard rule with an alert on the one visible failure path. **Superseded 2026-09-24 (owner decision A-1, doc/SMART_COMMS_CALLS_AUDIT.md PR-1):** a Groq failure falls through to Gemini on the same stored audio, once; the browser live capture is removed. |
 | 5 | TURN infrastructure               | **A** — self-hosted `coturn` in docker-compose, STUN + TURN                                             | New compose service, `TURN_*` env per BUILD_CONVENTIONS, time-limited REST credentials (no static public creds). |
@@ -379,6 +379,11 @@ comms_call (
   caller_away_since timestamptz,          -- 16510: on hold while either is set (§4.12)
   callee_away_since timestamptz,
   waiting         boolean NOT NULL,       -- 16510: this ring waits, the person called is on another call
+  recording_on    boolean,                -- 16520: the caller's choice (G0); null on a call from before it
+  recording_on_at timestamptz,            -- 16520: when, if it was turned on during the call
+  recording_on_by uuid,
+  caller_app      int NOT NULL,           -- 16520: how new each side's page is (0: from before the choice)
+  callee_app      int NOT NULL,
   UNIQUE (group_id, caller_id, callee_id, started_at)
 )
 -- partial unique indexes (16510, D8), per side: one live call, one held call,
@@ -451,6 +456,7 @@ echoed back as errors — silence for lies).
 | `call:rejoin` (participant → server) | `{ callId }` | relay: this side is back with a new page or on another device, so the other side builds a fresh connection |
 | `call:ice` (participant → server) | `{ callId, candidate }`        | relay; never stored                             |
 | `call:mute` (participant → server) | `{ callId, muted, sync? }`    | relay to the other participant as `{ call_id, muted, sync? }`; never stored. `muted` must be a boolean or the event is dropped. Display only: mute itself stays local (the track is disabled), this is so the other screen can say why it is silent. `sync: true` asks the receiver to answer with its own state |
+| `call:recording` (server → both people) | `{ call_id, on, at, by }` | the caller chose again while it rang (`at` empty), or turned the recording on during the call (`at` is when). A page that missed it reads the same from its next `/alive` (G0) |
 | `call:hangup` (either → server) | `{ callId, reason }`             | status ENDED (or terminal if earlier); both notified |
 | `call:busy` (server → callee) | the refused call's row, with its caller's name | somebody rang a person who is on a call (D8): their page says it quietly, nothing rings |
 | `call:hold` (server → both) | `{ call_id, caller_away_since, callee_away_since, at }` | who is away and since when (§4.12). `at` is the server's time, by which a device puts two of these in order |
@@ -630,9 +636,10 @@ later certified run retires them (kept for audit, no longer current). The
 **Processors.** Call audio goes to Groq, and to Google (Gemini) when Groq
 fails. Transcripts go to Google (Gemini) for the summary, and to DeepSeek only
 when Gemini is down. Since PR-6 nothing is recorded until the tenant turns
-recording on, the callee can answer without recording, and the list people see
-is read from the configured vendors — see `doc/CALLS_DATA_PROCESSING.md`, the
-sub-processor annex the tenant DPA cites.
+recording on, and the list people see is read from the configured vendors: see
+`doc/CALLS_DATA_PROCESSING.md`, the sub-processor annex the tenant DPA cites.
+The person called could refuse the recording from PR-6 (audit G5) until
+29/12/2026; since then the caller decides (chapter G0 of the group calls guide).
 
 ### 4.6 The ring-through matrix (binding: try our utmost best)
 
@@ -874,8 +881,9 @@ PR-2; a PR-1 call is a normal call.)
 
 | Method & path | Purpose |
 | --- | --- |
-| `POST /api/tenant/smartcomm/calls` `{ group_id }` | validate DIRECT channel + membership + `calls` flag + D8 → create RINGING → return `{ callId, turn: {...} }` |
-| `POST /api/tenant/smartcomm/calls/:id/accept` | → IN_CALL (caller must still be RINGING-connected; 5 s grace) |
+| `POST /api/tenant/smartcomm/calls` `{ group_id, record?, app? }` | validate DIRECT channel + membership + `calls` flag + D8 → create RINGING → return `{ callId, turn: {...} }` |
+| `POST /api/tenant/smartcomm/calls/:id/record` `{ on }` | the caller only: both ways while it rings, only on during the call (G0) |
+| `POST /api/tenant/smartcomm/calls/:id/accept` `{ app? }` | → IN_CALL (caller must still be RINGING-connected; 5 s grace) |
 | `POST /api/tenant/smartcomm/calls/:id/decline` `{ reason? }` | terminal |
 | `POST /api/tenant/smartcomm/calls/:id/hangup` `{ reason }` | terminal (either participant) |
 | `GET /api/tenant/smartcomm/calls` | list (participant-only, newest first) |
@@ -1369,7 +1377,8 @@ Nothing of it is shown in a tenant app.
 `14000_comms_calls.sql` (PR-1) · `14010_comms_call_records.sql` (PR-2) ·
 `14020_comms_call_settings.sql` (PR-3) · calls audit: `14040_comms_call_vocab_and_notified.sql`,
 `14050_comms_call_part_pipeline.sql` · `16510_call_hold_and_return.sql` (hold,
-a waiting caller, when a recorded part began)
+a waiting caller, when a recorded part began) ·
+`16520_comms_call_recording_choice.sql` (the caller's choice, how new each page is)
 
 ### 8.2 Endpoints (all under `/api/tenant/smartcomm`, membership-checked)
 
@@ -1402,6 +1411,12 @@ Coming back and hold (29/12/2026): `POST /calls/:id/rejoin` ·
 `POST /calls/:id/view`; by the call's own key `POST /held-call/rejoin` ·
 `/held-call/hold` · `/held-call/resume` · `/held-call/view`. Accept takes
 `hold: true` to hold the call that is on and answer the one that waits.
+
+The caller decides (G0, 30/12/2026): `POST /calls/:id/record`. Dial, accept,
+`/rejoin` and `/alive` take `app`, how new the page is; `/rejoin`, `/alive`,
+`GET /calls/current` and `GET /held-call` also answer `recording_enabled` and
+`recording_on_at`, and the first and the third whether the choice is this side's
+(`recording_available`).
 
 Calls audit PR-7 (Test right, MOD-64 `test`): `GET|POST /diagnostics/runs` ·
 `GET /diagnostics/runs/:id` · `POST /diagnostics/runs/:id/signal` ·

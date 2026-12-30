@@ -914,6 +914,55 @@ code with a fresh head.
 
 One-to-one calls, today's screens. No group code. **Auto-merge off.**
 
+> **BUILT 30/12/2026.** Migration `16520`. What differs from the text below:
+>
+> - **"This call is not recorded." shows always**, also where the company has
+>   recording off: everyone sees whether a call is recorded, and no line at all is
+>   not an answer. While the caller has the tick, the tick says it.
+> - **The words are on every surface of a call**, not on the call screen only: the
+>   strip in the conversation, the docked bar and the lock screen had a red dot or
+>   nothing. The strip has the tick and the button too, because a caller who dials
+>   from an open conversation sees nothing else.
+> - **A device that missed `call:recording` learns it from its next beat** (20 s), and
+>   from the call's own state: `/alive` and `/held-call` answer `recording_enabled`
+>   and `recording_on_at`. The event alone was not enough: a connection that is down at
+>   that moment would have gone on without recording its side. Such a side starts up to
+>   20 s after the other. Its times are right: each part carries its own start.
+> - **With the second repair** (a return, a hold, a second caller):
+>   - The words about the call of **somebody who waits** are "Their call is recorded." and
+>     "Their call is not recorded.", next to Hold and Answer: "this call" is the other one
+>     there. `call:waiting` and `/current` carry it, and it follows the caller's tick.
+>   - `/rejoin` and `/current` answer the state and whether the choice is this side's
+>     (`recording_available`), so a caller who refreshes keeps the tick or the button.
+>     `/rejoin` takes `app`: the page that has the call now may be older than the first.
+>   - Turned on during a hold, nothing is recorded until the hold is over. Turned on while
+>     one of them is on another call, they hear the two notes and read "Recording started"
+>     when they come back.
+>   - A page behind the lock screen has a line of its own now (`CALL_KEY_EVENTS`), and
+>     `call:recording` is one of the events it hears.
+> - **An answer and the tick cannot cross.** An old page's answer goes through only
+>   if the call is still not recorded at the moment it is written; ticked in that
+>   instant, it is refused with the sentence.
+> - `CALL_IS_RECORDED` is sent in the reader's language: an old page has no French
+>   for it. The other sentences go through the dictionary as usual.
+> - A part of a call that is not recorded is refused with a new code,
+>   `CALL_NOT_RECORDED`. It replaces `RECORDING_DECLINED`, whose words said that the
+>   person called had refused.
+> - Where the company does not record, `recording_on` is stored `false`, so a switch
+>   turned on during a call does not begin to record it.
+> - The correction of the ring's notification is a job of its own ("recording") on
+>   the ring queue. It takes no alert number, does not buzz, and is sent only where a
+>   ring went out.
+> - The lock screen says whether the call is recorded and has no button for it: that
+>   needs the session.
+> - Turning the recording on during a call is in the audit log
+>   (`comms.call_recording_on`).
+>
+> **Not changed: the Help Center** (paused until 4 January 2027). To correct, each in
+> both languages: `smart-comms` (Calls: who decides, the second answer button, why a
+> call has no summary, and its call pictures) and `settings-admin` (Calls: the
+> question asked before recording is turned on).
+
 **What changes for people**
 
 1. Where the company has recording on, a call is recorded unless the caller says
@@ -921,7 +970,8 @@ One-to-one calls, today's screens. No group code. **Auto-merge off.**
    can untick it, and tick it again, until the call is answered.
 2. The other person reads, before answering, "This call is recorded." or "This
    call is not recorded." Both read it during the whole call.
-3. **Answer Without Recording is gone.**
+3. **The person called can no longer refuse the recording:** their second answer
+   button is gone.
 4. A caller who did not record can press **Record This Call** during the call.
    Both hear a short two-note sound and read "Recording started". The sound
    matters: a phone at the ear shows nothing.
@@ -971,7 +1021,7 @@ chapters.
 nothing is uploaded and the server refuses a part; turned on at minute 2, both
 sides hear the sound and the transcript starts there; an old page gets the
 sentence, and turning recording on towards an old page is refused with its own;
-"Answer Without Recording" appears nowhere in the app or the documents.
+the old second answer button appears nowhere in the app or the documents.
 
 ### G1. The call server
 
@@ -1628,6 +1678,9 @@ A starting point. The glossary (`doc/BRAND_GLOSSARY_FR_EN.md`) wins.
 | This call is recorded. | Cet appel est enregistré. |
 | This call is not recorded. | Cet appel n'est pas enregistré. |
 | Recording started | Enregistrement démarré |
+| Recording started at {{time}} | Enregistrement démarré à {{time}} |
+| Recording cannot be stopped during a call. | L'enregistrement ne peut pas être arrêté pendant un appel. |
+| Turn On Recording | Activer l'enregistrement |
 | {{name}} is calling the group | {{name}} appelle le groupe |
 | Call in progress, {{n}} people | Appel en cours, {{n}} personnes |
 | Join | Rejoindre |
@@ -1680,9 +1733,10 @@ and says its DOWN.
 
 | Code | When | What the person reads |
 | --- | --- | --- |
-| `CALL_IS_RECORDED` | A page opened before G0 answers "without recording" | Calls here are recorded. Reload into the new version, then press Answer. |
+| `CALL_IS_RECORDED` | A page opened before G0 answers and asks for no recording | Calls here are recorded. Reload into the new version, then press Answer. |
 | `OTHER_APP_OLD` | The other person's page is too old for this (§4) | {{name}} has an old version open. Ask them to press Reload, then try again. |
 | `RECORDING_STAYS_ON` | Someone tries to stop a recording that runs | Recording cannot be stopped during a call. |
+| `CALL_NOT_RECORDED` | A device sends sound of a call that is not recorded | This call is not recorded. |
 | `CALL_FULL` | A ninth person | This call is full (8 people). |
 | `CALL_CANNOT_GROW` | Add Someone while a call is on hold (§0.1, 6) | Finish the call on hold first, then add someone. |
 | `GROUP_CALLS_FULL` | All rooms are taken (§3.5) | All group calls are in use. Try again in a few minutes. |

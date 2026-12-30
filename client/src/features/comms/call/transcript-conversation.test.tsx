@@ -9,7 +9,7 @@
 import { describe, expect, it } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import type { CallTranscriptTurn } from "@/lib/smartcomm-api";
-import { TranscriptConversation } from "./transcript-conversation";
+import { RecordingStartedAt, TranscriptConversation } from "./transcript-conversation";
 import { isConversation } from "./call-labels";
 
 const TURNS: CallTranscriptTurn[] = [
@@ -17,6 +17,15 @@ const TURNS: CallTranscriptTurn[] = [
   { side: "callee", name: "JBS Praxis", at_s: 9, text: "From the computer, yes. Oh, it records calls.", language: "en", exact: true },
   { side: "caller", name: "Joel Efala", at_s: 134, text: "Yes, the calls are recorded.", language: "en", exact: true },
 ];
+
+describe("a recording turned on during the call (G0)", () => {
+  it("opens the transcript with when it started; one that was on from the answer has no such line", () => {
+    const { container, rerender } = render(<RecordingStartedAt view={{ recording_started_s: 250 }} />);
+    expect(screen.getByText("Recording started at 04:10")).toBeInTheDocument();
+    rerender(<RecordingStartedAt view={{ recording_started_s: null }} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+});
 
 describe("the conversation", () => {
   it("is drawn in the order it was said, each turn with when it began, who, and what", () => {

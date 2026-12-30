@@ -36,7 +36,7 @@ function makeStore() {
   let seq = 0;
   return {
     calls,
-    insert({ groupId, callerId, calleeId }) {
+    insert({ groupId, callerId, calleeId, recordingOn = true, callerApp = 1 }) {
       // Partial unique indexes: one ACTIVE call per user, either role.
       const busy = [...calls.values()].find(
         (c) => ["RINGING", "IN_CALL"].includes(c.status) &&
@@ -62,6 +62,11 @@ function makeStore() {
         ring_ack_channel: null,
         ring_ack_at: null,
         ring_push_sent_at: null,
+        recording_on: recordingOn,
+        recording_on_at: null,
+        recording_on_by: null,
+        caller_app: callerApp,
+        callee_app: 0,
       };
       calls.set(row.call_id, row);
       return row;
@@ -133,8 +138,20 @@ function makeClient({ store, members = [], groupKind = "DIRECT" } = {}) {
         return { rows: [store.insertBusy({ groupId, callerId, calleeId })] };
       }
       if (/INSERT INTO comms_call/.test(sql)) {
-        const [groupId, callerId, calleeId] = params;
-        return { rows: [store.insert({ groupId, callerId, calleeId })] };
+        const [groupId, callerId, calleeId, , , recordingOn, callerApp] = params;
+        return { rows: [store.insert({ groupId, callerId, calleeId, recordingOn, callerApp })] };
+      }
+      if (/UPDATE comms_call\s+SET recording_on = \$3/.test(sql)) {
+        // The caller's choice: guarded by the status, and by its being a change.
+        const [callId, fromStatus, on, at, by] = params;
+        const row = store.calls.get(callId);
+        if (!row || row.status !== fromStatus || row.recording_on === on) return { rows: [] };
+        Object.assign(row, { recording_on: on, recording_on_at: at, recording_on_by: by });
+        return { rows: [{ ...row }] };
+      }
+      if (/UPDATE comms_call SET (caller|callee)_app = \$2/.test(sql)) {
+        store.calls.get(params[0])[/caller_app/.test(sql) ? "caller_app" : "callee_app"] = params[1];
+        return { rows: [] };
       }
       if (/SET turn_token = COALESCE\(turn_token, \$2\)/.test(sql)) {
         // PR-3 (C2): the call's relay token, only while the call is live.
@@ -151,6 +168,9 @@ function makeClient({ store, members = [], groupKind = "DIRECT" } = {}) {
           const m = part.match(/^(\w+) = \$(\d+)$/);
           if (m) fields[m[1]] = params[Number(m[2]) - 1];
         }
+        const asRead = sql.match(/recording_on IS NOT DISTINCT FROM \$(\d+)/);
+        const now = store.calls.get(callId);
+        if (asRead && now && (now.recording_on ?? null) !== params[Number(asRead[1]) - 1]) return { rows: [] };
         const updated = store.transition(callId, fromStatus, fields);
         return { rows: updated ? [updated] : [] };
       }
@@ -1225,43 +1245,347 @@ describe("recording is the tenant's own opt-in (audit G1)", () => {
   });
 });
 
-describe("answer without recording (audit G5)", () => {
-  const recordingOn = (store) => {
-    const base = makeClient({ store });
+/*
+ * The caller decides if a call is recorded (G0 of the group calls guide; owner,
+ * 29/12/2026). The person called no longer refuses; both are told.
+ */
+describe("the caller decides if a call is recorded (G0)", () => {
+  const push = require("../../src/shared/push/push.service");
+  const { enqueue } = require("../../src/jobs/queue-producer");
+  /** The company's own switch, on unless a test turns it off; everybody has a name. */
+  const company = (store, { records = true, members = [MEMBER1], lang = null, before = null } = {}) => {
+    const base = makeClient({ store, members });
     return {
-      query: async (sql, params) => (/FROM feature_state/.test(sql)
-        ? { rows: [{ state: "on", tenant_enabled: true }] }
-        : base.query(sql, params)),
+      query: async (sql, params) => {
+        if (/FROM feature_state/.test(sql)) return { rows: [{ state: records ? "on" : "off", tenant_enabled: records }] };
+        if (/user_preference/.test(sql) && lang) return { rows: [{ key: "code", value: lang }] };
+        if (/full_name FROM app_user/.test(sql)) return { rows: [{ full_name: params[0] === U2 ? "Bruno" : "Awa" }] };
+        if (before) await before(sql, params);
+        return base.query(sql, params);
+      },
     };
   };
+  const dial = (store, over = {}, opts = {}) => inTenant(() => service.createCall(company(store, opts), {
+    groupId: G1, actor: { user_id: U1 }, tenantMeta: TENANT, app: 1, ...over,
+  }));
+  const accept = (store, call, over = {}, opts = {}) => inTenant(() => service.acceptCall(company(store, opts), {
+    id: call.call_id, actor: { user_id: U2 }, tenantMeta: TENANT, app: 1, ...over,
+  }));
+  const record = (store, call, on, over = {}, opts = {}) => inTenant(() => service.setRecording(company(store, opts), {
+    id: call.call_id, actor: { user_id: U1 }, on, tenantMeta: TENANT, ...over,
+  }));
+  const told = (event, who) => publishSpy.mock.calls.filter((c) => c[3] === event && c[2] === who).map((c) => c[4]);
+  const rowOf = (store, call) => store.calls.get(call.call_id);
 
-  test("the choice is stored on the call, the answer says not recording, and so does the caller's event", async () => {
-    const store = makeStore();
-    const call = store.insert({ groupId: G1, callerId: U1, calleeId: U2 });
-    const out = await inTenant(() => service.acceptCall(recordingOn(store), {
-      id: call.call_id, actor: { user_id: U2 }, tenantMeta: TENANT, record: false,
-    }));
-    expect(out.recording_enabled).toBe(false);
-    const row = store.calls.get(call.call_id);
-    expect(row.recording_declined_at).toBeTruthy();
-    expect(row.recording_declined_by).toBe(U2);
-    const toCaller = publishSpy.mock.calls.find((c) => c[2] === U1 && c[3] === "call:accepted");
-    expect(toCaller[4]).toMatchObject({ recording_enabled: false });
+  describe("at the dial", () => {
+    test("a call is recorded unless the caller says otherwise, and the ring says so to both", async () => {
+      const store = makeStore();
+      const call = await dial(store);
+      expect(call).toMatchObject({ recording_enabled: true, recording_available: true });
+      expect(rowOf(store, call)).toMatchObject({ recording_on: true, recording_on_at: null, caller_app: 1, callee_app: 0 });
+      expect(told("call:ringing", U2)[0]).toMatchObject({ recording_enabled: true });
+      expect(told("call:ringing_sent", U1)[0]).toMatchObject({ recording_enabled: true });
+    });
+
+    test("not recorded: the row, the answer and the ring say so, and the choice is still offered", async () => {
+      const store = makeStore();
+      const call = await dial(store, { record: false });
+      expect(call).toMatchObject({ recording_enabled: false, recording_available: true });
+      expect(rowOf(store, call).recording_on).toBe(false);
+      expect(told("call:ringing", U2)[0]).toMatchObject({ recording_enabled: false });
+    });
+
+    test("where the company does not record, no tick can make it, and none is offered", async () => {
+      const store = makeStore();
+      const call = await dial(store, { record: true }, { records: false });
+      expect(call).toMatchObject({ recording_enabled: false, recording_available: false });
+      expect(rowOf(store, call).recording_on).toBe(false);
+    });
+
+    test("a page opened before this change says nothing: recorded, and marked old", async () => {
+      const store = makeStore();
+      const call = await inTenant(() => service.createCall(company(store), { groupId: G1, actor: { user_id: U1 }, tenantMeta: TENANT }));
+      expect(rowOf(store, call)).toMatchObject({ recording_on: true, caller_app: 0 });
+    });
   });
 
-  test("answering normally records as the tenant has it", async () => {
-    const store = makeStore();
-    const call = store.insert({ groupId: G1, callerId: U1, calleeId: U2 });
-    const out = await inTenant(() => service.acceptCall(recordingOn(store), {
-      id: call.call_id, actor: { user_id: U2 }, tenantMeta: TENANT,
-    }));
-    expect(out.recording_enabled).toBe(true);
-    expect(store.calls.get(call.call_id).recording_declined_at).toBeUndefined();
+  describe("while it rings", () => {
+    test("unticked and ticked again, as often as the caller likes; both screens hear each change", async () => {
+      const store = makeStore();
+      const call = await dial(store);
+      publishSpy.mockClear();
+      expect(await record(store, call, false)).toEqual({ call_id: call.call_id, recording_enabled: false, recording_on_at: null });
+      expect(rowOf(store, call)).toMatchObject({ recording_on: false, recording_on_at: null, recording_on_by: null });
+      expect(await record(store, call, true)).toMatchObject({ recording_enabled: true });
+      // On from the answer: there is no "started at" to speak of.
+      expect(rowOf(store, call)).toMatchObject({ recording_on: true, recording_on_at: null, recording_on_by: null });
+      const wanted = [false, true].map((on) => ({ call_id: call.call_id, on, at: null, by: { user_id: U1 } }));
+      expect(told("call:recording", U1)).toEqual(wanted);
+      expect(told("call:recording", U2)).toEqual(wanted);
+    });
+
+    test("the same choice twice says nothing to anybody", async () => {
+      const store = makeStore();
+      const call = await dial(store);
+      publishSpy.mockClear();
+      enqueue.mockClear();
+      expect(await record(store, call, true)).toMatchObject({ recording_enabled: true });
+      expect(publishSpy).not.toHaveBeenCalled();
+      expect(enqueue).not.toHaveBeenCalled();
+    });
+
+    test("only the caller: the person called is refused, a stranger is told nothing", async () => {
+      const store = makeStore();
+      const call = await dial(store);
+      await expect(record(store, call, false, { actor: { user_id: U2 } })).rejects.toMatchObject({ code: "NOT_CALLER", status: 403 });
+      await expect(record(store, call, false, { actor: { user_id: U3 } })).rejects.toMatchObject({ code: "NOT_FOUND", status: 404 });
+      expect(rowOf(store, call).recording_on).toBe(true);
+    });
+
+    test("where the company does not record, turning it on is refused with the existing sentence", async () => {
+      const store = makeStore();
+      const call = await dial(store, {}, { records: false });
+      await expect(record(store, call, true, {}, { records: false })).rejects.toMatchObject({ code: "RECORDING_OFF", status: 409 });
+      expect(rowOf(store, call).recording_on).toBe(false);
+    });
+
+    test("the ringing read and the current call carry the caller's choice, not the company's switch", async () => {
+      const store = makeStore();
+      const call = await dial(store, { record: false });
+      const base = company(store);
+      const listing = { query: async (sql, params) => (/ring_seconds_left/.test(sql) ? { rows: [{ ...rowOf(store, call), ring_seconds_left: 30 }] } : base.query(sql, params)) };
+      expect((await inTenant(() => service.listRinging(listing, { user_id: U2 })))[0].recording_enabled).toBe(false);
+      expect((await inTenant(() => service.currentCall(base, { user_id: U2 }))).recording_enabled).toBe(false);
+    });
   });
 
-  test("a declined call reads as not recorded for either side", async () => {
-    expect(await service.recordingForCall({ query: async () => ({ rows: [{ state: "on", tenant_enabled: true }] }) },
-      { recording_declined_at: new Date().toISOString() })).toBe(false);
+  describe("the answer", () => {
+    test.each([[true], [false]])("recorded: %s. Both ends are told by the answer", async (on) => {
+      const store = makeStore();
+      const call = await dial(store, { record: on });
+      const out = await accept(store, call);
+      expect(out.recording_enabled).toBe(on);
+      expect(rowOf(store, call)).toMatchObject({ status: "IN_CALL", callee_app: 1, recording_on: on });
+      expect(told("call:accepted", U1)[0]).toMatchObject({ recording_enabled: on });
+      expect(told("call:accepted", U2)[0]).toMatchObject({ recording_enabled: on });
+    });
+
+    test("an old page that asks for no recording is refused with the sentence, and the phone goes on ringing", async () => {
+      const store = makeStore();
+      const call = await dial(store);
+      await expect(accept(store, call, { record: false, app: 0 }, { lang: "en" })).rejects.toMatchObject({
+        code: "CALL_IS_RECORDED", status: 409,
+        message: "Calls here are recorded. Reload into the new version, then press Answer.",
+      });
+      expect(rowOf(store, call)).toMatchObject({ status: "RINGING", connected_at: null });
+      expect(told("call:accepted", U1)).toHaveLength(0);
+      // The page that reloads answers like any other.
+      expect((await accept(store, call)).recording_enabled).toBe(true);
+    });
+
+    test("the sentence is in the reader's language: an old page cannot translate it", async () => {
+      const store = makeStore();
+      const call = await dial(store);
+      await expect(accept(store, call, { record: false, app: 0 }, { lang: "fr" })).rejects.toMatchObject({
+        code: "CALL_IS_RECORDED",
+        message: "Les appels sont enregistrés ici. Rechargez la nouvelle version, puis appuyez sur Répondre.",
+      });
+    });
+
+    test("an old page that asks for no recording gets just that on a call that is not recorded", async () => {
+      const store = makeStore();
+      const call = await dial(store, { record: false });
+      const out = await accept(store, call, { record: false, app: 0 });
+      expect(out.recording_enabled).toBe(false);
+      expect(rowOf(store, call)).toMatchObject({ status: "IN_CALL", callee_app: 0 });
+    });
+
+    test("ticked again in the instant the old page answers: refused, never recorded behind their back", async () => {
+      const store = makeStore();
+      const call = await dial(store, { record: false });
+      let raced = false;
+      const before = async (sql) => {
+        if (raced || !/UPDATE comms_call SET status/.test(sql)) return;
+        raced = true;
+        rowOf(store, call).recording_on = true;
+      };
+      await expect(accept(store, call, { record: false, app: 0 }, { before, lang: "en" })).rejects.toMatchObject({ code: "CALL_IS_RECORDED" });
+      expect(rowOf(store, call).status).toBe("RINGING");
+    });
+  });
+
+  describe("during the call", () => {
+    const inCall = async (store, over = {}, answer = {}) => {
+      const call = await dial(store, over);
+      await accept(store, call, answer);
+      publishSpy.mockClear();
+      enqueue.mockClear();
+      return call;
+    };
+
+    test("turned on: the moment and the person are kept, both screens are told, and it is on record", async () => {
+      const store = makeStore();
+      const call = await inCall(store, { record: false });
+      const seen = [];
+      const out = await record(store, call, true, {}, { before: (sql, params) => { seen.push([sql, params]); } });
+      const row = rowOf(store, call);
+      expect(row).toMatchObject({ recording_on: true, recording_on_by: U1 });
+      expect(Date.parse(row.recording_on_at)).toBeGreaterThanOrEqual(Date.parse(row.connected_at));
+      expect(out).toEqual({ call_id: call.call_id, recording_enabled: true, recording_on_at: row.recording_on_at });
+      const event = { call_id: call.call_id, on: true, at: row.recording_on_at, by: { user_id: U1 } };
+      expect(told("call:recording", U1)).toEqual([event]);
+      expect(told("call:recording", U2)).toEqual([event]);
+      expect(JSON.stringify(seen)).toContain("comms.call_recording_on");
+      // Nobody's phone is ringing: no notification to correct.
+      expect(enqueue).not.toHaveBeenCalled();
+    });
+
+    test("once on it stays on, whether it was on from the start or turned on since", async () => {
+      for (const start of [true, false]) {
+        const store = makeStore();
+        const call = await inCall(store, { record: start });
+        if (!start) await record(store, call, true);
+        await expect(record(store, call, false)).rejects.toMatchObject({
+          code: "RECORDING_STAYS_ON", status: 409, message: "Recording cannot be stopped during a call.",
+        });
+        expect(rowOf(store, call).recording_on).toBe(true);
+      }
+    });
+
+    test("pressed twice, it starts once: the first moment stands", async () => {
+      const store = makeStore();
+      const call = await inCall(store, { record: false });
+      const first = await record(store, call, true);
+      publishSpy.mockClear();
+      expect(await record(store, call, true)).toEqual(first);
+      expect(publishSpy).not.toHaveBeenCalled();
+    });
+
+    test("the other person's page is older than this: refused with its own sentence, and nothing changes", async () => {
+      const store = makeStore();
+      const call = await inCall(store, { record: false }, { app: 0 });
+      await expect(record(store, call, true)).rejects.toMatchObject({
+        code: "OTHER_APP_OLD", status: 409,
+        message: "Bruno has an old version open, so this call cannot be recorded. After the call, ask them to press Reload.",
+      });
+      expect(rowOf(store, call).recording_on).toBe(false);
+      expect(publishSpy).not.toHaveBeenCalled();
+    });
+
+    test("a page that says it is new with its next beat is believed", async () => {
+      const store = makeStore();
+      const call = await inCall(store, { record: false }, { app: 0 });
+      const beat = (over) => inTenant(() => service.recordMediaBeat(company(store), { id: call.call_id, actor: { user_id: U2 }, tenantMeta: TENANT, ...over }));
+      await beat({});
+      expect(rowOf(store, call).callee_app).toBe(0);
+      await beat({ app: 1 });
+      expect(rowOf(store, call)).toMatchObject({ callee_app: 1, caller_app: 1 });
+      // One that says nothing takes nothing back.
+      await beat({});
+      expect(rowOf(store, call).callee_app).toBe(1);
+      expect((await record(store, call, true)).recording_enabled).toBe(true);
+    });
+
+    test("a page that never heard it learns it from its beat, and from the call's own state", async () => {
+      const store = makeStore();
+      const call = await inCall(store, { record: false });
+      const beat = () => inTenant(() => service.recordMediaBeat(company(store), { id: call.call_id, actor: { user_id: U2 }, tenantMeta: TENANT, app: 1 }));
+      expect(await beat()).toMatchObject({ recorded: true, status: "IN_CALL", recording_enabled: false, recording_on_at: null });
+      const { recording_on_at: at } = await record(store, call, true);
+      expect(await beat()).toMatchObject({ recording_enabled: true, recording_on_at: at });
+      expect(await service.heldCallState(company(store), rowOf(store, call))).toMatchObject({ recording_enabled: true, recording_on_at: at });
+    });
+
+    test("answered in the instant the caller unticks: it is recorded, and they are told it stays so", async () => {
+      const store = makeStore();
+      const call = await dial(store);
+      let raced = false;
+      const before = async (sql) => {
+        if (raced || !/SET recording_on = \$3/.test(sql)) return;
+        raced = true;
+        Object.assign(rowOf(store, call), { status: "IN_CALL", connected_at: new Date().toISOString(), callee_app: 1 });
+      };
+      await expect(record(store, call, false, {}, { before })).rejects.toMatchObject({ code: "RECORDING_STAYS_ON" });
+      expect(rowOf(store, call).recording_on).toBe(true);
+    });
+
+    test("a call that is over cannot be changed", async () => {
+      const store = makeStore();
+      const call = await inCall(store, { record: false });
+      rowOf(store, call).status = "ENDED";
+      await expect(record(store, call, true)).rejects.toMatchObject({ code: "CALL_MOVED_ON", status: 409 });
+    });
+  });
+
+  /* A phone can be answered from its lock screen, so its notification says it. */
+  describe("the ring notification", () => {
+    const ring = (store, call, over = {}) => inTenant(() => service.ringPush(company(store), { callId: call.call_id, alert: 0, tenantMeta: TENANT, ...over }));
+    const refresh = (store, call) => inTenant(() => service.ringRecording(company(store), { callId: call.call_id }));
+
+    test.each([
+      [true, "Incoming call. This call is recorded."],
+      [false, "Incoming call. This call is not recorded."],
+    ])("recorded: %s, in its text and for the worker that translates it", async (on, body) => {
+      const store = makeStore();
+      const call = await dial(store, { record: on });
+      await ring(store, call);
+      const sent = push.sendToUser.mock.calls[0][1];
+      expect(sent).toMatchObject({ user_id: U2, title: "Awa", body, tag: `call:${call.call_id}`, renotify: true });
+      expect(sent.data).toMatchObject({ kind: "call_ring", recording: on });
+    });
+
+    test("a change of mind replaces it under the same tag, without ringing again", async () => {
+      const store = makeStore();
+      const call = await dial(store);
+      await ring(store, call);
+      enqueue.mockClear();
+      await record(store, call, false);
+      await new Promise((r) => setImmediate(r));
+      const job = enqueue.mock.calls.find((c) => c[1] === "recording");
+      expect(job[0]).toBe("comms-call-ring-escalate");
+      expect(job[2]).toMatchObject({ callId: call.call_id, tenantMeta: TENANT });
+      push.sendToUser.mockClear();
+      expect(await refresh(store, call)).toMatchObject({ pushed: true });
+      expect(push.sendToUser.mock.calls[0][1]).toMatchObject({
+        user_id: U2, body: "Incoming call. This call is not recorded.", tag: `call:${call.call_id}`, renotify: false,
+        data: { recording: false },
+      });
+      // And the next alert still goes out: the correction claimed none.
+      expect(await ring(store, call, { alert: 1 })).toMatchObject({ pushed: true, alert: 1 });
+    });
+
+    test("two changes are two jobs: the second is not swallowed as a repeat", async () => {
+      const store = makeStore();
+      const call = await dial(store);
+      enqueue.mockClear();
+      await record(store, call, false);
+      await new Promise((r) => setTimeout(r, 5));
+      await record(store, call, true);
+      await new Promise((r) => setImmediate(r));
+      const ids = enqueue.mock.calls.filter((c) => c[1] === "recording").map((c) => c[3].jobId);
+      expect(new Set(ids).size).toBe(2);
+    });
+
+    test("nothing is sent where no ring went out, or the ring is over", async () => {
+      const store = makeStore();
+      const call = await dial(store);
+      expect(await refresh(store, call)).toMatchObject({ pushed: false, reason: "no ring was pushed" });
+      await ring(store, call);
+      await accept(store, call);
+      push.sendToUser.mockClear();
+      expect(await refresh(store, call)).toMatchObject({ pushed: false, reason: "no longer ringing" });
+      expect(push.sendToUser).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("a call from before this change", () => {
+    const on = { query: async () => ({ rows: [{ state: "on", tenant_enabled: true }] }) };
+    test("follows the old rule: recorded with the company, unless it was refused then", async () => {
+      expect(await service.recordingForCall(on, { recording_on: null })).toBe(true);
+      expect(await service.recordingForCall(on, { recording_on: null, recording_declined_at: new Date().toISOString() })).toBe(false);
+      expect(await service.recordingForCall(on, { recording_on: false })).toBe(false);
+      expect(await service.recordingForCall({ query: async () => ({ rows: [] }) }, { recording_on: true })).toBe(false);
+    });
   });
 });
 

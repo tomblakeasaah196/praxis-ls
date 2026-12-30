@@ -29,17 +29,20 @@ async function findActiveCall(client, userId) {
   return rows[0] || null;
 }
 
-/** Insert a RINGING call. Returns `{ call }` on success or
+/** Insert a RINGING call. `recordingOn` is the caller's choice and `callerApp`
+ *  how new their page is (16520). Returns `{ call }` on success or
  *  `{ call: null, busyWith }` when a partial unique index rejected the insert
  *  because one of the two users is already on a call (guide D8). The service
  *  decides which of the two users it was and says so in the error. */
-async function insertCall(client, { groupId, callerId, calleeId, turnToken = null, waiting = false }) {
+async function insertCall(client, {
+  groupId, callerId, calleeId, turnToken = null, waiting = false, recordingOn = true, callerApp = 0,
+}) {
   try {
     const { rows } = await client.query(
-      `INSERT INTO comms_call (group_id, caller_id, callee_id, status, turn_token, waiting)
-       VALUES ($1, $2, $3, 'RINGING', $4, $5)
+      `INSERT INTO comms_call (group_id, caller_id, callee_id, status, turn_token, waiting, recording_on, caller_app)
+       VALUES ($1, $2, $3, 'RINGING', $4, $5, $6, $7)
        RETURNING *`,
-      [groupId, callerId, calleeId, turnToken, waiting],
+      [groupId, callerId, calleeId, turnToken, waiting, recordingOn, callerApp],
     );
     return { call: rows[0], busyWith: null };
   } catch (err) {
@@ -199,8 +202,10 @@ async function insertBusyCall(client, { groupId, callerId, calleeId }) {
 
 /** Guarded transition: only moves the row if it is still `fromStatus`.
  *  Returns the updated row, or null when someone got there first. The
- *  end-reason set is enforced here since 14040 dropped its CHECK (audit B1). */
-async function transition(client, { callId, fromStatus, status, fields = {}, heldForS = null }) {
+ *  end-reason set is enforced here since 14040 dropped its CHECK (audit B1).
+ *  `recordingAsRead`: only if the recording choice is still the one the caller
+ *  of this function read, for an answer that depends on it (16520). */
+async function transition(client, { callId, fromStatus, status, fields = {}, heldForS = null, recordingAsRead }) {
   if (fields.end_reason !== undefined && fields.end_reason !== null
       && !vocab.END_REASONS.includes(fields.end_reason)) {
     throw new Error(`invalid call end reason: ${fields.end_reason}`);
@@ -211,19 +216,46 @@ async function transition(client, { callId, fromStatus, status, fields = {}, hel
     params.push(value);
     setCols.push(`${col} = $${params.length}`);
   }
+  let guard = "";
   // The end of a hold: only a call that is still on it, and has been that long.
-  let stillHeld = "";
   if (heldForS !== null) {
     params.push(heldForS);
-    stillHeld = ` AND LEAST(caller_away_since, callee_away_since) <= clock_timestamp() - make_interval(secs => $${params.length}::int)`;
+    guard += ` AND LEAST(caller_away_since, callee_away_since) <= clock_timestamp() - make_interval(secs => $${params.length}::int)`;
+  }
+  if (recordingAsRead !== undefined) {
+    params.push(recordingAsRead);
+    guard += ` AND recording_on IS NOT DISTINCT FROM $${params.length}::boolean`;
   }
   const { rows } = await client.query(
     `UPDATE comms_call SET ${setCols.join(", ")}
-     WHERE call_id = $1 AND status = $2${stillHeld}
+     WHERE call_id = $1 AND status = $2${guard}
      RETURNING *`,
     params,
   );
   return rows[0] || null;
+}
+
+/**
+ * The caller's recording choice (16520), while the call is still `fromStatus`.
+ * `at` and `by` are given only when it is turned on DURING the call: the
+ * transcript starts at that moment. Null when the call moved on, or when the
+ * choice was already the one asked for.
+ */
+async function setRecordingOn(client, { callId, fromStatus, on, at = null, by = null }) {
+  const { rows } = await client.query(
+    `UPDATE comms_call
+     SET recording_on = $3, recording_on_at = $4, recording_on_by = $5
+     WHERE call_id = $1 AND status = $2 AND recording_on IS DISTINCT FROM $3
+     RETURNING *`,
+    [callId, fromStatus, on, at, by],
+  );
+  return rows[0] || null;
+}
+
+/** How new one side's open page is (16520). */
+async function setCallApp(client, { callId, side, app }) {
+  const column = side === "caller" ? "caller_app" : "callee_app";
+  await client.query(`UPDATE comms_call SET ${column} = $2 WHERE call_id = $1 AND ${column} <> $2`, [callId, app]);
 }
 
 /**
@@ -1017,6 +1049,8 @@ module.exports = {
   insertBusyCall,
   findCall,
   transition,
+  setRecordingOn,
+  setCallApp,
   liveCounterpart,
   isParticipant,
   directPartner,

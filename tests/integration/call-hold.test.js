@@ -431,4 +431,86 @@ d("hold, waiting and switching, against the real schema", () => {
       expect(await calls.checkView(db, { callId: id, userId: ann.user_id, tenantMeta: TENANT, env: "live" })).toMatchObject({ held: false });
     });
   });
+
+  // The caller decides if a call is recorded (G0; owner, 29/12/2026).
+  describe("the caller's recording choice", () => {
+    beforeEach(async () => {
+      await su.query(`INSERT INTO feature_state (feature_key, state, source) VALUES ('call_recording', 'on', 'default')
+        ON CONFLICT (feature_key) DO UPDATE SET state = 'on'`);
+      await su.query(`INSERT INTO setting (section, key, value) VALUES ('comms', 'call_recording', '{"enabled": true}'::jsonb)
+        ON CONFLICT (section, key) DO UPDATE SET value = setting.value || '{"enabled": true}'::jsonb`);
+    });
+    const start = async (a, b, record = true) => inTenant(async () => (
+      (await calls.createCall(db, { groupId: await direct(a, b), actor: a, tenantMeta: TENANT, record, app: 1 })).call_id));
+    const choose = (id, actor, on) => go("setRecording", id, actor, { on });
+    const mine = (who) => inTenant(() => calls.currentCall(db, who));
+
+    it("somebody waits: the line says it, a change of mind too, and no notification goes to the phone", async () => {
+      const { ann, bob, cat } = people;
+      await talking(ann, bob);
+      const id = await start(cat, bob, false);
+      expect(sent("call:waiting")[0].payload).toMatchObject({ call_id: id, recording_enabled: false });
+      expect((await mine(bob)).waiting_call).toMatchObject({ call_id: id, recording_enabled: false, recording_available: false });
+      await choose(id, cat, true);
+      expect(sent("call:recording")).toHaveLength(2);
+      expect(sent("call:recording")[0].payload).toMatchObject({ call_id: id, on: true, at: null });
+      expect((await mine(bob)).waiting_call).toMatchObject({ recording_enabled: true });
+      // They were not rung, so there is no text on a locked phone to put right.
+      expect(await inTenant(() => calls.ringRecording(db, { callId: id }))).toMatchObject({ pushed: false });
+    });
+
+    it("the wait is over: it rings as the caller chose, not as the company has it", async () => {
+      const { ann, bob, cat } = people;
+      const first = await talking(ann, bob);
+      const id = await start(cat, bob, false);
+      await go("hangup", first, ann);
+      expect(sent("call:ringing")[0].payload).toMatchObject({ call_id: id, recording_enabled: false });
+      expect(await go("acceptCall", id, bob, { app: 1 })).toMatchObject({ recording_enabled: false });
+    });
+
+    it("Hold and Answer keeps the choice of each call, and an old page is refused before anything is held", async () => {
+      const { ann, bob, cat } = people;
+      const first = await start(ann, bob, false);
+      await go("acceptCall", first, bob, { app: 1 });
+      const second = await start(cat, bob);
+      expect(await refusal(go("acceptCall", second, bob, { record: false, holdFirst: true }))).toBe("CALL_IS_RECORDED");
+      expect((await row(first)).callee_away_since).toBeNull();
+      expect(await go("acceptCall", second, bob, { app: 1, holdFirst: true })).toMatchObject({ recording_enabled: true });
+      expect(await mine(bob)).toMatchObject({
+        call_id: second, recording_enabled: true, held_call: { call_id: first, recording_enabled: false },
+      });
+    });
+
+    it("turned on during a hold: both are told, and the hold goes on", async () => {
+      const { ann, bob } = people;
+      const id = await start(ann, bob, false);
+      await go("acceptCall", id, bob, { app: 1 });
+      await go("hold", id, bob);
+      expect(await choose(id, ann, true)).toMatchObject({ recording_enabled: true });
+      expect(told("call:recording")).toEqual(["ann", "bob"]);
+      expect(await row(id)).toMatchObject({ recording_on: true, callee_away_since: expect.any(Date) });
+    });
+
+    it("a page that takes the call up is told all of it, and whether the choice is its own", async () => {
+      const { ann, bob } = people;
+      const id = await start(ann, bob, false);
+      await go("acceptCall", id, bob, { app: 1 });
+      const back = (who, more) => go("rejoin", id, who, { device: "page-2", app: 1, ...more });
+      expect(await back(ann)).toMatchObject({ recording_enabled: false, recording_on_at: null, recording_available: true });
+      expect(await back(bob)).toMatchObject({ recording_enabled: false, recording_available: false });
+      const { recording_on_at: since } = await choose(id, ann, true);
+      expect(await back(bob)).toMatchObject({ recording_enabled: true, recording_on_at: new Date(since) });
+      expect(await mine(ann)).toMatchObject({ recording_enabled: true, recording_on_at: new Date(since), recording_available: true });
+    });
+
+    it("the other person went on in an old page: it cannot be turned on until that page is new", async () => {
+      const { ann, bob } = people;
+      const id = await start(ann, bob, false);
+      await go("acceptCall", id, bob, { app: 1 });
+      await go("rejoin", id, bob, { device: "old", app: 0 });
+      expect(await refusal(choose(id, ann, true))).toBe("OTHER_APP_OLD");
+      await go("rejoin", id, bob, { device: "new", app: 1 });
+      expect(await choose(id, ann, true)).toMatchObject({ recording_enabled: true });
+    });
+  });
 });
