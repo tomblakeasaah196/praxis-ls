@@ -57,8 +57,12 @@ fi
 # An earlier version of this script kept its own copy here; the shared file replaces it.
 rm -f "$DEST/alerts.env"
 
+# The download, tried again when Docker drops it: beside this script in a bundle,
+# in its place in a copy of the repository.
+pull="$SRC/pull-images.sh"
+[ -f "$pull" ] || pull="$SRC/../../../ops-server/deploy/pull-images.sh"
 cd "$DEST"
-docker compose pull --quiet watcher host-stats
+bash "$pull" docker-compose.yml watcher host-stats
 docker compose up -d --force-recreate watcher host-stats
 sleep 3
 docker compose ps
